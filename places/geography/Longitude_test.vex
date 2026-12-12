@@ -1,0 +1,34 @@
+platform console
+module app.geography
+
+from vex import Assert
+from vex import Error
+from vex import Float
+from vex import Nothing
+from vex import Result
+from vex import Test
+from app.geography import Longitude
+
+// A literal like Longitude(value = 200.0) would not even compile, so the value goes
+// through a variable, and the check happens when the test runs.
+function rejects_200(): Result<Nothing, Error> {
+  variable value: Float = 200.0
+  return match Longitude(value = value) {
+    Result.Ok -> Assert.fail(message = "200.0 was accepted as a longitude.")
+    Result.Error(error) -> Assert.equal(actual = error.message(), expected = "Longitude must be between -180 and 180 (200.0 provided).")
+  }
+}
+
+return await Test.run(tests = [
+  Test(name = "keeps a valid longitude", run = function (): Result<Nothing, Error> {
+    variable paris: Longitude = Longitude(value = 2.3522)
+    try Assert.equal(actual = paris.value, expected = 2.3522)
+    return Result.Ok
+  }),
+  Test(name = "is east of Greenwich", run = function (): Result<Nothing, Error> {
+    variable paris: Longitude = Longitude(value = 2.3522)
+    try Assert.true(value = paris.is_east())
+    return Result.Ok
+  }),
+  Test(name = "rejects 200", run = rejects_200)
+])

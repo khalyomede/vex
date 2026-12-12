@@ -1,0 +1,40 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+// Comparing never fails, so it gives a plain Boolean.
+function is_adult(age: Integer): Boolean {
+  return age.is_greater_than(value = 17)
+}
+
+function is_valid_longitude(value: Integer): Boolean {
+  variable too_low: Boolean = value.is_less_than(value = -180)
+  variable too_high: Boolean = value.is_greater_than(value = 180)
+  return too_low.or(value = too_high).not()
+}
+
+// There is no if: a Boolean is matched, and the match must cover both variants.
+async function describe(name: String, age: Integer): Result<Nothing, OutputError> {
+  variable label: String = match is_adult(age = age) {
+    Boolean.True -> "an adult"
+    Boolean.False -> "a minor"
+  }
+  try await Output.log(message = "${name} is ${label}")
+  return Result.Ok
+}
+
+variable described: Result<Nothing, OutputError> = await describe(name = "Anwar", age = 34)
+
+return match described {
+  Result.Ok -> match is_valid_longitude(value = 200) {
+    Boolean.True -> 0
+    Boolean.False -> 3
+  }
+  Result.Error -> 1
+}

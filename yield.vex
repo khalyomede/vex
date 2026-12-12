@@ -1,0 +1,53 @@
+platform console
+
+from vex import Boolean
+from vex import DiskFullError
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+union GreetError { OutputError | OverflowError }
+
+// A block arm runs several statements, then gives the arm its value with yield.
+function describe_age(age: Integer): Result<String, OverflowError> {
+  variable label: String = match age.is_greater_than(value = 17) {
+    Boolean.True -> {
+      variable years: Integer = try age.add(value = -18)
+      yield "an adult for ${years} years"
+    }
+    Boolean.False -> "a minor"
+  }
+  return Result.Ok(label)
+}
+
+// return inside a block still leaves the whole function, here before the last log.
+async function greet(name: String, age: Integer): Result<Nothing, GreetError> {
+  variable label: String = match age.is_greater_than(value = 17) {
+    Boolean.True -> try describe_age(age = age)
+    Boolean.False -> {
+      try await Output.log(message = "${name} is too young to be greeted")
+      return Result.Ok
+    }
+  }
+  try await Output.log(message = "Hello ${name}, ${label}")
+  return Result.Ok
+}
+
+variable first: Result<Nothing, GreetError> = await greet(name = "Anwar", age = 34)
+variable second: Result<Nothing, GreetError> = await greet(name = "Sam", age = 12)
+
+return match first {
+  Result.Ok -> match second {
+    Result.Ok -> 0
+    Result.Error -> 1
+  }
+  Result.Error(error) -> match error {
+    DiskFullError -> 2
+    OutputError -> 1
+    OverflowError -> 3
+  }
+}

@@ -1,0 +1,48 @@
+platform console
+
+from vex import BrokenPipeError
+from vex import DiskFullError
+from vex import FileDescriptorUnavailableError
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+// A union groups errors, so one function can pass on several kinds.
+union GreetError { OutputError | OverflowError }
+
+// An async function that can fail passes its errors on with try.
+async function greet(name: String): Result<Nothing, OutputError> {
+  try await Output.log(message = "hello ${name}")
+  try await Output.log(message = "goodbye ${name}")
+  return Result.Ok
+}
+
+// A sync function: Integer arithmetic can overflow, so add returns a Result.
+function next_year(year: Integer): Result<Integer, OverflowError> {
+  variable next: Integer = try year.add(value = 1)
+  return Result.Ok(next)
+}
+
+// Both errors fit in GreetError, so both calls can use try.
+async function greet_and_plan(name: String, year: Integer): Result<Nothing, GreetError> {
+  try await greet(name = name)
+  variable next: Integer = try next_year(year = year)
+  try await Output.log(message = "see you in ${next}")
+  return Result.Ok
+}
+
+return match await greet_and_plan(name = "Anwar", year = 2026) {
+  Result.Ok -> 0
+  // Match precisely where it matters, then let OutputError cover every other output error.
+  Result.Error(error) -> match error {
+    DiskFullError -> 2
+    BrokenPipeError -> 3
+    FileDescriptorUnavailableError -> 4
+    OutputError -> 1
+    OverflowError -> 5
+  }
+}

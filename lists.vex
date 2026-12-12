@@ -1,0 +1,77 @@
+platform console
+from vex import Maybe
+
+from vex import Boolean
+from vex import Float
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Book {
+  title: String
+  price: Float
+  pages: Integer
+}
+
+function describe(book: Book): String {
+  return "${book.title} (${book.price} €)"
+}
+
+async function announce(title: String): Result<Nothing, OutputError> {
+  try await Output.log(message = "- ${title}")
+  return Result.Ok
+}
+
+async function report(books: List<Book>, budget: Float): Result<Nothing, OutputError> {
+  // An anonymous function can use the values around it, like budget.
+  variable affordable: List<Book> = books.filter(with = function (book: Book): Boolean {
+    return book.price.is_less_than(value = budget)
+  })
+  variable prices: List<Float> = affordable.map(with = function (book: Book): Float {
+    return book.price
+  })
+  variable total: Float = match prices.sum() {
+    Result.Ok(sum) -> sum
+    Result.Error -> 0.0
+  }
+  // Adding can overflow, so the total is a Result: aggregate stops at the first error.
+  variable pages: Integer = match affordable.aggregate(start = 0, with = function (book: Book, pages_so_far: Integer): Result<Integer, OverflowError> {
+    return pages_so_far.add(value = book.pages)
+  }) {
+    Result.Ok(count) -> count
+    Result.Error -> 0
+  }
+  variable count: Integer = affordable.length()
+  variable names: String = affordable.map(with = describe).join(separator = ", ")
+  try await Output.log(message = "Under ${budget} €: ${names}")
+  try await Output.log(message = "${count} books, ${pages} pages, ${total} € in total")
+  return Result.Ok
+}
+
+variable books: List<Book> = [
+  Book(title = "Dune", price = 9.5, pages = 412),
+  Book(title = "Neuromancer", price = 12.0, pages = 271),
+  Book(title = "Solaris", price = 7.25, pages = 204)
+]
+
+// An async function given to map makes map async: each call runs after the previous one.
+variable titles: List<String> = books.map(with = function (book: Book): String {
+  return book.title
+})
+variable announced: List<Result<Nothing, OutputError>> = await titles.map(with = announce)
+
+return match await report(books = books, budget = 10.0) {
+  Result.Ok -> match announced.get(index = 0) {
+    Maybe.Some(first) -> match first {
+      Result.Ok -> 0
+      Result.Error -> 1
+    }
+    Maybe.None -> 1
+  }
+  Result.Error -> 1
+}
