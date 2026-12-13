@@ -1,0 +1,43 @@
+platform console
+from vex import Result
+from vex import Boolean
+from vex import String
+
+from vex import Output
+union HttpScheme {
+  Email
+  Http
+  Https
+  Other(value: String)
+}
+function (scheme: HttpScheme) prefix(): String {
+  return match scheme {
+    HttpScheme.Email -> "mailto:"
+    HttpScheme.Http -> "http://"
+    HttpScheme.Https -> "https://"
+    HttpScheme.Other(other) -> "${other.value}://"
+  }
+}
+function (scheme: HttpScheme) is_secure(): Boolean {
+  return match scheme {
+    HttpScheme.Https -> Boolean.True
+    HttpScheme.Email -> Boolean.False
+    HttpScheme.Http -> Boolean.False
+    HttpScheme.Other -> Boolean.False
+  }
+}
+function (scheme: HttpScheme) link(host: String): String {
+  variable start: String = scheme.prefix()
+  return "${start}${host}"
+}
+variable ftp: HttpScheme = HttpScheme.Other(value = "ftp")
+variable secure: HttpScheme = HttpScheme.Https
+variable a: String = ftp.link(host = "example.org")
+variable b: String = secure.link(host = "example.org")
+return match await Output.log(message = "${a} ${b}") {
+  Result.Ok -> match secure.is_secure().and(value = ftp.is_secure().not()) {
+    Boolean.True -> 0
+    Boolean.False -> 2
+  }
+  Result.Error -> 1
+}

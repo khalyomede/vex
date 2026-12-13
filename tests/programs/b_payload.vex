@@ -1,0 +1,4 @@
+platform console
+from vex import Boolean
+variable yes: Boolean = Boolean.True(1)
+return 0

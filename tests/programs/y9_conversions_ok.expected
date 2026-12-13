@@ -1,0 +1,7 @@
+✓ to_string
+✓ to_float
+✓ text to numbers
+✓ rounding
+✓ failures
+5 passed, 0 failed
+exit 0

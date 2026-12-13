@@ -1,0 +1,3 @@
+x_equal_mismatch.vex:11:45
+Expected Integer, but this is String.
+(does not compile)

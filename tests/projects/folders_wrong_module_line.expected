@@ -1,0 +1,3 @@
+geography/OutOfBoundError.vex:1:8
+This file belongs to the module app.places, but it is imported from app.geography.
+(does not compile)

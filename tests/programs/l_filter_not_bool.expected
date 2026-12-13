@@ -1,0 +1,3 @@
+l_filter_not_bool.vex:4:48
+filter keeps the items for which its function gives Boolean.True, but this function returns Integer.
+(does not compile)

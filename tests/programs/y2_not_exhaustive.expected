@@ -1,0 +1,3 @@
+y2_not_exhaustive.vex:6:8
+This match is not exhaustive: Maybe.None is missing.
+(does not compile)

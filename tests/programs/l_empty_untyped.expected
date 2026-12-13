@@ -1,0 +1,3 @@
+l_empty_untyped.vex:3:23
+The compiler cannot tell what this empty list holds. Give it a type: variable names: List<String> = []
+(does not compile)

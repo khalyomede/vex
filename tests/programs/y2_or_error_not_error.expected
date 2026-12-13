@@ -1,0 +1,3 @@
+y2_or_error_not_error.vex:8:57
+or_error needs the error to give when there is no value, like or_error(error = NotFoundError()), but this is an Integer.
+(does not compile)

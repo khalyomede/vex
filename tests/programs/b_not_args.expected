@@ -1,0 +1,3 @@
+b_not_args.vex:4:29
+"b.not" takes no arguments.
+(does not compile)

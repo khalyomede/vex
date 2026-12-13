@@ -1,0 +1,6 @@
+Longitude.vex:21:10
+Every function belongs to a type. Make n the receiver of "helper":
+function (n: Integer) helper(): Integer { ... }
+and call it n.helper(...).
+Integer is a built-in type, which gets functions of your own in Vex 0.2. For now, hold the value in a type of yours.
+(does not compile)

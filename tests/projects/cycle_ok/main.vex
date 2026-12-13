@@ -1,0 +1,11 @@
+platform console
+module app
+from vex import Boolean
+
+from app import Author
+
+variable nobody: Author = Author(name = "Ann", books = [])
+return match nobody.count().equals(value = 0) {
+  Boolean.True -> 0
+  Boolean.False -> 1
+}

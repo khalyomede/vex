@@ -1,0 +1,11 @@
+platform console
+
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+function total(price: Integer, tax: Integer): Result<Integer, OverflowError> {
+  return price.add(value = tax)
+}
+
+return 0

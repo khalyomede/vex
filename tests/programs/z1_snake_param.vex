@@ -1,0 +1,15 @@
+platform console
+
+from vex import Integer
+
+type Program {}
+
+variable program: Program = Program()
+
+function (program: Program) double(someValue: Integer): Integer {
+  return someValue
+}
+
+variable x: Integer = program.double(someValue = 2)
+
+return 0

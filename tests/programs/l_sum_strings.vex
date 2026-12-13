@@ -1,0 +1,9 @@
+platform console
+from vex import Result
+from vex import String
+from vex import List
+variable xs: List<String> = ["a"]
+return match xs.sum() {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

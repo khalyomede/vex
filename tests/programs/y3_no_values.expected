@@ -1,0 +1,3 @@
+y3_no_values.vex:8:21
+Shape.Dot holds no value. Write: Shape.Dot
+(does not compile)

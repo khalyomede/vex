@@ -1,0 +1,3 @@
+t_unknown_method.vex:23:22
+OutOfBoundError has no function "describe". Add one: function (out_of_bound_error: OutOfBoundError) describe(...): Type { ... }
+(does not compile)

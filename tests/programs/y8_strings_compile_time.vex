@@ -1,0 +1,23 @@
+platform console
+from vex import Boolean
+from vex import Result
+from vex import String
+from vex import Error
+
+type Name {
+  value: String
+}
+type BlankNameError implement Error {
+}
+function (error: BlankNameError) message(): String {
+  return "A name cannot be blank or contain a comma."
+}
+function Name.new(value: String): Result<Name, BlankNameError> {
+  return match value.is_empty().or(value = value.contains(value = ",")) {
+    Boolean.True -> Result.Error(BlankNameError { })
+    Boolean.False -> Result.Ok(Name { value = value })
+  }
+}
+variable good: Name = Name(value = "Ada")
+variable bad: Name = Name(value = "Ada,Grace")
+return 0

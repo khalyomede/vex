@@ -1,0 +1,3 @@
+y3_field_on_union.vex:9:21
+A Shape can be any of its variants, so its values are read by matching it first: Shape.Circle(circle) -> ...
+(does not compile)

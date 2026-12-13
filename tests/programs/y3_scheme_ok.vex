@@ -1,0 +1,29 @@
+platform console
+from vex import Result
+from vex import List
+from vex import String
+
+from vex import Output
+
+union HttpScheme {
+  Email
+  Http
+  Https
+  Other(value: String)
+}
+function (scheme: HttpScheme) prefix(): String {
+  return match scheme {
+    HttpScheme.Email -> "mailto:"
+    HttpScheme.Http -> "http://"
+    HttpScheme.Https -> "https://"
+    HttpScheme.Other(other) -> "${other.value}://"
+  }
+}
+variable schemes: List<HttpScheme> = [HttpScheme.Https, HttpScheme.Email, HttpScheme.Other(value = "ftp")]
+variable line: String = schemes.map(with = function (s: HttpScheme): String {
+  return s.prefix()
+}).join(separator = " ")
+return match await Output.log(message = line) {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

@@ -1,0 +1,3 @@
+l_join_ints.vex:6:22
+Only a List<String> can be joined, but this is a List<Integer>. Make texts first, with map.
+(does not compile)

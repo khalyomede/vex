@@ -1,0 +1,3 @@
+l_await_in_sync_lambda.vex:9:7
+'await' can only be used inside an async function. Declare it: async function (...)
+(does not compile)

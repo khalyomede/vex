@@ -1,0 +1,8 @@
+platform console
+from vex import String
+from vex import Integer
+from vex import List
+variable xs: List<Integer> = [1].map(with = function (s: String): Integer {
+  return 1
+})
+return 0

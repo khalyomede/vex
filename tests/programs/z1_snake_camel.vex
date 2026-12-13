@@ -1,0 +1,7 @@
+platform console
+
+from vex import String
+
+variable firstName: String = "Ada"
+
+return 0

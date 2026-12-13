@@ -1,0 +1,4 @@
+no_value.vex:3:10
+The variable "a" has no value. Variables are immutable, so it can never receive one later.
+Give it a value at declaration: variable a: Integer = ...
+(does not compile)

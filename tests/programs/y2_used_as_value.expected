@@ -1,0 +1,3 @@
+y2_used_as_value.vex:6:23
+Expected Integer, but this is Maybe<Integer>.
+(does not compile)

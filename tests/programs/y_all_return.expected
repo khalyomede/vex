@@ -1,0 +1,4 @@
+y_all_return.vex:9:25
+Every arm of this match ends with return, so the match never gives a value.
+Return the match instead: return match ... { ... -> value }
+(does not compile)

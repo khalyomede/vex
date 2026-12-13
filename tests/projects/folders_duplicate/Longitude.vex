@@ -1,0 +1,7 @@
+module app
+
+from vex import Float
+
+type Longitude {
+  value: Float
+}

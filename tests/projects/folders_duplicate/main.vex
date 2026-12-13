@@ -1,0 +1,32 @@
+platform console
+module app
+
+from vex import Output
+
+from app.geography import Longitude
+from app.geography import OutOfBoundError
+from app import PlaceError
+from app import Longitude
+from app import Place
+
+// Checked at compile time: Longitude(value = 200.0) would not compile.
+variable greenwich: Longitude = Longitude(value = 0.0)
+variable paris: Result<Nothing, PlaceError> = await Place(name = "Paris", value = 2.3522).describe()
+variable nowhere: Result<Nothing, PlaceError> = await Place(name = "Nowhere", value = 200.0).describe()
+
+return match paris {
+  Result.Ok -> match nowhere {
+    Result.Ok -> match greenwich.is_east() {
+      Boolean.True -> 1
+      Boolean.False -> 0
+    }
+    Result.Error(error) -> match error {
+      OutOfBoundError(out_of_bound) -> match await Output.log(message = out_of_bound.message()) {
+        Result.Ok -> 3
+        Result.Error -> 1
+      }
+      OutputError -> 1
+    }
+  }
+  Result.Error -> 1
+}

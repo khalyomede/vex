@@ -1,0 +1,3 @@
+y_after_yield.vex:8:5
+This code comes after a yield, so it never runs. Remove it.
+(does not compile)

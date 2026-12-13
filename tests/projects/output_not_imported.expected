@@ -1,0 +1,3 @@
+Place.vex:24:13
+'Output' is not imported. Add: from vex import Output
+(does not compile)

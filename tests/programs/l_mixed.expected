@@ -1,0 +1,3 @@
+l_mixed.vex:4:34
+Expected Integer, but this is Float.
+(does not compile)

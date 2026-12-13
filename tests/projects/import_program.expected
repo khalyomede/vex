@@ -1,0 +1,3 @@
+Place.vex:6:17
+main.vex is a program, so it cannot be imported. Make it start with: module app
+(does not compile)

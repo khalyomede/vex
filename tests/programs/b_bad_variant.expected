@@ -1,0 +1,3 @@
+b_bad_variant.vex:3:25
+'Boolean.Maybe' does not exist. Use Boolean.True or Boolean.False.
+(does not compile)

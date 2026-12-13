@@ -1,0 +1,4 @@
+y2_ctor_maybe.vex:22:22
+Name(...) always fails with these values, with EmptyNameError:
+A name cannot be empty.
+(does not compile)

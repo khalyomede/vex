@@ -1,0 +1,9 @@
+platform console
+
+from vex import String
+
+function greeting(): String {
+  return "hello"
+}
+
+return 0

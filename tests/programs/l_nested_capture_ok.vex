@@ -1,0 +1,28 @@
+platform console
+from vex import String
+from vex import Result
+from vex import List
+from vex import Integer
+from vex import Output
+variable base: Integer = 100
+variable grid: List<List<Integer>> = [[1, 2], [3], []]
+variable sums: List<Integer> = grid.map(with = function (row: List<Integer>): Integer {
+  variable shifted: List<Integer> = row.map(with = function (n: Integer): Integer {
+    return match n.add(value = base) {
+      Result.Ok(v) -> v
+      Result.Error -> 0
+    }
+  })
+  return match shifted.sum() {
+    Result.Ok(s) -> s
+    Result.Error -> 0
+  }
+})
+variable more: List<Integer> = sums.append(value = 7)
+variable text: String = more.map(with = function (n: Integer): String {
+  return "${n}"
+}).join(separator = "+")
+return match await Output.log(message = text) {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

@@ -1,0 +1,3 @@
+z1_snake_param.vex:9:36
+Parameter names are written in snake_case: lowercase words joined by '_'. Write "some_value".
+(does not compile)

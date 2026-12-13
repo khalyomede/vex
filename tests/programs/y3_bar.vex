@@ -1,0 +1,6 @@
+platform console
+
+union Light {
+  Red | Green
+}
+return 0

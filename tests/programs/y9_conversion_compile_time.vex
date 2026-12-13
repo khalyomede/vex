@@ -1,0 +1,23 @@
+platform console
+from vex import Result
+from vex import String
+from vex import Integer
+from vex import Error
+
+type Age {
+  value: Integer
+}
+type NotAnAgeError implement Error {
+}
+function (error: NotAnAgeError) message(): String {
+  return "An age is written with digits."
+}
+function Age.new(text: String): Result<Age, NotAnAgeError> {
+  return match text.to_integer() {
+    Result.Ok(value) -> Result.Ok(Age { value = value })
+    Result.Error -> Result.Error(NotAnAgeError { })
+  }
+}
+variable good: Age = Age(text = "42")
+variable bad: Age = Age(text = "forty")
+return 0

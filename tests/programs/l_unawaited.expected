@@ -1,0 +1,3 @@
+l_unawaited.vex:16:51
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+(does not compile)

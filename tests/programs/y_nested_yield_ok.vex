@@ -1,0 +1,33 @@
+platform console
+from vex import Boolean
+from vex import OutputError
+from vex import Result
+from vex import Integer
+from vex import Output
+
+type Program {}
+
+variable program: Program = Program()
+async function (program: Program) f(n: Integer): Result<Integer, OutputError> {
+  variable doubled: Integer = match n.is_greater_than(value = 0) {
+    Boolean.True -> {
+      variable inner: Integer = match n.equals(value = 1) {
+        Boolean.True -> {
+          try await Output.log(message = "one")
+          yield 100
+        }
+        Boolean.False -> 200
+      }
+      yield inner
+    }
+    Boolean.False -> 0
+  }
+  return Result.Ok(doubled)
+}
+return match await program.f(n = 1) {
+  Result.Ok(v) -> match v.equals(value = 100) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+  }
+  Result.Error -> 2
+}

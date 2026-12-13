@@ -141,6 +141,35 @@ docker compose run --rm --entrypoint ./main ocaml
 
 The first command builds the compiler, the second compiles `main.vex` into a `main` program, and the third runs it.
 
+### Working on the compiler
+
+The compiler is a single OCaml file, [src/vexc.ml](src/vexc.ml). Its tests live in [tests](tests):
+
+- `tests/programs`: programs in one file, like `recursion_ok.vex`.
+- `tests/projects`: programs split into modules, one folder each.
+- `tests/examples`: the results of the examples at the root, and of the `places` project.
+
+Next to each test, a `.expected` file holds what must happen: the compiler's message when the program must not compile, or what the program prints, followed by its exit code. To run every test, or only those whose name contains a word:
+
+```bash
+docker compose run --rm --entrypoint sh ocaml tests/run.sh
+docker compose run --rm --entrypoint sh ocaml tests/run.sh maybe
+```
+
+The tests build the compiler from `src/vexc.ml` themselves, so they never run an outdated one. After changing a message or a behavior on purpose, rewrite the `.expected` files, then review the changes with `git diff`:
+
+```bash
+docker compose run --rm --entrypoint sh ocaml tests/run.sh --update
+```
+
+### Editor support
+
+Vex has syntax highlighting for Visual Studio Code, in [editors/vscode](editors/vscode). To try it, copy that folder into your extensions folder, and restart VS Code:
+
+```bash
+cp -r editors/vscode ~/.vscode/extensions/vex
+```
+
 ## Documentation
 
 - [Hello world](#hello-world)
@@ -2121,6 +2150,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `clock` capability, so tests can fix it.
 - **1.0**
   - **The `vex` command**: `vex run`, `vex build --os linux`, and a standard project layout.
+  - **A language server**, for every editor: errors as you type, the type of a value on hover, going to a definition, and completion.
   - **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
   - **A garbage collector**, to free memory while a program runs.
   - **Parallelism**, safe since values never change.

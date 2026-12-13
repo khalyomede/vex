@@ -1,0 +1,10 @@
+platform console
+from vex import Nothing
+
+type Program {}
+
+variable program: Program = Program()
+function (program: Program) f(): Nothing {
+  return 0
+}
+return 0

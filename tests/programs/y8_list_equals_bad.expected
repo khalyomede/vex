@@ -1,0 +1,3 @@
+y8_list_equals_bad.vex:9:43
+Expected List<Integer>, but this is List<String>.
+(does not compile)

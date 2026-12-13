@@ -1,0 +1,12 @@
+platform console
+from vex import Error
+from vex import Result
+from vex import Integer
+
+type Program {}
+
+variable program: Program = Program()
+function (program: Program) f(n: Integer): Result<Integer, Error> {
+  return Result.Ok(n)
+}
+return 0

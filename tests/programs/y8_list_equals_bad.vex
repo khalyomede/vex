@@ -1,0 +1,10 @@
+platform console
+from vex import Boolean
+from vex import List
+from vex import Integer
+from vex import String
+
+variable a: List<Integer> = [1]
+variable b: List<String> = ["1"]
+variable same: Boolean = a.equals(value = b)
+return 0

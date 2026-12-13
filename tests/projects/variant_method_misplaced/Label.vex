@@ -1,0 +1,16 @@
+module app
+
+from vex import String
+from app import HttpScheme
+
+type Label {
+  scheme: HttpScheme
+}
+
+function (label: Label) text(): String {
+  return label.scheme.short()
+}
+
+function (scheme: HttpScheme) short(): String {
+  return "x"
+}

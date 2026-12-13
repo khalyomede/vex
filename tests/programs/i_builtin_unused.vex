@@ -1,0 +1,5 @@
+platform console
+
+from vex import Float
+
+return 0

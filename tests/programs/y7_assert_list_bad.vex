@@ -1,0 +1,16 @@
+platform console
+from vex import Assert
+from vex import Nothing
+from vex import Result
+from vex import Test
+from vex import List
+from vex import Integer
+from vex import Error
+
+variable results: List<Result<Integer, Error>> = []
+return await Test.run(tests = [
+  Test(name = "bad", run = function (): Result<Nothing, Error> {
+    try Assert.equal(actual = results, expected = results)
+    return Result.Ok
+  })
+])

@@ -1,0 +1,6 @@
+✗ adds: Expected 5, but got 4.
+✗ overflows: The result is too large for its type.
+✗ texts: Expected "b", but got "a".
+✓ passes
+1 passed, 3 failed
+exit 1

@@ -1,0 +1,4 @@
+t_literal_as_result.vex:22:50
+Expected Result<Longitude, OutOfBoundError>, but this is Longitude.
+Every argument is a literal, so the compiler already checked this value: it cannot fail. Write the type Longitude.
+(does not compile)

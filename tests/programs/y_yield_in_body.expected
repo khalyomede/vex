@@ -1,0 +1,3 @@
+y_yield_in_body.vex:8:3
+'yield' can only end a block arm, to give the arm its value. To leave the function, use return.
+(does not compile)

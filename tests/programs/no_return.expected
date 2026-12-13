@@ -1,0 +1,3 @@
+no_return.vex:4:1
+The console platform requires the program to end with: return <exit code from 0 to 255>.
+(does not compile)

@@ -1,0 +1,17 @@
+platform console
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import Integer
+
+type Program {}
+
+variable program: Program = Program()
+function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
+  return Result.Ok(n)
+}
+async function (program: Program) g(n: Integer): Result<Integer, OutputError> {
+  variable m: Integer = try program.f(n = n)
+  return Result.Ok(m)
+}
+return 0

@@ -1,0 +1,12 @@
+platform console
+from vex import String
+from vex import OutputError
+from vex import Nothing
+from vex import Result
+from vex import List
+from vex import Output
+variable results: List<Result<Nothing, OutputError>> = ["a"].map(with = function (letter: String): Result<Nothing, OutputError> {
+  try await Output.log(message = letter)
+  return Result.Ok
+})
+return 0

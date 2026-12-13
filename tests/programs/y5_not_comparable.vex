@@ -1,0 +1,13 @@
+platform console
+from vex import Boolean
+from vex import Integer
+from vex import Result
+
+from vex import OverflowError
+union Outcome {
+  Done
+  Failed(result: Result<Integer, OverflowError>)
+}
+variable a: Outcome = Outcome.Done
+variable same: Boolean = a.equals(value = Outcome.Done)
+return 0

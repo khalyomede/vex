@@ -1,0 +1,4 @@
+i_variant_needs_import.vex:5:14
+Boolean is a built-in, and a file imports every built-in it names.
+Import it: from vex import Boolean
+(does not compile)

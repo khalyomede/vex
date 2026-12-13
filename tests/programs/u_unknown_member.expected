@@ -1,0 +1,3 @@
+u_unknown_member.vex:3:32
+Unknown type 'NetworkError'. To group errors, declare: union NetworkError { ... | ... }
+(does not compile)

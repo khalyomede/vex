@@ -1,0 +1,10 @@
+platform console
+
+from vex import DivisionByZeroError
+from vex import OverflowError
+
+union MathError {
+  OverflowError
+  DivisionByZeroError
+}
+return 0

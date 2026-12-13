@@ -1,0 +1,7 @@
+platform console
+
+from vex import Integer
+
+variable total__price: Integer = 2
+
+return 0

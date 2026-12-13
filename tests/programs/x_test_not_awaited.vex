@@ -1,0 +1,7 @@
+platform console
+
+from vex import Integer
+from vex import Test
+
+variable code: Integer = 0
+return Test.run(tests = [])

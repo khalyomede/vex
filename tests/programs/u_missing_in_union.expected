@@ -1,0 +1,3 @@
+u_missing_in_union.vex:3:32
+OutputError is listed twice in the union "LogError".
+(does not compile)

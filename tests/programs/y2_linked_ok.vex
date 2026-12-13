@@ -1,0 +1,29 @@
+platform console
+from vex import Boolean
+from vex import Result
+from vex import Maybe
+from vex import Integer
+
+type Program {}
+
+variable program: Program = Program()
+
+type Node {
+  value: Integer
+  next: Maybe<Node>
+}
+function (program: Program) total(node: Node): Integer {
+  variable rest: Integer = match node.next {
+    Maybe.Some(next) -> program.total(node = next)
+    Maybe.None -> 0
+  }
+  return match node.value.add(value = rest) {
+    Result.Ok(v) -> v
+    Result.Error -> 0
+  }
+}
+variable chain: Node = Node(value = 1, next = Maybe.Some(Node(value = 2, next = Maybe.Some(Node(value = 3, next = Maybe.None)))))
+return match program.total(node = chain).equals(value = 6) {
+  Boolean.True -> 0
+  Boolean.False -> 1
+}

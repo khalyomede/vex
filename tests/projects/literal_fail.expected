@@ -1,0 +1,4 @@
+main.vex:15:33
+Longitude(...) always fails with these values, with OutOfBoundError:
+Longitude must be between -180 and 180 (200.0 provided).
+(does not compile)

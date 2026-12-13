@@ -1,0 +1,3 @@
+colon_arg.vex:3:31
+Named arguments use '=', because ':' means "has type". Write: message = ...
+(does not compile)

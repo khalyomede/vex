@@ -1,0 +1,7 @@
+✓ length counts characters
+✓ is_empty
+✓ contains, starts_with, ends_with
+✓ split
+✓ equals on Boolean, List and Maybe
+5 passed, 0 failed
+exit 0

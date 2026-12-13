@@ -1,0 +1,4 @@
+l_ctor_list_fail.vex:26:25
+Polygon(...) always fails with these values, with TooFewCornersError:
+A polygon needs at least 3 corners, not 2.
+(does not compile)

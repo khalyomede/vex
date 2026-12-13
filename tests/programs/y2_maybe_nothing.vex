@@ -1,0 +1,6 @@
+platform console
+from vex import Nothing
+from vex import Maybe
+
+variable m: Maybe<Nothing> = Maybe.None
+return 0

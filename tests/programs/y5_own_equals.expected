@@ -1,0 +1,3 @@
+y5_own_equals.vex:8:25
+Light already has equals(value = <Light>): it compares the variants and their values.
+(does not compile)

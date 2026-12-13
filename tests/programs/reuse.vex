@@ -1,0 +1,5 @@
+platform console
+from vex import Integer
+variable a: Integer = 1
+variable a: Integer = 2
+return 0

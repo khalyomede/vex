@@ -1,0 +1,3 @@
+z1_snake_field.vex:6:3
+Field names are written in snake_case: lowercase words joined by '_'. Write "book_title".
+(does not compile)

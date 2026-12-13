@@ -1,0 +1,3 @@
+y6_rec_assert_bad.vex:19:31
+Report cannot be compared, because it can hold a LateError, which cannot be compared.
+(does not compile)

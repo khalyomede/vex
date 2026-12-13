@@ -1,0 +1,26 @@
+platform console
+from vex import Boolean
+from vex import Result
+from vex import String
+from vex import Error
+from vex import Float
+type Longitude {
+  value: Float
+}
+type OutOfBoundError implement Error {
+  value: Float
+}
+function (error: OutOfBoundError) message(): String {
+  return "The value must be between -180 and 180 (${error.value})."
+}
+function Longitude.new(value: Float): Result<Longitude, OutOfBoundError> {
+  return match value.is_between(minimum = -180.0, maximum = 180.0) {
+    Boolean.True -> Result.Ok(Longitude { value = value })
+    Boolean.False -> Result.Error(OutOfBoundError { value = value })
+  }
+}
+variable l: Longitude = Longitude(value = 1.0)
+return match l.latitude.equals(value = 1.0) {
+  Boolean.True -> 0
+  Boolean.False -> 1
+}

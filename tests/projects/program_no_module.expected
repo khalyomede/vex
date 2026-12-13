@@ -1,0 +1,3 @@
+main.vex:4:17
+To import from app, this file must belong to it. Add after the platform line: module app
+(does not compile)

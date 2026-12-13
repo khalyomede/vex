@@ -1,0 +1,3 @@
+z1_snake_camel.vex:5:10
+Variable names are written in snake_case: lowercase words joined by '_'. Write "first_name".
+(does not compile)

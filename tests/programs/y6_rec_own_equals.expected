@@ -1,0 +1,3 @@
+y6_rec_own_equals.vex:8:23
+Size already has equals(value = <Size>): it compares the fields one by one.
+(does not compile)

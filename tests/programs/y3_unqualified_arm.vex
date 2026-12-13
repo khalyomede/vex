@@ -1,0 +1,11 @@
+platform console
+
+union Light {
+  Red
+  Green
+}
+variable l: Light = Light.Red
+return match l {
+  Red -> 0
+  Green -> 1
+}

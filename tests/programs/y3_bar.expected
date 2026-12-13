@@ -1,0 +1,4 @@
+y3_bar.vex:4:3
+Red is not a type. '|' joins types into a union of errors.
+To declare variants, write one per line without '|': union Light { Red  Green }
+(does not compile)

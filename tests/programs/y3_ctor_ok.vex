@@ -1,0 +1,40 @@
+platform console
+from vex import Boolean
+from vex import Result
+from vex import String
+from vex import Error
+from vex import Float
+
+union Unit {
+  Celsius
+  Fahrenheit
+}
+type Temperature {
+  degrees: Float
+  unit: Unit
+}
+type TooColdError implement Error {
+}
+function (error: TooColdError) message(): String {
+  return "Below absolute zero."
+}
+function Temperature.new(degrees: Float, unit: Unit): Result<Temperature, TooColdError> {
+  variable limit: Float = match unit {
+    Unit.Celsius -> -273.15
+    Unit.Fahrenheit -> -459.67
+  }
+  return match degrees.is_less_than(value = limit) {
+    Boolean.True -> Result.Error(TooColdError { })
+    Boolean.False -> Result.Ok(Temperature { degrees = degrees, unit = unit })
+  }
+}
+variable body: Temperature = Temperature(degrees = 98.6, unit = Unit.Fahrenheit)
+variable input: Float = -300.0
+variable cold: Result<Temperature, TooColdError> = Temperature(degrees = input, unit = Unit.Celsius)
+return match cold {
+  Result.Ok -> 1
+  Result.Error -> match body.unit {
+    Unit.Fahrenheit -> 0
+    Unit.Celsius -> 2
+  }
+}

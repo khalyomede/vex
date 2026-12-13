@@ -1,0 +1,4 @@
+z2_free_function_no_params.vex:5:10
+Every function belongs to a type. Give "greeting" a receiver, the value it works on:
+function (value: Type) greeting(): String { ... }
+(does not compile)

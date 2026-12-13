@@ -1,0 +1,19 @@
+platform console
+from vex import List
+from vex import OutputError
+from vex import Nothing
+from vex import Result
+from vex import Integer
+from vex import Output
+
+type Program {}
+
+variable program: Program = Program()
+async function (program: Program) show(n: Integer): Result<Nothing, OutputError> {
+  try await Output.log(message = "${n}")
+  return Result.Ok
+}
+variable rs: List<Result<Nothing, OutputError>> = [1, 2].map(with = async function (n: Integer): Result<Nothing, OutputError> {
+  return await program.show(n = n)
+})
+return 0

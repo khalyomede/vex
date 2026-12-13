@@ -1,0 +1,3 @@
+b_not_exhaustive.vex:4:8
+This match is not exhaustive: Boolean.False is missing.
+(does not compile)

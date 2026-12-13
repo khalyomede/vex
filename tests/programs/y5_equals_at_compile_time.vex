@@ -1,0 +1,31 @@
+platform console
+from vex import Boolean
+from vex import Result
+from vex import Maybe
+from vex import List
+from vex import String
+from vex import Float
+from vex import Error
+
+union Shape {
+  Dot
+  Circle(radius: Float, label: String)
+  Group(name: String, shapes: List<Shape>, main: Maybe<Shape>)
+}
+type Badge {
+  shape: Shape
+}
+type SameShapeError implement Error {
+}
+function (error: SameShapeError) message(): String {
+  return "A badge cannot be a dot."
+}
+function Badge.new(shape: Shape): Result<Badge, SameShapeError> {
+  return match shape.equals(value = Shape.Dot) {
+    Boolean.True -> Result.Error(SameShapeError { })
+    Boolean.False -> Result.Ok(Badge { shape = shape })
+  }
+}
+variable good: Badge = Badge(shape = Shape.Circle(radius = 1.0, label = "x"))
+variable bad: Badge = Badge(shape = Shape.Dot)
+return 0

@@ -1,0 +1,9 @@
+platform console
+module app
+
+from vex import String
+from app import HttpScheme
+from app import Label
+
+variable scheme: String = Label(scheme = HttpScheme.Email).text()
+return 0

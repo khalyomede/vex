@@ -1,0 +1,10 @@
+module app
+
+from vex import String
+
+union HttpScheme {
+  Email
+  Http
+  Https
+  Other(value: String)
+}

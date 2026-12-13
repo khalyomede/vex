@@ -1,0 +1,19 @@
+module app
+
+from vex import String
+
+union HttpScheme {
+  Email
+  Http
+  Https
+  Other(value: String)
+}
+
+function (scheme: HttpScheme) label(): String {
+  return match scheme {
+    HttpScheme.Email -> "mail"
+    HttpScheme.Http -> "web"
+    HttpScheme.Https -> "secure web"
+    HttpScheme.Other(other) -> other.value
+  }
+}

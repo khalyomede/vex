@@ -1,0 +1,3 @@
+ok_needs_value.vex:10:10
+Result.Ok needs an Integer value here. Write: Result.Ok(...)
+(does not compile)

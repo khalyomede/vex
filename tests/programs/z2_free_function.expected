@@ -1,0 +1,6 @@
+z2_free_function.vex:7:10
+Every function belongs to a type. Make price the receiver of "total":
+function (price: Integer) total(tax: Integer): Result<Integer, OverflowError> { ... }
+and call it price.total(...).
+Integer is a built-in type, which gets functions of your own in Vex 0.2. For now, hold the value in a type of yours.
+(does not compile)

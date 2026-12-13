@@ -1,0 +1,6 @@
+platform console
+
+from vex import Boolean
+
+variable x: Integer = 1
+return 0

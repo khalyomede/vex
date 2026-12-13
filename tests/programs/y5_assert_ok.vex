@@ -1,0 +1,31 @@
+platform console
+from vex import Assert
+from vex import Nothing
+from vex import Result
+from vex import Test
+from vex import Maybe
+from vex import List
+from vex import String
+from vex import Float
+
+from vex import Error
+union Shape {
+  Dot
+  Circle(radius: Float, label: String)
+  Group(name: String, shapes: List<Shape>, main: Maybe<Shape>)
+}
+return await Test.run(tests = [
+  Test(name = "same circle", run = function (): Result<Nothing, Error> {
+    try Assert.equal(actual = Shape.Circle(radius = 1.0, label = "a"), expected = Shape.Circle(radius = 1.0, label = "a"))
+    return Result.Ok
+  }),
+  Test(name = "different group", run = function (): Result<Nothing, Error> {
+    variable inner: Shape = Shape.Circle(radius = 1.0, label = "a")
+    try Assert.equal(actual = Shape.Group(name = "g", shapes = [inner, Shape.Dot], main = Maybe.None), expected = Shape.Group(name = "g", shapes = [inner], main = Maybe.Some(inner)))
+    return Result.Ok
+  }),
+  Test(name = "dot", run = function (): Result<Nothing, Error> {
+    try Assert.equal(actual = Shape.Dot, expected = Shape.Circle(radius = 2.5, label = "b"))
+    return Result.Ok
+  })
+])

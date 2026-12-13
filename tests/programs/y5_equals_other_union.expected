@@ -1,0 +1,3 @@
+y5_equals_other_union.vex:12:51
+Expected Light, but this is Sound.
+(does not compile)

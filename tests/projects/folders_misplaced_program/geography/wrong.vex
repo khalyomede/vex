@@ -1,0 +1,4 @@
+platform console
+module app.maps
+
+return 0

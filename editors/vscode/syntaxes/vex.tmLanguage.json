@@ -1,0 +1,314 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Vex",
+  "scopeName": "source.vex",
+  "fileTypes": [
+    "vex"
+  ],
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#string"
+    },
+    {
+      "include": "#header"
+    },
+    {
+      "include": "#declaration"
+    },
+    {
+      "include": "#keyword"
+    },
+    {
+      "include": "#variant"
+    },
+    {
+      "include": "#type"
+    },
+    {
+      "include": "#property"
+    },
+    {
+      "include": "#call"
+    },
+    {
+      "include": "#argument"
+    },
+    {
+      "include": "#number"
+    },
+    {
+      "include": "#operator"
+    },
+    {
+      "include": "#name"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.double-slash.vex",
+      "match": "//.*$"
+    },
+    "string": {
+      "name": "string.quoted.double.vex",
+      "begin": "\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.vex"
+        }
+      },
+      "end": "\"|$",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.vex"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#interpolation"
+        }
+      ]
+    },
+    "interpolation": {
+      "name": "meta.interpolation.vex",
+      "match": "(\\$\\{)\\s*([A-Za-z_][A-Za-z0-9_]*)((?:\\.[A-Za-z_][A-Za-z0-9_]*)*)\\s*(\\})",
+      "captures": {
+        "1": {
+          "name": "punctuation.section.interpolation.begin.vex"
+        },
+        "2": {
+          "name": "variable.other.readwrite.vex"
+        },
+        "3": {
+          "name": "variable.other.property.vex"
+        },
+        "4": {
+          "name": "punctuation.section.interpolation.end.vex"
+        }
+      }
+    },
+    "header": {
+      "patterns": [
+        {
+          "match": "^\\s*(platform)\\s+([a-z_][a-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.platform.vex"
+            },
+            "2": {
+              "name": "entity.name.namespace.vex"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(module)\\s+([a-z_][a-z0-9_]*(?:\\.[a-z_][a-z0-9_]*)*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.module.vex"
+            },
+            "2": {
+              "name": "entity.name.namespace.vex"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(from)\\s+([a-z_][a-z0-9_]*(?:\\.[a-z_][a-z0-9_]*)*)\\s+(import)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.import.vex"
+            },
+            "2": {
+              "name": "entity.name.namespace.vex"
+            },
+            "3": {
+              "name": "keyword.control.import.vex"
+            },
+            "4": {
+              "patterns": [
+                {
+                  "include": "#type"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "declaration": {
+      "patterns": [
+        {
+          "comment": "type Book, union InvoiceStatus",
+          "match": "\\b(type|union)\\s+([A-Z][A-Za-z0-9]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.vex"
+            },
+            "2": {
+              "name": "entity.name.type.vex"
+            }
+          }
+        },
+        {
+          "comment": "function Longitude.new(",
+          "match": "\\b(function)\\s+([A-Z][A-Za-z0-9]*)(\\.)([a-z_][a-z0-9_]*)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.vex"
+            },
+            "2": {
+              "name": "entity.name.type.vex"
+            },
+            "3": {
+              "name": "punctuation.accessor.vex"
+            },
+            "4": {
+              "name": "entity.name.function.vex"
+            }
+          }
+        },
+        {
+          "comment": "variable total: ...",
+          "match": "\\b(variable)\\s+([a-z_][a-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.variable.vex"
+            },
+            "2": {
+              "name": "variable.other.readwrite.vex"
+            }
+          }
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "storage.modifier.async.vex",
+          "match": "\\basync\\b"
+        },
+        {
+          "name": "storage.type.function.vex",
+          "match": "\\bfunction\\b"
+        },
+        {
+          "name": "storage.modifier.implement.vex",
+          "match": "\\bimplement\\b"
+        },
+        {
+          "name": "keyword.control.vex",
+          "match": "\\b(?:return|yield|try|match|await)\\b"
+        }
+      ]
+    },
+    "variant": {
+      "comment": "Boolean.True, Result.Ok, InvoiceStatus.Paid",
+      "match": "\\b([A-Z][A-Za-z0-9]*)(\\.)([A-Z][A-Za-z0-9]*)\\b",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#type"
+            }
+          ]
+        },
+        "2": {
+          "name": "punctuation.accessor.vex"
+        },
+        "3": {
+          "name": "variable.other.enummember.vex"
+        }
+      }
+    },
+    "type": {
+      "patterns": [
+        {
+          "name": "support.type.builtin.vex",
+          "match": "\\b(?:Boolean|Integer|Float|String|List|Maybe|Result|Nothing|Error|Output|Assert|Test)\\b"
+        },
+        {
+          "name": "entity.name.type.vex",
+          "match": "\\b[A-Z][A-Za-z0-9]*\\b"
+        }
+      ]
+    },
+    "property": {
+      "comment": "fields after a dot: order.product, but not order.total()",
+      "match": "(\\.)([a-z_][a-z0-9_]*)\\b(?!\\s*\\()",
+      "captures": {
+        "1": {
+          "name": "punctuation.accessor.vex"
+        },
+        "2": {
+          "name": "variable.other.property.vex"
+        }
+      }
+    },
+    "call": {
+      "comment": "names followed by '(': a function, at its declaration or its call",
+      "match": "\\b([a-z_][a-z0-9_]*)(?=\\s*\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.vex"
+        }
+      }
+    },
+    "argument": {
+      "comment": "named arguments and fields: name = value",
+      "match": "\\b([a-z_][a-z0-9_]*)\\s*(=)(?!=)",
+      "captures": {
+        "1": {
+          "name": "variable.parameter.vex"
+        },
+        "2": {
+          "name": "keyword.operator.assignment.vex"
+        }
+      }
+    },
+    "number": {
+      "patterns": [
+        {
+          "name": "constant.numeric.float.vex",
+          "match": "-?\\b\\d+\\.\\d+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.vex",
+          "match": "-?\\b\\d+\\b"
+        }
+      ]
+    },
+    "name": {
+      "name": "variable.other.readwrite.vex",
+      "match": "\\b[a-z_][a-z0-9_]*\\b"
+    },
+    "operator": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.vex",
+          "match": "->"
+        },
+        {
+          "name": "keyword.operator.union.vex",
+          "match": "\\|"
+        },
+        {
+          "name": "keyword.operator.assignment.vex",
+          "match": "="
+        },
+        {
+          "name": "punctuation.separator.colon.vex",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.separator.comma.vex",
+          "match": ","
+        },
+        {
+          "name": "punctuation.accessor.vex",
+          "match": "\\."
+        }
+      ]
+    }
+  }
+}

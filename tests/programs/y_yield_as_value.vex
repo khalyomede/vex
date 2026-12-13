@@ -1,0 +1,4 @@
+platform console
+from vex import Output
+variable n: Integer = yield 3
+return 0

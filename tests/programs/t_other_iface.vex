@@ -1,0 +1,6 @@
+platform console
+from vex import Integer
+type Point implement Printable {
+  x: Integer
+}
+return 0

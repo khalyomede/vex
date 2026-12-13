@@ -1,0 +1,10 @@
+platform console
+from vex import Float
+
+union Shape {
+  Dot
+  Circle(radius: Float)
+}
+variable s: Shape = Shape.Circle(radius = 1.0)
+variable r: Float = s.radius
+return 0

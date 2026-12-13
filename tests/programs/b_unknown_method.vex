@@ -1,0 +1,6 @@
+platform console
+from vex import Boolean
+from vex import Integer
+variable n: Integer = 1
+variable b: Boolean = n.is_bigger_than(value = 2)
+return 0

@@ -1,0 +1,3 @@
+y_yield_as_value.vex:3:23
+'yield' gives a block arm its value, so it starts a line inside an arm block: Result.Ok -> { ... yield value }
+(does not compile)

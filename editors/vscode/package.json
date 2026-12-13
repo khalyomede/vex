@@ -1,0 +1,40 @@
+{
+  "name": "vex",
+  "displayName": "Vex",
+  "description": "Syntax highlighting for Vex, the programming language for humans who like to sleep at night.",
+  "version": "0.1.0",
+  "publisher": "vex-lang",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "vex",
+    "syntax",
+    "highlighting"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "vex",
+        "aliases": [
+          "Vex",
+          "vex"
+        ],
+        "extensions": [
+          ".vex"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "vex",
+        "scopeName": "source.vex",
+        "path": "./syntaxes/vex.tmLanguage.json"
+      }
+    ]
+  }
+}

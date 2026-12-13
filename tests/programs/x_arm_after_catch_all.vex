@@ -1,0 +1,21 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import Result
+
+from vex import OverflowError
+
+type Program {}
+
+variable program: Program = Program()
+function (program: Program) f(): Result<Integer, Error> {
+  return Result.Ok(1)
+}
+return match program.f() {
+  Result.Ok -> 1
+  Result.Error(error) -> match error {
+    Error -> 0
+    OverflowError -> 2
+  }
+}

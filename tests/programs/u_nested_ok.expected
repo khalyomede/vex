@@ -1,0 +1,3 @@
+u_nested_ok.vex:3:32
+Unknown type 'OutputError2'.
+(does not compile)

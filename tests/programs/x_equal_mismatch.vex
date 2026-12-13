@@ -1,0 +1,14 @@
+platform console
+
+from vex import Assert
+from vex import Error
+from vex import Nothing
+from vex import Result
+from vex import Test
+
+return await Test.run(tests = [
+  Test(name = "x", run = function (): Result<Nothing, Error> {
+    try Assert.equal(actual = 1, expected = "1")
+    return Result.Ok
+  })
+])

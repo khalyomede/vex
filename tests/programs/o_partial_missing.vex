@@ -1,0 +1,12 @@
+platform console
+from vex import BrokenPipeError
+from vex import DiskFullError
+from vex import Result
+from vex import Output
+return match await Output.log(message = "x") {
+  Result.Ok -> 0
+  Result.Error(error) -> match error {
+    DiskFullError -> 1
+    BrokenPipeError -> 2
+  }
+}

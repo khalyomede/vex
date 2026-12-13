@@ -1,0 +1,32 @@
+platform console
+from vex import Boolean
+from vex import Result
+from vex import String
+from vex import Integer
+from vex import Error
+from vex import Float
+from vex import List
+type Polygon {
+  corners: List<Float>
+}
+type TooFewCornersError implement Error {
+  count: Integer
+}
+function (error: TooFewCornersError) message(): String {
+  return "too few"
+}
+function Polygon.new(corners: List<Float>): Result<Polygon, TooFewCornersError> {
+  variable count: Integer = corners.length()
+  variable big: List<Float> = corners.filter(with = function (c: Float): Boolean {
+    return c.is_greater_than(value = 0.5)
+  })
+  return match big.length().is_less_than(value = 2) {
+    Boolean.True -> Result.Error(TooFewCornersError { count = count })
+    Boolean.False -> Result.Ok(Polygon { corners = corners })
+  }
+}
+variable ok: Polygon = Polygon(corners = [0.0, 1.0, 2.0])
+return match ok.corners.length().equals(value = 3) {
+  Boolean.True -> 0
+  Boolean.False -> 1
+}

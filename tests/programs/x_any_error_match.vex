@@ -1,0 +1,26 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import Result
+
+from vex import Boolean
+from vex import DivisionByZeroError
+
+type Program {}
+
+variable program: Program = Program()
+function (program: Program) divide(a: Integer, b: Integer): Result<Integer, Error> {
+  variable q: Integer = try a.divide(value = b)
+  return Result.Ok(q)
+}
+return match program.divide(a = 1, b = 0) {
+  Result.Ok -> 1
+  Result.Error(error) -> match error {
+    DivisionByZeroError -> match error.message().equals(value = "A number was divided by zero.") {
+      Boolean.True -> 0
+      Boolean.False -> 2
+    }
+    Error -> 3
+  }
+}

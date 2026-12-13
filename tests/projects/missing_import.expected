@@ -1,0 +1,3 @@
+main.vex:24:7
+OutOfBoundError is declared in OutOfBoundError.vex. Import it: from app import OutOfBoundError
+(does not compile)

@@ -1,0 +1,8 @@
+platform console
+
+from vex import Integer
+
+variable line_2: Integer = 2
+variable total_price_in_euros: Integer = line_2
+
+return 0

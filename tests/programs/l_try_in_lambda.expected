@@ -1,0 +1,3 @@
+l_try_in_lambda.vex:5:25
+'try' can only be used in a function that returns a Result, but this anonymous function returns Integer.
+(does not compile)

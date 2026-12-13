@@ -1,0 +1,3 @@
+l_callback_param_type.vex:5:55
+This list function gives it an Integer here, so this parameter must be Integer, not String.
+(does not compile)

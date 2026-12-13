@@ -1,0 +1,20 @@
+platform console
+from vex import String
+
+union HttpScheme {
+  Email
+  Http
+  Https
+  Other(value: String)
+}
+function (scheme: HttpScheme) prefix(): String {
+  return match scheme {
+    HttpScheme.Email -> "mailto:"
+    HttpScheme.Http -> "http://"
+    HttpScheme.Https -> "https://"
+    HttpScheme.Other(other) -> "${other.value}://"
+  }
+}
+variable s: HttpScheme = HttpScheme.Http
+variable p: String = s.suffix()
+return 0

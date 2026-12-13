@@ -1,0 +1,7 @@
+platform console
+from vex import String
+from vex import Integer
+
+variable a: String = "x"
+variable n: Integer = a.size()
+return 0

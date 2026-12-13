@@ -1,0 +1,11 @@
+platform console
+from vex import Boolean
+from vex import Integer
+
+type Size {
+  width: Integer
+}
+function (size: Size) equals(value: Size): Boolean {
+  return Boolean.True
+}
+return 0

@@ -1,0 +1,33 @@
+platform console
+from vex import Boolean
+from vex import Maybe
+from vex import OverflowError
+from vex import Result
+from vex import Integer
+from vex import List
+variable xs: List<Integer> = [9223372036854775807, 1]
+variable a: Integer = match xs.sum() {
+  Result.Ok -> 0
+  Result.Error -> 3
+}
+variable rs: List<Result<Integer, OverflowError>> = xs.map(with = function (n: Integer): Result<Integer, OverflowError> {
+  return n.add(value = 1)
+})
+variable b: Integer = match rs.get(index = 0) {
+  Maybe.Some(r) -> match r {
+    Result.Ok -> 0
+    Result.Error -> 4
+  }
+  Maybe.None -> 0
+}
+variable total: Result<Integer, OverflowError> = xs.aggregate(start = 0, with = function (n: Integer, t: Integer): Result<Integer, OverflowError> {
+  return t.add(value = n)
+})
+variable c: Integer = match total {
+  Result.Ok -> 0
+  Result.Error -> 5
+}
+return match a.equals(value = 3).and(value = b.equals(value = 4)).and(value = c.equals(value = 5)) {
+  Boolean.True -> 0
+  Boolean.False -> 1
+}

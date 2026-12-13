@@ -1,0 +1,5 @@
+module app
+
+from app import OutOfBoundError
+
+union PlaceError { OutOfBoundError | OutputError }

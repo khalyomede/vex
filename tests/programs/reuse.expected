@@ -1,0 +1,3 @@
+reuse.vex:4:10
+"a" already exists. Values are immutable and names cannot be reused, so pick another one.
+(does not compile)

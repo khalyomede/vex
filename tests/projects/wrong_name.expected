@@ -1,0 +1,4 @@
+OutOfBoundError.vex:1:1
+OutOfBoundError.vex must declare OutOfBoundError, the name it is imported by, but it declares BoundError.
+Rename the file BoundError.vex, or the declaration OutOfBoundError.
+(does not compile)

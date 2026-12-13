@@ -1,0 +1,3 @@
+missing_arg.vex:12:14
+The call to "program.f" is missing the argument "n".
+(does not compile)

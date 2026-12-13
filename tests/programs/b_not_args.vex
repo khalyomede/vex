@@ -1,0 +1,5 @@
+platform console
+from vex import Boolean
+variable b: Boolean = Boolean.True
+variable c: Boolean = b.not(value = Boolean.False)
+return 0

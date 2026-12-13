@@ -1,0 +1,19 @@
+platform console
+from vex import Integer
+from vex import Boolean
+
+type Program {}
+
+variable program: Program = Program()
+function (program: Program) f(b: Boolean): Integer {
+  variable n: Integer = match b {
+    Boolean.True -> {
+      return 1
+    }
+    Boolean.False -> {
+      return 2
+    }
+  }
+  return n
+}
+return 0

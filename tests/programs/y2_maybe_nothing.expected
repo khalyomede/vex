@@ -1,0 +1,3 @@
+y2_maybe_nothing.vex:5:13
+Maybe<Nothing> could only say whether there is something: use a Boolean.
+(does not compile)

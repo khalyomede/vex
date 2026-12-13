@@ -1,0 +1,3 @@
+Label.vex:14:31
+This is a function of HttpScheme, so it goes in HttpScheme.vex, next to its type.
+(does not compile)

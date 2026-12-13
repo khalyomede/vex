@@ -1,0 +1,7 @@
+platform console
+from vex import Result
+from vex import Output
+return match await Output.log(message = "hi ${who}") {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

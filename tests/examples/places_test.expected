@@ -1,0 +1,5 @@
+✓ keeps a valid longitude
+✓ is east of Greenwich
+✓ rejects 200
+3 passed, 0 failed
+exit 0

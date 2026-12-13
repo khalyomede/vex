@@ -1,0 +1,3 @@
+main.vex:6:17
+This project is app, so it imports from app (or a folder of it, like app.name) or from vex, not from geo.
+(does not compile)

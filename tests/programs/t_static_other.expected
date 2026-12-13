@@ -1,0 +1,4 @@
+t_static_other.vex:6:14
+Only "new" can be declared on a type itself. A function of its values takes a receiver:
+function (value: Age) create(...): Type { ... }
+(does not compile)

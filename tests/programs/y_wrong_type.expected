@@ -1,0 +1,3 @@
+y_wrong_type.vex:7:11
+Expected Integer, but this is String.
+(does not compile)

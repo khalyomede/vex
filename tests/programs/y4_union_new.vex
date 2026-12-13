@@ -1,0 +1,10 @@
+platform console
+
+union Light {
+  Red
+  Green
+}
+function Light.new(): Light {
+  return Light.Red
+}
+return 0

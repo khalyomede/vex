@@ -1,0 +1,11 @@
+platform console
+from vex import Boolean
+
+union Light {
+  Red
+  Green
+}
+function (light: Light) equals(value: Light): Boolean {
+  return Boolean.True
+}
+return 0

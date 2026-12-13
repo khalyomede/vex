@@ -1,0 +1,5 @@
+platform console
+from vex import Integer
+from vex import List
+variable xs: List<Integer> = [1, 2.5]
+return 0

@@ -1,0 +1,3 @@
+y3_one_variant.vex:3:7
+A union needs at least two variants. With one, declare a type: type Light { ... }
+(does not compile)

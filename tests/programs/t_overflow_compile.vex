@@ -1,0 +1,13 @@
+platform console
+from vex import OverflowError
+from vex import Result
+from vex import Integer
+type Counter {
+  value: Integer
+}
+function Counter.new(start: Integer): Result<Counter, OverflowError> {
+  variable next: Integer = try start.add(value = 1)
+  return Result.Ok(Counter { value = next })
+}
+variable c: Counter = Counter(start = 9223372036854775807)
+return 0

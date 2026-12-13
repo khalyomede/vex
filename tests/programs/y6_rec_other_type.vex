@@ -1,0 +1,14 @@
+platform console
+from vex import Boolean
+from vex import Integer
+
+type Size {
+  width: Integer
+}
+type Weight {
+  width: Integer
+}
+variable a: Size = Size { width = 1 }
+variable b: Weight = Weight { width = 1 }
+variable same: Boolean = a.equals(value = b)
+return 0

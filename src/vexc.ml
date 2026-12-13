@@ -1,6 +1,6 @@
 (* vexc.ml - minimal Vex compiler: Vex source -> C -> native binary.
 
-   Build:  ocamlopt vexc.ml -o vexc
+   Build:  ocamlopt src/vexc.ml -o vexc
    Use:    ./vexc main.vex && ./main
 
    Supported (v0.1):

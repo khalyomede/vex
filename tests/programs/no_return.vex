@@ -1,0 +1,3 @@
+platform console
+from vex import Integer
+variable n: Integer = 3

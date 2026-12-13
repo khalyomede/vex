@@ -1,0 +1,8 @@
+platform console
+from vex import Integer
+from vex import List
+variable xs: List<Integer> = [1].map(with = function (n: Integer): Integer {
+  variable m: Integer = try n.add(value = 1)
+  return m
+})
+return 0

@@ -1,0 +1,4 @@
+y6_rec_at_compile_time.vex:27:23
+Frame(...) always fails with these values, with EmptyFrameError:
+A frame cannot be empty.
+(does not compile)

@@ -1,0 +1,4 @@
+y9_conversion_compile_time.vex:22:21
+Age(...) always fails with these values, with NotAnAgeError:
+An age is written with digits.
+(does not compile)

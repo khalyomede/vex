@@ -1,0 +1,5 @@
+platform console
+type Node {
+  next: Node
+}
+return 0

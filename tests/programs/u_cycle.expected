@@ -1,0 +1,3 @@
+u_cycle.vex:4:7
+The union "AError" contains itself: AError -> BError -> AError.
+(does not compile)

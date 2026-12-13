@@ -1,0 +1,3 @@
+m_divide_not_exhaustive.vex:6:26
+This match is not exhaustive: OverflowError is missing.
+(does not compile)

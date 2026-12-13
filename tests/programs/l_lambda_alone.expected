@@ -1,0 +1,4 @@
+l_lambda_alone.vex:3:23
+A function without a name can only be given to a list function or a Test for now, like:
+numbers.map(with = function (number: Integer): Integer { ... })
+(does not compile)

@@ -1,0 +1,10 @@
+platform console
+from vex import OutputError
+from vex import Result
+from vex import Output
+return match await Output.log(message = "atomic") {
+  Result.Ok -> 0
+  Result.Error(error) -> match error {
+    OutputError -> 1
+  }
+}

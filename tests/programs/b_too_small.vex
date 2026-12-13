@@ -1,0 +1,4 @@
+platform console
+from vex import Output
+variable n: Integer = -9223372036854775809
+return 0

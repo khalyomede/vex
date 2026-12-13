@@ -1,0 +1,17 @@
+platform console
+module app
+
+from vex import Output
+from vex import Result
+from app import HttpScheme
+
+variable scheme: HttpScheme = HttpScheme.Other(value = "ftp")
+return match await Output.log(message = match scheme {
+  HttpScheme.Email -> "mail"
+  HttpScheme.Http -> "web"
+  HttpScheme.Https -> "secure web"
+  HttpScheme.Other(other) -> other.value
+}) {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

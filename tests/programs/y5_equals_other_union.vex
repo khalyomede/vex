@@ -1,0 +1,13 @@
+platform console
+from vex import Boolean
+
+union Light {
+  Red
+  Green
+}
+union Sound {
+  Loud
+  Quiet
+}
+variable same: Boolean = Light.Red.equals(value = Sound.Loud)
+return 0

@@ -1,0 +1,3 @@
+z1_snake_double_underscore.vex:5:10
+Variable names are written in snake_case: lowercase words joined by '_'. Write "total_price".
+(does not compile)

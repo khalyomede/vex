@@ -1,0 +1,6 @@
+platform console
+from vex import Boolean
+from vex import String
+variable s: String = "a"
+variable b: Boolean = s.equals(value = 1)
+return 0

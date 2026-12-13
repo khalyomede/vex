@@ -1,0 +1,13 @@
+platform console
+from vex import OutputError
+from vex import Result
+from vex import Integer
+
+type Program {}
+
+variable program: Program = Program()
+function (program: Program) f(n: Integer): Result<Integer, OutputError> {
+  variable m: Integer = try n.add(value = 1)
+  return Result.Ok(m)
+}
+return 0

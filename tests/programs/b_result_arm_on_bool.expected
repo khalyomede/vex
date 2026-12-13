@@ -1,0 +1,3 @@
+b_result_arm_on_bool.vex:6:3
+This is a Boolean, so it is matched with Boolean.True and Boolean.False, not Result.Ok.
+(does not compile)

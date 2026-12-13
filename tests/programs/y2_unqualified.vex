@@ -1,0 +1,7 @@
+platform console
+
+variable m: Maybe<Integer> = Maybe.Some(1)
+return match m {
+  Some(v) -> 0
+  None -> 1
+}

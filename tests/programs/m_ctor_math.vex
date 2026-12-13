@@ -1,0 +1,14 @@
+platform console
+from vex import DivisionError
+from vex import Result
+from vex import Integer
+type Ratio {
+  value: Integer
+}
+function Ratio.new(top: Integer, bottom: Integer): Result<Ratio, DivisionError> {
+  variable value: Integer = try top.divide(value = bottom)
+  return Result.Ok(Ratio { value = value })
+}
+variable good: Ratio = Ratio(top = 10, bottom = 3)
+variable bad: Ratio = Ratio(top = 1, bottom = 0)
+return 0

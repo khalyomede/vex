@@ -1,0 +1,32 @@
+platform console
+from vex import Boolean
+from vex import String
+from vex import Integer
+
+type Program {}
+
+variable program: Program = Program()
+function (program: Program) check(a: Integer, b: Integer, word: String): Boolean {
+  variable same: Boolean = a.equals(value = b)
+  variable less: Boolean = a.is_less_than(value = b)
+  variable hello: Boolean = word.equals(value = "hello")
+  return same.or(value = less).and(value = hello)
+}
+variable min: Integer = -9223372036854775808
+variable t1: Boolean = program.check(a = 1, b = 2, word = "hello")
+variable t2: Boolean = program.check(a = 3, b = 2, word = "hello")
+variable t3: Boolean = program.check(a = min, b = -1, word = "bye")
+variable t4: Boolean = program.check(a = -5, b = -5, word = "hello")
+return match t1 {
+  Boolean.False -> 1
+  Boolean.True -> match t2 {
+    Boolean.True -> 2
+    Boolean.False -> match t3 {
+      Boolean.True -> 3
+      Boolean.False -> match t4 {
+        Boolean.True -> 0
+        Boolean.False -> 4
+      }
+    }
+  }
+}

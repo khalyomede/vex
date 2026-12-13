@@ -1,0 +1,3 @@
+Longitude.vex:21:6
+A file holds one thing, and Longitude.vex holds Longitude. Move the type Latitude to its own file, Latitude.vex.
+(does not compile)

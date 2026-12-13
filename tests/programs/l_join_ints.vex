@@ -1,0 +1,7 @@
+platform console
+from vex import String
+from vex import Integer
+from vex import List
+variable xs: List<Integer> = [1]
+variable s: String = xs.join(separator = ",")
+return 0

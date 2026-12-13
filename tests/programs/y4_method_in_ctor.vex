@@ -1,0 +1,38 @@
+platform console
+from vex import Boolean
+from vex import Result
+from vex import Error
+from vex import String
+
+union HttpScheme {
+  Email
+  Http
+  Https
+  Other(value: String)
+}
+function (scheme: HttpScheme) prefix(): String {
+  return match scheme {
+    HttpScheme.Email -> "mailto:"
+    HttpScheme.Http -> "http://"
+    HttpScheme.Https -> "https://"
+    HttpScheme.Other(other) -> "${other.value}://"
+  }
+}
+type Url {
+  text: String
+}
+type EmptyHostError implement Error {
+}
+function (error: EmptyHostError) message(): String {
+  return "The host is empty."
+}
+function Url.new(scheme: HttpScheme, host: String): Result<Url, EmptyHostError> {
+  variable start: String = scheme.prefix()
+  return match host.equals(value = "") {
+    Boolean.True -> Result.Error(EmptyHostError { })
+    Boolean.False -> Result.Ok(Url { text = "${start}${host}" })
+  }
+}
+variable home: Url = Url(scheme = HttpScheme.Https, host = "example.org")
+variable bad: Url = Url(scheme = HttpScheme.Http, host = "")
+return 0

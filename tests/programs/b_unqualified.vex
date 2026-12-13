@@ -1,0 +1,7 @@
+platform console
+from vex import Output
+variable yes: Boolean = Boolean.True
+return match yes {
+  True -> 0
+  False -> 1
+}

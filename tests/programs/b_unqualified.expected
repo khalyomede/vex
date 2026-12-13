@@ -1,0 +1,3 @@
+b_unqualified.vex:5:3
+The variant 'True' must be qualified. Write 'Boolean.True'.
+(does not compile)

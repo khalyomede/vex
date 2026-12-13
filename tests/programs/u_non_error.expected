@@ -1,0 +1,3 @@
+u_non_error.vex:4:32
+Only error types can be in a union for now, but Integer is not an error type.
+(does not compile)

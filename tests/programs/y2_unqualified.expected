@@ -1,0 +1,3 @@
+y2_unqualified.vex:5:3
+The variant 'Some' must be qualified. Write 'Maybe.Some'.
+(does not compile)

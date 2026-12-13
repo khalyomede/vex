@@ -1,0 +1,3 @@
+y_scope_leak.vex:10:20
+There is no variable named "inner".
+(does not compile)

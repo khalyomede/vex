@@ -1,0 +1,3 @@
+missing_return.vex:11:1
+The function "f" must end with a return.
+(does not compile)

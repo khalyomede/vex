@@ -1,0 +1,14 @@
+platform console
+from vex import OutputError
+from vex import Nothing
+from vex import Result
+from vex import Output
+
+type Program {}
+
+variable program: Program = Program()
+async function (program: Program) f(): Result<Nothing, OutputError> {
+  try Output.log(message = "x")
+  return Result.Ok
+}
+return 0

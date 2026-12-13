@@ -1,0 +1,3 @@
+y2_bad_variant.vex:5:30
+'Maybe.Just' does not exist. Use Maybe.Some(...) or Maybe.None.
+(does not compile)
