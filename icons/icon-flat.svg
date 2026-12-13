@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="190 220 644 590" width="644" height="590">
+  <title>Vex</title>
+  <style>
+    path { fill: #0F766E; }
+    @media (prefers-color-scheme: dark) { path { fill: #5EEAD4; } }
+  </style>
+  <path d="M 320 250 A 302 302 0 1 0 704 250 A 14 14 0 0 0 678 258 C 678 480 574 606 512 606 C 450 606 346 480 346 258 A 14 14 0 0 0 320 250 Z"/>
+</svg>

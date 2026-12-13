@@ -13,4 +13,14 @@ services:
     entrypoint: ["vexc"]
     working_dir: /work
     volumes:
+      - .:/work  # Image conversions, like the logo: docker compose run --rm ffmpeg -i in.jpeg out.png
+  ffmpeg:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM alpine:3.20
+        RUN apk add --no-cache ffmpeg
+    entrypoint: ["ffmpeg", "-hide_banner", "-loglevel", "error"]
+    working_dir: /work
+    volumes:
       - .:/work

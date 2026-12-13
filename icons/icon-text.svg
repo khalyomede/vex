@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Vex</title>
+  <defs>
+    <path id="crescent" d="M 320 250 A 302 302 0 1 0 704 250 A 14 14 0 0 0 678 258 C 678 480 574 606 512 606 C 450 606 346 480 346 258 A 14 14 0 0 0 320 250 Z"/>
+    <clipPath id="inside"><use href="#crescent"/></clipPath>
+    <radialGradient id="night" cx="50%" cy="48%" r="70%">
+      <stop offset="0" stop-color="#16263F"/>
+      <stop offset="1" stop-color="#0B1222"/>
+    </radialGradient>
+    <linearGradient id="moon" x1="230" y1="700" x2="800" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#56BDF0"/>
+      <stop offset="0.5" stop-color="#4AA8E6"/>
+      <stop offset="1" stop-color="#45E2CA"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="346" y1="300" x2="630" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A6EEFF" stop-opacity="0.75"/>
+      <stop offset="0.8" stop-color="#A6EEFF" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#A6EEFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="678" y1="300" x2="512" y2="606" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3F86DC" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#3F86DC" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#night)"/>
+  <g transform="translate(124 19) scale(0.76)">
+    <use href="#crescent" fill="#4FD6E0" opacity="0.55" filter="url(#glow)"/>
+    <use href="#crescent" fill="url(#moon)"/>
+    <g clip-path="url(#inside)" fill="none" stroke-linecap="butt">
+      <path d="M 678 240 C 678 480 574 606 512 606" stroke="url(#shade)" stroke-width="64"/>
+      <path d="M 346 240 C 346 480 450 606 512 606 C 545 606 575 598 600 585" stroke="url(#fold)" stroke-width="72"/>
+    </g>
+  </g>
+  <linearGradient id="word" x1="0" y1="690" x2="0" y2="830" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#72D6FA"/>
+    <stop offset="1" stop-color="#4EAFEF"/>
+  </linearGradient>
+  <g fill="none" stroke="url(#word)" stroke-width="38" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 334 708 L 396 822 L 458 708"/>
+    <path d="M 586 708 H 512 V 822 H 586 M 512 765 H 574"/>
+    <path d="M 630 708 L 706 822 M 706 708 L 630 822"/>
+  </g>
+</svg>
