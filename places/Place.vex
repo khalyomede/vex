@@ -10,12 +10,17 @@ from vex import String
 from app.geography import Longitude
 from app import PlaceError
 
-async function describe(name: String, value: Float): Result<Nothing, PlaceError> {
-  variable longitude: Longitude = try Longitude(value = value)
+type Place {
+  name: String
+  longitude: Float
+}
+
+async function (place: Place) describe(): Result<Nothing, PlaceError> {
+  variable longitude: Longitude = try Longitude(value = place.longitude)
   variable side: String = match longitude.is_east() {
     Boolean.True -> "east"
     Boolean.False -> "west"
   }
-  try await Output.log(message = "${name} is at ${longitude.value}, ${side} of Greenwich")
+  try await Output.log(message = "${place.name} is at ${longitude.value}, ${side} of Greenwich")
   return Result.Ok
 }

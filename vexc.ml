@@ -67,6 +67,10 @@
    Conversions: n.to_string(), n.to_float(), text.to_integer() and text.to_float() (a
    Result with ConversionError), and x.round(), x.floor(), x.ceil() (a Result with
    OverflowError).
+   Names of variables, parameters, functions and fields are snake_case.
+   Every function belongs to a type: function (receipt: Receipt) print(): ..., called
+   receipt.print(). Only new is declared on the type itself. Functions without a name,
+   given to map or Test, are values and belong to no type.
    Not yet: functions stored in variables.
 *)
 
@@ -630,6 +634,35 @@ let parse (toks : (token * pos) array) : program =
         (sprintf "The function \"%s\" needs a return type. Write: function %s(...): Type {" fname fname);
     advance ();
     let ret = type_expr () in
+    (* Every function belongs to a type: what it works on comes first, as its receiver. *)
+    if owner = Free then begin
+      let rec show (t : type_expr) =
+        if t.targs = [] then t.tname else sprintf "%s<%s>" t.tname (String.concat ", " (List.map show t.targs))
+      in
+      let param (n, _, t) = sprintf "%s: %s" n (show t) in
+      let async = if is_async then "async " else "" in
+      fail fpos
+        (match List.rev !params with
+         | [] ->
+             sprintf
+               "Every function belongs to a type. Give \"%s\" a receiver, the value it works on:\n\
+                %sfunction (value: Type) %s(): %s { ... }"
+               fname async fname (show ret)
+         | ((p, _, t) as first) :: rest ->
+             let builtin =
+               List.mem t.tname [ "Integer"; "Float"; "String"; "Boolean"; "List"; "Maybe"; "Result"; "Nothing" ]
+             in
+             sprintf
+               "Every function belongs to a type. Make %s the receiver of \"%s\":\n\
+                %sfunction (%s) %s(%s): %s { ... }\n\
+                and call it %s.%s(...).%s"
+               p fname async (param first) fname (String.concat ", " (List.map param rest)) (show ret) p fname
+               (if builtin then
+                  sprintf
+                    "\n%s is a built-in type, which gets functions of your own in Vex 0.2. For now, hold the value in a type of yours."
+                    t.tname
+                else ""))
+    end;
     expect_sym "{";
     let body = ref [] in
     while peek () <> Sym "}" && peek () <> Eof do body := stmt () :: !body done;
@@ -1045,6 +1078,40 @@ let rec resolve (u : unions) (t : type_expr) : ty =
       fail t.tpos (sprintf "Unknown type '%s'. To group errors, declare: union %s { ... | ... }" n n)
   | n -> fail t.tpos (sprintf "Unknown type '%s'." n)
 
+(* snake_case: lowercase words of letters and digits, joined by single '_'. *)
+let is_snake name =
+  let n = String.length name in
+  n > 0
+  && name.[0] >= 'a' && name.[0] <= 'z'
+  && name.[n - 1] <> '_'
+  && String.for_all (fun c -> (c >= 'a' && c <= 'z') || is_digit c || c = '_') name
+  && not (List.mem "" (String.split_on_char '_' name))
+
+(* "firstName" -> "first_name", "Total__Price_" -> "total_price". *)
+let to_snake name =
+  let b = Buffer.create (String.length name + 4) in
+  String.iteri
+    (fun i ch ->
+      if is_upper ch then begin
+        if i > 0 && not (is_upper name.[i - 1]) then Buffer.add_char b '_';
+        Buffer.add_char b (Char.lowercase_ascii ch)
+      end
+      else Buffer.add_char b ch)
+    name;
+  String.concat "_" (List.filter (fun w -> w <> "") (String.split_on_char '_' (Buffer.contents b)))
+
+(* Variables, parameters, functions, fields: every name that is not a type. *)
+let check_lowercase pos what name =
+  if not (is_snake name) then
+    if is_upper name.[0] then
+      fail pos
+        (sprintf "%s names are lowercase snake_case, because capitalized names are types. Write \"%s\"."
+           what (to_snake name))
+    else
+      fail pos
+        (sprintf "%s names are written in snake_case: lowercase words joined by '_'. Write \"%s\"."
+           what (to_snake name))
+
 let check_unions (decls : union_decl list) (types : type_decl list) : unions =
   let u =
     {
@@ -1067,7 +1134,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) : unions =
         fail d.tdpos (sprintf "The type \"%s\" is declared twice." d.tdname);
       (match d.implements with
        | Some ("Error", _) | None -> ()
-       | Some (i, ipos) -> fail ipos (sprintf "There is no interface named %s. Only Error exists for now." i));
+       | Some (i, ipos) -> fail ipos (sprintf "There is no contract named %s. Only Error exists for now." i));
       Hashtbl.add u.types d.tdname d)
     types;
   let builtin_pos = no_pos in
@@ -1177,10 +1244,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) : unions =
           let resolved =
             List.map
               (fun (f, fpos, te) ->
-                if is_upper f.[0] then
-                  fail fpos
-                    (sprintf "Value names are lowercase snake_case, because capitalized names are types. Write \"%s\"."
-                       (String.uncapitalize_ascii f));
+                check_lowercase fpos "Value" f;
                 if List.mem f !fseen then fail fpos (sprintf "The value \"%s\" is declared twice in %s." f v);
                 fseen := f :: !fseen;
                 (f, resolve u te))
@@ -1202,10 +1266,7 @@ let check_types (u : unions) (types : type_decl list) : unit =
       let fields =
         List.map
           (fun (f, fpos, te) ->
-            if f <> "" && is_upper f.[0] then
-              fail fpos
-                (sprintf "Field names are lowercase snake_case, because capitalized names are types. Write \"%s\"."
-                   (String.uncapitalize_ascii f));
+            check_lowercase fpos "Field" f;
             if List.mem f !seen then fail fpos (sprintf "The field \"%s\" is declared twice." f);
             seen := f :: !seen;
             (f, resolve u te))
@@ -1315,12 +1376,6 @@ type ctx = {
   has_output : bool;
 }
 
-let check_lowercase pos what name =
-  if name <> "" && is_upper name.[0] then
-    fail pos
-      (sprintf "%s names are lowercase snake_case, because capitalized names are types. Write \"%s\"."
-         what (String.uncapitalize_ascii name))
-
 let unknown_variable pos name =
   if name = "Ok" || name = "Error" then
     fail pos (sprintf "Variants are qualified. Write Result.%s." name)
@@ -1380,8 +1435,8 @@ let fn_label (f : func) =
 
 let not_a_value_function pos =
   fail pos
-    "A function can only be given to a list function or a Test for now, like: numbers.map(with = double)\n\
-     or: numbers.map(with = function (number: Integer): Integer { ... })"
+    "A function without a name can only be given to a list function or a Test for now, like:\n\
+     numbers.map(with = function (number: Integer): Integer { ... })"
 
 let unreachable_after (st : stmt) next =
   fail (stmt_pos next)
@@ -2075,7 +2130,7 @@ and callback ctx env (f : expr) (inputs : ty list) : ty * bool =
   | Var n when List.mem_assoc n env ->
       fail f.pos (sprintf "\"%s\" is a variable, not a function." n)
   | _ ->
-      fail f.pos "Expected a function: a function's name, like with = double,\nor an anonymous function, like with = function (item: Type): Type { ... }"
+      fail f.pos "Expected a function without a name, like with = function (item: Type): Type { ... }"
 
 and check_args ctx env pos callee (params : (string * ty) list) (args : arg list) : unit =
   let given = ref [] in

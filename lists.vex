@@ -18,18 +18,17 @@ type Book {
   pages: Integer
 }
 
-function describe(book: Book): String {
+function (book: Book) describe(): String {
   return "${book.title} (${book.price} €)"
 }
 
-async function announce(title: String): Result<Nothing, OutputError> {
-  try await Output.log(message = "- ${title}")
-  return Result.Ok
+type Shelf {
+  books: List<Book>
 }
 
-async function report(books: List<Book>, budget: Float): Result<Nothing, OutputError> {
+async function (shelf: Shelf) report(budget: Float): Result<Nothing, OutputError> {
   // An anonymous function can use the values around it, like budget.
-  variable affordable: List<Book> = books.filter(with = function (book: Book): Boolean {
+  variable affordable: List<Book> = shelf.books.filter(with = function (book: Book): Boolean {
     return book.price.is_less_than(value = budget)
   })
   variable prices: List<Float> = affordable.map(with = function (book: Book): Float {
@@ -47,7 +46,9 @@ async function report(books: List<Book>, budget: Float): Result<Nothing, OutputE
     Result.Error -> 0
   }
   variable count: Integer = affordable.length()
-  variable names: String = affordable.map(with = describe).join(separator = ", ")
+  variable names: String = affordable.map(with = function (book: Book): String {
+    return book.describe()
+  }).join(separator = ", ")
   try await Output.log(message = "Under ${budget} €: ${names}")
   try await Output.log(message = "${count} books, ${pages} pages, ${total} € in total")
   return Result.Ok
@@ -63,9 +64,14 @@ variable books: List<Book> = [
 variable titles: List<String> = books.map(with = function (book: Book): String {
   return book.title
 })
-variable announced: List<Result<Nothing, OutputError>> = await titles.map(with = announce)
+variable announced: List<Result<Nothing, OutputError>> = await titles.map(with = async function (title: String): Result<Nothing, OutputError> {
+  try await Output.log(message = "- ${title}")
+  return Result.Ok
+})
 
-return match await report(books = books, budget = 10.0) {
+variable shelf: Shelf = Shelf(books = books)
+
+return match await shelf.report(budget = 10.0) {
   Result.Ok -> match announced.get(index = 0) {
     Maybe.Some(first) -> match first {
       Result.Ok -> 0

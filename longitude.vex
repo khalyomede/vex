@@ -35,24 +35,32 @@ function (longitude: Longitude) is_east(): Boolean {
 
 union PlaceError { OutOfBoundError | OutputError }
 
-async function describe(name: String, value: Float): Result<Nothing, PlaceError> {
-  variable longitude: Longitude = try Longitude(value = value)
+type Place {
+  name: String
+  longitude: Float
+}
+
+async function (place: Place) describe(): Result<Nothing, PlaceError> {
+  variable longitude: Longitude = try Longitude(value = place.longitude)
   variable side: String = match longitude.is_east() {
     Boolean.True -> "east"
     Boolean.False -> "west"
   }
-  try await Output.log(message = "${name} is at ${longitude.value}, ${side} of Greenwich")
+  try await Output.log(message = "${place.name} is at ${longitude.value}, ${side} of Greenwich")
   return Result.Ok
 }
 
 // Every argument is a literal: the compiler runs Longitude.new itself and proves the
 // value valid, so this is a plain Longitude. Longitude(value = 200.0) would not compile.
 variable greenwich: Longitude = Longitude(value = 0.0)
-variable paris: Result<Nothing, PlaceError> = await describe(name = "Paris", value = 2.3522)
-variable nowhere: Result<Nothing, PlaceError> = await describe(name = "Nowhere", value = 200.0)
+variable paris: Place = Place(name = "Paris", longitude = 2.3522)
+variable nowhere: Place = Place(name = "Nowhere", longitude = 200.0)
 
-return match paris {
-  Result.Ok -> match nowhere {
+variable paris_described: Result<Nothing, PlaceError> = await paris.describe()
+variable nowhere_described: Result<Nothing, PlaceError> = await nowhere.describe()
+
+return match paris_described {
+  Result.Ok -> match nowhere_described {
     Result.Ok -> match greenwich.is_east() {
       Boolean.True -> 1
       Boolean.False -> 0
