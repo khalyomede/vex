@@ -110,6 +110,8 @@ return match await Output.log(message = "Hello world") {
 }
 ```
 
+[Back to About](#about)
+
 ### What Vex is for
 
 Vex is well suited for programs like:
@@ -118,17 +120,23 @@ Vex is well suited for programs like:
 - Command line tools
 - Scheduled tasks and queue workers
 
+[Back to About](#about)
+
 ### Key ideas
 
 - **Safety**: No `null`/`nil`, no unexpected throwed exceptions, no `undefined`, no `Any`, no `panic()`, no `mut`
 - **Immutability**: a value never changes. To change something, build a new value from the old one.
-- **Explicit errors**: a function that can fail returns a `Result`, and the compiler refuses a program that ignores it. There are no exceptions and no `null`.
+- **Explicit errors**: a function that can fail returns a `Result`, and the compiler refuses a program that ignores it.
 - **Readability**: arguments are always named, and there are no symbols for operations: you write `price.add(value = tax)`, not `price + tax`.
 - **Checked early**: values written in the code are checked while compiling. An impossible value is a compile error, not a crash in production.
 - **No memory management**: you never allocate or free memory yourself.
 - **Safe parallelism** (planned): since values never change, parallel code will not be able to corrupt shared memory.
 
 Vex favors safety and clarity over raw speed. Programs compile to native code, through C.
+
+[Back to About](#about)
+
+[Back to summary](#summary)
 
 ## Installation
 
@@ -165,6 +173,8 @@ The tests build the compiler from `src/vexc.ml` themselves, so they never run an
 docker compose run --rm --entrypoint sh ocaml tests/run.sh --update
 ```
 
+[Back to Installation](#installation)
+
 ### The playground
 
 The playground is a static page in [docs/playground](docs/playground), published by GitHub Pages. It runs the real compiler: [js_of_ocaml](https://ocsigen.org/js_of_ocaml/) turns `src/vexc.ml` into JavaScript, and [src/playground.ml](src/playground.ml) gives the page a `vexCheck(code)` function. After changing the compiler, rebuild `docs/playground/vexc.js`:
@@ -185,6 +195,8 @@ To try the page on your computer, serve `docs` like GitHub Pages does, then open
 docker compose up docs
 ```
 
+[Back to Installation](#installation)
+
 ### Editor support
 
 Vex has syntax highlighting for Visual Studio Code, in [editors/vscode](editors/vscode). To try it, copy that folder into your extensions folder, and restart VS Code:
@@ -193,25 +205,28 @@ Vex has syntax highlighting for Visual Studio Code, in [editors/vscode](editors/
 cp -r editors/vscode ~/.vscode/extensions/vex
 ```
 
+[Back to Installation](#installation)
+
+[Back to summary](#summary)
+
 ## Documentation
 
 - [Hello world](#hello-world)
 - [Commands](#commands)
-- [Programs and modules](#programs-and-modules)
+- [Platforms](#platforms)
 - [Comments](#comments)
 - [Variables](#variables)
-- [Built-in types](#built-in-types)
+- [Types](#types)
 - [Functions](#functions)
-- [Async functions](#async-functions)
-- [Errors](#errors)
-- [Your own types](#your-own-types)
+- [Conditions](#conditions)
+- [Repeating](#repeating)
 - [Unions](#unions)
 - [Contracts](#contracts)
-- [match](#match)
-- [Equality](#equality)
-- [Projects and imports](#projects-and-imports)
-- [Tests](#tests)
+- [Error handling](#error-handling)
+- [Modules and imports](#modules-and-imports)
+- [Testing](#testing)
 - [Examples](#examples)
+- [API](#api)
 
 ### Hello world
 
@@ -230,6 +245,8 @@ return match await Output.log(message = "Hello world") {
 }
 ```
 
+[Back to Documentation](#documentation)
+
 ### Commands
 
 Today, the compiler is a single command: `vexc` turns a `.vex` file into a program you can run.
@@ -243,12 +260,14 @@ It also leaves the generated C code next to it, in `main.c`.
 
 A `vex` command is planned, with `vex run main.vex` to try a program, and `vex build --os linux main.vex` to build it for a given system.
 
-### Programs and modules
+[Back to Documentation](#documentation)
 
-Every file starts by saying what it is.
+### Platforms
+
+Every program starts by saying where it runs, with its platform. The platform decides what the program can use: a console program can print to the output with `Output`, and gives an exit code when it ends.
 
 - `platform console` starts a **program**: a file you compile and run. It ends with `return` and an exit code between `0` and `255`, where `0` means success.
-- `module app` starts a **module**: a file that a program imports. See [Projects and imports](#projects-and-imports).
+- `module app` starts a **module** instead: a file that a program imports. See [Modules and imports](#modules-and-imports).
 
 The smallest program does nothing, and succeeds.
 
@@ -257,6 +276,10 @@ platform console
 
 return 0
 ```
+
+`console` is the only platform for now. Others, like a `javascript` platform to run in browsers, are on the [Roadmap](#roadmap).
+
+[Back to Documentation](#documentation)
 
 ### Comments
 
@@ -268,6 +291,8 @@ from vex import String
 // The name printed on the invoice.
 variable customer: String = "Ada"
 ```
+
+[Back to Documentation](#documentation)
 
 ### Variables
 
@@ -292,636 +317,47 @@ variable retries: Integer = 3
 variable retries: Integer = 4
 ```
 
-### Built-in types
+[Back to Documentation](#documentation)
 
-Vex comes with these types. Like every type, they must be imported before you use them, with `from vex import ...`.
+### Types
 
-- [Boolean](#boolean)
-- [Integer](#integer)
-- [Float](#float)
-- [String](#string)
-- [List](#list)
-- [Maybe](#maybe)
-- [Result](#result)
-- [Nothing](#nothing)
+Every value has a type, and the compiler checks that each value is used as its type allows.
 
-Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
+- [Built-in types](#built-in-types)
+- [Custom types](#custom-types)
+- [Check at instantiation (new)](#check-at-instantiation-new)
+- [Equality](#equality)
 
-<!-- skip -->
-```typescript
-function (number: Integer) add(value: Integer): Result<Integer, OverflowError>
-```
+#### Built-in types
 
-#### Boolean
+Vex comes with these types. Like every type, they must be imported before you use them, with `from vex import ...`. Their functions are listed in the [API](#api).
 
-A Boolean is either `Boolean.True` or `Boolean.False`. You check it with [match](#match).
+| Type | What it holds | Example |
+|---|---|---|
+| [`Boolean`](#boolean) | `Boolean.True` or `Boolean.False`. | `Boolean.True` |
+| [`Integer`](#integer) | A whole number, from -2⁶³ to 2⁶³ - 1 (about 9 billion billion). | `42` |
+| [`Float`](#float) | A number with decimals, precise to about 15 digits, always written with a dot. | `2.0` |
+| [`String`](#string) | A piece of text, between double quotes. | `"Ada"` |
+| [`List`](#list) | Several values of the same type, in order. `List<String>` holds texts. | `["rust", "go"]` |
+| [`Maybe`](#maybe) | A value that may be missing. See [Absent values](#absent-values-maybe). | `Maybe.None` |
+| [`Result`](#result) | The outcome of something that can fail. See [Errors](#errors-result). | `Result.Ok(42)` |
+| `Nothing` | No value: a function that gives nothing back returns `Result<Nothing, ...>`, and succeeds with a plain `Result.Ok`. | `Result.Ok` |
 
 ```typescript
 from vex import Boolean
+from vex import Float
+from vex import Integer
+from vex import List
 from vex import String
 
 variable conditions_accepted: Boolean = Boolean.True
-
-variable message: String = match conditions_accepted {
-  Boolean.True -> "Your account has been created."
-  Boolean.False -> "Please accept the conditions first."
-}
-```
-
-##### Boolean functions
-
-- [not (Boolean)](#not-boolean)
-- [and (Boolean)](#and-boolean)
-- [or (Boolean)](#or-boolean)
-- [equals (Boolean)](#equals-boolean)
-
-###### not (Boolean)
-
-Gives the opposite value.
-
-<!-- skip -->
-```typescript
-function (boolean: Boolean) not(): Boolean
-```
-
-```typescript
-from vex import Boolean
-
-variable is_banned: Boolean = Boolean.False
-
-// Boolean.True
-variable is_allowed: Boolean = is_banned.not()
-```
-
-###### and (Boolean)
-
-Gives `Boolean.True` when both values are true.
-
-<!-- skip -->
-```typescript
-function (boolean: Boolean) and(value: Boolean): Boolean
-```
-
-```typescript
-from vex import Boolean
-
-variable is_adult: Boolean = Boolean.True
-variable has_card: Boolean = Boolean.False
-
-// Boolean.False
-variable can_borrow: Boolean = is_adult.and(value = has_card)
-```
-
-###### or (Boolean)
-
-Gives `Boolean.True` when at least one of the values is true.
-
-<!-- skip -->
-```typescript
-function (boolean: Boolean) or(value: Boolean): Boolean
-```
-
-```typescript
-from vex import Boolean
-
-variable is_admin: Boolean = Boolean.False
-variable is_author: Boolean = Boolean.True
-
-// Boolean.True
-variable can_edit: Boolean = is_admin.or(value = is_author)
-```
-
-###### equals (Boolean)
-
-Gives `Boolean.True` when both values are the same.
-
-<!-- skip -->
-```typescript
-function (boolean: Boolean) equals(value: Boolean): Boolean
-```
-
-```typescript
-from vex import Boolean
-
-variable wants_newsletter: Boolean = Boolean.True
-variable subscribed: Boolean = Boolean.False
-
-// Boolean.False
-variable up_to_date: Boolean = wants_newsletter.equals(value = subscribed)
-```
-
-#### Integer
-
-An Integer is a whole number, from -2⁶³ to 2⁶³ - 1 (about 9 billion billion).
-
-```typescript
-from vex import Integer
-
 variable max_retries: Integer = 5
-```
-
-Arithmetic can fail: a result too large for an Integer is an `OverflowError`, and dividing by zero is a `DivisionByZeroError`. So these functions return a [Result](#result).
-
-##### Integer functions
-
-- [add (Integer)](#add-integer)
-- [subtract (Integer)](#subtract-integer)
-- [multiply (Integer)](#multiply-integer)
-- [divide (Integer)](#divide-integer)
-- [remainder (Integer)](#remainder-integer)
-- [equals (Integer)](#equals-integer)
-- [is_less_than (Integer)](#is_less_than-integer)
-- [is_greater_than (Integer)](#is_greater_than-integer)
-- [is_between (Integer)](#is_between-integer)
-- [to_string (Integer)](#to_string-integer)
-- [to_float (Integer)](#to_float-integer)
-
-###### add (Integer)
-
-Adds a number.
-
-<!-- skip -->
-```typescript
-function (number: Integer) add(value: Integer): Result<Integer, OverflowError>
-```
-
-```typescript
-from vex import Integer
-from vex import Result
-
-variable age: Integer = 25
-
-// 35
-variable age_in_ten_years: Integer = match age.add(value = 10) {
-  Result.Ok(older) -> older
-  Result.Error -> age
-}
-```
-
-###### subtract (Integer)
-
-Subtracts a number.
-
-<!-- skip -->
-```typescript
-function (number: Integer) subtract(value: Integer): Result<Integer, OverflowError>
-```
-
-```typescript
-from vex import Integer
-from vex import OverflowError
-from vex import Result
-
-variable stock: Integer = 12
-
-// Result.Ok(9)
-variable left: Result<Integer, OverflowError> = stock.subtract(value = 3)
-```
-
-###### multiply (Integer)
-
-Multiplies by a number.
-
-<!-- skip -->
-```typescript
-function (number: Integer) multiply(value: Integer): Result<Integer, OverflowError>
-```
-
-```typescript
-from vex import Integer
-from vex import OverflowError
-from vex import Result
-
-variable delay: Integer = 5
-
-// Result.Ok(10)
-variable next_delay: Result<Integer, OverflowError> = delay.multiply(value = 2)
-```
-
-###### divide (Integer)
-
-Divides by a number, and rounds toward zero: `7` divided by `2` is `3`. It fails with a `DivisionError`, which is either a `DivisionByZeroError` or an `OverflowError`.
-
-<!-- skip -->
-```typescript
-function (number: Integer) divide(value: Integer): Result<Integer, DivisionError>
-```
-
-```typescript
-from vex import DivisionError
-from vex import Integer
-from vex import Result
-
-variable minutes: Integer = 135
-
-// Result.Ok(2)
-variable hours: Result<Integer, DivisionError> = minutes.divide(value = 60)
-```
-
-###### remainder (Integer)
-
-What is left after dividing, with the sign of the divided number.
-
-<!-- skip -->
-```typescript
-function (number: Integer) remainder(value: Integer): Result<Integer, DivisionByZeroError>
-```
-
-```typescript
-from vex import DivisionByZeroError
-from vex import Integer
-from vex import Result
-
-variable minutes: Integer = 135
-
-// Result.Ok(15)
-variable minutes_left: Result<Integer, DivisionByZeroError> = minutes.remainder(value = 60)
-```
-
-###### equals (Integer)
-
-Gives `Boolean.True` when both numbers are the same.
-
-<!-- skip -->
-```typescript
-function (number: Integer) equals(value: Integer): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import Integer
-
-variable answer: Integer = 42
-
-// Boolean.True
-variable is_right: Boolean = answer.equals(value = 42)
-```
-
-###### is_less_than (Integer)
-
-Gives `Boolean.True` when the number is smaller than the other.
-
-<!-- skip -->
-```typescript
-function (number: Integer) is_less_than(value: Integer): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import Integer
-
-variable age: Integer = 16
-
-// Boolean.True
-variable is_minor: Boolean = age.is_less_than(value = 18)
-```
-
-###### is_greater_than (Integer)
-
-Gives `Boolean.True` when the number is larger than the other.
-
-<!-- skip -->
-```typescript
-function (number: Integer) is_greater_than(value: Integer): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import Integer
-
-variable cart_total: Integer = 120
-
-// Boolean.True
-variable free_shipping: Boolean = cart_total.is_greater_than(value = 100)
-```
-
-###### is_between (Integer)
-
-Gives `Boolean.True` when the number is between the minimum and the maximum, both included.
-
-<!-- skip -->
-```typescript
-function (number: Integer) is_between(minimum: Integer, maximum: Integer): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import Integer
-
-variable rating: Integer = 5
-
-// Boolean.True
-variable is_valid: Boolean = rating.is_between(minimum = 1, maximum = 5)
-```
-
-###### to_string (Integer)
-
-Gives the number as a text.
-
-<!-- skip -->
-```typescript
-function (number: Integer) to_string(): String
-```
-
-```typescript
-from vex import Integer
-from vex import String
-
-variable year: Integer = 2026
-
-// "2026"
-variable text: String = year.to_string()
-```
-
-###### to_float (Integer)
-
-Gives the number as a Float. It is exact up to 2⁵³, about 9 million billion.
-
-<!-- skip -->
-```typescript
-function (number: Integer) to_float(): Float
-```
-
-```typescript
-from vex import Float
-from vex import Integer
-
-variable quantity: Integer = 3
-
-// 3.0
-variable amount: Float = quantity.to_float()
-```
-
-#### Float
-
-A Float is a number with decimals, precise to about 15 digits. It is always written with a dot: `2.0`, not `2`.
-
-```typescript
-from vex import Float
-
 variable grade: Float = 17.79
+variable first_name: String = "Ada"
+variable languages: List<String> = ["rust", "go", "javascript"]
 ```
 
-A Float is always a real number: a result too large to fit, or a division by zero, is an error, never "infinity". So arithmetic returns a [Result](#result), like for Integers.
-
-##### Float functions
-
-- [add (Float)](#add-float)
-- [subtract (Float)](#subtract-float)
-- [multiply (Float)](#multiply-float)
-- [divide (Float)](#divide-float)
-- [equals (Float)](#equals-float)
-- [is_less_than (Float)](#is_less_than-float)
-- [is_greater_than (Float)](#is_greater_than-float)
-- [is_between (Float)](#is_between-float)
-- [round (Float)](#round-float)
-- [floor (Float)](#floor-float)
-- [ceil (Float)](#ceil-float)
-- [to_string (Float)](#to_string-float)
-
-###### add (Float)
-
-Adds a number.
-
-<!-- skip -->
-```typescript
-function (number: Float) add(value: Float): Result<Float, OverflowError>
-```
-
-```typescript
-from vex import Float
-from vex import Result
-
-variable price: Float = 9.5
-
-// 11.5
-variable with_shipping: Float = match price.add(value = 2.0) {
-  Result.Ok(total) -> total
-  Result.Error -> price
-}
-```
-
-###### subtract (Float)
-
-Subtracts a number.
-
-<!-- skip -->
-```typescript
-function (number: Float) subtract(value: Float): Result<Float, OverflowError>
-```
-
-```typescript
-from vex import Float
-from vex import OverflowError
-from vex import Result
-
-variable balance: Float = 100.0
-
-// Result.Ok(75.5)
-variable after_payment: Result<Float, OverflowError> = balance.subtract(value = 24.5)
-```
-
-###### multiply (Float)
-
-Multiplies by a number.
-
-<!-- skip -->
-```typescript
-function (number: Float) multiply(value: Float): Result<Float, OverflowError>
-```
-
-```typescript
-from vex import Float
-from vex import OverflowError
-from vex import Result
-
-variable price: Float = 20.0
-
-// Result.Ok(24.0)
-variable with_tax: Result<Float, OverflowError> = price.multiply(value = 1.2)
-```
-
-###### divide (Float)
-
-Divides by a number. It fails with a `DivisionError`, which is either a `DivisionByZeroError` or an `OverflowError`.
-
-<!-- skip -->
-```typescript
-function (number: Float) divide(value: Float): Result<Float, DivisionError>
-```
-
-```typescript
-from vex import DivisionError
-from vex import Float
-from vex import Result
-
-variable bill: Float = 90.0
-
-// Result.Ok(30.0)
-variable share: Result<Float, DivisionError> = bill.divide(value = 3.0)
-```
-
-###### equals (Float)
-
-Gives `Boolean.True` when both numbers are the same.
-
-<!-- skip -->
-```typescript
-function (number: Float) equals(value: Float): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import Float
-
-variable temperature: Float = 0.0
-
-// Boolean.True
-variable is_freezing_point: Boolean = temperature.equals(value = 0.0)
-```
-
-###### is_less_than (Float)
-
-Gives `Boolean.True` when the number is smaller than the other.
-
-<!-- skip -->
-```typescript
-function (number: Float) is_less_than(value: Float): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import Float
-
-variable grade: Float = 9.5
-
-// Boolean.True
-variable failed: Boolean = grade.is_less_than(value = 10.0)
-```
-
-###### is_greater_than (Float)
-
-Gives `Boolean.True` when the number is larger than the other.
-
-<!-- skip -->
-```typescript
-function (number: Float) is_greater_than(value: Float): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import Float
-
-variable temperature: Float = 38.5
-
-// Boolean.True
-variable has_fever: Boolean = temperature.is_greater_than(value = 38.0)
-```
-
-###### is_between (Float)
-
-Gives `Boolean.True` when the number is between the minimum and the maximum, both included.
-
-<!-- skip -->
-```typescript
-function (number: Float) is_between(minimum: Float, maximum: Float): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import Float
-
-variable latitude: Float = 48.85
-
-// Boolean.True
-variable is_valid: Boolean = latitude.is_between(minimum = -90.0, maximum = 90.0)
-```
-
-###### round (Float)
-
-Gives the nearest Integer. Halves go away from zero: `2.5` gives `3`, and `-2.5` gives `-3`. A Float too large for an Integer is an `OverflowError`.
-
-<!-- skip -->
-```typescript
-function (number: Float) round(): Result<Integer, OverflowError>
-```
-
-```typescript
-from vex import Float
-from vex import Integer
-from vex import OverflowError
-from vex import Result
-
-variable grade: Float = 17.79
-
-// Result.Ok(18)
-variable rounded: Result<Integer, OverflowError> = grade.round()
-```
-
-###### floor (Float)
-
-Gives the nearest Integer below, or equal.
-
-<!-- skip -->
-```typescript
-function (number: Float) floor(): Result<Integer, OverflowError>
-```
-
-```typescript
-from vex import Float
-from vex import Integer
-from vex import OverflowError
-from vex import Result
-
-variable age: Float = 17.9
-
-// Result.Ok(17)
-variable full_years: Result<Integer, OverflowError> = age.floor()
-```
-
-###### ceil (Float)
-
-Gives the nearest Integer above, or equal.
-
-<!-- skip -->
-```typescript
-function (number: Float) ceil(): Result<Integer, OverflowError>
-```
-
-```typescript
-from vex import Float
-from vex import Integer
-from vex import OverflowError
-from vex import Result
-
-variable boxes_needed: Float = 4.2
-
-// Result.Ok(5)
-variable boxes: Result<Integer, OverflowError> = boxes_needed.ceil()
-```
-
-###### to_string (Float)
-
-Gives the number as a text.
-
-<!-- skip -->
-```typescript
-function (number: Float) to_string(): String
-```
-
-```typescript
-from vex import Float
-from vex import String
-
-variable price: Float = 9.5
-
-// "9.5"
-variable text: String = price.to_string()
-```
-
-#### String
-
-A String is a piece of text, written between double quotes. Inside it, `${...}` inserts a variable, or one of its fields.
+Inside a String, `${...}` inserts a variable, or one of its fields.
 
 ```typescript
 from vex import String
@@ -931,824 +367,11 @@ variable greeting: String = "Hello ${first_name}"
 ```
 
 > [!WARNING]
-> Only `String`, `Integer` and `Float` values can go inside `${...}` for now. For a Boolean, a union or your own type, build the text first, for example with [match](#match).
+> Only `String`, `Integer` and `Float` values can go inside `${...}` for now. For a Boolean, a union or your own type, build the text first, for example with [match](#conditions).
 
-##### String functions
+[Back to Types](#types)
 
-- [length (String)](#length-string)
-- [is_empty (String)](#is_empty-string)
-- [equals (String)](#equals-string)
-- [contains (String)](#contains-string)
-- [starts_with (String)](#starts_with-string)
-- [ends_with (String)](#ends_with-string)
-- [split (String)](#split-string)
-- [to_integer (String)](#to_integer-string)
-- [to_float (String)](#to_float-string)
-
-###### length (String)
-
-Gives the number of characters, not bytes: `"été"` has a length of `3`.
-
-<!-- skip -->
-```typescript
-function (text: String) length(): Integer
-```
-
-```typescript
-from vex import Integer
-from vex import String
-
-variable city: String = "Orléans"
-
-// 7
-variable letters: Integer = city.length()
-```
-
-###### is_empty (String)
-
-Gives `Boolean.True` when the text has no characters.
-
-<!-- skip -->
-```typescript
-function (text: String) is_empty(): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import String
-
-variable comment: String = ""
-
-// Boolean.True
-variable no_comment: Boolean = comment.is_empty()
-```
-
-###### equals (String)
-
-Gives `Boolean.True` when both texts are the same, character for character.
-
-<!-- skip -->
-```typescript
-function (text: String) equals(value: String): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import String
-
-variable answer: String = "yes"
-
-// Boolean.True
-variable agreed: Boolean = answer.equals(value = "yes")
-```
-
-###### contains (String)
-
-Gives `Boolean.True` when the other text appears in this one.
-
-<!-- skip -->
-```typescript
-function (text: String) contains(value: String): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import String
-
-variable email: String = "ada@example.com"
-
-// Boolean.True
-variable has_at_sign: Boolean = email.contains(value = "@")
-```
-
-###### starts_with (String)
-
-Gives `Boolean.True` when the text begins with the other one.
-
-<!-- skip -->
-```typescript
-function (text: String) starts_with(value: String): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import String
-
-variable url: String = "https://example.com"
-
-// Boolean.True
-variable is_secure: Boolean = url.starts_with(value = "https://")
-```
-
-###### ends_with (String)
-
-Gives `Boolean.True` when the text ends with the other one.
-
-<!-- skip -->
-```typescript
-function (text: String) ends_with(value: String): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import String
-
-variable file_name: String = "invoice.pdf"
-
-// Boolean.True
-variable is_pdf: Boolean = file_name.ends_with(value = ".pdf")
-```
-
-###### split (String)
-
-Cuts the text at each separator, and gives the pieces. An empty separator gives each character.
-
-<!-- skip -->
-```typescript
-function (text: String) split(separator: String): List<String>
-```
-
-```typescript
-from vex import List
-from vex import String
-
-variable tags: String = "vex,compiler,ocaml"
-
-// ["vex", "compiler", "ocaml"]
-variable each_tag: List<String> = tags.split(separator = ",")
-```
-
-###### to_integer (String)
-
-Reads a whole number. The text must be written like an Integer in Vex, like `"-12"`, without spaces or a `+`. Otherwise, or when the number is too large, the result is a `ConversionError`.
-
-<!-- skip -->
-```typescript
-function (text: String) to_integer(): Result<Integer, ConversionError>
-```
-
-```typescript
-from vex import ConversionError
-from vex import Integer
-from vex import Result
-from vex import String
-
-variable typed: String = "42"
-
-// Result.Ok(42)
-variable age: Result<Integer, ConversionError> = typed.to_integer()
-```
-
-###### to_float (String)
-
-Reads a number with or without decimals, like `"2.5"` or `"3"`. Otherwise, the result is a `ConversionError`.
-
-<!-- skip -->
-```typescript
-function (text: String) to_float(): Result<Float, ConversionError>
-```
-
-```typescript
-from vex import ConversionError
-from vex import Float
-from vex import Result
-from vex import String
-
-variable typed: String = "19.99"
-
-// Result.Ok(19.99)
-variable price: Result<Float, ConversionError> = typed.to_float()
-```
-
-#### List
-
-A List holds several values of the same type, in order. Its type says what it holds: `List<String>` is a list of texts.
-
-```typescript
-from vex import List
-from vex import String
-
-variable languages: List<String> = ["rust", "go", "javascript"]
-```
-
-A list never changes: `append` gives a new list. Functions like `filter` and `map` take a [function](#functions), which they call on each item.
-
-##### List functions
-
-- [length (List)](#length-list)
-- [is_empty (List)](#is_empty-list)
-- [get (List)](#get-list)
-- [first (List)](#first-list)
-- [last (List)](#last-list)
-- [find (List)](#find-list)
-- [append (List)](#append-list)
-- [map (List)](#map-list)
-- [filter (List)](#filter-list)
-- [aggregate (List)](#aggregate-list)
-- [sum (List)](#sum-list)
-- [join (List)](#join-list)
-- [equals (List)](#equals-list)
-
-###### length (List)
-
-Gives the number of items.
-
-<!-- skip -->
-```typescript
-function (list: List<T>) length(): Integer
-```
-
-```typescript
-from vex import Integer
-from vex import List
-from vex import String
-
-variable guests: List<String> = ["Ada", "Grace", "Alan"]
-
-// 3
-variable count: Integer = guests.length()
-```
-
-###### is_empty (List)
-
-Gives `Boolean.True` when the list has no items.
-
-<!-- skip -->
-```typescript
-function (list: List<T>) is_empty(): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import List
-from vex import String
-
-variable cart: List<String> = []
-
-// Boolean.True
-variable nothing_to_pay: Boolean = cart.is_empty()
-```
-
-###### get (List)
-
-Gives the item at a position, counting from `0`. Since there may be no item there, it gives a [Maybe](#maybe).
-
-<!-- skip -->
-```typescript
-function (list: List<T>) get(index: Integer): Maybe<T>
-```
-
-```typescript
-from vex import List
-from vex import Maybe
-from vex import String
-
-variable podium: List<String> = ["Ada", "Grace", "Alan"]
-
-// Maybe.Some("Grace")
-variable second: Maybe<String> = podium.get(index = 1)
-```
-
-###### first (List)
-
-Gives the first item, if there is one.
-
-<!-- skip -->
-```typescript
-function (list: List<T>) first(): Maybe<T>
-```
-
-```typescript
-from vex import List
-from vex import Maybe
-from vex import String
-
-variable queue: List<String> = ["Ada", "Grace"]
-
-// Maybe.Some("Ada")
-variable next: Maybe<String> = queue.first()
-```
-
-###### last (List)
-
-Gives the last item, if there is one.
-
-<!-- skip -->
-```typescript
-function (list: List<T>) last(): Maybe<T>
-```
-
-```typescript
-from vex import List
-from vex import Maybe
-from vex import String
-
-variable queue: List<String> = ["Ada", "Grace"]
-
-// Maybe.Some("Grace")
-variable latest: Maybe<String> = queue.last()
-```
-
-###### find (List)
-
-Gives the first item for which the function gives `Boolean.True`, if there is one.
-
-<!-- skip -->
-```typescript
-function (list: List<T>) find(with: function (item: T): Boolean): Maybe<T>
-```
-
-```typescript
-from vex import Boolean
-from vex import Integer
-from vex import List
-from vex import Maybe
-
-variable scores: List<Integer> = [8, 14, 19]
-
-// Maybe.Some(14)
-variable first_pass: Maybe<Integer> = scores.find(with = function (score: Integer): Boolean {
-  return score.is_greater_than(value = 10)
-})
-```
-
-###### append (List)
-
-Gives a new list, with one more item at the end.
-
-<!-- skip -->
-```typescript
-function (list: List<T>) append(value: T): List<T>
-```
-
-```typescript
-from vex import List
-from vex import String
-
-variable guests: List<String> = ["Ada", "Grace"]
-
-// ["Ada", "Grace", "Alan"]
-variable more_guests: List<String> = guests.append(value = "Alan")
-```
-
-###### map (List)
-
-Gives a new list, made of what the function gives for each item.
-
-<!-- skip -->
-```typescript
-function (list: List<T>) map(with: function (item: T): U): List<U>
-```
-
-```typescript
-from vex import Integer
-from vex import List
-from vex import String
-
-variable names: List<String> = ["Ada", "Grace"]
-
-// [3, 5]
-variable lengths: List<Integer> = names.map(with = function (name: String): Integer {
-  return name.length()
-})
-```
-
-###### filter (List)
-
-Gives a new list, with only the items for which the function gives `Boolean.True`.
-
-<!-- skip -->
-```typescript
-function (list: List<T>) filter(with: function (item: T): Boolean): List<T>
-```
-
-```typescript
-from vex import Boolean
-from vex import Integer
-from vex import List
-
-variable scores: List<Integer> = [12, 18, 9]
-
-// [12, 18]
-variable passed: List<Integer> = scores.filter(with = function (score: Integer): Boolean {
-  return score.is_greater_than(value = 10)
-})
-```
-
-###### aggregate (List)
-
-Combines the items into one value. It starts from `start`, then calls the function with each item and the total so far, to get the next total.
-
-<!-- skip -->
-```typescript
-function (list: List<T>) aggregate(start: U, with: function (item: T, total: U): U): U
-```
-
-```typescript
-from vex import Integer
-from vex import List
-from vex import Result
-from vex import String
-
-variable words: List<String> = ["a", "cup", "of", "tea"]
-
-// 9
-variable letters: Integer = words.aggregate(start = 0, with = function (word: String, total: Integer): Integer {
-  return match total.add(value = word.length()) {
-    Result.Ok(sum) -> sum
-    Result.Error -> total
-  }
-})
-```
-
-When the function returns a Result, `aggregate` stops at the first error, and gives it back.
-
-###### sum (List)
-
-Adds up a `List<Integer>` or a `List<Float>`. The total can be too large, so it returns a Result.
-
-<!-- skip -->
-```typescript
-function (list: List<Integer>) sum(): Result<Integer, OverflowError>
-function (list: List<Float>) sum(): Result<Float, OverflowError>
-```
-
-```typescript
-from vex import Float
-from vex import List
-from vex import OverflowError
-from vex import Result
-
-variable prices: List<Float> = [2.5, 4.75]
-
-// Result.Ok(7.25)
-variable total: Result<Float, OverflowError> = prices.sum()
-```
-
-###### join (List)
-
-Joins a `List<String>` into one text, with the separator between each item.
-
-<!-- skip -->
-```typescript
-function (list: List<String>) join(separator: String): String
-```
-
-```typescript
-from vex import List
-from vex import String
-
-variable ingredients: List<String> = ["flour", "eggs", "milk"]
-
-// "flour, eggs, milk"
-variable text: String = ingredients.join(separator = ", ")
-```
-
-###### equals (List)
-
-Gives `Boolean.True` when both lists hold the same items, in the same order.
-
-<!-- skip -->
-```typescript
-function (list: List<T>) equals(value: List<T>): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import Integer
-from vex import List
-
-variable drawn: List<Integer> = [4, 8, 15]
-variable played: List<Integer> = [4, 8, 15]
-
-// Boolean.True
-variable won: Boolean = drawn.equals(value = played)
-```
-
-#### Maybe
-
-A Maybe is a value that may be missing: either `Maybe.Some(value)` or `Maybe.None`. It replaces `null`, found in other languages: since the type says the value may be missing, you cannot forget to check.
-
-The usual way to read it is [match](#match).
-
-```typescript
-from vex import List
-from vex import Maybe
-from vex import String
-
-variable names: List<String> = ["Ada", "Grace"]
-
-variable third_name: String = match names.get(index = 2) {
-  Maybe.Some(name) -> name
-  Maybe.None -> "nobody"
-}
-```
-
-##### Maybe functions
-
-- [value_or (Maybe)](#value_or-maybe)
-- [or_error (Maybe)](#or_error-maybe)
-- [equals (Maybe)](#equals-maybe)
-
-###### value_or (Maybe)
-
-Gives the value, or the default when there is none.
-
-<!-- skip -->
-```typescript
-function (maybe: Maybe<T>) value_or(default: T): T
-```
-
-```typescript
-from vex import List
-from vex import String
-
-variable names: List<String> = []
-
-// "nobody"
-variable shown: String = names.first().value_or(default = "nobody")
-```
-
-###### or_error (Maybe)
-
-Turns it into a [Result](#result): the value, or the given error when there is none. Useful with [try](#passing-an-error-on-with-try).
-
-<!-- skip -->
-```typescript
-function (maybe: Maybe<T>) or_error(error: E): Result<T, E>
-```
-
-```typescript
-from vex import Error
-from vex import List
-from vex import Result
-from vex import String
-
-type NoGuestError implement Error {}
-
-function (error: NoGuestError) message(): String {
-  return "Nobody is invited."
-}
-
-variable guests: List<String> = []
-
-// Result.Error(NoGuestError())
-variable host: Result<String, NoGuestError> = guests.first().or_error(error = NoGuestError())
-```
-
-###### equals (Maybe)
-
-Gives `Boolean.True` when both are `Maybe.None`, or both hold the same value.
-
-<!-- skip -->
-```typescript
-function (maybe: Maybe<T>) equals(value: Maybe<T>): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import List
-from vex import String
-
-variable today: List<String> = ["Ada", "Grace"]
-variable yesterday: List<String> = ["Ada"]
-
-// Boolean.True
-variable same_first: Boolean = today.first().equals(value = yesterday.first())
-```
-
-#### Result
-
-A Result is the outcome of something that can fail: either `Result.Ok(value)`, or `Result.Error(error)`. `Result<Integer, ConversionError>` is an Integer, or a `ConversionError`.
-
-A Result has no functions: you read it with [match](#match), or pass its error on with [try](#passing-an-error-on-with-try).
-
-```typescript
-from vex import ConversionError
-from vex import Integer
-from vex import Result
-from vex import String
-
-variable typed: Result<Integer, ConversionError> = "12".to_integer()
-
-variable message: String = match typed {
-  Result.Ok(number) -> "You typed ${number}."
-  Result.Error(error) -> error.message()
-}
-```
-
-See [Errors](#errors) for everything about failing and handling failures.
-
-#### Nothing
-
-`Nothing` is the type of "no value". A function that does something, but gives nothing back, returns `Result<Nothing, ...>`, and succeeds with a plain `Result.Ok`.
-
-### Functions
-
-A function gives a name to a piece of work. In Vex, every function belongs to a type: the value it works on, called its receiver, comes first, in parentheses. Then come the function's name, its parameters with their types, and the type it gives back. `return` gives the value.
-
-```typescript
-from vex import String
-
-type Customer {
-  name: String
-}
-
-function (customer: Customer) greeting(): String {
-  return "Hello ${customer.name}"
-}
-
-variable ada: Customer = Customer(name = "Ada")
-variable text: String = ada.greeting()
-```
-
-Every argument is named, so they can be written in any order. Function names are written in `snake_case`.
-
-For now, `new` is the only function declared on a type itself rather than on its values: see [Checking values with new](#checking-values-with-new). Other functions on the type itself, and your own functions on built-in types like Integer, are planned: see the [Roadmap](#roadmap).
-
-#### Choosing the type of a function
-
-Before writing a function, find the concept it works on, and give it a type with the fields it needs. A function that prints a receipt belongs to a `Receipt`, and a function that checks an order belongs to an `Order`.
-
-Two habits defeat this, so avoid them:
-
-- **Catch-all types**, like `type Utils {}` or `type Helpers {}`, that only exist to hold unrelated functions. Each function belongs with the concept it works on.
-- **Super types**, like an `App` or a `Manager` holding every value of the program. A type with many unrelated fields holds several concepts: split it, one type per concept.
-
-#### Functions without a name
-
-A function without a name can be given to another function, like to the functions of a [List](#list). It can use the values around it.
-
-```typescript
-from vex import Float
-from vex import List
-from vex import Result
-
-variable prices: List<Float> = [9.5, 12.0]
-variable discount: Float = 0.9
-
-variable discounted: List<Float> = prices.map(with = function (price: Float): Float {
-  return match price.multiply(value = discount) {
-    Result.Ok(total) -> total
-    Result.Error -> price
-  }
-})
-```
-
-### Async functions
-
-Some work takes time, like writing to the output. Such functions are `async`, and their result must be awaited with `await`: the compiler refuses a call that is never awaited, since it would never run.
-
-A function that awaits must itself be `async`.
-
-```typescript
-from vex import Nothing
-from vex import Output
-from vex import OutputError
-from vex import Result
-from vex import String
-
-type Customer {
-  name: String
-}
-
-async function (customer: Customer) greet(): Result<Nothing, OutputError> {
-  try await Output.log(message = "Hello ${customer.name}")
-  return Result.Ok
-}
-
-variable ada: Customer = Customer(name = "Ada")
-variable greeted: Result<Nothing, OutputError> = await ada.greet()
-```
-
-### Errors
-
-In Vex, a function that can fail says so: it returns a [Result](#result). There are no exceptions that jump out of nowhere.
-
-- [Handling an error](#handling-an-error)
-- [Passing an error on with try](#passing-an-error-on-with-try)
-- [Your own errors](#your-own-errors)
-- [Unions of errors](#unions-of-errors)
-- [Built-in errors](#built-in-errors)
-
-#### Handling an error
-
-A Result must be handled: the compiler refuses a program that ignores one. The usual way is [match](#match).
-
-```typescript
-from vex import Integer
-from vex import Result
-
-variable year: Integer = 2026
-
-variable next_year: Integer = match year.add(value = 1) {
-  Result.Ok(next) -> next
-  Result.Error -> year
-}
-```
-
-#### Passing an error on with try
-
-Inside a function that returns a Result, `try` takes the value out of a Result, or, on an error, stops the function and returns the error to its caller.
-
-```typescript
-from vex import Integer
-from vex import OverflowError
-from vex import Result
-
-type Invoice {
-  price: Integer
-  tax: Integer
-}
-
-function (invoice: Invoice) total(): Result<Integer, OverflowError> {
-  variable sum: Integer = try invoice.price.add(value = invoice.tax)
-  return Result.Ok(sum)
-}
-```
-
-#### Your own errors
-
-An error is a type that fulfills the `Error` [contract](#contracts): it has a `message()` function that describes the problem to a human.
-
-```typescript
-from vex import Error
-from vex import String
-
-type OutOfStockError implement Error {
-  product: String
-}
-
-function (error: OutOfStockError) message(): String {
-  return "${error.product} is out of stock."
-}
-```
-
-#### Unions of errors
-
-A function that can fail in several ways returns a union of errors: the error types joined with `|`.
-
-To react to each error, match it: name the errors you care about, then `Error` for every other one.
-
-```typescript
-from vex import Boolean
-from vex import Error
-from vex import Integer
-from vex import OverflowError
-from vex import Result
-from vex import String
-
-type OutOfStockError implement Error {
-  product: String
-}
-
-function (error: OutOfStockError) message(): String {
-  return "${error.product} is out of stock."
-}
-
-union OrderError { OutOfStockError | OverflowError }
-
-type Order {
-  product: String
-  quantity: Integer
-}
-
-// Gives what is left in stock once the order is taken.
-function (order: Order) take_from(stock: Integer): Result<Integer, OrderError> {
-  variable left: Integer = try stock.subtract(value = order.quantity)
-  return match left.is_less_than(value = 0) {
-    Boolean.True -> Result.Error(OutOfStockError(product = order.product))
-    Boolean.False -> Result.Ok(left)
-  }
-}
-
-variable tea: Order = Order(product = "tea", quantity = 3)
-
-variable message: String = match tea.take_from(stock = 2) {
-  Result.Ok(left) -> "${left} left."
-  Result.Error(error) -> match error {
-    OutOfStockError(out_of_stock) -> out_of_stock.message()
-    Error -> "Something went wrong."
-  }
-}
-```
-
-`Error` is also a type: `Result<Nothing, Error>` can fail with any error.
-
-#### Built-in errors
-
-| Error | When |
-|---|---|
-| `OverflowError` | A number is too large for its type. |
-| `DivisionByZeroError` | A number is divided by zero. |
-| `DivisionError` | Either of the two above, from `divide`. |
-| `ConversionError` | A text is not a number, or the number does not fit. |
-| `AssertionError` | A [test](#tests) assertion fails. |
-| `OutputError` | Writing to the output fails: `DiskFullError`, `BrokenPipeError`, `PermissionDeniedError`, and other errors of the system. |
-
-Every error has a `message()`.
-
-### Your own types
+#### Custom types
 
 A type gives a name to a concept of your program, made of fields. Its name is written in `PascalCase`: capitalized words joined together.
 
@@ -1765,28 +388,11 @@ variable dune: Book = Book(title = "Dune", price = 9.5)
 variable title: String = dune.title
 ```
 
-#### Functions of a type
+A custom type has functions too, written next to it: see [Type functions](#type-functions).
 
-Every function belongs to a type, and goes next to it: the value it is called on comes first, in parentheses. See [Functions](#functions).
+[Back to Types](#types)
 
-```typescript
-from vex import Float
-from vex import String
-
-type Book {
-  title: String
-  price: Float
-}
-
-function (book: Book) label(): String {
-  return "${book.title} (${book.price} €)"
-}
-
-variable dune: Book = Book(title = "Dune", price = 9.5)
-variable text: String = dune.label()
-```
-
-#### Checking values with new
+#### Check at instantiation (new)
 
 Some values make no sense, like a longitude of 200 degrees. A type can refuse them with a `new` function: every `Longitude(...)` then goes through it, and gets a Result.
 
@@ -1827,6 +433,286 @@ variable checked: Result<Longitude, OutOfBoundError> = Longitude(value = typed)
 ```
 
 Inside `new`, the value is built with its fields, written with braces: `Longitude { value = value }`. Only the file of the type can do this, so no one else can skip the check.
+
+[Back to Types](#types)
+
+#### Equality
+
+`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, `Maybe`, your own types and unions, and compares everything inside them.
+
+```typescript
+from vex import Boolean
+from vex import Float
+
+type Point {
+  x: Float
+  y: Float
+}
+
+variable a: Point = Point(x = 1.0, y = 2.0)
+variable b: Point = Point(y = 2.0, x = 1.0)
+variable same: Boolean = a.equals(value = b)
+```
+
+Errors cannot be compared, and so cannot the types that hold them.
+
+[Back to Types](#types)
+
+[Back to Documentation](#documentation)
+
+### Functions
+
+- [Type functions](#type-functions)
+- [Async functions](#async-functions)
+- [Anonymous functions](#anonymous-functions)
+
+#### Type functions
+
+A function gives a name to a piece of work. In Vex, every function belongs to a type: the value it works on, called its receiver, comes first, in parentheses. Then come the function's name, its parameters with their types, and the type it gives back. `return` gives the value.
+
+```typescript
+from vex import String
+
+type Customer {
+  name: String
+}
+
+function (customer: Customer) greeting(): String {
+  return "Hello ${customer.name}"
+}
+
+variable ada: Customer = Customer(name = "Ada")
+variable text: String = ada.greeting()
+```
+
+Every argument is named, so they can be written in any order. Function names are written in `snake_case`.
+
+For now, `new` is the only function declared on a type itself rather than on its values: see [Check at instantiation](#check-at-instantiation-new). Other functions on the type itself, and your own functions on built-in types like Integer, are planned: see the [Roadmap](#roadmap).
+
+##### Choosing the type of a function
+
+Before writing a function, find the concept it works on, and give it a type with the fields it needs. A function that prints a receipt belongs to a `Receipt`, and a function that checks an order belongs to an `Order`.
+
+Two habits defeat this, so avoid them:
+
+- **Catch-all types**, like `type Utils {}` or `type Helpers {}`, that only exist to hold unrelated functions. Each function belongs with the concept it works on.
+- **Super types**, like an `App` or a `Manager` holding every value of the program. A type with many unrelated fields holds several concepts: split it, one type per concept.
+
+[Back to Type functions](#type-functions)
+
+[Back to Functions](#functions)
+
+#### Async functions
+
+Some work takes time, like writing to the output. Such functions are `async`, and their result must be awaited with `await`: the compiler refuses a call that is never awaited, since it would never run.
+
+A function that awaits must itself be `async`.
+
+```typescript
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Customer {
+  name: String
+}
+
+async function (customer: Customer) greet(): Result<Nothing, OutputError> {
+  try await Output.log(message = "Hello ${customer.name}")
+  return Result.Ok
+}
+
+variable ada: Customer = Customer(name = "Ada")
+variable greeted: Result<Nothing, OutputError> = await ada.greet()
+```
+
+[Back to Functions](#functions)
+
+#### Anonymous functions
+
+An anonymous function, written without a name, can be given to another function, like to the functions of a [List](#list). It can use the values around it.
+
+```typescript
+from vex import Float
+from vex import List
+from vex import Result
+
+variable prices: List<Float> = [9.5, 12.0]
+variable discount: Float = 0.9
+
+variable discounted: List<Float> = prices.map(with = function (price: Float): Float {
+  return match price.multiply(value = discount) {
+    Result.Ok(total) -> total
+    Result.Error -> price
+  }
+})
+```
+
+[Back to Functions](#functions)
+
+[Back to Documentation](#documentation)
+
+### Conditions
+
+Vex has no `if`: a program makes choices with `match`. It checks a value against each possibility, and gives the value of the arm that fits. A Boolean is matched like any other value, and the match must cover both `Boolean.True` and `Boolean.False`.
+
+A match must cover every possibility, so adding a variant to a union shows you every place to update. It works with Booleans, unions, `Maybe`, `Result` and errors.
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import String
+
+variable age: Integer = 34
+
+variable label: String = match age.is_greater_than(value = 17) {
+  Boolean.True -> "adult"
+  Boolean.False -> "minor"
+}
+```
+
+#### Blocks: yield or return
+
+When an arm needs several steps, write them between braces: this is a block. A block ends in one of two ways.
+
+- `yield` gives the arm its value. Only the block ends: the match takes that value, and the code after the match goes on.
+- `return` leaves the whole function, right away. The match gives no value, and the rest of the function never runs. At the top level of a program, `return` ends the program with its exit code.
+
+| | `yield` | `return` |
+|---|---|---|
+| What ends | The block | The whole function, or the program |
+| Where the value goes | To the match, so to the variable it fills | To the caller of the function |
+| What runs next | The code after the match | Nothing more in this function |
+
+Here, `yield` gives the price a text, and the program goes on.
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import String
+
+variable price: Integer = 120
+
+variable shipping: String = match price.is_greater_than(value = 100) {
+  Boolean.True -> {
+    variable saved: Integer = 5
+    yield "Free shipping: you save ${saved} €."
+  }
+  Boolean.False -> "Shipping costs 5 €."
+}
+```
+
+Here, an adult gets a drink with `yield`, then the welcome message. A minor gets a polite refusal, and `return` leaves `welcome` at once, so the welcome message is never printed for them.
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Guest {
+  name: String
+  age: Integer
+}
+
+async function (guest: Guest) welcome(): Result<Nothing, OutputError> {
+  variable drink: String = match guest.age.is_greater_than(value = 17) {
+    Boolean.True -> {
+      try await Output.log(message = "Checking the ID of ${guest.name}: ok.")
+      yield "a glass of wine"
+    }
+    Boolean.False -> {
+      try await Output.log(message = "Sorry ${guest.name}, the bar is for adults.")
+      return Result.Ok
+    }
+  }
+  try await Output.log(message = "Welcome ${guest.name}, here is ${drink}.")
+  return Result.Ok
+}
+
+variable ada: Guest = Guest(name = "Ada", age = 34)
+variable sam: Guest = Guest(name = "Sam", age = 12)
+
+variable first: Result<Nothing, OutputError> = await ada.welcome()
+variable second: Result<Nothing, OutputError> = await sam.welcome()
+```
+
+It prints:
+
+```text
+Checking the ID of Ada: ok.
+Welcome Ada, here is a glass of wine.
+Sorry Sam, the bar is for adults.
+```
+
+The compiler checks three rules, so a block always says clearly how it ends:
+
+- A block must end with `yield` or `return`.
+- Nothing can come after them in the block, since it would never run.
+- `yield` only ends a block of a match. To leave a function, use `return`.
+
+[Back to Conditions](#conditions)
+
+[Back to Documentation](#documentation)
+
+### Repeating
+
+Vex has no loop keyword. Since values never change, repeating is written in two ways.
+
+To work on each item of a list, give a function to the list's functions, like `map`, `filter` or `aggregate`: see [List](#list).
+
+```typescript
+from vex import Boolean
+from vex import Float
+from vex import Integer
+from vex import List
+
+variable prices: List<Float> = [9.5, 12.0, 30.0]
+
+variable cheap: List<Float> = prices.filter(with = function (price: Float): Boolean {
+  return price.is_less_than(value = 20.0)
+})
+variable count: Integer = cheap.length()
+```
+
+For anything else, a function calls itself, each time with a value closer to the end.
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Rocket {
+  name: String
+}
+
+// Gives "3, 2, 1, Apollo takes off!" for 3 seconds.
+function (rocket: Rocket) countdown(seconds: Integer): Result<String, OverflowError> {
+  variable text: String = match seconds.is_greater_than(value = 0) {
+    Boolean.True -> {
+      variable next: Integer = try seconds.subtract(value = 1)
+      variable rest: String = try rocket.countdown(seconds = next)
+      yield "${seconds}, ${rest}"
+    }
+    Boolean.False -> "${rocket.name} takes off!"
+  }
+  return Result.Ok(text)
+}
+
+variable apollo: Rocket = Rocket(name = "Apollo")
+variable launch: Result<String, OverflowError> = apollo.countdown(seconds = 3)
+```
+
+Repeating without end, like a server waiting for requests, is still to design: see the [Roadmap](#roadmap).
+
+[Back to Documentation](#documentation)
 
 ### Unions
 
@@ -1894,7 +780,9 @@ function (status: InvoiceStatus) is_open(): Boolean {
 
 The built-in `Boolean`, `Maybe` and `Result` work the same way.
 
-Errors are grouped differently, by joining existing error types with `|`: see [Unions of errors](#unions-of-errors).
+Errors are grouped differently, by joining existing error types with `|`: see [Custom errors](#custom-errors).
+
+[Back to Documentation](#documentation)
 
 ### Contracts
 
@@ -1917,64 +805,183 @@ function (error: PaymentRefusedError) message(): String {
 
 Declaring your own contracts is planned: see the [Roadmap](#roadmap).
 
-### match
+[Back to Documentation](#documentation)
 
-`match` is how a Vex program makes choices: Vex has no `if`. It checks a value against each possibility, and gives the value of the arm that fits.
+### Error handling
 
-A match must cover every possibility, so adding a variant to a union shows you every place to update. It works with Booleans, unions, `Maybe`, `Result` and errors.
+In Vex, a function that can fail says so: it returns a [Result](#result). There are no exceptions that jump out of nowhere.
+
+- [Absent values (Maybe)](#absent-values-maybe)
+- [Errors (Result)](#errors-result)
+- [Error bubbling (try)](#error-bubbling-try)
+- [Custom errors](#custom-errors)
+- [Built-in errors](#built-in-errors)
+
+#### Absent values (Maybe)
+
+A Maybe is a value that may be missing: either `Maybe.Some(value)` or `Maybe.None`. It replaces `null`, found in other languages: since the type says the value may be missing, you cannot forget to check.
+
+The usual way to read it is [match](#conditions).
 
 ```typescript
-from vex import Boolean
-from vex import Integer
+from vex import List
+from vex import Maybe
 from vex import String
 
-variable age: Integer = 34
+variable names: List<String> = ["Ada", "Grace"]
 
-variable label: String = match age.is_greater_than(value = 17) {
-  Boolean.True -> "adult"
-  Boolean.False -> "minor"
+variable third_name: String = match names.get(index = 2) {
+  Maybe.Some(name) -> name
+  Maybe.None -> "nobody"
 }
 ```
 
-When an arm needs several steps, write them between braces, and give the arm its value with `yield`.
+To give a default value instead, or to turn a missing value into an error, see the functions of [Maybe](#maybe).
+
+[Back to Error handling](#error-handling)
+
+#### Errors (Result)
+
+A Result is the outcome of something that can fail: either `Result.Ok(value)`, or `Result.Error(error)`. `Result<Integer, ConversionError>` is an Integer, or a `ConversionError`.
+
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import Result
+from vex import String
+
+variable typed: Result<Integer, ConversionError> = "12".to_integer()
+
+variable message: String = match typed {
+  Result.Ok(number) -> "You typed ${number}."
+  Result.Error(error) -> error.message()
+}
+```
+
+A Result must be handled: the compiler refuses a program that ignores one. The usual way is [match](#conditions).
+
+```typescript
+from vex import Integer
+from vex import Result
+
+variable year: Integer = 2026
+
+variable next_year: Integer = match year.add(value = 1) {
+  Result.Ok(next) -> next
+  Result.Error -> year
+}
+```
+
+[Back to Error handling](#error-handling)
+
+#### Error bubbling (try)
+
+Inside a function that returns a Result, `try` takes the value out of a Result, or, on an error, stops the function and returns the error to its caller.
+
+```typescript
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+type Invoice {
+  price: Integer
+  tax: Integer
+}
+
+function (invoice: Invoice) total(): Result<Integer, OverflowError> {
+  variable sum: Integer = try invoice.price.add(value = invoice.tax)
+  return Result.Ok(sum)
+}
+```
+
+[Back to Error handling](#error-handling)
+
+#### Custom errors
+
+An error is a type that fulfills the `Error` [contract](#contracts): it has a `message()` function that describes the problem to a human.
+
+```typescript
+from vex import Error
+from vex import String
+
+type OutOfStockError implement Error {
+  product: String
+}
+
+function (error: OutOfStockError) message(): String {
+  return "${error.product} is out of stock."
+}
+```
+
+A function that can fail in several ways returns a union of errors: the error types joined with `|`.
+
+To react to each error, match it: name the errors you care about, then `Error` for every other one.
 
 ```typescript
 from vex import Boolean
+from vex import Error
 from vex import Integer
+from vex import OverflowError
+from vex import Result
 from vex import String
 
-variable price: Integer = 120
+type OutOfStockError implement Error {
+  product: String
+}
 
-variable shipping: String = match price.is_greater_than(value = 100) {
-  Boolean.True -> {
-    variable saved: Integer = 5
-    yield "Free shipping: you save ${saved} €."
+function (error: OutOfStockError) message(): String {
+  return "${error.product} is out of stock."
+}
+
+union OrderError { OutOfStockError | OverflowError }
+
+type Order {
+  product: String
+  quantity: Integer
+}
+
+// Gives what is left in stock once the order is taken.
+function (order: Order) take_from(stock: Integer): Result<Integer, OrderError> {
+  variable left: Integer = try stock.subtract(value = order.quantity)
+  return match left.is_less_than(value = 0) {
+    Boolean.True -> Result.Error(OutOfStockError(product = order.product))
+    Boolean.False -> Result.Ok(left)
   }
-  Boolean.False -> "Shipping costs 5 €."
+}
+
+variable tea: Order = Order(product = "tea", quantity = 3)
+
+variable message: String = match tea.take_from(stock = 2) {
+  Result.Ok(left) -> "${left} left."
+  Result.Error(error) -> match error {
+    OutOfStockError(out_of_stock) -> out_of_stock.message()
+    Error -> "Something went wrong."
+  }
 }
 ```
 
-### Equality
+`Error` is also a type: `Result<Nothing, Error>` can fail with any error.
 
-`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, `Maybe`, your own types and unions, and compares everything inside them.
+[Back to Error handling](#error-handling)
 
-```typescript
-from vex import Boolean
-from vex import Float
+#### Built-in errors
 
-type Point {
-  x: Float
-  y: Float
-}
+| Error | When |
+|---|---|
+| `OverflowError` | A number is too large for its type. |
+| `DivisionByZeroError` | A number is divided by zero. |
+| `DivisionError` | Either of the two above, from `divide`. |
+| `ConversionError` | A text is not a number, or the number does not fit. |
+| `AssertionError` | A [test](#testing) assertion fails. |
+| `OutputError` | Writing to the output fails: `DiskFullError`, `BrokenPipeError`, `PermissionDeniedError`, and other errors of the system. |
 
-variable a: Point = Point(x = 1.0, y = 2.0)
-variable b: Point = Point(y = 2.0, x = 1.0)
-variable same: Boolean = a.equals(value = b)
-```
+Every error has a `message()`.
 
-Errors cannot be compared, and so cannot the types that hold them.
+[Back to Error handling](#error-handling)
 
-### Projects and imports
+[Back to Documentation](#documentation)
+
+### Modules and imports
 
 A larger program is split into files: the program, and its modules. Each module holds one thing, a type or a union, with its functions, and is named after it.
 
@@ -2026,7 +1033,9 @@ union PlaceError { OutOfBoundError | OutputError }
 
 The compiler refuses an import that is never used, so the top of a file is always the exact list of what it depends on.
 
-### Tests
+[Back to Documentation](#documentation)
+
+### Testing
 
 Tests live next to the code they check, in a file ending with `_test.vex`, like `Longitude_test.vex`. A test file is a program that lists tests with `Test(name =, run =)`, and runs them with `Test.run(tests =)`.
 
@@ -2066,6 +1075,8 @@ Running the compiled test file prints each result, and exits with `0` when every
 ✓ is east of Greenwich
 2 passed, 0 failed
 ```
+
+[Back to Documentation](#documentation)
 
 ### Examples
 
@@ -2123,6 +1134,8 @@ return match await receipt.print() {
 bread, tea: 7.25 €
 ```
 
+[Back to Examples](#examples)
+
 #### Reading a number
 
 Reads a quantity typed as text, and explains the problem when it is not a number.
@@ -2146,6 +1159,1286 @@ return match await Output.log(message = message) {
   Result.Error -> 1
 }
 ```
+
+[Back to Examples](#examples)
+
+[Back to Documentation](#documentation)
+
+### API
+
+The functions of every built-in type.
+
+- [Boolean](#boolean)
+- [Integer](#integer)
+- [Float](#float)
+- [String](#string)
+- [List](#list)
+- [Maybe](#maybe)
+- [Result](#result)
+
+Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
+
+<!-- skip -->
+```typescript
+function (number: Integer) add(value: Integer): Result<Integer, OverflowError>
+```
+
+#### Boolean
+
+A Boolean is either `Boolean.True` or `Boolean.False`. See [Conditions](#conditions).
+
+- [not (Boolean)](#not-boolean)
+- [and (Boolean)](#and-boolean)
+- [or (Boolean)](#or-boolean)
+- [equals (Boolean)](#equals-boolean)
+
+##### not (Boolean)
+
+Gives the opposite value.
+
+<!-- skip -->
+```typescript
+function (boolean: Boolean) not(): Boolean
+```
+
+```typescript
+from vex import Boolean
+
+variable is_banned: Boolean = Boolean.False
+
+// Boolean.True
+variable is_allowed: Boolean = is_banned.not()
+```
+
+[Back to Boolean](#boolean)
+
+##### and (Boolean)
+
+Gives `Boolean.True` when both values are true.
+
+<!-- skip -->
+```typescript
+function (boolean: Boolean) and(value: Boolean): Boolean
+```
+
+```typescript
+from vex import Boolean
+
+variable is_adult: Boolean = Boolean.True
+variable has_card: Boolean = Boolean.False
+
+// Boolean.False
+variable can_borrow: Boolean = is_adult.and(value = has_card)
+```
+
+[Back to Boolean](#boolean)
+
+##### or (Boolean)
+
+Gives `Boolean.True` when at least one of the values is true.
+
+<!-- skip -->
+```typescript
+function (boolean: Boolean) or(value: Boolean): Boolean
+```
+
+```typescript
+from vex import Boolean
+
+variable is_admin: Boolean = Boolean.False
+variable is_author: Boolean = Boolean.True
+
+// Boolean.True
+variable can_edit: Boolean = is_admin.or(value = is_author)
+```
+
+[Back to Boolean](#boolean)
+
+##### equals (Boolean)
+
+Gives `Boolean.True` when both values are the same.
+
+<!-- skip -->
+```typescript
+function (boolean: Boolean) equals(value: Boolean): Boolean
+```
+
+```typescript
+from vex import Boolean
+
+variable wants_newsletter: Boolean = Boolean.True
+variable subscribed: Boolean = Boolean.False
+
+// Boolean.False
+variable up_to_date: Boolean = wants_newsletter.equals(value = subscribed)
+```
+
+[Back to Boolean](#boolean)
+
+[Back to API](#api)
+
+#### Integer
+
+An Integer is a whole number. Arithmetic can fail: a result too large for an Integer is an `OverflowError`, and dividing by zero is a `DivisionByZeroError`. So these functions return a [Result](#result).
+
+- [add (Integer)](#add-integer)
+- [subtract (Integer)](#subtract-integer)
+- [multiply (Integer)](#multiply-integer)
+- [divide (Integer)](#divide-integer)
+- [remainder (Integer)](#remainder-integer)
+- [equals (Integer)](#equals-integer)
+- [is_less_than (Integer)](#is_less_than-integer)
+- [is_greater_than (Integer)](#is_greater_than-integer)
+- [is_between (Integer)](#is_between-integer)
+- [to_string (Integer)](#to_string-integer)
+- [to_float (Integer)](#to_float-integer)
+
+##### add (Integer)
+
+Adds a number.
+
+<!-- skip -->
+```typescript
+function (number: Integer) add(value: Integer): Result<Integer, OverflowError>
+```
+
+```typescript
+from vex import Integer
+from vex import Result
+
+variable age: Integer = 25
+
+// 35
+variable age_in_ten_years: Integer = match age.add(value = 10) {
+  Result.Ok(older) -> older
+  Result.Error -> age
+}
+```
+
+[Back to Integer](#integer)
+
+##### subtract (Integer)
+
+Subtracts a number.
+
+<!-- skip -->
+```typescript
+function (number: Integer) subtract(value: Integer): Result<Integer, OverflowError>
+```
+
+```typescript
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+variable stock: Integer = 12
+
+// Result.Ok(9)
+variable left: Result<Integer, OverflowError> = stock.subtract(value = 3)
+```
+
+[Back to Integer](#integer)
+
+##### multiply (Integer)
+
+Multiplies by a number.
+
+<!-- skip -->
+```typescript
+function (number: Integer) multiply(value: Integer): Result<Integer, OverflowError>
+```
+
+```typescript
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+variable delay: Integer = 5
+
+// Result.Ok(10)
+variable next_delay: Result<Integer, OverflowError> = delay.multiply(value = 2)
+```
+
+[Back to Integer](#integer)
+
+##### divide (Integer)
+
+Divides by a number, and rounds toward zero: `7` divided by `2` is `3`. It fails with a `DivisionError`, which is either a `DivisionByZeroError` or an `OverflowError`.
+
+<!-- skip -->
+```typescript
+function (number: Integer) divide(value: Integer): Result<Integer, DivisionError>
+```
+
+```typescript
+from vex import DivisionError
+from vex import Integer
+from vex import Result
+
+variable minutes: Integer = 135
+
+// Result.Ok(2)
+variable hours: Result<Integer, DivisionError> = minutes.divide(value = 60)
+```
+
+[Back to Integer](#integer)
+
+##### remainder (Integer)
+
+What is left after dividing, with the sign of the divided number.
+
+<!-- skip -->
+```typescript
+function (number: Integer) remainder(value: Integer): Result<Integer, DivisionByZeroError>
+```
+
+```typescript
+from vex import DivisionByZeroError
+from vex import Integer
+from vex import Result
+
+variable minutes: Integer = 135
+
+// Result.Ok(15)
+variable minutes_left: Result<Integer, DivisionByZeroError> = minutes.remainder(value = 60)
+```
+
+[Back to Integer](#integer)
+
+##### equals (Integer)
+
+Gives `Boolean.True` when both numbers are the same.
+
+<!-- skip -->
+```typescript
+function (number: Integer) equals(value: Integer): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Integer
+
+variable answer: Integer = 42
+
+// Boolean.True
+variable is_right: Boolean = answer.equals(value = 42)
+```
+
+[Back to Integer](#integer)
+
+##### is_less_than (Integer)
+
+Gives `Boolean.True` when the number is smaller than the other.
+
+<!-- skip -->
+```typescript
+function (number: Integer) is_less_than(value: Integer): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Integer
+
+variable age: Integer = 16
+
+// Boolean.True
+variable is_minor: Boolean = age.is_less_than(value = 18)
+```
+
+[Back to Integer](#integer)
+
+##### is_greater_than (Integer)
+
+Gives `Boolean.True` when the number is larger than the other.
+
+<!-- skip -->
+```typescript
+function (number: Integer) is_greater_than(value: Integer): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Integer
+
+variable cart_total: Integer = 120
+
+// Boolean.True
+variable free_shipping: Boolean = cart_total.is_greater_than(value = 100)
+```
+
+[Back to Integer](#integer)
+
+##### is_between (Integer)
+
+Gives `Boolean.True` when the number is between the minimum and the maximum, both included.
+
+<!-- skip -->
+```typescript
+function (number: Integer) is_between(minimum: Integer, maximum: Integer): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Integer
+
+variable rating: Integer = 5
+
+// Boolean.True
+variable is_valid: Boolean = rating.is_between(minimum = 1, maximum = 5)
+```
+
+[Back to Integer](#integer)
+
+##### to_string (Integer)
+
+Gives the number as a text.
+
+<!-- skip -->
+```typescript
+function (number: Integer) to_string(): String
+```
+
+```typescript
+from vex import Integer
+from vex import String
+
+variable year: Integer = 2026
+
+// "2026"
+variable text: String = year.to_string()
+```
+
+[Back to Integer](#integer)
+
+##### to_float (Integer)
+
+Gives the number as a Float. It is exact up to 2⁵³, about 9 million billion.
+
+<!-- skip -->
+```typescript
+function (number: Integer) to_float(): Float
+```
+
+```typescript
+from vex import Float
+from vex import Integer
+
+variable quantity: Integer = 3
+
+// 3.0
+variable amount: Float = quantity.to_float()
+```
+
+[Back to Integer](#integer)
+
+[Back to API](#api)
+
+#### Float
+
+A Float is always a real number: a result too large to fit, or a division by zero, is an error, never "infinity". So arithmetic returns a [Result](#result), like for Integers.
+
+- [add (Float)](#add-float)
+- [subtract (Float)](#subtract-float)
+- [multiply (Float)](#multiply-float)
+- [divide (Float)](#divide-float)
+- [equals (Float)](#equals-float)
+- [is_less_than (Float)](#is_less_than-float)
+- [is_greater_than (Float)](#is_greater_than-float)
+- [is_between (Float)](#is_between-float)
+- [round (Float)](#round-float)
+- [floor (Float)](#floor-float)
+- [ceil (Float)](#ceil-float)
+- [to_string (Float)](#to_string-float)
+
+##### add (Float)
+
+Adds a number.
+
+<!-- skip -->
+```typescript
+function (number: Float) add(value: Float): Result<Float, OverflowError>
+```
+
+```typescript
+from vex import Float
+from vex import Result
+
+variable price: Float = 9.5
+
+// 11.5
+variable with_shipping: Float = match price.add(value = 2.0) {
+  Result.Ok(total) -> total
+  Result.Error -> price
+}
+```
+
+[Back to Float](#float)
+
+##### subtract (Float)
+
+Subtracts a number.
+
+<!-- skip -->
+```typescript
+function (number: Float) subtract(value: Float): Result<Float, OverflowError>
+```
+
+```typescript
+from vex import Float
+from vex import OverflowError
+from vex import Result
+
+variable balance: Float = 100.0
+
+// Result.Ok(75.5)
+variable after_payment: Result<Float, OverflowError> = balance.subtract(value = 24.5)
+```
+
+[Back to Float](#float)
+
+##### multiply (Float)
+
+Multiplies by a number.
+
+<!-- skip -->
+```typescript
+function (number: Float) multiply(value: Float): Result<Float, OverflowError>
+```
+
+```typescript
+from vex import Float
+from vex import OverflowError
+from vex import Result
+
+variable price: Float = 20.0
+
+// Result.Ok(24.0)
+variable with_tax: Result<Float, OverflowError> = price.multiply(value = 1.2)
+```
+
+[Back to Float](#float)
+
+##### divide (Float)
+
+Divides by a number. It fails with a `DivisionError`, which is either a `DivisionByZeroError` or an `OverflowError`.
+
+<!-- skip -->
+```typescript
+function (number: Float) divide(value: Float): Result<Float, DivisionError>
+```
+
+```typescript
+from vex import DivisionError
+from vex import Float
+from vex import Result
+
+variable bill: Float = 90.0
+
+// Result.Ok(30.0)
+variable share: Result<Float, DivisionError> = bill.divide(value = 3.0)
+```
+
+[Back to Float](#float)
+
+##### equals (Float)
+
+Gives `Boolean.True` when both numbers are the same.
+
+<!-- skip -->
+```typescript
+function (number: Float) equals(value: Float): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Float
+
+variable temperature: Float = 0.0
+
+// Boolean.True
+variable is_freezing_point: Boolean = temperature.equals(value = 0.0)
+```
+
+[Back to Float](#float)
+
+##### is_less_than (Float)
+
+Gives `Boolean.True` when the number is smaller than the other.
+
+<!-- skip -->
+```typescript
+function (number: Float) is_less_than(value: Float): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Float
+
+variable grade: Float = 9.5
+
+// Boolean.True
+variable failed: Boolean = grade.is_less_than(value = 10.0)
+```
+
+[Back to Float](#float)
+
+##### is_greater_than (Float)
+
+Gives `Boolean.True` when the number is larger than the other.
+
+<!-- skip -->
+```typescript
+function (number: Float) is_greater_than(value: Float): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Float
+
+variable temperature: Float = 38.5
+
+// Boolean.True
+variable has_fever: Boolean = temperature.is_greater_than(value = 38.0)
+```
+
+[Back to Float](#float)
+
+##### is_between (Float)
+
+Gives `Boolean.True` when the number is between the minimum and the maximum, both included.
+
+<!-- skip -->
+```typescript
+function (number: Float) is_between(minimum: Float, maximum: Float): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Float
+
+variable latitude: Float = 48.85
+
+// Boolean.True
+variable is_valid: Boolean = latitude.is_between(minimum = -90.0, maximum = 90.0)
+```
+
+[Back to Float](#float)
+
+##### round (Float)
+
+Gives the nearest Integer. Halves go away from zero: `2.5` gives `3`, and `-2.5` gives `-3`. A Float too large for an Integer is an `OverflowError`.
+
+<!-- skip -->
+```typescript
+function (number: Float) round(): Result<Integer, OverflowError>
+```
+
+```typescript
+from vex import Float
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+variable grade: Float = 17.79
+
+// Result.Ok(18)
+variable rounded: Result<Integer, OverflowError> = grade.round()
+```
+
+[Back to Float](#float)
+
+##### floor (Float)
+
+Gives the nearest Integer below, or equal.
+
+<!-- skip -->
+```typescript
+function (number: Float) floor(): Result<Integer, OverflowError>
+```
+
+```typescript
+from vex import Float
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+variable age: Float = 17.9
+
+// Result.Ok(17)
+variable full_years: Result<Integer, OverflowError> = age.floor()
+```
+
+[Back to Float](#float)
+
+##### ceil (Float)
+
+Gives the nearest Integer above, or equal.
+
+<!-- skip -->
+```typescript
+function (number: Float) ceil(): Result<Integer, OverflowError>
+```
+
+```typescript
+from vex import Float
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+variable boxes_needed: Float = 4.2
+
+// Result.Ok(5)
+variable boxes: Result<Integer, OverflowError> = boxes_needed.ceil()
+```
+
+[Back to Float](#float)
+
+##### to_string (Float)
+
+Gives the number as a text.
+
+<!-- skip -->
+```typescript
+function (number: Float) to_string(): String
+```
+
+```typescript
+from vex import Float
+from vex import String
+
+variable price: Float = 9.5
+
+// "9.5"
+variable text: String = price.to_string()
+```
+
+[Back to Float](#float)
+
+[Back to API](#api)
+
+#### String
+
+A String is a piece of text.
+
+- [length (String)](#length-string)
+- [is_empty (String)](#is_empty-string)
+- [equals (String)](#equals-string)
+- [contains (String)](#contains-string)
+- [starts_with (String)](#starts_with-string)
+- [ends_with (String)](#ends_with-string)
+- [split (String)](#split-string)
+- [to_integer (String)](#to_integer-string)
+- [to_float (String)](#to_float-string)
+
+##### length (String)
+
+Gives the number of characters, not bytes: `"été"` has a length of `3`.
+
+<!-- skip -->
+```typescript
+function (text: String) length(): Integer
+```
+
+```typescript
+from vex import Integer
+from vex import String
+
+variable city: String = "Orléans"
+
+// 7
+variable letters: Integer = city.length()
+```
+
+[Back to String](#string)
+
+##### is_empty (String)
+
+Gives `Boolean.True` when the text has no characters.
+
+<!-- skip -->
+```typescript
+function (text: String) is_empty(): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import String
+
+variable comment: String = ""
+
+// Boolean.True
+variable no_comment: Boolean = comment.is_empty()
+```
+
+[Back to String](#string)
+
+##### equals (String)
+
+Gives `Boolean.True` when both texts are the same, character for character.
+
+<!-- skip -->
+```typescript
+function (text: String) equals(value: String): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import String
+
+variable answer: String = "yes"
+
+// Boolean.True
+variable agreed: Boolean = answer.equals(value = "yes")
+```
+
+[Back to String](#string)
+
+##### contains (String)
+
+Gives `Boolean.True` when the other text appears in this one.
+
+<!-- skip -->
+```typescript
+function (text: String) contains(value: String): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import String
+
+variable email: String = "ada@example.com"
+
+// Boolean.True
+variable has_at_sign: Boolean = email.contains(value = "@")
+```
+
+[Back to String](#string)
+
+##### starts_with (String)
+
+Gives `Boolean.True` when the text begins with the other one.
+
+<!-- skip -->
+```typescript
+function (text: String) starts_with(value: String): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import String
+
+variable url: String = "https://example.com"
+
+// Boolean.True
+variable is_secure: Boolean = url.starts_with(value = "https://")
+```
+
+[Back to String](#string)
+
+##### ends_with (String)
+
+Gives `Boolean.True` when the text ends with the other one.
+
+<!-- skip -->
+```typescript
+function (text: String) ends_with(value: String): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import String
+
+variable file_name: String = "invoice.pdf"
+
+// Boolean.True
+variable is_pdf: Boolean = file_name.ends_with(value = ".pdf")
+```
+
+[Back to String](#string)
+
+##### split (String)
+
+Cuts the text at each separator, and gives the pieces. An empty separator gives each character.
+
+<!-- skip -->
+```typescript
+function (text: String) split(separator: String): List<String>
+```
+
+```typescript
+from vex import List
+from vex import String
+
+variable tags: String = "vex,compiler,ocaml"
+
+// ["vex", "compiler", "ocaml"]
+variable each_tag: List<String> = tags.split(separator = ",")
+```
+
+[Back to String](#string)
+
+##### to_integer (String)
+
+Reads a whole number. The text must be written like an Integer in Vex, like `"-12"`, without spaces or a `+`. Otherwise, or when the number is too large, the result is a `ConversionError`.
+
+<!-- skip -->
+```typescript
+function (text: String) to_integer(): Result<Integer, ConversionError>
+```
+
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import Result
+from vex import String
+
+variable typed: String = "42"
+
+// Result.Ok(42)
+variable age: Result<Integer, ConversionError> = typed.to_integer()
+```
+
+[Back to String](#string)
+
+##### to_float (String)
+
+Reads a number with or without decimals, like `"2.5"` or `"3"`. Otherwise, the result is a `ConversionError`.
+
+<!-- skip -->
+```typescript
+function (text: String) to_float(): Result<Float, ConversionError>
+```
+
+```typescript
+from vex import ConversionError
+from vex import Float
+from vex import Result
+from vex import String
+
+variable typed: String = "19.99"
+
+// Result.Ok(19.99)
+variable price: Result<Float, ConversionError> = typed.to_float()
+```
+
+[Back to String](#string)
+
+[Back to API](#api)
+
+#### List
+
+A list never changes: `append` gives a new list. Functions like `filter` and `map` take a [function](#functions), which they call on each item.
+
+- [length (List)](#length-list)
+- [is_empty (List)](#is_empty-list)
+- [get (List)](#get-list)
+- [first (List)](#first-list)
+- [last (List)](#last-list)
+- [find (List)](#find-list)
+- [append (List)](#append-list)
+- [map (List)](#map-list)
+- [filter (List)](#filter-list)
+- [aggregate (List)](#aggregate-list)
+- [sum (List)](#sum-list)
+- [join (List)](#join-list)
+- [equals (List)](#equals-list)
+
+##### length (List)
+
+Gives the number of items.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) length(): Integer
+```
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import String
+
+variable guests: List<String> = ["Ada", "Grace", "Alan"]
+
+// 3
+variable count: Integer = guests.length()
+```
+
+[Back to List](#list)
+
+##### is_empty (List)
+
+Gives `Boolean.True` when the list has no items.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) is_empty(): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import List
+from vex import String
+
+variable cart: List<String> = []
+
+// Boolean.True
+variable nothing_to_pay: Boolean = cart.is_empty()
+```
+
+[Back to List](#list)
+
+##### get (List)
+
+Gives the item at a position, counting from `0`. Since there may be no item there, it gives a [Maybe](#maybe).
+
+<!-- skip -->
+```typescript
+function (list: List<T>) get(index: Integer): Maybe<T>
+```
+
+```typescript
+from vex import List
+from vex import Maybe
+from vex import String
+
+variable podium: List<String> = ["Ada", "Grace", "Alan"]
+
+// Maybe.Some("Grace")
+variable second: Maybe<String> = podium.get(index = 1)
+```
+
+[Back to List](#list)
+
+##### first (List)
+
+Gives the first item, if there is one.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) first(): Maybe<T>
+```
+
+```typescript
+from vex import List
+from vex import Maybe
+from vex import String
+
+variable queue: List<String> = ["Ada", "Grace"]
+
+// Maybe.Some("Ada")
+variable next: Maybe<String> = queue.first()
+```
+
+[Back to List](#list)
+
+##### last (List)
+
+Gives the last item, if there is one.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) last(): Maybe<T>
+```
+
+```typescript
+from vex import List
+from vex import Maybe
+from vex import String
+
+variable queue: List<String> = ["Ada", "Grace"]
+
+// Maybe.Some("Grace")
+variable latest: Maybe<String> = queue.last()
+```
+
+[Back to List](#list)
+
+##### find (List)
+
+Gives the first item for which the function gives `Boolean.True`, if there is one.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) find(with: function (item: T): Boolean): Maybe<T>
+```
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+
+variable scores: List<Integer> = [8, 14, 19]
+
+// Maybe.Some(14)
+variable first_pass: Maybe<Integer> = scores.find(with = function (score: Integer): Boolean {
+  return score.is_greater_than(value = 10)
+})
+```
+
+[Back to List](#list)
+
+##### append (List)
+
+Gives a new list, with one more item at the end.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) append(value: T): List<T>
+```
+
+```typescript
+from vex import List
+from vex import String
+
+variable guests: List<String> = ["Ada", "Grace"]
+
+// ["Ada", "Grace", "Alan"]
+variable more_guests: List<String> = guests.append(value = "Alan")
+```
+
+[Back to List](#list)
+
+##### map (List)
+
+Gives a new list, made of what the function gives for each item.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) map(with: function (item: T): U): List<U>
+```
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import String
+
+variable names: List<String> = ["Ada", "Grace"]
+
+// [3, 5]
+variable lengths: List<Integer> = names.map(with = function (name: String): Integer {
+  return name.length()
+})
+```
+
+[Back to List](#list)
+
+##### filter (List)
+
+Gives a new list, with only the items for which the function gives `Boolean.True`.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) filter(with: function (item: T): Boolean): List<T>
+```
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import List
+
+variable scores: List<Integer> = [12, 18, 9]
+
+// [12, 18]
+variable passed: List<Integer> = scores.filter(with = function (score: Integer): Boolean {
+  return score.is_greater_than(value = 10)
+})
+```
+
+[Back to List](#list)
+
+##### aggregate (List)
+
+Combines the items into one value. It starts from `start`, then calls the function with each item and the total so far, to get the next total.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) aggregate(start: U, with: function (item: T, total: U): U): U
+```
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import String
+
+variable words: List<String> = ["a", "cup", "of", "tea"]
+
+// 9
+variable letters: Integer = words.aggregate(start = 0, with = function (word: String, total: Integer): Integer {
+  return match total.add(value = word.length()) {
+    Result.Ok(sum) -> sum
+    Result.Error -> total
+  }
+})
+```
+
+When the function returns a Result, `aggregate` stops at the first error, and gives it back.
+
+[Back to List](#list)
+
+##### sum (List)
+
+Adds up a `List<Integer>` or a `List<Float>`. The total can be too large, so it returns a Result.
+
+<!-- skip -->
+```typescript
+function (list: List<Integer>) sum(): Result<Integer, OverflowError>
+function (list: List<Float>) sum(): Result<Float, OverflowError>
+```
+
+```typescript
+from vex import Float
+from vex import List
+from vex import OverflowError
+from vex import Result
+
+variable prices: List<Float> = [2.5, 4.75]
+
+// Result.Ok(7.25)
+variable total: Result<Float, OverflowError> = prices.sum()
+```
+
+[Back to List](#list)
+
+##### join (List)
+
+Joins a `List<String>` into one text, with the separator between each item.
+
+<!-- skip -->
+```typescript
+function (list: List<String>) join(separator: String): String
+```
+
+```typescript
+from vex import List
+from vex import String
+
+variable ingredients: List<String> = ["flour", "eggs", "milk"]
+
+// "flour, eggs, milk"
+variable text: String = ingredients.join(separator = ", ")
+```
+
+[Back to List](#list)
+
+##### equals (List)
+
+Gives `Boolean.True` when both lists hold the same items, in the same order.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) equals(value: List<T>): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import List
+
+variable drawn: List<Integer> = [4, 8, 15]
+variable played: List<Integer> = [4, 8, 15]
+
+// Boolean.True
+variable won: Boolean = drawn.equals(value = played)
+```
+
+[Back to List](#list)
+
+[Back to API](#api)
+
+#### Maybe
+
+A Maybe is a value that may be missing. See [Absent values](#absent-values-maybe).
+
+- [value_or (Maybe)](#value_or-maybe)
+- [or_error (Maybe)](#or_error-maybe)
+- [equals (Maybe)](#equals-maybe)
+
+##### value_or (Maybe)
+
+Gives the value, or the default when there is none.
+
+<!-- skip -->
+```typescript
+function (maybe: Maybe<T>) value_or(default: T): T
+```
+
+```typescript
+from vex import List
+from vex import String
+
+variable names: List<String> = []
+
+// "nobody"
+variable shown: String = names.first().value_or(default = "nobody")
+```
+
+[Back to Maybe](#maybe)
+
+##### or_error (Maybe)
+
+Turns it into a [Result](#result): the value, or the given error when there is none. Useful with [try](#error-bubbling-try).
+
+<!-- skip -->
+```typescript
+function (maybe: Maybe<T>) or_error(error: E): Result<T, E>
+```
+
+```typescript
+from vex import Error
+from vex import List
+from vex import Result
+from vex import String
+
+type NoGuestError implement Error {}
+
+function (error: NoGuestError) message(): String {
+  return "Nobody is invited."
+}
+
+variable guests: List<String> = []
+
+// Result.Error(NoGuestError())
+variable host: Result<String, NoGuestError> = guests.first().or_error(error = NoGuestError())
+```
+
+[Back to Maybe](#maybe)
+
+##### equals (Maybe)
+
+Gives `Boolean.True` when both are `Maybe.None`, or both hold the same value.
+
+<!-- skip -->
+```typescript
+function (maybe: Maybe<T>) equals(value: Maybe<T>): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import List
+from vex import String
+
+variable today: List<String> = ["Ada", "Grace"]
+variable yesterday: List<String> = ["Ada"]
+
+// Boolean.True
+variable same_first: Boolean = today.first().equals(value = yesterday.first())
+```
+
+[Back to Maybe](#maybe)
+
+[Back to API](#api)
+
+#### Result
+
+A Result has no functions: you read it with [match](#conditions), or pass its error on with [try](#error-bubbling-try). See [Errors](#errors-result).
+
+[Back to API](#api)
+
+[Back to Documentation](#documentation)
+
+[Back to summary](#summary)
 
 ## Roadmap
 
@@ -2179,3 +2472,13 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Parallelism**, safe since values never change.
 - **2.0**
   - **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with capabilities suited to the browser, like the page and network requests.
+- **?** (to discuss, no version yet)
+  - **Repeating indefinitely**: Vex has no loop keyword, and lists are handled with `map`, `filter` and `aggregate`. Some programs must run until they are stopped, like a server waiting for requests, or a program that checks something every minute. How to write that safely is still to design.
+  - **Packages**: using code from other projects, without a central registry to host. Ideas to discuss:
+    - a package comes from GitHub, or from any address that gives a folder;
+    - versions follow [semantic versioning](https://semver.org), always;
+    - an app freezes the exact version of everything it uses, a package can accept a range of versions;
+    - a `vex outdated` command lists the newer versions available.
+  - **Modules with one level only**: every file of a project starts with `module app`, with no folders like `app.geography`. Since a name is already declared once per project, folders only sort files, and type names become the only way to tell things apart.
+
+[Back to summary](#summary)
