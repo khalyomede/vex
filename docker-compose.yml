@@ -13,7 +13,8 @@ services:
     entrypoint: ["vexc"]
     working_dir: /work
     volumes:
-      - .:/work  # Image conversions, like the logo: docker compose run --rm ffmpeg -i in.jpeg out.png
+      - .:/work
+  # Image conversions, like the logo: docker compose run --rm ffmpeg -i in.jpeg out.png
   ffmpeg:
     build:
       context: .
