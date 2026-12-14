@@ -1,0 +1,164 @@
+:root {
+  --night: #0b1222;
+  --dusk: #111b30;
+  --line: #1e2c47;
+  --text: #d7e3f4;
+  --muted: #8a9bb8;
+  --moon: #5eead4;
+  --sky: #5ad8ff;
+  --star: #f5b971;
+  --error: #ff8a8a;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--night);
+  color: var(--text);
+  font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.brand svg { width: 28px; height: 28px; fill: var(--moon); }
+.brand em { color: var(--muted); font-style: normal; font-weight: 400; }
+
+.examples { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+
+select, button {
+  background: var(--dusk);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Our own arrow, with the same space on its right as above and below the text. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a9bb8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
+button:hover, select:hover { border-color: var(--moon); }
+
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  min-height: 0;
+}
+
+.editor { min-height: 0; border-right: 1px solid var(--line); }
+
+.CodeMirror.cm-s-vex {
+  height: 100%;
+  background: var(--night);
+  color: var(--text);
+  font: 14px/1.6 var(--mono);
+}
+
+.CodeMirror-gutters { background: var(--night); border-right: 1px solid var(--line); }
+.CodeMirror-linenumber { color: #4a5a78; }
+.CodeMirror-cursor { border-left-color: var(--moon); }
+.CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected { background: #1d3252; }
+.cm-s-vex .cm-keyword { color: #c4a7ff; }
+.cm-s-vex .cm-def { color: #7fb8ff; }
+.cm-s-vex .cm-type { color: var(--moon); }
+.cm-s-vex .cm-builtin { color: #6ee7c8; }
+.cm-s-vex .cm-variable-2 { color: #f5b971; }
+.cm-s-vex .cm-variable-3 { color: #9ad7ff; }
+.cm-s-vex .cm-string { color: #a5e3a1; }
+.cm-s-vex .cm-number { color: #f5b971; }
+.cm-s-vex .cm-comment { color: #5f7191; font-style: italic; }
+.cm-s-vex .cm-operator { color: var(--muted); }
+.error-line { background: rgba(255, 138, 138, 0.1); }
+.error-mark { text-decoration: underline wavy var(--error); text-underline-offset: 3px; }
+
+.result { overflow: auto; padding: 20px; }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.status::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.status.ok { color: var(--moon); }
+.status.ok::before { background: var(--moon); }
+.status.error { color: var(--error); }
+.status.error::before { background: var(--error); }
+
+.errors { list-style: none; margin: 16px 0; padding: 0; }
+
+.errors li {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--error);
+  border-radius: 0 8px 8px 0;
+  background: var(--dusk);
+  cursor: pointer;
+}
+
+.errors .where { color: var(--muted); font: 13px var(--mono); }
+.errors .message { margin: 4px 0 0; white-space: pre-wrap; font: 14px/1.6 var(--mono); }
+
+details { margin: 16px 0; }
+summary { cursor: pointer; color: var(--muted); }
+
+pre {
+  max-height: 50vh;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--dusk);
+  font: 12px/1.5 var(--mono);
+}
+
+.note { color: var(--muted); font-size: 13px; }
+
+@media (max-width: 800px) {
+  header { gap: 8px; padding: 10px 12px; }
+  .brand { font-size: 17px; white-space: nowrap; }
+  .brand em { display: none; }
+  select { max-width: 45vw; }
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 60vh auto; }
+  .editor { border-right: 0; border-bottom: 1px solid var(--line); }
+  .examples span { display: none; }
+}

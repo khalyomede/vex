@@ -24,3 +24,24 @@ services:
     working_dir: /work
     volumes:
       - .:/work
+  # Builds the playground's compiler, docs/playground/vexc.js: docker compose run --rm playground
+  playground:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM ubuntu:24.04
+        RUN apt-get update \
+         && apt-get install -y --no-install-recommends ocaml-nox ocaml-findlib js-of-ocaml libjs-of-ocaml-dev \
+         && rm -rf /var/lib/apt/lists/*
+    entrypoint: ["sh", "docs/playground/build.sh"]
+    working_dir: /work
+    volumes:
+      - .:/work
+  # Serves docs/ like GitHub Pages does, at http://localhost:8417/playground/
+  docs:
+    image: busybox:1.36
+    command: ["httpd", "-f", "-v", "-p", "8417", "-h", "/work/docs"]
+    ports:
+      - "8417:8417"
+    volumes:
+      - .:/work:ro

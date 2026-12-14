@@ -120,6 +120,7 @@ Vex is well suited for programs like:
 
 ### Key ideas
 
+- **Safety**: No `null`/`nil`, no unexpected throwed exceptions, no `undefined`, no `Any`, no `panic()`, no `mut`
 - **Immutability**: a value never changes. To change something, build a new value from the old one.
 - **Explicit errors**: a function that can fail returns a `Result`, and the compiler refuses a program that ignores it. There are no exceptions and no `null`.
 - **Readability**: arguments are always named, and there are no symbols for operations: you write `price.add(value = tax)`, not `price + tax`.
@@ -130,6 +131,8 @@ Vex is well suited for programs like:
 Vex favors safety and clarity over raw speed. Programs compile to native code, through C.
 
 ## Installation
+
+To try Vex without installing anything, open the [playground](https://khalyomede.github.io/vex/playground/): write a program in your browser, and the compiler checks it as you type. Running programs in the playground comes next.
 
 Vex is not packaged yet. Its compiler, `vexc`, is written in OCaml, and the easiest way to try it is with Docker, from this folder:
 
@@ -160,6 +163,26 @@ The tests build the compiler from `src/vexc.ml` themselves, so they never run an
 
 ```bash
 docker compose run --rm --entrypoint sh ocaml tests/run.sh --update
+```
+
+### The playground
+
+The playground is a static page in [docs/playground](docs/playground), published by GitHub Pages. It runs the real compiler: [js_of_ocaml](https://ocsigen.org/js_of_ocaml/) turns `src/vexc.ml` into JavaScript, and [src/playground.ml](src/playground.ml) gives the page a `vexCheck(code)` function. After changing the compiler, rebuild `docs/playground/vexc.js`:
+
+```bash
+docker compose run --rm playground
+```
+
+The examples in its menu come from the `.vex` files at the root, plus [docs/playground/examples/mistake.vex](docs/playground/examples/mistake.vex). After changing one, rewrite `docs/playground/examples.js`:
+
+```bash
+sh docs/playground/examples.sh
+```
+
+To try the page on your computer, serve `docs` like GitHub Pages does, then open <http://localhost:8417/playground/>:
+
+```bash
+docker compose up docs
 ```
 
 ### Editor support
@@ -2154,3 +2177,5 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
   - **A garbage collector**, to free memory while a program runs.
   - **Parallelism**, safe since values never change.
+- **2.0**
+  - **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with capabilities suited to the browser, like the page and network requests.

@@ -1,0 +1,156 @@
+// The playground: an editor whose code is checked by the real Vex compiler (vexc.js)
+// as you type. The code is kept in the address (#code=...) so it can be shared.
+
+CodeMirror.defineSimpleMode("vex", {
+  start: [
+    { regex: /\/\/.*/, token: "comment" },
+    { regex: /"/, token: "string", next: "string" },
+    { regex: /\b(?:platform|module|from|import)\b/, token: "keyword" },
+    { regex: /\b(type|union)(\s+)([A-Z][A-Za-z0-9]*)/, token: ["keyword", null, "def"] },
+    { regex: /\b(?:async|function|implement|variable|return|yield|try|match|await)\b/, token: "keyword" },
+    { regex: /\b(?:Boolean|Integer|Float|String|List|Maybe|Result|Nothing|Error|Output|Assert|Test)\b/, token: "builtin" },
+    { regex: /\b[A-Z][A-Za-z0-9]*\b/, token: "type" },
+    { regex: /\b[a-z_][a-z0-9_]*(?=\s*\()/, token: "variable-2" },
+    { regex: /-?\b\d+(?:\.\d+)?\b/, token: "number" },
+    { regex: /->|[=:|<>{}(),.]/, token: "operator" },
+    { regex: /\b[a-z_][a-z0-9_]*\b/, token: "variable-3" },
+  ],
+  string: [
+    { regex: /\$\{[^}]*\}/, token: "variable-2" },
+    { regex: /(?:[^"\\$]|\\.|\$(?!\{))+/, token: "string" },
+    { regex: /"/, token: "string", next: "start" },
+  ],
+  meta: { lineComment: "//" },
+});
+
+const examples = window.vexExamples;
+const select = document.getElementById("example");
+const status = document.getElementById("status");
+const errors = document.getElementById("errors");
+const generated = document.getElementById("generated");
+const cOutput = document.getElementById("c");
+
+examples.forEach((example, index) => {
+  const option = document.createElement("option");
+  option.value = String(index);
+  option.textContent = example.name;
+  select.appendChild(option);
+});
+
+// Unicode-safe base64, for code in the address.
+const encode = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+const decode = (data) => new TextDecoder().decode(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
+
+function codeFromAddress() {
+  const match = location.hash.match(/^#code=(.+)$/);
+  if (!match) return null;
+  try {
+    return decode(decodeURIComponent(match[1]));
+  } catch {
+    return null;
+  }
+}
+
+const editor = CodeMirror.fromTextArea(document.getElementById("code"), {
+  mode: "vex",
+  theme: "vex",
+  lineNumbers: true,
+  indentUnit: 2,
+  tabSize: 2,
+  indentWithTabs: false,
+  matchBrackets: true,
+  extraKeys: { Tab: (cm) => cm.replaceSelection("  ") },
+});
+
+let marks = [];
+
+function clearMarks() {
+  marks.forEach((clear) => clear());
+  marks = [];
+}
+
+function showError(result) {
+  status.className = "status error";
+  status.textContent = "Does not compile";
+  generated.hidden = true;
+
+  const item = document.createElement("li");
+  const where = document.createElement("div");
+  where.className = "where";
+  where.textContent = result.line > 0 ? `main.vex, line ${result.line}, column ${result.col}` : "main.vex";
+  const message = document.createElement("p");
+  message.className = "message";
+  message.textContent = result.message;
+  item.append(where, message);
+  errors.replaceChildren(item);
+
+  if (result.line > 0) {
+    const line = result.line - 1;
+    const handle = editor.addLineClass(line, "background", "error-line");
+    marks.push(() => editor.removeLineClass(handle, "background", "error-line"));
+    // Underline the word the error points at.
+    const text = editor.getLine(line) || "";
+    const start = Math.max(0, result.col - 1);
+    const word = text.slice(start).match(/^"(?:[^"\\]|\\.)*"?|^[\w.]+|^./);
+    const end = start + (word ? word[0].length : 1);
+    const mark = editor.markText({ line, ch: start }, { line, ch: end }, { className: "error-mark" });
+    marks.push(() => mark.clear());
+    item.addEventListener("click", () => {
+      editor.focus();
+      editor.setCursor({ line, ch: start });
+    });
+  }
+}
+
+function showSuccess(result) {
+  status.className = "status ok";
+  status.textContent = "Compiles: every type checks out";
+  errors.replaceChildren();
+  cOutput.textContent = result.c;
+  generated.hidden = false;
+}
+
+function check() {
+  const code = editor.getValue();
+  clearMarks();
+  const result = window.vexCheck(code);
+  if (result.ok) showSuccess(result);
+  else showError(result);
+  history.replaceState(null, "", "#code=" + encodeURIComponent(encode(code)));
+}
+
+let timer;
+editor.on("change", () => {
+  clearTimeout(timer);
+  timer = setTimeout(check, 250);
+});
+
+select.addEventListener("change", () => {
+  editor.setValue(examples[Number(select.value)].code);
+  editor.focus();
+});
+
+document.getElementById("share").addEventListener("click", async (event) => {
+  check();
+  const button = event.currentTarget;
+  try {
+    await navigator.clipboard.writeText(location.href);
+    button.textContent = "Link copied";
+  } catch {
+    button.textContent = "Copy the address";
+  }
+  setTimeout(() => (button.textContent = "Share"), 2000);
+});
+
+const shared = codeFromAddress();
+if (shared === null) {
+  editor.setValue(examples[0].code);
+} else {
+  const option = document.createElement("option");
+  option.textContent = "Shared code";
+  option.disabled = true;
+  select.prepend(option);
+  select.selectedIndex = 0;
+  editor.setValue(shared);
+}
+check();

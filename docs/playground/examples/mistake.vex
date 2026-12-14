@@ -1,0 +1,19 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+type Person {
+  name: String
+  age: Integer
+}
+
+// The compiler catches this before the program ever runs. Try fixing it!
+variable anwar: Person = Person(name = "Anwar", age = "34")
+
+return match await Output.log(message = "hello ${anwar.name}") {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

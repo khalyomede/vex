@@ -4035,7 +4035,30 @@ let compile (main_path : string) : string =
   evaluate_constructors prog c;
   generate prog c
 
-let () =
+(* The playground checks one file in the browser, where there is no folder to import
+   from and no C compiler: it gives the generated C, or the first error. *)
+let check_source (name : string) (src : string) : (string, pos * string) result =
+  try
+    let main = parse (lex name src) in
+    if main.platform = "" then
+      fail main.platform_pos "The playground checks a program, so the file starts with: platform console";
+    List.iter
+      (fun (m, _, ipos) ->
+        if m <> "vex" then
+          fail ipos (sprintf "The playground checks one file, so it only imports from vex, not from %s." m))
+      main.imports;
+    let owner = Hashtbl.create 16 in
+    List.iter (fun n -> Hashtbl.replace owner n main) (declared_names main);
+    check_file_names main owner;
+    let c = check main in
+    evaluate_constructors main c;
+    Ok (generate main c)
+  with
+  | Compile_error (pos, msg) -> Error (pos, msg)
+  | Stack_overflow -> Error (no_pos, "This program is nested too deeply for the compiler.")
+  | e -> Error (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e)
+
+let main () =
   match Sys.argv with
   | [| _; file |] -> (
       try
@@ -4056,3 +4079,6 @@ let () =
   | _ ->
       prerr_endline "usage: vexc <file.vex>";
       exit 2
+
+(* In the browser, the playground calls check_source instead. *)
+let () = match Sys.backend_type with Sys.Native | Sys.Bytecode -> main () | Sys.Other _ -> ()

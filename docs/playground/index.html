@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vex playground</title>
+  <meta name="description" content="Write Vex in your browser, and see what the compiler says.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="https://github.com/khalyomede/vex">
+      <svg viewBox="190 220 644 590" aria-hidden="true"><path d="M 320 250 A 302 302 0 1 0 704 250 A 14 14 0 0 0 678 258 C 678 480 574 606 512 606 C 450 606 346 480 346 258 A 14 14 0 0 0 320 250 Z"/></svg>
+      <span>vex <em>playground</em></span>
+    </a>
+    <label class="examples">
+      <span>Example</span>
+      <select id="example"></select>
+    </label>
+    <button id="share" type="button">Share</button>
+  </header>
+
+  <main>
+    <section class="editor" aria-label="Code">
+      <textarea id="code" spellcheck="false"></textarea>
+    </section>
+
+    <section class="result" aria-label="Compiler">
+      <div id="status" class="status" role="status">Loading the compiler…</div>
+      <ol id="errors" class="errors"></ol>
+      <details id="generated" hidden>
+        <summary>Generated C</summary>
+        <pre id="c"></pre>
+      </details>
+      <p class="note">The playground checks your program with the real Vex compiler, running in your browser. Running programs comes next.</p>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/mode/simple.min.js"></script>
+  <script src="vexc.js"></script>
+  <script src="examples.js"></script>
+  <script src="playground.js"></script>
+</body>
+</html>
