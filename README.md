@@ -7,6 +7,7 @@ The programming language for humans who like to sleep at night.
 - [About](#about)
 - [Installation](#installation)
 - [Documentation](#documentation)
+- [Follow us](#follow-us)
 - [Roadmap](#roadmap)
 
 ## About
@@ -2439,6 +2440,11 @@ A Result has no functions: you read it with [match](#conditions), or pass its er
 [Back to Documentation](#documentation)
 
 [Back to summary](#summary)
+
+## Follow us
+
+- [Discord](https://discord.gg/Sudcxunwp): Community discussion with the team
+- [X (Twitter)](https://x.com/vex_lang): To follow the latest updates
 
 ## Roadmap
 
