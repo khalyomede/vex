@@ -12,7 +12,7 @@
 #
 #   tests/programs/name.vex        a program in one file
 #   tests/projects/name/main.vex   a program and its modules
-#   tests/examples/name.expected   the examples at the root, and the places project
+#   tests/examples/name.expected   the programs in examples/, and the places project
 
 root=$(pwd)
 update=0
@@ -96,11 +96,11 @@ for dir in "$root"/tests/projects/*/; do
   check "project $name" "$root/tests/projects/$name.expected" "$work/m_$name" main.vex
 done
 
-mkdir "$work/examples" && cp "$root"/*.vex "$work/examples/"
+mkdir "$work/examples" && cp "$root"/examples/*.vex "$work/examples/"
 for name in main booleans functions lists longitude yield; do
   check "example $name" "$root/tests/examples/$name.expected" "$work/examples" "$name.vex"
 done
-mkdir "$work/places" && cp -R "$root/places/." "$work/places/"
+mkdir "$work/places" && cp -R "$root/examples/places/." "$work/places/"
 check "example places" "$root/tests/examples/places.expected" "$work/places" main.vex
 check "example places test" "$root/tests/examples/places_test.expected" "$work/places/geography" Longitude_test.vex
 

@@ -146,11 +146,11 @@ Vex is not packaged yet. Its compiler, `vexc`, is written in OCaml, and the easi
 
 ```bash
 docker compose build
-docker compose run --rm ocaml main.vex
-docker compose run --rm --entrypoint ./main ocaml
+docker compose run --rm ocaml examples/main.vex
+docker compose run --rm --entrypoint ./examples/main ocaml
 ```
 
-The first command builds the compiler, the second compiles `main.vex` into a `main` program, and the third runs it.
+The first command builds the compiler, the second compiles [examples/main.vex](examples/main.vex) into an `examples/main` program, and the third runs it.
 
 ### Working on the compiler
 
@@ -158,7 +158,7 @@ The compiler is a single OCaml file, [src/vexc.ml](src/vexc.ml). Its tests live 
 
 - `tests/programs`: programs in one file, like `recursion_ok.vex`.
 - `tests/projects`: programs split into modules, one folder each.
-- `tests/examples`: the results of the examples at the root, and of the `places` project.
+- `tests/examples`: the results of the programs in [examples](examples), and of the [places](examples/places) project.
 
 Next to each test, a `.expected` file holds what must happen: the compiler's message when the program must not compile, or what the program prints, followed by its exit code. To run every test, or only those whose name contains a word:
 
@@ -183,7 +183,7 @@ The playground is a static page in [docs/playground](docs/playground), published
 docker compose run --rm playground
 ```
 
-The examples in its menu come from the `.vex` files at the root, plus [docs/playground/examples/mistake.vex](docs/playground/examples/mistake.vex). After changing one, rewrite `docs/playground/examples.js`:
+The examples in its menu come from the `.vex` files in [examples](examples), plus [docs/playground/examples/mistake.vex](docs/playground/examples/mistake.vex). After changing one, rewrite `docs/playground/examples.js`:
 
 ```bash
 sh docs/playground/examples.sh
@@ -983,7 +983,7 @@ Every error has a `message()`.
 
 ### Modules and imports
 
-A larger program is split into files: the program, and its modules. Each module holds one thing, a type or a union, with its functions, and is named after it.
+A larger program is split into files: the program, and its modules. Each module holds one thing, a type or a union, with its functions, and is named after it. Here is the [places](examples/places) example:
 
 <!-- skip -->
 ```text

@@ -1,0 +1,4 @@
+# What the compiler writes next to an example: its C code and the program itself.
+examples/**
+!examples/**/
+!examples/**/*.vex
