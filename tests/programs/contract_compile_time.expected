@@ -1,0 +1,4 @@
+contract_compile_time.vex:39:25
+Frame(...) always fails with these values, with EmptyFrameError:
+A frame cannot hold a shape without area.
+(does not compile)

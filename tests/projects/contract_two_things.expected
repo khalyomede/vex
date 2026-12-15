@@ -1,0 +1,3 @@
+Logger.vex:12:6
+A file holds one thing, and Logger.vex holds Logger. Move the type NoLogger to its own file, NoLogger.vex.
+(does not compile)

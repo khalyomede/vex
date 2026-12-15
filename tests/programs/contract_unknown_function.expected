@@ -1,0 +1,3 @@
+contract_unknown_function.vex:27:10
+The contract Shape has no function "area". It promises: name(): String.
+(does not compile)

@@ -1,0 +1,36 @@
+platform console
+
+from vex import Error
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+contract Logger {
+  async log(message: String): Result<Nothing, Error>
+}
+
+type ConsoleLogger implement Logger {
+  prefix: String
+}
+
+async function (logger: ConsoleLogger) log(message: String): Result<Nothing, OutputError> {
+  return await Output.log(message = "${logger.prefix}${message}")
+}
+
+type App {
+  logger: Logger
+}
+
+async function (app: App) start(): Result<Nothing, Error> {
+  try await app.logger.log(message = "started")
+  return Result.Ok
+}
+
+variable app: App = App(logger = ConsoleLogger(prefix = "[app] "))
+
+return match await app.start() {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

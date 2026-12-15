@@ -1,0 +1,4 @@
+contract_function_on_contract.vex:9:18
+Shape is a contract, so its functions are written by each type that implements it:
+function (value: SomeType) name(...): Type { ... }
+(does not compile)

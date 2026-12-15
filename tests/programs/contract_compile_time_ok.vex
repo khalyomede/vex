@@ -1,0 +1,40 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import Result
+from vex import String
+
+contract Shape {
+  area(): Integer
+}
+
+type Square implement Shape {
+  side: Integer
+}
+
+function (square: Square) area(): Integer {
+  return square.side
+}
+
+type EmptyFrameError implement Error {}
+
+function (error: EmptyFrameError) message(): String {
+  return "A frame cannot hold a shape without area."
+}
+
+type Frame {
+  shape: Shape
+}
+
+function Frame.new(shape: Shape): Result<Frame, EmptyFrameError> {
+  return match shape.area().is_greater_than(value = 0) {
+    Boolean.True -> Result.Ok(Frame { shape = shape })
+    Boolean.False -> Result.Error(EmptyFrameError())
+  }
+}
+
+variable full: Frame = Frame(shape = Square(side = 2))
+
+return 0

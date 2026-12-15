@@ -1,0 +1,18 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+contract Shape {
+  name(): String
+}
+
+type Square implement Shape {
+  side: Integer
+}
+
+function (square: Square) name(): Integer {
+  return 1
+}
+
+return 0

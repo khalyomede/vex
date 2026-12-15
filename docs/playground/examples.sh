@@ -8,7 +8,7 @@ out=docs/playground/examples.js
   echo "window.vexExamples = ["
   for entry in "Hello world:examples/main.vex" "A mistake:docs/playground/examples/mistake.vex" "Booleans:examples/booleans.vex" \
                "Functions and errors:examples/functions.vex" "Lists:examples/lists.vex" "Checked values:examples/longitude.vex" \
-               "Blocks and yield:examples/yield.vex"; do
+               "Blocks and yield:examples/yield.vex" "Contracts:examples/contracts.vex"; do
     name=${entry%%:*}
     file=${entry#*:}
     printf '  { name: "%s", code: ' "$name"

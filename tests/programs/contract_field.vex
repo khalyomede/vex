@@ -1,0 +1,26 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+contract Shape {
+  name(): String
+}
+
+type Square implement Shape {
+  side: Integer
+}
+
+function (square: Square) name(): String {
+  return "square"
+}
+
+type Drawing {
+  shape: Shape
+}
+
+function (drawing: Drawing) side(): Integer {
+  return drawing.shape.side
+}
+
+return 0

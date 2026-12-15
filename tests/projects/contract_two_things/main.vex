@@ -1,0 +1,19 @@
+platform console
+module app
+
+from vex import Result
+
+from app import ConsoleLogger
+from app import Greeter
+from app import SilentLogger
+
+variable loud: Greeter = Greeter(logger = ConsoleLogger(prefix = "> "))
+variable quiet: Greeter = Greeter(logger = SilentLogger())
+
+return match await quiet.greet(name = "nobody") {
+  Result.Error -> 1
+  Result.Ok -> match await loud.greet(name = "Anwar") {
+    Result.Error -> 2
+    Result.Ok -> 0
+  }
+}

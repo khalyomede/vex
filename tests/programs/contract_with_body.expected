@@ -1,0 +1,3 @@
+contract_with_body.vex:6:18
+A contract only lists functions: their bodies go in the types that implement it.
+(does not compile)

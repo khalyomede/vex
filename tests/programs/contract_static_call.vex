@@ -1,0 +1,11 @@
+platform console
+
+from vex import String
+
+contract Shape {
+  name(): String
+}
+
+variable name: String = Shape.name()
+
+return 0

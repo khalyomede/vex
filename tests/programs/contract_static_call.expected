@@ -1,0 +1,3 @@
+contract_static_call.vex:9:25
+Shape is a contract, so its functions are called on a value: give a Shape as a parameter, then call value.name(...).
+(does not compile)

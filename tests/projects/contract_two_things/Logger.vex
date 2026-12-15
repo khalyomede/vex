@@ -1,0 +1,12 @@
+module app
+
+from vex import Nothing
+from vex import OutputError
+from vex import Result
+from vex import String
+
+contract Logger {
+  async log(message: String): Result<Nothing, OutputError>
+}
+
+type NoLogger implement Logger {}

@@ -1,0 +1,6 @@
+platform console
+
+contract Shape {
+}
+
+return 0

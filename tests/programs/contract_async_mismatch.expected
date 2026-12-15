@@ -1,0 +1,7 @@
+contract_async_mismatch.vex:14:33
+Square implements Shape, which promises:
+name(): String
+but this function is:
+async function (square: Square) name(): String
+The contract's function is not async, so this one cannot be.
+(does not compile)

@@ -1,0 +1,3 @@
+contract_no_values.vex:9:25
+Shape is a contract, so it has no values of its own. Build a value of a type that implements it: type Name implement Shape { ... }
+(does not compile)

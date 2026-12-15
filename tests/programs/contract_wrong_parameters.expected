@@ -1,0 +1,6 @@
+contract_wrong_parameters.vex:14:27
+Square implements Shape, which promises:
+name(): String
+but this function is:
+function (square: Square) name(short: Integer): String
+(does not compile)

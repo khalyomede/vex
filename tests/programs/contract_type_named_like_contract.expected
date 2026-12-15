@@ -1,0 +1,3 @@
+contract_type_named_like_contract.vex:1:10
+Shape is declared twice in contract_type_named_like_contract.vex. A name is declared once in a project.
+(does not compile)

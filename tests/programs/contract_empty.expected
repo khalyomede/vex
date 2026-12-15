@@ -1,0 +1,4 @@
+contract_empty.vex:3:10
+The contract "Shape" promises no function, so it would mean nothing. List its functions, one per line:
+contract Shape { describe(): String }
+(does not compile)

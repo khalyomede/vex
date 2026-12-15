@@ -1,0 +1,23 @@
+platform console
+
+from vex import List
+from vex import Integer
+from vex import String
+
+contract Shape {
+  name(): String
+}
+
+
+type Square implement Shape {
+  side: Integer
+}
+
+function (square: Square) name(): String {
+  return "square"
+}
+
+variable squares: List<Square> = [Square(side = 1)]
+variable shapes: List<Shape> = squares
+
+return 0

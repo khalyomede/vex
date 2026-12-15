@@ -1,0 +1,3 @@
+contract_promises_equals.vex:6:3
+Every type already compares its values with equals, so a contract cannot promise it.
+(does not compile)

@@ -97,7 +97,7 @@ for dir in "$root"/tests/projects/*/; do
 done
 
 mkdir "$work/examples" && cp "$root"/examples/*.vex "$work/examples/"
-for name in main booleans functions lists longitude yield; do
+for name in main booleans functions lists longitude yield contracts; do
   check "example $name" "$root/tests/examples/$name.expected" "$work/examples" "$name.vex"
 done
 mkdir "$work/places" && cp -R "$root/examples/places/." "$work/places/"

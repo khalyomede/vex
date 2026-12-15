@@ -1,0 +1,6 @@
+square, rectangle
+> square: 49
+> rectangle: 100
+> square: 9
+> square: 16
+exit 0

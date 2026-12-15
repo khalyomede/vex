@@ -1,0 +1,59 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+contract Describable {
+  describe(): String
+}
+
+type LateError implement Error, Describable {
+  minutes: Integer
+}
+
+function (error: LateError) message(): String {
+  return "Late by ${error.minutes} minutes."
+}
+
+function (error: LateError) describe(): String {
+  return "a late delivery"
+}
+
+type Parcel implement Describable {
+  weight: Integer
+}
+
+function (parcel: Parcel) describe(): String {
+  return "a parcel"
+}
+
+type Label {
+  thing: Describable
+}
+
+function (label: Label) text(): String {
+  return label.thing.describe()
+}
+
+function (label: Label) deliver(): Result<Integer, LateError> {
+  return Result.Error(LateError(minutes = 5))
+}
+
+variable late: Label = Label(thing = LateError(minutes = 3))
+variable parcel: Label = Label(thing = Parcel(weight = 2))
+variable late_text: String = late.text()
+variable parcel_text: String = parcel.text()
+
+return match await Output.log(message = "${late_text}, ${parcel_text}") {
+  Result.Error -> 1
+  Result.Ok -> match parcel.deliver() {
+    Result.Ok -> 2
+    Result.Error(error) -> match await Output.log(message = error.message()) {
+      Result.Error -> 3
+      Result.Ok -> 0
+    }
+  }
+}

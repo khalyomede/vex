@@ -1,0 +1,104 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+contract Shape {
+  name(): String
+  area(): Result<Integer, OverflowError>
+}
+
+type Square implement Shape {
+  side: Integer
+}
+
+function (square: Square) name(): String {
+  return "square"
+}
+
+function (square: Square) area(): Result<Integer, OverflowError> {
+  return square.side.multiply(value = square.side)
+}
+
+type Rectangle implement Shape {
+  width: Integer
+  height: Integer
+}
+
+function (rectangle: Rectangle) name(): String {
+  return "rectangle"
+}
+
+function (rectangle: Rectangle) area(): Result<Integer, OverflowError> {
+  return rectangle.width.multiply(value = rectangle.height)
+}
+
+contract Logger {
+  async log(message: String): Result<Nothing, OutputError>
+}
+
+type ConsoleLogger implement Logger {
+  prefix: String
+}
+
+async function (logger: ConsoleLogger) log(message: String): Result<Nothing, OutputError> {
+  return await Output.log(message = "${logger.prefix}${message}")
+}
+
+union ReportError { OutputError | OverflowError }
+
+type Report {
+  logger: Logger
+}
+
+async function (report: Report) describe(shape: Shape): Result<Nothing, ReportError> {
+  variable name: String = shape.name()
+  variable area: Integer = try shape.area()
+  try await report.logger.log(message = "${name}: ${area}")
+  return Result.Ok
+}
+
+function (report: Report) biggest(big: Boolean): Shape {
+  return match big {
+    Boolean.True -> Rectangle(width = 10, height = 10)
+    Boolean.False -> Square(side = 1)
+  }
+}
+
+variable shapes: List<Shape> = [Square(side = 3), Rectangle(width = 2, height = 5)]
+variable report: Report = Report(logger = ConsoleLogger(prefix = "> "))
+variable names: String = shapes.map(with = function (shape: Shape): String { return shape.name() }).join(separator = ", ")
+variable first: Maybe<Shape> = shapes.first()
+variable chosen: Shape = report.biggest(big = Boolean.True)
+variable ok: Result<Shape, OverflowError> = Result.Ok(Square(side = 4))
+
+return match await Output.log(message = names) {
+  Result.Error -> 1
+  Result.Ok -> match await report.describe(shape = Square(side = 7)) {
+    Result.Error -> 2
+    Result.Ok -> match await report.describe(shape = chosen) {
+      Result.Error -> 3
+      Result.Ok -> match first {
+        Maybe.None -> 4
+        Maybe.Some(shape) -> match await report.describe(shape = shape) {
+          Result.Error -> 5
+          Result.Ok -> match ok {
+            Result.Error -> 6
+            Result.Ok(other) -> match await report.describe(shape = other) {
+              Result.Error -> 7
+              Result.Ok -> 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

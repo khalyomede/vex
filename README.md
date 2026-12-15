@@ -789,22 +789,124 @@ Errors are grouped differently, by joining existing error types with `|`: see [C
 
 A contract is a promise that a type has certain functions, so different types can be used the same way.
 
-For now, Vex has one contract: `Error`. A type that writes `implement Error` must have a `message()` function, and it can then be used as an error anywhere.
+A contract lists its functions, one per line, written like a function without its receiver and its body:
+
+```typescript
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+contract Shape {
+  name(): String
+  area(): Result<Integer, OverflowError>
+}
+```
+
+A type keeps the promise by writing `implement Shape` and declaring each of these functions, with the same parameters and the same result. If one is missing or different, the program does not compile, and the compiler shows the function to write.
+
+```typescript
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+contract Shape {
+  name(): String
+  area(): Result<Integer, OverflowError>
+}
+
+type Square implement Shape {
+  side: Integer
+}
+
+function (square: Square) name(): String {
+  return "square"
+}
+
+function (square: Square) area(): Result<Integer, OverflowError> {
+  return square.side.multiply(value = square.side)
+}
+
+type Rectangle implement Shape {
+  width: Integer
+  height: Integer
+}
+
+function (rectangle: Rectangle) name(): String {
+  return "rectangle"
+}
+
+function (rectangle: Rectangle) area(): Result<Integer, OverflowError> {
+  return rectangle.width.multiply(value = rectangle.height)
+}
+```
+
+A contract is then used like a type: a parameter, a field or a list of `Shape` accepts squares and rectangles alike. Calling `shape.area()` runs the function of the type the value really is.
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import String
+
+contract Shape {
+  name(): String
+}
+
+type Square implement Shape {
+  side: Integer
+}
+
+function (square: Square) name(): String {
+  return "square"
+}
+
+type Circle implement Shape {
+  radius: Integer
+}
+
+function (circle: Circle) name(): String {
+  return "circle"
+}
+
+variable shapes: List<Shape> = [Square(side = 3), Circle(radius = 2)]
+
+// "square and circle"
+variable names: String = shapes.map(with = function (shape: Shape): String { return shape.name() }).join(separator = " and ")
+```
+
+The example [Printing shapes](#printing-shapes) prints the area of any shape.
+
+A few rules:
+
+- A function that waits is `async` in the contract, and in every type that implements it: `async log(message: String): Result<Nothing, OutputError>`.
+- When a function of the contract can fail, a type may fail with fewer errors: a contract that promises `Result<Nothing, Error>` accepts a function that returns `Result<Nothing, OutputError>`.
+- A contract only promises functions. A `Shape` has no fields, and two shapes cannot be compared with `equals`, since they can be of different types.
+- A single value is given as its contract, but a list is not converted: a `List<Square>` is not a `List<Shape>`. Give a list its type where it is made: `variable shapes: List<Shape> = [...]`.
+- In a [project](#modules-and-imports), a contract goes in its own file, named like it (`Shape.vex`), and each type that implements it imports it.
+
+`Error` is the contract built into Vex: a type that writes `implement Error` has a `message()` function, and it can then be used as an error anywhere (see [Custom errors](#custom-errors)). A type can keep several promises, separated by commas:
 
 ```typescript
 from vex import Error
 from vex import String
 
-type PaymentRefusedError implement Error {
+contract Describable {
+  describe(): String
+}
+
+type PaymentRefusedError implement Error, Describable {
   reason: String
 }
 
 function (error: PaymentRefusedError) message(): String {
   return "The payment was refused: ${error.reason}."
 }
-```
 
-Declaring your own contracts is planned: see the [Roadmap](#roadmap).
+function (error: PaymentRefusedError) describe(): String {
+  return "a refused payment"
+}
+```
 
 [Back to Documentation](#documentation)
 
@@ -1158,6 +1260,87 @@ variable message: String = match typed.to_integer() {
 return match await Output.log(message = message) {
   Result.Ok -> 0
   Result.Error -> 1
+}
+```
+
+[Back to Examples](#examples)
+
+#### Printing shapes
+
+Prints squares and rectangles with the same function, thanks to a [contract](#contracts): `print` takes any `Shape`.
+
+```typescript
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+// A Shape is any type that has these two functions.
+contract Shape {
+  name(): String
+  area(): Result<Integer, OverflowError>
+}
+
+type Square implement Shape {
+  side: Integer
+}
+
+function (square: Square) name(): String {
+  return "square"
+}
+
+function (square: Square) area(): Result<Integer, OverflowError> {
+  return square.side.multiply(value = square.side)
+}
+
+type Rectangle implement Shape {
+  width: Integer
+  height: Integer
+}
+
+function (rectangle: Rectangle) name(): String {
+  return "rectangle"
+}
+
+function (rectangle: Rectangle) area(): Result<Integer, OverflowError> {
+  return rectangle.width.multiply(value = rectangle.height)
+}
+
+union PrintError { OutputError | OverflowError }
+
+type Printer {
+  prefix: String
+}
+
+// Any shape can be printed: area() runs the function of the shape's own type.
+async function (printer: Printer) print(shape: Shape): Result<Nothing, PrintError> {
+  variable name: String = shape.name()
+  variable area: Integer = try shape.area()
+  try await Output.log(message = "${printer.prefix}The ${name} has an area of ${area}.")
+  return Result.Ok
+}
+
+variable printer: Printer = Printer(prefix = "- ")
+
+// A list of shapes can hold squares and rectangles.
+variable shapes: List<Shape> = [Square(side = 3), Rectangle(width = 2, height = 5)]
+variable names: String = shapes.map(with = function (shape: Shape): String { return shape.name() }).join(separator = " and ")
+
+return match await Output.log(message = "Shapes: ${names}.") {
+  Result.Error -> 1
+  Result.Ok -> match await printer.print(shape = Square(side = 3)) {
+    Result.Error -> 1
+    Result.Ok -> match await printer.print(shape = Rectangle(width = 2, height = 5)) {
+      Result.Error -> 1
+      Result.Ok -> 0
+    }
+  }
 }
 ```
 

@@ -1,0 +1,3 @@
+contract_field.vex:23:10
+Shape is a contract: it promises functions, not fields, since its values can be of any type that implements it.
+(does not compile)

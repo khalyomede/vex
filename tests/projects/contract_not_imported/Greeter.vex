@@ -1,0 +1,16 @@
+module app
+
+from vex import Nothing
+from vex import OutputError
+from vex import Result
+from vex import String
+
+from app import Logger
+
+type Greeter {
+  logger: Logger
+}
+
+async function (greeter: Greeter) greet(name: String): Result<Nothing, OutputError> {
+  return await greeter.logger.log(message = "Hello ${name}!")
+}
