@@ -1,0 +1,3 @@
+decimal_round_no_rounding.vex:8:52
+The call to "price.round" is missing the argument "rounding".
+(does not compile)

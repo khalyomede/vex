@@ -1,0 +1,83 @@
+platform console
+
+from vex import Boolean
+from vex import Decimal
+from vex import DivisionError
+from vex import Float
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Rounding
+from vex import String
+
+type Line {
+  label: String
+}
+
+function (line: Line) show(result: Result<Decimal, DivisionError>): String {
+  variable label: String = line.label
+  return match result {
+    Result.Ok(value) -> "${label}: ${value}"
+    Result.Error(error) -> {
+      variable message: String = error.message()
+      yield "${label}: ${message}"
+    }
+  }
+}
+
+variable price: Decimal = Decimal(value = 2.50)
+variable rate: Decimal = Decimal(value = 1.2)
+variable three: Decimal = Decimal(value = 3)
+variable small: Decimal = Decimal(value = -0.05)
+variable ten: Decimal = Decimal(value = 10)
+variable count: Integer = 4
+variable ratio: Float = 2.675
+variable prices: List<Decimal> = [Decimal(value = 0.1), Decimal(value = 0.2), Decimal(value = 0.30)]
+
+variable same: Boolean = Decimal(value = 2.5).equals(value = price)
+variable less: Boolean = Decimal(value = 2.49).is_less_than(value = price)
+variable between: Boolean = price.is_between(minimum = Decimal(value = 2.5), maximum = Decimal(value = 2.500001))
+variable back: Float = price.to_float()
+
+variable lines: List<String> = [
+  "price: ${price} rate: ${rate} three: ${three} small: ${small}",
+  Line(label = "add").show(result = price.add(value = rate)),
+  Line(label = "subtract").show(result = small.subtract(value = price)),
+  Line(label = "multiply").show(result = price.multiply(value = rate)),
+  Line(label = "10 / 3 HalfEven").show(result = ten.divide(value = three, scale = 4, rounding = Rounding.HalfEven)),
+  Line(label = "-10 / 3 Floor").show(result = Decimal(value = -10).divide(value = three, scale = 2, rounding = Rounding.Floor)),
+  Line(label = "2.5 round HalfEven").show(result = Decimal(value = 2.5).round(scale = 0, rounding = Rounding.HalfEven)),
+  Line(label = "3.5 round HalfEven").show(result = Decimal(value = 3.5).round(scale = 0, rounding = Rounding.HalfEven)),
+  Line(label = "2.5 round HalfUp").show(result = Decimal(value = 2.5).round(scale = 0, rounding = Rounding.HalfUp)),
+  Line(label = "-2.5 round HalfUp").show(result = Decimal(value = -2.5).round(scale = 0, rounding = Rounding.HalfUp)),
+  Line(label = "2.41 round Up").show(result = Decimal(value = 2.41).round(scale = 1, rounding = Rounding.Up)),
+  Line(label = "-2.49 round Down").show(result = Decimal(value = -2.49).round(scale = 1, rounding = Rounding.Down)),
+  Line(label = "-2.41 round Ceiling").show(result = Decimal(value = -2.41).round(scale = 1, rounding = Rounding.Ceiling)),
+  Line(label = "-2.41 round Floor").show(result = Decimal(value = -2.41).round(scale = 1, rounding = Rounding.Floor)),
+  Line(label = "2.5 to scale 3").show(result = Decimal(value = 2.5).round(scale = 3, rounding = Rounding.HalfEven)),
+  Line(label = "divide by zero").show(result = price.divide(value = Decimal(value = 0.00), scale = 2, rounding = Rounding.HalfEven)),
+  Line(label = "overflow").show(result = Decimal(value = 9223372036854775807).add(value = Decimal(value = 1))),
+  Line(label = "too many digits after the dot").show(result = Decimal(value = 0.0000000001).multiply(value = Decimal(value = 0.0000000001))),
+  Line(label = "1 / 7 at 18").show(result = Decimal(value = 1).divide(value = Decimal(value = 7), scale = 18, rounding = Rounding.HalfEven)),
+  Line(label = "float 2.675 HalfUp").show(result = ratio.to_decimal(scale = 2, rounding = Rounding.HalfUp)),
+  Line(label = "float 0.1 at 18").show(result = 0.1.to_decimal(scale = 18, rounding = Rounding.Down)),
+  Line(label = "sum").show(result = prices.sum()),
+  "count: ${count}",
+  count.to_decimal().to_string(),
+  "2.5 equals 2.50: ${same}, 2.49 is less than 2.5: ${less}, between: ${between}",
+  "back to Float: ${back}",
+]
+
+variable printed: Result<Integer, OutputError> = await lines.aggregate(start = 0, with = async function (line: String, printed_lines: Integer): Result<Integer, OutputError> {
+  return match await Output.log(message = line) {
+    Result.Error(error) -> Result.Error(error)
+    Result.Ok -> Result.Ok(printed_lines)
+  }
+})
+
+return match printed {
+  Result.Error -> 1
+  Result.Ok -> 0
+}

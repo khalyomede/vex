@@ -339,6 +339,7 @@ Vex comes with these types. Like every type, they must be imported before you us
 | [`Boolean`](#boolean) | `Boolean.True` or `Boolean.False`. | `Boolean.True` |
 | [`Integer`](#integer) | A whole number, from -2⁶³ to 2⁶³ - 1 (about 9 billion billion). | `42` |
 | [`Float`](#float) | A number with decimals, precise to about 15 digits, always written with a dot. | `2.0` |
+| [`Decimal`](#decimal) | An exact number with decimals, for money: `0.1` plus `0.2` is exactly `0.3`. | `Decimal(value = 19.90)` |
 | [`String`](#string) | A piece of text, between double quotes. | `"Ada"` |
 | [`List`](#list) | Several values of the same type, in order. `List<String>` holds texts. | `["rust", "go"]` |
 | [`Maybe`](#maybe) | A value that may be missing. See [Absent values](#absent-values-maybe). | `Maybe.None` |
@@ -347,6 +348,7 @@ Vex comes with these types. Like every type, they must be imported before you us
 
 ```typescript
 from vex import Boolean
+from vex import Decimal
 from vex import Float
 from vex import Integer
 from vex import List
@@ -355,6 +357,7 @@ from vex import String
 variable conditions_accepted: Boolean = Boolean.True
 variable max_retries: Integer = 5
 variable grade: Float = 17.79
+variable price: Decimal = Decimal(value = 19.90)
 variable first_name: String = "Ada"
 variable languages: List<String> = ["rust", "go", "javascript"]
 ```
@@ -531,7 +534,7 @@ variable receipt: Result<Receipt, ConversionError> = Receipt.from_text(text = "4
 
 `new` is one of these functions, with a role of its own: it checks every value of the type, and is called as `Receipt(...)`. See [Check at instantiation](#check-at-instantiation-new).
 
-`Integer`, `Float`, `String` and `Boolean` accept your own functions too, as long as their names are not already taken by a built-in function:
+`Integer`, `Float`, `Decimal`, `String` and `Boolean` accept your own functions too, as long as their names are not already taken by a built-in function:
 
 ```typescript
 from vex import Boolean
@@ -1238,7 +1241,7 @@ union PlaceError { OutOfBoundError | OutputError }
 
 The compiler refuses an import that is never used, so the top of a file is always the exact list of what it depends on.
 
-Your own functions on `Integer`, `Float`, `String` or `Boolean` go in a file named after the type, like `Integer.vex`, which holds only them. A file that uses them imports it from the project, instead of from `vex`: it gets the built-in `Integer` with these functions.
+Your own functions on `Integer`, `Float`, `Decimal`, `String` or `Boolean` go in a file named after the type, like `Integer.vex`, which holds only them. A file that uses them imports it from the project, instead of from `vex`: it gets the built-in `Integer` with these functions.
 
 <!-- skip -->
 ```typescript
@@ -1492,6 +1495,7 @@ The functions of every built-in type.
 - [Boolean](#boolean)
 - [Integer](#integer)
 - [Float](#float)
+- [Decimal](#decimal)
 - [String](#string)
 - [List](#list)
 - [Maybe](#maybe)
@@ -1635,6 +1639,7 @@ An Integer is a whole number. Arithmetic can fail: a result too large for an Int
 - [is_between (Integer)](#is_between-integer)
 - [to_string (Integer)](#to_string-integer)
 - [to_float (Integer)](#to_float-integer)
+- [to_decimal (Integer)](#to_decimal-integer)
 
 ##### add (Integer)
 
@@ -1874,6 +1879,27 @@ variable amount: Float = quantity.to_float()
 
 [Back to Integer](#integer)
 
+##### to_decimal (Integer)
+
+Gives the number as a [Decimal](#decimal), always exactly, with no digit after the dot.
+
+<!-- skip -->
+```typescript
+function (number: Integer) to_decimal(): Decimal
+```
+
+```typescript
+from vex import Decimal
+from vex import Integer
+
+variable quantity: Integer = 3
+
+// 3
+variable amount: Decimal = quantity.to_decimal()
+```
+
+[Back to Integer](#integer)
+
 [Back to API](#api)
 
 #### Float
@@ -1892,6 +1918,7 @@ A Float is always a real number: a result too large to fit, or a division by zer
 - [floor (Float)](#floor-float)
 - [ceil (Float)](#ceil-float)
 - [to_string (Float)](#to_string-float)
+- [to_decimal (Float)](#to_decimal-float)
 
 ##### add (Float)
 
@@ -2155,7 +2182,313 @@ variable price: Float = 9.5
 variable text: String = price.to_string()
 ```
 
+##### to_decimal (Float)
+
+Gives the number as a [Decimal](#decimal), rounded to `scale` digits after the dot. The Float is read as [to_string](#to_string-float) writes it, with 15 digits: `0.1` gives `0.1`, and not the `0.1000000000000000055` a Float really holds. It fails with an `OverflowError` when the number does not fit in a Decimal.
+
+<!-- skip -->
+```typescript
+function (number: Float) to_decimal(scale: Integer, rounding: Rounding): Result<Decimal, OverflowError>
+```
+
+```typescript
+from vex import Decimal
+from vex import Float
+from vex import OverflowError
+from vex import Result
+from vex import Rounding
+
+variable ratio: Float = 2.675
+
+// Result.Ok(2.68)
+variable rounded: Result<Decimal, OverflowError> = ratio.to_decimal(scale = 2, rounding = Rounding.HalfUp)
+```
+
 [Back to Float](#float)
+
+[Back to API](#api)
+
+#### Decimal
+
+A Decimal is an exact number, for money and anything counted in fixed units: `0.1` plus `0.2` is exactly `0.3`, where Floats give `0.30000000000000004`.
+
+It is written `Decimal(value = 2.50)`, with a number written directly in the code. The compiler reads its digits as they are written, so `2.50` keeps its last `0` and reads `"2.50"`. To make a Decimal from a value, use `to_decimal` on an [Integer](#to_decimal-integer), a [String](#to_decimal-string) or a [Float](#to_decimal-float).
+
+```typescript
+from vex import Decimal
+
+variable price: Decimal = Decimal(value = 2.50)
+variable discount: Decimal = Decimal(value = -0.05)
+```
+
+Each Decimal keeps its own number of digits after the dot, its scale: `2.50` has a scale of 2, and `1.2` a scale of 1. Its digits, without the dot, fit in 64 bits, like an [Integer](#integer), and the scale goes from 0 to 18.
+
+- `add`, `subtract` and `multiply` keep every digit: `2.50` times `1.2` is `3.000`. When the result does not fit, it is an `OverflowError`. That is also the case when a multiplication would need more than 18 digits after the dot: round first.
+- `divide` and `round` always say how many digits to keep, and how to round. Nothing is rounded without being written.
+- Decimals are compared by their value: `2.5` equals `2.50`.
+
+How to round is a `Rounding`, a built-in [enumerable](#enumerables):
+
+| Rounding | Rounds | Example |
+|---|---|---|
+| `Rounding.HalfEven` | To the nearest, and a half to the even digit. Also called banker's rounding, the usual choice for accounting. | `2.5` gives `2`, `3.5` gives `4` |
+| `Rounding.HalfUp` | To the nearest, and a half away from zero, as taught at school. | `2.5` gives `3`, `-2.5` gives `-3` |
+| `Rounding.Up` | Away from zero. | `2.41` gives `2.5` |
+| `Rounding.Down` | Toward zero. | `-2.49` gives `-2.4` |
+| `Rounding.Ceiling` | Toward the larger number. | `-2.41` gives `-2.4` |
+| `Rounding.Floor` | Toward the smaller number. | `-2.41` gives `-2.5` |
+
+- [add (Decimal)](#add-decimal)
+- [subtract (Decimal)](#subtract-decimal)
+- [multiply (Decimal)](#multiply-decimal)
+- [divide (Decimal)](#divide-decimal)
+- [round (Decimal)](#round-decimal)
+- [equals (Decimal)](#equals-decimal)
+- [is_less_than (Decimal)](#is_less_than-decimal)
+- [is_greater_than (Decimal)](#is_greater_than-decimal)
+- [is_between (Decimal)](#is_between-decimal)
+- [to_string (Decimal)](#to_string-decimal)
+- [to_float (Decimal)](#to_float-decimal)
+
+##### add (Decimal)
+
+Adds a number. The result keeps the larger scale: `0.1` plus `0.20` is `0.30`.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) add(value: Decimal): Result<Decimal, OverflowError>
+```
+
+```typescript
+from vex import Decimal
+from vex import Result
+
+variable price: Decimal = Decimal(value = 0.1)
+
+// 0.30
+variable total: Decimal = match price.add(value = Decimal(value = 0.20)) {
+  Result.Ok(sum) -> sum
+  Result.Error -> price
+}
+```
+
+[Back to Decimal](#decimal)
+
+##### subtract (Decimal)
+
+Subtracts a number. The result keeps the larger scale.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) subtract(value: Decimal): Result<Decimal, OverflowError>
+```
+
+```typescript
+from vex import Decimal
+from vex import OverflowError
+from vex import Result
+
+variable balance: Decimal = Decimal(value = 100.00)
+
+// Result.Ok(75.50)
+variable after_payment: Result<Decimal, OverflowError> = balance.subtract(value = Decimal(value = 24.50))
+```
+
+[Back to Decimal](#decimal)
+
+##### multiply (Decimal)
+
+Multiplies by a number, keeping every digit: the result's scale is the sum of both scales. Past 18 digits after the dot, it is an `OverflowError`.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) multiply(value: Decimal): Result<Decimal, OverflowError>
+```
+
+```typescript
+from vex import Decimal
+from vex import OverflowError
+from vex import Result
+
+variable price: Decimal = Decimal(value = 19.90)
+
+// Result.Ok(23.880)
+variable with_tax: Result<Decimal, OverflowError> = price.multiply(value = Decimal(value = 1.2))
+```
+
+[Back to Decimal](#decimal)
+
+##### divide (Decimal)
+
+Divides by a number, keeping `scale` digits after the dot, from 0 to 18, rounded with `rounding`. It fails with a `DivisionError`: a `DivisionByZeroError`, or an `OverflowError` when the result does not fit.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) divide(value: Decimal, scale: Integer, rounding: Rounding): Result<Decimal, DivisionError>
+```
+
+```typescript
+from vex import Decimal
+from vex import DivisionError
+from vex import Result
+from vex import Rounding
+
+variable bill: Decimal = Decimal(value = 100.00)
+
+// Result.Ok(33.33)
+variable share: Result<Decimal, DivisionError> = bill.divide(value = Decimal(value = 3), scale = 2, rounding = Rounding.HalfEven)
+```
+
+[Back to Decimal](#decimal)
+
+##### round (Decimal)
+
+Keeps `scale` digits after the dot, from 0 to 18, rounded with `rounding`. A larger scale adds zeros: `2.5` rounded to a scale of 2 is `2.50`. That can make the digits too many for 64 bits, so it returns a Result.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) round(scale: Integer, rounding: Rounding): Result<Decimal, OverflowError>
+```
+
+```typescript
+from vex import Decimal
+from vex import OverflowError
+from vex import Result
+from vex import Rounding
+
+variable with_tax: Decimal = Decimal(value = 23.885)
+
+// Result.Ok(23.88)
+variable charged: Result<Decimal, OverflowError> = with_tax.round(scale = 2, rounding = Rounding.HalfEven)
+```
+
+[Back to Decimal](#decimal)
+
+##### equals (Decimal)
+
+Checks that two numbers have the same value, whatever their scale.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) equals(value: Decimal): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Decimal
+
+variable price: Decimal = Decimal(value = 2.50)
+
+// Boolean.True
+variable same: Boolean = price.equals(value = Decimal(value = 2.5))
+```
+
+[Back to Decimal](#decimal)
+
+##### is_less_than (Decimal)
+
+Checks that the number is smaller than another.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) is_less_than(value: Decimal): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Decimal
+
+variable balance: Decimal = Decimal(value = 12.30)
+
+// Boolean.True
+variable low: Boolean = balance.is_less_than(value = Decimal(value = 20))
+```
+
+[Back to Decimal](#decimal)
+
+##### is_greater_than (Decimal)
+
+Checks that the number is larger than another.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) is_greater_than(value: Decimal): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Decimal
+
+variable total: Decimal = Decimal(value = 120.00)
+
+// Boolean.True
+variable free_shipping: Boolean = total.is_greater_than(value = Decimal(value = 100))
+```
+
+[Back to Decimal](#decimal)
+
+##### is_between (Decimal)
+
+Checks that the number is between a minimum and a maximum, both included.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) is_between(minimum: Decimal, maximum: Decimal): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Decimal
+
+variable rate: Decimal = Decimal(value = 0.055)
+
+// Boolean.True
+variable usual: Boolean = rate.is_between(minimum = Decimal(value = 0.05), maximum = Decimal(value = 0.20))
+```
+
+[Back to Decimal](#decimal)
+
+##### to_string (Decimal)
+
+Gives the number as a text, with every digit of its scale.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) to_string(): String
+```
+
+```typescript
+from vex import Decimal
+from vex import String
+
+variable price: Decimal = Decimal(value = 2.50)
+
+// "2.50"
+variable text: String = price.to_string()
+```
+
+[Back to Decimal](#decimal)
+
+##### to_float (Decimal)
+
+Gives the number as the nearest Float, which may not be exact.
+
+<!-- skip -->
+```typescript
+function (number: Decimal) to_float(): Float
+```
+
+```typescript
+from vex import Decimal
+from vex import Float
+
+variable price: Decimal = Decimal(value = 2.50)
+
+// 2.5
+variable amount: Float = price.to_float()
+```
+
+[Back to Decimal](#decimal)
 
 [Back to API](#api)
 
@@ -2173,6 +2506,7 @@ A String is a piece of text.
 - [to_string (String)](#to_string-string)
 - [to_integer (String)](#to_integer-string)
 - [to_float (String)](#to_float-string)
+- [to_decimal (String)](#to_decimal-string)
 
 ##### length (String)
 
@@ -2383,6 +2717,29 @@ variable typed: String = "19.99"
 
 // Result.Ok(19.99)
 variable price: Result<Float, ConversionError> = typed.to_float()
+```
+
+[Back to String](#string)
+
+##### to_decimal (String)
+
+Reads a [Decimal](#decimal), keeping every digit as written: `"2.50"` gives `2.50`. The text is written like a number in Vex, with at most 18 digits after the dot. Otherwise, the result is a `ConversionError`.
+
+<!-- skip -->
+```typescript
+function (text: String) to_decimal(): Result<Decimal, ConversionError>
+```
+
+```typescript
+from vex import ConversionError
+from vex import Decimal
+from vex import Result
+from vex import String
+
+variable typed: String = "19.90"
+
+// Result.Ok(19.90)
+variable price: Result<Decimal, ConversionError> = typed.to_decimal()
 ```
 
 [Back to String](#string)
@@ -2643,12 +3000,13 @@ When the function returns a Result, `aggregate` stops at the first error, and gi
 
 ##### sum (List)
 
-Adds up a `List<Integer>` or a `List<Float>`. The total can be too large, so it returns a Result.
+Adds up a `List<Integer>`, a `List<Float>` or a `List<Decimal>`. The total can be too large, so it returns a Result.
 
 <!-- skip -->
 ```typescript
 function (list: List<Integer>) sum(): Result<Integer, OverflowError>
 function (list: List<Float>) sum(): Result<Float, OverflowError>
+function (list: List<Decimal>) sum(): Result<Decimal, OverflowError>
 ```
 
 ```typescript
@@ -2826,7 +3184,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Files, HTTP and JSON**, built on capabilities: reading and writing files, `Request.get(url =)`, `response.json<Book>()`.
   - **Your own generic types**, like a `Page<T>`.
   - **`Map<K, V>` and `Set<T>`**: values found by a key, and values without duplicates.
-  - **`Decimal`**: exact numbers for money, where `0.1` plus `0.2` is exactly `0.3`.
   - **`Bytes`**: raw data, for files and HTTP bodies.
   - **`Random`**: secure random numbers by default, given as a `random` capability so tests can fix them: `random.integer(minimum =, maximum =)`, `random.pick(list =)`, `random.bytes(length =)`.
 - **0.4**

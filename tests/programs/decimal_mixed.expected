@@ -1,0 +1,3 @@
+decimal_mixed.vex:8:68
+Expected Decimal, but this is an Integer. Numbers are never converted: write Decimal(value = 3)
+(does not compile)

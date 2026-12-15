@@ -1,0 +1,5 @@
+decimal_from_float_variable.vex:7:43
+Decimal(value = ...) takes a number written in the code, like Decimal(value = 2.50).
+A Float may already have lost digits, so converting one says how to round:
+amount.to_decimal(scale = 2, rounding = Rounding.HalfEven)
+(does not compile)

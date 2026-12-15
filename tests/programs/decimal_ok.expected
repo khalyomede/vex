@@ -1,0 +1,27 @@
+price: 2.50 rate: 1.2 three: 3 small: -0.05
+add: 3.70
+subtract: -2.55
+multiply: 3.000
+10 / 3 HalfEven: 3.3333
+-10 / 3 Floor: -3.34
+2.5 round HalfEven: 2
+3.5 round HalfEven: 4
+2.5 round HalfUp: 3
+-2.5 round HalfUp: -3
+2.41 round Up: 2.5
+-2.49 round Down: -2.4
+-2.41 round Ceiling: -2.4
+-2.41 round Floor: -2.5
+2.5 to scale 3: 2.500
+divide by zero: A number was divided by zero.
+overflow: The result is too large for its type.
+too many digits after the dot: The result is too large for its type.
+1 / 7 at 18: 0.142857142857142857
+float 2.675 HalfUp: 2.68
+float 0.1 at 18: 0.100000000000000000
+sum: 0.60
+count: 4
+4
+2.5 equals 2.50: true, 2.49 is less than 2.5: true, between: true
+back to Float: 2.5
+exit 0

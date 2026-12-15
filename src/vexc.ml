@@ -37,7 +37,8 @@
        }
      }
 
-   Types: Integer (i64), Float (finite f64), String, Boolean, Nothing, Result<T, E>,
+   Types: Integer (i64), Float (finite f64), Decimal (exact: 64-bit digits and a scale,
+   rounded only as Rounding says), String, Boolean, Nothing, Result<T, E>,
    declared types with validated constructors (Longitude.new) and other functions on the
    type itself (Receipt.from_text, called on the type's name), error types and unions of them, and
    List<T>, with [ ... ] literals and functions given to map, filter and aggregate.
@@ -109,6 +110,7 @@ and text_part = Lit of string | Interp of interp
 and ty =
   | T_integer
   | T_float
+  | T_decimal  (* an exact number: 64-bit digits and a scale, Decimal(value = 2.50) *)
   | T_string
   | T_boolean
   | T_nothing
@@ -129,7 +131,7 @@ type token =
   | Ident of string
   | Text_lit of text_part list
   | Int_lit of int64
-  | Float_lit of float
+  | Float_lit of float * string  (* the value, and the digits as written *)
   | Sym of string
   | Eof
 
@@ -229,7 +231,7 @@ let lex (file : string) (src : string) : (token * pos) array =
         let f = float_of_string (String.sub src start (!i - start)) in
         if not (Float.is_finite f) then fail (pos_at start) "This number is too large for a Float.";
         (* -0.0 and 0.0 are the same Float. *)
-        push (Float_lit (if f = 0.0 then 0.0 else f)) start
+        push (Float_lit ((if f = 0.0 then 0.0 else f), String.sub src start (!i - start))) start
       end
       else
       match Int64.of_string_opt (String.sub src start (!i - start)) with
@@ -255,7 +257,8 @@ type expr = { mutable desc : desc; pos : pos; mutable ty : ty option }
 
 and desc =
   | Int of int64
-  | Float of float
+  | Float of float * string  (* the value, and the digits as written: Decimal(value = 2.50) reads them *)
+  | Decimal_lit of int64 * int  (* added by the checker for Decimal(value = 2.50): digits 250, scale 2 *)
   | Text of text_part list
   | Var of string
   | Call of string * arg list  (* a function, or a type's constructor: Longitude(value = 2.35) *)
@@ -384,7 +387,7 @@ let parse (toks : (token * pos) array) : program =
     | Ident s -> sprintf "the name '%s'" s
     | Text_lit _ -> "a text"
     | Int_lit n -> sprintf "the number %Ld" n
-    | Float_lit f -> sprintf "the number %g" f
+    | Float_lit (_, text) -> sprintf "the number %s" text
     | Sym s -> sprintf "'%s'" s
     | Eof -> "the end of the file"
   in
@@ -496,7 +499,7 @@ let parse (toks : (token * pos) array) : program =
     let mk desc = { desc; pos; ty = None } in
     match peek () with
     | Int_lit n -> advance (); mk (Int n)
-    | Float_lit f -> advance (); mk (Float f)
+    | Float_lit (f, text) -> advance (); mk (Float (f, text))
     | Text_lit parts -> advance (); mk (Text parts)
     | Sym "[" ->
         advance ();
@@ -684,18 +687,17 @@ let parse (toks : (token * pos) array) : program =
                 %sfunction (value: Type) %s(): %s { ... }"
                fname async fname (show ret)
          | ((p, _, t) as first) :: rest ->
-             let builtin =
-               List.mem t.tname [ "Integer"; "Float"; "String"; "Boolean"; "List"; "Maybe"; "Result"; "Nothing" ]
-             in
+             let builtin = List.mem t.tname [ "List"; "Maybe"; "Result"; "Nothing" ] in
+             let extensible = List.mem t.tname [ "Integer"; "Float"; "Decimal"; "String"; "Boolean" ] in
              sprintf
                "Every function belongs to a type. Make %s the receiver of \"%s\":\n\
                 %sfunction (%s) %s(%s): %s { ... }\n\
                 and call it %s.%s(...).%s"
                p fname async (param first) fname (String.concat ", " (List.map param rest)) (show ret) p fname
                (if builtin then
-                  sprintf
-                    "\n%s is a built-in type, which gets functions of your own in Vex 0.2. For now, hold the value in a type of yours."
-                    t.tname
+                  sprintf "\n%s cannot have functions of your own yet: hold the value in a type of yours." t.tname
+                else if extensible then
+                  sprintf "\nIn a module, the functions of %s go in their own file: %s.vex." t.tname t.tname
                 else ""))
     end;
     expect_sym "{";
@@ -935,6 +937,7 @@ let parse (toks : (token * pos) array) : program =
 let rec show_ty = function
   | T_integer -> "Integer"
   | T_float -> "Float"
+  | T_decimal -> "Decimal"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -1012,11 +1015,11 @@ let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]) ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Integer"; "Float"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Integer"; "Float"; "Decimal"; "Rounding"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1145,11 +1148,68 @@ let methods =
     (T_boolean, "not", [], T_boolean);
     (T_boolean, "and", [ ("value", T_boolean) ], T_boolean);
     (T_boolean, "or", [ ("value", T_boolean) ], T_boolean);
+    (* A Decimal is exact: 64-bit digits and a scale, from 0 to 18 digits after the dot.
+       add, subtract and multiply keep every digit, so 2.50 times 1.2 is 3.000; past 64
+       bits or 18 digits after the dot, the result is an OverflowError. *)
+    (T_decimal, "add", [ ("value", T_decimal) ], T_result (T_decimal, T_error "OverflowError"));
+    (T_decimal, "subtract", [ ("value", T_decimal) ], T_result (T_decimal, T_error "OverflowError"));
+    (T_decimal, "multiply", [ ("value", T_decimal) ], T_result (T_decimal, T_error "OverflowError"));
+    (* Dividing and rounding always say how many digits to keep, and how to round. *)
+    ( T_decimal,
+      "divide",
+      [ ("value", T_decimal); ("scale", T_integer); ("rounding", T_enum "Rounding") ],
+      T_result (T_decimal, T_union "DivisionError") );
+    (T_decimal, "round", [ ("scale", T_integer); ("rounding", T_enum "Rounding") ], T_result (T_decimal, T_error "OverflowError"));
+    (* Compared by value: 2.5 equals 2.50. *)
+    (T_decimal, "equals", [ ("value", T_decimal) ], T_boolean);
+    (T_decimal, "is_less_than", [ ("value", T_decimal) ], T_boolean);
+    (T_decimal, "is_greater_than", [ ("value", T_decimal) ], T_boolean);
+    (T_decimal, "is_between", [ ("minimum", T_decimal); ("maximum", T_decimal) ], T_boolean);
+    (* Written with its scale: 2.50 reads "2.50". *)
+    (T_decimal, "to_string", [], T_string);
+    (T_decimal, "to_float", [], T_float);
+    (T_integer, "to_decimal", [], T_decimal);
+    (T_string, "to_decimal", [], T_result (T_decimal, T_error "ConversionError"));
+    (* A Float is read as it is written, 0.1 and not its binary 0.1000000000000000055,
+       then rounded to the scale. *)
+    ( T_float,
+      "to_decimal",
+      [ ("scale", T_integer); ("rounding", T_enum "Rounding") ],
+      T_result (T_decimal, T_error "OverflowError") );
   ]
+
+(* How Decimal.divide and round round, from the most common for money. *)
+let rounding_variants = [ "HalfEven"; "HalfUp"; "Up"; "Down"; "Ceiling"; "Floor" ]
+
+(* A Decimal keeps at most 18 digits after the dot. *)
+let max_scale = 18
+
+(* "-2.50" -> digits -250, scale 2: a number written like a Vex literal, or a reason. *)
+let decimal_of_text (s : string) : (int64 * int, string) result =
+  let n = String.length s in
+  let digits i = let j = ref i in while !j < n && s.[!j] >= '0' && s.[!j] <= '9' do incr j done; !j in
+  let i = if n > 0 && s.[0] = '-' then 1 else 0 in
+  let j = digits i in
+  let whole = j > i in
+  let k = if whole && j < n && s.[j] = '.' then digits (j + 1) else j in
+  if not (whole && k = n && (k = j || k > j + 1)) then Error "not a number"
+  else
+    let scale = if k = j then 0 else k - j - 1 in
+    if scale > max_scale then
+      Error (sprintf "A Decimal keeps at most %d digits after the dot, but this one has %d." max_scale scale)
+    else
+      let text = String.sub s 0 j ^ if k = j then "" else String.sub s (j + 1) scale in
+      match Int64.of_string_opt text with
+      | Some d -> Ok (d, scale)
+      | None ->
+          Error
+            "This number has too many digits for a Decimal: without the dot, its digits must fit in 64 bits,\n\
+             from -9223372036854775808 to 9223372036854775807."
 
 (* Built-in types a project can add functions to, in a file named after the type:
    Integer.vex holds function (number: Integer) is_even(): Boolean { ... }. *)
-let extensible = [ ("Integer", T_integer); ("Float", T_float); ("String", T_string); ("Boolean", T_boolean) ]
+let extensible =
+  [ ("Integer", T_integer); ("Float", T_float); ("Decimal", T_decimal); ("String", T_string); ("Boolean", T_boolean) ]
 let extended_name t = List.find_map (fun (n, t') -> if t = t' then Some n else None) extensible
 
 (* Filled by the module loader: the extension files (like geography/Integer.vex) each
@@ -1187,6 +1247,7 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   match t.tname with
   | "Integer" -> arity 0; T_integer
   | "Float" -> arity 0; T_float
+  | "Decimal" -> arity 0; T_decimal
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -1443,6 +1504,16 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
         fail d.upos
           (sprintf "An enumerable needs at least two variants. With one, declare a type: type %s { ... }" d.uname))
     enum_decls;
+  (* Rounding is a built-in enumerable: Rounding.HalfEven, given to Decimal.divide. *)
+  Hashtbl.add u.enums "Rounding"
+    {
+      uname = "Rounding";
+      upos = no_pos;
+      members = [];
+      variants = List.map (fun v -> (v, no_pos, [])) rounding_variants;
+      uimplements = [];
+    };
+  List.iter (fun v -> Hashtbl.add u.variant_fields ("Rounding", v) []) rounding_variants;
   u
 
 (* Resolves every field, then refuses a type that holds itself: it could never be built. *)
@@ -1529,7 +1600,7 @@ let implements u t c =
 let not_comparable u t =
   let rec go seen t =
     match t with
-    | T_integer | T_float | T_string | T_boolean | T_nothing -> None
+    | T_integer | T_float | T_decimal | T_string | T_boolean | T_nothing -> None
     | T_list i | T_maybe i -> go seen i
     | (T_enum n | T_user n) when List.mem n seen -> None
     | T_enum n ->
@@ -1590,7 +1661,7 @@ let is_result = function T_result _ -> true | _ -> false
 
 let rec is_literal (e : expr) =
   match e.desc with
-  | Int _ | Float _ | Variant ("Boolean", _, None) -> true
+  | Int _ | Float _ | Decimal_lit _ | Variant ("Boolean", _, None) -> true
   | Text parts -> List.for_all (function Lit _ -> true | Interp _ -> false) parts
   | List_lit items -> List.for_all is_literal items
   | Box (inner, _) -> is_literal inner
@@ -1650,7 +1721,7 @@ let union_name_for fname =
 (* Every name an expression or statements use, in nested functions too. *)
 let rec names_in_expr acc (e : expr) =
   match e.desc with
-  | Int _ | Float _ | Variant (_, _, None) -> acc
+  | Int _ | Float _ | Decimal_lit _ | Variant (_, _, None) -> acc
   | Text parts -> List.fold_left (fun acc -> function Interp it -> it.var :: acc | Lit _ -> acc) acc parts
   | Var n -> n :: acc
   | Call (_, args) | Construct (_, args) | Static (_, _, args) ->
@@ -1694,6 +1765,7 @@ and infer_desc ctx env e : ty =
   match e.desc with
   | Int _ -> T_integer
   | Float _ -> T_float
+  | Decimal_lit _ -> T_decimal
   | Text parts ->
       List.iter
         (function
@@ -1713,7 +1785,7 @@ and infer_desc ctx env e : ty =
               it.ipath <- List.rev !path;
               let shown = String.concat "." (it.var :: it.fields) in
               match t with
-              | T_integer | T_string | T_float | T_boolean -> it.ity <- Some t
+              | T_integer | T_string | T_float | T_decimal | T_boolean -> it.ity <- Some t
               | T_contract c -> (
                   match List.assoc_opt "to_string" (Hashtbl.find ctx.unions.sigs_of c) with
                   | Some (false, [], T_string) -> it.ity <- Some t
@@ -1774,6 +1846,32 @@ and infer_desc ctx env e : ty =
              (sprintf "A test's function returns Result<Nothing, Error>: Result.Ok when it passes, an error when it fails.\nThis one returns %s."
                 (show_ty t)));
       T_test
+  (* Only a number written in the code: its digits are read as written, so 2.50 keeps its
+     0 and 0.1 is exactly 0.1. A Float value may already have lost digits. *)
+  | Call ("Decimal", args) -> (
+      let v = (named_args e.pos "Decimal" [ "value" ] args) "value" in
+      let text =
+        match v.desc with
+        | Int n -> Int64.to_string n
+        | Float (_, text) -> text
+        | _ ->
+            let shown = match v.desc with Var x -> x | _ -> "value" in
+            fail v.pos
+              (sprintf "Decimal(value = ...) takes a number written in the code, like Decimal(value = 2.50).\n%s"
+                 (match infer ctx env v with
+                  | T_float ->
+                      sprintf "A Float may already have lost digits, so converting one says how to round:\n\
+                               %s.to_decimal(scale = 2, rounding = Rounding.HalfEven)" shown
+                  | T_integer -> sprintf "To convert an Integer, write: %s.to_decimal()" shown
+                  | T_string -> sprintf "To read a text, write: %s.to_decimal(), which gives a Result." shown
+                  | T_decimal -> sprintf "%s is already a Decimal: use it directly." shown
+                  | t -> sprintf "This is %s." (with_article (show_ty t))))
+      in
+      match decimal_of_text text with
+      | Ok (d, scale) ->
+          e.desc <- Decimal_lit (d, scale);
+          T_decimal
+      | Error msg -> fail v.pos msg)
   | Call (name, args) when is_upper name.[0] -> (
       let u = ctx.unions in
       match Hashtbl.find_opt u.types name with
@@ -1893,12 +1991,12 @@ and infer_desc ctx env e : ty =
       let arg = named_args e.pos "Assert.equal" [ "actual"; "expected" ] args in
       let t = infer ctx env (arg "actual") in
       (match t with
-       | T_integer | T_float | T_string | T_boolean -> ()
+       | T_integer | T_float | T_decimal | T_string | T_boolean -> ()
        | T_enum _ | T_user _ | T_list _ | T_maybe _ -> comparable ctx.unions (arg "actual").pos t
        | T_async _ -> never_awaited (arg "actual").pos
        | t ->
            fail (arg "actual").pos
-             (sprintf "Assert.equal compares Integer, Float, String, Boolean, lists, Maybe, declared types or enumerable values, not %s." (show_ty t)));
+             (sprintf "Assert.equal compares Integer, Float, Decimal, String, Boolean, lists, Maybe, declared types or enumerable values, not %s." (show_ty t)));
       check ctx env (arg "expected") t;
       T_result (T_nothing, T_error "AssertionError")
   | Static ("Assert", m, _) ->
@@ -1983,6 +2081,15 @@ and infer_desc ctx env e : ty =
       match List.find_opt (fun (_, name, _, _) -> name = m) available with
       | Some (_, _, params, result) ->
           check_args ctx env e.pos (target ^ "." ^ m) params args;
+          (* A scale written directly is checked now; another one when the program runs. *)
+          List.iter
+            (fun a ->
+              match a.value.desc with
+              | Int n when a.arg_name = "scale" && (n < 0L || n > Int64.of_int max_scale) ->
+                  fail a.value.pos
+                    (sprintf "A Decimal keeps from 0 to %d digits after the dot, so the scale cannot be %Ld." max_scale n)
+              | _ -> ())
+            args;
           result
       | None when available = [] ->
           fail e.pos (sprintf "A value of type %s has no functions." (show_ty t))
@@ -2142,6 +2249,11 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
          | _, T_exit_code ->
              fail e.pos
                "The console platform requires the program to return an exit code: a number from 0 to 255, written directly."
+         | (T_integer | T_float), T_decimal when (match e.desc with Int _ | Float _ -> true | _ -> false) ->
+             fail e.pos
+               (sprintf "Expected Decimal, but this is %s. Numbers are never converted: write Decimal(value = %s)"
+                  (with_article (show_ty t))
+                  (match e.desc with Int n -> Int64.to_string n | Float (_, text) -> text | _ -> ""))
          | T_integer, T_float when (match e.desc with Int _ -> true | _ -> false) ->
              fail e.pos
                (sprintf "Expected Float, but this is an Integer. Numbers are never converted: write %s.0"
@@ -2364,8 +2476,10 @@ and list_method ctx env e callee item m args : ty =
   | "sum" -> (
       let (_ : string -> expr) = arg [] args in ();
       match item with
-      | T_integer | T_float -> T_result (item, T_error "OverflowError")
-      | t -> fail e.pos (sprintf "Only a List<Integer> or a List<Float> can be summed, but this is a List<%s>." (show_ty t)))
+      | T_integer | T_float | T_decimal -> T_result (item, T_error "OverflowError")
+      | t ->
+          fail e.pos
+            (sprintf "Only a List<Integer>, a List<Float> or a List<Decimal> can be summed, but this is a List<%s>." (show_ty t)))
   | "join" -> (
       check ctx env (arg [ "separator" ] args "separator") T_string;
       match item with
@@ -2655,6 +2769,7 @@ let check (prog : program) : checked =
           Hashtbl.add statics (n, f.fname) sig_
       | Constructor (n, tpos) ->
           ignore (declared_type tpos { tname = n; targs = []; tpos });
+          if n = "Decimal" then fail tpos "Decimal is built with Decimal(value = 2.50), so it has no new.";
           if List.mem_assoc n extensible then
             fail tpos (sprintf "%s values are written directly, so %s has no new." n n);
           if Hashtbl.mem unions.enums n then
@@ -2763,6 +2878,7 @@ let check (prog : program) : checked =
 type value =
   | V_int of int64
   | V_float of float
+  | V_decimal of int64 * int  (* digits and scale: 2.50 is (250, 2) *)
   | V_string of string
   | V_bool of bool
   | V_nothing
@@ -2808,6 +2924,160 @@ let float_text f =
   let s = sprintf "%.15g" f in
   if String.exists (fun c -> c = '.' || c = 'e') s then s else s ^ ".0"
 
+(* ---------- Decimal arithmetic ----------
+
+   The same steps as the C runtime's vex_decimal_* functions, on 64-bit integers only.
+   A Decimal is (digits, scale): its value is digits / 10^scale, with scale 0 to 18.
+   Dividing works on magnitudes, unsigned, so the smallest Integer has one too. *)
+
+let pow10 k = let r = ref 1L in for _ = 1 to k do r := Int64.mul !r 10L done; !r
+
+let checked_add a b =
+  let sum = Int64.add a b in
+  if a >= 0L = (b >= 0L) && sum >= 0L <> (a >= 0L) then None else Some sum
+
+let checked_sub a b =
+  let d = Int64.sub a b in
+  if a >= 0L <> (b >= 0L) && d >= 0L <> (a >= 0L) then None else Some d
+
+let checked_mul a b =
+  let p = Int64.mul a b in
+  if (a = -1L && b = Int64.min_int) || (b = -1L && a = Int64.min_int) || (a <> 0L && Int64.div p a <> b) then None
+  else Some p
+
+let decimal_rescale (d, s) s' = checked_mul d (pow10 (s' - s))
+
+let decimal_add op (da, sa) (db, sb) =
+  let s = max sa sb in
+  match (decimal_rescale (da, sa) s, decimal_rescale (db, sb) s) with
+  | Some x, Some y -> Option.map (fun r -> (r, s)) (op x y)
+  | _ -> None
+
+let decimal_multiply (da, sa) (db, sb) =
+  if sa + sb > max_scale then None else Option.map (fun r -> (r, sa + sb)) (checked_mul da db)
+
+(* Whole parts first, then the parts after the dot, which always fit side by side. *)
+let decimal_compare (da, sa) (db, sb) =
+  let ia = Int64.div da (pow10 sa) and ib = Int64.div db (pow10 sb) in
+  if ia <> ib then compare ia ib
+  else
+    let s = max sa sb in
+    compare
+      (Int64.mul (Int64.rem da (pow10 sa)) (pow10 (s - sa)))
+      (Int64.mul (Int64.rem db (pow10 sb)) (pow10 (s - sb)))
+
+(* What a division leaves after the kept digits, compared with half of the last one. *)
+type rest = Exact | Below_half | Half | Above_half
+
+let unsigned_less a b = Int64.unsigned_compare a b < 0
+
+(* The magnitude of ua / ub * 10^e, cut to a whole number, and what it leaves; None
+   when it cannot fit. e is from -18 to 36. *)
+let magnitude_divide ua ub e =
+  if e >= 0 then begin
+    let q = ref (Int64.unsigned_div ua ub) and r = ref (Int64.unsigned_rem ua ub) in
+    let fits = ref true in
+    for _ = 1 to e do
+      if !fits then begin
+        if unsigned_less 922337203685477580L !q then fits := false
+        else begin
+          (* The next digit: 10 * r over ub, added ten times so it never overflows. *)
+          let r10 = ref 0L and digit = ref 0L in
+          for _ = 1 to 10 do
+            r10 := Int64.add !r10 !r;
+            if not (unsigned_less !r10 ub) then begin
+              r10 := Int64.sub !r10 ub;
+              digit := Int64.add !digit 1L
+            end
+          done;
+          q := Int64.add (Int64.mul !q 10L) !digit;
+          r := !r10
+        end
+      end
+    done;
+    if not !fits then None
+    else
+      let rest =
+        if !r = 0L then Exact
+        else
+          let other = Int64.sub ub !r in
+          if unsigned_less !r other then Below_half else if !r = other then Half else Above_half
+      in
+      Some (!q, rest)
+  end
+  else
+    let p = pow10 (-e) in
+    let t = Int64.unsigned_div ua ub and r = Int64.unsigned_rem ua ub in
+    let m = Int64.unsigned_rem t p and half = Int64.div p 2L in
+    let rest =
+      if m = 0L && r = 0L then Exact
+      else if unsigned_less m half then Below_half
+      else if m = half then if r = 0L then Half else Above_half
+      else Above_half
+    in
+    Some (Int64.unsigned_div t p, rest)
+
+(* The rounded magnitude q, given its sign, as digits; None when it cannot fit. *)
+let decimal_rounded rounding negative (q, rest) =
+  let up =
+    rest <> Exact
+    &&
+    match rounding with
+    | "Up" -> true
+    | "Down" -> false
+    | "HalfUp" -> rest <> Below_half
+    | "HalfEven" -> rest = Above_half || (rest = Half && Int64.logand q 1L = 1L)
+    | "Ceiling" -> not negative
+    | _ -> negative
+  in
+  let q = if up then Int64.add q 1L else q in
+  if negative then if unsigned_less Int64.min_int q then None else Some (Int64.neg q)
+  else if unsigned_less q Int64.min_int then Some q
+  else None
+
+let magnitude d = if d < 0L then Int64.neg d else d
+
+(* a / b, kept to [scale] digits after the dot. *)
+let decimal_divide (da, sa) (db, sb) scale rounding =
+  if db = 0L then Error "DivisionByZeroError"
+  else if scale < 0 || scale > max_scale then Error "OverflowError"
+  else
+    match magnitude_divide (magnitude da) (magnitude db) (scale + sb - sa) with
+    | None -> Error "OverflowError"
+    | Some qr -> (
+        match decimal_rounded rounding (da < 0L <> (db < 0L)) qr with
+        | Some d -> Ok (d, scale)
+        | None -> Error "OverflowError")
+
+(* A Float, read as it is written with 15 digits, then rounded to [scale]. *)
+let decimal_of_float f scale rounding =
+  if scale < 0 || scale > max_scale then Error "OverflowError"
+  else
+    (* d.dddddddddddddde±x: the 15 digits Float.to_string writes, times 10^(x - 14). *)
+    let text = sprintf "%.14e" f in
+    let e_at = String.index text 'e' in
+    let mantissa = String.sub text 0 e_at in
+    let exponent = String.sub text (e_at + 1) (String.length text - e_at - 1) in
+    let exponent = int_of_string (if exponent.[0] = '+' then String.sub exponent 1 (String.length exponent - 1) else exponent) in
+    let digits = Int64.of_string (String.concat "" (String.split_on_char '.' mantissa)) in
+    let e = exponent - 14 + scale in
+    if digits = 0L then Ok (0L, scale)
+    else if e >= 0 then
+      if e > max_scale then Error "OverflowError"
+      else match checked_mul digits (pow10 e) with Some d -> Ok (d, scale) | None -> Error "OverflowError"
+    else
+      let qr = if -e > max_scale then (0L, Below_half) else Option.get (magnitude_divide (magnitude digits) 1L e) in
+      match decimal_rounded rounding (digits < 0L) qr with Some d -> Ok (d, scale) | None -> Error "OverflowError"
+
+(* 2.50 reads "2.50": every digit of the scale is written. *)
+let decimal_text (d, s) =
+  if s = 0 then Int64.to_string d
+  else
+    let digits = sprintf "%Lu" (magnitude d) in
+    let digits = String.make (max 0 (s + 1 - String.length digits)) '0' ^ digits in
+    let cut = String.length digits - s in
+    (if d < 0L then "-" else "") ^ String.sub digits 0 cut ^ "." ^ String.sub digits cut s
+
 let evaluate_constructors (_prog : program) (c : checked) : unit =
   let fuel = ref 0 in
   let lookup env n = match List.assoc_opt n env with Some v -> v | None -> raise Give_up in
@@ -2820,6 +3090,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | V_bool b -> if b then "true" else "false"
     | V_int n -> Int64.to_string n
     | V_float f -> float_text f
+    | V_decimal (d, s) -> decimal_text (d, s)
     | V_string s -> s
     | _ -> raise Give_up
   in
@@ -2835,6 +3106,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | V_variant (x, fa), V_variant (y, fb) | V_record (x, fa), V_record (y, fb) -> x = y && fields fa fb
     | V_list xs, V_list ys -> List.length xs = List.length ys && List.for_all2 same xs ys
     | V_some x, V_some y -> same x y
+    | V_decimal (da, sa), V_decimal (db, sb) -> decimal_compare (da, sa) (db, sb) = 0
     | (V_int _ | V_float _ | V_string _ | V_bool _ | V_none | V_nothing), _ -> a = b
     | _ -> raise Give_up
   in
@@ -2843,7 +3115,33 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     let arg n = lookup av n in
     let int n = match arg n with V_int v -> v | _ -> raise Give_up in
     let flt n = match arg n with V_float v -> v | _ -> raise Give_up in
+    let dec n = match arg n with V_decimal (d, s) -> (d, s) | _ -> raise Give_up in
+    let rounding () = match arg "rounding" with V_variant (v, []) -> v | _ -> raise Give_up in
+    let scale () = match arg "scale" with V_int n when n >= 0L && n <= 18L -> Int64.to_int n | V_int _ -> -1 | _ -> raise Give_up in
+    let decimal_result = function
+      | Ok (d, s) -> V_ok (V_decimal (d, s))
+      | Error er -> V_error (V_builtin_error er)
+    in
+    let overflow = function Some (d, s) -> Ok (d, s) | None -> Error "OverflowError" in
     match (rv, m) with
+    | V_decimal (d, s), "add" -> decimal_result (overflow (decimal_add checked_add (d, s) (dec "value")))
+    | V_decimal (d, s), "subtract" -> decimal_result (overflow (decimal_add checked_sub (d, s) (dec "value")))
+    | V_decimal (d, s), "multiply" -> decimal_result (overflow (decimal_multiply (d, s) (dec "value")))
+    | V_decimal (d, s), "divide" -> decimal_result (decimal_divide (d, s) (dec "value") (scale ()) (rounding ()))
+    | V_decimal (d, s), "round" -> decimal_result (decimal_divide (d, s) (1L, 0) (scale ()) (rounding ()))
+    | V_decimal (d, s), "equals" -> V_bool (decimal_compare (d, s) (dec "value") = 0)
+    | V_decimal (d, s), "is_less_than" -> V_bool (decimal_compare (d, s) (dec "value") < 0)
+    | V_decimal (d, s), "is_greater_than" -> V_bool (decimal_compare (d, s) (dec "value") > 0)
+    | V_decimal (d, s), "is_between" ->
+        V_bool (decimal_compare (d, s) (dec "minimum") >= 0 && decimal_compare (d, s) (dec "maximum") <= 0)
+    | V_decimal (d, s), "to_string" -> V_string (decimal_text (d, s))
+    | V_decimal (d, s), "to_float" -> V_float (float_of_string (decimal_text (d, s)))
+    | V_int a, "to_decimal" -> V_decimal (a, 0)
+    | V_string a, "to_decimal" -> (
+        match decimal_of_text a with
+        | Ok (d, s) -> V_ok (V_decimal (d, s))
+        | Error _ -> V_error (V_builtin_error "ConversionError"))
+    | V_float a, "to_decimal" -> decimal_result (decimal_of_float a (scale ()) (rounding ()))
     | V_int a, "add" ->
         let b = int "value" in
         let sum = Int64.add a b in
@@ -2951,7 +3249,8 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     in
     match e.desc with
     | Int n -> V_int n
-    | Float f -> V_float f
+    | Float (f, _) -> V_float f
+    | Decimal_lit (d, s) -> V_decimal (d, s)
     | Text parts ->
         V_string
           (String.concat ""
@@ -3122,12 +3421,17 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
           | V_ok (V_float a), V_float b ->
               let x = a +. b in
               if Float.is_finite x then V_ok (V_float (if x = 0.0 then 0.0 else x)) else V_error (V_builtin_error "OverflowError")
+          | V_ok (V_decimal (da, sa)), V_decimal (db, sb) -> (
+              match decimal_add checked_add (da, sa) (db, sb) with
+              | Some (d, s) -> V_ok (V_decimal (d, s))
+              | None -> V_error (V_builtin_error "OverflowError"))
           | (V_error _ as er), _ -> er
           | _ -> raise Give_up
         in
         match items with
         | [] -> raise Give_up
         | V_float _ :: _ -> List.fold_left step (V_ok (V_float 0.0)) items
+        | V_decimal _ :: _ -> List.fold_left step (V_ok (V_decimal (0L, 0))) items
         | _ -> List.fold_left step (V_ok (V_int 0L)) items)
     | "map" -> V_list (List.map (fun x -> apply (arg "with") [ x ]) items)
     | "filter" -> V_list (List.filter (fun x -> apply (arg "with") [ x ] = V_bool true) items)
@@ -3186,7 +3490,8 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
 
 (* ---------- Code generator (C) ----------
 
-   Values: Integer -> int64_t, Float -> double, String -> const char *, Boolean and
+   Values: Integer -> int64_t, Float -> double, Decimal -> vex_Decimal { digits, scale },
+   String -> const char *, Boolean and
    Nothing -> int. A declared type -> a struct vex_T_<Name>, fields prefixed f_.
    Every error type, built-in, declared or union, is one VexError { kind, code, payload }:
    kind names the error, code carries a built-in detail (errno), and payload points to a
@@ -3217,6 +3522,7 @@ let c_string (s : string) : string =
 let rec mangle = function
   | T_integer -> "Integer"
   | T_float -> "Float"
+  | T_decimal -> "Decimal"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -3235,6 +3541,7 @@ let rec mangle = function
 let rec c_type = function
   | T_integer -> "int64_t"
   | T_float -> "double"
+  | T_decimal -> "vex_Decimal"
   | T_user n -> "vex_T_" ^ n
   | T_string -> "const char *"
   | T_boolean | T_nothing | T_exit_code -> "int"
@@ -3339,6 +3646,7 @@ let generate (prog : program) (c : checked) : string =
   let add_result = T_result (T_integer, T_error "OverflowError") in
   need output_result;
   need add_result;
+  need (T_enum "Rounding");
   need (T_list T_test);
   List.iter (fun (_, _, _, r) -> need r) methods;
   List.iter (fun d -> need (resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos })) prog.types;
@@ -3357,6 +3665,7 @@ let generate (prog : program) (c : checked) : string =
   let rec eq t a b =
     match t with
     | T_integer | T_float -> sprintf "(%s == %s)" a b
+    | T_decimal -> sprintf "(vex_decimal_compare(%s, %s) == 0)" a b
     | T_string -> sprintf "(strcmp(%s, %s) == 0)" a b
     | T_boolean | T_nothing -> sprintf "((!%s) == (!%s))" a b
     | t -> sprintf "%s(%s, %s)" (helper "eq" t) a b
@@ -3365,6 +3674,7 @@ let generate (prog : program) (c : checked) : string =
     match t with
     | T_integer -> sprintf "vex_integer_to_text(%s)" x
     | T_float -> sprintf "vex_float_to_text(%s)" x
+    | T_decimal -> sprintf "vex_Decimal_to_string(%s)" x
     | T_string -> sprintf "vex_quoted(%s)" x
     | T_boolean -> sprintf "vex_boolean_text(%s)" x
     | T_nothing -> "\"Nothing\""
@@ -3453,7 +3763,9 @@ let generate (prog : program) (c : checked) : string =
         if ty_of e = T_exit_code then Int64.to_string n
         else if n = Int64.min_int then "INT64_MIN"
         else sprintf "INT64_C(%Ld)" n
-    | Float f -> c_float f
+    | Float (f, _) -> c_float f
+    | Decimal_lit (d, s) ->
+        sprintf "((vex_Decimal){ %s, %d })" (if d = Int64.min_int then "INT64_MIN" else sprintf "INT64_C(%Ld)" d) s
     | Text parts -> (
         let c_part = function
           | Lit s -> c_string s
@@ -3464,6 +3776,7 @@ let generate (prog : program) (c : checked) : string =
               match it.ity with
               | Some T_integer -> sprintf "vex_integer_to_text(%s)" value
               | Some T_float -> sprintf "vex_float_to_text(%s)" value
+              | Some T_decimal -> sprintf "vex_Decimal_to_string(%s)" value
               | Some T_boolean -> sprintf "vex_Boolean_to_string(%s)" value
               | Some (T_contract c) -> sprintf "vex_c_%s_to_string(%s)" c value
               | Some t when declared unions t <> None ->
@@ -3775,7 +4088,7 @@ let generate (prog : program) (c : checked) : string =
     | "join" -> sprintf "({ %svex_join(%s.length, (const char **)%s.items, %s); })" pre l l (tmp "separator")
     | "sum" ->
         let r = fresh () in
-        sprintf "({ %s%s %s = { 1, 0, { 0, 0, 0 } }; %s %s; })" pre (c_type rt) r
+        sprintf "({ %s%s %s = { .ok = 1 }; %s %s; })" pre (c_type rt) r
           (loop (sprintf "%s = vex_%s_add(%s.value, %s); if (!%s.ok) break;" r (mangle item) r (at i) r))
           r
     | "map" ->
@@ -3957,6 +4270,7 @@ let generate (prog : program) (c : checked) : string =
       String.concat ""
         (List.mapi (fun i n -> sprintf "#define VEX_KIND_%s %d\n" n (i + 1)) all_kinds);
       "typedef struct { int kind; int code; void *payload; } VexError;\n";
+      "typedef struct { int64_t digits; int scale; } vex_Decimal;\n";
       Buffer.contents structs;
       {|
 |};
@@ -4154,6 +4468,186 @@ static int vex_Boolean_not(int a) { return !a; }
 static int vex_Boolean_and(int a, int b) { return a && b; }
 static int vex_Boolean_or(int a, int b) { return a || b; }
 
+/* A Decimal is digits / 10^scale, with 64-bit digits and a scale from 0 to 18. The
+   compiler runs the same steps when it checks a constructor at compile time. */
+static const int64_t vex_pow10[19] = {
+  1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000, 10000000000,
+  100000000000, 1000000000000, 10000000000000, 100000000000000, 1000000000000000,
+  10000000000000000, 100000000000000000, 1000000000000000000
+};
+static Result_Decimal_Error vex_decimal_ok(int64_t digits, int scale) {
+  return (Result_Decimal_Error){ 1, (vex_Decimal){ digits, scale }, { 0, 0, 0 } };
+}
+static Result_Decimal_Error vex_decimal_error(int kind) {
+  return (Result_Decimal_Error){ 0, (vex_Decimal){ 0, 0 }, (VexError){ kind, 0, 0 } };
+}
+static int vex_decimal_rescale(vex_Decimal a, int scale, int64_t *out) {
+  return !__builtin_mul_overflow(a.digits, vex_pow10[scale - a.scale], out);
+}
+static Result_Decimal_Error vex_Decimal_add(vex_Decimal a, vex_Decimal b) {
+  int s = a.scale > b.scale ? a.scale : b.scale;
+  int64_t x, y, r;
+  if (!vex_decimal_rescale(a, s, &x) || !vex_decimal_rescale(b, s, &y) || __builtin_add_overflow(x, y, &r))
+    return vex_decimal_error(VEX_KIND_OverflowError);
+  return vex_decimal_ok(r, s);
+}
+static Result_Decimal_Error vex_Decimal_subtract(vex_Decimal a, vex_Decimal b) {
+  int s = a.scale > b.scale ? a.scale : b.scale;
+  int64_t x, y, r;
+  if (!vex_decimal_rescale(a, s, &x) || !vex_decimal_rescale(b, s, &y) || __builtin_sub_overflow(x, y, &r))
+    return vex_decimal_error(VEX_KIND_OverflowError);
+  return vex_decimal_ok(r, s);
+}
+/* Every digit is kept: 2.50 times 1.2 is 3.000. */
+static Result_Decimal_Error vex_Decimal_multiply(vex_Decimal a, vex_Decimal b) {
+  int64_t r;
+  if (a.scale + b.scale > 18 || __builtin_mul_overflow(a.digits, b.digits, &r))
+    return vex_decimal_error(VEX_KIND_OverflowError);
+  return vex_decimal_ok(r, a.scale + b.scale);
+}
+/* Whole parts first, then the parts after the dot, which always fit side by side. */
+static int vex_decimal_compare(vex_Decimal a, vex_Decimal b) {
+  int64_t ia = a.digits / vex_pow10[a.scale], ib = b.digits / vex_pow10[b.scale];
+  if (ia != ib) return ia < ib ? -1 : 1;
+  int s = a.scale > b.scale ? a.scale : b.scale;
+  int64_t fa = (a.digits % vex_pow10[a.scale]) * vex_pow10[s - a.scale];
+  int64_t fb = (b.digits % vex_pow10[b.scale]) * vex_pow10[s - b.scale];
+  return (fa > fb) - (fa < fb);
+}
+static int vex_Decimal_equals(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) == 0; }
+static int vex_Decimal_is_less_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) < 0; }
+static int vex_Decimal_is_greater_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) > 0; }
+static int vex_Decimal_is_between(vex_Decimal a, vex_Decimal minimum, vex_Decimal maximum) {
+  return vex_decimal_compare(a, minimum) >= 0 && vex_decimal_compare(a, maximum) <= 0;
+}
+/* What a division leaves after the kept digits, compared with half of the last one. */
+enum { VEX_EXACT, VEX_BELOW_HALF, VEX_HALF, VEX_ABOVE_HALF };
+static uint64_t vex_magnitude(int64_t d) { return d < 0 ? 0 - (uint64_t)d : (uint64_t)d; }
+/* The magnitude of ua / ub * 10^e, cut to a whole number, and what it leaves; 0 when it
+   cannot fit. Each digit is found by adding the remainder ten times, so nothing
+   overflows. */
+static int vex_magnitude_divide(uint64_t ua, uint64_t ub, int e, uint64_t *q, int *rest) {
+  if (e >= 0) {
+    uint64_t t = ua / ub, r = ua % ub;
+    for (int i = 0; i < e; i++) {
+      if (t > 922337203685477580ULL) return 0;
+      uint64_t r10 = 0, digit = 0;
+      for (int j = 0; j < 10; j++) {
+        r10 += r;
+        if (r10 >= ub) { r10 -= ub; digit++; }
+      }
+      t = t * 10 + digit;
+      r = r10;
+    }
+    *q = t;
+    *rest = r == 0 ? VEX_EXACT : r < ub - r ? VEX_BELOW_HALF : r == ub - r ? VEX_HALF : VEX_ABOVE_HALF;
+  } else {
+    uint64_t p = (uint64_t)vex_pow10[-e], t = ua / ub, r = ua % ub, m = t % p, half = p / 2;
+    *q = t / p;
+    *rest = m == 0 && r == 0 ? VEX_EXACT
+          : m < half ? VEX_BELOW_HALF
+          : m == half ? (r == 0 ? VEX_HALF : VEX_ABOVE_HALF)
+          : VEX_ABOVE_HALF;
+  }
+  return 1;
+}
+/* Rounds the magnitude q by the tag of a Rounding: HalfEven, HalfUp, Up, Down, Ceiling,
+   Floor, from 1. */
+static int vex_decimal_rounded(int rounding, int negative, uint64_t q, int rest, int64_t *out) {
+  int up = 0;
+  if (rest != VEX_EXACT) switch (rounding) {
+    case 1: up = rest == VEX_ABOVE_HALF || (rest == VEX_HALF && (q & 1)); break;
+    case 2: up = rest != VEX_BELOW_HALF; break;
+    case 3: up = 1; break;
+    case 4: up = 0; break;
+    case 5: up = !negative; break;
+    default: up = negative;
+  }
+  q += up;
+  if (negative) {
+    if (q > 9223372036854775808ULL) return 0;
+    *out = q == 9223372036854775808ULL ? INT64_MIN : -(int64_t)q;
+  } else {
+    if (q > 9223372036854775807ULL) return 0;
+    *out = (int64_t)q;
+  }
+  return 1;
+}
+static Result_Decimal_Error vex_decimal_divide(vex_Decimal a, vex_Decimal b, int64_t scale, int rounding) {
+  if (b.digits == 0) return vex_decimal_error(VEX_KIND_DivisionByZeroError);
+  if (scale < 0 || scale > 18) return vex_decimal_error(VEX_KIND_OverflowError);
+  uint64_t q;
+  int rest;
+  int64_t d;
+  if (!vex_magnitude_divide(vex_magnitude(a.digits), vex_magnitude(b.digits), (int)scale + b.scale - a.scale, &q, &rest)
+      || !vex_decimal_rounded(rounding, (a.digits < 0) != (b.digits < 0), q, rest, &d))
+    return vex_decimal_error(VEX_KIND_OverflowError);
+  return vex_decimal_ok(d, (int)scale);
+}
+static Result_Decimal_Error vex_Decimal_divide(vex_Decimal a, vex_Decimal b, int64_t scale, vex_E_Rounding rounding) {
+  return vex_decimal_divide(a, b, scale, rounding.tag);
+}
+static Result_Decimal_Error vex_Decimal_round(vex_Decimal a, int64_t scale, vex_E_Rounding rounding) {
+  return vex_decimal_divide(a, (vex_Decimal){ 1, 0 }, scale, rounding.tag);
+}
+/* Written with its scale: 2.50 reads "2.50", and 0.05 keeps its 0. */
+static const char *vex_Decimal_to_string(vex_Decimal a) {
+  if (a.scale == 0) return vex_integer_to_text(a.digits);
+  char digits[24];
+  int n = snprintf(digits, sizeof digits, "%llu", (unsigned long long)vex_magnitude(a.digits));
+  int whole = n - a.scale;
+  char *s = vex_alloc(48), *p = s;
+  if (a.digits < 0) *p++ = '-';
+  if (whole > 0) { memcpy(p, digits, whole); p += whole; } else *p++ = '0';
+  *p++ = '.';
+  for (int i = whole; i < 0; i++) *p++ = '0';
+  int from = whole > 0 ? whole : 0;
+  memcpy(p, digits + from, n - from);
+  p[n - from] = '\0';
+  return s;
+}
+static double vex_Decimal_to_float(vex_Decimal a) { return strtod(vex_Decimal_to_string(a), 0); }
+static vex_Decimal vex_Integer_to_decimal(int64_t a) { return (vex_Decimal){ a, 0 }; }
+static int vex_number_text(const char *s, int decimals);
+/* Read as written: "2.50" keeps its scale, 2. */
+static Result_Decimal_Error vex_String_to_decimal(const char *a) {
+  if (!vex_number_text(a, 1)) return vex_decimal_error(VEX_KIND_ConversionError);
+  const char *dot = strchr(a, '.');
+  size_t scale = dot ? strlen(dot + 1) : 0;
+  if (scale > 18) return vex_decimal_error(VEX_KIND_ConversionError);
+  char *digits = vex_alloc(strlen(a) + 1), *p = digits;
+  for (const char *c = a; *c; c++) if (*c != '.') *p++ = *c;
+  *p = '\0';
+  errno = 0;
+  long long d = strtoll(digits, 0, 10);
+  free(digits);
+  if (errno == ERANGE) return vex_decimal_error(VEX_KIND_ConversionError);
+  return vex_decimal_ok((int64_t)d, (int)scale);
+}
+/* A Float is read with the 15 digits Float.to_string writes, so 0.1 is 0.1 and not its
+   binary 0.1000000000000000055, then rounded to the scale. */
+static Result_Decimal_Error vex_Float_to_decimal(double f, int64_t scale, vex_E_Rounding rounding) {
+  if (scale < 0 || scale > 18) return vex_decimal_error(VEX_KIND_OverflowError);
+  char text[48], digits[24];
+  snprintf(text, sizeof text, "%.14e", f);
+  char *e_at = strchr(text, 'e');
+  int k = 0;
+  for (char *c = text; c < e_at; c++) if (*c != '.') digits[k++] = *c;
+  digits[k] = '\0';
+  int64_t d = strtoll(digits, 0, 10), r;
+  int e = atoi(e_at + 1) - 14 + (int)scale;
+  if (d == 0) return vex_decimal_ok(0, (int)scale);
+  if (e >= 0) {
+    if (e > 18 || __builtin_mul_overflow(d, vex_pow10[e], &r)) return vex_decimal_error(VEX_KIND_OverflowError);
+    return vex_decimal_ok(r, (int)scale);
+  }
+  uint64_t q = 0;
+  int rest = VEX_BELOW_HALF;
+  if (-e <= 18) vex_magnitude_divide(vex_magnitude(d), 1, e, &q, &rest);
+  if (!vex_decimal_rounded(rounding.tag, d < 0, q, rest, &r)) return vex_decimal_error(VEX_KIND_OverflowError);
+  return vex_decimal_ok(r, (int)scale);
+}
+
 static void vex_out_of_memory(void) {
   fputs("vex: out of memory\n", stderr);
   abort();
@@ -4220,6 +4714,7 @@ VEX_ASSERT_EQUAL(Integer, int64_t, actual == expected, vex_integer_to_text)
 VEX_ASSERT_EQUAL(Float, double, actual == expected, vex_float_to_text)
 VEX_ASSERT_EQUAL(String, const char *, strcmp(actual, expected) == 0, vex_quoted)
 VEX_ASSERT_EQUAL(Boolean, int, (!actual) == (!expected), vex_boolean_text)
+VEX_ASSERT_EQUAL(Decimal, vex_Decimal, vex_decimal_compare(actual, expected) == 0, vex_Decimal_to_string)
 
 /* Test.run: runs each test in order, prints one line for it, then a summary. The exit
    code is 0 when every test passed, 1 otherwise, or when the output failed. */
@@ -4354,7 +4849,7 @@ let names_used (p : program) : (string * pos) list =
   in
   let rec expr (e : expr) =
     match e.desc with
-    | Int _ | Float _ | Text _ | Var _ -> ()
+    | Int _ | Float _ | Decimal_lit _ | Text _ | Var _ -> ()
     | Variant (enum, _, None) -> add enum e.pos
     | Variant (enum, _, Some i) ->
         add enum e.pos;

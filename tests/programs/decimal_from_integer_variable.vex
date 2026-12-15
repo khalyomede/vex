@@ -1,0 +1,9 @@
+platform console
+
+from vex import Decimal
+from vex import Integer
+
+variable count: Integer = 3
+variable price: Decimal = Decimal(value = count)
+
+return 0

@@ -1,0 +1,40 @@
+platform console
+
+from vex import Decimal
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import Rounding
+from vex import String
+
+function (text: String) read(): String {
+  return match text.to_decimal() {
+    Result.Ok(value) -> {
+      variable taxed: String = match value.with_tax() {
+        Result.Ok(total) -> total.to_string()
+        Result.Error(error) -> error.message()
+      }
+      yield "${text} reads ${value}, with tax ${taxed}"
+    }
+    Result.Error(error) -> {
+      variable message: String = error.message()
+      yield "${text}: ${message}"
+    }
+  }
+}
+
+function (amount: Decimal) with_tax(): Result<Decimal, OverflowError> {
+  variable taxed: Decimal = try amount.multiply(value = Decimal(value = 1.20))
+  return taxed.round(scale = 2, rounding = Rounding.HalfEven)
+}
+
+return match await Output.log(message = "19.90".read()) {
+  Result.Error -> 1
+  Result.Ok -> match await Output.log(message = "-0.005".read()) {
+    Result.Error -> 1
+    Result.Ok -> match await Output.log(message = "2.5e3".read()) {
+      Result.Error -> 1
+      Result.Ok -> 0
+    }
+  }
+}

@@ -1,0 +1,10 @@
+platform console
+
+from vex import Decimal
+from vex import OverflowError
+from vex import Result
+
+variable price: Decimal = Decimal(value = 2.505)
+variable rounded: Result<Decimal, OverflowError> = price.round(scale = 2)
+
+return 0

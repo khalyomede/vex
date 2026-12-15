@@ -1,0 +1,3 @@
+decimal_scale_too_large.vex:5:43
+A Decimal keeps at most 18 digits after the dot, but this one has 19.
+(does not compile)

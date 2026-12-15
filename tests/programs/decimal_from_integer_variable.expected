@@ -1,0 +1,4 @@
+decimal_from_integer_variable.vex:7:43
+Decimal(value = ...) takes a number written in the code, like Decimal(value = 2.50).
+To convert an Integer, write: count.to_decimal()
+(does not compile)

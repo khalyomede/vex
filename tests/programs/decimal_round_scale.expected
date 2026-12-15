@@ -1,0 +1,3 @@
+decimal_round_scale.vex:9:72
+A Decimal keeps from 0 to 18 digits after the dot, so the scale cannot be 19.
+(does not compile)

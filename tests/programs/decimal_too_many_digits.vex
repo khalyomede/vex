@@ -1,0 +1,7 @@
+platform console
+
+from vex import Decimal
+
+variable price: Decimal = Decimal(value = 92233720368547758.08)
+
+return 0

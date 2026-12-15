@@ -1,4 +1,4 @@
 extend_unknown.vex:6:26
-An Integer has no function "half". It has: add(value = <Integer>), subtract(value = <Integer>), multiply(value = <Integer>), divide(value = <Integer>), remainder(value = <Integer>), equals(value = <Integer>), is_less_than(value = <Integer>), is_greater_than(value = <Integer>), is_between(minimum = <Integer>, maximum = <Integer>), to_string(), to_float().
+An Integer has no function "half". It has: add(value = <Integer>), subtract(value = <Integer>), multiply(value = <Integer>), divide(value = <Integer>), remainder(value = <Integer>), equals(value = <Integer>), is_less_than(value = <Integer>), is_greater_than(value = <Integer>), is_between(minimum = <Integer>, maximum = <Integer>), to_string(), to_float(), to_decimal().
 To add one, write in Integer.vex: function (integer: Integer) half(...): Type { ... }
 (does not compile)

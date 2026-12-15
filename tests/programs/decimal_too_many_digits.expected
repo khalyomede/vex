@@ -1,0 +1,4 @@
+decimal_too_many_digits.vex:5:43
+This number has too many digits for a Decimal: without the dot, its digits must fit in 64 bits,
+from -9223372036854775808 to 9223372036854775807.
+(does not compile)

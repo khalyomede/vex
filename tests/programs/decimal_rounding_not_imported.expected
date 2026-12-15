@@ -1,0 +1,4 @@
+decimal_rounding_not_imported.vex:8:86
+Rounding is a built-in, and a file imports every built-in it names.
+Import it: from vex import Rounding
+(does not compile)

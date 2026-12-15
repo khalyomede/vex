@@ -1,0 +1,8 @@
+platform console
+
+enumerable Rounding {
+  Up
+  Down
+}
+
+return 0

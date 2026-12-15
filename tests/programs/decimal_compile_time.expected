@@ -1,0 +1,4 @@
+decimal_compile_time.vex:36:26
+Split(...) always fails with these values, with UnevenSplitError:
+A bill is split into equal parts, to the cent.
+(does not compile)

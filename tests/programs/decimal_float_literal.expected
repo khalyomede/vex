@@ -1,0 +1,3 @@
+decimal_float_literal.vex:5:27
+Expected Decimal, but this is a Float. Numbers are never converted: write Decimal(value = 2.50)
+(does not compile)

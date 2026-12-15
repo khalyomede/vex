@@ -1,0 +1,38 @@
+platform console
+
+from vex import Boolean
+from vex import Decimal
+from vex import Error
+from vex import Result
+from vex import Rounding
+from vex import String
+
+type UnevenSplitError implement Error {}
+
+function (error: UnevenSplitError) message(): String {
+  return "A bill is split into equal parts, to the cent."
+}
+
+type Split {
+  part: Decimal
+}
+
+function Split.new(total: Decimal, people: Decimal): Result<Split, UnevenSplitError> {
+  variable part: Decimal = match total.divide(value = people, scale = 2, rounding = Rounding.HalfEven) {
+    Result.Ok(value) -> value
+    Result.Error -> total
+  }
+  variable back: Decimal = match part.multiply(value = people) {
+    Result.Ok(value) -> value
+    Result.Error -> total
+  }
+  return match back.equals(value = total) {
+    Boolean.True -> Result.Ok(Split { part = part })
+    Boolean.False -> Result.Error(UnevenSplitError())
+  }
+}
+
+variable even: Split = Split(total = Decimal(value = 90.00), people = Decimal(value = 3))
+variable uneven: Split = Split(total = Decimal(value = 100.00), people = Decimal(value = 3))
+
+return 0

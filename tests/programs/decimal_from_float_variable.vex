@@ -1,0 +1,9 @@
+platform console
+
+from vex import Decimal
+from vex import Float
+
+variable amount: Float = 2.5
+variable price: Decimal = Decimal(value = amount)
+
+return 0

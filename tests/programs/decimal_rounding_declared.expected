@@ -1,0 +1,3 @@
+decimal_rounding_declared.vex:3:12
+'Rounding' is a built-in type, so an enumerable cannot use that name.
+(does not compile)

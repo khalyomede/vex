@@ -1,0 +1,4 @@
+✓ 2.5 equals 2.50
+✗ a cent is missing: Expected 10.00, but got 9.99.
+1 passed, 1 failed
+exit 1
