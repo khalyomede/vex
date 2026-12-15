@@ -1,0 +1,10 @@
+platform console
+
+from vex import Entry
+from vex import Integer
+from vex import String
+
+variable apple: Entry<String, Integer> = Entry(key = "apple", value = 1)
+variable price: Integer = apple.price
+
+return 0

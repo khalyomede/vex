@@ -1,0 +1,3 @@
+map_key_entry.vex:7:41
+Expected String, but this is List<Integer>.
+(does not compile)

@@ -1,0 +1,3 @@
+map_entry_field.vex:8:27
+An Entry has no value "price". Its values are: key, value.
+(does not compile)

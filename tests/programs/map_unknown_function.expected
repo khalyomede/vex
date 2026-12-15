@@ -1,0 +1,4 @@
+map_unknown_function.vex:8:26
+A Map has no function "count". It has: length(), is_empty(), equals(value = <Map>), get(key = <key>), has(key = <key>),
+with(key = <key>, value = <value>), without(key = <key>), keys(), values(), entries().
+(does not compile)

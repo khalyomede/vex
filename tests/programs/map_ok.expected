@@ -1,0 +1,10 @@
+apple: 1.25, banana: none
+keys: apple, pear, kiwi
+fewer: pear at 2.00, kiwi at 0.50
+total: 3.75
+2.50 found: true, large: 3, french: true
+same: true, different: false
+empty: true
+counts: 18, last: 17, basket: 2
+built: ada=3 bob=3
+exit 0

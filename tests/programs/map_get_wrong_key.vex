@@ -1,0 +1,10 @@
+platform console
+
+from vex import Integer
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Integer> = ["apple": 1]
+variable apple: Integer = prices.get(key = 1).value_or(default = 0)
+
+return 0

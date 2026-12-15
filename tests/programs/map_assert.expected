@@ -1,0 +1,5 @@
+✓ the order does not matter
+✓ the first entry
+✗ a price changed: Expected ["apple": 1.20, "pear": 2.10], but got ["apple": 1.20, "pear": 2.30].
+2 passed, 1 failed
+exit 1

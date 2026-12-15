@@ -1,0 +1,8 @@
+platform console
+
+from vex import Integer
+from vex import List
+
+variable sizes: List<Integer> = [1, 2: 3]
+
+return 0

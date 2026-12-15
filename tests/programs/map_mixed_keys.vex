@@ -1,0 +1,7 @@
+platform console
+
+from vex import Integer
+
+variable size: Integer = ["apple": 1, 2: 1].length()
+
+return 0

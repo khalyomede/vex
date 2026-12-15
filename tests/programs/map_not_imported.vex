@@ -1,0 +1,8 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+variable apple: Entry<String, Integer> = Entry(key = "apple", value = 1)
+
+return 0

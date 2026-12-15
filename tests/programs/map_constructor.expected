@@ -1,0 +1,4 @@
+map_constructor.vex:7:41
+A map is written with its keys and values, like ["apple": 1.20], or [:] when empty.
+To make one from a List<Entry<K, V>>, write: entries.to_map()
+(does not compile)

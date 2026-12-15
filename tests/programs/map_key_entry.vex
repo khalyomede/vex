@@ -1,0 +1,9 @@
+platform console
+
+from vex import Integer
+from vex import Map
+from vex import String
+
+variable rates: Map<String, Integer> = [[1]: 2]
+
+return 0

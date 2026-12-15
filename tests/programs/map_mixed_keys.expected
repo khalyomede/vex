@@ -1,0 +1,3 @@
+map_mixed_keys.vex:5:39
+Expected String, but this is Integer.
+(does not compile)

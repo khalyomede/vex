@@ -1,0 +1,4 @@
+map_empty_untyped.vex:5:26
+The compiler cannot tell what this empty map holds. Give it a type:
+variable prices: Map<String, Decimal> = [:]
+(does not compile)

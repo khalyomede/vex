@@ -43,6 +43,10 @@
    declared types with validated constructors (Longitude.new) and other functions on the
    type itself (Receipt.from_text, called on the type's name), error types and unions of them, and
    List<T>, with [ ... ] literals and functions given to map, filter and aggregate.
+   Map<K, V>, written ["apple": 1, "pear": 2] or [:], or made with list.to_map() from a
+   List<Entry<K, V>>, in the order the keys were added, with get, has, with, without, keys,
+   values and entries. Its keys are Integer, String, Symbol, Boolean, Decimal or
+   enumerables whose variants hold no values.
    Built-in errors: OverflowError, DivisionByZeroError, DivisionError (both),
    AssertionError, ConversionError, and OutputError: a built-in union of DiskFullError,
    BrokenPipeError and the other output errors.
@@ -129,6 +133,8 @@ and ty =
   | T_result of ty * ty
   | T_async of ty
   | T_list of ty
+  | T_map of ty * ty  (* keys in the order they were added, each with its value *)
+  | T_entry of ty * ty  (* a key and its value: Entry(key = "apple", value = 1.20) *)
   | T_test  (* a function that checks something, with a name: Test(name = ..., run = ...) *)
   | T_maybe of ty  (* Maybe.Some(value) or Maybe.None *)
   | T_contract of string  (* any value whose type implements the contract: contract Logger { ... } *)
@@ -558,15 +564,46 @@ let parse (toks : (token * pos) array) : program =
     | Int_lit n -> advance (); mk (Int n)
     | Float_lit (f, text) -> advance (); mk (Float (f, text))
     | Text_lit parts -> advance (); mk (Text parts)
+    (* A list, [1, 2], or a map, ["apple": 1.20] or [:] when empty. A map is kept as a
+       call to "[map]" with its entries, which no file can write itself. *)
+    | Sym "[" when peek2 () = Sym ":" ->
+        advance ();
+        advance ();
+        expect_sym "]";
+        mk (Call ("[map]", [ { arg_name = "entries"; arg_pos = pos; value = mk (List_lit []) } ]))
     | Sym "[" ->
         advance ();
-        let items = ref [] in
+        let items = ref [] and pairs = ref [] in
         while peek () <> Sym "]" do
-          items := expr () :: !items;
+          let item = expr () in
+          (if peek () = Sym ":" then begin
+             if !items <> [] then
+               fail (here ()) "A list holds values, and a map holds keys with their values: this one mixes both.";
+             advance ();
+             let value = expr () in
+             pairs :=
+               {
+                 desc =
+                   Call
+                     ( "[entry]",
+                       [ { arg_name = "key"; arg_pos = item.pos; value = item };
+                         { arg_name = "value"; arg_pos = value.pos; value } ] );
+                 pos = item.pos;
+                 ty = None;
+               }
+               :: !pairs
+           end
+           else begin
+             if !pairs <> [] then
+               fail item.pos "In a map, each key is followed by its value, like [\"apple\": 1.20, \"pear\": 2.10].";
+             items := item :: !items
+           end);
           if peek () <> Sym "]" then expect_sym ","
         done;
         expect_sym "]";
-        mk (List_lit (List.rev !items))
+        if !pairs <> [] then
+          mk (Call ("[map]", [ { arg_name = "entries"; arg_pos = pos; value = mk (List_lit (List.rev !pairs)) } ]))
+        else mk (List_lit (List.rev !items))
     | Ident name when is_upper name.[0] && peek2 () = Sym "{" ->
         advance ();
         advance ();
@@ -1011,6 +1048,8 @@ let rec show_ty = function
   | T_result (v, e) -> sprintf "Result<%s, %s>" (show_ty v) (show_ty e)
   | T_async t -> sprintf "Async<%s>" (show_ty t)
   | T_list t -> sprintf "List<%s>" (show_ty t)
+  | T_map (k, v) -> sprintf "Map<%s, %s>" (show_ty k) (show_ty v)
+  | T_entry (k, v) -> sprintf "Entry<%s, %s>" (show_ty k) (show_ty v)
   | T_test -> "Test"
   | T_maybe t -> sprintf "Maybe<%s>" (show_ty t)
   | T_contract n -> n
@@ -1083,11 +1122,11 @@ let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]) ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1160,6 +1199,8 @@ let rec subtype u a b =
   | T_result (v1, e1), T_result (v2, e2) -> subtype u v1 v2 && subtype u e1 e2
   (* Lists never change, so a list of narrower values is a list of wider ones. *)
   | T_list a, T_list b -> subtype u a b
+  (* A key is found by being equal, so keys must be of the same type. *)
+  | T_map (k1, v1), T_map (k2, v2) | T_entry (k1, v1), T_entry (k2, v2) -> k1 = k2 && subtype u v1 v2
   | T_maybe a, T_maybe b -> subtype u a b
   | _ -> false
 
@@ -1603,6 +1644,22 @@ let check_extension_visible (pos : pos) (f : func) shown =
          (Option.value ~default:"app" (Hashtbl.find_opt extension_module home))
          (Filename.remove_extension (Filename.basename home)))
 
+(* The keys a Map accepts: values compared simply, so that finding a key is quick and
+   never surprising. 2.5 and 2.50 are the same Decimal key. *)
+let map_key (u : unions) pos t =
+  let simple_enum n =
+    match Hashtbl.find_opt u.enums n with
+    | Some d -> List.for_all (fun (_, _, fields) -> fields = []) d.variants
+    | None -> false
+  in
+  match t with
+  | T_integer | T_string | T_symbol | T_boolean | T_decimal -> ()
+  | T_enum n when simple_enum n -> ()
+  | t ->
+      fail pos
+        (sprintf "The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable whose variants hold no values, not %s."
+           (show_ty t))
+
 (* A function type is only allowed as the type of a field: field_type resolves it. *)
 let rec resolve (u : unions) (t : type_expr) : ty =
   if t.tfunc <> None then
@@ -1625,6 +1682,11 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
   | "List" -> arity 1; T_list (resolve u (List.hd t.targs))
+  | ("Map" | "Entry") as n ->
+      arity 2;
+      let k = resolve u (List.nth t.targs 0) and v = resolve u (List.nth t.targs 1) in
+      map_key u (List.nth t.targs 0).tpos k;
+      if n = "Map" then T_map (k, v) else T_entry (k, v)
   | "Test" -> arity 0; T_test
   | "Maybe" -> (
       arity 1;
@@ -1999,7 +2061,7 @@ let not_comparable u t =
     match t with
     | T_integer | T_float | T_decimal | T_symbol | T_string | T_boolean | T_nothing -> None
     | T_func _ -> Some "function"
-    | T_list i | T_maybe i -> go seen i
+    | T_list i | T_maybe i | T_map (_, i) | T_entry (_, i) -> go seen i
     | (T_enum n | T_user n) when List.mem n seen -> None
     | T_enum n ->
         List.find_map
@@ -2039,6 +2101,9 @@ let field_type u pos t f =
   | T_contract n ->
       fail pos
         (sprintf "%s is a contract: it promises functions, not fields, since its values can be of any type that implements it." n)
+  | T_entry (k, _) when f = "key" -> k
+  | T_entry (_, v) when f = "value" -> v
+  | T_entry _ -> fail pos (sprintf "An Entry has no value \"%s\". Its values are: key, value." f)
   | _ ->
   match declared u t with
   | Some n -> (
@@ -2069,7 +2134,8 @@ let rec is_literal (e : expr) =
   | Static (n, v, args) when is_upper v.[0] && not (List.mem n [ "Output"; "Test"; "Assert" ]) ->
       List.for_all (fun a -> is_literal a.value) args
   (* A value of a declared type, built from literals: Size(width = 1) or Size { width = 1 }. *)
-  | (Call (n, args) | Construct (n, args)) when n <> "" && Char.uppercase_ascii n.[0] = n.[0] && n <> "Test" ->
+  | (Call (n, args) | Construct (n, args))
+    when n <> "" && Char.uppercase_ascii n.[0] = n.[0] && not (List.mem n [ "Test"; "Entry" ]) ->
       List.for_all (fun a -> is_literal a.value) args
   | _ -> false
 
@@ -2297,6 +2363,28 @@ and infer_desc ctx env e : ty =
           e.desc <- Decimal_lit (d, scale);
           T_decimal
       | Error msg -> fail v.pos msg)
+  (* ["apple": 1.20]: the types come from the entries. *)
+  | Call ("[map]", args) -> (
+      let entries = named_args e.pos "Map" [ "entries" ] args "entries" in
+      match entries.desc with
+      | List_lit [] ->
+          fail e.pos
+            "The compiler cannot tell what this empty map holds. Give it a type:\n\
+             variable prices: Map<String, Decimal> = [:]"
+      | _ -> (
+          match infer ctx env entries with
+          | T_list (T_entry (k, v)) -> T_map (k, v)
+          | _ -> assert false))
+  | Call ("Map", _) ->
+      fail e.pos
+        "A map is written with its keys and values, like [\"apple\": 1.20], or [:] when empty.\n\
+         To make one from a List<Entry<K, V>>, write: entries.to_map()"
+  | Call (("Entry" | "[entry]"), args) ->
+      let arg = named_args e.pos "Entry" [ "key"; "value" ] args in
+      let part n = match infer ctx env (arg n) with T_async _ -> never_awaited (arg n).pos | t -> t in
+      let k = part "key" in
+      map_key ctx.unions (arg "key").pos k;
+      T_entry (k, part "value")
   | Call (name, args) when is_upper name.[0] -> (
       let u = ctx.unions in
       match Hashtbl.find_opt u.types name with
@@ -2424,11 +2512,11 @@ and infer_desc ctx env e : ty =
       let t = infer ctx env (arg "actual") in
       (match t with
        | T_integer | T_float | T_decimal | T_symbol | T_string | T_boolean -> ()
-       | T_enum _ | T_user _ | T_list _ | T_maybe _ -> comparable ctx.unions (arg "actual").pos t
+       | T_enum _ | T_user _ | T_list _ | T_maybe _ | T_map _ | T_entry _ -> comparable ctx.unions (arg "actual").pos t
        | T_async _ -> never_awaited (arg "actual").pos
        | t ->
            fail (arg "actual").pos
-             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, String, Boolean, lists, Maybe, declared types or enumerable values, not %s." (show_ty t)));
+             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, String, Boolean, lists, maps, Maybe, declared types or enumerable values, not %s." (show_ty t)));
       check ctx env (arg "expected") t;
       T_result (T_nothing, T_error "AssertionError")
   | Static ("Assert", m, _) ->
@@ -2456,7 +2544,7 @@ and infer_desc ctx env e : ty =
       in
       let target = match receiver.desc with Var v -> v | _ -> show_ty t in
       match t with
-      | (T_enum _ | T_user _ | T_list _ | T_maybe _) when m = "equals" ->
+      | (T_enum _ | T_user _ | T_list _ | T_maybe _ | T_map _ | T_entry _) when m = "equals" ->
           check ctx env ((named_args e.pos (target ^ ".equals") [ "value" ] args) "value") t;
           comparable ctx.unions e.pos t;
           T_boolean
@@ -2474,6 +2562,7 @@ and infer_desc ctx env e : ty =
                 (sprintf "The contract %s has no function \"%s\". It promises: %s." n m
                    (String.concat ", " (List.map (fun (name, s) -> show_sig name s) sigs))))
       | T_list item -> list_method ctx env e (target ^ "." ^ m) item m args
+      | T_map (k, v) -> map_method ctx env e (target ^ "." ^ m) k v m args
       | T_maybe inner -> (
           match m with
           | "value_or" ->
@@ -2639,6 +2728,12 @@ and infer_desc ctx env e : ty =
 
 and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
   (match (e.desc, expected) with
+   | Call ("[map]", args), T_map (k, v) ->
+       check ctx env (named_args e.pos "Map" [ "entries" ] args "entries") (T_list (T_entry (k, v)))
+   | Call (("Entry" | "[entry]"), args), T_entry (k, v) ->
+       let arg = named_args e.pos "Entry" [ "key"; "value" ] args in
+       check ctx env (arg "key") k;
+       check ctx env (arg "value") v
    | _, T_func (is_async, params, ret) ->
        (* The same parameter names and types, in the same order, and the same result. *)
        let shown = show_ty expected in
@@ -2965,6 +3060,15 @@ and list_method ctx env e callee item m args : ty =
       | t ->
           fail e.pos
             (sprintf "Only a List<Integer>, a List<Float> or a List<Decimal> can be summed, but this is a List<%s>." (show_ty t)))
+  | "to_map" -> (
+      let (_ : string -> expr) = arg [] args in ();
+      match item with
+      | T_entry (k, v) -> T_map (k, v)
+      | t ->
+          fail e.pos
+            (sprintf "Only a List<Entry<K, V>> becomes a Map, but this is a List<%s>. Make entries first, with map:\n\
+                      items.map(with = function (item: %s): Entry<K, V> { return Entry(key = ..., value = ...) })"
+               (show_ty t) (show_ty t)))
   | "join" -> (
       check ctx env (arg [ "separator" ] args "separator") T_string;
       match item with
@@ -3006,7 +3110,38 @@ and list_method ctx env e callee item m args : ty =
         (sprintf
            "A List has no function \"%s\". It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),\n\
             map(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),\n\
-            sum(), join(separator = <String>)."
+            sum(), join(separator = <String>), to_map()."
+           m)
+
+(* The functions of a Map. A map never changes: with and without give a new one. *)
+and map_method ctx env e callee k v m args : ty =
+  let arg = named_args e.pos callee in
+  match m with
+  | "length" -> let (_ : string -> expr) = arg [] args in (); T_integer
+  | "is_empty" -> let (_ : string -> expr) = arg [] args in (); T_boolean
+  | "get" ->
+      (* A missing key is not a failure: there is simply no value for it. *)
+      check ctx env (arg [ "key" ] args "key") k;
+      T_maybe v
+  | "has" ->
+      check ctx env (arg [ "key" ] args "key") k;
+      T_boolean
+  | "with" ->
+      let get = arg [ "key"; "value" ] args in
+      check ctx env (get "key") k;
+      check ctx env (get "value") v;
+      T_map (k, v)
+  | "without" ->
+      check ctx env (arg [ "key" ] args "key") k;
+      T_map (k, v)
+  | "keys" -> let (_ : string -> expr) = arg [] args in (); T_list k
+  | "values" -> let (_ : string -> expr) = arg [] args in (); T_list v
+  | "entries" -> let (_ : string -> expr) = arg [] args in (); T_list (T_entry (k, v))
+  | _ ->
+      fail e.pos
+        (sprintf
+           "A Map has no function \"%s\". It has: length(), is_empty(), equals(value = <Map>), get(key = <key>), has(key = <key>),\n\
+            with(key = <key>, value = <value>), without(key = <key>), keys(), values(), entries()."
            m)
 
 (* An anonymous function given to a list function, a Test, a field or a parameter.
@@ -3749,6 +3884,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         match List.assoc_opt n env with
         | Some v -> v
         | None -> raise Give_up)
+    | Call (("[map]" | "Entry" | "[entry]"), _) -> raise Give_up
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, _, ret) -> (
@@ -4028,6 +4164,8 @@ let rec mangle = function
   | T_maybe t -> "Maybe_" ^ mangle t
   | T_contract n -> n
   | T_func (_, params, ret) -> sprintf "Fn_%s_to_%s" (String.concat "_" (List.map (fun (_, t) -> mangle t) params)) (mangle ret)
+  | T_map (k, v) -> sprintf "Map_%s_%s" (mangle k) (mangle v)
+  | T_entry (k, v) -> sprintf "Entry_%s_%s" (mangle k) (mangle v)
 
 let rec c_type = function
   | T_integer -> "int64_t"
@@ -4046,6 +4184,22 @@ let rec c_type = function
   | T_maybe _ as t -> "vex_" ^ mangle t
   | T_contract n -> "vex_C_" ^ n
   | T_func _ as t -> "vex_" ^ mangle t
+  (* Every map has the same C layout: its keys and values are untyped, like a list's items. *)
+  | T_map _ -> "vex_Map"
+  | T_entry _ as t -> "vex_" ^ mangle t
+
+(* The C functions that hash and compare a Map's keys of type t. *)
+let map_key_fns t =
+  let n =
+    match t with
+    | T_integer -> "Integer"
+    | T_boolean -> "Boolean"
+    | T_string | T_symbol -> "String"
+    | T_decimal -> "Decimal"
+    | T_enum _ -> "tag"
+    | _ -> assert false
+  in
+  (sprintf "vex_hash_%s" n, sprintf "vex_key_equals_%s" n)
 
 (* C function from errno to the kind of the matching output error. Each errno is
    guarded, since not every system defines all of them. *)
@@ -4297,6 +4451,15 @@ let generate (prog : program) (c : checked) : string =
         defined := mangle t :: !defined;
         bprintf structs "typedef struct { int64_t length; void *items; } %s;\n" (c_type t);
         need item
+    | T_map (k, v) when not (List.mem (mangle t) !defined) ->
+        defined := mangle t :: !defined;
+        need k;
+        need v
+    | T_entry (k, v) when not (List.mem (mangle t) !defined) ->
+        defined := mangle t :: !defined;
+        need k;
+        need v;
+        bprintf structs "typedef struct { %s f_key; %s f_value; } %s;\n" (c_type k) (c_type v) (c_type t)
     | _ -> ()
   in
   let output_result = T_result (T_nothing, T_union "OutputError") in
@@ -4405,6 +4568,21 @@ let generate (prog : program) (c : checked) : string =
             sprintf
               "  const char *s = \"[\";\n  for (int64_t i = 0; i < a.length; i++)\n    s = vex_concat(3, s, i ? \", \" : \"\", %s);\n  return vex_concat(2, s, \"]\");\n"
               (show i (sprintf "((%s *)a.items)[i]" (c_type i)))
+        | "eq", T_map (k, v) ->
+            let hash, equals = map_key_fns k in
+            sprintf
+              "  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++) {\n    int64_t j = vex_map_find(b, (%s *)a.keys + i, sizeof(%s), %s, %s);\n    if (j < 0 || !%s) return 0;\n  }\n  return 1;\n"
+              (c_type k) (c_type k) hash equals
+              (eq v (sprintf "((%s *)a.values)[i]" (c_type v)) (sprintf "((%s *)b.values)[j]" (c_type v)))
+        | "show", T_map (k, v) ->
+            sprintf
+              "  if (a.length == 0) return \"[:]\";\n  const char *s = \"[\";\n  for (int64_t i = 0; i < a.length; i++)\n    s = vex_concat(5, s, i ? \", \" : \"\", %s, \": \", %s);\n  return vex_concat(2, s, \"]\");\n"
+              (show k (sprintf "((%s *)a.keys)[i]" (c_type k)))
+              (show v (sprintf "((%s *)a.values)[i]" (c_type v)))
+        | "eq", T_entry (k, v) -> sprintf "  return %s && %s;\n" (eq k "a.f_key" "b.f_key") (eq v "a.f_value" "b.f_value")
+        | "show", T_entry (k, v) ->
+            sprintf "  return vex_concat(5, \"Entry(key = \", %s, \", value = \", %s, \")\");\n" (show k "a.f_key")
+              (show v "a.f_value")
         | "eq", T_maybe i ->
             sprintf "  if (!a.value || !b.value) return !a.value && !b.value;\n  return %s;\n"
               (eq i (sprintf "*(%s *)a.value" (c_type i)) (sprintf "*(%s *)b.value" (c_type i)))
@@ -4471,6 +4649,21 @@ let generate (prog : program) (c : checked) : string =
         let setup, call = gen_callback ~heap:true (value "run") in
         sprintf "({ const char *%s = %s; %s(vex_Test){ %s, %s }; })" name (gen ret (value "name")) setup name
           (call [])
+    | Call (("Entry" | "[entry]"), args) ->
+        let t = ty_of e in
+        let k, v = match t with T_entry (k, v) -> (k, v) | _ -> assert false in
+        (* Arguments in written order, then the entry. *)
+        let temps = List.map (fun a -> (a.arg_name, fresh (), a.value)) args in
+        let decls =
+          List.map (fun (n, tmp, value) -> sprintf "%s %s = %s; " (c_type (if n = "key" then k else v)) tmp (gen ret value)) temps
+        in
+        let tmp n = let _, t, _ = List.find (fun (x, _, _) -> x = n) temps in t in
+        sprintf "({ %s(%s){ %s, %s }; })" (String.concat "" decls) (c_type t) (tmp "key") (tmp "value")
+    | Call ("[map]", [ a ]) ->
+        let k, v = match ty_of e with T_map (k, v) -> (k, v) | _ -> assert false in
+        let l = fresh () in
+        need (T_list (T_entry (k, v)));
+        sprintf "({ %s %s = %s; %s; })" (c_type (T_list (T_entry (k, v)))) l (gen ret a.value) (map_of_entries l k v)
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, param_tys, cret) ->
@@ -4491,7 +4684,7 @@ let generate (prog : program) (c : checked) : string =
     | Static ("Test", "run", [ a ]) ->
         let l = fresh () in
         sprintf "({ vex_List_Test %s = %s; vex_test_run(%s.length, %s.items); })" l (gen ret a.value) l l
-    | Static ("Assert", "equal", args) when (match ty_of (List.hd args).value with T_enum _ | T_user _ | T_list _ | T_maybe _ -> true | _ -> false) ->
+    | Static ("Assert", "equal", args) when (match ty_of (List.hd args).value with T_enum _ | T_user _ | T_list _ | T_maybe _ | T_map _ | T_entry _ -> true | _ -> false) ->
         let t = ty_of (List.hd args).value in
         (* The arguments in written order; the message shows the expected value first. *)
         let temps = List.map (fun a -> (a.arg_name, fresh ())) args in
@@ -4523,11 +4716,13 @@ let generate (prog : program) (c : checked) : string =
           (String.concat ", " (List.map (fun (f, tmp, _) -> sprintf ".f_%s = %s" f tmp) temps))
           n (variant_tag unions n v) b
     | Static _ -> assert false
-    | Method (receiver, "equals", [ a ]) when (match ty_of receiver with T_enum _ | T_user _ | T_list _ | T_maybe _ -> true | _ -> false) ->
+    | Method (receiver, "equals", [ a ]) when (match ty_of receiver with T_enum _ | T_user _ | T_list _ | T_maybe _ | T_map _ | T_entry _ -> true | _ -> false) ->
         let t = ty_of receiver and x = fresh () and y = fresh () in
         sprintf "({ %s %s = %s; %s %s = %s; %s; })" (c_type t) x (gen ret receiver) (c_type t) y (gen ret a.value) (eq t x y)
     | Method (receiver, m, args) when (match ty_of receiver with T_list _ -> true | _ -> false) ->
         gen_list_method ret e receiver m args
+    | Method (receiver, m, args) when (match ty_of receiver with T_map _ -> true | _ -> false) ->
+        gen_map_method ret receiver m args
     | Method (receiver, m, [ a ]) when (match ty_of receiver with T_maybe _ -> true | _ -> false) -> (
         (* The receiver, then the argument: both are always evaluated, like any argument. *)
         let mt = ty_of receiver in
@@ -4712,6 +4907,57 @@ let generate (prog : program) (c : checked) : string =
           fun xs -> sprintf "%s(&%s%s)" id env_v (String.concat "" (List.map (fun x -> ", " ^ x) xs)) )
     | _ -> assert false
   (* The functions of a List. The receiver, then the arguments, are evaluated in written order. *)
+  (* A map from the C list of entries l: their keys and values side by side, then the map. *)
+  and map_of_entries l k v =
+    let et = T_entry (k, v) in
+    need et;
+    let ks = fresh () and vs = fresh () and i = fresh () in
+    let hash, equals = map_key_fns k in
+    sprintf
+      "%s *%s = vex_alloc(%s.length * sizeof(%s)); %s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) { %s[%s] = ((%s *)%s.items)[%s].f_key; %s[%s] = ((%s *)%s.items)[%s].f_value; } vex_map_build(%s.length, %s, %s, sizeof(%s), sizeof(%s), %s, %s)"
+      (c_type k) ks l (c_type k) (c_type v) vs l (c_type v) i i l i ks i (c_type et) l i vs i (c_type et) l i l ks vs
+      (c_type k) (c_type v) hash equals
+  (* The functions of a Map. The receiver, then the arguments, are evaluated in written order. *)
+  and gen_map_method ret receiver m args =
+    let k, v = match ty_of receiver with T_map (k, v) -> (k, v) | _ -> assert false in
+    let kt = c_type k and vt = c_type v in
+    let hash, equals = map_key_fns k in
+    let mv = fresh () in
+    let temps = List.map (fun a -> (a.arg_name, fresh (), a.value)) args in
+    let decls =
+      String.concat ""
+        (List.map (fun (n, tmp, value) -> sprintf "%s %s = %s; " (if n = "key" then kt else vt) tmp (gen ret value)) temps)
+    in
+    let tmp n = let _, t, _ = List.find (fun (x, _, _) -> x = n) temps in t in
+    let pre = sprintf "vex_Map %s = %s; %s" mv (gen ret receiver) decls in
+    let find () = sprintf "vex_map_find(%s, &%s, sizeof(%s), %s, %s)" mv (tmp "key") kt hash equals in
+    let list_of t items = need (T_list t); sprintf "(%s){ %s.length, %s }" (c_type (T_list t)) mv items in
+    match m with
+    | "length" -> sprintf "({ %s%s.length; })" pre mv
+    | "is_empty" -> sprintf "({ %s%s.length == 0; })" pre mv
+    (* A Maybe of a value points into the map: maps never change, so no copy is needed. *)
+    | "get" ->
+        let r = fresh () and j = fresh () in
+        need (T_maybe v);
+        sprintf "({ %s%s %s = { 0 }; int64_t %s = %s; if (%s >= 0) %s.value = (%s *)%s.values + %s; %s; })" pre
+          (c_type (T_maybe v)) r j (find ()) j r vt mv j r
+    | "has" -> sprintf "({ %s%s >= 0; })" pre (find ())
+    | "with" ->
+        sprintf "({ %svex_map_with(%s, &%s, &%s, sizeof(%s), sizeof(%s), %s, %s); })" pre mv (tmp "key") (tmp "value") kt vt
+          hash equals
+    | "without" -> sprintf "({ %svex_map_without(%s, &%s, sizeof(%s), sizeof(%s), %s, %s); })" pre mv (tmp "key") kt vt hash equals
+    | "keys" -> sprintf "({ %s%s; })" pre (list_of k (mv ^ ".keys"))
+    | "values" -> sprintf "({ %s%s; })" pre (list_of v (mv ^ ".values"))
+    | "entries" ->
+        let et = T_entry (k, v) in
+        need et;
+        let items = fresh () and i = fresh () in
+        sprintf
+          "({ %s%s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = (%s){ ((%s *)%s.keys)[%s], ((%s *)%s.values)[%s] }; %s; })"
+          pre (c_type et) items mv (c_type et) i i mv i items i (c_type et) kt mv i vt mv i
+          (sprintf "(%s){ %s.length, %s }" (c_type (T_list et)) mv items)
+        |> fun code -> need (T_list et); code
+    | _ -> assert false
   and gen_list_method ret e receiver m args =
     let lt = ty_of receiver in
     let item = match lt with T_list t -> t | _ -> assert false in
@@ -4761,6 +5007,10 @@ let generate (prog : program) (c : checked) : string =
         sprintf "({ %s%s *%s = vex_alloc((%s.length + 1) * sizeof(%s)); if (%s.length) memcpy(%s, %s.items, %s.length * sizeof(%s)); %s[%s.length] = %s; (%s){ %s.length + 1, %s }; })"
           pre it a l it l a l l it a l (tmp "value") (c_type lt) l a
     | "join" -> sprintf "({ %svex_join(%s.length, (const char **)%s.items, %s); })" pre l l (tmp "separator")
+    | "to_map" -> (
+        match item with
+        | T_entry (k, v) -> sprintf "({ %s%s; })" pre (map_of_entries l k v)
+        | _ -> assert false)
     | "sum" ->
         let r = fresh () in
         sprintf "({ %s%s %s = { .ok = 1 }; %s %s; })" pre (c_type rt) r
@@ -4946,6 +5196,7 @@ let generate (prog : program) (c : checked) : string =
         (List.mapi (fun i n -> sprintf "#define VEX_KIND_%s %d\n" n (i + 1)) all_kinds);
       "typedef struct { int kind; int code; void *payload; } VexError;\n";
       "typedef struct { int64_t digits; int scale; } vex_Decimal;\n";
+      "typedef struct { int64_t length; void *keys; void *values; int64_t *slots; int64_t capacity; } vex_Map;\n";
       Buffer.contents structs;
       {|
 |};
@@ -5158,6 +5409,92 @@ static int vex_decimal_compare(vex_Decimal a, vex_Decimal b) {
   return (fa > fb) - (fa < fb);
 }
 static int vex_Decimal_equals(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) == 0; }
+
+/* Maps: keys and values in the order they were added, and slots, a table that finds
+   the place of a key from its hash. A slot holds that place plus one, or 0 when empty.
+   There are always at least twice as many slots as keys, so a search ends quickly. */
+typedef uint64_t (*vex_key_hash)(const void *);
+typedef int (*vex_key_equals)(const void *, const void *);
+static uint64_t vex_mix(uint64_t x) {
+  x ^= x >> 30; x *= 0xbf58476d1ce4e5b9ULL;
+  x ^= x >> 27; x *= 0x94d049bb133111ebULL;
+  return x ^ (x >> 31);
+}
+static uint64_t vex_hash_Integer(const void *p) { return vex_mix((uint64_t)*(const int64_t *)p); }
+static int vex_key_equals_Integer(const void *a, const void *b) { return *(const int64_t *)a == *(const int64_t *)b; }
+static uint64_t vex_hash_Boolean(const void *p) { return vex_mix(!*(const int *)p); }
+static int vex_key_equals_Boolean(const void *a, const void *b) { return !*(const int *)a == !*(const int *)b; }
+static uint64_t vex_hash_String(const void *p) {
+  uint64_t h = 1469598103934665603ULL;
+  for (const unsigned char *s = (const unsigned char *)*(const char *const *)p; *s; s++) h = (h ^ *s) * 1099511628211ULL;
+  return vex_mix(h);
+}
+static int vex_key_equals_String(const void *a, const void *b) {
+  return strcmp(*(const char *const *)a, *(const char *const *)b) == 0;
+}
+/* 2.5 and 2.50 are the same key: the zeros at the end are dropped before hashing. */
+static uint64_t vex_hash_Decimal(const void *p) {
+  vex_Decimal d = *(const vex_Decimal *)p;
+  while (d.scale > 0 && d.digits % 10 == 0) { d.digits /= 10; d.scale--; }
+  return vex_mix((uint64_t)d.digits ^ ((uint64_t)d.scale << 58));
+}
+static int vex_key_equals_Decimal(const void *a, const void *b) {
+  return vex_decimal_compare(*(const vex_Decimal *)a, *(const vex_Decimal *)b) == 0;
+}
+/* An enumerable whose variants hold no values is known by its tag alone. */
+static uint64_t vex_hash_tag(const void *p) { return vex_mix((uint64_t)*(const int *)p); }
+static int vex_key_equals_tag(const void *a, const void *b) { return *(const int *)a == *(const int *)b; }
+
+/* The place of key in the map, or -1. */
+static int64_t vex_map_find(vex_Map m, const void *key, size_t ks, vex_key_hash hash, vex_key_equals equals) {
+  if (m.capacity == 0) return -1;
+  for (uint64_t i = hash(key) & (uint64_t)(m.capacity - 1);; i = (i + 1) & (uint64_t)(m.capacity - 1)) {
+    int64_t s = m.slots[i];
+    if (s == 0) return -1;
+    if (equals((const char *)m.keys + (s - 1) * ks, key)) return s - 1;
+  }
+}
+/* A map of n keys and values, in order. A key given again keeps its first place, with the
+   last value given for it. */
+static vex_Map vex_map_build(int64_t n, const void *keys, const void *values, size_t ks, size_t vs,
+                             vex_key_hash hash, vex_key_equals equals) {
+  vex_Map m = { 0, vex_alloc(n * ks), vex_alloc(n * vs), 0, 1 };
+  while (m.capacity < 2 * n) m.capacity *= 2;
+  m.slots = vex_alloc(m.capacity * sizeof(int64_t));
+  memset(m.slots, 0, m.capacity * sizeof(int64_t));
+  for (int64_t i = 0; i < n; i++) {
+    const char *key = (const char *)keys + i * ks, *value = (const char *)values + i * vs;
+    int64_t j = vex_map_find(m, key, ks, hash, equals);
+    if (j >= 0) { memcpy((char *)m.values + j * vs, value, vs); continue; }
+    uint64_t s = hash(key) & (uint64_t)(m.capacity - 1);
+    while (m.slots[s]) s = (s + 1) & (uint64_t)(m.capacity - 1);
+    memcpy((char *)m.keys + m.length * ks, key, ks);
+    memcpy((char *)m.values + m.length * vs, value, vs);
+    m.slots[s] = ++m.length;
+  }
+  return m;
+}
+/* A new map: the same, with key holding value, at the end when the key is new. */
+static vex_Map vex_map_with(vex_Map m, const void *key, const void *value, size_t ks, size_t vs,
+                            vex_key_hash hash, vex_key_equals equals) {
+  char *keys = vex_alloc((m.length + 1) * ks), *values = vex_alloc((m.length + 1) * vs);
+  memcpy(keys, m.keys, m.length * ks);
+  memcpy(values, m.values, m.length * vs);
+  memcpy(keys + m.length * ks, key, ks);
+  memcpy(values + m.length * vs, value, vs);
+  return vex_map_build(m.length + 1, keys, values, ks, vs, hash, equals);
+}
+/* A new map: the same, without key. */
+static vex_Map vex_map_without(vex_Map m, const void *key, size_t ks, size_t vs, vex_key_hash hash, vex_key_equals equals) {
+  int64_t j = vex_map_find(m, key, ks, hash, equals);
+  if (j < 0) return m;
+  char *keys = vex_alloc(m.length * ks), *values = vex_alloc(m.length * vs);
+  memcpy(keys, m.keys, j * ks);
+  memcpy(values, m.values, j * vs);
+  memcpy(keys + j * ks, (const char *)m.keys + (j + 1) * ks, (m.length - j - 1) * ks);
+  memcpy(values + j * vs, (const char *)m.values + (j + 1) * vs, (m.length - j - 1) * vs);
+  return vex_map_build(m.length - 1, keys, values, ks, vs, hash, equals);
+}
 static int vex_Decimal_is_less_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) < 0; }
 static int vex_Decimal_is_greater_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) > 0; }
 static int vex_Decimal_is_between(vex_Decimal a, vex_Decimal minimum, vex_Decimal maximum) {

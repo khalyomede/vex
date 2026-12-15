@@ -1,0 +1,10 @@
+platform console
+
+from vex import Decimal
+from vex import Integer
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Integer> = ["apple": Decimal(value = 1.20)]
+
+return 0

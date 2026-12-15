@@ -1,0 +1,3 @@
+map_wrong_value_type.vex:8:51
+Expected Integer, but this is Decimal.
+(does not compile)

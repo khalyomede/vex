@@ -1,0 +1,16 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Map
+from vex import String
+
+variable ages: Map<String, Integer> = [
+  "ada": 36,
+  "bob": 41,
+]
+
+return match ages.length().equals(value = 2) {
+  Boolean.True -> 0
+  Boolean.False -> 1
+}

@@ -1,0 +1,13 @@
+platform console
+
+from vex import Integer
+from vex import Map
+
+enumerable Shape {
+  Circle(radius: Integer)
+  Square
+}
+
+variable areas: Map<Shape, Integer> = [:]
+
+return 0

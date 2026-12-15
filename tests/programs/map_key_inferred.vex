@@ -1,0 +1,7 @@
+platform console
+
+from vex import Integer
+
+variable size: Integer = [1.5: 1].length()
+
+return 0

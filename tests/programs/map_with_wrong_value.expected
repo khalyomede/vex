@@ -1,0 +1,3 @@
+map_with_wrong_value.vex:8:73
+Expected Integer, but this is String.
+(does not compile)

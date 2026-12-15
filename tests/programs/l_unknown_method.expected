@@ -1,5 +1,5 @@
 l_unknown_method.vex:5:8
 A List has no function "second". It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),
 map(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),
-sum(), join(separator = <String>).
+sum(), join(separator = <String>), to_map().
 (does not compile)

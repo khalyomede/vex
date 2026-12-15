@@ -1,0 +1,91 @@
+platform console
+
+from vex import Boolean
+from vex import Decimal
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Symbol
+
+enumerable Size {
+  Small
+  Large
+}
+
+type Basket {
+  prices: Map<String, Decimal>
+}
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+  "apple": Decimal(value = 1.25),
+]
+variable more: Map<String, Decimal> = prices.with(key = "kiwi", value = Decimal(value = 0.50)).with(key = "pear", value = Decimal(value = 2.00))
+variable fewer: Map<String, Decimal> = more.without(key = "apple").without(key = "banana")
+variable empty: Map<Integer, String> = [:]
+variable apple: String = match prices.get(key = "apple") {
+  Maybe.Some(price) -> price.to_string()
+  Maybe.None -> "none"
+}
+variable banana: String = match prices.get(key = "banana") {
+  Maybe.Some(price) -> price.to_string()
+  Maybe.None -> "none"
+}
+variable keys: String = more.keys().join(separator = ", ")
+variable lines: String = fewer.entries().map(with = function (entry: Entry<String, Decimal>): String {
+  return "${entry.key} at ${entry.value}"
+}).join(separator = ", ")
+variable total: String = match more.values().sum() {
+  Result.Ok(sum) -> sum.to_string()
+  Result.Error -> "too much"
+}
+variable decimals: Map<Decimal, String> = [Decimal(value = 2.5): "two and a half"]
+variable found: Boolean = decimals.has(key = Decimal(value = 2.50))
+variable sizes: Map<Size, Integer> = [Size.Small: 1, Size.Large: 3]
+variable large: Integer = sizes.get(key = Size.Large).value_or(default = 0)
+variable flags: Map<Symbol, Boolean> = [Symbol(value = "🇫🇷"): Boolean.True]
+variable french: Boolean = flags.has(key = Symbol(value = "🇫🇷"))
+variable same: Boolean = ["pear": Decimal(value = 2.00), "kiwi": Decimal(value = 0.5)].equals(value = fewer)
+variable different: Boolean = prices.equals(value = more)
+variable basket: Basket = Basket(prices = fewer)
+variable counts: Map<Integer, Integer> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].aggregate(start = [0: 0], with = function (item: Integer, counted: Map<Integer, Integer>): Map<Integer, Integer> {
+  return counted.with(key = item, value = item)
+})
+variable names: List<String> = ["ada", "bob", "ada"]
+variable lengths: Map<String, Integer> = names.map(with = function (name: String): Entry<String, Integer> {
+  return Entry(key = name, value = name.length())
+}).to_map()
+variable built: String = lengths.entries().map(with = function (entry: Entry<String, Integer>): String {
+  return "${entry.key}=${entry.value}"
+}).join(separator = " ")
+variable size: Integer = counts.length()
+variable last: Integer = counts.get(key = 17).value_or(default = -1)
+variable nothing_left: Boolean = empty.is_empty()
+variable in_basket: Integer = basket.prices.length()
+
+variable report: List<String> = [
+  "apple: ${apple}, banana: ${banana}",
+  "keys: ${keys}",
+  "fewer: ${lines}",
+  "total: ${total}",
+  "2.50 found: ${found}, large: ${large}, french: ${french}",
+  "same: ${same}, different: ${different}",
+  "empty: ${nothing_left}",
+  "counts: ${size}, last: ${last}, basket: ${in_basket}",
+  "built: ${built}",
+]
+
+return match await report.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
+  try await Output.log(message = line)
+  return Result.Ok(done)
+}) {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

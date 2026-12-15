@@ -369,6 +369,7 @@ Vex comes with these types. Like every type, they must be imported before you us
 | [`String`](#string) | A piece of text, between double quotes. | `"Ada"` |
 | [`Symbol`](#symbol) | One character as people see it, like `é`, `😇` or `🇫🇷`. | `Symbol(value = "é")` |
 | [`List`](#list) | Several values of the same type, in order. `List<String>` holds texts. | `["rust", "go"]` |
+| [`Map`](#map) | Values found by a key. `Map<String, Decimal>` gives a price for each name. | `["apple": 2]` |
 | [`Maybe`](#maybe) | A value that may be missing. See [Absent values](#absent-values-maybe). | `Maybe.None` |
 | [`Result`](#result) | The outcome of something that can fail. See [Errors](#errors-result). | `Result.Ok(42)` |
 | `Nothing` | No value: a function that gives nothing back returns `Result<Nothing, ...>`, and succeeds with a plain `Result.Ok`. | `Result.Ok` |
@@ -1599,6 +1600,7 @@ The functions of every built-in type.
 - [String](#string)
 - [Symbol](#symbol)
 - [List](#list)
+- [Map](#map)
 - [Maybe](#maybe)
 - [Result](#result)
 
@@ -2993,6 +2995,7 @@ A list never changes: `append` gives a new list. Functions like `filter` and `ma
 - [aggregate (List)](#aggregate-list)
 - [sum (List)](#sum-list)
 - [join (List)](#join-list)
+- [to_map (List)](#to_map-list)
 - [equals (List)](#equals-list)
 
 ##### length (List)
@@ -3275,6 +3278,32 @@ variable text: String = ingredients.join(separator = ", ")
 
 [Back to List](#list)
 
+##### to_map (List)
+
+Makes a [Map](#map) from a list of entries, in one go. A key given again keeps its first place, with the last value given for it.
+
+<!-- skip -->
+```typescript
+function (list: List<Entry<K, V>>) to_map(): Map<K, V>
+```
+
+```typescript
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import String
+
+variable names: List<String> = ["Ada", "Grace"]
+
+// ["Ada": 3, "Grace": 5]
+variable lengths: Map<String, Integer> = names.map(with = function (name: String): Entry<String, Integer> {
+  return Entry(key = name, value = name.length())
+}).to_map()
+```
+
+[Back to List](#list)
+
 ##### equals (List)
 
 Gives `Boolean.True` when both lists hold the same items, in the same order.
@@ -3297,6 +3326,311 @@ variable won: Boolean = drawn.equals(value = played)
 ```
 
 [Back to List](#list)
+
+[Back to API](#api)
+
+#### Map
+
+A map gives a value for each key, like a price for each fruit. It is written between brackets, each key followed by its value:
+
+```typescript
+from vex import Decimal
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+```
+
+- **Keys** are Integer, String, Symbol, Boolean, Decimal, or an [enumerable](#enumerables) whose variants hold no values. `Decimal(value = 2.5)` and `Decimal(value = 2.50)` are the same key.
+- **Order**: the entries stay in the order they were added. A key given again keeps its first place, with the last value given for it.
+- **A map never changes**: `with` and `without` give a new map. Each copies the map, so to build a large one from your data, make a list of entries first, then the map at once with [to_map](#to_map-list).
+- **An empty map** is written `[:]`, with its type: `variable stock: Map<String, Integer> = [:]`.
+- **An entry** is a key with its value, given by [entries](#entries-map): `entry.key` and `entry.value`. It is written `Entry(key = "apple", value = 1.20)`.
+
+- [length (Map)](#length-map)
+- [is_empty (Map)](#is_empty-map)
+- [get (Map)](#get-map)
+- [has (Map)](#has-map)
+- [with (Map)](#with-map)
+- [without (Map)](#without-map)
+- [keys (Map)](#keys-map)
+- [values (Map)](#values-map)
+- [entries (Map)](#entries-map)
+- [equals (Map)](#equals-map)
+
+##### length (Map)
+
+Gives how many entries it holds.
+
+<!-- skip -->
+```typescript
+function (map: Map<K, V>) length(): Integer
+```
+
+```typescript
+from vex import Decimal
+from vex import Integer
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+
+// 2
+variable count: Integer = prices.length()
+```
+
+[Back to Map](#map)
+
+##### is_empty (Map)
+
+Gives `Boolean.True` when it holds no entry.
+
+<!-- skip -->
+```typescript
+function (map: Map<K, V>) is_empty(): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Decimal
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+
+// Boolean.False
+variable empty: Boolean = prices.is_empty()
+```
+
+[Back to Map](#map)
+
+##### get (Map)
+
+Gives the value of a key, as a [Maybe](#maybe): `Maybe.None` when the map does not have the key.
+
+<!-- skip -->
+```typescript
+function (map: Map<K, V>) get(key: K): Maybe<V>
+```
+
+```typescript
+from vex import Decimal
+from vex import Map
+from vex import Maybe
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+
+// Maybe.Some(Decimal(value = 1.20))
+variable apple: Maybe<Decimal> = prices.get(key = "apple")
+
+// Maybe.None
+variable kiwi: Maybe<Decimal> = prices.get(key = "kiwi")
+```
+
+[Back to Map](#map)
+
+##### has (Map)
+
+Gives `Boolean.True` when the map has the key.
+
+<!-- skip -->
+```typescript
+function (map: Map<K, V>) has(key: K): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Decimal
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+
+// Boolean.True
+variable sells_pears: Boolean = prices.has(key = "pear")
+```
+
+[Back to Map](#map)
+
+##### with (Map)
+
+Gives a new map where the key has this value. A new key goes at the end; a key it already has keeps its place.
+
+<!-- skip -->
+```typescript
+function (map: Map<K, V>) with(key: K, value: V): Map<K, V>
+```
+
+```typescript
+from vex import Decimal
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+
+// apple at 1.20, pear at 1.90, then kiwi at 0.50
+variable updated: Map<String, Decimal> = prices
+  .with(key = "pear", value = Decimal(value = 1.90))
+  .with(key = "kiwi", value = Decimal(value = 0.50))
+```
+
+[Back to Map](#map)
+
+##### without (Map)
+
+Gives a new map without the key. A key it does not have changes nothing.
+
+<!-- skip -->
+```typescript
+function (map: Map<K, V>) without(key: K): Map<K, V>
+```
+
+```typescript
+from vex import Decimal
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+
+// pear at 2.10
+variable no_apples: Map<String, Decimal> = prices.without(key = "apple")
+```
+
+[Back to Map](#map)
+
+##### keys (Map)
+
+Gives its keys, in order.
+
+<!-- skip -->
+```typescript
+function (map: Map<K, V>) keys(): List<K>
+```
+
+```typescript
+from vex import Decimal
+from vex import List
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+
+// ["apple", "pear"]
+variable fruits: List<String> = prices.keys()
+```
+
+[Back to Map](#map)
+
+##### values (Map)
+
+Gives its values, in the order of their keys.
+
+<!-- skip -->
+```typescript
+function (map: Map<K, V>) values(): List<V>
+```
+
+```typescript
+from vex import Decimal
+from vex import List
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+
+// [1.20, 2.10]
+variable amounts: List<Decimal> = prices.values()
+```
+
+[Back to Map](#map)
+
+##### entries (Map)
+
+Gives its entries, in order: each has a `key` and a `value`.
+
+<!-- skip -->
+```typescript
+function (map: Map<K, V>) entries(): List<Entry<K, V>>
+```
+
+```typescript
+from vex import Decimal
+from vex import Entry
+from vex import List
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+
+// ["apple at 1.20", "pear at 2.10"]
+variable lines: List<String> = prices.entries().map(with = function (entry: Entry<String, Decimal>): String {
+  return "${entry.key} at ${entry.value}"
+})
+```
+
+[Back to Map](#map)
+
+##### equals (Map)
+
+Gives `Boolean.True` when both maps have the same keys, each with an equal value. The order does not matter.
+
+<!-- skip -->
+```typescript
+function (map: Map<K, V>) equals(value: Map<K, V>): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Decimal
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10),
+]
+
+variable same: Map<String, Decimal> = [
+  "pear": Decimal(value = 2.1),
+  "apple": Decimal(value = 1.2),
+]
+
+// Boolean.True
+variable equal: Boolean = prices.equals(value = same)
+```
+
+[Back to Map](#map)
 
 [Back to API](#api)
 
@@ -3412,15 +3746,17 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Functions in fields**: `on_click: function (clicks: Integer): Result<String, ConversionError>`, called as `save.on_click(clicks = 2)`.
   - **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
   - **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left. Comments that look like todos do not compile.
+  - **`Map<K, V>`**: values found by a key, like `["apple": 1.20]`. Keys are Integer, String, Symbol, Boolean, Decimal, or an enumerable whose variants hold no values.
   - **Function parameters**: `retry(action: function (attempt: Integer): Result<...>)`, on the functions of a type and in contracts.
 - **0.3**
   - **Files, HTTP and JSON**, built on capabilities: reading and writing files, `Request.get(url =)`, `response.json<Book>()`.
   - **Your own generic types**, like a `Page<T>`.
-  - **`Map<K, V>` and `Set<T>`**: values found by a key, and values without duplicates.
+  - **`Set<T>`**: values without duplicates.
   - **`Bytes`**: raw data, for files and HTTP bodies.
   - **`Random`**: secure random numbers by default, given as a `random` capability so tests can fix them: `random.integer(minimum =, maximum =)`, `random.pick(list =)`, `random.bytes(length =)`.
 - **0.4**
   - **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `clock` capability, so tests can fix it.
+  - **Any comparable value as a Map key**, like a type of yours, perhaps through a contract.
 - **1.0**
   - **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` (replacing `vexc --todos`), and a standard project layout.
   - **A language server**, for every editor: errors as you type, the type of a value on hover, going to a definition, and completion.

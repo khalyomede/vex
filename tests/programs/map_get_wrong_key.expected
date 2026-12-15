@@ -1,0 +1,3 @@
+map_get_wrong_key.vex:8:44
+Expected String, but this is Integer.
+(does not compile)

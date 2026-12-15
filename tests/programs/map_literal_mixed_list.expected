@@ -1,0 +1,3 @@
+map_literal_mixed_list.vex:6:38
+A list holds values, and a map holds keys with their values: this one mixes both.
+(does not compile)

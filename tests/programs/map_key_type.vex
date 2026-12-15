@@ -1,0 +1,13 @@
+platform console
+
+from vex import Integer
+from vex import Map
+from vex import String
+
+type Point {
+  x: Integer
+}
+
+variable names: Map<Point, String> = [:]
+
+return 0

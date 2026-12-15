@@ -1,0 +1,8 @@
+platform console
+
+from vex import Integer
+from vex import Map
+
+variable sizes: Map<Integer, Integer> = [1, 2].to_map()
+
+return 0
