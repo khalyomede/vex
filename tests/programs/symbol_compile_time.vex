@@ -1,0 +1,28 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Result
+from vex import String
+
+type LongCodeError implement Error {}
+
+function (error: LongCodeError) message(): String {
+  return "A country code is two letters."
+}
+
+type CountryCode {
+  value: String
+}
+
+function CountryCode.new(value: String): Result<CountryCode, LongCodeError> {
+  return match value.length().equals(value = 2) {
+    Boolean.True -> Result.Ok(CountryCode { value = value })
+    Boolean.False -> Result.Error(LongCodeError())
+  }
+}
+
+variable french: CountryCode = CountryCode(value = "FR")
+variable flag: CountryCode = CountryCode(value = "🇫🇷")
+
+return 0

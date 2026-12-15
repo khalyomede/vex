@@ -1,0 +1,7 @@
+platform console
+
+from vex import Symbol
+
+variable letter: Symbol = "é"
+
+return 0

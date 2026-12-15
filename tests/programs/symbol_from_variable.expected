@@ -1,0 +1,4 @@
+symbol_from_variable.vex:7:42
+Symbol(value = ...) takes a text written in the code, like Symbol(value = "é").
+To cut a text into symbols, write: text.to_symbols()
+(does not compile)

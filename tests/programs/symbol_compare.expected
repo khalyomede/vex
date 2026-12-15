@@ -1,0 +1,4 @@
+symbol_compare.vex:6:27
+A Symbol has no function "is_less_than". It has: equals(value = <Symbol>), to_string(), codes().
+To add one, write in Symbol.vex: function (symbol: Symbol) is_less_than(...): Type { ... }
+(does not compile)

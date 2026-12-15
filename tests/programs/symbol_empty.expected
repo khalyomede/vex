@@ -1,0 +1,3 @@
+symbol_empty.vex:5:43
+Symbol(value = "") holds no character. A symbol is one character, like Symbol(value = "é").
+(does not compile)

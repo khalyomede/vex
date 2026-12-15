@@ -1,0 +1,5 @@
+platform console
+
+variable letter: Symbol = Symbol(value = "é")
+
+return 0

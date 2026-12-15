@@ -1,0 +1,4 @@
+symbol_not_imported.vex:3:18
+Symbol is a built-in, and a file imports every built-in it names.
+Import it: from vex import Symbol
+(does not compile)

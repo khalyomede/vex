@@ -1,0 +1,21 @@
+platform console
+
+from vex import Assert
+from vex import Error
+from vex import List
+from vex import Nothing
+from vex import Result
+from vex import Symbol
+from vex import Test
+
+variable tests: List<Test> = [
+  Test(name = "the second symbol is the flag", run = function (): Result<Nothing, Error> {
+    variable symbols: List<Symbol> = "😇🇫🇷".to_symbols()
+    return Assert.equal(actual = symbols, expected = [Symbol(value = "😇"), Symbol(value = "🇫🇷")])
+  }),
+  Test(name = "a wrong flag", run = function (): Result<Nothing, Error> {
+    return Assert.equal(actual = Symbol(value = "🇧🇪"), expected = Symbol(value = "🇫🇷"))
+  }),
+]
+
+return await Test.run(tests = tests)

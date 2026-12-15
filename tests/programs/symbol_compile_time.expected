@@ -1,0 +1,4 @@
+symbol_compile_time.vex:26:30
+CountryCode(...) always fails with these values, with LongCodeError:
+A country code is two letters.
+(does not compile)

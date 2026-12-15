@@ -1,0 +1,4 @@
+symbol_two_characters.vex:5:41
+Symbol(value = ...) takes one character, but "🇫🇷🇧🇪" holds 2: 🇫🇷, 🇧🇪.
+To cut a text into symbols, write: "🇫🇷🇧🇪".to_symbols()
+(does not compile)

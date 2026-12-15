@@ -1,0 +1,4 @@
+✓ the second symbol is the flag
+✗ a wrong flag: Expected Symbol(value = "🇫🇷"), but got Symbol(value = "🇧🇪").
+1 passed, 1 failed
+exit 1

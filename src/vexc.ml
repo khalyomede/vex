@@ -38,7 +38,8 @@
      }
 
    Types: Integer (i64), Float (finite f64), Decimal (exact: 64-bit digits and a scale,
-   rounded only as Rounding says), String, Boolean, Nothing, Result<T, E>,
+   rounded only as Rounding says), String (counted in symbols), Symbol (one character as people
+   see it, by Unicode's grapheme clusters), Boolean, Nothing, Result<T, E>,
    declared types with validated constructors (Longitude.new) and other functions on the
    type itself (Receipt.from_text, called on the type's name), error types and unions of them, and
    List<T>, with [ ... ] literals and functions given to map, filter and aggregate.
@@ -111,6 +112,7 @@ and ty =
   | T_integer
   | T_float
   | T_decimal  (* an exact number: 64-bit digits and a scale, Decimal(value = 2.50) *)
+  | T_symbol  (* one character as people see it, held as its UTF-8 text: Symbol(value = "🇫🇷") *)
   | T_string
   | T_boolean
   | T_nothing
@@ -259,6 +261,7 @@ and desc =
   | Int of int64
   | Float of float * string  (* the value, and the digits as written: Decimal(value = 2.50) reads them *)
   | Decimal_lit of int64 * int  (* added by the checker for Decimal(value = 2.50): digits 250, scale 2 *)
+  | Symbol_lit of string  (* added by the checker for Symbol(value = "é"): its UTF-8 text *)
   | Text of text_part list
   | Var of string
   | Call of string * arg list  (* a function, or a type's constructor: Longitude(value = 2.35) *)
@@ -938,6 +941,7 @@ let rec show_ty = function
   | T_integer -> "Integer"
   | T_float -> "Float"
   | T_decimal -> "Decimal"
+  | T_symbol -> "Symbol"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -991,7 +995,7 @@ let builtin_messages =
     ("OverflowError", "The result is too large for its type.");
     ("DivisionByZeroError", "A number was divided by zero.");
     ("AssertionError", "An assertion failed.");
-    ("ConversionError", "The text is not a number, or the number does not fit.");
+    ("ConversionError", "The value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
     ("DestinationUnavailableError", "The output has no destination.");
@@ -1015,11 +1019,11 @@ let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]) ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Integer"; "Float"; "Decimal"; "Rounding"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1121,13 +1125,13 @@ let methods =
     (T_float, "is_greater_than", [ ("value", T_float) ], T_boolean);
     (T_float, "is_between", [ ("minimum", T_float); ("maximum", T_float) ], T_boolean);
     (T_string, "equals", [ ("value", T_string) ], T_boolean);
-    (* A String counts characters, not bytes: "été" has a length of 3. *)
+    (* A String counts symbols, characters as people see them: "été🇫🇷" has a length of 4. *)
     (T_string, "length", [], T_integer);
     (T_string, "is_empty", [], T_boolean);
     (T_string, "contains", [ ("value", T_string) ], T_boolean);
     (T_string, "starts_with", [ ("value", T_string) ], T_boolean);
     (T_string, "ends_with", [ ("value", T_string) ], T_boolean);
-    (* "a,b".split(separator = ",") is ["a", "b"]; an empty separator gives each character. *)
+    (* "a,b".split(separator = ",") is ["a", "b"]; an empty separator gives each symbol. *)
     (T_string, "split", [ ("separator", T_string) ], T_list T_string);
     (T_boolean, "equals", [ ("value", T_boolean) ], T_boolean);
     (* Conversions say in their type when they can fail. Text is read like a Vex literal:
@@ -1176,6 +1180,12 @@ let methods =
       "to_decimal",
       [ ("scale", T_integer); ("rounding", T_enum "Rounding") ],
       T_result (T_decimal, T_error "OverflowError") );
+    (* A Symbol is one character as people see it: 😇 and 🇫🇷 are one symbol each. *)
+    (T_string, "to_symbols", [], T_list T_symbol);
+    (T_symbol, "equals", [ ("value", T_symbol) ], T_boolean);
+    (T_symbol, "to_string", [], T_string);
+    (* Its Unicode code points: 🇫🇷 is [127467, 127479]. *)
+    (T_symbol, "codes", [], T_list T_integer);
   ]
 
 (* How Decimal.divide and round round, from the most common for money. *)
@@ -1206,10 +1216,301 @@ let decimal_of_text (s : string) : (int64 * int, string) result =
             "This number has too many digits for a Decimal: without the dot, its digits must fit in 64 bits,\n\
              from -9223372036854775808 to 9223372036854775807."
 
+(* ---------- Symbols ----------
+
+   A symbol is one character as people see it: "é", "😇" or "🇫🇷", even when it is made of
+   several Unicode code points. Texts are cut into symbols by Unicode's extended grapheme
+   clusters (UAX #29). The C runtime's vex_symbol_end follows the same steps. *)
+
+(* Unicode 16.0.0, from tools/graphemes.py: 1481 ranges of "start length value". *)
+let grapheme_table =
+  "0 9 3 a 0 2 b 1 3 d 0 1 e 11 3 7f 20 3 a9 0 10 ad 0 3 ae 0 10 300 6f 64 483 6 64 591 2c 64 \
+   5bf 0 64 5c1 1 64 5c4 1 64 5c7 0 64 600 5 7 610 a 64 61c 0 3 64b 14 64 670 0 64 6d6 6 64 6dd 0 7 \
+   6df 5 64 6e7 1 64 6ea 3 64 70f 0 7 711 0 64 730 1a 64 7a6 a 64 7eb 8 64 7fd 0 64 816 3 64 \
+   81b 8 64 825 2 64 829 4 64 859 2 64 890 1 7 897 8 64 8ca 17 64 8e2 0 7 8e3 1f 64 903 0 8 \
+   915 24 40 93a 0 64 93b 0 8 93c 0 64 93e 2 8 941 7 64 949 3 8 94d 0 24 94e 1 8 951 6 64 958 7 40 \
+   962 1 64 978 7 40 981 0 64 982 1 8 995 13 40 9aa 6 40 9b2 0 40 9b6 3 40 9bc 0 64 9be 0 64 9bf 1 8 \
+   9c1 3 64 9c7 1 8 9cb 1 8 9cd 0 24 9d7 0 64 9dc 1 40 9df 0 40 9e2 1 64 9f0 1 40 9fe 0 64 a01 1 64 \
+   a03 0 8 a3c 0 64 a3e 2 8 a41 1 64 a47 1 64 a4b 2 64 a51 0 64 a70 1 64 a75 0 64 a81 1 64 a83 0 8 \
+   a95 13 40 aaa 6 40 ab2 1 40 ab5 4 40 abc 0 64 abe 2 8 ac1 4 64 ac7 1 64 ac9 0 8 acb 1 8 acd 0 24 \
+   ae2 1 64 af9 0 40 afa 5 64 b01 0 64 b02 1 8 b15 13 40 b2a 6 40 b32 1 40 b35 4 40 b3c 0 64 \
+   b3e 1 64 b40 0 8 b41 3 64 b47 1 8 b4b 1 8 b4d 0 24 b55 2 64 b5c 1 40 b5f 0 40 b62 1 64 b71 0 40 \
+   b82 0 64 bbe 0 64 bbf 0 8 bc0 0 64 bc1 1 8 bc6 2 8 bca 2 8 bcd 0 64 bd7 0 64 c00 0 64 c01 2 8 \
+   c04 0 64 c15 13 40 c2a f 40 c3c 0 64 c3e 2 64 c41 3 8 c46 2 64 c4a 2 64 c4d 0 24 c55 1 64 \
+   c58 2 40 c62 1 64 c81 0 64 c82 1 8 cbc 0 64 cbe 0 8 cbf 1 64 cc1 0 8 cc2 0 64 cc3 1 8 cc6 2 64 \
+   cca 3 64 cd5 1 64 ce2 1 64 cf3 0 8 d00 1 64 d02 1 8 d15 25 40 d3b 1 64 d3e 0 64 d3f 1 8 d41 3 64 \
+   d46 2 8 d4a 2 8 d4d 0 24 d4e 0 7 d57 0 64 d62 1 64 d81 0 64 d82 1 8 dca 0 64 dcf 0 64 dd0 1 8 \
+   dd2 2 64 dd6 0 64 dd8 6 8 ddf 0 64 df2 1 8 e31 0 64 e33 0 8 e34 6 64 e47 7 64 eb1 0 64 eb3 0 8 \
+   eb4 8 64 ec8 6 64 f18 1 64 f35 0 64 f37 0 64 f39 0 64 f3e 1 8 f71 d 64 f7f 0 8 f80 4 64 f86 1 64 \
+   f8d a 64 f99 23 64 fc6 0 64 102d 3 64 1031 0 8 1032 5 64 1039 1 64 103b 1 8 103d 1 64 1056 1 8 \
+   1058 1 64 105e 2 64 1071 3 64 1082 0 64 1084 0 8 1085 1 64 108d 0 64 109d 0 64 1100 5f 9 \
+   1160 47 a 11a8 57 b 135d 2 64 1712 3 64 1732 2 64 1752 1 64 1772 1 64 17b4 1 64 17b6 0 8 \
+   17b7 6 64 17be 7 8 17c6 0 64 17c7 1 8 17c9 a 64 17dd 0 64 180b 2 64 180e 0 3 180f 0 64 1885 1 64 \
+   18a9 0 64 1920 2 64 1923 3 8 1927 1 64 1929 2 8 1930 1 8 1932 0 64 1933 5 8 1939 2 64 1a17 1 64 \
+   1a19 1 8 1a1b 0 64 1a55 0 8 1a56 0 64 1a57 0 8 1a58 6 64 1a60 0 64 1a62 0 64 1a65 7 64 1a6d 5 8 \
+   1a73 9 64 1a7f 0 64 1ab0 1e 64 1b00 3 64 1b04 0 8 1b34 9 64 1b3e 3 8 1b42 2 64 1b6b 8 64 \
+   1b80 1 64 1b82 0 8 1ba1 0 8 1ba2 3 64 1ba6 1 8 1ba8 5 64 1be6 0 64 1be7 0 8 1be8 1 64 1bea 2 8 \
+   1bed 0 64 1bee 0 8 1bef 4 64 1c24 7 8 1c2c 7 64 1c34 1 8 1c36 1 64 1cd0 2 64 1cd4 c 64 1ce1 0 8 \
+   1ce2 6 64 1ced 0 64 1cf4 0 64 1cf7 0 8 1cf8 1 64 1dc0 3f 64 200b 0 3 200c 0 4 200d 0 65 200e 1 3 \
+   2028 6 3 203c 0 10 2049 0 10 2060 f 3 20d0 20 64 2122 0 10 2139 0 10 2194 5 10 21a9 1 10 \
+   231a 1 10 2328 0 10 2388 0 10 23cf 0 10 23e9 a 10 23f8 2 10 24c2 0 10 25aa 1 10 25b6 0 10 \
+   25c0 0 10 25fb 3 10 2600 5 10 2607 b 10 2614 71 10 2690 75 10 2708 a 10 2714 0 10 2716 0 10 \
+   271d 0 10 2721 0 10 2728 0 10 2733 1 10 2744 0 10 2747 0 10 274c 0 10 274e 0 10 2753 2 10 \
+   2757 0 10 2763 4 10 2795 2 10 27a1 0 10 27b0 0 10 27bf 0 10 2934 1 10 2b05 2 10 2b1b 1 10 \
+   2b50 0 10 2b55 0 10 2cef 2 64 2d7f 0 64 2de0 1f 64 302a 5 64 3030 0 10 303d 0 10 3099 1 64 \
+   3297 0 10 3299 0 10 a66f 3 64 a674 9 64 a69e 1 64 a6f0 1 64 a802 0 64 a806 0 64 a80b 0 64 \
+   a823 1 8 a825 1 64 a827 0 8 a82c 0 64 a880 1 8 a8b4 f 8 a8c4 1 64 a8e0 11 64 a8ff 0 64 a926 7 64 \
+   a947 a 64 a952 0 8 a953 0 64 a960 1c 9 a980 2 64 a983 0 8 a9b3 0 64 a9b4 1 8 a9b6 3 64 a9ba 1 8 \
+   a9bc 1 64 a9be 1 8 a9c0 0 64 a9e5 0 64 aa29 5 64 aa2f 1 8 aa31 1 64 aa33 1 8 aa35 1 64 aa43 0 64 \
+   aa4c 0 64 aa4d 0 8 aa7c 0 64 aab0 0 64 aab2 2 64 aab7 1 64 aabe 1 64 aac1 0 64 aaeb 0 8 aaec 1 64 \
+   aaee 1 8 aaf5 0 8 aaf6 0 64 abe3 1 8 abe5 0 64 abe6 1 8 abe8 0 64 abe9 1 8 abec 0 8 abed 0 64 \
+   ac00 0 c ac01 1a d ac1c 0 c ac1d 1a d ac38 0 c ac39 1a d ac54 0 c ac55 1a d ac70 0 c ac71 1a d \
+   ac8c 0 c ac8d 1a d aca8 0 c aca9 1a d acc4 0 c acc5 1a d ace0 0 c ace1 1a d acfc 0 c acfd 1a d \
+   ad18 0 c ad19 1a d ad34 0 c ad35 1a d ad50 0 c ad51 1a d ad6c 0 c ad6d 1a d ad88 0 c ad89 1a d \
+   ada4 0 c ada5 1a d adc0 0 c adc1 1a d addc 0 c addd 1a d adf8 0 c adf9 1a d ae14 0 c ae15 1a d \
+   ae30 0 c ae31 1a d ae4c 0 c ae4d 1a d ae68 0 c ae69 1a d ae84 0 c ae85 1a d aea0 0 c aea1 1a d \
+   aebc 0 c aebd 1a d aed8 0 c aed9 1a d aef4 0 c aef5 1a d af10 0 c af11 1a d af2c 0 c af2d 1a d \
+   af48 0 c af49 1a d af64 0 c af65 1a d af80 0 c af81 1a d af9c 0 c af9d 1a d afb8 0 c afb9 1a d \
+   afd4 0 c afd5 1a d aff0 0 c aff1 1a d b00c 0 c b00d 1a d b028 0 c b029 1a d b044 0 c b045 1a d \
+   b060 0 c b061 1a d b07c 0 c b07d 1a d b098 0 c b099 1a d b0b4 0 c b0b5 1a d b0d0 0 c b0d1 1a d \
+   b0ec 0 c b0ed 1a d b108 0 c b109 1a d b124 0 c b125 1a d b140 0 c b141 1a d b15c 0 c b15d 1a d \
+   b178 0 c b179 1a d b194 0 c b195 1a d b1b0 0 c b1b1 1a d b1cc 0 c b1cd 1a d b1e8 0 c b1e9 1a d \
+   b204 0 c b205 1a d b220 0 c b221 1a d b23c 0 c b23d 1a d b258 0 c b259 1a d b274 0 c b275 1a d \
+   b290 0 c b291 1a d b2ac 0 c b2ad 1a d b2c8 0 c b2c9 1a d b2e4 0 c b2e5 1a d b300 0 c b301 1a d \
+   b31c 0 c b31d 1a d b338 0 c b339 1a d b354 0 c b355 1a d b370 0 c b371 1a d b38c 0 c b38d 1a d \
+   b3a8 0 c b3a9 1a d b3c4 0 c b3c5 1a d b3e0 0 c b3e1 1a d b3fc 0 c b3fd 1a d b418 0 c b419 1a d \
+   b434 0 c b435 1a d b450 0 c b451 1a d b46c 0 c b46d 1a d b488 0 c b489 1a d b4a4 0 c b4a5 1a d \
+   b4c0 0 c b4c1 1a d b4dc 0 c b4dd 1a d b4f8 0 c b4f9 1a d b514 0 c b515 1a d b530 0 c b531 1a d \
+   b54c 0 c b54d 1a d b568 0 c b569 1a d b584 0 c b585 1a d b5a0 0 c b5a1 1a d b5bc 0 c b5bd 1a d \
+   b5d8 0 c b5d9 1a d b5f4 0 c b5f5 1a d b610 0 c b611 1a d b62c 0 c b62d 1a d b648 0 c b649 1a d \
+   b664 0 c b665 1a d b680 0 c b681 1a d b69c 0 c b69d 1a d b6b8 0 c b6b9 1a d b6d4 0 c b6d5 1a d \
+   b6f0 0 c b6f1 1a d b70c 0 c b70d 1a d b728 0 c b729 1a d b744 0 c b745 1a d b760 0 c b761 1a d \
+   b77c 0 c b77d 1a d b798 0 c b799 1a d b7b4 0 c b7b5 1a d b7d0 0 c b7d1 1a d b7ec 0 c b7ed 1a d \
+   b808 0 c b809 1a d b824 0 c b825 1a d b840 0 c b841 1a d b85c 0 c b85d 1a d b878 0 c b879 1a d \
+   b894 0 c b895 1a d b8b0 0 c b8b1 1a d b8cc 0 c b8cd 1a d b8e8 0 c b8e9 1a d b904 0 c b905 1a d \
+   b920 0 c b921 1a d b93c 0 c b93d 1a d b958 0 c b959 1a d b974 0 c b975 1a d b990 0 c b991 1a d \
+   b9ac 0 c b9ad 1a d b9c8 0 c b9c9 1a d b9e4 0 c b9e5 1a d ba00 0 c ba01 1a d ba1c 0 c ba1d 1a d \
+   ba38 0 c ba39 1a d ba54 0 c ba55 1a d ba70 0 c ba71 1a d ba8c 0 c ba8d 1a d baa8 0 c baa9 1a d \
+   bac4 0 c bac5 1a d bae0 0 c bae1 1a d bafc 0 c bafd 1a d bb18 0 c bb19 1a d bb34 0 c bb35 1a d \
+   bb50 0 c bb51 1a d bb6c 0 c bb6d 1a d bb88 0 c bb89 1a d bba4 0 c bba5 1a d bbc0 0 c bbc1 1a d \
+   bbdc 0 c bbdd 1a d bbf8 0 c bbf9 1a d bc14 0 c bc15 1a d bc30 0 c bc31 1a d bc4c 0 c bc4d 1a d \
+   bc68 0 c bc69 1a d bc84 0 c bc85 1a d bca0 0 c bca1 1a d bcbc 0 c bcbd 1a d bcd8 0 c bcd9 1a d \
+   bcf4 0 c bcf5 1a d bd10 0 c bd11 1a d bd2c 0 c bd2d 1a d bd48 0 c bd49 1a d bd64 0 c bd65 1a d \
+   bd80 0 c bd81 1a d bd9c 0 c bd9d 1a d bdb8 0 c bdb9 1a d bdd4 0 c bdd5 1a d bdf0 0 c bdf1 1a d \
+   be0c 0 c be0d 1a d be28 0 c be29 1a d be44 0 c be45 1a d be60 0 c be61 1a d be7c 0 c be7d 1a d \
+   be98 0 c be99 1a d beb4 0 c beb5 1a d bed0 0 c bed1 1a d beec 0 c beed 1a d bf08 0 c bf09 1a d \
+   bf24 0 c bf25 1a d bf40 0 c bf41 1a d bf5c 0 c bf5d 1a d bf78 0 c bf79 1a d bf94 0 c bf95 1a d \
+   bfb0 0 c bfb1 1a d bfcc 0 c bfcd 1a d bfe8 0 c bfe9 1a d c004 0 c c005 1a d c020 0 c c021 1a d \
+   c03c 0 c c03d 1a d c058 0 c c059 1a d c074 0 c c075 1a d c090 0 c c091 1a d c0ac 0 c c0ad 1a d \
+   c0c8 0 c c0c9 1a d c0e4 0 c c0e5 1a d c100 0 c c101 1a d c11c 0 c c11d 1a d c138 0 c c139 1a d \
+   c154 0 c c155 1a d c170 0 c c171 1a d c18c 0 c c18d 1a d c1a8 0 c c1a9 1a d c1c4 0 c c1c5 1a d \
+   c1e0 0 c c1e1 1a d c1fc 0 c c1fd 1a d c218 0 c c219 1a d c234 0 c c235 1a d c250 0 c c251 1a d \
+   c26c 0 c c26d 1a d c288 0 c c289 1a d c2a4 0 c c2a5 1a d c2c0 0 c c2c1 1a d c2dc 0 c c2dd 1a d \
+   c2f8 0 c c2f9 1a d c314 0 c c315 1a d c330 0 c c331 1a d c34c 0 c c34d 1a d c368 0 c c369 1a d \
+   c384 0 c c385 1a d c3a0 0 c c3a1 1a d c3bc 0 c c3bd 1a d c3d8 0 c c3d9 1a d c3f4 0 c c3f5 1a d \
+   c410 0 c c411 1a d c42c 0 c c42d 1a d c448 0 c c449 1a d c464 0 c c465 1a d c480 0 c c481 1a d \
+   c49c 0 c c49d 1a d c4b8 0 c c4b9 1a d c4d4 0 c c4d5 1a d c4f0 0 c c4f1 1a d c50c 0 c c50d 1a d \
+   c528 0 c c529 1a d c544 0 c c545 1a d c560 0 c c561 1a d c57c 0 c c57d 1a d c598 0 c c599 1a d \
+   c5b4 0 c c5b5 1a d c5d0 0 c c5d1 1a d c5ec 0 c c5ed 1a d c608 0 c c609 1a d c624 0 c c625 1a d \
+   c640 0 c c641 1a d c65c 0 c c65d 1a d c678 0 c c679 1a d c694 0 c c695 1a d c6b0 0 c c6b1 1a d \
+   c6cc 0 c c6cd 1a d c6e8 0 c c6e9 1a d c704 0 c c705 1a d c720 0 c c721 1a d c73c 0 c c73d 1a d \
+   c758 0 c c759 1a d c774 0 c c775 1a d c790 0 c c791 1a d c7ac 0 c c7ad 1a d c7c8 0 c c7c9 1a d \
+   c7e4 0 c c7e5 1a d c800 0 c c801 1a d c81c 0 c c81d 1a d c838 0 c c839 1a d c854 0 c c855 1a d \
+   c870 0 c c871 1a d c88c 0 c c88d 1a d c8a8 0 c c8a9 1a d c8c4 0 c c8c5 1a d c8e0 0 c c8e1 1a d \
+   c8fc 0 c c8fd 1a d c918 0 c c919 1a d c934 0 c c935 1a d c950 0 c c951 1a d c96c 0 c c96d 1a d \
+   c988 0 c c989 1a d c9a4 0 c c9a5 1a d c9c0 0 c c9c1 1a d c9dc 0 c c9dd 1a d c9f8 0 c c9f9 1a d \
+   ca14 0 c ca15 1a d ca30 0 c ca31 1a d ca4c 0 c ca4d 1a d ca68 0 c ca69 1a d ca84 0 c ca85 1a d \
+   caa0 0 c caa1 1a d cabc 0 c cabd 1a d cad8 0 c cad9 1a d caf4 0 c caf5 1a d cb10 0 c cb11 1a d \
+   cb2c 0 c cb2d 1a d cb48 0 c cb49 1a d cb64 0 c cb65 1a d cb80 0 c cb81 1a d cb9c 0 c cb9d 1a d \
+   cbb8 0 c cbb9 1a d cbd4 0 c cbd5 1a d cbf0 0 c cbf1 1a d cc0c 0 c cc0d 1a d cc28 0 c cc29 1a d \
+   cc44 0 c cc45 1a d cc60 0 c cc61 1a d cc7c 0 c cc7d 1a d cc98 0 c cc99 1a d ccb4 0 c ccb5 1a d \
+   ccd0 0 c ccd1 1a d ccec 0 c cced 1a d cd08 0 c cd09 1a d cd24 0 c cd25 1a d cd40 0 c cd41 1a d \
+   cd5c 0 c cd5d 1a d cd78 0 c cd79 1a d cd94 0 c cd95 1a d cdb0 0 c cdb1 1a d cdcc 0 c cdcd 1a d \
+   cde8 0 c cde9 1a d ce04 0 c ce05 1a d ce20 0 c ce21 1a d ce3c 0 c ce3d 1a d ce58 0 c ce59 1a d \
+   ce74 0 c ce75 1a d ce90 0 c ce91 1a d ceac 0 c cead 1a d cec8 0 c cec9 1a d cee4 0 c cee5 1a d \
+   cf00 0 c cf01 1a d cf1c 0 c cf1d 1a d cf38 0 c cf39 1a d cf54 0 c cf55 1a d cf70 0 c cf71 1a d \
+   cf8c 0 c cf8d 1a d cfa8 0 c cfa9 1a d cfc4 0 c cfc5 1a d cfe0 0 c cfe1 1a d cffc 0 c cffd 1a d \
+   d018 0 c d019 1a d d034 0 c d035 1a d d050 0 c d051 1a d d06c 0 c d06d 1a d d088 0 c d089 1a d \
+   d0a4 0 c d0a5 1a d d0c0 0 c d0c1 1a d d0dc 0 c d0dd 1a d d0f8 0 c d0f9 1a d d114 0 c d115 1a d \
+   d130 0 c d131 1a d d14c 0 c d14d 1a d d168 0 c d169 1a d d184 0 c d185 1a d d1a0 0 c d1a1 1a d \
+   d1bc 0 c d1bd 1a d d1d8 0 c d1d9 1a d d1f4 0 c d1f5 1a d d210 0 c d211 1a d d22c 0 c d22d 1a d \
+   d248 0 c d249 1a d d264 0 c d265 1a d d280 0 c d281 1a d d29c 0 c d29d 1a d d2b8 0 c d2b9 1a d \
+   d2d4 0 c d2d5 1a d d2f0 0 c d2f1 1a d d30c 0 c d30d 1a d d328 0 c d329 1a d d344 0 c d345 1a d \
+   d360 0 c d361 1a d d37c 0 c d37d 1a d d398 0 c d399 1a d d3b4 0 c d3b5 1a d d3d0 0 c d3d1 1a d \
+   d3ec 0 c d3ed 1a d d408 0 c d409 1a d d424 0 c d425 1a d d440 0 c d441 1a d d45c 0 c d45d 1a d \
+   d478 0 c d479 1a d d494 0 c d495 1a d d4b0 0 c d4b1 1a d d4cc 0 c d4cd 1a d d4e8 0 c d4e9 1a d \
+   d504 0 c d505 1a d d520 0 c d521 1a d d53c 0 c d53d 1a d d558 0 c d559 1a d d574 0 c d575 1a d \
+   d590 0 c d591 1a d d5ac 0 c d5ad 1a d d5c8 0 c d5c9 1a d d5e4 0 c d5e5 1a d d600 0 c d601 1a d \
+   d61c 0 c d61d 1a d d638 0 c d639 1a d d654 0 c d655 1a d d670 0 c d671 1a d d68c 0 c d68d 1a d \
+   d6a8 0 c d6a9 1a d d6c4 0 c d6c5 1a d d6e0 0 c d6e1 1a d d6fc 0 c d6fd 1a d d718 0 c d719 1a d \
+   d734 0 c d735 1a d d750 0 c d751 1a d d76c 0 c d76d 1a d d788 0 c d789 1a d d7b0 16 a d7cb 30 b \
+   fb1e 0 64 fe00 f 64 fe20 f 64 feff 0 3 ff9e 1 64 fff0 b 3 101fd 0 64 102e0 0 64 10376 4 64 \
+   10a01 2 64 10a05 1 64 10a0c 3 64 10a38 2 64 10a3f 0 64 10ae5 1 64 10d24 3 64 10d69 4 64 \
+   10eab 1 64 10efc 3 64 10f46 a 64 10f82 3 64 11000 0 8 11001 0 64 11002 0 8 11038 e 64 11070 0 64 \
+   11073 1 64 1107f 2 64 11082 0 8 110b0 2 8 110b3 3 64 110b7 1 8 110b9 1 64 110bd 0 7 110c2 0 64 \
+   110cd 0 7 11100 2 64 11127 4 64 1112c 0 8 1112d 7 64 11145 1 8 11173 0 64 11180 1 64 11182 0 8 \
+   111b3 2 8 111b6 8 64 111bf 0 8 111c0 0 64 111c2 1 7 111c9 3 64 111ce 0 8 111cf 0 64 1122c 2 8 \
+   1122f 2 64 11232 1 8 11234 3 64 1123e 0 64 11241 0 64 112df 0 64 112e0 2 8 112e3 7 64 11300 1 64 \
+   11302 1 8 1133b 1 64 1133e 0 64 1133f 0 8 11340 0 64 11341 3 8 11347 1 8 1134b 1 8 1134d 0 64 \
+   11357 0 64 11362 1 8 11366 6 64 11370 4 64 113b8 0 64 113b9 1 8 113bb 5 64 113c2 0 64 113c5 0 64 \
+   113c7 2 64 113ca 0 8 113cc 1 8 113ce 2 64 113d1 0 7 113d2 0 64 113e1 1 64 11435 2 8 11438 7 64 \
+   11440 1 8 11442 2 64 11445 0 8 11446 0 64 1145e 0 64 114b0 0 64 114b1 1 8 114b3 5 64 114b9 0 8 \
+   114ba 0 64 114bb 1 8 114bd 0 64 114be 0 8 114bf 1 64 114c1 0 8 114c2 1 64 115af 0 64 115b0 1 8 \
+   115b2 3 64 115b8 3 8 115bc 1 64 115be 0 8 115bf 1 64 115dc 1 64 11630 2 8 11633 7 64 1163b 1 8 \
+   1163d 0 64 1163e 0 8 1163f 1 64 116ab 0 64 116ac 0 8 116ad 0 64 116ae 1 8 116b0 7 64 1171d 0 64 \
+   1171e 0 8 1171f 0 64 11722 3 64 11726 0 8 11727 4 64 1182c 2 8 1182f 8 64 11838 0 8 11839 1 64 \
+   11930 0 64 11931 4 8 11937 1 8 1193b 3 64 1193f 0 7 11940 0 8 11941 0 7 11942 0 8 11943 0 64 \
+   119d1 2 8 119d4 3 64 119da 1 64 119dc 3 8 119e0 0 64 119e4 0 8 11a01 9 64 11a33 5 64 11a39 0 8 \
+   11a3a 0 7 11a3b 3 64 11a47 0 64 11a51 5 64 11a57 1 8 11a59 2 64 11a84 5 7 11a8a c 64 11a97 0 8 \
+   11a98 1 64 11c2f 0 8 11c30 6 64 11c38 5 64 11c3e 0 8 11c3f 0 64 11c92 15 64 11ca9 0 8 11caa 6 64 \
+   11cb1 0 8 11cb2 1 64 11cb4 0 8 11cb5 1 64 11d31 5 64 11d3a 0 64 11d3c 1 64 11d3f 6 64 11d46 0 7 \
+   11d47 0 64 11d8a 4 8 11d90 1 64 11d93 1 8 11d95 0 64 11d96 0 8 11d97 0 64 11ef3 1 64 11ef5 1 8 \
+   11f00 1 64 11f02 0 7 11f03 0 8 11f34 1 8 11f36 4 64 11f3e 1 8 11f40 2 64 11f5a 0 64 13430 f 3 \
+   13440 0 64 13447 e 64 1611e b 64 1612a 2 8 1612d 2 64 16af0 4 64 16b30 6 64 16d63 0 a 16d67 3 a \
+   16f4f 0 64 16f51 36 8 16f8f 3 64 16fe4 0 64 16ff0 1 64 1bc9d 1 64 1bca0 3 3 1cf00 2d 64 \
+   1cf30 16 64 1d165 4 64 1d16d 5 64 1d173 7 3 1d17b 7 64 1d185 6 64 1d1aa 3 64 1d242 2 64 \
+   1da00 36 64 1da3b 31 64 1da75 0 64 1da84 0 64 1da9b 4 64 1daa1 e 64 1e000 6 64 1e008 10 64 \
+   1e01b 6 64 1e023 1 64 1e026 4 64 1e08f 0 64 1e130 6 64 1e2ae 0 64 1e2ec 3 64 1e4ec 3 64 \
+   1e5ee 1 64 1e8d0 6 64 1e944 6 64 1f000 ff 10 1f10d 2 10 1f12f 0 10 1f16c 5 10 1f17e 1 10 \
+   1f18e 0 10 1f191 9 10 1f1ad 38 10 1f1e6 19 6 1f201 e 10 1f21a 0 10 1f22f 0 10 1f232 8 10 \
+   1f23c 3 10 1f249 1b1 10 1f3fb 4 64 1f400 13d 10 1f546 109 10 1f680 7f 10 1f774 b 10 1f7d5 2a 10 \
+   1f80c 3 10 1f848 7 10 1f85a 5 10 1f888 7 10 1f8ae 51 10 1f90c 2e 10 1f93c 9 10 1f947 1b8 10 \
+   1fc00 3fd 10 e0000 1f 3 e0020 5f 64 e0080 7f 3 e0100 ef 64 e01f0 e0f 3"
+
+(* The table, read once: start, end and value of each range, in order. *)
+let grapheme_ranges =
+  lazy
+    (let parts = Array.of_list (List.filter (fun s -> s <> "") (String.split_on_char ' ' grapheme_table)) in
+     Array.init
+       (Array.length parts / 3)
+       (fun i ->
+         let hex k = int_of_string ("0x" ^ parts.((3 * i) + k)) in
+         (hex 0, hex 0 + hex 1, hex 2)))
+
+let grapheme_value c =
+  let table = Lazy.force grapheme_ranges in
+  let rec find lo hi =
+    if lo > hi then 0
+    else
+      let mid = (lo + hi) / 2 in
+      let a, b, v = table.(mid) in
+      if c < a then find lo (mid - 1) else if c > b then find (mid + 1) hi else v
+  in
+  find 0 (Array.length table - 1)
+
+(* The code point starting at byte i, and where the next one starts. A byte that does
+   not start a valid UTF-8 sequence counts as one code point. *)
+let utf8_decode s i =
+  let n = String.length s in
+  let b = Char.code s.[i] in
+  let cont k = i + k < n && Char.code s.[i + k] land 0xC0 = 0x80 in
+  let low k = Char.code s.[i + k] land 0x3F in
+  if b < 0x80 then (b, i + 1)
+  else if b land 0xE0 = 0xC0 && cont 1 then (((b land 0x1F) lsl 6) lor low 1, i + 2)
+  else if b land 0xF0 = 0xE0 && cont 1 && cont 2 then (((b land 0x0F) lsl 12) lor (low 1 lsl 6) lor low 2, i + 3)
+  else if b land 0xF8 = 0xF0 && cont 1 && cont 2 && cont 3 then
+    (((b land 0x07) lsl 18) lor (low 1 lsl 12) lor (low 2 lsl 6) lor low 3, i + 4)
+  else (0xFFFD, i + 1)
+
+let utf8_encode c =
+  let b = Buffer.create 4 in
+  let add x = Buffer.add_char b (Char.chr x) in
+  if c < 0x80 then add c
+  else if c < 0x800 then (add (0xC0 lor (c lsr 6)); add (0x80 lor (c land 0x3F)))
+  else if c < 0x10000 then (add (0xE0 lor (c lsr 12)); add (0x80 lor ((c lsr 6) land 0x3F)); add (0x80 lor (c land 0x3F)))
+  else begin
+    add (0xF0 lor (c lsr 18));
+    add (0x80 lor ((c lsr 12) land 0x3F));
+    add (0x80 lor ((c lsr 6) land 0x3F));
+    add (0x80 lor (c land 0x3F))
+  end;
+  Buffer.contents b
+
+(* Grapheme_Cluster_Break values, in the table's low 4 bits. *)
+let gb_cr = 1 and gb_lf = 2 and gb_control = 3 and gb_extend = 4 and gb_zwj = 5 and gb_ri = 6
+and gb_prepend = 7 and gb_spacing = 8 and gb_l = 9 and gb_v = 10 and gb_t = 11 and gb_lv = 12 and gb_lvt = 13
+
+(* Where the symbol starting at byte i ends. What came before a symbol never changes where
+   it ends, so each symbol is read on its own. *)
+let symbol_end s i =
+  let n = String.length s in
+  (* Regional indicators so far, and the sequences rules GB11 and GB9c look for. *)
+  let ri = ref 0 and pictographic = ref false and after_zwj = ref false in
+  let consonant = ref false and linker = ref false in
+  let update v =
+    let gb = v land 15 and incb = v land 96 in
+    ri := if gb = gb_ri then !ri + 1 else 0;
+    if v land 16 <> 0 then (pictographic := true; after_zwj := false)
+    else if !pictographic && gb = gb_extend then ()
+    else if !pictographic && gb = gb_zwj then (pictographic := false; after_zwj := true)
+    else (pictographic := false; after_zwj := false);
+    if incb = 64 then (consonant := true; linker := false)
+    else if !consonant && incb = 32 then linker := true
+    else if !consonant && incb = 96 then ()
+    else (consonant := false; linker := false)
+  in
+  let breaks p v =
+    let a = p land 15 and b = v land 15 in
+    if a = gb_cr && b = gb_lf then false
+    else if a = gb_control || a = gb_cr || a = gb_lf then true
+    else if b = gb_control || b = gb_cr || b = gb_lf then true
+    else if a = gb_l && (b = gb_l || b = gb_v || b = gb_lv || b = gb_lvt) then false
+    else if (a = gb_lv || a = gb_v) && (b = gb_v || b = gb_t) then false
+    else if (a = gb_lvt || a = gb_t) && b = gb_t then false
+    else if b = gb_extend || b = gb_zwj || b = gb_spacing || a = gb_prepend then false
+    else if v land 96 = 64 && !consonant && !linker then false
+    else if a = gb_zwj && !after_zwj && v land 16 <> 0 then false
+    else if a = gb_ri && b = gb_ri && !ri mod 2 = 1 then false
+    else true
+  in
+  let c, j = utf8_decode s i in
+  let prev = ref (grapheme_value c) in
+  update !prev;
+  let rec go j =
+    if j >= n then j
+    else
+      let c, k = utf8_decode s j in
+      let v = grapheme_value c in
+      if breaks !prev v then j
+      else begin
+        update v;
+        prev := v;
+        go k
+      end
+  in
+  go j
+
+(* The symbols of a text, each as its own text. *)
+let symbols_of s =
+  let n = String.length s in
+  let rec go i acc = if i >= n then List.rev acc else let j = symbol_end s i in go j (String.sub s i (j - i) :: acc) in
+  go 0 []
+
+(* The code points of a text. *)
+let codes_of s =
+  let n = String.length s in
+  let rec go i acc = if i >= n then List.rev acc else let c, j = utf8_decode s i in go j (c :: acc) in
+  go 0 []
+
+(* The symbol made of these code points: each one is a character, never 0, and together
+   they make exactly one symbol. *)
+let symbol_of_codes codes =
+  if codes = [] || List.exists (fun c -> c <= 0 || c > 0x10FFFF || (c >= 0xD800 && c <= 0xDFFF)) codes then None
+  else
+    let s = String.concat "" (List.map utf8_encode codes) in
+    if symbol_end s 0 = String.length s then Some s else None
+
 (* Built-in types a project can add functions to, in a file named after the type:
    Integer.vex holds function (number: Integer) is_even(): Boolean { ... }. *)
 let extensible =
-  [ ("Integer", T_integer); ("Float", T_float); ("Decimal", T_decimal); ("String", T_string); ("Boolean", T_boolean) ]
+  [
+    ("Integer", T_integer);
+    ("Float", T_float);
+    ("Decimal", T_decimal);
+    ("Symbol", T_symbol);
+    ("String", T_string);
+    ("Boolean", T_boolean);
+  ]
 let extended_name t = List.find_map (fun (n, t') -> if t = t' then Some n else None) extensible
 
 (* Filled by the module loader: the extension files (like geography/Integer.vex) each
@@ -1248,6 +1549,7 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   | "Integer" -> arity 0; T_integer
   | "Float" -> arity 0; T_float
   | "Decimal" -> arity 0; T_decimal
+  | "Symbol" -> arity 0; T_symbol
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -1600,7 +1902,7 @@ let implements u t c =
 let not_comparable u t =
   let rec go seen t =
     match t with
-    | T_integer | T_float | T_decimal | T_string | T_boolean | T_nothing -> None
+    | T_integer | T_float | T_decimal | T_symbol | T_string | T_boolean | T_nothing -> None
     | T_list i | T_maybe i -> go seen i
     | (T_enum n | T_user n) when List.mem n seen -> None
     | T_enum n ->
@@ -1661,7 +1963,7 @@ let is_result = function T_result _ -> true | _ -> false
 
 let rec is_literal (e : expr) =
   match e.desc with
-  | Int _ | Float _ | Decimal_lit _ | Variant ("Boolean", _, None) -> true
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Variant ("Boolean", _, None) -> true
   | Text parts -> List.for_all (function Lit _ -> true | Interp _ -> false) parts
   | List_lit items -> List.for_all is_literal items
   | Box (inner, _) -> is_literal inner
@@ -1721,7 +2023,7 @@ let union_name_for fname =
 (* Every name an expression or statements use, in nested functions too. *)
 let rec names_in_expr acc (e : expr) =
   match e.desc with
-  | Int _ | Float _ | Decimal_lit _ | Variant (_, _, None) -> acc
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Variant (_, _, None) -> acc
   | Text parts -> List.fold_left (fun acc -> function Interp it -> it.var :: acc | Lit _ -> acc) acc parts
   | Var n -> n :: acc
   | Call (_, args) | Construct (_, args) | Static (_, _, args) ->
@@ -1766,6 +2068,7 @@ and infer_desc ctx env e : ty =
   | Int _ -> T_integer
   | Float _ -> T_float
   | Decimal_lit _ -> T_decimal
+  | Symbol_lit _ -> T_symbol
   | Text parts ->
       List.iter
         (function
@@ -1785,7 +2088,7 @@ and infer_desc ctx env e : ty =
               it.ipath <- List.rev !path;
               let shown = String.concat "." (it.var :: it.fields) in
               match t with
-              | T_integer | T_string | T_float | T_decimal | T_boolean -> it.ity <- Some t
+              | T_integer | T_string | T_float | T_decimal | T_symbol | T_boolean -> it.ity <- Some t
               | T_contract c -> (
                   match List.assoc_opt "to_string" (Hashtbl.find ctx.unions.sigs_of c) with
                   | Some (false, [], T_string) -> it.ity <- Some t
@@ -1848,6 +2151,29 @@ and infer_desc ctx env e : ty =
       T_test
   (* Only a number written in the code: its digits are read as written, so 2.50 keeps its
      0 and 0.1 is exactly 0.1. A Float value may already have lost digits. *)
+  (* Only a text written in the code, holding exactly one symbol. *)
+  | Call ("Symbol", args) -> (
+      let v = (named_args e.pos "Symbol" [ "value" ] args) "value" in
+      match v.desc with
+      | Text [ Lit text ] -> (
+          match symbols_of text with
+          | [ _ ] ->
+              e.desc <- Symbol_lit text;
+              T_symbol
+          | symbols ->
+              fail v.pos
+                (sprintf "Symbol(value = ...) takes one character, but \"%s\" holds %d: %s.\n\
+                          To cut a text into symbols, write: \"%s\".to_symbols()"
+                   text (List.length symbols) (String.concat ", " symbols) text))
+      | Text [] -> fail v.pos "Symbol(value = \"\") holds no character. A symbol is one character, like Symbol(value = \"é\")."
+      | _ ->
+          let shown = match v.desc with Var x -> x | _ -> "text" in
+          fail v.pos
+            (sprintf "Symbol(value = ...) takes a text written in the code, like Symbol(value = \"é\").\n%s"
+               (match infer ctx env v with
+                | T_string -> sprintf "To cut a text into symbols, write: %s.to_symbols()" shown
+                | T_symbol -> sprintf "%s is already a Symbol: use it directly." shown
+                | t -> sprintf "This is %s." (with_article (show_ty t)))))
   | Call ("Decimal", args) -> (
       let v = (named_args e.pos "Decimal" [ "value" ] args) "value" in
       let text =
@@ -1991,17 +2317,26 @@ and infer_desc ctx env e : ty =
       let arg = named_args e.pos "Assert.equal" [ "actual"; "expected" ] args in
       let t = infer ctx env (arg "actual") in
       (match t with
-       | T_integer | T_float | T_decimal | T_string | T_boolean -> ()
+       | T_integer | T_float | T_decimal | T_symbol | T_string | T_boolean -> ()
        | T_enum _ | T_user _ | T_list _ | T_maybe _ -> comparable ctx.unions (arg "actual").pos t
        | T_async _ -> never_awaited (arg "actual").pos
        | t ->
            fail (arg "actual").pos
-             (sprintf "Assert.equal compares Integer, Float, Decimal, String, Boolean, lists, Maybe, declared types or enumerable values, not %s." (show_ty t)));
+             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, String, Boolean, lists, Maybe, declared types or enumerable values, not %s." (show_ty t)));
       check ctx env (arg "expected") t;
       T_result (T_nothing, T_error "AssertionError")
   | Static ("Assert", m, _) ->
       fail e.pos
         (sprintf "Assert has no function \"%s\". Available: Assert.true(value =), Assert.false(value =), Assert.equal(actual =, expected =), Assert.fail(message =)." m)
+  (* A symbol from its code points: 🇫🇷 is [127467, 127479]. *)
+  | Static ("Symbol", "from_codes", args) ->
+      check ctx env ((named_args e.pos "Symbol.from_codes" [ "codes" ] args) "codes") (T_list T_integer);
+      T_result (T_symbol, T_error "ConversionError")
+  | Static ("Symbol", m, _) ->
+      fail e.pos
+        (if List.exists (fun (t, name, _, _) -> t = T_symbol && name = m) methods then
+           sprintf "%s is a function of Symbol values, so it is called on a value: symbol.%s(...)." m m
+         else sprintf "Symbol has no function \"%s\". Available: Symbol.from_codes(codes = <List<Integer>>), or Symbol(value = \"é\")." m)
   | Static (target, m, _) when Hashtbl.mem ctx.unions.contracts target ->
       fail e.pos
         (sprintf "%s is a contract, so its functions are called on a value: give a %s as a parameter, then call value.%s(...)."
@@ -2249,6 +2584,10 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
          | _, T_exit_code ->
              fail e.pos
                "The console platform requires the program to return an exit code: a number from 0 to 255, written directly."
+         | T_string, T_symbol when (match e.desc with Text [ Lit _ ] -> true | _ -> false) ->
+             fail e.pos
+               (sprintf "Expected Symbol, but this is a String. Texts are never converted: write Symbol(value = %s)"
+                  (match e.desc with Text [ Lit l ] -> "\"" ^ l ^ "\"" | _ -> ""))
          | (T_integer | T_float), T_decimal when (match e.desc with Int _ | Float _ -> true | _ -> false) ->
              fail e.pos
                (sprintf "Expected Decimal, but this is %s. Numbers are never converted: write Decimal(value = %s)"
@@ -2766,10 +3105,13 @@ let check (prog : program) : checked =
                  (sprintf "%s.%s is already declared in %s. A function is declared once in a project." n f.fname other.fpos.file)
            | _ -> ());
           if Hashtbl.mem statics (n, f.fname) then fail f.fpos (sprintf "%s.%s is declared twice." n f.fname);
+          if n = "Symbol" && f.fname = "from_codes" then
+            fail f.fpos "Symbol already has a built-in function named \"from_codes\", so it cannot be declared again. Choose another name.";
           Hashtbl.add statics (n, f.fname) sig_
       | Constructor (n, tpos) ->
           ignore (declared_type tpos { tname = n; targs = []; tpos });
           if n = "Decimal" then fail tpos "Decimal is built with Decimal(value = 2.50), so it has no new.";
+          if n = "Symbol" then fail tpos "Symbol is built with Symbol(value = \"é\"), so it has no new.";
           if List.mem_assoc n extensible then
             fail tpos (sprintf "%s values are written directly, so %s has no new." n n);
           if Hashtbl.mem unions.enums n then
@@ -2879,6 +3221,7 @@ type value =
   | V_int of int64
   | V_float of float
   | V_decimal of int64 * int  (* digits and scale: 2.50 is (250, 2) *)
+  | V_symbol of string  (* its UTF-8 text *)
   | V_string of string
   | V_bool of bool
   | V_nothing
@@ -2896,18 +3239,6 @@ type value =
 exception Give_up
 exception Returned of value
 exception Tried of value  (* a try met an error: the function gives that error back *)
-
-(* The characters of a UTF-8 text, each as its own string. *)
-let utf8_chars s =
-  let n = String.length s in
-  let rec go i acc =
-    if i >= n then List.rev acc
-    else
-      let j = ref (i + 1) in
-      while !j < n && Char.code s.[!j] land 0xC0 = 0x80 do incr j done;
-      go !j (String.sub s i (!j - i) :: acc)
-  in
-  go 0 []
 
 (* Whether a text reads as a number the way Vex writes one: -12, or 2.5 when decimals
    are allowed. Same rule as the C runtime's vex_number_text. *)
@@ -3091,7 +3422,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | V_int n -> Int64.to_string n
     | V_float f -> float_text f
     | V_decimal (d, s) -> decimal_text (d, s)
-    | V_string s -> s
+    | V_symbol s | V_string s -> s
     | _ -> raise Give_up
   in
   let error_name = function V_record (n, _) | V_builtin_error n -> n | _ -> raise Give_up in
@@ -3107,6 +3438,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | V_list xs, V_list ys -> List.length xs = List.length ys && List.for_all2 same xs ys
     | V_some x, V_some y -> same x y
     | V_decimal (da, sa), V_decimal (db, sb) -> decimal_compare (da, sa) (db, sb) = 0
+    | V_symbol x, V_symbol y -> x = y
     | (V_int _ | V_float _ | V_string _ | V_bool _ | V_none | V_nothing), _ -> a = b
     | _ -> raise Give_up
   in
@@ -3186,7 +3518,11 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | V_float a, "is_greater_than" -> V_bool (a > flt "value")
     | V_float a, "is_between" -> V_bool (a >= flt "minimum" && a <= flt "maximum")
     | V_string a, "equals" -> V_bool (match arg "value" with V_string b -> a = b | _ -> raise Give_up)
-    | V_string a, "length" -> V_int (Int64.of_int (List.length (utf8_chars a)))
+    | V_string a, "length" -> V_int (Int64.of_int (List.length (symbols_of a)))
+    | V_string a, "to_symbols" -> V_list (List.map (fun r -> V_symbol r) (symbols_of a))
+    | V_symbol a, "equals" -> V_bool (match arg "value" with V_symbol b -> a = b | _ -> raise Give_up)
+    | V_symbol a, "to_string" -> V_string a
+    | V_symbol a, "codes" -> V_list (List.map (fun c -> V_int (Int64.of_int c)) (codes_of a))
     | V_string a, "is_empty" -> V_bool (a = "")
     | V_string a, ("contains" | "starts_with" | "ends_with") -> (
         match arg "value" with
@@ -3202,7 +3538,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         | _ -> raise Give_up)
     | V_string a, "split" -> (
         match arg "separator" with
-        | V_string "" -> V_list (List.map (fun c -> V_string c) (utf8_chars a))
+        | V_string "" -> V_list (List.map (fun c -> V_string c) (symbols_of a))
         | V_string sep ->
             let ls = String.length sep in
             let rec go start i acc =
@@ -3251,6 +3587,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | Int n -> V_int n
     | Float (f, _) -> V_float f
     | Decimal_lit (d, s) -> V_decimal (d, s)
+    | Symbol_lit s -> V_symbol s
     | Text parts ->
         V_string
           (String.concat ""
@@ -3294,6 +3631,16 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         if f.is_async then raise Give_up;
         run f (args_of args)
     | Static (n, v, args) when Hashtbl.mem c.u.enums n -> V_variant (v, args_of args)
+    | Static ("Symbol", "from_codes", [ a ]) -> (
+        let codes =
+          match eval env a.value with
+          | V_list items ->
+              List.map (function V_int n when n >= 0L && n <= 0x10FFFFL -> Int64.to_int n | V_int _ -> -1 | _ -> raise Give_up) items
+          | _ -> raise Give_up
+        in
+        match symbol_of_codes codes with
+        | Some r -> V_ok (V_symbol r)
+        | None -> V_error (V_builtin_error "ConversionError"))
     | Static _ | Await _ -> raise Give_up
     | Method (recv, m, args) -> (
         let rv = eval env recv in
@@ -3491,7 +3838,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
 (* ---------- Code generator (C) ----------
 
    Values: Integer -> int64_t, Float -> double, Decimal -> vex_Decimal { digits, scale },
-   String -> const char *, Boolean and
+   String and Symbol -> const char *, Boolean and
    Nothing -> int. A declared type -> a struct vex_T_<Name>, fields prefixed f_.
    Every error type, built-in, declared or union, is one VexError { kind, code, payload }:
    kind names the error, code carries a built-in detail (errno), and payload points to a
@@ -3523,6 +3870,7 @@ let rec mangle = function
   | T_integer -> "Integer"
   | T_float -> "Float"
   | T_decimal -> "Decimal"
+  | T_symbol -> "Symbol"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -3543,7 +3891,7 @@ let rec c_type = function
   | T_float -> "double"
   | T_decimal -> "vex_Decimal"
   | T_user n -> "vex_T_" ^ n
-  | T_string -> "const char *"
+  | T_string | T_symbol -> "const char *"
   | T_boolean | T_nothing | T_exit_code -> "int"
   | T_error _ | T_union _ -> "VexError"
   | T_result _ as t -> mangle t
@@ -3568,6 +3916,163 @@ let output_error_kind () =
   in
   sprintf "\nstatic int vex_output_error_kind(int code) {\n%s  return VEX_KIND_UnknownOutputError;\n}\n"
     (String.concat "" cases)
+
+(* The C runtime for symbols, added only to programs that cut texts: the table, then the
+   same steps as symbol_end. String.length and split live here, since they count symbols. *)
+let symbol_runtime () =
+  let table = Lazy.force grapheme_ranges in
+  let rows = Buffer.create (Array.length table * 24) in
+  Array.iteri
+    (fun i (a, b, v) -> bprintf rows "{0x%x,0x%x,%d},%s" a b v (if i mod 6 = 5 then "\n  " else " "))
+    table;
+  sprintf
+    {|
+/* Symbols: one character as people see it, by Unicode's extended grapheme clusters.
+   Each range of code points: first, last, then its Grapheme_Cluster_Break (low 4 bits),
+   Extended_Pictographic (16) and Indic_Conjunct_Break (32 Linker, 64 Consonant, 96 Extend). */
+static const uint32_t vex_grapheme_ranges[%d][3] = {
+  %s
+};
+static int vex_grapheme_value(uint32_t c) {
+  int lo = 0, hi = %d;
+  while (lo <= hi) {
+    int mid = (lo + hi) / 2;
+    if (c < vex_grapheme_ranges[mid][0]) hi = mid - 1;
+    else if (c > vex_grapheme_ranges[mid][1]) lo = mid + 1;
+    else return (int)vex_grapheme_ranges[mid][2];
+  }
+  return 0;
+}
+/* The code point at s[*i], moving *i past it. A byte that does not start a valid UTF-8
+   sequence counts as one code point. */
+static uint32_t vex_utf8_decode(const char *text, size_t *i) {
+  const unsigned char *s = (const unsigned char *)text + *i;
+  uint32_t b = s[0];
+#define VEX_CONT(k) ((s[k] & 0xC0) == 0x80)
+  if (b < 0x80) { *i += 1; return b; }
+  if ((b & 0xE0) == 0xC0 && VEX_CONT(1)) { *i += 2; return ((b & 0x1F) << 6) | (s[1] & 0x3F); }
+  if ((b & 0xF0) == 0xE0 && VEX_CONT(1) && VEX_CONT(2)) {
+    *i += 3;
+    return ((b & 0x0F) << 12) | ((uint32_t)(s[1] & 0x3F) << 6) | (s[2] & 0x3F);
+  }
+  if ((b & 0xF8) == 0xF0 && VEX_CONT(1) && VEX_CONT(2) && VEX_CONT(3)) {
+    *i += 4;
+    return ((b & 0x07) << 18) | ((uint32_t)(s[1] & 0x3F) << 12) | ((uint32_t)(s[2] & 0x3F) << 6) | (s[3] & 0x3F);
+  }
+#undef VEX_CONT
+  *i += 1;
+  return 0xFFFD;
+}
+enum { VEX_GB_CR = 1, VEX_GB_LF, VEX_GB_CONTROL, VEX_GB_EXTEND, VEX_GB_ZWJ, VEX_GB_RI, VEX_GB_PREPEND,
+       VEX_GB_SPACING, VEX_GB_L, VEX_GB_V, VEX_GB_T, VEX_GB_LV, VEX_GB_LVT };
+/* Regional indicators so far, and the sequences rules GB11 and GB9c look for. */
+typedef struct { int ri, pictographic, after_zwj, consonant, linker; } vex_symbol_state;
+static void vex_symbol_update(vex_symbol_state *st, int v) {
+  int gb = v & 15, incb = v & 96;
+  st->ri = gb == VEX_GB_RI ? st->ri + 1 : 0;
+  if (v & 16) { st->pictographic = 1; st->after_zwj = 0; }
+  else if (st->pictographic && gb == VEX_GB_EXTEND) {}
+  else if (st->pictographic && gb == VEX_GB_ZWJ) { st->pictographic = 0; st->after_zwj = 1; }
+  else { st->pictographic = 0; st->after_zwj = 0; }
+  if (incb == 64) { st->consonant = 1; st->linker = 0; }
+  else if (st->consonant && incb == 32) st->linker = 1;
+  else if (st->consonant && incb == 96) {}
+  else { st->consonant = 0; st->linker = 0; }
+}
+static int vex_symbol_breaks(const vex_symbol_state *st, int p, int v) {
+  int a = p & 15, b = v & 15;
+  if (a == VEX_GB_CR && b == VEX_GB_LF) return 0;
+  if (a == VEX_GB_CONTROL || a == VEX_GB_CR || a == VEX_GB_LF) return 1;
+  if (b == VEX_GB_CONTROL || b == VEX_GB_CR || b == VEX_GB_LF) return 1;
+  if (a == VEX_GB_L && (b == VEX_GB_L || b == VEX_GB_V || b == VEX_GB_LV || b == VEX_GB_LVT)) return 0;
+  if ((a == VEX_GB_LV || a == VEX_GB_V) && (b == VEX_GB_V || b == VEX_GB_T)) return 0;
+  if ((a == VEX_GB_LVT || a == VEX_GB_T) && b == VEX_GB_T) return 0;
+  if (b == VEX_GB_EXTEND || b == VEX_GB_ZWJ || b == VEX_GB_SPACING || a == VEX_GB_PREPEND) return 0;
+  if ((v & 96) == 64 && st->consonant && st->linker) return 0;
+  if (a == VEX_GB_ZWJ && st->after_zwj && (v & 16)) return 0;
+  if (a == VEX_GB_RI && b == VEX_GB_RI && st->ri %% 2 == 1) return 0;
+  return 1;
+}
+/* Where the symbol starting at s[i] ends: what came before never changes it. */
+static size_t vex_symbol_end(const char *s, size_t i) {
+  vex_symbol_state st = { 0, 0, 0, 0, 0 };
+  int prev = vex_grapheme_value(vex_utf8_decode(s, &i));
+  vex_symbol_update(&st, prev);
+  while (s[i]) {
+    size_t j = i;
+    int v = vex_grapheme_value(vex_utf8_decode(s, &j));
+    if (vex_symbol_breaks(&st, prev, v)) break;
+    vex_symbol_update(&st, v);
+    prev = v;
+    i = j;
+  }
+  return i;
+}
+/* Symbols, not bytes: "été🇫🇷" has a length of 4. */
+static int64_t vex_String_length(const char *a) {
+  int64_t n = 0;
+  for (size_t i = 0; a[i]; i = vex_symbol_end(a, i)) n++;
+  return n;
+}
+static vex_List_String vex_String_split(const char *a, const char *separator) {
+  size_t ls = strlen(separator), count = 1;
+  if (ls == 0) count = (size_t)vex_String_length(a);
+  else for (const char *p = strstr(a, separator); p; p = strstr(p + ls, separator)) count++;
+  const char **items = vex_alloc(count * sizeof *items);
+  size_t i = 0;
+  if (ls == 0) {
+    for (size_t p = 0; a[p];) {
+      size_t q = vex_symbol_end(a, p);
+      items[i++] = vex_string_part(a + p, q - p);
+      p = q;
+    }
+  } else {
+    const char *start = a;
+    for (const char *p = strstr(a, separator); p; p = strstr(start, separator)) {
+      items[i++] = vex_string_part(start, p - start);
+      start = p + ls;
+    }
+    items[i++] = vex_string_part(start, strlen(start));
+  }
+  return (vex_List_String){ (int64_t)count, items };
+}
+static vex_List_Symbol vex_String_to_symbols(const char *a) {
+  vex_List_String parts = vex_String_split(a, "");
+  return (vex_List_Symbol){ parts.length, parts.items };
+}
+static vex_List_Integer vex_Symbol_codes(const char *a) {
+  size_t count = 0;
+  for (size_t i = 0; a[i]; count++) vex_utf8_decode(a, &i);
+  int64_t *items = vex_alloc(count * sizeof *items);
+  size_t k = 0;
+  for (size_t i = 0; a[i];) items[k++] = vex_utf8_decode(a, &i);
+  return (vex_List_Integer){ (int64_t)count, items };
+}
+/* The symbol made of these code points: each is a character, never 0, and together they
+   make exactly one symbol. */
+static Result_Symbol_Error vex_Symbol_from_codes(vex_List_Integer codes) {
+  Result_Symbol_Error failed = { 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };
+  int64_t *c = codes.items;
+  if (codes.length == 0) return failed;
+  char *s = vex_alloc((size_t)codes.length * 4 + 1), *p = s;
+  for (int64_t k = 0; k < codes.length; k++) {
+    int64_t x = c[k];
+    if (x <= 0 || x > 0x10FFFF || (x >= 0xD800 && x <= 0xDFFF)) return failed;
+    if (x < 0x80) *p++ = (char)x;
+    else if (x < 0x800) { *p++ = (char)(0xC0 | (x >> 6)); *p++ = (char)(0x80 | (x & 0x3F)); }
+    else if (x < 0x10000) {
+      *p++ = (char)(0xE0 | (x >> 12)); *p++ = (char)(0x80 | ((x >> 6) & 0x3F)); *p++ = (char)(0x80 | (x & 0x3F));
+    } else {
+      *p++ = (char)(0xF0 | (x >> 18)); *p++ = (char)(0x80 | ((x >> 12) & 0x3F));
+      *p++ = (char)(0x80 | ((x >> 6) & 0x3F)); *p++ = (char)(0x80 | (x & 0x3F));
+    }
+  }
+  *p = '\0';
+  if (vex_symbol_end(s, 0) != (size_t)(p - s)) return failed;
+  return (Result_Symbol_Error){ 1, s, { 0, 0, 0 } };
+}
+|}
+    (Array.length table) (Buffer.contents rows) (Array.length table - 1)
 
 let c_float f =
   let s = sprintf "%.17g" f in
@@ -3647,6 +4152,8 @@ let generate (prog : program) (c : checked) : string =
   need output_result;
   need add_result;
   need (T_enum "Rounding");
+  need (T_list T_string);
+  need (T_result (T_symbol, T_error "ConversionError"));
   need (T_list T_test);
   List.iter (fun (_, _, _, r) -> need r) methods;
   List.iter (fun d -> need (resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos })) prog.types;
@@ -3666,7 +4173,7 @@ let generate (prog : program) (c : checked) : string =
     match t with
     | T_integer | T_float -> sprintf "(%s == %s)" a b
     | T_decimal -> sprintf "(vex_decimal_compare(%s, %s) == 0)" a b
-    | T_string -> sprintf "(strcmp(%s, %s) == 0)" a b
+    | T_string | T_symbol -> sprintf "(strcmp(%s, %s) == 0)" a b
     | T_boolean | T_nothing -> sprintf "((!%s) == (!%s))" a b
     | t -> sprintf "%s(%s, %s)" (helper "eq" t) a b
   (* An expression giving a C value of type t as Vex would write it. *)
@@ -3676,6 +4183,7 @@ let generate (prog : program) (c : checked) : string =
     | T_float -> sprintf "vex_float_to_text(%s)" x
     | T_decimal -> sprintf "vex_Decimal_to_string(%s)" x
     | T_string -> sprintf "vex_quoted(%s)" x
+    | T_symbol -> sprintf "vex_symbol_text(%s)" x
     | T_boolean -> sprintf "vex_boolean_text(%s)" x
     | T_nothing -> "\"Nothing\""
     | t -> sprintf "%s(%s)" (helper "show" t) x
@@ -3766,6 +4274,7 @@ let generate (prog : program) (c : checked) : string =
     | Float (f, _) -> c_float f
     | Decimal_lit (d, s) ->
         sprintf "((vex_Decimal){ %s, %d })" (if d = Int64.min_int then "INT64_MIN" else sprintf "INT64_C(%Ld)" d) s
+    | Symbol_lit r -> c_string r
     | Text parts -> (
         let c_part = function
           | Lit s -> c_string s
@@ -3820,6 +4329,7 @@ let generate (prog : program) (c : checked) : string =
         let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
         gen_call ret (sprintf "vex_s_%s_%s" n m) [] (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys) args
     | Static ("Output", "log", [ a ]) -> sprintf "vex_output_log(%s)" (gen ret a.value)
+    | Static ("Symbol", "from_codes", [ a ]) -> sprintf "vex_Symbol_from_codes(%s)" (gen ret a.value)
     | Static ("Test", "run", [ a ]) ->
         let l = fresh () in
         sprintf "({ vex_List_Test %s = %s; vex_test_run(%s.length, %s.items); })" l (gen ret a.value) l l
@@ -4377,12 +4887,6 @@ static int vex_Float_is_between(double a, double minimum, double maximum) {
   return a >= minimum && a <= maximum;
 }
 static int vex_String_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }
-/* Characters, not bytes: every byte that does not continue a UTF-8 character starts one. */
-static int64_t vex_String_length(const char *a) {
-  int64_t n = 0;
-  for (; *a; a++) if ((*a & 0xC0) != 0x80) n++;
-  return n;
-}
 static int vex_String_is_empty(const char *a) { return a[0] == '\0'; }
 static int vex_String_contains(const char *a, const char *b) { return strstr(a, b) != 0; }
 static int vex_String_starts_with(const char *a, const char *b) { return strncmp(a, b, strlen(b)) == 0; }
@@ -4397,39 +4901,13 @@ static char *vex_string_part(const char *from, size_t length) {
   s[length] = '\0';
   return s;
 }
-static vex_List_String vex_String_split(const char *a, const char *separator) {
-  size_t ls = strlen(separator), count = 1;
-  if (ls == 0) {
-    count = 0;
-    for (const char *p = a; *p; p++) if ((*p & 0xC0) != 0x80) count++;
-  } else {
-    for (const char *p = strstr(a, separator); p; p = strstr(p + ls, separator)) count++;
-  }
-  const char **items = malloc((count ? count : 1) * sizeof *items);
-  if (!items) vex_out_of_memory();
-  size_t i = 0;
-  if (ls == 0) {
-    for (const char *p = a; *p;) {
-      const char *q = p + 1;
-      while ((*q & 0xC0) == 0x80) q++;
-      items[i++] = vex_string_part(p, q - p);
-      p = q;
-    }
-  } else {
-    const char *start = a;
-    for (const char *p = strstr(a, separator); p; p = strstr(start, separator)) {
-      items[i++] = vex_string_part(start, p - start);
-      start = p + ls;
-    }
-    items[i++] = vex_string_part(start, strlen(start));
-  }
-  return (vex_List_String){ (int64_t)count, items };
-}
 static int vex_Boolean_equals(int a, int b) { return (!a) == (!b); }
 static const char *vex_Integer_to_string(int64_t a) { return vex_integer_to_text(a); }
 static const char *vex_Float_to_string(double a) { return vex_float_to_text(a); }
 static const char *vex_Boolean_to_string(int a) { return a ? "true" : "false"; }
 static const char *vex_String_to_string(const char *a) { return a; }
+static const char *vex_Symbol_to_string(const char *a) { return a; }
+static int vex_Symbol_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }
 static double vex_Integer_to_float(int64_t a) { return (double)a; }
 /* A number written the way Vex writes one: -12, or 2.5 when decimals are allowed. */
 static int vex_number_text(const char *s, int decimals) {
@@ -4715,6 +5193,8 @@ VEX_ASSERT_EQUAL(Float, double, actual == expected, vex_float_to_text)
 VEX_ASSERT_EQUAL(String, const char *, strcmp(actual, expected) == 0, vex_quoted)
 VEX_ASSERT_EQUAL(Boolean, int, (!actual) == (!expected), vex_boolean_text)
 VEX_ASSERT_EQUAL(Decimal, vex_Decimal, vex_decimal_compare(actual, expected) == 0, vex_Decimal_to_string)
+static const char *vex_symbol_text(const char *r) { return vex_concat(3, "Symbol(value = \"", r, "\")"); }
+VEX_ASSERT_EQUAL(Symbol, const char *, strcmp(actual, expected) == 0, vex_symbol_text)
 
 /* Test.run: runs each test in order, prints one line for it, then a summary. The exit
    code is 0 when every test passed, 1 otherwise, or when the output failed. */
@@ -4750,6 +5230,16 @@ static const char *vex_concat(int count, ...) {
 }
 
 |};
+      (* The symbol table is large: only programs that cut texts get it. *)
+      (let code = Buffer.contents bodies ^ main_body in
+       let uses name =
+         let n = String.length name and m = String.length code in
+         let rec at i = i + n <= m && (String.sub code i n = name || at (i + 1)) in
+         at 0
+       in
+       if List.exists uses [ "vex_String_length"; "vex_String_split"; "vex_String_to_symbols"; "vex_Symbol_codes"; "vex_Symbol_from_codes" ]
+       then symbol_runtime ()
+       else "");
       Buffer.contents prototypes;
       Buffer.contents bodies;
       "\nint main(void) {\n  /* A closed pipe must become Result.Error, not kill the program. */\n";
@@ -4849,7 +5339,7 @@ let names_used (p : program) : (string * pos) list =
   in
   let rec expr (e : expr) =
     match e.desc with
-    | Int _ | Float _ | Decimal_lit _ | Text _ | Var _ -> ()
+    | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Text _ | Var _ -> ()
     | Variant (enum, _, None) -> add enum e.pos
     | Variant (enum, _, Some i) ->
         add enum e.pos;

@@ -1,0 +1,8 @@
+platform console
+
+from vex import Boolean
+from vex import Symbol
+
+variable first: Boolean = Symbol(value = "a").is_less_than(value = Symbol(value = "b"))
+
+return 0

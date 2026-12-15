@@ -1,0 +1,3 @@
+symbol_static_unknown.vex:5:27
+Symbol has no function "from_code". Available: Symbol.from_codes(codes = <List<Integer>>), or Symbol(value = "é").
+(does not compile)

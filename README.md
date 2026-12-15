@@ -341,6 +341,7 @@ Vex comes with these types. Like every type, they must be imported before you us
 | [`Float`](#float) | A number with decimals, precise to about 15 digits, always written with a dot. | `2.0` |
 | [`Decimal`](#decimal) | An exact number with decimals, for money: `0.1` plus `0.2` is exactly `0.3`. | `Decimal(value = 19.90)` |
 | [`String`](#string) | A piece of text, between double quotes. | `"Ada"` |
+| [`Symbol`](#symbol) | One character as people see it, like `é`, `😇` or `🇫🇷`. | `Symbol(value = "é")` |
 | [`List`](#list) | Several values of the same type, in order. `List<String>` holds texts. | `["rust", "go"]` |
 | [`Maybe`](#maybe) | A value that may be missing. See [Absent values](#absent-values-maybe). | `Maybe.None` |
 | [`Result`](#result) | The outcome of something that can fail. See [Errors](#errors-result). | `Result.Ok(42)` |
@@ -534,7 +535,7 @@ variable receipt: Result<Receipt, ConversionError> = Receipt.from_text(text = "4
 
 `new` is one of these functions, with a role of its own: it checks every value of the type, and is called as `Receipt(...)`. See [Check at instantiation](#check-at-instantiation-new).
 
-`Integer`, `Float`, `Decimal`, `String` and `Boolean` accept your own functions too, as long as their names are not already taken by a built-in function:
+`Integer`, `Float`, `Decimal`, `Symbol`, `String` and `Boolean` accept your own functions too, as long as their names are not already taken by a built-in function:
 
 ```typescript
 from vex import Boolean
@@ -1179,7 +1180,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `OverflowError` | A number is too large for its type. |
 | `DivisionByZeroError` | A number is divided by zero. |
 | `DivisionError` | Either of the two above, from `divide`. |
-| `ConversionError` | A text is not a number, or the number does not fit. |
+| `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: `DiskFullError`, `BrokenPipeError`, `PermissionDeniedError`, and other errors of the system. |
 
@@ -1241,7 +1242,7 @@ union PlaceError { OutOfBoundError | OutputError }
 
 The compiler refuses an import that is never used, so the top of a file is always the exact list of what it depends on.
 
-Your own functions on `Integer`, `Float`, `Decimal`, `String` or `Boolean` go in a file named after the type, like `Integer.vex`, which holds only them. A file that uses them imports it from the project, instead of from `vex`: it gets the built-in `Integer` with these functions.
+Your own functions on `Integer`, `Float`, `Decimal`, `Symbol`, `String` or `Boolean` go in a file named after the type, like `Integer.vex`, which holds only them. A file that uses them imports it from the project, instead of from `vex`: it gets the built-in `Integer` with these functions.
 
 <!-- skip -->
 ```typescript
@@ -1497,6 +1498,7 @@ The functions of every built-in type.
 - [Float](#float)
 - [Decimal](#decimal)
 - [String](#string)
+- [Symbol](#symbol)
 - [List](#list)
 - [Maybe](#maybe)
 - [Result](#result)
@@ -2494,7 +2496,7 @@ variable amount: Float = price.to_float()
 
 #### String
 
-A String is a piece of text.
+A String is a piece of text. It counts in [symbols](#symbol), characters as people see them, never in bytes: `"été🇫🇷"` has a length of 4.
 
 - [length (String)](#length-string)
 - [is_empty (String)](#is_empty-string)
@@ -2507,10 +2509,11 @@ A String is a piece of text.
 - [to_integer (String)](#to_integer-string)
 - [to_float (String)](#to_float-string)
 - [to_decimal (String)](#to_decimal-string)
+- [to_symbols (String)](#to_symbols-string)
 
 ##### length (String)
 
-Gives the number of characters, not bytes: `"été"` has a length of `3`.
+Gives the number of [symbols](#symbol), characters as people see them: `"été🇫🇷"` has a length of `4`, even though the flag is made of two Unicode code points.
 
 <!-- skip -->
 ```typescript
@@ -2636,7 +2639,7 @@ variable is_pdf: Boolean = file_name.ends_with(value = ".pdf")
 
 ##### split (String)
 
-Cuts the text at each separator, and gives the pieces. An empty separator gives each character.
+Cuts the text at each separator, and gives the pieces. An empty separator gives each [symbol](#symbol), as a String.
 
 <!-- skip -->
 ```typescript
@@ -2743,6 +2746,135 @@ variable price: Result<Decimal, ConversionError> = typed.to_decimal()
 ```
 
 [Back to String](#string)
+
+##### to_symbols (String)
+
+Cuts the text into its [symbols](#symbol).
+
+<!-- skip -->
+```typescript
+function (text: String) to_symbols(): List<Symbol>
+```
+
+```typescript
+from vex import List
+from vex import Symbol
+from vex import String
+
+variable greeting: String = "😇🇫🇷🇫🇷"
+
+// [😇, 🇫🇷, 🇫🇷]
+variable symbols: List<Symbol> = greeting.to_symbols()
+```
+
+[Back to String](#string)
+
+[Back to API](#api)
+
+#### Symbol
+
+A Symbol is one character as people see it: `é`, `😇` and `🇫🇷` are one symbol each. Some characters are made of several Unicode code points: the French flag is two regional letters, 🇫 then 🇷, and `👍🏽` is a thumb then a skin tone. A symbol holds all of them, following Unicode's extended grapheme clusters (Unicode 16).
+
+A symbol is what people count on a screen, like a `Character` in Swift, and not a single Unicode code point like a rune in Go.
+
+It is written `Symbol(value = "é")`, with a text written directly in the code, holding exactly one symbol. The compiler checks it: `Symbol(value = "🇫🇷🇧🇪")` does not compile, since it holds two. To make symbols from a value, use [to_symbols](#to_symbols-string) on a String, or [Symbol.from_codes](#from_codes-symbol).
+
+```typescript
+from vex import Symbol
+
+variable flag: Symbol = Symbol(value = "🇫🇷")
+```
+
+Symbols are compared by their code points. `é` can be written as one code point, or as an `e` followed by an accent: both are one symbol, but two different symbols for now.
+
+- [from_codes (Symbol)](#from_codes-symbol)
+- [equals (Symbol)](#equals-symbol)
+- [codes (Symbol)](#codes-symbol)
+- [to_string (Symbol)](#to_string-symbol)
+
+##### from_codes (Symbol)
+
+Makes a symbol from its Unicode code points, called on the type itself. It fails with a `ConversionError` when a number is not a character, or when the codes do not make exactly one symbol.
+
+<!-- skip -->
+```typescript
+function Symbol.from_codes(codes: List<Integer>): Result<Symbol, ConversionError>
+```
+
+```typescript
+from vex import ConversionError
+from vex import Result
+from vex import Symbol
+
+// Result.Ok(🇫🇷)
+variable flag: Result<Symbol, ConversionError> = Symbol.from_codes(codes = [127467, 127479])
+```
+
+[Back to Symbol](#symbol)
+
+##### equals (Symbol)
+
+Checks that two symbols are the same.
+
+<!-- skip -->
+```typescript
+function (symbol: Symbol) equals(value: Symbol): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Symbol
+
+variable flag: Symbol = Symbol(value = "🇫🇷")
+
+// Boolean.False
+variable same: Boolean = flag.equals(value = Symbol(value = "🇧🇪"))
+```
+
+[Back to Symbol](#symbol)
+
+##### codes (Symbol)
+
+Gives the Unicode code points the symbol is made of.
+
+<!-- skip -->
+```typescript
+function (symbol: Symbol) codes(): List<Integer>
+```
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import Symbol
+
+variable flag: Symbol = Symbol(value = "🇫🇷")
+
+// [127467, 127479]
+variable codes: List<Integer> = flag.codes()
+```
+
+[Back to Symbol](#symbol)
+
+##### to_string (Symbol)
+
+Gives the symbol as a text.
+
+<!-- skip -->
+```typescript
+function (symbol: Symbol) to_string(): String
+```
+
+```typescript
+from vex import Symbol
+from vex import String
+
+variable flag: Symbol = Symbol(value = "🇫🇷")
+
+// "🇫🇷"
+variable text: String = flag.to_string()
+```
+
+[Back to Symbol](#symbol)
 
 [Back to API](#api)
 
@@ -3179,7 +3311,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Enumerables**: `enumerable InvoiceStatus { ... }` declares its own variants, and `union` only joins existing types, like `union NumberError { ConversionError | OverflowError }`. Code written for 0.1 replaces `union` with `enumerable` where it declares variants.
   - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`. Capabilities and their fakes rely on them.
   - **Functions stored in variables**.
-  - **A `Rune` type**, for single characters.
 - **0.3**
   - **Files, HTTP and JSON**, built on capabilities: reading and writing files, `Request.get(url =)`, `response.json<Book>()`.
   - **Your own generic types**, like a `Page<T>`.

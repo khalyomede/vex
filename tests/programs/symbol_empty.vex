@@ -1,0 +1,7 @@
+platform console
+
+from vex import Symbol
+
+variable nothing: Symbol = Symbol(value = "")
+
+return 0
