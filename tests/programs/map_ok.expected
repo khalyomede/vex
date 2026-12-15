@@ -6,5 +6,5 @@ total: 3.75
 same: true, different: false
 empty: true
 counts: 18, last: 17, basket: 2
-built: ada=3 bob=3
+built: ada=3 bob=3, ada twice: true
 exit 0

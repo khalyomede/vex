@@ -1,0 +1,3 @@
+map_literal_duplicate_key.vex:10:3
+The key "apple" is already in this map, at line 8.
+(does not compile)

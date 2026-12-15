@@ -1,0 +1,8 @@
+platform console
+
+from vex import Float
+from vex import Set
+
+variable rates: Set<Float> = [1.5].to_set()
+
+return 0

@@ -1,0 +1,10 @@
+platform console
+
+from vex import Integer
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new")
+variable first: Integer = tags.first()
+
+return 0

@@ -369,6 +369,7 @@ Vex comes with these types. Like every type, they must be imported before you us
 | [`String`](#string) | A piece of text, between double quotes. | `"Ada"` |
 | [`Symbol`](#symbol) | One character as people see it, like `é`, `😇` or `🇫🇷`. | `Symbol(value = "é")` |
 | [`List`](#list) | Several values of the same type, in order. `List<String>` holds texts. | `["rust", "go"]` |
+| [`Set`](#set) | Values without duplicates. `Set<String>` holds each tag once. | `Set<String>.empty().with(value = "new")` |
 | [`Map`](#map) | Values found by a key. `Map<String, Decimal>` gives a price for each name. | `["apple": 2]` |
 | [`Maybe`](#maybe) | A value that may be missing. See [Absent values](#absent-values-maybe). | `Maybe.None` |
 | [`Result`](#result) | The outcome of something that can fail. See [Errors](#errors-result). | `Result.Ok(42)` |
@@ -1280,6 +1281,8 @@ variable message: String = match tea.take_from(stock = 2) {
 | `OverflowError` | A number is too large for its type. |
 | `DivisionByZeroError` | A number is divided by zero. |
 | `DivisionError` | Either of the two above, from `divide`. |
+| `DuplicateValueError` | A list made into a [Set](#set) holds a value twice: see [unique](#unique-list). |
+| `DuplicateKeyError` | A list of entries made into a [Map](#map) holds a key twice. |
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: `DiskFullError`, `BrokenPipeError`, `PermissionDeniedError`, and other errors of the system. |
@@ -1601,6 +1604,7 @@ The functions of every built-in type.
 - [Symbol](#symbol)
 - [List](#list)
 - [Map](#map)
+- [Set](#set)
 - [Maybe](#maybe)
 - [Result](#result)
 
@@ -2995,7 +2999,9 @@ A list never changes: `append` gives a new list. Functions like `filter` and `ma
 - [aggregate (List)](#aggregate-list)
 - [sum (List)](#sum-list)
 - [join (List)](#join-list)
+- [unique (List)](#unique-list)
 - [to_map (List)](#to_map-list)
+- [to_set (List)](#to_set-list)
 - [equals (List)](#equals-list)
 
 ##### length (List)
@@ -3278,13 +3284,32 @@ variable text: String = ingredients.join(separator = ", ")
 
 [Back to List](#list)
 
-##### to_map (List)
+##### unique (List)
 
-Makes a [Map](#map) from a list of entries, in one go. A key given again keeps its first place, with the last value given for it.
+Gives the list without its repeats: each value once, where it first appears. The values are the ones a [Set](#set) can hold.
 
 <!-- skip -->
 ```typescript
-function (list: List<Entry<K, V>>) to_map(): Map<K, V>
+function (list: List<T>) unique(): List<T>
+```
+
+```typescript
+from vex import List
+from vex import String
+
+// ["new", "sale"]
+variable tags: List<String> = ["new", "sale", "new"].unique()
+```
+
+[Back to List](#list)
+
+##### to_map (List)
+
+Makes a [Map](#map) from a list of entries, in one go. It fails with a `DuplicateKeyError` when two entries have the same key: Vex does not choose which value to keep. Entries that are exactly the same can be dropped first with [unique](#unique-list).
+
+<!-- skip -->
+```typescript
+function (list: List<Entry<K, V>>) to_map(): Result<Map<K, V>, DuplicateKeyError>
 ```
 
 ```typescript
@@ -3292,14 +3317,41 @@ from vex import Entry
 from vex import Integer
 from vex import List
 from vex import Map
+from vex import Result
 from vex import String
 
-variable names: List<String> = ["Ada", "Grace"]
+variable names: List<String> = ["Ada", "Grace", "Ada"]
 
-// ["Ada": 3, "Grace": 5]
-variable lengths: Map<String, Integer> = names.map(with = function (name: String): Entry<String, Integer> {
+// ["Ada": 3, "Grace": 5]: without unique(), "Ada" would be there twice, and to_map() would fail
+variable lengths: Map<String, Integer> = match names.unique().map(with = function (name: String): Entry<String, Integer> {
   return Entry(key = name, value = name.length())
-}).to_map()
+}).to_map() {
+  Result.Ok(map) -> map
+  Result.Error -> [:]
+}
+```
+
+[Back to List](#list)
+
+##### to_set (List)
+
+Makes a [Set](#set) from the list, in order. It fails with a `DuplicateValueError` when a value is there twice: to drop the repeats on purpose, use [unique](#unique-list) first.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) to_set(): Result<Set<T>, DuplicateValueError>
+```
+
+```typescript
+from vex import Result
+from vex import Set
+from vex import String
+
+// "new" and "sale"
+variable tags: Set<String> = match ["new", "sale", "new"].unique().to_set() {
+  Result.Ok(set) -> set
+  Result.Error -> Set<String>.empty()
+}
 ```
 
 [Back to List](#list)
@@ -3345,7 +3397,8 @@ variable prices: Map<String, Decimal> = [
 ```
 
 - **Keys** are Integer, String, Symbol, Boolean, Decimal, or an [enumerable](#enumerables) whose variants hold no values. `Decimal(value = 2.5)` and `Decimal(value = 2.50)` are the same key.
-- **Order**: the entries stay in the order they were added. A key given again keeps its first place, with the last value given for it.
+- **No key twice**: between brackets, keys are values written there, like `"apple"` or `3`, and the compiler refuses a key given twice. Keys known only when the program runs go through [to_map](#to_map-list), which gives a Result.
+- **Order**: the entries stay in the order they were added.
 - **A map never changes**: `with` and `without` give a new map. Each copies the map, so to build a large one from your data, make a list of entries first, then the map at once with [to_map](#to_map-list).
 - **An empty map** is written `[:]`, with its type: `variable stock: Map<String, Integer> = [:]`.
 - **An entry** is a key with its value, given by [entries](#entries-map): `entry.key` and `entry.value`. It is written `Entry(key = "apple", value = 1.20)`.
@@ -3634,6 +3687,257 @@ variable equal: Boolean = prices.equals(value = same)
 
 [Back to API](#api)
 
+#### Set
+
+A set holds values without duplicates, like the tags of a product. It starts empty, with what it will hold, or is made from a list with [to_set](#to_set-list), which fails when a value is there twice:
+
+```typescript
+from vex import Result
+from vex import Set
+from vex import String
+
+variable labels: Set<String> = Set<String>.empty().with(value = "new")
+
+// "new" and "sale": unique() drops the second "new", so to_set() cannot fail here
+variable tags: Set<String> = match ["new", "sale", "new"].unique().to_set() {
+  Result.Ok(set) -> set
+  Result.Error -> Set<String>.empty()
+}
+```
+
+- **Values** are Integer, String, Symbol, Boolean, Decimal, or an [enumerable](#enumerables) whose variants hold no values, like the keys of a [Map](#map). `Decimal(value = 2.5)` and `Decimal(value = 2.50)` are the same value.
+- **Order**: the values stay in the order they were added.
+- **A set never changes**: `with`, `without`, `union`, `intersection` and `difference` give a new set.
+- **An empty set** is written with what it will hold: `Set<String>.empty()`.
+- **A value given twice** is never dropped without you saying so: `to_set()` gives a `DuplicateValueError`, and [unique](#unique-list) drops the repeats when that is what you want. `with` a value already there and `union` give each value once, as a set always holds it.
+
+- [length (Set)](#length-set)
+- [is_empty (Set)](#is_empty-set)
+- [has (Set)](#has-set)
+- [with (Set)](#with-set)
+- [without (Set)](#without-set)
+- [union (Set)](#union-set)
+- [intersection (Set)](#intersection-set)
+- [difference (Set)](#difference-set)
+- [values (Set)](#values-set)
+- [equals (Set)](#equals-set)
+
+##### length (Set)
+
+Gives how many values it holds.
+
+<!-- skip -->
+```typescript
+function (set: Set<T>) length(): Integer
+```
+
+```typescript
+from vex import Integer
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+
+// 2
+variable count: Integer = tags.length()
+```
+
+[Back to Set](#set)
+
+##### is_empty (Set)
+
+Gives `Boolean.True` when it holds no value.
+
+<!-- skip -->
+```typescript
+function (set: Set<T>) is_empty(): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+
+// Boolean.False
+variable untagged: Boolean = tags.is_empty()
+```
+
+[Back to Set](#set)
+
+##### has (Set)
+
+Gives `Boolean.True` when it holds the value.
+
+<!-- skip -->
+```typescript
+function (set: Set<T>) has(value: T): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+
+// Boolean.True
+variable on_sale: Boolean = tags.has(value = "sale")
+```
+
+[Back to Set](#set)
+
+##### with (Set)
+
+Gives a new set that also holds the value, at the end. A value it already holds changes nothing.
+
+<!-- skip -->
+```typescript
+function (set: Set<T>) with(value: T): Set<T>
+```
+
+```typescript
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+
+// "new", "sale", "gift"
+variable more: Set<String> = tags.with(value = "gift")
+```
+
+[Back to Set](#set)
+
+##### without (Set)
+
+Gives a new set without the value. A value it does not hold changes nothing.
+
+<!-- skip -->
+```typescript
+function (set: Set<T>) without(value: T): Set<T>
+```
+
+```typescript
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+
+// "new"
+variable fewer: Set<String> = tags.without(value = "sale")
+```
+
+[Back to Set](#set)
+
+##### union (Set)
+
+Gives a new set with the values of both: its own, then the new ones of the other.
+
+<!-- skip -->
+```typescript
+function (set: Set<T>) union(value: Set<T>): Set<T>
+```
+
+```typescript
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+
+// "new", "sale", "promo"
+variable all: Set<String> = tags.union(value = Set<String>.empty().with(value = "sale").with(value = "promo"))
+```
+
+[Back to Set](#set)
+
+##### intersection (Set)
+
+Gives a new set with the values both hold, in its own order.
+
+<!-- skip -->
+```typescript
+function (set: Set<T>) intersection(value: Set<T>): Set<T>
+```
+
+```typescript
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+
+// "sale"
+variable shared: Set<String> = tags.intersection(value = Set<String>.empty().with(value = "sale").with(value = "promo"))
+```
+
+[Back to Set](#set)
+
+##### difference (Set)
+
+Gives a new set with its values that the other does not hold.
+
+<!-- skip -->
+```typescript
+function (set: Set<T>) difference(value: Set<T>): Set<T>
+```
+
+```typescript
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+
+// "new"
+variable only_here: Set<String> = tags.difference(value = Set<String>.empty().with(value = "sale").with(value = "promo"))
+```
+
+[Back to Set](#set)
+
+##### values (Set)
+
+Gives its values, in order, as a [List](#list): to use `map`, `filter` and the other functions of a list.
+
+<!-- skip -->
+```typescript
+function (set: Set<T>) values(): List<T>
+```
+
+```typescript
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+
+// "new, sale"
+variable shown: String = tags.values().join(separator = ", ")
+```
+
+[Back to Set](#set)
+
+##### equals (Set)
+
+Gives `Boolean.True` when both sets hold the same values. The order does not matter.
+
+<!-- skip -->
+```typescript
+function (set: Set<T>) equals(value: Set<T>): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+
+// Boolean.True
+variable same: Boolean = tags.equals(value = Set<String>.empty().with(value = "sale").with(value = "new"))
+```
+
+[Back to Set](#set)
+
+[Back to API](#api)
+
 #### Maybe
 
 A Maybe is a value that may be missing. See [Absent values](#absent-values-maybe).
@@ -3747,16 +4051,17 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
   - **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left. Comments that look like todos do not compile.
   - **`Map<K, V>`**: values found by a key, like `["apple": 1.20]`. Keys are Integer, String, Symbol, Boolean, Decimal, or an enumerable whose variants hold no values.
+  - **`Set<T>`**: values without duplicates, like `Set<String>.empty().with(value = "new")`, with `union`, `intersection` and `difference`.
+  - **No hidden rule for repeats**: `list.unique()` drops them on purpose; `to_set()` and `to_map()` give a Result that fails on a repeat (`DuplicateValueError`, `DuplicateKeyError`), and the compiler refuses a key given twice in `["apple": 1.20]`.
   - **Function parameters**: `retry(action: function (attempt: Integer): Result<...>)`, on the functions of a type and in contracts.
 - **0.3**
   - **Files, HTTP and JSON**, built on capabilities: reading and writing files, `Request.get(url =)`, `response.json<Book>()`.
   - **Your own generic types**, like a `Page<T>`.
-  - **`Set<T>`**: values without duplicates.
   - **`Bytes`**: raw data, for files and HTTP bodies.
   - **`Random`**: secure random numbers by default, given as a `random` capability so tests can fix them: `random.integer(minimum =, maximum =)`, `random.pick(list =)`, `random.bytes(length =)`.
 - **0.4**
   - **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `clock` capability, so tests can fix it.
-  - **Any comparable value as a Map key**, like a type of yours, perhaps through a contract.
+  - **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
 - **1.0**
   - **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` (replacing `vexc --todos`), and a standard project layout.
   - **A language server**, for every editor: errors as you type, the type of a value on hover, going to a definition, and completion.

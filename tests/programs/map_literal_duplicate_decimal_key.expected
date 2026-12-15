@@ -1,0 +1,3 @@
+map_literal_duplicate_decimal_key.vex:7:82
+The key Decimal(value = 2.50) is already in this map, at line 7.
+(does not compile)

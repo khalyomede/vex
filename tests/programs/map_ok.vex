@@ -23,9 +23,8 @@ type Basket {
 }
 
 variable prices: Map<String, Decimal> = [
-  "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
   "apple": Decimal(value = 1.25),
+  "pear": Decimal(value = 2.10),
 ]
 variable more: Map<String, Decimal> = prices.with(key = "kiwi", value = Decimal(value = 0.50)).with(key = "pear", value = Decimal(value = 2.00))
 variable fewer: Map<String, Decimal> = more.without(key = "apple").without(key = "banana")
@@ -59,9 +58,18 @@ variable counts: Map<Integer, Integer> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
   return counted.with(key = item, value = item)
 })
 variable names: List<String> = ["ada", "bob", "ada"]
-variable lengths: Map<String, Integer> = names.map(with = function (name: String): Entry<String, Integer> {
+variable lengths: Map<String, Integer> = match names.unique().map(with = function (name: String): Entry<String, Integer> {
   return Entry(key = name, value = name.length())
-}).to_map()
+}).to_map() {
+  Result.Ok(map) -> map
+  Result.Error -> [:]
+}
+variable repeated: Boolean = match names.map(with = function (person: String): Entry<String, Integer> {
+  return Entry(key = person, value = person.length())
+}).to_map() {
+  Result.Ok -> Boolean.False
+  Result.Error -> Boolean.True
+}
 variable built: String = lengths.entries().map(with = function (entry: Entry<String, Integer>): String {
   return "${entry.key}=${entry.value}"
 }).join(separator = " ")
@@ -79,7 +87,7 @@ variable report: List<String> = [
   "same: ${same}, different: ${different}",
   "empty: ${nothing_left}",
   "counts: ${size}, last: ${last}, basket: ${in_basket}",
-  "built: ${built}",
+  "built: ${built}, ada twice: ${repeated}",
 ]
 
 return match await report.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {

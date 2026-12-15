@@ -1,0 +1,12 @@
+platform console
+
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import String
+
+variable entries: List<Entry<String, Integer>> = [Entry(key = "apple", value = 3)]
+variable stock: Map<String, Integer> = entries.to_map()
+
+return 0

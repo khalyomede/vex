@@ -1,0 +1,3 @@
+set_union_wrong_type.vex:9:49
+Expected Set<String>, but this is Set<Integer>.
+(does not compile)

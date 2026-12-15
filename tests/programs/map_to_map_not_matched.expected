@@ -1,0 +1,4 @@
+map_to_map_not_matched.vex:10:40
+Expected Map<String, Integer>, but this is Result<Map<String, Integer>, DuplicateKeyError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+(does not compile)

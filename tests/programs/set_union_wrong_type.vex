@@ -1,0 +1,11 @@
+platform console
+
+from vex import Integer
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new")
+variable numbers: Set<Integer> = Set<Integer>.empty().with(value = 1)
+variable both: Set<String> = tags.union(value = numbers)
+
+return 0

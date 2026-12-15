@@ -1,0 +1,10 @@
+platform console
+
+from vex import Integer
+from vex import Map
+from vex import String
+
+variable fruit: String = "apple"
+variable stock: Map<String, Integer> = [fruit: 3]
+
+return 0

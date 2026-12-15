@@ -1,0 +1,5 @@
+set_unknown_function.vex:8:27
+A Set has no function "first". It has: length(), is_empty(), equals(value = <Set>), has(value = <value>),
+with(value = <value>), without(value = <value>), union(value = <Set>), intersection(value = <Set>),
+difference(value = <Set>), values().
+(does not compile)

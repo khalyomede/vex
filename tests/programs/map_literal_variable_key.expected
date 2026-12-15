@@ -1,0 +1,4 @@
+map_literal_variable_key.vex:8:41
+The keys of a map written with [ ] are values written here, like "apple" or 3, so the compiler can check that none is there twice.
+For keys known only when the program runs, make a List<Entry<K, V>> and use to_map(), which gives a Result.
+(does not compile)

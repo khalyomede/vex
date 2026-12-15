@@ -1,0 +1,3 @@
+set_to_set_float.vex:5:27
+The values of a Set are Integer, String, Symbol, Boolean, Decimal or an enumerable whose variants hold no values, not Float.
+(does not compile)

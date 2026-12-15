@@ -1,0 +1,8 @@
+platform console
+
+from vex import List
+from vex import String
+
+variable names: List<String> = List<String>.empty()
+
+return 0

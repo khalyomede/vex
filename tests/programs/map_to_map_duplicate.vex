@@ -1,0 +1,19 @@
+platform console
+
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+variable entries: List<Entry<String, Integer>> = [Entry(key = "apple", value = 3), Entry(key = "apple", value = 5)]
+variable message: String = match entries.to_map() {
+  Result.Ok -> "built"
+  Result.Error(error) -> error.message()
+}
+
+return match await Output.log(message = message) {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

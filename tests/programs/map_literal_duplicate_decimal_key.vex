@@ -1,0 +1,9 @@
+platform console
+
+from vex import Decimal
+from vex import Map
+from vex import String
+
+variable labels: Map<Decimal, String> = [Decimal(value = 2.5): "two and a half", Decimal(value = 2.50): "again"]
+
+return 0

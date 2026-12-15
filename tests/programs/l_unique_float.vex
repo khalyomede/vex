@@ -1,0 +1,8 @@
+platform console
+
+from vex import Float
+from vex import List
+
+variable prices: List<Float> = [1.5, 1.5].unique()
+
+return 0

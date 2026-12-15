@@ -1,0 +1,7 @@
+platform console
+
+from vex import Integer
+
+variable count: Integer = [].to_set().length()
+
+return 0

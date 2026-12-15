@@ -1,0 +1,9 @@
+platform console
+
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>.empty().with(value = "new")
+variable more: Set<String> = tags.with(value = 1)
+
+return 0

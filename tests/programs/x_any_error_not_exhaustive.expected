@@ -1,4 +1,4 @@
 x_any_error_not_exhaustive.vex:18:26
-This match is not exhaustive: 19 errors are missing, such as OverflowError.
+This match is not exhaustive: 21 errors are missing, such as OverflowError.
 Add an arm for each one, or end with "Error -> ..." to cover all the rest.
 (does not compile)

@@ -1,0 +1,11 @@
+tags: new, sale, promo (3)
+with: new, sale, promo, gift
+without: new, promo, gift
+union: new, sale, promo, clearance
+intersection: promo
+difference: new, sale
+empty: true, sale: true, gift: false
+decimals: 2, sizes: 2
+same in another order: true, different: false
+to_set with a repeat fails: true, unique: ada, bob, cy
+exit 0
