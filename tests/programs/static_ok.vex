@@ -1,0 +1,85 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Error
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type NegativeTotalError implement Error {
+  total: Integer
+}
+
+function (error: NegativeTotalError) message(): String {
+  return "A receipt cannot total ${error.total}."
+}
+
+union ReceiptError { ConversionError | NegativeTotalError }
+
+type Receipt {
+  total: Integer
+}
+
+function Receipt.new(total: Integer): Result<Receipt, NegativeTotalError> {
+  return match total.is_less_than(value = 0) {
+    Boolean.True -> Result.Error(NegativeTotalError(total = total))
+    Boolean.False -> Result.Ok(Receipt { total = total })
+  }
+}
+
+// A function of the type itself: called on the type's name, not on a value.
+function Receipt.from_text(text: String): Result<Receipt, ReceiptError> {
+  variable total: Integer = try text.to_integer()
+  return Receipt(total = total)
+}
+
+function Receipt.empty(): Receipt {
+  return Receipt.zero()
+}
+
+function Receipt.zero(): Receipt {
+  return Receipt(total = 0)
+}
+
+async function Receipt.announce(receipt: Receipt): Result<Nothing, OutputError> {
+  return await Output.log(message = "Total: ${receipt.total}")
+}
+
+enumerable Color {
+  Red
+  Blue
+}
+
+function Color.default(): Color {
+  return Color.Blue
+}
+
+function (color: Color) name(): String {
+  return match color {
+    Color.Red -> "red"
+    Color.Blue -> "blue"
+  }
+}
+
+variable empty: Receipt = Receipt.empty()
+
+return match Receipt.from_text(text = "42") {
+  Result.Error -> 1
+  Result.Ok(receipt) -> match await Receipt.announce(receipt = receipt) {
+    Result.Error -> 2
+    Result.Ok -> match Receipt.from_text(text = "-3") {
+      Result.Ok -> 3
+      Result.Error(error) -> match await Output.log(message = error.message()) {
+        Result.Error -> 4
+        Result.Ok -> match await Output.log(message = Color.default().name()) {
+          Result.Error -> 5
+          Result.Ok -> 0
+        }
+      }
+    }
+  }
+}

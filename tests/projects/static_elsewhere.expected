@@ -1,0 +1,3 @@
+Other.vex:11:10
+Size.large goes in Size.vex, next to its type.
+(does not compile)

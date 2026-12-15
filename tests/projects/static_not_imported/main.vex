@@ -1,0 +1,14 @@
+platform console
+module app
+
+from vex import Output
+from vex import Result
+
+from app import Box
+
+variable box: Box = Box(size = Size.small())
+
+return match await Output.log(message = box.size.describe()) {
+  Result.Error -> 1
+  Result.Ok -> 0
+}

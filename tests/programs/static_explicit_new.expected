@@ -1,0 +1,3 @@
+static_explicit_new.vex:13:21
+new is called through the type's name: Box(...).
+(does not compile)

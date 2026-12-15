@@ -1,0 +1,34 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import Result
+from vex import String
+
+type TooSmallError implement Error {}
+
+function (error: TooSmallError) message(): String {
+  variable minimum: Integer = Box.minimum()
+  return "A box is at least ${minimum} wide."
+}
+
+type Box {
+  width: Integer
+}
+
+function Box.minimum(): Integer {
+  return 2
+}
+
+function Box.new(width: Integer): Result<Box, TooSmallError> {
+  return match width.is_less_than(value = Box.minimum()) {
+    Boolean.True -> Result.Error(TooSmallError())
+    Boolean.False -> Result.Ok(Box { width = width })
+  }
+}
+
+variable wide: Box = Box(width = 5)
+variable narrow: Box = Box(width = 1)
+
+return 0

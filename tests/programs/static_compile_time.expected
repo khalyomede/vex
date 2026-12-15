@@ -1,0 +1,4 @@
+static_compile_time.vex:32:24
+Box(...) always fails with these values, with TooSmallError:
+A box is at least 2 wide.
+(does not compile)

@@ -1,0 +1,15 @@
+platform console
+module app
+
+from vex import Output
+from vex import Result
+
+from app import Other
+from app import Size
+
+variable other: Other = Other(value = 1)
+
+return match await Output.log(message = Size.small().describe()) {
+  Result.Error -> 1
+  Result.Ok -> 0
+}

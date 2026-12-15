@@ -1,0 +1,13 @@
+module app
+
+from vex import Integer
+
+from app import Size
+
+type Other {
+  value: Integer
+}
+
+function Size.large(): Size {
+  return Size(width = 9)
+}

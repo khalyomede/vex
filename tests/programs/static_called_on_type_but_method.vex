@@ -1,0 +1,15 @@
+platform console
+
+from vex import Integer
+
+type Box {
+  width: Integer
+}
+
+function (box: Box) doubled(): Box {
+  return Box(width = box.width)
+}
+
+variable box: Box = Box.doubled()
+
+return 0

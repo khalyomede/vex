@@ -38,7 +38,8 @@
      }
 
    Types: Integer (i64), Float (finite f64), String, Boolean, Nothing, Result<T, E>,
-   declared types with validated constructors, error types and unions of them, and
+   declared types with validated constructors (Longitude.new) and other functions on the
+   type itself (Receipt.from_text, called on the type's name), error types and unions of them, and
    List<T>, with [ ... ] literals and functions given to map, filter and aggregate.
    Built-in errors: OverflowError, DivisionByZeroError, DivisionError (both),
    AssertionError, ConversionError, and OutputError: a built-in union of DiskFullError,
@@ -1559,7 +1560,7 @@ let rec is_literal (e : expr) =
   | Variant ("Maybe", "Some", Some p) -> is_literal p
   | Variant ("Maybe", "None", None) -> true
   | Variant (n, _, None) when n <> "Result" -> true
-  | Static (n, _, args) when not (List.mem n [ "Output"; "Test"; "Assert" ]) ->
+  | Static (n, v, args) when is_upper v.[0] && not (List.mem n [ "Output"; "Test"; "Assert" ]) ->
       List.for_all (fun a -> is_literal a.value) args
   (* A value of a declared type, built from literals: Size(width = 1) or Size { width = 1 }. *)
   | (Call (n, args) | Construct (n, args)) when n <> "" && Char.uppercase_ascii n.[0] = n.[0] && n <> "Test" ->
@@ -1571,6 +1572,7 @@ type ctx = {
   funcs : (string, func * ty list * ty) Hashtbl.t;  (* resolved parameter and return types *)
   methods_tbl : (string * string, func * ty list * ty) Hashtbl.t;  (* (type, name): functions of values *)
   ctors : (string, func * ty list * ty) Hashtbl.t;  (* type: its new *)
+  statics : (string * string, func * ty list * ty) Hashtbl.t;  (* (type, name): functions of the type itself *)
   self_type : string option;  (* the type whose function is being checked *)
   pending : (expr * string * arg list) list ref;  (* constructor calls to evaluate at compile time *)
   current : func option;  (* None at the top level *)
@@ -1727,7 +1729,7 @@ and infer_desc ctx env e : ty =
           match Hashtbl.find_opt ctx.ctors name with
           | Some (f, param_tys, ret) ->
               (match ctx.current with
-               | Some { owner = Constructor (t, _); _ } when t = name ->
+               | Some { owner = Constructor (t, _); fname = "new"; _ } when t = name ->
                    fail e.pos
                      (sprintf
                         "Inside %s.new, %s(...) would call new again, forever. Build the value with its fields: %s { ... }"
@@ -1786,6 +1788,19 @@ and infer_desc ctx env e : ty =
           fail e.pos
             (sprintf "%s.%s holds values. Write: %s.%s(%s)" n v n v
                (String.concat ", " (List.map (fun (f, _) -> f ^ " = ...") fields))))
+  | Static (n, m, args) when Hashtbl.mem ctx.statics (n, m) ->
+      let f, param_tys, ret = Hashtbl.find ctx.statics (n, m) in
+      let params = List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys in
+      check_args ctx env e.pos (n ^ "." ^ m) params args;
+      if f.is_async then T_async ret else ret
+  | Static (n, "new", _) when Hashtbl.mem ctx.unions.types n ->
+      fail e.pos (sprintf "new is called through the type's name: %s(...)." n)
+  | Static (n, m, _) when (Hashtbl.mem ctx.unions.types n || Hashtbl.mem ctx.unions.enums n) && not (is_upper m.[0]) ->
+      fail e.pos
+        (if Hashtbl.mem ctx.methods_tbl (n, m) then
+           sprintf "%s is a function of %s values, so it is called on a value: value.%s(...)." m n m
+         else
+           sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m n m)
   | Static (n, v, args) when Hashtbl.mem ctx.unions.enums n -> (
       match Hashtbl.find_opt ctx.unions.variant_fields (n, v) with
       | None -> no_variant ctx.unions e.pos n v
@@ -2466,6 +2481,7 @@ type checked = {
   funcs : (string, func * ty list * ty) Hashtbl.t;
   methods_tbl : (string * string, func * ty list * ty) Hashtbl.t;
   ctors : (string, func * ty list * ty) Hashtbl.t;
+  statics : (string * string, func * ty list * ty) Hashtbl.t;
   pending : (expr * string * arg list) list;
 }
 
@@ -2478,7 +2494,8 @@ let check (prog : program) : checked =
   let unions = check_unions prog.unions prog.types prog.contracts in
   check_types unions prog.types;
   check_contracts unions prog.contracts;
-  let funcs = Hashtbl.create 16 and methods_tbl = Hashtbl.create 16 and ctors = Hashtbl.create 8 in
+  let funcs = Hashtbl.create 16 and methods_tbl = Hashtbl.create 16 and ctors = Hashtbl.create 8
+  and statics = Hashtbl.create 8 in
   let declared_type pos (te : type_expr) =
     match declared unions (resolve unions te) with
     | Some n -> n
@@ -2535,13 +2552,12 @@ let check (prog : program) : checked =
           if Hashtbl.mem methods_tbl (n, f.fname) then
             fail f.fpos (sprintf "%s already has a function named \"%s\"." n f.fname);
           Hashtbl.add methods_tbl (n, f.fname) sig_
+      (* A function of the type itself: function Receipt.from_text(text: String): ... *)
+      | Constructor (tname, tpos) when f.fname <> "new" ->
+          let n = declared_type tpos { tname; targs = []; tpos } in
+          if Hashtbl.mem statics (n, f.fname) then fail f.fpos (sprintf "%s.%s is declared twice." n f.fname);
+          Hashtbl.add statics (n, f.fname) sig_
       | Constructor (n, tpos) ->
-          if f.fname <> "new" then
-            fail f.fpos
-              (sprintf
-                 "Only \"new\" can be declared on a type itself. A function of its values takes a receiver:\n\
-                  function (value: %s) %s(...): Type { ... }"
-                 n f.fname);
           ignore (declared_type tpos { tname = n; targs = []; tpos });
           if Hashtbl.mem unions.enums n then
             fail tpos
@@ -2612,7 +2628,7 @@ let check (prog : program) : checked =
     keepers;
   let pending = ref [] in
   let ctx_for f ret owner =
-    { unions; funcs; methods_tbl; ctors; self_type = owner; pending; current = f; ret_ty = ret;
+    { unions; funcs; methods_tbl; ctors; statics; self_type = owner; pending; current = f; ret_ty = ret;
       async_ok = (match f with Some f -> f.is_async | None -> true); has_output }
   in
   List.iter
@@ -2626,6 +2642,9 @@ let check (prog : program) : checked =
             let n = declared_type rty.tpos rty in
             let _, p, r = Hashtbl.find methods_tbl (n, f.fname) in
             ((), p, r, Some n, [ (rname, resolve unions rty) ])
+        | Constructor (n, _) when f.fname <> "new" ->
+            let _, p, r = Hashtbl.find statics (n, f.fname) in
+            ((), p, r, Some n, [])
         | Constructor (n, _) ->
             let _, p, r = Hashtbl.find ctors n in
             ((), p, r, Some n, [])
@@ -2634,7 +2653,7 @@ let check (prog : program) : checked =
       check_stmts (ctx_for (Some f) ret owner) env f.body f.fend)
     prog.funcs;
   check_stmts (ctx_for None T_exit_code None) [] prog.main prog.main_end;
-  { u = unions; funcs; methods_tbl; ctors; pending = List.rev !pending }
+  { u = unions; funcs; methods_tbl; ctors; statics; pending = List.rev !pending }
 
 (* ---------- Compile-time evaluation of constructors ----------
 
@@ -2858,6 +2877,10 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | Lambda l -> V_lambda (l, env)
     | Box (inner, _) -> eval env inner
     | Field (inner, f) -> field (eval env inner) f
+    | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
+        let f, _, _ = Hashtbl.find c.statics (n, m) in
+        if f.is_async then raise Give_up;
+        run f (args_of args)
     | Static (n, v, args) when Hashtbl.mem c.u.enums n -> V_variant (v, args_of args)
     | Static _ | Await _ -> raise Give_up
     | Method (recv, m, args) -> (
@@ -3363,6 +3386,9 @@ let generate (prog : program) (c : checked) : string =
     | Call (name, args) ->
         let f, param_tys, _ = Hashtbl.find funcs name in
         gen_call ret ("vex_f_" ^ name) [] (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys) args
+    | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
+        let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
+        gen_call ret (sprintf "vex_s_%s_%s" n m) [] (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys) args
     | Static ("Output", "log", [ a ]) -> sprintf "vex_output_log(%s)" (gen ret a.value)
     | Static ("Test", "run", [ a ]) ->
         let l = fresh () in
@@ -3751,6 +3777,7 @@ let generate (prog : program) (c : checked) : string =
           ( Hashtbl.find c.methods_tbl (n, f.fname),
             sprintf "vex_m_%s_%s" n f.fname,
             [ sprintf "%s v_%s" (c_type rt) rname ] )
+      | Constructor (n, _) when f.fname <> "new" -> (Hashtbl.find c.statics (n, f.fname), sprintf "vex_s_%s_%s" n f.fname, [])
       | Constructor (n, _) -> (Hashtbl.find c.ctors n, "vex_new_" ^ n, [])
     in
     need ret;
@@ -4120,8 +4147,8 @@ static const char *vex_concat(int count, ...) {
 (* ---------- Modules: a program and the files it imports ----------
 
    The program file starts with "platform console"; every other file starts with
-   "module app" and declares one thing, named like the file: a type with its new and its
-   functions (Longitude.vex), a union (PlaceError.vex), or a function (describe.vex).
+   "module app" and declares one thing, named like the file: a type with its new, its
+   other functions on the type and of its values (Longitude.vex), a union (PlaceError.vex), or a function (describe.vex).
    "from app import Longitude" reads Longitude.vex next to the program. Each file sees
    what it declares, what it imports, and the built-ins; the files are then checked
    together as one program. *)
@@ -4172,7 +4199,7 @@ let check_one_thing (p : program) (name : string) =
       match f.owner with
       | Receiver (_, _, rty) when rty.tname <> name ->
           fail f.fpos (sprintf "This is a function of %s, so it goes in %s.vex, next to its type." rty.tname rty.tname)
-      | Constructor (t, tpos) when t <> name -> fail tpos (sprintf "%s.new goes in %s.vex, next to its type." t t)
+      | Constructor (t, tpos) when t <> name -> fail tpos (sprintf "%s.%s goes in %s.vex, next to its type." t f.fname t)
       | _ -> ())
     p.funcs
 

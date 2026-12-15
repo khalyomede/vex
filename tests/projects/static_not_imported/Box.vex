@@ -1,0 +1,7 @@
+module app
+
+from app import Size
+
+type Box {
+  size: Size
+}

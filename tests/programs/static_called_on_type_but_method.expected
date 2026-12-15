@@ -1,0 +1,3 @@
+static_called_on_type_but_method.vex:13:21
+doubled is a function of Box values, so it is called on a value: value.doubled(...).
+(does not compile)

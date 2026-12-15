@@ -1,0 +1,15 @@
+platform console
+
+from vex import Integer
+
+type Box {
+  width: Integer
+}
+
+function Box.new(width: Integer): Box {
+  return Box { width = width }
+}
+
+variable box: Box = Box.new(width = 1)
+
+return 0

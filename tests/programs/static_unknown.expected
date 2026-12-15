@@ -1,0 +1,4 @@
+static_unknown.vex:9:21
+Box has no function "large". To add one, write:
+function Box.large(...): Type { ... }
+(does not compile)

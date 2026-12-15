@@ -1,0 +1,12 @@
+platform console
+module app
+
+from vex import Output
+from vex import Result
+
+from app import Size
+
+return match await Output.log(message = Size.small().describe()) {
+  Result.Error -> 1
+  Result.Ok -> 0
+}

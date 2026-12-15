@@ -1,0 +1,3 @@
+static_wrong_argument.vex:13:32
+"Box.square" has no argument named "size". Its arguments are: side.
+(does not compile)

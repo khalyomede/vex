@@ -489,7 +489,29 @@ variable text: String = ada.greeting()
 
 Every argument is named, so they can be written in any order. Function names are written in `snake_case`.
 
-For now, `new` is the only function declared on a type itself rather than on its values: see [Check at instantiation](#check-at-instantiation-new). Other functions on the type itself, and your own functions on built-in types like Integer, are planned: see the [Roadmap](#roadmap).
+A function can also belong to the type itself rather than to one of its values. It has no receiver: its name follows the type's, and it is called on the type's name. It suits the work that makes a value, like reading one from a text.
+
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import Result
+from vex import String
+
+type Receipt {
+  total: Integer
+}
+
+function Receipt.from_text(text: String): Result<Receipt, ConversionError> {
+  variable total: Integer = try text.to_integer()
+  return Result.Ok(Receipt(total = total))
+}
+
+variable receipt: Result<Receipt, ConversionError> = Receipt.from_text(text = "42")
+```
+
+`new` is one of these functions, with a role of its own: it checks every value of the type, and is called as `Receipt(...)`. See [Check at instantiation](#check-at-instantiation-new).
+
+Your own functions on built-in types like Integer are planned: see the [Roadmap](#roadmap).
 
 ##### Choosing the type of a function
 
@@ -2682,7 +2704,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`. Capabilities and their fakes rely on them.
   - **Functions stored in variables**.
   - **Functions on built-in types**, in a file named after the type, like `Integer.vex`.
-  - **Functions on the type itself**, like `Receipt.from_text(text =)`, next to `new`.
   - **A `Rune` type**, for single characters.
   - **Any value in a text**: `${...}` accepts Booleans, and any type that has a `to_string()` function.
 - **0.3**

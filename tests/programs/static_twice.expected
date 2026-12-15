@@ -1,0 +1,3 @@
+static_twice.vex:13:14
+Box.small is declared twice.
+(does not compile)

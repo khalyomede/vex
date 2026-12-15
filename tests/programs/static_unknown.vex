@@ -1,0 +1,11 @@
+platform console
+
+from vex import Integer
+
+type Box {
+  width: Integer
+}
+
+variable box: Box = Box.large()
+
+return 0
