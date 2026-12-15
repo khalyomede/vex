@@ -368,8 +368,28 @@ variable first_name: String = "Ada"
 variable greeting: String = "Hello ${first_name}"
 ```
 
-> [!WARNING]
-> Only `String`, `Integer` and `Float` values can go inside `${...}` for now. For a Boolean, an enumerable or your own type, build the text first, for example with [match](#conditions).
+Any value that has a `to_string()` function can go inside `${...}`. Every built-in has one: a Boolean reads `true` or `false`. Your own types, enumerables and contracts choose how they read by declaring theirs:
+
+```typescript
+from vex import Integer
+from vex import String
+
+type Money {
+  cents: Integer
+}
+
+function (money: Money) to_string(): String {
+  variable cents: Integer = money.cents
+  return "${cents} cents"
+}
+
+variable price: Money = Money(cents = 250)
+
+// "Price: 250 cents"
+variable label: String = "Price: ${price}"
+```
+
+A type without `to_string()` cannot go inside `${...}`: the compiler shows the function to write.
 
 [Back to Types](#types)
 
@@ -1437,6 +1457,7 @@ A Boolean is either `Boolean.True` or `Boolean.False`. See [Conditions](#conditi
 - [and (Boolean)](#and-boolean)
 - [or (Boolean)](#or-boolean)
 - [equals (Boolean)](#equals-boolean)
+- [to_string (Boolean)](#to_string-boolean)
 
 ##### not (Boolean)
 
@@ -1517,6 +1538,27 @@ variable subscribed: Boolean = Boolean.False
 
 // Boolean.False
 variable up_to_date: Boolean = wants_newsletter.equals(value = subscribed)
+```
+
+[Back to Boolean](#boolean)
+
+##### to_string (Boolean)
+
+Gives `"true"` or `"false"`. It is what `${...}` writes for a Boolean.
+
+<!-- skip -->
+```typescript
+function (boolean: Boolean) to_string(): String
+```
+
+```typescript
+from vex import Boolean
+from vex import String
+
+variable is_paid: Boolean = Boolean.True
+
+// "true"
+variable text: String = is_paid.to_string()
 ```
 
 [Back to Boolean](#boolean)
@@ -2073,6 +2115,7 @@ A String is a piece of text.
 - [starts_with (String)](#starts_with-string)
 - [ends_with (String)](#ends_with-string)
 - [split (String)](#split-string)
+- [to_string (String)](#to_string-string)
 - [to_integer (String)](#to_integer-string)
 - [to_float (String)](#to_float-string)
 
@@ -2219,6 +2262,26 @@ variable tags: String = "vex,compiler,ocaml"
 
 // ["vex", "compiler", "ocaml"]
 variable each_tag: List<String> = tags.split(separator = ",")
+```
+
+[Back to String](#string)
+
+##### to_string (String)
+
+Gives the same text. Every built-in has a `to_string()`, so any of them can go inside `${...}`.
+
+<!-- skip -->
+```typescript
+function (text: String) to_string(): String
+```
+
+```typescript
+from vex import String
+
+variable name: String = "Ada"
+
+// "Ada"
+variable same: String = name.to_string()
 ```
 
 [Back to String](#string)
@@ -2705,7 +2768,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Functions stored in variables**.
   - **Functions on built-in types**, in a file named after the type, like `Integer.vex`.
   - **A `Rune` type**, for single characters.
-  - **Any value in a text**: `${...}` accepts Booleans, and any type that has a `to_string()` function.
 - **0.3**
   - **Files, HTTP and JSON**, built on capabilities: reading and writing files, `Request.get(url =)`, `response.json<Book>()`.
   - **Your own generic types**, like a `Page<T>`.

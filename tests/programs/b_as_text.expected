@@ -1,3 +1,2 @@
-b_as_text.vex:6:49
-Only String, Integer and Float values can go inside a text, but "b" is Boolean.
-(does not compile)
+b is true
+exit 0

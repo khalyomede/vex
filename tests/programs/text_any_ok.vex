@@ -1,0 +1,60 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+type Money {
+  cents: Integer
+}
+
+function (money: Money) to_string(): String {
+  variable cents: Integer = money.cents
+  return "${cents} cents"
+}
+
+enumerable Status {
+  Open
+  Closed
+}
+
+function (status: Status) to_string(): String {
+  return match status {
+    Status.Open -> "open"
+    Status.Closed -> "closed"
+  }
+}
+
+contract Printable {
+  to_string(): String
+}
+
+type Tag implement Printable {
+  name: String
+}
+
+function (tag: Tag) to_string(): String {
+  variable name: String = tag.name
+  return "#${name}"
+}
+
+type Order {
+  price: Money
+  status: Status
+  paid: Boolean
+  tag: Printable
+}
+
+variable order: Order = Order(price = Money(cents = 250), status = Status.Open, paid = Boolean.False, tag = Tag(name = "gift"))
+variable empty: Boolean = "".is_empty()
+variable word: String = "word".to_string()
+
+return match await Output.log(message = "${order.price} ${order.status} paid: ${order.paid} ${order.tag} ${empty} ${word}") {
+  Result.Error -> 1
+  Result.Ok -> match await Output.log(message = Boolean.True.to_string()) {
+    Result.Error -> 2
+    Result.Ok -> 0
+  }
+}

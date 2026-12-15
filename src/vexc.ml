@@ -96,7 +96,8 @@ let fail pos msg = raise (Compile_error (pos, msg))
 
 (* ---------- Lexer ---------- *)
 
-(* ${name} or ${name.field.field}. The checker records the type holding each field. *)
+(* ${name} or ${name.field.field}. The checker records the type holding each field. The
+   value is any type with to_string(): String, built-ins included; it is written with it. *)
 type interp = { var : string; fields : string list; ipos : pos; mutable ity : ty option; mutable ipath : ty list }
 
 and text_part = Lit of string | Interp of interp
@@ -1125,8 +1126,11 @@ let methods =
     (T_boolean, "equals", [ ("value", T_boolean) ], T_boolean);
     (* Conversions say in their type when they can fail. Text is read like a Vex literal:
        "-12" or "2.5", without spaces, exponents or a leading "+". *)
+    (* Every built-in reads as a text with to_string(), and so goes inside "${...}". *)
     (T_integer, "to_string", [], T_string);
     (T_float, "to_string", [], T_string);
+    (T_boolean, "to_string", [], T_string);
+    (T_string, "to_string", [], T_string);
     (* Exact up to 2^53, the nearest Float above. *)
     (T_integer, "to_float", [], T_float);
     (T_string, "to_integer", [], T_result (T_integer, T_error "ConversionError"));
@@ -1674,13 +1678,36 @@ and infer_desc ctx env e : ty =
                   start it.fields
               in
               it.ipath <- List.rev !path;
+              let shown = String.concat "." (it.var :: it.fields) in
               match t with
-              | T_integer | T_string | T_float -> it.ity <- Some t
-              | t ->
-                  fail it.ipos
-                    (sprintf "Only String, Integer and Float values can go inside a text, but \"%s\" is %s."
-                       (String.concat "." (it.var :: it.fields))
-                       (show_ty t))))
+              | T_integer | T_string | T_float | T_boolean -> it.ity <- Some t
+              | T_contract c -> (
+                  match List.assoc_opt "to_string" (Hashtbl.find ctx.unions.sigs_of c) with
+                  | Some (false, [], T_string) -> it.ity <- Some t
+                  | _ ->
+                      fail it.ipos
+                        (sprintf "\"%s\" is a %s, which does not promise to_string(), so it cannot go inside \"${...}\".\n\
+                                  To promise it, add to the contract: to_string(): String" shown c))
+              | t -> (
+                  match declared ctx.unions t with
+                  | Some n -> (
+                      match Hashtbl.find_opt ctx.methods_tbl (n, "to_string") with
+                      | Some (f, [], T_string) when not f.is_async -> it.ity <- Some t
+                      | Some _ ->
+                          fail it.ipos
+                            (sprintf "\"%s\" is %s, whose to_string() cannot write it inside \"${...}\". It must be:\n\
+                                      function (%s: %s) to_string(): String { ... }"
+                               shown (with_article n) (snake_of n) n)
+                      | None ->
+                          fail it.ipos
+                            (sprintf "\"%s\" is %s, which has no to_string(), so it cannot go inside \"${...}\".\n\
+                                      To choose how it reads, write:\n\
+                                      function (%s: %s) to_string(): String { ... }"
+                               shown (with_article n) (snake_of n) n))
+                  | None ->
+                      fail it.ipos
+                        (sprintf "Only values with a to_string() function can go inside \"${...}\", but \"%s\" is %s."
+                           shown (show_ty t)))))
         parts;
       T_string
   | Var name -> (
@@ -2719,6 +2746,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | _ -> raise Give_up
   in
   let text_of = function
+    | V_bool b -> if b then "true" else "false"
     | V_int n -> Int64.to_string n
     | V_float f -> float_text f
     | V_string s -> s
@@ -2818,6 +2846,8 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | V_bool a, "equals" -> V_bool (match arg "value" with V_bool b -> a = b | _ -> raise Give_up)
     | V_int a, "to_string" -> V_string (Int64.to_string a)
     | V_float a, "to_string" -> V_string (float_text a)
+    | V_bool a, "to_string" -> V_string (if a then "true" else "false")
+    | V_string a, "to_string" -> V_string a
     | V_int a, "to_float" -> V_float (Int64.to_float a)
     | V_string a, "to_integer" -> (
         match if number_text false a then Int64.of_string_opt a else None with
@@ -2857,7 +2887,19 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
              (List.map
                 (function
                   | Lit s -> s
-                  | Interp it -> text_of (List.fold_left field (lookup env it.var) it.fields))
+                  | Interp it -> (
+                      let v = List.fold_left field (lookup env it.var) it.fields in
+                      (* A declared type reads as text through its own to_string(). *)
+                      let own n =
+                        match Hashtbl.find_opt c.methods_tbl (n, "to_string") with
+                        | Some (f, _, _) -> text_of (run f [ (receiver_name f, v) ])
+                        | None -> raise Give_up
+                      in
+                      match (it.ity, v) with
+                      | Some (T_user n | T_error n | T_enum n), _ -> own n
+                      | Some (T_contract _), V_record (n, _) -> own n
+                      | Some (T_contract _), _ -> raise Give_up
+                      | _ -> text_of v))
                 parts))
     | Var n -> lookup env n
     | Call (name, args) when is_upper name.[0] -> (
@@ -3351,6 +3393,10 @@ let generate (prog : program) (c : checked) : string =
               match it.ity with
               | Some T_integer -> sprintf "vex_integer_to_text(%s)" value
               | Some T_float -> sprintf "vex_float_to_text(%s)" value
+              | Some T_boolean -> sprintf "vex_Boolean_to_string(%s)" value
+              | Some (T_contract c) -> sprintf "vex_c_%s_to_string(%s)" c value
+              | Some t when declared unions t <> None ->
+                  sprintf "vex_m_%s_to_string(%s)" (Option.get (declared unions t)) value
               | _ -> value)
         in
         match parts with
@@ -3997,6 +4043,8 @@ static vex_List_String vex_String_split(const char *a, const char *separator) {
 static int vex_Boolean_equals(int a, int b) { return (!a) == (!b); }
 static const char *vex_Integer_to_string(int64_t a) { return vex_integer_to_text(a); }
 static const char *vex_Float_to_string(double a) { return vex_float_to_text(a); }
+static const char *vex_Boolean_to_string(int a) { return a ? "true" : "false"; }
+static const char *vex_String_to_string(const char *a) { return a; }
 static double vex_Integer_to_float(int64_t a) { return (double)a; }
 /* A number written the way Vex writes one: -12, or 2.5 when decimals are allowed. */
 static int vex_number_text(const char *s, int decimals) {

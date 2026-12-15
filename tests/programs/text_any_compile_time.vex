@@ -1,0 +1,45 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Result
+from vex import String
+
+enumerable Unit {
+  Meter
+  Foot
+}
+
+function (unit: Unit) to_string(): String {
+  return match unit {
+    Unit.Meter -> "m"
+    Unit.Foot -> "ft"
+  }
+}
+
+type NotMetricError implement Error {
+  unit: Unit
+  strict: Boolean
+}
+
+function (error: NotMetricError) message(): String {
+  variable unit: Unit = error.unit
+  variable strict: Boolean = error.strict
+  return "Only meters are allowed, not ${unit} (strict: ${strict})."
+}
+
+type Length {
+  unit: Unit
+}
+
+function Length.new(unit: Unit): Result<Length, NotMetricError> {
+  return match unit.equals(value = Unit.Meter) {
+    Boolean.True -> Result.Ok(Length { unit = unit })
+    Boolean.False -> Result.Error(NotMetricError(unit = unit, strict = Boolean.True))
+  }
+}
+
+variable metric: Length = Length(unit = Unit.Meter)
+variable imperial: Length = Length(unit = Unit.Foot)
+
+return 0

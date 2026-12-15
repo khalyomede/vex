@@ -1,0 +1,5 @@
+text_no_to_string.vex:11:37
+"receipt" is a Receipt, which has no to_string(), so it cannot go inside "${...}".
+To choose how it reads, write:
+function (receipt: Receipt) to_string(): String { ... }
+(does not compile)

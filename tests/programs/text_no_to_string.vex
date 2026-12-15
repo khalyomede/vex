@@ -1,0 +1,13 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+type Receipt {
+  total: Integer
+}
+
+variable receipt: Receipt = Receipt(total = 3)
+variable text: String = "Receipt: ${receipt}"
+
+return 0

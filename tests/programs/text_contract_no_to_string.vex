@@ -1,0 +1,22 @@
+platform console
+
+from vex import String
+
+contract Named {
+  name(): String
+}
+
+type Cat implement Named {}
+
+function (cat: Cat) name(): String {
+  return "cat"
+}
+
+type Pet {
+  animal: Named
+}
+
+variable pet: Pet = Pet(animal = Cat())
+variable text: String = "Pet: ${pet.animal}"
+
+return 0

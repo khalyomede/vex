@@ -1,0 +1,4 @@
+text_wrong_to_string.vex:15:37
+"receipt" is a Receipt, whose to_string() cannot write it inside "${...}". It must be:
+function (receipt: Receipt) to_string(): String { ... }
+(does not compile)
