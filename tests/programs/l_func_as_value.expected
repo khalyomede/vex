@@ -1,4 +1,5 @@
 l_func_as_value.vex:10:23
-A function without a name can only be given to a list function or a Test for now, like:
+A function without a name can only be given to a list function, a Test, or a field or parameter
+whose type is a function, like:
 numbers.map(with = function (number: Integer): Integer { ... })
 (does not compile)

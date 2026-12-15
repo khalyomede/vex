@@ -3,7 +3,7 @@
    Build:  ocamlopt src/vexc.ml -o vexc
    Use:    ./vexc main.vex && ./main
 
-   Supported (v0.1):
+   Supported (0.2, in progress):
 
      platform console
 
@@ -19,9 +19,9 @@
      // a union groups errors; nested unions are flattened
      union GreetError { OutputError | OverflowError }
 
-     // functions, sync or async, with typed parameters and a return type;
+     // functions, sync or async, on a receiver, with typed parameters and a return type;
      // try passes on any error the function's own error type covers
-     async function greet(name: String, year: Integer): Result<Nothing, GreetError> {
+     async function (name: String) greet(year: Integer): Result<Nothing, GreetError> {
        variable next: Integer = try year.add(value = 1)
        try await Output.log(message = "hello ${name}, see you in ${next}")
        return Result.Ok
@@ -29,7 +29,7 @@
 
      // top level: variables, await, match; no try; ends with an exit code.
      // An error is matched on its types, and the match must cover all of them.
-     return match await greet(name = "Anwar", year = 2026) {
+     return match await "Anwar".greet(year = 2026) {
        Result.Ok -> 0
        Result.Error(error) -> match error {
          OutputError -> 1
@@ -50,7 +50,7 @@
    "from app import Name"; each of them starts with "module app" and declares one thing,
    named like the file. A folder is a part of the module: geography/Longitude.vex says
    "module app.geography" and is imported "from app.geography import Longitude".
-   Integer.vex (or Float, String, Boolean) adds functions to that built-in type and holds
+   Integer.vex (or Float, Decimal, Symbol, String, Boolean) adds functions to that built-in type and holds
    only them; "from app import Integer" gives the built-in with them. A file sees only the
    functions of the files it imports, and each is declared once in the project.
    Tests are programs next to what they test (Longitude_test.vex), built with Test,
@@ -69,22 +69,26 @@
    variant, with equal values, compared deeply through lists, Maybe and nested enumerables.
    Two values of a declared type are compared the same way, field by field.
    Lists, Maybe values and Booleans have equals too; Assert.equal compares them all.
-   A String has length() (in characters), is_empty(), contains, starts_with, ends_with
-   (value =) and split(separator =), which gives a List<String>.
+   A String has length() (in symbols), is_empty(), contains, starts_with, ends_with
+   (value =), split(separator =), which gives a List<String>, and to_symbols().
+   Any value with a to_string() can go inside "${...}".
    Conversions: n.to_string(), n.to_float(), text.to_integer() and text.to_float() (a
    Result with ConversionError), and x.round(), x.floor(), x.ceil() (a Result with
    OverflowError).
    Names of variables, parameters, functions and fields are snake_case.
    Every function belongs to a type: function (receipt: Receipt) print(): ..., called
-   receipt.print(). Only new is declared on the type itself. Functions without a name,
-   given to map or Test, are values and belong to no type.
+   receipt.print(). Functions on the type itself, like new or Receipt.from_text, are
+   called on the type's name. Functions without a name, given to map or Test, are values
+   and belong to no type.
    A contract lists functions that types promise to have, one signature per line:
    contract Logger { async log(message: String): Result<Nothing, OutputError> }.
    type FileLogger implement Logger { ... } must then declare them, exactly. A value of
    a type that implements Logger can be given where a Logger is expected, and
    logger.log(...) runs the function of the type it really is. Error is the built-in
    contract; a type can implement several: implement Error, Printable.
-   Not yet: functions stored in variables.
+   A function type, function (clicks: Integer): Result<...>, is the type of a field
+   (button.on_click(clicks = 1)) or of a parameter of a type's function
+   (action(attempt = 1)), and nothing else: no variable or list holds a function.
 *)
 
 open Printf
@@ -125,7 +129,7 @@ and ty =
   | T_result of ty * ty
   | T_async of ty
   | T_list of ty
-  | T_test  (* a named function that checks something: Test(name = ..., run = ...) *)
+  | T_test  (* a function that checks something, with a name: Test(name = ..., run = ...) *)
   | T_maybe of ty  (* Maybe.Some(value) or Maybe.None *)
   | T_contract of string  (* any value whose type implements the contract: contract Logger { ... } *)
   | T_func of bool * (string * ty) list * ty  (* a field's function: async, named parameters, result *)
@@ -255,6 +259,9 @@ let lex (file : string) (src : string) : (token * pos) array =
 
 (* A type as written. A function type, function (clicks: Integer): Result<...>, has the
    name "function" and its parts in [tfunc]: async, parameters, result. *)
+(* The built-in types a project can add functions to: function (count: Integer) is_even(). *)
+let extensible_names = [ "Integer"; "Float"; "Decimal"; "Symbol"; "String"; "Boolean" ]
+
 type type_expr = { tname : string; targs : type_expr list; tpos : pos; tfunc : func_type option }
 
 and func_type = bool * (string * pos * type_expr) list * type_expr
@@ -696,7 +703,13 @@ let parse (toks : (token * pos) array) : program =
     (* Every function belongs to a type: what it works on comes first, as its receiver. *)
     if owner = Free then begin
       let rec show (t : type_expr) =
-        if t.targs = [] then t.tname else sprintf "%s<%s>" t.tname (String.concat ", " (List.map show t.targs))
+        match t.tfunc with
+        | Some (a, params, ret) ->
+            sprintf "%sfunction (%s): %s" (if a then "async " else "")
+              (String.concat ", " (List.map (fun (n, _, p) -> n ^ ": " ^ show p) params))
+              (show ret)
+        | None ->
+            if t.targs = [] then t.tname else sprintf "%s<%s>" t.tname (String.concat ", " (List.map show t.targs))
       in
       let param (n, _, t) = sprintf "%s: %s" n (show t) in
       let async = if is_async then "async " else "" in
@@ -709,7 +722,7 @@ let parse (toks : (token * pos) array) : program =
                fname async fname (show ret)
          | ((p, _, t) as first) :: rest ->
              let builtin = List.mem t.tname [ "List"; "Maybe"; "Result"; "Nothing" ] in
-             let extensible = List.mem t.tname [ "Integer"; "Float"; "Decimal"; "String"; "Boolean" ] in
+             let extensible = List.mem t.tname extensible_names in
              sprintf
                "Every function belongs to a type. Make %s the receiver of \"%s\":\n\
                 %sfunction (%s) %s(%s): %s { ... }\n\
@@ -1524,7 +1537,7 @@ let symbol_of_codes codes =
 
 (* Built-in types a project can add functions to, in a file named after the type:
    Integer.vex holds function (number: Integer) is_even(): Boolean { ... }. *)
-let extensible =
+let extensible : (string * ty) list =
   [
     ("Integer", T_integer);
     ("Float", T_float);
@@ -1533,6 +1546,7 @@ let extensible =
     ("String", T_string);
     ("Boolean", T_boolean);
   ]
+let () = assert (List.map fst extensible = extensible_names)
 let extended_name t = List.find_map (fun (n, t') -> if t = t' then Some n else None) extensible
 
 (* Filled by the module loader: the extension files (like geography/Integer.vex) each
@@ -2032,7 +2046,6 @@ let rec is_literal (e : expr) =
 
 type ctx = {
   unions : unions;
-  funcs : (string, func * ty list * ty) Hashtbl.t;  (* resolved parameter and return types *)
   methods_tbl : (string * string, func * ty list * ty) Hashtbl.t;  (* (type, name): functions of values *)
   ctors : (string, func * ty list * ty) Hashtbl.t;  (* type: its new *)
   statics : (string * string, func * ty list * ty) Hashtbl.t;  (* (type, name): functions of the type itself *)
@@ -2104,7 +2117,8 @@ let fn_label (f : func) =
 
 let not_a_value_function pos =
   fail pos
-    "A function without a name can only be given to a list function or a Test for now, like:\n\
+    "A function without a name can only be given to a list function, a Test, or a field or parameter\n\
+     whose type is a function, like:\n\
      numbers.map(with = function (number: Integer): Integer { ... })"
 
 let unreachable_after (st : stmt) next =
@@ -2180,7 +2194,6 @@ and infer_desc ctx env e : ty =
                (String.concat ", " (List.map (fun (n, _) -> n ^ " = ...") params))
                (show_ty t))
       | Some t -> t
-      | None when Hashtbl.mem ctx.funcs name -> not_a_value_function e.pos
       | None -> unknown_variable e.pos name)
   | Lambda _ -> not_a_value_function e.pos
   | Box (_, c) -> T_contract c
@@ -2198,8 +2211,6 @@ and infer_desc ctx env e : ty =
       let f = arg "run" in
       (match f.desc with
        | Lambda { l_params = _ :: _; _ } -> fail f.pos "A test's function takes no parameters: Test.run calls it with nothing."
-       | Var n when (match Hashtbl.find_opt ctx.funcs n with Some (_, _ :: _, _) -> true | _ -> false) ->
-           fail f.pos (sprintf "A test's function takes no parameters, but \"%s\" does." n)
        | _ -> ());
       (match callback ctx env f [] with
        | T_result (T_nothing, err), _ when is_error err -> ()
@@ -2327,16 +2338,9 @@ and infer_desc ctx env e : ty =
           Hashtbl.replace parameter_calls e.pos params;
           if is_async then T_async ret else ret
       | _ -> assert false)
-  | Call (name, args) -> (
-      match Hashtbl.find_opt ctx.funcs name with
-      | None ->
-          if List.mem_assoc name env then
-            fail e.pos (sprintf "\"%s\" is a variable, not a function." name)
-          else fail e.pos (sprintf "There is no function named \"%s\"." name)
-      | Some (f, param_tys, ret) ->
-          let params = List.map2 (fun (n, _, _) t -> (n, t)) f.params param_tys in
-          check_args ctx env e.pos name params args;
-          if f.is_async then T_async ret else ret)
+  | Call (name, _) ->
+      if List.mem_assoc name env then fail e.pos (sprintf "\"%s\" is a variable, not a function." name)
+      else fail e.pos (sprintf "There is no function named \"%s\"." name)
   | Variant (n, v, None) when Hashtbl.mem ctx.unions.enums n -> (
       match Hashtbl.find_opt ctx.unions.variant_fields (n, v) with
       | None -> no_variant ctx.unions e.pos n v
@@ -2629,9 +2633,6 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
               (List.map (fun (n, _, te) -> (n, resolve ctx.unions te)) l.l_params)
               (resolve ctx.unions l.l_ret) l.l_async;
             ignore (callback ctx env e (List.map snd params))
-        | Var n when Hashtbl.mem ctx.funcs n && not (List.mem_assoc n env) ->
-            let f, tys, r = Hashtbl.find ctx.funcs n in
-            compare (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params tys) r f.is_async
         | Var n when (match List.assoc_opt n env with Some (T_func _) -> true | _ -> false) -> (
             match List.assoc n env with
             | T_func (a, ps, r) -> compare ps r a
@@ -2960,10 +2961,6 @@ and list_method ctx env e callee item m args : ty =
       let r, is_async =
         match f.desc with
         | Lambda { l_params = [ _; (_, _, te) ]; _ } -> callback ctx env f [ item; resolve u te ]
-        | Var n when Hashtbl.mem ctx.funcs n -> (
-            match Hashtbl.find ctx.funcs n with
-            | _, [ _; t ], _ -> callback ctx env f [ item; t ]
-            | _ -> callback ctx env f [ item; item ])
         | _ -> callback ctx env f [ item; item ]
       in
       let total = total_of r in
@@ -2983,7 +2980,7 @@ and list_method ctx env e callee item m args : ty =
             sum(), join(separator = <String>)."
            m)
 
-(* A function given to a list function: a function's name, or an anonymous function.
+(* An anonymous function given to a list function, a Test, a field or a parameter.
    It receives [inputs] in order. Gives what it returns, and whether it is async. *)
 and callback ctx env (f : expr) (inputs : ty list) : ty * bool =
   let u = ctx.unions in
@@ -2999,12 +2996,6 @@ and callback ctx env (f : expr) (inputs : ty list) : ty * bool =
       (List.map2 (fun p t -> (p, t)) where tys) inputs
   in
   match f.desc with
-  | Var n when Hashtbl.mem ctx.funcs n ->
-      let fn, param_tys, ret = Hashtbl.find ctx.funcs n in
-      if List.length param_tys <> count then
-        fail f.pos (sprintf "\"%s\" takes %s, but this list function gives it %s." n (parameters (List.length param_tys)) plural);
-      expect_types (List.map (fun _ -> f.pos) param_tys) param_tys;
-      (ret, fn.is_async)
   | Lambda l ->
       if List.length l.l_params <> count then
         fail f.pos (sprintf "This function takes %s, but this list function gives it %s." (parameters (List.length l.l_params)) plural);
@@ -3119,7 +3110,6 @@ and check_block ctx env (stmts : stmt list) (close : pos) (expected : ty option)
 
 type checked = {
   u : unions;
-  funcs : (string, func * ty list * ty) Hashtbl.t;
   methods_tbl : (string * string, func * ty list * ty) Hashtbl.t;
   ctors : (string, func * ty list * ty) Hashtbl.t;
   statics : (string * string, func * ty list * ty) Hashtbl.t;
@@ -3136,7 +3126,7 @@ let check (prog : program) : checked =
   let unions = check_unions prog.unions prog.types prog.contracts in
   check_types unions prog.types;
   check_contracts unions prog.contracts;
-  let funcs = Hashtbl.create 16 and methods_tbl = Hashtbl.create 16 and ctors = Hashtbl.create 8
+  let methods_tbl = Hashtbl.create 16 and ctors = Hashtbl.create 8
   and statics = Hashtbl.create 8 in
   let declared_type pos (te : type_expr) =
     match declared unions (resolve unions te) with
@@ -3150,8 +3140,8 @@ let check (prog : program) : checked =
            | T_union _ ->
                sprintf "%s is a union of errors, so it has no functions of its own. Functions can be added to declared types and enumerables." te.tname
            | _ ->
-               sprintf "Functions can only be added to declared types, enumerables, Integer, Float, String and Boolean, and %s is not one."
-                 te.tname)
+               sprintf "Functions can only be added to declared types, enumerables, %s, and %s is not one of them."
+                 (and_list extensible_names) te.tname)
   in
   let signature f =
     check_lowercase f.fpos "Function" f.fname;
@@ -3176,10 +3166,8 @@ let check (prog : program) : checked =
     (fun f ->
       let ((_, _, ret) as sig_) = signature f in
       match f.owner with
-      | Free ->
-          if Hashtbl.mem funcs f.fname then
-            fail f.fpos (sprintf "The function \"%s\" is declared twice." f.fname);
-          Hashtbl.add funcs f.fname sig_
+      (* The parser refuses a function without a receiver. *)
+      | Free -> assert false
       | Receiver (_, _, rty) when f.fname = "new" ->
           fail f.fpos
             (sprintf
@@ -3306,16 +3294,14 @@ let check (prog : program) : checked =
     keepers;
   let pending = ref [] in
   let ctx_for f ret owner =
-    { unions; funcs; methods_tbl; ctors; statics; self_type = owner; pending; current = f; ret_ty = ret;
+    { unions; methods_tbl; ctors; statics; self_type = owner; pending; current = f; ret_ty = ret;
       async_ok = (match f with Some f -> f.is_async | None -> true); has_output }
   in
   List.iter
     (fun f ->
       let _, param_tys, ret, owner, receiver =
         match f.owner with
-        | Free ->
-            let _, p, r = Hashtbl.find funcs f.fname in
-            ((), p, r, None, [])
+        | Free -> assert false
         | Receiver (rname, _, rty) ->
             let n = declared_type rty.tpos rty in
             let _, p, r = Hashtbl.find methods_tbl (n, f.fname) in
@@ -3331,7 +3317,7 @@ let check (prog : program) : checked =
       check_stmts (ctx_for (Some f) ret owner) env f.body f.fend)
     prog.funcs;
   check_stmts (ctx_for None T_exit_code None) [] prog.main prog.main_end;
-  { u = unions; funcs; methods_tbl; ctors; statics; pending = List.rev !pending }
+  { u = unions; methods_tbl; ctors; statics; pending = List.rev !pending }
 
 (* ---------- Compile-time evaluation of constructors ----------
 
@@ -3354,7 +3340,6 @@ type value =
   | V_builtin_error of string
   | V_list of value list
   | V_lambda of lambda * (string * value) list  (* with the values it was created among *)
-  | V_func of func
   | V_some of value
   | V_variant of string * (string * value) list  (* a variant of a union, with its values *)
   | V_none
@@ -3734,10 +3719,6 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | Var n -> (
         match List.assoc_opt n env with
         | Some v -> v
-        (* A function given to a field: Button(on_click = save) *)
-        | None when Hashtbl.mem c.funcs n ->
-            let f, _, _ = Hashtbl.find c.funcs n in
-            V_func f
         | None -> raise Give_up)
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
@@ -3752,12 +3733,8 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         match List.assoc name env with
         | V_lambda (l, cenv) when not l.l_async ->
             run_body l.l_body (List.map (fun (n, _, _) -> (n, lookup av n)) l.l_params @ cenv)
-        | V_func f when not f.is_async -> run f (List.map (fun (n, _, _) -> (n, lookup av n)) f.params)
         | _ -> raise Give_up)
-    | Call (name, args) ->
-        let f, _, _ = Hashtbl.find c.funcs name in
-        if f.is_async then raise Give_up;
-        run f (args_of args)
+    | Call _ -> raise Give_up
     | Construct (name, args) -> record name args
     | List_lit items -> V_list (List.map (eval env) items)
     | Lambda l -> V_lambda (l, env)
@@ -3781,16 +3758,9 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | Static _ | Await _ -> raise Give_up
     | Method (recv, m, args) -> (
         let rv = eval env recv in
-        let callable_or_value a =
-          match a.value.desc with
-          | Var n when (not (List.mem_assoc n env)) && Hashtbl.mem c.funcs n ->
-              let f, _, _ = Hashtbl.find c.funcs n in
-              V_func f
-          | _ -> eval env a.value
-        in
         match rv with
         | (V_variant _ | V_list _ | V_some _ | V_none) when m = "equals" -> V_bool (same rv (eval env (List.hd args).value))
-        | V_list items -> list_builtin items m (List.map (fun a -> (a.arg_name, callable_or_value a)) args)
+        | V_list items -> list_builtin items m (List.map (fun a -> (a.arg_name, eval env a.value)) args)
         | V_builtin_error n when m = "message" -> V_string (List.assoc n builtin_messages)
         | V_record (n, _) when m = "equals" && not (Hashtbl.mem c.methods_tbl (n, "equals")) ->
             V_bool (same rv (eval env (List.hd args).value))
@@ -3824,12 +3794,11 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
                 run f ((receiver_name f, rv) :: args_of args)
             | _ -> raise Give_up)
         (* A field holding a function: its parameters have the field's names. *)
-        | V_record (_, fs) when (match List.assoc_opt m fs with Some (V_lambda _ | V_func _) -> true | _ -> false) -> (
+        | V_record (_, fs) when (match List.assoc_opt m fs with Some (V_lambda _) -> true | _ -> false) -> (
             let av = args_of args in
             match List.assoc m fs with
             | V_lambda (l, cenv) when not l.l_async ->
                 run_body l.l_body (List.map (fun (n, _, _) -> (n, lookup av n)) l.l_params @ cenv)
-            | V_func f when not f.is_async -> run f (List.map (fun (n, _, _) -> (n, lookup av n)) f.params)
             | _ -> raise Give_up)
         | _ ->
         let av = args_of args in
@@ -3883,7 +3852,6 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
   and apply fn (inputs : value list) =
     match fn with
     | V_lambda (l, cenv) -> run_body l.l_body (List.map2 (fun (n, _, _) v -> (n, v)) l.l_params inputs @ cenv)
-    | V_func f when not f.is_async -> run f (List.map2 (fun (n, _, _) v -> (n, v)) f.params inputs)
     | _ -> raise Give_up
   and list_builtin items m av =
     let arg n = lookup av n in
@@ -4226,7 +4194,7 @@ let c_float f =
   if String.exists (fun c -> c = '.' || c = 'e') s then s else s ^ ".0"
 
 let generate (prog : program) (c : checked) : string =
-  let unions = c.u and funcs = c.funcs in
+  let unions = c.u in
   (* Runtime tag of each error that holds no other: built-in ones, then declared ones. *)
   let all_kinds =
     error_types @ List.filter_map (fun d -> if is_error_decl d then Some d.tdname else None) prog.types
@@ -4453,10 +4421,9 @@ let generate (prog : program) (c : checked) : string =
         | _ ->
             sprintf "vex_concat(%d, %s)" (List.length parts)
               (String.concat ", " (List.map c_part parts)))
-    (* A function given to a field: the C function, and its values on the heap. *)
-    | Var name when (match e.ty with Some (T_func _) -> true | _ -> false) && not (Hashtbl.mem funcs name) ->
-        "v_" ^ name
-    | (Lambda _ | Var _) when (match e.ty with Some (T_func _) -> true | _ -> false) ->
+    (* A function given to a field or a parameter: the C function, and its values on the
+       heap. A function parameter given along is already one. *)
+    | Lambda _ when (match e.ty with Some (T_func _) -> true | _ -> false) ->
         let t = ty_of e in
         let setup, call = gen_callback ~heap:true e in
         sprintf "({ %s(%s){ %s }; })" setup (c_type t) (call [])
@@ -4485,11 +4452,8 @@ let generate (prog : program) (c : checked) : string =
             if is_result cret && not (is_result (ty_of e)) then sprintf "(%s).value" call else call
         | None -> gen_record ret name args)
     (* A function parameter: called with the values it was created among. *)
-    | Call (name, args) when Hashtbl.mem parameter_calls e.pos && not (Hashtbl.mem funcs name) ->
-        gen_call ret (sprintf "v_%s.fn" name) [ ("", sprintf "v_%s.env" name) ] (Hashtbl.find parameter_calls e.pos) args
     | Call (name, args) ->
-        let f, param_tys, _ = Hashtbl.find funcs name in
-        gen_call ret ("vex_f_" ^ name) [] (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys) args
+        gen_call ret (sprintf "v_%s.fn" name) [ ("", sprintf "v_%s.env" name) ] (Hashtbl.find parameter_calls e.pos) args
     | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
         let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
         gen_call ret (sprintf "vex_s_%s_%s" n m) [] (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys) args
@@ -4677,27 +4641,12 @@ let generate (prog : program) (c : checked) : string =
         in
         sprintf "({ %s %s = %s; %s %s; if (%s.ok) { %s } else { %s } %s; })" (c_type st) s
           (gen ret scrutinee) (c_type rt) r s (branch "Ok") (branch "Error") r
-  (* A function given to a list function, ready to call: the code that prepares it, and
-     how to call it on C expressions. An anonymous function becomes a C function of its
-     own, given the values it uses through a struct. *)
+  (* An anonymous function, ready to call: the code that prepares it, and how to call it
+     on C expressions. It becomes a C function of its own, given the values it uses
+     through a struct. With [heap], for a Test, a field or a parameter, those values go
+     on the heap, since the function outlives this code. *)
   and gen_callback ?(heap = false) (f : expr) : string * (string list -> string) =
     match f.desc with
-    | Var n when heap ->
-        (* A named function stored in a Test or a field: called through a wrapper that
-           ignores the values a stored anonymous function would receive. *)
-        let id = fresh () in
-        let f, param_tys, ret = Hashtbl.find funcs n in
-        need ret;
-        List.iter need param_tys;
-        let sig_ =
-          sprintf "static %s %s(void *vex_envp%s)" (c_type ret) id
-            (String.concat "" (List.map2 (fun (pn, _, _) t -> sprintf ", %s v_%s" (c_type t) pn) f.params param_tys))
-        in
-        bprintf prototypes "%s;\n" sig_;
-        bprintf bodies "\n%s {\n  (void)vex_envp;\n  return vex_f_%s(%s);\n}\n" sig_ n
-          (String.concat ", " (List.map (fun (pn, _, _) -> "v_" ^ pn) f.params));
-        ("", fun _ -> sprintf "%s, 0" id)
-    | Var n -> ("", fun xs -> sprintf "vex_f_%s(%s)" n (String.concat ", " xs))
     | Lambda l ->
         let id = fresh () in
         let ret = resolve unions l.l_ret in
@@ -4748,7 +4697,6 @@ let generate (prog : program) (c : checked) : string =
         (fun a ->
           match a.value.desc with
           | Lambda _ -> None
-          | Var n when Hashtbl.mem funcs n && a.arg_name = "with" -> None
           | _ ->
               let tmp = fresh () in
               Some (a.arg_name, tmp, sprintf "%s %s = %s; " (c_type (ty_of a.value)) tmp (gen ret a.value)))
@@ -4897,7 +4845,7 @@ let generate (prog : program) (c : checked) : string =
   let signature f =
     let (_, param_tys, ret), cname, receiver =
       match f.owner with
-      | Free -> (Hashtbl.find funcs f.fname, "vex_f_" ^ f.fname, [])
+      | Free -> assert false
       | Receiver (rname, _, rty) ->
           let rt = resolve unions rty in
           let n = match declared unions rt with Some n -> n | None -> Option.get (extended_name rt) in
