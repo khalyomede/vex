@@ -1,0 +1,79 @@
+platform console
+
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Button {
+  label: String
+  on_click: function (clicks: Integer): Result<String, ConversionError>
+}
+
+type Logger {
+  write: async function (message: String): Result<Nothing, OutputError>
+}
+
+type Formatter {
+  format: function (price: Integer, currency: String): String
+  title: function (): String
+}
+
+function (button: Button) press(times: Integer): Result<String, ConversionError> {
+  return button.on_click(clicks = times)
+}
+
+function Button.counting(name: String): Button {
+  return Button(label = name, on_click = function (clicks: Integer): Result<String, ConversionError> {
+    return Result.Ok("${name} counted ${clicks}")
+  })
+}
+
+variable greeting: String = "Saved"
+variable save: Button = Button(label = "Save", on_click = function (clicks: Integer): Result<String, ConversionError> {
+  return Result.Ok("${greeting} after ${clicks} clicks")
+})
+variable logger: Logger = Logger(write = async function (message: String): Result<Nothing, OutputError> {
+  return await Output.log(message = "log: ${message}")
+})
+variable formatter: Formatter = Formatter(format = function (price: Integer, currency: String): String {
+  return "${price} ${currency}!"
+}, title = function (): String {
+  return "Vex shop"
+})
+variable buttons: List<Button> = [save, Button.counting(name = "Count"), Button(label = "Quit", on_click = function (clicks: Integer): Result<String, ConversionError> {
+  variable code: Integer = try "quit".to_integer()
+  return Result.Ok("code ${code}")
+})]
+
+variable first: String = match save.press(times = 2) {
+  Result.Ok(text) -> text
+  Result.Error -> "failed"
+}
+variable shop: String = formatter.title()
+variable price: String = formatter.format(currency = "EUR", price = 12)
+variable formatted: String = "${shop}: ${price}"
+variable labels: String = buttons.map(with = function (button: Button): String {
+  return match button.on_click(clicks = 1) {
+    Result.Ok(text) -> "${button.label}: ${text}"
+    Result.Error(error) -> {
+      variable message: String = error.message()
+      yield "${button.label}: ${message}"
+    }
+  }
+}).join(separator = " / ")
+
+return match await logger.write(message = first) {
+  Result.Error -> 1
+  Result.Ok -> match await logger.write(message = formatted) {
+    Result.Error -> 1
+    Result.Ok -> match await logger.write(message = labels) {
+      Result.Error -> 1
+      Result.Ok -> 0
+    }
+  }
+}

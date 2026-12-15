@@ -1,0 +1,3 @@
+field_function_return_type.vex:13:59
+Expected function (clicks: Integer): Result<String, ConversionError>, but this function returns String.
+(does not compile)

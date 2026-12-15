@@ -1,0 +1,3 @@
+field_function_parameter_type.vex:13:59
+Expected function (clicks: Integer): Result<String, ConversionError>, but its parameter "clicks" is String, not Integer.
+(does not compile)

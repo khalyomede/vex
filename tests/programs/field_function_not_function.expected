@@ -1,0 +1,3 @@
+field_function_not_function.vex:13:59
+Expected function (clicks: Integer): Result<String, ConversionError>: give a function written here, like function (clicks: Integer): Result<String, ConversionError> { ... }
+(does not compile)

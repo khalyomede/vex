@@ -1,0 +1,3 @@
+field_function_async.vex:13:65
+Expected function (clicks: Integer): Result<String, ConversionError>, but this function is async.
+(does not compile)

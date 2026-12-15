@@ -128,6 +128,7 @@ and ty =
   | T_test  (* a named function that checks something: Test(name = ..., run = ...) *)
   | T_maybe of ty  (* Maybe.Some(value) or Maybe.None *)
   | T_contract of string  (* any value whose type implements the contract: contract Logger { ... } *)
+  | T_func of bool * (string * ty) list * ty  (* a field's function: async, named parameters, result *)
 
 type token =
   | Ident of string
@@ -252,7 +253,11 @@ let lex (file : string) (src : string) : (token * pos) array =
 
 (* ---------- AST ---------- *)
 
-type type_expr = { tname : string; targs : type_expr list; tpos : pos }
+(* A type as written. A function type, function (clicks: Integer): Result<...>, has the
+   name "function" and its parts in [tfunc]: async, parameters, result. *)
+type type_expr = { tname : string; targs : type_expr list; tpos : pos; tfunc : func_type option }
+
+and func_type = bool * (string * pos * type_expr) list * type_expr
 
 (* [ty] is filled in by the checker and read by the code generator. *)
 type expr = { mutable desc : desc; pos : pos; mutable ty : ty option }
@@ -411,6 +416,19 @@ let parse (toks : (token * pos) array) : program =
   in
   let rec type_expr () : type_expr =
     let tpos = here () in
+    match (peek (), peek2 ()) with
+    | Ident "function", _ | Ident "async", Ident "function" ->
+        let is_async = peek () = Ident "async" in
+        if is_async then advance ();
+        advance ();
+        expect_sym "(";
+        let params = params_until_close () in
+        if peek () <> Sym ":" then
+          fail (here ()) "A function type gives its return type. Write: function (name: Type): Type";
+        advance ();
+        let ret = type_expr () in
+        { tname = "function"; targs = []; tpos; tfunc = Some (is_async, params, ret) }
+    | _ ->
     let tname = ident () in
     let targs =
       if peek () = Sym "<" then begin
@@ -422,7 +440,21 @@ let parse (toks : (token * pos) array) : program =
       end
       else []
     in
-    { tname; targs; tpos }
+    { tname; targs; tpos; tfunc = None }
+  (* Parameters after "(", up to and including ")". *)
+  and params_until_close () =
+    let params = ref [] in
+    while peek () <> Sym ")" do
+      let ppos = here () in
+      let pname = ident () in
+      if peek () <> Sym ":" then
+        fail (here ()) (sprintf "The parameter \"%s\" needs a type. Write: %s: Type" pname pname);
+      advance ();
+      params := (pname, ppos, type_expr ()) :: !params;
+      if peek () <> Sym ")" then expect_sym ","
+    done;
+    expect_sym ")";
+    List.rev !params
   in
   let rec expr () : expr =
     let pos = here () in
@@ -471,20 +503,6 @@ let parse (toks : (token * pos) array) : program =
       pos;
       ty = None;
     }
-  (* Parameters after "(", up to and including ")". *)
-  and params_until_close () =
-    let params = ref [] in
-    while peek () <> Sym ")" do
-      let ppos = here () in
-      let pname = ident () in
-      if peek () <> Sym ":" then
-        fail (here ()) (sprintf "The parameter \"%s\" needs a type. Write: %s: Type" pname pname);
-      advance ();
-      params := (pname, ppos, type_expr ()) :: !params;
-      if peek () <> Sym ")" then expect_sym ","
-    done;
-    expect_sym ")";
-    List.rev !params
   (* Functions and fields chain on any value: age.add(value = 1), error.value, a.or(value = b).not() *)
   and postfix (e : expr) : expr =
     if peek () = Sym "." then begin
@@ -954,6 +972,10 @@ let rec show_ty = function
   | T_test -> "Test"
   | T_maybe t -> sprintf "Maybe<%s>" (show_ty t)
   | T_contract n -> n
+  | T_func (a, params, ret) ->
+      sprintf "%sfunction (%s): %s" (if a then "async " else "")
+        (String.concat ", " (List.map (fun (n, t) -> n ^ ": " ^ show_ty t) params))
+        (show_ty ret)
 
 let with_article s =
   match s.[0] with
@@ -1538,7 +1560,12 @@ let check_extension_visible (pos : pos) (f : func) shown =
          (Option.value ~default:"app" (Hashtbl.find_opt extension_module home))
          (Filename.remove_extension (Filename.basename home)))
 
+(* A function type is only allowed as the type of a field: field_type resolves it. *)
 let rec resolve (u : unions) (t : type_expr) : ty =
+  if t.tfunc <> None then
+    fail t.tpos
+      "A function type can only be the type of a field, like:\n\
+       type Button { on_click: function (clicks: Integer): Result<Nothing, OutputError> }";
   let arity n =
     if List.length t.targs <> n then
       fail t.tpos
@@ -1584,6 +1611,26 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   | n when String.length n > 5 && String.sub n (String.length n - 5) 5 = "Error" ->
       fail t.tpos (sprintf "Unknown type '%s'. To group errors, declare: union %s { ... | ... }" n n)
   | n -> fail t.tpos (sprintf "Unknown type '%s'." n)
+
+(* A field's type, which may be a function: its parameters are named like any
+   function's, and none of its parts is a function itself. *)
+let field_type_of (u : unions) (t : type_expr) : ty =
+  match t.tfunc with
+  | None -> resolve u t
+  | Some (is_async, params, ret) ->
+      let seen = ref [] in
+      let params =
+        List.map
+          (fun (n, ppos, te) ->
+            if List.mem n !seen then fail ppos (sprintf "The parameter \"%s\" is declared twice." n);
+            seen := n :: !seen;
+            (n, resolve u te))
+          params
+      in
+      let r = resolve u ret in
+      if r = T_nothing then
+        fail ret.tpos "A function returning Nothing could do nothing useful. Return Result<Nothing, ...> instead.";
+      T_func (is_async, params, r)
 
 (* snake_case: lowercase words of letters and digits, joined by single '_'. *)
 let is_snake name =
@@ -1684,7 +1731,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
         {
           uname = name;
           upos = builtin_pos;
-          members = List.map (fun m -> { tname = m; targs = []; tpos = builtin_pos }) members;
+          members = List.map (fun m -> { tname = m; targs = []; tpos = builtin_pos; tfunc = None }) members;
           variants = [];
           uimplements = [];
         };
@@ -1696,7 +1743,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
     {
       uname = "Error";
       upos = builtin_pos;
-      members = List.map (fun m -> { tname = m; targs = []; tpos = builtin_pos }) any;
+      members = List.map (fun m -> { tname = m; targs = []; tpos = builtin_pos; tfunc = None }) any;
       variants = [];
       uimplements = [];
     };
@@ -1829,7 +1876,7 @@ let check_types (u : unions) (types : type_decl list) : unit =
             check_lowercase fpos "Field" f;
             if List.mem f !seen then fail fpos (sprintf "The field \"%s\" is declared twice." f);
             seen := f :: !seen;
-            (f, resolve u te))
+            (f, field_type_of u te))
           d.fields
       in
       Hashtbl.add u.fields_of d.tdname fields)
@@ -1845,7 +1892,7 @@ let check_types (u : unions) (types : type_decl list) : unit =
     | T_result (v, e) -> holds path v; holds path e
     | _ -> ()
   in
-  List.iter (fun d -> holds [] (resolve u { tname = d.tdname; targs = []; tpos = d.tdpos })) types
+  List.iter (fun d -> holds [] (resolve u { tname = d.tdname; targs = []; tpos = d.tdpos; tfunc = None })) types
 
 (* Resolves the functions each contract promises. *)
 let check_contracts (u : unions) (contracts : contract_decl list) : unit =
@@ -1903,6 +1950,7 @@ let not_comparable u t =
   let rec go seen t =
     match t with
     | T_integer | T_float | T_decimal | T_symbol | T_string | T_boolean | T_nothing -> None
+    | T_func _ -> Some "function"
     | T_list i | T_maybe i -> go seen i
     | (T_enum n | T_user n) when List.mem n seen -> None
     | T_enum n ->
@@ -2231,7 +2279,7 @@ and infer_desc ctx env e : ty =
           | None ->
               (* No new: the type cannot reject a value, so building it cannot fail. *)
               check_args ctx env e.pos name (Hashtbl.find u.fields_of name) args;
-              resolve u { tname = name; targs = []; tpos = e.pos }))
+              resolve u { tname = name; targs = []; tpos = e.pos; tfunc = None }))
   | Construct (name, args) ->
       let u = ctx.unions in
       if not (Hashtbl.mem u.types name) then fail e.pos (sprintf "There is no type named %s." name);
@@ -2249,11 +2297,18 @@ and infer_desc ctx env e : ty =
               The field form %s { ... } is only allowed in the functions of %s."
              name name name name name);
       check_args ctx env e.pos name (Hashtbl.find u.fields_of name) args;
-      resolve u { tname = name; targs = []; tpos = e.pos }
+      resolve u { tname = name; targs = []; tpos = e.pos; tfunc = None }
   | Field (inner, f) -> (
       match infer ctx env inner with
       | T_async _ -> never_awaited inner.pos
-      | t -> field_type ctx.unions e.pos t f)
+      | t -> (
+          match field_type ctx.unions e.pos t f with
+          | T_func (_, params, _) ->
+              let target = match inner.desc with Var v -> v | _ -> "value" in
+              fail e.pos
+                (sprintf "\"%s\" holds a function, which is only called, never read: %s.%s(%s)" f target f
+                   (String.concat ", " (List.map (fun (n, _) -> n ^ " = ...") params)))
+          | ft -> ft))
   | Call (name, args) -> (
       match Hashtbl.find_opt ctx.funcs name with
       | None ->
@@ -2397,6 +2452,14 @@ and infer_desc ctx env e : ty =
               let params = List.map2 (fun (pn, _, _) pt -> (pn, pt)) f.params param_tys in
               check_args ctx env e.pos (target ^ "." ^ m) params args;
               if f.is_async then T_async ret else ret
+          | None when (match List.assoc_opt m (Option.value ~default:[] (Hashtbl.find_opt ctx.unions.fields_of n)) with
+                       | Some (T_func _) -> true
+                       | _ -> false) -> (
+              match List.assoc m (Hashtbl.find ctx.unions.fields_of n) with
+              | T_func (is_async, params, ret) ->
+                  check_args ctx env e.pos (target ^ "." ^ m) params args;
+                  if is_async then T_async ret else ret
+              | _ -> assert false)
           | None ->
               if List.mem_assoc m (Option.value ~default:[] (Hashtbl.find_opt ctx.unions.fields_of n)) then
                 fail e.pos (sprintf "\"%s\" is a field, not a function. Write it without (): %s.%s" m target m)
@@ -2525,6 +2588,37 @@ and infer_desc ctx env e : ty =
 
 and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
   (match (e.desc, expected) with
+   | _, T_func (is_async, params, ret) ->
+       (* The same parameter names and types, in the same order, and the same result. *)
+       let shown = show_ty expected in
+       let mismatch why = fail e.pos (sprintf "Expected %s, but %s." shown why) in
+       let compare given_params given_ret given_async =
+         if List.map fst given_params <> List.map fst params then
+           mismatch
+             (sprintf "this function's parameters are (%s): the names must be the same, in the same order"
+                (String.concat ", " (List.map fst given_params)));
+         List.iter2
+           (fun (n, t) (_, t') ->
+             if t <> t' then mismatch (sprintf "its parameter \"%s\" is %s, not %s" n (show_ty t) (show_ty t')))
+           given_params params;
+         if not (subtype ctx.unions given_ret ret) then mismatch (sprintf "this function returns %s" (show_ty given_ret));
+         if given_async <> is_async then
+           mismatch (if given_async then "this function is async" else "this function is not async")
+       in
+       (match e.desc with
+        | Lambda l ->
+            compare
+              (List.map (fun (n, _, te) -> (n, resolve ctx.unions te)) l.l_params)
+              (resolve ctx.unions l.l_ret) l.l_async;
+            ignore (callback ctx env e (List.map snd params))
+        | Var n when Hashtbl.mem ctx.funcs n && not (List.mem_assoc n env) ->
+            let f, tys, r = Hashtbl.find ctx.funcs n in
+            compare (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params tys) r f.is_async
+        | _ ->
+            fail e.pos
+              (sprintf "Expected %s: give a function written here, like %s { ... }" shown
+                 shown));
+       e.ty <- Some expected
    | Int n, T_exit_code ->
        if n < 0L || n > 255L then
          fail e.pos (sprintf "%Ld is not a valid exit code. It must be between 0 and 255." n)
@@ -2667,7 +2761,7 @@ and error_arms ctx match_pos arms st : (arm * ty) list =
               (sprintf "This value is the error %s, so '%s.%s' cannot match it. Match its error types instead, like: %s ->"
                  (show_full u st) enum variant (List.hd all))
         | P_type n ->
-            let t = resolve u { tname = n; targs = []; tpos = a.arm_pos } in
+            let t = resolve u { tname = n; targs = []; tpos = a.arm_pos; tfunc = None } in
             if not (is_error t) then
               fail a.arm_pos (sprintf "%s is not an error type, so it cannot match an error." n);
             (* Error matches any error: whatever the arms above left. *)
@@ -3095,10 +3189,16 @@ let check (prog : program) : checked =
            | None -> ());
           if Hashtbl.mem methods_tbl (n, f.fname) then
             fail f.fpos (sprintf "%s already has a function named \"%s\"." n f.fname);
+          (match List.assoc_opt f.fname (Option.value ~default:[] (Hashtbl.find_opt unions.fields_of n)) with
+           | Some (T_func _) ->
+               fail f.fpos
+                 (sprintf "%s already has a field \"%s\" holding a function, called like this one would be. Choose another name."
+                    n f.fname)
+           | _ -> ());
           Hashtbl.add methods_tbl (n, f.fname) sig_
       (* A function of the type itself: function Receipt.from_text(text: String): ... *)
       | Constructor (tname, tpos) when f.fname <> "new" ->
-          let n = declared_type tpos { tname; targs = []; tpos } in
+          let n = declared_type tpos { tname; targs = []; tpos; tfunc = None } in
           (match Hashtbl.find_opt statics (n, f.fname) with
            | Some (other, _, _) when other.fpos.file <> f.fpos.file ->
                fail f.fpos
@@ -3109,7 +3209,7 @@ let check (prog : program) : checked =
             fail f.fpos "Symbol already has a built-in function named \"from_codes\", so it cannot be declared again. Choose another name.";
           Hashtbl.add statics (n, f.fname) sig_
       | Constructor (n, tpos) ->
-          ignore (declared_type tpos { tname = n; targs = []; tpos });
+          ignore (declared_type tpos { tname = n; targs = []; tpos; tfunc = None });
           if n = "Decimal" then fail tpos "Decimal is built with Decimal(value = 2.50), so it has no new.";
           if n = "Symbol" then fail tpos "Symbol is built with Symbol(value = \"é\"), so it has no new.";
           if List.mem_assoc n extensible then
@@ -3122,7 +3222,7 @@ let check (prog : program) : checked =
           if f.is_async then
             fail f.fpos
               (sprintf "%s.new cannot be async: a constructor must be able to run at compile time." n);
-          let self = resolve unions { tname = n; targs = []; tpos } in
+          let self = resolve unions { tname = n; targs = []; tpos; tfunc = None } in
           (match ret with
            | t when t = self -> ()
            | T_result (t, _) when t = self -> ()
@@ -3608,7 +3708,14 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
                       | Some (T_contract _), _ -> raise Give_up
                       | _ -> text_of v))
                 parts))
-    | Var n -> lookup env n
+    | Var n -> (
+        match List.assoc_opt n env with
+        | Some v -> v
+        (* A function given to a field: Button(on_click = save) *)
+        | None when Hashtbl.mem c.funcs n ->
+            let f, _, _ = Hashtbl.find c.funcs n in
+            V_func f
+        | None -> raise Give_up)
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, _, ret) -> (
@@ -3686,6 +3793,14 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
                 if f.is_async then raise Give_up;
                 run f ((receiver_name f, rv) :: args_of args)
             | _ -> raise Give_up)
+        (* A field holding a function: its parameters have the field's names. *)
+        | V_record (_, fs) when (match List.assoc_opt m fs with Some (V_lambda _ | V_func _) -> true | _ -> false) -> (
+            let av = args_of args in
+            match List.assoc m fs with
+            | V_lambda (l, cenv) when not l.l_async ->
+                run_body l.l_body (List.map (fun (n, _, _) -> (n, lookup av n)) l.l_params @ cenv)
+            | V_func f when not f.is_async -> run f (List.map (fun (n, _, _) -> (n, lookup av n)) f.params)
+            | _ -> raise Give_up)
         | _ ->
         let av = args_of args in
         match owner_of_method c.u c.methods_tbl (match recv.ty with Some t -> t | None -> raise Give_up) m with
@@ -3713,7 +3828,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
           | P_variant (_, "Some"), V_some _ | P_variant (_, "None"), V_none -> true
           | P_variant (_, v), V_variant (v', _) -> v = v'
           | P_type n, (V_record _ | V_builtin_error _) ->
-              List.mem (error_name sv) (leaves c.u (resolve c.u { tname = n; targs = []; tpos = a.arm_pos }))
+              List.mem (error_name sv) (leaves c.u (resolve c.u { tname = n; targs = []; tpos = a.arm_pos; tfunc = None }))
           | _ -> false
         in
         let a = match List.find_opt matches arms with Some a -> a | None -> raise Give_up in
@@ -3885,6 +4000,7 @@ let rec mangle = function
   | T_variant (n, v) -> n ^ "_" ^ v
   | T_maybe t -> "Maybe_" ^ mangle t
   | T_contract n -> n
+  | T_func (_, params, ret) -> sprintf "Fn_%s_to_%s" (String.concat "_" (List.map (fun (_, t) -> mangle t) params)) (mangle ret)
 
 let rec c_type = function
   | T_integer -> "int64_t"
@@ -3902,6 +4018,7 @@ let rec c_type = function
   | T_variant (n, v) -> sprintf "vex_V_%s_%s" n v
   | T_maybe _ as t -> "vex_" ^ mangle t
   | T_contract n -> "vex_C_" ^ n
+  | T_func _ as t -> "vex_" ^ mangle t
 
 (* C function from errno to the kind of the matching output error. Each errno is
    guarded, since not every system defines all of them. *)
@@ -4141,6 +4258,14 @@ let generate (prog : program) (c : checked) : string =
         defined := mangle t :: !defined;
         bprintf structs "typedef struct { void *value; } %s;\n" (c_type t);
         need item
+    (* A field's function: a C function, and the values it was created among. *)
+    | T_func (_, params, ret) when not (List.mem (mangle t) !defined) ->
+        defined := mangle t :: !defined;
+        need ret;
+        List.iter (fun (_, p) -> need p) params;
+        bprintf structs "typedef struct { %s (*fn)(void *%s); void *env; } %s;\n" (c_type ret)
+          (String.concat "" (List.map (fun (_, p) -> ", " ^ c_type p) params))
+          (c_type t)
     | T_list item when not (List.mem (mangle t) !defined) ->
         defined := mangle t :: !defined;
         bprintf structs "typedef struct { int64_t length; void *items; } %s;\n" (c_type t);
@@ -4156,7 +4281,7 @@ let generate (prog : program) (c : checked) : string =
   need (T_result (T_symbol, T_error "ConversionError"));
   need (T_list T_test);
   List.iter (fun (_, _, _, r) -> need r) methods;
-  List.iter (fun d -> need (resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos })) prog.types;
+  List.iter (fun d -> need (resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos; tfunc = None })) prog.types;
   let counter = ref 0 in
   let fresh () = incr counter; sprintf "vex_t%d" !counter in
   let prototypes = Buffer.create 256 and bodies = Buffer.create 1024 in
@@ -4298,6 +4423,11 @@ let generate (prog : program) (c : checked) : string =
         | _ ->
             sprintf "vex_concat(%d, %s)" (List.length parts)
               (String.concat ", " (List.map c_part parts)))
+    (* A function given to a field: the C function, and its values on the heap. *)
+    | (Lambda _ | Var _) when (match e.ty with Some (T_func _) -> true | _ -> false) ->
+        let t = ty_of e in
+        let setup, call = gen_callback ~heap:true e in
+        sprintf "({ %s(%s){ %s }; })" setup (c_type t) (call [])
     | Var name -> "v_" ^ name
     | Box (inner, cn) ->
         let t = ty_of inner in
@@ -4382,6 +4512,24 @@ let generate (prog : program) (c : checked) : string =
             let rt = ty_of e and r = fresh () in
             sprintf "({ %s%s %s; if (%s.value) %s = (%s){ .ok = 1, .value = *(%s *)%s.value }; else %s = (%s){ .ok = 0, .error = %s }; %s; })"
               pre (c_type rt) r mv r (c_type rt) (c_type t) mv r (c_type rt) av r)
+    (* A field holding a function: called with the values it was created among. *)
+    | Method (receiver, m, args)
+      when (match ty_of receiver with
+            | (T_user n | T_error n) when not (Hashtbl.mem c.methods_tbl (n, m)) -> (
+                match List.assoc_opt m (Option.value ~default:[] (Hashtbl.find_opt unions.fields_of n)) with
+                | Some (T_func _) -> true
+                | _ -> false)
+            | _ -> false) ->
+        let rt = ty_of receiver in
+        let n = match rt with T_user n | T_error n -> n | _ -> assert false in
+        let ft = List.assoc m (Hashtbl.find unions.fields_of n) in
+        let params = match ft with T_func (_, params, _) -> params | _ -> assert false in
+        let r = fresh () and f = fresh () in
+        let first =
+          ( sprintf "%s %s = %s; %s %s = %s; " (c_type rt) r (gen ret receiver) (c_type ft) f (field_c r rt m),
+            f ^ ".env" )
+        in
+        gen_call ret (f ^ ".fn") [ first ] params args
     | Method (receiver, "message", []) when is_error (ty_of receiver) && declared unions (ty_of receiver) = None ->
         sprintf "vex_error_message(%s)" (gen ret receiver)
     | Method (receiver, m, args) ->
@@ -4500,14 +4648,19 @@ let generate (prog : program) (c : checked) : string =
   and gen_callback ?(heap = false) (f : expr) : string * (string list -> string) =
     match f.desc with
     | Var n when heap ->
-        (* A named function stored in a Test: called through a wrapper that ignores the
-           values a stored function receives. *)
+        (* A named function stored in a Test or a field: called through a wrapper that
+           ignores the values a stored anonymous function would receive. *)
         let id = fresh () in
-        let _, _, ret = Hashtbl.find funcs n in
+        let f, param_tys, ret = Hashtbl.find funcs n in
         need ret;
-        let sig_ = sprintf "static %s %s(void *vex_envp)" (c_type ret) id in
+        List.iter need param_tys;
+        let sig_ =
+          sprintf "static %s %s(void *vex_envp%s)" (c_type ret) id
+            (String.concat "" (List.map2 (fun (pn, _, _) t -> sprintf ", %s v_%s" (c_type t) pn) f.params param_tys))
+        in
         bprintf prototypes "%s;\n" sig_;
-        bprintf bodies "\n%s {\n  (void)vex_envp;\n  return vex_f_%s();\n}\n" sig_ n;
+        bprintf bodies "\n%s {\n  (void)vex_envp;\n  return vex_f_%s(%s);\n}\n" sig_ n
+          (String.concat ", " (List.map (fun (pn, _, _) -> "v_" ^ pn) f.params));
         ("", fun _ -> sprintf "%s, 0" id)
     | Var n -> ("", fun xs -> sprintf "vex_f_%s(%s)" n (String.concat ", " xs))
     | Lambda l ->
@@ -4657,7 +4810,7 @@ let generate (prog : program) (c : checked) : string =
       | [] -> "0"
       | _ -> String.concat ", " (List.map (fun (n, tmp, _) -> sprintf ".f_%s = %s" n tmp) temps)
     in
-    match resolve unions { tname = name; targs = []; tpos = no_pos } with
+    match resolve unions { tname = name; targs = []; tpos = no_pos; tfunc = None } with
     | T_error _ ->
         let p = fresh () in
         sprintf
@@ -4674,7 +4827,7 @@ let generate (prog : program) (c : checked) : string =
       List.mapi
         (fun i a ->
           let n_ty = match a.pattern with P_type n -> n | P_variant _ -> assert false in
-          let t = resolve unions { tname = n_ty; targs = []; tpos = a.arm_pos } in
+          let t = resolve unions { tname = n_ty; targs = []; tpos = a.arm_pos; tfunc = None } in
           let test =
             String.concat " || "
               (List.map (fun l -> sprintf "%s.kind == VEX_KIND_%s" s l) (leaves unions t))
@@ -4752,7 +4905,7 @@ let generate (prog : program) (c : checked) : string =
           let cases =
             List.map
               (fun (k, _) ->
-                let t = resolve unions { tname = k; targs = []; tpos = no_pos } in
+                let t = resolve unions { tname = k; targs = []; tpos = no_pos; tfunc = None } in
                 sprintf "  case %d: return vex_m_%s_%s(*(%s *)vex_self.value%s);\n" (type_id k) k m (c_type t)
                   (String.concat "" (List.map (fun (p, _) -> ", v_" ^ p) params)))
               implementers
@@ -5334,7 +5487,11 @@ let names_used (p : program) : (string * pos) list =
   let acc = ref [] in
   let add n pos = acc := (n, pos) :: !acc in
   let rec texpr (t : type_expr) =
-    add t.tname t.tpos;
+    (match t.tfunc with
+     | Some (_, params, ret) ->
+         List.iter (fun (_, _, p) -> texpr p) params;
+         texpr ret
+     | None -> add t.tname t.tpos);
     List.iter texpr t.targs
   in
   let rec expr (e : expr) =

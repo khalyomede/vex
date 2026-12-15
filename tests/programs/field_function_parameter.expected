@@ -1,0 +1,4 @@
+field_function_parameter.vex:13:41
+A function type can only be the type of a field, like:
+type Button { on_click: function (clicks: Integer): Result<Nothing, OutputError> }
+(does not compile)

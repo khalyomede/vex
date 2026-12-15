@@ -1,0 +1,3 @@
+field_function_same_name.vex:13:27
+Button already has a field "on_click" holding a function, called like this one would be. Choose another name.
+(does not compile)

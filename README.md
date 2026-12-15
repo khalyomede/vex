@@ -327,6 +327,7 @@ Every value has a type, and the compiler checks that each value is used as its t
 
 - [Built-in types](#built-in-types)
 - [Custom types](#custom-types)
+- [Functions in fields](#functions-in-fields)
 - [Check at instantiation (new)](#check-at-instantiation-new)
 - [Equality](#equality)
 
@@ -415,6 +416,41 @@ variable title: String = dune.title
 ```
 
 A custom type has functions too, written next to it: see [Type functions](#type-functions).
+
+[Back to Types](#types)
+
+#### Functions in fields
+
+A field can hold a function, to give each value its own behavior, like what a button does when clicked. Its type is written like an [anonymous function](#anonymous-functions), without the body: `function (clicks: Integer): Result<String, ConversionError>`.
+
+The field is called like a function of the value, with named arguments: `save.on_click(clicks = 2)`.
+
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import Result
+from vex import String
+
+type Button {
+  label: String
+  on_click: function (clicks: Integer): Result<String, ConversionError>
+}
+
+variable greeting: String = "Saved"
+
+variable save: Button = Button(label = "Save", on_click = function (clicks: Integer): Result<String, ConversionError> {
+  return Result.Ok("${greeting} after ${clicks} clicks")
+})
+
+// Result.Ok("Saved after 2 clicks")
+variable clicked: Result<String, ConversionError> = save.on_click(clicks = 2)
+```
+
+- The function given must have the same parameters as the field, with the same names and types, in the same order, and the same return type. It can use the values around it, which it keeps for as long as the value lives.
+- An async function is written `async function (message: String): Result<Nothing, OutputError>`, and calling it needs `await`, as for any [async function](#async-functions).
+- The field is only called, never read: `variable handler = save.on_click` does not compile. A type cannot have a function with the same name as one of these fields.
+- A value holding a function cannot be compared, with `equals` or `Assert.equal`: two functions cannot be told equal.
+- A function type is only the type of a field: variables, parameters, lists and returned values cannot hold one. To pass behavior around, use a [contract](#contracts).
 
 [Back to Types](#types)
 
@@ -3310,7 +3346,9 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Side effects as capabilities.** A function that writes to the console, reads files or calls the network receives that power as a parameter, like `files: Files`. What a function can do is visible in its signature, tests can pass a fake instead, and a capability can be narrowed before you give it away, like `files.only(folder = "./invoices")`. `Output.log` changes accordingly.
   - **Enumerables**: `enumerable InvoiceStatus { ... }` declares its own variants, and `union` only joins existing types, like `union NumberError { ConversionError | OverflowError }`. Code written for 0.1 replaces `union` with `enumerable` where it declares variants.
   - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`. Capabilities and their fakes rely on them.
-  - **Functions stored in variables**.
+  - **Functions in fields**: `on_click: function (clicks: Integer): Result<String, ConversionError>`, called as `save.on_click(clicks = 2)`.
+  - **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
+  - **Function parameters**, like `retry(action: function (attempt: Integer): Result<...>)`: to discuss.
 - **0.3**
   - **Files, HTTP and JSON**, built on capabilities: reading and writing files, `Request.get(url =)`, `response.json<Book>()`.
   - **Your own generic types**, like a `Page<T>`.
