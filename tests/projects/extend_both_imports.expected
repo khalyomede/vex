@@ -1,0 +1,4 @@
+main.vex:5:17
+from app import Integer gives the built-in Integer with the functions of Integer.vex, so it replaces from vex import Integer.
+Keep only: from app import Integer
+(does not compile)

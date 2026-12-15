@@ -1,0 +1,3 @@
+extend_new.vex:5:10
+Integer values are written directly, so Integer has no new.
+(does not compile)

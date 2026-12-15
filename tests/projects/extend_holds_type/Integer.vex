@@ -1,0 +1,11 @@
+module app
+
+from vex import Boolean
+
+type Parity {
+  even: Boolean
+}
+
+function (number: Integer) is_even(): Boolean {
+  return Boolean.True
+}

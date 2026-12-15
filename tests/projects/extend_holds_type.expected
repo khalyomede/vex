@@ -1,0 +1,4 @@
+Integer.vex:5:6
+Integer.vex adds functions to the built-in Integer, so it only declares functions of Integer:
+function (integer: Integer) name(...): Type { ... }
+(does not compile)

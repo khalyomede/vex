@@ -1,0 +1,10 @@
+platform console
+
+from vex import Integer
+from vex import List
+
+function (numbers: List<Integer>) total(): Integer {
+  return 0
+}
+
+return 0

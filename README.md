@@ -531,7 +531,27 @@ variable receipt: Result<Receipt, ConversionError> = Receipt.from_text(text = "4
 
 `new` is one of these functions, with a role of its own: it checks every value of the type, and is called as `Receipt(...)`. See [Check at instantiation](#check-at-instantiation-new).
 
-Your own functions on built-in types like Integer are planned: see the [Roadmap](#roadmap).
+`Integer`, `Float`, `String` and `Boolean` accept your own functions too, as long as their names are not already taken by a built-in function:
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import Result
+
+function (number: Integer) is_even(): Boolean {
+  return match number.remainder(value = 2) {
+    Result.Ok(rest) -> rest.equals(value = 0)
+    Result.Error -> Boolean.False
+  }
+}
+
+variable count: Integer = 4
+
+// Boolean.True
+variable even: Boolean = count.is_even()
+```
+
+In a project, they go in a file named after the type: see [Modules and imports](#modules-and-imports).
 
 ##### Choosing the type of a function
 
@@ -1217,6 +1237,41 @@ union PlaceError { OutOfBoundError | OutputError }
 ```
 
 The compiler refuses an import that is never used, so the top of a file is always the exact list of what it depends on.
+
+Your own functions on `Integer`, `Float`, `String` or `Boolean` go in a file named after the type, like `Integer.vex`, which holds only them. A file that uses them imports it from the project, instead of from `vex`: it gets the built-in `Integer` with these functions.
+
+<!-- skip -->
+```typescript
+// Integer.vex
+module app
+
+from vex import Boolean
+
+from vex import Result
+
+function (number: Integer) is_even(): Boolean {
+  return match number.remainder(value = 2) {
+    Result.Ok(rest) -> rest.equals(value = 0)
+    Result.Error -> Boolean.False
+  }
+}
+```
+
+<!-- skip -->
+```typescript
+// main.vex
+platform console
+module app
+
+from vex import Boolean
+
+from app import Integer
+
+variable count: Integer = 4
+variable even: Boolean = count.is_even()
+```
+
+Each folder can have its own `Integer.vex`, like `geography/Integer.vex`, imported with `from app.geography import Integer`. A file sees only the functions of the files it imports, and a function is declared once in a project: two files that both add `is_even` to `Integer` do not compile, and the message names both files.
 
 [Back to Documentation](#documentation)
 
@@ -2766,7 +2821,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Enumerables**: `enumerable InvoiceStatus { ... }` declares its own variants, and `union` only joins existing types, like `union NumberError { ConversionError | OverflowError }`. Code written for 0.1 replaces `union` with `enumerable` where it declares variants.
   - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`. Capabilities and their fakes rely on them.
   - **Functions stored in variables**.
-  - **Functions on built-in types**, in a file named after the type, like `Integer.vex`.
   - **A `Rune` type**, for single characters.
 - **0.3**
   - **Files, HTTP and JSON**, built on capabilities: reading and writing files, `Request.get(url =)`, `response.json<Book>()`.

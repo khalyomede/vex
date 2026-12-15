@@ -1,0 +1,21 @@
+platform console
+module app
+
+from vex import Boolean
+from vex import Output
+from vex import Result
+from vex import String
+
+from app import Integer
+from app.geography import Integer
+
+variable number: Integer = Integer.answer()
+variable text: String = match number.is_even().and(value = number.is_valid_longitude()) {
+  Boolean.True -> "even and a valid longitude"
+  Boolean.False -> "no"
+}
+
+return match await Output.log(message = text) {
+  Result.Error -> 1
+  Result.Ok -> 0
+}

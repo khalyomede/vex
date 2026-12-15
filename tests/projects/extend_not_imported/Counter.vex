@@ -1,0 +1,13 @@
+module app
+
+from vex import Boolean
+
+from app import Integer
+
+type Counter {
+  value: Integer
+}
+
+function (counter: Counter) is_even(): Boolean {
+  return counter.value.is_even()
+}

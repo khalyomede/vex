@@ -1,0 +1,7 @@
+module app.geography
+
+from vex import Boolean
+
+function (degrees: Integer) is_valid_longitude(): Boolean {
+  return degrees.is_between(minimum = -180, maximum = 180)
+}

@@ -1,0 +1,3 @@
+geography/Integer.vex:5:29
+Integer already has a function named "is_even", declared in Integer.vex. A function is declared once in a project.
+(does not compile)

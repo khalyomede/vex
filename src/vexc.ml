@@ -48,6 +48,9 @@
    "from app import Name"; each of them starts with "module app" and declares one thing,
    named like the file. A folder is a part of the module: geography/Longitude.vex says
    "module app.geography" and is imported "from app.geography import Longitude".
+   Integer.vex (or Float, String, Boolean) adds functions to that built-in type and holds
+   only them; "from app import Integer" gives the built-in with them. A file sees only the
+   functions of the files it imports, and each is declared once in the project.
    Tests are programs next to what they test (Longitude_test.vex), built with Test,
    Assert and Test.run, which prints each result and gives the exit code.
    Error, as a type, is any error; "Error ->" ends a match on errors.
@@ -1144,6 +1147,36 @@ let methods =
     (T_boolean, "or", [ ("value", T_boolean) ], T_boolean);
   ]
 
+(* Built-in types a project can add functions to, in a file named after the type:
+   Integer.vex holds function (number: Integer) is_even(): Boolean { ... }. *)
+let extensible = [ ("Integer", T_integer); ("Float", T_float); ("String", T_string); ("Boolean", T_boolean) ]
+let extended_name t = List.find_map (fun (n, t') -> if t = t' then Some n else None) extensible
+
+(* Filled by the module loader: the extension files (like geography/Integer.vex) each
+   file imports, and the module each of them is imported from. A file sees the functions
+   it declares, and those of the extension files it imports. *)
+let extension_imports : (string, string list) Hashtbl.t = Hashtbl.create 8
+let extension_module : (string, string) Hashtbl.t = Hashtbl.create 8
+
+(* The declared type, enumerable or extended built-in whose own function m runs on a
+   value of type t; None for a built-in function. *)
+let owner_of_method u methods_tbl t m =
+  match declared u t with
+  | Some n -> Some n
+  | None -> (
+      match extended_name t with Some n when Hashtbl.mem methods_tbl (n, m) -> Some n | _ -> None)
+
+(* A function added to a built-in type, called from [pos]: refused unless that file
+   declares it or imports the file that does. *)
+let check_extension_visible (pos : pos) (f : func) shown =
+  let home = f.fpos.file in
+  if home <> pos.file && not (List.mem home (Option.value ~default:[] (Hashtbl.find_opt extension_imports pos.file)))
+  then
+    fail pos
+      (sprintf "%s is declared in %s. Import it: from %s import %s" shown (Filename.basename home)
+         (Option.value ~default:"app" (Hashtbl.find_opt extension_module home))
+         (Filename.remove_extension (Filename.basename home)))
+
 let rec resolve (u : unions) (t : type_expr) : ty =
   let arity n =
     if List.length t.targs <> n then
@@ -1817,6 +1850,7 @@ and infer_desc ctx env e : ty =
                (String.concat ", " (List.map (fun (f, _) -> f ^ " = ...") fields))))
   | Static (n, m, args) when Hashtbl.mem ctx.statics (n, m) ->
       let f, param_tys, ret = Hashtbl.find ctx.statics (n, m) in
+      if List.mem_assoc n extensible then check_extension_visible e.pos f (n ^ "." ^ m);
       let params = List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys in
       check_args ctx env e.pos (n ^ "." ^ m) params args;
       if f.is_async then T_async ret else ret
@@ -1937,6 +1971,13 @@ and infer_desc ctx env e : ty =
                 fail e.pos
                   (sprintf "%s has no function \"%s\". Add one: function (%s: %s) %s(...): Type { ... }" n m
                      (snake_of n) n m))
+      | None when (match extended_name t with Some n -> Hashtbl.mem ctx.methods_tbl (n, m) | None -> false) ->
+          let n = Option.get (extended_name t) in
+          let f, param_tys, ret = Hashtbl.find ctx.methods_tbl (n, m) in
+          check_extension_visible e.pos f m;
+          let params = List.map2 (fun (pn, _, _) pt -> (pn, pt)) f.params param_tys in
+          check_args ctx env e.pos (target ^ "." ^ m) params args;
+          if f.is_async then T_async ret else ret
       | None ->
       let available = List.filter (fun (rt, _, _, _) -> rt = t) methods in
       match List.find_opt (fun (_, name, _, _) -> name = m) available with
@@ -1951,10 +1992,14 @@ and infer_desc ctx env e : ty =
               (String.concat ", " (List.map (fun (p, pt) -> sprintf "%s = <%s>" p (show_ty pt)) params))
           in
           fail e.pos
-            (sprintf "%s has no function \"%s\". It has: %s."
+            (sprintf "%s has no function \"%s\". It has: %s.%s"
                (String.capitalize_ascii (with_article (show_ty t)))
                m
-               (String.concat ", " (List.map show available))))
+               (String.concat ", " (List.map show available))
+               (match extended_name t with
+                | Some n ->
+                    sprintf "\nTo add one, write in %s.vex: function (%s: %s) %s(...): Type { ... }" n (snake_of n) n m
+                | None -> "")))
   | Variant ("Boolean", v, payload) ->
       if v <> "True" && v <> "False" then
         fail e.pos (sprintf "'Boolean.%s' does not exist. Use Boolean.True or Boolean.False." v);
@@ -2526,6 +2571,7 @@ let check (prog : program) : checked =
   let declared_type pos (te : type_expr) =
     match declared unions (resolve unions te) with
     | Some n -> n
+    | None when te.targs = [] && List.mem_assoc te.tname extensible -> te.tname
     | None ->
         fail pos
           (match resolve unions te with
@@ -2533,7 +2579,9 @@ let check (prog : program) : checked =
                sprintf "%s is a contract, so its functions are written by each type that implements it:\nfunction (value: SomeType) name(...): Type { ... }" c
            | T_union _ ->
                sprintf "%s is a union of errors, so it has no functions of its own. Functions can be added to declared types and enumerables." te.tname
-           | _ -> sprintf "Functions can only be added to declared types and enumerables, and %s is not one." te.tname)
+           | _ ->
+               sprintf "Functions can only be added to declared types, enumerables, Integer, Float, String and Boolean, and %s is not one."
+                 te.tname)
   in
   let signature f =
     check_lowercase f.fpos "Function" f.fname;
@@ -2576,16 +2624,39 @@ let check (prog : program) : checked =
           if f.fname = "equals" && (match Hashtbl.find_opt unions.types n with Some d -> not (is_error_decl d) | None -> false) then
             fail f.fpos
               (sprintf "%s already has equals(value = <%s>): it compares the fields one by one." n n);
+          (match List.assoc_opt n extensible with
+           | Some t ->
+               (match List.find_opt (fun (rt, name, _, _) -> rt = t && name = f.fname) methods with
+                | Some _ ->
+                    fail f.fpos
+                      (sprintf "%s already has a built-in function named \"%s\", so it cannot be declared again. Choose another name." n
+                         f.fname)
+                | None -> ());
+               (* A project declares each function once, whichever file adds it. *)
+               (match Hashtbl.find_opt methods_tbl (n, f.fname) with
+                | Some (other, _, _) when other.fpos.file <> f.fpos.file ->
+                    fail f.fpos
+                      (sprintf "%s already has a function named \"%s\", declared in %s. A function is declared once in a project."
+                         n f.fname other.fpos.file)
+                | _ -> ())
+           | None -> ());
           if Hashtbl.mem methods_tbl (n, f.fname) then
             fail f.fpos (sprintf "%s already has a function named \"%s\"." n f.fname);
           Hashtbl.add methods_tbl (n, f.fname) sig_
       (* A function of the type itself: function Receipt.from_text(text: String): ... *)
       | Constructor (tname, tpos) when f.fname <> "new" ->
           let n = declared_type tpos { tname; targs = []; tpos } in
+          (match Hashtbl.find_opt statics (n, f.fname) with
+           | Some (other, _, _) when other.fpos.file <> f.fpos.file ->
+               fail f.fpos
+                 (sprintf "%s.%s is already declared in %s. A function is declared once in a project." n f.fname other.fpos.file)
+           | _ -> ());
           if Hashtbl.mem statics (n, f.fname) then fail f.fpos (sprintf "%s.%s is declared twice." n f.fname);
           Hashtbl.add statics (n, f.fname) sig_
       | Constructor (n, tpos) ->
           ignore (declared_type tpos { tname = n; targs = []; tpos });
+          if List.mem_assoc n extensible then
+            fail tpos (sprintf "%s values are written directly, so %s has no new." n n);
           if Hashtbl.mem unions.enums n then
             fail tpos
               (sprintf "An enumerable is built from its variants, like %s.%s, so it has no new." n
@@ -2971,7 +3042,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
             | _ -> raise Give_up)
         | _ ->
         let av = args_of args in
-        match declared c.u (match recv.ty with Some t -> t | None -> raise Give_up) with
+        match owner_of_method c.u c.methods_tbl (match recv.ty with Some t -> t | None -> raise Give_up) m with
         | Some n ->
             let f, _, _ = Hashtbl.find c.methods_tbl (n, m) in
             if f.is_async then raise Give_up;
@@ -3495,7 +3566,7 @@ let generate (prog : program) (c : checked) : string =
         let rt = ty_of receiver in
         let rtmp = fresh () in
         let first = (sprintf "%s %s = %s; " (c_type rt) rtmp (gen ret receiver), rtmp) in
-        (match declared unions rt with
+        (match owner_of_method unions c.methods_tbl rt m with
          | None when (match rt with T_contract _ -> true | _ -> false) ->
              let n = match rt with T_contract n -> n | _ -> assert false in
              let _, params, _ = List.assoc m (Hashtbl.find unions.sigs_of n) in
@@ -3818,7 +3889,7 @@ let generate (prog : program) (c : checked) : string =
       | Free -> (Hashtbl.find funcs f.fname, "vex_f_" ^ f.fname, [])
       | Receiver (rname, _, rty) ->
           let rt = resolve unions rty in
-          let n = match declared unions rt with Some n -> n | None -> assert false in
+          let n = match declared unions rt with Some n -> n | None -> Option.get (extended_name rt) in
           need rt;
           ( Hashtbl.find c.methods_tbl (n, f.fname),
             sprintf "vex_m_%s_%s" n f.fname,
@@ -4214,8 +4285,29 @@ let declared_names (p : program) =
   @ List.map (fun c -> c.cname) p.contracts
   @ List.filter_map (fun f -> if f.owner = Free then Some f.fname else None) p.funcs
 
+(* Integer.vex, Float.vex, String.vex or Boolean.vex adds functions to that built-in
+   type, and holds nothing else. *)
+let check_extension_file (p : program) (name : string) =
+  let file = Filename.basename p.file in
+  let only = sprintf "%s adds functions to the built-in %s, so it only declares functions of %s:\n\
+                      function (%s: %s) name(...): Type { ... }" file name name (snake_of name) name in
+  List.iter (fun d -> fail d.tdpos only) p.types;
+  List.iter (fun d -> fail d.upos only) p.unions;
+  List.iter (fun c -> fail c.cpos only) p.contracts;
+  List.iter
+    (fun f ->
+      match f.owner with
+      | Receiver (_, _, rty) when rty.tname = name -> ()
+      | Constructor (t, _) when t = name -> ()
+      | Receiver (_, _, rty) ->
+          fail f.fpos (sprintf "This is a function of %s, so it goes in %s.vex, next to its type." rty.tname rty.tname)
+      | Constructor (t, tpos) -> fail tpos (sprintf "%s.%s goes in %s.vex, next to its type." t f.fname t)
+      | Free -> fail f.fpos only)
+    p.funcs
+
 (* A module file holds one thing, named like the file. *)
 let check_one_thing (p : program) (name : string) =
+  if List.mem_assoc name extensible then check_extension_file p name else
   let file = Filename.basename p.file in
   let what = function
     | `Type -> "the type" | `Union -> "the union" | `Enumerable -> "the enumerable" | `Contract -> "the contract" | `Function -> "the function"
@@ -4342,10 +4434,20 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
     (fun (m, name, ipos) ->
       if m = "vex" && not (List.mem name importable) then
         fail ipos (sprintf "vex has no '%s'. Available: %s." name (String.concat ", " importable));
-      if List.mem name !seen then fail ipos (sprintf "'%s' is imported twice." name);
-      seen := name :: !seen)
+      let extension = List.mem_assoc name extensible in
+      (* Integer from app is the built-in Integer with the project's functions. *)
+      if extension && List.exists (fun (m', n', _) -> n' = name && (m = "vex") <> (m' = "vex")) p.imports then
+        fail ipos
+          (sprintf "from app import %s gives the built-in %s with the functions of %s.vex, so it replaces from vex import %s.\n\
+                    Keep only: from app import %s" name name name name name);
+      if List.mem (m, name) !seen || ((not extension) && List.exists (fun (_, n') -> n' = name) !seen) then
+        fail ipos (sprintf "'%s' is imported twice." name);
+      seen := (m, name) :: !seen)
     p.imports;
-  let mine = declared_names p in
+  let mine =
+    declared_names p
+    @ List.filter (fun n -> Filename.basename p.file = n ^ ".vex" && p.platform = "") (List.map fst extensible)
+  in
   let imported = List.map (fun (_, n, _) -> n) p.imports in
   let used = names_used p in
   List.iter
@@ -4369,7 +4471,9 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
     used;
   List.iter
     (fun (m, n, ipos) ->
-      if not (List.exists (fun (u, _) -> u = n) used) then
+      (* Functions added to a built-in are called on values, which may never name the type. *)
+      let extension = m <> "vex" && List.mem_assoc n extensible in
+      if (not extension) && not (List.exists (fun (u, _) -> u = n) used) then
         fail ipos (sprintf "%s is imported but never used. Remove this import." n))
     p.imports
 
@@ -4454,6 +4558,19 @@ let load (main_path : string) : program =
   in
   visit main;
   let all = main :: List.rev !order in
+  (* Which extension files each file sees: those it imports. *)
+  List.iter
+    (fun (p : program) ->
+      List.iter
+        (fun (m, name, _) ->
+          if m <> "vex" && List.mem_assoc name extensible then begin
+            let path = path_of m name in
+            Hashtbl.replace extension_module path m;
+            Hashtbl.replace extension_imports p.file
+              (path :: Option.value ~default:[] (Hashtbl.find_opt extension_imports p.file))
+          end)
+        p.imports)
+    all;
   (* Who declares each name, to tell a file what it forgot to import. *)
   let owner = Hashtbl.create 16 in
   List.iter

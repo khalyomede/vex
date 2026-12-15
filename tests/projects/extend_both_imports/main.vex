@@ -1,0 +1,14 @@
+platform console
+module app
+
+from vex import Boolean
+from vex import Integer
+
+from app import Integer
+
+variable number: Integer = 4
+
+return match number.is_even() {
+  Boolean.True -> 0
+  Boolean.False -> 1
+}

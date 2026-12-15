@@ -1,3 +1,1 @@
-t_receiver_builtin.vex:3:14
-Functions can only be added to declared types and enumerables, and Integer is not one.
-(does not compile)
+exit 0

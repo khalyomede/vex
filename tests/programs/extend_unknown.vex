@@ -1,0 +1,8 @@
+platform console
+
+from vex import Integer
+
+variable number: Integer = 4
+variable half: Integer = number.half()
+
+return 0
