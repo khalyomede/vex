@@ -146,6 +146,33 @@ let is_letter c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
 let is_digit c = c >= '0' && c <= '9'
 let is_upper c = c >= 'A' && c <= 'Z'
 
+(* The todos the lexer found, newest first: "// @todo Handle refunds" gives its position
+   and "Handle refunds". vexc --todos lists them. *)
+let todos : (pos * string) list ref = ref []
+
+(* A comment starting like a todo must be one, written "// @todo" and saying what is
+   left to do, so that none is missed by vexc --todos. [body] follows the "//". *)
+let read_todo (at : pos) (body : string) =
+  let body = String.trim body in
+  let n = String.length body in
+  let word_start = if n > 0 && body.[0] = '@' then 1 else 0 in
+  let word_end = ref word_start in
+  while !word_end < n && is_letter body.[!word_end] do incr word_end done;
+  let word = String.lowercase_ascii (String.sub body word_start (!word_end - word_start)) in
+  if List.mem word [ "todo"; "fixme" ] then begin
+    let rest = String.sub body !word_end (n - !word_end) in
+    let exact = String.sub body 0 !word_end = "@todo" in
+    if exact && String.trim rest = "" then
+      fail at "This todo says nothing. Write what is left to do, like: // @todo Handle refunds"
+    else if exact && rest.[0] = ' ' then todos := (at, String.trim rest) :: !todos
+    else
+      fail at
+        (sprintf "Write a todo as \"// @todo\" followed by what is left to do, so it is never missed:\n// @todo %s"
+           (let r = String.trim rest in
+            let r = if r <> "" && (r.[0] = ':' || r.[0] = '-') then String.trim (String.sub r 1 (String.length r - 1)) else r in
+            if r = "" then "Handle refunds" else r))
+  end
+
 let lex (file : string) (src : string) : (token * pos) array =
   let n = String.length src in
   let tokens = ref [] in
@@ -166,7 +193,9 @@ let lex (file : string) (src : string) : (token * pos) array =
       (* Comment rule: "//" must be the first thing on its line. *)
       if !token_on_line then
         fail (pos_at !i) "A comment must be alone on its line. Move this \"//\" to its own line.";
-      while !i < n && src.[!i] <> '\n' do incr i done
+      let start = !i in
+      while !i < n && src.[!i] <> '\n' do incr i done;
+      read_todo { file; line = !line; col = start - !line_start + 1 } (String.sub src (start + 2) (!i - start - 2))
     end
     else if c = '"' then begin
       let start = !i in
@@ -5733,6 +5762,7 @@ let compile (main_path : string) : string =
    from and no C compiler: it gives the generated C, or the first error. *)
 let check_source (name : string) (src : string) : (string, pos * string) result =
   try
+    todos := [];
     let main = parse (lex name src) in
     if main.platform = "" then
       fail main.platform_pos "The playground checks a program, so the file starts with: platform console";
@@ -5752,8 +5782,31 @@ let check_source (name : string) (src : string) : (string, pos * string) result 
   | Stack_overflow -> Error (no_pos, "This program is nested too deeply for the compiler.")
   | e -> Error (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e)
 
+(* vexc --todos [--fail] main.vex: lists the todos of the program and of the files it
+   imports. With --fail, exits with 1 while any is left. *)
+let list_todos file ~fail_if_any =
+  try
+    ignore (load file);
+    let found = List.sort_uniq compare (List.map (fun ((p : pos), text) -> ((p.file, p.line), text)) !todos) in
+    let width = List.fold_left (fun w ((f, l), _) -> max w (String.length (sprintf "%s:%d" f l))) 0 found in
+    List.iter (fun ((f, l), text) -> printf "%-*s  %s\n" width (sprintf "%s:%d" f l) text) found;
+    (match List.length found with
+     | 0 -> print_endline "No todos left."
+     | 1 -> print_endline "1 todo left."
+     | n -> printf "%d todos left.\n" n);
+    exit (if fail_if_any && found <> [] then 1 else 0)
+  with
+  | Compile_error (pos, msg) ->
+      eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then file else pos.file) pos.line pos.col msg;
+      exit 2
+  | Sys_error msg ->
+      prerr_endline msg;
+      exit 2
+
 let main () =
   match Sys.argv with
+  | [| _; "--todos"; file |] -> list_todos file ~fail_if_any:false
+  | [| _; "--todos"; "--fail"; file |] | [| _; "--fail"; "--todos"; file |] -> list_todos file ~fail_if_any:true
   | [| _; file |] -> (
       try
         let c_code = compile file in
@@ -5771,7 +5824,7 @@ let main () =
           prerr_endline msg;
           exit 1)
   | _ ->
-      prerr_endline "usage: vexc <file.vex>";
+      prerr_endline "usage: vexc <file.vex>\n       vexc --todos [--fail] <file.vex>";
       exit 2
 
 (* In the browser, the playground calls check_source instead. *)

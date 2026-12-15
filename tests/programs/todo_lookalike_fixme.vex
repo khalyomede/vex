@@ -1,0 +1,4 @@
+platform console
+
+// FIXME handle refunds
+return 0

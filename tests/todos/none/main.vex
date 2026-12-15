@@ -1,0 +1,4 @@
+platform console
+
+// Nothing is left to do here.
+return 0

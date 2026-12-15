@@ -1,0 +1,4 @@
+platform console
+
+//@todo handle refunds
+return 0

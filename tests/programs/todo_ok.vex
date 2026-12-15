@@ -1,0 +1,6 @@
+platform console
+
+// @todo Handle refunds.
+// Todos are listed with vexc --todos, and the program still compiles.
+// todos and todolists are ordinary words here.
+return 0

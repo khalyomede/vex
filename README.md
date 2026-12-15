@@ -260,6 +260,8 @@ vexc main.vex
 
 It also leaves the generated C code next to it, in `main.c`.
 
+`vexc --todos main.vex` lists the [todos](#todos) left in a program, and `vexc --todos --fail main.vex` fails while any is left.
+
 A `vex` command is planned, with `vex run main.vex` to try a program, and `vex build --os linux main.vex` to build it for a given system.
 
 [Back to Documentation](#documentation)
@@ -293,6 +295,29 @@ from vex import String
 // The name printed on the invoice.
 variable customer: String = "Ada"
 ```
+
+#### Todos
+
+A comment starting with `@todo` notes something left to do. The program still compiles, and `vexc --todos` lists every todo of the program and of the files it imports:
+
+```typescript
+from vex import Decimal
+
+// @todo Read the rate from the configuration.
+variable rate: Decimal = Decimal(value = 0.20)
+```
+
+<!-- skip -->
+```
+$ vexc --todos main.vex
+main.vex:3        Read the rate from the configuration.
+src/Order.vex:12  Handle refunds once the payment provider supports them.
+2 todos left.
+```
+
+With `--fail`, it exits with 1 while any todo is left, to stop a release or a CI pipeline: `vexc --todos --fail main.vex`.
+
+A todo is always written `// @todo` followed by what is left to do. A comment that looks like one, such as `// TODO handle refunds`, `// @todo: handle refunds` or `// FIXME`, does not compile, so that no todo is ever missed.
 
 [Back to Documentation](#documentation)
 
@@ -3386,6 +3411,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`. Capabilities and their fakes rely on them.
   - **Functions in fields**: `on_click: function (clicks: Integer): Result<String, ConversionError>`, called as `save.on_click(clicks = 2)`.
   - **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
+  - **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left. Comments that look like todos do not compile.
   - **Function parameters**: `retry(action: function (attempt: Integer): Result<...>)`, on the functions of a type and in contracts.
 - **0.3**
   - **Files, HTTP and JSON**, built on capabilities: reading and writing files, `Request.get(url =)`, `response.json<Book>()`.
@@ -3396,7 +3422,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
 - **0.4**
   - **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `clock` capability, so tests can fix it.
 - **1.0**
-  - **The `vex` command**: `vex run`, `vex build --os linux`, and a standard project layout.
+  - **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` (replacing `vexc --todos`), and a standard project layout.
   - **A language server**, for every editor: errors as you type, the type of a value on hover, going to a definition, and completion.
   - **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
   - **A garbage collector**, to free memory while a program runs.
