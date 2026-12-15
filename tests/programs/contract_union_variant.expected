@@ -1,0 +1,4 @@
+contract_union_variant.vex:29:47
+Expected Describable, but this is only the variant Status.Paid, as known in this arm.
+Give the Status that was matched instead: it implements Describable.
+(does not compile)

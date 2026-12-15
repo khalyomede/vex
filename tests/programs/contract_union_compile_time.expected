@@ -1,0 +1,4 @@
+contract_union_compile_time.vex:42:25
+Tag(...) always fails with these values, with EmptyLabelError:
+A tag needs a label.
+(does not compile)

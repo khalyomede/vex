@@ -1,0 +1,22 @@
+platform console
+
+from vex import String
+
+contract Describable {
+  describe(): String
+}
+
+union Color {
+  Red
+  Blue
+}
+
+type Printer {}
+
+function (printer: Printer) show(thing: Describable): String {
+  return thing.describe()
+}
+
+variable text: String = Printer().show(thing = Color.Red)
+
+return 0

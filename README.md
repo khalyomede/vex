@@ -885,6 +885,30 @@ A few rules:
 - A single value is given as its contract, but a list is not converted: a `List<Square>` is not a `List<Shape>`. Give a list its type where it is made: `variable shapes: List<Shape> = [...]`.
 - In a [project](#modules-and-imports), a contract goes in its own file, named like it (`Shape.vex`), and each type that implements it imports it.
 
+A [union of variants](#unions) keeps promises the same way, with one function for all its variants:
+
+```typescript
+from vex import String
+
+contract Describable {
+  describe(): String
+}
+
+union InvoiceStatus implement Describable {
+  Pending
+  Paid
+}
+
+function (status: InvoiceStatus) describe(): String {
+  return match status {
+    InvoiceStatus.Pending -> "waiting for payment"
+    InvoiceStatus.Paid -> "paid"
+  }
+}
+```
+
+A union of errors cannot: it is already an `Error`, through its members.
+
 `Error` is the contract built into Vex: a type that writes `implement Error` has a `message()` function, and it can then be used as an error anywhere (see [Custom errors](#custom-errors)). A type can keep several promises, separated by commas:
 
 ```typescript

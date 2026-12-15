@@ -1,0 +1,14 @@
+platform console
+
+from vex import String
+
+contract Describable {
+  describe(): String
+}
+
+union Color implement Describable {
+  Red
+  Blue
+}
+
+return 0

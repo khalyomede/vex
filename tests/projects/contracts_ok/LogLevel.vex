@@ -1,0 +1,21 @@
+module app
+
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+from app import Logger
+
+union LogLevel implement Logger {
+  Info
+  Quiet
+}
+
+async function (level: LogLevel) log(message: String): Result<Nothing, OutputError> {
+  return match level {
+    LogLevel.Info -> await Output.log(message = "info: ${message}")
+    LogLevel.Quiet -> Result.Ok
+  }
+}

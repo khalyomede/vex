@@ -1,0 +1,13 @@
+platform console
+
+from vex import ConversionError
+from vex import OverflowError
+from vex import String
+
+contract Describable {
+  describe(): String
+}
+
+union MathError implement Describable { ConversionError | OverflowError }
+
+return 0

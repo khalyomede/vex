@@ -1,0 +1,4 @@
+contract_union_missing_function.vex:9:23
+Color implements Describable, so it needs the function "describe":
+function (color: Color) describe(): String { ... }
+(does not compile)

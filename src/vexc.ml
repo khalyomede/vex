@@ -317,6 +317,7 @@ type union_decl = {
   upos : pos;
   members : type_expr list;
   variants : (string * pos * (string * pos * type_expr) list) list;
+  uimplements : (string * pos) list;  (* contracts its variants keep: union Status implement Describable { ... } *)
 }
 
 type type_decl = {
@@ -740,10 +741,30 @@ let parse (toks : (token * pos) array) : program =
     let ipos = here () in
     imports := (m, ident (), ipos) :: !imports
   done;
+  (* implement Error, or several contracts: implement Error, Printable *)
+  let implement_list () =
+    if peek () = Ident "implements" then
+      fail (here ()) "The keyword is \"implement\", without s: type Name implement Contract { ... }";
+    if peek () = Ident "implement" then begin
+      advance ();
+      let one () =
+        let ipos = here () in
+        (ident (), ipos)
+      in
+      let acc = ref [ one () ] in
+      while peek () = Sym "," do
+        advance ();
+        acc := one () :: !acc
+      done;
+      List.rev !acc
+    end
+    else []
+  in
   let union_decl () : union_decl =
     expect_keyword "union";
     let upos = here () in
     let uname = ident () in
+    let uimplements = implement_list () in
     expect_sym "{";
     if peek () = Sym "}" then
       fail (here ()) (sprintf "The union \"%s\" has no members. Write: union %s { FirstError | SecondError }" uname uname);
@@ -758,7 +779,13 @@ let parse (toks : (token * pos) array) : program =
         members := type_expr () :: !members
       done;
       expect_sym "}";
-      { uname; upos; members = List.rev !members; variants = [] }
+      (match uimplements with
+       | (_, ipos) :: _ ->
+           fail ipos
+             (sprintf "%s is a union of errors: it is already an Error, through its members.\n\
+                       To keep another promise, write implement on each member type." uname)
+       | [] -> ());
+      { uname; upos; members = List.rev !members; variants = []; uimplements }
     end
     else begin
       let variants = ref [] in
@@ -792,32 +819,14 @@ let parse (toks : (token * pos) array) : program =
         variants := (v, vpos, fields) :: !variants
       done;
       expect_sym "}";
-      { uname; upos; members = []; variants = List.rev !variants }
+      { uname; upos; members = []; variants = List.rev !variants; uimplements }
     end
   in
   let type_decl () : type_decl =
     expect_keyword "type";
     let tdpos = here () in
     let tdname = ident () in
-    (* implement Error, or several contracts: implement Error, Printable *)
-    let implements =
-      if peek () = Ident "implements" then
-        fail (here ()) "The keyword is \"implement\", without s: type Name implement Contract { ... }";
-      if peek () = Ident "implement" then begin
-        advance ();
-        let one () =
-          let ipos = here () in
-          (ident (), ipos)
-        in
-        let acc = ref [ one () ] in
-        while peek () = Sym "," do
-          advance ();
-          acc := one () :: !acc
-        done;
-        List.rev !acc
-      end
-      else []
-    in
+    let implements = implement_list () in
     expect_sym "{";
     let fields = ref [] in
     while peek () <> Sym "}" do
@@ -1202,6 +1211,22 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
       sigs_of = Hashtbl.create 8;
     }
   in
+  (* Each name after implement is a contract, listed once. *)
+  let check_implements implements =
+    let seen = ref [] in
+    List.iter
+      (fun (i, ipos) ->
+        if List.mem i !seen then fail ipos (sprintf "%s is listed twice after implement." i);
+        seen := i :: !seen;
+        if i <> "Error" && not (Hashtbl.mem u.contracts i) then
+          fail ipos
+            (if List.mem i builtin_types || List.exists (fun (t : type_decl) -> t.tdname = i) types then
+               sprintf "%s is a type, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }" i
+             else if List.exists (fun (d : union_decl) -> d.uname = i) decls then
+               sprintf "%s is a union, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }" i
+             else sprintf "There is no contract named %s. Declare it: contract %s { ... }" i i))
+      implements
+  in
   (* Contracts first, so a type can say which ones it implements. *)
   List.iter
     (fun c ->
@@ -1227,17 +1252,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
         fail d.tdpos (sprintf "The type \"%s\" is declared twice." d.tdname);
       if Hashtbl.mem u.contracts d.tdname then
         fail d.tdpos (sprintf "\"%s\" is already a contract, so a type cannot use that name." d.tdname);
-      let seen = ref [] in
-      List.iter
-        (fun (i, ipos) ->
-          if List.mem i !seen then fail ipos (sprintf "%s is listed twice after implement." i);
-          seen := i :: !seen;
-          if i <> "Error" && not (Hashtbl.mem u.contracts i) then
-            fail ipos
-              (if List.mem i builtin_types || List.exists (fun (t : type_decl) -> t.tdname = i) types then
-                 sprintf "%s is a type, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }" i
-               else sprintf "There is no contract named %s. Declare it: contract %s { ... }" i i))
-        d.implements;
+      check_implements d.implements;
       Hashtbl.add u.types d.tdname d)
     types;
   let builtin_pos = no_pos in
@@ -1249,6 +1264,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
           upos = builtin_pos;
           members = List.map (fun m -> { tname = m; targs = []; tpos = builtin_pos }) members;
           variants = [];
+          uimplements = [];
         };
       Hashtbl.add u.leaves_of name members)
     builtin_unions;
@@ -1260,6 +1276,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
       upos = builtin_pos;
       members = List.map (fun m -> { tname = m; targs = []; tpos = builtin_pos }) any;
       variants = [];
+      uimplements = [];
     };
   Hashtbl.add u.leaves_of "Error" any;
   List.iter
@@ -1275,6 +1292,13 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
         fail d.upos (sprintf "\"%s\" is already a type, so a union cannot use that name." d.uname);
       if Hashtbl.mem u.contracts d.uname then
         fail d.upos (sprintf "\"%s\" is already a contract, so a union cannot use that name." d.uname);
+      check_implements d.uimplements;
+      (match List.assoc_opt "Error" d.uimplements with
+       | Some ipos ->
+           fail ipos
+             (sprintf "A union of variants cannot be an error. Declare each error as a type that implements Error,\n\
+                       then join them: union %s { FirstError | SecondError }" d.uname)
+       | None -> ());
       if d.variants <> [] then Hashtbl.add u.enums d.uname d else Hashtbl.add u.decls d.uname d)
     decls;
   let enum_decls = List.filter (fun d -> d.variants <> []) decls in
@@ -1439,6 +1463,7 @@ let show_sig name (is_async, params, ret) =
 let implements u t c =
   match t with
   | (T_user n | T_error n) when Hashtbl.mem u.types n -> List.mem_assoc c (Hashtbl.find u.types n).implements
+  | T_enum n when Hashtbl.mem u.enums n -> List.mem_assoc c (Hashtbl.find u.enums n).uimplements
   | _ -> false
 
 (* Why values of type t cannot be compared, or None when they can: two values are equal
@@ -1995,6 +2020,14 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
              fail e.pos
                (sprintf "Expected %s, but this is %s, which does not implement it.\nTo promise it, write: type %s implement %s { ... }"
                   c n n (String.concat ", " (List.map fst (Hashtbl.find u.types n).implements @ [ c ])))
+         | T_enum n, T_contract c when Hashtbl.mem u.enums n ->
+             fail e.pos
+               (sprintf "Expected %s, but this is %s, which does not implement it.\nTo promise it, write: union %s implement %s { ... }"
+                  c n n (String.concat ", " (List.map fst (Hashtbl.find u.enums n).uimplements @ [ c ])))
+         | T_variant (n, v), T_contract c when implements u (T_enum n) c ->
+             fail e.pos
+               (sprintf "Expected %s, but this is only the variant %s.%s, as known in this arm.\nGive the %s that was matched instead: it implements %s."
+                  c n v n c)
          | (T_list a, T_list (T_contract c) | T_maybe a, T_maybe (T_contract c)) when implements u a c ->
              fail e.pos
                (sprintf "Expected %s, but this is %s. Only a single value is given as its contract.\nGive this one the type %s where it is made."
@@ -2523,20 +2556,24 @@ let check (prog : program) : checked =
   (* Every other contract: the type has each function it promises, with the same
      parameters, in the same order, and the same result. A result may be narrower when
      nothing changes at runtime, like an error that fits the promised one. *)
+  let keepers =
+    List.map (fun (d : type_decl) -> (d.tdname, d.implements)) prog.types
+    @ List.map (fun (d : union_decl) -> (d.uname, d.uimplements)) prog.unions
+  in
   List.iter
-    (fun d ->
+    (fun (name, implements) ->
       List.iter
         (fun (c, ipos) ->
           if c <> "Error" then
             List.iter
               (fun (m, ((is_async, params, ret) as promised)) ->
-                let receiver = snake_of d.tdname in
-                let write = sprintf "%sfunction (%s: %s) %s" (if is_async then "async " else "") receiver d.tdname
+                let receiver = snake_of name in
+                let write = sprintf "%sfunction (%s: %s) %s" (if is_async then "async " else "") receiver name
                     (show_sig m (false, params, ret)) in
-                match Hashtbl.find_opt methods_tbl (d.tdname, m) with
+                match Hashtbl.find_opt methods_tbl (name, m) with
                 | None ->
                     fail ipos
-                      (sprintf "%s implements %s, so it needs the function \"%s\":\n%s { ... }" d.tdname c m write)
+                      (sprintf "%s implements %s, so it needs the function \"%s\":\n%s { ... }" name c m write)
                 | Some (f, param_tys, fret) ->
                     let given = List.map2 (fun (n, _, _) t -> (n, t)) f.params param_tys in
                     (* subtype only widens errors, which all share one representation. *)
@@ -2544,15 +2581,15 @@ let check (prog : program) : checked =
                     if f.is_async <> is_async || given <> params || not fits then
                       fail f.fpos
                         (sprintf "%s implements %s, which promises:\n%s\nbut this function is:\n%sfunction (%s: %s) %s"
-                           d.tdname c (show_sig m promised)
-                           (if f.is_async then "async " else "") receiver d.tdname
+                           name c (show_sig m promised)
+                           (if f.is_async then "async " else "") receiver name
                            (show_sig m (false, given, fret))
                          |> fun msg -> if f.is_async <> is_async then
                              msg ^ (if is_async then "\nThe contract's function is async, so this one must be too." else "\nThe contract's function is not async, so this one cannot be.")
                            else msg))
               (Hashtbl.find unions.sigs_of c))
-        d.implements)
-    prog.types;
+        implements)
+    keepers;
   let pending = ref [] in
   let ctx_for f ret owner =
     { unions; funcs; methods_tbl; ctors; self_type = owner; pending; current = f; ret_ty = ret;
@@ -2830,6 +2867,23 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
             let f, _, _ = Hashtbl.find c.methods_tbl (n, m) in
             if f.is_async then raise Give_up;
             run f ((receiver_name f, rv) :: args_of args)
+        (* A variant only knows its own name: its union is the one implementing the
+           contract that has it, when there is exactly one. *)
+        | V_variant (v, _) when (match recv.ty with Some (T_contract _) -> true | _ -> false) -> (
+            let cn = match recv.ty with Some (T_contract cn) -> cn | _ -> assert false in
+            let owners =
+              Hashtbl.fold
+                (fun n (d : union_decl) acc ->
+                  if List.mem_assoc cn d.uimplements && List.exists (fun (v', _, _) -> v' = v) d.variants then n :: acc
+                  else acc)
+                c.u.enums []
+            in
+            match owners with
+            | [ n ] ->
+                let f, _, _ = Hashtbl.find c.methods_tbl (n, m) in
+                if f.is_async then raise Give_up;
+                run f ((receiver_name f, rv) :: args_of args)
+            | _ -> raise Give_up)
         | _ ->
         let av = args_of args in
         match declared c.u (match recv.ty with Some t -> t | None -> raise Give_up) with
@@ -3063,10 +3117,14 @@ let generate (prog : program) (c : checked) : string =
     error_types @ List.filter_map (fun d -> if is_error_decl d then Some d.tdname else None) prog.types
   in
   (* A contract's value knows the type it really is by this number: its place among the
-     declared types, from 1. *)
+     declared types, then the unions of variants, from 1. *)
+  let keepers =
+    List.map (fun (d : type_decl) -> (d.tdname, d.implements)) prog.types
+    @ List.filter_map (fun (d : union_decl) -> if d.variants <> [] then Some (d.uname, d.uimplements) else None) prog.unions
+  in
   let type_id n =
-    let rec go i = function [] -> assert false | (d : type_decl) :: rest -> if d.tdname = n then i else go (i + 1) rest in
-    go 1 prog.types
+    let rec go i = function [] -> assert false | (k, _) :: rest -> if k = n then i else go (i + 1) rest in
+    go 1 keepers
   in
   let structs = Buffer.create 256 in
   let defined = ref [] in
@@ -3261,7 +3319,7 @@ let generate (prog : program) (c : checked) : string =
     | Var name -> "v_" ^ name
     | Box (inner, cn) ->
         let t = ty_of inner in
-        let n = match t with T_user n | T_error n -> n | _ -> assert false in
+        let n = match t with T_user n | T_error n | T_enum n -> n | _ -> assert false in
         let b = fresh () in
         sprintf "({ %s *%s = vex_alloc(sizeof *%s); *%s = %s; (vex_C_%s){ %d, %s }; })" (c_type t) b b b (gen ret inner) cn
           (type_id n) b
@@ -3694,7 +3752,7 @@ let generate (prog : program) (c : checked) : string =
     (fun (cd : contract_decl) ->
       let n = cd.cname in
       need (T_contract n);
-      let implementers = List.filter (fun (d : type_decl) -> List.mem_assoc n d.implements) prog.types in
+      let implementers = List.filter (fun (_, implements) -> List.mem_assoc n implements) keepers in
       List.iter
         (fun (m, (_, params, ret)) ->
           need ret;
@@ -3706,9 +3764,9 @@ let generate (prog : program) (c : checked) : string =
           bprintf prototypes "%s;\n" sig_;
           let cases =
             List.map
-              (fun (d : type_decl) ->
-                let t = resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos } in
-                sprintf "  case %d: return vex_m_%s_%s(*(%s *)vex_self.value%s);\n" (type_id d.tdname) d.tdname m (c_type t)
+              (fun (k, _) ->
+                let t = resolve unions { tname = k; targs = []; tpos = no_pos } in
+                sprintf "  case %d: return vex_m_%s_%s(*(%s *)vex_self.value%s);\n" (type_id k) k m (c_type t)
                   (String.concat "" (List.map (fun (p, _) -> ", v_" ^ p) params)))
               implementers
           in
@@ -4162,6 +4220,7 @@ let names_used (p : program) : (string * pos) list =
     p.contracts;
   List.iter
     (fun d ->
+      List.iter (fun (i, ipos) -> add i ipos) d.uimplements;
       List.iter texpr d.members;
       (* A variant named like a type is a mistake the checker explains: count it as used. *)
       List.iter

@@ -1,0 +1,44 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Result
+from vex import String
+
+contract Labeled {
+  label(): String
+}
+
+union Size implement Labeled {
+  Small
+  Unknown
+}
+
+function (size: Size) label(): String {
+  return match size {
+    Size.Small -> "small"
+    Size.Unknown -> ""
+  }
+}
+
+type EmptyLabelError implement Error {}
+
+function (error: EmptyLabelError) message(): String {
+  return "A tag needs a label."
+}
+
+type Tag {
+  item: Labeled
+}
+
+function Tag.new(item: Labeled): Result<Tag, EmptyLabelError> {
+  return match item.label().equals(value = "") {
+    Boolean.True -> Result.Error(EmptyLabelError())
+    Boolean.False -> Result.Ok(Tag { item = item })
+  }
+}
+
+variable small: Tag = Tag(item = Size.Small)
+variable unknown: Tag = Tag(item = Size.Unknown)
+
+return 0

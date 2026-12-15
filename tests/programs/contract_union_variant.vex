@@ -1,0 +1,32 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+contract Describable {
+  describe(): String
+}
+
+union Status implement Describable {
+  Pending
+  Paid(amount: Integer)
+}
+
+function (status: Status) describe(): String {
+  return "status"
+}
+
+type Printer {}
+
+function (printer: Printer) show(thing: Describable): String {
+  return thing.describe()
+}
+
+variable status: Status = Status.Paid(amount = 3)
+
+variable text: String = match status {
+  Status.Pending -> "none"
+  Status.Paid(paid) -> Printer().show(thing = paid)
+}
+
+return 0

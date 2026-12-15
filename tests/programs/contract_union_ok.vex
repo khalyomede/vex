@@ -1,0 +1,61 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+contract Describable {
+  describe(): String
+}
+
+type Invoice implement Describable {
+  number: Integer
+}
+
+function (invoice: Invoice) describe(): String {
+  return "invoice ${invoice.number}"
+}
+
+union InvoiceStatus implement Describable {
+  Pending
+  Paid(amount: Integer)
+}
+
+function (status: InvoiceStatus) describe(): String {
+  return match status {
+    InvoiceStatus.Pending -> "pending"
+    InvoiceStatus.Paid(paid) -> "paid ${paid.amount}"
+  }
+}
+
+union Color implement Describable {
+  Red
+  Blue
+}
+
+function (color: Color) describe(): String {
+  return match color {
+    Color.Red -> "red"
+    Color.Blue -> "blue"
+  }
+}
+
+type Printer {}
+
+function (printer: Printer) tell(thing: Describable): String {
+  return thing.describe()
+}
+
+variable status: InvoiceStatus = InvoiceStatus.Paid(amount = 30)
+variable things: List<Describable> = [Invoice(number = 7), InvoiceStatus.Pending, status, Color.Blue]
+variable text: String = things.map(with = function (thing: Describable): String { return thing.describe() }).join(separator = ", ")
+
+return match await Output.log(message = text) {
+  Result.Error -> 1
+  Result.Ok -> match await Output.log(message = Printer().tell(thing = Color.Red)) {
+    Result.Error -> 2
+    Result.Ok -> 0
+  }
+}
