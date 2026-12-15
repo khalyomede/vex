@@ -8,7 +8,7 @@ from vex import String
 
 from app import Logger
 
-union LogLevel implement Logger {
+enumerable LogLevel implement Logger {
   Info
   Quiet
 }

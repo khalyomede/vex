@@ -52,14 +52,15 @@
    Error, as a type, is any error; "Error ->" ends a match on errors.
    Maybe<T> is Maybe.Some(value) or Maybe.None, matched like a Result; list.get, first,
    last and find give one. value_or(default =) and or_error(error =) unwrap it.
-   A union declares its own variants, one per line, each with values or none:
-   union HttpScheme { Email  Http  Https  Other(value: String) }. They are written
+   An enumerable declares its own variants, one per line, each with values or none:
+   enumerable HttpScheme { Email  Http  Https  Other(value: String) }. They are written
    HttpScheme.Email and HttpScheme.Other(value = "ftp"), and matched the same way;
-   HttpScheme.Other(other) -> other.value. Joined with '|', a union groups error types.
-   A union of variants has functions like a type, in its own file:
+   HttpScheme.Other(other) -> other.value. A union joins existing error types with '|':
+   union MathError { ConversionError | OverflowError }.
+   An enumerable has functions like a type, in its own file:
    function (scheme: HttpScheme) prefix(): String { ... }, called scheme.prefix().
-   Two union values are compared with a.equals(value = b) or Assert.equal: the same
-   variant, with equal values, compared deeply through lists, Maybe and nested unions.
+   Two enumerable values are compared with a.equals(value = b) or Assert.equal: the same
+   variant, with equal values, compared deeply through lists, Maybe and nested enumerables.
    Two values of a declared type are compared the same way, field by field.
    Lists, Maybe values and Booleans have equals too; Assert.equal compares them all.
    A String has length() (in characters), is_empty(), contains, starts_with, ends_with
@@ -110,7 +111,7 @@ and ty =
   | T_error of string  (* an error that holds no other error: built-in, or a type implementing Error *)
   | T_user of string  (* a declared type that is not an error *)
   | T_union of string  (* a declared union of errors *)
-  | T_enum of string  (* a union declaring its own variants: union HttpScheme { Email  Other(value: String) } *)
+  | T_enum of string  (* an enumerable: enumerable HttpScheme { Email  Other(value: String) } *)
   | T_variant of string * string  (* one variant with values, bound in a match arm: HttpScheme.Other(other) *)
   | T_result of ty * ty
   | T_async of ty
@@ -317,7 +318,7 @@ type union_decl = {
   upos : pos;
   members : type_expr list;
   variants : (string * pos * (string * pos * type_expr) list) list;
-  uimplements : (string * pos) list;  (* contracts its variants keep: union Status implement Describable { ... } *)
+  uimplements : (string * pos) list;  (* contracts an enumerable keeps: enumerable Status implement Describable { ... } *)
 }
 
 type type_decl = {
@@ -338,6 +339,10 @@ type signature = {
 
 type contract_decl = { cname : string; cpos : pos; sigs : signature list }
 
+(* How messages name a declaration of the union keyword family. *)
+let union_kind d = if d.variants <> [] then "enumerable" else "union"
+let union_kind_article d = if d.variants <> [] then "an enumerable" else "a union"
+
 (* A type that implements Error is an error. *)
 let is_error_decl d = List.exists (fun (i, _) -> i = "Error") d.implements
 
@@ -356,7 +361,7 @@ type program = {
 }
 
 let keywords =
-  [ "platform"; "module"; "from"; "import"; "return"; "variable"; "function"; "async"; "await"; "try"; "match"; "yield"; "union"; "type"; "implement"; "contract" ]
+  [ "platform"; "module"; "from"; "import"; "return"; "variable"; "function"; "async"; "await"; "try"; "match"; "yield"; "union"; "enumerable"; "type"; "implement"; "contract" ]
 
 let stmt_pos = function
   | Variable (p, _, _, _, _) | Return (p, _) | Yield (p, _) -> p
@@ -429,8 +434,8 @@ let parse (toks : (token * pos) array) : program =
     | Ident "async" when peek2 () = Ident "function" -> advance (); lambda true
     | Ident ("function" | "async") ->
         fail pos "Functions can only be declared at the top level of a file, not inside another function."
-    | Ident ("union" | "type" | "contract") ->
-        fail pos "Types, unions and contracts can only be declared at the top level of a file."
+    | Ident ("union" | "enumerable" | "type" | "contract") ->
+        fail pos "Types, enumerables, unions and contracts can only be declared at the top level of a file."
     | Ident k when List.mem k keywords ->
         fail pos (sprintf "Expected a value but found the keyword '%s'." k)
     | Int_lit _ | Float_lit _ | Text_lit _ | Ident _ | Sym "[" -> postfix (primary ())
@@ -760,21 +765,33 @@ let parse (toks : (token * pos) array) : program =
     end
     else []
   in
-  let union_decl () : union_decl =
-    expect_keyword "union";
+  (* union joins existing types with '|': union MathError { ConversionError | OverflowError }.
+     enumerable declares its own variants, one per line: enumerable InvoiceStatus { Pending  Paid }. *)
+  let union_decl keyword : union_decl =
+    expect_keyword keyword;
     let upos = here () in
     let uname = ident () in
     let uimplements = implement_list () in
     expect_sym "{";
     if peek () = Sym "}" then
-      fail (here ()) (sprintf "The union \"%s\" has no members. Write: union %s { FirstError | SecondError }" uname uname);
-    (* Members joined by '|' are types; otherwise each name declares a variant. *)
-    let of_types = match (peek (), peek2 ()) with Ident _, (Sym "|" | Sym "<") -> true | _ -> false in
-    if of_types then begin
+      fail (here ())
+        (if keyword = "union" then
+           sprintf "The union \"%s\" has no members. Write: union %s { FirstError | SecondError }" uname uname
+         else
+           sprintf "The enumerable \"%s\" has no variants. Write them one per line:\nenumerable %s {\n  First\n  Second\n}"
+             uname uname);
+    if keyword = "union" then begin
       let members = ref [ type_expr () ] in
       while peek () <> Sym "}" do
         if peek () = Sym "," then
           fail (here ()) "Union members are separated by '|', not ','.";
+        if peek () <> Sym "|" then begin
+          let names = List.rev_map (fun (m : type_expr) -> m.tname) !members @ (match peek () with Ident n -> [ n ] | _ -> []) in
+          fail (here ())
+            (sprintf "A union joins existing types with '|': union %s { %s }\n\
+                      To declare your own variants, one per line, write: enumerable %s { ... }"
+               uname (String.concat " | " names) uname)
+        end;
         expect_sym "|";
         members := type_expr () :: !members
       done;
@@ -791,8 +808,10 @@ let parse (toks : (token * pos) array) : program =
       let variants = ref [] in
       while peek () <> Sym "}" do
         (match peek () with
-         | Sym "," -> fail (here ()) "Variants are written one per line, without ','. To group types instead, join them with '|'."
-         | Sym "|" -> fail (here ()) "Variants are written one per line. '|' joins types, as in a union of errors."
+         | Sym "," -> fail (here ()) "Variants are written one per line, without ','."
+         | Sym "|" ->
+             fail (here ())
+               (sprintf "Variants are written one per line. To join existing types with '|', write: union %s { ... }" uname)
          | _ -> ());
         let vpos = here () in
         let v = ident () in
@@ -880,13 +899,14 @@ let parse (toks : (token * pos) array) : program =
   while peek () <> Eof do
     match peek () with
     | Ident ("function" | "async") -> funcs := func () :: !funcs
-    | Ident "union" -> unions := union_decl () :: !unions
+    | Ident "union" -> unions := union_decl "union" :: !unions
+    | Ident "enumerable" -> unions := union_decl "enumerable" :: !unions
     | Ident "type" -> types := type_decl () :: !types
     | Ident "contract" -> contracts := contract_decl () :: !contracts
     | _ when platform = "" ->
         fail (here ())
           (sprintf
-             "This file is a part of the module %s, so it only declares: a type, a union, a contract or a function.\n\
+             "This file is a part of the module %s, so it only declares: a type, an enumerable, a union, a contract or a function.\n\
               The program itself goes in the file that starts with: platform console"
              (match module_name with Some (m, _) -> m | None -> ""))
     | _ -> main := stmt () :: !main
@@ -1223,7 +1243,8 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
             (if List.mem i builtin_types || List.exists (fun (t : type_decl) -> t.tdname = i) types then
                sprintf "%s is a type, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }" i
              else if List.exists (fun (d : union_decl) -> d.uname = i) decls then
-               sprintf "%s is a union, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }" i
+               sprintf "%s is %s, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }" i
+                 (union_kind_article (List.find (fun (d : union_decl) -> d.uname = i) decls))
              else sprintf "There is no contract named %s. Declare it: contract %s { ... }" i i))
       implements
   in
@@ -1281,22 +1302,23 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   Hashtbl.add u.leaves_of "Error" any;
   List.iter
     (fun d ->
+      let kind = union_kind d and article = union_kind_article d in
       if not (is_upper d.uname.[0]) then
         fail d.upos
-          (sprintf "Types are capitalized. Write \"union %s\"." (String.capitalize_ascii d.uname));
+          (sprintf "Types are capitalized. Write \"%s %s\"." kind (String.capitalize_ascii d.uname));
       if List.mem d.uname builtin_types then
-        fail d.upos (sprintf "'%s' is a built-in type, so a union cannot use that name." d.uname);
+        fail d.upos (sprintf "'%s' is a built-in type, so %s cannot use that name." d.uname article);
       if Hashtbl.mem u.decls d.uname || Hashtbl.mem u.enums d.uname then
-        fail d.upos (sprintf "The union \"%s\" is declared twice." d.uname);
+        fail d.upos (sprintf "The name \"%s\" is declared twice." d.uname);
       if Hashtbl.mem u.types d.uname then
-        fail d.upos (sprintf "\"%s\" is already a type, so a union cannot use that name." d.uname);
+        fail d.upos (sprintf "\"%s\" is already a type, so %s cannot use that name." d.uname article);
       if Hashtbl.mem u.contracts d.uname then
-        fail d.upos (sprintf "\"%s\" is already a contract, so a union cannot use that name." d.uname);
+        fail d.upos (sprintf "\"%s\" is already a contract, so %s cannot use that name." d.uname article);
       check_implements d.uimplements;
       (match List.assoc_opt "Error" d.uimplements with
        | Some ipos ->
            fail ipos
-             (sprintf "A union of variants cannot be an error. Declare each error as a type that implements Error,\n\
+             (sprintf "An enumerable cannot be an error. Declare each error as a type that implements Error,\n\
                        then join them: union %s { FirstError | SecondError }" d.uname)
        | None -> ());
       if d.variants <> [] then Hashtbl.add u.enums d.uname d else Hashtbl.add u.decls d.uname d)
@@ -1313,7 +1335,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
         (* No member is a type at all: these were meant as variants. *)
         if not (List.exists known d.members) then
           fail m.tpos
-            (sprintf "%s is not a type. '|' joins types into a union of errors.\nTo declare variants, write one per line without '|': union %s { %s }"
+            (sprintf "%s is not a type. A union joins existing types with '|'.\nTo declare your own variants, one per line, write: enumerable %s { %s }"
                m.tname d.uname (String.concat "  " (List.map (fun (m : type_expr) -> m.tname) d.members)));
         let t = resolve u m in
         if not (is_error t) then
@@ -1362,11 +1384,9 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
           if List.mem v !seen then fail vpos (sprintf "The variant \"%s\" is declared twice in %s." v d.uname);
           seen := v :: !seen;
           let is_type = List.mem v builtin_types || Hashtbl.mem u.types v || Hashtbl.mem u.decls v in
-          if fields = [] && is_type && List.length d.variants = 1 then
-            fail d.upos (sprintf "A union needs at least two members. With one, use %s directly." v);
           if fields = [] && is_type then
             fail vpos
-              (sprintf "%s is a type, so it cannot be a variant here. To group types, join them with '|': union %s { %s }" v
+              (sprintf "%s is a type, so it cannot be a variant here. To join existing types, write: union %s { %s }" v
                  d.uname
                  (String.concat " | " (List.map (fun (v, _, _) -> v) d.variants)));
           let fseen = ref [] in
@@ -1383,7 +1403,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
         d.variants;
       if List.length d.variants < 2 then
         fail d.upos
-          (sprintf "A union needs at least two variants. With one, declare a type: type %s { ... }" d.uname))
+          (sprintf "An enumerable needs at least two variants. With one, declare a type: type %s { ... }" d.uname))
     enum_decls;
   u
 
@@ -1802,7 +1822,7 @@ and infer_desc ctx env e : ty =
        | T_async _ -> never_awaited (arg "actual").pos
        | t ->
            fail (arg "actual").pos
-             (sprintf "Assert.equal compares Integer, Float, String, Boolean, lists, Maybe, declared types or union values, not %s." (show_ty t)));
+             (sprintf "Assert.equal compares Integer, Float, String, Boolean, lists, Maybe, declared types or enumerable values, not %s." (show_ty t)));
       check ctx env (arg "expected") t;
       T_result (T_nothing, T_error "AssertionError")
   | Static ("Assert", m, _) ->
@@ -2022,7 +2042,7 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
                   c n n (String.concat ", " (List.map fst (Hashtbl.find u.types n).implements @ [ c ])))
          | T_enum n, T_contract c when Hashtbl.mem u.enums n ->
              fail e.pos
-               (sprintf "Expected %s, but this is %s, which does not implement it.\nTo promise it, write: union %s implement %s { ... }"
+               (sprintf "Expected %s, but this is %s, which does not implement it.\nTo promise it, write: enumerable %s implement %s { ... }"
                   c n n (String.concat ", " (List.map fst (Hashtbl.find u.enums n).uimplements @ [ c ])))
          | T_variant (n, v), T_contract c when implements u (T_enum n) c ->
              fail e.pos
@@ -2156,7 +2176,7 @@ and check_match ctx env e scrutinee arms expected : ty =
           "This call is async and is never awaited, so it never runs. Write: match await ..."
     | t ->
         fail scrutinee.pos
-          (sprintf "Only a Result, a Maybe, a Boolean, a union or an error can be matched, but this is %s." (show_ty t))
+          (sprintf "Only a Result, a Maybe, a Boolean, an enumerable, a union or an error can be matched, but this is %s." (show_ty t))
   in
   let arm_env (a, t) =
     match a.binding with
@@ -2468,8 +2488,8 @@ let check (prog : program) : checked =
            | T_contract c ->
                sprintf "%s is a contract, so its functions are written by each type that implements it:\nfunction (value: SomeType) name(...): Type { ... }" c
            | T_union _ ->
-               sprintf "%s is a union of errors, so it has no functions of its own. Functions can be added to declared types and unions of variants." te.tname
-           | _ -> sprintf "Functions can only be added to declared types and unions of variants, and %s is not one." te.tname)
+               sprintf "%s is a union of errors, so it has no functions of its own. Functions can be added to declared types and enumerables." te.tname
+           | _ -> sprintf "Functions can only be added to declared types and enumerables, and %s is not one." te.tname)
   in
   let signature f =
     check_lowercase f.fpos "Function" f.fname;
@@ -2525,7 +2545,7 @@ let check (prog : program) : checked =
           ignore (declared_type tpos { tname = n; targs = []; tpos });
           if Hashtbl.mem unions.enums n then
             fail tpos
-              (sprintf "A union is built from its variants, like %s.%s, so it has no new." n
+              (sprintf "An enumerable is built from its variants, like %s.%s, so it has no new." n
                  (List.hd (variants_of unions n)));
           if Hashtbl.mem ctors n then fail f.fpos (sprintf "%s.new is declared twice." n);
           if f.is_async then
@@ -4123,11 +4143,11 @@ let declared_names (p : program) =
 let check_one_thing (p : program) (name : string) =
   let file = Filename.basename p.file in
   let what = function
-    | `Type -> "the type" | `Union -> "the union" | `Contract -> "the contract" | `Function -> "the function"
+    | `Type -> "the type" | `Union -> "the union" | `Enumerable -> "the enumerable" | `Contract -> "the contract" | `Function -> "the function"
   in
   let things =
     List.map (fun d -> (d.tdname, d.tdpos, `Type)) p.types
-    @ List.map (fun d -> (d.uname, d.upos, `Union)) p.unions
+    @ List.map (fun d -> (d.uname, d.upos, if d.variants <> [] then `Enumerable else `Union)) p.unions
     @ List.map (fun c -> (c.cname, c.cpos, `Contract)) p.contracts
     @ List.filter_map (fun f -> if f.owner = Free then Some (f.fname, f.fpos, `Function) else None) p.funcs
   in

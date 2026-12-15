@@ -1,7 +1,7 @@
 platform console
 from vex import Boolean
 
-union Light {
+enumerable Light {
   Red
   Green
 }

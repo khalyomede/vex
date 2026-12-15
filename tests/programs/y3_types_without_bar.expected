@@ -1,3 +1,4 @@
-y3_types_without_bar.vex:7:3
-OverflowError is a type, so it cannot be a variant here. To group types, join them with '|': union MathError { OverflowError | DivisionByZeroError }
+y3_types_without_bar.vex:8:3
+A union joins existing types with '|': union MathError { OverflowError | DivisionByZeroError }
+To declare your own variants, one per line, write: enumerable MathError { ... }
 (does not compile)

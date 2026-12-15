@@ -1,3 +1,3 @@
 u_comma.vex:3:29
-Variants are written one per line, without ','. To group types instead, join them with '|'.
+Union members are separated by '|', not ','.
 (does not compile)

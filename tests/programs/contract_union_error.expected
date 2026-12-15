@@ -1,4 +1,4 @@
-contract_union_error.vex:5:25
-A union of variants cannot be an error. Declare each error as a type that implements Error,
+contract_union_error.vex:5:30
+An enumerable cannot be an error. Declare each error as a type that implements Error,
 then join them: union Problem { FirstError | SecondError }
 (does not compile)

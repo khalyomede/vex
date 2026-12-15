@@ -18,7 +18,7 @@ function (invoice: Invoice) describe(): String {
   return "invoice ${invoice.number}"
 }
 
-union InvoiceStatus implement Describable {
+enumerable InvoiceStatus implement Describable {
   Pending
   Paid(amount: Integer)
 }
@@ -30,7 +30,7 @@ function (status: InvoiceStatus) describe(): String {
   }
 }
 
-union Color implement Describable {
+enumerable Color implement Describable {
   Red
   Blue
 }

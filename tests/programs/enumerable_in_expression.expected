@@ -1,0 +1,3 @@
+enumerable_in_expression.vex:5:23
+Types, enumerables, unions and contracts can only be declared at the top level of a file.
+(does not compile)

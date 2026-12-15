@@ -1,0 +1,3 @@
+enumerable_with_bar.vex:3:24
+Variants are written one per line. To join existing types with '|', write: union Light { ... }
+(does not compile)

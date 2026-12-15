@@ -1,0 +1,5 @@
+platform console
+
+enumerable Light { Red | Green }
+
+return 0

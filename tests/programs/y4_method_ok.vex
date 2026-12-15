@@ -4,7 +4,7 @@ from vex import Boolean
 from vex import String
 
 from vex import Output
-union HttpScheme {
+enumerable HttpScheme {
   Email
   Http
   Https

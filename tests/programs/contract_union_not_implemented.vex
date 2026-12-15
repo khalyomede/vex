@@ -6,7 +6,7 @@ contract Describable {
   describe(): String
 }
 
-union Color {
+enumerable Color {
   Red
   Blue
 }

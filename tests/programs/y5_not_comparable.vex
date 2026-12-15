@@ -4,7 +4,7 @@ from vex import Integer
 from vex import Result
 
 from vex import OverflowError
-union Outcome {
+enumerable Outcome {
   Done
   Failed(result: Result<Integer, OverflowError>)
 }

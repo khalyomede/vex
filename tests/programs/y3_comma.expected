@@ -1,3 +1,3 @@
 y3_comma.vex:4:6
-Variants are written one per line, without ','. To group types instead, join them with '|'.
+Variants are written one per line, without ','.
 (does not compile)

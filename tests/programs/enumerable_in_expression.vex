@@ -1,0 +1,7 @@
+platform console
+
+from vex import Integer
+
+variable x: Integer = enumerable
+
+return 0

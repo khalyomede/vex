@@ -1,0 +1,5 @@
+platform console
+
+enumerable Light {}
+
+return 0

@@ -221,6 +221,7 @@ cp -r editors/vscode ~/.vscode/extensions/vex
 - [Functions](#functions)
 - [Conditions](#conditions)
 - [Repeating](#repeating)
+- [Enumerables](#enumerables)
 - [Unions](#unions)
 - [Contracts](#contracts)
 - [Error handling](#error-handling)
@@ -368,7 +369,7 @@ variable greeting: String = "Hello ${first_name}"
 ```
 
 > [!WARNING]
-> Only `String`, `Integer` and `Float` values can go inside `${...}` for now. For a Boolean, a union or your own type, build the text first, for example with [match](#conditions).
+> Only `String`, `Integer` and `Float` values can go inside `${...}` for now. For a Boolean, an enumerable or your own type, build the text first, for example with [match](#conditions).
 
 [Back to Types](#types)
 
@@ -439,7 +440,7 @@ Inside `new`, the value is built with its fields, written with braces: `Longitud
 
 #### Equality
 
-`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, `Maybe`, your own types and unions, and compares everything inside them.
+`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, `Maybe`, your own types and enumerables, and compares everything inside them.
 
 ```typescript
 from vex import Boolean
@@ -559,7 +560,7 @@ variable discounted: List<Float> = prices.map(with = function (price: Float): Fl
 
 Vex has no `if`: a program makes choices with `match`. It checks a value against each possibility, and gives the value of the arm that fits. A Boolean is matched like any other value, and the match must cover both `Boolean.True` and `Boolean.False`.
 
-A match must cover every possibility, so adding a variant to a union shows you every place to update. It works with Booleans, unions, `Maybe`, `Result` and errors.
+A match must cover every possibility, so adding a variant to an enumerable shows you every place to update. It works with Booleans, enumerables, unions, `Maybe`, `Result` and errors.
 
 ```typescript
 from vex import Boolean
@@ -715,14 +716,14 @@ Repeating without end, like a server waiting for requests, is still to design: s
 
 [Back to Documentation](#documentation)
 
-### Unions
+### Enumerables
 
-A union is a value that is one of a few possibilities, called variants. Each variant is written on its own line.
+An enumerable is a value that is one of a few possibilities, called variants, that it declares itself. Each variant is written on its own line.
 
 ```typescript
 from vex import String
 
-union InvoiceStatus {
+enumerable InvoiceStatus {
   Pending
   Sent
   Paid
@@ -744,7 +745,7 @@ A variant can hold values, each with its type. When you match it, you give it a 
 ```typescript
 from vex import String
 
-union DatabaseDriver {
+enumerable DatabaseDriver {
   MySql(host: String, user: String, password: String)
   Sqlite(path: String)
 }
@@ -757,12 +758,12 @@ variable message: String = match driver {
 }
 ```
 
-Like a type, a union can have functions.
+Like a type, an enumerable can have functions.
 
 ```typescript
 from vex import Boolean
 
-union InvoiceStatus {
+enumerable InvoiceStatus {
   Pending
   Sent
   Paid
@@ -781,7 +782,22 @@ function (status: InvoiceStatus) is_open(): Boolean {
 
 The built-in `Boolean`, `Maybe` and `Result` work the same way.
 
-Errors are grouped differently, by joining existing error types with `|`: see [Custom errors](#custom-errors).
+[Back to Documentation](#documentation)
+
+### Unions
+
+A union joins types that already exist, with `|`: its value is a value of one of them. For now, these types are errors.
+
+```typescript
+from vex import ConversionError
+from vex import OverflowError
+
+union NumberError { ConversionError | OverflowError }
+```
+
+A `ConversionError` can then be given where a `NumberError` is expected, and a match names the types themselves: see [Custom errors](#custom-errors).
+
+To declare new names, use an [enumerable](#enumerables). To join types you already have, use a union.
 
 [Back to Documentation](#documentation)
 
@@ -885,7 +901,7 @@ A few rules:
 - A single value is given as its contract, but a list is not converted: a `List<Square>` is not a `List<Shape>`. Give a list its type where it is made: `variable shapes: List<Shape> = [...]`.
 - In a [project](#modules-and-imports), a contract goes in its own file, named like it (`Shape.vex`), and each type that implements it imports it.
 
-A [union of variants](#unions) keeps promises the same way, with one function for all its variants:
+An [enumerable](#enumerables) keeps promises the same way, with one function for all its variants:
 
 ```typescript
 from vex import String
@@ -894,7 +910,7 @@ contract Describable {
   describe(): String
 }
 
-union InvoiceStatus implement Describable {
+enumerable InvoiceStatus implement Describable {
   Pending
   Paid
 }
@@ -907,7 +923,7 @@ function (status: InvoiceStatus) describe(): String {
 }
 ```
 
-A union of errors cannot: it is already an `Error`, through its members.
+A [union](#unions) cannot: it is already an `Error`, through its members.
 
 `Error` is the contract built into Vex: a type that writes `implement Error` has a `message()` function, and it can then be used as an error anywhere (see [Custom errors](#custom-errors)). A type can keep several promises, separated by commas:
 
@@ -1110,7 +1126,7 @@ Every error has a `message()`.
 
 ### Modules and imports
 
-A larger program is split into files: the program, and its modules. Each module holds one thing, a type or a union, with its functions, and is named after it. Here is the [places](examples/places) example:
+A larger program is split into files: the program, and its modules. Each module holds one thing, a type, an enumerable, a union or a contract, with its functions, and is named after it. Here is the [places](examples/places) example:
 
 <!-- skip -->
 ```text
@@ -2662,6 +2678,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - Values written in the code are checked while compiling.
 - **0.2**
   - **Side effects as capabilities.** A function that writes to the console, reads files or calls the network receives that power as a parameter, like `files: Files`. What a function can do is visible in its signature, tests can pass a fake instead, and a capability can be narrowed before you give it away, like `files.only(folder = "./invoices")`. `Output.log` changes accordingly.
+  - **Enumerables**: `enumerable InvoiceStatus { ... }` declares its own variants, and `union` only joins existing types, like `union NumberError { ConversionError | OverflowError }`. Code written for 0.1 replaces `union` with `enumerable` where it declares variants.
   - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`. Capabilities and their fakes rely on them.
   - **Functions stored in variables**.
   - **Functions on built-in types**, in a file named after the type, like `Integer.vex`.

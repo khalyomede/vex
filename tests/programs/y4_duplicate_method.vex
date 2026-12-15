@@ -1,7 +1,7 @@
 platform console
 from vex import String
 
-union HttpScheme {
+enumerable HttpScheme {
   Email
   Http
   Https

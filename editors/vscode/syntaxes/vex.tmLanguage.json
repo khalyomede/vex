@@ -139,8 +139,8 @@
     "declaration": {
       "patterns": [
         {
-          "comment": "type Book, union InvoiceStatus, contract Logger",
-          "match": "\\b(type|union|contract)\\s+([A-Z][A-Za-z0-9]*)",
+          "comment": "type Book, enumerable InvoiceStatus, union MathError, contract Logger",
+          "match": "\\b(type|enumerable|union|contract)\\s+([A-Z][A-Za-z0-9]*)",
           "captures": {
             "1": {
               "name": "storage.type.vex"

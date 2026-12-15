@@ -2,7 +2,7 @@ platform console
 
 from vex import Error
 
-union Problem implement Error {
+enumerable Problem implement Error {
   Broken
   Missing
 }

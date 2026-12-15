@@ -6,7 +6,7 @@ CodeMirror.defineSimpleMode("vex", {
     { regex: /\/\/.*/, token: "comment" },
     { regex: /"/, token: "string", next: "string" },
     { regex: /\b(?:platform|module|from|import)\b/, token: "keyword" },
-    { regex: /\b(type|union)(\s+)([A-Z][A-Za-z0-9]*)/, token: ["keyword", null, "def"] },
+    { regex: /\b(type|enumerable|union|contract)(\s+)([A-Z][A-Za-z0-9]*)/, token: ["keyword", null, "def"] },
     { regex: /\b(?:async|function|implement|variable|return|yield|try|match|await)\b/, token: "keyword" },
     { regex: /\b(?:Boolean|Integer|Float|String|List|Maybe|Result|Nothing|Error|Output|Assert|Test)\b/, token: "builtin" },
     { regex: /\b[A-Z][A-Za-z0-9]*\b/, token: "type" },

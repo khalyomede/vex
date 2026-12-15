@@ -9,7 +9,7 @@ contract Labeled {
   label(): String
 }
 
-union Size implement Labeled {
+enumerable Size implement Labeled {
   Small
   Unknown
 }

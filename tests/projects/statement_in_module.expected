@@ -1,4 +1,4 @@
 PlaceError.vex:7:1
-This file is a part of the module app, so it only declares: a type, a union, a contract or a function.
+This file is a part of the module app, so it only declares: a type, an enumerable, a union, a contract or a function.
 The program itself goes in the file that starts with: platform console
 (does not compile)

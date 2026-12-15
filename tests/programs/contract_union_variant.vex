@@ -7,7 +7,7 @@ contract Describable {
   describe(): String
 }
 
-union Status implement Describable {
+enumerable Status implement Describable {
   Pending
   Paid(amount: Integer)
 }

@@ -7,7 +7,7 @@ from vex import String
 from vex import Float
 from vex import Error
 
-union Shape {
+enumerable Shape {
   Dot
   Circle(radius: Float, label: String)
   Group(name: String, shapes: List<Shape>, main: Maybe<Shape>)

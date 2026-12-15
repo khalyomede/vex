@@ -1,6 +1,6 @@
 platform console
 
-union Light {
+enumerable Light {
   Red
 }
 return 0

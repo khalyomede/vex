@@ -7,7 +7,7 @@ type Program {}
 
 variable program: Program = Program()
 
-union Tree {
+enumerable Tree {
   Leaf
   Node(left: Tree, value: Integer, right: Tree)
 }

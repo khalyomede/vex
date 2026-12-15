@@ -5,7 +5,7 @@ from vex import String
 from vex import Error
 from vex import Float
 
-union Unit {
+enumerable Unit {
   Celsius
   Fahrenheit
 }
