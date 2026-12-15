@@ -1,0 +1,13 @@
+platform console
+
+from vex import Integer
+
+function (count: Integer) apply(action: function (value: Integer): Integer): Integer {
+  return action(value = count)
+}
+
+variable result: Integer = 2.apply(action = function (number: Integer): Integer {
+  return number
+})
+
+return 0

@@ -1,0 +1,10 @@
+platform console
+
+from vex import Integer
+
+function (count: Integer) apply(action: function (value: Integer): Integer): Integer {
+  variable copy: Integer = action
+  return copy
+}
+
+return 0

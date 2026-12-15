@@ -1564,8 +1564,9 @@ let check_extension_visible (pos : pos) (f : func) shown =
 let rec resolve (u : unions) (t : type_expr) : ty =
   if t.tfunc <> None then
     fail t.tpos
-      "A function type can only be the type of a field, like:\n\
-       type Button { on_click: function (clicks: Integer): Result<Nothing, OutputError> }";
+      "A function type can only be the type of a field, or of a parameter of a type's function, like:\n\
+       type Button { on_click: function (clicks: Integer): Result<Nothing, OutputError> }\n\
+       function (attempts: Integer) retry(action: function (attempt: Integer): Result<Nothing, OutputError>): ...";
   let arity n =
     if List.length t.targs <> n then
       fail t.tpos
@@ -1611,6 +1612,10 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   | n when String.length n > 5 && String.sub n (String.length n - 5) 5 = "Error" ->
       fail t.tpos (sprintf "Unknown type '%s'. To group errors, declare: union %s { ... | ... }" n n)
   | n -> fail t.tpos (sprintf "Unknown type '%s'." n)
+
+(* The calls to a function parameter, action(attempt = 1), with the parameters of the
+   function it holds: the code generator calls it through them. *)
+let parameter_calls : (pos, (string * ty) list) Hashtbl.t = Hashtbl.create 8
 
 (* A field's type, which may be a function: its parameters are named like any
    function's, and none of its parts is a function itself. *)
@@ -1917,7 +1922,7 @@ let check_contracts (u : unions) (contracts : contract_decl list) : unit =
                   check_lowercase ppos "Parameter" n;
                   if List.mem n !pseen then fail ppos (sprintf "The parameter \"%s\" is declared twice." n);
                   pseen := n :: !pseen;
-                  (n, resolve u te))
+                  (n, field_type_of u te))
                 sg.s_params
             in
             let ret = resolve u sg.s_ret in
@@ -2074,7 +2079,8 @@ let rec names_in_expr acc (e : expr) =
   | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Variant (_, _, None) -> acc
   | Text parts -> List.fold_left (fun acc -> function Interp it -> it.var :: acc | Lit _ -> acc) acc parts
   | Var n -> n :: acc
-  | Call (_, args) | Construct (_, args) | Static (_, _, args) ->
+  | Call (n, args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) (n :: acc) args
+  | Construct (_, args) | Static (_, _, args) ->
       List.fold_left (fun acc a -> names_in_expr acc a.value) acc args
   | Method (r, _, args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) (names_in_expr acc r) args
   | Field (inner, _) | Await inner | Try inner | Variant (_, _, Some inner) | Box (inner, _) -> names_in_expr acc inner
@@ -2168,6 +2174,11 @@ and infer_desc ctx env e : ty =
       T_string
   | Var name -> (
       match List.assoc_opt name env with
+      | Some (T_func (_, params, _) as t) ->
+          fail e.pos
+            (sprintf "\"%s\" is a function: call it, %s(%s), or give it to a parameter or field of type %s." name name
+               (String.concat ", " (List.map (fun (n, _) -> n ^ " = ...") params))
+               (show_ty t))
       | Some t -> t
       | None when Hashtbl.mem ctx.funcs name -> not_a_value_function e.pos
       | None -> unknown_variable e.pos name)
@@ -2309,6 +2320,13 @@ and infer_desc ctx env e : ty =
                 (sprintf "\"%s\" holds a function, which is only called, never read: %s.%s(%s)" f target f
                    (String.concat ", " (List.map (fun (n, _) -> n ^ " = ...") params)))
           | ft -> ft))
+  | Call (name, args) when (match List.assoc_opt name env with Some (T_func _) -> true | _ -> false) -> (
+      match List.assoc name env with
+      | T_func (is_async, params, ret) ->
+          check_args ctx env e.pos name params args;
+          Hashtbl.replace parameter_calls e.pos params;
+          if is_async then T_async ret else ret
+      | _ -> assert false)
   | Call (name, args) -> (
       match Hashtbl.find_opt ctx.funcs name with
       | None ->
@@ -2614,6 +2632,10 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
         | Var n when Hashtbl.mem ctx.funcs n && not (List.mem_assoc n env) ->
             let f, tys, r = Hashtbl.find ctx.funcs n in
             compare (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params tys) r f.is_async
+        | Var n when (match List.assoc_opt n env with Some (T_func _) -> true | _ -> false) -> (
+            match List.assoc n env with
+            | T_func (a, ps, r) -> compare ps r a
+            | _ -> assert false)
         | _ ->
             fail e.pos
               (sprintf "Expected %s: give a function written here, like %s { ... }" shown
@@ -3110,6 +3132,7 @@ let check (prog : program) : checked =
       (sprintf "Unknown platform '%s'. This compiler only supports 'console'." prog.platform);
   (* Each file's imports were checked when it was loaded. *)
   let has_output = List.exists (fun (m, n, _) -> m = "vex" && n = "Output") prog.imports in
+  Hashtbl.reset parameter_calls;
   let unions = check_unions prog.unions prog.types prog.contracts in
   check_types unions prog.types;
   check_contracts unions prog.contracts;
@@ -3139,7 +3162,7 @@ let check (prog : program) : checked =
           check_lowercase ppos "Parameter" n;
           if List.mem n !seen then fail ppos (sprintf "The parameter \"%s\" is declared twice." n);
           seen := n :: !seen;
-          resolve unions te)
+          field_type_of unions te)
         f.params
     in
     let ret = resolve unions f.ret in
@@ -3724,6 +3747,13 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
             | v, _, _ -> v)
         | None when List.mem name error_types -> V_builtin_error name
         | None -> record name args)
+    | Call (name, args) when List.mem_assoc name env -> (
+        let av = args_of args in
+        match List.assoc name env with
+        | V_lambda (l, cenv) when not l.l_async ->
+            run_body l.l_body (List.map (fun (n, _, _) -> (n, lookup av n)) l.l_params @ cenv)
+        | V_func f when not f.is_async -> run f (List.map (fun (n, _, _) -> (n, lookup av n)) f.params)
+        | _ -> raise Give_up)
     | Call (name, args) ->
         let f, _, _ = Hashtbl.find c.funcs name in
         if f.is_async then raise Give_up;
@@ -4424,6 +4454,8 @@ let generate (prog : program) (c : checked) : string =
             sprintf "vex_concat(%d, %s)" (List.length parts)
               (String.concat ", " (List.map c_part parts)))
     (* A function given to a field: the C function, and its values on the heap. *)
+    | Var name when (match e.ty with Some (T_func _) -> true | _ -> false) && not (Hashtbl.mem funcs name) ->
+        "v_" ^ name
     | (Lambda _ | Var _) when (match e.ty with Some (T_func _) -> true | _ -> false) ->
         let t = ty_of e in
         let setup, call = gen_callback ~heap:true e in
@@ -4452,6 +4484,9 @@ let generate (prog : program) (c : checked) : string =
             (* Proved valid at compile time: take the value out of the Result. *)
             if is_result cret && not (is_result (ty_of e)) then sprintf "(%s).value" call else call
         | None -> gen_record ret name args)
+    (* A function parameter: called with the values it was created among. *)
+    | Call (name, args) when Hashtbl.mem parameter_calls e.pos && not (Hashtbl.mem funcs name) ->
+        gen_call ret (sprintf "v_%s.fn" name) [ ("", sprintf "v_%s.env" name) ] (Hashtbl.find parameter_calls e.pos) args
     | Call (name, args) ->
         let f, param_tys, _ = Hashtbl.find funcs name in
         gen_call ret ("vex_f_" ^ name) [] (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys) args

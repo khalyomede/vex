@@ -1,0 +1,5 @@
+parameter_function_anonymous_parameter.vex:5:92
+A function type can only be the type of a field, or of a parameter of a type's function, like:
+type Button { on_click: function (clicks: Integer): Result<Nothing, OutputError> }
+function (attempts: Integer) retry(action: function (attempt: Integer): Result<Nothing, OutputError>): ...
+(does not compile)

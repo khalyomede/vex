@@ -1,0 +1,16 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+contract Runner {
+  run(task: function (step: Integer): String): String
+}
+
+type Once implement Runner {}
+
+function (runner: Once) run(task: function (number: Integer): String): String {
+  return task(number = 1)
+}
+
+return 0

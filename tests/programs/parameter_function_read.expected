@@ -1,0 +1,3 @@
+parameter_function_read.vex:6:28
+"action" is a function: call it, action(value = ...), or give it to a parameter or field of type function (value: Integer): Integer.
+(does not compile)

@@ -1,0 +1,3 @@
+parameter_function_not_called.vex:9:45
+Expected function (value: Integer): Integer: give a function written here, like function (value: Integer): Integer { ... }
+(does not compile)

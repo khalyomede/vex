@@ -450,7 +450,7 @@ variable clicked: Result<String, ConversionError> = save.on_click(clicks = 2)
 - An async function is written `async function (message: String): Result<Nothing, OutputError>`, and calling it needs `await`, as for any [async function](#async-functions).
 - The field is only called, never read: `variable handler = save.on_click` does not compile. A type cannot have a function with the same name as one of these fields.
 - A value holding a function cannot be compared, with `equals` or `Assert.equal`: two functions cannot be told equal.
-- A function type is only the type of a field: variables, parameters, lists and returned values cannot hold one. To pass behavior around, use a [contract](#contracts).
+- A function type is only the type of a field, or of a [parameter](#function-parameters): variables, lists and returned values cannot hold one. To pass behavior around otherwise, use a [contract](#contracts).
 
 [Back to Types](#types)
 
@@ -527,6 +527,7 @@ Errors cannot be compared, and so cannot the types that hold them.
 - [Type functions](#type-functions)
 - [Async functions](#async-functions)
 - [Anonymous functions](#anonymous-functions)
+- [Function parameters](#function-parameters)
 
 #### Type functions
 
@@ -653,6 +654,43 @@ variable discounted: List<Float> = prices.map(with = function (price: Float): Fl
   }
 })
 ```
+
+[Back to Functions](#functions)
+
+#### Function parameters
+
+A function of a type can take a function as a parameter, written like a [function in a field](#functions-in-fields). Inside, the parameter is called by its name, with named arguments.
+
+```typescript
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import Result
+from vex import String
+
+function (attempts: Integer) retry(action: function (attempt: Integer): Result<String, ConversionError>): Result<String, ConversionError> {
+  return match action(attempt = attempts) {
+    Result.Ok(text) -> Result.Ok(text)
+    Result.Error(error) -> match attempts.is_greater_than(value = 1) {
+      Boolean.True -> match attempts.subtract(value = 1) {
+        Result.Ok(fewer) -> fewer.retry(action = action)
+        Result.Error -> Result.Error(error)
+      }
+      Boolean.False -> Result.Error(error)
+    }
+  }
+}
+
+variable result: Result<String, ConversionError> = 3.retry(action = function (attempt: Integer): Result<String, ConversionError> {
+  return Result.Ok("succeeded at ${attempt}")
+})
+```
+
+- The function given must have the same parameters, with the same names and types, in the same order, and the same return type, as for a field.
+- The parameter can be called, given along to another parameter or field of the same type, like `fewer.retry(action = action)`, and used inside an anonymous function.
+- It cannot be read as a value: `variable copy = action` does not compile.
+- A [contract](#contracts) can promise a function taking one: `run(task: function (step: Integer): String): String`.
+- The receiver and the parameters of an anonymous function cannot be functions.
 
 [Back to Functions](#functions)
 
@@ -3348,7 +3386,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`. Capabilities and their fakes rely on them.
   - **Functions in fields**: `on_click: function (clicks: Integer): Result<String, ConversionError>`, called as `save.on_click(clicks = 2)`.
   - **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
-  - **Function parameters**, like `retry(action: function (attempt: Integer): Result<...>)`: to discuss.
+  - **Function parameters**: `retry(action: function (attempt: Integer): Result<...>)`, on the functions of a type and in contracts.
 - **0.3**
   - **Files, HTTP and JSON**, built on capabilities: reading and writing files, `Request.get(url =)`, `response.json<Book>()`.
   - **Your own generic types**, like a `Page<T>`.

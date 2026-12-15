@@ -1,0 +1,6 @@
+parameter_function_contract.vex:12:25
+Once implements Runner, which promises:
+run(task: function (step: Integer): String): String
+but this function is:
+function (once: Once) run(task: function (number: Integer): String): String
+(does not compile)
