@@ -227,6 +227,7 @@ cp -r editors/vscode ~/.vscode/extensions/vex
 - [Error handling](#error-handling)
 - [Modules and imports](#modules-and-imports)
 - [Testing](#testing)
+- [Capabilities](#capabilities)
 - [Examples](#examples)
 - [API](#api)
 
@@ -261,6 +262,8 @@ vexc main.vex
 It also leaves the generated C code next to it, in `main.c`.
 
 `vexc --todos main.vex` lists the [todos](#todos) left in a program, and `vexc --todos --fail main.vex` fails while any is left.
+
+`vexc --capabilities main.vex` lists what a program does outside itself, like writing to the console, and where: see [Capabilities](#capabilities).
 
 A `vex` command is planned, with `vex run main.vex` to try a program, and `vex build --os linux main.vex` to build it for a given system.
 
@@ -1422,6 +1425,51 @@ Running the compiled test file prints each result, and exits with `0` when every
 ✓ is east of Greenwich
 2 passed, 0 failed
 ```
+
+[Back to Documentation](#documentation)
+
+### Capabilities
+
+A program acts outside itself through built-ins, like `Output.log` to write to the console. These are its capabilities. The compiler finds which ones each function uses, directly or through the functions it calls, and `vexc --capabilities` lists them, so a file of the project, or a project you use, cannot write, read or connect without it showing.
+
+```typescript
+platform console
+
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+
+type Invoice {
+  number: Integer
+}
+
+async function (invoice: Invoice) announce(): Result<Nothing, OutputError> {
+  return await Output.log(message = "Invoice ${invoice.number}")
+}
+
+variable invoice: Invoice = Invoice(number = 42)
+
+return match await invoice.announce() {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
+```
+
+```bash
+$ vexc --capabilities main.vex
+log
+  main.vex:14  announce (Invoice)  Output.log
+  main.vex:19  the program         through announce (Invoice)
+This program uses: log.
+```
+
+Each line is a place that leads to a capability: the file and line, the function it is in, and either the built-in called there or the function called that uses it.
+
+- **A function called through a [contract](#contracts)** may be the function of any type that implements it, so each one that uses a capability is listed.
+- **A function given as a value**, to `map` or to a [function parameter](#function-parameters), counts where it is written: what it does is part of the function that writes it.
+- **Today, the only capability is `log`**, with `Output.log`. Reading and writing files, HTTP, TCP, SMTP and console input will be listed the same way when they arrive (see the [Roadmap](#roadmap)).
 
 [Back to Documentation](#documentation)
 

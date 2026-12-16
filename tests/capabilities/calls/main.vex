@@ -1,0 +1,52 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+
+type Invoice {
+  number: Integer
+}
+
+type Report {}
+
+// Pure: not listed.
+function (invoice: Invoice) doubled(): Integer {
+  return match invoice.number.multiply(value = 2) {
+    Result.Ok(twice) -> twice
+    Result.Error -> 0
+  }
+}
+
+async function (invoice: Invoice) announce(): Result<Nothing, OutputError> {
+  return await Output.log(message = "Invoice ${invoice.number}")
+}
+
+// Uses log through announce, inside the function given to aggregate.
+async function Report.print(invoices: List<Invoice>): Result<Integer, OutputError> {
+  return await invoices.aggregate(start = 0, with = async function (invoice: Invoice, count: Integer): Result<Integer, OutputError> {
+    try await invoice.announce()
+    return Result.Ok(count)
+  })
+}
+
+// Calls the function it is given: what that function does counts where it is written.
+async function (invoice: Invoice) retry(action: async function (attempt: Integer): Result<Nothing, OutputError>): Result<Nothing, OutputError> {
+  return await action(attempt = invoice.doubled())
+}
+
+variable invoices: List<Invoice> = [Invoice(number = 1), Invoice(number = 2)]
+variable first: Invoice = Invoice(number = 7)
+
+return match await Report.print(invoices = invoices) {
+  Result.Error -> 1
+  Result.Ok -> match await first.retry(action = async function (attempt: Integer): Result<Nothing, OutputError> {
+    return await Output.log(message = "attempt ${attempt}")
+  }) {
+    Result.Error -> 2
+    Result.Ok -> 0
+  }
+}

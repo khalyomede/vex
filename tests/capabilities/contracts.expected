@@ -1,0 +1,10 @@
+log
+  ConsoleLogger.vex:16  log (ConsoleLogger)  Output.log
+  Greeter.vex:15        greet (Greeter)      through log (ConsoleLogger)
+  Greeter.vex:15        greet (Greeter)      through log (LogLevel)
+  LogLevel.vex:18       log (LogLevel)       Output.log
+  main.vex:15           the program          through greet (Greeter)
+  main.vex:17           the program          through greet (Greeter)
+  main.vex:19           the program          through greet (Greeter)
+This program uses: log.
+exit 0

@@ -14,6 +14,7 @@
 #   tests/projects/name/main.vex   a program and its modules
 #   tests/examples/name.expected   the programs in examples/, and the places project
 #   tests/todos/name/main.vex      a program whose todos are listed with vexc --todos --fail
+#   tests/capabilities/name/main.vex  a program whose capabilities are listed with vexc --capabilities
 
 root=$(pwd)
 update=0
@@ -63,7 +64,12 @@ todos() {
   (cd "$1" && vexc --todos --fail "$2" 2>&1; echo "exit $?")
 }
 
-# check <name> <expected file> <folder> <file> [<how>]: how is result, or todos.
+# capabilities <folder> <file>: what vexc --capabilities prints, and its exit code.
+capabilities() {
+  (cd "$1" && vexc --capabilities "$2" 2>&1; echo "exit $?")
+}
+
+# check <name> <expected file> <folder> <file> [<how>]: how is result, todos or capabilities.
 check() {
   selected "$1" || return 0
   actual=$(${5:-result} "$3" "$4")
@@ -106,6 +112,12 @@ for dir in "$root"/tests/todos/*/; do
   name=$(basename "$dir")
   mkdir "$work/t_$name" && cp -R "$dir". "$work/t_$name/"
   check "todos $name" "$root/tests/todos/$name.expected" "$work/t_$name" main.vex todos
+done
+
+for dir in "$root"/tests/capabilities/*/; do
+  name=$(basename "$dir")
+  mkdir "$work/c_$name" && cp -R "$dir". "$work/c_$name/"
+  check "capabilities $name" "$root/tests/capabilities/$name.expected" "$work/c_$name" main.vex capabilities
 done
 
 mkdir "$work/examples" && cp "$root"/examples/*.vex "$work/examples/"

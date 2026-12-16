@@ -1,0 +1,11 @@
+platform console
+module app
+
+from vex import Result
+
+from app import Integer
+
+return match await Integer.announce_answer() {
+  Result.Error -> 1
+  Result.Ok -> 0
+}

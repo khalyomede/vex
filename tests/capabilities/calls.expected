@@ -1,0 +1,7 @@
+log
+  main.vex:25  announce (Invoice)  Output.log
+  main.vex:31  Report.print        through announce (Invoice)
+  main.vex:44  the program         through Report.print
+  main.vex:47  the program         Output.log
+This program uses: log.
+exit 0

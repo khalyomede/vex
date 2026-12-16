@@ -2,6 +2,8 @@
 
    Build:  ocamlopt src/vexc.ml -o vexc
    Use:    ./vexc main.vex && ./main
+           ./vexc --todos [--fail] main.vex    the todos left
+           ./vexc --capabilities main.vex      what the program does outside itself, and where
 
    Supported (0.2, in progress):
 
@@ -6308,6 +6310,136 @@ let check_source (name : string) (src : string) : (string, pos * string) result 
   | Stack_overflow -> Error (no_pos, "This program is nested too deeply for the compiler.")
   | e -> Error (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e)
 
+(* Capabilities: what a program does outside itself. Side effects are built-ins called
+   directly, and this pass finds which ones each function uses, directly or through the
+   functions it calls. A call through a contract may run the function of any type that
+   implements it, so all of them count. A function given as a value counts where it is
+   written: its body is part of the function that writes it. *)
+let capability_builtins = [ (("Output", "log"), "log") ]
+
+type capability_use =
+  | Direct of string  (* the built-in, like Output.log *)
+  | Through of string  (* the function called that uses it *)
+
+(* For each capability, every use: where, in which function, and how. *)
+let capabilities (prog : program) (c : checked) : (string * (pos * string * capability_use) list) list =
+  let u = c.u in
+  let label (f : func) =
+    match f.owner with
+    | Receiver (_, _, t) -> sprintf "%s (%s)" f.fname t.tname
+    | Constructor (n, _) -> sprintf "%s.%s" n f.fname
+    | Free -> f.fname
+  in
+  let key (p : pos) = sprintf "%s:%d:%d" p.file p.line p.col in
+  (* What each function, and the program ("" here), uses directly and calls. *)
+  let direct = Hashtbl.create 16 and calls = Hashtbl.create 16 in
+  let implementers n =
+    List.filter_map (fun d -> if List.mem_assoc n d.implements then Some d.tdname else None) prog.types
+    @ List.filter_map (fun d -> if List.mem_assoc n d.uimplements then Some d.uname else None) prog.unions
+  in
+  let rec expr who (e : expr) =
+    let call (f : func) = Hashtbl.add calls who (f, e.pos) in
+    let args = List.iter (fun a -> expr who a.value) in
+    match e.desc with
+    | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Text _ | Var _ | Empty_set _ | Variant (_, _, None) -> ()
+    | Variant (_, _, Some i) | Field (i, _) | Await i | Try i | Box (i, _) -> expr who i
+    | Call (n, a) | Construct (n, a) ->
+        (match Hashtbl.find_opt c.ctors n with Some (f, _, _) -> call f | None -> ());
+        args a
+    | Static (n, m, a) ->
+        (match List.assoc_opt (n, m) capability_builtins with
+         | Some cap -> Hashtbl.add direct who (cap, e.pos, n ^ "." ^ m)
+         | None -> ( match Hashtbl.find_opt c.statics (n, m) with Some (f, _, _) -> call f | None -> ()));
+        args a
+    | Method (r, m, a) ->
+        expr who r;
+        (match r.ty with
+         | Some (T_contract n) ->
+             List.iter
+               (fun t -> match Hashtbl.find_opt c.methods_tbl (t, m) with Some (f, _, _) -> call f | None -> ())
+               (implementers n)
+         | Some t -> (
+             match owner_of_method u c.methods_tbl t m with
+             | Some n -> ( match Hashtbl.find_opt c.methods_tbl (n, m) with Some (f, _, _) -> call f | None -> ())
+             | None -> ())
+         | None -> ());
+        args a
+    | Match (sc, arms) ->
+        expr who sc;
+        List.iter (fun (a : arm) -> match a.body with Value b -> expr who b | Block (b, _) -> stmts who b) arms
+    | List_lit items -> List.iter (expr who) items
+    | Lambda l -> stmts who l.l_body
+  and stmts who l =
+    List.iter (function Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> expr who e) l
+  in
+  List.iter (fun f -> stmts (key f.fpos) f.body) prog.funcs;
+  stmts "" prog.main;
+  let funcs = Hashtbl.create 16 in
+  List.iter (fun f -> Hashtbl.replace funcs (key f.fpos) f) prog.funcs;
+  let name_of who = if who = "" then "the program" else label (Hashtbl.find funcs who) in
+  (* Which functions use each capability: directly, then through what they call, until
+     nothing changes. *)
+  let uses = Hashtbl.create 16 in
+  Hashtbl.iter (fun who (cap, _, _) -> Hashtbl.replace uses (who, cap) ()) direct;
+  let changed = ref true in
+  while !changed do
+    changed := false;
+    Hashtbl.iter
+      (fun who ((f : func), _) ->
+        List.iter
+          (fun (_, cap) ->
+            if Hashtbl.mem uses (key f.fpos, cap) && not (Hashtbl.mem uses (who, cap)) then begin
+              Hashtbl.replace uses (who, cap) ();
+              changed := true
+            end)
+          capability_builtins)
+      calls
+  done;
+  (* Every place that leads to a capability: a built-in called, or a function that uses it. *)
+  List.filter_map
+    (fun cap ->
+      let here =
+        Hashtbl.fold (fun who (c', pos, b) acc -> if c' = cap then (pos, name_of who, Direct b) :: acc else acc) direct []
+        @ Hashtbl.fold
+            (fun who ((f : func), pos) acc ->
+              if Hashtbl.mem uses (key f.fpos, cap) then (pos, name_of who, Through (label f)) :: acc else acc)
+            calls []
+      in
+      match List.sort_uniq (fun ((a : pos), w, h) ((b : pos), w', h') -> compare (a.file, a.line, a.col, w, h) (b.file, b.line, b.col, w', h')) here with
+      | [] -> None
+      | l -> Some (cap, l))
+    (List.sort_uniq compare (List.map snd capability_builtins))
+
+(* vexc --capabilities main.vex: what the program does outside itself, and where. *)
+let list_capabilities file =
+  try
+    let prog = load file in
+    let c = check prog in
+    (match capabilities prog c with
+     | [] -> print_endline "This program uses no capability."
+     | found ->
+         List.iter
+           (fun (cap, l) ->
+             print_endline cap;
+             let at (p : pos) = sprintf "%s:%d" (Filename.basename p.file) p.line in
+             let w1 = List.fold_left (fun w (p, _, _) -> max w (String.length (at p))) 0 l in
+             let w2 = List.fold_left (fun w (_, n, _) -> max w (String.length n)) 0 l in
+             List.iter
+               (fun (p, who, how) ->
+                 printf "  %-*s  %-*s  %s\n" w1 (at p) w2 who
+                   (match how with Direct b -> b | Through f -> "through " ^ f))
+               l)
+           found;
+         printf "This program uses: %s.\n" (String.concat ", " (List.map fst found)));
+    exit 0
+  with
+  | Compile_error (pos, msg) ->
+      eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then file else pos.file) pos.line pos.col msg;
+      exit 2
+  | Sys_error msg ->
+      prerr_endline msg;
+      exit 2
+
 (* vexc --todos [--fail] main.vex: lists the todos of the program and of the files it
    imports. With --fail, exits with 1 while any is left. *)
 let list_todos file ~fail_if_any =
@@ -6332,6 +6464,7 @@ let list_todos file ~fail_if_any =
 let main () =
   match Sys.argv with
   | [| _; "--todos"; file |] -> list_todos file ~fail_if_any:false
+  | [| _; "--capabilities"; file |] -> list_capabilities file
   | [| _; "--todos"; "--fail"; file |] | [| _; "--fail"; "--todos"; file |] -> list_todos file ~fail_if_any:true
   | [| _; file |] -> (
       try
@@ -6350,7 +6483,7 @@ let main () =
           prerr_endline msg;
           exit 1)
   | _ ->
-      prerr_endline "usage: vexc <file.vex>\n       vexc --todos [--fail] <file.vex>";
+      prerr_endline "usage: vexc <file.vex>\n       vexc --todos [--fail] <file.vex>\n       vexc --capabilities <file.vex>";
       exit 2
 
 (* In the browser, the playground calls check_source instead. *)

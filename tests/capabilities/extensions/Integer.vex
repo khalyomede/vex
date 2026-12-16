@@ -1,0 +1,16 @@
+module app
+
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+
+// A function added to a built-in type counts like any other.
+async function (number: Integer) announce(): Result<Nothing, OutputError> {
+  return await Output.log(message = "number ${number}")
+}
+
+async function Integer.announce_answer(): Result<Nothing, OutputError> {
+  variable answer: Integer = 42
+  return await answer.announce()
+}

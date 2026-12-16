@@ -1,0 +1,14 @@
+module app
+
+from vex import Nothing
+from vex import OutputError
+from vex import Result
+from vex import String
+
+from app import Logger
+
+type SilentLogger implement Logger {}
+
+async function (logger: SilentLogger) log(message: String): Result<Nothing, OutputError> {
+  return Result.Ok
+}

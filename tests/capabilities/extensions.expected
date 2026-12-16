@@ -1,0 +1,6 @@
+log
+  Integer.vex:10  announce (Integer)       Output.log
+  Integer.vex:15  Integer.announce_answer  through announce (Integer)
+  main.vex:8      the program              through Integer.announce_answer
+This program uses: log.
+exit 0
