@@ -4044,9 +4044,9 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - Everything in this documentation: types, unions, errors, `match`, lists, `Maybe`, projects with modules, and tests.
   - Values written in the code are checked while compiling.
 - **0.2**
-  - **Side effects as capabilities.** A function that writes to the console, reads files or calls the network receives that power as a parameter, like `files: Files`. What a function can do is visible in its signature, tests can pass a fake instead, and a capability can be narrowed before you give it away, like `files.only(folder = "./invoices")`. `Output.log` changes accordingly.
+  - **Capability analysis.** Side effects stay built-ins called directly, like `Output.log(message =)`, and the compiler follows every call, through files, functions given as values and contracts, to find what each function uses: logging, console input, reading or writing files, HTTP, TCP, SMTP. `vexc --capabilities` lists them, with where they are used, so a dependency that opens a connection cannot go unnoticed. A test can replace a built-in with a fake, like `fakes = [File.fake(path = "invoices/42.txt", content = "42;120.50")]`, and check what was logged with `Assert.logged(messages =)`.
   - **Enumerables**: `enumerable InvoiceStatus { ... }` declares its own variants, and `union` only joins existing types, like `union NumberError { ConversionError | OverflowError }`. Code written for 0.1 replaces `union` with `enumerable` where it declares variants.
-  - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`. Capabilities and their fakes rely on them.
+  - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`.
   - **Functions in fields**: `on_click: function (clicks: Integer): Result<String, ConversionError>`, called as `save.on_click(clicks = 2)`.
   - **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
   - **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left. Comments that look like todos do not compile.
@@ -4055,12 +4055,13 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **No hidden rule for repeats**: `list.unique()` drops them on purpose; `to_set()` and `to_map()` give a Result that fails on a repeat (`DuplicateValueError`, `DuplicateKeyError`), and the compiler refuses a key given twice in `["apple": 1.20]`.
   - **Function parameters**: `retry(action: function (attempt: Integer): Result<...>)`, on the functions of a type and in contracts.
 - **0.3**
-  - **Files, HTTP and JSON**, built on capabilities: reading and writing files, `Request.get(url =)`, `response.json<Book>()`.
+  - **Files, network and console input**, as built-ins the capability analysis finds and tests can fake: `File.read(path =)`, `File.write(path =, content =)`, `Http.get(url =)`, `Http.post(url =, body =)`, `Tcp.connect(host =, port =)`, `Smtp.send(server =, message =)`, `Input.read_line()`.
+  - **JSON**: `response.json<Book>()`.
   - **Your own generic types**, like a `Page<T>`.
   - **`Bytes`**: raw data, for files and HTTP bodies.
-  - **`Random`**: secure random numbers by default, given as a `random` capability so tests can fix them: `random.integer(minimum =, maximum =)`, `random.pick(list =)`, `random.bytes(length =)`.
+  - **`Random`**: secure random numbers by default, a built-in that tests can fake to fix them: `Random.integer(minimum =, maximum =)`, `Random.pick(list =)`, `Random.bytes(length =)`.
 - **0.4**
-  - **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `clock` capability, so tests can fix it.
+  - **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
 - **1.0**
   - **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` (replacing `vexc --todos`), and a standard project layout.
@@ -4069,7 +4070,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **A garbage collector**, to free memory while a program runs.
   - **Parallelism**, safe since values never change.
 - **2.0**
-  - **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with capabilities suited to the browser, like the page and network requests.
+  - **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with built-ins suited to the browser, like the page and network requests.
 - **?** (to discuss, no version yet)
   - **Repeating indefinitely**: Vex has no loop keyword, and lists are handled with `map`, `filter` and `aggregate`. Some programs must run until they are stopped, like a server waiting for requests, or a program that checks something every minute. How to write that safely is still to design.
   - **Packages**: using code from other projects, without a central registry to host. Ideas to discuss:
@@ -4077,6 +4078,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - versions follow [semantic versioning](https://semver.org), always;
     - an app freezes the exact version of everything it uses, a package can accept a range of versions;
     - a `vex outdated` command lists the newer versions available.
+  - **Permissions**: a program saying what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`, checked against what the capability analysis finds, and while running for paths and addresses built by the program.
   - **Modules with one level only**: every file of a project starts with `module app`, with no folders like `app.geography`. Since a name is already declared once per project, folders only sort files, and type names become the only way to tell things apart.
 
 [Back to summary](#summary)
