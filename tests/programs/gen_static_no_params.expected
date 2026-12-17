@@ -1,0 +1,3 @@
+gen_static_no_params.vex:8:10
+Page takes type parameters, so its functions name them: function Page<T>.empty(...)
+(does not compile)

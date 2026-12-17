@@ -53,6 +53,11 @@
    list.unique() drops repeats on purpose.
    Random, from the system's secure source: integer and decimal (with scale =; a Result,
    EmptyRangeError for a range with no value), boolean, pick (Maybe) and shuffle.
+   Generics: type Page<T> { ... } and enumerable Tree<T> { ... }, with functions written once
+   for every instance, (page: Page<T>) and function Page<T>.empty(), and functions with their
+   own type parameters, map<U>(...). Type arguments come from the arguments or the expected
+   type, or are written: Page<Book>.empty(), Tree<Integer>.Leaf. A T has no functions and
+   cannot be compared until constraints exist. The C code has one copy per instance.
    Built-in errors: OverflowError, DivisionByZeroError, DivisionError (both),
    AssertionError, ConversionError, DuplicateValueError, DuplicateKeyError, EmptyRangeError,
    RandomDecimalError (EmptyRangeError or OverflowError), and OutputError: a built-in
@@ -133,10 +138,11 @@ and ty =
   | T_nothing
   | T_exit_code
   | T_error of string  (* an error that holds no other error: built-in, or a type implementing Error *)
-  | T_user of string  (* a declared type that is not an error *)
+  | T_user of string * ty list  (* a declared type that is not an error, with its type arguments: Page<Book> *)
   | T_union of string  (* a declared union of errors *)
-  | T_enum of string  (* an enumerable: enumerable HttpScheme { Email  Other(value: String) } *)
-  | T_variant of string * string  (* one variant with values, bound in a match arm: HttpScheme.Other(other) *)
+  | T_enum of string * ty list  (* an enumerable, with its type arguments: enumerable HttpScheme { Email  Other(value: String) } *)
+  | T_variant of string * string * ty list  (* one variant with values, bound in a match arm: HttpScheme.Other(other) *)
+  | T_param of string  (* a type parameter, inside generic code: the T of type Page<T> *)
   | T_result of ty * ty
   | T_async of ty
   | T_list of ty
@@ -332,6 +338,9 @@ and desc =
   | Lambda of lambda  (* function (n: Integer): Integer { ... }, given to a list function *)
   | Box of expr * string  (* added by the checker: a value given where its contract is expected *)
   | Empty_set of type_expr  (* Set<String>.empty(): the type says what the set will hold *)
+  | Static_of of type_expr * string * arg list option
+      (* a generic type's function or variant, with its type arguments written:
+         Page<Book>.empty(), Tree<Integer>.Leaf, Tree<Integer>.Node(value = 1) *)
 
 (* An anonymous function. It can use the values around it: the checker records which. *)
 and lambda = {
@@ -369,6 +378,8 @@ type owner = Free | Receiver of string * pos * type_expr | Constructor of string
 
 type func = {
   owner : owner;
+  owner_params : (string * pos) list;  (* function Page<T>.empty(): the T of its type *)
+  tparams : (string * pos) list;  (* its own type parameters: function (page: Page<T>) map<U>(...) *)
   fname : string;
   fpos : pos;
   is_async : bool;
@@ -383,6 +394,7 @@ type func = {
 type union_decl = {
   uname : string;
   upos : pos;
+  uparams : (string * pos) list;  (* enumerable Tree<T>: its type parameters *)
   members : type_expr list;
   variants : (string * pos * (string * pos * type_expr) list) list;
   uimplements : (string * pos) list;  (* contracts an enumerable keeps: enumerable Status implement Describable { ... } *)
@@ -391,6 +403,7 @@ type union_decl = {
 type type_decl = {
   tdname : string;
   tdpos : pos;
+  tparams_decl : (string * pos) list;  (* type Page<T>: its type parameters *)
   implements : (string * pos) list;  (* contracts: Error, or declared ones *)
   fields : (string * pos * type_expr) list;
 }
@@ -615,17 +628,25 @@ let parse (toks : (token * pos) array) : program =
         if !pairs <> [] then
           mk (Call ("[map]", [ { arg_name = "entries"; arg_pos = pos; value = mk (List_lit (List.rev !pairs)) } ]))
         else mk (List_lit (List.rev !items))
-    (* Set<String>.empty(): a type with its type arguments, then one of its functions. *)
+    (* Set<String>.empty(), Page<Book>.empty(), Tree<Integer>.Leaf: a type with its type
+       arguments, then one of its functions or variants. *)
     | Ident name when is_upper name.[0] && peek2 () = Sym "<" ->
         let t = type_expr () in
         expect_sym ".";
         let mpos = here () in
         let member = match peek () with Ident s -> advance (); s | _ -> ident () in
-        expect_sym "(";
-        if member <> "empty" || peek () <> Sym ")" then
-          fail mpos (sprintf "%s has no function \"%s\" here. An empty set is written: Set<String>.empty()" name member);
-        expect_sym ")";
-        mk (Empty_set t)
+        if name = "Set" then begin
+          expect_sym "(";
+          if member <> "empty" || peek () <> Sym ")" then
+            fail mpos (sprintf "%s has no function \"%s\" here. An empty set is written: Set<String>.empty()" name member);
+          expect_sym ")";
+          mk (Empty_set t)
+        end
+        else if peek () = Sym "(" then begin
+          advance ();
+          mk (Static_of (t, member, Some (args ())))
+        end
+        else mk (Static_of (t, member, None))
     | Ident name when is_upper name.[0] && peek2 () = Sym "{" ->
         advance ();
         advance ();
@@ -752,11 +773,32 @@ let parse (toks : (token * pos) array) : program =
     | Ident "from" -> fail pos "Imports must come before any other code."
     | _ -> Expr_stmt (expr ())
   in
+  (* <T, Item>: type parameters, after a type's or a function's name. *)
+  let type_params () =
+    if peek () <> Sym "<" then []
+    else begin
+      advance ();
+      let acc = ref [] in
+      let one () =
+        let ppos = here () in
+        let p = ident () in
+        if not (is_upper p.[0]) then
+          fail ppos (sprintf "Type parameters are capitalized, like types. Write \"%s\"." (String.capitalize_ascii p));
+        if List.mem_assoc p !acc then fail ppos (sprintf "The type parameter \"%s\" is declared twice." p);
+        acc := (p, ppos) :: !acc
+      in
+      one ();
+      while peek () = Sym "," do advance (); one () done;
+      expect_sym ">";
+      List.rev !acc
+    end
+  in
   let func () : func =
     let is_async = peek () = Ident "async" in
     if is_async then advance ();
     expect_keyword "function";
     (* function name(...), function (receiver: Type) name(...), or function Type.new(...) *)
+    let owner_params = ref [] in
     let owner =
       if peek () = Sym "(" then begin
         advance ();
@@ -776,10 +818,18 @@ let parse (toks : (token * pos) array) : program =
             advance ();
             advance ();
             Constructor (t, tpos)
+        (* function Page<T>.empty(): a function of a generic type *)
+        | Ident t, Sym "<" when is_upper t.[0] ->
+            let tpos = here () in
+            advance ();
+            owner_params := type_params ();
+            expect_sym ".";
+            Constructor (t, tpos)
         | _ -> Free
     in
     let fpos = here () in
     let fname = ident () in
+    let tparams = type_params () in
     expect_sym "(";
     let params = ref (params_until_close ()) in
     params := List.rev !params;
@@ -827,7 +877,7 @@ let parse (toks : (token * pos) array) : program =
     while peek () <> Sym "}" && peek () <> Eof do body := stmt () :: !body done;
     let fend = here () in
     expect_sym "}";
-    { owner; fname; fpos; is_async; params = List.rev !params; ret; body = List.rev !body; fend }
+    { owner; owner_params = !owner_params; tparams; fname; fpos; is_async; params = List.rev !params; ret; body = List.rev !body; fend }
   in
   (* "platform console" starts the program; "module app" starts a part of it, and the
      program says it too when it imports from its own module. *)
@@ -900,6 +950,9 @@ let parse (toks : (token * pos) array) : program =
     expect_keyword keyword;
     let upos = here () in
     let uname = ident () in
+    let uparams = type_params () in
+    if keyword = "union" && uparams <> [] then
+      fail upos "A union joins existing error types, so it takes no type parameters.";
     let uimplements = implement_list () in
     expect_sym "{";
     if peek () = Sym "}" then
@@ -931,7 +984,7 @@ let parse (toks : (token * pos) array) : program =
              (sprintf "%s is a union of errors: it is already an Error, through its members.\n\
                        To keep another promise, write implement on each member type." uname)
        | [] -> ());
-      { uname; upos; members = List.rev !members; variants = []; uimplements }
+      { uname; upos; uparams; members = List.rev !members; variants = []; uimplements }
     end
     else begin
       let variants = ref [] in
@@ -967,13 +1020,14 @@ let parse (toks : (token * pos) array) : program =
         variants := (v, vpos, fields) :: !variants
       done;
       expect_sym "}";
-      { uname; upos; members = []; variants = List.rev !variants; uimplements }
+      { uname; upos; uparams; members = []; variants = List.rev !variants; uimplements }
     end
   in
   let type_decl () : type_decl =
     expect_keyword "type";
     let tdpos = here () in
     let tdname = ident () in
+    let tparams_decl = type_params () in
     let implements = implement_list () in
     expect_sym "{";
     let fields = ref [] in
@@ -987,7 +1041,7 @@ let parse (toks : (token * pos) array) : program =
       if peek () = Sym "," then fail (here ()) "Fields are written one per line, with no ','."
     done;
     expect_sym "}";
-    { tdname; tdpos; implements; fields = List.rev !fields }
+    { tdname; tdpos; tparams_decl; implements; fields = List.rev !fields }
   in
   (* contract Logger { async log(message: String): Result<Nothing, OutputError> }:
      one function per line, written like a function without its receiver and body. *)
@@ -1065,8 +1119,10 @@ let rec show_ty = function
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
   | T_exit_code -> "an exit code"
-  | T_error n | T_union n | T_user n | T_enum n -> n
-  | T_variant (n, v) -> n ^ "." ^ v
+  | T_error n | T_union n -> n
+  | T_user (n, []) | T_enum (n, []) | T_param n -> n
+  | T_user (n, args) | T_enum (n, args) -> sprintf "%s<%s>" n (String.concat ", " (List.map show_ty args))
+  | T_variant (n, v, _) -> n ^ "." ^ v
   | T_result (v, e) -> sprintf "Result<%s, %s>" (show_ty v) (show_ty e)
   | T_async t -> sprintf "Async<%s>" (show_ty t)
   | T_list t -> sprintf "List<%s>" (show_ty t)
@@ -1168,13 +1224,52 @@ type unions = {
   contracts : (string, contract_decl) Hashtbl.t;
   (* each contract's functions, resolved: name -> (async, parameters, result) *)
   sigs_of : (string, (string * (bool * (string * ty) list * ty)) list) Hashtbl.t;
+  params_of : (string, string list) Hashtbl.t;  (* a generic type's or enumerable's type parameters *)
 }
+
+let params_of u n = Option.value ~default:[] (Hashtbl.find_opt u.params_of n)
+
+(* A type with its type parameters replaced: List<T> with T = Book is List<Book>. *)
+let rec subst (s : (string * ty) list) t =
+  if s = [] then t
+  else
+    match t with
+    | T_param p -> ( match List.assoc_opt p s with Some t' -> t' | None -> t)
+    | T_user (n, a) -> T_user (n, List.map (subst s) a)
+    | T_enum (n, a) -> T_enum (n, List.map (subst s) a)
+    | T_variant (n, v, a) -> T_variant (n, v, List.map (subst s) a)
+    | T_result (a, b) -> T_result (subst s a, subst s b)
+    | T_async a -> T_async (subst s a)
+    | T_list a -> T_list (subst s a)
+    | T_set a -> T_set (subst s a)
+    | T_maybe a -> T_maybe (subst s a)
+    | T_map (a, b) -> T_map (subst s a, subst s b)
+    | T_entry (a, b) -> T_entry (subst s a, subst s b)
+    | T_func (x, ps, r) -> T_func (x, List.map (fun (n, t) -> (n, subst s t)) ps, subst s r)
+    | t -> t
+
+(* Whether a type still names the type parameter p. *)
+let rec mentions p = function
+  | T_param q -> p = q
+  | T_user (_, a) | T_enum (_, a) | T_variant (_, _, a) -> List.exists (mentions p) a
+  | T_result (a, b) | T_map (a, b) | T_entry (a, b) -> mentions p a || mentions p b
+  | T_async a | T_list a | T_set a | T_maybe a -> mentions p a
+  | T_func (_, ps, r) -> List.exists (fun (_, t) -> mentions p t) ps || mentions p r
+  | _ -> false
+
+(* The type arguments of Page<Book>, by parameter: [T = Book]. *)
+let bind u n args =
+  let ps = params_of u n in
+  if List.length ps = List.length args then List.combine ps args else []
+
+let fields_of_t u n args = List.map (fun (f, t) -> (f, subst (bind u n args) t)) (Hashtbl.find u.fields_of n)
+let variant_fields_of u n v args = List.map (fun (f, t) -> (f, subst (bind u n args) t)) (Hashtbl.find u.variant_fields (n, v))
 
 (* The declared type a value belongs to, if any. Built-in errors have no declaration. *)
 let declared u = function
-  | (T_user n | T_error n) when Hashtbl.mem u.types n -> Some n
+  | (T_user (n, _) | T_error n) when Hashtbl.mem u.types n -> Some n
   (* A union of variants has functions too: function (scheme: HttpScheme) prefix() *)
-  | T_enum n when Hashtbl.mem u.enums n -> Some n
+  | T_enum (n, _) when Hashtbl.mem u.enums n -> Some n
   | _ -> None
 
 let is_error = function T_error _ | T_union _ -> true | _ -> false
@@ -1294,9 +1389,9 @@ let methods =
     (* Dividing and rounding always say how many digits to keep, and how to round. *)
     ( T_decimal,
       "divide",
-      [ ("value", T_decimal); ("scale", T_integer); ("rounding", T_enum "Rounding") ],
+      [ ("value", T_decimal); ("scale", T_integer); ("rounding", T_enum ("Rounding", [])) ],
       T_result (T_decimal, T_union "DivisionError") );
-    (T_decimal, "round", [ ("scale", T_integer); ("rounding", T_enum "Rounding") ], T_result (T_decimal, T_error "OverflowError"));
+    (T_decimal, "round", [ ("scale", T_integer); ("rounding", T_enum ("Rounding", [])) ], T_result (T_decimal, T_error "OverflowError"));
     (* Compared by value: 2.5 equals 2.50. *)
     (T_decimal, "equals", [ ("value", T_decimal) ], T_boolean);
     (T_decimal, "is_less_than", [ ("value", T_decimal) ], T_boolean);
@@ -1311,7 +1406,7 @@ let methods =
        then rounded to the scale. *)
     ( T_float,
       "to_decimal",
-      [ ("scale", T_integer); ("rounding", T_enum "Rounding") ],
+      [ ("scale", T_integer); ("rounding", T_enum ("Rounding", [])) ],
       T_result (T_decimal, T_error "OverflowError") );
     (* A Symbol is one character as people see it: 😇 and 🇫🇷 are one symbol each. *)
     (T_string, "to_symbols", [], T_list T_symbol);
@@ -1682,13 +1777,22 @@ let map_key ?(what = "The keys of a Map") (u : unions) pos t =
   in
   match t with
   | T_integer | T_string | T_symbol | T_boolean | T_decimal -> ()
-  | T_enum n when simple_enum n -> ()
+  | T_enum (n, _) when simple_enum n -> ()
   | t ->
       fail pos
         (sprintf "%s are Integer, String, Symbol, Boolean, Decimal or an enumerable whose variants hold no values, not %s."
            what (show_ty t))
 
 (* A function type is only allowed as the type of a field: field_type resolves it. *)
+(* The type parameters that can be named where code is being checked: inside type Page<T>
+   or function (page: Page<T>) first(), T is one. *)
+let type_params : string list ref = ref []
+
+let with_type_params ps f =
+  let saved = !type_params in
+  type_params := ps;
+  Fun.protect ~finally:(fun () -> type_params := saved) f
+
 let rec resolve (u : unions) (t : type_expr) : ty =
   if t.tfunc <> None then
     fail t.tpos
@@ -1699,9 +1803,11 @@ let rec resolve (u : unions) (t : type_expr) : ty =
     if List.length t.targs <> n then
       fail t.tpos
         (if n = 0 then sprintf "'%s' takes no type arguments." t.tname
+         else if n = 1 then sprintf "'%s' takes 1 type argument, like %s<String>." t.tname t.tname
          else sprintf "'%s' takes %d type arguments." t.tname n)
   in
   match t.tname with
+  | n when List.mem n !type_params -> arity 0; T_param n
   | "Integer" -> arity 0; T_integer
   | "Float" -> arity 0; T_float
   | "Decimal" -> arity 0; T_decimal
@@ -1736,12 +1842,14 @@ let rec resolve (u : unions) (t : type_expr) : ty =
           "The second type of a Result must be an error type, such as OutputError, OverflowError or a union of errors.";
       T_result (v, e)
   | n when List.mem n error_types -> arity 0; T_error n
-  | n when Hashtbl.mem u.enums n -> arity 0; T_enum n
+  | n when Hashtbl.mem u.enums n ->
+      arity (List.length (params_of u n));
+      T_enum (n, List.map (resolve u) t.targs)
   | n when Hashtbl.mem u.decls n -> arity 0; T_union n
   | n when Hashtbl.mem u.contracts n -> arity 0; T_contract n
   | n when Hashtbl.mem u.types n ->
-      arity 0;
-      if is_error_decl (Hashtbl.find u.types n) then T_error n else T_user n
+      arity (List.length (params_of u n));
+      if is_error_decl (Hashtbl.find u.types n) then T_error n else T_user (n, List.map (resolve u) t.targs)
   | "Async" ->
       fail t.tpos
         "Async<...> cannot be written as a type. Declare the function 'async' and give the type of the value it produces after await."
@@ -1820,6 +1928,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
       fields_of = Hashtbl.create 8;
       contracts = Hashtbl.create 8;
       sigs_of = Hashtbl.create 8;
+      params_of = Hashtbl.create 8;
     }
   in
   (* Each name after implement is a contract, listed once. *)
@@ -1865,6 +1974,16 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
       if Hashtbl.mem u.contracts d.tdname then
         fail d.tdpos (sprintf "\"%s\" is already a contract, so a type cannot use that name." d.tdname);
       check_implements d.implements;
+      if d.tparams_decl <> [] then begin
+        if is_error_decl d then
+          fail d.tdpos (sprintf "An error cannot be generic: declare %s without type parameters." d.tdname);
+        (match d.implements with
+         | (c, ipos) :: _ ->
+             fail ipos
+               (sprintf "A generic type cannot implement %s yet: that comes with constraints on type parameters." c)
+         | [] -> ())
+      end;
+      Hashtbl.add u.params_of d.tdname (List.map fst d.tparams_decl);
       Hashtbl.add u.types d.tdname d)
     types;
   let builtin_pos = no_pos in
@@ -1874,6 +1993,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
         {
           uname = name;
           upos = builtin_pos;
+          uparams = [];
           members = List.map (fun m -> { tname = m; targs = []; tpos = builtin_pos; tfunc = None }) members;
           variants = [];
           uimplements = [];
@@ -1886,6 +2006,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
     {
       uname = "Error";
       upos = builtin_pos;
+      uparams = [];
       members = List.map (fun m -> { tname = m; targs = []; tpos = builtin_pos; tfunc = None }) any;
       variants = [];
       uimplements = [];
@@ -1912,8 +2033,25 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
              (sprintf "An enumerable cannot be an error. Declare each error as a type that implements Error,\n\
                        then join them: union %s { FirstError | SecondError }" d.uname)
        | None -> ());
+      (match (d.uparams, d.uimplements) with
+       | _ :: _, (c, ipos) :: _ ->
+           fail ipos
+             (sprintf "A generic enumerable cannot implement %s yet: that comes with constraints on type parameters." c)
+       | _ -> ());
+      Hashtbl.add u.params_of d.uname (List.map fst d.uparams);
       if d.variants <> [] then Hashtbl.add u.enums d.uname d else Hashtbl.add u.decls d.uname d)
     decls;
+  (* A type parameter is a new name: it cannot be a type that already exists. *)
+  let fresh_params ps =
+    List.iter
+      (fun (p, ppos) ->
+        if List.mem p builtin_types || List.mem p importable || Hashtbl.mem u.types p || Hashtbl.mem u.decls p
+           || Hashtbl.mem u.enums p || Hashtbl.mem u.contracts p
+        then fail ppos (sprintf "%s is already a type, so it cannot name a type parameter. Choose another name, like T or Item." p))
+      ps
+  in
+  List.iter (fun (d : type_decl) -> fresh_params d.tparams_decl) types;
+  List.iter (fun (d : union_decl) -> fresh_params d.uparams) decls;
   let enum_decls = List.filter (fun d -> d.variants <> []) decls in
   let decls = List.filter (fun d -> d.variants = []) decls in
   let members d =
@@ -1987,7 +2125,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
                 check_lowercase fpos "Value" f;
                 if List.mem f !fseen then fail fpos (sprintf "The value \"%s\" is declared twice in %s." f v);
                 fseen := f :: !fseen;
-                (f, resolve u te))
+                (f, with_type_params (List.map fst d.uparams) (fun () -> resolve u te)))
               fields
           in
           Hashtbl.add u.variant_fields (d.uname, v) resolved)
@@ -2001,6 +2139,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
     {
       uname = "Rounding";
       upos = no_pos;
+      uparams = [];
       members = [];
       variants = List.map (fun v -> (v, no_pos, [])) rounding_variants;
       uimplements = [];
@@ -2019,14 +2158,14 @@ let check_types (u : unions) (types : type_decl list) : unit =
             check_lowercase fpos "Field" f;
             if List.mem f !seen then fail fpos (sprintf "The field \"%s\" is declared twice." f);
             seen := f :: !seen;
-            (f, field_type_of u te))
+            (f, with_type_params (List.map fst d.tparams_decl) (fun () -> field_type_of u te)))
           d.fields
       in
       Hashtbl.add u.fields_of d.tdname fields)
     types;
   let rec holds path t =
     match t with
-    | (T_user n | T_error n) when Hashtbl.mem u.types n ->
+    | (T_user (n, _) | T_error n) when Hashtbl.mem u.types n ->
         if List.mem n path then
           fail (Hashtbl.find u.types n).tdpos
             (sprintf "The type \"%s\" holds itself (%s), so it could never be built." n
@@ -2035,7 +2174,7 @@ let check_types (u : unions) (types : type_decl list) : unit =
     | T_result (v, e) -> holds path v; holds path e
     | _ -> ()
   in
-  List.iter (fun d -> holds [] (resolve u { tname = d.tdname; targs = []; tpos = d.tdpos; tfunc = None })) types
+  List.iter (fun d -> holds [] (if is_error_decl d then T_error d.tdname else T_user (d.tdname, []))) types
 
 (* Resolves the functions each contract promises. *)
 let check_contracts (u : unions) (contracts : contract_decl list) : unit =
@@ -2083,8 +2222,8 @@ let show_sig name (is_async, params, ret) =
 (* A value of type t can be given where the contract c is expected. *)
 let implements u t c =
   match t with
-  | (T_user n | T_error n) when Hashtbl.mem u.types n -> List.mem_assoc c (Hashtbl.find u.types n).implements
-  | T_enum n when Hashtbl.mem u.enums n -> List.mem_assoc c (Hashtbl.find u.enums n).uimplements
+  | (T_user (n, _) | T_error n) when Hashtbl.mem u.types n -> List.mem_assoc c (Hashtbl.find u.types n).implements
+  | T_enum (n, _) when Hashtbl.mem u.enums n -> List.mem_assoc c (Hashtbl.find u.enums n).uimplements
   | _ -> false
 
 (* Why values of type t cannot be compared, or None when they can: two values are equal
@@ -2096,13 +2235,14 @@ let not_comparable u t =
     | T_func _ -> Some "function"
     | T_list i | T_maybe i | T_map (_, i) | T_entry (_, i) -> go seen i
     | T_set _ -> None
-    | (T_enum n | T_user n) when List.mem n seen -> None
-    | T_enum n ->
+    | (T_enum (n, _) | T_user (n, _)) when List.mem n seen -> None
+    | T_enum (n, args) ->
         List.find_map
           (fun (v, _, _) ->
-            List.find_map (fun (_, ft) -> go (n :: seen) ft) (Hashtbl.find u.variant_fields (n, v)))
+            List.find_map (fun (_, ft) -> go (n :: seen) ft) (variant_fields_of u n v args))
           (Hashtbl.find u.enums n).variants
-    | T_user n -> List.find_map (fun (_, ft) -> go (n :: seen) ft) (Hashtbl.find u.fields_of n)
+    | T_user (n, args) -> List.find_map (fun (_, ft) -> go (n :: seen) ft) (fields_of_t u n args)
+    | T_param p -> Some p
     | t -> Some (show_ty t)
   in
   go [] t
@@ -2116,14 +2256,14 @@ let variant_tag u n v =
 
 let field_type u pos t f =
   match t with
-  | T_variant (n, v) -> (
-      let fields = Hashtbl.find u.variant_fields (n, v) in
+  | T_variant (n, v, args) -> (
+      let fields = variant_fields_of u n v args in
       match List.assoc_opt f fields with
       | Some ft -> ft
       | None ->
           fail pos
             (sprintf "%s.%s has no value \"%s\". Its values are: %s." n v f (String.concat ", " (List.map fst fields))))
-  | T_enum n ->
+  | T_enum (n, _) ->
       let v =
         match List.find_opt (fun v -> Hashtbl.find u.variant_fields (n, v) <> []) (variants_of u n) with
         | Some v -> v
@@ -2141,7 +2281,7 @@ let field_type u pos t f =
   | _ ->
   match declared u t with
   | Some n -> (
-      let fields = Hashtbl.find u.fields_of n in
+      let fields = match t with T_user (_, args) -> fields_of_t u n args | _ -> Hashtbl.find u.fields_of n in
       match List.assoc_opt f fields with
       | Some ft -> ft
       | None ->
@@ -2218,7 +2358,8 @@ let union_name_for fname =
 (* Every name an expression or statements use, in nested functions too. *)
 let rec names_in_expr acc (e : expr) =
   match e.desc with
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Variant (_, _, None) | Empty_set _ -> acc
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Variant (_, _, None) | Empty_set _ | Static_of (_, _, None) -> acc
+  | Static_of (_, _, Some args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) acc args
   | Text parts -> List.fold_left (fun acc -> function Interp it -> it.var :: acc | Lit _ -> acc) acc parts
   | Var n -> n :: acc
   | Call (n, args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) (n :: acc) args
@@ -2294,6 +2435,36 @@ let distinct_keys (entries : expr) =
           fail key.pos (sprintf "The key %s is already in this map, at line %d." shown first.line)
       | None -> Hashtbl.add seen id key.pos)
     items
+
+(* While a value is checked against a type, a generic call can take its type arguments
+   from it: in variable page: Page<Book> = Page.empty(), T is Book. *)
+let expected_hint : (expr * ty) option ref = ref None
+
+(* The type arguments found for each generic call, for the code generator. *)
+let call_targs : (expr * (string * ty) list) list ref = ref []
+
+(* Matches a type written with parameters against a known one, adding what each
+   parameter stands for: List<T> against List<Book> gives T = Book. *)
+let rec unify (ps : string list) sol pt at =
+  match (pt, at) with
+  | T_param p, _ when List.mem p ps -> if List.mem_assoc p sol then sol else (p, at) :: sol
+  | T_list a, T_list b | T_set a, T_set b | T_maybe a, T_maybe b | T_async a, T_async b -> unify ps sol a b
+  | T_result (a, b), T_result (c, d) | T_map (a, b), T_map (c, d) | T_entry (a, b), T_entry (c, d) ->
+      unify ps (unify ps sol a c) b d
+  | (T_user (n, xs), T_user (m, ys) | T_enum (n, xs), T_enum (m, ys))
+    when n = m && List.length xs = List.length ys ->
+      List.fold_left2 (unify ps) sol xs ys
+  | T_variant (n, _, xs), T_enum (m, ys) when n = m && List.length xs = List.length ys -> List.fold_left2 (unify ps) sol xs ys
+  | T_func (_, xs, r), T_func (_, ys, r') when List.length xs = List.length ys ->
+      unify ps (List.fold_left2 (fun sol (_, a) (_, b) -> unify ps sol a b) sol xs ys) r r'
+  | _ -> sol
+
+(* The type parameters of a function: those of its type, then its own. *)
+let func_type_params (u : unions) (f : func) =
+  (match f.owner with
+   | Receiver (_, _, rty) when params_of u rty.tname <> [] -> List.map (fun (a : type_expr) -> a.tname) rty.targs
+   | _ -> List.map fst f.owner_params)
+  @ List.map fst f.tparams
 
 let rec infer (ctx : ctx) (env : (string * ty) list) (e : expr) : ty =
   let t = infer_desc ctx env e in
@@ -2491,7 +2662,10 @@ and infer_desc ctx env e : ty =
                         name name name)
                | _ -> ());
               let params = List.map2 (fun (n, _, _) t -> (n, t)) f.params param_tys in
-              check_args ctx env e.pos name params args;
+              let ret =
+                if params_of u name = [] then (check_args ctx env e.pos name params args; ret)
+                else generic_call ctx env e name (List.map fst f.owner_params) [] params ret args
+              in
               (* With literals only, the compiler runs new itself: it either fails to compile
                  or proves the value valid, so the call gives the value, not a Result. *)
               if List.for_all (fun a -> is_literal a.value) args then begin
@@ -2499,6 +2673,9 @@ and infer_desc ctx env e : ty =
                 match ret with T_result (v, _) -> v | _ -> ret
               end
               else ret
+          | None when params_of u name <> [] ->
+              let ps = params_of u name in
+              generic_call ctx env e name ps [] (Hashtbl.find u.fields_of name) (T_user (name, List.map (fun p -> T_param p) ps)) args
           | None ->
               (* No new: the type cannot reject a value, so building it cannot fail. *)
               check_args ctx env e.pos name (Hashtbl.find u.fields_of name) args;
@@ -2519,8 +2696,13 @@ and infer_desc ctx env e : ty =
              "%s checks its values in %s.new, so build it with %s(...).\n\
               The field form %s { ... } is only allowed in the functions of %s."
              name name name name name);
-      check_args ctx env e.pos name (Hashtbl.find u.fields_of name) args;
-      resolve u { tname = name; targs = []; tpos = e.pos; tfunc = None }
+      if params_of u name <> [] then
+        let ps = params_of u name in
+        generic_call ctx env e name ps [] (Hashtbl.find u.fields_of name) (T_user (name, List.map (fun p -> T_param p) ps)) args
+      else begin
+        check_args ctx env e.pos name (Hashtbl.find u.fields_of name) args;
+        resolve u { tname = name; targs = []; tpos = e.pos; tfunc = None }
+      end
   | Field (inner, f) -> (
       match infer ctx env inner with
       | T_async _ -> never_awaited inner.pos
@@ -2545,7 +2727,14 @@ and infer_desc ctx env e : ty =
   | Variant (n, v, None) when Hashtbl.mem ctx.unions.enums n -> (
       match Hashtbl.find_opt ctx.unions.variant_fields (n, v) with
       | None -> no_variant ctx.unions e.pos n v
-      | Some [] -> T_enum n
+      | Some [] when params_of ctx.unions n <> [] -> (
+          match !expected_hint with
+          | Some (h, (T_enum (m, _) as t)) when h == e && m = n -> t
+          | _ ->
+              fail e.pos
+                (sprintf "The compiler cannot tell what %s holds here. Write it, like %s<%s>.%s, or give the value its type where it goes."
+                   n n (String.concat ", " (List.map (fun _ -> "Integer") (params_of ctx.unions n))) v))
+      | Some [] -> T_enum (n, [])
       | Some fields ->
           fail e.pos
             (sprintf "%s.%s holds values. Write: %s.%s(%s)" n v n v
@@ -2554,8 +2743,50 @@ and infer_desc ctx env e : ty =
       let f, param_tys, ret = Hashtbl.find ctx.statics (n, m) in
       if List.mem_assoc n extensible then check_extension_visible e.pos f (n ^ "." ^ m);
       let params = List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys in
-      check_args ctx env e.pos (n ^ "." ^ m) params args;
+      let ret =
+        match func_type_params ctx.unions f with
+        | [] -> check_args ctx env e.pos (n ^ "." ^ m) params args; ret
+        | ps -> generic_call ctx env e (n ^ "." ^ m) ps [] params ret args
+      in
       if f.is_async then T_async ret else ret
+  (* Page<Book>.empty(), Tree<Integer>.Leaf, Tree<Integer>.Node(value = 1) *)
+  | Static_of (te, m, args) -> (
+      let u = ctx.unions in
+      let t = resolve u te in
+      let shown = show_ty t in
+      match t with
+      | T_enum (n, targs) when is_upper m.[0] -> (
+          match Hashtbl.find_opt u.variant_fields (n, m) with
+          | None -> no_variant u e.pos n m
+          | Some _ -> (
+              let fields = variant_fields_of u n m targs in
+              match (fields, args) with
+              | [], None -> t
+              | [], Some _ -> fail e.pos (sprintf "%s.%s holds no value. Write: %s.%s" shown m shown m)
+              | _, None ->
+                  fail e.pos
+                    (sprintf "%s.%s holds values. Write: %s.%s(%s)" shown m shown m
+                       (String.concat ", " (List.map (fun (f, _) -> f ^ " = ...") fields)))
+              | _, Some args ->
+                  check_args ctx env e.pos (shown ^ "." ^ m) fields args;
+                  t))
+      | (T_user (n, targs) | T_enum (n, targs)) when targs <> [] && Hashtbl.mem ctx.statics (n, m) -> (
+          let f, param_tys, ret = Hashtbl.find ctx.statics (n, m) in
+          match args with
+          | None -> fail e.pos (sprintf "%s.%s is a function: call it with (...)." shown m)
+          | Some args ->
+              let params = List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys in
+              let known = List.combine (List.map fst f.owner_params) targs in
+              let ret = generic_call ctx env e (shown ^ "." ^ m) (List.map fst f.owner_params @ List.map fst f.tparams) known params ret args in
+              if f.is_async then T_async ret else ret)
+      | T_user _ | T_enum _ ->
+          fail e.pos (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" shown m
+                        (match te.targs with [] -> te.tname | _ -> sprintf "%s<%s>" te.tname (String.concat ", " (List.map (fun _ -> "T") te.targs))) m)
+      | _ when m = "empty" && args = Some [] ->
+          (* List<String>.empty(), Map<...>.empty(): explained with the empty set. *)
+          e.desc <- Empty_set te;
+          infer ctx env e
+      | _ -> fail e.pos (sprintf "%s has no function \"%s\" written this way." shown m))
   | Static (n, "new", _) when Hashtbl.mem ctx.unions.types n ->
       fail e.pos (sprintf "new is called through the type's name: %s(...)." n)
   | Static (n, m, _) when (Hashtbl.mem ctx.unions.types n || Hashtbl.mem ctx.unions.enums n) && not (is_upper m.[0]) ->
@@ -2568,10 +2799,13 @@ and infer_desc ctx env e : ty =
       match Hashtbl.find_opt ctx.unions.variant_fields (n, v) with
       | None -> no_variant ctx.unions e.pos n v
       | Some [] -> fail e.pos (sprintf "%s.%s holds no value. Write: %s.%s" n v n v)
+      | Some fields when params_of ctx.unions n <> [] ->
+          let ps = params_of ctx.unions n in
+          generic_call ctx env e (n ^ "." ^ v) ps [] fields (T_enum (n, List.map (fun p -> T_param p) ps)) args
       | Some fields ->
           let arg = named_args e.pos (n ^ "." ^ v) (List.map fst fields) args in
           List.iter (fun (f, t) -> check ctx env (arg f) t) fields;
-          T_enum n)
+          T_enum (n, []))
   | Variant (n, _, _) when not (List.mem n [ "Result"; "Boolean"; "Maybe" ]) ->
       fail e.pos (sprintf "'%s' is not imported or does not exist." n)
   | Static ("Output", "log", args) ->
@@ -2649,6 +2883,10 @@ and infer_desc ctx env e : ty =
       in
       let target = match receiver.desc with Var v -> v | _ -> show_ty t in
       match t with
+      | T_param p ->
+          fail e.pos
+            (sprintf "%s stands for any type, so its values have no functions here: they can be stored, passed and given back.\n\
+                      Constraints on type parameters, to say what %s must have, come later." p p)
       | (T_enum _ | T_user _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _) when m = "equals" ->
           check ctx env ((named_args e.pos (target ^ ".equals") [ "value" ] args) "value") t;
           comparable ctx.unions e.pos t;
@@ -2696,12 +2934,18 @@ and infer_desc ctx env e : ty =
           match Hashtbl.find_opt ctx.methods_tbl (n, m) with
           | Some (f, param_tys, ret) ->
               let params = List.map2 (fun (pn, _, _) pt -> (pn, pt)) f.params param_tys in
-              check_args ctx env e.pos (target ^ "." ^ m) params args;
+              let targs = match t with T_user (_, a) | T_enum (_, a) -> a | _ -> [] in
+              let rparams = match f.owner with Receiver (_, _, rty) when targs <> [] -> List.map (fun (a : type_expr) -> a.tname) rty.targs | _ -> [] in
+              let ret =
+                match (rparams, f.tparams) with
+                | [], [] -> check_args ctx env e.pos (target ^ "." ^ m) params args; ret
+                | _ -> generic_call ctx env e (target ^ "." ^ m) (rparams @ List.map fst f.tparams) (List.combine rparams targs) params ret args
+              in
               if f.is_async then T_async ret else ret
-          | None when (match List.assoc_opt m (Option.value ~default:[] (Hashtbl.find_opt ctx.unions.fields_of n)) with
+          | None when (match List.assoc_opt m (match t with T_user (_, a) -> fields_of_t ctx.unions n a | _ -> Option.value ~default:[] (Hashtbl.find_opt ctx.unions.fields_of n)) with
                        | Some (T_func _) -> true
                        | _ -> false) -> (
-              match List.assoc m (Hashtbl.find ctx.unions.fields_of n) with
+              match List.assoc m (match t with T_user (_, a) -> fields_of_t ctx.unions n a | _ -> Hashtbl.find ctx.unions.fields_of n) with
               | T_func (is_async, params, ret) ->
                   check_args ctx env e.pos (target ^ "." ^ m) params args;
                   if is_async then T_async ret else ret
@@ -2903,26 +3147,28 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
    | List_lit items, T_list t -> List.iter (fun item -> check ctx env item t) items
    | List_lit [], t -> fail e.pos (sprintf "Expected %s, but this is an empty list." (show_full ctx.unions t))
    | _ -> (
+       expected_hint := Some (e, expected);
        let t = infer ctx env e in
        let u = ctx.unions in
        match (t, expected) with
        | _, T_contract c when implements u t c ->
            (* The value keeps its own type inside, so its functions are found when called. *)
            let inner = { e with ty = Some t } in
+           (match List.assq_opt e !call_targs with Some s -> call_targs := (inner, s) :: !call_targs | None -> ());
            e.desc <- Box (inner, c)
        | _ ->
        if not (subtype u t expected) then
          match (t, expected) with
          | T_async _, _ -> never_awaited e.pos
-         | (T_user n | T_error n), T_contract c when Hashtbl.mem u.types n ->
+         | (T_user (n, _) | T_error n), T_contract c when Hashtbl.mem u.types n ->
              fail e.pos
                (sprintf "Expected %s, but this is %s, which does not implement it.\nTo promise it, write: type %s implement %s { ... }"
                   c n n (String.concat ", " (List.map fst (Hashtbl.find u.types n).implements @ [ c ])))
-         | T_enum n, T_contract c when Hashtbl.mem u.enums n ->
+         | T_enum (n, _), T_contract c when Hashtbl.mem u.enums n ->
              fail e.pos
                (sprintf "Expected %s, but this is %s, which does not implement it.\nTo promise it, write: enumerable %s implement %s { ... }"
                   c n n (String.concat ", " (List.map fst (Hashtbl.find u.enums n).uimplements @ [ c ])))
-         | T_variant (n, v), T_contract c when implements u (T_enum n) c ->
+         | T_variant (n, v, _), T_contract c when implements u (T_enum (n, [])) c ->
              fail e.pos
                (sprintf "Expected %s, but this is only the variant %s.%s, as known in this arm.\nGive the %s that was matched instead: it implements %s."
                   c n v n c)
@@ -3051,10 +3297,10 @@ and check_match ctx env e scrutinee arms expected : ty =
     | T_result (ok_ty, err_ty) -> variant_arms e.pos "Result" [ ("Ok", ok_ty); ("Error", err_ty) ] arms
     | T_boolean -> variant_arms e.pos "Boolean" [ ("True", T_nothing); ("False", T_nothing) ] arms
     | T_maybe t -> variant_arms e.pos "Maybe" [ ("Some", t); ("None", T_nothing) ] arms
-    | T_enum n ->
+    | T_enum (n, targs) ->
         variant_arms e.pos n
           (List.map
-             (fun v -> (v, if Hashtbl.find ctx.unions.variant_fields (n, v) = [] then T_nothing else T_variant (n, v)))
+             (fun v -> (v, if Hashtbl.find ctx.unions.variant_fields (n, v) = [] then T_nothing else T_variant (n, v, targs)))
              (variants_of ctx.unions n))
           arms
     | T_error _ | T_union _ -> error_arms ctx e.pos arms st
@@ -3111,8 +3357,54 @@ and check_match ctx env e scrutinee arms expected : ty =
 and comparable u pos t =
   match not_comparable u t with
   | None -> ()
+  | Some p when List.mem p !type_params ->
+      fail pos
+        (sprintf "%s cannot be compared: %s stands for any type, and some types cannot be compared.\n\
+                  Constraints on type parameters, to say what %s must allow, come later." (show_ty t) p p)
   | Some what ->
       fail pos (sprintf "%s cannot be compared, because it can hold %s, which cannot be compared." (show_ty t) (with_article what))
+
+(* A call to generic code: finds each type parameter from the expected type and the
+   arguments, then checks the arguments against what the parameters stand for. *)
+and generic_call ctx env (e : expr) callee (tparams : string list) known (params : (string * ty) list) ret (args : arg list) : ty =
+  let sol = ref known in
+  let unsolved t = List.exists (fun p -> (not (List.mem_assoc p !sol)) && mentions p t) tparams in
+  (match !expected_hint with
+   | Some (h, x) when h == e && unsolved ret -> sol := unify tparams !sol ret x
+   | _ -> ());
+  (* A value that takes its type from where it goes: [], [:] or a variant without values. *)
+  let needs_expected (x : expr) =
+    match x.desc with
+    | List_lit [] -> true
+    | Call ("[map]", [ { value = { desc = List_lit []; _ }; _ } ]) -> true
+    | Variant (n, _, None) -> params_of ctx.unions n <> []
+    | _ -> false
+  in
+  List.iter
+    (fun a ->
+      match List.assoc_opt a.arg_name params with
+      | Some pt when unsolved pt && not (needs_expected a.value) ->
+          let at =
+            match a.value.desc with
+            | Lambda l ->
+                T_func
+                  ( l.l_async,
+                    List.map (fun (n, _, te) -> (n, resolve ctx.unions te)) l.l_params,
+                    resolve ctx.unions l.l_ret )
+            | _ -> ( match infer ctx env a.value with T_async _ -> never_awaited a.value.pos | t -> t)
+          in
+          sol := unify tparams !sol pt at
+      | _ -> ())
+    args;
+  (match List.find_opt (fun p -> not (List.mem_assoc p !sol)) tparams with
+   | Some p ->
+       fail e.pos
+         (sprintf "The compiler cannot tell what %s stands for in this call to %s. Give the value its type where it goes, like:\n\
+                   variable name: Type<...> = ..." p callee)
+   | None -> ());
+  check_args ctx env e.pos callee (List.map (fun (n, t) -> (n, subst !sol t)) params) args;
+  call_targs := (e, !sol) :: !call_targs;
+  subst !sol ret
 
 and no_variant u pos n v =
   fail pos (sprintf "'%s.%s' does not exist. The variants of %s are: %s." n v n (String.concat ", " (variants_of u n)))
@@ -3312,7 +3604,7 @@ and callback ctx env (f : expr) (inputs : ty list) : ty * bool =
       if ret = T_nothing then
         fail l.l_ret.tpos "A function returning Nothing could do nothing useful. Return Result<Nothing, ...> instead.";
       let pseudo =
-        { owner = Free; fname = "anonymous"; fpos = f.pos; is_async = l.l_async; params = l.l_params; ret = l.l_ret;
+        { owner = Free; owner_params = []; tparams = []; fname = "anonymous"; fpos = f.pos; is_async = l.l_async; params = l.l_params; ret = l.l_ret;
           body = l.l_body; fend = l.l_end }
       in
       let inner = { ctx with current = Some pseudo; ret_ty = ret; async_ok = l.l_async } in
@@ -3461,8 +3753,52 @@ let check (prog : program) : checked =
          Return Result<Nothing, ...> instead.";
     (f, param_tys, ret)
   in
+  (* The type parameters a function names: those of its type, written again, then its own. *)
+  let fresh_param (p, ppos) =
+    if List.mem p builtin_types || List.mem p importable || Hashtbl.mem unions.types p || Hashtbl.mem unions.decls p
+       || Hashtbl.mem unions.enums p || Hashtbl.mem unions.contracts p
+    then fail ppos (sprintf "%s is already a type, so it cannot name a type parameter. Choose another name, like T or Item." p)
+  in
+  let check_type_params f =
+    let tps n = params_of unions n in
+    let shape n = sprintf "%s<%s>" n (String.concat ", " (tps n)) in
+    (match f.owner with
+     | Receiver (rname, _, rty) when tps rty.tname <> [] ->
+         if List.length rty.targs <> List.length (tps rty.tname) then
+           fail rty.tpos (sprintf "%s takes %d type parameter(s). Write the receiver like (%s: %s)." rty.tname
+                            (List.length (tps rty.tname)) rname (shape rty.tname));
+         let seen = ref [] in
+         List.iter
+           (fun (a : type_expr) ->
+             if a.targs <> [] || Hashtbl.mem unions.types a.tname || Hashtbl.mem unions.enums a.tname
+                || List.mem a.tname builtin_types || List.mem a.tname importable then
+               fail a.tpos
+                 (sprintf "A function of %s works for every %s, so its receiver names type parameters: (%s: %s)."
+                    rty.tname rty.tname rname (shape rty.tname));
+             if List.mem a.tname !seen then fail a.tpos (sprintf "The type parameter \"%s\" is named twice." a.tname);
+             seen := a.tname :: !seen)
+           rty.targs
+     | Constructor (n, tpos) when tps n <> [] && f.owner_params = [] ->
+         fail tpos (sprintf "%s takes type parameters, so its functions name them: function %s.%s(...)" n (shape n) f.fname)
+     | Constructor (n, tpos) when f.owner_params <> [] && List.length f.owner_params <> List.length (tps n) ->
+         fail tpos
+           (if tps n = [] then sprintf "%s takes no type parameters. Write: function %s.%s(...)" n n f.fname
+            else sprintf "%s takes %d type parameter(s): function %s.%s(...)" n (List.length (tps n)) (shape n) f.fname)
+     | _ -> ());
+    List.iter fresh_param f.owner_params;
+    List.iter fresh_param f.tparams;
+    let type_side = func_type_params unions f in
+    List.iter
+      (fun (p, ppos) ->
+        if List.mem p (List.filteri (fun i _ -> i < List.length type_side - List.length f.tparams) type_side) then
+          fail ppos (sprintf "%s already names a type parameter of %s. Choose another name." p
+                       (match f.owner with Receiver (_, _, rty) -> rty.tname | Constructor (n, _) -> n | Free -> "")))
+      f.tparams
+  in
   List.iter
     (fun f ->
+      check_type_params f;
+      with_type_params (func_type_params unions f) @@ fun () ->
       let ((_, _, ret) as sig_) = signature f in
       match f.owner with
       (* The parser refuses a function without a receiver. *)
@@ -3508,7 +3844,7 @@ let check (prog : program) : checked =
           Hashtbl.add methods_tbl (n, f.fname) sig_
       (* A function of the type itself: function Receipt.from_text(text: String): ... *)
       | Constructor (tname, tpos) when f.fname <> "new" ->
-          let n = declared_type tpos { tname; targs = []; tpos; tfunc = None } in
+          let n = declared_type tpos { tname; targs = List.map (fun (p, ppos) -> { tname = p; targs = []; tpos = ppos; tfunc = None }) f.owner_params; tpos; tfunc = None } in
           (match Hashtbl.find_opt statics (n, f.fname) with
            | Some (other, _, _) when other.fpos.file <> f.fpos.file ->
                fail f.fpos
@@ -3519,7 +3855,8 @@ let check (prog : program) : checked =
             fail f.fpos "Symbol already has a built-in function named \"from_codes\", so it cannot be declared again. Choose another name.";
           Hashtbl.add statics (n, f.fname) sig_
       | Constructor (n, tpos) ->
-          ignore (declared_type tpos { tname = n; targs = []; tpos; tfunc = None });
+          let owner_targs = List.map (fun (p, ppos) -> { tname = p; targs = []; tpos = ppos; tfunc = None }) f.owner_params in
+          ignore (declared_type tpos { tname = n; targs = owner_targs; tpos; tfunc = None });
           if n = "Decimal" then fail tpos "Decimal is built with Decimal(value = 2.50), so it has no new.";
           if n = "Symbol" then fail tpos "Symbol is built with Symbol(value = \"é\"), so it has no new.";
           if List.mem_assoc n extensible then
@@ -3532,7 +3869,7 @@ let check (prog : program) : checked =
           if f.is_async then
             fail f.fpos
               (sprintf "%s.new cannot be async: a constructor must be able to run at compile time." n);
-          let self = resolve unions { tname = n; targs = []; tpos; tfunc = None } in
+          let self = resolve unions { tname = n; targs = owner_targs; tpos; tfunc = None } in
           (match ret with
            | t when t = self -> ()
            | T_result (t, _) when t = self -> ()
@@ -3598,6 +3935,7 @@ let check (prog : program) : checked =
   in
   List.iter
     (fun f ->
+      with_type_params (func_type_params unions f) @@ fun () ->
       let _, param_tys, ret, owner, receiver =
         match f.owner with
         | Free -> assert false
@@ -4010,7 +4348,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
                         | None -> raise Give_up
                       in
                       match (it.ity, v) with
-                      | Some (T_user n | T_error n | T_enum n), _ -> own n
+                      | Some (T_user (n, _) | T_error n | T_enum (n, _)), _ -> own n
                       | Some (T_contract _), V_record (n, _) -> own n
                       | Some (T_contract _), _ -> raise Give_up
                       | _ -> text_of v))
@@ -4019,7 +4357,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         match List.assoc_opt n env with
         | Some v -> v
         | None -> raise Give_up)
-    | Call (("[map]" | "Entry" | "[entry]"), _) | Empty_set _ -> raise Give_up
+    | Call (("[map]" | "Entry" | "[entry]"), _) | Empty_set _ | Static_of _ -> raise Give_up
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, _, ret) -> (
@@ -4279,7 +4617,10 @@ let c_string (s : string) : string =
   Buffer.add_char b '"';
   Buffer.contents b
 
-let rec mangle = function
+(* A generic type's name with its arguments, for C: Page<Book> is Page_GBook_E. *)
+let rec instance n args = if args = [] then n else n ^ "_G" ^ String.concat "_" (List.map mangle args) ^ "_E"
+
+and mangle = function
   | T_integer -> "Integer"
   | T_float -> "Float"
   | T_decimal -> "Decimal"
@@ -4288,14 +4629,15 @@ let rec mangle = function
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
   | T_exit_code -> "ExitCode"
-  | T_user n -> n
+  | T_user (n, args) -> instance n args
+  | T_param p -> failwith ("type parameter left in generated code: " ^ p)
   | T_error _ | T_union _ -> "Error"
   | T_result (v, e) -> sprintf "Result_%s_%s" (mangle v) (mangle e)
   | T_async t -> mangle t
   | T_list t -> "List_" ^ mangle t
   | T_test -> "Test"
-  | T_enum n -> n
-  | T_variant (n, v) -> n ^ "_" ^ v
+  | T_enum (n, args) -> instance n args
+  | T_variant (n, v, args) -> instance n args ^ "_" ^ v
   | T_maybe t -> "Maybe_" ^ mangle t
   | T_contract n -> n
   | T_func (_, params, ret) -> sprintf "Fn_%s_to_%s" (String.concat "_" (List.map (fun (_, t) -> mangle t) params)) (mangle ret)
@@ -4307,7 +4649,8 @@ let rec c_type = function
   | T_integer -> "int64_t"
   | T_float -> "double"
   | T_decimal -> "vex_Decimal"
-  | T_user n -> "vex_T_" ^ n
+  | T_user (n, args) -> "vex_T_" ^ instance n args
+  | T_param p -> failwith ("type parameter left in generated code: " ^ p)
   | T_string | T_symbol -> "const char *"
   | T_boolean | T_nothing | T_exit_code -> "int"
   | T_error _ | T_union _ -> "VexError"
@@ -4315,8 +4658,8 @@ let rec c_type = function
   | T_async t -> c_type t
   | T_list _ as t -> "vex_" ^ mangle t
   | T_test -> "vex_Test"
-  | T_enum n -> "vex_E_" ^ n
-  | T_variant (n, v) -> sprintf "vex_V_%s_%s" n v
+  | T_enum (n, args) -> "vex_E_" ^ instance n args
+  | T_variant (n, v, args) -> sprintf "vex_V_%s_%s" (instance n args) v
   | T_maybe _ as t -> "vex_" ^ mangle t
   | T_contract n -> "vex_C_" ^ n
   | T_func _ as t -> "vex_" ^ mangle t
@@ -4516,6 +4859,13 @@ let c_float f =
 
 let generate (prog : program) (c : checked) : string =
   let unions = c.u in
+  (* Generic code is written once per instance: while one is written, cur says what each
+     type parameter stands for, and every type below goes through it. *)
+  let cur : (string * ty) list ref = ref [] in
+  let sub t = subst !cur t in
+  let c_type t = c_type (sub t) in
+  let mangle t = mangle (sub t) in
+  let resolve u te = sub (with_type_params (List.map fst !cur) (fun () -> resolve u te)) in
   (* Runtime tag of each error that holds no other: built-in ones, then declared ones. *)
   let all_kinds =
     error_types @ List.filter_map (fun d -> if is_error_decl d then Some d.tdname else None) prog.types
@@ -4533,17 +4883,20 @@ let generate (prog : program) (c : checked) : string =
   let structs = Buffer.create 256 in
   let defined = ref [] in
   let rec need t =
+    let t = sub t in
     match t with
-    | (T_user n | T_error n) when Hashtbl.mem unions.types n && not (List.mem ("type " ^ n) !defined) ->
-        defined := ("type " ^ n) :: !defined;
-        let fields = Hashtbl.find unions.fields_of n in
+    | (T_user (n, []) | T_error n) when Hashtbl.mem unions.types n && params_of unions n <> [] -> ()
+    | (T_user (n, _) | T_error n)
+      when Hashtbl.mem unions.types n && not (List.mem ("type " ^ (match t with T_user _ -> mangle t | _ -> n)) !defined) ->
+        defined := ("type " ^ (match t with T_user _ -> mangle t | _ -> n)) :: !defined;
+        let fields = match t with T_user (_, args) -> fields_of_t unions n args | _ -> Hashtbl.find unions.fields_of n in
         List.iter (fun (_, ft) -> need ft) fields;
         let members =
           if fields = [] then "char vex_empty; "
           else String.concat "" (List.map (fun (f, ft) -> sprintf "%s f_%s; " (c_type ft) f) fields)
         in
         bprintf structs "typedef struct { %s} %s;\n" members
-          (match t with T_user _ -> "vex_T_" ^ n | _ -> "vex_P_" ^ n)
+          (match t with T_user _ -> c_type t | _ -> "vex_P_" ^ n)
     | T_result (v, e) when not (List.mem (mangle t) !defined) ->
         need v;
         need e;
@@ -4553,20 +4906,21 @@ let generate (prog : program) (c : checked) : string =
     | T_async t -> need t
     (* A union of variants: the variant's tag, and its values behind a pointer, so a
        variant can hold its own union: union Tree { Leaf  Node(left: Tree, right: Tree) } *)
-    | T_enum n when not (List.mem ("enum " ^ n) !defined) ->
-        defined := ("enum " ^ n) :: !defined;
-        bprintf structs "typedef struct { int tag; void *values; } vex_E_%s;\n" n;
+    | T_enum (n, []) when params_of unions n <> [] -> ()
+    | T_enum (n, args) when not (List.mem ("enum " ^ mangle t) !defined) ->
+        defined := ("enum " ^ mangle t) :: !defined;
+        bprintf structs "typedef struct { int tag; void *values; } %s;\n" (c_type t);
         List.iter
           (fun v ->
-            match Hashtbl.find unions.variant_fields (n, v) with
+            match variant_fields_of unions n v args with
             | [] -> ()
             | fields ->
                 List.iter (fun (_, ft) -> need ft) fields;
-                bprintf structs "typedef struct { %s} vex_V_%s_%s;\n"
+                bprintf structs "typedef struct { %s} %s;\n"
                   (String.concat "" (List.map (fun (f, ft) -> sprintf "%s f_%s; " (c_type ft) f) fields))
-                  n v)
+                  (c_type (T_variant (n, v, args))))
           (variants_of unions n)
-    | T_variant (n, _) -> need (T_enum n)
+    | T_variant (n, _, args) -> need (T_enum (n, args))
     (* A contract's value: the number of its type, and the value itself behind a pointer. *)
     | T_contract n when not (List.mem ("contract " ^ n) !defined) ->
         defined := ("contract " ^ n) :: !defined;
@@ -4607,16 +4961,71 @@ let generate (prog : program) (c : checked) : string =
   let add_result = T_result (T_integer, T_error "OverflowError") in
   need output_result;
   need add_result;
-  need (T_enum "Rounding");
+  need (T_enum ("Rounding", []));
   need (T_list T_string);
   need (T_result (T_symbol, T_error "ConversionError"));
   need (T_list T_test);
   List.iter (fun (_, _, _, r) -> need r) methods;
-  List.iter (fun d -> need (resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos; tfunc = None })) prog.types;
+  List.iter
+    (fun d -> if d.tparams_decl = [] then need (resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos; tfunc = None }))
+    prog.types;
   let counter = ref 0 in
   let fresh () = incr counter; sprintf "vex_t%d" !counter in
   let prototypes = Buffer.create 256 and bodies = Buffer.create 1024 in
-  let ty_of (e : expr) = match e.ty with Some t -> need t; t | None -> assert false in
+  let ty_of (e : expr) = match e.ty with Some t -> let t = sub t in need t; t | None -> assert false in
+  (* Generic functions are written once for each list of types they are called with. *)
+  let pending_instances = Queue.create () and requested = Hashtbl.create 8 in
+  let instance_name (f : func) (s : (string * ty) list) =
+    let args ps = List.map (fun p -> List.assoc p s) ps in
+    let own = if f.tparams = [] then "" else "_G" ^ String.concat "_" (List.map mangle (args (List.map fst f.tparams))) ^ "_E" in
+    match f.owner with
+    | Receiver (_, _, rty) ->
+        let tpart = if params_of unions rty.tname <> [] then instance rty.tname (args (List.map (fun (a : type_expr) -> a.tname) rty.targs)) else rty.tname in
+        sprintf "vex_m_%s_%s%s" tpart f.fname own
+    | Constructor (n, _) ->
+        let tpart = instance n (args (List.map fst f.owner_params)) in
+        if f.fname = "new" then sprintf "vex_new_%s%s" tpart own else sprintf "vex_s_%s_%s%s" tpart f.fname own
+    | Free -> assert false
+  in
+  (* The C name of a function for this call: its own, or that of the instance it needs. *)
+  let call_subst (f : func) (call : expr) =
+    match func_type_params unions f with
+    | [] -> []
+    | ps ->
+        let s = List.assq call !call_targs in
+        List.map (fun p -> (p, sub (List.assoc p s))) ps
+  in
+  let callee (f : func) plain (call : expr) =
+    match call_subst f call with
+    | [] -> plain
+    | s ->
+        let name = instance_name f s in
+        if not (Hashtbl.mem requested name) then begin
+          Hashtbl.add requested name ();
+          Queue.push (f, s, name) pending_instances
+        end;
+        name
+  in
+  (* The parameters of a function as this call sees them: List<T> is List<Book>. *)
+  let params_for (f : func) param_tys (call : expr) =
+    let s = call_subst f call in
+    List.map2 (fun (pn, _, _) t -> (pn, subst s t)) f.params param_tys
+  in
+  (* The function of a generic value's type, for its instance: to_string, called by ${}. *)
+  let method_for rt m =
+    let n = Option.get (declared unions rt) in
+    let f, _, _ = Hashtbl.find c.methods_tbl (n, m) in
+    match (f.owner, rt) with
+    | Receiver (_, _, rty), (T_user (_, args) | T_enum (_, args)) when args <> [] && f.tparams = [] ->
+        let s = List.combine (List.map (fun (a : type_expr) -> a.tname) rty.targs) args in
+        let name = instance_name f s in
+        if not (Hashtbl.mem requested name) then begin
+          Hashtbl.add requested name ();
+          Queue.push (f, s, name) pending_instances
+        end;
+        name
+    | _ -> sprintf "vex_m_%s_%s" n m
+  in
   (* A field of a value: directly in a struct, or behind a declared error's payload. *)
   let field_c base t f =
     match t with
@@ -4626,6 +5035,7 @@ let generate (prog : program) (c : checked) : string =
   let made = Hashtbl.create 8 in
   (* An expression comparing two C values of type t. *)
   let rec eq t a b =
+    let t = sub t in
     match t with
     | T_integer | T_float -> sprintf "(%s == %s)" a b
     | T_decimal -> sprintf "(vex_decimal_compare(%s, %s) == 0)" a b
@@ -4634,6 +5044,7 @@ let generate (prog : program) (c : checked) : string =
     | t -> sprintf "%s(%s, %s)" (helper "eq" t) a b
   (* An expression giving a C value of type t as Vex would write it. *)
   and show t x =
+    let t = sub t in
     match t with
     | T_integer -> sprintf "vex_integer_to_text(%s)" x
     | T_float -> sprintf "vex_float_to_text(%s)" x
@@ -4644,6 +5055,7 @@ let generate (prog : program) (c : checked) : string =
     | T_nothing -> "\"Nothing\""
     | t -> sprintf "%s(%s)" (helper "show" t) x
   and helper kind t =
+    let t = sub t in
     let name = sprintf "vex_%s_%s" kind (mangle t) in
     if not (Hashtbl.mem made name) then begin
       Hashtbl.add made name ();
@@ -4666,40 +5078,40 @@ let generate (prog : program) (c : checked) : string =
       in
       let body =
         match (kind, t) with
-        | "eq", T_enum n ->
+        | "eq", T_enum (n, args) ->
             let cases =
               List.map
                 (fun v ->
-                  let fs = values (Hashtbl.find unions.variant_fields (n, v)) "" in
+                  let fs = values (variant_fields_of unions n v args) "" in
                   let tag = variant_tag unions n v in
                   match fs with
                   | [] -> sprintf "  case %d: return 1;\n" tag
                   | _ ->
-                      sprintf "  case %d: { vex_V_%s_%s *x = a.values, *y = b.values; return %s; }\n" tag n v
+                      sprintf "  case %d: { %s *x = a.values, *y = b.values; return %s; }\n" tag (c_type (T_variant (n, v, args)))
                         (String.concat " && " (List.map (fun (f, ft, _) -> eq ft ("x->f_" ^ f) ("y->f_" ^ f)) fs)))
                 (variants_of unions n)
             in
             sprintf "  if (a.tag != b.tag) return 0;\n  switch (a.tag) {\n%s  }\n  return 1;\n" (String.concat "" cases)
-        | "show", T_enum n ->
+        | "show", T_enum (n, args) ->
             let cases =
               List.map
                 (fun v ->
-                  let fs = values (Hashtbl.find unions.variant_fields (n, v)) "x" in
+                  let fs = values (variant_fields_of unions n v args) "x" in
                   let tag = variant_tag unions n v in
                   match fs with
                   | [] -> sprintf "  case %d: return %s;\n" tag (c_string (n ^ "." ^ v))
                   | _ ->
-                      sprintf "  case %d: { vex_V_%s_%s *x = a.values; return %s; }\n" tag n v
+                      sprintf "  case %d: { %s *x = a.values; return %s; }\n" tag (c_type (T_variant (n, v, args)))
                         (concat ((c_string (n ^ "." ^ v ^ "(") :: named fs (fun x -> x)) @ [ "\")\"" ])))
                 (variants_of unions n)
             in
             sprintf "  switch (a.tag) {\n%s  }\n  return \"\";\n" (String.concat "" cases)
-        | "eq", T_user n ->
-            let fs = Hashtbl.find unions.fields_of n in
+        | "eq", T_user (n, args) ->
+            let fs = fields_of_t unions n args in
             sprintf "  (void)a; (void)b;\n  return %s;\n"
               (String.concat " && " ("1" :: List.map (fun (f, ft) -> eq ft ("a.f_" ^ f) ("b.f_" ^ f)) fs))
-        | "show", T_user n ->
-            let fs = List.map (fun (f, ft) -> (f, ft, "a.f_" ^ f)) (Hashtbl.find unions.fields_of n) in
+        | "show", T_user (n, args) ->
+            let fs = List.map (fun (f, ft) -> (f, ft, "a.f_" ^ f)) (fields_of_t unions n args) in
             sprintf "  (void)a;\n  return %s;\n" (concat ((c_string (n ^ " { ") :: named fs (fun x -> x)) @ [ "\" }\"" ]))
         | "eq", T_list i ->
             sprintf
@@ -4770,8 +5182,7 @@ let generate (prog : program) (c : checked) : string =
               | Some T_decimal -> sprintf "vex_Decimal_to_string(%s)" value
               | Some T_boolean -> sprintf "vex_Boolean_to_string(%s)" value
               | Some (T_contract c) -> sprintf "vex_c_%s_to_string(%s)" c value
-              | Some t when declared unions t <> None ->
-                  sprintf "vex_m_%s_to_string(%s)" (Option.get (declared unions t)) value
+              | Some t when declared unions (sub t) <> None -> sprintf "%s(%s)" (method_for (sub t) "to_string") value
               | _ -> value)
         in
         match parts with
@@ -4789,12 +5200,12 @@ let generate (prog : program) (c : checked) : string =
     | Var name -> "v_" ^ name
     | Box (inner, cn) ->
         let t = ty_of inner in
-        let n = match t with T_user n | T_error n | T_enum n -> n | _ -> assert false in
+        let n = match t with T_user (n, _) | T_error n | T_enum (n, _) -> n | _ -> assert false in
         let b = fresh () in
         sprintf "({ %s *%s = vex_alloc(sizeof *%s); *%s = %s; (vex_C_%s){ %d, %s }; })" (c_type t) b b b (gen ret inner) cn
           (type_id n) b
     | Field (inner, f) -> field_c (gen ret inner) (ty_of inner) f
-    | Construct (name, args) -> gen_record ret name args
+    | Construct (name, args) -> gen_record ret e name args
     | Call ("Test", args) ->
         let value n = (List.find (fun a -> a.arg_name = n) args).value in
         let name = fresh () in
@@ -4824,17 +5235,22 @@ let generate (prog : program) (c : checked) : string =
         match Hashtbl.find_opt c.ctors name with
         | Some (f, param_tys, cret) ->
             let call =
-              gen_call ret ("vex_new_" ^ name) [] (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys) args
+              gen_call ret (callee f ("vex_new_" ^ name) e) [] (params_for f param_tys e) args
             in
             (* Proved valid at compile time: take the value out of the Result. *)
             if is_result cret && not (is_result (ty_of e)) then sprintf "(%s).value" call else call
-        | None -> gen_record ret name args)
+        | None -> gen_record ret e name args)
     (* A function parameter: called with the values it was created among. *)
     | Call (name, args) ->
         gen_call ret (sprintf "v_%s.fn" name) [ ("", sprintf "v_%s.env" name) ] (Hashtbl.find parameter_calls e.pos) args
     | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
         let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
-        gen_call ret (sprintf "vex_s_%s_%s" n m) [] (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys) args
+        gen_call ret (callee f (sprintf "vex_s_%s_%s" n m) e) [] (params_for f param_tys e) args
+    | Static_of (_, m, args) when is_upper m.[0] -> gen_variant ret e m (Option.value ~default:[] args)
+    | Static_of (_, m, args) ->
+        let n = match e.desc with Static_of (te, _, _) -> te.tname | _ -> assert false in
+        let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
+        gen_call ret (callee f "" e) [] (params_for f param_tys e) (Option.get args)
     | Static ("Output", "log", [ a ]) -> sprintf "vex_output_log(%s)" (gen ret a.value)
     | Static ("Random", (("integer" | "decimal") as m), args) ->
         (* The arguments in written order, then passed as minimum, maximum (and scale). *)
@@ -4888,15 +5304,7 @@ let generate (prog : program) (c : checked) : string =
           | _ -> "vex_assert_" ^ m
         in
         sprintf "({ %s%s(%s); })" (String.concat "" decls) fn (String.concat ", " passed)
-    | Static (n, v, args) when Hashtbl.mem unions.enums n ->
-        (* The values, in written order, then stored behind the variant's pointer. *)
-        let temps = List.map (fun a -> (a.arg_name, fresh (), a.value)) args in
-        let decls = List.map (fun (_, tmp, x) -> sprintf "%s %s = %s; " (c_type (ty_of x)) tmp (gen ret x)) temps in
-        let b = fresh () in
-        sprintf "({ %svex_V_%s_%s *%s = vex_alloc(sizeof *%s); *%s = (vex_V_%s_%s){ %s }; (vex_E_%s){ %d, %s }; })"
-          (String.concat "" decls) n v b b b n v
-          (String.concat ", " (List.map (fun (f, tmp, _) -> sprintf ".f_%s = %s" f tmp) temps))
-          n (variant_tag unions n v) b
+    | Static (n, v, args) when Hashtbl.mem unions.enums n -> gen_variant ret e v args
     | Static _ -> assert false
     | Method (receiver, "equals", [ a ]) when (match ty_of receiver with T_enum _ | T_user _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
         let t = ty_of receiver and x = fresh () and y = fresh () in
@@ -4922,14 +5330,18 @@ let generate (prog : program) (c : checked) : string =
     (* A field holding a function: called with the values it was created among. *)
     | Method (receiver, m, args)
       when (match ty_of receiver with
-            | (T_user n | T_error n) when not (Hashtbl.mem c.methods_tbl (n, m)) -> (
+            | (T_user (n, _) | T_error n) when not (Hashtbl.mem c.methods_tbl (n, m)) -> (
                 match List.assoc_opt m (Option.value ~default:[] (Hashtbl.find_opt unions.fields_of n)) with
                 | Some (T_func _) -> true
                 | _ -> false)
             | _ -> false) ->
         let rt = ty_of receiver in
-        let n = match rt with T_user n | T_error n -> n | _ -> assert false in
-        let ft = List.assoc m (Hashtbl.find unions.fields_of n) in
+        let ft =
+          match rt with
+          | T_user (n, args) -> List.assoc m (fields_of_t unions n args)
+          | T_error n -> List.assoc m (Hashtbl.find unions.fields_of n)
+          | _ -> assert false
+        in
         let params = match ft with T_func (_, params, _) -> params | _ -> assert false in
         let r = fresh () and f = fresh () in
         let first =
@@ -4951,13 +5363,12 @@ let generate (prog : program) (c : checked) : string =
              gen_call ret (sprintf "vex_c_%s_%s" n m) [ first ] params args
          | Some n ->
              let f, param_tys, _ = Hashtbl.find c.methods_tbl (n, m) in
-             gen_call ret (sprintf "vex_m_%s_%s" n m) [ first ]
-               (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys) args
+             gen_call ret (callee f (sprintf "vex_m_%s_%s" n m) e) [ first ] (params_for f param_tys e) args
          | None ->
              let _, _, params, _ = List.find (fun (r, name, _, _) -> r = rt && name = m) methods in
              gen_call ret (sprintf "vex_%s_%s" (mangle rt) m) [ first ] params args)
     | Variant ("Boolean", v, _) -> if v = "True" then "1" else "0"
-    | Variant (n, v, None) when Hashtbl.mem unions.enums n -> sprintf "((vex_E_%s){ %d, 0 })" n (variant_tag unions n v)
+    | Variant (n, v, None) when Hashtbl.mem unions.enums n -> sprintf "((%s){ %d, 0 })" (c_type (ty_of e)) (variant_tag unions n v)
     | Variant ("Maybe", "Some", Some p) ->
         let t = match ty_of e with T_maybe t -> t | _ -> assert false in
         let b = fresh () in
@@ -4998,7 +5409,7 @@ let generate (prog : program) (c : checked) : string =
             (c_type rt) r s (branch "True") (branch "False") r
         end
         else if (match st with T_enum _ -> true | _ -> false) then begin
-          let n = match st with T_enum n -> n | _ -> assert false in
+          let n = match st with T_enum (n, _) -> n | _ -> assert false in
           let s = fresh () and r = fresh () in
           let count = List.length arms in
           let branches =
@@ -5007,7 +5418,9 @@ let generate (prog : program) (c : checked) : string =
                 let v = match a.pattern with P_variant (_, v) -> v | P_type _ -> assert false in
                 let bind =
                   match a.binding with
-                  | Some (b, _) -> sprintf "vex_V_%s_%s v_%s = *(vex_V_%s_%s *)%s.values; (void)v_%s; " n v b n v s b
+                  | Some (b, _) ->
+                      let vt = c_type (T_variant (n, v, match st with T_enum (_, a) -> a | _ -> [])) in
+                      sprintf "%s v_%s = *(%s *)%s.values; (void)v_%s; " vt b vt s b
                   | None -> ""
                 in
                 let body = sprintf "{ %s%s }" bind (gen_arm ret r a.body) in
@@ -5284,8 +5697,32 @@ let generate (prog : program) (c : checked) : string =
       (String.concat "" decls) cname
       (String.concat ", " (List.map snd first @ passed))
   (* A value built from its fields. A declared error's fields go behind its payload. *)
-  and gen_record ret name args =
-    let fields = Hashtbl.find unions.fields_of name in
+  (* A variant with its values, in written order, then stored behind its pointer; its
+     type, and so its C struct, comes from the expression. *)
+  and gen_variant ret e v args =
+    let et = ty_of e in
+    let n, targs = match et with T_enum (n, a) -> (n, a) | _ -> assert false in
+    let tag = variant_tag unions n v in
+    if args = [] then sprintf "((%s){ %d, 0 })" (c_type et) tag
+    else begin
+      let vt = c_type (T_variant (n, v, targs)) in
+      let temps = List.map (fun a -> (a.arg_name, fresh (), a.value)) args in
+      let decls = List.map (fun (_, tmp, x) -> sprintf "%s %s = %s; " (c_type (ty_of x)) tmp (gen ret x)) temps in
+      let b = fresh () in
+      sprintf "({ %s%s *%s = vex_alloc(sizeof *%s); *%s = (%s){ %s }; (%s){ %d, %s }; })"
+        (String.concat "" decls) vt b b b vt
+        (String.concat ", " (List.map (fun (f, tmp, _) -> sprintf ".f_%s = %s" f tmp) temps))
+        (c_type et) tag b
+    end
+  and gen_record ret e name args =
+    (* A value goes where a wider type is expected, like an error into a union: its own
+       type comes from its name, and its type arguments from the expression. *)
+    let rt =
+      match ty_of e with
+      | T_user (n, _) as t when n = name -> t
+      | _ -> resolve unions { tname = name; targs = []; tpos = no_pos; tfunc = None }
+    in
+    let fields = match rt with T_user (n, a) -> fields_of_t unions n a | _ -> Hashtbl.find unions.fields_of name in
     let temps = List.map (fun a -> (a.arg_name, fresh (), a.value)) args in
     let decls =
       List.map (fun (n, tmp, v) -> sprintf "%s %s = %s; " (c_type (List.assoc n fields)) tmp (gen ret v)) temps
@@ -5295,13 +5732,13 @@ let generate (prog : program) (c : checked) : string =
       | [] -> "0"
       | _ -> String.concat ", " (List.map (fun (n, tmp, _) -> sprintf ".f_%s = %s" n tmp) temps)
     in
-    match resolve unions { tname = name; targs = []; tpos = no_pos; tfunc = None } with
+    match rt with
     | T_error _ ->
         let p = fresh () in
         sprintf
           "({ %svex_P_%s *%s = malloc(sizeof *%s); if (!%s) vex_out_of_memory(); *%s = (vex_P_%s){ %s }; (VexError){ VEX_KIND_%s, 0, %s }; })"
           (String.concat "" decls) name p p p p name init name p
-    | _ -> sprintf "({ %s(vex_T_%s){ %s }; })" (String.concat "" decls) name init
+    | _ -> sprintf "({ %s(%s){ %s }; })" (String.concat "" decls) (c_type rt) init
   (* An error is matched on its kind; the checker guarantees the arms cover every kind,
      so the last arm needs no test. *)
   and gen_error_match ret scrutinee arms st rt =
@@ -5344,7 +5781,7 @@ let generate (prog : program) (c : checked) : string =
   and gen_stmts ret stmts =
     String.concat "" (List.map (fun st -> "  " ^ gen_stmt ret "" st ^ "\n") stmts)
   in
-  let signature f =
+  let signature ?cname_override f =
     let (_, param_tys, ret), cname, receiver =
       match f.owner with
       | Free -> assert false
@@ -5358,6 +5795,8 @@ let generate (prog : program) (c : checked) : string =
       | Constructor (n, _) when f.fname <> "new" -> (Hashtbl.find c.statics (n, f.fname), sprintf "vex_s_%s_%s" n f.fname, [])
       | Constructor (n, _) -> (Hashtbl.find c.ctors n, "vex_new_" ^ n, [])
     in
+    let cname = Option.value ~default:cname cname_override in
+    let ret = sub ret in
     need ret;
     List.iter need param_tys;
     let params =
@@ -5368,9 +5807,11 @@ let generate (prog : program) (c : checked) : string =
   in
   List.iter
     (fun f ->
-      let ret, sig_ = signature f in
-      bprintf prototypes "%s;\n" sig_;
-      bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ret f.body))
+      if func_type_params unions f = [] then begin
+        let ret, sig_ = signature f in
+        bprintf prototypes "%s;\n" sig_;
+        bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ret f.body)
+      end)
     prog.funcs;
   (* A contract's functions run the function of the type the value really is. *)
   List.iter
@@ -5399,6 +5840,15 @@ let generate (prog : program) (c : checked) : string =
         (Hashtbl.find unions.sigs_of n))
     prog.contracts;
   let main_body = gen_stmts T_exit_code prog.main in
+  (* Each instance of generic code asked for so far, and those they ask for in turn. *)
+  while not (Queue.is_empty pending_instances) do
+    let f, s, name = Queue.pop pending_instances in
+    cur := s;
+    let ret, sig_ = signature ~cname_override:name f in
+    bprintf prototypes "%s;\n" sig_;
+    bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ret f.body);
+    cur := []
+  done;
   (* message() of any error: a built-in text, an assertion's own, or the type's message(). *)
   let declared_errors = List.filter is_error_decl prog.types in
   bprintf bodies "\nstatic const char *vex_error_message(VexError e) {\n  switch (e.kind) {\n";
@@ -6142,6 +6592,9 @@ let names_used (p : program) : (string * pos) list =
     | Variant (enum, _, Some i) ->
         add enum e.pos;
         expr i
+    | Static_of (t, _, args) ->
+        texpr t;
+        List.iter arg (Option.value ~default:[] args)
     | Call (n, args) | Construct (n, args) | Static (n, _, args) ->
         add n e.pos;
         List.iter

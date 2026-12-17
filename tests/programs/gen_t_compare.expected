@@ -1,0 +1,4 @@
+gen_t_compare.vex:10:10
+Page<T> cannot be compared: T stands for any type, and some types cannot be compared.
+Constraints on type parameters, to say what T must allow, come later.
+(does not compile)

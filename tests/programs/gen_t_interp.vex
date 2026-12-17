@@ -1,0 +1,12 @@
+platform console
+from vex import String
+
+type Box<T> {
+  value: T
+}
+
+function (box: Box<T>) text(): String {
+  variable value: T = box.value
+  return "${value}"
+}
+return 0

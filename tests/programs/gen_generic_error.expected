@@ -1,0 +1,3 @@
+gen_generic_error.vex:4:6
+An error cannot be generic: declare Oops without type parameters.
+(does not compile)

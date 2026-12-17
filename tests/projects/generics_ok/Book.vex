@@ -1,0 +1,7 @@
+module app
+
+from vex import String
+
+type Book {
+  title: String
+}

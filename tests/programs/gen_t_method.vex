@@ -1,0 +1,12 @@
+platform console
+from vex import List
+from vex import String
+
+type Page<T> {
+  items: List<T>
+}
+
+function (page: Page<T>) text(item: T): String {
+  return item.to_string()
+}
+return 0

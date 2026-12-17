@@ -1,0 +1,13 @@
+platform console
+from vex import Integer
+from vex import List
+
+type Page<T> {
+  items: List<T>
+}
+
+function Page<T>.empty(): Page<T> {
+  return Page { items = [] }
+}
+variable n: Integer = Page.empty().items.length()
+return 0

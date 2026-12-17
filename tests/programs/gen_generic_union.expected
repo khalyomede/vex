@@ -1,0 +1,3 @@
+gen_generic_union.vex:8:7
+A union joins existing error types, so it takes no type parameters.
+(does not compile)

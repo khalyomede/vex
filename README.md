@@ -224,6 +224,7 @@ cp -r editors/vscode ~/.vscode/extensions/vex
 - [Enumerables](#enumerables)
 - [Unions](#unions)
 - [Contracts](#contracts)
+- [Generics](#generics)
 - [Error handling](#error-handling)
 - [Modules and imports](#modules-and-imports)
 - [Testing](#testing)
@@ -1114,6 +1115,105 @@ function (error: PaymentRefusedError) describe(): String {
   return "a refused payment"
 }
 ```
+
+[Back to Documentation](#documentation)
+
+### Generics
+
+A type can leave some of its types open, as type parameters written after its name, like `T` in `Page<T>`. Each use names them: a `Page<Book>` holds books, a `Page<String>` holds texts. Lists, maps and `Maybe` work this way already.
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import String
+
+type Page<T> {
+  items: List<T>
+  number: Integer
+}
+
+type Book {
+  title: String
+}
+
+variable books: Page<Book> = Page(items = [Book(title = "Dune")], number = 1)
+variable words: Page<String> = Page(items = ["hello", "world"], number = 2)
+```
+
+A type parameter is any capitalized name that is not already a type: `T`, `Item`, `Key`. A type can have several, separated by commas, like `Pair<A, B>`.
+
+The functions of a generic type name its type parameters again: on the receiver, like `(page: Page<T>)`, and after the type's name for the functions of the type itself, like `function Page<T>.empty()`. They are written once and work for every `Page`.
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import String
+
+type Page<T> {
+  items: List<T>
+  number: Integer
+}
+
+function Page<T>.empty(): Page<T> {
+  return Page { items = [], number = 1 }
+}
+
+function (page: Page<T>) first(): Maybe<T> {
+  return page.items.first()
+}
+
+variable titles: Page<String> = Page.empty()
+variable first: String = titles.first().value_or(default = "none")
+```
+
+The compiler works out what each type parameter stands for, from the arguments, or from where the value goes: in `variable titles: Page<String> = Page.empty()`, `T` is `String`. When nothing tells it, write the types after the name: `Page<String>.empty()`. Nothing is guessed: if `T` cannot be worked out, the program does not compile and the message says where to write it.
+
+A function can also have its own type parameters, after its name. Here `map` turns a `Page<T>` into a `Page<U>`, and `U` comes from the function given:
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import String
+
+type Page<T> {
+  items: List<T>
+  number: Integer
+}
+
+function (page: Page<T>) map<U>(change: function (item: T): U): Page<U> {
+  return Page {
+    items = page.items.map(with = function (item: T): U { return change(item = item) }),
+    number = page.number
+  }
+}
+
+variable words: Page<String> = Page(items = ["a", "bb"], number = 1)
+variable lengths: Page<Integer> = words.map(change = function (item: String): Integer { return item.length() })
+```
+
+[Enumerables](#enumerables) can be generic too. A variant that holds no value, like `Tree.Leaf`, takes its type from where it goes, or from the types written after the name: `Tree<Integer>.Leaf`.
+
+```typescript
+from vex import Boolean
+from vex import String
+
+enumerable Tree<T> {
+  Leaf
+  Node(value: T, left: Tree<T>, right: Tree<T>)
+}
+
+function (tree: Tree<T>) is_leaf(): Boolean {
+  return match tree {
+    Tree.Leaf -> Boolean.True
+    Tree.Node -> Boolean.False
+  }
+}
+
+variable tree: Tree<String> = Tree.Node(value = "root", left = Tree.Leaf, right = Tree.Leaf)
+```
+
+Inside generic code, a `T` can be stored, passed and given back, but it has no functions, cannot go inside `${...}` and cannot be compared, since it stands for any type. Saying what a type parameter must allow, like being comparable or implementing a contract, comes later, with constraints. Until then, a generic type cannot implement a contract, and an error cannot be generic.
 
 [Back to Documentation](#documentation)
 
@@ -4185,11 +4285,12 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **`Set<T>`**: values without duplicates, like `Set<String>.empty().with(value = "new")`, with `union`, `intersection` and `difference`.
   - **No hidden rule for repeats**: `list.unique()` drops them on purpose; `to_set()` and `to_map()` give a Result that fails on a repeat (`DuplicateValueError`, `DuplicateKeyError`), and the compiler refuses a key given twice in `["apple": 1.20]`.
   - **Function parameters**: `retry(action: function (attempt: Integer): Result<...>)`, on the functions of a type and in contracts.
+  - **Your own generic types**, like `type Page<T> { items: List<T> }` and `enumerable Tree<T> { ... }`, with their functions, functions with their own type parameters, like `map<U>(...)`, and type parameters worked out by the compiler from the arguments or from where the value goes.
   - **`Random`**: secure random values by default, from the system's source: `Random.integer(minimum =, maximum =)`, `Random.decimal(minimum =, maximum =, scale =)`, `Random.boolean()`, `Random.pick(list =)`, `Random.shuffle(list =)`. A range with no value is an `EmptyRangeError`, never swapped or rounded.
 - **0.3**
   - **Files, network and console input**, as built-ins the capability analysis finds and tests can fake: `File.read(path =)`, `File.write(path =, content =)`, `Http.get(url =)`, `Http.post(url =, body =)`, `Tcp.connect(host =, port =)`, `Smtp.send(server =, message =)`, `Input.read_line()`.
   - **JSON**: `response.json<Book>()`.
-  - **Your own generic types**, like a `Page<T>`.
+  - **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - **`Bytes`**: raw data, for files and HTTP bodies.
   - **`Random.bytes(length =)`**, with `Bytes`, and fakes for `Random` in tests, to fix the values.
 - **0.4**

@@ -1,0 +1,12 @@
+platform console
+from vex import List
+from vex import Boolean
+
+type Page<T> {
+  items: List<T>
+}
+
+function (page: Page<T>) same(other: Page<T>): Boolean {
+  return page.equals(value = other)
+}
+return 0
