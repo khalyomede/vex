@@ -1,0 +1,10 @@
+platform console
+
+from vex import EmptyRangeError
+from vex import Integer
+from vex import Random
+from vex import Result
+
+variable dice: Result<Integer, EmptyRangeError> = Random.integer(minimum = 1, maximum = 6.5)
+
+return 0

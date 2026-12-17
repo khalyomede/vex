@@ -1,0 +1,3 @@
+random_boolean_argument.vex:6:42
+"Random.boolean" takes no arguments.
+(does not compile)

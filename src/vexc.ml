@@ -51,9 +51,12 @@
    each once, in order, with has, with, without, union, intersection, difference and values.
    A repeat is never dropped silently: to_set() and to_map() give a Result, and
    list.unique() drops repeats on purpose.
+   Random, from the system's secure source: integer and decimal (with scale =; a Result,
+   EmptyRangeError for a range with no value), boolean, pick (Maybe) and shuffle.
    Built-in errors: OverflowError, DivisionByZeroError, DivisionError (both),
-   AssertionError, ConversionError, DuplicateValueError, DuplicateKeyError, and OutputError: a built-in union of DiskFullError,
-   BrokenPipeError and the other output errors.
+   AssertionError, ConversionError, DuplicateValueError, DuplicateKeyError, EmptyRangeError,
+   RandomDecimalError (EmptyRangeError or OverflowError), and OutputError: a built-in
+   union of DiskFullError, BrokenPipeError and the other output errors.
    Projects: the program (platform console, module app) imports its other files with
    "from app import Name"; each of them starts with "module app" and declares one thing,
    named like the file. A folder is a part of the module: geography/Longitude.vex says
@@ -1110,7 +1113,7 @@ let output_errors =
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
-  :: "DuplicateValueError" :: "DuplicateKeyError" :: List.map fst output_errors
+  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: List.map fst output_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
 let builtin_messages =
@@ -1120,6 +1123,7 @@ let builtin_messages =
     ("AssertionError", "An assertion failed.");
     ("DuplicateValueError", "A value is there more than once. To keep each value once, use unique() first.");
     ("DuplicateKeyError", "Two entries have the same key.");
+    ("EmptyRangeError", "The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them.");
     ("ConversionError", "The value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
@@ -1141,14 +1145,15 @@ let builtin_messages =
 
 (* Built-in unions, available everywhere like the built-in errors. *)
 let builtin_unions =
-  [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]) ]
+  [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
+    ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]) ]
 
 let builtin_types =
   [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Random"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -2575,6 +2580,27 @@ and infer_desc ctx env e : ty =
       T_async (T_result (T_nothing, T_union "OutputError"))
   | Static ("Output", m, _) ->
       fail e.pos (sprintf "Output has no function \"%s\". Available: Output.log(message = <String>)." m)
+  (* Random: the system's secure source. Each call gives a new value, so none is known
+     while compiling. *)
+  | Static ("Random", "integer", args) ->
+      check_args ctx env e.pos "Random.integer" [ ("minimum", T_integer); ("maximum", T_integer) ] args;
+      T_result (T_integer, T_error "EmptyRangeError")
+  | Static ("Random", "decimal", args) ->
+      check_args ctx env e.pos "Random.decimal" [ ("minimum", T_decimal); ("maximum", T_decimal); ("scale", T_integer) ] args;
+      T_result (T_decimal, T_union "RandomDecimalError")
+  | Static ("Random", "boolean", args) ->
+      check_args ctx env e.pos "Random.boolean" [] args;
+      T_boolean
+  | Static ("Random", (("pick" | "shuffle") as m), args) -> (
+      let l = named_args e.pos ("Random." ^ m) [ "list" ] args "list" in
+      match infer ctx env l with
+      | T_list t -> if m = "pick" then T_maybe t else T_list t
+      | t -> fail l.pos (sprintf "Random.%s takes a List, but this is %s." m (with_article (show_ty t))))
+  | Static ("Random", m, _) ->
+      fail e.pos
+        (sprintf
+           "Random has no function \"%s\". Available: Random.integer(minimum =, maximum =), Random.decimal(minimum =, maximum =, scale =),\n\
+            Random.boolean(), Random.pick(list =), Random.shuffle(list =)." m)
   | Static ("Test", "run", args) ->
       check ctx env ((named_args e.pos "Test.run" [ "tests" ] args) "tests") (T_list T_test);
       (* It prints each test, then gives the exit code: 0 when every test passed. *)
@@ -4810,6 +4836,32 @@ let generate (prog : program) (c : checked) : string =
         let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
         gen_call ret (sprintf "vex_s_%s_%s" n m) [] (List.map2 (fun (pn, _, _) t -> (pn, t)) f.params param_tys) args
     | Static ("Output", "log", [ a ]) -> sprintf "vex_output_log(%s)" (gen ret a.value)
+    | Static ("Random", (("integer" | "decimal") as m), args) ->
+        (* The arguments in written order, then passed as minimum, maximum (and scale). *)
+        let temps = List.map (fun a -> (a.arg_name, fresh (), a.value)) args in
+        let decls = List.map (fun (_, tmp, v) -> sprintf "%s %s = %s; " (c_type (ty_of v)) tmp (gen ret v)) temps in
+        let tmp n = let _, t, _ = List.find (fun (x, _, _) -> x = n) temps in t in
+        let passed = List.map tmp (if m = "decimal" then [ "minimum"; "maximum"; "scale" ] else [ "minimum"; "maximum" ]) in
+        sprintf "({ %svex_random_%s(%s); })" (String.concat "" decls) m (String.concat ", " passed)
+    | Static ("Random", "boolean", []) -> "((int)(vex_random_u64() & 1))"
+    | Static ("Random", "pick", [ a ]) ->
+        let lt = ty_of a.value in
+        let it = match lt with T_list t -> c_type t | _ -> assert false in
+        let l = fresh () and r = fresh () in
+        sprintf "({ %s %s = %s; %s %s = { 0 }; if (%s.length) %s.value = &((%s *)%s.items)[vex_random_below((uint64_t)%s.length)]; %s; })"
+          (c_type lt) l (gen ret a.value) (c_type (ty_of e)) r l r it l l r
+    | Static ("Random", "shuffle", [ a ]) ->
+        (* Fisher-Yates on a copy: every order is as likely. *)
+        let lt = ty_of a.value in
+        let it = match lt with T_list t -> c_type t | _ -> assert false in
+        let l = fresh () and b = fresh () and i = fresh () and j = fresh () and x = fresh () in
+        sprintf
+          "({ %s %s = %s; %s *%s = vex_alloc(%s.length * sizeof(%s)); if (%s.length) memcpy(%s, %s.items, %s.length * sizeof(%s)); \
+           for (int64_t %s = %s.length - 1; %s > 0; %s--) { int64_t %s = (int64_t)vex_random_below((uint64_t)%s + 1); %s %s = %s[%s]; %s[%s] = %s[%s]; %s[%s] = %s; } \
+           (%s){ %s.length, %s }; })"
+          (c_type lt) l (gen ret a.value) it b l it l b l l it
+          i l i i j i it x b i b i b j b j x
+          (c_type lt) l b
     | Static ("Symbol", "from_codes", [ a ]) -> sprintf "vex_Symbol_from_codes(%s)" (gen ret a.value)
     | Static ("Test", "run", [ a ]) ->
         let l = fresh () in
@@ -5362,7 +5414,7 @@ let generate (prog : program) (c : checked) : string =
     [
       "#include <errno.h>\n#include <math.h>\n#include <poll.h>\n#include <signal.h>\n#include <stdarg.h>\n";
       "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n";
-      "#include <unistd.h>\n\n";
+      "#include <unistd.h>\n#ifdef __APPLE__\n#include <sys/random.h>\n#endif\n\n";
       String.concat ""
         (List.mapi (fun i n -> sprintf "#define VEX_KIND_%s %d\n" n (i + 1)) all_kinds);
       "typedef struct { int kind; int code; void *payload; } VexError;\n";
@@ -5548,6 +5600,58 @@ static Result_Decimal_Error vex_decimal_error(int kind) {
 }
 static int vex_decimal_rescale(vex_Decimal a, int scale, int64_t *out) {
   return !__builtin_mul_overflow(a.digits, vex_pow10[scale - a.scale], out);
+}
+
+/* Random: bytes from the system's secure source, which has no seed to guess. */
+static void vex_random_fill(void *p, size_t n) {
+  char *b = p;
+  while (n) {
+    size_t k = n > 256 ? 256 : n;
+    if (getentropy(b, k) != 0) {
+      fputs("The system gave no random bytes.\n", stderr);
+      exit(70);
+    }
+    b += k;
+    n -= k;
+  }
+}
+static uint64_t vex_random_u64(void) {
+  uint64_t r;
+  vex_random_fill(&r, sizeof r);
+  return r;
+}
+/* A number from 0 to n - 1, each as likely: the few draws that would favour the small
+   numbers are drawn again. */
+static uint64_t vex_random_below(uint64_t n) {
+  uint64_t least = -n % n, r;
+  do r = vex_random_u64(); while (r < least);
+  return r % n;
+}
+/* From minimum to maximum, both included. The whole range of Integer has 2^64 values. */
+static uint64_t vex_random_between(int64_t minimum, int64_t maximum) {
+  uint64_t span = (uint64_t)maximum - (uint64_t)minimum + 1;
+  return (uint64_t)minimum + (span == 0 ? vex_random_u64() : vex_random_below(span));
+}
+static Result_Integer_Error vex_random_integer(int64_t minimum, int64_t maximum) {
+  if (minimum > maximum) return vex_integer_error(VEX_KIND_EmptyRangeError);
+  return (Result_Integer_Error){ 1, (int64_t)vex_random_between(minimum, maximum), { 0, 0, 0 } };
+}
+/* A value with `scale` digits after the dot, from minimum to maximum, both included:
+   the bounds are never rounded, so the value always lies between them. In 128 bits,
+   the bounds at that scale cannot overflow; only the value can fail to fit a Decimal. */
+static __int128 vex_random_bound(vex_Decimal a, int scale, int up) {
+  if (scale >= a.scale) return (__int128)a.digits * vex_pow10[scale - a.scale];
+  int64_t q = vex_pow10[a.scale - scale], d = a.digits / q, r = a.digits % q;
+  if (r != 0 && up && a.digits > 0) d++;
+  if (r != 0 && !up && a.digits < 0) d--;
+  return d;
+}
+static Result_Decimal_Error vex_random_decimal(vex_Decimal minimum, vex_Decimal maximum, int64_t scale) {
+  if (scale < 0 || scale > 18) return vex_decimal_error(VEX_KIND_OverflowError);
+  __int128 low = vex_random_bound(minimum, (int)scale, 1), high = vex_random_bound(maximum, (int)scale, 0);
+  if (low > high) return vex_decimal_error(VEX_KIND_EmptyRangeError);
+  if (low < INT64_MIN || high > INT64_MAX) return vex_decimal_error(VEX_KIND_OverflowError);
+  return vex_decimal_ok((int64_t)vex_random_between((int64_t)low, (int64_t)high), (int)scale);
 }
 static Result_Decimal_Error vex_Decimal_add(vex_Decimal a, vex_Decimal b) {
   int s = a.scale > b.scale ? a.scale : b.scale;

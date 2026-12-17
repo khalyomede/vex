@@ -1,0 +1,8 @@
+platform console
+
+from vex import Integer
+from vex import Random
+
+variable dice: Integer = Random.integer(minimum = 1, maximum = 6)
+
+return 0

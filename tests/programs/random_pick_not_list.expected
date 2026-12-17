@@ -1,0 +1,3 @@
+random_pick_not_list.vex:7:53
+Random.pick takes a List, but this is a String.
+(does not compile)

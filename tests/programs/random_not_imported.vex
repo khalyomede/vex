@@ -1,0 +1,7 @@
+platform console
+
+from vex import Boolean
+
+variable heads: Boolean = Random.boolean()
+
+return 0

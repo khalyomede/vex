@@ -1,0 +1,4 @@
+random_integer_not_matched.vex:6:26
+Expected Integer, but this is Result<Integer, EmptyRangeError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+(does not compile)

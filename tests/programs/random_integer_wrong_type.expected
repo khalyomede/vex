@@ -1,0 +1,3 @@
+random_integer_wrong_type.vex:8:89
+Expected Integer, but this is Float.
+(does not compile)

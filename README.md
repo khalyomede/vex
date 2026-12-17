@@ -1283,6 +1283,8 @@ variable message: String = match tea.take_from(stock = 2) {
 | `DivisionError` | Either of the two above, from `divide`. |
 | `DuplicateValueError` | A list made into a [Set](#set) holds a value twice: see [unique](#unique-list). |
 | `DuplicateKeyError` | A list of entries made into a [Map](#map) holds a key twice. |
+| `EmptyRangeError` | A [Random](#random) range holds no value: its minimum is above its maximum, or no value with the digits asked lies between them. |
+| `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: `DiskFullError`, `BrokenPipeError`, `PermissionDeniedError`, and other errors of the system. |
@@ -1607,6 +1609,7 @@ The functions of every built-in type.
 - [Set](#set)
 - [Maybe](#maybe)
 - [Result](#result)
+- [Random](#random)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
 
@@ -4025,6 +4028,134 @@ variable same_first: Boolean = today.first().equals(value = yesterday.first())
 
 A Result has no functions: you read it with [match](#conditions), or pass its error on with [try](#error-bubbling-try). See [Errors](#errors-result).
 
+#### Random
+
+Random values come from the system's secure source, the one used for passwords and keys: there is no seed to guess, and every value is as likely as the others. Each call gives a new value, so none is known while compiling.
+
+```typescript
+from vex import Integer
+from vex import Random
+from vex import Result
+
+variable dice: Integer = match Random.integer(minimum = 1, maximum = 6) {
+  Result.Ok(face) -> face
+  Result.Error -> 1
+}
+```
+
+- **A range holds both its ends**: from `1` to `6` gives each face of a die.
+- **A range with no value is an error**, an `EmptyRangeError`: a backwards range is never swapped silently, and the bounds of a Decimal are never rounded. That is why `integer` and `decimal` give a Result.
+- **No `await`**: drawing a value does not wait for the outside world.
+
+- [integer (Random)](#integer-random)
+- [decimal (Random)](#decimal-random)
+- [boolean (Random)](#boolean-random)
+- [pick (Random)](#pick-random)
+- [shuffle (Random)](#shuffle-random)
+
+##### integer (Random)
+
+Gives an Integer from `minimum` to `maximum`, both included. It fails with an `EmptyRangeError` when `minimum` is above `maximum`.
+
+<!-- skip -->
+```typescript
+function Random.integer(minimum: Integer, maximum: Integer): Result<Integer, EmptyRangeError>
+```
+
+```typescript
+from vex import EmptyRangeError
+from vex import Integer
+from vex import Random
+from vex import Result
+
+// 1, 2, 3, 4, 5 or 6
+variable dice: Result<Integer, EmptyRangeError> = Random.integer(minimum = 1, maximum = 6)
+```
+
+[Back to Random](#random)
+
+##### decimal (Random)
+
+Gives a Decimal with `scale` digits after the dot, from 0 to 18, from `minimum` to `maximum`, both included: with `scale = 2`, from `0` to `10` gives cents. The bounds are never rounded, so the value always lies between them: from `0.005` to `0.019` with `scale = 2` can only give `0.01`.
+
+It fails with a `RandomDecimalError`: an `EmptyRangeError` when no value with that many digits lies between the bounds, like from `0.011` to `0.019` with `scale = 2`, or an `OverflowError` when `scale` is not from 0 to 18, or a value that large does not fit a Decimal with that many digits.
+
+<!-- skip -->
+```typescript
+function Random.decimal(minimum: Decimal, maximum: Decimal, scale: Integer): Result<Decimal, RandomDecimalError>
+```
+
+```typescript
+from vex import Decimal
+from vex import Random
+from vex import RandomDecimalError
+from vex import Result
+
+// 0.00, 0.01, ... or 10.00
+variable price: Result<Decimal, RandomDecimalError> = Random.decimal(minimum = Decimal(value = 0), maximum = Decimal(value = 10), scale = 2)
+```
+
+[Back to Random](#random)
+
+##### boolean (Random)
+
+Gives `Boolean.True` or `Boolean.False`, each half of the time.
+
+<!-- skip -->
+```typescript
+function Random.boolean(): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Random
+
+// Boolean.True or Boolean.False
+variable heads: Boolean = Random.boolean()
+```
+
+[Back to Random](#random)
+
+##### pick (Random)
+
+Gives one item of the list, each as likely, or `Maybe.None` when the list is empty, like [first](#first-list).
+
+<!-- skip -->
+```typescript
+function Random.pick(list: List<T>): Maybe<T>
+```
+
+```typescript
+from vex import Maybe
+from vex import Random
+from vex import String
+
+// Maybe.Some("Ada"), Maybe.Some("Grace") or Maybe.Some("Linus")
+variable winner: Maybe<String> = Random.pick(list = ["Ada", "Grace", "Linus"])
+```
+
+[Back to Random](#random)
+
+##### shuffle (Random)
+
+Gives the same items in a random order, every order as likely.
+
+<!-- skip -->
+```typescript
+function Random.shuffle(list: List<T>): List<T>
+```
+
+```typescript
+from vex import List
+from vex import Random
+from vex import String
+
+// ["Grace", "Linus", "Ada"], or any other order
+variable order: List<String> = Random.shuffle(list = ["Ada", "Grace", "Linus"])
+```
+
+[Back to Random](#random)
+
 [Back to API](#api)
 
 [Back to Documentation](#documentation)
@@ -4054,12 +4185,13 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **`Set<T>`**: values without duplicates, like `Set<String>.empty().with(value = "new")`, with `union`, `intersection` and `difference`.
   - **No hidden rule for repeats**: `list.unique()` drops them on purpose; `to_set()` and `to_map()` give a Result that fails on a repeat (`DuplicateValueError`, `DuplicateKeyError`), and the compiler refuses a key given twice in `["apple": 1.20]`.
   - **Function parameters**: `retry(action: function (attempt: Integer): Result<...>)`, on the functions of a type and in contracts.
+  - **`Random`**: secure random values by default, from the system's source: `Random.integer(minimum =, maximum =)`, `Random.decimal(minimum =, maximum =, scale =)`, `Random.boolean()`, `Random.pick(list =)`, `Random.shuffle(list =)`. A range with no value is an `EmptyRangeError`, never swapped or rounded.
 - **0.3**
   - **Files, network and console input**, as built-ins the capability analysis finds and tests can fake: `File.read(path =)`, `File.write(path =, content =)`, `Http.get(url =)`, `Http.post(url =, body =)`, `Tcp.connect(host =, port =)`, `Smtp.send(server =, message =)`, `Input.read_line()`.
   - **JSON**: `response.json<Book>()`.
   - **Your own generic types**, like a `Page<T>`.
   - **`Bytes`**: raw data, for files and HTTP bodies.
-  - **`Random`**: secure random numbers by default, a built-in that tests can fake to fix them: `Random.integer(minimum =, maximum =)`, `Random.pick(list =)`, `Random.bytes(length =)`.
+  - **`Random.bytes(length =)`**, with `Bytes`, and fakes for `Random` in tests, to fix the values.
 - **0.4**
   - **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.

@@ -1,0 +1,8 @@
+platform console
+
+from vex import Float
+from vex import Random
+
+variable ratio: Float = Random.float()
+
+return 0

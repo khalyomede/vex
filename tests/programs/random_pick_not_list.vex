@@ -1,0 +1,9 @@
+platform console
+
+from vex import Maybe
+from vex import Random
+from vex import String
+
+variable letter: Maybe<String> = Random.pick(list = "abc")
+
+return 0

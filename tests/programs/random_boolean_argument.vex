@@ -1,0 +1,8 @@
+platform console
+
+from vex import Boolean
+from vex import Random
+
+variable heads: Boolean = Random.boolean(chance = 50)
+
+return 0

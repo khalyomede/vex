@@ -1,0 +1,13 @@
+faces in range: true, different faces: 6
+7 to 7: 7, widest range: true
+6 to 1: The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them.
+prices in range: true, many different: true
+2.5 to 1: The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them.
+0.005 to 0.019 with 2 digits: 0.01, -0.019 to -0.005: -0.01
+0.011 to 0.019 with 2 digits: The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them.
+19 digits: The result is too large for its type.
+3.5 to 4.9 with no digit: 4
+both sides: 2
+picked one of the names: true, from nobody: true
+shuffled keeps the values: true, many orders: true
+exit 0
