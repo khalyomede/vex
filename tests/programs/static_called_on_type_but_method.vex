@@ -3,11 +3,11 @@ platform console
 from vex import Integer
 
 type Box {
-  width: Integer
+    width: Integer
 }
 
 function (box: Box) doubled(): Box {
-  return Box(width = box.width)
+    return Box(width = box.width)
 }
 
 variable box: Box = Box.doubled()

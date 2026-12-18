@@ -3,15 +3,15 @@ platform console
 from vex import Integer
 
 type Box {
-  width: Integer
+    width: Integer
 }
 
 function Box.small(): Box {
-  return Box(width = 1)
+    return Box(width = 1)
 }
 
 function Box.small(): Box {
-  return Box(width = 2)
+    return Box(width = 2)
 }
 
 return 0

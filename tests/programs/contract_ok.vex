@@ -12,70 +12,70 @@ from vex import Result
 from vex import String
 
 contract Shape {
-  name(): String
-  area(): Result<Integer, OverflowError>
+    name(): String
+    area(): Result<Integer, OverflowError>
 }
 
 type Square implements Shape {
-  side: Integer
+    side: Integer
 }
 
 function (square: Square) name(): String {
-  return "square"
+    return "square"
 }
 
 function (square: Square) area(): Result<Integer, OverflowError> {
-  return square.side.multiply(value = square.side)
+    return square.side.multiply(value = square.side)
 }
 
 type Rectangle implements Shape {
-  width: Integer
-  height: Integer
+    width: Integer
+    height: Integer
 }
 
 function (rectangle: Rectangle) name(): String {
-  return "rectangle"
+    return "rectangle"
 }
 
 function (rectangle: Rectangle) area(): Result<Integer, OverflowError> {
-  return rectangle.width.multiply(value = rectangle.height)
+    return rectangle.width.multiply(value = rectangle.height)
 }
 
 contract Logger {
-  async log(message: String): Result<Nothing, OutputError>
+    async log(message: String): Result<Nothing, OutputError>
 }
 
 type ConsoleLogger implements Logger {
-  prefix: String
+    prefix: String
 }
 
 async function (logger: ConsoleLogger) log(message: String): Result<Nothing, OutputError> {
-  return await Output.log(message = "${logger.prefix}${message}")
+    return await Output.log(message = "${logger.prefix}${message}")
 }
 
 union ReportError {
-  OutputError
-  OverflowError
+    OutputError
+    OverflowError
 }
 
 type Report {
-  logger: Logger
+    logger: Logger
 }
 
 async function (report: Report) describe(shape: Shape): Result<Nothing, ReportError> {
-  variable name: String = shape.name()
-  variable area: Integer = try shape.area()
+    variable name: String = shape.name()
+    variable area: Integer = try shape.area()
 
-  try await report.logger.log(message = "${name}: ${area}")
+    try await report.logger.log(message = "${name}: ${area}")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 function (report: Report) biggest(big: Boolean): Shape {
-  return match big {
-    Boolean.True -> Rectangle(width = 10, height = 10)
-    Boolean.False -> Square(side = 1)
-  }
+    return match big {
+        Boolean.True -> Rectangle(width = 10, height = 10)
+        Boolean.False -> Square(side = 1)
+    }
 }
 
 variable shapes: List<Shape> = [Square(side = 3), Rectangle(width = 2, height = 5)]
@@ -86,24 +86,24 @@ variable chosen: Shape = report.biggest(big = Boolean.True)
 variable ok: Result<Shape, OverflowError> = Result.Ok(value = Square(side = 4))
 
 return match await Output.log(message = names) {
-  Result.Error -> 1
-  Result.Ok -> match await report.describe(shape = Square(side = 7)) {
-    Result.Error -> 2
-    Result.Ok -> match await report.describe(shape = chosen) {
-      Result.Error -> 3
-      Result.Ok -> match first {
-        Maybe.None -> 4
-        Maybe.Some(shape: Shape) -> match await report.describe(shape = shape) {
-          Result.Error -> 5
-          Result.Ok -> match ok {
-            Result.Error -> 6
-            Result.Ok(other: Shape) -> match await report.describe(shape = other) {
-              Result.Error -> 7
-              Result.Ok -> 0
+    Result.Error -> 1
+    Result.Ok -> match await report.describe(shape = Square(side = 7)) {
+        Result.Error -> 2
+        Result.Ok -> match await report.describe(shape = chosen) {
+            Result.Error -> 3
+            Result.Ok -> match first {
+                Maybe.None -> 4
+                Maybe.Some(shape: Shape) -> match await report.describe(shape = shape) {
+                    Result.Error -> 5
+                    Result.Ok -> match ok {
+                        Result.Error -> 6
+                        Result.Ok(other: Shape) -> match await report.describe(shape = other) {
+                            Result.Error -> 7
+                            Result.Ok -> 0
+                        }
+                    }
+                }
             }
-          }
         }
-      }
     }
-  }
 }

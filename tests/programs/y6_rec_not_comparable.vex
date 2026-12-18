@@ -7,12 +7,12 @@ from vex import String
 type LateError implements Error {}
 
 function (error: LateError) message(): String {
-  return "Late."
+    return "Late."
 }
 
 type Report {
-  title: String
-  problem: LateError
+    title: String
+    problem: LateError
 }
 
 variable a: Report = Report { title = "a", problem = LateError {} }

@@ -7,12 +7,12 @@ from vex import Output
 variable b: Boolean = Boolean.True
 
 variable n: Integer = match b {
-  Boolean.True -> {
-    try await Output.log(message = "x")
+    Boolean.True -> {
+        try await Output.log(message = "x")
 
-    yield 1
-  }
-  Boolean.False -> 2
+        yield 1
+    }
+    Boolean.False -> 2
 }
 
 return 0

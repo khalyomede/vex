@@ -4,7 +4,7 @@ from vex import Integer
 from vex import Test
 
 return await Test.run(tests = [
-  Test(name = "x", run = function (): Integer {
-    return 1
-  })
+    Test(name = "x", run = function (): Integer {
+        return 1
+    })
 ])

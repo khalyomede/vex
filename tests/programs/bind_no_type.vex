@@ -4,8 +4,8 @@ from vex import Integer
 from vex import Result
 
 variable typed: Integer = match "12".to_integer() {
-  Result.Ok(number) -> number
-  Result.Error -> 0
+    Result.Ok(number) -> number
+    Result.Error -> 0
 }
 
 return 0

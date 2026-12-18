@@ -3,7 +3,7 @@ platform console
 from vex import Boolean
 
 contract Shape {
-  equals(value: Shape): Boolean
+    equals(value: Shape): Boolean
 }
 
 return 0

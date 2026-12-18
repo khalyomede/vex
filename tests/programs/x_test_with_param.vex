@@ -7,7 +7,7 @@ from vex import Result
 from vex import Test
 
 return await Test.run(tests = [
-  Test(name = "x", run = function (n: Integer): Result<Nothing, Error> {
-    return Result.Ok
-  })
+    Test(name = "x", run = function (n: Integer): Result<Nothing, Error> {
+        return Result.Ok
+    })
 ])

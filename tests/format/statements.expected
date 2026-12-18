@@ -11,28 +11,28 @@ from vex import Result
 from vex import String
 
 type Counter {
-  start: Integer
+    start: Integer
 }
 
 async function (counter: Counter) show(name: String): Result<Nothing, OutputError> {
-  variable label: String = "counter ${name}"
-  variable start: Integer = counter.start
+    variable label: String = "counter ${name}"
+    variable start: Integer = counter.start
 
-  try await Output.log(message = label)
-  try await Output.log(message = "done")
+    try await Output.log(message = label)
+    try await Output.log(message = "done")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 function (counter: Counter) next(): Integer {
-  return match counter.start.add(value = 1) {
-    Result.Ok(value: Integer) -> {
-      variable doubled: Integer = value
+    return match counter.start.add(value = 1) {
+        Result.Ok(value: Integer) -> {
+            variable doubled: Integer = value
 
-      yield doubled
+            yield doubled
+        }
+        Result.Error -> 0
     }
-    Result.Error -> 0
-  }
 }
 
 variable counter: Counter = Counter(start = 1)
@@ -41,6 +41,6 @@ variable counter: Counter = Counter(start = 1)
 variable first: Integer = counter.next()
 
 return match await counter.show(name = "a") {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

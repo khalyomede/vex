@@ -3,17 +3,17 @@ platform console
 from vex import String
 
 contract Named {
-  name(): String
+    name(): String
 }
 
 type Cat implements Named {}
 
 function (cat: Cat) name(): String {
-  return "cat"
+    return "cat"
 }
 
 type Pet {
-  animal: Named
+    animal: Named
 }
 
 variable pet: Pet = Pet(animal = Cat())

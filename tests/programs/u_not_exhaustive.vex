@@ -11,19 +11,19 @@ type Program {}
 variable program: Program = Program()
 
 union AppError {
-  OutputError
-  OverflowError
+    OutputError
+    OverflowError
 }
 
 async function (program: Program) f(): Result<Nothing, AppError> {
-  try await Output.log(message = "x")
+    try await Output.log(message = "x")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 return match await program.f() {
-  Result.Ok -> 0
-  Result.Error(error: AppError) -> match error {
-    OutputError -> 1
-  }
+    Result.Ok -> 0
+    Result.Error(error: AppError) -> match error {
+        OutputError -> 1
+    }
 }

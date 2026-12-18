@@ -10,38 +10,38 @@ from vex import String
 type Dot {}
 
 type Circle {
-  radius: Float
-  label: String
+    radius: Float
+    label: String
 }
 
 type Group {
-  name: String
-  shapes: List<Shape>
-  main: Maybe<Shape>
+    name: String
+    shapes: List<Shape>
+    main: Maybe<Shape>
 }
 
 union Shape {
-  Dot
-  Circle
-  Group
+    Dot
+    Circle
+    Group
 }
 
 type Badge {
-  shape: Shape
+    shape: Shape
 }
 
 type SameShapeError implements Error {}
 
 function (error: SameShapeError) message(): String {
-  return "A badge cannot be a dot."
+    return "A badge cannot be a dot."
 }
 
 function Badge.new(shape: Shape): Result<Badge, SameShapeError> {
-  return match shape {
-    Dot -> Result.Error(value = SameShapeError {})
-    Circle
-    Group -> Result.Ok(value = Badge { shape = shape })
-  }
+    return match shape {
+        Dot -> Result.Error(value = SameShapeError {})
+        Circle
+        Group -> Result.Ok(value = Badge { shape = shape })
+    }
 }
 
 variable good: Badge = Badge(shape = Circle(radius = 1.0, label = "x"))

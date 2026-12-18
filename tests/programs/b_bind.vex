@@ -5,6 +5,6 @@ from vex import Boolean
 variable yes: Boolean = Boolean.True
 
 return match yes {
-  Boolean.True(x) -> 0
-  Boolean.False -> 1
+    Boolean.True(x) -> 0
+    Boolean.False -> 1
 }

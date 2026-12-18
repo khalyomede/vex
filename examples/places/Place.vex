@@ -11,19 +11,19 @@ from app import PlaceError
 from app.geography import Longitude
 
 type Place {
-  name: String
-  longitude: Float
+    name: String
+    longitude: Float
 }
 
 async function (place: Place) describe(): Result<Nothing, PlaceError> {
-  variable longitude: Longitude = try Longitude(value = place.longitude)
+    variable longitude: Longitude = try Longitude(value = place.longitude)
 
-  variable side: String = match longitude.is_east() {
-    Boolean.True -> "east"
-    Boolean.False -> "west"
-  }
+    variable side: String = match longitude.is_east() {
+        Boolean.True -> "east"
+        Boolean.False -> "west"
+    }
 
-  try await Output.log(message = "${place.name} is at ${longitude.value}, ${side} of Greenwich")
+    try await Output.log(message = "${place.name} is at ${longitude.value}, ${side} of Greenwich")
 
-  return Result.Ok
+    return Result.Ok
 }

@@ -11,97 +11,97 @@ from vex import Result
 from vex import String
 
 type Button {
-  label: String
-  on_click: function (clicks: Integer): Result<String, ConversionError>
+    label: String
+    on_click: function (clicks: Integer): Result<String, ConversionError>
 }
 
 contract Runner {
-  run(task: function (step: Integer): String): String
+    run(task: function (step: Integer): String): String
 }
 
 type Twice implements Runner {}
 
 function (runner: Twice) run(task: function (step: Integer): String): String {
-  variable first: String = task(step = 1)
-  variable second: String = task(step = 2)
+    variable first: String = task(step = 1)
+    variable second: String = task(step = 2)
 
-  return "${first}, ${second}"
+    return "${first}, ${second}"
 }
 
 function (attempts: Integer) retry(action: function (attempt: Integer): Result<String, ConversionError>): Result<String, ConversionError> {
-  return match action(attempt = attempts) {
-    Result.Ok(text: String) -> Result.Ok(value = text)
-    Result.Error(error: ConversionError) -> match attempts.is_greater_than(value = 1) {
-      Boolean.True -> match attempts.subtract(value = 1) {
-        Result.Ok(fewer: Integer) -> fewer.retry(action = action)
-        Result.Error -> Result.Error(value = error)
-      }
-      Boolean.False -> Result.Error(value = error)
+    return match action(attempt = attempts) {
+        Result.Ok(text: String) -> Result.Ok(value = text)
+        Result.Error(error: ConversionError) -> match attempts.is_greater_than(value = 1) {
+            Boolean.True -> match attempts.subtract(value = 1) {
+                Result.Ok(fewer: Integer) -> fewer.retry(action = action)
+                Result.Error -> Result.Error(value = error)
+            }
+            Boolean.False -> Result.Error(value = error)
+        }
     }
-  }
 }
 
 function Button.make(label: String, action: function (clicks: Integer): Result<String, ConversionError>): Button {
-  return Button(label = label, on_click = action)
+    return Button(label = label, on_click = action)
 }
 
 type Crowd {
-  names: List<String>
+    names: List<String>
 }
 
 function (crowd: Crowd) shout_all(with: function (name: String): String): List<String> {
-  return crowd.names.map(with = function (name: String): String {
-    variable shouted: String = with(name = name)
+    return crowd.names.map(with = function (name: String): String {
+        variable shouted: String = with(name = name)
 
-    return "${shouted}!"
-  })
+        return "${shouted}!"
+    })
 }
 
 async function (message: String) send(writer: async function (text: String): Result<Nothing, OutputError>): Result<Nothing, OutputError> {
-  return await writer(text = message)
+    return await writer(text = message)
 }
 
 variable limit: Integer = 2
 
 variable retried: String = match 3.retry(action = function (attempt: Integer): Result<String, ConversionError> {
-  return match attempt.is_greater_than(value = limit) {
-    Boolean.True -> match "x".to_integer() {
-      Result.Ok(code: Integer) -> Result.Ok(value = "${code}")
-      Result.Error(error: ConversionError) -> Result.Error(value = error)
+    return match attempt.is_greater_than(value = limit) {
+        Boolean.True -> match "x".to_integer() {
+            Result.Ok(code: Integer) -> Result.Ok(value = "${code}")
+            Result.Error(error: ConversionError) -> Result.Error(value = error)
+        }
+        Boolean.False -> Result.Ok(value = "succeeded at ${attempt}")
     }
-    Boolean.False -> Result.Ok(value = "succeeded at ${attempt}")
-  }
 }) {
-  Result.Ok(text: String) -> text
-  Result.Error -> "gave up"
+    Result.Ok(text: String) -> text
+    Result.Error -> "gave up"
 }
 
 variable save: Button = Button.make(label = "Save", action = function (clicks: Integer): Result<String, ConversionError> {
-  return Result.Ok(value = "saved ${clicks}")
+    return Result.Ok(value = "saved ${clicks}")
 })
 
 variable saved: String = match save.on_click(clicks = 4) {
-  Result.Ok(text: String) -> text
-  Result.Error -> "failed"
+    Result.Ok(text: String) -> text
+    Result.Error -> "failed"
 }
 
 variable runner: Runner = Twice()
 
 variable ran: String = runner.run(task = function (step: Integer): String {
-  return "step ${step}"
+    return "step ${step}"
 })
 
 variable shouted: String = Crowd(names = ["ada", "bob"]).shout_all(with = function (name: String): String {
-  variable size: Integer = name.length()
+    variable size: Integer = name.length()
 
-  return "${name} (${size})"
+    return "${name} (${size})"
 }).join(separator = " ")
 
 variable summary: String = "${retried} / ${saved} / ${ran} / ${shouted}"
 
 return match await summary.send(writer = async function (text: String): Result<Nothing, OutputError> {
-  return await Output.log(message = text)
+    return await Output.log(message = text)
 }) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

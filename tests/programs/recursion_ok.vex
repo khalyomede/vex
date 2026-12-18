@@ -12,16 +12,16 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) countdown(n: Integer): Result<Integer, OverflowError> {
-  return Result.Ok(value = n)
+    return Result.Ok(value = n)
 }
 
 async function (program: Program) twice(n: Integer): Result<Nothing, OutputError> {
-  try await Output.log(message = "n = ${n}")
+    try await Output.log(message = "n = ${n}")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 return match await program.twice(n = 7) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

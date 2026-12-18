@@ -9,41 +9,41 @@ from vex import Result
 from vex import String
 
 type Book {
-  title: String
+    title: String
 }
 
 type Page<T> {
-  items: List<T>
-  number: Integer
+    items: List<T>
+    number: Integer
 }
 
 function Page<T>.empty(): Page<T> {
-  return Page { items = [], number = 1 }
+    return Page { items = [], number = 1 }
 }
 
 function (page: Page<T>) count(): Integer {
-  return page.items.length()
+    return page.items.length()
 }
 
 function (page: Page<T>) first(): Maybe<T> {
-  return page.items.first()
+    return page.items.first()
 }
 
 function (page: Page<T>) with_item(item: T): Page<T> {
-  return Page { items = page.items.append(value = item), number = page.number }
+    return Page { items = page.items.append(value = item), number = page.number }
 }
 
 function (page: Page<T>) map<U>(change: function (item: T): U): Page<U> {
-  return Page { items = page.items.map(with = function (each: T): U { return change(item = each) }), number = page.number }
+    return Page { items = page.items.map(with = function (each: T): U { return change(item = each) }), number = page.number }
 }
 
 type Pair<A, B> {
-  first: A
-  second: B
+    first: A
+    second: B
 }
 
 function (pair: Pair<A, B>) swap(): Pair<B, A> {
-  return Pair(first = pair.second, second = pair.first)
+    return Pair(first = pair.second, second = pair.first)
 }
 
 variable books: Page<Book> = Page<Book>.empty().with_item(item = Book(title = "Dune")).with_item(item = Book(title = "Emma"))
@@ -60,10 +60,10 @@ variable joined: String = titles.items.join(separator = ", ")
 variable report: List<String> = ["${count} ${size} ${ncount} ${ecount}", joined, first]
 
 return match await report.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
-  try await Output.log(message = line)
+    try await Output.log(message = line)
 
-  return Result.Ok(value = done)
+    return Result.Ok(value = done)
 }) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

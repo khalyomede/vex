@@ -3,7 +3,7 @@ platform console
 from vex import Integer
 
 type Point implements Printable {
-  x: Integer
+    x: Integer
 }
 
 return 0

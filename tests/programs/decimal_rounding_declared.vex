@@ -1,8 +1,8 @@
 platform console
 
 enumerable Rounding {
-  Up
-  Down
+    Up
+    Down
 }
 
 return 0

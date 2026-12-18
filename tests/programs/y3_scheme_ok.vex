@@ -6,28 +6,28 @@ from vex import Result
 from vex import String
 
 enumerable HttpScheme {
-  Email
-  Http
-  Https
-  Ftp
+    Email
+    Http
+    Https
+    Ftp
 }
 
 function (scheme: HttpScheme) prefix(): String {
-  return match scheme {
-    HttpScheme.Email -> "mailto:"
-    HttpScheme.Http -> "http://"
-    HttpScheme.Https -> "https://"
-    HttpScheme.Ftp -> "ftp://"
-  }
+    return match scheme {
+        HttpScheme.Email -> "mailto:"
+        HttpScheme.Http -> "http://"
+        HttpScheme.Https -> "https://"
+        HttpScheme.Ftp -> "ftp://"
+    }
 }
 
 variable schemes: List<HttpScheme> = [HttpScheme.Https, HttpScheme.Email, HttpScheme.Ftp]
 
 variable line: String = schemes.map(with = function (s: HttpScheme): String {
-  return s.prefix()
+    return s.prefix()
 }).join(separator = " ")
 
 return match await Output.log(message = line) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

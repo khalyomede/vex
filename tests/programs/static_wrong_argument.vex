@@ -3,11 +3,11 @@ platform console
 from vex import Integer
 
 type Box {
-  width: Integer
+    width: Integer
 }
 
 function Box.square(side: Integer): Box {
-  return Box(width = side)
+    return Box(width = side)
 }
 
 variable box: Box = Box.square(size = 1)

@@ -5,7 +5,7 @@ from vex import Boolean
 variable b: Boolean = Boolean.True
 
 return match b {
-  Boolean.True -> 0
-  Boolean.True -> 1
-  Boolean.False -> 2
+    Boolean.True -> 0
+    Boolean.True -> 1
+    Boolean.False -> 2
 }

@@ -10,9 +10,9 @@ from vex import Test
 variable greeting: String = "hello from a test"
 
 return await Test.run(tests = [
-  Test(name = "logs", run = async function (): Result<Nothing, Error> {
-    try await Output.log(message = greeting)
+    Test(name = "logs", run = async function (): Result<Nothing, Error> {
+        try await Output.log(message = greeting)
 
-    return Result.Ok
-  })
+        return Result.Ok
+    })
 ])

@@ -11,20 +11,20 @@ from vex import String
 from vex import Symbol
 
 type Line {
-  label: String
+    label: String
 }
 
 function (line: Line) show(result: Result<Symbol, ConversionError>): String {
-  variable label: String = line.label
+    variable label: String = line.label
 
-  return match result {
-    Result.Ok(symbol: Symbol) -> "${label}: ${symbol}"
-    Result.Error(error: ConversionError) -> {
-      variable message: String = error.message()
+    return match result {
+        Result.Ok(symbol: Symbol) -> "${label}: ${symbol}"
+        Result.Error(error: ConversionError) -> {
+            variable message: String = error.message()
 
-      yield "${label}: ${message}"
+            yield "${label}: ${message}"
+        }
     }
-  }
 }
 
 variable flag: Symbol = Symbol(value = "🇫🇷")
@@ -35,17 +35,17 @@ variable symbols: List<Symbol> = mixed.to_symbols()
 variable count: Integer = symbols.length()
 
 variable texts: String = symbols.map(with = function (symbol: Symbol): String {
-  return symbol.to_string()
+    return symbol.to_string()
 }).join(separator = ", ")
 
 variable codes: String = flag.codes().map(with = function (code: Integer): String {
-  return code.to_string()
+    return code.to_string()
 }).join(separator = ", ")
 
 variable decomposed: Symbol = Symbol(value = "é")
 
 variable decomposed_codes: String = decomposed.codes().map(with = function (code: Integer): String {
-  return code.to_string()
+    return code.to_string()
 }).join(separator = ", ")
 
 variable same: Boolean = symbols.get(index = 1).value_or(default = flag).equals(value = flag)
@@ -54,27 +54,27 @@ variable split: String = "a🇫🇷b".split(separator = "").join(separator = "|"
 variable hindi: Integer = "क्षि".length()
 
 variable lines: List<String> = [
-  "${word} has ${length} symbols",
-  "${mixed} has ${count} symbols: ${texts}",
-  "flag: ${flag}, codes: ${codes}",
-  "decomposed é codes: ${decomposed_codes}",
-  "second symbol is the flag: ${same}",
-  "family sentence length: ${family}, hindi: ${hindi}",
-  "split: ${split}",
-  Line(label = "from codes").show(result = Symbol.from_codes(codes = [127467, 127479])),
-  Line(label = "two symbols").show(result = Symbol.from_codes(codes = [97, 98])),
-  Line(label = "no code").show(result = Symbol.from_codes(codes = [])),
-  Line(label = "surrogate").show(result = Symbol.from_codes(codes = [55296]))
+    "${word} has ${length} symbols",
+    "${mixed} has ${count} symbols: ${texts}",
+    "flag: ${flag}, codes: ${codes}",
+    "decomposed é codes: ${decomposed_codes}",
+    "second symbol is the flag: ${same}",
+    "family sentence length: ${family}, hindi: ${hindi}",
+    "split: ${split}",
+    Line(label = "from codes").show(result = Symbol.from_codes(codes = [127467, 127479])),
+    Line(label = "two symbols").show(result = Symbol.from_codes(codes = [97, 98])),
+    Line(label = "no code").show(result = Symbol.from_codes(codes = [])),
+    Line(label = "surrogate").show(result = Symbol.from_codes(codes = [55296]))
 ]
 
 variable printed: Result<Integer, OutputError> = await lines.aggregate(start = 0, with = async function (line: String, printed_lines: Integer): Result<Integer, OutputError> {
-  return match await Output.log(message = line) {
-    Result.Error(error: OutputError) -> Result.Error(value = error)
-    Result.Ok -> Result.Ok(value = printed_lines)
-  }
+    return match await Output.log(message = line) {
+        Result.Error(error: OutputError) -> Result.Error(value = error)
+        Result.Ok -> Result.Ok(value = printed_lines)
+    }
 })
 
 return match printed {
-  Result.Error -> 1
-  Result.Ok -> 0
+    Result.Error -> 1
+    Result.Ok -> 0
 }

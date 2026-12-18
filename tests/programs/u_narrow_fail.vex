@@ -10,20 +10,20 @@ type Program {}
 variable program: Program = Program()
 
 union AppError {
-  OutputError
-  OverflowError
+    OutputError
+    OverflowError
 }
 
 function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
-  return Result.Ok(value = n)
+    return Result.Ok(value = n)
 }
 
 function (program: Program) g(n: Integer): Result<Integer, AppError> {
-  return Result.Ok(value = n)
+    return Result.Ok(value = n)
 }
 
 function (program: Program) h(n: Integer): Result<Integer, OverflowError> {
-  return program.g(n = n)
+    return program.g(n = n)
 }
 
 return 0

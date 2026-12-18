@@ -4,12 +4,12 @@ from vex import Integer
 from vex import OutputError
 
 type Rgb {
-  red: Integer
+    red: Integer
 }
 
 union Problem {
-  Rgb
-  OutputError
+    Rgb
+    OutputError
 }
 
 return 0

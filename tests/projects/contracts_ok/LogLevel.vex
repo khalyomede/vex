@@ -9,13 +9,13 @@ from vex import String
 from app import Logger
 
 enumerable LogLevel implements Logger {
-  Info
-  Quiet
+    Info
+    Quiet
 }
 
 async function (level: LogLevel) log(message: String): Result<Nothing, OutputError> {
-  return match level {
-    LogLevel.Info -> await Output.log(message = "info: ${message}")
-    LogLevel.Quiet -> Result.Ok
-  }
+    return match level {
+        LogLevel.Info -> await Output.log(message = "info: ${message}")
+        LogLevel.Quiet -> Result.Ok
+    }
 }

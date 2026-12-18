@@ -1,7 +1,7 @@
 y3_comma.vex:4:6
 Variants are written one per line, without ',':
 enumerable Light {
-  First
-  Second
+    First
+    Second
 }
 (does not compile)

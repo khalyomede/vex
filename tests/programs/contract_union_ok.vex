@@ -7,45 +7,45 @@ from vex import Result
 from vex import String
 
 contract Describable {
-  describe(): String
+    describe(): String
 }
 
 type Invoice implements Describable {
-  number: Integer
+    number: Integer
 }
 
 function (invoice: Invoice) describe(): String {
-  return "invoice ${invoice.number}"
+    return "invoice ${invoice.number}"
 }
 
 enumerable InvoiceStatus implements Describable {
-  Pending
-  Paid
+    Pending
+    Paid
 }
 
 function (status: InvoiceStatus) describe(): String {
-  return match status {
-    InvoiceStatus.Pending -> "pending"
-    InvoiceStatus.Paid -> "paid"
-  }
+    return match status {
+        InvoiceStatus.Pending -> "pending"
+        InvoiceStatus.Paid -> "paid"
+    }
 }
 
 enumerable Color implements Describable {
-  Red
-  Blue
+    Red
+    Blue
 }
 
 function (color: Color) describe(): String {
-  return match color {
-    Color.Red -> "red"
-    Color.Blue -> "blue"
-  }
+    return match color {
+        Color.Red -> "red"
+        Color.Blue -> "blue"
+    }
 }
 
 type Printer {}
 
 function (printer: Printer) tell(thing: Describable): String {
-  return thing.describe()
+    return thing.describe()
 }
 
 variable status: InvoiceStatus = InvoiceStatus.Paid
@@ -53,9 +53,9 @@ variable things: List<Describable> = [Invoice(number = 7), InvoiceStatus.Pending
 variable text: String = things.map(with = function (thing: Describable): String { return thing.describe() }).join(separator = ", ")
 
 return match await Output.log(message = text) {
-  Result.Error -> 1
-  Result.Ok -> match await Output.log(message = Printer().tell(thing = Color.Red)) {
-    Result.Error -> 2
-    Result.Ok -> 0
-  }
+    Result.Error -> 1
+    Result.Ok -> match await Output.log(message = Printer().tell(thing = Color.Red)) {
+        Result.Error -> 2
+        Result.Ok -> 0
+    }
 }

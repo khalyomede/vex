@@ -9,13 +9,13 @@ variable xs: List<Integer> = [10, 20, 30]
 variable a: Integer = xs.get(index = 2).value_or(default = 0)
 
 variable b: Integer = match xs.get(index = 3) {
-  Maybe.Some -> 0
-  Maybe.None -> 7
+    Maybe.Some -> 0
+    Maybe.None -> 7
 }
 
 variable c: Integer = xs.get(index = -1).value_or(default = 9)
 
 return match a.equals(value = 30).and(value = b.equals(value = 7)).and(value = c.equals(value = 9)) {
-  Boolean.True -> 0
-  Boolean.False -> 1
+    Boolean.True -> 0
+    Boolean.False -> 1
 }

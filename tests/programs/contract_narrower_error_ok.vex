@@ -8,30 +8,30 @@ from vex import Result
 from vex import String
 
 contract Logger {
-  async log(message: String): Result<Nothing, Error>
+    async log(message: String): Result<Nothing, Error>
 }
 
 type ConsoleLogger implements Logger {
-  prefix: String
+    prefix: String
 }
 
 async function (logger: ConsoleLogger) log(message: String): Result<Nothing, OutputError> {
-  return await Output.log(message = "${logger.prefix}${message}")
+    return await Output.log(message = "${logger.prefix}${message}")
 }
 
 type App {
-  logger: Logger
+    logger: Logger
 }
 
 async function (app: App) start(): Result<Nothing, Error> {
-  try await app.logger.log(message = "started")
+    try await app.logger.log(message = "started")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 variable app: App = App(logger = ConsoleLogger(prefix = "[app] "))
 
 return match await app.start() {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

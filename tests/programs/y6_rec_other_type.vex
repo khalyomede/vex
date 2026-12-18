@@ -4,11 +4,11 @@ from vex import Boolean
 from vex import Integer
 
 type Size {
-  width: Integer
+    width: Integer
 }
 
 type Weight {
-  width: Integer
+    width: Integer
 }
 
 variable a: Size = Size { width = 1 }

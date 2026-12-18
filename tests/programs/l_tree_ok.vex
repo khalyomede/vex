@@ -11,23 +11,23 @@ type Program {}
 variable program: Program = Program()
 
 type Node {
-  name: String
-  children: List<Node>
+    name: String
+    children: List<Node>
 }
 
 function (program: Program) count(node: Node): Integer {
-  return node.children.aggregate(start = 1, with = function (child: Node, total: Integer): Integer {
-    return match total.add(value = program.count(node = child)) {
-      Result.Ok(v: Integer) -> v
-      Result.Error -> 0
-    }
-  })
+    return node.children.aggregate(start = 1, with = function (child: Node, total: Integer): Integer {
+        return match total.add(value = program.count(node = child)) {
+            Result.Ok(v: Integer) -> v
+            Result.Error -> 0
+        }
+    })
 }
 
 variable leaf: Node = Node(name = "leaf", children = [])
 variable tree: Node = Node(name = "root", children = [leaf, Node(name = "mid", children = [leaf, leaf])])
 
 return match program.count(node = tree).equals(value = 5) {
-  Boolean.True -> 0
-  Boolean.False -> 1
+    Boolean.True -> 0
+    Boolean.False -> 1
 }

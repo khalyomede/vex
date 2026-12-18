@@ -6,12 +6,12 @@ from vex import Integer
 variable b: Boolean = Boolean.True
 
 variable n: Integer = match b {
-  Boolean.True -> {
-    variable inner: Integer = 1
+    Boolean.True -> {
+        variable inner: Integer = 1
 
-    yield inner
-  }
-  Boolean.False -> inner
+        yield inner
+    }
+    Boolean.False -> inner
 }
 
 return 0

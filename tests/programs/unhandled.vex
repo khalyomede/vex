@@ -10,9 +10,9 @@ type Program {}
 variable program: Program = Program()
 
 async function (program: Program) f(): Result<Nothing, OutputError> {
-  await Output.log(message = "x")
+    await Output.log(message = "x")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 return 0

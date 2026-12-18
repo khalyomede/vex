@@ -8,16 +8,16 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) f(b: Boolean): Integer {
-  variable n: Integer = match b {
-    Boolean.True -> {
-      return 1
+    variable n: Integer = match b {
+        Boolean.True -> {
+            return 1
+        }
+        Boolean.False -> {
+            return 2
+        }
     }
-    Boolean.False -> {
-      return 2
-    }
-  }
 
-  return n
+    return n
 }
 
 return 0

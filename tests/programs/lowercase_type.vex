@@ -9,7 +9,7 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) f(n: integer): Result<Integer, OverflowError> {
-  return Result.Ok(value = n)
+    return Result.Ok(value = n)
 }
 
 return 0

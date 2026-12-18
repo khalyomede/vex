@@ -12,45 +12,45 @@ type Program {}
 variable program: Program = Program()
 
 type Point {
-  x: Integer
-  y: Integer
+    x: Integer
+    y: Integer
 }
 
 type Segment {
-  from_point: Point
-  to_point: Point
-  label: String
+    from_point: Point
+    to_point: Point
+    label: String
 }
 
 function (segment: Segment) length_x(): Integer {
-  return match segment.to_point.x.add(value = segment.from_point.x) {
-    Result.Ok(sum: Integer) -> sum
-    Result.Error -> 0
-  }
+    return match segment.to_point.x.add(value = segment.from_point.x) {
+        Result.Ok(sum: Integer) -> sum
+        Result.Error -> 0
+    }
 }
 
 type EmptyError implements Error {}
 
 function (error: EmptyError) message(): String {
-  return "nothing here"
+    return "nothing here"
 }
 
 function (program: Program) fails(): Result<Integer, EmptyError> {
-  return Result.Error(value = EmptyError())
+    return Result.Error(value = EmptyError())
 }
 
 variable s: Segment = Segment(label = "diagonal", from_point = Point(x = 1, y = 2), to_point = Point(y = 4, x = 3))
 
 return match await Output.log(message = "${s.label}: ${s.from_point.x},${s.from_point.y} to ${s.to_point.x},${s.to_point.y}") {
-  Result.Ok -> match s.length_x().equals(value = 4) {
-    Boolean.True -> match program.fails() {
-      Result.Ok -> 1
-      Result.Error(error: EmptyError) -> match await Output.log(message = error.message()) {
-        Result.Ok -> 0
-        Result.Error -> 1
-      }
+    Result.Ok -> match s.length_x().equals(value = 4) {
+        Boolean.True -> match program.fails() {
+            Result.Ok -> 1
+            Result.Error(error: EmptyError) -> match await Output.log(message = error.message()) {
+                Result.Ok -> 0
+                Result.Error -> 1
+            }
+        }
+        Boolean.False -> 2
     }
-    Boolean.False -> 2
-  }
-  Result.Error -> 1
+    Result.Error -> 1
 }

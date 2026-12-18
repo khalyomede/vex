@@ -1,3 +1,3 @@
-b_bool_arm_on_result.vex:7:3
+b_bool_arm_on_result.vex:7:5
 This is a Result, so it is matched with Result.Ok and Result.Error, not Boolean.True.
 (does not compile)

@@ -4,12 +4,12 @@ from vex import ConversionError
 from vex import OverflowError
 
 union MathError {
-  ConversionError
-  OverflowError
+    ConversionError
+    OverflowError
 }
 
 function MathError.first(): MathError {
-  return ConversionError()
+    return ConversionError()
 }
 
 return 0

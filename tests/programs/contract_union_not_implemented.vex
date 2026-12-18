@@ -3,18 +3,18 @@ platform console
 from vex import String
 
 contract Describable {
-  describe(): String
+    describe(): String
 }
 
 enumerable Color {
-  Red
-  Blue
+    Red
+    Blue
 }
 
 type Printer {}
 
 function (printer: Printer) show(thing: Describable): String {
-  return thing.describe()
+    return thing.describe()
 }
 
 variable text: String = Printer().show(thing = Color.Red)

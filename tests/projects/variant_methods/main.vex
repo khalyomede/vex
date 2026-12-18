@@ -9,6 +9,6 @@ from app import HttpScheme
 variable scheme: HttpScheme = HttpScheme.Ftp
 
 return match await Output.log(message = scheme.label()) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

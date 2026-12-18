@@ -55,11 +55,11 @@ const editor = CodeMirror.fromTextArea(document.getElementById("code"), {
   mode: "vex",
   theme: "vex",
   lineNumbers: true,
-  indentUnit: 2,
-  tabSize: 2,
+  indentUnit: 4,
+  tabSize: 4,
   indentWithTabs: false,
   matchBrackets: true,
-  extraKeys: { Tab: (cm) => cm.replaceSelection("  ") },
+  extraKeys: { Tab: (cm) => cm.replaceSelection("    ") },
 });
 
 let marks = [];

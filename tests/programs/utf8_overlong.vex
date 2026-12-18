@@ -1,0 +1,7 @@
+platform console
+
+from vex import String
+
+variable name: String = "À¯"
+
+return 0

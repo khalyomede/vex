@@ -1,3 +1,3 @@
-y3_duplicate.vex:5:3
+y3_duplicate.vex:5:5
 The variant "Red" is declared twice in Light.
 (does not compile)

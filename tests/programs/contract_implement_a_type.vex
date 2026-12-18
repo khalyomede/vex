@@ -4,15 +4,15 @@ from vex import Integer
 from vex import String
 
 contract Shape {
-  name(): String
+    name(): String
 }
 
 type Square {
-  side: Integer
+    side: Integer
 }
 
 type Circle implements Square {
-  radius: Integer
+    radius: Integer
 }
 
 return 0

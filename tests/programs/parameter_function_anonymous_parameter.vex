@@ -3,7 +3,7 @@ platform console
 from vex import Integer
 
 variable result: Integer = [1].aggregate(start = 0, with = function (total: Integer, step: function (): Integer): Integer {
-  return total
+    return total
 })
 
 return 0

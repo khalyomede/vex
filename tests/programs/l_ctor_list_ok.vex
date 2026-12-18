@@ -9,33 +9,33 @@ from vex import Result
 from vex import String
 
 type Polygon {
-  corners: List<Float>
+    corners: List<Float>
 }
 
 type TooFewCornersError implements Error {
-  count: Integer
+    count: Integer
 }
 
 function (error: TooFewCornersError) message(): String {
-  return "too few"
+    return "too few"
 }
 
 function Polygon.new(corners: List<Float>): Result<Polygon, TooFewCornersError> {
-  variable count: Integer = corners.length()
+    variable count: Integer = corners.length()
 
-  variable big: List<Float> = corners.filter(with = function (c: Float): Boolean {
-    return c.is_greater_than(value = 0.5)
-  })
+    variable big: List<Float> = corners.filter(with = function (c: Float): Boolean {
+        return c.is_greater_than(value = 0.5)
+    })
 
-  return match big.length().is_less_than(value = 2) {
-    Boolean.True -> Result.Error(value = TooFewCornersError { count = count })
-    Boolean.False -> Result.Ok(value = Polygon { corners = corners })
-  }
+    return match big.length().is_less_than(value = 2) {
+        Boolean.True -> Result.Error(value = TooFewCornersError { count = count })
+        Boolean.False -> Result.Ok(value = Polygon { corners = corners })
+    }
 }
 
 variable ok: Polygon = Polygon(corners = [0.0, 1.0, 2.0])
 
 return match ok.corners.length().equals(value = 3) {
-  Boolean.True -> 0
-  Boolean.False -> 1
+    Boolean.True -> 0
+    Boolean.False -> 1
 }

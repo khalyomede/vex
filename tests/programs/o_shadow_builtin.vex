@@ -4,8 +4,8 @@ from vex import BrokenPipeError
 from vex import OverflowError
 
 union DiskFullError {
-  OverflowError
-  BrokenPipeError
+    OverflowError
+    BrokenPipeError
 }
 
 return 0

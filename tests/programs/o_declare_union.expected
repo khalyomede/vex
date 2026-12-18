@@ -1,8 +1,8 @@
-o_declare_union.vex:17:25
+o_declare_union.vex:17:27
 This 'try' can pass on OverflowError, but the function "g" can only fail with OutputError.
 Handle this error with 'match', or declare a union that holds both and return Result<..., GError>:
 union GError {
-  OutputError
-  OverflowError
+    OutputError
+    OverflowError
 }
 (does not compile)

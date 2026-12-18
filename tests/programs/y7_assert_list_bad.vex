@@ -11,9 +11,9 @@ from vex import Test
 variable results: List<Result<Integer, Error>> = []
 
 return await Test.run(tests = [
-  Test(name = "bad", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = results, expected = results)
+    Test(name = "bad", run = function (): Result<Nothing, Error> {
+        try Assert.equal(actual = results, expected = results)
 
-    return Result.Ok
-  })
+        return Result.Ok
+    })
 ])

@@ -4,6 +4,6 @@ from vex import Boolean
 from vex import Output
 
 return match await Output.log(message = "x") {
-  Boolean.True -> 0
-  Boolean.False -> 1
+    Boolean.True -> 0
+    Boolean.False -> 1
 }

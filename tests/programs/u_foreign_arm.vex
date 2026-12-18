@@ -11,15 +11,15 @@ type Program {}
 variable program: Program = Program()
 
 async function (program: Program) f(): Result<Nothing, OutputError> {
-  try await Output.log(message = "x")
+    try await Output.log(message = "x")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 return match await program.f() {
-  Result.Ok -> 0
-  Result.Error(error: OutputError) -> match error {
-    OutputError -> 1
-    OverflowError -> 2
-  }
+    Result.Ok -> 0
+    Result.Error(error: OutputError) -> match error {
+        OutputError -> 1
+        OverflowError -> 2
+    }
 }

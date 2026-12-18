@@ -8,39 +8,39 @@ from vex import Result
 from vex import String
 
 type OutOfStockError implements Error {
-  product: String
+    product: String
 }
 
 function (error: OutOfStockError) message(): String {
-  return "${error.product} is out of stock."
+    return "${error.product} is out of stock."
 }
 
 union OrderError {
-  OutOfStockError
-  OverflowError
+    OutOfStockError
+    OverflowError
 }
 
 type Order {
-  product: String
-  quantity: Integer
+    product: String
+    quantity: Integer
 }
 
 function (order: Order) total(): Result<Integer, OrderError> {
-  return match order.quantity.is_greater_than(value = 5) {
-    Boolean.True -> Result.Error(value = OutOfStockError(product = order.product))
-    Boolean.False -> Result.Ok(value = order.quantity)
-  }
+    return match order.quantity.is_greater_than(value = 5) {
+        Boolean.True -> Result.Error(value = OutOfStockError(product = order.product))
+        Boolean.False -> Result.Ok(value = order.quantity)
+    }
 }
 
 variable order: Order = Order(product = "tea", quantity = 9)
 
 return match order.total() {
-  Result.Ok -> 0
-  Result.Error(error: OrderError) -> match error {
-    OutOfStockError -> match error.product.equals(value = "tea") {
-      Boolean.True -> 3
-      Boolean.False -> 1
+    Result.Ok -> 0
+    Result.Error(error: OrderError) -> match error {
+        OutOfStockError -> match error.product.equals(value = "tea") {
+            Boolean.True -> 3
+            Boolean.False -> 1
+        }
+        OverflowError -> 2
     }
-    OverflowError -> 2
-  }
 }

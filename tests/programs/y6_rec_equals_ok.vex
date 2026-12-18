@@ -7,21 +7,21 @@ from vex import Maybe
 from vex import String
 
 enumerable Color {
-  Red
-  Blue
+    Red
+    Blue
 }
 
 type Point {
-  x: Float
-  y: Float
+    x: Float
+    y: Float
 }
 
 type Line {
-  start: Point
-  end: Point
-  tags: List<String>
-  note: Maybe<String>
-  color: Color
+    start: Point
+    end: Point
+    tags: List<String>
+    note: Maybe<String>
+    color: Color
 }
 
 variable a: Point = Point { x = 1.0, y = 2.0 }
@@ -35,20 +35,20 @@ variable l5: Line = Line { start = a, end = c, tags = ["x"], note = Maybe.Some(v
 variable l6: Line = Line { start = a, end = a, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Blue }
 
 variable checks: List<Boolean> = [
-  a.equals(value = b),
-  a.equals(value = c).not(),
-  l1.equals(value = l2),
-  l1.equals(value = l3).not(),
-  l1.equals(value = l4).not(),
-  l1.equals(value = l5).not(),
-  l1.equals(value = l6).not()
+    a.equals(value = b),
+    a.equals(value = c).not(),
+    l1.equals(value = l2),
+    l1.equals(value = l3).not(),
+    l1.equals(value = l4).not(),
+    l1.equals(value = l5).not(),
+    l1.equals(value = l6).not()
 ]
 
 variable failed: List<Boolean> = checks.filter(with = function (ok: Boolean): Boolean {
-  return ok.not()
+    return ok.not()
 })
 
 return match failed.is_empty() {
-  Boolean.True -> 0
-  Boolean.False -> 1
+    Boolean.True -> 0
+    Boolean.False -> 1
 }

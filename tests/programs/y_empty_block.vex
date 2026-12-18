@@ -6,8 +6,8 @@ from vex import Integer
 variable b: Boolean = Boolean.True
 
 variable n: Integer = match b {
-  Boolean.True -> {}
-  Boolean.False -> 2
+    Boolean.True -> {}
+    Boolean.False -> 2
 }
 
 return 0

@@ -1,7 +1,7 @@
 enumerable_with_bar.vex:5:3
 Variants are written one per line, without '|':
 enumerable Light {
-  First
-  Second
+    First
+    Second
 }
 (does not compile)

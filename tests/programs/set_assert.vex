@@ -12,17 +12,17 @@ from vex import Test
 variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
 
 variable tests: List<Test> = [
-  Test(name = "the order does not matter", run = function (): Result<Nothing, Error> {
-    variable reordered: Set<String> = try ["sale", "new"].to_set()
+    Test(name = "the order does not matter", run = function (): Result<Nothing, Error> {
+        variable reordered: Set<String> = try ["sale", "new"].to_set()
 
-    return Assert.equal(actual = tags, expected = reordered)
-  }),
-  Test(name = "a tag is missing", run = function (): Result<Nothing, Error> {
-    return Assert.equal(actual = tags.without(value = "sale"), expected = tags)
-  }),
-  Test(name = "nothing left", run = function (): Result<Nothing, Error> {
-    return Assert.equal(actual = tags.difference(value = tags), expected = Set<String>.empty().with(value = "new"))
-  })
+        return Assert.equal(actual = tags, expected = reordered)
+    }),
+    Test(name = "a tag is missing", run = function (): Result<Nothing, Error> {
+        return Assert.equal(actual = tags.without(value = "sale"), expected = tags)
+    }),
+    Test(name = "nothing left", run = function (): Result<Nothing, Error> {
+        return Assert.equal(actual = tags.difference(value = tags), expected = Set<String>.empty().with(value = "new"))
+    })
 ]
 
 return await Test.run(tests = tests)

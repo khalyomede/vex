@@ -6,5 +6,5 @@ from vex import Maybe
 variable m: Maybe<Integer> = Maybe.Some(value = 1)
 
 return match m {
-  Maybe.Some -> 0
+    Maybe.Some -> 0
 }

@@ -6,20 +6,20 @@ from vex import Result
 from vex import String
 
 type Name {
-  text: String
+    text: String
 }
 
 type EmptyNameError implements Error {}
 
 function (error: EmptyNameError) message(): String {
-  return "A name cannot be empty."
+    return "A name cannot be empty."
 }
 
 function Name.new(text: Maybe<String>): Result<Name, EmptyNameError> {
-  return match text {
-    Maybe.Some(t: String) -> Result.Ok(value = Name { text = t })
-    Maybe.None -> Result.Error(value = EmptyNameError {})
-  }
+    return match text {
+        Maybe.Some(t: String) -> Result.Ok(value = Name { text = t })
+        Maybe.None -> Result.Error(value = EmptyNameError {})
+    }
 }
 
 variable good: Name = Name(text = Maybe.Some(value = "Ann"))

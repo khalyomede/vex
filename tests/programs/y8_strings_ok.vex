@@ -14,45 +14,45 @@ variable empty: String = ""
 variable csv: String = "a,,b,"
 
 return await Test.run(tests = [
-  Test(name = "length counts characters", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = word.length(), expected = 3)
-    try Assert.equal(actual = empty.length(), expected = 0)
+    Test(name = "length counts characters", run = function (): Result<Nothing, Error> {
+        try Assert.equal(actual = word.length(), expected = 3)
+        try Assert.equal(actual = empty.length(), expected = 0)
 
-    return Result.Ok
-  }),
-  Test(name = "is_empty", run = function (): Result<Nothing, Error> {
-    try Assert.true(value = empty.is_empty())
-    try Assert.false(value = word.is_empty())
+        return Result.Ok
+    }),
+    Test(name = "is_empty", run = function (): Result<Nothing, Error> {
+        try Assert.true(value = empty.is_empty())
+        try Assert.false(value = word.is_empty())
 
-    return Result.Ok
-  }),
-  Test(name = "contains, starts_with, ends_with", run = function (): Result<Nothing, Error> {
-    try Assert.true(value = word.contains(value = "t"))
-    try Assert.false(value = word.contains(value = "x"))
-    try Assert.true(value = word.contains(value = ""))
-    try Assert.true(value = word.starts_with(value = "é"))
-    try Assert.false(value = word.starts_with(value = "étés"))
-    try Assert.true(value = word.ends_with(value = "té"))
-    try Assert.false(value = empty.ends_with(value = "a"))
+        return Result.Ok
+    }),
+    Test(name = "contains, starts_with, ends_with", run = function (): Result<Nothing, Error> {
+        try Assert.true(value = word.contains(value = "t"))
+        try Assert.false(value = word.contains(value = "x"))
+        try Assert.true(value = word.contains(value = ""))
+        try Assert.true(value = word.starts_with(value = "é"))
+        try Assert.false(value = word.starts_with(value = "étés"))
+        try Assert.true(value = word.ends_with(value = "té"))
+        try Assert.false(value = empty.ends_with(value = "a"))
 
-    return Result.Ok
-  }),
-  Test(name = "split", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = csv.split(separator = ","), expected = ["a", "", "b", ""])
-    try Assert.equal(actual = word.split(separator = ""), expected = ["é", "t", "é"])
-    try Assert.equal(actual = empty.split(separator = ","), expected = [""])
-    try Assert.equal(actual = "a::b".split(separator = "::"), expected = ["a", "b"])
+        return Result.Ok
+    }),
+    Test(name = "split", run = function (): Result<Nothing, Error> {
+        try Assert.equal(actual = csv.split(separator = ","), expected = ["a", "", "b", ""])
+        try Assert.equal(actual = word.split(separator = ""), expected = ["é", "t", "é"])
+        try Assert.equal(actual = empty.split(separator = ","), expected = [""])
+        try Assert.equal(actual = "a::b".split(separator = "::"), expected = ["a", "b"])
 
-    return Result.Ok
-  }),
-  Test(name = "equals on Boolean, List and Maybe", run = function (): Result<Nothing, Error> {
-    try Assert.true(value = Boolean.True.equals(value = Boolean.True))
-    try Assert.false(value = Boolean.True.equals(value = Boolean.False))
-    try Assert.true(value = [1, 2].equals(value = [1, 2]))
-    try Assert.false(value = [1, 2].equals(value = [2, 1]))
-    try Assert.true(value = [1, 2].first().equals(value = Maybe.Some(value = 1)))
-    try Assert.false(value = [1, 2].get(index = 9).equals(value = Maybe.Some(value = 1)))
+        return Result.Ok
+    }),
+    Test(name = "equals on Boolean, List and Maybe", run = function (): Result<Nothing, Error> {
+        try Assert.true(value = Boolean.True.equals(value = Boolean.True))
+        try Assert.false(value = Boolean.True.equals(value = Boolean.False))
+        try Assert.true(value = [1, 2].equals(value = [1, 2]))
+        try Assert.false(value = [1, 2].equals(value = [2, 1]))
+        try Assert.true(value = [1, 2].first().equals(value = Maybe.Some(value = 1)))
+        try Assert.false(value = [1, 2].get(index = 9).equals(value = Maybe.Some(value = 1)))
 
-    return Result.Ok
-  })
+        return Result.Ok
+    })
 ])

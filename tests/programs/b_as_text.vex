@@ -7,6 +7,6 @@ from vex import Result
 variable b: Boolean = Boolean.True
 
 return match await Output.log(message = "b is ${b}") {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

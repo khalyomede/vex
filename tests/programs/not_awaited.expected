@@ -1,3 +1,3 @@
-not_awaited.vex:13:7
+not_awaited.vex:13:9
 This call is async and is never awaited, so it never runs. Write: try await ...
 (does not compile)

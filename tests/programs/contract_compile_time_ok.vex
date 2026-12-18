@@ -7,32 +7,32 @@ from vex import Result
 from vex import String
 
 contract Shape {
-  area(): Integer
+    area(): Integer
 }
 
 type Square implements Shape {
-  side: Integer
+    side: Integer
 }
 
 function (square: Square) area(): Integer {
-  return square.side
+    return square.side
 }
 
 type EmptyFrameError implements Error {}
 
 function (error: EmptyFrameError) message(): String {
-  return "A frame cannot hold a shape without area."
+    return "A frame cannot hold a shape without area."
 }
 
 type Frame {
-  shape: Shape
+    shape: Shape
 }
 
 function Frame.new(shape: Shape): Result<Frame, EmptyFrameError> {
-  return match shape.area().is_greater_than(value = 0) {
-    Boolean.True -> Result.Ok(value = Frame { shape = shape })
-    Boolean.False -> Result.Error(value = EmptyFrameError())
-  }
+    return match shape.area().is_greater_than(value = 0) {
+        Boolean.True -> Result.Ok(value = Frame { shape = shape })
+        Boolean.False -> Result.Error(value = EmptyFrameError())
+    }
 }
 
 variable full: Frame = Frame(shape = Square(side = 2))

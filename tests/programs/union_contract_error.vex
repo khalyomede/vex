@@ -7,8 +7,8 @@ type Circle {}
 type Square {}
 
 union Shape implements Error {
-  Circle
-  Square
+    Circle
+    Square
 }
 
 return 0

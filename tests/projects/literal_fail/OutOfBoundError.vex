@@ -5,9 +5,9 @@ from vex import Float
 from vex import String
 
 type OutOfBoundError implements Error {
-  value: Float
+    value: Float
 }
 
 function (error: OutOfBoundError) message(): String {
-  return "Longitude must be between -180 and 180 (${error.value} provided)."
+    return "Longitude must be between -180 and 180 (${error.value} provided)."
 }

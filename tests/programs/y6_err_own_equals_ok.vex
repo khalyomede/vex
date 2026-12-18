@@ -7,16 +7,16 @@ from vex import String
 type LateError implements Error {}
 
 function (error: LateError) message(): String {
-  return "Late."
+    return "Late."
 }
 
 function (error: LateError) equals(value: LateError): Boolean {
-  return Boolean.True
+    return Boolean.True
 }
 
 variable same: Boolean = LateError {}.equals(value = LateError {})
 
 return match same {
-  Boolean.True -> 0
-  Boolean.False -> 1
+    Boolean.True -> 0
+    Boolean.False -> 1
 }

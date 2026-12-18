@@ -7,10 +7,10 @@ from vex import String
 from app import Book
 
 type Author {
-  name: String
-  books: List<Book>
+    name: String
+    books: List<Book>
 }
 
 function (author: Author) count(): Integer {
-  return author.books.length()
+    return author.books.length()
 }

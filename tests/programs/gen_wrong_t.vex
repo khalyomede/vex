@@ -4,7 +4,7 @@ from vex import List
 from vex import String
 
 type Page<T> {
-  items: List<T>
+    items: List<T>
 }
 
 variable p: Page<String> = Page(items = [1])

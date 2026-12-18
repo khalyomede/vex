@@ -10,69 +10,69 @@ from vex import Result
 from vex import String
 
 type Rgb {
-  red: Integer
-  green: Integer
-  blue: Integer
+    red: Integer
+    green: Integer
+    blue: Integer
 }
 
 type Rgba {
-  red: Integer
-  green: Integer
-  blue: Integer
-  alpha: Float
+    red: Integer
+    green: Integer
+    blue: Integer
+    alpha: Float
 }
 
 type Named {
-  name: String
+    name: String
 }
 
 enumerable Basic {
-  Black
-  White
+    Black
+    White
 }
 
 union Exact {
-  Rgb
-  Rgba
+    Rgb
+    Rgba
 }
 
 union Color {
-  Exact
-  Named
-  Basic
+    Exact
+    Named
+    Basic
 }
 
 type Printer {}
 
 function (printer: Printer) describe(color: Color): String {
-  return match color {
-    Rgb -> "rgb(${color.red}, ${color.green}, ${color.blue})"
-    Rgba -> "rgba(${color.red}, ${color.green}, ${color.blue}, ${color.alpha})"
-    Named -> "named ${color.name}"
-    Basic -> match color {
-      Basic.Black -> "black"
-      Basic.White -> "white"
+    return match color {
+        Rgb -> "rgb(${color.red}, ${color.green}, ${color.blue})"
+        Rgba -> "rgba(${color.red}, ${color.green}, ${color.blue}, ${color.alpha})"
+        Named -> "named ${color.name}"
+        Basic -> match color {
+            Basic.Black -> "black"
+            Basic.White -> "white"
+        }
     }
-  }
 }
 
 function (printer: Printer) is_exact(color: Color): Boolean {
-  return match color {
-    Exact -> printer.exact_kind(value = color)
-    Named
-    Basic -> Boolean.False
-  }
+    return match color {
+        Exact -> printer.exact_kind(value = color)
+        Named
+        Basic -> Boolean.False
+    }
 }
 
 function (printer: Printer) exact_kind(value: Exact): Boolean {
-  return match value {
-    Rgb(rgb: Rgb) -> rgb.red.is_greater_than(value = -1)
-    Rgba -> Boolean.True
-  }
+    return match value {
+        Rgb(rgb: Rgb) -> rgb.red.is_greater_than(value = -1)
+        Rgba -> Boolean.True
+    }
 }
 
 function (name: String) to_color(): Result<Color, OutputError> {
-  return Result.Ok(value = Named(name = name))
+    return Result.Ok(value = Named(name = name))
 }
 
 variable yellow: Color = Rgb(red = 255, green = 255, blue = 0)
@@ -81,17 +81,17 @@ variable widened: Color = exact
 variable colors: List<Color> = [yellow, widened, Named(name = "teal"), Basic.White]
 
 variable from_result: Color = match "olive".to_color() {
-  Result.Ok(color: Color) -> color
-  Result.Error -> Basic.Black
+    Result.Ok(color: Color) -> color
+    Result.Error -> Basic.Black
 }
 
 variable printer: Printer = Printer()
 
 variable lines: List<String> = colors.append(value = from_result).map(with = function (color: Color): String {
-  variable text: String = printer.describe(color = color)
-  variable exact_one: Boolean = printer.is_exact(color = color)
+    variable text: String = printer.describe(color = color)
+    variable exact_one: Boolean = printer.is_exact(color = color)
 
-  return "${text} ${exact_one}"
+    return "${text} ${exact_one}"
 })
 
 variable same: Boolean = yellow.equals(value = Rgb(red = 255, green = 255, blue = 0))
@@ -99,10 +99,10 @@ variable different: Boolean = yellow.equals(value = widened)
 variable checks: String = "equal ${same}, different ${different}"
 
 return match await lines.append(value = checks).aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
-  try await Output.log(message = line)
+    try await Output.log(message = line)
 
-  return Result.Ok(value = done)
+    return Result.Ok(value = done)
 }) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

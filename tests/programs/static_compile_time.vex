@@ -9,24 +9,24 @@ from vex import String
 type TooSmallError implements Error {}
 
 function (error: TooSmallError) message(): String {
-  variable minimum: Integer = Box.minimum()
+    variable minimum: Integer = Box.minimum()
 
-  return "A box is at least ${minimum} wide."
+    return "A box is at least ${minimum} wide."
 }
 
 type Box {
-  width: Integer
+    width: Integer
 }
 
 function Box.minimum(): Integer {
-  return 2
+    return 2
 }
 
 function Box.new(width: Integer): Result<Box, TooSmallError> {
-  return match width.is_less_than(value = Box.minimum()) {
-    Boolean.True -> Result.Error(value = TooSmallError())
-    Boolean.False -> Result.Ok(value = Box { width = width })
-  }
+    return match width.is_less_than(value = Box.minimum()) {
+        Boolean.True -> Result.Error(value = TooSmallError())
+        Boolean.False -> Result.Ok(value = Box { width = width })
+    }
 }
 
 variable wide: Box = Box(width = 5)

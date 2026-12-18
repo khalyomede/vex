@@ -5,18 +5,18 @@ from vex import List
 from vex import Maybe
 
 type Page<T> {
-  items: List<T>
-  number: Integer
+    items: List<T>
+    number: Integer
 }
 
 function Page<T>.first_page(items: List<T>): Page<T> {
-  return Page { items = items, number = 1 }
+    return Page { items = items, number = 1 }
 }
 
 function (page: Page<T>) first(): Maybe<T> {
-  return page.items.first()
+    return page.items.first()
 }
 
 function (page: Page<T>) map<U>(change: function (item: T): U): Page<U> {
-  return Page { items = page.items.map(with = function (item: T): U { return change(item = item) }), number = page.number }
+    return Page { items = page.items.map(with = function (item: T): U { return change(item = item) }), number = page.number }
 }

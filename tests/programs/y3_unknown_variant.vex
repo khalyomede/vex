@@ -1,8 +1,8 @@
 platform console
 
 enumerable Light {
-  Red
-  Green
+    Red
+    Green
 }
 
 variable l: Light = Light.Blue

@@ -3,11 +3,11 @@ platform console
 from vex import String
 
 contract Shape {
-  name(): String
+    name(): String
 }
 
 function (shape: Shape) describe(): String {
-  return shape.name()
+    return shape.name()
 }
 
 return 0

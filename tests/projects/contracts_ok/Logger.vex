@@ -6,5 +6,5 @@ from vex import Result
 from vex import String
 
 contract Logger {
-  async log(message: String): Result<Nothing, OutputError>
+    async log(message: String): Result<Nothing, OutputError>
 }

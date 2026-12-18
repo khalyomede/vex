@@ -4,11 +4,11 @@ from vex import Boolean
 from vex import List
 
 type Page<T> {
-  items: List<T>
+    items: List<T>
 }
 
 function (page: Page<T>) same(other: Page<T>): Boolean {
-  return page.equals(value = other)
+    return page.equals(value = other)
 }
 
 return 0

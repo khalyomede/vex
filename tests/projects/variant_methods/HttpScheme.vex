@@ -3,17 +3,17 @@ module app
 from vex import String
 
 enumerable HttpScheme {
-  Email
-  Http
-  Https
-  Ftp
+    Email
+    Http
+    Https
+    Ftp
 }
 
 function (scheme: HttpScheme) label(): String {
-  return match scheme {
-    HttpScheme.Email -> "mail"
-    HttpScheme.Http -> "web"
-    HttpScheme.Https -> "secure web"
-    HttpScheme.Ftp -> "ftp"
-  }
+    return match scheme {
+        HttpScheme.Email -> "mail"
+        HttpScheme.Http -> "web"
+        HttpScheme.Https -> "secure web"
+        HttpScheme.Ftp -> "ftp"
+    }
 }

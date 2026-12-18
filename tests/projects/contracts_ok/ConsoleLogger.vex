@@ -9,9 +9,9 @@ from vex import String
 from app import Logger
 
 type ConsoleLogger implements Logger {
-  prefix: String
+    prefix: String
 }
 
 async function (logger: ConsoleLogger) log(message: String): Result<Nothing, OutputError> {
-  return await Output.log(message = "${logger.prefix}${message}")
+    return await Output.log(message = "${logger.prefix}${message}")
 }

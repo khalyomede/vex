@@ -5,13 +5,13 @@ from vex import OverflowError
 from vex import Result
 
 type Counter {
-  value: Integer
+    value: Integer
 }
 
 function Counter.new(start: Integer): Result<Counter, OverflowError> {
-  variable next: Integer = try start.add(value = 1)
+    variable next: Integer = try start.add(value = 1)
 
-  return Result.Ok(value = Counter { value = next })
+    return Result.Ok(value = Counter { value = next })
 }
 
 variable c: Counter = Counter(start = 9223372036854775807)

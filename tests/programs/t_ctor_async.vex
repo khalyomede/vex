@@ -3,11 +3,11 @@ platform console
 from vex import Integer
 
 type Age {
-  years: Integer
+    years: Integer
 }
 
 async function Age.new(years: Integer): Age {
-  return Age { years = years }
+    return Age { years = years }
 }
 
 return 0

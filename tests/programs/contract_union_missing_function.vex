@@ -3,12 +3,12 @@ platform console
 from vex import String
 
 contract Describable {
-  describe(): String
+    describe(): String
 }
 
 enumerable Color implements Describable {
-  Red
-  Blue
+    Red
+    Blue
 }
 
 return 0

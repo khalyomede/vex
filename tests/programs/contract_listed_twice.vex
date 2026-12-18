@@ -4,11 +4,11 @@ from vex import Integer
 from vex import String
 
 contract Shape {
-  name(): String
+    name(): String
 }
 
 type Square implements Shape, Shape {
-  side: Integer
+    side: Integer
 }
 
 return 0

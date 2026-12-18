@@ -4,11 +4,11 @@ from vex import Integer
 from vex import String
 
 type Receipt {
-  total: Integer
+    total: Integer
 }
 
 function (receipt: Receipt) to_string(currency: String): String {
-  return currency
+    return currency
 }
 
 variable receipt: Receipt = Receipt(total = 3)

@@ -4,11 +4,11 @@ from vex import Integer
 from vex import String
 
 function (count: Integer) apply(action: function (value: Integer): Integer): Integer {
-  return action(value = count)
+    return action(value = count)
 }
 
 function (count: Integer) twice(action: function (value: Integer): String): Integer {
-  return count.apply(action = action)
+    return count.apply(action = action)
 }
 
 return 0

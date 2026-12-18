@@ -12,44 +12,44 @@ from vex import String
 type Program {}
 
 type Box<T> {
-  value: T
+    value: T
 }
 
 type Rule<T> {
-  label: String
-  test: function (item: T): Boolean
+    label: String
+    test: function (item: T): Boolean
 }
 
 function (rule: Rule<T>) passing(items: List<T>): List<T> {
-  return items.filter(with = function (item: T): Boolean { return rule.test(item = item) })
+    return items.filter(with = function (item: T): Boolean { return rule.test(item = item) })
 }
 
 type Stack<T> {
-  items: List<T>
+    items: List<T>
 }
 
 function (stack: Stack<T>) values(): List<T> {
-  return stack.items.aggregate(start = [], with = function (item: T, done: List<T>): List<T> {
-    return done.append(value = item)
-  })
+    return stack.items.aggregate(start = [], with = function (item: T, done: List<T>): List<T> {
+        return done.append(value = item)
+    })
 }
 
 function (stack: Stack<T>) boxed(): Stack<Box<T>> {
-  return Stack(items = stack.items.map(with = function (item: T): Box<T> { return Box(value = item) }))
+    return Stack(items = stack.items.map(with = function (item: T): Box<T> { return Box(value = item) }))
 }
 
 function (program: Program) wrap<T>(value: T): Box<T> {
-  return Box { value = value }
+    return Box { value = value }
 }
 
 function (program: Program) twice<T>(value: T): List<Box<T>> {
-  return [program.wrap(value = value), program.wrap(value = value)]
+    return [program.wrap(value = value), program.wrap(value = value)]
 }
 
 async function (program: Program) show<T>(items: List<T>, render: function (item: T): String): Result<Nothing, OutputError> {
-  try await Output.log(message = items.map(with = function (item: T): String { return render(item = item) }).join(separator = ","))
+    try await Output.log(message = items.map(with = function (item: T): String { return render(item = item) }).join(separator = ","))
 
-  return Result.Ok
+    return Result.Ok
 }
 
 variable program: Program = Program()
@@ -60,12 +60,12 @@ variable kept: List<Integer> = small.passing(items = stack.values())
 variable words: List<Box<String>> = program.twice(value = "hi")
 
 return match await program.show(items = boxes.values(), render = function (item: Box<Integer>): String { return item.value.to_string() }) {
-  Result.Error -> 1
-  Result.Ok -> match await program.show(items = kept, render = function (item: Integer): String { return item.to_string() }) {
     Result.Error -> 1
-    Result.Ok -> match await program.show(items = words, render = function (item: Box<String>): String { return item.value }) {
-      Result.Error -> 1
-      Result.Ok -> 0
+    Result.Ok -> match await program.show(items = kept, render = function (item: Integer): String { return item.to_string() }) {
+        Result.Error -> 1
+        Result.Ok -> match await program.show(items = words, render = function (item: Box<String>): String { return item.value }) {
+            Result.Error -> 1
+            Result.Ok -> 0
+        }
     }
-  }
 }

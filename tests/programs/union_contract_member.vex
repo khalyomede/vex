@@ -3,20 +3,20 @@ platform console
 from vex import String
 
 contract Describable {
-  describe(): String
+    describe(): String
 }
 
 type Circle implements Describable {}
 
 function (circle: Circle) describe(): String {
-  return "a circle"
+    return "a circle"
 }
 
 type Square {}
 
 union Shape implements Describable {
-  Circle
-  Square
+    Circle
+    Square
 }
 
 return 0

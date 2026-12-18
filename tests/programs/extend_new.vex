@@ -3,7 +3,7 @@ platform console
 from vex import Integer
 
 function Integer.new(value: Integer): Integer {
-  return value
+    return value
 }
 
 return 0

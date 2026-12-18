@@ -4,13 +4,13 @@ from vex import OutputError
 from vex import OverflowError
 
 union AError {
-  OutputError
-  BError
+    OutputError
+    BError
 }
 
 union BError {
-  OverflowError
-  AError
+    OverflowError
+    AError
 }
 
 return 0

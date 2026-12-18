@@ -3,7 +3,7 @@ platform console
 from vex import String
 
 contract Shape {
-  name(): String
+    name(): String
 }
 
 variable shape: Shape = Shape()

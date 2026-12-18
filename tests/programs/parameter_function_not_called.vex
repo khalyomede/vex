@@ -3,7 +3,7 @@ platform console
 from vex import Integer
 
 function (count: Integer) apply(action: function (value: Integer): Integer): Integer {
-  return 1
+    return 1
 }
 
 variable result: Integer = 2.apply(action = 3)

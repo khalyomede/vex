@@ -5,23 +5,23 @@ from vex import Integer
 from vex import String
 
 contract Shape {
-  name(): String
+    name(): String
 }
 
 type Square implements Shape {
-  side: Integer
+    side: Integer
 }
 
 function (square: Square) name(): String {
-  return "square"
+    return "square"
 }
 
 type Drawing {
-  shape: Shape
+    shape: Shape
 }
 
 function (drawing: Drawing) same(other: Shape): Boolean {
-  return drawing.shape.equals(value = other)
+    return drawing.shape.equals(value = other)
 }
 
 return 0

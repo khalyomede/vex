@@ -8,26 +8,26 @@ from vex import Result
 from vex import Test
 
 return await Test.run(tests = [
-  Test(name = "adds", run = function (): Result<Nothing, Error> {
-    variable sum: Integer = try 2.add(value = 2)
+    Test(name = "adds", run = function (): Result<Nothing, Error> {
+        variable sum: Integer = try 2.add(value = 2)
 
-    try Assert.equal(actual = sum, expected = 5)
+        try Assert.equal(actual = sum, expected = 5)
 
-    return Result.Ok
-  }),
-  Test(name = "overflows", run = function (): Result<Nothing, Error> {
-    variable big: Integer = try 9223372036854775807.add(value = 1)
+        return Result.Ok
+    }),
+    Test(name = "overflows", run = function (): Result<Nothing, Error> {
+        variable big: Integer = try 9223372036854775807.add(value = 1)
 
-    return Result.Ok
-  }),
-  Test(name = "texts", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = "a", expected = "b")
+        return Result.Ok
+    }),
+    Test(name = "texts", run = function (): Result<Nothing, Error> {
+        try Assert.equal(actual = "a", expected = "b")
 
-    return Result.Ok
-  }),
-  Test(name = "passes", run = function (): Result<Nothing, Error> {
-    try Assert.false(value = 1.equals(value = 2))
+        return Result.Ok
+    }),
+    Test(name = "passes", run = function (): Result<Nothing, Error> {
+        try Assert.false(value = 1.equals(value = 2))
 
-    return Result.Ok
-  })
+        return Result.Ok
+    })
 ])

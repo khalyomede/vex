@@ -4,28 +4,28 @@ from vex import Integer
 from vex import String
 
 type Rgb {
-  red: Integer
+    red: Integer
 }
 
 type Named {
-  name: String
+    name: String
 }
 
 union Color {
-  Rgb
-  Named
+    Rgb
+    Named
 }
 
 type Other {
-  value: Integer
+    value: Integer
 }
 
 variable color: Color = Rgb(red = 1)
 
 variable text: String = match color {
-  Rgb -> "rgb"
-  Named -> "named"
-  Other -> "other"
+    Rgb -> "rgb"
+    Named -> "named"
+    Other -> "other"
 }
 
 return 0

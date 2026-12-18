@@ -6,12 +6,12 @@ from vex import Result
 from vex import String
 
 type Button {
-  label: String
-  on_click: function (clicks: Integer): Result<String, ConversionError>
+    label: String
+    on_click: function (clicks: Integer): Result<String, ConversionError>
 }
 
 function (button: Button) on_click(clicks: Integer): Result<String, ConversionError> {
-  return Result.Ok(value = "clicked")
+    return Result.Ok(value = "clicked")
 }
 
 return 0

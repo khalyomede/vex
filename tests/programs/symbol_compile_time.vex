@@ -8,18 +8,18 @@ from vex import String
 type LongCodeError implements Error {}
 
 function (error: LongCodeError) message(): String {
-  return "A country code is two letters."
+    return "A country code is two letters."
 }
 
 type CountryCode {
-  value: String
+    value: String
 }
 
 function CountryCode.new(value: String): Result<CountryCode, LongCodeError> {
-  return match value.length().equals(value = 2) {
-    Boolean.True -> Result.Ok(value = CountryCode { value = value })
-    Boolean.False -> Result.Error(value = LongCodeError())
-  }
+    return match value.length().equals(value = 2) {
+        Boolean.True -> Result.Ok(value = CountryCode { value = value })
+        Boolean.False -> Result.Error(value = LongCodeError())
+    }
 }
 
 variable french: CountryCode = CountryCode(value = "FR")

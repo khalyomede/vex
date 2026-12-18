@@ -6,34 +6,34 @@ from vex import Result
 from vex import String
 
 enumerable HttpScheme {
-  Email
-  Http
-  Https
-  Ftp
+    Email
+    Http
+    Https
+    Ftp
 }
 
 function (scheme: HttpScheme) prefix(): String {
-  return match scheme {
-    HttpScheme.Email -> "mailto:"
-    HttpScheme.Http -> "http://"
-    HttpScheme.Https -> "https://"
-    HttpScheme.Ftp -> "ftp://"
-  }
+    return match scheme {
+        HttpScheme.Email -> "mailto:"
+        HttpScheme.Http -> "http://"
+        HttpScheme.Https -> "https://"
+        HttpScheme.Ftp -> "ftp://"
+    }
 }
 
 function (scheme: HttpScheme) is_secure(): Boolean {
-  return match scheme {
-    HttpScheme.Https -> Boolean.True
-    HttpScheme.Email -> Boolean.False
-    HttpScheme.Http -> Boolean.False
-    HttpScheme.Ftp -> Boolean.False
-  }
+    return match scheme {
+        HttpScheme.Https -> Boolean.True
+        HttpScheme.Email -> Boolean.False
+        HttpScheme.Http -> Boolean.False
+        HttpScheme.Ftp -> Boolean.False
+    }
 }
 
 function (scheme: HttpScheme) link(host: String): String {
-  variable start: String = scheme.prefix()
+    variable start: String = scheme.prefix()
 
-  return "${start}${host}"
+    return "${start}${host}"
 }
 
 variable ftp: HttpScheme = HttpScheme.Ftp
@@ -42,9 +42,9 @@ variable a: String = ftp.link(host = "example.org")
 variable b: String = secure.link(host = "example.org")
 
 return match await Output.log(message = "${a} ${b}") {
-  Result.Ok -> match secure.is_secure().and(value = ftp.is_secure().not()) {
-    Boolean.True -> 0
-    Boolean.False -> 2
-  }
-  Result.Error -> 1
+    Result.Ok -> match secure.is_secure().and(value = ftp.is_secure().not()) {
+        Boolean.True -> 0
+        Boolean.False -> 2
+    }
+    Result.Error -> 1
 }

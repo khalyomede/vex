@@ -13,23 +13,23 @@ from vex import String
 from vex import Test
 
 variable prices: Map<String, Decimal> = [
-  "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10)
+    "apple": Decimal(value = 1.20),
+    "pear": Decimal(value = 2.10)
 ]
 
 variable tests: List<Test> = [
-  Test(name = "the order does not matter", run = function (): Result<Nothing, Error> {
-    return Assert.equal(actual = prices, expected = [
-      "pear": Decimal(value = 2.1),
-      "apple": Decimal(value = 1.2)
-    ])
-  }),
-  Test(name = "the first entry", run = function (): Result<Nothing, Error> {
-    return Assert.equal(actual = prices.entries().first(), expected = Maybe.Some(value = Entry(key = "apple", value = Decimal(value = 1.20))))
-  }),
-  Test(name = "a price changed", run = function (): Result<Nothing, Error> {
-    return Assert.equal(actual = prices.with(key = "pear", value = Decimal(value = 2.30)), expected = prices)
-  })
+    Test(name = "the order does not matter", run = function (): Result<Nothing, Error> {
+        return Assert.equal(actual = prices, expected = [
+            "pear": Decimal(value = 2.1),
+            "apple": Decimal(value = 1.2)
+        ])
+    }),
+    Test(name = "the first entry", run = function (): Result<Nothing, Error> {
+        return Assert.equal(actual = prices.entries().first(), expected = Maybe.Some(value = Entry(key = "apple", value = Decimal(value = 1.20))))
+    }),
+    Test(name = "a price changed", run = function (): Result<Nothing, Error> {
+        return Assert.equal(actual = prices.with(key = "pear", value = Decimal(value = 2.30)), expected = prices)
+    })
 ]
 
 return await Test.run(tests = tests)

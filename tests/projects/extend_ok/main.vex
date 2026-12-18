@@ -12,11 +12,11 @@ from app.geography import Integer
 variable number: Integer = Integer.answer()
 
 variable text: String = match number.is_even().and(value = number.is_valid_longitude()) {
-  Boolean.True -> "even and a valid longitude"
-  Boolean.False -> "no"
+    Boolean.True -> "even and a valid longitude"
+    Boolean.False -> "no"
 }
 
 return match await Output.log(message = text) {
-  Result.Error -> 1
-  Result.Ok -> 0
+    Result.Error -> 1
+    Result.Ok -> 0
 }

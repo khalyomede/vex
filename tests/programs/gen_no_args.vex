@@ -3,7 +3,7 @@ platform console
 from vex import List
 
 type Page<T> {
-  items: List<T>
+    items: List<T>
 }
 
 variable p: Page = Page(items = [1])

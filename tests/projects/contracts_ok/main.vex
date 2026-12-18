@@ -13,12 +13,12 @@ variable quiet: Greeter = Greeter(logger = SilentLogger())
 variable leveled: Greeter = Greeter(logger = LogLevel.Info)
 
 return match await quiet.greet(name = "nobody") {
-  Result.Error -> 1
-  Result.Ok -> match await loud.greet(name = "Anwar") {
-    Result.Error -> 2
-    Result.Ok -> match await leveled.greet(name = "Grace") {
-      Result.Error -> 3
-      Result.Ok -> 0
+    Result.Error -> 1
+    Result.Ok -> match await loud.greet(name = "Anwar") {
+        Result.Error -> 2
+        Result.Ok -> match await leveled.greet(name = "Grace") {
+            Result.Error -> 3
+            Result.Ok -> 0
+        }
     }
-  }
 }

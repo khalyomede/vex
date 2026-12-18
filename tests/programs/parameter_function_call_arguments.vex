@@ -3,7 +3,7 @@ platform console
 from vex import Integer
 
 function (count: Integer) apply(action: function (value: Integer): Integer): Integer {
-  return action(number = count)
+    return action(number = count)
 }
 
 return 0

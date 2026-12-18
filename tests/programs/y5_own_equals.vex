@@ -3,12 +3,12 @@ platform console
 from vex import Boolean
 
 enumerable Light {
-  Red
-  Green
+    Red
+    Green
 }
 
 function (light: Light) equals(value: Light): Boolean {
-  return Boolean.True
+    return Boolean.True
 }
 
 return 0

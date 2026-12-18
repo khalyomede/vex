@@ -7,7 +7,7 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) f(n: Integer): Integer {
-  yield n
+    yield n
 }
 
 return 0

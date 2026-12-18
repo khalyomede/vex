@@ -8,9 +8,9 @@ from vex import Result
 variable n: Integer = 3
 
 return match await Output.log(message = match n.is_greater_than(value = 2) {
-  Boolean.True -> "big"
-  Boolean.False -> "small"
+    Boolean.True -> "big"
+    Boolean.False -> "small"
 }) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

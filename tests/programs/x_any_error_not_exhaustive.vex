@@ -10,14 +10,14 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) divide(a: Integer, b: Integer): Result<Integer, Error> {
-  variable q: Integer = try a.divide(value = b)
+    variable q: Integer = try a.divide(value = b)
 
-  return Result.Ok(value = q)
+    return Result.Ok(value = q)
 }
 
 return match program.divide(a = 1, b = 0) {
-  Result.Ok -> 1
-  Result.Error(error: Error) -> match error {
-    DivisionByZeroError -> 0
-  }
+    Result.Ok -> 1
+    Result.Error(error: Error) -> match error {
+        DivisionByZeroError -> 0
+    }
 }

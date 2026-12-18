@@ -11,13 +11,13 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) f(): Result<Integer, DivisionError> {
-  return 1.divide(value = 0)
+    return 1.divide(value = 0)
 }
 
 return match program.f() {
-  Result.Ok -> 1
-  Result.Error(error: DivisionError) -> match error {
-    OverflowError -> 2
-    Error -> 0
-  }
+    Result.Ok -> 1
+    Result.Error(error: DivisionError) -> match error {
+        OverflowError -> 2
+        Error -> 0
+    }
 }

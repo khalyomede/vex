@@ -11,32 +11,32 @@ type Program {}
 variable program: Program = Program()
 
 type Big {
-  n: Integer
+    n: Integer
 }
 
 type TooSmallError implements Error {
-  n: Integer
+    n: Integer
 }
 
 function (error: TooSmallError) message(): String {
-  return "too small"
+    return "too small"
 }
 
 function (program: Program) count(n: Integer): Integer {
-  return match n.is_greater_than(value = 0) {
-    Boolean.True -> match n.add(value = -1) {
-      Result.Ok(next: Integer) -> program.count(n = next)
-      Result.Error -> 0
+    return match n.is_greater_than(value = 0) {
+        Boolean.True -> match n.add(value = -1) {
+            Result.Ok(next: Integer) -> program.count(n = next)
+            Result.Error -> 0
+        }
+        Boolean.False -> 0
     }
-    Boolean.False -> 0
-  }
 }
 
 function Big.new(n: Integer): Result<Big, TooSmallError> {
-  return match Program().count(n = n).equals(value = 0) {
-    Boolean.True -> Result.Ok(value = Big { n = n })
-    Boolean.False -> Result.Error(value = TooSmallError { n = n })
-  }
+    return match Program().count(n = n).equals(value = 0) {
+        Boolean.True -> Result.Ok(value = Big { n = n })
+        Boolean.False -> Result.Error(value = TooSmallError { n = n })
+    }
 }
 
 variable b: Big = Big(n = 10000000)

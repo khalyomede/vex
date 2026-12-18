@@ -4,9 +4,9 @@ from vex import Boolean
 from vex import Integer
 
 variable n: Integer = match Boolean.True {
-  Boolean.True
-  Boolean.True -> 0
-  Boolean.False -> 1
+    Boolean.True
+    Boolean.True -> 0
+    Boolean.False -> 1
 }
 
 return 0

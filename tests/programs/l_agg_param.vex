@@ -4,7 +4,7 @@ from vex import Float
 from vex import Integer
 
 variable t: Integer = [1].aggregate(start = 0, with = function (n: Integer, total: Float): Integer {
-  return n
+    return n
 })
 
 return 0

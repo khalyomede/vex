@@ -3,19 +3,19 @@ platform console
 from vex import String
 
 enumerable HttpScheme {
-  Email
-  Http
-  Https
-  Ftp
+    Email
+    Http
+    Https
+    Ftp
 }
 
 function (scheme: HttpScheme) prefix(): String {
-  return match scheme {
-    HttpScheme.Email -> "mailto:"
-    HttpScheme.Http -> "http://"
-    HttpScheme.Https -> "https://"
-    HttpScheme.Ftp -> "ftp://"
-  }
+    return match scheme {
+        HttpScheme.Email -> "mailto:"
+        HttpScheme.Http -> "http://"
+        HttpScheme.Https -> "https://"
+        HttpScheme.Ftp -> "ftp://"
+    }
 }
 
 variable s: HttpScheme = HttpScheme.Http

@@ -9,42 +9,42 @@ from vex import Result
 from vex import String
 
 function (number: Integer) is_even(): Boolean {
-  return match number.remainder(value = 2) {
-    Result.Ok(rest: Integer) -> rest.equals(value = 0)
-    Result.Error -> Boolean.False
-  }
+    return match number.remainder(value = 2) {
+        Result.Ok(rest: Integer) -> rest.equals(value = 0)
+        Result.Error -> Boolean.False
+    }
 }
 
 function Integer.answer(): Integer {
-  return 42
+    return 42
 }
 
 function (text: String) shout(): String {
-  return "${text}!"
+    return "${text}!"
 }
 
 function (flag: Boolean) yes_no(): String {
-  return match flag {
-    Boolean.True -> "yes"
-    Boolean.False -> "no"
-  }
+    return match flag {
+        Boolean.True -> "yes"
+        Boolean.False -> "no"
+    }
 }
 
 type OddError implements Error {}
 
 function (error: OddError) message(): String {
-  return "Pairs hold an even number."
+    return "Pairs hold an even number."
 }
 
 type Pair {
-  count: Integer
+    count: Integer
 }
 
 function Pair.new(count: Integer): Result<Pair, OddError> {
-  return match count.is_even() {
-    Boolean.True -> Result.Ok(value = Pair { count = count })
-    Boolean.False -> Result.Error(value = OddError())
-  }
+    return match count.is_even() {
+        Boolean.True -> Result.Ok(value = Pair { count = count })
+        Boolean.False -> Result.Error(value = OddError())
+    }
 }
 
 variable pair: Pair = Pair(count = 4)
@@ -53,9 +53,9 @@ variable evens: List<String> = numbers.filter(with = function (number: Integer):
 variable text: String = evens.join(separator = ", ").shout()
 
 return match await Output.log(message = text) {
-  Result.Error -> 1
-  Result.Ok -> match await Output.log(message = Integer.answer().is_even().yes_no()) {
-    Result.Error -> 2
-    Result.Ok -> 0
-  }
+    Result.Error -> 1
+    Result.Ok -> match await Output.log(message = Integer.answer().is_even().yes_no()) {
+        Result.Error -> 2
+        Result.Ok -> 0
+    }
 }

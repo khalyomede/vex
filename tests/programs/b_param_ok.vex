@@ -8,15 +8,15 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) choose(flag: Boolean): Integer {
-  return match flag {
-    Boolean.True -> 10
-    Boolean.False -> 20
-  }
+    return match flag {
+        Boolean.True -> 10
+        Boolean.False -> 20
+    }
 }
 
 variable picked: Integer = program.choose(flag = Boolean.False)
 
 return match picked.equals(value = 20) {
-  Boolean.True -> 0
-  Boolean.False -> 1
+    Boolean.True -> 0
+    Boolean.False -> 1
 }

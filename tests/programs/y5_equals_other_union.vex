@@ -3,13 +3,13 @@ platform console
 from vex import Boolean
 
 enumerable Light {
-  Red
-  Green
+    Red
+    Green
 }
 
 enumerable Sound {
-  Loud
-  Quiet
+    Loud
+    Quiet
 }
 
 variable same: Boolean = Light.Red.equals(value = Sound.Loud)

@@ -13,51 +13,51 @@ from vex import String
 
 // A union groups errors, so one function can pass on several kinds.
 union GreetError {
-  OutputError
-  OverflowError
+    OutputError
+    OverflowError
 }
 
 type Visit {
-  name: String
-  year: Integer
+    name: String
+    year: Integer
 }
 
 // An async function that can fail passes its errors on with try.
 async function (visit: Visit) greet(): Result<Nothing, OutputError> {
-  try await Output.log(message = "hello ${visit.name}")
-  try await Output.log(message = "goodbye ${visit.name}")
+    try await Output.log(message = "hello ${visit.name}")
+    try await Output.log(message = "goodbye ${visit.name}")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 // A sync function: Integer arithmetic can overflow, so add returns a Result.
 function (visit: Visit) next_year(): Result<Integer, OverflowError> {
-  variable next: Integer = try visit.year.add(value = 1)
+    variable next: Integer = try visit.year.add(value = 1)
 
-  return Result.Ok(value = next)
+    return Result.Ok(value = next)
 }
 
 // Both errors fit in GreetError, so both calls can use try.
 async function (visit: Visit) greet_and_plan(): Result<Nothing, GreetError> {
-  try await visit.greet()
+    try await visit.greet()
 
-  variable next: Integer = try visit.next_year()
+    variable next: Integer = try visit.next_year()
 
-  try await Output.log(message = "see you in ${next}")
+    try await Output.log(message = "see you in ${next}")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 variable visit: Visit = Visit(name = "Anwar", year = 2026)
 
 return match await visit.greet_and_plan() {
-  Result.Ok -> 0
-  // Match precisely where it matters, then let OutputError cover every other output error.
-  Result.Error(error: GreetError) -> match error {
-    DiskFullError -> 2
-    BrokenPipeError -> 3
-    FileDescriptorUnavailableError -> 4
-    OutputError -> 1
-    OverflowError -> 5
-  }
+    Result.Ok -> 0
+    // Match precisely where it matters, then let OutputError cover every other output error.
+    Result.Error(error: GreetError) -> match error {
+        DiskFullError -> 2
+        BrokenPipeError -> 3
+        FileDescriptorUnavailableError -> 4
+        OutputError -> 1
+        OverflowError -> 5
+    }
 }

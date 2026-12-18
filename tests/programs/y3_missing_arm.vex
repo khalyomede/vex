@@ -1,12 +1,12 @@
 platform console
 
 enumerable Light {
-  Red
-  Green
+    Red
+    Green
 }
 
 variable l: Light = Light.Red
 
 return match l {
-  Light.Red -> 0
+    Light.Red -> 0
 }

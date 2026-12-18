@@ -11,52 +11,52 @@ from vex import String
 
 // A Shape is any type that has these two functions.
 contract Shape {
-  name(): String
-  area(): Result<Integer, OverflowError>
+    name(): String
+    area(): Result<Integer, OverflowError>
 }
 
 type Square implements Shape {
-  side: Integer
+    side: Integer
 }
 
 function (square: Square) name(): String {
-  return "square"
+    return "square"
 }
 
 function (square: Square) area(): Result<Integer, OverflowError> {
-  return square.side.multiply(value = square.side)
+    return square.side.multiply(value = square.side)
 }
 
 type Rectangle implements Shape {
-  width: Integer
-  height: Integer
+    width: Integer
+    height: Integer
 }
 
 function (rectangle: Rectangle) name(): String {
-  return "rectangle"
+    return "rectangle"
 }
 
 function (rectangle: Rectangle) area(): Result<Integer, OverflowError> {
-  return rectangle.width.multiply(value = rectangle.height)
+    return rectangle.width.multiply(value = rectangle.height)
 }
 
 union PrintError {
-  OutputError
-  OverflowError
+    OutputError
+    OverflowError
 }
 
 type Printer {
-  prefix: String
+    prefix: String
 }
 
 // Any shape can be printed: area() runs the function of the shape's own type.
 async function (printer: Printer) print(shape: Shape): Result<Nothing, PrintError> {
-  variable name: String = shape.name()
-  variable area: Integer = try shape.area()
+    variable name: String = shape.name()
+    variable area: Integer = try shape.area()
 
-  try await Output.log(message = "${printer.prefix}The ${name} has an area of ${area}.")
+    try await Output.log(message = "${printer.prefix}The ${name} has an area of ${area}.")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 variable printer: Printer = Printer(prefix = "- ")
@@ -66,12 +66,12 @@ variable shapes: List<Shape> = [Square(side = 3), Rectangle(width = 2, height = 
 variable names: String = shapes.map(with = function (shape: Shape): String { return shape.name() }).join(separator = " and ")
 
 return match await Output.log(message = "Shapes: ${names}.") {
-  Result.Error -> 1
-  Result.Ok -> match await printer.print(shape = Square(side = 3)) {
     Result.Error -> 1
-    Result.Ok -> match await printer.print(shape = Rectangle(width = 2, height = 5)) {
-      Result.Error -> 1
-      Result.Ok -> 0
+    Result.Ok -> match await printer.print(shape = Square(side = 3)) {
+        Result.Error -> 1
+        Result.Ok -> match await printer.print(shape = Rectangle(width = 2, height = 5)) {
+            Result.Error -> 1
+            Result.Ok -> 0
+        }
     }
-  }
 }

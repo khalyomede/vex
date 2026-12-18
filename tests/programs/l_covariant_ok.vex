@@ -13,34 +13,34 @@ variable program: Program = Program()
 type LateError implements Error {}
 
 function (error: LateError) message(): String {
-  return "late"
+    return "late"
 }
 
 type LostError implements Error {}
 
 function (error: LostError) message(): String {
-  return "lost"
+    return "lost"
 }
 
 union DeliveryError {
-  LateError
-  LostError
+    LateError
+    LostError
 }
 
 function (program: Program) first_message(errors: List<DeliveryError>): String {
-  return match errors.get(index = 1) {
-    Maybe.Some(error: DeliveryError) -> match error {
-      LateError(late: LateError) -> late.message()
-      LostError(lost: LostError) -> lost.message()
+    return match errors.get(index = 1) {
+        Maybe.Some(error: DeliveryError) -> match error {
+            LateError(late: LateError) -> late.message()
+            LostError(lost: LostError) -> lost.message()
+        }
+        Maybe.None -> "none"
     }
-    Maybe.None -> "none"
-  }
 }
 
 variable lates: List<LateError> = [LateError(), LateError()]
 variable mixed: List<DeliveryError> = [LateError(), LostError()]
 
 return match program.first_message(errors = lates).equals(value = "late").and(value = program.first_message(errors = mixed).equals(value = "lost")) {
-  Boolean.True -> 0
-  Boolean.False -> 1
+    Boolean.True -> 0
+    Boolean.False -> 1
 }

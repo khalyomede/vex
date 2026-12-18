@@ -10,8 +10,8 @@ from vex import String
 from app.geography import Longitude
 
 type Place {
-  name: String
-  longitude: Longitude
+    name: String
+    longitude: Longitude
 }
 == ./geography/Longitude.vex
 module app.geography
@@ -19,7 +19,7 @@ module app.geography
 from vex import Integer
 
 type Longitude {
-  value: Integer
+    value: Integer
 }
 == ./main.vex
 platform console
@@ -34,6 +34,6 @@ from app.geography import Longitude
 variable paris: Place = Place(name = "Paris", longitude = Longitude(value = 2))
 
 return match await Output.log(message = paris.name) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

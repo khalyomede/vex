@@ -7,8 +7,8 @@ from vex import Result
 from vex import String
 
 type Button {
-  label: String
-  on_click: function (clicks: Integer): Result<String, ConversionError>
+    label: String
+    on_click: function (clicks: Integer): Result<String, ConversionError>
 }
 
 variable clicks: List<function (): Integer> = []

@@ -1,7 +1,7 @@
 y3_same_line.vex:3:7
 Variants are written one per line:
 enumerable Light {
-  First
-  Second
+    First
+    Second
 }
 (does not compile)

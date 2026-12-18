@@ -1,3 +1,3 @@
-await_sync.vex:13:7
+await_sync.vex:13:9
 'await' can only be used inside an async function. Declare it: async function f(...)
 (does not compile)

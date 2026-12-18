@@ -10,9 +10,9 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) f(): Result<Nothing, OutputError> {
-  try await Output.log(message = "x")
+    try await Output.log(message = "x")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 return 0

@@ -4,8 +4,8 @@ from vex import Integer
 from vex import Result
 
 variable r: Integer = match 2.multiply(value = 1.5) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }
 
 return r

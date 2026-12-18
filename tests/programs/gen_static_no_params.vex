@@ -3,11 +3,11 @@ platform console
 from vex import List
 
 type Page<T> {
-  items: List<T>
+    items: List<T>
 }
 
 function Page.empty(): Page<T> {
-  return Page { items = [] }
+    return Page { items = [] }
 }
 
 return 0

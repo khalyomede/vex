@@ -5,13 +5,13 @@ from vex import Integer
 from vex import Result
 
 type Ratio {
-  value: Integer
+    value: Integer
 }
 
 function Ratio.new(top: Integer, bottom: Integer): Result<Ratio, DivisionError> {
-  variable value: Integer = try top.divide(value = bottom)
+    variable value: Integer = try top.divide(value = bottom)
 
-  return Result.Ok(value = Ratio { value = value })
+    return Result.Ok(value = Ratio { value = value })
 }
 
 variable good: Ratio = Ratio(top = 10, bottom = 3)

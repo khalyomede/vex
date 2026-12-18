@@ -1,4 +1,4 @@
-o_add_to_union.vex:19:3
+o_add_to_union.vex:19:5
 This 'try' can pass on OutputError, but the function "f" can only fail with AppError (DiskFullError, OverflowError).
 Add OutputError to the union AppError, or handle this error with 'match'.
 (does not compile)

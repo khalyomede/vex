@@ -3,5 +3,5 @@ module app.geography
 from vex import Boolean
 
 function (degrees: Integer) is_even(): Boolean {
-  return Boolean.True
+    return Boolean.True
 }

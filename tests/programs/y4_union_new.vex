@@ -1,12 +1,12 @@
 platform console
 
 enumerable Light {
-  Red
-  Green
+    Red
+    Green
 }
 
 function Light.new(): Light {
-  return Light.Red
+    return Light.Red
 }
 
 return 0

@@ -9,10 +9,10 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
-  return Result.Ok(value = n)
+    return Result.Ok(value = n)
 }
 
 return match program.f(n = 1, m = 2) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

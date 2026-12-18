@@ -7,6 +7,6 @@ from vex import String
 variable xs: List<String> = ["a"]
 
 return match xs.sum() {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

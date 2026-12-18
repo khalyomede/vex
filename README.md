@@ -283,7 +283,8 @@ variable count: Integer = 3
 
 The layout, in short:
 
-- Two spaces per level, and at most one blank line in a row.
+- Files are UTF-8, without a byte order mark, with `\n` line breaks.
+- Four spaces per level, never tabs, and at most one blank line in a row. The examples of this documentation use two spaces, to stay compact.
 - The imports come right after the `platform` or `module` line and a blank line: those from `vex`, sorted, then those from your project, sorted, each group followed by a blank line.
 - Arguments and list items are all on one line, or one per line, when the line breaks right after `(` or `[`. The closing bracket then takes its own line, and the last item has no comma after it.
 - A chain of calls can put each `.call(...)` on its own line, one level further.

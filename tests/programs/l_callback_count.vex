@@ -8,11 +8,11 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) add(a: Integer, b: Integer): Integer {
-  return a
+    return a
 }
 
 variable xs: List<Integer> = [1].map(with = function (a: Integer, b: Integer): Integer {
-  return a
+    return a
 })
 
 return 0

@@ -1,7 +1,7 @@
-y3_bar.vex:4:3
+y3_bar.vex:4:5
 Red is not a type. A union joins existing types.
 To declare your own variants, write: enumerable Light {
-  Red
-  Green
+    Red
+    Green
 }
 (does not compile)

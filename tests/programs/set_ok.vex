@@ -11,28 +11,28 @@ from vex import Set
 from vex import String
 
 enumerable Size {
-  Small
-  Large
+    Small
+    Large
 }
 
 variable tags: Set<String> = match ["new", "sale", "new", "promo", "sale"].unique().to_set() {
-  Result.Ok(unique_tags: Set<String>) -> unique_tags
-  Result.Error -> Set<String>.empty()
+    Result.Ok(unique_tags: Set<String>) -> unique_tags
+    Result.Error -> Set<String>.empty()
 }
 
 variable none: Set<String> = Set<String>.empty()
 
 variable repeated: Boolean = match ["new", "new"].to_set() {
-  Result.Ok -> Boolean.False
-  Result.Error -> Boolean.True
+    Result.Ok -> Boolean.False
+    Result.Error -> Boolean.True
 }
 
 variable more: Set<String> = tags.with(value = "gift").with(value = "new")
 variable fewer: Set<String> = more.without(value = "sale").without(value = "missing")
 
 variable others: Set<String> = match ["promo", "clearance"].to_set() {
-  Result.Ok(other_tags: Set<String>) -> other_tags
-  Result.Error -> Set<String>.empty()
+    Result.Ok(other_tags: Set<String>) -> other_tags
+    Result.Error -> Set<String>.empty()
 }
 
 variable both: Set<String> = tags.union(value = others)
@@ -40,18 +40,18 @@ variable shared: Set<String> = tags.intersection(value = others)
 variable only_tags: Set<String> = tags.difference(value = others)
 
 variable amounts: Set<Decimal> = match [Decimal(value = 2.5), Decimal(value = 2.50), Decimal(value = 1.0)].unique().to_set() {
-  Result.Ok(unique_amounts: Set<Decimal>) -> unique_amounts
-  Result.Error -> Set<Decimal>.empty()
+    Result.Ok(unique_amounts: Set<Decimal>) -> unique_amounts
+    Result.Error -> Set<Decimal>.empty()
 }
 
 variable sizes: Set<Size> = match [Size.Large, Size.Small, Size.Large].unique().to_set() {
-  Result.Ok(unique_sizes: Set<Size>) -> unique_sizes
-  Result.Error -> Set<Size>.empty()
+    Result.Ok(unique_sizes: Set<Size>) -> unique_sizes
+    Result.Error -> Set<Size>.empty()
 }
 
 variable reordered: Boolean = match ["sale", "promo", "new"].to_set() {
-  Result.Ok(reordered_tags: Set<String>) -> reordered_tags.equals(value = tags)
-  Result.Error -> Boolean.False
+    Result.Ok(reordered_tags: Set<String>) -> reordered_tags.equals(value = tags)
+    Result.Error -> Boolean.False
 }
 
 variable unique_names: String = ["ada", "bob", "ada", "cy", "bob"].unique().join(separator = ", ")
@@ -70,23 +70,23 @@ variable amount_count: Integer = amounts.length()
 variable size_count: Integer = sizes.length()
 
 variable report: List<String> = [
-  "tags: ${shown} (${count})",
-  "with: ${more_shown}",
-  "without: ${fewer_shown}",
-  "union: ${both_shown}",
-  "intersection: ${shared_shown}",
-  "difference: ${only_shown}",
-  "empty: ${empty}, sale: ${on_sale}, gift: ${gift}",
-  "decimals: ${amount_count}, sizes: ${size_count}",
-  "same in another order: ${reordered}, different: ${different}",
-  "to_set with a repeat fails: ${repeated}, unique: ${unique_names}"
+    "tags: ${shown} (${count})",
+    "with: ${more_shown}",
+    "without: ${fewer_shown}",
+    "union: ${both_shown}",
+    "intersection: ${shared_shown}",
+    "difference: ${only_shown}",
+    "empty: ${empty}, sale: ${on_sale}, gift: ${gift}",
+    "decimals: ${amount_count}, sizes: ${size_count}",
+    "same in another order: ${reordered}, different: ${different}",
+    "to_set with a repeat fails: ${repeated}, unique: ${unique_names}"
 ]
 
 return match await report.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
-  try await Output.log(message = line)
+    try await Output.log(message = line)
 
-  return Result.Ok(value = done)
+    return Result.Ok(value = done)
 }) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

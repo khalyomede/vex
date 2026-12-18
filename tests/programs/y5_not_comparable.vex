@@ -6,7 +6,7 @@ from vex import OverflowError
 from vex import Result
 
 type Outcome {
-  result: Result<Integer, OverflowError>
+    result: Result<Integer, OverflowError>
 }
 
 variable a: Outcome = Outcome(result = Result.Ok(value = 1))

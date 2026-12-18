@@ -6,36 +6,36 @@ from vex import Result
 from vex import String
 
 contract Labeled {
-  label(): String
+    label(): String
 }
 
 enumerable Size implements Labeled {
-  Small
-  Unknown
+    Small
+    Unknown
 }
 
 function (size: Size) label(): String {
-  return match size {
-    Size.Small -> "small"
-    Size.Unknown -> ""
-  }
+    return match size {
+        Size.Small -> "small"
+        Size.Unknown -> ""
+    }
 }
 
 type EmptyLabelError implements Error {}
 
 function (error: EmptyLabelError) message(): String {
-  return "A tag needs a label."
+    return "A tag needs a label."
 }
 
 type Tag {
-  item: Labeled
+    item: Labeled
 }
 
 function Tag.new(item: Labeled): Result<Tag, EmptyLabelError> {
-  return match item.label().equals(value = "") {
-    Boolean.True -> Result.Error(value = EmptyLabelError())
-    Boolean.False -> Result.Ok(value = Tag { item = item })
-  }
+    return match item.label().equals(value = "") {
+        Boolean.True -> Result.Error(value = EmptyLabelError())
+        Boolean.False -> Result.Ok(value = Tag { item = item })
+    }
 }
 
 variable small: Tag = Tag(item = Size.Small)

@@ -8,19 +8,19 @@ from vex import QuotaExceededError
 from vex import Result
 
 union LogFailure {
-  DiskFullError
-  QuotaExceededError
+    DiskFullError
+    QuotaExceededError
 }
 
 union Rest {
-  OutputError
-  OverflowError
+    OutputError
+    OverflowError
 }
 
 return match await Output.log(message = "narrow") {
-  Result.Ok -> 0
-  Result.Error(error: OutputError) -> match error {
-    LogFailure -> 2
-    OutputError -> 1
-  }
+    Result.Ok -> 0
+    Result.Error(error: OutputError) -> match error {
+        LogFailure -> 2
+        OutputError -> 1
+    }
 }

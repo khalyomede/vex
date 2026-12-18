@@ -4,16 +4,16 @@ from vex import Integer
 from vex import String
 
 type Page<T> {
-  item: T
+    item: T
 }
 
 type Rgb {
-  red: Integer
+    red: Integer
 }
 
 union Content {
-  Page<String>
-  Rgb
+    Page<String>
+    Rgb
 }
 
 return 0

@@ -4,16 +4,16 @@ from vex import Integer
 from vex import String
 
 type Rgb {
-  red: Integer
+    red: Integer
 }
 
 type Named {
-  name: String
+    name: String
 }
 
 union Color {
-  Rgb
-  Named
+    Rgb
+    Named
 }
 
 variable color: Color = Rgb(red = 1)

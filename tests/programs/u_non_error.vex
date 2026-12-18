@@ -4,8 +4,8 @@ from vex import Integer
 from vex import OutputError
 
 union AppError {
-  OutputError
-  Integer
+    OutputError
+    Integer
 }
 
 return 0

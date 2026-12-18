@@ -6,38 +6,38 @@ from vex import Result
 from vex import String
 
 enumerable HttpScheme {
-  Email
-  Http
-  Https
-  Ftp
+    Email
+    Http
+    Https
+    Ftp
 }
 
 function (scheme: HttpScheme) prefix(): String {
-  return match scheme {
-    HttpScheme.Email -> "mailto:"
-    HttpScheme.Http -> "http://"
-    HttpScheme.Https -> "https://"
-    HttpScheme.Ftp -> "ftp://"
-  }
+    return match scheme {
+        HttpScheme.Email -> "mailto:"
+        HttpScheme.Http -> "http://"
+        HttpScheme.Https -> "https://"
+        HttpScheme.Ftp -> "ftp://"
+    }
 }
 
 type Url {
-  text: String
+    text: String
 }
 
 type EmptyHostError implements Error {}
 
 function (error: EmptyHostError) message(): String {
-  return "The host is empty."
+    return "The host is empty."
 }
 
 function Url.new(scheme: HttpScheme, host: String): Result<Url, EmptyHostError> {
-  variable start: String = scheme.prefix()
+    variable start: String = scheme.prefix()
 
-  return match host.equals(value = "") {
-    Boolean.True -> Result.Error(value = EmptyHostError {})
-    Boolean.False -> Result.Ok(value = Url { text = "${start}${host}" })
-  }
+    return match host.equals(value = "") {
+        Boolean.True -> Result.Error(value = EmptyHostError {})
+        Boolean.False -> Result.Ok(value = Url { text = "${start}${host}" })
+    }
 }
 
 variable home: Url = Url(scheme = HttpScheme.Https, host = "example.org")

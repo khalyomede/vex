@@ -7,31 +7,31 @@ from vex import Result
 from vex import String
 
 enumerable Unit {
-  Celsius
-  Fahrenheit
+    Celsius
+    Fahrenheit
 }
 
 type Temperature {
-  degrees: Float
-  unit: Unit
+    degrees: Float
+    unit: Unit
 }
 
 type TooColdError implements Error {}
 
 function (error: TooColdError) message(): String {
-  return "Below absolute zero."
+    return "Below absolute zero."
 }
 
 function Temperature.new(degrees: Float, unit: Unit): Result<Temperature, TooColdError> {
-  variable limit: Float = match unit {
-    Unit.Celsius -> -273.15
-    Unit.Fahrenheit -> -459.67
-  }
+    variable limit: Float = match unit {
+        Unit.Celsius -> -273.15
+        Unit.Fahrenheit -> -459.67
+    }
 
-  return match degrees.is_less_than(value = limit) {
-    Boolean.True -> Result.Error(value = TooColdError {})
-    Boolean.False -> Result.Ok(value = Temperature { degrees = degrees, unit = unit })
-  }
+    return match degrees.is_less_than(value = limit) {
+        Boolean.True -> Result.Error(value = TooColdError {})
+        Boolean.False -> Result.Ok(value = Temperature { degrees = degrees, unit = unit })
+    }
 }
 
 variable body: Temperature = Temperature(degrees = 98.6, unit = Unit.Fahrenheit)
@@ -39,9 +39,9 @@ variable input: Float = -300.0
 variable cold: Result<Temperature, TooColdError> = Temperature(degrees = input, unit = Unit.Celsius)
 
 return match cold {
-  Result.Ok -> 1
-  Result.Error -> match body.unit {
-    Unit.Fahrenheit -> 0
-    Unit.Celsius -> 2
-  }
+    Result.Ok -> 1
+    Result.Error -> match body.unit {
+        Unit.Fahrenheit -> 0
+        Unit.Celsius -> 2
+    }
 }

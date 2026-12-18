@@ -5,12 +5,12 @@ from vex import OverflowError
 from vex import String
 
 contract Describable {
-  describe(): String
+    describe(): String
 }
 
 union MathError implements Describable {
-  ConversionError
-  OverflowError
+    ConversionError
+    OverflowError
 }
 
 return 0

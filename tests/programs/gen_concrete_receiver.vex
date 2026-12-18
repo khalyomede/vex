@@ -4,13 +4,13 @@ from vex import Integer
 from vex import List
 
 type Page<T> {
-  items: List<T>
+    items: List<T>
 }
 
 type Book {}
 
 function (page: Page<Book>) count(): Integer {
-  return page.items.length()
+    return page.items.length()
 }
 
 return 0

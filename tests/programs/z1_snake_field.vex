@@ -3,7 +3,7 @@ platform console
 from vex import String
 
 type Book {
-  bookTitle: String
+    bookTitle: String
 }
 
 return 0

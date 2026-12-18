@@ -205,7 +205,42 @@ let read_todo (at : pos) (body : string) =
             if r = "" then "Handle refunds" else r))
   end
 
+(* A file is UTF-8, without a byte order mark: the first byte that breaks it is an error. *)
+let check_utf8 (file : string) (src : string) =
+  let n = String.length src in
+  if n >= 3 && String.sub src 0 3 = "\xEF\xBB\xBF" then
+    fail { file; line = 1; col = 1 }
+      "This file starts with a byte order mark (BOM). Save it as UTF-8 without a BOM.";
+  let line = ref 1 and line_start = ref 0 and i = ref 0 in
+  let bad () =
+    fail { file; line = !line; col = !i - !line_start + 1 }
+      "This file is not UTF-8 from here. Save it as UTF-8: Vex files are always UTF-8."
+  in
+  let cont k = !i + k < n && Char.code src.[!i + k] land 0xC0 = 0x80 in
+  while !i < n do
+    let c = Char.code src.[!i] in
+    if c = 0x0A then (incr line; line_start := !i + 1; incr i)
+    else if c < 0x80 then incr i
+    else begin
+      (* The length, and the smallest value it may encode, so no character has two forms. *)
+      let len, low, first =
+        if c land 0xE0 = 0xC0 then (2, 0x80, c land 0x1F)
+        else if c land 0xF0 = 0xE0 then (3, 0x800, c land 0x0F)
+        else if c land 0xF8 = 0xF0 then (4, 0x10000, c land 0x07)
+        else bad ()
+      in
+      let code = ref first in
+      for k = 1 to len - 1 do
+        if not (cont k) then bad ();
+        code := (!code lsl 6) lor (Char.code src.[!i + k] land 0x3F)
+      done;
+      if !code < low || !code > 0x10FFFF || (!code >= 0xD800 && !code <= 0xDFFF) then bad ();
+      i := !i + len
+    end
+  done
+
 let lex (file : string) (src : string) : (token * pos) array =
+  check_utf8 file src;
   let n = String.length src in
   let tokens = ref [] in
   let line = ref 1 and line_start = ref 0 and token_on_line = ref false in
@@ -1005,9 +1040,9 @@ let parse (toks : (token * pos) array) : program =
     if peek () = Sym "}" then
       fail (here ())
         (if keyword = "union" then
-           sprintf "The union \"%s\" has no members. Write them one per line:\nunion %s {\n  FirstType\n  SecondType\n}" uname uname
+           sprintf "The union \"%s\" has no members. Write them one per line:\nunion %s {\n    FirstType\n    SecondType\n}" uname uname
          else
-           sprintf "The enumerable \"%s\" has no variants. Write them one per line:\nenumerable %s {\n  First\n  Second\n}"
+           sprintf "The enumerable \"%s\" has no variants. Write them one per line:\nenumerable %s {\n    First\n    Second\n}"
              uname uname);
     if keyword = "union" then begin
       let members = ref [] in
@@ -1016,11 +1051,11 @@ let parse (toks : (token * pos) array) : program =
         (match peek () with
          | Sym "," | Sym "|" ->
              fail (here ())
-               (sprintf "Union members are written one per line, without '%s':\nunion %s {\n  FirstType\n  SecondType\n}"
+               (sprintf "Union members are written one per line, without '%s':\nunion %s {\n    FirstType\n    SecondType\n}"
                   (match peek () with Sym c -> c | _ -> "") uname)
          | _ -> ());
         if (here ()).line = !last_line then
-          fail (here ()) (sprintf "Union members are written one per line:\nunion %s {\n  FirstType\n  SecondType\n}" uname);
+          fail (here ()) (sprintf "Union members are written one per line:\nunion %s {\n    FirstType\n    SecondType\n}" uname);
         last_line := (here ()).line;
         members := type_expr () :: !members
       done;
@@ -1034,19 +1069,19 @@ let parse (toks : (token * pos) array) : program =
         (match peek () with
          | Sym "," | Sym "|" ->
              fail (here ())
-               (sprintf "Variants are written one per line, without '%s':\nenumerable %s {\n  First\n  Second\n}"
+               (sprintf "Variants are written one per line, without '%s':\nenumerable %s {\n    First\n    Second\n}"
                   (match peek () with Sym c -> c | _ -> "") uname)
          | _ -> ());
         if (here ()).line = !last_line then
-          fail (here ()) (sprintf "Variants are written one per line:\nenumerable %s {\n  First\n  Second\n}" uname);
+          fail (here ()) (sprintf "Variants are written one per line:\nenumerable %s {\n    First\n    Second\n}" uname);
         last_line := (here ()).line;
         let vpos = here () in
         let v = ident () in
         if peek () = Sym "(" then
           fail (here ())
             (sprintf "A variant holds no values. To give each case its own values, declare a type for each one and join them with a union:\n\
-                      type %s {\n  ...\n}\n\n\
-                      union %s {\n  %s\n  ...\n}" v uname v);
+                      type %s {\n    ...\n}\n\n\
+                      union %s {\n    %s\n    ...\n}" v uname v);
         variants := (v, vpos) :: !variants
       done;
       expect_sym "}";
@@ -2056,7 +2091,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
        | Some ipos ->
            fail ipos
              (sprintf "An enumerable cannot be an error. Declare each error as a type that implements Error,\n\
-                       then join them:\nunion %s {\n  FirstError\n  SecondError\n}" d.uname)
+                       then join them:\nunion %s {\n    FirstError\n    SecondError\n}" d.uname)
        | None -> ());
       if d.variants <> [] then Hashtbl.add u.enums d.uname d else Hashtbl.add u.decls d.uname d)
     decls;
@@ -2094,7 +2129,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
             if not (List.exists known d.members) then
               fail m.tpos
                 (sprintf "%s is not a type. A union joins existing types.\nTo declare your own variants, write: enumerable %s {\n%s}"
-                   m.tname d.uname (String.concat "" (List.map (fun (m : type_expr) -> "  " ^ m.tname ^ "\n") d.members)));
+                   m.tname d.uname (String.concat "" (List.map (fun (m : type_expr) -> "    " ^ m.tname ^ "\n") d.members)));
             if List.mem m.tname !seen then
               fail m.tpos (sprintf "%s is listed twice in the union \"%s\"." m.tname name);
             seen := m.tname :: !seen;
@@ -2176,7 +2211,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
             fail vpos
               (sprintf "%s is a type, so it cannot be a variant here. To join existing types, write: union %s {\n%s}" v
                  d.uname
-                 (String.concat "" (List.map (fun (v, _) -> "  " ^ v ^ "\n") d.variants))))
+                 (String.concat "" (List.map (fun (v, _) -> "    " ^ v ^ "\n") d.variants))))
         d.variants;
       if List.length d.variants < 2 then
         fail d.upos
@@ -2309,7 +2344,7 @@ let field_type u pos t f =
   | T_oneof n ->
       let first = List.hd (Hashtbl.find u.leaves_of n) in
       fail pos
-        (sprintf "%s can be any of its types, so its fields are read by matching it first:\nmatch value {\n  %s -> value.%s\n  ...\n}"
+        (sprintf "%s can be any of its types, so its fields are read by matching it first:\nmatch value {\n    %s -> value.%s\n    ...\n}"
            (show_full u t) first f)
   | T_contract n ->
       fail pos
@@ -3104,7 +3139,7 @@ and infer_desc ctx env e : ty =
                   let name = union_name_for (if f.fname = "anonymous" then "total" else f.fname) in
                   sprintf "Handle this error with 'match', or declare a union that holds both and return Result<..., %s>:\nunion %s {\n%s}"
                     name name
-                    (String.concat "" (List.map (fun m -> "  " ^ m ^ "\n") (show_ty caller_err :: missing)))
+                    (String.concat "" (List.map (fun m -> "    " ^ m ^ "\n") (show_ty caller_err :: missing)))
             in
             fail e.pos
               (sprintf "This 'try' can pass on %s, but %s can only fail with %s.\n%s"
@@ -6954,7 +6989,7 @@ let load (main_path : string) : program =
      the opener; the closer is then alone on its line.
    - A { ... } block with a line break inside is written over several lines, with no
      blank line after { or before }.
-   - Two spaces per level; at most one blank line in a row; none at the top of the file.
+   - Four spaces per level; at most one blank line in a row; none at the top of the file.
    - The imports come first: from vex, sorted, then from the project, sorted. *)
 
 type fkind = F_word | F_text | F_sym | F_comment
@@ -7002,6 +7037,9 @@ let format_tokens (src : string) : ftok array =
     else (incr i; push (String.make 1 c) F_sym)
   done;
   Array.of_list (List.rev !toks)
+
+(* Spaces per level. The README writes its examples with 2: its checker doubles them. *)
+let indent_size = 4
 
 let format_source (src : string) : string =
   let toks = format_tokens src in
@@ -7185,11 +7223,11 @@ let format_source (src : string) : string =
         let indent =
           match (line, !stack) with
           | first :: _, top :: _ when first.fkind = F_sym && List.mem first.ftext [ ")"; "]"; "}" ] -> top
-          | _, top :: _ -> top + 2
+          | _, top :: _ -> top + indent_size
           | _, [] -> 0
         in
         (* A chain of calls, one per line, goes one level further. *)
-        let indent = match line with first :: _ when first.fkind = F_sym && first.ftext = "." -> indent + 2 | _ -> indent in
+        let indent = match line with first :: _ when first.fkind = F_sym && first.ftext = "." -> indent + indent_size | _ -> indent in
         List.iter
           (fun t ->
             if t.fkind = F_sym then

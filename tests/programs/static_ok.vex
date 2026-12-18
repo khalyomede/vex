@@ -11,79 +11,79 @@ from vex import Result
 from vex import String
 
 type NegativeTotalError implements Error {
-  total: Integer
+    total: Integer
 }
 
 function (error: NegativeTotalError) message(): String {
-  return "A receipt cannot total ${error.total}."
+    return "A receipt cannot total ${error.total}."
 }
 
 union ReceiptError {
-  ConversionError
-  NegativeTotalError
+    ConversionError
+    NegativeTotalError
 }
 
 type Receipt {
-  total: Integer
+    total: Integer
 }
 
 function Receipt.new(total: Integer): Result<Receipt, NegativeTotalError> {
-  return match total.is_less_than(value = 0) {
-    Boolean.True -> Result.Error(value = NegativeTotalError(total = total))
-    Boolean.False -> Result.Ok(value = Receipt { total = total })
-  }
+    return match total.is_less_than(value = 0) {
+        Boolean.True -> Result.Error(value = NegativeTotalError(total = total))
+        Boolean.False -> Result.Ok(value = Receipt { total = total })
+    }
 }
 
 // A function of the type itself: called on the type's name, not on a value.
 function Receipt.from_text(text: String): Result<Receipt, ReceiptError> {
-  variable total: Integer = try text.to_integer()
+    variable total: Integer = try text.to_integer()
 
-  return Receipt(total = total)
+    return Receipt(total = total)
 }
 
 function Receipt.empty(): Receipt {
-  return Receipt.zero()
+    return Receipt.zero()
 }
 
 function Receipt.zero(): Receipt {
-  return Receipt(total = 0)
+    return Receipt(total = 0)
 }
 
 async function Receipt.announce(receipt: Receipt): Result<Nothing, OutputError> {
-  return await Output.log(message = "Total: ${receipt.total}")
+    return await Output.log(message = "Total: ${receipt.total}")
 }
 
 enumerable Color {
-  Red
-  Blue
+    Red
+    Blue
 }
 
 function Color.default(): Color {
-  return Color.Blue
+    return Color.Blue
 }
 
 function (color: Color) name(): String {
-  return match color {
-    Color.Red -> "red"
-    Color.Blue -> "blue"
-  }
+    return match color {
+        Color.Red -> "red"
+        Color.Blue -> "blue"
+    }
 }
 
 variable empty: Receipt = Receipt.empty()
 
 return match Receipt.from_text(text = "42") {
-  Result.Error -> 1
-  Result.Ok(receipt: Receipt) -> match await Receipt.announce(receipt = receipt) {
-    Result.Error -> 2
-    Result.Ok -> match Receipt.from_text(text = "-3") {
-      Result.Ok -> 3
-      Result.Error(error: ReceiptError) -> match await Output.log(message = error.message()) {
-        Result.Error -> 4
-        Result.Ok -> match await Output.log(message = Color.default().name()) {
-          Result.Error -> 5
-          Result.Ok -> 0
+    Result.Error -> 1
+    Result.Ok(receipt: Receipt) -> match await Receipt.announce(receipt = receipt) {
+        Result.Error -> 2
+        Result.Ok -> match Receipt.from_text(text = "-3") {
+            Result.Ok -> 3
+            Result.Error(error: ReceiptError) -> match await Output.log(message = error.message()) {
+                Result.Error -> 4
+                Result.Ok -> match await Output.log(message = Color.default().name()) {
+                    Result.Error -> 5
+                    Result.Ok -> 0
+                }
+            }
         }
-      }
     }
-  }
 }

@@ -10,17 +10,17 @@ from vex import Test
 type LateError implements Error {}
 
 function (error: LateError) message(): String {
-  return "Late."
+    return "Late."
 }
 
 type Report {
-  problem: LateError
+    problem: LateError
 }
 
 return await Test.run(tests = [
-  Test(name = "bad", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = Report { problem = LateError {} }, expected = Report { problem = LateError {} })
+    Test(name = "bad", run = function (): Result<Nothing, Error> {
+        try Assert.equal(actual = Report { problem = LateError {} }, expected = Report { problem = LateError {} })
 
-    return Result.Ok
-  })
+        return Result.Ok
+    })
 ])

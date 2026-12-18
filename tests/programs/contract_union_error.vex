@@ -3,8 +3,8 @@ platform console
 from vex import Error
 
 enumerable Problem implements Error {
-  Broken
-  Missing
+    Broken
+    Missing
 }
 
 return 0

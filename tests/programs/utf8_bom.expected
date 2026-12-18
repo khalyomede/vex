@@ -1,0 +1,3 @@
+utf8_bom.vex:1:1
+This file starts with a byte order mark (BOM). Save it as UTF-8 without a BOM.
+(does not compile)

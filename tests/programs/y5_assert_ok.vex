@@ -13,47 +13,47 @@ from vex import Test
 type Dot {}
 
 type Circle {
-  radius: Float
-  label: String
+    radius: Float
+    label: String
 }
 
 type Group {
-  name: String
-  shapes: List<Shape>
-  main: Maybe<Shape>
+    name: String
+    shapes: List<Shape>
+    main: Maybe<Shape>
 }
 
 union Shape {
-  Dot
-  Circle
-  Group
+    Dot
+    Circle
+    Group
 }
 
 variable dot: Shape = Dot()
 
 return await Test.run(tests = [
-  Test(name = "same circle", run = function (): Result<Nothing, Error> {
-    variable left: Shape = Circle(radius = 1.0, label = "a")
-    variable right: Shape = Circle(radius = 1.0, label = "a")
+    Test(name = "same circle", run = function (): Result<Nothing, Error> {
+        variable left: Shape = Circle(radius = 1.0, label = "a")
+        variable right: Shape = Circle(radius = 1.0, label = "a")
 
-    try Assert.equal(actual = left, expected = right)
+        try Assert.equal(actual = left, expected = right)
 
-    return Result.Ok
-  }),
-  Test(name = "different group", run = function (): Result<Nothing, Error> {
-    variable inner: Shape = Circle(radius = 1.0, label = "a")
-    variable left: Shape = Group(name = "g", shapes = [inner, dot], main = Maybe.None)
-    variable right: Shape = Group(name = "g", shapes = [inner], main = Maybe.Some(value = inner))
+        return Result.Ok
+    }),
+    Test(name = "different group", run = function (): Result<Nothing, Error> {
+        variable inner: Shape = Circle(radius = 1.0, label = "a")
+        variable left: Shape = Group(name = "g", shapes = [inner, dot], main = Maybe.None)
+        variable right: Shape = Group(name = "g", shapes = [inner], main = Maybe.Some(value = inner))
 
-    try Assert.equal(actual = left, expected = right)
+        try Assert.equal(actual = left, expected = right)
 
-    return Result.Ok
-  }),
-  Test(name = "dot", run = function (): Result<Nothing, Error> {
-    variable circle: Shape = Circle(radius = 2.5, label = "b")
+        return Result.Ok
+    }),
+    Test(name = "dot", run = function (): Result<Nothing, Error> {
+        variable circle: Shape = Circle(radius = 2.5, label = "b")
 
-    try Assert.equal(actual = dot, expected = circle)
+        try Assert.equal(actual = dot, expected = circle)
 
-    return Result.Ok
-  })
+        return Result.Ok
+    })
 ])

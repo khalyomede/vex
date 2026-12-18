@@ -1,3 +1,3 @@
-m_remainder_wrong_error.vex:11:5
+m_remainder_wrong_error.vex:11:9
 OverflowError can never be here, because this value is DivisionByZeroError.
 (does not compile)

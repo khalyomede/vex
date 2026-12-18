@@ -1,3 +1,3 @@
-parameter_function_passed_along.vex:11:31
+parameter_function_passed_along.vex:11:33
 Expected function (value: Integer): Integer, but this function returns String.
 (does not compile)

@@ -3,8 +3,8 @@ platform console
 from vex import OverflowError
 
 union OutputError {
-  OverflowError
-  OverflowError
+    OverflowError
+    OverflowError
 }
 
 return 0

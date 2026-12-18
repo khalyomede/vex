@@ -4,7 +4,7 @@ from vex import Integer
 from vex import String
 
 type Receipt {
-  total: Integer
+    total: Integer
 }
 
 variable receipt: Receipt = Receipt(total = 3)

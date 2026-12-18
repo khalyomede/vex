@@ -7,39 +7,39 @@ from vex import Result
 from vex import String
 
 contract Describable {
-  describe(): String
+    describe(): String
 }
 
 type LateError implements Error, Describable {
-  minutes: Integer
+    minutes: Integer
 }
 
 function (error: LateError) message(): String {
-  return "Late by ${error.minutes} minutes."
+    return "Late by ${error.minutes} minutes."
 }
 
 function (error: LateError) describe(): String {
-  return "a late delivery"
+    return "a late delivery"
 }
 
 type Parcel implements Describable {
-  weight: Integer
+    weight: Integer
 }
 
 function (parcel: Parcel) describe(): String {
-  return "a parcel"
+    return "a parcel"
 }
 
 type Label {
-  thing: Describable
+    thing: Describable
 }
 
 function (label: Label) text(): String {
-  return label.thing.describe()
+    return label.thing.describe()
 }
 
 function (label: Label) deliver(): Result<Integer, LateError> {
-  return Result.Error(value = LateError(minutes = 5))
+    return Result.Error(value = LateError(minutes = 5))
 }
 
 variable late: Label = Label(thing = LateError(minutes = 3))
@@ -48,12 +48,12 @@ variable late_text: String = late.text()
 variable parcel_text: String = parcel.text()
 
 return match await Output.log(message = "${late_text}, ${parcel_text}") {
-  Result.Error -> 1
-  Result.Ok -> match parcel.deliver() {
-    Result.Ok -> 2
-    Result.Error(error: LateError) -> match await Output.log(message = error.message()) {
-      Result.Error -> 3
-      Result.Ok -> 0
+    Result.Error -> 1
+    Result.Ok -> match parcel.deliver() {
+        Result.Ok -> 2
+        Result.Error(error: LateError) -> match await Output.log(message = error.message()) {
+            Result.Error -> 3
+            Result.Ok -> 0
+        }
     }
-  }
 }

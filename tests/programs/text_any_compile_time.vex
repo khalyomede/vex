@@ -6,38 +6,38 @@ from vex import Result
 from vex import String
 
 enumerable Unit {
-  Meter
-  Foot
+    Meter
+    Foot
 }
 
 function (unit: Unit) to_string(): String {
-  return match unit {
-    Unit.Meter -> "m"
-    Unit.Foot -> "ft"
-  }
+    return match unit {
+        Unit.Meter -> "m"
+        Unit.Foot -> "ft"
+    }
 }
 
 type NotMetricError implements Error {
-  unit: Unit
-  strict: Boolean
+    unit: Unit
+    strict: Boolean
 }
 
 function (error: NotMetricError) message(): String {
-  variable unit: Unit = error.unit
-  variable strict: Boolean = error.strict
+    variable unit: Unit = error.unit
+    variable strict: Boolean = error.strict
 
-  return "Only meters are allowed, not ${unit} (strict: ${strict})."
+    return "Only meters are allowed, not ${unit} (strict: ${strict})."
 }
 
 type Length {
-  unit: Unit
+    unit: Unit
 }
 
 function Length.new(unit: Unit): Result<Length, NotMetricError> {
-  return match unit.equals(value = Unit.Meter) {
-    Boolean.True -> Result.Ok(value = Length { unit = unit })
-    Boolean.False -> Result.Error(value = NotMetricError(unit = unit, strict = Boolean.True))
-  }
+    return match unit.equals(value = Unit.Meter) {
+        Boolean.True -> Result.Ok(value = Length { unit = unit })
+        Boolean.False -> Result.Error(value = NotMetricError(unit = unit, strict = Boolean.True))
+    }
 }
 
 variable metric: Length = Length(unit = Unit.Meter)

@@ -11,32 +11,32 @@ type Program {}
 variable program: Program = Program()
 
 type Longitude {
-  value: Float
+    value: Float
 }
 
 type OutOfBoundError implements Error {
-  value: Float
+    value: Float
 }
 
 function (error: OutOfBoundError) message(): String {
-  return "The value must be between -180 and 180 (${error.value})."
+    return "The value must be between -180 and 180 (${error.value})."
 }
 
 function Longitude.new(value: Float): Result<Longitude, OutOfBoundError> {
-  return match value.is_between(minimum = -180.0, maximum = 180.0) {
-    Boolean.True -> Result.Ok(value = Longitude { value = value })
-    Boolean.False -> Result.Error(value = OutOfBoundError { value = value })
-  }
+    return match value.is_between(minimum = -180.0, maximum = 180.0) {
+        Boolean.True -> Result.Ok(value = Longitude { value = value })
+        Boolean.False -> Result.Error(value = OutOfBoundError { value = value })
+    }
 }
 
 function (program: Program) make(v: Float): Result<Longitude, OutOfBoundError> {
-  return Longitude(value = v)
+    return Longitude(value = v)
 }
 
 return match program.make(v = 180.5) {
-  Result.Ok -> 0
-  Result.Error(error: OutOfBoundError) -> match error.value.equals(value = 180.5) {
-    Boolean.True -> 4
-    Boolean.False -> 1
-  }
+    Result.Ok -> 0
+    Result.Error(error: OutOfBoundError) -> match error.value.equals(value = 180.5) {
+        Boolean.True -> 4
+        Boolean.False -> 1
+    }
 }

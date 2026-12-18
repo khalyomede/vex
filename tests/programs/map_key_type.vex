@@ -5,7 +5,7 @@ from vex import Map
 from vex import String
 
 type Point {
-  x: Integer
+    x: Integer
 }
 
 variable names: Map<Point, String> = [:]

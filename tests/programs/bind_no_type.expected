@@ -1,3 +1,3 @@
-bind_no_type.vex:7:13
+bind_no_type.vex:7:15
 Write the type of "number", like a variable's: Result.Ok(number: Integer) ->
 (does not compile)

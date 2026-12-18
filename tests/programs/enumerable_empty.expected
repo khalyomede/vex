@@ -1,7 +1,7 @@
 enumerable_empty.vex:3:19
 The enumerable "Light" has no variants. Write them one per line:
 enumerable Light {
-  First
-  Second
+    First
+    Second
 }
 (does not compile)

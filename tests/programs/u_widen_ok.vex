@@ -10,32 +10,32 @@ type Program {}
 variable program: Program = Program()
 
 union AppError {
-  OutputError
-  OverflowError
+    OutputError
+    OverflowError
 }
 
 function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
-  return n.add(value = 1)
+    return n.add(value = 1)
 }
 
 function (program: Program) g(n: Integer): Result<Integer, AppError> {
-  return program.f(n = n)
+    return program.f(n = n)
 }
 
 function (program: Program) h(n: Integer): Result<Integer, AppError> {
-  return match program.f(n = n) {
-    Result.Ok(m: Integer) -> Result.Ok(value = m)
-    Result.Error(error: OverflowError) -> Result.Error(value = error)
-  }
+    return match program.f(n = n) {
+        Result.Ok(m: Integer) -> Result.Ok(value = m)
+        Result.Error(error: OverflowError) -> Result.Error(value = error)
+    }
 }
 
 return match program.g(n = 1) {
-  Result.Ok -> match program.h(n = 9223372036854775807) {
-    Result.Ok -> 0
-    Result.Error(error: AppError) -> match error {
-      OverflowError -> 9
-      OutputError -> 1
+    Result.Ok -> match program.h(n = 9223372036854775807) {
+        Result.Ok -> 0
+        Result.Error(error: AppError) -> match error {
+            OverflowError -> 9
+            OutputError -> 1
+        }
     }
-  }
-  Result.Error -> 1
+    Result.Error -> 1
 }

@@ -14,40 +14,40 @@ from vex import String
 type EmptyNameError implements Error {}
 
 function (error: EmptyNameError) message(): String {
-  return "empty name"
+    return "empty name"
 }
 
 type Named<T> {
-  name: String
-  value: T
+    name: String
+    value: T
 }
 
 function Named<T>.new(name: String, value: T): Result<Named<T>, EmptyNameError> {
-  return match name.is_empty() {
-    Boolean.True -> Result.Error(value = EmptyNameError())
-    Boolean.False -> Result.Ok(value = Named { name = name, value = value })
-  }
+    return match name.is_empty() {
+        Boolean.True -> Result.Error(value = EmptyNameError())
+        Boolean.False -> Result.Ok(value = Named { name = name, value = value })
+    }
 }
 
 function (named: Named<T>) to_string(): String {
-  return "named ${named.name}"
+    return "named ${named.name}"
 }
 
 type Pair<A, B> {
-  left: A
-  right: B
+    left: A
+    right: B
 }
 
 function (pair: Pair<A, B>) swap(): Pair<B, A> {
-  return Pair { left = pair.right, right = pair.left }
+    return Pair { left = pair.right, right = pair.left }
 }
 
 function Pair<A, B>.of(left: A, right: B): Pair<A, B> {
-  return Pair { left = left, right = right }
+    return Pair { left = left, right = right }
 }
 
 type Holder<T> {
-  value: Maybe<T>
+    value: Maybe<T>
 }
 
 variable n: Named<Integer> = Named(name = "age", value = 42)
@@ -66,10 +66,10 @@ variable report: List<String> = [ostext, bad_text, "${same}", "${osame}"]
 variable shown: List<String> = [p.left.to_string(), q.left, nested.right.length().to_string()]
 
 return match await report.append(value = shown.join(separator = " ")).aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
-  try await Output.log(message = line)
+    try await Output.log(message = line)
 
-  return Result.Ok(value = done)
+    return Result.Ok(value = done)
 }) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

@@ -6,6 +6,6 @@ from vex import Result
 variable yes: Boolean = Boolean.True
 
 return match yes {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

@@ -14,17 +14,17 @@ from vex import String
 from vex import Symbol
 
 enumerable Size {
-  Small
-  Large
+    Small
+    Large
 }
 
 type Basket {
-  prices: Map<String, Decimal>
+    prices: Map<String, Decimal>
 }
 
 variable prices: Map<String, Decimal> = [
-  "apple": Decimal(value = 1.25),
-  "pear": Decimal(value = 2.10)
+    "apple": Decimal(value = 1.25),
+    "pear": Decimal(value = 2.10)
 ]
 
 variable more: Map<String, Decimal> = prices.with(key = "kiwi", value = Decimal(value = 0.50)).with(key = "pear", value = Decimal(value = 2.00))
@@ -32,24 +32,24 @@ variable fewer: Map<String, Decimal> = more.without(key = "apple").without(key =
 variable empty: Map<Integer, String> = [:]
 
 variable apple: String = match prices.get(key = "apple") {
-  Maybe.Some(price: Decimal) -> price.to_string()
-  Maybe.None -> "none"
+    Maybe.Some(price: Decimal) -> price.to_string()
+    Maybe.None -> "none"
 }
 
 variable banana: String = match prices.get(key = "banana") {
-  Maybe.Some(price: Decimal) -> price.to_string()
-  Maybe.None -> "none"
+    Maybe.Some(price: Decimal) -> price.to_string()
+    Maybe.None -> "none"
 }
 
 variable keys: String = more.keys().join(separator = ", ")
 
 variable lines: String = fewer.entries().map(with = function (entry: Entry<String, Decimal>): String {
-  return "${entry.key} at ${entry.value}"
+    return "${entry.key} at ${entry.value}"
 }).join(separator = ", ")
 
 variable total: String = match more.values().sum() {
-  Result.Ok(sum: Decimal) -> sum.to_string()
-  Result.Error -> "too much"
+    Result.Ok(sum: Decimal) -> sum.to_string()
+    Result.Error -> "too much"
 }
 
 variable decimals: Map<Decimal, String> = [Decimal(value = 2.5): "two and a half"]
@@ -63,27 +63,27 @@ variable different: Boolean = prices.equals(value = more)
 variable basket: Basket = Basket(prices = fewer)
 
 variable counts: Map<Integer, Integer> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].aggregate(start = [0: 0], with = function (item: Integer, counted: Map<Integer, Integer>): Map<Integer, Integer> {
-  return counted.with(key = item, value = item)
+    return counted.with(key = item, value = item)
 })
 
 variable names: List<String> = ["ada", "bob", "ada"]
 
 variable lengths: Map<String, Integer> = match names.unique().map(with = function (name: String): Entry<String, Integer> {
-  return Entry(key = name, value = name.length())
+    return Entry(key = name, value = name.length())
 }).to_map() {
-  Result.Ok(map: Map<String, Integer>) -> map
-  Result.Error -> [:]
+    Result.Ok(map: Map<String, Integer>) -> map
+    Result.Error -> [:]
 }
 
 variable repeated: Boolean = match names.map(with = function (person: String): Entry<String, Integer> {
-  return Entry(key = person, value = person.length())
+    return Entry(key = person, value = person.length())
 }).to_map() {
-  Result.Ok -> Boolean.False
-  Result.Error -> Boolean.True
+    Result.Ok -> Boolean.False
+    Result.Error -> Boolean.True
 }
 
 variable built: String = lengths.entries().map(with = function (entry: Entry<String, Integer>): String {
-  return "${entry.key}=${entry.value}"
+    return "${entry.key}=${entry.value}"
 }).join(separator = " ")
 
 variable size: Integer = counts.length()
@@ -92,22 +92,22 @@ variable nothing_left: Boolean = empty.is_empty()
 variable in_basket: Integer = basket.prices.length()
 
 variable report: List<String> = [
-  "apple: ${apple}, banana: ${banana}",
-  "keys: ${keys}",
-  "fewer: ${lines}",
-  "total: ${total}",
-  "2.50 found: ${found}, large: ${large}, french: ${french}",
-  "same: ${same}, different: ${different}",
-  "empty: ${nothing_left}",
-  "counts: ${size}, last: ${last}, basket: ${in_basket}",
-  "built: ${built}, ada twice: ${repeated}"
+    "apple: ${apple}, banana: ${banana}",
+    "keys: ${keys}",
+    "fewer: ${lines}",
+    "total: ${total}",
+    "2.50 found: ${found}, large: ${large}, french: ${french}",
+    "same: ${same}, different: ${different}",
+    "empty: ${nothing_left}",
+    "counts: ${size}, last: ${last}, basket: ${in_basket}",
+    "built: ${built}, ada twice: ${repeated}"
 ]
 
 return match await report.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
-  try await Output.log(message = line)
+    try await Output.log(message = line)
 
-  return Result.Ok(value = done)
+    return Result.Ok(value = done)
 }) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

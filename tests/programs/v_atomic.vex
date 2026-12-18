@@ -10,18 +10,18 @@ type Program {}
 variable program: Program = Program()
 
 union PrintError {
-  OutputError
-  OverflowError
+    OutputError
+    OverflowError
 }
 
 function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
-  return Result.Ok(value = n)
+    return Result.Ok(value = n)
 }
 
 function (program: Program) g(n: Integer): Result<Integer, OutputError> {
-  variable m: Integer = try program.f(n = n)
+    variable m: Integer = try program.f(n = n)
 
-  return Result.Ok(value = m)
+    return Result.Ok(value = m)
 }
 
 return 0

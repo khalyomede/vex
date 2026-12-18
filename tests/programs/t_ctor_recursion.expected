@@ -1,3 +1,3 @@
-t_ctor_recursion.vex:10:10
+t_ctor_recursion.vex:10:12
 Inside Age.new, Age(...) would call new again, forever. Build the value with its fields: Age { ... }
 (does not compile)

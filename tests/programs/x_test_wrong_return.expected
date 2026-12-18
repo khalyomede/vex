@@ -1,4 +1,4 @@
-x_test_wrong_return.vex:7:26
+x_test_wrong_return.vex:7:28
 A test's function returns Result<Nothing, Error>: Result.Ok when it passes, an error when it fails.
 This one returns Integer.
 (does not compile)

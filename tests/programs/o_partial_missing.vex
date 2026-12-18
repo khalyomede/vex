@@ -7,9 +7,9 @@ from vex import OutputError
 from vex import Result
 
 return match await Output.log(message = "x") {
-  Result.Ok -> 0
-  Result.Error(error: OutputError) -> match error {
-    DiskFullError -> 1
-    BrokenPipeError -> 2
-  }
+    Result.Ok -> 0
+    Result.Error(error: OutputError) -> match error {
+        DiskFullError -> 1
+        BrokenPipeError -> 2
+    }
 }

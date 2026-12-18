@@ -5,6 +5,6 @@ from vex import OutputError
 from vex import Result
 
 return match await Output.log(message = "x") {
-  OutputError -> 0
-  Result.Error -> 1
+    OutputError -> 0
+    Result.Error -> 1
 }

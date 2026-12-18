@@ -1,8 +1,8 @@
 platform console
 
 union Light {
-  Red
-  Green
+    Red
+    Green
 }
 
 return 0

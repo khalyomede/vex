@@ -7,25 +7,25 @@ from vex import Result
 from vex import String
 
 type Size {
-  width: Integer
-  height: Integer
+    width: Integer
+    height: Integer
 }
 
 type Frame {
-  size: Size
+    size: Size
 }
 
 type EmptyFrameError implements Error {}
 
 function (error: EmptyFrameError) message(): String {
-  return "A frame cannot be empty."
+    return "A frame cannot be empty."
 }
 
 function Frame.new(size: Size): Result<Frame, EmptyFrameError> {
-  return match size.equals(value = Size { width = 0, height = 0 }) {
-    Boolean.True -> Result.Error(value = EmptyFrameError {})
-    Boolean.False -> Result.Ok(value = Frame { size = size })
-  }
+    return match size.equals(value = Size { width = 0, height = 0 }) {
+        Boolean.True -> Result.Error(value = EmptyFrameError {})
+        Boolean.False -> Result.Ok(value = Frame { size = size })
+    }
 }
 
 variable good: Frame = Frame(size = Size { width = 1, height = 2 })

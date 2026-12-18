@@ -4,15 +4,15 @@ from vex import Integer
 from vex import String
 
 type Size {
-  width: Integer
+    width: Integer
 }
 
 function Size.small(): Size {
-  return Size(width = 1)
+    return Size(width = 1)
 }
 
 function (size: Size) describe(): String {
-  variable width: Integer = size.width
+    variable width: Integer = size.width
 
-  return "${width} wide"
+    return "${width} wide"
 }

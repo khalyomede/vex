@@ -6,6 +6,6 @@ from vex import String
 from app import Author
 
 type Book {
-  title: String
-  authors: List<Author>
+    title: String
+    authors: List<Author>
 }

@@ -13,6 +13,6 @@ variable titles: Page<String> = books.map(change = function (item: Book): String
 variable first: String = titles.first().value_or(default = "none")
 
 return match await Output.log(message = first) {
-  Result.Ok -> 0
-  Result.Error -> 1
+    Result.Ok -> 0
+    Result.Error -> 1
 }

@@ -5,16 +5,16 @@ from vex import List
 from vex import String
 
 type Rgb {
-  red: Integer
+    red: Integer
 }
 
 type Named {
-  name: String
+    name: String
 }
 
 union Color {
-  Rgb
-  Named
+    Rgb
+    Named
 }
 
 variable reds: List<Rgb> = [Rgb(red = 1)]

@@ -10,50 +10,50 @@ from vex import Result
 from vex import String
 
 type Longitude {
-  value: Float
+    value: Float
 }
 
 type OutOfBoundError implements Error {
-  value: Float
+    value: Float
 }
 
 function (error: OutOfBoundError) message(): String {
-  return "The value must be between -180 and 180 (${error.value})."
+    return "The value must be between -180 and 180 (${error.value})."
 }
 
 // new checks every Longitude. It is the only place allowed to use the field form.
 function Longitude.new(value: Float): Result<Longitude, OutOfBoundError> {
-  return match value.is_between(minimum = -180.0, maximum = 180.0) {
-    Boolean.True -> Result.Ok(value = Longitude { value = value })
-    Boolean.False -> Result.Error(value = OutOfBoundError { value = value })
-  }
+    return match value.is_between(minimum = -180.0, maximum = 180.0) {
+        Boolean.True -> Result.Ok(value = Longitude { value = value })
+        Boolean.False -> Result.Error(value = OutOfBoundError { value = value })
+    }
 }
 
 function (longitude: Longitude) is_east(): Boolean {
-  return longitude.value.is_greater_than(value = 0.0)
+    return longitude.value.is_greater_than(value = 0.0)
 }
 
 union PlaceError {
-  OutOfBoundError
-  OutputError
+    OutOfBoundError
+    OutputError
 }
 
 type Place {
-  name: String
-  longitude: Float
+    name: String
+    longitude: Float
 }
 
 async function (place: Place) describe(): Result<Nothing, PlaceError> {
-  variable longitude: Longitude = try Longitude(value = place.longitude)
+    variable longitude: Longitude = try Longitude(value = place.longitude)
 
-  variable side: String = match longitude.is_east() {
-    Boolean.True -> "east"
-    Boolean.False -> "west"
-  }
+    variable side: String = match longitude.is_east() {
+        Boolean.True -> "east"
+        Boolean.False -> "west"
+    }
 
-  try await Output.log(message = "${place.name} is at ${longitude.value}, ${side} of Greenwich")
+    try await Output.log(message = "${place.name} is at ${longitude.value}, ${side} of Greenwich")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 // Every argument is a literal: the compiler runs Longitude.new itself and proves the
@@ -65,18 +65,18 @@ variable paris_described: Result<Nothing, PlaceError> = await paris.describe()
 variable nowhere_described: Result<Nothing, PlaceError> = await nowhere.describe()
 
 return match paris_described {
-  Result.Ok -> match nowhere_described {
-    Result.Ok -> match greenwich.is_east() {
-      Boolean.True -> 1
-      Boolean.False -> 0
+    Result.Ok -> match nowhere_described {
+        Result.Ok -> match greenwich.is_east() {
+            Boolean.True -> 1
+            Boolean.False -> 0
+        }
+        Result.Error(error: PlaceError) -> match error {
+            OutOfBoundError(out_of_bound: OutOfBoundError) -> match await Output.log(message = out_of_bound.message()) {
+                Result.Ok -> 3
+                Result.Error -> 1
+            }
+            OutputError -> 1
+        }
     }
-    Result.Error(error: PlaceError) -> match error {
-      OutOfBoundError(out_of_bound: OutOfBoundError) -> match await Output.log(message = out_of_bound.message()) {
-        Result.Ok -> 3
-        Result.Error -> 1
-      }
-      OutputError -> 1
-    }
-  }
-  Result.Error -> 1
+    Result.Error -> 1
 }

@@ -6,20 +6,20 @@ from vex import Result
 from vex import String
 
 type Name {
-  value: String
+    value: String
 }
 
 type BlankNameError implements Error {}
 
 function (error: BlankNameError) message(): String {
-  return "A name cannot be blank or contain a comma."
+    return "A name cannot be blank or contain a comma."
 }
 
 function Name.new(value: String): Result<Name, BlankNameError> {
-  return match value.is_empty().or(value = value.contains(value = ",")) {
-    Boolean.True -> Result.Error(value = BlankNameError {})
-    Boolean.False -> Result.Ok(value = Name { value = value })
-  }
+    return match value.is_empty().or(value = value.contains(value = ",")) {
+        Boolean.True -> Result.Error(value = BlankNameError {})
+        Boolean.False -> Result.Ok(value = Name { value = value })
+    }
 }
 
 variable good: Name = Name(value = "Ada")

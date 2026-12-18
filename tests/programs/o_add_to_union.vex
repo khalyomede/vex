@@ -11,14 +11,14 @@ type Program {}
 variable program: Program = Program()
 
 union AppError {
-  DiskFullError
-  OverflowError
+    DiskFullError
+    OverflowError
 }
 
 async function (program: Program) f(): Result<Nothing, AppError> {
-  try await Output.log(message = "x")
+    try await Output.log(message = "x")
 
-  return Result.Ok
+    return Result.Ok
 }
 
 return 0
