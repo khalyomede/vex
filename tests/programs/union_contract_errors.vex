@@ -1,4 +1,5 @@
 platform console
+
 from vex import ConversionError
 from vex import OverflowError
 from vex import String

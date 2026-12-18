@@ -3,4 +3,5 @@ platform console
 enumerable Light {
   Red
 }
+
 return 0

@@ -25,6 +25,7 @@ type NotMetricError implements Error {
 function (error: NotMetricError) message(): String {
   variable unit: Unit = error.unit
   variable strict: Boolean = error.strict
+
   return "Only meters are allowed, not ${unit} (strict: ${strict})."
 }
 

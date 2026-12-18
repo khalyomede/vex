@@ -1,4 +1,4 @@
-union_contract_error.vex:8:24
+union_contract_error.vex:9:24
 A union cannot implement Error: a union of errors is already one, through its members.
 Write implements Error on each member type instead.
 (does not compile)

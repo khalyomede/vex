@@ -1,8 +1,11 @@
 platform console
+
 from vex import BrokenPipeError
 from vex import OverflowError
+
 union DiskFullError {
   OverflowError
   BrokenPipeError
 }
+
 return 0

@@ -1,3 +1,3 @@
-u_builtin_name.vex:3:7
+u_builtin_name.vex:5:7
 'OutputError' is a built-in type, so a union cannot use that name.
 (does not compile)

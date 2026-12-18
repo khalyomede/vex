@@ -1,0 +1,40 @@
+Formatted main.vex
+exit 0
+== ./main.vex
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+type Person {
+  name: String
+  age: Integer
+}
+
+function (person: Person) greeting(): String {
+  return "hello ${person.name}"
+}
+
+// people, one per line
+variable people: List<Person> = [
+  Person(name = "Ada", age = 36),
+  Person(name = "Bob", age = 41)
+]
+
+variable texts: List<String> = people.map(with = function (person: Person): String {
+  return person.greeting()
+})
+
+variable all: String = texts
+  .join(separator = ", ")
+
+variable spaced: String = all.split(separator = ",")
+  .join(separator = " ")
+
+return match await Output.log(message = spaced) {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

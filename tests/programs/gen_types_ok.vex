@@ -1,12 +1,12 @@
 platform console
 
-from vex import Output
-from vex import List
 from vex import Integer
-from vex import String
+from vex import List
 from vex import Maybe
-from vex import Result
+from vex import Output
 from vex import OutputError
+from vex import Result
+from vex import String
 
 type Book {
   title: String
@@ -55,12 +55,13 @@ variable count: Integer = books.count()
 variable size: Integer = pair.swap().second
 variable ncount: Integer = numbers.count()
 variable ecount: Integer = empty.count()
-
 variable first: String = match titles.first() { Maybe.Some(t: String) -> t Maybe.None -> "none" }
 variable joined: String = titles.items.join(separator = ", ")
 variable report: List<String> = ["${count} ${size} ${ncount} ${ecount}", joined, first]
+
 return match await report.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
   try await Output.log(message = line)
+
   return Result.Ok(value = done)
 }) {
   Result.Ok -> 0

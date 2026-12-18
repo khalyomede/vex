@@ -53,7 +53,9 @@ type Printer {
 async function (printer: Printer) print(shape: Shape): Result<Nothing, PrintError> {
   variable name: String = shape.name()
   variable area: Integer = try shape.area()
+
   try await Output.log(message = "${printer.prefix}The ${name} has an area of ${area}.")
+
   return Result.Ok
 }
 

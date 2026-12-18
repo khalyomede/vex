@@ -1,4 +1,5 @@
 platform console
+
 from vex import List
 
 type Page<T> {
@@ -8,4 +9,5 @@ type Page<T> {
 function Page.empty(): Page<T> {
   return Page { items = [] }
 }
+
 return 0

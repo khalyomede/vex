@@ -1,4 +1,5 @@
 platform console
+
 from vex import Boolean
 from vex import Float
 from vex import Integer
@@ -78,21 +79,28 @@ variable yellow: Color = Rgb(red = 255, green = 255, blue = 0)
 variable exact: Exact = Rgba(red = 0, green = 0, blue = 255, alpha = 0.5)
 variable widened: Color = exact
 variable colors: List<Color> = [yellow, widened, Named(name = "teal"), Basic.White]
+
 variable from_result: Color = match "olive".to_color() {
   Result.Ok(color: Color) -> color
   Result.Error -> Basic.Black
 }
+
 variable printer: Printer = Printer()
+
 variable lines: List<String> = colors.append(value = from_result).map(with = function (color: Color): String {
   variable text: String = printer.describe(color = color)
   variable exact_one: Boolean = printer.is_exact(color = color)
+
   return "${text} ${exact_one}"
 })
+
 variable same: Boolean = yellow.equals(value = Rgb(red = 255, green = 255, blue = 0))
 variable different: Boolean = yellow.equals(value = widened)
 variable checks: String = "equal ${same}, different ${different}"
+
 return match await lines.append(value = checks).aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
   try await Output.log(message = line)
+
   return Result.Ok(value = done)
 }) {
   Result.Ok -> 0

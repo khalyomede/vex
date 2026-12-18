@@ -1,13 +1,14 @@
 platform console
+
 from vex import Assert
+from vex import Error
+from vex import Float
+from vex import List
+from vex import Maybe
 from vex import Nothing
 from vex import Result
-from vex import Test
-from vex import Maybe
-from vex import List
 from vex import String
-from vex import Float
-from vex import Error
+from vex import Test
 
 type Point {
   x: Float
@@ -15,13 +16,16 @@ type Point {
   label: Maybe<String>
   tags: List<String>
 }
+
 return await Test.run(tests = [
   Test(name = "same point", run = function (): Result<Nothing, Error> {
     try Assert.equal(actual = Point { x = 1.0, y = 2.0, label = Maybe.None, tags = [] }, expected = Point { y = 2.0, x = 1.0, label = Maybe.None, tags = [] })
+
     return Result.Ok
   }),
   Test(name = "moved point", run = function (): Result<Nothing, Error> {
     try Assert.equal(actual = Point { x = 1.0, y = 2.0, label = Maybe.Some(value = "a"), tags = ["t"] }, expected = Point { x = 1.5, y = 2.0, label = Maybe.Some(value = "a"), tags = ["t"] })
+
     return Result.Ok
   })
 ])

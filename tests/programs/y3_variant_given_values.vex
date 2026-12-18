@@ -1,7 +1,10 @@
 platform console
+
 enumerable Light {
   Red
   Green
 }
+
 variable light: Light = Light.Red(shade = 2)
+
 return 0

@@ -1,4 +1,5 @@
 platform console
+
 from vex import String
 
 contract Describable {

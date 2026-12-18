@@ -1,7 +1,9 @@
 platform console
+
 from vex import Integer
 from vex import String
 
 variable text: String = "12"
 variable n: Integer = text.to_integer()
+
 return 0

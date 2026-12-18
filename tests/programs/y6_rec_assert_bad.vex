@@ -1,22 +1,26 @@
 platform console
+
 from vex import Assert
+from vex import Error
 from vex import Nothing
 from vex import Result
-from vex import Test
 from vex import String
-from vex import Error
+from vex import Test
 
-type LateError implements Error {
-}
+type LateError implements Error {}
+
 function (error: LateError) message(): String {
   return "Late."
 }
+
 type Report {
   problem: LateError
 }
+
 return await Test.run(tests = [
   Test(name = "bad", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = Report { problem = LateError { } }, expected = Report { problem = LateError { } })
+    try Assert.equal(actual = Report { problem = LateError {} }, expected = Report { problem = LateError {} })
+
     return Result.Ok
   })
 ])

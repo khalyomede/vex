@@ -1,3 +1,3 @@
-y3_missing_arm.vex:8:8
+y3_missing_arm.vex:10:8
 This match is not exhaustive: Light.Green is missing.
 (does not compile)

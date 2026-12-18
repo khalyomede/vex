@@ -1,6 +1,8 @@
 platform console
+
 from vex import Integer
 from vex import Maybe
 
 variable m: Maybe<Integer> = Maybe.Some(value = "one")
+
 return 0

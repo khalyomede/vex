@@ -1,3 +1,3 @@
-try_top.vex:4:14
+try_top.vex:6:14
 'try' cannot be used at the top level. Handle the Result with 'match' and return an exit code.
 (does not compile)

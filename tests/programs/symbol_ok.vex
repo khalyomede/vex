@@ -7,8 +7,8 @@ from vex import List
 from vex import Output
 from vex import OutputError
 from vex import Result
-from vex import Symbol
 from vex import String
+from vex import Symbol
 
 type Line {
   label: String
@@ -16,10 +16,12 @@ type Line {
 
 function (line: Line) show(result: Result<Symbol, ConversionError>): String {
   variable label: String = line.label
+
   return match result {
     Result.Ok(symbol: Symbol) -> "${label}: ${symbol}"
     Result.Error(error: ConversionError) -> {
       variable message: String = error.message()
+
       yield "${label}: ${message}"
     }
   }
@@ -31,16 +33,21 @@ variable mixed: String = "😇🇫🇷🇫🇷"
 variable length: Integer = word.length()
 variable symbols: List<Symbol> = mixed.to_symbols()
 variable count: Integer = symbols.length()
+
 variable texts: String = symbols.map(with = function (symbol: Symbol): String {
   return symbol.to_string()
 }).join(separator = ", ")
+
 variable codes: String = flag.codes().map(with = function (code: Integer): String {
   return code.to_string()
 }).join(separator = ", ")
+
 variable decomposed: Symbol = Symbol(value = "é")
+
 variable decomposed_codes: String = decomposed.codes().map(with = function (code: Integer): String {
   return code.to_string()
 }).join(separator = ", ")
+
 variable same: Boolean = symbols.get(index = 1).value_or(default = flag).equals(value = flag)
 variable family: Integer = "👨‍👩‍👧 and 👍🏽!".length()
 variable split: String = "a🇫🇷b".split(separator = "").join(separator = "|")
@@ -57,7 +64,7 @@ variable lines: List<String> = [
   Line(label = "from codes").show(result = Symbol.from_codes(codes = [127467, 127479])),
   Line(label = "two symbols").show(result = Symbol.from_codes(codes = [97, 98])),
   Line(label = "no code").show(result = Symbol.from_codes(codes = [])),
-  Line(label = "surrogate").show(result = Symbol.from_codes(codes = [55296])),
+  Line(label = "surrogate").show(result = Symbol.from_codes(codes = [55296]))
 ]
 
 variable printed: Result<Integer, OutputError> = await lines.aggregate(start = 0, with = async function (line: String, printed_lines: Integer): Result<Integer, OutputError> {

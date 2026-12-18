@@ -1,10 +1,12 @@
 platform console
-from vex import Integer
+
 from vex import Boolean
+from vex import Integer
 
 type Program {}
 
 variable program: Program = Program()
+
 function (program: Program) pick(b: Boolean): Integer {
   return match b {
     Boolean.True -> {
@@ -12,10 +14,12 @@ function (program: Program) pick(b: Boolean): Integer {
     }
     Boolean.False -> {
       variable x: Integer = 7
+
       yield x
     }
   }
 }
+
 return match program.pick(b = Boolean.False).equals(value = 7) {
   Boolean.True -> match program.pick(b = Boolean.True).equals(value = 5) {
     Boolean.True -> 0

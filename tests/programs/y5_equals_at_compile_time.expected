@@ -1,4 +1,4 @@
-y5_equals_at_compile_time.vex:44:23
+y5_equals_at_compile_time.vex:48:23
 Badge(...) always fails with these values, with SameShapeError:
 A badge cannot be a dot.
 (does not compile)

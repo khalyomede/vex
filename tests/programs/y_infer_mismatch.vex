@@ -1,6 +1,9 @@
 platform console
+
 from vex import Boolean
+
 variable b: Boolean = Boolean.True
+
 return match b.equals(value = Boolean.True) {
   Boolean.True -> 0
   Boolean.False -> 1

@@ -1,4 +1,4 @@
-v_atomic.vex:18:25
+v_atomic.vex:22:25
 This 'try' can pass on OverflowError, but the function "g" can only fail with OutputError.
 Handle this error with 'match', or declare a union that holds both and return Result<..., GError>:
 union GError {

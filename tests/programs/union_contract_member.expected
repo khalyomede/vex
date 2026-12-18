@@ -1,4 +1,4 @@
-union_contract_member.vex:16:24
+union_contract_member.vex:17:24
 Shape implements Describable, so each of its types must too, but Square does not.
 To promise it, write: type Square implements Describable { ... }
 (does not compile)

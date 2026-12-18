@@ -1,15 +1,15 @@
 platform console
 
-from vex import Output
-from vex import OutputError
-from vex import List
-from vex import Integer
-from vex import String
-from vex import Result
 from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
 from vex import Map
 from vex import Maybe
-from vex import Error
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
 
 type EmptyNameError implements Error {}
 
@@ -64,8 +64,10 @@ variable ostext: String = "${n}"
 variable bad_text: String = match bad { Result.Ok -> "ok" Result.Error(error: EmptyNameError) -> error.message() }
 variable report: List<String> = [ostext, bad_text, "${same}", "${osame}"]
 variable shown: List<String> = [p.left.to_string(), q.left, nested.right.length().to_string()]
+
 return match await report.append(value = shown.join(separator = " ")).aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
   try await Output.log(message = line)
+
   return Result.Ok(value = done)
 }) {
   Result.Ok -> 0

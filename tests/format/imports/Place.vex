@@ -1,0 +1,7 @@
+module app
+from vex import String
+from app.geography import Longitude
+type Place {
+  name: String
+  longitude: Longitude
+}

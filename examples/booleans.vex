@@ -25,6 +25,7 @@ function (person: Person) is_adult(): Boolean {
 function (longitude: Longitude) is_valid(): Boolean {
   variable too_low: Boolean = longitude.value.is_less_than(value = -180)
   variable too_high: Boolean = longitude.value.is_greater_than(value = 180)
+
   return too_low.or(value = too_high).not()
 }
 
@@ -34,13 +35,14 @@ async function (person: Person) describe(): Result<Nothing, OutputError> {
     Boolean.True -> "an adult"
     Boolean.False -> "a minor"
   }
+
   try await Output.log(message = "${person.name} is ${label}")
+
   return Result.Ok
 }
 
 variable anwar: Person = Person(name = "Anwar", age = 34)
 variable far_east: Longitude = Longitude(value = 200)
-
 variable described: Result<Nothing, OutputError> = await anwar.describe()
 
 return match described {

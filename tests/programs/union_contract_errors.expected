@@ -1,4 +1,4 @@
-union_contract_errors.vex:10:28
+union_contract_errors.vex:11:28
 MathError is a union of errors: it is already an Error, through its members.
 To keep another promise, write implements on each member type.
 (does not compile)

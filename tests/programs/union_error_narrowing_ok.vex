@@ -1,4 +1,5 @@
 platform console
+
 from vex import Boolean
 from vex import Error
 from vex import Integer
@@ -32,6 +33,7 @@ function (order: Order) total(): Result<Integer, OrderError> {
 }
 
 variable order: Order = Order(product = "tea", quantity = 9)
+
 return match order.total() {
   Result.Ok -> 0
   Result.Error(error: OrderError) -> match error {

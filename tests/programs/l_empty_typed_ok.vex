@@ -1,8 +1,11 @@
 platform console
+
 from vex import Boolean
-from vex import String
 from vex import List
+from vex import String
+
 variable names: List<String> = []
+
 return match names.is_empty().and(value = names.length().equals(value = 0)) {
   Boolean.True -> 0
   Boolean.False -> 1

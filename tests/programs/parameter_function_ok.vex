@@ -24,6 +24,7 @@ type Twice implements Runner {}
 function (runner: Twice) run(task: function (step: Integer): String): String {
   variable first: String = task(step = 1)
   variable second: String = task(step = 2)
+
   return "${first}, ${second}"
 }
 
@@ -51,6 +52,7 @@ type Crowd {
 function (crowd: Crowd) shout_all(with: function (name: String): String): List<String> {
   return crowd.names.map(with = function (name: String): String {
     variable shouted: String = with(name = name)
+
     return "${shouted}!"
   })
 }
@@ -60,6 +62,7 @@ async function (message: String) send(writer: async function (text: String): Res
 }
 
 variable limit: Integer = 2
+
 variable retried: String = match 3.retry(action = function (attempt: Integer): Result<String, ConversionError> {
   return match attempt.is_greater_than(value = limit) {
     Boolean.True -> match "x".to_integer() {
@@ -72,19 +75,25 @@ variable retried: String = match 3.retry(action = function (attempt: Integer): R
   Result.Ok(text: String) -> text
   Result.Error -> "gave up"
 }
+
 variable save: Button = Button.make(label = "Save", action = function (clicks: Integer): Result<String, ConversionError> {
   return Result.Ok(value = "saved ${clicks}")
 })
+
 variable saved: String = match save.on_click(clicks = 4) {
   Result.Ok(text: String) -> text
   Result.Error -> "failed"
 }
+
 variable runner: Runner = Twice()
+
 variable ran: String = runner.run(task = function (step: Integer): String {
   return "step ${step}"
 })
+
 variable shouted: String = Crowd(names = ["ada", "bob"]).shout_all(with = function (name: String): String {
   variable size: Integer = name.length()
+
   return "${name} (${size})"
 }).join(separator = " ")
 

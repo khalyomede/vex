@@ -1,3 +1,3 @@
-y4_union_new.vex:7:10
+y4_union_new.vex:8:10
 An enumerable is built from its variants, like Light.Red, so it has no new.
 (does not compile)

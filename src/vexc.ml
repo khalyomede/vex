@@ -2,6 +2,8 @@
 
    Build:  ocamlopt src/vexc.ml -o vexc
    Use:    ./vexc main.vex && ./main
+           ./vexc --format main.vex rewrites the program in its one layout; a file in
+           another layout does not compile (see Formatting).
 
    Supported (0.2, in progress):
 
@@ -6817,8 +6819,12 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
 
 (* Reads the program and every file it imports, directly or not, and gives them as one
    program to check. *)
+(* The files the last load read, the program first. *)
+let loaded_files : string list ref = ref []
+
 let load (main_path : string) : program =
-  let parse_file path = parse (lex path (read_file path)) in
+  loaded_files := [];
+  let parse_file path = loaded_files := !loaded_files @ [ path ]; parse (lex path (read_file path)) in
   let main = parse_file main_path in
   if main.platform = "" then
     fail main.platform_pos
@@ -6934,13 +6940,413 @@ let load (main_path : string) : program =
     funcs = List.concat_map (fun (p : program) -> p.funcs) all;
   }
 
+(* ---------- Formatting ---------- *)
+
+(* Every program has one layout, the one vexc --format writes, and a file in another
+   layout does not compile. The parser ignores line breaks, so the formatter works on
+   tokens: it chooses where lines break, how they are indented and how tokens are spaced,
+   and never changes a token, except a comma left before a closing bracket.
+
+   - Lines that obviously continue are joined: after =, ->, :, ., a keyword, or before
+     =, ->, :, ",", {, (, <, >. A chain of calls may put each ".call(...)" on its own
+     line, one level further.
+   - ( and [ hold their items on one line, or one per line when a line break follows
+     the opener; the closer is then alone on its line.
+   - A { ... } block with a line break inside is written over several lines, with no
+     blank line after { or before }.
+   - Two spaces per level; at most one blank line in a row; none at the top of the file.
+   - The imports come first: from vex, sorted, then from the project, sorted. *)
+
+type fkind = F_word | F_text | F_sym | F_comment
+type ftok = { ftext : string; fkind : fkind; mutable nl : int (* line breaks before: 0, 1, or 2 for a blank line *); mutable gone : bool }
+
+let format_tokens (src : string) : ftok array =
+  let n = String.length src in
+  let toks = ref [] and breaks = ref 0 and i = ref 0 in
+  let push ftext fkind =
+    toks := { ftext; fkind; nl = min !breaks 2; gone = false } :: !toks;
+    breaks := 0
+  in
+  while !i < n do
+    let c = src.[!i] in
+    let start = !i in
+    if c = '\n' then (incr breaks; incr i)
+    else if c = ' ' || c = '\t' || c = '\r' then incr i
+    else if c = '/' && !i + 1 < n && src.[!i + 1] = '/' then begin
+      while !i < n && src.[!i] <> '\n' do incr i done;
+      let text = String.sub src start (!i - start) in
+      let len = ref (String.length text) in
+      while !len > 0 && (text.[!len - 1] = ' ' || text.[!len - 1] = '\t' || text.[!len - 1] = '\r') do decr len done;
+      push (String.sub text 0 !len) F_comment
+    end
+    else if c = '"' then begin
+      incr i;
+      while !i < n && src.[!i] <> '"' && src.[!i] <> '\n' do incr i done;
+      if !i < n && src.[!i] = '"' then incr i;
+      push (String.sub src start (!i - start)) F_text
+    end
+    else if c = '-' && !i + 1 < n && src.[!i + 1] = '>' then (i := !i + 2; push "->" F_sym)
+    else if is_digit c || (c = '-' && !i + 1 < n && is_digit src.[!i + 1]) then begin
+      incr i;
+      while !i < n && is_digit src.[!i] do incr i done;
+      if !i + 1 < n && src.[!i] = '.' && is_digit src.[!i + 1] then begin
+        incr i;
+        while !i < n && is_digit src.[!i] do incr i done
+      end;
+      push (String.sub src start (!i - start)) F_word
+    end
+    else if is_letter c then begin
+      while !i < n && (is_letter src.[!i] || is_digit src.[!i]) do incr i done;
+      push (String.sub src start (!i - start)) F_word
+    end
+    else (incr i; push (String.make 1 c) F_sym)
+  done;
+  Array.of_list (List.rev !toks)
+
+let format_source (src : string) : string =
+  let toks = format_tokens src in
+  let count = Array.length toks in
+  let is t s = t.fkind = F_sym && t.ftext = s in
+  let comment t = t.fkind = F_comment in
+  (* Lines that obviously continue. *)
+  let continues_after = [ "="; "->"; ":"; "."; "<"; "|" ] and continues_before = [ "="; "->"; ":"; ","; "{"; "("; "<"; ">" ] in
+  for k = 1 to count - 1 do
+    let a = toks.(k - 1) and b = toks.(k) in
+    if b.nl > 0 && (not (comment a)) && not (comment b) then
+      if (a.fkind = F_sym && List.mem a.ftext continues_after)
+         || (a.fkind = F_word && List.mem a.ftext keywords && not (k >= 2 && is toks.(k - 2) "."))
+         || (b.fkind = F_sym && List.mem b.ftext continues_before)
+      then b.nl <- 0
+  done;
+  (* Groups: each bracket's tokens at its own level, then the brackets inside. *)
+  let closer_of = function "(" -> ")" | "[" -> "]" | "{" -> "}" | _ -> "" in
+  (* Blank lines between the statements of a block, or of the file: statements of one
+     kind (variable, try, other calls) on one line each stay together; a blank line
+     comes between kinds, around a statement over several lines, before return and
+     yield, and around declarations. A comment goes with the statement below it, with a
+     blank line above it. *)
+  let pad_statements (level : int list) (stop : int) =
+    let starts = List.filter (fun k -> toks.(k).nl > 0 && not (is toks.(k) ".")) level in
+    let starts = match level with first :: _ when not (List.mem first starts) -> first :: starts | _ -> starts in
+    (* Statements: the comments above them, their first token, and where the next begins. *)
+    let rec gather acc comments = function
+      | k :: rest when comment toks.(k) -> gather acc (k :: comments) rest
+      | k :: rest ->
+          let first = match List.rev comments with c :: _ -> c | [] -> k in
+          gather ((first, k, List.rev comments) :: acc) [] rest
+      | [] -> List.rev acc
+    in
+    let statements = gather [] [] starts in
+    let kind k =
+      let t = toks.(k) in
+      if t.fkind <> F_word then "call"
+      else
+        match t.ftext with
+        | "variable" -> "variable"
+        | "try" -> "try"
+        | "return" | "yield" -> "return"
+        | "from" | "import" -> "import"
+        | "platform" | "module" -> "header"
+        | "type" | "union" | "enumerable" | "contract" | "function" | "async" -> "declaration"
+        | _ -> "call"
+    in
+    let rec walk = function
+      | (first, k, comments) :: ((next_first, _, _) :: _ as rest) ->
+          let multi = ref false in
+          for i = k + 1 to next_first - 1 do if toks.(i).nl > 0 && not toks.(i).gone then multi := true done;
+          List.iteri (fun i c -> if i > 0 then toks.(c).nl <- 1) comments;
+          if comments <> [] then toks.(k).nl <- 1;
+          ((first, kind k, !multi, comments <> []) :: walk rest)
+      | [ (first, k, comments) ] ->
+          let multi = ref false in
+          for i = k + 1 to stop - 1 do if toks.(i).nl > 0 && not toks.(i).gone then multi := true done;
+          List.iteri (fun i c -> if i > 0 then toks.(c).nl <- 1) comments;
+          if comments <> [] then toks.(k).nl <- 1;
+          [ (first, kind k, !multi, comments <> []) ]
+      | [] -> []
+    in
+    let rec pairs = function
+      | (_, ka, ma, _) :: (((first, kb, mb, commented) :: _) as rest) ->
+          if ka <> "import" && kb <> "import" then
+            toks.(first).nl <-
+              (if ka <> kb || ma || mb || commented || kb = "return" || kb = "declaration" then 2 else 1);
+          pairs rest
+      | _ -> ()
+    in
+    pairs (walk statements)
+  in
+  (* A block of statements, not of arms, fields, members or promises. *)
+  let statement_block opener_index level =
+    let rec line_start k = if k = 0 || toks.(k).nl > 0 then k else line_start (k - 1) in
+    let head = toks.(line_start opener_index) in
+    (not (head.fkind = F_word && List.mem head.ftext [ "type"; "union"; "enumerable"; "contract" ]))
+    && (not (List.exists (fun k -> is toks.(k) "->") level))
+    && not (List.exists (fun k -> toks.(k).nl > 0 && k + 1 < count && is toks.(k + 1) "=") level)
+  in
+  let rec group opener k =
+    (* k is the first token after the opener; gives the closer's index and the tokens of this level. *)
+    let opener_at = k - 1 in
+    let close = closer_of opener in
+    let level = ref [] and k = ref k in
+    while !k < count && not (is toks.(!k) close && not toks.(!k).gone) do
+      let t = toks.(!k) in
+      level := !k :: !level;
+      if t.fkind = F_sym && closer_of t.ftext <> "" then k := group t.ftext (!k + 1) + 1 else incr k
+    done;
+    let level = List.rev !level and j = !k in
+    if j < count then begin
+      let at k = toks.(k) in
+      if opener = "{" then begin
+        let broken = j < count && (at j).nl > 0 || List.exists (fun k -> (at k).nl > 0) level in
+        if level = [] then (at j).nl <- 0
+        else if broken then begin
+          List.iteri (fun idx k -> if idx = 0 then (at k).nl <- 1) level;
+          (at j).nl <- 1;
+          if statement_block opener_at level then begin
+            pad_statements level j;
+            (at (List.hd level)).nl <- 1
+          end
+        end
+        else (List.iter (fun k -> (at k).nl <- 0) level; (at j).nl <- 0)
+      end
+      else begin
+        (* A comma left before the closer goes. *)
+        let level =
+          match List.rev level with
+          | last :: rest when is (at last) "," -> (at last).gone <- true; List.rev rest
+          | _ -> level
+        in
+        let broken = (match level with first :: _ -> (at first).nl > 0 | [] -> false) || List.exists (fun k -> comment (at k)) level in
+        if level = [] then (at j).nl <- 0
+        else if broken then begin
+          let prev = ref None in
+          List.iter
+            (fun k ->
+              (at k).nl <-
+                (match !prev with
+                 | None -> 1
+                 | Some p when is (at p) "," || comment (at p) || comment (at k) -> 1
+                 | Some _ -> 0);
+              prev := Some k)
+            level;
+          (at j).nl <- 1
+        end
+        else (List.iter (fun k -> (at k).nl <- 0) level; (at j).nl <- 0)
+      end
+    end;
+    j
+  in
+  (* The top level: groups, and no blank line at the top. *)
+  let k = ref 0 and top = ref [] in
+  while !k < count do
+    let t = toks.(!k) in
+    top := !k :: !top;
+    if t.fkind = F_sym && closer_of t.ftext <> "" then k := group t.ftext (!k + 1) + 1 else incr k
+  done;
+  pad_statements (List.rev !top) count;
+  if count > 0 then toks.(0).nl <- 0;
+  (* Lines of tokens, then spaces between them. *)
+  let toks = List.filter (fun t -> not t.gone) (Array.to_list toks) in
+  let space before a b =
+    let s x = a.fkind = F_sym && a.ftext = x and s' x = b.fkind = F_sym && b.ftext = x in
+    if s' "," then ""
+    else if s "(" || s "[" then ""
+    else if s' ")" || s' "]" then ""
+    else if s "." || s' "." then ""
+    else if s' ":" then ""
+    else if s "<" || s' "<" || s' ">" then ""
+    else if s' "(" then
+      if s ">" || s ")" then ""
+      else if a.fkind = F_word && List.mem a.ftext keywords && not (match before with Some p -> p.fkind = F_sym && p.ftext = "." | None -> false) then " "
+      else if a.fkind = F_word then ""
+      else " "
+    else if s "{" && s' "}" then ""
+    else " "
+  in
+  let lines = ref [] and current = ref [] in
+  let blank_before = ref [] in
+  List.iter
+    (fun t ->
+      if t.nl > 0 && !current <> [] then begin
+        lines := List.rev !current :: !lines;
+        blank_before := (t.nl > 1) :: !blank_before;
+        current := []
+      end
+      else if !current = [] then blank_before := false :: !blank_before;
+      current := t :: !current)
+    toks;
+  if !current <> [] then lines := List.rev !current :: !lines;
+  let lines = List.rev !lines and blanks = List.rev !blank_before in
+  (* Indentation: one level per bracket left open, counted from the line that opened it. *)
+  let stack = ref [] in
+  let rendered =
+    List.map2
+      (fun line blank ->
+        let indent =
+          match (line, !stack) with
+          | first :: _, top :: _ when first.fkind = F_sym && List.mem first.ftext [ ")"; "]"; "}" ] -> top
+          | _, top :: _ -> top + 2
+          | _, [] -> 0
+        in
+        (* A chain of calls, one per line, goes one level further. *)
+        let indent = match line with first :: _ when first.fkind = F_sym && first.ftext = "." -> indent + 2 | _ -> indent in
+        List.iter
+          (fun t ->
+            if t.fkind = F_sym then
+              if closer_of t.ftext <> "" then stack := indent :: !stack
+              else if List.mem t.ftext [ ")"; "]"; "}" ] then (match !stack with _ :: r -> stack := r | [] -> ()))
+          line;
+        let b = Buffer.create 80 in
+        Buffer.add_string b (String.make indent ' ');
+        let rec emit before = function
+          | [] -> ()
+          | [ t ] -> Buffer.add_string b t.ftext
+          | a :: (c :: _ as rest) ->
+              Buffer.add_string b a.ftext;
+              Buffer.add_string b (space before a c);
+              emit (Some a) rest
+        in
+        emit None line;
+        (blank, Buffer.contents b))
+      lines blanks
+  in
+  (* Imports: from vex first, then from the project, each sorted. *)
+  let import_of (_, l) =
+    match String.split_on_char ' ' l with [ "from"; m; "import"; name ] -> Some (m, name) | _ -> None
+  in
+  let rec split_imports acc = function
+    | x :: rest when import_of x <> None -> split_imports (x :: acc) rest
+    | rest -> (List.rev acc, rest)
+  in
+  let rec place before = function
+    | x :: rest when import_of x = None -> place (x :: before) rest
+    | rest -> (List.rev before, rest)
+  in
+  let head, rest = place [] rendered in
+  let imports, after = split_imports [] rest in
+  let rendered =
+    if imports = [] then rendered
+    else
+      let pairs = List.sort_uniq compare (List.filter_map import_of imports) in
+      let vex, project = List.partition (fun (m, _) -> m = "vex") pairs in
+      let line blank (m, n) = (blank, sprintf "from %s import %s" m n) in
+      (* A blank line before the imports, between both kinds, and after them. *)
+      (* A comment just above the imports stays with them. *)
+      let header = match List.rev head with (_, l) :: _ -> not (String.length (String.trim l) >= 2 && String.sub (String.trim l) 0 2 = "//") | [] -> false in
+      let vex = List.mapi (fun i p -> line (i = 0 && (header || (head <> [] && fst (List.hd imports)))) p) vex in
+      let project = List.mapi (fun i p -> line (i = 0 && (vex <> [] || header)) p) project in
+      let after = match after with (_, l) :: rest -> (true, l) :: rest | [] -> [] in
+      head @ vex @ project @ after
+  in
+  String.concat "" (List.map (fun (blank, l) -> (if blank then "\n" else "") ^ l ^ "\n") rendered)
+
+(* The tokens a file means, without positions: formatting must keep them, apart from a
+   comma before a closing bracket. *)
+let meaning (file : string) (src : string) : string list =
+  let key = function
+    | Ident s -> "w " ^ s
+    | Text_lit parts ->
+        "t " ^ String.concat "" (List.map (function Lit s -> s | Interp it -> "${" ^ String.concat "." (it.var :: it.fields) ^ "}") parts)
+    | Int_lit v -> "i " ^ Int64.to_string v
+    | Float_lit (_, s) -> "f " ^ s
+    | Sym s -> "s " ^ s
+    | Eof -> "eof"
+  in
+  let saved = !todos in
+  let toks = Array.to_list (Array.map (fun (t, _) -> key t) (lex file src)) in
+  todos := saved;
+  let rec drop = function
+    | "s ," :: (("s )" | "s ]") :: _ as rest) -> drop rest
+    | x :: rest -> x :: drop rest
+    | [] -> []
+  in
+  (* Imports may be sorted: their order means nothing. *)
+  let rec imports found rest = function
+    | "w from" :: tail ->
+        let rec take acc = function
+          | "w import" :: name :: tail -> (String.concat " " (List.rev (name :: "w import" :: acc)), tail)
+          | x :: tail -> take (x :: acc) tail
+          | [] -> (String.concat " " (List.rev acc), [])
+        in
+        let one, tail = take [ "w from" ] tail in
+        imports (one :: found) rest tail
+    | x :: tail -> imports found (x :: rest) tail
+    | [] -> List.sort compare found @ List.rev rest
+  in
+  imports [] [] (drop toks)
+
+(* The file in its one layout, or the source itself when formatting would change its
+   meaning, which never happens unless the formatter is wrong. *)
+let formatted (file : string) (src : string) : string =
+  let out = format_source src in
+  if meaning file out = meaning file src then out
+  else fail { file; line = 1; col = 1 } "The formatter could not rewrite this file without changing it. Please report it."
+
+(* The first line where the file differs from its layout, and what changes there. *)
+let first_difference (src : string) (out : string) : int * string =
+  let a = String.split_on_char '\n' src and b = String.split_on_char '\n' out in
+  let blank s = String.trim s = "" in
+  let rec go i a b =
+    match (a, b) with
+    | x :: ra, y :: rb when x = y -> go (i + 1) ra rb
+    | x :: _, y :: _ when blank x && not (blank y) -> (i, "This blank line would be gone.")
+    | _ :: _, y :: _ when blank y -> (i, "A blank line would come before this one.")
+    | _, y :: _ -> (i, "This line would read:\n" ^ y)
+    | _, [] -> (i, "This line would be gone.")
+  in
+  go 1 a b
+
+let not_formatted file line change how =
+  fail { file; line; col = 1 } (sprintf "This file is not formatted: %s.\n%s" how change)
+
 (* ---------- Driver ---------- *)
 
 let compile (main_path : string) : string =
   let prog = load main_path in
   let c = check prog in
   evaluate_constructors prog c;
-  generate prog c
+  let code = generate prog c in
+  (* Last: every file is in its one layout. *)
+  List.iter
+    (fun path ->
+      let src = read_file path in
+      let out = formatted path src in
+      if out <> src then
+        let line, expected = first_difference src out in
+        not_formatted path line expected (sprintf "vexc --format %s rewrites it" main_path))
+    !loaded_files;
+  code
+
+(* vexc --format main.vex: rewrites the program and the files it imports in their one
+   layout. Each file must read as Vex, but not compile yet. *)
+let format_files (main_path : string) =
+  try
+    ignore (load main_path);
+    let changed =
+      List.filter
+        (fun path ->
+          let src = read_file path in
+          let out = formatted path src in
+          if out <> src then begin
+            let oc = open_out_bin path in
+            output_string oc out;
+            close_out oc;
+            true
+          end
+          else false)
+        !loaded_files
+    in
+    (match changed with
+     | [] -> print_endline "Already formatted."
+     | l -> List.iter (fun p -> printf "Formatted %s\n" p) l);
+    exit 0
+  with
+  | Compile_error (pos, msg) ->
+      eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then main_path else pos.file) pos.line pos.col msg;
+      exit 1
+  | Sys_error msg ->
+      prerr_endline msg;
+      exit 1
 
 (* The playground checks one file in the browser, where there is no folder to import
    from and no C compiler: it gives the generated C, or the first error. *)
@@ -6960,11 +7366,26 @@ let check_source (name : string) (src : string) : (string, pos * string) result 
     check_file_names main owner;
     let c = check main in
     evaluate_constructors main c;
-    Ok (generate main c)
+    let code = generate main c in
+    let out = formatted name src in
+    if out <> src then begin
+      let line, expected = first_difference src out in
+      not_formatted name line expected "press Format to rewrite it"
+    end;
+    Ok code
   with
   | Compile_error (pos, msg) -> Error (pos, msg)
   | Stack_overflow -> Error (no_pos, "This program is nested too deeply for the compiler.")
   | e -> Error (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e)
+
+(* The playground's Format button: the program in its one layout, when it reads as Vex. *)
+let format_playground (name : string) (src : string) : (string, pos * string) result =
+  try
+    let saved = !todos in
+    ignore (parse (lex name src));
+    todos := saved;
+    Ok (formatted name src)
+  with Compile_error (pos, msg) -> Error (pos, msg)
 
 (* vexc --todos [--fail] main.vex: lists the todos of the program and of the files it
    imports. With --fail, exits with 1 while any is left. *)
@@ -6989,6 +7410,7 @@ let list_todos file ~fail_if_any =
 
 let main () =
   match Sys.argv with
+  | [| _; "--format"; file |] -> format_files file
   | [| _; "--todos"; file |] -> list_todos file ~fail_if_any:false
   | [| _; "--todos"; "--fail"; file |] | [| _; "--fail"; "--todos"; file |] -> list_todos file ~fail_if_any:true
   | [| _; file |] -> (
@@ -7008,7 +7430,7 @@ let main () =
           prerr_endline msg;
           exit 1)
   | _ ->
-      prerr_endline "usage: vexc <file.vex>\n       vexc --todos [--fail] <file.vex>";
+      prerr_endline "usage: vexc <file.vex>\n       vexc --format <file.vex>\n       vexc --todos [--fail] <file.vex>";
       exit 2
 
 (* In the browser, the playground calls check_source instead. *)

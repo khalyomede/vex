@@ -2,15 +2,17 @@ platform console
 
 from vex import Error
 from vex import Nothing
+from vex import Output
 from vex import Result
+from vex import String
 from vex import Test
 
-from vex import Output
-from vex import String
 variable greeting: String = "hello from a test"
+
 return await Test.run(tests = [
   Test(name = "logs", run = async function (): Result<Nothing, Error> {
     try await Output.log(message = greeting)
+
     return Result.Ok
   })
 ])

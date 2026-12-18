@@ -1,4 +1,5 @@
 platform console
+
 from vex import Float
 from vex import List
 from vex import Output
@@ -60,18 +61,21 @@ type Printer {}
 
 function (printer: Printer) print(item: Describable): String {
   variable description: String = item.describe()
+
   return "describing ${item}: ${description}"
 }
 
 variable shapes: List<Shape> = [Circle(radius = 1.5), Square(side = 2.0), Blank.Empty]
+
 variable texts: List<String> = shapes.map(with = function (shape: Shape): String {
   variable description: String = shape.describe()
+
   return "${shape} is ${description}"
 })
+
 variable first: Shape = Square(side = 3.0)
 variable printed: String = Printer().print(item = first)
 variable check: String = Circle(radius = 1.0).describe()
-
 variable all: String = texts.join(separator = ", ")
 
 return match await Output.log(message = "${all}; ${printed}; ${check}") {

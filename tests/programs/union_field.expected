@@ -1,4 +1,4 @@
-union_field.vex:15:25
+union_field.vex:20:25
 Color (Rgb, Named) can be any of its types, so its fields are read by matching it first:
 match value {
   Rgb -> value.red

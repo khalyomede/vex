@@ -1,0 +1,6 @@
+module app.geography
+from vex import Integer
+
+type Longitude {
+    value: Integer
+}

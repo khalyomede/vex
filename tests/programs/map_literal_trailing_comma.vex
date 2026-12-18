@@ -7,7 +7,7 @@ from vex import String
 
 variable ages: Map<String, Integer> = [
   "ada": 36,
-  "bob": 41,
+  "bob": 41
 ]
 
 return match ages.length().equals(value = 2) {

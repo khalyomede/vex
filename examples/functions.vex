@@ -26,20 +26,25 @@ type Visit {
 async function (visit: Visit) greet(): Result<Nothing, OutputError> {
   try await Output.log(message = "hello ${visit.name}")
   try await Output.log(message = "goodbye ${visit.name}")
+
   return Result.Ok
 }
 
 // A sync function: Integer arithmetic can overflow, so add returns a Result.
 function (visit: Visit) next_year(): Result<Integer, OverflowError> {
   variable next: Integer = try visit.year.add(value = 1)
+
   return Result.Ok(value = next)
 }
 
 // Both errors fit in GreetError, so both calls can use try.
 async function (visit: Visit) greet_and_plan(): Result<Nothing, GreetError> {
   try await visit.greet()
+
   variable next: Integer = try visit.next_year()
+
   try await Output.log(message = "see you in ${next}")
+
   return Result.Ok
 }
 

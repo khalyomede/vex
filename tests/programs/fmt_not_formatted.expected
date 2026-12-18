@@ -1,0 +1,4 @@
+fmt_not_formatted.vex:2:1
+This file is not formatted: vexc --format fmt_not_formatted.vex rewrites it.
+A blank line would come before this one.
+(does not compile)

@@ -1,9 +1,13 @@
 platform console
+
 from vex import Integer
+
 type Age {
   years: Integer
 }
+
 function Age.create(years: Integer): Age {
   return Age { years = years }
 }
+
 return 0

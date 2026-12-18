@@ -1,9 +1,11 @@
 platform console
-from vex import Maybe
+
 from vex import Integer
+from vex import Maybe
 
 variable x: Integer = match Maybe.None {
   Maybe.Some -> 1
   Maybe.None -> 0
 }
+
 return x

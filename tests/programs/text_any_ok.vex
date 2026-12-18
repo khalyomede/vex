@@ -12,6 +12,7 @@ type Money {
 
 function (money: Money) to_string(): String {
   variable cents: Integer = money.cents
+
   return "${cents} cents"
 }
 
@@ -37,6 +38,7 @@ type Tag implements Printable {
 
 function (tag: Tag) to_string(): String {
   variable name: String = tag.name
+
   return "#${name}"
 }
 

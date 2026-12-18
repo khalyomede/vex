@@ -1,8 +1,12 @@
 platform console
-from vex import List
+
 from vex import Integer
+from vex import List
+
 variable n: Integer = 1
+
 variable xs: List<Integer> = [1].map(with = function (n: Integer): Integer {
   return n
 })
+
 return 0

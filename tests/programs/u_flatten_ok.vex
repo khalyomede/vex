@@ -1,26 +1,33 @@
 platform console
-from vex import Result
+
 from vex import Integer
-from vex import OverflowError
-from vex import OutputError
 from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
 
 type Program {}
 
 variable program: Program = Program()
+
 union InnerError {
   OutputError
   OverflowError
 }
+
 union OuterError {
   InnerError
   OutputError
 }
+
 async function (program: Program) f(n: Integer): Result<Integer, OuterError> {
   variable m: Integer = try n.add(value = 1)
+
   try await Output.log(message = "m = ${m}")
+
   return Result.Ok(value = m)
 }
+
 return match await program.f(n = 4611686018427387903) {
   Result.Ok -> 0
   Result.Error(error: OuterError) -> match error {

@@ -1,3 +1,3 @@
-u_not_exhaustive.vex:21:36
+u_not_exhaustive.vex:26:36
 This match is not exhaustive: OverflowError is missing.
 (does not compile)

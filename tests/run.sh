@@ -14,6 +14,8 @@
 #   tests/projects/name/main.vex   a program and its modules
 #   tests/examples/name.expected   the programs in examples/, and the places project
 #   tests/todos/name/main.vex      a program whose todos are listed with vexc --todos --fail
+#   tests/format/name/main.vex     a program rewritten by vexc --format: what it prints, then
+#                                  each file of the folder as it is afterwards
 
 root=$(pwd)
 update=0
@@ -63,7 +65,13 @@ todos() {
   (cd "$1" && vexc --todos --fail "$2" 2>&1; echo "exit $?")
 }
 
-# check <name> <expected file> <folder> <file> [<how>]: how is result, or todos.
+# formats <folder> <file>: what vexc --format prints, its exit code, then every file.
+formats() {
+  (cd "$1" && vexc --format "$2" 2>&1; echo "exit $?")
+  (cd "$1" && find . -name "*.vex" | sort | while read -r f; do echo "== $f"; cat "$f"; done)
+}
+
+# check <name> <expected file> <folder> <file> [<how>]: how is result, todos or formats.
 check() {
   selected "$1" || return 0
   actual=$(${5:-result} "$3" "$4")
@@ -106,6 +114,12 @@ for dir in "$root"/tests/todos/*/; do
   name=$(basename "$dir")
   mkdir "$work/t_$name" && cp -R "$dir". "$work/t_$name/"
   check "todos $name" "$root/tests/todos/$name.expected" "$work/t_$name" main.vex todos
+done
+
+for dir in "$root"/tests/format/*/; do
+  name=$(basename "$dir")
+  mkdir "$work/f_$name" && cp -R "$dir". "$work/f_$name/"
+  check "format $name" "$root/tests/format/$name.expected" "$work/f_$name" main.vex formats
 done
 
 mkdir "$work/examples" && cp "$root"/examples/*.vex "$work/examples/"

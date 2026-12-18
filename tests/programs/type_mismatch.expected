@@ -1,3 +1,3 @@
-type_mismatch.vex:12:28
+type_mismatch.vex:15:28
 Expected Integer, but this is String.
 (does not compile)

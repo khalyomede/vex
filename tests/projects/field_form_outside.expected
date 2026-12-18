@@ -1,4 +1,4 @@
-main.vex:15:33
+main.vex:16:33
 Longitude checks its values in Longitude.new, so build it with Longitude(...).
 The field form Longitude { ... } is only allowed in Longitude.vex, where Longitude is declared.
 (does not compile)

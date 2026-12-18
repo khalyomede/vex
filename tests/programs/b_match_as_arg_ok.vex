@@ -1,9 +1,12 @@
 platform console
-from vex import Result
+
 from vex import Boolean
 from vex import Integer
 from vex import Output
+from vex import Result
+
 variable n: Integer = 3
+
 return match await Output.log(message = match n.is_greater_than(value = 2) {
   Boolean.True -> "big"
   Boolean.False -> "small"

@@ -1,0 +1,5 @@
+platform console
+
+union Color { Red | Green }
+
+return 0

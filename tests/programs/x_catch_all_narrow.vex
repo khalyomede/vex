@@ -1,18 +1,19 @@
 platform console
 
+from vex import DivisionError
 from vex import Error
 from vex import Integer
-from vex import Result
-
-from vex import DivisionError
 from vex import OverflowError
+from vex import Result
 
 type Program {}
 
 variable program: Program = Program()
+
 function (program: Program) f(): Result<Integer, DivisionError> {
   return 1.divide(value = 0)
 }
+
 return match program.f() {
   Result.Ok -> 1
   Result.Error(error: DivisionError) -> match error {

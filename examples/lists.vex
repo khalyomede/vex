@@ -1,10 +1,10 @@
 platform console
-from vex import Maybe
 
 from vex import Boolean
 from vex import Float
 from vex import Integer
 from vex import List
+from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -31,13 +31,16 @@ async function (shelf: Shelf) report(budget: Float): Result<Nothing, OutputError
   variable affordable: List<Book> = shelf.books.filter(with = function (book: Book): Boolean {
     return book.price.is_less_than(value = budget)
   })
+
   variable prices: List<Float> = affordable.map(with = function (book: Book): Float {
     return book.price
   })
+
   variable total: Float = match prices.sum() {
     Result.Ok(sum: Float) -> sum
     Result.Error -> 0.0
   }
+
   // Adding can overflow, so the total is a Result: aggregate stops at the first error.
   variable pages: Integer = match affordable.aggregate(start = 0, with = function (book: Book, pages_so_far: Integer): Result<Integer, OverflowError> {
     return pages_so_far.add(value = book.pages)
@@ -45,12 +48,16 @@ async function (shelf: Shelf) report(budget: Float): Result<Nothing, OutputError
     Result.Ok(count: Integer) -> count
     Result.Error -> 0
   }
+
   variable count: Integer = affordable.length()
+
   variable names: String = affordable.map(with = function (book: Book): String {
     return book.describe()
   }).join(separator = ", ")
+
   try await Output.log(message = "Under ${budget} €: ${names}")
   try await Output.log(message = "${count} books, ${pages} pages, ${total} € in total")
+
   return Result.Ok
 }
 
@@ -64,8 +71,10 @@ variable books: List<Book> = [
 variable titles: List<String> = books.map(with = function (book: Book): String {
   return book.title
 })
+
 variable announced: List<Result<Nothing, OutputError>> = await titles.map(with = async function (title: String): Result<Nothing, OutputError> {
   try await Output.log(message = "- ${title}")
+
   return Result.Ok
 })
 

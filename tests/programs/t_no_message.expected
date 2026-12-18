@@ -1,4 +1,4 @@
-t_no_message.vex:4:6
+t_no_message.vex:6:6
 BadError implements Error, so it needs a function that describes it:
 function (error: BadError) message(): String { ... }
 (does not compile)

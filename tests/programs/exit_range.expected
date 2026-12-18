@@ -1,3 +1,3 @@
-exit_range.vex:2:8
+exit_range.vex:3:8
 300 is not a valid exit code. It must be between 0 and 255.
 (does not compile)

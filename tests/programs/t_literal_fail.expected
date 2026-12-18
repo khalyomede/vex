@@ -1,4 +1,4 @@
-t_literal_fail.vex:22:25
+t_literal_fail.vex:28:25
 Longitude(...) always fails with these values, with OutOfBoundError:
 The value must be between -180 and 180 (200.0).
 (does not compile)

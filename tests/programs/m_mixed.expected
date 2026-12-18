@@ -1,3 +1,3 @@
-m_mixed.vex:4:48
+m_mixed.vex:6:48
 Expected Integer, but this is Float.
 (does not compile)

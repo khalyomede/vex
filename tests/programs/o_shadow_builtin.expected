@@ -1,3 +1,3 @@
-o_shadow_builtin.vex:4:7
+o_shadow_builtin.vex:6:7
 'DiskFullError' is a built-in type, so a union cannot use that name.
 (does not compile)

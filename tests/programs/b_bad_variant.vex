@@ -1,4 +1,7 @@
 platform console
+
 from vex import Boolean
+
 variable yes: Boolean = Boolean.Maybe
+
 return 0

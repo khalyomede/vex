@@ -1,3 +1,3 @@
-t_field_as_call.vex:23:21
+t_field_as_call.vex:29:21
 "value" is a field, not a function. Write it without (): e.value
 (does not compile)

@@ -1,13 +1,17 @@
 platform console
+
+from vex import Integer
 from vex import OverflowError
 from vex import Result
-from vex import Integer
 
 type Program {}
 
 variable program: Program = Program()
+
 function (program: Program) half(n: Integer): Result<Integer, OverflowError> {
   variable h: Integer = try n.divide(value = 2)
+
   return Result.Ok(value = h)
 }
+
 return 0

@@ -1,6 +1,8 @@
 platform console
-from vex import Result
+
 from vex import Output
+from vex import Result
+
 return match await Output.log(message = "x") {
   Result.Ok(v) -> 0
   Result.Error -> 1

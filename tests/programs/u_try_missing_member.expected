@@ -1,3 +1,3 @@
-u_try_missing_member.vex:5:3
+u_try_missing_member.vex:7:3
 OutputError is listed twice in the union "AppError".
 (does not compile)

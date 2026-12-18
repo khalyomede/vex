@@ -1,7 +1,10 @@
 platform console
+
 from vex import OutputError
+
 union LogError {
   OutputError
   OutputError2
 }
+
 return 0

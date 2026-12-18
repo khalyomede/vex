@@ -1,4 +1,5 @@
 platform console
+
 from vex import Boolean
 from vex import Error
 from vex import Integer
@@ -30,6 +31,7 @@ function (status: InvoiceStatus) label(): String {
     InvoiceStatus.Pending
     InvoiceStatus.Sent -> {
       variable words: List<String> = ["still", "open"].map(with = function (word: String): String { return "${word}!" })
+
       yield words.join(separator = " ")
     }
     InvoiceStatus.Paid
@@ -39,15 +41,19 @@ function (status: InvoiceStatus) label(): String {
 
 function (count: Integer) grow(): Result<Integer, Error> {
   variable more: Integer = try count.add(value = 1)
+
   return Result.Ok(value = more)
 }
 
 variable statuses: List<InvoiceStatus> = [InvoiceStatus.Pending, InvoiceStatus.Sent, InvoiceStatus.Paid, InvoiceStatus.Cancelled]
+
 variable lines: List<String> = statuses.map(with = function (status: InvoiceStatus): String {
   variable payable: Boolean = status.can_pay()
   variable label: String = status.label()
+
   return "${payable}, ${label}"
 })
+
 variable grown: String = match 9223372036854775807.grow() {
   Result.Ok(value: Integer) -> value.to_string()
   Result.Error(error: Error) -> match error {
@@ -56,8 +62,10 @@ variable grown: String = match 9223372036854775807.grow() {
     Error -> "other"
   }
 }
+
 return match await lines.append(value = grown).aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
   try await Output.log(message = line)
+
   return Result.Ok(value = done)
 }) {
   Result.Ok

@@ -4,4 +4,5 @@ enumerable Light {
   Red
   Red
 }
+
 return 0

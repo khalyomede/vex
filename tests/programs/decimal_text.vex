@@ -1,12 +1,12 @@
 platform console
 
+from vex import ConversionError
 from vex import Decimal
 from vex import Output
 from vex import OverflowError
 from vex import Result
 from vex import Rounding
 from vex import String
-from vex import ConversionError
 
 function (text: String) read(): String {
   return match text.to_decimal() {
@@ -15,10 +15,12 @@ function (text: String) read(): String {
         Result.Ok(total: Decimal) -> total.to_string()
         Result.Error(error: OverflowError) -> error.message()
       }
+
       yield "${text} reads ${value}, with tax ${taxed}"
     }
     Result.Error(error: ConversionError) -> {
       variable message: String = error.message()
+
       yield "${text}: ${message}"
     }
   }
@@ -26,6 +28,7 @@ function (text: String) read(): String {
 
 function (amount: Decimal) with_tax(): Result<Decimal, OverflowError> {
   variable taxed: Decimal = try amount.multiply(value = Decimal(value = 1.20))
+
   return taxed.round(scale = 2, rounding = Rounding.HalfEven)
 }
 

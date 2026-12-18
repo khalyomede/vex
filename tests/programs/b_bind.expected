@@ -1,3 +1,3 @@
-b_bind.vex:5:3
+b_bind.vex:8:3
 Boolean.True carries nothing here, so there is nothing to bind. Write: Boolean.True ->
 (does not compile)

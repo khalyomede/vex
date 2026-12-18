@@ -1,9 +1,8 @@
 platform console
 
+from vex import Float
 from vex import Map
 from vex import String
-
-from vex import Float
 
 variable rates: Map<Float, String> = [:]
 

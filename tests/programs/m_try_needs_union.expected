@@ -1,4 +1,4 @@
-m_try_needs_union.vex:10:25
+m_try_needs_union.vex:12:25
 This 'try' can pass on DivisionByZeroError, but the function "half" can only fail with OverflowError.
 Return Result<..., DivisionError>, the built-in union of both, or handle this error with 'match'.
 (does not compile)

@@ -1,27 +1,32 @@
 platform console
+
 from vex import Boolean
-from vex import Maybe
-from vex import List
-from vex import String
 from vex import Error
+from vex import List
+from vex import Maybe
+from vex import String
 
 type Program {}
 
 variable program: Program = Program()
-type LateError implements Error {
-}
+
+type LateError implements Error {}
+
 function (error: LateError) message(): String {
   return "late"
 }
-type LostError implements Error {
-}
+
+type LostError implements Error {}
+
 function (error: LostError) message(): String {
   return "lost"
 }
+
 union DeliveryError {
   LateError
   LostError
 }
+
 function (program: Program) first_message(errors: List<DeliveryError>): String {
   return match errors.get(index = 1) {
     Maybe.Some(error: DeliveryError) -> match error {
@@ -31,8 +36,10 @@ function (program: Program) first_message(errors: List<DeliveryError>): String {
     Maybe.None -> "none"
   }
 }
+
 variable lates: List<LateError> = [LateError(), LateError()]
 variable mixed: List<DeliveryError> = [LateError(), LostError()]
+
 return match program.first_message(errors = lates).equals(value = "late").and(value = program.first_message(errors = mixed).equals(value = "lost")) {
   Boolean.True -> 0
   Boolean.False -> 1

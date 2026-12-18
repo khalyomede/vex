@@ -1,3 +1,3 @@
-gen_concrete_receiver.vex:10:22
+gen_concrete_receiver.vex:12:22
 A function of Page works for every Page, so its receiver names type parameters: (page: Page<T>).
 (does not compile)

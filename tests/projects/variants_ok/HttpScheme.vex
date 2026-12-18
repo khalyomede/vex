@@ -1,6 +1,5 @@
 module app
 
-
 enumerable HttpScheme {
   Email
   Http

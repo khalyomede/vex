@@ -130,6 +130,23 @@ select.addEventListener("change", () => {
   editor.focus();
 });
 
+// Every program has one layout, and the compiler refuses another: Format rewrites it.
+document.getElementById("format").addEventListener("click", () => {
+  const code = editor.getValue();
+  const result = window.vexFormat(code);
+  if (!result.ok) {
+    clearMarks();
+    showError(result);
+    return;
+  }
+  if (result.code !== code) {
+    const cursor = editor.getCursor();
+    editor.setValue(result.code);
+    editor.setCursor({ line: Math.min(cursor.line, editor.lineCount() - 1), ch: cursor.ch });
+  }
+  editor.focus();
+});
+
 document.getElementById("share").addEventListener("click", async (event) => {
   check();
   const button = event.currentTarget;

@@ -1,19 +1,24 @@
 platform console
-from vex import Nothing
-from vex import Result
-from vex import OverflowError
+
 from vex import DiskFullError
+from vex import Nothing
 from vex import Output
+from vex import OverflowError
+from vex import Result
 
 type Program {}
 
 variable program: Program = Program()
+
 union AppError {
   DiskFullError
   OverflowError
 }
+
 async function (program: Program) f(): Result<Nothing, AppError> {
   try await Output.log(message = "x")
+
   return Result.Ok
 }
+
 return 0

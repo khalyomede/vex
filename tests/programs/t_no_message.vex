@@ -1,7 +1,10 @@
 platform console
-from vex import Integer
+
 from vex import Error
+from vex import Integer
+
 type BadError implements Error {
   code: Integer
 }
+
 return 0

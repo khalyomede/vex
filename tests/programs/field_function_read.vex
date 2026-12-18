@@ -13,6 +13,7 @@ type Button {
 variable save: Button = Button(label = "Save", on_click = function (clicks: Integer): Result<String, ConversionError> {
   return Result.Ok(value = "clicked")
 })
+
 variable handler: Integer = save.on_click
 
 return 0

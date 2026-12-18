@@ -4,5 +4,7 @@ enumerable Light {
   Red
   Green
 }
+
 variable l: Light = Light.Blue
+
 return 0

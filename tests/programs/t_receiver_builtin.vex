@@ -1,6 +1,9 @@
 platform console
+
 from vex import Integer
+
 function (n: Integer) double(): Integer {
   return n
 }
+
 return 0

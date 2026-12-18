@@ -13,5 +13,6 @@ function Size.small(): Size {
 
 function (size: Size) describe(): String {
   variable width: Integer = size.width
+
   return "${width} wide"
 }

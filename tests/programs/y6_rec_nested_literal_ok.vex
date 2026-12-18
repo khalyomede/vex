@@ -1,29 +1,35 @@
 platform console
+
 from vex import Boolean
+from vex import Error
+from vex import Integer
 from vex import Result
 from vex import String
-from vex import Integer
-from vex import Error
 
 type Size {
   width: Integer
   height: Integer
 }
+
 type Frame {
   size: Size
 }
-type EmptyFrameError implements Error {
-}
+
+type EmptyFrameError implements Error {}
+
 function (error: EmptyFrameError) message(): String {
   return "A frame cannot be empty."
 }
+
 function Frame.new(size: Size): Result<Frame, EmptyFrameError> {
   return match size.equals(value = Size(width = 0, height = 0)) {
-    Boolean.True -> Result.Error(value = EmptyFrameError { })
+    Boolean.True -> Result.Error(value = EmptyFrameError {})
     Boolean.False -> Result.Ok(value = Frame { size = size })
   }
 }
+
 variable good: Frame = Frame(size = Size(width = 1, height = 2))
+
 return match good.size.equals(value = Size { width = 1, height = 2 }) {
   Boolean.True -> 0
   Boolean.False -> 1

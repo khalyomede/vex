@@ -1,10 +1,11 @@
 platform console
-from vex import Result
-from vex import Maybe
-from vex import List
-from vex import String
-from vex import Float
+
 from vex import Error
+from vex import Float
+from vex import List
+from vex import Maybe
+from vex import Result
+from vex import String
 
 type Dot {}
 
@@ -28,18 +29,22 @@ union Shape {
 type Badge {
   shape: Shape
 }
-type SameShapeError implements Error {
-}
+
+type SameShapeError implements Error {}
+
 function (error: SameShapeError) message(): String {
   return "A badge cannot be a dot."
 }
+
 function Badge.new(shape: Shape): Result<Badge, SameShapeError> {
   return match shape {
-    Dot -> Result.Error(value = SameShapeError { })
+    Dot -> Result.Error(value = SameShapeError {})
     Circle
     Group -> Result.Ok(value = Badge { shape = shape })
   }
 }
+
 variable good: Badge = Badge(shape = Circle(radius = 1.0, label = "x"))
 variable bad: Badge = Badge(shape = Dot())
+
 return 0

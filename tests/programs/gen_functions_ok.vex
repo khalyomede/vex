@@ -1,13 +1,13 @@
 platform console
 
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Nothing
 from vex import Output
 from vex import OutputError
-from vex import List
-from vex import Integer
-from vex import String
 from vex import Result
-from vex import Boolean
-from vex import Nothing
+from vex import String
 
 type Program {}
 
@@ -48,6 +48,7 @@ function (program: Program) twice<T>(value: T): List<Box<T>> {
 
 async function (program: Program) show<T>(items: List<T>, render: function (item: T): String): Result<Nothing, OutputError> {
   try await Output.log(message = items.map(with = function (item: T): String { return render(item = item) }).join(separator = ","))
+
   return Result.Ok
 }
 
@@ -57,6 +58,7 @@ variable boxes: Stack<Box<Integer>> = stack.boxed()
 variable small: Rule<Integer> = Rule(label = "small", test = function (item: Integer): Boolean { return item.is_less_than(value = 3) })
 variable kept: List<Integer> = small.passing(items = stack.values())
 variable words: List<Box<String>> = program.twice(value = "hi")
+
 return match await program.show(items = boxes.values(), render = function (item: Box<Integer>): String { return item.value.to_string() }) {
   Result.Error -> 1
   Result.Ok -> match await program.show(items = kept, render = function (item: Integer): String { return item.to_string() }) {

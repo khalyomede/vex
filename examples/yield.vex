@@ -25,10 +25,12 @@ function (person: Person) describe_age(): Result<String, OverflowError> {
   variable label: String = match person.age.is_greater_than(value = 17) {
     Boolean.True -> {
       variable years: Integer = try person.age.add(value = -18)
+
       yield "an adult for ${years} years"
     }
     Boolean.False -> "a minor"
   }
+
   return Result.Ok(value = label)
 }
 
@@ -38,16 +40,18 @@ async function (person: Person) greet(): Result<Nothing, GreetError> {
     Boolean.True -> try person.describe_age()
     Boolean.False -> {
       try await Output.log(message = "${person.name} is too young to be greeted")
+
       return Result.Ok
     }
   }
+
   try await Output.log(message = "Hello ${person.name}, ${label}")
+
   return Result.Ok
 }
 
 variable anwar: Person = Person(name = "Anwar", age = 34)
 variable sam: Person = Person(name = "Sam", age = 12)
-
 variable first: Result<Nothing, GreetError> = await anwar.greet()
 variable second: Result<Nothing, GreetError> = await sam.greet()
 

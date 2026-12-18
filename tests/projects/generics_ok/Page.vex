@@ -1,7 +1,7 @@
 module app
 
-from vex import List
 from vex import Integer
+from vex import List
 from vex import Maybe
 
 type Page<T> {

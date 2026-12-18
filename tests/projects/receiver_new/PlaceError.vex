@@ -1,4 +1,5 @@
 module app
+
 from vex import OutputError
 
 from app import OutOfBoundError

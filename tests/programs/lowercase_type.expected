@@ -1,3 +1,3 @@
-lowercase_type.vex:9:34
+lowercase_type.vex:11:34
 Types are capitalized. Did you mean 'Integer'?
 (does not compile)

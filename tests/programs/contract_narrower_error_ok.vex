@@ -25,6 +25,7 @@ type App {
 
 async function (app: App) start(): Result<Nothing, Error> {
   try await app.logger.log(message = "started")
+
   return Result.Ok
 }
 

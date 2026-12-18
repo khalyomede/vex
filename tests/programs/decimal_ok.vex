@@ -18,10 +18,12 @@ type Line {
 
 function (line: Line) show(result: Result<Decimal, DivisionError>): String {
   variable label: String = line.label
+
   return match result {
     Result.Ok(value: Decimal) -> "${label}: ${value}"
     Result.Error(error: DivisionError) -> {
       variable message: String = error.message()
+
       yield "${label}: ${message}"
     }
   }
@@ -35,7 +37,6 @@ variable ten: Decimal = Decimal(value = 10)
 variable count: Integer = 4
 variable ratio: Float = 2.675
 variable prices: List<Decimal> = [Decimal(value = 0.1), Decimal(value = 0.2), Decimal(value = 0.30)]
-
 variable same: Boolean = Decimal(value = 2.5).equals(value = price)
 variable less: Boolean = Decimal(value = 2.49).is_less_than(value = price)
 variable between: Boolean = price.is_between(minimum = Decimal(value = 2.5), maximum = Decimal(value = 2.500001))
@@ -67,7 +68,7 @@ variable lines: List<String> = [
   "count: ${count}",
   count.to_decimal().to_string(),
   "2.5 equals 2.50: ${same}, 2.49 is less than 2.5: ${less}, between: ${between}",
-  "back to Float: ${back}",
+  "back to Float: ${back}"
 ]
 
 variable printed: Result<Integer, OutputError> = await lines.aggregate(start = 0, with = async function (line: String, printed_lines: Integer): Result<Integer, OutputError> {

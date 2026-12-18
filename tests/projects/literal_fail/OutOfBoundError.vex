@@ -1,7 +1,8 @@
 module app
-from vex import String
-from vex import Float
+
 from vex import Error
+from vex import Float
+from vex import String
 
 type OutOfBoundError implements Error {
   value: Float

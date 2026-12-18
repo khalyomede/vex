@@ -1,3 +1,3 @@
-u_variant_on_error.vex:8:5
+u_variant_on_error.vex:10:5
 This value is the error OutputError, so 'Result.Ok' cannot match it. Match its error types instead, like: BrokenPipeError ->
 (does not compile)

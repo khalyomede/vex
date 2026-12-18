@@ -37,6 +37,7 @@ function Receipt.new(total: Integer): Result<Receipt, NegativeTotalError> {
 // A function of the type itself: called on the type's name, not on a value.
 function Receipt.from_text(text: String): Result<Receipt, ReceiptError> {
   variable total: Integer = try text.to_integer()
+
   return Receipt(total = total)
 }
 

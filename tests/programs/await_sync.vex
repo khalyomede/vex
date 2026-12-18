@@ -1,14 +1,18 @@
 platform console
-from vex import OutputError
+
 from vex import Nothing
-from vex import Result
 from vex import Output
+from vex import OutputError
+from vex import Result
 
 type Program {}
 
 variable program: Program = Program()
+
 function (program: Program) f(): Result<Nothing, OutputError> {
   try await Output.log(message = "x")
+
   return Result.Ok
 }
+
 return 0

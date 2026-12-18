@@ -1,3 +1,3 @@
-m_ctor_math.vex:13:23
+m_ctor_math.vex:18:23
 Ratio(...) always fails with these values, with DivisionByZeroError.
 (does not compile)

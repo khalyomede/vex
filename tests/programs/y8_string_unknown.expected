@@ -1,4 +1,4 @@
-y8_string_unknown.vex:6:23
+y8_string_unknown.vex:7:23
 A String has no function "size". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols().
 To add one, write in String.vex: function (string: String) size(...): Type { ... }
 (does not compile)

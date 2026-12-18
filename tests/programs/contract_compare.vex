@@ -8,7 +8,6 @@ contract Shape {
   name(): String
 }
 
-
 type Square implements Shape {
   side: Integer
 }

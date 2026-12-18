@@ -1,12 +1,16 @@
 platform console
-from vex import OverflowError
+
 from vex import OutputError
+from vex import OverflowError
+
 union AError {
   OutputError
   BError
 }
+
 union BError {
   OverflowError
   AError
 }
+
 return 0

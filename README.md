@@ -203,6 +203,7 @@ cp -r editors/vscode ~/.vscode/extensions/vex
 
 - [Hello world](#hello-world)
 - [Commands](#commands)
+- [Formatting](#formatting)
 - [Platforms](#platforms)
 - [Comments](#comments)
 - [Variables](#variables)
@@ -251,9 +252,85 @@ vexc main.vex
 
 It also leaves the generated C code next to it, in `main.c`.
 
+`vexc --format main.vex` rewrites a program, and the files it imports, in their one [layout](#formatting).
+
 `vexc --todos main.vex` lists the [todos](#todos) left in a program, and `vexc --todos --fail main.vex` fails while any is left.
 
 A `vex` command is planned, with `vex run main.vex` to try a program, and `vex build --os linux main.vex` to build it for a given system.
+
+[Back to Documentation](#documentation)
+
+### Formatting
+
+Vex strives to have a single way of writing programs: every Vex program must follow the same layout, or it does not compile.
+
+You do not need to learn the layout: `vexc --format main.vex` rewrites the program and the files it imports. It changes the spaces and the lines only, never what the program does, and it works on a program that does not compile yet.
+
+<!-- skip -->
+```bash
+vexc --format main.vex
+```
+
+The compiler checks the layout last, so it first tells you about the mistakes that matter. When a file is not formatted, it shows the first line that differs:
+
+<!-- skip -->
+```
+main.vex:4:1
+This file is not formatted: vexc --format main.vex rewrites it.
+This line would read:
+variable count: Integer = 3
+```
+
+The layout, in short:
+
+- Two spaces per level, and at most one blank line in a row.
+- The imports come right after the `platform` or `module` line and a blank line: those from `vex`, sorted, then those from your project, sorted, each group followed by a blank line.
+- Arguments and list items are all on one line, or one per line, when the line breaks right after `(` or `[`. The closing bracket then takes its own line, and the last item has no comma after it.
+- A chain of calls can put each `.call(...)` on its own line, one level further.
+- Statements of one kind, each on one line, stay together, without blank lines: `variable` lines, `try` lines, or other calls. A blank line separates two kinds, and surrounds a statement written over several lines, like a `match`.
+- `return` and `yield` have a blank line before them, unless they are the first line of their block.
+- Declarations, like types and functions, are separated by a blank line.
+- A comment belongs to the line below it: a blank line goes above the comment, never below, even inside a group.
+
+```typescript
+from vex import Decimal
+from vex import Map
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10)
+]
+
+variable updated: Map<String, Decimal> = prices
+  .with(key = "pear", value = Decimal(value = 1.90))
+  .with(key = "kiwi", value = Decimal(value = 0.50))
+```
+
+```typescript
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Counter {
+  start: Integer
+}
+
+async function (counter: Counter) show(name: String): Result<Nothing, OutputError> {
+  variable label: String = "counter ${name}"
+  variable start: String = counter.start.to_string()
+
+  try await Output.log(message = label)
+  try await Output.log(message = start)
+
+  return Result.Ok
+}
+```
+
+The [playground](https://khalyomede.github.io/vex/playground/) has a Format button that does the same.
 
 [Back to Documentation](#documentation)
 
@@ -403,6 +480,7 @@ type Money {
 
 function (money: Money) to_string(): String {
   variable cents: Integer = money.cents
+
   return "${cents} cents"
 }
 
@@ -682,6 +760,7 @@ type Customer {
 
 async function (customer: Customer) greet(): Result<Nothing, OutputError> {
   try await Output.log(message = "Hello ${customer.name}")
+
   return Result.Ok
 }
 
@@ -793,6 +872,7 @@ variable message: String = match apply_discount {
       Result.Ok(cheaper: Decimal) -> cheaper
       Result.Error -> price
     }
+
     yield "Price is ${discounted_price} (discounted)"
   }
   Boolean.False -> "Price is ${price} (no discount)"
@@ -819,20 +899,23 @@ async function (guest: Guest) welcome(): Result<Nothing, OutputError> {
   variable drink: String = match guest.age.is_greater_than(value = 17) {
     Boolean.True -> {
       try await Output.log(message = "Checking the ID of ${guest.name}: ok.")
+
       yield "a glass of wine"
     }
     Boolean.False -> {
       try await Output.log(message = "Sorry ${guest.name}, the bar is for adults.")
+
       return Result.Ok
     }
   }
+
   try await Output.log(message = "Welcome ${guest.name}, here is ${drink}.")
+
   return Result.Ok
 }
 
 variable ada: Guest = Guest(name = "Ada", age = 34)
 variable sam: Guest = Guest(name = "Sam", age = 12)
-
 variable first: Result<Nothing, OutputError> = await ada.welcome()
 variable second: Result<Nothing, OutputError> = await sam.welcome()
 ```
@@ -893,10 +976,12 @@ function (rocket: Rocket) countdown(seconds: Integer): Result<String, OverflowEr
     Boolean.True -> {
       variable next: Integer = try seconds.subtract(value = 1)
       variable rest: String = try rocket.countdown(seconds = next)
+
       yield "${seconds}, ${rest}"
     }
     Boolean.False -> "${rocket.name} takes off!"
   }
+
   return Result.Ok(value = text)
 }
 
@@ -1394,6 +1479,7 @@ type Invoice {
 
 function (invoice: Invoice) total(): Result<Integer, OverflowError> {
   variable sum: Integer = try invoice.price.add(value = invoice.tax)
+
   return Result.Ok(value = sum)
 }
 ```
@@ -1450,6 +1536,7 @@ type Order {
 // Gives what is left in stock once the order is taken.
 function (order: Order) take_from(stock: Integer): Result<Integer, OrderError> {
   variable left: Integer = try stock.subtract(value = order.quantity)
+
   return match left.is_less_than(value = 0) {
     Boolean.True -> Result.Error(value = OutOfStockError(product = order.product))
     Boolean.False -> Result.Ok(value = left)
@@ -1638,11 +1725,15 @@ async function (receipt: Receipt) print(): Result<Nothing, ReceiptError> {
   variable names: String = receipt.items.map(with = function (item: Item): String {
     return item.name
   }).join(separator = ", ")
+
   variable prices: List<Float> = receipt.items.map(with = function (item: Item): Float {
     return item.price
   })
+
   variable total: Float = try prices.sum()
+
   try await Output.log(message = "${names}: ${total} €")
+
   return Result.Ok
 }
 
@@ -1751,7 +1842,9 @@ type Printer {
 async function (printer: Printer) print(shape: Shape): Result<Nothing, PrintError> {
   variable name: String = shape.name()
   variable area: Integer = try shape.area()
+
   try await Output.log(message = "${printer.prefix}The ${name} has an area of ${area}.")
+
   return Result.Ok
 }
 
@@ -3049,8 +3142,8 @@ function (text: String) to_symbols(): List<Symbol>
 
 ```typescript
 from vex import List
-from vex import Symbol
 from vex import String
+from vex import Symbol
 
 variable greeting: String = "😇🇫🇷🇫🇷"
 
@@ -3156,8 +3249,8 @@ function (symbol: Symbol) to_string(): String
 ```
 
 ```typescript
-from vex import Symbol
 from vex import String
+from vex import Symbol
 
 variable flag: Symbol = Symbol(value = "🇫🇷")
 
@@ -3578,7 +3671,7 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 ```
 
@@ -3617,7 +3710,7 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 
 // 2
@@ -3643,7 +3736,7 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 
 // Boolean.False
@@ -3669,7 +3762,7 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 
 // Maybe.Some(value = Decimal(value = 1.20))
@@ -3698,7 +3791,7 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 
 // Boolean.True
@@ -3723,7 +3816,7 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 
 // apple at 1.20, pear at 1.90, then kiwi at 0.50
@@ -3750,7 +3843,7 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 
 // pear at 2.10
@@ -3776,7 +3869,7 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 
 // ["apple", "pear"]
@@ -3802,7 +3895,7 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 
 // [1.20, 2.10]
@@ -3829,7 +3922,7 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 
 // ["apple at 1.20", "pear at 2.10"]
@@ -3857,12 +3950,12 @@ from vex import String
 
 variable prices: Map<String, Decimal> = [
   "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10),
+  "pear": Decimal(value = 2.10)
 ]
 
 variable same: Map<String, Decimal> = [
   "pear": Decimal(value = 2.1),
-  "apple": Decimal(value = 1.2),
+  "apple": Decimal(value = 1.2)
 ]
 
 // Boolean.True
@@ -4364,6 +4457,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`.
   - **Functions in fields**: `on_click: function (clicks: Integer): Result<String, ConversionError>`, called as `save.on_click(clicks = 2)`.
   - **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
+  - **One layout**: a program that is not formatted does not compile, and `vexc --format` rewrites it. The playground has a Format button.
   - **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left. Comments that look like todos do not compile.
   - **`Map<K, V>`**: values found by a key, like `["apple": 1.20]`. Keys are Integer, String, Symbol, Boolean, Decimal, or an enumerable.
   - **`Set<T>`**: values without duplicates, like `Set<String>.empty().with(value = "new")`, with `union`, `intersection` and `difference`.
@@ -4381,7 +4475,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
 - **1.0**
-  - **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` (replacing `vexc --todos`), and a standard project layout.
+  - **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
   - **A language server**, for every editor: errors as you type, the type of a value on hover, going to a definition, and completion.
   - **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
   - **A garbage collector**, to free memory while a program runs.

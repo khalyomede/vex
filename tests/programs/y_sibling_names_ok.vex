@@ -1,18 +1,25 @@
 platform console
-from vex import Integer
+
 from vex import Boolean
+from vex import Integer
+
 variable b: Boolean = Boolean.False
+
 variable n: Integer = match b {
   Boolean.True -> {
     variable inner: Integer = 1
+
     yield inner
   }
   Boolean.False -> {
     variable inner: Integer = 2
+
     yield inner
   }
 }
+
 variable inner: Integer = 40
+
 return match n.equals(value = 2) {
   Boolean.True -> match inner.equals(value = 40) {
     Boolean.True -> 0

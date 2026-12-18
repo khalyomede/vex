@@ -2,24 +2,26 @@ platform console
 
 from vex import Boolean
 from vex import Decimal
+from vex import EmptyRangeError
 from vex import Integer
 from vex import List
 from vex import Maybe
 from vex import Output
 from vex import OutputError
 from vex import Random
+from vex import RandomDecimalError
 from vex import Result
 from vex import String
-from vex import EmptyRangeError
-from vex import RandomDecimalError
 
 // Random values change at every run: this checks what is always true of them.
 variable ten: List<Integer> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
 variable hundred: List<Integer> = ten.aggregate(start = [], with = function (tens: Integer, so_far: List<Integer>): List<Integer> {
   return ten.aggregate(start = so_far, with = function (unit: Integer, all: List<Integer>): List<Integer> {
     return all.append(value = unit)
   })
 })
+
 variable six_hundred: List<Integer> = [1, 2, 3, 4, 5, 6].aggregate(start = [], with = function (round: Integer, so_far: List<Integer>): List<Integer> {
   return hundred.aggregate(start = so_far, with = function (draw: Integer, all: List<Integer>): List<Integer> {
     return all.append(value = draw)
@@ -32,19 +34,23 @@ variable faces: List<Integer> = six_hundred.map(with = function (draw: Integer):
     Result.Error -> 0
   }
 })
+
 variable in_range: Boolean = faces.filter(with = function (face: Integer): Boolean {
   return face.is_between(minimum = 1, maximum = 6)
 }).length().equals(value = 600)
+
 variable every_face: Integer = faces.unique().length()
 
 variable same: Integer = match Random.integer(minimum = 7, maximum = 7) {
   Result.Ok(seven: Integer) -> seven
   Result.Error -> 0
 }
+
 variable widest: Boolean = match Random.integer(minimum = -9223372036854775807, maximum = 9223372036854775807) {
   Result.Ok -> Boolean.True
   Result.Error -> Boolean.False
 }
+
 variable backwards: String = match Random.integer(minimum = 6, maximum = 1) {
   Result.Ok -> "a value"
   Result.Error(error: EmptyRangeError) -> error.message()
@@ -56,30 +62,38 @@ variable prices: List<Decimal> = hundred.map(with = function (draw: Integer): De
     Result.Error -> Decimal(value = -1.00)
   }
 })
+
 variable prices_in_range: Boolean = prices.filter(with = function (price: Decimal): Boolean {
   return price.is_between(minimum = Decimal(value = 0), maximum = Decimal(value = 10))
 }).length().equals(value = 100)
+
 variable cents: Boolean = prices.unique().length().is_greater_than(value = 50)
+
 variable decimal_backwards: String = match Random.decimal(minimum = Decimal(value = 2.5), maximum = Decimal(value = 1), scale = 1) {
   Result.Ok -> "a value"
   Result.Error(error: RandomDecimalError) -> error.message()
 }
+
 variable only_one: String = match Random.decimal(minimum = Decimal(value = 0.005), maximum = Decimal(value = 0.019), scale = 2) {
   Result.Ok(value: Decimal) -> "${value}"
   Result.Error(error: RandomDecimalError) -> error.message()
 }
+
 variable negative_only_one: String = match Random.decimal(minimum = Decimal(value = -0.019), maximum = Decimal(value = -0.005), scale = 2) {
   Result.Ok(value: Decimal) -> "${value}"
   Result.Error(error: RandomDecimalError) -> error.message()
 }
+
 variable none_fits: String = match Random.decimal(minimum = Decimal(value = 0.011), maximum = Decimal(value = 0.019), scale = 2) {
   Result.Ok -> "a value"
   Result.Error(error: RandomDecimalError) -> error.message()
 }
+
 variable too_precise: String = match Random.decimal(minimum = Decimal(value = 0), maximum = Decimal(value = 1), scale = 19) {
   Result.Ok -> "a value"
   Result.Error(error: RandomDecimalError) -> error.message()
 }
+
 variable whole: String = match Random.decimal(minimum = Decimal(value = 3.5), maximum = Decimal(value = 4.9), scale = 0) {
   Result.Ok(value: Decimal) -> "${value}"
   Result.Error(error: RandomDecimalError) -> error.message()
@@ -88,9 +102,10 @@ variable whole: String = match Random.decimal(minimum = Decimal(value = 3.5), ma
 variable flips: List<Boolean> = hundred.map(with = function (draw: Integer): Boolean {
   return Random.boolean()
 })
-variable both_sides: Integer = flips.unique().length()
 
+variable both_sides: Integer = flips.unique().length()
 variable names: List<String> = ["Ada", "Grace", "Linus"]
+
 variable picked: Boolean = match Random.pick(list = names) {
   Maybe.Some(name: String) -> match names.find(with = function (candidate: String): Boolean {
     return candidate.equals(value = name)
@@ -100,22 +115,27 @@ variable picked: Boolean = match Random.pick(list = names) {
   }
   Maybe.None -> Boolean.False
 }
+
 variable nobody: List<String> = []
+
 variable nobody_picked: Boolean = match Random.pick(list = nobody) {
   Maybe.Some -> Boolean.False
   Maybe.None -> Boolean.True
 }
 
 variable shuffled: List<Integer> = Random.shuffle(list = ten)
+
 variable same_values: Boolean = shuffled.length().equals(value = 10).and(value = match shuffled.sum() {
   Result.Ok(total: Integer) -> total.equals(value = 55)
   Result.Error -> Boolean.False
 })
+
 variable orders: Integer = hundred.map(with = function (draw: Integer): String {
   return Random.shuffle(list = ten).map(with = function (n: Integer): String {
     return "${n}"
   }).join(separator = ",")
 }).unique().length()
+
 variable many_orders: Boolean = orders.is_greater_than(value = 90)
 
 variable report: List<String> = [
@@ -130,11 +150,12 @@ variable report: List<String> = [
   "3.5 to 4.9 with no digit: ${whole}",
   "both sides: ${both_sides}",
   "picked one of the names: ${picked}, from nobody: ${nobody_picked}",
-  "shuffled keeps the values: ${same_values}, many orders: ${many_orders}",
+  "shuffled keeps the values: ${same_values}, many orders: ${many_orders}"
 ]
 
 return match await report.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
   try await Output.log(message = line)
+
   return Result.Ok(value = done)
 }) {
   Result.Ok -> 0

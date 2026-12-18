@@ -14,6 +14,7 @@ type Button {
 variable save: Button = Button(label = "Save", on_click = function (clicks: Integer): Result<String, ConversionError> {
   return Result.Ok(value = "clicked")
 })
+
 variable same: Boolean = save.equals(value = save)
 
 return 0

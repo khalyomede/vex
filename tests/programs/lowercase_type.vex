@@ -1,12 +1,15 @@
 platform console
-from vex import OverflowError
+
 from vex import Integer
+from vex import OverflowError
 from vex import Result
 
 type Program {}
 
 variable program: Program = Program()
+
 function (program: Program) f(n: integer): Result<Integer, OverflowError> {
   return Result.Ok(value = n)
 }
+
 return 0

@@ -1,23 +1,29 @@
 platform console
-from vex import Result
+
 from vex import Integer
-from vex import OverflowError
 from vex import OutputError
+from vex import OverflowError
+from vex import Result
 
 type Program {}
 
 variable program: Program = Program()
+
 union AppError {
   OutputError
   OverflowError
 }
+
 function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
   return Result.Ok(value = n)
 }
+
 function (program: Program) g(n: Integer): Result<Integer, AppError> {
   return Result.Ok(value = n)
 }
+
 function (program: Program) h(n: Integer): Result<Integer, OverflowError> {
   return program.g(n = n)
 }
+
 return 0

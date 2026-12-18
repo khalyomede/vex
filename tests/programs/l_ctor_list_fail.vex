@@ -1,27 +1,35 @@
 platform console
+
 from vex import Boolean
-from vex import Result
-from vex import String
-from vex import Integer
 from vex import Error
 from vex import Float
+from vex import Integer
 from vex import List
+from vex import Result
+from vex import String
+
 type Polygon {
   corners: List<Float>
 }
+
 type TooFewCornersError implements Error {
   count: Integer
 }
+
 function (error: TooFewCornersError) message(): String {
   return "A polygon needs at least 3 corners, not ${error.count}."
 }
+
 function Polygon.new(corners: List<Float>): Result<Polygon, TooFewCornersError> {
   variable count: Integer = corners.length()
+
   return match count.is_less_than(value = 3) {
     Boolean.True -> Result.Error(value = TooFewCornersError { count = count })
     Boolean.False -> Result.Ok(value = Polygon { corners = corners })
   }
 }
+
 variable ok: Polygon = Polygon(corners = [0.0, 1.0, 2.0])
 variable bad: Polygon = Polygon(corners = [0.0, 1.0])
+
 return 0

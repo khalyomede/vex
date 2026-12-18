@@ -1,5 +1,5 @@
 Place.vex:19                Say "on the meridian" when the longitude is 0.
-geography/Longitude.vex:12  Accept degrees, minutes and seconds.
+geography/Longitude.vex:13  Accept degrees, minutes and seconds.
 main.vex:15                 Read the places from a file instead.
 3 todos left.
 exit 1

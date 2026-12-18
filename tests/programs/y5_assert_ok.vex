@@ -1,13 +1,14 @@
 platform console
+
 from vex import Assert
+from vex import Error
+from vex import Float
+from vex import List
+from vex import Maybe
 from vex import Nothing
 from vex import Result
-from vex import Test
-from vex import Maybe
-from vex import List
 from vex import String
-from vex import Float
-from vex import Error
+from vex import Test
 
 type Dot {}
 
@@ -29,23 +30,30 @@ union Shape {
 }
 
 variable dot: Shape = Dot()
+
 return await Test.run(tests = [
   Test(name = "same circle", run = function (): Result<Nothing, Error> {
     variable left: Shape = Circle(radius = 1.0, label = "a")
     variable right: Shape = Circle(radius = 1.0, label = "a")
+
     try Assert.equal(actual = left, expected = right)
+
     return Result.Ok
   }),
   Test(name = "different group", run = function (): Result<Nothing, Error> {
     variable inner: Shape = Circle(radius = 1.0, label = "a")
     variable left: Shape = Group(name = "g", shapes = [inner, dot], main = Maybe.None)
     variable right: Shape = Group(name = "g", shapes = [inner], main = Maybe.Some(value = inner))
+
     try Assert.equal(actual = left, expected = right)
+
     return Result.Ok
   }),
   Test(name = "dot", run = function (): Result<Nothing, Error> {
     variable circle: Shape = Circle(radius = 2.5, label = "b")
+
     try Assert.equal(actual = dot, expected = circle)
+
     return Result.Ok
   })
 ])

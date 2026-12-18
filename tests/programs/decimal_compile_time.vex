@@ -22,10 +22,12 @@ function Split.new(total: Decimal, people: Decimal): Result<Split, UnevenSplitEr
     Result.Ok(value: Decimal) -> value
     Result.Error -> total
   }
+
   variable back: Decimal = match part.multiply(value = people) {
     Result.Ok(value: Decimal) -> value
     Result.Error -> total
   }
+
   return match back.equals(value = total) {
     Boolean.True -> Result.Ok(value = Split { part = part })
     Boolean.False -> Result.Error(value = UnevenSplitError())

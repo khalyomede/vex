@@ -1,4 +1,5 @@
 platform console
+
 from vex import List
 
 type Page<T> {
@@ -6,4 +7,5 @@ type Page<T> {
 }
 
 variable p: Page = Page(items = [1])
+
 return 0

@@ -2,8 +2,8 @@ platform console
 module app
 
 from vex import Output
-from vex import String
 from vex import Result
+from vex import String
 
 from app import Book
 from app import Page

@@ -1,23 +1,31 @@
 platform console
+
 from vex import Integer
 from vex import String
+
 type Rgb {
   red: Integer
 }
+
 type Named {
   name: String
 }
+
 union Color {
   Rgb
   Named
 }
+
 type Other {
   value: Integer
 }
+
 variable color: Color = Rgb(red = 1)
+
 variable text: String = match color {
   Rgb -> "rgb"
   Named -> "named"
   Other -> "other"
 }
+
 return 0

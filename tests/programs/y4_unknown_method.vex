@@ -1,4 +1,5 @@
 platform console
+
 from vex import String
 
 enumerable HttpScheme {
@@ -7,6 +8,7 @@ enumerable HttpScheme {
   Https
   Ftp
 }
+
 function (scheme: HttpScheme) prefix(): String {
   return match scheme {
     HttpScheme.Email -> "mailto:"
@@ -15,6 +17,8 @@ function (scheme: HttpScheme) prefix(): String {
     HttpScheme.Ftp -> "ftp://"
   }
 }
+
 variable s: HttpScheme = HttpScheme.Http
 variable p: String = s.suffix()
+
 return 0

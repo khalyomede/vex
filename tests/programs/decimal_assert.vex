@@ -14,7 +14,7 @@ variable tests: List<Test> = [
   }),
   Test(name = "a cent is missing", run = function (): Result<Nothing, Error> {
     return Assert.equal(actual = Decimal(value = 9.99), expected = Decimal(value = 10.00))
-  }),
+  })
 ]
 
 return await Test.run(tests = tests)

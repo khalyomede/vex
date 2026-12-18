@@ -1,11 +1,14 @@
 platform console
-from vex import Result
+
 from vex import Float
 from vex import Output
+from vex import Result
+
 variable a: Float = 200.0
 variable b: Float = 2.3522
 variable c: Float = -0.0
 variable d: Float = 0.1
+
 return match await Output.log(message = "${a} ${b} ${c} ${d}") {
   Result.Ok -> 0
   Result.Error -> 1

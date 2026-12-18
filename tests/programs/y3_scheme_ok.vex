@@ -1,9 +1,9 @@
 platform console
-from vex import Result
-from vex import List
-from vex import String
 
+from vex import List
 from vex import Output
+from vex import Result
+from vex import String
 
 enumerable HttpScheme {
   Email
@@ -11,6 +11,7 @@ enumerable HttpScheme {
   Https
   Ftp
 }
+
 function (scheme: HttpScheme) prefix(): String {
   return match scheme {
     HttpScheme.Email -> "mailto:"
@@ -19,10 +20,13 @@ function (scheme: HttpScheme) prefix(): String {
     HttpScheme.Ftp -> "ftp://"
   }
 }
+
 variable schemes: List<HttpScheme> = [HttpScheme.Https, HttpScheme.Email, HttpScheme.Ftp]
+
 variable line: String = schemes.map(with = function (s: HttpScheme): String {
   return s.prefix()
 }).join(separator = " ")
+
 return match await Output.log(message = line) {
   Result.Ok -> 0
   Result.Error -> 1

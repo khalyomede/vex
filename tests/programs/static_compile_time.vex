@@ -10,6 +10,7 @@ type TooSmallError implements Error {}
 
 function (error: TooSmallError) message(): String {
   variable minimum: Integer = Box.minimum()
+
   return "A box is at least ${minimum} wide."
 }
 

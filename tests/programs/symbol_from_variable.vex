@@ -1,7 +1,7 @@
 platform console
 
-from vex import Symbol
 from vex import String
+from vex import Symbol
 
 variable text: String = "é"
 variable letter: Symbol = Symbol(value = text)

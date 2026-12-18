@@ -1,0 +1,34 @@
+platform console
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+type Counter {
+  start: Integer
+}
+async function (counter: Counter) show(name: String): Result<Nothing, OutputError> {
+  variable label: String = "counter ${name}"
+
+  variable start: Integer = counter.start
+  try await Output.log(message = label)
+  try await Output.log(message = "done")
+  return Result.Ok
+}
+function (counter: Counter) next(): Integer {
+  return match counter.start.add(value = 1) {
+    Result.Ok(value: Integer) -> {
+      variable doubled: Integer = value
+      yield doubled
+    }
+    Result.Error -> 0
+  }
+}
+variable counter: Counter = Counter(start = 1)
+// the first value
+variable first: Integer = counter.next()
+return match await counter.show(name = "a") {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

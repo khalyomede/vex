@@ -1,34 +1,41 @@
 platform console
+
 from vex import Boolean
-from vex import Result
+from vex import Error
 from vex import Integer
 from vex import List
+from vex import Result
 from vex import String
-from vex import Error
 
 type Program {}
 
 variable program: Program = Program()
 
-type EmptyError implements Error {
-}
+type EmptyError implements Error {}
+
 function (error: EmptyError) message(): String {
   return "The list is empty."
 }
+
 function (program: Program) first_doubled(numbers: List<Integer>): Result<Integer, Error> {
   variable first: Integer = try numbers.first().or_error(error = EmptyError())
   variable doubled: Integer = try first.multiply(value = 2)
+
   return Result.Ok(value = doubled)
 }
+
 variable empty: List<Integer> = []
+
 variable a: Integer = match program.first_doubled(numbers = [21]) {
   Result.Ok(v: Integer) -> v
   Result.Error -> 0
 }
+
 variable b: String = match program.first_doubled(numbers = empty) {
   Result.Ok -> "?"
   Result.Error(error: Error) -> error.message()
 }
+
 return match a.equals(value = 42).and(value = b.equals(value = "The list is empty.")) {
   Boolean.True -> 0
   Boolean.False -> 1

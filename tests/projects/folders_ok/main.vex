@@ -1,16 +1,16 @@
 platform console
 module app
-from vex import OutputError
+
 from vex import Boolean
 from vex import Nothing
+from vex import Output
+from vex import OutputError
 from vex import Result
 
-from vex import Output
-
+from app import Place
+from app import PlaceError
 from app.geography import Longitude
 from app.geography import OutOfBoundError
-from app import PlaceError
-from app import Place
 
 // Checked at compile time: Longitude(value = 200.0) would not compile.
 variable greenwich: Longitude = Longitude(value = 0.0)

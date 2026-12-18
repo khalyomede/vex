@@ -1,4 +1,4 @@
-y8_strings_compile_time.vex:22:22
+y8_strings_compile_time.vex:26:22
 Name(...) always fails with these values, with BlankNameError:
 A name cannot be blank or contain a comma.
 (does not compile)

@@ -1,4 +1,4 @@
-contract_list_not_converted.vex:21:32
+contract_list_not_converted.vex:20:32
 Expected List<Shape>, but this is List<Square>. Only a single value is given as its contract.
 Give this one the type List<Shape> where it is made.
 (does not compile)

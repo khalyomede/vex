@@ -1,0 +1,13 @@
+platform console
+module app
+from vex import Result
+from app.geography import Longitude
+from app import Place
+from vex import Output
+
+variable paris: Place = Place(name = "Paris", longitude = Longitude(value = 2))
+
+return match await Output.log(message = paris.name) {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

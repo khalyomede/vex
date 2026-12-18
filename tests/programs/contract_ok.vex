@@ -65,7 +65,9 @@ type Report {
 async function (report: Report) describe(shape: Shape): Result<Nothing, ReportError> {
   variable name: String = shape.name()
   variable area: Integer = try shape.area()
+
   try await report.logger.log(message = "${name}: ${area}")
+
   return Result.Ok
 }
 

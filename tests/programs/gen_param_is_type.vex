@@ -1,7 +1,9 @@
 platform console
+
 from vex import String
 
 type Box<String> {
   value: String
 }
+
 return 0

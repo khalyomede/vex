@@ -1,4 +1,4 @@
-y4_method_in_ctor.vex:37:21
+y4_method_in_ctor.vex:44:21
 Url(...) always fails with these values, with EmptyHostError:
 The host is empty.
 (does not compile)

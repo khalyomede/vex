@@ -1,12 +1,15 @@
 platform console
+
 from vex import Boolean
 from vex import Integer
+from vex import OverflowError
 from vex import Result
 
-from vex import OverflowError
 type Outcome {
   result: Result<Integer, OverflowError>
 }
+
 variable a: Outcome = Outcome(result = Result.Ok(value = 1))
 variable same: Boolean = a.equals(value = Outcome(result = Result.Ok(value = 1)))
+
 return 0

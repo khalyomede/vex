@@ -1,4 +1,5 @@
 platform console
+
 from vex import List
 
 type Page<T> {
@@ -8,4 +9,5 @@ type Page<T> {
 function (page: Page<T>) map<T>(x: T): T {
   return x
 }
+
 return 0

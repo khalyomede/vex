@@ -1,22 +1,28 @@
 platform console
+
 from vex import Boolean
-from vex import OutputError
-from vex import Nothing
-from vex import Result
 from vex import List
-from vex import String
+from vex import Nothing
 from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
 variable prefix: String = ">"
+
 variable results: List<Result<Nothing, OutputError>> = await ["a", "b"].map(with = async function (letter: String): Result<Nothing, OutputError> {
   try await Output.log(message = "${prefix} ${letter}")
+
   return Result.Ok
 })
+
 variable failures: List<Result<Nothing, OutputError>> = results.filter(with = function (result: Result<Nothing, OutputError>): Boolean {
   return match result {
     Result.Ok -> Boolean.False
     Result.Error -> Boolean.True
   }
 })
+
 return match failures.is_empty() {
   Boolean.True -> 0
   Boolean.False -> 1

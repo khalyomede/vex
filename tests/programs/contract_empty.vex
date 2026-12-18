@@ -1,6 +1,5 @@
 platform console
 
-contract Shape {
-}
+contract Shape {}
 
 return 0

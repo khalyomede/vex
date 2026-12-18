@@ -1,3 +1,3 @@
-l_sum_strings.vex:6:14
+l_sum_strings.vex:9:14
 Only a List<Integer>, a List<Float> or a List<Decimal> can be summed, but this is a List<String>.
 (does not compile)

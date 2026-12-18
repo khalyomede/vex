@@ -1,22 +1,27 @@
 platform console
-from vex import Result
+
 from vex import Boolean
-from vex import String
 from vex import Error
 from vex import Integer
+from vex import Result
+from vex import String
 
 type Program {}
 
 variable program: Program = Program()
+
 type Big {
   n: Integer
 }
+
 type TooSmallError implements Error {
   n: Integer
 }
+
 function (error: TooSmallError) message(): String {
   return "too small"
 }
+
 function (program: Program) count(n: Integer): Integer {
   return match n.is_greater_than(value = 0) {
     Boolean.True -> match n.add(value = -1) {
@@ -26,11 +31,14 @@ function (program: Program) count(n: Integer): Integer {
     Boolean.False -> 0
   }
 }
+
 function Big.new(n: Integer): Result<Big, TooSmallError> {
   return match Program().count(n = n).equals(value = 0) {
     Boolean.True -> Result.Ok(value = Big { n = n })
     Boolean.False -> Result.Error(value = TooSmallError { n = n })
   }
 }
+
 variable b: Big = Big(n = 10000000)
+
 return 0

@@ -1,11 +1,15 @@
 platform console
+
 from vex import Integer
 from vex import OutputError
+
 type Rgb {
   red: Integer
 }
+
 union Problem {
   Rgb
   OutputError
 }
+
 return 0

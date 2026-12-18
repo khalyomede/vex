@@ -1,14 +1,19 @@
 platform console
+
 from vex import Integer
 from vex import String
+
 type Page<T> {
   item: T
 }
+
 type Rgb {
   red: Integer
 }
+
 union Content {
   Page<String>
   Rgb
 }
+
 return 0

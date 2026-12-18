@@ -1,7 +1,9 @@
 platform console
-from vex import OverflowError
+
 from vex import DivisionByZeroError
+from vex import OverflowError
 from vex import Result
+
 return match 6.remainder(value = 4) {
   Result.Ok -> 0
   Result.Error(error: DivisionByZeroError) -> match error {

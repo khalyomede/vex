@@ -1,15 +1,17 @@
 platform console
-from vex import Result
+
 from vex import Boolean
+from vex import Output
+from vex import Result
 from vex import String
 
-from vex import Output
 enumerable HttpScheme {
   Email
   Http
   Https
   Ftp
 }
+
 function (scheme: HttpScheme) prefix(): String {
   return match scheme {
     HttpScheme.Email -> "mailto:"
@@ -18,6 +20,7 @@ function (scheme: HttpScheme) prefix(): String {
     HttpScheme.Ftp -> "ftp://"
   }
 }
+
 function (scheme: HttpScheme) is_secure(): Boolean {
   return match scheme {
     HttpScheme.Https -> Boolean.True
@@ -26,14 +29,18 @@ function (scheme: HttpScheme) is_secure(): Boolean {
     HttpScheme.Ftp -> Boolean.False
   }
 }
+
 function (scheme: HttpScheme) link(host: String): String {
   variable start: String = scheme.prefix()
+
   return "${start}${host}"
 }
+
 variable ftp: HttpScheme = HttpScheme.Ftp
 variable secure: HttpScheme = HttpScheme.Https
 variable a: String = ftp.link(host = "example.org")
 variable b: String = secure.link(host = "example.org")
+
 return match await Output.log(message = "${a} ${b}") {
   Result.Ok -> match secure.is_secure().and(value = ftp.is_secure().not()) {
     Boolean.True -> 0

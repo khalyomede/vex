@@ -1,42 +1,50 @@
 platform console
-from vex import Result
-from vex import Integer
+
 from vex import Boolean
+from vex import Integer
 from vex import List
 from vex import Maybe
-from vex import String
-
 from vex import Output
+from vex import Result
+from vex import String
 
 type Person {
   name: String
   nickname: Maybe<String>
 }
+
 function (person: Person) greeting(): String {
   return match person.nickname {
     Maybe.Some(nick: String) -> "Hi ${nick}"
     Maybe.None -> "Hello ${person.name}"
   }
 }
+
 variable ann: Person = Person(name = "Ann", nickname = Maybe.Some(value = "Annie"))
 variable bob: Person = Person(name = "Bob", nickname = Maybe.None)
 variable people: List<Person> = [ann, bob]
+
 variable lines: String = people.map(with = function (p: Person): String {
   return p.greeting()
 }).join(separator = ", ")
+
 variable found: Maybe<Person> = people.find(with = function (p: Person): Boolean {
   return p.name.equals(value = "Bob")
 })
+
 variable last: String = match people.last() {
   Maybe.Some(p: Person) -> p.name
   Maybe.None -> "nobody"
 }
+
 variable empty: List<Integer> = []
 variable none_first: Integer = empty.first().value_or(default = 42)
+
 variable found_name: String = match found {
   Maybe.Some(p: Person) -> p.name
   Maybe.None -> "?"
 }
+
 return match await Output.log(message = "${lines} | ${found_name} ${last} ${none_first}") {
   Result.Ok -> 0
   Result.Error -> 1
