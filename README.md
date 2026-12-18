@@ -4469,50 +4469,44 @@ variable order: List<String> = Random.shuffle(list = ["Ada", "Grace", "Linus"])
 
 Where Vex is going, version by version. Nothing here is frozen: items can move as the design evolves.
 
-- **0.1** (today)
-  - Everything in this documentation: types, unions, errors, `match`, lists, `Maybe`, projects with modules, and tests.
-  - Values written in the code are checked while compiling.
 - **0.2**
-  - **Capability analysis.** Side effects stay built-ins called directly, like `Output.log(message =)`, and the compiler follows every call, through files, functions given as values and contracts, to find what each function uses: logging, console input, reading or writing files, HTTP, TCP, SMTP. `vexc --capabilities` lists them, with where they are used, so a dependency that opens a connection cannot go unnoticed. A test can replace a built-in with a fake, like `fakes = [File.fake(path = "invoices/42.txt", content = "42;120.50")]`, and check what was logged with `Assert.logged(messages =)`.
-  - **Enumerables and unions**: `enumerable InvoiceStatus { ... }` declares its own variants, which are only names, and `union` joins existing types, one per line: errors, or your own types, like a `Color` union of `Rgb` and `Rgba`. A union is matched by its types, and inside an arm the variable matched has the arm's type. A union of types can keep a contract that each of its types keeps. Code written for 0.1 replaces `union` with `enumerable` where it declares variants, and writes union members one per line instead of with `|`.
-  - **Explicit syntax**: `implements` instead of `implement`, `Result.Ok(value = ...)` like every other argument, the type of each value a match names, like `Result.Ok(total: Integer) ->`, and several possibilities sharing an arm, one per line.
-  - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`.
-  - **Functions in fields**: `on_click: function (clicks: Integer): Result<String, ConversionError>`, called as `save.on_click(clicks = 2)`.
-  - **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
-  - **Multi-line texts**, between `"""` lines, whose margin is not part of the text.
-  - **One layout**: a program that is not formatted does not compile, and `vexc --format` rewrites it. The playground has a Format button.
-  - **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left. Comments that look like todos do not compile.
-  - **`Map<K, V>`**: values found by a key, like `["apple": 1.20]`. Keys are Integer, String, Symbol, Boolean, Decimal, or an enumerable.
-  - **`Set<T>`**: values without duplicates, like `Set<String>.empty().with(value = "new")`, with `union`, `intersection` and `difference`.
-  - **No hidden rule for repeats**: `list.unique()` drops them on purpose; `to_set()` and `to_map()` give a Result that fails on a repeat (`DuplicateValueError`, `DuplicateKeyError`), and the compiler refuses a key given twice in `["apple": 1.20]`.
-  - **Function parameters**: `retry(action: function (attempt: Integer): Result<...>)`, on the functions of a type and in contracts.
-  - **Your own generic types**, like `type Page<T> { items: List<T> }`, with their functions, functions with their own type parameters, like `map<U>(...)`, and type parameters worked out by the compiler from the arguments or from where the value goes.
-  - **`Random`**: secure random values by default, from the system's source: `Random.integer(minimum =, maximum =)`, `Random.decimal(minimum =, maximum =, scale =)`, `Random.boolean()`, `Random.pick(list =)`, `Random.shuffle(list =)`. A range with no value is an `EmptyRangeError`, never swapped or rounded.
+  - [ ] **Capability analysis**: Being able to secure a program's side effects (file read/write, HTTP inbound/outbound).
+  - [x] **Enumerables and unions**
+  - [x] **Contracts**: For example, a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`.
+  - [x] **Functions in fields**
+  - [x] **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
+  - [x] **Multi-line texts**
+  - [x] **Embeded formatter in the compiler**: a program that is not formatted does not compile, and `vexc --format` rewrites it.
+  - [x] **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left.
+  - [x] **Generic support for Maps**: `Map<K, V>`
+  - [x] **Generic support for Set**: `Set<T>`
+  - [x] **Generic support**: `<T>` syntax.
+  - [x] **Random**: secure random values by default, from the system's source.
 - **0.3**
-  - **Files, network and console input**, as built-ins the capability analysis finds and tests can fake: `File.read(path =)`, `File.write(path =, content =)`, `Http.get(url =)`, `Http.post(url =, body =)`, `Tcp.connect(host =, port =)`, `Smtp.send(server =, message =)`, `Input.read_line()`.
-  - **JSON**: `response.json<Book>()`.
-  - **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
-  - **`Bytes`**: raw data, for files and HTTP bodies.
-  - **`Random.bytes(length =)`**, with `Bytes`, and fakes for `Random` in tests, to fix the values.
+  - [ ] **Files, network and console input**
+  - [ ] **JSON**: `response.json<Book>()`.
+  - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
+  - [ ] **`Bytes`**: raw data, for files and HTTP bodies.
+  - [ ] **`Random.bytes(length =)`**, with `Bytes`, and fakes for `Random` in tests, to fix the values.
 - **0.4**
-  - **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
-  - **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
+  - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
+  - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
 - **1.0**
-  - **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
-  - **A language server**, for every editor: errors as you type, the type of a value on hover, going to a definition, and completion.
-  - **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
-  - **A garbage collector**, to free memory while a program runs.
-  - **Parallelism**, safe since values never change.
+  - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
+  - [ ] **A language server**, for every editor: errors as you type, the type of a value on hover, going to a definition, and completion.
+  - [ ] **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
+  - [ ] **A garbage collector**, to free memory while a program runs.
+  - [ ] **Parallelism**, safe since values never change.
 - **2.0**
-  - **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with built-ins suited to the browser, like the page and network requests.
+  - [ ] **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with built-ins suited to the browser, like the page and network requests.
 - **?** (to discuss, no version yet)
-  - **Repeating indefinitely**: Vex has no loop keyword, and lists are handled with `map`, `filter` and `aggregate`. Some programs must run until they are stopped, like a server waiting for requests, or a program that checks something every minute. How to write that safely is still to design.
-  - **Packages**: using code from other projects, without a central registry to host. Ideas to discuss:
+  - [ ] **Repeating indefinitely**: Vex has no loop keyword, and lists are handled with `map`, `filter` and `aggregate`. Some programs must run until they are stopped, like a server waiting for requests, or a program that checks something every minute. How to write that safely is still to design.
+  - [ ] **Packages**: using code from other projects, without a central registry to host. Ideas to discuss:
     - a package comes from GitHub, or from any address that gives a folder;
     - versions follow [semantic versioning](https://semver.org), always;
     - an app freezes the exact version of everything it uses, a package can accept a range of versions;
     - a `vex outdated` command lists the newer versions available.
-  - **Permissions**: a program saying what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`, checked against what the capability analysis finds, and while running for paths and addresses built by the program.
-  - **Modules with one level only**: every file of a project starts with `module app`, with no folders like `app.geography`. Since a name is already declared once per project, folders only sort files, and type names become the only way to tell things apart.
+  - [ ] **Permissions**: a program saying what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`, checked against what the capability analysis finds, and while running for paths and addresses built by the program.
+  - [ ] **Modules with one level only**: every file of a project starts with `module app`, with no folders like `app.geography`. Since a name is already declared once per project, folders only sort files, and type names become the only way to tell things apart.
 
 [Back to summary](#summary)
