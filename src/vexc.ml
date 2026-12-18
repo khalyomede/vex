@@ -1604,8 +1604,8 @@ let decimal_of_text (s : string) : (int64 * int, string) result =
    several Unicode code points. Texts are cut into symbols by Unicode's extended grapheme
    clusters (UAX #29). The C runtime's vex_symbol_end follows the same steps. *)
 
-(* Unicode 16.0.0, from tools/graphemes.py: 1481 ranges of "start length value". *)
-let grapheme_table =
+(* Unicode 16.0.0, from tools/symbol_table.py: 1481 ranges of "start length value". *)
+let symbol_table =
   "0 9 3 a 0 2 b 1 3 d 0 1 e 11 3 7f 20 3 a9 0 10 ad 0 3 ae 0 10 300 6f 64 483 6 64 591 2c 64 \
    5bf 0 64 5c1 1 64 5c4 1 64 5c7 0 64 600 5 7 610 a 64 61c 0 3 64b 14 64 670 0 64 6d6 6 64 6dd 0 7 \
    6df 5 64 6e7 1 64 6ea 3 64 70f 0 7 711 0 64 730 1a 64 7a6 a 64 7eb 8 64 7fd 0 64 816 3 64 \
@@ -1762,7 +1762,7 @@ let grapheme_table =
 (* The table, read once: start, end and value of each range, in order. *)
 let grapheme_ranges =
   lazy
-    (let parts = Array.of_list (List.filter (fun s -> s <> "") (String.split_on_char ' ' grapheme_table)) in
+    (let parts = Array.of_list (List.filter (fun s -> s <> "") (String.split_on_char ' ' symbol_table)) in
      Array.init
        (Array.length parts / 3)
        (fun i ->

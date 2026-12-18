@@ -8,9 +8,9 @@ https://www.unicode.org/Public/<version>/ucd/ :
     emoji/emoji-data.txt
     DerivedCoreProperties.txt
 
-    python3 tools/graphemes.py <folder>
+    python3 tools/symbol_table.py <folder>
 
-It prints the OCaml definition of grapheme_table to paste into src/vexc.ml. Each range
+It prints the OCaml definition of symbol_table to paste into src/vexc.ml. Each range
 is "start length value" in hexadecimal; the value packs, for every code point of the
 range: its Grapheme_Cluster_Break (low 4 bits), whether it is Extended_Pictographic
 (16), and its Indic_Conjunct_Break (32 Linker, 64 Consonant, 96 Extend). Code points
@@ -59,8 +59,8 @@ for c in range(0x110000 + 1):
     if start is None and c < 0x110000:
         start, current = c, v
 
-print(f"(* Unicode {version}, from tools/graphemes.py: {len(out)} ranges of \"start length value\". *)")
-print("let grapheme_table =")
+print(f"(* Unicode {version}, from tools/symbol_table.py: {len(out)} ranges of \"start length value\". *)")
+print("let symbol_table =")
 line = "  \""
 lines = []
 for r in out:
