@@ -1,4 +1,8 @@
-contract_union_error.vex:5:30
+contract_union_error.vex:5:31
 An enumerable cannot be an error. Declare each error as a type that implements Error,
-then join them: union Problem { FirstError | SecondError }
+then join them:
+union Problem {
+  FirstError
+  SecondError
+}
 (does not compile)

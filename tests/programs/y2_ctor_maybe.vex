@@ -7,17 +7,17 @@ from vex import String
 type Name {
   text: String
 }
-type EmptyNameError implement Error {
+type EmptyNameError implements Error {
 }
 function (error: EmptyNameError) message(): String {
   return "A name cannot be empty."
 }
 function Name.new(text: Maybe<String>): Result<Name, EmptyNameError> {
   return match text {
-    Maybe.Some(t) -> Result.Ok(Name { text = t })
-    Maybe.None -> Result.Error(EmptyNameError { })
+    Maybe.Some(t: String) -> Result.Ok(value = Name { text = t })
+    Maybe.None -> Result.Error(value = EmptyNameError { })
   }
 }
-variable good: Name = Name(text = Maybe.Some("Ann"))
+variable good: Name = Name(text = Maybe.Some(value = "Ann"))
 variable bad: Name = Name(text = Maybe.None)
 return 0

@@ -24,25 +24,18 @@ function (rule: Rule<T>) passing(items: List<T>): List<T> {
   return items.filter(with = function (item: T): Boolean { return rule.test(item = item) })
 }
 
-enumerable Tree<T> {
-  Leaf
-  Node(value: T, left: Tree<T>, right: Tree<T>)
+type Stack<T> {
+  items: List<T>
 }
 
-function (tree: Tree<T>) values(): List<T> {
-  return match tree {
-    Tree.Leaf -> []
-    Tree.Node(node) -> node.right.values().aggregate(start = node.left.values().append(value = node.value), with = function (item: T, done: List<T>): List<T> {
-      return done.append(value = item)
-    })
-  }
+function (stack: Stack<T>) values(): List<T> {
+  return stack.items.aggregate(start = [], with = function (item: T, done: List<T>): List<T> {
+    return done.append(value = item)
+  })
 }
 
-function (tree: Tree<T>) boxed(): Tree<Box<T>> {
-  return match tree {
-    Tree.Leaf -> Tree.Leaf
-    Tree.Node(node) -> Tree.Node(value = Box(value = node.value), left = node.left.boxed(), right = node.right.boxed())
-  }
+function (stack: Stack<T>) boxed(): Stack<Box<T>> {
+  return Stack(items = stack.items.map(with = function (item: T): Box<T> { return Box(value = item) }))
 }
 
 function (program: Program) wrap<T>(value: T): Box<T> {
@@ -59,10 +52,10 @@ async function (program: Program) show<T>(items: List<T>, render: function (item
 }
 
 variable program: Program = Program()
-variable tree: Tree<Integer> = Tree.Node(value = 2, left = Tree.Node(value = 1, left = Tree.Leaf, right = Tree.Leaf), right = Tree.Node(value = 3, left = Tree.Leaf, right = Tree.Leaf))
-variable boxes: Tree<Box<Integer>> = tree.boxed()
+variable stack: Stack<Integer> = Stack(items = [1, 2, 3])
+variable boxes: Stack<Box<Integer>> = stack.boxed()
 variable small: Rule<Integer> = Rule(label = "small", test = function (item: Integer): Boolean { return item.is_less_than(value = 3) })
-variable kept: List<Integer> = small.passing(items = tree.values())
+variable kept: List<Integer> = small.passing(items = stack.values())
 variable words: List<Box<String>> = program.twice(value = "hi")
 return match await program.show(items = boxes.values(), render = function (item: Box<Integer>): String { return item.value.to_string() }) {
   Result.Error -> 1

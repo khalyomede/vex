@@ -4,10 +4,9 @@ from vex import Integer
 from vex import Result
 
 from vex import OverflowError
-enumerable Outcome {
-  Done
-  Failed(result: Result<Integer, OverflowError>)
+type Outcome {
+  result: Result<Integer, OverflowError>
 }
-variable a: Outcome = Outcome.Done
-variable same: Boolean = a.equals(value = Outcome.Done)
+variable a: Outcome = Outcome(result = Result.Ok(value = 1))
+variable same: Boolean = a.equals(value = Outcome(result = Result.Ok(value = 1)))
 return 0

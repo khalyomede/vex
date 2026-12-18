@@ -1,3 +1,3 @@
-contract_listed_twice.vex:10:30
-Shape is listed twice after implement.
+contract_listed_twice.vex:10:31
+Shape is listed twice after implements.
 (does not compile)

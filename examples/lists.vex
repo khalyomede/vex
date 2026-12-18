@@ -35,14 +35,14 @@ async function (shelf: Shelf) report(budget: Float): Result<Nothing, OutputError
     return book.price
   })
   variable total: Float = match prices.sum() {
-    Result.Ok(sum) -> sum
+    Result.Ok(sum: Float) -> sum
     Result.Error -> 0.0
   }
   // Adding can overflow, so the total is a Result: aggregate stops at the first error.
   variable pages: Integer = match affordable.aggregate(start = 0, with = function (book: Book, pages_so_far: Integer): Result<Integer, OverflowError> {
     return pages_so_far.add(value = book.pages)
   }) {
-    Result.Ok(count) -> count
+    Result.Ok(count: Integer) -> count
     Result.Error -> 0
   }
   variable count: Integer = affordable.length()
@@ -73,7 +73,7 @@ variable shelf: Shelf = Shelf(books = books)
 
 return match await shelf.report(budget = 10.0) {
   Result.Ok -> match announced.get(index = 0) {
-    Maybe.Some(first) -> match first {
+    Maybe.Some(first: Result<Nothing, OutputError>) -> match first {
       Result.Ok -> 0
       Result.Error -> 1
     }

@@ -1,0 +1,6 @@
+platform console
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+variable total: Result<Integer, OverflowError> = Result.Ok(total = 4)
+return 0

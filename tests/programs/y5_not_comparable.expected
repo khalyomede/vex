@@ -1,3 +1,3 @@
-y5_not_comparable.vex:12:26
+y5_not_comparable.vex:11:26
 Outcome cannot be compared, because it can hold a Result<Integer, OverflowError>, which cannot be compared.
 (does not compile)

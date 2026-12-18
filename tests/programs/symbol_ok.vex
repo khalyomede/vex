@@ -17,8 +17,8 @@ type Line {
 function (line: Line) show(result: Result<Symbol, ConversionError>): String {
   variable label: String = line.label
   return match result {
-    Result.Ok(symbol) -> "${label}: ${symbol}"
-    Result.Error(error) -> {
+    Result.Ok(symbol: Symbol) -> "${label}: ${symbol}"
+    Result.Error(error: ConversionError) -> {
       variable message: String = error.message()
       yield "${label}: ${message}"
     }
@@ -62,8 +62,8 @@ variable lines: List<String> = [
 
 variable printed: Result<Integer, OutputError> = await lines.aggregate(start = 0, with = async function (line: String, printed_lines: Integer): Result<Integer, OutputError> {
   return match await Output.log(message = line) {
-    Result.Error(error) -> Result.Error(error)
-    Result.Ok -> Result.Ok(printed_lines)
+    Result.Error(error: OutputError) -> Result.Error(value = error)
+    Result.Ok -> Result.Ok(value = printed_lines)
   }
 })
 

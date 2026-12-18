@@ -8,6 +8,6 @@ type Program {}
 variable program: Program = Program()
 async function (program: Program) f(n: Integer): Result<Integer, OutputError> {
   variable m: Integer = try n.add(value = 1)
-  return Result.Ok(m)
+  return Result.Ok(value = m)
 }
 return 0

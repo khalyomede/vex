@@ -8,10 +8,10 @@ type Program {}
 
 variable program: Program = Program()
 function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
-  return Result.Ok(n)
+  return Result.Ok(value = n)
 }
 async function (program: Program) g(n: Integer): Result<Integer, OutputError> {
   variable m: Integer = try program.f(n = n)
-  return Result.Ok(m)
+  return Result.Ok(value = m)
 }
 return 0

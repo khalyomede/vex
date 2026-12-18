@@ -7,14 +7,23 @@ from vex import OutputError
 type Program {}
 
 variable program: Program = Program()
-union InnerError { OutputError | OverflowError }
-union LogError { InnerError | OutputError }
+union InnerError {
+  OutputError
+  OverflowError
+}
+union LogError {
+  InnerError
+  OutputError
+}
 function (program: Program) f(n: Integer): Result<Integer, OutputError> {
-  return Result.Ok(n)
+  return Result.Ok(value = n)
 }
 async function (program: Program) g(n: Integer): Result<Integer, LogError> {
   variable m: Integer = try program.f(n = n)
-  return Result.Ok(m)
+  return Result.Ok(value = m)
 }
-union SmallError { OutputError | OutputErrorX }
+union SmallError {
+  OutputError
+  OutputErrorX
+}
 return 0

@@ -8,6 +8,7 @@ from vex import Nothing
 from vex import Result
 from vex import Test
 from app.geography import Longitude
+from app.geography import OutOfBoundError
 
 return await Test.run(tests = [
   Test(name = "keeps a valid longitude", run = function (): Result<Nothing, Error> {
@@ -26,7 +27,7 @@ return await Test.run(tests = [
     variable value: Float = 200.0
     return match Longitude(value = value) {
       Result.Ok -> Assert.fail(message = "200.0 was accepted as a longitude.")
-      Result.Error(error) -> Assert.equal(actual = error.message(), expected = "Longitude must be between -180 and 180 (200.0 provided).")
+      Result.Error(error: OutOfBoundError) -> Assert.equal(actual = error.message(), expected = "Longitude must be between -180 and 180 (200.0 provided).")
     }
   })
 ])

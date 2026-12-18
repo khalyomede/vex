@@ -37,37 +37,31 @@ function (page: Page<T>) map<U>(change: function (item: T): U): Page<U> {
   return Page { items = page.items.map(with = function (each: T): U { return change(item = each) }), number = page.number }
 }
 
-enumerable Tree<T> {
-  Leaf
-  Node(value: T, left: Tree<T>, right: Tree<T>)
+type Pair<A, B> {
+  first: A
+  second: B
 }
 
-function (tree: Tree<T>) right_value(): Maybe<T> {
-  return match tree {
-    Tree.Leaf -> Maybe.None
-    Tree.Node(node) -> match node.right {
-      Tree.Leaf -> Maybe.Some(node.value)
-      Tree.Node(right) -> node.right.right_value()
-    }
-  }
+function (pair: Pair<A, B>) swap(): Pair<B, A> {
+  return Pair(first = pair.second, second = pair.first)
 }
 
 variable books: Page<Book> = Page<Book>.empty().with_item(item = Book(title = "Dune")).with_item(item = Book(title = "Emma"))
 variable titles: Page<String> = books.map(change = function (item: Book): String { return item.title })
 variable numbers: Page<Integer> = Page(items = [1, 2, 3], number = 4)
 variable empty: Page<String> = Page.empty()
-variable tree: Tree<Integer> = Tree.Node(value = 1, left = Tree.Leaf, right = Tree<Integer>.Node(value = 2, left = Tree.Leaf, right = Tree.Leaf))
+variable pair: Pair<Integer, String> = Pair(first = 2, second = "two")
 variable count: Integer = books.count()
-variable size: Integer = tree.right_value().value_or(default = 0)
+variable size: Integer = pair.swap().second
 variable ncount: Integer = numbers.count()
 variable ecount: Integer = empty.count()
 
-variable first: String = match titles.first() { Maybe.Some(t) -> t Maybe.None -> "none" }
+variable first: String = match titles.first() { Maybe.Some(t: String) -> t Maybe.None -> "none" }
 variable joined: String = titles.items.join(separator = ", ")
 variable report: List<String> = ["${count} ${size} ${ncount} ${ecount}", joined, first]
 return match await report.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
   try await Output.log(message = line)
-  return Result.Ok(done)
+  return Result.Ok(value = done)
 }) {
   Result.Ok -> 0
   Result.Error -> 1

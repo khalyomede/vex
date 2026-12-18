@@ -8,20 +8,20 @@ enumerable HttpScheme {
   Email
   Http
   Https
-  Other(value: String)
+  Ftp
 }
 function (scheme: HttpScheme) prefix(): String {
   return match scheme {
     HttpScheme.Email -> "mailto:"
     HttpScheme.Http -> "http://"
     HttpScheme.Https -> "https://"
-    HttpScheme.Other(other) -> "${other.value}://"
+    HttpScheme.Ftp -> "ftp://"
   }
 }
 type Url {
   text: String
 }
-type EmptyHostError implement Error {
+type EmptyHostError implements Error {
 }
 function (error: EmptyHostError) message(): String {
   return "The host is empty."
@@ -29,8 +29,8 @@ function (error: EmptyHostError) message(): String {
 function Url.new(scheme: HttpScheme, host: String): Result<Url, EmptyHostError> {
   variable start: String = scheme.prefix()
   return match host.equals(value = "") {
-    Boolean.True -> Result.Error(EmptyHostError { })
-    Boolean.False -> Result.Ok(Url { text = "${start}${host}" })
+    Boolean.True -> Result.Error(value = EmptyHostError { })
+    Boolean.False -> Result.Ok(value = Url { text = "${start}${host}" })
   }
 }
 variable home: Url = Url(scheme = HttpScheme.Https, host = "example.org")

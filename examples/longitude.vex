@@ -13,7 +13,7 @@ type Longitude {
   value: Float
 }
 
-type OutOfBoundError implement Error {
+type OutOfBoundError implements Error {
   value: Float
 }
 
@@ -24,8 +24,8 @@ function (error: OutOfBoundError) message(): String {
 // new checks every Longitude. It is the only place allowed to use the field form.
 function Longitude.new(value: Float): Result<Longitude, OutOfBoundError> {
   return match value.is_between(minimum = -180.0, maximum = 180.0) {
-    Boolean.True -> Result.Ok(Longitude { value = value })
-    Boolean.False -> Result.Error(OutOfBoundError { value = value })
+    Boolean.True -> Result.Ok(value = Longitude { value = value })
+    Boolean.False -> Result.Error(value = OutOfBoundError { value = value })
   }
 }
 
@@ -33,7 +33,10 @@ function (longitude: Longitude) is_east(): Boolean {
   return longitude.value.is_greater_than(value = 0.0)
 }
 
-union PlaceError { OutOfBoundError | OutputError }
+union PlaceError {
+  OutOfBoundError
+  OutputError
+}
 
 type Place {
   name: String
@@ -65,8 +68,8 @@ return match paris_described {
       Boolean.True -> 1
       Boolean.False -> 0
     }
-    Result.Error(error) -> match error {
-      OutOfBoundError(out_of_bound) -> match await Output.log(message = out_of_bound.message()) {
+    Result.Error(error: PlaceError) -> match error {
+      OutOfBoundError(out_of_bound: OutOfBoundError) -> match await Output.log(message = out_of_bound.message()) {
         Result.Ok -> 3
         Result.Error -> 1
       }

@@ -8,9 +8,10 @@ from vex import String
 from vex import Result
 from vex import Boolean
 from vex import Map
+from vex import Maybe
 from vex import Error
 
-type EmptyNameError implement Error {}
+type EmptyNameError implements Error {}
 
 function (error: EmptyNameError) message(): String {
   return "empty name"
@@ -23,8 +24,8 @@ type Named<T> {
 
 function Named<T>.new(name: String, value: T): Result<Named<T>, EmptyNameError> {
   return match name.is_empty() {
-    Boolean.True -> Result.Error(EmptyNameError())
-    Boolean.False -> Result.Ok(Named { name = name, value = value })
+    Boolean.True -> Result.Error(value = EmptyNameError())
+    Boolean.False -> Result.Ok(value = Named { name = name, value = value })
   }
 }
 
@@ -45,9 +46,8 @@ function Pair<A, B>.of(left: A, right: B): Pair<A, B> {
   return Pair { left = left, right = right }
 }
 
-enumerable Option<T> {
-  Nothing_here
-  Here(value: T)
+type Holder<T> {
+  value: Maybe<T>
 }
 
 variable n: Named<Integer> = Named(name = "age", value = 42)
@@ -57,16 +57,16 @@ variable p: Pair<Integer, String> = Pair.of(left = 1, right = "one")
 variable q: Pair<String, Integer> = p.swap()
 variable same: Boolean = q.equals(value = Pair(left = "one", right = 1))
 variable nested: Pair<Pair<Integer, String>, List<Integer>> = Pair(left = p, right = [1, 2])
-variable o: Option<Map<String, Integer>> = Option.Here(value = ["a": 1])
-variable o2: Option<Map<String, Integer>> = Option.Nothing_here
+variable o: Holder<Map<String, Integer>> = Holder(value = Maybe.Some(value = ["a": 1]))
+variable o2: Holder<Map<String, Integer>> = Holder(value = Maybe.None)
 variable osame: Boolean = o.equals(value = o2)
 variable ostext: String = "${n}"
-variable bad_text: String = match bad { Result.Ok -> "ok" Result.Error(error) -> error.message() }
+variable bad_text: String = match bad { Result.Ok -> "ok" Result.Error(error: EmptyNameError) -> error.message() }
 variable report: List<String> = [ostext, bad_text, "${same}", "${osame}"]
 variable shown: List<String> = [p.left.to_string(), q.left, nested.right.length().to_string()]
 return match await report.append(value = shown.join(separator = " ")).aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
   try await Output.log(message = line)
-  return Result.Ok(done)
+  return Result.Ok(value = done)
 }) {
   Result.Ok -> 0
   Result.Error -> 1

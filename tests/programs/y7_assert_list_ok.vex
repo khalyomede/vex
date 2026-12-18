@@ -18,7 +18,7 @@ return await Test.run(tests = [
     return Result.Ok
   }),
   Test(name = "first", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = numbers.first(), expected = Maybe.Some(1))
+    try Assert.equal(actual = numbers.first(), expected = Maybe.Some(value = 1))
     return Result.Ok
   }),
   Test(name = "nested", run = function (): Result<Nothing, Error> {
@@ -31,7 +31,7 @@ return await Test.run(tests = [
     return Result.Ok
   }),
   Test(name = "none", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = numbers.get(index = 5), expected = Maybe.Some(3))
+    try Assert.equal(actual = numbers.get(index = 5), expected = Maybe.Some(value = 3))
     return Result.Ok
   })
 ])

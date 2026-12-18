@@ -31,7 +31,7 @@ contract Printable {
   to_string(): String
 }
 
-type Tag implement Printable {
+type Tag implements Printable {
   name: String
 }
 

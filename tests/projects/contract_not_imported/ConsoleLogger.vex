@@ -7,7 +7,7 @@ from vex import Result
 from vex import String
 
 
-type ConsoleLogger implement Logger {
+type ConsoleLogger implements Logger {
   prefix: String
 }
 

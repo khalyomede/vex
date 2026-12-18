@@ -4,7 +4,7 @@ from vex import DivisionByZeroError
 from vex import Result
 return match 6.remainder(value = 4) {
   Result.Ok -> 0
-  Result.Error(error) -> match error {
+  Result.Error(error: DivisionByZeroError) -> match error {
     DivisionByZeroError -> 1
     OverflowError -> 2
   }

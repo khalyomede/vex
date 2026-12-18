@@ -1,9 +1,0 @@
-platform console
-from vex import Boolean
-
-enumerable Tree<T> {
-  Leaf
-  Node(value: T)
-}
-variable b: Boolean = Tree.Leaf.equals(value = Tree.Leaf)
-return 0

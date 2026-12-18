@@ -1,4 +1,4 @@
-o_partial_missing.vex:8:26
+o_partial_missing.vex:9:39
 This match is not exhaustive: 14 errors are missing, such as ConnectionResetError.
 Add an arm for each one, or end with "OutputError -> ..." to cover all the rest.
 (does not compile)

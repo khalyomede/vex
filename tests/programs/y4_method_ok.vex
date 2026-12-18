@@ -8,14 +8,14 @@ enumerable HttpScheme {
   Email
   Http
   Https
-  Other(value: String)
+  Ftp
 }
 function (scheme: HttpScheme) prefix(): String {
   return match scheme {
     HttpScheme.Email -> "mailto:"
     HttpScheme.Http -> "http://"
     HttpScheme.Https -> "https://"
-    HttpScheme.Other(other) -> "${other.value}://"
+    HttpScheme.Ftp -> "ftp://"
   }
 }
 function (scheme: HttpScheme) is_secure(): Boolean {
@@ -23,14 +23,14 @@ function (scheme: HttpScheme) is_secure(): Boolean {
     HttpScheme.Https -> Boolean.True
     HttpScheme.Email -> Boolean.False
     HttpScheme.Http -> Boolean.False
-    HttpScheme.Other -> Boolean.False
+    HttpScheme.Ftp -> Boolean.False
   }
 }
 function (scheme: HttpScheme) link(host: String): String {
   variable start: String = scheme.prefix()
   return "${start}${host}"
 }
-variable ftp: HttpScheme = HttpScheme.Other(value = "ftp")
+variable ftp: HttpScheme = HttpScheme.Ftp
 variable secure: HttpScheme = HttpScheme.Https
 variable a: String = ftp.link(host = "example.org")
 variable b: String = secure.link(host = "example.org")

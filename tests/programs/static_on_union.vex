@@ -3,7 +3,10 @@ platform console
 from vex import ConversionError
 from vex import OverflowError
 
-union MathError { ConversionError | OverflowError }
+union MathError {
+  ConversionError
+  OverflowError
+}
 
 function MathError.first(): MathError {
   return ConversionError()

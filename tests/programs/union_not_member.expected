@@ -1,0 +1,3 @@
+union_not_member.vex:17:25
+Expected Color (Rgb, Named), but this is Other.
+(does not compile)

@@ -1,6 +1,6 @@
 module app.geography
 
-type OutOfBoundError implement Error {
+type OutOfBoundError implements Error {
   value: Float
 }
 

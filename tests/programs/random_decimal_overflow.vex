@@ -5,11 +5,12 @@ from vex import Output
 from vex import Random
 from vex import Result
 from vex import String
+from vex import RandomDecimalError
 
 // 92233720368547759 with two digits after the dot does not fit a Decimal.
 variable message: String = match Random.decimal(minimum = Decimal(value = 0), maximum = Decimal(value = 92233720368547759), scale = 2) {
   Result.Ok -> "a value"
-  Result.Error(error) -> error.message()
+  Result.Error(error: RandomDecimalError) -> error.message()
 }
 
 return match await Output.log(message = message) {

@@ -1,7 +1,7 @@
 platform console
 from vex import Error
 
-type Oops<T> implement Error {
+type Oops<T> implements Error {
   value: T
 }
 return 0

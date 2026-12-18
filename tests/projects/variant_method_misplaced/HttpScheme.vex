@@ -1,10 +1,9 @@
 module app
 
-from vex import String
 
 enumerable HttpScheme {
   Email
   Http
   Https
-  Other(value: String)
+  Ftp
 }

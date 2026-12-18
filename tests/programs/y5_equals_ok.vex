@@ -5,23 +5,38 @@ from vex import List
 from vex import String
 from vex import Float
 
-enumerable Shape {
-  Dot
-  Circle(radius: Float, label: String)
-  Group(name: String, shapes: List<Shape>, main: Maybe<Shape>)
+type Dot {}
+
+type Circle {
+  radius: Float
+  label: String
 }
-variable a: Shape = Shape.Circle(radius = 1.5, label = "a")
-variable b: Shape = Shape.Circle(label = "a", radius = 1.5)
-variable c: Shape = Shape.Circle(radius = 2.0, label = "a")
-variable g1: Shape = Shape.Group(name = "g", shapes = [a, Shape.Dot], main = Maybe.Some(a))
-variable g2: Shape = Shape.Group(name = "g", shapes = [b, Shape.Dot], main = Maybe.Some(b))
-variable g3: Shape = Shape.Group(name = "g", shapes = [b], main = Maybe.Some(b))
-variable g4: Shape = Shape.Group(name = "g", shapes = [a, Shape.Dot], main = Maybe.None)
+
+type Group {
+  name: String
+  shapes: List<Shape>
+  main: Maybe<Shape>
+}
+
+union Shape {
+  Dot
+  Circle
+  Group
+}
+
+variable a: Shape = Circle(radius = 1.5, label = "a")
+variable b: Shape = Circle(label = "a", radius = 1.5)
+variable c: Shape = Circle(radius = 2.0, label = "a")
+variable dot: Shape = Dot()
+variable g1: Shape = Group(name = "g", shapes = [a, dot], main = Maybe.Some(value = a))
+variable g2: Shape = Group(name = "g", shapes = [b, dot], main = Maybe.Some(value = b))
+variable g3: Shape = Group(name = "g", shapes = [b], main = Maybe.Some(value = b))
+variable g4: Shape = Group(name = "g", shapes = [a, dot], main = Maybe.None)
 variable checks: List<Boolean> = [
   a.equals(value = b),
   a.equals(value = c).not(),
-  Shape.Dot.equals(value = Shape.Dot),
-  Shape.Dot.equals(value = a).not(),
+  dot.equals(value = Dot()),
+  dot.equals(value = a).not(),
   g1.equals(value = g2),
   g1.equals(value = g3).not(),
   g1.equals(value = g4).not()

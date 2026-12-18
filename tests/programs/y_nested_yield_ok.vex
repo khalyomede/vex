@@ -22,10 +22,10 @@ async function (program: Program) f(n: Integer): Result<Integer, OutputError> {
     }
     Boolean.False -> 0
   }
-  return Result.Ok(doubled)
+  return Result.Ok(value = doubled)
 }
 return match await program.f(n = 1) {
-  Result.Ok(v) -> match v.equals(value = 100) {
+  Result.Ok(v: Integer) -> match v.equals(value = 100) {
     Boolean.True -> 0
     Boolean.False -> 1
   }

@@ -1,0 +1,16 @@
+platform console
+from vex import Integer
+from vex import String
+type Rgb {
+  red: Integer
+}
+type Named {
+  name: String
+}
+union Color {
+  Rgb
+  Named
+}
+variable color: Color = Rgb(red = 1)
+variable red: Integer = color.red
+return 0

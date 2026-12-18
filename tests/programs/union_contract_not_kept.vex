@@ -1,0 +1,34 @@
+platform console
+from vex import String
+
+contract Describable {
+  describe(): String
+}
+
+type Circle implements Describable {}
+
+function (circle: Circle) describe(): String {
+  return "a circle"
+}
+
+type Square implements Describable {}
+
+function (square: Square) describe(): String {
+  return "a square"
+}
+
+union Shape {
+  Circle
+  Square
+}
+
+type Printer {}
+
+function (printer: Printer) print(item: Describable): String {
+  return item.describe()
+}
+
+variable shape: Shape = Circle()
+variable text: String = Printer().print(item = shape)
+
+return 0

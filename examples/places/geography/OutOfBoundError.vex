@@ -4,7 +4,7 @@ from vex import Error
 from vex import Float
 from vex import String
 
-type OutOfBoundError implement Error {
+type OutOfBoundError implements Error {
   value: Float
 }
 

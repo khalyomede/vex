@@ -1,4 +1,4 @@
 contract_not_implemented.vex:18:45
 Expected Shape, but this is Square, which does not implement it.
-To promise it, write: type Square implement Shape { ... }
+To promise it, write: type Square implements Shape { ... }
 (does not compile)

@@ -12,8 +12,8 @@ type Longitude {
 // Only this file can use the field form Longitude { ... }: everyone else goes through new.
 function Longitude.new(value: Float): Result<Longitude, OutOfBoundError> {
   return match value.is_between(minimum = -180.0, maximum = 180.0) {
-    Boolean.True -> Result.Ok(Longitude { value = value })
-    Boolean.False -> Result.Error(OutOfBoundError(value = value))
+    Boolean.True -> Result.Ok(value = Longitude { value = value })
+    Boolean.False -> Result.Error(value = OutOfBoundError(value = value))
   }
 }
 

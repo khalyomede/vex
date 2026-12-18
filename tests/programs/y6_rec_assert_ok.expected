@@ -1,4 +1,4 @@
 ✓ same point
-✗ moved point: Expected Point { x = 1.5, y = 2.0, label = Maybe.Some("a"), tags = ["t"] }, but got Point { x = 1.0, y = 2.0, label = Maybe.Some("a"), tags = ["t"] }.
+✗ moved point: Expected Point { x = 1.5, y = 2.0, label = Maybe.Some(value = "a"), tags = ["t"] }, but got Point { x = 1.0, y = 2.0, label = Maybe.Some(value = "a"), tags = ["t"] }.
 1 passed, 1 failed
 exit 1

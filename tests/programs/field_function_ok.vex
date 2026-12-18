@@ -29,13 +29,13 @@ function (button: Button) press(times: Integer): Result<String, ConversionError>
 
 function Button.counting(name: String): Button {
   return Button(label = name, on_click = function (clicks: Integer): Result<String, ConversionError> {
-    return Result.Ok("${name} counted ${clicks}")
+    return Result.Ok(value = "${name} counted ${clicks}")
   })
 }
 
 variable greeting: String = "Saved"
 variable save: Button = Button(label = "Save", on_click = function (clicks: Integer): Result<String, ConversionError> {
-  return Result.Ok("${greeting} after ${clicks} clicks")
+  return Result.Ok(value = "${greeting} after ${clicks} clicks")
 })
 variable logger: Logger = Logger(write = async function (message: String): Result<Nothing, OutputError> {
   return await Output.log(message = "log: ${message}")
@@ -47,11 +47,11 @@ variable formatter: Formatter = Formatter(format = function (price: Integer, cur
 })
 variable buttons: List<Button> = [save, Button.counting(name = "Count"), Button(label = "Quit", on_click = function (clicks: Integer): Result<String, ConversionError> {
   variable code: Integer = try "quit".to_integer()
-  return Result.Ok("code ${code}")
+  return Result.Ok(value = "code ${code}")
 })]
 
 variable first: String = match save.press(times = 2) {
-  Result.Ok(text) -> text
+  Result.Ok(text: String) -> text
   Result.Error -> "failed"
 }
 variable shop: String = formatter.title()
@@ -59,8 +59,8 @@ variable price: String = formatter.format(currency = "EUR", price = 12)
 variable formatted: String = "${shop}: ${price}"
 variable labels: String = buttons.map(with = function (button: Button): String {
   return match button.on_click(clicks = 1) {
-    Result.Ok(text) -> "${button.label}: ${text}"
-    Result.Error(error) -> {
+    Result.Ok(text: String) -> "${button.label}: ${text}"
+    Result.Error(error: ConversionError) -> {
       variable message: String = error.message()
       yield "${button.label}: ${message}"
     }

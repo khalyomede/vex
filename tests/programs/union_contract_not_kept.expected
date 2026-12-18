@@ -1,0 +1,5 @@
+union_contract_not_kept.vex:32:48
+Expected Describable, but this is Shape, which does not implement it.
+To promise it, write: union Shape implements Describable { ... }
+Each of its types must implement Describable too.
+(does not compile)

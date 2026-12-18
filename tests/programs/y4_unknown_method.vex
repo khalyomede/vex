@@ -5,14 +5,14 @@ enumerable HttpScheme {
   Email
   Http
   Https
-  Other(value: String)
+  Ftp
 }
 function (scheme: HttpScheme) prefix(): String {
   return match scheme {
     HttpScheme.Email -> "mailto:"
     HttpScheme.Http -> "http://"
     HttpScheme.Https -> "https://"
-    HttpScheme.Other(other) -> "${other.value}://"
+    HttpScheme.Ftp -> "ftp://"
   }
 }
 variable s: HttpScheme = HttpScheme.Http

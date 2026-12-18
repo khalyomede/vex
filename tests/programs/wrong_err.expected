@@ -1,4 +1,8 @@
 wrong_err.vex:10:25
 This 'try' can pass on OverflowError, but the function "f" can only fail with OutputError.
-Declare a union that holds both, for example union FError { OutputError | OverflowError }, and return Result<..., FError>, or handle this error with 'match'.
+Handle this error with 'match', or declare a union that holds both and return Result<..., FError>:
+union FError {
+  OutputError
+  OverflowError
+}
 (does not compile)

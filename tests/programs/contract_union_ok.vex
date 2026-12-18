@@ -10,7 +10,7 @@ contract Describable {
   describe(): String
 }
 
-type Invoice implement Describable {
+type Invoice implements Describable {
   number: Integer
 }
 
@@ -18,19 +18,19 @@ function (invoice: Invoice) describe(): String {
   return "invoice ${invoice.number}"
 }
 
-enumerable InvoiceStatus implement Describable {
+enumerable InvoiceStatus implements Describable {
   Pending
-  Paid(amount: Integer)
+  Paid
 }
 
 function (status: InvoiceStatus) describe(): String {
   return match status {
     InvoiceStatus.Pending -> "pending"
-    InvoiceStatus.Paid(paid) -> "paid ${paid.amount}"
+    InvoiceStatus.Paid -> "paid"
   }
 }
 
-enumerable Color implement Describable {
+enumerable Color implements Describable {
   Red
   Blue
 }
@@ -48,7 +48,7 @@ function (printer: Printer) tell(thing: Describable): String {
   return thing.describe()
 }
 
-variable status: InvoiceStatus = InvoiceStatus.Paid(amount = 30)
+variable status: InvoiceStatus = InvoiceStatus.Paid
 variable things: List<Describable> = [Invoice(number = 7), InvoiceStatus.Pending, status, Color.Blue]
 variable text: String = things.map(with = function (thing: Describable): String { return thing.describe() }).join(separator = ", ")
 

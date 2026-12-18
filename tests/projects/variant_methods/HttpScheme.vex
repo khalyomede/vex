@@ -6,7 +6,7 @@ enumerable HttpScheme {
   Email
   Http
   Https
-  Other(value: String)
+  Ftp
 }
 
 function (scheme: HttpScheme) label(): String {
@@ -14,6 +14,6 @@ function (scheme: HttpScheme) label(): String {
     HttpScheme.Email -> "mail"
     HttpScheme.Http -> "web"
     HttpScheme.Https -> "secure web"
-    HttpScheme.Other(other) -> other.value
+    HttpScheme.Ftp -> "ftp"
   }
 }

@@ -1,0 +1,11 @@
+y3_variant_values.vex:4:8
+A variant holds no values. To give each case its own values, declare a type for each one and join them with a union:
+type MySql {
+  ...
+}
+
+union DatabaseDriver {
+  MySql
+  ...
+}
+(does not compile)

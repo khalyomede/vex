@@ -1,3 +1,7 @@
-u_comma.vex:3:29
-Union members are separated by '|', not ','.
+u_comma.vex:4:14
+Union members are written one per line, without ',':
+union AppError {
+  FirstType
+  SecondType
+}
 (does not compile)

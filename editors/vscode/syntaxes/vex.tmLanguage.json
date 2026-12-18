@@ -193,8 +193,8 @@
           "match": "\\bfunction\\b"
         },
         {
-          "name": "storage.modifier.implement.vex",
-          "match": "\\bimplement\\b"
+          "name": "storage.modifier.implements.vex",
+          "match": "\\bimplements\\b"
         },
         {
           "name": "keyword.control.vex",

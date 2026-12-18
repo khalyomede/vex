@@ -1,3 +1,3 @@
-static_on_union.vex:8:10
-MathError is a union of errors, so it has no functions of its own. Functions can be added to declared types and enumerables.
+static_on_union.vex:11:10
+MathError is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.
 (does not compile)

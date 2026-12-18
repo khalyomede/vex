@@ -1,0 +1,3 @@
+union_foreign_arm.vex:21:3
+Other can never be here, because this value is Color (Rgb, Named).
+(does not compile)

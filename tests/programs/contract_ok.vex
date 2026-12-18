@@ -16,7 +16,7 @@ contract Shape {
   area(): Result<Integer, OverflowError>
 }
 
-type Square implement Shape {
+type Square implements Shape {
   side: Integer
 }
 
@@ -28,7 +28,7 @@ function (square: Square) area(): Result<Integer, OverflowError> {
   return square.side.multiply(value = square.side)
 }
 
-type Rectangle implement Shape {
+type Rectangle implements Shape {
   width: Integer
   height: Integer
 }
@@ -45,7 +45,7 @@ contract Logger {
   async log(message: String): Result<Nothing, OutputError>
 }
 
-type ConsoleLogger implement Logger {
+type ConsoleLogger implements Logger {
   prefix: String
 }
 
@@ -53,7 +53,10 @@ async function (logger: ConsoleLogger) log(message: String): Result<Nothing, Out
   return await Output.log(message = "${logger.prefix}${message}")
 }
 
-union ReportError { OutputError | OverflowError }
+union ReportError {
+  OutputError
+  OverflowError
+}
 
 type Report {
   logger: Logger
@@ -78,7 +81,7 @@ variable report: Report = Report(logger = ConsoleLogger(prefix = "> "))
 variable names: String = shapes.map(with = function (shape: Shape): String { return shape.name() }).join(separator = ", ")
 variable first: Maybe<Shape> = shapes.first()
 variable chosen: Shape = report.biggest(big = Boolean.True)
-variable ok: Result<Shape, OverflowError> = Result.Ok(Square(side = 4))
+variable ok: Result<Shape, OverflowError> = Result.Ok(value = Square(side = 4))
 
 return match await Output.log(message = names) {
   Result.Error -> 1
@@ -88,11 +91,11 @@ return match await Output.log(message = names) {
       Result.Error -> 3
       Result.Ok -> match first {
         Maybe.None -> 4
-        Maybe.Some(shape) -> match await report.describe(shape = shape) {
+        Maybe.Some(shape: Shape) -> match await report.describe(shape = shape) {
           Result.Error -> 5
           Result.Ok -> match ok {
             Result.Error -> 6
-            Result.Ok(other) -> match await report.describe(shape = other) {
+            Result.Ok(other: Shape) -> match await report.describe(shape = other) {
               Result.Error -> 7
               Result.Ok -> 0
             }

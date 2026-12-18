@@ -25,7 +25,7 @@ variable tests: List<Test> = [
     ])
   }),
   Test(name = "the first entry", run = function (): Result<Nothing, Error> {
-    return Assert.equal(actual = prices.entries().first(), expected = Maybe.Some(Entry(key = "apple", value = Decimal(value = 1.20))))
+    return Assert.equal(actual = prices.entries().first(), expected = Maybe.Some(value = Entry(key = "apple", value = Decimal(value = 1.20))))
   }),
   Test(name = "a price changed", run = function (): Result<Nothing, Error> {
     return Assert.equal(actual = prices.with(key = "pear", value = Decimal(value = 2.30)), expected = prices)

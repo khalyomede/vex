@@ -1,0 +1,4 @@
+union_list_not_widened.vex:16:32
+Expected List<Color>, but this is List<Rgb>. Only a single value is given as its union.
+Give this one the type List<Color> where it is made.
+(does not compile)

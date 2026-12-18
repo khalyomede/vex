@@ -143,35 +143,24 @@ Vex favors safety and clarity over raw speed. Programs compile to native code, t
 
 To try Vex without installing anything, open the [playground](https://khalyomede.github.io/vex/playground/): write a program in your browser, and the compiler checks it as you type. Running programs in the playground comes next.
 
-Vex is not packaged yet. Its compiler, `vexc`, is written in OCaml, and the easiest way to try it is with Docker, from this folder:
+To run Vex programs without installing OCaml or a C compiler, use Docker Compose, from this folder.
+
+Build the image:
 
 ```bash
 docker compose build
+```
+
+Compile your program:
+
+```bash
 docker compose run --rm ocaml examples/main.vex
+```
+
+Run your program:
+
+```bash
 docker compose run --rm --entrypoint ./examples/main ocaml
-```
-
-The first command builds the compiler, the second compiles [examples/main.vex](examples/main.vex) into an `examples/main` program, and the third runs it.
-
-### Working on the compiler
-
-The compiler is a single OCaml file, [src/vexc.ml](src/vexc.ml). Its tests live in [tests](tests):
-
-- `tests/programs`: programs in one file, like `recursion_ok.vex`.
-- `tests/projects`: programs split into modules, one folder each.
-- `tests/examples`: the results of the programs in [examples](examples), and of the [places](examples/places) project.
-
-Next to each test, a `.expected` file holds what must happen: the compiler's message when the program must not compile, or what the program prints, followed by its exit code. To run every test, or only those whose name contains a word:
-
-```bash
-docker compose run --rm --entrypoint sh ocaml tests/run.sh
-docker compose run --rm --entrypoint sh ocaml tests/run.sh maybe
-```
-
-The tests build the compiler from `src/vexc.ml` themselves, so they never run an outdated one. After changing a message or a behavior on purpose, rewrite the `.expected` files, then review the changes with `git diff`:
-
-```bash
-docker compose run --rm --entrypoint sh ocaml tests/run.sh --update
 ```
 
 [Back to Installation](#installation)
@@ -220,6 +209,7 @@ cp -r editors/vscode ~/.vscode/extensions/vex
 - [Types](#types)
 - [Functions](#functions)
 - [Conditions](#conditions)
+- [Yield and return](#yield-and-return)
 - [Repeating](#repeating)
 - [Enumerables](#enumerables)
 - [Unions](#unions)
@@ -373,7 +363,7 @@ Vex comes with these types. Like every type, they must be imported before you us
 | [`Set`](#set) | Values without duplicates. `Set<String>` holds each tag once. | `Set<String>.empty().with(value = "new")` |
 | [`Map`](#map) | Values found by a key. `Map<String, Decimal>` gives a price for each name. | `["apple": 2]` |
 | [`Maybe`](#maybe) | A value that may be missing. See [Absent values](#absent-values-maybe). | `Maybe.None` |
-| [`Result`](#result) | The outcome of something that can fail. See [Errors](#errors-result). | `Result.Ok(42)` |
+| [`Result`](#result) | The outcome of something that can fail. See [Errors](#errors-result). | `Result.Ok(value = 42)` |
 | `Nothing` | No value: a function that gives nothing back returns `Result<Nothing, ...>`, and succeeds with a plain `Result.Ok`. | `Result.Ok` |
 
 ```typescript
@@ -449,9 +439,7 @@ A custom type has functions too, written next to it: see [Type functions](#type-
 
 #### Functions in fields
 
-A field can hold a function, to give each value its own behavior, like what a button does when clicked. Its type is written like an [anonymous function](#anonymous-functions), without the body: `function (clicks: Integer): Result<String, ConversionError>`.
-
-The field is called like a function of the value, with named arguments: `save.on_click(clicks = 2)`.
+A field can hold a function. Its type is written like an [anonymous function](#anonymous-functions) or an [async function](#async-functions).
 
 ```typescript
 from vex import ConversionError
@@ -467,26 +455,26 @@ type Button {
 variable greeting: String = "Saved"
 
 variable save: Button = Button(label = "Save", on_click = function (clicks: Integer): Result<String, ConversionError> {
-  return Result.Ok("${greeting} after ${clicks} clicks")
+  return Result.Ok(value = "${greeting} after ${clicks} clicks")
 })
 
-// Result.Ok("Saved after 2 clicks")
+// Result.Ok(value = "Saved after 2 clicks")
 variable clicked: Result<String, ConversionError> = save.on_click(clicks = 2)
 ```
 
-- The function given must have the same parameters as the field, with the same names and types, in the same order, and the same return type. It can use the values around it, which it keeps for as long as the value lives.
-- An async function is written `async function (message: String): Result<Nothing, OutputError>`, and calling it needs `await`, as for any [async function](#async-functions).
-- The field is only called, never read: `variable handler = save.on_click` does not compile. A type cannot have a function with the same name as one of these fields.
-- A value holding a function cannot be compared, with `equals` or `Assert.equal`: two functions cannot be told equal.
-- A function type is only the type of a field, or of a [parameter](#function-parameters): variables, lists and returned values cannot hold one. To pass behavior around otherwise, use a [contract](#contracts).
+The function given must have the same parameters as the field, with the same names and types, and the same return type.
+
+> [!NOTE]
+> A field holding a function is only called, never read: `variable handler = save.on_click` does not compile.
+
+> [!WARNING]
+> A value holding a function cannot be compared, since two functions cannot be told equal.
 
 [Back to Types](#types)
 
 #### Check at instantiation (new)
 
-Some values make no sense, like a longitude of 200 degrees. A type can refuse them with a `new` function: every `Longitude(...)` then goes through it, and gets a Result.
-
-When every argument is written in the code, the compiler runs `new` itself: a wrong value does not compile, and a good one gives the value directly, without a Result.
+A type can check its values when they are created. For example, a longitude is a [Float](#float) from -180 to 180. By declaring a `new` [static function](#static-functions) on the type, every `Longitude(...)` goes through it, and gets a Result.
 
 ```typescript
 from vex import Boolean
@@ -499,7 +487,7 @@ type Longitude {
   value: Float
 }
 
-type OutOfBoundError implement Error {
+type OutOfBoundError implements Error {
   value: Float
 }
 
@@ -509,8 +497,8 @@ function (error: OutOfBoundError) message(): String {
 
 function Longitude.new(value: Float): Result<Longitude, OutOfBoundError> {
   return match value.is_between(minimum = -180.0, maximum = 180.0) {
-    Boolean.True -> Result.Ok(Longitude { value = value })
-    Boolean.False -> Result.Error(OutOfBoundError(value = value))
+    Boolean.True -> Result.Ok(value = Longitude { value = value })
+    Boolean.False -> Result.Error(value = OutOfBoundError(value = value))
   }
 }
 
@@ -522,13 +510,16 @@ variable typed: Float = 2.35
 variable checked: Result<Longitude, OutOfBoundError> = Longitude(value = typed)
 ```
 
-Inside `new`, the value is built with its fields, written with braces: `Longitude { value = value }`. Only the file of the type can do this, so no one else can skip the check.
+Inside `new`, the value is built with its fields, written with braces: `Longitude { value = value }`. Only the file of the type can do this, so no one can skip the check.
+
+> [!NOTE]
+> When every argument is written directly in the code, like `Longitude(value = 200.0)`, the compiler runs `new` itself: a wrong value does not compile, and a good one gives the value directly, without a Result.
 
 [Back to Types](#types)
 
 #### Equality
 
-`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, `Maybe`, your own types and enumerables, and compares everything inside them.
+`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, `Maybe`, your own types, enumerables and unions, and compares everything inside them.
 
 ```typescript
 from vex import Boolean
@@ -553,74 +544,67 @@ Errors cannot be compared, and so cannot the types that hold them.
 ### Functions
 
 - [Type functions](#type-functions)
+- [Static functions](#static-functions)
+- [Extending built-in types](#extending-built-in-types)
 - [Async functions](#async-functions)
 - [Anonymous functions](#anonymous-functions)
-- [Function parameters](#function-parameters)
 
 #### Type functions
 
-A function gives a name to a piece of work. In Vex, every function belongs to a type: the value it works on, called its receiver, comes first, in parentheses. Then come the function's name, its parameters with their types, and the type it gives back. `return` gives the value.
+Functions on types are the core of Vex. Functions define behavior to be run on a given type.
+
+The value a function works on, called its receiver, comes first, in parentheses. Then come the function's name, its parameters with their types, and the type it gives back.
 
 ```typescript
-from vex import String
-
-type Customer {
-  name: String
-}
-
-function (customer: Customer) greeting(): String {
-  return "Hello ${customer.name}"
-}
-
-variable ada: Customer = Customer(name = "Ada")
-variable text: String = ada.greeting()
-```
-
-Every argument is named, so they can be written in any order. Function names are written in `snake_case`.
-
-A function can also belong to the type itself rather than to one of its values. It has no receiver: its name follows the type's, and it is called on the type's name. It suits the work that makes a value, like reading one from a text.
-
-```typescript
-from vex import ConversionError
-from vex import Integer
+from vex import Error
 from vex import Result
 from vex import String
 
-type Receipt {
-  total: Integer
+enumerable InvoiceStatus {
+  Pending
+  Sent
+  Paid
 }
 
-function Receipt.from_text(text: String): Result<Receipt, ConversionError> {
-  variable total: Integer = try text.to_integer()
-  return Result.Ok(Receipt(total = total))
-}
-
-variable receipt: Result<Receipt, ConversionError> = Receipt.from_text(text = "42")
-```
-
-`new` is one of these functions, with a role of its own: it checks every value of the type, and is called as `Receipt(...)`. See [Check at instantiation](#check-at-instantiation-new).
-
-`Integer`, `Float`, `Decimal`, `Symbol`, `String` and `Boolean` accept your own functions too, as long as their names are not already taken by a built-in function:
-
-```typescript
-from vex import Boolean
-from vex import Integer
-from vex import Result
-
-function (number: Integer) is_even(): Boolean {
-  return match number.remainder(value = 2) {
-    Result.Ok(rest) -> rest.equals(value = 0)
-    Result.Error -> Boolean.False
+function (status: InvoiceStatus) to_string(): String {
+  return match status {
+    InvoiceStatus.Pending -> "pending"
+    InvoiceStatus.Sent -> "sent"
+    InvoiceStatus.Paid -> "paid"
   }
 }
 
-variable count: Integer = 4
+type InvoiceStatusError implements Error {
+  current_status: InvoiceStatus
+  desired_status: InvoiceStatus
+}
 
-// Boolean.True
-variable even: Boolean = count.is_even()
+function (error: InvoiceStatusError) message(): String {
+  return "Cannot move from ${error.current_status} to ${error.desired_status}."
+}
+
+type Invoice {
+  id: String
+  status: InvoiceStatus
+}
+
+function (invoice: Invoice) mark_as_paid(): Result<Invoice, InvoiceStatusError> {
+  return match invoice.status {
+    InvoiceStatus.Pending
+    InvoiceStatus.Paid -> Result.Error(value = InvoiceStatusError(current_status = invoice.status, desired_status = InvoiceStatus.Paid))
+    InvoiceStatus.Sent -> Result.Ok(value = Invoice(id = invoice.id, status = InvoiceStatus.Paid))
+  }
+}
+
+variable invoice: Invoice = Invoice(id = "F-42", status = InvoiceStatus.Sent)
+variable paid: Result<Invoice, InvoiceStatusError> = invoice.mark_as_paid()
 ```
 
-In a project, they go in a file named after the type: see [Modules and imports](#modules-and-imports).
+> [!NOTE]
+> Every argument of a function is named, so you can write them in any order.
+
+> [!NOTE]
+> Function names are written in `snake_case`.
 
 ##### Choosing the type of a function
 
@@ -632,6 +616,50 @@ Two habits defeat this, so avoid them:
 - **Super types**, like an `App` or a `Manager` holding every value of the program. A type with many unrelated fields holds several concepts: split it, one type per concept.
 
 [Back to Type functions](#type-functions)
+
+[Back to Functions](#functions)
+
+#### Static functions
+
+A static function belongs to the [type](#types) itself rather than to one of its values: it has no receiver, and it is called on the type's name. It suits the work that makes a value, like a shortcut to create one.
+
+```typescript
+from vex import String
+
+type Employee {
+  email: String
+  position: String
+}
+
+function Employee.intern(email: String): Employee {
+  return Employee(email = email, position = "Intern")
+}
+
+variable ada: Employee = Employee.intern(email = "ada@company.com")
+```
+
+`new` is a special static function: it checks every value of the type. See [Check at instantiation](#check-at-instantiation-new).
+
+[Back to Functions](#functions)
+
+#### Extending built-in types
+
+`Integer`, `Float`, `Decimal`, `Symbol`, `String` and `Boolean` accept your own functions too, as long as their names are not already taken by a [built-in function](#api). This is "extending" a type.
+
+```typescript
+from vex import String
+
+function (text: String) shout(): String {
+  return "${text}!"
+}
+
+variable greeting: String = "Hello"
+
+// "Hello!"
+variable shouted: String = greeting.shout()
+```
+
+In a project, they go in a file named after the type, like `String.vex`: see [Modules and imports](#modules-and-imports).
 
 [Back to Functions](#functions)
 
@@ -661,11 +689,14 @@ variable ada: Customer = Customer(name = "Ada")
 variable greeted: Result<Nothing, OutputError> = await ada.greet()
 ```
 
+> [!NOTE]
+> [try](#error-bubbling-try) passes an error on to the caller, instead of handling it with `match`.
+
 [Back to Functions](#functions)
 
 #### Anonymous functions
 
-An anonymous function, written without a name, can be given to another function, like to the functions of a [List](#list). It can use the values around it.
+An anonymous function has no name: it is written where it is given, as an argument. For example, [`map`](#map-list) changes each item of a list with the function given as its `with` parameter, here to discount each price.
 
 ```typescript
 from vex import Float
@@ -677,48 +708,13 @@ variable discount: Float = 0.9
 
 variable discounted: List<Float> = prices.map(with = function (price: Float): Float {
   return match price.multiply(value = discount) {
-    Result.Ok(total) -> total
+    Result.Ok(total: Float) -> total
     Result.Error -> price
   }
 })
 ```
 
-[Back to Functions](#functions)
-
-#### Function parameters
-
-A function of a type can take a function as a parameter, written like a [function in a field](#functions-in-fields). Inside, the parameter is called by its name, with named arguments.
-
-```typescript
-from vex import Boolean
-from vex import ConversionError
-from vex import Integer
-from vex import Result
-from vex import String
-
-function (attempts: Integer) retry(action: function (attempt: Integer): Result<String, ConversionError>): Result<String, ConversionError> {
-  return match action(attempt = attempts) {
-    Result.Ok(text) -> Result.Ok(text)
-    Result.Error(error) -> match attempts.is_greater_than(value = 1) {
-      Boolean.True -> match attempts.subtract(value = 1) {
-        Result.Ok(fewer) -> fewer.retry(action = action)
-        Result.Error -> Result.Error(error)
-      }
-      Boolean.False -> Result.Error(error)
-    }
-  }
-}
-
-variable result: Result<String, ConversionError> = 3.retry(action = function (attempt: Integer): Result<String, ConversionError> {
-  return Result.Ok("succeeded at ${attempt}")
-})
-```
-
-- The function given must have the same parameters, with the same names and types, in the same order, and the same return type, as for a field.
-- The parameter can be called, given along to another parameter or field of the same type, like `fewer.retry(action = action)`, and used inside an anonymous function.
-- It cannot be read as a value: `variable copy = action` does not compile.
-- A [contract](#contracts) can promise a function taking one: `run(task: function (step: Integer): String): String`.
-- The receiver and the parameters of an anonymous function cannot be functions.
+It can use the values around it, like `discount` here.
 
 [Back to Functions](#functions)
 
@@ -726,9 +722,9 @@ variable result: Result<String, ConversionError> = 3.retry(action = function (at
 
 ### Conditions
 
-Vex has no `if`: a program makes choices with `match`. It checks a value against each possibility, and gives the value of the arm that fits. A Boolean is matched like any other value, and the match must cover both `Boolean.True` and `Boolean.False`.
+Vex has no `if`: a program makes choices with `match`. It checks a value against each possibility, and gives the value of the arm that fits. A Boolean is matched like an [enumerable](#enumerables): the match must cover both `Boolean.True` and `Boolean.False`.
 
-A match must cover every possibility, so adding a variant to an enumerable shows you every place to update. It works with Booleans, enumerables, unions, `Maybe`, `Result` and errors.
+A match must cover every possibility of [Booleans](#boolean), [Maybe](#maybe), [Results](#result), [enumerables](#enumerables) and [unions](#unions), so adding a variant shows you every place to update.
 
 ```typescript
 from vex import Boolean
@@ -743,34 +739,63 @@ variable label: String = match age.is_greater_than(value = 17) {
 }
 ```
 
-#### Blocks: yield or return
+Several possibilities can share an arm: write them one per line, and the arm after the last one.
 
-When an arm needs several steps, write them between braces: this is a block. A block ends in one of two ways.
+```typescript
+from vex import String
 
-- `yield` gives the arm its value. Only the block ends: the match takes that value, and the code after the match goes on.
-- `return` leaves the whole function, right away. The match gives no value, and the rest of the function never runs. At the top level of a program, `return` ends the program with its exit code.
+enumerable Day {
+  Monday
+  Tuesday
+  Wednesday
+  Thursday
+  Friday
+  Saturday
+  Sunday
+}
 
-| | `yield` | `return` |
-|---|---|---|
-| What ends | The block | The whole function, or the program |
-| Where the value goes | To the match, so to the variable it fills | To the caller of the function |
-| What runs next | The code after the match | Nothing more in this function |
+variable today: Day = Day.Saturday
 
-Here, `yield` gives the price a text, and the program goes on.
+variable plan: String = match today {
+  Day.Saturday
+  Day.Sunday -> "Rest."
+  Day.Monday
+  Day.Tuesday
+  Day.Wednesday
+  Day.Thursday
+  Day.Friday -> "Work."
+}
+```
+
+When a possibility holds a value, like `Result.Ok`, the arm names it, with its type: `Result.Ok(total: Float) -> ...`. Such a possibility has an arm of its own. See [Errors (Result)](#errors-result).
+
+[Back to Documentation](#documentation)
+
+### Yield and return
+
+When an arm of a [match](#conditions) needs several steps, write them between braces: this is a block. A block ends in one of two ways.
+
+- `yield` gives the arm its value. Only the block ends: the match takes that value, and the code after the match goes on. `yield` is only allowed in a block of a match.
+- `return` leaves the whole function, right away, with its value. The rest of the function never runs.
 
 ```typescript
 from vex import Boolean
-from vex import Integer
+from vex import Decimal
+from vex import Result
 from vex import String
 
-variable price: Integer = 120
+variable price: Decimal = Decimal(value = 10.95)
+variable apply_discount: Boolean = Boolean.True
 
-variable shipping: String = match price.is_greater_than(value = 100) {
+variable message: String = match apply_discount {
   Boolean.True -> {
-    variable saved: Integer = 5
-    yield "Free shipping: you save ${saved} €."
+    variable discounted_price: Decimal = match price.subtract(value = Decimal(value = 5.00)) {
+      Result.Ok(cheaper: Decimal) -> cheaper
+      Result.Error -> price
+    }
+    yield "Price is ${discounted_price} (discounted)"
   }
-  Boolean.False -> "Shipping costs 5 €."
+  Boolean.False -> "Price is ${price} (no discount)"
 }
 ```
 
@@ -826,8 +851,6 @@ The compiler checks three rules, so a block always says clearly how it ends:
 - Nothing can come after them in the block, since it would never run.
 - `yield` only ends a block of a match. To leave a function, use `return`.
 
-[Back to Conditions](#conditions)
-
 [Back to Documentation](#documentation)
 
 ### Repeating
@@ -847,6 +870,7 @@ variable prices: List<Float> = [9.5, 12.0, 30.0]
 variable cheap: List<Float> = prices.filter(with = function (price: Float): Boolean {
   return price.is_less_than(value = 20.0)
 })
+
 variable count: Integer = cheap.length()
 ```
 
@@ -873,20 +897,18 @@ function (rocket: Rocket) countdown(seconds: Integer): Result<String, OverflowEr
     }
     Boolean.False -> "${rocket.name} takes off!"
   }
-  return Result.Ok(text)
+  return Result.Ok(value = text)
 }
 
 variable apollo: Rocket = Rocket(name = "Apollo")
 variable launch: Result<String, OverflowError> = apollo.countdown(seconds = 3)
 ```
 
-Repeating without end, like a server waiting for requests, is still to design: see the [Roadmap](#roadmap).
-
 [Back to Documentation](#documentation)
 
 ### Enumerables
 
-An enumerable is a value that is one of a few possibilities, called variants, that it declares itself. Each variant is written on its own line.
+An enumerable is a value that is one of a fixed number of possibilities, called variants. Each variant is written on its own line, and is only a name: to give each possibility its own values, use a [union](#unions) of types.
 
 ```typescript
 from vex import String
@@ -908,24 +930,6 @@ variable message: String = match status {
 }
 ```
 
-A variant can hold values, each with its type. When you match it, you give it a name, to reach its values.
-
-```typescript
-from vex import String
-
-enumerable DatabaseDriver {
-  MySql(host: String, user: String, password: String)
-  Sqlite(path: String)
-}
-
-variable driver: DatabaseDriver = DatabaseDriver.Sqlite(path = "database.sqlite")
-
-variable message: String = match driver {
-  DatabaseDriver.MySql(mysql) -> "MySQL on ${mysql.host}"
-  DatabaseDriver.Sqlite(sqlite) -> "SQLite in ${sqlite.path}"
-}
-```
-
 Like a type, an enumerable can have functions.
 
 ```typescript
@@ -940,32 +944,118 @@ enumerable InvoiceStatus {
 
 function (status: InvoiceStatus) is_open(): Boolean {
   return match status {
-    InvoiceStatus.Pending -> Boolean.True
+    InvoiceStatus.Pending
     InvoiceStatus.Sent -> Boolean.True
-    InvoiceStatus.Paid -> Boolean.False
+    InvoiceStatus.Paid
     InvoiceStatus.Canceled -> Boolean.False
   }
 }
 ```
 
-The built-in `Boolean`, `Maybe` and `Result` work the same way.
+The built-in [`Boolean`](#boolean) is an enumerable with two possibilities: `True` or `False`.
+
+> [!NOTE]
+> A variant belongs to its enumerable: `Light.Red` and `Color.Red` are two different values, even with the same name, and cannot be compared.
 
 [Back to Documentation](#documentation)
 
 ### Unions
 
-A union joins types that already exist, with `|`: its value is a value of one of them. For now, these types are errors.
+A union is like an [enumerable](#enumerables), except that it joins [types](#types) that already exist, one per line. A value of the union is a value of one of them.
 
 ```typescript
 from vex import ConversionError
 from vex import OverflowError
 
-union NumberError { ConversionError | OverflowError }
+union NumberError {
+  ConversionError
+  OverflowError
+}
 ```
 
-A `ConversionError` can then be given where a `NumberError` is expected, and a match names the types themselves: see [Custom errors](#custom-errors).
+A union of errors is an error itself: see [Custom errors](#custom-errors).
 
-To declare new names, use an [enumerable](#enumerables). To join types you already have, use a union.
+A union is matched like an enumerable, by naming its types. Inside an arm, the variable matched has the arm's type: in `Rgb -> ...`, `yellow` is an `Rgb`, so its fields can be read.
+
+```typescript
+from vex import Float
+from vex import Integer
+from vex import String
+
+type Rgb {
+  red: Integer
+  green: Integer
+  blue: Integer
+}
+
+type Rgba {
+  red: Integer
+  green: Integer
+  blue: Integer
+  alpha: Float
+}
+
+union Color {
+  Rgb
+  Rgba
+}
+
+variable yellow: Color = Rgb(red = 255, green = 255, blue = 0)
+
+variable message: String = match yellow {
+  Rgb -> "Color is RGB (${yellow.red}, ${yellow.green}, ${yellow.blue})"
+  Rgba -> "Color is RGBA (${yellow.red}, ${yellow.green}, ${yellow.blue}, ${yellow.alpha})"
+}
+```
+
+When the value matched is not a variable, the arm names it, with its type: `Rgb(rgb: Rgb) -> rgb.red`.
+
+A union can join other unions, and an arm can name one of them, to cover all of its types at once:
+
+```typescript
+from vex import Float
+from vex import Integer
+from vex import String
+
+type Rgb {
+  red: Integer
+  green: Integer
+  blue: Integer
+}
+
+type Rgba {
+  red: Integer
+  green: Integer
+  blue: Integer
+  alpha: Float
+}
+
+type Named {
+  name: String
+}
+
+union Exact {
+  Rgb
+  Rgba
+}
+
+union Color {
+  Exact
+  Named
+}
+
+variable teal: Color = Named(name = "teal")
+
+variable kind: String = match teal {
+  Exact -> "exact"
+  Named -> "named ${teal.name}"
+}
+```
+
+A value goes where its union is expected as it is, like `Rgb(...)` in a `Color` variable. A list is not converted: a `List<Rgb>` is not a `List<Color>`, so give a list its type where it is made: `variable colors: List<Color> = [...]`.
+
+> [!NOTE]
+> A union joins errors, or other types, but not both. It has no functions of its own: its types have them. To call the same function on each of its types, the union can [keep a contract](#unions-keeping-a-promise).
 
 [Back to Documentation](#documentation)
 
@@ -973,7 +1063,7 @@ To declare new names, use an [enumerable](#enumerables). To join types you alrea
 
 A contract is a promise that a type has certain functions, so different types can be used the same way.
 
-A contract lists its functions, one per line, written like a function without its receiver and its body:
+A contract lists the signatures of its functions, one per line, without a body. Each type that implements it writes the bodies.
 
 ```typescript
 from vex import Integer
@@ -987,7 +1077,7 @@ contract Shape {
 }
 ```
 
-A type keeps the promise by writing `implement Shape` and declaring each of these functions, with the same parameters and the same result. If one is missing or different, the program does not compile, and the compiler shows the function to write.
+A type keeps the promise by writing `implements Shape` and declaring each of these functions, with the same parameters and the same result. If one is missing or different, the program does not compile, and the compiler shows the function to write.
 
 ```typescript
 from vex import Integer
@@ -1000,7 +1090,7 @@ contract Shape {
   area(): Result<Integer, OverflowError>
 }
 
-type Square implement Shape {
+type Square implements Shape {
   side: Integer
 }
 
@@ -1012,7 +1102,7 @@ function (square: Square) area(): Result<Integer, OverflowError> {
   return square.side.multiply(value = square.side)
 }
 
-type Rectangle implement Shape {
+type Rectangle implements Shape {
   width: Integer
   height: Integer
 }
@@ -1037,7 +1127,7 @@ contract Shape {
   name(): String
 }
 
-type Square implement Shape {
+type Square implements Shape {
   side: Integer
 }
 
@@ -1045,7 +1135,7 @@ function (square: Square) name(): String {
   return "square"
 }
 
-type Circle implement Shape {
+type Circle implements Shape {
   radius: Integer
 }
 
@@ -1061,14 +1151,6 @@ variable names: String = shapes.map(with = function (shape: Shape): String { ret
 
 The example [Printing shapes](#printing-shapes) prints the area of any shape.
 
-A few rules:
-
-- A function that waits is `async` in the contract, and in every type that implements it: `async log(message: String): Result<Nothing, OutputError>`.
-- When a function of the contract can fail, a type may fail with fewer errors: a contract that promises `Result<Nothing, Error>` accepts a function that returns `Result<Nothing, OutputError>`.
-- A contract only promises functions. A `Shape` has no fields, and two shapes cannot be compared with `equals`, since they can be of different types.
-- A single value is given as its contract, but a list is not converted: a `List<Square>` is not a `List<Shape>`. Give a list its type where it is made: `variable shapes: List<Shape> = [...]`.
-- In a [project](#modules-and-imports), a contract goes in its own file, named like it (`Shape.vex`), and each type that implements it imports it.
-
 An [enumerable](#enumerables) keeps promises the same way, with one function for all its variants:
 
 ```typescript
@@ -1078,7 +1160,7 @@ contract Describable {
   describe(): String
 }
 
-enumerable InvoiceStatus implement Describable {
+enumerable InvoiceStatus implements Describable {
   Pending
   Paid
 }
@@ -1091,53 +1173,80 @@ function (status: InvoiceStatus) describe(): String {
 }
 ```
 
-A [union](#unions) cannot: it is already an `Error`, through its members.
+A type can keep several promises, separated by commas: `type PaymentRefusedError implements Error, Describable { ... }`.
 
-`Error` is the contract built into Vex: a type that writes `implement Error` has a `message()` function, and it can then be used as an error anywhere (see [Custom errors](#custom-errors)). A type can keep several promises, separated by commas:
+#### Unions keeping a promise
+
+A [union](#unions) of types can keep a promise too, when each of its types keeps it. It writes no functions: calling one runs the function of the type the value really is, so there is no need to match first.
 
 ```typescript
-from vex import Error
+from vex import Float
 from vex import String
 
 contract Describable {
   describe(): String
 }
 
-type PaymentRefusedError implement Error, Describable {
-  reason: String
+type Circle implements Describable {
+  radius: Float
 }
 
-function (error: PaymentRefusedError) message(): String {
-  return "The payment was refused: ${error.reason}."
+function (circle: Circle) describe(): String {
+  return "a circle of radius ${circle.radius}"
 }
 
-function (error: PaymentRefusedError) describe(): String {
-  return "a refused payment"
+type Square implements Describable {
+  side: Float
 }
+
+function (square: Square) describe(): String {
+  return "a square of side ${square.side}"
+}
+
+union Shape implements Describable {
+  Circle
+  Square
+}
+
+variable shape: Shape = Square(side = 2.0)
+
+// "a square of side 2.0"
+variable description: String = shape.describe()
 ```
+
+A `Shape` can then also be given where a `Describable` is expected. If one of its types does not implement the contract, the program does not compile, and the compiler names that type.
+
+> [!NOTE]
+> A union of errors is already an `Error`, through its members, so it keeps no other promise: each of its errors does.
 
 [Back to Documentation](#documentation)
 
 ### Generics
 
-A type can leave some of its types open, as type parameters written after its name, like `T` in `Page<T>`. Each use names them: a `Page<Book>` holds books, a `Page<String>` holds texts. Lists, maps and `Maybe` work this way already.
+A generic type leaves some of its types open, as type parameters written after its name, like `T` in `DatabaseResults<T>`. Each use names them: a `DatabaseResults<Book>` holds books, a `DatabaseResults<User>` holds users. Lists, maps and `Maybe` work this way already.
 
 ```typescript
 from vex import Integer
 from vex import List
 from vex import String
 
-type Page<T> {
-  items: List<T>
-  number: Integer
+type DatabaseResults<T> {
+  count: Integer
+  results: List<T>
 }
 
 type Book {
   title: String
+  author: String
 }
 
-variable books: Page<Book> = Page(items = [Book(title = "Dune")], number = 1)
-variable words: Page<String> = Page(items = ["hello", "world"], number = 2)
+type User {
+  name: String
+  email: String
+}
+
+variable books: DatabaseResults<Book> = DatabaseResults(count = 1, results = [Book(title = "Dune", author = "Frank Herbert")])
+variable users: DatabaseResults<User> = DatabaseResults(count = 0, results = [])
 ```
 
 A type parameter is any capitalized name that is not already a type: `T`, `Item`, `Key`. A type can have several, separated by commas, like `Pair<A, B>`.
@@ -1167,7 +1276,10 @@ variable titles: Page<String> = Page.empty()
 variable first: String = titles.first().value_or(default = "none")
 ```
 
-The compiler works out what each type parameter stands for, from the arguments, or from where the value goes: in `variable titles: Page<String> = Page.empty()`, `T` is `String`. When nothing tells it, write the types after the name: `Page<String>.empty()`. Nothing is guessed: if `T` cannot be worked out, the program does not compile and the message says where to write it.
+The compiler works out what each type parameter stands for, from the arguments, or from where the value goes: in `variable titles: Page<String> = Page.empty()`, `T` is `String`. When nothing tells it, write the types after the name: `Page<String>.empty()`.
+
+> [!NOTE]
+> Nothing is guessed: if `T` cannot be worked out, the program does not compile and the message says where to write it.
 
 A function can also have its own type parameters, after its name. Here `map` turns a `Page<T>` into a `Page<U>`, and `U` comes from the function given:
 
@@ -1192,28 +1304,10 @@ variable words: Page<String> = Page(items = ["a", "bb"], number = 1)
 variable lengths: Page<Integer> = words.map(change = function (item: String): Integer { return item.length() })
 ```
 
-[Enumerables](#enumerables) can be generic too. A variant that holds no value, like `Tree.Leaf`, takes its type from where it goes, or from the types written after the name: `Tree<Integer>.Leaf`.
+Inside generic code, a `T` can be stored, passed and given back, but it has no functions, cannot go inside `${...}` and cannot be compared, since it stands for any type.
 
-```typescript
-from vex import Boolean
-from vex import String
-
-enumerable Tree<T> {
-  Leaf
-  Node(value: T, left: Tree<T>, right: Tree<T>)
-}
-
-function (tree: Tree<T>) is_leaf(): Boolean {
-  return match tree {
-    Tree.Leaf -> Boolean.True
-    Tree.Node -> Boolean.False
-  }
-}
-
-variable tree: Tree<String> = Tree.Node(value = "root", left = Tree.Leaf, right = Tree.Leaf)
-```
-
-Inside generic code, a `T` can be stored, passed and given back, but it has no functions, cannot go inside `${...}` and cannot be compared, since it stands for any type. Saying what a type parameter must allow, like being comparable or implementing a contract, comes later, with constraints. Until then, a generic type cannot implement a contract, and an error cannot be generic.
+> [!NOTE]
+> Saying what a type parameter must allow, like being comparable or implementing a contract, comes later, with constraints. Until then, a generic type cannot implement a contract, and an error cannot be generic. Only types can be generic: enumerables and unions cannot.
 
 [Back to Documentation](#documentation)
 
@@ -1229,9 +1323,9 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
 
 #### Absent values (Maybe)
 
-A Maybe is a value that may be missing: either `Maybe.Some(value)` or `Maybe.None`. It replaces `null`, found in other languages: since the type says the value may be missing, you cannot forget to check.
+A Maybe is a value that may be missing: either `Maybe.Some(value = ...)` or `Maybe.None`. It replaces `null`, found in other languages: since the type says the value may be missing, you cannot forget to check.
 
-The usual way to read it is [match](#conditions).
+The usual way to read it is [match](#conditions). The arm of `Maybe.Some` names the value, with its type.
 
 ```typescript
 from vex import List
@@ -1241,7 +1335,7 @@ from vex import String
 variable names: List<String> = ["Ada", "Grace"]
 
 variable third_name: String = match names.get(index = 2) {
-  Maybe.Some(name) -> name
+  Maybe.Some(name: String) -> name
   Maybe.None -> "nobody"
 }
 ```
@@ -1252,7 +1346,7 @@ To give a default value instead, or to turn a missing value into an error, see t
 
 #### Errors (Result)
 
-A Result is the outcome of something that can fail: either `Result.Ok(value)`, or `Result.Error(error)`. `Result<Integer, ConversionError>` is an Integer, or a `ConversionError`.
+A Result is the outcome of something that can fail: either `Result.Ok(value = ...)`, or `Result.Error(value = ...)` with an error. `Result<Integer, ConversionError>` is an Integer, or a `ConversionError`.
 
 ```typescript
 from vex import ConversionError
@@ -1263,8 +1357,8 @@ from vex import String
 variable typed: Result<Integer, ConversionError> = "12".to_integer()
 
 variable message: String = match typed {
-  Result.Ok(number) -> "You typed ${number}."
-  Result.Error(error) -> error.message()
+  Result.Ok(number: Integer) -> "You typed ${number}."
+  Result.Error(error: ConversionError) -> error.message()
 }
 ```
 
@@ -1277,7 +1371,7 @@ from vex import Result
 variable year: Integer = 2026
 
 variable next_year: Integer = match year.add(value = 1) {
-  Result.Ok(next) -> next
+  Result.Ok(next: Integer) -> next
   Result.Error -> year
 }
 ```
@@ -1300,7 +1394,7 @@ type Invoice {
 
 function (invoice: Invoice) total(): Result<Integer, OverflowError> {
   variable sum: Integer = try invoice.price.add(value = invoice.tax)
-  return Result.Ok(sum)
+  return Result.Ok(value = sum)
 }
 ```
 
@@ -1314,7 +1408,7 @@ An error is a type that fulfills the `Error` [contract](#contracts): it has a `m
 from vex import Error
 from vex import String
 
-type OutOfStockError implement Error {
+type OutOfStockError implements Error {
   product: String
 }
 
@@ -1323,9 +1417,9 @@ function (error: OutOfStockError) message(): String {
 }
 ```
 
-A function that can fail in several ways returns a union of errors: the error types joined with `|`.
+A function that can fail in several ways returns a [union](#unions) of errors.
 
-To react to each error, match it: name the errors you care about, then `Error` for every other one.
+To react to each error, match it: name the errors you care about, then `Error` for every other one. As in any match on types, the error is of the arm's type inside it.
 
 ```typescript
 from vex import Boolean
@@ -1335,7 +1429,7 @@ from vex import OverflowError
 from vex import Result
 from vex import String
 
-type OutOfStockError implement Error {
+type OutOfStockError implements Error {
   product: String
 }
 
@@ -1343,7 +1437,10 @@ function (error: OutOfStockError) message(): String {
   return "${error.product} is out of stock."
 }
 
-union OrderError { OutOfStockError | OverflowError }
+union OrderError {
+  OutOfStockError
+  OverflowError
+}
 
 type Order {
   product: String
@@ -1354,17 +1451,17 @@ type Order {
 function (order: Order) take_from(stock: Integer): Result<Integer, OrderError> {
   variable left: Integer = try stock.subtract(value = order.quantity)
   return match left.is_less_than(value = 0) {
-    Boolean.True -> Result.Error(OutOfStockError(product = order.product))
-    Boolean.False -> Result.Ok(left)
+    Boolean.True -> Result.Error(value = OutOfStockError(product = order.product))
+    Boolean.False -> Result.Ok(value = left)
   }
 }
 
 variable tea: Order = Order(product = "tea", quantity = 3)
 
 variable message: String = match tea.take_from(stock = 2) {
-  Result.Ok(left) -> "${left} left."
-  Result.Error(error) -> match error {
-    OutOfStockError(out_of_stock) -> out_of_stock.message()
+  Result.Ok(left: Integer) -> "${left} left."
+  Result.Error(error: OrderError) -> match error {
+    OutOfStockError -> "Sorry, no more ${error.product}."
     Error -> "Something went wrong."
   }
 }
@@ -1422,7 +1519,7 @@ from vex import Error
 from vex import Float
 from vex import String
 
-type OutOfBoundError implement Error {
+type OutOfBoundError implements Error {
   value: Float
 }
 
@@ -1442,45 +1539,16 @@ from vex import OutputError
 
 from app.geography import OutOfBoundError
 
-union PlaceError { OutOfBoundError | OutputError }
-```
-
-The compiler refuses an import that is never used, so the top of a file is always the exact list of what it depends on.
-
-Your own functions on `Integer`, `Float`, `Decimal`, `Symbol`, `String` or `Boolean` go in a file named after the type, like `Integer.vex`, which holds only them. A file that uses them imports it from the project, instead of from `vex`: it gets the built-in `Integer` with these functions.
-
-<!-- skip -->
-```typescript
-// Integer.vex
-module app
-
-from vex import Boolean
-
-from vex import Result
-
-function (number: Integer) is_even(): Boolean {
-  return match number.remainder(value = 2) {
-    Result.Ok(rest) -> rest.equals(value = 0)
-    Result.Error -> Boolean.False
-  }
+union PlaceError {
+  OutOfBoundError
+  OutputError
 }
 ```
 
-<!-- skip -->
-```typescript
-// main.vex
-platform console
-module app
+> [!NOTE]
+> The compiler refuses an import that is never used, so the top of a file is always the exact list of what it depends on.
 
-from vex import Boolean
-
-from app import Integer
-
-variable count: Integer = 4
-variable even: Boolean = count.is_even()
-```
-
-Each folder can have its own `Integer.vex`, like `geography/Integer.vex`, imported with `from app.geography import Integer`. A file sees only the functions of the files it imports, and a function is declared once in a project: two files that both add `is_even` to `Integer` do not compile, and the message names both files.
+Your own functions on a built-in type, like `String`, go in a file named after it, like `String.vex`, which holds only them. A file that uses them imports it from the project, `from app import String`, instead of from `vex`.
 
 [Back to Documentation](#documentation)
 
@@ -1517,7 +1585,14 @@ return await Test.run(tests = [
 ])
 ```
 
-Running the compiled test file prints each result, and exits with `0` when every test passed, `1` otherwise.
+A test file is compiled and run like any program:
+
+```bash
+vexc geography/Longitude_test.vex
+./geography/Longitude_test
+```
+
+It prints each result, and exits with `0` when every test passed, `1` otherwise.
 
 ```text
 ✓ keeps a valid longitude
@@ -1554,7 +1629,10 @@ type Receipt {
   items: List<Item>
 }
 
-union ReceiptError { OutputError | OverflowError }
+union ReceiptError {
+  OutputError
+  OverflowError
+}
 
 async function (receipt: Receipt) print(): Result<Nothing, ReceiptError> {
   variable names: String = receipt.items.map(with = function (item: Item): String {
@@ -1592,6 +1670,8 @@ Reads a quantity typed as text, and explains the problem when it is not a number
 ```typescript
 platform console
 
+from vex import ConversionError
+from vex import Integer
 from vex import Output
 from vex import Result
 from vex import String
@@ -1599,8 +1679,8 @@ from vex import String
 variable typed: String = "12"
 
 variable message: String = match typed.to_integer() {
-  Result.Ok(quantity) -> "You ordered ${quantity} items."
-  Result.Error(error) -> error.message()
+  Result.Ok(quantity: Integer) -> "You ordered ${quantity} items."
+  Result.Error(error: ConversionError) -> error.message()
 }
 
 return match await Output.log(message = message) {
@@ -1633,7 +1713,7 @@ contract Shape {
   area(): Result<Integer, OverflowError>
 }
 
-type Square implement Shape {
+type Square implements Shape {
   side: Integer
 }
 
@@ -1645,7 +1725,7 @@ function (square: Square) area(): Result<Integer, OverflowError> {
   return square.side.multiply(value = square.side)
 }
 
-type Rectangle implement Shape {
+type Rectangle implements Shape {
   width: Integer
   height: Integer
 }
@@ -1658,7 +1738,10 @@ function (rectangle: Rectangle) area(): Result<Integer, OverflowError> {
   return rectangle.width.multiply(value = rectangle.height)
 }
 
-union PrintError { OutputError | OverflowError }
+union PrintError {
+  OutputError
+  OverflowError
+}
 
 type Printer {
   prefix: String
@@ -1868,7 +1951,7 @@ variable age: Integer = 25
 
 // 35
 variable age_in_ten_years: Integer = match age.add(value = 10) {
-  Result.Ok(older) -> older
+  Result.Ok(older: Integer) -> older
   Result.Error -> age
 }
 ```
@@ -1891,7 +1974,7 @@ from vex import Result
 
 variable stock: Integer = 12
 
-// Result.Ok(9)
+// Result.Ok(value = 9)
 variable left: Result<Integer, OverflowError> = stock.subtract(value = 3)
 ```
 
@@ -1913,7 +1996,7 @@ from vex import Result
 
 variable delay: Integer = 5
 
-// Result.Ok(10)
+// Result.Ok(value = 10)
 variable next_delay: Result<Integer, OverflowError> = delay.multiply(value = 2)
 ```
 
@@ -1935,7 +2018,7 @@ from vex import Result
 
 variable minutes: Integer = 135
 
-// Result.Ok(2)
+// Result.Ok(value = 2)
 variable hours: Result<Integer, DivisionError> = minutes.divide(value = 60)
 ```
 
@@ -1957,7 +2040,7 @@ from vex import Result
 
 variable minutes: Integer = 135
 
-// Result.Ok(15)
+// Result.Ok(value = 15)
 variable minutes_left: Result<Integer, DivisionByZeroError> = minutes.remainder(value = 60)
 ```
 
@@ -2147,7 +2230,7 @@ variable price: Float = 9.5
 
 // 11.5
 variable with_shipping: Float = match price.add(value = 2.0) {
-  Result.Ok(total) -> total
+  Result.Ok(total: Float) -> total
   Result.Error -> price
 }
 ```
@@ -2170,7 +2253,7 @@ from vex import Result
 
 variable balance: Float = 100.0
 
-// Result.Ok(75.5)
+// Result.Ok(value = 75.5)
 variable after_payment: Result<Float, OverflowError> = balance.subtract(value = 24.5)
 ```
 
@@ -2192,7 +2275,7 @@ from vex import Result
 
 variable price: Float = 20.0
 
-// Result.Ok(24.0)
+// Result.Ok(value = 24.0)
 variable with_tax: Result<Float, OverflowError> = price.multiply(value = 1.2)
 ```
 
@@ -2214,7 +2297,7 @@ from vex import Result
 
 variable bill: Float = 90.0
 
-// Result.Ok(30.0)
+// Result.Ok(value = 30.0)
 variable share: Result<Float, DivisionError> = bill.divide(value = 3.0)
 ```
 
@@ -2321,7 +2404,7 @@ from vex import Result
 
 variable grade: Float = 17.79
 
-// Result.Ok(18)
+// Result.Ok(value = 18)
 variable rounded: Result<Integer, OverflowError> = grade.round()
 ```
 
@@ -2344,7 +2427,7 @@ from vex import Result
 
 variable age: Float = 17.9
 
-// Result.Ok(17)
+// Result.Ok(value = 17)
 variable full_years: Result<Integer, OverflowError> = age.floor()
 ```
 
@@ -2367,7 +2450,7 @@ from vex import Result
 
 variable boxes_needed: Float = 4.2
 
-// Result.Ok(5)
+// Result.Ok(value = 5)
 variable boxes: Result<Integer, OverflowError> = boxes_needed.ceil()
 ```
 
@@ -2410,7 +2493,7 @@ from vex import Rounding
 
 variable ratio: Float = 2.675
 
-// Result.Ok(2.68)
+// Result.Ok(value = 2.68)
 variable rounded: Result<Decimal, OverflowError> = ratio.to_decimal(scale = 2, rounding = Rounding.HalfUp)
 ```
 
@@ -2477,7 +2560,7 @@ variable price: Decimal = Decimal(value = 0.1)
 
 // 0.30
 variable total: Decimal = match price.add(value = Decimal(value = 0.20)) {
-  Result.Ok(sum) -> sum
+  Result.Ok(sum: Decimal) -> sum
   Result.Error -> price
 }
 ```
@@ -2500,7 +2583,7 @@ from vex import Result
 
 variable balance: Decimal = Decimal(value = 100.00)
 
-// Result.Ok(75.50)
+// Result.Ok(value = 75.50)
 variable after_payment: Result<Decimal, OverflowError> = balance.subtract(value = Decimal(value = 24.50))
 ```
 
@@ -2522,7 +2605,7 @@ from vex import Result
 
 variable price: Decimal = Decimal(value = 19.90)
 
-// Result.Ok(23.880)
+// Result.Ok(value = 23.880)
 variable with_tax: Result<Decimal, OverflowError> = price.multiply(value = Decimal(value = 1.2))
 ```
 
@@ -2545,7 +2628,7 @@ from vex import Rounding
 
 variable bill: Decimal = Decimal(value = 100.00)
 
-// Result.Ok(33.33)
+// Result.Ok(value = 33.33)
 variable share: Result<Decimal, DivisionError> = bill.divide(value = Decimal(value = 3), scale = 2, rounding = Rounding.HalfEven)
 ```
 
@@ -2568,7 +2651,7 @@ from vex import Rounding
 
 variable with_tax: Decimal = Decimal(value = 23.885)
 
-// Result.Ok(23.88)
+// Result.Ok(value = 23.88)
 variable charged: Result<Decimal, OverflowError> = with_tax.round(scale = 2, rounding = Rounding.HalfEven)
 ```
 
@@ -2903,7 +2986,7 @@ from vex import String
 
 variable typed: String = "42"
 
-// Result.Ok(42)
+// Result.Ok(value = 42)
 variable age: Result<Integer, ConversionError> = typed.to_integer()
 ```
 
@@ -2926,7 +3009,7 @@ from vex import String
 
 variable typed: String = "19.99"
 
-// Result.Ok(19.99)
+// Result.Ok(value = 19.99)
 variable price: Result<Float, ConversionError> = typed.to_float()
 ```
 
@@ -2949,7 +3032,7 @@ from vex import String
 
 variable typed: String = "19.90"
 
-// Result.Ok(19.90)
+// Result.Ok(value = 19.90)
 variable price: Result<Decimal, ConversionError> = typed.to_decimal()
 ```
 
@@ -3014,7 +3097,7 @@ from vex import ConversionError
 from vex import Result
 from vex import Symbol
 
-// Result.Ok(🇫🇷)
+// Result.Ok(value = 🇫🇷)
 variable flag: Result<Symbol, ConversionError> = Symbol.from_codes(codes = [127467, 127479])
 ```
 
@@ -3167,7 +3250,7 @@ from vex import String
 
 variable podium: List<String> = ["Ada", "Grace", "Alan"]
 
-// Maybe.Some("Grace")
+// Maybe.Some(value = "Grace")
 variable second: Maybe<String> = podium.get(index = 1)
 ```
 
@@ -3189,7 +3272,7 @@ from vex import String
 
 variable queue: List<String> = ["Ada", "Grace"]
 
-// Maybe.Some("Ada")
+// Maybe.Some(value = "Ada")
 variable next: Maybe<String> = queue.first()
 ```
 
@@ -3211,7 +3294,7 @@ from vex import String
 
 variable queue: List<String> = ["Ada", "Grace"]
 
-// Maybe.Some("Grace")
+// Maybe.Some(value = "Grace")
 variable latest: Maybe<String> = queue.last()
 ```
 
@@ -3234,7 +3317,7 @@ from vex import Maybe
 
 variable scores: List<Integer> = [8, 14, 19]
 
-// Maybe.Some(14)
+// Maybe.Some(value = 14)
 variable first_pass: Maybe<Integer> = scores.find(with = function (score: Integer): Boolean {
   return score.is_greater_than(value = 10)
 })
@@ -3331,7 +3414,7 @@ variable words: List<String> = ["a", "cup", "of", "tea"]
 // 9
 variable letters: Integer = words.aggregate(start = 0, with = function (word: String, total: Integer): Integer {
   return match total.add(value = word.length()) {
-    Result.Ok(sum) -> sum
+    Result.Ok(sum: Integer) -> sum
     Result.Error -> total
   }
 })
@@ -3360,7 +3443,7 @@ from vex import Result
 
 variable prices: List<Float> = [2.5, 4.75]
 
-// Result.Ok(7.25)
+// Result.Ok(value = 7.25)
 variable total: Result<Float, OverflowError> = prices.sum()
 ```
 
@@ -3429,7 +3512,7 @@ variable names: List<String> = ["Ada", "Grace", "Ada"]
 variable lengths: Map<String, Integer> = match names.unique().map(with = function (name: String): Entry<String, Integer> {
   return Entry(key = name, value = name.length())
 }).to_map() {
-  Result.Ok(map) -> map
+  Result.Ok(map: Map<String, Integer>) -> map
   Result.Error -> [:]
 }
 ```
@@ -3452,7 +3535,7 @@ from vex import String
 
 // "new" and "sale"
 variable tags: Set<String> = match ["new", "sale", "new"].unique().to_set() {
-  Result.Ok(set) -> set
+  Result.Ok(set: Set<String>) -> set
   Result.Error -> Set<String>.empty()
 }
 ```
@@ -3589,7 +3672,7 @@ variable prices: Map<String, Decimal> = [
   "pear": Decimal(value = 2.10),
 ]
 
-// Maybe.Some(Decimal(value = 1.20))
+// Maybe.Some(value = Decimal(value = 1.20))
 variable apple: Maybe<Decimal> = prices.get(key = "apple")
 
 // Maybe.None
@@ -3803,7 +3886,7 @@ variable labels: Set<String> = Set<String>.empty().with(value = "new")
 
 // "new" and "sale": unique() drops the second "new", so to_set() cannot fail here
 variable tags: Set<String> = match ["new", "sale", "new"].unique().to_set() {
-  Result.Ok(set) -> set
+  Result.Ok(set: Set<String>) -> set
   Result.Error -> Set<String>.empty()
 }
 ```
@@ -4085,7 +4168,7 @@ from vex import List
 from vex import Result
 from vex import String
 
-type NoGuestError implement Error {}
+type NoGuestError implements Error {}
 
 function (error: NoGuestError) message(): String {
   return "Nobody is invited."
@@ -4093,7 +4176,7 @@ function (error: NoGuestError) message(): String {
 
 variable guests: List<String> = []
 
-// Result.Error(NoGuestError())
+// Result.Error(value = NoGuestError())
 variable host: Result<String, NoGuestError> = guests.first().or_error(error = NoGuestError())
 ```
 
@@ -4138,7 +4221,7 @@ from vex import Random
 from vex import Result
 
 variable dice: Integer = match Random.integer(minimum = 1, maximum = 6) {
-  Result.Ok(face) -> face
+  Result.Ok(face: Integer) -> face
   Result.Error -> 1
 }
 ```
@@ -4230,7 +4313,7 @@ from vex import Maybe
 from vex import Random
 from vex import String
 
-// Maybe.Some("Ada"), Maybe.Some("Grace") or Maybe.Some("Linus")
+// Maybe.Some(value = "Ada"), Maybe.Some(value = "Grace") or Maybe.Some(value = "Linus")
 variable winner: Maybe<String> = Random.pick(list = ["Ada", "Grace", "Linus"])
 ```
 
@@ -4276,16 +4359,17 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - Values written in the code are checked while compiling.
 - **0.2**
   - **Capability analysis.** Side effects stay built-ins called directly, like `Output.log(message =)`, and the compiler follows every call, through files, functions given as values and contracts, to find what each function uses: logging, console input, reading or writing files, HTTP, TCP, SMTP. `vexc --capabilities` lists them, with where they are used, so a dependency that opens a connection cannot go unnoticed. A test can replace a built-in with a fake, like `fakes = [File.fake(path = "invoices/42.txt", content = "42;120.50")]`, and check what was logged with `Assert.logged(messages =)`.
-  - **Enumerables**: `enumerable InvoiceStatus { ... }` declares its own variants, and `union` only joins existing types, like `union NumberError { ConversionError | OverflowError }`. Code written for 0.1 replaces `union` with `enumerable` where it declares variants.
+  - **Enumerables and unions**: `enumerable InvoiceStatus { ... }` declares its own variants, which are only names, and `union` joins existing types, one per line: errors, or your own types, like a `Color` union of `Rgb` and `Rgba`. A union is matched by its types, and inside an arm the variable matched has the arm's type. A union of types can keep a contract that each of its types keeps. Code written for 0.1 replaces `union` with `enumerable` where it declares variants, and writes union members one per line instead of with `|`.
+  - **Explicit syntax**: `implements` instead of `implement`, `Result.Ok(value = ...)` like every other argument, the type of each value a match names, like `Result.Ok(total: Integer) ->`, and several possibilities sharing an arm, one per line.
   - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`.
   - **Functions in fields**: `on_click: function (clicks: Integer): Result<String, ConversionError>`, called as `save.on_click(clicks = 2)`.
   - **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
   - **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left. Comments that look like todos do not compile.
-  - **`Map<K, V>`**: values found by a key, like `["apple": 1.20]`. Keys are Integer, String, Symbol, Boolean, Decimal, or an enumerable whose variants hold no values.
+  - **`Map<K, V>`**: values found by a key, like `["apple": 1.20]`. Keys are Integer, String, Symbol, Boolean, Decimal, or an enumerable.
   - **`Set<T>`**: values without duplicates, like `Set<String>.empty().with(value = "new")`, with `union`, `intersection` and `difference`.
   - **No hidden rule for repeats**: `list.unique()` drops them on purpose; `to_set()` and `to_map()` give a Result that fails on a repeat (`DuplicateValueError`, `DuplicateKeyError`), and the compiler refuses a key given twice in `["apple": 1.20]`.
   - **Function parameters**: `retry(action: function (attempt: Integer): Result<...>)`, on the functions of a type and in contracts.
-  - **Your own generic types**, like `type Page<T> { items: List<T> }` and `enumerable Tree<T> { ... }`, with their functions, functions with their own type parameters, like `map<U>(...)`, and type parameters worked out by the compiler from the arguments or from where the value goes.
+  - **Your own generic types**, like `type Page<T> { items: List<T> }`, with their functions, functions with their own type parameters, like `map<U>(...)`, and type parameters worked out by the compiler from the arguments or from where the value goes.
   - **`Random`**: secure random values by default, from the system's source: `Random.integer(minimum =, maximum =)`, `Random.decimal(minimum =, maximum =, scale =)`, `Random.boolean()`, `Random.pick(list =)`, `Random.shuffle(list =)`. A range with no value is an `EmptyRangeError`, never swapped or rounded.
 - **0.3**
   - **Files, network and console input**, as built-ins the capability analysis finds and tests can fake: `File.read(path =)`, `File.write(path =, content =)`, `Http.get(url =)`, `Http.post(url =, body =)`, `Tcp.connect(host =, port =)`, `Smtp.send(server =, message =)`, `Input.read_line()`.

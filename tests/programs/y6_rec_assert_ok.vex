@@ -21,7 +21,7 @@ return await Test.run(tests = [
     return Result.Ok
   }),
   Test(name = "moved point", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = Point { x = 1.0, y = 2.0, label = Maybe.Some("a"), tags = ["t"] }, expected = Point { x = 1.5, y = 2.0, label = Maybe.Some("a"), tags = ["t"] })
+    try Assert.equal(actual = Point { x = 1.0, y = 2.0, label = Maybe.Some(value = "a"), tags = ["t"] }, expected = Point { x = 1.5, y = 2.0, label = Maybe.Some(value = "a"), tags = ["t"] })
     return Result.Ok
   })
 ])

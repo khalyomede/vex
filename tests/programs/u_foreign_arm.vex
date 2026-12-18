@@ -14,7 +14,7 @@ async function (program: Program) f(): Result<Nothing, OutputError> {
 }
 return match await program.f() {
   Result.Ok -> 0
-  Result.Error(error) -> match error {
+  Result.Error(error: OutputError) -> match error {
     OutputError -> 1
     OverflowError -> 2
   }

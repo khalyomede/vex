@@ -11,7 +11,7 @@ contract Logger {
   async log(message: String): Result<Nothing, Error>
 }
 
-type ConsoleLogger implement Logger {
+type ConsoleLogger implements Logger {
   prefix: String
 }
 

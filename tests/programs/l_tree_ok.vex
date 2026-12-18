@@ -15,7 +15,7 @@ type Node {
 function (program: Program) count(node: Node): Integer {
   return node.children.aggregate(start = 1, with = function (child: Node, total: Integer): Integer {
     return match total.add(value = program.count(node = child)) {
-      Result.Ok(v) -> v
+      Result.Ok(v: Integer) -> v
       Result.Error -> 0
     }
   })

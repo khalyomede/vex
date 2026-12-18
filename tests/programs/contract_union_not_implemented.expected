@@ -1,4 +1,4 @@
 contract_union_not_implemented.vex:20:48
 Expected Describable, but this is Color, which does not implement it.
-To promise it, write: enumerable Color implement Describable { ... }
+To promise it, write: enumerable Color implements Describable { ... }
 (does not compile)

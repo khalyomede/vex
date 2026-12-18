@@ -1,3 +1,3 @@
-t_other_iface.vex:3:22
+t_other_iface.vex:3:23
 There is no contract named Printable. Declare it: contract Printable { ... }
 (does not compile)

@@ -10,7 +10,7 @@ contract Describable {
   describe(): String
 }
 
-type LateError implement Error, Describable {
+type LateError implements Error, Describable {
   minutes: Integer
 }
 
@@ -22,7 +22,7 @@ function (error: LateError) describe(): String {
   return "a late delivery"
 }
 
-type Parcel implement Describable {
+type Parcel implements Describable {
   weight: Integer
 }
 
@@ -39,7 +39,7 @@ function (label: Label) text(): String {
 }
 
 function (label: Label) deliver(): Result<Integer, LateError> {
-  return Result.Error(LateError(minutes = 5))
+  return Result.Error(value = LateError(minutes = 5))
 }
 
 variable late: Label = Label(thing = LateError(minutes = 3))
@@ -51,7 +51,7 @@ return match await Output.log(message = "${late_text}, ${parcel_text}") {
   Result.Error -> 1
   Result.Ok -> match parcel.deliver() {
     Result.Ok -> 2
-    Result.Error(error) -> match await Output.log(message = error.message()) {
+    Result.Error(error: LateError) -> match await Output.log(message = error.message()) {
       Result.Error -> 3
       Result.Ok -> 0
     }

@@ -3,7 +3,7 @@ from vex import Boolean
 from vex import String
 from vex import Error
 
-type LateError implement Error {
+type LateError implements Error {
 }
 function (error: LateError) message(): String {
   return "Late."

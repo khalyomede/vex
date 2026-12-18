@@ -12,11 +12,11 @@ type Program {}
 variable program: Program = Program()
 function (program: Program) divide(a: Integer, b: Integer): Result<Integer, Error> {
   variable q: Integer = try a.divide(value = b)
-  return Result.Ok(q)
+  return Result.Ok(value = q)
 }
 return match program.divide(a = 1, b = 0) {
   Result.Ok -> 1
-  Result.Error(error) -> match error {
+  Result.Error(error: Error) -> match error {
     DivisionByZeroError -> match error.message().equals(value = "A number was divided by zero.") {
       Boolean.True -> 0
       Boolean.False -> 2

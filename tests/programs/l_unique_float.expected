@@ -1,3 +1,3 @@
 l_unique_float.vex:6:32
-The values unique() compares are Integer, String, Symbol, Boolean, Decimal or an enumerable whose variants hold no values, not Float.
+The values unique() compares are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Float.
 (does not compile)

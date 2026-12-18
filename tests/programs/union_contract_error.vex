@@ -1,0 +1,13 @@
+platform console
+from vex import Error
+
+type Circle {}
+
+type Square {}
+
+union Shape implements Error {
+  Circle
+  Square
+}
+
+return 0

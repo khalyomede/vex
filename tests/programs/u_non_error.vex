@@ -1,5 +1,8 @@
 platform console
 from vex import Integer
 from vex import OutputError
-union AppError { OutputError | Integer }
+union AppError {
+  OutputError
+  Integer
+}
 return 0

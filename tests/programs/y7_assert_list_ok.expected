@@ -2,6 +2,6 @@
 ✓ first
 ✓ nested
 ✗ wrong list: Expected [1, 2], but got [1, 2, 3].
-✗ none: Expected Maybe.Some(3), but got Maybe.None.
+✗ none: Expected Maybe.Some(value = 3), but got Maybe.None.
 3 passed, 2 failed
 exit 1

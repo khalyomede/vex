@@ -11,7 +11,7 @@ type Button {
 }
 
 variable click: function (clicks: Integer): Result<String, ConversionError> = function (clicks: Integer): Result<String, ConversionError> {
-  return Result.Ok("clicked")
+  return Result.Ok(value = "clicked")
 }
 
 return 0

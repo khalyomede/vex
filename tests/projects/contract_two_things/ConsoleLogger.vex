@@ -8,7 +8,7 @@ from vex import String
 
 from app import Logger
 
-type ConsoleLogger implement Logger {
+type ConsoleLogger implements Logger {
   prefix: String
 }
 

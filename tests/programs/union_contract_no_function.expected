@@ -1,0 +1,4 @@
+union_contract_no_function.vex:26:25
+Shape is a union, so its functions are those of its contracts: describe().
+For another one, match it on its types first.
+(does not compile)

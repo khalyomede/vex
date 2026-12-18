@@ -4,7 +4,8 @@ from vex import Integer
 from vex import DiskFullError
 from vex import OverflowError
 union AppError {
-  DiskFullError | OverflowError
+  DiskFullError
+  OverflowError
 }
 function (error: AppError) code(): Integer {
   return 1

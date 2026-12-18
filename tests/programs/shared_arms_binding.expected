@@ -1,0 +1,3 @@
+shared_arms_binding.vex:5:13
+This pattern binds "number", so it has an arm of its own. Patterns sharing an arm bind nothing.
+(does not compile)

@@ -6,7 +6,7 @@ from vex import Integer
 from vex import Result
 from vex import String
 
-type TooSmallError implement Error {}
+type TooSmallError implements Error {}
 
 function (error: TooSmallError) message(): String {
   variable minimum: Integer = Box.minimum()
@@ -23,8 +23,8 @@ function Box.minimum(): Integer {
 
 function Box.new(width: Integer): Result<Box, TooSmallError> {
   return match width.is_less_than(value = Box.minimum()) {
-    Boolean.True -> Result.Error(TooSmallError())
-    Boolean.False -> Result.Ok(Box { width = width })
+    Boolean.True -> Result.Error(value = TooSmallError())
+    Boolean.False -> Result.Ok(value = Box { width = width })
   }
 }
 

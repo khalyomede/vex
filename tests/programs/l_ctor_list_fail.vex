@@ -9,7 +9,7 @@ from vex import List
 type Polygon {
   corners: List<Float>
 }
-type TooFewCornersError implement Error {
+type TooFewCornersError implements Error {
   count: Integer
 }
 function (error: TooFewCornersError) message(): String {
@@ -18,8 +18,8 @@ function (error: TooFewCornersError) message(): String {
 function Polygon.new(corners: List<Float>): Result<Polygon, TooFewCornersError> {
   variable count: Integer = corners.length()
   return match count.is_less_than(value = 3) {
-    Boolean.True -> Result.Error(TooFewCornersError { count = count })
-    Boolean.False -> Result.Ok(Polygon { corners = corners })
+    Boolean.True -> Result.Error(value = TooFewCornersError { count = count })
+    Boolean.False -> Result.Ok(value = Polygon { corners = corners })
   }
 }
 variable ok: Polygon = Polygon(corners = [0.0, 1.0, 2.0])

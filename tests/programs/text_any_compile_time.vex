@@ -17,7 +17,7 @@ function (unit: Unit) to_string(): String {
   }
 }
 
-type NotMetricError implement Error {
+type NotMetricError implements Error {
   unit: Unit
   strict: Boolean
 }
@@ -34,8 +34,8 @@ type Length {
 
 function Length.new(unit: Unit): Result<Length, NotMetricError> {
   return match unit.equals(value = Unit.Meter) {
-    Boolean.True -> Result.Ok(Length { unit = unit })
-    Boolean.False -> Result.Error(NotMetricError(unit = unit, strict = Boolean.True))
+    Boolean.True -> Result.Ok(value = Length { unit = unit })
+    Boolean.False -> Result.Error(value = NotMetricError(unit = unit, strict = Boolean.True))
   }
 }
 

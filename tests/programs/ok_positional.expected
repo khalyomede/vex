@@ -1,0 +1,3 @@
+ok_positional.vex:5:60
+The value of Result.Ok is named, like every argument. Write: Result.Ok(value = ...)
+(does not compile)

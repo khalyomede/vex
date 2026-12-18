@@ -7,7 +7,7 @@ from vex import String
 
 from app import Logger
 
-type SilentLogger implement Logger {}
+type SilentLogger implements Logger {}
 
 async function (logger: SilentLogger) log(message: String): Result<Nothing, OutputError> {
   return Result.Ok

@@ -1,3 +1,0 @@
-gen_leaf_unknown.vex:8:23
-The compiler cannot tell what Tree holds here. Write it, like Tree<Integer>.Leaf, or give the value its type where it goes.
-(does not compile)

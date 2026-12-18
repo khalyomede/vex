@@ -1,0 +1,7 @@
+platform console
+from vex import String
+enumerable DatabaseDriver {
+  MySql(host: String)
+  Sqlite
+}
+return 0

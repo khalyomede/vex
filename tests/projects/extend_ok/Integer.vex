@@ -5,7 +5,7 @@ from vex import Result
 
 function (number: Integer) is_even(): Boolean {
   return match number.remainder(value = 2) {
-    Result.Ok(rest) -> rest.equals(value = 0)
+    Result.Ok(rest: Integer) -> rest.equals(value = 0)
     Result.Error -> Boolean.False
   }
 }

@@ -6,17 +6,18 @@ from vex import OverflowError
 from vex import Result
 from vex import Rounding
 from vex import String
+from vex import ConversionError
 
 function (text: String) read(): String {
   return match text.to_decimal() {
-    Result.Ok(value) -> {
+    Result.Ok(value: Decimal) -> {
       variable taxed: String = match value.with_tax() {
-        Result.Ok(total) -> total.to_string()
-        Result.Error(error) -> error.message()
+        Result.Ok(total: Decimal) -> total.to_string()
+        Result.Error(error: OverflowError) -> error.message()
       }
       yield "${text} reads ${value}, with tax ${taxed}"
     }
-    Result.Error(error) -> {
+    Result.Error(error: ConversionError) -> {
       variable message: String = error.message()
       yield "${text}: ${message}"
     }

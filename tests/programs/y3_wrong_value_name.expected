@@ -1,3 +1,0 @@
-y3_wrong_value_name.vex:8:34
-"Shape.Circle" has no argument named "diameter". Its arguments are: radius.
-(does not compile)

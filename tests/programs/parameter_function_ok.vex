@@ -19,7 +19,7 @@ contract Runner {
   run(task: function (step: Integer): String): String
 }
 
-type Twice implement Runner {}
+type Twice implements Runner {}
 
 function (runner: Twice) run(task: function (step: Integer): String): String {
   variable first: String = task(step = 1)
@@ -29,13 +29,13 @@ function (runner: Twice) run(task: function (step: Integer): String): String {
 
 function (attempts: Integer) retry(action: function (attempt: Integer): Result<String, ConversionError>): Result<String, ConversionError> {
   return match action(attempt = attempts) {
-    Result.Ok(text) -> Result.Ok(text)
-    Result.Error(error) -> match attempts.is_greater_than(value = 1) {
+    Result.Ok(text: String) -> Result.Ok(value = text)
+    Result.Error(error: ConversionError) -> match attempts.is_greater_than(value = 1) {
       Boolean.True -> match attempts.subtract(value = 1) {
-        Result.Ok(fewer) -> fewer.retry(action = action)
-        Result.Error -> Result.Error(error)
+        Result.Ok(fewer: Integer) -> fewer.retry(action = action)
+        Result.Error -> Result.Error(value = error)
       }
-      Boolean.False -> Result.Error(error)
+      Boolean.False -> Result.Error(value = error)
     }
   }
 }
@@ -63,20 +63,20 @@ variable limit: Integer = 2
 variable retried: String = match 3.retry(action = function (attempt: Integer): Result<String, ConversionError> {
   return match attempt.is_greater_than(value = limit) {
     Boolean.True -> match "x".to_integer() {
-      Result.Ok(code) -> Result.Ok("${code}")
-      Result.Error(error) -> Result.Error(error)
+      Result.Ok(code: Integer) -> Result.Ok(value = "${code}")
+      Result.Error(error: ConversionError) -> Result.Error(value = error)
     }
-    Boolean.False -> Result.Ok("succeeded at ${attempt}")
+    Boolean.False -> Result.Ok(value = "succeeded at ${attempt}")
   }
 }) {
-  Result.Ok(text) -> text
+  Result.Ok(text: String) -> text
   Result.Error -> "gave up"
 }
 variable save: Button = Button.make(label = "Save", action = function (clicks: Integer): Result<String, ConversionError> {
-  return Result.Ok("saved ${clicks}")
+  return Result.Ok(value = "saved ${clicks}")
 })
 variable saved: String = match save.on_click(clicks = 4) {
-  Result.Ok(text) -> text
+  Result.Ok(text: String) -> text
   Result.Error -> "failed"
 }
 variable runner: Runner = Twice()

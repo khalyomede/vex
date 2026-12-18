@@ -1,0 +1,3 @@
+shared_arms_same_line.vex:4:16
+Expected '->' but found the name 'Boolean'.
+(does not compile)

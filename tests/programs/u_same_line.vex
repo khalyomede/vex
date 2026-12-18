@@ -1,0 +1,7 @@
+platform console
+from vex import OutputError
+from vex import OverflowError
+union AppError { OutputError
+  OverflowError
+}
+return 0

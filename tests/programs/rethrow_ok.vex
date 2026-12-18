@@ -8,8 +8,8 @@ type Program {}
 variable program: Program = Program()
 function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
   return match n.add(value = 1) {
-    Result.Ok(m) -> Result.Ok(m)
-    Result.Error(error) -> Result.Error(error)
+    Result.Ok(m: Integer) -> Result.Ok(value = m)
+    Result.Error(error: OverflowError) -> Result.Error(value = error)
   }
 }
 return match program.f(n = 9223372036854775807) {

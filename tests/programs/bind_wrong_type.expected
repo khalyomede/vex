@@ -1,0 +1,3 @@
+bind_wrong_type.vex:6:21
+"number" is Integer here, not String. Write: Result.Ok(number: Integer) ->
+(does not compile)

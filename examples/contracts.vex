@@ -15,7 +15,7 @@ contract Shape {
   area(): Result<Integer, OverflowError>
 }
 
-type Square implement Shape {
+type Square implements Shape {
   side: Integer
 }
 
@@ -27,7 +27,7 @@ function (square: Square) area(): Result<Integer, OverflowError> {
   return square.side.multiply(value = square.side)
 }
 
-type Rectangle implement Shape {
+type Rectangle implements Shape {
   width: Integer
   height: Integer
 }
@@ -40,7 +40,10 @@ function (rectangle: Rectangle) area(): Result<Integer, OverflowError> {
   return rectangle.width.multiply(value = rectangle.height)
 }
 
-union PrintError { OutputError | OverflowError }
+union PrintError {
+  OutputError
+  OverflowError
+}
 
 type Printer {
   prefix: String

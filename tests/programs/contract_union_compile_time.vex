@@ -9,7 +9,7 @@ contract Labeled {
   label(): String
 }
 
-enumerable Size implement Labeled {
+enumerable Size implements Labeled {
   Small
   Unknown
 }
@@ -21,7 +21,7 @@ function (size: Size) label(): String {
   }
 }
 
-type EmptyLabelError implement Error {}
+type EmptyLabelError implements Error {}
 
 function (error: EmptyLabelError) message(): String {
   return "A tag needs a label."
@@ -33,8 +33,8 @@ type Tag {
 
 function Tag.new(item: Labeled): Result<Tag, EmptyLabelError> {
   return match item.label().equals(value = "") {
-    Boolean.True -> Result.Error(EmptyLabelError())
-    Boolean.False -> Result.Ok(Tag { item = item })
+    Boolean.True -> Result.Error(value = EmptyLabelError())
+    Boolean.False -> Result.Ok(value = Tag { item = item })
   }
 }
 

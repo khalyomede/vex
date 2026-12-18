@@ -1,4 +1,4 @@
-contract_missing_function.vex:10:23
+contract_missing_function.vex:10:24
 Square implements Shape, so it needs the function "name":
 function (square: Square) name(): String { ... }
 (does not compile)

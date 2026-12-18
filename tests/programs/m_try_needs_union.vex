@@ -8,6 +8,6 @@ type Program {}
 variable program: Program = Program()
 function (program: Program) half(n: Integer): Result<Integer, OverflowError> {
   variable h: Integer = try n.divide(value = 2)
-  return Result.Ok(h)
+  return Result.Ok(value = h)
 }
 return 0

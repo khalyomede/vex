@@ -12,15 +12,15 @@ type Size {
 type Frame {
   size: Size
 }
-type EmptyFrameError implement Error {
+type EmptyFrameError implements Error {
 }
 function (error: EmptyFrameError) message(): String {
   return "A frame cannot be empty."
 }
 function Frame.new(size: Size): Result<Frame, EmptyFrameError> {
   return match size.equals(value = Size(width = 0, height = 0)) {
-    Boolean.True -> Result.Error(EmptyFrameError { })
-    Boolean.False -> Result.Ok(Frame { size = size })
+    Boolean.True -> Result.Error(value = EmptyFrameError { })
+    Boolean.False -> Result.Ok(value = Frame { size = size })
   }
 }
 variable good: Frame = Frame(size = Size(width = 1, height = 2))

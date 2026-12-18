@@ -18,23 +18,23 @@ function (program: Program) compute(a: Integer, b: Integer): Result<Integer, Div
   variable difference: Integer = try a.subtract(value = b)
   variable product: Integer = try difference.multiply(value = 3)
   variable quotient: Integer = try product.divide(value = b)
-  return Result.Ok(quotient)
+  return Result.Ok(value = quotient)
 }
 async function (program: Program) run(): Result<Nothing, OutputError> {
   try await program.show(label = "-7 / 2", value = match -7.divide(value = 2) {
-    Result.Ok(q) -> q
+    Result.Ok(q: Integer) -> q
     Result.Error -> 0
   })
   try await program.show(label = "-7 % 2", value = match -7.remainder(value = 2) {
-    Result.Ok(q) -> q
+    Result.Ok(q: Integer) -> q
     Result.Error -> 0
   })
   try await program.show(label = "(10 - 4) times 3 divided by 4", value = match program.compute(a = 10, b = 4) {
-    Result.Ok(q) -> q
+    Result.Ok(q: Integer) -> q
     Result.Error -> 0
   })
   try await program.show(label = "min % -1", value = match -9223372036854775808.remainder(value = -1) {
-    Result.Ok(q) -> q
+    Result.Ok(q: Integer) -> q
     Result.Error -> 1
   })
   return Result.Ok

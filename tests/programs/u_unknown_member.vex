@@ -1,4 +1,7 @@
 platform console
 from vex import OutputError
-union AppError { OutputError | NetworkError }
+union AppError {
+  OutputError
+  NetworkError
+}
 return 0

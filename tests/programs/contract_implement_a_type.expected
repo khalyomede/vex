@@ -1,4 +1,4 @@
-contract_implement_a_type.vex:14:23
+contract_implement_a_type.vex:14:24
 Square is a type, not a contract, so it cannot be implemented.
 A type implements contracts: Error, or one declared with contract Name { ... }
 (does not compile)

@@ -10,7 +10,7 @@ from vex import String
 
 function (number: Integer) is_even(): Boolean {
   return match number.remainder(value = 2) {
-    Result.Ok(rest) -> rest.equals(value = 0)
+    Result.Ok(rest: Integer) -> rest.equals(value = 0)
     Result.Error -> Boolean.False
   }
 }
@@ -30,7 +30,7 @@ function (flag: Boolean) yes_no(): String {
   }
 }
 
-type OddError implement Error {}
+type OddError implements Error {}
 
 function (error: OddError) message(): String {
   return "Pairs hold an even number."
@@ -42,8 +42,8 @@ type Pair {
 
 function Pair.new(count: Integer): Result<Pair, OddError> {
   return match count.is_even() {
-    Boolean.True -> Result.Ok(Pair { count = count })
-    Boolean.False -> Result.Error(OddError())
+    Boolean.True -> Result.Ok(value = Pair { count = count })
+    Boolean.False -> Result.Error(value = OddError())
   }
 }
 

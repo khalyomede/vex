@@ -8,7 +8,10 @@ from vex import Output
 type Program {}
 
 variable program: Program = Program()
-union AppError { DiskFullError | OverflowError }
+union AppError {
+  DiskFullError
+  OverflowError
+}
 async function (program: Program) f(): Result<Nothing, AppError> {
   try await Output.log(message = "x")
   return Result.Ok

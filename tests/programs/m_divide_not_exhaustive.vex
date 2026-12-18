@@ -1,9 +1,10 @@
 platform console
 from vex import DivisionByZeroError
 from vex import Result
+from vex import DivisionError
 return match 6.divide(value = 3) {
   Result.Ok -> 0
-  Result.Error(error) -> match error {
+  Result.Error(error: DivisionError) -> match error {
     DivisionByZeroError -> 1
   }
 }

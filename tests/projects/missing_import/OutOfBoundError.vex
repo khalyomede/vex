@@ -1,6 +1,6 @@
 module app
 
-type OutOfBoundError implement Error {
+type OutOfBoundError implements Error {
   value: Float
 }
 

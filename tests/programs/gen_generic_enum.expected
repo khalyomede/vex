@@ -1,0 +1,3 @@
+gen_generic_enum.vex:2:12
+An enumerable takes no type parameters: only a type can be generic, like type Page<T> { ... }.
+(does not compile)

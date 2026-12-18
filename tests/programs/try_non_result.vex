@@ -8,6 +8,6 @@ type Program {}
 variable program: Program = Program()
 function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
   variable m: Integer = try n
-  return Result.Ok(m)
+  return Result.Ok(value = m)
 }
 return 0

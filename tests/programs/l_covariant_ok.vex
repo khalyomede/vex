@@ -8,22 +8,25 @@ from vex import Error
 type Program {}
 
 variable program: Program = Program()
-type LateError implement Error {
+type LateError implements Error {
 }
 function (error: LateError) message(): String {
   return "late"
 }
-type LostError implement Error {
+type LostError implements Error {
 }
 function (error: LostError) message(): String {
   return "lost"
 }
-union DeliveryError { LateError | LostError }
+union DeliveryError {
+  LateError
+  LostError
+}
 function (program: Program) first_message(errors: List<DeliveryError>): String {
   return match errors.get(index = 1) {
-    Maybe.Some(error) -> match error {
-      LateError(late) -> late.message()
-      LostError(lost) -> lost.message()
+    Maybe.Some(error: DeliveryError) -> match error {
+      LateError(late: LateError) -> late.message()
+      LostError(lost: LostError) -> lost.message()
     }
     Maybe.None -> "none"
   }

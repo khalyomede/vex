@@ -1,9 +1,0 @@
-platform console
-from vex import Float
-
-enumerable Shape {
-  Dot
-  Circle(radius: Float)
-}
-variable s: Shape = Shape.Circle(radius = "big")
-return 0

@@ -6,7 +6,7 @@ contract Describable {
   describe(): String
 }
 
-enumerable Color implement Describable {
+enumerable Color implements Describable {
   Red
   Blue
 }

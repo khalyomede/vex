@@ -1,3 +1,0 @@
-map_key_enum_with_values.vex:11:21
-The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable whose variants hold no values, not Shape.
-(does not compile)

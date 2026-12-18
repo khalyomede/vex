@@ -44,8 +44,8 @@ return await Test.run(tests = [
     try Assert.false(value = Boolean.True.equals(value = Boolean.False))
     try Assert.true(value = [1, 2].equals(value = [1, 2]))
     try Assert.false(value = [1, 2].equals(value = [2, 1]))
-    try Assert.true(value = [1, 2].first().equals(value = Maybe.Some(1)))
-    try Assert.false(value = [1, 2].get(index = 9).equals(value = Maybe.Some(1)))
+    try Assert.true(value = [1, 2].first().equals(value = Maybe.Some(value = 1)))
+    try Assert.false(value = [1, 2].get(index = 9).equals(value = Maybe.Some(value = 1)))
     return Result.Ok
   })
 ])

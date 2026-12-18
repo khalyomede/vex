@@ -1,9 +1,10 @@
 platform console
 from vex import Result
 from vex import Output
+from vex import OutputError
 return match await Output.log(message = "x") {
   Result.Ok -> 0
-  Result.Error(error) -> match error {
+  Result.Error(error: OutputError) -> match error {
     Result.Ok -> 1
   }
 }

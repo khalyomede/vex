@@ -7,25 +7,45 @@ from vex import Maybe
 from vex import List
 from vex import String
 from vex import Float
-
 from vex import Error
-enumerable Shape {
-  Dot
-  Circle(radius: Float, label: String)
-  Group(name: String, shapes: List<Shape>, main: Maybe<Shape>)
+
+type Dot {}
+
+type Circle {
+  radius: Float
+  label: String
 }
+
+type Group {
+  name: String
+  shapes: List<Shape>
+  main: Maybe<Shape>
+}
+
+union Shape {
+  Dot
+  Circle
+  Group
+}
+
+variable dot: Shape = Dot()
 return await Test.run(tests = [
   Test(name = "same circle", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = Shape.Circle(radius = 1.0, label = "a"), expected = Shape.Circle(radius = 1.0, label = "a"))
+    variable left: Shape = Circle(radius = 1.0, label = "a")
+    variable right: Shape = Circle(radius = 1.0, label = "a")
+    try Assert.equal(actual = left, expected = right)
     return Result.Ok
   }),
   Test(name = "different group", run = function (): Result<Nothing, Error> {
-    variable inner: Shape = Shape.Circle(radius = 1.0, label = "a")
-    try Assert.equal(actual = Shape.Group(name = "g", shapes = [inner, Shape.Dot], main = Maybe.None), expected = Shape.Group(name = "g", shapes = [inner], main = Maybe.Some(inner)))
+    variable inner: Shape = Circle(radius = 1.0, label = "a")
+    variable left: Shape = Group(name = "g", shapes = [inner, dot], main = Maybe.None)
+    variable right: Shape = Group(name = "g", shapes = [inner], main = Maybe.Some(value = inner))
+    try Assert.equal(actual = left, expected = right)
     return Result.Ok
   }),
   Test(name = "dot", run = function (): Result<Nothing, Error> {
-    try Assert.equal(actual = Shape.Dot, expected = Shape.Circle(radius = 2.5, label = "b"))
+    variable circle: Shape = Circle(radius = 2.5, label = "b")
+    try Assert.equal(actual = dot, expected = circle)
     return Result.Ok
   })
 ])

@@ -1,5 +1,9 @@
 platform console
 
-enumerable Light { Red | Green }
+enumerable Light {
+  Red
+  |
+  Green
+}
 
 return 0

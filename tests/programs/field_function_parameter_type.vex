@@ -11,7 +11,7 @@ type Button {
 }
 
 variable save: Button = Button(label = "Save", on_click = function (clicks: String): Result<String, ConversionError> {
-  return Result.Ok("clicked")
+  return Result.Ok(value = "clicked")
 })
 
 return 0

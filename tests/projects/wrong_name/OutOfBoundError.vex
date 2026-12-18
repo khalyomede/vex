@@ -1,6 +1,6 @@
 module app
 
-type BoundError implement Error {
+type BoundError implements Error {
   value: Float
 }
 

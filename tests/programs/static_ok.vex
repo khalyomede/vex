@@ -10,7 +10,7 @@ from vex import OutputError
 from vex import Result
 from vex import String
 
-type NegativeTotalError implement Error {
+type NegativeTotalError implements Error {
   total: Integer
 }
 
@@ -18,7 +18,10 @@ function (error: NegativeTotalError) message(): String {
   return "A receipt cannot total ${error.total}."
 }
 
-union ReceiptError { ConversionError | NegativeTotalError }
+union ReceiptError {
+  ConversionError
+  NegativeTotalError
+}
 
 type Receipt {
   total: Integer
@@ -26,8 +29,8 @@ type Receipt {
 
 function Receipt.new(total: Integer): Result<Receipt, NegativeTotalError> {
   return match total.is_less_than(value = 0) {
-    Boolean.True -> Result.Error(NegativeTotalError(total = total))
-    Boolean.False -> Result.Ok(Receipt { total = total })
+    Boolean.True -> Result.Error(value = NegativeTotalError(total = total))
+    Boolean.False -> Result.Ok(value = Receipt { total = total })
   }
 }
 
@@ -69,11 +72,11 @@ variable empty: Receipt = Receipt.empty()
 
 return match Receipt.from_text(text = "42") {
   Result.Error -> 1
-  Result.Ok(receipt) -> match await Receipt.announce(receipt = receipt) {
+  Result.Ok(receipt: Receipt) -> match await Receipt.announce(receipt = receipt) {
     Result.Error -> 2
     Result.Ok -> match Receipt.from_text(text = "-3") {
       Result.Ok -> 3
-      Result.Error(error) -> match await Output.log(message = error.message()) {
+      Result.Error(error: ReceiptError) -> match await Output.log(message = error.message()) {
         Result.Error -> 4
         Result.Ok -> match await Output.log(message = Color.default().name()) {
           Result.Error -> 5

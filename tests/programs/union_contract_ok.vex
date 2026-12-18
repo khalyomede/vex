@@ -1,0 +1,80 @@
+platform console
+from vex import Float
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+contract Describable {
+  describe(): String
+  to_string(): String
+}
+
+type Circle implements Describable {
+  radius: Float
+}
+
+function (circle: Circle) describe(): String {
+  return "a circle of radius ${circle.radius}"
+}
+
+function (circle: Circle) to_string(): String {
+  return "Circle"
+}
+
+type Square implements Describable {
+  side: Float
+}
+
+function (square: Square) describe(): String {
+  return "a square of side ${square.side}"
+}
+
+function (square: Square) to_string(): String {
+  return "Square"
+}
+
+enumerable Blank implements Describable {
+  Empty
+  Unknown
+}
+
+function (blank: Blank) describe(): String {
+  return match blank {
+    Blank.Empty -> "nothing"
+    Blank.Unknown -> "something unknown"
+  }
+}
+
+function (blank: Blank) to_string(): String {
+  return "Blank"
+}
+
+union Shape implements Describable {
+  Circle
+  Square
+  Blank
+}
+
+type Printer {}
+
+function (printer: Printer) print(item: Describable): String {
+  variable description: String = item.describe()
+  return "describing ${item}: ${description}"
+}
+
+variable shapes: List<Shape> = [Circle(radius = 1.5), Square(side = 2.0), Blank.Empty]
+variable texts: List<String> = shapes.map(with = function (shape: Shape): String {
+  variable description: String = shape.describe()
+  return "${shape} is ${description}"
+})
+variable first: Shape = Square(side = 3.0)
+variable printed: String = Printer().print(item = first)
+variable check: String = Circle(radius = 1.0).describe()
+
+variable all: String = texts.join(separator = ", ")
+
+return match await Output.log(message = "${all}; ${printed}; ${check}") {
+  Result.Ok -> 0
+  Result.Error -> 1
+}

@@ -6,7 +6,7 @@ contract Named {
   name(): String
 }
 
-type Cat implement Named {}
+type Cat implements Named {}
 
 function (cat: Cat) name(): String {
   return "cat"

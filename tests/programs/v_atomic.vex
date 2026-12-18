@@ -7,12 +7,15 @@ from vex import OutputError
 type Program {}
 
 variable program: Program = Program()
-union PrintError { OutputError | OverflowError }
+union PrintError {
+  OutputError
+  OverflowError
+}
 function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
-  return Result.Ok(n)
+  return Result.Ok(value = n)
 }
 function (program: Program) g(n: Integer): Result<Integer, OutputError> {
   variable m: Integer = try program.f(n = n)
-  return Result.Ok(m)
+  return Result.Ok(value = m)
 }
 return 0

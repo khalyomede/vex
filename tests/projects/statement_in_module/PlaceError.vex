@@ -2,6 +2,9 @@ module app
 
 from app import OutOfBoundError
 
-union PlaceError { OutOfBoundError | OutputError }
+union PlaceError {
+  OutOfBoundError
+  OutputError
+}
 
 variable x: Integer = 1

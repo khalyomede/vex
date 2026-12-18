@@ -1,5 +1,5 @@
 ✓ same circle
-✗ different group: Expected Shape.Group(name = "g", shapes = [Shape.Circle(radius = 1.0, label = "a")], main = Maybe.Some(Shape.Circle(radius = 1.0, label = "a"))), but got Shape.Group(name = "g", shapes = [Shape.Circle(radius = 1.0, label = "a"), Shape.Dot], main = Maybe.None).
-✗ dot: Expected Shape.Circle(radius = 2.5, label = "b"), but got Shape.Dot.
+✗ different group: Expected Group { name = "g", shapes = [Circle { radius = 1.0, label = "a" }], main = Maybe.Some(value = Circle { radius = 1.0, label = "a" }) }, but got Group { name = "g", shapes = [Circle { radius = 1.0, label = "a" }, Dot {}], main = Maybe.None }.
+✗ dot: Expected Circle { radius = 2.5, label = "b" }, but got Dot {}.
 1 passed, 2 failed
 exit 1

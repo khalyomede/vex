@@ -3,7 +3,7 @@ from vex import String
 from vex import Float
 from vex import Error
 
-type OutOfBoundError implement Error {
+type OutOfBoundError implements Error {
   value: Float
 }
 

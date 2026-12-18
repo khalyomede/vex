@@ -10,11 +10,11 @@ type Program {}
 
 variable program: Program = Program()
 function (program: Program) f(): Result<Integer, Error> {
-  return Result.Ok(1)
+  return Result.Ok(value = 1)
 }
 return match program.f() {
   Result.Ok -> 1
-  Result.Error(error) -> match error {
+  Result.Error(error: Error) -> match error {
     Error -> 0
     OverflowError -> 2
   }

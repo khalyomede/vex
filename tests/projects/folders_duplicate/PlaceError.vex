@@ -2,4 +2,7 @@ module app
 
 from app.geography import OutOfBoundError
 
-union PlaceError { OutOfBoundError | OutputError }
+union PlaceError {
+  OutOfBoundError
+  OutputError
+}

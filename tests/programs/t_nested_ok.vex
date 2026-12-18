@@ -20,24 +20,24 @@ type Segment {
 }
 function (segment: Segment) length_x(): Integer {
   return match segment.to_point.x.add(value = segment.from_point.x) {
-    Result.Ok(sum) -> sum
+    Result.Ok(sum: Integer) -> sum
     Result.Error -> 0
   }
 }
-type EmptyError implement Error {
+type EmptyError implements Error {
 }
 function (error: EmptyError) message(): String {
   return "nothing here"
 }
 function (program: Program) fails(): Result<Integer, EmptyError> {
-  return Result.Error(EmptyError())
+  return Result.Error(value = EmptyError())
 }
 variable s: Segment = Segment(label = "diagonal", from_point = Point(x = 1, y = 2), to_point = Point(y = 4, x = 3))
 return match await Output.log(message = "${s.label}: ${s.from_point.x},${s.from_point.y} to ${s.to_point.x},${s.to_point.y}") {
   Result.Ok -> match s.length_x().equals(value = 4) {
     Boolean.True -> match program.fails() {
       Result.Ok -> 1
-      Result.Error(error) -> match await Output.log(message = error.message()) {
+      Result.Error(error: EmptyError) -> match await Output.log(message = error.message()) {
         Result.Ok -> 0
         Result.Error -> 1
       }

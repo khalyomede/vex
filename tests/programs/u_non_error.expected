@@ -1,3 +1,3 @@
-u_non_error.vex:4:32
-Only error types can be in a union for now, but Integer is not an error type.
+u_non_error.vex:6:3
+A union joins declared types, enumerables, errors or other unions, but Integer is none of them.
 (does not compile)

@@ -7,7 +7,7 @@ from vex import Float
 
 enumerable Color {
   Red
-  Custom(code: String)
+  Blue
 }
 type Point {
   x: Float
@@ -23,12 +23,12 @@ type Line {
 variable a: Point = Point { x = 1.0, y = 2.0 }
 variable b: Point = Point { y = 2.0, x = 1.0 }
 variable c: Point = Point { x = 1.0, y = 3.0 }
-variable l1: Line = Line { start = a, end = c, tags = ["x"], note = Maybe.Some("n"), color = Color.Custom(code = "#fff") }
-variable l2: Line = Line { start = b, end = c, tags = ["x"], note = Maybe.Some("n"), color = Color.Custom(code = "#fff") }
-variable l3: Line = Line { start = a, end = c, tags = ["x", "y"], note = Maybe.Some("n"), color = Color.Custom(code = "#fff") }
-variable l4: Line = Line { start = a, end = c, tags = ["x"], note = Maybe.None, color = Color.Custom(code = "#fff") }
-variable l5: Line = Line { start = a, end = c, tags = ["x"], note = Maybe.Some("n"), color = Color.Red }
-variable l6: Line = Line { start = a, end = a, tags = ["x"], note = Maybe.Some("n"), color = Color.Custom(code = "#fff") }
+variable l1: Line = Line { start = a, end = c, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Blue }
+variable l2: Line = Line { start = b, end = c, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Blue }
+variable l3: Line = Line { start = a, end = c, tags = ["x", "y"], note = Maybe.Some(value = "n"), color = Color.Blue }
+variable l4: Line = Line { start = a, end = c, tags = ["x"], note = Maybe.None, color = Color.Blue }
+variable l5: Line = Line { start = a, end = c, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Red }
+variable l6: Line = Line { start = a, end = a, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Blue }
 variable checks: List<Boolean> = [
   a.equals(value = b),
   a.equals(value = c).not(),

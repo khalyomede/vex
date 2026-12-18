@@ -13,7 +13,7 @@ type Temperature {
   degrees: Float
   unit: Unit
 }
-type TooColdError implement Error {
+type TooColdError implements Error {
 }
 function (error: TooColdError) message(): String {
   return "Below absolute zero."
@@ -24,8 +24,8 @@ function Temperature.new(degrees: Float, unit: Unit): Result<Temperature, TooCol
     Unit.Fahrenheit -> -459.67
   }
   return match degrees.is_less_than(value = limit) {
-    Boolean.True -> Result.Error(TooColdError { })
-    Boolean.False -> Result.Ok(Temperature { degrees = degrees, unit = unit })
+    Boolean.True -> Result.Error(value = TooColdError { })
+    Boolean.False -> Result.Ok(value = Temperature { degrees = degrees, unit = unit })
   }
 }
 variable body: Temperature = Temperature(degrees = 98.6, unit = Unit.Fahrenheit)

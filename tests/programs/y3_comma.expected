@@ -1,3 +1,7 @@
 y3_comma.vex:4:6
-Variants are written one per line, without ','.
+Variants are written one per line, without ',':
+enumerable Light {
+  First
+  Second
+}
 (does not compile)

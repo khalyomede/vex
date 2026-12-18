@@ -9,17 +9,17 @@ enumerable HttpScheme {
   Email
   Http
   Https
-  Other(value: String)
+  Ftp
 }
 function (scheme: HttpScheme) prefix(): String {
   return match scheme {
     HttpScheme.Email -> "mailto:"
     HttpScheme.Http -> "http://"
     HttpScheme.Https -> "https://"
-    HttpScheme.Other(other) -> "${other.value}://"
+    HttpScheme.Ftp -> "ftp://"
   }
 }
-variable schemes: List<HttpScheme> = [HttpScheme.Https, HttpScheme.Email, HttpScheme.Other(value = "ftp")]
+variable schemes: List<HttpScheme> = [HttpScheme.Https, HttpScheme.Email, HttpScheme.Ftp]
 variable line: String = schemes.map(with = function (s: HttpScheme): String {
   return s.prefix()
 }).join(separator = " ")

@@ -1,0 +1,7 @@
+u_same_line.vex:4:18
+Union members are written one per line:
+union AppError {
+  FirstType
+  SecondType
+}
+(does not compile)

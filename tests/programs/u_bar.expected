@@ -1,0 +1,7 @@
+u_bar.vex:5:15
+Union members are written one per line, without '|':
+union AppError {
+  FirstType
+  SecondType
+}
+(does not compile)

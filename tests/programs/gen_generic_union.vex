@@ -5,5 +5,7 @@ from vex import String
 from vex import Boolean
 from vex import Error
 
-union Oops<T> { Error }
+union Oops<T> {
+  Error
+}
 return 0

@@ -1,0 +1,6 @@
+platform console
+enumerable Option<T> {
+  Here
+  Missing
+}
+return 0

@@ -1,0 +1,3 @@
+ok_wrong_name.vex:5:60
+Result.Ok holds its value under the name "value", not "total". Write: Result.Ok(value = ...)
+(does not compile)

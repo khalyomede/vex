@@ -9,7 +9,7 @@ contract Shape {
 }
 
 
-type Square implement Shape {
+type Square implements Shape {
   side: Integer
 }
 

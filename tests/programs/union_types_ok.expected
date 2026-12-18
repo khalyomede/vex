@@ -1,0 +1,7 @@
+rgb(255, 255, 0) true
+rgba(0, 0, 255, 0.5) true
+named teal false
+white false
+named olive false
+equal true, different false
+exit 0

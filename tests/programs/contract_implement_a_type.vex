@@ -11,7 +11,7 @@ type Square {
   side: Integer
 }
 
-type Circle implement Square {
+type Circle implements Square {
   radius: Integer
 }
 

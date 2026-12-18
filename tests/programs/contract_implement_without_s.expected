@@ -1,0 +1,3 @@
+contract_implement_without_s.vex:10:13
+The keyword is "implements", with an s: type Name implements Contract { ... }
+(does not compile)

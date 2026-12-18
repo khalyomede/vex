@@ -10,7 +10,7 @@ contract Shape {
   area(): Integer
 }
 
-type Square implement Shape {
+type Square implements Shape {
   side: Integer
 }
 
@@ -18,7 +18,7 @@ function (square: Square) area(): Integer {
   return square.side
 }
 
-type EmptyFrameError implement Error {}
+type EmptyFrameError implements Error {}
 
 function (error: EmptyFrameError) message(): String {
   return "A frame cannot hold a shape without area."
@@ -30,8 +30,8 @@ type Frame {
 
 function Frame.new(shape: Shape): Result<Frame, EmptyFrameError> {
   return match shape.area().is_greater_than(value = 0) {
-    Boolean.True -> Result.Ok(Frame { shape = shape })
-    Boolean.False -> Result.Error(EmptyFrameError())
+    Boolean.True -> Result.Ok(value = Frame { shape = shape })
+    Boolean.False -> Result.Error(value = EmptyFrameError())
   }
 }
 

@@ -7,15 +7,15 @@ from vex import Error
 type Age {
   value: Integer
 }
-type NotAnAgeError implement Error {
+type NotAnAgeError implements Error {
 }
 function (error: NotAnAgeError) message(): String {
   return "An age is written with digits."
 }
 function Age.new(text: String): Result<Age, NotAnAgeError> {
   return match text.to_integer() {
-    Result.Ok(value) -> Result.Ok(Age { value = value })
-    Result.Error -> Result.Error(NotAnAgeError { })
+    Result.Ok(value: Integer) -> Result.Ok(value = Age { value = value })
+    Result.Error -> Result.Error(value = NotAnAgeError { })
   }
 }
 variable good: Age = Age(text = "42")

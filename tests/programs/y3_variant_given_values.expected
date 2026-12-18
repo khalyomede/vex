@@ -1,0 +1,4 @@
+y3_variant_given_values.vex:6:25
+Light.Red holds no value: the variants of an enumerable are only names. Write: Light.Red
+To give each case its own values, declare a type for each one and join them with a union.
+(does not compile)

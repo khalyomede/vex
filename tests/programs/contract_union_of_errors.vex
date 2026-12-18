@@ -8,6 +8,9 @@ contract Describable {
   describe(): String
 }
 
-union MathError implement Describable { ConversionError | OverflowError }
+union MathError implements Describable {
+  ConversionError
+  OverflowError
+}
 
 return 0

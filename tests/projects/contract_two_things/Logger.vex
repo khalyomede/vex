@@ -9,4 +9,4 @@ contract Logger {
   async log(message: String): Result<Nothing, OutputError>
 }
 
-type NoLogger implement Logger {}
+type NoLogger implements Logger {}

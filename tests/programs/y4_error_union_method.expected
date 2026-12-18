@@ -1,3 +1,3 @@
-y4_error_union_method.vex:9:18
-AppError is a union of errors, so it has no functions of its own. Functions can be added to declared types and enumerables.
+y4_error_union_method.vex:10:18
+AppError is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.
 (does not compile)
