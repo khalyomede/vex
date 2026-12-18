@@ -4470,24 +4470,24 @@ variable order: List<String> = Random.shuffle(list = ["Ada", "Grace", "Linus"])
 Where Vex is going, version by version. Nothing here is frozen: items can move as the design evolves.
 
 - **0.2**
-  - [ ] **Capability analysis**: Being able to secure a program's side effects (file read/write, HTTP inbound/outbound).
   - [x] **Enumerables and unions**
   - [x] **Contracts**: For example, a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`.
   - [x] **Functions in fields**
   - [x] **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
   - [x] **Multi-line texts**
-  - [x] **Embeded formatter in the compiler**: a program that is not formatted does not compile, and `vexc --format` rewrites it.
+  - [x] **Embedded formatter in the compiler**: a program that is not formatted does not compile, and `vexc --format` rewrites it.
   - [x] **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left.
   - [x] **Generic support for Maps**: `Map<K, V>`
   - [x] **Generic support for Set**: `Set<T>`
   - [x] **Generic support**: `<T>` syntax.
-  - [x] **Random**: secure random values by default, from the system's source.
+  - [x] **Random**: random values from the system's secure source in compiled programs. `vexc --run` and the playground use a weaker source for now.
 - **0.3**
   - [ ] **Files, network and console input**
   - [ ] **JSON**: `response.json<Book>()`.
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - [ ] **`Bytes`**: raw data, for files and HTTP bodies.
   - [ ] **`Random.bytes(length =)`**, with `Bytes`, and fakes for `Random` in tests, to fix the values.
+  - [ ] **Secure random everywhere**: `vexc --run` and the playground draw from the system's secure source too, like compiled programs.
 - **0.4**
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
@@ -4495,6 +4495,10 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
   - [ ] **A language server**, for every editor: errors as you type, the type of a value on hover, going to a definition, and completion.
   - [ ] **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
+  - [ ] **Capabilities**: securing a program's side effects, like reading and writing files, or HTTP requests in and out.
+    - the compiler finds what a program does, from the built-ins it uses;
+    - a program says what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`;
+    - both are checked against each other while compiling, and while running for paths and addresses the program builds.
   - [ ] **A garbage collector**, to free memory while a program runs.
   - [ ] **Parallelism**, safe since values never change.
 - **2.0**
@@ -4506,7 +4510,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - versions follow [semantic versioning](https://semver.org), always;
     - an app freezes the exact version of everything it uses, a package can accept a range of versions;
     - a `vex outdated` command lists the newer versions available.
-  - [ ] **Permissions**: a program saying what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`, checked against what the capability analysis finds, and while running for paths and addresses built by the program.
   - [ ] **Modules with one level only**: every file of a project starts with `module app`, with no folders like `app.geography`. Since a name is already declared once per project, folders only sort files, and type names become the only way to tell things apart.
 
 [Back to summary](#summary)
