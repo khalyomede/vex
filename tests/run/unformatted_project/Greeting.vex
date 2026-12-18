@@ -1,0 +1,5 @@
+module app
+from vex import String
+type Greeting {
+      text:String
+}

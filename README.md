@@ -157,6 +157,12 @@ ocamlopt src/vexc.ml -o vexc
 
 Move `vexc` to a folder of your `PATH`, like `/usr/local/bin`, to use it from anywhere. After pulling a newer Vex, build it again.
 
+To try your program at once, interpret it: it is checked like when compiling, then run right away, without a C compiler. Only its [layout](#formatting) is not checked yet, so you can try it before formatting it. The command is the same on macOS, Linux and Windows (in WSL):
+
+```bash
+vexc --run main.vex
+```
+
 Compile your program, then run it:
 
 ```bash
@@ -182,6 +188,12 @@ docker compose build --no-cache ocaml
 ```
 
 Build it again the same way after pulling a newer Vex: the image holds the compiler as it was when built, and `--no-cache` makes sure it is built from scratch.
+
+Interpret your program, to check it and run it at once, before it is formatted if you like:
+
+```bash
+docker compose run --rm ocaml --run examples/main.vex
+```
 
 Compile your program:
 
@@ -290,7 +302,7 @@ vexc main.vex
 
 It also leaves the generated C code next to it, in `main.c`.
 
-`vexc --run main.vex` checks a program the same way, then runs it at once, without a C compiler. It prints the same and gives the same exit code as the compiled program: the [playground](https://khalyomede.github.io/vex/playground/)'s Run button uses it too. A compiled program is faster, and goes deeper when a function calls itself.
+`vexc --run main.vex` checks a program the same way, except for its [layout](#formatting), then runs it at once, without a C compiler. A program that is not formatted yet runs, and compiling tells you to format it. It prints the same and gives the same exit code as the compiled program: the [playground](https://khalyomede.github.io/vex/playground/)'s Run button uses it too. A compiled program is faster, and goes deeper when a function calls itself.
 
 `vexc --format main.vex` rewrites a program, and the files it imports, in their one [layout](#formatting).
 
@@ -305,6 +317,8 @@ A `vex` command is planned, with `vex run main.vex` to try a program, and `vex b
 Vex strives to have a single way of writing programs: every Vex program must follow the same layout, or it does not compile.
 
 You do not need to learn the layout: `vexc --format main.vex` rewrites the program and the files it imports. It changes the spaces and the lines only, never what the program does, and it works on a program that does not compile yet.
+
+While you try a program, the layout can wait: `vexc --run` and the playground's Run button run a program that is not formatted yet. Only compiling requires the layout.
 
 <!-- skip -->
 ```bash

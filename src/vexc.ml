@@ -7934,13 +7934,14 @@ let compile (main_path : string) : string =
   check_layout main_path;
   code
 
-(* vexc --run main.vex: checks the program like vexc, then runs it without a C compiler. *)
+(* vexc --run main.vex: checks the program like vexc, then runs it without a C compiler.
+   Only the layout is not checked, so a program can be tried before it is formatted:
+   compiling still refuses it until it is. *)
 let run_file (main_path : string) =
   match
     let prog = load main_path in
     let c = check prog in
     evaluate_constructors prog c;
-    check_layout main_path;
     (prog, c)
   with
   | exception Compile_error (pos, msg) ->
@@ -7989,8 +7990,9 @@ let format_files (main_path : string) =
       exit 1
 
 (* The playground checks one file in the browser, where there is no folder to import
-   from and no C compiler: it gives the generated C, or the first error. *)
-let check_source (name : string) (src : string) : (string, pos * string) result =
+   from and no C compiler: it gives the generated C, or the first error. The Run button
+   checks with ~layout:false, like vexc --run. *)
+let check_source ?(layout = true) (name : string) (src : string) : (string, pos * string) result =
   try
     todos := [];
     let main = parse (lex name src) in
@@ -8007,10 +8009,12 @@ let check_source (name : string) (src : string) : (string, pos * string) result 
     let c = check main in
     evaluate_constructors main c;
     let code = generate main c in
-    let out = formatted name src in
-    if out <> src then begin
-      let line, expected = first_difference src out in
-      not_formatted name line expected "press Format to rewrite it"
+    if layout then begin
+      let out = formatted name src in
+      if out <> src then begin
+        let line, expected = first_difference src out in
+        not_formatted name line expected "press Format to rewrite it"
+      end
     end;
     Ok code
   with
@@ -8023,7 +8027,7 @@ let check_source (name : string) (src : string) : (string, pos * string) result 
 type run_result = Ran of string * int | Stopped of string * string  (* what it printed, and why *)
 
 let run_source (name : string) (src : string) : (run_result, pos * string) result =
-  match check_source name src with
+  match check_source ~layout:false name src with
   | Error e -> Error e
   | Ok _ -> (
       let main = parse (lex name src) in

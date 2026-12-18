@@ -17,6 +17,8 @@
 #   tests/todos/name/main.vex      a program whose todos are listed with vexc --todos --fail
 #   tests/format/name/main.vex     a program rewritten by vexc --format: what it prints, then
 #                                  each file of the folder as it is afterwards
+#   tests/run/name/main.vex        a program tried with vexc --run only: what it prints and
+#                                  its exit code, or the compiler's message
 
 root=$(pwd)
 update=0
@@ -135,6 +137,13 @@ for dir in "$root"/tests/format/*/; do
   name=$(basename "$dir")
   mkdir "$work/f_$name" && cp -R "$dir". "$work/f_$name/"
   check "format $name" "$root/tests/format/$name.expected" "$work/f_$name" main.vex formats
+done
+
+# Programs tried with vexc --run only, like one that is not formatted yet.
+for dir in "$root"/tests/run/*/; do
+  name=$(basename "$dir")
+  mkdir "$work/r_$name" && cp -R "$dir". "$work/r_$name/"
+  check "run only $name" "$root/tests/run/$name.expected" "$work/r_$name" main.vex interpreted
 done
 
 mkdir "$work/examples" && cp "$root"/examples/*.vex "$work/examples/"
