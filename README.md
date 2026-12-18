@@ -493,6 +493,25 @@ variable label: String = "Price: ${price}"
 
 A type without `to_string()` cannot go inside `${...}`: the compiler shows the function to write.
 
+A text over several lines starts with `"""` at the end of a line, and ends with `"""` alone on its line. The closing `"""` sets the margin: the formatter puts it one level further than the line that opens the text, and every line starts with it. The margin is not part of the text, but any indentation beyond it is.
+
+```typescript
+from vex import String
+
+variable first_name: String = "Ada"
+
+// <p>
+//   Hello Ada
+// </p>
+variable html: String = """
+  <p>
+    Hello ${first_name}
+  </p>
+  """
+```
+
+The text ends with its last line, without a line break: to end with one, leave a blank line before the closing `"""`. Quotes need nothing special inside, `${...}` works as in any text, and a line ending with spaces does not compile, since nobody would see them.
+
 [Back to Types](#types)
 
 #### Custom types
@@ -4458,6 +4477,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - **Your own contracts**, like a `Logger` contract implemented by a `FileLogger` and a `SentryLogger`.
   - **Functions in fields**: `on_click: function (clicks: Integer): Result<String, ConversionError>`, called as `save.on_click(clicks = 2)`.
   - **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
+  - **Multi-line texts**, between `"""` lines, whose margin is not part of the text.
   - **One layout**: a program that is not formatted does not compile, and `vexc --format` rewrites it. The playground has a Format button.
   - **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left. Comments that look like todos do not compile.
   - **`Map<K, V>`**: values found by a key, like `["apple": 1.20]`. Keys are Integer, String, Symbol, Boolean, Decimal, or an enumerable.

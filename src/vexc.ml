@@ -100,6 +100,9 @@
    A String has length() (in symbols), is_empty(), contains, starts_with, ends_with
    (value =), split(separator =), which gives a List<String>, and to_symbols().
    Any value with a to_string() can go inside "${...}".
+   A multi-line text starts with a triple quote ending its line and ends with a triple
+   quote alone on its line, whose indentation is the margin removed from every line;
+   the text ends without a line break.
    Conversions: n.to_string(), n.to_float(), text.to_integer() and text.to_float() (a
    Result with ConversionError), and x.round(), x.floor(), x.ceil() (a Result with
    OverflowError).
@@ -263,6 +266,90 @@ let lex (file : string) (src : string) : (token * pos) array =
       let start = !i in
       while !i < n && src.[!i] <> '\n' do incr i done;
       read_todo { file; line = !line; col = start - !line_start + 1 } (String.sub src (start + 2) (!i - start - 2))
+    end
+    else if c = '"' && !i + 2 < n && src.[!i + 1] = '"' && src.[!i + 2] = '"' then begin
+      (* A multi-line text: a triple quote ends its line, the lines follow, and a closing
+         triple quote alone on its line sets the margin, removed from every line. The text ends with its
+         last line, without a line break. *)
+      let start = !i and open_pos = pos_at !i in
+      i := !i + 3;
+      if !i >= n || src.[!i] <> '\n' then
+        fail (pos_at !i) "A multi-line text starts on the next line: write nothing after its opening \"\"\".";
+      (* The lines, as offsets, up to the closing one. *)
+      let rec lines acc from =
+        if from >= n then fail open_pos "This multi-line text is never closed: end it with \"\"\" alone on its line."
+        else
+          let stop = match String.index_from_opt src from '\n' with Some e -> e | None -> n in
+          let k = ref from in
+          while !k < stop && src.[!k] = ' ' do incr k done;
+          if !k + 2 < n && !k + 2 < stop + 1 && src.[!k] = '"' && src.[!k + 1] = '"' && src.[!k + 2] = '"' && !k + 2 < stop
+          then (List.rev acc, from, !k - from)
+          else lines ((from, stop) :: acc) (stop + 1)
+      in
+      let content, close_line_start, margin = lines [] (!i + 1) in
+      let parts = ref [] in
+      let b = Buffer.create 64 in
+      let flush () =
+        if Buffer.length b > 0 then parts := Lit (Buffer.contents b) :: !parts;
+        Buffer.clear b
+      in
+      List.iteri
+        (fun idx (from, stop) ->
+          incr line;
+          line_start := from;
+          if idx > 0 then Buffer.add_char b '\n';
+          let blank = ref true in
+          for k = from to stop - 1 do if src.[k] <> ' ' then blank := false done;
+          if not !blank then begin
+            for k = from to from + margin - 1 do
+              if k >= stop || src.[k] <> ' ' then
+                fail { file; line = !line; col = k - from + 1 }
+                  (sprintf "This line starts left of the closing \"\"\", which sets the margin: every line starts with its %d spaces." margin)
+            done;
+            if src.[stop - 1] = ' ' || src.[stop - 1] = '\t' || src.[stop - 1] = '\r' then
+              fail { file; line = !line; col = stop - from }
+                "This line ends with spaces, which nobody sees. Remove them, or write the text another way.";
+            let k = ref (from + margin) in
+            while !k < stop do
+              if src.[!k] = '$' && !k + 1 < stop && src.[!k + 1] = '{' then begin
+                flush ();
+                let open_at = !k in
+                k := !k + 2;
+                let bad () =
+                  fail { file; line = !line; col = open_at - from + 1 }
+                    "Inside \"${...}\" write a variable, or its fields, like ${name} or ${error.value}, then close it with }."
+                in
+                let read_name () =
+                  let s = !k in
+                  while !k < stop && (is_letter src.[!k] || is_digit src.[!k]) do incr k done;
+                  if !k = s then bad ();
+                  String.sub src s (!k - s)
+                in
+                let name_pos = { file; line = !line; col = !k - from + 1 } in
+                let var = read_name () in
+                let fields = ref [] in
+                while !k < stop && src.[!k] = '.' do
+                  incr k;
+                  fields := read_name () :: !fields
+                done;
+                if !k >= stop || src.[!k] <> '}' then bad ();
+                parts := Interp { var; fields = List.rev !fields; ipos = name_pos; ity = None; ipath = [] } :: !parts;
+                incr k
+              end
+              else begin
+                Buffer.add_char b src.[!k];
+                incr k
+              end
+            done
+          end)
+        content;
+      flush ();
+      incr line;
+      line_start := close_line_start;
+      i := close_line_start + margin + 3;
+      tokens := (Text_lit (List.rev !parts), open_pos) :: !tokens;
+      token_on_line := true;
+      ignore start
     end
     else if c = '"' then begin
       let start = !i in
@@ -6992,7 +7079,7 @@ let load (main_path : string) : program =
    - Four spaces per level; at most one blank line in a row; none at the top of the file.
    - The imports come first: from vex, sorted, then from the project, sorted. *)
 
-type fkind = F_word | F_text | F_sym | F_comment
+type fkind = F_word | F_text | F_sym | F_comment | F_multi (* a multi-line text: its lines, without margin *)
 type ftok = { ftext : string; fkind : fkind; mutable nl : int (* line breaks before: 0, 1, or 2 for a blank line *); mutable gone : bool }
 
 let format_tokens (src : string) : ftok array =
@@ -7013,6 +7100,20 @@ let format_tokens (src : string) : ftok array =
       let len = ref (String.length text) in
       while !len > 0 && (text.[!len - 1] = ' ' || text.[!len - 1] = '\t' || text.[!len - 1] = '\r') do decr len done;
       push (String.sub text 0 !len) F_comment
+    end
+    else if c = '"' && !i + 2 < n && src.[!i + 1] = '"' && src.[!i + 2] = '"' then begin
+      (* The lexer checked it: its lines, then the closing triple quote that sets the margin. *)
+      let rec lines acc from =
+        let stop = match String.index_from_opt src from '\n' with Some e -> e | None -> n in
+        let k = ref from in
+        while !k < stop && src.[!k] = ' ' do incr k done;
+        if !k + 2 < stop && src.[!k] = '"' && src.[!k + 1] = '"' && src.[!k + 2] = '"' then (List.rev acc, !k - from, !k + 3)
+        else lines (String.sub src from (stop - from) :: acc) (stop + 1)
+      in
+      let content, margin, after = lines [] (!i + 4) in
+      let strip l = if String.trim l = "" then "" else String.sub l margin (String.length l - margin) in
+      i := after;
+      push (String.concat "\n" (List.map strip content) ^ (if content = [] then "" else "\n")) F_multi
     end
     else if c = '"' then begin
       incr i;
@@ -7091,13 +7192,17 @@ let format_source (src : string) : string =
     let rec walk = function
       | (first, k, comments) :: ((next_first, _, _) :: _ as rest) ->
           let multi = ref false in
-          for i = k + 1 to next_first - 1 do if toks.(i).nl > 0 && not toks.(i).gone then multi := true done;
+          for i = k to next_first - 1 do
+            if (i > k && toks.(i).nl > 0 && not toks.(i).gone) || toks.(i).fkind = F_multi then multi := true
+          done;
           List.iteri (fun i c -> if i > 0 then toks.(c).nl <- 1) comments;
           if comments <> [] then toks.(k).nl <- 1;
           ((first, kind k, !multi, comments <> []) :: walk rest)
       | [ (first, k, comments) ] ->
           let multi = ref false in
-          for i = k + 1 to stop - 1 do if toks.(i).nl > 0 && not toks.(i).gone then multi := true done;
+          for i = k to stop - 1 do
+            if (i > k && toks.(i).nl > 0 && not toks.(i).gone) || toks.(i).fkind = F_multi then multi := true
+          done;
           List.iteri (fun i c -> if i > 0 then toks.(c).nl <- 1) comments;
           if comments <> [] then toks.(k).nl <- 1;
           [ (first, kind k, !multi, comments <> []) ]
@@ -7236,11 +7341,19 @@ let format_source (src : string) : string =
           line;
         let b = Buffer.create 80 in
         Buffer.add_string b (String.make indent ' ');
+        (* A multi-line text goes one level further than its line. *)
+        let text t =
+          if t.fkind <> F_multi then t.ftext
+          else
+            let margin = String.make (indent + indent_size) ' ' in
+            let body = if t.ftext = "" then [] else String.split_on_char '\n' (String.sub t.ftext 0 (String.length t.ftext - 1)) in
+            "\"\"\"\n" ^ String.concat "" (List.map (fun l -> (if l = "" then "" else margin ^ l) ^ "\n") body) ^ margin ^ "\"\"\""
+        in
         let rec emit before = function
           | [] -> ()
-          | [ t ] -> Buffer.add_string b t.ftext
+          | [ t ] -> Buffer.add_string b (text t)
           | a :: (c :: _ as rest) ->
-              Buffer.add_string b a.ftext;
+              Buffer.add_string b (text a);
               Buffer.add_string b (space before a c);
               emit (Some a) rest
         in

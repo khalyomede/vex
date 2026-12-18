@@ -1,0 +1,3 @@
+mls_trailing_spaces.vex:6:11
+This line ends with spaces, which nobody sees. Remove them, or write the text another way.
+(does not compile)

@@ -1,0 +1,11 @@
+platform console
+
+from vex import String
+
+variable text: String = """
+  first
+      second
+   
+  """
+
+return 0

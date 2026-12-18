@@ -10,6 +10,9 @@
       "include": "#comment"
     },
     {
+      "include": "#multiline-string"
+    },
+    {
       "include": "#string"
     },
     {
@@ -307,6 +310,26 @@
         {
           "name": "punctuation.accessor.vex",
           "match": "\\."
+        }
+      ]
+    },
+    "multiline-string": {
+      "name": "string.quoted.triple.vex",
+      "begin": "\"\"\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.vex"
+        }
+      },
+      "end": "\"\"\"",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.vex"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#interpolation"
         }
       ]
     }

@@ -1,0 +1,10 @@
+platform console
+
+from vex import String
+
+variable text: String = """
+    hello
+  world
+    """
+
+return 0

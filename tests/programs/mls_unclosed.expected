@@ -1,0 +1,3 @@
+mls_unclosed.vex:5:25
+This multi-line text is never closed: end it with """ alone on its line.
+(does not compile)

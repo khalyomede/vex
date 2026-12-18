@@ -1,0 +1,3 @@
+mls_after_open.vex:5:28
+A multi-line text starts on the next line: write nothing after its opening """.
+(does not compile)
