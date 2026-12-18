@@ -4620,12 +4620,14 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - [ ] **`Bytes`**: raw data, for files and HTTP bodies.
   - [ ] **`Random.bytes(length =)`**, with `Bytes`, and fakes for `Random` in tests, to fix the values.
+  - [ ] **Every error at once**: the compiler lists all the errors of a program, instead of stopping at the first one.
+  - [ ] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it.
 - **0.4**
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
 - **1.0**
   - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
-  - [ ] **A language server**, for every editor: errors as you type, the type of a value on hover, going to a definition, and completion.
+  - [ ] **The rest of the language server**: the type of a value on hover, going to a definition, and completion, with setups for other editors, like Neovim, Zed and Helix.
   - [ ] **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
   - [ ] **Capabilities**: securing a program's side effects, like reading and writing files, or HTTP requests in and out.
     - the compiler finds what a program does, from the built-ins it uses;
