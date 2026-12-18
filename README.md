@@ -4614,8 +4614,9 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **Generic support**: `<T>` syntax.
   - [x] **Random**: secure random values, from the system's source, and from the browser's in the playground.
 - **0.3**
+  - [ ] **Freeing memory while a program runs**, by reference counting: since values never change, none can point back to itself, so each one is freed as soon as nothing uses it, with no pauses. Every test checks that its program frees everything.
   - [ ] **Loops of any length**: a function whose last step calls itself runs as a loop, in constant memory, compiled or in the playground. Today a recursion around 50,000 calls deep stops the program.
-  - [ ] **Files, network and console input**
+  - [ ] **Files, network and console input**, with reading a file line by line in constant memory.
   - [ ] **JSON**: `response.json<Book>()`.
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - [ ] **`Bytes`**: raw data, for files and HTTP bodies.
@@ -4633,7 +4634,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - the compiler finds what a program does, from the built-ins it uses;
     - a program says what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`;
     - both are checked against each other while compiling, and while running for paths and addresses the program builds.
-  - [ ] **A garbage collector**, to free memory while a program runs.
   - [ ] **Parallelism**, safe since values never change.
 - **2.0**
   - [ ] **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with built-ins suited to the browser, like the page and network requests.
