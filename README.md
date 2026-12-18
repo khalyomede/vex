@@ -4562,6 +4562,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **Generic support**: `<T>` syntax.
   - [x] **Random**: secure random values, from the system's source, and from the browser's in the playground.
 - **0.3**
+  - [ ] **Loops of any length**: a function whose last step calls itself runs as a loop, in constant memory, compiled or in the playground. Today a recursion around 50,000 calls deep stops the program.
   - [ ] **Files, network and console input**
   - [ ] **JSON**: `response.json<Book>()`.
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
