@@ -8,3 +8,10 @@ cd "$work"
 ocamlfind ocamlc -package js_of_ocaml -linkpkg vexc.ml playground.ml -o playground.byte
 js_of_ocaml --opt 3 playground.byte -o /work/docs/playground/vexc.js
 echo "Built docs/playground/vexc.js ($(wc -c < /work/docs/playground/vexc.js) bytes)."
+
+# The page asks for these files with a version taken from their contents, so a browser
+# never mixes a new page with an older compiler it kept.
+cd /work/docs/playground
+v=$(cat vexc.js playground.js examples.js style.css | md5sum | cut -c1-8)
+sed -i -E "s/(style\.css|vexc\.js|examples\.js|playground\.js)(\?v=[0-9a-f]*)?\"/\1?v=$v\"/g" index.html
+echo "Versioned the page's files as $v."

@@ -7,7 +7,7 @@
   <meta name="description" content="Write Vex in your browser, and see what the compiler says.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=65fdd06b">
 </head>
 <body>
   <header>
@@ -19,6 +19,7 @@
       <span>Example</span>
       <select id="example"></select>
     </label>
+    <button id="run" class="primary" type="button" title="Run the program (Ctrl+Enter)">Run</button>
     <button id="format" type="button" title="Rewrite the program in its one layout">Format</button>
     <button id="share" type="button">Share</button>
   </header>
@@ -31,18 +32,23 @@
     <section class="result" aria-label="Compiler">
       <div id="status" class="status" role="status">Loading the compiler…</div>
       <ol id="errors" class="errors"></ol>
+      <section id="ran" class="ran" aria-label="Output" hidden>
+        <h2>Output</h2>
+        <pre id="output"></pre>
+        <p id="exit" class="exit"></p>
+      </section>
       <details id="generated" hidden>
         <summary>Generated C</summary>
         <pre id="c"></pre>
       </details>
-      <p class="note">The playground checks your program with the real Vex compiler, running in your browser. Running programs comes next.</p>
+      <p class="note">The playground checks your program with the real Vex compiler, running in your browser. The Run button runs it right here, and prints what the compiled program would.</p>
     </section>
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/mode/simple.min.js"></script>
-  <script src="vexc.js"></script>
-  <script src="examples.js"></script>
-  <script src="playground.js"></script>
+  <script src="vexc.js?v=65fdd06b"></script>
+  <script src="examples.js?v=65fdd06b"></script>
+  <script src="playground.js?v=65fdd06b"></script>
 </body>
 </html>

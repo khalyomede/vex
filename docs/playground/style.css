@@ -68,6 +68,8 @@ select {
 }
 
 button:hover, select:hover { border-color: var(--moon); }
+button.primary { background: var(--moon); border-color: var(--moon); color: var(--night); font-weight: 600; }
+button.primary:hover { filter: brightness(1.1); }
 
 main {
   flex: 1;
@@ -152,6 +154,12 @@ pre {
 }
 
 .note { color: var(--muted); font-size: 13px; }
+
+.ran h2 { margin: 16px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.ran pre { font-size: 13px; white-space: pre-wrap; }
+.ran pre.empty { color: var(--muted); font-style: italic; }
+.exit { margin: 8px 0 0; font: 13px var(--mono); color: var(--moon); }
+.exit.failed { color: var(--error); }
 
 @media (max-width: 800px) {
   header { gap: 8px; padding: 10px 12px; }

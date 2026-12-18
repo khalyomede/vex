@@ -141,7 +141,7 @@ Vex favors safety and clarity over raw speed. Programs compile to native code, t
 
 ## Installation
 
-To try Vex without installing anything, open the [playground](https://khalyomede.github.io/vex/playground/): write a program in your browser, and the compiler checks it as you type. Running programs in the playground comes next.
+To try Vex without installing anything, open the [playground](https://khalyomede.github.io/vex/playground/): write a program in your browser, the compiler checks it as you type, and the Run button runs it right there.
 
 To run Vex programs without installing OCaml or a C compiler, use Docker Compose, from this folder.
 
@@ -251,6 +251,8 @@ vexc main.vex
 ```
 
 It also leaves the generated C code next to it, in `main.c`.
+
+`vexc --run main.vex` checks a program the same way, then runs it at once, without a C compiler. It prints the same and gives the same exit code as the compiled program: the [playground](https://khalyomede.github.io/vex/playground/)'s Run button uses it too. A compiled program is faster, and goes deeper when a function calls itself.
 
 `vexc --format main.vex` rewrites a program, and the files it imports, in their one [layout](#formatting).
 

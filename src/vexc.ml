@@ -4185,6 +4185,12 @@ type value =
   | V_some of value
   | V_variant of string  (* a variant of an enumerable *)
   | V_none
+  (* Only when running a whole program: *)
+  | V_enum of string * string  (* an enumerable's variant, knowing its enumerable *)
+  | V_map of (value * value) list  (* in the order the keys came *)
+  | V_set of value list
+  | V_test of string * value  (* a test's name and function *)
+  | V_assertion of string  (* an AssertionError, with its message *)
 
 exception Give_up
 exception Returned of value
@@ -4359,6 +4365,136 @@ let decimal_text (d, s) =
     let cut = String.length digits - s in
     (if d < 0L then "-" else "") ^ String.sub digits 0 cut ^ "." ^ String.sub digits cut s
 
+(* Built-in functions of values, as the C runtime computes them. *)
+let builtin_method rv m av =
+  let arg n = match List.assoc_opt n av with Some v -> v | None -> raise Give_up in
+  let int n = match arg n with V_int v -> v | _ -> raise Give_up in
+  let flt n = match arg n with V_float v -> v | _ -> raise Give_up in
+  let dec n = match arg n with V_decimal (d, s) -> (d, s) | _ -> raise Give_up in
+  let rounding () = match arg "rounding" with V_variant v | V_enum (_, v) -> v | _ -> raise Give_up in
+  let scale () = match arg "scale" with V_int n when n >= 0L && n <= 18L -> Int64.to_int n | V_int _ -> -1 | _ -> raise Give_up in
+  let decimal_result = function
+    | Ok (d, s) -> V_ok (V_decimal (d, s))
+    | Error er -> V_error (V_builtin_error er)
+  in
+  let overflow = function Some (d, s) -> Ok (d, s) | None -> Error "OverflowError" in
+  match (rv, m) with
+  | V_decimal (d, s), "add" -> decimal_result (overflow (decimal_add checked_add (d, s) (dec "value")))
+  | V_decimal (d, s), "subtract" -> decimal_result (overflow (decimal_add checked_sub (d, s) (dec "value")))
+  | V_decimal (d, s), "multiply" -> decimal_result (overflow (decimal_multiply (d, s) (dec "value")))
+  | V_decimal (d, s), "divide" -> decimal_result (decimal_divide (d, s) (dec "value") (scale ()) (rounding ()))
+  | V_decimal (d, s), "round" -> decimal_result (decimal_divide (d, s) (1L, 0) (scale ()) (rounding ()))
+  | V_decimal (d, s), "equals" -> V_bool (decimal_compare (d, s) (dec "value") = 0)
+  | V_decimal (d, s), "is_less_than" -> V_bool (decimal_compare (d, s) (dec "value") < 0)
+  | V_decimal (d, s), "is_greater_than" -> V_bool (decimal_compare (d, s) (dec "value") > 0)
+  | V_decimal (d, s), "is_between" ->
+      V_bool (decimal_compare (d, s) (dec "minimum") >= 0 && decimal_compare (d, s) (dec "maximum") <= 0)
+  | V_decimal (d, s), "to_string" -> V_string (decimal_text (d, s))
+  | V_decimal (d, s), "to_float" -> V_float (float_of_string (decimal_text (d, s)))
+  | V_int a, "to_decimal" -> V_decimal (a, 0)
+  | V_string a, "to_decimal" -> (
+      match decimal_of_text a with
+      | Ok (d, s) -> V_ok (V_decimal (d, s))
+      | Error _ -> V_error (V_builtin_error "ConversionError"))
+  | V_float a, "to_decimal" -> decimal_result (decimal_of_float a (scale ()) (rounding ()))
+  | V_int a, "add" ->
+      let b = int "value" in
+      let sum = Int64.add a b in
+      if a >= 0L = (b >= 0L) && sum >= 0L <> (a >= 0L) then V_error (V_builtin_error "OverflowError")
+      else V_ok (V_int sum)
+  | V_int a, "subtract" ->
+      let b = int "value" in
+      let d = Int64.sub a b in
+      if a >= 0L <> (b >= 0L) && d >= 0L <> (a >= 0L) then V_error (V_builtin_error "OverflowError")
+      else V_ok (V_int d)
+  | V_int a, "multiply" ->
+      let b = int "value" in
+      let p = Int64.mul a b in
+      if (a = -1L && b = Int64.min_int) || (b = -1L && a = Int64.min_int) || (a <> 0L && Int64.div p a <> b)
+      then V_error (V_builtin_error "OverflowError")
+      else V_ok (V_int p)
+  | V_int a, "divide" ->
+      let b = int "value" in
+      if b = 0L then V_error (V_builtin_error "DivisionByZeroError")
+      else if a = Int64.min_int && b = -1L then V_error (V_builtin_error "OverflowError")
+      else V_ok (V_int (Int64.div a b))
+  | V_int a, "remainder" ->
+      let b = int "value" in
+      if b = 0L then V_error (V_builtin_error "DivisionByZeroError")
+      else if b = -1L then V_ok (V_int 0L)
+      else V_ok (V_int (Int64.rem a b))
+  | V_float a, ("add" | "subtract" | "multiply" | "divide") ->
+      let b = flt "value" in
+      if m = "divide" && b = 0.0 then V_error (V_builtin_error "DivisionByZeroError")
+      else
+        let x =
+          match m with "add" -> a +. b | "subtract" -> a -. b | "multiply" -> a *. b | _ -> a /. b
+        in
+        if Float.is_finite x then V_ok (V_float (if x = 0.0 then 0.0 else x))
+        else V_error (V_builtin_error "OverflowError")
+  | V_int a, "equals" -> V_bool (a = int "value")
+  | V_int a, "is_less_than" -> V_bool (a < int "value")
+  | V_int a, "is_greater_than" -> V_bool (a > int "value")
+  | V_int a, "is_between" -> V_bool (a >= int "minimum" && a <= int "maximum")
+  | V_float a, "equals" -> V_bool (a = flt "value")
+  | V_float a, "is_less_than" -> V_bool (a < flt "value")
+  | V_float a, "is_greater_than" -> V_bool (a > flt "value")
+  | V_float a, "is_between" -> V_bool (a >= flt "minimum" && a <= flt "maximum")
+  | V_string a, "equals" -> V_bool (match arg "value" with V_string b -> a = b | _ -> raise Give_up)
+  | V_string a, "length" -> V_int (Int64.of_int (List.length (symbols_of a)))
+  | V_string a, "to_symbols" -> V_list (List.map (fun r -> V_symbol r) (symbols_of a))
+  | V_symbol a, "equals" -> V_bool (match arg "value" with V_symbol b -> a = b | _ -> raise Give_up)
+  | V_symbol a, "to_string" -> V_string a
+  | V_symbol a, "codes" -> V_list (List.map (fun c -> V_int (Int64.of_int c)) (codes_of a))
+  | V_string a, "is_empty" -> V_bool (a = "")
+  | V_string a, ("contains" | "starts_with" | "ends_with") -> (
+      match arg "value" with
+      | V_string b ->
+          let la = String.length a and lb = String.length b in
+          V_bool
+            (match m with
+             | "starts_with" -> lb <= la && String.sub a 0 lb = b
+             | "ends_with" -> lb <= la && String.sub a (la - lb) lb = b
+             | _ ->
+                 let rec at i = i + lb <= la && (String.sub a i lb = b || at (i + 1)) in
+                 at 0)
+      | _ -> raise Give_up)
+  | V_string a, "split" -> (
+      match arg "separator" with
+      | V_string "" -> V_list (List.map (fun c -> V_string c) (symbols_of a))
+      | V_string sep ->
+          let ls = String.length sep in
+          let rec go start i acc =
+            if i + ls > String.length a then List.rev (String.sub a start (String.length a - start) :: acc)
+            else if String.sub a i ls = sep then go (i + ls) (i + ls) (String.sub a start (i - start) :: acc)
+            else go start (i + 1) acc
+          in
+          V_list (List.map (fun x -> V_string x) (go 0 0 []))
+      | _ -> raise Give_up)
+  | V_bool a, "equals" -> V_bool (match arg "value" with V_bool b -> a = b | _ -> raise Give_up)
+  | V_int a, "to_string" -> V_string (Int64.to_string a)
+  | V_float a, "to_string" -> V_string (float_text a)
+  | V_bool a, "to_string" -> V_string (if a then "true" else "false")
+  | V_string a, "to_string" -> V_string a
+  | V_int a, "to_float" -> V_float (Int64.to_float a)
+  | V_string a, "to_integer" -> (
+      match if number_text false a then Int64.of_string_opt a else None with
+      | Some n -> V_ok (V_int n)
+      | None -> V_error (V_builtin_error "ConversionError"))
+  | V_string a, "to_float" -> (
+      match if number_text true a then float_of_string_opt a else None with
+      | Some f when Float.is_finite f -> V_ok (V_float (if f = 0.0 then 0.0 else f))
+      | _ -> V_error (V_builtin_error "ConversionError"))
+  | V_float a, ("round" | "floor" | "ceil") ->
+      let r = match m with "round" -> Float.round a | "floor" -> floor a | _ -> ceil a in
+      if r >= -9223372036854775808.0 && r < 9223372036854775808.0 then V_ok (V_int (Int64.of_float r))
+      else V_error (V_builtin_error "OverflowError")
+  | V_bool a, "not" -> V_bool (not a)
+  | V_bool a, "and" -> V_bool (a && (match arg "value" with V_bool b -> b | _ -> raise Give_up))
+  | V_bool a, "or" -> V_bool (a || (match arg "value" with V_bool b -> b | _ -> raise Give_up))
+  | _ -> raise Give_up
+
+
 let evaluate_constructors (_prog : program) (c : checked) : unit =
   let fuel = ref 0 in
   let lookup env n = match List.assoc_opt n env with Some v -> v | None -> raise Give_up in
@@ -4393,135 +4529,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | (V_int _ | V_float _ | V_string _ | V_bool _ | V_none | V_nothing), _ -> a = b
     | _ -> raise Give_up
   in
-  (* Built-in functions of values, as the C runtime computes them. *)
-  let builtin rv m av =
-    let arg n = lookup av n in
-    let int n = match arg n with V_int v -> v | _ -> raise Give_up in
-    let flt n = match arg n with V_float v -> v | _ -> raise Give_up in
-    let dec n = match arg n with V_decimal (d, s) -> (d, s) | _ -> raise Give_up in
-    let rounding () = match arg "rounding" with V_variant v -> v | _ -> raise Give_up in
-    let scale () = match arg "scale" with V_int n when n >= 0L && n <= 18L -> Int64.to_int n | V_int _ -> -1 | _ -> raise Give_up in
-    let decimal_result = function
-      | Ok (d, s) -> V_ok (V_decimal (d, s))
-      | Error er -> V_error (V_builtin_error er)
-    in
-    let overflow = function Some (d, s) -> Ok (d, s) | None -> Error "OverflowError" in
-    match (rv, m) with
-    | V_decimal (d, s), "add" -> decimal_result (overflow (decimal_add checked_add (d, s) (dec "value")))
-    | V_decimal (d, s), "subtract" -> decimal_result (overflow (decimal_add checked_sub (d, s) (dec "value")))
-    | V_decimal (d, s), "multiply" -> decimal_result (overflow (decimal_multiply (d, s) (dec "value")))
-    | V_decimal (d, s), "divide" -> decimal_result (decimal_divide (d, s) (dec "value") (scale ()) (rounding ()))
-    | V_decimal (d, s), "round" -> decimal_result (decimal_divide (d, s) (1L, 0) (scale ()) (rounding ()))
-    | V_decimal (d, s), "equals" -> V_bool (decimal_compare (d, s) (dec "value") = 0)
-    | V_decimal (d, s), "is_less_than" -> V_bool (decimal_compare (d, s) (dec "value") < 0)
-    | V_decimal (d, s), "is_greater_than" -> V_bool (decimal_compare (d, s) (dec "value") > 0)
-    | V_decimal (d, s), "is_between" ->
-        V_bool (decimal_compare (d, s) (dec "minimum") >= 0 && decimal_compare (d, s) (dec "maximum") <= 0)
-    | V_decimal (d, s), "to_string" -> V_string (decimal_text (d, s))
-    | V_decimal (d, s), "to_float" -> V_float (float_of_string (decimal_text (d, s)))
-    | V_int a, "to_decimal" -> V_decimal (a, 0)
-    | V_string a, "to_decimal" -> (
-        match decimal_of_text a with
-        | Ok (d, s) -> V_ok (V_decimal (d, s))
-        | Error _ -> V_error (V_builtin_error "ConversionError"))
-    | V_float a, "to_decimal" -> decimal_result (decimal_of_float a (scale ()) (rounding ()))
-    | V_int a, "add" ->
-        let b = int "value" in
-        let sum = Int64.add a b in
-        if a >= 0L = (b >= 0L) && sum >= 0L <> (a >= 0L) then V_error (V_builtin_error "OverflowError")
-        else V_ok (V_int sum)
-    | V_int a, "subtract" ->
-        let b = int "value" in
-        let d = Int64.sub a b in
-        if a >= 0L <> (b >= 0L) && d >= 0L <> (a >= 0L) then V_error (V_builtin_error "OverflowError")
-        else V_ok (V_int d)
-    | V_int a, "multiply" ->
-        let b = int "value" in
-        let p = Int64.mul a b in
-        if (a = -1L && b = Int64.min_int) || (b = -1L && a = Int64.min_int) || (a <> 0L && Int64.div p a <> b)
-        then V_error (V_builtin_error "OverflowError")
-        else V_ok (V_int p)
-    | V_int a, "divide" ->
-        let b = int "value" in
-        if b = 0L then V_error (V_builtin_error "DivisionByZeroError")
-        else if a = Int64.min_int && b = -1L then V_error (V_builtin_error "OverflowError")
-        else V_ok (V_int (Int64.div a b))
-    | V_int a, "remainder" ->
-        let b = int "value" in
-        if b = 0L then V_error (V_builtin_error "DivisionByZeroError")
-        else if b = -1L then V_ok (V_int 0L)
-        else V_ok (V_int (Int64.rem a b))
-    | V_float a, ("add" | "subtract" | "multiply" | "divide") ->
-        let b = flt "value" in
-        if m = "divide" && b = 0.0 then V_error (V_builtin_error "DivisionByZeroError")
-        else
-          let x =
-            match m with "add" -> a +. b | "subtract" -> a -. b | "multiply" -> a *. b | _ -> a /. b
-          in
-          if Float.is_finite x then V_ok (V_float (if x = 0.0 then 0.0 else x))
-          else V_error (V_builtin_error "OverflowError")
-    | V_int a, "equals" -> V_bool (a = int "value")
-    | V_int a, "is_less_than" -> V_bool (a < int "value")
-    | V_int a, "is_greater_than" -> V_bool (a > int "value")
-    | V_int a, "is_between" -> V_bool (a >= int "minimum" && a <= int "maximum")
-    | V_float a, "equals" -> V_bool (a = flt "value")
-    | V_float a, "is_less_than" -> V_bool (a < flt "value")
-    | V_float a, "is_greater_than" -> V_bool (a > flt "value")
-    | V_float a, "is_between" -> V_bool (a >= flt "minimum" && a <= flt "maximum")
-    | V_string a, "equals" -> V_bool (match arg "value" with V_string b -> a = b | _ -> raise Give_up)
-    | V_string a, "length" -> V_int (Int64.of_int (List.length (symbols_of a)))
-    | V_string a, "to_symbols" -> V_list (List.map (fun r -> V_symbol r) (symbols_of a))
-    | V_symbol a, "equals" -> V_bool (match arg "value" with V_symbol b -> a = b | _ -> raise Give_up)
-    | V_symbol a, "to_string" -> V_string a
-    | V_symbol a, "codes" -> V_list (List.map (fun c -> V_int (Int64.of_int c)) (codes_of a))
-    | V_string a, "is_empty" -> V_bool (a = "")
-    | V_string a, ("contains" | "starts_with" | "ends_with") -> (
-        match arg "value" with
-        | V_string b ->
-            let la = String.length a and lb = String.length b in
-            V_bool
-              (match m with
-               | "starts_with" -> lb <= la && String.sub a 0 lb = b
-               | "ends_with" -> lb <= la && String.sub a (la - lb) lb = b
-               | _ ->
-                   let rec at i = i + lb <= la && (String.sub a i lb = b || at (i + 1)) in
-                   at 0)
-        | _ -> raise Give_up)
-    | V_string a, "split" -> (
-        match arg "separator" with
-        | V_string "" -> V_list (List.map (fun c -> V_string c) (symbols_of a))
-        | V_string sep ->
-            let ls = String.length sep in
-            let rec go start i acc =
-              if i + ls > String.length a then List.rev (String.sub a start (String.length a - start) :: acc)
-              else if String.sub a i ls = sep then go (i + ls) (i + ls) (String.sub a start (i - start) :: acc)
-              else go start (i + 1) acc
-            in
-            V_list (List.map (fun x -> V_string x) (go 0 0 []))
-        | _ -> raise Give_up)
-    | V_bool a, "equals" -> V_bool (match arg "value" with V_bool b -> a = b | _ -> raise Give_up)
-    | V_int a, "to_string" -> V_string (Int64.to_string a)
-    | V_float a, "to_string" -> V_string (float_text a)
-    | V_bool a, "to_string" -> V_string (if a then "true" else "false")
-    | V_string a, "to_string" -> V_string a
-    | V_int a, "to_float" -> V_float (Int64.to_float a)
-    | V_string a, "to_integer" -> (
-        match if number_text false a then Int64.of_string_opt a else None with
-        | Some n -> V_ok (V_int n)
-        | None -> V_error (V_builtin_error "ConversionError"))
-    | V_string a, "to_float" -> (
-        match if number_text true a then float_of_string_opt a else None with
-        | Some f when Float.is_finite f -> V_ok (V_float (if f = 0.0 then 0.0 else f))
-        | _ -> V_error (V_builtin_error "ConversionError"))
-    | V_float a, ("round" | "floor" | "ceil") ->
-        let r = match m with "round" -> Float.round a | "floor" -> floor a | _ -> ceil a in
-        if r >= -9223372036854775808.0 && r < 9223372036854775808.0 then V_ok (V_int (Int64.of_float r))
-        else V_error (V_builtin_error "OverflowError")
-    | V_bool a, "not" -> V_bool (not a)
-    | V_bool a, "and" -> V_bool (a && (match arg "value" with V_bool b -> b | _ -> raise Give_up))
-    | V_bool a, "or" -> V_bool (a || (match arg "value" with V_bool b -> b | _ -> raise Give_up))
-    | _ -> raise Give_up
-  in
+  let builtin = builtin_method in
   let integer_add a b =
     let sum = Int64.add a b in
     if a >= 0L = (b >= 0L) && sum >= 0L <> (a >= 0L) then None else Some sum
@@ -7062,6 +7070,437 @@ let load (main_path : string) : program =
     funcs = List.concat_map (fun (p : program) -> p.funcs) all;
   }
 
+(* ---------- Running ----------
+
+   vexc --run, and the playground's Run button, run a checked program without a C
+   compiler: the same values, the same text and the same exit code as the program the C
+   code makes. Async functions run as soon as they are called, since every call is
+   awaited where it is written. tests/run.sh compares both for every test program. *)
+
+exception Out_of_steps
+
+let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string -> unit) : int =
+  let u = c.u in
+  let fuel = ref steps in
+  let lookup env n = match List.assoc_opt n env with Some v -> v | None -> failwith ("no value named " ^ n) in
+  let field v f =
+    match v with
+    | V_record (_, fs) -> ( match List.assoc_opt f fs with Some v -> v | None -> failwith ("no field " ^ f))
+    | _ -> failwith ("no record for the field " ^ f)
+  in
+  let ty_of (e : expr) = match e.ty with Some t -> t | None -> failwith "an expression without a type" in
+  (* The name of the type a value really is, for a match on types and for dispatch. *)
+  let type_name = function
+    | V_record (n, _) | V_builtin_error n -> n
+    | V_assertion _ -> "AssertionError"
+    | V_enum (n, _) -> n
+    | _ -> failwith "a value without a declared type"
+  in
+  let rec same a b =
+    let fields fa fb =
+      List.length fa = List.length fb
+      && List.for_all (fun (k, v) -> match List.assoc_opt k fb with Some w -> same v w | None -> false) fa
+    in
+    let has items x = List.exists (same x) items in
+    match (a, b) with
+    | V_enum (x, v), V_enum (y, w) -> x = y && v = w
+    | V_record (x, fa), V_record (y, fb) -> x = y && fields fa fb
+    | V_list xs, V_list ys -> List.length xs = List.length ys && List.for_all2 same xs ys
+    | V_some x, V_some y -> same x y
+    | V_decimal (da, sa), V_decimal (db, sb) -> decimal_compare (da, sa) (db, sb) = 0
+    | V_map xs, V_map ys ->
+        List.length xs = List.length ys
+        && List.for_all (fun (k, v) -> match List.find_opt (fun (k', _) -> same k k') ys with Some (_, w) -> same v w | None -> false) xs
+    | V_set xs, V_set ys -> List.length xs = List.length ys && List.for_all (has ys) xs
+    | V_float x, V_float y -> x = y
+    | _ -> a = b
+  in
+  let find_key m k = List.find_opt (fun (k', _) -> same k k') m in
+  (* A value as Vex writes it, in the message of a failed Assert.equal. *)
+  let rec show t v =
+    match (t, v) with
+    | T_integer, V_int n -> Int64.to_string n
+    | T_float, V_float f -> float_text f
+    | T_decimal, V_decimal (d, s) -> decimal_text (d, s)
+    | T_string, V_string s -> "\"" ^ s ^ "\""
+    | T_symbol, V_symbol s -> "Symbol(value = \"" ^ s ^ "\")"
+    | T_boolean, V_bool b -> if b then "Boolean.True" else "Boolean.False"
+    | T_nothing, _ -> "Nothing"
+    | _, V_enum (n, x) -> n ^ "." ^ x
+    | T_oneof _, V_record (n, _) | T_contract _, V_record (n, _) -> show (T_user (n, [])) v
+    | T_user (n, args), V_record (_, fs) ->
+        let shown = List.map (fun (f, ft) -> f ^ " = " ^ show ft (List.assoc f fs)) (fields_of_t u n args) in
+        if shown = [] then n ^ " {}" else n ^ " { " ^ String.concat ", " shown ^ " }"
+    | T_list i, V_list items -> "[" ^ String.concat ", " (List.map (show i) items) ^ "]"
+    | T_map (k, w), V_map m ->
+        if m = [] then "[:]" else "[" ^ String.concat ", " (List.map (fun (a, b) -> show k a ^ ": " ^ show w b) m) ^ "]"
+    | T_set i, V_set items ->
+        if items = [] then sprintf "Set<%s>.empty()" (show_ty i)
+        else "[" ^ String.concat ", " (List.map (show i) items) ^ "].to_set()"
+    | T_entry (k, w), V_record (_, fs) -> sprintf "Entry(key = %s, value = %s)" (show k (List.assoc "key" fs)) (show w (List.assoc "value" fs))
+    | T_maybe _, V_none -> "Maybe.None"
+    | T_maybe i, V_some x -> "Maybe.Some(value = " ^ show i x ^ ")"
+    | _ -> failwith ("cannot show a value of type " ^ show_ty t)
+  in
+  let random_bits () =
+    (* 64 random bits, from three draws. *)
+    let a = Int64.of_int (Random.bits ()) and b = Int64.of_int (Random.bits ()) and d = Int64.of_int (Random.bits () land 0xF) in
+    Int64.logor (Int64.shift_left a 34) (Int64.logor (Int64.shift_left b 4) d)
+  in
+  (* From minimum to maximum, both included, each as likely. *)
+  let random_between minimum maximum =
+    let span = Int64.add (Int64.sub maximum minimum) 1L in
+    if span > 0L then Int64.add minimum (Random.int64 span)
+    else
+      let rec draw () =
+        let r = random_bits () in
+        if r >= minimum && r <= maximum then r else draw ()
+      in
+      draw ()
+  in
+  let error n = V_error (V_builtin_error n) in
+  let message_of call er =
+    match er with
+    | V_builtin_error n -> List.assoc n builtin_messages
+    | V_assertion m -> m
+    | V_record (n, _) -> ( match call n "message" er [] with V_string m -> m | _ -> failwith "message")
+    | _ -> failwith "not an error"
+  in
+  let rec eval env (e : expr) : value =
+    decr fuel;
+    if !fuel <= 0 then raise Out_of_steps;
+    let args_of args = List.map (fun a -> (a.arg_name, eval env a.value)) args in
+    match e.desc with
+    | Int n -> V_int n
+    | Float (f, _) -> V_float f
+    | Decimal_lit (d, s) -> V_decimal (d, s)
+    | Symbol_lit s -> V_symbol s
+    | Text parts ->
+        V_string
+          (String.concat ""
+             (List.map
+                (function
+                  | Lit s -> s
+                  | Interp it -> (
+                      let v = List.fold_left field (lookup env it.var) it.fields in
+                      match v with
+                      | V_int n -> Int64.to_string n
+                      | V_float f -> float_text f
+                      | V_decimal (d, s) -> decimal_text (d, s)
+                      | V_bool b -> if b then "true" else "false"
+                      | V_string s | V_symbol s -> s
+                      | _ -> ( match call_method (type_name v) "to_string" v [] with V_string s -> s | _ -> failwith "to_string")))
+                parts))
+    | Var n -> lookup env n
+    | Call ("Test", args) ->
+        let av = args_of args in
+        (match lookup av "name" with V_string n -> V_test (n, lookup av "run") | _ -> failwith "Test")
+    | Call (("Entry" | "[entry]"), args) ->
+        let av = args_of args in
+        V_record ("Entry", [ ("key", lookup av "key"); ("value", lookup av "value") ])
+    | Call ("[map]", [ a ]) -> (
+        match eval env a.value with
+        | V_list entries -> V_map (List.map (fun en -> (field en "key", field en "value")) entries)
+        | _ -> failwith "map literal")
+    | Empty_set _ -> V_set []
+    | Call (name, args) when is_upper name.[0] -> (
+        match Hashtbl.find_opt c.ctors name with
+        | Some (f, _, cret) -> (
+            match run f (args_of args) with
+            (* Proved valid while compiling: the value, out of its Result. *)
+            | V_ok v when is_result cret && not (is_result (ty_of e)) -> v
+            | v -> v)
+        | None when List.mem name error_types -> V_builtin_error name
+        | None -> record name (args_of args))
+    | Call (name, args) -> apply_named (lookup env name) (args_of args)
+    | Construct (name, args) -> record name (args_of args)
+    | List_lit items -> V_list (List.map (eval env) items)
+    | Lambda l -> V_lambda (l, env)
+    | Box (inner, _) | Widen (inner, _) -> eval env inner
+    | Field (inner, f) -> field (eval env inner) f
+    | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
+        let f, _, _ = Hashtbl.find c.statics (n, m) in
+        run f (args_of args)
+    | Static_of (te, m, args) ->
+        let f, _, _ = Hashtbl.find c.statics (te.tname, m) in
+        run f (args_of (Option.value ~default:[] args))
+    | Static ("Output", "log", [ a ]) -> (
+        match eval env a.value with
+        | V_string s -> print s; V_ok V_nothing
+        | _ -> failwith "Output.log")
+    | Static ("Symbol", "from_codes", [ a ]) -> (
+        let codes =
+          match eval env a.value with
+          | V_list items ->
+              List.map (function V_int n when n >= 0L && n <= 0x10FFFFL -> Int64.to_int n | _ -> -1) items
+          | _ -> failwith "from_codes"
+        in
+        match symbol_of_codes codes with Some r -> V_ok (V_symbol r) | None -> error "ConversionError")
+    | Static ("Random", "integer", args) -> (
+        let av = args_of args in
+        match (lookup av "minimum", lookup av "maximum") with
+        | V_int a, V_int b -> if a > b then error "EmptyRangeError" else V_ok (V_int (random_between a b))
+        | _ -> failwith "Random.integer")
+    | Static ("Random", "decimal", args) -> (
+        let av = args_of args in
+        match (lookup av "minimum", lookup av "maximum", lookup av "scale") with
+        | V_decimal (da, sa), V_decimal (db, sb), V_int scale ->
+            if scale < 0L || scale > 18L then error "OverflowError"
+            else
+              let scale = Int64.to_int scale in
+              (* The bounds at that scale, never rounded outside: None past 64 bits, with its side. *)
+              let bound d s up =
+                if scale >= s then (match checked_mul d (pow10 (scale - s)) with Some x -> `In x | None -> if d > 0L then `Above else `Below)
+                else
+                  let q = pow10 (s - scale) in
+                  let x = Int64.div d q and r = Int64.rem d q in
+                  `In (if r <> 0L && up && d > 0L then Int64.add x 1L else if r <> 0L && (not up) && d < 0L then Int64.sub x 1L else x)
+              in
+              let rank = function `Below -> (0, 0L) | `In x -> (1, x) | `Above -> (2, 0L) in
+              let low = bound da sa true and high = bound db sb false in
+              if compare (rank low) (rank high) > 0 then error "EmptyRangeError"
+              else (
+                match (low, high) with
+                | `In l, `In h -> V_ok (V_decimal (random_between l h, scale))
+                | _ -> error "OverflowError")
+        | _ -> failwith "Random.decimal")
+    | Static ("Random", "boolean", []) -> V_bool (Random.bool ())
+    | Static ("Random", "pick", [ a ]) -> (
+        match eval env a.value with
+        | V_list [] -> V_none
+        | V_list items -> V_some (List.nth items (Random.int (List.length items)))
+        | _ -> failwith "Random.pick")
+    | Static ("Random", "shuffle", [ a ]) -> (
+        match eval env a.value with
+        | V_list items ->
+            let arr = Array.of_list items in
+            for i = Array.length arr - 1 downto 1 do
+              let j = Random.int (i + 1) in
+              let x = arr.(i) in
+              arr.(i) <- arr.(j);
+              arr.(j) <- x
+            done;
+            V_list (Array.to_list arr)
+        | _ -> failwith "Random.shuffle")
+    | Static ("Test", "run", [ a ]) -> (
+        match eval env a.value with
+        | V_list tests ->
+            let passed = ref 0 and failed = ref 0 in
+            List.iter
+              (function
+                | V_test (name, run) -> (
+                    match apply_named run [] with
+                    | V_ok _ -> incr passed; print ("\xe2\x9c\x93 " ^ name)
+                    | V_error er -> incr failed; print ("\xe2\x9c\x97 " ^ name ^ ": " ^ message_of call_method er)
+                    | _ -> failwith "a test gave no Result")
+                | _ -> failwith "Test.run")
+              tests;
+            print (sprintf "%d passed, %d failed" !passed !failed);
+            V_int (if !failed = 0 then 0L else 1L)
+        | _ -> failwith "Test.run")
+    | Static ("Assert", m, args) -> (
+        let av = args_of args in
+        let assertion ok message = if ok then V_ok V_nothing else V_error (V_assertion message) in
+        match m with
+        | "true" -> assertion (lookup av "value" = V_bool true) "Expected Boolean.True, but got Boolean.False."
+        | "false" -> assertion (lookup av "value" = V_bool false) "Expected Boolean.False, but got Boolean.True."
+        | "fail" -> ( match lookup av "message" with V_string s -> V_error (V_assertion s) | _ -> failwith "Assert.fail")
+        | "equal" ->
+            let actual = lookup av "actual" and expected = lookup av "expected" in
+            let t = ty_of (List.find (fun a -> a.arg_name = "actual") args).value in
+            assertion (same actual expected) (sprintf "Expected %s, but got %s." (show t expected) (show t actual))
+        | _ -> failwith ("Assert." ^ m))
+    | Static (n, m, _) -> failwith (sprintf "%s.%s" n m)
+    | Await inner -> eval env inner
+    | Method (recv, m, args) -> (
+        let rv = eval env recv in
+        let av = args_of args in
+        let arg n = lookup av n in
+        match rv with
+        | _ when m = "equals" && (match rv with V_int _ | V_float _ | V_decimal _ | V_string _ | V_symbol _ | V_bool _ -> false | _ -> true) ->
+            V_bool (same rv (arg "value"))
+        | V_list items -> list_method e recv items m av
+        | V_map entries -> map_method entries m av
+        | V_set items -> set_method items m av
+        | V_some v when m = "value_or" -> v
+        | V_none when m = "value_or" -> arg "default"
+        | V_some v when m = "or_error" -> V_ok v
+        | V_none when m = "or_error" -> V_error (arg "error")
+        | (V_builtin_error _ | V_assertion _) when m = "message" -> V_string (message_of call_method rv)
+        (* A field holding a function. *)
+        | V_record (_, fs) when (match List.assoc_opt m fs with Some (V_lambda _) -> true | _ -> false) ->
+            apply_named (List.assoc m fs) av
+        | V_record _ | V_enum _ when (match recv.ty with Some (T_contract _) -> true | _ -> false) ->
+            call_method (type_name rv) m rv av
+        | _ -> (
+            match owner_of_method u c.methods_tbl (ty_of recv) m with
+            | Some n when Hashtbl.mem c.methods_tbl (n, m) -> call_method n m rv av
+            | _ -> (
+                match (rv, m) with
+                | V_enum (_, _), _ | V_record _, _ -> call_method (type_name rv) m rv av
+                | _ -> builtin_value rv m av)))
+    | Variant ("Boolean", v, _) -> V_bool (v = "True")
+    | Variant ("Maybe", "Some", Some p) -> V_some (eval env p)
+    | Variant ("Maybe", _, _) -> V_none
+    | Variant ("Result", "Ok", None) -> V_ok V_nothing
+    | Variant ("Result", "Ok", Some p) -> V_ok (eval env p)
+    | Variant ("Result", _, Some p) -> V_error (eval env p)
+    | Variant (n, v, _) -> V_enum (n, v)
+    | Try inner -> ( match eval env inner with V_ok v -> v | V_error er -> raise (Tried er) | _ -> failwith "try")
+    | Match (scrutinee, arms) -> (
+        let sv = eval env scrutinee in
+        let matches a =
+          match (a.pattern, sv) with
+          | P_variant (_, "Ok"), V_ok _ | P_variant (_, "Error"), V_error _ -> true
+          | P_variant (_, "True"), V_bool true | P_variant (_, "False"), V_bool false -> true
+          | P_variant (_, "Some"), V_some _ | P_variant (_, "None"), V_none -> true
+          | P_variant (n, v), V_enum (n', v') -> v = v' && (n = n' || not (Hashtbl.mem u.enums n))
+          | P_type "Error", (V_record _ | V_builtin_error _ | V_assertion _) -> true
+          | P_type n, (V_record _ | V_builtin_error _ | V_assertion _ | V_enum _) ->
+              let leaves = type_leaves u (resolve u { tname = n; targs = []; tpos = a.arm_pos; tfunc = None }) in
+              List.mem (type_name sv) (if leaves = [] then [ n ] else leaves)
+          | _ -> false
+        in
+        let a = match List.find_opt matches arms with Some a -> a | None -> failwith "no arm matched" in
+        let env =
+          match (a.binding, a.pattern, sv) with
+          | None, _, _ -> env
+          | Some (b, _, _), P_variant _, (V_ok v | V_error v | V_some v) -> (b, v) :: env
+          | Some (b, _, _), _, v -> (b, v) :: env
+        in
+        match a.body with Value b -> eval env b | Block (stmts, _) -> block env stmts)
+  and record name given =
+    match Hashtbl.find_opt u.fields_of name with
+    | Some fields -> V_record (name, List.map (fun (f, _) -> (f, lookup given f)) fields)
+    | None -> V_record (name, given)
+  and block env = function
+    | [] -> failwith "a block without yield"
+    | Yield (_, e) :: _ -> eval env e
+    | Return (_, e) :: _ -> raise (Returned (eval env e))
+    | Variable (_, n, _, _, e) :: rest -> block ((n, eval env e) :: env) rest
+    | Expr_stmt e :: rest ->
+        ignore (eval env e);
+        block env rest
+  and run f env = run_body f.body env
+  and run_body body env = try ignore (block env body); failwith "a function without return" with Returned v -> v | Tried er -> V_error er
+  (* A function of a type, or a contract's, run for the type the value really is. *)
+  and call_method n m rv av =
+    match Hashtbl.find_opt c.methods_tbl (n, m) with
+    | Some (f, _, _) ->
+        let r = match f.owner with Receiver (r, _, _) -> r | _ -> failwith "receiver" in
+        run f ((r, rv) :: av)
+    | None -> failwith (sprintf "%s has no function %s" n m)
+  (* An anonymous function, given its values by name. *)
+  and apply_named fn av =
+    match fn with
+    | V_lambda (l, cenv) -> run_body l.l_body (List.map (fun (n, _, _) -> (n, lookup av n)) l.l_params @ cenv)
+    | _ -> failwith "not a function"
+  and apply fn inputs =
+    match fn with
+    | V_lambda (l, cenv) -> run_body l.l_body (List.map2 (fun (n, _, _) v -> (n, v)) l.l_params inputs @ cenv)
+    | _ -> failwith "not a function"
+  and builtin_value rv m av =
+    try builtin_method rv m av with Give_up -> failwith (sprintf "the built-in function %s" m)
+  and list_method e recv items m av =
+    let arg n = lookup av n in
+    match m with
+    | "length" -> V_int (Int64.of_int (List.length items))
+    | "is_empty" -> V_bool (items = [])
+    | "get" -> (
+        match arg "index" with
+        | V_int i when i >= 0L && i < Int64.of_int (List.length items) -> V_some (List.nth items (Int64.to_int i))
+        | _ -> V_none)
+    | "first" -> ( match items with x :: _ -> V_some x | [] -> V_none)
+    | "last" -> ( match List.rev items with x :: _ -> V_some x | [] -> V_none)
+    | "find" -> ( match List.find_opt (fun x -> apply (arg "with") [ x ] = V_bool true) items with Some x -> V_some x | None -> V_none)
+    | "append" -> V_list (items @ [ arg "value" ])
+    | "join" -> (
+        match arg "separator" with
+        | V_string sep -> V_string (String.concat sep (List.map (function V_string x -> x | _ -> failwith "join") items))
+        | _ -> failwith "join")
+    | "sum" ->
+        let step total item =
+          match (total, item) with
+          | V_ok (V_int a), V_int b -> ( match checked_add a b with Some x -> V_ok (V_int x) | None -> error "OverflowError")
+          | V_ok (V_float a), V_float b ->
+              let x = a +. b in
+              if Float.is_finite x then V_ok (V_float (if x = 0.0 then 0.0 else x)) else error "OverflowError"
+          | V_ok (V_decimal (da, sa)), V_decimal (db, sb) -> (
+              match decimal_add checked_add (da, sa) (db, sb) with Some (d, s) -> V_ok (V_decimal (d, s)) | None -> error "OverflowError")
+          | (V_error _ as er), _ -> er
+          | _ -> failwith "sum"
+        in
+        let start =
+          match ty_of recv with
+          | T_list T_float -> V_ok (V_float 0.0)
+          | T_list T_decimal -> V_ok (V_decimal (0L, 0))
+          | _ -> V_ok (V_int 0L)
+        in
+        List.fold_left step start items
+    | "map" -> V_list (List.map (fun x -> apply (arg "with") [ x ]) items)
+    | "filter" -> V_list (List.filter (fun x -> apply (arg "with") [ x ] = V_bool true) items)
+    | "aggregate" ->
+        let f = arg "with" in
+        (* A total that can fail starts as Result.Ok(start), and stops at the first error. *)
+        let fallible = match e.ty with Some (T_result _ | T_async (T_result _)) -> true | _ -> false in
+        if fallible then
+          List.fold_left
+            (fun total x -> match total with V_ok t -> apply f [ x; t ] | er -> er)
+            (V_ok (arg "start")) items
+        else List.fold_left (fun t x -> apply f [ x; t ]) (arg "start") items
+    | "unique" -> V_list (List.rev (List.fold_left (fun acc x -> if List.exists (same x) acc then acc else x :: acc) [] items))
+    | "to_set" ->
+        let rec go acc = function
+          | [] -> V_ok (V_set (List.rev acc))
+          | x :: rest -> if List.exists (same x) acc then error "DuplicateValueError" else go (x :: acc) rest
+        in
+        go [] items
+    | "to_map" ->
+        let rec go acc = function
+          | [] -> V_ok (V_map (List.rev acc))
+          | en :: rest ->
+              let k = field en "key" in
+              if find_key acc k <> None then error "DuplicateKeyError" else go ((k, field en "value") :: acc) rest
+        in
+        go [] items
+    | _ -> failwith ("List has no " ^ m)
+  and map_method entries m av =
+    let arg n = lookup av n in
+    match m with
+    | "length" -> V_int (Int64.of_int (List.length entries))
+    | "is_empty" -> V_bool (entries = [])
+    | "get" -> ( match find_key entries (arg "key") with Some (_, v) -> V_some v | None -> V_none)
+    | "has" -> V_bool (find_key entries (arg "key") <> None)
+    | "with" ->
+        let k = arg "key" and v = arg "value" in
+        if find_key entries k <> None then V_map (List.map (fun (k', w) -> if same k k' then (k', v) else (k', w)) entries)
+        else V_map (entries @ [ (k, v) ])
+    | "without" -> V_map (List.filter (fun (k', _) -> not (same (arg "key") k')) entries)
+    | "keys" -> V_list (List.map fst entries)
+    | "values" -> V_list (List.map snd entries)
+    | "entries" -> V_list (List.map (fun (k, v) -> V_record ("Entry", [ ("key", k); ("value", v) ])) entries)
+    | _ -> failwith ("Map has no " ^ m)
+  and set_method items m av =
+    let arg n = lookup av n in
+    let has l x = List.exists (same x) l in
+    let other () = match arg "value" with V_set l -> l | _ -> failwith "set" in
+    match m with
+    | "length" -> V_int (Int64.of_int (List.length items))
+    | "is_empty" -> V_bool (items = [])
+    | "has" -> V_bool (has items (arg "value"))
+    | "with" -> let x = arg "value" in V_set (if has items x then items else items @ [ x ])
+    | "without" -> V_set (List.filter (fun y -> not (same (arg "value") y)) items)
+    | "union" -> V_set (items @ List.filter (fun y -> not (has items y)) (other ()))
+    | "intersection" -> let o = other () in V_set (List.filter (has o) items)
+    | "difference" -> let o = other () in V_set (List.filter (fun y -> not (has o y)) items)
+    | "values" -> V_list items
+    | _ -> failwith ("Set has no " ^ m)
+  in
+  match block [] prog.main with
+  | V_int n -> Int64.to_int n
+  | _ -> failwith "the program gave no exit code"
+  | exception Returned (V_int n) -> Int64.to_int n
+
 (* ---------- Formatting ---------- *)
 
 (* Every program has one layout, the one vexc --format writes, and a file in another
@@ -7452,12 +7891,8 @@ let not_formatted file line change how =
 
 (* ---------- Driver ---------- *)
 
-let compile (main_path : string) : string =
-  let prog = load main_path in
-  let c = check prog in
-  evaluate_constructors prog c;
-  let code = generate prog c in
-  (* Last: every file is in its one layout. *)
+(* Every file the last load read is in its one layout. *)
+let check_layout (main_path : string) =
   List.iter
     (fun path ->
       let src = read_file path in
@@ -7465,8 +7900,40 @@ let compile (main_path : string) : string =
       if out <> src then
         let line, expected = first_difference src out in
         not_formatted path line expected (sprintf "vexc --format %s rewrites it" main_path))
-    !loaded_files;
+    !loaded_files
+
+let compile (main_path : string) : string =
+  let prog = load main_path in
+  let c = check prog in
+  evaluate_constructors prog c;
+  let code = generate prog c in
+  (* Last: the layout. *)
+  check_layout main_path;
   code
+
+(* vexc --run main.vex: checks the program like vexc, then runs it without a C compiler. *)
+let run_file (main_path : string) =
+  match
+    let prog = load main_path in
+    let c = check prog in
+    evaluate_constructors prog c;
+    check_layout main_path;
+    (prog, c)
+  with
+  | exception Compile_error (pos, msg) ->
+      eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then main_path else pos.file) pos.line pos.col msg;
+      exit 1
+  | exception Sys_error msg ->
+      prerr_endline msg;
+      exit 1
+  | prog, c -> (
+      Random.self_init ();
+      match interpret prog c ~print:(fun line -> print_string line; print_char '\n') with
+      | code -> flush stdout; exit code
+      | exception Stack_overflow ->
+          flush stdout;
+          prerr_endline "The program called itself too deeply, and stopped.";
+          exit 2)
 
 (* vexc --format main.vex: rewrites the program and the files it imports in their one
    layout. Each file must read as Vex, but not compile yet. *)
@@ -7529,6 +7996,31 @@ let check_source (name : string) (src : string) : (string, pos * string) result 
   | Stack_overflow -> Error (no_pos, "This program is nested too deeply for the compiler.")
   | e -> Error (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e)
 
+(* The playground's Run button: what the program prints, and its exit code, or the
+   first error. A budget of steps stops a program that would never end. *)
+type run_result = Ran of string * int | Stopped of string * string  (* what it printed, and why *)
+
+let run_source (name : string) (src : string) : (run_result, pos * string) result =
+  match check_source name src with
+  | Error e -> Error e
+  | Ok _ -> (
+      let main = parse (lex name src) in
+      let c = check main in
+      let out = Buffer.create 256 in
+      let print line = Buffer.add_string out line; Buffer.add_char out '\n' in
+      Random.self_init ();
+      match interpret ~steps:5_000_000 main c ~print with
+      | code -> Ok (Ran (Buffer.contents out, code))
+      | exception Out_of_steps -> Ok (Stopped (Buffer.contents out, "The program ran for too long in the playground, and was stopped."))
+      | exception Stack_overflow -> Ok (Stopped (Buffer.contents out, "The program called itself too deeply, and stopped."))
+      | exception e ->
+          (* In the browser, a stack that runs out can show up as another exception. *)
+          let text = String.lowercase_ascii (Printexc.to_string e) in
+          let has s = let n = String.length s in let rec at i = i + n <= String.length text && (String.sub text i n = s || at (i + 1)) in at 0 in
+          if has "stack overflow" || has "call stack" || has "too much recursion" then
+            Ok (Stopped (Buffer.contents out, "The program called itself too deeply, and stopped."))
+          else Ok (Stopped (Buffer.contents out, "The playground failed to run this program: " ^ Printexc.to_string e)))
+
 (* The playground's Format button: the program in its one layout, when it reads as Vex. *)
 let format_playground (name : string) (src : string) : (string, pos * string) result =
   try
@@ -7562,6 +8054,7 @@ let list_todos file ~fail_if_any =
 let main () =
   match Sys.argv with
   | [| _; "--format"; file |] -> format_files file
+  | [| _; "--run"; file |] -> run_file file
   | [| _; "--todos"; file |] -> list_todos file ~fail_if_any:false
   | [| _; "--todos"; "--fail"; file |] | [| _; "--fail"; "--todos"; file |] -> list_todos file ~fail_if_any:true
   | [| _; file |] -> (
@@ -7581,7 +8074,7 @@ let main () =
           prerr_endline msg;
           exit 1)
   | _ ->
-      prerr_endline "usage: vexc <file.vex>\n       vexc --format <file.vex>\n       vexc --todos [--fail] <file.vex>";
+      prerr_endline "usage: vexc <file.vex>\n       vexc --format <file.vex>\n       vexc --run <file.vex>\n       vexc --todos [--fail] <file.vex>";
       exit 2
 
 (* In the browser, the playground calls check_source instead. *)

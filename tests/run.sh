@@ -6,7 +6,8 @@
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh --update    rewrites the .expected files
 #
 # Each test has a .expected file next to it: the compiler's message when the program must
-# not compile, or what the program prints followed by its exit code. After changing the
+# not compile, or what the program prints followed by its exit code. A program that runs
+# is also run with vexc --run, which must print the same ("run <name>" when it does not). After changing the
 # compiler on purpose, run with --update and review the changes to the .expected files
 # with git diff.
 #
@@ -71,6 +72,28 @@ formats() {
   (cd "$1" && find . -name "*.vex" | sort | while read -r f; do echo "== $f"; cat "$f"; done)
 }
 
+# interpreted <folder> <file>: what vexc --run prints, and its exit code.
+interpreted() {
+  (cd "$1" && vexc --run "$2" 2>&1; echo "exit $?")
+}
+
+# compare <name> <expected file> <actual>: counts a pass or a failure.
+compare() {
+  if [ -f "$2" ] && [ "$(cat "$2")" = "$3" ]; then
+    passed=$((passed + 1))
+  else
+    failed=$((failed + 1))
+    failures="$failures $1"
+    echo "FAIL  $1"
+    if [ -f "$2" ]; then
+      printf '%s\n' "$3" > "$work/actual"
+      diff "$2" "$work/actual" | sed 's/^/      /' | head -20
+    else
+      echo "      no $2 yet: run with --update"
+    fi
+  fi
+}
+
 # check <name> <expected file> <folder> <file> [<how>]: how is result, todos or formats.
 check() {
   selected "$1" || return 0
@@ -83,18 +106,10 @@ check() {
     fi
     return 0
   fi
-  if [ -f "$2" ] && [ "$(cat "$2")" = "$actual" ]; then
-    passed=$((passed + 1))
-  else
-    failed=$((failed + 1))
-    failures="$failures $1"
-    echo "FAIL  $1"
-    if [ -f "$2" ]; then
-      printf '%s\n' "$actual" > "$work/actual"
-      diff "$2" "$work/actual" | sed 's/^/      /' | head -20
-    else
-      echo "      no $2 yet: run with --update"
-    fi
+  compare "$1" "$2" "$actual"
+  # A program that runs: the interpreter must agree.
+  if [ -z "$5" ] && [ -f "$2" ] && tail -n 1 "$2" | grep -q '^exit [0-9]*$'; then
+    compare "run $1" "$2" "$(interpreted "$3" "$4")"
   fi
 }
 

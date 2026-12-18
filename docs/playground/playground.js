@@ -116,8 +116,46 @@ function showSuccess(result) {
   generated.hidden = false;
 }
 
+const ran = document.getElementById("ran");
+const output = document.getElementById("output");
+const exit = document.getElementById("exit");
+
+// Runs the program in the browser: what it prints, then its exit code.
+function run() {
+  const code = editor.getValue();
+  clearMarks();
+  const result = window.vexRun(code);
+  if (!result.ok) {
+    ran.hidden = true;
+    showError(result);
+    return;
+  }
+  errors.replaceChildren();
+  output.textContent = result.output || "Nothing was printed.";
+  output.classList.toggle("empty", !result.output);
+  if (result.stopped !== undefined) {
+    exit.textContent = result.stopped;
+    exit.classList.add("failed");
+  } else {
+    exit.textContent = `Exit code ${result.exit}` + (result.exit === 0 ? ": success" : "");
+    exit.classList.toggle("failed", result.exit !== 0);
+  }
+  ran.hidden = false;
+}
+
+document.getElementById("run").addEventListener("click", () => {
+  run();
+  editor.focus();
+});
+editor.setOption("extraKeys", {
+  ...editor.getOption("extraKeys"),
+  "Ctrl-Enter": run,
+  "Cmd-Enter": run,
+});
+
 function check() {
   const code = editor.getValue();
+  ran.hidden = true;
   clearMarks();
   const result = window.vexCheck(code);
   if (result.ok) showSuccess(result);
