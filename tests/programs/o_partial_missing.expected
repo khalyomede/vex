@@ -1,4 +1,4 @@
 o_partial_missing.vex:11:41
-This match is not exhaustive: 14 errors are missing, such as ConnectionResetError.
-Add an arm for each one, or end with "OutputError -> ..." to cover all the rest.
+This match is not exhaustive: 14 errors are missing: ConnectionResetError, DestinationUnavailableError, DeviceError, DeviceNotFoundError, FileDescriptorUnavailableError, FileNotDownloadedError, FileTooLargeError, InvalidOutputError, NetworkDownError, NetworkUnreachableError, PermissionDeniedError, QuotaExceededError, SystemBuffersFullError, UnknownOutputError.
+Add an arm for each one.
 (does not compile)

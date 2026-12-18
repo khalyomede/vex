@@ -1,13 +1,14 @@
 platform console
 
 from vex import Assert
+from vex import AssertionError
 from vex import Boolean
 from vex import ConversionError
-from vex import Error
 from vex import Float
 from vex import Integer
 from vex import List
 from vex import Nothing
+from vex import OverflowError
 from vex import Result
 from vex import String
 from vex import Test
@@ -16,27 +17,33 @@ variable age: Integer = 42
 variable price: Float = 2.5
 variable huge: Float = 10000000000000000000000.0
 
+union ConversionTestError {
+    AssertionError
+    ConversionError
+    OverflowError
+}
+
 return await Test.run(tests = [
-    Test(name = "to_string", run = function (): Result<Nothing, Error> {
+    Test(name = "to_string", run = function (): Result<Nothing, ConversionTestError> {
         try Assert.equal(actual = age.to_string(), expected = "42")
         try Assert.equal(actual = price.to_string(), expected = "2.5")
         try Assert.equal(actual = 200.0.to_string(), expected = "200.0")
 
         return Result.Ok
     }),
-    Test(name = "to_float", run = function (): Result<Nothing, Error> {
+    Test(name = "to_float", run = function (): Result<Nothing, ConversionTestError> {
         try Assert.equal(actual = age.to_float(), expected = 42.0)
 
         return Result.Ok
     }),
-    Test(name = "text to numbers", run = function (): Result<Nothing, Error> {
+    Test(name = "text to numbers", run = function (): Result<Nothing, ConversionTestError> {
         try Assert.equal(actual = try "-12".to_integer(), expected = -12)
         try Assert.equal(actual = try "2.5".to_float(), expected = 2.5)
         try Assert.equal(actual = try "7".to_float(), expected = 7.0)
 
         return Result.Ok
     }),
-    Test(name = "rounding", run = function (): Result<Nothing, Error> {
+    Test(name = "rounding", run = function (): Result<Nothing, ConversionTestError> {
         try Assert.equal(actual = try price.round(), expected = 3)
         try Assert.equal(actual = try -2.5.round(), expected = -3)
         try Assert.equal(actual = try price.floor(), expected = 2)
@@ -45,7 +52,7 @@ return await Test.run(tests = [
 
         return Result.Ok
     }),
-    Test(name = "failures", run = function (): Result<Nothing, Error> {
+    Test(name = "failures", run = function (): Result<Nothing, ConversionTestError> {
         variable bad: List<String> = ["", "-", "abc", "1.5", " 1", "+1", "1e3", "99999999999999999999"]
 
         variable failed: List<String> = bad.filter(with = function (text: String): Boolean {

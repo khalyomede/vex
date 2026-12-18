@@ -1,7 +1,6 @@
 platform console
 
 from vex import Boolean
-from vex import DiskFullError
 from vex import Integer
 from vex import Nothing
 from vex import Output
@@ -61,7 +60,6 @@ return match first {
         Result.Error -> 1
     }
     Result.Error(error: GreetError) -> match error {
-        DiskFullError -> 2
         OutputError -> 1
         OverflowError -> 3
     }

@@ -1,0 +1,4 @@
+error_catch_all.vex:21:9
+A match on errors names each one, so a new error is never missed: Error cannot stand for the rest.
+Still to match here: DivisionByZeroError.
+(does not compile)

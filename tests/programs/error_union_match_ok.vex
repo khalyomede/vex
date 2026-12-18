@@ -2,15 +2,16 @@ platform console
 
 from vex import Boolean
 from vex import DivisionByZeroError
-from vex import Error
+from vex import DivisionError
 from vex import Integer
+from vex import OverflowError
 from vex import Result
 
 type Program {}
 
 variable program: Program = Program()
 
-function (program: Program) divide(a: Integer, b: Integer): Result<Integer, Error> {
+function (program: Program) divide(a: Integer, b: Integer): Result<Integer, DivisionError> {
     variable q: Integer = try a.divide(value = b)
 
     return Result.Ok(value = q)
@@ -18,11 +19,11 @@ function (program: Program) divide(a: Integer, b: Integer): Result<Integer, Erro
 
 return match program.divide(a = 1, b = 0) {
     Result.Ok -> 1
-    Result.Error(error: Error) -> match error {
+    Result.Error(error: DivisionError) -> match error {
         DivisionByZeroError -> match error.message().equals(value = "A number was divided by zero.") {
             Boolean.True -> 0
             Boolean.False -> 2
         }
-        Error -> 3
+        OverflowError -> 3
     }
 }

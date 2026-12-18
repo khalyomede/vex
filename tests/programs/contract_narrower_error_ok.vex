@@ -1,14 +1,19 @@
 platform console
 
-from vex import Error
 from vex import Nothing
 from vex import Output
 from vex import OutputError
+from vex import OverflowError
 from vex import Result
 from vex import String
 
+union LogError {
+    OutputError
+    OverflowError
+}
+
 contract Logger {
-    async log(message: String): Result<Nothing, Error>
+    async log(message: String): Result<Nothing, LogError>
 }
 
 type ConsoleLogger implements Logger {
@@ -23,7 +28,7 @@ type App {
     logger: Logger
 }
 
-async function (app: App) start(): Result<Nothing, Error> {
+async function (app: App) start(): Result<Nothing, LogError> {
     try await app.logger.log(message = "started")
 
     return Result.Ok

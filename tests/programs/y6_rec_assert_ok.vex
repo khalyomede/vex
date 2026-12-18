@@ -1,7 +1,7 @@
 platform console
 
 from vex import Assert
-from vex import Error
+from vex import AssertionError
 from vex import Float
 from vex import List
 from vex import Maybe
@@ -18,12 +18,12 @@ type Point {
 }
 
 return await Test.run(tests = [
-    Test(name = "same point", run = function (): Result<Nothing, Error> {
+    Test(name = "same point", run = function (): Result<Nothing, AssertionError> {
         try Assert.equal(actual = Point { x = 1.0, y = 2.0, label = Maybe.None, tags = [] }, expected = Point { y = 2.0, x = 1.0, label = Maybe.None, tags = [] })
 
         return Result.Ok
     }),
-    Test(name = "moved point", run = function (): Result<Nothing, Error> {
+    Test(name = "moved point", run = function (): Result<Nothing, AssertionError> {
         try Assert.equal(actual = Point { x = 1.0, y = 2.0, label = Maybe.Some(value = "a"), tags = ["t"] }, expected = Point { x = 1.5, y = 2.0, label = Maybe.Some(value = "a"), tags = ["t"] })
 
         return Result.Ok

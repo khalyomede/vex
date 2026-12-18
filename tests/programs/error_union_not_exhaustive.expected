@@ -1,0 +1,4 @@
+error_union_not_exhaustive.vex:10:41
+This match is not exhaustive: 15 errors are missing: BrokenPipeError, ConnectionResetError, DestinationUnavailableError, DeviceError, DeviceNotFoundError, FileDescriptorUnavailableError, FileNotDownloadedError, FileTooLargeError, InvalidOutputError, NetworkDownError, NetworkUnreachableError, PermissionDeniedError, QuotaExceededError, SystemBuffersFullError, UnknownOutputError.
+Add an arm for each one.
+(does not compile)

@@ -1,8 +1,8 @@
 platform console
 
-from vex import Error
 from vex import Nothing
 from vex import Output
+from vex import OutputError
 from vex import Result
 from vex import String
 from vex import Test
@@ -10,7 +10,7 @@ from vex import Test
 variable greeting: String = "hello from a test"
 
 return await Test.run(tests = [
-    Test(name = "logs", run = async function (): Result<Nothing, Error> {
+    Test(name = "logs", run = async function (): Result<Nothing, OutputError> {
         try await Output.log(message = greeting)
 
         return Result.Ok

@@ -1,8 +1,5 @@
 platform console
 
-from vex import BrokenPipeError
-from vex import DiskFullError
-from vex import FileDescriptorUnavailableError
 from vex import Integer
 from vex import Nothing
 from vex import Output
@@ -52,11 +49,8 @@ variable visit: Visit = Visit(name = "Anwar", year = 2026)
 
 return match await visit.greet_and_plan() {
     Result.Ok -> 0
-    // Match precisely where it matters, then let OutputError cover every other output error.
+    // Every error of GreetError has an arm: OutputError names its sixteen errors at once.
     Result.Error(error: GreetError) -> match error {
-        DiskFullError -> 2
-        BrokenPipeError -> 3
-        FileDescriptorUnavailableError -> 4
         OutputError -> 1
         OverflowError -> 5
     }

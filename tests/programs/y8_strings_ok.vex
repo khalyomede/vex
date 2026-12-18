@@ -1,8 +1,8 @@
 platform console
 
 from vex import Assert
+from vex import AssertionError
 from vex import Boolean
-from vex import Error
 from vex import Maybe
 from vex import Nothing
 from vex import Result
@@ -14,19 +14,19 @@ variable empty: String = ""
 variable csv: String = "a,,b,"
 
 return await Test.run(tests = [
-    Test(name = "length counts characters", run = function (): Result<Nothing, Error> {
+    Test(name = "length counts characters", run = function (): Result<Nothing, AssertionError> {
         try Assert.equal(actual = word.length(), expected = 3)
         try Assert.equal(actual = empty.length(), expected = 0)
 
         return Result.Ok
     }),
-    Test(name = "is_empty", run = function (): Result<Nothing, Error> {
+    Test(name = "is_empty", run = function (): Result<Nothing, AssertionError> {
         try Assert.true(value = empty.is_empty())
         try Assert.false(value = word.is_empty())
 
         return Result.Ok
     }),
-    Test(name = "contains, starts_with, ends_with", run = function (): Result<Nothing, Error> {
+    Test(name = "contains, starts_with, ends_with", run = function (): Result<Nothing, AssertionError> {
         try Assert.true(value = word.contains(value = "t"))
         try Assert.false(value = word.contains(value = "x"))
         try Assert.true(value = word.contains(value = ""))
@@ -37,7 +37,7 @@ return await Test.run(tests = [
 
         return Result.Ok
     }),
-    Test(name = "split", run = function (): Result<Nothing, Error> {
+    Test(name = "split", run = function (): Result<Nothing, AssertionError> {
         try Assert.equal(actual = csv.split(separator = ","), expected = ["a", "", "b", ""])
         try Assert.equal(actual = word.split(separator = ""), expected = ["é", "t", "é"])
         try Assert.equal(actual = empty.split(separator = ","), expected = [""])
@@ -45,7 +45,7 @@ return await Test.run(tests = [
 
         return Result.Ok
     }),
-    Test(name = "equals on Boolean, List and Maybe", run = function (): Result<Nothing, Error> {
+    Test(name = "equals on Boolean, List and Maybe", run = function (): Result<Nothing, AssertionError> {
         try Assert.true(value = Boolean.True.equals(value = Boolean.True))
         try Assert.false(value = Boolean.True.equals(value = Boolean.False))
         try Assert.true(value = [1, 2].equals(value = [1, 2]))

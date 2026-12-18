@@ -1,18 +1,18 @@
 platform console
 
 from vex import Assert
+from vex import AssertionError
 from vex import Decimal
-from vex import Error
 from vex import List
 from vex import Nothing
 from vex import Result
 from vex import Test
 
 variable tests: List<Test> = [
-    Test(name = "2.5 equals 2.50", run = function (): Result<Nothing, Error> {
+    Test(name = "2.5 equals 2.50", run = function (): Result<Nothing, AssertionError> {
         return Assert.equal(actual = Decimal(value = 2.5), expected = Decimal(value = 2.50))
     }),
-    Test(name = "a cent is missing", run = function (): Result<Nothing, Error> {
+    Test(name = "a cent is missing", run = function (): Result<Nothing, AssertionError> {
         return Assert.equal(actual = Decimal(value = 9.99), expected = Decimal(value = 10.00))
     })
 ]

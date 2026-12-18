@@ -1,7 +1,7 @@
 platform console
 
 from vex import Assert
-from vex import Error
+from vex import AssertionError
 from vex import Integer
 from vex import List
 from vex import Maybe
@@ -13,31 +13,31 @@ from vex import Test
 variable numbers: List<Integer> = [1, 2, 3]
 
 return await Test.run(tests = [
-    Test(name = "same list", run = function (): Result<Nothing, Error> {
+    Test(name = "same list", run = function (): Result<Nothing, AssertionError> {
         try Assert.equal(actual = numbers.map(with = function (n: Integer): Integer {
             return n
         }), expected = [1, 2, 3])
 
         return Result.Ok
     }),
-    Test(name = "first", run = function (): Result<Nothing, Error> {
+    Test(name = "first", run = function (): Result<Nothing, AssertionError> {
         try Assert.equal(actual = numbers.first(), expected = Maybe.Some(value = 1))
 
         return Result.Ok
     }),
-    Test(name = "nested", run = function (): Result<Nothing, Error> {
+    Test(name = "nested", run = function (): Result<Nothing, AssertionError> {
         variable words: List<List<String>> = [["a"], ["b", "c"]]
 
         try Assert.equal(actual = words, expected = [["a"], ["b", "c"]])
 
         return Result.Ok
     }),
-    Test(name = "wrong list", run = function (): Result<Nothing, Error> {
+    Test(name = "wrong list", run = function (): Result<Nothing, AssertionError> {
         try Assert.equal(actual = numbers, expected = [1, 2])
 
         return Result.Ok
     }),
-    Test(name = "none", run = function (): Result<Nothing, Error> {
+    Test(name = "none", run = function (): Result<Nothing, AssertionError> {
         try Assert.equal(actual = numbers.get(index = 5), expected = Maybe.Some(value = 3))
 
         return Result.Ok

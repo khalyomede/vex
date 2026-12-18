@@ -1,3 +1,0 @@
-x_arm_after_catch_all.vex:20:9
-This arm never runs: OverflowError is already matched above.
-(does not compile)

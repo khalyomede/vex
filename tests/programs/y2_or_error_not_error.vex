@@ -1,11 +1,11 @@
 platform console
 
-from vex import Error
+from vex import AssertionError
 from vex import Integer
 from vex import Maybe
 from vex import Result
 
 variable m: Maybe<Integer> = Maybe.Some(value = 1)
-variable r: Result<Integer, Error> = m.or_error(error = 5)
+variable r: Result<Integer, AssertionError> = m.or_error(error = 5)
 
 return 0

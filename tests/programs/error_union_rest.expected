@@ -1,0 +1,4 @@
+error_union_rest.vex:12:9
+OutputError holds DiskFullError, already matched above, so here it would stand for the rest.
+Name each one left instead: BrokenPipeError, ConnectionResetError, DestinationUnavailableError, DeviceError, DeviceNotFoundError, FileDescriptorUnavailableError, FileNotDownloadedError, FileTooLargeError, InvalidOutputError, NetworkDownError, NetworkUnreachableError, PermissionDeniedError, QuotaExceededError, SystemBuffersFullError, UnknownOutputError.
+(does not compile)

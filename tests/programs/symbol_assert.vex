@@ -1,7 +1,7 @@
 platform console
 
 from vex import Assert
-from vex import Error
+from vex import AssertionError
 from vex import List
 from vex import Nothing
 from vex import Result
@@ -9,12 +9,12 @@ from vex import Symbol
 from vex import Test
 
 variable tests: List<Test> = [
-    Test(name = "the second symbol is the flag", run = function (): Result<Nothing, Error> {
+    Test(name = "the second symbol is the flag", run = function (): Result<Nothing, AssertionError> {
         variable symbols: List<Symbol> = "😇🇫🇷".to_symbols()
 
         return Assert.equal(actual = symbols, expected = [Symbol(value = "😇"), Symbol(value = "🇫🇷")])
     }),
-    Test(name = "a wrong flag", run = function (): Result<Nothing, Error> {
+    Test(name = "a wrong flag", run = function (): Result<Nothing, AssertionError> {
         return Assert.equal(actual = Symbol(value = "🇧🇪"), expected = Symbol(value = "🇫🇷"))
     })
 ]

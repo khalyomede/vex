@@ -1427,6 +1427,7 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
 - [Error bubbling (try)](#error-bubbling-try)
 - [Custom errors](#custom-errors)
 - [Built-in errors](#built-in-errors)
+  - [OutputError](#outputerror)
 
 #### Absent values (Maybe)
 
@@ -1527,7 +1528,7 @@ function (error: OutOfStockError) message(): String {
 
 A function that can fail in several ways returns a [union](#unions) of errors.
 
-To react to each error, match it: name the errors you care about, then `Error` for every other one. As in any match on types, the error is of the arm's type inside it.
+To react to each error, match it, naming every error the value can be. A match on errors has no catch-all, so an error added later is a compile error everywhere it must be handled, instead of a surprise in production. Naming a union, like `OutputError`, names all of its errors at once. As in any match on types, the error is of the arm's type inside it.
 
 ```typescript
 from vex import Boolean
@@ -1571,12 +1572,12 @@ variable message: String = match tea.take_from(stock = 2) {
   Result.Ok(left: Integer) -> "${left} left."
   Result.Error(error: OrderError) -> match error {
     OutOfStockError -> "Sorry, no more ${error.product}."
-    Error -> "Something went wrong."
+    OverflowError -> "The quantity is too large."
   }
 }
 ```
 
-`Error` is also a type: `Result<Nothing, Error>` can fail with any error.
+`Error` itself is a contract, never a type: `Result<Nothing, Error>` does not compile. A `Result` names the errors it can give, so every match on them reads against a fixed list.
 
 [Back to Error handling](#error-handling)
 
@@ -1593,9 +1594,85 @@ variable message: String = match tea.take_from(stock = 2) {
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol. |
 | `AssertionError` | A [test](#testing) assertion fails. |
-| `OutputError` | Writing to the output fails: `DiskFullError`, `BrokenPipeError`, `PermissionDeniedError`, and other errors of the system. |
+| `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
 
 Every error has a `message()`.
+
+#### OutputError
+
+A failed write gives the error matching what the system reports:
+
+| Error | When |
+|---|---|
+| `BrokenPipeError` | The output was closed before everything was written, like a program reading it that stopped early. |
+| `ConnectionResetError` | The connection was reset. |
+| `DestinationUnavailableError` | The output has no destination. |
+| `DeviceError` | The device failed to write. |
+| `DeviceNotFoundError` | The output device does not exist. |
+| `DiskFullError` | The disk is full. |
+| `FileDescriptorUnavailableError` | The output is not open. |
+| `FileNotDownloadedError` | The file is not downloaded yet, like a file kept in the cloud. |
+| `FileTooLargeError` | The file is too large. |
+| `InvalidOutputError` | This output cannot be written to. |
+| `NetworkDownError` | The network is down. |
+| `NetworkUnreachableError` | The network cannot be reached. |
+| `PermissionDeniedError` | Writing was not permitted. |
+| `QuotaExceededError` | The disk quota is exceeded. |
+| `SystemBuffersFullError` | The system has no buffer space left. |
+| `UnknownOutputError` | Any other failure the system reports. |
+
+To handle them one by one, a match names all sixteen. Errors handled the same way share an arm:
+
+```typescript
+platform console
+
+from vex import BrokenPipeError
+from vex import ConnectionResetError
+from vex import DestinationUnavailableError
+from vex import DeviceError
+from vex import DeviceNotFoundError
+from vex import DiskFullError
+from vex import FileDescriptorUnavailableError
+from vex import FileNotDownloadedError
+from vex import FileTooLargeError
+from vex import InvalidOutputError
+from vex import NetworkDownError
+from vex import NetworkUnreachableError
+from vex import Output
+from vex import OutputError
+from vex import PermissionDeniedError
+from vex import QuotaExceededError
+from vex import Result
+from vex import SystemBuffersFullError
+from vex import UnknownOutputError
+
+return match await Output.log(message = "Report saved.") {
+  Result.Ok -> 0
+  Result.Error(error: OutputError) -> match error {
+    // The reader stopped early, like `head`: nothing went wrong.
+    BrokenPipeError -> 0
+    DiskFullError
+    FileTooLargeError
+    QuotaExceededError -> 2
+    PermissionDeniedError -> 3
+    ConnectionResetError
+    DestinationUnavailableError
+    DeviceError
+    DeviceNotFoundError
+    FileDescriptorUnavailableError
+    FileNotDownloadedError
+    InvalidOutputError
+    NetworkDownError
+    NetworkUnreachableError
+    SystemBuffersFullError
+    UnknownOutputError -> 1
+  }
+}
+```
+
+When every output error is handled the same way, skip the inner match: `Result.Error -> 1`, or `Result.Error(error: OutputError) -> error.message()`.
+
+`vexc --run` and the playground print to the screen, where writing does not fail.
 
 [Back to Error handling](#error-handling)
 
@@ -1665,7 +1742,9 @@ Your own functions on a built-in type, like `String`, go in a file named after i
 
 Tests live next to the code they check, in a file ending with `_test.vex`, like `Longitude_test.vex`. A test file is a program that lists tests with `Test(name =, run =)`, and runs them with `Test.run(tests =)`.
 
-Inside a test, `Assert` checks values: `Assert.true(value =)`, `Assert.false(value =)`, `Assert.equal(actual =, expected =)` and `Assert.fail(message =)`.
+Inside a test, `Assert` checks values: `Assert.true(value =)`, `Assert.false(value =)`, `Assert.equal(actual =, expected =)` and `Assert.fail(message =)`. A failed check gives an `AssertionError`.
+
+A test's function returns the errors it can fail with: `Result<Nothing, AssertionError>` when it only asserts, or a [union](#unions) of errors when it also uses `try` on something else that can fail.
 
 <!-- skip -->
 ```typescript
@@ -1674,19 +1753,19 @@ platform console
 module app.geography
 
 from vex import Assert
-from vex import Error
+from vex import AssertionError
 from vex import Nothing
 from vex import Result
 from vex import Test
 from app.geography import Longitude
 
 return await Test.run(tests = [
-  Test(name = "keeps a valid longitude", run = function (): Result<Nothing, Error> {
+  Test(name = "keeps a valid longitude", run = function (): Result<Nothing, AssertionError> {
     variable paris: Longitude = Longitude(value = 2.3522)
     try Assert.equal(actual = paris.value, expected = 2.3522)
     return Result.Ok
   }),
-  Test(name = "is east of Greenwich", run = function (): Result<Nothing, Error> {
+  Test(name = "is east of Greenwich", run = function (): Result<Nothing, AssertionError> {
     variable paris: Longitude = Longitude(value = 2.3522)
     try Assert.true(value = paris.is_east())
     return Result.Ok
@@ -4475,6 +4554,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **Functions in fields**
   - [x] **Symbols**: `Symbol(value = "🇫🇷")` is one character as people see it. `String.length()` and `split(separator = "")` now count symbols, so `"été🇫🇷".length()` is 4 instead of 5 in 0.1.
   - [x] **Multi-line texts**
+  - [x] **Fixed lists of errors**: `Error` is only a contract, and a match on errors names every error it can be, with no catch-all.
   - [x] **Embedded formatter in the compiler**: a program that is not formatted does not compile, and `vexc --format` rewrites it.
   - [x] **Todos**: `// @todo Handle refunds`, listed by `vexc --todos`, and `--fail` to stop a release while any is left.
   - [x] **Generic support for Maps**: `Map<K, V>`

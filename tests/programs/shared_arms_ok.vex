@@ -1,7 +1,6 @@
 platform console
 
 from vex import Boolean
-from vex import Error
 from vex import Integer
 from vex import List
 from vex import Output
@@ -39,7 +38,12 @@ function (status: InvoiceStatus) label(): String {
     }
 }
 
-function (count: Integer) grow(): Result<Integer, Error> {
+union GrowError {
+    OutputError
+    OverflowError
+}
+
+function (count: Integer) grow(): Result<Integer, GrowError> {
     variable more: Integer = try count.add(value = 1)
 
     return Result.Ok(value = more)
@@ -56,10 +60,9 @@ variable lines: List<String> = statuses.map(with = function (status: InvoiceStat
 
 variable grown: String = match 9223372036854775807.grow() {
     Result.Ok(value: Integer) -> value.to_string()
-    Result.Error(error: Error) -> match error {
+    Result.Error(error: GrowError) -> match error {
         OverflowError
         OutputError -> "too large or not written"
-        Error -> "other"
     }
 }
 

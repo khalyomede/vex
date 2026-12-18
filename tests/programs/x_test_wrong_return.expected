@@ -1,4 +1,5 @@
 x_test_wrong_return.vex:7:28
-A test's function returns Result<Nothing, Error>: Result.Ok when it passes, an error when it fails.
+A test's function returns Result<Nothing, ...> with the errors it can fail with, like
+Result<Nothing, AssertionError>: Result.Ok when it passes, an error when it fails.
 This one returns Integer.
 (does not compile)

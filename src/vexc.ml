@@ -77,7 +77,8 @@
    functions of the files it imports, and each is declared once in the project.
    Tests are programs next to what they test (Longitude_test.vex), built with Test,
    Assert and Test.run, which prints each result and gives the exit code.
-   Error, as a type, is any error; "Error ->" ends a match on errors.
+   Error is a contract, never a type: a value is always a precise error or a union of
+   them, and a match on errors names each one, so a new error is never missed.
    Result.Ok(value = x), Result.Error(value = e) and Maybe.Some(value = x) name their value
    like any argument. In a match, Result.Ok(total: Integer) -> names it with its type.
    Maybe<T> is Maybe.Some(value = ...) or Maybe.None, matched like a Result; list.get,
@@ -1990,6 +1991,11 @@ let rec resolve (u : unions) (t : type_expr) : ty =
       T_result (v, e)
   | n when List.mem n error_types -> arity 0; T_error n
   | n when Hashtbl.mem u.enums n -> arity 0; T_enum n
+  | "Error" ->
+      fail t.tpos
+        "Error is a contract that error types implement, not a type: a value is always a precise error,\n\
+         so every match on it names a fixed list. Name the error, like OutputError, or declare the errors it can be:\n\
+         union AppError {\n    OutputError\n    OverflowError\n}"
   | n when Hashtbl.mem u.decls n -> arity 0; if Hashtbl.mem u.oneof n then T_oneof n else T_union n
   | n when Hashtbl.mem u.contracts n -> arity 0; T_contract n
   | n when Hashtbl.mem u.types n ->
@@ -2721,7 +2727,7 @@ and infer_desc ctx env e : ty =
        | T_result (T_nothing, err), _ when is_error err -> ()
        | t, _ ->
            fail f.pos
-             (sprintf "A test's function returns Result<Nothing, Error>: Result.Ok when it passes, an error when it fails.\nThis one returns %s."
+             (sprintf "A test's function returns Result<Nothing, ...> with the errors it can fail with, like\nResult<Nothing, AssertionError>: Result.Ok when it passes, an error when it fails.\nThis one returns %s."
                 (show_ty t)));
       T_test
   (* Only a number written in the code: its digits are read as written, so 2.50 keeps its
@@ -3442,18 +3448,28 @@ and error_arms ctx match_pos arms st : (arm * ty) list =
                  sprintf "This value is %s, so '%s.%s' cannot match it. Match its types instead, like: %s ->"
                    (show_full u st) enum variant (List.hd all))
         | P_type n ->
+            if n = "Error" && errors then
+              fail a.arm_pos
+                (sprintf "A match on errors names each one, so a new error is never missed: Error cannot stand for the rest.\nStill to match here: %s."
+                   (String.concat ", " (name_errors u st (minus all !covered))));
             let t = resolve u { tname = n; targs = []; tpos = a.arm_pos; tfunc = None } in
             if errors && not (is_error t) then
               fail a.arm_pos (sprintf "%s is not an error type, so it cannot match an error." n);
             if (not errors) && type_leaves u t = [] then
               fail a.arm_pos (sprintf "%s can never be here, because this value is %s." n (show_full u st));
-            (* Error matches any error: whatever the arms above left. *)
-            let l = if n = "Error" && errors then all else type_leaves u t in
+            let l = type_leaves u t in
             if not (subset l all) then
               fail a.arm_pos
                 (sprintf "%s can never be here, because this value is %s." n (show_full u st));
             if subset l !covered then
               fail a.arm_pos (sprintf "This arm never runs: %s is already matched above." n);
+            (* A union whose members were partly matched above would stand for the rest. *)
+            (match List.filter (fun x -> List.mem x !covered) l with
+             | [] -> ()
+             | matched ->
+                 fail a.arm_pos
+                   (sprintf "%s holds %s, already matched above, so here it would stand for the rest.\nName each one left instead: %s."
+                      n (and_list matched) (String.concat ", " (minus l !covered))));
             covered := !covered @ minus l !covered;
             (a, t))
       arms
@@ -3463,13 +3479,11 @@ and error_arms ctx match_pos arms st : (arm * ty) list =
    | [ m ] -> fail match_pos (sprintf "This match is not exhaustive: %s is missing." m)
    | ms when List.length ms <= 3 ->
        fail match_pos (sprintf "This match is not exhaustive: %s are missing." (and_list ms))
-   | m :: _ as ms ->
-       let cover = match st with T_union n | T_oneof n -> n | _ -> m in
+   | ms ->
        fail match_pos
          (sprintf
-            "This match is not exhaustive: %d %s are missing, such as %s.\n\
-             Add an arm for each one, or end with \"%s -> ...\" to cover all the rest."
-            (List.length ms) (if errors then "errors" else "types") m cover));
+            "This match is not exhaustive: %d %s are missing: %s.\nAdd an arm for each one."
+            (List.length ms) (if errors then "errors" else "types") (String.concat ", " (name_errors u st ms))));
   typed
 
 and check_match ctx env e scrutinee arms expected : ty =

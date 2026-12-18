@@ -1,9 +1,9 @@
 platform console
 
 from vex import Assert
+from vex import AssertionError
 from vex import Decimal
 from vex import Entry
-from vex import Error
 from vex import List
 from vex import Map
 from vex import Maybe
@@ -18,16 +18,16 @@ variable prices: Map<String, Decimal> = [
 ]
 
 variable tests: List<Test> = [
-    Test(name = "the order does not matter", run = function (): Result<Nothing, Error> {
+    Test(name = "the order does not matter", run = function (): Result<Nothing, AssertionError> {
         return Assert.equal(actual = prices, expected = [
             "pear": Decimal(value = 2.1),
             "apple": Decimal(value = 1.2)
         ])
     }),
-    Test(name = "the first entry", run = function (): Result<Nothing, Error> {
+    Test(name = "the first entry", run = function (): Result<Nothing, AssertionError> {
         return Assert.equal(actual = prices.entries().first(), expected = Maybe.Some(value = Entry(key = "apple", value = Decimal(value = 1.20))))
     }),
-    Test(name = "a price changed", run = function (): Result<Nothing, Error> {
+    Test(name = "a price changed", run = function (): Result<Nothing, AssertionError> {
         return Assert.equal(actual = prices.with(key = "pear", value = Decimal(value = 2.30)), expected = prices)
     })
 ]

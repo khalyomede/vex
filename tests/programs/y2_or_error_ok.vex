@@ -4,6 +4,7 @@ from vex import Boolean
 from vex import Error
 from vex import Integer
 from vex import List
+from vex import OverflowError
 from vex import Result
 from vex import String
 
@@ -17,7 +18,12 @@ function (error: EmptyError) message(): String {
     return "The list is empty."
 }
 
-function (program: Program) first_doubled(numbers: List<Integer>): Result<Integer, Error> {
+union FirstDoubledError {
+    EmptyError
+    OverflowError
+}
+
+function (program: Program) first_doubled(numbers: List<Integer>): Result<Integer, FirstDoubledError> {
     variable first: Integer = try numbers.first().or_error(error = EmptyError())
     variable doubled: Integer = try first.multiply(value = 2)
 
@@ -33,7 +39,7 @@ variable a: Integer = match program.first_doubled(numbers = [21]) {
 
 variable b: String = match program.first_doubled(numbers = empty) {
     Result.Ok -> "?"
-    Result.Error(error: Error) -> error.message()
+    Result.Error(error: FirstDoubledError) -> error.message()
 }
 
 return match a.equals(value = 42).and(value = b.equals(value = "The list is empty.")) {

@@ -1,6 +1,6 @@
 platform console
 
-from vex import Error
+from vex import AssertionError
 from vex import Integer
 from vex import Result
 
@@ -8,7 +8,7 @@ type Program {}
 
 variable program: Program = Program()
 
-function (program: Program) f(n: Integer): Result<Integer, Error> {
+function (program: Program) f(n: Integer): Result<Integer, AssertionError> {
     return Result.Ok(value = n)
 }
 

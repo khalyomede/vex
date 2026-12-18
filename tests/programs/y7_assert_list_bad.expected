@@ -1,3 +1,3 @@
 y7_assert_list_bad.vex:15:35
-List<Result<Integer, Error>> cannot be compared, because it can hold a Result<Integer, Error>, which cannot be compared.
+List<Result<Integer, AssertionError>> cannot be compared, because it can hold a Result<Integer, AssertionError>, which cannot be compared.
 (does not compile)

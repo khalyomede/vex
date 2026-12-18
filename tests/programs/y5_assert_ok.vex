@@ -1,7 +1,7 @@
 platform console
 
 from vex import Assert
-from vex import Error
+from vex import AssertionError
 from vex import Float
 from vex import List
 from vex import Maybe
@@ -32,7 +32,7 @@ union Shape {
 variable dot: Shape = Dot()
 
 return await Test.run(tests = [
-    Test(name = "same circle", run = function (): Result<Nothing, Error> {
+    Test(name = "same circle", run = function (): Result<Nothing, AssertionError> {
         variable left: Shape = Circle(radius = 1.0, label = "a")
         variable right: Shape = Circle(radius = 1.0, label = "a")
 
@@ -40,7 +40,7 @@ return await Test.run(tests = [
 
         return Result.Ok
     }),
-    Test(name = "different group", run = function (): Result<Nothing, Error> {
+    Test(name = "different group", run = function (): Result<Nothing, AssertionError> {
         variable inner: Shape = Circle(radius = 1.0, label = "a")
         variable left: Shape = Group(name = "g", shapes = [inner, dot], main = Maybe.None)
         variable right: Shape = Group(name = "g", shapes = [inner], main = Maybe.Some(value = inner))
@@ -49,7 +49,7 @@ return await Test.run(tests = [
 
         return Result.Ok
     }),
-    Test(name = "dot", run = function (): Result<Nothing, Error> {
+    Test(name = "dot", run = function (): Result<Nothing, AssertionError> {
         variable circle: Shape = Circle(radius = 2.5, label = "b")
 
         try Assert.equal(actual = dot, expected = circle)

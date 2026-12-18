@@ -1,11 +1,25 @@
 platform console
 
+from vex import BrokenPipeError
+from vex import ConnectionResetError
+from vex import DestinationUnavailableError
+from vex import DeviceError
+from vex import DeviceNotFoundError
 from vex import DiskFullError
+from vex import FileDescriptorUnavailableError
+from vex import FileNotDownloadedError
+from vex import FileTooLargeError
+from vex import InvalidOutputError
+from vex import NetworkDownError
+from vex import NetworkUnreachableError
 from vex import Output
 from vex import OutputError
 from vex import OverflowError
+from vex import PermissionDeniedError
 from vex import QuotaExceededError
 from vex import Result
+from vex import SystemBuffersFullError
+from vex import UnknownOutputError
 
 union LogFailure {
     DiskFullError
@@ -21,6 +35,19 @@ return match await Output.log(message = "narrow") {
     Result.Ok -> 0
     Result.Error(error: OutputError) -> match error {
         LogFailure -> 2
-        OutputError -> 1
+        BrokenPipeError
+        ConnectionResetError
+        DestinationUnavailableError
+        DeviceError
+        DeviceNotFoundError
+        FileDescriptorUnavailableError
+        FileNotDownloadedError
+        FileTooLargeError
+        InvalidOutputError
+        NetworkDownError
+        NetworkUnreachableError
+        PermissionDeniedError
+        SystemBuffersFullError
+        UnknownOutputError -> 1
     }
 }

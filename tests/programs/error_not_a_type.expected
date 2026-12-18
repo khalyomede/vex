@@ -1,0 +1,8 @@
+error_not_a_type.vex:9:50
+Error is a contract that error types implement, not a type: a value is always a precise error,
+so every match on it names a fixed list. Name the error, like OutputError, or declare the errors it can be:
+union AppError {
+    OutputError
+    OverflowError
+}
+(does not compile)

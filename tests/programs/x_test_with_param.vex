@@ -1,13 +1,13 @@
 platform console
 
-from vex import Error
+from vex import AssertionError
 from vex import Integer
 from vex import Nothing
 from vex import Result
 from vex import Test
 
 return await Test.run(tests = [
-    Test(name = "x", run = function (n: Integer): Result<Nothing, Error> {
+    Test(name = "x", run = function (n: Integer): Result<Nothing, AssertionError> {
         return Result.Ok
     })
 ])

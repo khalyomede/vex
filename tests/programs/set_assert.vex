@@ -1,7 +1,8 @@
 platform console
 
 from vex import Assert
-from vex import Error
+from vex import AssertionError
+from vex import DuplicateValueError
 from vex import List
 from vex import Nothing
 from vex import Result
@@ -9,18 +10,23 @@ from vex import Set
 from vex import String
 from vex import Test
 
+union SetTestError {
+    AssertionError
+    DuplicateValueError
+}
+
 variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
 
 variable tests: List<Test> = [
-    Test(name = "the order does not matter", run = function (): Result<Nothing, Error> {
+    Test(name = "the order does not matter", run = function (): Result<Nothing, SetTestError> {
         variable reordered: Set<String> = try ["sale", "new"].to_set()
 
         return Assert.equal(actual = tags, expected = reordered)
     }),
-    Test(name = "a tag is missing", run = function (): Result<Nothing, Error> {
+    Test(name = "a tag is missing", run = function (): Result<Nothing, AssertionError> {
         return Assert.equal(actual = tags.without(value = "sale"), expected = tags)
     }),
-    Test(name = "nothing left", run = function (): Result<Nothing, Error> {
+    Test(name = "nothing left", run = function (): Result<Nothing, AssertionError> {
         return Assert.equal(actual = tags.difference(value = tags), expected = Set<String>.empty().with(value = "new"))
     })
 ]
