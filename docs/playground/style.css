@@ -71,6 +71,57 @@ button:hover, select:hover { border-color: var(--moon); }
 button.primary { background: var(--moon); border-color: var(--moon); color: var(--night); font-weight: 600; }
 button.primary:hover { filter: brightness(1.1); }
 
+/* Run, and an arrow for the other actions: one control, also on a phone. */
+.actions { position: relative; display: flex; }
+.actions #run { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-left: 16px; padding-right: 14px; }
+.actions .more {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(11, 18, 34, 0.35);
+}
+.actions .more svg { width: 12px; height: 8px; fill: none; stroke: var(--night); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.actions .more[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  min-width: 220px;
+  padding: 6px;
+  background: var(--dusk);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: none;
+}
+.menu button:hover, .menu button:focus-visible { background: var(--line); outline: none; }
+.menu button span { display: block; color: var(--muted); font-size: 13px; }
+
+.toast {
+  position: fixed;
+  top: 64px;
+  right: 20px;
+  z-index: 20;
+  padding: 8px 14px;
+  background: var(--moon);
+  color: var(--night);
+  border-radius: 8px;
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
 main {
   flex: 1;
   display: grid;

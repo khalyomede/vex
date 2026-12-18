@@ -191,16 +191,52 @@ document.getElementById("format").addEventListener("click", () => {
   editor.focus();
 });
 
-document.getElementById("share").addEventListener("click", async (event) => {
+// The arrow next to Run opens the other actions.
+const more = document.getElementById("more");
+const menu = document.getElementById("menu");
+
+function openMenu(open) {
+  menu.hidden = !open;
+  more.setAttribute("aria-expanded", String(open));
+  if (open) menu.querySelector("button").focus();
+}
+
+more.addEventListener("click", () => openMenu(menu.hidden));
+menu.addEventListener("click", () => openMenu(false));
+document.addEventListener("click", (event) => {
+  if (!menu.hidden && !menu.contains(event.target) && !more.contains(event.target)) openMenu(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !menu.hidden) {
+    openMenu(false);
+    more.focus();
+  }
+});
+menu.addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  event.preventDefault();
+  const items = [...menu.querySelectorAll("button")];
+  const at = items.indexOf(document.activeElement);
+  items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+});
+
+const toast = document.getElementById("toast");
+let toastTimer;
+function showToast(text) {
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toast.hidden = true), 2000);
+}
+
+document.getElementById("share").addEventListener("click", async () => {
   check();
-  const button = event.currentTarget;
   try {
     await navigator.clipboard.writeText(location.href);
-    button.textContent = "Link copied";
+    showToast("Link copied");
   } catch {
-    button.textContent = "Copy the address";
+    showToast("Copy the address from the address bar");
   }
-  setTimeout(() => (button.textContent = "Share"), 2000);
 });
 
 const shared = codeFromAddress();
