@@ -143,13 +143,45 @@ Vex favors safety and clarity over raw speed. Programs compile to native code, t
 
 To try Vex without installing anything, open the [playground](https://khalyomede.github.io/vex/playground/): write a program in your browser, the compiler checks it as you type, and the Run button runs it right there.
 
+To install the compiler, build it from its source: a single OCaml file. You need OCaml and a C compiler, which `vexc` also uses to turn programs into binaries:
+
+- macOS: `brew install ocaml`, and the Xcode Command Line Tools (`xcode-select --install`).
+- Debian and Ubuntu: `sudo apt install ocaml-nox gcc`.
+- Windows: use WSL, then follow the Debian and Ubuntu line.
+
+Then, from this folder:
+
+```bash
+ocamlopt src/vexc.ml -o vexc
+```
+
+Move `vexc` to a folder of your `PATH`, like `/usr/local/bin`, to use it from anywhere. After pulling a newer Vex, build it again.
+
+Compile your program, then run it:
+
+```bash
+vexc main.vex
+```
+
+```bash
+./main
+```
+
+A program compiles only once it follows the one [layout](#formatting). When it does not, the compiler says so ("This file is not formatted"): rewrite the program, and the files it imports, in that layout, then compile again:
+
+```bash
+vexc --format main.vex
+```
+
 To run Vex programs without installing OCaml or a C compiler, use Docker Compose, from this folder.
 
 Build the image:
 
 ```bash
-docker compose build
+docker compose build --no-cache ocaml
 ```
+
+Build it again the same way after pulling a newer Vex: the image holds the compiler as it was when built, and `--no-cache` makes sure it is built from scratch.
 
 Compile your program:
 
@@ -161,6 +193,12 @@ Run your program:
 
 ```bash
 docker compose run --rm --entrypoint ./examples/main ocaml
+```
+
+When the compiler says "This file is not formatted", rewrite the program, and the files it imports, in the one [layout](#formatting), then compile again:
+
+```bash
+docker compose run --rm ocaml --format examples/main.vex
 ```
 
 [Back to Installation](#installation)
