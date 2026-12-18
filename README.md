@@ -4480,14 +4480,13 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **Generic support for Maps**: `Map<K, V>`
   - [x] **Generic support for Set**: `Set<T>`
   - [x] **Generic support**: `<T>` syntax.
-  - [x] **Random**: random values from the system's secure source in compiled programs. `vexc --run` and the playground use a weaker source for now.
+  - [x] **Random**: secure random values, from the system's source, and from the browser's in the playground.
 - **0.3**
   - [ ] **Files, network and console input**
   - [ ] **JSON**: `response.json<Book>()`.
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - [ ] **`Bytes`**: raw data, for files and HTTP bodies.
   - [ ] **`Random.bytes(length =)`**, with `Bytes`, and fakes for `Random` in tests, to fix the values.
-  - [ ] **Secure random everywhere**: `vexc --run` and the playground draw from the system's secure source too, like compiled programs.
 - **0.4**
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.

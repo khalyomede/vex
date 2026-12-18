@@ -7079,6 +7079,31 @@ let load (main_path : string) : program =
 
 exception Out_of_steps
 
+(* Where random values come from: the system's secure source, like compiled programs.
+   The playground replaces it with the browser's, crypto.getRandomValues. *)
+let random_source : (int -> string) ref =
+  ref (fun n ->
+      let ic = open_in_bin "/dev/urandom" in
+      Fun.protect ~finally:(fun () -> close_in ic) (fun () -> really_input_string ic n))
+
+(* 64 random bits. *)
+let random_bits () = String.get_int64_le (!random_source 8) 0
+
+(* From minimum to maximum, both included, each as likely: the bits above the largest
+   multiple of the span are drawn again, so no value comes up more often. *)
+let random_between minimum maximum =
+  let span = Int64.add (Int64.sub maximum minimum) 1L in
+  if span = 0L then random_bits () (* every Integer *)
+  else
+    let skip = Int64.unsigned_rem (Int64.neg span) span in
+    let rec draw () =
+      let r = random_bits () in
+      if Int64.unsigned_compare r skip < 0 then draw () else Int64.add minimum (Int64.unsigned_rem r span)
+    in
+    draw ()
+
+let random_below n = Int64.to_int (random_between 0L (Int64.of_int (n - 1)))
+
 let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string -> unit) : int =
   let u = c.u in
   let fuel = ref steps in
@@ -7141,22 +7166,6 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
     | T_maybe _, V_none -> "Maybe.None"
     | T_maybe i, V_some x -> "Maybe.Some(value = " ^ show i x ^ ")"
     | _ -> failwith ("cannot show a value of type " ^ show_ty t)
-  in
-  let random_bits () =
-    (* 64 random bits, from three draws. *)
-    let a = Int64.of_int (Random.bits ()) and b = Int64.of_int (Random.bits ()) and d = Int64.of_int (Random.bits () land 0xF) in
-    Int64.logor (Int64.shift_left a 34) (Int64.logor (Int64.shift_left b 4) d)
-  in
-  (* From minimum to maximum, both included, each as likely. *)
-  let random_between minimum maximum =
-    let span = Int64.add (Int64.sub maximum minimum) 1L in
-    if span > 0L then Int64.add minimum (Random.int64 span)
-    else
-      let rec draw () =
-        let r = random_bits () in
-        if r >= minimum && r <= maximum then r else draw ()
-      in
-      draw ()
   in
   let error n = V_error (V_builtin_error n) in
   let message_of call er =
@@ -7264,18 +7273,18 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
                 | `In l, `In h -> V_ok (V_decimal (random_between l h, scale))
                 | _ -> error "OverflowError")
         | _ -> failwith "Random.decimal")
-    | Static ("Random", "boolean", []) -> V_bool (Random.bool ())
+    | Static ("Random", "boolean", []) -> V_bool (Char.code (!random_source 1).[0] land 1 = 1)
     | Static ("Random", "pick", [ a ]) -> (
         match eval env a.value with
         | V_list [] -> V_none
-        | V_list items -> V_some (List.nth items (Random.int (List.length items)))
+        | V_list items -> V_some (List.nth items (random_below (List.length items)))
         | _ -> failwith "Random.pick")
     | Static ("Random", "shuffle", [ a ]) -> (
         match eval env a.value with
         | V_list items ->
             let arr = Array.of_list items in
             for i = Array.length arr - 1 downto 1 do
-              let j = Random.int (i + 1) in
+              let j = random_below (i + 1) in
               let x = arr.(i) in
               arr.(i) <- arr.(j);
               arr.(j) <- x
@@ -7927,7 +7936,6 @@ let run_file (main_path : string) =
       prerr_endline msg;
       exit 1
   | prog, c -> (
-      Random.self_init ();
       match interpret prog c ~print:(fun line -> print_string line; print_char '\n') with
       | code -> flush stdout; exit code
       | exception Stack_overflow ->
@@ -8008,7 +8016,6 @@ let run_source (name : string) (src : string) : (run_result, pos * string) resul
       let c = check main in
       let out = Buffer.create 256 in
       let print line = Buffer.add_string out line; Buffer.add_char out '\n' in
-      Random.self_init ();
       match interpret ~steps:5_000_000 main c ~print with
       | code -> Ok (Ran (Buffer.contents out, code))
       | exception Out_of_steps -> Ok (Stopped (Buffer.contents out, "The program ran for too long in the playground, and was stopped."))
