@@ -1,0 +1,86 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Random
+from vex import Result
+from vex import String
+
+type Basket {
+    owner: String
+    fruits: List<String>
+}
+
+// Owns its receiver and its parameter, and gives back a new basket.
+function (basket: Basket) with_fruit(fruit: String): Basket {
+    return Basket(owner = basket.owner, fruits = basket.fruits.append(value = fruit))
+}
+
+// Leaves through a failing try while lists are alive.
+function (basket: Basket) weights(texts: List<String>): Result<List<Integer>, ConversionError> {
+    variable kept: List<String> = texts.filter(with = function (text: String): Boolean {
+        return text.is_empty().equals(value = Boolean.False)
+    })
+
+    variable first: Integer = try kept.first().value_or(default = "0").to_integer()
+    variable second: Integer = try kept.last().value_or(default = "0").to_integer()
+
+    return Result.Ok(value = [first, second])
+}
+
+variable basket: Basket = Basket(owner = "Ada", fruits = ["apple", "pear"])
+variable fuller: Basket = basket.with_fruit(fruit = "plum").with_fruit(fruit = "fig")
+variable rows: List<List<String>> = [fuller.fruits, basket.fruits, ["${fuller.owner}'s"]]
+
+variable long: List<String> = fuller.fruits.filter(with = function (fruit: String): Boolean {
+    return fruit.length().is_greater_than(value = 3)
+})
+
+variable shouted: List<String> = long.map(with = function (fruit: String): String {
+    return "${fruit}!"
+})
+
+variable joined: String = rows.map(with = function (row: List<String>): String {
+    return row.join(separator = "+")
+}).join(separator = " | ")
+
+variable twice: List<String> = shouted.append(value = "apple!").unique()
+variable unique: String = twice.join(separator = ",")
+
+variable letters: Integer = fuller.fruits.aggregate(start = 0, with = function (fruit: String, total: Integer): Integer {
+    return match total.add(value = fruit.length()) {
+        Result.Ok(value: Integer) -> value
+        Result.Error -> total
+    }
+})
+
+variable mixed: List<String> = Random.shuffle(list = fuller.fruits)
+variable size: Integer = mixed.length()
+
+variable some: Boolean = match Random.pick(list = mixed) {
+    Maybe.Some -> Boolean.True
+    Maybe.None -> Boolean.False
+}
+
+variable good: String = match basket.weights(texts = ["", "12", "30"]) {
+    Result.Ok(value: List<Integer>) -> value.map(with = function (weight: Integer): String {
+        return "${weight}"
+    }).join(separator = ",")
+    Result.Error -> "refused"
+}
+
+variable bad: String = match basket.weights(texts = ["12", "many"]) {
+    Result.Ok(value: List<Integer>) -> value.map(with = function (weight: Integer): String {
+        return "${weight}"
+    }).join(separator = ",")
+    Result.Error -> "refused"
+}
+
+return match await Output.log(message = "${joined} / ${unique} / ${letters} ${size} ${some} / ${good} ${bad}") {
+    Result.Error -> 1
+    Result.Ok -> 0
+}

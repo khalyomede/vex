@@ -5639,6 +5639,8 @@ let generate (prog : program) (c : checked) : string =
     | T_entry (k, v) -> counted k || counted v
     (* A Maybe's value is in a block of its own, counted even for a number. *)
     | T_maybe _ -> true
+    (* A list's items are in a block of their own, counted even when empty. *)
+    | T_list _ -> true
     | T_result (v, _) -> counted v
     | _ -> false
   in
@@ -5682,6 +5684,14 @@ let generate (prog : program) (c : checked) : string =
         | _, T_maybe i ->
             sprintf "  if (a.value && vex_drop(a.value)) {\n    %s\n    vex_free(a.value);\n  }\n"
               (release i (sprintf "(*(%s *)a.value)" (c_type i)))
+        | "share", T_list _ -> "  if (a.items) vex_retain(a.items);\n  return a;\n"
+        | _, T_list i ->
+            let each =
+              if counted i then
+                sprintf "    for (int64_t i = 0; i < a.length; i++) { %s}\n" (release i (sprintf "((%s *)a.items)[i]" (c_type i)))
+              else ""
+            in
+            sprintf "  if (a.items && vex_drop(a.items)) {\n%s    vex_free(a.items);\n  }\n" each
         | "share", T_result (v, _) -> sprintf "  if (a.ok) a.value = %s;\n  return a;\n" (share v "a.value")
         | _, T_result (v, _) -> sprintf "  if (a.ok) { %s}\n" (release v "a.value")
         | "share", _ ->
@@ -5697,6 +5707,23 @@ let generate (prog : program) (c : checked) : string =
   let boxed t x =
     let b = fresh () in
     sprintf "({ %s *%s = vex_alloc(sizeof(%s)); *%s = %s; (void *)%s; })" (c_type t) b (c_type t) b (share t x) b
+  in
+  (* A new block of n items of type t, each a share of the item at from, a C pointer. *)
+  let copied t n from =
+    let b = fresh () and i = fresh () in
+    sprintf "({ %s *%s = vex_alloc(%s * sizeof(%s)); for (int64_t %s = 0; %s < %s; %s++) %s[%s] = %s; %s; })" (c_type t) b n
+      (c_type t) i i n i b i (share t (sprintf "((%s *)%s)[%s]" (c_type t) from i)) b
+  in
+  (* Statements giving a map, a C value just built from copies, its own share of each key
+     and value. *)
+  let own_map m k v =
+    let i = fresh () in
+    let part t field =
+      if counted t then sprintf "((%s *)%s.%s)[%s] = %s; " (c_type t) m field i (share t (sprintf "((%s *)%s.%s)[%s]" (c_type t) m field i))
+      else ""
+    in
+    let body = part k "keys" ^ (match v with Some v -> part v "values" | None -> "") in
+    if body = "" then "" else sprintf "for (int64_t %s = 0; %s < %s.length; %s++) { %s} " i i m i body
   in
   let scopes : (string * ty) list ref list ref = ref [] in
   let release_var (x, t) = release t ("v_" ^ x) in
@@ -5836,7 +5863,9 @@ let generate (prog : program) (c : checked) : string =
         let k, v = match ty_of e with T_map (k, v) -> (k, v) | _ -> assert false in
         let l = fresh () in
         need (T_list (T_entry (k, v)));
-        sprintf "({ %s %s = %s; %s; })" (c_type (T_list (T_entry (k, v)))) l (gen ret a.value) (map_of_entries l k v)
+        let lt = T_list (T_entry (k, v)) and m = fresh () in
+        sprintf "({ %s %s = %s; vex_Map %s = ({ %s; }); %s%s%s; })" (c_type lt) l (gen ret a.value) m (map_of_entries l k v)
+          (own_map m k (Some v)) (release lt l) m
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, param_tys, cret) ->
@@ -5876,19 +5905,24 @@ let generate (prog : program) (c : checked) : string =
     | Static ("Random", "shuffle", [ a ]) ->
         (* Fisher-Yates on a copy: every order is as likely. *)
         let lt = ty_of a.value in
-        let it = match lt with T_list t -> c_type t | _ -> assert false in
-        let l = fresh () and b = fresh () and i = fresh () and j = fresh () and x = fresh () in
+        let item = match lt with T_list t -> t | _ -> assert false in
+        let it = c_type item in
+        let l = fresh () and b = fresh () and i = fresh () and j = fresh () and x = fresh () and r = fresh () in
         sprintf
-          "({ %s %s = %s; %s *%s = vex_alloc(%s.length * sizeof(%s)); if (%s.length) memcpy(%s, %s.items, %s.length * sizeof(%s)); \
+          "({ %s %s = %s; %s *%s = %s; \
            for (int64_t %s = %s.length - 1; %s > 0; %s--) { int64_t %s = (int64_t)vex_random_below((uint64_t)%s + 1); %s %s = %s[%s]; %s[%s] = %s[%s]; %s[%s] = %s; } \
-           (%s){ %s.length, %s }; })"
-          (c_type lt) l (gen ret a.value) it b l it l b l l it
+           %s %s = { %s.length, %s }; %s%s; })"
+          (c_type lt) l (gen ret a.value) it b (copied item (l ^ ".length") (l ^ ".items"))
           i l i i j i it x b i b i b j b j x
-          (c_type lt) l b
-    | Static ("Symbol", "from_codes", [ a ]) -> sprintf "vex_Symbol_from_codes(%s)" (gen ret a.value)
+          (c_type lt) r l b (release lt l) r
+    | Static ("Symbol", "from_codes", [ a ]) ->
+        let l = fresh () and r = fresh () in
+        sprintf "({ vex_List_Integer %s = %s; __auto_type %s = vex_Symbol_from_codes(%s); %s%s; })" l (gen ret a.value) r l
+          (release (T_list T_integer) l) r
     | Static ("Test", "run", [ a ]) ->
-        let l = fresh () in
-        sprintf "({ vex_List_Test %s = %s; vex_test_run(%s.length, %s.items); })" l (gen ret a.value) l l
+        let l = fresh () and r = fresh () in
+        sprintf "({ vex_List_Test %s = %s; __auto_type %s = vex_test_run(%s.length, %s.items); %s%s; })" l (gen ret a.value) r l l
+          (release (T_list T_test) l) r
     | Static ("Assert", "equal", args) when (match ty_of (List.hd args).value with T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
         let t = ty_of (List.hd args).value in
         (* The arguments in written order; the message shows the expected value first. *)
@@ -6197,7 +6231,7 @@ let generate (prog : program) (c : checked) : string =
     | "difference" -> sprintf "({ %svex_set_keep(%s, %s, 0, %s); })" pre sv arg fns
     | "values" ->
         need (T_list t);
-        sprintf "({ %s(%s){ %s.length, %s.keys }; })" pre (c_type (T_list t)) sv sv
+        sprintf "({ %s(%s){ %s.length, %s }; })" pre (c_type (T_list t)) sv (copied t (sv ^ ".length") (sv ^ ".keys"))
     | _ -> assert false
   (* The functions of a Map. The receiver, then the arguments, are evaluated in written order. *)
   and gen_map_method ret receiver m args =
@@ -6229,7 +6263,7 @@ let generate (prog : program) (c : checked) : string =
         sprintf "({ %s__auto_type %s = %s; %s%s; })" outer r code done_ r
     in
     let find () = sprintf "vex_map_find(%s, &%s, sizeof(%s), %s, %s)" mv (tmp "key") kt hash equals in
-    let list_of t items = need (T_list t); sprintf "(%s){ %s.length, %s }" (c_type (T_list t)) mv items in
+    let list_of t items = need (T_list t); sprintf "(%s){ %s.length, %s }" (c_type (T_list t)) mv (copied t (mv ^ ".length") items) in
     finish @@
     match m with
     | "length" -> sprintf "({ %s%s.length; })" pre mv
@@ -6252,8 +6286,9 @@ let generate (prog : program) (c : checked) : string =
         need et;
         let items = fresh () and i = fresh () in
         sprintf
-          "({ %s%s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = (%s){ ((%s *)%s.keys)[%s], ((%s *)%s.values)[%s] }; %s; })"
-          pre (c_type et) items mv (c_type et) i i mv i items i (c_type et) kt mv i vt mv i
+          "({ %s%s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = (%s){ %s, %s }; %s; })"
+          pre (c_type et) items mv (c_type et) i i mv i items i (c_type et)
+          (share k (sprintf "((%s *)%s.keys)[%s]" kt mv i)) (share v (sprintf "((%s *)%s.values)[%s]" vt mv i))
           (sprintf "(%s){ %s.length, %s }" (c_type (T_list et)) mv items)
         |> fun code -> need (T_list et); code
     | _ -> assert false
@@ -6277,9 +6312,17 @@ let generate (prog : program) (c : checked) : string =
         args
     in
     let tmp n = let _, t, _ = List.find (fun (x, _, _) -> x = n) temps in t in
-    let pre = sprintf "%s %s = %s; %s" (c_type lt) l (gen ret receiver) (String.concat "" (List.map (fun (_, _, d) -> d) temps)) in
+    (* The list and the arguments are evaluated first, outside; the list is released once the
+       value is made. *)
+    let outer = sprintf "%s %s = %s; %s" (c_type lt) l (gen ret receiver) (String.concat "" (List.map (fun (_, _, d) -> d) temps)) in
+    let pre = "" in
+    let finish code =
+      let r = fresh () in
+      sprintf "({ %s__auto_type %s = %s; %s%s; })" outer r code (release lt l) r
+    in
     let i = fresh () in
     let loop body = sprintf "for (int64_t %s = 0; %s < %s.length; %s++) { %s }" i i l i body in
+    finish @@
     match m with
     | "length" -> sprintf "({ %s%s.length; })" pre l
     | "is_empty" -> sprintf "({ %s%s.length == 0; })" pre l
@@ -6303,8 +6346,9 @@ let generate (prog : program) (c : checked) : string =
           r
     | "append" ->
         let a = fresh () in
-        sprintf "({ %s%s *%s = vex_alloc((%s.length + 1) * sizeof(%s)); if (%s.length) memcpy(%s, %s.items, %s.length * sizeof(%s)); %s[%s.length] = %s; (%s){ %s.length + 1, %s }; })"
-          pre it a l it l a l l it a l (tmp "value") (c_type lt) l a
+        let k = fresh () in
+        sprintf "({ %s%s *%s = vex_alloc((%s.length + 1) * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = %s; %s[%s.length] = %s; (%s){ %s.length + 1, %s }; })"
+          pre it a l it k k l k a k (share item (at k)) a l (tmp "value") (c_type lt) l a
     | "join" ->
         let r = fresh () in
         sprintf "({ %sconst char *%s = vex_join(%s.length, (const char **)%s.items, %s); vex_release_text(%s); %s; })" pre r l l
@@ -6314,8 +6358,13 @@ let generate (prog : program) (c : checked) : string =
         let hash, equals = map_key_fns (match item with T_entry (k, _) -> k | t -> t) in
         let built =
           match item with
-          | T_entry (k, v) -> sprintf "({ %s; })" (map_of_entries l k v)
-          | _ -> sprintf "vex_map_build(%s.length, %s.items, %s.items, sizeof(%s), 0, %s, %s)" l l l (c_type item) hash equals
+          | T_entry (k, v) ->
+              let mp = fresh () in
+              sprintf "({ vex_Map %s = ({ %s; }); %s%s; })" mp (map_of_entries l k v) (own_map mp k (Some v)) mp
+          | _ ->
+              let mp = fresh () in
+              sprintf "({ vex_Map %s = vex_map_build(%s.length, %s.items, %s.items, sizeof(%s), 0, %s, %s); %s%s; })" mp l l l
+                (c_type item) hash equals (own_map mp item None) mp
         in
         let r = fresh () in
         sprintf "({ %s%s %s = { .ok = 1, .value = %s }; if (%s.value.length < %s.length) %s = (%s){ .ok = 0, .error = (VexError){ VEX_KIND_%s, 0, 0 } }; %s; })"
@@ -6324,8 +6373,9 @@ let generate (prog : program) (c : checked) : string =
           r
     | "unique" ->
         let hash, equals = map_key_fns item and s = fresh () in
-        sprintf "({ %svex_Map %s = vex_map_build(%s.length, %s.items, %s.items, sizeof(%s), 0, %s, %s); (%s){ %s.length, (%s *)%s.keys }; })"
-          pre s l l l it hash equals (c_type lt) s it s
+        (* The map's keys become the list's block: the rest of the map is freed. *)
+        sprintf "({ %svex_Map %s = vex_map_build(%s.length, %s.items, %s.items, sizeof(%s), 0, %s, %s); %svex_free(%s.values); vex_free(%s.slots); (%s){ %s.length, (%s *)%s.keys }; })"
+          pre s l l l it hash equals (own_map s item None) s s (c_type lt) s it s
     | "sum" ->
         let r = fresh () in
         sprintf "({ %s%s %s = { .ok = 1 }; %s %s; })" pre (c_type rt) r
@@ -6342,7 +6392,7 @@ let generate (prog : program) (c : checked) : string =
         let setup, call = gen_callback (value "with") in
         let a = fresh () and k = fresh () in
         sprintf "({ %s%s%s *%s = vex_alloc(%s.length * sizeof(%s)); int64_t %s = 0; %s (%s){ %s, %s }; })" pre setup it a l it k
-          (loop (sprintf "if (%s) %s[%s++] = %s;" (call [ at i ]) a k (at i)))
+          (loop (sprintf "if (%s) %s[%s++] = %s;" (call [ at i ]) a k (share item (at i))))
           (c_type lt) k a
     | "aggregate" ->
         let setup, call = gen_callback (value "with") in
