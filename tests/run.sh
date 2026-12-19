@@ -13,7 +13,8 @@
 # with git diff.
 #
 # Every compiled program must free everything: it says how many values it left alive
-# when it ended (through VEX_LEAKS), and any left fails its test. Programs are compiled
+# when it ended (through VEX_LEAKS), and any left fails its test. A test named loop_...
+# runs a loop for many rounds, and fails when more than 1000 values were alive at once. Programs are compiled
 # with AddressSanitizer, so a value used after it was freed, or freed twice, stops the
 # program, and its report fails the test too.
 #
@@ -120,12 +121,23 @@ check() {
   actual=$(${5:-result} "$3" "$4")
   # What a compiled program left alive. The file is gone when the program did not run.
   if [ -z "$5" ] && [ -f "$work/alive" ]; then
-    alive=$(cat "$work/alive")
+    alive=$(sed -n 1p "$work/alive")
     if [ "$alive" != "0" ]; then
       failed=$((failed + 1))
       failures="$failures $1"
       echo "FAIL  $1: $alive values alive at the end, none expected"
     fi
+    # A loop_ test runs a loop for many rounds: what each round makes must be gone before
+    # the next one, so the values alive at once stay few, whatever the number of rounds.
+    peak=$(sed -n 2p "$work/alive")
+    case "$1" in
+      loop_*)
+        if [ "$peak" -gt 1000 ]; then
+          failed=$((failed + 1))
+          failures="$failures $1"
+          echo "FAIL  $1: $peak values alive at once, the rounds pile up"
+        fi ;;
+    esac
   fi
   if [ $update -eq 1 ]; then
     if [ ! -f "$2" ] || [ "$(cat "$2")" != "$actual" ]; then

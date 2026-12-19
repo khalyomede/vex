@@ -1,0 +1,69 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+// A million rounds of loops written with again. Every thousand rounds, a round fails on
+// purpose, at its first try, then at its second the next time: each way out must free
+// what is alive at that point, and the values alive must not grow with the rounds.
+type Plan {
+    name: String
+    every: Integer
+    total: Integer
+}
+
+// Too much to add one to, when the round has to fail at this try.
+function (plan: Plan) amount(left: Integer, turn: Integer, place: Integer): Integer {
+    return match left.equals(value = 0).and(value = turn.equals(value = place)) {
+        Boolean.True -> 9223372036854775807
+        Boolean.False -> 0
+    }
+}
+
+// Rounds until one fails, at the try given by turn.
+function (plan: Plan) burst(left: Integer, turn: Integer, note: String): Result<String, OverflowError> {
+    variable first: Integer = plan.amount(left = left, turn = turn, place = 1)
+    variable a: Integer = try first.add(value = 1)
+    variable label: String = "${note}${a}"
+    variable second: Integer = plan.amount(left = left, turn = turn, place = 2)
+    variable b: Integer = try second.add(value = 1)
+    variable next: Integer = try left.subtract(value = 1)
+
+    return again plan.burst(left = next, turn = turn, note = "${b}")
+}
+
+function (plan: Plan) rounds(done: Integer, turn: Integer, failures: Integer): Result<String, OverflowError> {
+    return match done.is_less_than(value = plan.total) {
+        Boolean.True -> {
+            variable failed: Integer = match plan.burst(left = plan.every, turn = turn, note = "") {
+                Result.Ok -> 0
+                Result.Error -> 1
+            }
+
+            variable more: Integer = try done.add(value = plan.every)
+            variable counted: Integer = try failures.add(value = failed)
+
+            variable other: Integer = match turn.equals(value = 1) {
+                Boolean.True -> 2
+                Boolean.False -> 1
+            }
+
+            return again plan.rounds(done = more, turn = other, failures = counted)
+        }
+        Boolean.False -> Result.Ok(value = "${plan.name}: ${done} rounds, ${failures} failures")
+    }
+}
+
+variable plan: Plan = Plan(name = "load", every = 1000, total = 1000000)
+
+return match plan.rounds(done = 0, turn = 1, failures = 0) {
+    Result.Ok(text: String) -> match await Output.log(message = text) {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

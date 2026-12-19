@@ -1,0 +1,2 @@
+load: 1000000 rounds, 1000 failures
+exit 0

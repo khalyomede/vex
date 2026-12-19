@@ -7486,13 +7486,13 @@ static const char *vex_float_to_text(double f) {
 
 /* Every value on the heap is allocated here, behind a header holding its counter: the
    number of things using it. An empty list still gets a valid pointer. */
-static int64_t vex_live = 0;
+static int64_t vex_live = 0, vex_live_peak = 0;
 static void *vex_alloc(size_t size) {
   vex_Head *h = malloc(sizeof *h + (size ? size : 1));
   if (!h) vex_out_of_memory();
   h->refs = 1;
   h->check = VEX_CHECK;
-  vex_live++;
+  if (++vex_live > vex_live_peak) vex_live_peak = vex_live;
   return h + 1;
 }
 /* The header of a value. A value without one is a bug in vexc: stop at once. */
@@ -7541,12 +7541,13 @@ static void vex_release_env(void *env) {
     vex_free(env);
   }
 }
-/* With VEX_LEAKS set to a file, the program writes there how many values it left alive. */
+/* With VEX_LEAKS set to a file, the program writes there how many values it left alive,
+   then the most it held at once. */
 static const char *vex_leaks_file = 0;
 static void vex_leaks_report(void) {
   FILE *f = fopen(vex_leaks_file, "w");
   if (!f) return;
-  fprintf(f, "%lld\n", (long long)vex_live);
+  fprintf(f, "%lld\n%lld\n", (long long)vex_live, (long long)vex_live_peak);
   fclose(f);
 }
 static void vex_leaks_start(void) {
