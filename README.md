@@ -4806,8 +4806,8 @@ from vex import String
 
 // 64 hexadecimal digits, like "9f86d081884c7d65..."
 variable token: String = match Random.bytes(length = 32) {
-    Result.Ok(key: Bytes) -> key.to_hex()
-    Result.Error -> ""
+  Result.Ok(key: Bytes) -> key.to_hex()
+  Result.Error -> ""
 }
 ```
 
