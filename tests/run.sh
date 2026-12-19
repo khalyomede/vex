@@ -4,12 +4,16 @@
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh             every test
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh maybe list  tests whose name has "maybe" or "list"
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh --update    rewrites the .expected files
+#   docker compose run --rm --entrypoint sh ocaml tests/run.sh --leaks     lists the values each program leaves alive
 #
 # Each test has a .expected file next to it: the compiler's message when the program must
 # not compile, or what the program prints followed by its exit code. A program that runs
 # is also run with vexc --run, which must print the same ("run <name>" when it does not). After changing the
 # compiler on purpose, run with --update and review the changes to the .expected files
 # with git diff.
+#
+# Every compiled program also says how many values it left alive when it ended (through
+# VEX_LEAKS). While reference counting is being built, leaks are counted, not failures.
 #
 #   tests/programs/name.vex        a program in one file
 #   tests/projects/name/main.vex   a program and its modules
@@ -22,9 +26,14 @@
 
 root=$(pwd)
 update=0
+leaks=0
 filters=""
 for arg in "$@"; do
-  if [ "$arg" = "--update" ]; then update=1; else filters="$filters $arg"; fi
+  case "$arg" in
+    --update) update=1 ;;
+    --leaks) leaks=1 ;;
+    *) filters="$filters $arg" ;;
+  esac
 done
 
 work=$(mktemp -d)
@@ -51,7 +60,8 @@ result() {
   out=$(cd "$1" && vexc "$2" 2>&1)
   binary="$1/${2%.vex}"
   if [ -x "$binary" ]; then
-    (cd "$1" && "./${2%.vex}" 2>&1; echo "exit $?")
+    rm -f "$work/alive"
+    (cd "$1" && VEX_LEAKS="$work/alive" "./${2%.vex}" 2>&1; echo "exit $?")
   else
     echo "$out"
     echo "(does not compile)"
@@ -60,6 +70,8 @@ result() {
 
 passed=0
 failed=0
+ran=0
+leaking=0
 updated=0
 failures=""
 
@@ -99,7 +111,17 @@ compare() {
 # check <name> <expected file> <folder> <file> [<how>]: how is result, todos or formats.
 check() {
   selected "$1" || return 0
+  rm -f "$work/alive"
   actual=$(${5:-result} "$3" "$4")
+  # What a compiled program left alive. The file is gone when the program did not run.
+  if [ -z "$5" ] && [ -f "$work/alive" ]; then
+    ran=$((ran + 1))
+    alive=$(cat "$work/alive")
+    if [ "$alive" != "0" ]; then
+      leaking=$((leaking + 1))
+      [ $leaks -eq 1 ] && echo "LEAK  $1: $alive values alive at the end"
+    fi
+  fi
   if [ $update -eq 1 ]; then
     if [ ! -f "$2" ] || [ "$(cat "$2")" != "$actual" ]; then
       printf '%s\n' "$actual" > "$2"
@@ -159,4 +181,5 @@ if [ $update -eq 1 ]; then
   exit 0
 fi
 echo "$passed passed, $failed failed."
+echo "$leaking of $ran programs left values alive at the end."
 [ $failed -eq 0 ]
