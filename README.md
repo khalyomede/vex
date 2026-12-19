@@ -4616,6 +4616,10 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
 - **0.3**
   - [ ] **Freeing memory while a program runs**, by reference counting: since values never change, none can point back to itself, so each one is freed as soon as nothing uses it, with no pauses. Every test checks that its program frees everything.
   - [ ] **Loops of any length**: a function whose last step calls itself runs as a loop, in constant memory, compiled or in the playground. Today a recursion around 50,000 calls deep stops the program.
+    - the call says so with `again`, like `return again rocket.countdown(seconds = next)`;
+    - `again` on a call that is not the last step does not compile, since the function could not run as a loop;
+    - a last-step call to itself without `again` does not compile either, so every loop is visible in the code;
+    - vexc writes the loop itself, in the C code and in `vexc --run`, instead of counting on the C compiler.
   - [ ] **Files, network and console input**, with reading a file line by line in constant memory.
   - [ ] **JSON**: `response.json<Book>()`.
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
@@ -4645,5 +4649,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - an app freezes the exact version of everything it uses, a package can accept a range of versions;
     - a `vex outdated` command lists the newer versions available.
   - [ ] **Modules with one level only**: every file of a project starts with `module app`, with no folders like `app.geography`. Since a name is already declared once per project, folders only sort files, and type names become the only way to tell things apart.
+  - [ ] **Loops between functions**: functions that call each other as their last step, like `is_even` calling `is_odd` and back, running in constant memory like `again` does for a function calling itself. C has no portable way to do it, so it would cost something: a trampoline slows every call, clang's `musttail` leaves other C compilers out, and merging the functions into one makes the C code much harder to follow.
 
 [Back to summary](#summary)
