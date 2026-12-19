@@ -4634,6 +4634,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
 - **0.4**
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
+  - [ ] **Freeing a value in the middle of a statement**: right at its last use, not when the statement ends, so its memory can be reused in place, like a list growing with `append` without being copied each time.
 - **1.0**
   - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
   - [ ] **The rest of the language server**: the type of a value on hover, going to a definition, and completion, with setups for other editors, like Neovim, Zed and Helix.
