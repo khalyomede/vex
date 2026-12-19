@@ -1,0 +1,76 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+type Shop {
+    name: String
+}
+
+// Owns its parameter, and gives back a new text.
+function (shop: Shop) greet(visitor: String): String {
+    variable upper: String = "Hello ${visitor}"
+
+    return "${upper}, from ${shop.name}"
+}
+
+// Leaves through try while texts are alive.
+function (shop: Shop) price(label: String, amount: String): Result<String, ConversionError> {
+    variable prefix: String = "${label}: "
+    variable cents: Integer = try amount.to_integer()
+    variable unused: String = "never read"
+
+    return Result.Ok(value = "${prefix}${cents}")
+}
+
+// Gives back its parameter, untouched.
+function (shop: Shop) same(text: String): String {
+    return text
+}
+
+function (shop: Shop) pick(first: String, second: String, take_first: Boolean): String {
+    return match take_first {
+        Boolean.True -> first
+        Boolean.False -> {
+            variable joined: String = "${second}!"
+
+            yield joined
+        }
+    }
+}
+
+variable shop: Shop = Shop(name = "Vex")
+variable greeting: String = shop.greet(visitor = "Ada")
+variable twice: String = shop.same(text = shop.same(text = greeting))
+
+variable read: String = match shop.price(label = "tea", amount = "250") {
+    Result.Ok(value: String) -> value
+    Result.Error -> "no price"
+}
+
+variable again: String = match shop.price(label = "tea", amount = "250") {
+    Result.Ok(value: String) -> "again ${value}"
+    Result.Error -> "no price"
+}
+
+variable failed: String = match shop.price(label = "cake", amount = "lots") {
+    Result.Ok(value: String) -> value
+    Result.Error(error: ConversionError) -> error.message()
+}
+
+variable first: String = shop.pick(first = "one", second = "two", take_first = Boolean.True)
+variable second: String = shop.pick(first = "one", second = "two", take_first = Boolean.False)
+variable size: Integer = twice.length()
+variable has: Boolean = twice.contains(value = "Ada")
+
+return match await Output.log(message = "${twice} (${size}, ${has}) / ${read} / ${again} / ${first} ${second}") {
+    Result.Error -> 1
+    Result.Ok -> match await Output.log(message = failed) {
+        Result.Error -> 1
+        Result.Ok -> 0
+    }
+}

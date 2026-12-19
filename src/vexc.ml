@@ -5620,6 +5620,20 @@ let generate (prog : program) (c : checked) : string =
     end;
     name
   in
+  (* Texts are counted (see vex_share and vex_release_text). Every expression gives a text
+     its writer owns: a variable read is shared, a field read is shared, a call gives a new
+     one. A function owns its parameters; a built-in or an anonymous function only borrows
+     them, and the caller releases its temporaries after the call. Each variable holding a
+     text is released after the last statement of its block that uses it, and at every
+     way out of the function before that. Texts put in a record, a list, a map or an error
+     stay counted there: those values are not released yet. *)
+  let is_text t = match sub t with T_string | T_symbol | T_async (T_string | T_symbol) -> true | _ -> false in
+  (* The texts owned by each block being written, innermost first. *)
+  let scopes : string list ref list ref = ref [] in
+  let release x = sprintf "vex_release_text(v_%s); " x in
+  let exit_releases () = String.concat "" (List.concat_map (fun s -> List.rev_map release !s) !scopes) in
+  (* A value just returned by a call: what it holds is its own, and can be taken out. *)
+  let fresh_value (e : expr) = match e.desc with Call _ | Static _ | Static_of _ | Method _ | Await _ -> true | _ -> false in
   let rec gen (ret : ty) (e : expr) : string =
     match e.desc with
     | Int n ->
@@ -5654,9 +5668,30 @@ let generate (prog : program) (c : checked) : string =
               | Some t when declared unions (sub t) <> None -> sprintf "%s(%s)" (method_for (sub t) "to_string") value
               | _ -> value)
         in
+        (* A part converted to text is new: released once joined. *)
+        let converted = function
+          | Interp it -> (
+              match it.ity with
+              | Some (T_integer | T_float | T_decimal | T_boolean | T_contract _ | T_oneof _) -> true
+              | Some t -> declared unions (sub t) <> None
+              | None -> false)
+          | Lit _ -> false
+        in
         match parts with
         | [] -> "VEX_TEXT(\"\")"
         | [ Lit s ] -> c_string s
+        | _ when List.exists converted parts ->
+            let temps = List.map (fun p -> if converted p then Some (fresh ()) else None) parts in
+            let decls =
+              List.concat
+                (List.map2 (fun p t -> match t with Some t -> [ sprintf "const char *%s = %s; " t (c_part p) ] | None -> []) parts temps)
+            in
+            let args = List.map2 (fun p t -> match t with Some t -> t | None -> c_part p) parts temps in
+            let r = fresh () in
+            sprintf "({ %sconst char *%s = vex_concat(%d, %s); %s%s; })" (String.concat "" decls) r (List.length parts)
+              (String.concat ", " args)
+              (String.concat "" (List.filter_map (Option.map (sprintf "vex_release_text(%s); ")) temps))
+              r
         | _ ->
             sprintf "vex_concat(%d, %s)" (List.length parts)
               (String.concat ", " (List.map c_part parts)))
@@ -5666,6 +5701,7 @@ let generate (prog : program) (c : checked) : string =
         let t = ty_of e in
         let setup, call = gen_callback ~heap:true e in
         sprintf "({ %s(%s){ %s }; })" setup (c_type t) (call [])
+    | Var name when is_text (ty_of e) -> sprintf "vex_share(v_%s)" name
     | Var name -> "v_" ^ name
     | Widen (inner, n) -> (
         match ty_of inner with
@@ -5688,6 +5724,7 @@ let generate (prog : program) (c : checked) : string =
         let b = fresh () in
         sprintf "({ %s *%s = vex_alloc(sizeof *%s); *%s = %s; (vex_C_%s){ %d, %s }; })" (c_type t) b b b (gen ret inner) cn
           (type_id n) b
+    | Field (inner, f) when is_text (ty_of e) -> sprintf "vex_share(%s)" (field_c (gen ret inner) (ty_of inner) f)
     | Field (inner, f) -> field_c (gen ret inner) (ty_of inner) f
     | Construct (name, args) -> gen_record ret e name args
     | Call ("Test", args) ->
@@ -5726,7 +5763,7 @@ let generate (prog : program) (c : checked) : string =
         | None -> gen_record ret e name args)
     (* A function parameter: called with the values it was created among. *)
     | Call (name, args) ->
-        gen_call ret (sprintf "v_%s.fn" name) [ ("", sprintf "v_%s.env" name) ] (Hashtbl.find parameter_calls e.pos) args
+        gen_call ~borrow:true ret (sprintf "v_%s.fn" name) [ ("", sprintf "v_%s.env" name) ] (Hashtbl.find parameter_calls e.pos) args
     | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
         let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
         gen_call ret (callee f (sprintf "vex_s_%s_%s" n m) e) [] (params_for f param_tys e) args
@@ -5734,7 +5771,7 @@ let generate (prog : program) (c : checked) : string =
         let n = match e.desc with Static_of (te, _, _) -> te.tname | _ -> assert false in
         let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
         gen_call ret (callee f "" e) [] (params_for f param_tys e) (Option.get args)
-    | Static ("Output", "log", [ a ]) -> sprintf "vex_output_log(%s)" (gen ret a.value)
+    | Static ("Output", "log", [ a ]) -> gen_call ~borrow:true ret "vex_output_log" [] [ (a.arg_name, T_string) ] [ a ]
     | Static ("Random", (("integer" | "decimal") as m), args) ->
         (* The arguments in written order, then passed as minimum, maximum (and scale). *)
         let temps = List.map (fun a -> (a.arg_name, fresh (), a.value)) args in
@@ -5786,7 +5823,14 @@ let generate (prog : program) (c : checked) : string =
               "vex_assert_equal_" ^ mangle (ty_of v)
           | _ -> "vex_assert_" ^ m
         in
-        sprintf "({ %s%s(%s); })" (String.concat "" decls) fn (String.concat ", " passed)
+        let releases =
+          if m = "fail" then ""
+          else String.concat "" (List.filter_map (fun (_, tmp, v) -> if is_text (ty_of v) then Some (sprintf "vex_release_text(%s); " tmp) else None) temps)
+        in
+        if releases = "" then sprintf "({ %s%s(%s); })" (String.concat "" decls) fn (String.concat ", " passed)
+        else
+          let r = fresh () in
+          sprintf "({ %s__auto_type %s = %s(%s); %s%s; })" (String.concat "" decls) r fn (String.concat ", " passed) releases r
     | Static _ -> assert false
     | Method (receiver, "equals", [ a ]) when (match ty_of receiver with T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
         let t = ty_of receiver and x = fresh () and y = fresh () in
@@ -5803,12 +5847,17 @@ let generate (prog : program) (c : checked) : string =
         let t = match mt with T_maybe t -> t | _ -> assert false in
         let mv = fresh () and av = fresh () in
         let pre = sprintf "%s %s = %s; %s %s = %s; " (c_type mt) mv (gen ret receiver) (c_type (ty_of a.value)) av (gen ret a.value) in
+        let inside = if is_text t then sprintf "vex_share(*(%s *)%s.value)" (c_type t) mv else sprintf "*(%s *)%s.value" (c_type t) mv in
         match m with
-        | "value_or" -> sprintf "({ %s%s.value ? *(%s *)%s.value : %s; })" pre mv (c_type t) mv av
+        | "value_or" when is_text t ->
+            let r = fresh () in
+            sprintf "({ %s%s %s; if (%s.value) { %s = %s; vex_release_text(%s); } else %s = %s; %s; })" pre (c_type t) r mv r inside
+              av r av r
+        | "value_or" -> sprintf "({ %s%s.value ? %s : %s; })" pre mv inside av
         | _ ->
             let rt = ty_of e and r = fresh () in
-            sprintf "({ %s%s %s; if (%s.value) %s = (%s){ .ok = 1, .value = *(%s *)%s.value }; else %s = (%s){ .ok = 0, .error = %s }; %s; })"
-              pre (c_type rt) r mv r (c_type rt) (c_type t) mv r (c_type rt) av r)
+            sprintf "({ %s%s %s; if (%s.value) %s = (%s){ .ok = 1, .value = %s }; else %s = (%s){ .ok = 0, .error = %s }; %s; })"
+              pre (c_type rt) r mv r (c_type rt) inside r (c_type rt) av r)
     (* A field holding a function: called with the values it was created among. *)
     | Method (receiver, m, args)
       when (match ty_of receiver with
@@ -5830,7 +5879,7 @@ let generate (prog : program) (c : checked) : string =
           ( sprintf "%s %s = %s; %s %s = %s; " (c_type rt) r (gen ret receiver) (c_type ft) f (field_c r rt m),
             f ^ ".env" )
         in
-        gen_call ret (f ^ ".fn") [ first ] params args
+        gen_call ~borrow:true ret (f ^ ".fn") [ first ] params args
     | Method (receiver, "message", []) when is_error (ty_of receiver) && declared unions (ty_of receiver) = None ->
         sprintf "vex_error_message(%s)" (gen ret receiver)
     | Method (receiver, m, args) ->
@@ -5848,7 +5897,13 @@ let generate (prog : program) (c : checked) : string =
              gen_call ret (callee f (sprintf "vex_m_%s_%s" n m) e) [ first ] (params_for f param_tys e) args
          | None ->
              let _, _, params, _ = List.find (fun (r, name, _, _) -> r = rt && name = m) methods in
-             gen_call ret (sprintf "vex_%s_%s" (mangle rt) m) [ first ] params args)
+             let first, after =
+               match receiver.desc with
+               | Var x when is_text rt -> (("", "v_" ^ x), "")
+               | _ when is_text rt -> (first, sprintf "vex_release_text(%s); " rtmp)
+               | _ -> (first, "")
+             in
+             gen_call ~borrow:true ~after ret (sprintf "vex_%s_%s" (mangle rt) m) [ first ] params args)
     | Variant ("Boolean", v, _) -> if v = "True" then "1" else "0"
     | Variant (n, v, None) when Hashtbl.mem unions.enums n -> sprintf "((%s){ %d })" (c_type (ty_of e)) (variant_tag unions n v)
     | Variant ("Maybe", "Some", Some p) ->
@@ -5876,8 +5931,11 @@ let generate (prog : program) (c : checked) : string =
         let it = ty_of inner in
         need ret;
         let tmp = fresh () in
-        sprintf "({ %s %s = %s; if (!%s.ok) return (%s){ .ok = 0, .error = %s.error }; %s.value; })"
-          (c_type it) tmp (gen ret inner) tmp (c_type ret) tmp tmp
+        let value =
+          if is_text (ty_of e) && not (fresh_value inner) then sprintf "vex_share(%s.value)" tmp else tmp ^ ".value"
+        in
+        sprintf "({ %s %s = %s; if (!%s.ok) { %sreturn (%s){ .ok = 0, .error = %s.error }; } %s; })"
+          (c_type it) tmp (gen ret inner) tmp (exit_releases ()) (c_type ret) tmp value
     | Match (scrutinee, arms) ->
         let st = ty_of scrutinee and rt = ty_of e in
         if is_error st then gen_error_match ret scrutinee arms st rt
@@ -5912,12 +5970,14 @@ let generate (prog : program) (c : checked) : string =
           let s = fresh () and r = fresh () in
           let branch variant =
             let a = List.find (fun a -> a.pattern = P_variant ("Maybe", variant)) arms in
-            let bind =
+            let bind, owned =
               match a.binding with
-              | Some (b, _, _) -> sprintf "%s v_%s = *(%s *)%s.value; (void)v_%s; " (c_type t) b (c_type t) s b
-              | None -> ""
+              | Some (b, _, _) when is_text t ->
+                  (sprintf "%s v_%s = vex_share(*(%s *)%s.value); (void)v_%s; " (c_type t) b (c_type t) s b, [ b ])
+              | Some (b, _, _) -> (sprintf "%s v_%s = *(%s *)%s.value; (void)v_%s; " (c_type t) b (c_type t) s b, [])
+              | None -> ("", [])
             in
-            bind ^ gen_arm ret r a.body
+            bind ^ gen_arm ~owned ret r a.body
           in
           sprintf "({ %s %s = %s; %s %s; if (%s.value) { %s } else { %s } %s; })" (c_type st) s (gen ret scrutinee)
             (c_type rt) r s (branch "Some") (branch "None") r
@@ -5927,14 +5987,18 @@ let generate (prog : program) (c : checked) : string =
         let s = fresh () and r = fresh () in
         let branch variant =
           let a = List.find (fun a -> a.pattern = P_variant ("Result", variant)) arms in
-          let bind =
+          let bind, owned =
             match a.binding with
-            | None -> ""
+            | None -> ("", [])
             | Some (b, _, _) ->
                 let field, t = if variant = "Ok" then ("value", ok_ty) else ("error", err_ty) in
-                sprintf "%s v_%s = %s.%s; (void)v_%s; " (c_type t) b s field b
+                let v = sprintf "%s.%s" s field in
+                if is_text t then
+                  ( sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b (if fresh_value scrutinee then v else sprintf "vex_share(%s)" v) b,
+                    [ b ] )
+                else (sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b v b, [])
           in
-          bind ^ gen_arm ret r a.body
+          bind ^ gen_arm ~owned ret r a.body
         in
         sprintf "({ %s %s = %s; %s %s; if (%s.ok) { %s } else { %s } %s; })" (c_type st) s
           (gen ret scrutinee) (c_type rt) r s (branch "Ok") (branch "Error") r
@@ -5965,11 +6029,20 @@ let generate (prog : program) (c : checked) : string =
           String.concat ""
             (List.map (fun (n, t) -> sprintf "  %s v_%s = vex_env->c_%s; (void)v_%s;\n" (c_type t) n n n) l.l_captures)
         in
-        bprintf bodies "\n%s {\n  %s *vex_env = vex_envp;\n  (void)vex_env;\n%s%s}\n" sig_ env_t unpack
-          (gen_stmts ret l.l_body);
+        (* Its own function: the blocks being written around it are not its own. *)
+        let outer = !scopes in
+        scopes := [];
+        let body = gen_stmts ret l.l_body in
+        scopes := outer;
+        bprintf bodies "\n%s {\n  %s *vex_env = vex_envp;\n  (void)vex_env;\n%s%s}\n" sig_ env_t unpack body;
         let env_v = fresh () in
         let init =
-          if l.l_captures = [] then "0" else String.concat ", " (List.map (fun (n, _) -> sprintf ".c_%s = v_%s" n n) l.l_captures)
+          if l.l_captures = [] then "0"
+          else
+            String.concat ", "
+              (List.map
+                 (fun (n, t) -> if heap && is_text t then sprintf ".c_%s = vex_share(v_%s)" n n else sprintf ".c_%s = v_%s" n n)
+                 l.l_captures)
         in
         (* A stored function outlives this code, so its values go on the heap. *)
         if heap then
@@ -5996,13 +6069,22 @@ let generate (prog : program) (c : checked) : string =
     let ct = c_type t in
     let hash, equals = map_key_fns t in
     let sv = fresh () and arg = fresh () in
-    let pre =
+    let outer =
       sprintf "vex_Map %s = %s; %s" sv (gen ret receiver)
         (match args with
          | [ a ] -> sprintf "%s %s = %s; " (c_type (ty_of a.value)) arg (gen ret a.value)
          | _ -> "")
     in
     let fns = sprintf "sizeof(%s), %s, %s" ct hash equals in
+    let borrowed = (m = "has" || m = "without") && is_text t in
+    let pre = if borrowed then "" else outer in
+    let finish code =
+      if borrowed then
+        let r = fresh () in
+        sprintf "({ %s__auto_type %s = %s; vex_release_text(%s); %s; })" outer r code arg r
+      else code
+    in
+    finish @@
     match m with
     | "length" -> sprintf "({ %s%s.length; })" pre sv
     | "is_empty" -> sprintf "({ %s%s.length == 0; })" pre sv
@@ -6029,8 +6111,25 @@ let generate (prog : program) (c : checked) : string =
     in
     let tmp n = let _, t, _ = List.find (fun (x, _, _) -> x = n) temps in t in
     let pre = sprintf "vex_Map %s = %s; %s" mv (gen ret receiver) decls in
+    (* A key only looked up is released after; a key or value put in the map stays. *)
+    let done_ =
+      match m with
+      | "get" | "has" | "without" when is_text k && List.exists (fun (n, _, _) -> n = "key") temps ->
+          sprintf "vex_release_text(%s); " (tmp "key")
+      | _ -> ""
+    in
+    (* Then the receiver and the arguments are evaluated first, outside. *)
+    let outer = pre in
+    let pre = if done_ = "" then pre else "" in
+    let finish code =
+      if done_ = "" then code
+      else
+        let r = fresh () in
+        sprintf "({ %s__auto_type %s = %s; %s%s; })" outer r code done_ r
+    in
     let find () = sprintf "vex_map_find(%s, &%s, sizeof(%s), %s, %s)" mv (tmp "key") kt hash equals in
     let list_of t items = need (T_list t); sprintf "(%s){ %s.length, %s }" (c_type (T_list t)) mv items in
+    finish @@
     match m with
     | "length" -> sprintf "({ %s%s.length; })" pre mv
     | "is_empty" -> sprintf "({ %s%s.length == 0; })" pre mv
@@ -6105,7 +6204,10 @@ let generate (prog : program) (c : checked) : string =
         let a = fresh () in
         sprintf "({ %s%s *%s = vex_alloc((%s.length + 1) * sizeof(%s)); if (%s.length) memcpy(%s, %s.items, %s.length * sizeof(%s)); %s[%s.length] = %s; (%s){ %s.length + 1, %s }; })"
           pre it a l it l a l l it a l (tmp "value") (c_type lt) l a
-    | "join" -> sprintf "({ %svex_join(%s.length, (const char **)%s.items, %s); })" pre l l (tmp "separator")
+    | "join" ->
+        let r = fresh () in
+        sprintf "({ %sconst char *%s = vex_join(%s.length, (const char **)%s.items, %s); vex_release_text(%s); %s; })" pre r l l
+          (tmp "separator") (tmp "separator") r
     (* Fewer values in the set or map than items in the list: one was there twice. *)
     | "to_set" | "to_map" ->
         let hash, equals = map_key_fns (match item with T_entry (k, _) -> k | t -> t) in
@@ -6145,33 +6247,52 @@ let generate (prog : program) (c : checked) : string =
         let setup, call = gen_callback (value "with") in
         let r = fresh () in
         (match rt with
-         | T_result _ ->
+         | T_result (v, _) ->
+             let next = fresh () in
+             let drop = if is_text v then sprintf "vex_release_text(%s.value); " r else "" in
              sprintf "({ %s%s%s %s = { .ok = 1, .value = %s }; %s %s; })" pre setup (c_type rt) r (tmp "start")
-               (loop (sprintf "%s = %s; if (!%s.ok) break;" r (call [ at i; r ^ ".value" ]) r))
+               (loop (sprintf "%s %s = %s; %s%s = %s; if (!%s.ok) break;" (c_type rt) next (call [ at i; r ^ ".value" ]) drop r next r))
                r
          | _ ->
+             let next = fresh () in
+             let drop = if is_text rt then sprintf "vex_release_text(%s); " r else "" in
              sprintf "({ %s%s%s %s = %s; %s %s; })" pre setup (c_type rt) r (tmp "start")
-               (loop (sprintf "%s = %s;" r (call [ at i; r ])))
+               (loop (sprintf "%s %s = %s; %s%s = %s;" (c_type rt) next (call [ at i; r ]) drop r next))
                r)
     | _ -> assert false
   (* A call: the arguments are evaluated in the order they are written, into temporaries,
      then passed in parameter order. [first] holds what comes before them (a receiver). *)
-  and gen_call ret cname first (params : (string * ty) list) args =
-    let temps = List.map (fun a -> (a.arg_name, fresh (), a.value)) args in
-    let decls =
-      List.map (fun (n, tmp, v) -> sprintf "%s %s = %s; " (c_type (List.assoc n params)) tmp (gen ret v)) temps
+  (* With [borrow], the function only borrows its texts: a variable is passed as it is, and
+     any other text is released after the call, with [after]. *)
+  and gen_call ?(borrow = false) ?(after = "") ret cname first (params : (string * ty) list) args =
+    let temps =
+      List.map
+        (fun a ->
+          let t = List.assoc a.arg_name params in
+          match a.value.desc with
+          | Var x when borrow && is_text t -> (a.arg_name, "v_" ^ x, "", "")
+          | _ ->
+              let tmp = fresh () in
+              ( a.arg_name,
+                tmp,
+                sprintf "%s %s = %s; " (c_type t) tmp (gen ret a.value),
+                if borrow && is_text t then sprintf "vex_release_text(%s); " tmp else "" ))
+        args
     in
     let passed =
       List.map
         (fun (pn, _) ->
-          let _, tmp, _ = List.find (fun (n, _, _) -> n = pn) temps in
+          let _, tmp, _, _ = List.find (fun (n, _, _, _) -> n = pn) temps in
           tmp)
         params
     in
-    sprintf "({ %s%s%s(%s); })"
-      (String.concat "" (List.map fst first))
-      (String.concat "" decls) cname
-      (String.concat ", " (List.map snd first @ passed))
+    let decls = String.concat "" (List.map (fun (_, _, d, _) -> d) temps) in
+    let releases = after ^ String.concat "" (List.map (fun (_, _, _, r) -> r) temps) in
+    let call = sprintf "%s(%s)" cname (String.concat ", " (List.map snd first @ passed)) in
+    if releases = "" then sprintf "({ %s%s%s; })" (String.concat "" (List.map fst first)) decls call
+    else
+      let r = fresh () in
+      sprintf "({ %s%s__auto_type %s = %s; %s%s; })" (String.concat "" (List.map fst first)) decls r call releases r
   (* A value built from its fields. A declared error's fields go behind its payload. *)
   and gen_record ret e name args =
     (* A value goes where a wider type is expected, like an error into a union: its own
@@ -6267,16 +6388,57 @@ let generate (prog : program) (c : checked) : string =
       (String.concat "" branches) r
   (* An arm stores its value in [r]: directly, or through the yield ending its block.
      A return inside the block leaves the C function, as it leaves the Vex one. *)
-  and gen_arm ret r = function
-    | Value b -> sprintf "%s = %s;" r (gen ret b)
-    | Block (stmts, _) -> sprintf "{ %s}" (String.concat "" (List.map (gen_stmt ret r) stmts))
+  (* [owned]: the texts the arm's binding owns. *)
+  and gen_arm ?(owned = []) ret r = function
+    | Value b -> sprintf "%s = %s; %s" r (gen ret b) (String.concat "" (List.map release owned))
+    | Block (stmts, _) -> sprintf "{ %s}" (gen_block ret r owned stmts)
+  (* A block: after each statement, the texts it owns that no later statement uses are
+     released. A return or a yield releases them itself. *)
+  and gen_block ?(indent = false) ret r owned stmts =
+    let cur = ref owned in
+    scopes := cur :: !scopes;
+    let names = Array.of_list (List.map (fun s -> names_in_stmts [] [ s ]) stmts) in
+    let n = Array.length names in
+    let used_after i x =
+      let rec go j = j < n && (List.mem x names.(j) || go (j + 1)) in
+      go (i + 1)
+    in
+    let line code = if indent then "  " ^ code ^ "\n" else code in
+    let dead_now i =
+      let dead, keep = List.partition (fun x -> not (used_after i x)) !cur in
+      cur := keep;
+      String.concat "" (List.map release dead)
+    in
+    let first = dead_now (-1) in
+    let codes =
+      List.mapi
+        (fun i s ->
+          let code = gen_stmt ret r s in
+          match s with
+          | Return _ | Yield _ ->
+              cur := [];
+              line code
+          | _ -> line (code ^ dead_now i))
+        stmts
+    in
+    scopes := List.tl !scopes;
+    (if first = "" then "" else line first) ^ String.concat "" codes
   and gen_stmt ret r = function
-    | Variable (_, name, _, _, e) -> sprintf "%s v_%s = %s; " (c_type (ty_of e)) name (gen ret e)
-    | Return (_, e) -> sprintf "return %s; " (gen ret e)
-    | Yield (_, e) -> sprintf "%s = %s; " r (gen ret e)
+    | Variable (_, name, _, _, e) ->
+        let code = sprintf "%s v_%s = %s; " (c_type (ty_of e)) name (gen ret e) in
+        if is_text (ty_of e) then (let cur = List.hd !scopes in cur := name :: !cur);
+        code
+    | Return (_, e) ->
+        let v = gen ret e in
+        let releases = exit_releases () in
+        if releases = "" then sprintf "return %s; " v
+        else
+          let t = fresh () in
+          sprintf "{ __auto_type %s = %s; %sreturn %s; } " t v releases t
+    | Yield (_, e) -> sprintf "%s = %s; %s" r (gen ret e) (String.concat "" (List.rev_map release !(List.hd !scopes)))
+    | Expr_stmt e when is_text (ty_of e) -> sprintf "vex_release_text(%s); " (gen ret e)
     | Expr_stmt e -> sprintf "(void)(%s); " (gen ret e)
-  and gen_stmts ret stmts =
-    String.concat "" (List.map (fun st -> "  " ^ gen_stmt ret "" st ^ "\n") stmts)
+  and gen_stmts ?(owned = []) ret stmts = gen_block ~indent:true ret "" owned stmts
   in
   let signature ?cname_override f =
     let (_, param_tys, ret), cname, receiver =
@@ -6302,12 +6464,19 @@ let generate (prog : program) (c : checked) : string =
     let params = if params = [] then "void" else String.concat ", " params in
     (ret, sprintf "static %s %s(%s)" (c_type ret) cname params)
   in
+  (* The texts a function owns from the start: its parameters, receiver included. *)
+  let owned_params f =
+    let receiver = match f.owner with Receiver (n, _, te) -> [ (n, resolve unions te) ] | _ -> [] in
+    List.filter_map
+      (fun (n, t) -> if is_text t then Some n else None)
+      (receiver @ List.filter_map (fun (n, _, te) -> if te.tfunc <> None then None else Some (n, resolve unions te)) f.params)
+  in
   List.iter
     (fun f ->
       if func_type_params unions f = [] then begin
         let ret, sig_ = signature f in
         bprintf prototypes "%s;\n" sig_;
-        bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ret (lowered f.body))
+        bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ~owned:(owned_params f) ret (lowered f.body))
       end)
     prog.funcs;
   (* A contract's functions run the function of the type the value really is. *)
@@ -6343,7 +6512,7 @@ let generate (prog : program) (c : checked) : string =
     cur := s;
     let ret, sig_ = signature ~cname_override:name f in
     bprintf prototypes "%s;\n" sig_;
-    bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ret (lowered f.body));
+    bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ~owned:(owned_params f) ret (lowered f.body));
     cur := []
   done;
   (* message() of any error: a built-in text, an assertion's own, or the type's message(). *)
@@ -6352,7 +6521,7 @@ let generate (prog : program) (c : checked) : string =
   List.iter
     (fun (n, text) ->
       if n = "AssertionError" then
-        bprintf bodies "  case VEX_KIND_AssertionError: return e.payload ? (const char *)e.payload : %s;\n" (c_string text)
+        bprintf bodies "  case VEX_KIND_AssertionError: return e.payload ? vex_share((const char *)e.payload) : %s;\n" (c_string text)
       else bprintf bodies "  case VEX_KIND_%s: return %s;\n" n (c_string text))
     builtin_messages;
   List.iter (fun d -> bprintf bodies "  case VEX_KIND_%s: return vex_m_%s_message(e);\n" d.tdname d.tdname) declared_errors;
@@ -6380,6 +6549,8 @@ static const char *vex_float_to_text(double f);
 static const char *vex_concat(int count, ...);
 static void *vex_alloc(size_t size);
 static void vex_free(const void *p);
+static const char *vex_share(const char *p);
+static void vex_release_text(const char *p);
 
 /* A test: its name, and its function with the values that function uses. */
 typedef struct { const char *name; Result_Nothing_Error (*run)(void *); void *env; } vex_Test;
@@ -6492,8 +6663,8 @@ static int vex_Boolean_equals(int a, int b) { return (!a) == (!b); }
 static const char *vex_Integer_to_string(int64_t a) { return vex_integer_to_text(a); }
 static const char *vex_Float_to_string(double a) { return vex_float_to_text(a); }
 static const char *vex_Boolean_to_string(int a) { return a ? VEX_TEXT("true") : VEX_TEXT("false"); }
-static const char *vex_String_to_string(const char *a) { return a; }
-static const char *vex_Symbol_to_string(const char *a) { return a; }
+static const char *vex_String_to_string(const char *a) { return vex_share(a); }
+static const char *vex_Symbol_to_string(const char *a) { return vex_share(a); }
 static int vex_Symbol_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }
 static double vex_Integer_to_float(int64_t a) { return (double)a; }
 /* A number written the way Vex writes one: -12, or 2.5 when decimals are allowed. */
@@ -6826,7 +6997,12 @@ static const char *vex_Decimal_to_string(vex_Decimal a) {
   p[n - from] = '\0';
   return s;
 }
-static double vex_Decimal_to_float(vex_Decimal a) { return strtod(vex_Decimal_to_string(a), 0); }
+static double vex_Decimal_to_float(vex_Decimal a) {
+  const char *s = vex_Decimal_to_string(a);
+  double f = strtod(s, 0);
+  vex_release_text(s);
+  return f;
+}
 static vex_Decimal vex_Integer_to_decimal(int64_t a) { return (vex_Decimal){ a, 0 }; }
 static int vex_number_text(const char *s, int decimals);
 /* Read as written: "2.50" keeps its scale, 2. */
@@ -6925,6 +7101,15 @@ static void vex_free(const void *p) {
   vex_live--;
   free(h);
 }
+/* A text given to one more user, who will release it. */
+static const char *vex_share(const char *p) {
+  vex_retain(p);
+  return p;
+}
+/* A user of a text is done with it: freed when it was the last. */
+static void vex_release_text(const char *p) {
+  if (vex_drop(p)) vex_free(p);
+}
 /* With VEX_LEAKS set to a file, the program writes there how many values it left alive. */
 static const char *vex_leaks_file = 0;
 static void vex_leaks_report(void) {
@@ -6989,11 +7174,21 @@ static int vex_test_run(int64_t length, void *items) {
     Result_Nothing_Error r = tests[i].run(tests[i].env);
     const char *line;
     if (r.ok) { passed++; line = vex_concat(2, "\xe2\x9c\x93 ", tests[i].name); }
-    else { failed++; line = vex_concat(4, "\xe2\x9c\x97 ", tests[i].name, ": ", vex_error_message(r.error)); }
+    else {
+      failed++;
+      const char *message = vex_error_message(r.error);
+      line = vex_concat(4, "\xe2\x9c\x97 ", tests[i].name, ": ", message);
+      vex_release_text(message);
+    }
     if (!vex_output_log(line).ok) output_ok = 0;
+    vex_release_text(line);
   }
-  const char *summary = vex_concat(4, vex_integer_to_text(passed), " passed, ", vex_integer_to_text(failed), " failed");
+  const char *p = vex_integer_to_text(passed), *f = vex_integer_to_text(failed);
+  const char *summary = vex_concat(4, p, " passed, ", f, " failed");
   if (!vex_output_log(summary).ok) output_ok = 0;
+  vex_release_text(summary);
+  vex_release_text(p);
+  vex_release_text(f);
   return failed == 0 && output_ok ? 0 : 1;
 }
 

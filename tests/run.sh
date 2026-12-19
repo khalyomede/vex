@@ -15,7 +15,8 @@
 # with git diff.
 #
 # Every compiled program also says how many values it left alive when it ended (through
-# VEX_LEAKS). While reference counting is being built, leaks are counted, not failures.
+# VEX_LEAKS). While reference counting is being built, leaks are counted, not failures,
+# except for programs named rc_*: they must leave nothing alive.
 #
 #   tests/programs/name.vex        a program in one file
 #   tests/projects/name/main.vex   a program and its modules
@@ -127,6 +128,13 @@ check() {
     if [ "$alive" != "0" ]; then
       leaking=$((leaking + 1))
       [ $leaks -eq 1 ] && echo "LEAK  $1: $alive values alive at the end"
+      case "$1" in
+        rc_*)
+          failed=$((failed + 1))
+          failures="$failures $1"
+          echo "FAIL  $1: $alive values alive at the end, none expected"
+          ;;
+      esac
     fi
   fi
   if [ $update -eq 1 ]; then

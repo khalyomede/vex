@@ -1,0 +1,35 @@
+platform console
+
+from vex import ConversionError
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+type Shop {}
+
+function (shop: Shop) price(amount: String): Result<String, ConversionError> {
+    variable cents: Integer = try amount.to_integer()
+
+    return Result.Ok(value = "${cents} cents")
+}
+
+variable shop: Shop = Shop()
+
+// A text taken out of a variable twice: each match gets its own share.
+variable kept: Result<String, ConversionError> = shop.price(amount = "250")
+
+variable read: String = match kept {
+    Result.Ok(value: String) -> value
+    Result.Error -> "no price"
+}
+
+variable again: String = match kept {
+    Result.Ok(value: String) -> "again ${value}"
+    Result.Error -> "no price"
+}
+
+return match await Output.log(message = "${read} / ${again}") {
+    Result.Error -> 1
+    Result.Ok -> 0
+}
