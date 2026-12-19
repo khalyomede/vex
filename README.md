@@ -1031,7 +1031,7 @@ variable cheap: List<Float> = prices.filter(with = function (price: Float): Bool
 variable count: Integer = cheap.length()
 ```
 
-For anything else, a function calls itself, each time with a value closer to the end.
+For anything else, a function calls itself, each time with a value closer to the end. When calling itself is its last step, it says so with `again`: `return again` starts the function over with the new values, as a loop. It runs in constant memory, however many rounds it takes.
 
 ```typescript
 from vex import Boolean
@@ -1045,23 +1045,29 @@ type Rocket {
 }
 
 // Gives "3, 2, 1, Apollo takes off!" for 3 seconds.
-function (rocket: Rocket) countdown(seconds: Integer): Result<String, OverflowError> {
-  variable text: String = match seconds.is_greater_than(value = 0) {
+function (rocket: Rocket) countdown(seconds: Integer, text: String): Result<String, OverflowError> {
+  return match seconds.is_greater_than(value = 0) {
     Boolean.True -> {
       variable next: Integer = try seconds.subtract(value = 1)
-      variable rest: String = try rocket.countdown(seconds = next)
 
-      yield "${seconds}, ${rest}"
+      return again rocket.countdown(seconds = next, text = "${text}${seconds}, ")
     }
-    Boolean.False -> "${rocket.name} takes off!"
+    Boolean.False -> Result.Ok(value = "${text}${rocket.name} takes off!")
   }
-
-  return Result.Ok(value = text)
 }
 
 variable apollo: Rocket = Rocket(name = "Apollo")
-variable launch: Result<String, OverflowError> = apollo.countdown(seconds = 3)
+variable launch: Result<String, OverflowError> = apollo.countdown(seconds = 3, text = "")
 ```
+
+Every loop shows in the code:
+
+- `again` only follows `return`, and calls the function it is written in, on any value of its type: the receiver can be the loop's state, like `return again next.settle()`.
+- A last step that calls the function itself without `again` does not compile. In a match, the arm becomes a block that leaves with `return again`.
+- In an async function, the next round is awaited like any async call: `return again await server.serve()`.
+- Each round frees what it made before the next one starts, except what it passes on, so a loop running for months uses as much memory as on its first round.
+
+A function that still has work to do after calling itself, like joining texts with the result, is not a loop: each call waits for the next one, and a few tens of thousands of calls deep, the program stops.
 
 [Back to Documentation](#documentation)
 
@@ -4614,14 +4620,14 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **Generic support**: `<T>` syntax.
   - [x] **Random**: secure random values, from the system's source, and from the browser's in the playground.
 - **0.3**
-  - [ ] **Freeing memory while a program runs**, by reference counting: since values never change, none can point back to itself, so each one is freed as soon as nothing uses it, with no pauses. Every test checks that its program frees everything.
+  - [x] **Freeing memory while a program runs**, by reference counting: since values never change, none can point back to itself, so each one is freed as soon as nothing uses it, with no pauses. Every test checks that its program frees everything.
     - [x] the compiler frees each value itself, right after the statement of its last use, so a request's body is gone as soon as it has been answered, not at the end of the function;
     - [x] each way out of a function frees what is still alive at that point: each error leaving through `try` frees its own set of values, known while compiling;
-    - [ ] a loop written with `again` frees what the round made before starting the next one, except what it passes on, so a loop running for months uses as much memory as on its first round;
-    - [ ] a test runs a loop a million rounds, failing on purpose every few rounds at each `try` in turn, and checks that the values alive do not grow with the rounds, so even a leak of one value per round, on any way out, cannot hide.
-  - [ ] **Loops of any length**: a function whose last step calls itself runs as a loop, in constant memory, compiled or in the playground. Today a recursion around 50,000 calls deep stops the program.
+    - [x] a loop written with `again` frees what the round made before starting the next one, except what it passes on, so a loop running for months uses as much memory as on its first round;
+    - [x] a test runs a loop a million rounds, failing on purpose every few rounds at each `try` in turn, and checks that the values alive do not grow with the rounds, so even a leak of one value per round, on any way out, cannot hide.
+  - [x] **Loops of any length**: a function whose last step calls itself runs as a loop, in constant memory, compiled or in the playground. See [Repeating](#repeating).
     - the call says so with `again`, like `return again rocket.countdown(seconds = next)`;
-    - `again` on a call that is not the last step does not compile, since the function could not run as a loop;
+    - `again` only follows `return`, so it is always the last step;
     - a last-step call to itself without `again` does not compile either, so every loop is visible in the code;
     - vexc writes the loop itself, in the C code and in `vexc --run`, instead of counting on the C compiler.
   - [ ] **Files, network and console input**, with reading a file line by line in constant memory.
