@@ -5641,7 +5641,9 @@ let generate (prog : program) (c : checked) : string =
     | T_maybe _ -> true
     (* A list's items are in a block of their own, counted even when empty. *)
     | T_list _ -> true
-    | T_result (v, _) -> counted v
+    (* A union's or a contract's value is in a block of its own; an error may have a payload. *)
+    | T_oneof _ | T_contract _ | T_error _ | T_union _ -> true
+    | T_result (v, e) -> counted v || counted e
     | _ -> false
   in
   (* x, a C expression, given to one more owner. *)
@@ -5692,8 +5694,43 @@ let generate (prog : program) (c : checked) : string =
               else ""
             in
             sprintf "  if (a.items && vex_drop(a.items)) {\n%s    vex_free(a.items);\n  }\n" each
-        | "share", T_result (v, _) -> sprintf "  if (a.ok) a.value = %s;\n  return a;\n" (share v "a.value")
-        | _, T_result (v, _) -> sprintf "  if (a.ok) { %s}\n" (release v "a.value")
+        | "share", T_result (v, e) -> sprintf "  if (a.ok) a.value = %s;\n  else a.error = %s;\n  return a;\n" (share v "a.value") (share e "a.error")
+        | _, T_result (v, e) -> sprintf "  if (a.ok) { %s}\n  else { %s}\n" (release v "a.value") (release e "a.error")
+        | "share", (T_oneof _ | T_contract _) -> "  if (a.value) vex_retain(a.value);\n  return a;\n"
+        | _, (T_oneof _ | T_contract _) ->
+            let names =
+              match t with
+              | T_oneof n -> leaves unions (T_oneof n)
+              | T_contract n -> List.filter_map (fun (k, implements) -> if List.mem_assoc n implements then Some k else None) keepers
+              | _ -> assert false
+            in
+            let cases =
+              List.filter_map
+                (fun l ->
+                  let lt = resolve unions { tname = l; targs = []; tpos = no_pos; tfunc = None } in
+                  if counted lt then
+                    Some (sprintf "    case %d: %sbreak;\n" (type_id l) (release lt (sprintf "(*(%s *)a.value)" (c_type lt))))
+                  else None)
+                names
+            in
+            sprintf "  if (a.value && vex_drop(a.value)) {\n    switch (a.type) {\n%s    }\n    vex_free(a.value);\n  }\n"
+              (String.concat "" cases)
+        (* An error's payload: a declared error's fields, or an assertion's message. *)
+        | "share", (T_error _ | T_union _) -> "  if (a.payload) vex_retain(a.payload);\n  return a;\n"
+        | _, (T_error _ | T_union _) ->
+            let cases =
+              List.filter_map
+                (fun (d : type_decl) ->
+                  let fs = List.filter (fun (_, ft) -> counted ft) (Hashtbl.find unions.fields_of d.tdname) in
+                  if fs = [] then None
+                  else
+                    Some
+                      (sprintf "    case VEX_KIND_%s: { vex_P_%s *p = a.payload; %sbreak; }\n" d.tdname d.tdname
+                         (String.concat "" (List.map (fun (f, ft) -> release ft ("p->f_" ^ f)) fs))))
+                (List.filter is_error_decl prog.types)
+            in
+            sprintf "  if (a.payload && vex_drop(a.payload)) {\n    switch (a.kind) {\n%s    }\n    vex_free(a.payload);\n  }\n"
+              (String.concat "" cases)
         | "share", _ ->
             String.concat "" (List.map (fun (f, ft) -> sprintf "  a.%s = %s;\n" f (share ft ("a." ^ f))) (fields ())) ^ "  return a;\n"
         | _ -> String.concat "" (List.map (fun (f, ft) -> "  " ^ release ft ("a." ^ f) ^ "\n") (fields ()))
@@ -5726,7 +5763,12 @@ let generate (prog : program) (c : checked) : string =
     if body = "" then "" else sprintf "for (int64_t %s = 0; %s < %s.length; %s++) { %s} " i i m i body
   in
   let scopes : (string * ty) list ref list ref = ref [] in
-  let release_var (x, t) = release t ("v_" ^ x) in
+  (* Every program has them: the test runner and message() use them. *)
+  ignore (memory_fn "share" (T_union "Error"));
+  ignore (memory_fn "release" (T_union "Error"));
+  (* A variable's C name when released: its own, unless an arm hides it (see gen_oneof_match). *)
+  let c_names : (string * string) list ref = ref [] in
+  let release_var (x, t) = release t (match List.assoc_opt x !c_names with Some c -> c | None -> "v_" ^ x) in
   let exit_releases () = String.concat "" (List.concat_map (fun s -> List.rev_map release_var !s) !scopes) in
   (* A value just returned by a call: what it holds is its own, and can be taken out. *)
   let rec gen (ret : ty) (e : expr) : string =
@@ -5980,8 +6022,9 @@ let generate (prog : program) (c : checked) : string =
         | "value_or" -> let r = fresh () in sprintf "({ %s%s %s = %s.value ? %s : %s; %s%s; })" pre (c_type t) r mv inside av (release mt mv) r
         | _ ->
             let rt = ty_of e and r = fresh () in
-            sprintf "({ %s%s %s; if (%s.value) %s = (%s){ .ok = 1, .value = %s }; else %s = (%s){ .ok = 0, .error = %s }; %s%s; })"
-              pre (c_type rt) r mv r (c_type rt) inside r (c_type rt) av (release mt mv) r)
+            let et = ty_of a.value in
+            sprintf "({ %s%s %s; if (%s.value) { %s = (%s){ .ok = 1, .value = %s }; %s} else %s = (%s){ .ok = 0, .error = %s }; %s%s; })"
+              pre (c_type rt) r mv r (c_type rt) inside (release et av) r (c_type rt) av (release mt mv) r)
     (* A field holding a function: called with the values it was created among. *)
     | Method (receiver, m, args)
       when (match ty_of receiver with
@@ -6005,7 +6048,9 @@ let generate (prog : program) (c : checked) : string =
         in
         gen_call ~borrow:true ret (f ^ ".fn") [ first ] params args
     | Method (receiver, "message", []) when is_error (ty_of receiver) && declared unions (ty_of receiver) = None ->
-        sprintf "vex_error_message(%s)" (gen ret receiver)
+        let x = fresh () and r = fresh () in
+        sprintf "({ VexError %s = %s; const char *%s = vex_error_message(%s); %s%s; })" x (gen ret receiver) r x
+          (release (ty_of receiver) x) r
     | Method (receiver, m, args) ->
         (* The receiver, then the arguments, are evaluated in written order. *)
         let rt = ty_of receiver in
@@ -6467,14 +6512,15 @@ let generate (prog : program) (c : checked) : string =
     | T_error _ ->
         let p = fresh () in
         sprintf
-          "({ %svex_P_%s *%s = malloc(sizeof *%s); if (!%s) vex_out_of_memory(); *%s = (vex_P_%s){ %s }; (VexError){ VEX_KIND_%s, 0, %s }; })"
-          (String.concat "" decls) name p p p p name init name p
+          "({ %svex_P_%s *%s = vex_alloc(sizeof *%s); *%s = (vex_P_%s){ %s }; (VexError){ VEX_KIND_%s, 0, %s }; })"
+          (String.concat "" decls) name p p p name init name p
     | _ -> sprintf "({ %s(%s){ %s }; })" (String.concat "" decls) (c_type rt) init
   (* An error is matched on its kind; the checker guarantees the arms cover every kind,
      so the last arm needs no test. *)
   and gen_error_match ret scrutinee arms st rt =
     ignore st;
     let s = fresh () and r = fresh () in
+    let value, done_ = scrutinee_of ret scrutinee in
     let n = List.length arms in
     let branches =
       List.mapi
@@ -6485,25 +6531,26 @@ let generate (prog : program) (c : checked) : string =
             String.concat " || "
               (List.map (fun l -> sprintf "%s.kind == VEX_KIND_%s" s l) (leaves unions t))
           in
-          let bind =
+          let bind, owned =
             match a.binding with
-            | None -> ""
-            | Some (b, _, _) -> sprintf "VexError v_%s = %s; (void)v_%s; " b s b
+            | None -> ("", [])
+            | Some (b, _, _) -> (sprintf "VexError v_%s = %s; (void)v_%s; " b (share t s) b, [ (b, t) ])
           in
-          let body = sprintf "{ %s%s }" bind (gen_arm ret r a.body) in
+          let body = sprintf "{ %s%s%s }" bind (done_ s) (gen_arm ~owned ret r a.body) in
           if i = 0 && n = 1 then body
           else if i = 0 then sprintf "if (%s) %s" test body
           else if i = n - 1 then sprintf " else %s" body
           else sprintf " else if (%s) %s" test body)
         arms
     in
-    sprintf "({ VexError %s = %s; %s %s; %s %s; })" s (gen ret scrutinee) (c_type rt) r
+    sprintf "({ VexError %s = %s; %s %s; %s %s; })" s value (c_type rt) r
       (String.concat "" branches) r
   (* A union of types is matched on the number of its type. Inside an arm naming one
      type, the variable matched is that type: a C variable of the same name, declared in
      the arm, hides the union's. *)
   and gen_oneof_match ret scrutinee arms st rt =
     let s = fresh () and r = fresh () in
+    let value, done_ = scrutinee_of ret scrutinee in
     let n = List.length arms in
     let as_type t =
       match t with
@@ -6518,10 +6565,15 @@ let generate (prog : program) (c : checked) : string =
           need t;
           let l = type_leaves unions t in
           let test = String.concat " || " (List.map (fun l -> sprintf "%s.type == %d" s (type_id l)) l) in
-          let narrow =
+          (* The narrowed variable hides the union's: the union is still released under the
+             name of a copy. *)
+          let narrow, renamed =
             match scrutinee.desc with
-            | Var x when t <> st -> sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) x (as_type t) x
-            | _ -> ""
+            | Var x when t <> st ->
+                let keep = fresh () in
+                ( sprintf "%s %s = v_%s; (void)%s; %s v_%s = %s; (void)v_%s; " (c_type st) keep x keep (c_type t) x (as_type t) x,
+                  [ (x, keep) ] )
+            | _ -> ("", [])
           in
           let bind, owned =
             match a.binding with
@@ -6529,14 +6581,18 @@ let generate (prog : program) (c : checked) : string =
             | Some (b, _, _) when counted t -> (sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b (share t (as_type t)) b, [ (b, t) ])
             | Some (b, _, _) -> (sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b (as_type t) b, [])
           in
-          let body = sprintf "{ %s%s%s }" narrow bind (gen_arm ~owned ret r a.body) in
+          let outer = !c_names in
+          c_names := renamed @ outer;
+          let arm = gen_arm ~owned ret r a.body in
+          c_names := outer;
+          let body = sprintf "{ %s%s%s%s }" narrow bind (done_ s) arm in
           if i = 0 && n = 1 then body
           else if i = 0 then sprintf "if (%s) %s" test body
           else if i = n - 1 then sprintf " else %s" body
           else sprintf " else if (%s) %s" test body)
         arms
     in
-    sprintf "({ %s %s = %s; %s %s; %s %s; })" (c_type st) s (gen ret scrutinee) (c_type rt) r
+    sprintf "({ %s %s = %s; %s %s; %s %s; })" (c_type st) s value (c_type rt) r
       (String.concat "" branches) r
   (* An arm stores its value in [r]: directly, or through the yield ending its block.
      A return inside the block leaves the C function, as it leaves the Vex one. *)
@@ -6650,9 +6706,10 @@ let generate (prog : program) (c : checked) : string =
             List.map
               (fun (k, _) ->
                 let t = resolve unions { tname = k; targs = []; tpos = no_pos; tfunc = None } in
-                sprintf "  case %d: return vex_m_%s_%s(%s%s);\n" (type_id k) k m
+                sprintf "  case %d: { %s r = vex_m_%s_%s(%s%s); %sreturn r; }\n" (type_id k) (c_type ret) k m
                   (share t (sprintf "*(%s *)vex_self.value" (c_type t)))
-                  (String.concat "" (List.map (fun (p, _) -> ", v_" ^ p) params)))
+                  (String.concat "" (List.map (fun (p, _) -> ", v_" ^ p) params))
+                  (release (T_contract n) "vex_self"))
               implementers
           in
           bprintf bodies "\n%s {\n  switch (vex_self.type) {\n%s  }\n  abort();\n}\n" sig_ (String.concat "" cases))
@@ -6677,7 +6734,8 @@ let generate (prog : program) (c : checked) : string =
         bprintf bodies "  case VEX_KIND_AssertionError: return e.payload ? vex_share((const char *)e.payload) : %s;\n" (c_string text)
       else bprintf bodies "  case VEX_KIND_%s: return %s;\n" n (c_string text))
     builtin_messages;
-  List.iter (fun d -> bprintf bodies "  case VEX_KIND_%s: return vex_m_%s_message(e);\n" d.tdname d.tdname) declared_errors;
+  (* message() owns its error: it gets its own share. *)
+  List.iter (fun d -> bprintf bodies "  case VEX_KIND_%s: return vex_m_%s_message(vex_share_Error(e));\n" d.tdname d.tdname) declared_errors;
   bprintf bodies "  }\n  return VEX_TEXT(\"An error occurred.\");\n}\n";
   String.concat ""
     [
@@ -6701,6 +6759,7 @@ static const char *vex_integer_to_text(int64_t n);
 static const char *vex_float_to_text(double f);
 static const char *vex_concat(int count, ...);
 static void *vex_alloc(size_t size);
+static void vex_release_Error(VexError a);
 static void vex_free(const void *p);
 static const char *vex_share(const char *p);
 static void vex_release_text(const char *p);
@@ -7332,6 +7391,7 @@ static int vex_test_run(int64_t length, void *items) {
       const char *message = vex_error_message(r.error);
       line = vex_concat(4, "\xe2\x9c\x97 ", tests[i].name, ": ", message);
       vex_release_text(message);
+      vex_release_Error(r.error);
     }
     if (!vex_output_log(line).ok) output_ok = 0;
     vex_release_text(line);

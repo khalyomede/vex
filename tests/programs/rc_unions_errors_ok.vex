@@ -1,0 +1,113 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+contract Describable {
+    describe(): String
+}
+
+type Note implements Describable {
+    text: String
+}
+
+function (note: Note) describe(): String {
+    return "note ${note.text}"
+}
+
+type Tag implements Describable {
+    name: String
+}
+
+function (tag: Tag) describe(): String {
+    return "#${tag.name}"
+}
+
+union Item implements Describable {
+    Note
+    Tag
+}
+
+type LateError implements Error {
+    reason: String
+    minutes: Integer
+}
+
+function (error: LateError) message(): String {
+    return "late: ${error.reason}"
+}
+
+type Desk {
+    owner: String
+}
+
+// Owns a contract's value, and calls it through the contract.
+function (desk: Desk) show(item: Describable): String {
+    variable text: String = item.describe()
+
+    return "${desk.owner} sees ${text}"
+}
+
+// Narrows a union's variable, and leaves from inside an arm.
+function (desk: Desk) label(item: Item): String {
+    variable prefix: String = "${desk.owner}: "
+
+    return match item {
+        Note -> {
+            variable text: String = item.text
+
+            return "${prefix}${text}"
+        }
+        Tag -> "${prefix}${item.name}"
+    }
+}
+
+function (desk: Desk) deliver(minutes: Integer): Result<String, LateError> {
+    return match minutes.is_greater_than(value = 10) {
+        Boolean.True -> Result.Error(value = LateError(reason = "${desk.owner} waited", minutes = minutes))
+        Boolean.False -> Result.Ok(value = "on time")
+    }
+}
+
+// Leaves through a failing try, passing the error on.
+function (desk: Desk) both(first: Integer, second: Integer): Result<String, LateError> {
+    variable one: String = try desk.deliver(minutes = first)
+    variable two: String = try desk.deliver(minutes = second)
+
+    return Result.Ok(value = "${one}, ${two}")
+}
+
+variable desk: Desk = Desk(owner = "Ada")
+variable items: List<Item> = [Note(text = "milk"), Tag(name = "home")]
+
+variable labels: String = items.map(with = function (item: Item): String {
+    return desk.label(item = item)
+}).join(separator = ", ")
+
+variable seen: String = desk.show(item = Tag(name = "work"))
+variable note: Item = Note(text = "eggs")
+variable described: String = note.describe()
+
+variable fine: String = match desk.both(first = 1, second = 2) {
+    Result.Ok(value: String) -> value
+    Result.Error(error: LateError) -> error.message()
+}
+
+variable late: String = match desk.both(first = 1, second = 20) {
+    Result.Ok(value: String) -> value
+    Result.Error(error: LateError) -> {
+        variable text: String = error.message()
+
+        yield "${text} (${error.minutes})"
+    }
+}
+
+return match await Output.log(message = "${labels} / ${seen} / ${described} / ${fine} / ${late}") {
+    Result.Error -> 1
+    Result.Ok -> 0
+}
