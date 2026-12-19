@@ -5108,6 +5108,227 @@ let c_float f =
   let s = sprintf "%.17g" f in
   if String.exists (fun c -> c = '.' || c = 'e') s then s else s ^ ".0"
 
+(* ---------- Naming every try, before writing C ----------
+
+   A try can leave a function in the middle of a statement, like an argument in
+   Book(title = title, price = try text.to_float()). To free what is alive when it leaves,
+   vexc must know exactly what that is. So before writing C, each body is rewritten until
+   every try is the whole value of its own statement: `variable 3 = try ...`,
+   `return try ...`, `yield try ...` or `try ...` alone. When it leaves, the only values
+   alive are then variables.
+
+   A value that runs code and comes before the try in the same statement, like an earlier
+   argument calling a function, gets a name too, so it still runs first. A match whose arms
+   hold a try gets a name as a whole; its arms are rewritten the same way, each on its own.
+   Anonymous functions are their own functions: their bodies are rewritten apart.
+
+   The new variables are named with numbers, which no Vex name can be. *)
+
+let lowered_count = ref 0
+
+(* Whether e holds a try outside any anonymous function. *)
+let rec has_try e =
+  match e.desc with
+  | Try _ -> true
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
+  | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) ->
+      List.exists (fun a -> has_try a.value) args
+  | Static_of (_, _, None) | Variant (_, _, None) -> false
+  | Method (r, _, args) -> has_try r || List.exists (fun a -> has_try a.value) args
+  | Field (x, _) | Await x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_try x
+  | List_lit xs -> List.exists has_try xs
+  | Match (s, arms) -> has_try s || List.exists arm_has_try arms
+
+and arm_has_try (a : arm) = match a.body with Value b -> has_try b | Block (ss, _) -> List.exists stmt_has_try ss
+
+and stmt_has_try = function Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> has_try e
+
+(* Whether evaluating e may run code: a call of any kind, or a match. *)
+let rec runs_code e =
+  match e.desc with
+  | Call _ | Construct _ | Static _ | Static_of _ | Method _ | Await _ | Try _ | Match _ -> true
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
+  | Variant (_, _, None) -> false
+  | Field (x, _) | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> runs_code x
+  | List_lit xs -> List.exists runs_code xs
+
+(* A variable holding e, and the statement that declares it. *)
+let name_value e =
+  incr lowered_count;
+  let n = string_of_int !lowered_count in
+  let te = { tname = "_"; targs = []; tpos = e.pos; tfunc = None } in
+  ([ Variable (e.pos, n, e.pos, te, e) ], { desc = Var n; pos = e.pos; ty = e.ty })
+
+let rec lower_stmts ss = List.concat_map lower_stmt ss
+
+and lower_stmt = function
+  | Variable (p, n, np, t, e) ->
+      let pre, e = lower_top e in
+      pre @ [ Variable (p, n, np, t, e) ]
+  | Return (p, e) ->
+      let pre, e = lower_top e in
+      pre @ [ Return (p, e) ]
+  | Yield (p, e) ->
+      let pre, e = lower_top e in
+      pre @ [ Yield (p, e) ]
+  | Expr_stmt e ->
+      let pre, e = lower_top e in
+      pre @ [ Expr_stmt e ]
+
+(* The whole value of a statement, where a try may stay. *)
+and lower_top e =
+  match e.desc with
+  | Try inner ->
+      let pre, inner = lower inner in
+      (* try match { ... try ... }: the match is named first. *)
+      let pre, inner =
+        if has_try inner then
+          let pre2, v = name_value inner in
+          (pre @ pre2, v)
+        else (pre, inner)
+      in
+      (pre, { e with desc = Try inner })
+  | _ -> lower e
+
+(* A value inside a statement: the statements to run first, and what is left of it, which
+   holds no try outside the arms of a match. *)
+and lower e =
+  if not (has_try e) then begin
+    lower_lambdas e;
+    ([], e)
+  end
+  else
+    let args_with args values = List.map2 (fun a v -> { a with value = v }) args values in
+    let values args = List.map (fun a -> a.value) args in
+    match e.desc with
+    | Try _ ->
+        let pre, e = lower_top e in
+        let pre2, v = name_value e in
+        (pre @ pre2, v)
+    | Call (f, args) ->
+        let pre, vs = lower_operands (values args) in
+        (pre, { e with desc = Call (f, args_with args vs) })
+    | Construct (f, args) ->
+        let pre, vs = lower_operands (values args) in
+        (pre, { e with desc = Construct (f, args_with args vs) })
+    | Static (m, f, args) ->
+        let pre, vs = lower_operands (values args) in
+        (pre, { e with desc = Static (m, f, args_with args vs) })
+    | Static_of (t, f, Some args) ->
+        let pre, vs = lower_operands (values args) in
+        (pre, { e with desc = Static_of (t, f, Some (args_with args vs)) })
+    | Method (r, f, args) -> (
+        let pre, vs = lower_operands (r :: values args) in
+        match vs with r :: vs -> (pre, { e with desc = Method (r, f, args_with args vs) }) | [] -> assert false)
+    | Await x ->
+        let pre, x = lower x in
+        (pre, { e with desc = Await x })
+    | Field (x, f) -> (
+        match lower_operands [ x ] with pre, [ x ] -> (pre, { e with desc = Field (x, f) }) | _ -> assert false)
+    | Box (x, n) -> (
+        match lower_operands [ x ] with pre, [ x ] -> (pre, { e with desc = Box (x, n) }) | _ -> assert false)
+    | Widen (x, n) -> (
+        match lower_operands [ x ] with pre, [ x ] -> (pre, { e with desc = Widen (x, n) }) | _ -> assert false)
+    | Variant (t, v, Some x) -> (
+        match lower_operands [ x ] with pre, [ x ] -> (pre, { e with desc = Variant (t, v, Some x) }) | _ -> assert false)
+    | List_lit xs ->
+        let pre, xs = lower_operands xs in
+        (pre, { e with desc = List_lit xs })
+    | Match (s, arms) -> (
+        match lower_operands [ s ] with
+        | pre, [ s ] -> (pre, { e with desc = Match (s, List.map lower_arm arms) })
+        | _ -> assert false)
+    | _ -> ([], e)
+
+(* Values evaluated in written order, like the arguments of a call. Those before the last
+   one holding a try are named when they run code, so they still run first; the one
+   holding the try is named when a try is left in it, inside the arms of a match. *)
+and lower_operands es =
+  let last = List.fold_left max (-1) (List.mapi (fun i e -> if has_try e then i else -1) es) in
+  let parts =
+    List.mapi
+      (fun i e ->
+        if i < last && runs_code e then
+          let pre, e = lower e in
+          if runs_code e then
+            let pre2, v = name_value e in
+            (pre @ pre2, v)
+          else (pre, e)
+        else if i = last then
+          let pre, e = lower e in
+          if has_try e then
+            let pre2, v = name_value e in
+            (pre @ pre2, v)
+          else (pre, e)
+        else begin
+          lower_lambdas e;
+          ([], e)
+        end)
+      es
+  in
+  (List.concat_map fst parts, List.map snd parts)
+
+and lower_arm (a : arm) : arm =
+  let body =
+    match a.body with
+    | Value b when has_try b -> Block (lower_stmt (Yield (b.pos, b)), b.pos)
+    | Value b ->
+        lower_lambdas b;
+        Value b
+    | Block (ss, p) -> Block (lower_stmts ss, p)
+  in
+  { a with body }
+
+(* The anonymous functions inside e, rewritten in place: each is a function of its own. *)
+and lower_lambdas e =
+  let arg a = lower_lambdas a.value in
+  match e.desc with
+  | Lambda l -> e.desc <- Lambda { l with l_body = lower_stmts l.l_body }
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Text _ | Var _ | Empty_set _ | Static_of (_, _, None) | Variant (_, _, None) -> ()
+  | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) -> List.iter arg args
+  | Method (r, _, args) ->
+      lower_lambdas r;
+      List.iter arg args
+  | Field (x, _) | Await x | Try x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> lower_lambdas x
+  | List_lit xs -> List.iter lower_lambdas xs
+  | Match (s, arms) ->
+      lower_lambdas s;
+      List.iter
+        (fun (a : arm) ->
+          match a.body with
+          | Value b -> lower_lambdas b
+          | Block (ss, _) ->
+              List.iter (function Variable (_, _, _, _, x) | Return (_, x) | Yield (_, x) | Expr_stmt x -> lower_lambdas x) ss)
+        arms
+
+(* A body is rewritten once, however many times it is written: generic code is written
+   once per instance. *)
+let lowered_bodies : (stmt list * stmt list) list ref = ref []
+
+(* Whether every try of a rewritten body is the whole value of its statement. *)
+let rec tries_on_top stmts =
+  List.for_all
+    (function
+      | Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> (
+          match e.desc with
+          | Try inner -> not (has_try inner)
+          | Match (s, arms) ->
+              (not (has_try s))
+              && List.for_all
+                   (fun (a : arm) -> match a.body with Value b -> not (has_try b) | Block (ss, _) -> tries_on_top ss)
+                   arms
+          | _ -> not (has_try e)))
+    stmts
+
+let lowered body =
+  match List.assq_opt body !lowered_bodies with
+  | Some b -> b
+  | None ->
+      let b = lower_stmts body in
+      if not (tries_on_top b) then failwith "vexc: a try was left inside a statement";
+      lowered_bodies := (body, b) :: !lowered_bodies;
+      b
+
 let generate (prog : program) (c : checked) : string =
   let unions = c.u in
   (* Generic code is written once per instance: while one is written, cur says what each
@@ -6086,7 +6307,7 @@ let generate (prog : program) (c : checked) : string =
       if func_type_params unions f = [] then begin
         let ret, sig_ = signature f in
         bprintf prototypes "%s;\n" sig_;
-        bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ret f.body)
+        bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ret (lowered f.body))
       end)
     prog.funcs;
   (* A contract's functions run the function of the type the value really is. *)
@@ -6115,14 +6336,14 @@ let generate (prog : program) (c : checked) : string =
           bprintf bodies "\n%s {\n  switch (vex_self.type) {\n%s  }\n  abort();\n}\n" sig_ (String.concat "" cases))
         (Hashtbl.find unions.sigs_of n))
     prog.contracts;
-  let main_body = gen_stmts T_exit_code prog.main in
+  let main_body = gen_stmts T_exit_code (lowered prog.main) in
   (* Each instance of generic code asked for so far, and those they ask for in turn. *)
   while not (Queue.is_empty pending_instances) do
     let f, s, name = Queue.pop pending_instances in
     cur := s;
     let ret, sig_ = signature ~cname_override:name f in
     bprintf prototypes "%s;\n" sig_;
-    bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ret f.body);
+    bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ret (lowered f.body));
     cur := []
   done;
   (* message() of any error: a built-in text, an assertion's own, or the type's message(). *)

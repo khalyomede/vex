@@ -1,0 +1,69 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Pair {
+    first: String
+    second: String
+}
+
+type Trace {}
+
+async function (trace: Trace) step(label: String): Result<String, OutputError> {
+    try await Output.log(message = "step ${label}")
+
+    return Result.Ok(value = label)
+}
+
+async function (trace: Trace) pair(text: String): Result<Pair, OutputError> {
+    return Result.Ok(value = Pair(first = try await trace.step(label = "one ${text}"), second = try await trace.step(label = "two ${text}")))
+}
+
+async function (trace: Trace) joined(): Result<String, OutputError> {
+    variable labels: List<String> = [try await trace.step(label = "a"), try await trace.step(label = "b"), try await trace.step(label = "c")]
+
+    return Result.Ok(value = labels.join(separator = "-"))
+}
+
+function (trace: Trace) count(text: String): Result<Integer, ConversionError> {
+    variable numbers: List<Integer> = [try "1".to_integer(), match text.is_empty() {
+        Boolean.True -> 0
+        Boolean.False -> try text.to_integer()
+    }, try "3".to_integer()]
+
+    return Result.Ok(value = numbers.length())
+}
+
+variable trace: Trace = Trace()
+
+variable pair: String = match await trace.pair(text = "x") {
+    Result.Ok(value: Pair) -> "${value.first} + ${value.second}"
+    Result.Error -> "no pair"
+}
+
+variable joined: String = match await trace.joined() {
+    Result.Ok(value: String) -> value
+    Result.Error -> "no labels"
+}
+
+variable counted: String = match trace.count(text = "2") {
+    Result.Ok(value: Integer) -> "counted ${value}"
+    Result.Error -> "not counted"
+}
+
+variable refused: String = match trace.count(text = "two") {
+    Result.Ok(value: Integer) -> "counted ${value}"
+    Result.Error(error: ConversionError) -> error.message()
+}
+
+return match await Output.log(message = "${pair} / ${joined} / ${counted} / ${refused}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
