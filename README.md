@@ -4615,10 +4615,10 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **Random**: secure random values, from the system's source, and from the browser's in the playground.
 - **0.3**
   - [ ] **Freeing memory while a program runs**, by reference counting: since values never change, none can point back to itself, so each one is freed as soon as nothing uses it, with no pauses. Every test checks that its program frees everything.
-    - the compiler frees each value itself, right after its last use, so a request's body is gone as soon as it has been answered, not at the end of the function;
-    - each way out of a function frees what is still alive at that point: each error leaving through `try` frees its own set of values, known while compiling;
-    - a loop written with `again` frees what the round made before starting the next one, except what it passes on, so a loop running for months uses as much memory as on its first round;
-    - a test runs a loop a million rounds, failing on purpose every few rounds at each `try` in turn, and checks that the values alive do not grow with the rounds, so even a leak of one value per round, on any way out, cannot hide.
+    - [x] the compiler frees each value itself, right after the statement of its last use, so a request's body is gone as soon as it has been answered, not at the end of the function;
+    - [x] each way out of a function frees what is still alive at that point: each error leaving through `try` frees its own set of values, known while compiling;
+    - [ ] a loop written with `again` frees what the round made before starting the next one, except what it passes on, so a loop running for months uses as much memory as on its first round;
+    - [ ] a test runs a loop a million rounds, failing on purpose every few rounds at each `try` in turn, and checks that the values alive do not grow with the rounds, so even a leak of one value per round, on any way out, cannot hide.
   - [ ] **Loops of any length**: a function whose last step calls itself runs as a loop, in constant memory, compiled or in the playground. Today a recursion around 50,000 calls deep stops the program.
     - the call says so with `again`, like `return again rocket.countdown(seconds = next)`;
     - `again` on a call that is not the last step does not compile, since the function could not run as a loop;
