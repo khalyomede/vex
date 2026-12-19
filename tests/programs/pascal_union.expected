@@ -1,0 +1,3 @@
+pascal_union.vex:6:7
+Types are written in PascalCase: capitalized words with no '_'. Write "union LogError".
+(does not compile)

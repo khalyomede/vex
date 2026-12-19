@@ -1,0 +1,8 @@
+platform console
+
+enumerable Size {
+    Small
+    Extra_large
+}
+
+return 0

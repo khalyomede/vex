@@ -1,0 +1,3 @@
+pascal_contract.vex:5:10
+Contracts are written in PascalCase: capitalized words with no '_'. Write "contract HasLabel".
+(does not compile)

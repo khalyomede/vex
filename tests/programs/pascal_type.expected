@@ -1,0 +1,3 @@
+pascal_type.vex:3:6
+Types are written in PascalCase: capitalized words with no '_'. Write "type BookA".
+(does not compile)

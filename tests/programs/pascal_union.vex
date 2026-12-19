@@ -1,0 +1,11 @@
+platform console
+
+from vex import OutputError
+from vex import OverflowError
+
+union Log_error {
+    OutputError
+    OverflowError
+}
+
+return 0

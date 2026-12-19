@@ -182,6 +182,23 @@ let is_letter c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
 let is_digit c = c >= '0' && c <= '9'
 let is_upper c = c >= 'A' && c <= 'Z'
 
+(* PascalCase: an uppercase letter, then only letters and digits. Type names never hold
+   '_', because the generated C joins them to other names with '_': type Book with a
+   function a_b and type Book_a with a function b would both become vex_m_Book_a_b. *)
+let is_pascal name =
+  String.length name > 0
+  && is_upper name.[0]
+  && String.for_all (fun c -> (c >= 'a' && c <= 'z') || is_upper c || is_digit c) name
+
+(* "Book_a" -> "BookA", "first_name" -> "FirstName". *)
+let to_pascal name =
+  String.concat "" (List.map String.capitalize_ascii (String.split_on_char '_' name))
+
+(* The error for a capitalized name that is not PascalCase: [what] is "Types", "Contracts",
+   ..., and [write] puts the fixed name in the code to write. *)
+let pascal_message what write name =
+  sprintf "%s are written in PascalCase: capitalized words with no '_'. Write \"%s\"." what (write (to_pascal name))
+
 (* The todos the lexer found, newest first: "// @todo Handle refunds" gives its position
    and "Handle refunds". vexc --todos lists them. *)
 let todos : (pos * string) list ref = ref []
@@ -950,8 +967,7 @@ let parse (toks : (token * pos) array) : program =
       let one () =
         let ppos = here () in
         let p = ident () in
-        if not (is_upper p.[0]) then
-          fail ppos (sprintf "Type parameters are capitalized, like types. Write \"%s\"." (String.capitalize_ascii p));
+        if not (is_pascal p) then fail ppos (pascal_message "Type parameters, like types," Fun.id p);
         if List.mem_assoc p !acc then fail ppos (sprintf "The type parameter \"%s\" is declared twice." p);
         acc := (p, ppos) :: !acc
       in
@@ -2102,8 +2118,8 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   (* Contracts first, so a type can say which ones it implements. *)
   List.iter
     (fun c ->
-      if not (is_upper c.cname.[0]) then
-        fail c.cpos (sprintf "Contracts are capitalized. Write \"contract %s\"." (String.capitalize_ascii c.cname));
+      if not (is_pascal c.cname) then
+        fail c.cpos (pascal_message "Contracts" (sprintf "contract %s") c.cname);
       if List.mem c.cname builtin_types then
         fail c.cpos (sprintf "'%s' is a built-in type, so a contract cannot use that name." c.cname);
       if Hashtbl.mem u.contracts c.cname then fail c.cpos (sprintf "The contract \"%s\" is declared twice." c.cname);
@@ -2115,9 +2131,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
     contracts;
   List.iter
     (fun d ->
-      if not (is_upper d.tdname.[0]) then
-        fail d.tdpos
-          (sprintf "Types are capitalized. Write \"type %s\"." (String.capitalize_ascii d.tdname));
+      if not (is_pascal d.tdname) then fail d.tdpos (pascal_message "Types" (sprintf "type %s") d.tdname);
       if List.mem d.tdname builtin_types then
         fail d.tdpos (sprintf "'%s' is a built-in type, so a type cannot use that name." d.tdname);
       if Hashtbl.mem u.types d.tdname then
@@ -2164,9 +2178,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   List.iter
     (fun d ->
       let kind = union_kind d and article = union_kind_article d in
-      if not (is_upper d.uname.[0]) then
-        fail d.upos
-          (sprintf "Types are capitalized. Write \"%s %s\"." kind (String.capitalize_ascii d.uname));
+      if not (is_pascal d.uname) then fail d.upos (pascal_message "Types" (sprintf "%s %s" kind) d.uname);
       if List.mem d.uname builtin_types then
         fail d.upos (sprintf "'%s' is a built-in type, so %s cannot use that name." d.uname article);
       if Hashtbl.mem u.decls d.uname || Hashtbl.mem u.enums d.uname then
@@ -2295,8 +2307,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
       let seen = ref [] in
       List.iter
         (fun (v, vpos) ->
-          if not (is_upper v.[0]) then
-            fail vpos (sprintf "Variants are capitalized. Write \"%s\"." (String.capitalize_ascii v));
+          if not (is_pascal v) then fail vpos (pascal_message "Variants" Fun.id v);
           if List.mem v !seen then fail vpos (sprintf "The variant \"%s\" is declared twice in %s." v d.uname);
           seen := v :: !seen;
           let is_type = List.mem v builtin_types || Hashtbl.mem u.types v || Hashtbl.mem u.decls v in

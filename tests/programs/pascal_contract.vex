@@ -1,0 +1,9 @@
+platform console
+
+from vex import String
+
+contract Has_label {
+    label(): String
+}
+
+return 0

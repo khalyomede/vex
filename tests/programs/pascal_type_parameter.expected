@@ -1,0 +1,3 @@
+pascal_type_parameter.vex:5:11
+Type parameters, like types, are written in PascalCase: capitalized words with no '_'. Write "ItemType".
+(does not compile)

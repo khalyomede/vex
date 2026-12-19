@@ -1,0 +1,5 @@
+platform console
+
+type Book_a {}
+
+return 0

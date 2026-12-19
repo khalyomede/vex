@@ -1,0 +1,3 @@
+pascal_variant.vex:5:5
+Variants are written in PascalCase: capitalized words with no '_'. Write "ExtraLarge".
+(does not compile)

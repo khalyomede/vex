@@ -1,0 +1,17 @@
+platform console
+
+from vex import Integer
+
+type Book {}
+
+function (book: Book) a_b(): Integer {
+    return 1
+}
+
+type Book_a {}
+
+function (book: Book_a) b(): Integer {
+    return 2
+}
+
+return 0

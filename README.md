@@ -570,7 +570,7 @@ The text ends with its last line, without a line break: to end with one, leave a
 
 #### Custom types
 
-A type gives a name to a concept of your program, made of fields. Its name is written in `PascalCase`: capitalized words joined together.
+A type gives a name to a concept of your program, made of fields. Its name is written in `PascalCase`: capitalized words joined together, with only letters and digits and no `_`, like `ShoppingCart`. The same goes for contracts, unions, enumerables, their variants and type parameters.
 
 ```typescript
 from vex import Float
@@ -1408,7 +1408,7 @@ variable books: DatabaseResults<Book> = DatabaseResults(count = 1, results = [Bo
 variable users: DatabaseResults<User> = DatabaseResults(count = 0, results = [])
 ```
 
-A type parameter is any capitalized name that is not already a type: `T`, `Item`, `Key`. A type can have several, separated by commas, like `Pair<A, B>`.
+A type parameter is any `PascalCase` name that is not already a type: `T`, `Item`, `Key`. A type can have several, separated by commas, like `Pair<A, B>`.
 
 The functions of a generic type name its type parameters again: on the receiver, like `(page: Page<T>)`, and after the type's name for the functions of the type itself, like `function Page<T>.empty()`. They are written once and work for every `Page`.
 
