@@ -1,0 +1,71 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+type Author {
+    name: String
+    country: String
+}
+
+type Book {
+    title: String
+    author: Author
+    pages: Integer
+}
+
+function (book: Book) to_string(): String {
+    return "${book.title} by ${book.author.name}"
+}
+
+// Owns its receiver, gives back a new record sharing a field.
+function (book: Book) renamed(title: String): Book {
+    return Book(title = title, author = book.author, pages = book.pages)
+}
+
+// Gives back a field of its receiver.
+function (book: Book) writer(): Author {
+    return book.author
+}
+
+// Leaves through a failing try while a record is alive.
+function (book: Book) checked(pages: String): Result<Book, ConversionError> {
+    variable copy: Book = book.renamed(title = "${book.title} (checked)")
+    variable count: Integer = try pages.to_integer()
+
+    return Result.Ok(value = Book(title = copy.title, author = copy.author, pages = count))
+}
+
+function (book: Book) pick(other: Book, first: Boolean): Book {
+    return match first {
+        Boolean.True -> book
+        Boolean.False -> other
+    }
+}
+
+variable ada: Author = Author(name = "Ada", country = "England")
+variable notes: Book = Book(title = "Notes", author = ada, pages = 40)
+variable sketch: Book = notes.renamed(title = "Sketch")
+variable writer: Author = sketch.writer()
+variable same: Boolean = notes.author.equals(value = writer)
+
+variable checked: Book = match notes.checked(pages = "52") {
+    Result.Ok(value: Book) -> value
+    Result.Error -> notes
+}
+
+variable refused: String = match sketch.checked(pages = "many") {
+    Result.Ok(value: Book) -> value.title
+    Result.Error(error: ConversionError) -> "refused"
+}
+
+variable picked: Book = notes.pick(other = sketch, first = Boolean.False)
+
+return match await Output.log(message = "${notes} / ${sketch} / ${writer.country} ${same} / ${checked.title} ${checked.pages} / ${refused} / ${picked}") {
+    Result.Error -> 1
+    Result.Ok -> 0
+}
