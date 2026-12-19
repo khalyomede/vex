@@ -1,0 +1,8 @@
+platform console
+
+from vex import Bytes
+from vex import String
+
+variable hex: String = Bytes.to_hex()
+
+return 0

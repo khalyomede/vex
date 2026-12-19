@@ -1,0 +1,94 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Line {
+    label: String
+}
+
+function (line: Line) show(result: Result<String, ConversionError>): String {
+    variable label: String = line.label
+
+    return match result {
+        Result.Ok(text: String) -> "${label}: ${text}"
+        Result.Error(error: ConversionError) -> {
+            variable message: String = error.message()
+
+            yield "${label}: ${message}"
+        }
+    }
+}
+
+function (line: Line) hex(result: Result<Bytes, ConversionError>): String {
+    variable label: String = line.label
+
+    return match result {
+        Result.Ok(bytes: Bytes) -> {
+            variable hex: String = bytes.to_hex()
+
+            yield "${label}: ${hex}"
+        }
+        Result.Error -> "${label}: not bytes"
+    }
+}
+
+variable greeting: Bytes = Bytes(value = [104, 105])
+variable word: Bytes = "été🇫🇷".to_bytes()
+variable empty: Bytes = Bytes(value = [])
+variable all: Bytes = greeting.append(value = Bytes(value = [0, 127, 128, 255]))
+variable length: Integer = word.length()
+variable empty_length: Integer = empty.length()
+variable is_empty: Boolean = empty.is_empty()
+variable greeting_is_empty: Boolean = greeting.is_empty()
+variable hex: String = all.to_hex()
+variable first: Integer = greeting.get(index = 0).value_or(default = 0)
+variable outside: Integer = greeting.get(index = 2).value_or(default = 999)
+variable negative: Integer = greeting.get(index = -1).value_or(default = 999)
+variable same: Boolean = greeting.equals(value = "hi".to_bytes())
+variable different: Boolean = greeting.equals(value = all)
+
+variable integers: String = all.to_integers().map(with = function (byte: Integer): String {
+    return byte.to_string()
+}).join(separator = ", ")
+
+variable lines: List<String> = [
+    "word has ${length} bytes, empty has ${empty_length}",
+    "empty is empty: ${is_empty}, greeting is empty: ${greeting_is_empty}",
+    "hex: ${hex}",
+    "integers: ${integers}",
+    "first: ${first}, outside: ${outside}, negative: ${negative}",
+    "same: ${same}, different: ${different}",
+    Line(label = "greeting").show(result = greeting.to_string()),
+    Line(label = "word").show(result = word.to_string()),
+    Line(label = "empty").show(result = empty.to_string()),
+    Line(label = "a zero").show(result = all.to_string()),
+    Line(label = "cut in the middle").show(result = Bytes(value = [195]).to_string()),
+    Line(label = "overlong").show(result = Bytes(value = [192, 175]).to_string()),
+    Line(label = "surrogate").show(result = Bytes(value = [237, 160, 128]).to_string()),
+    Line(label = "past U+10FFFF").show(result = Bytes(value = [244, 144, 128, 128]).to_string()),
+    Line(label = "four bytes").show(result = Bytes(value = [240, 159, 152, 135]).to_string()),
+    Line(label = "from integers").hex(result = Bytes.from_integers(integers = [0, 16, 255])),
+    Line(label = "from no integer").hex(result = Bytes.from_integers(integers = [])),
+    Line(label = "256").hex(result = Bytes.from_integers(integers = [1, 256])),
+    Line(label = "-1").hex(result = Bytes.from_integers(integers = [-1]))
+]
+
+variable printed: Result<Integer, OutputError> = await lines.aggregate(start = 0, with = async function (line: String, printed_lines: Integer): Result<Integer, OutputError> {
+    return match await Output.log(message = line) {
+        Result.Error(error: OutputError) -> Result.Error(value = error)
+        Result.Ok -> Result.Ok(value = printed_lines)
+    }
+})
+
+return match printed {
+    Result.Error -> 1
+    Result.Ok -> 0
+}

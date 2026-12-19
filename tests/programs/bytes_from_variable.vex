@@ -1,0 +1,10 @@
+platform console
+
+from vex import Bytes
+from vex import Integer
+from vex import List
+
+variable numbers: List<Integer> = [1, 2]
+variable data: Bytes = Bytes(value = numbers)
+
+return 0

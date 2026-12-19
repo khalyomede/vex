@@ -1,0 +1,4 @@
+bytes_item_from_variable.vex:7:39
+Bytes(value = [...]) takes numbers written in the code, each from 0 to 255, like Bytes(value = [104, 105]).
+For numbers known only when the program runs, write: Bytes.from_integers(integers = ...), which gives a Result.
+(does not compile)

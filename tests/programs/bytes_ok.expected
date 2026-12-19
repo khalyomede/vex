@@ -1,0 +1,20 @@
+word has 13 bytes, empty has 0
+empty is empty: true, greeting is empty: false
+hex: 6869007f80ff
+integers: 104, 105, 0, 127, 128, 255
+first: 104, outside: 999, negative: 999
+same: true, different: false
+greeting: hi
+word: été🇫🇷
+empty: 
+a zero: The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
+cut in the middle: The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
+overlong: The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
+surrogate: The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
+past U+10FFFF: The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
+four bytes: 😇
+from integers: 0010ff
+from no integer: 
+256: not bytes
+-1: not bytes
+exit 0

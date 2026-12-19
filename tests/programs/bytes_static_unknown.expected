@@ -1,0 +1,3 @@
+bytes_static_unknown.vex:6:24
+to_hex is a function of Bytes values, so it is called on a value: bytes.to_hex(...).
+(does not compile)

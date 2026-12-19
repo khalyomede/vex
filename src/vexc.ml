@@ -57,6 +57,9 @@
    each once, in order, with has, with, without, union, intersection, difference and values.
    A repeat is never dropped silently: to_set() and to_map() give a Result, and
    list.unique() drops repeats on purpose.
+   Bytes, raw data: Bytes(value = [104, 105]) (numbers written in the code, from 0 to 255),
+   text.to_bytes() (UTF-8) or Bytes.from_integers (a Result), with length, is_empty, get,
+   append, equals, to_integers, to_hex and to_string (UTF-8, a Result). Not in "${...}".
    Random, from the system's secure source: integer and decimal (with scale =; a Result,
    EmptyRangeError for a range with no value), boolean, pick (Maybe) and shuffle.
    Generics: type Page<T> { ... }, with functions written once for every instance,
@@ -149,6 +152,7 @@ and ty =
   | T_float
   | T_decimal  (* an exact number: 64-bit digits and a scale, Decimal(value = 2.50) *)
   | T_symbol  (* one character as people see it, held as its UTF-8 text: Symbol(value = "🇫🇷") *)
+  | T_bytes  (* raw data, each byte from 0 to 255: Bytes(value = [104, 105]) *)
   | T_string
   | T_boolean
   | T_nothing
@@ -475,6 +479,7 @@ and desc =
   | Float of float * string  (* the value, and the digits as written: Decimal(value = 2.50) reads them *)
   | Decimal_lit of int64 * int  (* added by the checker for Decimal(value = 2.50): digits 250, scale 2 *)
   | Symbol_lit of string  (* added by the checker for Symbol(value = "é"): its UTF-8 text *)
+  | Bytes_lit of string  (* added by the checker for Bytes(value = [104, 105]): the bytes themselves *)
   | Text of text_part list
   | Var of string
   | Call of string * arg list  (* a function, or a type's constructor: Longitude(value = 2.35) *)
@@ -1295,6 +1300,7 @@ let rec show_ty = function
   | T_float -> "Float"
   | T_decimal -> "Decimal"
   | T_symbol -> "Symbol"
+  | T_bytes -> "Bytes"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -1359,7 +1365,7 @@ let builtin_messages =
     ("DuplicateValueError", "A value is there more than once. To keep each value once, use unique() first.");
     ("DuplicateKeyError", "Two entries have the same key.");
     ("EmptyRangeError", "The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them.");
-    ("ConversionError", "The value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol.");
+    ("ConversionError", "The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
     ("DestinationUnavailableError", "The output has no destination.");
@@ -1384,11 +1390,11 @@ let builtin_unions =
     ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]) ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Random"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Random"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1595,6 +1601,20 @@ let methods =
     (T_symbol, "to_string", [], T_string);
     (* Its Unicode code points: 🇫🇷 is [127467, 127479]. *)
     (T_symbol, "codes", [], T_list T_integer);
+    (* Bytes are raw data, each byte from 0 to 255. A text gives its UTF-8 bytes. *)
+    (T_string, "to_bytes", [], T_bytes);
+    (T_bytes, "length", [], T_integer);
+    (T_bytes, "is_empty", [], T_boolean);
+    (T_bytes, "get", [ ("index", T_integer) ], T_maybe T_integer);
+    (* The bytes of the value, after these ones. *)
+    (T_bytes, "append", [ ("value", T_bytes) ], T_bytes);
+    (T_bytes, "equals", [ ("value", T_bytes) ], T_boolean);
+    (T_bytes, "to_integers", [], T_list T_integer);
+    (* Two lowercase digits a byte: [104, 105] is "6869". *)
+    (T_bytes, "to_hex", [], T_string);
+    (* Read as UTF-8: a ConversionError when they are not, or when one byte is 0, which no
+       text holds. Since it can fail, Bytes never go inside "${...}". *)
+    (T_bytes, "to_string", [], T_result (T_string, T_error "ConversionError"));
   ]
 
 (* How Decimal.divide and round round, from the most common for money. *)
@@ -1987,6 +2007,7 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   | "Float" -> arity 0; T_float
   | "Decimal" -> arity 0; T_decimal
   | "Symbol" -> arity 0; T_symbol
+  | "Bytes" -> arity 0; T_bytes
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -2428,7 +2449,7 @@ let implements u t c =
 let not_comparable u t =
   let rec go seen t =
     match t with
-    | T_integer | T_float | T_decimal | T_symbol | T_string | T_boolean | T_nothing -> None
+    | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean | T_nothing -> None
     | T_func _ -> Some "function"
     | T_list i | T_maybe i | T_map (_, i) | T_entry (_, i) -> go seen i
     | T_set _ -> None
@@ -2487,7 +2508,7 @@ let is_result = function T_result _ -> true | _ -> false
 
 let rec is_literal (e : expr) =
   match e.desc with
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Variant ("Boolean", _, None) -> true
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Variant ("Boolean", _, None) -> true
   | Text parts -> List.for_all (function Lit _ -> true | Interp _ -> false) parts
   | List_lit items -> List.for_all is_literal items
   | Box (inner, _) | Widen (inner, _) -> is_literal inner
@@ -2547,7 +2568,7 @@ let union_name_for fname =
 (* Every name an expression or statements use, in nested functions too. *)
 let rec names_in_expr acc (e : expr) =
   match e.desc with
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Variant (_, _, None) | Empty_set _ | Static_of (_, _, None) -> acc
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Variant (_, _, None) | Empty_set _ | Static_of (_, _, None) -> acc
   | Static_of (_, _, Some args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) acc args
   | Text parts -> List.fold_left (fun acc -> function Interp it -> it.var :: acc | Lit _ -> acc) acc parts
   | Var n -> n :: acc
@@ -2684,6 +2705,7 @@ and infer_desc ctx env e : ty =
   | Float _ -> T_float
   | Decimal_lit _ -> T_decimal
   | Symbol_lit _ -> T_symbol
+  | Bytes_lit _ -> T_bytes
   | Text parts ->
       List.iter
         (function
@@ -2711,6 +2733,11 @@ and infer_desc ctx env e : ty =
                       fail it.ipos
                         (sprintf "\"%s\" is a %s, which does not promise to_string(), so it cannot go inside \"${...}\".\n\
                                   To promise it, add to the contract: to_string(): String" shown c))
+              | T_bytes ->
+                  fail it.ipos
+                    (sprintf "\"%s\" is Bytes, which may not be a text, so it cannot go inside \"${...}\".\n\
+                              Write its bytes as hexadecimal digits with %s.to_hex(), or read them as UTF-8 with\n\
+                              %s.to_string(), which gives a Result." shown shown shown)
               | T_oneof n
                 when List.exists
                        (fun (c, _) -> List.assoc_opt "to_string" (Hashtbl.find ctx.unions.sigs_of c) = Some (false, [], T_string))
@@ -2796,6 +2823,33 @@ and infer_desc ctx env e : ty =
                (match infer ctx env v with
                 | T_string -> sprintf "To cut a text into symbols, write: %s.to_symbols()" shown
                 | T_symbol -> sprintf "%s is already a Symbol: use it directly." shown
+                | t -> sprintf "This is %s." (with_article (show_ty t)))))
+  (* Only numbers written in the code, each from 0 to 255: Bytes(value = [104, 105]). *)
+  | Call ("Bytes", args) -> (
+      let v = (named_args e.pos "Bytes" [ "value" ] args) "value" in
+      match v.desc with
+      | List_lit items ->
+          let b = Buffer.create (List.length items) in
+          List.iter
+            (fun (item : expr) ->
+              match item.desc with
+              | Int n when n >= 0L && n <= 255L -> Buffer.add_char b (Char.chr (Int64.to_int n))
+              | Int n -> fail item.pos (sprintf "A byte is from 0 to 255, but this one is %Ld." n)
+              | _ ->
+                  fail item.pos
+                    "Bytes(value = [...]) takes numbers written in the code, each from 0 to 255, like Bytes(value = [104, 105]).\n\
+                     For numbers known only when the program runs, write: Bytes.from_integers(integers = ...), which gives a Result.")
+            items;
+          e.desc <- Bytes_lit (Buffer.contents b);
+          T_bytes
+      | _ ->
+          let shown = match v.desc with Var x -> x | _ -> "value" in
+          fail v.pos
+            (sprintf "Bytes(value = ...) takes a list written in the code, like Bytes(value = [104, 105]).\n%s"
+               (match infer ctx env v with
+                | T_list T_integer -> sprintf "To make bytes from a List<Integer>, write: Bytes.from_integers(integers = %s), which gives a Result." shown
+                | T_string -> sprintf "To get the UTF-8 bytes of a text, write: %s.to_bytes()" shown
+                | T_bytes -> sprintf "%s is already Bytes: use it directly." shown
                 | t -> sprintf "This is %s." (with_article (show_ty t)))))
   | Call ("Decimal", args) -> (
       let v = (named_args e.pos "Decimal" [ "value" ] args) "value" in
@@ -3031,12 +3085,12 @@ and infer_desc ctx env e : ty =
       let arg = named_args e.pos "Assert.equal" [ "actual"; "expected" ] args in
       let t = infer ctx env (arg "actual") in
       (match t with
-       | T_integer | T_float | T_decimal | T_symbol | T_string | T_boolean -> ()
+       | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean -> ()
        | T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> comparable ctx.unions (arg "actual").pos t
        | T_async _ -> never_awaited (arg "actual").pos
        | t ->
            fail (arg "actual").pos
-             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, String, Boolean, lists, maps, sets, Maybe, declared types or enumerable values, not %s." (show_ty t)));
+             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, lists, maps, sets, Maybe, declared types or enumerable values, not %s." (show_ty t)));
       check ctx env (arg "expected") t;
       T_result (T_nothing, T_error "AssertionError")
   | Static ("Assert", m, _) ->
@@ -3046,6 +3100,16 @@ and infer_desc ctx env e : ty =
   | Static ("Symbol", "from_codes", args) ->
       check ctx env ((named_args e.pos "Symbol.from_codes" [ "codes" ] args) "codes") (T_list T_integer);
       T_result (T_symbol, T_error "ConversionError")
+  (* Bytes from numbers known when the program runs: a ConversionError for one that is not
+     from 0 to 255. *)
+  | Static ("Bytes", "from_integers", args) ->
+      check ctx env ((named_args e.pos "Bytes.from_integers" [ "integers" ] args) "integers") (T_list T_integer);
+      T_result (T_bytes, T_error "ConversionError")
+  | Static ("Bytes", m, _) ->
+      fail e.pos
+        (if List.exists (fun (t, name, _, _) -> t = T_bytes && name = m) methods then
+           sprintf "%s is a function of Bytes values, so it is called on a value: bytes.%s(...)." m m
+         else sprintf "Bytes has no function \"%s\". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105])." m)
   | Static ("Symbol", m, _) ->
       fail e.pos
         (if List.exists (fun (t, name, _, _) -> t = T_symbol && name = m) methods then
@@ -4287,6 +4351,7 @@ type value =
   | V_float of float
   | V_decimal of int64 * int  (* digits and scale: 2.50 is (250, 2) *)
   | V_symbol of string  (* its UTF-8 text *)
+  | V_bytes of string  (* the bytes themselves *)
   | V_string of string
   | V_bool of bool
   | V_nothing
@@ -4481,6 +4546,16 @@ let decimal_text (d, s) =
     let cut = String.length digits - s in
     (if d < 0L then "-" else "") ^ String.sub digits 0 cut ^ "." ^ String.sub digits cut s
 
+(* Bytes from numbers, each from 0 to 255, or a ConversionError. *)
+let bytes_of_integers items =
+  if List.for_all (function V_int n -> n >= 0L && n <= 255L | _ -> false) items then
+    V_ok (V_bytes (String.concat "" (List.map (function V_int n -> String.make 1 (Char.chr (Int64.to_int n)) | _ -> "") items)))
+  else V_error (V_builtin_error "ConversionError")
+
+(* Bytes as Vex writes them: Bytes(value = [104, 105]). *)
+let bytes_text b =
+  "Bytes(value = [" ^ String.concat ", " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ "])"
+
 (* Built-in functions of values, as the C runtime computes them. *)
 let builtin_method rv m av =
   let arg n = match List.assoc_opt n av with Some v -> v | None -> raise Give_up in
@@ -4562,6 +4637,19 @@ let builtin_method rv m av =
   | V_symbol a, "equals" -> V_bool (match arg "value" with V_symbol b -> a = b | _ -> raise Give_up)
   | V_symbol a, "to_string" -> V_string a
   | V_symbol a, "codes" -> V_list (List.map (fun c -> V_int (Int64.of_int c)) (codes_of a))
+  | V_string a, "to_bytes" -> V_bytes a
+  | V_bytes a, "length" -> V_int (Int64.of_int (String.length a))
+  | V_bytes a, "is_empty" -> V_bool (a = "")
+  | V_bytes a, "get" ->
+      let i = int "index" in
+      if i >= 0L && i < Int64.of_int (String.length a) then V_some (V_int (Int64.of_int (Char.code a.[Int64.to_int i]))) else V_none
+  | V_bytes a, "append" -> ( match arg "value" with V_bytes b -> V_bytes (a ^ b) | _ -> raise Give_up)
+  | V_bytes a, "equals" -> ( match arg "value" with V_bytes b -> V_bool (a = b) | _ -> raise Give_up)
+  | V_bytes a, "to_integers" -> V_list (List.init (String.length a) (fun i -> V_int (Int64.of_int (Char.code a.[i]))))
+  | V_bytes a, "to_hex" -> V_string (String.concat "" (List.init (String.length a) (fun i -> sprintf "%02x" (Char.code a.[i]))))
+  | V_bytes a, "to_string" ->
+      if String.is_valid_utf_8 a && not (String.contains a '\000') then V_ok (V_string a)
+      else V_error (V_builtin_error "ConversionError")
   | V_string a, "is_empty" -> V_bool (a = "")
   | V_string a, ("contains" | "starts_with" | "ends_with") -> (
       match arg "value" with
@@ -4642,6 +4730,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | V_some x, V_some y -> same x y
     | V_decimal (da, sa), V_decimal (db, sb) -> decimal_compare (da, sa) (db, sb) = 0
     | V_symbol x, V_symbol y -> x = y
+    | V_bytes x, V_bytes y -> x = y
     | (V_int _ | V_float _ | V_string _ | V_bool _ | V_none | V_nothing), _ -> a = b
     | _ -> raise Give_up
   in
@@ -4663,6 +4752,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | Float (f, _) -> V_float f
     | Decimal_lit (d, s) -> V_decimal (d, s)
     | Symbol_lit s -> V_symbol s
+    | Bytes_lit b -> V_bytes b
     | Text parts ->
         V_string
           (String.concat ""
@@ -4722,6 +4812,10 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         match symbol_of_codes codes with
         | Some r -> V_ok (V_symbol r)
         | None -> V_error (V_builtin_error "ConversionError"))
+    | Static ("Bytes", "from_integers", [ a ]) -> (
+        match eval env a.value with
+        | V_list items -> bytes_of_integers items
+        | _ -> raise Give_up)
     | Static _ | Await _ | Again _ -> raise Give_up
     | Method (recv, m, args) -> (
         let rv = eval env recv in
@@ -4985,6 +5079,7 @@ and mangle = function
   | T_float -> "Float"
   | T_decimal -> "Decimal"
   | T_symbol -> "Symbol"
+  | T_bytes -> "Bytes"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -5008,6 +5103,7 @@ let rec c_type = function
   | T_integer -> "int64_t"
   | T_float -> "double"
   | T_decimal -> "vex_Decimal"
+  | T_bytes -> "vex_Bytes"
   | T_user (n, args) -> "vex_T_" ^ instance n args
   | T_param p -> failwith ("type parameter left in generated code: " ^ p)
   | T_string | T_symbol -> "const char *"
@@ -5238,7 +5334,7 @@ let lowered_count = ref 0
 let rec has_try e =
   match e.desc with
   | Try _ -> true
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
   | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) ->
       List.exists (fun a -> has_try a.value) args
   | Static_of (_, _, None) | Variant (_, _, None) -> false
@@ -5255,7 +5351,7 @@ and stmt_has_try = function Variable (_, _, _, _, e) | Return (_, e) | Yield (_,
 let rec runs_code e =
   match e.desc with
   | Call _ | Construct _ | Static _ | Static_of _ | Method _ | Await _ | Again _ | Try _ | Match _ -> true
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
   | Variant (_, _, None) -> false
   | Field (x, _) | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> runs_code x
   | List_lit xs -> List.exists runs_code xs
@@ -5395,7 +5491,7 @@ and lower_lambdas e =
   let arg a = lower_lambdas a.value in
   match e.desc with
   | Lambda l -> e.desc <- Lambda { l with l_body = lower_stmts l.l_body }
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Text _ | Var _ | Empty_set _ | Static_of (_, _, None) | Variant (_, _, None) -> ()
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Static_of (_, _, None) | Variant (_, _, None) -> ()
   | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) -> List.iter arg args
   | Method (r, _, args) ->
       lower_lambdas r;
@@ -5538,6 +5634,7 @@ let generate (prog : program) (c : checked) : string =
   need (T_enum "Rounding");
   need (T_list T_string);
   need (T_result (T_symbol, T_error "ConversionError"));
+  need (T_result (T_bytes, T_error "ConversionError"));
   need (T_list T_test);
   List.iter (fun (_, _, _, r) -> need r) methods;
   List.iter
@@ -5614,6 +5711,7 @@ let generate (prog : program) (c : checked) : string =
     | T_integer | T_float -> sprintf "(%s == %s)" a b
     | T_decimal -> sprintf "(vex_decimal_compare(%s, %s) == 0)" a b
     | T_string | T_symbol -> sprintf "(strcmp(%s, %s) == 0)" a b
+    | T_bytes -> sprintf "vex_Bytes_equals(%s, %s)" a b
     | T_boolean | T_nothing -> sprintf "((!%s) == (!%s))" a b
     | t -> sprintf "%s(%s, %s)" (helper "eq" t) a b
   (* An expression giving a C value of type t as Vex would write it. *)
@@ -5625,6 +5723,7 @@ let generate (prog : program) (c : checked) : string =
     | T_decimal -> sprintf "vex_Decimal_to_string(%s)" x
     | T_string -> sprintf "vex_quoted(%s)" x
     | T_symbol -> sprintf "vex_symbol_text(%s)" x
+    | T_bytes -> sprintf "vex_bytes_text(%s)" x
     | T_boolean -> sprintf "vex_boolean_text(%s)" x
     | T_nothing -> "VEX_TEXT(\"Nothing\")"
     | t -> sprintf "%s(%s)" (helper "show" t) x
@@ -5758,6 +5857,8 @@ let generate (prog : program) (c : checked) : string =
   let rec counted t =
     match sub t with
     | T_string | T_symbol -> true
+    (* Bytes are in a block of their own, counted even when empty. *)
+    | T_bytes -> true
     | T_async t -> counted t
     | T_user (n, args) -> List.exists (fun (_, ft) -> counted ft) (fields_of_t unions n args)
     | T_entry (k, v) -> counted k || counted v
@@ -5818,6 +5919,8 @@ let generate (prog : program) (c : checked) : string =
         | _, T_maybe i ->
             sprintf "  if (a.value && vex_drop(a.value)) {\n    %s\n    vex_free(a.value);\n  }\n"
               (release i (sprintf "(*(%s *)a.value)" (c_type i)))
+        | "share", T_bytes -> "  vex_retain(a.items);\n  return a;\n"
+        | _, T_bytes -> "  if (vex_drop(a.items)) vex_free(a.items);\n"
         | "share", T_test -> "  a.name = vex_share(a.name);\n  a.env = vex_share_env(a.env);\n  return a;\n"
         | _, T_test -> "  vex_release_text(a.name);\n  vex_release_env(a.env);\n"
         | "share", (T_map _ | T_set _) -> "  if (a.keys) vex_retain(a.keys);\n  return a;\n"
@@ -5929,6 +6032,7 @@ let generate (prog : program) (c : checked) : string =
     | Decimal_lit (d, s) ->
         sprintf "((vex_Decimal){ %s, %d })" (if d = Int64.min_int then "INT64_MIN" else sprintf "INT64_C(%Ld)" d) s
     | Symbol_lit r -> c_string r
+    | Bytes_lit b -> sprintf "vex_bytes_of(%d, %s)" (String.length b) (c_literal b)
     | Text parts -> (
         let c_part = function
           | Lit s -> c_string s
@@ -6108,6 +6212,10 @@ let generate (prog : program) (c : checked) : string =
     | Static ("Symbol", "from_codes", [ a ]) ->
         let l = fresh () and r = fresh () in
         sprintf "({ vex_List_Integer %s = %s; __auto_type %s = vex_Symbol_from_codes(%s); %s%s; })" l (gen ret a.value) r l
+          (release (T_list T_integer) l) r
+    | Static ("Bytes", "from_integers", [ a ]) ->
+        let l = fresh () and r = fresh () in
+        sprintf "({ vex_List_Integer %s = %s; __auto_type %s = vex_Bytes_from_integers(%s); %s%s; })" l (gen ret a.value) r l
           (release (T_list T_integer) l) r
     | Static ("Test", "run", [ a ]) ->
         let l = fresh () and r = fresh () in
@@ -6943,6 +7051,7 @@ let generate (prog : program) (c : checked) : string =
       vex_head_decls;
       "typedef struct { int kind; int code; void *payload; } VexError;\n";
       "typedef struct { int64_t digits; int scale; } vex_Decimal;\n";
+      "typedef struct { int64_t length; unsigned char *items; } vex_Bytes;\n";
       "typedef struct { int64_t length; void *keys; void *values; int64_t *slots; int64_t capacity; } vex_Map;\n";
       Buffer.contents structs;
       {|
@@ -7075,6 +7184,90 @@ static const char *vex_Float_to_string(double a) { return vex_float_to_text(a); 
 static const char *vex_Boolean_to_string(int a) { return a ? VEX_TEXT("true") : VEX_TEXT("false"); }
 static const char *vex_String_to_string(const char *a) { return vex_share(a); }
 static const char *vex_Symbol_to_string(const char *a) { return vex_share(a); }
+
+/* Bytes: raw data in a block of its own, counted even when empty. A function given Bytes
+   only borrows them, and gives back values of its own. */
+static vex_Bytes vex_bytes_of(int64_t length, const char *from) {
+  unsigned char *items = vex_alloc((size_t)length);
+  memcpy(items, from, (size_t)length);
+  return (vex_Bytes){ length, items };
+}
+static vex_Bytes vex_String_to_bytes(const char *a) { return vex_bytes_of((int64_t)strlen(a), a); }
+static int64_t vex_Bytes_length(vex_Bytes a) { return a.length; }
+static int vex_Bytes_is_empty(vex_Bytes a) { return a.length == 0; }
+static vex_Maybe_Integer vex_Bytes_get(vex_Bytes a, int64_t index) {
+  if (index < 0 || index >= a.length) return (vex_Maybe_Integer){ 0 };
+  int64_t *value = vex_alloc(sizeof *value);
+  *value = a.items[index];
+  return (vex_Maybe_Integer){ value };
+}
+static vex_Bytes vex_Bytes_append(vex_Bytes a, vex_Bytes b) {
+  unsigned char *items = vex_alloc((size_t)(a.length + b.length));
+  memcpy(items, a.items, (size_t)a.length);
+  memcpy(items + a.length, b.items, (size_t)b.length);
+  return (vex_Bytes){ a.length + b.length, items };
+}
+static int vex_Bytes_equals(vex_Bytes a, vex_Bytes b) {
+  return a.length == b.length && memcmp(a.items, b.items, (size_t)a.length) == 0;
+}
+static vex_List_Integer vex_Bytes_to_integers(vex_Bytes a) {
+  int64_t *items = vex_alloc((size_t)a.length * sizeof *items);
+  for (int64_t i = 0; i < a.length; i++) items[i] = a.items[i];
+  return (vex_List_Integer){ a.length, items };
+}
+static const char *vex_Bytes_to_hex(vex_Bytes a) {
+  char *s = vex_alloc((size_t)a.length * 2 + 1);
+  for (int64_t i = 0; i < a.length; i++) {
+    s[2 * i] = "0123456789abcdef"[a.items[i] >> 4];
+    s[2 * i + 1] = "0123456789abcdef"[a.items[i] & 15];
+  }
+  s[a.length * 2] = '\0';
+  return s;
+}
+/* Read as UTF-8, strictly: no byte 0, which no text holds, no overlong form, no surrogate
+   and nothing past U+10FFFF. The same rule as String.is_valid_utf_8 in vexc --run. */
+static Result_String_Error vex_Bytes_to_string(vex_Bytes a) {
+  Result_String_Error failed = { 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };
+  const unsigned char *p = a.items;
+  int64_t i = 0, n = a.length;
+  while (i < n) {
+    unsigned c = p[i], low = 0x80, high = 0xBF;
+    int more;
+    if (c == 0) return failed;
+    if (c < 0x80) { i++; continue; }
+    if (c >= 0xC2 && c <= 0xDF) more = 1;
+    else if (c >= 0xE0 && c <= 0xEF) { more = 2; if (c == 0xE0) low = 0xA0; if (c == 0xED) high = 0x9F; }
+    else if (c >= 0xF0 && c <= 0xF4) { more = 3; if (c == 0xF0) low = 0x90; if (c == 0xF4) high = 0x8F; }
+    else return failed;
+    if (i + more >= n) return failed;
+    if (p[i + 1] < low || p[i + 1] > high) return failed;
+    for (int k = 2; k <= more; k++)
+      if (p[i + k] < 0x80 || p[i + k] > 0xBF) return failed;
+    i += more + 1;
+  }
+  char *s = vex_alloc((size_t)n + 1);
+  memcpy(s, a.items, (size_t)n);
+  s[n] = '\0';
+  return (Result_String_Error){ 1, s, (VexError){ 0, 0, 0 } };
+}
+/* Bytes from numbers, each from 0 to 255, or a ConversionError. */
+static Result_Bytes_Error vex_Bytes_from_integers(vex_List_Integer integers) {
+  int64_t *c = integers.items;
+  for (int64_t i = 0; i < integers.length; i++)
+    if (c[i] < 0 || c[i] > 255)
+      return (Result_Bytes_Error){ 0, { 0, 0 }, (VexError){ VEX_KIND_ConversionError, 0, 0 } };
+  unsigned char *items = vex_alloc((size_t)integers.length);
+  for (int64_t i = 0; i < integers.length; i++) items[i] = (unsigned char)c[i];
+  return (Result_Bytes_Error){ 1, { integers.length, items }, (VexError){ 0, 0, 0 } };
+}
+/* Bytes as Vex writes them: Bytes(value = [104, 105]). */
+static const char *vex_bytes_text(vex_Bytes a) {
+  char *s = vex_alloc((size_t)a.length * 5 + 24), *p = s;
+  p += sprintf(p, "Bytes(value = [");
+  for (int64_t i = 0; i < a.length; i++) p += sprintf(p, i ? ", %d" : "%d", a.items[i]);
+  sprintf(p, "])");
+  return s;
+}
 static int vex_Symbol_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }
 static double vex_Integer_to_float(int64_t a) { return (double)a; }
 /* A number written the way Vex writes one: -12, or 2.5 when decimals are allowed. */
@@ -7599,6 +7792,7 @@ VEX_ASSERT_EQUAL(Boolean, int, (!actual) == (!expected), vex_boolean_text)
 VEX_ASSERT_EQUAL(Decimal, vex_Decimal, vex_decimal_compare(actual, expected) == 0, vex_Decimal_to_string)
 static const char *vex_symbol_text(const char *r) { return vex_concat(3, "Symbol(value = \"", r, "\")"); }
 VEX_ASSERT_EQUAL(Symbol, const char *, strcmp(actual, expected) == 0, vex_symbol_text)
+VEX_ASSERT_EQUAL(Bytes, vex_Bytes, vex_Bytes_equals(actual, expected), vex_bytes_text)
 
 /* Test.run: runs each test in order, prints one line for it, then a summary. The exit
    code is 0 when every test passed, 1 otherwise, or when the output failed. */
@@ -7757,7 +7951,7 @@ let names_used (p : program) : (string * pos) list =
   in
   let rec expr (e : expr) =
     match e.desc with
-    | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Text _ | Var _ -> ()
+    | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ -> ()
     | Variant (enum, _, None) -> add enum e.pos
     | Variant (enum, _, Some i) ->
         add enum e.pos;
@@ -8083,6 +8277,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
     | T_decimal, V_decimal (d, s) -> decimal_text (d, s)
     | T_string, V_string s -> "\"" ^ s ^ "\""
     | T_symbol, V_symbol s -> "Symbol(value = \"" ^ s ^ "\")"
+    | T_bytes, V_bytes b -> bytes_text b
     | T_boolean, V_bool b -> if b then "Boolean.True" else "Boolean.False"
     | T_nothing, _ -> "Nothing"
     | _, V_enum (n, x) -> n ^ "." ^ x
@@ -8118,6 +8313,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
     | Float (f, _) -> V_float f
     | Decimal_lit (d, s) -> V_decimal (d, s)
     | Symbol_lit s -> V_symbol s
+    | Bytes_lit b -> V_bytes b
     | Text parts ->
         V_string
           (String.concat ""
@@ -8179,6 +8375,8 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
           | _ -> failwith "from_codes"
         in
         match symbol_of_codes codes with Some r -> V_ok (V_symbol r) | None -> error "ConversionError")
+    | Static ("Bytes", "from_integers", [ a ]) -> (
+        match eval env a.value with V_list items -> bytes_of_integers items | _ -> failwith "from_integers")
     | Static ("Random", "integer", args) -> (
         let av = args_of args in
         match (lookup av "minimum", lookup av "maximum") with
@@ -8262,7 +8460,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         let av = args_of args in
         let arg n = lookup av n in
         match rv with
-        | _ when m = "equals" && (match rv with V_int _ | V_float _ | V_decimal _ | V_string _ | V_symbol _ | V_bool _ -> false | _ -> true) ->
+        | _ when m = "equals" && (match rv with V_int _ | V_float _ | V_decimal _ | V_string _ | V_symbol _ | V_bytes _ | V_bool _ -> false | _ -> true) ->
             V_bool (same rv (arg "value"))
         | V_list items -> list_method e recv items m av
         | V_map entries -> map_method entries m av

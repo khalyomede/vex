@@ -1,0 +1,4 @@
+bytes_from_variable.vex:8:38
+Bytes(value = ...) takes a list written in the code, like Bytes(value = [104, 105]).
+To make bytes from a List<Integer>, write: Bytes.from_integers(integers = numbers), which gives a Result.
+(does not compile)

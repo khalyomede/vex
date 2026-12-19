@@ -491,6 +491,7 @@ Vex comes with these types. Like every type, they must be imported before you us
 | [`Decimal`](#decimal) | An exact number with decimals, for money: `0.1` plus `0.2` is exactly `0.3`. | `Decimal(value = 19.90)` |
 | [`String`](#string) | A piece of text, between double quotes. | `"Ada"` |
 | [`Symbol`](#symbol) | One character as people see it, like `é`, `😇` or `🇫🇷`. | `Symbol(value = "é")` |
+| [`Bytes`](#bytes) | Raw data, like the content of a file or an image: bytes from 0 to 255. | `Bytes(value = [104, 105])` |
 | [`List`](#list) | Several values of the same type, in order. `List<String>` holds texts. | `["rust", "go"]` |
 | [`Set`](#set) | Values without duplicates. `Set<String>` holds each tag once. | `Set<String>.empty().with(value = "new")` |
 | [`Map`](#map) | Values found by a key. `Map<String, Decimal>` gives a price for each name. | `["apple": 2]` |
@@ -1650,7 +1651,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `DuplicateKeyError` | A list of entries made into a [Map](#map) holds a key twice. |
 | `EmptyRangeError` | A [Random](#random) range holds no value: its minimum is above its maximum, or no value with the digits asked lies between them. |
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
-| `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol. |
+| `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
 
@@ -2039,6 +2040,7 @@ The functions of every built-in type.
 - [Decimal](#decimal)
 - [String](#string)
 - [Symbol](#symbol)
+- [Bytes](#bytes)
 - [List](#list)
 - [Map](#map)
 - [Set](#set)
@@ -3053,6 +3055,7 @@ A String is a piece of text. It counts in [symbols](#symbol), characters as peop
 - [to_float (String)](#to_float-string)
 - [to_decimal (String)](#to_decimal-string)
 - [to_symbols (String)](#to_symbols-string)
+- [to_bytes (String)](#to_bytes-string)
 
 ##### length (String)
 
@@ -3312,6 +3315,27 @@ variable symbols: List<Symbol> = greeting.to_symbols()
 
 [Back to String](#string)
 
+##### to_bytes (String)
+
+Gives the text's [bytes](#bytes), in UTF-8: `é` is two bytes, and `🇫🇷` is eight.
+
+<!-- skip -->
+```typescript
+function (text: String) to_bytes(): Bytes
+```
+
+```typescript
+from vex import Bytes
+from vex import String
+
+variable word: String = "été"
+
+// Bytes(value = [195, 169, 116, 195, 169])
+variable bytes: Bytes = word.to_bytes()
+```
+
+[Back to String](#string)
+
 [Back to API](#api)
 
 #### Symbol
@@ -3418,6 +3442,218 @@ variable text: String = flag.to_string()
 ```
 
 [Back to Symbol](#symbol)
+
+[Back to API](#api)
+
+#### Bytes
+
+Bytes are raw data, like the content of a file, an image or the body of an HTTP request: a sequence of bytes, each a number from 0 to 255. They never change: `append` gives new bytes.
+
+They are written `Bytes(value = [104, 105])`, with numbers written directly in the code. The compiler checks each one: `Bytes(value = [256])` does not compile. To make bytes from a value, use [to_bytes](#to_bytes-string) on a String, or [Bytes.from_integers](#from_integers-bytes).
+
+```typescript
+from vex import Bytes
+
+variable greeting: Bytes = Bytes(value = [104, 105])
+```
+
+Bytes may not be a text, so they do not go inside `"${...}"`: write them with [to_hex](#to_hex-bytes), or read them as a text with [to_string](#to_string-bytes), which can fail. They cannot be the keys of a Map or the values of a Set yet.
+
+- [from_integers (Bytes)](#from_integers-bytes)
+- [length (Bytes)](#length-bytes)
+- [is_empty (Bytes)](#is_empty-bytes)
+- [get (Bytes)](#get-bytes)
+- [append (Bytes)](#append-bytes)
+- [equals (Bytes)](#equals-bytes)
+- [to_integers (Bytes)](#to_integers-bytes)
+- [to_hex (Bytes)](#to_hex-bytes)
+- [to_string (Bytes)](#to_string-bytes)
+
+##### from_integers (Bytes)
+
+Makes bytes from numbers, called on the type itself. It fails with a `ConversionError` when a number is not from 0 to 255.
+
+<!-- skip -->
+```typescript
+function Bytes.from_integers(integers: List<Integer>): Result<Bytes, ConversionError>
+```
+
+```typescript
+from vex import Bytes
+from vex import ConversionError
+from vex import Result
+
+// Result.Ok(value = Bytes(value = [104, 105]))
+variable greeting: Result<Bytes, ConversionError> = Bytes.from_integers(integers = [104, 105])
+```
+
+[Back to Bytes](#bytes)
+
+##### length (Bytes)
+
+Gives the number of bytes.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) length(): Integer
+```
+
+```typescript
+from vex import Integer
+
+// 8
+variable length: Integer = "🇫🇷".to_bytes().length()
+```
+
+[Back to Bytes](#bytes)
+
+##### is_empty (Bytes)
+
+Checks that there is no byte.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) is_empty(): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Bytes
+
+// Boolean.True
+variable empty: Boolean = Bytes(value = []).is_empty()
+```
+
+[Back to Bytes](#bytes)
+
+##### get (Bytes)
+
+Gives the byte at a position, counted from 0, or `Maybe.None` when there is none.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) get(index: Integer): Maybe<Integer>
+```
+
+```typescript
+from vex import Bytes
+from vex import Integer
+from vex import Maybe
+
+variable greeting: Bytes = Bytes(value = [104, 105])
+
+// Maybe.Some(value = 105)
+variable second: Maybe<Integer> = greeting.get(index = 1)
+```
+
+[Back to Bytes](#bytes)
+
+##### append (Bytes)
+
+Gives new bytes: these ones, then the bytes of the value.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) append(value: Bytes): Bytes
+```
+
+```typescript
+from vex import Bytes
+
+variable greeting: Bytes = Bytes(value = [104, 105])
+
+// Bytes(value = [104, 105, 33])
+variable shout: Bytes = greeting.append(value = Bytes(value = [33]))
+```
+
+[Back to Bytes](#bytes)
+
+##### equals (Bytes)
+
+Checks that two values hold the same bytes, in the same order.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) equals(value: Bytes): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Bytes
+
+variable greeting: Bytes = Bytes(value = [104, 105])
+
+// Boolean.True
+variable same: Boolean = greeting.equals(value = "hi".to_bytes())
+```
+
+[Back to Bytes](#bytes)
+
+##### to_integers (Bytes)
+
+Gives each byte as a number.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) to_integers(): List<Integer>
+```
+
+```typescript
+from vex import Integer
+from vex import List
+
+// [104, 105]
+variable numbers: List<Integer> = "hi".to_bytes().to_integers()
+```
+
+[Back to Bytes](#bytes)
+
+##### to_hex (Bytes)
+
+Writes each byte as two hexadecimal digits, in lowercase.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) to_hex(): String
+```
+
+```typescript
+from vex import Bytes
+from vex import String
+
+variable data: Bytes = Bytes(value = [0, 16, 255])
+
+// "0010ff"
+variable hex: String = data.to_hex()
+```
+
+[Back to Bytes](#bytes)
+
+##### to_string (Bytes)
+
+Reads the bytes as a text in UTF-8. It fails with a `ConversionError` when they are not valid UTF-8, or when one of them is 0, which no text holds.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) to_string(): Result<String, ConversionError>
+```
+
+```typescript
+from vex import Bytes
+from vex import ConversionError
+from vex import Result
+from vex import String
+
+variable greeting: Bytes = Bytes(value = [104, 105])
+
+// Result.Ok(value = "hi")
+variable text: Result<String, ConversionError> = greeting.to_string()
+
+// Result.Error(value = ConversionError), since 195 starts a symbol that is cut
+variable broken: Result<String, ConversionError> = Bytes(value = [195]).to_string()
+```
+
+[Back to Bytes](#bytes)
 
 [Back to API](#api)
 
@@ -4633,7 +4869,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Files, network and console input**, with reading a file line by line in constant memory.
   - [ ] **JSON**: `response.json<Book>()`.
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
-  - [ ] **`Bytes`**: raw data, for files and HTTP bodies.
+  - [x] **`Bytes`**: raw data, for files and HTTP bodies. See [Bytes](#bytes).
   - [ ] **`Random.bytes(length =)`**, with `Bytes`, and fakes for `Random` in tests, to fix the values.
   - [ ] **Every error at once**: the compiler lists all the errors of a program, instead of stopping at the first one.
   - [ ] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it.

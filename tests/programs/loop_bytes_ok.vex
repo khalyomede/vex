@@ -1,0 +1,39 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Download {
+    name: String
+}
+
+function (download: Download) receive(chunks: Integer, last: Bytes): Result<Bytes, OverflowError> {
+    return match chunks.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable next: Integer = try chunks.subtract(value = 1)
+            variable chunk: Bytes = "chunk ${chunks} of ${download.name}".to_bytes()
+            variable both: Bytes = last.append(value = chunk)
+
+            return again download.receive(chunks = next, last = chunk)
+        }
+        Boolean.False -> Result.Ok(value = last)
+    }
+}
+
+variable download: Download = Download(name = "video")
+
+return match download.receive(chunks = 1000000, last = Bytes(value = [])) {
+    Result.Ok(last: Bytes) -> match last.to_string() {
+        Result.Ok(text: String) -> match await Output.log(message = text) {
+            Result.Ok -> 0
+            Result.Error -> 1
+        }
+        Result.Error -> 3
+    }
+    Result.Error -> 2
+}

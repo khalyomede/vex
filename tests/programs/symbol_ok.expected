@@ -6,7 +6,7 @@ second symbol is the flag: true
 family sentence length: 8, hindi: 1
 split: a|🇫🇷|b
 from codes: 🇫🇷
-two symbols: The value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol.
-no code: The value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol.
-surrogate: The value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol.
+two symbols: The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
+no code: The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
+surrogate: The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
 exit 0

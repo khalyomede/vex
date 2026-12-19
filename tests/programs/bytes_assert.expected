@@ -1,0 +1,8 @@
+✓ a text gives its UTF-8 bytes
+✓ lists of bytes
+✓ uploads are compared by their bytes
+✓ a byte that is there
+✗ wrong bytes: Expected Bytes(value = []), but got Bytes(value = [1, 2]).
+✗ a wrong upload: Expected Upload { name = "a.txt", body = Bytes(value = [104]) }, but got Upload { name = "a.txt", body = Bytes(value = [104, 105]) }.
+4 passed, 2 failed
+exit 1

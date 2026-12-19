@@ -58,7 +58,7 @@ return await Test.run(tests = [
         variable failed: List<String> = bad.filter(with = function (text: String): Boolean {
             return match text.to_integer() {
                 Result.Ok -> Boolean.False
-                Result.Error(error: ConversionError) -> error.message().equals(value = "The value cannot be converted: a text that is not a number, a number that does not fit, or codes that do not make one symbol.")
+                Result.Error(error: ConversionError) -> error.message().equals(value = "The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.")
             }
         })
 

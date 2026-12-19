@@ -1,0 +1,9 @@
+platform console
+
+from vex import Bytes
+from vex import Integer
+
+variable one: Integer = 1
+variable data: Bytes = Bytes(value = [one])
+
+return 0

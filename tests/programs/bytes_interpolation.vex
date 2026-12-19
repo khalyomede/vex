@@ -1,0 +1,9 @@
+platform console
+
+from vex import Bytes
+from vex import String
+
+variable data: Bytes = Bytes(value = [104, 105])
+variable text: String = "got ${data}"
+
+return 0

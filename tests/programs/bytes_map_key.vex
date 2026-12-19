@@ -1,0 +1,9 @@
+platform console
+
+from vex import Bytes
+from vex import Integer
+from vex import Map
+
+variable sizes: Map<Bytes, Integer> = [:]
+
+return 0

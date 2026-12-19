@@ -1,0 +1,4 @@
+bytes_not_imported.vex:3:16
+Bytes is a built-in, and a file imports every built-in it names.
+Import it: from vex import Bytes
+(does not compile)

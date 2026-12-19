@@ -1,0 +1,47 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Bytes
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Result
+from vex import String
+from vex import Test
+
+type Upload {
+    name: String
+    body: Bytes
+}
+
+variable tests: List<Test> = [
+    Test(name = "a text gives its UTF-8 bytes", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = "é".to_bytes(), expected = Bytes(value = [195, 169]))
+    }),
+    Test(name = "lists of bytes", run = function (): Result<Nothing, AssertionError> {
+        variable parts: List<Bytes> = [Bytes(value = [1]), "a".to_bytes()]
+
+        return Assert.equal(actual = parts, expected = [Bytes(value = [1]), Bytes(value = [97])])
+    }),
+    Test(name = "uploads are compared by their bytes", run = function (): Result<Nothing, AssertionError> {
+        variable upload: Upload = Upload(name = "a.txt", body = "hi".to_bytes())
+
+        return Assert.equal(actual = upload, expected = Upload(name = "a.txt", body = Bytes(value = [104, 105])))
+    }),
+    Test(name = "a byte that is there", run = function (): Result<Nothing, AssertionError> {
+        variable byte: Maybe<Bytes> = Maybe.Some(value = Bytes(value = [7]))
+
+        return Assert.equal(actual = byte, expected = Maybe.Some(value = Bytes(value = [7])))
+    }),
+    Test(name = "wrong bytes", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = Bytes(value = [1, 2]), expected = Bytes(value = []))
+    }),
+    Test(name = "a wrong upload", run = function (): Result<Nothing, AssertionError> {
+        variable upload: Upload = Upload(name = "a.txt", body = "hi".to_bytes())
+
+        return Assert.equal(actual = upload, expected = Upload(name = "a.txt", body = Bytes(value = [104])))
+    })
+]
+
+return await Test.run(tests = tests)

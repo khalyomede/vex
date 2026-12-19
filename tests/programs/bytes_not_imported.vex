@@ -1,0 +1,5 @@
+platform console
+
+variable data: Bytes = "hi".to_bytes()
+
+return 0
