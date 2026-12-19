@@ -1,0 +1,62 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Result
+from vex import String
+from vex import Test
+
+type Greeter {
+    name: String
+    greet: function (visitor: String): String
+}
+
+// Makes a function that keeps its parameters, after this one has returned.
+function Greeter.polite(name: String, words: List<String>): Greeter {
+    return Greeter(name = name, greet = function (visitor: String): String {
+        variable opening: String = words.join(separator = " ")
+
+        return "${opening} ${visitor}, I am ${name}"
+    })
+}
+
+type Shop {
+    owner: String
+}
+
+// Owns a function given to it, and calls it twice.
+function (shop: Shop) twice(make: function (step: Integer): String): String {
+    variable first: String = make(step = 1)
+    variable second: String = make(step = 2)
+
+    return "${first} ${second} (${shop.owner})"
+}
+
+// Passes a function on, as it was given.
+function (shop: Shop) again(make: function (step: Integer): String): String {
+    return shop.twice(make = make)
+}
+
+variable ada: Greeter = Greeter.polite(name = "Ada", words = ["Good", "morning"])
+variable copy: Greeter = ada
+variable shop: Shop = Shop(owner = "Grace")
+variable suffix: String = "!"
+
+variable steps: String = shop.again(make = function (step: Integer): String {
+    return "step ${step}${suffix}"
+})
+
+return await Test.run(tests = [
+    Test(name = "a stored function keeps its values", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = copy.greet(visitor = "Alan"), expected = "Good morning Alan, I am Ada")
+    }),
+    Test(name = "a function passed on", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = steps, expected = "step 1! step 2! (Grace)")
+    }),
+    Test(name = "a failing test releases its message", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = [ada.name, copy.name], expected = ["Ada", "Alan"])
+    })
+])

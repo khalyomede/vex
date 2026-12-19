@@ -1,0 +1,5 @@
+✓ a stored function keeps its values
+✓ a function passed on
+✗ a failing test releases its message: Expected ["Ada", "Alan"], but got ["Ada", "Ada"].
+2 passed, 1 failed
+exit 1
