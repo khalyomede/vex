@@ -4836,9 +4836,21 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
    Async functions are plain C functions: the checker guarantees every call is awaited,
    and without parallelism awaiting is just running the call.
    try and match become GNU statement expressions "({ ... })", supported by gcc and clang.
-   Text built by interpolation is never freed (no collector yet). *)
+   Memory: every value on the heap (a text, a list's items, a map's arrays, a declared
+   error's fields) comes from vex_alloc, behind a vex_Head holding its counter. A text
+   written in the code is a static VEX_TEXT, whose counter says it is never freed. Values
+   are not released yet: reference counting is being built.
 
-let c_string (s : string) : string =
+   C code that starts every program: the header in front of every value on the heap, and
+   the texts written in the code, which carry a header too. *)
+let vex_head_decls =
+  {|typedef struct { int64_t refs; int64_t check; } vex_Head;
+#define VEX_CHECK INT64_C(0x5665782076616c75)
+#define VEX_TEXT(s) ({ static struct { vex_Head head; char text[sizeof s]; } vex_text = { { -1, VEX_CHECK }, s }; (const char *)vex_text.text; })
+|}
+
+(* A C string literal. *)
+let c_literal (s : string) : string =
   let b = Buffer.create (String.length s + 2) in
   Buffer.add_char b '"';
   String.iter
@@ -4853,6 +4865,9 @@ let c_string (s : string) : string =
     s;
   Buffer.add_char b '"';
   Buffer.contents b
+
+(* A text written in the code, as a C expression: a never-freed VEX_TEXT. *)
+let c_string (s : string) : string = "VEX_TEXT(" ^ c_literal s ^ ")"
 
 (* A generic type's name with its arguments, for C: Page<Book> is Page_GBook_E. *)
 let rec instance n args = if args = [] then n else n ^ "_G" ^ String.concat "_" (List.map mangle args) ^ "_E"
@@ -5279,7 +5294,7 @@ let generate (prog : program) (c : checked) : string =
     | T_string -> sprintf "vex_quoted(%s)" x
     | T_symbol -> sprintf "vex_symbol_text(%s)" x
     | T_boolean -> sprintf "vex_boolean_text(%s)" x
-    | T_nothing -> "\"Nothing\""
+    | T_nothing -> "VEX_TEXT(\"Nothing\")"
     | t -> sprintf "%s(%s)" (helper "show" t) x
   and helper kind t =
     let t = sub t in
@@ -5321,14 +5336,14 @@ let generate (prog : program) (c : checked) : string =
                   sprintf "  case %d: return %s;\n" (type_id l) (show lt (sprintf "*(%s *)a.value" (c_type lt))))
                 (leaves unions (T_oneof n))
             in
-            sprintf "  switch (a.type) {\n%s  }\n  return \"\";\n" (String.concat "" cases)
+            sprintf "  switch (a.type) {\n%s  }\n  return VEX_TEXT(\"\");\n" (String.concat "" cases)
         | "show", T_enum n ->
             let cases =
               List.map
                 (fun v -> sprintf "  case %d: return %s;\n" (variant_tag unions n v) (c_string (n ^ "." ^ v)))
                 (variants_of unions n)
             in
-            sprintf "  switch (a.tag) {\n%s  }\n  return \"\";\n" (String.concat "" cases)
+            sprintf "  switch (a.tag) {\n%s  }\n  return VEX_TEXT(\"\");\n" (String.concat "" cases)
         | "eq", T_user (n, args) ->
             let fs = fields_of_t unions n args in
             sprintf "  (void)a; (void)b;\n  return %s;\n"
@@ -5354,7 +5369,7 @@ let generate (prog : program) (c : checked) : string =
               (eq v (sprintf "((%s *)a.values)[i]" (c_type v)) (sprintf "((%s *)b.values)[j]" (c_type v)))
         | "show", T_map (k, v) ->
             sprintf
-              "  if (a.length == 0) return \"[:]\";\n  const char *s = \"[\";\n  for (int64_t i = 0; i < a.length; i++)\n    s = vex_concat(5, s, i ? \", \" : \"\", %s, \": \", %s);\n  return vex_concat(2, s, \"]\");\n"
+              "  if (a.length == 0) return VEX_TEXT(\"[:]\");\n  const char *s = \"[\";\n  for (int64_t i = 0; i < a.length; i++)\n    s = vex_concat(5, s, i ? \", \" : \"\", %s, \": \", %s);\n  return vex_concat(2, s, \"]\");\n"
               (show k (sprintf "((%s *)a.keys)[i]" (c_type k)))
               (show v (sprintf "((%s *)a.values)[i]" (c_type v)))
         | "eq", T_set t ->
@@ -5376,7 +5391,7 @@ let generate (prog : program) (c : checked) : string =
             sprintf "  if (!a.value || !b.value) return !a.value && !b.value;\n  return %s;\n"
               (eq i (sprintf "*(%s *)a.value" (c_type i)) (sprintf "*(%s *)b.value" (c_type i)))
         | "show", T_maybe i ->
-            sprintf "  if (!a.value) return \"Maybe.None\";\n  return vex_concat(3, \"Maybe.Some(value = \", %s, \")\");\n"
+            sprintf "  if (!a.value) return VEX_TEXT(\"Maybe.None\");\n  return vex_concat(3, \"Maybe.Some(value = \", %s, \")\");\n"
               (show i (sprintf "*(%s *)a.value" (c_type i)))
         | _ -> assert false
       in
@@ -5419,7 +5434,7 @@ let generate (prog : program) (c : checked) : string =
               | _ -> value)
         in
         match parts with
-        | [] -> "\"\""
+        | [] -> "VEX_TEXT(\"\")"
         | [ Lit s ] -> c_string s
         | _ ->
             sprintf "vex_concat(%d, %s)" (List.length parts)
@@ -6120,7 +6135,7 @@ let generate (prog : program) (c : checked) : string =
       else bprintf bodies "  case VEX_KIND_%s: return %s;\n" n (c_string text))
     builtin_messages;
   List.iter (fun d -> bprintf bodies "  case VEX_KIND_%s: return vex_m_%s_message(e);\n" d.tdname d.tdname) declared_errors;
-  bprintf bodies "  }\n  return \"An error occurred.\";\n}\n";
+  bprintf bodies "  }\n  return VEX_TEXT(\"An error occurred.\");\n}\n";
   String.concat ""
     [
       "#include <errno.h>\n#include <math.h>\n#include <poll.h>\n#include <signal.h>\n#include <stdarg.h>\n";
@@ -6128,6 +6143,7 @@ let generate (prog : program) (c : checked) : string =
       "#include <unistd.h>\n#ifdef __APPLE__\n#include <sys/random.h>\n#endif\n\n";
       String.concat ""
         (List.mapi (fun i n -> sprintf "#define VEX_KIND_%s %d\n" n (i + 1)) all_kinds);
+      vex_head_decls;
       "typedef struct { int kind; int code; void *payload; } VexError;\n";
       "typedef struct { int64_t digits; int scale; } vex_Decimal;\n";
       "typedef struct { int64_t length; void *keys; void *values; int64_t *slots; int64_t capacity; } vex_Map;\n";
@@ -6142,6 +6158,7 @@ static const char *vex_integer_to_text(int64_t n);
 static const char *vex_float_to_text(double f);
 static const char *vex_concat(int count, ...);
 static void *vex_alloc(size_t size);
+static void vex_free(const void *p);
 
 /* A test: its name, and its function with the values that function uses. */
 typedef struct { const char *name; Result_Nothing_Error (*run)(void *); void *env; } vex_Test;
@@ -6245,8 +6262,7 @@ static int vex_String_ends_with(const char *a, const char *b) {
   return lb <= la && strcmp(a + la - lb, b) == 0;
 }
 static char *vex_string_part(const char *from, size_t length) {
-  char *s = malloc(length + 1);
-  if (!s) vex_out_of_memory();
+  char *s = vex_alloc(length + 1);
   memcpy(s, from, length);
   s[length] = '\0';
   return s;
@@ -6254,7 +6270,7 @@ static char *vex_string_part(const char *from, size_t length) {
 static int vex_Boolean_equals(int a, int b) { return (!a) == (!b); }
 static const char *vex_Integer_to_string(int64_t a) { return vex_integer_to_text(a); }
 static const char *vex_Float_to_string(double a) { return vex_float_to_text(a); }
-static const char *vex_Boolean_to_string(int a) { return a ? "true" : "false"; }
+static const char *vex_Boolean_to_string(int a) { return a ? VEX_TEXT("true") : VEX_TEXT("false"); }
 static const char *vex_String_to_string(const char *a) { return a; }
 static const char *vex_Symbol_to_string(const char *a) { return a; }
 static int vex_Symbol_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }
@@ -6603,7 +6619,7 @@ static Result_Decimal_Error vex_String_to_decimal(const char *a) {
   *p = '\0';
   errno = 0;
   long long d = strtoll(digits, 0, 10);
-  free(digits);
+  vex_free(digits);
   if (errno == ERANGE) return vex_decimal_error(VEX_KIND_ConversionError);
   return vex_decimal_ok((int64_t)d, (int)scale);
 }
@@ -6637,8 +6653,7 @@ static void vex_out_of_memory(void) {
 }
 
 static const char *vex_integer_to_text(int64_t n) {
-  char *s = malloc(21);
-  if (!s) vex_out_of_memory();
+  char *s = vex_alloc(21);
   snprintf(s, 21, "%lld", (long long)n);
   return s;
 }
@@ -6646,18 +6661,60 @@ static const char *vex_integer_to_text(int64_t n) {
 /* 15 significant digits, and always a dot: 200.0 reads "200.0". The compiler formats
    Floats the same way when it runs a constructor at compile time. */
 static const char *vex_float_to_text(double f) {
-  char *s = malloc(32);
-  if (!s) vex_out_of_memory();
+  char *s = vex_alloc(32);
   snprintf(s, 30, "%.15g", f);
   if (!strpbrk(s, ".e")) strcat(s, ".0");
   return s;
 }
 
-/* Every list's items are allocated here; an empty list still gets a valid pointer. */
+/* Every value on the heap is allocated here, behind a header holding its counter: the
+   number of things using it. An empty list still gets a valid pointer. */
+static int64_t vex_live = 0;
 static void *vex_alloc(size_t size) {
-  void *p = malloc(size ? size : 1);
-  if (!p) vex_out_of_memory();
-  return p;
+  vex_Head *h = malloc(sizeof *h + (size ? size : 1));
+  if (!h) vex_out_of_memory();
+  h->refs = 1;
+  h->check = VEX_CHECK;
+  vex_live++;
+  return h + 1;
+}
+/* The header of a value. A value without one is a bug in vexc: stop at once. */
+static vex_Head *vex_head(const void *p) {
+  vex_Head *h = (vex_Head *)p - 1;
+  if (h->check != VEX_CHECK) {
+    fputs("vex: a value without a counter was counted\n", stderr);
+    abort();
+  }
+  return h;
+}
+/* One more user. A text written in the code is never freed, so it is never counted. */
+__attribute__((unused)) static void vex_retain(const void *p) {
+  vex_Head *h = vex_head(p);
+  if (h->refs > 0) h->refs++;
+}
+/* One user less: 1 when that was the last one, and the caller must then release what the
+   value holds and free it. */
+__attribute__((unused)) static int vex_drop(const void *p) {
+  vex_Head *h = vex_head(p);
+  return h->refs > 0 && --h->refs == 0;
+}
+static void vex_free(const void *p) {
+  vex_Head *h = vex_head(p);
+  h->check = 0;
+  vex_live--;
+  free(h);
+}
+/* With VEX_LEAKS set to a file, the program writes there how many values it left alive. */
+static const char *vex_leaks_file = 0;
+static void vex_leaks_report(void) {
+  FILE *f = fopen(vex_leaks_file, "w");
+  if (!f) return;
+  fprintf(f, "%lld\n", (long long)vex_live);
+  fclose(f);
+}
+static void vex_leaks_start(void) {
+  vex_leaks_file = getenv("VEX_LEAKS");
+  if (vex_leaks_file && *vex_leaks_file) atexit(vex_leaks_report);
 }
 
 static const char *vex_join(int64_t length, const char **items, const char *separator) {
@@ -6679,14 +6736,14 @@ static Result_Nothing_Error vex_assertion(int passed, const char *message) {
   if (passed) return (Result_Nothing_Error){ 1, 0, { 0, 0, 0 } };
   return (Result_Nothing_Error){ 0, 0, (VexError){ VEX_KIND_AssertionError, 0, (void *)message } };
 }
-static const char *vex_boolean_text(int b) { return b ? "Boolean.True" : "Boolean.False"; }
+static const char *vex_boolean_text(int b) { return b ? VEX_TEXT("Boolean.True") : VEX_TEXT("Boolean.False"); }
 static const char *vex_quoted(const char *s) { return vex_concat(3, "\"", s, "\""); }
 static Result_Nothing_Error vex_assert_true(int value) {
-  return vex_assertion(value, "Expected Boolean.True, but got Boolean.False.");
+  return vex_assertion(value, VEX_TEXT("Expected Boolean.True, but got Boolean.False."));
 }
 static Result_Nothing_Error vex_assert_fail(const char *message) { return vex_assertion(0, message); }
 static Result_Nothing_Error vex_assert_false(int value) {
-  return vex_assertion(!value, "Expected Boolean.False, but got Boolean.True.");
+  return vex_assertion(!value, VEX_TEXT("Expected Boolean.False, but got Boolean.True."));
 }
 #define VEX_ASSERT_EQUAL(Name, CType, Same, Text) \
   static Result_Nothing_Error vex_assert_equal_##Name(CType actual, CType expected) { \
@@ -6725,8 +6782,7 @@ static const char *vex_concat(int count, ...) {
   va_start(ap, count);
   for (int i = 0; i < count; i++) length += strlen(va_arg(ap, const char *));
   va_end(ap);
-  char *s = malloc(length + 1);
-  if (!s) vex_out_of_memory();
+  char *s = vex_alloc(length + 1);
   s[0] = '\0';
   va_start(ap, count);
   for (int i = 0; i < count; i++) strcat(s, va_arg(ap, const char *));
@@ -6748,7 +6804,7 @@ static const char *vex_concat(int count, ...) {
       Buffer.contents prototypes;
       Buffer.contents bodies;
       "\nint main(void) {\n  /* A closed pipe must become Result.Error, not kill the program. */\n";
-      "  signal(SIGPIPE, SIG_IGN);\n";
+      "  signal(SIGPIPE, SIG_IGN);\n  vex_leaks_start();\n";
       main_body;
       "}\n";
     ]
