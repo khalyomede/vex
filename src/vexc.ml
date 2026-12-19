@@ -484,6 +484,7 @@ and desc =
   | Method of expr * string * arg list  (* a function of a value: age.add(value = 1) *)
   | Variant of string * string * expr option  (* Result.Ok, Result.Ok(value) *)
   | Await of expr
+  | Again of expr  (* return again rocket.countdown(...): the function runs again, as a loop *)
   | Try of expr
   | Match of expr * arm list
   | List_lit of expr list  (* [1, 2, 3] *)
@@ -592,7 +593,7 @@ type program = {
 }
 
 let keywords =
-  [ "platform"; "module"; "from"; "import"; "return"; "variable"; "function"; "async"; "await"; "try"; "match"; "yield"; "union"; "enumerable"; "type"; "implements"; "contract" ]
+  [ "platform"; "module"; "from"; "import"; "return"; "variable"; "function"; "async"; "await"; "again"; "try"; "match"; "yield"; "union"; "enumerable"; "type"; "implements"; "contract" ]
 
 let stmt_pos = function
   | Variable (p, _, _, _, _) | Return (p, _) | Yield (p, _) -> p
@@ -676,6 +677,9 @@ let parse (toks : (token * pos) array) : program =
     let mk desc = { desc; pos; ty = None } in
     match peek () with
     | Ident "await" -> advance (); mk (Await (expr ()))
+    | Ident "again" ->
+        fail pos
+          "'again' runs the function again, as a loop, so it only follows return: return again rocket.countdown(seconds = next)"
     | Ident "try" -> advance (); mk (Try (expr ()))
     | Ident "match" ->
         advance ();
@@ -946,7 +950,14 @@ let parse (toks : (token * pos) array) : program =
         Variable (pos, name, npos, t, expr ())
     | Ident "return" ->
         advance ();
-        let e = expr () in
+        let e =
+          match peek () with
+          | Ident "again" ->
+              let apos = here () in
+              advance ();
+              { desc = Again (expr ()); pos = apos; ty = None }
+          | _ -> expr ()
+        in
         if peek () = Sym "{" then
           fail (here ())
             "A block of arms cannot follow a value directly. Did you forget 'match' after 'return'?\n\
@@ -2544,7 +2555,7 @@ let rec names_in_expr acc (e : expr) =
   | Construct (_, args) | Static (_, _, args) ->
       List.fold_left (fun acc a -> names_in_expr acc a.value) acc args
   | Method (r, _, args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) (names_in_expr acc r) args
-  | Field (inner, _) | Await inner | Try inner | Variant (_, _, Some inner) | Box (inner, _) | Widen (inner, _) -> names_in_expr acc inner
+  | Field (inner, _) | Await inner | Again inner | Try inner | Variant (_, _, Some inner) | Box (inner, _) | Widen (inner, _) -> names_in_expr acc inner
   | Match (s, arms) ->
       List.fold_left
         (fun acc (a : arm) ->
@@ -2562,6 +2573,26 @@ and names_in_stmts acc stmts =
 (* How messages name a function: the function "greet", or this anonymous function. *)
 let fn_label (f : func) =
   if f.fname = "anonymous" then "this anonymous function" else sprintf "the function \"%s\"" f.fname
+
+(* Whether call, already checked, calls f itself, the way again can: the same function, on
+   any value of the same type, with the same type arguments. The parameters' names are
+   unique in a function, so env gives their types. *)
+let calls_itself (f : func) env (call : expr) =
+  let same_ty (x : expr) t = match x.ty with Some t' -> t' = t | None -> false in
+  let generic = f.tparams <> [] || f.owner_params <> [] in
+  let args_fit args =
+    (not generic)
+    || List.for_all
+         (fun a -> match List.assoc_opt a.arg_name env with Some t -> same_ty a.value t | None -> false)
+         args
+  in
+  match (f.owner, call.desc) with
+  | Receiver (rname, _, _), Method (r, m, args) when m = f.fname ->
+      (match List.assoc_opt rname env with Some t -> same_ty r t | None -> false) && args_fit args
+  | Constructor (n, _), Static (n', m, args) when n' = n && m = f.fname && m <> "new" -> args_fit args
+  | Constructor (n, _), Static_of (te, m, Some args) when te.tname = n && m = f.fname ->
+      List.map (fun (t : type_expr) -> t.tname) te.targs = List.map fst f.owner_params && args_fit args
+  | _ -> false
 
 let not_a_value_function pos =
   fail pos
@@ -3204,6 +3235,32 @@ and infer_desc ctx env e : ty =
       match infer ctx env inner with
       | T_async t -> t
       | t -> fail inner.pos (sprintf "Only an async call can be awaited, but this is %s." (show_ty t)))
+  | Again inner ->
+      let f =
+        match ctx.current with
+        | None -> fail e.pos "'again' runs a function again, as a loop, so it can only be used inside a function."
+        | Some f when f.owner = Free ->
+            fail e.pos
+              "'again' runs the function it is written in again, so it cannot be used in an anonymous function."
+        | Some f -> f
+      in
+      let call =
+        match inner.desc with
+        | Await call -> call
+        | _ when f.is_async ->
+            fail inner.pos
+              (sprintf "%s is async, so its next round is awaited like any async call: return again await ..."
+                 (String.capitalize_ascii (fn_label f)))
+        | _ -> inner
+      in
+      let t = infer ctx env inner in
+      if not (calls_itself f env call) then
+        fail call.pos
+          (sprintf
+             "'again' runs %s again, as a loop, so it can only call that function itself, on a value of the same type%s."
+             (fn_label f)
+             (if f.tparams <> [] || f.owner_params <> [] then " and with the same types" else ""));
+      t
   | Try inner -> (
       let f =
         match ctx.current with
@@ -3893,6 +3950,35 @@ and check_stmt ctx env (st : stmt) : (string * ty) list =
       env
   | Return _ | Yield _ -> assert false
 
+(* A function whose last step calls itself is a loop: it must say so with again, so every
+   loop shows in the code. The last steps are the value returned, and the value of each
+   arm of a match returned. *)
+and no_hidden_loop ctx env (e : expr) =
+  match ctx.current with
+  | None -> ()
+  | Some f ->
+      let again = if f.is_async then "return again await" else "return again" in
+      let rec last_step where (e : expr) =
+        match e.desc with
+        | Match (_, arms) ->
+            List.iter
+              (fun (a : arm) ->
+                match a.body with
+                | Value b -> last_step `Arm b
+                | Block (ss, _) -> (match List.rev ss with Yield (_, y) :: _ -> last_step `Yield y | _ -> ()))
+              arms
+        | _ ->
+            let call = match e.desc with Await c -> c | _ -> e in
+            if calls_itself f env call then
+              let loop = sprintf "This last step calls %s again, so the function is a loop." (fn_label f) in
+              fail e.pos
+                (match where with
+                 | `Return -> sprintf "%s Say so with again: %s ..." loop again
+                 | `Yield -> sprintf "%s Say so: leave the function with %s ... instead of yield." loop again
+                 | `Arm -> sprintf "%s Say so: make the arm a block that leaves with again, like:\n... -> { %s ... }" loop again)
+      in
+      last_step `Return e
+
 (* The body of a function or of the program: it must end with return. *)
 and check_stmts ctx env (stmts : stmt list) (end_pos : pos) : unit =
   match stmts with
@@ -3902,7 +3988,9 @@ and check_stmts ctx env (stmts : stmt list) (end_pos : pos) : unit =
          | Some f -> sprintf "%s must end with a return." (String.capitalize_ascii (fn_label f))
          | None ->
              "The console platform requires the program to end with: return <exit code from 0 to 255>.")
-  | [ Return (_, e) ] -> check ctx env e ctx.ret_ty
+  | [ Return (_, e) ] ->
+      check ctx env e ctx.ret_ty;
+      no_hidden_loop ctx env e
   | (Return _ as st) :: next :: _ -> unreachable_after st next
   | Yield (p, _) :: _ ->
       fail p
@@ -3922,6 +4010,7 @@ and check_block ctx env (stmts : stmt list) (close : pos) (expected : ty option)
       | None -> Some (infer ctx env e))
   | [ Return (_, e) ] ->
       check ctx env e ctx.ret_ty;
+      no_hidden_loop ctx env e;
       None
   | ((Yield _ | Return _) as st) :: next :: _ -> unreachable_after st next
   | st :: rest -> check_block ctx (check_stmt ctx env st) rest close expected
@@ -4219,6 +4308,8 @@ type value =
 
 exception Give_up
 exception Returned of value
+(* return again: the function runs again, on this receiver and with these values. *)
+exception Again_round of value option * (string * value) list
 exception Tried of value  (* a try met an error: the function gives that error back *)
 
 (* Whether a text reads as a number the way Vex writes one: -12, or 2.5 when decimals
@@ -4631,7 +4722,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         match symbol_of_codes codes with
         | Some r -> V_ok (V_symbol r)
         | None -> V_error (V_builtin_error "ConversionError"))
-    | Static _ | Await _ -> raise Give_up
+    | Static _ | Await _ | Again _ -> raise Give_up
     | Method (recv, m, args) -> (
         let rv = eval env recv in
         match rv with
@@ -4717,12 +4808,29 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
   and block env = function
     | [] -> raise Give_up
     | Yield (_, e) :: _ -> eval env e
+    | Return (_, { desc = Again inner; _ }) :: _ -> (
+        let values args = List.map (fun a -> (a.arg_name, eval env a.value)) args in
+        match (match inner.desc with Await c -> c | _ -> inner).desc with
+        | Method (r, _, args) ->
+            let rv = eval env r in
+            raise (Again_round (Some rv, values args))
+        | Static (_, _, args) | Static_of (_, _, Some args) -> raise (Again_round (None, values args))
+        | _ -> raise Give_up)
     | Return (_, e) :: _ -> raise (Returned (eval env e))
     | Variable (_, n, _, _, e) :: rest -> block ((n, eval env e) :: env) rest
     | Expr_stmt e :: rest ->
         ignore (eval env e);
         block env rest
-  and run f env = run_body f.body env
+  (* return again: a loop, like when the program runs (see interpret). *)
+  and run f env =
+    let env = ref env and result = ref None in
+    while Option.is_none !result do
+      match run_body f.body !env with
+      | v -> result := Some v
+      | exception Again_round (rv, av) ->
+          env := (match (rv, f.owner) with Some v, Receiver (r, _, _) -> (r, v) :: av | _ -> av)
+    done;
+    Option.get !result
   and run_body body env = try ignore (block env body); raise Give_up with Returned v -> v | Tried er -> V_error er
   and apply fn (inputs : value list) =
     match fn with
@@ -5135,7 +5243,7 @@ let rec has_try e =
       List.exists (fun a -> has_try a.value) args
   | Static_of (_, _, None) | Variant (_, _, None) -> false
   | Method (r, _, args) -> has_try r || List.exists (fun a -> has_try a.value) args
-  | Field (x, _) | Await x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_try x
+  | Field (x, _) | Await x | Again x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_try x
   | List_lit xs -> List.exists has_try xs
   | Match (s, arms) -> has_try s || List.exists arm_has_try arms
 
@@ -5146,7 +5254,7 @@ and stmt_has_try = function Variable (_, _, _, _, e) | Return (_, e) | Yield (_,
 (* Whether evaluating e may run code: a call of any kind, or a match. *)
 let rec runs_code e =
   match e.desc with
-  | Call _ | Construct _ | Static _ | Static_of _ | Method _ | Await _ | Try _ | Match _ -> true
+  | Call _ | Construct _ | Static _ | Static_of _ | Method _ | Await _ | Again _ | Try _ | Match _ -> true
   | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
   | Variant (_, _, None) -> false
   | Field (x, _) | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> runs_code x
@@ -5223,6 +5331,9 @@ and lower e =
     | Await x ->
         let pre, x = lower x in
         (pre, { e with desc = Await x })
+    | Again x ->
+        let pre, x = lower x in
+        (pre, { e with desc = Again x })
     | Field (x, f) -> (
         match lower_operands [ x ] with pre, [ x ] -> (pre, { e with desc = Field (x, f) }) | _ -> assert false)
     | Box (x, n) -> (
@@ -5289,7 +5400,7 @@ and lower_lambdas e =
   | Method (r, _, args) ->
       lower_lambdas r;
       List.iter arg args
-  | Field (x, _) | Await x | Try x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> lower_lambdas x
+  | Field (x, _) | Await x | Again x | Try x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> lower_lambdas x
   | List_lit xs -> List.iter lower_lambdas xs
   | Match (s, arms) ->
       lower_lambdas s;
@@ -5795,6 +5906,11 @@ let generate (prog : program) (c : checked) : string =
     if body = "" then "" else sprintf "for (int64_t %s = 0; %s < %s.length; %s++) { %s} " i i m i body
   in
   let scopes : (string * ty) list ref list ref = ref [] in
+  (* The function being written: its receiver's and parameters' names and C types, which
+     return again gives new values before going back to vex_again, at its top. *)
+  let again_receiver : (string * string) option ref = ref None in
+  let again_params : (string * string) list ref = ref [] in
+  let again_used = ref false in
   (* Every program has them: the test runner and message() use them. *)
   ignore (memory_fn "share" (T_union "Error"));
   ignore (memory_fn "release" (T_union "Error"));
@@ -6128,6 +6244,8 @@ let generate (prog : program) (c : checked) : string =
           (c_type (ty_of e)) (List.length items) a
     | Lambda _ -> assert false
     | Await inner -> gen ret inner
+    (* Only the value of a return, written by gen_stmt. *)
+    | Again _ -> assert false
     | Try inner ->
         let it = ty_of inner in
         need ret;
@@ -6677,6 +6795,26 @@ let generate (prog : program) (c : checked) : string =
         let code = sprintf "%s v_%s = %s; " (c_type (ty_of e)) name (gen ret e) in
         if counted (ty_of e) then (let cur = List.hd !scopes in cur := (name, ty_of e) :: !cur);
         code
+    | Return (_, { desc = Again inner; _ }) ->
+        (* The next round's values are computed first, from this round's; then what this
+           round still holds is released, and the parameters take the new values. *)
+        let call = match inner.desc with Await c -> c | _ -> inner in
+        let receiver, args =
+          match call.desc with
+          | Method (r, _, args) -> (Some r, args)
+          | Static (_, _, args) | Static_of (_, _, Some args) -> (None, args)
+          | _ -> assert false
+        in
+        let next =
+          (match (receiver, !again_receiver) with Some r, Some (n, t) -> [ (n, t, r) ] | _ -> [])
+          @ List.map (fun a -> let t = List.assoc a.arg_name !again_params in (a.arg_name, t, a.value)) args
+        in
+        let temps = List.map (fun (n, t, v) -> (n, fresh (), t, v)) next in
+        let decls = String.concat "" (List.map (fun (_, tmp, t, v) -> sprintf "%s %s = %s; " t tmp (gen ret v)) temps) in
+        let releases = exit_releases () in
+        let assigns = String.concat "" (List.map (fun (n, tmp, _, _) -> sprintf "v_%s = %s; " n tmp) temps) in
+        again_used := true;
+        sprintf "{ %s%s%sgoto vex_again; } " decls releases assigns
     | Return (_, e) ->
         let v = gen ret e in
         let releases = exit_releases () in
@@ -6707,6 +6845,11 @@ let generate (prog : program) (c : checked) : string =
     let ret = sub ret in
     need ret;
     List.iter need param_tys;
+    again_receiver :=
+      (match f.owner with
+       | Receiver (rname, _, rty) -> Some (rname, c_type (resolve unions rty))
+       | _ -> None);
+    again_params := List.map2 (fun (n, _, _) t -> (n, c_type t)) f.params param_tys;
     let params =
       receiver @ List.map2 (fun (n, _, _) t -> sprintf "%s v_%s" (c_type t) n) f.params param_tys
     in
@@ -6725,12 +6868,19 @@ let generate (prog : program) (c : checked) : string =
             if te.tfunc <> None then (n, T_func (false, [], T_nothing)) else (n, resolve unions te))
           f.params)
   in
+  (* A function's body; one written with return again starts with vex_again, where each
+     round goes back to. *)
+  let function_body f ret =
+    again_used := false;
+    let body = gen_stmts ~owned:(owned_params f) ret (lowered f.body) in
+    if !again_used then "vex_again:;\n" ^ body else body
+  in
   List.iter
     (fun f ->
       if func_type_params unions f = [] then begin
         let ret, sig_ = signature f in
         bprintf prototypes "%s;\n" sig_;
-        bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ~owned:(owned_params f) ret (lowered f.body))
+        bprintf bodies "\n%s {\n%s}\n" sig_ (function_body f ret)
       end)
     prog.funcs;
   (* A contract's functions run the function of the type the value really is. *)
@@ -6768,7 +6918,7 @@ let generate (prog : program) (c : checked) : string =
     cur := s;
     let ret, sig_ = signature ~cname_override:name f in
     bprintf prototypes "%s;\n" sig_;
-    bprintf bodies "\n%s {\n%s}\n" sig_ (gen_stmts ~owned:(owned_params f) ret (lowered f.body));
+    bprintf bodies "\n%s {\n%s}\n" sig_ (function_body f ret);
     cur := []
   done;
   (* message() of any error: a built-in text, an assertion's own, or the type's message(). *)
@@ -7624,7 +7774,7 @@ let names_used (p : program) : (string * pos) list =
         List.iter
           (fun a -> match a.value.desc with Var n when a.arg_name = "with" -> add n a.value.pos | _ -> arg a)
           args
-    | Field (i, _) | Await i | Try i | Box (i, _) | Widen (i, _) -> expr i
+    | Field (i, _) | Await i | Again i | Try i | Box (i, _) | Widen (i, _) -> expr i
     | Empty_set t -> texpr t
     | Match (sc, arms) ->
         expr sc;
@@ -8104,6 +8254,8 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         | _ -> failwith ("Assert." ^ m))
     | Static (n, m, _) -> failwith (sprintf "%s.%s" n m)
     | Await inner -> eval env inner
+    (* Only the value of a return, run by block. *)
+    | Again _ -> failwith "again outside a return"
     | Method (recv, m, args) -> (
         let rv = eval env recv in
         let av = args_of args in
@@ -8168,12 +8320,31 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
   and block env = function
     | [] -> failwith "a block without yield"
     | Yield (_, e) :: _ -> eval env e
+    | Return (_, { desc = Again inner; _ }) :: _ -> (
+        (* The next round's values are all known before it starts. *)
+        let values args = List.map (fun a -> (a.arg_name, eval env a.value)) args in
+        match (match inner.desc with Await c -> c | _ -> inner).desc with
+        | Method (r, _, args) ->
+            let rv = eval env r in
+            raise (Again_round (Some rv, values args))
+        | Static (_, _, args) | Static_of (_, _, Some args) -> raise (Again_round (None, values args))
+        | _ -> failwith "again on another function")
     | Return (_, e) :: _ -> raise (Returned (eval env e))
     | Variable (_, n, _, _, e) :: rest -> block ((n, eval env e) :: env) rest
     | Expr_stmt e :: rest ->
         ignore (eval env e);
         block env rest
-  and run f env = run_body f.body env
+  (* A function written with return again runs as a loop: each round starts from the
+     values the last one gave, so the rounds do not pile up. *)
+  and run f env =
+    let env = ref env and result = ref None in
+    while Option.is_none !result do
+      match run_body f.body !env with
+      | v -> result := Some v
+      | exception Again_round (rv, av) ->
+          env := (match (rv, f.owner) with Some v, Receiver (r, _, _) -> (r, v) :: av | _ -> av)
+    done;
+    Option.get !result
   and run_body body env = try ignore (block env body); failwith "a function without return" with Returned v -> v | Tried er -> V_error er
   (* A function of a type, or a contract's, run for the type the value really is. *)
   and call_method n m rv av =

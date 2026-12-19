@@ -1,0 +1,3 @@
+again_async_without_await.vex:15:26
+The function "down" is async, so its next round is awaited like any async call: return again await ...
+(does not compile)

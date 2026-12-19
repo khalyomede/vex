@@ -52,7 +52,7 @@ variable read: String = match shop.price(label = "tea", amount = "250") {
     Result.Error -> "no price"
 }
 
-variable again: String = match shop.price(label = "tea", amount = "250") {
+variable retold: String = match shop.price(label = "tea", amount = "250") {
     Result.Ok(value: String) -> "again ${value}"
     Result.Error -> "no price"
 }
@@ -67,7 +67,7 @@ variable second: String = shop.pick(first = "one", second = "two", take_first = 
 variable size: Integer = twice.length()
 variable has: Boolean = twice.contains(value = "Ada")
 
-return match await Output.log(message = "${twice} (${size}, ${has}) / ${read} / ${again} / ${first} ${second}") {
+return match await Output.log(message = "${twice} (${size}, ${has}) / ${read} / ${retold} / ${first} ${second}") {
     Result.Error -> 1
     Result.Ok -> match await Output.log(message = failed) {
         Result.Error -> 1

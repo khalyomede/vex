@@ -36,7 +36,7 @@ function (shop: Shop) twice(make: function (step: Integer): String): String {
 }
 
 // Passes a function on, as it was given.
-function (shop: Shop) again(make: function (step: Integer): String): String {
+function (shop: Shop) repeat(make: function (step: Integer): String): String {
     return shop.twice(make = make)
 }
 
@@ -45,7 +45,7 @@ variable copy: Greeter = ada
 variable shop: Shop = Shop(owner = "Grace")
 variable suffix: String = "!"
 
-variable steps: String = shop.again(make = function (step: Integer): String {
+variable steps: String = shop.repeat(make = function (step: Integer): String {
     return "step ${step}${suffix}"
 })
 

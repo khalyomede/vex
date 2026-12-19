@@ -25,7 +25,9 @@ function (error: TooSmallError) message(): String {
 function (program: Program) count(n: Integer): Integer {
     return match n.is_greater_than(value = 0) {
         Boolean.True -> match n.add(value = -1) {
-            Result.Ok(next: Integer) -> program.count(n = next)
+            Result.Ok(next: Integer) -> {
+                return again program.count(n = next)
+            }
             Result.Error -> 0
         }
         Boolean.False -> 0

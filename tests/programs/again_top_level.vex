@@ -1,0 +1,15 @@
+platform console
+
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+type Counter {}
+
+variable counter: Counter = Counter()
+
+function (counter: Counter) down(n: Integer): Result<Integer, OverflowError> {
+    return Result.Ok(value = n)
+}
+
+return again counter.down(n = 3)

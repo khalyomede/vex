@@ -1,0 +1,33 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Rocket {
+    name: String
+}
+
+function (rocket: Rocket) countdown(seconds: Integer, text: String): Result<String, OverflowError> {
+    return match seconds.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable next: Integer = try seconds.subtract(value = 1)
+
+            return again rocket.countdown(seconds = next, text = "${seconds}")
+        }
+        Boolean.False -> Result.Ok(value = "${text}, ${rocket.name} takes off!")
+    }
+}
+
+variable apollo: Rocket = Rocket(name = "Apollo")
+
+return match apollo.countdown(seconds = 1000000, text = "") {
+    Result.Ok(value: String) -> match await Output.log(message = value) {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

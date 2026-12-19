@@ -24,12 +24,12 @@ variable read: String = match kept {
     Result.Error -> "no price"
 }
 
-variable again: String = match kept {
+variable retold: String = match kept {
     Result.Ok(value: String) -> "again ${value}"
     Result.Error -> "no price"
 }
 
-return match await Output.log(message = "${read} / ${again}") {
+return match await Output.log(message = "${read} / ${retold}") {
     Result.Error -> 1
     Result.Ok -> 0
 }

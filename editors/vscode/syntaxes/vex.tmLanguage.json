@@ -201,7 +201,7 @@
         },
         {
           "name": "keyword.control.vex",
-          "match": "\\b(?:return|yield|try|match|await)\\b"
+          "match": "\\b(?:return|again|yield|try|match|await)\\b"
         }
       ]
     },

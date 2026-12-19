@@ -1,0 +1,77 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+// The receiver is the loop's state: each round runs on the next one.
+type Savings {
+    owner: String
+    balance: Integer
+    deposit: Integer
+    years: Integer
+}
+
+function (savings: Savings) years_to_reach(target: Integer): Result<Integer, OverflowError> {
+    return match savings.balance.is_less_than(value = target) {
+        Boolean.True -> {
+            variable balance: Integer = try savings.balance.add(value = savings.deposit)
+            variable years: Integer = try savings.years.add(value = 1)
+            variable next: Savings = Savings(owner = "${savings.owner}", balance = balance, deposit = savings.deposit, years = years)
+
+            return again next.years_to_reach(target = target)
+        }
+        Boolean.False -> Result.Ok(value = savings.years)
+    }
+}
+
+// A function of the type itself loops too.
+function Savings.sum(start: Integer, total: Integer): Result<Integer, OverflowError> {
+    return match start.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable more: Integer = try total.add(value = start)
+            variable next: Integer = try start.subtract(value = 1)
+
+            return again Savings.sum(start = next, total = more)
+        }
+        Boolean.False -> Result.Ok(value = total)
+    }
+}
+
+// An async function awaits its next round, like any async call.
+async function (savings: Savings) report(left: Integer): Result<Nothing, OutputError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable shown: Result<Nothing, OutputError> = await Output.log(message = "${savings.owner}: ${left}")
+
+            variable next: Integer = match left.subtract(value = 1) {
+                Result.Ok(fewer: Integer) -> fewer
+                Result.Error -> 0
+            }
+
+            return again await savings.report(left = next)
+        }
+        Boolean.False -> Result.Ok
+    }
+}
+
+variable savings: Savings = Savings(owner = "Ada", balance = 0, deposit = 1, years = 0)
+variable years: Result<Integer, OverflowError> = savings.years_to_reach(target = 1000000)
+variable sum: Result<Integer, OverflowError> = Savings.sum(start = 1000000, total = 0)
+variable reported: Result<Nothing, OutputError> = await savings.report(left = 3)
+
+return match years {
+    Result.Ok(count: Integer) -> match sum {
+        Result.Ok(total: Integer) -> match await Output.log(message = "${count} years, ${total}") {
+            Result.Ok -> 0
+            Result.Error -> 1
+        }
+        Result.Error -> 2
+    }
+    Result.Error -> 3
+}

@@ -1,0 +1,3 @@
+again_other_type.vex:16:18
+'again' runs the function "down" again, as a loop, so it can only call that function itself, on a value of the same type.
+(does not compile)

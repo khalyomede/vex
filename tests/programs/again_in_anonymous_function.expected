@@ -1,0 +1,3 @@
+again_in_anonymous_function.vex:12:16
+'again' runs the function it is written in again, so it cannot be used in an anonymous function.
+(does not compile)

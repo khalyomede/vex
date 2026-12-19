@@ -1,0 +1,16 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+type Counter {}
+
+function (counter: Counter) down(n: Integer): Result<Integer, OverflowError> {
+    variable next: Result<Integer, OverflowError> = again counter.down(n = n)
+
+    return next
+}
+
+return 0

@@ -1,0 +1,3 @@
+again_missing_yield.vex:15:19
+This last step calls the function "down" again, so the function is a loop. Say so: leave the function with return again ... instead of yield.
+(does not compile)

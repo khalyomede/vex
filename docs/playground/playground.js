@@ -8,7 +8,7 @@ CodeMirror.defineSimpleMode("vex", {
     { regex: /"/, token: "string", next: "string" },
     { regex: /\b(?:platform|module|from|import)\b/, token: "keyword" },
     { regex: /\b(type|enumerable|union|contract)(\s+)([A-Z][A-Za-z0-9]*)/, token: ["keyword", null, "def"] },
-    { regex: /\b(?:async|function|implements|variable|return|yield|try|match|await)\b/, token: "keyword" },
+    { regex: /\b(?:async|function|implements|variable|return|again|yield|try|match|await)\b/, token: "keyword" },
     { regex: /\b(?:Boolean|Integer|Float|String|List|Maybe|Result|Nothing|Error|Output|Assert|Test)\b/, token: "builtin" },
     { regex: /\b[A-Z][A-Za-z0-9]*\b/, token: "type" },
     { regex: /\b[a-z_][a-z0-9_]*(?=\s*\()/, token: "variable-2" },

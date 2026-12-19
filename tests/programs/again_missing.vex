@@ -1,0 +1,15 @@
+platform console
+
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+type Counter {}
+
+function (counter: Counter) down(n: Integer): Result<Integer, OverflowError> {
+    variable next: Integer = try n.subtract(value = 1)
+
+    return counter.down(n = next)
+}
+
+return 0
