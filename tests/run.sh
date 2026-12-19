@@ -4,9 +4,7 @@
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh             every test
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh maybe list  tests whose name has "maybe" or "list"
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh --update    rewrites the .expected files
-#   docker compose run --rm --entrypoint sh ocaml tests/run.sh --leaks     lists the values each program leaves alive
-#   docker compose run --rm --entrypoint sh ocaml tests/run.sh --asan      compiles with AddressSanitizer: any use of
-#                                                                         freed memory fails the test
+#   docker compose run --rm --entrypoint sh ocaml tests/run.sh --no-asan   compiles without AddressSanitizer: faster
 #
 # Each test has a .expected file next to it: the compiler's message when the program must
 # not compile, or what the program prints followed by its exit code. A program that runs
@@ -14,9 +12,10 @@
 # compiler on purpose, run with --update and review the changes to the .expected files
 # with git diff.
 #
-# Every compiled program also says how many values it left alive when it ended (through
-# VEX_LEAKS). While reference counting is being built, leaks are counted, not failures,
-# except for programs named rc_*: they must leave nothing alive.
+# Every compiled program must free everything: it says how many values it left alive
+# when it ended (through VEX_LEAKS), and any left fails its test. Programs are compiled
+# with AddressSanitizer, so a value used after it was freed, or freed twice, stops the
+# program, and its report fails the test too.
 #
 #   tests/programs/name.vex        a program in one file
 #   tests/projects/name/main.vex   a program and its modules
@@ -29,20 +28,20 @@
 
 root=$(pwd)
 update=0
-leaks=0
+asan=1
 filters=""
 for arg in "$@"; do
   case "$arg" in
     --update) update=1 ;;
-    --leaks) leaks=1 ;;
-    --asan)
-      export VEX_CFLAGS="-fsanitize=address -fno-omit-frame-pointer -g"
-      # Leaks are counted by the programs themselves.
-      export ASAN_OPTIONS=detect_leaks=0
-      ;;
+    --no-asan) asan=0 ;;
     *) filters="$filters $arg" ;;
   esac
 done
+if [ $asan -eq 1 ]; then
+  export VEX_CFLAGS="-fsanitize=address -fno-omit-frame-pointer -g"
+  # Leaks are counted by the programs themselves.
+  export ASAN_OPTIONS=detect_leaks=0
+fi
 
 work=$(mktemp -d)
 
@@ -78,8 +77,6 @@ result() {
 
 passed=0
 failed=0
-ran=0
-leaking=0
 updated=0
 failures=""
 
@@ -123,18 +120,11 @@ check() {
   actual=$(${5:-result} "$3" "$4")
   # What a compiled program left alive. The file is gone when the program did not run.
   if [ -z "$5" ] && [ -f "$work/alive" ]; then
-    ran=$((ran + 1))
     alive=$(cat "$work/alive")
     if [ "$alive" != "0" ]; then
-      leaking=$((leaking + 1))
-      [ $leaks -eq 1 ] && echo "LEAK  $1: $alive values alive at the end"
-      case "$1" in
-        rc_*)
-          failed=$((failed + 1))
-          failures="$failures $1"
-          echo "FAIL  $1: $alive values alive at the end, none expected"
-          ;;
-      esac
+      failed=$((failed + 1))
+      failures="$failures $1"
+      echo "FAIL  $1: $alive values alive at the end, none expected"
     fi
   fi
   if [ $update -eq 1 ]; then
@@ -196,5 +186,4 @@ if [ $update -eq 1 ]; then
   exit 0
 fi
 echo "$passed passed, $failed failed."
-echo "$leaking of $ran programs left values alive at the end."
 [ $failed -eq 0 ]
