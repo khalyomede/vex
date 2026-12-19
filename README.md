@@ -4898,6 +4898,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **`Bytes`**: raw data, for files and HTTP bodies. See [Bytes](#bytes).
   - [x] **`Random.bytes(length =)`**: secure random bytes, for tokens and keys. See [bytes (Random)](#bytes-random).
   - [ ] **Fakes for `Random` in tests**, to fix the values.
+    - to discuss: a seed, so a test or a simulation draws the same values at every run. Only where it is asked for, like in tests, since the secure source has no seed on purpose: a program's tokens and keys must never be guessable.
   - [ ] **Every error at once**: the compiler lists all the errors of a program, instead of stopping at the first one.
   - [ ] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it.
 - **0.4**
