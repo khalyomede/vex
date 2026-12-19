@@ -5641,6 +5641,8 @@ let generate (prog : program) (c : checked) : string =
     | T_maybe _ -> true
     (* A list's items are in a block of their own, counted even when empty. *)
     | T_list _ -> true
+    (* A map's or a set's keys, values and slots are blocks: the count is on the keys. *)
+    | T_map _ | T_set _ -> true
     (* A union's or a contract's value is in a block of its own; an error may have a payload. *)
     | T_oneof _ | T_contract _ | T_error _ | T_union _ -> true
     | T_result (v, e) -> counted v || counted e
@@ -5686,6 +5688,15 @@ let generate (prog : program) (c : checked) : string =
         | _, T_maybe i ->
             sprintf "  if (a.value && vex_drop(a.value)) {\n    %s\n    vex_free(a.value);\n  }\n"
               (release i (sprintf "(*(%s *)a.value)" (c_type i)))
+        | "share", (T_map _ | T_set _) -> "  if (a.keys) vex_retain(a.keys);\n  return a;\n"
+        | _, (T_map _ | T_set _) ->
+            let k, v = match t with T_map (k, v) -> (k, Some v) | T_set k -> (k, None) | _ -> assert false in
+            let part t field =
+              if counted t then release t (sprintf "((%s *)a.%s)[i]" (c_type t) field) else ""
+            in
+            let each = part k "keys" ^ (match v with Some v -> part v "values" | None -> "") in
+            sprintf "  if (a.keys && vex_drop(a.keys)) {\n%s    vex_free(a.keys);\n    vex_free(a.values);\n    vex_free(a.slots);\n  }\n"
+              (if each = "" then "" else sprintf "    for (int64_t i = 0; i < a.length; i++) { %s}\n" each)
         | "share", T_list _ -> "  if (a.items) vex_retain(a.items);\n  return a;\n"
         | _, T_list i ->
             let each =
@@ -6237,12 +6248,12 @@ let generate (prog : program) (c : checked) : string =
   and map_of_entries l k v =
     let et = T_entry (k, v) in
     need et;
-    let ks = fresh () and vs = fresh () and i = fresh () in
+    let ks = fresh () and vs = fresh () and i = fresh () and m = fresh () in
     let hash, equals = map_key_fns k in
     sprintf
-      "%s *%s = vex_alloc(%s.length * sizeof(%s)); %s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) { %s[%s] = ((%s *)%s.items)[%s].f_key; %s[%s] = ((%s *)%s.items)[%s].f_value; } vex_map_build(%s.length, %s, %s, sizeof(%s), sizeof(%s), %s, %s)"
-      (c_type k) ks l (c_type k) (c_type v) vs l (c_type v) i i l i ks i (c_type et) l i vs i (c_type et) l i l ks vs
-      (c_type k) (c_type v) hash equals
+      "%s *%s = vex_alloc(%s.length * sizeof(%s)); %s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) { %s[%s] = ((%s *)%s.items)[%s].f_key; %s[%s] = ((%s *)%s.items)[%s].f_value; } vex_Map %s = vex_map_build(%s.length, %s, %s, sizeof(%s), sizeof(%s), %s, %s); vex_free(%s); vex_free(%s); %s"
+      (c_type k) ks l (c_type k) (c_type v) vs l (c_type v) i i l i ks i (c_type et) l i vs i (c_type et) l i m l ks vs
+      (c_type k) (c_type v) hash equals ks vs m
   (* The functions of a Set. The receiver, then the argument, are evaluated in written order. *)
   and gen_set_method ret receiver m args =
     let t = match ty_of receiver with T_set t -> t | _ -> assert false in
@@ -6256,24 +6267,29 @@ let generate (prog : program) (c : checked) : string =
          | _ -> "")
     in
     let fns = sprintf "sizeof(%s), %s, %s" ct hash equals in
-    let borrowed = (m = "has" || m = "without") && counted t in
-    let pre = if borrowed then "" else outer in
+    (* The set and its argument are evaluated first, outside, and released once the value is
+       made: a new set holds copies, and takes its own share of each. *)
+    let pre = "" in
     let finish code =
-      if borrowed then
-        let r = fresh () in
-        sprintf "({ %s__auto_type %s = %s; %s%s; })" outer r code (release t arg) r
-      else code
+      let r = fresh () in
+      sprintf "({ %s__auto_type %s = %s; %s%s%s; })" outer r code (release (ty_of receiver) sv)
+        (match args with [ a ] -> release (ty_of a.value) arg | _ -> "")
+        r
+    in
+    let built code =
+      let mp = fresh () in
+      sprintf "({ vex_Map %s = %s; %s%s; })" mp code (own_map mp t None) mp
     in
     finish @@
     match m with
     | "length" -> sprintf "({ %s%s.length; })" pre sv
     | "is_empty" -> sprintf "({ %s%s.length == 0; })" pre sv
     | "has" -> sprintf "({ %svex_map_find(%s, &%s, %s) >= 0; })" pre sv arg fns
-    | "with" -> sprintf "({ %svex_map_with(%s, &%s, &%s, sizeof(%s), 0, %s, %s); })" pre sv arg arg ct hash equals
-    | "without" -> sprintf "({ %svex_map_without(%s, &%s, sizeof(%s), 0, %s, %s); })" pre sv arg ct hash equals
-    | "union" -> sprintf "({ %svex_set_union(%s, %s, %s); })" pre sv arg fns
-    | "intersection" -> sprintf "({ %svex_set_keep(%s, %s, 1, %s); })" pre sv arg fns
-    | "difference" -> sprintf "({ %svex_set_keep(%s, %s, 0, %s); })" pre sv arg fns
+    | "with" -> built (sprintf "vex_map_with(%s, &%s, &%s, sizeof(%s), 0, %s, %s)" sv arg arg ct hash equals)
+    | "without" -> built (sprintf "vex_map_without(%s, &%s, sizeof(%s), 0, %s, %s)" sv arg ct hash equals)
+    | "union" -> built (sprintf "vex_set_union(%s, %s, %s)" sv arg fns)
+    | "intersection" -> built (sprintf "vex_set_keep(%s, %s, 1, %s)" sv arg fns)
+    | "difference" -> built (sprintf "vex_set_keep(%s, %s, 0, %s)" sv arg fns)
     | "values" ->
         need (T_list t);
         sprintf "({ %s(%s){ %s.length, %s }; })" pre (c_type (T_list t)) sv (copied t (sv ^ ".length") (sv ^ ".keys"))
@@ -6290,22 +6306,19 @@ let generate (prog : program) (c : checked) : string =
         (List.map (fun (n, tmp, value) -> sprintf "%s %s = %s; " (if n = "key" then kt else vt) tmp (gen ret value)) temps)
     in
     let tmp n = let _, t, _ = List.find (fun (x, _, _) -> x = n) temps in t in
-    let pre = sprintf "vex_Map %s = %s; %s" mv (gen ret receiver) decls in
-    (* A key only looked up is released after; a key or value put in the map stays. *)
-    let done_ =
-      match m with
-      | "get" | "has" | "without" when counted k && List.exists (fun (n, _, _) -> n = "key") temps ->
-          release k (tmp "key")
-      | _ -> ""
-    in
-    (* Then the receiver and the arguments are evaluated first, outside. *)
-    let outer = pre in
-    let pre = if done_ = "" then pre else "" in
+    (* The map and the arguments are evaluated first, outside, and released once the value
+       is made: a new map holds copies, and takes its own share of each. *)
+    let outer = sprintf "vex_Map %s = %s; %s" mv (gen ret receiver) decls in
+    let pre = "" in
     let finish code =
-      if done_ = "" then code
-      else
-        let r = fresh () in
-        sprintf "({ %s__auto_type %s = %s; %s%s; })" outer r code done_ r
+      let r = fresh () in
+      sprintf "({ %s__auto_type %s = %s; %s%s%s; })" outer r code (release (ty_of receiver) mv)
+        (String.concat "" (List.map (fun (n, tmp, _) -> release (if n = "key" then k else v) tmp) temps))
+        r
+    in
+    let built code =
+      let mp = fresh () in
+      sprintf "({ vex_Map %s = %s; %s%s; })" mp code (own_map mp k (Some v)) mp
     in
     let find () = sprintf "vex_map_find(%s, &%s, sizeof(%s), %s, %s)" mv (tmp "key") kt hash equals in
     let list_of t items = need (T_list t); sprintf "(%s){ %s.length, %s }" (c_type (T_list t)) mv (copied t (mv ^ ".length") items) in
@@ -6321,9 +6334,8 @@ let generate (prog : program) (c : checked) : string =
           (c_type (T_maybe v)) r j (find ()) j r (boxed v (sprintf "((%s *)%s.values)[%s]" vt mv j)) r
     | "has" -> sprintf "({ %s%s >= 0; })" pre (find ())
     | "with" ->
-        sprintf "({ %svex_map_with(%s, &%s, &%s, sizeof(%s), sizeof(%s), %s, %s); })" pre mv (tmp "key") (tmp "value") kt vt
-          hash equals
-    | "without" -> sprintf "({ %svex_map_without(%s, &%s, sizeof(%s), sizeof(%s), %s, %s); })" pre mv (tmp "key") kt vt hash equals
+        built (sprintf "vex_map_with(%s, &%s, &%s, sizeof(%s), sizeof(%s), %s, %s)" mv (tmp "key") (tmp "value") kt vt hash equals)
+    | "without" -> built (sprintf "vex_map_without(%s, &%s, sizeof(%s), sizeof(%s), %s, %s)" mv (tmp "key") kt vt hash equals)
     | "keys" -> sprintf "({ %s%s; })" pre (list_of k (mv ^ ".keys"))
     | "values" -> sprintf "({ %s%s; })" pre (list_of v (mv ^ ".values"))
     | "entries" ->
@@ -6412,8 +6424,8 @@ let generate (prog : program) (c : checked) : string =
                 (c_type item) hash equals (own_map mp item None) mp
         in
         let r = fresh () in
-        sprintf "({ %s%s %s = { .ok = 1, .value = %s }; if (%s.value.length < %s.length) %s = (%s){ .ok = 0, .error = (VexError){ VEX_KIND_%s, 0, 0 } }; %s; })"
-          pre (c_type rt) r built r l r (c_type rt)
+        sprintf "({ %s%s %s = { .ok = 1, .value = %s }; if (%s.value.length < %s.length) { %s%s = (%s){ .ok = 0, .error = (VexError){ VEX_KIND_%s, 0, 0 } }; } %s; })"
+          pre (c_type rt) r built r l (release (match rt with T_result (v, _) -> v | _ -> assert false) (r ^ ".value")) r (c_type rt)
           (if m = "to_set" then "DuplicateValueError" else "DuplicateKeyError")
           r
     | "unique" ->
@@ -7088,14 +7100,19 @@ static vex_Map vex_map_with(vex_Map m, const void *key, const void *value, size_
   memcpy(values, m.values, m.length * vs);
   memcpy(keys + m.length * ks, key, ks);
   memcpy(values + m.length * vs, value, vs);
-  return vex_map_build(m.length + 1, keys, values, ks, vs, hash, equals);
+  vex_Map r = vex_map_build(m.length + 1, keys, values, ks, vs, hash, equals);
+  vex_free(keys);
+  vex_free(values);
+  return r;
 }
 /* Sets are maps whose values take no room. Both sets' values, in order, without duplicates. */
 static vex_Map vex_set_union(vex_Map a, vex_Map b, size_t ks, vex_key_hash hash, vex_key_equals equals) {
   char *keys = vex_alloc((a.length + b.length) * ks);
   memcpy(keys, a.keys, a.length * ks);
   memcpy(keys + a.length * ks, b.keys, b.length * ks);
-  return vex_map_build(a.length + b.length, keys, keys, ks, 0, hash, equals);
+  vex_Map r = vex_map_build(a.length + b.length, keys, keys, ks, 0, hash, equals);
+  vex_free(keys);
+  return r;
 }
 /* The values of a that b has too (present = 1), or that b does not have (present = 0). */
 static vex_Map vex_set_keep(vex_Map a, vex_Map b, int present, size_t ks, vex_key_hash hash, vex_key_equals equals) {
@@ -7105,18 +7122,23 @@ static vex_Map vex_set_keep(vex_Map a, vex_Map b, int present, size_t ks, vex_ke
     const char *key = (const char *)a.keys + i * ks;
     if ((vex_map_find(b, key, ks, hash, equals) >= 0) == present) memcpy(keys + n++ * ks, key, ks);
   }
-  return vex_map_build(n, keys, keys, ks, 0, hash, equals);
+  vex_Map r = vex_map_build(n, keys, keys, ks, 0, hash, equals);
+  vex_free(keys);
+  return r;
 }
-/* A new map: the same, without key. */
+/* A new map: the same, without key. Always new, even without the key: its blocks are its own. */
 static vex_Map vex_map_without(vex_Map m, const void *key, size_t ks, size_t vs, vex_key_hash hash, vex_key_equals equals) {
   int64_t j = vex_map_find(m, key, ks, hash, equals);
-  if (j < 0) return m;
+  if (j < 0) return vex_map_build(m.length, m.keys, m.values, ks, vs, hash, equals);
   char *keys = vex_alloc(m.length * ks), *values = vex_alloc(m.length * vs);
   memcpy(keys, m.keys, j * ks);
   memcpy(values, m.values, j * vs);
   memcpy(keys + j * ks, (const char *)m.keys + (j + 1) * ks, (m.length - j - 1) * ks);
   memcpy(values + j * vs, (const char *)m.values + (j + 1) * vs, (m.length - j - 1) * vs);
-  return vex_map_build(m.length - 1, keys, values, ks, vs, hash, equals);
+  vex_Map r = vex_map_build(m.length - 1, keys, values, ks, vs, hash, equals);
+  vex_free(keys);
+  vex_free(values);
+  return r;
 }
 static int vex_Decimal_is_less_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) < 0; }
 static int vex_Decimal_is_greater_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) > 0; }

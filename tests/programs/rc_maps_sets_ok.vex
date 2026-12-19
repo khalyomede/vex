@@ -1,0 +1,62 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Output
+from vex import Result
+from vex import Set
+from vex import String
+
+type Stock {
+    shop: String
+    counts: Map<String, List<String>>
+}
+
+// Owns its receiver and gives back a new stock, sharing what did not change.
+function (stock: Stock) with_item(name: String, notes: List<String>): Stock {
+    return Stock(shop = stock.shop, counts = stock.counts.with(key = name, value = notes))
+}
+
+function (stock: Stock) notes(name: String): String {
+    return stock.counts.get(key = name).value_or(default = ["none"]).join(separator = "+")
+}
+
+variable stock: Stock = Stock(shop = "Ada's", counts = ["tea": ["green", "black"], "jam": []])
+variable fuller: Stock = stock.with_item(name = "honey", notes = ["sweet"]).with_item(name = "tea", notes = ["mint"])
+variable fewer: Map<String, List<String>> = fuller.counts.without(key = "jam").without(key = "missing")
+variable names: String = fewer.keys().join(separator = ",")
+
+variable notes: String = fewer.values().map(with = function (list: List<String>): String {
+    return list.join(separator = "+")
+}).join(separator = ",")
+
+variable pairs: Integer = fuller.counts.entries().length()
+variable tea: String = stock.notes(name = "tea")
+variable mint: String = fuller.notes(name = "tea")
+
+variable tags: Set<String> = match ["new", "sale", "new"].unique().to_set() {
+    Result.Ok(found: Set<String>) -> found
+    Result.Error -> Set<String>.empty()
+}
+
+variable others: Set<String> = match ["sale", "gift"].to_set() {
+    Result.Ok(found: Set<String>) -> found
+    Result.Error -> Set<String>.empty()
+}
+
+variable twice: Boolean = match ["a", "a"].to_set() {
+    Result.Ok -> Boolean.False
+    Result.Error -> Boolean.True
+}
+
+variable all: String = tags.union(value = others).with(value = "last").without(value = "new").values().join(separator = ",")
+variable common: String = tags.intersection(value = others).values().join(separator = ",")
+variable only: String = tags.difference(value = others).values().join(separator = ",")
+variable has: Boolean = tags.has(value = "sale")
+
+return match await Output.log(message = "${names} ${notes} ${pairs} ${tea} ${mint} / ${all} / ${common} / ${only} ${has} ${twice}") {
+    Result.Error -> 1
+    Result.Ok -> 0
+}
