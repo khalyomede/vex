@@ -1650,6 +1650,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `DuplicateValueError` | A list made into a [Set](#set) holds a value twice: see [unique](#unique-list). |
 | `DuplicateKeyError` | A list of entries made into a [Map](#map) holds a key twice. |
 | `EmptyRangeError` | A [Random](#random) range holds no value: its minimum is above its maximum, or no value with the digits asked lies between them. |
+| `NegativeLengthError` | A length is below 0, like in [Random.bytes](#bytes-random). |
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
@@ -4721,6 +4722,7 @@ variable dice: Integer = match Random.integer(minimum = 1, maximum = 6) {
 - [integer (Random)](#integer-random)
 - [decimal (Random)](#decimal-random)
 - [boolean (Random)](#boolean-random)
+- [bytes (Random)](#bytes-random)
 - [pick (Random)](#pick-random)
 - [shuffle (Random)](#shuffle-random)
 
@@ -4783,6 +4785,30 @@ from vex import Random
 
 // Boolean.True or Boolean.False
 variable heads: Boolean = Random.boolean()
+```
+
+[Back to Random](#random)
+
+##### bytes (Random)
+
+Gives `length` random [bytes](#bytes), for tokens and keys. It fails with a `NegativeLengthError` when `length` is below 0.
+
+<!-- skip -->
+```typescript
+function Random.bytes(length: Integer): Result<Bytes, NegativeLengthError>
+```
+
+```typescript
+from vex import Bytes
+from vex import Random
+from vex import Result
+from vex import String
+
+// 64 hexadecimal digits, like "9f86d081884c7d65..."
+variable token: String = match Random.bytes(length = 32) {
+    Result.Ok(key: Bytes) -> key.to_hex()
+    Result.Error -> ""
+}
 ```
 
 [Back to Random](#random)
@@ -4870,7 +4896,8 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **JSON**: `response.json<Book>()`.
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - [x] **`Bytes`**: raw data, for files and HTTP bodies. See [Bytes](#bytes).
-  - [ ] **`Random.bytes(length =)`**, with `Bytes`, and fakes for `Random` in tests, to fix the values.
+  - [x] **`Random.bytes(length =)`**: secure random bytes, for tokens and keys. See [bytes (Random)](#bytes-random).
+  - [ ] **Fakes for `Random` in tests**, to fix the values.
   - [ ] **Every error at once**: the compiler lists all the errors of a program, instead of stopping at the first one.
   - [ ] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it.
 - **0.4**

@@ -1,0 +1,4 @@
+random_bytes_not_matched.vex:6:23
+Expected Bytes, but this is Result<Bytes, NegativeLengthError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+(does not compile)

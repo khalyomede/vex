@@ -1,0 +1,10 @@
+platform console
+
+from vex import Bytes
+from vex import NegativeLengthError
+from vex import Random
+from vex import Result
+
+variable key: Result<Bytes, NegativeLengthError> = Random.bytes(length = "32")
+
+return 0

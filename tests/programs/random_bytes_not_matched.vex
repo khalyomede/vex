@@ -1,0 +1,8 @@
+platform console
+
+from vex import Bytes
+from vex import Random
+
+variable key: Bytes = Random.bytes(length = 32)
+
+return 0

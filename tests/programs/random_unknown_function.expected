@@ -1,4 +1,4 @@
 random_unknown_function.vex:6:25
 Random has no function "float". Available: Random.integer(minimum =, maximum =), Random.decimal(minimum =, maximum =, scale =),
-Random.boolean(), Random.pick(list =), Random.shuffle(list =).
+Random.boolean(), Random.bytes(length =), Random.pick(list =), Random.shuffle(list =).
 (does not compile)

@@ -61,7 +61,8 @@
    text.to_bytes() (UTF-8) or Bytes.from_integers (a Result), with length, is_empty, get,
    append, equals, to_integers, to_hex and to_string (UTF-8, a Result). Not in "${...}".
    Random, from the system's secure source: integer and decimal (with scale =; a Result,
-   EmptyRangeError for a range with no value), boolean, pick (Maybe) and shuffle.
+   EmptyRangeError for a range with no value), boolean, bytes (a Result,
+   NegativeLengthError for a length below 0), pick (Maybe) and shuffle.
    Generics: type Page<T> { ... }, with functions written once for every instance,
    (page: Page<T>) and function Page<T>.empty(), and functions with their own type
    parameters, map<U>(...). Type arguments come from the arguments or the expected type,
@@ -69,6 +70,7 @@
    constraints exist. Only types are generic. The C code has one copy per instance.
    Built-in errors: OverflowError, DivisionByZeroError, DivisionError (both),
    AssertionError, ConversionError, DuplicateValueError, DuplicateKeyError, EmptyRangeError,
+   NegativeLengthError,
    RandomDecimalError (EmptyRangeError or OverflowError), and OutputError: a built-in
    union of DiskFullError, BrokenPipeError and the other output errors.
    Projects: the program (platform console, module app) imports its other files with
@@ -1354,7 +1356,7 @@ let output_errors =
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
-  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: List.map fst output_errors
+  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: List.map fst output_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
 let builtin_messages =
@@ -1365,6 +1367,7 @@ let builtin_messages =
     ("DuplicateValueError", "A value is there more than once. To keep each value once, use unique() first.");
     ("DuplicateKeyError", "Two entries have the same key.");
     ("EmptyRangeError", "The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them.");
+    ("NegativeLengthError", "The length is negative: a length counts something, from 0.");
     ("ConversionError", "The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
@@ -3060,6 +3063,10 @@ and infer_desc ctx env e : ty =
   | Static ("Random", "boolean", args) ->
       check_args ctx env e.pos "Random.boolean" [] args;
       T_boolean
+  (* Secure random bytes, for tokens and keys: a NegativeLengthError for a length below 0. *)
+  | Static ("Random", "bytes", args) ->
+      check_args ctx env e.pos "Random.bytes" [ ("length", T_integer) ] args;
+      T_result (T_bytes, T_error "NegativeLengthError")
   | Static ("Random", (("pick" | "shuffle") as m), args) -> (
       let l = named_args e.pos ("Random." ^ m) [ "list" ] args "list" in
       match infer ctx env l with
@@ -3069,7 +3076,7 @@ and infer_desc ctx env e : ty =
       fail e.pos
         (sprintf
            "Random has no function \"%s\". Available: Random.integer(minimum =, maximum =), Random.decimal(minimum =, maximum =, scale =),\n\
-            Random.boolean(), Random.pick(list =), Random.shuffle(list =)." m)
+            Random.boolean(), Random.bytes(length =), Random.pick(list =), Random.shuffle(list =)." m)
   | Static ("Test", "run", args) ->
       check ctx env ((named_args e.pos "Test.run" [ "tests" ] args) "tests") (T_list T_test);
       (* It prints each test, then gives the exit code: 0 when every test passed. *)
@@ -6188,6 +6195,7 @@ let generate (prog : program) (c : checked) : string =
         let passed = List.map tmp (if m = "decimal" then [ "minimum"; "maximum"; "scale" ] else [ "minimum"; "maximum" ]) in
         sprintf "({ %svex_random_%s(%s); })" (String.concat "" decls) m (String.concat ", " passed)
     | Static ("Random", "boolean", []) -> "((int)(vex_random_u64() & 1))"
+    | Static ("Random", "bytes", [ a ]) -> sprintf "vex_random_bytes(%s)" (gen ret a.value)
     | Static ("Random", "pick", [ a ]) ->
         let lt = ty_of a.value in
         let item = match lt with T_list t -> t | _ -> assert false in
@@ -7358,6 +7366,13 @@ static Result_Integer_Error vex_random_integer(int64_t minimum, int64_t maximum)
   if (minimum > maximum) return vex_integer_error(VEX_KIND_EmptyRangeError);
   return (Result_Integer_Error){ 1, (int64_t)vex_random_between(minimum, maximum), { 0, 0, 0 } };
 }
+/* `length` bytes from the system's secure source. */
+static Result_Bytes_Error vex_random_bytes(int64_t length) {
+  if (length < 0) return (Result_Bytes_Error){ 0, { 0, 0 }, (VexError){ VEX_KIND_NegativeLengthError, 0, 0 } };
+  unsigned char *items = vex_alloc((size_t)length);
+  vex_random_fill(items, (size_t)length);
+  return (Result_Bytes_Error){ 1, { length, items }, (VexError){ 0, 0, 0 } };
+}
 /* A value with `scale` digits after the dot, from minimum to maximum, both included:
    the bounds are never rounded, so the value always lies between them. In 128 bits,
    the bounds at that scale cannot overflow; only the value can fail to fit a Decimal. */
@@ -8406,6 +8421,11 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
                 | _ -> error "OverflowError")
         | _ -> failwith "Random.decimal")
     | Static ("Random", "boolean", []) -> V_bool (Char.code (!random_source 1).[0] land 1 = 1)
+    | Static ("Random", "bytes", [ a ]) -> (
+        match eval env a.value with
+        | V_int n when n < 0L -> error "NegativeLengthError"
+        | V_int n -> V_ok (V_bytes (!random_source (Int64.to_int n)))
+        | _ -> failwith "Random.bytes")
     | Static ("Random", "pick", [ a ]) -> (
         match eval env a.value with
         | V_list [] -> V_none

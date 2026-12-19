@@ -1,0 +1,60 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import List
+from vex import NegativeLengthError
+from vex import Output
+from vex import OutputError
+from vex import Random
+from vex import Result
+from vex import String
+
+// Random bytes change at every run: this checks what is always true of them.
+function (length: Integer) draw(): Bytes {
+    return match Random.bytes(length = length) {
+        Result.Ok(bytes: Bytes) -> bytes
+        Result.Error -> Bytes(value = [1])
+    }
+}
+
+variable thirty_two: Integer = 32
+variable key: Bytes = thirty_two.draw()
+variable other: Bytes = thirty_two.draw()
+variable key_length: Integer = key.length()
+variable hex: String = key.to_hex()
+variable hex_length: Integer = hex.length()
+variable differ: Boolean = key.equals(value = other).not()
+variable zero: Integer = 0
+variable empty: Boolean = zero.draw().is_empty()
+variable large: Integer = 100000
+variable large_length: Integer = large.draw().length()
+
+// Over 100000 bytes, every value from 0 to 255 shows up.
+variable every_value: Integer = large.draw().to_integers().unique().length()
+
+variable negative: String = match Random.bytes(length = -1) {
+    Result.Ok -> "bytes"
+    Result.Error(error: NegativeLengthError) -> error.message()
+}
+
+variable lines: List<String> = [
+    "key: ${key_length} bytes, ${hex_length} hexadecimal digits",
+    "two keys differ: ${differ}",
+    "no byte: ${empty}",
+    "large: ${large_length} bytes, ${every_value} different values",
+    "negative: ${negative}"
+]
+
+variable printed: Result<Integer, OutputError> = await lines.aggregate(start = 0, with = async function (line: String, printed_lines: Integer): Result<Integer, OutputError> {
+    return match await Output.log(message = line) {
+        Result.Error(error: OutputError) -> Result.Error(value = error)
+        Result.Ok -> Result.Ok(value = printed_lines)
+    }
+})
+
+return match printed {
+    Result.Error -> 1
+    Result.Ok -> 0
+}

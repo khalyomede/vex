@@ -1,0 +1,6 @@
+key: 32 bytes, 64 hexadecimal digits
+two keys differ: true
+no byte: true
+large: 100000 bytes, 256 different values
+negative: The length is negative: a length counts something, from 0.
+exit 0
