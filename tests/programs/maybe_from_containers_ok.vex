@@ -1,0 +1,36 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+// A Maybe taken out of a list or a map has its own share of the item.
+variable words: List<String> = ["first", "second", "last"]
+variable numbers: Map<String, Integer> = ["one": 1, "two": 2]
+variable first: String = words.first().value_or(default = "none")
+variable last: Maybe<String> = words.last()
+variable missing: String = words.get(index = 9).value_or(default = "missing")
+
+variable found: String = match words.find(with = function (word: String): Boolean {
+    return word.starts_with(value = "s")
+}) {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "nothing"
+}
+
+variable two: Integer = numbers.get(key = "two").value_or(default = 0)
+
+variable end: String = match last {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "none"
+}
+
+return match await Output.log(message = "${first} ${end} ${missing} ${found} ${two}") {
+    Result.Error -> 1
+    Result.Ok -> 0
+}

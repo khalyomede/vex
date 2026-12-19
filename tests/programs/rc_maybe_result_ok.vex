@@ -1,0 +1,59 @@
+platform console
+
+from vex import ConversionError
+from vex import Integer
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+type Shelf {
+    label: Maybe<String>
+}
+
+function (shelf: Shelf) label_or(fallback: String): String {
+    return shelf.label.value_or(default = fallback)
+}
+
+// Gives back the Result it was given.
+function (shelf: Shelf) parsed(text: String): Result<Integer, ConversionError> {
+    return text.to_integer()
+}
+
+// Leaves through a failing try while a Maybe is alive.
+function (shelf: Shelf) counted(text: String): Result<String, ConversionError> {
+    variable kept: Maybe<String> = shelf.label
+    variable count: Integer = try shelf.parsed(text = text)
+
+    return Result.Ok(value = match kept {
+        Maybe.Some(value: String) -> "${value}: ${count}"
+        Maybe.None -> "${count}"
+    })
+}
+
+variable top: Shelf = Shelf(label = Maybe.Some(value = "top"))
+variable bottom: Shelf = Shelf(label = Maybe.None)
+variable upper: String = top.label_or(fallback = "?")
+variable lower: String = bottom.label_or(fallback = "?")
+
+variable counted: String = match top.counted(text = "3") {
+    Result.Ok(value: String) -> value
+    Result.Error -> "refused"
+}
+
+variable refused: String = match top.counted(text = "three") {
+    Result.Ok(value: String) -> value
+    Result.Error(error: ConversionError) -> "refused"
+}
+
+variable labels: Result<String, ConversionError> = bottom.counted(text = "4")
+
+variable shown: String = match labels {
+    Result.Ok(value: String) -> value
+    Result.Error -> "refused"
+}
+
+return match await Output.log(message = "${upper} ${lower} / ${counted} ${refused} ${shown}") {
+    Result.Error -> 1
+    Result.Ok -> 0
+}

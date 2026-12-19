@@ -5637,6 +5637,9 @@ let generate (prog : program) (c : checked) : string =
     | T_async t -> counted t
     | T_user (n, args) -> List.exists (fun (_, ft) -> counted ft) (fields_of_t unions n args)
     | T_entry (k, v) -> counted k || counted v
+    (* A Maybe's value is in a block of its own, counted even for a number. *)
+    | T_maybe _ -> true
+    | T_result (v, _) -> counted v
     | _ -> false
   in
   (* x, a C expression, given to one more owner. *)
@@ -5663,28 +5666,42 @@ let generate (prog : program) (c : checked) : string =
         if kind = "share" then sprintf "static %s %s(%s a)" ct name ct else sprintf "static void %s(%s a)" name ct
       in
       bprintf prototypes "%s;\n" sig_;
-      let fields =
-        match t with
-        | T_user (n, args) -> List.map (fun (f, ft) -> ("f_" ^ f, ft)) (fields_of_t unions n args)
-        | T_entry (k, v) -> [ ("f_key", k); ("f_value", v) ]
-        | _ -> assert false
+      let fields () =
+        let fields =
+          match t with
+          | T_user (n, args) -> List.map (fun (f, ft) -> ("f_" ^ f, ft)) (fields_of_t unions n args)
+          | T_entry (k, v) -> [ ("f_key", k); ("f_value", v) ]
+          | _ -> assert false
+        in
+        List.filter (fun (_, ft) -> counted ft) fields
       in
-      let fields = List.filter (fun (_, ft) -> counted ft) fields in
       let body =
-        if kind = "share" then
-          String.concat "" (List.map (fun (f, ft) -> sprintf "  a.%s = %s;\n" f (share ft ("a." ^ f))) fields) ^ "  return a;\n"
-        else String.concat "" (List.map (fun (f, ft) -> "  " ^ release ft ("a." ^ f) ^ "\n") fields)
+        match (kind, t) with
+        (* Sharing a Maybe shares its block: the value inside has one more owner through it. *)
+        | "share", T_maybe _ -> "  if (a.value) vex_retain(a.value);\n  return a;\n"
+        | _, T_maybe i ->
+            sprintf "  if (a.value && vex_drop(a.value)) {\n    %s\n    vex_free(a.value);\n  }\n"
+              (release i (sprintf "(*(%s *)a.value)" (c_type i)))
+        | "share", T_result (v, _) -> sprintf "  if (a.ok) a.value = %s;\n  return a;\n" (share v "a.value")
+        | _, T_result (v, _) -> sprintf "  if (a.ok) { %s}\n" (release v "a.value")
+        | "share", _ ->
+            String.concat "" (List.map (fun (f, ft) -> sprintf "  a.%s = %s;\n" f (share ft ("a." ^ f))) (fields ())) ^ "  return a;\n"
+        | _ -> String.concat "" (List.map (fun (f, ft) -> "  " ^ release ft ("a." ^ f) ^ "\n") (fields ()))
       in
       bprintf bodies "\n%s {\n%s}\n" sig_ body
     end;
     name
   in
   (* The values owned by each block being written, innermost first. *)
+  (* A block of its own for a Maybe's value: a share of x, a C expression. *)
+  let boxed t x =
+    let b = fresh () in
+    sprintf "({ %s *%s = vex_alloc(sizeof(%s)); *%s = %s; (void *)%s; })" (c_type t) b (c_type t) b (share t x) b
+  in
   let scopes : (string * ty) list ref list ref = ref [] in
   let release_var (x, t) = release t ("v_" ^ x) in
   let exit_releases () = String.concat "" (List.concat_map (fun s -> List.rev_map release_var !s) !scopes) in
   (* A value just returned by a call: what it holds is its own, and can be taken out. *)
-  let fresh_value (e : expr) = match e.desc with Call _ | Static _ | Static_of _ | Method _ | Await _ -> true | _ -> false in
   let rec gen (ret : ty) (e : expr) : string =
     match e.desc with
     | Int n ->
@@ -5850,10 +5867,12 @@ let generate (prog : program) (c : checked) : string =
     | Static ("Random", "boolean", []) -> "((int)(vex_random_u64() & 1))"
     | Static ("Random", "pick", [ a ]) ->
         let lt = ty_of a.value in
-        let it = match lt with T_list t -> c_type t | _ -> assert false in
+        let item = match lt with T_list t -> t | _ -> assert false in
         let l = fresh () and r = fresh () in
-        sprintf "({ %s %s = %s; %s %s = { 0 }; if (%s.length) %s.value = &((%s *)%s.items)[vex_random_below((uint64_t)%s.length)]; %s; })"
-          (c_type lt) l (gen ret a.value) (c_type (ty_of e)) r l r it l l r
+        sprintf "({ %s %s = %s; %s %s = { 0 }; if (%s.length) %s.value = %s; %s%s; })"
+          (c_type lt) l (gen ret a.value) (c_type (ty_of e)) r l r
+          (boxed item (sprintf "((%s *)%s.items)[vex_random_below((uint64_t)%s.length)]" (c_type item) l l))
+          (release lt l) r
     | Static ("Random", "shuffle", [ a ]) ->
         (* Fisher-Yates on a copy: every order is as likely. *)
         let lt = ty_of a.value in
@@ -5922,13 +5941,13 @@ let generate (prog : program) (c : checked) : string =
         match m with
         | "value_or" when counted t ->
             let r = fresh () in
-            sprintf "({ %s%s %s; if (%s.value) { %s = %s; %s} else %s = %s; %s; })" pre (c_type t) r mv r inside
-              (release t av) r av r
-        | "value_or" -> sprintf "({ %s%s.value ? %s : %s; })" pre mv inside av
+            sprintf "({ %s%s %s; if (%s.value) { %s = %s; %s} else %s = %s; %s%s; })" pre (c_type t) r mv r inside
+              (release t av) r av (release mt mv) r
+        | "value_or" -> let r = fresh () in sprintf "({ %s%s %s = %s.value ? %s : %s; %s%s; })" pre (c_type t) r mv inside av (release mt mv) r
         | _ ->
             let rt = ty_of e and r = fresh () in
-            sprintf "({ %s%s %s; if (%s.value) %s = (%s){ .ok = 1, .value = %s }; else %s = (%s){ .ok = 0, .error = %s }; %s; })"
-              pre (c_type rt) r mv r (c_type rt) inside r (c_type rt) av r)
+            sprintf "({ %s%s %s; if (%s.value) %s = (%s){ .ok = 1, .value = %s }; else %s = (%s){ .ok = 0, .error = %s }; %s%s; })"
+              pre (c_type rt) r mv r (c_type rt) inside r (c_type rt) av (release mt mv) r)
     (* A field holding a function: called with the values it was created among. *)
     | Method (receiver, m, args)
       when (match ty_of receiver with
@@ -6002,9 +6021,8 @@ let generate (prog : program) (c : checked) : string =
         let it = ty_of inner in
         need ret;
         let tmp = fresh () in
-        let value =
-          if counted (ty_of e) && not (fresh_value inner) then share (ty_of e) (tmp ^ ".value") else tmp ^ ".value"
-        in
+        (* The Result is owned: its value moves out. *)
+        let value = tmp ^ ".value" in
         sprintf "({ %s %s = %s; if (!%s.ok) { %sreturn (%s){ .ok = 0, .error = %s.error }; } %s; })"
           (c_type it) tmp (gen ret inner) tmp (exit_releases ()) (c_type ret) tmp value
     | Match (scrutinee, arms) ->
@@ -6039,6 +6057,7 @@ let generate (prog : program) (c : checked) : string =
         else if (match st with T_maybe _ -> true | _ -> false) then begin
           let t = match st with T_maybe t -> t | _ -> assert false in
           let s = fresh () and r = fresh () in
+          let value, done_ = scrutinee_of ret scrutinee in
           let branch variant =
             let a = List.find (fun a -> a.pattern = P_variant ("Maybe", variant)) arms in
             let bind, owned =
@@ -6048,14 +6067,15 @@ let generate (prog : program) (c : checked) : string =
               | Some (b, _, _) -> (sprintf "%s v_%s = *(%s *)%s.value; (void)v_%s; " (c_type t) b (c_type t) s b, [])
               | None -> ("", [])
             in
-            bind ^ gen_arm ~owned ret r a.body
+            bind ^ done_ s ^ gen_arm ~owned ret r a.body
           in
-          sprintf "({ %s %s = %s; %s %s; if (%s.value) { %s } else { %s } %s; })" (c_type st) s (gen ret scrutinee)
+          sprintf "({ %s %s = %s; %s %s; if (%s.value) { %s } else { %s } %s; })" (c_type st) s value
             (c_type rt) r s (branch "Some") (branch "None") r
         end
         else
         let ok_ty, err_ty = match st with T_result (v, er) -> (v, er) | _ -> assert false in
         let s = fresh () and r = fresh () in
+        let value, done_ = scrutinee_of ret scrutinee in
         let branch variant =
           let a = List.find (fun a -> a.pattern = P_variant ("Result", variant)) arms in
           let bind, owned =
@@ -6064,15 +6084,25 @@ let generate (prog : program) (c : checked) : string =
             | Some (b, _, _) ->
                 let field, t = if variant = "Ok" then ("value", ok_ty) else ("error", err_ty) in
                 let v = sprintf "%s.%s" s field in
-                if counted t then
-                  ( sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b (if fresh_value scrutinee then v else share t v) b,
-                    [ (b, t) ] )
+                if counted t then (sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b (share t v) b, [ (b, t) ])
                 else (sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b v b, [])
           in
-          bind ^ gen_arm ~owned ret r a.body
+          bind ^ done_ s ^ gen_arm ~owned ret r a.body
         in
         sprintf "({ %s %s = %s; %s %s; if (%s.ok) { %s } else { %s } %s; })" (c_type st) s
-          (gen ret scrutinee) (c_type rt) r s (branch "Ok") (branch "Error") r
+          value (c_type rt) r s (branch "Ok") (branch "Error") r
+  (* The value a match looks at: a variable, or a field of one, in place; any other value is
+     owned, and released once its arm has taken its own share out of it. *)
+  and scrutinee_of ret (x : expr) =
+    let rec place (x : expr) =
+      match x.desc with
+      | Var name -> Some ("v_" ^ name)
+      | Field (i, g) -> Option.map (fun b -> field_c b (ty_of i) g) (place i)
+      | _ -> None
+    in
+    match place x with
+    | Some p -> (p, fun _ -> "")
+    | None -> (gen ret x, fun s -> release (ty_of x) s)
   (* An anonymous function, ready to call: the code that prepares it, and how to call it
      on C expressions. It becomes a C function of its own, given the values it uses
      through a struct. With [heap], for a Test, a field or a parameter, those values go
@@ -6204,12 +6234,12 @@ let generate (prog : program) (c : checked) : string =
     match m with
     | "length" -> sprintf "({ %s%s.length; })" pre mv
     | "is_empty" -> sprintf "({ %s%s.length == 0; })" pre mv
-    (* A Maybe of a value points into the map: maps never change, so no copy is needed. *)
+    (* A Maybe of a value has a share of it, in a block of its own. *)
     | "get" ->
         let r = fresh () and j = fresh () in
         need (T_maybe v);
-        sprintf "({ %s%s %s = { 0 }; int64_t %s = %s; if (%s >= 0) %s.value = (%s *)%s.values + %s; %s; })" pre
-          (c_type (T_maybe v)) r j (find ()) j r vt mv j r
+        sprintf "({ %s%s %s = { 0 }; int64_t %s = %s; if (%s >= 0) %s.value = %s; %s; })" pre
+          (c_type (T_maybe v)) r j (find ()) j r (boxed v (sprintf "((%s *)%s.values)[%s]" vt mv j)) r
     | "has" -> sprintf "({ %s%s >= 0; })" pre (find ())
     | "with" ->
         sprintf "({ %svex_map_with(%s, &%s, &%s, sizeof(%s), sizeof(%s), %s, %s); })" pre mv (tmp "key") (tmp "value") kt vt
@@ -6253,23 +6283,23 @@ let generate (prog : program) (c : checked) : string =
     match m with
     | "length" -> sprintf "({ %s%s.length; })" pre l
     | "is_empty" -> sprintf "({ %s%s.length == 0; })" pre l
-    (* A Maybe of an item points into the list: lists never change, so no copy is needed. *)
+    (* A Maybe of an item has a share of it, in a block of its own. *)
     | "get" ->
         let r = fresh () and ix = tmp "index" in
-        sprintf "({ %s%s %s = { 0 }; if (%s >= 0 && %s < %s.length) %s.value = &%s; %s; })" pre (c_type rt) r ix ix l r
-          (at ix) r
+        sprintf "({ %s%s %s = { 0 }; if (%s >= 0 && %s < %s.length) %s.value = %s; %s; })" pre (c_type rt) r ix ix l r
+          (boxed item (at ix)) r
     | "first" ->
         let r = fresh () in
-        sprintf "({ %s%s %s = { 0 }; if (%s.length) %s.value = &%s; %s; })" pre (c_type rt) r l r (at "0") r
+        sprintf "({ %s%s %s = { 0 }; if (%s.length) %s.value = %s; %s; })" pre (c_type rt) r l r (boxed item (at "0")) r
     | "last" ->
         let r = fresh () in
-        sprintf "({ %s%s %s = { 0 }; if (%s.length) %s.value = &%s; %s; })" pre (c_type rt) r l r
-          (at (l ^ ".length - 1")) r
+        sprintf "({ %s%s %s = { 0 }; if (%s.length) %s.value = %s; %s; })" pre (c_type rt) r l r
+          (boxed item (at (l ^ ".length - 1"))) r
     | "find" ->
         let setup, call = gen_callback (value "with") in
         let r = fresh () in
         sprintf "({ %s%s%s %s = { 0 }; %s %s; })" pre setup (c_type rt) r
-          (loop (sprintf "if (%s) { %s.value = &%s; break; }" (call [ at i ]) r (at i)))
+          (loop (sprintf "if (%s) { %s.value = %s; break; }" (call [ at i ]) r (boxed item (at i))))
           r
     | "append" ->
         let a = fresh () in
