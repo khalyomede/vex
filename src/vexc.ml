@@ -8378,7 +8378,7 @@ let main () =
         let oc = open_out_bin c_file in
         output_string oc c_code;
         close_out oc;
-        exit (Sys.command (sprintf "cc -std=gnu11 -O2 -o %s %s -lm" (Filename.quote base) (Filename.quote c_file)))
+        exit (Sys.command (sprintf "cc -std=gnu11 -O2 %s-o %s %s -lm" (match Sys.getenv_opt "VEX_CFLAGS" with Some f when f <> "" -> f ^ " " | _ -> "") (Filename.quote base) (Filename.quote c_file)))
       with
       | Compile_error (pos, msg) ->
           eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then file else pos.file) pos.line pos.col msg;

@@ -5,6 +5,8 @@
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh maybe list  tests whose name has "maybe" or "list"
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh --update    rewrites the .expected files
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh --leaks     lists the values each program leaves alive
+#   docker compose run --rm --entrypoint sh ocaml tests/run.sh --asan      compiles with AddressSanitizer: any use of
+#                                                                         freed memory fails the test
 #
 # Each test has a .expected file next to it: the compiler's message when the program must
 # not compile, or what the program prints followed by its exit code. A program that runs
@@ -32,6 +34,11 @@ for arg in "$@"; do
   case "$arg" in
     --update) update=1 ;;
     --leaks) leaks=1 ;;
+    --asan)
+      export VEX_CFLAGS="-fsanitize=address -fno-omit-frame-pointer -g"
+      # Leaks are counted by the programs themselves.
+      export ASAN_OPTIONS=detect_leaks=0
+      ;;
     *) filters="$filters $arg" ;;
   esac
 done
