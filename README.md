@@ -5827,6 +5827,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Files, network and console input**
     - [x] **Files and folders**: `Path`, `File` and `Directory`, to read, write, copy, move and delete whole files, and to list, make and delete folders, with one union of errors per function. In the playground, they are kept in memory. See [File](#file).
     - [x] **Line by line**: reading a file in constant memory, with `File(...).lines()` and a `LineReader`, and adding lines with `File(...).writer()` and a `FileWriter`, closed after its last use. See [LineReader](#linereader).
+    - [ ] **`aggregate_lines`**: `File(...).aggregate_lines(start =, with =)` goes through every line of a file in constant memory, like `aggregate` on a list, for counting or summing without writing the loop by hand. It is built on [LineReader](#linereader).
     - [ ] writing `Bytes` to a file, with HTTP;
     - [ ] network;
     - [ ] console input.
