@@ -4916,7 +4916,8 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **`--usage`**: after a program ends, how long it ran, in microseconds, and the most memory it held at once. Only with `vexc --run` for now: `vexc --run --usage main.vex`.
   - [x] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it. See [Editor support](#editor-support).
     - each file is checked as it is in the editor, saved or not, and a file of a project through the programs that import it, so a change in one file shows the errors it causes in the others;
-    - the VS Code extension speaks the protocol itself, so it has no npm dependencies, and formats each file when it is saved.
+    - the VS Code extension speaks the protocol itself, so it has no npm dependencies, and formats each file when it is saved;
+    - the `vex.command` setting starts the server with any command, like `/usr/local/bin/vexc`, or Docker Compose, so the compiler need not be installed.
 - **0.4**
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
@@ -4933,7 +4934,10 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
 - **2.0**
   - [ ] **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with built-ins suited to the browser, like the page and network requests.
 - **?** (to discuss, no version yet)
-  - [ ] **Knowing when `vexc` is outdated**: `vexc --version` says which version it is, and `vexc --outdated` compares it with the latest tag of the Vex repository on GitHub, then says when a newer version is out. Only when asked, never on its own: a compiler that calls the network on every build is slower, fails offline, and tells GitHub when it runs. To discuss: whether the `vex` command checks on its own, at most once a day, with a setting to turn it off.
+  - [ ] **Knowing when `vexc` is outdated**: `vexc --version` says which version it is, and compares it with the latest tag of the Vex repository on GitHub:
+    - `vexc --outdated` says when a newer version is out;
+    - `vexc --run` says it too, before running the program (and `vex run`, once the `vex` command replaces it);
+    - nothing else checks: compiling, formatting and the language server never call the network, so they stay fast, work offline, and do not tell GitHub when they run.
   - [ ] **Repeating indefinitely**: Vex has no loop keyword, and lists are handled with `map`, `filter` and `aggregate`. Some programs must run until they are stopped, like a server waiting for requests, or a program that checks something every minute. How to write that safely is still to design.
   - [ ] **Packages**: using code from other projects, without a central registry to host. Ideas to discuss:
     - a package comes from GitHub, or from any address that gives a folder;
