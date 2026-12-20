@@ -8,7 +8,15 @@
 
 ## Try it
 
-Errors and formatting come from the compiler, `vexc`: [install it](../../README.md#installation) first. The extension starts `vexc --lsp`, so `vexc` must be on your `PATH`, or set `vex.path` in your settings to where it is, like `/usr/local/bin/vexc`.
+Errors and formatting come from the compiler, `vexc`: [install it](../../README.md#installation) first, or use Docker. The extension runs the command in the `vex.command` setting with `--lsp` after it: `vexc` by default, so `vexc` must be on your `PATH`. Otherwise, set `vex.command` to where it is, like `/usr/local/bin/vexc`.
+
+To run the compiler with Docker Compose, without installing it, set `vex.command` to this, with the path of your copy of the Vex repository:
+
+```text
+docker compose -f /path/to/vex/docker-compose.yml run --rm -T -v "${workspaceFolder}:${workspaceFolder}" ocaml
+```
+
+The shell runs the command in the workspace's folder, and `${workspaceFolder}` stands for that folder. The `-v` part shares it with the container at the same path, so the compiler finds the files your program imports, and `-T` keeps the container's output clean for the extension. Build the image first, and again after pulling a newer Vex: `docker compose build --no-cache ocaml`.
 
 Then copy this folder into your VS Code extensions folder, and restart VS Code:
 

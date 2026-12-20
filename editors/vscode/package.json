@@ -47,10 +47,10 @@
     "configuration": {
       "title": "Vex",
       "properties": {
-        "vex.path": {
+        "vex.command": {
           "type": "string",
           "default": "vexc",
-          "markdownDescription": "The `vexc` command, which the extension starts with `--lsp` for errors as you type and formatting. Set it when `vexc` is not on your `PATH`, like `/usr/local/bin/vexc`."
+          "markdownDescription": "The command that runs the Vex compiler, which the extension starts with `--lsp` after it, for errors as you type and formatting. The shell runs it in the workspace's first folder, and `${workspaceFolder}` stands for that folder.\n\n- `vexc` when it is on your `PATH`, or where it is, like `/usr/local/bin/vexc`.\n- With Docker Compose, from the Vex repository: `docker compose -f /path/to/vex/docker-compose.yml run --rm -T -v \"${workspaceFolder}:${workspaceFolder}\" ocaml`."
         }
       }
     },

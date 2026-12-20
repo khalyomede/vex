@@ -90,24 +90,40 @@ function changeSoon(document) {
   timers.set(document.uri.toString(), setTimeout(() => change(document), 200));
 }
 
+// The command from the "vex.command" setting, run by the shell in the first folder of the
+// workspace, with --lsp after it: "vexc", "/usr/local/bin/vexc", or a Docker command.
+// ${workspaceFolder} in it is that folder.
 function start(context) {
-  const command = vscode.workspace.getConfiguration("vex").get("path") || "vexc";
+  const folder = (vscode.workspace.workspaceFolders || [])[0];
+  const cwd = folder ? folder.uri.fsPath : undefined;
+  const command = (vscode.workspace.getConfiguration("vex").get("command") || "vexc")
+    .split("${workspaceFolder}")
+    .join(cwd || process.cwd());
+  let started = false;
+  let said = "";
   stopping = false;
-  server = spawn(command, ["--lsp"]);
+  received = Buffer.alloc(0);
+  server = spawn(`${command} --lsp`, { shell: true, cwd });
   server.stdout.on("data", receive);
-  server.stderr.on("data", () => {});
-  server.on("error", () => {
-    server = null;
-    vscode.window.showErrorMessage(
-      `Vex could not start "${command} --lsp". Install vexc, or set "vex.path" to where it is.`,
-    );
+  server.stderr.on("data", (chunk) => {
+    said = (said + chunk.toString("utf8")).slice(-2000);
   });
   server.on("exit", () => {
     const wasRunning = server !== null;
     server = null;
-    if (wasRunning && !stopping) vscode.window.showErrorMessage("The Vex language server stopped.");
+    pending.forEach((resolve) => resolve(null));
+    pending.clear();
+    if (!wasRunning || stopping) return;
+    const last = said.trim().split("\n").pop();
+    vscode.window.showErrorMessage(
+      started
+        ? "The Vex language server stopped."
+        : `Vex could not start "${command} --lsp"${last ? `: ${last}` : ""}. Install vexc, or set "vex.command" to the command that runs it.`,
+    );
   });
-  request("initialize", { processId: process.pid, rootUri: null, capabilities: {} }).then(() => {
+  request("initialize", { processId: process.pid, rootUri: null, capabilities: {} }).then((answer) => {
+    if (!answer) return;
+    started = true;
     notify("initialized", {});
     vscode.workspace.textDocuments.forEach(open);
   });
@@ -146,7 +162,7 @@ function activate(context) {
       },
     }),
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("vex.path")) stop().then(() => start(context));
+      if (event.affectsConfiguration("vex.command")) stop().then(() => start(context));
     }),
   );
   start(context);

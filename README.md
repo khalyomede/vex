@@ -245,7 +245,7 @@ Vex has an extension for Visual Studio Code, in [editors/vscode](editors/vscode)
 cp -r editors/vscode ~/.vscode/extensions/vex
 ```
 
-When `vexc` is not on your `PATH`, set `vex.path` in VS Code's settings to where it is.
+When `vexc` is not on your `PATH`, set `vex.command` in VS Code's settings to where it is. It can also be a whole command, like a Docker Compose one, so you need not install the compiler: see [the extension's README](editors/vscode/README.md#try-it).
 
 Other editors can use the same errors and formatting: `vexc --lsp` is a language server, speaking the Language Server Protocol over its input and output. Setups for Neovim, Zed and Helix are planned.
 
@@ -4933,6 +4933,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
 - **2.0**
   - [ ] **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with built-ins suited to the browser, like the page and network requests.
 - **?** (to discuss, no version yet)
+  - [ ] **Knowing when `vexc` is outdated**: `vexc --version` says which version it is, and `vexc --outdated` compares it with the latest tag of the Vex repository on GitHub, then says when a newer version is out. Only when asked, never on its own: a compiler that calls the network on every build is slower, fails offline, and tells GitHub when it runs. To discuss: whether the `vex` command checks on its own, at most once a day, with a setting to turn it off.
   - [ ] **Repeating indefinitely**: Vex has no loop keyword, and lists are handled with `map`, `filter` and `aggregate`. Some programs must run until they are stopped, like a server waiting for requests, or a program that checks something every minute. How to write that safely is still to design.
   - [ ] **Packages**: using code from other projects, without a central registry to host. Ideas to discuss:
     - a package comes from GitHub, or from any address that gives a folder;
