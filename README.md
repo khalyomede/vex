@@ -6162,7 +6162,28 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - [x] **Line by line**: reading a file in constant memory, with `File(...).lines()` and a `LineReader`, and adding lines with `File(...).writer()` and a `FileWriter`, closed after its last use. See [LineReader](#linereader).
     - [ ] **`aggregate_lines`**: `File(...).aggregate_lines(start =, with =)` goes through every line of a file in constant memory, like `aggregate` on a list, for counting or summing without writing the loop by hand. It is built on [LineReader](#linereader).
     - [ ] writing `Bytes` to a file, with HTTP;
-    - [ ] network;
+    - [ ] **Network**: an HTTP server and WebSockets, enough to write a live chat in Vex, built in this order:
+      - [ ] **Many tasks at once, on one thread**: while one task waits, like a connection waiting for its next message, the others go on. One thread and an event loop (epoll, kqueue), so reference counts stay plain numbers, with no locks.
+        - in the C code, an async function becomes a state machine: the values alive across an `await` are kept in a small block on the heap, about a kilobyte for a connection, instead of a stack per task; every `await` is first made the whole value of its statement, like `try` is today, so each such statement is one point where the function resumes;
+        - functions that are not async never wait, so they run on the program's one stack, as deep as today;
+        - `vexc --run` pauses a task with OCaml 5's effects, so building `vexc` needs OCaml 5: the Docker image moves to Debian 13, and the installation steps say which systems have it (Ubuntu 24.04 has only 4.14);
+        - in the playground, tasks and timers work for real, and the page stays responsive while a program waits; the network does not exist there yet, and its built-ins say so.
+      - [ ] **`spawn`**: `variable page: Task<Result<Page, FetchError>> = spawn site.fetch(url = ...)` starts an async call and goes on; `await page` gives its result. No error of a task can vanish:
+        - a `Task` lives only in the variables and lists of the function that spawned it, and must be awaited there, one by one or with `await tasks.all()`, which gives a list of the results; it cannot be returned, put in a field or passed on;
+        - no `try` may run between a `spawn` and its `await`, since leaving early would drop the task's result: the error is matched by hand there instead.
+      - [ ] **`Duration` and `Clock.sleep`**: `Duration.seconds(value = 10)` and `Duration.milliseconds(value = 500)`, brought forward from the dates and times of 0.4, and `await Clock.sleep(duration = ...)` to wait. A built-in that can wait long takes its own limit, like `channel.receive(within = ...)`, with a `TimeoutError` in its union, so each timeout shows in the call and in the errors to match.
+      - [ ] **Stopping with Ctrl-C**: a program that runs until it is stopped is written with `return again await`, with no new keyword. Ctrl-C (SIGINT) or SIGTERM cancels every task at its next `await`, the top level included; each frees its values on the way out, so a stopped program frees everything too, and it ends with 130 or 143, like shells expect. A second Ctrl-C ends it at once.
+      - [ ] **Channels**: a `Channel<T>` carries values from task to task, with `send` and `receive`. State shared between connections, like the people in a chat room, is owned by one task, as the parameters of its loop: `return again await room.listen(members = next)`. Values still never change, and no state is ever touched by two tasks. A question that needs an answer sends a channel to reply on.
+      - [ ] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy.
+        - `HttpServer(port = 8080, max_body_size = ..., header_timeout = ..., stop_timeout = ...)` holds the server's settings, all written until default values exist in 0.4; `server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse { ... })` runs it, and gives a `ServeError` (`PortInUseError`, `PortPermissionError`, `AddressError`) only when it cannot start;
+        - the server runs a task per connection itself; the handler gives an `HttpResponse`, never a `Result`, so it answers each of its errors, like with a 500;
+        - `HttpRequest` has `method()` (an `HttpMethod`), `path()`, `query()`, `headers()` (names in lowercase), `body()` (`Bytes`), `text()` and `json<Book>()`; `HttpResponse.text(status =, text =)`, `json(status =, value =)` and `bytes(status =, bytes =, content_type =)`, with `HttpStatus.Ok` and the other codes, and `with_header(name =, value =)`;
+        - the server answers 400 to a request it cannot read, 413 to a body over `max_body_size` and 408 when the headers take longer than `header_timeout`, before the handler; a client hanging up only ends its connection;
+        - `until` says what stops it: `Stop.on_signal()` for Ctrl-C and SIGTERM, after which it stops accepting and lets open requests finish for up to `stop_timeout`; or a `Stop()` that a test gives, then ends with `await stop.now()`;
+        - a plain HTTP client comes with it, so a test starts a server with `spawn`, sends it requests, stops it, and checks that everything was freed.
+      - [ ] **WebSockets**: `HttpResponse.websocket(handler = async function (socket: WebSocket): Nothing { ... })` takes over the connection, with `socket.receive(within = ...)` and `socket.send(text = ...)`.
+      - [ ] **A live chat**, in [examples](examples): a room task holding the members, a WebSocket per person, messages sent to everyone in the room.
+      - [ ] **An HTTP client with TLS** (OpenSSL), for HTTPS addresses.
     - [x] **Console input**: reading what the user types, or what is piped in, a line at a time, with `Input.line()`, or with `Input.lines()` and an `InputReader`, in constant memory. In the playground, each line is typed in the browser's dialog. See [Input](#input).
   - [x] **JSON**: reading a text into your own types with `text.parse_json<Book>()`, and writing a value with `book.to_json()`, the compiler writing both for each type, with errors saying where, like `$.authors[2].born`. See [JSON](#json).
     - [ ] `response.json<Book>()`, with HTTP, reading the body the same way;
@@ -6190,7 +6211,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Imports first**: an import after the first line of code does not compile, and the formatter moves it up with the others.
   - [ ] **Finding files**: `Directory(path = Path(value = "...")).find_files(pattern = ...)`, with a pattern written like a query for full type safety, like `RegularExpression.start_with(...).and(...)`, instead of a text the compiler cannot check.
   - [ ] **The type of a file**: `File(path = Path(value = "...")).type()` gives a `Mime`, like `application/json`, also knowing that `application/scim+json` is JSON. To discuss: finding it from the file's first bytes, from its extension, or both.
-  - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
+  - [ ] **Dates and times**: `Date`, `Time` and `Instant`, with the current time given by the `Clock` built-in, which tests can fake. `Duration` and `Clock.sleep` come in 0.3, with the network.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
   - [ ] **Unused variables**: a variable that is never read does not compile, like an import never used, and the editor grays it out, like it does for imports.
   - [ ] **Line breaks in texts**: a text has no `\n`, so a line break is written only with a multi-line text. To discuss: a function adding one, like `text.with_line_break()`, or escapes in texts, like `\n` and `\t`.
@@ -6208,7 +6229,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - the compiler finds what a program does, from the built-ins it uses;
     - a program says what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`;
     - both are checked against each other while compiling, and while running for paths and addresses the program builds.
-  - [ ] **Parallelism**, safe since values never change.
+  - [ ] **Parallelism**, safe since values never change: tasks spread over the CPU's cores, where 0.3 runs them all on one thread.
 - **2.0**
   - [ ] **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with built-ins suited to the browser, like the page and network requests.
 - **?** (to discuss, no version yet)
@@ -6216,7 +6237,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - `vexc --outdated` says when a newer version is out;
     - `vexc --run` says it too, before running the program (and `vex run`, once the `vex` command replaces it);
     - nothing else checks: compiling, formatting and the language server never call the network, so they stay fast, work offline, and do not tell GitHub when they run.
-  - [ ] **Repeating indefinitely**: Vex has no loop keyword, and lists are handled with `map`, `filter` and `aggregate`. Some programs must run until they are stopped, like a server waiting for requests, or a program that checks something every minute. How to write that safely is still to design.
   - [ ] **Packages**: using code from other projects, without a central registry to host. Ideas to discuss:
     - a package comes from GitHub, or from any address that gives a folder;
     - versions follow [semantic versioning](https://semver.org), always;
