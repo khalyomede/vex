@@ -4907,7 +4907,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - the imports of every file, then the declarations of types, unions and contracts, are checked first: their errors are listed together, and the rest is checked once they are fixed;
     - `vexc --run` and the playground list them all too, and the playground marks each line.
   - [ ] **Every syntax error at once**: a file that does not read as Vex still stops at its first syntax error.
-  - [ ] **`--usage`**: after a program ends, how long it ran, in microseconds, and the most memory it held at once.
+  - [ ] **`--usage`**: after a program ends, how long it ran, in microseconds, and the most memory it held at once. Only with `vexc --run` for now: `vexc --run --usage main.vex`.
   - [ ] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it.
 - **0.4**
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
