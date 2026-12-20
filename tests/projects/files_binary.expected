@@ -1,0 +1,8 @@
+image as text: not a UTF-8 text
+image as bytes: ff0041
+notes as text: première ligne
+seconde ligne
+notes as bytes: 7072656d69c3a87265206c69676e650a7365636f6e6465206c69676e65
+files: data/image.bin, data/notes.txt
+empty folder made: 
+exit 0

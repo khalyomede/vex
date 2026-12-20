@@ -1,0 +1,53 @@
+folder exists before: false
+create the folder: ok
+create it again: A folder already exists at this path.
+folder exists after: true
+create notes: ok
+create notes again: A file already exists at this path.
+notes exists: true
+append: ok
+content: [hello, world]
+overwrite: ok
+content: [bonjour, ça va ?]
+size: 17 bytes, shown as 17 bytes
+overwrite a missing file: The file does not exist.
+append to a missing file: The file does not exist.
+read a missing file: The file does not exist.
+size of a missing file: The file does not exist.
+missing exists: false
+copy: ok
+copy again: A file already exists at this path.
+copy a missing file: The file does not exist.
+content of the copy: [bonjour, ça va ?]
+move: ok
+copy exists: false
+moved exists: true
+move onto a file: A file already exists at this path.
+move a missing file: The file does not exist.
+content of the moved file: [bonjour, ça va ?]
+folders without parents: The folder that should hold it does not exist.
+folders with parents: ok
+folders with parents again: A folder already exists at this path.
+a folder in a missing one: The folder that should hold it does not exist.
+deep file: ok
+file in a missing folder: The folder that should hold it does not exist.
+files: [work/moved.txt, work/notes.txt]
+files, recursive: [work/a/b/deep.txt, work/moved.txt, work/notes.txt]
+files of a missing folder: [The folder does not exist.]
+files of a file: [The path names a file, not a folder.]
+content of a folder: The path names a folder, not a file.
+a folder as a file exists: false
+a file as a folder exists: false
+delete a folder that is not empty: The folder is not empty.
+delete a file as a folder: The path names a file, not a folder.
+delete a folder as a file: The path names a folder, not a file.
+delete notes: ok
+delete notes again: The file does not exist.
+delete moved: ok
+delete deep: ok
+delete b: ok
+delete a: ok
+delete the folder: ok
+delete it again: The folder does not exist.
+folder exists at the end: false
+exit 0

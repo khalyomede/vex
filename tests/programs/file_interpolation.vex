@@ -1,0 +1,10 @@
+platform console
+
+from vex import File
+from vex import Path
+from vex import String
+
+variable file: File = File(path = Path(value = "notes.txt"))
+variable text: String = "file: ${file}"
+
+return 0

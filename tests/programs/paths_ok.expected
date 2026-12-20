@@ -1,0 +1,23 @@
+written: src/.gitignore, root: /, absolute: /etc/hosts
+file: src/.gitignore, folder: /etc/hosts
+same: true, different: false, text: src/.gitignore
+tests/a.txt: tests/a.txt
+/: /
+./a/../b: ./a/../b
+empty: invalid
+a//b: invalid
+a/: invalid
+//: invalid
+list: tests/examples/booleans.expected
+one part: notes.txt
+no part: invalid
+empty part: invalid
+part with /: invalid
+from_parts: a/b
+from_parts, none: invalid
+join: src/.gitignore/more
+join to the root: /etc
+join empty: invalid
+join with /: invalid
+join ..: src/.gitignore/..
+exit 0

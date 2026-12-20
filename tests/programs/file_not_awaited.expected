@@ -1,0 +1,9 @@
+file_not_awaited.vex:10:54
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+
+file_not_awaited.vex:11:25
+Expected String, but this is Result<String, FileContentError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+
+2 errors.
+(does not compile)

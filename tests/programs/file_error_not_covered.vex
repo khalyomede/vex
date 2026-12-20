@@ -1,0 +1,21 @@
+platform console
+
+from vex import File
+from vex import FileContentError
+from vex import FileNotFoundError
+from vex import NotAFileError
+from vex import Path
+from vex import Result
+from vex import String
+
+variable file: File = File(path = Path(value = "notes.txt"))
+
+variable text: String = match await file.content() {
+    Result.Ok(content: String) -> content
+    Result.Error(error: FileContentError) -> match error {
+        FileNotFoundError -> "missing"
+        NotAFileError -> "a folder"
+    }
+}
+
+return 0

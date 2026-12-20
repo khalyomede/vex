@@ -1,0 +1,14 @@
+platform console
+
+from vex import Directory
+from vex import File
+from vex import Integer
+from vex import Path
+
+variable file: File = File(path = "notes.txt")
+variable folder: Directory = Directory(path = 12)
+variable named: File = File(name = Path(value = "notes.txt"))
+variable size: Integer = File.size()
+variable joined: Path = Path.join(part = "a")
+
+return 0

@@ -60,6 +60,14 @@
    Bytes, raw data: Bytes(value = [104, 105]) (numbers written in the code, from 0 to 255),
    text.to_bytes() (UTF-8) or Bytes.from_integers (a Result), with length, is_empty, get,
    append, equals, to_integers, to_hex and to_string (UTF-8, a Result). Not in "${...}".
+   Path, File and Directory: Path(value = "src/main.vex") (checked while compiling), or
+   text.to_path(), parts.to_path() and Path.from_parts (a Result, InvalidPathError), with
+   join, equals and to_string. File(path =) and Directory(path =) take a Path and never
+   fail; their functions are async and give one union of errors each, like
+   FileContentError: content, bytes, create, overwrite, append, exists, copy, move (never
+   onto a file that exists), size (a FileSize, with byte_count and to_text) and delete;
+   files(recursive =), exists, create(parents =) and delete (only an empty folder). In
+   the playground, js_of_ocaml keeps them in memory.
    Random, from the system's secure source: integer and decimal (with scale =; a Result,
    EmptyRangeError for a range with no value), boolean, bytes (a Result,
    NegativeLengthError for a length below 0), pick (Maybe) and shuffle.
@@ -72,7 +80,8 @@
    AssertionError, ConversionError, DuplicateValueError, DuplicateKeyError, EmptyRangeError,
    NegativeLengthError,
    RandomDecimalError (EmptyRangeError or OverflowError), and OutputError: a built-in
-   union of DiskFullError, BrokenPipeError and the other output errors.
+   union of DiskFullError, BrokenPipeError and the other output errors. The errors of
+   files and folders (file_errors), like FileNotFoundError, and their unions (file_unions).
    Projects: the program (platform console, module app) imports its other files with
    "from app import Name"; each of them starts with "module app" and declares one thing,
    named like the file. A folder is a part of the module: geography/Longitude.vex says
@@ -192,6 +201,10 @@ and ty =
   | T_decimal  (* an exact number: 64-bit digits and a scale, Decimal(value = 2.50) *)
   | T_symbol  (* one character as people see it, held as its UTF-8 text: Symbol(value = "🇫🇷") *)
   | T_bytes  (* raw data, each byte from 0 to 255: Bytes(value = [104, 105]) *)
+  | T_path  (* where a file or folder is, held as its text: Path(value = "src/main.vex") *)
+  | T_file  (* a file, named by its path, held as the path's text: File(path = ...) *)
+  | T_directory  (* a folder, named by its path, held as the path's text: Directory(path = ...) *)
+  | T_file_size  (* a number of bytes, from File.size() *)
   | T_string
   | T_boolean
   | T_nothing
@@ -1340,6 +1353,10 @@ let rec show_ty = function
   | T_decimal -> "Decimal"
   | T_symbol -> "Symbol"
   | T_bytes -> "Bytes"
+  | T_path -> "Path"
+  | T_file -> "File"
+  | T_directory -> "Directory"
+  | T_file_size -> "FileSize"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -1390,10 +1407,29 @@ let output_errors =
     ("UnknownOutputError", []);
   ]
 
+(* The errors of files and folders, with their messages. A full disk is DiskFullError,
+   shared with the output. *)
+let file_errors =
+  [
+    ("FileNotFoundError", "The file does not exist.");
+    ("DirectoryNotFoundError", "The folder does not exist.");
+    ("FileAlreadyExistsError", "A file already exists at this path.");
+    ("DirectoryAlreadyExistsError", "A folder already exists at this path.");
+    ("NotAFileError", "The path names a folder, not a file.");
+    ("NotADirectoryError", "The path names a file, not a folder.");
+    ("ParentDirectoryNotFoundError", "The folder that should hold it does not exist.");
+    ("DirectoryNotEmptyError", "The folder is not empty.");
+    ("AccessDeniedError", "Access was denied: the program is not allowed to do this, or the disk is read-only.");
+    ("NotUtf8TextError", "The file is not a UTF-8 text.");
+    ("InvalidPathError", "The path is not valid: it is empty, one of its parts is empty (like in \"a//b\", or a \"/\" at its end), or a part holds a \"/\".");
+    ("UnknownFileSystemError", "The file system failed.");
+  ]
+
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
   :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: List.map fst output_errors
+  @ List.map fst file_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
 let builtin_messages =
@@ -1423,18 +1459,72 @@ let builtin_messages =
     ("SystemBuffersFullError", "The system has no buffer space left.");
     ("UnknownOutputError", "Writing to the output failed.");
   ]
+  @ file_errors
+
+(* The errors each function of files and folders can give, one union per function. *)
+let file_unions =
+  let read = [ "FileNotFoundError"; "NotAFileError"; "AccessDeniedError"; "UnknownFileSystemError" ] in
+  [
+    ("FileReadError", read);
+    ("FileContentError", [ "FileNotFoundError"; "NotAFileError"; "NotUtf8TextError"; "AccessDeniedError"; "UnknownFileSystemError" ]);
+    ("FileCreateError", [ "FileAlreadyExistsError"; "NotAFileError"; "ParentDirectoryNotFoundError"; "AccessDeniedError"; "DiskFullError"; "UnknownFileSystemError" ]);
+    ("FileWriteError", [ "FileNotFoundError"; "NotAFileError"; "AccessDeniedError"; "DiskFullError"; "UnknownFileSystemError" ]);
+    ( "FileCopyError",
+      [ "FileNotFoundError"; "NotAFileError"; "FileAlreadyExistsError"; "ParentDirectoryNotFoundError"; "AccessDeniedError"; "DiskFullError"; "UnknownFileSystemError" ] );
+    ( "FileMoveError",
+      [ "FileNotFoundError"; "NotAFileError"; "FileAlreadyExistsError"; "ParentDirectoryNotFoundError"; "AccessDeniedError"; "DiskFullError"; "UnknownFileSystemError" ] );
+    ("FileDeleteError", read);
+    ("DirectoryReadError", [ "DirectoryNotFoundError"; "NotADirectoryError"; "AccessDeniedError"; "UnknownFileSystemError" ]);
+    ( "DirectoryCreateError",
+      [ "DirectoryAlreadyExistsError"; "NotADirectoryError"; "ParentDirectoryNotFoundError"; "AccessDeniedError"; "DiskFullError"; "UnknownFileSystemError" ] );
+    ("DirectoryDeleteError", [ "DirectoryNotFoundError"; "NotADirectoryError"; "DirectoryNotEmptyError"; "AccessDeniedError"; "UnknownFileSystemError" ]);
+  ]
+
+(* A path is not empty, and none of its parts is: no "//", and no "/" at its end, but
+   "/" alone is the root. A text in Vex never holds the byte 0. *)
+let path_valid p =
+  let n = String.length p in
+  n > 0
+  && (p = "/" || p.[n - 1] <> '/')
+  && not (List.exists (fun i -> p.[i] = '/' && p.[i + 1] = '/') (List.init (max 0 (n - 1)) Fun.id))
+
+(* A part added to a path: not empty, and without "/". *)
+let path_part_valid p = p <> "" && not (String.contains p '/')
+
+(* A path from parts, or None when one is not valid. *)
+let path_of_parts parts = if parts <> [] && List.for_all path_part_valid parts then Some (String.concat "/" parts) else None
+
+let path_join base part = if not (path_part_valid part) then None else Some (if base = "/" then "/" ^ part else base ^ "/" ^ part)
+
+(* The size of a file as people read it, by powers of 1000 like macOS: "512 bytes",
+   "1.5 KB". Rounded to one digit after the dot, half up; "1 MB" rather than "1000 KB". *)
+let file_size_text (n : int64) =
+  if n < 1000L then if n = 1L then "1 byte" else sprintf "%Ld bytes" n
+  else
+    let rec pick unit names =
+      match names with
+      | [] -> assert false
+      | name :: rest ->
+          let d = Int64.div unit 10L in
+          let tenths = Int64.add (Int64.div n d) (if Int64.rem n d >= Int64.div (Int64.add d 1L) 2L then 1L else 0L) in
+          if tenths >= 10000L && rest <> [] then pick (Int64.mul unit 1000L) rest
+          else if Int64.rem tenths 10L = 0L then sprintf "%Ld %s" (Int64.div tenths 10L) name
+          else sprintf "%Ld.%Ld %s" (Int64.div tenths 10L) (Int64.rem tenths 10L) name
+    in
+    pick 1000L [ "KB"; "MB"; "GB"; "TB"; "PB"; "EB" ]
 
 (* Built-in unions, available everywhere like the built-in errors. *)
 let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
     ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]) ]
+  @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Random"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Random"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1655,6 +1745,42 @@ let methods =
     (* Read as UTF-8: a ConversionError when they are not, or when one byte is 0, which no
        text holds. Since it can fail, Bytes never go inside "${...}". *)
     (T_bytes, "to_string", [], T_result (T_string, T_error "ConversionError"));
+    (* A path built while the program runs: an InvalidPathError when it is empty, or a part
+       is empty. Whether a file or folder is there is seen only when it is used. *)
+    (T_string, "to_path", [], T_result (T_path, T_error "InvalidPathError"));
+    (* One more part, which holds no "/". *)
+    (T_path, "join", [ ("part", T_string) ], T_result (T_path, T_error "InvalidPathError"));
+    (T_path, "equals", [ ("value", T_path) ], T_boolean);
+    (T_path, "to_string", [], T_string);
+    (* Files: each function reads or changes the disk, so it is awaited. *)
+    (T_file, "path", [], T_path);
+    (T_file, "content", [], T_async (T_result (T_string, T_union "FileContentError")));
+    (T_file, "bytes", [], T_async (T_result (T_bytes, T_union "FileReadError")));
+    (* Writing: create makes a new file, overwrite replaces the text of one that exists,
+       append adds to its end. None of them does what another does. *)
+    (T_file, "create", [ ("content", T_string) ], T_async (T_result (T_nothing, T_union "FileCreateError")));
+    (T_file, "overwrite", [ ("content", T_string) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
+    (T_file, "append", [ ("content", T_string) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
+    (* Whether a file is there now: a folder is not a file. *)
+    (T_file, "exists", [], T_async T_boolean);
+    (* Never onto a file that exists: a FileAlreadyExistsError instead. *)
+    (T_file, "copy", [ ("to", T_file) ], T_async (T_result (T_nothing, T_union "FileCopyError")));
+    (T_file, "move", [ ("to", T_file) ], T_async (T_result (T_nothing, T_union "FileMoveError")));
+    (T_file, "size", [], T_async (T_result (T_file_size, T_union "FileReadError")));
+    (T_file, "delete", [], T_async (T_result (T_nothing, T_union "FileDeleteError")));
+    (T_directory, "path", [], T_path);
+    (* The files it holds, not its folders, sorted by path; with recursive, those of the
+       folders inside it too. *)
+    (T_directory, "files", [ ("recursive", T_boolean) ], T_async (T_result (T_list T_file, T_union "DirectoryReadError")));
+    (T_directory, "exists", [], T_async T_boolean);
+    (* With parents, the missing folders that hold it are made first. *)
+    (T_directory, "create", [ ("parents", T_boolean) ], T_async (T_result (T_nothing, T_union "DirectoryCreateError")));
+    (* Only an empty folder. *)
+    (T_directory, "delete", [], T_async (T_result (T_nothing, T_union "DirectoryDeleteError")));
+    (* The exact number of bytes, and the size as people read it, by powers of 1000:
+       "1.5 KB". *)
+    (T_file_size, "byte_count", [], T_integer);
+    (T_file_size, "to_text", [], T_string);
   ]
 
 (* How Decimal.divide and round round, from the most common for money. *)
@@ -2048,6 +2174,10 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   | "Decimal" -> arity 0; T_decimal
   | "Symbol" -> arity 0; T_symbol
   | "Bytes" -> arity 0; T_bytes
+  | "Path" -> arity 0; T_path
+  | "File" -> arity 0; T_file
+  | "Directory" -> arity 0; T_directory
+  | "FileSize" -> arity 0; T_file_size
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -2770,7 +2900,11 @@ and infer_desc ctx env e : ty =
               it.ipath <- List.rev !path;
               let shown = String.concat "." (it.var :: it.fields) in
               match t with
-              | T_integer | T_string | T_float | T_decimal | T_symbol | T_boolean -> it.ity <- Some t
+              | T_integer | T_string | T_float | T_decimal | T_symbol | T_boolean | T_path -> it.ity <- Some t
+              | T_file | T_directory ->
+                  fail it.ipos
+                    (sprintf "\"%s\" is a %s, which cannot go inside \"${...}\" itself. Its path can: put it in a variable first,\n\
+                              variable path: Path = %s.path(), then write ${path}." shown (show_ty t) shown)
               | T_contract c -> (
                   match List.assoc_opt "to_string" (Hashtbl.find ctx.unions.sigs_of c) with
                   | Some (false, [], T_string) -> it.ity <- Some t
@@ -2896,6 +3030,36 @@ and infer_desc ctx env e : ty =
                 | T_string -> sprintf "To get the UTF-8 bytes of a text, write: %s.to_bytes()" shown
                 | T_bytes -> sprintf "%s is already Bytes: use it directly." shown
                 | t -> sprintf "This is %s." (with_article (show_ty t)))))
+  (* A path written in the code, checked now, so it cannot fail: Path(value = "src/main.vex"). *)
+  | Call ("Path", args) -> (
+      let v = (named_args e.pos "Path" [ "value" ] args) "value" in
+      match v.desc with
+      | Text ([] | [ Lit _ ]) ->
+          let text = match v.desc with Text [ Lit t ] -> t | _ -> "" in
+          if not (path_valid text) then
+            fail v.pos
+              (sprintf "\"%s\" is not a valid path: a path is not empty, and none of its parts is empty, so it has no \"//\" and does not end with \"/\"." text);
+          T_path
+      | _ ->
+          let shown = match v.desc with Var x -> x | _ -> "value" in
+          fail v.pos
+            (sprintf "Path(value = ...) takes a text written in the code, like Path(value = \"src/main.vex\").\n%s"
+               (match infer ctx env v with
+                | T_string -> sprintf "For a text known only when the program runs, write: %s.to_path(), which gives a Result." shown
+                | T_list T_string -> sprintf "For parts known only when the program runs, write: %s.to_path(), which gives a Result." shown
+                | T_path -> sprintf "%s is already a Path: use it directly." shown
+                | t -> sprintf "This is %s." (with_article (show_ty t)))))
+  (* A file or a folder, named by its path. Nothing is read: making one never fails. *)
+  | Call ((("File" | "Directory") as n), args) -> (
+      let v = (named_args e.pos n [ "path" ] args) "path" in
+      match infer ctx env v with
+      | T_path -> if n = "File" then T_file else T_directory
+      | T_string ->
+          fail v.pos
+            (sprintf "%s(path = ...) takes a Path, not a String. Write the path in the code with Path(value = \"...\"),\n\
+                      or make one from a text with .to_path(), which gives a Result." n)
+      | T_async _ -> never_awaited v.pos
+      | t -> fail v.pos (sprintf "%s(path = ...) takes a Path, but this is %s." n (with_article (show_ty t))))
   | Call ("Decimal", args) -> (
       let v = (named_args e.pos "Decimal" [ "value" ] args) "value" in
       let text =
@@ -3157,6 +3321,20 @@ and infer_desc ctx env e : ty =
   | Static ("Bytes", "from_integers", args) ->
       check ctx env ((named_args e.pos "Bytes.from_integers" [ "integers" ] args) "integers") (T_list T_integer);
       T_result (T_bytes, T_error "ConversionError")
+  (* A path from its parts: ["tests", "a.txt"] is tests/a.txt. *)
+  | Static ("Path", "from_parts", args) ->
+      check ctx env ((named_args e.pos "Path.from_parts" [ "parts" ] args) "parts") (T_list T_string);
+      T_result (T_path, T_error "InvalidPathError")
+  | Static ((("Path" | "File" | "Directory" | "FileSize") as n), m, _) ->
+      let t = List.assoc n [ ("Path", T_path); ("File", T_file); ("Directory", T_directory); ("FileSize", T_file_size) ] in
+      fail e.pos
+        (if List.exists (fun (t', name, _, _) -> t' = t && name = m) methods then
+           sprintf "%s is a function of %s values, so it is called on a value: %s.%s(...)." m n (snake_of n) m
+         else
+           match n with
+           | "Path" -> sprintf "Path has no function \"%s\". Available: Path.from_parts(parts = <List<String>>), or Path(value = \"src/main.vex\")." m
+           | "FileSize" -> sprintf "FileSize has no function \"%s\". A FileSize comes from file.size()." m
+           | _ -> sprintf "%s has no function \"%s\". Make one with %s(path = <Path>), then call its functions on it." n m n)
   | Static ("Bytes", m, _) ->
       fail e.pos
         (if List.exists (fun (t, name, _, _) -> t = T_bytes && name = m) methods then
@@ -3889,6 +4067,12 @@ and list_method ctx env e callee item m args : ty =
             (sprintf "Only a List<Entry<K, V>> becomes a Map, but this is a List<%s>. Make entries first, with map:\n\
                       items.map(with = function (item: %s): Entry<K, V> { return Entry(key = ..., value = ...) })"
                (show_ty t) (show_ty t)))
+  (* A path from its parts: ["tests", "a.txt"].to_path() is tests/a.txt. *)
+  | "to_path" -> (
+      let (_ : string -> expr) = arg [] args in ();
+      match item with
+      | T_string -> T_result (T_path, T_error "InvalidPathError")
+      | t -> fail e.pos (sprintf "Only a List<String> becomes a Path, but this is a List<%s>." (show_ty t)))
   | "join" -> (
       check ctx env (arg [ "separator" ] args "separator") T_string;
       match item with
@@ -4457,6 +4641,10 @@ type value =
   | V_decimal of int64 * int  (* digits and scale: 2.50 is (250, 2) *)
   | V_symbol of string  (* its UTF-8 text *)
   | V_bytes of string  (* the bytes themselves *)
+  | V_path of string
+  | V_file of string  (* its path *)
+  | V_directory of string  (* its path *)
+  | V_file_size of int64  (* a number of bytes *)
   | V_string of string
   | V_bool of bool
   | V_nothing
@@ -4662,6 +4850,12 @@ let bytes_text b =
   "Bytes(value = [" ^ String.concat ", " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ "])"
 
 (* Built-in functions of values, as the C runtime computes them. *)
+(* A path from a list of texts: an InvalidPathError when one is not a valid part. *)
+let path_from_values items =
+  match path_of_parts (List.map (function V_string x -> x | _ -> "") items) with
+  | Some p -> V_ok (V_path p)
+  | None -> V_error (V_builtin_error "InvalidPathError")
+
 let builtin_method rv m av =
   let arg n = match List.assoc_opt n av with Some v -> v | None -> raise Give_up in
   let int n = match arg n with V_int v -> v | _ -> raise Give_up in
@@ -4743,6 +4937,17 @@ let builtin_method rv m av =
   | V_symbol a, "to_string" -> V_string a
   | V_symbol a, "codes" -> V_list (List.map (fun c -> V_int (Int64.of_int c)) (codes_of a))
   | V_string a, "to_bytes" -> V_bytes a
+  | V_string a, "to_path" -> if path_valid a then V_ok (V_path a) else V_error (V_builtin_error "InvalidPathError")
+  | V_path a, "join" -> (
+      match arg "part" with
+      | V_string part -> (
+          match path_join a part with Some p -> V_ok (V_path p) | None -> V_error (V_builtin_error "InvalidPathError"))
+      | _ -> raise Give_up)
+  | V_path a, "equals" -> ( match arg "value" with V_path b -> V_bool (a = b) | _ -> raise Give_up)
+  | V_path a, "to_string" -> V_string a
+  | (V_file a | V_directory a), "path" -> V_path a
+  | V_file_size n, "byte_count" -> V_int n
+  | V_file_size n, "to_text" -> V_string (file_size_text n)
   | V_bytes a, "length" -> V_int (Int64.of_int (String.length a))
   | V_bytes a, "is_empty" -> V_bool (a = "")
   | V_bytes a, "get" ->
@@ -4817,7 +5022,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | V_int n -> Int64.to_string n
     | V_float f -> float_text f
     | V_decimal (d, s) -> decimal_text (d, s)
-    | V_symbol s | V_string s -> s
+    | V_symbol s | V_string s | V_path s -> s
     | _ -> raise Give_up
   in
   let error_name = function V_record (n, _) | V_builtin_error n -> n | _ -> raise Give_up in
@@ -4883,6 +5088,9 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         | Some v -> v
         | None -> raise Give_up)
     | Call (("[map]" | "Entry" | "[entry]"), _) | Empty_set _ | Static_of _ -> raise Give_up
+    | Call ("Path", [ a ]) -> ( match eval env a.value with V_string p -> V_path p | _ -> raise Give_up)
+    | Call ("File", [ a ]) -> ( match eval env a.value with V_path p -> V_file p | _ -> raise Give_up)
+    | Call ("Directory", [ a ]) -> ( match eval env a.value with V_path p -> V_directory p | _ -> raise Give_up)
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, _, ret) -> (
@@ -4921,6 +5129,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         match eval env a.value with
         | V_list items -> bytes_of_integers items
         | _ -> raise Give_up)
+    | Static ("Path", "from_parts", [ a ]) -> ( match eval env a.value with V_list items -> path_from_values items | _ -> raise Give_up)
     | Static _ | Await _ | Again _ -> raise Give_up
     | Method (recv, m, args) -> (
         let rv = eval env recv in
@@ -5056,6 +5265,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         match arg "separator" with
         | V_string sep -> V_string (String.concat sep (List.map (function V_string x -> x | _ -> raise Give_up) items))
         | _ -> raise Give_up)
+    | "to_path" -> path_from_values items
     | "sum" -> (
         let step total item =
           match (total, item) with
@@ -5188,6 +5398,10 @@ and mangle = function
   | T_decimal -> "Decimal"
   | T_symbol -> "Symbol"
   | T_bytes -> "Bytes"
+  | T_path -> "Path"
+  | T_file -> "File"
+  | T_directory -> "Directory"
+  | T_file_size -> "FileSize"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -5214,7 +5428,8 @@ let rec c_type = function
   | T_bytes -> "vex_Bytes"
   | T_user (n, args) -> "vex_T_" ^ instance n args
   | T_param p -> failwith ("type parameter left in generated code: " ^ p)
-  | T_string | T_symbol -> "const char *"
+  | T_string | T_symbol | T_path | T_file | T_directory -> "const char *"
+  | T_file_size -> "int64_t"
   | T_boolean | T_nothing | T_exit_code -> "int"
   | T_error _ | T_union _ -> "VexError"
   | T_result _ as t -> mangle t
@@ -5964,7 +6179,7 @@ let generate (prog : program) (c : checked) : string =
      it stays alive. *)
   let rec counted t =
     match sub t with
-    | T_string | T_symbol -> true
+    | T_string | T_symbol | T_path | T_file | T_directory -> true
     (* Bytes are in a block of their own, counted even when empty. *)
     | T_bytes -> true
     | T_async t -> counted t
@@ -5986,7 +6201,7 @@ let generate (prog : program) (c : checked) : string =
   (* x, a C expression, given to one more owner. *)
   let rec share t x =
     match sub t with
-    | T_string | T_symbol -> sprintf "vex_share(%s)" x
+    | T_string | T_symbol | T_path | T_file | T_directory -> sprintf "vex_share(%s)" x
     | T_async t -> share t x
     | T_func _ ->
         let f = fresh () in
@@ -5996,7 +6211,7 @@ let generate (prog : program) (c : checked) : string =
   (* A statement: one owner of x, a C expression, is done with it. *)
   and release t x =
     match sub t with
-    | T_string | T_symbol -> sprintf "vex_release_text(%s); " x
+    | T_string | T_symbol | T_path | T_file | T_directory -> sprintf "vex_release_text(%s); " x
     | T_async t -> release t x
     | T_func _ -> sprintf "vex_release_env((%s).env); " x
     | t when counted t -> sprintf "%s(%s); " (memory_fn "release" t) x
@@ -6268,6 +6483,9 @@ let generate (prog : program) (c : checked) : string =
         let lt = T_list (T_entry (k, v)) and m = fresh () in
         sprintf "({ %s %s = %s; vex_Map %s = ({ %s; }); %s%s%s; })" (c_type lt) l (gen ret a.value) m (map_of_entries l k v)
           (own_map m k (Some v)) (release lt l) m
+    (* A path, a file and a folder are each the path's text. *)
+    | Call ("Path", [ a ]) -> gen ret a.value
+    | Call (("File" | "Directory"), [ a ]) -> gen ret a.value
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, param_tys, cret) ->
@@ -6322,6 +6540,10 @@ let generate (prog : program) (c : checked) : string =
         let l = fresh () and r = fresh () in
         sprintf "({ vex_List_Integer %s = %s; __auto_type %s = vex_Symbol_from_codes(%s); %s%s; })" l (gen ret a.value) r l
           (release (T_list T_integer) l) r
+    | Static ("Path", "from_parts", [ a ]) ->
+        let l = fresh () and r = fresh () in
+        sprintf "({ vex_List_String %s = %s; __auto_type %s = vex_path_from_parts(%s.length, (const char **)%s.items); %s%s; })" l
+          (gen ret a.value) r l l (release (T_list T_string) l) r
     | Static ("Bytes", "from_integers", [ a ]) ->
         let l = fresh () and r = fresh () in
         sprintf "({ vex_List_Integer %s = %s; __auto_type %s = vex_Bytes_from_integers(%s); %s%s; })" l (gen ret a.value) r l
@@ -6770,6 +6992,7 @@ let generate (prog : program) (c : checked) : string =
         let k = fresh () in
         sprintf "({ %s%s *%s = vex_alloc((%s.length + 1) * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = %s; %s[%s.length] = %s; (%s){ %s.length + 1, %s }; })"
           pre it a l it k k l k a k (share item (at k)) a l (tmp "value") (c_type lt) l a
+    | "to_path" -> sprintf "%svex_path_from_parts(%s.length, (const char **)%s.items)" pre l l
     | "join" ->
         let r = fresh () in
         sprintf "({ %sconst char *%s = vex_join(%s.length, (const char **)%s.items, %s); vex_release_text(%s); %s; })" pre r l l
@@ -7154,7 +7377,8 @@ let generate (prog : program) (c : checked) : string =
     [
       "#include <errno.h>\n#include <math.h>\n#include <poll.h>\n#include <signal.h>\n#include <stdarg.h>\n";
       "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n";
-      "#include <unistd.h>\n#ifdef __APPLE__\n#include <sys/random.h>\n#endif\n\n";
+      "#include <unistd.h>\n#include <fcntl.h>\n#include <dirent.h>\n#include <sys/stat.h>\n";
+      "#ifdef __APPLE__\n#include <sys/random.h>\n#endif\n#ifdef __linux__\n#include <sys/syscall.h>\n#endif\n\n";
       String.concat ""
         (List.mapi (fun i n -> sprintf "#define VEX_KIND_%s %d\n" n (i + 1)) all_kinds);
       vex_head_decls;
@@ -7172,6 +7396,7 @@ static const char *vex_error_message(VexError e);
 static const char *vex_integer_to_text(int64_t n);
 static const char *vex_float_to_text(double f);
 static const char *vex_concat(int count, ...);
+static const char *vex_join(int64_t length, const char **items, const char *separator);
 static void *vex_alloc(size_t size);
 static void vex_release_Error(VexError a);
 static void *vex_share_env(void *env);
@@ -7376,6 +7601,344 @@ static const char *vex_bytes_text(vex_Bytes a) {
   for (int64_t i = 0; i < a.length; i++) p += sprintf(p, i ? ", %d" : "%d", a.items[i]);
   sprintf(p, "])");
   return s;
+}
+
+/* Paths, files and folders: each is its path's text. A function given one only borrows
+   it. A relative path starts from the folder the program runs from. */
+static int vex_path_valid(const char *p) {
+  size_t n = strlen(p);
+  return n > 0 && (n == 1 || p[n - 1] != '/') && !strstr(p, "//");
+}
+static int vex_path_part_valid(const char *p) { return *p && !strchr(p, '/'); }
+/* The path, or an InvalidPathError when there is none. */
+static Result_Path_Error vex_path_result(const char *p) {
+  if (!p) return (Result_Path_Error){ 0, 0, (VexError){ VEX_KIND_InvalidPathError, 0, 0 } };
+  return (Result_Path_Error){ 1, p, (VexError){ 0, 0, 0 } };
+}
+static Result_Path_Error vex_String_to_path(const char *a) { return vex_path_result(vex_path_valid(a) ? vex_share(a) : 0); }
+static Result_Path_Error vex_path_from_parts(int64_t length, const char **parts) {
+  if (length == 0) return vex_path_result(0);
+  for (int64_t i = 0; i < length; i++)
+    if (!vex_path_part_valid(parts[i])) return vex_path_result(0);
+  return vex_path_result(vex_join(length, parts, "/"));
+}
+static const char *vex_path_join(const char *base, const char *part) {
+  return strcmp(base, "/") == 0 ? vex_concat(2, "/", part) : vex_concat(3, base, "/", part);
+}
+static Result_Path_Error vex_Path_join(const char *a, const char *part) {
+  return vex_path_result(vex_path_part_valid(part) ? vex_path_join(a, part) : 0);
+}
+static int vex_Path_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }
+static const char *vex_Path_to_string(const char *a) { return vex_share(a); }
+static const char *vex_File_path(const char *a) { return vex_share(a); }
+static const char *vex_Directory_path(const char *a) { return vex_share(a); }
+
+/* An errno as the error of a file or folder: not_found is the error for a path that
+   leads nowhere. */
+static VexError vex_fs_error(int code, int not_found) {
+  int kind = VEX_KIND_UnknownFileSystemError;
+  if (code == ENOENT || code == ENOTDIR) kind = not_found;
+  else if (code == EACCES || code == EPERM || code == EROFS) kind = VEX_KIND_AccessDeniedError;
+  else if (code == ENOSPC) kind = VEX_KIND_DiskFullError;
+#ifdef EDQUOT
+  else if (code == EDQUOT) kind = VEX_KIND_DiskFullError;
+#endif
+  return (VexError){ kind, code, 0 };
+}
+static VexError vex_fs_kind(int kind) { return (VexError){ kind, 0, 0 }; }
+static Result_Nothing_Error vex_fs_result(VexError e) { return (Result_Nothing_Error){ !e.kind, 0, e }; }
+static int vex_is_directory(const char *path) {
+  struct stat st;
+  return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+static int vex_fs_open(const char *path, int flags, int mode) {
+  int fd;
+  do fd = open(path, flags | O_CLOEXEC, mode); while (fd < 0 && errno == EINTR);
+  return fd;
+}
+/* A file opened to be read, or -1 with the error. */
+static int vex_file_open_read(const char *path, VexError *e) {
+  int fd = vex_fs_open(path, O_RDONLY, 0);
+  if (fd < 0) {
+    *e = errno == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(errno, VEX_KIND_FileNotFoundError);
+    return -1;
+  }
+  struct stat st;
+  if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
+    close(fd);
+    *e = vex_fs_kind(VEX_KIND_NotAFileError);
+    return -1;
+  }
+  return fd;
+}
+/* A new file opened to be written, or -1 with the error: never one that exists. */
+static int vex_file_open_new(const char *path, int mode, VexError *e) {
+  int fd = vex_fs_open(path, O_WRONLY | O_CREAT | O_EXCL, mode);
+  if (fd < 0) {
+    int code = errno;
+    if (code == EEXIST)
+      *e = vex_fs_kind(vex_is_directory(path) ? VEX_KIND_NotAFileError : VEX_KIND_FileAlreadyExistsError);
+    else *e = vex_fs_error(code, VEX_KIND_ParentDirectoryNotFoundError);
+  }
+  return fd;
+}
+static VexError vex_write_all(int fd, const unsigned char *data, size_t length) {
+  size_t written = 0;
+  while (written < length) {
+    ssize_t n = write(fd, data + written, length - written);
+    if (n >= 0) written += (size_t)n;
+    else if (errno != EINTR) return vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
+  }
+  return vex_fs_kind(0);
+}
+/* Closes a written file: some disks report a failed write only then. */
+static VexError vex_close_written(int fd, VexError e) {
+  if (close(fd) != 0 && !e.kind && errno != EINTR) return vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
+  return e;
+}
+/* A whole file's bytes, or the error. */
+static VexError vex_file_read(const char *path, vex_Bytes *out) {
+  VexError e;
+  int fd = vex_file_open_read(path, &e);
+  if (fd < 0) return e;
+  size_t capacity = 4096, length = 0;
+  unsigned char *data = malloc(capacity);
+  if (!data) vex_out_of_memory();
+  for (;;) {
+    if (length == capacity) {
+      capacity *= 2;
+      data = realloc(data, capacity);
+      if (!data) vex_out_of_memory();
+    }
+    ssize_t n = read(fd, data + length, capacity - length);
+    if (n > 0) length += (size_t)n;
+    else if (n == 0) break;
+    else if (errno != EINTR) {
+      int code = errno;
+      free(data);
+      close(fd);
+      return code == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(code, VEX_KIND_UnknownFileSystemError);
+    }
+  }
+  close(fd);
+  unsigned char *items = vex_alloc(length);
+  memcpy(items, data, length);
+  free(data);
+  *out = (vex_Bytes){ (int64_t)length, items };
+  return vex_fs_kind(0);
+}
+static Result_Bytes_Error vex_File_bytes(const char *path) {
+  vex_Bytes b = { 0, 0 };
+  VexError e = vex_file_read(path, &b);
+  return (Result_Bytes_Error){ !e.kind, b, e };
+}
+/* The text of a file: a NotUtf8TextError when its bytes are not UTF-8, or hold a 0. */
+static Result_String_Error vex_File_content(const char *path) {
+  vex_Bytes b;
+  VexError e = vex_file_read(path, &b);
+  if (e.kind) return (Result_String_Error){ 0, 0, e };
+  Result_String_Error r = vex_Bytes_to_string(b);
+  vex_free(b.items);
+  if (!r.ok) r.error = vex_fs_kind(VEX_KIND_NotUtf8TextError);
+  return r;
+}
+static Result_Nothing_Error vex_File_create(const char *path, const char *content) {
+  VexError e;
+  int fd = vex_file_open_new(path, 0666, &e);
+  if (fd < 0) return vex_fs_result(e);
+  return vex_fs_result(vex_close_written(fd, vex_write_all(fd, (const unsigned char *)content, strlen(content))));
+}
+/* Writes to a file that exists: overwrite empties it first, append writes after its end. */
+static Result_Nothing_Error vex_file_write(const char *path, int flags, const char *content) {
+  int fd = vex_fs_open(path, O_WRONLY | flags, 0);
+  if (fd < 0) return vex_fs_result(errno == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(errno, VEX_KIND_FileNotFoundError));
+  return vex_fs_result(vex_close_written(fd, vex_write_all(fd, (const unsigned char *)content, strlen(content))));
+}
+static Result_Nothing_Error vex_File_overwrite(const char *path, const char *content) { return vex_file_write(path, O_TRUNC, content); }
+static Result_Nothing_Error vex_File_append(const char *path, const char *content) { return vex_file_write(path, O_APPEND, content); }
+static int vex_File_exists(const char *path) {
+  struct stat st;
+  return stat(path, &st) == 0 && !S_ISDIR(st.st_mode);
+}
+static int vex_Directory_exists(const char *path) { return vex_is_directory(path); }
+/* Copies a file to a new one, a part at a time. A copy that failed is removed. */
+static VexError vex_file_copy(const char *from, const char *to) {
+  VexError e;
+  int in = vex_file_open_read(from, &e);
+  if (in < 0) return e;
+  struct stat st;
+  int out = vex_file_open_new(to, fstat(in, &st) == 0 ? (int)(st.st_mode & 0777) : 0666, &e);
+  if (out < 0) {
+    close(in);
+    return e;
+  }
+  unsigned char *part = malloc(65536);
+  if (!part) vex_out_of_memory();
+  e = vex_fs_kind(0);
+  for (;;) {
+    ssize_t n = read(in, part, 65536);
+    if (n == 0) break;
+    if (n < 0) {
+      if (errno == EINTR) continue;
+      e = vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
+      break;
+    }
+    e = vex_write_all(out, part, (size_t)n);
+    if (e.kind) break;
+  }
+  free(part);
+  close(in);
+  e = vex_close_written(out, e);
+  if (e.kind) unlink(to);
+  return e;
+}
+static Result_Nothing_Error vex_File_copy(const char *from, const char *to) { return vex_fs_result(vex_file_copy(from, to)); }
+/* Renames, but never onto something that exists: the system refuses it where it can, and
+   it is checked first elsewhere. */
+static int vex_rename_new(const char *from, const char *to) {
+#if defined(__APPLE__) && defined(RENAME_EXCL)
+  if (renamex_np(from, to, RENAME_EXCL) == 0) return 0;
+  if (errno != ENOTSUP && errno != EINVAL) return -1;
+#elif defined(__linux__) && defined(SYS_renameat2)
+  if (syscall(SYS_renameat2, AT_FDCWD, from, AT_FDCWD, to, 1 /* RENAME_NOREPLACE */) == 0) return 0;
+  if (errno != ENOSYS && errno != EINVAL) return -1;
+#endif
+  struct stat st;
+  if (lstat(to, &st) == 0) {
+    errno = EEXIST;
+    return -1;
+  }
+  return rename(from, to);
+}
+/* Moves a file: on another disk, it is copied, then the first one is deleted. */
+static Result_Nothing_Error vex_File_move(const char *from, const char *to) {
+  struct stat st;
+  if (stat(from, &st) != 0) return vex_fs_result(vex_fs_error(errno, VEX_KIND_FileNotFoundError));
+  if (S_ISDIR(st.st_mode)) return vex_fs_result(vex_fs_kind(VEX_KIND_NotAFileError));
+  if (vex_rename_new(from, to) == 0) return vex_fs_result(vex_fs_kind(0));
+  int code = errno;
+  if (code == EXDEV) {
+    VexError e = vex_file_copy(from, to);
+    if (!e.kind && unlink(from) != 0) e = vex_fs_error(errno, VEX_KIND_FileNotFoundError);
+    return vex_fs_result(e);
+  }
+  if (code == EEXIST)
+    return vex_fs_result(vex_fs_kind(vex_is_directory(to) ? VEX_KIND_NotAFileError : VEX_KIND_FileAlreadyExistsError));
+  return vex_fs_result(vex_fs_error(code, VEX_KIND_ParentDirectoryNotFoundError));
+}
+static Result_FileSize_Error vex_File_size(const char *path) {
+  struct stat st;
+  if (stat(path, &st) != 0) return (Result_FileSize_Error){ 0, 0, vex_fs_error(errno, VEX_KIND_FileNotFoundError) };
+  if (S_ISDIR(st.st_mode)) return (Result_FileSize_Error){ 0, 0, vex_fs_kind(VEX_KIND_NotAFileError) };
+  return (Result_FileSize_Error){ 1, (int64_t)st.st_size, vex_fs_kind(0) };
+}
+static Result_Nothing_Error vex_File_delete(const char *path) {
+  struct stat st;
+  if (lstat(path, &st) == 0 && S_ISDIR(st.st_mode)) return vex_fs_result(vex_fs_kind(VEX_KIND_NotAFileError));
+  if (unlink(path) != 0) return vex_fs_result(vex_fs_error(errno, VEX_KIND_FileNotFoundError));
+  return vex_fs_result(vex_fs_kind(0));
+}
+/* The error for a folder that cannot be opened: a file there is not a folder. */
+static VexError vex_directory_error(const char *path, int code) {
+  struct stat st;
+  if (stat(path, &st) == 0 && !S_ISDIR(st.st_mode)) return vex_fs_kind(VEX_KIND_NotADirectoryError);
+  return vex_fs_error(code, VEX_KIND_DirectoryNotFoundError);
+}
+typedef struct { const char **items; int64_t length, capacity; } vex_paths;
+static void vex_paths_add(vex_paths *l, const char *p) {
+  if (l->length == l->capacity) {
+    l->capacity = l->capacity ? l->capacity * 2 : 16;
+    l->items = realloc(l->items, (size_t)l->capacity * sizeof *l->items);
+    if (!l->items) vex_out_of_memory();
+  }
+  l->items[l->length++] = p;
+}
+static int vex_path_order(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
+/* The files of a folder, and with recursive those of the folders inside it. */
+static VexError vex_directory_list(const char *path, int recursive, vex_paths *out) {
+  DIR *d = opendir(path);
+  if (!d) return vex_directory_error(path, errno);
+  VexError e = vex_fs_kind(0);
+  struct dirent *entry;
+  while ((entry = readdir(d))) {
+    if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
+    const char *child = vex_path_join(path, entry->d_name);
+    if (vex_is_directory(child)) {
+      if (recursive) e = vex_directory_list(child, 1, out);
+      vex_release_text(child);
+      if (e.kind) break;
+    } else vex_paths_add(out, child);
+  }
+  closedir(d);
+  return e;
+}
+static Result_List_File_Error vex_Directory_files(const char *path, int recursive) {
+  vex_paths l = { 0, 0, 0 };
+  VexError e = vex_directory_list(path, recursive, &l);
+  if (e.kind) {
+    for (int64_t i = 0; i < l.length; i++) vex_release_text(l.items[i]);
+    free(l.items);
+    return (Result_List_File_Error){ 0, { 0, 0 }, e };
+  }
+  if (l.length) qsort(l.items, (size_t)l.length, sizeof *l.items, vex_path_order);
+  const char **items = vex_alloc((size_t)l.length * sizeof *items);
+  if (l.length) memcpy(items, l.items, (size_t)l.length * sizeof *items);
+  free(l.items);
+  return (Result_List_File_Error){ 1, { l.length, items }, vex_fs_kind(0) };
+}
+/* Makes one folder: a folder already there is a DirectoryAlreadyExistsError. */
+static VexError vex_make_directory(const char *path) {
+  if (mkdir(path, 0777) == 0) return vex_fs_kind(0);
+  int code = errno;
+  if (code == EEXIST) return vex_fs_kind(vex_is_directory(path) ? VEX_KIND_DirectoryAlreadyExistsError : VEX_KIND_NotADirectoryError);
+  return vex_fs_error(code, VEX_KIND_ParentDirectoryNotFoundError);
+}
+/* With parents, each missing folder that holds it is made first, from the outside in. */
+static Result_Nothing_Error vex_Directory_create(const char *path, int parents) {
+  if (parents) {
+    size_t n = strlen(path);
+    char *prefix = malloc(n + 1);
+    if (!prefix) vex_out_of_memory();
+    for (size_t i = 1; i < n; i++) {
+      if (path[i] != '/') continue;
+      memcpy(prefix, path, i);
+      prefix[i] = '\0';
+      VexError e = vex_make_directory(prefix);
+      if (e.kind && e.kind != VEX_KIND_DirectoryAlreadyExistsError) {
+        free(prefix);
+        return vex_fs_result(e.kind == VEX_KIND_ParentDirectoryNotFoundError ? vex_fs_kind(VEX_KIND_UnknownFileSystemError) : e);
+      }
+    }
+    free(prefix);
+  }
+  return vex_fs_result(vex_make_directory(path));
+}
+/* Deletes a folder, only when it is empty. */
+static Result_Nothing_Error vex_Directory_delete(const char *path) {
+  if (rmdir(path) == 0) return vex_fs_result(vex_fs_kind(0));
+  int code = errno;
+  if (code == ENOTEMPTY || code == EEXIST) return vex_fs_result(vex_fs_kind(VEX_KIND_DirectoryNotEmptyError));
+  return vex_fs_result(vex_directory_error(path, code));
+}
+/* A size: the exact number of bytes, and as people read it, by powers of 1000. The same
+   steps as file_size_text in vexc --run. */
+static int64_t vex_FileSize_byte_count(int64_t a) { return a; }
+static const char *vex_FileSize_to_text(int64_t a) {
+  char text[64];
+  if (a < 1000) snprintf(text, sizeof text, a == 1 ? "1 byte" : "%lld bytes", (long long)a);
+  else {
+    static const char *names[] = { "KB", "MB", "GB", "TB", "PB", "EB" };
+    int64_t unit = 1000;
+    for (int i = 0; i < 6; i++) {
+      int64_t d = unit / 10;
+      int64_t tenths = a / d + (a % d >= (d + 1) / 2 ? 1 : 0);
+      if (tenths >= 10000 && i < 5) { unit *= 1000; continue; }
+      if (tenths % 10 == 0) snprintf(text, sizeof text, "%lld %s", (long long)(tenths / 10), names[i]);
+      else snprintf(text, sizeof text, "%lld.%lld %s", (long long)(tenths / 10), (long long)(tenths % 10), names[i]);
+      break;
+    }
+  }
+  return vex_concat(1, text);
 }
 static int vex_Symbol_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }
 static double vex_Integer_to_float(int64_t a) { return (double)a; }
@@ -8360,6 +8923,127 @@ let load (main_path : string) : program =
 
 exception Out_of_steps
 
+(* Files and folders for vexc --run, through OCaml's Sys and channels, giving the same
+   errors as the C runtime. Each is checked first where OCaml's message would not tell
+   them apart. In the playground, js_of_ocaml keeps them in memory. *)
+let fs_has text part =
+  let n = String.length text and k = String.length part in
+  let rec go i = i + k <= n && (String.sub text i k = part || go (i + 1)) in
+  go 0
+
+(* The error for OCaml's message about a failed call: not_found for a path that leads nowhere. *)
+let fs_error ~not_found message =
+  let m = String.lowercase_ascii message in
+  if fs_has m "no such file" || fs_has m "not a directory" then not_found
+  else if fs_has m "permission denied" || fs_has m "not permitted" || fs_has m "read-only" then "AccessDeniedError"
+  else if fs_has m "no space" || fs_has m "quota" then "DiskFullError"
+  else "UnknownFileSystemError"
+
+let fs_try ~not_found f = try Ok (f ()) with Sys_error m -> Error (fs_error ~not_found m)
+let fs_is_directory p = try Sys.is_directory p with Sys_error _ -> false
+
+let fs_read p =
+  if fs_is_directory p then Error "NotAFileError"
+  else
+    fs_try ~not_found:"FileNotFoundError" (fun () ->
+        let ic = open_in_bin p in
+        Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () -> In_channel.input_all ic))
+
+let fs_output p flags content =
+  let oc = open_out_gen (Open_wronly :: Open_binary :: flags) 0o666 p in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () -> output_string oc content; close_out oc)
+
+(* Never a file that exists. *)
+let fs_create p content =
+  if Sys.file_exists p then Error (if fs_is_directory p then "NotAFileError" else "FileAlreadyExistsError")
+    (* Checked first, since the playground's memory would make the folder. *)
+  else if not (fs_is_directory (Filename.dirname p)) then Error "ParentDirectoryNotFoundError"
+  else fs_try ~not_found:"ParentDirectoryNotFoundError" (fun () -> fs_output p [ Open_creat; Open_excl ] content)
+
+(* Only a file that exists. *)
+let fs_write p flags content =
+  if fs_is_directory p then Error "NotAFileError"
+  else if not (Sys.file_exists p) then Error "FileNotFoundError"
+  else fs_try ~not_found:"FileNotFoundError" (fun () -> fs_output p flags content)
+
+let fs_copy p q =
+  match fs_read p with
+  | Error e -> Error e
+  | Ok content -> (
+      match fs_create q content with
+      | Error e ->
+          (* A copy that failed while writing is removed. *)
+          if e <> "FileAlreadyExistsError" && e <> "NotAFileError" && Sys.file_exists q then (try Sys.remove q with Sys_error _ -> ());
+          Error e
+      | Ok () -> Ok ())
+
+(* On another disk, the file is copied, then the first one is deleted. *)
+let fs_move p q =
+  if fs_is_directory p then Error "NotAFileError"
+  else if not (Sys.file_exists p) then Error "FileNotFoundError"
+  else if Sys.file_exists q then Error (if fs_is_directory q then "NotAFileError" else "FileAlreadyExistsError")
+  else
+    let copy_then_delete () =
+      match fs_copy p q with Ok () -> fs_try ~not_found:"FileNotFoundError" (fun () -> Sys.remove p) | Error e -> Error e
+    in
+    try Ok (Sys.rename p q) with
+    | Sys_error m when fs_has (String.lowercase_ascii m) "cross-device" -> copy_then_delete ()
+    | Sys_error m -> Error (fs_error ~not_found:"ParentDirectoryNotFoundError" m)
+    (* The playground's files, in memory, cannot be renamed. *)
+    | Failure _ -> copy_then_delete ()
+
+let fs_size p =
+  if fs_is_directory p then Error "NotAFileError"
+  else
+    fs_try ~not_found:"FileNotFoundError" (fun () ->
+        let ic = open_in_bin p in
+        Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () -> Int64.of_int (in_channel_length ic)))
+
+let fs_delete p =
+  if fs_is_directory p then Error "NotAFileError" else fs_try ~not_found:"FileNotFoundError" (fun () -> Sys.remove p)
+
+(* A file there is not a folder. *)
+let fs_directory_error p m =
+  if Sys.file_exists p && not (fs_is_directory p) then "NotADirectoryError" else fs_error ~not_found:"DirectoryNotFoundError" m
+
+(* The files of a folder, sorted by path; with recursive, those of the folders inside it. *)
+let fs_files p recursive =
+  let rec list p =
+    let names = Array.to_list (Sys.readdir p) in
+    List.concat_map
+      (fun name ->
+        let c = if p = "/" then "/" ^ name else p ^ "/" ^ name in
+        if fs_is_directory c then if recursive then list c else [] else [ c ])
+      names
+  in
+  if Sys.file_exists p && not (fs_is_directory p) then Error "NotADirectoryError"
+  else try Ok (List.sort compare (list p)) with Sys_error m -> Error (fs_directory_error p m)
+
+let fs_make_directory p =
+  if Sys.file_exists p then Error (if fs_is_directory p then "DirectoryAlreadyExistsError" else "NotADirectoryError")
+  else fs_try ~not_found:"ParentDirectoryNotFoundError" (fun () -> Sys.mkdir p 0o777)
+
+(* With parents, each missing folder that holds it is made first, from the outside in. *)
+let fs_create_directory p parents =
+  let rec prefixes i =
+    if i >= String.length p then Ok ()
+    else if p.[i] = '/' && i > 0 then
+      match fs_make_directory (String.sub p 0 i) with
+      | Ok () | Error "DirectoryAlreadyExistsError" -> prefixes (i + 1)
+      | Error "ParentDirectoryNotFoundError" -> Error "UnknownFileSystemError"
+      | Error e -> Error e
+    else prefixes (i + 1)
+  in
+  match if parents then prefixes 1 else Ok () with Error e -> Error e | Ok () -> fs_make_directory p
+
+(* Only an empty folder. *)
+let fs_delete_directory p =
+  if Sys.file_exists p && not (fs_is_directory p) then Error "NotADirectoryError"
+  else if not (Sys.file_exists p) then Error "DirectoryNotFoundError"
+  else
+    try if Sys.readdir p <> [||] then Error "DirectoryNotEmptyError" else Ok (Sys.rmdir p)
+    with Sys_error m -> Error (if fs_has (String.lowercase_ascii m) "not empty" then "DirectoryNotEmptyError" else fs_directory_error p m)
+
 (* Where random values come from: the system's secure source, like compiled programs.
    The playground replaces it with the browser's, crypto.getRandomValues. *)
 let random_source : (int -> string) ref =
@@ -8480,7 +9164,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
                       | V_float f -> float_text f
                       | V_decimal (d, s) -> decimal_text (d, s)
                       | V_bool b -> if b then "true" else "false"
-                      | V_string s | V_symbol s -> s
+                      | V_string s | V_symbol s | V_path s -> s
                       | _ -> ( match call_method (type_name v) "to_string" v [] with V_string s -> s | _ -> failwith "to_string")))
                 parts))
     | Var n -> lookup env n
@@ -8495,6 +9179,9 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         | V_list entries -> V_map (List.map (fun en -> (field en "key", field en "value")) entries)
         | _ -> failwith "map literal")
     | Empty_set _ -> V_set []
+    | Call ("Path", [ a ]) -> ( match eval env a.value with V_string p -> V_path p | _ -> failwith "Path")
+    | Call ("File", [ a ]) -> ( match eval env a.value with V_path p -> V_file p | _ -> failwith "File")
+    | Call ("Directory", [ a ]) -> ( match eval env a.value with V_path p -> V_directory p | _ -> failwith "Directory")
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, _, cret) -> (
@@ -8530,6 +9217,8 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         match symbol_of_codes codes with Some r -> V_ok (V_symbol r) | None -> error "ConversionError")
     | Static ("Bytes", "from_integers", [ a ]) -> (
         match eval env a.value with V_list items -> bytes_of_integers items | _ -> failwith "from_integers")
+    | Static ("Path", "from_parts", [ a ]) -> (
+        match eval env a.value with V_list items -> path_from_values items | _ -> failwith "from_parts")
     | Static ("Random", "integer", args) -> (
         let av = args_of args in
         match (lookup av "minimum", lookup av "maximum") with
@@ -8618,7 +9307,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         let av = args_of args in
         let arg n = lookup av n in
         match rv with
-        | _ when m = "equals" && (match rv with V_int _ | V_float _ | V_decimal _ | V_string _ | V_symbol _ | V_bytes _ | V_bool _ -> false | _ -> true) ->
+        | _ when m = "equals" && (match rv with V_int _ | V_float _ | V_decimal _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_bool _ -> false | _ -> true) ->
             V_bool (same rv (arg "value"))
         | V_list items -> list_method e recv items m av
         | V_map entries -> map_method entries m av
@@ -8639,6 +9328,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
             | _ -> (
                 match (rv, m) with
                 | V_enum (_, _), _ | V_record _, _ -> call_method (type_name rv) m rv av
+                | (V_file _ | V_directory _), _ when m <> "path" -> file_method rv m av
                 | _ -> builtin_value rv m av)))
     | Variant ("Boolean", v, _) -> V_bool (v = "True")
     | Variant ("Maybe", "Some", Some p) -> V_some (eval env p)
@@ -8719,6 +9409,33 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
     match fn with
     | V_lambda (l, cenv) -> run_body l.l_body (List.map2 (fun (n, _, _) v -> (n, v)) l.l_params inputs @ cenv)
     | _ -> failwith "not a function"
+  (* Files and folders, on the disk, or in the playground in memory. *)
+  and file_method rv m av =
+    let text n = match lookup av n with V_string s -> s | _ -> failwith m in
+    let done_ = function Ok () -> V_ok V_nothing | Error name -> error name in
+    match (rv, m) with
+    | V_file p, "content" -> (
+        match fs_read p with
+        | Ok s when String.is_valid_utf_8 s && not (String.contains s '\000') -> V_ok (V_string s)
+        | Ok _ -> error "NotUtf8TextError"
+        | Error name -> error name)
+    | V_file p, "bytes" -> ( match fs_read p with Ok s -> V_ok (V_bytes s) | Error name -> error name)
+    | V_file p, "create" -> done_ (fs_create p (text "content"))
+    | V_file p, "overwrite" -> done_ (fs_write p [ Open_trunc ] (text "content"))
+    | V_file p, "append" -> done_ (fs_write p [ Open_append ] (text "content"))
+    | V_file p, "exists" -> V_bool (Sys.file_exists p && not (fs_is_directory p))
+    | V_file p, "copy" -> ( match lookup av "to" with V_file q -> done_ (fs_copy p q) | _ -> failwith m)
+    | V_file p, "move" -> ( match lookup av "to" with V_file q -> done_ (fs_move p q) | _ -> failwith m)
+    | V_file p, "size" -> ( match fs_size p with Ok n -> V_ok (V_file_size n) | Error name -> error name)
+    | V_file p, "delete" -> done_ (fs_delete p)
+    | V_directory p, "files" -> (
+        match fs_files p (lookup av "recursive" = V_bool true) with
+        | Ok l -> V_ok (V_list (List.map (fun f -> V_file f) l))
+        | Error name -> error name)
+    | V_directory p, "exists" -> V_bool (fs_is_directory p)
+    | V_directory p, "create" -> done_ (fs_create_directory p (lookup av "parents" = V_bool true))
+    | V_directory p, "delete" -> done_ (fs_delete_directory p)
+    | _ -> failwith (sprintf "the built-in function %s" m)
   and builtin_value rv m av =
     try builtin_method rv m av with Give_up -> failwith (sprintf "the built-in function %s" m)
   and list_method e recv items m av =
@@ -8738,6 +9455,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         match arg "separator" with
         | V_string sep -> V_string (String.concat sep (List.map (function V_string x -> x | _ -> failwith "join") items))
         | _ -> failwith "join")
+    | "to_path" -> path_from_values items
     | "sum" ->
         let step total item =
           match (total, item) with

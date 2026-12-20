@@ -1629,6 +1629,7 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
 - [Custom errors](#custom-errors)
 - [Built-in errors](#built-in-errors)
   - [OutputError](#outputerror)
+  - [File and folder errors](#file-and-folder-errors)
 
 #### Absent values (Maybe)
 
@@ -1797,6 +1798,8 @@ variable message: String = match tea.take_from(stock = 2) {
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
+| `FileNotFoundError`, ... | A file or a folder cannot be read, written or found: see [File and folder errors](#file-and-folder-errors). |
+| `InvalidPathError` | A text or parts do not make a valid [Path](#path). |
 
 Every error has a `message()`.
 
@@ -1875,6 +1878,32 @@ return match await Output.log(message = "Report saved.") {
 When every output error is handled the same way, skip the inner match: `Result.Error -> 1`, or `Result.Error(error: OutputError) -> error.message()`.
 
 `vexc --run` and the playground print to the screen, where writing does not fail.
+
+[Back to Error handling](#error-handling)
+
+#### File and folder errors
+
+Each function of [File](#file) and [Directory](#directory) that can fail gives a union of only the errors it can give, like `FileContentError`. They share these errors:
+
+| Error | When |
+|---|---|
+| `FileNotFoundError` | The file does not exist, or a folder on its path does not. |
+| `DirectoryNotFoundError` | The folder does not exist. |
+| `FileAlreadyExistsError` | A file is already where a new one would go: from [create](#create-file), [copy](#copy-file) and [move](#move-file), which never replace one. |
+| `DirectoryAlreadyExistsError` | The folder to [create](#create-directory) is already there. |
+| `NotAFileError` | The path names a folder, where a file is expected. |
+| `NotADirectoryError` | The path names a file, where a folder is expected. |
+| `ParentDirectoryNotFoundError` | The folder that should hold a new file or folder does not exist. |
+| `DirectoryNotEmptyError` | A folder to [delete](#delete-directory) is not empty. |
+| `AccessDeniedError` | The program is not allowed to do this, or the disk is read-only. |
+| `NotUtf8TextError` | A file read with [content](#content-file) is not a UTF-8 text. |
+| `DiskFullError` | The disk is full, or the disk quota is exceeded. |
+| `UnknownFileSystemError` | Any other failure the system reports. |
+| `InvalidPathError` | A text or parts do not make a valid [Path](#path). |
+
+The unions: `FileReadError` ([bytes](#bytes-file), [size](#size-file)), `FileContentError` ([content](#content-file)), `FileCreateError` ([create](#create-file)), `FileWriteError` ([overwrite](#overwrite-file), [append](#append-file)), `FileCopyError` ([copy](#copy-file)), `FileMoveError` ([move](#move-file)), `FileDeleteError` ([delete](#delete-file)), `DirectoryReadError` ([files](#files-directory)), `DirectoryCreateError` ([create](#create-directory)) and `DirectoryDeleteError` ([delete](#delete-directory)).
+
+In the playground, files and folders are kept in memory: each run starts with an empty folder.
 
 [Back to Error handling](#error-handling)
 
@@ -2190,6 +2219,10 @@ The functions of every built-in type.
 - [Maybe](#maybe)
 - [Result](#result)
 - [Random](#random)
+- [Path](#path)
+- [File](#file)
+- [Directory](#directory)
+- [FileSize](#filesize)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
 
@@ -4995,6 +5028,577 @@ variable order: List<String> = Random.shuffle(list = ["Ada", "Grace", "Linus"])
 
 [Back to Random](#random)
 
+#### Path
+
+A Path says where a file or a folder is, like `src/main.vex`. [File](#file) and [Directory](#directory) take a Path, never a String, so a path is checked once, when it is made.
+
+A path written in the code is checked while compiling, like `Bytes(value = [...])`, so it cannot fail: it is not empty, and none of its parts is empty, so it has no `//` and does not end with `/` (except `/` alone, the root).
+
+```typescript
+from vex import Path
+
+variable ignored: Path = Path(value = "src/.gitignore")
+```
+
+A path known only while the program runs is made with [to_path](#to_path-string) on a String, [to_path](#to_path-list) on a list of parts, or [Path.from_parts](#from_parts-path), which give a Result. Whether a file or a folder is there is not checked then: only when a [File](#file) or a [Directory](#directory) uses the path.
+
+A relative path, like `notes.txt`, starts from the folder the program runs from (its working directory). `.` and `..` are parts like the others: they are given to the system as they are.
+
+A Path goes inside `"${...}"`.
+
+- [from_parts (Path)](#from_parts-path)
+- [to_path (String)](#to_path-string)
+- [to_path (List)](#to_path-list)
+- [join (Path)](#join-path)
+- [equals (Path)](#equals-path)
+- [to_string (Path)](#to_string-path)
+
+##### from_parts (Path)
+
+Makes a path from its parts, called on the type itself. It fails with an `InvalidPathError` when there is no part, or when a part is empty or holds a `/`.
+
+<!-- skip -->
+```typescript
+function Path.from_parts(parts: List<String>): Result<Path, InvalidPathError>
+```
+
+```typescript
+from vex import InvalidPathError
+from vex import Path
+from vex import Result
+
+// Result.Ok(value = Path(value = "tests/examples/booleans.expected"))
+variable expected: Result<Path, InvalidPathError> = Path.from_parts(parts = ["tests", "examples", "booleans.expected"])
+```
+
+[Back to Path](#path)
+
+##### to_path (String)
+
+Makes a path from a text. It fails with an `InvalidPathError` when the text is empty, has an empty part, like `a//b`, or ends with `/`.
+
+<!-- skip -->
+```typescript
+function (text: String) to_path(): Result<Path, InvalidPathError>
+```
+
+```typescript
+from vex import InvalidPathError
+from vex import Path
+from vex import Result
+
+// Result.Ok(value = Path(value = "invoices/2026.csv"))
+variable invoices: Result<Path, InvalidPathError> = "invoices/2026.csv".to_path()
+
+// Result.Error(value = InvalidPathError())
+variable doubled: Result<Path, InvalidPathError> = "invoices//2026.csv".to_path()
+```
+
+[Back to Path](#path)
+
+##### to_path (List)
+
+Makes a path from a list of parts, like [Path.from_parts](#from_parts-path). Only a `List<String>` has it.
+
+<!-- skip -->
+```typescript
+function (parts: List<String>) to_path(): Result<Path, InvalidPathError>
+```
+
+```typescript
+from vex import InvalidPathError
+from vex import Path
+from vex import Result
+
+// Result.Ok(value = Path(value = "tests/examples/booleans.expected"))
+variable expected: Result<Path, InvalidPathError> = ["tests", "examples", "booleans.expected"].to_path()
+```
+
+[Back to Path](#path)
+
+##### join (Path)
+
+Gives the path with one more part at its end. It fails with an `InvalidPathError` when the part is empty or holds a `/`: to add several parts, join each one.
+
+<!-- skip -->
+```typescript
+function (path: Path) join(part: String): Result<Path, InvalidPathError>
+```
+
+```typescript
+from vex import InvalidPathError
+from vex import Path
+from vex import Result
+
+variable folder: Path = Path(value = "invoices")
+
+// Result.Ok(value = Path(value = "invoices/2026.csv"))
+variable invoice: Result<Path, InvalidPathError> = folder.join(part = "2026.csv")
+```
+
+[Back to Path](#path)
+
+##### equals (Path)
+
+Checks that two paths are written the same. It does not look at the disk: `a/../b` and `b` are different paths.
+
+<!-- skip -->
+```typescript
+function (path: Path) equals(value: Path): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Path
+
+// Boolean.True
+variable same: Boolean = Path(value = "src/main.vex").equals(value = Path(value = "src/main.vex"))
+```
+
+[Back to Path](#path)
+
+##### to_string (Path)
+
+Gives the path as a text.
+
+<!-- skip -->
+```typescript
+function (path: Path) to_string(): String
+```
+
+```typescript
+from vex import Path
+from vex import String
+
+// "src/main.vex"
+variable text: String = Path(value = "src/main.vex").to_string()
+```
+
+[Back to Path](#path)
+
+#### File
+
+A File names a file by its [Path](#path): `File(path = Path(value = "notes.txt"))`. Making one reads nothing, so it never fails: each function says what it does with the file, when it is called.
+
+Each function reading or changing the disk is async: it is called with `await`, like [Output.log](#hello-world). Each one that can fail gives a Result whose error is a union of only what can happen to it, like `FileContentError` for [content](#content-file), so a match lists every case and no more. See [File and folder errors](#file-and-folder-errors).
+
+```typescript
+platform console
+
+from vex import File
+from vex import FileContentError
+from vex import Output
+from vex import Path
+from vex import Result
+from vex import String
+
+variable notes: File = File(path = Path(value = "notes.txt"))
+
+variable text: String = match await notes.content() {
+  Result.Ok(content: String) -> content
+  Result.Error(error: FileContentError) -> error.message()
+}
+
+return match await Output.log(message = text) {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
+```
+
+Writing has three functions, and none does what another does: [create](#create-file) makes a new file, [overwrite](#overwrite-file) replaces the text of one that exists, and [append](#append-file) adds to the end of one that exists. [copy](#copy-file) and [move](#move-file) never replace a file either.
+
+- [path (File)](#path-file)
+- [content (File)](#content-file)
+- [bytes (File)](#bytes-file)
+- [create (File)](#create-file)
+- [overwrite (File)](#overwrite-file)
+- [append (File)](#append-file)
+- [exists (File)](#exists-file)
+- [copy (File)](#copy-file)
+- [move (File)](#move-file)
+- [size (File)](#size-file)
+- [delete (File)](#delete-file)
+
+##### path (File)
+
+Gives the path of the file.
+
+<!-- skip -->
+```typescript
+function (file: File) path(): Path
+```
+
+```typescript
+from vex import File
+from vex import Path
+
+// Path(value = "notes.txt")
+variable path: Path = File(path = Path(value = "notes.txt")).path()
+```
+
+[Back to File](#file)
+
+##### content (File)
+
+Reads the whole file as a text. It fails with a `NotUtf8TextError` when the file is not a UTF-8 text, or holds a byte 0: read it with [bytes](#bytes-file) instead.
+
+<!-- skip -->
+```typescript
+async function (file: File) content(): Result<String, FileContentError>
+```
+
+`FileContentError` is `FileNotFoundError`, `NotAFileError`, `NotUtf8TextError`, `AccessDeniedError` or `UnknownFileSystemError`.
+
+```typescript
+from vex import File
+from vex import FileContentError
+from vex import Path
+from vex import Result
+from vex import String
+
+variable notes: Result<String, FileContentError> = await File(path = Path(value = "notes.txt")).content()
+```
+
+[Back to File](#file)
+
+##### bytes (File)
+
+Reads the whole file as [Bytes](#bytes), whatever it holds.
+
+<!-- skip -->
+```typescript
+async function (file: File) bytes(): Result<Bytes, FileReadError>
+```
+
+`FileReadError` is `FileNotFoundError`, `NotAFileError`, `AccessDeniedError` or `UnknownFileSystemError`.
+
+```typescript
+from vex import Bytes
+from vex import File
+from vex import FileReadError
+from vex import Path
+from vex import Result
+
+variable logo: Result<Bytes, FileReadError> = await File(path = Path(value = "logo.png")).bytes()
+```
+
+[Back to File](#file)
+
+##### create (File)
+
+Makes a new file holding the text. It fails with a `FileAlreadyExistsError` when a file is already there, and never replaces it: use [overwrite](#overwrite-file) for that. The folder that holds it must exist: see [create (Directory)](#create-directory).
+
+<!-- skip -->
+```typescript
+async function (file: File) create(content: String): Result<Nothing, FileCreateError>
+```
+
+`FileCreateError` is `FileAlreadyExistsError`, `NotAFileError` (a folder is there), `ParentDirectoryNotFoundError`, `AccessDeniedError`, `DiskFullError` or `UnknownFileSystemError`.
+
+```typescript
+from vex import File
+from vex import FileCreateError
+from vex import Nothing
+from vex import Path
+from vex import Result
+
+variable created: Result<Nothing, FileCreateError> = await File(path = Path(value = "notes.txt")).create(content = "Buy bread.")
+```
+
+[Back to File](#file)
+
+##### overwrite (File)
+
+Replaces the text of a file that exists. It fails with a `FileNotFoundError` when there is no file: use [create](#create-file) for that.
+
+<!-- skip -->
+```typescript
+async function (file: File) overwrite(content: String): Result<Nothing, FileWriteError>
+```
+
+`FileWriteError` is `FileNotFoundError`, `NotAFileError`, `AccessDeniedError`, `DiskFullError` or `UnknownFileSystemError`.
+
+```typescript
+from vex import File
+from vex import FileWriteError
+from vex import Nothing
+from vex import Path
+from vex import Result
+
+variable saved: Result<Nothing, FileWriteError> = await File(path = Path(value = "notes.txt")).overwrite(content = "Buy milk.")
+```
+
+[Back to File](#file)
+
+##### append (File)
+
+Adds the text at the end of a file that exists. It fails with a `FileNotFoundError` when there is no file: [create](#create-file) it first.
+
+<!-- skip -->
+```typescript
+async function (file: File) append(content: String): Result<Nothing, FileWriteError>
+```
+
+```typescript
+from vex import File
+from vex import FileWriteError
+from vex import Nothing
+from vex import Path
+from vex import Result
+
+variable logged: Result<Nothing, FileWriteError> = await File(path = Path(value = "app.log")).append(content = "Started.")
+```
+
+[Back to File](#file)
+
+##### exists (File)
+
+Checks that a file is there now. A folder is not a file: `exists` gives `Boolean.False` for it. It never fails: a path the program may not look at gives `Boolean.False` too.
+
+<!-- skip -->
+```typescript
+async function (file: File) exists(): Boolean
+```
+
+The file can change between this check and the next call, since another program can delete or create it meanwhile. To read a file, read it and match `FileNotFoundError`, rather than checking first: that is always right.
+
+```typescript
+from vex import Boolean
+from vex import File
+from vex import Path
+
+variable configured: Boolean = await File(path = Path(value = "config.json")).exists()
+```
+
+[Back to File](#file)
+
+##### copy (File)
+
+Copies the file to a new one. It fails with a `FileAlreadyExistsError` when the destination exists, and never replaces it. A copy that fails halfway is removed.
+
+<!-- skip -->
+```typescript
+async function (file: File) copy(to: File): Result<Nothing, FileCopyError>
+```
+
+`FileCopyError` is `FileNotFoundError`, `NotAFileError`, `FileAlreadyExistsError`, `ParentDirectoryNotFoundError`, `AccessDeniedError`, `DiskFullError` or `UnknownFileSystemError`.
+
+```typescript
+from vex import File
+from vex import FileCopyError
+from vex import Nothing
+from vex import Path
+from vex import Result
+
+variable backup: Result<Nothing, FileCopyError> = await File(path = Path(value = "notes.txt")).copy(to = File(path = Path(value = "notes.backup.txt")))
+```
+
+[Back to File](#file)
+
+##### move (File)
+
+Moves or renames the file. It fails with a `FileAlreadyExistsError` when the destination exists, and never replaces it. To another disk, the file is copied, then deleted, which the program does not see.
+
+<!-- skip -->
+```typescript
+async function (file: File) move(to: File): Result<Nothing, FileMoveError>
+```
+
+`FileMoveError` holds the same errors as `FileCopyError`.
+
+```typescript
+from vex import File
+from vex import FileMoveError
+from vex import Nothing
+from vex import Path
+from vex import Result
+
+variable archived: Result<Nothing, FileMoveError> = await File(path = Path(value = "notes.txt")).move(to = File(path = Path(value = "archive/notes.txt")))
+```
+
+[Back to File](#file)
+
+##### size (File)
+
+Gives the size of the file, as a [FileSize](#filesize).
+
+<!-- skip -->
+```typescript
+async function (file: File) size(): Result<FileSize, FileReadError>
+```
+
+```typescript
+from vex import File
+from vex import FileReadError
+from vex import FileSize
+from vex import Path
+from vex import Result
+
+variable size: Result<FileSize, FileReadError> = await File(path = Path(value = "video.mp4")).size()
+```
+
+[Back to File](#file)
+
+##### delete (File)
+
+Deletes the file. A folder is not deleted with it: see [delete (Directory)](#delete-directory).
+
+<!-- skip -->
+```typescript
+async function (file: File) delete(): Result<Nothing, FileDeleteError>
+```
+
+`FileDeleteError` is `FileNotFoundError`, `NotAFileError`, `AccessDeniedError` or `UnknownFileSystemError`.
+
+```typescript
+from vex import File
+from vex import FileDeleteError
+from vex import Nothing
+from vex import Path
+from vex import Result
+
+variable deleted: Result<Nothing, FileDeleteError> = await File(path = Path(value = "notes.txt")).delete()
+```
+
+[Back to File](#file)
+
+#### Directory
+
+A Directory names a folder by its [Path](#path): `Directory(path = Path(value = "invoices"))`. Like a [File](#file), making one never fails, and each function reading or changing the disk is called with `await`.
+
+- [path (Directory)](#path-directory)
+- [files (Directory)](#files-directory)
+- [exists (Directory)](#exists-directory)
+- [create (Directory)](#create-directory)
+- [delete (Directory)](#delete-directory)
+
+##### path (Directory)
+
+Gives the path of the folder.
+
+<!-- skip -->
+```typescript
+function (directory: Directory) path(): Path
+```
+
+[Back to Directory](#directory)
+
+##### files (Directory)
+
+Gives the files of the folder, sorted by path, not its folders. With `recursive = Boolean.True`, the files of the folders inside it come too, at any depth. Each file's path starts with the folder's: the files of `invoices` are like `invoices/2026.csv`.
+
+<!-- skip -->
+```typescript
+async function (directory: Directory) files(recursive: Boolean): Result<List<File>, DirectoryReadError>
+```
+
+`DirectoryReadError` is `DirectoryNotFoundError`, `NotADirectoryError`, `AccessDeniedError` or `UnknownFileSystemError`.
+
+```typescript
+from vex import Boolean
+from vex import Directory
+from vex import DirectoryReadError
+from vex import File
+from vex import List
+from vex import Path
+from vex import Result
+
+variable invoices: Result<List<File>, DirectoryReadError> = await Directory(path = Path(value = "invoices")).files(recursive = Boolean.False)
+```
+
+[Back to Directory](#directory)
+
+##### exists (Directory)
+
+Checks that a folder is there now. A file is not a folder. Like [exists (File)](#exists-file), it never fails, and the folder can change right after.
+
+<!-- skip -->
+```typescript
+async function (directory: Directory) exists(): Boolean
+```
+
+[Back to Directory](#directory)
+
+##### create (Directory)
+
+Makes the folder. It fails with a `DirectoryAlreadyExistsError` when it is already there. The folders that hold it are made too only with `parents = Boolean.True`; with `Boolean.False`, a missing one is a `ParentDirectoryNotFoundError`.
+
+<!-- skip -->
+```typescript
+async function (directory: Directory) create(parents: Boolean): Result<Nothing, DirectoryCreateError>
+```
+
+`DirectoryCreateError` is `DirectoryAlreadyExistsError`, `NotADirectoryError` (a file is there, or holds the place of a folder above it), `ParentDirectoryNotFoundError`, `AccessDeniedError`, `DiskFullError` or `UnknownFileSystemError`.
+
+```typescript
+from vex import Boolean
+from vex import Directory
+from vex import DirectoryCreateError
+from vex import Nothing
+from vex import Path
+from vex import Result
+
+variable created: Result<Nothing, DirectoryCreateError> = await Directory(path = Path(value = "invoices/2026")).create(parents = Boolean.True)
+```
+
+[Back to Directory](#directory)
+
+##### delete (Directory)
+
+Deletes the folder, only when it is empty: otherwise it fails with a `DirectoryNotEmptyError`.
+
+<!-- skip -->
+```typescript
+async function (directory: Directory) delete(): Result<Nothing, DirectoryDeleteError>
+```
+
+`DirectoryDeleteError` is `DirectoryNotFoundError`, `NotADirectoryError`, `DirectoryNotEmptyError`, `AccessDeniedError` or `UnknownFileSystemError`.
+
+[Back to Directory](#directory)
+
+#### FileSize
+
+The size of a file, from [size (File)](#size-file): the exact number of bytes, and a text to show to people.
+
+- [byte_count (FileSize)](#byte_count-filesize)
+- [to_text (FileSize)](#to_text-filesize)
+
+##### byte_count (FileSize)
+
+Gives the exact number of bytes.
+
+<!-- skip -->
+```typescript
+function (size: FileSize) byte_count(): Integer
+```
+
+[Back to FileSize](#filesize)
+
+##### to_text (FileSize)
+
+Gives the size as people read it, by powers of 1000, like macOS does: `512 bytes`, `1 KB` (1000 bytes), `1.5 MB`, up to `EB`. It is rounded to one digit after the dot, half up, and a size that rounds to 1000 of a unit is written with the next one: `1 MB` rather than `1000 KB`.
+
+<!-- skip -->
+```typescript
+function (size: FileSize) to_text(): String
+```
+
+```typescript
+from vex import File
+from vex import FileSize
+from vex import Path
+from vex import Result
+from vex import String
+
+// "1.2 MB" for 1234567 bytes
+variable shown: String = match await File(path = Path(value = "video.mp4")).size() {
+  Result.Ok(size: FileSize) -> size.to_text()
+  Result.Error -> "unknown size"
+}
+```
+
+[Back to FileSize](#filesize)
+
 [Back to API](#api)
 
 [Back to Documentation](#documentation)
@@ -5034,7 +5638,11 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - `again` only follows `return`, so it is always the last step;
     - a last-step call to itself without `again` does not compile either, so every loop is visible in the code;
     - vexc writes the loop itself, in the C code and in `vexc --run`, instead of counting on the C compiler.
-  - [ ] **Files, network and console input**, with reading a file line by line in constant memory.
+  - [ ] **Files, network and console input**
+    - [x] **Files and folders**: `Path`, `File` and `Directory`, to read, write, copy, move and delete whole files, and to list, make and delete folders, with one union of errors per function. In the playground, they are kept in memory. See [File](#file).
+    - [ ] reading a file line by line in constant memory, with `File(...).lines()`, and writing one a line at a time, with `File(...).writer()`;
+    - [ ] network;
+    - [ ] console input.
   - [ ] **JSON**: `response.json<Book>()`.
   - [x] **`Bytes`**: raw data, for files and HTTP bodies. See [Bytes](#bytes).
   - [x] **`Random.bytes(length =)`**: secure random bytes, for tokens and keys. See [bytes (Random)](#bytes-random).
@@ -5054,11 +5662,13 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
 - **0.4**
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - [ ] **Imports first**: an import after the first line of code does not compile, and the formatter moves it up with the others.
-  - [ ] **Finding files**: `Directory(path = "...").find_files(pattern = ...)`, with a pattern written like a query for full type safety, like `RegularExpression.start_with(...).and(...)`, instead of a text the compiler cannot check.
-  - [ ] **The type of a file**: `File(path = "...").type()` gives a `Mime`, like `application/json`, also knowing that `application/scim+json` is JSON. To discuss: finding it from the file's first bytes, from its extension, or both.
+  - [ ] **Finding files**: `Directory(path = Path(value = "...")).find_files(pattern = ...)`, with a pattern written like a query for full type safety, like `RegularExpression.start_with(...).and(...)`, instead of a text the compiler cannot check.
+  - [ ] **The type of a file**: `File(path = Path(value = "...")).type()` gives a `Mime`, like `application/json`, also knowing that `application/scim+json` is JSON. To discuss: finding it from the file's first bytes, from its extension, or both.
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
   - [ ] **Unused variables**: a variable that is never read does not compile, like an import never used, and the editor grays it out, like it does for imports.
+  - [ ] **Default values**: for the fields of a type and the parameters of a function, so an argument can be left out when its value is the usual one. To discuss: how a default stays visible, with "no hidden rules".
+  - [ ] **Deleting what a folder holds**: like `Directory.delete(only_if_empty = Boolean.False)`, and whether `File.delete` takes the same argument. To discuss: the names, and which value is the safe default, with default values above.
   - [ ] **Freeing a value in the middle of a statement**: right at its last use, not when the statement ends, so its memory can be reused in place, like a list growing with `append` without being copied each time.
 - **1.0**
   - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.

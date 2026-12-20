@@ -1,0 +1,4 @@
+file_interpolation.vex:8:34
+"file" is a File, which cannot go inside "${...}" itself. Its path can: put it in a variable first,
+variable path: Path = file.path(), then write ${path}.
+(does not compile)

@@ -1,0 +1,18 @@
+file_wrong_path.vex:8:35
+File(path = ...) takes a Path, not a String. Write the path in the code with Path(value = "..."),
+or make one from a text with .to_path(), which gives a Result.
+
+file_wrong_path.vex:9:47
+Directory(path = ...) takes a Path, but this is an Integer.
+
+file_wrong_path.vex:10:29
+"File" has no argument named "name". Its arguments are: path.
+
+file_wrong_path.vex:11:26
+size is a function of File values, so it is called on a value: file.size(...).
+
+file_wrong_path.vex:12:25
+join is a function of Path values, so it is called on a value: path.join(...).
+
+5 errors.
+(does not compile)

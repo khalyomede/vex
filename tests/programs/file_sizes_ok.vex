@@ -1,0 +1,72 @@
+platform console
+
+from vex import Boolean
+from vex import DivisionError
+from vex import File
+from vex import FileCreateError
+from vex import FileDeleteError
+from vex import FileReadError
+from vex import FileSize
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Result
+from vex import String
+
+union SizeError {
+    DivisionError
+    FileCreateError
+    FileDeleteError
+    FileReadError
+    OutputError
+}
+
+// A text of count letters, built by halves.
+function (count: Integer) letters(): Result<String, DivisionError> {
+    return match count.is_greater_than(value = 0) {
+        Boolean.False -> Result.Ok(value = "")
+        Boolean.True -> {
+            variable half: Integer = try count.divide(value = 2)
+            variable rest: Integer = try count.remainder(value = 2)
+            variable part: String = try half.letters()
+
+            yield match rest.equals(value = 1) {
+                Boolean.True -> Result.Ok(value = "x${part}${part}")
+                Boolean.False -> Result.Ok(value = "${part}${part}")
+            }
+        }
+    }
+}
+
+// Writes a file of count bytes, then prints its size.
+async function (count: Integer) measure(): Result<Nothing, SizeError> {
+    variable file: File = File(path = Path(value = "size.txt"))
+
+    try await file.create(content = try count.letters())
+
+    variable size: FileSize = try await file.size()
+
+    try await file.delete()
+
+    variable exact: Integer = size.byte_count()
+    variable text: String = size.to_text()
+
+    return await Output.log(message = "${exact}: ${text}")
+}
+
+variable counts: List<Integer> = [0, 1, 999, 1000, 1049, 1050, 1536, 999949, 999950, 1000000, 1234567]
+
+variable measured: Result<Integer, SizeError> = await counts.aggregate(start = 0, with = async function (count: Integer, done: Integer): Result<Integer, SizeError> {
+    return match await count.measure() {
+        Result.Ok -> Result.Ok(value = done)
+        Result.Error(error: SizeError) -> Result.Error(value = error)
+    }
+})
+
+return match measured {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,13 @@
+platform console
+
+from vex import List
+from vex import Path
+from vex import String
+
+variable name: String = "src/main.vex"
+variable parts: List<String> = ["src", "main.vex"]
+variable from_text: Path = Path(value = name)
+variable from_parts: Path = Path(value = parts)
+variable not_checked: Path = name.to_path()
+
+return 0

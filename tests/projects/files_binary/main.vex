@@ -1,0 +1,85 @@
+platform console
+module app
+
+from vex import AccessDeniedError
+from vex import Boolean
+from vex import Bytes
+from vex import Directory
+from vex import File
+from vex import FileContentError
+from vex import FileNotFoundError
+from vex import FileReadError
+from vex import List
+from vex import NotAFileError
+from vex import NotUtf8TextError
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Result
+from vex import String
+from vex import UnknownFileSystemError
+
+async function (label: String) text(file: File): Result<Nothing, OutputError> {
+    variable shown: String = match await file.content() {
+        Result.Ok(content: String) -> content
+        Result.Error(error: FileContentError) -> match error {
+            NotUtf8TextError -> "not a UTF-8 text"
+            FileNotFoundError
+            NotAFileError
+            AccessDeniedError
+            UnknownFileSystemError -> error.message()
+        }
+    }
+
+    return await Output.log(message = "${label}: ${shown}")
+}
+
+async function (label: String) raw(file: File): Result<Nothing, OutputError> {
+    variable shown: String = match await file.bytes() {
+        Result.Ok(bytes: Bytes) -> bytes.to_hex()
+        Result.Error(error: FileReadError) -> error.message()
+    }
+
+    return await Output.log(message = "${label}: ${shown}")
+}
+
+async function (label: String) list(folder: Directory): Result<Nothing, OutputError> {
+    variable shown: String = match await folder.files(recursive = Boolean.True) {
+        Result.Ok(files: List<File>) -> files.map(with = function (file: File): String {
+            return file.path().to_string()
+        }).join(separator = ", ")
+        Result.Error -> "no files"
+    }
+
+    return await Output.log(message = "${label}: ${shown}")
+}
+
+async function (label: String) run(): Result<Nothing, OutputError> {
+    variable image: File = File(path = Path(value = "data/image.bin"))
+    variable notes: File = File(path = Path(value = "data/notes.txt"))
+    variable empty: Directory = Directory(path = Path(value = "data/empty"))
+
+    try await "image as text".text(file = image)
+    try await "image as bytes".raw(file = image)
+    try await "notes as text".text(file = notes)
+    try await "notes as bytes".raw(file = notes)
+    try await "files".list(folder = Directory(path = Path(value = "data")))
+
+    variable made: String = match await empty.create(parents = Boolean.False) {
+        Result.Ok -> "made"
+        Result.Error -> "not made"
+    }
+
+    try await "empty folder ${made}".list(folder = empty)
+
+    return match await empty.delete() {
+        Result.Ok -> Result.Ok
+        Result.Error -> await Output.log(message = "not deleted")
+    }
+}
+
+return match await "files".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

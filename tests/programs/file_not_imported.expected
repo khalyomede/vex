@@ -1,0 +1,4 @@
+file_not_imported.vex:5:16
+File is a built-in, and a file imports every built-in it names.
+Import it: from vex import File
+(does not compile)

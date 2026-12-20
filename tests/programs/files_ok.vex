@@ -1,0 +1,160 @@
+platform console
+
+from vex import Boolean
+from vex import Directory
+from vex import DirectoryCreateError
+from vex import DirectoryDeleteError
+from vex import DirectoryReadError
+from vex import File
+from vex import FileContentError
+from vex import FileCopyError
+from vex import FileCreateError
+from vex import FileDeleteError
+from vex import FileMoveError
+from vex import FileReadError
+from vex import FileSize
+from vex import FileWriteError
+from vex import Integer
+from vex import InvalidPathError
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Result
+from vex import String
+
+union StepError {
+    OutputError
+    FileContentError
+    FileCreateError
+    FileWriteError
+    FileCopyError
+    FileMoveError
+    FileReadError
+    FileDeleteError
+    DirectoryReadError
+    DirectoryCreateError
+    DirectoryDeleteError
+    InvalidPathError
+}
+
+// Prints what a step gave: ok, or the error's message.
+async function (label: String) show(result: Result<Nothing, StepError>): Result<Nothing, OutputError> {
+    variable outcome: String = match result {
+        Result.Ok -> "ok"
+        Result.Error(error: StepError) -> error.message()
+    }
+
+    return await Output.log(message = "${label}: ${outcome}")
+}
+
+async function (label: String) show_text(result: Result<String, FileContentError>): Result<Nothing, OutputError> {
+    variable outcome: String = match result {
+        Result.Ok(text: String) -> "[${text}]"
+        Result.Error(error: FileContentError) -> error.message()
+    }
+
+    return await Output.log(message = "${label}: ${outcome}")
+}
+
+async function (label: String) show_files(result: Result<List<File>, DirectoryReadError>): Result<Nothing, OutputError> {
+    variable outcome: String = match result {
+        Result.Ok(files: List<File>) -> files.map(with = function (file: File): String {
+            return file.path().to_string()
+        }).join(separator = ", ")
+        Result.Error(error: DirectoryReadError) -> error.message()
+    }
+
+    return await Output.log(message = "${label}: [${outcome}]")
+}
+
+async function (label: String) show_size(result: Result<FileSize, FileReadError>): Result<Nothing, OutputError> {
+    variable outcome: String = match result {
+        Result.Ok(size: FileSize) -> {
+            variable count: Integer = size.byte_count()
+            variable text: String = size.to_text()
+
+            yield "${count} bytes, shown as ${text}"
+        }
+        Result.Error(error: FileReadError) -> error.message()
+    }
+
+    return await Output.log(message = "${label}: ${outcome}")
+}
+
+async function (label: String) show_boolean(value: Boolean): Result<Nothing, OutputError> {
+    return await Output.log(message = "${label}: ${value}")
+}
+
+async function (name: String) demo(): Result<Nothing, StepError> {
+    variable root: Path = try name.to_path()
+    variable folder: Directory = Directory(path = root)
+    variable notes: File = File(path = try root.join(part = "notes.txt"))
+    variable copy: File = File(path = try root.join(part = "copy.txt"))
+    variable moved: File = File(path = try root.join(part = "moved.txt"))
+    variable missing: File = File(path = try root.join(part = "missing.txt"))
+    variable inner: Directory = Directory(path = try ["work", "a", "b"].to_path())
+    variable deep: File = File(path = try Path.from_parts(parts = ["work", "a", "b", "deep.txt"]))
+    variable orphan: Directory = Directory(path = Path(value = "work/x/y"))
+
+    try await "folder exists before".show_boolean(value = await folder.exists())
+    try await "create the folder".show(result = await folder.create(parents = Boolean.False))
+    try await "create it again".show(result = await folder.create(parents = Boolean.False))
+    try await "folder exists after".show_boolean(value = await folder.exists())
+    try await "create notes".show(result = await notes.create(content = "hello"))
+    try await "create notes again".show(result = await notes.create(content = "again"))
+    try await "notes exists".show_boolean(value = await notes.exists())
+    try await "append".show(result = await notes.append(content = ", world"))
+    try await "content".show_text(result = await notes.content())
+    try await "overwrite".show(result = await notes.overwrite(content = "bonjour, ça va ?"))
+    try await "content".show_text(result = await notes.content())
+    try await "size".show_size(result = await notes.size())
+    try await "overwrite a missing file".show(result = await missing.overwrite(content = "no"))
+    try await "append to a missing file".show(result = await missing.append(content = "no"))
+    try await "read a missing file".show_text(result = await missing.content())
+    try await "size of a missing file".show_size(result = await missing.size())
+    try await "missing exists".show_boolean(value = await missing.exists())
+    try await "copy".show(result = await notes.copy(to = copy))
+    try await "copy again".show(result = await notes.copy(to = copy))
+    try await "copy a missing file".show(result = await missing.copy(to = moved))
+    try await "content of the copy".show_text(result = await copy.content())
+    try await "move".show(result = await copy.move(to = moved))
+    try await "copy exists".show_boolean(value = await copy.exists())
+    try await "moved exists".show_boolean(value = await moved.exists())
+    try await "move onto a file".show(result = await notes.move(to = moved))
+    try await "move a missing file".show(result = await missing.move(to = copy))
+    try await "content of the moved file".show_text(result = await moved.content())
+    try await "folders without parents".show(result = await inner.create(parents = Boolean.False))
+    try await "folders with parents".show(result = await inner.create(parents = Boolean.True))
+    try await "folders with parents again".show(result = await inner.create(parents = Boolean.True))
+    try await "a folder in a missing one".show(result = await orphan.create(parents = Boolean.False))
+    try await "deep file".show(result = await deep.create(content = ""))
+    try await "file in a missing folder".show(result = await File(path = Path(value = "work/x/y.txt")).create(content = ""))
+    try await "files".show_files(result = await folder.files(recursive = Boolean.False))
+    try await "files, recursive".show_files(result = await folder.files(recursive = Boolean.True))
+    try await "files of a missing folder".show_files(result = await orphan.files(recursive = Boolean.False))
+    try await "files of a file".show_files(result = await Directory(path = notes.path()).files(recursive = Boolean.False))
+    try await "content of a folder".show_text(result = await File(path = root).content())
+    try await "a folder as a file exists".show_boolean(value = await File(path = root).exists())
+    try await "a file as a folder exists".show_boolean(value = await Directory(path = notes.path()).exists())
+    try await "delete a folder that is not empty".show(result = await folder.delete())
+    try await "delete a file as a folder".show(result = await Directory(path = notes.path()).delete())
+    try await "delete a folder as a file".show(result = await File(path = root).delete())
+    try await "delete notes".show(result = await notes.delete())
+    try await "delete notes again".show(result = await notes.delete())
+    try await "delete moved".show(result = await moved.delete())
+    try await "delete deep".show(result = await deep.delete())
+    try await "delete b".show(result = await inner.delete())
+    try await "delete a".show(result = await Directory(path = Path(value = "work/a")).delete())
+    try await "delete the folder".show(result = await folder.delete())
+    try await "delete it again".show(result = await folder.delete())
+    try await "folder exists at the end".show_boolean(value = await folder.exists())
+
+    return Result.Ok
+}
+
+return match await "work".demo() {
+    Result.Ok -> 0
+    Result.Error(error: StepError) -> 1
+}

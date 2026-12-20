@@ -1,0 +1,71 @@
+platform console
+
+from vex import Boolean
+from vex import File
+from vex import FileContentError
+from vex import FileCreateError
+from vex import FileDeleteError
+from vex import FileReadError
+from vex import FileSize
+from vex import FileWriteError
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Path
+from vex import Result
+from vex import String
+
+union LogError {
+    FileContentError
+    FileCreateError
+    FileDeleteError
+    FileReadError
+    FileWriteError
+    OutputError
+    OverflowError
+}
+
+type Log {
+    file: File
+}
+
+// Each round adds a line to the log, reads it all back and lists the folder.
+async function (log: Log) write(rounds: Integer): Result<Nothing, LogError> {
+    return match rounds.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable file: File = log.file
+            variable next: Integer = try rounds.subtract(value = 1)
+
+            try await file.append(content = "round ${rounds}, ")
+
+            variable content: String = try await file.content()
+            variable size: FileSize = try await file.size()
+            variable shown: String = size.to_text()
+            variable path: Path = file.path()
+
+            return again await log.write(rounds = next)
+        }
+        Boolean.False -> Result.Ok
+    }
+}
+
+async function (log: Log) run(): Result<Nothing, LogError> {
+    variable file: File = log.file
+
+    try await file.create(content = "")
+    try await log.write(rounds = 2000)
+
+    variable size: FileSize = try await file.size()
+    variable count: Integer = size.byte_count()
+
+    try await file.delete()
+
+    return await Output.log(message = "${count} bytes written")
+}
+
+return match await Log(file = File(path = Path(value = "log.txt"))).run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

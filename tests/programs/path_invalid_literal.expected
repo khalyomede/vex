@@ -1,0 +1,11 @@
+path_invalid_literal.vex:5:39
+"src//main.vex" is not a valid path: a path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".
+
+path_invalid_literal.vex:6:40
+"src/" is not a valid path: a path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".
+
+path_invalid_literal.vex:7:37
+"" is not a valid path: a path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".
+
+3 errors.
+(does not compile)

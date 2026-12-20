@@ -1,0 +1,3 @@
+file_error_not_covered.vex:15:46
+This match is not exhaustive: NotUtf8TextError, AccessDeniedError and UnknownFileSystemError are missing.
+(does not compile)

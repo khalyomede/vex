@@ -1,0 +1,9 @@
+platform console
+
+from vex import Path
+
+variable doubled: Path = Path(value = "src//main.vex")
+variable trailing: Path = Path(value = "src/")
+variable empty: Path = Path(value = "")
+
+return 0

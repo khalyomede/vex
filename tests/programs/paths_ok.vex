@@ -1,0 +1,69 @@
+platform console
+
+from vex import Boolean
+from vex import Directory
+from vex import File
+from vex import Integer
+from vex import InvalidPathError
+from vex import List
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Result
+from vex import String
+
+function (label: String) describe(result: Result<Path, InvalidPathError>): String {
+    return match result {
+        Result.Ok(path: Path) -> "${label}: ${path}"
+        Result.Error(error: InvalidPathError) -> "${label}: invalid"
+    }
+}
+
+variable written: Path = Path(value = "src/.gitignore")
+variable root: Path = Path(value = "/")
+variable absolute: Path = Path(value = "/etc/hosts")
+variable file: File = File(path = written)
+variable folder: Directory = Directory(path = absolute)
+variable from_file: Path = file.path()
+variable from_folder: Path = folder.path()
+variable same: Boolean = written.equals(value = from_file)
+variable different: Boolean = written.equals(value = absolute)
+variable text: String = written.to_string()
+variable no_parts: List<String> = []
+
+variable lines: List<String> = [
+    "written: ${written}, root: ${root}, absolute: ${absolute}",
+    "file: ${from_file}, folder: ${from_folder}",
+    "same: ${same}, different: ${different}, text: ${text}",
+    "tests/a.txt".describe(result = "tests/a.txt".to_path()),
+    "/".describe(result = "/".to_path()),
+    "./a/../b".describe(result = "./a/../b".to_path()),
+    "empty".describe(result = "".to_path()),
+    "a//b".describe(result = "a//b".to_path()),
+    "a/".describe(result = "a/".to_path()),
+    "//".describe(result = "//".to_path()),
+    "list".describe(result = ["tests", "examples", "booleans.expected"].to_path()),
+    "one part".describe(result = ["notes.txt"].to_path()),
+    "no part".describe(result = no_parts.to_path()),
+    "empty part".describe(result = ["tests", ""].to_path()),
+    "part with /".describe(result = ["tests/examples", "a"].to_path()),
+    "from_parts".describe(result = Path.from_parts(parts = ["a", "b"])),
+    "from_parts, none".describe(result = Path.from_parts(parts = [])),
+    "join".describe(result = written.join(part = "more")),
+    "join to the root".describe(result = root.join(part = "etc")),
+    "join empty".describe(result = written.join(part = "")),
+    "join with /".describe(result = written.join(part = "a/b")),
+    "join ..".describe(result = written.join(part = ".."))
+]
+
+variable printed: Result<Integer, OutputError> = await lines.aggregate(start = 0, with = async function (line: String, count: Integer): Result<Integer, OutputError> {
+    return match await Output.log(message = line) {
+        Result.Ok -> Result.Ok(value = count)
+        Result.Error(error: OutputError) -> Result.Error(value = error)
+    }
+})
+
+return match printed {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
