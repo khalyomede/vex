@@ -1630,6 +1630,7 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
 - [Built-in errors](#built-in-errors)
   - [OutputError](#outputerror)
   - [File and folder errors](#file-and-folder-errors)
+  - [InputError](#inputerror)
 
 #### Absent values (Maybe)
 
@@ -1800,6 +1801,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
 | `FileNotFoundError`, ... | A file or a folder cannot be read, written or found: see [File and folder errors](#file-and-folder-errors). |
 | `InvalidPathError` | A text or parts do not make a valid [Path](#path). |
+| `InputError` | Reading the console's input fails: see [InputError](#inputerror). |
 
 Every error has a `message()`.
 
@@ -1896,7 +1898,7 @@ Each function of [File](#file) and [Directory](#directory) that can fail gives a
 | `ParentDirectoryNotFoundError` | The folder that should hold a new file or folder does not exist. |
 | `DirectoryNotEmptyError` | A folder to [delete](#delete-directory) is not empty. |
 | `AccessDeniedError` | The program is not allowed to do this, or the disk is read-only. |
-| `NotUtf8TextError` | A file read with [content](#content-file) is not a UTF-8 text. |
+| `NotUtf8TextError` | A file read with [content](#content-file) or [next (LineReader)](#next-linereader) is not a UTF-8 text. The same error comes from the console's input: see [InputError](#inputerror). |
 | `DiskFullError` | The disk is full, or the disk quota is exceeded. |
 | `UnknownFileSystemError` | Any other failure the system reports. |
 | `InvalidPathError` | A text or parts do not make a valid [Path](#path). |
@@ -1904,6 +1906,19 @@ Each function of [File](#file) and [Directory](#directory) that can fail gives a
 The unions: `FileReadError` ([bytes](#bytes-file), [size](#size-file)), `FileContentError` ([content](#content-file), [next (LineReader)](#next-linereader)), `FileCreateError` ([create](#create-file)), `FileOpenError` ([writer](#writer-file)), `FileWriteError` ([overwrite](#overwrite-file), [append](#append-file), [append_line](#append_line-filewriter)), `FileCopyError` ([copy](#copy-file)), `FileMoveError` ([move](#move-file)), `FileDeleteError` ([delete](#delete-file)), `DirectoryReadError` ([files](#files-directory)), `DirectoryCreateError` ([create](#create-directory)) and `DirectoryDeleteError` ([delete](#delete-directory)).
 
 In the playground, files and folders are kept in memory: each run starts with an empty folder.
+
+[Back to Error handling](#error-handling)
+
+#### InputError
+
+Reading a line of the console's input, with [Input.line](#line-input) or [next (InputReader)](#next-inputreader), gives an `InputError`, a union of:
+
+| Error | When |
+|---|---|
+| `NotUtf8TextError` | The line is not a UTF-8 text, or holds a byte 0. The lines after it can still be read. |
+| `UnknownInputError` | Any other failure the system reports, like an input that is a folder. |
+
+The end of the input is not an error: it is `Maybe.None`.
 
 [Back to Error handling](#error-handling)
 
@@ -2226,6 +2241,9 @@ The functions of every built-in type.
 - [LineReader](#linereader)
 - [Line](#line)
 - [FileWriter](#filewriter)
+- [Input](#input)
+- [InputReader](#inputreader)
+- [InputLine](#inputline)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
 
@@ -5787,6 +5805,175 @@ return match await "app".log() {
 
 [Back to API](#api)
 
+#### Input
+
+Input reads the console's input a line at a time: what the user types, a line each time they press Enter, or what is piped into the program, like `cat names.txt | ./main`. Reading waits for the line, so it is called with `await`.
+
+```typescript
+platform console
+
+from vex import Input
+from vex import InputError
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+union GreetError {
+  InputError
+  OutputError
+}
+
+async function (question: String) ask(): Result<Nothing, GreetError> {
+  try await Output.log(message = question)
+
+  variable name: String = match try await Input.line() {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "stranger"
+  }
+
+  return await Output.log(message = "Hello ${name}")
+}
+
+return match await "What is your name?".ask() {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
+```
+
+- **A line has no `\n`**: only `\n` ends a line, and it is not part of the text. A `\r` before it, as typed on Windows, stays in the text, like in [LineReader](#linereader). A last line without a `\n` is a line too.
+- **The end of the input is `Maybe.None`**, not an error: the user pressed Ctrl-D (Ctrl-Z then Enter on Windows), or everything piped in was read. Reading again after the end gives `Maybe.None` again.
+- **The question is written first**, with [Output.log](#hello-world): reading writes nothing.
+- **In the playground**, each line is typed in the browser's dialog, which shows what the program printed since the line before. Cancel ends the input.
+
+To read every line, call [Input.line](#line-input) in a function that calls itself with `again`, or go through an [InputReader](#inputreader) from [Input.lines](#lines-input), like the lines of a file.
+
+- [line (Input)](#line-input)
+- [lines (Input)](#lines-input)
+
+##### line (Input)
+
+Reads the next line of the input: `Maybe.Some` with its text, or `Maybe.None` once the input ended. It fails with an [InputError](#inputerror).
+
+<!-- skip -->
+```typescript
+async function Input.line(): Result<Maybe<String>, InputError>
+```
+
+[Back to Input](#input)
+
+##### lines (Input)
+
+Gives an [InputReader](#inputreader) of the lines not read yet. It reads nothing yet, so it never fails: each [next](#next-inputreader) does.
+
+<!-- skip -->
+```typescript
+function Input.lines(): InputReader
+```
+
+```typescript
+from vex import Input
+from vex import InputReader
+
+variable reader: InputReader = Input.lines()
+```
+
+[Back to Input](#input)
+
+#### InputReader
+
+An InputReader reads the console's input a line at a time, from [Input.lines](#lines-input), and looks like a [LineReader](#linereader): [next](#next-inputreader) gives the line, with a new InputReader for the lines after it. The input can be read only once, so a reader reads its line at its first `next()` and keeps it: calling `next()` again on the same reader gives the same line, and an InputReader never changes. Each reader no longer used is freed, so a loop over any number of lines runs in constant memory.
+
+```typescript
+platform console
+
+from vex import Input
+from vex import InputError
+from vex import InputLine
+from vex import InputReader
+from vex import Integer
+from vex import Maybe
+from vex import Output
+from vex import OverflowError
+from vex import Result
+
+union CountError {
+  InputError
+  OverflowError
+}
+
+type Counting {
+  reader: InputReader
+}
+
+async function (counting: Counting) count(total: Integer): Result<Integer, CountError> {
+  return match try await counting.reader.next() {
+    Maybe.Some(value: InputLine) -> {
+      variable next: Integer = try total.add(value = 1)
+
+      return again await Counting(reader = value.next()).count(total = next)
+    }
+    Maybe.None -> Result.Ok(value = total)
+  }
+}
+
+return match await Counting(reader = Input.lines()).count(total = 0) {
+  Result.Ok(total: Integer) -> match await Output.log(message = "${total} lines") {
+    Result.Ok -> 0
+    Result.Error -> 1
+  }
+  Result.Error -> 1
+}
+```
+
+[Input.line](#line-input) and readers read from the same input: a reader not read yet reads the next line not read by anything else.
+
+- [next (InputReader)](#next-inputreader)
+
+##### next (InputReader)
+
+Reads the next line: `Maybe.Some` with the [InputLine](#inputline), or `Maybe.None` once the input ended. It fails with an [InputError](#inputerror). On the same reader, it gives the same answer each time.
+
+<!-- skip -->
+```typescript
+async function (reader: InputReader) next(): Result<Maybe<InputLine>, InputError>
+```
+
+[Back to InputReader](#inputreader)
+
+#### InputLine
+
+A line of the console's input, from [next (InputReader)](#next-inputreader).
+
+- [text (InputLine)](#text-inputline)
+- [next (InputLine)](#next-inputline)
+
+##### text (InputLine)
+
+Gives the text of the line, without its `\n`.
+
+<!-- skip -->
+```typescript
+function (line: InputLine) text(): String
+```
+
+[Back to InputLine](#inputline)
+
+##### next (InputLine)
+
+Gives the [InputReader](#inputreader) of the lines after this one.
+
+<!-- skip -->
+```typescript
+function (line: InputLine) next(): InputReader
+```
+
+[Back to InputLine](#inputline)
+
+[Back to API](#api)
+
 [Back to Documentation](#documentation)
 
 [Back to summary](#summary)
@@ -5830,11 +6017,12 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - [ ] **`aggregate_lines`**: `File(...).aggregate_lines(start =, with =)` goes through every line of a file in constant memory, like `aggregate` on a list, for counting or summing without writing the loop by hand. It is built on [LineReader](#linereader).
     - [ ] writing `Bytes` to a file, with HTTP;
     - [ ] network;
-    - [ ] console input.
+    - [x] **Console input**: reading what the user types, or what is piped in, a line at a time, with `Input.line()`, or with `Input.lines()` and an `InputReader`, in constant memory. In the playground, each line is typed in the browser's dialog. See [Input](#input).
   - [ ] **JSON**: `response.json<Book>()`.
   - [x] **`Bytes`**: raw data, for files and HTTP bodies. See [Bytes](#bytes).
   - [x] **`Random.bytes(length =)`**: secure random bytes, for tokens and keys. See [bytes (Random)](#bytes-random).
   - [ ] **Fakes for `Random` in tests**, to fix the values.
+    - the console's [Input](#input) too, to give a test the lines it reads.
     - to discuss: a seed, so a test or a simulation draws the same values at every run. Only where it is asked for, like in tests, since the secure source has no seed on purpose: a program's tokens and keys must never be guessable.
   - [x] **Every error at once**: the compiler lists all the errors of a program, instead of stopping at the first one. See [Commands](#commands).
     - after an error, it goes on with the next statement and the next function, and leaves out what only follows from that error, like each use of a variable whose type is unknown, or each call to a function whose signature is wrong;

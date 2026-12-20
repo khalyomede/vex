@@ -1,0 +1,47 @@
+platform console
+
+from vex import Input
+from vex import InputError
+from vex import InputLine
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+// Reads one line, and says what came: a line that is not UTF-8 is an error, and the
+// lines after it are still read.
+async function (label: String) show(): Result<Nothing, OutputError> {
+    variable shown: String = match await Input.line() {
+        Result.Ok(line: Maybe<String>) -> match line {
+            Maybe.Some(value: String) -> "[${value}]"
+            Maybe.None -> "ended"
+        }
+        Result.Error(error: InputError) -> error.message()
+    }
+
+    return await Output.log(message = "${label}: ${shown}")
+}
+
+async function (label: String) run(): Result<Nothing, OutputError> {
+    try await "first".show()
+    try await "second".show()
+    try await "third".show()
+    try await "fourth".show()
+
+    variable read: String = match await Input.lines().next() {
+        Result.Ok(line: Maybe<InputLine>) -> match line {
+            Maybe.Some -> "a line"
+            Maybe.None -> "ended"
+        }
+        Result.Error(error: InputError) -> error.message()
+    }
+
+    return await Output.log(message = "reader: ${read}")
+}
+
+return match await "input".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

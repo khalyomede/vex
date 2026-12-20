@@ -1,0 +1,11 @@
+platform console
+
+from vex import Input
+from vex import InputReader
+from vex import String
+
+variable reader: InputReader = Input.lines()
+variable read: String = Input.read()
+variable next: InputReader = InputReader.next()
+
+return 0

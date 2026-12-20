@@ -1,0 +1,65 @@
+platform console
+
+from vex import Boolean
+from vex import Input
+from vex import InputError
+from vex import InputLine
+from vex import InputReader
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+union LoopError {
+    InputError
+    OutputError
+    OverflowError
+}
+
+// Half the lines with Input.line(), each round reading one.
+async function (total: Integer) count_lines(rounds: Integer): Result<Integer, LoopError> {
+    return match rounds.is_greater_than(value = 0) {
+        Boolean.True -> match try await Input.line() {
+            Maybe.Some(value: String) -> {
+                variable next: Integer = try total.add(value = value.length())
+                variable left: Integer = try rounds.subtract(value = 1)
+
+                return again await next.count_lines(rounds = left)
+            }
+            Maybe.None -> Result.Ok(value = total)
+        }
+        Boolean.False -> Result.Ok(value = total)
+    }
+}
+
+type Counting {
+    reader: InputReader
+}
+
+// The rest with a reader: each round's line is freed before the next one.
+async function (counting: Counting) count(total: Integer): Result<Integer, LoopError> {
+    return match try await counting.reader.next() {
+        Maybe.Some(value: InputLine) -> {
+            variable next: Integer = try total.add(value = 1)
+
+            return again await Counting(reader = value.next()).count(total = next)
+        }
+        Maybe.None -> Result.Ok(value = total)
+    }
+}
+
+async function (name: String) run(): Result<Nothing, LoopError> {
+    variable symbols: Integer = try await 0.count_lines(rounds = 3000)
+    variable total: Integer = try await Counting(reader = Input.lines()).count(total = 0)
+
+    return await Output.log(message = "${symbols} symbols in the first 3000 lines, then ${total} lines")
+}
+
+return match await "input".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

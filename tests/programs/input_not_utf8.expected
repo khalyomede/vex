@@ -1,0 +1,6 @@
+first: [good]
+second: The text read is not UTF-8.
+third: [fine]
+fourth: The text read is not UTF-8.
+reader: ended
+exit 0

@@ -18,7 +18,8 @@
 # with AddressSanitizer, so a value used after it was freed, or freed twice, stops the
 # program, and its report fails the test too.
 #
-#   tests/programs/name.vex        a program in one file
+#   tests/programs/name.vex        a program in one file, given tests/programs/name.input as
+#                                  its input when there is one (a project: main.input)
 #   tests/projects/name/main.vex   a program and its modules
 #   tests/examples/name.expected   the programs in examples/, and the places project
 #   tests/todos/name/main.vex      a program whose todos are listed with vexc --todos --fail
@@ -65,6 +66,12 @@ selected() {
   return 1
 }
 
+# input <folder> <file>: what the program reads as its input, the same for both runs:
+# its .input file, or nothing.
+input() {
+  if [ -f "$1/${2%.vex}.input" ]; then echo "$1/${2%.vex}.input"; else echo /dev/null; fi
+}
+
 # result <folder> <file>: compiles the file inside the folder, and prints the compiler's
 # message, or the program's output and exit code.
 result() {
@@ -72,7 +79,7 @@ result() {
   binary="$1/${2%.vex}"
   if [ -x "$binary" ]; then
     rm -f "$work/alive"
-    (cd "$1" && VEX_LEAKS="$work/alive" "./${2%.vex}" 2>&1; echo "exit $?")
+    (cd "$1" && VEX_LEAKS="$work/alive" "./${2%.vex}" < "$(input "$1" "$2")" 2>&1; echo "exit $?")
   else
     echo "$out"
     echo "(does not compile)"
@@ -97,7 +104,7 @@ formats() {
 
 # interpreted <folder> <file>: what vexc --run prints, and its exit code.
 interpreted() {
-  (cd "$1" && vexc --run "$2" 2>&1; echo "exit $?")
+  (cd "$1" && vexc --run "$2" < "$(input "$1" "$2")" 2>&1; echo "exit $?")
 }
 
 # lsp <folder> <file>: each line of the file sent to vexc --lsp as a message, then each
@@ -169,6 +176,7 @@ check() {
 for file in "$root"/tests/programs/*.vex; do
   name=$(basename "$file" .vex)
   mkdir "$work/p_$name" && cp "$file" "$work/p_$name/"
+  [ -f "${file%.vex}.input" ] && cp "${file%.vex}.input" "$work/p_$name/"
   check "$name" "${file%.vex}.expected" "$work/p_$name" "$name.vex"
 done
 

@@ -1,0 +1,8 @@
+input_wrong_use.vex:8:25
+Input has no function "read". Available: Input.line(), Input.lines().
+
+input_wrong_use.vex:9:30
+next is a function of InputReader values, so it is called on a value: input_reader.next(...).
+
+2 errors.
+(does not compile)

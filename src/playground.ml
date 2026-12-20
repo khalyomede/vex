@@ -5,7 +5,9 @@
    with the program in its one layout, or the same error object, and vexRun(code), which
    returns { ok: true, output, exit } once the program ran, { ok: true, output, stopped }
    when it was stopped, or the same error object. Files and folders a program makes are
-   kept in memory, and gone at the next run.
+   kept in memory, and gone at the next run. Each line of input the program reads is asked
+   with the browser's prompt dialog, showing what the program printed since the last
+   one; Cancel ends the input.
    Built with js_of_ocaml: see docs/playground/build.sh. *)
 
 open Js_of_ocaml
@@ -72,4 +74,13 @@ let () =
       ignore (Js.Unsafe.meth_call (Js.Unsafe.get Js.Unsafe.global "crypto") "getRandomValues" [| Js.Unsafe.inject bytes |]);
       String.init n (fun i -> Char.chr (Js.Unsafe.get bytes i))
   in
-  Vexc.random_source := source
+  Vexc.random_source := source;
+  (* The console's input, a line at a time, typed in the browser's prompt dialog. *)
+  Vexc.playground_input :=
+    fun printed ->
+      let printed = String.trim printed in
+      let message =
+        (if printed = "" then "The program reads a line of input." else printed) ^ "\n\n(Cancel ends the input.)"
+      in
+      let answer = Js.Unsafe.fun_call (Js.Unsafe.get Js.Unsafe.global "prompt") [| Js.Unsafe.inject (Js.string message); Js.Unsafe.inject (Js.string "") |] in
+      Js.Opt.case (answer : Js.js_string Js.t Js.opt) (fun () -> None) (fun text -> Some (Js.to_string text))

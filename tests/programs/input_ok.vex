@@ -1,0 +1,80 @@
+platform console
+
+from vex import Input
+from vex import InputError
+from vex import InputLine
+from vex import InputReader
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+union StepError {
+    InputError
+    OutputError
+}
+
+// The lines still to read, and the texts read so far.
+type Reading {
+    reader: InputReader
+    texts: List<String>
+}
+
+async function (reading: Reading) collect(): Result<List<String>, InputError> {
+    variable texts: List<String> = reading.texts
+
+    return match try await reading.reader.next() {
+        Maybe.Some(value: InputLine) -> {
+            variable text: String = value.text()
+
+            return again await Reading(reader = value.next(), texts = texts.append(value = "[${text}]")).collect()
+        }
+        Maybe.None -> Result.Ok(value = texts)
+    }
+}
+
+async function (label: String) run(): Result<Nothing, StepError> {
+    variable first: String = match try await Input.line() {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "none"
+    }
+
+    try await Output.log(message = "first: [${first}]")
+
+    // The same reader gives the same line each time.
+    variable reader: InputReader = Input.lines()
+
+    variable once: String = match try await reader.next() {
+        Maybe.Some(value: InputLine) -> value.text()
+        Maybe.None -> "none"
+    }
+
+    variable same: String = match try await reader.next() {
+        Maybe.Some(value: InputLine) -> value.text()
+        Maybe.None -> "none"
+    }
+
+    try await Output.log(message = "twice: [${once}] [${same}]")
+
+    variable texts: List<String> = try await Reading(reader = reader, texts = []).collect()
+    variable count: Integer = texts.length()
+    variable shown: String = texts.join(separator = " ")
+
+    try await Output.log(message = "${count} lines from the reader: ${shown}")
+
+    variable after: String = match try await Input.line() {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "ended"
+    }
+
+    return await Output.log(message = "after the end: ${after}")
+}
+
+return match await "input".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

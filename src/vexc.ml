@@ -71,6 +71,11 @@
    LineReader (a path and an offset, so it never changes), whose next() gives a Line
    (text(), next()); file.writer() gives a FileWriter, whose append_line(line =) adds a
    line; its file is closed after its last use.
+   Input, the console's input a line at a time (stdin; the browser's prompt dialog in the
+   playground): Input.line() gives a Maybe<String>, None once the input ended, and
+   Input.lines() an InputReader, read at its first next() and keeping what it read, so it
+   never changes; its next() gives an InputLine (text(), next()). Both fail with an
+   InputError (NotUtf8TextError or UnknownInputError).
    Random, from the system's secure source: integer and decimal (with scale =; a Result,
    EmptyRangeError for a range with no value), boolean, bytes (a Result,
    NegativeLengthError for a length below 0), pick (Maybe) and shuffle.
@@ -211,6 +216,8 @@ and ty =
   | T_line_reader  (* where the next line of a file starts: its path and a byte offset *)
   | T_line  (* a line of a file, and the reader of the lines after it *)
   | T_file_writer  (* a file open to add lines at its end, closed after its last use *)
+  | T_input_reader  (* where the next line of the console's input is, read once and kept *)
+  | T_input_line  (* a line of the console's input, and the reader of the lines after it *)
   | T_string
   | T_boolean
   | T_nothing
@@ -1366,6 +1373,8 @@ let rec show_ty = function
   | T_line_reader -> "LineReader"
   | T_line -> "Line"
   | T_file_writer -> "FileWriter"
+  | T_input_reader -> "InputReader"
+  | T_input_line -> "InputLine"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -1429,16 +1438,19 @@ let file_errors =
     ("ParentDirectoryNotFoundError", "The folder that should hold it does not exist.");
     ("DirectoryNotEmptyError", "The folder is not empty.");
     ("AccessDeniedError", "Access was denied: the program is not allowed to do this, or the disk is read-only.");
-    ("NotUtf8TextError", "The file is not a UTF-8 text.");
+    ("NotUtf8TextError", "The text read is not UTF-8.");
     ("InvalidPathError", "The path is not valid: it is empty, one of its parts is empty (like in \"a//b\", or a \"/\" at its end), or a part holds a \"/\".");
     ("UnknownFileSystemError", "The file system failed.");
   ]
+
+(* The errors of reading the console's input, besides NotUtf8TextError. *)
+let input_errors = [ ("UnknownInputError", "Reading the input failed.") ]
 
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
   :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: List.map fst output_errors
-  @ List.map fst file_errors
+  @ List.map fst file_errors @ List.map fst input_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
 let builtin_messages =
@@ -1468,7 +1480,7 @@ let builtin_messages =
     ("SystemBuffersFullError", "The system has no buffer space left.");
     ("UnknownOutputError", "Writing to the output failed.");
   ]
-  @ file_errors
+  @ file_errors @ input_errors
 
 (* The errors each function of files and folders can give, one union per function. *)
 let file_unions =
@@ -1526,15 +1538,15 @@ let file_size_text (n : int64) =
 (* Built-in unions, available everywhere like the built-in errors. *)
 let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
-    ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]) ]
+    ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]) ]
   @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "LineReader"; "Line"; "FileWriter"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Random"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "LineReader"; "Line"; "FileWriter"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1800,6 +1812,11 @@ let methods =
     (* Adds lines at the end of a file that exists, which stays open until the writer's last use. *)
     (T_file, "writer", [], T_async (T_result (T_file_writer, T_union "FileOpenError")));
     (T_file_writer, "append_line", [ ("line", T_string) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
+    (* The console's input, from Input.lines(): a reader reads its line once, at its first
+       next(), and keeps it, so each next() on the same reader gives the same line. *)
+    (T_input_reader, "next", [], T_async (T_result (T_maybe T_input_line, T_union "InputError")));
+    (T_input_line, "text", [], T_string);
+    (T_input_line, "next", [], T_input_reader);
   ]
 
 (* How Decimal.divide and round round, from the most common for money. *)
@@ -2200,6 +2217,8 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   | "LineReader" -> arity 0; T_line_reader
   | "Line" -> arity 0; T_line
   | "FileWriter" -> arity 0; T_file_writer
+  | "InputReader" -> arity 0; T_input_reader
+  | "InputLine" -> arity 0; T_input_line
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -3283,6 +3302,14 @@ and infer_desc ctx env e : ty =
       T_async (T_result (T_nothing, T_union "OutputError"))
   | Static ("Output", m, _) ->
       fail e.pos (sprintf "Output has no function \"%s\". Available: Output.log(message = <String>)." m)
+  (* The console's input, a line at a time: Maybe.None once it ended. *)
+  | Static ("Input", "line", args) ->
+      check_args ctx env e.pos "Input.line" [] args;
+      T_async (T_result (T_maybe T_string, T_union "InputError"))
+  | Static ("Input", "lines", args) ->
+      check_args ctx env e.pos "Input.lines" [] args;
+      T_input_reader
+  | Static ("Input", m, _) -> fail e.pos (sprintf "Input has no function \"%s\". Available: Input.line(), Input.lines()." m)
   (* Random: the system's secure source. Each call gives a new value, so none is known
      while compiling. *)
   | Static ("Random", "integer", args) ->
@@ -3347,11 +3374,11 @@ and infer_desc ctx env e : ty =
   | Static ("Path", "from_parts", args) ->
       check ctx env ((named_args e.pos "Path.from_parts" [ "parts" ] args) "parts") (T_list T_string);
       T_result (T_path, T_error "InvalidPathError")
-  | Static ((("Path" | "File" | "Directory" | "FileSize" | "LineReader" | "Line" | "FileWriter") as n), m, _) ->
+  | Static ((("Path" | "File" | "Directory" | "FileSize" | "LineReader" | "Line" | "FileWriter" | "InputReader" | "InputLine") as n), m, _) ->
       let t =
         List.assoc n
           [ ("Path", T_path); ("File", T_file); ("Directory", T_directory); ("FileSize", T_file_size); ("LineReader", T_line_reader);
-            ("Line", T_line); ("FileWriter", T_file_writer) ]
+            ("Line", T_line); ("FileWriter", T_file_writer); ("InputReader", T_input_reader); ("InputLine", T_input_line) ]
       in
       fail e.pos
         (if List.exists (fun (t', name, _, _) -> t' = t && name = m) methods then
@@ -3363,6 +3390,8 @@ and infer_desc ctx env e : ty =
            | "LineReader" -> sprintf "LineReader has no function \"%s\". A LineReader comes from file.lines()." m
            | "Line" -> sprintf "Line has no function \"%s\". A Line comes from reader.next()." m
            | "FileWriter" -> sprintf "FileWriter has no function \"%s\". A FileWriter comes from file.writer()." m
+           | "InputReader" -> sprintf "InputReader has no function \"%s\". An InputReader comes from Input.lines()." m
+           | "InputLine" -> sprintf "InputLine has no function \"%s\". An InputLine comes from reader.next()." m
            | _ -> sprintf "%s has no function \"%s\". Make one with %s(path = <Path>), then call its functions on it." n m n)
   | Static ("Bytes", m, _) ->
       fail e.pos
@@ -4664,6 +4693,15 @@ let check (prog : program) : checked =
    async, and every I/O function is, so running it cannot print or wait. A budget of
    steps stops a constructor that would not end; the check is then left to runtime. *)
 
+(* A reader of the console's input: read at its first next(), then it keeps what it read. *)
+type input_node = { mutable state : input_state }
+
+and input_state =
+  | Unread
+  | Read of string * input_node  (* the line's text, and the node of the line after it *)
+  | Ended
+  | Failed of string  (* the error's name *)
+
 type value =
   | V_int of int64
   | V_float of float
@@ -4677,6 +4715,8 @@ type value =
   | V_line_reader of string * int64  (* a path, and where the next line starts *)
   | V_line of string * string * int64  (* its text, then the reader of the lines after it *)
   | V_file_writer of out_channel
+  | V_input_reader of input_node
+  | V_input_line of string * input_node  (* its text, then the reader of the lines after it *)
   | V_string of string
   | V_bool of bool
   | V_nothing
@@ -4983,6 +5023,8 @@ let builtin_method rv m av =
   | V_file p, "lines" -> V_line_reader (p, 0L)
   | V_line (text, _, _), "text" -> V_string text
   | V_line (_, p, offset), "next" -> V_line_reader (p, offset)
+  | V_input_line (text, _), "text" -> V_string text
+  | V_input_line (_, next), "next" -> V_input_reader next
   | V_bytes a, "length" -> V_int (Int64.of_int (String.length a))
   | V_bytes a, "is_empty" -> V_bool (a = "")
   | V_bytes a, "get" ->
@@ -5440,6 +5482,8 @@ and mangle = function
   | T_line_reader -> "LineReader"
   | T_line -> "Line"
   | T_file_writer -> "FileWriter"
+  | T_input_reader -> "InputReader"
+  | T_input_line -> "InputLine"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -5471,6 +5515,8 @@ let rec c_type = function
   | T_line_reader -> "vex_LineReader"
   | T_line -> "vex_Line"
   | T_file_writer -> "vex_FileWriter"
+  | T_input_reader -> "vex_InputReader"
+  | T_input_line -> "vex_InputLine"
   | T_boolean | T_nothing | T_exit_code -> "int"
   | T_error _ | T_union _ -> "VexError"
   | T_result _ as t -> mangle t
@@ -6000,6 +6046,7 @@ let generate (prog : program) (c : checked) : string =
   need (T_result (T_symbol, T_error "ConversionError"));
   need (T_result (T_bytes, T_error "ConversionError"));
   need (T_list T_test);
+  need (T_result (T_maybe T_string, T_union "InputError"));
   List.iter (fun (_, _, _, r) -> need r) methods;
   List.iter
     (fun d -> if d.tparams_decl = [] then need (resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos; tfunc = None }))
@@ -6223,6 +6270,8 @@ let generate (prog : program) (c : checked) : string =
     | T_string | T_symbol | T_path | T_file | T_directory -> true
     (* They hold texts, or an open file. *)
     | T_line_reader | T_line | T_file_writer -> true
+    (* A line read from the console, kept until no reader or line uses it. *)
+    | T_input_reader | T_input_line -> true
     (* Bytes are in a block of their own, counted even when empty. *)
     | T_bytes -> true
     | T_async t -> counted t
@@ -6293,6 +6342,8 @@ let generate (prog : program) (c : checked) : string =
         (* The file is closed once its writer is no longer used. *)
         | "share", T_file_writer -> "  vex_retain(a.handle);\n  return a;\n"
         | _, T_file_writer -> "  if (vex_drop(a.handle)) {\n    close(*a.handle);\n    vex_free(a.handle);\n  }\n"
+        | "share", (T_input_reader | T_input_line) -> "  vex_retain(a.node);\n  return a;\n"
+        | _, (T_input_reader | T_input_line) -> "  vex_release_input(a.node);\n"
         | _, T_bytes -> "  if (vex_drop(a.items)) vex_free(a.items);\n"
         | "share", T_test -> "  a.name = vex_share(a.name);\n  a.env = vex_share_env(a.env);\n  return a;\n"
         | _, T_test -> "  vex_release_text(a.name);\n  vex_release_env(a.env);\n"
@@ -6564,6 +6615,8 @@ let generate (prog : program) (c : checked) : string =
         let passed = List.map tmp (if m = "decimal" then [ "minimum"; "maximum"; "scale" ] else [ "minimum"; "maximum" ]) in
         sprintf "({ %svex_random_%s(%s); })" (String.concat "" decls) m (String.concat ", " passed)
     | Static ("Random", "boolean", []) -> "((int)(vex_random_u64() & 1))"
+    | Static ("Input", "line", []) -> "vex_input_line()"
+    | Static ("Input", "lines", []) -> "vex_input_lines()"
     | Static ("Random", "bytes", [ a ]) -> sprintf "vex_random_bytes(%s)" (gen ret a.value)
     | Static ("Random", "pick", [ a ]) ->
         let lt = ty_of a.value in
@@ -7438,6 +7491,10 @@ let generate (prog : program) (c : checked) : string =
       "typedef struct { const char *path; int64_t offset; } vex_LineReader;\n";
       "typedef struct { const char *text; const char *path; int64_t offset; } vex_Line;\n";
       "typedef struct { int *handle; } vex_FileWriter;\n";
+      "typedef struct vex_InputNode vex_InputNode;\n";
+      "typedef struct { vex_InputNode *node; } vex_InputReader;\n";
+      "typedef struct { vex_InputNode *node; } vex_InputLine;\n";
+      "static void vex_release_input(vex_InputNode *node);\n";
       "typedef struct { int64_t length; void *keys; void *values; int64_t *slots; int64_t capacity; } vex_Map;\n";
       Buffer.contents structs;
       {|
@@ -7455,6 +7512,8 @@ static void vex_release_Error(VexError a);
 static void *vex_share_env(void *env);
 static void vex_release_env(void *env);
 static void vex_free(const void *p);
+static void vex_retain(const void *p);
+static int vex_drop(const void *p);
 static const char *vex_share(const char *p);
 static void vex_release_text(const char *p);
 
@@ -8027,6 +8086,85 @@ static Result_Maybe_Line_Error vex_LineReader_next(vex_LineReader r) {
 }
 static const char *vex_Line_text(vex_Line a) { return vex_share(a.text); }
 static vex_LineReader vex_Line_next(vex_Line a) { return (vex_LineReader){ vex_share(a.path), a.offset }; }
+/* The console's input, a line at a time, through stdin's own buffer. Gives 1 with the
+   line's text, without its "\n", 0 once the input ended, or -1 with the error. */
+static int vex_input_read(const char **text, VexError *e) {
+  char *data = NULL;
+  size_t capacity = 0;
+  errno = 0;
+  ssize_t n = getline(&data, &capacity, stdin);
+  if (n < 0) {
+    free(data);
+    if (ferror(stdin)) {
+      clearerr(stdin);
+      *e = (VexError){ VEX_KIND_UnknownInputError, errno, 0 };
+      return -1;
+    }
+    return 0;
+  }
+  if (n > 0 && data[n - 1] == '\n') n--;
+  Result_String_Error r = vex_Bytes_to_string((vex_Bytes){ (int64_t)n, (unsigned char *)data });
+  free(data);
+  if (!r.ok) {
+    *e = (VexError){ VEX_KIND_NotUtf8TextError, 0, 0 };
+    return -1;
+  }
+  *text = r.value;
+  return 1;
+}
+static Result_Maybe_String_Error vex_input_line(void) {
+  const char *text = NULL;
+  VexError e = { 0, 0, 0 };
+  int found = vex_input_read(&text, &e);
+  if (found < 0) return (Result_Maybe_String_Error){ 0, { 0 }, e };
+  if (found == 0) return (Result_Maybe_String_Error){ 1, { 0 }, e };
+  const char **box = vex_alloc(sizeof *box);
+  *box = text;
+  return (Result_Maybe_String_Error){ 1, { box }, e };
+}
+/* A reader of the console's input is a node, read at its first next(), which keeps what
+   it read: the line's text and the node of the line after it, the end, or the error. */
+struct vex_InputNode {
+  int state; /* 0: not read yet, 1: a line, 2: the end, 3: an error */
+  const char *text;
+  vex_InputNode *next;
+  VexError error;
+};
+static vex_InputNode *vex_input_node(void) {
+  vex_InputNode *node = vex_alloc(sizeof *node);
+  *node = (vex_InputNode){ 0, NULL, NULL, { 0, 0, 0 } };
+  return node;
+}
+/* Frees the nodes no longer used one after the other, so a long chain of lines read and
+   kept is freed without going deeper on the stack. */
+static void vex_release_input(vex_InputNode *node) {
+  while (node && vex_drop(node)) {
+    vex_InputNode *next = node->next;
+    if (node->text) vex_release_text(node->text);
+    vex_free(node);
+    node = next;
+  }
+}
+static vex_InputReader vex_input_lines(void) { return (vex_InputReader){ vex_input_node() }; }
+static Result_Maybe_InputLine_Error vex_InputReader_next(vex_InputReader r) {
+  vex_InputNode *node = r.node;
+  if (node->state == 0) {
+    int found = vex_input_read(&node->text, &node->error);
+    node->state = found > 0 ? 1 : found == 0 ? 2 : 3;
+    if (found > 0) node->next = vex_input_node();
+  }
+  if (node->state == 3) return (Result_Maybe_InputLine_Error){ 0, { 0 }, node->error };
+  if (node->state == 2) return (Result_Maybe_InputLine_Error){ 1, { 0 }, (VexError){ 0, 0, 0 } };
+  vex_InputLine *line = vex_alloc(sizeof *line);
+  vex_retain(node);
+  *line = (vex_InputLine){ node };
+  return (Result_Maybe_InputLine_Error){ 1, { line }, (VexError){ 0, 0, 0 } };
+}
+static const char *vex_InputLine_text(vex_InputLine a) { return vex_share(a.node->text); }
+static vex_InputReader vex_InputLine_next(vex_InputLine a) {
+  vex_retain(a.node->next);
+  return (vex_InputReader){ a.node->next };
+}
 /* A writer adds lines at the end of a file that exists. */
 static Result_FileWriter_Error vex_File_writer(const char *path) {
   int fd = vex_fs_open(path, O_WRONLY | O_APPEND, 0);
@@ -9200,6 +9338,21 @@ let fs_delete_directory p =
 
 (* Where random values come from: the system's secure source, like compiled programs.
    The playground replaces it with the browser's, crypto.getRandomValues. *)
+(* The console's input, a line at a time, without its "\n": None once it ended. vexc --run
+   reads stdin, after writing out what was printed so far; the playground asks the browser. *)
+let input_source : (unit -> string option) ref =
+  ref (fun () ->
+      flush stdout;
+      try Some (input_line stdin) with End_of_file -> None)
+
+(* The next line, or the name of its error. *)
+let read_input_line () =
+  match !input_source () with
+  | Some line when String.is_valid_utf_8 line && not (String.contains line '\000') -> Ok (Some line)
+  | Some _ -> Error "NotUtf8TextError"
+  | None -> Ok None
+  | exception Sys_error _ -> Error "UnknownInputError"
+
 let random_source : (int -> string) ref =
   ref (fun n ->
       let ic = open_in_bin "/dev/urandom" in
@@ -9361,6 +9514,12 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         match eval env a.value with
         | V_string s -> print s; V_ok V_nothing
         | _ -> failwith "Output.log")
+    | Static ("Input", "line", []) -> (
+        match read_input_line () with
+        | Ok None -> V_ok V_none
+        | Ok (Some line) -> V_ok (V_some (V_string line))
+        | Error name -> error name)
+    | Static ("Input", "lines", []) -> V_input_reader { state = Unread }
     | Static ("Symbol", "from_codes", [ a ]) -> (
         let codes =
           match eval env a.value with
@@ -9483,7 +9642,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
                 match (rv, m) with
                 | V_enum (_, _), _ | V_record _, _ -> call_method (type_name rv) m rv av
                 | (V_file _ | V_directory _), _ when m <> "path" && m <> "lines" -> file_method rv m av
-                | (V_line_reader _ | V_file_writer _), _ -> file_method rv m av
+                | (V_line_reader _ | V_file_writer _ | V_input_reader _), _ -> file_method rv m av
                 | _ -> builtin_value rv m av)))
     | Variant ("Boolean", v, _) -> V_bool (v = "True")
     | Variant ("Maybe", "Some", Some p) -> V_some (eval env p)
@@ -9599,6 +9758,17 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         | Error name -> error name)
     | V_file p, "writer" -> ( match fs_writer p with Ok oc -> V_ok (V_file_writer oc) | Error name -> error name)
     | V_file_writer oc, "append_line" -> done_ (fs_append_line oc (text "line"))
+    | V_input_reader node, "next" -> (
+        if node.state = Unread then
+          node.state <-
+            (match read_input_line () with
+             | Ok None -> Ended
+             | Ok (Some line) -> Read (line, { state = Unread })
+             | Error name -> Failed name);
+        match node.state with
+        | Read (line, next) -> V_ok (V_some (V_input_line (line, next)))
+        | Ended | Unread -> V_ok V_none
+        | Failed name -> error name)
     | _ -> failwith (sprintf "the built-in function %s" m)
   and builtin_value rv m av =
     try builtin_method rv m av with Give_up -> failwith (sprintf "the built-in function %s" m)
@@ -10233,6 +10403,10 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
    first error. A budget of steps stops a program that would never end. *)
 type run_result = Ran of string * int | Stopped of string * string  (* what it printed, and why *)
 
+(* The playground's input: given what the program printed since its last line of input,
+   the next line, or None once the input ended. The page sets it; none by default. *)
+let playground_input : (string -> string option) ref = ref (fun _ -> None)
+
 let run_source (name : string) (src : string) : (run_result, (pos * string) list) result =
   match check_source ~layout:false name src with
   | Error e -> Error e
@@ -10241,6 +10415,15 @@ let run_source (name : string) (src : string) : (run_result, (pos * string) list
       let c = check main in
       let out = Buffer.create 256 in
       let print line = Buffer.add_string out line; Buffer.add_char out '\n' in
+      (* Each line of input is asked with what the program printed since the last one. *)
+      let shown = ref 0 in
+      let saved = !input_source in
+      (input_source :=
+         fun () ->
+           let since = Buffer.sub out !shown (Buffer.length out - !shown) in
+           shown := Buffer.length out;
+           !playground_input since);
+      Fun.protect ~finally:(fun () -> input_source := saved) @@ fun () ->
       match interpret ~steps:5_000_000 main c ~print with
       | code -> Ok (Ran (Buffer.contents out, code))
       | exception Out_of_steps -> Ok (Stopped (Buffer.contents out, "The program ran for too long in the playground, and was stopped."))

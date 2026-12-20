@@ -1,0 +1,5 @@
+first: [hello there]
+twice: [second] [second]
+5 lines from the reader: [second] [] [windows] [ça va 🇫🇷] [last, no break]
+after the end: ended
+exit 0

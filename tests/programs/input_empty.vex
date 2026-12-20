@@ -1,0 +1,37 @@
+platform console
+
+from vex import Input
+from vex import InputError
+from vex import InputLine
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+union StepError {
+    InputError
+    OutputError
+}
+
+async function (label: String) run(): Result<Nothing, StepError> {
+    variable line: String = match try await Input.line() {
+        Maybe.Some(value: String) -> "[${value}]"
+        Maybe.None -> "ended"
+    }
+
+    variable read: String = match try await Input.lines().next() {
+        Maybe.Some(value: InputLine) -> value.text()
+        Maybe.None -> "ended"
+    }
+
+    try await Output.log(message = "line: ${line}")
+
+    return await Output.log(message = "reader: ${read}")
+}
+
+return match await "empty".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
