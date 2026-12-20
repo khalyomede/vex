@@ -26,6 +26,9 @@
 #                                  each file of the folder as it is afterwards
 #   tests/run/name/main.vex        a program tried with vexc --run only: what it prints and
 #                                  its exit code, or the compiler's message
+#   tests/lsp/name/session.jsonl   messages sent to vexc --lsp, one per line, ROOT standing
+#                                  for the test's folder: what the server sends back, one
+#                                  message per line
 
 root=$(pwd)
 update=0
@@ -95,6 +98,15 @@ formats() {
 # interpreted <folder> <file>: what vexc --run prints, and its exit code.
 interpreted() {
   (cd "$1" && vexc --run "$2" 2>&1; echo "exit $?")
+}
+
+# lsp <folder> <file>: each line of the file sent to vexc --lsp as a message, then each
+# message the server sends back, on a line of its own.
+lsp() {
+  (cd "$1" && while IFS= read -r line || [ -n "$line" ]; do
+    line=$(printf '%s' "$line" | sed "s|ROOT|$1|g")
+    printf 'Content-Length: %d\r\n\r\n%s' "$(printf '%s' "$line" | wc -c)" "$line"
+  done < "$2" | vexc --lsp | awk 'BEGIN { RS = "Content-Length: [0-9]+\r\n\r\n" } NR > 1 { print }' | sed "s|$1|ROOT|g")
 }
 
 # compare <name> <expected file> <actual>: counts a pass or a failure.
@@ -183,6 +195,13 @@ for dir in "$root"/tests/run/*/; do
   name=$(basename "$dir")
   mkdir "$work/r_$name" && cp -R "$dir". "$work/r_$name/"
   check "run only $name" "$root/tests/run/$name.expected" "$work/r_$name" main.vex interpreted
+done
+
+# The language server, given messages as an editor sends them.
+for dir in "$root"/tests/lsp/*/; do
+  name=$(basename "$dir")
+  mkdir "$work/l_$name" && cp -R "$dir". "$work/l_$name/"
+  check "lsp $name" "$root/tests/lsp/$name.expected" "$work/l_$name" session.jsonl lsp
 done
 
 mkdir "$work/examples" && cp "$root"/examples/*.vex "$work/examples/"

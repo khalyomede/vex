@@ -239,11 +239,15 @@ docker compose up docs
 
 ### Editor support
 
-Vex has syntax highlighting for Visual Studio Code, in [editors/vscode](editors/vscode). To try it, copy that folder into your extensions folder, and restart VS Code:
+Vex has an extension for Visual Studio Code, in [editors/vscode](editors/vscode): highlighting, every error as you type, and formatting on save. The errors and the formatting come from the compiler, so [install `vexc`](#installation) first, then copy that folder into your extensions folder, and restart VS Code:
 
 ```bash
 cp -r editors/vscode ~/.vscode/extensions/vex
 ```
+
+When `vexc` is not on your `PATH`, set `vex.path` in VS Code's settings to where it is.
+
+Other editors can use the same errors and formatting: `vexc --lsp` is a language server, speaking the Language Server Protocol over its input and output. Setups for Neovim, Zed and Helix are planned.
 
 [Back to Installation](#installation)
 
@@ -310,6 +314,8 @@ It also leaves the generated C code next to it, in `main.c`.
 `vexc --format main.vex` rewrites a program, and the files it imports, in their one [layout](#formatting).
 
 `vexc --todos main.vex` lists the [todos](#todos) left in a program, and `vexc --todos --fail main.vex` fails while any is left.
+
+`vexc --lsp` is the language server that [editors](#editor-support) start: it checks each file as it is typed, saved or not, and formats it.
 
 A `vex` command is planned, with `vex run main.vex` to try a program, and `vex build --os linux main.vex` to build it for a given system.
 
@@ -4908,7 +4914,9 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - `vexc --run` and the playground list them all too, and the playground marks each line.
   - [ ] **Every syntax error at once**: a file that does not read as Vex still stops at its first syntax error.
   - [ ] **`--usage`**: after a program ends, how long it ran, in microseconds, and the most memory it held at once. Only with `vexc --run` for now: `vexc --run --usage main.vex`.
-  - [ ] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it.
+  - [x] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it. See [Editor support](#editor-support).
+    - each file is checked as it is in the editor, saved or not, and a file of a project through the programs that import it, so a change in one file shows the errors it causes in the others;
+    - the VS Code extension speaks the protocol itself, so it has no npm dependencies, and formats each file when it is saved.
 - **0.4**
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.

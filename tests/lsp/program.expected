@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"documentFormattingProvider":true},"serverInfo":{"name":"vexc"}}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[{"range":{"start":{"line":4,"character":26},"end":{"line":4,"character":33}},"severity":1,"source":"vex","message":"Expected Integer, but this is String."},{"range":{"start":{"line":5,"character":60},"end":{"line":5,"character":63}},"severity":1,"source":"vex","message":"Expected Integer, but this is String."}]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[{"range":{"start":{"line":4,"character":0},"end":{"line":4,"character":0}},"severity":1,"source":"vex","message":"This file is not formatted: format the document to rewrite it.\nThis blank line would be gone."}]}}
+{"jsonrpc":"2.0","id":2,"result":[{"range":{"start":{"line":0,"character":0},"end":{"line":8,"character":0}},"newText":"platform console\n\nfrom vex import Integer\n\nvariable count: Integer = 3\n\nreturn 0\n"}]}
+{"jsonrpc":"2.0","id":3,"error":{"code":-32601,"message":"This request is not supported."}}
+{"jsonrpc":"2.0","id":9,"result":null}

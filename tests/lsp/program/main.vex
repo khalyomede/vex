@@ -1,0 +1,9 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+variable count: Integer = 3
+variable name: String = "😇 ${count}"
+
+return 0

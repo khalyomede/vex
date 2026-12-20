@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"documentFormattingProvider":true},"serverInfo":{"name":"vexc"}}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/Longitude.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[{"range":{"start":{"line":7,"character":40},"end":{"line":7,"character":45}},"severity":1,"source":"vex","message":"\"Longitude\" has no argument named \"value\". Its arguments are: degrees."},{"range":{"start":{"line":8,"character":23},"end":{"line":8,"character":34}},"severity":1,"source":"vex","message":"Longitude has no field \"value\". Its fields are: degrees."}]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/Longitude.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","id":9,"result":null}

@@ -126,6 +126,7 @@
    A function type, function (clicks: Integer): Result<...>, is the type of a field
    (button.on_click(clicks = 1)) or of a parameter of a type's function
    (action(attempt = 1)), and nothing else: no variable or list holds a function.
+   vexc --lsp is a language server: errors as you type, and formatting (see Language server).
    Every error at once: after an error, the checker goes on with the next statement and
    function (see recover), then lists them all; imports, then type declarations, come first.
 *)
@@ -7980,7 +7981,29 @@ static const char *vex_concat(int count, ...) {
    what it declares, what it imports, and the built-ins; the files are then checked
    together as one program. *)
 
+(* The files open in an editor, by absolute path: their text as it is being typed, read
+   instead of the file on disk. Only the language server fills it. *)
+let open_documents : (string, string) Hashtbl.t = Hashtbl.create 8
+
+(* An absolute path without "." or "..": geography/../Integer.vex is Integer.vex. *)
+let normalize_path (p : string) =
+  let p = if Filename.is_relative p then Filename.concat (Sys.getcwd ()) p else p in
+  let parts =
+    List.fold_left
+      (fun acc part ->
+        match (part, acc) with
+        | ("" | "."), _ -> acc
+        | "..", _ :: rest -> rest
+        | "..", [] -> []
+        | _ -> part :: acc)
+      [] (String.split_on_char '/' p)
+  in
+  "/" ^ String.concat "/" (List.rev parts)
+
 let read_file path =
+  match if Hashtbl.length open_documents = 0 then None else Hashtbl.find_opt open_documents (normalize_path path) with
+  | Some text -> text
+  | None ->
   let ic = open_in_bin path in
   let s = really_input_string ic (in_channel_length ic) in
   close_in ic;
@@ -9381,8 +9404,435 @@ let list_todos file ~fail_if_any =
       prerr_endline msg;
       exit 2
 
+(* ---------- Language server: vexc --lsp ----------
+
+   The Language Server Protocol, over stdin and stdout, for any editor: each message is a
+   "Content-Length: N" header, a blank line, then N bytes of JSON. The editor sends the
+   text of the files it opens, as they are being typed; the server answers with every
+   error of each file, and formats a file when asked. Nothing else may write to stdout. *)
+
+type json = J_null | J_bool of bool | J_num of float | J_str of string | J_arr of json list | J_obj of (string * json) list
+
+let json_parse (s : string) : json =
+  let n = String.length s and i = ref 0 in
+  let peek () = if !i < n then s.[!i] else '\000' in
+  let ws () = while !i < n && (match s.[!i] with ' ' | '\t' | '\n' | '\r' -> true | _ -> false) do incr i done in
+  let bad () = failwith "not JSON" in
+  let expect c = ws (); if peek () <> c then bad (); incr i in
+  let word w v = if !i + String.length w <= n && String.sub s !i (String.length w) = w then (i := !i + String.length w; v) else bad () in
+  let hex4 () =
+    if !i + 4 > n then bad ();
+    let v = int_of_string ("0x" ^ String.sub s !i 4) in
+    i := !i + 4;
+    v
+  in
+  let text () =
+    let b = Buffer.create 16 in
+    let rec go () =
+      if !i >= n then bad ();
+      let c = s.[!i] in
+      incr i;
+      match c with
+      | '"' -> Buffer.contents b
+      | '\\' ->
+          if !i >= n then bad ();
+          let e = s.[!i] in
+          incr i;
+          (match e with
+           | 'n' -> Buffer.add_char b '\n'
+           | 't' -> Buffer.add_char b '\t'
+           | 'r' -> Buffer.add_char b '\r'
+           | 'b' -> Buffer.add_char b '\b'
+           | 'f' -> Buffer.add_char b '\012'
+           | 'u' ->
+               let c = hex4 () in
+               let c =
+                 if c >= 0xD800 && c <= 0xDBFF && !i + 1 < n && s.[!i] = '\\' && s.[!i + 1] = 'u' then begin
+                   i := !i + 2;
+                   let low = hex4 () in
+                   0x10000 + ((c - 0xD800) lsl 10) + (low - 0xDC00)
+                 end
+                 else c
+               in
+               Buffer.add_string b (utf8_encode c)
+           | c -> Buffer.add_char b c);
+          go ()
+      | c -> Buffer.add_char b c; go ()
+    in
+    go ()
+  in
+  let rec value () =
+    ws ();
+    match peek () with
+    | '{' ->
+        incr i;
+        ws ();
+        if peek () = '}' then (incr i; J_obj [])
+        else
+          let rec fields acc =
+            ws ();
+            expect '"';
+            let k = text () in
+            expect ':';
+            let v = value () in
+            ws ();
+            match peek () with
+            | ',' -> incr i; fields ((k, v) :: acc)
+            | '}' -> incr i; J_obj (List.rev ((k, v) :: acc))
+            | _ -> bad ()
+          in
+          fields []
+    | '[' ->
+        incr i;
+        ws ();
+        if peek () = ']' then (incr i; J_arr [])
+        else
+          let rec items acc =
+            let v = value () in
+            ws ();
+            match peek () with
+            | ',' -> incr i; items (v :: acc)
+            | ']' -> incr i; J_arr (List.rev (v :: acc))
+            | _ -> bad ()
+          in
+          items []
+    | '"' -> incr i; J_str (text ())
+    | 't' -> word "true" (J_bool true)
+    | 'f' -> word "false" (J_bool false)
+    | 'n' -> word "null" J_null
+    | _ ->
+        let start = !i in
+        while !i < n && String.contains "-+.eE0123456789" s.[!i] do incr i done;
+        if !i = start then bad ();
+        J_num (float_of_string (String.sub s start (!i - start)))
+  in
+  value ()
+
+let rec json_text = function
+  | J_null -> "null"
+  | J_bool b -> if b then "true" else "false"
+  | J_num f -> if Float.is_integer f then sprintf "%.0f" f else sprintf "%.17g" f
+  | J_str s ->
+      let b = Buffer.create (String.length s + 2) in
+      Buffer.add_char b '"';
+      String.iter
+        (function
+          | '"' -> Buffer.add_string b "\\\""
+          | '\\' -> Buffer.add_string b "\\\\"
+          | '\n' -> Buffer.add_string b "\\n"
+          | '\r' -> Buffer.add_string b "\\r"
+          | '\t' -> Buffer.add_string b "\\t"
+          | c when Char.code c < 0x20 -> Buffer.add_string b (sprintf "\\u%04x" (Char.code c))
+          | c -> Buffer.add_char b c)
+        s;
+      Buffer.add_char b '"';
+      Buffer.contents b
+  | J_arr l -> "[" ^ String.concat "," (List.map json_text l) ^ "]"
+  | J_obj l -> "{" ^ String.concat "," (List.map (fun (k, v) -> json_text (J_str k) ^ ":" ^ json_text v) l) ^ "}"
+
+let member k = function J_obj l -> Option.value ~default:J_null (List.assoc_opt k l) | _ -> J_null
+let json_string = function J_str s -> s | _ -> ""
+let num n = J_num (float_of_int n)
+
+(* A message from the editor, or None when it closed stdin. *)
+let lsp_read () : json option =
+  let rec headers length =
+    match input_line stdin with
+    | exception End_of_file -> None
+    | line ->
+        let line = String.trim line in
+        if line = "" then (match length with Some n -> Some n | None -> headers None)
+        else
+          match String.index_opt line ':' with
+          | Some k when String.lowercase_ascii (String.sub line 0 k) = "content-length" ->
+              headers (int_of_string_opt (String.trim (String.sub line (k + 1) (String.length line - k - 1))))
+          | _ -> headers length
+  in
+  match headers None with
+  | None -> None
+  | Some n -> ( match really_input_string stdin n with s -> Some (try json_parse s with _ -> J_null) | exception End_of_file -> None)
+
+let lsp_send (j : json) =
+  let body = json_text j in
+  printf "Content-Length: %d\r\n\r\n%s" (String.length body) body;
+  flush stdout
+
+(* "file:///a%20b/main.vex" is "/a b/main.vex", and back. *)
+let path_of_uri uri =
+  let s = if String.length uri >= 7 && String.sub uri 0 7 = "file://" then String.sub uri 7 (String.length uri - 7) else uri in
+  let b = Buffer.create (String.length s) in
+  let i = ref 0 in
+  while !i < String.length s do
+    (match s.[!i] with
+     | '%' when !i + 2 < String.length s ->
+         (match int_of_string_opt ("0x" ^ String.sub s (!i + 1) 2) with
+          | Some c -> Buffer.add_char b (Char.chr c); i := !i + 2
+          | None -> Buffer.add_char b '%')
+     | c -> Buffer.add_char b c);
+    incr i
+  done;
+  normalize_path (Buffer.contents b)
+
+let uris : (string, string) Hashtbl.t = Hashtbl.create 8
+
+let uri_of_path path =
+  match Hashtbl.find_opt uris path with
+  | Some u -> u
+  | None ->
+      let b = Buffer.create (String.length path + 8) in
+      Buffer.add_string b "file://";
+      String.iter
+        (fun c ->
+          match c with
+          | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '.' | '_' | '~' | '/' -> Buffer.add_char b c
+          | c -> Buffer.add_string b (sprintf "%%%02X" (Char.code c)))
+        path;
+      Buffer.contents b
+
+(* Columns count bytes in vexc, and UTF-16 units in editors: 😇 is 4 bytes, but 2 units. *)
+let utf16_units (line : string) (bytes : int) =
+  let units = ref 0 in
+  for k = 0 to min bytes (String.length line) - 1 do
+    let c = Char.code line.[k] in
+    if c land 0xC0 <> 0x80 then units := !units + if c >= 0xF0 then 2 else 1
+  done;
+  !units
+
+(* Where an error ends on its line: a text in quotes, a name, or one character. *)
+let error_end (line : string) (start : int) =
+  let n = String.length line in
+  if start >= n then start
+  else if line.[start] = '"' then begin
+    let k = ref (start + 1) in
+    while !k < n && line.[!k] <> '"' do (if line.[!k] = '\\' then incr k); incr k done;
+    min n (!k + 1)
+  end
+  else
+    let name c = is_letter c || is_digit c || c = '.' in
+    if name line.[start] then begin
+      let k = ref start in
+      while !k < n && name line.[!k] do incr k done;
+      !k
+    end
+    else begin
+      let k = ref (start + 1) in
+      while !k < n && Char.code line.[!k] land 0xC0 = 0x80 do incr k done;
+      !k
+    end
+
+let diagnostic (src : string) ((pos : pos), message) =
+  let lines = String.split_on_char '\n' src in
+  let line = max 0 (pos.line - 1) in
+  let text = match List.nth_opt lines line with Some l -> l | None -> "" in
+  let start = max 0 (pos.col - 1) in
+  let stop = if pos.line = 0 then 0 else error_end text start in
+  let at col = J_obj [ ("line", num line); ("character", num (utf16_units text col)) ] in
+  J_obj
+    [
+      ("range", J_obj [ ("start", at start); ("end", at stop) ]);
+      ("severity", num 1);
+      ("source", J_str "vex");
+      ("message", J_str message);
+    ]
+
+(* The first line that starts with [prefix], without it. *)
+let line_after prefix (src : string) =
+  List.find_map
+    (fun l ->
+      let p = String.length prefix in
+      if String.length l > p && String.sub l 0 p = prefix then Some (String.trim (String.sub l p (String.length l - p)))
+      else None)
+    (String.split_on_char '\n' src)
+
+(* The programs a file is checked through: itself when it is a program without a module,
+   or every program of its project, found in the project's folder and those below it. *)
+let programs_for (path : string) (src : string) =
+  match line_after "module " src with
+  | None -> if line_after "platform " src <> None then [ path ] else []
+  | Some m ->
+      let depth = List.length (String.split_on_char '.' m) - 1 in
+      let root = ref (Filename.dirname path) in
+      for _ = 1 to depth do root := Filename.dirname !root done;
+      let found = ref [] in
+      let rec scan dir =
+        match Sys.readdir dir with
+        | exception Sys_error _ -> ()
+        | entries ->
+            Array.sort compare entries;
+            Array.iter
+              (fun e ->
+                let p = Filename.concat dir e in
+                if e <> "" && e.[0] <> '.' && e <> "node_modules" then
+                  if Sys.is_directory p then scan p
+                  else if Filename.check_suffix e ".vex" then
+                    match read_file p with
+                    | src when line_after "platform " src <> None && line_after "module " src <> None -> found := p :: !found
+                    | _ -> ()
+                    | exception Sys_error _ -> ())
+              entries
+      in
+      scan !root;
+      let open_programs =
+        Hashtbl.fold (fun p s acc -> if String.length p > String.length !root && String.sub p 0 (String.length !root) = !root
+                                      && line_after "platform " s <> None && not (List.mem p !found) then p :: acc else acc)
+          open_documents []
+      in
+      List.rev !found @ open_programs
+
+(* Every error of one program, and the files it read. *)
+let check_program (main : string) : (pos * string) list * string list =
+  todos := [];
+  errors := [];
+  let found =
+    try
+      let prog = load main in
+      recover () (fun () ->
+          let c = check prog in
+          evaluate_constructors prog c);
+      List.iter
+        (fun path ->
+          recover () (fun () ->
+              let src = read_file path in
+              let out = formatted path src in
+              if out <> src then
+                let line, expected = first_difference src out in
+                not_formatted path line expected "format the document to rewrite it"))
+        !loaded_files;
+      let l = !errors in
+      errors := [];
+      l
+    with
+    | Compile_error (p, m) -> [ (p, m) ]
+    | Compile_errors l -> l
+    | Sys_error m -> [ ({ no_pos with file = main }, m) ]
+    | Stack_overflow -> [ ({ no_pos with file = main }, "This program is nested too deeply for the compiler.") ]
+    | e -> [ ({ no_pos with file = main }, "The compiler failed unexpectedly: " ^ Printexc.to_string e) ]
+  in
+  (List.map (fun ((p : pos), m) -> ({ p with file = normalize_path (if p.file = "" then main else p.file) }, m)) found,
+   main :: List.map normalize_path !loaded_files)
+
+(* The files that had errors last time: they are cleared once fixed. *)
+let reported : (string, unit) Hashtbl.t = Hashtbl.create 8
+
+(* Checks what [path] belongs to, then sends the errors of every file involved. *)
+let lsp_check (path : string) =
+  let src = try read_file path with Sys_error _ -> "" in
+  let results = List.map check_program (programs_for path src) in
+  let seen = List.sort_uniq compare (path :: List.concat_map snd results) in
+  let found = List.sort_uniq compare (List.concat_map fst results) in
+  (* A file no program reads is still read on its own, for its syntax. *)
+  let found =
+    if List.exists (fun (_, files) -> List.mem path files) results then found
+    else
+      match parse (lex path src) with
+      | _ -> found
+      | exception Compile_error (p, m) -> ({ p with file = path }, m) :: found
+  in
+  let files = List.sort_uniq compare (seen @ Hashtbl.fold (fun p () acc -> p :: acc) reported []) in
+  List.iter
+    (fun file ->
+      let mine = List.filter (fun ((p : pos), _) -> p.file = file) found in
+      if mine = [] then Hashtbl.remove reported file else Hashtbl.replace reported file ();
+      let text = try read_file file with Sys_error _ -> "" in
+      lsp_send
+        (J_obj
+           [
+             ("jsonrpc", J_str "2.0");
+             ("method", J_str "textDocument/publishDiagnostics");
+             ("params", J_obj [ ("uri", J_str (uri_of_path file)); ("diagnostics", J_arr (List.map (diagnostic text) mine)) ]);
+           ]))
+    files
+
+(* The edits that put a file in its one layout: none when it is already, or does not read. *)
+let lsp_format (path : string) =
+  match read_file path with
+  | exception Sys_error _ -> J_arr []
+  | src -> (
+      let saved = !todos in
+      match formatted path src with
+      | out when out <> src ->
+          todos := saved;
+          let last = List.length (String.split_on_char '\n' src) in
+          J_arr
+            [
+              J_obj
+                [
+                  ( "range",
+                    J_obj
+                      [
+                        ("start", J_obj [ ("line", num 0); ("character", num 0) ]);
+                        ("end", J_obj [ ("line", num last); ("character", num 0) ]);
+                      ] );
+                  ("newText", J_str out);
+                ];
+            ]
+      | _ -> todos := saved; J_arr []
+      | exception _ -> todos := saved; J_arr [])
+
+let lsp () =
+  set_binary_mode_in stdin true;
+  set_binary_mode_out stdout true;
+  let shut_down = ref false in
+  let reply id result = lsp_send (J_obj [ ("jsonrpc", J_str "2.0"); ("id", id); ("result", result) ]) in
+  let document params =
+    let uri = json_string (member "uri" (member "textDocument" params)) in
+    let path = path_of_uri uri in
+    Hashtbl.replace uris path uri;
+    path
+  in
+  let rec serve () =
+    match lsp_read () with
+    | None -> exit (if !shut_down then 0 else 1)
+    | Some message ->
+        let id = member "id" message and params = member "params" message in
+        (match json_string (member "method" message) with
+         | "initialize" ->
+             reply id
+               (J_obj
+                  [
+                    ( "capabilities",
+                      J_obj
+                        [
+                          ("textDocumentSync", J_obj [ ("openClose", J_bool true); ("change", num 1); ("save", J_bool true) ]);
+                          ("documentFormattingProvider", J_bool true);
+                        ] );
+                    ("serverInfo", J_obj [ ("name", J_str "vexc") ]);
+                  ])
+         | "shutdown" -> shut_down := true; reply id J_null
+         | "exit" -> exit (if !shut_down then 0 else 1)
+         | "textDocument/didOpen" ->
+             let path = document params in
+             Hashtbl.replace open_documents path (json_string (member "text" (member "textDocument" params)));
+             lsp_check path
+         | "textDocument/didChange" -> (
+             let path = document params in
+             match member "contentChanges" params with
+             | J_arr changes when changes <> [] ->
+                 Hashtbl.replace open_documents path (json_string (member "text" (List.nth changes (List.length changes - 1))));
+                 lsp_check path
+             | _ -> ())
+         | "textDocument/didSave" -> lsp_check (document params)
+         | "textDocument/didClose" ->
+             let path = document params in
+             Hashtbl.remove open_documents path;
+             lsp_check path
+         | "textDocument/formatting" -> reply id (lsp_format (document params))
+         | _ when id <> J_null ->
+             lsp_send
+               (J_obj
+                  [
+                    ("jsonrpc", J_str "2.0");
+                    ("id", id);
+                    ("error", J_obj [ ("code", num (-32601)); ("message", J_str "This request is not supported.") ]);
+                  ])
+         | _ -> ());
+        serve ()
+  in
+  serve ()
+
 let main () =
   match Sys.argv with
+  | [| _; "--lsp" |] -> lsp ()
   | [| _; "--format"; file |] -> format_files file
   | [| _; "--run"; file |] -> run_file file
   | [| _; "--todos"; file |] -> list_todos file ~fail_if_any:false
@@ -9407,7 +9857,7 @@ let main () =
           prerr_endline msg;
           exit 1)
   | _ ->
-      prerr_endline "usage: vexc <file.vex>\n       vexc --format <file.vex>\n       vexc --run <file.vex>\n       vexc --todos [--fail] <file.vex>";
+      prerr_endline "usage: vexc <file.vex>\n       vexc --format <file.vex>\n       vexc --run <file.vex>\n       vexc --todos [--fail] <file.vex>\n       vexc --lsp";
       exit 2
 
 (* In the browser, the playground calls check_source instead. *)

@@ -1,0 +1,11 @@
+platform console
+module app
+
+from vex import Float
+
+from app import Longitude
+
+variable paris: Longitude = Longitude { value = 2.35 }
+variable east: Float = paris.value
+
+return 0
