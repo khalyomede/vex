@@ -1,4 +1,9 @@
+i_variant_needs_import.vex:3:17
+Result is imported but never used. Remove this import.
+
 i_variant_needs_import.vex:5:14
 Boolean is a built-in, and a file imports every built-in it names.
 Import it: from vex import Boolean
+
+2 errors.
 (does not compile)

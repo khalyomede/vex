@@ -1,0 +1,8 @@
+platform console
+
+from vex import Decimal
+from vex import Strin
+
+variable count: Integer = 3
+
+return 0

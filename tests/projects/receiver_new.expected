@@ -1,3 +1,8 @@
 Longitude.vex:14:33
 new builds a Longitude from nothing, so it has no receiver. Write: function Longitude.new(...): ...
+
+main.vex:26:22
+Write the type of "error", like a variable's: Result.Error(error: PlaceError) ->
+
+2 errors.
 (does not compile)

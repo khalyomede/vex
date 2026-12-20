@@ -1,0 +1,20 @@
+errors_several.vex:16:12
+Expected String, but this is Integer.
+
+errors_several.vex:20:39
+Unknown type 'Carrier'.
+
+errors_several.vex:27:1
+The function "double" must end with a return.
+
+errors_several.vex:32:27
+Expected Integer, but this is String.
+
+errors_several.vex:36:17
+Unknown type 'Price'.
+
+errors_several.vex:41:1
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+
+6 errors.
+(does not compile)

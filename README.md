@@ -302,6 +302,9 @@ vexc main.vex
 
 It also leaves the generated C code next to it, in `main.c`.
 
+> [!NOTE] 
+> When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are. 
+
 `vexc --run main.vex` checks a program the same way, except for its [layout](#formatting), then runs it at once, without a C compiler. A program that is not formatted yet runs, and compiling tells you to format it. It prints the same and gives the same exit code as the compiled program: the [playground](https://khalyomede.github.io/vex/playground/)'s Run button uses it too. A compiled program is faster, and goes deeper when a function calls itself.
 
 `vexc --format main.vex` rewrites a program, and the files it imports, in their one [layout](#formatting).
@@ -4899,7 +4902,11 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **`Random.bytes(length =)`**: secure random bytes, for tokens and keys. See [bytes (Random)](#bytes-random).
   - [ ] **Fakes for `Random` in tests**, to fix the values.
     - to discuss: a seed, so a test or a simulation draws the same values at every run. Only where it is asked for, like in tests, since the secure source has no seed on purpose: a program's tokens and keys must never be guessable.
-  - [ ] **Every error at once**: the compiler lists all the errors of a program, instead of stopping at the first one.
+  - [x] **Every error at once**: the compiler lists all the errors of a program, instead of stopping at the first one. See [Commands](#commands).
+    - after an error, it goes on with the next statement and the next function, and leaves out what only follows from that error, like each use of a variable whose type is unknown, or each call to a function whose signature is wrong;
+    - the imports of every file, then the declarations of types, unions and contracts, are checked first: their errors are listed together, and the rest is checked once they are fixed;
+    - `vexc --run` and the playground list them all too, and the playground marks each line.
+  - [ ] **Every syntax error at once**: a file that does not read as Vex still stops at its first syntax error.
   - [ ] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it.
 - **0.4**
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.

@@ -126,6 +126,8 @@
    A function type, function (clicks: Integer): Result<...>, is the type of a field
    (button.on_click(clicks = 1)) or of a parameter of a type's function
    (action(attempt = 1)), and nothing else: no variable or list holds a function.
+   Every error at once: after an error, the checker goes on with the next statement and
+   function (see recover), then lists them all; imports, then type declarations, come first.
 *)
 
 open Printf
@@ -139,6 +141,40 @@ let no_pos = { file = ""; line = 0; col = 0 }
 exception Compile_error of pos * string
 
 let fail pos msg = raise (Compile_error (pos, msg))
+
+(* Every error at once: where the compiler can go on after an error, it lists the error
+   here and goes on, then reports them all. *)
+let errors : (pos * string) list ref = ref []
+
+(* Several errors, in the order of the files and of their lines. *)
+exception Compile_errors of (pos * string) list
+
+(* An error that follows from one already listed, like a call to a function whose
+   signature is wrong: listing it too would only repeat the first one. *)
+exception Already_reported
+
+(* Runs f; an error it meets is listed, and default is given instead. *)
+let recover default f =
+  try f () with
+  | Compile_error (p, m) -> errors := (p, m) :: !errors; default
+  | Compile_errors l -> errors := l @ !errors; default
+  | Already_reported -> default
+
+(* Stops when errors were listed, because what comes next depends on what they are about. *)
+let stop_on_errors () =
+  if !errors <> [] then begin
+    let found = List.sort_uniq compare !errors in
+    errors := [];
+    raise (Compile_errors found)
+  end
+
+(* The names whose declaration failed, like a variable of an unknown type: using them
+   says nothing new. *)
+let failed_names : string list ref = ref []
+
+(* The functions whose signature is wrong, by type and name: calling them says nothing new. *)
+let broken_functions : (string * string) list ref = ref []
+let unless_broken n m = if List.mem (n, m) !broken_functions then raise Already_reported
 
 (* ---------- Lexer ---------- *)
 
@@ -2371,6 +2407,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
 let check_types (u : unions) (types : type_decl list) : unit =
   List.iter
     (fun d ->
+      recover () @@ fun () ->
       let seen = ref [] in
       let fields =
         List.map
@@ -2383,6 +2420,7 @@ let check_types (u : unions) (types : type_decl list) : unit =
       in
       Hashtbl.add u.fields_of d.tdname fields)
     types;
+  stop_on_errors ();
   let rec holds path t =
     match t with
     | (T_user (n, _) | T_error n) when Hashtbl.mem u.types n ->
@@ -2400,6 +2438,7 @@ let check_types (u : unions) (types : type_decl list) : unit =
 let check_contracts (u : unions) (contracts : contract_decl list) : unit =
   List.iter
     (fun c ->
+      recover () @@ fun () ->
       let seen = ref [] in
       let sigs =
         List.map
@@ -2431,7 +2470,8 @@ let check_contracts (u : unions) (contracts : contract_decl list) : unit =
           c.sigs
       in
       Hashtbl.add u.sigs_of c.cname sigs)
-    contracts
+    contracts;
+  stop_on_errors ()
 
 (* How messages write a contract's function: async log(message: String): Result<...> *)
 let show_sig name (is_async, params, ret) =
@@ -2540,7 +2580,8 @@ type ctx = {
 }
 
 let unknown_variable pos name =
-  if name = "Ok" || name = "Error" then
+  if List.mem name !failed_names then raise Already_reported
+  else if name = "Ok" || name = "Error" then
     fail pos (sprintf "Variants are qualified. Write Result.%s." name)
   else if List.mem name [ "True"; "False"; "true"; "false" ] then
     fail pos (sprintf "Booleans are written Boolean.%s." (String.capitalize_ascii name))
@@ -2922,6 +2963,7 @@ and infer_desc ctx env e : ty =
             fail e.pos (sprintf "%s has no constructor: its values are written directly." name)
           else fail e.pos (sprintf "There is no type named %s." name)
       | Some _ -> (
+          unless_broken name "new";
           match Hashtbl.find_opt ctx.ctors name with
           | Some (f, param_tys, ret) ->
               (match ctx.current with
@@ -3023,6 +3065,7 @@ and infer_desc ctx env e : ty =
               let ret = generic_call ctx env e (shown ^ "." ^ m) (List.map fst f.owner_params @ List.map fst f.tparams) known params ret args in
               if f.is_async then T_async ret else ret)
       | T_user _ | T_enum _ ->
+          unless_broken te.tname m;
           fail e.pos (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" shown m
                         (match te.targs with [] -> te.tname | _ -> sprintf "%s<%s>" te.tname (String.concat ", " (List.map (fun _ -> "T") te.targs))) m)
       | _ when m = "empty" && args = Some [] ->
@@ -3033,6 +3076,7 @@ and infer_desc ctx env e : ty =
   | Static (n, "new", _) when Hashtbl.mem ctx.unions.types n ->
       fail e.pos (sprintf "new is called through the type's name: %s(...)." n)
   | Static (n, m, _) when (Hashtbl.mem ctx.unions.types n || Hashtbl.mem ctx.unions.enums n) && not (is_upper m.[0]) ->
+      unless_broken n m;
       fail e.pos
         (if Hashtbl.mem ctx.methods_tbl (n, m) then
            sprintf "%s is a function of %s values, so it is called on a value: value.%s(...)." m n m
@@ -3224,10 +3268,12 @@ and infer_desc ctx env e : ty =
           | None ->
               if List.mem_assoc m (Option.value ~default:[] (Hashtbl.find_opt ctx.unions.fields_of n)) then
                 fail e.pos (sprintf "\"%s\" is a field, not a function. Write it without (): %s.%s" m target m)
-              else
+              else begin
+                unless_broken n m;
                 fail e.pos
                   (sprintf "%s has no function \"%s\". Add one: function (%s: %s) %s(...): Type { ... }" n m
-                     (snake_of n) n m))
+                     (snake_of n) n m)
+              end)
       | None when (match extended_name t with Some n -> Hashtbl.mem ctx.methods_tbl (n, m) | None -> false) ->
           let n = Option.get (extended_name t) in
           let f, param_tys, ret = Hashtbl.find ctx.methods_tbl (n, m) in
@@ -3264,6 +3310,7 @@ and infer_desc ctx env e : ty =
                      (String.concat ", " (List.sort_uniq compare (List.map (fun (m, _) -> m ^ "()") promised))))
           | _ -> fail e.pos (sprintf "A value of type %s has no functions." (show_ty t)))
       | None ->
+          (match extended_name t with Some n -> unless_broken n m | None -> ());
           let show (_, name, params, _) =
             sprintf "%s(%s)" name
               (String.concat ", " (List.map (fun (p, pt) -> sprintf "%s = <%s>" p (show_ty pt)) params))
@@ -4060,13 +4107,34 @@ and check_stmts ctx env (stmts : stmt list) (end_pos : pos) : unit =
          | None ->
              "The console platform requires the program to end with: return <exit code from 0 to 255>.")
   | [ Return (_, e) ] ->
-      check ctx env e ctx.ret_ty;
-      no_hidden_loop ctx env e
+      recover () (fun () ->
+          check ctx env e ctx.ret_ty;
+          no_hidden_loop ctx env e)
   | (Return _ as st) :: next :: _ -> unreachable_after st next
   | Yield (p, _) :: _ ->
       fail p
         "'yield' can only end a block arm, to give the arm its value. To leave the function, use return."
-  | st :: rest -> check_stmts ctx (check_stmt ctx env st) rest end_pos
+  | st :: rest -> check_stmts ctx (checked_stmt ctx env st) rest end_pos
+
+(* A statement, then the names after it. When it has an error, the error is listed and the
+   statements after it are still checked: a variable it declares keeps its declared type,
+   or, when that type is wrong too, its uses are not reported again. *)
+and checked_stmt ctx env (st : stmt) : (string * ty) list =
+  let after_failure () =
+    match st with
+    | Variable (_, name, _, te, _) when not (List.mem_assoc name env) -> (
+        match resolve ctx.unions te with
+        | t -> (name, t) :: env
+        | exception (Compile_error _ | Already_reported) ->
+            failed_names := name :: !failed_names;
+            env)
+    | _ -> env
+  in
+  match check_stmt ctx env st with
+  | env -> env
+  | exception Compile_error (p, m) -> errors := (p, m) :: !errors; after_failure ()
+  | exception Compile_errors l -> errors := l @ !errors; after_failure ()
+  | exception Already_reported -> after_failure ()
 
 (* The block of an arm: it ends with yield, giving the arm its value, or with return,
    leaving the function (then it gives no value: None). Its names stay inside it. *)
@@ -4084,7 +4152,7 @@ and check_block ctx env (stmts : stmt list) (close : pos) (expected : ty option)
       no_hidden_loop ctx env e;
       None
   | ((Yield _ | Return _) as st) :: next :: _ -> unreachable_after st next
-  | st :: rest -> check_block ctx (check_stmt ctx env st) rest close expected
+  | st :: rest -> check_block ctx (checked_stmt ctx env st) rest close expected
 
 type checked = {
   u : unions;
@@ -4101,6 +4169,9 @@ let check (prog : program) : checked =
   (* Each file's imports were checked when it was loaded. *)
   let has_output = List.exists (fun (m, n, _) -> m = "vex" && n = "Output") prog.imports in
   Hashtbl.reset parameter_calls;
+  errors := [];
+  failed_names := [];
+  broken_functions := [];
   let unions = check_unions prog.unions prog.types prog.contracts in
   check_types unions prog.types;
   check_contracts unions prog.contracts;
@@ -4185,8 +4256,13 @@ let check (prog : program) : checked =
                        (match f.owner with Receiver (_, _, rty) -> rty.tname | Constructor (n, _) -> n | Free -> "")))
       f.tparams
   in
+  (* A function whose signature is wrong is listed once: its body is not checked, and
+     calling it is not reported again. *)
+  let skipped = ref [] in
   List.iter
     (fun f ->
+      let before = List.length !errors in
+      recover () (fun () ->
       check_type_params f;
       with_type_params (func_type_params unions f) @@ fun () ->
       let ((_, _, ret) as sig_) = signature f in
@@ -4266,12 +4342,18 @@ let check (prog : program) : checked =
            | _ ->
                fail f.ret.tpos
                  (sprintf "%s.new must return %s, or Result<%s, SomeError> when it can reject a value." n n n));
-          Hashtbl.add ctors n sig_)
+          Hashtbl.add ctors n sig_);
+      if List.length !errors > before then begin
+        skipped := f :: !skipped;
+        let owner = match f.owner with Receiver (_, _, rty) -> rty.tname | Constructor (n, _) -> n | Free -> "" in
+        broken_functions := (owner, f.fname) :: !broken_functions
+      end)
     prog.funcs;
   (* implement Error: the type must say what went wrong, as a text. *)
   List.iter
     (fun d ->
-      if is_error_decl d then
+      if is_error_decl d && not (List.mem (d.tdname, "message") !broken_functions) then
+        recover () @@ fun () ->
         match Hashtbl.find_opt methods_tbl (d.tdname, "message") with
         | Some (f, [], T_string) when not f.is_async -> ()
         | _ ->
@@ -4295,6 +4377,8 @@ let check (prog : program) : checked =
           if c <> "Error" then
             List.iter
               (fun (m, ((is_async, params, ret) as promised)) ->
+                if not (List.mem (name, m) !broken_functions) then
+                recover () @@ fun () ->
                 let receiver = snake_of name in
                 let write = sprintf "%sfunction (%s: %s) %s" (if is_async then "async " else "") receiver name
                     (show_sig m (false, params, ret)) in
@@ -4325,6 +4409,9 @@ let check (prog : program) : checked =
   in
   List.iter
     (fun f ->
+      if not (List.memq f !skipped) then
+      recover () @@ fun () ->
+      failed_names := [];
       with_type_params (func_type_params unions f) @@ fun () ->
       let _, param_tys, ret, owner, receiver =
         match f.owner with
@@ -4343,7 +4430,9 @@ let check (prog : program) : checked =
       let env = List.rev (List.map2 (fun (n, _, _) t -> (n, t)) f.params param_tys) @ receiver in
       check_stmts (ctx_for (Some f) ret owner) env f.body f.fend)
     prog.funcs;
-  check_stmts (ctx_for None T_exit_code None) [] prog.main prog.main_end;
+  failed_names := [];
+  recover () (fun () -> check_stmts (ctx_for None T_exit_code None) [] prog.main prog.main_end);
+  stop_on_errors ();
   { u = unions; methods_tbl; ctors; statics; pending = List.rev !pending }
 
 (* ---------- Compile-time evaluation of constructors ----------
@@ -5003,8 +5092,10 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     fuel := 100_000;
     try Some (thunk ()) with Give_up | Not_found | Stack_overflow -> None
   in
+  errors := [];
   List.iter
     (fun ((call : expr), name, _) ->
+      recover () @@ fun () ->
       match attempt (fun () -> eval [] call) with
       | Some (V_error er) ->
           let n = error_name er in
@@ -5030,7 +5121,8 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
                     Put a value in a variable first to check it when the program runs."
                    name name)
           | _ -> ()))
-    c.pending
+    c.pending;
+  stop_on_errors ()
 
 (* ---------- Code generator (C) ----------
 
@@ -8043,19 +8135,24 @@ let names_used (p : program) : (string * pos) list =
    which file of the project declares a name. *)
 let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
   let seen = ref [] in
+  (* An import already reported is not reported again as never used. *)
+  let wrong = ref [] in
   List.iter
     (fun (m, name, ipos) ->
+      let before = List.length !errors in
+      recover () (fun () ->
       if m = "vex" && not (List.mem name importable) then
         fail ipos (sprintf "vex has no '%s'. Available: %s." name (String.concat ", " importable));
       let extension = List.mem_assoc name extensible in
       (* Integer from app is the built-in Integer with the project's functions. *)
-      if extension && List.exists (fun (m', n', _) -> n' = name && (m = "vex") <> (m' = "vex")) p.imports then
+      if extension && m = "vex" && List.exists (fun (m', n', _) -> n' = name && m' <> "vex") p.imports then
         fail ipos
           (sprintf "from app import %s gives the built-in %s with the functions of %s.vex, so it replaces from vex import %s.\n\
                     Keep only: from app import %s" name name name name name);
       if List.mem (m, name) !seen || ((not extension) && List.exists (fun (_, n') -> n' = name) !seen) then
         fail ipos (sprintf "'%s' is imported twice." name);
-      seen := (m, name) :: !seen)
+      seen := (m, name) :: !seen);
+      if List.length !errors > before then wrong := ipos :: !wrong)
     p.imports;
   let mine =
     declared_names p
@@ -8063,10 +8160,15 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
   in
   let imported = List.map (fun (_, n, _) -> n) p.imports in
   let used = names_used p in
+  (* A name that is not imported is reported once, where the file first uses it. *)
+  let missing = ref [] in
   List.iter
     (fun (n, pos) ->
-      if List.mem n imported || List.mem n mine then ()
-      else if n = "Output" then fail pos "'Output' is not imported. Add: from vex import Output"
+      recover () @@ fun () ->
+      if List.mem n imported || List.mem n mine || List.mem n !missing then ()
+      else begin
+      missing := n :: !missing;
+      if n = "Output" then fail pos "'Output' is not imported. Add: from vex import Output"
       else if List.mem n importable then
         fail pos (sprintf "%s is a built-in, and a file imports every built-in it names.\nImport it: from vex import %s" n n)
       else
@@ -8080,13 +8182,15 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
               (sprintf "%s is declared in %s. Import it: from %s import %s" n (Filename.basename q.file)
                  (match q.module_name with Some (m, _) -> m | None -> "")
                  n)
-        | None -> ())
-    used;
+        | None -> ()
+      end)
+    (List.sort (fun (_, (a : pos)) (_, (b : pos)) -> compare (a.line, a.col) (b.line, b.col)) used);
   List.iter
     (fun (m, n, ipos) ->
       (* Functions added to a built-in are called on values, which may never name the type. *)
       let extension = m <> "vex" && List.mem_assoc n extensible in
-      if (not extension) && not (List.exists (fun (u, _) -> u = n) used) then
+      recover () @@ fun () ->
+      if (not extension) && (not (List.memq ipos !wrong)) && not (List.exists (fun (u, _) -> u = n) used) then
         fail ipos (sprintf "%s is imported but never used. Remove this import." n))
     p.imports
 
@@ -8203,7 +8307,10 @@ let load (main_path : string) : program =
           Hashtbl.replace owner n p)
         (declared_names p))
     all;
+  errors := [];
   List.iter (fun p -> check_file_names p owner) all;
+  (* Every mistake in the imports of every file, before checking what the names mean. *)
+  stop_on_errors ();
   {
     main with
     imports = List.concat_map (fun (p : program) -> List.filter (fun (m, _, _) -> m = "vex") p.imports) all;
@@ -9077,6 +9184,7 @@ let not_formatted file line change how =
 let check_layout (main_path : string) =
   List.iter
     (fun path ->
+      recover () @@ fun () ->
       let src = read_file path in
       let out = formatted path src in
       if out <> src then
@@ -9084,14 +9192,28 @@ let check_layout (main_path : string) =
         not_formatted path line expected (sprintf "vexc --format %s rewrites it" main_path))
     !loaded_files
 
+(* Every error of the program, then the files that are not formatted. *)
 let compile (main_path : string) : string =
   let prog = load main_path in
-  let c = check prog in
-  evaluate_constructors prog c;
-  let code = generate prog c in
+  let code =
+    recover None (fun () ->
+        let c = check prog in
+        evaluate_constructors prog c;
+        Some (generate prog c))
+  in
   (* Last: the layout. *)
   check_layout main_path;
-  code
+  stop_on_errors ();
+  Option.get code
+
+(* The errors, one after the other, then how many there are when there are several. *)
+let print_errors (main_path : string) (found : (pos * string) list) =
+  List.iteri
+    (fun i ((pos : pos), msg) ->
+      if i > 0 then prerr_newline ();
+      eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then main_path else pos.file) pos.line pos.col msg)
+    found;
+  match List.length found with n when n > 1 -> eprintf "\n%d errors.\n" n | _ -> ()
 
 (* vexc --run main.vex: checks the program like vexc, then runs it without a C compiler.
    Only the layout is not checked, so a program can be tried before it is formatted:
@@ -9104,7 +9226,10 @@ let run_file (main_path : string) =
     (prog, c)
   with
   | exception Compile_error (pos, msg) ->
-      eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then main_path else pos.file) pos.line pos.col msg;
+      print_errors main_path [ (pos, msg) ];
+      exit 1
+  | exception Compile_errors found ->
+      print_errors main_path found;
       exit 1
   | exception Sys_error msg ->
       prerr_endline msg;
@@ -9142,7 +9267,10 @@ let format_files (main_path : string) =
     exit 0
   with
   | Compile_error (pos, msg) ->
-      eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then main_path else pos.file) pos.line pos.col msg;
+      print_errors main_path [ (pos, msg) ];
+      exit 1
+  | Compile_errors found ->
+      print_errors main_path found;
       exit 1
   | Sys_error msg ->
       prerr_endline msg;
@@ -9151,9 +9279,10 @@ let format_files (main_path : string) =
 (* The playground checks one file in the browser, where there is no folder to import
    from and no C compiler: it gives the generated C, or the first error. The Run button
    checks with ~layout:false, like vexc --run. *)
-let check_source ?(layout = true) (name : string) (src : string) : (string, pos * string) result =
+let check_source ?(layout = true) (name : string) (src : string) : (string, (pos * string) list) result =
   try
     todos := [];
+    errors := [];
     let main = parse (lex name src) in
     if main.platform = "" then
       fail main.platform_pos "The playground checks a program, so the file starts with: platform console";
@@ -9165,27 +9294,33 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, pos 
     let owner = Hashtbl.create 16 in
     List.iter (fun n -> Hashtbl.replace owner n main) (declared_names main);
     check_file_names main owner;
-    let c = check main in
-    evaluate_constructors main c;
-    let code = generate main c in
-    if layout then begin
-      let out = formatted name src in
-      if out <> src then begin
-        let line, expected = first_difference src out in
-        not_formatted name line expected "press Format to rewrite it"
-      end
-    end;
-    Ok code
+    stop_on_errors ();
+    let code =
+      recover None (fun () ->
+          let c = check main in
+          evaluate_constructors main c;
+          Some (generate main c))
+    in
+    if layout then
+      recover () (fun () ->
+          let out = formatted name src in
+          if out <> src then begin
+            let line, expected = first_difference src out in
+            not_formatted name line expected "press Format to rewrite it"
+          end);
+    stop_on_errors ();
+    Ok (Option.get code)
   with
-  | Compile_error (pos, msg) -> Error (pos, msg)
-  | Stack_overflow -> Error (no_pos, "This program is nested too deeply for the compiler.")
-  | e -> Error (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e)
+  | Compile_error (pos, msg) -> Error [ (pos, msg) ]
+  | Compile_errors found -> Error found
+  | Stack_overflow -> Error [ (no_pos, "This program is nested too deeply for the compiler.") ]
+  | e -> Error [ (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e) ]
 
 (* The playground's Run button: what the program prints, and its exit code, or the
    first error. A budget of steps stops a program that would never end. *)
 type run_result = Ran of string * int | Stopped of string * string  (* what it printed, and why *)
 
-let run_source (name : string) (src : string) : (run_result, pos * string) result =
+let run_source (name : string) (src : string) : (run_result, (pos * string) list) result =
   match check_source ~layout:false name src with
   | Error e -> Error e
   | Ok _ -> (
@@ -9206,13 +9341,13 @@ let run_source (name : string) (src : string) : (run_result, pos * string) resul
           else Ok (Stopped (Buffer.contents out, "The playground failed to run this program: " ^ Printexc.to_string e)))
 
 (* The playground's Format button: the program in its one layout, when it reads as Vex. *)
-let format_playground (name : string) (src : string) : (string, pos * string) result =
+let format_playground (name : string) (src : string) : (string, (pos * string) list) result =
   try
     let saved = !todos in
     ignore (parse (lex name src));
     todos := saved;
     Ok (formatted name src)
-  with Compile_error (pos, msg) -> Error (pos, msg)
+  with Compile_error (pos, msg) -> Error [ (pos, msg) ]
 
 (* vexc --todos [--fail] main.vex: lists the todos of the program and of the files it
    imports. With --fail, exits with 1 while any is left. *)
@@ -9229,7 +9364,10 @@ let list_todos file ~fail_if_any =
     exit (if fail_if_any && found <> [] then 1 else 0)
   with
   | Compile_error (pos, msg) ->
-      eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then file else pos.file) pos.line pos.col msg;
+      print_errors file [ (pos, msg) ];
+      exit 2
+  | Compile_errors found ->
+      print_errors file found;
       exit 2
   | Sys_error msg ->
       prerr_endline msg;
@@ -9252,7 +9390,10 @@ let main () =
         exit (Sys.command (sprintf "cc -std=gnu11 -O2 %s-o %s %s -lm" (match Sys.getenv_opt "VEX_CFLAGS" with Some f when f <> "" -> f ^ " " | _ -> "") (Filename.quote base) (Filename.quote c_file)))
       with
       | Compile_error (pos, msg) ->
-          eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then file else pos.file) pos.line pos.col msg;
+          print_errors file [ (pos, msg) ];
+          exit 1
+      | Compile_errors found ->
+          print_errors file found;
           exit 1
       | Sys_error msg ->
           prerr_endline msg;

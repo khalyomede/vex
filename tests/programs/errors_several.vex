@@ -1,0 +1,43 @@
+platform console
+
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Order {
+    total: Integer
+}
+
+// The return value has the wrong type.
+function (order: Order) label(): String {
+    return order.total
+}
+
+// A parameter of an unknown type: calling this function is not reported again.
+function (order: Order) ship(carrier: Carrier): Result<Nothing, OutputError> {
+    return Result.Ok
+}
+
+// No return at the end.
+function (order: Order) double(): Integer {
+    variable twice: Integer = order.total
+}
+
+variable order: Order = Order(total = 12)
+
+// A wrong value: the variable keeps its declared type, so the next lines are checked.
+variable count: Integer = "three"
+variable next: String = count.to_string()
+
+// An unknown type: using the variable is not reported again.
+variable price: Price = 3
+variable shown: String = price.to_string()
+variable shipped: Result<Nothing, OutputError> = order.ship(carrier = "Post")
+
+// A Result that is never handled.
+Output.log(message = "done")
+
+return 0

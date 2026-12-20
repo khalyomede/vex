@@ -1,0 +1,17 @@
+platform console
+
+from vex import Integer
+
+type Order {
+    total: Integer
+    total: Integer
+}
+
+type Customer {
+    name: Name
+}
+
+// Not reported: errors in types come first, since everything else depends on them.
+variable count: Integer = "three"
+
+return 0

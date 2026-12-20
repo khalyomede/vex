@@ -1,0 +1,8 @@
+errors_types_first.vex:7:5
+The field "total" is declared twice.
+
+errors_types_first.vex:11:11
+Unknown type 'Name'.
+
+2 errors.
+(does not compile)

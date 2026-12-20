@@ -1,0 +1,8 @@
+main.vex:6:27
+Expected Integer, but this is String.
+
+main.vex:9:25
+Expected String, but this is Integer.
+
+2 errors.
+exit 1

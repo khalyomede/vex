@@ -1,4 +1,9 @@
+set_not_imported.vex:3:17
+List is imported but never used. Remove this import.
+
 set_not_imported.vex:6:16
 Set is a built-in, and a file imports every built-in it names.
 Import it: from vex import Set
+
+2 errors.
 (does not compile)

@@ -1,3 +1,57 @@
+Longitude.vex:6:10
+Float is a built-in, and a file imports every built-in it names.
+Import it: from vex import Float
+
+Longitude.vex:10:39
+Result is a built-in, and a file imports every built-in it names.
+Import it: from vex import Result
+
+Longitude.vex:12:5
+Boolean is a built-in, and a file imports every built-in it names.
+Import it: from vex import Boolean
+
+OutOfBoundError.vex:3:33
+Error is a built-in, and a file imports every built-in it names.
+Import it: from vex import Error
+
+OutOfBoundError.vex:4:10
+Float is a built-in, and a file imports every built-in it names.
+Import it: from vex import Float
+
+OutOfBoundError.vex:7:46
+String is a built-in, and a file imports every built-in it names.
+Import it: from vex import String
+
+Place.vex:8:9
+String is a built-in, and a file imports every built-in it names.
+Import it: from vex import String
+
+Place.vex:9:10
+Float is a built-in, and a file imports every built-in it names.
+Import it: from vex import Float
+
+Place.vex:12:43
+Result is a built-in, and a file imports every built-in it names.
+Import it: from vex import Result
+
+Place.vex:12:50
+Nothing is a built-in, and a file imports every built-in it names.
+Import it: from vex import Nothing
+
+Place.vex:17:5
+Boolean is a built-in, and a file imports every built-in it names.
+Import it: from vex import Boolean
+
+PlaceError.vex:7:3
+OutputError is a built-in, and a file imports every built-in it names.
+Import it: from vex import OutputError
+
 main.vex:24:7
 OutOfBoundError is declared in OutOfBoundError.vex. Import it: from app import OutOfBoundError
+
+main.vex:28:7
+OutputError is a built-in, and a file imports every built-in it names.
+Import it: from vex import OutputError
+
+14 errors.
 (does not compile)

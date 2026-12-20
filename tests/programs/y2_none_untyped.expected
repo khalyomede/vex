@@ -1,3 +1,8 @@
 y2_none_untyped.vex:6:29
 The compiler cannot tell what this Maybe holds here. Give it a type, for example: variable nickname: Maybe<String> = Maybe.None
+
+y2_none_untyped.vex:11:8
+The console platform requires the program to return an exit code: a number from 0 to 255, written directly.
+
+2 errors.
 (does not compile)

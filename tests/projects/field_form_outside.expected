@@ -1,4 +1,9 @@
 main.vex:16:33
 Longitude checks its values in Longitude.new, so build it with Longitude(...).
 The field form Longitude { ... } is only allowed in Longitude.vex, where Longitude is declared.
+
+main.vex:26:22
+Write the type of "error", like a variable's: Result.Error(error: PlaceError) ->
+
+2 errors.
 (does not compile)

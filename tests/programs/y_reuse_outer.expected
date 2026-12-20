@@ -1,3 +1,8 @@
 y_reuse_outer.vex:10:18
 "b" already exists. Values are immutable and names cannot be reused, so pick another one.
+
+y_reuse_outer.vex:12:15
+Expected Integer, but this is Boolean.
+
+2 errors.
 (does not compile)

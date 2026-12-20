@@ -1,7 +1,7 @@
 (* The playground's bridge: gives the page a function vexCheck(code), which returns
    { ok: true, c: "..." } with the generated C, or
-   { ok: false, line, col, message } with the first error (line and col are 0 when the
-   error has no position), and vexFormat(code), which returns { ok: true, code: "..." }
+   { ok: false, line, col, message, errors } with the first error and, in errors, every
+   error as { line, col, message } (line and col are 0 when an error has no position), and vexFormat(code), which returns { ok: true, code: "..." }
    with the program in its one layout, or the same error object, and vexRun(code), which
    returns { ok: true, output, exit } once the program ran, { ok: true, output, stopped }
    when it was stopped, or the same error object.
@@ -11,19 +11,25 @@ open Js_of_ocaml
 
 let field name value = (name, Js.Unsafe.inject value)
 
-let failure (pos : Vexc.pos) message =
+let error_object ((pos : Vexc.pos), message) =
+  Js.Unsafe.obj [| field "line" pos.Vexc.line; field "col" pos.Vexc.col; field "message" (Js.string message) |]
+
+(* Every error, in errors; the first one's line, col and message are also given directly. *)
+let failure found =
+  let pos, message = List.hd found in
   Js.Unsafe.obj
     [|
       field "ok" Js._false;
       field "line" pos.Vexc.line;
       field "col" pos.Vexc.col;
       field "message" (Js.string message);
+      field "errors" (Js.array (Array.of_list (List.map error_object found)));
     |]
 
 let format (code : Js.js_string Js.t) =
   match Vexc.format_playground "main.vex" (Js.to_string code) with
   | Ok formatted -> Js.Unsafe.obj [| field "ok" Js._true; field "code" (Js.string formatted) |]
-  | Error (pos, message) -> failure pos message
+  | Error found -> failure found
 
 let run (code : Js.js_string Js.t) =
   match Vexc.run_source "main.vex" (Js.to_string code) with
@@ -31,12 +37,12 @@ let run (code : Js.js_string Js.t) =
       Js.Unsafe.obj [| field "ok" Js._true; field "output" (Js.string output); field "exit" exit_code |]
   | Ok (Vexc.Stopped (output, reason)) ->
       Js.Unsafe.obj [| field "ok" Js._true; field "output" (Js.string output); field "stopped" (Js.string reason) |]
-  | Error (pos, message) -> failure pos message
+  | Error found -> failure found
 
 let check (code : Js.js_string Js.t) =
   match Vexc.check_source "main.vex" (Js.to_string code) with
   | Ok c -> Js.Unsafe.obj [| field "ok" Js._true; field "c" (Js.string c) |]
-  | Error (pos, message) -> failure pos message
+  | Error found -> failure found
 
 let () =
   Js.Unsafe.set Js.Unsafe.global "vexCheck" (Js.wrap_callback check);

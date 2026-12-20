@@ -1,0 +1,11 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+variable count: Integer = "three"
+
+
+variable name: String = 3
+
+return 0
