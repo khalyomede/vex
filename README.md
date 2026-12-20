@@ -5036,7 +5036,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - vexc writes the loop itself, in the C code and in `vexc --run`, instead of counting on the C compiler.
   - [ ] **Files, network and console input**, with reading a file line by line in constant memory.
   - [ ] **JSON**: `response.json<Book>()`.
-  - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - [x] **`Bytes`**: raw data, for files and HTTP bodies. See [Bytes](#bytes).
   - [x] **`Random.bytes(length =)`**: secure random bytes, for tokens and keys. See [bytes (Random)](#bytes-random).
   - [ ] **Fakes for `Random` in tests**, to fix the values.
@@ -5053,6 +5052,10 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - an import never used is grayed out, besides being an error;
     - the `vex.command` setting starts the server with any command, like `/usr/local/bin/vexc`, or Docker Compose, so the compiler need not be installed.
 - **0.4**
+  - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
+  - [ ] **Imports first**: an import after the first line of code does not compile, and the formatter moves it up with the others.
+  - [ ] **Finding files**: `Directory(path = "...").find_files(pattern = ...)`, with a pattern written like a query for full type safety, like `RegularExpression.start_with(...).and(...)`, instead of a text the compiler cannot check.
+  - [ ] **The type of a file**: `File(path = "...").type()` gives a `Mime`, like `application/json`, also knowing that `application/scim+json` is JSON. To discuss: finding it from the file's first bytes, from its extension, or both.
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
   - [ ] **Unused variables**: a variable that is never read does not compile, like an import never used, and the editor grays it out, like it does for imports.
