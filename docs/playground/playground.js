@@ -77,26 +77,30 @@ function clearMarks() {
 
 function showError(result) {
   status.className = "status error";
-  status.textContent = "Does not compile";
   generated.hidden = true;
+  const found = result.errors || [result];
+  status.textContent = found.length === 1 ? "1 error" : `${found.length} errors`;
+  errors.replaceChildren(...found.map(showOneError));
+}
 
+// One error of the list, with its line marked in the editor.
+function showOneError(error) {
   const item = document.createElement("li");
   const where = document.createElement("div");
   where.className = "where";
-  where.textContent = result.line > 0 ? `main.vex, line ${result.line}, column ${result.col}` : "main.vex";
+  where.textContent = error.line > 0 ? `main.vex, line ${error.line}, column ${error.col}` : "main.vex";
   const message = document.createElement("p");
   message.className = "message";
-  message.textContent = result.message;
+  message.textContent = error.message;
   item.append(where, message);
-  errors.replaceChildren(item);
 
-  if (result.line > 0) {
-    const line = result.line - 1;
+  if (error.line > 0) {
+    const line = error.line - 1;
     const handle = editor.addLineClass(line, "background", "error-line");
     marks.push(() => editor.removeLineClass(handle, "background", "error-line"));
     // Underline the word the error points at.
     const text = editor.getLine(line) || "";
-    const start = Math.max(0, result.col - 1);
+    const start = Math.max(0, error.col - 1);
     const word = text.slice(start).match(/^"(?:[^"\\]|\\.)*"?|^[\w.]+|^./);
     const end = start + (word ? word[0].length : 1);
     const mark = editor.markText({ line, ch: start }, { line, ch: end }, { className: "error-mark" });
@@ -106,11 +110,12 @@ function showError(result) {
       editor.setCursor({ line, ch: start });
     });
   }
+  return item;
 }
 
 function showSuccess(result) {
   status.className = "status ok";
-  status.textContent = "Compiles: every type checks out";
+  status.textContent = "Ok";
   errors.replaceChildren();
   cOutput.textContent = result.c;
   generated.hidden = false;
