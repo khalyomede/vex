@@ -4,114 +4,114 @@
 globalThis!=="object"&&(this?b():(a.defineProperty(a.prototype,"_T_",{configurable:true,get:b}),_T_));function
 b(){var
 b=this||self;b.globalThis=b;delete
-a.prototype._T_}}(Object));(function(S){"use strict";var
-oP="%s is already a type, so it cannot name a type parameter. Choose another name, like T or Item.",qb='"%s" has no argument named "%s". Its arguments are: %s.',fe="'.",nw="; }); ",hp="codes",nu=".keys",nv='The call to "',cZ="int_of_string",rr=", so '",rq="\nstatic const char *vex_error_message(VexError e) {\n  switch (e.kind) {\n",O="; })",oO="InvalidOutputError",cY=0xff,dz="->",rp="%ni",cV="async",eT=".value = ",fV=240,oN="FileNotDownloadedError",f8="from_integers",jx="This is %s.",oM="if (%s) %s",ro="Out_of_memory",oJ="Variable",oK=" implements Contract { ... }",oL="win32",gg="round",jw=" a)",qa="Function",rn=", 0, ",ko="Failure",nt=-65,ho="Unix.Unix_error",jZ=" (",rm=" else if (",bx="length",dZ="index",af="with",p$="for (int64_t ",rl=" = ({ ",kn='", "',jv="' is not imported or does not exist.",ek="false",oI=", characters ",p_="INT64_C(",km="contract ",ns=774323965,cz=" { ... }",eS="value_or",dt=", &",p8="*(%s *)b.value",p9=" checks its values in ",nq="not a function",nr="); vex_release_text(",a$="); ",p7="    for (int64_t i = 0; i < a.length; i++) { %s}\n",np="Expected '",jY="'%s' is not imported or does not exist.",dY="vex",oH="Random.bytes",p6='"%s" already exists. Names cannot be reused, so pick another one.',no="A function returning Nothing could do nothing useful, because every effect can fail.\nReturn Result<Nothing, ...> instead.",p5="vex_map_with(",e8="without",p4="closedir",rj=" where it is made.",bk="Test",rk="Match_failure",nm=-32,nn="UnknownOutputError",p3=" || ",ju=".items, ",ha='The parameter "',kl=".length",nl="%s.%s",f0=".length; ",ah="Error",jX="++) ",n="",d9="subtract",kk=" } else { ",oG=' already has a function named "',dy="None",aL=": ",jr="unique",js=" is declared in ",jt=" ->",f7="%s(%s)",e7="append",jW="boolean",cp="Decimal",gf="to_set",oF=").",p2=0xe0,nk="; (vex_C_",oE="EDESTADDRREQ",rh=" is missing.",ri="EEXIST",rg="vex_float_to_text(",f6=".length * sizeof(",re='  }\n  return VEX_TEXT("An error occurred.");\n}\n',rf="const char *%s = %s; ",fU="%s v_%s = %s; (void)v_%s; ",p1="a.",g$=" else ",p0="Undefined_recursive_module",pZ="\\t",fd=224,hw="pick",rd="type parameter left in generated code: ",ej="Nothing",pY="({ %s__auto_type %s = %s; %s%s%s; })",oD=" *)a.keys)[i]",ge=192,dk=0x3f,nj='" is given twice.',oC="(*(%s *)a.value)",ni="_G",jb="    ",pX="INT64_C(%Ld)",bS=" v_",e6="async ",oB="Ceiling",ds="<",hP=".length) ",hQ=": No such file or directory",jV="integer",pW=" has no fields.",rc="A contract only lists functions: their bodies go in the types that implement it.",g_="variable",ei="Output",nh=13421772,dr="enumerable",d8=256,dX="] = ",pV="HalfEven",oA="There is no type named ",ng='The contract "',rb="/dev/urandom",ba=":",ne='This pattern binds "%s", so it has an arm of its own. Patterns sharing an arm bind nothing.',nf="A function returning Nothing could do nothing useful. Return Result<Nothing, ...> instead.",a8=")",pU="The contract ",oz="1",ja="intersection",hn="): ",ra="Printexc.handle_uncaught_exception",nd="  (void)a;\n  return %s;\n",hm="(...)",jq=" : flags Open_rdonly and Open_wronly are not compatible",jU="((%s *)a.items)[i]",co="%s %s = %s; ",oy="ENETUNREACH",ox="w import",pT=123,nc="vex_integer_to_text(",eX="to_float",nb="ENOSPC",q$="vex_s_%s_%s",na="ConnectionResetError",pS="declaration",q_="({ vex_Map %s = %s; %s%s; })",ow="NetworkDownError",f5=">",m$='The union "',cy="True",jT="Test.run",aq="}",i_='The parameter "%s" is declared twice.',i$=127,cb=0xffff,cA="]",ov=".ok) break;",m_=".value }; })",pR="Sys_blocked_io",jS="module",ou="%s %s = %s; %s %s = %s; ",g9="aggregate",d3="_",m9="  return ",fT="try",g8="_bigarr02",kj="; __auto_type ",m8="not",ki="compare: functional value",jR="mkdir",gd=1000,m7="Down",cr="Bytes",i9="@[",ot="\\\\",os="RandomDecimalError",q9="  (void)a;\n  return ",bC="Symbol",m6="Expected '%s' but found %s.",or="/static/",oq="'Output' is not imported. Add: from vex import Output",op="; if (!",m5=" = { ",m4='The function "',pQ="Assert_failure",m3='The argument "',cC="new",pP="({ %s%s %s = { 0 }; if (%s.length) %s.value = %s; %s; })",pO=0.5,q8="a.f_",q7="OCAMLRUNPARAM",fZ=122,q6="vex_Map %s = %s; %s",m2="Random.decimal",q5="split",oo="EPIPE",jQ="({ %s%s.length == 0; })",q4="ENXIO",kh=".0",on='The type "',m1="%s can never be here, because this value is %s.",a=" = ",ab=";\n",m0=".c_%s = %s",ol=" = { .ok = 1, .value = ",om=". Import it: from ",kg="OutputError",q3="EIO",mZ="((%s *)a.values)[i]",i8=" {\n    FirstType\n    SecondType\n}",pN=120,dv="DivisionByZeroError",eR=1024,pM=1027,fS=246,aN="(",jp="ends_with",mY="(value = ...)",mX="QuotaExceededError",e5="is_less_than",ok="There is no type named %s.",fc="from_codes",q2="%sfunction (%s): %s",oj="\n    ...\n}",cX="=",jP="vex_release_text(",oi="or",q1=" { ",fb="is_between",oh=", but ",jO="Fatal error: exception ",c2="get",aM="camlinternalFormat.ml",og="a.f_key",pL=" already has equals(value = <",q0="vex_Map",hv=" = ...",dW=".value",i7="main.vex",mW="to_bytes",ay="((",qZ='  }\n  return VEX_TEXT("");\n',gc="yield",of="ENOTEMPTY",oe="    for (int64_t i = 0; i < a.length; i++) { ",jo=1255,dx=", but this is ",hl="  case ",pK="vex_float_to_text(%s)",pJ='" has no argument named "',kf="log",pI=") == 0)",pH="Stack_overflow",hO="Random",hk=": return ",qY=-48,dV=" = 0; ",mV="vex_Decimal_to_string(%s)",d7="AssertionError",mU="a.f_value",pG="(*(",qX="DeviceNotFoundError",mT="Up",e4=65535,pE="Set<%s>.empty()",pF="EACCES",od=" && ",ca=16777215,oc="]; ",jN="vex_m_%s_%s",f4="expected",pD="DeviceError",ke=".c_",mS='". To add one, write:\nfunction ',by=" *)",hM="find",hN=" = (",qW="vex_map_find(",g7=" *)a.value",b$="/",hj="({ vex_Map ",bR="v_",i6="type ",dq="[map]",b9="Ok",mR="enum ",eh="Map",mQ="to_symbols",pC="A union cannot implement Error: a union of errors is already one, through its members.\nWrite implements Error on each member type instead.",qV='VEX_TEXT(")")',mP="Types",dU="; if (",ob="INT64_MIN",pB="({ %s%s; })",eg="start",jM="The variant '",mO="return ",pA="NetworkUnreachableError",kd="vex_new_",fR="equal",mN="Fatal error: exception %s\n",mM='" already exists. Names cannot be reused, so pick another one.',oa="FileDescriptorUnavailableError",jL="({ %s%s.length; })",a1="Maybe",kc="  case %d: return %s;\n",qT="%s v_%s",qU="vex_map_without(",mL="list",d6=" }; ",i5="jsError",n$="%s has no fields.",hL="(...): Type { ... }",qS=") ->",fY="sum",jK="to_map",ef="False",i4=" {\n    First\n    Second\n}",bJ="is_empty",qR="Async",P="OverflowError",hu="static ",pz="await",aS="0",d2=" implements ",i3="difference",mK="%u",d5="type",kb=")[",dT=" {\n",jn="){ .ok = 0, .error = ",mJ=0x7ff0,jm="|",ka="shuffle",qQ=".new, so build it with ",du="String",py="End_of_file",hi="*(%s *)a.value",eQ="Assert",px="){ .ok = 1, .value = ",pw='" is missing the argument "',hK="fail",bU="union",hh="first",pv=" can never be here, because this value is ",pu='", so it has an arm of its own. Patterns sharing an arm bind nothing.',n9=" * sizeof(",n_="^",mI="); })",i2="), sizeof(",i1="vex_s_",jl="ENOTDIR",jJ=".items)[",hJ="filter",j$="floor",n8=73271853,pt="({ vex_List_Integer ",fa="+",ee="), ",n7="; } ",j_=" } ",dj='" is declared twice.',mG='"]"',mH='The argument "%s" is given twice.',e$=125,d1="divide",n6="Pervasives.do_at_exit",i0=".length; })",e3="return",hI=".type, ",n5=57343,e2=65536,c1=".length, ",jk=0xf,bj="Result",j9="vex_%s_%s",iZ="typedef struct { ",n4="vex_c_",mF="(...) always fails with these values, with ",jI="++) { ",b_="minimum",qP="EDEADLK",ax="){ ",ps="infinity",qO="fd ",n3=") { ",pr='This pattern binds "',mE="; const char *",n2=", %s v_%s",eW="EmptyRangeError",hH="Set",gb="share",n1=".\n",mD='Symbol(value = "',n0=0xf0,pp="integers",pq="Sys_error",b8=0x80,jH="Set<",po=1073741823,W="key",e1="join",fX="or_error",qN="%s = %s; %s",mC=" takes ",fQ="const char *",b5="\n",j8="e",nZ="(%s){ %s.length, %s }",jj="ENOENT",ht="\n%s {\n%s}\n",bB="{",e_="has",cW="actual",ji=".value) { ",pn=" *)b.value",pl="((%s *)a.keys)[i]",pm="FileTooLargeError",jh="*(%s *)%s.value",cq=0x8000,pk=0x800,qM="' but found ",mB="%s: %s",hg="List",nX='")',nY="Division_by_zero",jG="@{",j7=" *)a.items)[i]",a_="ConversionError",mA=55296,nW="((%s *)%s.values)[%s]",f3="from",dS=' has no function "',az="to_string",mz=".env",cD="*(",jF=" import ",hf=101,jE=" : file already exists",a0=128,my="remainder",e0="to_decimal",qL=")); *",nV="contains",mx='". Its arguments are: ',eV=255,qK="  case VEX_KIND_",cU="entries",he=100,nU=" else if (%s) %s",hd=1114111,hs=" })",qJ=" *)a.value)",b4="maximum",mw="to_integer",pj=".vex.",jD=" = vex_map_build(",d4="true",qI="The program called itself too deeply, and stopped.",f2=", not ",j6=" cannot use that name.",hG="vex_m_",qH="%s is declared in %s. Import it: from %s import %s",j5=-97,mv="vex_set_keep(",pi='" is a variable, not a function.',qG="EINVAL",g6="This match is not exhaustive: ",ga="DuplicateValueError",b3="Some",ph="PermissionDeniedError",bT="function",eP="[entry]",nT="release",fP='" is ',pg="  if (a.value) vex_retain(a.value);\n  return a;\n",qF=") to_string(): String { ... }",dp="separator",pf=".vex_drop = ",qE="([^/]+)",nS="The values of a Set",qD="Cygwin",pe="HalfUp",hF="); *",qC=1036130512,eZ="is_greater_than",qB=2048,e9=", sizeof(",qA="vex_Decimal_to_string(",a7="Boolean",nQ="\\n",nR="; (",jC="platform",bA=" ",qz="show",iY="eq",jg="default",fW="__auto_type ",iX="fs",g5=116,mu="({ VexError ",qy="%i",hr="last",jf="0x",bI="Expected ",nP=0xdfff,dn="Rounding",nN='" needs a type. Write: ',nO=": closedir failed",di="; (void)v_",qx=": Type",hE="decimal",ed="multiply",ms="ECONNRESET",mt="EFBIG",nM="Assert.fail",pd=" and ",qu='"%s" is a variable, not a function.',qv="); vex_free(",qw="Not_found",nL=" is already a type, so it cannot name a type parameter. Choose another name, like T or Item.",ec="add",qt=".ok) { ",pc=">.empty()",hD="anonymous",mr="implements",qs="%Li",mq="ENETDOWN",pb="Invalid_argument",hC=254,iW=")); ",nK="BrokenPipeError",qr="empty",je="Parameter",pa=" -> ",f$="function (",b7=0xffffff,mp="DiskFullError",cB="}\n",qq="ENOBUFS",eU="%s;\n",o9='The field "',o_="a.error",o$="tests",hB=" = { 0 }; if (",hA="%s<%s>",o8="Random.",qp="Random.integer",eO="contract",iV="again",jB="vex_Map ",o7=512,c=", ",f1="if (",o5="%li",o6=1026,E="({ ",o4="Output.log",eb="import",j4="} ",nJ=" {}",mo="Assert.",bP="Entry",nI=479410653,jd="bytes",o3="EPERM",iU="nan",g4="map",jA="rmdir",o2="match",qo="static void ",nH='"%s" takes no arguments.',hc="  ",b6=") ",bQ=" }; })",X=248,qn="(...).\nThe field form ",g3=" = vex_alloc(sizeof *",o0="%Lu",o1="DestinationUnavailableError",j3="({ vex_U_",hz="DivisionError",g2="rounding",C="vexc.ml",a9="message",f="value",ea=" = vex_alloc(",j2=" : flags Open_text and Open_binary are not compatible",mm="vex_integer_to_text(%s)",mn="oneof ",jc=".length == 0; })",nG="_E",f_="This is ",nF="to_hex",j1=": Not a directory",oZ=".values)[",dh="run",nE='Inside "${...}" write a variable, or its fields, like ${name} or ${error.value}, then close it with }.',nD="] = ((",oY="; (vex_U_",g1=16389,d$=" }",dR=" < ",ml=" : is a directory",f9="error",fO="keys",nC="ceil",L=".",d_="vex_",hy="name",mk=" *)a.values)[i]",d="; ",qm=".items, sizeof(",mj="the number ",dg="Integer",nB="vex_P_",qk='":\n',ql=" else %s",qj="SystemBuffersFullError",mi="to_integers",dQ="[",bz=",",nA=". A function is declared once in a project.",oX="({ %s %s = %s; %s %s; %s %s; })",cn='".',oW='The type parameter "',jz="index out of bounds",hx=252,bw="%d",oV="Unknown type '",qi=": file descriptor already closed",c0="-",g0="EBADF",oU=", so it is matched with ",dm="values",hb="NegativeLengthError",qh=" = vex_alloc(sizeof(",mh="a.value",fN="DuplicateKeyError",fM="{ ",dl="scale",nz=12520,jy="vex_release_text(%s); ",oT='The call to "%s" is missing the argument "%s".',ny="and",qg=" *)a.keys + i, sizeof(",eN="(...).",eY=250,qf='%s has no function "%s". To add one, write:\nfunction %s.%s(...): Type { ... }',aj="equals",mg=".fn",oS='" takes no arguments.',qd="({ %s(%s){ %s }; })",qe="} else ",mf=103,fL="), 0, ",j0="starts_with",dw='"',oR="w from",qc=0xdc00,bv=" *",hq=")); for (int64_t ",d0="Float",oQ=" = v_",nx="buffer.ml",me="call";function
-abP(a,b,c,d){for(var
+a.prototype._T_}}(Object));(function(T){"use strict";var
+p6="%s is already a type, so it cannot name a type parameter. Choose another name, like T or Item.",rx='"%s" has no argument named "%s". Its arguments are: %s.',fM="'.",oG="; }); ",hZ="codes",oE=".keys",oF='The call to "',dd="int_of_string",sR=", so '",sQ="\nstatic const char *vex_error_message(VexError e) {\n  switch (e.kind) {\n",O="; })",p5="InvalidOutputError",dc=0xff,gD="DirectoryNotFoundError",dW="->",sP="%ni",c$="async",fq=".value = ",gn=240,p4="FileNotDownloadedError",gC="from_integers",hY="This is %s.",oD="DirectoryCreateError",p2="if (%s) %s",p3="FileDeleteError",hX="exists",sO="Out_of_memory",pZ="Variable",p0=" implements Contract { ... }",p1="win32",gL="round",kg=" a)",rw="Function",sN=", 0, ",k9="Failure",oC=-65,hW="Unix.Unix_error",kI=" (",sM=" else if (",bB="length",en="index",af="with",rv="for (int64_t ",sL=" = ({ ",k8='", "',kf="' is not imported or does not exist.",eM="false",pY=", characters ",ru="INT64_C(",k7="contract ",oB=774323965,cO=" { ... }",fp="value_or",dK=", &",rs="*(%s *)b.value",rt=" checks its values in ",oz="not a function",oA="); vex_release_text(",bd="); ",rr="    for (int64_t i = 0; i < a.length; i++) { %s}\n",oy="Expected '",kH="'%s' is not imported or does not exist.",em="vex",pX="recursive",pW="Random.bytes",rq='"%s" already exists. Names cannot be reused, so pick another one.',ox="A function returning Nothing could do nothing useful, because every effect can fail.\nReturn Result<Nothing, ...> instead.",rp="vex_map_with(",fD="without",ro="closedir",sJ=" where it is made.",br="Test",sK="Match_failure",ov=-32,ow="UnknownOutputError",rn=" || ",ke=".items, ",hI='The parameter "',k6=".length",ou="%s.%s",gu=".length; ",ai="Error",kG="++) ",o="",rm="byte_count",ey="subtract",k5=" } else { ",pV=' already has a function named "',sI="overwrite",dV="None",aM=": ",kb="unique",kc=" is declared in ",kd=" ->",gB="%s(%s)",dQ="append",kF="boolean",cz="Decimal",gK="to_set",pU=").",rl=0xe0,ot="; (vex_C_",pT="EDESTADDRREQ",sG=" is missing.",sH="EEXIST",sF="vex_float_to_text(",gA=".length * sizeof(",eL="FileAlreadyExistsError",sD='  }\n  return VEX_TEXT("An error occurred.");\n}\n',sE="const char *%s = %s; ",gm="%s v_%s = %s; (void)v_%s; ",rk="a.",hH=" else ",rj="Undefined_recursive_module",ri="\\t",fL=224,h6="pick",sC="type parameter left in generated code: ",eK="Nothing",rh="({ %s__auto_type %s = %s; %s%s%s; })",pS=" *)a.keys)[i]",gJ=192,dB=0x3f,sB=".to_path(), which gives a Result.",os='" is given twice.',pR="(*(%s *)a.value)",b1="FileNotFoundError",or="_G",jX="    ",rg="INT64_C(%Ld)",b0=" v_",fC="async ",pQ="Ceiling",dJ="<",iv=".length) ",iw=": No such file or directory",kE="integer",rf=" has no fields.",sA="A contract only lists functions: their bodies go in the types that implement it.",hG="variable",eJ="Output",oq=13421772,dI="enumerable",ex=256,el="] = ",re="HalfEven",pP="There is no type named ",op='The contract "',bf=":",om='This pattern binds "%s", so it has an arm of its own. Patterns sharing an arm bind nothing.',on="A function returning Nothing could do nothing useful. Return Result<Nothing, ...> instead.",oo=" is a function of ",ba=")",rd="The contract ",pO="1",jW="intersection",hV="): ",sz="Printexc.handle_uncaught_exception",ol="  (void)a;\n  return %s;\n",hU="(...)",ka=" : flags Open_rdonly and Open_wronly are not compatible",kD="((%s *)a.items)[i]",cy="%s %s = %s; ",pN="ENETUNREACH",pM="w import",rc=123,ok="vex_integer_to_text(",fu="to_float",oj="ENOSPC",sy="vex_s_%s_%s",rb="DirectoryDeleteError",oi="ConnectionResetError",ra="declaration",sx="({ vex_Map %s = %s; %s%s; })",pL="NetworkDownError",gz=">",oh='The union "',cN="True",kC="Test.run",au="}",k4="NotUtf8TextError",jU='The parameter "%s" is declared twice.',jV=127,cl=0xffff,cQ="]",pK=".ok) break;",og=".value }; })",q$="Sys_blocked_io",kB="module",pJ="%s %s = %s; %s %s = %s; ",hF="aggregate",er="_",of="  return ",gl="try",hE="_bigarr02",iu="; __auto_type ",oe="not",k3="compare: functional value",kA="mkdir",dU=1000,od="Down",cB="Bytes",jT="@[",pI="\\\\",pH="RandomDecimalError",sw="  (void)a;\n  return ",it="create",bH="Symbol",oc="Expected '%s' but found %s.",pG="/static/",pF="'Output' is not imported. Add: from vex import Output",pE="; if (!",ob=" = { ",oa='The function "',q_="Assert_failure",n$='The argument "',cS="new",q9="({ %s%s %s = { 0 }; if (%s.length) %s.value = %s; %s; })",q8=0.5,sv="a.f_",su="OCAMLRUNPARAM",gt=122,st="vex_Map %s = %s; %s",n_="Random.decimal",ss="split",pD="EPIPE",kz="({ %s%s.length == 0; })",sr="ENXIO",k2=".0",pC='The type "',n9="%s can never be here, because this value is %s.",a=" = ",ac=";\n",n8=".c_%s = %s",pA=" = { .ok = 1, .value = ",pB=". Import it: from ",k1="OutputError",sq="EIO",n7="((%s *)a.values)[i]",jS=" {\n    FirstType\n    SecondType\n}",q7=120,dP="DivisionByZeroError",fo=1024,pz="files",q6=1027,gk=246,bZ="File",aO="(",j$="ends_with",n6="(value = ...)",n5="QuotaExceededError",fB="is_less_than",dT="content",py="There is no type named %s.",fK="from_codes",sp="%sfunction (%s): %s",px="\n    ...\n}",db="=",ky="vex_release_text(",pv="part",pw="or",so=" { ",fJ="is_between",pu=", but ",kx="Fatal error: exception ",dg="get",aN="camlinternalFormat.ml",pt="a.f_key",q5=" already has equals(value = <",sn="vex_Map",h5=" = ...",ek=".value",jR="main.vex",dH="InvalidPathError",fA="path",n4="to_bytes",az="((",sm='  }\n  return VEX_TEXT("");\n',gI="yield",q4="FileCreateError",ps="ENOTEMPTY",pr="    for (int64_t i = 0; i < a.length; i++) { ",j_=1255,dS=", but this is ",hT="  case ",q3="vex_float_to_text(%s)",q2='" has no argument named "',k0="log",q1=") == 0)",q0="Stack_overflow",is="Random",be="Path",hS=": return ",sl=-48,ej=" = 0; ",sk="DirectoryReadError",n3="vex_Decimal_to_string(%s)",ew="AssertionError",n2="a.f_value",qZ="(*(",sj="DeviceNotFoundError",n1="Up",fz=65535,qX="Set<%s>.empty()",qY="EACCES",pq=" && ",ck=16777215,pp="]; ",kw="vex_m_%s_%s",gy="expected",qW="DeviceError",kZ=".c_",n0='". To add one, write:\nfunction ',bC=" *)",iq="find",ir=" = (",si="vex_map_find(",hD=" *)a.value",aP="/",hR="({ vex_Map ",bY="v_",jQ="type ",dG="[map]",ci="Ok",nZ="enum ",eI="Map",nX=">.",nY="to_symbols",qV="A union cannot implement Error: a union of errors is already one, through its members.\nWrite implements Error on each member type instead.",sh='VEX_TEXT(")")',nW="Types",ei="; if (",po="INT64_MIN",gs="from_parts",qU="({ %s%s; })",eH="start",kv="The variant '",nV="return ",qT="NetworkUnreachableError",kY="vex_new_",gj="equal",nU="Fatal error: exception %s\n",nT='" already exists. Names cannot be reused, so pick another one.',pn="FileDescriptorUnavailableError",ku="({ %s%s.length; })",pm="FileContentError",a6="Maybe",kX="  case %d: return %s;\n",sf="%s v_%s",sg="vex_map_without(",nS="list",ev=" }; ",jP="jsError",pl="%s has no fields.",ip="(...): Type { ... }",se=") ->",gr="sum",kt="to_map",eG="False",jO=" {\n    First\n    Second\n}",pk="int64_t",bO="is_empty",sd="Async",P="OverflowError",h4="static ",qS="await",aX="0",eq=" implements ",bG="NotAFileError",jN="difference",nR="%u",eu="type",kW=")[",fn="to_path",eh=" {\n",j9="){ .ok = 0, .error = ",nQ=0x7ff0,j8="|",kV="shuffle",sc=".new, so build it with ",dO="String",qR="End_of_file",hQ="*(%s *)a.value",fm="Assert",qQ="){ .ok = 1, .value = ",pj='" is a ',qP='" is missing the argument "',io="fail",b3="union",hP="first",qO=" can never be here, because this value is ",qN='", so it has an arm of its own. Patterns sharing an arm bind nothing.',ph=" * sizeof(",pi="^",im="DirectoryNotEmptyError",nP="); })",jM="), sizeof(",j7=".length, (const char **)",jL="vex_s_",nO="copy",j6="ENOTDIR",ks=".items)[",il="filter",kU="floor",pg=73271853,qM="({ vex_List_Integer ",fI="+",eF="), ",pf="; } ",kT=" } ",dA='" is declared twice.',nM='"]"',nN='The argument "%s" is given twice.',fH=125,ep="divide",pe="Pervasives.do_at_exit",jK=".length; })",fy="return",ik=".type, ",pd=57343,et=65536,df=".length, ",j5=0xf,bq="Result",kS="vex_%s_%s",jJ="typedef struct { ",pc="vex_c_",nL="(...) always fails with these values, with ",kr="++) { ",cj="minimum",sb="EDEADLK",ay="){ ",qL="infinity",sa="fd ",pb=") { ",ch="UnknownFileSystemError",qK='This pattern binds "',nK="; const char *",pa=", %s v_%s",ft="EmptyRangeError",ij="Set",gH="share",o$=".\n",nJ='Symbol(value = "',o_=0xf0,qI="integers",qJ="Sys_error",cg=0x80,kq="Set<",qH=1073741823,X="key",dN="join",gq="or_error",r$="%s = %s; %s",nI=" takes ",gi="const char *",cd="\n",kR="e",o9="(%s){ %s.length, %s }",j4="ENOENT",h3="\n%s {\n%s}\n",qG="parts",bF="{",fG="has",da="actual",j3=".value) { ",qF=" *)b.value",qD="((%s *)a.keys)[i]",dM="NotADirectoryError",qE="FileTooLargeError",j2="*(%s *)%s.value",cA=0x8000,qC=0x800,r_="' but found ",nH="%s: %s",hO="List",o7='")',o8="Division_by_zero",kp="@{",kQ=" *)a.items)[i]",bc="ConversionError",nF=55296,nG="move",o6="((%s *)%s.values)[%s]",dL="FileSize",gx="from",dz=' has no function "',hC="DirectoryAlreadyExistsError",aq="to_string",nE=".env",cT="*(",ko=" import ",hN=101,kn=" : file already exists",a5=128,nD="remainder",fx="to_decimal",r9=")); *",o5="contains",nC='". Its arguments are: ',fs=255,r8="  case VEX_KIND_",c_="entries",hM=100,o4=" else if (%s) %s",hL=1114111,h2=" })",r7=" *)a.value)",cc="maximum",nB="to_integer",qB=".vex.",km=" = vex_map_build(",es="true",r6="The program called itself too deeply, and stopped.",nA="size",gw=", not ",kP=" cannot use that name.",ii="vex_m_",r5="%s is declared in %s. Import it: from %s import %s",kO=-97,nz="vex_set_keep(",qA='" is a variable, not a function.',r4="EINVAL",hB="This match is not exhaustive: ",gG="DuplicateValueError",cb="Some",qz="PermissionDeniedError",b2="function",r3="parents",fl="[entry]",o3="release",gh='" is ',qy="  if (a.value) vex_retain(a.value);\n  return a;\n",r2=") to_string(): String { ... }",dF="separator",qx=".vex_drop = ",r1="([^/]+)",ca="Directory",o2="The values of a Set",r0="Cygwin",qw="HalfUp",ih="); *",rZ=1036130512,fw="is_greater_than",rY=2048,fF=", sizeof(",rX="vex_Decimal_to_string(",a$="Boolean",ny="to_text",o0="\\n",o1="; (",kl="platform",bE=" ",rW="show",ie="delete",ig="to",jI="eq",j1="default",gp="__auto_type ",jH="fs",hA=116,nx="({ VexError ",rV="%i",h1="last",j0="0x",bN="Expected ",oZ=0xdfff,dE="Rounding",oX='" needs a type. Write: ',oY=": closedir failed",dy="; (void)v_",cP="ParentDirectoryNotFoundError",rU=": Type",id="decimal",eE="multiply",nv="ECONNRESET",nw="EFBIG",oW="Assert.fail",nu="the built-in function %s",qv=" and ",rR='"%s" is a variable, not a function.',rS="); vex_free(",rT="Not_found",oV=" is already a type, so it cannot name a type parameter. Choose another name, like T or Item.",eD="add",rQ=".ok) { ",qu=">.empty()",ic="anonymous",nt="implements",rO="%Li",rP=".items); ",ns="ENETDOWN",qt="Invalid_argument",ib=254,jG=")); ",oU="BrokenPipeError",rN="empty",jZ="Parameter",qs=" -> ",gF="function (",cf=0xffffff,dx="DiskFullError",cR="}\n",rM="ENOBUFS",fr="%s;\n",qp='The field "',qq="a.error",qr="tests",ia=" = { 0 }; if (",h$="%s<%s>",qo="Random.",rL="Random.integer",fk="contract",jF="again",kk="vex_Map ",qn=512,c=", ",gv="if (",ql="%li",qm=1026,G="({ ",qk="Output.log",eC="import",kN="} ",oT=" {}",nr="Assert.",bW="Entry",oS=479410653,go="bytes",qj="EPERM",jE="nan",hz="map",kj="rmdir",nq="the built-in function ",qi="match",rK="static void ",kM="FileWriteError",oR='"%s" takes no arguments.',hK="  ",ce=") ",cx="AccessDeniedError",bX=" }; })",Z=248,rJ="(...).\nThe field form ",hy=" = vex_alloc(sizeof *",qg="%Lu",qh="DestinationUnavailableError",kL="({ vex_U_",h_="DivisionError",hx="rounding",C="vexc.ml",bb="message",f="value",eB=" = vex_alloc(",kK=" : flags Open_text and Open_binary are not compatible",no="vex_integer_to_text(%s)",np="oneof ",jY=".length == 0; })",oQ="_E",fE="This is ",oP="to_hex",h9=": Not a directory",qf=".values)[",dw="run",oO='Inside "${...}" write a variable, or its fields, like ${name} or ${error.value}, then close it with }.',oN="] = ((",qe="; (vex_U_",hw=16389,eA=" }",eg=" < ",nn=" : is a directory",gE="error",gg="keys",oM="ceil",N=".",ez="vex_",h8="name",nm=" *)a.values)[i]",d="; ",rI=".items, sizeof(",nl="the number ",dv="Integer",oL="vex_P_",rG='":\n',rH=" else %s",rF="SystemBuffersFullError",nk="to_integers",ef="[",bD=",",oK=". A function is declared once in a project.",qd="({ %s %s = %s; %s %s; %s %s; })",cw='".',qc='The type parameter "',ki="index out of bounds",h7=252,bA="%d",qa="Unknown type '",qb="FileCopyError",rE=": file descriptor already closed",de="-",hv="EBADF",p$=", so it is matched with ",dD="values",hJ="NegativeLengthError",rD=" = vex_alloc(sizeof(",nj="a.value",gf="DuplicateKeyError",ge="{ ",dC="scale",oJ=12520,kh="vex_release_text(%s); ",p_='The call to "%s" is missing the argument "%s".',oI="and",rC=" *)a.keys + i, sizeof(",ee="(...).",fv=250,jD="FileReadError",rB='%s has no function "%s". To add one, write:\nfunction %s.%s(...): Type { ... }',ag="equals",ni=".fn",p9='" takes no arguments.',rz="({ %s(%s){ %s }; })",rA="} else ",nh=103,gd="), 0, ",kJ="starts_with",dR='"',p8="w from",ry=0xdc00,bz=" *",ng="FileMoveError",h0=")); for (int64_t ",eo="Float",p7=" = v_",oH="buffer.ml",nf="call";function
+afD(a,b,c,d){for(var
 e=0;e<c;e++)a[b+e+1]=d;return 0}function
-go(a,b,c){var
+gS(a,b,c){var
 d=String.fromCharCode;if(b==0&&c<=4096&&c==a.length)return d.apply(null,a);var
-e=n;for(;0<c;b+=eR,c-=eR)e+=d.apply(null,a.slice(b,b+Math.min(c,eR)));return e}function
-hT(a){var
+e=o;for(;0<c;b+=fo,c-=fo)e+=d.apply(null,a.slice(b,b+Math.min(c,fo)));return e}function
+iz(a){var
 c=new
 Uint8Array(a.l),e=a.c,d=e.length,b=0;for(;b<d;b++)c[b]=e.charCodeAt(b);for(d=a.l;b<d;b++)c[b]=0;a.c=c;a.t=4;return c}function
-c4(a,b,c,d,e){if(e==0)return 0;if(d==0&&(e>=c.l||c.t==2&&e>=c.c.length)){c.c=a.t==4?go(a.c,b,e):b==0&&a.c.length==e?a.c:a.c.substr(b,e);c.t=c.c.length==c.l?0:2}else if(c.t==2&&d==c.c.length){c.c+=a.t==4?go(a.c,b,e):b==0&&a.c.length==e?a.c:a.c.substr(b,e);c.t=c.c.length==c.l?0:2}else{if(c.t!=4)hT(c);var
+di(a,b,c,d,e){if(e==0)return 0;if(d==0&&(e>=c.l||c.t==2&&e>=c.c.length)){c.c=a.t==4?gS(a.c,b,e):b==0&&a.c.length==e?a.c:a.c.substr(b,e);c.t=c.c.length==c.l?0:2}else if(c.t==2&&d==c.c.length){c.c+=a.t==4?gS(a.c,b,e):b==0&&a.c.length==e?a.c:a.c.substr(b,e);c.t=c.c.length==c.l?0:2}else{if(c.t!=4)iz(c);var
 g=a.c,h=c.c;if(a.t==4)if(d<=b)for(var
 f=0;f<e;f++)h[d+f]=g[b+f];else
 for(var
 f=e-1;f>=0;f--)h[d+f]=g[b+f];else{var
 i=Math.min(e,g.length-b);for(var
 f=0;f<i;f++)h[d+f]=g.charCodeAt(b+f);for(;f<e;f++)h[d+f]=0}}return 0}function
-fl(a,b){if(a==0)return n;if(b.repeat)return b.repeat(a);var
-d=n,c=0;for(;;){if(a&1)d+=b;a>>=1;if(a==0)return d;b+=b;c++;if(c==9)b.slice(0,1)}}function
-gj(a){if(a.t==2)a.c+=fl(a.l-a.c.length,"\0");else
-a.c=go(a.c,0,a.c.length);a.t=0}function
-kJ(a){if(a.length<24){for(var
-b=0;b<a.length;b++)if(a.charCodeAt(b)>i$)return false;return true}else
+fR(a,b){if(a==0)return o;if(b.repeat)return b.repeat(a);var
+d=o,c=0;for(;;){if(a&1)d+=b;a>>=1;if(a==0)return d;b+=b;c++;if(c==9)b.slice(0,1)}}function
+gO(a){if(a.t==2)a.c+=fR(a.l-a.c.length,"\0");else
+a.c=gS(a.c,0,a.c.length);a.t=0}function
+lv(a){if(a.length<24){for(var
+b=0;b<a.length;b++)if(a.charCodeAt(b)>jV)return false;return true}else
 return!/[^\x00-\x7f]/.test(a)}function
-rU(a){for(var
-j=n,d=n,g,f,h,b,c=0,i=a.length;c<i;c++){f=a.charCodeAt(c);if(f<b8){for(var
-e=c+1;e<i&&(f=a.charCodeAt(e))<b8;e++);if(e-c>o7){d.substr(0,1);j+=d;d=n;j+=a.slice(c,e)}else
-d+=a.slice(c,e);if(e==i)break;c=e}b=1;if(++c<i&&((h=a.charCodeAt(c))&-64)==a0){g=h+(f<<6);if(f<p2){b=g-0x3080;if(b<b8)b=1}else{b=2;if(++c<i&&((h=a.charCodeAt(c))&-64)==a0){g=h+(g<<6);if(f<n0){b=g-0xe2080;if(b<pk||b>=0xd7ff&&b<0xe000)b=2}else{b=3;if(++c<i&&((h=a.charCodeAt(c))&-64)==a0&&f<0xf5){b=h-0x3c82080+(g<<6);if(b<0x10000||b>0x10ffff)b=3}}}}}if(b<4){c-=b;d+="\ufffd"}else if(b>cb)d+=String.fromCharCode(0xd7c0+(b>>10),qc+(b&0x3FF));else
-d+=String.fromCharCode(b);if(d.length>eR){d.substr(0,1);j+=d;d=n}}return j+d}function
-c3(a,b,c){this.t=a;this.c=b;this.l=c}c3.prototype.toString=function(){switch(this.t){case
-9:return this.c;default:gj(this);case
-0:if(kJ(this.c)){this.t=9;return this.c}this.t=8;case
-8:return this.c}};c3.prototype.toUtf16=function(){var
-a=this.toString();if(this.t==9)return a;return rU(a)};c3.prototype.slice=function(){var
+tl(a){for(var
+j=o,d=o,g,f,h,b,c=0,i=a.length;c<i;c++){f=a.charCodeAt(c);if(f<cg){for(var
+e=c+1;e<i&&(f=a.charCodeAt(e))<cg;e++);if(e-c>qn){d.substr(0,1);j+=d;d=o;j+=a.slice(c,e)}else
+d+=a.slice(c,e);if(e==i)break;c=e}b=1;if(++c<i&&((h=a.charCodeAt(c))&-64)==a5){g=h+(f<<6);if(f<rl){b=g-0x3080;if(b<cg)b=1}else{b=2;if(++c<i&&((h=a.charCodeAt(c))&-64)==a5){g=h+(g<<6);if(f<o_){b=g-0xe2080;if(b<qC||b>=0xd7ff&&b<0xe000)b=2}else{b=3;if(++c<i&&((h=a.charCodeAt(c))&-64)==a5&&f<0xf5){b=h-0x3c82080+(g<<6);if(b<0x10000||b>0x10ffff)b=3}}}}}if(b<4){c-=b;d+="\ufffd"}else if(b>cl)d+=String.fromCharCode(0xd7c0+(b>>10),ry+(b&0x3FF));else
+d+=String.fromCharCode(b);if(d.length>fo){d.substr(0,1);j+=d;d=o}}return j+d}function
+dh(a,b,c){this.t=a;this.c=b;this.l=c}dh.prototype.toString=function(){switch(this.t){case
+9:return this.c;default:gO(this);case
+0:if(lv(this.c)){this.t=9;return this.c}this.t=8;case
+8:return this.c}};dh.prototype.toUtf16=function(){var
+a=this.toString();if(this.t==9)return a;return tl(a)};dh.prototype.slice=function(){var
 a=this.t==4?this.c.slice():this.c;return new
-c3(this.t,a,this.l)};function
-rA(a){return new
-c3(0,a,a.length)}function
-cF(a){return a}function
-bm(a){return rA(cF(a))}function
-c5(a,b,c,d,e){c4(bm(a),b,c,d,e);return 0}var
-gm=Math.pow(2,-24);function
-rP(a){throw a}var
-bb=[0];function
-kG(){rP(bb.Division_by_zero)}function
-K(a,b,c){this.lo=a&b7;this.mi=b&b7;this.hi=c&cb}K.prototype.caml_custom="_j";K.prototype.copy=function(){return new
-K(this.lo,this.mi,this.hi)};K.prototype.ucompare=function(a){if(this.hi>a.hi)return 1;if(this.hi<a.hi)return-1;if(this.mi>a.mi)return 1;if(this.mi<a.mi)return-1;if(this.lo>a.lo)return 1;if(this.lo<a.lo)return-1;return 0};K.prototype.compare=function(a){var
-b=this.hi<<16,c=a.hi<<16;if(b>c)return 1;if(b<c)return-1;if(this.mi>a.mi)return 1;if(this.mi<a.mi)return-1;if(this.lo>a.lo)return 1;if(this.lo<a.lo)return-1;return 0};K.prototype.neg=function(){var
+dh(this.t,a,this.l)};function
+s0(a){return new
+dh(0,a,a.length)}function
+cD(a){return a}function
+bt(a){return s0(cD(a))}function
+dj(a,b,c,d,e){di(bt(a),b,c,d,e);return 0}var
+gQ=Math.pow(2,-24);function
+lo(a){throw a}var
+a8=[0];function
+lr(){lo(a8.Division_by_zero)}function
+L(a,b,c){this.lo=a&cf;this.mi=b&cf;this.hi=c&cl}L.prototype.caml_custom="_j";L.prototype.copy=function(){return new
+L(this.lo,this.mi,this.hi)};L.prototype.ucompare=function(a){if(this.hi>a.hi)return 1;if(this.hi<a.hi)return-1;if(this.mi>a.mi)return 1;if(this.mi<a.mi)return-1;if(this.lo>a.lo)return 1;if(this.lo<a.lo)return-1;return 0};L.prototype.compare=function(a){var
+b=this.hi<<16,c=a.hi<<16;if(b>c)return 1;if(b<c)return-1;if(this.mi>a.mi)return 1;if(this.mi<a.mi)return-1;if(this.lo>a.lo)return 1;if(this.lo<a.lo)return-1;return 0};L.prototype.neg=function(){var
 a=-this.lo,b=-this.mi+(a>>24),c=-this.hi+(b>>24);return new
-K(a,b,c)};K.prototype.add=function(a){var
+L(a,b,c)};L.prototype.add=function(a){var
 b=this.lo+a.lo,c=this.mi+a.mi+(b>>24),d=this.hi+a.hi+(c>>24);return new
-K(b,c,d)};K.prototype.sub=function(a){var
+L(b,c,d)};L.prototype.sub=function(a){var
 b=this.lo-a.lo,c=this.mi-a.mi+(b>>24),d=this.hi-a.hi+(c>>24);return new
-K(b,c,d)};K.prototype.mul=function(a){var
-b=this.lo*a.lo,c=(b*gm|0)+this.mi*a.lo+this.lo*a.mi,d=(c*gm|0)+this.hi*a.lo+this.mi*a.mi+this.lo*a.hi;return new
-K(b,c,d)};K.prototype.isZero=function(){return(this.lo|this.mi|this.hi)==0};K.prototype.isNeg=function(){return this.hi<<16<0};K.prototype.and=function(a){return new
-K(this.lo&a.lo,this.mi&a.mi,this.hi&a.hi)};K.prototype.or=function(a){return new
-K(this.lo|a.lo,this.mi|a.mi,this.hi|a.hi)};K.prototype.xor=function(a){return new
-K(this.lo^a.lo,this.mi^a.mi,this.hi^a.hi)};K.prototype.shift_left=function(a){a=a&63;if(a==0)return this;if(a<24)return new
-K(this.lo<<a,this.mi<<a|this.lo>>24-a,this.hi<<a|this.mi>>24-a);if(a<48)return new
-K(0,this.lo<<a-24,this.mi<<a-24|this.lo>>48-a);return new
-K(0,0,this.lo<<a-48)};K.prototype.shift_right_unsigned=function(a){a=a&63;if(a==0)return this;if(a<24)return new
-K(this.lo>>a|this.mi<<24-a,this.mi>>a|this.hi<<24-a,this.hi>>a);if(a<48)return new
-K(this.mi>>a-24|this.hi<<48-a,this.hi>>a-24,0);return new
-K(this.hi>>a-48,0,0)};K.prototype.shift_right=function(a){a=a&63;if(a==0)return this;var
+L(b,c,d)};L.prototype.mul=function(a){var
+b=this.lo*a.lo,c=(b*gQ|0)+this.mi*a.lo+this.lo*a.mi,d=(c*gQ|0)+this.hi*a.lo+this.mi*a.mi+this.lo*a.hi;return new
+L(b,c,d)};L.prototype.isZero=function(){return(this.lo|this.mi|this.hi)==0};L.prototype.isNeg=function(){return this.hi<<16<0};L.prototype.and=function(a){return new
+L(this.lo&a.lo,this.mi&a.mi,this.hi&a.hi)};L.prototype.or=function(a){return new
+L(this.lo|a.lo,this.mi|a.mi,this.hi|a.hi)};L.prototype.xor=function(a){return new
+L(this.lo^a.lo,this.mi^a.mi,this.hi^a.hi)};L.prototype.shift_left=function(a){a=a&63;if(a==0)return this;if(a<24)return new
+L(this.lo<<a,this.mi<<a|this.lo>>24-a,this.hi<<a|this.mi>>24-a);if(a<48)return new
+L(0,this.lo<<a-24,this.mi<<a-24|this.lo>>48-a);return new
+L(0,0,this.lo<<a-48)};L.prototype.shift_right_unsigned=function(a){a=a&63;if(a==0)return this;if(a<24)return new
+L(this.lo>>a|this.mi<<24-a,this.mi>>a|this.hi<<24-a,this.hi>>a);if(a<48)return new
+L(this.mi>>a-24|this.hi<<48-a,this.hi>>a-24,0);return new
+L(this.hi>>a-48,0,0)};L.prototype.shift_right=function(a){a=a&63;if(a==0)return this;var
 c=this.hi<<16>>16;if(a<24)return new
-K(this.lo>>a|this.mi<<24-a,this.mi>>a|c<<24-a,this.hi<<16>>a>>>16);var
+L(this.lo>>a|this.mi<<24-a,this.mi>>a|c<<24-a,this.hi<<16>>a>>>16);var
 b=this.hi<<16>>31;if(a<48)return new
-K(this.mi>>a-24|this.hi<<48-a,this.hi<<16>>a-24>>16,b&cb);return new
-K(this.hi<<16>>a-32,b,b)};K.prototype.lsl1=function(){this.hi=this.hi<<1|this.mi>>23;this.mi=(this.mi<<1|this.lo>>23)&b7;this.lo=this.lo<<1&b7};K.prototype.lsr1=function(){this.lo=(this.lo>>>1|this.mi<<23)&b7;this.mi=(this.mi>>>1|this.hi<<23)&b7;this.hi=this.hi>>>1};K.prototype.udivmod=function(a){var
+L(this.mi>>a-24|this.hi<<48-a,this.hi<<16>>a-24>>16,b&cl);return new
+L(this.hi<<16>>a-32,b,b)};L.prototype.lsl1=function(){this.hi=this.hi<<1|this.mi>>23;this.mi=(this.mi<<1|this.lo>>23)&cf;this.lo=this.lo<<1&cf};L.prototype.lsr1=function(){this.lo=(this.lo>>>1|this.mi<<23)&cf;this.mi=(this.mi>>>1|this.hi<<23)&cf;this.hi=this.hi>>>1};L.prototype.udivmod=function(a){var
 d=0,c=this.copy(),b=a.copy(),e=new
-K(0,0,0);while(c.ucompare(b)>0){d++;b.lsl1()}while(d>=0){d--;e.lsl1();if(c.ucompare(b)>=0){e.lo++;c=c.sub(b)}b.lsr1()}return{quotient:e,modulus:c}};K.prototype.div=function(a){var
-b=this;if(a.isZero())kG();var
-d=b.hi^a.hi;if(b.hi&cq)b=b.neg();if(a.hi&cq)a=a.neg();var
-c=b.udivmod(a).quotient;if(d&cq)c=c.neg();return c};K.prototype.mod=function(a){var
-b=this;if(a.isZero())kG();var
-d=b.hi;if(b.hi&cq)b=b.neg();if(a.hi&cq)a=a.neg();var
-c=b.udivmod(a).modulus;if(d&cq)c=c.neg();return c};K.prototype.toInt=function(){return this.lo|this.mi<<24};K.prototype.toFloat=function(){return(this.hi<<16)*Math.pow(2,32)+this.mi*Math.pow(2,24)+this.lo};K.prototype.toArray=function(){return[this.hi>>8,this.hi&cY,this.mi>>16,this.mi>>8&cY,this.mi&cY,this.lo>>16,this.lo>>8&cY,this.lo&cY]};K.prototype.lo32=function(){return this.lo|(this.mi&cY)<<24};K.prototype.hi32=function(){return this.mi>>>8&cb|this.hi<<16};function
-fj(a){return new
-K(a[7]<<0|a[6]<<8|a[5]<<16,a[4]<<0|a[3]<<8|a[2]<<16,a[1]<<0|a[0]<<8)}function
-ai(a,b){switch(a.t&6){default:if(b>=a.c.length)return 0;case
+L(0,0,0);while(c.ucompare(b)>0){d++;b.lsl1()}while(d>=0){d--;e.lsl1();if(c.ucompare(b)>=0){e.lo++;c=c.sub(b)}b.lsr1()}return{quotient:e,modulus:c}};L.prototype.div=function(a){var
+b=this;if(a.isZero())lr();var
+d=b.hi^a.hi;if(b.hi&cA)b=b.neg();if(a.hi&cA)a=a.neg();var
+c=b.udivmod(a).quotient;if(d&cA)c=c.neg();return c};L.prototype.mod=function(a){var
+b=this;if(a.isZero())lr();var
+d=b.hi;if(b.hi&cA)b=b.neg();if(a.hi&cA)a=a.neg();var
+c=b.udivmod(a).modulus;if(d&cA)c=c.neg();return c};L.prototype.toInt=function(){return this.lo|this.mi<<24};L.prototype.toFloat=function(){return(this.hi<<16)*Math.pow(2,32)+this.mi*Math.pow(2,24)+this.lo};L.prototype.toArray=function(){return[this.hi>>8,this.hi&dc,this.mi>>16,this.mi>>8&dc,this.mi&dc,this.lo>>16,this.lo>>8&dc,this.lo&dc]};L.prototype.lo32=function(){return this.lo|(this.mi&dc)<<24};L.prototype.hi32=function(){return this.mi>>>8&cl|this.hi<<16};function
+fQ(a){return new
+L(a[7]<<0|a[6]<<8|a[5]<<16,a[4]<<0|a[3]<<8|a[2]<<16,a[1]<<0|a[0]<<8)}function
+aj(a,b){switch(a.t&6){default:if(b>=a.c.length)return 0;case
 0:return a.c.charCodeAt(b);case
 4:return a.c[b]}}function
-rW(a){var
-b=S.process;if(b&&b.env&&b.env[a]!=undefined)return b.env[a];if(S.jsoo_static_env&&S.jsoo_static_env[a])return S.jsoo_static_env[a]}var
-kH=0;(function(){var
-c=rW(q7);if(c!==undefined){var
-b=c.split(bz);for(var
-a=0;a<b.length;a++)if(b[a]=="b"){kH=1;break}else if(b[a].startsWith("b="))kH=+b[a].slice(2);else
+tn(a){var
+b=T.process;if(b&&b.env&&b.env[a]!=undefined)return b.env[a];if(T.jsoo_static_env&&T.jsoo_static_env[a])return T.jsoo_static_env[a]}var
+ls=0;(function(){var
+c=tn(su);if(c!==undefined){var
+b=c.split(bD);for(var
+a=0;a<b.length;a++)if(b[a]=="b"){ls=1;break}else if(b[a].startsWith("b="))ls=+b[a].slice(2);else
 continue}}());function
-abY(a,b){if(!a.js_error||b||a[0]==X)a.js_error=new
-S.Error("Js exception containing backtrace");return a}function
-o(a,b){return kH?abY(a,b):a}function
-acB(a,b){throw o([0,a,b])}function
-bD(a){return a}function
-kF(a,b){acB(a,bD(b))}function
-aE(a){kF(bb.Invalid_argument,a)}function
-rz(){aE(jz)}function
-abU(a,b){if(b>>>0>=a.l-7)rz();var
+afM(a,b){if(!a.js_error||b||a[0]==Z)a.js_error=new
+T.Error("Js exception containing backtrace");return a}function
+n(a,b){return ls?afM(a,b):a}function
+ags(a,b){throw n([0,a,b])}function
+bu(a){return a}function
+lq(a,b){ags(a,bu(b))}function
+aF(a){lq(a8.Invalid_argument,a)}function
+sZ(){aF(ki)}function
+afI(a,b){if(b>>>0>=a.l-7)sZ();var
 d=new
 Array(8);for(var
-c=0;c<8;c++)d[7-c]=ai(a,b+c);return fj(d)}function
-ak(a,b,c){c&=cY;if(a.t!=4){if(b==a.c.length){a.c+=String.fromCharCode(c);if(b+1==a.l)a.t=0;return 0}hT(a)}a.c[b]=c;return 0}function
-fg(a,b,c){if(b>>>0>=a.l)rz();return ak(a,b,c)}function
-aO(d,c){var
+c=0;c<8;c++)d[7-c]=aj(a,b+c);return fQ(d)}function
+an(a,b,c){c&=dc;if(a.t!=4){if(b==a.c.length){a.c+=String.fromCharCode(c);if(b+1==a.l)a.t=0;return 0}iz(a)}a.c[b]=c;return 0}function
+eO(a,b,c){if(b>>>0>=a.l)sZ();return an(a,b,c)}function
+aQ(d,c){var
 f=d.l>=0?d.l:d.l=d.length,e=c.length,b=f-e;if(b==0)return d.apply(null,c);else if(b<0){var
 a=d.apply(null,c.slice(0,f));if(typeof
-a!=="function")return a;return aO(a,c.slice(f))}else{switch(b){case
+a!=="function")return a;return aQ(a,c.slice(f))}else{switch(b){case
 1:{var
 a=function(a){var
 f=new
@@ -126,31 +126,31 @@ a=function(){var
 e=arguments.length==0?1:arguments.length,b=new
 Array(c.length+e);for(var
 a=0;a<c.length;a++)b[a]=c[a];for(var
-a=0;a<arguments.length;a++)b[c.length+a]=arguments[a];return aO(d,b)}}a.l=b;return a}}function
-gi(){aE(jz)}function
-F(a,b){if(b>>>0>=a.length-1)gi();return a}function
-abV(a){if(isFinite(a)){if(Math.abs(a)>=2.2250738585072014e-308)return 0;if(a!=0)return 1;return 2}return isNaN(a)?4:3}function
-rH(a){return 0}var
-acQ=Math.log2&&Math.log2(1.1235582092889474E+307)==1020;function
-acP(a){if(acQ)return Math.floor(Math.log2(a));var
+a=0;a<arguments.length;a++)b[c.length+a]=arguments[a];return aQ(d,b)}}a.l=b;return a}}function
+gN(){aF(ki)}function
+H(a,b){if(b>>>0>=a.length-1)gN();return a}function
+afJ(a){if(isFinite(a)){if(Math.abs(a)>=2.2250738585072014e-308)return 0;if(a!=0)return 1;return 2}return isNaN(a)?4:3}function
+s7(a){return 0}var
+agH=Math.log2&&Math.log2(1.1235582092889474E+307)==1020;function
+agG(a){if(agH)return Math.floor(Math.log2(a));var
 b=0;if(a==0)return-Infinity;if(a>=1)while(a>=2){a/=2;b++}else
 while(a<1){a*=2;b--}return b}function
-kx(a){var
+lg(a){var
 b=new
 Float32Array(1);b[0]=a;var
 c=new
 Int32Array(b.buffer);return c[0]|0}function
 b(a,b,c){return new
-K(a,b,c)}function
-hW(a){if(!isFinite(a)){if(isNaN(a))return b(1,0,mJ);return a>0?b(0,0,mJ):b(0,0,0xfff0)}var
-g=a==0&&1/a==-Infinity?cq:a>=0?0:cq;if(g)a=-a;var
-c=acP(a)+1023;if(c<=0){c=0;a/=Math.pow(2,-o6)}else{a/=Math.pow(2,c-pM);if(a<16){a*=2;c-=1}if(c==0)a/=2}var
+L(a,b,c)}function
+iC(a){if(!isFinite(a)){if(isNaN(a))return b(1,0,nQ);return a>0?b(0,0,nQ):b(0,0,0xfff0)}var
+g=a==0&&1/a==-Infinity?cA:a>=0?0:cA;if(g)a=-a;var
+c=agG(a)+1023;if(c<=0){c=0;a/=Math.pow(2,-qm)}else{a/=Math.pow(2,c-q6);if(a<16){a*=2;c-=1}if(c==0)a/=2}var
 e=Math.pow(2,24),d=a|0;a=(a-d)*e;var
 f=a|0;a=(a-f)*e;var
-h=a|0;d=d&jk|g|c<<4;return b(h,f,d)}function
-gn(a){return a.toArray()}function
-ry(a,b,c){a.write(32,b.dims.length);a.write(32,b.kind|b.layout<<8);if(b.caml_custom==g8)for(var
-d=0;d<b.dims.length;d++)if(b.dims[d]<cb)a.write(16,b.dims[d]);else{a.write(16,cb);a.write(32,0);a.write(32,b.dims[d])}else
+h=a|0;d=d&j5|g|c<<4;return b(h,f,d)}function
+gR(a){return a.toArray()}function
+sY(a,b,c){a.write(32,b.dims.length);a.write(32,b.kind|b.layout<<8);if(b.caml_custom==hE)for(var
+d=0;d<b.dims.length;d++)if(b.dims[d]<cl)a.write(16,b.dims[d]);else{a.write(16,cl);a.write(32,0);a.write(32,b.dims[d])}else
 for(var
 d=0;d<b.dims.length;d++)a.write(32,b.dims[d]);switch(b.kind){case
 2:case
@@ -167,29 +167,29 @@ d=0;d<b.data.length;d++)a.write(32,b.data[d]);break;case
 d=0;d<b.data.length;d++)a.write(32,b.data[d]);break;case
 7:for(var
 d=0;d<b.data.length/2;d++){var
-f=gn(b.get(d));for(var
+f=gR(b.get(d));for(var
 e=0;e<8;e++)a.write(8,f[e])}break;case
 1:for(var
 d=0;d<b.data.length;d++){var
-f=gn(hW(b.get(d)));for(var
+f=gR(iC(b.get(d)));for(var
 e=0;e<8;e++)a.write(8,f[e])}break;case
 0:for(var
 d=0;d<b.data.length;d++){var
-f=kx(b.get(d));a.write(32,f)}break;case
+f=lg(b.get(d));a.write(32,f)}break;case
 10:for(var
 d=0;d<b.data.length/2;d++){var
-e=b.get(d);a.write(32,kx(e[1]));a.write(32,kx(e[2]))}break;case
+e=b.get(d);a.write(32,lg(e[1]));a.write(32,lg(e[2]))}break;case
 11:for(var
 d=0;d<b.data.length/2;d++){var
-g=b.get(d),f=gn(hW(g[1]));for(var
+g=b.get(d),f=gR(iC(g[1]));for(var
 e=0;e<8;e++)a.write(8,f[e]);var
-f=gn(hW(g[2]));for(var
+f=gR(iC(g[2]));for(var
 e=0;e<8;e++)a.write(8,f[e])}break}c[0]=(4+b.dims.length)*4;c[1]=(4+b.dims.length)*8}function
-rw(a){switch(a){case
+sW(a){switch(a){case
 7:case
 10:case
 11:return 2;default:return 1}}function
-abQ(a,b){var
+afE(a,b){var
 c;switch(a){case
 0:c=Float32Array;break;case
 1:c=Float64Array;break;case
@@ -203,51 +203,51 @@ c;switch(a){case
 9:c=Int32Array;break;case
 10:c=Float32Array;break;case
 11:c=Float64Array;break;case
-12:c=Uint8Array;break}if(!c)aE("Bigarray.create: unsupported kind");var
+12:c=Uint8Array;break}if(!c)aF("Bigarray.create: unsupported kind");var
 d=new
-c(b*rw(a));return d}function
-ky(a){var
+c(b*sW(a));return d}function
+lh(a){var
 b=new
 Int32Array(1);b[0]=a;var
 c=new
 Float32Array(b.buffer);return c[0]}function
-kz(a){var
-f=a.lo,g=a.mi,c=a.hi,d=(c&0x7fff)>>4;if(d==2047)return(f|g|c&jk)==0?c&cq?-Infinity:Infinity:NaN;var
-e=Math.pow(2,-24),b=(f*e+g)*e+(c&jk);if(d>0){b+=16;b*=Math.pow(2,d-pM)}else
-b*=Math.pow(2,-o6);if(c&cq)b=-b;return b}function
-kp(a){var
+li(a){var
+f=a.lo,g=a.mi,c=a.hi,d=(c&0x7fff)>>4;if(d==2047)return(f|g|c&j5)==0?c&cA?-Infinity:Infinity:NaN;var
+e=Math.pow(2,-24),b=(f*e+g)*e+(c&j5);if(d>0){b+=16;b*=Math.pow(2,d-q6)}else
+b*=Math.pow(2,-qm);if(c&cA)b=-b;return b}function
+k_(a){var
 d=a.length,c=1;for(var
-b=0;b<d;b++){if(a[b]<0)aE("Bigarray.create: negative dimension");c=c*a[b]}return c}function
-ab$(a,b){return new
-K(a&b7,a>>>24&cY|(b&cb)<<8,b>>>16&cb)}function
-kA(a){return a.hi32()}function
-kB(a){return a.lo32()}var
-abR=g8;function
-dA(a,b,c,d){this.kind=a;this.layout=b;this.dims=c;this.data=d}dA.prototype.caml_custom=abR;dA.prototype.offset=function(a){var
+b=0;b<d;b++){if(a[b]<0)aF("Bigarray.create: negative dimension");c=c*a[b]}return c}function
+afZ(a,b){return new
+L(a&cf,a>>>24&dc|(b&cl)<<8,b>>>16&cl)}function
+lj(a){return a.hi32()}function
+lk(a){return a.lo32()}var
+afF=hE;function
+dX(a,b,c,d){this.kind=a;this.layout=b;this.dims=c;this.data=d}dX.prototype.caml_custom=afF;dX.prototype.offset=function(a){var
 c=0;if(typeof
 a==="number")a=[a];if(!(a
 instanceof
-Array))aE("bigarray.js: invalid offset");if(this.dims.length!=a.length)aE("Bigarray.get/set: bad number of dimensions");if(this.layout==0)for(var
-b=0;b<this.dims.length;b++){if(a[b]<0||a[b]>=this.dims[b])gi();c=c*this.dims[b]+a[b]}else
+Array))aF("bigarray.js: invalid offset");if(this.dims.length!=a.length)aF("Bigarray.get/set: bad number of dimensions");if(this.layout==0)for(var
+b=0;b<this.dims.length;b++){if(a[b]<0||a[b]>=this.dims[b])gN();c=c*this.dims[b]+a[b]}else
 for(var
-b=this.dims.length-1;b>=0;b--){if(a[b]<1||a[b]>this.dims[b])gi();c=c*this.dims[b]+(a[b]-1)}return c};dA.prototype.get=function(a){switch(this.kind){case
+b=this.dims.length-1;b>=0;b--){if(a[b]<1||a[b]>this.dims[b])gN();c=c*this.dims[b]+(a[b]-1)}return c};dX.prototype.get=function(a){switch(this.kind){case
 7:var
-d=this.data[a*2+0],b=this.data[a*2+1];return ab$(d,b);case
+d=this.data[a*2+0],b=this.data[a*2+1];return afZ(d,b);case
 10:case
 11:var
-e=this.data[a*2+0],c=this.data[a*2+1];return[hC,e,c];default:return this.data[a]}};dA.prototype.set=function(a,b){switch(this.kind){case
-7:this.data[a*2+0]=kB(b);this.data[a*2+1]=kA(b);break;case
+e=this.data[a*2+0],c=this.data[a*2+1];return[ib,e,c];default:return this.data[a]}};dX.prototype.set=function(a,b){switch(this.kind){case
+7:this.data[a*2+0]=lk(b);this.data[a*2+1]=lj(b);break;case
 10:case
-11:this.data[a*2+0]=b[1];this.data[a*2+1]=b[2];break;default:this.data[a]=b;break}return 0};dA.prototype.fill=function(a){switch(this.kind){case
+11:this.data[a*2+0]=b[1];this.data[a*2+1]=b[2];break;default:this.data[a]=b;break}return 0};dX.prototype.fill=function(a){switch(this.kind){case
 7:var
-c=kB(a),e=kA(a);if(c==e)this.data.fill(c);else
+c=lk(a),e=lj(a);if(c==e)this.data.fill(c);else
 for(var
 b=0;b<this.data.length;b++)this.data[b]=b%2==0?c:e;break;case
 10:case
 11:var
 d=a[1],f=a[2];if(d==f)this.data.fill(d);else
 for(var
-b=0;b<this.data.length;b++)this.data[b]=b%2==0?d:f;break;default:this.data.fill(a);break}};dA.prototype.compare=function(a,b){if(this.layout!=a.layout||this.kind!=a.kind){var
+b=0;b<this.data.length;b++)this.data[b]=b%2==0?d:f;break;default:this.data.fill(a);break}};dX.prototype.compare=function(a,b){if(this.layout!=a.layout||this.kind!=a.kind){var
 f=this.kind|this.layout<<8,g=a.kind|a.layout<<8;return g-f}if(this.dims.length!=a.dims.length)return a.dims.length-this.dims.length;for(var
 c=0;c<this.dims.length;c++)if(this.dims[c]!=a.dims[c])return this.dims[c]<a.dims[c]?-1:1;switch(this.kind){case
 0:case
@@ -267,26 +267,26 @@ c=0;c<this.data.length;c+=2){if(this.data[c+1]<a.data[c+1])return-1;if(this.data
 9:case
 12:for(var
 c=0;c<this.data.length;c++){if(this.data[c]<a.data[c])return-1;if(this.data[c]>a.data[c])return 1}break}return 0};function
-ff(a,b,c,d){this.kind=a;this.layout=b;this.dims=c;this.data=d}ff.prototype=new
-dA();ff.prototype.offset=function(a){if(typeof
+fN(a,b,c,d){this.kind=a;this.layout=b;this.dims=c;this.data=d}fN.prototype=new
+dX();fN.prototype.offset=function(a){if(typeof
 a!=="number")if(a
 instanceof
 Array&&a.length==1)a=a[0];else
-aE("Ml_Bigarray_c_1_1.offset");if(a<0||a>=this.dims[0])gi();return a};ff.prototype.get=function(a){return this.data[a]};ff.prototype.set=function(a,b){this.data[a]=b;return 0};ff.prototype.fill=function(a){this.data.fill(a);return 0};function
-ru(a,b,c,d){var
-e=rw(a);if(kp(c)*e!=d.length)aE("length doesn't match dims");if(b==0&&c.length==1&&e==1)return new
-ff(a,b,c,d);return new
-dA(a,b,c,d)}function
-a3(a){if(!bb.Failure)bb.Failure=[X,bD(ko),-3];kF(bb.Failure,a)}function
-rv(a,b,c){var
-k=a.read32s();if(k<0||k>16)a3("input_value: wrong number of bigarray dimensions");var
-r=a.read32s(),l=r&cY,q=r>>8&1,j=[];if(c==g8)for(var
+aF("Ml_Bigarray_c_1_1.offset");if(a<0||a>=this.dims[0])gN();return a};fN.prototype.get=function(a){return this.data[a]};fN.prototype.set=function(a,b){this.data[a]=b;return 0};fN.prototype.fill=function(a){this.data.fill(a);return 0};function
+sU(a,b,c,d){var
+e=sW(a);if(k_(c)*e!=d.length)aF("length doesn't match dims");if(b==0&&c.length==1&&e==1)return new
+fN(a,b,c,d);return new
+dX(a,b,c,d)}function
+aR(a){if(!a8.Failure)a8.Failure=[Z,bu(k9),-3];lq(a8.Failure,a)}function
+sV(a,b,c){var
+k=a.read32s();if(k<0||k>16)aR("input_value: wrong number of bigarray dimensions");var
+r=a.read32s(),l=r&dc,q=r>>8&1,j=[];if(c==hE)for(var
 d=0;d<k;d++){var
-p=a.read16u();if(p==cb){var
-u=a.read32u(),v=a.read32u();if(u!=0)a3("input_value: bigarray dimension overflow in 32bit");p=v}j.push(p)}else
+p=a.read16u();if(p==cl){var
+u=a.read32u(),v=a.read32u();if(u!=0)aR("input_value: bigarray dimension overflow in 32bit");p=v}j.push(p)}else
 for(var
 d=0;d<k;d++)j.push(a.read32u());var
-f=kp(j),h=abQ(l,f),i=ru(l,q,j,h);switch(l){case
+f=k_(j),h=afE(l,f),i=sU(l,q,j,h);switch(l){case
 2:for(var
 d=0;d<f;d++)h[d]=a.read8s();break;case
 3:case
@@ -300,120 +300,120 @@ d=0;d<f;d++)h[d]=a.read16u();break;case
 d=0;d<f;d++)h[d]=a.read32s();break;case
 8:case
 9:var
-t=a.read8u();if(t)a3("input_value: cannot read bigarray with 64-bit OCaml ints");for(var
+t=a.read8u();if(t)aR("input_value: cannot read bigarray with 64-bit OCaml ints");for(var
 d=0;d<f;d++)h[d]=a.read32s();break;case
 7:var
 g=new
 Array(8);for(var
 d=0;d<f;d++){for(var
 e=0;e<8;e++)g[e]=a.read8u();var
-s=fj(g);i.set(d,s)}break;case
+s=fQ(g);i.set(d,s)}break;case
 1:var
 g=new
 Array(8);for(var
 d=0;d<f;d++){for(var
 e=0;e<8;e++)g[e]=a.read8u();var
-m=kz(fj(g));i.set(d,m)}break;case
+m=li(fQ(g));i.set(d,m)}break;case
 0:for(var
 d=0;d<f;d++){var
-m=ky(a.read32s());i.set(d,m)}break;case
+m=lh(a.read32s());i.set(d,m)}break;case
 10:for(var
 d=0;d<f;d++){var
-o=ky(a.read32s()),n=ky(a.read32s());i.set(d,[hC,o,n])}break;case
+o=lh(a.read32s()),n=lh(a.read32s());i.set(d,[ib,o,n])}break;case
 11:var
 g=new
 Array(8);for(var
 d=0;d<f;d++){for(var
 e=0;e<8;e++)g[e]=a.read8u();var
-o=kz(fj(g));for(var
+o=li(fQ(g));for(var
 e=0;e<8;e++)g[e]=a.read8u();var
-n=kz(fj(g));i.set(d,[hC,o,n])}break}b[0]=(4+k)*4;return ru(l,q,j,h)}function
-rt(a,b,c){return a.compare(b,c)}function
-h1(a,b){return Math.imul(a,b)}function
-bc(a,b){b=h1(b,0xcc9e2d51|0);b=b<<15|b>>>32-15;b=h1(b,0x1b873593);a^=b;a=a<<13|a>>>32-13;return(a+(a<<2)|0)+(0xe6546b64|0)|0}function
-ab6(a,b){a=bc(a,kB(b));a=bc(a,kA(b));return a}function
-kv(a,b){return ab6(a,hW(b))}function
-rx(a){var
-c=kp(a.dims),d=0;switch(a.kind){case
+n=li(fQ(g));i.set(d,[ib,o,n])}break}b[0]=(4+k)*4;return sU(l,q,j,h)}function
+sT(a,b,c){return a.compare(b,c)}function
+iI(a,b){return Math.imul(a,b)}function
+bg(a,b){b=iI(b,0xcc9e2d51|0);b=b<<15|b>>>32-15;b=iI(b,0x1b873593);a^=b;a=a<<13|a>>>32-13;return(a+(a<<2)|0)+(0xe6546b64|0)|0}function
+afU(a,b){a=bg(a,lk(b));a=bg(a,lj(b));return a}function
+le(a,b){return afU(a,iC(b))}function
+sX(a){var
+c=k_(a.dims),d=0;switch(a.kind){case
 2:case
 3:case
-12:if(c>d8)c=d8;var
-e=0,b=0;for(b=0;b+4<=a.data.length;b+=4){e=a.data[b+0]|a.data[b+1]<<8|a.data[b+2]<<16|a.data[b+3]<<24;d=bc(d,e)}e=0;switch(c&3){case
+12:if(c>ex)c=ex;var
+e=0,b=0;for(b=0;b+4<=a.data.length;b+=4){e=a.data[b+0]|a.data[b+1]<<8|a.data[b+2]<<16|a.data[b+3]<<24;d=bg(d,e)}e=0;switch(c&3){case
 3:e=a.data[b+2]<<16;case
 2:e|=a.data[b+1]<<8;case
-1:e|=a.data[b+0];d=bc(d,e)}break;case
+1:e|=a.data[b+0];d=bg(d,e)}break;case
 4:case
-5:if(c>a0)c=a0;var
-e=0,b=0;for(b=0;b+2<=a.data.length;b+=2){e=a.data[b+0]|a.data[b+1]<<16;d=bc(d,e)}if((c&1)!=0)d=bc(d,a.data[b]);break;case
+5:if(c>a5)c=a5;var
+e=0,b=0;for(b=0;b+2<=a.data.length;b+=2){e=a.data[b+0]|a.data[b+1]<<16;d=bg(d,e)}if((c&1)!=0)d=bg(d,a.data[b]);break;case
 6:if(c>64)c=64;for(var
-b=0;b<c;b++)d=bc(d,a.data[b]);break;case
+b=0;b<c;b++)d=bg(d,a.data[b]);break;case
 8:case
 9:if(c>64)c=64;for(var
-b=0;b<c;b++)d=bc(d,a.data[b]);break;case
+b=0;b<c;b++)d=bg(d,a.data[b]);break;case
 7:if(c>32)c=32;c*=2;for(var
-b=0;b<c;b++)d=bc(d,a.data[b]);break;case
+b=0;b<c;b++)d=bg(d,a.data[b]);break;case
 10:c*=2;case
 0:if(c>64)c=64;for(var
-b=0;b<c;b++)d=kv(d,a.data[b]);break;case
+b=0;b<c;b++)d=le(d,a.data[b]);break;case
 11:c*=2;case
 1:if(c>32)c=32;for(var
-b=0;b<c;b++)d=kv(d,a.data[b]);break}return d}function
-ab9(a,b){b[0]=4;return a.read32s()}function
-acx(a,b){switch(a.read8u()){case
+b=0;b<c;b++)d=le(d,a.data[b]);break}return d}function
+afX(a,b){b[0]=4;return a.read32s()}function
+agm(a,b){switch(a.read8u()){case
 1:b[0]=4;return a.read32s();case
-2:a3("input_value: native integer value too large");default:a3("input_value: ill-formed native integer")}}function
-aci(a,b){var
+2:aR("input_value: native integer value too large");default:aR("input_value: ill-formed native integer")}}function
+af8(a,b){var
 d=new
 Array(8);for(var
-c=0;c<8;c++)d[c]=a.read8u();b[0]=8;return fj(d)}function
-acd(a,b,c){var
-e=gn(b);for(var
+c=0;c<8;c++)d[c]=a.read8u();b[0]=8;return fQ(d)}function
+af3(a,b,c){var
+e=gR(b);for(var
 d=0;d<8;d++)a.write(8,e[d]);c[0]=8;c[1]=8}function
-hX(a,b,c){return a.compare(b)}function
-aca(a){return a.lo32()^a.hi32()}var
-gk={"_j":{deserialize:aci,serialize:acd,fixed_length:8,compare:hX,hash:aca},"_i":{deserialize:ab9,fixed_length:4},"_n":{deserialize:acx,fixed_length:4},"_bigarray":{deserialize:function(a,b){return rv(a,b,"_bigarray")},serialize:ry,compare:rt,hash:rx},"_bigarr02":{deserialize:function(a,b){return rv(a,b,g8)},serialize:ry,compare:rt,hash:rx}};function
-kr(a){return gk[a.caml_custom]&&gk[a.caml_custom].compare}function
-rB(a,b,c,d){var
-f=kr(b);if(f){var
+iD(a,b,c){return a.compare(b)}function
+af0(a){return a.lo32()^a.hi32()}var
+gP={"_j":{deserialize:af8,serialize:af3,fixed_length:8,compare:iD,hash:af0},"_i":{deserialize:afX,fixed_length:4},"_n":{deserialize:agm,fixed_length:4},"_bigarray":{deserialize:function(a,b){return sV(a,b,"_bigarray")},serialize:sY,compare:sT,hash:sX},"_bigarr02":{deserialize:function(a,b){return sV(a,b,hE)},serialize:sY,compare:sT,hash:sX}};function
+la(a){return gP[a.caml_custom]&&gP[a.caml_custom].compare}function
+s1(a,b,c,d){var
+f=la(b);if(f){var
 e=c>0?f(b,a,d):f(a,b,d);if(d&&e!=e)return c;if(+e!=+e)return+e;if((e|0)!=0)return e|0}return c}function
-hZ(a){return typeof
+iF(a){return typeof
 a==="string"&&!/[^\x00-\xff]/.test(a)}function
-hY(a){return a
+iE(a){return a
 instanceof
-c3}function
-rC(a){if(typeof
-a==="number")return gd;else if(hY(a))return hx;else if(hZ(a))return 1252;else if(a
+dh}function
+s2(a){if(typeof
+a==="number")return dU;else if(iE(a))return h7;else if(iF(a))return 1252;else if(a
 instanceof
-Array&&a[0]===a[0]>>>0&&a[0]<=eV){var
-b=a[0]|0;return b==hC?0:b}else if(a
+Array&&a[0]===a[0]>>>0&&a[0]<=fs){var
+b=a[0]|0;return b==ib?0:b}else if(a
 instanceof
-String)return nz;else if(typeof
-a=="string")return nz;else if(a
+String)return oJ;else if(typeof
+a=="string")return oJ;else if(a
 instanceof
-Number)return gd;else if(a&&a.caml_custom)return jo;else if(a&&a.compare)return 1256;else if(typeof
+Number)return dU;else if(a&&a.caml_custom)return j_;else if(a&&a.compare)return 1256;else if(typeof
 a=="function")return 1247;else if(typeof
 a=="symbol")return 1251;return 1001}function
-acj(a,b){if(a<b)return-1;if(a==b)return 0;return 1}function
-bo(a,b){return a<b?-1:a>b?1:0}function
-abT(a,b){a.t&6&&gj(a);b.t&6&&gj(b);return a.c<b.c?-1:a.c>b.c?1:0}function
-em(a,b,c){var
+af9(a,b){if(a<b)return-1;if(a==b)return 0;return 1}function
+aT(a,b){return a<b?-1:a>b?1:0}function
+afH(a,b){a.t&6&&gO(a);b.t&6&&gO(b);return a.c<b.c?-1:a.c>b.c?1:0}function
+eP(a,b,c){var
 f=[];for(;;){if(!(c&&a===b)){var
-e=rC(a);if(e==eY){a=a[1];continue}var
-g=rC(b);if(g==eY){b=b[1];continue}if(e!==g){if(e==gd){if(g==jo)return rB(a,b,-1,c);return-1}if(g==gd){if(e==jo)return rB(b,a,1,c);return 1}return e<g?-1:1}switch(e){case
-247:aE(ki);break;case
+e=s2(a);if(e==fv){a=a[1];continue}var
+g=s2(b);if(g==fv){b=b[1];continue}if(e!==g){if(e==dU){if(g==j_)return s1(a,b,-1,c);return-1}if(g==dU){if(e==j_)return s1(b,a,1,c);return 1}return e<g?-1:1}switch(e){case
+247:aF(k3);break;case
 248:var
-d=acj(a[2],b[2]);if(d!=0)return d|0;break;case
-249:aE(ki);break;case
-250:aE("equal: got Forward_tag, should not happen");break;case
-251:aE("equal: abstract value");break;case
+d=af9(a[2],b[2]);if(d!=0)return d|0;break;case
+249:aF(k3);break;case
+250:aF("equal: got Forward_tag, should not happen");break;case
+251:aF("equal: abstract value");break;case
 252:if(a!==b){var
-d=abT(a,b);if(d!=0)return d|0}break;case
-253:aE("equal: got Double_tag, should not happen");break;case
-254:aE("equal: got Double_array_tag, should not happen");break;case
-255:aE("equal: got Custom_tag, should not happen");break;case
-1247:aE(ki);break;case
+d=afH(a,b);if(d!=0)return d|0}break;case
+253:aF("equal: got Double_tag, should not happen");break;case
+254:aF("equal: got Double_array_tag, should not happen");break;case
+255:aF("equal: got Custom_tag, should not happen");break;case
+1247:aF(k3);break;case
 1255:var
-i=kr(a);if(i!=kr(b))return a.caml_custom<b.caml_custom?-1:1;if(!i)aE("compare: abstract value");var
+i=la(a);if(i!=la(b))return a.caml_custom<b.caml_custom?-1:1;if(!i)aF("compare: abstract value");var
 d=i(a,b,c);if(d!=d)return c?-1:d;if(d!==(d|0))return-1;if(d!=0)return d|0;break;case
 1256:var
 d=a.compare(b,c);if(d!=d)return c?-1:d;if(d!==(d|0))return-1;if(d!=0)return d|0;break;case
@@ -421,269 +421,269 @@ d=a.compare(b,c);if(d!=d)return c?-1:d;if(d!==(d|0))return-1;if(d!=0)return d|0;
 1001:if(a<b)return-1;if(a>b)return 1;if(a!=b){if(!c)return NaN;if(a==a)return 1;if(b==b)return-1}break;case
 1251:if(a!==b){if(!c)return NaN;return 1}break;case
 1252:var
-a=cF(a),b=cF(b);if(a!==b){if(a<b)return-1;if(a>b)return 1}break;case
+a=cD(a),b=cD(b);if(a!==b){if(a<b)return-1;if(a>b)return 1}break;case
 12520:var
 a=a.toString(),b=b.toString();if(a!==b){if(a<b)return-1;if(a>b)return 1}break;case
 246:case
-254:default:if(rH(e)){aE("compare: continuation value");break}if(a.length!=b.length)return a.length<b.length?-1:1;if(a.length>1)f.push(a,b,1);break}}if(f.length==0)return 0;var
+254:default:if(s7(e)){aF("compare: continuation value");break}if(a.length!=b.length)return a.length<b.length?-1:1;if(a.length>1)f.push(a,b,1);break}}if(f.length==0)return 0;var
 h=f.pop();b=f.pop();a=f.pop();if(h+1<a.length)f.push(a,b,h+1);a=a[h];b=b[h]}}function
-a2(a,b){return em(a,b,true)}function
-abW(){return[0]}function
-an(a){if(a<0)aE("Bytes.create");return new
-c3(a?2:9,n,a)}function
-t(a,b){return+(em(a,b,false)==0)}function
-abZ(a,b,c,d){if(c>0)if(b==0&&(c>=a.l||a.t==2&&c>=a.c.length))if(d==0){a.c=n;a.t=2}else{a.c=fl(c,String.fromCharCode(d));a.t=c==a.l?0:2}else{if(a.t!=4)hT(a);for(c+=b;b<c;b++)a.c[b]=d}return 0}function
-kt(a){var
-b;a=cF(a);b=+a;if(a.length>0&&b===b)return b;a=a.replace(/_/g,n);b=+a;if(a.length>0&&b===b||/^[+-]?nan$/i.test(a))return b;var
+a7(a,b){return eP(a,b,true)}function
+afK(){return[0]}function
+ak(a){if(a<0)aF("Bytes.create");return new
+dh(a?2:9,o,a)}function
+t(a,b){return+(eP(a,b,false)==0)}function
+afN(a,b,c,d){if(c>0)if(b==0&&(c>=a.l||a.t==2&&c>=a.c.length))if(d==0){a.c=o;a.t=2}else{a.c=fR(c,String.fromCharCode(d));a.t=c==a.l?0:2}else{if(a.t!=4)iz(a);for(c+=b;b<c;b++)a.c[b]=d}return 0}function
+lc(a){var
+b;a=cD(a);b=+a;if(a.length>0&&b===b)return b;a=a.replace(/_/g,o);b=+a;if(a.length>0&&b===b||/^[+-]?nan$/i.test(a))return b;var
 c=/^ *([+-]?)0x([0-9a-f]+)\.?([0-9a-f]*)(p([+-]?[0-9]+))?/i.exec(a);if(c){var
-d=c[3].replace(/0+$/,n),f=parseInt(c[1]+c[2]+d,16),e=(c[5]|0)-4*d.length;b=f*Math.pow(2,e);return b}if(/^\+?inf(inity)?$/i.test(a))return Infinity;if(/^-inf(inity)?$/i.test(a))return-Infinity;a3("float_of_string")}function
-kE(a){a=cF(a);var
-e=a.length;if(e>31)aE("format_int: format too long");var
-b={justify:fa,signstyle:c0,filler:bA,alternate:false,base:0,signedconv:false,width:0,uppercase:false,sign:1,prec:-1,conv:"f"};for(var
+d=c[3].replace(/0+$/,o),f=parseInt(c[1]+c[2]+d,16),e=(c[5]|0)-4*d.length;b=f*Math.pow(2,e);return b}if(/^\+?inf(inity)?$/i.test(a))return Infinity;if(/^-inf(inity)?$/i.test(a))return-Infinity;aR("float_of_string")}function
+ln(a){a=cD(a);var
+e=a.length;if(e>31)aF("format_int: format too long");var
+b={justify:fI,signstyle:de,filler:bE,alternate:false,base:0,signedconv:false,width:0,uppercase:false,sign:1,prec:-1,conv:"f"};for(var
 d=0;d<e;d++){var
-c=a.charAt(d);switch(c){case"-":b.justify=c0;break;case"+":case" ":b.signstyle=c;break;case"0":b.filler=aS;break;case"#":b.alternate=true;break;case"1":case"2":case"3":case"4":case"5":case"6":case"7":case"8":case"9":b.width=0;while(c=a.charCodeAt(d)-48,c>=0&&c<=9){b.width=b.width*10+c;d++}d--;break;case".":b.prec=0;d++;while(c=a.charCodeAt(d)-48,c>=0&&c<=9){b.prec=b.prec*10+c;d++}d--;case"d":case"i":b.signedconv=true;case"u":b.base=10;break;case"x":b.base=16;break;case"X":b.base=16;b.uppercase=true;break;case"o":b.base=8;break;case"e":case"f":case"g":b.signedconv=true;b.conv=c;break;case"E":case"F":case"G":b.signedconv=true;b.uppercase=true;b.conv=c.toLowerCase();break}}return b}function
-ks(a,b){if(a.uppercase)b=b.toUpperCase();var
-e=b.length;if(a.signedconv&&(a.sign<0||a.signstyle!=c0))e++;if(a.alternate){if(a.base==8)e+=1;if(a.base==16)e+=2}var
-c=n;if(a.justify==fa&&a.filler==bA)for(var
-d=e;d<a.width;d++)c+=bA;if(a.signedconv)if(a.sign<0)c+=c0;else if(a.signstyle!=c0)c+=a.signstyle;if(a.alternate&&a.base==8)c+=aS;if(a.alternate&&a.base==16)c+=a.uppercase?"0X":jf;if(a.justify==fa&&a.filler==aS)for(var
-d=e;d<a.width;d++)c+=aS;c+=b;if(a.justify==c0)for(var
-d=e;d<a.width;d++)c+=bA;return bD(c)}function
-ku(a,b){function
+c=a.charAt(d);switch(c){case"-":b.justify=de;break;case"+":case" ":b.signstyle=c;break;case"0":b.filler=aX;break;case"#":b.alternate=true;break;case"1":case"2":case"3":case"4":case"5":case"6":case"7":case"8":case"9":b.width=0;while(c=a.charCodeAt(d)-48,c>=0&&c<=9){b.width=b.width*10+c;d++}d--;break;case".":b.prec=0;d++;while(c=a.charCodeAt(d)-48,c>=0&&c<=9){b.prec=b.prec*10+c;d++}d--;case"d":case"i":b.signedconv=true;case"u":b.base=10;break;case"x":b.base=16;break;case"X":b.base=16;b.uppercase=true;break;case"o":b.base=8;break;case"e":case"f":case"g":b.signedconv=true;b.conv=c;break;case"E":case"F":case"G":b.signedconv=true;b.uppercase=true;b.conv=c.toLowerCase();break}}return b}function
+lb(a,b){if(a.uppercase)b=b.toUpperCase();var
+e=b.length;if(a.signedconv&&(a.sign<0||a.signstyle!=de))e++;if(a.alternate){if(a.base==8)e+=1;if(a.base==16)e+=2}var
+c=o;if(a.justify==fI&&a.filler==bE)for(var
+d=e;d<a.width;d++)c+=bE;if(a.signedconv)if(a.sign<0)c+=de;else if(a.signstyle!=de)c+=a.signstyle;if(a.alternate&&a.base==8)c+=aX;if(a.alternate&&a.base==16)c+=a.uppercase?"0X":j0;if(a.justify==fI&&a.filler==aX)for(var
+d=e;d<a.width;d++)c+=aX;c+=b;if(a.justify==de)for(var
+d=e;d<a.width;d++)c+=bE;return bu(c)}function
+ld(a,b){function
 j(a,b){if(Math.abs(a)<1.0)return a.toFixed(b);else{var
-c=parseInt(a.toString().split(fa)[1]);if(c>20){c-=20;a/=Math.pow(10,c);a+=new
-Array(c+1).join(aS);if(b>0)a=a+L+new
-Array(b+1).join(aS);return a}else
+c=parseInt(a.toString().split(fI)[1]);if(c>20){c-=20;a/=Math.pow(10,c);a+=new
+Array(c+1).join(aX);if(b>0)a=a+N+new
+Array(b+1).join(aX);return a}else
 return a.toFixed(b)}}var
-c,f=kE(a),e=f.prec<0?6:f.prec;if(b<0||b==0&&1/b==-Infinity){f.sign=-1;b=-b}if(isNaN(b)){c=iU;f.filler=bA}else if(!isFinite(b)){c="inf";f.filler=bA}else
+c,f=ln(a),e=f.prec<0?6:f.prec;if(b<0||b==0&&1/b==-Infinity){f.sign=-1;b=-b}if(isNaN(b)){c=jE;f.filler=bE}else if(!isFinite(b)){c="inf";f.filler=bE}else
 switch(f.conv){case"e":var
-c=b.toExponential(e),d=c.length;if(c.charAt(d-3)==j8)c=c.slice(0,d-1)+aS+c.slice(d-1);break;case"f":c=j(b,e);break;case"g":e=e?e:1;c=b.toExponential(e-1);var
-i=c.indexOf(j8),h=+c.slice(i+1);if(h<-4||b>=1e21||b.toFixed(0).length>e){var
-d=i-1;while(c.charAt(d)==aS)d--;if(c.charAt(d)==L)d--;c=c.slice(0,d+1)+c.slice(i);d=c.length;if(c.charAt(d-3)==j8)c=c.slice(0,d-1)+aS+c.slice(d-1);break}else{var
+c=b.toExponential(e),d=c.length;if(c.charAt(d-3)==kR)c=c.slice(0,d-1)+aX+c.slice(d-1);break;case"f":c=j(b,e);break;case"g":e=e?e:1;c=b.toExponential(e-1);var
+i=c.indexOf(kR),h=+c.slice(i+1);if(h<-4||b>=1e21||b.toFixed(0).length>e){var
+d=i-1;while(c.charAt(d)==aX)d--;if(c.charAt(d)==N)d--;c=c.slice(0,d+1)+c.slice(i);d=c.length;if(c.charAt(d-3)==kR)c=c.slice(0,d-1)+aX+c.slice(d-1);break}else{var
 g=e;if(h<0){g-=h+1;c=b.toFixed(g)}else
 while(c=b.toFixed(g),c.length>e+1)g--;if(g){var
-d=c.length-1;while(c.charAt(d)==aS)d--;if(c.charAt(d)==L)d--;c=c.slice(0,d+1)}}break}return ks(f,c)}function
-hU(a,b){if(cF(a)==bw)return bD(n+b);var
-c=kE(a);if(b<0)if(c.signedconv){c.sign=-1;b=-b}else
+d=c.length-1;while(c.charAt(d)==aX)d--;if(c.charAt(d)==N)d--;c=c.slice(0,d+1)}}break}return lb(f,c)}function
+iA(a,b){if(cD(a)==bA)return bu(o+b);var
+c=ln(a);if(b<0)if(c.signedconv){c.sign=-1;b=-b}else
 b>>>=0;var
-d=b.toString(c.base);if(c.prec>=0){c.filler=bA;var
-e=c.prec-d.length;if(e>0)d=fl(e,aS)+d}return ks(c,d)}var
-acz=0;function
-bV(){return acz++}function
-ct(a){if(kJ(a))return a;return rU(a)}function
-gq(){return typeof
-S.process!=="undefined"&&typeof
-S.process.versions!=="undefined"&&typeof
-S.process.versions.node!=="undefined"}function
-acR(){function
-a(a){if(a.charAt(0)===b$)return[n,a.substring(1)];return}function
+d=b.toString(c.base);if(c.prec>=0){c.filler=bE;var
+e=c.prec-d.length;if(e>0)d=fR(e,aX)+d}return lb(c,d)}var
+ago=0;function
+b4(){return ago++}function
+cE(a){if(lv(a))return a;return tl(a)}function
+gU(){return typeof
+T.process!=="undefined"&&typeof
+T.process.versions!=="undefined"&&typeof
+T.process.versions.node!=="undefined"}function
+agI(){function
+a(a){if(a.charAt(0)===aP)return[o,a.substring(1)];return}function
 b(a){var
-g=/^([a-zA-Z]:|[\\/]{2}[^\\/]+[\\/]+[^\\/]+)?([\\/])?([\s\S]*?)$/,b=g.exec(a),c=b[1]||n,e=Boolean(c&&c.charAt(1)!==ba);if(Boolean(b[2]||e)){var
-d=b[1]||n,f=b[2]||n;return[d,a.substring(d.length+f.length)]}return}return gq()&&S.process&&S.process.platform?S.process.platform===oL?b:a:a}var
-kK=acR();function
-rT(a){return a.slice(-1)!==b$?a+b$:a}if(gq()&&S.process&&S.process.cwd)var
-fh=S.process.cwd().replace(/\\/g,b$);else
+g=/^([a-zA-Z]:|[\\/]{2}[^\\/]+[\\/]+[^\\/]+)?([\\/])?([\s\S]*?)$/,b=g.exec(a),c=b[1]||o,e=Boolean(c&&c.charAt(1)!==bf);if(Boolean(b[2]||e)){var
+d=b[1]||o,f=b[2]||o;return[d,a.substring(d.length+f.length)]}return}return gU()&&T.process&&T.process.platform?T.process.platform===p1?b:a:a}var
+lw=agI();function
+tk(a){return a.slice(-1)!==aP?a+aP:a}if(gU()&&T.process&&T.process.cwd)var
+fO=T.process.cwd().replace(/\\/g,aP);else
 var
-fh="/static";fh=rT(fh);function
-acm(a){a=ct(a);if(!kK(a))a=fh+a;var
-e=kK(a),d=e[1].split(b$),b=[];for(var
+fO="/static";fO=tk(fO);function
+aga(a){a=cE(a);if(!lw(a))a=fO+a;var
+e=lw(a),d=e[1].split(aP),b=[];for(var
 c=0;c<d.length;c++)switch(d[c]){case"..":if(b.length>1)b.pop();break;case".":break;case"":break;default:b.push(d[c]);break}b.unshift(e[0]);b.orig=a;return b}function
-acO(a){for(var
-f=n,c=f,b,h,d=0,g=a.length;d<g;d++){b=a.charCodeAt(d);if(b<b8){for(var
-e=d+1;e<g&&(b=a.charCodeAt(e))<b8;e++);if(e-d>o7){c.substr(0,1);f+=c;c=n;f+=a.slice(d,e)}else
-c+=a.slice(d,e);if(e==g)break;d=e}if(b<pk){c+=String.fromCharCode(0xc0|b>>6);c+=String.fromCharCode(b8|b&dk)}else if(b<0xd800||b>=nP)c+=String.fromCharCode(p2|b>>12,b8|b>>6&dk,b8|b&dk);else if(b>=0xdbff||d+1==g||(h=a.charCodeAt(d+1))<qc||h>nP)c+="\xef\xbf\xbd";else{d++;b=(b<<10)+h-0x35fdc00;c+=String.fromCharCode(n0|b>>18,b8|b>>12&dk,b8|b>>6&dk,b8|b&dk)}if(c.length>eR){c.substr(0,1);f+=c;c=n}}return f+c}function
-bL(a){return kJ(a)?bD(a):bD(acO(a))}var
-acT=["E2BIG",pF,"EAGAIN",g0,"EBUSY","ECHILD",qP,"EDOM",ri,"EFAULT",mt,"EINTR",qG,q3,"EISDIR","EMFILE","EMLINK","ENAMETOOLONG","ENFILE","ENODEV",jj,"ENOEXEC","ENOLCK","ENOMEM",nb,"ENOSYS",jl,of,"ENOTTY",q4,o3,oo,"ERANGE","EROFS","ESPIPE","ESRCH","EXDEV","EWOULDBLOCK","EINPROGRESS","EALREADY","ENOTSOCK",oE,"EMSGSIZE","EPROTOTYPE","ENOPROTOOPT","EPROTONOSUPPORT","ESOCKTNOSUPPORT","EOPNOTSUPP","EPFNOSUPPORT","EAFNOSUPPORT","EADDRINUSE","EADDRNOTAVAIL",mq,oy,"ENETRESET","ECONNABORTED",ms,qq,"EISCONN","ENOTCONN","ESHUTDOWN","ETOOMANYREFS","ETIMEDOUT","ECONNREFUSED","EHOSTDOWN","EHOSTUNREACH","ELOOP","EOVERFLOW"];function
-c9(a,b,c,d){var
-e=acT.indexOf(a);if(e<0){if(d==null)d=-9999;e=[0,d]}var
-f=[e,bL(b||n),bL(c||n)];return f}var
-rN={};function
-dC(a){return rN[a]}function
-c8(a,b){throw o([0,a].concat(b))}function
-kq(a){if(!(a
+agF(a){for(var
+f=o,c=f,b,h,d=0,g=a.length;d<g;d++){b=a.charCodeAt(d);if(b<cg){for(var
+e=d+1;e<g&&(b=a.charCodeAt(e))<cg;e++);if(e-d>qn){c.substr(0,1);f+=c;c=o;f+=a.slice(d,e)}else
+c+=a.slice(d,e);if(e==g)break;d=e}if(b<qC){c+=String.fromCharCode(0xc0|b>>6);c+=String.fromCharCode(cg|b&dB)}else if(b<0xd800||b>=oZ)c+=String.fromCharCode(rl|b>>12,cg|b>>6&dB,cg|b&dB);else if(b>=0xdbff||d+1==g||(h=a.charCodeAt(d+1))<ry||h>oZ)c+="\xef\xbf\xbd";else{d++;b=(b<<10)+h-0x35fdc00;c+=String.fromCharCode(o_|b>>18,cg|b>>12&dB,cg|b>>6&dB,cg|b&dB)}if(c.length>fo){c.substr(0,1);f+=c;c=o}}return f+c}function
+bS(a){return lv(a)?bu(a):bu(agF(a))}var
+agK=["E2BIG",qY,"EAGAIN",hv,"EBUSY","ECHILD",sb,"EDOM",sH,"EFAULT",nw,"EINTR",r4,sq,"EISDIR","EMFILE","EMLINK","ENAMETOOLONG","ENFILE","ENODEV",j4,"ENOEXEC","ENOLCK","ENOMEM",oj,"ENOSYS",j6,ps,"ENOTTY",sr,qj,pD,"ERANGE","EROFS","ESPIPE","ESRCH","EXDEV","EWOULDBLOCK","EINPROGRESS","EALREADY","ENOTSOCK",pT,"EMSGSIZE","EPROTOTYPE","ENOPROTOOPT","EPROTONOSUPPORT","ESOCKTNOSUPPORT","EOPNOTSUPP","EPFNOSUPPORT","EAFNOSUPPORT","EADDRINUSE","EADDRNOTAVAIL",ns,pN,"ENETRESET","ECONNABORTED",nv,rM,"EISCONN","ENOTCONN","ESHUTDOWN","ETOOMANYREFS","ETIMEDOUT","ECONNREFUSED","EHOSTDOWN","EHOSTUNREACH","ELOOP","EOVERFLOW"];function
+dl(a,b,c,d){var
+e=agK.indexOf(a);if(e<0){if(d==null)d=-9999;e=[0,d]}var
+f=[e,bS(b||o),bS(c||o)];return f}var
+tc={};function
+d0(a){return tc[a]}function
+dk(a,b){throw n([0,a].concat(b))}function
+k$(a){if(!(a
 instanceof
 Uint8Array))a=new
 Uint8Array(a);return new
-c3(4,a,a.length)}function
-R(a){kF(bb.Sys_error,a)}function
-rQ(a){R(a+hQ)}function
-h5(a){if(a.t!=4)hT(a);return a.c}function
-bd(a){return a.l}function
-rs(){}function
-bl(a){this.data=a}bl.prototype=new
-rs();bl.prototype.constructor=bl;bl.prototype.truncate=function(a){var
-b=this.data;this.data=an(a|0);c4(b,0,this.data,0,a)};bl.prototype.length=function(){return bd(this.data)};bl.prototype.write=function(a,b,c,d){var
+dh(4,a,a.length)}function
+Q(a){lq(a8.Sys_error,a)}function
+lp(a){Q(a+iw)}function
+iN(a){if(a.t!=4)iz(a);return a.c}function
+aS(a){return a.l}function
+sS(){}function
+bs(a){this.data=a}bs.prototype=new
+sS();bs.prototype.constructor=bs;bs.prototype.truncate=function(a){var
+b=this.data;this.data=ak(a|0);di(b,0,this.data,0,a)};bs.prototype.length=function(){return aS(this.data)};bs.prototype.write=function(a,b,c,d){var
 e=this.length();if(a+d>=e){var
-f=an(a+d),g=this.data;this.data=f;c4(g,0,this.data,0,e)}c4(kq(b),c,this.data,a,d);return 0};bl.prototype.read=function(a,b,c,d){var
+f=ak(a+d),g=this.data;this.data=f;di(g,0,this.data,0,e)}di(k$(b),c,this.data,a,d);return 0};bs.prototype.read=function(a,b,c,d){var
 e=this.length();if(a+d>=e)d=e-a;if(d){var
-f=an(d|0);c4(this.data,a,f,0,d);b.set(h5(f),c)}return d};function
-el(a,b,c){this.file=b;this.name=a;this.flags=c}el.prototype.err_closed=function(){R(this.name+qi)};el.prototype.length=function(){if(this.file)return this.file.length();this.err_closed()};el.prototype.write=function(a,b,c,d){if(this.file)return this.file.write(a,b,c,d);this.err_closed()};el.prototype.read=function(a,b,c,d){if(this.file)return this.file.read(a,b,c,d);this.err_closed()};el.prototype.close=function(){this.file=undefined};function
-aT(a,b){this.content={};this.root=a;this.lookupFun=b}aT.prototype.nm=function(a){return this.root+a};aT.prototype.create_dir_if_needed=function(a){var
-d=a.split(b$),c=n;for(var
-b=0;b<d.length-1;b++){c+=d[b]+b$;if(this.content[c])continue;this.content[c]=Symbol("directory")}};aT.prototype.slash=function(a){return/\/$/.test(a)?a:a+b$};aT.prototype.lookup=function(a){if(!this.content[a]&&this.lookupFun){var
-b=this.lookupFun(bD(this.root),bD(a));if(b!==0){this.create_dir_if_needed(a);this.content[a]=new
-bl(bm(b[1]))}}};aT.prototype.exists=function(a){if(a==n)return 1;var
-b=this.slash(a);if(this.content[b])return 1;this.lookup(a);return this.content[a]?1:0};aT.prototype.isFile=function(a){return this.exists(a)&&!this.is_dir(a)?1:0};aT.prototype.mkdir=function(a,b,c){var
-e=c&&dC(ho);if(this.exists(a))if(e)c8(e,c9(ri,jR,this.nm(a)));else
-R(a+": File exists");var
-d=/^(.*)\/[^/]+/.exec(a);d=d&&d[1]||n;if(!this.exists(d))if(e)c8(e,c9(jj,jR,this.nm(d)));else
-R(d+hQ);if(!this.is_dir(d))if(e)c8(e,c9(jl,jR,this.nm(d)));else
-R(d+j1);this.create_dir_if_needed(this.slash(a))};aT.prototype.rmdir=function(a,b){var
-c=b&&dC(ho),d=a==n?n:this.slash(a),f=new
-RegExp(n_+d+qE);if(!this.exists(a))if(c)c8(c,c9(jj,jA,this.nm(a)));else
-R(a+hQ);if(!this.is_dir(a))if(c)c8(c,c9(jl,jA,this.nm(a)));else
-R(a+j1);for(var
+f=ak(d|0);di(this.data,a,f,0,d);b.set(iN(f),c)}return d};function
+eN(a,b,c){this.file=b;this.name=a;this.flags=c}eN.prototype.err_closed=function(){Q(this.name+rE)};eN.prototype.length=function(){if(this.file)return this.file.length();this.err_closed()};eN.prototype.write=function(a,b,c,d){if(this.file)return this.file.write(a,b,c,d);this.err_closed()};eN.prototype.read=function(a,b,c,d){if(this.file)return this.file.read(a,b,c,d);this.err_closed()};eN.prototype.close=function(){this.file=undefined};function
+aY(a,b){this.content={};this.root=a;this.lookupFun=b}aY.prototype.nm=function(a){return this.root+a};aY.prototype.create_dir_if_needed=function(a){var
+d=a.split(aP),c=o;for(var
+b=0;b<d.length-1;b++){c+=d[b]+aP;if(this.content[c])continue;this.content[c]=Symbol("directory")}};aY.prototype.slash=function(a){return/\/$/.test(a)?a:a+aP};aY.prototype.lookup=function(a){if(!this.content[a]&&this.lookupFun){var
+b=this.lookupFun(bu(this.root),bu(a));if(b!==0){this.create_dir_if_needed(a);this.content[a]=new
+bs(bt(b[1]))}}};aY.prototype.exists=function(a){if(a==o)return 1;var
+b=this.slash(a);if(this.content[b])return 1;this.lookup(a);return this.content[a]?1:0};aY.prototype.isFile=function(a){return this.exists(a)&&!this.is_dir(a)?1:0};aY.prototype.mkdir=function(a,b,c){var
+e=c&&d0(hW);if(this.exists(a))if(e)dk(e,dl(sH,kA,this.nm(a)));else
+Q(a+": File exists");var
+d=/^(.*)\/[^/]+/.exec(a);d=d&&d[1]||o;if(!this.exists(d))if(e)dk(e,dl(j4,kA,this.nm(d)));else
+Q(d+iw);if(!this.is_dir(d))if(e)dk(e,dl(j6,kA,this.nm(d)));else
+Q(d+h9);this.create_dir_if_needed(this.slash(a))};aY.prototype.rmdir=function(a,b){var
+c=b&&d0(hW),d=a==o?o:this.slash(a),f=new
+RegExp(pi+d+r1);if(!this.exists(a))if(c)dk(c,dl(j4,kj,this.nm(a)));else
+Q(a+iw);if(!this.is_dir(a))if(c)dk(c,dl(j6,kj,this.nm(a)));else
+Q(a+h9);for(var
 e
 in
-this.content)if(e.match(f))if(c)c8(c,c9(of,jA,this.nm(a)));else
-R(this.nm(a)+": Directory not empty");delete
-this.content[d]};aT.prototype.readdir=function(a){var
-f=a==n?n:this.slash(a);if(!this.exists(a))R(a+hQ);if(!this.is_dir(a))R(a+j1);var
+this.content)if(e.match(f))if(c)dk(c,dl(ps,kj,this.nm(a)));else
+Q(this.nm(a)+": Directory not empty");delete
+this.content[d]};aY.prototype.readdir=function(a){var
+f=a==o?o:this.slash(a);if(!this.exists(a))Q(a+iw);if(!this.is_dir(a))Q(a+h9);var
 g=new
-RegExp(n_+f+qE),d={},c=[];for(var
+RegExp(pi+f+r1),d={},c=[];for(var
 e
 in
 this.content){var
-b=e.match(g);if(b&&!d[b[1]]){d[b[1]]=true;c.push(b[1])}}return c};aT.prototype.opendir=function(a,b){var
-c=b&&dC(ho),d=this.readdir(a),e=false,f=0;return{readSync:function(){if(e)if(c)c8(c,c9(g0,p4,this.nm(a)));else
-R(a+nO);if(f==d.length)return null;var
-b=d[f];f++;return{name:b}},closeSync:function(){if(e)if(c)c8(c,c9(g0,p4,this.nm(a)));else
-R(a+nO);e=true;d=[]}}};aT.prototype.is_dir=function(a){if(a==n)return true;var
-b=this.slash(a);return this.content[b]?1:0};aT.prototype.unlink=function(a){var
+b=e.match(g);if(b&&!d[b[1]]){d[b[1]]=true;c.push(b[1])}}return c};aY.prototype.opendir=function(a,b){var
+c=b&&d0(hW),d=this.readdir(a),e=false,f=0;return{readSync:function(){if(e)if(c)dk(c,dl(hv,ro,this.nm(a)));else
+Q(a+oY);if(f==d.length)return null;var
+b=d[f];f++;return{name:b}},closeSync:function(){if(e)if(c)dk(c,dl(hv,ro,this.nm(a)));else
+Q(a+oY);e=true;d=[]}}};aY.prototype.is_dir=function(a){if(a==o)return true;var
+b=this.slash(a);return this.content[b]?1:0};aY.prototype.unlink=function(a){var
 b=this.content[a]?true:false;delete
-this.content[a];return b};aT.prototype.open=function(a,b){var
-c;if(b.rdonly&&b.wronly)R(this.nm(a)+jq);if(b.text&&b.binary)R(this.nm(a)+j2);this.lookup(a);if(this.content[a]){if(this.is_dir(a))R(this.nm(a)+ml);if(b.create&&b.excl)R(this.nm(a)+jE);c=this.content[a];if(b.truncate)c.truncate()}else if(b.create){this.create_dir_if_needed(a);this.content[a]=new
-bl(an(0));c=this.content[a]}else
-rQ(this.nm(a));return new
-el(this.nm(a),c,b)};aT.prototype.open=function(a,b){var
-c;if(b.rdonly&&b.wronly)R(this.nm(a)+jq);if(b.text&&b.binary)R(this.nm(a)+j2);this.lookup(a);if(this.content[a]){if(this.is_dir(a))R(this.nm(a)+ml);if(b.create&&b.excl)R(this.nm(a)+jE);c=this.content[a];if(b.truncate)c.truncate()}else if(b.create){this.create_dir_if_needed(a);this.content[a]=new
-bl(an(0));c=this.content[a]}else
-rQ(this.nm(a));return new
-el(this.nm(a),c,b)};aT.prototype.register=function(a,b){var
-c;if(this.content[a])R(this.nm(a)+jE);if(hY(b))c=new
-bl(b);if(hZ(b))c=new
-bl(bm(b));else if(b
+this.content[a];return b};aY.prototype.open=function(a,b){var
+c;if(b.rdonly&&b.wronly)Q(this.nm(a)+ka);if(b.text&&b.binary)Q(this.nm(a)+kK);this.lookup(a);if(this.content[a]){if(this.is_dir(a))Q(this.nm(a)+nn);if(b.create&&b.excl)Q(this.nm(a)+kn);c=this.content[a];if(b.truncate)c.truncate()}else if(b.create){this.create_dir_if_needed(a);this.content[a]=new
+bs(ak(0));c=this.content[a]}else
+lp(this.nm(a));return new
+eN(this.nm(a),c,b)};aY.prototype.open=function(a,b){var
+c;if(b.rdonly&&b.wronly)Q(this.nm(a)+ka);if(b.text&&b.binary)Q(this.nm(a)+kK);this.lookup(a);if(this.content[a]){if(this.is_dir(a))Q(this.nm(a)+nn);if(b.create&&b.excl)Q(this.nm(a)+kn);c=this.content[a];if(b.truncate)c.truncate()}else if(b.create){this.create_dir_if_needed(a);this.content[a]=new
+bs(ak(0));c=this.content[a]}else
+lp(this.nm(a));return new
+eN(this.nm(a),c,b)};aY.prototype.register=function(a,b){var
+c;if(this.content[a])Q(this.nm(a)+kn);if(iE(b))c=new
+bs(b);if(iF(b))c=new
+bs(bt(b));else if(b
 instanceof
 Array)c=new
-bl(kq(b));else if(typeof
+bs(k$(b));else if(typeof
 b==="string")c=new
-bl(rA(b));else if(b.toString){var
-d=bm(bL(b.toString()));c=new
-bl(d)}if(c){this.create_dir_if_needed(a);this.content[a]=c}else
-R(this.nm(a)+" : registering file with invalid content type")};aT.prototype.constructor=aT;function
-x(a){return a.length}function
-aU(a,b){return a.charCodeAt(b)}function
-acN(a){var
-d=x(a),c=new
-Array(d),b=0;for(;b<d;b++)c[b]=aU(a,b);return c}function
-cs(a,b){this.fs=require(iX);this.fd=a;this.flags=b}cs.prototype=new
-rs();cs.prototype.constructor=cs;cs.prototype.truncate=function(a){try{this.fs.ftruncateSync(this.fd,a|0)}catch(f){R(f.toString())}};cs.prototype.length=function(){try{return this.fs.fstatSync(this.fd).size}catch(f){R(f.toString())}};cs.prototype.write=function(a,b,c,d){try{if(this.flags.isCharacterDevice)this.fs.writeSync(this.fd,b,c,d);else
-this.fs.writeSync(this.fd,b,c,d,a)}catch(f){R(f.toString())}return 0};cs.prototype.read=function(a,b,c,d){try{if(this.flags.isCharacterDevice)var
+bs(s0(b));else if(b.toString){var
+d=bt(bS(b.toString()));c=new
+bs(d)}if(c){this.create_dir_if_needed(a);this.content[a]=c}else
+Q(this.nm(a)+" : registering file with invalid content type")};aY.prototype.constructor=aY;function
+w(a){return a.length}function
+a0(a,b){return a.charCodeAt(b)}function
+agE(a){var
+d=w(a),c=new
+Array(d),b=0;for(;b<d;b++)c[b]=a0(a,b);return c}function
+cC(a,b){this.fs=require(jH);this.fd=a;this.flags=b}cC.prototype=new
+sS();cC.prototype.constructor=cC;cC.prototype.truncate=function(a){try{this.fs.ftruncateSync(this.fd,a|0)}catch(f){Q(f.toString())}};cC.prototype.length=function(){try{return this.fs.fstatSync(this.fd).size}catch(f){Q(f.toString())}};cC.prototype.write=function(a,b,c,d){try{if(this.flags.isCharacterDevice)this.fs.writeSync(this.fd,b,c,d);else
+this.fs.writeSync(this.fd,b,c,d,a)}catch(f){Q(f.toString())}return 0};cC.prototype.read=function(a,b,c,d){try{if(this.flags.isCharacterDevice)var
 e=this.fs.readSync(this.fd,b,c,d);else
 var
-e=this.fs.readSync(this.fd,b,c,d,a);return e}catch(f){R(f.toString())}};cs.prototype.close=function(){try{this.fs.closeSync(this.fd);return 0}catch(f){R(f.toString())}};function
-aD(a){this.fs=require(iX);this.root=a}aD.prototype.nm=function(a){return this.root+a};aD.prototype.exists=function(a){try{return this.fs.existsSync(this.nm(a))?1:0}catch(f){return 0}};aD.prototype.isFile=function(a){try{return this.fs.statSync(this.nm(a)).isFile()?1:0}catch(f){R(f.toString())}};aD.prototype.mkdir=function(a,b,c){try{this.fs.mkdirSync(this.nm(a),{mode:b});return 0}catch(f){this.raise_nodejs_error(f,c)}};aD.prototype.rmdir=function(a,b){try{this.fs.rmdirSync(this.nm(a));return 0}catch(f){this.raise_nodejs_error(f,b)}};aD.prototype.readdir=function(a,b){try{return this.fs.readdirSync(this.nm(a))}catch(f){this.raise_nodejs_error(f,b)}};aD.prototype.is_dir=function(a){try{return this.fs.statSync(this.nm(a)).isDirectory()?1:0}catch(f){R(f.toString())}};aD.prototype.unlink=function(a,b){try{var
-c=this.fs.existsSync(this.nm(a))?1:0;this.fs.unlinkSync(this.nm(a));return c}catch(f){this.raise_nodejs_error(f,b)}};aD.prototype.open=function(a,b,c){var
+e=this.fs.readSync(this.fd,b,c,d,a);return e}catch(f){Q(f.toString())}};cC.prototype.close=function(){try{this.fs.closeSync(this.fd);return 0}catch(f){Q(f.toString())}};function
+aE(a){this.fs=require(jH);this.root=a}aE.prototype.nm=function(a){return this.root+a};aE.prototype.exists=function(a){try{return this.fs.existsSync(this.nm(a))?1:0}catch(f){return 0}};aE.prototype.isFile=function(a){try{return this.fs.statSync(this.nm(a)).isFile()?1:0}catch(f){Q(f.toString())}};aE.prototype.mkdir=function(a,b,c){try{this.fs.mkdirSync(this.nm(a),{mode:b});return 0}catch(f){this.raise_nodejs_error(f,c)}};aE.prototype.rmdir=function(a,b){try{this.fs.rmdirSync(this.nm(a));return 0}catch(f){this.raise_nodejs_error(f,b)}};aE.prototype.readdir=function(a,b){try{return this.fs.readdirSync(this.nm(a))}catch(f){this.raise_nodejs_error(f,b)}};aE.prototype.is_dir=function(a){try{return this.fs.statSync(this.nm(a)).isDirectory()?1:0}catch(f){Q(f.toString())}};aE.prototype.unlink=function(a,b){try{var
+c=this.fs.existsSync(this.nm(a))?1:0;this.fs.unlinkSync(this.nm(a));return c}catch(f){this.raise_nodejs_error(f,b)}};aE.prototype.open=function(a,b,c){var
 d=require("constants"),e=0;for(var
 h
 in
 b)switch(h){case"rdonly":e|=d.O_RDONLY;break;case"wronly":e|=d.O_WRONLY;break;case"append":e|=d.O_WRONLY|d.O_APPEND;break;case"create":e|=d.O_CREAT;break;case"truncate":e|=d.O_TRUNC;break;case"excl":e|=d.O_EXCL;break;case"binary":e|=d.O_BINARY;break;case"text":e|=d.O_TEXT;break;case"nonblock":e|=d.O_NONBLOCK;break}try{var
 f=this.fs.openSync(this.nm(a),e),g=this.fs.lstatSync(this.nm(a)).isCharacterDevice();b.isCharacterDevice=g;return new
-cs(f,b)}catch(f){this.raise_nodejs_error(f,c)}};aD.prototype.rename=function(a,b,c){try{this.fs.renameSync(this.nm(a),this.nm(b))}catch(f){this.raise_nodejs_error(f,c)}};aD.prototype.stat=function(a,b){try{var
-c=this.fs.statSync(this.nm(a));return this.stats_from_js(c)}catch(f){this.raise_nodejs_error(f,b)}};aD.prototype.lstat=function(a,b){try{var
-c=this.fs.lstatSync(this.nm(a));return this.stats_from_js(c)}catch(f){this.raise_nodejs_error(f,b)}};aD.prototype.symlink=function(a,b,c,d){try{this.fs.symlinkSync(this.nm(b),this.nm(c),a?"dir":"file");return 0}catch(f){this.raise_nodejs_error(f,d)}};aD.prototype.readlink=function(a,b){try{var
-c=this.fs.readlinkSync(this.nm(a),"utf8");return bL(c)}catch(f){this.raise_nodejs_error(f,b)}};aD.prototype.opendir=function(a,b){try{return this.fs.opendirSync(this.nm(a))}catch(f){this.raise_nodejs_error(f,b)}};aD.prototype.raise_nodejs_error=function(a,b){var
-c=dC(ho);if(b&&c){var
-d=c9(a.code,a.syscall,a.path,a.errno);c8(c,d)}else
-R(a.toString())};aD.prototype.stats_from_js=function(a){var
-b;if(a.isFile())b=0;else if(a.isDirectory())b=1;else if(a.isCharacterDevice())b=2;else if(a.isBlockDevice())b=3;else if(a.isSymbolicLink())b=4;else if(a.isFIFO())b=5;else if(a.isSocket())b=6;return[0,a.dev,a.ino,b,a.mode,a.nlink,a.uid,a.gid,a.rdev,a.size,a.atimeMs,a.mtimeMs,a.ctimeMs]};aD.prototype.constructor=aD;function
-rE(a){var
-b=kK(a);if(!b)return;return b[0]+b$}var
-h3=rE(fh)||a3("unable to compute caml_root"),fn=[];if(gq())fn.push({path:h3,device:new
-aD(h3)});else
-fn.push({path:h3,device:new
-aT(h3)});fn.push({path:or,device:new
-aT(or)});function
-rX(a){var
-g=acm(a),a=g.join(b$),f=rT(a),c;for(var
-e=0;e<fn.length;e++){var
-b=fn[e];if(f.search(b.path)==0&&(!c||c.path.length<b.path.length))c={path:b.path,device:b.device,rest:a.substring(b.path.length,a.length)}}if(!c&&gq()){var
-d=rE(a);if(d&&d.match(/^[a-zA-Z]:\/$/)){var
+cC(f,b)}catch(f){this.raise_nodejs_error(f,c)}};aE.prototype.rename=function(a,b,c){try{this.fs.renameSync(this.nm(a),this.nm(b))}catch(f){this.raise_nodejs_error(f,c)}};aE.prototype.stat=function(a,b){try{var
+c=this.fs.statSync(this.nm(a));return this.stats_from_js(c)}catch(f){this.raise_nodejs_error(f,b)}};aE.prototype.lstat=function(a,b){try{var
+c=this.fs.lstatSync(this.nm(a));return this.stats_from_js(c)}catch(f){this.raise_nodejs_error(f,b)}};aE.prototype.symlink=function(a,b,c,d){try{this.fs.symlinkSync(this.nm(b),this.nm(c),a?"dir":"file");return 0}catch(f){this.raise_nodejs_error(f,d)}};aE.prototype.readlink=function(a,b){try{var
+c=this.fs.readlinkSync(this.nm(a),"utf8");return bS(c)}catch(f){this.raise_nodejs_error(f,b)}};aE.prototype.opendir=function(a,b){try{return this.fs.opendirSync(this.nm(a))}catch(f){this.raise_nodejs_error(f,b)}};aE.prototype.raise_nodejs_error=function(a,b){var
+c=d0(hW);if(b&&c){var
+d=dl(a.code,a.syscall,a.path,a.errno);dk(c,d)}else
+Q(a.toString())};aE.prototype.stats_from_js=function(a){var
+b;if(a.isFile())b=0;else if(a.isDirectory())b=1;else if(a.isCharacterDevice())b=2;else if(a.isBlockDevice())b=3;else if(a.isSymbolicLink())b=4;else if(a.isFIFO())b=5;else if(a.isSocket())b=6;return[0,a.dev,a.ino,b,a.mode,a.nlink,a.uid,a.gid,a.rdev,a.size,a.atimeMs,a.mtimeMs,a.ctimeMs]};aE.prototype.constructor=aE;function
+s4(a){var
+b=lw(a);if(!b)return;return b[0]+aP}var
+iK=s4(fO)||aR("unable to compute caml_root"),fT=[];if(gU())fT.push({path:iK,device:new
+aE(iK)});else
+fT.push({path:iK,device:new
+aY(iK)});fT.push({path:pG,device:new
+aY(pG)});function
+cW(a){var
+g=aga(a),a=g.join(aP),f=tk(a),c;for(var
+e=0;e<fT.length;e++){var
+b=fT[e];if(f.search(b.path)==0&&(!c||c.path.length<b.path.length))c={path:b.path,device:b.device,rest:a.substring(b.path.length,a.length)}}if(!c&&gU()){var
+d=s4(a);if(d&&d.match(/^[a-zA-Z]:\/$/)){var
 b={path:d,device:new
-aD(d)};fn.push(b);c={path:b.path,device:b.device,rest:a.substring(b.path.length,a.length)}}}if(c)return c;R("no device found for "+f)}function
-abX(a,b){var
-c=rX(a);if(!c.device.register)a3("cannot register file");c.device.register(c.rest,b);return 0}function
-rV(a,b){var
-a=bD(a),b=bD(b);return abX(a,b)}function
-ab1(){var
-b=S.caml_fs_tmp;if(b)for(var
-a=0;a<b.length;a++)rV(b[a].name,b[a].content);S.jsoo_create_file=rV;S.caml_fs_tmp=[];return 0}function
-hV(){return[0]}function
-Y(a,b){return+(em(a,b,false)>=0)}function
-en(a,b){return+(em(a,b,false)>0)}function
-kw(a,b){var
-e=b.length,c,d;for(c=0;c+4<=e;c+=4){d=b.charCodeAt(c)|b.charCodeAt(c+1)<<8|b.charCodeAt(c+2)<<16|b.charCodeAt(c+3)<<24;a=bc(a,d)}d=0;switch(e&3){case
+aE(d)};fT.push(b);c={path:b.path,device:b.device,rest:a.substring(b.path.length,a.length)}}}if(c)return c;Q("no device found for "+f)}function
+afL(a,b){var
+c=cW(a);if(!c.device.register)aR("cannot register file");c.device.register(c.rest,b);return 0}function
+tm(a,b){var
+a=bu(a),b=bu(b);return afL(a,b)}function
+afP(){var
+b=T.caml_fs_tmp;if(b)for(var
+a=0;a<b.length;a++)tm(b[a].name,b[a].content);T.jsoo_create_file=tm;T.caml_fs_tmp=[];return 0}function
+iB(){return[0]}function
+Y(a,b){return+(eP(a,b,false)>=0)}function
+eQ(a,b){return+(eP(a,b,false)>0)}function
+lf(a,b){var
+e=b.length,c,d;for(c=0;c+4<=e;c+=4){d=b.charCodeAt(c)|b.charCodeAt(c+1)<<8|b.charCodeAt(c+2)<<16|b.charCodeAt(c+3)<<24;a=bg(a,d)}d=0;switch(e&3){case
 3:d=b.charCodeAt(c+2)<<16;case
 2:d|=b.charCodeAt(c+1)<<8;case
-1:d|=b.charCodeAt(c);a=bc(a,d)}a^=e;return a}function
-ab7(a,b){return kw(a,cF(b))}function
-ab4(a,b){var
-e=b.length,c,d;for(c=0;c+4<=e;c+=4){d=b[c]|b[c+1]<<8|b[c+2]<<16|b[c+3]<<24;a=bc(a,d)}d=0;switch(e&3){case
+1:d|=b.charCodeAt(c);a=bg(a,d)}a^=e;return a}function
+afV(a,b){return lf(a,cD(b))}function
+afS(a,b){var
+e=b.length,c,d;for(c=0;c+4<=e;c+=4){d=b[c]|b[c+1]<<8|b[c+2]<<16|b[c+3]<<24;a=bg(a,d)}d=0;switch(e&3){case
 3:d=b[c+2]<<16;case
 2:d|=b[c+1]<<8;case
-1:d|=b[c];a=bc(a,d)}a^=e;return a}function
-acp(a){switch(a.t&6){default:gj(a);case
+1:d|=b[c];a=bg(a,d)}a^=e;return a}function
+agd(a){switch(a.t&6){default:gO(a);case
 0:return a.c;case
 4:return a.c}}function
-ab3(a,b){var
-c=acp(b);return typeof
-c==="string"?kw(a,c):ab4(a,c)}function
-ab5(a){a^=a>>>16;a=h1(a,0x85ebca6b|0);a^=a>>>13;a=h1(a,0xc2b2ae35|0);a^=a>>>16;return a}function
-ab2(a,b,c,d){var
-j,k,l,h,g,f,e,i,m;h=b;if(h<0||h>d8)h=d8;g=a;f=c;j=[d];k=0;l=1;while(k<l&&g>0){e=j[k++];if(e&&e.caml_custom){if(gk[e.caml_custom]&&gk[e.caml_custom].hash){var
-n=gk[e.caml_custom].hash(e);f=bc(f,n);g--}}else if(e
+afR(a,b){var
+c=agd(b);return typeof
+c==="string"?lf(a,c):afS(a,c)}function
+afT(a){a^=a>>>16;a=iI(a,0x85ebca6b|0);a^=a>>>13;a=iI(a,0xc2b2ae35|0);a^=a>>>16;return a}function
+afQ(a,b,c,d){var
+j,k,l,h,g,f,e,i,m;h=b;if(h<0||h>ex)h=ex;g=a;f=c;j=[d];k=0;l=1;while(k<l&&g>0){e=j[k++];if(e&&e.caml_custom){if(gP[e.caml_custom]&&gP[e.caml_custom].hash){var
+n=gP[e.caml_custom].hash(e);f=bg(f,n);g--}}else if(e
 instanceof
 Array&&e[0]===(e[0]|0))switch(e[0]){case
-248:f=bc(f,e[2]);g--;break;case
-250:j[--k]=e[1];break;default:if(rH(e[0]))break;var
-o=e.length-1<<10|e[0];f=bc(f,o);for(i=1,m=e.length;i<m;i++){if(l>=h)break;j[l++]=e[i]}break}else if(hY(e)){f=ab3(f,e);g--}else if(hZ(e)){f=ab7(f,e);g--}else if(typeof
-e==="string"){f=kw(f,e);g--}else if(e===(e|0)){f=bc(f,e+e+1);g--}else if(typeof
-e==="number"){f=kv(f,e);g--}}f=ab5(f);return f&0x3FFFFFFF}function
-ab8(a,b,c){if(!isFinite(a)){if(isNaN(a))return bL(iU);return bL(a>0?ps:"-infinity")}var
+248:f=bg(f,e[2]);g--;break;case
+250:j[--k]=e[1];break;default:if(s7(e[0]))break;var
+o=e.length-1<<10|e[0];f=bg(f,o);for(i=1,m=e.length;i<m;i++){if(l>=h)break;j[l++]=e[i]}break}else if(iE(e)){f=afR(f,e);g--}else if(iF(e)){f=afV(f,e);g--}else if(typeof
+e==="string"){f=lf(f,e);g--}else if(e===(e|0)){f=bg(f,e+e+1);g--}else if(typeof
+e==="number"){f=le(f,e);g--}}f=afT(f);return f&0x3FFFFFFF}function
+afW(a,b,c){if(!isFinite(a)){if(isNaN(a))return bS(jE);return bS(a>0?qL:"-infinity")}var
 j=a==0&&1/a==-Infinity?1:a>=0?0:1;if(j)a=-a;var
 e=0;if(a==0);else if(a<1)while(a<1&&e>-1022){a*=2;e--}else
 while(a>=2){a/=2;e++}var
-k=e<0?n:fa,f=n;if(j)f=c0;else
+k=e<0?o:fI,f=o;if(j)f=de;else
 switch(c){case
-43:f=fa;break;case
-32:f=bA;break;default:break}if(b>=0&&b<13){var
+43:f=fI;break;case
+32:f=bE;break;default:break}if(b>=0&&b<13){var
 h=Math.pow(2,b*4);a=Math.round(a*h)/h}var
 d=a.toString(16);if(b>=0){var
-i=d.indexOf(L);if(i<0)d+=L+fl(b,aS);else{var
-g=i+1+b;if(d.length<g)d+=fl(g-d.length,aS);else
-d=d.substr(0,g)}}return bL(f+jf+d+"p"+k+e.toString(10))}function
-cc(a,b){return a.add(b)}function
-ab_(a,b){return a.and(b)}function
-c6(a,b){return a.div(b)}function
-acc(a){return+a.isZero()}function
-a4(a){return new
-K(a&b7,a>>24&b7,a>>31&cb)}function
-bK(a){return a.toInt()}function
-acb(a){return+a.isNeg()}function
-fi(a){return a.neg()}function
-bW(a,b){var
-c=kE(a);if(c.signedconv&&acb(b)){c.sign=-1;b=fi(b)}var
-d=n,h=a4(c.base),g="0123456789abcdef";do{var
-f=b.udivmod(h);b=f.quotient;d=g.charAt(bK(f.modulus))+d}while(!acc(b));if(c.prec>=0){c.filler=bA;var
-e=c.prec-d.length;if(e>0)d=fl(e,aS)+d}return ks(c,d)}function
-gl(a,b){return a.mod(b)}function
-c7(a,b){return a.mul(b)}function
-ace(a){if(a<0)a=Math.ceil(a);return new
-K(a&b7,Math.floor(a*gm)&b7,Math.floor(a*gm*gm)&cb)}function
-kC(a,b){return a.ucompare(b)<0}function
-rO(a){var
-b=0,e=x(a),c=10,d=1;if(e>0)switch(aU(a,b)){case
+i=d.indexOf(N);if(i<0)d+=N+fR(b,aX);else{var
+g=i+1+b;if(d.length<g)d+=fR(g-d.length,aX);else
+d=d.substr(0,g)}}return bS(f+j0+d+"p"+k+e.toString(10))}function
+bP(a,b){return a.add(b)}function
+afY(a,b){return a.and(b)}function
+bQ(a,b){return a.div(b)}function
+af2(a){return+a.isZero()}function
+aZ(a){return new
+L(a&cf,a>>24&cf,a>>31&cl)}function
+bR(a){return a.toInt()}function
+af1(a){return+a.isNeg()}function
+fP(a){return a.neg()}function
+b5(a,b){var
+c=ln(a);if(c.signedconv&&af1(b)){c.sign=-1;b=fP(b)}var
+d=o,h=aZ(c.base),g="0123456789abcdef";do{var
+f=b.udivmod(h);b=f.quotient;d=g.charAt(bR(f.modulus))+d}while(!af2(b));if(c.prec>=0){c.filler=bE;var
+e=c.prec-d.length;if(e>0)d=fR(e,aX)+d}return lb(c,d)}function
+dY(a,b){return a.mod(b)}function
+cU(a,b){return a.mul(b)}function
+af4(a){if(a<0)a=Math.ceil(a);return new
+L(a&cf,Math.floor(a*gQ)&cf,Math.floor(a*gQ*gQ)&cl)}function
+ll(a,b){return a.ucompare(b)<0}function
+td(a){var
+b=0,e=w(a),c=10,d=1;if(e>0)switch(a0(a,b)){case
 45:b++;d=-1;break;case
-43:b++;d=1;break}if(b+1<e&&aU(a,b)==48)switch(aU(a,b+1)){case
+43:b++;d=1;break}if(b+1<e&&a0(a,b)==48)switch(a0(a,b+1)){case
 120:case
 88:c=16;b+=2;break;case
 111:case
@@ -692,47 +692,47 @@ b=0,e=x(a),c=10,d=1;if(e>0)switch(aU(a,b)){case
 66:c=2;b+=2;break;case
 117:case
 85:b+=2;break}return[b,d,c]}function
-h2(a){if(a>=48&&a<=57)return a-48;if(a>=65&&a<=90)return a-55;if(a>=97&&a<=fZ)return a-87;return-1}function
-rF(a){var
-g=rO(a),f=g[0],i=g[1],d=g[2],h=a4(d),j=new
-K(b7,0xfffffff,cb).udivmod(h).quotient,e=aU(a,f),b=h2(e);if(b<0||b>=d)a3(cZ);var
-c=a4(b);for(;;){f++;e=aU(a,f);if(e==95)continue;b=h2(e);if(b<0||b>=d)break;if(kC(j,c))a3(cZ);b=a4(b);c=cc(c7(h,c),b);if(kC(c,b))a3(cZ)}if(f!=x(a))a3(cZ);if(d==10&&kC(new
-K(0,0,cq),c))a3(cZ);if(i<0)c=fi(c);return c}function
-acf(a,b){return a.shift_left(b)}function
-acg(a,b){return a.shift_right_unsigned(b)}function
-cE(a,b){return a.sub(b)}function
-ach(a){return a.toFloat()}function
-rG(a){var
-h=rO(a),d=h[0],i=h[1],e=h[2],g=x(a),j=-1>>>0,f=d<g?aU(a,d):0,c=h2(f);if(c<0||c>=e)a3(cZ);var
-b=c;for(d++;d<g;d++){f=aU(a,d);if(f==95)continue;c=h2(f);if(c<0||c>=e)break;b=e*b+c;if(b>j)a3(cZ)}if(d!=g)a3(cZ);b=i*b;if(e==10&&(b|0)!=b)a3(cZ);return b|0}function
-acl(a){return a.slice(1)}var
-hS=aO;function
-h0(a){return function(){var
+iJ(a){if(a>=48&&a<=57)return a-48;if(a>=65&&a<=90)return a-55;if(a>=97&&a<=gt)return a-87;return-1}function
+s5(a){var
+g=td(a),f=g[0],i=g[1],d=g[2],h=aZ(d),j=new
+L(cf,0xfffffff,cl).udivmod(h).quotient,e=a0(a,f),b=iJ(e);if(b<0||b>=d)aR(dd);var
+c=aZ(b);for(;;){f++;e=a0(a,f);if(e==95)continue;b=iJ(e);if(b<0||b>=d)break;if(ll(j,c))aR(dd);b=aZ(b);c=bP(cU(h,c),b);if(ll(c,b))aR(dd)}if(f!=w(a))aR(dd);if(d==10&&ll(new
+L(0,0,cA),c))aR(dd);if(i<0)c=fP(c);return c}function
+af5(a,b){return a.shift_left(b)}function
+af6(a,b){return a.shift_right_unsigned(b)}function
+cV(a,b){return a.sub(b)}function
+af7(a){return a.toFloat()}function
+s6(a){var
+h=td(a),d=h[0],i=h[1],e=h[2],g=w(a),j=-1>>>0,f=d<g?a0(a,d):0,c=iJ(f);if(c<0||c>=e)aR(dd);var
+b=c;for(d++;d<g;d++){f=a0(a,d);if(f==95)continue;c=iJ(f);if(c<0||c>=e)break;b=e*b+c;if(b>j)aR(dd)}if(d!=g)aR(dd);b=i*b;if(e==10&&(b|0)!=b)aR(dd);return b|0}function
+af$(a){return a.slice(1)}var
+iy=aQ;function
+iG(a){return function(){var
 d=arguments.length;if(d>0){var
 c=new
 Array(d);for(var
 b=0;b<d;b++)c[b]=arguments[b]}else
 c=[undefined];var
-e=hS(a,c);return e
+e=iy(a,c);return e
 instanceof
-Function?h0(e):e}}function
-eo(a,b){return+(em(a,b,false)<=0)}function
-bn(a,b){return+(em(a,b,false)<0)}function
-fk(a){var
+Function?iG(e):e}}function
+eR(a,b){return+(eP(a,b,false)<=0)}function
+bh(a,b){return+(eP(a,b,false)<0)}function
+eS(a){var
 c=0;for(var
 b=a.length-1;b>=0;b--){var
 d=a[b];c=[0,d,c]}return c}function
-dB(a,b){if(a<0)gi();var
+dZ(a,b){if(a<0)gN();var
 a=a+1|0,c=new
 Array(a);c[0]=0;for(var
 d=1;d<a;d++)c[d]=b;return c}function
-abN(){var
+afB(){var
 a=new
 ArrayBuffer(64),b=new
 Uint32Array(a),c=new
 Uint8Array(a);return{len:0,w:new
 Uint32Array([0x67452301,0xEFCDAB89,0x98BADCFE,0x10325476]),b32:b,b8:c}}var
-hR=function(){function
+ix=function(){function
 k(a,b){return a+b|0}function
 l(a,b,c,d,e,f){b=k(k(b,a),k(d,f));return k(b<<e|b>>>32-e,c)}function
 g(a,b,c,d,e,f,g){return l(b&c|~b&d,a,b,e,f,g)}function
@@ -740,57 +740,63 @@ h(a,b,c,d,e,f,g){return l(b&d|c&~d,a,b,e,f,g)}function
 i(a,b,c,d,e,f,g){return l(b^c^d,a,b,e,f,g)}function
 j(a,b,c,d,e,f,g){return l(c^(b|~d),a,b,e,f,g)}return function(a,b){var
 c=a[0],d=a[1],e=a[2],f=a[3];c=g(c,d,e,f,b[0],7,0xD76AA478);f=g(f,c,d,e,b[1],12,0xE8C7B756);e=g(e,f,c,d,b[2],17,0x242070DB);d=g(d,e,f,c,b[3],22,0xC1BDCEEE);c=g(c,d,e,f,b[4],7,0xF57C0FAF);f=g(f,c,d,e,b[5],12,0x4787C62A);e=g(e,f,c,d,b[6],17,0xA8304613);d=g(d,e,f,c,b[7],22,0xFD469501);c=g(c,d,e,f,b[8],7,0x698098D8);f=g(f,c,d,e,b[9],12,0x8B44F7AF);e=g(e,f,c,d,b[10],17,0xFFFF5BB1);d=g(d,e,f,c,b[11],22,0x895CD7BE);c=g(c,d,e,f,b[12],7,0x6B901122);f=g(f,c,d,e,b[13],12,0xFD987193);e=g(e,f,c,d,b[14],17,0xA679438E);d=g(d,e,f,c,b[15],22,0x49B40821);c=h(c,d,e,f,b[1],5,0xF61E2562);f=h(f,c,d,e,b[6],9,0xC040B340);e=h(e,f,c,d,b[11],14,0x265E5A51);d=h(d,e,f,c,b[0],20,0xE9B6C7AA);c=h(c,d,e,f,b[5],5,0xD62F105D);f=h(f,c,d,e,b[10],9,0x02441453);e=h(e,f,c,d,b[15],14,0xD8A1E681);d=h(d,e,f,c,b[4],20,0xE7D3FBC8);c=h(c,d,e,f,b[9],5,0x21E1CDE6);f=h(f,c,d,e,b[14],9,0xC33707D6);e=h(e,f,c,d,b[3],14,0xF4D50D87);d=h(d,e,f,c,b[8],20,0x455A14ED);c=h(c,d,e,f,b[13],5,0xA9E3E905);f=h(f,c,d,e,b[2],9,0xFCEFA3F8);e=h(e,f,c,d,b[7],14,0x676F02D9);d=h(d,e,f,c,b[12],20,0x8D2A4C8A);c=i(c,d,e,f,b[5],4,0xFFFA3942);f=i(f,c,d,e,b[8],11,0x8771F681);e=i(e,f,c,d,b[11],16,0x6D9D6122);d=i(d,e,f,c,b[14],23,0xFDE5380C);c=i(c,d,e,f,b[1],4,0xA4BEEA44);f=i(f,c,d,e,b[4],11,0x4BDECFA9);e=i(e,f,c,d,b[7],16,0xF6BB4B60);d=i(d,e,f,c,b[10],23,0xBEBFBC70);c=i(c,d,e,f,b[13],4,0x289B7EC6);f=i(f,c,d,e,b[0],11,0xEAA127FA);e=i(e,f,c,d,b[3],16,0xD4EF3085);d=i(d,e,f,c,b[6],23,0x04881D05);c=i(c,d,e,f,b[9],4,0xD9D4D039);f=i(f,c,d,e,b[12],11,0xE6DB99E5);e=i(e,f,c,d,b[15],16,0x1FA27CF8);d=i(d,e,f,c,b[2],23,0xC4AC5665);c=j(c,d,e,f,b[0],6,0xF4292244);f=j(f,c,d,e,b[7],10,0x432AFF97);e=j(e,f,c,d,b[14],15,0xAB9423A7);d=j(d,e,f,c,b[5],21,0xFC93A039);c=j(c,d,e,f,b[12],6,0x655B59C3);f=j(f,c,d,e,b[3],10,0x8F0CCC92);e=j(e,f,c,d,b[10],15,0xFFEFF47D);d=j(d,e,f,c,b[1],21,0x85845DD1);c=j(c,d,e,f,b[8],6,0x6FA87E4F);f=j(f,c,d,e,b[15],10,0xFE2CE6E0);e=j(e,f,c,d,b[6],15,0xA3014314);d=j(d,e,f,c,b[13],21,0x4E0811A1);c=j(c,d,e,f,b[4],6,0xF7537E82);f=j(f,c,d,e,b[11],10,0xBD3AF235);e=j(e,f,c,d,b[2],15,0x2AD7D2BB);d=j(d,e,f,c,b[9],21,0xEB86D391);a[0]=k(c,a[0]);a[1]=k(d,a[1]);a[2]=k(e,a[2]);a[3]=k(f,a[3])}}();function
-abO(a,b,c){var
-e=a.len&dk,d=0;a.len+=c;if(e){var
-f=64-e;if(c<f){a.b8.set(b.subarray(0,c),e);return}a.b8.set(b.subarray(0,f),e);hR(a.w,a.b32);c-=f;d+=f}while(c>=64){a.b8.set(b.subarray(d,d+64),0);hR(a.w,a.b32);c-=64;d+=64}if(c)a.b8.set(b.subarray(d,d+c),0)}function
-abM(a){var
-c=a.len&dk;a.b8[c]=b8;c++;if(c>56){for(var
-b=c;b<64;b++)a.b8[b]=0;hR(a.w,a.b32);for(var
+afC(a,b,c){var
+e=a.len&dB,d=0;a.len+=c;if(e){var
+f=64-e;if(c<f){a.b8.set(b.subarray(0,c),e);return}a.b8.set(b.subarray(0,f),e);ix(a.w,a.b32);c-=f;d+=f}while(c>=64){a.b8.set(b.subarray(d,d+64),0);ix(a.w,a.b32);c-=64;d+=64}if(c)a.b8.set(b.subarray(d,d+c),0)}function
+afA(a){var
+c=a.len&dB;a.b8[c]=cg;c++;if(c>56){for(var
+b=c;b<64;b++)a.b8[b]=0;ix(a.w,a.b32);for(var
 b=0;b<56;b++)a.b8[b]=0}else
 for(var
-b=c;b<56;b++)a.b8[b]=0;a.b32[14]=a.len<<3;a.b32[15]=a.len>>29&0x1FFFFFFF;hR(a.w,a.b32);var
+b=c;b<56;b++)a.b8[b]=0;a.b32[14]=a.len<<3;a.b32[15]=a.len>>29&0x1FFFFFFF;ix(a.w,a.b32);var
 e=new
 Uint8Array(16);for(var
 d=0;d<4;d++)for(var
 b=0;b<4;b++)e[d*4+b]=a.w[d]>>8*b&0xFF;return e}function
-acG(a){return bD(go(a,0,a.length))}function
-acn(a,b,c){var
-d=abN(),e=h5(a);abO(d,e.subarray(b,b+c),c);return acG(abM(d))}function
-aco(a,b,c){return acn(bm(a),b,c)}var
-fm=new
-Array(3);function
-acH(a){var
-b=fm[a];if(b)b.close();delete
-fm[a];return 0}var
-cd=new
+agw(a){return bu(gS(a,0,a.length))}function
+agb(a,b,c){var
+d=afB(),e=iN(a);afC(d,e.subarray(b,b+c),c);return agw(afA(d))}function
+agc(a,b,c){return agb(bt(a),b,c)}var
+bI=new
 Array();function
-cG(a){var
-b=cd[a];if(!b.opened)R("Cannot flush a closed channel");if(!b.buffer||b.buffer_curr==0)return 0;if(b.output)b.output(go(b.buffer,0,b.buffer_curr));else
+s8(a){var
+b=bI[a];return b.file.length()}var
+fS=new
+Array(3);function
+agx(a){var
+b=fS[a];if(b)b.close();delete
+fS[a];return 0}function
+cF(a){var
+b=bI[a];if(!b.opened)Q("Cannot flush a closed channel");if(!b.buffer||b.buffer_curr==0)return 0;if(b.output)b.output(gS(b.buffer,0,b.buffer_curr));else
 b.file.write(b.offset,b.buffer,0,b.buffer_curr);b.offset+=b.buffer_curr;b.buffer_curr=0;return 0}function
-rI(a){var
-b=cd[a];b.opened=false;acH(b.fd);return 0}function
-acq(){return 0}function
-acC(a){if(a.refill!=null){var
-e=a.refill(),b=acN(e);if(b.length==0)a.refill=null;else{if(a.buffer.length<a.buffer_max+b.length){var
+iH(a){var
+b=bI[a];b.opened=false;agx(b.fd);return 0}function
+age(){return 0}function
+te(a){if(a.refill!=null){var
+e=a.refill(),b=agE(e);if(b.length==0)a.refill=null;else{if(a.buffer.length<a.buffer_max+b.length){var
 c=new
 Uint8Array(a.buffer_max+b.length);c.set(a.buffer);a.buffer=c}a.buffer.set(b,a.buffer_max);a.offset+=b.length;a.buffer_max+=b.length}}else{var
 d=a.file.read(a.offset,a.buffer,a.buffer_max,a.buffer.length-a.buffer_max);a.offset+=d;a.buffer_max+=d}}function
-acs(a,b,c,d){var
-e=cd[a],g=d,f=e.buffer_max-e.buffer_curr;if(d<=f){b.set(e.buffer.subarray(e.buffer_curr,e.buffer_curr+d),c);e.buffer_curr+=d}else if(f>0){b.set(e.buffer.subarray(e.buffer_curr,e.buffer_curr+f),c);e.buffer_curr+=f;g=f}else{e.buffer_curr=0;e.buffer_max=0;acC(e);var
+agf(a,b,c,d){var
+e=bI[a],g=d,f=e.buffer_max-e.buffer_curr;if(d<=f){b.set(e.buffer.subarray(e.buffer_curr,e.buffer_curr+d),c);e.buffer_curr+=d}else if(f>0){b.set(e.buffer.subarray(e.buffer_curr,e.buffer_curr+f),c);e.buffer_curr+=f;g=f}else{e.buffer_curr=0;e.buffer_max=0;te(e);var
 f=e.buffer_max-e.buffer_curr;if(g>f)g=f;b.set(e.buffer.subarray(e.buffer_curr,e.buffer_curr+g),c);e.buffer_curr+=g}return g|0}function
-acr(a,b,c,d){var
-e=h5(b);return acs(a,e,c,d)}function
-acL(a,b){if(b.name)try{var
-d=require(iX),c=d.openSync(b.name,"rs");return new
-cs(c,b)}catch(f){}return new
-cs(a,b)}function
-gh(a,b){bl.call(this,an(0));this.log=function(a){return 0};if(a==1&&typeof
+s9(a,b,c,d){var
+e=iN(b);return agf(a,e,c,d)}function
+agq(){lo(a8.End_of_file)}function
+agg(a){var
+b=bI[a];if(b.buffer_curr>=b.buffer_max){b.buffer_curr=0;b.buffer_max=0;te(b)}if(b.buffer_curr>=b.buffer_max)agq();var
+c=b.buffer[b.buffer_curr];b.buffer_curr++;return c}function
+agB(a,b){if(b.name)try{var
+d=require(jH),c=d.openSync(b.name,"rs");return new
+cC(c,b)}catch(f){}return new
+cC(a,b)}function
+gM(a,b){bs.call(this,ak(0));this.log=function(a){return 0};if(a==1&&typeof
 console.log=="function")this.log=console.log;else if(a==2&&typeof
 console.error=="function")this.log=console.error;else if(typeof
-console.log=="function")this.log=console.log;this.flags=b}gh.prototype.length=function(){return 0};gh.prototype.write=function(a,b,c,d){if(this.log){if(d>0&&c>=0&&c+d<=b.length&&b[c+d-1]==10)d--;var
-e=an(d);c4(kq(b),c,e,0,d);this.log(e.toUtf16());return 0}R(this.fd+qi)};gh.prototype.read=function(a,b,c,d){R(this.fd+": file descriptor is write only")};gh.prototype.close=function(){this.log=undefined};function
-h4(a,b){if(b==undefined)b=fm.length;fm[b]=a;return b|0}function
-rS(a,b,c){var
+console.log=="function")this.log=console.log;this.flags=b}gM.prototype.length=function(){return 0};gM.prototype.write=function(a,b,c,d){if(this.log){if(d>0&&c>=0&&c+d<=b.length&&b[c+d-1]==10)d--;var
+e=ak(d);di(k$(b),c,e,0,d);this.log(e.toUtf16());return 0}Q(this.fd+rE)};gM.prototype.read=function(a,b,c,d){Q(this.fd+": file descriptor is write only")};gM.prototype.close=function(){this.log=undefined};function
+iL(a,b){if(b==undefined)b=fS.length;fS[b]=a;return b|0}function
+ti(a,b,c){var
 d={};while(b){switch(b[1]){case
 0:d.rdonly=1;break;case
 1:d.wronly=1;break;case
@@ -800,369 +806,395 @@ d={};while(b){switch(b[1]){case
 5:d.excl=1;break;case
 6:d.binary=1;break;case
 7:d.text=1;break;case
-8:d.nonblock=1;break}b=b[2]}if(d.rdonly&&d.wronly)R(cF(a)+jq);if(d.text&&d.binary)R(cF(a)+j2);var
-e=rX(a),f=e.device.open(e.rest,d);return h4(f,undefined)}(function(){function
-a(a,b){return gq()?acL(a,b):new
-gh(a,b)}h4(a(0,{rdonly:1,altname:"/dev/stdin",isCharacterDevice:true}),0);h4(a(1,{buffered:2,wronly:1,isCharacterDevice:true}),1);h4(a(2,{buffered:2,wronly:1,isCharacterDevice:true}),2)}());function
-rJ(a){var
-b=fm[a];if(b.flags.wronly)R(qO+a+" is writeonly");var
+8:d.nonblock=1;break}b=b[2]}if(d.rdonly&&d.wronly)Q(cD(a)+ka);if(d.text&&d.binary)Q(cD(a)+kK);var
+e=cW(a),f=e.device.open(e.rest,d);return iL(f,undefined)}(function(){function
+a(a,b){return gU()?agB(a,b):new
+gM(a,b)}iL(a(0,{rdonly:1,altname:"/dev/stdin",isCharacterDevice:true}),0);iL(a(1,{buffered:2,wronly:1,isCharacterDevice:true}),1);iL(a(2,{buffered:2,wronly:1,isCharacterDevice:true}),2)}());function
+s_(a){var
+b=fS[a];if(b.flags.wronly)Q(sa+a+" is writeonly");var
 d=null,c={file:b,offset:b.flags.append?b.length():0,fd:a,opened:true,out:false,buffer_curr:0,buffer_max:0,buffer:new
-Uint8Array(e2),refill:d};cd[c.fd]=c;return c.fd}function
-kD(a){var
-b=fm[a];if(b.flags.rdonly)R(qO+a+" is readonly");var
+Uint8Array(et),refill:d};bI[c.fd]=c;return c.fd}function
+lm(a){var
+b=fS[a];if(b.flags.rdonly)Q(sa+a+" is readonly");var
 d=b.flags.buffered!==undefined?b.flags.buffered:1,c={file:b,offset:b.flags.append?b.length():0,fd:a,opened:true,out:true,buffer_curr:0,buffer:new
-Uint8Array(e2),buffered:d};cd[c.fd]=c;return c.fd}function
-act(){var
+Uint8Array(et),buffered:d};bI[c.fd]=c;return c.fd}function
+agh(){var
 b=0;for(var
-a=0;a<cd.length;a++)if(cd[a]&&cd[a].opened&&cd[a].out)b=[0,cd[a].fd,b];return b}function
-acv(a,b,c,d){var
-e=cd[a];if(!e.opened)R("Cannot output to a closed channel");b=b.subarray(c,c+d);if(e.buffer_curr+b.length>e.buffer.length){var
+a=0;a<bI.length;a++)if(bI[a]&&bI[a].opened&&bI[a].out)b=[0,bI[a].fd,b];return b}function
+agj(a,b,c,d){var
+e=bI[a];if(!e.opened)Q("Cannot output to a closed channel");b=b.subarray(c,c+d);if(e.buffer_curr+b.length>e.buffer.length){var
 g=new
 Uint8Array(e.buffer_curr+b.length);g.set(e.buffer);e.buffer=g}switch(e.buffered){case
-0:e.buffer.set(b,e.buffer_curr);e.buffer_curr+=b.length;cG(a);break;case
-1:e.buffer.set(b,e.buffer_curr);e.buffer_curr+=b.length;if(e.buffer_curr>=e.buffer.length)cG(a);break;case
+0:e.buffer.set(b,e.buffer_curr);e.buffer_curr+=b.length;cF(a);break;case
+1:e.buffer.set(b,e.buffer_curr);e.buffer_curr+=b.length;if(e.buffer_curr>=e.buffer.length)cF(a);break;case
 2:var
-f=b.lastIndexOf(10);if(f<0){e.buffer.set(b,e.buffer_curr);e.buffer_curr+=b.length;if(e.buffer_curr>=e.buffer.length)cG(a)}else{e.buffer.set(b.subarray(0,f+1),e.buffer_curr);e.buffer_curr+=f+1;cG(a);e.buffer.set(b.subarray(f+1),e.buffer_curr);e.buffer_curr+=b.length-f-1}break}return 0}function
-acu(a,b,c,d){var
-b=h5(b);return acv(a,b,c,d)}function
-rK(a,b,c,d){return acu(a,bm(b),c,d)}function
-rL(a,b){var
-c=bD(String.fromCharCode(b));rK(a,c,0,1);return 0}function
-rM(a,b){var
-c=cd[a];c.name=b;return 0}function
-acw(a,b){if(b==0)kG();return a%b}function
-M(a,b){return+(em(a,b,false)!=0)}function
-acy(a,b){a[0]=eY;a[1]=b;return 0}function
-ep(a){if(a
+f=b.lastIndexOf(10);if(f<0){e.buffer.set(b,e.buffer_curr);e.buffer_curr+=b.length;if(e.buffer_curr>=e.buffer.length)cF(a)}else{e.buffer.set(b.subarray(0,f+1),e.buffer_curr);e.buffer_curr+=f+1;cF(a);e.buffer.set(b.subarray(f+1),e.buffer_curr);e.buffer_curr+=b.length-f-1}break}return 0}function
+agi(a,b,c,d){var
+b=iN(b);return agj(a,b,c,d)}function
+s$(a,b,c,d){return agi(a,bt(b),c,d)}function
+ta(a,b){var
+c=bu(String.fromCharCode(b));s$(a,c,0,1);return 0}function
+agp(a){var
+b=bI[a];return b.offset-(b.buffer_max-b.buffer_curr)|0}function
+agk(a){return agp(a)}function
+tb(a,b){var
+c=bI[a];c.name=b;return 0}function
+agl(a,b){if(b==0)lr();return a%b}function
+M(a,b){return+(eP(a,b,false)!=0)}function
+agn(a,b){a[0]=fv;a[1]=b;return 0}function
+eT(a){if(a
 instanceof
-Array&&a[0]==a[0]>>>0)return a[0];else if(hY(a))return hx;else if(hZ(a))return hx;else if(a
+Array&&a[0]==a[0]>>>0)return a[0];else if(iE(a))return h7;else if(iF(a))return h7;else if(a
 instanceof
 Function||typeof
-a=="function")return 247;else if(a&&a.caml_custom)return eV;else
-return gd}function
-abS(a){var
-b;while(a)if(ct(a[1][1])=="SYJS"){b=a[1][2];break}else
+a=="function")return 247;else if(a&&a.caml_custom)return fs;else
+return dU}function
+afG(a){var
+b;while(a)if(cE(a[1][1])=="SYJS"){b=a[1][2];break}else
 a=a[2];var
 d={};if(b)for(var
-c=1;c<b.length;c++)d[ct(b[c][1])]=b[c][2];return d}function
-ce(a,b,c){if(c){var
-d=c;if(S.toplevelReloc)a=hS(S.toplevelReloc,[d]);else if(bb.toc){if(!bb.symbols)bb.symbols=abS(bb.toc);var
-e=bb.symbols[d];if(e>=0)a=e;else
-a3("caml_register_global: cannot locate "+d)}}bb[a+1]=b;if(c)bb[c]=b}function
-kI(a,b){rN[cF(a)]=b;return 0}function
-rR(a,b){return 0}function
-acD(a){if(a>=0){var
-b=Math.floor(a);return a-b>=pO?b+1:b}else{var
-b=Math.ceil(a);return b-a>=pO?b-1:b}}function
+c=1;c<b.length;c++)d[cE(b[c][1])]=b[c][2];return d}function
+cm(a,b,c){if(c){var
+d=c;if(T.toplevelReloc)a=iy(T.toplevelReloc,[d]);else if(a8.toc){if(!a8.symbols)a8.symbols=afG(a8.toc);var
+e=a8.symbols[d];if(e>=0)a=e;else
+aR("caml_register_global: cannot locate "+d)}}a8[a+1]=b;if(c)a8[c]=b}function
+lt(a,b){tc[cD(a)]=b;return 0}function
+tf(a,b){return 0}function
+agt(a){if(a>=0){var
+b=Math.floor(a);return a-b>=q8?b+1:b}else{var
+b=Math.ceil(a);return b-a>=q8?b-1:b}}function
 q(a,b){if(a===b)return 1;return 0}function
-acF(){aE(jz)}function
-e(a,b){if(b>>>0>=x(a))acF();return aU(a,b)}function
+agv(){aF(ki)}function
+e(a,b){if(b>>>0>=w(a))agv();return a0(a,b)}function
 k(a,b){return 1-q(a,b)}function
-aF(a){a.t&6&&gj(a);return bD(a.c)}function
-acI(){return 0x7FFFFFFF/4|0}var
-acS=S.process&&S.process.platform&&S.process.platform==oL?qD:"Unix";function
-acJ(){return[0,bD(acS),32,0]}function
-acK(){return bD(fh)}function
-acA(){rP(bb.Not_found)}function
-gp(a){var
-b=rW(ct(a));if(b===undefined)acA();return bL(b)}function
-acM(){if(S.crypto)if(S.crypto.getRandomValues){var
-a=S.crypto.getRandomValues(new
-Int32Array(4));return[0,a[0],a[1],a[2],a[3]]}else if(S.crypto.randomBytes){var
+aA(a){a.t&6&&gO(a);return bu(a.c)}function
+agy(){return 0x7FFFFFFF/4|0}function
+cG(a){var
+b=cW(a);return b.device.exists(b.rest)}var
+agJ=T.process&&T.process.platform&&T.process.platform==p1?r0:"Unix";function
+agz(){return[0,bu(agJ),32,0]}function
+tg(){return bu(fO)}function
+agr(){lo(a8.Not_found)}function
+gT(a){var
+b=tn(cE(a));if(b===undefined)agr();return bS(b)}function
+th(a){var
+b=cW(a),c=b.device.is_dir(b.rest);return c?1:0}function
+agA(a,b){var
+c=cW(a);c.device.mkdir(c.rest,b);return 0}function
+agC(){if(T.crypto)if(T.crypto.getRandomValues){var
+a=T.crypto.getRandomValues(new
+Int32Array(4));return[0,a[0],a[1],a[2],a[3]]}else if(T.crypto.randomBytes){var
 a=new
-Int32Array(S.crypto.randomBytes(16).buffer);return[0,a[0],a[1],a[2],a[3]]}var
+Int32Array(T.crypto.randomBytes(16).buffer);return[0,a[0],a[1],a[2],a[3]]}var
 b=new
 Date().getTime(),c=b^0xffffffff*Math.random();return[0,c]}function
-eq(a){var
+agL(a){Q(a+h9)}function
+lu(a){var
+e=cW(a),c=e.device.readdir(e.rest),d=new
+Array(c.length+1);d[0]=0;for(var
+b=0;b<c.length;b++)d[b+1]=bu(c[b]);return d}function
+iM(a){var
+b=cW(a),c=b.device.unlink(b.rest);if(c==0)lp(cD(a));return 0}function
+agD(a,b){var
+c=cW(a),d=cW(b);if(c.device!=d.device)aR("caml_sys_rename: cannot move file between two filesystem");if(!c.device.rename)aR("caml_sys_rename: no implemented");c.device.rename(c.rest,d.rest)}function
+tj(a){var
+b=cW(a);b.device.rmdir(b.rest);return 0}function
+eU(a){var
 b=1;while(a&&a.joo_tramp){a=a.joo_tramp.apply(null,a.joo_args);b++}return a}function
-ar(a,b){return{joo_tramp:a,joo_args:b}}function
-ad(a){{if(a
+av(a,b){return{joo_tramp:a,joo_args:b}}function
+S(a){{if(a
 instanceof
 Array)return a;var
-b;if(S.RangeError&&a
+b;if(T.RangeError&&a
 instanceof
-S.RangeError&&a.message&&a.message.match(/maximum call stack/i))b=bb.Stack_overflow;else if(S.InternalError&&a
+T.RangeError&&a.message&&a.message.match(/maximum call stack/i))b=a8.Stack_overflow;else if(T.InternalError&&a
 instanceof
-S.InternalError&&a.message&&a.message.match(/too much recursion/i))b=bb.Stack_overflow;else if(a
+T.InternalError&&a.message&&a.message.match(/too much recursion/i))b=a8.Stack_overflow;else if(a
 instanceof
-S.Error&&dC(i5))b=[0,dC(i5),a];else
-b=[0,bb.Failure,bL(String(a))];if(a
+T.Error&&d0(jP))b=[0,d0(jP),a];else
+b=[0,a8.Failure,bS(String(a))];if(a
 instanceof
-S.Error)b.js_error=a;return b}}function
-ack(a){switch(a[2]){case-8:case-11:case-12:return 1;default:return 0}}function
-ab0(a){var
-b=n;if(a[0]==0){b+=a[1][1];if(a.length==3&&a[2][0]==0&&ack(a[1]))var
+T.Error)b.js_error=a;return b}}function
+af_(a){switch(a[2]){case-8:case-11:case-12:return 1;default:return 0}}function
+afO(a){var
+b=o;if(a[0]==0){b+=a[1][1];if(a.length==3&&a[2][0]==0&&af_(a[1]))var
 f=a[2],g=1;else
 var
-g=2,f=a;b+=aN;for(var
+g=2,f=a;b+=aO;for(var
 e=g;e<f.length;e++){if(e>g)b+=c;var
 d=f[e];if(typeof
 d=="number")b+=d.toString();else if(d
 instanceof
-c3)b+=dw+d.toString()+dw;else if(typeof
-d=="string")b+=dw+d.toString()+dw;else
-b+=d3}b+=a8}else if(a[0]==X)b+=a[1];return b}function
-rD(a){if(a
+dh)b+=dR+d.toString()+dR;else if(typeof
+d=="string")b+=dR+d.toString()+dR;else
+b+=er}b+=ba}else if(a[0]==Z)b+=a[1];return b}function
+s3(a){if(a
 instanceof
-Array&&(a[0]==0||a[0]==X)){var
-c=dC(ra);if(c)hS(c,[a,false]);else{var
-d=ab0(a),b=dC(n6);if(b)hS(b,[0]);console.error(jO+d);if(a.js_error)throw a.js_error}}else
+Array&&(a[0]==0||a[0]==Z)){var
+c=d0(sz);if(c)iy(c,[a,false]);else{var
+d=afO(a),b=d0(pe);if(b)iy(b,[0]);console.error(kx+d);if(a.js_error)throw a.js_error}}else
 throw a}function
-acE(){var
-c=S.process;if(c&&c.on)c.on("uncaughtException",function(a,b){rD(a);c.exit(2)});else if(S.addEventListener)S.addEventListener(f9,function(a){if(a.error)rD(a.error)})}acE();function
-h(a,b){return(a.l>=0?a.l:a.l=a.length)==1?a(b):aO(a,[b])}function
-m(a,b,c){return(a.l>=0?a.l:a.l=a.length)==2?a(b,c):aO(a,[b,c])}function
-v(a,b,c,d){return(a.l>=0?a.l:a.l=a.length)==3?a(b,c,d):aO(a,[b,c,d])}function
-I(a,b,c,d,e){return(a.l>=0?a.l:a.l=a.length)==4?a(b,c,d,e):aO(a,[b,c,d,e])}function
-aC(a,b,c,d,e,f){return(a.l>=0?a.l:a.l=a.length)==5?a(b,c,d,e,f):aO(a,[b,c,d,e,f])}function
-aw(a,b,c,d,e,f,g){return(a.l>=0?a.l:a.l=a.length)==6?a(b,c,d,e,f,g):aO(a,[b,c,d,e,f,g])}function
-bu(a,b,c,d,e,f,g,h){return(a.l>=0?a.l:a.l=a.length)==7?a(b,c,d,e,f,g,h):aO(a,[b,c,d,e,f,g,h])}function
-cT(a,b,c,d,e,f,g,h,i){return(a.l>=0?a.l:a.l=a.length)==8?a(b,c,d,e,f,g,h,i):aO(a,[b,c,d,e,f,g,h,i])}function
-eM(a,b,c,d,e,f,g,h,i,j){return(a.l>=0?a.l:a.l=a.length)==9?a(b,c,d,e,f,g,h,i,j):aO(a,[b,c,d,e,f,g,h,i,j])}function
-iT(a,b,c,d,e,f,g,h,i,j,k){return(a.l>=0?a.l:a.l=a.length)==10?a(b,c,d,e,f,g,h,i,j,k):aO(a,[b,c,d,e,f,g,h,i,j,k])}function
-gZ(a,b,c,d,e,f,g,h,i,j,k,l){return(a.l>=0?a.l:a.l=a.length)==11?a(b,c,d,e,f,g,h,i,j,k,l):aO(a,[b,c,d,e,f,g,h,i,j,k,l])}function
-abI(a,b,c,d,e,f,g,h,i,j,k,l,m){return(a.l>=0?a.l:a.l=a.length)==12?a(b,c,d,e,f,g,h,i,j,k,l,m):aO(a,[b,c,d,e,f,g,h,i,j,k,l,m])}function
-abJ(a,b,c,d,e,f,g,h,i,j,k,l,m,n){return(a.l>=0?a.l:a.l=a.length)==13?a(b,c,d,e,f,g,h,i,j,k,l,m,n):aO(a,[b,c,d,e,f,g,h,i,j,k,l,m,n])}function
-mc(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p){return(a.l>=0?a.l:a.l=a.length)==15?a(b,c,d,e,f,g,h,i,j,k,l,m,n,o,p):aO(a,[b,c,d,e,f,g,h,i,j,k,l,m,n,o,p])}function
-md(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s){return(a.l>=0?a.l:a.l=a.length)==18?a(b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s):aO(a,[b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s])}function
-abK(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D){return(a.l>=0?a.l:a.l=a.length)==29?a(b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D):aO(a,[b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D])}function
-abL(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H){return(a.l>=0?a.l:a.l=a.length)==33?a(b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H):aO(a,[b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H])}var
-g=undefined;ab1();var
-h6=[X,ro,-1],kN=[X,pq,-2],gr=[X,ko,-3],kL=[X,pb,-4],kO=[X,py,-5],bf=[X,qw,-7],kM=[X,rk,-8],fo=[X,pH,-9],y=[X,pQ,-11],kP=[X,p0,-12],lb=b(0,0,0),ch=b(0,0,32768),aaf=[4,0,0,0,[12,45,[4,0,0,0,0]]],is=[0,[11,'File "',[2,0,[11,'", line ',[4,0,0,0,[11,oI,[4,0,0,0,[12,45,[4,0,0,0,[11,aL,[2,0,0]]]]]]]]]],'File "%s", line %d, characters %d-%d: %s'],aag=[2,0,[11," is declared.",0]],aah=[11," too.",0],aai=[11,aL,[2,0,[11,qS,0]]],aaj=[11,") return 0;\n  }\n  return 1;\n",0],aak=[11,O,0],aal=[11,ax,[2,0,[11,hI,[2,0,[11,".value }); })",0]]]]],l4=az,aam=[2,0,[11,O,0]],aan=[11,nw,[2,0,[2,0,[2,0,[11,O,0]]]]],aao=[11,bQ,0],aap=[11,a,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]],aaq=[11,".items); ",[2,0,[2,0,[11,O,0]]]],aar=[2,0,[11,O,0]],aas=[11,d6,[2,0,[2,0,[11,O,0]]]],aat=[2,0,[11,dX,[2,0,[11,n7,[2,0,[12,32,[2,0,[11,m5,[2,0,[11,c1,[2,0,aas]]]]]]]]]]],aau=[11,oc,[2,0,[12,91,[2,0,[11,dX,[2,0,[12,91,[2,0,[11,oc,[2,0,[12,91,aat]]]]]]]]]]],aav=[2,0,[11," = (int64_t)vex_random_below((uint64_t)",[2,0,[11," + 1); ",[2,0,[12,32,[2,0,[11,a,[2,0,[12,91,[2,0,aau]]]]]]]]]]],aaw=[11,a,[2,0,[11,"; for (int64_t ",[2,0,[11,a,[2,0,[11,".length - 1; ",[2,0,[11," > 0; ",[2,0,[11,"--) { int64_t ",aav]]]]]]]]]]],aax=[11,hB,[2,0,[11,hP,[2,0,[11,eT,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]]]]]],aay=[2,0,[11,O,0]],aaz=[2,0,[2,0,[11,O,0]]],aaA=[2,0,[11,', "."); vex_release_text(',[2,0,[11,nr,[2,0,[11,a$,[2,0,[11," = vex_assertion(0, ",[2,0,[11,"); } ",[2,0,aaz]]]]]]]]]]],aaB=[11,a,[2,0,[11,", *",[2,0,[11,a,[2,0,[11,mE,[2,0,[11,' = vex_concat(5, "Expected ", ',[2,0,[11,', ", but got ", ',aaA]]]]]]]]]]],aaC=[2,0,[11,O,0]],aaD=[11,a,[2,0,[11,"; int ",[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[2,0,[11,O,0]]]]]]]]]]],aaE=[2,0,[11,d,0]],aaF=[2,0,[11,d,[2,0,[11,qe,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]]]]]]],aaG=[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]],aaH=[11,d6,[2,0,[2,0,[11,O,0]]]],aaI=[2,0,[11,px,[2,0,[11,d6,[2,0,[11,qe,[2,0,[11,hN,[2,0,[11,jn,[2,0,aaH]]]]]]]]]]],aaJ=[2,0,[11,d,0]],aaK=[2,0,[11,O,0]],aaL=[11,nR,[2,0,[11,ax,[2,0,[11,bQ,0]]]]],aaM=[11,"return (",[2,0,[11,jn,[2,0,[11,".error }; } ",[2,0,[11,O,0]]]]]]],aaN=[11,n3,[2,0,[11,kk,[2,0,[11,j_,[2,0,[11,O,0]]]]]]],aaO=[11,d,[2,0,[12,32,[2,0,[11,O,0]]]]],aaP=[11,dU,[2,0,[11,ji,[2,0,[11,kk,[2,0,[11,j_,[2,0,[11,O,0]]]]]]]]],aaQ=[11,dU,[2,0,[11,qt,[2,0,[11,kk,[2,0,[11,j_,[2,0,[11,O,0]]]]]]]]],aaR=[12,40,[2,0,[11,ax,[4,0,0,0,[11,c,[2,0,[11,bQ,0]]]]]]],aaS=[11,hI,[2,0,[11,m_,0]]],aaT=[11,nk,[2,0,[11,ax,[4,0,0,0,[11,c,[2,0,[11,bQ,0]]]]]]],aaU=[11,hI,[2,0,[11,m_,0]]],aaV=[11,oY,[2,0,[11,ax,[4,0,0,0,[11,c,[2,0,[11,bQ,0]]]]]]],aaW=[2,0,[11,d6,0]],aaX=[2,0,[11,ee,[2,0,[11,c,[2,0,[11,qv,[2,0,[11,qv,[2,0,[11,a$,[2,0,0]]]]]]]]]]],aaY=[11,"].f_value; } vex_Map ",[2,0,[11,jD,[2,0,[11,c1,[2,0,[11,c,[2,0,[11,e9,[2,0,[11,i2,aaX]]]]]]]]]]],aaZ=[2,0,[11,"].f_key; ",[2,0,[12,91,[2,0,[11,nD,[2,0,[11,by,[2,0,[11,jJ,[2,0,aaY]]]]]]]]]]],aa0=[11,f0,[2,0,[11,jI,[2,0,[12,91,[2,0,[11,nD,[2,0,[11,by,[2,0,[11,jJ,aaZ]]]]]]]]]]],aa1=[2,0,[11,ea,[2,0,[11,f6,[2,0,[11,hq,[2,0,[11,dV,[2,0,[11,dR,[2,0,aa0]]]]]]]]]]],gX=n,aa2=[12,41,0],aa3=[11,c,[2,0,[12,41,0]]],aa4=[11,O,0],aa5=[12,41,0],dP=n,aa6=[11,c,[2,0,[12,41,0]]],aa7=[11,ee,[2,0,[11,c,[2,0,[12,41,0]]]]],aa8=[2,0,[11," >= 0) ",[2,0,[11,eT,[2,0,[11,d,[2,0,[11,O,0]]]]]]]],aa9=[11,"] = (",[2,0,[11,ax,[2,0,[11,c,[2,0,[11,d6,[2,0,[11,O,0]]]]]]]]],aa_=[2,0,[11,dV,[2,0,[11,dR,[2,0,[11,f0,[2,0,[11,jX,[2,0,[12,91,[2,0,aa9]]]]]]]]]]],aa$=[11,O,0],aba=[11,d$,0],bt=n,abb=[2,0,[11,hP,[2,0,[11,eT,[2,0,[11,d,[2,0,[11,O,0]]]]]]]],abc=[2,0,[11,d,[2,0,[11,O,0]]]],abd=[11,O,0],abe=[11,")); int64_t ",[2,0,[11,dV,[2,0,[11,jZ,[2,0,[11,ax,[2,0,[11,c,[2,0,[11,bQ,0]]]]]]]]]]],abf=[2,0,[11,".length + 1, ",[2,0,[11,bQ,0]]]],abg=[11,dX,[2,0,[11,d,[2,0,[12,91,[2,0,[11,".length] = ",[2,0,[11,nR,[2,0,[11,ax,abf]]]]]]]]]]],abh=[2,0,[11,dV,[2,0,[11,dR,[2,0,[11,f0,[2,0,[11,jX,[2,0,[12,91,[2,0,abg]]]]]]]]]]],abi=[11,op,[2,0,[11,ov,0]]],abj=[12,32,[2,0,[11,O,0]]],abk=[12,59,0],abl=[12,32,[2,0,[11,O,0]]],abm=[2,0,[11,".slots); (",[2,0,[11,ax,[2,0,[11,".length, (",[2,0,[11,by,[2,0,[11,".keys }; })",0]]]]]]]]]],abn=[11,qm,[2,0,[11,fL,[2,0,[11,c,[2,0,[11,a$,[2,0,[11,"vex_free(",[2,0,[11,".values); vex_free(",abm]]]]]]]]]]],abo=[11,iW,[2,0,[11,jZ,[2,0,[11,ax,[2,0,[11,c1,[2,0,[11,bQ,0]]]]]]]]],abp=[2,0,[11,d,[2,0,[11,O,0]]]],abq=[11,nr,[2,0,[11,a$,[2,0,[11,O,0]]]]],abr=[11,fL,[2,0,[11,c,[2,0,[11,a$,[2,0,[2,0,[11,O,0]]]]]]]],abs=[2,0,[11,".length) { ",[2,0,[2,0,[11,hN,[2,0,[11,"){ .ok = 0, .error = (VexError){ VEX_KIND_",[2,0,[11,", 0, 0 } }; } ",[2,0,[11,O,0]]]]]]]]]]],abt=[11,O,0],abu=[11," = (vex_P_",[2,0,[11,ax,[2,0,[11," }; (VexError){ VEX_KIND_",[2,0,[11,rn,[2,0,[11,bQ,0]]]]]]]]],abv=[12,32,[2,0,[11,O,0]]],abw=[2,0,[11,a,[2,0,[11,di,[2,0,[11,d,0]]]]]],abx=[11,d,[2,0,[12,32,[2,0,[11,O,0]]]]],aby=[2,0,[11,a$,[2,0,[11,"return r; }\n",0]]]],abz=[12,41,0],abA=[11,d,0],abB=[11,j4,0],abC=[2,0,[11,d,[2,0,[11,O,0]]]],abD=[11,dV,[2,0,[11,dR,[2,0,[11,d,[2,0,[11,jX,[2,0,[12,91,[2,0,[11,dX,abC]]]]]]]]]]],abE=[11,"; (void *)",[2,0,[11,O,0]]],lS=b(1,0,0),abF=[2,0,[11,b6,[2,0,0]]],abG=[2,0,[11,cz,0]],abH=[12,40,[2,0,[11,hn,[2,0,[11," { ... }\nand call it ",[2,0,[12,46,[2,0,[11,eN,[2,0,0]]]]]]]]]],bO=[0,n,0,0],iB=[0,dg,[0,d0,[0,cp,[0,bC,[0,du,[0,a7,0]]]]]],gH=fk([jC,jS,f3,eb,e3,g_,bT,cV,pz,iV,fT,o2,gc,bU,dr,d5,mr,eO]),iD=fk([[0,nK,[0,oo,0]],[0,na,[0,ms,0]],[0,o1,[0,oE,0]],[0,pD,[0,q3,0]],[0,qX,[0,q4,0]],[0,mp,[0,nb,0]],[0,oa,[0,g0,0]],[0,oN,[0,qP,0]],[0,pm,[0,mt,0]],[0,oO,[0,qG,0]],[0,ow,[0,mq,0]],[0,pA,[0,oy,0]],[0,ph,[0,o3,[0,pF,0]]],[0,mX,[0,"EDQUOT",0]],[0,qj,[0,qq,0]],[0,nn,0]]),iE=fk([[0,P,"The result is too large for its type."],[0,dv,"A number was divided by zero."],[0,d7,"An assertion failed."],[0,ga,"A value is there more than once. To keep each value once, use unique() first."],[0,fN,"Two entries have the same key."],[0,eW,"The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them."],[0,hb,"The length is negative: a length counts something, from 0."],[0,a_,"The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text."],[0,nK,"The output was closed before everything was written."],[0,na,"The connection was reset."],[0,o1,"The output has no destination."],[0,pD,"The device failed to write."],[0,qX,"The output device does not exist."],[0,mp,"The disk is full."],[0,oa,"The output is not open."],[0,oN,"The file is not downloaded yet."],[0,pm,"The file is too large."],[0,oO,"This output cannot be written to."],[0,ow,"The network is down."],[0,pA,"The network cannot be reached."],[0,ph,"Writing was not permitted."],[0,mX,"The disk quota is exceeded."],[0,qj,"The system has no buffer space left."],[0,nn,"Writing to the output failed."]]),eE=fk([[0,0,ec,[0,[0,f,0],0],[6,0,[0,P]]],[0,0,d9,[0,[0,f,0],0],[6,0,[0,P]]],[0,0,ed,[0,[0,f,0],0],[6,0,[0,P]]],[0,0,d1,[0,[0,f,0],0],[6,0,[2,hz]]],[0,0,my,[0,[0,f,0],0],[6,0,[0,dv]]],[0,1,ec,[0,[0,f,1],0],[6,1,[0,P]]],[0,1,d9,[0,[0,f,1],0],[6,1,[0,P]]],[0,1,ed,[0,[0,f,1],0],[6,1,[0,P]]],[0,1,d1,[0,[0,f,1],0],[6,1,[2,hz]]],[0,0,aj,[0,[0,f,0],0],6],[0,0,e5,[0,[0,f,0],0],6],[0,0,eZ,[0,[0,f,0],0],6],[0,0,fb,[0,[0,b_,0],[0,[0,b4,0],0]],6],[0,1,aj,[0,[0,f,1],0],6],[0,1,e5,[0,[0,f,1],0],6],[0,1,eZ,[0,[0,f,1],0],6],[0,1,fb,[0,[0,b_,1],[0,[0,b4,1],0]],6],[0,5,aj,[0,[0,f,5],0],6],[0,5,bx,0,0],[0,5,bJ,0,6],[0,5,nV,[0,[0,f,5],0],6],[0,5,j0,[0,[0,f,5],0],6],[0,5,jp,[0,[0,f,5],0],6],[0,5,q5,[0,[0,dp,5],0],[8,5]],[0,6,aj,[0,[0,f,6],0],6],[0,0,az,0,5],[0,1,az,0,5],[0,6,az,0,5],[0,5,az,0,5],[0,0,eX,0,1],[0,5,mw,0,[6,0,[0,a_]]],[0,5,eX,0,[6,1,[0,a_]]],[0,1,gg,0,[6,0,[0,P]]],[0,1,j$,0,[6,0,[0,P]]],[0,1,nC,0,[6,0,[0,P]]],[0,6,m8,0,6],[0,6,ny,[0,[0,f,6],0],6],[0,6,oi,[0,[0,f,6],0],6],[0,2,ec,[0,[0,f,2],0],[6,2,[0,P]]],[0,2,d9,[0,[0,f,2],0],[6,2,[0,P]]],[0,2,ed,[0,[0,f,2],0],[6,2,[0,P]]],[0,2,d1,[0,[0,f,2],[0,[0,dl,0],[0,[0,g2,[4,dn]],0]]],[6,2,[2,hz]]],[0,2,gg,[0,[0,dl,0],[0,[0,g2,[4,dn]],0]],[6,2,[0,P]]],[0,2,aj,[0,[0,f,2],0],6],[0,2,e5,[0,[0,f,2],0],6],[0,2,eZ,[0,[0,f,2],0],6],[0,2,fb,[0,[0,b_,2],[0,[0,b4,2],0]],6],[0,2,az,0,5],[0,2,eX,0,1],[0,0,e0,0,2],[0,5,e0,0,[6,2,[0,a_]]],[0,1,e0,[0,[0,dl,0],[0,[0,g2,[4,dn]],0]],[6,2,[0,P]]],[0,5,mQ,0,[8,3]],[0,3,aj,[0,[0,f,3],0],6],[0,3,az,0,5],[0,3,hp,0,[8,0]],[0,5,mW,0,4],[0,4,bx,0,0],[0,4,bJ,0,6],[0,4,c2,[0,[0,dZ,0],0],[12,0]],[0,4,e7,[0,[0,f,4],0],4],[0,4,aj,[0,[0,f,4],0],6],[0,4,mi,0,[8,0]],[0,4,nF,0,5],[0,4,az,0,[6,5,[0,a_]]]]),cN=[0,[0,dg,0],[0,[0,d0,1],[0,[0,cp,2],[0,[0,bC,3],[0,[0,du,5],[0,[0,a7,6],0]]]]]],mb=i7,ma=i7;ce(11,kP,p0);ce(10,y,pQ);ce(9,[X,pR,-10],pR);ce(8,fo,pH);ce(7,kM,rk);ce(6,bf,qw);ce(5,[X,nY,-6],nY);ce(4,kO,py);ce(3,kL,pb);ce(2,gr,ko);ce(1,kN,pq);ce(0,h6,ro);var
-r3="really_input",r2=[0,0,[0,6,0]],r1=L,rZ=d4,r0=ek,r4="CamlinternalLazy.Undefined",r7="option is None",r9=ot,r_="\\'",r$="\\b",sa=pZ,sb=nQ,sc="\\r",r8="Char.chr",si="List.map2",sj="List.iter2",sk="List.fold_left2",sl="List.for_all2",sm="List.combine",sh="List.init",sf="nth",sg="List.nth",se="tl",sd="hd",sq="String.blit / Bytes.blit_string",sp="Bytes.blit",so="String.sub / Bytes.sub",sv="String.contains_from / Bytes.contains_from",su="String.index_from_opt / Bytes.index_from_opt",ss=n,sr="String.concat",sx="Array.fill",sw="Array.init",sA=b(0,0,0),sz=b(1,0,0),sy=b(1,0,0),sB="Stdlib.Queue.Empty",sF="Buffer.add: cannot grow buffer",sE=[0,nx,93,2],sD=[0,nx,94,2],sO="%c",sP="%s",sQ=qy,sR=o5,sS=rp,sT=qs,sU="%f",sV="%B",sW="%{",sX="%}",sY="%(",sZ="%)",s0="%a",s1="%t",s2="%?",s3="%r",s4="%_r",s5=[0,aM,850,23],te=[0,aM,814,21],s8=[0,aM,815,21],tf=[0,aM,818,21],s9=[0,aM,819,21],tg=[0,aM,822,19],s_=[0,aM,823,19],th=[0,aM,826,22],s$=[0,aM,827,22],ti=[0,aM,831,30],ta=[0,aM,832,30],tc=[0,aM,836,26],s6=[0,aM,837,26],td=[0,aM,846,28],s7=[0,aM,847,28],tb=[0,aM,851,23],uj=[0,aM,1558,4],uk="Printf: bad conversion %[",ul=[0,aM,1626,39],um=[0,aM,1649,31],un=[0,aM,1650,31],uo="Printf: bad conversion %_",up=jG,uq=i9,ur=jG,us=i9,ut=jG,uu=i9,uh=iU,uf="neg_infinity",ug=ps,ue=L,t$=[0,mf],tZ="%+nd",t0="% nd",t2="%+ni",t3="% ni",t4="%nx",t5="%#nx",t6="%nX",t7="%#nX",t8="%no",t9="%#no",tY="%nd",t1=rp,t_="%nu",tM="%+ld",tN="% ld",tP="%+li",tQ="% li",tR="%lx",tS="%#lx",tT="%lX",tU="%#lX",tV="%lo",tW="%#lo",tL="%ld",tO=o5,tX="%lu",tz="%+Ld",tA="% Ld",tC="%+Li",tD="% Li",tE="%Lx",tF="%#Lx",tG="%LX",tH="%#LX",tI="%Lo",tJ="%#Lo",ty="%Ld",tB=qs,tK=o0,tm="%+d",tn="% d",tp="%+i",tq="% i",tr="%x",ts="%#x",tt="%X",tu="%#X",tv="%o",tw="%#o",tl=bw,to=qy,tx=mK,sG="@]",sH="@}",sI="@?",sJ="@\n",sK="@.",sL="@@",sM="@%",sN="@",tj="CamlinternalFormat.Type_mismatch",uy=n,uz=[0,[11,c,[2,0,[2,0,0]]],", %s%s"],uX=[0,[11,jO,[2,0,[12,10,0]]],mN],uY=[0,[11,"Fatal error in uncaught exception handler: exception ",[2,0,[12,10,0]]],"Fatal error in uncaught exception handler: exception %s\n"],uW="Fatal error: out of memory in uncaught exception handler",uU=[0,[11,jO,[2,0,[12,10,0]]],mN],uR=[0,[2,0,[12,10,0]],"%s\n"],uJ="Raised at",uK="Re-raised at",uL="Raised by primitive operation at",uM="Called from",uN=" (inlined)",uP=n,uO=[0,[2,0,[12,32,[2,0,[11,' in file "',[2,0,[12,34,[2,0,[11,", line ",[4,0,0,0,[11,oI,aaf]]]]]]]]]],'%s %s in file "%s"%s, line %d, characters %d-%d'],uQ=[0,[2,0,[11," unknown location",0]],"%s unknown location"],uE="Out of memory",uF="Stack overflow",uG="Pattern matching failed",uH="Assertion failed",uI="Undefined recursive module",uA=[0,[12,40,[2,0,[2,0,[12,41,0]]]],"(%s%s)"],uB=n,uC=n,uD=[0,[12,40,[2,0,[12,41,0]]],"(%s)"],ux=[0,[4,0,0,0,0],bw],uv=[0,[3,0,0],"%S"],uw=d3,uS=[0,n,"(Cannot print locations:\n bytecode executable program file not found)","(Cannot print locations:\n bytecode executable program file appears to be corrupt)","(Cannot print locations:\n bytecode executable program file has wrong magic number)","(Cannot print locations:\n bytecode executable program file cannot be opened;\n -- too many open files. Try running with OCAMLRUNPARAM=b=2)"],u0="Fun.Finally_raised: ",uZ="Stdlib.Fun.Finally_raised",u1="x",u4="Hashtbl: unsupported hash table format",u2=n,va=n,u6=L,u7=b$,u9=L,u_="\\",vc=L,vd=b$,vg="Jsoo_runtime.Error.Exn",zi=aL,y1=dg,y2=d0,y3=cp,y4=bC,y5=cr,y6=du,y7=a7,y8=ej,y9="an exit code",y_=bk,y$=c,za=[0,[2,0,[12,60,[2,0,[12,62,0]]]],hA],zb=[0,[11,"Result<",[2,0,[11,c,[2,0,[12,62,0]]]]],"Result<%s, %s>"],zc=[0,[11,"Async<",[2,0,[12,62,0]]],"Async<%s>"],zd=[0,[11,"List<",[2,0,[12,62,0]]],"List<%s>"],ze=[0,[11,"Map<",[2,0,[11,c,[2,0,[12,62,0]]]]],"Map<%s, %s>"],zf=[0,[11,"Entry<",[2,0,[11,c,[2,0,[12,62,0]]]]],"Entry<%s, %s>"],zg=[0,[11,jH,[2,0,[12,62,0]]],"Set<%s>"],zh=[0,[11,"Maybe<",[2,0,[12,62,0]]],"Maybe<%s>"],zj=c,zk=e6,zm=n,zl=[0,[2,0,[11,f$,[2,0,[11,hn,[2,0,0]]]]],q2],zW=[0,[12,39,[2,0,[11,"' takes no type arguments.",0]]],"'%s' takes no type arguments."],zX=[0,[12,39,[2,0,[11,"' takes 1 type argument, like ",[2,0,[11,"<String>.",0]]]]],"'%s' takes 1 type argument, like %s<String>."],zY=[0,[12,39,[2,0,[11,"' takes ",[4,0,0,0,[11," type arguments.",0]]]]],"'%s' takes %d type arguments."],zV="A function type can only be the type of a field, or of a parameter of a type's function, like:\ntype Button { on_click: function (clicks: Integer): Result<Nothing, OutputError> }\nfunction (attempts: Integer) retry(action: function (attempt: Integer): Result<Nothing, OutputError>): ...",z4=[0,nS],z5="The second type of a Result must be an error type, such as OutputError, OverflowError or a union of errors.",z6="Maybe<Nothing> could only say whether there is something: use a Boolean.",z3="Error is a contract that error types implement, not a type: a value is always a precise error,\nso every match on it names a fixed list. Name the error, like OutputError, or declare the errors it can be:\nunion AppError {\n    OutputError\n    OverflowError\n}",z2="Async<...> cannot be written as a type. Declare the function 'async' and give the type of the value it produces after await.",z1=[0,[11,"Types are capitalized. Did you mean '",[2,0,[11,"'?",0]]],"Types are capitalized. Did you mean '%s'?"],zZ=[0,[11,oV,[2,0,[11,"'. To group errors, declare: union ",[2,0,[11," { ... | ... }",0]]]]],"Unknown type '%s'. To group errors, declare: union %s { ... | ... }"],z0=[0,[11,oV,[2,0,[11,fe,0]]],"Unknown type '%s'."],Br=[0,ei,[0,bk,[0,eQ,0]]],Bq=[0,bk,[0,bP,0]],FC="T",Fp=b5,Fq=jb,EB=[0,[2,0,[11," = <",[2,0,[12,62,0]]]],"%s = <%s>"],EC=c,ED=[0,[2,0,[12,40,[2,0,[12,41,0]]]],f7],Ey="()",Eu=b(0,0,0),Ev=[0,[11,"A Decimal keeps from 0 to ",[4,0,0,0,[11," digits after the dot, so the scale cannot be ",[7,0,0,0,[12,46,0]]]]],"A Decimal keeps from 0 to %d digits after the dot, so the scale cannot be %Ld."],Df=hv,Da="Bytes(value = [...]) takes numbers written in the code, each from 0 to 255, like Bytes(value = [104, 105]).\nFor numbers known only when the program runs, write: Bytes.from_integers(integers = ...), which gives a Result.",C9=b(0,0,0),C_=b(eV,0,0),C$=[0,[11,"A byte is from 0 to 255, but this one is ",[7,0,0,0,[12,46,0]]],"A byte is from 0 to 255, but this one is %Ld."],Cd=hv,B$=[0,[0,0,0,5]],Ca=az,B5=L,B6=[0,[12,34,[2,0,[11,'" is Bytes, which may not be a text, so it cannot go inside "${...}".\nWrite its bytes as hexadecimal digits with ',[2,0,[11,".to_hex(), or read them as UTF-8 with\n",[2,0,[11,".to_string(), which gives a Result.",0]]]]]]],'"%s" is Bytes, which may not be a text, so it cannot go inside "${...}".\nWrite its bytes as hexadecimal digits with %s.to_hex(), or read them as UTF-8 with\n%s.to_string(), which gives a Result.'],Cb=az,Cc=[0,[12,34,[2,0,[11,'" is a ',[2,0,[11,', which does not promise to_string(), so it cannot go inside "${...}".\nTo promise it, add to the contract: to_string(): String',0]]]]],'"%s" is a %s, which does not promise to_string(), so it cannot go inside "${...}".\nTo promise it, add to the contract: to_string(): String'],B7=az,B8=[0,[12,34,[2,0,[11,fP,[2,0,[11,', whose to_string() cannot write it inside "${...}". It must be:\nfunction (',[2,0,[11,aL,[2,0,[11,qF,0]]]]]]]]],'"%s" is %s, whose to_string() cannot write it inside "${...}". It must be:\nfunction (%s: %s) to_string(): String { ... }'],B9=[0,[12,34,[2,0,[11,fP,[2,0,[11,', which has no to_string(), so it cannot go inside "${...}".\nTo choose how it reads, write:\nfunction (',[2,0,[11,aL,[2,0,[11,qF,0]]]]]]]]],'"%s" is %s, which has no to_string(), so it cannot go inside "${...}".\nTo choose how it reads, write:\nfunction (%s: %s) to_string(): String { ... }'],B_=[0,[11,'Only values with a to_string() function can go inside "${...}", but "',[2,0,[11,fP,[2,0,[12,46,0]]]]],'Only values with a to_string() function can go inside "${...}", but "%s" is %s.'],Ce=c,Cf=[0,[12,34,[2,0,[11,'" is a function: call it, ',[2,0,[12,40,[2,0,[11,"), or give it to a parameter or field of type ",[2,0,[12,46,0]]]]]]]]],'"%s" is a function: call it, %s(%s), or give it to a parameter or field of type %s.'],Co=cU,Cp=[0,cU,0],Cq=eh,Cs="The compiler cannot tell what this empty map holds. Give it a type:\nvariable prices: Map<String, Decimal> = [:]",Cr=[0,C,2936,17],Cy=[0,hy,[0,dh,0]],Cz=bk,CA=hy,CB=dh,CD="A test's function takes no parameters: Test.run calls it with nothing.",CC=[0,[11,"A test's function returns Result<Nothing, ...> with the errors it can fail with, like\nResult<Nothing, AssertionError>: Result.Ok when it passes, an error when it fails.\nThis one returns ",[2,0,[12,46,0]]],"A test's function returns Result<Nothing, ...> with the errors it can fail with, like\nResult<Nothing, AssertionError>: Result.Ok when it passes, an error when it fails.\nThis one returns %s."],CE=f,CF=[0,f,0],CG=bC,CM=c,CN=[0,[11,'Symbol(value = ...) takes one character, but "',[2,0,[11,'" holds ',[4,0,0,0,[11,aL,[2,0,[11,'.\nTo cut a text into symbols, write: "',[2,0,[11,'".to_symbols()',0]]]]]]]]],'Symbol(value = ...) takes one character, but "%s" holds %d: %s.\nTo cut a text into symbols, write: "%s".to_symbols()'],CO='Symbol(value = "") holds no character. A symbol is one character, like Symbol(value = "\xc3\xa9").',CH="text",CK=[0,[2,0,[11," is already a Symbol: use it directly.",0]],"%s is already a Symbol: use it directly."],CL=[0,[11,"To cut a text into symbols, write: ",[2,0,[11,".to_symbols()",0]]],"To cut a text into symbols, write: %s.to_symbols()"],CI=[0,[11,f_,[2,0,[12,46,0]]],jx],CJ=[0,[11,'Symbol(value = ...) takes a text written in the code, like Symbol(value = "\xc3\xa9").\n',[2,0,0]],'Symbol(value = ...) takes a text written in the code, like Symbol(value = "\xc3\xa9").\n%s'],CP='A map is written with its keys and values, like ["apple": 1.20], or [:] when empty.\nTo make one from a List<Entry<K, V>>, write: entries.to_map()',CQ=f,CR=[0,f,0],CS=cp,CT=f,CU=[0,[11,"To convert an Integer, write: ",[2,0,[11,".to_decimal()",0]]],"To convert an Integer, write: %s.to_decimal()"],CW=[0,[11,"A Float may already have lost digits, so converting one says how to round:\n",[2,0,[11,".to_decimal(scale = 2, rounding = Rounding.HalfEven)",0]]],"A Float may already have lost digits, so converting one says how to round:\n%s.to_decimal(scale = 2, rounding = Rounding.HalfEven)"],CX=[0,[2,0,[11," is already a Decimal: use it directly.",0]],"%s is already a Decimal: use it directly."],CZ=[0,[11,"To read a text, write: ",[2,0,[11,".to_decimal(), which gives a Result.",0]]],"To read a text, write: %s.to_decimal(), which gives a Result."],CY=[0,[11,f_,[2,0,[12,46,0]]],jx],CV=[0,[11,"Decimal(value = ...) takes a number written in the code, like Decimal(value = 2.50).\n",[2,0,0]],"Decimal(value = ...) takes a number written in the code, like Decimal(value = 2.50).\n%s"],C0=f,C1=[0,f,0],C2=cr,C3=f,C6=[0,[2,0,[11," is already Bytes: use it directly.",0]],"%s is already Bytes: use it directly."],C7=[0,[11,"To get the UTF-8 bytes of a text, write: ",[2,0,[11,".to_bytes()",0]]],"To get the UTF-8 bytes of a text, write: %s.to_bytes()"],C8=[0,[11,"To make bytes from a List<Integer>, write: Bytes.from_integers(integers = ",[2,0,[11,"), which gives a Result.",0]]],"To make bytes from a List<Integer>, write: Bytes.from_integers(integers = %s), which gives a Result."],C4=[0,[11,f_,[2,0,[12,46,0]]],jx],C5=[0,[11,"Bytes(value = ...) takes a list written in the code, like Bytes(value = [104, 105]).\n",[2,0,0]],"Bytes(value = ...) takes a list written in the code, like Bytes(value = [104, 105]).\n%s"],Cg=cC,Ch=[0,[11,"Inside ",[2,0,[11,".new, ",[2,0,[11,"(...) would call new again, forever. Build the value with its fields: ",[2,0,[11,cz,0]]]]]]],"Inside %s.new, %s(...) would call new again, forever. Build the value with its fields: %s { ... }"],Ci=[0,[2,0,[11," is a contract, so it has no values of its own. Build a value of a type that implements it: type Name implements ",[2,0,[11,cz,0]]]],"%s is a contract, so it has no values of its own. Build a value of a type that implements it: type Name implements %s { ... }"],Cj=[0,[2,0,[11," has no constructor: its values are written directly.",0]],"%s has no constructor: its values are written directly."],Ck=[0,[11,oA,[2,0,[12,46,0]]],ok],Cl=[0,C,3036,13],Cm=[0,[12,34,[2,0,[11,pi,0]]],qu],Cn=[0,[11,'There is no function named "',[2,0,[11,cn,0]]],'There is no function named "%s".'],Ct=[0,W,[0,f,0]],Cu=bP,Cv=W,Cw=W,Cx=f,Db=[0,[11,oA,[2,0,[12,46,0]]],ok],Dc=[0,[2,0,[11,p9,[2,0,[11,qQ,[2,0,[11,qn,[2,0,[11," { ... } is only allowed in ",[2,0,[11,", where ",aag]]]]]]]]]],"%s checks its values in %s.new, so build it with %s(...).\nThe field form %s { ... } is only allowed in %s, where %s is declared."],Dd=[0,[2,0,[11,p9,[2,0,[11,qQ,[2,0,[11,qn,[2,0,[11," { ... } is only allowed in the functions of ",[2,0,[12,46,0]]]]]]]]]],"%s checks its values in %s.new, so build it with %s(...).\nThe field form %s { ... } is only allowed in the functions of %s."],De=f,Dg=c,Dh=[0,[12,34,[2,0,[11,'" holds a function, which is only called, never read: ',[2,0,[12,46,[2,0,[12,40,[2,0,[12,41,0]]]]]]]]],'"%s" holds a function, which is only called, never read: %s.%s(%s)'],Di=L,Dj=L,Dk=L,Ek=[0,[11,"new is called through the type's name: ",[2,0,[11,eN,0]]],"new is called through the type's name: %s(...)."],Ei=[0,[2,0,[11," is a function of ",[2,0,[11," values, so it is called on a value: value.",[2,0,[11,eN,0]]]]]],"%s is a function of %s values, so it is called on a value: value.%s(...)."],Ej=[0,[2,0,[11,dS,[2,0,[11,mS,[2,0,[12,46,[2,0,[11,hL,0]]]]]]]],qf],Dl=[0,[2,0,[12,46,[2,0,[11," holds no value: the variants of an enumerable are only names. Write: ",[2,0,[12,46,[2,0,[11,"\nTo give each case its own values, declare a type for each one and join them with a union.",0]]]]]]]],"%s.%s holds no value: the variants of an enumerable are only names. Write: %s.%s\nTo give each case its own values, declare a type for each one and join them with a union."],Dp=[8,9],Dq=o$,Dr=[0,o$,0],Ds=jT,Dt=[7,8],Do=[0,[11,'Test has no function "',[2,0,[11,'". Available: Test.run(tests = <List<Test>>).',0]]],'Test has no function "%s". Available: Test.run(tests = <List<Test>>).'],Dw=[8,0],Dx=hp,Dy=[0,hp,0],Dz="Symbol.from_codes",DA=[6,3,[0,a_]],Du=[0,[2,0,[11," is a function of Symbol values, so it is called on a value: symbol.",[2,0,[11,eN,0]]]],"%s is a function of Symbol values, so it is called on a value: symbol.%s(...)."],Dv=[0,[11,'Symbol has no function "',[2,0,[11,'". Available: Symbol.from_codes(codes = <List<Integer>>), or Symbol(value = "\xc3\xa9").',0]]],'Symbol has no function "%s". Available: Symbol.from_codes(codes = <List<Integer>>), or Symbol(value = "\xc3\xa9").'],DG=[0,[0,b_,0],[0,[0,b4,0],0]],DH=qp,DI=[6,0,[0,eW]],DJ=[0,[0,b_,2],[0,[0,b4,2],[0,[0,dl,0],0]]],DK=m2,DL=[6,2,[2,os]],DM=[0,[0,bx,0],0],DN=oH,DO=[6,4,[0,hb]],DP="Random.boolean",DB=[0,[11,'Random has no function "',[2,0,[11,'". Available: Random.integer(minimum =, maximum =), Random.decimal(minimum =, maximum =, scale =),\nRandom.boolean(), Random.bytes(length =), Random.pick(list =), Random.shuffle(list =).',0]]],'Random has no function "%s". Available: Random.integer(minimum =, maximum =), Random.decimal(minimum =, maximum =, scale =),\nRandom.boolean(), Random.bytes(length =), Random.pick(list =), Random.shuffle(list =).'],DC=mL,DD=[0,mL,0],DE=o8,DF=[0,[11,o8,[2,0,[11," takes a List, but this is ",[2,0,[12,46,0]]]]],"Random.%s takes a List, but this is %s."],DR=oq,DS=[0,[0,a9,5],0],DT=o4,DU=[7,[6,7,[2,kg]]],DQ=[0,[11,'Output has no function "',[2,0,[11,'". Available: Output.log(message = <String>).',0]]],'Output has no function "%s". Available: Output.log(message = <String>).'],DX=[8,0],DY=pp,DZ=[0,pp,0],D0="Bytes.from_integers",D1=[6,4,[0,a_]],DV=[0,[2,0,[11," is a function of Bytes values, so it is called on a value: bytes.",[2,0,[11,eN,0]]]],"%s is a function of Bytes values, so it is called on a value: bytes.%s(...)."],DW=[0,[11,'Bytes has no function "',[2,0,[11,'". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).',0]]],'Bytes has no function "%s". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).'],D7=a9,D8=[0,a9,0],D9=nM,D_=[6,7,[0,d7]],D$=[0,cW,[0,f4,0]],Ea="Assert.equal",Eb=cW,Eh=cW,Ee=[0,[11,"Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, lists, maps, sets, Maybe, declared types or enumerable values, not ",[2,0,[12,46,0]]],"Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, lists, maps, sets, Maybe, declared types or enumerable values, not %s."],Ef=cW,Eg=cW,Ec=f4,Ed=[6,7,[0,d7]],D2=[0,[11,'Assert has no function "',[2,0,[11,'". Available: Assert.true(value =), Assert.false(value =), Assert.equal(actual =, expected =), Assert.fail(message =).',0]]],'Assert has no function "%s". Available: Assert.true(value =), Assert.false(value =), Assert.equal(actual =, expected =), Assert.fail(message =).'],D3=f,D4=[0,f,0],D5=mo,D6=[6,7,[0,d7]],Dm=[0,[2,0,[11," is a contract, so its functions are called on a value: give a ",[2,0,[11," as a parameter, then call value.",[2,0,[11,eN,0]]]]]],"%s is a contract, so its functions are called on a value: give a %s as a parameter, then call value.%s(...)."],Dn=[0,[12,39,[2,0,[11,jv,0]]],jY],E2="An empty set is written with what it will hold: Set<String>.empty()",E1="This call is async and is never awaited, so it never runs. Write: (await ...).function(...)",EW=[0,[2,0,[11," stands for any type, so its values have no functions here: they can be stored, passed and given back.\nConstraints on type parameters, to say what ",[2,0,[11," must have, come later.",0]]]],"%s stands for any type, so its values have no functions here: they can be stored, passed and given back.\nConstraints on type parameters, to say what %s must have, come later."],EX=L,EY=[0,[11,"Values of the contract ",[2,0,[11," cannot be compared: two of them can be of different types.",0]]],"Values of the contract %s cannot be compared: two of them can be of different types."],EZ=c,E0=[0,[11,pU,[2,0,[11,dS,[2,0,[11,'". It promises: ',[2,0,[12,46,0]]]]]]],'The contract %s has no function "%s". It promises: %s.'],EI=f,EJ=[0,f,0],EK=".equals",EL=L,EM=L,EN=L,EP=jg,EQ=[0,jg,0],ER=".value_or",ES=f9,ET=[0,f9,0],EU=".or_error",EV=[0,[11,"or_error needs the error to give when there is no value, like or_error(error = NotFoundError()), but this is ",[2,0,[12,46,0]]],"or_error needs the error to give when there is no value, like or_error(error = NotFoundError()), but this is %s."],EO=[0,[11,'A Maybe has no function "',[2,0,[11,'". It has: value_or(default = <value>), or_error(error = <error>), equals(value = <Maybe>).\nTo see what it holds, match it: Maybe.Some(value) -> ... Maybe.None -> ...',0]]],'A Maybe has no function "%s". It has: value_or(default = <value>), or_error(error = <error>), equals(value = <Maybe>).\nTo see what it holds, match it: Maybe.Some(value) -> ... Maybe.None -> ...'],El=".message",En=L,Em=L,Ep=L,Eo=[0,C,3268,21],Eq=[0,[12,34,[2,0,[11,'" is a field, not a function. Write it without (): ',[2,0,[12,46,[2,0,0]]]]]],'"%s" is a field, not a function. Write it without (): %s.%s'],Er=[0,[2,0,[11,dS,[2,0,[11,'". Add one: function (',[2,0,[11,aL,[2,0,[11,b6,[2,0,[11,hL,0]]]]]]]]]],'%s has no function "%s". Add one: function (%s: %s) %s(...): Type { ... }'],Es=L,Et=L,Ex=[0,[2,0,[11," is a union, so it has no functions of its own: match it on its types first.\nTo call the same function on each of its types, make them implement a contract, then: union ",[2,0,[11,oK,0]]]],"%s is a union, so it has no functions of its own: match it on its types first.\nTo call the same function on each of its types, make them implement a contract, then: union %s implements Contract { ... }"],Ez=c,EA=[0,[2,0,[11," is a union, so its functions are those of its contracts: ",[2,0,[11,".\nFor another one, match it on its types first.",0]]]],"%s is a union, so its functions are those of its contracts: %s.\nFor another one, match it on its types first."],Ew=[0,[11,"A value of type ",[2,0,[11," has no functions.",0]]],"A value of type %s has no functions."],EE=[0,[11,"\nTo add one, write in ",[2,0,[11,".vex: function (",[2,0,[11,aL,[2,0,[11,b6,[2,0,[11,hL,0]]]]]]]]],"\nTo add one, write in %s.vex: function (%s: %s) %s(...): Type { ... }"],EH=n,EF=c,EG=[0,[2,0,[11,dS,[2,0,[11,'". It has: ',[2,0,[12,46,[2,0,0]]]]]]],'%s has no function "%s". It has: %s.%s'],E3=[0,bj,[0,a7,[0,a1,0]]],E$=[0,[12,39,[2,0,[11,jv,0]]],jY],E6="Maybe.Some needs a value. Write: Maybe.Some(value = ...)",E7="Maybe.None holds no value. Write: Maybe.None",E8="The compiler cannot tell what this Maybe holds here. Give it a type, for example: variable nickname: Maybe<String> = Maybe.None",E5=[0,[11,"'Maybe.",[2,0,[11,"' does not exist. Use Maybe.Some(value = ...) or Maybe.None.",0]]],"'Maybe.%s' does not exist. Use Maybe.Some(value = ...) or Maybe.None."],E9=[0,[11,"'Boolean.",[2,0,[11,"' does not exist. Use Boolean.True or Boolean.False.",0]]],"'Boolean.%s' does not exist. Use Boolean.True or Boolean.False."],E_=[0,[11,"Boolean.",[2,0,[11," takes no value.",0]]],"Boolean.%s takes no value."],E4="The compiler cannot tell which Result type this is here. Put it in a place with a known type, for example: variable x: Result<Integer, OverflowError> = ...",Fa=n,Fb=[0,[11,"'await' can only be used inside an async function. Declare it: async function ",[2,0,[11,hm,0]]],"'await' can only be used inside an async function. Declare it: async function %s(...)"],Fd="'await' cannot be used here.",Fc=[0,[11,"Only an async call can be awaited, but this is ",[2,0,[12,46,0]]],"Only an async call can be awaited, but this is %s."],Fe="'again' runs the function it is written in again, so it cannot be used in an anonymous function.",Fj="'again' runs a function again, as a loop, so it can only be used inside a function.",Ff=[0,[2,0,[11," is async, so its next round is awaited like any async call: return again await ...",0]],"%s is async, so its next round is awaited like any async call: return again await ..."],Fi=" and with the same types",Fg=n,Fh=[0,[11,"'again' runs ",[2,0,[11," again, as a loop, so it can only call that function itself, on a value of the same type",[2,0,[12,46,0]]]]],"'again' runs %s again, as a loop, so it can only call that function itself, on a value of the same type%s."],Fv="'try' cannot be used at the top level. Handle the Result with 'match' and return an exit code.",Fk=[0,[11,"'try' can only be used in a function that returns a Result, but ",[2,0,[11," returns ",[2,0,[12,46,0]]]]],"'try' can only be used in a function that returns a Result, but %s returns %s."],Fm=[0,[11,"Return Result<..., ",[2,0,[11,">, the built-in union of both, or handle this error with 'match'.",0]]],"Return Result<..., %s>, the built-in union of both, or handle this error with 'match'."],Ft=[0,[11,"Add ",[2,0,[11," to the union ",[2,0,[11,", or handle this error with 'match'.",0]]]]],"Add %s to the union %s, or handle this error with 'match'."],Fo="total",Fr=n,Fs=[0,[11,"Handle this error with 'match', or declare a union that holds both and return Result<..., ",[2,0,[11,">:\nunion ",[2,0,[11,dT,[2,0,[12,e$,0]]]]]]],"Handle this error with 'match', or declare a union that holds both and return Result<..., %s>:\nunion %s {\n%s}"],Fn=[0,[11,"This 'try' can pass on ",[2,0,[11,oh,[2,0,[11," can only fail with ",[2,0,[11,n1,[2,0,0]]]]]]]],"This 'try' can pass on %s, but %s can only fail with %s.\n%s"],Fu="This call is async and is never awaited, so it never runs. Write: try await ...",Fl=[0,[11,"Only a Result can be tried, but this is ",[2,0,[12,46,0]]],"Only a Result can be tried, but this is %s."],Fw="The compiler cannot tell what this empty list holds. Give it a type: variable names: List<String> = []",Fy="An empty list is written [].",Fz="An empty map is written [:].",Fx=[0,[11,"Only a Set is made with empty(), not ",[2,0,[12,46,0]]],"Only a Set is made with empty(), not %s."],FG=L,FH=[0,[2,0,[12,46,[2,0,[11," is a function: call it with (...).",0]]]],"%s.%s is a function: call it with (...)."],FA=[0,0],FB=[0,[2,0,[11,dS,[2,0,[11,'" written this way.',0]]]],'%s has no function "%s" written this way.'],FD=c,FE=[0,[2,0,[12,60,[2,0,[12,62,0]]]],hA],FF=[0,[2,0,[11,dS,[2,0,[11,mS,[2,0,[12,46,[2,0,[11,hL,0]]]]]]]],qf],Ga=[0,[11,'its parameter "',[2,0,[11,fP,[2,0,[11,f2,[2,0,0]]]]]],'its parameter "%s" is %s, not %s'],F_=c,F$=[0,[11,"this function's parameters are (",[2,0,[11,"): the names must be the same, in the same order",0]]],"this function's parameters are (%s): the names must be the same, in the same order"],Gb=[0,[11,"this function returns ",[2,0,0]],"this function returns %s"],Gc="this function is async",Gd="this function is not async",F9=[0,[11,bI,[2,0,[11,oh,[2,0,[12,46,0]]]]],"Expected %s, but %s."],F2=b(0,0,0),F4=b(eV,0,0),F3=[0,[7,0,0,0,[11," is not a valid exit code. It must be between 0 and 255.",0]],"%Ld is not a valid exit code. It must be between 0 and 255."],Gg=cU,Gh=[0,cU,0],Gi=eh,Gj=[0,W,[0,f,0]],Gk=bP,Gl=W,Gm=f,Go="This Result carries Nothing, so Result.Ok takes no value. Write: Result.Ok",Gp=[0,[11,"Result.Ok needs ",[2,0,[11," value here. Write: Result.Ok(value = ...)",0]]],"Result.Ok needs %s value here. Write: Result.Ok(value = ...)"],Gq="Result.Error needs an error value, for example one bound in a match arm: Result.Error(value = error)",Gn=[0,[11,"'Result.",[2,0,[11,"' does not exist. Use Result.Ok or Result.Error.",0]]],"'Result.%s' does not exist. Use Result.Ok or Result.Error."],Gf=[0,C,3470,19],Ge=[0,[11,bI,[2,0,[11,": give a function written here, like ",[2,0,[11,cz,0]]]]],"Expected %s: give a function written here, like %s { ... }"],F6=[0,[11,bI,[2,0,[11,", but this is a Result.",0]]],"Expected %s, but this is a Result."],F7=[0,[11,bI,[2,0,[11,", but this is a Maybe.",0]]],"Expected %s, but this is a Maybe."],F5=[0,[12,39,[2,0,[12,46,[2,0,[11,"' is not a variant of Result.",0]]]]],"'%s.%s' is not a variant of Result."],F8=[0,[11,bI,[2,0,[11,", but this is an empty list.",0]]],"Expected %s, but this is an empty list."],FP=n,FO=[0,[11,"Expected Float, but this is an Integer. Numbers are never converted: write ",[2,0,[11,kh,0]]],"Expected Float, but this is an Integer. Numbers are never converted: write %s.0"],FU=dw,FV=dw,FS=n,FT=[0,[11,"Expected Symbol, but this is a String. Texts are never converted: write Symbol(value = ",[2,0,[12,41,0]]],"Expected Symbol, but this is a String. Texts are never converted: write Symbol(value = %s)"],FW=c,FX=[0,[11,bI,[2,0,[11,dx,[2,0,[11,", which does not implement it.\nTo promise it, write: union ",[2,0,[11,d2,[2,0,[11," { ... }\nEach of its types must implement ",[2,0,aah]]]]]]]]]],"Expected %s, but this is %s, which does not implement it.\nTo promise it, write: union %s implements %s { ... }\nEach of its types must implement %s too."],FY=c,FZ=[0,[11,bI,[2,0,[11,dx,[2,0,[11,", which does not implement it.\nTo promise it, write: enumerable ",[2,0,[11,d2,[2,0,[11,cz,0]]]]]]]]],"Expected %s, but this is %s, which does not implement it.\nTo promise it, write: enumerable %s implements %s { ... }"],FQ="The console platform requires the program to return an exit code: a number from 0 to 255, written directly.",FR=[0,[11,bI,[2,0,[11,dx,[2,0,[11,".\nEvery argument is a literal, so the compiler already checked this value: it cannot fail. Write the type ",[2,0,[12,46,0]]]]]]],"Expected %s, but this is %s.\nEvery argument is a literal, so the compiler already checked this value: it cannot fail. Write the type %s."],FN=[0,[11,bI,[2,0,[11,dx,[2,0,[11,": it can fail.\nHandle the failure first, with 'try' inside a function or with 'match'.",0]]]]],"Expected %s, but this is %s: it can fail.\nHandle the failure first, with 'try' inside a function or with 'match'."],FL=c,FM=[0,[11,bI,[2,0,[11,dx,[2,0,[11,", which does not implement it.\nTo promise it, write: type ",[2,0,[11,d2,[2,0,[11,cz,0]]]]]]]]],"Expected %s, but this is %s, which does not implement it.\nTo promise it, write: type %s implements %s { ... }"],FJ=n,FI=[0,[11,"Expected Decimal, but this is ",[2,0,[11,". Numbers are never converted: write Decimal(value = ",[2,0,[12,41,0]]]]],"Expected Decimal, but this is %s. Numbers are never converted: write Decimal(value = %s)"],F1=[0,[11,bI,[2,0,[11,dx,[2,0,[11,". Only a single value is given as its contract.\nGive this one the type ",[2,0,[11,rj,0]]]]]]],"Expected %s, but this is %s. Only a single value is given as its contract.\nGive this one the type %s where it is made."],F0=[0,[11,bI,[2,0,[11,dx,[2,0,[11,". Only a single value is given as its union.\nGive this one the type ",[2,0,[11,rj,0]]]]]]],"Expected %s, but this is %s. Only a single value is given as its union.\nGive this one the type %s where it is made."],FK=[0,[11,bI,[2,0,[11,dx,[2,0,[12,46,0]]]]],"Expected %s, but this is %s."],GB=[0,[11,g6,[2,0,[12,46,[2,0,[11,rh,0]]]]],"This match is not exhaustive: %s.%s is missing."],Gw=L,Gt=[0,[11,f_,[2,0,[11,oU,[2,0,[11,f2,[2,0,[12,46,[2,0,[12,46,0]]]]]]]]],"This is %s, so it is matched with %s, not %s.%s."],Gx=" or ",Gy=[0,[12,39,[2,0,[12,46,[2,0,[11,"' does not exist. Use ",[2,0,[12,46,0]]]]]]],"'%s.%s' does not exist. Use %s."],Gu=[0,[12,39,[2,0,[12,46,[2,0,[11,"' is matched twice.",0]]]]],"'%s.%s' is matched twice."],Gv=[0,[2,0,[12,46,[2,0,[11," carries nothing here, so there is nothing to bind. Write: ",[2,0,[12,46,[2,0,[11,jt,0]]]]]]]],"%s.%s carries nothing here, so there is nothing to bind. Write: %s.%s ->"],GA="The variant 'Error' must be qualified. Write 'Result.Error'.",Gz=[0,[11,f_,[2,0,[11,oU,[2,0,[11,f2,[2,0,[12,46,0]]]]]]],"This is %s, so it is matched with %s, not %s."],Gr=L,Gs=pd,GC=[0,[11,"This value is the error ",[2,0,[11,rr,[2,0,[12,46,[2,0,[11,"' cannot match it. Match its error types instead, like: ",[2,0,[11,jt,0]]]]]]]]],"This value is the error %s, so '%s.%s' cannot match it. Match its error types instead, like: %s ->"],GD=[0,[11,"This value is ",[2,0,[11,rr,[2,0,[12,46,[2,0,[11,"' cannot match it. Match its types instead, like: ",[2,0,[11,jt,0]]]]]]]]],"This value is %s, so '%s.%s' cannot match it. Match its types instead, like: %s ->"],GE=c,GF=[0,[11,"A match on errors names each one, so a new error is never missed: Error cannot stand for the rest.\nStill to match here: ",[2,0,[12,46,0]]],"A match on errors names each one, so a new error is never missed: Error cannot stand for the rest.\nStill to match here: %s."],GG=[0,[2,0,[11," is not an error type, so it cannot match an error.",0]],"%s is not an error type, so it cannot match an error."],GH=[0,[2,0,[11,pv,[2,0,[12,46,0]]]],m1],GI=[0,[2,0,[11,pv,[2,0,[12,46,0]]]],m1],GJ=[0,[11,"This arm never runs: ",[2,0,[11," is already matched above.",0]]],"This arm never runs: %s is already matched above."],GK=c,GL=[0,[2,0,[11," holds ",[2,0,[11,", already matched above, so here it would stand for the rest.\nName each one left instead: ",[2,0,[12,46,0]]]]]],"%s holds %s, already matched above, so here it would stand for the rest.\nName each one left instead: %s."],GQ=[0,[11,g6,[2,0,[11," are missing.",0]]],"This match is not exhaustive: %s are missing."],GM=c,GN="errors",GP="types",GO=[0,[11,g6,[4,0,0,0,[12,32,[2,0,[11," are missing: ",[2,0,[11,".\nAdd an arm for each one.",0]]]]]]],"This match is not exhaustive: %d %s are missing: %s.\nAdd an arm for each one."],GR=[0,[11,g6,[2,0,[11,rh,0]]],"This match is not exhaustive: %s is missing."],GT=oJ,GU=L,GV=[0,[12,34,[2,0,[11,fP,[2,0,[11," here, not ",[2,0,[11,". Write: ",[2,0,[12,40,[2,0,aai]]]]]]]]]],'"%s" is %s here, not %s. Write: %s(%s: %s) ->'],GX=[0,2,[0,3,0]],GY=[0,[2,0,[12,9,[4,0,0,0,[12,9,[4,0,0,0,[12,9,[2,0,[12,10,0]]]]]]]],"%s\t%d\t%d\t%s\n"],GZ=[0,[11,'Write the type of "',[2,0,[11,"\", like a variable's: ",[2,0,[12,40,[2,0,[11,aL,[2,0,[11,qS,0]]]]]]]]],'Write the type of "%s", like a variable\'s: %s(%s: %s) ->'],GW=[0,[12,34,[2,0,[11,mM,0]]],p6],G9="This call is async and is never awaited, so it never runs. Write: match await ...",G1=[0,[0,cy,7],[0,[0,ef,7],0]],G2=a7,G3=ah,G4=b9,G5=bj,G6=[0,[0,dy,7],0],G7=b3,G8=a1,GS=[0,[11,"Only a Result, a Maybe, a Boolean, an enumerable, a union or an error can be matched, but this is ",[2,0,[12,46,0]]],"Only a Result, a Maybe, a Boolean, an enumerable, a union or an error can be matched, but this is %s."],G0="Every arm of this match ends with return, so the match never gives a value.\nReturn the match instead: return match ... { ... -> value }",G_=[0,[2,0,[11," cannot be compared: ",[2,0,[11," stands for any type, and some types cannot be compared.\nConstraints on type parameters, to say what ",[2,0,[11," must allow, come later.",0]]]]]],"%s cannot be compared: %s stands for any type, and some types cannot be compared.\nConstraints on type parameters, to say what %s must allow, come later."],G$=[0,[2,0,[11," cannot be compared, because it can hold ",[2,0,[11,", which cannot be compared.",0]]]],"%s cannot be compared, because it can hold %s, which cannot be compared."],Ha=[0,[11,"The compiler cannot tell what ",[2,0,[11," stands for in this call to ",[2,0,[11,". Give the value its type where it goes, like:\nvariable name: Type<...> = ...",0]]]]],"The compiler cannot tell what %s stands for in this call to %s. Give the value its type where it goes, like:\nvariable name: Type<...> = ..."],Hb=c,Hc=[0,[12,39,[2,0,[12,46,[2,0,[11,"' does not exist. The variants of ",[2,0,[11," are: ",[2,0,[12,46,0]]]]]]]]],"'%s.%s' does not exist. The variants of %s are: %s."],Hh=[0,[11,nv,[2,0,[11,pw,[2,0,[11,cn,0]]]]],oT],Hd=[0,[11,m3,[2,0,[11,nj,0]]],mH],He=[0,[12,34,[2,0,[11,oS,0]]],nH],Hf=c,Hg=[0,[12,34,[2,0,[11,pJ,[2,0,[11,mx,[2,0,[12,46,0]]]]]]],qb],Hv=dZ,Hw=[0,dZ,0],Hx=af,Hy=[0,af,0],Hz=[0,[11,"find gives the first item for which its function gives Boolean.True, but this function returns ",[2,0,[12,46,0]]],"find gives the first item for which its function gives Boolean.True, but this function returns %s."],HA=af,HB=[0,af,0],HC=[0,[11,"filter keeps the items for which its function gives Boolean.True, but this function returns ",[2,0,[12,46,0]]],"filter keeps the items for which its function gives Boolean.True, but this function returns %s."],HD=f,HE=[0,f,0],HF=[0,eg,[0,af,0]],HG=af,HI=[0,[11,"This function returns the next total, ",[2,0,[11,", so the total it receives is ",[2,0,[11," too: this parameter must be ",[2,0,[11,f2,[2,0,[12,46,0]]]]]]]]],"This function returns the next total, %s, so the total it receives is %s too: this parameter must be %s, not %s."],HH=eg,Hj=[0,"The values unique() compares"],Hk=[0,nS],Hl=[0,ga],Hn=[0,fN],Hm=[0,[11,"Only a List<Entry<K, V>> becomes a Map, but this is a List<",[2,0,[11,">. Make entries first, with map:\nitems.map(with = function (item: ",[2,0,[11,"): Entry<K, V> { return Entry(key = ..., value = ...) })",0]]]]],"Only a List<Entry<K, V>> becomes a Map, but this is a List<%s>. Make entries first, with map:\nitems.map(with = function (item: %s): Entry<K, V> { return Entry(key = ..., value = ...) })"],Hp=[0,P],Ho=[0,[11,"Only a List<Integer>, a List<Float> or a List<Decimal> can be summed, but this is a List<",[2,0,[11,">.",0]]],"Only a List<Integer>, a List<Float> or a List<Decimal> can be summed, but this is a List<%s>."],Hq=af,Hr=[0,af,0],Hs=dp,Ht=[0,dp,0],Hu=[0,[11,"Only a List<String> can be joined, but this is a List<",[2,0,[11,">. Make texts first, with map.",0]]],"Only a List<String> can be joined, but this is a List<%s>. Make texts first, with map."],Hi=[0,[11,'A List has no function "',[2,0,[11,'". It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),\nmap(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),\nsum(), join(separator = <String>), unique(), to_map(), to_set().',0]]],'A List has no function "%s". It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),\nmap(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),\nsum(), join(separator = <String>), unique(), to_map(), to_set().'],HK=W,HL=[0,W,0],HM=[0,W,[0,f,0]],HN=W,HO=f,HP=W,HQ=[0,W,0],HR=W,HS=[0,W,0],HJ=[0,[11,'A Map has no function "',[2,0,[11,'". It has: length(), is_empty(), equals(value = <Map>), get(key = <key>), has(key = <key>),\nwith(key = <key>, value = <value>), without(key = <key>), keys(), values(), entries().',0]]],'A Map has no function "%s". It has: length(), is_empty(), equals(value = <Map>), get(key = <key>), has(key = <key>),\nwith(key = <key>, value = <value>), without(key = <key>), keys(), values(), entries().'],HY=f,HZ=[0,f,0],HT=[0,[11,'A Set has no function "',[2,0,[11,'". It has: length(), is_empty(), equals(value = <Set>), has(value = <value>),\nwith(value = <value>), without(value = <value>), union(value = <Set>), intersection(value = <Set>),\ndifference(value = <Set>), values().',0]]],'A Set has no function "%s". It has: length(), is_empty(), equals(value = <Set>), has(value = <value>),\nwith(value = <value>), without(value = <value>), union(value = <Set>), intersection(value = <Set>),\ndifference(value = <Set>), values().'],HU=f,HV=[0,f,0],HW=f,HX=[0,f,0],H7=[0,[11,"This list function gives it ",[2,0,[11," here, so this parameter must be ",[2,0,[11,f2,[2,0,[12,46,0]]]]]]],"This list function gives it %s here, so this parameter must be %s, not %s."],H5=je,H6=[0,[12,34,[2,0,[11,mM,0]]],p6],H0="1 value",H$=[0,[4,0,0,0,[11," values",0]],"%d values"],H2=[0,[12,34,[2,0,[11,pi,0]]],qu],H3="1 parameter",H_=[0,[4,0,0,0,[11," parameters",0]],"%d parameters"],H4=[0,[11,"This function takes ",[2,0,[11,", but this list function gives it ",[2,0,[12,46,0]]]]],"This function takes %s, but this list function gives it %s."],H8=nf,H9=hD,H1="Expected a function without a name, like with = function (item: Type): Type { ... }",Ie=[0,[11,nv,[2,0,[11,pw,[2,0,[11,cn,0]]]]],oT],Ia=[0,[11,m3,[2,0,[11,nj,0]]],mH],Ib=[0,[12,34,[2,0,[11,oS,0]]],nH],Ic=c,Id=[0,[12,34,[2,0,[11,pJ,[2,0,[11,mx,[2,0,[12,46,0]]]]]]],qb],If=oJ,Ig=[0,[12,34,[2,0,[11,'" already exists. Values are immutable and names cannot be reused, so pick another one.',0]]],'"%s" already exists. Values are immutable and names cannot be reused, so pick another one.'],Ij="This Result is never handled. Handle it with 'match'.",Ik="This Result is never handled. Use 'try' to pass its error on, or 'match' to handle it.",Ii=[0,[11,"This ",[2,0,[11," value is never used. Store it with 'variable', or remove it.",0]]],"This %s value is never used. Store it with 'variable', or remove it."],Ih=[0,C,4078,26],Im=[0,[11,"This last step calls ",[2,0,[11," again, so the function is a loop.",0]]],"This last step calls %s again, so the function is a loop."],Io=[0,[2,0,[11," Say so with again: ",[2,0,[11," ...",0]]]],"%s Say so with again: %s ..."],Ip=[0,[2,0,[11," Say so: make the arm a block that leaves with again, like:\n... -> { ",[2,0,[11," ... }",0]]]],"%s Say so: make the arm a block that leaves with again, like:\n... -> { %s ... }"],In=[0,[2,0,[11," Say so: leave the function with ",[2,0,[11," ... instead of yield.",0]]]],"%s Say so: leave the function with %s ... instead of yield."],Il="return again await",Iq="return again",Ir="'yield' can only end a block arm, to give the arm its value. To leave the function, use return.",Is=[0,[2,0,[11," must end with a return.",0]],"%s must end with a return."],It="The console platform requires the program to end with: return <exit code from 0 to 255>.",Iu="This arm block must end with 'yield <value>' to give the arm its value, or with 'return' to leave the function.",Md=nG,Me=d3,Mf=ni,Mg=dg,Mh=d0,Mi=cp,Mj=bC,Mk=cr,Ml=du,Mm=a7,Mn=ej,Mo="ExitCode",Mp=bk,Mr=rd,Ms=[0,[11,"Result_",[2,0,[12,95,[2,0,0]]]],"Result_%s_%s"],Mt="List_",Mu=[0,[11,"Map_",[2,0,[12,95,[2,0,0]]]],"Map_%s_%s"],Mv=[0,[11,"Entry_",[2,0,[12,95,[2,0,0]]]],"Entry_%s_%s"],Mw="Set_",Mx="Maybe_",My=d3,Mz=[0,[11,"Fn_",[2,0,[11,"_to_",[2,0,0]]]],"Fn_%s_to_%s"],Mq=ah,MF="int",MA="int64_t",MB="double",MC="vex_Decimal",ME="vex_Bytes",MG="vex_Test",MI="vex_T_",MJ="vex_U_",MK="vex_E_",ML=rd,MM=d_,MN=q0,MO=d_,MP=q0,MQ=d_,MR="vex_C_",MS=d_,MD=fQ,MH="VexError",Nc=[0,C,5542,99],Nd=[0,C,5534,99],Ne=[0,C,5548,109],Nf=[0,C,5555,15],Ng=[0,C,5544,97],Nh=[0,C,5546,99],$1=[0,0],$9=[0,5000000],$2="The program ran for too long in the playground, and was stopped.",$3=qI,$4="stack overflow",$6="call stack",$7="too much recursion",$5=qI,$8="The playground failed to run this program: ",$0="press Format to rewrite it",$Z=[0,[11,"The playground checks one file, so it only imports from vex, not from ",[2,0,[12,46,0]]],"The playground checks one file, so it only imports from vex, not from %s."],$Y="The playground checks a program, so the file starts with: platform console",$W="This program is nested too deeply for the compiler.",$X="The compiler failed unexpectedly: ",$V=[0,[11,"This file is not formatted: ",[2,0,[11,n1,[2,0,0]]]],"This file is not formatted: %s.\n%s"],$U="This blank line would be gone.",$R="A blank line would come before this one.",$S="This line would read:\n",$T="This line would be gone.",$Q="The formatter could not rewrite this file without changing it. Please report it.",$M=ox,$N=bA,$O=bA,$P=[0,oR,0],$E=aq,$F=L,$G="${",$C="eof",$D="w ",$H=n,$I="t ",$J="i ",$K="f ",$L="s ",_Y=bz,_W=cX,_V=dz,_U=[0,d5,[0,bU,[0,dr,[0,eO,0]]]],_X=bz,$w=b5,$x=b5,$y=n,$A=[0,[11,"from ",[2,0,[11,jF,[2,0,0]]]],"from %s import %s"],_6=bz,_7=n,_8=aN,__=dQ,_9=n,_$=a8,$b=cA,$a=n,$c=L,$e=L,$d=n,$f=ba,$g=n,$h=ds,$j=ds,$k=f5,$i=n,$l=aN,$m=f5,$o=a8,$n=n,$r=bA,$p=n,$q=bA,$s=bB,$t=aq,$u=n,$v=bA,_2=b5,_3=n,_1='"""',_4=n,_5='"""\n',_0=[0,a8,[0,cA,[0,aq,0]]],_Z=[0,a8,[0,cA,[0,aq,0]]],_T=me,_O=g_,_Q=fT,_M=me,_N=e3,_S=eb,_R="header",_P=pS,_L=L,_I=aq,_J=cA,_K=a8,_H=n,_F=[0,cX,[0,dz,[0,ba,[0,L,[0,ds,[0,jm,0]]]]]],_G=[0,cX,[0,dz,[0,ba,[0,bz,[0,bB,[0,aN,[0,ds,[0,f5,0]]]]]]]],$B=L,$z=n,_A=n,_B=n,_D=b5,_C=b5,_E=dz,Yg=aL,X8=a,X1=nX,X2=mD,X3=dw,X4=dw,X5="Boolean.True",X6="Boolean.False",X7=ej,X9=nJ,X_=d$,X$=c,Ya=q1,Yb=cA,Yc=c,Yd=dQ,Ye="[:]",Yf=cA,Yh=c,Yi=dQ,Yj=f,Yk=W,Yl=[0,[11,"Entry(key = ",[2,0,[11,", value = ",[2,0,[12,41,0]]]]],"Entry(key = %s, value = %s)"],Ym=[0,[11,jH,[2,0,[11,pc,0]]],pE],Yn="].to_set()",Yo=c,Yp=dQ,Yq="Maybe.None",Yr=a8,Ys="Maybe.Some(value = ",X0=L,XZ="cannot show a value of type ",Zi=[0,2,b(0,0,0)],Zj=[0,0,b(0,0,0)],Zb=b(0,0,0),Zc=b(0,0,0),Zd=b(0,0,0),Ze=b(1,0,0),Zf=b(0,0,0),Zg=b(0,0,0),Zh=b(1,0,0),YY=b(0,0,0),YZ=b(hd,0,0),YQ="\xe2\x9c\x93 ",YR=aL,YS="\xe2\x9c\x97 ",YP="a test gave no Result",YO=jT,YC=f,YD=W,Yy=d4,Yz=ek,Yw=az,Yx=az,YA=n,YB="map literal",YJ=hy,YL=dh,YK=bk,YE=f,YF=f,YG=W,YH=W,YI=bP,YT=[0,[4,0,0,0,[11," passed, ",[4,0,0,0,[11," failed",0]]]],"%d passed, %d failed"],YU=b(0,0,0),YV=b(1,0,0),YN=jT,YW=fc,YX=a_,Y0="Random.shuffle",Y1="Random.pick",Y2=b_,Y3=b4,Y5=eW,Y4=qp,Y6=b_,Y7=b4,Y8=dl,Y_=b(0,0,0),Za=b(18,0,0),Y$=P,Zk=eW,Zl=P,Y9=m2,Zn=b(0,0,0),Zo=hb,Zm=oH,Zq=[7,0],Zp=o4,Zr=f8,Zt="Expected Boolean.True, but got Boolean.False.",Zu=[6,1],Zv=f,Zx="Expected Boolean.False, but got Boolean.True.",Zy=[6,0],Zz=f,ZA=a9,ZB=nM,ZC=cW,ZD=f4,ZE=[0,[11,bI,[2,0,[11,", but got ",[2,0,[12,46,0]]]]],"Expected %s, but got %s."],Zs=mo,Zw=[7,0],YM=[0,[2,0,[12,46,[2,0,0]]],nl],ZF=f,ZG=jg,ZH=f9,ZI=[7,0],ZJ="again outside a return",ZK=fT,ZL="no arm matched",ZM=[17,0],ZN="again on another function",ZO="a block without yield",ZP="a function without return",ZQ="receiver",ZR=[0,[2,0,[11," has no function ",[2,0,0]]],"%s has no function %s"],ZS=nq,ZT=nq,ZU=[0,[11,"the built-in function ",[2,0,0]],"the built-in function %s"],Z_=e1,Z7=af,Z1=P,Z2=P,Z3=P,Z0=fY,ZX=W,ZZ=fN,ZY=f,ZW=ga,_d=[6,1],_e=af,_b=[6,1],_c=af,Z$=dZ,_a=b(0,0,0),_f=f,_g=af,_h=eg,_i=eg,Z5=[7,[1,0.]],Z6=[7,[2,b(0,0,0),0]],Z4=[7,[0,b(0,0,0)]],Z8=dp,Z9=e1,ZV="List has no ",_p=f,_q=W,_r=bP,_k=W,_l=W,_m=f,_n=W,_o=W,_j="Map has no ",_v=f,_s=f,_t="set",_w=f,_x=f,_u="Set has no ",Yu=a9,Yv=a9,Yt="not an error",XY=d7,XX="a value without a declared type",XW="an expression without a type",XV="no field ",XU="no record for the field ",XT="no value named ",_y="the program gave no exit code",XS=b(0,0,0),XQ=b(1,0,0),XR=b(0,0,0),XO=[0,[2,0,[11," is imported but never used. Remove this import.",0]],"%s is imported but never used. Remove this import."],XJ=oq,XK=[0,[2,0,[11," is a built-in, and a file imports every built-in it names.\nImport it: from vex import ",[2,0,0]]],"%s is a built-in, and a file imports every built-in it names.\nImport it: from vex import %s"],XL=[0,[2,0,[11,js,[2,0,[11,", the program, which no file can import. Move it to its own file, ",[2,0,[11,pj,0]]]]]],"%s is declared in %s, the program, which no file can import. Move it to its own file, %s.vex."],XN=n,XM=[0,[2,0,[11,js,[2,0,[11,om,[2,0,[11,jF,[2,0,0]]]]]]],qH],XI=".vex",XE=c,XF=[0,[11,"vex has no '",[2,0,[11,"'. Available: ",[2,0,[12,46,0]]]]],"vex has no '%s'. Available: %s."],XG=[0,[11,"from app import ",[2,0,[11," gives the built-in ",[2,0,[11," with the functions of ",[2,0,[11,".vex, so it replaces from vex import ",[2,0,[11,".\nKeep only: from app import ",[2,0,0]]]]]]]]]],"from app import %s gives the built-in %s with the functions of %s.vex, so it replaces from vex import %s.\nKeep only: from app import %s"],XH=[0,[12,39,[2,0,[11,"' is imported twice.",0]]],"'%s' is imported twice."],Nq=[0,[2,0,[11," f_",[2,0,[11,d,0]]]],"%s f_%s; "],NF=c,Ns=mn,Nt=mn,Nu=[0,[11,"typedef struct { int type; void *value; } vex_U_",[2,0,[11,ab,0]]],"typedef struct { int type; void *value; } vex_U_%s;\n"],Nv=mR,Nw=mR,Nx=[0,[11,"typedef struct { int tag; } ",[2,0,[11,ab,0]]],"typedef struct { int tag; } %s;\n"],Ny=[0,[11,"typedef struct { int ok; ",[2,0,[11," value; ",[2,0,[11," error; } ",[2,0,[11,ab,0]]]]]]],"typedef struct { int ok; %s value; %s error; } %s;\n"],Nz=[0,[11,"typedef struct { int64_t length; void *items; } ",[2,0,[11,ab,0]]],"typedef struct { int64_t length; void *items; } %s;\n"],NA=[0,[11,iZ,[2,0,[11," f_key; ",[2,0,[11," f_value; } ",[2,0,[11,ab,0]]]]]]],"typedef struct { %s f_key; %s f_value; } %s;\n"],NB=[0,[11,"typedef struct { void *value; } ",[2,0,[11,ab,0]]],"typedef struct { void *value; } %s;\n"],NC=km,ND=km,NE=[0,[11,"typedef struct { int type; void *value; } vex_C_",[2,0,[11,ab,0]]],"typedef struct { int type; void *value; } vex_C_%s;\n"],NG=n,NH=[0,[11,iZ,[2,0,[11," (*fn)(void *",[2,0,[11,"); void *env; } ",[2,0,[11,ab,0]]]]]]],"typedef struct { %s (*fn)(void *%s); void *env; } %s;\n"],Nl=i6,Nm=i6,Nn="char vex_empty; ",Nr=n,No=nB,Np=[0,[11,iZ,[2,0,[11,j4,[2,0,[11,ab,0]]]]],"typedef struct { %s} %s;\n"],N2=[0,[11,"(vex_decimal_compare(",[2,0,[11,c,[2,0,[11,pI,0]]]]],"(vex_decimal_compare(%s, %s) == 0)"],N4=[0,[11,"vex_Bytes_equals(",[2,0,[11,c,[2,0,[12,41,0]]]]],"vex_Bytes_equals(%s, %s)"],N6=iY,N7=[0,[2,0,[12,40,[2,0,[11,c,[2,0,[12,41,0]]]]]],"%s(%s, %s)"],N1=[0,[12,40,[2,0,[11," == ",[2,0,[12,41,0]]]]],"(%s == %s)"],N3=[0,[11,"(strcmp(",[2,0,[11,c,[2,0,[11,pI,0]]]]],"(strcmp(%s, %s) == 0)"],N5=[0,[11,"((!",[2,0,[11,") == (!",[2,0,[11,"))",0]]]]],"((!%s) == (!%s))"],N8=[0,[11,nc,[2,0,[12,41,0]]],mm],N9=[0,[11,rg,[2,0,[12,41,0]]],pK],N_=[0,[11,qA,[2,0,[12,41,0]]],mV],N$=[0,[11,"vex_symbol_text(",[2,0,[12,41,0]]],"vex_symbol_text(%s)"],Oa=[0,[11,"vex_bytes_text(",[2,0,[12,41,0]]],"vex_bytes_text(%s)"],Ob=[0,[11,"vex_quoted(",[2,0,[12,41,0]]],"vex_quoted(%s)"],Oc=[0,[11,"vex_boolean_text(",[2,0,[12,41,0]]],"vex_boolean_text(%s)"],Od='VEX_TEXT("Nothing")',Oe=qz,Of=[0,[2,0,[12,40,[2,0,[12,41,0]]]],f7],Pd=[0,[11,cD,[2,0,[11,pn,0]]],p8],Pe=[0,[11,cD,[2,0,[11,g7,0]]],hi],Pf=[0,[11,hl,[4,0,0,0,[11,hk,[2,0,[11,ab,0]]]]],kc],O_="b.f_",O$=q8,OH=L,OI=[0,[11,hl,[4,0,0,0,[11,hk,[2,0,[11,ab,0]]]]],kc],OD=[0,[11,cD,[2,0,[11,g7,0]]],hi],OE=[0,[11,hl,[4,0,0,0,[11,hk,[2,0,[11,ab,0]]]]],kc],Oy=n,OA=c,Oz=[0,[2,0,[2,0,[11,a,0]]],"%s%s = "],Ot=q8,Or=[0,[11,"  const char *r = vex_concat(2, s, ",[2,0,[11,");\n  vex_release_text(s);\n  return r;\n",0]]],"  const char *r = vex_concat(2, s, %s);\n  vex_release_text(s);\n  return r;\n"],Oq=[0,[11,"{ const char *x = ",[2,0,[11,"; const char *next = vex_concat(3, s, i ? ",[2,0,[11,' : "", x); vex_release_text(x); vex_release_text(s); s = next; }',0]]]]],'{ const char *x = %s; const char *next = vex_concat(3, s, i ? %s : "", x); vex_release_text(x); vex_release_text(s); s = next; }'],On=[0,[11,fQ,[2,0,[11,a,[2,0,[11,d,0]]]]],rf],Ok=[0,[11,jP,[2,0,[11,a$,0]]],jy],Oj=[0,[12,112,[4,0,0,0,0]],"p%d"],Ol=n,Om=c,Oo=n,Op=[0,[11,E,[2,0,[11,"const char *joined = vex_concat(",[4,0,0,0,[11,c,[2,0,[11,a$,[2,0,[11,"joined; })",0]]]]]]]]],"({ %sconst char *joined = vex_concat(%d, %s); %sjoined; })"],Og=[0,[11,d_,[2,0,[12,95,[2,0,0]]]],j9],Oh=[0,[11,"static int ",[2,0,[12,40,[2,0,[11," a, ",[2,0,[11," b)",0]]]]]]],"static int %s(%s a, %s b)"],Py=[0,[11,"static const char *",[2,0,[12,40,[2,0,[11,jw,0]]]]],"static const char *%s(%s a)"],Oi=[0,[2,0,[11,ab,0]],eU],Ou=nJ,Ov=[0,[11,q9,[2,0,[11,ab,0]]],nd],Ox=[0,'VEX_TEXT(" }")',0],OB=q1,OC=[0,[11,q9,[2,0,[11,ab,0]]],nd],OF=n,OG=[0,[11,"  switch (a.type) {\n",[2,0,[11,qZ,0]]],'  switch (a.type) {\n%s  }\n  return VEX_TEXT("");\n'],OJ=n,OK=[0,[11,"  switch (a.tag) {\n",[2,0,[11,qZ,0]]],'  switch (a.tag) {\n%s  }\n  return VEX_TEXT("");\n'],OL=mG,OM=[0,[11,ay,[2,0,[11,j7,0]]],jU],ON=kn,OO=[0,[11,'  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    ',[2,0,[12,10,[2,0,0]]]],'  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s'],OP=mG,OQ=[0,[11,ay,[2,0,[11,mk,0]]],mZ],OR='VEX_TEXT(": ")',OS=[0,[11,ay,[2,0,[11,oD,0]]],pl],OT=kn,OU=[0,[11,'  if (a.length == 0) return VEX_TEXT("[:]");\n  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    ',[2,0,[12,10,[2,0,0]]]],'  if (a.length == 0) return VEX_TEXT("[:]");\n  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s'],OV=[0,qV,0],OW=mU,OX='VEX_TEXT(", value = ")',OY=og,OZ='VEX_TEXT("Entry(key = ")',O0=[0,[11,m9,[2,0,[11,ab,0]]],"  return %s;\n"],O1='"].to_set()"',O2=[0,[11,ay,[2,0,[11,oD,0]]],pl],O3=kn,O4=[0,[11,jH,[2,0,[11,pc,0]]],pE],O5=[0,[11,"  if (a.length == 0) return ",[2,0,[11,';\n  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    ',[2,0,[12,10,[2,0,0]]]]]],'  if (a.length == 0) return %s;\n  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s'],O6=[0,qV,0],O7=[0,[11,cD,[2,0,[11,g7,0]]],hi],O8='VEX_TEXT("Maybe.Some(value = ")',O9=[0,[11,'  if (!a.value) return VEX_TEXT("Maybe.None");\n  return ',[2,0,[11,ab,0]]],'  if (!a.value) return VEX_TEXT("Maybe.None");\n  return %s;\n'],Pa=oz,Pb=od,Pc=[0,[11,"  (void)a; (void)b;\n  return ",[2,0,[11,ab,0]]],"  (void)a; (void)b;\n  return %s;\n"],Pg=n,Ph=[0,[11,"  if (a.type != b.type) return 0;\n  switch (a.type) {\n",[2,0,[11,"  }\n  return 0;\n",0]]],"  if (a.type != b.type) return 0;\n  switch (a.type) {\n%s  }\n  return 0;\n"],Pi="  return a.tag == b.tag;\n",Pj=[0,[11,ay,[2,0,[11," *)b.items)[i]",0]]],"((%s *)b.items)[i]"],Pk=[0,[11,ay,[2,0,[11,j7,0]]],jU],Pl=[0,[11,"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++)\n    if (!",[2,0,[11,") return 0;\n  return 1;\n",0]]],"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++)\n    if (!%s) return 0;\n  return 1;\n"],Pm=[0,[11,ay,[2,0,[11," *)b.values)[j]",0]]],"((%s *)b.values)[j]"],Pn=[0,[11,ay,[2,0,[11,mk,0]]],mZ],Po=[0,[11,"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++) {\n    int64_t j = vex_map_find(b, (",[2,0,[11,qg,[2,0,[11,ee,[2,0,[11,c,[2,0,[11,");\n    if (j < 0 || !",[2,0,aaj]]]]]]]]]],"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++) {\n    int64_t j = vex_map_find(b, (%s *)a.keys + i, sizeof(%s), %s, %s);\n    if (j < 0 || !%s) return 0;\n  }\n  return 1;\n"],Pp="b.f_value",Pq=mU,Pr="b.f_key",Ps=og,Pt=[0,[11,m9,[2,0,[11,od,[2,0,[11,ab,0]]]]],"  return %s && %s;\n"],Pu=[0,[11,"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++)\n    if (vex_map_find(b, (",[2,0,[11,qg,[2,0,[11,ee,[2,0,[11,c,[2,0,[11,") < 0) return 0;\n  return 1;\n",0]]]]]]]]],"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++)\n    if (vex_map_find(b, (%s *)a.keys + i, sizeof(%s), %s, %s) < 0) return 0;\n  return 1;\n"],Pv=[0,[11,cD,[2,0,[11,pn,0]]],p8],Pw=[0,[11,cD,[2,0,[11,g7,0]]],hi],Px=[0,[11,"  if (!a.value || !b.value) return !a.value && !b.value;\n  return ",[2,0,[11,ab,0]]],"  if (!a.value || !b.value) return !a.value && !b.value;\n  return %s;\n"],Os=[0,C,5948,15],Ow=[0,[12,10,[2,0,[11,dT,[2,0,[11,cB,0]]]]],ht],PC=[0,[11,"({ __auto_type ",[2,0,[11,a,[2,0,[11,d,[2,0,[11,".env = vex_share_env(",[2,0,[11,".env); ",[2,0,aak]]]]]]]]]],"({ __auto_type %s = %s; %s.env = vex_share_env(%s.env); %s; })"],Pz=gb,PA=[0,[2,0,[12,40,[2,0,[12,41,0]]]],f7],PB=[0,[11,"vex_share(",[2,0,[12,41,0]]],"vex_share(%s)"],PH=[0,[11,"vex_release_env((",[2,0,[11,").env); ",0]]],"vex_release_env((%s).env); "],PD=nT,PE=[0,[2,0,[12,40,[2,0,[11,a$,0]]]],"%s(%s); "],PF=n,PG=[0,[11,jP,[2,0,[11,a$,0]]],jy],PP=b5,PQ=p1,PR=hc,PV=p1,PW=[0,[11,"  a.",[2,0,[11,a,[2,0,[11,ab,0]]]]],"  a.%s = %s;\n"],P0="p->f_",P1=n,P2=[0,[11,"    case VEX_KIND_",[2,0,[11,": { vex_P_",[2,0,[11," *p = a.payload; ",[2,0,[11,"break; }\n",0]]]]]]],"    case VEX_KIND_%s: { vex_P_%s *p = a.payload; %sbreak; }\n"],P6=[0,[11,pG,[2,0,[11,qJ,0]]],oC],P7=[0,[11,"    case ",[4,0,0,0,[11,aL,[2,0,[11,"break;\n",0]]]]],"    case %d: %sbreak;\n"],Qg=[0,[11,ay,[2,0,[11," *)a.",[2,0,[11,")[i]",0]]]]],"((%s *)a.%s)[i]"],Qh=n,PM="f_",PN="f_value",PO="f_key",PL=[0,C,6019,17],PI=[0,[11,d_,[2,0,[12,95,[2,0,0]]]],j9],PJ=[0,[11,hu,[2,0,[12,32,[2,0,[12,40,[2,0,[11,jw,0]]]]]]],"static %s %s(%s a)"],QA=[0,[11,qo,[2,0,[12,40,[2,0,[11,jw,0]]]]],"static void %s(%s a)"],PK=[0,[2,0,[11,ab,0]],eU],Qq="  vex_retain(a.items);\n  return a;\n",Qr="  a.name = vex_share(a.name);\n  a.env = vex_share_env(a.env);\n  return a;\n",Qu=o_,Qv=mh,Qw=[0,[11,"  if (a.ok) a.value = ",[2,0,[11,";\n  else a.error = ",[2,0,[11,";\n  return a;\n",0]]]]],"  if (a.ok) a.value = %s;\n  else a.error = %s;\n  return a;\n"],Qx="  if (a.items) vex_retain(a.items);\n  return a;\n",Qz=pg,Qy="  if (a.keys) vex_retain(a.keys);\n  return a;\n",Qt=pg,Qs="  if (a.payload) vex_retain(a.payload);\n  return a;\n",PY="  if (vex_drop(a.items)) vex_free(a.items);\n",PZ="  vex_release_text(a.name);\n  vex_release_env(a.env);\n",P_=o_,P$=mh,Qa=[0,[11,"  if (a.ok) { ",[2,0,[11,"}\n  else { ",[2,0,[11,cB,0]]]]],"  if (a.ok) { %s}\n  else { %s}\n"],Qb=[0,[11,ay,[2,0,[11,j7,0]]],jU],Qc=[0,[11,oe,[2,0,[11,cB,0]]],p7],Qe=n,Qd=[0,[11,"  if (a.items && vex_drop(a.items)) {\n",[2,0,[11,"    vex_free(a.items);\n  }\n",0]]],"  if (a.items && vex_drop(a.items)) {\n%s    vex_free(a.items);\n  }\n"],Qo=[0,[11,pG,[2,0,[11,qJ,0]]],oC],Qp=[0,[11,"  if (a.value && vex_drop(a.value)) {\n    ",[2,0,[11,"\n    vex_free(a.value);\n  }\n",0]]],"  if (a.value && vex_drop(a.value)) {\n    %s\n    vex_free(a.value);\n  }\n"],Qf=[0,C,6036,94],Qi=dm,Qn=n,Qj=fO,Qk=n,Qm=[0,[11,oe,[2,0,[11,cB,0]]],p7],Ql=[0,[11,"  if (a.keys && vex_drop(a.keys)) {\n",[2,0,[11,"    vex_free(a.keys);\n    vex_free(a.values);\n    vex_free(a.slots);\n  }\n",0]]],"  if (a.keys && vex_drop(a.keys)) {\n%s    vex_free(a.keys);\n    vex_free(a.values);\n    vex_free(a.slots);\n  }\n"],P5=[0,C,6059,21],P8=n,P9=[0,[11,"  if (a.value && vex_drop(a.value)) {\n    switch (a.type) {\n",[2,0,[11,"    }\n    vex_free(a.value);\n  }\n",0]]],"  if (a.value && vex_drop(a.value)) {\n    switch (a.type) {\n%s    }\n    vex_free(a.value);\n  }\n"],P3=n,P4=[0,[11,"  if (a.payload && vex_drop(a.payload)) {\n    switch (a.kind) {\n",[2,0,[11,"    }\n    vex_free(a.payload);\n  }\n",0]]],"  if (a.payload && vex_drop(a.payload)) {\n    switch (a.kind) {\n%s    }\n    vex_free(a.payload);\n  }\n"],PU="  return a;\n",PX=n,PS=n,PT=[0,[12,10,[2,0,[11,dT,[2,0,[11,cB,0]]]]],ht],To=[0,[2,0,[12,91,[4,0,0,0,[11,dX,[2,0,[11,d,0]]]]]],"%s[%d] = %s; "],Td=bj,Te=f,Ti=f9,Tf=[0,[2,0,[12,46,[2,0,0]]],nl],Tg=[0,[2,0,[11,bS,[2,0,[11,a,[2,0,[11,di,[2,0,[11,d,0]]]]]]]],fU],Th=[0,[2,0,[11,bS,[2,0,[11,a,[2,0,[11,di,[2,0,[11,d,0]]]]]]]],fU],Tj=n,S6=a1,S7=[0,[11,cD,[2,0,[11,by,[2,0,[11,dW,0]]]]],jh],S8=[0,[2,0,[11,bS,[2,0,[11,a,[2,0,[11,di,[2,0,[11,d,0]]]]]]]],fU],S9=[0,[2,0,[11,bS,[2,0,[11," = *(",[2,0,[11,by,[2,0,[11,".value; (void)v_",[2,0,[11,d,0]]]]]]]]]],"%s v_%s = *(%s *)%s.value; (void)v_%s; "],S_=n,S2=[0,C,6494,81],SX=[0,[11,fM,[2,0,[11,d$,0]]],"{ %s }"],SY=g$,SZ=n,S1=g$,S0=[0,[2,0,[11,f1,[2,0,[11,".tag == ",[4,0,0,0,[11,b6,[2,0,0]]]]]]],"%sif (%s.tag == %d) %s"],SS=a7,R1=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],Sc=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],RO=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],Rz=bR,Rq=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],Q8=[0,[11,fQ,[2,0,[11,a,[2,0,[11,d,0]]]]],rf],Q5=az,QY=bR,QZ=[0,[11,nc,[2,0,[12,41,0]]],mm],Q0=[0,[11,rg,[2,0,[12,41,0]]],pK],Q1=[0,[11,qA,[2,0,[12,41,0]]],mV],Q4=[0,[11,"vex_Boolean_to_string(",[2,0,[12,41,0]]],"vex_Boolean_to_string(%s)"],Q6=[0,[11,j3,[2,0,[12,32,[2,0,[11,a,[2,0,[11,"; vex_c_",[2,0,[11,"_to_string((vex_C_",[2,0,aal]]]]]]]]]],"({ vex_U_%s %s = %s; vex_c_%s_to_string((vex_C_%s){ %s.type, %s.value }); })"],Q7=[0,[11,n4,[2,0,[11,"_to_string(",[2,0,[12,41,0]]]]],"vex_c_%s_to_string(%s)"],Q2=[0,[11,hG,[2,0,[12,95,[2,0,0]]]],jN],Q3=[0,[2,0,[12,40,[2,0,[12,41,0]]]],f7],QS=ob,QT=[0,[11,p_,[7,0,0,0,[12,41,0]]],pX],QU=ob,QW=[0,[11,p_,[7,0,0,0,[12,41,0]]],pX],QV=[0,[11,"((vex_Decimal){ ",[2,0,[11,c,[4,0,0,0,[11,hs,0]]]]],"((vex_Decimal){ %s, %d })"],QX=[0,[11,"vex_bytes_of(",[4,0,0,0,[11,c,[2,0,[12,41,0]]]]],"vex_bytes_of(%d, %s)"],Re='VEX_TEXT("")',Q9=[0,[11,jP,[2,0,[11,a$,0]]],jy],Q_=n,Q$=c,Ra=n,Rb=[0,[11,E,[2,0,[11,fQ,[2,0,[11," = vex_concat(",[4,0,0,0,[11,c,[2,0,[11,a$,[2,0,aam]]]]]]]]]],"({ %sconst char *%s = vex_concat(%d, %s); %s%s; })"],Rc=c,Rd=[0,[11,"vex_concat(",[4,0,0,0,[11,c,[2,0,[12,41,0]]]]],"vex_concat(%d, %s)"],Rf=bR,Rg=bR,Ro=[0,[11,E,[2,0,[12,32,[2,0,[11,a,[2,0,[11,"; vex_Map ",[2,0,[11,rl,[2,0,aan]]]]]]]]]],"({ %s %s = %s; vex_Map %s = ({ %s; }); %s%s%s; })"],Rn=[0,C,6265,68],Rv=dh,Rw=[0,1],Rx=hy,Ry=[0,[11,"({ const char *",[2,0,[11,a,[2,0,[11,d,[2,0,[11,"(vex_Test){ ",[2,0,[11,c,[2,0,aao]]]]]]]]]],"({ const char *%s = %s; %s(vex_Test){ %s, %s }; })"],Rh=kd,Ri=[0,[12,40,[2,0,[11,").value",0]]],"(%s).value"],Rj=[0,[11,bR,[2,0,[11,mz,0]]],"v_%s.env"],Rk=n,Rl=[0,[11,bR,[2,0,[11,mg,0]]],"v_%s.fn"],Rm=[0,1],Rr=f,Rs=W,Rt=n,Ru=[0,[11,E,[2,0,[12,40,[2,0,[11,ax,[2,0,[11,c,[2,0,[11,bQ,0]]]]]]]]],"({ %s(%s){ %s, %s }; })"],Rp=[0,C,6252,64],RA=[0,[11,E,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aap]]]]]]]]]],"({ %s %s = %s; %s %s = %s; %s%s; })"],RB=[0,[11,i1,[2,0,[12,95,[2,0,0]]]],q$],RD=[8,9],RE=[0,[11,"({ vex_List_Test ",[2,0,[11,a,[2,0,[11,kj,[2,0,[11," = vex_test_run(",[2,0,[11,c1,[2,0,aaq]]]]]]]]]],"({ vex_List_Test %s = %s; __auto_type %s = vex_test_run(%s.length, %s.items); %s%s; })"],RF=[8,0],RG=[0,[11,pt,[2,0,[11,a,[2,0,[11,kj,[2,0,[11," = vex_Symbol_from_codes(",[2,0,[11,a$,[2,0,aar]]]]]]]]]],"({ vex_List_Integer %s = %s; __auto_type %s = vex_Symbol_from_codes(%s); %s%s; })"],RH=[0,C,6311,54],RI=".items",RJ=kl,RK=[0,[11,E,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[11,bv,[2,0,aaw]]]]]]]]]],"({ %s %s = %s; %s *%s = %s; for (int64_t %s = %s.length - 1; %s > 0; %s--) { int64_t %s = (int64_t)vex_random_below((uint64_t)%s + 1); %s %s = %s[%s]; %s[%s] = %s[%s]; %s[%s] = %s; } %s %s = { %s.length, %s }; %s%s; })"],RL=[0,C,6302,54],RM=[0,[11,ay,[2,0,[11,by,[2,0,[11,".items)[vex_random_below((uint64_t)",[2,0,[11,".length)]",0]]]]]]],"((%s *)%s.items)[vex_random_below((uint64_t)%s.length)]"],RN=[0,[11,E,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aax]]]]]]]]]],"({ %s %s = %s; %s %s = { 0 }; if (%s.length) %s.value = %s; %s%s; })"],RU=[0,[11,"vex_random_bytes(",[2,0,[12,41,0]]],"vex_random_bytes(%s)"],RV="((int)(vex_random_u64() & 1))",RP=[0,b_,[0,b4,[0,dl,0]]],RT=[0,b_,[0,b4,0]],RQ=c,RR=n,RS=[0,[11,E,[2,0,[11,"vex_random_",[2,0,[12,40,[2,0,[11,mI,0]]]]]]],"({ %svex_random_%s(%s); })"],RW="vex_output_log",RX=[0,1],RY=[8,0],RZ=[0,[11,pt,[2,0,[11,a,[2,0,[11,kj,[2,0,[11," = vex_Bytes_from_integers(",[2,0,[11,a$,[2,0,aay]]]]]]]]]],"({ vex_List_Integer %s = %s; __auto_type %s = vex_Bytes_from_integers(%s); %s%s; })"],Sd=cW,Se=f4,Sf=n,Sg=[0,[11,E,[2,0,[11,"Result_Nothing_Error ",[2,0,[11,dU,[2,0,[11,b6,[2,0,[11," = vex_assertion(1, 0); else { const char *",[2,0,aaB]]]]]]]]]],'({ %sResult_Nothing_Error %s; if (%s) %s = vex_assertion(1, 0); else { const char *%s = %s, *%s = %s; const char *%s = vex_concat(5, "Expected ", %s, ", but got ", %s, "."); vex_release_text(%s); vex_release_text(%s); %s = vex_assertion(0, %s); } %s%s%s; })'],Sa=[0,a9,0],Sb=[0,cW,[0,f4,0]],R0=[0,f,0],R$="vex_assert_equal_",R2="vex_assert_",R3=n,R_=n,R4=c,R5=n,R6=[0,[11,E,[2,0,[2,0,[12,40,[2,0,[11,mI,0]]]]]],"({ %s%s(%s); })"],R7=c,R8=n,R9=[0,[11,E,[2,0,[11,fW,[2,0,[11,a,[2,0,[12,40,[2,0,[11,a$,[2,0,aaC]]]]]]]]]],"({ %s__auto_type %s = %s(%s); %s%s; })"],RC=[0,C,6364,18],SE=[0,[11,E,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aaD]]]]]]]]]],"({ %s %s = %s; %s %s = %s; int %s = %s; %s%s%s; })"],Sy=[0,C,6378,52],Sz=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,[11,a,aaE]]]]]]]]]],ou],SA=[0,[11,cD,[2,0,[11,by,[2,0,[11,dW,0]]]]],jh],SC=[0,[11,E,[2,0,[2,0,[12,32,[2,0,[11,dU,[2,0,[11,ji,[2,0,[11,a,aaF]]]]]]]]]],"({ %s%s %s; if (%s.value) { %s = %s; %s} else %s = %s; %s%s; })"],SD=[0,[11,E,[2,0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,".value ? ",[2,0,[11," : ",aaG]]]]]]]]]],"({ %s%s %s = %s.value ? %s : %s; %s%s; })"],SB=[0,[11,E,[2,0,[2,0,[12,32,[2,0,[11,dU,[2,0,[11,ji,[2,0,[11,hN,aaI]]]]]]]]]],"({ %s%s %s; if (%s.value) { %s = (%s){ .ok = 1, .value = %s }; %s} else %s = (%s){ .ok = 0, .error = %s }; %s%s; })"],Sh=[0,C,6406,17],Si=[0,C,6408,74],Sj=mz,Sk=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,[11,a,aaJ]]]]]]]]]],ou],Sl=mg,Sm=[0,1],Sx=[0,[11,mu,[2,0,[11,a,[2,0,[11,mE,[2,0,[11," = vex_error_message(",[2,0,[11,a$,[2,0,aaK]]]]]]]]]],"({ VexError %s = %s; const char *%s = vex_error_message(%s); %s%s; })"],Sn=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],So=[0,[11,hG,[2,0,[12,95,[2,0,0]]]],jN],Sp=[0,C,6426,60],Sq=[0,[11,n4,[2,0,[12,95,[2,0,0]]]],"vex_c_%s_%s"],Su=n,Sv=bR,Sw=n,St=n,Sr=[0,[11,d_,[2,0,[12,95,[2,0,0]]]],j9],Ss=[0,1],SL=[0,C,6444,57],SM=[0,[11,E,[2,0,[11,bv,[2,0,[11,qh,[2,0,[11,qL,[2,0,[11,a,[2,0,aaL]]]]]]]]]],"({ %s *%s = vex_alloc(sizeof(%s)); *%s = %s; (%s){ %s }; })"],SN=oz,SO=aS,SK=[0,[11,ay,[2,0,[11,ax,[4,0,0,0,[11,hs,0]]]]],"((%s){ %d })"],SJ=[0,[11,ay,[2,0,[11,"){ 0 })",0]]],"((%s){ 0 })"],SI=aS,SH=[0,[11,ay,[2,0,[11,px,[2,0,[11,hs,0]]]]],"((%s){ .ok = 1, .value = %s })"],SF=[0,[11,ay,[2,0,[11,jn,[2,0,[11,hs,0]]]]],"((%s){ .ok = 0, .error = %s })"],SG=[0,C,6454,19],SP=[0,C,6465,17],SQ=dW,SR=[0,[11,E,[2,0,[12,32,[2,0,[11,a,[2,0,[11,op,[2,0,[11,qt,[2,0,aaM]]]]]]]]]],"({ %s %s = %s; if (!%s.ok) { %sreturn (%s){ .ok = 0, .error = %s.error }; } %s; })"],ST=ef,SU=cy,SV=[0,[11,"({ int ",[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,[11,dU,[2,0,aaN]]]]]]]]]],"({ int %s = %s; %s %s; if (%s) { %s } else { %s } %s; })"],SW=[0,C,6488,53],S3=n,S4=[0,[11,E,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aaO]]]]]]]]]],oX],S5=[0,C,6504,54],S$=dy,Ta=b3,Tb=[0,[11,E,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aaP]]]]]]]]]],"({ %s %s = %s; %s %s; if (%s.value) { %s } else { %s } %s; })"],Tk=ah,Tl=b9,Tm=[0,[11,E,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aaQ]]]]]]]]]],"({ %s %s = %s; %s %s; if (%s.ok) { %s } else { %s } %s; })"],Tc=[0,C,6522,77],Tn=[0,C,6456,59],Tp=n,Tq=[0,[11,E,[2,0,[11,bv,[2,0,[11,ea,[4,0,0,0,[11,n9,[2,0,[11,iW,[2,0,aaR]]]]]]]]]],"({ %s *%s = vex_alloc(%d * sizeof(%s)); %s(%s){ %d, %s }; })"],Tr=[0,1],Ts=[0,[11,E,[2,0,[12,40,[2,0,[11,ax,[2,0,[11,bQ,0]]]]]]],qd],Tt=[0,C,6462,18],Tu=[0,C,6217,61],Tv=[0,[11,j3,[2,0,[12,32,[2,0,[11,a,[2,0,[11,nk,[2,0,[11,ax,[2,0,aaS]]]]]]]]]],"({ vex_U_%s %s = %s; (vex_C_%s){ %s.type, %s.value }; })"],Tw=[0,C,6222,78],Tx=[0,[11,E,[2,0,[11,bv,[2,0,[11,g3,[2,0,[11,hF,[2,0,[11,a,[2,0,aaT]]]]]]]]]],"({ %s *%s = vex_alloc(sizeof *%s); *%s = %s; (vex_C_%s){ %d, %s }; })"],Tz=[0,[11,j3,[2,0,[12,32,[2,0,[11,a,[2,0,[11,oY,[2,0,[11,ax,[2,0,aaU]]]]]]]]]],"({ vex_U_%s %s = %s; (vex_U_%s){ %s.type, %s.value }; })"],Ty=[0,[11,E,[2,0,[11,bv,[2,0,[11,g3,[2,0,[11,hF,[2,0,[11,a,[2,0,aaV]]]]]]]]]],"({ %s *%s = vex_alloc(sizeof *%s); *%s = %s; (vex_U_%s){ %d, %s }; })"],TA=[0,C,6261,55],TB=[0,[11,"vex_map_build(0, NULL, NULL, sizeof(",[2,0,[11,fL,[2,0,[11,c,[2,0,[12,41,0]]]]]]],"vex_map_build(0, NULL, NULL, sizeof(%s), 0, %s, %s)"],TC=[0,C,6287,74],TD=n,TE=bR,TF=n,T2=c,T3=n,T4=[0,[2,0,[11,"(&",[2,0,[2,0,[12,41,0]]]]],"%s(&%s%s)"],T0=[0,[2,0,[11,c,[2,0,0]]],"%s, %s"],TU=b5,TV="vex_e->c_",TW=hc,T_=bR,T$=[0,[11,ke,[2,0,[11,a,[2,0,0]]]],m0],Ua=[0,[11,ke,[2,0,[11,oQ,[2,0,0]]]],".c_%s = v_%s"],T6=bR,T7=[0,[11,ke,[2,0,[11,a,[2,0,0]]]],m0],TP=[0,[11,hc,[2,0,[11,bS,[2,0,[11," = vex_env->c_",[2,0,[11,di,[2,0,[11,ab,0]]]]]]]]],"  %s v_%s = vex_env->c_%s; (void)v_%s;\n"],TL=[0,[11,c,[2,0,[11,bS,[2,0,0]]]],n2],TI=[0,[2,0,[11," c_",[2,0,[11,d,0]]]],"%s c_%s; "],TG=[0,C,6609,11],TH="_env",TJ=n,TK=[0,[11,"typedef struct { void (*vex_drop)(void *); ",[2,0,[11,j4,[2,0,[11,ab,0]]]]],"typedef struct { void (*vex_drop)(void *); %s} %s;\n"],TM=n,TN=[0,[11,hu,[2,0,[12,32,[2,0,[11,"(void *vex_envp",[2,0,[12,41,0]]]]]]],"static %s %s(void *vex_envp%s)"],TO=[0,[2,0,[11,ab,0]],eU],TQ=n,TR=[0,[12,10,[2,0,[11," {\n  ",[2,0,[11," *vex_env = vex_envp;\n  (void)vex_env;\n",[2,0,[2,0,[11,cB,0]]]]]]]],"\n%s {\n  %s *vex_env = vex_envp;\n  (void)vex_env;\n%s%s}\n"],TS=aS,T8=c,T9=[0,[11,pf,[2,0,[11,"_drop, ",[2,0,0]]]],".vex_drop = %s_drop, %s"],Ub=c,TT=[0,[11,qo,[2,0,[11,"_drop(void *vex_p);\n",0]]],"static void %s_drop(void *vex_p);\n"],TX=n,TY=[0,[11,"\nstatic void ",[2,0,[11,"_drop(void *vex_p) {\n  ",[2,0,[11," *vex_e = vex_p;\n  (void)vex_e;\n",[2,0,[11,cB,0]]]]]]],"\nstatic void %s_drop(void *vex_p) {\n  %s *vex_e = vex_p;\n  (void)vex_e;\n%s}\n"],TZ=[0,[11,pf,[2,0,[11,"_drop",0]]],".vex_drop = %s_drop"],T1=[0,[2,0,[11,bv,[2,0,[11,g3,[2,0,[11,hF,[2,0,[11,hN,[2,0,[11,ax,aaW]]]]]]]]]],"%s *%s = vex_alloc(sizeof *%s); *%s = (%s){ %s }; "],T5=[0,[2,0,[12,32,[2,0,[11,m5,[2,0,[11,d6,0]]]]]],"%s %s = { %s }; "],Uc=[0,[2,0,[11,bv,[2,0,[11,ea,[2,0,[11,f6,[2,0,[11,iW,[2,0,[11,bv,aa1]]]]]]]]]],"%s *%s = vex_alloc(%s.length * sizeof(%s)); %s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) { %s[%s] = ((%s *)%s.items)[%s].f_key; %s[%s] = ((%s *)%s.items)[%s].f_value; } vex_Map %s = vex_map_build(%s.length, %s, %s, sizeof(%s), sizeof(%s), %s, %s); vex_free(%s); vex_free(%s); %s"],Ud=[0,C,6623,58],Uw=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],Ue=n,Uf=[0,[11,jB,[2,0,[11,a,[2,0,[11,d,[2,0,0]]]]]],q6],Ug=[0,[11,"sizeof(",[2,0,[11,ee,[2,0,[11,c,[2,0,0]]]]]],"sizeof(%s), %s, %s"],Ui=[0,[11,qU,[2,0,[11,dt,[2,0,[11,e9,[2,0,[11,fL,[2,0,[11,c,[2,0,aa2]]]]]]]]]],"vex_map_without(%s, &%s, sizeof(%s), 0, %s, %s)"],Um=[0,[11,p5,[2,0,[11,dt,[2,0,[11,dt,[2,0,[11,e9,[2,0,[11,fL,[2,0,aa3]]]]]]]]]],"vex_map_with(%s, &%s, &%s, sizeof(%s), 0, %s, %s)"],Un=nu,Uo=kl,Up=[0,[11,E,[2,0,[12,40,[2,0,[11,ax,[2,0,[11,c1,[2,0,[11,bQ,0]]]]]]]]],"({ %s(%s){ %s.length, %s }; })"],Uq=[0,[11,"vex_set_union(",[2,0,[11,c,[2,0,[11,c,[2,0,[12,41,0]]]]]]],"vex_set_union(%s, %s, %s)"],Ur=[0,[11,E,[2,0,[2,0,[11,i0,0]]]],jL],Us=[0,[11,E,[2,0,[2,0,[11,jc,0]]]],jQ],Ut=[0,[11,mv,[2,0,[11,c,[2,0,[11,", 1, ",[2,0,[12,41,0]]]]]]],"vex_set_keep(%s, %s, 1, %s)"],Uu=[0,[11,E,[2,0,[11,qW,[2,0,[11,dt,[2,0,[11,c,[2,0,[11,") >= 0; })",0]]]]]]]]],"({ %svex_map_find(%s, &%s, %s) >= 0; })"],Uv=[0,[11,mv,[2,0,[11,c,[2,0,[11,rn,[2,0,[12,41,0]]]]]]],"vex_set_keep(%s, %s, 0, %s)"],Uh=[0,C,6660,11],Uj=[0,[11,hj,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]]]],q_],Uk=n,Ul=[0,[11,E,[2,0,[11,fW,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[2,0,aa4]]]]]]]]]],pY],UD=kl,UE=[0,[12,40,[2,0,[11,ax,[2,0,[11,c1,[2,0,[11,d$,0]]]]]]],nZ],UB=W,UC=[0,[11,qW,[2,0,[11,dt,[2,0,[11,e9,[2,0,[11,ee,[2,0,[11,c,[2,0,aa5]]]]]]]]]],"vex_map_find(%s, &%s, sizeof(%s), %s, %s)"],Uy=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],Uz=n,UA=[0,[11,jB,[2,0,[11,a,[2,0,[11,d,[2,0,0]]]]]],q6],UG=W,UH=[0,[11,qU,[2,0,[11,dt,[2,0,[11,e9,[2,0,[11,i2,[2,0,[11,ee,[2,0,aa6]]]]]]]]]],"vex_map_without(%s, &%s, sizeof(%s), sizeof(%s), %s, %s)"],UL=f,UM=W,UN=[0,[11,p5,[2,0,[11,dt,[2,0,[11,dt,[2,0,[11,e9,[2,0,[11,i2,[2,0,aa7]]]]]]]]]],"vex_map_with(%s, &%s, &%s, sizeof(%s), sizeof(%s), %s, %s)"],UO=".values",UP=[0,[11,E,[2,0,[2,0,[11,O,0]]]],pB],UQ=[0,[11,E,[2,0,[2,0,[11,i0,0]]]],jL],UR=nu,US=[0,[11,E,[2,0,[2,0,[11,O,0]]]],pB],UT=[0,[11,E,[2,0,[2,0,[11,jc,0]]]],jQ],UU=[0,[11,E,[2,0,[2,0,[11," >= 0; })",0]]]],"({ %s%s >= 0; })"],UV=[0,[11,ay,[2,0,[11,by,[2,0,[11,oZ,[2,0,[12,93,0]]]]]]],nW],UW=[0,[11,E,[2,0,[2,0,[12,32,[2,0,[11," = { 0 }; int64_t ",[2,0,[11,a,[2,0,[11,dU,aa8]]]]]]]]]],"({ %s%s %s = { 0 }; int64_t %s = %s; if (%s >= 0) %s.value = %s; %s; })"],UX=[0,[12,40,[2,0,[11,ax,[2,0,[11,c1,[2,0,[11,d$,0]]]]]]],nZ],UY=[0,[11,ay,[2,0,[11,by,[2,0,[11,oZ,[2,0,[12,93,0]]]]]]],nW],UZ=[0,[11,ay,[2,0,[11,by,[2,0,[11,".keys)[",[2,0,[12,93,0]]]]]]],"((%s *)%s.keys)[%s]"],U0=[0,[11,E,[2,0,[2,0,[11,bv,[2,0,[11,ea,[2,0,[11,f6,[2,0,[11,hq,aa_]]]]]]]]]],"({ %s%s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = (%s){ %s, %s }; %s; })"],UF=[0,C,6715,11],UI=[0,[11,hj,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]]]],q_],UJ=n,UK=[0,[11,E,[2,0,[11,fW,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[2,0,aa$]]]]]]]]]],pY],Ux=[0,C,6663,71],U6=[0,[11,p$,[2,0,[11,dV,[2,0,[11,dR,[2,0,[11,f0,[2,0,[11,jI,[2,0,aba]]]]]]]]]],"for (int64_t %s = 0; %s < %s.length; %s++) { %s }"],U3=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],U2=[0,[11,ay,[2,0,[11,by,[2,0,[11,jJ,[2,0,[12,93,0]]]]]]],"((%s *)%s.items)[%s]"],U1=[0,C,6718,50],U4=n,U5=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,0]]]]]]],"%s %s = %s; %s"],Vr=[0,[11,E,[2,0,[2,0,[11,jc,0]]]],jQ],Vs=dZ,Vt=[0,[11,E,[2,0,[2,0,[12,32,[2,0,[11,hB,[2,0,[11," >= 0 && ",[2,0,[11,dR,abb]]]]]]]]]],"({ %s%s %s = { 0 }; if (%s >= 0 && %s < %s.length) %s.value = %s; %s; })"],Vu=aS,Vv=[0,[11,E,[2,0,[2,0,[12,32,[2,0,[11,hB,[2,0,[11,hP,[2,0,[11,eT,abc]]]]]]]]]],pP],Vw=af,Vx=[0,[11,f1,[2,0,[11,n3,[2,0,[11,eT,[2,0,[11,"; break; }",0]]]]]]],"if (%s) { %s.value = %s; break; }"],Vy=[0,[11,E,[2,0,[2,0,[2,0,[12,32,[2,0,[11," = { 0 }; ",[2,0,[12,32,[2,0,abd]]]]]]]]]],"({ %s%s%s %s = { 0 }; %s %s; })"],Vz=af,VA=[0,[11,f1,[2,0,[11,b6,[2,0,[12,91,[2,0,[11,"++] = ",[2,0,[12,59,0]]]]]]]]],"if (%s) %s[%s++] = %s;"],VB=[0,[11,E,[2,0,[2,0,[2,0,[11,bv,[2,0,[11,ea,[2,0,[11,f6,[2,0,abe]]]]]]]]]],"({ %s%s%s *%s = vex_alloc(%s.length * sizeof(%s)); int64_t %s = 0; %s (%s){ %s, %s }; })"],VC=f,VD=[0,[11,E,[2,0,[2,0,[11,bv,[2,0,[11," = vex_alloc((",[2,0,[11,".length + 1) * sizeof(",[2,0,[11,hq,abh]]]]]]]]]],"({ %s%s *%s = vex_alloc((%s.length + 1) * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = %s; %s[%s.length] = %s; (%s){ %s.length + 1, %s }; })"],VE=af,VI=dW,VJ=dW,VK=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,a,[2,0,abi]]]]]]]]]],"%s %s = %s; %s%s = %s; if (!%s.ok) break;"],VL=eg,VM=[0,[11,E,[2,0,[2,0,[2,0,[12,32,[2,0,[11,ol,[2,0,[11,d6,[2,0,abj]]]]]]]]]],"({ %s%s%s %s = { .ok = 1, .value = %s }; %s %s; })"],VF=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,a,[2,0,abk]]]]]]]]]],"%s %s = %s; %s%s = %s;"],VG=eg,VH=[0,[11,E,[2,0,[2,0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,abl]]]]]]]]]],"({ %s%s%s %s = %s; %s %s; })"],U8=[0,[11,E,[2,0,[11,jB,[2,0,[11,jD,[2,0,[11,c1,[2,0,[11,ju,[2,0,abn]]]]]]]]]],"({ %svex_Map %s = vex_map_build(%s.length, %s.items, %s.items, sizeof(%s), 0, %s, %s); %svex_free(%s.values); vex_free(%s.slots); (%s){ %s.length, (%s *)%s.keys }; })"],Vf=[0,[2,0,[11," = vex_",[2,0,[11,"_add(",[2,0,[11,".value, ",[2,0,[11,"); if (!",[2,0,[11,ov,0]]]]]]]]]],"%s = vex_%s_add(%s.value, %s); if (!%s.ok) break;"],Vg=[0,[11,E,[2,0,[2,0,[12,32,[2,0,[11," = { .ok = 1 }; ",[2,0,[12,32,[2,0,[11,O,0]]]]]]]]]],"({ %s%s %s = { .ok = 1 }; %s %s; })"],Vh=af,Vi=[0,C,6807,62],Vj=[0,[2,0,[12,91,[2,0,[11,dX,[2,0,[12,59,0]]]]]],"%s[%s] = %s;"],Vk=[0,[11,E,[2,0,[2,0,[2,0,[11,bv,[2,0,[11,ea,[2,0,[11,f6,[2,0,abo]]]]]]]]]],"({ %s%s%s *%s = vex_alloc(%s.length * sizeof(%s)); %s (%s){ %s.length, %s }; })"],Vl=[0,[11,E,[2,0,[2,0,[11,i0,0]]]],jL],Vm=".length - 1",Vn=[0,[11,E,[2,0,[2,0,[12,32,[2,0,[11,hB,[2,0,[11,hP,[2,0,[11,eT,abp]]]]]]]]]],pP],Vo=dp,Vp=dp,Vq=[0,[11,E,[2,0,[11,fQ,[2,0,[11," = vex_join(",[2,0,[11,".length, (const char **)",[2,0,[11,ju,[2,0,abq]]]]]]]]]],"({ %sconst char *%s = vex_join(%s.length, (const char **)%s.items, %s); vex_release_text(%s); %s; })"],U7=[0,C,6834,11],Ve=[0,[11,hj,[2,0,[11,rl,[2,0,[11,nw,[2,0,[2,0,[11,O,0]]]]]]]],"({ vex_Map %s = ({ %s; }); %s%s; })"],U_=[0,[11,hj,[2,0,[11,jD,[2,0,[11,c1,[2,0,[11,ju,[2,0,[11,qm,[2,0,abr]]]]]]]]]],"({ vex_Map %s = vex_map_build(%s.length, %s.items, %s.items, sizeof(%s), 0, %s, %s); %s%s; })"],U$=ga,Vd=fN,Va=dW,Vb=[0,C,6792,90],Vc=[0,[11,E,[2,0,[2,0,[12,32,[2,0,[11,ol,[2,0,[11," }; if (",[2,0,[11,".value.length < ",abs]]]]]]]]]],"({ %s%s %s = { .ok = 1, .value = %s }; if (%s.value.length < %s.length) { %s%s = (%s){ .ok = 0, .error = (VexError){ VEX_KIND_%s, 0, 0 } }; } %s; })"],U9=[0,[11,E,[2,0,[11,fW,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]]]]]],"({ %s__auto_type %s = %s; %s%s; })"],VP=n,VQ=n,VR=bR,VO=n,VN=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],VS=n,VT=n,VU=c,VV=[0,[2,0,[12,40,[2,0,[12,41,0]]]],f7],VW=n,VX=[0,[11,E,[2,0,[2,0,[2,0,[11,O,0]]]]],"({ %s%s%s; })"],VY=n,VZ=[0,[11,E,[2,0,[2,0,[11,fW,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,abt]]]]]]]]]],"({ %s%s__auto_type %s = %s; %s%s; })"],V0=n,V2=[0,[11,".f_",[2,0,[11,a,[2,0,0]]]],".f_%s = %s"],V1=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],V3=c,V8=aS,V6=n,V7=[0,[11,E,[2,0,[11,nB,[2,0,[11,bv,[2,0,[11,g3,[2,0,[11,hF,[2,0,abu]]]]]]]]]],"({ %svex_P_%s *%s = vex_alloc(sizeof *%s); *%s = (vex_P_%s){ %s }; (VexError){ VEX_KIND_%s, 0, %s }; })"],V4=n,V5=[0,[11,E,[2,0,[12,40,[2,0,[11,ax,[2,0,[11,bQ,0]]]]]]],qd],V_=[0,[2,0,[11,".kind == VEX_KIND_",[2,0,0]]],"%s.kind == VEX_KIND_%s"],V9=[0,C,6904,73],V$=p3,Wa=[0,[11,"VexError v_",[2,0,[11,a,[2,0,[11,di,[2,0,[11,d,0]]]]]]],"VexError v_%s = %s; (void)v_%s; "],Wf=n,Wb=[0,[11,fM,[2,0,[2,0,[2,0,[11,d$,0]]]]],"{ %s%s%s }"],Wc=[0,[11,f1,[2,0,[11,b6,[2,0,0]]]],oM],Wd=[0,[11,g$,[2,0,0]],ql],We=[0,[11,rm,[2,0,[11,b6,[2,0,0]]]],nU],Wg=n,Wh=[0,[11,mu,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,[11,d,[2,0,abv]]]]]]]]]],"({ VexError %s = %s; %s %s; %s %s; })"],Wl=[0,[2,0,[11,".type == ",[4,0,0,0,0]]],"%s.type == %d"],Wk=[0,C,6939,73],Wm=p3,Wv=[0,[2,0,[12,32,[2,0,[11,oQ,[2,0,[11,"; (void)",[2,0,[11,d,[2,0,[11,bS,abw]]]]]]]]]],"%s %s = v_%s; (void)%s; %s v_%s = %s; (void)v_%s; "],Wn=n,Wo=[0,[2,0,[11,bS,[2,0,[11,a,[2,0,[11,di,[2,0,[11,d,0]]]]]]]],fU],Wt=[0,[2,0,[11,bS,[2,0,[11,a,[2,0,[11,di,[2,0,[11,d,0]]]]]]]],fU],Wu=n,Wp=[0,[11,fM,[2,0,[2,0,[2,0,[2,0,[11,d$,0]]]]]],"{ %s%s%s%s }"],Wq=[0,[11,f1,[2,0,[11,b6,[2,0,0]]]],oM],Wr=[0,[11,g$,[2,0,0]],ql],Ws=[0,[11,rm,[2,0,[11,b6,[2,0,0]]]],nU],Wj=[0,[11,"(vex_U_",[2,0,[11,ax,[2,0,[11,hI,[2,0,[11,".value }",0]]]]]]],"(vex_U_%s){ %s.type, %s.value }"],Wi=[0,[11,cD,[2,0,[11,by,[2,0,[11,dW,0]]]]],jh],Ww=n,Wx=[0,[11,E,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,abx]]]]]]]]]],oX],Wy=n,Wz=[0,[2,0,[11,a,[2,0,[11,d,[2,0,0]]]]],qN],WA=[0,[11,fM,[2,0,[12,e$,0]]],"{ %s}"],WD=n,WB=b5,WC=hc,WE=n,WF=n,WM=[0,[11,bR,[2,0,[11,a,[2,0,[11,d,0]]]]],"v_%s = %s; "],WK=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],co],WG=[0,[2,0,[11,bS,[2,0,[11,a,[2,0,[11,d,0]]]]]],"%s v_%s = %s; "],WH=[0,[11,mO,[2,0,[11,d,0]]],"return %s; "],WI=[0,[11,"{ __auto_type ",[2,0,[11,a,[2,0,[11,d,[2,0,[11,mO,[2,0,[11,n7,0]]]]]]]]],"{ __auto_type %s = %s; %sreturn %s; } "],WJ=[0,C,7023,17],WL=n,WN=n,WO=[0,[11,fM,[2,0,[2,0,[2,0,[11,"goto vex_again; } ",0]]]]],"{ %s%s%sgoto vex_again; } "],WP=n,WQ=[0,[2,0,[11,a,[2,0,[11,d,[2,0,0]]]]],qN],WR=[0,[11,"(void)(",[2,0,[11,a$,0]]],"(void)(%s); "],WS=n,WT=[0,1],Xv=[0,[11,"#define VEX_KIND_",[2,0,[12,32,[4,0,0,0,[12,10,0]]]]],"#define VEX_KIND_%s %d\n"],Xj=[0,[11,qK,[2,0,[11,": return vex_m_",[2,0,[11,"_message(vex_share_Error(e));\n",0]]]]],"  case VEX_KIND_%s: return vex_m_%s_message(vex_share_Error(e));\n"],Xh=[0,[11,"  case VEX_KIND_AssertionError: return e.payload ? vex_share((const char *)e.payload) : ",[2,0,[11,ab,0]]],"  case VEX_KIND_AssertionError: return e.payload ? vex_share((const char *)e.payload) : %s;\n"],Xi=[0,[11,qK,[2,0,[11,hk,[2,0,[11,ab,0]]]]],"  case VEX_KIND_%s: return %s;\n"],Xa=", v_",W$="vex_self",Xb=n,Xc=[0,[11,cD,[2,0,[11," *)vex_self.value",0]]],"*(%s *)vex_self.value"],Xd=[0,[11,hl,[4,0,0,0,[11,": { ",[2,0,[11," r = vex_m_",[2,0,[12,95,[2,0,[12,40,[2,0,aby]]]]]]]]]],"  case %d: { %s r = vex_m_%s_%s(%s%s); %sreturn r; }\n"],W7=[0,[11,c,[2,0,[11,bS,[2,0,0]]]],n2],W8=n,W9=[0,[11,hu,[2,0,[11," vex_c_",[2,0,[12,95,[2,0,[11,"(vex_C_",[2,0,[11," vex_self",[2,0,abz]]]]]]]]]],"static %s vex_c_%s_%s(vex_C_%s vex_self%s)"],W_=[0,[2,0,[11,ab,0]],eU],Xe=n,Xf=[0,[12,10,[2,0,[11," {\n  switch (vex_self.type) {\n",[2,0,[11,"  }\n  abort();\n}\n",0]]]]],"\n%s {\n  switch (vex_self.type) {\n%s  }\n  abort();\n}\n"],W5=[0,[2,0,[11,ab,0]],eU],W6=[0,[12,10,[2,0,[11,dT,[2,0,[11,cB,0]]]]],ht],W3=[14,0,0,7],W4="vex_again:;\n",WX=[0,[2,0,[11,bS,[2,0,0]]],qT],WU=[0,C,7050,16],WV=[0,[2,0,[11,bS,[2,0,0]]],qT],WW=[0,[11,hG,[2,0,[12,95,[2,0,0]]]],jN],W1=[0,[11,i1,[2,0,[12,95,[2,0,0]]]],q$],W2=kd,WY="void",W0=c,WZ=[0,[11,hu,[2,0,[12,32,[2,0,[12,40,[2,0,[12,41,0]]]]]]],"static %s %s(%s)"],QR=n,QQ=bR,QE=[0,[11,ay,[2,0,[11,by,[2,0,[12,46,[2,0,[11,kb,[2,0,[12,93,0]]]]]]]]],"((%s *)%s.%s)[%s]"],QF=[0,[11,ay,[2,0,[11,by,[2,0,[12,46,[2,0,[11,kb,[2,0,[11,dX,[2,0,abA]]]]]]]]]],"((%s *)%s.%s)[%s] = %s; "],QG=n,QH=dm,QL=n,QI=fO,QJ=n,QK=[0,[11,p$,[2,0,[11,dV,[2,0,[11,dR,[2,0,[11,f0,[2,0,[11,jI,[2,0,abB]]]]]]]]]],"for (int64_t %s = 0; %s < %s.length; %s++) { %s} "],QC=[0,[11,ay,[2,0,[11,by,[2,0,[11,kb,[2,0,[12,93,0]]]]]]],"((%s *)%s)[%s]"],QD=[0,[11,E,[2,0,[11,bv,[2,0,[11,ea,[2,0,[11,n9,[2,0,[11,hq,[2,0,abD]]]]]]]]]],"({ %s *%s = vex_alloc(%s * sizeof(%s)); for (int64_t %s = 0; %s < %s; %s++) %s[%s] = %s; %s; })"],QB=[0,[11,E,[2,0,[11,bv,[2,0,[11,qh,[2,0,[11,qL,[2,0,[11,a,[2,0,abE]]]]]]]]]],"({ %s *%s = vex_alloc(sizeof(%s)); *%s = %s; (void *)%s; })"],N0=[0,[11,"((vex_P_",[2,0,[11," *)(",[2,0,[11,").payload)->f_",[2,0,0]]]]]],"((vex_P_%s *)(%s).payload)->f_%s"],NZ=[0,[12,40,[2,0,[11,").f_",[2,0,0]]]],"(%s).f_%s"],NR=n,NW=nG,NX=d3,NY=ni,NS=[0,C,5767,14],NT=[0,[11,hG,[2,0,[12,95,[2,0,[2,0,0]]]]],"vex_m_%s_%s%s"],NU=[0,[11,kd,[2,0,[2,0,0]]],"vex_new_%s%s"],NV=[0,[11,i1,[2,0,[12,95,[2,0,[2,0,0]]]]],"vex_s_%s_%s%s"],NQ=[0,C,5754,88],NP=[0,[11,"vex_t",[4,0,0,0,0]],"vex_t%d"],Nk=[0,C,5667,34],NI=[6,7,[2,kg]],NJ=[6,0,[0,P]],NK=[4,dn],NL=[8,5],NM=[6,3,[0,a_]],NN=[6,4,[0,a_]],NO=[8,9],QM=[2,ah],QN=gb,QO=[2,ah],QP=nT,XC=[0,[2,0,[11,ab,0]],eU],XD=[0,[12,10,[2,0,[11,dT,[2,0,[11,cB,0]]]]],ht],Xg=[0,[11,rq,0],rq],Xk=[0,[11,re,0],re],Xl=[0,cB,0],Xm="  signal(SIGPIPE, SIG_IGN);\n  vex_leaks_start();\n",Xn="\nint main(void) {\n  /* A closed pipe must become Result.Error, not kill the program. */\n",Xo=[0,"vex_String_length",[0,"vex_String_split",[0,"vex_String_to_symbols",[0,"vex_Symbol_codes",[0,"vex_Symbol_from_codes",0]]]]],XB=n,Xp='\nstatic void vex_out_of_memory(void);\nstatic const char *vex_error_message(VexError e);\nstatic const char *vex_integer_to_text(int64_t n);\nstatic const char *vex_float_to_text(double f);\nstatic const char *vex_concat(int count, ...);\nstatic void *vex_alloc(size_t size);\nstatic void vex_release_Error(VexError a);\nstatic void *vex_share_env(void *env);\nstatic void vex_release_env(void *env);\nstatic void vex_free(const void *p);\nstatic const char *vex_share(const char *p);\nstatic void vex_release_text(const char *p);\n\n/* A test: its name, and its function with the values that function uses. */\ntypedef struct { const char *name; Result_Nothing_Error (*run)(void *); void *env; } vex_Test;\n\n/* Output.log succeeds once the text and its newline are fully written. It writes with\n   write(2), not stdio, so every failure is seen with its errno. An interrupted write\n   is retried, and a full non-blocking output is waited for, as await promises. */\nstatic Result_Nothing_Error vex_output_log(const char *message) {\n  Result_Nothing_Error r = { 1, 0, { 0, 0 } };\n  size_t length = strlen(message) + 1;\n  char *line = malloc(length);\n  if (!line) vex_out_of_memory();\n  memcpy(line, message, length - 1);\n  line[length - 1] = \'\\n\';\n  size_t written = 0;\n  while (written < length) {\n    ssize_t n = write(STDOUT_FILENO, line + written, length - written);\n    if (n >= 0) {\n      written += (size_t)n;\n    } else if (errno == EINTR) {\n      continue;\n    } else if (errno == EAGAIN || errno == EWOULDBLOCK) {\n      struct pollfd ready = { STDOUT_FILENO, POLLOUT, 0 };\n      poll(&ready, 1, -1);\n    } else {\n      r.ok = 0;\n      r.error = (VexError){ vex_output_error_kind(errno), errno };\n      break;\n    }\n  }\n  free(line);\n  return r;\n}\n\nstatic Result_Integer_Error vex_Integer_add(int64_t a, int64_t b) {\n  Result_Integer_Error r = { 1, 0, { 0, 0 } };\n  if (__builtin_add_overflow(a, b, &r.value)) {\n    r.ok = 0;\n    r.value = 0;\n    r.error = (VexError){ VEX_KIND_OverflowError, 0 };\n  }\n  return r;\n}\n\nstatic Result_Integer_Error vex_integer_error(int kind) {\n  return (Result_Integer_Error){ 0, 0, (VexError){ kind, 0, 0 } };\n}\nstatic Result_Integer_Error vex_Integer_subtract(int64_t a, int64_t b) {\n  Result_Integer_Error r = { 1, 0, { 0, 0, 0 } };\n  if (__builtin_sub_overflow(a, b, &r.value)) return vex_integer_error(VEX_KIND_OverflowError);\n  return r;\n}\nstatic Result_Integer_Error vex_Integer_multiply(int64_t a, int64_t b) {\n  Result_Integer_Error r = { 1, 0, { 0, 0, 0 } };\n  if (__builtin_mul_overflow(a, b, &r.value)) return vex_integer_error(VEX_KIND_OverflowError);\n  return r;\n}\nstatic Result_Integer_Error vex_Integer_divide(int64_t a, int64_t b) {\n  if (b == 0) return vex_integer_error(VEX_KIND_DivisionByZeroError);\n  if (a == INT64_MIN && b == -1) return vex_integer_error(VEX_KIND_OverflowError);\n  return (Result_Integer_Error){ 1, a / b, { 0, 0, 0 } };\n}\nstatic Result_Integer_Error vex_Integer_remainder(int64_t a, int64_t b) {\n  if (b == 0) return vex_integer_error(VEX_KIND_DivisionByZeroError);\n  /* INT64_MIN % -1 is undefined in C, and always 0. */\n  if (b == -1) return (Result_Integer_Error){ 1, 0, { 0, 0, 0 } };\n  return (Result_Integer_Error){ 1, a % b, { 0, 0, 0 } };\n}\n\n/* A Float is always finite, and -0.0 is 0.0. */\nstatic Result_Float_Error vex_float_result(double x) {\n  if (!isfinite(x)) return (Result_Float_Error){ 0, 0.0, (VexError){ VEX_KIND_OverflowError, 0, 0 } };\n  return (Result_Float_Error){ 1, x == 0.0 ? 0.0 : x, { 0, 0, 0 } };\n}\nstatic Result_Float_Error vex_Float_add(double a, double b) { return vex_float_result(a + b); }\nstatic Result_Float_Error vex_Float_subtract(double a, double b) { return vex_float_result(a - b); }\nstatic Result_Float_Error vex_Float_multiply(double a, double b) { return vex_float_result(a * b); }\nstatic Result_Float_Error vex_Float_divide(double a, double b) {\n  if (b == 0.0) return (Result_Float_Error){ 0, 0.0, (VexError){ VEX_KIND_DivisionByZeroError, 0, 0 } };\n  return vex_float_result(a / b);\n}\n\nstatic int vex_Integer_equals(int64_t a, int64_t b) { return a == b; }\nstatic int vex_Integer_is_less_than(int64_t a, int64_t b) { return a < b; }\nstatic int vex_Integer_is_greater_than(int64_t a, int64_t b) { return a > b; }\nstatic int vex_Integer_is_between(int64_t a, int64_t minimum, int64_t maximum) {\n  return a >= minimum && a <= maximum;\n}\nstatic int vex_Float_equals(double a, double b) { return a == b; }\nstatic int vex_Float_is_less_than(double a, double b) { return a < b; }\nstatic int vex_Float_is_greater_than(double a, double b) { return a > b; }\nstatic int vex_Float_is_between(double a, double minimum, double maximum) {\n  return a >= minimum && a <= maximum;\n}\nstatic int vex_String_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }\nstatic int vex_String_is_empty(const char *a) { return a[0] == \'\\0\'; }\nstatic int vex_String_contains(const char *a, const char *b) { return strstr(a, b) != 0; }\nstatic int vex_String_starts_with(const char *a, const char *b) { return strncmp(a, b, strlen(b)) == 0; }\nstatic int vex_String_ends_with(const char *a, const char *b) {\n  size_t la = strlen(a), lb = strlen(b);\n  return lb <= la && strcmp(a + la - lb, b) == 0;\n}\nstatic char *vex_string_part(const char *from, size_t length) {\n  char *s = vex_alloc(length + 1);\n  memcpy(s, from, length);\n  s[length] = \'\\0\';\n  return s;\n}\nstatic int vex_Boolean_equals(int a, int b) { return (!a) == (!b); }\nstatic const char *vex_Integer_to_string(int64_t a) { return vex_integer_to_text(a); }\nstatic const char *vex_Float_to_string(double a) { return vex_float_to_text(a); }\nstatic const char *vex_Boolean_to_string(int a) { return a ? VEX_TEXT("true") : VEX_TEXT("false"); }\nstatic const char *vex_String_to_string(const char *a) { return vex_share(a); }\nstatic const char *vex_Symbol_to_string(const char *a) { return vex_share(a); }\n\n/* Bytes: raw data in a block of its own, counted even when empty. A function given Bytes\n   only borrows them, and gives back values of its own. */\nstatic vex_Bytes vex_bytes_of(int64_t length, const char *from) {\n  unsigned char *items = vex_alloc((size_t)length);\n  memcpy(items, from, (size_t)length);\n  return (vex_Bytes){ length, items };\n}\nstatic vex_Bytes vex_String_to_bytes(const char *a) { return vex_bytes_of((int64_t)strlen(a), a); }\nstatic int64_t vex_Bytes_length(vex_Bytes a) { return a.length; }\nstatic int vex_Bytes_is_empty(vex_Bytes a) { return a.length == 0; }\nstatic vex_Maybe_Integer vex_Bytes_get(vex_Bytes a, int64_t index) {\n  if (index < 0 || index >= a.length) return (vex_Maybe_Integer){ 0 };\n  int64_t *value = vex_alloc(sizeof *value);\n  *value = a.items[index];\n  return (vex_Maybe_Integer){ value };\n}\nstatic vex_Bytes vex_Bytes_append(vex_Bytes a, vex_Bytes b) {\n  unsigned char *items = vex_alloc((size_t)(a.length + b.length));\n  memcpy(items, a.items, (size_t)a.length);\n  memcpy(items + a.length, b.items, (size_t)b.length);\n  return (vex_Bytes){ a.length + b.length, items };\n}\nstatic int vex_Bytes_equals(vex_Bytes a, vex_Bytes b) {\n  return a.length == b.length && memcmp(a.items, b.items, (size_t)a.length) == 0;\n}\nstatic vex_List_Integer vex_Bytes_to_integers(vex_Bytes a) {\n  int64_t *items = vex_alloc((size_t)a.length * sizeof *items);\n  for (int64_t i = 0; i < a.length; i++) items[i] = a.items[i];\n  return (vex_List_Integer){ a.length, items };\n}\nstatic const char *vex_Bytes_to_hex(vex_Bytes a) {\n  char *s = vex_alloc((size_t)a.length * 2 + 1);\n  for (int64_t i = 0; i < a.length; i++) {\n    s[2 * i] = "0123456789abcdef"[a.items[i] >> 4];\n    s[2 * i + 1] = "0123456789abcdef"[a.items[i] & 15];\n  }\n  s[a.length * 2] = \'\\0\';\n  return s;\n}\n/* Read as UTF-8, strictly: no byte 0, which no text holds, no overlong form, no surrogate\n   and nothing past U+10FFFF. The same rule as String.is_valid_utf_8 in vexc --run. */\nstatic Result_String_Error vex_Bytes_to_string(vex_Bytes a) {\n  Result_String_Error failed = { 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };\n  const unsigned char *p = a.items;\n  int64_t i = 0, n = a.length;\n  while (i < n) {\n    unsigned c = p[i], low = 0x80, high = 0xBF;\n    int more;\n    if (c == 0) return failed;\n    if (c < 0x80) { i++; continue; }\n    if (c >= 0xC2 && c <= 0xDF) more = 1;\n    else if (c >= 0xE0 && c <= 0xEF) { more = 2; if (c == 0xE0) low = 0xA0; if (c == 0xED) high = 0x9F; }\n    else if (c >= 0xF0 && c <= 0xF4) { more = 3; if (c == 0xF0) low = 0x90; if (c == 0xF4) high = 0x8F; }\n    else return failed;\n    if (i + more >= n) return failed;\n    if (p[i + 1] < low || p[i + 1] > high) return failed;\n    for (int k = 2; k <= more; k++)\n      if (p[i + k] < 0x80 || p[i + k] > 0xBF) return failed;\n    i += more + 1;\n  }\n  char *s = vex_alloc((size_t)n + 1);\n  memcpy(s, a.items, (size_t)n);\n  s[n] = \'\\0\';\n  return (Result_String_Error){ 1, s, (VexError){ 0, 0, 0 } };\n}\n/* Bytes from numbers, each from 0 to 255, or a ConversionError. */\nstatic Result_Bytes_Error vex_Bytes_from_integers(vex_List_Integer integers) {\n  int64_t *c = integers.items;\n  for (int64_t i = 0; i < integers.length; i++)\n    if (c[i] < 0 || c[i] > 255)\n      return (Result_Bytes_Error){ 0, { 0, 0 }, (VexError){ VEX_KIND_ConversionError, 0, 0 } };\n  unsigned char *items = vex_alloc((size_t)integers.length);\n  for (int64_t i = 0; i < integers.length; i++) items[i] = (unsigned char)c[i];\n  return (Result_Bytes_Error){ 1, { integers.length, items }, (VexError){ 0, 0, 0 } };\n}\n/* Bytes as Vex writes them: Bytes(value = [104, 105]). */\nstatic const char *vex_bytes_text(vex_Bytes a) {\n  char *s = vex_alloc((size_t)a.length * 5 + 24), *p = s;\n  p += sprintf(p, "Bytes(value = [");\n  for (int64_t i = 0; i < a.length; i++) p += sprintf(p, i ? ", %d" : "%d", a.items[i]);\n  sprintf(p, "])");\n  return s;\n}\nstatic int vex_Symbol_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }\nstatic double vex_Integer_to_float(int64_t a) { return (double)a; }\n/* A number written the way Vex writes one: -12, or 2.5 when decimals are allowed. */\nstatic int vex_number_text(const char *s, int decimals) {\n  const char *p = s + (*s == \'-\');\n  const char *q = p;\n  while (*q >= \'0\' && *q <= \'9\') q++;\n  if (q == p) return 0;\n  if (*q == \'\\0\') return 1;\n  if (!decimals || *q != \'.\') return 0;\n  const char *r = ++q;\n  while (*r >= \'0\' && *r <= \'9\') r++;\n  return r > q && *r == \'\\0\';\n}\nstatic Result_Integer_Error vex_String_to_integer(const char *a) {\n  if (!vex_number_text(a, 0)) return vex_integer_error(VEX_KIND_ConversionError);\n  errno = 0;\n  long long n = strtoll(a, 0, 10);\n  if (errno == ERANGE) return vex_integer_error(VEX_KIND_ConversionError);\n  return (Result_Integer_Error){ 1, (int64_t)n, { 0, 0, 0 } };\n}\nstatic Result_Float_Error vex_String_to_float(const char *a) {\n  double f = vex_number_text(a, 1) ? strtod(a, 0) : NAN;\n  if (!isfinite(f)) return (Result_Float_Error){ 0, 0.0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };\n  return (Result_Float_Error){ 1, f == 0.0 ? 0.0 : f, { 0, 0, 0 } };\n}\n/* An Integer holds -2^63 up to 2^63 - 1. */\nstatic Result_Integer_Error vex_float_to_integer(double r) {\n  if (!(r >= -9223372036854775808.0 && r < 9223372036854775808.0)) return vex_integer_error(VEX_KIND_OverflowError);\n  return (Result_Integer_Error){ 1, (int64_t)r, { 0, 0, 0 } };\n}\nstatic Result_Integer_Error vex_Float_round(double a) { return vex_float_to_integer(round(a)); }\nstatic Result_Integer_Error vex_Float_floor(double a) { return vex_float_to_integer(floor(a)); }\nstatic Result_Integer_Error vex_Float_ceil(double a) { return vex_float_to_integer(ceil(a)); }\nstatic int vex_Boolean_not(int a) { return !a; }\n/* Functions, not && and ||: both sides are always evaluated, like any argument. */\nstatic int vex_Boolean_and(int a, int b) { return a && b; }\nstatic int vex_Boolean_or(int a, int b) { return a || b; }\n\n/* A Decimal is digits / 10^scale, with 64-bit digits and a scale from 0 to 18. The\n   compiler runs the same steps when it checks a constructor at compile time. */\nstatic const int64_t vex_pow10[19] = {\n  1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000, 10000000000,\n  100000000000, 1000000000000, 10000000000000, 100000000000000, 1000000000000000,\n  10000000000000000, 100000000000000000, 1000000000000000000\n};\nstatic Result_Decimal_Error vex_decimal_ok(int64_t digits, int scale) {\n  return (Result_Decimal_Error){ 1, (vex_Decimal){ digits, scale }, { 0, 0, 0 } };\n}\nstatic Result_Decimal_Error vex_decimal_error(int kind) {\n  return (Result_Decimal_Error){ 0, (vex_Decimal){ 0, 0 }, (VexError){ kind, 0, 0 } };\n}\nstatic int vex_decimal_rescale(vex_Decimal a, int scale, int64_t *out) {\n  return !__builtin_mul_overflow(a.digits, vex_pow10[scale - a.scale], out);\n}\n\n/* Random: bytes from the system\'s secure source, which has no seed to guess. */\nstatic void vex_random_fill(void *p, size_t n) {\n  char *b = p;\n  while (n) {\n    size_t k = n > 256 ? 256 : n;\n    if (getentropy(b, k) != 0) {\n      fputs("The system gave no random bytes.\\n", stderr);\n      exit(70);\n    }\n    b += k;\n    n -= k;\n  }\n}\nstatic uint64_t vex_random_u64(void) {\n  uint64_t r;\n  vex_random_fill(&r, sizeof r);\n  return r;\n}\n/* A number from 0 to n - 1, each as likely: the few draws that would favour the small\n   numbers are drawn again. */\nstatic uint64_t vex_random_below(uint64_t n) {\n  uint64_t least = -n % n, r;\n  do r = vex_random_u64(); while (r < least);\n  return r % n;\n}\n/* From minimum to maximum, both included. The whole range of Integer has 2^64 values. */\nstatic uint64_t vex_random_between(int64_t minimum, int64_t maximum) {\n  uint64_t span = (uint64_t)maximum - (uint64_t)minimum + 1;\n  return (uint64_t)minimum + (span == 0 ? vex_random_u64() : vex_random_below(span));\n}\nstatic Result_Integer_Error vex_random_integer(int64_t minimum, int64_t maximum) {\n  if (minimum > maximum) return vex_integer_error(VEX_KIND_EmptyRangeError);\n  return (Result_Integer_Error){ 1, (int64_t)vex_random_between(minimum, maximum), { 0, 0, 0 } };\n}\n/* `length` bytes from the system\'s secure source. */\nstatic Result_Bytes_Error vex_random_bytes(int64_t length) {\n  if (length < 0) return (Result_Bytes_Error){ 0, { 0, 0 }, (VexError){ VEX_KIND_NegativeLengthError, 0, 0 } };\n  unsigned char *items = vex_alloc((size_t)length);\n  vex_random_fill(items, (size_t)length);\n  return (Result_Bytes_Error){ 1, { length, items }, (VexError){ 0, 0, 0 } };\n}\n/* A value with `scale` digits after the dot, from minimum to maximum, both included:\n   the bounds are never rounded, so the value always lies between them. In 128 bits,\n   the bounds at that scale cannot overflow; only the value can fail to fit a Decimal. */\nstatic __int128 vex_random_bound(vex_Decimal a, int scale, int up) {\n  if (scale >= a.scale) return (__int128)a.digits * vex_pow10[scale - a.scale];\n  int64_t q = vex_pow10[a.scale - scale], d = a.digits / q, r = a.digits % q;\n  if (r != 0 && up && a.digits > 0) d++;\n  if (r != 0 && !up && a.digits < 0) d--;\n  return d;\n}\nstatic Result_Decimal_Error vex_random_decimal(vex_Decimal minimum, vex_Decimal maximum, int64_t scale) {\n  if (scale < 0 || scale > 18) return vex_decimal_error(VEX_KIND_OverflowError);\n  __int128 low = vex_random_bound(minimum, (int)scale, 1), high = vex_random_bound(maximum, (int)scale, 0);\n  if (low > high) return vex_decimal_error(VEX_KIND_EmptyRangeError);\n  if (low < INT64_MIN || high > INT64_MAX) return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok((int64_t)vex_random_between((int64_t)low, (int64_t)high), (int)scale);\n}\nstatic Result_Decimal_Error vex_Decimal_add(vex_Decimal a, vex_Decimal b) {\n  int s = a.scale > b.scale ? a.scale : b.scale;\n  int64_t x, y, r;\n  if (!vex_decimal_rescale(a, s, &x) || !vex_decimal_rescale(b, s, &y) || __builtin_add_overflow(x, y, &r))\n    return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok(r, s);\n}\nstatic Result_Decimal_Error vex_Decimal_subtract(vex_Decimal a, vex_Decimal b) {\n  int s = a.scale > b.scale ? a.scale : b.scale;\n  int64_t x, y, r;\n  if (!vex_decimal_rescale(a, s, &x) || !vex_decimal_rescale(b, s, &y) || __builtin_sub_overflow(x, y, &r))\n    return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok(r, s);\n}\n/* Every digit is kept: 2.50 times 1.2 is 3.000. */\nstatic Result_Decimal_Error vex_Decimal_multiply(vex_Decimal a, vex_Decimal b) {\n  int64_t r;\n  if (a.scale + b.scale > 18 || __builtin_mul_overflow(a.digits, b.digits, &r))\n    return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok(r, a.scale + b.scale);\n}\n/* Whole parts first, then the parts after the dot, which always fit side by side. */\nstatic int vex_decimal_compare(vex_Decimal a, vex_Decimal b) {\n  int64_t ia = a.digits / vex_pow10[a.scale], ib = b.digits / vex_pow10[b.scale];\n  if (ia != ib) return ia < ib ? -1 : 1;\n  int s = a.scale > b.scale ? a.scale : b.scale;\n  int64_t fa = (a.digits % vex_pow10[a.scale]) * vex_pow10[s - a.scale];\n  int64_t fb = (b.digits % vex_pow10[b.scale]) * vex_pow10[s - b.scale];\n  return (fa > fb) - (fa < fb);\n}\nstatic int vex_Decimal_equals(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) == 0; }\n\n/* Maps: keys and values in the order they were added, and slots, a table that finds\n   the place of a key from its hash. A slot holds that place plus one, or 0 when empty.\n   There are always at least twice as many slots as keys, so a search ends quickly. */\ntypedef uint64_t (*vex_key_hash)(const void *);\ntypedef int (*vex_key_equals)(const void *, const void *);\nstatic uint64_t vex_mix(uint64_t x) {\n  x ^= x >> 30; x *= 0xbf58476d1ce4e5b9ULL;\n  x ^= x >> 27; x *= 0x94d049bb133111ebULL;\n  return x ^ (x >> 31);\n}\nstatic uint64_t vex_hash_Integer(const void *p) { return vex_mix((uint64_t)*(const int64_t *)p); }\nstatic int vex_key_equals_Integer(const void *a, const void *b) { return *(const int64_t *)a == *(const int64_t *)b; }\nstatic uint64_t vex_hash_Boolean(const void *p) { return vex_mix(!*(const int *)p); }\nstatic int vex_key_equals_Boolean(const void *a, const void *b) { return !*(const int *)a == !*(const int *)b; }\nstatic uint64_t vex_hash_String(const void *p) {\n  uint64_t h = 1469598103934665603ULL;\n  for (const unsigned char *s = (const unsigned char *)*(const char *const *)p; *s; s++) h = (h ^ *s) * 1099511628211ULL;\n  return vex_mix(h);\n}\nstatic int vex_key_equals_String(const void *a, const void *b) {\n  return strcmp(*(const char *const *)a, *(const char *const *)b) == 0;\n}\n/* 2.5 and 2.50 are the same key: the zeros at the end are dropped before hashing. */\nstatic uint64_t vex_hash_Decimal(const void *p) {\n  vex_Decimal d = *(const vex_Decimal *)p;\n  while (d.scale > 0 && d.digits % 10 == 0) { d.digits /= 10; d.scale--; }\n  return vex_mix((uint64_t)d.digits ^ ((uint64_t)d.scale << 58));\n}\nstatic int vex_key_equals_Decimal(const void *a, const void *b) {\n  return vex_decimal_compare(*(const vex_Decimal *)a, *(const vex_Decimal *)b) == 0;\n}\n/* An enumerable is known by its tag alone. */\nstatic uint64_t vex_hash_tag(const void *p) { return vex_mix((uint64_t)*(const int *)p); }\nstatic int vex_key_equals_tag(const void *a, const void *b) { return *(const int *)a == *(const int *)b; }\n\n/* The place of key in the map, or -1. */\nstatic int64_t vex_map_find(vex_Map m, const void *key, size_t ks, vex_key_hash hash, vex_key_equals equals) {\n  if (m.capacity == 0) return -1;\n  for (uint64_t i = hash(key) & (uint64_t)(m.capacity - 1);; i = (i + 1) & (uint64_t)(m.capacity - 1)) {\n    int64_t s = m.slots[i];\n    if (s == 0) return -1;\n    if (equals((const char *)m.keys + (s - 1) * ks, key)) return s - 1;\n  }\n}\n/* A map of n keys and values, in order. A key given again keeps its first place, with the\n   last value given for it. */\nstatic vex_Map vex_map_build(int64_t n, const void *keys, const void *values, size_t ks, size_t vs,\n                             vex_key_hash hash, vex_key_equals equals) {\n  vex_Map m = { 0, vex_alloc(n * ks), vex_alloc(n * vs), 0, 1 };\n  while (m.capacity < 2 * n) m.capacity *= 2;\n  m.slots = vex_alloc(m.capacity * sizeof(int64_t));\n  memset(m.slots, 0, m.capacity * sizeof(int64_t));\n  for (int64_t i = 0; i < n; i++) {\n    const char *key = (const char *)keys + i * ks, *value = (const char *)values + i * vs;\n    int64_t j = vex_map_find(m, key, ks, hash, equals);\n    if (j >= 0) { memcpy((char *)m.values + j * vs, value, vs); continue; }\n    uint64_t s = hash(key) & (uint64_t)(m.capacity - 1);\n    while (m.slots[s]) s = (s + 1) & (uint64_t)(m.capacity - 1);\n    memcpy((char *)m.keys + m.length * ks, key, ks);\n    memcpy((char *)m.values + m.length * vs, value, vs);\n    m.slots[s] = ++m.length;\n  }\n  return m;\n}\n/* A new map: the same, with key holding value, at the end when the key is new. */\nstatic vex_Map vex_map_with(vex_Map m, const void *key, const void *value, size_t ks, size_t vs,\n                            vex_key_hash hash, vex_key_equals equals) {\n  char *keys = vex_alloc((m.length + 1) * ks), *values = vex_alloc((m.length + 1) * vs);\n  memcpy(keys, m.keys, m.length * ks);\n  memcpy(values, m.values, m.length * vs);\n  memcpy(keys + m.length * ks, key, ks);\n  memcpy(values + m.length * vs, value, vs);\n  vex_Map r = vex_map_build(m.length + 1, keys, values, ks, vs, hash, equals);\n  vex_free(keys);\n  vex_free(values);\n  return r;\n}\n/* Sets are maps whose values take no room. Both sets\' values, in order, without duplicates. */\nstatic vex_Map vex_set_union(vex_Map a, vex_Map b, size_t ks, vex_key_hash hash, vex_key_equals equals) {\n  char *keys = vex_alloc((a.length + b.length) * ks);\n  memcpy(keys, a.keys, a.length * ks);\n  memcpy(keys + a.length * ks, b.keys, b.length * ks);\n  vex_Map r = vex_map_build(a.length + b.length, keys, keys, ks, 0, hash, equals);\n  vex_free(keys);\n  return r;\n}\n/* The values of a that b has too (present = 1), or that b does not have (present = 0). */\nstatic vex_Map vex_set_keep(vex_Map a, vex_Map b, int present, size_t ks, vex_key_hash hash, vex_key_equals equals) {\n  char *keys = vex_alloc(a.length * ks);\n  int64_t n = 0;\n  for (int64_t i = 0; i < a.length; i++) {\n    const char *key = (const char *)a.keys + i * ks;\n    if ((vex_map_find(b, key, ks, hash, equals) >= 0) == present) memcpy(keys + n++ * ks, key, ks);\n  }\n  vex_Map r = vex_map_build(n, keys, keys, ks, 0, hash, equals);\n  vex_free(keys);\n  return r;\n}\n/* A new map: the same, without key. Always new, even without the key: its blocks are its own. */\nstatic vex_Map vex_map_without(vex_Map m, const void *key, size_t ks, size_t vs, vex_key_hash hash, vex_key_equals equals) {\n  int64_t j = vex_map_find(m, key, ks, hash, equals);\n  if (j < 0) return vex_map_build(m.length, m.keys, m.values, ks, vs, hash, equals);\n  char *keys = vex_alloc(m.length * ks), *values = vex_alloc(m.length * vs);\n  memcpy(keys, m.keys, j * ks);\n  memcpy(values, m.values, j * vs);\n  memcpy(keys + j * ks, (const char *)m.keys + (j + 1) * ks, (m.length - j - 1) * ks);\n  memcpy(values + j * vs, (const char *)m.values + (j + 1) * vs, (m.length - j - 1) * vs);\n  vex_Map r = vex_map_build(m.length - 1, keys, values, ks, vs, hash, equals);\n  vex_free(keys);\n  vex_free(values);\n  return r;\n}\nstatic int vex_Decimal_is_less_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) < 0; }\nstatic int vex_Decimal_is_greater_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) > 0; }\nstatic int vex_Decimal_is_between(vex_Decimal a, vex_Decimal minimum, vex_Decimal maximum) {\n  return vex_decimal_compare(a, minimum) >= 0 && vex_decimal_compare(a, maximum) <= 0;\n}\n/* What a division leaves after the kept digits, compared with half of the last one. */\nenum { VEX_EXACT, VEX_BELOW_HALF, VEX_HALF, VEX_ABOVE_HALF };\nstatic uint64_t vex_magnitude(int64_t d) { return d < 0 ? 0 - (uint64_t)d : (uint64_t)d; }\n/* The magnitude of ua / ub * 10^e, cut to a whole number, and what it leaves; 0 when it\n   cannot fit. Each digit is found by adding the remainder ten times, so nothing\n   overflows. */\nstatic int vex_magnitude_divide(uint64_t ua, uint64_t ub, int e, uint64_t *q, int *rest) {\n  if (e >= 0) {\n    uint64_t t = ua / ub, r = ua % ub;\n    for (int i = 0; i < e; i++) {\n      if (t > 922337203685477580ULL) return 0;\n      uint64_t r10 = 0, digit = 0;\n      for (int j = 0; j < 10; j++) {\n        r10 += r;\n        if (r10 >= ub) { r10 -= ub; digit++; }\n      }\n      t = t * 10 + digit;\n      r = r10;\n    }\n    *q = t;\n    *rest = r == 0 ? VEX_EXACT : r < ub - r ? VEX_BELOW_HALF : r == ub - r ? VEX_HALF : VEX_ABOVE_HALF;\n  } else {\n    uint64_t p = (uint64_t)vex_pow10[-e], t = ua / ub, r = ua % ub, m = t % p, half = p / 2;\n    *q = t / p;\n    *rest = m == 0 && r == 0 ? VEX_EXACT\n          : m < half ? VEX_BELOW_HALF\n          : m == half ? (r == 0 ? VEX_HALF : VEX_ABOVE_HALF)\n          : VEX_ABOVE_HALF;\n  }\n  return 1;\n}\n/* Rounds the magnitude q by the tag of a Rounding: HalfEven, HalfUp, Up, Down, Ceiling,\n   Floor, from 1. */\nstatic int vex_decimal_rounded(int rounding, int negative, uint64_t q, int rest, int64_t *out) {\n  int up = 0;\n  if (rest != VEX_EXACT) switch (rounding) {\n    case 1: up = rest == VEX_ABOVE_HALF || (rest == VEX_HALF && (q & 1)); break;\n    case 2: up = rest != VEX_BELOW_HALF; break;\n    case 3: up = 1; break;\n    case 4: up = 0; break;\n    case 5: up = !negative; break;\n    default: up = negative;\n  }\n  q += up;\n  if (negative) {\n    if (q > 9223372036854775808ULL) return 0;\n    *out = q == 9223372036854775808ULL ? INT64_MIN : -(int64_t)q;\n  } else {\n    if (q > 9223372036854775807ULL) return 0;\n    *out = (int64_t)q;\n  }\n  return 1;\n}\nstatic Result_Decimal_Error vex_decimal_divide(vex_Decimal a, vex_Decimal b, int64_t scale, int rounding) {\n  if (b.digits == 0) return vex_decimal_error(VEX_KIND_DivisionByZeroError);\n  if (scale < 0 || scale > 18) return vex_decimal_error(VEX_KIND_OverflowError);\n  uint64_t q;\n  int rest;\n  int64_t d;\n  if (!vex_magnitude_divide(vex_magnitude(a.digits), vex_magnitude(b.digits), (int)scale + b.scale - a.scale, &q, &rest)\n      || !vex_decimal_rounded(rounding, (a.digits < 0) != (b.digits < 0), q, rest, &d))\n    return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok(d, (int)scale);\n}\nstatic Result_Decimal_Error vex_Decimal_divide(vex_Decimal a, vex_Decimal b, int64_t scale, vex_E_Rounding rounding) {\n  return vex_decimal_divide(a, b, scale, rounding.tag);\n}\nstatic Result_Decimal_Error vex_Decimal_round(vex_Decimal a, int64_t scale, vex_E_Rounding rounding) {\n  return vex_decimal_divide(a, (vex_Decimal){ 1, 0 }, scale, rounding.tag);\n}\n/* Written with its scale: 2.50 reads "2.50", and 0.05 keeps its 0. */\nstatic const char *vex_Decimal_to_string(vex_Decimal a) {\n  if (a.scale == 0) return vex_integer_to_text(a.digits);\n  char digits[24];\n  int n = snprintf(digits, sizeof digits, "%llu", (unsigned long long)vex_magnitude(a.digits));\n  int whole = n - a.scale;\n  char *s = vex_alloc(48), *p = s;\n  if (a.digits < 0) *p++ = \'-\';\n  if (whole > 0) { memcpy(p, digits, whole); p += whole; } else *p++ = \'0\';\n  *p++ = \'.\';\n  for (int i = whole; i < 0; i++) *p++ = \'0\';\n  int from = whole > 0 ? whole : 0;\n  memcpy(p, digits + from, n - from);\n  p[n - from] = \'\\0\';\n  return s;\n}\nstatic double vex_Decimal_to_float(vex_Decimal a) {\n  const char *s = vex_Decimal_to_string(a);\n  double f = strtod(s, 0);\n  vex_release_text(s);\n  return f;\n}\nstatic vex_Decimal vex_Integer_to_decimal(int64_t a) { return (vex_Decimal){ a, 0 }; }\nstatic int vex_number_text(const char *s, int decimals);\n/* Read as written: "2.50" keeps its scale, 2. */\nstatic Result_Decimal_Error vex_String_to_decimal(const char *a) {\n  if (!vex_number_text(a, 1)) return vex_decimal_error(VEX_KIND_ConversionError);\n  const char *dot = strchr(a, \'.\');\n  size_t scale = dot ? strlen(dot + 1) : 0;\n  if (scale > 18) return vex_decimal_error(VEX_KIND_ConversionError);\n  char *digits = vex_alloc(strlen(a) + 1), *p = digits;\n  for (const char *c = a; *c; c++) if (*c != \'.\') *p++ = *c;\n  *p = \'\\0\';\n  errno = 0;\n  long long d = strtoll(digits, 0, 10);\n  vex_free(digits);\n  if (errno == ERANGE) return vex_decimal_error(VEX_KIND_ConversionError);\n  return vex_decimal_ok((int64_t)d, (int)scale);\n}\n/* A Float is read with the 15 digits Float.to_string writes, so 0.1 is 0.1 and not its\n   binary 0.1000000000000000055, then rounded to the scale. */\nstatic Result_Decimal_Error vex_Float_to_decimal(double f, int64_t scale, vex_E_Rounding rounding) {\n  if (scale < 0 || scale > 18) return vex_decimal_error(VEX_KIND_OverflowError);\n  char text[48], digits[24];\n  snprintf(text, sizeof text, "%.14e", f);\n  char *e_at = strchr(text, \'e\');\n  int k = 0;\n  for (char *c = text; c < e_at; c++) if (*c != \'.\') digits[k++] = *c;\n  digits[k] = \'\\0\';\n  int64_t d = strtoll(digits, 0, 10), r;\n  int e = atoi(e_at + 1) - 14 + (int)scale;\n  if (d == 0) return vex_decimal_ok(0, (int)scale);\n  if (e >= 0) {\n    if (e > 18 || __builtin_mul_overflow(d, vex_pow10[e], &r)) return vex_decimal_error(VEX_KIND_OverflowError);\n    return vex_decimal_ok(r, (int)scale);\n  }\n  uint64_t q = 0;\n  int rest = VEX_BELOW_HALF;\n  if (-e <= 18) vex_magnitude_divide(vex_magnitude(d), 1, e, &q, &rest);\n  if (!vex_decimal_rounded(rounding.tag, d < 0, q, rest, &r)) return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok(r, (int)scale);\n}\n\nstatic void vex_out_of_memory(void) {\n  fputs("vex: out of memory\\n", stderr);\n  abort();\n}\n\nstatic const char *vex_integer_to_text(int64_t n) {\n  char *s = vex_alloc(21);\n  snprintf(s, 21, "%lld", (long long)n);\n  return s;\n}\n\n/* 15 significant digits, and always a dot: 200.0 reads "200.0". The compiler formats\n   Floats the same way when it runs a constructor at compile time. */\nstatic const char *vex_float_to_text(double f) {\n  char *s = vex_alloc(32);\n  snprintf(s, 30, "%.15g", f);\n  if (!strpbrk(s, ".e")) strcat(s, ".0");\n  return s;\n}\n\n/* Every value on the heap is allocated here, behind a header holding its counter: the\n   number of things using it. An empty list still gets a valid pointer. */\nstatic int64_t vex_live = 0, vex_live_peak = 0;\nstatic void *vex_alloc(size_t size) {\n  vex_Head *h = malloc(sizeof *h + (size ? size : 1));\n  if (!h) vex_out_of_memory();\n  h->refs = 1;\n  h->check = VEX_CHECK;\n  if (++vex_live > vex_live_peak) vex_live_peak = vex_live;\n  return h + 1;\n}\n/* The header of a value. A value without one is a bug in vexc: stop at once. */\nstatic vex_Head *vex_head(const void *p) {\n  vex_Head *h = (vex_Head *)p - 1;\n  if (h->check != VEX_CHECK) {\n    fputs("vex: a value without a counter was counted\\n", stderr);\n    abort();\n  }\n  return h;\n}\n/* One more user. A text written in the code is never freed, so it is never counted. */\n__attribute__((unused)) static void vex_retain(const void *p) {\n  vex_Head *h = vex_head(p);\n  if (h->refs > 0) h->refs++;\n}\n/* One user less: 1 when that was the last one, and the caller must then release what the\n   value holds and free it. */\n__attribute__((unused)) static int vex_drop(const void *p) {\n  vex_Head *h = vex_head(p);\n  return h->refs > 0 && --h->refs == 0;\n}\nstatic void vex_free(const void *p) {\n  vex_Head *h = vex_head(p);\n  h->check = 0;\n  vex_live--;\n  free(h);\n}\n/* A text given to one more user, who will release it. */\nstatic const char *vex_share(const char *p) {\n  vex_retain(p);\n  return p;\n}\n/* A user of a text is done with it: freed when it was the last. */\nstatic void vex_release_text(const char *p) {\n  if (vex_drop(p)) vex_free(p);\n}\n/* A stored function\'s values: its block starts with how to release them. */\nstatic void *vex_share_env(void *env) {\n  if (env) vex_retain(env);\n  return env;\n}\nstatic void vex_release_env(void *env) {\n  if (env && vex_drop(env)) {\n    (*(void (**)(void *))env)(env);\n    vex_free(env);\n  }\n}\n/* With VEX_LEAKS set to a file, the program writes there how many values it left alive,\n   then the most it held at once. */\nstatic const char *vex_leaks_file = 0;\nstatic void vex_leaks_report(void) {\n  FILE *f = fopen(vex_leaks_file, "w");\n  if (!f) return;\n  fprintf(f, "%lld\\n%lld\\n", (long long)vex_live, (long long)vex_live_peak);\n  fclose(f);\n}\nstatic void vex_leaks_start(void) {\n  vex_leaks_file = getenv("VEX_LEAKS");\n  if (vex_leaks_file && *vex_leaks_file) atexit(vex_leaks_report);\n}\n\nstatic const char *vex_join(int64_t length, const char **items, const char *separator) {\n  size_t total = 1, gap = strlen(separator);\n  for (int64_t i = 0; i < length; i++) total += strlen(items[i]) + (i ? gap : 0);\n  char *s = vex_alloc(total), *end = s;\n  for (int64_t i = 0; i < length; i++) {\n    if (i) { memcpy(end, separator, gap); end += gap; }\n    size_t n = strlen(items[i]);\n    memcpy(end, items[i], n);\n    end += n;\n  }\n  *end = \'\\0\';\n  return s;\n}\n\n/* Assertions: Result.Ok, or an AssertionError whose payload is the message. */\nstatic Result_Nothing_Error vex_assertion(int passed, const char *message) {\n  if (passed) return (Result_Nothing_Error){ 1, 0, { 0, 0, 0 } };\n  return (Result_Nothing_Error){ 0, 0, (VexError){ VEX_KIND_AssertionError, 0, (void *)message } };\n}\nstatic const char *vex_boolean_text(int b) { return b ? VEX_TEXT("Boolean.True") : VEX_TEXT("Boolean.False"); }\nstatic const char *vex_quoted(const char *s) { return vex_concat(3, "\\"", s, "\\""); }\nstatic Result_Nothing_Error vex_assert_true(int value) {\n  return vex_assertion(value, VEX_TEXT("Expected Boolean.True, but got Boolean.False."));\n}\nstatic Result_Nothing_Error vex_assert_fail(const char *message) { return vex_assertion(0, message); }\nstatic Result_Nothing_Error vex_assert_false(int value) {\n  return vex_assertion(!value, VEX_TEXT("Expected Boolean.False, but got Boolean.True."));\n}\n#define VEX_ASSERT_EQUAL(Name, CType, Same, Text) \\\n  static Result_Nothing_Error vex_assert_equal_##Name(CType actual, CType expected) { \\\n    if (Same) return vex_assertion(1, 0); \\\n    const char *e = Text(expected), *a = Text(actual); \\\n    const char *message = vex_concat(5, "Expected ", e, ", but got ", a, "."); \\\n    vex_release_text(e); \\\n    vex_release_text(a); \\\n    return vex_assertion(0, message); \\\n  }\nVEX_ASSERT_EQUAL(Integer, int64_t, actual == expected, vex_integer_to_text)\nVEX_ASSERT_EQUAL(Float, double, actual == expected, vex_float_to_text)\nVEX_ASSERT_EQUAL(String, const char *, strcmp(actual, expected) == 0, vex_quoted)\nVEX_ASSERT_EQUAL(Boolean, int, (!actual) == (!expected), vex_boolean_text)\nVEX_ASSERT_EQUAL(Decimal, vex_Decimal, vex_decimal_compare(actual, expected) == 0, vex_Decimal_to_string)\nstatic const char *vex_symbol_text(const char *r) { return vex_concat(3, "Symbol(value = \\"", r, "\\")"); }\nVEX_ASSERT_EQUAL(Symbol, const char *, strcmp(actual, expected) == 0, vex_symbol_text)\nVEX_ASSERT_EQUAL(Bytes, vex_Bytes, vex_Bytes_equals(actual, expected), vex_bytes_text)\n\n/* Test.run: runs each test in order, prints one line for it, then a summary. The exit\n   code is 0 when every test passed, 1 otherwise, or when the output failed. */\nstatic int vex_test_run(int64_t length, void *items) {\n  vex_Test *tests = items;\n  int64_t passed = 0, failed = 0;\n  int output_ok = 1;\n  for (int64_t i = 0; i < length; i++) {\n    Result_Nothing_Error r = tests[i].run(tests[i].env);\n    const char *line;\n    if (r.ok) { passed++; line = vex_concat(2, "\\xe2\\x9c\\x93 ", tests[i].name); }\n    else {\n      failed++;\n      const char *message = vex_error_message(r.error);\n      line = vex_concat(4, "\\xe2\\x9c\\x97 ", tests[i].name, ": ", message);\n      vex_release_text(message);\n      vex_release_Error(r.error);\n    }\n    if (!vex_output_log(line).ok) output_ok = 0;\n    vex_release_text(line);\n  }\n  const char *p = vex_integer_to_text(passed), *f = vex_integer_to_text(failed);\n  const char *summary = vex_concat(4, p, " passed, ", f, " failed");\n  if (!vex_output_log(summary).ok) output_ok = 0;\n  vex_release_text(summary);\n  vex_release_text(p);\n  vex_release_text(f);\n  return failed == 0 && output_ok ? 0 : 1;\n}\n\nstatic const char *vex_concat(int count, ...) {\n  va_list ap;\n  size_t length = 0;\n  va_start(ap, count);\n  for (int i = 0; i < count; i++) length += strlen(va_arg(ap, const char *));\n  va_end(ap);\n  char *s = vex_alloc(length + 1);\n  s[0] = \'\\0\';\n  va_start(ap, count);\n  for (int i = 0; i < count; i++) strcat(s, va_arg(ap, const char *));\n  va_end(ap);\n  return s;\n}\n\n',Xq=b5,Xr="typedef struct { int64_t length; void *keys; void *values; int64_t *slots; int64_t capacity; } vex_Map;\n",Xs="typedef struct { int64_t length; unsigned char *items; } vex_Bytes;\n",Xt="typedef struct { int64_t digits; int scale; } vex_Decimal;\n",Xu="typedef struct { int kind; int code; void *payload; } VexError;\n",Xw=n,Xx="#include <unistd.h>\n#ifdef __APPLE__\n#include <sys/random.h>\n#endif\n\n",Xy="#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n",Xz="#include <errno.h>\n#include <math.h>\n#include <poll.h>\n#include <signal.h>\n#include <stdarg.h>\n",XA=n,Ni="vexc: a try was left inside a statement",Na=d3,M8=[0,[8,[0,0,3],0,[0,17],0],"%.17g"],M9=kh,M4="\n  ",M6=bA,M5=[0,[11,"{0x",[4,6,0,0,[11,",0x",[4,6,0,0,[12,44,[4,0,0,0,[11,"},",[2,0,0]]]]]]]],"{0x%x,0x%x,%d},%s"],M7=[0,[11,"\n/* Symbols: one character as people see it, by Unicode's extended grapheme clusters.\n   Each range of code points: first, last, then its Grapheme_Cluster_Break (low 4 bits),\n   Extended_Pictographic (16) and Indic_Conjunct_Break (32 Linker, 64 Consonant, 96 Extend). */\nstatic const uint32_t vex_grapheme_ranges[",[4,0,0,0,[11,"][3] = {\n  ",[2,0,[11,"\n};\nstatic int vex_grapheme_value(uint32_t c) {\n  int lo = 0, hi = ",[4,0,0,0,[11,";\n  while (lo <= hi) {\n    int mid = (lo + hi) / 2;\n    if (c < vex_grapheme_ranges[mid][0]) hi = mid - 1;\n    else if (c > vex_grapheme_ranges[mid][1]) lo = mid + 1;\n    else return (int)vex_grapheme_ranges[mid][2];\n  }\n  return 0;\n}\n/* The code point at s[*i], moving *i past it. A byte that does not start a valid UTF-8\n   sequence counts as one code point. */\nstatic uint32_t vex_utf8_decode(const char *text, size_t *i) {\n  const unsigned char *s = (const unsigned char *)text + *i;\n  uint32_t b = s[0];\n#define VEX_CONT(k) ((s[k] & 0xC0) == 0x80)\n  if (b < 0x80) { *i += 1; return b; }\n  if ((b & 0xE0) == 0xC0 && VEX_CONT(1)) { *i += 2; return ((b & 0x1F) << 6) | (s[1] & 0x3F); }\n  if ((b & 0xF0) == 0xE0 && VEX_CONT(1) && VEX_CONT(2)) {\n    *i += 3;\n    return ((b & 0x0F) << 12) | ((uint32_t)(s[1] & 0x3F) << 6) | (s[2] & 0x3F);\n  }\n  if ((b & 0xF8) == 0xF0 && VEX_CONT(1) && VEX_CONT(2) && VEX_CONT(3)) {\n    *i += 4;\n    return ((b & 0x07) << 18) | ((uint32_t)(s[1] & 0x3F) << 12) | ((uint32_t)(s[2] & 0x3F) << 6) | (s[3] & 0x3F);\n  }\n#undef VEX_CONT\n  *i += 1;\n  return 0xFFFD;\n}\nenum { VEX_GB_CR = 1, VEX_GB_LF, VEX_GB_CONTROL, VEX_GB_EXTEND, VEX_GB_ZWJ, VEX_GB_RI, VEX_GB_PREPEND,\n       VEX_GB_SPACING, VEX_GB_L, VEX_GB_V, VEX_GB_T, VEX_GB_LV, VEX_GB_LVT };\n/* Regional indicators so far, and the sequences rules GB11 and GB9c look for. */\ntypedef struct { int ri, pictographic, after_zwj, consonant, linker; } vex_symbol_state;\nstatic void vex_symbol_update(vex_symbol_state *st, int v) {\n  int gb = v & 15, incb = v & 96;\n  st->ri = gb == VEX_GB_RI ? st->ri + 1 : 0;\n  if (v & 16) { st->pictographic = 1; st->after_zwj = 0; }\n  else if (st->pictographic && gb == VEX_GB_EXTEND) {}\n  else if (st->pictographic && gb == VEX_GB_ZWJ) { st->pictographic = 0; st->after_zwj = 1; }\n  else { st->pictographic = 0; st->after_zwj = 0; }\n  if (incb == 64) { st->consonant = 1; st->linker = 0; }\n  else if (st->consonant && incb == 32) st->linker = 1;\n  else if (st->consonant && incb == 96) {}\n  else { st->consonant = 0; st->linker = 0; }\n}\nstatic int vex_symbol_breaks(const vex_symbol_state *st, int p, int v) {\n  int a = p & 15, b = v & 15;\n  if (a == VEX_GB_CR && b == VEX_GB_LF) return 0;\n  if (a == VEX_GB_CONTROL || a == VEX_GB_CR || a == VEX_GB_LF) return 1;\n  if (b == VEX_GB_CONTROL || b == VEX_GB_CR || b == VEX_GB_LF) return 1;\n  if (a == VEX_GB_L && (b == VEX_GB_L || b == VEX_GB_V || b == VEX_GB_LV || b == VEX_GB_LVT)) return 0;\n  if ((a == VEX_GB_LV || a == VEX_GB_V) && (b == VEX_GB_V || b == VEX_GB_T)) return 0;\n  if ((a == VEX_GB_LVT || a == VEX_GB_T) && b == VEX_GB_T) return 0;\n  if (b == VEX_GB_EXTEND || b == VEX_GB_ZWJ || b == VEX_GB_SPACING || a == VEX_GB_PREPEND) return 0;\n  if ((v & 96) == 64 && st->consonant && st->linker) return 0;\n  if (a == VEX_GB_ZWJ && st->after_zwj && (v & 16)) return 0;\n  if (a == VEX_GB_RI && b == VEX_GB_RI && st->ri ",[12,37,[11,' 2 == 1) return 0;\n  return 1;\n}\n/* Where the symbol starting at s[i] ends: what came before never changes it. */\nstatic size_t vex_symbol_end(const char *s, size_t i) {\n  vex_symbol_state st = { 0, 0, 0, 0, 0 };\n  int prev = vex_grapheme_value(vex_utf8_decode(s, &i));\n  vex_symbol_update(&st, prev);\n  while (s[i]) {\n    size_t j = i;\n    int v = vex_grapheme_value(vex_utf8_decode(s, &j));\n    if (vex_symbol_breaks(&st, prev, v)) break;\n    vex_symbol_update(&st, v);\n    prev = v;\n    i = j;\n  }\n  return i;\n}\n/* Symbols, not bytes: "\xc3\xa9t\xc3\xa9\xf0\x9f\x87\xab\xf0\x9f\x87\xb7" has a length of 4. */\nstatic int64_t vex_String_length(const char *a) {\n  int64_t n = 0;\n  for (size_t i = 0; a[i]; i = vex_symbol_end(a, i)) n++;\n  return n;\n}\nstatic vex_List_String vex_String_split(const char *a, const char *separator) {\n  size_t ls = strlen(separator), count = 1;\n  if (ls == 0) count = (size_t)vex_String_length(a);\n  else for (const char *p = strstr(a, separator); p; p = strstr(p + ls, separator)) count++;\n  const char **items = vex_alloc(count * sizeof *items);\n  size_t i = 0;\n  if (ls == 0) {\n    for (size_t p = 0; a[p];) {\n      size_t q = vex_symbol_end(a, p);\n      items[i++] = vex_string_part(a + p, q - p);\n      p = q;\n    }\n  } else {\n    const char *start = a;\n    for (const char *p = strstr(a, separator); p; p = strstr(start, separator)) {\n      items[i++] = vex_string_part(start, p - start);\n      start = p + ls;\n    }\n    items[i++] = vex_string_part(start, strlen(start));\n  }\n  return (vex_List_String){ (int64_t)count, items };\n}\nstatic vex_List_Symbol vex_String_to_symbols(const char *a) {\n  vex_List_String parts = vex_String_split(a, "");\n  return (vex_List_Symbol){ parts.length, parts.items };\n}\nstatic vex_List_Integer vex_Symbol_codes(const char *a) {\n  size_t count = 0;\n  for (size_t i = 0; a[i]; count++) vex_utf8_decode(a, &i);\n  int64_t *items = vex_alloc(count * sizeof *items);\n  size_t k = 0;\n  for (size_t i = 0; a[i];) items[k++] = vex_utf8_decode(a, &i);\n  return (vex_List_Integer){ (int64_t)count, items };\n}\n/* The symbol made of these code points: each is a character, never 0, and together they\n   make exactly one symbol. */\nstatic Result_Symbol_Error vex_Symbol_from_codes(vex_List_Integer codes) {\n  Result_Symbol_Error failed = { 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };\n  int64_t *c = codes.items;\n  if (codes.length == 0) return failed;\n  char *s = vex_alloc((size_t)codes.length * 4 + 1), *p = s;\n  for (int64_t k = 0; k < codes.length; k++) {\n    int64_t x = c[k];\n    if (x <= 0 || x > 0x10FFFF || (x >= 0xD800 && x <= 0xDFFF)) { vex_free(s); return failed; }\n    if (x < 0x80) *p++ = (char)x;\n    else if (x < 0x800) { *p++ = (char)(0xC0 | (x >> 6)); *p++ = (char)(0x80 | (x & 0x3F)); }\n    else if (x < 0x10000) {\n      *p++ = (char)(0xE0 | (x >> 12)); *p++ = (char)(0x80 | ((x >> 6) & 0x3F)); *p++ = (char)(0x80 | (x & 0x3F));\n    } else {\n      *p++ = (char)(0xF0 | (x >> 18)); *p++ = (char)(0x80 | ((x >> 12) & 0x3F));\n      *p++ = (char)(0x80 | ((x >> 6) & 0x3F)); *p++ = (char)(0x80 | (x & 0x3F));\n    }\n  }\n  *p = \'\\0\';\n  if (vex_symbol_end(s, 0) != (size_t)(p - s)) { vex_free(s); return failed; }\n  return (Result_Symbol_Error){ 1, s, { 0, 0, 0 } };\n}\n',0]]]]]]]]],'\n/* Symbols: one character as people see it, by Unicode\'s extended grapheme clusters.\n   Each range of code points: first, last, then its Grapheme_Cluster_Break (low 4 bits),\n   Extended_Pictographic (16) and Indic_Conjunct_Break (32 Linker, 64 Consonant, 96 Extend). */\nstatic const uint32_t vex_grapheme_ranges[%d][3] = {\n  %s\n};\nstatic int vex_grapheme_value(uint32_t c) {\n  int lo = 0, hi = %d;\n  while (lo <= hi) {\n    int mid = (lo + hi) / 2;\n    if (c < vex_grapheme_ranges[mid][0]) hi = mid - 1;\n    else if (c > vex_grapheme_ranges[mid][1]) lo = mid + 1;\n    else return (int)vex_grapheme_ranges[mid][2];\n  }\n  return 0;\n}\n/* The code point at s[*i], moving *i past it. A byte that does not start a valid UTF-8\n   sequence counts as one code point. */\nstatic uint32_t vex_utf8_decode(const char *text, size_t *i) {\n  const unsigned char *s = (const unsigned char *)text + *i;\n  uint32_t b = s[0];\n#define VEX_CONT(k) ((s[k] & 0xC0) == 0x80)\n  if (b < 0x80) { *i += 1; return b; }\n  if ((b & 0xE0) == 0xC0 && VEX_CONT(1)) { *i += 2; return ((b & 0x1F) << 6) | (s[1] & 0x3F); }\n  if ((b & 0xF0) == 0xE0 && VEX_CONT(1) && VEX_CONT(2)) {\n    *i += 3;\n    return ((b & 0x0F) << 12) | ((uint32_t)(s[1] & 0x3F) << 6) | (s[2] & 0x3F);\n  }\n  if ((b & 0xF8) == 0xF0 && VEX_CONT(1) && VEX_CONT(2) && VEX_CONT(3)) {\n    *i += 4;\n    return ((b & 0x07) << 18) | ((uint32_t)(s[1] & 0x3F) << 12) | ((uint32_t)(s[2] & 0x3F) << 6) | (s[3] & 0x3F);\n  }\n#undef VEX_CONT\n  *i += 1;\n  return 0xFFFD;\n}\nenum { VEX_GB_CR = 1, VEX_GB_LF, VEX_GB_CONTROL, VEX_GB_EXTEND, VEX_GB_ZWJ, VEX_GB_RI, VEX_GB_PREPEND,\n       VEX_GB_SPACING, VEX_GB_L, VEX_GB_V, VEX_GB_T, VEX_GB_LV, VEX_GB_LVT };\n/* Regional indicators so far, and the sequences rules GB11 and GB9c look for. */\ntypedef struct { int ri, pictographic, after_zwj, consonant, linker; } vex_symbol_state;\nstatic void vex_symbol_update(vex_symbol_state *st, int v) {\n  int gb = v & 15, incb = v & 96;\n  st->ri = gb == VEX_GB_RI ? st->ri + 1 : 0;\n  if (v & 16) { st->pictographic = 1; st->after_zwj = 0; }\n  else if (st->pictographic && gb == VEX_GB_EXTEND) {}\n  else if (st->pictographic && gb == VEX_GB_ZWJ) { st->pictographic = 0; st->after_zwj = 1; }\n  else { st->pictographic = 0; st->after_zwj = 0; }\n  if (incb == 64) { st->consonant = 1; st->linker = 0; }\n  else if (st->consonant && incb == 32) st->linker = 1;\n  else if (st->consonant && incb == 96) {}\n  else { st->consonant = 0; st->linker = 0; }\n}\nstatic int vex_symbol_breaks(const vex_symbol_state *st, int p, int v) {\n  int a = p & 15, b = v & 15;\n  if (a == VEX_GB_CR && b == VEX_GB_LF) return 0;\n  if (a == VEX_GB_CONTROL || a == VEX_GB_CR || a == VEX_GB_LF) return 1;\n  if (b == VEX_GB_CONTROL || b == VEX_GB_CR || b == VEX_GB_LF) return 1;\n  if (a == VEX_GB_L && (b == VEX_GB_L || b == VEX_GB_V || b == VEX_GB_LV || b == VEX_GB_LVT)) return 0;\n  if ((a == VEX_GB_LV || a == VEX_GB_V) && (b == VEX_GB_V || b == VEX_GB_T)) return 0;\n  if ((a == VEX_GB_LVT || a == VEX_GB_T) && b == VEX_GB_T) return 0;\n  if (b == VEX_GB_EXTEND || b == VEX_GB_ZWJ || b == VEX_GB_SPACING || a == VEX_GB_PREPEND) return 0;\n  if ((v & 96) == 64 && st->consonant && st->linker) return 0;\n  if (a == VEX_GB_ZWJ && st->after_zwj && (v & 16)) return 0;\n  if (a == VEX_GB_RI && b == VEX_GB_RI && st->ri %% 2 == 1) return 0;\n  return 1;\n}\n/* Where the symbol starting at s[i] ends: what came before never changes it. */\nstatic size_t vex_symbol_end(const char *s, size_t i) {\n  vex_symbol_state st = { 0, 0, 0, 0, 0 };\n  int prev = vex_grapheme_value(vex_utf8_decode(s, &i));\n  vex_symbol_update(&st, prev);\n  while (s[i]) {\n    size_t j = i;\n    int v = vex_grapheme_value(vex_utf8_decode(s, &j));\n    if (vex_symbol_breaks(&st, prev, v)) break;\n    vex_symbol_update(&st, v);\n    prev = v;\n    i = j;\n  }\n  return i;\n}\n/* Symbols, not bytes: "\xc3\xa9t\xc3\xa9\xf0\x9f\x87\xab\xf0\x9f\x87\xb7" has a length of 4. */\nstatic int64_t vex_String_length(const char *a) {\n  int64_t n = 0;\n  for (size_t i = 0; a[i]; i = vex_symbol_end(a, i)) n++;\n  return n;\n}\nstatic vex_List_String vex_String_split(const char *a, const char *separator) {\n  size_t ls = strlen(separator), count = 1;\n  if (ls == 0) count = (size_t)vex_String_length(a);\n  else for (const char *p = strstr(a, separator); p; p = strstr(p + ls, separator)) count++;\n  const char **items = vex_alloc(count * sizeof *items);\n  size_t i = 0;\n  if (ls == 0) {\n    for (size_t p = 0; a[p];) {\n      size_t q = vex_symbol_end(a, p);\n      items[i++] = vex_string_part(a + p, q - p);\n      p = q;\n    }\n  } else {\n    const char *start = a;\n    for (const char *p = strstr(a, separator); p; p = strstr(start, separator)) {\n      items[i++] = vex_string_part(start, p - start);\n      start = p + ls;\n    }\n    items[i++] = vex_string_part(start, strlen(start));\n  }\n  return (vex_List_String){ (int64_t)count, items };\n}\nstatic vex_List_Symbol vex_String_to_symbols(const char *a) {\n  vex_List_String parts = vex_String_split(a, "");\n  return (vex_List_Symbol){ parts.length, parts.items };\n}\nstatic vex_List_Integer vex_Symbol_codes(const char *a) {\n  size_t count = 0;\n  for (size_t i = 0; a[i]; count++) vex_utf8_decode(a, &i);\n  int64_t *items = vex_alloc(count * sizeof *items);\n  size_t k = 0;\n  for (size_t i = 0; a[i];) items[k++] = vex_utf8_decode(a, &i);\n  return (vex_List_Integer){ (int64_t)count, items };\n}\n/* The symbol made of these code points: each is a character, never 0, and together they\n   make exactly one symbol. */\nstatic Result_Symbol_Error vex_Symbol_from_codes(vex_List_Integer codes) {\n  Result_Symbol_Error failed = { 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };\n  int64_t *c = codes.items;\n  if (codes.length == 0) return failed;\n  char *s = vex_alloc((size_t)codes.length * 4 + 1), *p = s;\n  for (int64_t k = 0; k < codes.length; k++) {\n    int64_t x = c[k];\n    if (x <= 0 || x > 0x10FFFF || (x >= 0xD800 && x <= 0xDFFF)) { vex_free(s); return failed; }\n    if (x < 0x80) *p++ = (char)x;\n    else if (x < 0x800) { *p++ = (char)(0xC0 | (x >> 6)); *p++ = (char)(0x80 | (x & 0x3F)); }\n    else if (x < 0x10000) {\n      *p++ = (char)(0xE0 | (x >> 12)); *p++ = (char)(0x80 | ((x >> 6) & 0x3F)); *p++ = (char)(0x80 | (x & 0x3F));\n    } else {\n      *p++ = (char)(0xF0 | (x >> 18)); *p++ = (char)(0x80 | ((x >> 12) & 0x3F));\n      *p++ = (char)(0x80 | ((x >> 6) & 0x3F)); *p++ = (char)(0x80 | (x & 0x3F));\n    }\n  }\n  *p = \'\\0\';\n  if (vex_symbol_end(s, 0) != (size_t)(p - s)) { vex_free(s); return failed; }\n  return (Result_Symbol_Error){ 1, s, { 0, 0, 0 } };\n}\n'],M1=[0,[11,"#ifdef ",[2,0,[11,"\n  if (code == ",[2,0,[11,") return VEX_KIND_",[2,0,[11,";\n#endif\n",0]]]]]]],"#ifdef %s\n  if (code == %s) return VEX_KIND_%s;\n#endif\n"],M2=n,M3=[0,[11,"\nstatic int vex_output_error_kind(int code) {\n",[2,0,[11,"  return VEX_KIND_UnknownOutputError;\n}\n",0]]],"\nstatic int vex_output_error_kind(int code) {\n%s  return VEX_KIND_UnknownOutputError;\n}\n"],MT=dg,MX=cp,MZ=a7,M0="tag",MW=[0,C,5244,11],MY=du,MU=[0,[11,"vex_key_equals_",[2,0,0]],"vex_key_equals_%s"],MV=[0,[11,"vex_hash_",[2,0,0]],"vex_hash_%s"],Mb=a8,Mc="VEX_TEXT(",L_='\\"',L$=nQ,Ma=pZ,L8=ot,L7="\\?",L9=[0,[12,92,[4,10,[0,2,3],0,0]],"\\%03o"],Lz=b(0,0,0),LA=b(hd,0,0),Lx=az,Lv=d4,Lw=ek,Ly=n,LB=[8,[10,a_]],LD=aj,LE=a9,LF=a9,LC=[0,C,4948,74],LG=[7,0],LR=af,LH=b(0,0,0),LI=b(0,0,0),LJ=b(0,0,0),LK=b(0,0,0),LL=[8,[10,P]],LM=[8,[10,P]],LN=[8,[10,P]],LX=[6,1],LY=af,LV=[6,1],LW=af,LT=dZ,LU=b(0,0,0),LZ=f,L0=af,L1=eg,LP=[7,[1,0.]],LQ=[7,[2,b(0,0,0),0]],LO=[7,[0,b(0,0,0)]],LS=dp,L2=a9,L3=[0,[2,0,[11,mF,[2,0,[11,":\n",[2,0,0]]]]],"%s(...) always fails with these values, with %s:\n%s"],L4=[0,[2,0,[11,mF,[2,0,[12,46,0]]]],"%s(...) always fails with these values, with %s."],L5=[0,[2,0,[11,"(...) could not be checked at compile time: ",[2,0,[11,".new takes too long with these values.\nPut a value in a variable first to check it when the program runs.",0]]]],"%s(...) could not be checked at compile time: %s.new takes too long with these values.\nPut a value in a variable first to check it when the program runs."],Le=[0,[4,6,[0,2,2],0,0],"%02x"],Ko=[1,P],Kl=dl,Km=b(0,0,0),Kn=b(18,0,0),Kk=g2,KF=f,KG=f,KH=b_,KI=b4,KJ=f,KK=f,KL=b(0,0,0),KM=[8,[10,dv]],KN=b(ca,ca,e4),KO=[8,[10,P]],KP=f,KQ=b(0,0,0),KR=b(0,0,0),KS=b(0,0,0),KT=b(0,0,0),KU=[8,[10,P]],Kp=f,Kq=b(0,0,0),Kr=b(0,0,0),Ks=b(0,0,0),Kt=b(0,0,0),Ku=[8,[10,P]],Kv=f,Kw=b(0,0,0),Kx=[8,[10,dv]],Ky=b(ca,ca,e4),Kz=[7,[0,b(0,0,0)]],KA=f,KB=b(ca,ca,e4),KD=b(ca,ca,e4),KE=b(0,0,0),KC=[8,[10,P]],K1=b_,K2=b4,K3=f,KZ=f,K0=f,KV=f,KW=[8,[10,dv]],KX=[8,[10,P]],KY=[8,[10,P]],K8=f,K9=b_,K_=b4,K$=f,La=f,Lb=f,K4=f,K5=[0,b(1,0,0),0],K6=f,K7=f,Lc=f,Ld=[8,[10,a_]],Lf=n,Lg=dZ,Lh=b(0,0,0),Li=f,Lj=f,Lo=dp,Lp=f,Lk=[8,[10,a_]],Ll=[8,[10,a_]],Lm=[8,[10,a_]],Ln=f,Lq=d4,Lr=ek,Ls=f,Lt=f,Lu=f,Kh="])",Ki=c,Kj="Bytes(value = [",Ke=n,Kc=b(0,0,0),Kd=b(eV,0,0),Kf=n,Kg=[8,[10,a_]],J9=[0,[7,12,0,0,0],o0],J_=L,J$=b(0,0,0),Ka=c0,Kb=n,JY=[1,P],JZ=[0,[8,[0,0,1],0,[0,14],0],"%.14e"],J0=n,J1=b(0,0,0),J2=b(0,0,0),J3=[1,P],J4=[1,P],J5=[0,b(0,0,0),1],J8=b(1,0,0),J6=b(0,0,0),J7=[1,P],JR=b(0,0,0),JS=[1,dv],JT=[1,P],JU=b(0,0,0),JV=b(0,0,0),JW=[1,P],JX=[1,P],JQ=b(0,0,0),JO=b(1,0,0),JP=b(1,0,0),JN=b(1,0,0),JE=b(nh,nh,3276),JF=b(0,0,0),JG=b(0,0,0),JI=b(1,0,0),JH=b(10,0,0),JD=b(0,0,0),JJ=b(2,0,0),JK=b(0,0,0),JL=b(0,0,0),JM=b(0,0,0),JA=b(ca,ca,e4),JB=b(ca,ca,e4),JC=b(0,0,0),Jw=b(0,0,0),Jx=b(0,0,0),Jy=b(0,0,0),Jz=b(0,0,0),Jr=b(0,0,0),Js=b(0,0,0),Jt=b(0,0,0),Ju=b(0,0,0),Jq=b(10,0,0),Jo=[0,[8,[0,0,3],0,[0,15],0],"%.15g"],Jp=kh,Jj=[0,C,4427,18],Ja=e6,Ji=n,Jb=[0,[2,0,[11,f$,[2,0,[11,aL,[2,0,[11,b6,[2,0,0]]]]]]],"%sfunction (%s: %s) %s"],Jc=e6,Jg=n,Jd=[0,[2,0,[11,d2,[2,0,[11,", which promises:\n",[2,0,[11,"\nbut this function is:\n",[2,0,[11,f$,[2,0,[11,aL,abF]]]]]]]]]],"%s implements %s, which promises:\n%s\nbut this function is:\n%sfunction (%s: %s) %s"],Je="\nThe contract's function is async, so this one must be too.",Jf="\nThe contract's function is not async, so this one cannot be.",Jh=[0,[2,0,[11,d2,[2,0,[11,', so it needs the function "',[2,0,[11,qk,[2,0,[11,cz,0]]]]]]]],'%s implements %s, so it needs the function "%s":\n%s { ... }'],I_=a9,I$=[0,[2,0,[11," implements Error, so it needs a function that describes it:\nfunction (error: ",[2,0,[11,") message(): String { ... }",0]]]],"%s implements Error, so it needs a function that describes it:\nfunction (error: %s) message(): String { ... }"],I9=a9,IG=je,IH=[0,[11,ha,[2,0,[11,dj,0]]],i_],IF=qa,II=no,IJ=[0,C,4280,16],IK=[0,[11,"new builds a ",[2,0,[11," from nothing, so it has no receiver. Write: function ",[2,0,[11,".new(...): ...",0]]]]],"new builds a %s from nothing, so it has no receiver. Write: function %s.new(...): ..."],IL="Receiver",IM=[0,[2,0,[11,pL,[2,0,[11,">): it compares the variants.",0]]]],"%s already has equals(value = <%s>): it compares the variants."],IN=[0,[2,0,[11,pL,[2,0,[11,">): it compares the fields one by one.",0]]]],"%s already has equals(value = <%s>): it compares the fields one by one."],IO=[0,[2,0,[11,' already has a built-in function named "',[2,0,[11,'", so it cannot be declared again. Choose another name.',0]]]],'%s already has a built-in function named "%s", so it cannot be declared again. Choose another name.'],IP=[0,[2,0,[11,oG,[2,0,[11,'", declared in ',[2,0,[11,nA,0]]]]]],'%s already has a function named "%s", declared in %s. A function is declared once in a project.'],IQ=[0,[2,0,[11,oG,[2,0,[11,cn,0]]]],'%s already has a function named "%s".'],IR=[0,[2,0,[11,' already has a field "',[2,0,[11,'" holding a function, called like this one would be. Choose another name.',0]]]],'%s already has a field "%s" holding a function, called like this one would be. Choose another name.'],IS=[0,[2,0,[12,46,[2,0,[11," is already declared in ",[2,0,[11,nA,0]]]]]],"%s.%s is already declared in %s. A function is declared once in a project."],IT=[0,[2,0,[12,46,[2,0,[11," is declared twice.",0]]]],"%s.%s is declared twice."],IU='Symbol already has a built-in function named "from_codes", so it cannot be declared again. Choose another name.',IV="Decimal is built with Decimal(value = 2.50), so it has no new.",IW='Symbol is built with Symbol(value = "\xc3\xa9"), so it has no new.',IX=[0,[2,0,[11," values are written directly, so ",[2,0,[11," has no new.",0]]]],"%s values are written directly, so %s has no new."],IY=[0,[11,"An enumerable is built from its variants, like ",[2,0,[12,46,[2,0,[11,", so it has no new.",0]]]]],"An enumerable is built from its variants, like %s.%s, so it has no new."],IZ=[0,[2,0,[11,".new is declared twice.",0]],"%s.new is declared twice."],I0=[0,[2,0,[11,".new cannot be async: a constructor must be able to run at compile time.",0]],"%s.new cannot be async: a constructor must be able to run at compile time."],I1=[0,[2,0,[11,".new must return ",[2,0,[11,", or Result<",[2,0,[11,", SomeError> when it can reject a value.",0]]]]]],"%s.new must return %s, or Result<%s, SomeError> when it can reject a value."],ID=n,IE=[0,[2,0,[11," already names a type parameter of ",[2,0,[11,". Choose another name.",0]]]],"%s already names a type parameter of %s. Choose another name."],I3=[0,[11,"A function of ",[2,0,[11," works for every ",[2,0,[11,", so its receiver names type parameters: (",[2,0,[11,aL,[2,0,[11,oF,0]]]]]]]]],"A function of %s works for every %s, so its receiver names type parameters: (%s: %s)."],I4=[0,[11,oW,[2,0,[11,'" is named twice.',0]]],'The type parameter "%s" is named twice.'],IB=c,IC=[0,[2,0,[12,60,[2,0,[12,62,0]]]],hA],I2=[0,[2,0,[11,mC,[4,0,0,0,[11," type parameter(s). Write the receiver like (",[2,0,[11,aL,[2,0,[11,oF,0]]]]]]]],"%s takes %d type parameter(s). Write the receiver like (%s: %s)."],I7=[0,[2,0,[11," takes type parameters, so its functions name them: function ",[2,0,[12,46,[2,0,[11,hm,0]]]]]],"%s takes type parameters, so its functions name them: function %s.%s(...)"],I5=[0,[2,0,[11," takes no type parameters. Write: function ",[2,0,[12,46,[2,0,[11,hm,0]]]]]],"%s takes no type parameters. Write: function %s.%s(...)"],I6=[0,[2,0,[11,mC,[4,0,0,0,[11," type parameter(s): function ",[2,0,[12,46,[2,0,[11,hm,0]]]]]]]],"%s takes %d type parameter(s): function %s.%s(...)"],I8=n,IA=[0,[2,0,[11,nL,0]],oP],Ix=[0,[2,0,[11," is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.",0]],"%s is a union, so it has no functions of its own. Functions can be added to declared types and enumerables."],Iy=[0,[2,0,[11," is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.\nTo call the same function on each of its types, make them implement a contract, then: union ",[2,0,[11,oK,0]]]],"%s is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.\nTo call the same function on each of its types, make them implement a contract, then: union %s implements Contract { ... }"],Iz=[0,[2,0,[11," is a contract, so its functions are written by each type that implements it:\nfunction (value: SomeType) name(...): Type { ... }",0]],"%s is a contract, so its functions are written by each type that implements it:\nfunction (value: SomeType) name(...): Type { ... }"],Iw=[0,[11,"Functions can only be added to declared types, enumerables, ",[2,0,[11,", and ",[2,0,[11," is not one of them.",0]]]]],"Functions can only be added to declared types, enumerables, %s, and %s is not one of them."],Iv=[0,[11,"Unknown platform '",[2,0,[11,"'. This compiler only supports 'console'.",0]]],"Unknown platform '%s'. This compiler only supports 'console'."],BI=b(0,0,0),BJ=b(10,0,0),BK=b(10,0,0),BX=n,BH=[0,C,2682,g5],BL=[0,[12,105,[7,0,0,0,0]],"i%Ld"],BO=L,BU=n,BP=b(0,0,0),BQ=c0,BT=n,BR=[0,[11,"Decimal(value = ",[2,0,[12,41,0]]],"Decimal(value = %s)"],BS=[0,[12,he,[7,0,0,0,[12,47,[4,0,0,0,0]]]],"d%Ld/%d"],BV=[0,[11,mD,[2,0,[11,nX,0]]],'Symbol(value = "%s")'],BW="y",BY=n,BZ=[0,[12,34,[2,0,[12,34,0]]],'"%s"'],B0="s",B1=L,B2=[0,[12,118,[2,0,[12,46,[2,0,0]]]],"v%s.%s"],BN='The keys of a map written with [ ] are values written here, like "apple" or 3, so the compiler can check that none is there twice.\nFor keys known only when the program runs, make a List<Entry<K, V>> and use to_map(), which gives a Result.',BM=[0,[11,"The key ",[2,0,[11," is already in this map, at line ",[4,0,0,0,[12,46,0]]]]],"The key %s is already in this map, at line %d."],BG=[0,C,2678,69],BD=e3,BF=gc,BE=[0,[11,"This code comes after a ",[2,0,[11,", so it never runs. Remove it.",0]]],"This code comes after a %s, so it never runs. Remove it."],BC="A function without a name can only be given to a list function, a Test, or a field or parameter\nwhose type is a function, like:\nnumbers.map(with = function (number: Integer): Integer { ... })",BA="this anonymous function",BB=[0,[11,'the function "',[2,0,[12,34,0]]],'the function "%s"'],By=ah,Bz=n,Bx="This call is async and is never awaited, so it never runs. Add 'await' before it.",Bs=[0,[11,"Variants are qualified. Write Result.",[2,0,[12,46,0]]],"Variants are qualified. Write Result.%s."],Bt=[0,cy,[0,ef,[0,d4,[0,ek,0]]]],Bu=[0,[11,"Booleans are written Boolean.",[2,0,[12,46,0]]],"Booleans are written Boolean.%s."],Bv=[0,[12,39,[2,0,[11,jv,0]]],jY],Bw=[0,[11,'There is no variable named "',[2,0,[11,cn,0]]],'There is no variable named "%s".'],Bm=[0,[2,0,[11," can be any of its types, so its fields are read by matching it first:\nmatch value {\n    ",[2,0,[11," -> value.",[2,0,[11,oj,0]]]]]],"%s can be any of its types, so its fields are read by matching it first:\nmatch value {\n    %s -> value.%s\n    ...\n}"],Bn=[0,[2,0,[11,' is an enumerable: its variants are only names, so it has no field "',[2,0,[11,cn,0]]]],'%s is an enumerable: its variants are only names, so it has no field "%s".'],Bo=[0,[11,'An Entry has no value "',[2,0,[11,'". Its values are: key, value.',0]]],'An Entry has no value "%s". Its values are: key, value.'],Bp=[0,[2,0,[11," is a contract: it promises functions, not fields, since its values can be of any type that implements it.",0]],"%s is a contract: it promises functions, not fields, since its values can be of any type that implements it."],Bi=[0,[2,0,[11,pW,0]],n$],Bj=c,Bk=[0,[2,0,[11,' has no field "',[2,0,[11,'". Its fields are: ',[2,0,[12,46,0]]]]]],'%s has no field "%s". Its fields are: %s.'],Bl=[0,[2,0,[11,pW,0]],n$],Bh=[0,C,2517,32],Bg=[0,bT],Bb=[0,[2,0,[11,aL,[2,0,0]]],mB],Bc=c,Bd=e6,Bf=n,Be=[0,[2,0,[2,0,[12,40,[2,0,[11,hn,[2,0,0]]]]]],"%s%s(%s): %s"],A_=je,A$=[0,[11,ha,[2,0,[11,dj,0]]],i_],A6=qa,A7=[0,[11,pU,[2,0,[11,' lists "',[2,0,[11,'" twice.',0]]]]],'The contract %s lists "%s" twice.'],A8="A contract promises functions of values. new builds a value, so it cannot be in a contract.",A9="Every type already compares its values with equals, so a contract cannot promise it.",Ba=no,A4=pa,A5=[0,[11,on,[2,0,[11,'" holds itself (',[2,0,[11,"), so it could never be built.",0]]]]],'The type "%s" holds itself (%s), so it could never be built.'],A2="Field",A3=[0,[11,o9,[2,0,[11,dj,0]]],'The field "%s" is declared twice.'],AG=b5,AH=jb,AI=n,AJ=[0,[2,0,[11," is not a type. A union joins existing types.\nTo declare your own variants, write: enumerable ",[2,0,[11,dT,[2,0,[12,e$,0]]]]]],"%s is not a type. A union joins existing types.\nTo declare your own variants, write: enumerable %s {\n%s}"],AK=[0,[2,0,[11,' is listed twice in the union "',[2,0,[11,cn,0]]]],'%s is listed twice in the union "%s".'],AN=[0,[11,"A union cannot hold a generic type like ",[2,0,[11," yet.",0]]],"A union cannot hold a generic type like %s yet."],AM=[0,[11,"A union joins declared types, enumerables, errors or other unions, but ",[2,0,[11," is none of them.",0]]],"A union joins declared types, enumerables, errors or other unions, but %s is none of them."],AL=[0,[2,0,[11," is an error, but ",[2,0,[11," is not: a union joins errors, or other types, but not both.",0]]]],"%s is an error, but %s is not: a union joins errors, or other types, but not both."],AE=pa,AF=[0,[11,m$,[2,0,[11,'" contains itself: ',[2,0,[12,46,0]]]]],'The union "%s" contains itself: %s.'],AO=[0,[11,"A union needs at least two members. With one, use ",[2,0,[11," directly.",0]]],"A union needs at least two members. With one, use %s directly."],AV=b5,AW=jb,AT="Variants",AU=[0,[11,'The variant "',[2,0,[11,'" is declared twice in ',[2,0,[12,46,0]]]]],'The variant "%s" is declared twice in %s.'],AX=n,AY=[0,[2,0,[11," is a type, so it cannot be a variant here. To join existing types, write: union ",[2,0,[11,dT,[2,0,[12,e$,0]]]]]],"%s is a type, so it cannot be a variant here. To join existing types, write: union %s {\n%s}"],AZ=[0,[11,"An enumerable needs at least two variants. With one, declare a type: type ",[2,0,[11,cz,0]]],"An enumerable needs at least two variants. With one, declare a type: type %s { ... }"],AP=d5,AR=dr,AQ=[0,[2,0,[11,d2,[2,0,[11,", so each of its types must too, but ",[2,0,[11," does not.\nTo promise it, write: ",[2,0,[12,32,[2,0,[11,d2,abG]]]]]]]]]],"%s implements %s, so each of its types must too, but %s does not.\nTo promise it, write: %s %s implements %s { ... }"],AS=[0,[2,0,[11," is a union of errors: it is already an Error, through its members.\nTo keep another promise, write implements on each member type.",0]],"%s is a union of errors: it is already an Error, through its members.\nTo keep another promise, write implements on each member type."],AD=[0,[2,0,[11,nL,0]],oP],Au=[0,[2,0,[12,32,[2,0,0]]],"%s %s"],Av=mP,Aw=[0,[12,39,[2,0,[11,"' is a built-in type, so ",[2,0,[11,j6,0]]]]],"'%s' is a built-in type, so %s cannot use that name."],Ax=[0,[11,'The name "',[2,0,[11,dj,0]]],'The name "%s" is declared twice.'],Ay=[0,[12,34,[2,0,[11,'" is already a type, so ',[2,0,[11,j6,0]]]]],'"%s" is already a type, so %s cannot use that name.'],Az=[0,[12,34,[2,0,[11,'" is already a contract, so ',[2,0,[11,j6,0]]]]],'"%s" is already a contract, so %s cannot use that name.'],AA=ah,AB=[0,[11,pC,0],pC],AC=[0,[11,"An enumerable cannot be an error. Declare each error as a type that implements Error,\nthen join them:\nunion ",[2,0,[11," {\n    FirstError\n    SecondError\n}",0]]],"An enumerable cannot be an error. Declare each error as a type that implements Error,\nthen join them:\nunion %s {\n    FirstError\n    SecondError\n}"],Ak=[0,[11,i6,[2,0,0]],"type %s"],Al=mP,Am=[0,[12,39,[2,0,[11,"' is a built-in type, so a type cannot use that name.",0]]],"'%s' is a built-in type, so a type cannot use that name."],An=[0,[11,on,[2,0,[11,dj,0]]],'The type "%s" is declared twice.'],Ao=[0,[12,34,[2,0,[11,'" is already a contract, so a type cannot use that name.',0]]],'"%s" is already a contract, so a type cannot use that name.'],Ap=[0,[11,"An error cannot be generic: declare ",[2,0,[11," without type parameters.",0]]],"An error cannot be generic: declare %s without type parameters."],Aq=[0,[11,"A generic type cannot implement ",[2,0,[11," yet: that comes with constraints on type parameters.",0]]],"A generic type cannot implement %s yet: that comes with constraints on type parameters."],Af=[0,[11,km,[2,0,0]],"contract %s"],Ag="Contracts",Ah=[0,[12,39,[2,0,[11,"' is a built-in type, so a contract cannot use that name.",0]]],"'%s' is a built-in type, so a contract cannot use that name."],Ai=[0,[11,ng,[2,0,[11,dj,0]]],'The contract "%s" is declared twice.'],Aj=[0,[11,ng,[2,0,[11,'" promises no function, so it would mean nothing. List its functions, one per line:\ncontract ',[2,0,[11," { describe(): String }",0]]]]],'The contract "%s" promises no function, so it would mean nothing. List its functions, one per line:\ncontract %s { describe(): String }'],Ab=[0,[2,0,[11," is listed twice after implements.",0]],"%s is listed twice after implements."],Ac=[0,[2,0,[11," is a type, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }",0]],"%s is a type, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }"],Ad=[0,[2,0,[11," is ",[2,0,[11,", not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }",0]]]],"%s is %s, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }"],Ae=[0,[11,"There is no contract named ",[2,0,[11,". Declare it: contract ",[2,0,[11,cz,0]]]]],"There is no contract named %s. Declare it: contract %s { ... }"],Ar=ah,As=ah,At=ah,A0=dn,A1=dn,z$=[0,[2,0,[11,' names are lowercase snake_case, because capitalized names are types. Write "',[2,0,[11,cn,0]]]],'%s names are lowercase snake_case, because capitalized names are types. Write "%s".'],Aa=[0,[2,0,[11," names are written in snake_case: lowercase words joined by '_'. Write \"",[2,0,[11,cn,0]]]],"%s names are written in snake_case: lowercase words joined by '_'. Write \"%s\"."],z_=d3,z9=n,z7=[0,[11,ha,[2,0,[11,dj,0]]],i_],z8=nf,zU="The keys of a Map",zT=[0,[2,0,[11," are Integer, String, Symbol, Boolean, Decimal or an enumerable, not ",[2,0,[12,46,0]]]],"%s are Integer, String, Symbol, Boolean, Decimal or an enumerable, not %s."],zR="app",zS=[0,[2,0,[11,js,[2,0,[11,om,[2,0,[11,jF,[2,0,0]]]]]]],qH],zO=n,zM=jf,zK=[1,"not a number"],zH=[0,[11,"A Decimal keeps at most ",[4,0,0,0,[11," digits after the dot, but this one has ",[4,0,0,0,[12,46,0]]]]],"A Decimal keeps at most %d digits after the dot, but this one has %d."],zI=n,zJ=[1,"This number has too many digits for a Decimal: without the dot, its digits must fit in 64 bits,\nfrom -9223372036854775808 to 9223372036854775807."],zD=pd,zE=c,zF=n,zB=c,zC=[0,[2,0,[11,jZ,[2,0,[12,41,0]]]],"%s (%s)"],zn="a ",zo="an ",vV=[4,ds],vW=[4,bz],vX=f5,vY=[0,cV],vZ=aN,v0=[4,ba],v1="A function type gives its return type. Write: function (name: Type): Type",v2=bT,v4=[4,ba],v5=[0,[11,ha,[2,0,[11,nN,[2,0,[11,qx,0]]]]],'The parameter "%s" needs a type. Write: %s: Type'],v6=[4,a8],v7=bz,v3=[4,a8],v8=a8,wg=[0,bT],wh="'again' runs the function again, as a loop, so it only follows return: return again rocket.countdown(seconds = next)",v$="'yield' gives a block arm its value, so it starts a line inside an arm block: Result.Ok -> { ... yield value }",wb=bB,wc=[4,aq],wd=aq,we=[4,aN],v_=[0,[11,"Expected a value but found the keyword '",[2,0,[11,fe,0]]],"Expected a value but found the keyword '%s'."],wf="Functions can only be declared at the top level of a file, not inside another function.",wa="Types, enumerables, unions and contracts can only be declared at the top level of a file.",v9=[0,[11,"Expected a value but found ",[2,0,[12,46,0]]],"Expected a value but found %s."],wi=bT,wj=aN,wk=[4,ba],wl="An anonymous function needs a return type. Write: function (...): Type { ... }",wm=bB,wn=[4,aq],wo=aq,wp=[4,L],wq=[4,aN],ws=[4,ds],wt=L,wu=aN,wx=[4,a8],wv=[0,[2,0,[11,dS,[2,0,[11,'" here. An empty set is written: Set<String>.empty()',0]]]],'%s has no function "%s" here. An empty set is written: Set<String>.empty()'],ww=a8,wy=[4,aN],wz=[4,bB],wA=aq,wB=[4,L],wC=[4,L],wI=[4,aN],wD=[4,aN],wE=[0,[0,bj,b9],[0,[0,bj,ah],[0,[0,a1,b3],0]]],wH=[0,[2,0,[12,46,[2,0,[11,' holds its value under the name "value", not "',[2,0,[11,'". Write: ',[2,0,[12,46,[2,0,[11,mY,0]]]]]]]]]],'%s.%s holds its value under the name "value", not "%s". Write: %s.%s(value = ...)'],wF=[0,[11,"The value of ",[2,0,[12,46,[2,0,[11," is named, like every argument. Write: ",[2,0,[12,46,[2,0,[11,mY,0]]]]]]]]],"The value of %s.%s is named, like every argument. Write: %s.%s(value = ...)"],wG=a8,wJ=aN,wK=[0,C,884,13],wL=[4,aN],wM=[4,ba],wN=cA,wO=[17,0],wP=cU,wQ=dq,wS=[4,ba],wT="A list holds values, and a map holds keys with their values: this one mixes both.",wU=f,wV=W,wW=eP,wZ='In a map, each key is followed by its value, like ["apple": 1.20, "pear": 2.10].',wX=[4,cA],wY=bz,wR=[4,cA],w0=cA,w1=cU,w2=dq,wr=[0,C,892,11],w3=a8,w7=[0,[11,"Named arguments use '=', because ':' means \"has type\". Write: ",[2,0,[11,hv,0]]],"Named arguments use '=', because ':' means \"has type\". Write: %s = ..."],w4='Arguments must be named, like: message = "hello".',w5=cX,w6=bz,w9=dz,w_=[0,[11,pr,[2,0,[11,pu,0]]],ne],w$=[0,[11,pr,[2,0,[11,pu,0]]],ne],w8=[4,dz],xa=dz,xb=[4,L],xf=[0,[11,jM,[2,0,[11,"' must be qualified. Write 'Result.",[2,0,[11,fe,0]]]]],"The variant '%s' must be qualified. Write 'Result.%s'."],xg=[0,[11,jM,[2,0,[11,"' must be qualified. Write 'Maybe.",[2,0,[11,fe,0]]]]],"The variant '%s' must be qualified. Write 'Maybe.%s'."],xh=[0,[11,jM,[2,0,[11,"' must be qualified. Write 'Boolean.",[2,0,[11,fe,0]]]]],"The variant '%s' must be qualified. Write 'Boolean.%s'."],xc=[4,aN],xd=[4,ba],xe=a8,xi=[4,bB],xj=[4,aq],xk=aq,xl=[4,ba],xm=[0,[11,"A variable needs a type. Write: variable ",[2,0,[11,": Type = ...",0]]],"A variable needs a type. Write: variable %s: Type = ..."],xn=[4,cX],xo=[0,[11,'The variable "',[2,0,[11,'" has no value. Variables are immutable, so it can never receive one later.\nGive it a value at declaration: variable ',[2,0,[11,aL,[2,0,[11,hv,0]]]]]]],'The variable "%s" has no value. Variables are immutable, so it can never receive one later.\nGive it a value at declaration: variable %s: %s = ...'],xp=[4,bB],xq="A block of arms cannot follow a value directly. Did you forget 'match' after 'return'?\nWrite: return match await Output.log(...) { ... }",xr="Imports must come before any other code.",yk=aL,yl=c,ym=e6,yo=n,yn=[0,[2,0,[11,f$,[2,0,[11,hn,[2,0,0]]]]],q2],yp=c,yq=[0,[2,0,[12,60,[2,0,[12,62,0]]]],hA],yr=[0,[2,0,[11,aL,[2,0,0]]],mB],xJ="A union",x1="An enumerable",xK=[0,[2,0,[11," takes no type parameters: only a type can be generic, like type Page<T> { ... }.",0]],"%s takes no type parameters: only a type can be generic, like type Page<T> { ... }."],xL=bB,xM=[4,aq],xN=[0,[11,m$,[2,0,[11,'" has no members. Write them one per line:\nunion ',[2,0,[11,i8,0]]]]],'The union "%s" has no members. Write them one per line:\nunion %s {\n    FirstType\n    SecondType\n}'],x0=[0,[11,'The enumerable "',[2,0,[11,'" has no variants. Write them one per line:\nenumerable ',[2,0,[11,i4,0]]]]],'The enumerable "%s" has no variants. Write them one per line:\nenumerable %s {\n    First\n    Second\n}'],xQ=n,xR=[0,[11,"Union members are written one per line, without '",[2,0,[11,"':\nunion ",[2,0,[11,i8,0]]]]],"Union members are written one per line, without '%s':\nunion %s {\n    FirstType\n    SecondType\n}"],xP=[0,[11,"Union members are written one per line:\nunion ",[2,0,[11,i8,0]]],"Union members are written one per line:\nunion %s {\n    FirstType\n    SecondType\n}"],xO=[4,aq],xS=aq,xX=n,xY=[0,[11,"Variants are written one per line, without '",[2,0,[11,"':\nenumerable ",[2,0,[11,i4,0]]]]],"Variants are written one per line, without '%s':\nenumerable %s {\n    First\n    Second\n}"],xU=[0,[11,"Variants are written one per line:\nenumerable ",[2,0,[11,i4,0]]],"Variants are written one per line:\nenumerable %s {\n    First\n    Second\n}"],xV=[4,aN],xW=[0,[11,"A variant holds no values. To give each case its own values, declare a type for each one and join them with a union:\ntype ",[2,0,[11," {\n    ...\n}\n\nunion ",[2,0,[11," {\n    ",[2,0,[11,oj,0]]]]]]],"A variant holds no values. To give each case its own values, declare a type for each one and join them with a union:\ntype %s {\n    ...\n}\n\nunion %s {\n    %s\n    ...\n}"],xT=[4,aq],xZ=aq,xF=[0,"implement"],xG='The keyword is "implements", with an s: type Name implements Contract { ... }',xH=[0,mr],xI=[4,bz],xy=[4,L],xz=L,xA=[0,[11,'Module names are lowercase, because capitalized names are types. Write "',[2,0,[11,cn,0]]],'Module names are lowercase, because capitalized names are types. Write "%s".'],xt="Type parameters, like types,",xu=[0,[11,oW,[2,0,[11,dj,0]]],'The type parameter "%s" is declared twice.'],xs=[4,ds],xv=[4,bz],xw=f5,vU=[0,[12,39,[2,0,[11,"' is a keyword, so it cannot be used as a name.",0]]],"'%s' is a keyword, so it cannot be used as a name."],vT=[0,[11,"Expected a name but found ",[2,0,[12,46,0]]],"Expected a name but found %s."],vS=[0,[11,np,[2,0,[11,qM,[2,0,[12,46,0]]]]],m6],vR=[0,[11,np,[2,0,[11,qM,[2,0,[12,46,0]]]]],m6],vL="the end of the file",vM=[0,[11,"the name '",[2,0,[12,39,0]]],"the name '%s'"],vN="a text",vO=[0,[11,mj,[7,0,0,0,0]],"the number %Ld"],vP=[0,[11,mj,[2,0,0]],"the number %s"],vQ=[0,[12,39,[2,0,[12,39,0]]],"'%s'"],xx=[0,jC],y0=n,xB=[0,jS],xC='A file starts by saying what it is: "platform console" for the program,\nor "module app" for a part of it that the program imports.',xE=eb,xD=[0,f3],x4=bU,x5=d5,x6=bB,x8=[4,ba],x9=[0,[11,o9,[2,0,[11,nN,[2,0,[11,qx,0]]]]],'The field "%s" needs a type. Write: %s: Type'],x_=[4,bz],x$="Fields are written one per line, with no ','.",x7=[4,aq],ya=aq,yF=dr,yG=eO,yH=bB,yJ=[0,bT],yX=[0,cV],yY=[0,bT],yK='A contract lists its functions without the word "function", like:\ncontract Logger { async log(message: String): Result<Nothing, OutputError> }',yL=[4,bz],yM="A contract's functions are written one per line, with no ','.",yN=[0,cV],yO=[4,ba],yP=[0,[11,"A contract only lists functions, not fields. Write: ",[2,0,[11,"(): Type",0]]],"A contract only lists functions, not fields. Write: %s(): Type"],yQ=aN,yR=[4,ba],yS=[0,[11,m4,[2,0,[11,'" needs a return type. Write: ',[2,0,[11,"(...): Type",0]]]]],'The function "%s" needs a return type. Write: %s(...): Type'],yT=[4,bB],yU=rc,yV=[4,bB],yW=rc,yI=[4,aq],yZ=aq,yb=[0,cV],yc=bT,yd=[4,aN],ye=[4,ba],yf=[0,[11,'The receiver "',[2,0,[11,'" needs a type. Write: (',[2,0,[11,": Type)",0]]]]],'The receiver "%s" needs a type. Write: (%s: Type)'],yg=a8,yE=L,yh=aN,yi=[4,ba],yj=[0,[11,m4,[2,0,[11,'" needs a return type. Write: function ',[2,0,[11,"(...): Type {",0]]]]],'The function "%s" needs a return type. Write: function %s(...): Type {'],ys=e6,yD=n,yt=[0,hg,[0,a1,[0,bj,[0,ej,0]]]],yu=[0,[12,10,[2,0,[11," cannot have functions of your own yet: hold the value in a type of yours.",0]]],"\n%s cannot have functions of your own yet: hold the value in a type of yours."],yA=[0,[11,"\nIn a module, the functions of ",[2,0,[11," go in their own file: ",[2,0,[11,pj,0]]]]],"\nIn a module, the functions of %s go in their own file: %s.vex."],yB=n,yv=c,yw=[0,[11,"Every function belongs to a type. Make ",[2,0,[11,' the receiver of "',[2,0,[11,qk,[2,0,[11,f$,[2,0,[11,b6,[2,0,abH]]]]]]]]]],'Every function belongs to a type. Make %s the receiver of "%s":\n%sfunction (%s) %s(%s): %s { ... }\nand call it %s.%s(...).%s'],yC=[0,[11,'Every function belongs to a type. Give "',[2,0,[11,'" a receiver, the value it works on:\n',[2,0,[11,"function (value: Type) ",[2,0,[11,"(): ",[2,0,[11,cz,0]]]]]]]]],'Every function belongs to a type. Give "%s" a receiver, the value it works on:\n%sfunction (value: Type) %s(): %s { ... }'],yx=bB,yy=[4,aq],yz=aq,x3=n,x2=[0,[11,"This file is a part of the module ",[2,0,[11,", so it only declares: a type, an enumerable, a union, a contract or a function.\nThe program itself goes in the file that starts with: platform console",0]]],"This file is a part of the module %s, so it only declares: a type, an enumerable, a union, a contract or a function.\nThe program itself goes in the file that starts with: platform console"],vK="an enumerable",vJ="a union",vI=dr,vH=bU,vB=nE,vA='This text is never closed. Add a closing " on the same line.',vw='This multi-line text is never closed: end it with """ alone on its line.',vy=nE,vz=[0,[11,'This line starts left of the closing """, which sets the margin: every line starts with its ',[4,0,0,0,[11," spaces.",0]]],'This line starts left of the closing """, which sets the margin: every line starts with its %d spaces.'],vx="This line ends with spaces, which nobody sees. Remove them, or write the text another way.",vu='A comment must be alone on its line. Move this "//" to its own line.',vv='A multi-line text starts on the next line: write nothing after its opening """.',vC=[4,dz],vD="(){}[]=.,:<>|",vE="This number is too large for a Float.",vF="This number does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).",vG=[0,[11,"Unexpected character '",[0,[11,fe,0]]],"Unexpected character '%c'."],vt="This file is not UTF-8 from here. Save it as UTF-8: Vex files are always UTF-8.",vs="This file starts with a byte order mark (BOM). Save it as UTF-8 without a BOM.",vo=[0,"todo",[0,"fixme",0]],vp="This todo says nothing. Write what is left to do, like: // @todo Handle refunds",vq="Handle refunds",vr=[0,[11,'Write a todo as "// ',[17,[2,g5],[11,'odo" followed by what is left to do, so it is never missed:\n// ',[17,[2,g5],[11,"odo ",[2,0,0]]]]]],'Write a todo as "// @todo" followed by what is left to do, so it is never missed:\n// @todo %s'],vn=[0,[2,0,[11," are written in PascalCase: capitalized words with no '_'. Write \"",[2,0,[11,cn,0]]]],"%s are written in PascalCase: capitalized words with no '_'. Write \"%s\"."],vm=n,vj="Vexc.Compile_error",vk="Vexc.Compile_errors",vl="Vexc.Already_reported",zp=hb,zq=eW,zr=fN,zs=ga,zt=a_,zu=d7,zv=dv,zw=P,zx=[0,[0,hz,[0,dv,[0,P,0]]],[0,[0,os,[0,eW,[0,P,0]]],0]],zy=kg,zz=fk([dg,d0,cp,dn,bC,cr,du,a7,ej,bj,qR,ah,hg,eh,bP,hH,bk,eQ,a1]),zA=fk([ei,hO,dg,d0,cp,dn,bC,cr,du,a7,ej,bj,ah,hg,eh,bP,hH,bk,eQ,a1]),zG=[0,pV,[0,pe,[0,mT,[0,m7,[0,oB,[0,"Floor",0]]]]]],zL="0 9 3 a 0 2 b 1 3 d 0 1 e 11 3 7f 20 3 a9 0 10 ad 0 3 ae 0 10 300 6f 64 483 6 64 591 2c 64 5bf 0 64 5c1 1 64 5c4 1 64 5c7 0 64 600 5 7 610 a 64 61c 0 3 64b 14 64 670 0 64 6d6 6 64 6dd 0 7 6df 5 64 6e7 1 64 6ea 3 64 70f 0 7 711 0 64 730 1a 64 7a6 a 64 7eb 8 64 7fd 0 64 816 3 64 81b 8 64 825 2 64 829 4 64 859 2 64 890 1 7 897 8 64 8ca 17 64 8e2 0 7 8e3 1f 64 903 0 8 915 24 40 93a 0 64 93b 0 8 93c 0 64 93e 2 8 941 7 64 949 3 8 94d 0 24 94e 1 8 951 6 64 958 7 40 962 1 64 978 7 40 981 0 64 982 1 8 995 13 40 9aa 6 40 9b2 0 40 9b6 3 40 9bc 0 64 9be 0 64 9bf 1 8 9c1 3 64 9c7 1 8 9cb 1 8 9cd 0 24 9d7 0 64 9dc 1 40 9df 0 40 9e2 1 64 9f0 1 40 9fe 0 64 a01 1 64 a03 0 8 a3c 0 64 a3e 2 8 a41 1 64 a47 1 64 a4b 2 64 a51 0 64 a70 1 64 a75 0 64 a81 1 64 a83 0 8 a95 13 40 aaa 6 40 ab2 1 40 ab5 4 40 abc 0 64 abe 2 8 ac1 4 64 ac7 1 64 ac9 0 8 acb 1 8 acd 0 24 ae2 1 64 af9 0 40 afa 5 64 b01 0 64 b02 1 8 b15 13 40 b2a 6 40 b32 1 40 b35 4 40 b3c 0 64 b3e 1 64 b40 0 8 b41 3 64 b47 1 8 b4b 1 8 b4d 0 24 b55 2 64 b5c 1 40 b5f 0 40 b62 1 64 b71 0 40 b82 0 64 bbe 0 64 bbf 0 8 bc0 0 64 bc1 1 8 bc6 2 8 bca 2 8 bcd 0 64 bd7 0 64 c00 0 64 c01 2 8 c04 0 64 c15 13 40 c2a f 40 c3c 0 64 c3e 2 64 c41 3 8 c46 2 64 c4a 2 64 c4d 0 24 c55 1 64 c58 2 40 c62 1 64 c81 0 64 c82 1 8 cbc 0 64 cbe 0 8 cbf 1 64 cc1 0 8 cc2 0 64 cc3 1 8 cc6 2 64 cca 3 64 cd5 1 64 ce2 1 64 cf3 0 8 d00 1 64 d02 1 8 d15 25 40 d3b 1 64 d3e 0 64 d3f 1 8 d41 3 64 d46 2 8 d4a 2 8 d4d 0 24 d4e 0 7 d57 0 64 d62 1 64 d81 0 64 d82 1 8 dca 0 64 dcf 0 64 dd0 1 8 dd2 2 64 dd6 0 64 dd8 6 8 ddf 0 64 df2 1 8 e31 0 64 e33 0 8 e34 6 64 e47 7 64 eb1 0 64 eb3 0 8 eb4 8 64 ec8 6 64 f18 1 64 f35 0 64 f37 0 64 f39 0 64 f3e 1 8 f71 d 64 f7f 0 8 f80 4 64 f86 1 64 f8d a 64 f99 23 64 fc6 0 64 102d 3 64 1031 0 8 1032 5 64 1039 1 64 103b 1 8 103d 1 64 1056 1 8 1058 1 64 105e 2 64 1071 3 64 1082 0 64 1084 0 8 1085 1 64 108d 0 64 109d 0 64 1100 5f 9 1160 47 a 11a8 57 b 135d 2 64 1712 3 64 1732 2 64 1752 1 64 1772 1 64 17b4 1 64 17b6 0 8 17b7 6 64 17be 7 8 17c6 0 64 17c7 1 8 17c9 a 64 17dd 0 64 180b 2 64 180e 0 3 180f 0 64 1885 1 64 18a9 0 64 1920 2 64 1923 3 8 1927 1 64 1929 2 8 1930 1 8 1932 0 64 1933 5 8 1939 2 64 1a17 1 64 1a19 1 8 1a1b 0 64 1a55 0 8 1a56 0 64 1a57 0 8 1a58 6 64 1a60 0 64 1a62 0 64 1a65 7 64 1a6d 5 8 1a73 9 64 1a7f 0 64 1ab0 1e 64 1b00 3 64 1b04 0 8 1b34 9 64 1b3e 3 8 1b42 2 64 1b6b 8 64 1b80 1 64 1b82 0 8 1ba1 0 8 1ba2 3 64 1ba6 1 8 1ba8 5 64 1be6 0 64 1be7 0 8 1be8 1 64 1bea 2 8 1bed 0 64 1bee 0 8 1bef 4 64 1c24 7 8 1c2c 7 64 1c34 1 8 1c36 1 64 1cd0 2 64 1cd4 c 64 1ce1 0 8 1ce2 6 64 1ced 0 64 1cf4 0 64 1cf7 0 8 1cf8 1 64 1dc0 3f 64 200b 0 3 200c 0 4 200d 0 65 200e 1 3 2028 6 3 203c 0 10 2049 0 10 2060 f 3 20d0 20 64 2122 0 10 2139 0 10 2194 5 10 21a9 1 10 231a 1 10 2328 0 10 2388 0 10 23cf 0 10 23e9 a 10 23f8 2 10 24c2 0 10 25aa 1 10 25b6 0 10 25c0 0 10 25fb 3 10 2600 5 10 2607 b 10 2614 71 10 2690 75 10 2708 a 10 2714 0 10 2716 0 10 271d 0 10 2721 0 10 2728 0 10 2733 1 10 2744 0 10 2747 0 10 274c 0 10 274e 0 10 2753 2 10 2757 0 10 2763 4 10 2795 2 10 27a1 0 10 27b0 0 10 27bf 0 10 2934 1 10 2b05 2 10 2b1b 1 10 2b50 0 10 2b55 0 10 2cef 2 64 2d7f 0 64 2de0 1f 64 302a 5 64 3030 0 10 303d 0 10 3099 1 64 3297 0 10 3299 0 10 a66f 3 64 a674 9 64 a69e 1 64 a6f0 1 64 a802 0 64 a806 0 64 a80b 0 64 a823 1 8 a825 1 64 a827 0 8 a82c 0 64 a880 1 8 a8b4 f 8 a8c4 1 64 a8e0 11 64 a8ff 0 64 a926 7 64 a947 a 64 a952 0 8 a953 0 64 a960 1c 9 a980 2 64 a983 0 8 a9b3 0 64 a9b4 1 8 a9b6 3 64 a9ba 1 8 a9bc 1 64 a9be 1 8 a9c0 0 64 a9e5 0 64 aa29 5 64 aa2f 1 8 aa31 1 64 aa33 1 8 aa35 1 64 aa43 0 64 aa4c 0 64 aa4d 0 8 aa7c 0 64 aab0 0 64 aab2 2 64 aab7 1 64 aabe 1 64 aac1 0 64 aaeb 0 8 aaec 1 64 aaee 1 8 aaf5 0 8 aaf6 0 64 abe3 1 8 abe5 0 64 abe6 1 8 abe8 0 64 abe9 1 8 abec 0 8 abed 0 64 ac00 0 c ac01 1a d ac1c 0 c ac1d 1a d ac38 0 c ac39 1a d ac54 0 c ac55 1a d ac70 0 c ac71 1a d ac8c 0 c ac8d 1a d aca8 0 c aca9 1a d acc4 0 c acc5 1a d ace0 0 c ace1 1a d acfc 0 c acfd 1a d ad18 0 c ad19 1a d ad34 0 c ad35 1a d ad50 0 c ad51 1a d ad6c 0 c ad6d 1a d ad88 0 c ad89 1a d ada4 0 c ada5 1a d adc0 0 c adc1 1a d addc 0 c addd 1a d adf8 0 c adf9 1a d ae14 0 c ae15 1a d ae30 0 c ae31 1a d ae4c 0 c ae4d 1a d ae68 0 c ae69 1a d ae84 0 c ae85 1a d aea0 0 c aea1 1a d aebc 0 c aebd 1a d aed8 0 c aed9 1a d aef4 0 c aef5 1a d af10 0 c af11 1a d af2c 0 c af2d 1a d af48 0 c af49 1a d af64 0 c af65 1a d af80 0 c af81 1a d af9c 0 c af9d 1a d afb8 0 c afb9 1a d afd4 0 c afd5 1a d aff0 0 c aff1 1a d b00c 0 c b00d 1a d b028 0 c b029 1a d b044 0 c b045 1a d b060 0 c b061 1a d b07c 0 c b07d 1a d b098 0 c b099 1a d b0b4 0 c b0b5 1a d b0d0 0 c b0d1 1a d b0ec 0 c b0ed 1a d b108 0 c b109 1a d b124 0 c b125 1a d b140 0 c b141 1a d b15c 0 c b15d 1a d b178 0 c b179 1a d b194 0 c b195 1a d b1b0 0 c b1b1 1a d b1cc 0 c b1cd 1a d b1e8 0 c b1e9 1a d b204 0 c b205 1a d b220 0 c b221 1a d b23c 0 c b23d 1a d b258 0 c b259 1a d b274 0 c b275 1a d b290 0 c b291 1a d b2ac 0 c b2ad 1a d b2c8 0 c b2c9 1a d b2e4 0 c b2e5 1a d b300 0 c b301 1a d b31c 0 c b31d 1a d b338 0 c b339 1a d b354 0 c b355 1a d b370 0 c b371 1a d b38c 0 c b38d 1a d b3a8 0 c b3a9 1a d b3c4 0 c b3c5 1a d b3e0 0 c b3e1 1a d b3fc 0 c b3fd 1a d b418 0 c b419 1a d b434 0 c b435 1a d b450 0 c b451 1a d b46c 0 c b46d 1a d b488 0 c b489 1a d b4a4 0 c b4a5 1a d b4c0 0 c b4c1 1a d b4dc 0 c b4dd 1a d b4f8 0 c b4f9 1a d b514 0 c b515 1a d b530 0 c b531 1a d b54c 0 c b54d 1a d b568 0 c b569 1a d b584 0 c b585 1a d b5a0 0 c b5a1 1a d b5bc 0 c b5bd 1a d b5d8 0 c b5d9 1a d b5f4 0 c b5f5 1a d b610 0 c b611 1a d b62c 0 c b62d 1a d b648 0 c b649 1a d b664 0 c b665 1a d b680 0 c b681 1a d b69c 0 c b69d 1a d b6b8 0 c b6b9 1a d b6d4 0 c b6d5 1a d b6f0 0 c b6f1 1a d b70c 0 c b70d 1a d b728 0 c b729 1a d b744 0 c b745 1a d b760 0 c b761 1a d b77c 0 c b77d 1a d b798 0 c b799 1a d b7b4 0 c b7b5 1a d b7d0 0 c b7d1 1a d b7ec 0 c b7ed 1a d b808 0 c b809 1a d b824 0 c b825 1a d b840 0 c b841 1a d b85c 0 c b85d 1a d b878 0 c b879 1a d b894 0 c b895 1a d b8b0 0 c b8b1 1a d b8cc 0 c b8cd 1a d b8e8 0 c b8e9 1a d b904 0 c b905 1a d b920 0 c b921 1a d b93c 0 c b93d 1a d b958 0 c b959 1a d b974 0 c b975 1a d b990 0 c b991 1a d b9ac 0 c b9ad 1a d b9c8 0 c b9c9 1a d b9e4 0 c b9e5 1a d ba00 0 c ba01 1a d ba1c 0 c ba1d 1a d ba38 0 c ba39 1a d ba54 0 c ba55 1a d ba70 0 c ba71 1a d ba8c 0 c ba8d 1a d baa8 0 c baa9 1a d bac4 0 c bac5 1a d bae0 0 c bae1 1a d bafc 0 c bafd 1a d bb18 0 c bb19 1a d bb34 0 c bb35 1a d bb50 0 c bb51 1a d bb6c 0 c bb6d 1a d bb88 0 c bb89 1a d bba4 0 c bba5 1a d bbc0 0 c bbc1 1a d bbdc 0 c bbdd 1a d bbf8 0 c bbf9 1a d bc14 0 c bc15 1a d bc30 0 c bc31 1a d bc4c 0 c bc4d 1a d bc68 0 c bc69 1a d bc84 0 c bc85 1a d bca0 0 c bca1 1a d bcbc 0 c bcbd 1a d bcd8 0 c bcd9 1a d bcf4 0 c bcf5 1a d bd10 0 c bd11 1a d bd2c 0 c bd2d 1a d bd48 0 c bd49 1a d bd64 0 c bd65 1a d bd80 0 c bd81 1a d bd9c 0 c bd9d 1a d bdb8 0 c bdb9 1a d bdd4 0 c bdd5 1a d bdf0 0 c bdf1 1a d be0c 0 c be0d 1a d be28 0 c be29 1a d be44 0 c be45 1a d be60 0 c be61 1a d be7c 0 c be7d 1a d be98 0 c be99 1a d beb4 0 c beb5 1a d bed0 0 c bed1 1a d beec 0 c beed 1a d bf08 0 c bf09 1a d bf24 0 c bf25 1a d bf40 0 c bf41 1a d bf5c 0 c bf5d 1a d bf78 0 c bf79 1a d bf94 0 c bf95 1a d bfb0 0 c bfb1 1a d bfcc 0 c bfcd 1a d bfe8 0 c bfe9 1a d c004 0 c c005 1a d c020 0 c c021 1a d c03c 0 c c03d 1a d c058 0 c c059 1a d c074 0 c c075 1a d c090 0 c c091 1a d c0ac 0 c c0ad 1a d c0c8 0 c c0c9 1a d c0e4 0 c c0e5 1a d c100 0 c c101 1a d c11c 0 c c11d 1a d c138 0 c c139 1a d c154 0 c c155 1a d c170 0 c c171 1a d c18c 0 c c18d 1a d c1a8 0 c c1a9 1a d c1c4 0 c c1c5 1a d c1e0 0 c c1e1 1a d c1fc 0 c c1fd 1a d c218 0 c c219 1a d c234 0 c c235 1a d c250 0 c c251 1a d c26c 0 c c26d 1a d c288 0 c c289 1a d c2a4 0 c c2a5 1a d c2c0 0 c c2c1 1a d c2dc 0 c c2dd 1a d c2f8 0 c c2f9 1a d c314 0 c c315 1a d c330 0 c c331 1a d c34c 0 c c34d 1a d c368 0 c c369 1a d c384 0 c c385 1a d c3a0 0 c c3a1 1a d c3bc 0 c c3bd 1a d c3d8 0 c c3d9 1a d c3f4 0 c c3f5 1a d c410 0 c c411 1a d c42c 0 c c42d 1a d c448 0 c c449 1a d c464 0 c c465 1a d c480 0 c c481 1a d c49c 0 c c49d 1a d c4b8 0 c c4b9 1a d c4d4 0 c c4d5 1a d c4f0 0 c c4f1 1a d c50c 0 c c50d 1a d c528 0 c c529 1a d c544 0 c c545 1a d c560 0 c c561 1a d c57c 0 c c57d 1a d c598 0 c c599 1a d c5b4 0 c c5b5 1a d c5d0 0 c c5d1 1a d c5ec 0 c c5ed 1a d c608 0 c c609 1a d c624 0 c c625 1a d c640 0 c c641 1a d c65c 0 c c65d 1a d c678 0 c c679 1a d c694 0 c c695 1a d c6b0 0 c c6b1 1a d c6cc 0 c c6cd 1a d c6e8 0 c c6e9 1a d c704 0 c c705 1a d c720 0 c c721 1a d c73c 0 c c73d 1a d c758 0 c c759 1a d c774 0 c c775 1a d c790 0 c c791 1a d c7ac 0 c c7ad 1a d c7c8 0 c c7c9 1a d c7e4 0 c c7e5 1a d c800 0 c c801 1a d c81c 0 c c81d 1a d c838 0 c c839 1a d c854 0 c c855 1a d c870 0 c c871 1a d c88c 0 c c88d 1a d c8a8 0 c c8a9 1a d c8c4 0 c c8c5 1a d c8e0 0 c c8e1 1a d c8fc 0 c c8fd 1a d c918 0 c c919 1a d c934 0 c c935 1a d c950 0 c c951 1a d c96c 0 c c96d 1a d c988 0 c c989 1a d c9a4 0 c c9a5 1a d c9c0 0 c c9c1 1a d c9dc 0 c c9dd 1a d c9f8 0 c c9f9 1a d ca14 0 c ca15 1a d ca30 0 c ca31 1a d ca4c 0 c ca4d 1a d ca68 0 c ca69 1a d ca84 0 c ca85 1a d caa0 0 c caa1 1a d cabc 0 c cabd 1a d cad8 0 c cad9 1a d caf4 0 c caf5 1a d cb10 0 c cb11 1a d cb2c 0 c cb2d 1a d cb48 0 c cb49 1a d cb64 0 c cb65 1a d cb80 0 c cb81 1a d cb9c 0 c cb9d 1a d cbb8 0 c cbb9 1a d cbd4 0 c cbd5 1a d cbf0 0 c cbf1 1a d cc0c 0 c cc0d 1a d cc28 0 c cc29 1a d cc44 0 c cc45 1a d cc60 0 c cc61 1a d cc7c 0 c cc7d 1a d cc98 0 c cc99 1a d ccb4 0 c ccb5 1a d ccd0 0 c ccd1 1a d ccec 0 c cced 1a d cd08 0 c cd09 1a d cd24 0 c cd25 1a d cd40 0 c cd41 1a d cd5c 0 c cd5d 1a d cd78 0 c cd79 1a d cd94 0 c cd95 1a d cdb0 0 c cdb1 1a d cdcc 0 c cdcd 1a d cde8 0 c cde9 1a d ce04 0 c ce05 1a d ce20 0 c ce21 1a d ce3c 0 c ce3d 1a d ce58 0 c ce59 1a d ce74 0 c ce75 1a d ce90 0 c ce91 1a d ceac 0 c cead 1a d cec8 0 c cec9 1a d cee4 0 c cee5 1a d cf00 0 c cf01 1a d cf1c 0 c cf1d 1a d cf38 0 c cf39 1a d cf54 0 c cf55 1a d cf70 0 c cf71 1a d cf8c 0 c cf8d 1a d cfa8 0 c cfa9 1a d cfc4 0 c cfc5 1a d cfe0 0 c cfe1 1a d cffc 0 c cffd 1a d d018 0 c d019 1a d d034 0 c d035 1a d d050 0 c d051 1a d d06c 0 c d06d 1a d d088 0 c d089 1a d d0a4 0 c d0a5 1a d d0c0 0 c d0c1 1a d d0dc 0 c d0dd 1a d d0f8 0 c d0f9 1a d d114 0 c d115 1a d d130 0 c d131 1a d d14c 0 c d14d 1a d d168 0 c d169 1a d d184 0 c d185 1a d d1a0 0 c d1a1 1a d d1bc 0 c d1bd 1a d d1d8 0 c d1d9 1a d d1f4 0 c d1f5 1a d d210 0 c d211 1a d d22c 0 c d22d 1a d d248 0 c d249 1a d d264 0 c d265 1a d d280 0 c d281 1a d d29c 0 c d29d 1a d d2b8 0 c d2b9 1a d d2d4 0 c d2d5 1a d d2f0 0 c d2f1 1a d d30c 0 c d30d 1a d d328 0 c d329 1a d d344 0 c d345 1a d d360 0 c d361 1a d d37c 0 c d37d 1a d d398 0 c d399 1a d d3b4 0 c d3b5 1a d d3d0 0 c d3d1 1a d d3ec 0 c d3ed 1a d d408 0 c d409 1a d d424 0 c d425 1a d d440 0 c d441 1a d d45c 0 c d45d 1a d d478 0 c d479 1a d d494 0 c d495 1a d d4b0 0 c d4b1 1a d d4cc 0 c d4cd 1a d d4e8 0 c d4e9 1a d d504 0 c d505 1a d d520 0 c d521 1a d d53c 0 c d53d 1a d d558 0 c d559 1a d d574 0 c d575 1a d d590 0 c d591 1a d d5ac 0 c d5ad 1a d d5c8 0 c d5c9 1a d d5e4 0 c d5e5 1a d d600 0 c d601 1a d d61c 0 c d61d 1a d d638 0 c d639 1a d d654 0 c d655 1a d d670 0 c d671 1a d d68c 0 c d68d 1a d d6a8 0 c d6a9 1a d d6c4 0 c d6c5 1a d d6e0 0 c d6e1 1a d d6fc 0 c d6fd 1a d d718 0 c d719 1a d d734 0 c d735 1a d d750 0 c d751 1a d d76c 0 c d76d 1a d d788 0 c d789 1a d d7b0 16 a d7cb 30 b fb1e 0 64 fe00 f 64 fe20 f 64 feff 0 3 ff9e 1 64 fff0 b 3 101fd 0 64 102e0 0 64 10376 4 64 10a01 2 64 10a05 1 64 10a0c 3 64 10a38 2 64 10a3f 0 64 10ae5 1 64 10d24 3 64 10d69 4 64 10eab 1 64 10efc 3 64 10f46 a 64 10f82 3 64 11000 0 8 11001 0 64 11002 0 8 11038 e 64 11070 0 64 11073 1 64 1107f 2 64 11082 0 8 110b0 2 8 110b3 3 64 110b7 1 8 110b9 1 64 110bd 0 7 110c2 0 64 110cd 0 7 11100 2 64 11127 4 64 1112c 0 8 1112d 7 64 11145 1 8 11173 0 64 11180 1 64 11182 0 8 111b3 2 8 111b6 8 64 111bf 0 8 111c0 0 64 111c2 1 7 111c9 3 64 111ce 0 8 111cf 0 64 1122c 2 8 1122f 2 64 11232 1 8 11234 3 64 1123e 0 64 11241 0 64 112df 0 64 112e0 2 8 112e3 7 64 11300 1 64 11302 1 8 1133b 1 64 1133e 0 64 1133f 0 8 11340 0 64 11341 3 8 11347 1 8 1134b 1 8 1134d 0 64 11357 0 64 11362 1 8 11366 6 64 11370 4 64 113b8 0 64 113b9 1 8 113bb 5 64 113c2 0 64 113c5 0 64 113c7 2 64 113ca 0 8 113cc 1 8 113ce 2 64 113d1 0 7 113d2 0 64 113e1 1 64 11435 2 8 11438 7 64 11440 1 8 11442 2 64 11445 0 8 11446 0 64 1145e 0 64 114b0 0 64 114b1 1 8 114b3 5 64 114b9 0 8 114ba 0 64 114bb 1 8 114bd 0 64 114be 0 8 114bf 1 64 114c1 0 8 114c2 1 64 115af 0 64 115b0 1 8 115b2 3 64 115b8 3 8 115bc 1 64 115be 0 8 115bf 1 64 115dc 1 64 11630 2 8 11633 7 64 1163b 1 8 1163d 0 64 1163e 0 8 1163f 1 64 116ab 0 64 116ac 0 8 116ad 0 64 116ae 1 8 116b0 7 64 1171d 0 64 1171e 0 8 1171f 0 64 11722 3 64 11726 0 8 11727 4 64 1182c 2 8 1182f 8 64 11838 0 8 11839 1 64 11930 0 64 11931 4 8 11937 1 8 1193b 3 64 1193f 0 7 11940 0 8 11941 0 7 11942 0 8 11943 0 64 119d1 2 8 119d4 3 64 119da 1 64 119dc 3 8 119e0 0 64 119e4 0 8 11a01 9 64 11a33 5 64 11a39 0 8 11a3a 0 7 11a3b 3 64 11a47 0 64 11a51 5 64 11a57 1 8 11a59 2 64 11a84 5 7 11a8a c 64 11a97 0 8 11a98 1 64 11c2f 0 8 11c30 6 64 11c38 5 64 11c3e 0 8 11c3f 0 64 11c92 15 64 11ca9 0 8 11caa 6 64 11cb1 0 8 11cb2 1 64 11cb4 0 8 11cb5 1 64 11d31 5 64 11d3a 0 64 11d3c 1 64 11d3f 6 64 11d46 0 7 11d47 0 64 11d8a 4 8 11d90 1 64 11d93 1 8 11d95 0 64 11d96 0 8 11d97 0 64 11ef3 1 64 11ef5 1 8 11f00 1 64 11f02 0 7 11f03 0 8 11f34 1 8 11f36 4 64 11f3e 1 8 11f40 2 64 11f5a 0 64 13430 f 3 13440 0 64 13447 e 64 1611e b 64 1612a 2 8 1612d 2 64 16af0 4 64 16b30 6 64 16d63 0 a 16d67 3 a 16f4f 0 64 16f51 36 8 16f8f 3 64 16fe4 0 64 16ff0 1 64 1bc9d 1 64 1bca0 3 3 1cf00 2d 64 1cf30 16 64 1d165 4 64 1d16d 5 64 1d173 7 3 1d17b 7 64 1d185 6 64 1d1aa 3 64 1d242 2 64 1da00 36 64 1da3b 31 64 1da75 0 64 1da84 0 64 1da9b 4 64 1daa1 e 64 1e000 6 64 1e008 10 64 1e01b 6 64 1e023 1 64 1e026 4 64 1e08f 0 64 1e130 6 64 1e2ae 0 64 1e2ec 3 64 1e4ec 3 64 1e5ee 1 64 1e8d0 6 64 1e944 6 64 1f000 ff 10 1f10d 2 10 1f12f 0 10 1f16c 5 10 1f17e 1 10 1f18e 0 10 1f191 9 10 1f1ad 38 10 1f1e6 19 6 1f201 e 10 1f21a 0 10 1f22f 0 10 1f232 8 10 1f23c 3 10 1f249 1b1 10 1f3fb 4 64 1f400 13d 10 1f546 109 10 1f680 7f 10 1f774 b 10 1f7d5 2a 10 1f80c 3 10 1f848 7 10 1f85a 5 10 1f888 7 10 1f8ae 51 10 1f90c 2e 10 1f93c 9 10 1f947 1b8 10 1fc00 3fd 10 e0000 1f 3 e0020 5f 64 e0080 7f 3 e0100 ef 64 e01f0 e0f 3",aac=[0,C,1983,9],Jk="Vexc.Give_up",Jl="Vexc.Returned",Jm="Vexc.Again_round",Jn="Vexc.Tried",L6="typedef struct { int64_t refs; int64_t check; } vex_Head;\n#define VEX_CHECK INT64_C(0x5665782076616c75)\n#define VEX_TEXT(s) ({ static struct { vex_Head head; char text[sizeof s]; } vex_text = { { -1, VEX_CHECK }, s }; (const char *)vex_text.text; })\n",XP="Vexc.Out_of_steps",aab=i7;function
-al(a){if(typeof
+agu(){var
+c=T.process;if(c&&c.on)c.on("uncaughtException",function(a,b){s3(a);c.exit(2)});else if(T.addEventListener)T.addEventListener(gE,function(a){if(a.error)s3(a.error)})}agu();function
+h(a,b){return(a.l>=0?a.l:a.l=a.length)==1?a(b):aQ(a,[b])}function
+m(a,b,c){return(a.l>=0?a.l:a.l=a.length)==2?a(b,c):aQ(a,[b,c])}function
+u(a,b,c,d){return(a.l>=0?a.l:a.l=a.length)==3?a(b,c,d):aQ(a,[b,c,d])}function
+J(a,b,c,d,e){return(a.l>=0?a.l:a.l=a.length)==4?a(b,c,d,e):aQ(a,[b,c,d,e])}function
+aD(a,b,c,d,e,f){return(a.l>=0?a.l:a.l=a.length)==5?a(b,c,d,e,f):aQ(a,[b,c,d,e,f])}function
+ax(a,b,c,d,e,f,g){return(a.l>=0?a.l:a.l=a.length)==6?a(b,c,d,e,f,g):aQ(a,[b,c,d,e,f,g])}function
+bp(a,b,c,d,e,f,g,h){return(a.l>=0?a.l:a.l=a.length)==7?a(b,c,d,e,f,g,h):aQ(a,[b,c,d,e,f,g,h])}function
+c9(a,b,c,d,e,f,g,h,i){return(a.l>=0?a.l:a.l=a.length)==8?a(b,c,d,e,f,g,h,i):aQ(a,[b,c,d,e,f,g,h,i])}function
+fj(a,b,c,d,e,f,g,h,i,j){return(a.l>=0?a.l:a.l=a.length)==9?a(b,c,d,e,f,g,h,i,j):aQ(a,[b,c,d,e,f,g,h,i,j])}function
+jC(a,b,c,d,e,f,g,h,i,j,k){return(a.l>=0?a.l:a.l=a.length)==10?a(b,c,d,e,f,g,h,i,j,k):aQ(a,[b,c,d,e,f,g,h,i,j,k])}function
+hu(a,b,c,d,e,f,g,h,i,j,k,l){return(a.l>=0?a.l:a.l=a.length)==11?a(b,c,d,e,f,g,h,i,j,k,l):aQ(a,[b,c,d,e,f,g,h,i,j,k,l])}function
+afw(a,b,c,d,e,f,g,h,i,j,k,l,m){return(a.l>=0?a.l:a.l=a.length)==12?a(b,c,d,e,f,g,h,i,j,k,l,m):aQ(a,[b,c,d,e,f,g,h,i,j,k,l,m])}function
+afx(a,b,c,d,e,f,g,h,i,j,k,l,m,n){return(a.l>=0?a.l:a.l=a.length)==13?a(b,c,d,e,f,g,h,i,j,k,l,m,n):aQ(a,[b,c,d,e,f,g,h,i,j,k,l,m,n])}function
+nd(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p){return(a.l>=0?a.l:a.l=a.length)==15?a(b,c,d,e,f,g,h,i,j,k,l,m,n,o,p):aQ(a,[b,c,d,e,f,g,h,i,j,k,l,m,n,o,p])}function
+ne(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s){return(a.l>=0?a.l:a.l=a.length)==18?a(b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s):aQ(a,[b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s])}function
+afy(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D){return(a.l>=0?a.l:a.l=a.length)==29?a(b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D):aQ(a,[b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D])}function
+afz(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H){return(a.l>=0?a.l:a.l=a.length)==33?a(b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H):aQ(a,[b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H])}var
+g=undefined;afP();var
+iO=[Z,sO,-1],cn=[Z,qJ,-2],fU=[Z,k9,-3],lx=[Z,qt,-4],iP=[Z,qR,-5],bj=[Z,rT,-7],ly=[Z,sK,-8],fV=[Z,q0,-9],y=[Z,q_,-11],lz=[Z,rj,-12],lY=b(0,0,0),cq=b(0,0,32768),ad4=[4,0,0,0,[12,45,[4,0,0,0,0]]],i_=[0,[11,'File "',[2,0,[11,'", line ',[4,0,0,0,[11,pY,[4,0,0,0,[12,45,[4,0,0,0,[11,aM,[2,0,0]]]]]]]]]],'File "%s", line %d, characters %d-%d: %s'],mc=N,me=N,mh=N,ad5=[2,0,[11," is declared.",0]],ad6=[11," too.",0],ad7=[11,aM,[2,0,[11,se,0]]],ad8=[11,") return 0;\n  }\n  return 1;\n",0],ad9=[11,O,0],ad_=[11,ay,[2,0,[11,ik,[2,0,[11,".value }); })",0]]]]],mY=aq,ad$=[2,0,[11,O,0]],aea=[11,oG,[2,0,[2,0,[2,0,[11,O,0]]]]],aeb=[11,bX,0],aec=[11,a,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]],aed=[11,rP,[2,0,[2,0,[11,O,0]]]],aee=[2,0,[11,O,0]],aef=[11,ev,[2,0,[2,0,[11,O,0]]]],aeg=[2,0,[11,el,[2,0,[11,pf,[2,0,[12,32,[2,0,[11,ob,[2,0,[11,df,[2,0,aef]]]]]]]]]]],aeh=[11,pp,[2,0,[12,91,[2,0,[11,el,[2,0,[12,91,[2,0,[11,pp,[2,0,[12,91,aeg]]]]]]]]]]],aei=[2,0,[11," = (int64_t)vex_random_below((uint64_t)",[2,0,[11," + 1); ",[2,0,[12,32,[2,0,[11,a,[2,0,[12,91,[2,0,aeh]]]]]]]]]]],aej=[11,a,[2,0,[11,"; for (int64_t ",[2,0,[11,a,[2,0,[11,".length - 1; ",[2,0,[11," > 0; ",[2,0,[11,"--) { int64_t ",aei]]]]]]]]]]],aek=[11,ia,[2,0,[11,iv,[2,0,[11,fq,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]]]]]],ael=[11,rP,[2,0,[2,0,[11,O,0]]]],aem=[2,0,[11,O,0]],aen=[2,0,[2,0,[11,O,0]]],aeo=[2,0,[11,', "."); vex_release_text(',[2,0,[11,oA,[2,0,[11,bd,[2,0,[11," = vex_assertion(0, ",[2,0,[11,"); } ",[2,0,aen]]]]]]]]]]],aep=[11,a,[2,0,[11,", *",[2,0,[11,a,[2,0,[11,nK,[2,0,[11,' = vex_concat(5, "Expected ", ',[2,0,[11,', ", but got ", ',aeo]]]]]]]]]]],aeq=[2,0,[11,O,0]],aer=[11,a,[2,0,[11,"; int ",[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[2,0,[11,O,0]]]]]]]]]]],aes=[2,0,[11,d,0]],aet=[2,0,[11,d,[2,0,[11,rA,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]]]]]]],aeu=[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]],aev=[11,ev,[2,0,[2,0,[11,O,0]]]],aew=[2,0,[11,qQ,[2,0,[11,ev,[2,0,[11,rA,[2,0,[11,ir,[2,0,[11,j9,[2,0,aev]]]]]]]]]]],aex=[2,0,[11,d,0]],aey=[2,0,[11,O,0]],aez=[11,o1,[2,0,[11,ay,[2,0,[11,bX,0]]]]],aeA=[11,"return (",[2,0,[11,j9,[2,0,[11,".error }; } ",[2,0,[11,O,0]]]]]]],aeB=[11,pb,[2,0,[11,k5,[2,0,[11,kT,[2,0,[11,O,0]]]]]]],aeC=[11,d,[2,0,[12,32,[2,0,[11,O,0]]]]],aeD=[11,ei,[2,0,[11,j3,[2,0,[11,k5,[2,0,[11,kT,[2,0,[11,O,0]]]]]]]]],aeE=[11,ei,[2,0,[11,rQ,[2,0,[11,k5,[2,0,[11,kT,[2,0,[11,O,0]]]]]]]]],aeF=[12,40,[2,0,[11,ay,[4,0,0,0,[11,c,[2,0,[11,bX,0]]]]]]],aeG=[11,ik,[2,0,[11,og,0]]],aeH=[11,ot,[2,0,[11,ay,[4,0,0,0,[11,c,[2,0,[11,bX,0]]]]]]],aeI=[11,ik,[2,0,[11,og,0]]],aeJ=[11,qe,[2,0,[11,ay,[4,0,0,0,[11,c,[2,0,[11,bX,0]]]]]]],aeK=[2,0,[11,ev,0]],aeL=[2,0,[11,eF,[2,0,[11,c,[2,0,[11,rS,[2,0,[11,rS,[2,0,[11,bd,[2,0,0]]]]]]]]]]],aeM=[11,"].f_value; } vex_Map ",[2,0,[11,km,[2,0,[11,df,[2,0,[11,c,[2,0,[11,fF,[2,0,[11,jM,aeL]]]]]]]]]]],aeN=[2,0,[11,"].f_key; ",[2,0,[12,91,[2,0,[11,oN,[2,0,[11,bC,[2,0,[11,ks,[2,0,aeM]]]]]]]]]]],aeO=[11,gu,[2,0,[11,kr,[2,0,[12,91,[2,0,[11,oN,[2,0,[11,bC,[2,0,[11,ks,aeN]]]]]]]]]]],aeP=[2,0,[11,eB,[2,0,[11,gA,[2,0,[11,h0,[2,0,[11,ej,[2,0,[11,eg,[2,0,aeO]]]]]]]]]]],hs=o,aeQ=[12,41,0],aeR=[11,c,[2,0,[12,41,0]]],aeS=[11,O,0],aeT=[12,41,0],ec=o,aeU=[11,c,[2,0,[12,41,0]]],aeV=[11,eF,[2,0,[11,c,[2,0,[12,41,0]]]]],aeW=[2,0,[11," >= 0) ",[2,0,[11,fq,[2,0,[11,d,[2,0,[11,O,0]]]]]]]],aeX=[11,"] = (",[2,0,[11,ay,[2,0,[11,c,[2,0,[11,ev,[2,0,[11,O,0]]]]]]]]],aeY=[2,0,[11,ej,[2,0,[11,eg,[2,0,[11,gu,[2,0,[11,kG,[2,0,[12,91,[2,0,aeX]]]]]]]]]]],aeZ=[11,O,0],ae0=[11,eA,0],bo=o,ae1=[11,oA,[2,0,[11,bd,[2,0,[11,O,0]]]]],ae2=[2,0,[11,iv,[2,0,[11,fq,[2,0,[11,d,[2,0,[11,O,0]]]]]]]],ae3=[2,0,[11,d,[2,0,[11,O,0]]]],ae4=[11,O,0],ae5=[11,")); int64_t ",[2,0,[11,ej,[2,0,[11,kI,[2,0,[11,ay,[2,0,[11,c,[2,0,[11,bX,0]]]]]]]]]]],ae6=[2,0,[11,".length + 1, ",[2,0,[11,bX,0]]]],ae7=[11,el,[2,0,[11,d,[2,0,[12,91,[2,0,[11,".length] = ",[2,0,[11,o1,[2,0,[11,ay,ae6]]]]]]]]]]],ae8=[2,0,[11,ej,[2,0,[11,eg,[2,0,[11,gu,[2,0,[11,kG,[2,0,[12,91,[2,0,ae7]]]]]]]]]]],ae9=[11,pE,[2,0,[11,pK,0]]],ae_=[12,32,[2,0,[11,O,0]]],ae$=[12,59,0],afa=[12,32,[2,0,[11,O,0]]],afb=[2,0,[11,".slots); (",[2,0,[11,ay,[2,0,[11,".length, (",[2,0,[11,bC,[2,0,[11,".keys }; })",0]]]]]]]]]],afc=[11,rI,[2,0,[11,gd,[2,0,[11,c,[2,0,[11,bd,[2,0,[11,"vex_free(",[2,0,[11,".values); vex_free(",afb]]]]]]]]]]],afd=[11,jG,[2,0,[11,kI,[2,0,[11,ay,[2,0,[11,df,[2,0,[11,bX,0]]]]]]]]],afe=[2,0,[11,d,[2,0,[11,O,0]]]],aff=[11,gd,[2,0,[11,c,[2,0,[11,bd,[2,0,[2,0,[11,O,0]]]]]]]],afg=[2,0,[11,".length) { ",[2,0,[2,0,[11,ir,[2,0,[11,"){ .ok = 0, .error = (VexError){ VEX_KIND_",[2,0,[11,", 0, 0 } }; } ",[2,0,[11,O,0]]]]]]]]]]],afh=[11,O,0],afi=[11," = (vex_P_",[2,0,[11,ay,[2,0,[11," }; (VexError){ VEX_KIND_",[2,0,[11,sN,[2,0,[11,bX,0]]]]]]]]],afj=[12,32,[2,0,[11,O,0]]],afk=[2,0,[11,a,[2,0,[11,dy,[2,0,[11,d,0]]]]]],afl=[11,d,[2,0,[12,32,[2,0,[11,O,0]]]]],afm=[2,0,[11,bd,[2,0,[11,"return r; }\n",0]]]],afn=[12,41,0],afo=[11,d,0],afp=[11,kN,0],afq=[2,0,[11,d,[2,0,[11,O,0]]]],afr=[11,ej,[2,0,[11,eg,[2,0,[11,d,[2,0,[11,kG,[2,0,[12,91,[2,0,[11,el,afq]]]]]]]]]]],afs=[11,"; (void *)",[2,0,[11,O,0]]],mM=b(1,0,0),aft=[2,0,[11,ce,[2,0,0]]],afu=[2,0,[11,cO,0]],afv=[12,40,[2,0,[11,hV,[2,0,[11," { ... }\nand call it ",[2,0,[12,46,[2,0,[11,ee,[2,0,0]]]]]]]]]],bV=[0,o,0,0],ji=[0,dv,[0,eo,[0,cz,[0,bH,[0,dO,[0,a$,0]]]]]],hb=eS([kl,kB,gx,eC,fy,hG,b2,c$,qS,jF,gl,qi,gI,b3,dI,eu,nt,fk]),jk=eS([[0,oU,[0,pD,0]],[0,oi,[0,nv,0]],[0,qh,[0,pT,0]],[0,qW,[0,sq,0]],[0,sj,[0,sr,0]],[0,dx,[0,oj,0]],[0,pn,[0,hv,0]],[0,p4,[0,sb,0]],[0,qE,[0,nw,0]],[0,p5,[0,r4,0]],[0,pL,[0,ns,0]],[0,qT,[0,pN,0]],[0,qz,[0,qj,[0,qY,0]]],[0,n5,[0,"EDQUOT",0]],[0,rF,[0,rM,0]],[0,ow,0]]),mn=eS([[0,b1,"The file does not exist."],[0,gD,"The folder does not exist."],[0,eL,"A file already exists at this path."],[0,hC,"A folder already exists at this path."],[0,bG,"The path names a folder, not a file."],[0,dM,"The path names a file, not a folder."],[0,cP,"The folder that should hold it does not exist."],[0,im,"The folder is not empty."],[0,cx,"Access was denied: the program is not allowed to do this, or the disk is read-only."],[0,k4,"The file is not a UTF-8 text."],[0,dH,'The path is not valid: it is empty, one of its parts is empty (like in "a//b", or a "/" at its end), or a part holds a "/".'],[0,ch,"The file system failed."]]),mo=[0,b1,[0,bG,[0,cx,[0,ch,0]]]],d_=eS([[0,0,eD,[0,[0,f,0],0],[6,0,[0,P]]],[0,0,ey,[0,[0,f,0],0],[6,0,[0,P]]],[0,0,eE,[0,[0,f,0],0],[6,0,[0,P]]],[0,0,ep,[0,[0,f,0],0],[6,0,[2,h_]]],[0,0,nD,[0,[0,f,0],0],[6,0,[0,dP]]],[0,1,eD,[0,[0,f,1],0],[6,1,[0,P]]],[0,1,ey,[0,[0,f,1],0],[6,1,[0,P]]],[0,1,eE,[0,[0,f,1],0],[6,1,[0,P]]],[0,1,ep,[0,[0,f,1],0],[6,1,[2,h_]]],[0,0,ag,[0,[0,f,0],0],10],[0,0,fB,[0,[0,f,0],0],10],[0,0,fw,[0,[0,f,0],0],10],[0,0,fJ,[0,[0,cj,0],[0,[0,cc,0],0]],10],[0,1,ag,[0,[0,f,1],0],10],[0,1,fB,[0,[0,f,1],0],10],[0,1,fw,[0,[0,f,1],0],10],[0,1,fJ,[0,[0,cj,1],[0,[0,cc,1],0]],10],[0,9,ag,[0,[0,f,9],0],10],[0,9,bB,0,0],[0,9,bO,0,10],[0,9,o5,[0,[0,f,9],0],10],[0,9,kJ,[0,[0,f,9],0],10],[0,9,j$,[0,[0,f,9],0],10],[0,9,ss,[0,[0,dF,9],0],[8,9]],[0,10,ag,[0,[0,f,10],0],10],[0,0,aq,0,9],[0,1,aq,0,9],[0,10,aq,0,9],[0,9,aq,0,9],[0,0,fu,0,1],[0,9,nB,0,[6,0,[0,bc]]],[0,9,fu,0,[6,1,[0,bc]]],[0,1,gL,0,[6,0,[0,P]]],[0,1,kU,0,[6,0,[0,P]]],[0,1,oM,0,[6,0,[0,P]]],[0,10,oe,0,10],[0,10,oI,[0,[0,f,10],0],10],[0,10,pw,[0,[0,f,10],0],10],[0,2,eD,[0,[0,f,2],0],[6,2,[0,P]]],[0,2,ey,[0,[0,f,2],0],[6,2,[0,P]]],[0,2,eE,[0,[0,f,2],0],[6,2,[0,P]]],[0,2,ep,[0,[0,f,2],[0,[0,dC,0],[0,[0,hx,[4,dE]],0]]],[6,2,[2,h_]]],[0,2,gL,[0,[0,dC,0],[0,[0,hx,[4,dE]],0]],[6,2,[0,P]]],[0,2,ag,[0,[0,f,2],0],10],[0,2,fB,[0,[0,f,2],0],10],[0,2,fw,[0,[0,f,2],0],10],[0,2,fJ,[0,[0,cj,2],[0,[0,cc,2],0]],10],[0,2,aq,0,9],[0,2,fu,0,1],[0,0,fx,0,2],[0,9,fx,0,[6,2,[0,bc]]],[0,1,fx,[0,[0,dC,0],[0,[0,hx,[4,dE]],0]],[6,2,[0,P]]],[0,9,nY,0,[8,3]],[0,3,ag,[0,[0,f,3],0],10],[0,3,aq,0,9],[0,3,hZ,0,[8,0]],[0,9,n4,0,4],[0,4,bB,0,0],[0,4,bO,0,10],[0,4,dg,[0,[0,en,0],0],[12,0]],[0,4,dQ,[0,[0,f,4],0],4],[0,4,ag,[0,[0,f,4],0],10],[0,4,nk,0,[8,0]],[0,4,oP,0,9],[0,4,aq,0,[6,9,[0,bc]]],[0,9,fn,0,[6,5,[0,dH]]],[0,5,dN,[0,[0,pv,9],0],[6,5,[0,dH]]],[0,5,ag,[0,[0,f,5],0],10],[0,5,aq,0,9],[0,6,fA,0,5],[0,6,dT,0,[7,[6,9,[2,pm]]]],[0,6,go,0,[7,[6,4,[2,jD]]]],[0,6,it,[0,[0,dT,9],0],[7,[6,11,[2,q4]]]],[0,6,sI,[0,[0,dT,9],0],[7,[6,11,[2,kM]]]],[0,6,dQ,[0,[0,dT,9],0],[7,[6,11,[2,kM]]]],[0,6,hX,0,[7,10]],[0,6,nO,[0,[0,ig,6],0],[7,[6,11,[2,qb]]]],[0,6,nG,[0,[0,ig,6],0],[7,[6,11,[2,ng]]]],[0,6,nA,0,[7,[6,8,[2,jD]]]],[0,6,ie,0,[7,[6,11,[2,p3]]]],[0,7,fA,0,5],[0,7,pz,[0,[0,pX,10],0],[7,[6,[8,6],[2,sk]]]],[0,7,hX,0,[7,10]],[0,7,it,[0,[0,r3,10],0],[7,[6,11,[2,oD]]]],[0,7,ie,0,[7,[6,11,[2,rb]]]],[0,8,rm,0,0],[0,8,ny,0,9]]),c3=[0,[0,dv,0],[0,[0,eo,1],[0,[0,cz,2],[0,[0,bH,3],[0,[0,dO,9],[0,[0,a$,10],0]]]]]],nc=jR,na=jR;cm(11,lz,rj);cm(10,y,q_);cm(9,[Z,q$,-10],q$);cm(8,fV,q0);cm(7,ly,sK);cm(6,bj,rT);cm(5,[Z,o8,-6],o8);cm(4,iP,qR);cm(3,lx,qt);cm(2,fU,k9);cm(1,cn,qJ);cm(0,iO,sO);var
+tu="really_input",tt="input",ts=[0,0,[0,6,0]],tr=N,tp=es,tq=eM,tv="CamlinternalLazy.Undefined",ty="option is None",tA=pI,tB="\\'",tC="\\b",tD=ri,tE=o0,tF="\\r",tz="Char.chr",tL="List.map2",tM="List.iter2",tN="List.fold_left2",tO="List.for_all2",tP="List.combine",tK="List.init",tI="nth",tJ="List.nth",tH="tl",tG="hd",tT="String.blit / Bytes.blit_string",tS="Bytes.blit",tR="String.sub / Bytes.sub",tY="String.contains_from / Bytes.contains_from",tX="String.index_from_opt / Bytes.index_from_opt",tV=o,tU="String.concat",t0="Array.fill",tZ="Array.init",t3=b(0,0,0),t2=b(1,0,0),t1=b(1,0,0),t4="Stdlib.Queue.Empty",t8="Buffer.add: cannot grow buffer",t7=[0,oH,93,2],t6=[0,oH,94,2],uf="%c",ug="%s",uh=rV,ui=ql,uj=sP,uk=rO,ul="%f",um="%B",un="%{",uo="%}",up="%(",uq="%)",ur="%a",us="%t",ut="%?",uu="%r",uv="%_r",uw=[0,aN,850,23],uH=[0,aN,814,21],uz=[0,aN,815,21],uI=[0,aN,818,21],uA=[0,aN,819,21],uJ=[0,aN,822,19],uB=[0,aN,823,19],uK=[0,aN,826,22],uC=[0,aN,827,22],uL=[0,aN,831,30],uD=[0,aN,832,30],uF=[0,aN,836,26],ux=[0,aN,837,26],uG=[0,aN,846,28],uy=[0,aN,847,28],uE=[0,aN,851,23],vM=[0,aN,1558,4],vN="Printf: bad conversion %[",vO=[0,aN,1626,39],vP=[0,aN,1649,31],vQ=[0,aN,1650,31],vR="Printf: bad conversion %_",vS=kp,vT=jT,vU=kp,vV=jT,vW=kp,vX=jT,vK=jE,vI="neg_infinity",vJ=qL,vH=N,vC=[0,nh],vq="%+nd",vr="% nd",vt="%+ni",vu="% ni",vv="%nx",vw="%#nx",vx="%nX",vy="%#nX",vz="%no",vA="%#no",vp="%nd",vs=sP,vB="%nu",vd="%+ld",ve="% ld",vg="%+li",vh="% li",vi="%lx",vj="%#lx",vk="%lX",vl="%#lX",vm="%lo",vn="%#lo",vc="%ld",vf=ql,vo="%lu",u2="%+Ld",u3="% Ld",u5="%+Li",u6="% Li",u7="%Lx",u8="%#Lx",u9="%LX",u_="%#LX",u$="%Lo",va="%#Lo",u1="%Ld",u4=rO,vb=qg,uP="%+d",uQ="% d",uS="%+i",uT="% i",uU="%x",uV="%#x",uW="%X",uX="%#X",uY="%o",uZ="%#o",uO=bA,uR=rV,u0=nR,t9="@]",t_="@}",t$="@?",ua="@\n",ub="@.",uc="@@",ud="@%",ue="@",uM="CamlinternalFormat.Type_mismatch",v1=o,v2=[0,[11,c,[2,0,[2,0,0]]],", %s%s"],wo=[0,[11,kx,[2,0,[12,10,0]]],nU],wp=[0,[11,"Fatal error in uncaught exception handler: exception ",[2,0,[12,10,0]]],"Fatal error in uncaught exception handler: exception %s\n"],wn="Fatal error: out of memory in uncaught exception handler",wl=[0,[11,kx,[2,0,[12,10,0]]],nU],wi=[0,[2,0,[12,10,0]],"%s\n"],wa="Raised at",wb="Re-raised at",wc="Raised by primitive operation at",wd="Called from",we=" (inlined)",wg=o,wf=[0,[2,0,[12,32,[2,0,[11,' in file "',[2,0,[12,34,[2,0,[11,", line ",[4,0,0,0,[11,pY,ad4]]]]]]]]]],'%s %s in file "%s"%s, line %d, characters %d-%d'],wh=[0,[2,0,[11," unknown location",0]],"%s unknown location"],v7="Out of memory",v8="Stack overflow",v9="Pattern matching failed",v_="Assertion failed",v$="Undefined recursive module",v3=[0,[12,40,[2,0,[2,0,[12,41,0]]]],"(%s%s)"],v4=o,v5=o,v6=[0,[12,40,[2,0,[12,41,0]]],"(%s)"],v0=[0,[4,0,0,0,0],bA],vY=[0,[3,0,0],"%S"],vZ=er,wj=[0,o,"(Cannot print locations:\n bytecode executable program file not found)","(Cannot print locations:\n bytecode executable program file appears to be corrupt)","(Cannot print locations:\n bytecode executable program file has wrong magic number)","(Cannot print locations:\n bytecode executable program file cannot be opened;\n -- too many open files. Try running with OCAMLRUNPARAM=b=2)"],wr="Fun.Finally_raised: ",wq="Stdlib.Fun.Finally_raised",ws="x",wv="Hashtbl: unsupported hash table format",wt=o,wB=o,wx=aP,wA="\\",wE=aP,wJ="In_channel.input_all: channel content is larger than maximum string length",wK="Jsoo_runtime.Error.Exn",AQ=aM,At=dv,Au=eo,Av=cz,Aw=bH,Ax=cB,Ay=be,Az=bZ,AA=ca,AB=dL,AC=dO,AD=a$,AE=eK,AF="an exit code",AG=br,AH=c,AI=[0,[2,0,[12,60,[2,0,[12,62,0]]]],h$],AJ=[0,[11,"Result<",[2,0,[11,c,[2,0,[12,62,0]]]]],"Result<%s, %s>"],AK=[0,[11,"Async<",[2,0,[12,62,0]]],"Async<%s>"],AL=[0,[11,"List<",[2,0,[12,62,0]]],"List<%s>"],AM=[0,[11,"Map<",[2,0,[11,c,[2,0,[12,62,0]]]]],"Map<%s, %s>"],AN=[0,[11,"Entry<",[2,0,[11,c,[2,0,[12,62,0]]]]],"Entry<%s, %s>"],AO=[0,[11,kq,[2,0,[12,62,0]]],"Set<%s>"],AP=[0,[11,"Maybe<",[2,0,[12,62,0]]],"Maybe<%s>"],AR=c,AS=fC,AU=o,AT=[0,[2,0,[11,gF,[2,0,[11,hV,[2,0,0]]]]],sp],B1=[0,[12,39,[2,0,[11,"' takes no type arguments.",0]]],"'%s' takes no type arguments."],B2=[0,[12,39,[2,0,[11,"' takes 1 type argument, like ",[2,0,[11,"<String>.",0]]]]],"'%s' takes 1 type argument, like %s<String>."],B3=[0,[12,39,[2,0,[11,"' takes ",[4,0,0,0,[11," type arguments.",0]]]]],"'%s' takes %d type arguments."],B0="A function type can only be the type of a field, or of a parameter of a type's function, like:\ntype Button { on_click: function (clicks: Integer): Result<Nothing, OutputError> }\nfunction (attempts: Integer) retry(action: function (attempt: Integer): Result<Nothing, OutputError>): ...",B9=[0,o2],B_="The second type of a Result must be an error type, such as OutputError, OverflowError or a union of errors.",B$="Maybe<Nothing> could only say whether there is something: use a Boolean.",B8="Error is a contract that error types implement, not a type: a value is always a precise error,\nso every match on it names a fixed list. Name the error, like OutputError, or declare the errors it can be:\nunion AppError {\n    OutputError\n    OverflowError\n}",B7="Async<...> cannot be written as a type. Declare the function 'async' and give the type of the value it produces after await.",B6=[0,[11,"Types are capitalized. Did you mean '",[2,0,[11,"'?",0]]],"Types are capitalized. Did you mean '%s'?"],B4=[0,[11,qa,[2,0,[11,"'. To group errors, declare: union ",[2,0,[11," { ... | ... }",0]]]]],"Unknown type '%s'. To group errors, declare: union %s { ... | ... }"],B5=[0,[11,qa,[2,0,[11,fM,0]]],"Unknown type '%s'."],Dw=[0,eJ,[0,br,[0,fm,0]]],Dv=[0,br,[0,bW,0]],H7="T",HU=cd,HV=jX,G6=[0,[2,0,[11," = <",[2,0,[12,62,0]]]],"%s = <%s>"],G7=c,G8=[0,[2,0,[12,40,[2,0,[12,41,0]]]],gB],G3="()",GZ=b(0,0,0),G0=[0,[11,"A Decimal keeps from 0 to ",[4,0,0,0,[11," digits after the dot, so the scale cannot be ",[7,0,0,0,[12,46,0]]]]],"A Decimal keeps from 0 to %d digits after the dot, so the scale cannot be %Ld."],FA=h5,Fv="Bytes(value = [...]) takes numbers written in the code, each from 0 to 255, like Bytes(value = [104, 105]).\nFor numbers known only when the program runs, write: Bytes.from_integers(integers = ...), which gives a Result.",Fs=b(0,0,0),Ft=b(fs,0,0),Fu=[0,[11,"A byte is from 0 to 255, but this one is ",[7,0,0,0,[12,46,0]]],"A byte is from 0 to 255, but this one is %Ld."],Ej=h5,Ef=[0,[0,0,0,9]],Eg=aq,D_=N,D$=[0,[12,34,[2,0,[11,'" is Bytes, which may not be a text, so it cannot go inside "${...}".\nWrite its bytes as hexadecimal digits with ',[2,0,[11,".to_hex(), or read them as UTF-8 with\n",[2,0,[11,".to_string(), which gives a Result.",0]]]]]]],'"%s" is Bytes, which may not be a text, so it cannot go inside "${...}".\nWrite its bytes as hexadecimal digits with %s.to_hex(), or read them as UTF-8 with\n%s.to_string(), which gives a Result.'],Eh=aq,Ei=[0,[12,34,[2,0,[11,pj,[2,0,[11,', which does not promise to_string(), so it cannot go inside "${...}".\nTo promise it, add to the contract: to_string(): String',0]]]]],'"%s" is a %s, which does not promise to_string(), so it cannot go inside "${...}".\nTo promise it, add to the contract: to_string(): String'],Eb=aq,Ec=[0,[12,34,[2,0,[11,gh,[2,0,[11,', whose to_string() cannot write it inside "${...}". It must be:\nfunction (',[2,0,[11,aM,[2,0,[11,r2,0]]]]]]]]],'"%s" is %s, whose to_string() cannot write it inside "${...}". It must be:\nfunction (%s: %s) to_string(): String { ... }'],Ed=[0,[12,34,[2,0,[11,gh,[2,0,[11,', which has no to_string(), so it cannot go inside "${...}".\nTo choose how it reads, write:\nfunction (',[2,0,[11,aM,[2,0,[11,r2,0]]]]]]]]],'"%s" is %s, which has no to_string(), so it cannot go inside "${...}".\nTo choose how it reads, write:\nfunction (%s: %s) to_string(): String { ... }'],Ee=[0,[11,'Only values with a to_string() function can go inside "${...}", but "',[2,0,[11,gh,[2,0,[12,46,0]]]]],'Only values with a to_string() function can go inside "${...}", but "%s" is %s.'],Ea=[0,[12,34,[2,0,[11,pj,[2,0,[11,', which cannot go inside "${...}" itself. Its path can: put it in a variable first,\nvariable path: Path = ',[2,0,[11,".path(), then write ${path}.",0]]]]]]],'"%s" is a %s, which cannot go inside "${...}" itself. Its path can: put it in a variable first,\nvariable path: Path = %s.path(), then write ${path}.'],Ek=c,El=[0,[12,34,[2,0,[11,'" is a function: call it, ',[2,0,[12,40,[2,0,[11,"), or give it to a parameter or field of type ",[2,0,[12,46,0]]]]]]]]],'"%s" is a function: call it, %s(%s), or give it to a parameter or field of type %s.'],E$=f,Fa=[0,f,0],Fb=cz,Fc=f,Fd=[0,[11,"To convert an Integer, write: ",[2,0,[11,".to_decimal()",0]]],"To convert an Integer, write: %s.to_decimal()"],Ff=[0,[11,"A Float may already have lost digits, so converting one says how to round:\n",[2,0,[11,".to_decimal(scale = 2, rounding = Rounding.HalfEven)",0]]],"A Float may already have lost digits, so converting one says how to round:\n%s.to_decimal(scale = 2, rounding = Rounding.HalfEven)"],Fg=[0,[2,0,[11," is already a Decimal: use it directly.",0]],"%s is already a Decimal: use it directly."],Fi=[0,[11,"To read a text, write: ",[2,0,[11,".to_decimal(), which gives a Result.",0]]],"To read a text, write: %s.to_decimal(), which gives a Result."],Fh=[0,[11,fE,[2,0,[12,46,0]]],hY],Fe=[0,[11,"Decimal(value = ...) takes a number written in the code, like Decimal(value = 2.50).\n",[2,0,0]],"Decimal(value = ...) takes a number written in the code, like Decimal(value = 2.50).\n%s"],Fj=f,Fk=[0,f,0],Fl=cB,Fm=f,Fp=[0,[2,0,[11," is already Bytes: use it directly.",0]],"%s is already Bytes: use it directly."],Fq=[0,[11,"To get the UTF-8 bytes of a text, write: ",[2,0,[11,".to_bytes()",0]]],"To get the UTF-8 bytes of a text, write: %s.to_bytes()"],Fr=[0,[11,"To make bytes from a List<Integer>, write: Bytes.from_integers(integers = ",[2,0,[11,"), which gives a Result.",0]]],"To make bytes from a List<Integer>, write: Bytes.from_integers(integers = %s), which gives a Result."],Fn=[0,[11,fE,[2,0,[12,46,0]]],hY],Fo=[0,[11,"Bytes(value = ...) takes a list written in the code, like Bytes(value = [104, 105]).\n",[2,0,0]],"Bytes(value = ...) takes a list written in the code, like Bytes(value = [104, 105]).\n%s"],Eu=c_,Ev=[0,c_,0],Ew=eI,Ey="The compiler cannot tell what this empty map holds. Give it a type:\nvariable prices: Map<String, Decimal> = [:]",Ex=[0,C,3091,17],EE=[0,h8,[0,dw,0]],EF=br,EG=h8,EH=dw,EJ="A test's function takes no parameters: Test.run calls it with nothing.",EI=[0,[11,"A test's function returns Result<Nothing, ...> with the errors it can fail with, like\nResult<Nothing, AssertionError>: Result.Ok when it passes, an error when it fails.\nThis one returns ",[2,0,[12,46,0]]],"A test's function returns Result<Nothing, ...> with the errors it can fail with, like\nResult<Nothing, AssertionError>: Result.Ok when it passes, an error when it fails.\nThis one returns %s."],EK=f,EL=[0,f,0],EM=bH,ES=c,ET=[0,[11,'Symbol(value = ...) takes one character, but "',[2,0,[11,'" holds ',[4,0,0,0,[11,aM,[2,0,[11,'.\nTo cut a text into symbols, write: "',[2,0,[11,'".to_symbols()',0]]]]]]]]],'Symbol(value = ...) takes one character, but "%s" holds %d: %s.\nTo cut a text into symbols, write: "%s".to_symbols()'],EU='Symbol(value = "") holds no character. A symbol is one character, like Symbol(value = "\xc3\xa9").',EN="text",EQ=[0,[11,"To cut a text into symbols, write: ",[2,0,[11,".to_symbols()",0]]],"To cut a text into symbols, write: %s.to_symbols()"],EO=[0,[2,0,[11," is already a Symbol: use it directly.",0]],"%s is already a Symbol: use it directly."],ER=[0,[11,fE,[2,0,[12,46,0]]],hY],EP=[0,[11,'Symbol(value = ...) takes a text written in the code, like Symbol(value = "\xc3\xa9").\n',[2,0,0]],'Symbol(value = ...) takes a text written in the code, like Symbol(value = "\xc3\xa9").\n%s'],EV=f,EW=[0,f,0],EX=be,E4=o,E5=[0,[12,34,[2,0,[11,'" is not a valid path: a path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".',0]]],'"%s" is not a valid path: a path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".'],EY=f,E1=[0,[2,0,[11," is already a Path: use it directly.",0]],"%s is already a Path: use it directly."],E2=[0,[11,"For a text known only when the program runs, write: ",[2,0,[11,sB,0]]],"For a text known only when the program runs, write: %s.to_path(), which gives a Result."],E3=[0,[11,"For parts known only when the program runs, write: ",[2,0,[11,sB,0]]],"For parts known only when the program runs, write: %s.to_path(), which gives a Result."],EZ=[0,[11,fE,[2,0,[12,46,0]]],hY],E0=[0,[11,'Path(value = ...) takes a text written in the code, like Path(value = "src/main.vex").\n',[2,0,0]],'Path(value = ...) takes a text written in the code, like Path(value = "src/main.vex").\n%s'],E6='A map is written with its keys and values, like ["apple": 1.20], or [:] when empty.\nTo make one from a List<Entry<K, V>>, write: entries.to_map()',Em=cS,En=[0,[11,"Inside ",[2,0,[11,".new, ",[2,0,[11,"(...) would call new again, forever. Build the value with its fields: ",[2,0,[11,cO,0]]]]]]],"Inside %s.new, %s(...) would call new again, forever. Build the value with its fields: %s { ... }"],Eo=[0,[2,0,[11," is a contract, so it has no values of its own. Build a value of a type that implements it: type Name implements ",[2,0,[11,cO,0]]]],"%s is a contract, so it has no values of its own. Build a value of a type that implements it: type Name implements %s { ... }"],Ep=[0,[2,0,[11," has no constructor: its values are written directly.",0]],"%s has no constructor: its values are written directly."],Eq=[0,[11,pP,[2,0,[12,46,0]]],py],Er=[0,C,3191,13],Es=[0,[12,34,[2,0,[11,qA,0]]],rR],Et=[0,[11,'There is no function named "',[2,0,[11,cw,0]]],'There is no function named "%s".'],E7=fA,E8=[0,fA,0],E_=[0,[2,0,[11,'(path = ...) takes a Path, not a String. Write the path in the code with Path(value = "..."),\nor make one from a text with .to_path(), which gives a Result.',0]],'%s(path = ...) takes a Path, not a String. Write the path in the code with Path(value = "..."),\nor make one from a text with .to_path(), which gives a Result.'],E9=[0,[2,0,[11,"(path = ...) takes a Path, but this is ",[2,0,[12,46,0]]]],"%s(path = ...) takes a Path, but this is %s."],Ez=[0,X,[0,f,0]],EA=bW,EB=X,EC=X,ED=f,Fw=[0,[11,pP,[2,0,[12,46,0]]],py],Fx=[0,[2,0,[11,rt,[2,0,[11,sc,[2,0,[11,rJ,[2,0,[11," { ... } is only allowed in ",[2,0,[11,", where ",ad5]]]]]]]]]],"%s checks its values in %s.new, so build it with %s(...).\nThe field form %s { ... } is only allowed in %s, where %s is declared."],Fy=[0,[2,0,[11,rt,[2,0,[11,sc,[2,0,[11,rJ,[2,0,[11," { ... } is only allowed in the functions of ",[2,0,[12,46,0]]]]]]]]]],"%s checks its values in %s.new, so build it with %s(...).\nThe field form %s { ... } is only allowed in the functions of %s."],Fz=f,FB=c,FC=[0,[12,34,[2,0,[11,'" holds a function, which is only called, never read: ',[2,0,[12,46,[2,0,[12,40,[2,0,[12,41,0]]]]]]]]],'"%s" holds a function, which is only called, never read: %s.%s(%s)'],FD=N,FE=N,FF=N,GP=[0,[11,"new is called through the type's name: ",[2,0,[11,ee,0]]],"new is called through the type's name: %s(...)."],GN=[0,[2,0,[11,oo,[2,0,[11," values, so it is called on a value: value.",[2,0,[11,ee,0]]]]]],"%s is a function of %s values, so it is called on a value: value.%s(...)."],GO=[0,[2,0,[11,dz,[2,0,[11,n0,[2,0,[12,46,[2,0,[11,ip,0]]]]]]]],rB],FG=[0,[2,0,[12,46,[2,0,[11," holds no value: the variants of an enumerable are only names. Write: ",[2,0,[12,46,[2,0,[11,"\nTo give each case its own values, declare a type for each one and join them with a union.",0]]]]]]]],"%s.%s holds no value: the variants of an enumerable are only names. Write: %s.%s\nTo give each case its own values, declare a type for each one and join them with a union."],Gq=[8,0],Gr=qI,Gs=[0,qI,0],Gt="Bytes.from_integers",Gu=[6,4,[0,bc]],Go=[0,[2,0,[11," is a function of Bytes values, so it is called on a value: bytes.",[2,0,[11,ee,0]]]],"%s is a function of Bytes values, so it is called on a value: bytes.%s(...)."],Gp=[0,[11,'Bytes has no function "',[2,0,[11,'". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).',0]]],'Bytes has no function "%s". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).'],GA=bb,GB=[0,bb,0],GC=oW,GD=[6,11,[0,ew]],GE=[0,da,[0,gy,0]],GF="Assert.equal",GG=da,GM=da,GJ=[0,[11,"Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, lists, maps, sets, Maybe, declared types or enumerable values, not ",[2,0,[12,46,0]]],"Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, lists, maps, sets, Maybe, declared types or enumerable values, not %s."],GK=da,GL=da,GH=gy,GI=[6,11,[0,ew]],Gv=[0,[11,'Assert has no function "',[2,0,[11,'". Available: Assert.true(value =), Assert.false(value =), Assert.equal(actual =, expected =), Assert.fail(message =).',0]]],'Assert has no function "%s". Available: Assert.true(value =), Assert.false(value =), Assert.equal(actual =, expected =), Assert.fail(message =).'],Gw=f,Gx=[0,f,0],Gy=nr,Gz=[6,11,[0,ew]],FK=[8,13],FL=qr,FM=[0,qr,0],FN=kC,FO=[7,12],FJ=[0,[11,'Test has no function "',[2,0,[11,'". Available: Test.run(tests = <List<Test>>).',0]]],'Test has no function "%s". Available: Test.run(tests = <List<Test>>).'],FR=[8,0],FS=hZ,FT=[0,hZ,0],FU="Symbol.from_codes",FV=[6,3,[0,bc]],FP=[0,[2,0,[11," is a function of Symbol values, so it is called on a value: symbol.",[2,0,[11,ee,0]]]],"%s is a function of Symbol values, so it is called on a value: symbol.%s(...)."],FQ=[0,[11,'Symbol has no function "',[2,0,[11,'". Available: Symbol.from_codes(codes = <List<Integer>>), or Symbol(value = "\xc3\xa9").',0]]],'Symbol has no function "%s". Available: Symbol.from_codes(codes = <List<Integer>>), or Symbol(value = "\xc3\xa9").'],F1=[0,[0,cj,0],[0,[0,cc,0],0]],F2=rL,F3=[6,0,[0,ft]],F4=[0,[0,cj,2],[0,[0,cc,2],[0,[0,dC,0],0]]],F5=n_,F6=[6,2,[2,pH]],F7=[0,[0,bB,0],0],F8=pW,F9=[6,4,[0,hJ]],F_="Random.boolean",FW=[0,[11,'Random has no function "',[2,0,[11,'". Available: Random.integer(minimum =, maximum =), Random.decimal(minimum =, maximum =, scale =),\nRandom.boolean(), Random.bytes(length =), Random.pick(list =), Random.shuffle(list =).',0]]],'Random has no function "%s". Available: Random.integer(minimum =, maximum =), Random.decimal(minimum =, maximum =, scale =),\nRandom.boolean(), Random.bytes(length =), Random.pick(list =), Random.shuffle(list =).'],FX=nS,FY=[0,nS,0],FZ=qo,F0=[0,[11,qo,[2,0,[11," takes a List, but this is ",[2,0,[12,46,0]]]]],"Random.%s takes a List, but this is %s."],Ge=[8,9],Gf=qG,Gg=[0,qG,0],Gh="Path.from_parts",Gi=[6,5,[0,dH]],Gk=pF,Gl=[0,[0,bb,9],0],Gm=qk,Gn=[7,[6,11,[2,k1]]],Gj=[0,[11,'Output has no function "',[2,0,[11,'". Available: Output.log(message = <String>).',0]]],'Output has no function "%s". Available: Output.log(message = <String>).'],FH=[0,[2,0,[11," is a contract, so its functions are called on a value: give a ",[2,0,[11," as a parameter, then call value.",[2,0,[11,ee,0]]]]]],"%s is a contract, so its functions are called on a value: give a %s as a parameter, then call value.%s(...)."],FI=[0,[12,39,[2,0,[11,kf,0]]],kH],F$=[0,[0,be,5],[0,[0,bZ,6],[0,[0,ca,7],[0,[0,dL,8],0]]]],Ga=[0,[2,0,[11,oo,[2,0,[11," values, so it is called on a value: ",[2,0,[12,46,[2,0,[11,ee,0]]]]]]]],"%s is a function of %s values, so it is called on a value: %s.%s(...)."],Gc=[0,[11,'Path has no function "',[2,0,[11,'". Available: Path.from_parts(parts = <List<String>>), or Path(value = "src/main.vex").',0]]],'Path has no function "%s". Available: Path.from_parts(parts = <List<String>>), or Path(value = "src/main.vex").'],Gd=[0,[11,'FileSize has no function "',[2,0,[11,'". A FileSize comes from file.size().',0]]],'FileSize has no function "%s". A FileSize comes from file.size().'],Gb=[0,[2,0,[11,dz,[2,0,[11,'". Make one with ',[2,0,[11,"(path = <Path>), then call its functions on it.",0]]]]]],'%s has no function "%s". Make one with %s(path = <Path>), then call its functions on it.'],Hv="An empty set is written with what it will hold: Set<String>.empty()",Hu="This call is async and is never awaited, so it never runs. Write: (await ...).function(...)",Hp=[0,[2,0,[11," stands for any type, so its values have no functions here: they can be stored, passed and given back.\nConstraints on type parameters, to say what ",[2,0,[11," must have, come later.",0]]]],"%s stands for any type, so its values have no functions here: they can be stored, passed and given back.\nConstraints on type parameters, to say what %s must have, come later."],Hq=N,Hr=[0,[11,"Values of the contract ",[2,0,[11," cannot be compared: two of them can be of different types.",0]]],"Values of the contract %s cannot be compared: two of them can be of different types."],Hs=c,Ht=[0,[11,rd,[2,0,[11,dz,[2,0,[11,'". It promises: ',[2,0,[12,46,0]]]]]]],'The contract %s has no function "%s". It promises: %s.'],Hb=f,Hc=[0,f,0],Hd=".equals",He=N,Hf=N,Hg=N,Hi=j1,Hj=[0,j1,0],Hk=".value_or",Hl=gE,Hm=[0,gE,0],Hn=".or_error",Ho=[0,[11,"or_error needs the error to give when there is no value, like or_error(error = NotFoundError()), but this is ",[2,0,[12,46,0]]],"or_error needs the error to give when there is no value, like or_error(error = NotFoundError()), but this is %s."],Hh=[0,[11,'A Maybe has no function "',[2,0,[11,'". It has: value_or(default = <value>), or_error(error = <error>), equals(value = <Maybe>).\nTo see what it holds, match it: Maybe.Some(value) -> ... Maybe.None -> ...',0]]],'A Maybe has no function "%s". It has: value_or(default = <value>), or_error(error = <error>), equals(value = <Maybe>).\nTo see what it holds, match it: Maybe.Some(value) -> ... Maybe.None -> ...'],GQ=".message",GS=N,GR=N,GU=N,GT=[0,C,3437,21],GV=[0,[12,34,[2,0,[11,'" is a field, not a function. Write it without (): ',[2,0,[12,46,[2,0,0]]]]]],'"%s" is a field, not a function. Write it without (): %s.%s'],GW=[0,[2,0,[11,dz,[2,0,[11,'". Add one: function (',[2,0,[11,aM,[2,0,[11,ce,[2,0,[11,ip,0]]]]]]]]]],'%s has no function "%s". Add one: function (%s: %s) %s(...): Type { ... }'],GX=N,GY=N,G2=[0,[2,0,[11," is a union, so it has no functions of its own: match it on its types first.\nTo call the same function on each of its types, make them implement a contract, then: union ",[2,0,[11,p0,0]]]],"%s is a union, so it has no functions of its own: match it on its types first.\nTo call the same function on each of its types, make them implement a contract, then: union %s implements Contract { ... }"],G4=c,G5=[0,[2,0,[11," is a union, so its functions are those of its contracts: ",[2,0,[11,".\nFor another one, match it on its types first.",0]]]],"%s is a union, so its functions are those of its contracts: %s.\nFor another one, match it on its types first."],G1=[0,[11,"A value of type ",[2,0,[11," has no functions.",0]]],"A value of type %s has no functions."],G9=[0,[11,"\nTo add one, write in ",[2,0,[11,".vex: function (",[2,0,[11,aM,[2,0,[11,ce,[2,0,[11,ip,0]]]]]]]]],"\nTo add one, write in %s.vex: function (%s: %s) %s(...): Type { ... }"],Ha=o,G_=c,G$=[0,[2,0,[11,dz,[2,0,[11,'". It has: ',[2,0,[12,46,[2,0,0]]]]]]],'%s has no function "%s". It has: %s.%s'],Hw=[0,bq,[0,a$,[0,a6,0]]],HE=[0,[12,39,[2,0,[11,kf,0]]],kH],Hz="Maybe.Some needs a value. Write: Maybe.Some(value = ...)",HA="Maybe.None holds no value. Write: Maybe.None",HB="The compiler cannot tell what this Maybe holds here. Give it a type, for example: variable nickname: Maybe<String> = Maybe.None",Hy=[0,[11,"'Maybe.",[2,0,[11,"' does not exist. Use Maybe.Some(value = ...) or Maybe.None.",0]]],"'Maybe.%s' does not exist. Use Maybe.Some(value = ...) or Maybe.None."],HC=[0,[11,"'Boolean.",[2,0,[11,"' does not exist. Use Boolean.True or Boolean.False.",0]]],"'Boolean.%s' does not exist. Use Boolean.True or Boolean.False."],HD=[0,[11,"Boolean.",[2,0,[11," takes no value.",0]]],"Boolean.%s takes no value."],Hx="The compiler cannot tell which Result type this is here. Put it in a place with a known type, for example: variable x: Result<Integer, OverflowError> = ...",HF=o,HG=[0,[11,"'await' can only be used inside an async function. Declare it: async function ",[2,0,[11,hU,0]]],"'await' can only be used inside an async function. Declare it: async function %s(...)"],HI="'await' cannot be used here.",HH=[0,[11,"Only an async call can be awaited, but this is ",[2,0,[12,46,0]]],"Only an async call can be awaited, but this is %s."],HJ="'again' runs the function it is written in again, so it cannot be used in an anonymous function.",HO="'again' runs a function again, as a loop, so it can only be used inside a function.",HK=[0,[2,0,[11," is async, so its next round is awaited like any async call: return again await ...",0]],"%s is async, so its next round is awaited like any async call: return again await ..."],HN=" and with the same types",HL=o,HM=[0,[11,"'again' runs ",[2,0,[11," again, as a loop, so it can only call that function itself, on a value of the same type",[2,0,[12,46,0]]]]],"'again' runs %s again, as a loop, so it can only call that function itself, on a value of the same type%s."],H0="'try' cannot be used at the top level. Handle the Result with 'match' and return an exit code.",HP=[0,[11,"'try' can only be used in a function that returns a Result, but ",[2,0,[11," returns ",[2,0,[12,46,0]]]]],"'try' can only be used in a function that returns a Result, but %s returns %s."],HR=[0,[11,"Return Result<..., ",[2,0,[11,">, the built-in union of both, or handle this error with 'match'.",0]]],"Return Result<..., %s>, the built-in union of both, or handle this error with 'match'."],HY=[0,[11,"Add ",[2,0,[11," to the union ",[2,0,[11,", or handle this error with 'match'.",0]]]]],"Add %s to the union %s, or handle this error with 'match'."],HT="total",HW=o,HX=[0,[11,"Handle this error with 'match', or declare a union that holds both and return Result<..., ",[2,0,[11,">:\nunion ",[2,0,[11,eh,[2,0,[12,fH,0]]]]]]],"Handle this error with 'match', or declare a union that holds both and return Result<..., %s>:\nunion %s {\n%s}"],HS=[0,[11,"This 'try' can pass on ",[2,0,[11,pu,[2,0,[11," can only fail with ",[2,0,[11,o$,[2,0,0]]]]]]]],"This 'try' can pass on %s, but %s can only fail with %s.\n%s"],HZ="This call is async and is never awaited, so it never runs. Write: try await ...",HQ=[0,[11,"Only a Result can be tried, but this is ",[2,0,[12,46,0]]],"Only a Result can be tried, but this is %s."],H1="The compiler cannot tell what this empty list holds. Give it a type: variable names: List<String> = []",H3="An empty list is written [].",H4="An empty map is written [:].",H2=[0,[11,"Only a Set is made with empty(), not ",[2,0,[12,46,0]]],"Only a Set is made with empty(), not %s."],H$=N,Ia=[0,[2,0,[12,46,[2,0,[11," is a function: call it with (...).",0]]]],"%s.%s is a function: call it with (...)."],H5=[0,0],H6=[0,[2,0,[11,dz,[2,0,[11,'" written this way.',0]]]],'%s has no function "%s" written this way.'],H8=c,H9=[0,[2,0,[12,60,[2,0,[12,62,0]]]],h$],H_=[0,[2,0,[11,dz,[2,0,[11,n0,[2,0,[12,46,[2,0,[11,ip,0]]]]]]]],rB],IF=[0,[11,'its parameter "',[2,0,[11,gh,[2,0,[11,gw,[2,0,0]]]]]],'its parameter "%s" is %s, not %s'],ID=c,IE=[0,[11,"this function's parameters are (",[2,0,[11,"): the names must be the same, in the same order",0]]],"this function's parameters are (%s): the names must be the same, in the same order"],IG=[0,[11,"this function returns ",[2,0,0]],"this function returns %s"],IH="this function is async",II="this function is not async",IC=[0,[11,bN,[2,0,[11,pu,[2,0,[12,46,0]]]]],"Expected %s, but %s."],Iv=b(0,0,0),Ix=b(fs,0,0),Iw=[0,[7,0,0,0,[11," is not a valid exit code. It must be between 0 and 255.",0]],"%Ld is not a valid exit code. It must be between 0 and 255."],IL=c_,IM=[0,c_,0],IN=eI,IO=[0,X,[0,f,0]],IP=bW,IQ=X,IR=f,IT="This Result carries Nothing, so Result.Ok takes no value. Write: Result.Ok",IU=[0,[11,"Result.Ok needs ",[2,0,[11," value here. Write: Result.Ok(value = ...)",0]]],"Result.Ok needs %s value here. Write: Result.Ok(value = ...)"],IV="Result.Error needs an error value, for example one bound in a match arm: Result.Error(value = error)",IS=[0,[11,"'Result.",[2,0,[11,"' does not exist. Use Result.Ok or Result.Error.",0]]],"'Result.%s' does not exist. Use Result.Ok or Result.Error."],IK=[0,C,3639,19],IJ=[0,[11,bN,[2,0,[11,": give a function written here, like ",[2,0,[11,cO,0]]]]],"Expected %s: give a function written here, like %s { ... }"],Iz=[0,[11,bN,[2,0,[11,", but this is a Result.",0]]],"Expected %s, but this is a Result."],IA=[0,[11,bN,[2,0,[11,", but this is a Maybe.",0]]],"Expected %s, but this is a Maybe."],Iy=[0,[12,39,[2,0,[12,46,[2,0,[11,"' is not a variant of Result.",0]]]]],"'%s.%s' is not a variant of Result."],IB=[0,[11,bN,[2,0,[11,", but this is an empty list.",0]]],"Expected %s, but this is an empty list."],Ii=o,Ih=[0,[11,"Expected Float, but this is an Integer. Numbers are never converted: write ",[2,0,[11,k2,0]]],"Expected Float, but this is an Integer. Numbers are never converted: write %s.0"],In=dR,Io=dR,Il=o,Im=[0,[11,"Expected Symbol, but this is a String. Texts are never converted: write Symbol(value = ",[2,0,[12,41,0]]],"Expected Symbol, but this is a String. Texts are never converted: write Symbol(value = %s)"],Ip=c,Iq=[0,[11,bN,[2,0,[11,dS,[2,0,[11,", which does not implement it.\nTo promise it, write: union ",[2,0,[11,eq,[2,0,[11," { ... }\nEach of its types must implement ",[2,0,ad6]]]]]]]]]],"Expected %s, but this is %s, which does not implement it.\nTo promise it, write: union %s implements %s { ... }\nEach of its types must implement %s too."],Ir=c,Is=[0,[11,bN,[2,0,[11,dS,[2,0,[11,", which does not implement it.\nTo promise it, write: enumerable ",[2,0,[11,eq,[2,0,[11,cO,0]]]]]]]]],"Expected %s, but this is %s, which does not implement it.\nTo promise it, write: enumerable %s implements %s { ... }"],Ij="The console platform requires the program to return an exit code: a number from 0 to 255, written directly.",Ik=[0,[11,bN,[2,0,[11,dS,[2,0,[11,".\nEvery argument is a literal, so the compiler already checked this value: it cannot fail. Write the type ",[2,0,[12,46,0]]]]]]],"Expected %s, but this is %s.\nEvery argument is a literal, so the compiler already checked this value: it cannot fail. Write the type %s."],Ig=[0,[11,bN,[2,0,[11,dS,[2,0,[11,": it can fail.\nHandle the failure first, with 'try' inside a function or with 'match'.",0]]]]],"Expected %s, but this is %s: it can fail.\nHandle the failure first, with 'try' inside a function or with 'match'."],Ie=c,If=[0,[11,bN,[2,0,[11,dS,[2,0,[11,", which does not implement it.\nTo promise it, write: type ",[2,0,[11,eq,[2,0,[11,cO,0]]]]]]]]],"Expected %s, but this is %s, which does not implement it.\nTo promise it, write: type %s implements %s { ... }"],Ic=o,Ib=[0,[11,"Expected Decimal, but this is ",[2,0,[11,". Numbers are never converted: write Decimal(value = ",[2,0,[12,41,0]]]]],"Expected Decimal, but this is %s. Numbers are never converted: write Decimal(value = %s)"],Iu=[0,[11,bN,[2,0,[11,dS,[2,0,[11,". Only a single value is given as its contract.\nGive this one the type ",[2,0,[11,sJ,0]]]]]]],"Expected %s, but this is %s. Only a single value is given as its contract.\nGive this one the type %s where it is made."],It=[0,[11,bN,[2,0,[11,dS,[2,0,[11,". Only a single value is given as its union.\nGive this one the type ",[2,0,[11,sJ,0]]]]]]],"Expected %s, but this is %s. Only a single value is given as its union.\nGive this one the type %s where it is made."],Id=[0,[11,bN,[2,0,[11,dS,[2,0,[12,46,0]]]]],"Expected %s, but this is %s."],I6=[0,[11,hB,[2,0,[12,46,[2,0,[11,sG,0]]]]],"This match is not exhaustive: %s.%s is missing."],I1=N,IY=[0,[11,fE,[2,0,[11,p$,[2,0,[11,gw,[2,0,[12,46,[2,0,[12,46,0]]]]]]]]],"This is %s, so it is matched with %s, not %s.%s."],I2=" or ",I3=[0,[12,39,[2,0,[12,46,[2,0,[11,"' does not exist. Use ",[2,0,[12,46,0]]]]]]],"'%s.%s' does not exist. Use %s."],IZ=[0,[12,39,[2,0,[12,46,[2,0,[11,"' is matched twice.",0]]]]],"'%s.%s' is matched twice."],I0=[0,[2,0,[12,46,[2,0,[11," carries nothing here, so there is nothing to bind. Write: ",[2,0,[12,46,[2,0,[11,kd,0]]]]]]]],"%s.%s carries nothing here, so there is nothing to bind. Write: %s.%s ->"],I5="The variant 'Error' must be qualified. Write 'Result.Error'.",I4=[0,[11,fE,[2,0,[11,p$,[2,0,[11,gw,[2,0,[12,46,0]]]]]]],"This is %s, so it is matched with %s, not %s."],IW=N,IX=qv,I7=[0,[11,"This value is the error ",[2,0,[11,sR,[2,0,[12,46,[2,0,[11,"' cannot match it. Match its error types instead, like: ",[2,0,[11,kd,0]]]]]]]]],"This value is the error %s, so '%s.%s' cannot match it. Match its error types instead, like: %s ->"],I8=[0,[11,"This value is ",[2,0,[11,sR,[2,0,[12,46,[2,0,[11,"' cannot match it. Match its types instead, like: ",[2,0,[11,kd,0]]]]]]]]],"This value is %s, so '%s.%s' cannot match it. Match its types instead, like: %s ->"],I9=c,I_=[0,[11,"A match on errors names each one, so a new error is never missed: Error cannot stand for the rest.\nStill to match here: ",[2,0,[12,46,0]]],"A match on errors names each one, so a new error is never missed: Error cannot stand for the rest.\nStill to match here: %s."],I$=[0,[2,0,[11," is not an error type, so it cannot match an error.",0]],"%s is not an error type, so it cannot match an error."],Ja=[0,[2,0,[11,qO,[2,0,[12,46,0]]]],n9],Jb=[0,[2,0,[11,qO,[2,0,[12,46,0]]]],n9],Jc=[0,[11,"This arm never runs: ",[2,0,[11," is already matched above.",0]]],"This arm never runs: %s is already matched above."],Jd=c,Je=[0,[2,0,[11," holds ",[2,0,[11,", already matched above, so here it would stand for the rest.\nName each one left instead: ",[2,0,[12,46,0]]]]]],"%s holds %s, already matched above, so here it would stand for the rest.\nName each one left instead: %s."],Jj=[0,[11,hB,[2,0,[11," are missing.",0]]],"This match is not exhaustive: %s are missing."],Jf=c,Jg="errors",Ji="types",Jh=[0,[11,hB,[4,0,0,0,[12,32,[2,0,[11," are missing: ",[2,0,[11,".\nAdd an arm for each one.",0]]]]]]],"This match is not exhaustive: %d %s are missing: %s.\nAdd an arm for each one."],Jk=[0,[11,hB,[2,0,[11,sG,0]]],"This match is not exhaustive: %s is missing."],Jm=pZ,Jn=N,Jo=[0,[12,34,[2,0,[11,gh,[2,0,[11," here, not ",[2,0,[11,". Write: ",[2,0,[12,40,[2,0,ad7]]]]]]]]]],'"%s" is %s here, not %s. Write: %s(%s: %s) ->'],Jq=[0,2,[0,3,0]],Jr=[0,[2,0,[12,9,[4,0,0,0,[12,9,[4,0,0,0,[12,9,[2,0,[12,10,0]]]]]]]],"%s\t%d\t%d\t%s\n"],Js=[0,[11,'Write the type of "',[2,0,[11,"\", like a variable's: ",[2,0,[12,40,[2,0,[11,aM,[2,0,[11,se,0]]]]]]]]],'Write the type of "%s", like a variable\'s: %s(%s: %s) ->'],Jp=[0,[12,34,[2,0,[11,nT,0]]],rq],JC="This call is async and is never awaited, so it never runs. Write: match await ...",Ju=[0,[0,cN,11],[0,[0,eG,11],0]],Jv=a$,Jw=ai,Jx=ci,Jy=bq,Jz=[0,[0,dV,11],0],JA=cb,JB=a6,Jl=[0,[11,"Only a Result, a Maybe, a Boolean, an enumerable, a union or an error can be matched, but this is ",[2,0,[12,46,0]]],"Only a Result, a Maybe, a Boolean, an enumerable, a union or an error can be matched, but this is %s."],Jt="Every arm of this match ends with return, so the match never gives a value.\nReturn the match instead: return match ... { ... -> value }",JD=[0,[2,0,[11," cannot be compared: ",[2,0,[11," stands for any type, and some types cannot be compared.\nConstraints on type parameters, to say what ",[2,0,[11," must allow, come later.",0]]]]]],"%s cannot be compared: %s stands for any type, and some types cannot be compared.\nConstraints on type parameters, to say what %s must allow, come later."],JE=[0,[2,0,[11," cannot be compared, because it can hold ",[2,0,[11,", which cannot be compared.",0]]]],"%s cannot be compared, because it can hold %s, which cannot be compared."],JF=[0,[11,"The compiler cannot tell what ",[2,0,[11," stands for in this call to ",[2,0,[11,". Give the value its type where it goes, like:\nvariable name: Type<...> = ...",0]]]]],"The compiler cannot tell what %s stands for in this call to %s. Give the value its type where it goes, like:\nvariable name: Type<...> = ..."],JG=c,JH=[0,[12,39,[2,0,[12,46,[2,0,[11,"' does not exist. The variants of ",[2,0,[11," are: ",[2,0,[12,46,0]]]]]]]]],"'%s.%s' does not exist. The variants of %s are: %s."],JM=[0,[11,oF,[2,0,[11,qP,[2,0,[11,cw,0]]]]],p_],JI=[0,[11,n$,[2,0,[11,os,0]]],nN],JJ=[0,[12,34,[2,0,[11,p9,0]]],oR],JK=c,JL=[0,[12,34,[2,0,[11,q2,[2,0,[11,nC,[2,0,[12,46,0]]]]]]],rx],JZ=dF,J0=[0,dF,0],J1=[0,[11,"Only a List<String> can be joined, but this is a List<",[2,0,[11,">. Make texts first, with map.",0]]],"Only a List<String> can be joined, but this is a List<%s>. Make texts first, with map."],J2=en,J3=[0,en,0],J4=af,J5=[0,af,0],J6=[0,[11,"find gives the first item for which its function gives Boolean.True, but this function returns ",[2,0,[12,46,0]]],"find gives the first item for which its function gives Boolean.True, but this function returns %s."],J7=af,J8=[0,af,0],J9=[0,[11,"filter keeps the items for which its function gives Boolean.True, but this function returns ",[2,0,[12,46,0]]],"filter keeps the items for which its function gives Boolean.True, but this function returns %s."],J_=f,J$=[0,f,0],Ka=[0,eH,[0,af,0]],Kb=af,Kd=[0,[11,"This function returns the next total, ",[2,0,[11,", so the total it receives is ",[2,0,[11," too: this parameter must be ",[2,0,[11,gw,[2,0,[12,46,0]]]]]]]]],"This function returns the next total, %s, so the total it receives is %s too: this parameter must be %s, not %s."],Kc=eH,JO=[0,"The values unique() compares"],JP=[0,o2],JQ=[0,gG],JR=[6,5,[0,dH]],JS=[0,[11,"Only a List<String> becomes a Path, but this is a List<",[2,0,[11,nX,0]]],"Only a List<String> becomes a Path, but this is a List<%s>."],JU=[0,gf],JT=[0,[11,"Only a List<Entry<K, V>> becomes a Map, but this is a List<",[2,0,[11,">. Make entries first, with map:\nitems.map(with = function (item: ",[2,0,[11,"): Entry<K, V> { return Entry(key = ..., value = ...) })",0]]]]],"Only a List<Entry<K, V>> becomes a Map, but this is a List<%s>. Make entries first, with map:\nitems.map(with = function (item: %s): Entry<K, V> { return Entry(key = ..., value = ...) })"],JW=[0,P],JV=[0,[11,"Only a List<Integer>, a List<Float> or a List<Decimal> can be summed, but this is a List<",[2,0,[11,nX,0]]],"Only a List<Integer>, a List<Float> or a List<Decimal> can be summed, but this is a List<%s>."],JX=af,JY=[0,af,0],JN=[0,[11,'A List has no function "',[2,0,[11,'". It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),\nmap(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),\nsum(), join(separator = <String>), unique(), to_map(), to_set().',0]]],'A List has no function "%s". It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),\nmap(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),\nsum(), join(separator = <String>), unique(), to_map(), to_set().'],Kf=X,Kg=[0,X,0],Kh=[0,X,[0,f,0]],Ki=X,Kj=f,Kk=X,Kl=[0,X,0],Km=X,Kn=[0,X,0],Ke=[0,[11,'A Map has no function "',[2,0,[11,'". It has: length(), is_empty(), equals(value = <Map>), get(key = <key>), has(key = <key>),\nwith(key = <key>, value = <value>), without(key = <key>), keys(), values(), entries().',0]]],'A Map has no function "%s". It has: length(), is_empty(), equals(value = <Map>), get(key = <key>), has(key = <key>),\nwith(key = <key>, value = <value>), without(key = <key>), keys(), values(), entries().'],Kt=f,Ku=[0,f,0],Ko=[0,[11,'A Set has no function "',[2,0,[11,'". It has: length(), is_empty(), equals(value = <Set>), has(value = <value>),\nwith(value = <value>), without(value = <value>), union(value = <Set>), intersection(value = <Set>),\ndifference(value = <Set>), values().',0]]],'A Set has no function "%s". It has: length(), is_empty(), equals(value = <Set>), has(value = <value>),\nwith(value = <value>), without(value = <value>), union(value = <Set>), intersection(value = <Set>),\ndifference(value = <Set>), values().'],Kp=f,Kq=[0,f,0],Kr=f,Ks=[0,f,0],KC=[0,[11,"This list function gives it ",[2,0,[11," here, so this parameter must be ",[2,0,[11,gw,[2,0,[12,46,0]]]]]]],"This list function gives it %s here, so this parameter must be %s, not %s."],KA=jZ,KB=[0,[12,34,[2,0,[11,nT,0]]],rq],Kv="1 value",KG=[0,[4,0,0,0,[11," values",0]],"%d values"],Kx=[0,[12,34,[2,0,[11,qA,0]]],rR],Ky="1 parameter",KF=[0,[4,0,0,0,[11," parameters",0]],"%d parameters"],Kz=[0,[11,"This function takes ",[2,0,[11,", but this list function gives it ",[2,0,[12,46,0]]]]],"This function takes %s, but this list function gives it %s."],KD=on,KE=ic,Kw="Expected a function without a name, like with = function (item: Type): Type { ... }",KL=[0,[11,oF,[2,0,[11,qP,[2,0,[11,cw,0]]]]],p_],KH=[0,[11,n$,[2,0,[11,os,0]]],nN],KI=[0,[12,34,[2,0,[11,p9,0]]],oR],KJ=c,KK=[0,[12,34,[2,0,[11,q2,[2,0,[11,nC,[2,0,[12,46,0]]]]]]],rx],KM=pZ,KN=[0,[12,34,[2,0,[11,'" already exists. Values are immutable and names cannot be reused, so pick another one.',0]]],'"%s" already exists. Values are immutable and names cannot be reused, so pick another one.'],KQ="This Result is never handled. Handle it with 'match'.",KR="This Result is never handled. Use 'try' to pass its error on, or 'match' to handle it.",KP=[0,[11,"This ",[2,0,[11," value is never used. Store it with 'variable', or remove it.",0]]],"This %s value is never used. Store it with 'variable', or remove it."],KO=[0,C,4253,26],KT=[0,[11,"This last step calls ",[2,0,[11," again, so the function is a loop.",0]]],"This last step calls %s again, so the function is a loop."],KV=[0,[2,0,[11," Say so with again: ",[2,0,[11," ...",0]]]],"%s Say so with again: %s ..."],KW=[0,[2,0,[11," Say so: make the arm a block that leaves with again, like:\n... -> { ",[2,0,[11," ... }",0]]]],"%s Say so: make the arm a block that leaves with again, like:\n... -> { %s ... }"],KU=[0,[2,0,[11," Say so: leave the function with ",[2,0,[11," ... instead of yield.",0]]]],"%s Say so: leave the function with %s ... instead of yield."],KS="return again await",KX="return again",KY="'yield' can only end a block arm, to give the arm its value. To leave the function, use return.",KZ=[0,[2,0,[11," must end with a return.",0]],"%s must end with a return."],K0="The console platform requires the program to end with: return <exit code from 0 to 255>.",K1="This arm block must end with 'yield <value>' to give the arm its value, or with 'return' to leave the function.",OQ=oQ,OR=er,OS=or,OT=dv,OU=eo,OV=cz,OW=bH,OX=cB,OY=be,OZ=bZ,O0=ca,O1=dL,O2=dO,O3=a$,O4=eK,O5="ExitCode",O6=br,O8=sC,O9=[0,[11,"Result_",[2,0,[12,95,[2,0,0]]]],"Result_%s_%s"],O_="List_",O$=[0,[11,"Map_",[2,0,[12,95,[2,0,0]]]],"Map_%s_%s"],Pa=[0,[11,"Entry_",[2,0,[12,95,[2,0,0]]]],"Entry_%s_%s"],Pb="Set_",Pc="Maybe_",Pd=er,Pe=[0,[11,"Fn_",[2,0,[11,"_to_",[2,0,0]]]],"Fn_%s_to_%s"],O7=ai,Pi=gi,Pf=pk,Pg="double",Ph="vex_Decimal",Pj="vex_Bytes",Pk=pk,Pm="vex_Test",Po="vex_T_",Pp="vex_U_",Pq="vex_E_",Pr=sC,Ps=ez,Pt=sn,Pu=ez,Pv=sn,Pw=ez,Px="vex_C_",Py=ez,Pl="int",Pn="VexError",PU=[0,C,5748,99],PV=[0,C,5740,99],PW=[0,C,5754,109],PX=[0,C,5761,15],PY=[0,C,5750,97],PZ=[0,C,5752,99],adO=[0,0],adW=[0,5000000],adP="The program ran for too long in the playground, and was stopped.",adQ=r6,adR="stack overflow",adT="call stack",adU="too much recursion",adS=r6,adV="The playground failed to run this program: ",adN="press Format to rewrite it",adM=[0,[11,"The playground checks one file, so it only imports from vex, not from ",[2,0,[12,46,0]]],"The playground checks one file, so it only imports from vex, not from %s."],adL="The playground checks a program, so the file starts with: platform console",adJ="This program is nested too deeply for the compiler.",adK="The compiler failed unexpectedly: ",adI=[0,[11,"This file is not formatted: ",[2,0,[11,o$,[2,0,0]]]],"This file is not formatted: %s.\n%s"],adH="This blank line would be gone.",adE="A blank line would come before this one.",adF="This line would read:\n",adG="This line would be gone.",adD="The formatter could not rewrite this file without changing it. Please report it.",adz=pM,adA=bE,adB=bE,adC=[0,p8,0],adr=au,ads=N,adt="${",adp="eof",adq="w ",adu=o,adv="t ",adw="i ",adx="f ",ady="s ",acL=bD,acJ=db,acI=dW,acH=[0,eu,[0,b3,[0,dI,[0,fk,0]]]],acK=bD,adj=cd,adk=cd,adl=o,adn=[0,[11,"from ",[2,0,[11,ko,[2,0,0]]]],"from %s import %s"],acT=bD,acU=o,acV=aO,acX=ef,acW=o,acY=ba,ac0=cQ,acZ=o,ac1=N,ac3=N,ac2=o,ac4=bf,ac5=o,ac6=dJ,ac8=dJ,ac9=gz,ac7=o,ac_=aO,ac$=gz,adb=ba,ada=o,ade=bE,adc=o,add=bE,adf=bF,adg=au,adh=o,adi=bE,acP=cd,acQ=o,acO='"""',acR=o,acS='"""\n',acN=[0,ba,[0,cQ,[0,au,0]]],acM=[0,ba,[0,cQ,[0,au,0]]],acG=nf,acB=hG,acD=gl,acz=nf,acA=fy,acF=eC,acE="header",acC=ra,acy=N,acv=au,acw=cQ,acx=ba,acu=o,acs=[0,db,[0,dW,[0,bf,[0,N,[0,dJ,[0,j8,0]]]]]],act=[0,db,[0,dW,[0,bf,[0,bD,[0,bF,[0,aO,[0,dJ,[0,gz,0]]]]]]]],ado=N,adm=o,acn=o,aco=o,acq=cd,acp=cd,acr=dW,$N=aM,$D=a,$w=o7,$x=nJ,$y=dR,$z=dR,$A="Boolean.True",$B="Boolean.False",$C=eK,$E=oT,$F=eA,$G=c,$H=so,$I=cQ,$J=c,$K=ef,$L="[:]",$M=cQ,$O=c,$P=ef,$Q=f,$R=X,$S=[0,[11,"Entry(key = ",[2,0,[11,", value = ",[2,0,[12,41,0]]]]],"Entry(key = %s, value = %s)"],$T=[0,[11,kq,[2,0,[11,qu,0]]],qX],$U="].to_set()",$V=c,$W=ef,$X="Maybe.None",$Y=ba,$Z="Maybe.Some(value = ",$v=N,$u="cannot show a value of type ",aaS=[0,2,b(0,0,0)],aaT=[0,0,b(0,0,0)],aaL=b(0,0,0),aaM=b(0,0,0),aaN=b(0,0,0),aaO=b(1,0,0),aaP=b(0,0,0),aaQ=b(0,0,0),aaR=b(1,0,0),aaw=b(0,0,0),aax=b(hL,0,0),aao="\xe2\x9c\x93 ",aap=aM,aaq="\xe2\x9c\x97 ",aan="a test gave no Result",aam=kC,$9=f,$_=X,$5=es,$6=eM,$3=aq,$4=aq,$7=o,$8="map literal",aae=h8,aag=dw,aaf=br,aah=be,aai=bZ,aaj=ca,$$=f,aaa=f,aab=X,aac=X,aad=bW,aar=[0,[4,0,0,0,[11," passed, ",[4,0,0,0,[11," failed",0]]]],"%d passed, %d failed"],aas=b(0,0,0),aat=b(1,0,0),aal=kC,aau=fK,aav=bc,aay="Random.shuffle",aaz="Random.pick",aaA=cj,aaB=cc,aaD=ft,aaC=rL,aaE=cj,aaF=cc,aaG=dC,aaI=b(0,0,0),aaK=b(18,0,0),aaJ=P,aaU=ft,aaV=P,aaH=n_,aaX=b(0,0,0),aaY=hJ,aaW=pW,aaZ=gs,aa1=[11,0],aa0=qk,aa2=gC,aa4="Expected Boolean.True, but got Boolean.False.",aa5=[10,1],aa6=f,aa8="Expected Boolean.False, but got Boolean.True.",aa9=[10,0],aa_=f,aa$=bb,aba=oW,abb=da,abc=gy,abd=[0,[11,bN,[2,0,[11,", but got ",[2,0,[12,46,0]]]]],"Expected %s, but got %s."],aa3=nr,aa7=[11,0],aak=[0,[2,0,[12,46,[2,0,0]]],ou],abe=f,abf=j1,abg=gE,abh=[11,0],abi="again outside a return",abj=gl,abk="no arm matched",abl=[21,0],abm="again on another function",abn="a block without yield",abo="a function without return",abp="receiver",abq=[0,[2,0,[11," has no function ",[2,0,0]]],"%s has no function %s"],abr=oz,abs=oz,aby=dT,abz=ig,abA=k4,abB=dT,abC=[0,2,0],abu=dT,abv=[0,4,0],abx=ig,abD=[10,1],abE=pX,abF=[10,1],abG=r3,abt=[0,[11,nq,[2,0,0]],nu],abw=[11,0],abH=[0,[11,nq,[2,0,0]],nu],abU=af,abO=P,abP=P,abQ=P,abN=gr,abK=X,abM=gf,abL=f,abJ=gG,ab2=[10,1],ab3=af,ab0=[10,1],ab1=af,abX=dN,abV=dF,abW=dN,abY=en,abZ=b(0,0,0),ab4=f,ab5=af,ab6=eH,ab7=eH,abS=[11,[1,0.]],abT=[11,[2,b(0,0,0),0]],abR=[11,[0,b(0,0,0)]],abI="List has no ",acc=f,acd=X,ace=bW,ab9=X,ab_=X,ab$=f,aca=X,acb=X,ab8="Map has no ",aci=f,acf=f,acg="set",acj=f,ack=f,ach="Set has no ",$1=bb,$2=bb,$0="not an error",$t=ew,$s="a value without a declared type",$r="an expression without a type",$q="no field ",$p="no record for the field ",$o="no value named ",acl="the program gave no exit code",$n=b(0,0,0),$l=b(1,0,0),$m=b(0,0,0),$k="/dev/urandom",$j=[1,dM],$i=[1,gD],$h=[1,im],$f="not empty",$g=im,$c=[0,0],$d=[1,ch],$e=[0,0],_$=hC,$a=dM,$b=cP,_8=aP,_9=aP,__=[1,dM],_7=dM,_6=gD,_4=[1,bG],_5=b1,_2=[1,bG],_3=b1,_V=[1,bG],_1=[1,b1],_W=bG,_X=eL,_Y="cross-device",_0=cP,_Z=b1,_U=[0,0],_R=[1,bG],_T=[1,b1],_S=b1,_O=[0,3,[0,5,0]],_M=bG,_N=eL,_Q=[1,cP],_P=cP,_K=[1,bG],_L=b1,_A="no such file",_B="not a directory",_C="permission denied",_E="not permitted",_F="read-only",_D=cx,_G="no space",_I="quota",_H=dx,_J=ch,_y=[0,[2,0,[11," is imported but never used. Remove this import.",0]],"%s is imported but never used. Remove this import."],_t=pF,_u=[0,[2,0,[11," is a built-in, and a file imports every built-in it names.\nImport it: from vex import ",[2,0,0]]],"%s is a built-in, and a file imports every built-in it names.\nImport it: from vex import %s"],_v=[0,[2,0,[11,kc,[2,0,[11,", the program, which no file can import. Move it to its own file, ",[2,0,[11,qB,0]]]]]],"%s is declared in %s, the program, which no file can import. Move it to its own file, %s.vex."],_x=o,_w=[0,[2,0,[11,kc,[2,0,[11,pB,[2,0,[11,ko,[2,0,0]]]]]]],r5],_s=".vex",_o=c,_p=[0,[11,"vex has no '",[2,0,[11,"'. Available: ",[2,0,[12,46,0]]]]],"vex has no '%s'. Available: %s."],_q=[0,[11,"from app import ",[2,0,[11," gives the built-in ",[2,0,[11," with the functions of ",[2,0,[11,".vex, so it replaces from vex import ",[2,0,[11,".\nKeep only: from app import ",[2,0,0]]]]]]]]]],"from app import %s gives the built-in %s with the functions of %s.vex, so it replaces from vex import %s.\nKeep only: from app import %s"],_r=[0,[12,39,[2,0,[11,"' is imported twice.",0]]],"'%s' is imported twice."],P8=[0,[2,0,[11," f_",[2,0,[11,d,0]]]],"%s f_%s; "],Ql=c,P_=np,P$=np,Qa=[0,[11,"typedef struct { int type; void *value; } vex_U_",[2,0,[11,ac,0]]],"typedef struct { int type; void *value; } vex_U_%s;\n"],Qb=nZ,Qc=nZ,Qd=[0,[11,"typedef struct { int tag; } ",[2,0,[11,ac,0]]],"typedef struct { int tag; } %s;\n"],Qe=[0,[11,"typedef struct { int ok; ",[2,0,[11," value; ",[2,0,[11," error; } ",[2,0,[11,ac,0]]]]]]],"typedef struct { int ok; %s value; %s error; } %s;\n"],Qf=[0,[11,"typedef struct { int64_t length; void *items; } ",[2,0,[11,ac,0]]],"typedef struct { int64_t length; void *items; } %s;\n"],Qg=[0,[11,jJ,[2,0,[11," f_key; ",[2,0,[11," f_value; } ",[2,0,[11,ac,0]]]]]]],"typedef struct { %s f_key; %s f_value; } %s;\n"],Qh=[0,[11,"typedef struct { void *value; } ",[2,0,[11,ac,0]]],"typedef struct { void *value; } %s;\n"],Qi=k7,Qj=k7,Qk=[0,[11,"typedef struct { int type; void *value; } vex_C_",[2,0,[11,ac,0]]],"typedef struct { int type; void *value; } vex_C_%s;\n"],Qm=o,Qn=[0,[11,jJ,[2,0,[11," (*fn)(void *",[2,0,[11,"); void *env; } ",[2,0,[11,ac,0]]]]]]],"typedef struct { %s (*fn)(void *%s); void *env; } %s;\n"],P3=jQ,P4=jQ,P5="char vex_empty; ",P9=o,P6=oL,P7=[0,[11,jJ,[2,0,[11,kN,[2,0,[11,ac,0]]]]],"typedef struct { %s} %s;\n"],QI=[0,[11,"(vex_decimal_compare(",[2,0,[11,c,[2,0,[11,q1,0]]]]],"(vex_decimal_compare(%s, %s) == 0)"],QK=[0,[11,"vex_Bytes_equals(",[2,0,[11,c,[2,0,[12,41,0]]]]],"vex_Bytes_equals(%s, %s)"],QL=jI,QM=[0,[2,0,[12,40,[2,0,[11,c,[2,0,[12,41,0]]]]]],"%s(%s, %s)"],QH=[0,[12,40,[2,0,[11," == ",[2,0,[12,41,0]]]]],"(%s == %s)"],QJ=[0,[11,"(strcmp(",[2,0,[11,c,[2,0,[11,q1,0]]]]],"(strcmp(%s, %s) == 0)"],QN=[0,[11,"((!",[2,0,[11,") == (!",[2,0,[11,"))",0]]]]],"((!%s) == (!%s))"],QO=[0,[11,ok,[2,0,[12,41,0]]],no],QP=[0,[11,sF,[2,0,[12,41,0]]],q3],QQ=[0,[11,rX,[2,0,[12,41,0]]],n3],QR=[0,[11,"vex_symbol_text(",[2,0,[12,41,0]]],"vex_symbol_text(%s)"],QS=[0,[11,"vex_bytes_text(",[2,0,[12,41,0]]],"vex_bytes_text(%s)"],QV=[0,[11,"vex_quoted(",[2,0,[12,41,0]]],"vex_quoted(%s)"],QW=[0,[11,"vex_boolean_text(",[2,0,[12,41,0]]],"vex_boolean_text(%s)"],QX='VEX_TEXT("Nothing")',QT=rW,QU=[0,[2,0,[12,40,[2,0,[12,41,0]]]],gB],RV=[0,[11,cT,[2,0,[11,qF,0]]],rs],RW=[0,[11,cT,[2,0,[11,hD,0]]],hQ],RX=[0,[11,hT,[4,0,0,0,[11,hS,[2,0,[11,ac,0]]]]],kX],RQ="b.f_",RR=sv,Rn=N,Ro=[0,[11,hT,[4,0,0,0,[11,hS,[2,0,[11,ac,0]]]]],kX],Rj=[0,[11,cT,[2,0,[11,hD,0]]],hQ],Rk=[0,[11,hT,[4,0,0,0,[11,hS,[2,0,[11,ac,0]]]]],kX],Re=o,Rg=c,Rf=[0,[2,0,[2,0,[11,a,0]]],"%s%s = "],Q$=sv,Q9=[0,[11,"  const char *r = vex_concat(2, s, ",[2,0,[11,");\n  vex_release_text(s);\n  return r;\n",0]]],"  const char *r = vex_concat(2, s, %s);\n  vex_release_text(s);\n  return r;\n"],Q8=[0,[11,"{ const char *x = ",[2,0,[11,"; const char *next = vex_concat(3, s, i ? ",[2,0,[11,' : "", x); vex_release_text(x); vex_release_text(s); s = next; }',0]]]]],'{ const char *x = %s; const char *next = vex_concat(3, s, i ? %s : "", x); vex_release_text(x); vex_release_text(s); s = next; }'],Q5=[0,[11,gi,[2,0,[11,a,[2,0,[11,d,0]]]]],sE],Q2=[0,[11,ky,[2,0,[11,bd,0]]],kh],Q1=[0,[12,112,[4,0,0,0,0]],"p%d"],Q3=o,Q4=c,Q6=o,Q7=[0,[11,G,[2,0,[11,"const char *joined = vex_concat(",[4,0,0,0,[11,c,[2,0,[11,bd,[2,0,[11,"joined; })",0]]]]]]]]],"({ %sconst char *joined = vex_concat(%d, %s); %sjoined; })"],QY=[0,[11,ez,[2,0,[12,95,[2,0,0]]]],kS],QZ=[0,[11,"static int ",[2,0,[12,40,[2,0,[11," a, ",[2,0,[11," b)",0]]]]]]],"static int %s(%s a, %s b)"],Se=[0,[11,"static const char *",[2,0,[12,40,[2,0,[11,kg,0]]]]],"static const char *%s(%s a)"],Q0=[0,[2,0,[11,ac,0]],fr],Ra=oT,Rb=[0,[11,sw,[2,0,[11,ac,0]]],ol],Rd=[0,'VEX_TEXT(" }")',0],Rh=so,Ri=[0,[11,sw,[2,0,[11,ac,0]]],ol],Rl=o,Rm=[0,[11,"  switch (a.type) {\n",[2,0,[11,sm,0]]],'  switch (a.type) {\n%s  }\n  return VEX_TEXT("");\n'],Rp=o,Rq=[0,[11,"  switch (a.tag) {\n",[2,0,[11,sm,0]]],'  switch (a.tag) {\n%s  }\n  return VEX_TEXT("");\n'],Rr=nM,Rs=[0,[11,az,[2,0,[11,kQ,0]]],kD],Rt=k8,Ru=[0,[11,'  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    ',[2,0,[12,10,[2,0,0]]]],'  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s'],Rv=nM,Rw=[0,[11,az,[2,0,[11,nm,0]]],n7],Rx='VEX_TEXT(": ")',Ry=[0,[11,az,[2,0,[11,pS,0]]],qD],Rz=k8,RA=[0,[11,'  if (a.length == 0) return VEX_TEXT("[:]");\n  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    ',[2,0,[12,10,[2,0,0]]]],'  if (a.length == 0) return VEX_TEXT("[:]");\n  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s'],RB=[0,sh,0],RC=n2,RD='VEX_TEXT(", value = ")',RE=pt,RF='VEX_TEXT("Entry(key = ")',RG=[0,[11,of,[2,0,[11,ac,0]]],"  return %s;\n"],RH='"].to_set()"',RI=[0,[11,az,[2,0,[11,pS,0]]],qD],RJ=k8,RK=[0,[11,kq,[2,0,[11,qu,0]]],qX],RL=[0,[11,"  if (a.length == 0) return ",[2,0,[11,';\n  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    ',[2,0,[12,10,[2,0,0]]]]]],'  if (a.length == 0) return %s;\n  const char *s = VEX_TEXT("[");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s'],RM=[0,sh,0],RN=[0,[11,cT,[2,0,[11,hD,0]]],hQ],RO='VEX_TEXT("Maybe.Some(value = ")',RP=[0,[11,'  if (!a.value) return VEX_TEXT("Maybe.None");\n  return ',[2,0,[11,ac,0]]],'  if (!a.value) return VEX_TEXT("Maybe.None");\n  return %s;\n'],RS=pO,RT=pq,RU=[0,[11,"  (void)a; (void)b;\n  return ",[2,0,[11,ac,0]]],"  (void)a; (void)b;\n  return %s;\n"],RY=o,RZ=[0,[11,"  if (a.type != b.type) return 0;\n  switch (a.type) {\n",[2,0,[11,"  }\n  return 0;\n",0]]],"  if (a.type != b.type) return 0;\n  switch (a.type) {\n%s  }\n  return 0;\n"],R0="  return a.tag == b.tag;\n",R1=[0,[11,az,[2,0,[11," *)b.items)[i]",0]]],"((%s *)b.items)[i]"],R2=[0,[11,az,[2,0,[11,kQ,0]]],kD],R3=[0,[11,"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++)\n    if (!",[2,0,[11,") return 0;\n  return 1;\n",0]]],"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++)\n    if (!%s) return 0;\n  return 1;\n"],R4=[0,[11,az,[2,0,[11," *)b.values)[j]",0]]],"((%s *)b.values)[j]"],R5=[0,[11,az,[2,0,[11,nm,0]]],n7],R6=[0,[11,"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++) {\n    int64_t j = vex_map_find(b, (",[2,0,[11,rC,[2,0,[11,eF,[2,0,[11,c,[2,0,[11,");\n    if (j < 0 || !",[2,0,ad8]]]]]]]]]],"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++) {\n    int64_t j = vex_map_find(b, (%s *)a.keys + i, sizeof(%s), %s, %s);\n    if (j < 0 || !%s) return 0;\n  }\n  return 1;\n"],R7="b.f_value",R8=n2,R9="b.f_key",R_=pt,R$=[0,[11,of,[2,0,[11,pq,[2,0,[11,ac,0]]]]],"  return %s && %s;\n"],Sa=[0,[11,"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++)\n    if (vex_map_find(b, (",[2,0,[11,rC,[2,0,[11,eF,[2,0,[11,c,[2,0,[11,") < 0) return 0;\n  return 1;\n",0]]]]]]]]],"  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++)\n    if (vex_map_find(b, (%s *)a.keys + i, sizeof(%s), %s, %s) < 0) return 0;\n  return 1;\n"],Sb=[0,[11,cT,[2,0,[11,qF,0]]],rs],Sc=[0,[11,cT,[2,0,[11,hD,0]]],hQ],Sd=[0,[11,"  if (!a.value || !b.value) return !a.value && !b.value;\n  return ",[2,0,[11,ac,0]]],"  if (!a.value || !b.value) return !a.value && !b.value;\n  return %s;\n"],Q_=[0,C,6154,15],Rc=[0,[12,10,[2,0,[11,eh,[2,0,[11,cR,0]]]]],h3],Si=[0,[11,"({ __auto_type ",[2,0,[11,a,[2,0,[11,d,[2,0,[11,".env = vex_share_env(",[2,0,[11,".env); ",[2,0,ad9]]]]]]]]]],"({ __auto_type %s = %s; %s.env = vex_share_env(%s.env); %s; })"],Sf=gH,Sg=[0,[2,0,[12,40,[2,0,[12,41,0]]]],gB],Sh=[0,[11,"vex_share(",[2,0,[12,41,0]]],"vex_share(%s)"],Sn=[0,[11,"vex_release_env((",[2,0,[11,").env); ",0]]],"vex_release_env((%s).env); "],Sj=o3,Sk=[0,[2,0,[12,40,[2,0,[11,bd,0]]]],"%s(%s); "],Sl=o,Sm=[0,[11,ky,[2,0,[11,bd,0]]],kh],Sv=cd,Sw=rk,Sx=hK,SB=rk,SC=[0,[11,"  a.",[2,0,[11,a,[2,0,[11,ac,0]]]]],"  a.%s = %s;\n"],SG="p->f_",SH=o,SI=[0,[11,"    case VEX_KIND_",[2,0,[11,": { vex_P_",[2,0,[11," *p = a.payload; ",[2,0,[11,"break; }\n",0]]]]]]],"    case VEX_KIND_%s: { vex_P_%s *p = a.payload; %sbreak; }\n"],SM=[0,[11,qZ,[2,0,[11,r7,0]]],pR],SN=[0,[11,"    case ",[4,0,0,0,[11,aM,[2,0,[11,"break;\n",0]]]]],"    case %d: %sbreak;\n"],SY=[0,[11,az,[2,0,[11," *)a.",[2,0,[11,")[i]",0]]]]],"((%s *)a.%s)[i]"],SZ=o,Ss="f_",St="f_value",Su="f_key",Sr=[0,C,6225,17],So=[0,[11,ez,[2,0,[12,95,[2,0,0]]]],kS],Sp=[0,[11,h4,[2,0,[12,32,[2,0,[12,40,[2,0,[11,kg,0]]]]]]],"static %s %s(%s a)"],Tg=[0,[11,rK,[2,0,[12,40,[2,0,[11,kg,0]]]]],"static void %s(%s a)"],Sq=[0,[2,0,[11,ac,0]],fr],S8="  vex_retain(a.items);\n  return a;\n",S9="  a.name = vex_share(a.name);\n  a.env = vex_share_env(a.env);\n  return a;\n",Ta=qq,Tb=nj,Tc=[0,[11,"  if (a.ok) a.value = ",[2,0,[11,";\n  else a.error = ",[2,0,[11,";\n  return a;\n",0]]]]],"  if (a.ok) a.value = %s;\n  else a.error = %s;\n  return a;\n"],Td="  if (a.items) vex_retain(a.items);\n  return a;\n",Tf=qy,Te="  if (a.keys) vex_retain(a.keys);\n  return a;\n",S$=qy,S_="  if (a.payload) vex_retain(a.payload);\n  return a;\n",SE="  if (vex_drop(a.items)) vex_free(a.items);\n",SF="  vex_release_text(a.name);\n  vex_release_env(a.env);\n",SQ=qq,SR=nj,SS=[0,[11,"  if (a.ok) { ",[2,0,[11,"}\n  else { ",[2,0,[11,cR,0]]]]],"  if (a.ok) { %s}\n  else { %s}\n"],ST=[0,[11,az,[2,0,[11,kQ,0]]],kD],SU=[0,[11,pr,[2,0,[11,cR,0]]],rr],SW=o,SV=[0,[11,"  if (a.items && vex_drop(a.items)) {\n",[2,0,[11,"    vex_free(a.items);\n  }\n",0]]],"  if (a.items && vex_drop(a.items)) {\n%s    vex_free(a.items);\n  }\n"],S6=[0,[11,qZ,[2,0,[11,r7,0]]],pR],S7=[0,[11,"  if (a.value && vex_drop(a.value)) {\n    ",[2,0,[11,"\n    vex_free(a.value);\n  }\n",0]]],"  if (a.value && vex_drop(a.value)) {\n    %s\n    vex_free(a.value);\n  }\n"],SX=[0,C,6242,94],S0=dD,S5=o,S1=gg,S2=o,S4=[0,[11,pr,[2,0,[11,cR,0]]],rr],S3=[0,[11,"  if (a.keys && vex_drop(a.keys)) {\n",[2,0,[11,"    vex_free(a.keys);\n    vex_free(a.values);\n    vex_free(a.slots);\n  }\n",0]]],"  if (a.keys && vex_drop(a.keys)) {\n%s    vex_free(a.keys);\n    vex_free(a.values);\n    vex_free(a.slots);\n  }\n"],SL=[0,C,6265,21],SO=o,SP=[0,[11,"  if (a.value && vex_drop(a.value)) {\n    switch (a.type) {\n",[2,0,[11,"    }\n    vex_free(a.value);\n  }\n",0]]],"  if (a.value && vex_drop(a.value)) {\n    switch (a.type) {\n%s    }\n    vex_free(a.value);\n  }\n"],SJ=o,SK=[0,[11,"  if (a.payload && vex_drop(a.payload)) {\n    switch (a.kind) {\n",[2,0,[11,"    }\n    vex_free(a.payload);\n  }\n",0]]],"  if (a.payload && vex_drop(a.payload)) {\n    switch (a.kind) {\n%s    }\n    vex_free(a.payload);\n  }\n"],SA="  return a;\n",SD=o,Sy=o,Sz=[0,[12,10,[2,0,[11,eh,[2,0,[11,cR,0]]]]],h3],V8=[0,[2,0,[12,91,[4,0,0,0,[11,el,[2,0,[11,d,0]]]]]],"%s[%d] = %s; "],VX=bq,VY=f,V2=gE,VZ=[0,[2,0,[12,46,[2,0,0]]],ou],V0=[0,[2,0,[11,b0,[2,0,[11,a,[2,0,[11,dy,[2,0,[11,d,0]]]]]]]],gm],V1=[0,[2,0,[11,b0,[2,0,[11,a,[2,0,[11,dy,[2,0,[11,d,0]]]]]]]],gm],V3=o,VO=a6,VP=[0,[11,cT,[2,0,[11,bC,[2,0,[11,ek,0]]]]],j2],VQ=[0,[2,0,[11,b0,[2,0,[11,a,[2,0,[11,dy,[2,0,[11,d,0]]]]]]]],gm],VR=[0,[2,0,[11,b0,[2,0,[11," = *(",[2,0,[11,bC,[2,0,[11,".value; (void)v_",[2,0,[11,d,0]]]]]]]]]],"%s v_%s = *(%s *)%s.value; (void)v_%s; "],VS=o,VK=[0,C,6707,81],VF=[0,[11,ge,[2,0,[11,eA,0]]],"{ %s }"],VG=hH,VH=o,VJ=hH,VI=[0,[2,0,[11,gv,[2,0,[11,".tag == ",[4,0,0,0,[11,ce,[2,0,0]]]]]]],"%sif (%s.tag == %d) %s"],VA=a$,UJ=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],UW=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],Uu=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],Uf=bY,T8=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],TO=[0,[11,gi,[2,0,[11,a,[2,0,[11,d,0]]]]],sE],TL=aq,TE=bY,TF=[0,[11,ok,[2,0,[12,41,0]]],no],TG=[0,[11,sF,[2,0,[12,41,0]]],q3],TH=[0,[11,rX,[2,0,[12,41,0]]],n3],TK=[0,[11,"vex_Boolean_to_string(",[2,0,[12,41,0]]],"vex_Boolean_to_string(%s)"],TM=[0,[11,kL,[2,0,[12,32,[2,0,[11,a,[2,0,[11,"; vex_c_",[2,0,[11,"_to_string((vex_C_",[2,0,ad_]]]]]]]]]],"({ vex_U_%s %s = %s; vex_c_%s_to_string((vex_C_%s){ %s.type, %s.value }); })"],TN=[0,[11,pc,[2,0,[11,"_to_string(",[2,0,[12,41,0]]]]],"vex_c_%s_to_string(%s)"],TI=[0,[11,ii,[2,0,[12,95,[2,0,0]]]],kw],TJ=[0,[2,0,[12,40,[2,0,[12,41,0]]]],gB],Ty=po,Tz=[0,[11,ru,[7,0,0,0,[12,41,0]]],rg],TA=po,TC=[0,[11,ru,[7,0,0,0,[12,41,0]]],rg],TB=[0,[11,"((vex_Decimal){ ",[2,0,[11,c,[4,0,0,0,[11,h2,0]]]]],"((vex_Decimal){ %s, %d })"],TD=[0,[11,"vex_bytes_of(",[4,0,0,0,[11,c,[2,0,[12,41,0]]]]],"vex_bytes_of(%d, %s)"],TW='VEX_TEXT("")',TP=[0,[11,ky,[2,0,[11,bd,0]]],kh],TQ=o,TR=c,TS=o,TT=[0,[11,G,[2,0,[11,gi,[2,0,[11," = vex_concat(",[4,0,0,0,[11,c,[2,0,[11,bd,[2,0,ad$]]]]]]]]]],"({ %sconst char *%s = vex_concat(%d, %s); %s%s; })"],TU=c,TV=[0,[11,"vex_concat(",[4,0,0,0,[11,c,[2,0,[12,41,0]]]]],"vex_concat(%d, %s)"],TX=bY,TY=bY,T6=[0,[11,G,[2,0,[12,32,[2,0,[11,a,[2,0,[11,"; vex_Map ",[2,0,[11,sL,[2,0,aea]]]]]]]]]],"({ %s %s = %s; vex_Map %s = ({ %s; }); %s%s%s; })"],T5=[0,C,6471,68],Ub=dw,Uc=[0,1],Ud=h8,Ue=[0,[11,"({ const char *",[2,0,[11,a,[2,0,[11,d,[2,0,[11,"(vex_Test){ ",[2,0,[11,c,[2,0,aeb]]]]]]]]]],"({ const char *%s = %s; %s(vex_Test){ %s, %s }; })"],T9=f,T_=X,T$=o,Ua=[0,[11,G,[2,0,[12,40,[2,0,[11,ay,[2,0,[11,c,[2,0,[11,bX,0]]]]]]]]],"({ %s(%s){ %s, %s }; })"],T7=[0,C,6458,64],TZ=kY,T0=[0,[12,40,[2,0,[11,").value",0]]],"(%s).value"],T1=[0,[11,bY,[2,0,[11,nE,0]]],"v_%s.env"],T2=o,T3=[0,[11,bY,[2,0,[11,ni,0]]],"v_%s.fn"],T4=[0,1],Ug=[0,[11,G,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aec]]]]]]]]]],"({ %s %s = %s; %s %s = %s; %s%s; })"],Uh=[0,[11,jL,[2,0,[12,95,[2,0,0]]]],sy],Uj=[8,13],Uk=[0,[11,"({ vex_List_Test ",[2,0,[11,a,[2,0,[11,iu,[2,0,[11," = vex_test_run(",[2,0,[11,df,[2,0,aed]]]]]]]]]],"({ vex_List_Test %s = %s; __auto_type %s = vex_test_run(%s.length, %s.items); %s%s; })"],Ul=[8,0],Um=[0,[11,qM,[2,0,[11,a,[2,0,[11,iu,[2,0,[11," = vex_Symbol_from_codes(",[2,0,[11,bd,[2,0,aee]]]]]]]]]],"({ vex_List_Integer %s = %s; __auto_type %s = vex_Symbol_from_codes(%s); %s%s; })"],Un=[0,C,6520,54],Uo=".items",Up=k6,Uq=[0,[11,G,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[11,bz,[2,0,aej]]]]]]]]]],"({ %s %s = %s; %s *%s = %s; for (int64_t %s = %s.length - 1; %s > 0; %s--) { int64_t %s = (int64_t)vex_random_below((uint64_t)%s + 1); %s %s = %s[%s]; %s[%s] = %s[%s]; %s[%s] = %s; } %s %s = { %s.length, %s }; %s%s; })"],Ur=[0,C,6511,54],Us=[0,[11,az,[2,0,[11,bC,[2,0,[11,".items)[vex_random_below((uint64_t)",[2,0,[11,".length)]",0]]]]]]],"((%s *)%s.items)[vex_random_below((uint64_t)%s.length)]"],Ut=[0,[11,G,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aek]]]]]]]]]],"({ %s %s = %s; %s %s = { 0 }; if (%s.length) %s.value = %s; %s%s; })"],UA=[0,[11,"vex_random_bytes(",[2,0,[12,41,0]]],"vex_random_bytes(%s)"],UB="((int)(vex_random_u64() & 1))",Uv=[0,cj,[0,cc,[0,dC,0]]],Uz=[0,cj,[0,cc,0]],Uw=c,Ux=o,Uy=[0,[11,G,[2,0,[11,"vex_random_",[2,0,[12,40,[2,0,[11,nP,0]]]]]]],"({ %svex_random_%s(%s); })"],UC=[8,9],UD=[0,[11,"({ vex_List_String ",[2,0,[11,a,[2,0,[11,iu,[2,0,[11," = vex_path_from_parts(",[2,0,[11,j7,[2,0,ael]]]]]]]]]],"({ vex_List_String %s = %s; __auto_type %s = vex_path_from_parts(%s.length, (const char **)%s.items); %s%s; })"],UE="vex_output_log",UF=[0,1],UG=[8,0],UH=[0,[11,qM,[2,0,[11,a,[2,0,[11,iu,[2,0,[11," = vex_Bytes_from_integers(",[2,0,[11,bd,[2,0,aem]]]]]]]]]],"({ vex_List_Integer %s = %s; __auto_type %s = vex_Bytes_from_integers(%s); %s%s; })"],UX=da,UY=gy,UZ=o,U0=[0,[11,G,[2,0,[11,"Result_Nothing_Error ",[2,0,[11,ei,[2,0,[11,ce,[2,0,[11," = vex_assertion(1, 0); else { const char *",[2,0,aep]]]]]]]]]],'({ %sResult_Nothing_Error %s; if (%s) %s = vex_assertion(1, 0); else { const char *%s = %s, *%s = %s; const char *%s = vex_concat(5, "Expected ", %s, ", but got ", %s, "."); vex_release_text(%s); vex_release_text(%s); %s = vex_assertion(0, %s); } %s%s%s; })'],UU=[0,bb,0],UV=[0,da,[0,gy,0]],UI=[0,f,0],UT="vex_assert_equal_",UK="vex_assert_",UL=o,US=o,UM=c,UN=o,UO=[0,[11,G,[2,0,[2,0,[12,40,[2,0,[11,nP,0]]]]]],"({ %s%s(%s); })"],UP=c,UQ=o,UR=[0,[11,G,[2,0,[11,gp,[2,0,[11,a,[2,0,[12,40,[2,0,[11,bd,[2,0,aeq]]]]]]]]]],"({ %s__auto_type %s = %s(%s); %s%s; })"],Ui=[0,C,6577,18],Vm=[0,[11,G,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aer]]]]]]]]]],"({ %s %s = %s; %s %s = %s; int %s = %s; %s%s%s; })"],Vg=[0,C,6591,52],Vh=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,[11,a,aes]]]]]]]]]],pJ],Vi=[0,[11,cT,[2,0,[11,bC,[2,0,[11,ek,0]]]]],j2],Vk=[0,[11,G,[2,0,[2,0,[12,32,[2,0,[11,ei,[2,0,[11,j3,[2,0,[11,a,aet]]]]]]]]]],"({ %s%s %s; if (%s.value) { %s = %s; %s} else %s = %s; %s%s; })"],Vl=[0,[11,G,[2,0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,".value ? ",[2,0,[11," : ",aeu]]]]]]]]]],"({ %s%s %s = %s.value ? %s : %s; %s%s; })"],Vj=[0,[11,G,[2,0,[2,0,[12,32,[2,0,[11,ei,[2,0,[11,j3,[2,0,[11,ir,aew]]]]]]]]]],"({ %s%s %s; if (%s.value) { %s = (%s){ .ok = 1, .value = %s }; %s} else %s = (%s){ .ok = 0, .error = %s }; %s%s; })"],U1=[0,C,6619,17],U2=[0,C,6621,74],U3=nE,U4=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,[11,a,aex]]]]]]]]]],pJ],U5=ni,U6=[0,1],Vf=[0,[11,nx,[2,0,[11,a,[2,0,[11,nK,[2,0,[11," = vex_error_message(",[2,0,[11,bd,[2,0,aey]]]]]]]]]],"({ VexError %s = %s; const char *%s = vex_error_message(%s); %s%s; })"],U7=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],U8=[0,[11,ii,[2,0,[12,95,[2,0,0]]]],kw],U9=[0,C,6639,60],U_=[0,[11,pc,[2,0,[12,95,[2,0,0]]]],"vex_c_%s_%s"],Vc=o,Vd=bY,Ve=o,Vb=o,U$=[0,[11,ez,[2,0,[12,95,[2,0,0]]]],kS],Va=[0,1],Vt=[0,C,6657,57],Vu=[0,[11,G,[2,0,[11,bz,[2,0,[11,rD,[2,0,[11,r9,[2,0,[11,a,[2,0,aez]]]]]]]]]],"({ %s *%s = vex_alloc(sizeof(%s)); *%s = %s; (%s){ %s }; })"],Vv=pO,Vw=aX,Vs=[0,[11,az,[2,0,[11,ay,[4,0,0,0,[11,h2,0]]]]],"((%s){ %d })"],Vr=[0,[11,az,[2,0,[11,"){ 0 })",0]]],"((%s){ 0 })"],Vq=aX,Vp=[0,[11,az,[2,0,[11,qQ,[2,0,[11,h2,0]]]]],"((%s){ .ok = 1, .value = %s })"],Vn=[0,[11,az,[2,0,[11,j9,[2,0,[11,h2,0]]]]],"((%s){ .ok = 0, .error = %s })"],Vo=[0,C,6667,19],Vx=[0,C,6678,17],Vy=ek,Vz=[0,[11,G,[2,0,[12,32,[2,0,[11,a,[2,0,[11,pE,[2,0,[11,rQ,[2,0,aeA]]]]]]]]]],"({ %s %s = %s; if (!%s.ok) { %sreturn (%s){ .ok = 0, .error = %s.error }; } %s; })"],VB=eG,VC=cN,VD=[0,[11,"({ int ",[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,[11,ei,[2,0,aeB]]]]]]]]]],"({ int %s = %s; %s %s; if (%s) { %s } else { %s } %s; })"],VE=[0,C,6701,53],VL=o,VM=[0,[11,G,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aeC]]]]]]]]]],qd],VN=[0,C,6717,54],VT=dV,VU=cb,VV=[0,[11,G,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aeD]]]]]]]]]],"({ %s %s = %s; %s %s; if (%s.value) { %s } else { %s } %s; })"],V4=ai,V5=ci,V6=[0,[11,G,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,aeE]]]]]]]]]],"({ %s %s = %s; %s %s; if (%s.ok) { %s } else { %s } %s; })"],VW=[0,C,6735,77],V7=[0,C,6669,59],V9=o,V_=[0,[11,G,[2,0,[11,bz,[2,0,[11,eB,[4,0,0,0,[11,ph,[2,0,[11,jG,[2,0,aeF]]]]]]]]]],"({ %s *%s = vex_alloc(%d * sizeof(%s)); %s(%s){ %d, %s }; })"],V$=[0,1],Wa=[0,[11,G,[2,0,[12,40,[2,0,[11,ay,[2,0,[11,bX,0]]]]]]],rz],Wb=[0,C,6675,18],Wc=[0,C,6423,61],Wd=[0,[11,kL,[2,0,[12,32,[2,0,[11,a,[2,0,[11,ot,[2,0,[11,ay,[2,0,aeG]]]]]]]]]],"({ vex_U_%s %s = %s; (vex_C_%s){ %s.type, %s.value }; })"],We=[0,C,6428,78],Wf=[0,[11,G,[2,0,[11,bz,[2,0,[11,hy,[2,0,[11,ih,[2,0,[11,a,[2,0,aeH]]]]]]]]]],"({ %s *%s = vex_alloc(sizeof *%s); *%s = %s; (vex_C_%s){ %d, %s }; })"],Wh=[0,[11,kL,[2,0,[12,32,[2,0,[11,a,[2,0,[11,qe,[2,0,[11,ay,[2,0,aeI]]]]]]]]]],"({ vex_U_%s %s = %s; (vex_U_%s){ %s.type, %s.value }; })"],Wg=[0,[11,G,[2,0,[11,bz,[2,0,[11,hy,[2,0,[11,ih,[2,0,[11,a,[2,0,aeJ]]]]]]]]]],"({ %s *%s = vex_alloc(sizeof *%s); *%s = %s; (vex_U_%s){ %d, %s }; })"],Wi=[0,C,6467,55],Wj=[0,[11,"vex_map_build(0, NULL, NULL, sizeof(",[2,0,[11,gd,[2,0,[11,c,[2,0,[12,41,0]]]]]]],"vex_map_build(0, NULL, NULL, sizeof(%s), 0, %s, %s)"],Wk=[0,C,6496,74],Wl=o,Wm=bY,Wn=o,WK=c,WL=o,WM=[0,[2,0,[11,"(&",[2,0,[2,0,[12,41,0]]]]],"%s(&%s%s)"],WI=[0,[2,0,[11,c,[2,0,0]]],"%s, %s"],WC=cd,WD="vex_e->c_",WE=hK,WS=bY,WT=[0,[11,kZ,[2,0,[11,a,[2,0,0]]]],n8],WU=[0,[11,kZ,[2,0,[11,p7,[2,0,0]]]],".c_%s = v_%s"],WO=bY,WP=[0,[11,kZ,[2,0,[11,a,[2,0,0]]]],n8],Wx=[0,[11,hK,[2,0,[11,b0,[2,0,[11," = vex_env->c_",[2,0,[11,dy,[2,0,[11,ac,0]]]]]]]]],"  %s v_%s = vex_env->c_%s; (void)v_%s;\n"],Wt=[0,[11,c,[2,0,[11,b0,[2,0,0]]]],pa],Wq=[0,[2,0,[11," c_",[2,0,[11,d,0]]]],"%s c_%s; "],Wo=[0,C,6822,11],Wp="_env",Wr=o,Ws=[0,[11,"typedef struct { void (*vex_drop)(void *); ",[2,0,[11,kN,[2,0,[11,ac,0]]]]],"typedef struct { void (*vex_drop)(void *); %s} %s;\n"],Wu=o,Wv=[0,[11,h4,[2,0,[12,32,[2,0,[11,"(void *vex_envp",[2,0,[12,41,0]]]]]]],"static %s %s(void *vex_envp%s)"],Ww=[0,[2,0,[11,ac,0]],fr],Wy=o,Wz=[0,[12,10,[2,0,[11," {\n  ",[2,0,[11," *vex_env = vex_envp;\n  (void)vex_env;\n",[2,0,[2,0,[11,cR,0]]]]]]]],"\n%s {\n  %s *vex_env = vex_envp;\n  (void)vex_env;\n%s%s}\n"],WA=aX,WQ=c,WR=[0,[11,qx,[2,0,[11,"_drop, ",[2,0,0]]]],".vex_drop = %s_drop, %s"],WV=c,WB=[0,[11,rK,[2,0,[11,"_drop(void *vex_p);\n",0]]],"static void %s_drop(void *vex_p);\n"],WF=o,WG=[0,[11,"\nstatic void ",[2,0,[11,"_drop(void *vex_p) {\n  ",[2,0,[11," *vex_e = vex_p;\n  (void)vex_e;\n",[2,0,[11,cR,0]]]]]]],"\nstatic void %s_drop(void *vex_p) {\n  %s *vex_e = vex_p;\n  (void)vex_e;\n%s}\n"],WH=[0,[11,qx,[2,0,[11,"_drop",0]]],".vex_drop = %s_drop"],WJ=[0,[2,0,[11,bz,[2,0,[11,hy,[2,0,[11,ih,[2,0,[11,ir,[2,0,[11,ay,aeK]]]]]]]]]],"%s *%s = vex_alloc(sizeof *%s); *%s = (%s){ %s }; "],WN=[0,[2,0,[12,32,[2,0,[11,ob,[2,0,[11,ev,0]]]]]],"%s %s = { %s }; "],WW=[0,[2,0,[11,bz,[2,0,[11,eB,[2,0,[11,gA,[2,0,[11,jG,[2,0,[11,bz,aeP]]]]]]]]]],"%s *%s = vex_alloc(%s.length * sizeof(%s)); %s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) { %s[%s] = ((%s *)%s.items)[%s].f_key; %s[%s] = ((%s *)%s.items)[%s].f_value; } vex_Map %s = vex_map_build(%s.length, %s, %s, sizeof(%s), sizeof(%s), %s, %s); vex_free(%s); vex_free(%s); %s"],WX=[0,C,6836,58],Xe=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],WY=o,WZ=[0,[11,kk,[2,0,[11,a,[2,0,[11,d,[2,0,0]]]]]],st],W0=[0,[11,"sizeof(",[2,0,[11,eF,[2,0,[11,c,[2,0,0]]]]]],"sizeof(%s), %s, %s"],W2=[0,[11,sg,[2,0,[11,dK,[2,0,[11,fF,[2,0,[11,gd,[2,0,[11,c,[2,0,aeQ]]]]]]]]]],"vex_map_without(%s, &%s, sizeof(%s), 0, %s, %s)"],W6=[0,[11,rp,[2,0,[11,dK,[2,0,[11,dK,[2,0,[11,fF,[2,0,[11,gd,[2,0,aeR]]]]]]]]]],"vex_map_with(%s, &%s, &%s, sizeof(%s), 0, %s, %s)"],W7=oE,W8=k6,W9=[0,[11,G,[2,0,[12,40,[2,0,[11,ay,[2,0,[11,df,[2,0,[11,bX,0]]]]]]]]],"({ %s(%s){ %s.length, %s }; })"],W_=[0,[11,"vex_set_union(",[2,0,[11,c,[2,0,[11,c,[2,0,[12,41,0]]]]]]],"vex_set_union(%s, %s, %s)"],W$=[0,[11,G,[2,0,[2,0,[11,jK,0]]]],ku],Xa=[0,[11,G,[2,0,[2,0,[11,jY,0]]]],kz],Xb=[0,[11,nz,[2,0,[11,c,[2,0,[11,", 1, ",[2,0,[12,41,0]]]]]]],"vex_set_keep(%s, %s, 1, %s)"],Xc=[0,[11,G,[2,0,[11,si,[2,0,[11,dK,[2,0,[11,c,[2,0,[11,") >= 0; })",0]]]]]]]]],"({ %svex_map_find(%s, &%s, %s) >= 0; })"],Xd=[0,[11,nz,[2,0,[11,c,[2,0,[11,sN,[2,0,[12,41,0]]]]]]],"vex_set_keep(%s, %s, 0, %s)"],W1=[0,C,6873,11],W3=[0,[11,hR,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]]]],sx],W4=o,W5=[0,[11,G,[2,0,[11,gp,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[2,0,aeS]]]]]]]]]],rh],Xl=k6,Xm=[0,[12,40,[2,0,[11,ay,[2,0,[11,df,[2,0,[11,eA,0]]]]]]],o9],Xj=X,Xk=[0,[11,si,[2,0,[11,dK,[2,0,[11,fF,[2,0,[11,eF,[2,0,[11,c,[2,0,aeT]]]]]]]]]],"vex_map_find(%s, &%s, sizeof(%s), %s, %s)"],Xg=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],Xh=o,Xi=[0,[11,kk,[2,0,[11,a,[2,0,[11,d,[2,0,0]]]]]],st],Xo=X,Xp=[0,[11,sg,[2,0,[11,dK,[2,0,[11,fF,[2,0,[11,jM,[2,0,[11,eF,[2,0,aeU]]]]]]]]]],"vex_map_without(%s, &%s, sizeof(%s), sizeof(%s), %s, %s)"],Xt=f,Xu=X,Xv=[0,[11,rp,[2,0,[11,dK,[2,0,[11,dK,[2,0,[11,fF,[2,0,[11,jM,[2,0,aeV]]]]]]]]]],"vex_map_with(%s, &%s, &%s, sizeof(%s), sizeof(%s), %s, %s)"],Xw=".values",Xx=[0,[11,G,[2,0,[2,0,[11,O,0]]]],qU],Xy=[0,[11,G,[2,0,[2,0,[11,jK,0]]]],ku],Xz=oE,XA=[0,[11,G,[2,0,[2,0,[11,O,0]]]],qU],XB=[0,[11,G,[2,0,[2,0,[11,jY,0]]]],kz],XC=[0,[11,G,[2,0,[2,0,[11," >= 0; })",0]]]],"({ %s%s >= 0; })"],XD=[0,[11,az,[2,0,[11,bC,[2,0,[11,qf,[2,0,[12,93,0]]]]]]],o6],XE=[0,[11,G,[2,0,[2,0,[12,32,[2,0,[11," = { 0 }; int64_t ",[2,0,[11,a,[2,0,[11,ei,aeW]]]]]]]]]],"({ %s%s %s = { 0 }; int64_t %s = %s; if (%s >= 0) %s.value = %s; %s; })"],XF=[0,[12,40,[2,0,[11,ay,[2,0,[11,df,[2,0,[11,eA,0]]]]]]],o9],XG=[0,[11,az,[2,0,[11,bC,[2,0,[11,qf,[2,0,[12,93,0]]]]]]],o6],XH=[0,[11,az,[2,0,[11,bC,[2,0,[11,".keys)[",[2,0,[12,93,0]]]]]]],"((%s *)%s.keys)[%s]"],XI=[0,[11,G,[2,0,[2,0,[11,bz,[2,0,[11,eB,[2,0,[11,gA,[2,0,[11,h0,aeY]]]]]]]]]],"({ %s%s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = (%s){ %s, %s }; %s; })"],Xn=[0,C,6928,11],Xq=[0,[11,hR,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]]]],sx],Xr=o,Xs=[0,[11,G,[2,0,[11,gp,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[2,0,aeZ]]]]]]]]]],rh],Xf=[0,C,6876,71],XO=[0,[11,rv,[2,0,[11,ej,[2,0,[11,eg,[2,0,[11,gu,[2,0,[11,kr,[2,0,ae0]]]]]]]]]],"for (int64_t %s = 0; %s < %s.length; %s++) { %s }"],XL=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],XK=[0,[11,az,[2,0,[11,bC,[2,0,[11,ks,[2,0,[12,93,0]]]]]]],"((%s *)%s.items)[%s]"],XJ=[0,C,6931,50],XM=o,XN=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,0]]]]]]],"%s %s = %s; %s"],X9=dF,X_=dF,X$=[0,[11,G,[2,0,[11,gi,[2,0,[11," = vex_join(",[2,0,[11,j7,[2,0,[11,ke,[2,0,ae1]]]]]]]]]],"({ %sconst char *%s = vex_join(%s.length, (const char **)%s.items, %s); vex_release_text(%s); %s; })"],Ya=[0,[11,G,[2,0,[2,0,[11,jY,0]]]],kz],Yb=en,Yc=[0,[11,G,[2,0,[2,0,[12,32,[2,0,[11,ia,[2,0,[11," >= 0 && ",[2,0,[11,eg,ae2]]]]]]]]]],"({ %s%s %s = { 0 }; if (%s >= 0 && %s < %s.length) %s.value = %s; %s; })"],Yd=aX,Ye=[0,[11,G,[2,0,[2,0,[12,32,[2,0,[11,ia,[2,0,[11,iv,[2,0,[11,fq,ae3]]]]]]]]]],q9],Yf=af,Yg=[0,[11,gv,[2,0,[11,pb,[2,0,[11,fq,[2,0,[11,"; break; }",0]]]]]]],"if (%s) { %s.value = %s; break; }"],Yh=[0,[11,G,[2,0,[2,0,[2,0,[12,32,[2,0,[11," = { 0 }; ",[2,0,[12,32,[2,0,ae4]]]]]]]]]],"({ %s%s%s %s = { 0 }; %s %s; })"],Yi=af,Yj=[0,[11,gv,[2,0,[11,ce,[2,0,[12,91,[2,0,[11,"++] = ",[2,0,[12,59,0]]]]]]]]],"if (%s) %s[%s++] = %s;"],Yk=[0,[11,G,[2,0,[2,0,[2,0,[11,bz,[2,0,[11,eB,[2,0,[11,gA,[2,0,ae5]]]]]]]]]],"({ %s%s%s *%s = vex_alloc(%s.length * sizeof(%s)); int64_t %s = 0; %s (%s){ %s, %s }; })"],Yl=f,Ym=[0,[11,G,[2,0,[2,0,[11,bz,[2,0,[11," = vex_alloc((",[2,0,[11,".length + 1) * sizeof(",[2,0,[11,h0,ae8]]]]]]]]]],"({ %s%s *%s = vex_alloc((%s.length + 1) * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = %s; %s[%s.length] = %s; (%s){ %s.length + 1, %s }; })"],Yn=af,Yr=ek,Ys=ek,Yt=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,a,[2,0,ae9]]]]]]]]]],"%s %s = %s; %s%s = %s; if (!%s.ok) break;"],Yu=eH,Yv=[0,[11,G,[2,0,[2,0,[2,0,[12,32,[2,0,[11,pA,[2,0,[11,ev,[2,0,ae_]]]]]]]]]],"({ %s%s%s %s = { .ok = 1, .value = %s }; %s %s; })"],Yo=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,a,[2,0,ae$]]]]]]]]]],"%s %s = %s; %s%s = %s;"],Yp=eH,Yq=[0,[11,G,[2,0,[2,0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,afa]]]]]]]]]],"({ %s%s%s %s = %s; %s %s; })"],XQ=[0,[11,G,[2,0,[11,kk,[2,0,[11,km,[2,0,[11,df,[2,0,[11,ke,[2,0,afc]]]]]]]]]],"({ %svex_Map %s = vex_map_build(%s.length, %s.items, %s.items, sizeof(%s), 0, %s, %s); %svex_free(%s.values); vex_free(%s.slots); (%s){ %s.length, (%s *)%s.keys }; })"],XZ=[0,[2,0,[11,"vex_path_from_parts(",[2,0,[11,j7,[2,0,[11,".items)",0]]]]]],"%svex_path_from_parts(%s.length, (const char **)%s.items)"],X0=[0,[2,0,[11," = vex_",[2,0,[11,"_add(",[2,0,[11,".value, ",[2,0,[11,"); if (!",[2,0,[11,pK,0]]]]]]]]]],"%s = vex_%s_add(%s.value, %s); if (!%s.ok) break;"],X1=[0,[11,G,[2,0,[2,0,[12,32,[2,0,[11," = { .ok = 1 }; ",[2,0,[12,32,[2,0,[11,O,0]]]]]]]]]],"({ %s%s %s = { .ok = 1 }; %s %s; })"],X2=af,X3=[0,C,7021,62],X4=[0,[2,0,[12,91,[2,0,[11,el,[2,0,[12,59,0]]]]]],"%s[%s] = %s;"],X5=[0,[11,G,[2,0,[2,0,[2,0,[11,bz,[2,0,[11,eB,[2,0,[11,gA,[2,0,afd]]]]]]]]]],"({ %s%s%s *%s = vex_alloc(%s.length * sizeof(%s)); %s (%s){ %s.length, %s }; })"],X6=[0,[11,G,[2,0,[2,0,[11,jK,0]]]],ku],X7=".length - 1",X8=[0,[11,G,[2,0,[2,0,[12,32,[2,0,[11,ia,[2,0,[11,iv,[2,0,[11,fq,afe]]]]]]]]]],q9],XP=[0,C,7048,11],XY=[0,[11,hR,[2,0,[11,sL,[2,0,[11,oG,[2,0,[2,0,[11,O,0]]]]]]]],"({ vex_Map %s = ({ %s; }); %s%s; })"],XS=[0,[11,hR,[2,0,[11,km,[2,0,[11,df,[2,0,[11,ke,[2,0,[11,rI,[2,0,aff]]]]]]]]]],"({ vex_Map %s = vex_map_build(%s.length, %s.items, %s.items, sizeof(%s), 0, %s, %s); %s%s; })"],XT=gG,XX=gf,XU=ek,XV=[0,C,7006,90],XW=[0,[11,G,[2,0,[2,0,[12,32,[2,0,[11,pA,[2,0,[11," }; if (",[2,0,[11,".value.length < ",afg]]]]]]]]]],"({ %s%s %s = { .ok = 1, .value = %s }; if (%s.value.length < %s.length) { %s%s = (%s){ .ok = 0, .error = (VexError){ VEX_KIND_%s, 0, 0 } }; } %s; })"],XR=[0,[11,G,[2,0,[11,gp,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,[11,O,0]]]]]]]]]],"({ %s__auto_type %s = %s; %s%s; })"],Yy=o,Yz=o,YA=bY,Yx=o,Yw=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],YB=o,YC=o,YD=c,YE=[0,[2,0,[12,40,[2,0,[12,41,0]]]],gB],YF=o,YG=[0,[11,G,[2,0,[2,0,[2,0,[11,O,0]]]]],"({ %s%s%s; })"],YH=o,YI=[0,[11,G,[2,0,[2,0,[11,gp,[2,0,[11,a,[2,0,[11,d,[2,0,[2,0,afh]]]]]]]]]],"({ %s%s__auto_type %s = %s; %s%s; })"],YJ=o,YL=[0,[11,".f_",[2,0,[11,a,[2,0,0]]]],".f_%s = %s"],YK=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],YM=c,YR=aX,YP=o,YQ=[0,[11,G,[2,0,[11,oL,[2,0,[11,bz,[2,0,[11,hy,[2,0,[11,ih,[2,0,afi]]]]]]]]]],"({ %svex_P_%s *%s = vex_alloc(sizeof *%s); *%s = (vex_P_%s){ %s }; (VexError){ VEX_KIND_%s, 0, %s }; })"],YN=o,YO=[0,[11,G,[2,0,[12,40,[2,0,[11,ay,[2,0,[11,bX,0]]]]]]],rz],YT=[0,[2,0,[11,".kind == VEX_KIND_",[2,0,0]]],"%s.kind == VEX_KIND_%s"],YS=[0,C,7118,73],YU=rn,YV=[0,[11,"VexError v_",[2,0,[11,a,[2,0,[11,dy,[2,0,[11,d,0]]]]]]],"VexError v_%s = %s; (void)v_%s; "],Y0=o,YW=[0,[11,ge,[2,0,[2,0,[2,0,[11,eA,0]]]]],"{ %s%s%s }"],YX=[0,[11,gv,[2,0,[11,ce,[2,0,0]]]],p2],YY=[0,[11,hH,[2,0,0]],rH],YZ=[0,[11,sM,[2,0,[11,ce,[2,0,0]]]],o4],Y1=o,Y2=[0,[11,nx,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,[11,d,[2,0,afj]]]]]]]]]],"({ VexError %s = %s; %s %s; %s %s; })"],Y6=[0,[2,0,[11,".type == ",[4,0,0,0,0]]],"%s.type == %d"],Y5=[0,C,7153,73],Y7=rn,Ze=[0,[2,0,[12,32,[2,0,[11,p7,[2,0,[11,"; (void)",[2,0,[11,d,[2,0,[11,b0,afk]]]]]]]]]],"%s %s = v_%s; (void)%s; %s v_%s = %s; (void)v_%s; "],Y8=o,Y9=[0,[2,0,[11,b0,[2,0,[11,a,[2,0,[11,dy,[2,0,[11,d,0]]]]]]]],gm],Zc=[0,[2,0,[11,b0,[2,0,[11,a,[2,0,[11,dy,[2,0,[11,d,0]]]]]]]],gm],Zd=o,Y_=[0,[11,ge,[2,0,[2,0,[2,0,[2,0,[11,eA,0]]]]]],"{ %s%s%s%s }"],Y$=[0,[11,gv,[2,0,[11,ce,[2,0,0]]]],p2],Za=[0,[11,hH,[2,0,0]],rH],Zb=[0,[11,sM,[2,0,[11,ce,[2,0,0]]]],o4],Y4=[0,[11,"(vex_U_",[2,0,[11,ay,[2,0,[11,ik,[2,0,[11,".value }",0]]]]]]],"(vex_U_%s){ %s.type, %s.value }"],Y3=[0,[11,cT,[2,0,[11,bC,[2,0,[11,ek,0]]]]],j2],Zf=o,Zg=[0,[11,G,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,[2,0,[12,32,[2,0,afl]]]]]]]]]],qd],Zh=o,Zi=[0,[2,0,[11,a,[2,0,[11,d,[2,0,0]]]]],r$],Zj=[0,[11,ge,[2,0,[12,fH,0]]],"{ %s}"],Zm=o,Zk=cd,Zl=hK,Zn=o,Zo=o,Zv=[0,[11,bY,[2,0,[11,a,[2,0,[11,d,0]]]]],"v_%s = %s; "],Zt=[0,[2,0,[12,32,[2,0,[11,a,[2,0,[11,d,0]]]]]],cy],Zp=[0,[2,0,[11,b0,[2,0,[11,a,[2,0,[11,d,0]]]]]],"%s v_%s = %s; "],Zq=[0,[11,nV,[2,0,[11,d,0]]],"return %s; "],Zr=[0,[11,"{ __auto_type ",[2,0,[11,a,[2,0,[11,d,[2,0,[11,nV,[2,0,[11,pf,0]]]]]]]]],"{ __auto_type %s = %s; %sreturn %s; } "],Zs=[0,C,7237,17],Zu=o,Zw=o,Zx=[0,[11,ge,[2,0,[2,0,[2,0,[11,"goto vex_again; } ",0]]]]],"{ %s%s%sgoto vex_again; } "],Zy=o,Zz=[0,[2,0,[11,a,[2,0,[11,d,[2,0,0]]]]],r$],ZA=[0,[11,"(void)(",[2,0,[11,bd,0]]],"(void)(%s); "],ZB=o,ZC=[0,1],_e=[0,[11,"#define VEX_KIND_",[2,0,[12,32,[4,0,0,0,[12,10,0]]]]],"#define VEX_KIND_%s %d\n"],Z4=[0,[11,r8,[2,0,[11,": return vex_m_",[2,0,[11,"_message(vex_share_Error(e));\n",0]]]]],"  case VEX_KIND_%s: return vex_m_%s_message(vex_share_Error(e));\n"],Z2=[0,[11,"  case VEX_KIND_AssertionError: return e.payload ? vex_share((const char *)e.payload) : ",[2,0,[11,ac,0]]],"  case VEX_KIND_AssertionError: return e.payload ? vex_share((const char *)e.payload) : %s;\n"],Z3=[0,[11,r8,[2,0,[11,hS,[2,0,[11,ac,0]]]]],"  case VEX_KIND_%s: return %s;\n"],ZV=", v_",ZU="vex_self",ZW=o,ZX=[0,[11,cT,[2,0,[11," *)vex_self.value",0]]],"*(%s *)vex_self.value"],ZY=[0,[11,hT,[4,0,0,0,[11,": { ",[2,0,[11," r = vex_m_",[2,0,[12,95,[2,0,[12,40,[2,0,afm]]]]]]]]]],"  case %d: { %s r = vex_m_%s_%s(%s%s); %sreturn r; }\n"],ZQ=[0,[11,c,[2,0,[11,b0,[2,0,0]]]],pa],ZR=o,ZS=[0,[11,h4,[2,0,[11," vex_c_",[2,0,[12,95,[2,0,[11,"(vex_C_",[2,0,[11," vex_self",[2,0,afn]]]]]]]]]],"static %s vex_c_%s_%s(vex_C_%s vex_self%s)"],ZT=[0,[2,0,[11,ac,0]],fr],ZZ=o,Z0=[0,[12,10,[2,0,[11," {\n  switch (vex_self.type) {\n",[2,0,[11,"  }\n  abort();\n}\n",0]]]]],"\n%s {\n  switch (vex_self.type) {\n%s  }\n  abort();\n}\n"],ZO=[0,[2,0,[11,ac,0]],fr],ZP=[0,[12,10,[2,0,[11,eh,[2,0,[11,cR,0]]]]],h3],ZM=[14,0,0,11],ZN="vex_again:;\n",ZG=[0,[2,0,[11,b0,[2,0,0]]],sf],ZD=[0,C,7264,16],ZE=[0,[2,0,[11,b0,[2,0,0]]],sf],ZF=[0,[11,ii,[2,0,[12,95,[2,0,0]]]],kw],ZK=[0,[11,jL,[2,0,[12,95,[2,0,0]]]],sy],ZL=kY,ZH="void",ZJ=c,ZI=[0,[11,h4,[2,0,[12,32,[2,0,[12,40,[2,0,[12,41,0]]]]]]],"static %s %s(%s)"],Tx=o,Tw=bY,Tk=[0,[11,az,[2,0,[11,bC,[2,0,[12,46,[2,0,[11,kW,[2,0,[12,93,0]]]]]]]]],"((%s *)%s.%s)[%s]"],Tl=[0,[11,az,[2,0,[11,bC,[2,0,[12,46,[2,0,[11,kW,[2,0,[11,el,[2,0,afo]]]]]]]]]],"((%s *)%s.%s)[%s] = %s; "],Tm=o,Tn=dD,Tr=o,To=gg,Tp=o,Tq=[0,[11,rv,[2,0,[11,ej,[2,0,[11,eg,[2,0,[11,gu,[2,0,[11,kr,[2,0,afp]]]]]]]]]],"for (int64_t %s = 0; %s < %s.length; %s++) { %s} "],Ti=[0,[11,az,[2,0,[11,bC,[2,0,[11,kW,[2,0,[12,93,0]]]]]]],"((%s *)%s)[%s]"],Tj=[0,[11,G,[2,0,[11,bz,[2,0,[11,eB,[2,0,[11,ph,[2,0,[11,h0,[2,0,afr]]]]]]]]]],"({ %s *%s = vex_alloc(%s * sizeof(%s)); for (int64_t %s = 0; %s < %s; %s++) %s[%s] = %s; %s; })"],Th=[0,[11,G,[2,0,[11,bz,[2,0,[11,rD,[2,0,[11,r9,[2,0,[11,a,[2,0,afs]]]]]]]]]],"({ %s *%s = vex_alloc(sizeof(%s)); *%s = %s; (void *)%s; })"],QG=[0,[11,"((vex_P_",[2,0,[11," *)(",[2,0,[11,").payload)->f_",[2,0,0]]]]]],"((vex_P_%s *)(%s).payload)->f_%s"],QF=[0,[12,40,[2,0,[11,").f_",[2,0,0]]]],"(%s).f_%s"],Qx=o,QC=oQ,QD=er,QE=or,Qy=[0,C,5973,14],Qz=[0,[11,ii,[2,0,[12,95,[2,0,[2,0,0]]]]],"vex_m_%s_%s%s"],QA=[0,[11,kY,[2,0,[2,0,0]]],"vex_new_%s%s"],QB=[0,[11,jL,[2,0,[12,95,[2,0,[2,0,0]]]]],"vex_s_%s_%s%s"],Qw=[0,C,5960,88],Qv=[0,[11,"vex_t",[4,0,0,0,0]],"vex_t%d"],P2=[0,C,5873,34],Qo=[6,11,[2,k1]],Qp=[6,0,[0,P]],Qq=[4,dE],Qr=[8,9],Qs=[6,3,[0,bc]],Qt=[6,4,[0,bc]],Qu=[8,13],Ts=[2,ai],Tt=gH,Tu=[2,ai],Tv=o3,_m=[0,[2,0,[11,ac,0]],fr],_n=[0,[12,10,[2,0,[11,eh,[2,0,[11,cR,0]]]]],h3],Z1=[0,[11,sQ,0],sQ],Z5=[0,[11,sD,0],sD],Z6=[0,cR,0],Z7="  signal(SIGPIPE, SIG_IGN);\n  vex_leaks_start();\n",Z8="\nint main(void) {\n  /* A closed pipe must become Result.Error, not kill the program. */\n",Z9=[0,"vex_String_length",[0,"vex_String_split",[0,"vex_String_to_symbols",[0,"vex_Symbol_codes",[0,"vex_Symbol_from_codes",0]]]]],_l=o,Z_='\nstatic void vex_out_of_memory(void);\nstatic const char *vex_error_message(VexError e);\nstatic const char *vex_integer_to_text(int64_t n);\nstatic const char *vex_float_to_text(double f);\nstatic const char *vex_concat(int count, ...);\nstatic const char *vex_join(int64_t length, const char **items, const char *separator);\nstatic void *vex_alloc(size_t size);\nstatic void vex_release_Error(VexError a);\nstatic void *vex_share_env(void *env);\nstatic void vex_release_env(void *env);\nstatic void vex_free(const void *p);\nstatic const char *vex_share(const char *p);\nstatic void vex_release_text(const char *p);\n\n/* A test: its name, and its function with the values that function uses. */\ntypedef struct { const char *name; Result_Nothing_Error (*run)(void *); void *env; } vex_Test;\n\n/* Output.log succeeds once the text and its newline are fully written. It writes with\n   write(2), not stdio, so every failure is seen with its errno. An interrupted write\n   is retried, and a full non-blocking output is waited for, as await promises. */\nstatic Result_Nothing_Error vex_output_log(const char *message) {\n  Result_Nothing_Error r = { 1, 0, { 0, 0 } };\n  size_t length = strlen(message) + 1;\n  char *line = malloc(length);\n  if (!line) vex_out_of_memory();\n  memcpy(line, message, length - 1);\n  line[length - 1] = \'\\n\';\n  size_t written = 0;\n  while (written < length) {\n    ssize_t n = write(STDOUT_FILENO, line + written, length - written);\n    if (n >= 0) {\n      written += (size_t)n;\n    } else if (errno == EINTR) {\n      continue;\n    } else if (errno == EAGAIN || errno == EWOULDBLOCK) {\n      struct pollfd ready = { STDOUT_FILENO, POLLOUT, 0 };\n      poll(&ready, 1, -1);\n    } else {\n      r.ok = 0;\n      r.error = (VexError){ vex_output_error_kind(errno), errno };\n      break;\n    }\n  }\n  free(line);\n  return r;\n}\n\nstatic Result_Integer_Error vex_Integer_add(int64_t a, int64_t b) {\n  Result_Integer_Error r = { 1, 0, { 0, 0 } };\n  if (__builtin_add_overflow(a, b, &r.value)) {\n    r.ok = 0;\n    r.value = 0;\n    r.error = (VexError){ VEX_KIND_OverflowError, 0 };\n  }\n  return r;\n}\n\nstatic Result_Integer_Error vex_integer_error(int kind) {\n  return (Result_Integer_Error){ 0, 0, (VexError){ kind, 0, 0 } };\n}\nstatic Result_Integer_Error vex_Integer_subtract(int64_t a, int64_t b) {\n  Result_Integer_Error r = { 1, 0, { 0, 0, 0 } };\n  if (__builtin_sub_overflow(a, b, &r.value)) return vex_integer_error(VEX_KIND_OverflowError);\n  return r;\n}\nstatic Result_Integer_Error vex_Integer_multiply(int64_t a, int64_t b) {\n  Result_Integer_Error r = { 1, 0, { 0, 0, 0 } };\n  if (__builtin_mul_overflow(a, b, &r.value)) return vex_integer_error(VEX_KIND_OverflowError);\n  return r;\n}\nstatic Result_Integer_Error vex_Integer_divide(int64_t a, int64_t b) {\n  if (b == 0) return vex_integer_error(VEX_KIND_DivisionByZeroError);\n  if (a == INT64_MIN && b == -1) return vex_integer_error(VEX_KIND_OverflowError);\n  return (Result_Integer_Error){ 1, a / b, { 0, 0, 0 } };\n}\nstatic Result_Integer_Error vex_Integer_remainder(int64_t a, int64_t b) {\n  if (b == 0) return vex_integer_error(VEX_KIND_DivisionByZeroError);\n  /* INT64_MIN % -1 is undefined in C, and always 0. */\n  if (b == -1) return (Result_Integer_Error){ 1, 0, { 0, 0, 0 } };\n  return (Result_Integer_Error){ 1, a % b, { 0, 0, 0 } };\n}\n\n/* A Float is always finite, and -0.0 is 0.0. */\nstatic Result_Float_Error vex_float_result(double x) {\n  if (!isfinite(x)) return (Result_Float_Error){ 0, 0.0, (VexError){ VEX_KIND_OverflowError, 0, 0 } };\n  return (Result_Float_Error){ 1, x == 0.0 ? 0.0 : x, { 0, 0, 0 } };\n}\nstatic Result_Float_Error vex_Float_add(double a, double b) { return vex_float_result(a + b); }\nstatic Result_Float_Error vex_Float_subtract(double a, double b) { return vex_float_result(a - b); }\nstatic Result_Float_Error vex_Float_multiply(double a, double b) { return vex_float_result(a * b); }\nstatic Result_Float_Error vex_Float_divide(double a, double b) {\n  if (b == 0.0) return (Result_Float_Error){ 0, 0.0, (VexError){ VEX_KIND_DivisionByZeroError, 0, 0 } };\n  return vex_float_result(a / b);\n}\n\nstatic int vex_Integer_equals(int64_t a, int64_t b) { return a == b; }\nstatic int vex_Integer_is_less_than(int64_t a, int64_t b) { return a < b; }\nstatic int vex_Integer_is_greater_than(int64_t a, int64_t b) { return a > b; }\nstatic int vex_Integer_is_between(int64_t a, int64_t minimum, int64_t maximum) {\n  return a >= minimum && a <= maximum;\n}\nstatic int vex_Float_equals(double a, double b) { return a == b; }\nstatic int vex_Float_is_less_than(double a, double b) { return a < b; }\nstatic int vex_Float_is_greater_than(double a, double b) { return a > b; }\nstatic int vex_Float_is_between(double a, double minimum, double maximum) {\n  return a >= minimum && a <= maximum;\n}\nstatic int vex_String_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }\nstatic int vex_String_is_empty(const char *a) { return a[0] == \'\\0\'; }\nstatic int vex_String_contains(const char *a, const char *b) { return strstr(a, b) != 0; }\nstatic int vex_String_starts_with(const char *a, const char *b) { return strncmp(a, b, strlen(b)) == 0; }\nstatic int vex_String_ends_with(const char *a, const char *b) {\n  size_t la = strlen(a), lb = strlen(b);\n  return lb <= la && strcmp(a + la - lb, b) == 0;\n}\nstatic char *vex_string_part(const char *from, size_t length) {\n  char *s = vex_alloc(length + 1);\n  memcpy(s, from, length);\n  s[length] = \'\\0\';\n  return s;\n}\nstatic int vex_Boolean_equals(int a, int b) { return (!a) == (!b); }\nstatic const char *vex_Integer_to_string(int64_t a) { return vex_integer_to_text(a); }\nstatic const char *vex_Float_to_string(double a) { return vex_float_to_text(a); }\nstatic const char *vex_Boolean_to_string(int a) { return a ? VEX_TEXT("true") : VEX_TEXT("false"); }\nstatic const char *vex_String_to_string(const char *a) { return vex_share(a); }\nstatic const char *vex_Symbol_to_string(const char *a) { return vex_share(a); }\n\n/* Bytes: raw data in a block of its own, counted even when empty. A function given Bytes\n   only borrows them, and gives back values of its own. */\nstatic vex_Bytes vex_bytes_of(int64_t length, const char *from) {\n  unsigned char *items = vex_alloc((size_t)length);\n  memcpy(items, from, (size_t)length);\n  return (vex_Bytes){ length, items };\n}\nstatic vex_Bytes vex_String_to_bytes(const char *a) { return vex_bytes_of((int64_t)strlen(a), a); }\nstatic int64_t vex_Bytes_length(vex_Bytes a) { return a.length; }\nstatic int vex_Bytes_is_empty(vex_Bytes a) { return a.length == 0; }\nstatic vex_Maybe_Integer vex_Bytes_get(vex_Bytes a, int64_t index) {\n  if (index < 0 || index >= a.length) return (vex_Maybe_Integer){ 0 };\n  int64_t *value = vex_alloc(sizeof *value);\n  *value = a.items[index];\n  return (vex_Maybe_Integer){ value };\n}\nstatic vex_Bytes vex_Bytes_append(vex_Bytes a, vex_Bytes b) {\n  unsigned char *items = vex_alloc((size_t)(a.length + b.length));\n  memcpy(items, a.items, (size_t)a.length);\n  memcpy(items + a.length, b.items, (size_t)b.length);\n  return (vex_Bytes){ a.length + b.length, items };\n}\nstatic int vex_Bytes_equals(vex_Bytes a, vex_Bytes b) {\n  return a.length == b.length && memcmp(a.items, b.items, (size_t)a.length) == 0;\n}\nstatic vex_List_Integer vex_Bytes_to_integers(vex_Bytes a) {\n  int64_t *items = vex_alloc((size_t)a.length * sizeof *items);\n  for (int64_t i = 0; i < a.length; i++) items[i] = a.items[i];\n  return (vex_List_Integer){ a.length, items };\n}\nstatic const char *vex_Bytes_to_hex(vex_Bytes a) {\n  char *s = vex_alloc((size_t)a.length * 2 + 1);\n  for (int64_t i = 0; i < a.length; i++) {\n    s[2 * i] = "0123456789abcdef"[a.items[i] >> 4];\n    s[2 * i + 1] = "0123456789abcdef"[a.items[i] & 15];\n  }\n  s[a.length * 2] = \'\\0\';\n  return s;\n}\n/* Read as UTF-8, strictly: no byte 0, which no text holds, no overlong form, no surrogate\n   and nothing past U+10FFFF. The same rule as String.is_valid_utf_8 in vexc --run. */\nstatic Result_String_Error vex_Bytes_to_string(vex_Bytes a) {\n  Result_String_Error failed = { 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };\n  const unsigned char *p = a.items;\n  int64_t i = 0, n = a.length;\n  while (i < n) {\n    unsigned c = p[i], low = 0x80, high = 0xBF;\n    int more;\n    if (c == 0) return failed;\n    if (c < 0x80) { i++; continue; }\n    if (c >= 0xC2 && c <= 0xDF) more = 1;\n    else if (c >= 0xE0 && c <= 0xEF) { more = 2; if (c == 0xE0) low = 0xA0; if (c == 0xED) high = 0x9F; }\n    else if (c >= 0xF0 && c <= 0xF4) { more = 3; if (c == 0xF0) low = 0x90; if (c == 0xF4) high = 0x8F; }\n    else return failed;\n    if (i + more >= n) return failed;\n    if (p[i + 1] < low || p[i + 1] > high) return failed;\n    for (int k = 2; k <= more; k++)\n      if (p[i + k] < 0x80 || p[i + k] > 0xBF) return failed;\n    i += more + 1;\n  }\n  char *s = vex_alloc((size_t)n + 1);\n  memcpy(s, a.items, (size_t)n);\n  s[n] = \'\\0\';\n  return (Result_String_Error){ 1, s, (VexError){ 0, 0, 0 } };\n}\n/* Bytes from numbers, each from 0 to 255, or a ConversionError. */\nstatic Result_Bytes_Error vex_Bytes_from_integers(vex_List_Integer integers) {\n  int64_t *c = integers.items;\n  for (int64_t i = 0; i < integers.length; i++)\n    if (c[i] < 0 || c[i] > 255)\n      return (Result_Bytes_Error){ 0, { 0, 0 }, (VexError){ VEX_KIND_ConversionError, 0, 0 } };\n  unsigned char *items = vex_alloc((size_t)integers.length);\n  for (int64_t i = 0; i < integers.length; i++) items[i] = (unsigned char)c[i];\n  return (Result_Bytes_Error){ 1, { integers.length, items }, (VexError){ 0, 0, 0 } };\n}\n/* Bytes as Vex writes them: Bytes(value = [104, 105]). */\nstatic const char *vex_bytes_text(vex_Bytes a) {\n  char *s = vex_alloc((size_t)a.length * 5 + 24), *p = s;\n  p += sprintf(p, "Bytes(value = [");\n  for (int64_t i = 0; i < a.length; i++) p += sprintf(p, i ? ", %d" : "%d", a.items[i]);\n  sprintf(p, "])");\n  return s;\n}\n\n/* Paths, files and folders: each is its path\'s text. A function given one only borrows\n   it. A relative path starts from the folder the program runs from. */\nstatic int vex_path_valid(const char *p) {\n  size_t n = strlen(p);\n  return n > 0 && (n == 1 || p[n - 1] != \'/\') && !strstr(p, "//");\n}\nstatic int vex_path_part_valid(const char *p) { return *p && !strchr(p, \'/\'); }\n/* The path, or an InvalidPathError when there is none. */\nstatic Result_Path_Error vex_path_result(const char *p) {\n  if (!p) return (Result_Path_Error){ 0, 0, (VexError){ VEX_KIND_InvalidPathError, 0, 0 } };\n  return (Result_Path_Error){ 1, p, (VexError){ 0, 0, 0 } };\n}\nstatic Result_Path_Error vex_String_to_path(const char *a) { return vex_path_result(vex_path_valid(a) ? vex_share(a) : 0); }\nstatic Result_Path_Error vex_path_from_parts(int64_t length, const char **parts) {\n  if (length == 0) return vex_path_result(0);\n  for (int64_t i = 0; i < length; i++)\n    if (!vex_path_part_valid(parts[i])) return vex_path_result(0);\n  return vex_path_result(vex_join(length, parts, "/"));\n}\nstatic const char *vex_path_join(const char *base, const char *part) {\n  return strcmp(base, "/") == 0 ? vex_concat(2, "/", part) : vex_concat(3, base, "/", part);\n}\nstatic Result_Path_Error vex_Path_join(const char *a, const char *part) {\n  return vex_path_result(vex_path_part_valid(part) ? vex_path_join(a, part) : 0);\n}\nstatic int vex_Path_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }\nstatic const char *vex_Path_to_string(const char *a) { return vex_share(a); }\nstatic const char *vex_File_path(const char *a) { return vex_share(a); }\nstatic const char *vex_Directory_path(const char *a) { return vex_share(a); }\n\n/* An errno as the error of a file or folder: not_found is the error for a path that\n   leads nowhere. */\nstatic VexError vex_fs_error(int code, int not_found) {\n  int kind = VEX_KIND_UnknownFileSystemError;\n  if (code == ENOENT || code == ENOTDIR) kind = not_found;\n  else if (code == EACCES || code == EPERM || code == EROFS) kind = VEX_KIND_AccessDeniedError;\n  else if (code == ENOSPC) kind = VEX_KIND_DiskFullError;\n#ifdef EDQUOT\n  else if (code == EDQUOT) kind = VEX_KIND_DiskFullError;\n#endif\n  return (VexError){ kind, code, 0 };\n}\nstatic VexError vex_fs_kind(int kind) { return (VexError){ kind, 0, 0 }; }\nstatic Result_Nothing_Error vex_fs_result(VexError e) { return (Result_Nothing_Error){ !e.kind, 0, e }; }\nstatic int vex_is_directory(const char *path) {\n  struct stat st;\n  return stat(path, &st) == 0 && S_ISDIR(st.st_mode);\n}\nstatic int vex_fs_open(const char *path, int flags, int mode) {\n  int fd;\n  do fd = open(path, flags | O_CLOEXEC, mode); while (fd < 0 && errno == EINTR);\n  return fd;\n}\n/* A file opened to be read, or -1 with the error. */\nstatic int vex_file_open_read(const char *path, VexError *e) {\n  int fd = vex_fs_open(path, O_RDONLY, 0);\n  if (fd < 0) {\n    *e = errno == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(errno, VEX_KIND_FileNotFoundError);\n    return -1;\n  }\n  struct stat st;\n  if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {\n    close(fd);\n    *e = vex_fs_kind(VEX_KIND_NotAFileError);\n    return -1;\n  }\n  return fd;\n}\n/* A new file opened to be written, or -1 with the error: never one that exists. */\nstatic int vex_file_open_new(const char *path, int mode, VexError *e) {\n  int fd = vex_fs_open(path, O_WRONLY | O_CREAT | O_EXCL, mode);\n  if (fd < 0) {\n    int code = errno;\n    if (code == EEXIST)\n      *e = vex_fs_kind(vex_is_directory(path) ? VEX_KIND_NotAFileError : VEX_KIND_FileAlreadyExistsError);\n    else *e = vex_fs_error(code, VEX_KIND_ParentDirectoryNotFoundError);\n  }\n  return fd;\n}\nstatic VexError vex_write_all(int fd, const unsigned char *data, size_t length) {\n  size_t written = 0;\n  while (written < length) {\n    ssize_t n = write(fd, data + written, length - written);\n    if (n >= 0) written += (size_t)n;\n    else if (errno != EINTR) return vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);\n  }\n  return vex_fs_kind(0);\n}\n/* Closes a written file: some disks report a failed write only then. */\nstatic VexError vex_close_written(int fd, VexError e) {\n  if (close(fd) != 0 && !e.kind && errno != EINTR) return vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);\n  return e;\n}\n/* A whole file\'s bytes, or the error. */\nstatic VexError vex_file_read(const char *path, vex_Bytes *out) {\n  VexError e;\n  int fd = vex_file_open_read(path, &e);\n  if (fd < 0) return e;\n  size_t capacity = 4096, length = 0;\n  unsigned char *data = malloc(capacity);\n  if (!data) vex_out_of_memory();\n  for (;;) {\n    if (length == capacity) {\n      capacity *= 2;\n      data = realloc(data, capacity);\n      if (!data) vex_out_of_memory();\n    }\n    ssize_t n = read(fd, data + length, capacity - length);\n    if (n > 0) length += (size_t)n;\n    else if (n == 0) break;\n    else if (errno != EINTR) {\n      int code = errno;\n      free(data);\n      close(fd);\n      return code == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(code, VEX_KIND_UnknownFileSystemError);\n    }\n  }\n  close(fd);\n  unsigned char *items = vex_alloc(length);\n  memcpy(items, data, length);\n  free(data);\n  *out = (vex_Bytes){ (int64_t)length, items };\n  return vex_fs_kind(0);\n}\nstatic Result_Bytes_Error vex_File_bytes(const char *path) {\n  vex_Bytes b = { 0, 0 };\n  VexError e = vex_file_read(path, &b);\n  return (Result_Bytes_Error){ !e.kind, b, e };\n}\n/* The text of a file: a NotUtf8TextError when its bytes are not UTF-8, or hold a 0. */\nstatic Result_String_Error vex_File_content(const char *path) {\n  vex_Bytes b;\n  VexError e = vex_file_read(path, &b);\n  if (e.kind) return (Result_String_Error){ 0, 0, e };\n  Result_String_Error r = vex_Bytes_to_string(b);\n  vex_free(b.items);\n  if (!r.ok) r.error = vex_fs_kind(VEX_KIND_NotUtf8TextError);\n  return r;\n}\nstatic Result_Nothing_Error vex_File_create(const char *path, const char *content) {\n  VexError e;\n  int fd = vex_file_open_new(path, 0666, &e);\n  if (fd < 0) return vex_fs_result(e);\n  return vex_fs_result(vex_close_written(fd, vex_write_all(fd, (const unsigned char *)content, strlen(content))));\n}\n/* Writes to a file that exists: overwrite empties it first, append writes after its end. */\nstatic Result_Nothing_Error vex_file_write(const char *path, int flags, const char *content) {\n  int fd = vex_fs_open(path, O_WRONLY | flags, 0);\n  if (fd < 0) return vex_fs_result(errno == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(errno, VEX_KIND_FileNotFoundError));\n  return vex_fs_result(vex_close_written(fd, vex_write_all(fd, (const unsigned char *)content, strlen(content))));\n}\nstatic Result_Nothing_Error vex_File_overwrite(const char *path, const char *content) { return vex_file_write(path, O_TRUNC, content); }\nstatic Result_Nothing_Error vex_File_append(const char *path, const char *content) { return vex_file_write(path, O_APPEND, content); }\nstatic int vex_File_exists(const char *path) {\n  struct stat st;\n  return stat(path, &st) == 0 && !S_ISDIR(st.st_mode);\n}\nstatic int vex_Directory_exists(const char *path) { return vex_is_directory(path); }\n/* Copies a file to a new one, a part at a time. A copy that failed is removed. */\nstatic VexError vex_file_copy(const char *from, const char *to) {\n  VexError e;\n  int in = vex_file_open_read(from, &e);\n  if (in < 0) return e;\n  struct stat st;\n  int out = vex_file_open_new(to, fstat(in, &st) == 0 ? (int)(st.st_mode & 0777) : 0666, &e);\n  if (out < 0) {\n    close(in);\n    return e;\n  }\n  unsigned char *part = malloc(65536);\n  if (!part) vex_out_of_memory();\n  e = vex_fs_kind(0);\n  for (;;) {\n    ssize_t n = read(in, part, 65536);\n    if (n == 0) break;\n    if (n < 0) {\n      if (errno == EINTR) continue;\n      e = vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);\n      break;\n    }\n    e = vex_write_all(out, part, (size_t)n);\n    if (e.kind) break;\n  }\n  free(part);\n  close(in);\n  e = vex_close_written(out, e);\n  if (e.kind) unlink(to);\n  return e;\n}\nstatic Result_Nothing_Error vex_File_copy(const char *from, const char *to) { return vex_fs_result(vex_file_copy(from, to)); }\n/* Renames, but never onto something that exists: the system refuses it where it can, and\n   it is checked first elsewhere. */\nstatic int vex_rename_new(const char *from, const char *to) {\n#if defined(__APPLE__) && defined(RENAME_EXCL)\n  if (renamex_np(from, to, RENAME_EXCL) == 0) return 0;\n  if (errno != ENOTSUP && errno != EINVAL) return -1;\n#elif defined(__linux__) && defined(SYS_renameat2)\n  if (syscall(SYS_renameat2, AT_FDCWD, from, AT_FDCWD, to, 1 /* RENAME_NOREPLACE */) == 0) return 0;\n  if (errno != ENOSYS && errno != EINVAL) return -1;\n#endif\n  struct stat st;\n  if (lstat(to, &st) == 0) {\n    errno = EEXIST;\n    return -1;\n  }\n  return rename(from, to);\n}\n/* Moves a file: on another disk, it is copied, then the first one is deleted. */\nstatic Result_Nothing_Error vex_File_move(const char *from, const char *to) {\n  struct stat st;\n  if (stat(from, &st) != 0) return vex_fs_result(vex_fs_error(errno, VEX_KIND_FileNotFoundError));\n  if (S_ISDIR(st.st_mode)) return vex_fs_result(vex_fs_kind(VEX_KIND_NotAFileError));\n  if (vex_rename_new(from, to) == 0) return vex_fs_result(vex_fs_kind(0));\n  int code = errno;\n  if (code == EXDEV) {\n    VexError e = vex_file_copy(from, to);\n    if (!e.kind && unlink(from) != 0) e = vex_fs_error(errno, VEX_KIND_FileNotFoundError);\n    return vex_fs_result(e);\n  }\n  if (code == EEXIST)\n    return vex_fs_result(vex_fs_kind(vex_is_directory(to) ? VEX_KIND_NotAFileError : VEX_KIND_FileAlreadyExistsError));\n  return vex_fs_result(vex_fs_error(code, VEX_KIND_ParentDirectoryNotFoundError));\n}\nstatic Result_FileSize_Error vex_File_size(const char *path) {\n  struct stat st;\n  if (stat(path, &st) != 0) return (Result_FileSize_Error){ 0, 0, vex_fs_error(errno, VEX_KIND_FileNotFoundError) };\n  if (S_ISDIR(st.st_mode)) return (Result_FileSize_Error){ 0, 0, vex_fs_kind(VEX_KIND_NotAFileError) };\n  return (Result_FileSize_Error){ 1, (int64_t)st.st_size, vex_fs_kind(0) };\n}\nstatic Result_Nothing_Error vex_File_delete(const char *path) {\n  struct stat st;\n  if (lstat(path, &st) == 0 && S_ISDIR(st.st_mode)) return vex_fs_result(vex_fs_kind(VEX_KIND_NotAFileError));\n  if (unlink(path) != 0) return vex_fs_result(vex_fs_error(errno, VEX_KIND_FileNotFoundError));\n  return vex_fs_result(vex_fs_kind(0));\n}\n/* The error for a folder that cannot be opened: a file there is not a folder. */\nstatic VexError vex_directory_error(const char *path, int code) {\n  struct stat st;\n  if (stat(path, &st) == 0 && !S_ISDIR(st.st_mode)) return vex_fs_kind(VEX_KIND_NotADirectoryError);\n  return vex_fs_error(code, VEX_KIND_DirectoryNotFoundError);\n}\ntypedef struct { const char **items; int64_t length, capacity; } vex_paths;\nstatic void vex_paths_add(vex_paths *l, const char *p) {\n  if (l->length == l->capacity) {\n    l->capacity = l->capacity ? l->capacity * 2 : 16;\n    l->items = realloc(l->items, (size_t)l->capacity * sizeof *l->items);\n    if (!l->items) vex_out_of_memory();\n  }\n  l->items[l->length++] = p;\n}\nstatic int vex_path_order(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }\n/* The files of a folder, and with recursive those of the folders inside it. */\nstatic VexError vex_directory_list(const char *path, int recursive, vex_paths *out) {\n  DIR *d = opendir(path);\n  if (!d) return vex_directory_error(path, errno);\n  VexError e = vex_fs_kind(0);\n  struct dirent *entry;\n  while ((entry = readdir(d))) {\n    if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;\n    const char *child = vex_path_join(path, entry->d_name);\n    if (vex_is_directory(child)) {\n      if (recursive) e = vex_directory_list(child, 1, out);\n      vex_release_text(child);\n      if (e.kind) break;\n    } else vex_paths_add(out, child);\n  }\n  closedir(d);\n  return e;\n}\nstatic Result_List_File_Error vex_Directory_files(const char *path, int recursive) {\n  vex_paths l = { 0, 0, 0 };\n  VexError e = vex_directory_list(path, recursive, &l);\n  if (e.kind) {\n    for (int64_t i = 0; i < l.length; i++) vex_release_text(l.items[i]);\n    free(l.items);\n    return (Result_List_File_Error){ 0, { 0, 0 }, e };\n  }\n  if (l.length) qsort(l.items, (size_t)l.length, sizeof *l.items, vex_path_order);\n  const char **items = vex_alloc((size_t)l.length * sizeof *items);\n  if (l.length) memcpy(items, l.items, (size_t)l.length * sizeof *items);\n  free(l.items);\n  return (Result_List_File_Error){ 1, { l.length, items }, vex_fs_kind(0) };\n}\n/* Makes one folder: a folder already there is a DirectoryAlreadyExistsError. */\nstatic VexError vex_make_directory(const char *path) {\n  if (mkdir(path, 0777) == 0) return vex_fs_kind(0);\n  int code = errno;\n  if (code == EEXIST) return vex_fs_kind(vex_is_directory(path) ? VEX_KIND_DirectoryAlreadyExistsError : VEX_KIND_NotADirectoryError);\n  return vex_fs_error(code, VEX_KIND_ParentDirectoryNotFoundError);\n}\n/* With parents, each missing folder that holds it is made first, from the outside in. */\nstatic Result_Nothing_Error vex_Directory_create(const char *path, int parents) {\n  if (parents) {\n    size_t n = strlen(path);\n    char *prefix = malloc(n + 1);\n    if (!prefix) vex_out_of_memory();\n    for (size_t i = 1; i < n; i++) {\n      if (path[i] != \'/\') continue;\n      memcpy(prefix, path, i);\n      prefix[i] = \'\\0\';\n      VexError e = vex_make_directory(prefix);\n      if (e.kind && e.kind != VEX_KIND_DirectoryAlreadyExistsError) {\n        free(prefix);\n        return vex_fs_result(e.kind == VEX_KIND_ParentDirectoryNotFoundError ? vex_fs_kind(VEX_KIND_UnknownFileSystemError) : e);\n      }\n    }\n    free(prefix);\n  }\n  return vex_fs_result(vex_make_directory(path));\n}\n/* Deletes a folder, only when it is empty. */\nstatic Result_Nothing_Error vex_Directory_delete(const char *path) {\n  if (rmdir(path) == 0) return vex_fs_result(vex_fs_kind(0));\n  int code = errno;\n  if (code == ENOTEMPTY || code == EEXIST) return vex_fs_result(vex_fs_kind(VEX_KIND_DirectoryNotEmptyError));\n  return vex_fs_result(vex_directory_error(path, code));\n}\n/* A size: the exact number of bytes, and as people read it, by powers of 1000. The same\n   steps as file_size_text in vexc --run. */\nstatic int64_t vex_FileSize_byte_count(int64_t a) { return a; }\nstatic const char *vex_FileSize_to_text(int64_t a) {\n  char text[64];\n  if (a < 1000) snprintf(text, sizeof text, a == 1 ? "1 byte" : "%lld bytes", (long long)a);\n  else {\n    static const char *names[] = { "KB", "MB", "GB", "TB", "PB", "EB" };\n    int64_t unit = 1000;\n    for (int i = 0; i < 6; i++) {\n      int64_t d = unit / 10;\n      int64_t tenths = a / d + (a % d >= (d + 1) / 2 ? 1 : 0);\n      if (tenths >= 10000 && i < 5) { unit *= 1000; continue; }\n      if (tenths % 10 == 0) snprintf(text, sizeof text, "%lld %s", (long long)(tenths / 10), names[i]);\n      else snprintf(text, sizeof text, "%lld.%lld %s", (long long)(tenths / 10), (long long)(tenths % 10), names[i]);\n      break;\n    }\n  }\n  return vex_concat(1, text);\n}\nstatic int vex_Symbol_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }\nstatic double vex_Integer_to_float(int64_t a) { return (double)a; }\n/* A number written the way Vex writes one: -12, or 2.5 when decimals are allowed. */\nstatic int vex_number_text(const char *s, int decimals) {\n  const char *p = s + (*s == \'-\');\n  const char *q = p;\n  while (*q >= \'0\' && *q <= \'9\') q++;\n  if (q == p) return 0;\n  if (*q == \'\\0\') return 1;\n  if (!decimals || *q != \'.\') return 0;\n  const char *r = ++q;\n  while (*r >= \'0\' && *r <= \'9\') r++;\n  return r > q && *r == \'\\0\';\n}\nstatic Result_Integer_Error vex_String_to_integer(const char *a) {\n  if (!vex_number_text(a, 0)) return vex_integer_error(VEX_KIND_ConversionError);\n  errno = 0;\n  long long n = strtoll(a, 0, 10);\n  if (errno == ERANGE) return vex_integer_error(VEX_KIND_ConversionError);\n  return (Result_Integer_Error){ 1, (int64_t)n, { 0, 0, 0 } };\n}\nstatic Result_Float_Error vex_String_to_float(const char *a) {\n  double f = vex_number_text(a, 1) ? strtod(a, 0) : NAN;\n  if (!isfinite(f)) return (Result_Float_Error){ 0, 0.0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };\n  return (Result_Float_Error){ 1, f == 0.0 ? 0.0 : f, { 0, 0, 0 } };\n}\n/* An Integer holds -2^63 up to 2^63 - 1. */\nstatic Result_Integer_Error vex_float_to_integer(double r) {\n  if (!(r >= -9223372036854775808.0 && r < 9223372036854775808.0)) return vex_integer_error(VEX_KIND_OverflowError);\n  return (Result_Integer_Error){ 1, (int64_t)r, { 0, 0, 0 } };\n}\nstatic Result_Integer_Error vex_Float_round(double a) { return vex_float_to_integer(round(a)); }\nstatic Result_Integer_Error vex_Float_floor(double a) { return vex_float_to_integer(floor(a)); }\nstatic Result_Integer_Error vex_Float_ceil(double a) { return vex_float_to_integer(ceil(a)); }\nstatic int vex_Boolean_not(int a) { return !a; }\n/* Functions, not && and ||: both sides are always evaluated, like any argument. */\nstatic int vex_Boolean_and(int a, int b) { return a && b; }\nstatic int vex_Boolean_or(int a, int b) { return a || b; }\n\n/* A Decimal is digits / 10^scale, with 64-bit digits and a scale from 0 to 18. The\n   compiler runs the same steps when it checks a constructor at compile time. */\nstatic const int64_t vex_pow10[19] = {\n  1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000, 10000000000,\n  100000000000, 1000000000000, 10000000000000, 100000000000000, 1000000000000000,\n  10000000000000000, 100000000000000000, 1000000000000000000\n};\nstatic Result_Decimal_Error vex_decimal_ok(int64_t digits, int scale) {\n  return (Result_Decimal_Error){ 1, (vex_Decimal){ digits, scale }, { 0, 0, 0 } };\n}\nstatic Result_Decimal_Error vex_decimal_error(int kind) {\n  return (Result_Decimal_Error){ 0, (vex_Decimal){ 0, 0 }, (VexError){ kind, 0, 0 } };\n}\nstatic int vex_decimal_rescale(vex_Decimal a, int scale, int64_t *out) {\n  return !__builtin_mul_overflow(a.digits, vex_pow10[scale - a.scale], out);\n}\n\n/* Random: bytes from the system\'s secure source, which has no seed to guess. */\nstatic void vex_random_fill(void *p, size_t n) {\n  char *b = p;\n  while (n) {\n    size_t k = n > 256 ? 256 : n;\n    if (getentropy(b, k) != 0) {\n      fputs("The system gave no random bytes.\\n", stderr);\n      exit(70);\n    }\n    b += k;\n    n -= k;\n  }\n}\nstatic uint64_t vex_random_u64(void) {\n  uint64_t r;\n  vex_random_fill(&r, sizeof r);\n  return r;\n}\n/* A number from 0 to n - 1, each as likely: the few draws that would favour the small\n   numbers are drawn again. */\nstatic uint64_t vex_random_below(uint64_t n) {\n  uint64_t least = -n % n, r;\n  do r = vex_random_u64(); while (r < least);\n  return r % n;\n}\n/* From minimum to maximum, both included. The whole range of Integer has 2^64 values. */\nstatic uint64_t vex_random_between(int64_t minimum, int64_t maximum) {\n  uint64_t span = (uint64_t)maximum - (uint64_t)minimum + 1;\n  return (uint64_t)minimum + (span == 0 ? vex_random_u64() : vex_random_below(span));\n}\nstatic Result_Integer_Error vex_random_integer(int64_t minimum, int64_t maximum) {\n  if (minimum > maximum) return vex_integer_error(VEX_KIND_EmptyRangeError);\n  return (Result_Integer_Error){ 1, (int64_t)vex_random_between(minimum, maximum), { 0, 0, 0 } };\n}\n/* `length` bytes from the system\'s secure source. */\nstatic Result_Bytes_Error vex_random_bytes(int64_t length) {\n  if (length < 0) return (Result_Bytes_Error){ 0, { 0, 0 }, (VexError){ VEX_KIND_NegativeLengthError, 0, 0 } };\n  unsigned char *items = vex_alloc((size_t)length);\n  vex_random_fill(items, (size_t)length);\n  return (Result_Bytes_Error){ 1, { length, items }, (VexError){ 0, 0, 0 } };\n}\n/* A value with `scale` digits after the dot, from minimum to maximum, both included:\n   the bounds are never rounded, so the value always lies between them. In 128 bits,\n   the bounds at that scale cannot overflow; only the value can fail to fit a Decimal. */\nstatic __int128 vex_random_bound(vex_Decimal a, int scale, int up) {\n  if (scale >= a.scale) return (__int128)a.digits * vex_pow10[scale - a.scale];\n  int64_t q = vex_pow10[a.scale - scale], d = a.digits / q, r = a.digits % q;\n  if (r != 0 && up && a.digits > 0) d++;\n  if (r != 0 && !up && a.digits < 0) d--;\n  return d;\n}\nstatic Result_Decimal_Error vex_random_decimal(vex_Decimal minimum, vex_Decimal maximum, int64_t scale) {\n  if (scale < 0 || scale > 18) return vex_decimal_error(VEX_KIND_OverflowError);\n  __int128 low = vex_random_bound(minimum, (int)scale, 1), high = vex_random_bound(maximum, (int)scale, 0);\n  if (low > high) return vex_decimal_error(VEX_KIND_EmptyRangeError);\n  if (low < INT64_MIN || high > INT64_MAX) return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok((int64_t)vex_random_between((int64_t)low, (int64_t)high), (int)scale);\n}\nstatic Result_Decimal_Error vex_Decimal_add(vex_Decimal a, vex_Decimal b) {\n  int s = a.scale > b.scale ? a.scale : b.scale;\n  int64_t x, y, r;\n  if (!vex_decimal_rescale(a, s, &x) || !vex_decimal_rescale(b, s, &y) || __builtin_add_overflow(x, y, &r))\n    return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok(r, s);\n}\nstatic Result_Decimal_Error vex_Decimal_subtract(vex_Decimal a, vex_Decimal b) {\n  int s = a.scale > b.scale ? a.scale : b.scale;\n  int64_t x, y, r;\n  if (!vex_decimal_rescale(a, s, &x) || !vex_decimal_rescale(b, s, &y) || __builtin_sub_overflow(x, y, &r))\n    return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok(r, s);\n}\n/* Every digit is kept: 2.50 times 1.2 is 3.000. */\nstatic Result_Decimal_Error vex_Decimal_multiply(vex_Decimal a, vex_Decimal b) {\n  int64_t r;\n  if (a.scale + b.scale > 18 || __builtin_mul_overflow(a.digits, b.digits, &r))\n    return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok(r, a.scale + b.scale);\n}\n/* Whole parts first, then the parts after the dot, which always fit side by side. */\nstatic int vex_decimal_compare(vex_Decimal a, vex_Decimal b) {\n  int64_t ia = a.digits / vex_pow10[a.scale], ib = b.digits / vex_pow10[b.scale];\n  if (ia != ib) return ia < ib ? -1 : 1;\n  int s = a.scale > b.scale ? a.scale : b.scale;\n  int64_t fa = (a.digits % vex_pow10[a.scale]) * vex_pow10[s - a.scale];\n  int64_t fb = (b.digits % vex_pow10[b.scale]) * vex_pow10[s - b.scale];\n  return (fa > fb) - (fa < fb);\n}\nstatic int vex_Decimal_equals(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) == 0; }\n\n/* Maps: keys and values in the order they were added, and slots, a table that finds\n   the place of a key from its hash. A slot holds that place plus one, or 0 when empty.\n   There are always at least twice as many slots as keys, so a search ends quickly. */\ntypedef uint64_t (*vex_key_hash)(const void *);\ntypedef int (*vex_key_equals)(const void *, const void *);\nstatic uint64_t vex_mix(uint64_t x) {\n  x ^= x >> 30; x *= 0xbf58476d1ce4e5b9ULL;\n  x ^= x >> 27; x *= 0x94d049bb133111ebULL;\n  return x ^ (x >> 31);\n}\nstatic uint64_t vex_hash_Integer(const void *p) { return vex_mix((uint64_t)*(const int64_t *)p); }\nstatic int vex_key_equals_Integer(const void *a, const void *b) { return *(const int64_t *)a == *(const int64_t *)b; }\nstatic uint64_t vex_hash_Boolean(const void *p) { return vex_mix(!*(const int *)p); }\nstatic int vex_key_equals_Boolean(const void *a, const void *b) { return !*(const int *)a == !*(const int *)b; }\nstatic uint64_t vex_hash_String(const void *p) {\n  uint64_t h = 1469598103934665603ULL;\n  for (const unsigned char *s = (const unsigned char *)*(const char *const *)p; *s; s++) h = (h ^ *s) * 1099511628211ULL;\n  return vex_mix(h);\n}\nstatic int vex_key_equals_String(const void *a, const void *b) {\n  return strcmp(*(const char *const *)a, *(const char *const *)b) == 0;\n}\n/* 2.5 and 2.50 are the same key: the zeros at the end are dropped before hashing. */\nstatic uint64_t vex_hash_Decimal(const void *p) {\n  vex_Decimal d = *(const vex_Decimal *)p;\n  while (d.scale > 0 && d.digits % 10 == 0) { d.digits /= 10; d.scale--; }\n  return vex_mix((uint64_t)d.digits ^ ((uint64_t)d.scale << 58));\n}\nstatic int vex_key_equals_Decimal(const void *a, const void *b) {\n  return vex_decimal_compare(*(const vex_Decimal *)a, *(const vex_Decimal *)b) == 0;\n}\n/* An enumerable is known by its tag alone. */\nstatic uint64_t vex_hash_tag(const void *p) { return vex_mix((uint64_t)*(const int *)p); }\nstatic int vex_key_equals_tag(const void *a, const void *b) { return *(const int *)a == *(const int *)b; }\n\n/* The place of key in the map, or -1. */\nstatic int64_t vex_map_find(vex_Map m, const void *key, size_t ks, vex_key_hash hash, vex_key_equals equals) {\n  if (m.capacity == 0) return -1;\n  for (uint64_t i = hash(key) & (uint64_t)(m.capacity - 1);; i = (i + 1) & (uint64_t)(m.capacity - 1)) {\n    int64_t s = m.slots[i];\n    if (s == 0) return -1;\n    if (equals((const char *)m.keys + (s - 1) * ks, key)) return s - 1;\n  }\n}\n/* A map of n keys and values, in order. A key given again keeps its first place, with the\n   last value given for it. */\nstatic vex_Map vex_map_build(int64_t n, const void *keys, const void *values, size_t ks, size_t vs,\n                             vex_key_hash hash, vex_key_equals equals) {\n  vex_Map m = { 0, vex_alloc(n * ks), vex_alloc(n * vs), 0, 1 };\n  while (m.capacity < 2 * n) m.capacity *= 2;\n  m.slots = vex_alloc(m.capacity * sizeof(int64_t));\n  memset(m.slots, 0, m.capacity * sizeof(int64_t));\n  for (int64_t i = 0; i < n; i++) {\n    const char *key = (const char *)keys + i * ks, *value = (const char *)values + i * vs;\n    int64_t j = vex_map_find(m, key, ks, hash, equals);\n    if (j >= 0) { memcpy((char *)m.values + j * vs, value, vs); continue; }\n    uint64_t s = hash(key) & (uint64_t)(m.capacity - 1);\n    while (m.slots[s]) s = (s + 1) & (uint64_t)(m.capacity - 1);\n    memcpy((char *)m.keys + m.length * ks, key, ks);\n    memcpy((char *)m.values + m.length * vs, value, vs);\n    m.slots[s] = ++m.length;\n  }\n  return m;\n}\n/* A new map: the same, with key holding value, at the end when the key is new. */\nstatic vex_Map vex_map_with(vex_Map m, const void *key, const void *value, size_t ks, size_t vs,\n                            vex_key_hash hash, vex_key_equals equals) {\n  char *keys = vex_alloc((m.length + 1) * ks), *values = vex_alloc((m.length + 1) * vs);\n  memcpy(keys, m.keys, m.length * ks);\n  memcpy(values, m.values, m.length * vs);\n  memcpy(keys + m.length * ks, key, ks);\n  memcpy(values + m.length * vs, value, vs);\n  vex_Map r = vex_map_build(m.length + 1, keys, values, ks, vs, hash, equals);\n  vex_free(keys);\n  vex_free(values);\n  return r;\n}\n/* Sets are maps whose values take no room. Both sets\' values, in order, without duplicates. */\nstatic vex_Map vex_set_union(vex_Map a, vex_Map b, size_t ks, vex_key_hash hash, vex_key_equals equals) {\n  char *keys = vex_alloc((a.length + b.length) * ks);\n  memcpy(keys, a.keys, a.length * ks);\n  memcpy(keys + a.length * ks, b.keys, b.length * ks);\n  vex_Map r = vex_map_build(a.length + b.length, keys, keys, ks, 0, hash, equals);\n  vex_free(keys);\n  return r;\n}\n/* The values of a that b has too (present = 1), or that b does not have (present = 0). */\nstatic vex_Map vex_set_keep(vex_Map a, vex_Map b, int present, size_t ks, vex_key_hash hash, vex_key_equals equals) {\n  char *keys = vex_alloc(a.length * ks);\n  int64_t n = 0;\n  for (int64_t i = 0; i < a.length; i++) {\n    const char *key = (const char *)a.keys + i * ks;\n    if ((vex_map_find(b, key, ks, hash, equals) >= 0) == present) memcpy(keys + n++ * ks, key, ks);\n  }\n  vex_Map r = vex_map_build(n, keys, keys, ks, 0, hash, equals);\n  vex_free(keys);\n  return r;\n}\n/* A new map: the same, without key. Always new, even without the key: its blocks are its own. */\nstatic vex_Map vex_map_without(vex_Map m, const void *key, size_t ks, size_t vs, vex_key_hash hash, vex_key_equals equals) {\n  int64_t j = vex_map_find(m, key, ks, hash, equals);\n  if (j < 0) return vex_map_build(m.length, m.keys, m.values, ks, vs, hash, equals);\n  char *keys = vex_alloc(m.length * ks), *values = vex_alloc(m.length * vs);\n  memcpy(keys, m.keys, j * ks);\n  memcpy(values, m.values, j * vs);\n  memcpy(keys + j * ks, (const char *)m.keys + (j + 1) * ks, (m.length - j - 1) * ks);\n  memcpy(values + j * vs, (const char *)m.values + (j + 1) * vs, (m.length - j - 1) * vs);\n  vex_Map r = vex_map_build(m.length - 1, keys, values, ks, vs, hash, equals);\n  vex_free(keys);\n  vex_free(values);\n  return r;\n}\nstatic int vex_Decimal_is_less_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) < 0; }\nstatic int vex_Decimal_is_greater_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) > 0; }\nstatic int vex_Decimal_is_between(vex_Decimal a, vex_Decimal minimum, vex_Decimal maximum) {\n  return vex_decimal_compare(a, minimum) >= 0 && vex_decimal_compare(a, maximum) <= 0;\n}\n/* What a division leaves after the kept digits, compared with half of the last one. */\nenum { VEX_EXACT, VEX_BELOW_HALF, VEX_HALF, VEX_ABOVE_HALF };\nstatic uint64_t vex_magnitude(int64_t d) { return d < 0 ? 0 - (uint64_t)d : (uint64_t)d; }\n/* The magnitude of ua / ub * 10^e, cut to a whole number, and what it leaves; 0 when it\n   cannot fit. Each digit is found by adding the remainder ten times, so nothing\n   overflows. */\nstatic int vex_magnitude_divide(uint64_t ua, uint64_t ub, int e, uint64_t *q, int *rest) {\n  if (e >= 0) {\n    uint64_t t = ua / ub, r = ua % ub;\n    for (int i = 0; i < e; i++) {\n      if (t > 922337203685477580ULL) return 0;\n      uint64_t r10 = 0, digit = 0;\n      for (int j = 0; j < 10; j++) {\n        r10 += r;\n        if (r10 >= ub) { r10 -= ub; digit++; }\n      }\n      t = t * 10 + digit;\n      r = r10;\n    }\n    *q = t;\n    *rest = r == 0 ? VEX_EXACT : r < ub - r ? VEX_BELOW_HALF : r == ub - r ? VEX_HALF : VEX_ABOVE_HALF;\n  } else {\n    uint64_t p = (uint64_t)vex_pow10[-e], t = ua / ub, r = ua % ub, m = t % p, half = p / 2;\n    *q = t / p;\n    *rest = m == 0 && r == 0 ? VEX_EXACT\n          : m < half ? VEX_BELOW_HALF\n          : m == half ? (r == 0 ? VEX_HALF : VEX_ABOVE_HALF)\n          : VEX_ABOVE_HALF;\n  }\n  return 1;\n}\n/* Rounds the magnitude q by the tag of a Rounding: HalfEven, HalfUp, Up, Down, Ceiling,\n   Floor, from 1. */\nstatic int vex_decimal_rounded(int rounding, int negative, uint64_t q, int rest, int64_t *out) {\n  int up = 0;\n  if (rest != VEX_EXACT) switch (rounding) {\n    case 1: up = rest == VEX_ABOVE_HALF || (rest == VEX_HALF && (q & 1)); break;\n    case 2: up = rest != VEX_BELOW_HALF; break;\n    case 3: up = 1; break;\n    case 4: up = 0; break;\n    case 5: up = !negative; break;\n    default: up = negative;\n  }\n  q += up;\n  if (negative) {\n    if (q > 9223372036854775808ULL) return 0;\n    *out = q == 9223372036854775808ULL ? INT64_MIN : -(int64_t)q;\n  } else {\n    if (q > 9223372036854775807ULL) return 0;\n    *out = (int64_t)q;\n  }\n  return 1;\n}\nstatic Result_Decimal_Error vex_decimal_divide(vex_Decimal a, vex_Decimal b, int64_t scale, int rounding) {\n  if (b.digits == 0) return vex_decimal_error(VEX_KIND_DivisionByZeroError);\n  if (scale < 0 || scale > 18) return vex_decimal_error(VEX_KIND_OverflowError);\n  uint64_t q;\n  int rest;\n  int64_t d;\n  if (!vex_magnitude_divide(vex_magnitude(a.digits), vex_magnitude(b.digits), (int)scale + b.scale - a.scale, &q, &rest)\n      || !vex_decimal_rounded(rounding, (a.digits < 0) != (b.digits < 0), q, rest, &d))\n    return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok(d, (int)scale);\n}\nstatic Result_Decimal_Error vex_Decimal_divide(vex_Decimal a, vex_Decimal b, int64_t scale, vex_E_Rounding rounding) {\n  return vex_decimal_divide(a, b, scale, rounding.tag);\n}\nstatic Result_Decimal_Error vex_Decimal_round(vex_Decimal a, int64_t scale, vex_E_Rounding rounding) {\n  return vex_decimal_divide(a, (vex_Decimal){ 1, 0 }, scale, rounding.tag);\n}\n/* Written with its scale: 2.50 reads "2.50", and 0.05 keeps its 0. */\nstatic const char *vex_Decimal_to_string(vex_Decimal a) {\n  if (a.scale == 0) return vex_integer_to_text(a.digits);\n  char digits[24];\n  int n = snprintf(digits, sizeof digits, "%llu", (unsigned long long)vex_magnitude(a.digits));\n  int whole = n - a.scale;\n  char *s = vex_alloc(48), *p = s;\n  if (a.digits < 0) *p++ = \'-\';\n  if (whole > 0) { memcpy(p, digits, whole); p += whole; } else *p++ = \'0\';\n  *p++ = \'.\';\n  for (int i = whole; i < 0; i++) *p++ = \'0\';\n  int from = whole > 0 ? whole : 0;\n  memcpy(p, digits + from, n - from);\n  p[n - from] = \'\\0\';\n  return s;\n}\nstatic double vex_Decimal_to_float(vex_Decimal a) {\n  const char *s = vex_Decimal_to_string(a);\n  double f = strtod(s, 0);\n  vex_release_text(s);\n  return f;\n}\nstatic vex_Decimal vex_Integer_to_decimal(int64_t a) { return (vex_Decimal){ a, 0 }; }\nstatic int vex_number_text(const char *s, int decimals);\n/* Read as written: "2.50" keeps its scale, 2. */\nstatic Result_Decimal_Error vex_String_to_decimal(const char *a) {\n  if (!vex_number_text(a, 1)) return vex_decimal_error(VEX_KIND_ConversionError);\n  const char *dot = strchr(a, \'.\');\n  size_t scale = dot ? strlen(dot + 1) : 0;\n  if (scale > 18) return vex_decimal_error(VEX_KIND_ConversionError);\n  char *digits = vex_alloc(strlen(a) + 1), *p = digits;\n  for (const char *c = a; *c; c++) if (*c != \'.\') *p++ = *c;\n  *p = \'\\0\';\n  errno = 0;\n  long long d = strtoll(digits, 0, 10);\n  vex_free(digits);\n  if (errno == ERANGE) return vex_decimal_error(VEX_KIND_ConversionError);\n  return vex_decimal_ok((int64_t)d, (int)scale);\n}\n/* A Float is read with the 15 digits Float.to_string writes, so 0.1 is 0.1 and not its\n   binary 0.1000000000000000055, then rounded to the scale. */\nstatic Result_Decimal_Error vex_Float_to_decimal(double f, int64_t scale, vex_E_Rounding rounding) {\n  if (scale < 0 || scale > 18) return vex_decimal_error(VEX_KIND_OverflowError);\n  char text[48], digits[24];\n  snprintf(text, sizeof text, "%.14e", f);\n  char *e_at = strchr(text, \'e\');\n  int k = 0;\n  for (char *c = text; c < e_at; c++) if (*c != \'.\') digits[k++] = *c;\n  digits[k] = \'\\0\';\n  int64_t d = strtoll(digits, 0, 10), r;\n  int e = atoi(e_at + 1) - 14 + (int)scale;\n  if (d == 0) return vex_decimal_ok(0, (int)scale);\n  if (e >= 0) {\n    if (e > 18 || __builtin_mul_overflow(d, vex_pow10[e], &r)) return vex_decimal_error(VEX_KIND_OverflowError);\n    return vex_decimal_ok(r, (int)scale);\n  }\n  uint64_t q = 0;\n  int rest = VEX_BELOW_HALF;\n  if (-e <= 18) vex_magnitude_divide(vex_magnitude(d), 1, e, &q, &rest);\n  if (!vex_decimal_rounded(rounding.tag, d < 0, q, rest, &r)) return vex_decimal_error(VEX_KIND_OverflowError);\n  return vex_decimal_ok(r, (int)scale);\n}\n\nstatic void vex_out_of_memory(void) {\n  fputs("vex: out of memory\\n", stderr);\n  abort();\n}\n\nstatic const char *vex_integer_to_text(int64_t n) {\n  char *s = vex_alloc(21);\n  snprintf(s, 21, "%lld", (long long)n);\n  return s;\n}\n\n/* 15 significant digits, and always a dot: 200.0 reads "200.0". The compiler formats\n   Floats the same way when it runs a constructor at compile time. */\nstatic const char *vex_float_to_text(double f) {\n  char *s = vex_alloc(32);\n  snprintf(s, 30, "%.15g", f);\n  if (!strpbrk(s, ".e")) strcat(s, ".0");\n  return s;\n}\n\n/* Every value on the heap is allocated here, behind a header holding its counter: the\n   number of things using it. An empty list still gets a valid pointer. */\nstatic int64_t vex_live = 0, vex_live_peak = 0;\nstatic void *vex_alloc(size_t size) {\n  vex_Head *h = malloc(sizeof *h + (size ? size : 1));\n  if (!h) vex_out_of_memory();\n  h->refs = 1;\n  h->check = VEX_CHECK;\n  if (++vex_live > vex_live_peak) vex_live_peak = vex_live;\n  return h + 1;\n}\n/* The header of a value. A value without one is a bug in vexc: stop at once. */\nstatic vex_Head *vex_head(const void *p) {\n  vex_Head *h = (vex_Head *)p - 1;\n  if (h->check != VEX_CHECK) {\n    fputs("vex: a value without a counter was counted\\n", stderr);\n    abort();\n  }\n  return h;\n}\n/* One more user. A text written in the code is never freed, so it is never counted. */\n__attribute__((unused)) static void vex_retain(const void *p) {\n  vex_Head *h = vex_head(p);\n  if (h->refs > 0) h->refs++;\n}\n/* One user less: 1 when that was the last one, and the caller must then release what the\n   value holds and free it. */\n__attribute__((unused)) static int vex_drop(const void *p) {\n  vex_Head *h = vex_head(p);\n  return h->refs > 0 && --h->refs == 0;\n}\nstatic void vex_free(const void *p) {\n  vex_Head *h = vex_head(p);\n  h->check = 0;\n  vex_live--;\n  free(h);\n}\n/* A text given to one more user, who will release it. */\nstatic const char *vex_share(const char *p) {\n  vex_retain(p);\n  return p;\n}\n/* A user of a text is done with it: freed when it was the last. */\nstatic void vex_release_text(const char *p) {\n  if (vex_drop(p)) vex_free(p);\n}\n/* A stored function\'s values: its block starts with how to release them. */\nstatic void *vex_share_env(void *env) {\n  if (env) vex_retain(env);\n  return env;\n}\nstatic void vex_release_env(void *env) {\n  if (env && vex_drop(env)) {\n    (*(void (**)(void *))env)(env);\n    vex_free(env);\n  }\n}\n/* With VEX_LEAKS set to a file, the program writes there how many values it left alive,\n   then the most it held at once. */\nstatic const char *vex_leaks_file = 0;\nstatic void vex_leaks_report(void) {\n  FILE *f = fopen(vex_leaks_file, "w");\n  if (!f) return;\n  fprintf(f, "%lld\\n%lld\\n", (long long)vex_live, (long long)vex_live_peak);\n  fclose(f);\n}\nstatic void vex_leaks_start(void) {\n  vex_leaks_file = getenv("VEX_LEAKS");\n  if (vex_leaks_file && *vex_leaks_file) atexit(vex_leaks_report);\n}\n\nstatic const char *vex_join(int64_t length, const char **items, const char *separator) {\n  size_t total = 1, gap = strlen(separator);\n  for (int64_t i = 0; i < length; i++) total += strlen(items[i]) + (i ? gap : 0);\n  char *s = vex_alloc(total), *end = s;\n  for (int64_t i = 0; i < length; i++) {\n    if (i) { memcpy(end, separator, gap); end += gap; }\n    size_t n = strlen(items[i]);\n    memcpy(end, items[i], n);\n    end += n;\n  }\n  *end = \'\\0\';\n  return s;\n}\n\n/* Assertions: Result.Ok, or an AssertionError whose payload is the message. */\nstatic Result_Nothing_Error vex_assertion(int passed, const char *message) {\n  if (passed) return (Result_Nothing_Error){ 1, 0, { 0, 0, 0 } };\n  return (Result_Nothing_Error){ 0, 0, (VexError){ VEX_KIND_AssertionError, 0, (void *)message } };\n}\nstatic const char *vex_boolean_text(int b) { return b ? VEX_TEXT("Boolean.True") : VEX_TEXT("Boolean.False"); }\nstatic const char *vex_quoted(const char *s) { return vex_concat(3, "\\"", s, "\\""); }\nstatic Result_Nothing_Error vex_assert_true(int value) {\n  return vex_assertion(value, VEX_TEXT("Expected Boolean.True, but got Boolean.False."));\n}\nstatic Result_Nothing_Error vex_assert_fail(const char *message) { return vex_assertion(0, message); }\nstatic Result_Nothing_Error vex_assert_false(int value) {\n  return vex_assertion(!value, VEX_TEXT("Expected Boolean.False, but got Boolean.True."));\n}\n#define VEX_ASSERT_EQUAL(Name, CType, Same, Text) \\\n  static Result_Nothing_Error vex_assert_equal_##Name(CType actual, CType expected) { \\\n    if (Same) return vex_assertion(1, 0); \\\n    const char *e = Text(expected), *a = Text(actual); \\\n    const char *message = vex_concat(5, "Expected ", e, ", but got ", a, "."); \\\n    vex_release_text(e); \\\n    vex_release_text(a); \\\n    return vex_assertion(0, message); \\\n  }\nVEX_ASSERT_EQUAL(Integer, int64_t, actual == expected, vex_integer_to_text)\nVEX_ASSERT_EQUAL(Float, double, actual == expected, vex_float_to_text)\nVEX_ASSERT_EQUAL(String, const char *, strcmp(actual, expected) == 0, vex_quoted)\nVEX_ASSERT_EQUAL(Boolean, int, (!actual) == (!expected), vex_boolean_text)\nVEX_ASSERT_EQUAL(Decimal, vex_Decimal, vex_decimal_compare(actual, expected) == 0, vex_Decimal_to_string)\nstatic const char *vex_symbol_text(const char *r) { return vex_concat(3, "Symbol(value = \\"", r, "\\")"); }\nVEX_ASSERT_EQUAL(Symbol, const char *, strcmp(actual, expected) == 0, vex_symbol_text)\nVEX_ASSERT_EQUAL(Bytes, vex_Bytes, vex_Bytes_equals(actual, expected), vex_bytes_text)\n\n/* Test.run: runs each test in order, prints one line for it, then a summary. The exit\n   code is 0 when every test passed, 1 otherwise, or when the output failed. */\nstatic int vex_test_run(int64_t length, void *items) {\n  vex_Test *tests = items;\n  int64_t passed = 0, failed = 0;\n  int output_ok = 1;\n  for (int64_t i = 0; i < length; i++) {\n    Result_Nothing_Error r = tests[i].run(tests[i].env);\n    const char *line;\n    if (r.ok) { passed++; line = vex_concat(2, "\\xe2\\x9c\\x93 ", tests[i].name); }\n    else {\n      failed++;\n      const char *message = vex_error_message(r.error);\n      line = vex_concat(4, "\\xe2\\x9c\\x97 ", tests[i].name, ": ", message);\n      vex_release_text(message);\n      vex_release_Error(r.error);\n    }\n    if (!vex_output_log(line).ok) output_ok = 0;\n    vex_release_text(line);\n  }\n  const char *p = vex_integer_to_text(passed), *f = vex_integer_to_text(failed);\n  const char *summary = vex_concat(4, p, " passed, ", f, " failed");\n  if (!vex_output_log(summary).ok) output_ok = 0;\n  vex_release_text(summary);\n  vex_release_text(p);\n  vex_release_text(f);\n  return failed == 0 && output_ok ? 0 : 1;\n}\n\nstatic const char *vex_concat(int count, ...) {\n  va_list ap;\n  size_t length = 0;\n  va_start(ap, count);\n  for (int i = 0; i < count; i++) length += strlen(va_arg(ap, const char *));\n  va_end(ap);\n  char *s = vex_alloc(length + 1);\n  s[0] = \'\\0\';\n  va_start(ap, count);\n  for (int i = 0; i < count; i++) strcat(s, va_arg(ap, const char *));\n  va_end(ap);\n  return s;\n}\n\n',Z$=cd,_a="typedef struct { int64_t length; void *keys; void *values; int64_t *slots; int64_t capacity; } vex_Map;\n",_b="typedef struct { int64_t length; unsigned char *items; } vex_Bytes;\n",_c="typedef struct { int64_t digits; int scale; } vex_Decimal;\n",_d="typedef struct { int kind; int code; void *payload; } VexError;\n",_f=o,_g="#ifdef __APPLE__\n#include <sys/random.h>\n#endif\n#ifdef __linux__\n#include <sys/syscall.h>\n#endif\n\n",_h="#include <unistd.h>\n#include <fcntl.h>\n#include <dirent.h>\n#include <sys/stat.h>\n",_i="#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n",_j="#include <errno.h>\n#include <math.h>\n#include <poll.h>\n#include <signal.h>\n#include <stdarg.h>\n",_k=o,P0="vexc: a try was left inside a statement",PS=er,PO=[0,[8,[0,0,3],0,[0,17],0],"%.17g"],PP=k2,PK="\n  ",PM=bE,PL=[0,[11,"{0x",[4,6,0,0,[11,",0x",[4,6,0,0,[12,44,[4,0,0,0,[11,"},",[2,0,0]]]]]]]],"{0x%x,0x%x,%d},%s"],PN=[0,[11,"\n/* Symbols: one character as people see it, by Unicode's extended grapheme clusters.\n   Each range of code points: first, last, then its Grapheme_Cluster_Break (low 4 bits),\n   Extended_Pictographic (16) and Indic_Conjunct_Break (32 Linker, 64 Consonant, 96 Extend). */\nstatic const uint32_t vex_grapheme_ranges[",[4,0,0,0,[11,"][3] = {\n  ",[2,0,[11,"\n};\nstatic int vex_grapheme_value(uint32_t c) {\n  int lo = 0, hi = ",[4,0,0,0,[11,";\n  while (lo <= hi) {\n    int mid = (lo + hi) / 2;\n    if (c < vex_grapheme_ranges[mid][0]) hi = mid - 1;\n    else if (c > vex_grapheme_ranges[mid][1]) lo = mid + 1;\n    else return (int)vex_grapheme_ranges[mid][2];\n  }\n  return 0;\n}\n/* The code point at s[*i], moving *i past it. A byte that does not start a valid UTF-8\n   sequence counts as one code point. */\nstatic uint32_t vex_utf8_decode(const char *text, size_t *i) {\n  const unsigned char *s = (const unsigned char *)text + *i;\n  uint32_t b = s[0];\n#define VEX_CONT(k) ((s[k] & 0xC0) == 0x80)\n  if (b < 0x80) { *i += 1; return b; }\n  if ((b & 0xE0) == 0xC0 && VEX_CONT(1)) { *i += 2; return ((b & 0x1F) << 6) | (s[1] & 0x3F); }\n  if ((b & 0xF0) == 0xE0 && VEX_CONT(1) && VEX_CONT(2)) {\n    *i += 3;\n    return ((b & 0x0F) << 12) | ((uint32_t)(s[1] & 0x3F) << 6) | (s[2] & 0x3F);\n  }\n  if ((b & 0xF8) == 0xF0 && VEX_CONT(1) && VEX_CONT(2) && VEX_CONT(3)) {\n    *i += 4;\n    return ((b & 0x07) << 18) | ((uint32_t)(s[1] & 0x3F) << 12) | ((uint32_t)(s[2] & 0x3F) << 6) | (s[3] & 0x3F);\n  }\n#undef VEX_CONT\n  *i += 1;\n  return 0xFFFD;\n}\nenum { VEX_GB_CR = 1, VEX_GB_LF, VEX_GB_CONTROL, VEX_GB_EXTEND, VEX_GB_ZWJ, VEX_GB_RI, VEX_GB_PREPEND,\n       VEX_GB_SPACING, VEX_GB_L, VEX_GB_V, VEX_GB_T, VEX_GB_LV, VEX_GB_LVT };\n/* Regional indicators so far, and the sequences rules GB11 and GB9c look for. */\ntypedef struct { int ri, pictographic, after_zwj, consonant, linker; } vex_symbol_state;\nstatic void vex_symbol_update(vex_symbol_state *st, int v) {\n  int gb = v & 15, incb = v & 96;\n  st->ri = gb == VEX_GB_RI ? st->ri + 1 : 0;\n  if (v & 16) { st->pictographic = 1; st->after_zwj = 0; }\n  else if (st->pictographic && gb == VEX_GB_EXTEND) {}\n  else if (st->pictographic && gb == VEX_GB_ZWJ) { st->pictographic = 0; st->after_zwj = 1; }\n  else { st->pictographic = 0; st->after_zwj = 0; }\n  if (incb == 64) { st->consonant = 1; st->linker = 0; }\n  else if (st->consonant && incb == 32) st->linker = 1;\n  else if (st->consonant && incb == 96) {}\n  else { st->consonant = 0; st->linker = 0; }\n}\nstatic int vex_symbol_breaks(const vex_symbol_state *st, int p, int v) {\n  int a = p & 15, b = v & 15;\n  if (a == VEX_GB_CR && b == VEX_GB_LF) return 0;\n  if (a == VEX_GB_CONTROL || a == VEX_GB_CR || a == VEX_GB_LF) return 1;\n  if (b == VEX_GB_CONTROL || b == VEX_GB_CR || b == VEX_GB_LF) return 1;\n  if (a == VEX_GB_L && (b == VEX_GB_L || b == VEX_GB_V || b == VEX_GB_LV || b == VEX_GB_LVT)) return 0;\n  if ((a == VEX_GB_LV || a == VEX_GB_V) && (b == VEX_GB_V || b == VEX_GB_T)) return 0;\n  if ((a == VEX_GB_LVT || a == VEX_GB_T) && b == VEX_GB_T) return 0;\n  if (b == VEX_GB_EXTEND || b == VEX_GB_ZWJ || b == VEX_GB_SPACING || a == VEX_GB_PREPEND) return 0;\n  if ((v & 96) == 64 && st->consonant && st->linker) return 0;\n  if (a == VEX_GB_ZWJ && st->after_zwj && (v & 16)) return 0;\n  if (a == VEX_GB_RI && b == VEX_GB_RI && st->ri ",[12,37,[11,' 2 == 1) return 0;\n  return 1;\n}\n/* Where the symbol starting at s[i] ends: what came before never changes it. */\nstatic size_t vex_symbol_end(const char *s, size_t i) {\n  vex_symbol_state st = { 0, 0, 0, 0, 0 };\n  int prev = vex_grapheme_value(vex_utf8_decode(s, &i));\n  vex_symbol_update(&st, prev);\n  while (s[i]) {\n    size_t j = i;\n    int v = vex_grapheme_value(vex_utf8_decode(s, &j));\n    if (vex_symbol_breaks(&st, prev, v)) break;\n    vex_symbol_update(&st, v);\n    prev = v;\n    i = j;\n  }\n  return i;\n}\n/* Symbols, not bytes: "\xc3\xa9t\xc3\xa9\xf0\x9f\x87\xab\xf0\x9f\x87\xb7" has a length of 4. */\nstatic int64_t vex_String_length(const char *a) {\n  int64_t n = 0;\n  for (size_t i = 0; a[i]; i = vex_symbol_end(a, i)) n++;\n  return n;\n}\nstatic vex_List_String vex_String_split(const char *a, const char *separator) {\n  size_t ls = strlen(separator), count = 1;\n  if (ls == 0) count = (size_t)vex_String_length(a);\n  else for (const char *p = strstr(a, separator); p; p = strstr(p + ls, separator)) count++;\n  const char **items = vex_alloc(count * sizeof *items);\n  size_t i = 0;\n  if (ls == 0) {\n    for (size_t p = 0; a[p];) {\n      size_t q = vex_symbol_end(a, p);\n      items[i++] = vex_string_part(a + p, q - p);\n      p = q;\n    }\n  } else {\n    const char *start = a;\n    for (const char *p = strstr(a, separator); p; p = strstr(start, separator)) {\n      items[i++] = vex_string_part(start, p - start);\n      start = p + ls;\n    }\n    items[i++] = vex_string_part(start, strlen(start));\n  }\n  return (vex_List_String){ (int64_t)count, items };\n}\nstatic vex_List_Symbol vex_String_to_symbols(const char *a) {\n  vex_List_String parts = vex_String_split(a, "");\n  return (vex_List_Symbol){ parts.length, parts.items };\n}\nstatic vex_List_Integer vex_Symbol_codes(const char *a) {\n  size_t count = 0;\n  for (size_t i = 0; a[i]; count++) vex_utf8_decode(a, &i);\n  int64_t *items = vex_alloc(count * sizeof *items);\n  size_t k = 0;\n  for (size_t i = 0; a[i];) items[k++] = vex_utf8_decode(a, &i);\n  return (vex_List_Integer){ (int64_t)count, items };\n}\n/* The symbol made of these code points: each is a character, never 0, and together they\n   make exactly one symbol. */\nstatic Result_Symbol_Error vex_Symbol_from_codes(vex_List_Integer codes) {\n  Result_Symbol_Error failed = { 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };\n  int64_t *c = codes.items;\n  if (codes.length == 0) return failed;\n  char *s = vex_alloc((size_t)codes.length * 4 + 1), *p = s;\n  for (int64_t k = 0; k < codes.length; k++) {\n    int64_t x = c[k];\n    if (x <= 0 || x > 0x10FFFF || (x >= 0xD800 && x <= 0xDFFF)) { vex_free(s); return failed; }\n    if (x < 0x80) *p++ = (char)x;\n    else if (x < 0x800) { *p++ = (char)(0xC0 | (x >> 6)); *p++ = (char)(0x80 | (x & 0x3F)); }\n    else if (x < 0x10000) {\n      *p++ = (char)(0xE0 | (x >> 12)); *p++ = (char)(0x80 | ((x >> 6) & 0x3F)); *p++ = (char)(0x80 | (x & 0x3F));\n    } else {\n      *p++ = (char)(0xF0 | (x >> 18)); *p++ = (char)(0x80 | ((x >> 12) & 0x3F));\n      *p++ = (char)(0x80 | ((x >> 6) & 0x3F)); *p++ = (char)(0x80 | (x & 0x3F));\n    }\n  }\n  *p = \'\\0\';\n  if (vex_symbol_end(s, 0) != (size_t)(p - s)) { vex_free(s); return failed; }\n  return (Result_Symbol_Error){ 1, s, { 0, 0, 0 } };\n}\n',0]]]]]]]]],'\n/* Symbols: one character as people see it, by Unicode\'s extended grapheme clusters.\n   Each range of code points: first, last, then its Grapheme_Cluster_Break (low 4 bits),\n   Extended_Pictographic (16) and Indic_Conjunct_Break (32 Linker, 64 Consonant, 96 Extend). */\nstatic const uint32_t vex_grapheme_ranges[%d][3] = {\n  %s\n};\nstatic int vex_grapheme_value(uint32_t c) {\n  int lo = 0, hi = %d;\n  while (lo <= hi) {\n    int mid = (lo + hi) / 2;\n    if (c < vex_grapheme_ranges[mid][0]) hi = mid - 1;\n    else if (c > vex_grapheme_ranges[mid][1]) lo = mid + 1;\n    else return (int)vex_grapheme_ranges[mid][2];\n  }\n  return 0;\n}\n/* The code point at s[*i], moving *i past it. A byte that does not start a valid UTF-8\n   sequence counts as one code point. */\nstatic uint32_t vex_utf8_decode(const char *text, size_t *i) {\n  const unsigned char *s = (const unsigned char *)text + *i;\n  uint32_t b = s[0];\n#define VEX_CONT(k) ((s[k] & 0xC0) == 0x80)\n  if (b < 0x80) { *i += 1; return b; }\n  if ((b & 0xE0) == 0xC0 && VEX_CONT(1)) { *i += 2; return ((b & 0x1F) << 6) | (s[1] & 0x3F); }\n  if ((b & 0xF0) == 0xE0 && VEX_CONT(1) && VEX_CONT(2)) {\n    *i += 3;\n    return ((b & 0x0F) << 12) | ((uint32_t)(s[1] & 0x3F) << 6) | (s[2] & 0x3F);\n  }\n  if ((b & 0xF8) == 0xF0 && VEX_CONT(1) && VEX_CONT(2) && VEX_CONT(3)) {\n    *i += 4;\n    return ((b & 0x07) << 18) | ((uint32_t)(s[1] & 0x3F) << 12) | ((uint32_t)(s[2] & 0x3F) << 6) | (s[3] & 0x3F);\n  }\n#undef VEX_CONT\n  *i += 1;\n  return 0xFFFD;\n}\nenum { VEX_GB_CR = 1, VEX_GB_LF, VEX_GB_CONTROL, VEX_GB_EXTEND, VEX_GB_ZWJ, VEX_GB_RI, VEX_GB_PREPEND,\n       VEX_GB_SPACING, VEX_GB_L, VEX_GB_V, VEX_GB_T, VEX_GB_LV, VEX_GB_LVT };\n/* Regional indicators so far, and the sequences rules GB11 and GB9c look for. */\ntypedef struct { int ri, pictographic, after_zwj, consonant, linker; } vex_symbol_state;\nstatic void vex_symbol_update(vex_symbol_state *st, int v) {\n  int gb = v & 15, incb = v & 96;\n  st->ri = gb == VEX_GB_RI ? st->ri + 1 : 0;\n  if (v & 16) { st->pictographic = 1; st->after_zwj = 0; }\n  else if (st->pictographic && gb == VEX_GB_EXTEND) {}\n  else if (st->pictographic && gb == VEX_GB_ZWJ) { st->pictographic = 0; st->after_zwj = 1; }\n  else { st->pictographic = 0; st->after_zwj = 0; }\n  if (incb == 64) { st->consonant = 1; st->linker = 0; }\n  else if (st->consonant && incb == 32) st->linker = 1;\n  else if (st->consonant && incb == 96) {}\n  else { st->consonant = 0; st->linker = 0; }\n}\nstatic int vex_symbol_breaks(const vex_symbol_state *st, int p, int v) {\n  int a = p & 15, b = v & 15;\n  if (a == VEX_GB_CR && b == VEX_GB_LF) return 0;\n  if (a == VEX_GB_CONTROL || a == VEX_GB_CR || a == VEX_GB_LF) return 1;\n  if (b == VEX_GB_CONTROL || b == VEX_GB_CR || b == VEX_GB_LF) return 1;\n  if (a == VEX_GB_L && (b == VEX_GB_L || b == VEX_GB_V || b == VEX_GB_LV || b == VEX_GB_LVT)) return 0;\n  if ((a == VEX_GB_LV || a == VEX_GB_V) && (b == VEX_GB_V || b == VEX_GB_T)) return 0;\n  if ((a == VEX_GB_LVT || a == VEX_GB_T) && b == VEX_GB_T) return 0;\n  if (b == VEX_GB_EXTEND || b == VEX_GB_ZWJ || b == VEX_GB_SPACING || a == VEX_GB_PREPEND) return 0;\n  if ((v & 96) == 64 && st->consonant && st->linker) return 0;\n  if (a == VEX_GB_ZWJ && st->after_zwj && (v & 16)) return 0;\n  if (a == VEX_GB_RI && b == VEX_GB_RI && st->ri %% 2 == 1) return 0;\n  return 1;\n}\n/* Where the symbol starting at s[i] ends: what came before never changes it. */\nstatic size_t vex_symbol_end(const char *s, size_t i) {\n  vex_symbol_state st = { 0, 0, 0, 0, 0 };\n  int prev = vex_grapheme_value(vex_utf8_decode(s, &i));\n  vex_symbol_update(&st, prev);\n  while (s[i]) {\n    size_t j = i;\n    int v = vex_grapheme_value(vex_utf8_decode(s, &j));\n    if (vex_symbol_breaks(&st, prev, v)) break;\n    vex_symbol_update(&st, v);\n    prev = v;\n    i = j;\n  }\n  return i;\n}\n/* Symbols, not bytes: "\xc3\xa9t\xc3\xa9\xf0\x9f\x87\xab\xf0\x9f\x87\xb7" has a length of 4. */\nstatic int64_t vex_String_length(const char *a) {\n  int64_t n = 0;\n  for (size_t i = 0; a[i]; i = vex_symbol_end(a, i)) n++;\n  return n;\n}\nstatic vex_List_String vex_String_split(const char *a, const char *separator) {\n  size_t ls = strlen(separator), count = 1;\n  if (ls == 0) count = (size_t)vex_String_length(a);\n  else for (const char *p = strstr(a, separator); p; p = strstr(p + ls, separator)) count++;\n  const char **items = vex_alloc(count * sizeof *items);\n  size_t i = 0;\n  if (ls == 0) {\n    for (size_t p = 0; a[p];) {\n      size_t q = vex_symbol_end(a, p);\n      items[i++] = vex_string_part(a + p, q - p);\n      p = q;\n    }\n  } else {\n    const char *start = a;\n    for (const char *p = strstr(a, separator); p; p = strstr(start, separator)) {\n      items[i++] = vex_string_part(start, p - start);\n      start = p + ls;\n    }\n    items[i++] = vex_string_part(start, strlen(start));\n  }\n  return (vex_List_String){ (int64_t)count, items };\n}\nstatic vex_List_Symbol vex_String_to_symbols(const char *a) {\n  vex_List_String parts = vex_String_split(a, "");\n  return (vex_List_Symbol){ parts.length, parts.items };\n}\nstatic vex_List_Integer vex_Symbol_codes(const char *a) {\n  size_t count = 0;\n  for (size_t i = 0; a[i]; count++) vex_utf8_decode(a, &i);\n  int64_t *items = vex_alloc(count * sizeof *items);\n  size_t k = 0;\n  for (size_t i = 0; a[i];) items[k++] = vex_utf8_decode(a, &i);\n  return (vex_List_Integer){ (int64_t)count, items };\n}\n/* The symbol made of these code points: each is a character, never 0, and together they\n   make exactly one symbol. */\nstatic Result_Symbol_Error vex_Symbol_from_codes(vex_List_Integer codes) {\n  Result_Symbol_Error failed = { 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };\n  int64_t *c = codes.items;\n  if (codes.length == 0) return failed;\n  char *s = vex_alloc((size_t)codes.length * 4 + 1), *p = s;\n  for (int64_t k = 0; k < codes.length; k++) {\n    int64_t x = c[k];\n    if (x <= 0 || x > 0x10FFFF || (x >= 0xD800 && x <= 0xDFFF)) { vex_free(s); return failed; }\n    if (x < 0x80) *p++ = (char)x;\n    else if (x < 0x800) { *p++ = (char)(0xC0 | (x >> 6)); *p++ = (char)(0x80 | (x & 0x3F)); }\n    else if (x < 0x10000) {\n      *p++ = (char)(0xE0 | (x >> 12)); *p++ = (char)(0x80 | ((x >> 6) & 0x3F)); *p++ = (char)(0x80 | (x & 0x3F));\n    } else {\n      *p++ = (char)(0xF0 | (x >> 18)); *p++ = (char)(0x80 | ((x >> 12) & 0x3F));\n      *p++ = (char)(0x80 | ((x >> 6) & 0x3F)); *p++ = (char)(0x80 | (x & 0x3F));\n    }\n  }\n  *p = \'\\0\';\n  if (vex_symbol_end(s, 0) != (size_t)(p - s)) { vex_free(s); return failed; }\n  return (Result_Symbol_Error){ 1, s, { 0, 0, 0 } };\n}\n'],PH=[0,[11,"#ifdef ",[2,0,[11,"\n  if (code == ",[2,0,[11,") return VEX_KIND_",[2,0,[11,";\n#endif\n",0]]]]]]],"#ifdef %s\n  if (code == %s) return VEX_KIND_%s;\n#endif\n"],PI=o,PJ=[0,[11,"\nstatic int vex_output_error_kind(int code) {\n",[2,0,[11,"  return VEX_KIND_UnknownOutputError;\n}\n",0]]],"\nstatic int vex_output_error_kind(int code) {\n%s  return VEX_KIND_UnknownOutputError;\n}\n"],Pz=dv,PD=cz,PF=a$,PG="tag",PC=[0,C,5450,11],PE=dO,PA=[0,[11,"vex_key_equals_",[2,0,0]],"vex_key_equals_%s"],PB=[0,[11,"vex_hash_",[2,0,0]],"vex_hash_%s"],OO=ba,OP="VEX_TEXT(",OL='\\"',OM=o0,ON=ri,OJ=pI,OI="\\?",OK=[0,[12,92,[4,10,[0,2,3],0,0]],"\\%03o"],Oa=b(0,0,0),Ob=b(hL,0,0),N_=aq,N8=es,N9=eM,N$=o,Oc=[12,[14,bc]],Oe=ag,Of=bb,Og=bb,Od=[0,C,5148,74],Oh=[11,0],Os=af,Oi=b(0,0,0),Oj=b(0,0,0),Ok=b(0,0,0),Ol=b(0,0,0),Om=[12,[14,P]],On=[12,[14,P]],Oo=[12,[14,P]],Oy=[10,1],Oz=af,Ow=[10,1],Ox=af,Ou=en,Ov=b(0,0,0),OA=f,OB=af,OC=eH,Oq=[11,[1,0.]],Or=[11,[2,b(0,0,0),0]],Op=[11,[0,b(0,0,0)]],Ot=dF,OD=bb,OE=[0,[2,0,[11,nL,[2,0,[11,":\n",[2,0,0]]]]],"%s(...) always fails with these values, with %s:\n%s"],OF=[0,[2,0,[11,nL,[2,0,[12,46,0]]]],"%s(...) always fails with these values, with %s."],OG=[0,[2,0,[11,"(...) could not be checked at compile time: ",[2,0,[11,".new takes too long with these values.\nPut a value in a variable first to check it when the program runs.",0]]]],"%s(...) could not be checked at compile time: %s.new takes too long with these values.\nPut a value in a variable first to check it when the program runs."],NN=[0,[4,6,[0,2,2],0,0],"%02x"],MX=[1,P],MU=dC,MV=b(0,0,0),MW=b(18,0,0),MT=hx,Nc=f,Nd=f,Ne=cj,Nf=cc,Ng=f,Nh=f,Ni=b(0,0,0),Nj=[12,[14,dP]],Nk=b(ck,ck,fz),Nl=[12,[14,P]],Nm=f,Nn=b(0,0,0),No=b(0,0,0),Np=b(0,0,0),Nq=b(0,0,0),Nr=[12,[14,P]],MY=f,MZ=b(0,0,0),M0=b(0,0,0),M1=b(0,0,0),M2=b(0,0,0),M3=[12,[14,P]],M4=f,M5=b(0,0,0),M6=[12,[14,dP]],M7=b(ck,ck,fz),M8=[11,[0,b(0,0,0)]],M9=f,M_=b(ck,ck,fz),Na=b(ck,ck,fz),Nb=b(0,0,0),M$=[12,[14,P]],Ny=cj,Nz=cc,NA=f,Nw=f,Nx=f,Ns=f,Nt=[12,[14,dP]],Nu=[12,[14,P]],Nv=[12,[14,P]],NF=f,NG=cj,NH=cc,NI=f,NJ=f,NK=f,NB=f,NC=[0,b(1,0,0),0],ND=f,NE=f,NL=f,NM=[12,[14,bc]],NO=o,NP=en,NQ=b(0,0,0),NR=f,NS=f,NT=pv,NU=[12,[14,dH]],NV=f,N1=dF,N2=f,NW=[12,[14,dH]],NX=[12,[14,bc]],NY=[12,[14,bc]],NZ=[12,[14,bc]],N0=f,N3=es,N4=eM,N5=f,N6=f,N7=f,MR=o,MS=[12,[14,dH]],MO="])",MP=c,MQ="Bytes(value = [",ML=o,MJ=b(0,0,0),MK=b(fs,0,0),MM=o,MN=[12,[14,bc]],ME=[0,[7,12,0,0,0],qg],MF=N,MG=b(0,0,0),MH=de,MI=o,Mt=[1,P],Mu=[0,[8,[0,0,1],0,[0,14],0],"%.14e"],Mv=o,Mw=b(0,0,0),Mx=b(0,0,0),My=[1,P],Mz=[1,P],MA=[0,b(0,0,0),1],MD=b(1,0,0),MB=b(0,0,0),MC=[1,P],Mm=b(0,0,0),Mn=[1,dP],Mo=[1,P],Mp=b(0,0,0),Mq=b(0,0,0),Mr=[1,P],Ms=[1,P],Ml=b(0,0,0),Mj=b(1,0,0),Mk=b(1,0,0),Mi=b(1,0,0),L$=b(oq,oq,3276),Ma=b(0,0,0),Mb=b(0,0,0),Md=b(1,0,0),Mc=b(10,0,0),L_=b(0,0,0),Me=b(2,0,0),Mf=b(0,0,0),Mg=b(0,0,0),Mh=b(0,0,0),L7=b(ck,ck,fz),L8=b(ck,ck,fz),L9=b(0,0,0),L3=b(0,0,0),L4=b(0,0,0),L5=b(0,0,0),L6=b(0,0,0),LY=b(0,0,0),LZ=b(0,0,0),L0=b(0,0,0),L1=b(0,0,0),LX=b(10,0,0),LV=[0,[8,[0,0,3],0,[0,15],0],"%.15g"],LW=k2,LQ=[0,C,4602,18],LH=fC,LP=o,LI=[0,[2,0,[11,gF,[2,0,[11,aM,[2,0,[11,ce,[2,0,0]]]]]]],"%sfunction (%s: %s) %s"],LJ=fC,LN=o,LK=[0,[2,0,[11,eq,[2,0,[11,", which promises:\n",[2,0,[11,"\nbut this function is:\n",[2,0,[11,gF,[2,0,[11,aM,aft]]]]]]]]]],"%s implements %s, which promises:\n%s\nbut this function is:\n%sfunction (%s: %s) %s"],LL="\nThe contract's function is async, so this one must be too.",LM="\nThe contract's function is not async, so this one cannot be.",LO=[0,[2,0,[11,eq,[2,0,[11,', so it needs the function "',[2,0,[11,rG,[2,0,[11,cO,0]]]]]]]],'%s implements %s, so it needs the function "%s":\n%s { ... }'],LF=bb,LG=[0,[2,0,[11," implements Error, so it needs a function that describes it:\nfunction (error: ",[2,0,[11,") message(): String { ... }",0]]]],"%s implements Error, so it needs a function that describes it:\nfunction (error: %s) message(): String { ... }"],LE=bb,Lb=jZ,Lc=[0,[11,hI,[2,0,[11,dA,0]]],jU],La=rw,Ld=ox,Le=[0,C,4455,16],Lf=[0,[11,"new builds a ",[2,0,[11," from nothing, so it has no receiver. Write: function ",[2,0,[11,".new(...): ...",0]]]]],"new builds a %s from nothing, so it has no receiver. Write: function %s.new(...): ..."],Lg="Receiver",Lh=[0,[2,0,[11,q5,[2,0,[11,">): it compares the variants.",0]]]],"%s already has equals(value = <%s>): it compares the variants."],Li=[0,[2,0,[11,q5,[2,0,[11,">): it compares the fields one by one.",0]]]],"%s already has equals(value = <%s>): it compares the fields one by one."],Lj=[0,[2,0,[11,' already has a built-in function named "',[2,0,[11,'", so it cannot be declared again. Choose another name.',0]]]],'%s already has a built-in function named "%s", so it cannot be declared again. Choose another name.'],Lk=[0,[2,0,[11,pV,[2,0,[11,'", declared in ',[2,0,[11,oK,0]]]]]],'%s already has a function named "%s", declared in %s. A function is declared once in a project.'],Ll=[0,[2,0,[11,pV,[2,0,[11,cw,0]]]],'%s already has a function named "%s".'],Lm=[0,[2,0,[11,' already has a field "',[2,0,[11,'" holding a function, called like this one would be. Choose another name.',0]]]],'%s already has a field "%s" holding a function, called like this one would be. Choose another name.'],Ln=[0,[2,0,[12,46,[2,0,[11," is already declared in ",[2,0,[11,oK,0]]]]]],"%s.%s is already declared in %s. A function is declared once in a project."],Lo=[0,[2,0,[12,46,[2,0,[11," is declared twice.",0]]]],"%s.%s is declared twice."],Lp='Symbol already has a built-in function named "from_codes", so it cannot be declared again. Choose another name.',Lq="Decimal is built with Decimal(value = 2.50), so it has no new.",Lr='Symbol is built with Symbol(value = "\xc3\xa9"), so it has no new.',Ls=[0,[2,0,[11," values are written directly, so ",[2,0,[11," has no new.",0]]]],"%s values are written directly, so %s has no new."],Lt=[0,[11,"An enumerable is built from its variants, like ",[2,0,[12,46,[2,0,[11,", so it has no new.",0]]]]],"An enumerable is built from its variants, like %s.%s, so it has no new."],Lu=[0,[2,0,[11,".new is declared twice.",0]],"%s.new is declared twice."],Lv=[0,[2,0,[11,".new cannot be async: a constructor must be able to run at compile time.",0]],"%s.new cannot be async: a constructor must be able to run at compile time."],Lw=[0,[2,0,[11,".new must return ",[2,0,[11,", or Result<",[2,0,[11,", SomeError> when it can reject a value.",0]]]]]],"%s.new must return %s, or Result<%s, SomeError> when it can reject a value."],K_=o,K$=[0,[2,0,[11," already names a type parameter of ",[2,0,[11,". Choose another name.",0]]]],"%s already names a type parameter of %s. Choose another name."],Ly=[0,[11,"A function of ",[2,0,[11," works for every ",[2,0,[11,", so its receiver names type parameters: (",[2,0,[11,aM,[2,0,[11,pU,0]]]]]]]]],"A function of %s works for every %s, so its receiver names type parameters: (%s: %s)."],Lz=[0,[11,qc,[2,0,[11,'" is named twice.',0]]],'The type parameter "%s" is named twice.'],K8=c,K9=[0,[2,0,[12,60,[2,0,[12,62,0]]]],h$],Lx=[0,[2,0,[11,nI,[4,0,0,0,[11," type parameter(s). Write the receiver like (",[2,0,[11,aM,[2,0,[11,pU,0]]]]]]]],"%s takes %d type parameter(s). Write the receiver like (%s: %s)."],LC=[0,[2,0,[11," takes type parameters, so its functions name them: function ",[2,0,[12,46,[2,0,[11,hU,0]]]]]],"%s takes type parameters, so its functions name them: function %s.%s(...)"],LA=[0,[2,0,[11," takes no type parameters. Write: function ",[2,0,[12,46,[2,0,[11,hU,0]]]]]],"%s takes no type parameters. Write: function %s.%s(...)"],LB=[0,[2,0,[11,nI,[4,0,0,0,[11," type parameter(s): function ",[2,0,[12,46,[2,0,[11,hU,0]]]]]]]],"%s takes %d type parameter(s): function %s.%s(...)"],LD=o,K7=[0,[2,0,[11,oV,0]],p6],K4=[0,[2,0,[11," is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.",0]],"%s is a union, so it has no functions of its own. Functions can be added to declared types and enumerables."],K5=[0,[2,0,[11," is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.\nTo call the same function on each of its types, make them implement a contract, then: union ",[2,0,[11,p0,0]]]],"%s is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.\nTo call the same function on each of its types, make them implement a contract, then: union %s implements Contract { ... }"],K6=[0,[2,0,[11," is a contract, so its functions are written by each type that implements it:\nfunction (value: SomeType) name(...): Type { ... }",0]],"%s is a contract, so its functions are written by each type that implements it:\nfunction (value: SomeType) name(...): Type { ... }"],K3=[0,[11,"Functions can only be added to declared types, enumerables, ",[2,0,[11,", and ",[2,0,[11," is not one of them.",0]]]]],"Functions can only be added to declared types, enumerables, %s, and %s is not one of them."],K2=[0,[11,"Unknown platform '",[2,0,[11,"'. This compiler only supports 'console'.",0]]],"Unknown platform '%s'. This compiler only supports 'console'."],DN=b(0,0,0),DO=b(10,0,0),DP=b(10,0,0),D2=o,DM=[0,C,2803,hA],DQ=[0,[12,105,[7,0,0,0,0]],"i%Ld"],DT=N,DZ=o,DU=b(0,0,0),DV=de,DY=o,DW=[0,[11,"Decimal(value = ",[2,0,[12,41,0]]],"Decimal(value = %s)"],DX=[0,[12,hM,[7,0,0,0,[12,47,[4,0,0,0,0]]]],"d%Ld/%d"],D0=[0,[11,nJ,[2,0,[11,o7,0]]],'Symbol(value = "%s")'],D1="y",D3=o,D4=[0,[12,34,[2,0,[12,34,0]]],'"%s"'],D5="s",D6=N,D7=[0,[12,118,[2,0,[12,46,[2,0,0]]]],"v%s.%s"],DS='The keys of a map written with [ ] are values written here, like "apple" or 3, so the compiler can check that none is there twice.\nFor keys known only when the program runs, make a List<Entry<K, V>> and use to_map(), which gives a Result.',DR=[0,[11,"The key ",[2,0,[11," is already in this map, at line ",[4,0,0,0,[12,46,0]]]]],"The key %s is already in this map, at line %d."],DL=[0,C,2799,69],DI=fy,DK=gI,DJ=[0,[11,"This code comes after a ",[2,0,[11,", so it never runs. Remove it.",0]]],"This code comes after a %s, so it never runs. Remove it."],DH="A function without a name can only be given to a list function, a Test, or a field or parameter\nwhose type is a function, like:\nnumbers.map(with = function (number: Integer): Integer { ... })",DF="this anonymous function",DG=[0,[11,'the function "',[2,0,[12,34,0]]],'the function "%s"'],DD=ai,DE=o,DC="This call is async and is never awaited, so it never runs. Add 'await' before it.",Dx=[0,[11,"Variants are qualified. Write Result.",[2,0,[12,46,0]]],"Variants are qualified. Write Result.%s."],Dy=[0,cN,[0,eG,[0,es,[0,eM,0]]]],Dz=[0,[11,"Booleans are written Boolean.",[2,0,[12,46,0]]],"Booleans are written Boolean.%s."],DA=[0,[12,39,[2,0,[11,kf,0]]],kH],DB=[0,[11,'There is no variable named "',[2,0,[11,cw,0]]],'There is no variable named "%s".'],Dr=[0,[2,0,[11," can be any of its types, so its fields are read by matching it first:\nmatch value {\n    ",[2,0,[11," -> value.",[2,0,[11,px,0]]]]]],"%s can be any of its types, so its fields are read by matching it first:\nmatch value {\n    %s -> value.%s\n    ...\n}"],Ds=[0,[2,0,[11,' is an enumerable: its variants are only names, so it has no field "',[2,0,[11,cw,0]]]],'%s is an enumerable: its variants are only names, so it has no field "%s".'],Dt=[0,[11,'An Entry has no value "',[2,0,[11,'". Its values are: key, value.',0]]],'An Entry has no value "%s". Its values are: key, value.'],Du=[0,[2,0,[11," is a contract: it promises functions, not fields, since its values can be of any type that implements it.",0]],"%s is a contract: it promises functions, not fields, since its values can be of any type that implements it."],Dn=[0,[2,0,[11,rf,0]],pl],Do=c,Dp=[0,[2,0,[11,' has no field "',[2,0,[11,'". Its fields are: ',[2,0,[12,46,0]]]]]],'%s has no field "%s". Its fields are: %s.'],Dq=[0,[2,0,[11,rf,0]],pl],Dm=[0,C,2638,32],Dl=[0,b2],Dg=[0,[2,0,[11,aM,[2,0,0]]],nH],Dh=c,Di=fC,Dk=o,Dj=[0,[2,0,[2,0,[12,40,[2,0,[11,hV,[2,0,0]]]]]],"%s%s(%s): %s"],Dd=jZ,De=[0,[11,hI,[2,0,[11,dA,0]]],jU],C$=rw,Da=[0,[11,rd,[2,0,[11,' lists "',[2,0,[11,'" twice.',0]]]]],'The contract %s lists "%s" twice.'],Db="A contract promises functions of values. new builds a value, so it cannot be in a contract.",Dc="Every type already compares its values with equals, so a contract cannot promise it.",Df=ox,C9=qs,C_=[0,[11,pC,[2,0,[11,'" holds itself (',[2,0,[11,"), so it could never be built.",0]]]]],'The type "%s" holds itself (%s), so it could never be built.'],C7="Field",C8=[0,[11,qp,[2,0,[11,dA,0]]],'The field "%s" is declared twice.'],CL=cd,CM=jX,CN=o,CO=[0,[2,0,[11," is not a type. A union joins existing types.\nTo declare your own variants, write: enumerable ",[2,0,[11,eh,[2,0,[12,fH,0]]]]]],"%s is not a type. A union joins existing types.\nTo declare your own variants, write: enumerable %s {\n%s}"],CP=[0,[2,0,[11,' is listed twice in the union "',[2,0,[11,cw,0]]]],'%s is listed twice in the union "%s".'],CS=[0,[11,"A union cannot hold a generic type like ",[2,0,[11," yet.",0]]],"A union cannot hold a generic type like %s yet."],CR=[0,[11,"A union joins declared types, enumerables, errors or other unions, but ",[2,0,[11," is none of them.",0]]],"A union joins declared types, enumerables, errors or other unions, but %s is none of them."],CQ=[0,[2,0,[11," is an error, but ",[2,0,[11," is not: a union joins errors, or other types, but not both.",0]]]],"%s is an error, but %s is not: a union joins errors, or other types, but not both."],CJ=qs,CK=[0,[11,oh,[2,0,[11,'" contains itself: ',[2,0,[12,46,0]]]]],'The union "%s" contains itself: %s.'],CT=[0,[11,"A union needs at least two members. With one, use ",[2,0,[11," directly.",0]]],"A union needs at least two members. With one, use %s directly."],C0=cd,C1=jX,CY="Variants",CZ=[0,[11,'The variant "',[2,0,[11,'" is declared twice in ',[2,0,[12,46,0]]]]],'The variant "%s" is declared twice in %s.'],C2=o,C3=[0,[2,0,[11," is a type, so it cannot be a variant here. To join existing types, write: union ",[2,0,[11,eh,[2,0,[12,fH,0]]]]]],"%s is a type, so it cannot be a variant here. To join existing types, write: union %s {\n%s}"],C4=[0,[11,"An enumerable needs at least two variants. With one, declare a type: type ",[2,0,[11,cO,0]]],"An enumerable needs at least two variants. With one, declare a type: type %s { ... }"],CU=eu,CW=dI,CV=[0,[2,0,[11,eq,[2,0,[11,", so each of its types must too, but ",[2,0,[11," does not.\nTo promise it, write: ",[2,0,[12,32,[2,0,[11,eq,afu]]]]]]]]]],"%s implements %s, so each of its types must too, but %s does not.\nTo promise it, write: %s %s implements %s { ... }"],CX=[0,[2,0,[11," is a union of errors: it is already an Error, through its members.\nTo keep another promise, write implements on each member type.",0]],"%s is a union of errors: it is already an Error, through its members.\nTo keep another promise, write implements on each member type."],CI=[0,[2,0,[11,oV,0]],p6],Cz=[0,[2,0,[12,32,[2,0,0]]],"%s %s"],CA=nW,CB=[0,[12,39,[2,0,[11,"' is a built-in type, so ",[2,0,[11,kP,0]]]]],"'%s' is a built-in type, so %s cannot use that name."],CC=[0,[11,'The name "',[2,0,[11,dA,0]]],'The name "%s" is declared twice.'],CD=[0,[12,34,[2,0,[11,'" is already a type, so ',[2,0,[11,kP,0]]]]],'"%s" is already a type, so %s cannot use that name.'],CE=[0,[12,34,[2,0,[11,'" is already a contract, so ',[2,0,[11,kP,0]]]]],'"%s" is already a contract, so %s cannot use that name.'],CF=ai,CG=[0,[11,qV,0],qV],CH=[0,[11,"An enumerable cannot be an error. Declare each error as a type that implements Error,\nthen join them:\nunion ",[2,0,[11," {\n    FirstError\n    SecondError\n}",0]]],"An enumerable cannot be an error. Declare each error as a type that implements Error,\nthen join them:\nunion %s {\n    FirstError\n    SecondError\n}"],Cp=[0,[11,jQ,[2,0,0]],"type %s"],Cq=nW,Cr=[0,[12,39,[2,0,[11,"' is a built-in type, so a type cannot use that name.",0]]],"'%s' is a built-in type, so a type cannot use that name."],Cs=[0,[11,pC,[2,0,[11,dA,0]]],'The type "%s" is declared twice.'],Ct=[0,[12,34,[2,0,[11,'" is already a contract, so a type cannot use that name.',0]]],'"%s" is already a contract, so a type cannot use that name.'],Cu=[0,[11,"An error cannot be generic: declare ",[2,0,[11," without type parameters.",0]]],"An error cannot be generic: declare %s without type parameters."],Cv=[0,[11,"A generic type cannot implement ",[2,0,[11," yet: that comes with constraints on type parameters.",0]]],"A generic type cannot implement %s yet: that comes with constraints on type parameters."],Ck=[0,[11,k7,[2,0,0]],"contract %s"],Cl="Contracts",Cm=[0,[12,39,[2,0,[11,"' is a built-in type, so a contract cannot use that name.",0]]],"'%s' is a built-in type, so a contract cannot use that name."],Cn=[0,[11,op,[2,0,[11,dA,0]]],'The contract "%s" is declared twice.'],Co=[0,[11,op,[2,0,[11,'" promises no function, so it would mean nothing. List its functions, one per line:\ncontract ',[2,0,[11," { describe(): String }",0]]]]],'The contract "%s" promises no function, so it would mean nothing. List its functions, one per line:\ncontract %s { describe(): String }'],Cg=[0,[2,0,[11," is listed twice after implements.",0]],"%s is listed twice after implements."],Ch=[0,[2,0,[11," is a type, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }",0]],"%s is a type, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }"],Ci=[0,[2,0,[11," is ",[2,0,[11,", not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }",0]]]],"%s is %s, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }"],Cj=[0,[11,"There is no contract named ",[2,0,[11,". Declare it: contract ",[2,0,[11,cO,0]]]]],"There is no contract named %s. Declare it: contract %s { ... }"],Cw=ai,Cx=ai,Cy=ai,C5=dE,C6=dE,Ce=[0,[2,0,[11,' names are lowercase snake_case, because capitalized names are types. Write "',[2,0,[11,cw,0]]]],'%s names are lowercase snake_case, because capitalized names are types. Write "%s".'],Cf=[0,[2,0,[11," names are written in snake_case: lowercase words joined by '_'. Write \"",[2,0,[11,cw,0]]]],"%s names are written in snake_case: lowercase words joined by '_'. Write \"%s\"."],Cd=er,Cc=o,Ca=[0,[11,hI,[2,0,[11,dA,0]]],jU],Cb=on,BZ="The keys of a Map",BY=[0,[2,0,[11," are Integer, String, Symbol, Boolean, Decimal or an enumerable, not ",[2,0,[12,46,0]]]],"%s are Integer, String, Symbol, Boolean, Decimal or an enumerable, not %s."],BW="app",BX=[0,[2,0,[11,kc,[2,0,[11,pB,[2,0,[11,ko,[2,0,0]]]]]]],r5],BT=o,BR=j0,BP=[1,"not a number"],BM=[0,[11,"A Decimal keeps at most ",[4,0,0,0,[11," digits after the dot, but this one has ",[4,0,0,0,[12,46,0]]]]],"A Decimal keeps at most %d digits after the dot, but this one has %d."],BN=o,BO=[1,"This number has too many digits for a Decimal: without the dot, its digits must fit in 64 bits,\nfrom -9223372036854775808 to 9223372036854775807."],BI=qv,BJ=c,BK=o,BG=c,BH=[0,[2,0,[11,kI,[2,0,[12,41,0]]]],"%s (%s)"],Bl=b(10,0,0),Bm=b(2,0,0),Bn=b(1,0,0),Bo=b(1,0,0),By=b(0,0,0),Bp=b(10000,0,0),Bx=b(dU,0,0),Bq=b(0,0,0),Br=b(10,0,0),Bs=b(10,0,0),Bt=[0,[7,0,0,0,[12,32,[2,0,0]]],"%Ld %s"],Bu=b(10,0,0),Bv=b(10,0,0),Bw=[0,[7,0,0,0,[12,46,[7,0,0,0,[12,32,[2,0,0]]]]],"%Ld.%Ld %s"],Bz=[0,C,1497,14],Bh=b(dU,0,0),Bi=b(1,0,0),Bj="1 byte",Bk=[0,[7,0,0,0,[11," bytes",0]],"%Ld bytes"],BA=[0,"KB",[0,"MB",[0,"GB",[0,"TB",[0,"PB",[0,"EB",0]]]]]],BB=b(dU,0,0),Bf=aP,Bg=aP,Be=aP,AV="a ",AW="an ",xn=[4,dJ],xo=[4,bD],xp=gz,xq=[0,c$],xr=aO,xs=[4,bf],xt="A function type gives its return type. Write: function (name: Type): Type",xu=b2,xw=[4,bf],xx=[0,[11,hI,[2,0,[11,oX,[2,0,[11,rU,0]]]]],'The parameter "%s" needs a type. Write: %s: Type'],xy=[4,ba],xz=bD,xv=[4,ba],xA=ba,xK=[0,b2],xL="'again' runs the function again, as a loop, so it only follows return: return again rocket.countdown(seconds = next)",xD="'yield' gives a block arm its value, so it starts a line inside an arm block: Result.Ok -> { ... yield value }",xF=bF,xG=[4,au],xH=au,xI=[4,aO],xC=[0,[11,"Expected a value but found the keyword '",[2,0,[11,fM,0]]],"Expected a value but found the keyword '%s'."],xJ="Functions can only be declared at the top level of a file, not inside another function.",xE="Types, enumerables, unions and contracts can only be declared at the top level of a file.",xB=[0,[11,"Expected a value but found ",[2,0,[12,46,0]]],"Expected a value but found %s."],xM=b2,xN=aO,xO=[4,bf],xP="An anonymous function needs a return type. Write: function (...): Type { ... }",xQ=bF,xR=[4,au],xS=au,xT=[4,N],xU=[4,aO],xW=[4,dJ],xX=N,xY=aO,x1=[4,ba],xZ=[0,[2,0,[11,dz,[2,0,[11,'" here. An empty set is written: Set<String>.empty()',0]]]],'%s has no function "%s" here. An empty set is written: Set<String>.empty()'],x0=ba,x2=[4,aO],x3=[4,bF],x4=au,x5=[4,N],x6=[4,N],ya=[4,aO],x7=[4,aO],x8=[0,[0,bq,ci],[0,[0,bq,ai],[0,[0,a6,cb],0]]],x$=[0,[2,0,[12,46,[2,0,[11,' holds its value under the name "value", not "',[2,0,[11,'". Write: ',[2,0,[12,46,[2,0,[11,n6,0]]]]]]]]]],'%s.%s holds its value under the name "value", not "%s". Write: %s.%s(value = ...)'],x9=[0,[11,"The value of ",[2,0,[12,46,[2,0,[11," is named, like every argument. Write: ",[2,0,[12,46,[2,0,[11,n6,0]]]]]]]]],"The value of %s.%s is named, like every argument. Write: %s.%s(value = ...)"],x_=ba,yb=aO,yc=[0,C,888,13],yd=[4,aO],ye=[4,bf],yf=cQ,yg=[17,0],yh=c_,yi=dG,yk=[4,bf],yl="A list holds values, and a map holds keys with their values: this one mixes both.",ym=f,yn=X,yo=fl,yr='In a map, each key is followed by its value, like ["apple": 1.20, "pear": 2.10].',yp=[4,cQ],yq=bD,yj=[4,cQ],ys=cQ,yt=c_,yu=dG,xV=[0,C,896,11],yv=ba,yz=[0,[11,"Named arguments use '=', because ':' means \"has type\". Write: ",[2,0,[11,h5,0]]],"Named arguments use '=', because ':' means \"has type\". Write: %s = ..."],yw='Arguments must be named, like: message = "hello".',yx=db,yy=bD,yB=dW,yC=[0,[11,qK,[2,0,[11,qN,0]]],om],yD=[0,[11,qK,[2,0,[11,qN,0]]],om],yA=[4,dW],yE=dW,yF=[4,N],yJ=[0,[11,kv,[2,0,[11,"' must be qualified. Write 'Result.",[2,0,[11,fM,0]]]]],"The variant '%s' must be qualified. Write 'Result.%s'."],yK=[0,[11,kv,[2,0,[11,"' must be qualified. Write 'Maybe.",[2,0,[11,fM,0]]]]],"The variant '%s' must be qualified. Write 'Maybe.%s'."],yL=[0,[11,kv,[2,0,[11,"' must be qualified. Write 'Boolean.",[2,0,[11,fM,0]]]]],"The variant '%s' must be qualified. Write 'Boolean.%s'."],yG=[4,aO],yH=[4,bf],yI=ba,yM=[4,bF],yN=[4,au],yO=au,yP=[4,bf],yQ=[0,[11,"A variable needs a type. Write: variable ",[2,0,[11,": Type = ...",0]]],"A variable needs a type. Write: variable %s: Type = ..."],yR=[4,db],yS=[0,[11,'The variable "',[2,0,[11,'" has no value. Variables are immutable, so it can never receive one later.\nGive it a value at declaration: variable ',[2,0,[11,aM,[2,0,[11,h5,0]]]]]]],'The variable "%s" has no value. Variables are immutable, so it can never receive one later.\nGive it a value at declaration: variable %s: %s = ...'],yT=[4,bF],yU="A block of arms cannot follow a value directly. Did you forget 'match' after 'return'?\nWrite: return match await Output.log(...) { ... }",yV="Imports must come before any other code.",zO=aM,zP=c,zQ=fC,zS=o,zR=[0,[2,0,[11,gF,[2,0,[11,hV,[2,0,0]]]]],sp],zT=c,zU=[0,[2,0,[12,60,[2,0,[12,62,0]]]],h$],zV=[0,[2,0,[11,aM,[2,0,0]]],nH],zb="A union",zt="An enumerable",zc=[0,[2,0,[11," takes no type parameters: only a type can be generic, like type Page<T> { ... }.",0]],"%s takes no type parameters: only a type can be generic, like type Page<T> { ... }."],zd=bF,ze=[4,au],zf=[0,[11,oh,[2,0,[11,'" has no members. Write them one per line:\nunion ',[2,0,[11,jS,0]]]]],'The union "%s" has no members. Write them one per line:\nunion %s {\n    FirstType\n    SecondType\n}'],zs=[0,[11,'The enumerable "',[2,0,[11,'" has no variants. Write them one per line:\nenumerable ',[2,0,[11,jO,0]]]]],'The enumerable "%s" has no variants. Write them one per line:\nenumerable %s {\n    First\n    Second\n}'],zi=o,zj=[0,[11,"Union members are written one per line, without '",[2,0,[11,"':\nunion ",[2,0,[11,jS,0]]]]],"Union members are written one per line, without '%s':\nunion %s {\n    FirstType\n    SecondType\n}"],zh=[0,[11,"Union members are written one per line:\nunion ",[2,0,[11,jS,0]]],"Union members are written one per line:\nunion %s {\n    FirstType\n    SecondType\n}"],zg=[4,au],zk=au,zp=o,zq=[0,[11,"Variants are written one per line, without '",[2,0,[11,"':\nenumerable ",[2,0,[11,jO,0]]]]],"Variants are written one per line, without '%s':\nenumerable %s {\n    First\n    Second\n}"],zm=[0,[11,"Variants are written one per line:\nenumerable ",[2,0,[11,jO,0]]],"Variants are written one per line:\nenumerable %s {\n    First\n    Second\n}"],zn=[4,aO],zo=[0,[11,"A variant holds no values. To give each case its own values, declare a type for each one and join them with a union:\ntype ",[2,0,[11," {\n    ...\n}\n\nunion ",[2,0,[11," {\n    ",[2,0,[11,px,0]]]]]]],"A variant holds no values. To give each case its own values, declare a type for each one and join them with a union:\ntype %s {\n    ...\n}\n\nunion %s {\n    %s\n    ...\n}"],zl=[4,au],zr=au,y9=[0,"implement"],y_='The keyword is "implements", with an s: type Name implements Contract { ... }',y$=[0,nt],za=[4,bD],y2=[4,N],y3=N,y4=[0,[11,'Module names are lowercase, because capitalized names are types. Write "',[2,0,[11,cw,0]]],'Module names are lowercase, because capitalized names are types. Write "%s".'],yX="Type parameters, like types,",yY=[0,[11,qc,[2,0,[11,dA,0]]],'The type parameter "%s" is declared twice.'],yW=[4,dJ],yZ=[4,bD],y0=gz,xm=[0,[12,39,[2,0,[11,"' is a keyword, so it cannot be used as a name.",0]]],"'%s' is a keyword, so it cannot be used as a name."],xl=[0,[11,"Expected a name but found ",[2,0,[12,46,0]]],"Expected a name but found %s."],xk=[0,[11,oy,[2,0,[11,r_,[2,0,[12,46,0]]]]],oc],xj=[0,[11,oy,[2,0,[11,r_,[2,0,[12,46,0]]]]],oc],xd="the end of the file",xe=[0,[11,"the name '",[2,0,[12,39,0]]],"the name '%s'"],xf="a text",xg=[0,[11,nl,[7,0,0,0,0]],"the number %Ld"],xh=[0,[11,nl,[2,0,0]],"the number %s"],xi=[0,[12,39,[2,0,[12,39,0]]],"'%s'"],y1=[0,kl],As=o,y5=[0,kB],y6='A file starts by saying what it is: "platform console" for the program,\nor "module app" for a part of it that the program imports.',y8=eC,y7=[0,gx],zw=b3,zx=eu,zy=bF,zA=[4,bf],zB=[0,[11,qp,[2,0,[11,oX,[2,0,[11,rU,0]]]]],'The field "%s" needs a type. Write: %s: Type'],zC=[4,bD],zD="Fields are written one per line, with no ','.",zz=[4,au],zE=au,z9=dI,z_=fk,z$=bF,Ab=[0,b2],Ap=[0,c$],Aq=[0,b2],Ac='A contract lists its functions without the word "function", like:\ncontract Logger { async log(message: String): Result<Nothing, OutputError> }',Ad=[4,bD],Ae="A contract's functions are written one per line, with no ','.",Af=[0,c$],Ag=[4,bf],Ah=[0,[11,"A contract only lists functions, not fields. Write: ",[2,0,[11,"(): Type",0]]],"A contract only lists functions, not fields. Write: %s(): Type"],Ai=aO,Aj=[4,bf],Ak=[0,[11,oa,[2,0,[11,'" needs a return type. Write: ',[2,0,[11,"(...): Type",0]]]]],'The function "%s" needs a return type. Write: %s(...): Type'],Al=[4,bF],Am=sA,An=[4,bF],Ao=sA,Aa=[4,au],Ar=au,zF=[0,c$],zG=b2,zH=[4,aO],zI=[4,bf],zJ=[0,[11,'The receiver "',[2,0,[11,'" needs a type. Write: (',[2,0,[11,": Type)",0]]]]],'The receiver "%s" needs a type. Write: (%s: Type)'],zK=ba,z8=N,zL=aO,zM=[4,bf],zN=[0,[11,oa,[2,0,[11,'" needs a return type. Write: function ',[2,0,[11,"(...): Type {",0]]]]],'The function "%s" needs a return type. Write: function %s(...): Type {'],zW=fC,z7=o,zX=[0,hO,[0,a6,[0,bq,[0,eK,0]]]],zY=[0,[12,10,[2,0,[11," cannot have functions of your own yet: hold the value in a type of yours.",0]]],"\n%s cannot have functions of your own yet: hold the value in a type of yours."],z4=[0,[11,"\nIn a module, the functions of ",[2,0,[11," go in their own file: ",[2,0,[11,qB,0]]]]],"\nIn a module, the functions of %s go in their own file: %s.vex."],z5=o,zZ=c,z0=[0,[11,"Every function belongs to a type. Make ",[2,0,[11,' the receiver of "',[2,0,[11,rG,[2,0,[11,gF,[2,0,[11,ce,[2,0,afv]]]]]]]]]],'Every function belongs to a type. Make %s the receiver of "%s":\n%sfunction (%s) %s(%s): %s { ... }\nand call it %s.%s(...).%s'],z6=[0,[11,'Every function belongs to a type. Give "',[2,0,[11,'" a receiver, the value it works on:\n',[2,0,[11,"function (value: Type) ",[2,0,[11,"(): ",[2,0,[11,cO,0]]]]]]]]],'Every function belongs to a type. Give "%s" a receiver, the value it works on:\n%sfunction (value: Type) %s(): %s { ... }'],z1=bF,z2=[4,au],z3=au,zv=o,zu=[0,[11,"This file is a part of the module ",[2,0,[11,", so it only declares: a type, an enumerable, a union, a contract or a function.\nThe program itself goes in the file that starts with: platform console",0]]],"This file is a part of the module %s, so it only declares: a type, an enumerable, a union, a contract or a function.\nThe program itself goes in the file that starts with: platform console"],xc="an enumerable",xb="a union",xa=dI,w$=b3,w5=oO,w4='This text is never closed. Add a closing " on the same line.',w0='This multi-line text is never closed: end it with """ alone on its line.',w2=oO,w3=[0,[11,'This line starts left of the closing """, which sets the margin: every line starts with its ',[4,0,0,0,[11," spaces.",0]]],'This line starts left of the closing """, which sets the margin: every line starts with its %d spaces.'],w1="This line ends with spaces, which nobody sees. Remove them, or write the text another way.",wY='A comment must be alone on its line. Move this "//" to its own line.',wZ='A multi-line text starts on the next line: write nothing after its opening """.',w6=[4,dW],w7="(){}[]=.,:<>|",w8="This number is too large for a Float.",w9="This number does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).",w_=[0,[11,"Unexpected character '",[0,[11,fM,0]]],"Unexpected character '%c'."],wX="This file is not UTF-8 from here. Save it as UTF-8: Vex files are always UTF-8.",wW="This file starts with a byte order mark (BOM). Save it as UTF-8 without a BOM.",wS=[0,"todo",[0,"fixme",0]],wT="This todo says nothing. Write what is left to do, like: // @todo Handle refunds",wU="Handle refunds",wV=[0,[11,'Write a todo as "// ',[17,[2,hA],[11,'odo" followed by what is left to do, so it is never missed:\n// ',[17,[2,hA],[11,"odo ",[2,0,0]]]]]],'Write a todo as "// @todo" followed by what is left to do, so it is never missed:\n// @todo %s'],wR=[0,[2,0,[11," are written in PascalCase: capitalized words with no '_'. Write \"",[2,0,[11,cw,0]]]],"%s are written in PascalCase: capitalized words with no '_'. Write \"%s\"."],wQ=o,wN="Vexc.Compile_error",wO="Vexc.Compile_errors",wP="Vexc.Already_reported",AY=hJ,AZ=ft,A0=gf,A1=gG,A2=bc,A3=ew,A4=dP,A5=P,A6=eS([[0,P,"The result is too large for its type."],[0,dP,"A number was divided by zero."],[0,ew,"An assertion failed."],[0,gG,"A value is there more than once. To keep each value once, use unique() first."],[0,gf,"Two entries have the same key."],[0,ft,"The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them."],[0,hJ,"The length is negative: a length counts something, from 0."],[0,bc,"The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text."],[0,oU,"The output was closed before everything was written."],[0,oi,"The connection was reset."],[0,qh,"The output has no destination."],[0,qW,"The device failed to write."],[0,sj,"The output device does not exist."],[0,dx,"The disk is full."],[0,pn,"The output is not open."],[0,p4,"The file is not downloaded yet."],[0,qE,"The file is too large."],[0,p5,"This output cannot be written to."],[0,pL,"The network is down."],[0,qT,"The network cannot be reached."],[0,qz,"Writing was not permitted."],[0,n5,"The disk quota is exceeded."],[0,rF,"The system has no buffer space left."],[0,ow,"Writing to the output failed."]]),A7=[0,[0,sk,[0,gD,[0,dM,[0,cx,[0,ch,0]]]]],[0,[0,oD,[0,hC,[0,dM,[0,cP,[0,cx,[0,dx,[0,ch,0]]]]]]],[0,[0,rb,[0,gD,[0,dM,[0,im,[0,cx,[0,ch,0]]]]]],0]]],A8=p3,A9=[0,ng,[0,b1,[0,bG,[0,eL,[0,cP,[0,cx,[0,dx,[0,ch,0]]]]]]]],A_=[0,qb,[0,b1,[0,bG,[0,eL,[0,cP,[0,cx,[0,dx,[0,ch,0]]]]]]]],A$=[0,kM,[0,b1,[0,bG,[0,cx,[0,dx,[0,ch,0]]]]]],Ba=[0,q4,[0,eL,[0,bG,[0,cP,[0,cx,[0,dx,[0,ch,0]]]]]]],Bb=[0,pm,[0,b1,[0,bG,[0,k4,[0,cx,[0,ch,0]]]]]],Bc=jD,BC=[0,[0,h_,[0,dP,[0,P,0]]],[0,[0,pH,[0,ft,[0,P,0]]],0]],BD=k1,BE=eS([dv,eo,cz,dE,bH,cB,be,bZ,ca,dL,dO,a$,eK,bq,sd,ai,hO,eI,bW,ij,br,fm,a6]),BF=eS([eJ,is,dv,eo,cz,dE,bH,cB,be,bZ,ca,dL,dO,a$,eK,bq,ai,hO,eI,bW,ij,br,fm,a6]),BL=[0,re,[0,qw,[0,n1,[0,od,[0,pQ,[0,"Floor",0]]]]]],BQ="0 9 3 a 0 2 b 1 3 d 0 1 e 11 3 7f 20 3 a9 0 10 ad 0 3 ae 0 10 300 6f 64 483 6 64 591 2c 64 5bf 0 64 5c1 1 64 5c4 1 64 5c7 0 64 600 5 7 610 a 64 61c 0 3 64b 14 64 670 0 64 6d6 6 64 6dd 0 7 6df 5 64 6e7 1 64 6ea 3 64 70f 0 7 711 0 64 730 1a 64 7a6 a 64 7eb 8 64 7fd 0 64 816 3 64 81b 8 64 825 2 64 829 4 64 859 2 64 890 1 7 897 8 64 8ca 17 64 8e2 0 7 8e3 1f 64 903 0 8 915 24 40 93a 0 64 93b 0 8 93c 0 64 93e 2 8 941 7 64 949 3 8 94d 0 24 94e 1 8 951 6 64 958 7 40 962 1 64 978 7 40 981 0 64 982 1 8 995 13 40 9aa 6 40 9b2 0 40 9b6 3 40 9bc 0 64 9be 0 64 9bf 1 8 9c1 3 64 9c7 1 8 9cb 1 8 9cd 0 24 9d7 0 64 9dc 1 40 9df 0 40 9e2 1 64 9f0 1 40 9fe 0 64 a01 1 64 a03 0 8 a3c 0 64 a3e 2 8 a41 1 64 a47 1 64 a4b 2 64 a51 0 64 a70 1 64 a75 0 64 a81 1 64 a83 0 8 a95 13 40 aaa 6 40 ab2 1 40 ab5 4 40 abc 0 64 abe 2 8 ac1 4 64 ac7 1 64 ac9 0 8 acb 1 8 acd 0 24 ae2 1 64 af9 0 40 afa 5 64 b01 0 64 b02 1 8 b15 13 40 b2a 6 40 b32 1 40 b35 4 40 b3c 0 64 b3e 1 64 b40 0 8 b41 3 64 b47 1 8 b4b 1 8 b4d 0 24 b55 2 64 b5c 1 40 b5f 0 40 b62 1 64 b71 0 40 b82 0 64 bbe 0 64 bbf 0 8 bc0 0 64 bc1 1 8 bc6 2 8 bca 2 8 bcd 0 64 bd7 0 64 c00 0 64 c01 2 8 c04 0 64 c15 13 40 c2a f 40 c3c 0 64 c3e 2 64 c41 3 8 c46 2 64 c4a 2 64 c4d 0 24 c55 1 64 c58 2 40 c62 1 64 c81 0 64 c82 1 8 cbc 0 64 cbe 0 8 cbf 1 64 cc1 0 8 cc2 0 64 cc3 1 8 cc6 2 64 cca 3 64 cd5 1 64 ce2 1 64 cf3 0 8 d00 1 64 d02 1 8 d15 25 40 d3b 1 64 d3e 0 64 d3f 1 8 d41 3 64 d46 2 8 d4a 2 8 d4d 0 24 d4e 0 7 d57 0 64 d62 1 64 d81 0 64 d82 1 8 dca 0 64 dcf 0 64 dd0 1 8 dd2 2 64 dd6 0 64 dd8 6 8 ddf 0 64 df2 1 8 e31 0 64 e33 0 8 e34 6 64 e47 7 64 eb1 0 64 eb3 0 8 eb4 8 64 ec8 6 64 f18 1 64 f35 0 64 f37 0 64 f39 0 64 f3e 1 8 f71 d 64 f7f 0 8 f80 4 64 f86 1 64 f8d a 64 f99 23 64 fc6 0 64 102d 3 64 1031 0 8 1032 5 64 1039 1 64 103b 1 8 103d 1 64 1056 1 8 1058 1 64 105e 2 64 1071 3 64 1082 0 64 1084 0 8 1085 1 64 108d 0 64 109d 0 64 1100 5f 9 1160 47 a 11a8 57 b 135d 2 64 1712 3 64 1732 2 64 1752 1 64 1772 1 64 17b4 1 64 17b6 0 8 17b7 6 64 17be 7 8 17c6 0 64 17c7 1 8 17c9 a 64 17dd 0 64 180b 2 64 180e 0 3 180f 0 64 1885 1 64 18a9 0 64 1920 2 64 1923 3 8 1927 1 64 1929 2 8 1930 1 8 1932 0 64 1933 5 8 1939 2 64 1a17 1 64 1a19 1 8 1a1b 0 64 1a55 0 8 1a56 0 64 1a57 0 8 1a58 6 64 1a60 0 64 1a62 0 64 1a65 7 64 1a6d 5 8 1a73 9 64 1a7f 0 64 1ab0 1e 64 1b00 3 64 1b04 0 8 1b34 9 64 1b3e 3 8 1b42 2 64 1b6b 8 64 1b80 1 64 1b82 0 8 1ba1 0 8 1ba2 3 64 1ba6 1 8 1ba8 5 64 1be6 0 64 1be7 0 8 1be8 1 64 1bea 2 8 1bed 0 64 1bee 0 8 1bef 4 64 1c24 7 8 1c2c 7 64 1c34 1 8 1c36 1 64 1cd0 2 64 1cd4 c 64 1ce1 0 8 1ce2 6 64 1ced 0 64 1cf4 0 64 1cf7 0 8 1cf8 1 64 1dc0 3f 64 200b 0 3 200c 0 4 200d 0 65 200e 1 3 2028 6 3 203c 0 10 2049 0 10 2060 f 3 20d0 20 64 2122 0 10 2139 0 10 2194 5 10 21a9 1 10 231a 1 10 2328 0 10 2388 0 10 23cf 0 10 23e9 a 10 23f8 2 10 24c2 0 10 25aa 1 10 25b6 0 10 25c0 0 10 25fb 3 10 2600 5 10 2607 b 10 2614 71 10 2690 75 10 2708 a 10 2714 0 10 2716 0 10 271d 0 10 2721 0 10 2728 0 10 2733 1 10 2744 0 10 2747 0 10 274c 0 10 274e 0 10 2753 2 10 2757 0 10 2763 4 10 2795 2 10 27a1 0 10 27b0 0 10 27bf 0 10 2934 1 10 2b05 2 10 2b1b 1 10 2b50 0 10 2b55 0 10 2cef 2 64 2d7f 0 64 2de0 1f 64 302a 5 64 3030 0 10 303d 0 10 3099 1 64 3297 0 10 3299 0 10 a66f 3 64 a674 9 64 a69e 1 64 a6f0 1 64 a802 0 64 a806 0 64 a80b 0 64 a823 1 8 a825 1 64 a827 0 8 a82c 0 64 a880 1 8 a8b4 f 8 a8c4 1 64 a8e0 11 64 a8ff 0 64 a926 7 64 a947 a 64 a952 0 8 a953 0 64 a960 1c 9 a980 2 64 a983 0 8 a9b3 0 64 a9b4 1 8 a9b6 3 64 a9ba 1 8 a9bc 1 64 a9be 1 8 a9c0 0 64 a9e5 0 64 aa29 5 64 aa2f 1 8 aa31 1 64 aa33 1 8 aa35 1 64 aa43 0 64 aa4c 0 64 aa4d 0 8 aa7c 0 64 aab0 0 64 aab2 2 64 aab7 1 64 aabe 1 64 aac1 0 64 aaeb 0 8 aaec 1 64 aaee 1 8 aaf5 0 8 aaf6 0 64 abe3 1 8 abe5 0 64 abe6 1 8 abe8 0 64 abe9 1 8 abec 0 8 abed 0 64 ac00 0 c ac01 1a d ac1c 0 c ac1d 1a d ac38 0 c ac39 1a d ac54 0 c ac55 1a d ac70 0 c ac71 1a d ac8c 0 c ac8d 1a d aca8 0 c aca9 1a d acc4 0 c acc5 1a d ace0 0 c ace1 1a d acfc 0 c acfd 1a d ad18 0 c ad19 1a d ad34 0 c ad35 1a d ad50 0 c ad51 1a d ad6c 0 c ad6d 1a d ad88 0 c ad89 1a d ada4 0 c ada5 1a d adc0 0 c adc1 1a d addc 0 c addd 1a d adf8 0 c adf9 1a d ae14 0 c ae15 1a d ae30 0 c ae31 1a d ae4c 0 c ae4d 1a d ae68 0 c ae69 1a d ae84 0 c ae85 1a d aea0 0 c aea1 1a d aebc 0 c aebd 1a d aed8 0 c aed9 1a d aef4 0 c aef5 1a d af10 0 c af11 1a d af2c 0 c af2d 1a d af48 0 c af49 1a d af64 0 c af65 1a d af80 0 c af81 1a d af9c 0 c af9d 1a d afb8 0 c afb9 1a d afd4 0 c afd5 1a d aff0 0 c aff1 1a d b00c 0 c b00d 1a d b028 0 c b029 1a d b044 0 c b045 1a d b060 0 c b061 1a d b07c 0 c b07d 1a d b098 0 c b099 1a d b0b4 0 c b0b5 1a d b0d0 0 c b0d1 1a d b0ec 0 c b0ed 1a d b108 0 c b109 1a d b124 0 c b125 1a d b140 0 c b141 1a d b15c 0 c b15d 1a d b178 0 c b179 1a d b194 0 c b195 1a d b1b0 0 c b1b1 1a d b1cc 0 c b1cd 1a d b1e8 0 c b1e9 1a d b204 0 c b205 1a d b220 0 c b221 1a d b23c 0 c b23d 1a d b258 0 c b259 1a d b274 0 c b275 1a d b290 0 c b291 1a d b2ac 0 c b2ad 1a d b2c8 0 c b2c9 1a d b2e4 0 c b2e5 1a d b300 0 c b301 1a d b31c 0 c b31d 1a d b338 0 c b339 1a d b354 0 c b355 1a d b370 0 c b371 1a d b38c 0 c b38d 1a d b3a8 0 c b3a9 1a d b3c4 0 c b3c5 1a d b3e0 0 c b3e1 1a d b3fc 0 c b3fd 1a d b418 0 c b419 1a d b434 0 c b435 1a d b450 0 c b451 1a d b46c 0 c b46d 1a d b488 0 c b489 1a d b4a4 0 c b4a5 1a d b4c0 0 c b4c1 1a d b4dc 0 c b4dd 1a d b4f8 0 c b4f9 1a d b514 0 c b515 1a d b530 0 c b531 1a d b54c 0 c b54d 1a d b568 0 c b569 1a d b584 0 c b585 1a d b5a0 0 c b5a1 1a d b5bc 0 c b5bd 1a d b5d8 0 c b5d9 1a d b5f4 0 c b5f5 1a d b610 0 c b611 1a d b62c 0 c b62d 1a d b648 0 c b649 1a d b664 0 c b665 1a d b680 0 c b681 1a d b69c 0 c b69d 1a d b6b8 0 c b6b9 1a d b6d4 0 c b6d5 1a d b6f0 0 c b6f1 1a d b70c 0 c b70d 1a d b728 0 c b729 1a d b744 0 c b745 1a d b760 0 c b761 1a d b77c 0 c b77d 1a d b798 0 c b799 1a d b7b4 0 c b7b5 1a d b7d0 0 c b7d1 1a d b7ec 0 c b7ed 1a d b808 0 c b809 1a d b824 0 c b825 1a d b840 0 c b841 1a d b85c 0 c b85d 1a d b878 0 c b879 1a d b894 0 c b895 1a d b8b0 0 c b8b1 1a d b8cc 0 c b8cd 1a d b8e8 0 c b8e9 1a d b904 0 c b905 1a d b920 0 c b921 1a d b93c 0 c b93d 1a d b958 0 c b959 1a d b974 0 c b975 1a d b990 0 c b991 1a d b9ac 0 c b9ad 1a d b9c8 0 c b9c9 1a d b9e4 0 c b9e5 1a d ba00 0 c ba01 1a d ba1c 0 c ba1d 1a d ba38 0 c ba39 1a d ba54 0 c ba55 1a d ba70 0 c ba71 1a d ba8c 0 c ba8d 1a d baa8 0 c baa9 1a d bac4 0 c bac5 1a d bae0 0 c bae1 1a d bafc 0 c bafd 1a d bb18 0 c bb19 1a d bb34 0 c bb35 1a d bb50 0 c bb51 1a d bb6c 0 c bb6d 1a d bb88 0 c bb89 1a d bba4 0 c bba5 1a d bbc0 0 c bbc1 1a d bbdc 0 c bbdd 1a d bbf8 0 c bbf9 1a d bc14 0 c bc15 1a d bc30 0 c bc31 1a d bc4c 0 c bc4d 1a d bc68 0 c bc69 1a d bc84 0 c bc85 1a d bca0 0 c bca1 1a d bcbc 0 c bcbd 1a d bcd8 0 c bcd9 1a d bcf4 0 c bcf5 1a d bd10 0 c bd11 1a d bd2c 0 c bd2d 1a d bd48 0 c bd49 1a d bd64 0 c bd65 1a d bd80 0 c bd81 1a d bd9c 0 c bd9d 1a d bdb8 0 c bdb9 1a d bdd4 0 c bdd5 1a d bdf0 0 c bdf1 1a d be0c 0 c be0d 1a d be28 0 c be29 1a d be44 0 c be45 1a d be60 0 c be61 1a d be7c 0 c be7d 1a d be98 0 c be99 1a d beb4 0 c beb5 1a d bed0 0 c bed1 1a d beec 0 c beed 1a d bf08 0 c bf09 1a d bf24 0 c bf25 1a d bf40 0 c bf41 1a d bf5c 0 c bf5d 1a d bf78 0 c bf79 1a d bf94 0 c bf95 1a d bfb0 0 c bfb1 1a d bfcc 0 c bfcd 1a d bfe8 0 c bfe9 1a d c004 0 c c005 1a d c020 0 c c021 1a d c03c 0 c c03d 1a d c058 0 c c059 1a d c074 0 c c075 1a d c090 0 c c091 1a d c0ac 0 c c0ad 1a d c0c8 0 c c0c9 1a d c0e4 0 c c0e5 1a d c100 0 c c101 1a d c11c 0 c c11d 1a d c138 0 c c139 1a d c154 0 c c155 1a d c170 0 c c171 1a d c18c 0 c c18d 1a d c1a8 0 c c1a9 1a d c1c4 0 c c1c5 1a d c1e0 0 c c1e1 1a d c1fc 0 c c1fd 1a d c218 0 c c219 1a d c234 0 c c235 1a d c250 0 c c251 1a d c26c 0 c c26d 1a d c288 0 c c289 1a d c2a4 0 c c2a5 1a d c2c0 0 c c2c1 1a d c2dc 0 c c2dd 1a d c2f8 0 c c2f9 1a d c314 0 c c315 1a d c330 0 c c331 1a d c34c 0 c c34d 1a d c368 0 c c369 1a d c384 0 c c385 1a d c3a0 0 c c3a1 1a d c3bc 0 c c3bd 1a d c3d8 0 c c3d9 1a d c3f4 0 c c3f5 1a d c410 0 c c411 1a d c42c 0 c c42d 1a d c448 0 c c449 1a d c464 0 c c465 1a d c480 0 c c481 1a d c49c 0 c c49d 1a d c4b8 0 c c4b9 1a d c4d4 0 c c4d5 1a d c4f0 0 c c4f1 1a d c50c 0 c c50d 1a d c528 0 c c529 1a d c544 0 c c545 1a d c560 0 c c561 1a d c57c 0 c c57d 1a d c598 0 c c599 1a d c5b4 0 c c5b5 1a d c5d0 0 c c5d1 1a d c5ec 0 c c5ed 1a d c608 0 c c609 1a d c624 0 c c625 1a d c640 0 c c641 1a d c65c 0 c c65d 1a d c678 0 c c679 1a d c694 0 c c695 1a d c6b0 0 c c6b1 1a d c6cc 0 c c6cd 1a d c6e8 0 c c6e9 1a d c704 0 c c705 1a d c720 0 c c721 1a d c73c 0 c c73d 1a d c758 0 c c759 1a d c774 0 c c775 1a d c790 0 c c791 1a d c7ac 0 c c7ad 1a d c7c8 0 c c7c9 1a d c7e4 0 c c7e5 1a d c800 0 c c801 1a d c81c 0 c c81d 1a d c838 0 c c839 1a d c854 0 c c855 1a d c870 0 c c871 1a d c88c 0 c c88d 1a d c8a8 0 c c8a9 1a d c8c4 0 c c8c5 1a d c8e0 0 c c8e1 1a d c8fc 0 c c8fd 1a d c918 0 c c919 1a d c934 0 c c935 1a d c950 0 c c951 1a d c96c 0 c c96d 1a d c988 0 c c989 1a d c9a4 0 c c9a5 1a d c9c0 0 c c9c1 1a d c9dc 0 c c9dd 1a d c9f8 0 c c9f9 1a d ca14 0 c ca15 1a d ca30 0 c ca31 1a d ca4c 0 c ca4d 1a d ca68 0 c ca69 1a d ca84 0 c ca85 1a d caa0 0 c caa1 1a d cabc 0 c cabd 1a d cad8 0 c cad9 1a d caf4 0 c caf5 1a d cb10 0 c cb11 1a d cb2c 0 c cb2d 1a d cb48 0 c cb49 1a d cb64 0 c cb65 1a d cb80 0 c cb81 1a d cb9c 0 c cb9d 1a d cbb8 0 c cbb9 1a d cbd4 0 c cbd5 1a d cbf0 0 c cbf1 1a d cc0c 0 c cc0d 1a d cc28 0 c cc29 1a d cc44 0 c cc45 1a d cc60 0 c cc61 1a d cc7c 0 c cc7d 1a d cc98 0 c cc99 1a d ccb4 0 c ccb5 1a d ccd0 0 c ccd1 1a d ccec 0 c cced 1a d cd08 0 c cd09 1a d cd24 0 c cd25 1a d cd40 0 c cd41 1a d cd5c 0 c cd5d 1a d cd78 0 c cd79 1a d cd94 0 c cd95 1a d cdb0 0 c cdb1 1a d cdcc 0 c cdcd 1a d cde8 0 c cde9 1a d ce04 0 c ce05 1a d ce20 0 c ce21 1a d ce3c 0 c ce3d 1a d ce58 0 c ce59 1a d ce74 0 c ce75 1a d ce90 0 c ce91 1a d ceac 0 c cead 1a d cec8 0 c cec9 1a d cee4 0 c cee5 1a d cf00 0 c cf01 1a d cf1c 0 c cf1d 1a d cf38 0 c cf39 1a d cf54 0 c cf55 1a d cf70 0 c cf71 1a d cf8c 0 c cf8d 1a d cfa8 0 c cfa9 1a d cfc4 0 c cfc5 1a d cfe0 0 c cfe1 1a d cffc 0 c cffd 1a d d018 0 c d019 1a d d034 0 c d035 1a d d050 0 c d051 1a d d06c 0 c d06d 1a d d088 0 c d089 1a d d0a4 0 c d0a5 1a d d0c0 0 c d0c1 1a d d0dc 0 c d0dd 1a d d0f8 0 c d0f9 1a d d114 0 c d115 1a d d130 0 c d131 1a d d14c 0 c d14d 1a d d168 0 c d169 1a d d184 0 c d185 1a d d1a0 0 c d1a1 1a d d1bc 0 c d1bd 1a d d1d8 0 c d1d9 1a d d1f4 0 c d1f5 1a d d210 0 c d211 1a d d22c 0 c d22d 1a d d248 0 c d249 1a d d264 0 c d265 1a d d280 0 c d281 1a d d29c 0 c d29d 1a d d2b8 0 c d2b9 1a d d2d4 0 c d2d5 1a d d2f0 0 c d2f1 1a d d30c 0 c d30d 1a d d328 0 c d329 1a d d344 0 c d345 1a d d360 0 c d361 1a d d37c 0 c d37d 1a d d398 0 c d399 1a d d3b4 0 c d3b5 1a d d3d0 0 c d3d1 1a d d3ec 0 c d3ed 1a d d408 0 c d409 1a d d424 0 c d425 1a d d440 0 c d441 1a d d45c 0 c d45d 1a d d478 0 c d479 1a d d494 0 c d495 1a d d4b0 0 c d4b1 1a d d4cc 0 c d4cd 1a d d4e8 0 c d4e9 1a d d504 0 c d505 1a d d520 0 c d521 1a d d53c 0 c d53d 1a d d558 0 c d559 1a d d574 0 c d575 1a d d590 0 c d591 1a d d5ac 0 c d5ad 1a d d5c8 0 c d5c9 1a d d5e4 0 c d5e5 1a d d600 0 c d601 1a d d61c 0 c d61d 1a d d638 0 c d639 1a d d654 0 c d655 1a d d670 0 c d671 1a d d68c 0 c d68d 1a d d6a8 0 c d6a9 1a d d6c4 0 c d6c5 1a d d6e0 0 c d6e1 1a d d6fc 0 c d6fd 1a d d718 0 c d719 1a d d734 0 c d735 1a d d750 0 c d751 1a d d76c 0 c d76d 1a d d788 0 c d789 1a d d7b0 16 a d7cb 30 b fb1e 0 64 fe00 f 64 fe20 f 64 feff 0 3 ff9e 1 64 fff0 b 3 101fd 0 64 102e0 0 64 10376 4 64 10a01 2 64 10a05 1 64 10a0c 3 64 10a38 2 64 10a3f 0 64 10ae5 1 64 10d24 3 64 10d69 4 64 10eab 1 64 10efc 3 64 10f46 a 64 10f82 3 64 11000 0 8 11001 0 64 11002 0 8 11038 e 64 11070 0 64 11073 1 64 1107f 2 64 11082 0 8 110b0 2 8 110b3 3 64 110b7 1 8 110b9 1 64 110bd 0 7 110c2 0 64 110cd 0 7 11100 2 64 11127 4 64 1112c 0 8 1112d 7 64 11145 1 8 11173 0 64 11180 1 64 11182 0 8 111b3 2 8 111b6 8 64 111bf 0 8 111c0 0 64 111c2 1 7 111c9 3 64 111ce 0 8 111cf 0 64 1122c 2 8 1122f 2 64 11232 1 8 11234 3 64 1123e 0 64 11241 0 64 112df 0 64 112e0 2 8 112e3 7 64 11300 1 64 11302 1 8 1133b 1 64 1133e 0 64 1133f 0 8 11340 0 64 11341 3 8 11347 1 8 1134b 1 8 1134d 0 64 11357 0 64 11362 1 8 11366 6 64 11370 4 64 113b8 0 64 113b9 1 8 113bb 5 64 113c2 0 64 113c5 0 64 113c7 2 64 113ca 0 8 113cc 1 8 113ce 2 64 113d1 0 7 113d2 0 64 113e1 1 64 11435 2 8 11438 7 64 11440 1 8 11442 2 64 11445 0 8 11446 0 64 1145e 0 64 114b0 0 64 114b1 1 8 114b3 5 64 114b9 0 8 114ba 0 64 114bb 1 8 114bd 0 64 114be 0 8 114bf 1 64 114c1 0 8 114c2 1 64 115af 0 64 115b0 1 8 115b2 3 64 115b8 3 8 115bc 1 64 115be 0 8 115bf 1 64 115dc 1 64 11630 2 8 11633 7 64 1163b 1 8 1163d 0 64 1163e 0 8 1163f 1 64 116ab 0 64 116ac 0 8 116ad 0 64 116ae 1 8 116b0 7 64 1171d 0 64 1171e 0 8 1171f 0 64 11722 3 64 11726 0 8 11727 4 64 1182c 2 8 1182f 8 64 11838 0 8 11839 1 64 11930 0 64 11931 4 8 11937 1 8 1193b 3 64 1193f 0 7 11940 0 8 11941 0 7 11942 0 8 11943 0 64 119d1 2 8 119d4 3 64 119da 1 64 119dc 3 8 119e0 0 64 119e4 0 8 11a01 9 64 11a33 5 64 11a39 0 8 11a3a 0 7 11a3b 3 64 11a47 0 64 11a51 5 64 11a57 1 8 11a59 2 64 11a84 5 7 11a8a c 64 11a97 0 8 11a98 1 64 11c2f 0 8 11c30 6 64 11c38 5 64 11c3e 0 8 11c3f 0 64 11c92 15 64 11ca9 0 8 11caa 6 64 11cb1 0 8 11cb2 1 64 11cb4 0 8 11cb5 1 64 11d31 5 64 11d3a 0 64 11d3c 1 64 11d3f 6 64 11d46 0 7 11d47 0 64 11d8a 4 8 11d90 1 64 11d93 1 8 11d95 0 64 11d96 0 8 11d97 0 64 11ef3 1 64 11ef5 1 8 11f00 1 64 11f02 0 7 11f03 0 8 11f34 1 8 11f36 4 64 11f3e 1 8 11f40 2 64 11f5a 0 64 13430 f 3 13440 0 64 13447 e 64 1611e b 64 1612a 2 8 1612d 2 64 16af0 4 64 16b30 6 64 16d63 0 a 16d67 3 a 16f4f 0 64 16f51 36 8 16f8f 3 64 16fe4 0 64 16ff0 1 64 1bc9d 1 64 1bca0 3 3 1cf00 2d 64 1cf30 16 64 1d165 4 64 1d16d 5 64 1d173 7 3 1d17b 7 64 1d185 6 64 1d1aa 3 64 1d242 2 64 1da00 36 64 1da3b 31 64 1da75 0 64 1da84 0 64 1da9b 4 64 1daa1 e 64 1e000 6 64 1e008 10 64 1e01b 6 64 1e023 1 64 1e026 4 64 1e08f 0 64 1e130 6 64 1e2ae 0 64 1e2ec 3 64 1e4ec 3 64 1e5ee 1 64 1e8d0 6 64 1e944 6 64 1f000 ff 10 1f10d 2 10 1f12f 0 10 1f16c 5 10 1f17e 1 10 1f18e 0 10 1f191 9 10 1f1ad 38 10 1f1e6 19 6 1f201 e 10 1f21a 0 10 1f22f 0 10 1f232 8 10 1f23c 3 10 1f249 1b1 10 1f3fb 4 64 1f400 13d 10 1f546 109 10 1f680 7f 10 1f774 b 10 1f7d5 2a 10 1f80c 3 10 1f848 7 10 1f85a 5 10 1f888 7 10 1f8ae 51 10 1f90c 2e 10 1f93c 9 10 1f947 1b8 10 1fc00 3fd 10 e0000 1f 3 e0020 5f 64 e0080 7f 3 e0100 ef 64 e01f0 e0f 3",ad1=[0,C,2100,9],LR="Vexc.Give_up",LS="Vexc.Returned",LT="Vexc.Again_round",LU="Vexc.Tried",OH="typedef struct { int64_t refs; int64_t check; } vex_Head;\n#define VEX_CHECK INT64_C(0x5665782076616c75)\n#define VEX_TEXT(s) ({ static struct { vex_Head head; char text[sizeof s]; } vex_text = { { -1, VEX_CHECK }, s }; (const char *)vex_text.text; })\n",_z="Vexc.Out_of_steps",ad0=jR;function
+ao(a){if(typeof
 a==="number")return 0;switch(a[0]){case
-0:return[0,al(a[1])];case
-1:return[1,al(a[1])];case
-2:return[2,al(a[1])];case
-3:return[3,al(a[1])];case
-4:return[4,al(a[1])];case
-5:return[5,al(a[1])];case
-6:return[6,al(a[1])];case
-7:return[7,al(a[1])];case
+0:return[0,ao(a[1])];case
+1:return[1,ao(a[1])];case
+2:return[2,ao(a[1])];case
+3:return[3,ao(a[1])];case
+4:return[4,ao(a[1])];case
+5:return[5,ao(a[1])];case
+6:return[6,ao(a[1])];case
+7:return[7,ao(a[1])];case
 8:var
-c=a[1];return[8,c,al(a[2])];case
+c=a[1];return[8,c,ao(a[2])];case
 9:var
-b=a[1];return[9,b,b,al(a[3])];case
-10:return[10,al(a[1])];case
-11:return[11,al(a[1])];case
-12:return[12,al(a[1])];case
-13:return[13,al(a[1])];default:return[14,al(a[1])]}}function
-be(a,b){if(typeof
+b=a[1];return[9,b,b,ao(a[3])];case
+10:return[10,ao(a[1])];case
+11:return[11,ao(a[1])];case
+12:return[12,ao(a[1])];case
+13:return[13,ao(a[1])];default:return[14,ao(a[1])]}}function
+bi(a,b){if(typeof
 a==="number")return b;switch(a[0]){case
-0:return[0,be(a[1],b)];case
-1:return[1,be(a[1],b)];case
-2:return[2,be(a[1],b)];case
-3:return[3,be(a[1],b)];case
-4:return[4,be(a[1],b)];case
-5:return[5,be(a[1],b)];case
-6:return[6,be(a[1],b)];case
-7:return[7,be(a[1],b)];case
+0:return[0,bi(a[1],b)];case
+1:return[1,bi(a[1],b)];case
+2:return[2,bi(a[1],b)];case
+3:return[3,bi(a[1],b)];case
+4:return[4,bi(a[1],b)];case
+5:return[5,bi(a[1],b)];case
+6:return[6,bi(a[1],b)];case
+7:return[7,bi(a[1],b)];case
 8:var
-c=a[1];return[8,c,be(a[2],b)];case
+c=a[1];return[8,c,bi(a[2],b)];case
 9:var
-d=a[2],e=a[1];return[9,e,d,be(a[3],b)];case
-10:return[10,be(a[1],b)];case
-11:return[11,be(a[1],b)];case
-12:return[12,be(a[1],b)];case
-13:return[13,be(a[1],b)];default:return[14,be(a[1],b)]}}function
-ag(a,b){if(typeof
+d=a[2],e=a[1];return[9,e,d,bi(a[3],b)];case
+10:return[10,bi(a[1],b)];case
+11:return[11,bi(a[1],b)];case
+12:return[12,bi(a[1],b)];case
+13:return[13,bi(a[1],b)];default:return[14,bi(a[1],b)]}}function
+ah(a,b){if(typeof
 a==="number")return b;switch(a[0]){case
-0:return[0,ag(a[1],b)];case
-1:return[1,ag(a[1],b)];case
+0:return[0,ah(a[1],b)];case
+1:return[1,ah(a[1],b)];case
 2:var
-c=a[1];return[2,c,ag(a[2],b)];case
+c=a[1];return[2,c,ah(a[2],b)];case
 3:var
-d=a[1];return[3,d,ag(a[2],b)];case
+d=a[1];return[3,d,ah(a[2],b)];case
 4:var
-e=a[3],f=a[2],g=a[1];return[4,g,f,e,ag(a[4],b)];case
+e=a[3],f=a[2],g=a[1];return[4,g,f,e,ah(a[4],b)];case
 5:var
-h=a[3],i=a[2],j=a[1];return[5,j,i,h,ag(a[4],b)];case
+h=a[3],i=a[2],j=a[1];return[5,j,i,h,ah(a[4],b)];case
 6:var
-k=a[3],l=a[2],m=a[1];return[6,m,l,k,ag(a[4],b)];case
+k=a[3],l=a[2],m=a[1];return[6,m,l,k,ah(a[4],b)];case
 7:var
-n=a[3],o=a[2],p=a[1];return[7,p,o,n,ag(a[4],b)];case
+n=a[3],o=a[2],p=a[1];return[7,p,o,n,ah(a[4],b)];case
 8:var
-q=a[3],r=a[2],s=a[1];return[8,s,r,q,ag(a[4],b)];case
+q=a[3],r=a[2],s=a[1];return[8,s,r,q,ah(a[4],b)];case
 9:var
-t=a[1];return[9,t,ag(a[2],b)];case
-10:return[10,ag(a[1],b)];case
+t=a[1];return[9,t,ah(a[2],b)];case
+10:return[10,ah(a[1],b)];case
 11:var
-u=a[1];return[11,u,ag(a[2],b)];case
+u=a[1];return[11,u,ah(a[2],b)];case
 12:var
-v=a[1];return[12,v,ag(a[2],b)];case
+v=a[1];return[12,v,ah(a[2],b)];case
 13:var
-w=a[2],x=a[1];return[13,x,w,ag(a[3],b)];case
+w=a[2],x=a[1];return[13,x,w,ah(a[3],b)];case
 14:var
-y=a[2],z=a[1];return[14,z,y,ag(a[3],b)];case
-15:return[15,ag(a[1],b)];case
-16:return[16,ag(a[1],b)];case
+y=a[2],z=a[1];return[14,z,y,ah(a[3],b)];case
+15:return[15,ah(a[1],b)];case
+16:return[16,ah(a[1],b)];case
 17:var
-A=a[1];return[17,A,ag(a[2],b)];case
+A=a[1];return[17,A,ah(a[2],b)];case
 18:var
-B=a[1];return[18,B,ag(a[2],b)];case
-19:return[19,ag(a[1],b)];case
+B=a[1];return[18,B,ah(a[2],b)];case
+19:return[19,ah(a[1],b)];case
 20:var
-C=a[2],D=a[1];return[20,D,C,ag(a[3],b)];case
+C=a[2],D=a[1];return[20,D,C,ah(a[3],b)];case
 21:var
-E=a[1];return[21,E,ag(a[2],b)];case
-22:return[22,ag(a[1],b)];case
+E=a[1];return[21,E,ah(a[2],b)];case
+22:return[22,ah(a[1],b)];case
 23:var
-F=a[1];return[23,F,ag(a[2],b)];default:var
-G=a[2],H=a[1];return[24,H,G,ag(a[3],b)]}}function
-J(a){throw o([0,gr,a],1)}function
-as(a){throw o([0,kL,a],1)}function
-fp(a,b){return Y(a,b)?a:b}function
-er(a){return 0<=a?a:-a|0}function
+F=a[1];return[23,F,ah(a[2],b)];default:var
+G=a[2],H=a[1];return[24,H,G,ah(a[3],b)]}}function
+E(a){throw n([0,fU,a],1)}function
+ar(a){throw n([0,lx,a],1)}function
+eV(a,b){return Y(a,b)?a:b}function
+eW(a){return 0<=a?a:-a|0}function
 i(a,b){var
-c=x(a),e=x(b),d=an(c+e|0);c5(a,0,d,0,c);c5(b,0,d,c,e);return aF(d)}function
-rY(a){return a?rZ:r0}function
-H(a,b){if(!a)return b;var
-c=a[1];return[0,c,H(a[2],b)]}rJ(0);kD(1);var
-cH=kD(2);function
-fq(a,b){rK(a,b,0,x(b));return}function
-kQ(a){fq(cH,a);rL(cH,10);return cG(cH)}function
-h7(a){var
-b=act(0);for(;;){if(!b)return 0;var
-d=b[2],e=b[1];try{cG(e)}catch(f){var
-c=ad(f);if(c[1]!==kN)throw o(c,0)}var
-b=d}}kI(n6,h7);var
-kR=acJ(0)[1],h8=acI(0),fr=(4*h8|0)-1|0,r5=[X,r4,bV(0)];function
-r6(a){throw o(r5,1)}function
-h9(a){var
-d=a[1];a[1]=r6;try{var
-c=h(d,0);acy(a,c);return c}catch(f){var
-b=ad(f);a[1]=function(a){throw o(b,0)};throw o(b,0)}}function
-cu(a,b){return a?a[1]:b}function
-c_(a){return a?a[1]:as(r7)}function
-fs(a,b){return b?[0,h(a,b[1])]:0}function
-kS(a){return a?0:1}function
-gs(a){if(0<=a&&eV>=a)return a;return as(r8)}function
-h_(a){return 25<a+nt>>>0?a:a+32|0}function
-h$(a){return 25<a+j5>>>0?a:a+nm|0}function
-D(a){var
+c=w(a),e=w(b),d=ak(c+e|0);dj(a,0,d,0,c);dj(b,0,d,c,e);return aA(d)}function
+to(a){return a?tp:tq}function
+I(a,b){if(!a)return b;var
+c=a[1];return[0,c,I(a[2],b)]}s_(0);lm(1);var
+cX=lm(2);function
+lA(a,b,c){var
+d=lm(ti(c,a,b));tb(d,c);return d}function
+eX(a,b){s$(a,b,0,w(b));return}function
+lB(a){cF(a);return iH(a)}function
+iQ(a){var
+b=s_(ti(a,ts,0));tb(b,a);return b}function
+lC(a){try{iH(a);return}catch(f){return}}function
+lD(a){eX(cX,a);ta(cX,10);return cF(cX)}function
+iR(a){var
+b=agh(0);for(;;){if(!b)return 0;var
+d=b[2],e=b[1];try{cF(e)}catch(f){var
+c=S(f);if(c[1]!==cn)throw n(c,0)}var
+b=d}}lt(pe,iR);var
+lE=agz(0)[1],iS=agy(0),cH=(4*iS|0)-1|0,tw=[Z,tv,b4(0)];function
+tx(a){throw n(tw,1)}function
+iT(a){var
+d=a[1];a[1]=tx;try{var
+c=h(d,0);agn(a,c);return c}catch(f){var
+b=S(f);a[1]=function(a){throw n(b,0)};throw n(b,0)}}function
+cI(a,b){return a?a[1]:b}function
+dm(a){return a?a[1]:ar(ty)}function
+fW(a,b){return b?[0,h(a,b[1])]:0}function
+lF(a){return a?0:1}function
+gV(a){if(0<=a&&fs>=a)return a;return ar(tz)}function
+iU(a){return 25<a+oC>>>0?a:a+32|0}function
+iV(a){return 25<a+kO>>>0?a:a+ov|0}function
+F(a){var
 c=0,b=a;for(;;){if(!b)return c;var
 c=c+1|0,b=b[2]}}function
-am(a){return a?a[1]:J(sd)}function
-kT(a){return a?a[2]:J(se)}function
-c$(a,b){if(0>b)return as(sg);var
-c=a,d=b;for(;;){if(!c)return J(sf);var
+ap(a){return a?a[1]:E(tG)}function
+lG(a){return a?a[2]:E(tH)}function
+dn(a,b){if(0>b)return ar(tJ);var
+c=a,d=b;for(;;){if(!c)return E(tI);var
 e=c[2],f=c[1];if(0===d)return f;var
 c=e,d=d-1|0}}function
-cf(a,b){var
+co(a,b){var
 c=a,d=b;for(;;){if(!c)return d;var
 e=[0,c[1],d],c=c[2],d=e}}function
-s(a){return cf(a,0)}function
-kU(a,b,c){if(b<=a)return 0;var
-d=c(a);return[0,d,kU(a+1|0,b,c)]}function
-ia(a,b){if(0>a)return as(sh);if(50>=a)return kU(0,a,b);var
+s(a){return co(a,0)}function
+lH(a,b,c){if(b<=a)return 0;var
+d=c(a);return[0,d,lH(a+1|0,b,c)]}function
+gW(a,b){if(0>a)return ar(tK);if(50>=a)return lH(0,a,b);var
 d=0,c=0;for(;;){if(a<=c)return s(d);var
 d=[0,b(c),d],c=c+1|0}}function
-ib(a){if(!a)return 0;var
-b=a[1];return H(b,ib(a[2]))}function
+iW(a){if(!a)return 0;var
+b=a[1];return I(b,iW(a[2]))}function
 p(a,b){if(!b)return 0;var
-c=b[2],d=a(b[1]);return[0,d,p(a,c)]}function
-kV(a,b,c){if(!c)return 0;var
-d=c[2],e=b(a,c[1]);return[0,e,kV(a+1|0,b,d)]}function
-bX(a,b){return kV(0,a,b)}function
-gt(a,b){var
+c=b[2],d=h(a,b[1]);return[0,d,p(a,c)]}function
+lI(a,b,c){if(!c)return 0;var
+d=c[2],e=b(a,c[1]);return[0,e,lI(a+1|0,b,d)]}function
+b6(a,b){return lI(0,a,b)}function
+gX(a,b){var
 d=0,c=b;for(;;){if(!c)return d;var
 e=c[2],d=[0,a(c[1]),d],c=e}}function
-u(a,b){var
+v(a,b){var
 c=b;for(;;){if(!c)return 0;var
 d=c[2];a(c[1]);var
 c=d}}function
-gu(a,b){var
+gY(a,b){var
 d=0,c=b;for(;;){if(!c)return;var
 e=c[2];a(d,c[1]);var
 d=d+1|0,c=e}}function
 aG(a,b,c){var
 e=b,d=c;for(;;){if(!d)return e;var
 f=d[2],e=a(e,d[1]),d=f}}function
-aP(a,b,c){if(b){if(c){var
-d=c[2],e=b[2],f=a(b[1],c[1]);return[0,f,aP(a,e,d)]}}else if(!c)return 0;return as(si)}function
-kW(a,b,c){var
+aU(a,b,c){if(b){if(c){var
+d=c[2],e=b[2],f=a(b[1],c[1]);return[0,f,aU(a,e,d)]}}else if(!c)return 0;return ar(tL)}function
+lJ(a,b,c){var
 e=b,d=c;for(;;){if(e){if(d){var
 f=d[2],g=e[2];a(e[1],d[1]);var
-e=g,d=f;continue}}else if(!d)return;return as(sj)}}function
-ic(a,b,c,d){var
+e=g,d=f;continue}}else if(!d)return;return ar(tM)}}function
+iX(a,b,c,d){var
 g=b,f=c,e=d;for(;;){if(f){if(e){var
-h=e[2],i=f[2],g=a(g,f[1],e[1]),f=i,e=h;continue}}else if(!e)return g;return as(sk)}}function
-bp(a,b){var
+h=e[2],i=f[2],g=a(g,f[1],e[1]),f=i,e=h;continue}}else if(!e)return g;return ar(tN)}}function
+bk(a,b){var
 c=b;for(;;){if(!c)return 1;var
 e=c[2],d=a(c[1]);if(!d)return d;var
 c=e}}function
-V(a,b){var
+U(a,b){var
 c=b;for(;;){if(!c)return 0;var
 e=c[2],d=a(c[1]);if(d)return d;var
 c=e}}function
-kX(a,b,c){var
+lK(a,b,c){var
 e=b,d=c;for(;;){if(e){if(d){var
 g=d[2],h=e[2],f=a(e[1],d[1]);if(!f)return f;var
-e=h,d=g;continue}}else if(!d)return 1;return as(sl)}}function
-w(a,b){var
+e=h,d=g;continue}}else if(!d)return 1;return ar(tO)}}function
+x(a,b){var
 c=b;for(;;){if(!c)return 0;var
-e=c[2],d=0===a2(c[1],a)?1:0;if(d)return d;var
+e=c[2],d=0===a7(c[1],a)?1:0;if(d)return d;var
 c=e}}function
-kY(a,b){var
+lL(a,b){var
 c=b;for(;;){if(!c)return 0;var
 d=c[1]===a?1:0,e=c[2];if(d)return d;var
 c=e}}function
-at(a,b){var
-c=b;for(;;){if(!c)throw o(bf,1);var
-d=c[1],e=c[2],f=d[2];if(0===a2(d[1],a))return f;var
-c=e}}function
-Z(a,b){var
-c=b;for(;;){if(!c)return 0;var
-d=c[1],e=c[2],f=d[2];if(0===a2(d[1],a))return[0,f];var
-c=e}}function
-id(a,b){var
-c=b;for(;;){if(!c)return 0;var
-d=c[1],e=c[2],f=d[2];if(d[1]===a)return[0,f];var
+as(a,b){var
+c=b;for(;;){if(!c)throw n(bj,1);var
+d=c[1],e=c[2],f=d[2];if(0===a7(d[1],a))return f;var
 c=e}}function
 _(a,b){var
 c=b;for(;;){if(!c)return 0;var
-e=c[2],d=0===a2(c[1][1],a)?1:0;if(d)return d;var
+d=c[1],e=c[2],f=d[2];if(0===a7(d[1],a))return[0,f];var
 c=e}}function
-a5(a,b){var
-c=b;for(;;){if(!c)throw o(bf,1);var
+iY(a,b){var
+c=b;for(;;){if(!c)return 0;var
+d=c[1],e=c[2],f=d[2];if(d[1]===a)return[0,f];var
+c=e}}function
+$(a,b){var
+c=b;for(;;){if(!c)return 0;var
+e=c[2],d=0===a7(c[1][1],a)?1:0;if(d)return d;var
+c=e}}function
+a9(a,b){var
+c=b;for(;;){if(!c)throw n(bj,1);var
 d=c[1],e=c[2];if(a(d))return d;var
 c=e}}function
-cg(a,b){var
+cp(a,b){var
 c=b;for(;;){if(!c)return 0;var
 d=c[1],e=c[2];if(a(d))return[0,d];var
 c=e}}function
-ie(a,b){var
+iZ(a,b){var
 c=b;for(;;){if(!c)return 0;var
 e=c[2],d=a(c[1]);if(d)return d;var
 c=e}}function
-ao(f){var
+at(f){var
 g=0;return function(a){var
 c=g,b=a;for(;;){if(!b)return s(c);var
 d=b[2],e=b[1];if(f(e))var
 c=[0,e,c],b=d;else
 var
 b=d}}}function
-bY(f){var
+b7(f){var
 g=0;return function(a){var
 c=g,b=a;for(;;){if(!b)return s(c);var
 d=b[2],e=f(b[1]);if(e)var
 c=[0,e[1],c],b=d;else
 var
 b=d}}}function
-ft(a,b){var
+eY(a,b){var
 d=0,c=b;for(;;){if(!c)return s(d);var
-e=c[2],d=cf(a(c[1]),d),c=e}}function
-kZ(a,b){var
+e=c[2],d=co(a(c[1]),d),c=e}}function
+lM(a,b){var
 e=0,d=0,c=b;for(;;){if(!c){var
 h=s(d);return[0,s(e),h]}var
 g=c[2],f=c[1];if(a(f))var
 e=[0,f,e],c=g;else
 var
 d=[0,f,d],c=g}}function
-fu(a,b){if(a){if(b){var
-c=b[1],d=a[1];return[0,[0,d,c],fu(a[2],b[2])]}}else if(!b)return 0;return as(sm)}function
-k0(c,b){function
+fX(a,b){if(a){if(b){var
+c=b[1],d=a[1];return[0,[0,d,c],fX(a[2],b[2])]}}else if(!b)return 0;return ar(tP)}function
+i0(c,b){function
 j(a,b){if(2===a){if(b){var
 j=b[2];if(j){var
 k=j[1],l=b[1],y=j[2],z=0<m(c,l,k)?[0,k,[0,l,0]]:[0,l,[0,k,0]];return[0,z,y]}}}else if(3===a&&b){var
@@ -1173,9 +1205,9 @@ s=a>>1,t=r(s,b),A=t[1],u=r(a-s|0,t[2]),i=A,h=u[1],g=0,B=u[2];for(;;){if(i){if(h)
 p=h[1],q=i[1],w=h[2],x=i[2];if(0<m(c,q,p)){var
 i=x,g=[0,q,g];continue}var
 h=w,g=[0,p,g];continue}var
-v=cf(i,g)}else
+v=co(i,g)}else
 var
-v=cf(h,g);return[0,v,B]}}function
+v=co(h,g);return[0,v,B]}}function
 r(a,b){if(2===a){if(b){var
 k=b[2];if(k){var
 l=k[1],n=b[1],y=k[2],z=0<m(c,n,l)?[0,n,[0,l,0]]:[0,l,[0,n,0]];return[0,z,y]}}}else if(3===a&&b){var
@@ -1186,11 +1218,11 @@ s=a>>1,t=j(s,b),A=t[1],u=j(a-s|0,t[2]),i=A,h=u[1],g=0,B=u[2];for(;;){if(i){if(h)
 q=h[1],r=i[1],w=h[2],x=i[2];if(0<m(c,r,q)){var
 h=w,g=[0,q,g];continue}var
 i=x,g=[0,r,g];continue}var
-v=cf(i,g)}else
+v=co(i,g)}else
 var
-v=cf(h,g);return[0,v,B]}}var
-a=D(b);return 2<=a?j(a,b)[1]:b}function
-es(d,b){function
+v=co(h,g);return[0,v,B]}}var
+a=F(b);return 2<=a?j(a,b)[1]:b}function
+eZ(d,b){function
 l(a,b){if(2===a){if(b){var
 l=b[2];if(l){var
 n=l[1],j=b[1],J=l[2],y=m(d,j,n),K=0===y?[0,j,0]:0<=y?[0,n,[0,j,0]]:[0,j,[0,n,0]];return[0,K,J]}}}else if(3===a&&b){var
@@ -1215,9 +1247,9 @@ t=h[2],u=h[1],v=i[2],k=i[1],w=m(d,k,u);if(0===w){var
 i=v,h=t,g=[0,k,g];continue}if(0<w){var
 i=v,g=[0,k,g];continue}var
 h=t,g=[0,u,g];continue}var
-C=cf(i,g)}else
+C=co(i,g)}else
 var
-C=cf(h,g);return[0,C,M]}}function
+C=co(h,g);return[0,C,M]}}function
 x(a,b){if(2===a){if(b){var
 n=b[2];if(n){var
 o=n[1],j=b[1],J=n[2],y=m(d,j,o),K=0===y?[0,j,0]:0<y?[0,j,[0,o,0]]:[0,o,[0,j,0]];return[0,K,J]}}}else if(3===a&&b){var
@@ -1242,236 +1274,260 @@ u=h[2],v=h[1],w=i[2],k=i[1],x=m(d,k,v);if(0===x){var
 i=w,h=u,g=[0,k,g];continue}if(0<=x){var
 h=u,g=[0,v,g];continue}var
 i=w,g=[0,k,g];continue}var
-C=cf(i,g)}else
+C=co(i,g)}else
 var
-C=cf(h,g);return[0,C,M]}}var
-a=D(b);return 2<=a?l(a,b)[1]:b}function
-k1(a,b){return b<=a?a:b}function
-dD(a,b){var
-c=an(a);abZ(c,0,a,b);return c}var
-sn=an(0);function
-k2(a){var
-b=bd(a),c=an(b);c4(a,0,c,0,b);return c}function
-ig(a,b,c){if(0<=b&&0<=c&&(bd(a)-c|0)>=b){var
-d=an(c);c4(a,b,d,0,c);return d}return as(so)}function
-k3(a,b,c){return aF(ig(a,b,c))}function
-k4(a,b,c,d,e){if(0<=e&&0<=b&&(bd(a)-e|0)>=b&&0<=d&&(bd(c)-e|0)>=d){c4(a,b,c,d,e);return}return as(sp)}function
-cI(a,b,c,d,e){if(0<=e&&0<=b&&(x(a)-e|0)>=b&&0<=d&&(bd(c)-e|0)>=d){c5(a,b,c,d,e);return}return as(sq)}function
-k5(a){var
+C=co(h,g);return[0,C,M]}}var
+a=F(b);return 2<=a?l(a,b)[1]:b}function
+lN(a,b){return b<=a?a:b}function
+d1(a,b){var
+c=ak(a);afN(c,0,a,b);return c}var
+tQ=ak(0);function
+lO(a){var
+b=aS(a),c=ak(b);di(a,0,c,0,b);return c}function
+i1(a,b,c){if(0<=b&&0<=c&&(aS(a)-c|0)>=b){var
+d=ak(c);di(a,b,d,0,c);return d}return ar(tR)}function
+gZ(a,b,c){return aA(i1(a,b,c))}function
+i2(a,b,c,d,e){if(0<=e&&0<=b&&(aS(a)-e|0)>=b&&0<=d&&(aS(c)-e|0)>=d){di(a,b,c,d,e);return}return ar(tS)}function
+cY(a,b,c,d,e){if(0<=e&&0<=b&&(w(a)-e|0)>=b&&0<=d&&(aS(c)-e|0)>=d){dj(a,b,c,d,e);return}return ar(tT)}function
+lP(a){var
 b=a-9|0;a:{if(4<b>>>0){if(23!==b)break a}else if(2===b)break a;return 1}return 0}function
-k6(a,b){var
-d=bd(b);if(0===d)return b;var
-e=an(d),f=d-1|0,g=0;if(f>=0){var
-c=g;for(;;){ak(e,c,a(ai(b,c)));var
+lQ(a,b){var
+d=aS(b);if(0===d)return b;var
+e=ak(d),f=d-1|0,g=0;if(f>=0){var
+c=g;for(;;){an(e,c,a(aj(b,c)));var
 h=c+1|0;if(f===c)break;var
 c=h}}return e}function
-bZ(a){return 2!==(a>>>6|0)?1:0}function
-da(a,b){return aF(dD(a,b))}function
-N(a,b,c){return aF(ig(bm(a),b,c))}function
-r(a,b){if(!b)return ss;var
-i=x(a);a:{b:{var
+b8(a){return 2!==(a>>>6|0)?1:0}function
+dp(a,b){return aA(d1(a,b))}function
+K(a,b,c){return aA(i1(bt(a),b,c))}function
+r(a,b){if(!b)return tV;var
+i=w(a);a:{b:{var
 e=0,d=b,p=0;for(;;){if(!d)break;var
 j=d[1];if(!d[2])break b;var
-k=(x(j)+i|0)+e|0,m=d[2],n=e<=k?k:as(sr),e=n,d=m}var
+k=(w(j)+i|0)+e|0,m=d[2],n=e<=k?k:ar(tU),e=n,d=m}var
 l=e;break a}var
-l=x(j)+e|0}var
-h=an(l),g=p,f=b;for(;;){if(f){var
+l=w(j)+e|0}var
+h=ak(l),g=p,f=b;for(;;){if(f){var
 c=f[1];if(f[2]){var
-o=f[2];c5(c,0,h,g,x(c));c5(a,0,h,g+x(c)|0,i);var
-g=(g+x(c)|0)+i|0,f=o;continue}c5(c,0,h,g,x(c))}return aF(h)}}function
-st(a,b){var
-d=x(b)-1|0,e=0;if(d>=0){var
-c=e;for(;;){a(aU(b,c));var
+o=f[2];dj(c,0,h,g,w(c));dj(a,0,h,g+w(c)|0,i);var
+g=(g+w(c)|0)+i|0,f=o;continue}dj(c,0,h,g,w(c))}return aA(h)}}function
+tW(a,b){var
+d=w(b)-1|0,e=0;if(d>=0){var
+c=e;for(;;){a(a0(b,c));var
 f=c+1|0;if(d===c)break;var
 c=f}}return}function
-k7(a,b){var
-d=x(b)-1|0,e=0;if(d>=0){var
-c=e;for(;;){a(c,aU(b,c));var
+lR(a,b){var
+d=w(b)-1|0,e=0;if(d>=0){var
+c=e;for(;;){a(c,a0(b,c));var
 f=c+1|0;if(d===c)break;var
 c=f}}return}function
-k8(a,b){var
-d=bm(b),c=0,e=bd(d);for(;;){if(c===e)return 0;if(a(ai(d,c)))return 1;var
+lS(a,b){var
+d=bt(b),c=0,e=aS(d);for(;;){if(c===e)return 0;if(a(aj(d,c)))return 1;var
 c=c+1|0}}function
-k9(a,b){var
-d=bm(b),c=0,e=bd(d);for(;;){if(c===e)return 1;if(!a(ai(d,c)))return 0;var
+lT(a,b){var
+d=bt(b),c=0,e=aS(d);for(;;){if(c===e)return 1;if(!a(aj(d,c)))return 0;var
 c=c+1|0}}function
-k_(a){var
+lU(a){var
 b=a-9|0;a:{if(4<b>>>0){if(23!==b)break a}else if(2===b)break a;return 1}return 0}function
-cJ(a){if(q(a,n))return a;if(!k_(aU(a,0))&&!k_(aU(a,x(a)-1|0)))return a;var
-d=bm(a),e=bd(d),b=[0,0];for(;;){if(b[1]>=e)break;if(!k5(ai(d,b[1])))break;b[1]++}var
-c=[0,e-1|0];for(;;){if(b[1]<=c[1]&&k5(ai(d,c[1]))){c[1]+=-1;continue}var
-f=b[1]<=c[1]?ig(d,b[1],(c[1]-b[1]|0)+1|0):sn;return aF(f)}}function
-k$(a,b,c,d){var
-e=c;for(;;){if(b<=e)throw o(bf,1);if(aU(a,e)===d)return e;var
+cZ(a){if(q(a,o))return a;if(!lU(a0(a,0))&&!lU(a0(a,w(a)-1|0)))return a;var
+d=bt(a),e=aS(d),b=[0,0];for(;;){if(b[1]>=e)break;if(!lP(aj(d,b[1])))break;b[1]++}var
+c=[0,e-1|0];for(;;){if(b[1]<=c[1]&&lP(aj(d,c[1]))){c[1]+=-1;continue}var
+f=b[1]<=c[1]?i1(d,b[1],(c[1]-b[1]|0)+1|0):tQ;return aA(f)}}function
+lV(a,b,c,d){var
+e=c;for(;;){if(b<=e)throw n(bj,1);if(a0(a,e)===d)return e;var
 e=e+1|0}}function
-la(a,b,c){var
-e=x(a);if(0<=b&&e>=b){var
-d=b;for(;;){if(e<=d)return 0;if(aU(a,d)===c)return[0,d];var
-d=d+1|0}}return as(su)}function
-ih(a,b){var
-c=x(a),f=0;if(c<0)return as(sv);try{k$(a,c,f,b);var
+lW(a,b,c){var
+e=w(a);if(0<=b&&e>=b){var
+d=b;for(;;){if(e<=d)return 0;if(a0(a,d)===c)return[0,d];var
+d=d+1|0}}return ar(tX)}function
+fY(a,b){var
+c=w(a),f=0;if(c<0)return ar(tY);try{lV(a,c,f,b);var
 e=1;return e}catch(f){var
-d=ad(f);if(d===bf)return 0;throw o(d,0)}}function
-ii(a){return aF(k6(h_,bm(a)))}function
-db(a){var
-b=bm(a);if(0===bd(b))var
+d=S(f);if(d===bj)return 0;throw n(d,0)}}function
+e0(a){return aA(lQ(iU,bt(a)))}function
+dq(a){var
+b=bt(a);if(0===aS(b))var
 d=b;else{var
-c=k2(b);ak(c,0,h$(ai(b,0)));var
-d=c}return aF(d)}function
-cv(a,b){var
-d=[0,0],e=[0,x(b)],f=x(b)-1|0;if(f>=0){var
-c=f;for(;;){if(aU(b,c)===a){var
-h=d[1];d[1]=[0,N(b,c+1|0,(e[1]-c|0)-1|0),h];e[1]=c}var
+c=lO(b);an(c,0,iV(aj(b,0)));var
+d=c}return aA(d)}function
+cJ(a,b){var
+d=[0,0],e=[0,w(b)],f=w(b)-1|0;if(f>=0){var
+c=f;for(;;){if(a0(b,c)===a){var
+h=d[1];d[1]=[0,K(b,c+1|0,(e[1]-c|0)-1|0),h];e[1]=c}var
 i=c-1|0;if(0===c)break;var
 c=i}}var
-g=d[1];return[0,N(b,0,e[1]),g]}function
-ij(a){var
+g=d[1];return[0,K(b,0,e[1]),g]}function
+lX(a){var
+c=bt(a),d=aS(c)-1|0,b=0;for(;;){if(d<b)return 1;var
+e=aj(c,b);a:{if(fL<=e){if(237<=e){if(245<=e)break a;switch(e-237|0){case
+0:var
+f=b+2|0;if(d>=f&&4===(aj(c,b+1|0)>>>5|0)&&!b8(aj(c,f))){var
+b=f+1|0;continue}return 0;case
+3:var
+h=b+3|0;if(d>=h){var
+m=aj(c,b+1|0),n=m<144?1:0,o=n||(191<m?1:0);if(!o&&!b8(aj(c,b+2|0))&&!b8(aj(c,h))){var
+b=h+1|0;continue}}return 0;case
+7:var
+j=b+3|0;if(d>=j&&8===(aj(c,b+1|0)>>>4|0)&&!b8(aj(c,b+2|0))&&!b8(aj(c,j))){var
+b=j+1|0;continue}return 0;case
+1:case
+2:break;default:var
+i=b+3|0;if(d>=i&&!b8(aj(c,b+1|0))&&!b8(aj(c,b+2|0))&&!b8(aj(c,i))){var
+b=i+1|0;continue}return 0}}else if(225>e){var
+k=b+2|0;if(d>=k&&5===(aj(c,b+1|0)>>>5|0)&&!b8(aj(c,k))){var
+b=k+1|0;continue}return 0}var
+g=b+2|0;if(d>=g&&!b8(aj(c,b+1|0))&&!b8(aj(c,g))){var
+b=g+1|0;continue}return 0}if(a5>e){var
+b=b+1|0;continue}if(194<=e){var
+l=b+1|0;if(d>=l&&!b8(aj(c,l))){var
+b=l+1|0;continue}return 0}}return 0}}function
+g0(a){var
 b=a.length-1-1|0,c=0;for(;;){if(0>b)return c;var
 d=[0,a[1+b],c],b=b-1|0,c=d}}function
-et(a){if(!a)return[0];var
+e1(a){if(!a)return[0];var
 d=0,c=a,g=a[2],h=a[1];for(;;){if(!c)break;var
 d=d+1|0,c=c[2]}var
-f=dB(d,h),e=1,b=g;for(;;){if(!b)return f;var
+f=dZ(d,h),e=1,b=g;for(;;){if(!b)return f;var
 i=b[2];f[1+e]=b[1];var
 e=e+1|0,b=i}}function
-fv(a){return a-a==0.?1:0}function
-ik(a){try{var
-c=[0,rF(a)];return c}catch(f){var
-b=ad(f);if(b[1]===gr)return 0;throw o(b,0)}}function
-gv(a,b){return hX(cE(a,ch),cE(b,ch))}function
-gw(a,b){if(bn(b,lb))return 0<=gv(a,b)?sy:lb;var
-c=acf(c6(acg(a,1),b),1);return 0<=gv(cE(a,c7(c,b)),b)?cc(c,sz):c}function
-fw(a,b){return cE(a,c7(gw(a,b),b))}var
-sC=[X,sB,bV(0)];function
-lc(a,b){var
+fZ(a){return a-a==0.?1:0}function
+i3(a){try{var
+c=[0,s5(a)];return c}catch(f){var
+b=S(f);if(b[1]===fU)return 0;throw n(b,0)}}function
+g1(a,b){return iD(cV(a,cq),cV(b,cq))}function
+g2(a,b){if(bh(b,lY))return 0<=g1(a,b)?t1:lY;var
+c=af5(bQ(af6(a,1),b),1);return 0<=g1(cV(a,cU(c,b)),b)?bP(c,t2):c}function
+f0(a,b){return cV(a,cU(g2(a,b),b))}var
+t5=[Z,t4,b4(0)];function
+lZ(a,b){var
 c=[0,a,0],d=b[3];if(d){b[1]=b[1]+1|0;d[2]=c;b[3]=c;return}b[1]=1;b[2]=c;b[3]=c;return}function
-bE(a){var
-b=1<=a?a:1,c=fr<b?fr:b,d=an(c);return[0,d,0,c,d]}function
-aQ(a){return k3(a[1],0,a[2])}function
-ld(a){a[2]=0;return}function
-le(a,b){var
-d=a[2],c=[0,a[3]];for(;;){if(c[1]>=(d+b|0))break;c[1]=2*c[1]|0}if(fr<c[1])if((d+b|0)<=fr)c[1]=fr;else
-J(sF);var
-e=an(c[1]);k4(a[1],0,e,0,a[2]);a[1]=e;a[3]=c[1];if((a[2]+b|0)>a[3])throw o([0,y,sE],1);if((d+b|0)<=a[3])return;throw o([0,y,sD],1)}function
-a6(a,b){var
-c=a[2];if(a[3]<=c)le(a,1);ak(a[1],c,b);a[2]=c+1|0;return}function
+bJ(a){var
+b=1<=a?a:1,c=cH<b?cH:b,d=ak(c);return[0,d,0,c,d]}function
+aV(a){return gZ(a[1],0,a[2])}function
+l0(a){a[2]=0;return}function
+l1(a,b){var
+d=a[2],c=[0,a[3]];for(;;){if(c[1]>=(d+b|0))break;c[1]=2*c[1]|0}if(cH<c[1])if((d+b|0)<=cH)c[1]=cH;else
+E(t8);var
+e=ak(c[1]);i2(a[1],0,e,0,a[2]);a[1]=e;a[3]=c[1];if((a[2]+b|0)>a[3])throw n([0,y,t7],1);if((d+b|0)<=a[3])return;throw n([0,y,t6],1)}function
+a_(a,b){var
+c=a[2];if(a[3]<=c)l1(a,1);an(a[1],c,b);a[2]=c+1|0;return}function
 aH(a,b){var
-c=x(b),d=a[2]+c|0;if(a[3]<d)le(a,c);c5(b,0,a[1],a[2],c);a[2]=d;return}function
-il(a){return 5===a[2]?12:-6}function
-lf(a){return[0,0,an(a)]}function
-lg(a,b){var
-c=bd(a[2]),d=a[1]+b|0;if(c<d){var
-e=an(k1(c*2|0,d));k4(a[2],0,e,0,c);a[2]=e}return}function
-eu(a,b){lg(a,1);fg(a[2],a[1],b);a[1]=a[1]+1|0;return}function
-aV(a,b){var
-c=x(b);lg(a,c);cI(b,0,a[2],a[1],c);a[1]=a[1]+c|0;return}function
-lh(a){return k3(a[2],0,a[1])}function
-im(a){if(typeof
+c=w(b),d=a[2]+c|0;if(a[3]<d)l1(a,c);dj(b,0,a[1],a[2],c);a[2]=d;return}function
+i4(a){return 5===a[2]?12:-6}function
+l2(a){return[0,0,ak(a)]}function
+l3(a,b){var
+c=aS(a[2]),d=a[1]+b|0;if(c<d){var
+e=ak(lN(c*2|0,d));i2(a[2],0,e,0,c);a[2]=e}return}function
+e2(a,b){l3(a,1);eO(a[2],a[1],b);a[1]=a[1]+1|0;return}function
+a1(a,b){var
+c=w(b);l3(a,c);cY(b,0,a[2],a[1],c);a[1]=a[1]+c|0;return}function
+l4(a){return gZ(a[2],0,a[1])}function
+i5(a){if(typeof
 a==="number")switch(a){case
-0:return sG;case
-1:return sH;case
-2:return sI;case
-3:return sJ;case
-4:return sK;case
-5:return sL;default:return sM}switch(a[0]){case
+0:return t9;case
+1:return t_;case
+2:return t$;case
+3:return ua;case
+4:return ub;case
+5:return uc;default:return ud}switch(a[0]){case
 0:return a[1];case
-1:return a[1];default:return i(sN,da(1,a[1]))}}function
-io(a,b){var
+1:return a[1];default:return i(ue,dp(1,a[1]))}}function
+i6(a,b){var
 c=b;for(;;){if(typeof
 c==="number")return;switch(c[0]){case
 0:var
-d=c[1];aV(a,sO);var
+d=c[1];a1(a,uf);var
 c=d;break;case
 1:var
-e=c[1];aV(a,sP);var
+e=c[1];a1(a,ug);var
 c=e;break;case
 2:var
-f=c[1];aV(a,sQ);var
+f=c[1];a1(a,uh);var
 c=f;break;case
 3:var
-g=c[1];aV(a,sR);var
+g=c[1];a1(a,ui);var
 c=g;break;case
 4:var
-h=c[1];aV(a,sS);var
+h=c[1];a1(a,uj);var
 c=h;break;case
 5:var
-i=c[1];aV(a,sT);var
+i=c[1];a1(a,uk);var
 c=i;break;case
 6:var
-j=c[1];aV(a,sU);var
+j=c[1];a1(a,ul);var
 c=j;break;case
 7:var
-k=c[1];aV(a,sV);var
+k=c[1];a1(a,um);var
 c=k;break;case
 8:var
-l=c[2],m=c[1];aV(a,sW);io(a,m);aV(a,sX);var
+l=c[2],m=c[1];a1(a,un);i6(a,m);a1(a,uo);var
 c=l;break;case
 9:var
-n=c[3],o=c[1];aV(a,sY);io(a,o);aV(a,sZ);var
+n=c[3],o=c[1];a1(a,up);i6(a,o);a1(a,uq);var
 c=n;break;case
 10:var
-p=c[1];aV(a,s0);var
+p=c[1];a1(a,ur);var
 c=p;break;case
 11:var
-q=c[1];aV(a,s1);var
+q=c[1];a1(a,us);var
 c=q;break;case
 12:var
-r=c[1];aV(a,s2);var
+r=c[1];a1(a,ut);var
 c=r;break;case
 13:var
-s=c[1];aV(a,s3);var
+s=c[1];a1(a,uu);var
 c=s;break;default:var
-t=c[1];aV(a,s4);var
+t=c[1];a1(a,uv);var
 c=t}}}function
-aA(a){if(typeof
+aB(a){if(typeof
 a==="number")return 0;switch(a[0]){case
-0:return[0,aA(a[1])];case
-1:return[1,aA(a[1])];case
-2:return[2,aA(a[1])];case
-3:return[3,aA(a[1])];case
-4:return[4,aA(a[1])];case
-5:return[5,aA(a[1])];case
-6:return[6,aA(a[1])];case
-7:return[7,aA(a[1])];case
+0:return[0,aB(a[1])];case
+1:return[1,aB(a[1])];case
+2:return[2,aB(a[1])];case
+3:return[3,aB(a[1])];case
+4:return[4,aB(a[1])];case
+5:return[5,aB(a[1])];case
+6:return[6,aB(a[1])];case
+7:return[7,aB(a[1])];case
 8:var
-b=a[1];return[8,b,aA(a[2])];case
+b=a[1];return[8,b,aB(a[2])];case
 9:var
-c=a[2],d=a[1];return[9,c,d,aA(a[3])];case
-10:return[10,aA(a[1])];case
-11:return[11,aA(a[1])];case
-12:return[12,aA(a[1])];case
-13:return[13,aA(a[1])];default:return[14,aA(a[1])]}}function
-aW(a){if(typeof
+c=a[2],d=a[1];return[9,c,d,aB(a[3])];case
+10:return[10,aB(a[1])];case
+11:return[11,aB(a[1])];case
+12:return[12,aB(a[1])];case
+13:return[13,aB(a[1])];default:return[14,aB(a[1])]}}function
+a2(a){if(typeof
 a!=="number")switch(a[0]){case
 0:var
-b=aW(a[1]),v=b[4],w=b[3],x=b[2],y=b[1],z=function(a){x(g);return};return[0,function(a){y(g);return},z,w,v];case
+b=a2(a[1]),v=b[4],w=b[3],x=b[2],y=b[1],z=function(a){x(g);return};return[0,function(a){y(g);return},z,w,v];case
 1:var
-c=aW(a[1]),A=c[4],B=c[3],C=c[2],D=c[1],E=function(a){C(g);return};return[0,function(a){D(g);return},E,B,A];case
+c=a2(a[1]),A=c[4],B=c[3],C=c[2],D=c[1],E=function(a){C(g);return};return[0,function(a){D(g);return},E,B,A];case
 2:var
-d=aW(a[1]),F=d[4],G=d[3],H=d[2],I=d[1],J=function(a){H(g);return};return[0,function(a){I(g);return},J,G,F];case
+d=a2(a[1]),F=d[4],G=d[3],H=d[2],I=d[1],J=function(a){H(g);return};return[0,function(a){I(g);return},J,G,F];case
 3:var
-e=aW(a[1]),K=e[4],L=e[3],M=e[2],N=e[1],O=function(a){M(g);return};return[0,function(a){N(g);return},O,L,K];case
+e=a2(a[1]),K=e[4],L=e[3],M=e[2],N=e[1],O=function(a){M(g);return};return[0,function(a){N(g);return},O,L,K];case
 4:var
-f=aW(a[1]),P=f[4],Q=f[3],R=f[2],S=f[1],T=function(a){R(g);return};return[0,function(a){S(g);return},T,Q,P];case
+f=a2(a[1]),P=f[4],Q=f[3],R=f[2],S=f[1],T=function(a){R(g);return};return[0,function(a){S(g);return},T,Q,P];case
 5:var
-h=aW(a[1]),U=h[4],V=h[3],W=h[2],X=h[1],Y=function(a){W(g);return};return[0,function(a){X(g);return},Y,V,U];case
+h=a2(a[1]),U=h[4],V=h[3],W=h[2],X=h[1],Y=function(a){W(g);return};return[0,function(a){X(g);return},Y,V,U];case
 6:var
-i=aW(a[1]),Z=i[4],_=i[3],$=i[2],aa=i[1],ab=function(a){$(g);return};return[0,function(a){aa(g);return},ab,_,Z];case
+i=a2(a[1]),Z=i[4],_=i[3],$=i[2],aa=i[1],ab=function(a){$(g);return};return[0,function(a){aa(g);return},ab,_,Z];case
 7:var
-j=aW(a[1]),ac=j[4],ad=j[3],ae=j[2],af=j[1],ag=function(a){ae(g);return};return[0,function(a){af(g);return},ag,ad,ac];case
+j=a2(a[1]),ac=j[4],ad=j[3],ae=j[2],af=j[1],ag=function(a){ae(g);return};return[0,function(a){af(g);return},ag,ad,ac];case
 8:var
-k=aW(a[2]),ah=k[4],ai=k[3],aj=k[2],ak=k[1],al=function(a){aj(g);return};return[0,function(a){ak(g);return},al,ai,ah];case
+k=a2(a[2]),ah=k[4],ai=k[3],aj=k[2],ak=k[1],al=function(a){aj(g);return};return[0,function(a){ak(g);return},al,ai,ah];case
 9:var
-am=a[2],an=a[1],l=aW(a[3]),ao=l[4],ap=l[3],aq=l[2],ar=l[1],m=aW(aI(aA(an),am)),as=m[4],at=m[3],au=m[2],av=m[1],aw=function(a){as(g);ao(g);return},ax=function(a){ap(g);at(g);return},ay=function(a){au(g);aq(g);return};return[0,function(a){ar(g);av(g);return},ay,ax,aw];case
+am=a[2],an=a[1],l=a2(a[3]),ao=l[4],ap=l[3],aq=l[2],ar=l[1],m=a2(aI(aB(an),am)),as=m[4],at=m[3],au=m[2],av=m[1],aw=function(a){as(g);ao(g);return},ax=function(a){ap(g);at(g);return},ay=function(a){au(g);aq(g);return};return[0,function(a){ar(g);av(g);return},ay,ax,aw];case
 10:var
-n=aW(a[1]),az=n[4],aB=n[3],aC=n[2],aD=n[1],aE=function(a){aC(g);return};return[0,function(a){aD(g);return},aE,aB,az];case
+n=a2(a[1]),az=n[4],aA=n[3],aC=n[2],aD=n[1],aE=function(a){aC(g);return};return[0,function(a){aD(g);return},aE,aA,az];case
 11:var
-o=aW(a[1]),aF=o[4],aG=o[3],aH=o[2],aJ=o[1],aK=function(a){aH(g);return};return[0,function(a){aJ(g);return},aK,aG,aF];case
+o=a2(a[1]),aF=o[4],aG=o[3],aH=o[2],aJ=o[1],aK=function(a){aH(g);return};return[0,function(a){aJ(g);return},aK,aG,aF];case
 12:var
-p=aW(a[1]),aL=p[4],aM=p[3],aN=p[2],aO=p[1],aP=function(a){aN(g);return};return[0,function(a){aO(g);return},aP,aM,aL];case
+p=a2(a[1]),aL=p[4],aM=p[3],aN=p[2],aO=p[1],aP=function(a){aN(g);return};return[0,function(a){aO(g);return},aP,aM,aL];case
 13:var
-q=aW(a[1]),aQ=q[4],aR=q[3],aS=q[2],aT=q[1],aU=function(a){aQ(g);return},aV=function(a){aR(g);return},aX=function(a){aS(g);return};return[0,function(a){aT(g);return},aX,aV,aU];default:var
-r=aW(a[1]),aY=r[4],aZ=r[3],a0=r[2],a1=r[1],a2=function(a){aY(g);return},a3=function(a){aZ(g);return},a4=function(a){a0(g);return};return[0,function(a){a1(g);return},a4,a3,a2]}function
+q=a2(a[1]),aQ=q[4],aR=q[3],aS=q[2],aT=q[1],aU=function(a){aQ(g);return},aV=function(a){aR(g);return},aW=function(a){aS(g);return};return[0,function(a){aT(g);return},aW,aV,aU];default:var
+r=a2(a[1]),aX=r[4],aY=r[3],aZ=r[2],a0=r[1],a1=function(a){aX(g);return},a3=function(a){aY(g);return},a4=function(a){aZ(g);return};return[0,function(a){a0(g);return},a4,a3,a1]}function
 s(a){return}function
 t(a){return}function
 u(a){return}return[0,function(a){return},u,t,s]}function
@@ -1566,54 +1622,54 @@ b!=="number")switch(b[0]){case
 13:break d;case
 14:break e}break;case
 8:var
-m=a[2],n=a[1];if(typeof
+m=a[2],o=a[1];if(typeof
 b!=="number")switch(b[0]){case
 8:var
-p=b[1],q=aI(m,b[2]);return[8,aI(n,p),q];case
+p=b[1],q=aI(m,b[2]);return[8,aI(o,p),q];case
 10:break a;case
 11:break b;case
 12:break c;case
 13:break d;case
-14:break e}throw o([0,y,tc],1);case
+14:break e}throw n([0,y,uF],1);case
 9:var
 r=a[3],s=a[2],t=a[1];if(typeof
 b!=="number")switch(b[0]){case
 8:break f;case
 9:var
-u=b[3],v=b[2],w=b[1],c=aW(aI(aA(s),w)),x=c[4];c[2].call(null,g);x(g);return[9,t,v,aI(r,u)];case
+u=b[3],v=b[2],w=b[1],c=a2(aI(aB(s),w)),x=c[4];c[2].call(null,g);x(g);return[9,t,v,aI(r,u)];case
 10:break a;case
 11:break b;case
 12:break c;case
 13:break d;case
-14:break e}throw o([0,y,td],1);case
+14:break e}throw n([0,y,uG],1);case
 10:var
 z=a[1];if(typeof
-b!=="number"&&10===b[0])return[10,aI(z,b[1])];throw o([0,y,te],1);case
+b!=="number"&&10===b[0])return[10,aI(z,b[1])];throw n([0,y,uH],1);case
 11:var
 A=a[1];if(typeof
 b!=="number")switch(b[0]){case
 10:break a;case
-11:return[11,aI(A,b[1])]}throw o([0,y,tf],1);case
+11:return[11,aI(A,b[1])]}throw n([0,y,uI],1);case
 12:var
 B=a[1];if(typeof
 b!=="number")switch(b[0]){case
 10:break a;case
 11:break b;case
-12:return[12,aI(B,b[1])]}throw o([0,y,tg],1);case
+12:return[12,aI(B,b[1])]}throw n([0,y,uJ],1);case
 13:var
 C=a[1];if(typeof
 b!=="number")switch(b[0]){case
 10:break a;case
 11:break b;case
 12:break c;case
-13:return[13,aI(C,b[1])]}throw o([0,y,th],1);default:var
+13:return[13,aI(C,b[1])]}throw n([0,y,uK],1);default:var
 D=a[1];if(typeof
 b!=="number")switch(b[0]){case
 10:break a;case
 11:break b;case
 12:break c;case
 13:break d;case
-14:return[14,aI(D,b[1])]}throw o([0,y,ti],1)}throw o([0,y,tb],1)}if(typeof
+14:return[14,aI(D,b[1])]}throw n([0,y,uL],1)}throw n([0,y,uE],1)}if(typeof
 b==="number")return 0;switch(b[0]){case
 10:break a;case
 11:break b;case
@@ -1621,215 +1677,215 @@ b==="number")return 0;switch(b[0]){case
 13:break d;case
 14:break e;case
 8:break f;case
-9:break;default:throw o([0,y,s5],1)}}throw o([0,y,s7],1)}throw o([0,y,s6],1)}throw o([0,y,ta],1)}throw o([0,y,s$],1)}throw o([0,y,s_],1)}throw o([0,y,s9],1)}throw o([0,y,s8],1)}var
-aR=[X,tj,bV(0)];function
-gx(a,b){if(typeof
+9:break;default:throw n([0,y,uw],1)}}throw n([0,y,uy],1)}throw n([0,y,ux],1)}throw n([0,y,uD],1)}throw n([0,y,uC],1)}throw n([0,y,uB],1)}throw n([0,y,uA],1)}throw n([0,y,uz],1)}var
+aW=[Z,uM,b4(0)];function
+g3(a,b){if(typeof
 a==="number")return[0,0,b];if(0===a[0])return[0,[0,a[1],a[2]],b];if(typeof
-b!=="number"&&2===b[0])return[0,[1,a[1]],b[1]];throw o(aR,1)}function
-fx(a,b,c){var
-d=gx(a,c);if(typeof
+b!=="number"&&2===b[0])return[0,[1,a[1]],b[1]];throw n(aW,1)}function
+f1(a,b,c){var
+d=g3(a,c);if(typeof
 b!=="number")return[0,d[1],[0,b[1]],d[2]];if(!b)return[0,d[1],0,d[2]];var
 e=d[2];if(typeof
-e!=="number"&&2===e[0])return[0,d[1],1,e[1]];throw o(aR,1)}function
-ac(a,b){if(typeof
+e!=="number"&&2===e[0])return[0,d[1],1,e[1]];throw n(aW,1)}function
+ad(a,b){if(typeof
 a==="number")return[0,0,b];switch(a[0]){case
 0:if(typeof
 b!=="number"&&0===b[0]){var
-t=ac(a[1],b[1]);return[0,[0,t[1]],t[2]]}break;case
+t=ad(a[1],b[1]);return[0,[0,t[1]],t[2]]}break;case
 1:if(typeof
 b!=="number"&&0===b[0]){var
-u=ac(a[1],b[1]);return[0,[1,u[1]],u[2]]}break;case
+u=ad(a[1],b[1]);return[0,[1,u[1]],u[2]]}break;case
 2:var
-ad=a[2],v=gx(a[1],b),e=v[2],ae=v[1];if(typeof
+ac=a[2],v=g3(a[1],b),e=v[2],ae=v[1];if(typeof
 e!=="number"&&1===e[0]){var
-w=ac(ad,e[1]);return[0,[2,ae,w[1]],w[2]]}throw o(aR,1);case
+w=ad(ac,e[1]);return[0,[2,ae,w[1]],w[2]]}throw n(aW,1);case
 3:var
-af=a[2],x=gx(a[1],b),f=x[2],ag=x[1];if(typeof
+af=a[2],x=g3(a[1],b),f=x[2],ag=x[1];if(typeof
 f!=="number"&&1===f[0]){var
-y=ac(af,f[1]);return[0,[3,ag,y[1]],y[2]]}throw o(aR,1);case
+y=ad(af,f[1]);return[0,[3,ag,y[1]],y[2]]}throw n(aW,1);case
 4:var
-ah=a[4],ai=a[1],g=fx(a[2],a[3],b),h=g[3],aj=g[1];if(typeof
+ah=a[4],ai=a[1],g=f1(a[2],a[3],b),h=g[3],aj=g[1];if(typeof
 h!=="number"&&2===h[0]){var
-ak=g[2],z=ac(ah,h[1]);return[0,[4,ai,aj,ak,z[1]],z[2]]}throw o(aR,1);case
+ak=g[2],z=ad(ah,h[1]);return[0,[4,ai,aj,ak,z[1]],z[2]]}throw n(aW,1);case
 5:var
-am=a[4],an=a[1],i=fx(a[2],a[3],b),j=i[3],ao=i[1];if(typeof
+al=a[4],am=a[1],i=f1(a[2],a[3],b),j=i[3],an=i[1];if(typeof
 j!=="number"&&3===j[0]){var
-ap=i[2],A=ac(am,j[1]);return[0,[5,an,ao,ap,A[1]],A[2]]}throw o(aR,1);case
+ap=i[2],A=ad(al,j[1]);return[0,[5,am,an,ap,A[1]],A[2]]}throw n(aW,1);case
 6:var
-aq=a[4],ar=a[1],k=fx(a[2],a[3],b),l=k[3],as=k[1];if(typeof
+aq=a[4],ar=a[1],k=f1(a[2],a[3],b),l=k[3],as=k[1];if(typeof
 l!=="number"&&4===l[0]){var
-at=k[2],B=ac(aq,l[1]);return[0,[6,ar,as,at,B[1]],B[2]]}throw o(aR,1);case
+at=k[2],B=ad(aq,l[1]);return[0,[6,ar,as,at,B[1]],B[2]]}throw n(aW,1);case
 7:var
-au=a[4],av=a[1],m=fx(a[2],a[3],b),n=m[3],aw=m[1];if(typeof
-n!=="number"&&5===n[0]){var
-ax=m[2],C=ac(au,n[1]);return[0,[7,av,aw,ax,C[1]],C[2]]}throw o(aR,1);case
+au=a[4],av=a[1],m=f1(a[2],a[3],b),o=m[3],aw=m[1];if(typeof
+o!=="number"&&5===o[0]){var
+ax=m[2],C=ad(au,o[1]);return[0,[7,av,aw,ax,C[1]],C[2]]}throw n(aW,1);case
 8:var
-ay=a[4],az=a[1],p=fx(a[2],a[3],b),q=p[3],aA=p[1];if(typeof
+ay=a[4],az=a[1],p=f1(a[2],a[3],b),q=p[3],aA=p[1];if(typeof
 q!=="number"&&6===q[0]){var
-aB=p[2],D=ac(ay,q[1]);return[0,[8,az,aA,aB,D[1]],D[2]]}throw o(aR,1);case
+aB=p[2],D=ad(ay,q[1]);return[0,[8,az,aA,aB,D[1]],D[2]]}throw n(aW,1);case
 9:var
-aC=a[2],E=gx(a[1],b),r=E[2],aD=E[1];if(typeof
+aC=a[2],E=g3(a[1],b),r=E[2],aD=E[1];if(typeof
 r!=="number"&&7===r[0]){var
-F=ac(aC,r[1]);return[0,[9,aD,F[1]],F[2]]}throw o(aR,1);case
+F=ad(aC,r[1]);return[0,[9,aD,F[1]],F[2]]}throw n(aW,1);case
 10:var
-G=ac(a[1],b);return[0,[10,G[1]],G[2]];case
+G=ad(a[1],b);return[0,[10,G[1]],G[2]];case
 11:var
-aE=a[1],H=ac(a[2],b);return[0,[11,aE,H[1]],H[2]];case
+aE=a[1],H=ad(a[2],b);return[0,[11,aE,H[1]],H[2]];case
 12:var
-aF=a[1],I=ac(a[2],b);return[0,[12,aF,I[1]],I[2]];case
+aF=a[1],I=ad(a[2],b);return[0,[12,aF,I[1]],I[2]];case
 13:if(typeof
 b!=="number"&&8===b[0]){var
-J=b[1],aG=b[2],aH=a[3],aI=a[1];if(M([0,a[2]],[0,J]))throw o(aR,1);var
-K=ac(aH,aG);return[0,[13,aI,J,K[1]],K[2]]}break;case
+J=b[1],aG=b[2],aH=a[3],aI=a[1];if(M([0,a[2]],[0,J]))throw n(aW,1);var
+K=ad(aH,aG);return[0,[13,aI,J,K[1]],K[2]]}break;case
 14:if(typeof
 b!=="number"&&9===b[0]){var
-L=b[1],aJ=b[3],aK=a[3],aL=a[2],aM=a[1],aN=[0,al(L)];if(M([0,al(aL)],aN))throw o(aR,1);var
-N=ac(aK,al(aJ));return[0,[14,aM,L,N[1]],N[2]]}break;case
+L=b[1],aJ=b[3],aK=a[3],aL=a[2],aM=a[1],aN=[0,ao(L)];if(M([0,ao(aL)],aN))throw n(aW,1);var
+N=ad(aK,ao(aJ));return[0,[14,aM,L,N[1]],N[2]]}break;case
 15:if(typeof
 b!=="number"&&10===b[0]){var
-O=ac(a[1],b[1]);return[0,[15,O[1]],O[2]]}break;case
+O=ad(a[1],b[1]);return[0,[15,O[1]],O[2]]}break;case
 16:if(typeof
 b!=="number"&&11===b[0]){var
-P=ac(a[1],b[1]);return[0,[16,P[1]],P[2]]}break;case
+P=ad(a[1],b[1]);return[0,[16,P[1]],P[2]]}break;case
 17:var
-aO=a[1],Q=ac(a[2],b);return[0,[17,aO,Q[1]],Q[2]];case
+aO=a[1],Q=ad(a[2],b);return[0,[17,aO,Q[1]],Q[2]];case
 18:var
 R=a[2],s=a[1];if(0===s[0]){var
-V=s[1],aT=V[2],W=ac(V[1],b),aU=W[1],X=ac(R,W[2]);return[0,[18,[0,[0,aU,aT]],X[1]],X[2]]}var
-Y=s[1],aV=Y[2],Z=ac(Y[1],b),aW=Z[1],_=ac(R,Z[2]);return[0,[18,[1,[0,aW,aV]],_[1]],_[2]];case
+V=s[1],aS=V[2],W=ad(V[1],b),aT=W[1],X=ad(R,W[2]);return[0,[18,[0,[0,aT,aS]],X[1]],X[2]]}var
+Y=s[1],aU=Y[2],Z=ad(Y[1],b),aV=Z[1],_=ad(R,Z[2]);return[0,[18,[1,[0,aV,aU]],_[1]],_[2]];case
 19:if(typeof
 b!=="number"&&13===b[0]){var
-S=ac(a[1],b[1]);return[0,[19,S[1]],S[2]]}break;case
+S=ad(a[1],b[1]);return[0,[19,S[1]],S[2]]}break;case
 20:if(typeof
 b!=="number"&&1===b[0]){var
-aP=a[2],aQ=a[1],T=ac(a[3],b[1]);return[0,[20,aQ,aP,T[1]],T[2]]}break;case
+aP=a[2],aQ=a[1],T=ad(a[3],b[1]);return[0,[20,aQ,aP,T[1]],T[2]]}break;case
 21:if(typeof
 b!=="number"&&2===b[0]){var
-aS=a[1],U=ac(a[2],b[1]);return[0,[21,aS,U[1]],U[2]]}break;case
+aR=a[1],U=ad(a[2],b[1]);return[0,[21,aR,U[1]],U[2]]}break;case
 23:var
 d=a[2],c=a[1];if(typeof
 c!=="number")switch(c[0]){case
-0:return bF(c,d,b);case
-1:return bF(c,d,b);case
-2:return bF(c,d,b);case
-3:return bF(c,d,b);case
-4:return bF(c,d,b);case
-5:return bF(c,d,b);case
-6:return bF(c,d,b);case
-7:return bF(c,d,b);case
-8:return bF([8,c[1],c[2]],d,b);case
+0:return bK(c,d,b);case
+1:return bK(c,d,b);case
+2:return bK(c,d,b);case
+3:return bK(c,d,b);case
+4:return bK(c,d,b);case
+5:return bK(c,d,b);case
+6:return bK(c,d,b);case
+7:return bK(c,d,b);case
+8:return bK([8,c[1],c[2]],d,b);case
 9:var
-aX=c[1],aa=bq(c[2],d,b),ab=aa[2];return[0,[23,[9,aX,aa[1]],ab[1]],ab[2]];case
-10:return bF(c,d,b);default:return bF(c,d,b)}switch(c){case
-0:return bF(c,d,b);case
-1:return bF(c,d,b);case
+aX=c[1],aa=bv(c[2],d,b),ab=aa[2];return[0,[23,[9,aX,aa[1]],ab[1]],ab[2]];case
+10:return bK(c,d,b);default:return bK(c,d,b)}switch(c){case
+0:return bK(c,d,b);case
+1:return bK(c,d,b);case
 2:if(typeof
 b!=="number"&&14===b[0]){var
-$=ac(d,b[1]);return[0,[23,2,$[1]],$[2]]}throw o(aR,1);default:return bF(c,d,b)}}throw o(aR,1)}function
-bF(a,b,c){var
-d=ac(b,c);return[0,[23,a,d[1]],d[2]]}function
-bq(a,b,c){if(typeof
-a==="number")return[0,0,ac(b,c)];switch(a[0]){case
+$=ad(d,b[1]);return[0,[23,2,$[1]],$[2]]}throw n(aW,1);default:return bK(c,d,b)}}throw n(aW,1)}function
+bK(a,b,c){var
+d=ad(b,c);return[0,[23,a,d[1]],d[2]]}function
+bv(a,b,c){if(typeof
+a==="number")return[0,0,ad(b,c)];switch(a[0]){case
 0:if(typeof
 c!=="number"&&0===c[0]){var
-f=bq(a[1],b,c[1]);return[0,[0,f[1]],f[2]]}break;case
+f=bv(a[1],b,c[1]);return[0,[0,f[1]],f[2]]}break;case
 1:if(typeof
 c!=="number"&&1===c[0]){var
-h=bq(a[1],b,c[1]);return[0,[1,h[1]],h[2]]}break;case
+h=bv(a[1],b,c[1]);return[0,[1,h[1]],h[2]]}break;case
 2:if(typeof
 c!=="number"&&2===c[0]){var
-i=bq(a[1],b,c[1]);return[0,[2,i[1]],i[2]]}break;case
+i=bv(a[1],b,c[1]);return[0,[2,i[1]],i[2]]}break;case
 3:if(typeof
 c!=="number"&&3===c[0]){var
-j=bq(a[1],b,c[1]);return[0,[3,j[1]],j[2]]}break;case
+j=bv(a[1],b,c[1]);return[0,[3,j[1]],j[2]]}break;case
 4:if(typeof
 c!=="number"&&4===c[0]){var
-k=bq(a[1],b,c[1]);return[0,[4,k[1]],k[2]]}break;case
+k=bv(a[1],b,c[1]);return[0,[4,k[1]],k[2]]}break;case
 5:if(typeof
 c!=="number"&&5===c[0]){var
-l=bq(a[1],b,c[1]);return[0,[5,l[1]],l[2]]}break;case
+l=bv(a[1],b,c[1]);return[0,[5,l[1]],l[2]]}break;case
 6:if(typeof
 c!=="number"&&6===c[0]){var
-m=bq(a[1],b,c[1]);return[0,[6,m[1]],m[2]]}break;case
+m=bv(a[1],b,c[1]);return[0,[6,m[1]],m[2]]}break;case
 7:if(typeof
 c!=="number"&&7===c[0]){var
-n=bq(a[1],b,c[1]);return[0,[7,n[1]],n[2]]}break;case
+o=bv(a[1],b,c[1]);return[0,[7,o[1]],o[2]]}break;case
 8:if(typeof
 c!=="number"&&8===c[0]){var
-p=c[1],x=c[2],y=a[2];if(M([0,a[1]],[0,p]))throw o(aR,1);var
-q=bq(y,b,x);return[0,[8,p,q[1]],q[2]]}break;case
+p=c[1],x=c[2],y=a[2];if(M([0,a[1]],[0,p]))throw n(aW,1);var
+q=bv(y,b,x);return[0,[8,p,q[1]],q[2]]}break;case
 9:if(typeof
 c!=="number"&&9===c[0]){var
-d=c[2],e=c[1],z=c[3],A=a[3],B=a[2],C=a[1],D=[0,al(e)];if(M([0,al(C)],D))throw o(aR,1);var
-E=[0,al(d)];if(M([0,al(B)],E))throw o(aR,1);var
-r=aW(aI(aA(e),d)),F=r[4];r[2].call(null,g);F(g);var
-s=bq(al(A),b,z),G=s[2];return[0,[9,e,d,aA(s[1])],G]}break;case
+d=c[2],e=c[1],z=c[3],A=a[3],B=a[2],C=a[1],D=[0,ao(e)];if(M([0,ao(C)],D))throw n(aW,1);var
+E=[0,ao(d)];if(M([0,ao(B)],E))throw n(aW,1);var
+r=a2(aI(aB(e),d)),F=r[4];r[2].call(null,g);F(g);var
+s=bv(ao(A),b,z),G=s[2];return[0,[9,e,d,aB(s[1])],G]}break;case
 10:if(typeof
 c!=="number"&&10===c[0]){var
-t=bq(a[1],b,c[1]);return[0,[10,t[1]],t[2]]}break;case
+t=bv(a[1],b,c[1]);return[0,[10,t[1]],t[2]]}break;case
 11:if(typeof
 c!=="number"&&11===c[0]){var
-u=bq(a[1],b,c[1]);return[0,[11,u[1]],u[2]]}break;case
+u=bv(a[1],b,c[1]);return[0,[11,u[1]],u[2]]}break;case
 13:if(typeof
 c!=="number"&&13===c[0]){var
-v=bq(a[1],b,c[1]);return[0,[13,v[1]],v[2]]}break;case
+v=bv(a[1],b,c[1]);return[0,[13,v[1]],v[2]]}break;case
 14:if(typeof
 c!=="number"&&14===c[0]){var
-w=bq(a[1],b,c[1]);return[0,[14,w[1]],w[2]]}break}throw o(aR,1)}function
-bG(a,b,c){var
-d=x(c),h=0<=b?a:0,g=er(b);if(g<=d)return c;var
-i=2===h?48:32,f=dD(g,i);switch(h){case
-0:cI(c,0,f,0,d);break;case
-1:cI(c,0,f,g-d|0,d);break;default:a:if(0<d){if(43!==e(c,0)&&45!==e(c,0)&&32!==e(c,0))break a;fg(f,0,e(c,0));cI(c,1,f,(g-d|0)+1|0,d-1|0);break}a:if(1<d&&48===e(c,0)){if(pN!==e(c,1)&&88!==e(c,1))break a;fg(f,1,e(c,1));cI(c,2,f,(g-d|0)+2|0,d-2|0);break}cI(c,0,f,g-d|0,d)}return aF(f)}function
-ev(a,b){var
-d=er(a),c=x(b),f=e(b,0);a:{b:{if(58>f){if(32!==f){if(43>f)break a;switch(f-43|0){case
-5:c:if(c<(d+2|0)&&1<c){if(pN!==e(b,1)&&88!==e(b,1))break c;var
-h=dD(d+2|0,48);fg(h,1,e(b,1));cI(b,2,h,(d-c|0)+4|0,c-2|0);return aF(h)}break b;case
+w=bv(a[1],b,c[1]);return[0,[14,w[1]],w[2]]}break}throw n(aW,1)}function
+bL(a,b,c){var
+d=w(c),h=0<=b?a:0,g=eW(b);if(g<=d)return c;var
+i=2===h?48:32,f=d1(g,i);switch(h){case
+0:cY(c,0,f,0,d);break;case
+1:cY(c,0,f,g-d|0,d);break;default:a:if(0<d){if(43!==e(c,0)&&45!==e(c,0)&&32!==e(c,0))break a;eO(f,0,e(c,0));cY(c,1,f,(g-d|0)+1|0,d-1|0);break}a:if(1<d&&48===e(c,0)){if(q7!==e(c,1)&&88!==e(c,1))break a;eO(f,1,e(c,1));cY(c,2,f,(g-d|0)+2|0,d-2|0);break}cY(c,0,f,g-d|0,d)}return aA(f)}function
+e3(a,b){var
+d=eW(a),c=w(b),f=e(b,0);a:{b:{if(58>f){if(32!==f){if(43>f)break a;switch(f-43|0){case
+5:c:if(c<(d+2|0)&&1<c){if(q7!==e(b,1)&&88!==e(b,1))break c;var
+h=d1(d+2|0,48);eO(h,1,e(b,1));cY(b,2,h,(d-c|0)+4|0,c-2|0);return aA(h)}break b;case
 0:case
 2:break;case
 1:case
 3:case
 4:break a;default:break b}}if(c>=(d+1|0))break a;var
-g=dD(d+1|0,48);fg(g,0,f);cI(b,1,g,(d-c|0)+2|0,c-1|0);return aF(g)}if(71<=f){if(5<f+j5>>>0)break a}else if(65>f)break a}if(c<d){var
-i=dD(d,48);cI(b,0,i,d-c|0,c);return aF(i)}}return b}function
-tk(a){a:{b:c:{var
-i=0,w=x(a);for(;;){if(w<=i){var
+g=d1(d+1|0,48);eO(g,0,f);cY(b,1,g,(d-c|0)+2|0,c-1|0);return aA(g)}if(71<=f){if(5<f+kO>>>0)break a}else if(65>f)break a}if(c<d){var
+i=d1(d,48);cY(b,0,i,d-c|0,c);return aA(i)}}return b}function
+uN(a){a:{b:c:{var
+i=0,x=w(a);for(;;){if(x<=i){var
 m=a;break a}var
-l=aU(a,i)+nm|0;if(59<l>>>0){if(33<l-61>>>0)break c}else if(2===l)break;var
+l=a0(a,i)+ov|0;if(59<l>>>0){if(33<l-61>>>0)break c}else if(2===l)break;var
 i=i+1|0}break b}var
-e=bm(a),b=[0,0],n=bd(e)-1|0,s=0;if(n>=0){var
+e=bt(a),b=[0,0],n=aS(e)-1|0,s=0;if(n>=0){var
 h=s;for(;;){var
-f=ai(e,h);b:{c:{d:{if(32<=f){var
+f=aj(e,h);b:{c:{d:{if(32<=f){var
 j=f-34|0;if(58<j>>>0){if(93<=j)break d}else if(56<j-1>>>0)break c;var
 k=1;break b}if(11<=f){if(13===f)break c}else if(8<=f)break c}var
 k=4;break b}var
 k=2}b[1]=b[1]+k|0;var
 v=h+1|0;if(n===h)break;var
-h=v}}if(b[1]===bd(e))var
-p=k2(e);else{var
-c=an(b[1]);b[1]=0;var
-o=bd(e)-1|0,t=0;if(o>=0){var
+h=v}}if(b[1]===aS(e))var
+p=lO(e);else{var
+c=ak(b[1]);b[1]=0;var
+o=aS(e)-1|0,t=0;if(o>=0){var
 g=t;for(;;){var
-d=ai(e,g);b:{c:{d:{if(35<=d){if(92!==d){if(i$<=d)break d;break c}}else{if(32>d){if(14<=d)break d;switch(d){case
-8:ak(c,b[1],92);b[1]++;ak(c,b[1],98);break b;case
-9:ak(c,b[1],92);b[1]++;ak(c,b[1],g5);break b;case
-10:ak(c,b[1],92);b[1]++;ak(c,b[1],110);break b;case
-13:ak(c,b[1],92);b[1]++;ak(c,b[1],114);break b;default:break d}}if(34>d)break c}ak(c,b[1],92);b[1]++;ak(c,b[1],d);break b}ak(c,b[1],92);b[1]++;ak(c,b[1],48+(d/he|0)|0);b[1]++;ak(c,b[1],48+((d/10|0)%10|0)|0);b[1]++;ak(c,b[1],48+(d%10|0)|0);break b}ak(c,b[1],d)}b[1]++;var
+d=aj(e,g);b:{c:{d:{if(35<=d){if(92!==d){if(jV<=d)break d;break c}}else{if(32>d){if(14<=d)break d;switch(d){case
+8:an(c,b[1],92);b[1]++;an(c,b[1],98);break b;case
+9:an(c,b[1],92);b[1]++;an(c,b[1],hA);break b;case
+10:an(c,b[1],92);b[1]++;an(c,b[1],110);break b;case
+13:an(c,b[1],92);b[1]++;an(c,b[1],114);break b;default:break d}}if(34>d)break c}an(c,b[1],92);b[1]++;an(c,b[1],d);break b}an(c,b[1],92);b[1]++;an(c,b[1],48+(d/hM|0)|0);b[1]++;an(c,b[1],48+((d/10|0)%10|0)|0);b[1]++;an(c,b[1],48+(d%10|0)|0);break b}an(c,b[1],d)}b[1]++;var
 u=g+1|0;if(o===g)break;var
 g=u}}var
 p=c}var
-m=aF(p)}var
-q=x(m),r=dD(q+2|0,34);c5(m,0,r,1,q);return aF(r)}function
-li(a,b){var
-f=er(b),e=t$[1];switch(a[2]){case
+m=aA(p)}var
+q=w(m),r=d1(q+2|0,34);dj(m,0,r,1,q);return aA(r)}function
+l5(a,b){var
+f=eW(b),e=vC[1];switch(a[2]){case
 0:var
 c=102;break;case
 1:var
-c=hf;break;case
+c=hN;break;case
 2:var
 c=69;break;case
 3:var
-c=mf;break;case
+c=nh;break;case
 4:var
 c=71;break;case
 5:var
@@ -1839,193 +1895,193 @@ c=104;break;case
 7:var
 c=72;break;default:var
 c=70}var
-d=lf(16);eu(d,37);switch(a[1]){case
+d=l2(16);e2(d,37);switch(a[1]){case
 0:break;case
-1:eu(d,43);break;default:eu(d,32)}if(8<=a[2])eu(d,35);eu(d,46);aV(d,n+f);eu(d,c);return lh(d)}function
-gy(a,b){if(13>a)return b;var
-h=[0,0],i=x(b)-1|0,n=0;if(i>=0){var
-d=n;for(;;){if(9>=aU(b,d)+qY>>>0)h[1]++;var
+1:e2(d,43);break;default:e2(d,32)}if(8<=a[2])e2(d,35);e2(d,46);a1(d,o+f);e2(d,c);return l4(d)}function
+g4(a,b){if(13>a)return b;var
+h=[0,0],i=w(b)-1|0,n=0;if(i>=0){var
+d=n;for(;;){if(9>=a0(b,d)+sl>>>0)h[1]++;var
 q=d+1|0;if(i===d)break;var
 d=q}}var
-j=h[1],k=an(x(b)+((j-1|0)/3|0)|0),l=[0,0];function
-e(a){fg(k,l[1],a);l[1]++;return}var
-f=[0,((j-1|0)%3|0)+1|0],m=x(b)-1|0,o=0;if(m>=0){var
+j=h[1],k=ak(w(b)+((j-1|0)/3|0)|0),l=[0,0];function
+e(a){eO(k,l[1],a);l[1]++;return}var
+f=[0,((j-1|0)%3|0)+1|0],m=w(b)-1|0,o=0;if(m>=0){var
 c=o;for(;;){var
-g=aU(b,c);if(9<g+qY>>>0)e(g);else{if(0===f[1]){e(95);f[1]=3}f[1]+=-1;e(g)}var
+g=a0(b,c);if(9<g+sl>>>0)e(g);else{if(0===f[1]){e(95);f[1]=3}f[1]+=-1;e(g)}var
 p=c+1|0;if(m===c)break;var
-c=p}}return aF(k)}function
-ua(a,b){switch(a){case
+c=p}}return aA(k)}function
+vD(a,b){switch(a){case
 1:var
-c=tm;break;case
+c=uP;break;case
 2:var
-c=tn;break;case
+c=uQ;break;case
 4:var
-c=tp;break;case
+c=uS;break;case
 5:var
-c=tq;break;case
+c=uT;break;case
 6:var
-c=tr;break;case
+c=uU;break;case
 7:var
-c=ts;break;case
+c=uV;break;case
 8:var
-c=tt;break;case
+c=uW;break;case
 9:var
-c=tu;break;case
+c=uX;break;case
 10:var
-c=tv;break;case
+c=uY;break;case
 11:var
-c=tw;break;case
+c=uZ;break;case
 0:case
 13:var
-c=tl;break;case
+c=uO;break;case
 3:case
 14:var
-c=to;break;default:var
-c=tx}return gy(a,hU(c,b))}function
-ub(a,b){switch(a){case
+c=uR;break;default:var
+c=u0}return g4(a,iA(c,b))}function
+vE(a,b){switch(a){case
 1:var
-c=tM;break;case
+c=vd;break;case
 2:var
-c=tN;break;case
+c=ve;break;case
 4:var
-c=tP;break;case
+c=vg;break;case
 5:var
-c=tQ;break;case
+c=vh;break;case
 6:var
-c=tR;break;case
+c=vi;break;case
 7:var
-c=tS;break;case
+c=vj;break;case
 8:var
-c=tT;break;case
+c=vk;break;case
 9:var
-c=tU;break;case
+c=vl;break;case
 10:var
-c=tV;break;case
+c=vm;break;case
 11:var
-c=tW;break;case
+c=vn;break;case
 0:case
 13:var
-c=tL;break;case
+c=vc;break;case
 3:case
 14:var
-c=tO;break;default:var
-c=tX}return gy(a,hU(c,b))}function
-uc(a,b){switch(a){case
+c=vf;break;default:var
+c=vo}return g4(a,iA(c,b))}function
+vF(a,b){switch(a){case
 1:var
-c=tZ;break;case
+c=vq;break;case
 2:var
-c=t0;break;case
+c=vr;break;case
 4:var
-c=t2;break;case
+c=vt;break;case
 5:var
-c=t3;break;case
+c=vu;break;case
 6:var
-c=t4;break;case
+c=vv;break;case
 7:var
-c=t5;break;case
+c=vw;break;case
 8:var
-c=t6;break;case
+c=vx;break;case
 9:var
-c=t7;break;case
+c=vy;break;case
 10:var
-c=t8;break;case
+c=vz;break;case
 11:var
-c=t9;break;case
+c=vA;break;case
 0:case
 13:var
-c=tY;break;case
+c=vp;break;case
 3:case
 14:var
-c=t1;break;default:var
-c=t_}return gy(a,hU(c,b))}function
-ud(a,b){switch(a){case
+c=vs;break;default:var
+c=vB}return g4(a,iA(c,b))}function
+vG(a,b){switch(a){case
 1:var
-c=tz;break;case
+c=u2;break;case
 2:var
-c=tA;break;case
+c=u3;break;case
 4:var
-c=tC;break;case
+c=u5;break;case
 5:var
-c=tD;break;case
+c=u6;break;case
 6:var
-c=tE;break;case
+c=u7;break;case
 7:var
-c=tF;break;case
+c=u8;break;case
 8:var
-c=tG;break;case
+c=u9;break;case
 9:var
-c=tH;break;case
+c=u_;break;case
 10:var
-c=tI;break;case
+c=u$;break;case
 11:var
-c=tJ;break;case
+c=va;break;case
 0:case
 13:var
-c=ty;break;case
+c=u1;break;case
 3:case
 14:var
-c=tB;break;default:var
-c=tK}return gy(a,bW(c,b))}function
-cK(d,b,c){function
+c=u4;break;default:var
+c=vb}return g4(a,b5(c,b))}function
+c0(d,b,c){function
 h(a){switch(d[1]){case
 0:var
 e=45;break;case
 1:var
 e=43;break;default:var
-e=32}return ab8(c,b,e)}function
+e=32}return afW(c,b,e)}function
 l(a){var
-b=abV(c);return 3===b?c<0.?uf:ug:4<=b?uh:a}switch(d[2]){case
+b=afJ(c);return 3===b?c<0.?vI:vJ:4<=b?vK:a}switch(d[2]){case
 5:var
-f=ku(li(d,b),c),a=0,m=x(f);for(;;){if(a===m)var
+f=ld(l5(d,b),c),a=0,m=w(f);for(;;){if(a===m)var
 k=0;else{var
 j=e(f,a)-46|0;a:{if(23<j>>>0){if(55===j)break a}else if(21<j-1>>>0)break a;var
 a=a+1|0;continue}var
 k=1}var
-n=k?f:i(f,ue);return l(n)}case
+n=k?f:i(f,vH);return l(n)}case
 6:return h(g);case
-7:return aF(k6(h$,bm(h(g))));case
-8:return l(h(g));default:return ku(li(d,b),c)}}function
-fK(a,b,c,d){var
+7:return aA(lQ(iV,bt(h(g))));case
+8:return l(h(g));default:return ld(l5(d,b),c)}}function
+gc(a,b,c,d){var
 f=b,e=c,g=d;for(;;){if(typeof
 g==="number")return f(e);switch(g[0]){case
 0:var
-C=g[1];return function(a){return T(f,[5,e,a],C)};case
+C=g[1];return function(a){return W(f,[5,e,a],C)};case
 1:var
 D=g[1];return function(a){a:{b:{if(40<=a){if(92===a){var
-b=r9;break a}if(i$>a)break b}else{if(32<=a){if(39>a)break b;var
-b=r_;break a}if(14>a)switch(a){case
+b=tA;break a}if(jV>a)break b}else{if(32<=a){if(39>a)break b;var
+b=tB;break a}if(14>a)switch(a){case
 8:var
-b=r$;break a;case
+b=tC;break a;case
 9:var
-b=sa;break a;case
+b=tD;break a;case
 10:var
-b=sb;break a;case
+b=tE;break a;case
 13:var
-b=sc;break a}}var
-c=an(4);ak(c,0,92);ak(c,1,48+(a/he|0)|0);ak(c,2,48+((a/10|0)%10|0)|0);ak(c,3,48+(a%10|0)|0);var
-b=aF(c);break a}var
-d=an(1);ak(d,0,a);var
-b=aF(d)}var
-g=x(b),h=dD(g+2|0,39);c5(b,0,h,1,g);return T(f,[4,e,aF(h)],D)};case
+b=tF;break a}}var
+c=ak(4);an(c,0,92);an(c,1,48+(a/hM|0)|0);an(c,2,48+((a/10|0)%10|0)|0);an(c,3,48+(a%10|0)|0);var
+b=aA(c);break a}var
+d=ak(1);an(d,0,a);var
+b=aA(d)}var
+g=w(b),h=d1(g+2|0,39);dj(b,0,h,1,g);return W(f,[4,e,aA(h)],D)};case
 2:var
-E=g[2],F=g[1];return ip(f,e,E,F,function(a){return a});case
-3:return ip(f,e,g[2],g[1],tk);case
-4:return gz(f,e,g[4],g[2],g[3],ua,g[1]);case
-5:return gz(f,e,g[4],g[2],g[3],ub,g[1]);case
-6:return gz(f,e,g[4],g[2],g[3],uc,g[1]);case
-7:return gz(f,e,g[4],g[2],g[3],ud,g[1]);case
+E=g[2],F=g[1];return i7(f,e,E,F,function(a){return a});case
+3:return i7(f,e,g[2],g[1],uN);case
+4:return g5(f,e,g[4],g[2],g[3],vD,g[1]);case
+5:return g5(f,e,g[4],g[2],g[3],vE,g[1]);case
+6:return g5(f,e,g[4],g[2],g[3],vF,g[1]);case
+7:return g5(f,e,g[4],g[2],g[3],vG,g[1]);case
 8:var
-k=g[4],l=g[3],n=g[2],j=g[1];if(typeof
-n==="number"){if(typeof
-l==="number")return l?function(a,b){return T(f,[4,e,cK(j,a,b)],k)}:function(a){return T(f,[4,e,cK(j,il(j),a)],k)};var
-X=l[1];return function(a){return T(f,[4,e,cK(j,X,a)],k)}}if(0===n[0]){var
-r=n[2],s=n[1];if(typeof
-l==="number")return l?function(a,b){return T(f,[4,e,bG(s,r,cK(j,a,b))],k)}:function(a){return T(f,[4,e,bG(s,r,cK(j,il(j),a))],k)};var
-Y=l[1];return function(a){return T(f,[4,e,bG(s,r,cK(j,Y,a))],k)}}var
-t=n[1];if(typeof
-l==="number")return l?function(a,b,c){return T(f,[4,e,bG(t,a,cK(j,b,c))],k)}:function(a,b){return T(f,[4,e,bG(t,a,cK(j,il(j),b))],k)};var
-Z=l[1];return function(a,b){return T(f,[4,e,bG(t,a,cK(j,Z,b))],k)};case
-9:return ip(f,e,g[2],g[1],rY);case
+k=g[4],l=g[3],o=g[2],j=g[1];if(typeof
+o==="number"){if(typeof
+l==="number")return l?function(a,b){return W(f,[4,e,c0(j,a,b)],k)}:function(a){return W(f,[4,e,c0(j,i4(j),a)],k)};var
+X=l[1];return function(a){return W(f,[4,e,c0(j,X,a)],k)}}if(0===o[0]){var
+r=o[2],s=o[1];if(typeof
+l==="number")return l?function(a,b){return W(f,[4,e,bL(s,r,c0(j,a,b))],k)}:function(a){return W(f,[4,e,bL(s,r,c0(j,i4(j),a))],k)};var
+Y=l[1];return function(a){return W(f,[4,e,bL(s,r,c0(j,Y,a))],k)}}var
+t=o[1];if(typeof
+l==="number")return l?function(a,b,c){return W(f,[4,e,bL(t,a,c0(j,b,c))],k)}:function(a,b){return W(f,[4,e,bL(t,a,c0(j,i4(j),b))],k)};var
+Z=l[1];return function(a,b){return W(f,[4,e,bL(t,a,c0(j,Z,b))],k)};case
+9:return i7(f,e,g[2],g[1],to);case
 10:var
 e=[7,e],g=g[1];break;case
 11:var
@@ -2033,421 +2089,445 @@ e=[2,e,g[1]],g=g[2];break;case
 12:var
 e=[3,e,g[1]],g=g[2];break;case
 13:var
-G=g[3],H=g[2],u=lf(16);io(u,H);var
-B=lh(u);return function(a){return T(f,[4,e,B],G)};case
+G=g[3],H=g[2],u=l2(16);i6(u,H);var
+B=l4(u);return function(a){return W(f,[4,e,B],G)};case
 14:var
 I=g[3],J=g[2];return function(a){var
-c=a[1],b=ac(c,al(aA(J)));if(typeof
-b[2]==="number")return T(f,e,ag(b[1],I));throw o(aR,1)};case
+c=a[1],b=ad(c,ao(aB(J)));if(typeof
+b[2]==="number")return W(f,e,ah(b[1],I));throw n(aW,1)};case
 15:var
-K=g[1];return function(c,b){return T(f,[6,e,function(a){return m(c,a,b)}],K)};case
+K=g[1];return function(c,b){return W(f,[6,e,function(a){return m(c,a,b)}],K)};case
 16:var
-L=g[1];return function(a){return T(f,[6,e,a],L)};case
+L=g[1];return function(a){return W(f,[6,e,a],L)};case
 17:var
 e=[0,e,g[1]],g=g[2];break;case
 18:var
 q=g[1];if(0===q[0])var
-M=g[2],N=q[1][1],O=0,f=function(d,b,c){return function(a){return T(b,[1,d,[0,a]],c)}}(e,f,M),e=O,g=N;else
+M=g[2],N=q[1][1],O=0,f=function(d,b,c){return function(a){return W(b,[1,d,[0,a]],c)}}(e,f,M),e=O,g=N;else
 var
-P=g[2],Q=q[1][1],R=0,f=function(d,b,c){return function(a){return T(b,[1,d,[1,a]],c)}}(e,f,P),e=R,g=Q;break;case
-19:throw o([0,y,uj],1);case
+P=g[2],Q=q[1][1],R=0,f=function(d,b,c){return function(a){return W(b,[1,d,[1,a]],c)}}(e,f,P),e=R,g=Q;break;case
+19:throw n([0,y,vM],1);case
 20:var
-S=g[3],U=[8,e,uk];return function(a){return T(f,U,S)};case
+S=g[3],T=[8,e,vN];return function(a){return W(f,T,S)};case
 21:var
-V=g[2];return function(a){return T(f,[4,e,hU(mK,a)],V)};case
+U=g[2];return function(a){return W(f,[4,e,iA(nR,a)],U)};case
 22:var
-W=g[1];return function(a){return T(f,[5,e,a],W)};case
+V=g[1];return function(a){return W(f,[5,e,a],V)};case
 23:var
 i=g[2],p=g[1];if(typeof
 p==="number")switch(p){case
-0:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
-1:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
-2:throw o([0,y,ul],1);default:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i])}switch(p[0]){case
-0:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
-1:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
-2:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
-3:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
-4:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
-5:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
-6:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
-7:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
-8:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);case
+0:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
+1:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
+2:throw n([0,y,vO],1);default:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i])}switch(p[0]){case
+0:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
+1:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
+2:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
+3:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
+4:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
+5:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
+6:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
+7:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
+8:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);case
 9:var
-A=p[2];return a<50?iR(a+1|0,f,e,A,i):ar(iR,[0,f,e,A,i]);case
-10:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i]);default:return a<50?aa(a+1|0,f,e,i):ar(aa,[0,f,e,i])}default:var
-v=g[3],w=g[1],z=h(g[2],0);return a<50?iS(a+1|0,f,e,v,w,z):ar(iS,[0,f,e,v,w,z])}}}function
-iR(a,f,c,d,e){if(typeof
-d==="number")return a<50?aa(a+1|0,f,c,e):ar(aa,[0,f,c,e]);switch(d[0]){case
+A=p[2];return a<50?jA(a+1|0,f,e,A,i):av(jA,[0,f,e,A,i]);case
+10:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i]);default:return a<50?ab(a+1|0,f,e,i):av(ab,[0,f,e,i])}default:var
+v=g[3],x=g[1],z=h(g[2],0);return a<50?jB(a+1|0,f,e,v,x,z):av(jB,[0,f,e,v,x,z])}}}function
+jA(a,f,c,d,e){if(typeof
+d==="number")return a<50?ab(a+1|0,f,c,e):av(ab,[0,f,c,e]);switch(d[0]){case
 0:var
-b=d[1];return function(a){return bM(f,c,b,e)};case
+b=d[1];return function(a){return bT(f,c,b,e)};case
 1:var
-g=d[1];return function(a){return bM(f,c,g,e)};case
+g=d[1];return function(a){return bT(f,c,g,e)};case
 2:var
-h=d[1];return function(a){return bM(f,c,h,e)};case
+h=d[1];return function(a){return bT(f,c,h,e)};case
 3:var
-i=d[1];return function(a){return bM(f,c,i,e)};case
+i=d[1];return function(a){return bT(f,c,i,e)};case
 4:var
-j=d[1];return function(a){return bM(f,c,j,e)};case
+j=d[1];return function(a){return bT(f,c,j,e)};case
 5:var
-k=d[1];return function(a){return bM(f,c,k,e)};case
+k=d[1];return function(a){return bT(f,c,k,e)};case
 6:var
-l=d[1];return function(a){return bM(f,c,l,e)};case
+l=d[1];return function(a){return bT(f,c,l,e)};case
 7:var
-m=d[1];return function(a){return bM(f,c,m,e)};case
+m=d[1];return function(a){return bT(f,c,m,e)};case
 8:var
-n=d[2];return function(a){return bM(f,c,n,e)};case
+o=d[2];return function(a){return bT(f,c,o,e)};case
 9:var
-p=d[3],q=d[2],r=aI(aA(d[1]),q);return function(a){return bM(f,c,be(r,p),e)};case
+p=d[3],q=d[2],r=aI(aB(d[1]),q);return function(a){return bT(f,c,bi(r,p),e)};case
 10:var
-s=d[1];return function(a,b){return bM(f,c,s,e)};case
+s=d[1];return function(a,b){return bT(f,c,s,e)};case
 11:var
-t=d[1];return function(a){return bM(f,c,t,e)};case
+t=d[1];return function(a){return bT(f,c,t,e)};case
 12:var
-u=d[1];return function(a){return bM(f,c,u,e)};case
-13:throw o([0,y,um],1);default:throw o([0,y,un],1)}}function
-aa(a,b,c,d){var
-e=[8,c,uo];return a<50?fK(a+1|0,b,e,d):ar(fK,[0,b,e,d])}function
-iS(a,b,c,d,e,f){if(e){var
-i=e[1];return function(a){return ui(b,c,d,i,h(f,a))}}var
-g=[4,c,f];return a<50?fK(a+1|0,b,g,d):ar(fK,[0,b,g,d])}function
-T(a,b,c){return eq(fK(0,a,b,c))}function
-bM(a,b,c,d){return eq(iR(0,a,b,c,d))}function
-ui(a,b,c,d,e){return eq(iS(0,a,b,c,d,e))}function
-ip(g,f,c,d,e){if(typeof
-d==="number")return function(a){return T(g,[4,f,e(a)],c)};if(0===d[0]){var
-b=d[2],h=d[1];return function(a){return T(g,[4,f,bG(h,b,e(a))],c)}}var
-i=d[1];return function(a,b){return T(g,[4,f,bG(i,a,e(b))],c)}}function
-gz(j,i,h,d,e,f,g){if(typeof
+u=d[1];return function(a){return bT(f,c,u,e)};case
+13:throw n([0,y,vP],1);default:throw n([0,y,vQ],1)}}function
+ab(a,b,c,d){var
+e=[8,c,vR];return a<50?gc(a+1|0,b,e,d):av(gc,[0,b,e,d])}function
+jB(a,b,c,d,e,f){if(e){var
+i=e[1];return function(a){return vL(b,c,d,i,h(f,a))}}var
+g=[4,c,f];return a<50?gc(a+1|0,b,g,d):av(gc,[0,b,g,d])}function
+W(a,b,c){return eU(gc(0,a,b,c))}function
+bT(a,b,c,d){return eU(jA(0,a,b,c,d))}function
+vL(a,b,c,d,e){return eU(jB(0,a,b,c,d,e))}function
+i7(g,f,c,d,e){if(typeof
+d==="number")return function(a){return W(g,[4,f,e(a)],c)};if(0===d[0]){var
+b=d[2],h=d[1];return function(a){return W(g,[4,f,bL(h,b,e(a))],c)}}var
+i=d[1];return function(a,b){return W(g,[4,f,bL(i,a,e(b))],c)}}function
+g5(j,i,h,d,e,f,g){if(typeof
 d==="number"){if(typeof
-e==="number")return e?function(a,b){return T(j,[4,i,ev(a,f(g,b))],h)}:function(a){return T(j,[4,i,f(g,a)],h)};var
-b=e[1];return function(a){return T(j,[4,i,ev(b,f(g,a))],h)}}if(0===d[0]){var
+e==="number")return e?function(a,b){return W(j,[4,i,e3(a,f(g,b))],h)}:function(a){return W(j,[4,i,f(g,a)],h)};var
+b=e[1];return function(a){return W(j,[4,i,e3(b,f(g,a))],h)}}if(0===d[0]){var
 c=d[2],k=d[1];if(typeof
-e==="number")return e?function(a,b){return T(j,[4,i,bG(k,c,ev(a,f(g,b)))],h)}:function(a){return T(j,[4,i,bG(k,c,f(g,a))],h)};var
-m=e[1];return function(a){return T(j,[4,i,bG(k,c,ev(m,f(g,a)))],h)}}var
+e==="number")return e?function(a,b){return W(j,[4,i,bL(k,c,e3(a,f(g,b)))],h)}:function(a){return W(j,[4,i,bL(k,c,f(g,a))],h)};var
+m=e[1];return function(a){return W(j,[4,i,bL(k,c,e3(m,f(g,a)))],h)}}var
 l=d[1];if(typeof
-e==="number")return e?function(a,b,c){return T(j,[4,i,bG(l,a,ev(b,f(g,c)))],h)}:function(a,b){return T(j,[4,i,bG(l,a,f(g,b))],h)};var
-n=e[1];return function(a,b){return T(j,[4,i,bG(l,a,ev(n,f(g,b)))],h)}}function
-cL(a,b){var
+e==="number")return e?function(a,b,c){return W(j,[4,i,bL(l,a,e3(b,f(g,c)))],h)}:function(a,b){return W(j,[4,i,bL(l,a,f(g,b))],h)};var
+n=e[1];return function(a,b){return W(j,[4,i,bL(l,a,e3(n,f(g,b)))],h)}}function
+c1(a,b){var
 c=b;for(;;){if(typeof
 c==="number")return;switch(c[0]){case
 0:var
-f=c[1],g=im(c[2]);cL(a,f);return fq(a,g);case
+f=c[1],g=i5(c[2]);c1(a,f);return eX(a,g);case
 1:var
 d=c[2],e=c[1];if(0===d[0]){var
-i=d[1];cL(a,e);fq(a,up);var
+i=d[1];c1(a,e);eX(a,vS);var
 c=i}else{var
-j=d[1];cL(a,e);fq(a,uq);var
+j=d[1];c1(a,e);eX(a,vT);var
 c=j}break;case
 6:var
-m=c[2];cL(a,c[1]);return h(m,a);case
-7:cL(a,c[1]);cG(a);return;case
+m=c[2];c1(a,c[1]);return h(m,a);case
+7:c1(a,c[1]);cF(a);return;case
 8:var
-n=c[2];cL(a,c[1]);return as(n);case
+n=c[2];c1(a,c[1]);return ar(n);case
 2:case
 4:var
-k=c[2];cL(a,c[1]);return fq(a,k);default:var
-l=c[2];cL(a,c[1]);rL(a,l);return}}}function
-dc(a,b){var
+k=c[2];c1(a,c[1]);return eX(a,k);default:var
+l=c[2];c1(a,c[1]);ta(a,l);return}}}function
+dr(a,b){var
 c=b;for(;;){if(typeof
 c==="number")return;switch(c[0]){case
 0:var
-f=c[1],g=im(c[2]);dc(a,f);return aH(a,g);case
+f=c[1],g=i5(c[2]);dr(a,f);return aH(a,g);case
 1:var
 d=c[2],e=c[1];if(0===d[0]){var
-i=d[1];dc(a,e);aH(a,ur);var
+i=d[1];dr(a,e);aH(a,vU);var
 c=i}else{var
-j=d[1];dc(a,e);aH(a,us);var
+j=d[1];dr(a,e);aH(a,vV);var
 c=j}break;case
 6:var
-m=c[2];dc(a,c[1]);return h(m,a);case
+m=c[2];dr(a,c[1]);return h(m,a);case
 7:var
 c=c[1];break;case
 8:var
-n=c[2];dc(a,c[1]);return as(n);case
+n=c[2];dr(a,c[1]);return ar(n);case
 2:case
 4:var
-k=c[2];dc(a,c[1]);return aH(a,k);default:var
-l=c[2];dc(a,c[1]);return a6(a,l)}}}function
-dd(a,b){var
+k=c[2];dr(a,c[1]);return aH(a,k);default:var
+l=c[2];dr(a,c[1]);return a_(a,l)}}}function
+ds(a,b){var
 c=b;for(;;){if(typeof
 c==="number")return;switch(c[0]){case
 0:var
-f=c[1],g=im(c[2]);dd(a,f);return aH(a,g);case
+f=c[1],g=i5(c[2]);ds(a,f);return aH(a,g);case
 1:var
 d=c[2],e=c[1];if(0===d[0]){var
-i=d[1];dd(a,e);aH(a,ut);var
+i=d[1];ds(a,e);aH(a,vW);var
 c=i}else{var
-j=d[1];dd(a,e);aH(a,uu);var
+j=d[1];ds(a,e);aH(a,vX);var
 c=j}break;case
 6:var
-m=c[2];dd(a,c[1]);return aH(a,h(m,0));case
+m=c[2];ds(a,c[1]);return aH(a,h(m,0));case
 7:var
 c=c[1];break;case
 8:var
-n=c[2];dd(a,c[1]);return as(n);case
+n=c[2];ds(a,c[1]);return ar(n);case
 2:case
 4:var
-k=c[2];dd(a,c[1]);return aH(a,k);default:var
-l=c[2];dd(a,c[1]);return a6(a,l)}}}function
-iq(d,b){var
-a=b[1],c=0;return T(function(a){cL(d,a);return 0},c,a)}function
-$(d,b){var
-a=b[1],c=0;return T(function(a){dc(d,a);return 0},c,a)}function
-ir(a){return iq(cH,a)}function
+k=c[2];ds(a,c[1]);return aH(a,k);default:var
+l=c[2];ds(a,c[1]);return a_(a,l)}}}function
+i8(d,b){var
+a=b[1],c=0;return W(function(a){c1(d,a);return 0},c,a)}function
+aa(d,b){var
+a=b[1],c=0;return W(function(a){dr(d,a);return 0},c,a)}function
+i9(a){return i8(cX,a)}function
 j(a){var
-b=a[1];return T(function(a){var
-b=bE(64);dd(b,a);return aQ(b)},0,b)}var
-gA=[0,0];function
-it(a,b){var
+b=a[1];return W(function(a){var
+b=bJ(64);ds(b,a);return aV(b)},0,b)}var
+g6=[0,0];function
+i$(a,b){var
 c=a[1+b];if(!(1-(typeof
-c==="number"?1:0)))return h(j(ux),c);if(ep(c)===hx)return h(j(uv),c);if(ep(c)!==253)return uw;var
-f=ku("%.12g",c),d=0,k=x(f);for(;;){if(k<=d)return i(f,r1);var
+c==="number"?1:0)))return h(j(v0),c);if(eT(c)===h7)return h(j(vY),c);if(eT(c)!==253)return vZ;var
+f=ld("%.12g",c),d=0,k=w(f);for(;;){if(k<=d)return i(f,tr);var
 g=e(f,d);a:{if(48<=g){if(58>g)break a}else if(45===g)break a;return f}var
 d=d+1|0}}function
-lj(a,b){if(a.length-1<=b)return uy;var
-c=lj(a,b+1|0),d=it(a,b);return m(j(uz),d,c)}function
-dE(a){a:{b:{var
-b=gA[1];for(;;){if(!b)break;c:{var
+l6(a,b){if(a.length-1<=b)return v1;var
+c=l6(a,b+1|0),d=i$(a,b);return m(j(v2),d,c)}function
+d2(a){a:{b:{var
+b=g6[1];for(;;){if(!b)break;c:{var
 t=b[2],u=b[1];try{var
 l=h(u,a)}catch(f){break c}if(l)break b}var
 b=t}var
 g=0;break a}var
-g=[0,l[1]]}if(g)return g[1];if(a===h6)return uE;if(a===fo)return uF;if(a[1]===kM){var
-d=a[2],n=d[3],v=d[2],w=d[1];return aC(j(is),w,v,n,n+5|0,uG)}if(a[1]===y){var
-e=a[2],o=e[3],x=e[2],z=e[1];return aC(j(is),z,x,o,o+6|0,uH)}if(a[1]===kP){var
-f=a[2],p=f[3],A=f[2],B=f[1];return aC(j(is),B,A,p,p+6|0,uI)}if(0!==ep(a))return a[1];var
+g=[0,l[1]]}if(g)return g[1];if(a===iO)return v7;if(a===fV)return v8;if(a[1]===ly){var
+d=a[2],n=d[3],v=d[2],w=d[1];return aD(j(i_),w,v,n,n+5|0,v9)}if(a[1]===y){var
+e=a[2],o=e[3],x=e[2],z=e[1];return aD(j(i_),z,x,o,o+6|0,v_)}if(a[1]===lz){var
+f=a[2],p=f[3],A=f[2],B=f[1];return aD(j(i_),B,A,p,p+6|0,v$)}if(0!==eT(a))return a[1];var
 k=a.length-1,C=a[1][1];if(2<k>>>0)var
-q=lj(a,2),r=it(a,1),c=m(j(uA),r,q);else
+q=l6(a,2),r=i$(a,1),c=m(j(v3),r,q);else
 switch(k){case
 0:var
-c=uB;break;case
+c=v4;break;case
 1:var
-c=uC;break;default:var
-s=it(a,1),c=h(j(uD),s)}return i(C,c)}function
-iu(a,b){var
-f=abW(b),i=f.length-1-1|0,s=0;if(i>=0){var
+c=v5;break;default:var
+s=i$(a,1),c=h(j(v6),s)}return i(C,c)}function
+ja(a,b){var
+f=afK(b),i=f.length-1-1|0,s=0;if(i>=0){var
 d=s;for(;;){var
-c=F(f,d)[1+d],g=function(b){return function(a){return a?0===b?uJ:uK:0===b?uL:uM}}(d);if(0===c[0])var
-k=c[5],l=c[4],m=c[3],n=c[6]?uN:uP,o=c[2],p=c[7],q=g(c[1]),e=[0,bu(j(uO),q,p,o,n,m,l,k)];else if(c[1])var
+c=H(f,d)[1+d],g=function(b){return function(a){return a?0===b?wa:wb:0===b?wc:wd}}(d);if(0===c[0])var
+k=c[5],l=c[4],m=c[3],n=c[6]?we:wg,o=c[2],p=c[7],q=g(c[1]),e=[0,bp(j(wf),q,p,o,n,m,l,k)];else if(c[1])var
 e=0;else
 var
-r=g(0),e=[0,h(j(uQ),r)];if(e){var
-t=e[1];h(iq(a,uR),t)}var
+r=g(0),e=[0,h(j(wh),r)];if(e){var
+t=e[1];h(i8(a,wi),t)}var
 u=d+1|0;if(i===d)break;var
 d=u}}return}function
-iv(a){for(;;){var
-b=gA[1],d=[0,a,b],e=gA[1]===b?(gA[1]=d,1):0,c=1-e;if(!c)return c}}var
-uT=uS.slice(),uV=[0];kI(ra,function(a,b){try{try{var
-i=b?uV:hV(0);try{h7(g)}catch(f){}try{var
-f=dE(a);h(ir(uU),f);iu(cH,i);var
-c=acq(0);if(c<0){var
-d=er(c);kQ(F(uT,d)[1+d])}var
-l=cG(cH),j=l}catch(f){var
-m=ad(f),n=dE(a);h(ir(uX),n);iu(cH,i);var
-p=dE(m);h(ir(uY),p);iu(cH,hV(0));var
-j=cG(cH)}var
+jb(a){for(;;){var
+b=g6[1],d=[0,a,b],e=g6[1]===b?(g6[1]=d,1):0,c=1-e;if(!c)return c}}var
+wk=wj.slice(),wm=[0];lt(sz,function(a,b){try{try{var
+i=b?wm:iB(0);try{iR(g)}catch(f){}try{var
+f=d2(a);h(i9(wl),f);ja(cX,i);var
+c=age(0);if(c<0){var
+d=eW(c);lD(H(wk,d)[1+d])}var
+l=cF(cX),j=l}catch(f){var
+m=S(f),o=d2(a);h(i9(wo),o);ja(cX,i);var
+p=d2(m);h(i9(wp),p);ja(cX,iB(0));var
+j=cF(cX)}var
 k=j}catch(f){var
-e=ad(f);if(e!==h6)throw o(e,0);var
-k=kQ(uW)}return k}catch(f){return 0}});var
-lk=[X,uZ,bV(0)];iv(function(a){return a[1]===lk?[0,i(u0,dE(a[2]))]:0});function
-ll(d,b){function
+e=S(f);if(e!==iO)throw n(e,0);var
+k=lD(wn)}return k}catch(f){return 0}});var
+l7=[Z,wq,b4(0)];jb(function(a){return a[1]===l7?[0,i(wr,d2(a[2]))]:0});function
+f2(d,b){function
 a(a){try{d(g);return}catch(f){var
-c=ad(f),b=[0,lk,c];rR(b,hV(0));throw o(b,0)}}try{var
+c=S(f),b=[0,l7,c];tf(b,iB(0));throw n(b,0)}}try{var
 e=b(g)}catch(f){var
-c=ad(f);a(g);rR(c,hV(0));throw o(c,0)}a(g);return e}function
-lm(a){var
+c=S(f);a(g);tf(c,iB(0));throw n(c,0)}a(g);return e}function
+l8(a){var
 b=a.length-1<4?1:0,c=b||(a[4]<0?1:0);return c}function
-iw(a){a[4]=-a[4]|0;return}try{var
-aae=gp(q7),lq=aae}catch(f){var
-ln=ad(f);if(ln!==bf)throw o(ln,0);try{var
-aad=gp("CAMLRUNPARAM"),lp=aad}catch(f){var
-lo=ad(f);if(lo!==bf)throw o(lo,0);var
-lp=u2}var
-lq=lp}var
-u3=ih(lq,82),gB=[fS,function(a){var
-p=acM(0),c=[0,dB(55,0),0],k=0===p.length-1?[0,0]:p,l=k.length-1,b=0;for(;;){F(c[1],b)[1+b]=b;var
+jc(a){a[4]=-a[4]|0;return}try{var
+ad3=gT(su),ma=ad3}catch(f){var
+l9=S(f);if(l9!==bj)throw n(l9,0);try{var
+ad2=gT("CAMLRUNPARAM"),l$=ad2}catch(f){var
+l_=S(f);if(l_!==bj)throw n(l_,0);var
+l$=wt}var
+ma=l$}var
+wu=fY(ma,82),g7=[gk,function(a){var
+p=agC(0),c=[0,dZ(55,0),0],k=0===p.length-1?[0,0]:p,l=k.length-1,b=0;for(;;){H(c[1],b)[1+b]=b;var
 z=b+1|0;if(54===b)break;var
 b=z}var
-h=[0,u1],m=54+k1(55,l)|0,u=0;if(m>=0){var
+h=[0,ws],m=54+lN(55,l)|0,u=0;if(m>=0){var
 d=u;for(;;){var
-f=d%55|0,o=acw(d,l),v=F(k,o)[1+o],j=i(h[1],n+v);h[1]=aco(j,0,x(j));var
-g=h[1],q=e(g,3)<<24,r=e(g,2)<<16,s=e(g,1)<<8,t=((e(g,0)+s|0)+r|0)+q|0,w=(F(c[1],f)[1+f]^t)&po;F(c[1],f)[1+f]=w;var
+f=d%55|0,n=agl(d,l),v=H(k,n)[1+n],j=i(h[1],o+v);h[1]=agc(j,0,w(j));var
+g=h[1],q=e(g,3)<<24,r=e(g,2)<<16,s=e(g,1)<<8,t=((e(g,0)+s|0)+r|0)+q|0,x=(H(c[1],f)[1+f]^t)&qH;H(c[1],f)[1+f]=x;var
 y=d+1|0;if(m===d)break;var
 d=y}}c[2]=0;return c}];function
-au(a,b){var
-l=a?a[1]:u3;a:b:{var
-d=16;for(;;){if(b<=d)break b;if(h8<(d*2|0))break;var
+aw(a,b){var
+l=a?a[1]:wu;a:b:{var
+d=16;for(;;){if(b<=d)break b;if(iS<(d*2|0))break;var
 d=d*2|0}break a}if(l){var
-j=ep(gB),c=eY===j?gB[1]:fS===j?h9(gB):gB;c[2]=(c[2]+1|0)%55|0;var
-e=c[2],f=F(c[1],e)[1+e],g=(c[2]+24|0)%55|0,h=(F(c[1],g)[1+g]+(f^(f>>>25|0)&31)|0)&po,i=c[2];F(c[1],i)[1+i]=h;var
+j=eT(g7),c=fv===j?g7[1]:gk===j?iT(g7):g7;c[2]=(c[2]+1|0)%55|0;var
+e=c[2],f=H(c[1],e)[1+e],g=(c[2]+24|0)%55|0,h=(H(c[1],g)[1+g]+(f^(f>>>25|0)&31)|0)&qH,i=c[2];H(c[1],i)[1+i]=h;var
 k=h}else
 var
-k=0;return[0,0,dB(d,0),k,d]}function
-lr(A,b){var
-i=b[2],s=(i.length-1)*2|0,t=s<h8?1:0;if(!t)return t;var
-j=dB(s,0),k=1-lm(b);b[2]=j;var
-l=j.length-1,f=dB(l,0),o=i.length-1-1|0;function
+k=0;return[0,0,dZ(d,0),k,d]}function
+mb(A,b){var
+i=b[2],s=(i.length-1)*2|0,t=s<iS?1:0;if(!t)return t;var
+j=dZ(s,0),k=1-l8(b);b[2]=j;var
+l=j.length-1,f=dZ(l,0),o=i.length-1-1|0;function
 B(a){var
 c=a;return A(b,c)}var
 w=0;if(o>=0){var
 e=w;for(;;){var
-a=F(i,e)[1+e];for(;;){if(!a)break;var
-m=a[1],u=a[2],v=a[3],g=k?a:[0,m,u,0],c=h(B,m),n=F(f,c)[1+c];if(n)n[3]=g;else
-F(j,c)[1+c]=g;F(f,c)[1+c]=g;var
+a=H(i,e)[1+e];for(;;){if(!a)break;var
+m=a[1],u=a[2],v=a[3],g=k?a:[0,m,u,0],c=h(B,m),n=H(f,c)[1+c];if(n)n[3]=g;else
+H(j,c)[1+c]=g;H(f,c)[1+c]=g;var
 a=v}var
 z=e+1|0;if(o===e)break;var
 e=z}}if(k){var
 p=l-1|0,x=0;if(p>=0){var
 d=x;for(;;){var
-r=F(f,d)[1+d];if(r)r[3]=0;var
+r=H(f,d)[1+d];if(r)r[3]=0;var
 y=d+1|0;if(p===d)break;var
 d=y}}var
 q=0}else
 var
 q=k;return q}function
-dF(a,b){return 4<=a.length-1?ab2(10,he,a[3],b)&(a[2].length-1-1|0):as(u4)}function
+d3(a,b){return 4<=a.length-1?afQ(10,hM,a[3],b)&(a[2].length-1-1|0):ar(wv)}function
 aJ(a,b,c){var
-d=dF(a,b),f=[0,b,c,F(a[2],d)[1+d]];F(a[2],d)[1+d]=f;a[1]=a[1]+1|0;var
-e=a[2].length-1<<1<a[1]?1:0;return e?lr(dF,a):e}function
+d=d3(a,b),f=[0,b,c,H(a[2],d)[1+d]];H(a[2],d)[1+d]=f;a[1]=a[1]+1|0;var
+e=a[2].length-1<<1<a[1]?1:0;return e?mb(d3,a):e}function
 B(a,b){var
-g=dF(a,b),d=F(a[2],g)[1+g];if(!d)throw o(bf,1);var
-e=d[3],j=d[2];if(0===a2(b,d[1]))return j;if(!e)throw o(bf,1);var
-f=e[3],k=e[2];if(0===a2(b,e[1]))return k;if(!f)throw o(bf,1);var
-l=f[2],m=f[3];if(0===a2(b,f[1]))return l;var
-c=m;for(;;){if(!c)throw o(bf,1);var
-h=c[2],i=c[3];if(0===a2(b,c[1]))return h;var
+g=d3(a,b),d=H(a[2],g)[1+g];if(!d)throw n(bj,1);var
+e=d[3],j=d[2];if(0===a7(b,d[1]))return j;if(!e)throw n(bj,1);var
+f=e[3],k=e[2];if(0===a7(b,e[1]))return k;if(!f)throw n(bj,1);var
+l=f[2],m=f[3];if(0===a7(b,f[1]))return l;var
+c=m;for(;;){if(!c)throw n(bj,1);var
+h=c[2],i=c[3];if(0===a7(b,c[1]))return h;var
 c=i}}function
 ae(a,b){var
-g=dF(a,b),d=F(a[2],g)[1+g];if(!d)return 0;var
-e=d[3],j=d[2];if(0===a2(b,d[1]))return[0,j];if(!e)return 0;var
-f=e[3],k=e[2];if(0===a2(b,e[1]))return[0,k];if(!f)return 0;var
-l=f[2],m=f[3];if(0===a2(b,f[1]))return[0,l];var
+g=d3(a,b),d=H(a[2],g)[1+g];if(!d)return 0;var
+e=d[3],j=d[2];if(0===a7(b,d[1]))return[0,j];if(!e)return 0;var
+f=e[3],k=e[2];if(0===a7(b,e[1]))return[0,k];if(!f)return 0;var
+l=f[2],m=f[3];if(0===a7(b,f[1]))return[0,l];var
 c=m;for(;;){if(!c)return 0;var
-h=c[2],i=c[3];if(0===a2(b,c[1]))return[0,h];var
+h=c[2],i=c[3];if(0===a7(b,c[1]))return[0,h];var
 c=i}}function
-gC(a,b,c){var
-e=dF(a,b),f=F(a[2],e)[1+e],d=f;for(;;){if(d){var
-h=d[3];if(0!==a2(d[1],b)){var
+g8(a,b,c){var
+e=d3(a,b),f=H(a[2],e)[1+e],d=f;for(;;){if(d){var
+h=d[3];if(0!==a7(d[1],b)){var
 d=h;continue}d[1]=b;d[2]=c;var
 g=0}else
 var
-g=1;if(g){F(a[2],e)[1+e]=[0,b,c,f];a[1]=a[1]+1|0;if(a[2].length-1<<1<a[1])return lr(dF,a)}return}}function
+g=1;if(g){H(a[2],e)[1+e]=[0,b,c,f];a[1]=a[1]+1|0;if(a[2].length-1<<1<a[1])return mb(d3,a)}return}}function
 A(a,b){var
-e=dF(a,b),c=F(a[2],e)[1+e];for(;;){if(!c)return 0;var
-f=c[3],d=0===a2(c[1],b)?1:0;if(d)return d;var
+e=d3(a,b),c=H(a[2],e)[1+e];for(;;){if(!c)return 0;var
+f=c[3],d=0===a7(c[1],b)?1:0;if(d)return d;var
 c=f}}function
-ix(a,b,c){if(q(c,n))return b;var
-d=x(c)-1|0;for(;;){if(0>d)return N(c,0,1);if(!a(c,d))break;var
+jd(a,b,c){if(q(c,o))return b;var
+d=w(c)-1|0;for(;;){if(0>d)return K(c,0,1);if(!a(c,d))break;var
 d=d-1|0}var
-f=d+1|0,e=d;for(;;){if(0>e)return N(c,0,f);if(a(c,e))return N(c,e+1|0,(f-e|0)-1|0);var
+f=d+1|0,e=d;for(;;){if(0>e)return K(c,0,f);if(a(c,e))return K(c,e+1|0,(f-e|0)-1|0);var
 e=e-1|0}}function
-ls(a,b){return 47===e(a,b)?1:0}try{gp("TMPDIR")}catch(f){var
-lt=ad(f);if(lt!==bf)throw o(lt,0)}var
-u8=[0,,,,u7,ls,,,,,,,,function(a){return ix(ls,u6,a)}];function
-gD(a,b){var
+je(a,b,c){if(q(c,o))return b;var
+d=w(c)-1|0;for(;;){if(0>d)return K(c,0,1);if(!a(c,d))break;var
+d=d-1|0}var
+e=d;for(;;){if(0>e)return b;if(a(c,e))break;var
+e=e-1|0}var
+f=e;for(;;){if(0>f)return K(c,0,1);if(!a(c,f))return K(c,0,f+1|0);var
+f=f-1|0}}function
+jf(a,b){return 47===e(a,b)?1:0}try{gT("TMPDIR")}catch(f){var
+md=S(f);if(md!==bj)throw n(md,0)}function
+wy(a){return jd(jf,mc,a)}var
+wz=[0,,,,wx,jf,,,,,,,,wy,function(a){return je(jf,mc,a)}];function
+e4(a,b){var
 c=e(a,b),d=47===c?1:0;if(d)var
 f=d;else
 var
-g=92===c?1:0,f=g||(58===c?1:0);return f}try{gp("TEMP")}catch(f){var
-lu=ad(f);if(lu!==bf)throw o(lu,0)}function
-u$(a){var
-d=2<=x(a)?1:0;if(d){var
-b=e(a,0);a:{b:{if(91<=b){if(25<b+j5>>>0)break b}else if(65>b)break b;var
+g=92===c?1:0,f=g||(58===c?1:0);return f}try{gT("TEMP")}catch(f){var
+mf=S(f);if(mf!==bj)throw n(mf,0)}function
+mg(a){var
+d=2<=w(a)?1:0;if(d){var
+b=e(a,0);a:{b:{if(91<=b){if(25<b+kO>>>0)break b}else if(65>b)break b;var
 c=1;break a}var
 c=0}var
 f=c?58===e(a,1)?1:0:c}else
 var
-f=d;if(!f)return[0,va,a];var
-g=N(a,2,x(a)-2|0);return[0,N(a,0,2),g]}var
-vb=[0,,,,u_,gD,,,,,,,,function(a){return ix(gD,u9,u$(a)[2])}],ve=[0,,,,vd,gD,,,,,,,,function(a){return ix(gD,vc,a)}],iy=k(kR,qD)?k(kR,"Win32")?u8:vb:ve,iz=iy[5],ew=iy[13],lv=[X,vg,bV(0)],iA=[0,lv,[0]],vf=iy[4],u5=ep(iA)===X?iA:iA[1];kI(i5,u5);(function(a){throw a});var
-bN=S,gE=true;bN.String;bN.RegExp;bN.Object;bN.Date;bN.Math;bN.Error;bN.JSON;var
-vh=false,vi=bN.Array;iv(function(a){return a[1]===lv?[0,bL(a[2].toString())]:0});iv(function(a){return a
+f=d;if(!f)return[0,wB,a];var
+g=K(a,2,w(a)-2|0);return[0,K(a,0,2),g]}function
+wC(a){var
+b=mg(a),c=b[1];return i(c,je(e4,me,b[2]))}var
+wD=[0,,,,wA,e4,,,,,,,,function(a){return jd(e4,me,mg(a)[2])},wC];function
+wF(a){return jd(e4,mh,a)}var
+wG=[0,,,,wE,e4,,,,,,,,wF,function(a){return je(e4,mh,a)}],g9=k(lE,r0)?k(lE,"Win32")?wz:wD:wG,jg=g9[5],e5=g9[13],wH=g9[4],wI=g9[14];function
+mi(a,b){var
+c=w(a);if(0!==c&&!jg(a,c-1|0))return i(a,i(wH,b));return i(a,b)}function
+mj(a,b,c,d){var
+f=c,e=d;for(;;){if(0!==e){a:{if(0<=f&&0<=e&&(aS(b)-e|0)>=f){var
+g=s9(a,b,f,e);break a}var
+g=ar(tt)}if(0!==g){var
+f=f+g|0,e=e-g|0;continue}}return f-c|0}}function
+mk(a,b,c){var
+e=aS(a);if((b+c|0)<=e)return a;var
+d=[0,e];for(;;){if(d[1]>=(b+c|0)){var
+f=d[1],h=f<=cH?f:b<cH?cH:E(wJ),g=ak(h);i2(a,0,g,0,b);return g}d[1]=(2*d[1]|0)+1|0}}var
+ml=[Z,wK,b4(0)],jh=[0,ml,[0]],ww=eT(jh)===Z?jh:jh[1];lt(jP,ww);(function(a){throw a});var
+bU=T,g_=true;bU.String;bU.RegExp;bU.Object;bU.Date;bU.Math;bU.Error;bU.JSON;var
+wL=false,wM=bU.Array;jb(function(a){return a[1]===ml?[0,bS(a[2].toString())]:0});jb(function(a){return a
 instanceof
-vi?0:[0,bL(a.toString())]});var
-ex=[X,vj,bV(0)];function
-l(a,b){throw o([0,ex,a,b],1)}var
-aK=[0,0],gF=[X,vk,bV(0)],ey=[X,vl,bV(0)];function
-br(a,b){try{var
+wM?0:[0,bS(a.toString())]});var
+e6=[Z,wN,b4(0)];function
+l(a,b){throw n([0,e6,a,b],1)}var
+aK=[0,0],g$=[Z,wO,b4(0)],e7=[Z,wP,b4(0)];function
+bw(a,b){try{var
 d=b(g);return d}catch(f){var
-c=ad(f);if(c[1]===ex){aK[1]=[0,[0,c[2],c[3]],aK[1]];return a}if(c[1]===gF){aK[1]=H(c[2],aK[1]);return a}if(c===ey)return a;throw o(c,0)}}function
-ez(a){var
+c=S(f);if(c[1]===e6){aK[1]=[0,[0,c[2],c[3]],aK[1]];return a}if(c[1]===g$){aK[1]=I(c[2],aK[1]);return a}if(c===e7)return a;throw n(c,0)}}function
+e8(a){var
 b=0!==aK[1]?1:0;if(!b)return b;var
-c=es(a2,aK[1]);aK[1]=0;throw o([0,gF,c],1)}var
-eA=[0,0],eB=[0,0];function
-fy(a,b){var
-c=w([0,a,b],eB[1]);if(c)throw o(ey,1);return c}function
-dG(a){var
-b=97<=a?1:0,c=b?a<=fZ?1:0:b;if(c)var
+c=eZ(a7,aK[1]);aK[1]=0;throw n([0,g$,c],1)}var
+e9=[0,0],e_=[0,0];function
+f3(a,b){var
+c=x([0,a,b],e_[1]);if(c)throw n(e7,1);return c}function
+d4(a){var
+b=97<=a?1:0,c=b?a<=gt?1:0:b;if(c)var
 d=c;else
 var
 e=65<=a?1:0,f=e?a<=90?1:0:e,d=f||(95===a?1:0);return d}function
-bg(a){var
+bl(a){var
 b=48<=a?1:0,c=b?a<=57?1:0:b;return c}function
-aB(a){var
+aC(a){var
 b=65<=a?1:0,c=b?a<=90?1:0:b;return c}function
-fz(a){var
-b=0<x(a)?1:0;if(b){var
-c=aB(e(a,0));if(c)return k9(function(a){var
-b=97<=a?1:0,c=b?a<=fZ?1:0:b;if(c)var
+f4(a){var
+b=0<w(a)?1:0;if(b){var
+c=aC(e(a,0));if(c)return lT(function(a){var
+b=97<=a?1:0,c=b?a<=gt?1:0:b;if(c)var
 d=c;else{var
-e=aB(a);if(!e)return bg(a);var
+e=aC(a);if(!e)return bl(a);var
 d=e}return d},a);var
 d=c}else
 var
 d=b;return d}function
-fA(a,b,c){var
-d=h(b,r(vm,p(db,cv(95,c))));return m(j(vn),a,d)}var
-dH=[0,0];function
-gG(u,f){var
-R=x(f),ae=3<=R?1:0,aD=ae?q(N(f,0,3),"\xef\xbb\xbf"):ae;if(aD)l([0,u,1,1],vs);var
+f5(a,b,c){var
+d=h(b,r(wQ,p(dq,cJ(95,c))));return m(j(wR),a,d)}var
+d5=[0,0];function
+ha(u,f){var
+R=w(f),ae=3<=R?1:0,aD=ae?q(K(f,0,3),"\xef\xbb\xbf"):ae;if(aD)l([0,u,1,1],wW);var
 af=[0,1],ag=[0,0],d=[0,0];function
-S(a){return l([0,u,af[1],(d[1]-ag[1]|0)+1|0],vt)}for(;;){if(d[1]>=R)break;var
-t=e(f,d[1]);if(10===t){af[1]++;ag[1]=d[1]+1|0;d[1]++}else if(a0<=t){if(ge===(t&fd))var
-D=t&31,J=a0,C=2;else if(fd===(t&fV))var
-D=t&15,J=qB,C=3;else if(fV===(t&X))var
-D=t&7,J=e2,C=4;else
+S(a){return l([0,u,af[1],(d[1]-ag[1]|0)+1|0],wX)}for(;;){if(d[1]>=R)break;var
+t=e(f,d[1]);if(10===t){af[1]++;ag[1]=d[1]+1|0;d[1]++}else if(a5<=t){if(gJ===(t&fL))var
+D=t&31,J=a5,C=2;else if(fL===(t&gn))var
+D=t&15,J=rY,C=3;else if(gn===(t&Z))var
+D=t&7,J=et,C=4;else
 var
 U=S(g),D=U[3],J=U[2],C=U[1];var
 ah=C-1|0,aE=1;if(ah<1)var
 E=D;else{var
 B=aE,al=D;for(;;){var
-am=(d[1]+B|0)<R?1:0,aF=am?a0===(e(f,d[1]+B|0)&ge)?1:0:am;if(1-aF)S(g);var
+am=(d[1]+B|0)<R?1:0,aF=am?a5===(e(f,d[1]+B|0)&gJ)?1:0:am;if(1-aF)S(g);var
 an=al<<6|e(f,d[1]+B|0)&63,aG=B+1|0;if(ah===B){var
 E=an;break}var
 B=aG,al=an}}var
 ai=E<J?1:0;if(ai)var
 T=ai;else{var
-aj=hd<E?1:0;if(aj)var
+aj=hL<E?1:0;if(aj)var
 T=aj;else
 var
-ak=mA<=E?1:0,T=ak?E<=n5?1:0:ak}if(T)S(g);d[1]=d[1]+C|0}else
+ak=nF<=E?1:0,T=ak?E<=pd?1:0:ak}if(T)S(g);d[1]=d[1]+C|0}else
 d[1]++}var
-c=x(f),F=[0,0],p=[0,1],G=[0,0],K=[0,0];function
+c=w(f),F=[0,0],p=[0,1],G=[0,0],L=[0,0];function
 m(a){return[0,u,p[1],(a-G[1]|0)+1|0]}function
 v(a,b){var
-c=F[1];F[1]=[0,[0,a,m(b)],c];K[1]=1;return}var
-b=[0,0];for(;;){if(b[1]>=c){v(0,c);return et(s(F[1]))}var
-a=e(f,b[1]);a:if(10===a){p[1]++;G[1]=b[1]+1|0;K[1]=0;b[1]++}else{if(32!==a&&9!==a&&13!==a){if(47===a&&(b[1]+1|0)<c&&47===e(f,b[1]+1|0)){if(K[1])l(m(b[1]),vu);var
+c=F[1];F[1]=[0,[0,a,m(b)],c];L[1]=1;return}var
+b=[0,0];for(;;){if(b[1]>=c){v(0,c);return e1(s(F[1]))}var
+a=e(f,b[1]);a:if(10===a){p[1]++;G[1]=b[1]+1|0;L[1]=0;b[1]++}else{if(32!==a&&9!==a&&13!==a){if(47===a&&(b[1]+1|0)<c&&47===e(f,b[1]+1|0)){if(L[1])l(m(b[1]),wY);var
 V=b[1];for(;;){if(b[1]>=c)break;if(10===e(f,b[1]))break;b[1]++}var
-aH=N(f,V+2|0,(b[1]-V|0)-2|0),W=[0,u,p[1],(V-G[1]|0)+1|0],z=cJ(aH),O=x(z),ab=0<O?1:0,ac=ab?64===e(z,0)?1:0:ab,P=ac?1:ac,r=P;for(;;){if(r>=O)break;if(!dG(e(z,r)))break;var
-r=r+1|0}b:if(w(ii(N(z,P,r-P|0)),vo)){var
-I=N(z,r,O-r|0),ad=q(N(z,0,r),"@todo");if(ad&&q(cJ(I),n)){l(W,vp);break b}if(ad&&32===e(I,0)){var
-aB=dH[1];dH[1]=[0,[0,W,cJ(I)],aB];break b}var
-A=cJ(I);c:{d:if(k(A,n)){if(58!==e(A,0)&&45!==e(A,0))break d;var
-Q=cJ(N(A,1,x(A)-1|0));break c}var
+aH=K(f,V+2|0,(b[1]-V|0)-2|0),W=[0,u,p[1],(V-G[1]|0)+1|0],z=cZ(aH),O=w(z),ab=0<O?1:0,ac=ab?64===e(z,0)?1:0:ab,P=ac?1:ac,r=P;for(;;){if(r>=O)break;if(!d4(e(z,r)))break;var
+r=r+1|0}b:if(x(e0(K(z,P,r-P|0)),wS)){var
+I=K(z,r,O-r|0),ad=q(K(z,0,r),"@todo");if(ad&&q(cZ(I),o)){l(W,wT);break b}if(ad&&32===e(I,0)){var
+aB=d5[1];d5[1]=[0,[0,W,cZ(I)],aB];break b}var
+A=cZ(I);c:{d:if(k(A,o)){if(58!==e(A,0)&&45!==e(A,0))break d;var
+Q=cZ(K(A,1,w(A)-1|0));break c}var
 Q=A}var
-aC=q(Q,n)?vq:Q;l(W,h(j(vr),aC))}break a}if(34===a&&(b[1]+2|0)<c&&34===e(f,b[1]+1|0)&&34===e(f,b[1]+2|0)){var
+aC=q(Q,o)?wU:Q;l(W,h(j(wV),aC))}break a}if(34===a&&(b[1]+2|0)<c&&34===e(f,b[1]+1|0)&&34===e(f,b[1]+2|0)){var
 ao=m(b[1]);b[1]=b[1]+3|0;var
-aI=c<=b[1]?1:0,aJ=aI||(10!==e(f,b[1])?1:0);if(aJ)l(m(b[1]),vv);b:{c:{var
-Y=0,y=b[1]+1|0;for(;;){if(c<=y)break c;var
-ap=la(f,y,10),H=ap?ap[1]:c,i=y;for(;;){if(i>=H)break;if(32!==e(f,i))break;var
+aI=c<=b[1]?1:0,aJ=aI||(10!==e(f,b[1])?1:0);if(aJ)l(m(b[1]),wZ);b:{c:{var
+X=0,y=b[1]+1|0;for(;;){if(c<=y)break c;var
+ap=lW(f,y,10),H=ap?ap[1]:c,i=y;for(;;){if(i>=H)break;if(32!==e(f,i))break;var
 i=i+1|0}if((i+2|0)<c&&(i+2|0)<(H+1|0)&&34===e(f,i)&&34===e(f,i+1|0)&&34===e(f,i+2|0)&&(i+2|0)<H)break;var
-Y=[0,[0,y,H],Y],y=H+1|0}var
-L=[0,s(Y),y,i-y|0];break b}var
-L=l(ao,vw)}var
-aq=L[3],ar=L[2],Z=[0,0],as=bE(64),at=function(c,b){return function(a){if(0<b[2]){var
-d=c[1];c[1]=[0,[0,aQ(b)],d]}return ld(b)}}(Z,as),aK=L[1];gu(function(r,E,c,d){return function(a,b){var
-k=b[2],m=b[1];p[1]++;G[1]=m;if(0<a)a6(c,10);var
+X=[0,[0,y,H],X],y=H+1|0}var
+M=[0,s(X),y,i-y|0];break b}var
+M=l(ao,w0)}var
+aq=M[3],ar=M[2],Y=[0,0],as=bJ(64),at=function(c,b){return function(a){if(0<b[2]){var
+d=c[1];c[1]=[0,[0,aV(b)],d]}return l0(b)}}(Y,as),aK=M[1];gY(function(r,E,c,d){return function(a,b){var
+k=b[2],m=b[1];p[1]++;G[1]=m;if(0<a)a_(c,10);var
 v=k-1|0,t=1;if(v<m)var
 w=t;else{var
 o=m,C=t;for(;;){var
@@ -2457,468 +2537,484 @@ o=S,C=D}}if(1-w){var
 x=(m+r|0)-1|0;if(x>=m){var
 n=m;for(;;){var
 O=k<=n?1:0,P=O||(32!==e(f,n)?1:0);if(P){var
-Q=h(j(vz),r);l([0,u,p[1],(n-m|0)+1|0],Q)}var
+Q=h(j(w3),r);l([0,u,p[1],(n-m|0)+1|0],Q)}var
 R=n+1|0;if(x===n)break;var
 n=R}}var
 y=32===e(f,k-1|0)?1:0;if(y)var
 z=y;else
 var
-M=9===e(f,k-1|0)?1:0,z=M||(13===e(f,k-1|0)?1:0);if(z)l([0,u,p[1],k-m|0],vx);var
-i=[0,m+r|0];for(;;){if(i[1]>=k)break;if(36===e(f,i[1])&&(i[1]+1|0)<k&&pT===e(f,i[1]+1|0)){d(g);var
+N=9===e(f,k-1|0)?1:0,z=N||(13===e(f,k-1|0)?1:0);if(z)l([0,u,p[1],k-m|0],w1);var
+i=[0,m+r|0];for(;;){if(i[1]>=k)break;if(36===e(f,i[1])&&(i[1]+1|0)<k&&rc===e(f,i[1]+1|0)){d(g);var
 F=i[1];i[1]=i[1]+2|0;var
-A=function(b){return function(a){return l([0,u,p[1],(b-m|0)+1|0],vy)}}(F),B=function(c){return function(a){var
-b=i[1];for(;;){a:if(i[1]<k){if(!dG(e(f,i[1]))&&!bg(e(f,i[1])))break a;i[1]++;continue}if(i[1]===b)c(g);return N(f,b,i[1]-b|0)}}}(A),H=[0,u,p[1],(i[1]-m|0)+1|0],q=0,I=B(g);for(;;){if(i[1]>=k)break;if(46!==e(f,i[1]))break;i[1]++;var
+A=function(b){return function(a){return l([0,u,p[1],(b-m|0)+1|0],w2)}}(F),B=function(c){return function(a){var
+b=i[1];for(;;){a:if(i[1]<k){if(!d4(e(f,i[1]))&&!bl(e(f,i[1])))break a;i[1]++;continue}if(i[1]===b)c(g);return K(f,b,i[1]-b|0)}}}(A),H=[0,u,p[1],(i[1]-m|0)+1|0],q=0,I=B(g);for(;;){if(i[1]>=k)break;if(46!==e(f,i[1]))break;i[1]++;var
 q=[0,B(g),q]}var
-J=k<=i[1]?1:0,K=J||(e$!==e(f,i[1])?1:0);if(K)A(g);var
-L=E[1];E[1]=[0,[1,[0,I,s(q),H,0,0]],L];i[1]++;continue}a6(c,e(f,i[1]));i[1]++}}return}}(aq,Z,as,at),aK);at(g);p[1]++;G[1]=ar;b[1]=(ar+aq|0)+3|0;var
-aL=F[1];F[1]=[0,[0,[1,s(Z[1])],ao],aL];K[1]=1;break a}if(34!==a){if(45===a&&(b[1]+1|0)<c&&62===e(f,b[1]+1|0)){v(vC,b[1]);b[1]=b[1]+2|0;break a}if(ih(vD,a)){var
-aU=b[1];v([4,da(1,a)],aU);b[1]++;break a}b:if(!bg(a)){if(45===a&&(b[1]+1|0)<c&&bg(e(f,b[1]+1|0)))break b;if(!dG(a)){var
-aX=h(j(vG),a);l(m(b[1]),aX);break a}var
-aa=b[1];for(;;){if(b[1]>=c)break;if(!dG(e(f,b[1]))&&!bg(e(f,b[1])))break;b[1]++}v([0,N(f,aa,b[1]-aa|0)],aa);break a}var
-o=b[1];if(45===a)b[1]++;for(;;){if(b[1]>=c)break;if(!bg(e(f,b[1])))break;b[1]++}b:{if((b[1]+1|0)<c&&46===e(f,b[1])&&bg(e(f,b[1]+1|0))){b[1]++;for(;;){if(b[1]>=c)break;if(!bg(e(f,b[1])))break;b[1]++}var
-$=kt(N(f,o,b[1]-o|0));if(1-fv($))l(m(o),vE);var
-aV=N(f,o,b[1]-o|0),aW=$==0.?0.:$;v([3,aW,aV],o);break b}var
-aA=ik(N(f,o,b[1]-o|0));if(aA)v([2,aA[1]],o);else
-l(m(o),vF)}break a}var
-au=b[1],av=function(b){return function(a){return l(m(b),vA)}}(au);b[1]++;var
-M=[0,0],aw=bE(16),ax=function(c,b){return function(a){if(0<b[2]){var
-d=c[1];c[1]=[0,[0,aQ(b)],d]}return ld(b)}}(M,aw);for(;;){if(b[1]>=c)break;if(34===e(f,b[1]))break;if(10===e(f,b[1]))av(g);if(36===e(f,b[1])&&(b[1]+1|0)<c&&pT===e(f,b[1]+1|0)){var
+J=k<=i[1]?1:0,L=J||(fH!==e(f,i[1])?1:0);if(L)A(g);var
+M=E[1];E[1]=[0,[1,[0,I,s(q),H,0,0]],M];i[1]++;continue}a_(c,e(f,i[1]));i[1]++}}return}}(aq,Y,as,at),aK);at(g);p[1]++;G[1]=ar;b[1]=(ar+aq|0)+3|0;var
+aL=F[1];F[1]=[0,[0,[1,s(Y[1])],ao],aL];L[1]=1;break a}if(34!==a){if(45===a&&(b[1]+1|0)<c&&62===e(f,b[1]+1|0)){v(w6,b[1]);b[1]=b[1]+2|0;break a}if(fY(w7,a)){var
+aT=b[1];v([4,dp(1,a)],aT);b[1]++;break a}b:if(!bl(a)){if(45===a&&(b[1]+1|0)<c&&bl(e(f,b[1]+1|0)))break b;if(!d4(a)){var
+aX=h(j(w_),a);l(m(b[1]),aX);break a}var
+aa=b[1];for(;;){if(b[1]>=c)break;if(!d4(e(f,b[1]))&&!bl(e(f,b[1])))break;b[1]++}v([0,K(f,aa,b[1]-aa|0)],aa);break a}var
+n=b[1];if(45===a)b[1]++;for(;;){if(b[1]>=c)break;if(!bl(e(f,b[1])))break;b[1]++}b:{if((b[1]+1|0)<c&&46===e(f,b[1])&&bl(e(f,b[1]+1|0))){b[1]++;for(;;){if(b[1]>=c)break;if(!bl(e(f,b[1])))break;b[1]++}var
+$=lc(K(f,n,b[1]-n|0));if(1-fZ($))l(m(n),w8);var
+aU=K(f,n,b[1]-n|0),aW=$==0.?0.:$;v([3,aW,aU],n);break b}var
+aA=i3(K(f,n,b[1]-n|0));if(aA)v([2,aA[1]],n);else
+l(m(n),w9)}break a}var
+au=b[1],av=function(b){return function(a){return l(m(b),w4)}}(au);b[1]++;var
+N=[0,0],aw=bJ(16),ax=function(c,b){return function(a){if(0<b[2]){var
+d=c[1];c[1]=[0,[0,aV(b)],d]}return l0(b)}}(N,aw);for(;;){if(b[1]>=c)break;if(34===e(f,b[1]))break;if(10===e(f,b[1]))av(g);if(36===e(f,b[1])&&(b[1]+1|0)<c&&rc===e(f,b[1]+1|0)){var
 aM=b[1];ax(g);b[1]=b[1]+2|0;var
-aN=b[1],ay=function(b){return function(a){return l(m(b),vB)}}(aM),az=function(h){return function(a){var
-d=b[1];for(;;){a:if(b[1]<c){if(!dG(e(f,b[1]))&&!bg(e(f,b[1])))break a;b[1]++;continue}if(b[1]===d)h(g);return N(f,d,b[1]-d|0)}}}(ay),_=0,aO=az(g);for(;;){if(b[1]>=c)break;if(46!==e(f,b[1]))break;b[1]++;var
+aN=b[1],ay=function(b){return function(a){return l(m(b),w5)}}(aM),az=function(h){return function(a){var
+d=b[1];for(;;){a:if(b[1]<c){if(!d4(e(f,b[1]))&&!bl(e(f,b[1])))break a;b[1]++;continue}if(b[1]===d)h(g);return K(f,d,b[1]-d|0)}}}(ay),_=0,aO=az(g);for(;;){if(b[1]>=c)break;if(46!==e(f,b[1]))break;b[1]++;var
 _=[0,az(g),_]}var
-aP=c<=b[1]?1:0,aR=aP||(e$!==e(f,b[1])?1:0);if(aR)ay(g);var
-aS=M[1],aT=m(aN);M[1]=[0,[1,[0,aO,s(_),aT,0,0]],aS];b[1]++;continue}a6(aw,e(f,b[1]));b[1]++}if(c<=b[1])av(g);ax(g);b[1]++;v([1,s(M[1])],au);break a}b[1]++}}}function
-lw(a){return 0===a[4]?vJ:vK}function
-cM(a){var
-b=a[4];return V(function(a){return q(a[1],ah)},b)}function
-iC(O){var
+aP=c<=b[1]?1:0,aQ=aP||(fH!==e(f,b[1])?1:0);if(aQ)ay(g);var
+aR=N[1],aS=m(aN);N[1]=[0,[1,[0,aO,s(_),aS,0,0]],aR];b[1]++;continue}a_(aw,e(f,b[1]));b[1]++}if(c<=b[1])av(g);ax(g);b[1]++;v([1,s(N[1])],au);break a}b[1]++}}}function
+mm(a){return 0===a[4]?xb:xc}function
+c2(a){var
+b=a[4];return U(function(a){return q(a[1],ai)},b)}function
+jj(O){var
 P=[0,0];function
 b(a){var
-b=P[1];return F(O,b)[1+b][1]}function
+b=P[1];return H(O,b)[1+b][1]}function
 B(a){var
 b=(P[1]+1|0)<O.length-1?1:0;if(b)var
-c=P[1]+1|0,d=F(O,c)[1+c][1];else
+c=P[1]+1|0,d=H(O,c)[1+c][1];else
 var
 d=b;return d}function
 c(a){var
-b=P[1];return F(O,b)[1+b][2]}function
+b=P[1];return H(O,b)[1+b][2]}function
 d(a){if(0!==b(g))P[1]++;return}function
 S(a){if(typeof
-a==="number")return vL;switch(a[0]){case
+a==="number")return xd;switch(a[0]){case
 0:var
-b=a[1];return h(j(vM),b);case
-1:return vN;case
+b=a[1];return h(j(xe),b);case
+1:return xf;case
 2:var
-c=a[1];return h(j(vO),c);case
+c=a[1];return h(j(xg),c);case
 3:var
-d=a[2];return h(j(vP),d);default:var
-e=a[1];return h(j(vQ),e)}}function
-u(a){if(t(b(g),[4,a]))return d(g);var
-e=S(b(g)),f=m(j(vR),a,e);return l(c(g),f)}function
-G(a){if(t(b(g),[0,a]))return d(g);var
-e=S(b(g)),f=m(j(vS),a,e);return l(c(g),f)}function
-x(a){var
+d=a[2];return h(j(xh),d);default:var
+e=a[1];return h(j(xi),e)}}function
+v(a){if(t(b(g),[4,a]))return d(g);var
+e=S(b(g)),f=m(j(xj),a,e);return l(c(g),f)}function
+F(a){if(t(b(g),[0,a]))return d(g);var
+e=S(b(g)),f=m(j(xk),a,e);return l(c(g),f)}function
+w(a){var
 e=b(g);if(typeof
 e!=="number"&&0===e[0]){var
-f=e[1];if(w(f,gH)){var
-m=h(j(vU),f);return l(c(g),m)}d(g);return f}var
-i=S(e),k=h(j(vT),i);return l(c(g),k)}function
+f=e[1];if(x(f,hb)){var
+m=h(j(xm),f);return l(c(g),m)}d(g);return f}var
+i=S(e),k=h(j(xl),i);return l(c(g),k)}function
 z(a){var
 i=c(g),e=b(g),f=B(g);a:if(typeof
 e!=="number"&&0===e[0]){var
-n=e[1];b:{if(!k(n,cV)){if(typeof
-f!=="number"&&0===f[0]){if(k(f[1],bT))break a;break b}break a}if(k(n,bT))break a}var
-o=t(b(g),vY);if(o)d(g);d(g);u(vZ);var
-q=T(g);if(M(b(g),v0))l(c(g),v1);d(g);return[0,v2,0,i,[0,[0,o,q,z(g)]]]}var
-p=x(g),j=t(b(g),vV);if(j){d(g);var
-h=[0,z(g),0];for(;;){if(!t(b(g),vW)){u(vX);var
+n=e[1];b:{if(!k(n,c$)){if(typeof
+f!=="number"&&0===f[0]){if(k(f[1],b2))break a;break b}break a}if(k(n,b2))break a}var
+o=t(b(g),xq);if(o)d(g);d(g);v(xr);var
+q=T(g);if(M(b(g),xs))l(c(g),xt);d(g);return[0,xu,0,i,[0,[0,o,q,z(g)]]]}var
+p=w(g),j=t(b(g),xn);if(j){d(g);var
+h=[0,z(g),0];for(;;){if(!t(b(g),xo)){v(xp);var
 m=s(h);break}d(g);var
 h=[0,z(g),h]}}else
 var
 m=j;return[0,p,m,i,0]}function
 T(a){var
-e=0;for(;;){if(!M(b(g),v3)){u(v8);return s(e)}var
-h=c(g),f=x(g);if(M(b(g),v4)){var
-i=m(j(v5),f,f);l(c(g),i)}d(g);var
-k=[0,[0,f,h,z(g)],e];if(M(b(g),v6))u(v7);var
+e=0;for(;;){if(!M(b(g),xv)){v(xA);return s(e)}var
+h=c(g),f=w(g);if(M(b(g),xw)){var
+i=m(j(xx),f,f);l(c(g),i)}d(g);var
+k=[0,[0,f,h,z(g)],e];if(M(b(g),xy))v(xz);var
 e=k}}function
 A(a){var
 f=c(g),m=b(g);a:if(typeof
 m!=="number"){switch(m[0]){case
 0:var
-e=m[1],y=bo(e,bT);b:{c:{d:{if(0<=y){if(0<y){if(k(e,o2)){if(!k(e,fT)){d(g);var
-o=[15,A(g)];break d}if(!k(e,d5))break c;if(!k(e,bU))break c;if(k(e,gc))break b;return l(f,v$)}d(g);var
-J=A(g);u(wb);var
-p=0;for(;;){if(!M(b(g),wc)){u(wd);var
+e=m[1],y=aT(e,b2);b:{c:{d:{if(0<=y){if(0<y){if(k(e,qi)){if(!k(e,gl)){d(g);var
+o=[15,A(g)];break d}if(!k(e,eu))break c;if(!k(e,b3))break c;if(k(e,gI))break b;return l(f,xD)}d(g);var
+J=A(g);v(xF);var
+p=0;for(;;){if(!M(b(g),xG)){v(xH);var
 o=[16,J,s(p)];break d}var
-n=[0,aD(g),0];for(;;){if(!M(b(g),w8))break;var
-z=am(n),C=z[2],L=z[3][2];if(c(g)[2]===L)u(w9);if(C){var
-D=C[1],N=D[1],O=h(j(w_),N);l(D[2],O)}var
-E=aD(g),F=E[2];if(F){var
-G=F[1],P=G[1],Q=h(j(w$),P);l(G[2],Q)}var
-n=[0,E,n]}u(xa);if(t(b(g),xi)){d(g);var
-v=0;for(;;){if(!M(b(g),xj))break;if(0===b(g))break;var
-v=[0,W(g),v]}var
-R=c(g);u(xk);var
-H=[1,s(v),R]}else
+n=[0,aB(g),0];for(;;){if(!M(b(g),yA))break;var
+z=ap(n),C=z[2],L=z[3][2];if(c(g)[2]===L)v(yB);if(C){var
+D=C[1],N=D[1],O=h(j(yC),N);l(D[2],O)}var
+E=aB(g),F=E[2];if(F){var
+G=F[1],P=G[1],Q=h(j(yD),P);l(G[2],Q)}var
+n=[0,E,n]}v(yE);if(t(b(g),yM)){d(g);var
+u=0;for(;;){if(!M(b(g),yN))break;if(0===b(g))break;var
+u=[0,W(g),u]}var
+R=c(g);v(yO);var
+H=[1,s(u),R]}else
 var
 H=[0,A(g)];var
-p=cf(gt(function(b){return function(a){return[0,a[1],a[2],a[3],b]}}(H),n),p)}}else if(t(B(g),we))return az(0)}else{if(!k(e,iV))return l(f,wh);if(k(e,cV)){if(!k(e,pz)){d(g);var
-o=[13,A(g)];break d}if(!k(e,eO))break c;if(k(e,dr))break b;break c}if(t(B(g),wg)){d(g);return az(1)}}return l(f,wf)}return[0,o,f,0]}return l(f,wa)}if(w(e,gH))return l(f,h(j(v_),e));break;case
-4:if(k(m[1],dQ))break a;break}var
-i=a0(g);for(;;){if(!t(b(g),wp))return i;d(g);var
+p=co(gX(function(b){return function(a){return[0,a[1],a[2],a[3],b]}}(H),n),p)}}else if(t(B(g),xI))return az(0)}else{if(!k(e,jF))return l(f,xL);if(k(e,c$)){if(!k(e,qS)){d(g);var
+o=[13,A(g)];break d}if(!k(e,fk))break c;if(k(e,dI))break b;break c}if(t(B(g),xK)){d(g);return az(1)}}return l(f,xJ)}return[0,o,f,0]}return l(f,xE)}if(x(e,hb))return l(f,h(j(xC),e));break;case
+4:if(k(m[1],ef))break a;break}var
+i=a1(g);for(;;){if(!t(b(g),xT))return i;d(g);var
 q=b(g);b:{if(typeof
 q!=="number"&&0===q[0]){d(g);var
 r=q[1];break b}var
-r=x(g)}if(t(b(g),wq)){d(g);var
-K=i[2],i=[0,[11,i,r,U(g)],K,0]}else
+r=w(g)}if(t(b(g),xU)){d(g);var
+K=i[2],i=[0,[11,i,r,V(g)],K,0]}else
 var
 i=[0,[9,i,r],i[2],0]}}var
-I=S(m);return l(f,h(j(v9),I))}function
+I=S(m);return l(f,h(j(xB),I))}function
 az(a){var
-f=c(g);G(wi);u(wj);var
-h=T(g);if(M(b(g),wk))l(c(g),wl);d(g);var
-i=z(g);u(wm);var
-e=0;for(;;){if(M(b(g),wn)&&0!==b(g)){var
+f=c(g);F(xM);v(xN);var
+h=T(g);if(M(b(g),xO))l(c(g),xP);d(g);var
+i=z(g);v(xQ);var
+e=0;for(;;){if(M(b(g),xR)&&0!==b(g)){var
 e=[0,W(g),e];continue}var
-j=c(g);u(wo);return[0,[18,[0,a,h,i,s(e),j,0]],f,0]}}function
-a0(a){var
+j=c(g);v(xS);return[0,[18,[0,a,h,i,s(e),j,0]],f,0]}}function
+a1(a){var
 G=c(g);function
 i(a){return[0,a,G,0]}var
 p=b(g);if(typeof
 p!=="number")switch(p[0]){case
 0:var
-h=p[1];if(aB(e(h,0))&&t(B(g),ws)){var
-H=z(g);u(wt);var
-R=c(g),J=b(g);a:{if(typeof
-J!=="number"&&0===J[0]){d(g);var
-D=J[1];break a}var
-D=x(g)}if(!q(h,hH))return t(b(g),wy)?(d(g),i([22,H,D,[0,U(g)]])):i([22,H,D,0]);u(wu);var
-S=k(D,qr),T=S||M(b(g),wx);if(T)l(R,m(j(wv),h,D));u(ww);return i([21,H])}if(aB(e(h,0))&&t(B(g),wz)){d(g);d(g);return i([8,h,aA(wA)])}if(aB(e(h,0))&&t(B(g),wB)){d(g);if(!t(b(g),wC))throw o([0,y,wK],1);d(g);var
-r=x(g);if(!q(h,bj)&&!q(h,a7)&&!q(h,a1)&&!M(b(g),wI)){u(wJ);return i([10,h,r,U(g)])}var
-K=t(b(g),wD);if(K){d(g);var
-L=w([0,h,r],wE),v=b(g),n=B(g);a:{b:if(typeof
-v!=="number"&&0===v[0]){c:if(!k(v[1],f)){if(typeof
-n!=="number"&&4===n[0]){if(k(n[1],cX))break c;d(g);d(g);break a}break b}if(typeof
-n!=="number"&&4===n[0]&&!k(n[1],cX)&&!L){d(g);d(g);break a}}if(L){if(typeof
-v!=="number"&&0===v[0]&&typeof
-n!=="number"&&4===n[0]&&!k(n[1],cX)){var
-X=v[1],Y=aC(j(wH),h,r,X,h,r);l(c(g),Y);break a}var
-V=I(j(wF),h,r,h,r);l(c(g),V)}}var
-W=A(g);u(wG);var
+h=p[1];if(aC(e(h,0))&&t(B(g),xW)){var
+H=z(g);v(xX);var
+R=c(g),I=b(g);a:{if(typeof
+I!=="number"&&0===I[0]){d(g);var
+D=I[1];break a}var
+D=w(g)}if(!q(h,ij))return t(b(g),x2)?(d(g),i([22,H,D,[0,V(g)]])):i([22,H,D,0]);v(xY);var
+S=k(D,rN),T=S||M(b(g),x1);if(T)l(R,m(j(xZ),h,D));v(x0);return i([21,H])}if(aC(e(h,0))&&t(B(g),x3)){d(g);d(g);return i([8,h,aA(x4)])}if(aC(e(h,0))&&t(B(g),x5)){d(g);if(!t(b(g),x6))throw n([0,y,yc],1);d(g);var
+r=w(g);if(!q(h,bq)&&!q(h,a$)&&!q(h,a6)&&!M(b(g),ya)){v(yb);return i([10,h,r,V(g)])}var
+K=t(b(g),x7);if(K){d(g);var
+L=x([0,h,r],x8),u=b(g),o=B(g);a:{b:if(typeof
+u!=="number"&&0===u[0]){c:if(!k(u[1],f)){if(typeof
+o!=="number"&&4===o[0]){if(k(o[1],db))break c;d(g);d(g);break a}break b}if(typeof
+o!=="number"&&4===o[0]&&!k(o[1],db)&&!L){d(g);d(g);break a}}if(L){if(typeof
+u!=="number"&&0===u[0]&&typeof
+o!=="number"&&4===o[0]&&!k(o[1],db)){var
+X=u[1],Y=aD(j(x$),h,r,X,h,r);l(c(g),Y);break a}var
+U=J(j(x9),h,r,h,r);l(c(g),U)}}var
+W=A(g);v(x_);var
 N=[0,W]}else
 var
-N=K;return i([12,h,r,N])}d(g);return t(b(g),wL)?(d(g),i([7,h,U(g)])):i([6,h]);case
+N=K;return i([12,h,r,N])}d(g);return t(b(g),yd)?(d(g),i([7,h,V(g)])):i([6,h]);case
 1:d(g);return i([5,p[1]]);case
 2:d(g);return i([0,p[1]]);case
-3:d(g);return i([1,p[1],p[2]]);default:if(!k(p[1],dQ)){if(t(B(g),wM)){d(g);d(g);u(wN);return i([7,wQ,[0,[0,wP,G,i(wO)],0]])}d(g);var
-C=0,E=0;for(;;){if(!M(b(g),wR)){u(w0);return 0===C?i([17,s(E)]):i([7,w2,[0,[0,w1,G,i([17,s(C)])],0]])}var
-F=A(g);if(t(b(g),wS)){if(0!==E)l(c(g),wT);d(g);var
-O=A(g),Q=[0,[0,[7,wW,[0,[0,wV,F[2],F],[0,[0,wU,O[2],O],0]]],F[2],0],C],P=E}else{if(0!==C)l(F[2],wZ);var
-Q=C,P=[0,F,E]}if(M(b(g),wX))u(wY);var
-C=Q,E=P}}}throw o([0,y,wr],1)}function
-U(a){return aA(w3)}function
+3:d(g);return i([1,p[1],p[2]]);default:if(!k(p[1],ef)){if(t(B(g),ye)){d(g);d(g);v(yf);return i([7,yi,[0,[0,yh,G,i(yg)],0]])}d(g);var
+C=0,E=0;for(;;){if(!M(b(g),yj)){v(ys);return 0===C?i([17,s(E)]):i([7,yu,[0,[0,yt,G,i([17,s(C)])],0]])}var
+F=A(g);if(t(b(g),yk)){if(0!==E)l(c(g),yl);d(g);var
+O=A(g),Q=[0,[0,[7,yo,[0,[0,yn,F[2],F],[0,[0,ym,O[2],O],0]]],F[2],0],C],P=E}else{if(0!==C)l(F[2],yr);var
+Q=C,P=[0,F,E]}if(M(b(g),yp))v(yq);var
+C=Q,E=P}}}throw n([0,y,xV],1)}function
+V(a){return aA(yv)}function
 aA(a){var
-d=0;for(;;){if(!M(b(g),[4,a])){u(a);return s(d)}var
+d=0;for(;;){if(!M(b(g),[4,a])){v(a);return s(d)}var
 e=b(g),f=B(g);a:{b:if(typeof
 e!=="number"&&0===e[0]&&typeof
 f!=="number"&&4===f[0]){var
-i=f[1];if(k(i,ba)){if(k(i,cX))break b}else{var
-p=e[1],q=h(j(w7),p);l(c(g),q)}break a}l(c(g),w4)}var
-m=c(g),n=x(g);u(w5);var
-o=[0,[0,n,m,A(g)],d];if(M(b(g),[4,a]))u(w6);var
+i=f[1];if(k(i,bf)){if(k(i,db))break b}else{var
+p=e[1],q=h(j(yz),p);l(c(g),q)}break a}l(c(g),yw)}var
+m=c(g),n=w(g);v(yx);var
+o=[0,[0,n,m,A(g)],d];if(M(b(g),[4,a]))v(yy);var
 d=o}}function
-aD(a){var
-h=c(g),e=x(g);a:if(t(b(g),xb)){d(g);var
-f=[0,e,x(g)]}else if(q(e,b9))var
-f=l(h,m(j(xf),e,e));else{if(!q(e,b3)&&!q(e,dy)){if(!q(e,cy)&&!q(e,ef)){var
+aB(a){var
+h=c(g),e=w(g);a:if(t(b(g),yF)){d(g);var
+f=[0,e,w(g)]}else if(q(e,ci))var
+f=l(h,m(j(yJ),e,e));else{if(!q(e,cb)&&!q(e,dV)){if(!q(e,cN)&&!q(e,eG)){var
 f=[1,e];break a}var
-f=l(h,m(j(xh),e,e));break a}var
-f=l(h,m(j(xg),e,e))}var
-i=t(b(g),xc);if(i){d(g);var
-o=c(g),p=x(g),k=t(b(g),xd),r=k?(d(g),[0,z(g)]):k;u(xe);var
+f=l(h,m(j(yL),e,e));break a}var
+f=l(h,m(j(yK),e,e))}var
+i=t(b(g),yG);if(i){d(g);var
+o=c(g),p=w(g),k=t(b(g),yH),r=k?(d(g),[0,z(g)]):k;v(yI);var
 n=[0,[0,p,o,r]]}else
 var
 n=i;return[0,f,n,h]}function
 W(a){var
 e=c(g),m=b(g);if(typeof
 m!=="number"&&0===m[0]){var
-f=m[1];if(!k(f,f3))return l(e,xr);if(!k(f,e3)){d(g);var
+f=m[1];if(!k(f,gx))return l(e,yV);if(!k(f,fy)){d(g);var
 n=b(g);a:{if(typeof
-n!=="number"&&0===n[0]&&!k(n[1],iV)){var
-u=c(g);d(g);var
-q=[0,[14,A(g)],u,0];break a}var
-q=A(g)}if(t(b(g),xp))l(c(g),xq);return[1,e,q]}if(!k(f,g_)){d(g);var
-o=c(g),i=x(g);if(M(b(g),xl)){var
-r=h(j(xm),i);l(c(g),r)}d(g);var
-p=z(g);if(M(b(g),xn)){var
-s=p[1];l(o,v(j(xo),i,i,s))}d(g);return[0,e,i,o,p,A(g)]}if(!k(f,gc)){d(g);return[2,e,A(g)]}}return[3,A(g)]}function
-X(a){if(M(b(g),xs))return 0;d(g);var
+n!=="number"&&0===n[0]&&!k(n[1],jF)){var
+v=c(g);d(g);var
+q=[0,[14,A(g)],v,0];break a}var
+q=A(g)}if(t(b(g),yT))l(c(g),yU);return[1,e,q]}if(!k(f,hG)){d(g);var
+o=c(g),i=w(g);if(M(b(g),yP)){var
+r=h(j(yQ),i);l(c(g),r)}d(g);var
+p=z(g);if(M(b(g),yR)){var
+s=p[1];l(o,u(j(yS),i,i,s))}d(g);return[0,e,i,o,p,A(g)]}if(!k(f,gI)){d(g);return[2,e,A(g)]}}return[3,A(g)]}function
+X(a){if(M(b(g),yW))return 0;d(g);var
 e=[0,0];function
 f(a){var
-d=c(g),b=x(g);if(1-fz(b))l(d,fA(xt,function(a){return a},b));if(_(b,e[1]))l(d,h(j(xu),b));e[1]=[0,[0,b,d],e[1]];return}f(g);for(;;){if(!t(b(g),xv)){u(xw);return s(e[1])}d(g);f(g)}}if(t(b(g),xx)){d(g);var
-a2=c(g),aE=a2,Y=x(g)}else
+d=c(g),b=w(g);if(1-f4(b))l(d,f5(yX,function(a){return a},b));if($(b,e[1]))l(d,h(j(yY),b));e[1]=[0,[0,b,d],e[1]];return}f(g);for(;;){if(!t(b(g),yZ)){v(y0);return s(e[1])}d(g);f(g)}}if(t(b(g),y1)){d(g);var
+a2=c(g),aE=a2,Y=w(g)}else
 var
-aE=c(g),Y=y0;function
+aE=c(g),Y=As;function
 aF(a){var
-m=c(g),f=[0,x(g),0];for(;;){if(!t(b(g),xy)){var
-i=r(xz,s(f));if(V(function(a){var
-b=k(a,n);return b?aB(e(a,0)):b},f)){var
-o=ii(i);l(m,h(j(xA),o))}return i}d(g);var
-f=[0,x(g),f]}}var
-aG=t(b(g),xB);if(aG){d(g);var
+m=c(g),f=[0,w(g),0];for(;;){if(!t(b(g),y2)){var
+i=r(y3,s(f));if(U(function(a){var
+b=k(a,o);return b?aC(e(a,0)):b},f)){var
+n=e0(i);l(m,h(j(y4),n))}return i}d(g);var
+f=[0,w(g),f]}}var
+aG=t(b(g),y5);if(aG){d(g);var
 a3=c(g),Q=[0,[0,aF(g),a3]]}else
 var
 Q=aG;var
-aH=q(Y,n),a4=aH?0===Q?1:0:aH;if(a4)l(c(g),xC);var
-ai=0;for(;;){if(!t(b(g),xD))break;d(g);var
-a5=aF(g);G(xE);var
-a6=c(g),ai=[0,[0,a5,x(g),a6],ai]}function
-aI(a){if(t(b(g),xF))l(c(g),xG);var
-f=t(b(g),xH);if(!f)return f;d(g);function
+aH=q(Y,o),a4=aH?0===Q?1:0:aH;if(a4)l(c(g),y6);var
+ai=0;for(;;){if(!t(b(g),y7))break;d(g);var
+a5=aF(g);F(y8);var
+a7=c(g),ai=[0,[0,a5,w(g),a7],ai]}function
+aI(a){if(t(b(g),y9))l(c(g),y_);var
+f=t(b(g),y$);if(!f)return f;d(g);function
 h(a){var
-b=c(g);return[0,x(g),b]}var
-e=[0,h(g),0];for(;;){if(!t(b(g),xI))return s(e);d(g);var
+b=c(g);return[0,w(g),b]}var
+e=[0,h(g),0];for(;;){if(!t(b(g),za))return s(e);d(g);var
 e=[0,h(g),e]}}function
-aJ(a){G(a);var
-e=c(g),d=x(g);if(0!==X(g)){var
-I=q(a,bU)?xJ:x1;l(e,h(j(xK),I))}var
-y=aI(g),A=c(g)[2];u(xL);if(t(b(g),xM)){var
-J=q(a,bU)?m(j(xN),d,d):m(j(x0),d,d);l(c(g),J)}if(q(a,bU)){var
-B=A,f=0;for(;;){if(!M(b(g),xO)){u(xS);return[0,d,e,s(f),0,y]}var
+aJ(a){F(a);var
+e=c(g),d=w(g);if(0!==X(g)){var
+I=q(a,b3)?zb:zt;l(e,h(j(zc),I))}var
+y=aI(g),A=c(g)[2];v(zd);if(t(b(g),ze)){var
+J=q(a,b3)?m(j(zf),d,d):m(j(zs),d,d);l(c(g),J)}if(q(a,b3)){var
+B=A,f=0;for(;;){if(!M(b(g),zg)){v(zk);return[0,d,e,s(f),0,y]}var
 i=b(g);a:b:if(typeof
 i!=="number"&&4===i[0]){var
-C=i[1];if(k(C,bz)&&k(C,jm))break b;var
+C=i[1];if(k(C,bD)&&k(C,j8))break b;var
 n=b(g);c:{if(typeof
 n!=="number"&&4===n[0]){var
 D=n[1];break c}var
-D=xQ}var
-N=m(j(xR),D,d);l(c(g),N);break a}if(c(g)[2]===B){var
-K=h(j(xP),d);l(c(g),K)}var
+D=zi}var
+N=m(j(zj),D,d);l(c(g),N);break a}if(c(g)[2]===B){var
+K=h(j(zh),d);l(c(g),K)}var
 L=c(g)[2],B=L,f=[0,z(g),f]}}else{var
-E=A,o=0;for(;;){if(!M(b(g),xT)){u(xZ);return[0,d,e,0,s(o),y]}var
+E=A,o=0;for(;;){if(!M(b(g),zl)){v(zr);return[0,d,e,0,s(o),y]}var
 p=b(g);a:b:if(typeof
 p!=="number"&&4===p[0]){var
-F=p[1];if(k(F,bz)&&k(F,jm))break b;var
-w=b(g);c:{if(typeof
-w!=="number"&&4===w[0]){var
-H=w[1];break c}var
-H=xX}var
-S=m(j(xY),H,d);l(c(g),S);break a}if(c(g)[2]===E){var
-O=h(j(xU),d);l(c(g),O)}var
-P=c(g)[2],Q=c(g),r=x(g);if(t(b(g),xV)){var
-R=v(j(xW),r,d,r);l(c(g),R)}var
+G=p[1];if(k(G,bD)&&k(G,j8))break b;var
+x=b(g);c:{if(typeof
+x!=="number"&&4===x[0]){var
+H=x[1];break c}var
+H=zp}var
+S=m(j(zq),H,d);l(c(g),S);break a}if(c(g)[2]===E){var
+O=h(j(zm),d);l(c(g),O)}var
+P=c(g)[2],Q=c(g),r=w(g);if(t(b(g),zn)){var
+R=u(j(zo),r,d,r);l(c(g),R)}var
 E=P,o=[0,[0,r,Q],o]}}}var
-J=0,H=0,D=0,C=0,a=0;for(;;){if(0===b(g)){var
-a8=c(g),a9=s(J),a_=s(H),a$=s(D),bb=s(C),bc=s(a),bd=s(ai);return[0,F(O,0)[1][2][1],Y,aE,Q,bd,bc,bb,a$,a_,a9,a8]}var
+I=0,G=0,D=0,C=0,a=0;for(;;){if(0===b(g)){var
+a8=c(g),a9=s(I),a_=s(G),ba=s(D),bb=s(C),bc=s(a),bd=s(ai);return[0,H(O,0)[1][2][1],Y,aE,Q,bd,bc,bb,ba,a_,a9,a8]}var
 aj=b(g);a:{b:if(typeof
 aj!=="number"&&0===aj[0]){var
-K=aj[1];c:if(k(K,cV)){if(k(K,eO))if(k(K,dr)){if(!k(K,bT))break c;if(k(K,d5)){if(k(K,bU))break b;var
-af=D,ae=C,ad=[0,aJ(x4),a]}else{G(x5);var
-bg=c(g),bh=x(g),bi=X(g),bk=aI(g);u(x6);var
-ak=0;for(;;){if(!M(b(g),x7))break;var
-bl=c(g),al=x(g);if(M(b(g),x8)){var
-bm=m(j(x9),al,al);l(c(g),bm)}d(g);var
-bn=[0,[0,al,bl,z(g)],ak];if(t(b(g),x_))l(c(g),x$);var
-ak=bn}u(ya);var
-af=D,ae=[0,[0,bh,bg,bi,bk,s(ak)],C],ad=a}}else
+K=aj[1];c:if(k(K,c$)){if(k(K,fk))if(k(K,dI)){if(!k(K,b2))break c;if(k(K,eu)){if(k(K,b3))break b;var
+af=D,ae=C,ad=[0,aJ(zw),a]}else{F(zx);var
+bh=c(g),bi=w(g),bj=X(g),bk=aI(g);v(zy);var
+ak=0;for(;;){if(!M(b(g),zz))break;var
+bl=c(g),al=w(g);if(M(b(g),zA)){var
+bm=m(j(zB),al,al);l(c(g),bm)}d(g);var
+bn=[0,[0,al,bl,z(g)],ak];if(t(b(g),zC))l(c(g),zD);var
+ak=bn}v(zE);var
+af=D,ae=[0,[0,bi,bh,bj,bk,s(ak)],C],ad=a}}else
 var
-af=D,ae=C,ad=[0,aJ(yF),a];else{G(yG);var
-bJ=c(g),bK=x(g);u(yH);var
-ay=0;for(;;){if(!M(b(g),yI))break;var
-aW=t(b(g),yJ);if(aW)var
-aX=aW;else
+af=D,ae=C,ad=[0,aJ(z9),a];else{F(z_);var
+bJ=c(g),bK=w(g);v(z$);var
+ay=0;for(;;){if(!M(b(g),Aa))break;var
+aX=t(b(g),Ab);if(aX)var
+aY=aX;else
 var
-aZ=t(b(g),yX),aX=aZ?t(B(g),yY):aZ;if(aX)l(c(g),yK);if(t(b(g),yL))l(c(g),yM);var
-aY=t(b(g),yN);if(aY)d(g);var
-bL=c(g),ah=x(g);if(t(b(g),yO)){var
-bM=h(j(yP),ah);l(c(g),bM)}u(yQ);var
-bN=T(g);if(M(b(g),yR)){var
-bO=m(j(yS),ah,ah);l(c(g),bO)}d(g);if(t(b(g),yT))l(c(g),yU);var
-bP=z(g);if(t(b(g),yV))l(c(g),yW);var
-ay=[0,[0,ah,bL,aY,bN,bP],ay]}u(yZ);var
+a0=t(b(g),Ap),aY=a0?t(B(g),Aq):a0;if(aY)l(c(g),Ac);if(t(b(g),Ad))l(c(g),Ae);var
+aZ=t(b(g),Af);if(aZ)d(g);var
+bL=c(g),ah=w(g);if(t(b(g),Ag)){var
+bM=h(j(Ah),ah);l(c(g),bM)}v(Ai);var
+bN=T(g);if(M(b(g),Aj)){var
+bO=m(j(Ak),ah,ah);l(c(g),bO)}d(g);if(t(b(g),Al))l(c(g),Am);var
+bP=z(g);if(t(b(g),An))l(c(g),Ao);var
+ay=[0,[0,ah,bL,aZ,bN,bP],ay]}v(Ar);var
 af=[0,[0,bK,bJ,s(ay)],D],ae=C,ad=a}var
-ac=J,ab=H,aa=af,$=ae,Z=ad;break a}var
-an=t(b(g),yb);if(an)d(g);G(yc);var
-ao=0;if(t(b(g),yd)){d(g);var
-bp=c(g),ap=x(g);if(M(b(g),ye)){var
-bq=m(j(yf),ap,ap);l(c(g),bq)}d(g);var
-br=z(g);u(yg);var
-aq=[0,ap,bp,br],aK=ao}else{var
+ac=I,ab=G,aa=af,_=ae,Z=ad;break a}var
+am=t(b(g),zF);if(am)d(g);F(zG);var
+an=0;if(t(b(g),zH)){d(g);var
+bo=c(g),ao=w(g);if(M(b(g),zI)){var
+bp=m(j(zJ),ao,ao);l(c(g),bp)}d(g);var
+br=z(g);v(zK);var
+aq=[0,ao,bo,br],aK=an}else{var
 aw=b(g),ax=B(g);c:{d:if(typeof
 aw!=="number"&&0===aw[0]&&typeof
 ax!=="number"&&4===ax[0]){var
-ag=aw[1],aT=ax[1];if(k(aT,L)){if(k(aT,ds))break d;if(!aB(e(ag,0)))break d;var
+ag=aw[1],aU=ax[1];if(k(aU,N)){if(k(aU,dJ))break d;if(!aC(e(ag,0)))break d;var
 bG=c(g);d(g);var
-bH=X(g);u(yE);var
-aV=[1,ag,bG],aU=bH}else{if(!aB(e(ag,0)))break d;var
+bH=X(g);v(z8);var
+aW=[1,ag,bG],aV=bH}else{if(!aC(e(ag,0)))break d;var
 bI=c(g);d(g);d(g);var
-aV=[1,ag,bI],aU=ao}var
-aS=aV,aR=aU;break c}var
-aS=0,aR=ao}var
+aW=[1,ag,bI],aV=an}var
+aS=aW,aR=aV;break c}var
+aS=0,aR=an}var
 aq=aS,aK=aR}var
-aL=c(g),E=x(g),bs=X(g);u(yh);var
-aM=s(T(g));if(M(b(g),yi)){var
-bt=m(j(yj),E,E);l(c(g),bt)}d(g);var
+aL=c(g),E=w(g),bs=X(g);v(zL);var
+aM=s(T(g));if(M(b(g),zM)){var
+bt=m(j(zN),E,E);l(c(g),bt)}d(g);var
 ar=z(g);if(0===aq){var
-N=function(a){var
+L=function(a){var
 c=a[4];if(c){var
-b=c[1],d=N(b[3]),e=b[2],f=r(yl,p(function(a){var
-b=i(yk,N(a[3]));return i(a[1],b)},e)),g=b[1]?ym:yo;return v(j(yn),g,f,d)}if(0===a[2])return a[1];var
-h=r(yp,p(N,a[2])),k=a[1];return m(j(yq),k,h)},aN=function(d){return function(a){var
-b=d(a[3]),c=a[1];return m(j(yr),c,b)}}(N),aO=an?ys:yD,as=s(aM);if(as){var
-at=as[1],R=at[3],aP=at[1],bu=w(R[1],yt),bv=w(R[1],iB);if(bu)var
-bw=R[1],au=h(j(yu),bw);else if(bv)var
-bD=R[1],bE=R[1],au=m(j(yA),bE,bD);else
+b=c[1],d=L(b[3]),e=b[2],f=r(zP,p(function(a){var
+b=i(zO,L(a[3]));return i(a[1],b)},e)),g=b[1]?zQ:zS;return u(j(zR),g,f,d)}if(0===a[2])return a[1];var
+h=r(zT,p(L,a[2])),k=a[1];return m(j(zU),k,h)},aN=function(d){return function(a){var
+b=d(a[3]),c=a[1];return m(j(zV),c,b)}}(L),aO=am?zW:z7,as=s(aM);if(as){var
+at=as[1],R=at[3],aP=at[1],bu=x(R[1],zX),bv=x(R[1],ji);if(bu)var
+bw=R[1],au=h(j(zY),bw);else if(bv)var
+bC=R[1],bE=R[1],au=m(j(z4),bE,bC);else
 var
-au=yB;var
-bx=N(ar),by=r(yv,p(aN,as[2])),bA=aN(at),aQ=iT(j(yw),aP,E,aO,bA,E,by,bx,aP,E,au)}else
+au=z5;var
+bx=L(ar),by=r(zZ,p(aN,as[2])),bz=aN(at),aQ=jC(j(z0),aP,E,aO,bz,E,by,bx,aP,E,au)}else
 var
-bF=N(ar),aQ=I(j(yC),E,aO,E,bF);l(aL,aQ)}u(yx);var
-av=0;for(;;){if(!M(b(g),yy))break;if(0===b(g))break;var
+bF=L(ar),aQ=J(j(z6),E,aO,E,bF);l(aL,aQ)}v(z1);var
+av=0;for(;;){if(!M(b(g),z2))break;if(0===b(g))break;var
 av=[0,W(g),av]}var
-bB=c(g);u(yz);var
-bC=s(av),ac=J,ab=[0,[0,aq,aK,bs,E,aL,an,s(aM),ar,bC,bB],H],aa=D,$=C,Z=a;break a}if(q(Y,n)){var
-be=Q?Q[1][1]:x3,bf=h(j(x2),be);l(c(g),bf);var
-ac=J,ab=H,aa=D,$=C,Z=a}else
+bA=c(g);v(z3);var
+bB=s(av),ac=I,ab=[0,[0,aq,aK,bs,E,aL,am,s(aM),ar,bB,bA],G],aa=D,_=C,Z=a;break a}if(q(Y,o)){var
+be=Q?Q[1][1]:zv,bg=h(j(zu),be);l(c(g),bg);var
+ac=I,ab=G,aa=D,_=C,Z=a}else
 var
-ac=[0,W(g),J],ab=H,aa=D,$=C,Z=a}var
-J=ac,H=ab,D=aa,C=$,a=Z}}function
+ac=[0,W(g),I],ab=G,aa=D,_=C,Z=a}var
+I=ac,G=ab,D=aa,C=_,a=Z}}function
 z(a){if(typeof
 a==="number")switch(a){case
-0:return y1;case
-1:return y2;case
-2:return y3;case
-3:return y4;case
-4:return y5;case
-5:return y6;case
-6:return y7;case
-7:return y8;case
-8:return y9;default:return y_}switch(a[0]){case
+0:return At;case
+1:return Au;case
+2:return Av;case
+3:return Aw;case
+4:return Ax;case
+5:return Ay;case
+6:return Az;case
+7:return AA;case
+8:return AB;case
+9:return AC;case
+10:return AD;case
+11:return AE;case
+12:return AF;default:return AG}switch(a[0]){case
 1:var
 b=a[1];if(a[2]){var
-d=r(y$,p(z,a[2]));return m(j(za),b,d)}var
+d=r(AH,p(z,a[2]));return m(j(AI),b,d)}var
 c=b;break;case
 6:var
-e=z(a[2]),f=z(a[1]);return m(j(zb),f,e);case
+e=z(a[2]),f=z(a[1]);return m(j(AJ),f,e);case
 7:var
-g=z(a[1]);return h(j(zc),g);case
+g=z(a[1]);return h(j(AK),g);case
 8:var
-k=z(a[1]);return h(j(zd),k);case
+k=z(a[1]);return h(j(AL),k);case
 9:var
-l=z(a[2]),n=z(a[1]);return m(j(ze),n,l);case
+l=z(a[2]),n=z(a[1]);return m(j(AM),n,l);case
 10:var
-o=z(a[2]),q=z(a[1]);return m(j(zf),q,o);case
+o=z(a[2]),q=z(a[1]);return m(j(AN),q,o);case
 11:var
-s=z(a[1]);return h(j(zg),s);case
+s=z(a[1]);return h(j(AO),s);case
 12:var
-t=z(a[1]);return h(j(zh),t);case
+t=z(a[1]);return h(j(AP),t);case
 14:var
-u=z(a[3]),w=a[2],x=r(zj,p(function(a){var
-b=i(zi,z(a[2]));return i(a[1],b)},w)),y=a[1]?zk:zm;return v(j(zl),y,x,u);case
+v=z(a[3]),w=a[2],x=r(AR,p(function(a){var
+b=i(AQ,z(a[2]));return i(a[1],b)},w)),y=a[1]?AS:AU;return u(j(AT),y,x,v);case
 4:case
 5:var
 c=a[1];break;default:return a[1]}return c}function
-aX(a){var
-b=e(a,0)+nt|0;if(20>=b>>>0)switch(b){case
+aL(a){var
+b=e(a,0)+oC|0;if(20>=b>>>0)switch(b){case
 0:case
 4:case
 8:case
 14:case
-20:return i(zo,a)}return i(zn,a)}var
-dI=[0,zw,[0,zv,[0,zu,[0,zt,[0,zs,[0,zr,[0,zq,[0,zp,p(function(a){return a[1]},iD)]]]]]]]],dJ=[0,[0,zy,p(function(a){return a[1]},iD)],zx],cw=H(zz,H(dI,p(function(a){return a[1]},dJ))),eC=H(zA,H(dI,p(function(a){return a[1]},dJ)));function
-ci(a,b){return cu(ae(a[9],b),0)}function
-aY(c,b){if(0===c)return b;if(typeof
+20:return i(AW,a)}return i(AV,a)}var
+AX=p(function(a){return a[1]},mn),d6=I([0,A5,[0,A4,[0,A3,[0,A2,[0,A1,[0,A0,[0,AZ,[0,AY,p(function(a){return a[1]},jk)]]]]]]]],AX),jl=I(A6,mn),Bd=[0,[0,Bc,mo],[0,Bb,[0,Ba,[0,A$,[0,A_,[0,A9,[0,[0,A8,mo],A7]]]]]]];function
+mp(b){var
+a=w(b),d=0<a?1:0;if(d){var
+g=q(b,aP),f=g||(47!==e(b,a-1|0)?1:0);if(f)var
+h=function(a){return a},i=gW(eV(0,a-1|0),h),c=1-U(function(a){var
+c=47===e(b,a)?1:0,d=c?47===e(b,a+1|0)?1:0:c;return d},i);else
+var
+c=f}else
+var
+c=d;return c}function
+mq(a){var
+b=k(a,o),c=b?1-fY(a,47):b;return c}var
+d7=I([0,[0,BD,p(function(a){return a[1]},jk)],BC],Bd),cK=I(BE,I(d6,p(function(a){return a[1]},d7))),e$=I(BF,I(d6,p(function(a){return a[1]},d7)));function
+cr(a,b){return cI(ae(a[9],b),0)}function
+a3(c,b){if(0===c)return b;if(typeof
 b!=="number")switch(b[0]){case
 1:var
-d=b[2],e=p(function(a){return aY(c,a)},d);return[1,b[1],e];case
+d=b[2],e=p(function(a){return a3(c,a)},d);return[1,b[1],e];case
 5:var
-a=Z(b[1],c);return a?a[1]:b;case
+a=_(b[1],c);return a?a[1]:b;case
 6:var
-f=aY(c,b[2]);return[6,aY(c,b[1]),f];case
-7:return[7,aY(c,b[1])];case
-8:return[8,aY(c,b[1])];case
+f=a3(c,b[2]);return[6,a3(c,b[1]),f];case
+7:return[7,a3(c,b[1])];case
+8:return[8,a3(c,b[1])];case
 9:var
-g=aY(c,b[2]);return[9,aY(c,b[1]),g];case
+g=a3(c,b[2]);return[9,a3(c,b[1]),g];case
 10:var
-h=aY(c,b[2]);return[10,aY(c,b[1]),h];case
-11:return[11,aY(c,b[1])];case
-12:return[12,aY(c,b[1])];case
+h=a3(c,b[2]);return[10,a3(c,b[1]),h];case
+11:return[11,a3(c,b[1])];case
+12:return[12,a3(c,b[1])];case
 14:var
-i=aY(c,b[3]),j=b[2],k=p(function(a){var
-b=aY(c,a[2]);return[0,a[1],b]},j);return[14,b[1],k,i]}return b}function
-gI(c,b){var
+i=a3(c,b[3]),j=b[2],k=p(function(a){var
+b=a3(c,a[2]);return[0,a[1],b]},j);return[14,b[1],k,i]}return b}function
+hc(c,b){var
 a=b;for(;;){if(typeof
 a!=="number")switch(a[0]){case
 1:var
-f=a[2];return V(function(a){return gI(c,a)},f);case
+f=a[2];return U(function(a){return hc(c,a)},f);case
 5:return q(c,a[1]);case
 14:var
-g=a[2],e=V(function(a){return gI(c,a[2])},g);if(e)return e;var
+g=a[2],e=U(function(a){return hc(c,a[2])},g);if(e)return e;var
 a=a[3];continue;case
 6:case
 9:case
 10:var
-d=gI(c,a[1]);if(d)return d;var
+d=hc(c,a[1]);if(d)return d;var
 a=a[2];continue;case
 7:case
 8:case
 11:case
 12:var
 a=a[1];continue}return 0}}function
-b0(f,b,c){var
+b9(f,b,c){var
 a=B(f[6],b);return p(function(a){var
-h=a[2],d=ci(f,b),g=D(c),e=D(d)===g?1:0,i=e?fu(d,c):e,j=aY(i,h);return[0,a[1],j]},a)}function
-cj(a,b){if(typeof
+h=a[2],d=cr(f,b),g=F(c),e=F(d)===g?1:0,i=e?fX(d,c):e,j=a3(i,h);return[0,a[1],j]},a)}function
+cs(a,b){if(typeof
 b!=="number")switch(b[0]){case
 4:var
 d=b[1];if(A(a[4],d))return[0,d];break;case
 0:case
 1:var
 c=b[1];if(A(a[5],c))return[0,c];break}return 0}function
-ck(a){if(typeof
+ct(a){if(typeof
 a!=="number")switch(a[0]){case
 0:case
 2:return 1}return 0}function
-bs(a,b){if(typeof
+bx(a,b){if(typeof
 b!=="number")switch(b[0]){case
 0:return[0,b[1],0];case
 2:case
 3:return B(a[2],b[1])}return 0}function
-b1(a,b){a:if(typeof
+b_(a,b){a:if(typeof
 b!=="number"){switch(b[0]){case
 1:if(b[2])break a;var
 c=b[1];break;case
 4:var
-c=b[1];break;default:break a}return[0,c,0]}return bs(a,b)}function
-dK(a,b){return bp(function(a){return w(a,b)},a)}function
-eD(a,b){return ao(function(a){return 1-w(a,b)})(a)}function
-bH(a,b){a:if(typeof
+c=b[1];break;default:break a}return[0,c,0]}return bx(a,b)}function
+d8(a,b){return bk(function(a){return x(a,b)},a)}function
+fa(a,b){return at(function(a){return 1-x(a,b)})(a)}function
+bM(a,b){a:if(typeof
 b!=="number"){switch(b[0]){case
 2:var
-c=b[1];if(!_(c,dJ)&&!q(c,ah)){var
+c=b[1];if(!$(c,d7)&&!q(c,ai)){var
 d=c;break}return c;case
 3:var
 d=b[1];break;default:break a}var
-e=B(a[1],d)[3],f=r(zB,p(function(a){return a[1]},e));return m(j(zC),d,f)}return z(b)}function
-iF(d,b,c){a:{var
-e=p(function(a){return a[1]},dJ);if(typeof
+e=B(a[1],d)[3],f=r(BG,p(function(a){return a[1]},e));return m(j(BH),d,f)}return z(b)}function
+jm(d,b,c){a:{var
+e=p(function(a){return a[1]},d7);if(typeof
 b!=="number"&&2===b[0]){var
 a=[0,b[1],0];break a}var
 a=0}var
-f=H(a,e);return es(bo,aG(function(a,b){var
-c=B(d[2],b);if(dK(c,a)&&V(function(a){return w(a,c)},a))return[0,b,eD(a,c)];return a},c,f))}function
-fB(a){if(!a)return zF;if(!a[2])return a[1];var
-b=s(a),c=i(zD,am(b));return i(r(zE,s(kT(b))),c)}function
-dL(a,b,c){var
+f=I(a,e);return eZ(aT,aG(function(a,b){var
+c=B(d[2],b);if(d8(c,a)&&U(function(a){return x(a,c)},a))return[0,b,fa(a,c)];return a},c,f))}function
+f6(a){if(!a)return BK;if(!a[2])return a[1];var
+b=s(a),c=i(BI,ap(b));return i(r(BJ,s(lG(b))),c)}function
+d9(a,b,c){var
 e=b,d=c;for(;;){var
-f=t(e,d);a:{if(!f){if(ck(e)&&ck(d)){var
-n=bs(a,d);return dK(bs(a,e),n)}b:if(typeof
+f=t(e,d);a:{if(!f){if(ct(e)&&ct(d)){var
+n=bx(a,d);return d8(bx(a,e),n)}b:if(typeof
 e!=="number"){switch(e[0]){case
 6:if(typeof
 d==="number")break b;if(6!==d[0])break b;var
-h=dL(a,e[1],d[1]);if(!h)return h;var
+h=d9(a,e[1],d[1]);if(!h)return h;var
 e=e[2],d=d[2];continue;case
 8:if(typeof
 d==="number")break b;if(8!==d[0])break b;var
@@ -2938,51 +3034,51 @@ m=t(i,k);if(m){var
 e=j,d=l;continue}var
 g=m;break a}return 0}var
 g=f}return g}}var
-lx=18;function
-ly(b){var
-d=x(b);function
+mr=18;function
+ms(b){var
+d=w(b);function
 g(a){var
 c=a;for(;;){if(c<d&&48<=e(b,c)&&57>=e(b,c)){var
 c=c+1|0;continue}return c}}var
 h=0<d?1:0,k=h?45===e(b,0)?1:0:h,l=k?1:k,a=g(l),n=l<a?1:0;a:{if(n&&a<d&&46===e(b,a)){var
 c=g(a+1|0);break a}var
 c=a}a:if(n&&c===d){if(c!==a&&(a+1|0)>=c)break a;var
-f=c===a?0:(c-a|0)-1|0;if(18<f)return[1,m(j(zH),lx,f)];var
-p=c===a?zI:N(b,a+1|0,f),o=ik(i(N(b,0,a),p));return o?[0,[0,o[1],f]]:zJ}return zK}var
-de=[fS,function(a){var
-l=cv(32,zL),f=et(ao(function(a){return k(a,n)})(l));function
+f=c===a?0:(c-a|0)-1|0;if(18<f)return[1,m(j(BM),mr,f)];var
+p=c===a?BN:K(b,a+1|0,f),o=i3(i(K(b,0,a),p));return o?[0,[0,o[1],f]]:BO}return BP}var
+dt=[gk,function(a){var
+l=cJ(32,BQ),f=e1(at(function(a){return k(a,o)})(l));function
 g(c){function
 a(a){var
-b=(3*c|0)+a|0;return rG(i(zM,F(f,b)[1+b]))}var
+b=(3*c|0)+a|0;return s6(i(BR,H(f,b)[1+b]))}var
 b=a(2),d=a(1),e=a(0)+d|0;return[0,a(0),e,b]}var
-c=(f.length-1)/3|0;if(0===c)return[0];if(0>c)return as(sw);var
-d=dB(c,g(0)),e=c-1|0,h=1;if(e>=1){var
+c=(f.length-1)/3|0;if(0===c)return[0];if(0>c)return ar(tZ);var
+d=dZ(c,g(0)),e=c-1|0,h=1;if(e>=1){var
 b=h;for(;;){d[1+b]=g(b);var
 j=b+1|0;if(e===b)break;var
 b=j}}return d}];function
-lz(a){var
-f=ep(de),g=eY===f?de[1]:fS===f?h9(de):de,d=0,c=g.length-1-1|0;for(;;){if(c<d)return 0;var
-b=(d+c|0)/2|0,e=F(g,b)[1+b];if(a<e[1])var
+mt(a){var
+f=eT(dt),g=fv===f?dt[1]:gk===f?iT(dt):dt,d=0,c=g.length-1-1|0;for(;;){if(c<d)return 0;var
+b=(d+c|0)/2|0,e=H(g,b)[1+b];if(a<e[1])var
 c=b-1|0;else{if(e[2]>=a)return e[3];var
 d=b+1|0}}}function
-iG(f,b){var
-a=e(f,b),g=x(f);function
+jn(f,b){var
+a=e(f,b),g=w(f);function
 c(a){var
-c=(b+a|0)<g?1:0,d=c?a0===(e(f,b+a|0)&ge)?1:0:c;return d}function
-d(a){return e(f,b+a|0)&63}if(a0>a)return[0,a,b+1|0];if(ge===(a&fd)&&c(1))return[0,(a&31)<<6|d(1),b+2|0];if(fd===(a&fV)&&c(1)&&c(2)){var
-h=d(2);return[0,(a&15)<<12|d(1)<<6|h,b+3|0]}if(fV===(a&X)&&c(1)&&c(2)&&c(3)){var
+c=(b+a|0)<g?1:0,d=c?a5===(e(f,b+a|0)&gJ)?1:0:c;return d}function
+d(a){return e(f,b+a|0)&63}if(a5>a)return[0,a,b+1|0];if(gJ===(a&fL)&&c(1))return[0,(a&31)<<6|d(1),b+2|0];if(fL===(a&gn)&&c(1)&&c(2)){var
+h=d(2);return[0,(a&15)<<12|d(1)<<6|h,b+3|0]}if(gn===(a&Z)&&c(1)&&c(2)&&c(3)){var
 i=d(3),j=d(2)<<6;return[0,(a&7)<<18|d(1)<<12|j|i,b+4|0]}return[0,65533,b+1|0]}function
-zN(a){var
-c=bE(4);function
-b(a){return a6(c,gs(a))}if(a0<=a)if(qB<=a)if(e2<=a){b(fV|a>>>18|0);b(a0|(a>>>12|0)&63);b(a0|(a>>>6|0)&63);b(a0|a&63)}else{b(fd|a>>>12|0);b(a0|(a>>>6|0)&63);b(a0|a&63)}else{b(ge|a>>>6|0);b(a0|a&63)}else
-b(a);return aQ(c)}function
-lA(a,b){var
-l=[0,0],f=[0,0],j=[0,0],g=[0,0],k=[0,0],q=x(a);function
+BS(a){var
+c=bJ(4);function
+b(a){return a_(c,gV(a))}if(a5<=a)if(rY<=a)if(et<=a){b(gn|a>>>18|0);b(a5|(a>>>12|0)&63);b(a5|(a>>>6|0)&63);b(a5|a&63)}else{b(fL|a>>>12|0);b(a5|(a>>>6|0)&63);b(a5|a&63)}else{b(gJ|a>>>6|0);b(a5|a&63)}else
+b(a);return aV(c)}function
+mu(a,b){var
+l=[0,0],f=[0,0],j=[0,0],g=[0,0],k=[0,0],q=w(a);function
 n(a){var
 b=a&15,c=a&96,d=b===6?1:0,e=d?l[1]+1|0:d;l[1]=e;a:if(0===(a&16)){if(f[1]&&b===4)break a;if(f[1]&&b===5){f[1]=0;j[1]=1;break a}f[1]=0;j[1]=0}else{f[1]=1;j[1]=0}if(64===c){g[1]=1;k[1]=0;return}if(g[1]&&32===c){k[1]=1;return}if(g[1]&&96===c)return;g[1]=0;k[1]=0;return}var
-o=iG(a,b),m=[0,lz(o[1])];n(m[1]);var
+o=jn(a,b),m=[0,mt(o[1])];n(m[1]);var
 h=o[2];for(;;){if(q<=h)return h;var
-p=iG(a,h),i=lz(p[1]),d=m[1]&15,c=i&15;a:{if(d===1&&c===2){var
+p=jn(a,h),i=mt(p[1]),d=m[1]&15,c=i&15;a:{if(d===1&&c===2){var
 e=0;break a}if(d!==3&&d!==1&&d!==2){if(c!==3&&c!==1&&c!==2){b:if(d===9){if(c!==9&&c!==10&&c!==12&&c!==13)break b;var
 e=0;break a}b:{if(d!==12&&d!==10)break b;if(c!==10&&c!==11)break b;var
 e=0;break a}b:{if(d!==13&&d!==11)break b;if(c===11){var
@@ -2995,85 +3091,85 @@ e=0;break a}var
 e=1;break a}var
 e=1}if(e)return h;n(i);m[1]=i;var
 h=p[2]}}function
-gJ(a){var
-b=0,c=0,e=x(a);for(;;){if(e<=b)return s(c);var
-d=lA(a,b),f=[0,N(a,b,d-b|0),c],b=d,c=f}}function
-lB(a){if(0!==a&&!V(function(a){var
+hd(a){var
+b=0,c=0,e=w(a);for(;;){if(e<=b)return s(c);var
+d=mu(a,b),f=[0,K(a,b,d-b|0),c],b=d,c=f}}function
+mv(a){if(0!==a&&!U(function(a){var
 c=a<=0?1:0;if(c)var
 b=c;else{var
-d=hd<a?1:0;if(d)var
+d=hL<a?1:0;if(d)var
 b=d;else
 var
-e=mA<=a?1:0,b=e?a<=n5?1:0:e}return b},a)){var
-b=r(zO,p(zN,a)),c=lA(b,0)===x(b)?1:0,d=c?[0,b]:c;return d}return 0}if(!t(p(function(a){return a[1]},cN),iB))throw o([0,y,aac],1);function
-eF(c){return ie(function(a){var
-b=t(c,a[2]),d=b?[0,a[1]]:b;return d},cN)}var
-zP=au(0,8),zQ=au(0,8);function
-iH(a,b,c,d){var
-e=cj(a,c);if(e)return[0,e[1]];var
-f=eF(c);if(f){var
+e=nF<=a?1:0,b=e?a<=pd?1:0:e}return b},a)){var
+b=r(BT,p(BS,a)),c=mu(b,0)===w(b)?1:0,d=c?[0,b]:c;return d}return 0}if(!t(p(function(a){return a[1]},c3),ji))throw n([0,y,ad1],1);function
+fb(c){return iZ(function(a){var
+b=t(c,a[2]),d=b?[0,a[1]]:b;return d},c3)}var
+BU=aw(0,8),BV=aw(0,8);function
+jo(a,b,c,d){var
+e=cs(a,c);if(e)return[0,e[1]];var
+f=fb(c);if(f){var
 g=f[1];if(A(b,[0,g,d]))return[0,g]}return 0}function
-lC(a,b,c){var
-h=b[5][1],m=k(h,a[1]),n=m?1-w(h,cu(ae(zP,a[1]),0)):m;if(!n)return n;var
-d=ew(h);a:{var
-f=x(d)-1|0;for(;;){if(0<=f&&!iz(d,f)){if(46===e(d,f))break;var
+mw(a,b,c){var
+h=b[5][1],m=k(h,a[1]),n=m?1-x(h,cI(ae(BU,a[1]),0)):m;if(!n)return n;var
+d=e5(h);a:{var
+f=w(d)-1|0;for(;;){if(0<=f&&!jg(d,f)){if(46===e(d,f))break;var
 f=f-1|0;continue}var
 i=0;break a}var
-g=f-1|0;for(;;){if(0<=g&&!iz(d,g)){if(46===e(d,g)){var
+g=f-1|0;for(;;){if(0<=g&&!jg(d,g)){if(46===e(d,g)){var
 g=g-1|0;continue}var
-i=x(d)-f|0;break}var
+i=w(d)-f|0;break}var
 i=0;break}}var
-o=0===i?d:N(d,0,x(d)-i|0),p=cu(ae(zQ,h),zR),q=ew(h);return l(a,I(j(zS),c,q,p,o))}function
-fC(a,b,c){var
-d=a?a[1]:zU;a:{if(typeof
+o=0===i?d:K(d,0,w(d)-i|0),p=cI(ae(BV,h),BW),q=e5(h);return l(a,J(j(BX),c,q,p,o))}function
+f7(a,b,c){var
+d=a?a[1]:BZ;a:{if(typeof
 c==="number")switch(c){case
-1:case
-4:case
-7:case
-8:case
-9:break a}else if(4!==c[0])break a;return}var
-e=z(c);return l(b,m(j(zT),d,e))}var
-fD=[0,0];function
-gK(a,b){var
-c=fD[1];fD[1]=a;return ll(function(a){fD[1]=c;return},b)}function
-Q(d,b){if(0!==b[4])l(b[3],zV);function
+0:case
+2:case
+3:case
+9:case
+10:break;default:break a}else if(4!==c[0])break a;return}var
+e=z(c);return l(b,m(j(BY),d,e))}var
+f8=[0,0];function
+he(a,b){var
+c=f8[1];f8[1]=a;return f2(function(a){f8[1]=c;return},b)}function
+R(d,b){if(0!==b[4])l(b[3],B0);function
 c(a){var
-d=D(b[2])!==a?1:0;if(!d)return d;if(0===a)var
-e=b[1],c=h(j(zW),e);else if(1===a)var
-f=b[1],g=b[1],c=m(j(zX),g,f);else
+d=F(b[2])!==a?1:0;if(!d)return d;if(0===a)var
+e=b[1],c=h(j(B1),e);else if(1===a)var
+f=b[1],g=b[1],c=m(j(B2),g,f);else
 var
-i=b[1],c=m(j(zY),i,a);return l(b[3],c)}var
-a=b[1];if(w(a,fD[1])){c(0);return[5,a]}var
-i=bo(a,eh);a:{if(0<=i){if(0<i){if(!k(a,a1)){c(1);var
-f=Q(d,am(b[2]));if(typeof
-f==="number"&&7===f)return l(b[3],z6);return[12,f]}if(!k(a,ej)){c(0);return 7}if(!k(a,bj)){c(2);var
-E=Q(d,c$(b[2],0)),r=c$(b[2],1),s=Q(d,r);if(1-ck(s))l(r[3],z5);return[6,E,s]}if(!k(a,hH)){c(1);var
-o=Q(d,am(b[2]));fC(z4,am(b[2])[3],o);return[11,o]}if(!k(a,du)){c(0);return 5}if(!k(a,bC)){c(0);return 3}if(k(a,bk))break a;c(0);return 9}}else{if(!k(a,a7)){c(0);return 6}if(!k(a,cr)){c(0);return 4}if(!k(a,cp)){c(0);return 2}if(k(a,bP)){if(!k(a,d0)){c(0);return 1}if(!k(a,dg)){c(0);return 0}if(k(a,hg))break a;c(1);return[8,Q(d,am(b[2]))]}}c(2);var
-g=Q(d,c$(b[2],0)),t=Q(d,c$(b[2],1));fC(0,c$(b[2],0)[3],g);return q(a,eh)?[9,g,t]:[10,g,t]}if(w(a,dI)){c(0);return[0,a]}if(A(d[4],a)){c(0);return[4,a]}if(!k(a,ah))return l(b[3],z3);if(A(d[1],a)){c(0);return A(d[3],a)?[3,a]:[2,a]}if(A(d[7],a)){c(0);return[13,a]}if(A(d[5],a)){c(D(ci(d,a)));if(cM(B(d[5],a)))return[0,a];var
-u=b[2];return[1,a,p(function(a){return Q(d,a)},u)]}if(!k(a,qR))return l(b[3],z2);if(k(a,n)&&!aB(e(a,0))){var
-z=db(a),C=h(j(z1),z);return l(b[3],C)}if(5<x(a)&&q(N(a,x(a)-5|0,5),ah)){var
-v=m(j(zZ),a,a);return l(b[3],v)}var
-y=h(j(z0),a);return l(b[3],y)}var
-b2=au(0,8);function
-iI(c,b){var
-e=b[4];if(!e)return Q(c,b);var
+i=b[1],c=m(j(B3),i,a);return l(b[3],c)}var
+a=b[1];if(x(a,f8[1])){c(0);return[5,a]}var
+i=aT(a,hO);a:{if(0<=i){if(0>=i){c(1);return[8,R(d,ap(b[2]))]}if(k(a,eI)){if(!k(a,a6)){c(1);var
+f=R(d,ap(b[2]));if(typeof
+f==="number"&&11===f)return l(b[3],B$);return[12,f]}if(!k(a,eK)){c(0);return 11}if(!k(a,be)){c(0);return 5}if(!k(a,bq)){c(2);var
+D=R(d,dn(b[2],0)),r=dn(b[2],1),s=R(d,r);if(1-ct(s))l(r[3],B_);return[6,D,s]}if(!k(a,ij)){c(1);var
+n=R(d,ap(b[2]));f7(B9,ap(b[2])[3],n);return[11,n]}if(!k(a,dO)){c(0);return 9}if(!k(a,bH)){c(0);return 3}if(k(a,br))break a;c(0);return 13}}else{if(!k(a,a$)){c(0);return 10}if(!k(a,cB)){c(0);return 4}if(!k(a,cz)){c(0);return 2}if(!k(a,ca)){c(0);return 7}if(k(a,bW)){if(!k(a,bZ)){c(0);return 6}if(!k(a,dL)){c(0);return 8}if(!k(a,eo)){c(0);return 1}if(k(a,dv))break a;c(0);return 0}}c(2);var
+g=R(d,dn(b[2],0)),t=R(d,dn(b[2],1));f7(0,dn(b[2],0)[3],g);return q(a,eI)?[9,g,t]:[10,g,t]}if(x(a,d6)){c(0);return[0,a]}if(A(d[4],a)){c(0);return[4,a]}if(!k(a,ai))return l(b[3],B8);if(A(d[1],a)){c(0);return A(d[3],a)?[3,a]:[2,a]}if(A(d[7],a)){c(0);return[13,a]}if(A(d[5],a)){c(F(cr(d,a)));if(c2(B(d[5],a)))return[0,a];var
+u=b[2];return[1,a,p(function(a){return R(d,a)},u)]}if(!k(a,sd))return l(b[3],B7);if(k(a,o)&&!aC(e(a,0))){var
+z=dq(a),C=h(j(B6),z);return l(b[3],C)}if(5<w(a)&&q(K(a,w(a)-5|0,5),ai)){var
+v=m(j(B4),a,a);return l(b[3],v)}var
+y=h(j(B5),a);return l(b[3],y)}var
+b$=aw(0,8);function
+jp(c,b){var
+e=b[4];if(!e)return R(c,b);var
 a=e[1],f=a[3],d=[0,0],i=a[2],k=p(function(a){var
-b=a[1];if(w(b,d[1])){var
-e=h(j(z7),b);l(a[2],e)}d[1]=[0,b,d[1]];return[0,b,Q(c,a[3])]},i),g=Q(c,f);if(7===g)l(f[3],z8);return[14,a[1],k,g]}function
-lD(d){var
-c=bE(x(d)+4|0);k7(function(a,b){if(!aB(b))return a6(c,b);var
-f=0<a?1:0,g=f?1-aB(e(d,a-1|0)):f;if(g)a6(c,95);return a6(c,h_(b))},d);var
-a=cv(95,aQ(c));return r(z_,ao(function(a){return k(a,n)})(a))}function
-cO(a,b,c){var
-f=x(c),g=0<f?1:0;if(g){var
+b=a[1];if(x(b,d[1])){var
+e=h(j(Ca),b);l(a[2],e)}d[1]=[0,b,d[1]];return[0,b,R(c,a[3])]},i),g=R(c,f);if(11===g)l(f[3],Cb);return[14,a[1],k,g]}function
+mx(d){var
+c=bJ(w(d)+4|0);lR(function(a,b){if(!aC(b))return a_(c,b);var
+f=0<a?1:0,g=f?1-aC(e(d,a-1|0)):f;if(g)a_(c,95);return a_(c,iU(b))},d);var
+a=cJ(95,aV(c));return r(Cd,at(function(a){return k(a,o)})(a))}function
+c4(a,b,c){var
+f=w(c),g=0<f?1:0;if(g){var
 h=97<=e(c,0)?1:0;if(h){var
-i=e(c,0)<=fZ?1:0;if(i){var
+i=e(c,0)<=gt?1:0;if(i){var
 k=95!==e(c,f-1|0)?1:0;if(k)var
-n=k9(function(a){var
-b=97<=a?1:0,c=b?a<=fZ?1:0:b;if(c)var
+n=lT(function(a){var
+b=97<=a?1:0,c=b?a<=gt?1:0:b;if(c)var
 d=c;else
 var
-e=bg(a),d=e||(95===a?1:0);return d},c),d=n?1-w(z9,cv(95,c)):n;else
+e=bl(a),d=e||(95===a?1:0);return d},c),d=n?1-x(Cc,cJ(95,c)):n;else
 var
 d=k}else
 var
@@ -3082,65 +3178,65 @@ var
 d=h}else
 var
 d=g;var
-o=1-d;if(!o)return o;if(aB(e(c,0))){var
-p=lD(c);return l(a,m(j(z$),b,p))}var
-q=lD(c);return l(a,m(j(Aa),b,q))}function
-gL(a,b){var
-c=z(b[3]),d=b[2],e=r(Bc,p(function(a){var
-b=z(a[2]),c=a[1];return m(j(Bb),c,b)},d)),f=b[1]?Bd:Bf;return I(j(Be),f,a,e,c)}function
-lE(a,b,c){if(typeof
+o=1-d;if(!o)return o;if(aC(e(c,0))){var
+p=mx(c);return l(a,m(j(Ce),b,p))}var
+q=mx(c);return l(a,m(j(Cf),b,q))}function
+hf(a,b){var
+c=z(b[3]),d=b[2],e=r(Dh,p(function(a){var
+b=z(a[2]),c=a[1];return m(j(Dg),c,b)},d)),f=b[1]?Di:Dk;return J(j(Dj),f,a,e,c)}function
+my(a,b,c){if(typeof
 b!=="number")switch(b[0]){case
 3:var
-e=b[1];if(A(a[1],e))return _(c,B(a[1],e)[5]);break;case
+e=b[1];if(A(a[1],e))return $(c,B(a[1],e)[5]);break;case
 4:var
-f=b[1];if(A(a[4],f))return _(c,B(a[4],f)[5]);break;case
+f=b[1];if(A(a[4],f))return $(c,B(a[4],f)[5]);break;case
 0:case
 1:var
-d=b[1];if(A(a[5],d))return _(c,B(a[5],d)[4]);break}return 0}function
-dM(a,b){var
+d=b[1];if(A(a[5],d))return $(c,B(a[5],d)[4]);break}return 0}function
+d$(a,b){var
 c=B(a[4],b)[4];return p(function(a){return a[1]},c)}function
-iJ(a,b,c){var
-e=1,d=dM(a,b);for(;;){if(!d)throw o([0,y,Bh],1);if(q(d[1],c))return e;var
+jq(a,b,c){var
+e=1,d=d$(a,b);for(;;){if(!d)throw n([0,y,Dm],1);if(q(d[1],c))return e;var
 e=e+1|0,d=d[2]}}function
-lF(a,b,c,d){if(typeof
+mz(a,b,c,d){if(typeof
 c!=="number")switch(c[0]){case
 3:var
-t=am(B(a[2],c[1])),u=bH(a,c);return l(b,v(j(Bm),u,t,d));case
+t=ap(B(a[2],c[1])),v=bM(a,c);return l(b,u(j(Dr),v,t,d));case
 4:var
-w=c[1];return l(b,m(j(Bn),w,d));case
-10:return q(d,W)?c[1]:q(d,f)?c[2]:l(b,h(j(Bo),d));case
+w=c[1];return l(b,m(j(Ds),w,d));case
+10:return q(d,X)?c[1]:q(d,f)?c[2]:l(b,h(j(Dt),d));case
 13:var
-x=c[1];return l(b,h(j(Bp),x))}var
-i=cj(a,c);if(!i){var
-s=aX(z(c));return l(b,db(h(j(Bl),s)))}var
+x=c[1];return l(b,h(j(Du),x))}var
+i=cs(a,c);if(!i){var
+s=aL(z(c));return l(b,dq(h(j(Dq),s)))}var
 e=i[1];a:{if(typeof
 c!=="number"&&1===c[0]){var
-g=b0(a,e,c[2]);break a}var
+g=b9(a,e,c[2]);break a}var
 g=B(a[6],e)}var
-k=Z(d,g);if(k)return k[1];if(0===g)var
-n=h(j(Bi),e);else
+k=_(d,g);if(k)return k[1];if(0===g)var
+n=h(j(Dn),e);else
 var
-o=r(Bj,p(function(a){return a[1]},g)),n=v(j(Bk),e,d,o);return l(b,n)}function
-fE(a){if(typeof
+o=r(Do,p(function(a){return a[1]},g)),n=u(j(Dp),e,d,o);return l(b,n)}function
+f9(a){if(typeof
 a!=="number"&&6===a[0])return 1;return 0}function
-gM(a){var
+hg(a){var
 d=a;for(;;){var
 b=d[1];a:{switch(b[0]){case
 5:var
-i=b[1];return bp(function(a){return 0===a[0]?1:0},i);case
-10:if(!aB(e(b[2],0)))break a;if(w(b[1],Br))break a;var
-m=b[3];return bp(function(a){return gM(a[3])},m);case
+i=b[1];return bk(function(a){return 0===a[0]?1:0},i);case
+10:if(!aC(e(b[2],0)))break a;if(x(b[1],Dw))break a;var
+m=b[3];return bk(function(a){return hg(a[3])},m);case
 12:var
-f=b[1];if(k(f,a7)){if(!k(f,a1)){var
-g=b[2];if(!k(g,dy)){if(b[3])break a;return 1}if(!k(g,b3)){var
+f=b[1];if(k(f,a$)){if(!k(f,a6)){var
+g=b[2];if(!k(g,dV)){if(b[3])break a;return 1}if(!k(g,cb)){var
 h=b[3];if(h){var
-d=h[1];continue}}}if(b[3])break a;if(k(f,bj))return 1;break a}if(b[3])break a;break;case
-17:return bp(gM,b[1]);case
+d=h[1];continue}}}if(b[3])break a;if(k(f,bq))return 1;break a}if(b[3])break a;break;case
+17:return bk(hg,b[1]);case
 7:case
 8:var
-c=b[1];if(k(c,n)){var
-j=e(c,0);if(h$(e(c,0))===j&&!w(c,Bq)){var
-l=b[2];return bp(function(a){return gM(a[3])},l)}}break a;case
+c=b[1];if(k(c,o)){var
+j=e(c,0);if(iV(e(c,0))===j&&!x(c,Dv)){var
+l=b[2];return bk(function(a){return hg(a[3])},l)}}break a;case
 19:case
 20:var
 d=b[1];continue;case
@@ -3149,103 +3245,103 @@ d=b[1];continue;case
 2:case
 3:case
 4:break;default:break a}return 1}return 0}}function
-lG(a,b){if(w(b,eA[1]))throw o(ey,1);if(!q(b,b9)&&!q(b,ah)){if(w(b,Bt)){var
-c=db(b);return l(a,h(j(Bu),c))}if(k(b,n)&&aB(e(b,0)))return l(a,h(j(Bv),b));return l(a,h(j(Bw),b))}return l(a,h(j(Bs),b))}function
-cP(a){return l(a,Bx)}function
-fF(a){var
-c=bE(x(a)+4|0);k7(function(a,b){if(!aB(b))return a6(c,b);if(0<a)a6(c,95);return a6(c,h_(b))},a);return aQ(c)}function
-cQ(a,b){var
+mA(a,b){if(x(b,e9[1]))throw n(e7,1);if(!q(b,ci)&&!q(b,ai)){if(x(b,Dy)){var
+c=dq(b);return l(a,h(j(Dz),c))}if(k(b,o)&&aC(e(b,0)))return l(a,h(j(DA),b));return l(a,h(j(DB),b))}return l(a,h(j(Dx),b))}function
+cL(a){return l(a,DC)}function
+fc(a){var
+c=bJ(w(a)+4|0);lR(function(a,b){if(!aC(b))return a_(c,b);if(0<a)a_(c,95);return a_(c,iU(b))},a);return aV(c)}function
+c5(a,b){var
 d=b;for(;;){var
 c=d[1];a:{b:{switch(c[0]){case
 5:var
 i=c[1];return aG(function(a,b){return 0===b[0]?a:[0,b[1][1],a]},a,i);case
 6:return[0,c[1],a];case
 7:var
-j=c[2],k=[0,c[1],a];return aG(function(a,b){return cQ(a,b[3])},k,j);case
+j=c[2],k=[0,c[1],a];return aG(function(a,b){return c5(a,b[3])},k,j);case
 8:var
 e=c[2];break b;case
 10:var
 e=c[3];break b;case
 11:var
-l=c[3],m=cQ(a,c[1]);return aG(function(a,b){return cQ(a,b[3])},m,l);case
+l=c[3],m=c5(a,c[1]);return aG(function(a,b){return c5(a,b[3])},m,l);case
 12:var
 g=c[3];if(g){var
 f=g[1];break a}break;case
 16:var
-n=c[2],o=cQ(a,c[1]);return aG(function(a,b){var
-c=b[4];return 0===c[0]?cQ(a,c[1]):gN(a,c[1])},o,n);case
-17:return aG(cQ,a,c[1]);case
-18:return gN(a,c[1][4]);case
+n=c[2],o=c5(a,c[1]);return aG(function(a,b){var
+c=b[4];return 0===c[0]?c5(a,c[1]):hh(a,c[1])},o,n);case
+17:return aG(c5,a,c[1]);case
+18:return hh(a,c[1][4]);case
 22:var
 h=c[3];if(h){var
-p=h[1];return aG(function(a,b){return cQ(a,b[3])},a,p)}break;case
+p=h[1];return aG(function(a,b){return c5(a,b[3])},a,p)}break;case
 9:case
 13:case
 14:case
 15:case
 19:case
 20:var
-f=c[1];break a}return a}return aG(function(a,b){return cQ(a,b[3])},a,e)}var
+f=c[1];break a}return a}return aG(function(a,b){return c5(a,b[3])},a,e)}var
 d=f}}function
-gN(a,b){return aG(function(a,b){switch(b[0]){case
+hh(a,b){return aG(function(a,b){switch(b[0]){case
 0:var
 c=b[5];break;case
 3:var
 c=b[1];break;default:var
-c=b[2]}return cQ(a,c)},a,b)}function
-eG(a){if(q(a[4],hD))return BA;var
-b=a[4];return h(j(BB),b)}function
-lH(a,b,c){function
+c=b[2]}return c5(a,c)},a,b)}function
+fd(a){if(q(a[4],ic))return DF;var
+b=a[4];return h(j(DG),b)}function
+mB(a,b,c){function
 h(a,b){var
 c=a[3],d=c?t(c[1],b):c;return d}var
 s=0!==a[3]?1:0,u=s||(0!==a[2]?1:0),e=a[1],d=c[1];a:if(typeof
 e!=="number"){if(0===e[0]){if(11!==d[0])break a;if(!q(d[2],a[4]))break a;var
-f=Z(e[1],b),i=f?h(d[1],f[1]):f;if(!i)return i;var
+f=_(e[1],b),i=f?h(d[1],f[1]):f;if(!i)return i;var
 g=d[3]}else{var
 l=e[1];switch(d[0]){case
 10:var
-m=d[2];if(q(d[1],l)&&q(m,a[4])&&k(m,cC)){var
+m=d[2];if(q(d[1],l)&&q(m,a[4])&&k(m,cS)){var
 g=d[3];break}break a;case
 22:var
 n=d[3];if(!n)break a;var
 o=d[1];if(q(o[1],l)&&q(d[2],a[4])){var
 v=a[2],w=p(function(a){return a[1]},v),x=o[2],r=t(p(function(a){return a[1]},x),w);if(!r)return r;var
 g=n[1];break}break a;default:break a}}var
-j=1-u;return j?j:bp(function(a){var
-c=Z(a[1],b);return c?h(a[3],c[1]):c},g)}return 0}function
-lI(a,b){var
-c=2===a[0]?BF:BD,d=h(j(BE),c),e=3===b[0]?b[1][2]:b[1];return l(e,d)}function
-lJ(a){var
-b=a[1];if(17!==b[0])throw o([0,y,BG],1);var
-c=b[1],v=au(0,8);return u(function(a){var
-u=a[1];if(7!==u[0])throw o([0,y,BH],1);var
-I=u[2],g=a5(function(a){return q(a[1],W)},I)[3],b=g[1];a:{switch(b[0]){case
+j=1-u;return j?j:bk(function(a){var
+c=_(a[1],b);return c?h(a[3],c[1]):c},g)}return 0}function
+mC(a,b){var
+c=2===a[0]?DK:DI,d=h(j(DJ),c),e=3===b[0]?b[1][2]:b[1];return l(e,d)}function
+mD(a){var
+b=a[1];if(17!==b[0])throw n([0,y,DL],1);var
+c=b[1],u=aw(0,8);return v(function(a){var
+v=a[1];if(7!==v[0])throw n([0,y,DM],1);var
+I=v[2],g=a9(function(a){return q(a[1],X)},I)[3],b=g[1];a:{switch(b[0]){case
 0:var
-w=b[1],d=bW(bw,w),c=h(j(BL),w);break a;case
+x=b[1],d=b5(bA,x),c=h(j(DQ),x);break a;case
 2:var
-e=b[2],f=b[1],n=f,k=e;for(;;){if(0>=k)break;if(!t(gl(n,BJ),BI))break;var
-n=c6(n,BK),k=k-1|0}var
-L=Y(f,sA)?f:fi(f),B=bW(bw,L),s=i(da(fp(0,(e+1|0)-x(B)|0),48),B),C=x(s)-e|0,M=0<e?i(BO,N(s,C,e)):BU,O=i(N(s,0,C),M),P=bn(f,BP)?BQ:BT,Q=i(P,O),R=h(j(BR),Q),d=R,c=m(j(BS),n,k);break a;case
+e=b[2],f=b[1],o=f,k=e;for(;;){if(0>=k)break;if(!t(dY(o,DO),DN))break;var
+o=bQ(o,DP),k=k-1|0}var
+M=Y(f,t3)?f:fP(f),B=b5(bA,M),s=i(dp(eV(0,(e+1|0)-w(B)|0),48),B),C=w(s)-e|0,N=0<e?i(DT,K(s,C,e)):DZ,O=i(K(s,0,C),N),P=bh(f,DU)?DV:DY,Q=i(P,O),R=h(j(DW),Q),d=R,c=m(j(DX),o,k);break a;case
 3:var
-D=b[1],S=h(j(BV),D),d=S,c=i(BW,D);break a;case
+D=b[1],S=h(j(D0),D),d=S,c=i(D1,D);break a;case
 5:var
-E=b[1];if(bp(function(a){return 0===a[0]?1:0},E)){var
-F=r(BY,p(function(a){return 0===a[0]?a[1]:BX},E)),T=h(j(BZ),F),d=T,c=i(B0,F);break a}break;case
+E=b[1];if(bk(function(a){return 0===a[0]?1:0},E)){var
+F=r(D3,p(function(a){return 0===a[0]?a[1]:D2},E)),T=h(j(D4),F),d=T,c=i(D5,F);break a}break;case
 12:if(!b[3]){var
-G=b[2],H=b[1],U=i(H,i(B1,G)),d=U,c=m(j(B2),H,G);break a}break}var
-A=l(g[2],BN),d=A[2],c=A[1]}var
-z=ae(v,c);if(!z)return aJ(v,c,g[2]);var
-J=z[1][2],K=m(j(BM),d,J);return l(g[2],K)},c)}var
-lK=[0,0],cR=[0,0];function
-fG(g,b,c,d){var
+G=b[2],H=b[1],U=i(H,i(D6,G)),d=U,c=m(j(D7),H,G);break a}break}var
+A=l(g[2],DS),d=A[2],c=A[1]}var
+z=ae(u,c);if(!z)return aJ(u,c,g[2]);var
+J=z[1][2],L=m(j(DR),d,J);return l(g[2],L)},c)}var
+mE=[0,0],c6=[0,0];function
+f_(g,b,c,d){var
 f=b,e=c,a=d;for(;;){a:if(typeof
 e!=="number"){b:{switch(e[0]){case
 1:if(typeof
 a==="number")break a;if(1!==a[0])break a;var
 o=a[2],p=e[2];if(q(e[1],a[1])){var
-t=D(o);if(D(p)===t)return ic(function(a,b,c){return fG(g,a,b,c)},f,p,o)}break a;case
+t=F(o);if(F(p)===t)return iX(function(a,b,c){return f_(g,a,b,c)},f,p,o)}break a;case
 5:var
-j=e[1];if(w(j,g))return _(j,f)?f:[0,[0,j,a],f];break a;case
+j=e[1];if(x(j,g))return $(j,f)?f:[0,[0,j,a],f];break a;case
 6:if(typeof
 a==="number")break a;if(6!==a[0])break a;var
 n=a[2],m=a[1],l=e[2],k=e[1];break b;case
@@ -3269,19 +3365,19 @@ a==="number")break a;if(12!==a[0])break a;var
 i=a[1],h=e[1];break;case
 14:if(typeof
 a==="number")break a;if(14!==a[0])break a;var
-r=a[2],s=e[2],u=D(r);if(D(s)!==u)break a;var
-v=a[3],x=e[3],f=ic(function(a,b,c){return fG(g,a,b[2],c[2])},f,s,r),e=x,a=v;continue;default:break a}var
+r=a[2],s=e[2],u=F(r);if(F(s)!==u)break a;var
+v=a[3],w=e[3],f=iX(function(a,b,c){return f_(g,a,b[2],c[2])},f,s,r),e=w,a=v;continue;default:break a}var
 e=h,a=i;continue}var
-f=fG(g,f,k,m),e=l,a=n;continue}return f}}function
-eH(a,b){var
+f=f_(g,f,k,m),e=l,a=n;continue}return f}}function
+fe(a,b){var
 f=b[3],g=p(function(a){return a[1]},f),c=b[1];a:{if(typeof
 c!=="number"&&0===c[0]){var
-e=c[3];if(0!==ci(a,e[1])){var
+e=c[3];if(0!==cr(a,e[1])){var
 i=e[2],d=p(function(a){return a[1]},i);break a}}var
-h=b[2],d=p(function(a){return a[1]},h)}return H(d,g)}function
-ap(a,b,c){var
-d=B3(a,b,c);c[3]=[0,d];return d}function
-B3(d,b,c){var
+h=b[2],d=p(function(a){return a[1]},h)}return I(d,g)}function
+al(a,b,c){var
+d=D8(a,b,c);c[3]=[0,d];return d}function
+D8(d,b,c){var
 a=c[1];switch(a[0]){case
 0:return 0;case
 1:return 1;case
@@ -3289,485 +3385,523 @@ a=c[1];switch(a[0]){case
 3:return 3;case
 4:return 4;case
 5:var
-ea=a[1];u(function(a){if(0===a[0])return;var
-c=a[1],n=Z(c[1],b),y=n?n[1]:lG(c[3],c[1]),h=[0,0],A=c[2],e=aG(function(a,b){h[1]=[0,a,h[1]];return lF(d[1],c[3],a,b)},y,A);c[5]=s(h[1]);var
-f=r(B5,[0,c[1],c[2]]);if(typeof
+ev=a[1];v(function(a){if(0===a[0])return;var
+c=a[1],n=_(c[1],b),y=n?n[1]:mA(c[3],c[1]),h=[0,0],A=c[2],e=aG(function(a,b){h[1]=[0,a,h[1]];return mz(d[1],c[3],a,b)},y,A);c[5]=s(h[1]);var
+f=r(D_,[0,c[1],c[2]]);if(typeof
 e==="number")switch(e){case
 4:var
-C=v(j(B6),f,f,f);return l(c[3],C);case
-7:case
+C=u(j(D$),f,f,f);return l(c[3],C);case
+6:case
+7:var
+D=z(e),E=u(j(Ea),f,D,f);return l(c[3],E);case
 8:case
-9:break;default:c[4]=[0,e];return}else
+11:case
+12:case
+13:break;default:c[4]=[0,e];return}else
 switch(e[0]){case
 3:var
-M=B(d[1][1],e[1])[5];if(V(function(a){return t(Z(Ca,B(d[1][8],a[1])),B$)},M)){c[4]=[0,e];return}break;case
+O=B(d[1][1],e[1])[5];if(U(function(a){return t(_(Eg,B(d[1][8],a[1])),Ef)},O)){c[4]=[0,e];return}break;case
 13:var
-u=e[1],w=Z(Cb,B(d[1][8],u));if(w){var
+v=e[1],w=_(Eh,B(d[1][8],v));if(w){var
 k=w[1];if(!k[1]&&!k[2]){var
 x=k[3];if(typeof
-x==="number"&&5===x){c[4]=[0,e];return}}}var
-N=m(j(Cc),f,u);return l(c[3],N)}var
-o=cj(d[1],e);if(!o){var
-K=z(e),L=m(j(B_),f,K);return l(c[3],L)}var
-g=o[1],p=ae(d[2],[0,g,B7]);if(!p){var
-G=fF(g),H=aX(g),J=I(j(B9),f,H,G,g);return l(c[3],J)}var
+x==="number"&&9===x){c[4]=[0,e];return}}}var
+P=m(j(Ei),f,v);return l(c[3],P)}var
+o=cs(d[1],e);if(!o){var
+M=z(e),N=m(j(Ee),f,M);return l(c[3],N)}var
+g=o[1],p=ae(d[2],[0,g,Eb]);if(!p){var
+I=fc(g),K=aL(g),L=J(j(Ed),f,K,I,g);return l(c[3],L)}var
 i=p[1];if(!i[2]){var
 q=i[3];if(typeof
-q==="number"&&5===q&&!i[1][6]){c[4]=[0,e];return}}var
-D=fF(g),E=aX(g),F=I(j(B8),f,E,D,g);return l(c[3],F)},ea);return 5;case
+q==="number"&&9===q&&!i[1][6]){c[4]=[0,e];return}}var
+F=fc(g),G=aL(g),H=J(j(Ec),f,G,F,g);return l(c[3],H)},ev);return 9;case
 6:var
-aM=a[1],ce=Z(aM,b);if(!ce)return lG(c[2],aM);var
-ar=ce[1];if(typeof
-ar!=="number"&&14===ar[0]){var
-eb=z(ar),ec=ar[2],ed=r(Ce,p(function(a){return i(a[1],Cd)},ec)),ee=I(j(Cf),aM,aM,ed,eb);return l(c[2],ee)}return ar;case
+aQ=a[1],cw=_(aQ,b);if(!cw)return mA(c[2],aQ);var
+av=cw[1];if(typeof
+av!=="number"&&14===av[0]){var
+ew=z(av),ex=av[2],ey=r(Ek,p(function(a){return i(a[1],Ej)},ex)),ez=J(j(El),aQ,aQ,ey,ew);return l(c[2],ez)}return av;case
 7:var
-g=a[1];if(!k(g,cr)){var
-aU=av(c[2],C2,C1,a[2])(C0),cT=aU[1];if(17===cT[0]){var
-cX=cT[1],cY=bE(D(cX));u(function(a){var
-c=a[1];if(0!==c[0])return l(a[2],Da);var
-b=c[1];if(Y(b,C9)&&eo(b,C_))return a6(cY,gs(bK(b)));var
-d=h(j(C$),b);return l(a[2],d)},cX);c[1]=[4,aQ(cY)];return 4}var
-cV=aU[1],bv=6===cV[0]?cV[1]:C3,az=ap(d,b,aU);a:{if(typeof
-az==="number")switch(az){case
-4:var
-aV=h(j(C6),bv);break a;case
-5:var
-aV=h(j(C7),bv);break a}else if(8===az[0]){var
-cW=az[1];if(typeof
-cW==="number"&&!cW){var
-aV=h(j(C8),bv);break a}}var
-eO=aX(z(az)),aV=h(j(C4),eO)}var
-eR=h(j(C5),aV);return l(aU[2],eR)}if(!k(g,cp)){var
-ax=av(c[2],CS,CR,a[2])(CQ),bq=ax[1];switch(bq[0]){case
+g=a[1],cx=aT(g,eI);a:{b:{if(0>cx){if(k(g,cB)){if(!k(g,cz)){var
+aA=am(c[2],Fb,Fa,a[2])(E$),bF=aA[1];switch(bF[0]){case
 0:var
-br=bW(bw,bq[1]);break;case
+bG=b5(bA,bF[1]);break;case
 1:var
-br=bq[2];break;default:var
-cS=ax[1],aT=6===cS[0]?cS[1]:CT,bu=ap(d,b,ax);a:{if(typeof
-bu==="number")switch(bu){case
+bG=bF[2];break;default:var
+c9=aA[1],a3=6===c9[0]?c9[1]:Fc,bK=al(d,b,aA);c:{if(typeof
+bK==="number")switch(bK){case
 0:var
-ay=h(j(CU),aT);break a;case
+aB=h(j(Fd),a3);break c;case
 1:var
-ay=h(j(CW),aT);break a;case
+aB=h(j(Ff),a3);break c;case
 2:var
-ay=h(j(CX),aT);break a;case
-5:var
-ay=h(j(CZ),aT);break a}var
-eN=aX(z(bu)),ay=h(j(CY),eN)}var
-eM=h(j(CV),ay),br=l(ax[2],eM)}var
-bt=ly(br);if(0!==bt[0])return l(ax[2],bt[1]);var
-cR=bt[1];c[1]=[2,cR[1],cR[2]];return 2}if(k(g,bP)){if(!k(g,eh))return l(c[2],CP);if(!k(g,bC)){var
-ag=av(c[2],CG,CF,a[2])(CE),cI=ag[1];if(5===cI[0]){var
-bm=cI[1];if(!bm)return l(ag[2],CO);var
-cQ=bm[1];if(0===cQ[0]&&!bm[2]){var
-aR=cQ[1],aS=gJ(aR);if(aS&&!aS[2]){c[1]=[3,aR];return 3}var
-eJ=r(CM,aS),eK=D(aS),eL=I(j(CN),aR,eK,eJ,aR);return l(ag[2],eL)}}var
-cJ=ag[1],cK=6===cJ[0]?cJ[1]:CH,bl=ap(d,b,ag);a:{b:if(typeof
-bl==="number"){var
-cL=bl-3|0;if(2>=cL>>>0){switch(cL){case
-0:var
-cO=h(j(CK),cK);break;case
-1:break b;default:var
-cO=h(j(CL),cK)}var
-cM=cO;break a}}var
-eB=aX(z(bl)),cM=h(j(CI),eB)}var
-eC=h(j(CJ),cM);return l(ag[2],eC)}if(!k(g,bk)){var
-cF=av(c[2],Cz,Cy,a[2]);U(d,b,cF(CA),5);var
-aO=cF(CB),cG=aO[1];a:if(18===cG[0]&&cG[1][2]){l(aO[2],CD);break a}var
-au=dN(d,b,aO,0)[1];a:{if(typeof
-au!=="number"&&6===au[0]){var
-cH=au[1];if(typeof
-cH==="number"&&7===cH&&ck(au[2]))break a}var
-ez=z(au),eA=h(j(CC),ez);l(aO[2],eA)}return 9}if(k(g,eP)){if(!k(g,dq)){var
-bg=av(c[2],Cq,Cp,a[2])(Co),cB=bg[1];if(17===cB[0]&&!cB[1])return l(c[2],Cs);var
-bi=ap(d,b,bg);if(typeof
-bi!=="number"&&8===bi[0]){var
-aN=bi[1];if(typeof
-aN!=="number"&&10===aN[0]){lJ(bg);return[9,aN[1],aN[2]]}}throw o([0,y,Cr],1)}var
-$=a[2];if(!aB(e(g,0))){var
-cs=Z(g,b);a:{if(cs){var
-ct=cs[1];if(typeof
-ct!=="number"&&14===ct[0]){var
-cx=1;break a}}var
-cx=0}if(cx){var
-as=at(g,b);if(typeof
-as!=="number"&&14===as[0]){var
-cz=as[3],cA=as[2];bh(d,b,c[2],g,cA,$);gC(b2,c[2],cA);return as[1]?[7,cz]:cz}throw o([0,y,Cl],1)}if(_(g,b)){var
-ex=h(j(Cm),g);return l(c[2],ex)}var
-ey=h(j(Cn),g);return l(c[2],ey)}var
-P=d[1];if(!ae(P[5],g)){if(A(P[7],g)){var
-et=m(j(Ci),g,g);return l(c[2],et)}if(w(g,cw)){var
-eu=h(j(Cj),g);return l(c[2],eu)}var
-ev=h(j(Ck),g);return l(c[2],ev)}fy(g,Cg);var
-cf=ae(d[3],g);if(!cf){if(0===ci(P,g)){var
-eq=B(P[6],g);bh(d,b,c[2],g,eq,$);return Q(P,[0,g,0,c[2],0])}var
-cq=ci(P,g),er=[1,g,p(function(a){return[5,a]},cq)];return eI(d,b,c,g,cq,0,B(P[6],g),er,$)}var
-be=cf[1],ch=be[3],cl=be[1],cm=d[7];a:b:if(cm){var
-cn=cm[1],bf=cn[1];if(typeof
-bf!=="number"&&0!==bf[0]){if(k(cn[4],cC))break b;if(!q(bf[1],g))break b;var
-ep=v(j(Ch),g,g,g);l(c[2],ep);break a}}var
-eg=be[2],ej=cl[7],co=aP(function(a,b){return[0,a[1],b]},ej,eg);if(0===ci(P,g)){bh(d,b,c[2],g,co,$);var
-ad=ch}else
-var
-el=0,em=cl[2],ad=eI(d,b,c,g,p(function(a){return a[1]},em),el,co,ch,$);if(!bp(function(a){return gM(a[3])},$))return ad;d[6][1]=[0,[0,c,g,$],d[6][1]];if(typeof
-ad!=="number"&&6===ad[0])return ad[1];return ad}}var
-bj=av(c[2],Cu,Ct,a[2]),cD=function(a){var
-c=ap(d,b,bj(a));if(typeof
-c!=="number"&&7===c[0])return cP(bj(a)[2]);return c},cE=cD(Cv);fC(0,bj(Cw)[2],cE);return[10,cE,cD(Cx)];case
-8:var
-cZ=a[2],F=a[1],aa=d[1];if(1-A(aa[5],F)){var
-eT=h(j(Db),F);l(c[2],eT)}var
-by=B(aa[5],F)[2][1],c0=A(d[3],F);if(c0){var
-c1=M(d[5],[0,F]);if(c1)var
-c3=k(by,c[2][1]),bz=c3?k(by,n):c3;else
-var
-bz=c1}else
-var
-bz=c0;if(bz){var
-eU=ew(by),eV=aw(j(Dc),F,F,F,F,eU,F);l(c[2],eV)}var
-c4=A(d[3],F),eW=c4?M(d[5],[0,F]):c4;if(eW){var
-eX=aC(j(Dd),F,F,F,F,F);l(c[2],eX)}if(0===ci(aa,F)){var
-eY=B(aa[6],F);bh(d,b,c[2],F,eY,cZ);return Q(aa,[0,F,0,c[2],0])}var
-c5=ci(aa,F),eZ=[1,F,p(function(a){return[5,a]},c5)];return eI(d,b,c,F,c5,0,B(aa[6],F),eZ,cZ);case
+aB=h(j(Fg),a3);break c;case
 9:var
-bA=a[2],bB=a[1],bD=ap(d,b,bB);if(typeof
-bD!=="number"&&7===bD[0])return cP(bB[2]);var
-aW=lF(d[1],c[2],bD,bA);if(typeof
-aW!=="number"&&14===aW[0]){var
-c6=bB[1],e0=6===c6[0]?c6[1]:De,e1=aW[2],e2=r(Dg,p(function(a){return i(a[1],Df)},e1)),e3=I(j(Dh),bA,e0,bA,e2);return l(c[2],e3)}return aW;case
+aB=h(j(Fi),a3);break c}var
+e9=aL(z(bK)),aB=h(j(Fh),e9)}var
+e8=h(j(Fe),aB),bG=l(aA[2],e8)}var
+bI=ms(bG);if(0!==bI[0])return l(aA[2],bI[1]);var
+c8=bI[1];c[1]=[2,c8[1],c8[2]];return 2}if(k(g,ca)){if(!k(g,bW))break b;if(k(g,bZ))break a}var
+a1=am(c[2],g,E8,a[2])(E7),a2=al(d,b,a1);if(typeof
+a2==="number")switch(a2){case
+5:return q(g,bZ)?6:7;case
+9:var
+e7=h(j(E_),g);return l(a1[2],e7)}else if(7===a2[0])return cL(a1[2]);var
+e4=aL(z(a2)),e6=m(j(E9),g,e4);return l(a1[2],e6)}var
+a4=am(c[2],Fl,Fk,a[2])(Fj),c$=a4[1];if(17===c$[0]){var
+dc=c$[1],dd=bJ(F(dc));v(function(a){var
+c=a[1];if(0!==c[0])return l(a[2],Fv);var
+b=c[1];if(Y(b,Fs)&&eR(b,Ft))return a_(dd,gV(bR(b)));var
+d=h(j(Fu),b);return l(a[2],d)},dc);c[1]=[4,aV(dd)];return 4}var
+da=a4[1],bL=6===da[0]?da[1]:Fm,aE=al(d,b,a4);c:{if(typeof
+aE==="number")switch(aE){case
+4:var
+a5=h(j(Fp),bL);break c;case
+9:var
+a5=h(j(Fq),bL);break c}else if(8===aE[0]){var
+db=aE[1];if(typeof
+db==="number"&&!db){var
+a5=h(j(Fr),bL);break c}}var
+e_=aL(z(aE)),a5=h(j(Fn),e_)}var
+e$=h(j(Fo),a5);return l(a4[2],e$)}if(0>=cx)return l(c[2],E6);if(!k(g,be)){var
+ai=am(c[2],EX,EW,a[2])(EV),c2=ai[1];c:if(5===c2[0]){var
+bC=c2[1];if(bC&&(0!==bC[1][0]||bC[2]))break c;var
+c6=ai[1];d:{if(5===c6[0]){var
+bE=c6[1];if(bE){var
+c7=bE[1];if(0===c7[0]&&!bE[2]){var
+bD=c7[1];break d}}}var
+bD=E4}if(1-mp(bD)){var
+e3=h(j(E5),bD);l(ai[2],e3)}return 5}var
+c4=ai[1],bz=6===c4[0]?c4[1]:EY,az=al(d,b,ai);c:{if(typeof
+az==="number")switch(az){case
+5:var
+a0=h(j(E1),bz);break c;case
+9:var
+a0=h(j(E2),bz);break c}else if(8===az[0]){var
+c5=az[1];if(typeof
+c5==="number"&&9===c5){var
+a0=h(j(E3),bz);break c}}var
+e1=aL(z(az)),a0=h(j(EZ),e1)}var
+e2=h(j(E0),a0);return l(ai[2],e2)}if(!k(g,bH)){var
+ah=am(c[2],EM,EL,a[2])(EK),cY=ah[1];if(5===cY[0]){var
+by=cY[1];if(!by)return l(ah[2],EU);var
+c1=by[1];if(0===c1[0]&&!by[2]){var
+aX=c1[1],aY=hd(aX);if(aY&&!aY[2]){c[1]=[3,aX];return 3}var
+eW=r(ES,aY),eX=F(aY),e0=J(j(ET),aX,eX,eW,aX);return l(ah[2],e0)}}var
+cZ=ah[1],c0=6===cZ[0]?cZ[1]:EN,aW=al(d,b,ah);c:{if(typeof
+aW==="number"){if(3===aW){var
+bw=h(j(EO),c0);break c}if(9===aW){var
+bw=h(j(EQ),c0);break c}}var
+eV=aL(z(aW)),bw=h(j(ER),eV)}var
+eU=h(j(EP),bw);return l(ah[2],eU)}if(!k(g,br)){var
+cV=am(c[2],EF,EE,a[2]);V(d,b,cV(EG),9);var
+aS=cV(EH),cW=aS[1];c:if(18===cW[0]&&cW[1][2]){l(aS[2],EJ);break c}var
+ay=ea(d,b,aS,0)[1];c:{if(typeof
+ay!=="number"&&6===ay[0]){var
+cX=ay[1];if(typeof
+cX==="number"&&11===cX&&ct(ay[2]))break c}var
+eS=z(ay),eT=h(j(EI),eS);l(aS[2],eT)}return 13}if(k(g,fl)){if(k(g,dG))break a;var
+bt=am(c[2],Ew,Ev,a[2])(Eu),cR=bt[1];if(17===cR[0]&&!cR[1])return l(c[2],Ey);var
+bu=al(d,b,bt);if(typeof
+bu!=="number"&&8===bu[0]){var
+aR=bu[1];if(typeof
+aR!=="number"&&10===aR[0]){mD(bt);return[9,aR[1],aR[2]]}}throw n([0,y,Ex],1)}}var
+bv=am(c[2],EA,Ez,a[2]),cT=function(a){var
+c=al(d,b,bv(a));if(typeof
+c!=="number"&&7===c[0])return cL(bv(a)[2]);return c},cU=cT(EB);f7(0,bv(EC)[2],cU);return[10,cU,cT(ED)]}var
+Z=a[2];if(!aC(e(g,0))){var
+cH=_(g,b);a:{if(cH){var
+cM=cH[1];if(typeof
+cM!=="number"&&14===cM[0]){var
+cO=1;break a}}var
+cO=0}if(cO){var
+aw=as(g,b);if(typeof
+aw!=="number"&&14===aw[0]){var
+cP=aw[3],cQ=aw[2];bm(d,b,c[2],g,cQ,Z);g8(b$,c[2],cQ);return aw[1]?[7,cP]:cP}throw n([0,y,Er],1)}if($(g,b)){var
+eO=h(j(Es),g);return l(c[2],eO)}var
+eP=h(j(Et),g);return l(c[2],eP)}var
+P=d[1];if(!ae(P[5],g)){if(A(P[7],g)){var
+eK=m(j(Eo),g,g);return l(c[2],eK)}if(x(g,cK)){var
+eL=h(j(Ep),g);return l(c[2],eL)}var
+eN=h(j(Eq),g);return l(c[2],eN)}f3(g,Em);var
+cy=ae(d[3],g);if(!cy){if(0===cr(P,g)){var
+eF=B(P[6],g);bm(d,b,c[2],g,eF,Z);return R(P,[0,g,0,c[2],0])}var
+cG=cr(P,g),eH=[1,g,p(function(a){return[5,a]},cG)];return ff(d,b,c,g,cG,0,B(P[6],g),eH,Z)}var
+bq=cy[1],cA=bq[3],cC=bq[1],cD=d[7];a:b:if(cD){var
+cE=cD[1],bs=cE[1];if(typeof
+bs!=="number"&&0!==bs[0]){if(k(cE[4],cS))break b;if(!q(bs[1],g))break b;var
+eE=u(j(En),g,g,g);l(c[2],eE);break a}}var
+eA=bq[2],eB=cC[7],cF=aU(function(a,b){return[0,a[1],b]},eB,eA);if(0===cr(P,g)){bm(d,b,c[2],g,cF,Z);var
+ad=cA}else
+var
+eC=0,eD=cC[2],ad=ff(d,b,c,g,p(function(a){return a[1]},eD),eC,cF,cA,Z);if(!bk(function(a){return hg(a[3])},Z))return ad;d[6][1]=[0,[0,c,g,Z],d[6][1]];if(typeof
+ad!=="number"&&6===ad[0])return ad[1];return ad;case
+8:var
+de=a[2],E=a[1],aa=d[1];if(1-A(aa[5],E)){var
+fg=h(j(Fw),E);l(c[2],fg)}var
+bN=B(aa[5],E)[2][1],df=A(d[3],E);if(df){var
+dh=M(d[5],[0,E]);if(dh)var
+di=k(bN,c[2][1]),bP=di?k(bN,o):di;else
+var
+bP=dh}else
+var
+bP=df;if(bP){var
+fh=e5(bN),fi=ax(j(Fx),E,E,E,E,fh,E);l(c[2],fi)}var
+dj=A(d[3],E),fj=dj?M(d[5],[0,E]):dj;if(fj){var
+fk=aD(j(Fy),E,E,E,E,E);l(c[2],fk)}if(0===cr(aa,E)){var
+fn=B(aa[6],E);bm(d,b,c[2],E,fn,de);return R(aa,[0,E,0,c[2],0])}var
+dk=cr(aa,E),fo=[1,E,p(function(a){return[5,a]},dk)];return ff(d,b,c,E,dk,0,B(aa[6],E),fo,de);case
+9:var
+bQ=a[2],bS=a[1],bT=al(d,b,bS);if(typeof
+bT!=="number"&&7===bT[0])return cL(bS[2]);var
+a7=mz(d[1],c[2],bT,bQ);if(typeof
+a7!=="number"&&14===a7[0]){var
+dl=bS[1],fq=6===dl[0]?dl[1]:Fz,fr=a7[2],fs=r(FB,p(function(a){return i(a[1],FA)},fr)),ft=J(j(FC),bQ,fq,bQ,fs);return l(c[2],ft)}return a7;case
 10:var
-C=a[1],G=a[2],c7=a[3];if(A(d[4],[0,C,G])){var
-bF=B(d[4],[0,C,G]),c8=bF[3],aY=bF[1];if(_(C,cN)){var
-e4=i(C,i(Di,G));lC(c[2],aY,e4)}var
-e5=bF[2],e6=aY[7],c9=aP(function(a,b){return[0,a[1],b]},e6,e5),c$=eH(d[1],aY);if(c$)var
-bG=eI(d,b,c,i(C,i(Dj,G)),c$,0,c9,c8,c7);else{var
-e7=i(C,i(Dk,G));bh(d,b,c[2],e7,c9,c7);var
-bG=c8}return aY[6]?[7,bG]:bG}if(!k(G,cC)&&A(d[1][5],C)){var
-fv=h(j(Ek),C);return l(c[2],fv)}a:{if(!A(d[1][5],C)&&!A(d[1][4],C))break a;if(!aB(e(G,0))){fy(C,G);var
-fs=A(d[2],[0,C,G])?v(j(Ei),G,C,G):I(j(Ej),C,G,C,G);return l(c[2],fs)}}if(A(d[1][4],C)){if(1-w(G,dM(d[1],C)))lN(d[1],c[2],C,G);var
-e9=I(j(Dl),C,G,C,G);return l(c[2],e9)}if(k(C,eQ)){if(!k(C,cr)){var
-aD=a[2];if(k(aD,f8)){var
-fl=V(function(a){var
-b=4===a[1]?1:0,c=b?q(a[2],aD):b;return c},eE)?m(j(DV),aD,aD):h(j(DW),aD);return l(c[2],fl)}U(d,b,av(c[2],D0,DZ,a[3])(DY),DX);return D1}if(!k(C,ei)){var
-de=a[2];if(k(de,kf)){var
-fk=h(j(DQ),de);return l(c[2],fk)}if(1-d[10])l(c[2],DR);bh(d,b,c[2],DT,DS,a[3]);return DU}if(!k(C,hO)){var
-K=a[2];if(!k(K,jW)){bh(d,b,c[2],DP,0,a[3]);return 6}if(!k(K,jd)){bh(d,b,c[2],DN,DM,a[3]);return DO}if(!k(K,hE)){bh(d,b,c[2],DK,DJ,a[3]);return DL}if(!k(K,jV)){bh(d,b,c[2],DH,DG,a[3]);return DI}if(k(K,hw)&&k(K,ka)){var
-ff=h(j(DB),K);return l(c[2],ff)}var
-fg=a[3],fh=i(DE,K),dc=av(c[2],fh,DD,fg)(DC),aZ=ap(d,b,dc);if(typeof
-aZ!=="number"&&8===aZ[0]){var
-dd=aZ[1];return q(K,hw)?[12,dd]:[8,dd]}var
-fi=aX(z(aZ)),fj=m(j(DF),K,fi);return l(dc[2],fj)}if(!k(C,bC)){var
-aA=a[2];if(k(aA,fc)){var
-fe=V(function(a){var
-b=3===a[1]?1:0,c=b?q(a[2],aA):b;return c},eE)?m(j(Du),aA,aA):h(j(Dv),aA);return l(c[2],fe)}U(d,b,av(c[2],Dz,Dy,a[3])(Dx),Dw);return DA}if(k(C,bk)){if(A(d[1][7],C)){var
-e$=a[2],fa=v(j(Dm),C,C,e$);return l(c[2],fa)}var
-fb=h(j(Dn),C);return l(c[2],fb)}var
-da=a[2];if(k(da,dh)){var
-fd=h(j(Do),da);return l(c[2],fd)}U(d,b,av(c[2],Ds,Dr,a[3])(Dq),Dp);return Dt}var
-ah=a[2];if(k(ah,fR)){if(!k(ah,hK)){U(d,b,av(c[2],D9,D8,a[3])(D7),5);return D_}if(k(ah,ek)&&k(ah,d4)){var
-fm=h(j(D2),ah);return l(c[2],fm)}var
-fn=a[3],fo=i(D5,ah);U(d,b,av(c[2],fo,D4,fn)(D3),6);return D6}var
-aE=av(c[2],Ea,D$,a[3]),ai=ap(d,b,aE(Eb));a:{if(typeof
-ai==="number"){if(6>=ai)break a}else
-switch(ai[0]){case
-7:cP(aE(Eh)[2]);break a;case
+w=a[1],G=a[2],dn=a[3];if(A(d[4],[0,w,G])){var
+bU=B(d[4],[0,w,G]),dp=bU[3],a8=bU[1];if($(w,c3)){var
+fu=i(w,i(FD,G));mw(c[2],a8,fu)}var
+fv=bU[2],fw=a8[7],dr=aU(function(a,b){return[0,a[1],b]},fw,fv),ds=fe(d[1],a8);if(ds)var
+bV=ff(d,b,c,i(w,i(FE,G)),ds,0,dr,dp,dn);else{var
+fx=i(w,i(FF,G));bm(d,b,c[2],fx,dr,dn);var
+bV=dp}return a8[6]?[7,bV]:bV}if(!k(G,cS)&&A(d[1][5],w)){var
+fY=h(j(GP),w);return l(c[2],fY)}a:{if(!A(d[1][5],w)&&!A(d[1][4],w))break a;if(!aC(e(G,0))){f3(w,G);var
+fW=A(d[2],[0,w,G])?u(j(GN),G,w,G):J(j(GO),w,G,w,G);return l(c[2],fW)}}if(A(d[1][4],w)){if(1-x(G,d$(d[1],w)))mH(d[1],c[2],w,G);var
+fy=J(j(FG),w,G,w,G);return l(c[2],fy)}var
+dt=aT(w,eJ);a:{if(0<=dt){if(0>=dt){var
+dz=a[2];if(k(dz,k0)){var
+fO=h(j(Gj),dz);return l(c[2],fO)}if(1-d[10])l(c[2],Gk);bm(d,b,c[2],Gm,Gl,a[3]);return Gn}if(k(w,be)){if(!k(w,is)){var
+K=a[2];if(!k(K,kF)){bm(d,b,c[2],F_,0,a[3]);return 10}if(!k(K,go)){bm(d,b,c[2],F8,F7,a[3]);return F9}if(!k(K,id)){bm(d,b,c[2],F5,F4,a[3]);return F6}if(!k(K,kE)){bm(d,b,c[2],F2,F1,a[3]);return F3}if(k(K,h6)&&k(K,kV)){var
+fF=h(j(FW),K);return l(c[2],fF)}var
+fH=a[3],fI=i(FZ,K),dv=am(c[2],fI,FY,fH)(FX),a9=al(d,b,dv);if(typeof
+a9!=="number"&&8===a9[0]){var
+dx=a9[1];return q(K,h6)?[12,dx]:[8,dx]}var
+fJ=aL(z(a9)),fL=m(j(F0),K,fJ);return l(dv[2],fL)}if(k(w,bH)){if(k(w,br))break a;var
+du=a[2];if(k(du,dw)){var
+fC=h(j(FJ),du);return l(c[2],fC)}V(d,b,am(c[2],FN,FM,a[3])(FL),FK);return FO}var
+aF=a[2];if(k(aF,fK)){var
+fE=U(function(a){var
+b=3===a[1]?1:0,c=b?q(a[2],aF):b;return c},d_)?m(j(FP),aF,aF):h(j(FQ),aF);return l(c[2],fE)}V(d,b,am(c[2],FU,FT,a[3])(FS),FR);return FV}if(!k(a[2],gs)){V(d,b,am(c[2],Gh,Gg,a[3])(Gf),Ge);return Gi}}else{if(!k(w,fm)){var
+ak=a[2];if(k(ak,gj)){if(!k(ak,io)){V(d,b,am(c[2],GC,GB,a[3])(GA),9);return GD}if(k(ak,eM)&&k(ak,es)){var
+fQ=h(j(Gv),ak);return l(c[2],fQ)}var
+fR=a[3],fS=i(Gy,ak);V(d,b,am(c[2],fS,Gx,fR)(Gw),10);return Gz}var
+aI=am(c[2],GF,GE,a[3]),an=al(d,b,aI(GG));b:{if(typeof
+an==="number")switch(an){case
+5:case
+6:case
+7:case
+8:case
+11:case
+12:case
+13:break;default:break b}else
+switch(an[0]){case
+7:cL(aI(GM)[2]);break b;case
 0:case
 2:case
 5:case
 6:case
 13:case
 14:break;default:var
-fr=aE(Eg)[2];lM(d[1],fr,ai);break a}var
-fp=z(ai),fq=h(j(Ee),fp);l(aE(Ef)[2],fq)}U(d,b,aE(Ec),ai);return Ed;case
-11:var
-R=a[1],df=R[1];if(17===df[0]&&!df[1]&&!k(a[2],gf))return l(c[2],E2);var
-E=a[3],f=a[2],bI=ap(d,b,R);a:{if(typeof
-bI!=="number"&&7===bI[0]){var
-S=l(R[2],E1);break a}var
-S=bI}var
-dg=R[1],J=6===dg[0]?dg[1]:z(S);a:{if(typeof
-S!=="number"&&3===S[0]&&k(f,aj)){var
-gn=B(d[1][1],S[1])[5],dK=cg(function(a){return _(f,B(d[1][8],a[1]))},gn);if(dK){var
-b4=dK[1][1];R[1]=[19,[0,R[1],R[2],[0,S]],b4];R[3]=[0,[13,b4]];var
-dL=[13,b4]}else
+fV=aI(GL)[2];mG(d[1],fV,an);break b}var
+fT=z(an),fU=h(j(GJ),fT);l(aI(GK)[2],fU)}V(d,b,aI(GH),an);return GI}if(!k(w,cB)){var
+aH=a[2];if(k(aH,gC)){var
+fP=U(function(a){var
+b=4===a[1]?1:0,c=b?q(a[2],aH):b;return c},d_)?m(j(Go),aH,aH):h(j(Gp),aH);return l(c[2],fP)}V(d,b,am(c[2],Gt,Gs,a[3])(Gr),Gq);return Gu}if(k(w,ca)&&k(w,bZ)&&k(w,dL))break a}var
+aj=a[2],fM=as(w,F$);if(U(function(a){var
+b=t(a[1],fM),c=b?q(a[2],aj):b;return c},d_))var
+fN=fc(w),dy=J(j(Ga),aj,w,fN,aj);else
 var
-dL=S;var
-x=dL;break a}var
-x=S}if(typeof
-x!=="number")switch(x[0]){case
+dy=k(w,dL)?k(w,be)?u(j(Gb),w,aj,w):h(j(Gc),aj):h(j(Gd),aj);return l(c[2],dy)}if(A(d[1][7],w)){var
+fz=a[2],fA=u(j(FH),w,w,fz);return l(c[2],fA)}var
+fB=h(j(FI),w);return l(c[2],fB);case
+11:var
+Q=a[1],dA=Q[1];if(17===dA[0]&&!dA[1]&&!k(a[2],gK))return l(c[2],Hv);var
+D=a[3],f=a[2],bX=al(d,b,Q);a:{if(typeof
+bX!=="number"&&7===bX[0]){var
+S=l(Q[2],Hu);break a}var
+S=bX}var
+dB=Q[1],H=6===dB[0]?dB[1]:z(S);a:{if(typeof
+S!=="number"&&3===S[0]&&k(f,ag)){var
+gR=B(d[1][1],S[1])[5],d3=cp(function(a){return $(f,B(d[1][8],a[1]))},gR);if(d3){var
+cg=d3[1][1];Q[1]=[19,[0,Q[1],Q[2],[0,S]],cg];Q[3]=[0,[13,cg]];var
+d4=[13,cg]}else
+var
+d4=S;var
+C=d4;break a}var
+C=S}if(typeof
+C!=="number")switch(C[0]){case
 5:var
-dF=x[1],gh=m(j(EW),dF,dF);return l(c[2],gh);case
+dZ=C[1],gL=m(j(Hp),dZ,dZ);return l(c[2],gL);case
 13:var
-bZ=x[1],dG=B(d[1][8],bZ),dH=Z(f,dG);if(dH){var
-b1=dH[1],dI=b1[3],gi=b1[2],gj=i(J,i(EX,f));bh(d,b,c[2],gj,gi,E);return b1[1]?[7,dI]:dI}if(q(f,aj)){var
-gk=h(j(EY),bZ);return l(c[2],gk)}var
-gl=r(EZ,p(function(a){return gL(a[1],a[2])},dG)),gm=v(j(E0),bZ,f,gl);return l(c[2],gm);case
+ce=C[1],d0=B(d[1][8],ce),d1=_(f,d0);if(d1){var
+cf=d1[1],d2=cf[3],gM=cf[2],gN=i(H,i(Hq,f));bm(d,b,c[2],gN,gM,D);return cf[1]?[7,d2]:d2}if(q(f,ag)){var
+gO=h(j(Hr),ce);return l(c[2],gO)}var
+gP=r(Hs,p(function(a){return hf(a[1],a[2])},d0)),gQ=u(j(Ht),ce,f,gP);return l(c[2],gQ);case
 0:case
 2:case
 6:case
 7:case
-14:break;default:if(q(f,aj)){var
-f9=i(J,EK);U(d,b,av(c[2],f9,EJ,E)(EI),x);lM(d[1],c[2],x);return 6}if(typeof
-x!=="number")switch(x[0]){case
+14:break;default:if(q(f,ag)){var
+gA=i(H,Hd);V(d,b,am(c[2],gA,Hc,D)(Hb),C);mG(d[1],c[2],C);return 10}if(typeof
+C!=="number")switch(C[0]){case
 8:var
-f_=x[1];return B4(d,b,c,i(J,i(EL,f)),f_,f,E);case
+gB=C[1];return D9(d,b,c,i(H,i(He,f)),gB,f,D);case
 9:var
-ak=x[2],T=x[1],f$=i(J,i(EM,f)),hg=c[2],O=function(a,b){return av(hg,f$,a,b)};if(!k(f,cU)){O(0,E);return[8,[10,T,ak]]}if(!k(f,c2)){U(d,b,O(HS,E)(HR),T);return[12,ak]}if(!k(f,e_)){U(d,b,O(HQ,E)(HP),T);return 6}if(!k(f,bJ)){O(0,E);return 6}if(!k(f,fO)){O(0,E);return[8,T]}if(!k(f,bx)){O(0,E);return 0}if(!k(f,dm)){O(0,E);return[8,ak]}if(!k(f,af)){var
-d$=O(HM,E);U(d,b,d$(HN),T);U(d,b,d$(HO),ak);return[9,T,ak]}if(k(f,e8)){var
-hh=h(j(HJ),f);return l(c[2],hh)}U(d,b,O(HL,E)(HK),T);return[9,T,ak];case
+ao=C[2],T=C[1],gD=i(H,i(Hf,f)),hK=c[2],O=function(a,b){return am(hK,gD,a,b)};if(!k(f,c_)){O(0,D);return[8,[10,T,ao]]}if(!k(f,dg)){V(d,b,O(Kn,D)(Km),T);return[12,ao]}if(!k(f,fG)){V(d,b,O(Kl,D)(Kk),T);return 10}if(!k(f,bO)){O(0,D);return 10}if(!k(f,gg)){O(0,D);return[8,T]}if(!k(f,bB)){O(0,D);return 0}if(!k(f,dD)){O(0,D);return[8,ao]}if(!k(f,af)){var
+eu=O(Kh,D);V(d,b,eu(Ki),T);V(d,b,eu(Kj),ao);return[9,T,ao]}if(k(f,fD)){var
+hL=h(j(Ke),f);return l(c[2],hL)}V(d,b,O(Kg,D)(Kf),T);return[9,T,ao];case
 11:var
-al=x[1],ga=i(J,i(EN,f)),hi=c[2],aq=function(a,b){return av(hi,ga,a,b)};if(k(f,i3)){if(!k(f,e_)){U(d,b,aq(HZ,E)(HY),al);return 6}if(k(f,ja)){if(!k(f,bJ)){aq(0,E);return 6}if(!k(f,bx)){aq(0,E);return 0}if(k(f,bU)){if(!k(f,dm)){aq(0,E);return[8,al]}if(k(f,af)&&k(f,e8)){var
-hj=h(j(HT),f);return l(c[2],hj)}U(d,b,aq(HV,E)(HU),al);return[11,al]}}}U(d,b,aq(HX,E)(HW),[11,al]);return[11,al];case
+ap=C[1],gE=i(H,i(Hg,f)),hM=c[2],au=function(a,b){return am(hM,gE,a,b)};if(k(f,jN)){if(!k(f,fG)){V(d,b,au(Ku,D)(Kt),ap);return 10}if(k(f,jW)){if(!k(f,bO)){au(0,D);return 10}if(!k(f,bB)){au(0,D);return 0}if(k(f,b3)){if(!k(f,dD)){au(0,D);return[8,ap]}if(k(f,af)&&k(f,fD)){var
+hN=h(j(Ko),f);return l(c[2],hN)}V(d,b,au(Kq,D)(Kp),ap);return[11,ap]}}}V(d,b,au(Ks,D)(Kr),[11,ap]);return[11,ap];case
 12:var
-bX=x[1];if(!k(f,fX)){var
-gd=i(J,EU),bY=av(c[2],gd,ET,E)(ES),aI=ap(d,b,bY);if(ck(aI))return[6,bX,aI];if(typeof
-aI!=="number"&&7===aI[0])return cP(bY[2]);var
-ge=aX(z(aI)),gg=h(j(EV),ge);return l(bY[2],gg)}if(k(f,eS)){var
-gb=h(j(EO),f);return l(c[2],gb)}var
-gc=i(J,ER);U(d,b,av(c[2],gc,EQ,E)(EP),bX);return bX}}if(ck(x)&&q(f,a9)&&0===cj(d[1],x)){var
-fw=i(J,El);av(c[2],fw,0,E);return 5}var
-di=cj(d[1],x);if(!di){var
-bQ=eF(x),fP=bQ?A(d[2],[0,bQ[1],f]):bQ;if(fP){var
-fQ=[0,c_(eF(x)),f],bR=B(d[2],fQ),dw=bR[3],bS=bR[1];lC(c[2],bS,f);var
-fS=bR[2],fT=bS[7],fU=aP(function(a,b){return[0,a[1],b]},fT,fS),fV=i(J,i(Es,f));bh(d,b,c[2],fV,fU,E);return bS[6]?[7,dw]:dw}var
-bT=ao(function(a){return t(a[1],x)})(eE),dx=cg(function(a){return q(a[2],f)},bT);if(dx){var
-dz=dx[1],fW=dz[3],fY=i(J,i(Et,f));bh(d,b,c[2],fY,fW,E);u(function(a){var
+cc=C[1];if(!k(f,gq)){var
+gH=i(H,Hn),cd=am(c[2],gH,Hm,D)(Hl),aM=al(d,b,cd);if(ct(aM))return[6,cc,aM];if(typeof
+aM!=="number"&&7===aM[0])return cL(cd[2]);var
+gI=aL(z(aM)),gJ=h(j(Ho),gI);return l(cd[2],gJ)}if(k(f,fp)){var
+gF=h(j(Hh),f);return l(c[2],gF)}var
+gG=i(H,Hk);V(d,b,am(c[2],gG,Hj,D)(Hi),cc);return cc}}if(ct(C)&&q(f,bb)&&0===cs(d[1],C)){var
+fZ=i(H,GQ);am(c[2],fZ,0,D);return 9}var
+dE=cs(d[1],C);if(!dE){var
+b4=fb(C),ge=b4?A(d[2],[0,b4[1],f]):b4;if(ge){var
+gf=[0,dm(fb(C)),f],b6=B(d[2],gf),dQ=b6[3],b7=b6[1];mw(c[2],b7,f);var
+gh=b6[2],gi=b7[7],gk=aU(function(a,b){return[0,a[1],b]},gi,gh),gl=i(H,i(GX,f));bm(d,b,c[2],gl,gk,D);return b7[6]?[7,dQ]:dQ}var
+b8=at(function(a){return t(a[1],C)})(d_),dR=cp(function(a){return q(a[2],f)},b8);if(dR){var
+dS=dR[1],gm=dS[3],gn=i(H,i(GY,f));bm(d,b,c[2],gn,gm,D);v(function(a){var
 c=a[3][1];if(0===c[0]){var
-b=c[1];a:if(q(a[1],dl)){if(!bn(b,Eu)&&!en(b,a4(18)))break a;var
-d=m(j(Ev),lx,b);return l(a[3][2],d)}}return},E);return dz[4]}if(0!==bT){var
-dC=eF(x);if(dC)fy(dC[1],f);var
-f3=function(a){var
-b=a[3],c=r(EC,p(function(a){var
-b=z(a[2]),c=a[1];return m(j(EB),c,b)},b)),d=a[2];return m(j(ED),d,c)},dD=eF(x);if(dD)var
-bV=dD[1],f4=fF(bV),dE=I(j(EE),bV,f4,bV,f);else
+b=c[1];a:if(q(a[1],dC)){if(!bh(b,GZ)&&!eQ(b,aZ(18)))break a;var
+d=m(j(G0),mr,b);return l(a[3][2],d)}}return},D);return dS[4]}if(0!==b8){var
+dW=fb(C);if(dW)f3(dW[1],f);var
+gv=function(a){var
+b=a[3],c=r(G7,p(function(a){var
+b=z(a[2]),c=a[1];return m(j(G6),c,b)},b)),d=a[2];return m(j(G8),d,c)},dX=fb(C);if(dX)var
+b_=dX[1],gw=fc(b_),dY=J(j(G9),b_,gw,b_,f);else
 var
-dE=EH;var
-f5=r(EF,p(f3,bT)),f6=db(aX(z(x))),f7=I(j(EG),f6,f,f5,dE);return l(c[2],f7)}if(typeof
-x!=="number"&&3===x[0]){var
-a2=x[1],f1=B(d[1][1],a2)[5],dA=ft(function(a){return B(d[1][8],a[1])},f1);if(0===dA)var
-dB=m(j(Ex),a2,a2);else
+dY=Ha;var
+gx=r(G_,p(gv,b8)),gy=dq(aL(z(C))),gz=J(j(G$),gy,f,gx,dY);return l(c[2],gz)}if(typeof
+C!=="number"&&3===C[0]){var
+bc=C[1],gt=B(d[1][1],bc)[5],dT=eY(function(a){return B(d[1][8],a[1])},gt);if(0===dT)var
+dU=m(j(G2),bc,bc);else
 var
-f2=r(Ez,es(bo,p(function(a){return i(a[1],Ey)},dA))),dB=m(j(EA),a2,f2);return l(c[2],dB)}var
-fZ=z(x),f0=h(j(Ew),fZ);return l(c[2],f0)}var
-L=di[1],dj=ae(d[2],[0,L,f]);if(dj){var
-bL=dj[1],dk=bL[3],aF=bL[1],fx=bL[2],fz=aF[7],dn=aP(function(a,b){return[0,a[1],b]},fz,fx);a:{if(typeof
-x!=="number"&&1===x[0]){var
-bM=x[2];break a}var
-bM=0}var
-bN=aF[1];a:{if(typeof
-bN!=="number"&&0===bN[0]&&0!==bM){var
-fI=bN[3][2],a0=p(function(a){return a[1]},fI);break a}var
-a0=0}a:{var
-fA=aF[3];if(!a0&&!fA){var
-fH=i(J,i(En,f));bh(d,b,c[2],fH,dn,E);var
-bO=dk;break a}var
-fD=fu(a0,bM),fE=aF[3],fG=H(a0,p(function(a){return a[1]},fE)),bO=eI(d,b,c,i(J,i(Em,f)),fG,fD,dn,dk,E)}return aF[6]?[7,bO]:bO}a:{if(typeof
-x!=="number"&&1===x[0]){var
-dp=b0(d[1],L,x[2]);break a}var
-dp=cu(ae(d[1][6],L),0)}var
-dr=Z(f,dp);a:{if(dr){var
-ds=dr[1];if(typeof
-ds!=="number"&&14===ds[0]){var
-dt=1;break a}}var
-dt=0}if(!dt){if(_(f,cu(ae(d[1][6],L),0))){var
-fL=v(j(Eq),f,J,f);return l(c[2],fL)}fy(L,f);var
-fM=fF(L),fN=aC(j(Er),L,f,fM,L,f);return l(c[2],fN)}a:{if(typeof
-x!=="number"&&1===x[0]){var
-du=b0(d[1],L,x[2]);break a}var
-du=B(d[1][6],L)}var
-aH=at(f,du);if(typeof
-aH!=="number"&&14===aH[0]){var
-dv=aH[3],fJ=aH[2],fK=i(J,i(Ep,f));bh(d,b,c[2],fK,fJ,E);return aH[1]?[7,dv]:dv}throw o([0,y,Eo],1);case
+gu=r(G4,eZ(aT,p(function(a){return i(a[1],G3)},dT))),dU=m(j(G5),bc,gu);return l(c[2],dU)}var
+gp=z(C),gr=h(j(G1),gp);return l(c[2],gr)}var
+L=dE[1],dF=ae(d[2],[0,L,f]);if(dF){var
+bY=dF[1],dH=bY[3],aJ=bY[1],f0=bY[2],f1=aJ[7],dI=aU(function(a,b){return[0,a[1],b]},f1,f0);a:{if(typeof
+C!=="number"&&1===C[0]){var
+b0=C[2];break a}var
+b0=0}var
+b1=aJ[1];a:{if(typeof
+b1!=="number"&&0===b1[0]&&0!==b0){var
+f_=b1[3][2],ba=p(function(a){return a[1]},f_);break a}var
+ba=0}a:{var
+f2=aJ[3];if(!ba&&!f2){var
+f9=i(H,i(GS,f));bm(d,b,c[2],f9,dI,D);var
+b2=dH;break a}var
+f4=fX(ba,b0),f5=aJ[3],f8=I(ba,p(function(a){return a[1]},f5)),b2=ff(d,b,c,i(H,i(GR,f)),f8,f4,dI,dH,D)}return aJ[6]?[7,b2]:b2}a:{if(typeof
+C!=="number"&&1===C[0]){var
+dJ=b9(d[1],L,C[2]);break a}var
+dJ=cI(ae(d[1][6],L),0)}var
+dK=_(f,dJ);a:{if(dK){var
+dM=dK[1];if(typeof
+dM!=="number"&&14===dM[0]){var
+dN=1;break a}}var
+dN=0}if(!dN){if($(f,cI(ae(d[1][6],L),0))){var
+gb=u(j(GV),f,H,f);return l(c[2],gb)}f3(L,f);var
+gc=fc(L),gd=aD(j(GW),L,f,gc,L,f);return l(c[2],gd)}a:{if(typeof
+C!=="number"&&1===C[0]){var
+dO=b9(d[1],L,C[2]);break a}var
+dO=B(d[1][6],L)}var
+aK=as(f,dO);if(typeof
+aK!=="number"&&14===aK[0]){var
+dP=aK[3],f$=aK[2],ga=i(H,i(GU,f));bm(d,b,c[2],ga,f$,D);return aK[1]?[7,dP]:dP}throw n([0,y,GT],1);case
 12:var
-W=a[1],dO=a[2];if(!a[3]&&A(d[1][4],W)){if(1-w(dO,dM(d[1],W)))lN(d[1],c[2],W,dO);return[4,W]}if(!w(W,E3)){var
-gt=h(j(E$),W);return l(c[2],gt)}if(k(W,a7)){if(k(W,a1))return l(c[2],E4);var
-b5=a[2];if(!k(b5,dy)){var
-dR=a[3];return dR?l(dR[1][2],E7):l(c[2],E8)}if(k(b5,b3)){var
-go=h(j(E5),b5);return l(c[2],go)}var
-dP=a[3];if(!dP)return l(c[2],E6);var
-dQ=dP[1],b6=ap(d,b,dQ);if(typeof
-b6!=="number"&&7===b6[0])return cP(dQ[2]);return[12,b6]}var
-dS=a[3],a3=a[2],dT=k(a3,cy),gp=dT?k(a3,ef):dT;if(gp){var
-gq=h(j(E9),a3);l(c[2],gq)}if(dS){var
-gr=h(j(E_),a3);l(dS[1][2],gr)}return 6;case
+W=a[1],d5=a[2];if(!a[3]&&A(d[1][4],W)){if(1-x(d5,d$(d[1],W)))mH(d[1],c[2],W,d5);return[4,W]}if(!x(W,Hw)){var
+gX=h(j(HE),W);return l(c[2],gX)}if(k(W,a$)){if(k(W,a6))return l(c[2],Hx);var
+ch=a[2];if(!k(ch,dV)){var
+d9=a[3];return d9?l(d9[1][2],HA):l(c[2],HB)}if(k(ch,cb)){var
+gS=h(j(Hy),ch);return l(c[2],gS)}var
+d6=a[3];if(!d6)return l(c[2],Hz);var
+d8=d6[1],ci=al(d,b,d8);if(typeof
+ci!=="number"&&7===ci[0])return cL(d8[2]);return[12,ci]}var
+eb=a[3],bd=a[2],ec=k(bd,cN),gT=ec?k(bd,eG):ec;if(gT){var
+gU=h(j(HC),bd);l(c[2],gU)}if(eb){var
+gW=h(j(HD),bd);l(eb[1][2],gW)}return 10;case
 13:var
-dU=a[1];if(1-d[9]){var
-dV=d[7];if(dV)var
-dW=dV[1],gu=q(dW[4],hD)?Fa:dW[4],dX=h(j(Fb),gu);else
+ed=a[1];if(1-d[9]){var
+ee=d[7];if(ee)var
+ef=ee[1],gY=q(ef[4],ic)?HF:ef[4],eg=h(j(HG),gY);else
 var
-dX=Fd;l(c[2],dX)}var
-a5=ap(d,b,dU);if(typeof
-a5!=="number"&&7===a5[0])return a5[1];var
-gv=z(a5),gw=h(j(Fc),gv);return l(dU[2],gw);case
+eg=HI;l(c[2],eg)}var
+bf=al(d,b,ed);if(typeof
+bf!=="number"&&7===bf[0])return bf[1];var
+gZ=z(bf),g0=h(j(HH),gZ);return l(ed[2],g0);case
 14:var
-a8=a[1],dY=d[7];if(dY)var
-dZ=dY[1],gx=0===dZ[1]?l(c[2],Fe):dZ,ab=gx;else
+bg=a[1],eh=d[7];if(eh)var
+ei=eh[1],g1=0===ei[1]?l(c[2],HJ):ei,ab=g1;else
 var
-ab=l(c[2],Fj);var
-d0=a8[1];if(13===d0[0])var
-a_=d0[1];else if(ab[6])var
-gy=db(eG(ab)),gz=h(j(Ff),gy),a_=l(a8[2],gz);else
+ab=l(c[2],HO);var
+ej=bg[1];if(13===ej[0])var
+bi=ej[1];else if(ab[6])var
+g2=dq(fd(ab)),g3=h(j(HK),g2),bi=l(bg[2],g3);else
 var
-a_=a8;var
-gA=ap(d,b,a8);if(1-lH(ab,b,a_)){a:{if(0===ab[3]&&0===ab[2]){var
-d1=Fg;break a}var
-d1=Fi}var
-gB=eG(ab),gD=m(j(Fh),gB,d1);l(a_[2],gD)}return gA;case
+bi=bg;var
+g4=al(d,b,bg);if(1-mB(ab,b,bi)){a:{if(0===ab[3]&&0===ab[2]){var
+ek=HL;break a}var
+ek=HN}var
+g5=fd(ab),g6=m(j(HM),g5,ek);l(bi[2],g6)}return g4;case
 15:var
-b7=a[1],d2=d[7],a$=d2?d2[1]:l(c[2],Fv),ba=d[8];a:{if(typeof
-ba!=="number"&&6===ba[0]){var
-X=ba[2];break a}var
-gE=z(ba),gF=eG(a$),gG=m(j(Fk),gF,gE),X=l(c[2],gG)}var
-aJ=ap(d,b,b7);if(typeof
-aJ!=="number")switch(aJ[0]){case
+cj=a[1],el=d[7],bj=el?el[1]:l(c[2],H0),bl=d[8];a:{if(typeof
+bl!=="number"&&6===bl[0]){var
+X=bl[2];break a}var
+g7=z(bl),g9=fd(bj),g_=m(j(HP),g9,g7),X=l(c[2],g_)}var
+aN=al(d,b,cj);if(typeof
+aN!=="number")switch(aN[0]){case
 6:var
-am=aJ[2],an=d[1],gK=bs(an,X),b8=eD(bs(an,am),gK);if(0!==b8){a:{if(typeof
-am!=="number"&&2===am[0]&&3<D(b8)){var
-bb=[0,am[1],0];break a}var
-bb=iF(an,am,b8)}var
-gN=bs(an,X),gO=es(bo,H(bs(an,am),gN)),d3=cg(function(a){return t(es(bo,a[2]),gO)},dJ);a:if(d3)var
-gP=d3[1][1],b9=h(j(Fm),gP);else{if(typeof
+aq=aN[2],ar=d[1],hb=bx(ar,X),ck=fa(bx(ar,aq),hb);if(0!==ck){a:{if(typeof
+aq!=="number"&&2===aq[0]&&3<F(ck)){var
+bn=[0,aq[1],0];break a}var
+bn=jm(ar,aq,ck)}var
+hc=bx(ar,X),he=eZ(aT,I(bx(ar,aq),hc)),em=cp(function(a){return t(eZ(aT,a[2]),he)},d7);a:if(em)var
+hh=em[1][1],cl=h(j(HR),hh);else{if(typeof
 X!=="number"&&2===X[0]){var
-d5=X[1];if(!_(d5,dJ)){var
-gX=fB(bb),b9=m(j(Ft),gX,d5);break a}}var
-gU=q(a$[4],hD)?Fo:a$[4],cd=i(r(Bz,p(db,cv(95,gU))),By),gV=[0,z(X),bb],gW=r(Fr,p(function(a){return i(Fq,i(a,Fp))},gV)),b9=v(j(Fs),cd,cd,gW)}var
-gQ=bH(an,X),gR=eG(a$),gS=fB(bb),gT=I(j(Fn),gS,gR,gQ,b9);l(c[2],gT)}return aJ[1];case
-7:return l(b7[2],Fu)}var
-gH=z(aJ),gI=h(j(Fl),gH);return l(b7[2],gI);case
-16:return lL(d,b,c,a[1],a[2],0);case
+en=X[1];if(!$(en,d7)){var
+hp=f6(bn),cl=m(j(HY),hp,en);break a}}var
+hm=q(bj[4],ic)?HT:bj[4],cv=i(r(DE,p(dq,cJ(95,hm))),DD),hn=[0,z(X),bn],ho=r(HW,p(function(a){return i(HV,i(a,HU))},hn)),cl=u(j(HX),cv,cv,ho)}var
+hi=bM(ar,X),hj=fd(bj),hk=f6(bn),hl=J(j(HS),hk,hj,hi,cl);l(c[2],hl)}return aN[1];case
+7:return l(cj[2],HZ)}var
+g$=z(aN),ha=h(j(HQ),g$);return l(cj[2],ha);case
+16:return mF(d,b,c,a[1],a[2],0);case
 17:var
-b_=a[1];if(!b_)return l(c[2],Fw);var
-d6=b_[1],b$=ap(d,b,d6);a:{if(typeof
-b$!=="number"&&7===b$[0]){var
-ca=cP(d6[2]);break a}var
-ca=b$}var
-gY=b_[2];u(function(a){return U(d,b,a,ca)},gY);return[8,ca];case
-18:return l(c[2],BC);case
+cm=a[1];if(!cm)return l(c[2],H1);var
+eo=cm[1],cn=al(d,b,eo);a:{if(typeof
+cn!=="number"&&7===cn[0]){var
+co=cL(eo[2]);break a}var
+co=cn}var
+hq=cm[2];v(function(a){return V(d,b,a,co)},hq);return[8,co];case
+18:return l(c[2],DH);case
 19:return[13,a[2]];case
 20:return[3,a[2]];case
 21:var
-bc=Q(d[1],a[1]);if(typeof
-bc!=="number")switch(bc[0]){case
-8:return l(c[2],Fy);case
-9:return l(c[2],Fz);case
-11:return bc}var
-gZ=aX(z(bc)),g0=h(j(Fx),gZ);return l(c[2],g0);default:var
-cb=a[3],N=a[2],ac=a[1],aK=Q(d[1],ac),bd=z(aK);a:if(typeof
-aK!=="number"){switch(aK[0]){case
+bo=R(d[1],a[1]);if(typeof
+bo!=="number")switch(bo[0]){case
+8:return l(c[2],H3);case
+9:return l(c[2],H4);case
+11:return bo}var
+hr=aL(z(bo)),hs=h(j(H2),hr);return l(c[2],hs);default:var
+cq=a[3],N=a[2],ac=a[1],aO=R(d[1],ac),bp=z(aO);a:if(typeof
+aO!=="number"){switch(aO[0]){case
 1:var
-d7=aK[1],d8=aK[2];if(0!==d8&&A(d[4],[0,d7,N])){var
-cc=B(d[4],[0,d7,N]),aL=cc[1];if(cb){var
-g6=cc[2],g7=aL[7],g8=aP(function(a,b){return[0,a[1],b]},g7,g6),g9=aL[2],g_=fu(p(function(a){return a[1]},g9),d8),g$=cb[1],ha=cc[3],hb=aL[3],hc=p(function(a){return a[1]},hb),hd=aL[2],he=H(p(function(a){return a[1]},hd),hc),d_=eI(d,b,c,i(bd,i(FG,N)),he,g_,g8,ha,g$);return aL[6]?[7,d_]:d_}var
-hf=m(j(FH),bd,N);return l(c[2],hf)}break;case
-4:break;default:break a}fy(ac[1],N);if(ac[2])var
-g2=ac[2],g3=r(FD,p(function(a){return FC},g2)),g4=ac[1],d9=m(j(FE),g4,g3);else
+ep=aO[1],eq=aO[2];if(0!==eq&&A(d[4],[0,ep,N])){var
+cu=B(d[4],[0,ep,N]),aP=cu[1];if(cq){var
+hy=cu[2],hz=aP[7],hA=aU(function(a,b){return[0,a[1],b]},hz,hy),hB=aP[2],hC=fX(p(function(a){return a[1]},hB),eq),hD=cq[1],hE=cu[3],hF=aP[3],hG=p(function(a){return a[1]},hF),hH=aP[2],hI=I(p(function(a){return a[1]},hH),hG),et=ff(d,b,c,i(bp,i(H$,N)),hI,hC,hA,hE,hD);return aP[6]?[7,et]:et}var
+hJ=m(j(Ia),bp,N);return l(c[2],hJ)}break;case
+4:break;default:break a}f3(ac[1],N);if(ac[2])var
+hu=ac[2],hv=r(H8,p(function(a){return H7},hu)),hw=ac[1],er=m(j(H9),hw,hv);else
 var
-d9=ac[1];var
-g5=I(j(FF),bd,N,d9,N);return l(c[2],g5)}if(q(N,qr)&&t(cb,FA)){c[1]=[21,ac];return ap(d,b,c)}var
-g1=m(j(FB),bd,N);return l(c[2],g1)}}function
-U(n,b,c,d){var
+er=ac[1];var
+hx=J(j(H_),bp,N,er,N);return l(c[2],hx)}if(q(N,rN)&&t(cq,H5)){c[1]=[21,ac];return al(d,b,c)}var
+ht=m(j(H6),bp,N);return l(c[2],ht)}}function
+V(o,b,c,d){var
 g=c[1];a:{b:{c:{d:switch(g[0]){case
 0:var
-J=g[1];if(typeof
-d==="number"){if(8===d){var
-bp=bn(J,F2),bq=bp||en(J,F4);if(bq){var
-br=h(j(F3),J);l(c[2],br)}break a}}else if(14===d[0])break;break b;case
+H=g[1];if(typeof
+d==="number"){if(12===d){var
+bo=bh(H,Iv),bp=bo||eQ(H,Ix);if(bp){var
+br=h(j(Iw),H);l(c[2],br)}break a}}else if(14===d[0])break;break b;case
 7:var
-Y=g[1];if(k(Y,bP)&&k(Y,eP)){if(k(Y,dq))break;if(typeof
+Y=g[1];if(k(Y,bW)&&k(Y,fl)){if(k(Y,dG))break;if(typeof
 d!=="number")switch(d[0]){case
 9:var
-aD=av(c[2],Gi,Gh,g[2])(Gg);U(n,b,aD,[8,[10,d[1],d[2]]]);lJ(aD);break a;case
+aB=am(c[2],IN,IM,g[2])(IL);V(o,b,aB,[8,[10,d[1],d[2]]]);mD(aB);break a;case
 14:break d}break b}if(typeof
 d==="number")break b;switch(d[0]){case
 10:var
-aE=av(c[2],Gk,Gj,g[2]),bJ=d[1];U(n,b,aE(Gl),bJ);var
-bK=d[2];U(n,b,aE(Gm),bK);break a;case
+aE=am(c[2],IP,IO,g[2]),bI=d[1];V(o,b,aE(IQ),bI);var
+bJ=d[2];V(o,b,aE(IR),bJ);break a;case
 14:break;default:break b}break;case
 12:var
-aF=g[1];e:{if(!k(aF,a1)){var
-aH=g[2];f:{g:{if(k(aH,dy)){if(k(aH,b3))break f;var
+aF=g[1];e:{if(!k(aF,a6)){var
+aH=g[2];f:{g:{if(k(aH,dV)){if(k(aH,cb))break f;var
 aI=g[3];if(!aI)break f;if(typeof
 d!=="number")switch(d[0]){case
-12:U(n,b,aI[1],d[1]);break g;case
+12:V(o,b,aI[1],d[1]);break g;case
 14:break d}break c}if(g[3])break f;if(typeof
 d!=="number")switch(d[0]){case
 12:break g;case
 14:break d}break c}break e}if(typeof
 d!=="number")switch(d[0]){case
-12:ap(n,b,c);break e;case
-14:break d}break c}if(k(aF,bj))break;var
-F=g[3],_=g[2];if(typeof
+12:al(o,b,c);break e;case
+14:break d}break c}if(k(aF,bq))break;var
+F=g[3],Z=g[2];if(typeof
 d!=="number")switch(d[0]){case
 6:var
-G=d[1];if(k(_,ah)){if(k(_,b9)){var
-bL=h(j(Gn),_);l(c[2],bL)}else if(F){var
-aG=F[1];if(7===G)l(aG[2],Go);U(n,b,aG,G)}else if(7!==G){var
-bM=aX(z(G)),bN=h(j(Gp),bM);l(c[2],bN)}}else if(F)U(n,b,F[1],d[2]);else
-l(c[2],Gq);break e;case
+G=d[1];if(k(Z,ai)){if(k(Z,ci)){var
+bK=h(j(IS),Z);l(c[2],bK)}else if(F){var
+aG=F[1];if(11===G)l(aG[2],IT);V(o,b,aG,G)}else if(11!==G){var
+bL=aL(z(G)),bN=h(j(IU),bL);l(c[2],bN)}}else if(F)V(o,b,F[1],d[2]);else
+l(c[2],IV);break e;case
 14:break d}break c}break a;case
 17:if(typeof
 d==="number")break c;switch(d[0]){case
 8:var
-bO=d[1],bQ=g[1];u(function(a){return U(n,b,a,bO)},bQ);break a;case
+bO=d[1],bP=g[1];v(function(a){return V(o,b,a,bO)},bP);break a;case
 14:break;default:break c}break}if(typeof
 d!=="number"&&14===d[0]){var
-T=d[2],bC=d[3],bD=d[1],V=z(d),E=function(a){var
-b=m(j(F9),V,a);return l(c[2],b)},aw=function(a,b,c){var
+T=d[2],bC=d[3],bD=d[1],U=z(d),E=function(a){var
+b=m(j(IC),U,a);return l(c[2],b)},aw=function(a,b,c){var
 e=p(function(a){return a[1]},T);if(M(p(function(a){return a[1]},a),e)){var
-f=r(F_,p(function(a){return a[1]},a));E(h(j(F$),f))}kW(function(a,b){var
+f=r(ID,p(function(a){return a[1]},a));E(h(j(IE),f))}lJ(function(a,b){var
 c=b[2],d=a[2],e=M(d,c);if(!e)return e;var
-f=z(c),g=z(d),h=a[1];return E(v(j(Ga),h,g,f))},a,T);if(1-dL(n[1],b,bC)){var
-g=z(b);E(h(j(Gb),g))}var
+f=z(c),g=z(d),h=a[1];return E(u(j(IF),h,g,f))},a,T);if(1-d9(o[1],b,bC)){var
+g=z(b);E(h(j(IG),g))}var
 d=c!==bD?1:0;if(!d)return d;var
-i=c?Gc:Gd;return E(i)},W=c[1];d:{switch(W[0]){case
+i=c?IH:II;return E(i)},W=c[1];d:{switch(W[0]){case
 6:var
-ax=W[1],ay=Z(ax,b);e:{if(ay){var
+ax=W[1],ay=_(ax,b);e:{if(ay){var
 az=ay[1];if(typeof
 az!=="number"&&14===az[0]){var
 aA=1;break e}}var
 aA=0}if(aA){var
-s=at(ax,b);if(typeof
-s!=="number"&&14===s[0]){aw(s[2],s[3],s[1]);break d}throw o([0,y,Gf],1)}break;case
+s=as(ax,b);if(typeof
+s!=="number"&&14===s[0]){aw(s[2],s[3],s[1]);break d}throw n([0,y,IK],1)}break;case
 18:var
-X=W[1],bF=X[1],bG=Q(n[1],X[3]),bI=X[2];aw(p(function(a){var
-b=Q(n[1],a[3]);return[0,a[1],b]},bI),bG,bF);dN(n,b,c,p(function(a){return a[2]},T));break d}var
-bE=m(j(Ge),V,V);l(c[2],bE)}c[3]=[0,d];break a}}switch(g[0]){case
+X=W[1],bF=X[1],bG=R(o[1],X[3]),bH=X[2];aw(p(function(a){var
+b=R(o[1],a[3]);return[0,a[1],b]},bH),bG,bF);ea(o,b,c,p(function(a){return a[2]},T));break d}var
+bE=m(j(IJ),U,U);l(c[2],bE)}c[3]=[0,d];break a}}switch(g[0]){case
 12:var
-D=g[1];if(k(D,a1))if(k(D,bj)){if(!q(D,bj))break;var
-bt=g[2],bu=m(j(F5),D,bt);l(c[2],bu)}else{var
-bv=z(d),bx=h(j(F6),bv);l(c[2],bx)}else{var
-by=z(d),bz=h(j(F7),by);l(c[2],bz)}break a;case
-16:lL(n,b,c,g[1],g[2],[0,d]);break a;case
+D=g[1];if(k(D,a6))if(k(D,bq)){if(!q(D,bq))break;var
+bs=g[2],bt=m(j(Iy),D,bs);l(c[2],bt)}else{var
+bu=z(d),bv=h(j(Iz),bu);l(c[2],bv)}else{var
+bw=z(d),by=h(j(IA),bw);l(c[2],by)}break a;case
+16:mF(o,b,c,g[1],g[2],[0,d]);break a;case
 17:if(!g[1]){var
-bA=bH(n[1],d),bB=h(j(F8),bA);l(c[2],bB);break a}break}}lK[1]=[0,[0,c,d]];var
-a=ap(n,b,c),f=n[1];b:{if(typeof
+bz=bM(o[1],d),bB=h(j(IB),bz);l(c[2],bB);break a}break}}mE[1]=[0,[0,c,d]];var
+a=al(o,b,c),f=o[1];b:{if(typeof
 d!=="number")switch(d[0]){case
-3:if(M(a,d)&&0!==b1(f,a)){var
-bo=bs(f,d);if(dK(b1(f,a),bo)){var
-ao=[0,c[1],c[2],[0,a]],aq=id(c,cR[1]);if(aq)cR[1]=[0,[0,ao,aq[1]],cR[1]];c[1]=[20,ao,d[1]];break b}}break;case
+3:if(M(a,d)&&0!==b_(f,a)){var
+bn=bx(f,d);if(d8(b_(f,a),bn)){var
+aq=[0,c[1],c[2],[0,a]],ar=iY(c,c6[1]);if(ar)c6[1]=[0,[0,aq,ar[1]],c6[1]];c[1]=[20,aq,d[1]];break b}}break;case
 13:var
-ar=d[1];if(lE(f,a,ar)){var
-as=[0,c[1],c[2],[0,a]],au=id(c,cR[1]);if(au)cR[1]=[0,[0,as,au[1]],cR[1]];c[1]=[19,as,ar];break b}break}if(1-dL(f,a,d))c:d:{e:{f:{g:{if(typeof
+at=d[1];if(my(f,a,at)){var
+au=[0,c[1],c[2],[0,a]],av=iY(c,c6[1]);if(av)c6[1]=[0,[0,au,av[1]],c6[1]];c[1]=[19,au,at];break b}break}if(1-d9(f,a,d))c:d:{e:{f:{g:{if(typeof
 a!=="number"){h:{i:switch(a[0]){case
 3:var
 P=a[1];j:{if(typeof
-d==="number"){if(8!==d)break j}else
+d==="number"){if(12!==d)break j}else
 switch(d[0]){case
 6:break;case
 13:var
-R=d[1],a7=[0,R,0],a8=B(f[1],P)[5],a9=r(FW,H(p(function(a){return a[1]},a8),a7)),a_=aC(j(FX),R,P,P,a9,R);l(c[2],a_);break d;default:break j}break g}break e;case
+Q=d[1],a7=[0,Q,0],a8=B(f[1],P)[5],a9=r(Ip,I(p(function(a){return a[1]},a8),a7)),a_=aD(j(Iq),Q,P,P,a9,Q);l(c[2],a_);break d;default:break j}break g}break e;case
 4:var
 w=a[1];j:{if(typeof
-d==="number"){if(8!==d)break j}else
+d==="number"){if(12!==d)break j}else
 switch(d[0]){case
 6:break;case
 13:var
-ai=d[1];if(!A(f[4],w))break e;var
-a$=[0,ai,0],ba=B(f[4],w)[5],bb=r(FY,H(p(function(a){return a[1]},ba),a$)),bc=I(j(FZ),ai,w,w,bb);l(c[2],bc);break d;default:break j}break g}break e;case
-7:cP(c[2]);break d;case
+ah=d[1];if(!A(f[4],w))break e;var
+a$=[0,ah,0],ba=B(f[4],w)[5],bb=r(Ir,I(p(function(a){return a[1]},ba),a$)),bc=J(j(Is),ah,w,w,bb);l(c[2],bc);break d;default:break j}break g}break e;case
+7:cL(c[2]);break d;case
 8:var
 aj=a[1];j:{if(typeof
-d==="number"){if(8!==d)break j}else
+d==="number"){if(12!==d)break j}else
 switch(d[0]){case
 6:break;case
 8:var
@@ -3776,29 +3910,29 @@ x!=="number")switch(x[0]){case
 3:var
 ak=x[1],S=aj;break h;case
 13:var
-am=x[1],al=aj;break i}break e;default:break j}break g}break e;case
+ao=x[1],an=aj;break i}break e;default:break j}break g}break e;case
 12:var
-an=a[1];j:{if(typeof
-d==="number"){if(8!==d)break j}else
+ap=a[1];j:{if(typeof
+d==="number"){if(12!==d)break j}else
 switch(d[0]){case
 6:break;case
 12:var
 C=d[1];if(typeof
 C!=="number")switch(C[0]){case
 3:var
-ak=C[1],S=an;break h;case
+ak=C[1],S=ap;break h;case
 13:var
-am=C[1],al=an;break i}break e;default:break j}break g}break e;default:break g}if(!lE(f,al,am))break e;var
-bi=z(d),bk=z(a),bl=z(d),bm=v(j(F1),bl,bk,bi);l(c[2],bm);break c}if(0!==b1(f,S)){var
-bd=bs(f,[3,ak]);if(dK(b1(f,S),bd)){var
-be=z(d),bf=z(a),bg=z(d),bh=v(j(F0),bg,bf,be);l(c[2],bh);break b}}break e}h:switch(a){case
+ao=C[1],an=ap;break i}break e;default:break j}break g}break e;default:break g}if(!my(f,an,ao))break e;var
+bj=z(d),bk=z(a),bl=z(d),bm=u(j(Iu),bl,bk,bj);l(c[2],bm);break c}if(0!==b_(f,S)){var
+bd=bx(f,[3,ak]);if(d8(b_(f,S),bd)){var
+be=z(d),bf=z(a),bg=z(d),bi=u(j(It),bg,bf,be);l(c[2],bi);break b}}break e}h:switch(a){case
 0:if(typeof
 d==="number")switch(d){case
 1:var
-aW=0===c[1][0]?1:0;if(!aW)break f;var
-aa=c[1],aY=0===aa[0]?bW(bw,aa[1]):FP,aZ=h(j(FO),aY);l(c[2],aZ);break d;case
-8:break;default:break f}else if(6!==d[0])break f;break;case
-5:if(typeof
+aX=0===c[1][0]?1:0;if(!aX)break f;var
+aa=c[1],aY=0===aa[0]?b5(bA,aa[1]):Ii,aZ=h(j(Ih),aY);l(c[2],aZ);break d;case
+12:break;default:break f}else if(6!==d[0])break f;break;case
+9:if(typeof
 d==="number")switch(d){case
 3:var
 ac=c[1];i:{if(5===ac[0]){var
@@ -3808,152 +3942,149 @@ ad=0}if(!ad)break e;var
 ae=c[1];i:{if(5===ae[0]){var
 N=ae[1];if(N){var
 ag=N[1];if(0===ag[0]&&!N[2]){var
-af=i(FV,i(ag[1],FU));break i}}}var
-af=FS}var
-a6=h(j(FT),af);l(c[2],a6);break d;case
-8:break h}else if(6===d[0])break;break e}}if(typeof
-d==="number"){if(8===d){l(c[2],FQ);break d}}else if(6===d[0]&&dL(f,a,d[1])){var
-ab=c[1],a0=7===ab[0]?aB(e(ab[1],0)):0;if(a0){var
-a2=bH(f,a),a3=bH(f,a),a4=bH(f,d),a5=v(j(FR),a4,a3,a2);l(c[2],a5);break d}}}if(typeof
+af=i(Io,i(ag[1],In));break i}}}var
+af=Il}var
+a5=h(j(Im),af);l(c[2],a5);break d;case
+12:break h}else if(6===d[0])break;break e}}if(typeof
+d==="number"){if(12===d){l(c[2],Ij);break d}}else if(6===d[0]&&d9(f,a,d[1])){var
+ab=c[1],a0=7===ab[0]?aC(e(ab[1],0)):0;if(a0){var
+a1=bM(f,a),a2=bM(f,a),a3=bM(f,d),a4=u(j(Ik),a3,a2,a1);l(c[2],a4);break d}}}if(typeof
 a==="number"){if(1>=a){if(typeof
 d!=="number")break e;if(2!==d)break e;var
 aJ=1<c[1][0]?0:1;if(!aJ)break e;var
 K=c[1];switch(K[0]){case
 0:var
-L=bW(bw,K[1]);break;case
+L=b5(bA,K[1]);break;case
 1:var
 L=K[2];break;default:var
-L=FJ}var
-aK=aX(z(a)),aL=m(j(FI),aK,L);l(c[2],aL);break d}}else
+L=Ic}var
+aK=aL(z(a)),aM=m(j(Ib),aK,L);l(c[2],aM);break d}}else
 switch(a[0]){case
-6:if(!dL(f,a[1],d))break e;var
-aT=bH(f,a),aU=bH(f,d),aV=m(j(FN),aU,aT);l(c[2],aV);break d;case
+6:if(!d9(f,a[1],d))break e;var
+aU=bM(f,a),aV=bM(f,d),aW=m(j(Ig),aV,aU);l(c[2],aW);break d;case
 0:case
 1:var
 t=a[1];if(typeof
 d!=="number"&&13===d[0]){var
 $=d[1];if(!A(f[5],t))break e;var
-aP=[0,$,0],aQ=B(f[5],t)[4],aR=r(FL,H(p(function(a){return a[1]},aQ),aP)),aS=I(j(FM),$,t,t,aR);l(c[2],aS);break d}break e}}var
-aM=bH(f,a),aN=bH(f,d),aO=m(j(FK),aN,aM);l(c[2],aO);break b}}}c[3]=[0,d];return}function
-gO(f,b,c,d){var
-g=p(function(a){return a[1]},c),n=r(Gs,p(function(a){return i(b,i(Gr,a))},g)),e=[0,0],a=p(function(a){var
+aQ=[0,$,0],aR=B(f[5],t)[4],aS=r(Ie,I(p(function(a){return a[1]},aR),aQ)),aT=J(j(If),$,t,t,aS);l(c[2],aT);break d}break e}}var
+aN=bM(f,a),aO=bM(f,d),aP=m(j(Id),aO,aN);l(c[2],aP);break b}}}c[3]=[0,d];return}function
+hi(f,b,c,d){var
+g=p(function(a){return a[1]},c),n=r(IX,p(function(a){return i(b,i(IW,a))},g)),e=[0,0],a=p(function(a){var
 f=a[1];if(0!==f[0]){var
-u=f[1];if(!k(u,ah)&&q(b,bj))return l(a[3],GA);var
-E=aX(b),F=v(j(Gz),E,n,u);return l(a[3],F)}var
+v=f[1];if(!k(v,ai)&&q(b,bq))return l(a[3],I5);var
+E=aL(b),F=u(j(I4),E,n,v);return l(a[3],F)}var
 d=f[2],o=f[1];if(k(o,b)){var
-x=aX(b),y=I(j(Gt),x,n,o,d);l(a[3],y)}var
-s=Z(d,c);if(s)var
+w=aL(b),y=J(j(IY),w,n,o,d);l(a[3],y)}var
+s=_(d,c);if(s)var
 h=s[1];else
 var
-C=r(Gx,p(function(a){return i(b,i(Gw,a))},g)),D=v(j(Gy),b,d,C),h=l(a[3],D);if(w(d,e[1])){var
-z=m(j(Gu),b,d);l(a[3],z)}e[1]=[0,d,e[1]];var
-t=0!==a[2]?1:0,A=t?7===h?1:0:t;if(A){var
-B=I(j(Gv),b,d,b,d);l(a[3],B)}return[0,a,h]},d);u(function(a){var
-c=1-w(a,e[1]);return c?l(f,m(j(GB),b,a)):c},g);return a}function
-lL(k,b,c,d,e,f){var
-B=ap(k,b,d);a:{if(typeof
-B!=="number"&&7===B[0]){aK[1]=[0,[0,d[2],G9],aK[1]];var
+C=r(I2,p(function(a){return i(b,i(I1,a))},g)),D=u(j(I3),b,d,C),h=l(a[3],D);if(x(d,e[1])){var
+z=m(j(IZ),b,d);l(a[3],z)}e[1]=[0,d,e[1]];var
+t=0!==a[2]?1:0,A=t?11===h?1:0:t;if(A){var
+B=J(j(I0),b,d,b,d);l(a[3],B)}return[0,a,h]},d);v(function(a){var
+c=1-x(a,e[1]);return c?l(f,m(j(I6),b,a)):c},g);return a}function
+mF(k,b,c,d,e,f){var
+B=al(k,b,d);a:{if(typeof
+B!=="number"&&7===B[0]){aK[1]=[0,[0,d[2],JC],aK[1]];var
 g=B[1];break a}var
 g=B}a:{if(typeof
-g==="number"){if(6===g){var
-y=gO(c[2],G2,G1,e);break a}}else
+g==="number"){if(10===g){var
+y=hi(c[2],Jv,Ju,e);break a}}else
 switch(g[0]){case
 4:var
-L=g[1],X=dM(k[1],L),Y=p(function(a){return[0,a,7]},X),y=gO(c[2],L,Y,e);break a;case
+L=g[1],Y=d$(k[1],L),Z=p(function(a){return[0,a,11]},Y),y=hi(c[2],L,Z,e);break a;case
 6:var
-y=gO(c[2],G5,[0,[0,G4,g[1]],[0,[0,G3,g[2]],0]],e);break a;case
+y=hi(c[2],Jy,[0,[0,Jx,g[1]],[0,[0,Jw,g[2]],0]],e);break a;case
 12:var
-y=gO(c[2],G8,[0,[0,G7,g[1]],G6],e);break a;case
+y=hi(c[2],JB,[0,[0,JA,g[1]],Jz],e);break a;case
 0:case
 2:case
 3:var
-G=c[2],n=k[1],t=ck(g),A=bs(n,g),s=[0,0],N=p(function(a){var
+G=c[2],o=k[1],t=ct(g),A=bx(o,g),s=[0,0],N=p(function(a){var
 d=a[1];if(0===d[0]){var
 f=d[2],i=d[1];if(t)var
-x=am(A),y=bH(n,g),k=I(j(GC),y,i,f,x);else
+w=ap(A),y=bM(o,g),k=J(j(I7),y,i,f,w);else
 var
-z=am(A),B=bH(n,g),k=I(j(GD),B,i,f,z);return l(a[3],k)}var
-b=d[1],o=q(b,ah),C=o?t:o;if(C){var
-D=r(GE,iF(n,g,eD(A,s[1]))),E=h(j(GF),D);l(a[3],E)}var
-e=Q(n,[0,b,0,a[3],0]),F=t?1-ck(e):t;if(F){var
-G=h(j(GG),b);l(a[3],G)}var
-p=1-t,J=p?0===b1(n,e)?1:0:p;if(J){var
-K=bH(n,g),L=m(j(GH),b,K);l(a[3],L)}var
-c=b1(n,e);if(1-dK(c,A)){var
-M=bH(n,g),N=m(j(GI),b,M);l(a[3],N)}if(dK(c,s[1])){var
-O=h(j(GJ),b);l(a[3],O)}var
-u=ao(function(a){return w(a,s[1])})(c);if(u){var
-P=r(GK,eD(c,s[1])),R=fB(u),S=v(j(GL),b,R,P);l(a[3],S)}var
-T=eD(c,s[1]);s[1]=H(s[1],T);return[0,a,e]},e),a=eD(A,s[1]);if(a)if(a[2])if(3<D(a)){var
-O=r(GM,iF(n,g,a)),P=t?GN:GP,R=D(a);l(G,v(j(GO),R,P,O))}else{var
-S=fB(a);l(G,h(j(GQ),S))}else{var
-T=a[1];l(G,h(j(GR),T))}var
+z=ap(A),B=bM(o,g),k=J(j(I8),B,i,f,z);return l(a[3],k)}var
+b=d[1],n=q(b,ai),C=n?t:n;if(C){var
+D=r(I9,jm(o,g,fa(A,s[1]))),E=h(j(I_),D);l(a[3],E)}var
+e=R(o,[0,b,0,a[3],0]),F=t?1-ct(e):t;if(F){var
+G=h(j(I$),b);l(a[3],G)}var
+p=1-t,H=p?0===b_(o,e)?1:0:p;if(H){var
+K=bM(o,g),L=m(j(Ja),b,K);l(a[3],L)}var
+c=b_(o,e);if(1-d8(c,A)){var
+M=bM(o,g),N=m(j(Jb),b,M);l(a[3],N)}if(d8(c,s[1])){var
+O=h(j(Jc),b);l(a[3],O)}var
+v=at(function(a){return x(a,s[1])})(c);if(v){var
+P=r(Jd,fa(c,s[1])),Q=f6(v),S=u(j(Je),b,Q,P);l(a[3],S)}var
+T=fa(c,s[1]);s[1]=I(s[1],T);return[0,a,e]},e),a=fa(A,s[1]);if(a)if(a[2])if(3<F(a)){var
+O=r(Jf,jm(o,g,a)),P=t?Jg:Ji,Q=F(a);l(G,u(j(Jh),Q,P,O))}else{var
+T=f6(a);l(G,h(j(Jj),T))}else{var
+U=a[1];l(G,h(j(Jk),U))}var
 y=N;break a}var
-V=z(g),W=h(j(GS),V),y=l(d[2],W)}var
-C=[0,f],J=[0,0],E=[0,0];u(function(y){var
-a=br(nI,function(a){var
-s=C[1],c=y[2],A=y[1],L=d[1],ae=A[1];a:{if(6===L[0]&&1===ae[0]&&M(c,g)&&0!==b1(k[1],c)){var
-aq=bs(k[1],g);if(dK(b1(k[1],c),aq)){var
-B=[0,[0,L[1],c]];break a}}var
-B=0}var
-D=B?[0,B[1],b]:b,N=A[2];if(N){var
-E=N[1],O=E[3],m=E[2],e=E[1];cO(m,GT,e);var
-t=A[1];if(0===t[0])var
-af=i(GU,t[2]),F=i(t[1],af);else
+W=z(g),X=h(j(Jl),W),y=l(d[2],X)}var
+C=[0,f],H=[0,0],D=[0,0];v(function(v){var
+a=bw(oS,function(a){var
+r=C[1],c=v[2],x=v[1],H=d[1],_=x[1];a:{if(6===H[0]&&1===_[0]&&M(c,g)&&0!==b_(k[1],c)){var
+an=bx(k[1],g);if(d8(b_(k[1],c),an)){var
+y=[0,[0,H[1],c]];break a}}var
+y=0}var
+A=y?[0,y[1],b]:b,I=x[2];if(I){var
+B=I[1],K=B[3],m=B[2],e=B[1];c4(m,Jm,e);var
+s=x[1];if(0===s[0])var
+aa=i(Jn,s[2]),D=i(s[1],aa);else
 var
-F=t[1];if(O){var
-P=O[1],R=Q(k[1],P);if(M(R,c)){var
-ag=z(c),ah=z(R),ai=z(c),aj=aw(j(GV),e,ai,ah,F,e,ag);l(P[3],aj)}}else{try{var
-ac=[0,gp("VEX_BINDINGS")],H=ac}catch(f){var
-J=ad(f);if(J!==bf)throw o(J,0);var
-H=0}if(H){var
-W=H[1],r=kD(rS(W,GX,420));rM(r,W);var
-al=z(c),X=m[1],am=m[3]+x(e)|0,an=m[2],w=acK(0),K=x(w);a:{if(0!==K&&!iz(w,K-1|0)){var
-Y=i(w,i(vf,X));break a}var
-Y=i(w,X)}I(iq(r,GY),Y,an,am,al);cG(r);rI(r)}else{var
-ao=z(c);l(m,I(j(GZ),e,F,e,ao))}}if(_(e,D))l(m,h(j(GW),e));var
-u=[0,[0,e,c],D]}else
+D=s[1];if(K){var
+L=K[1],N=R(k[1],L);if(M(N,c)){var
+ab=z(c),ac=z(N),ad=z(c),ae=ax(j(Jo),e,ad,ac,D,e,ab);l(L[3],ae)}}else{try{var
+Z=[0,gT("VEX_BINDINGS")],F=Z}catch(f){var
+G=S(f);if(G!==bj)throw n(G,0);var
+F=0}if(F){var
+T=lA(Jq,420,F[1]),ag=z(c),ah=m[3]+w(e)|0,ai=m[2],aj=m[1],ak=mi(tg(0),aj);J(i8(T,Jr),ak,ai,ah,ag);lB(T)}else{var
+am=z(c);l(m,J(j(Js),e,D,e,am))}}if($(e,A))l(m,h(j(Jp),e));var
+t=[0,[0,e,c],A]}else
 var
-u=D;var
-v=y[1][4];if(0===v[0]){var
-S=v[1];if(s){var
-T=s[1];U(k,u,S,T);var
-V=[0,T]}else
+t=A;var
+u=v[1][4];if(0===u[0]){var
+O=u[1];if(r){var
+P=r[1];V(k,t,O,P);var
+Q=[0,P]}else
 var
-V=[0,ap(k,u,S)];var
-G=V}else{var
-n=u,f=v[1],ak=v[2];for(;;){a:{if(f){var
+Q=[0,al(k,t,O)];var
+E=Q}else{var
+o=t,f=u[1],af=u[2];for(;;){a:{if(f){var
 q=f[1];b:{switch(q[0]){case
 1:if(!f[2]){var
-$=q[2];U(k,n,$,k[8]);lO(k,n,$);var
+W=q[2];V(k,o,W,k[8]);mI(k,o,W);var
 p=0;break a}break;case
 2:if(!f[2]){var
-aa=q[2];if(s){var
-ab=s[1];U(k,n,aa,ab);var
-p=[0,ab];break a}var
-p=[0,ap(k,n,aa)];break a}break;default:break b}var
-Z=f[2];if(Z){var
-p=lI(q,Z[1]);break a}}var
-ar=f[2],n=lP(k,n,q),f=ar;continue}var
-p=l(ak,Iu)}var
-G=p;break}}return G?[0,657750370,G[1]]:-871129693});if(typeof
-a==="number"){if(nI<=a)E[1]=1;return}J[1]=1;if(0===C[1])C[1]=[0,a[2]];return},y);var
-K=C[1];a:{b:{if(K){if(!J[1]&&!E[1])break b;var
-F=K[1];break a}if(E[1])throw o(ey,1)}var
-F=l(c[2],G0)}c[3]=[0,F];return F}function
-lM(g,b,c){function
+X=q[2];if(r){var
+Y=r[1];V(k,o,X,Y);var
+p=[0,Y];break a}var
+p=[0,al(k,o,X)];break a}break;default:break b}var
+U=f[2];if(U){var
+p=mC(q,U[1]);break a}}var
+ao=f[2],o=mJ(k,o,q),f=ao;continue}var
+p=l(af,K1)}var
+E=p;break}}return E?[0,657750370,E[1]]:-871129693});if(typeof
+a==="number"){if(oS<=a)D[1]=1;return}H[1]=1;if(0===C[1])C[1]=[0,a[2]];return},y);var
+K=C[1];a:{b:{if(K){if(!H[1]&&!D[1])break b;var
+E=K[1];break a}if(D[1])throw n(e7,1)}var
+E=l(c[2],Jt)}c[3]=[0,E];return E}function
+mG(g,b,c){function
 d(c,b){var
 a=b;for(;;){a:{if(typeof
 a!=="number"){switch(a[0]){case
 1:var
-e=a[1];if(w(e,c))return 0;var
-i=b0(g,e,a[2]);return ie(function(a){return d([0,e,c],a[2])},i);case
+e=a[1];if(x(e,c))return 0;var
+i=b9(g,e,a[2]);return iZ(function(a){return d([0,e,c],a[2])},i);case
 3:var
-f=a[1];if(w(f,c))return 0;var
-j=B(g[2],f);return ie(function(a){var
+f=a[1];if(x(f,c))return 0;var
+j=B(g[2],f);return iZ(function(a){var
 b=A(g[4],a)?[4,a]:[1,a,0];return d([0,f,c],b)},j);case
 5:return[0,a[1]];case
-14:return Bg;case
+14:return Dl;case
 4:case
 11:return 0;case
 8:case
@@ -3962,21 +4093,27 @@ h=a[1];break;case
 9:case
 10:var
 h=a[2];break;default:break a}var
-a=h;continue}if(7>=a)return 0}return[0,z(a)]}}var
+a=h;continue}switch(a){case
+5:case
+6:case
+7:case
+8:case
+12:case
+13:break;default:return 0}}return[0,z(a)]}}var
 e=d(0,c);if(!e)return e;var
-a=e[1];if(w(a,fD[1])){var
-f=z(c);return l(b,v(j(G_),f,a,a))}var
-h=aX(a),i=z(c);return l(b,m(j(G$),i,h))}function
-eI(o,b,c,d,e,f,g,h,i){var
+a=e[1];if(x(a,f8[1])){var
+f=z(c);return l(b,u(j(JD),f,a,a))}var
+h=aL(a),i=z(c);return l(b,m(j(JE),i,h))}function
+ff(o,b,c,d,e,f,g,h,i){var
 n=[0,f];function
-q(c){return V(function(a){var
-b=1-_(a,n[1]);return b?gI(a,c):b},e)}var
-a=lK[1];a:if(a){var
-r=a[1];if(r[1]===c&&q(h)){n[1]=fG(e,n[1],h,r[2]);break a}}u(function(a){var
-j=Z(a[1],g);if(j){var
+q(c){return U(function(a){var
+b=1-$(a,n[1]);return b?hc(a,c):b},e)}var
+a=mE[1];a:if(a){var
+r=a[1];if(r[1]===c&&q(h)){n[1]=f_(e,n[1],h,r[2]);break a}}v(function(a){var
+j=_(a[1],g);if(j){var
 l=j[1];if(q(l)){var
 c=a[3][1];a:{switch(c[0]){case
-7:if(!k(c[1],dq)){var
+7:if(!k(c[1],dG)){var
 i=c[2];if(i){var
 t=i[1][3][1];if(17===t[0]&&!t[1]&&!i[2]){var
 d=1;break a}}}break;case
@@ -3984,166 +4121,168 @@ d=1;break a}}}break;case
 d=1;break a}break}var
 d=0}if(!d){var
 m=a[3][1];if(18===m[0])var
-h=m[1],u=Q(o[1],h[3]),v=h[2],w=p(function(a){var
-b=Q(o[1],a[3]);return[0,a[1],b]},v),s=[14,h[1],w,u];else{var
-f=ap(o,b,a[3]);a:{if(typeof
+h=m[1],u=R(o[1],h[3]),v=h[2],w=p(function(a){var
+b=R(o[1],a[3]);return[0,a[1],b]},v),s=[14,h[1],w,u];else{var
+f=al(o,b,a[3]);a:{if(typeof
 f!=="number"&&7===f[0]){var
-r=cP(a[3][2]);break a}var
+r=cL(a[3][2]);break a}var
 r=f}var
-s=r}n[1]=fG(e,n[1],l,s);return}}}return},i);var
-s=cg(function(a){return 1-_(a,n[1])},e);if(s){var
-t=s[1],v=m(j(Ha),t,d);l(c[2],v)}var
+s=r}n[1]=f_(e,n[1],l,s);return}}}return},i);var
+s=cp(function(a){return 1-$(a,n[1])},e);if(s){var
+t=s[1],u=m(j(JF),t,d);l(c[2],u)}var
 w=p(function(a){var
-b=aY(n[1],a[2]);return[0,a[1],b]},g);bh(o,b,c[2],d,w,i);cR[1]=[0,[0,c,n[1]],cR[1]];return aY(n[1],h)}function
-lN(a,b,c,d){var
-e=r(Hb,dM(a,c));return l(b,I(j(Hc),c,d,c,e))}function
-av(f,b,c,d){var
-e=[0,0];u(function(a){if(w(a[1],e[1])){var
-g=a[1],i=h(j(Hd),g);l(a[2],i)}e[1]=[0,a[1],e[1]];var
-d=1-w(a[1],c);if(!d)return d;if(0===c)var
-f=h(j(He),b);else
+b=a3(n[1],a[2]);return[0,a[1],b]},g);bm(o,b,c[2],d,w,i);c6[1]=[0,[0,c,n[1]],c6[1]];return a3(n[1],h)}function
+mH(a,b,c,d){var
+e=r(JG,d$(a,c));return l(b,J(j(JH),c,d,c,e))}function
+am(f,b,c,d){var
+e=[0,0];v(function(a){if(x(a[1],e[1])){var
+g=a[1],i=h(j(JI),g);l(a[2],i)}e[1]=[0,a[1],e[1]];var
+d=1-x(a[1],c);if(!d)return d;if(0===c)var
+f=h(j(JJ),b);else
 var
-k=r(Hf,c),m=a[1],f=v(j(Hg),b,m,k);return l(a[2],f)},d);u(function(a){var
-c=1-w(a,e[1]);return c?l(f,m(j(Hh),b,a)):c},c);return function(b){return a5(function(a){return q(a[1],b)},d)[3]}}function
-B4(a,b,c,d,e,f,g){var
+k=r(JK,c),m=a[1],f=u(j(JL),b,m,k);return l(a[2],f)},d);v(function(a){var
+c=1-x(a,e[1]);return c?l(f,m(j(JM),b,a)):c},c);return function(b){return a9(function(a){return q(a[1],b)},d)[3]}}function
+D9(a,b,c,d,e,f,g){var
 s=a[1],O=c[2];function
-i(a,b){return av(O,d,a,b)}var
-w=bo(f,e1);a:{b:{if(0<=w){if(0>=w){U(a,b,i(Ht,g)(Hs),5);if(typeof
-e==="number"&&5===e)return 5;var
-X=z(e),Y=h(j(Hu),X);return l(c[2],Y)}if(!k(f,hr))break b;if(!k(f,bx)){i(0,g);return 0}if(k(f,g4)){if(!k(f,fY)){i(0,g);if(typeof
-e==="number"&&3>e)return[6,e,Hp];var
-V=z(e),W=h(j(Ho),V);return l(c[2],W)}if(!k(f,jK)){i(0,g);if(typeof
-e!=="number"&&10===e[0])return[6,[9,e[1],e[2]],Hn];var
-R=z(e),S=z(e),T=m(j(Hm),S,R);return l(c[2],T)}if(!k(f,gf)){i(0,g);fC(Hk,c[2],e);return[6,[11,e],Hl]}if(k(f,jr))break a;i(0,g);fC(Hj,c[2],e);return[8,e]}var
-x=dN(a,b,i(Hr,g)(Hq),[0,e,0]),o=[8,x[1]],q=x[2]}else if(k(f,g9)){if(!k(f,e7)){U(a,b,i(HE,g)(HD),e);return[8,e]}if(k(f,hJ)){if(k(f,hM)){if(!k(f,hh))break b;if(!k(f,c2)){U(a,b,i(Hw,g)(Hv),0);return[12,e]}if(k(f,bJ))break a;i(0,g);return 6}var
-y=i(Hy,g)(Hx),A=dN(a,b,y,[0,e,0]),B=A[1];if(6!==B){var
-Z=z(B),_=h(j(Hz),Z);l(y[2],_)}var
+i(a,b){return am(O,d,a,b)}var
+w=aT(f,h1);a:{b:{if(0<=w){if(0>=w)break b;if(!k(f,bB)){i(0,g);return 0}if(k(f,hz)){if(!k(f,gr)){i(0,g);if(typeof
+e==="number"&&3>e)return[6,e,JW];var
+X=z(e),Y=h(j(JV),X);return l(c[2],Y)}if(!k(f,kt)){i(0,g);if(typeof
+e!=="number"&&10===e[0])return[6,[9,e[1],e[2]],JU];var
+T=z(e),U=z(e),W=m(j(JT),U,T);return l(c[2],W)}if(!k(f,fn)){i(0,g);if(typeof
+e==="number"&&9===e)return JR;var
+Q=z(e),S=h(j(JS),Q);return l(c[2],S)}if(!k(f,gK)){i(0,g);f7(JP,c[2],e);return[6,[11,e],JQ]}if(k(f,kb))break a;i(0,g);f7(JO,c[2],e);return[8,e]}var
+x=ea(a,b,i(JY,g)(JX),[0,e,0]),o=[8,x[1]],q=x[2]}else if(k(f,hF)){if(!k(f,dQ)){V(a,b,i(J$,g)(J_),e);return[8,e]}if(k(f,il)){if(k(f,iq)){if(!k(f,hP))break b;if(!k(f,dg)){V(a,b,i(J3,g)(J2),0);return[12,e]}if(!k(f,bO)){i(0,g);return 10}if(k(f,dN))break a;V(a,b,i(J0,g)(JZ),9);if(typeof
+e==="number"&&9===e)return 9;var
+Z=z(e),_=h(j(J1),Z);return l(c[2],_)}var
+y=i(J5,g)(J4),A=ea(a,b,y,[0,e,0]),B=A[1];if(10!==B){var
+$=z(B),aa=h(j(J6),$);l(y[2],aa)}var
 o=[12,e],q=A[2]}else{var
-C=i(HB,g)(HA),D=dN(a,b,C,[0,e,0]),E=D[1];if(6!==E){var
-$=z(E),aa=h(j(HC),$);l(C[2],aa)}var
+C=i(J8,g)(J7),D=ea(a,b,C,[0,e,0]),E=D[1];if(10!==E){var
+ab=z(E),ac=h(j(J9),ab);l(C[2],ac)}var
 o=[8,e],q=D[2]}}else{var
-F=i(HF,g),r=F(HG),G=r[1];c:{if(18===G[0]){var
+F=i(Ka,g),r=F(Kb),G=r[1];c:{if(18===G[0]){var
 N=G[1][2];if(N){var
 v=N[2];if(v&&!v[2]){var
-t=dN(a,b,r,[0,e,[0,Q(s,v[1][3]),0]]);break c}}}var
-t=dN(a,b,r,[0,e,[0,e,0]])}var
+t=ea(a,b,r,[0,e,[0,R(s,v[1][3]),0]]);break c}}}var
+t=ea(a,b,r,[0,e,[0,e,0]])}var
 p=t[1];c:{if(typeof
 p!=="number"&&6===p[0]){var
 n=p[1];break c}var
 n=p}var
 H=r[1];c:if(18===H[0]){var
-J=H[1][2];if(J){var
-u=J[2];if(u&&!u[2]){var
-K=u[1],L=K[3];if(M(Q(s,L),n)){var
-ab=z(Q(s,L)),ac=z(n),ad=aX(z(n)),ae=aX(z(n)),af=I(j(HI),ae,ad,ac,ab);l(K[2],af);break c}}}}U(a,b,F(HH),n);var
+I=H[1][2];if(I){var
+u=I[2];if(u&&!u[2]){var
+K=u[1],L=K[3];if(M(R(s,L),n)){var
+ad=z(R(s,L)),ae=z(n),af=aL(z(n)),ag=aL(z(n)),ah=J(j(Kd),ag,af,ae,ad);l(K[2],ah);break c}}}}V(a,b,F(Kc),n);var
 o=p,q=t[2]}return q?[7,o]:o}i(0,g);return[12,e]}var
-P=h(j(Hi),f);return l(c[2],P)}function
-dN(a,b,c,d){var
-f=a[1],g=D(d),r=1===g?H0:h(j(H$),g),i=c[1];switch(i[0]){case
+P=h(j(JN),f);return l(c[2],P)}function
+ea(a,b,c,d){var
+f=a[1],g=F(d),r=1===g?Kv:h(j(KG),g),i=c[1];switch(i[0]){case
 6:var
-o=i[1];if(_(o,b)){var
-s=h(j(H2),o);return l(c[2],s)}break;case
+o=i[1];if($(o,b)){var
+s=h(j(Kx),o);return l(c[2],s)}break;case
 18:var
-e=i[1];if(D(e[2])!==g){var
-q=D(e[2]),t=1===q?H3:h(j(H_),q),u=m(j(H4),t,r);l(c[2],u)}var
-x=e[2],k=p(function(a){var
-d=a[2],c=a[1];cO(d,H5,c);if(_(c,b))l(d,h(j(H6),c));return[0,c,d,Q(f,a[3])]},x),y=p(function(a){return a[3]},k),A=p(function(a){return a[2]},k),B=aP(function(a,b){return[0,a,b]},A,y);kW(function(a,b){var
-c=a[2],d=1-dL(f,b,c);if(!d)return d;var
-e=z(c),g=z(b),h=aX(z(b)),i=v(j(H7),h,g,e);return l(a[1],i)},B,d);var
-n=Q(f,e[3]);if(7===n)l(e[3][3],H8);var
-C=[0,a[1],a[2],a[3],a[4],a[5],a[6],[0,[0,0,0,0,H9,c[2],e[1],e[2],e[3],e[4],e[5]]],n,e[1],a[10]],E=e[5],F=e[4];iK(C,H(gt(function(a){return[0,a[1],a[3]]},k),b),F,E);var
-G=gN(0,e[4]);e[6]=ao(function(a){return w(a[1],G)})(b);return[0,n,e[1]]}return l(c[2],H1)}function
-bh(i,b,c,d,e,f){var
-g=[0,0];u(function(a){if(w(a[1],g[1])){var
-k=a[1],m=h(j(Ia),k);l(a[2],m)}g[1]=[0,a[1],g[1]];var
-c=Z(a[1],e);if(c)return U(i,b,a[3],c[1]);if(0===e)var
-f=h(j(Ib),d);else
+e=i[1];if(F(e[2])!==g){var
+q=F(e[2]),t=1===q?Ky:h(j(KF),q),v=m(j(Kz),t,r);l(c[2],v)}var
+w=e[2],k=p(function(a){var
+d=a[2],c=a[1];c4(d,KA,c);if($(c,b))l(d,h(j(KB),c));return[0,c,d,R(f,a[3])]},w),y=p(function(a){return a[3]},k),A=p(function(a){return a[2]},k),B=aU(function(a,b){return[0,a,b]},A,y);lJ(function(a,b){var
+c=a[2],d=1-d9(f,b,c);if(!d)return d;var
+e=z(c),g=z(b),h=aL(z(b)),i=u(j(KC),h,g,e);return l(a[1],i)},B,d);var
+n=R(f,e[3]);if(11===n)l(e[3][3],KD);var
+C=[0,a[1],a[2],a[3],a[4],a[5],a[6],[0,[0,0,0,0,KE,c[2],e[1],e[2],e[3],e[4],e[5]]],n,e[1],a[10]],D=e[5],E=e[4];jr(C,I(gX(function(a){return[0,a[1],a[3]]},k),b),E,D);var
+G=hh(0,e[4]);e[6]=at(function(a){return x(a[1],G)})(b);return[0,n,e[1]]}return l(c[2],Kw)}function
+bm(i,b,c,d,e,f){var
+g=[0,0];v(function(a){if(x(a[1],g[1])){var
+k=a[1],m=h(j(KH),k);l(a[2],m)}g[1]=[0,a[1],g[1]];var
+c=_(a[1],e);if(c)return V(i,b,a[3],c[1]);if(0===e)var
+f=h(j(KI),d);else
 var
-n=r(Ic,p(function(a){return a[1]},e)),o=a[1],f=v(j(Id),d,o,n);return l(a[2],f)},f);return u(function(a){var
-b=a[1],e=1-w(b,g[1]);return e?l(c,m(j(Ie),d,b)):e},e)}function
-lO(a,n,c){var
+n=r(KJ,p(function(a){return a[1]},e)),o=a[1],f=u(j(KK),d,o,n);return l(a[2],f)},f);return v(function(a){var
+b=a[1],e=1-x(b,g[1]);return e?l(c,m(j(KL),d,b)):e},e)}function
+mI(a,n,c){var
 b=a[7];if(!b)return b;var
-d=b[1],e=d[6]?Il:Iq;function
+d=b[1],e=d[6]?KS:KX;function
 f(a,b){var
 g=b[1];if(16===g[0]){var
-r=g[2];return u(function(a){var
+r=g[2];return v(function(a){var
 b=a[4];if(0===b[0])return f(3257916,b[1]);var
 c=s(b[1]);if(c){var
-d=c[1];if(2===d[0])return f(n8,d[2])}return},r)}var
-i=b[1],o=13===i[0]?i[1]:b,k=lH(d,n,o);if(!k)return k;var
-p=eG(d),c=h(j(Im),p),q=n8===a?m(j(In),c,e):qC<=a?m(j(Io),c,e):m(j(Ip),c,e);return l(b[2],q)}return f(qC,c)}function
-iK(e,b,c,d){var
+d=c[1];if(2===d[0])return f(pg,d[2])}return},r)}var
+i=b[1],o=13===i[0]?i[1]:b,k=mB(d,n,o);if(!k)return k;var
+p=fd(d),c=h(j(KT),p),q=pg===a?m(j(KU),c,e):rZ<=a?m(j(KV),c,e):m(j(KW),c,e);return l(b[2],q)}return f(rZ,c)}function
+jr(e,b,c,d){var
 g=b,a=c;for(;;){if(!a){var
 m=e[7];if(m)var
-p=db(eG(m[1])),n=h(j(Is),p);else
+p=dq(fd(m[1])),n=h(j(KZ),p);else
 var
-n=It;return l(d,n)}var
+n=K0;return l(d,n)}var
 f=a[1];switch(f[0]){case
 1:var
-i=a[2],k=f[2];return i?lI(f,i[1]):br(0,function(a){U(e,g,k,e[8]);return lO(e,g,k)});case
-2:return l(f[1],Ir);default:var
-o=a[2],g=lP(e,g,f),a=o}}}function
-lP(a,b,c){try{switch(c[0]){case
+i=a[2],k=f[2];return i?mC(f,i[1]):bw(0,function(a){V(e,g,k,e[8]);return mI(e,g,k)});case
+2:return l(f[1],KY);default:var
+o=a[2],g=mJ(e,g,f),a=o}}}function
+mJ(a,b,c){try{switch(c[0]){case
 0:var
-m=c[3],e=c[2];cO(m,If,e);if(_(e,b))l(m,h(j(Ig),e));var
-n=Q(a[1],c[4]);U(a,b,c[5],n);var
-p=[0,[0,e,n],b];break;case
+m=c[3],e=c[2];c4(m,KM,e);if($(e,b))l(m,h(j(KN),e));var
+o=R(a[1],c[4]);V(a,b,c[5],o);var
+p=[0,[0,e,o],b];break;case
 3:var
-f=c[1],g=ap(a,b,f);a:{if(typeof
-g==="number"){if(7===g)break a}else
+f=c[1],g=al(a,b,f);a:{if(typeof
+g==="number"){if(11===g)break a}else
 switch(g[0]){case
 6:var
-s=0===a[7]?Ij:Ik;l(f[2],s);break a;case
-7:cP(f[2]);break a}var
-q=z(g),r=h(j(Ii),q);l(f[2],r)}var
-p=b;break;default:throw o([0,y,Ih],1)}return p}catch(f){var
-d=ad(f);if(d[1]===ex)aK[1]=[0,[0,d[2],d[3]],aK[1]];else if(d[1]===gF)aK[1]=H(d[2],aK[1]);else if(d!==ey)throw o(d,0);if(0===c[0]){var
-i=c[2];if(!_(i,b)){try{var
-t=Q(a[1],c[4])}catch(f){var
-k=ad(f);if(k[1]!==ex&&k!==ey)throw o(k,0);eA[1]=[0,i,eA[1]];return b}return[0,[0,i,t],b]}}return b}}function
-lQ(b){if(k(b[2],"console")){var
-an=b[2],ap=h(j(Iv),an);l(b[3],ap)}var
-aq=b[5],ar=V(function(a){var
-b=q(a[1],dY),c=b?q(a[2],ei):b;return c},aq);a:{var
-T=b2[2].length-1;if(4<=b2.length-1&&T!==er(b2[4])){b2[1]=0;b2[2]=dB(er(b2[4]),0);break a}if(0<b2[1]){b2[1]=0;var
-a=b2[2].length-1,G=b2[2];if(0<=a&&(G.length-1-a|0)>=0){abP(G,0,a,0);break a}as(sx)}}aK[1]=0;eA[1]=0;eB[1]=0;var
-e=b[7],c=b[6],at=b[8],U=au(0,8),W=au(0,8),X=au(0,8),Y=au(0,8),$=au(0,8),aa=au(0,8),ab=au(0,8),ac=au(0,8),d=[0,au(0,8),ac,ab,aa,$,Y,X,W,U];function
-J(a){var
-f=[0,0];return u(function(a){var
-i=a[2],b=a[1];if(w(b,f[1]))l(i,h(j(Ab),b));f[1]=[0,b,f[1]];var
-n=k(b,ah),o=n?1-A(d[7],b):n;if(!o)return o;a:{if(!w(b,cw)&&!V(function(a){return q(a[1],b)},e)){if(V(function(a){return q(a[1],b)},c)){var
-p=lw(a5(function(a){return q(a[1],b)},c)),g=m(j(Ad),b,p);break a}var
-g=m(j(Ae),b,b);break a}var
-g=h(j(Ac),b)}return l(i,g)},a)}u(function(a){if(1-fz(a[1])){var
-b=a[1],c=fA(Ag,j(Af),b);l(a[2],c)}if(w(a[1],cw)){var
-e=a[1],f=h(j(Ah),e);l(a[2],f)}if(A(d[7],a[1])){var
-g=a[1],i=h(j(Ai),g);l(a[2],i)}if(0===a[3]){var
-k=a[1],n=a[1],o=m(j(Aj),n,k);l(a[2],o)}return aJ(d[7],a[1],a)},at);u(function(a){if(1-fz(a[1])){var
-e=a[1],f=fA(Al,j(Ak),e);l(a[2],f)}if(w(a[1],cw)){var
-g=a[1],i=h(j(Am),g);l(a[2],i)}if(A(d[5],a[1])){var
-k=a[1],m=h(j(An),k);l(a[2],m)}if(A(d[7],a[1])){var
-n=a[1],o=h(j(Ao),n);l(a[2],o)}J(a[4]);if(0!==a[3]){if(cM(a)){var
-q=a[1],r=h(j(Ap),q);l(a[2],r)}var
+s=0===a[7]?KQ:KR;l(f[2],s);break a;case
+7:cL(f[2]);break a}var
+q=z(g),r=h(j(KP),q);l(f[2],r)}var
+p=b;break;default:throw n([0,y,KO],1)}return p}catch(f){var
+d=S(f);if(d[1]===e6)aK[1]=[0,[0,d[2],d[3]],aK[1]];else if(d[1]===g$)aK[1]=I(d[2],aK[1]);else if(d!==e7)throw n(d,0);if(0===c[0]){var
+i=c[2];if(!$(i,b)){try{var
+t=R(a[1],c[4])}catch(f){var
+k=S(f);if(k[1]!==e6&&k!==e7)throw n(k,0);e9[1]=[0,i,e9[1]];return b}return[0,[0,i,t],b]}}return b}}function
+mK(b){if(k(b[2],"console")){var
+am=b[2],an=h(j(K2),am);l(b[3],an)}var
+ao=b[5],aq=U(function(a){var
+b=q(a[1],em),c=b?q(a[2],eJ):b;return c},ao);a:{var
+T=b$[2].length-1;if(4<=b$.length-1&&T!==eW(b$[4])){b$[1]=0;b$[2]=dZ(eW(b$[4]),0);break a}if(0<b$[1]){b$[1]=0;var
+a=b$[2].length-1,G=b$[2];if(0<=a&&(G.length-1-a|0)>=0){afD(G,0,a,0);break a}ar(t0)}}aK[1]=0;e9[1]=0;e_[1]=0;var
+e=b[7],c=b[6],as=b[8],V=aw(0,8),W=aw(0,8),X=aw(0,8),Y=aw(0,8),Z=aw(0,8),aa=aw(0,8),ab=aw(0,8),ac=aw(0,8),d=[0,aw(0,8),ac,ab,aa,Z,Y,X,W,V];function
+H(a){var
+f=[0,0];return v(function(a){var
+i=a[2],b=a[1];if(x(b,f[1]))l(i,h(j(Cg),b));f[1]=[0,b,f[1]];var
+n=k(b,ai),o=n?1-A(d[7],b):n;if(!o)return o;a:{if(!x(b,cK)&&!U(function(a){return q(a[1],b)},e)){if(U(function(a){return q(a[1],b)},c)){var
+p=mm(a9(function(a){return q(a[1],b)},c)),g=m(j(Ci),b,p);break a}var
+g=m(j(Cj),b,b);break a}var
+g=h(j(Ch),b)}return l(i,g)},a)}v(function(a){if(1-f4(a[1])){var
+b=a[1],c=f5(Cl,j(Ck),b);l(a[2],c)}if(x(a[1],cK)){var
+e=a[1],f=h(j(Cm),e);l(a[2],f)}if(A(d[7],a[1])){var
+g=a[1],i=h(j(Cn),g);l(a[2],i)}if(0===a[3]){var
+k=a[1],n=a[1],o=m(j(Co),n,k);l(a[2],o)}return aJ(d[7],a[1],a)},as);v(function(a){if(1-f4(a[1])){var
+e=a[1],f=f5(Cq,j(Cp),e);l(a[2],f)}if(x(a[1],cK)){var
+g=a[1],i=h(j(Cr),g);l(a[2],i)}if(A(d[5],a[1])){var
+k=a[1],m=h(j(Cs),k);l(a[2],m)}if(A(d[7],a[1])){var
+n=a[1],o=h(j(Ct),n);l(a[2],o)}H(a[4]);if(0!==a[3]){if(c2(a)){var
+q=a[1],r=h(j(Cu),q);l(a[2],r)}var
 b=a[4];if(b){var
-c=b[1],s=c[1],t=h(j(Aq),s);l(c[2],t)}}var
-u=a[3],v=p(function(a){return a[1]},u);aJ(d[9],a[1],v);return aJ(d[5],a[1],a)},e);u(function(a){var
-c=a[2],b=a[1],e=0,f=0,g=[0,b,bO,p(function(a){return[0,a,0,bO,0]},c),f,e];aJ(d[1],b,g);return aJ(d[2],b,c)},dJ);var
-K=H(dI,bY(function(a){var
-b=cM(a),c=b?[0,a[1]]:b;return c})(e)),ad=0,af=0,ag=[0,Ar,bO,p(function(a){return[0,a,0,bO,0]},K),af,ad];aJ(d[1],As,ag);aJ(d[2],At,K);u(function(a){var
-f=0===a[4]?vH:vI,b=lw(a);if(1-fz(a[1])){var
-g=a[1],i=fA(Av,h(j(Au),f),g);l(a[2],i)}if(w(a[1],cw)){var
-k=a[1],n=m(j(Aw),k,b);l(a[2],n)}var
+c=b[1],s=c[1],t=h(j(Cv),s);l(c[2],t)}}var
+u=a[3],v=p(function(a){return a[1]},u);aJ(d[9],a[1],v);return aJ(d[5],a[1],a)},e);v(function(a){var
+c=a[2],b=a[1],e=0,f=0,g=[0,b,bV,p(function(a){return[0,a,0,bV,0]},c),f,e];aJ(d[1],b,g);return aJ(d[2],b,c)},d7);var
+K=I(d6,b7(function(a){var
+b=c2(a),c=b?[0,a[1]]:b;return c})(e)),ad=0,af=0,ah=[0,Cw,bV,p(function(a){return[0,a,0,bV,0]},K),af,ad];aJ(d[1],Cx,ah);aJ(d[2],Cy,K);v(function(a){var
+f=0===a[4]?w$:xa,b=mm(a);if(1-f4(a[1])){var
+g=a[1],i=f5(CA,h(j(Cz),f),g);l(a[2],i)}if(x(a[1],cK)){var
+k=a[1],n=m(j(CB),k,b);l(a[2],n)}var
 o=A(d[1],a[1]),p=o||A(d[4],a[1]);if(p){var
-q=a[1],r=h(j(Ax),q);l(a[2],r)}if(A(d[5],a[1])){var
-s=a[1],t=m(j(Ay),s,b);l(a[2],t)}if(A(d[7],a[1])){var
-u=a[1],v=m(j(Az),u,b);l(a[2],v)}J(a[5]);var
-c=Z(AA,a[5]);if(c){var
-e=c[1];if(0===a[4])l(e,j(AB));else{var
-x=a[1];l(e,h(j(AC),x))}}return 0===a[4]?aJ(d[1],a[1],a):aJ(d[4],a[1],a)},c);u(function(a){var
-b=a[3];return u(function(a){var
-b=a[1],e=w(b,cw);if(e)var
+q=a[1],r=h(j(CC),q);l(a[2],r)}if(A(d[5],a[1])){var
+s=a[1],t=m(j(CD),s,b);l(a[2],t)}if(A(d[7],a[1])){var
+u=a[1],v=m(j(CE),u,b);l(a[2],v)}H(a[5]);var
+c=_(CF,a[5]);if(c){var
+e=c[1];if(0===a[4])l(e,j(CG));else{var
+w=a[1];l(e,h(j(CH),w))}}return 0===a[4]?aJ(d[1],a[1],a):aJ(d[4],a[1],a)},c);v(function(a){var
+b=a[3];return v(function(a){var
+b=a[1],e=x(b,cK);if(e)var
 c=e;else{var
-f=w(b,eC);if(f)var
+f=x(b,e$);if(f)var
 c=f;else{var
 g=A(d[5],b);if(g)var
 c=g;else{var
@@ -4151,69 +4290,69 @@ i=A(d[1],b);if(i)var
 c=i;else
 var
 m=A(d[4],b),c=m||A(d[7],b)}}}if(!c)return c;var
-k=h(j(AD),b);return l(a[2],k)},b)},e);var
-ai=ao(function(a){return 0!==a[4]?1:0})(c),L=ao(function(a){return 0===a[4]?1:0})(c);function
+k=h(j(CI),b);return l(a[2],k)},b)},e);var
+aj=at(function(a){return 0!==a[4]?1:0})(c),L=at(function(a){return 0===a[4]?1:0})(c);function
 N(o,b){var
 a=ae(d[2],b);if(a)return a[1];var
-c=B(d[1],b);if(w(b,o)){var
-g=r(AE,s([0,b,o])),t=m(j(AF),b,g);l(c[2],t)}var
+c=B(d[1],b);if(x(b,o)){var
+g=r(CJ,s([0,b,o])),t=m(j(CK),b,g);l(c[2],t)}var
 q=[0,0],k=[0,0],n=[0,0];function
-F(a){var
-c=w(a[1],cw);if(c)var
+G(a){var
+c=x(a[1],cK);if(c)var
 b=c;else{var
 e=A(d[5],a[1]);if(e)var
 b=e;else{var
 f=A(d[1],a[1]);if(!f)return A(d[4],a[1]);var
 b=f}}return b}var
-x=c[3];u(function(a){if(1-V(F,c[3])){var
-G=c[3],H=r(AI,p(function(a){return i(AH,i(a[1],AG))},G)),I=c[1],J=a[1],K=v(j(AJ),J,I,H);l(a[3],K)}if(w(a[1],q[1])){var
-L=a[1],M=m(j(AK),L,b);l(a[3],M)}q[1]=[0,a[1],q[1]];a:{if(A(d[1],a[1])&&0===a[2]){var
+w=c[3];v(function(a){if(1-U(G,c[3])){var
+F=c[3],H=r(CN,p(function(a){return i(CM,i(a[1],CL))},F)),I=c[1],J=a[1],K=u(j(CO),J,I,H);l(a[3],K)}if(x(a[1],q[1])){var
+L=a[1],M=m(j(CP),L,b);l(a[3],M)}q[1]=[0,a[1],q[1]];a:{if(A(d[1],a[1])&&0===a[2]){var
 O=N([0,b,o],a[1]),g=O,e=1-A(d[3],a[1]);break a}var
-f=Q(d,a);if(ck(f))var
+f=R(d,a);if(ct(f))var
 g=[0,a[1],0],e=1;else{b:if(typeof
 f!=="number"){switch(f[0]){case
 1:if(f[2]){var
-T=z(Q(d,a)),U=h(j(AN),T),D=l(a[3],U),g=D[2],e=D[1];break a}var
+T=z(R(d,a)),V=h(j(CS),T),D=l(a[3],V),g=D[2],e=D[1];break a}var
 E=f[1];break;case
 4:var
 E=f[1];break;default:break b}var
 g=[0,E,0],e=0;break a}var
-R=z(f),S=h(j(AM),R),C=l(a[3],S),g=C[2],e=C[1]}}var
+Q=z(f),S=h(j(CR),Q),C=l(a[3],S),g=C[2],e=C[1]}}var
 s=n[1];a:if(s){var
 t=s[1];if(t[1]!==e){var
-x=t[2];if(e)var
-B=x,y=a[1];else
+w=t[2];if(e)var
+B=w,y=a[1];else
 var
-B=a[1],y=x;var
-P=m(j(AL),y,B);l(a[3],P);break a}}n[1]=[0,[0,e,a[1]],n[1]];return u(function(a){if(1-w(a,k[1]))k[1]=[0,a,k[1]];return},g)},x);var
-e=s(k[1]);if(D(c[3])<2){var
-y=am(c[3])[1],C=h(j(AO),y);l(c[2],C)}var
-f=n[1];a:if(f&&!f[1][1]){gC(d[3],b,0);break a}gC(d[2],b,e);return e}u(function(a){N(0,a[1]);return},L);u(function(b){var
-a=b[5];if(!a)return a;if(A(d[3],b[1]))return u(function(a){var
-c=a[1],i=a[2],e=B(d[2],b[1]);return u(function(a){var
+B=a[1],y=w;var
+P=m(j(CQ),y,B);l(a[3],P);break a}}n[1]=[0,[0,e,a[1]],n[1]];return v(function(a){if(1-x(a,k[1]))k[1]=[0,a,k[1]];return},g)},w);var
+e=s(k[1]);if(F(c[3])<2){var
+y=ap(c[3])[1],C=h(j(CT),y);l(c[2],C)}var
+f=n[1];a:if(f&&!f[1][1]){g8(d[3],b,0);break a}g8(d[2],b,e);return e}v(function(a){N(0,a[1]);return},L);v(function(b){var
+a=b[5];if(!a)return a;if(A(d[3],b[1]))return v(function(a){var
+c=a[1],i=a[2],e=B(d[2],b[1]);return v(function(a){var
 e=ae(d[5],a);if(e)var
-g=AP,f=_(c,e[1][4]);else
+g=CU,f=$(c,e[1][4]);else
 var
-g=AR,f=_(c,B(d[4],a)[5]);var
+g=CW,f=$(c,B(d[4],a)[5]);var
 h=1-f;if(!h)return h;var
-k=b[1];return l(i,aw(j(AQ),k,c,a,g,a,c))},e)},a);var
-c=b[1],e=h(j(AS),c);return l(a[1][2],e)},L);u(function(c){var
-e=[0,0],b=c[4];u(function(a){var
-f=a[2],b=a[1];if(1-fz(b))l(f,fA(AT,function(a){return a},b));if(w(b,e[1])){var
-k=c[1];l(f,m(j(AU),b,k))}e[1]=[0,b,e[1]];var
-h=w(b,cw);if(h)var
+k=b[1];return l(i,ax(j(CV),k,c,a,g,a,c))},e)},a);var
+c=b[1],e=h(j(CX),c);return l(a[1][2],e)},L);v(function(c){var
+e=[0,0],b=c[4];v(function(a){var
+f=a[2],b=a[1];if(1-f4(b))l(f,f5(CY,function(a){return a},b));if(x(b,e[1])){var
+k=c[1];l(f,m(j(CZ),b,k))}e[1]=[0,b,e[1]];var
+h=x(b,cK);if(h)var
 g=h;else
 var
 s=A(d[5],b),g=s||A(d[1],b);if(!g)return g;var
-n=c[4],o=r(AX,p(function(a){return i(AW,i(a[1],AV))},n)),q=c[1];return l(f,v(j(AY),b,q,o))},b);var
-a=D(c[4])<2?1:0;if(!a)return a;var
-f=c[1],g=h(j(AZ),f);return l(c[2],g)},ai);var
-ak=0,al=[0,A0,bO,0,p(function(a){return[0,a,bO]},zG),ak];aJ(d[4],A1,al);var
-O=b[7];u(function(c){return br(0,function(a){var
+n=c[4],o=r(C2,p(function(a){return i(C1,i(a[1],C0))},n)),q=c[1];return l(f,u(j(C3),b,q,o))},b);var
+a=F(c[4])<2?1:0;if(!a)return a;var
+f=c[1],g=h(j(C4),f);return l(c[2],g)},aj);var
+ak=0,al=[0,C5,bV,0,p(function(a){return[0,a,bV]},BL),ak];aJ(d[4],C6,al);var
+O=b[7];v(function(c){return bw(0,function(a){var
 e=[0,0],b=c[5],f=p(function(a){var
-f=a[2],b=a[1],g=a[3];cO(f,A2,b);if(w(b,e[1]))l(f,h(j(A3),b));e[1]=[0,b,e[1]];function
-i(a){return iI(d,g)}var
-k=c[3];return[0,b,gK(p(function(a){return a[1]},k),i)]},b);return aJ(d[6],c[1],f)})},O);ez(g);function
+f=a[2],b=a[1],g=a[3];c4(f,C7,b);if(x(b,e[1]))l(f,h(j(C8),b));e[1]=[0,b,e[1]];function
+i(a){return jp(d,g)}var
+k=c[3];return[0,b,he(p(function(a){return a[1]},k),i)]},b);return aJ(d[6],c[1],f)})},O);e8(g);function
 f(e,b){var
 a=b;for(;;){if(typeof
 a!=="number")switch(a[0]){case
@@ -4221,31 +4360,31 @@ a!=="number")switch(a[0]){case
 a=a[2];continue;case
 0:case
 1:var
-c=a[1];if(A(d[5],c)){if(w(c,e)){var
-g=r(A4,s([0,c,e])),h=m(j(A5),c,g);l(B(d[5],c)[2],h)}var
-i=B(d[6],c);return u(function(a){return f([0,c,e],a[2])},i)}break}return}}u(function(a){var
-b=cM(a)?[0,a[1]]:[1,a[1],0];return f(0,b)},O);var
-av=b[8];u(function(b){return br(0,function(a){var
-c=[0,0],e=b[3],f=p(function(a){cO(a[2],A6,a[1]);if(w(a[1],c[1])){var
-g=a[1],i=b[1],k=m(j(A7),i,g);l(a[2],k)}c[1]=[0,a[1],c[1]];if(q(a[1],cC))l(a[2],A8);if(q(a[1],aj))l(a[2],A9);var
+c=a[1];if(A(d[5],c)){if(x(c,e)){var
+g=r(C9,s([0,c,e])),h=m(j(C_),c,g);l(B(d[5],c)[2],h)}var
+i=B(d[6],c);return v(function(a){return f([0,c,e],a[2])},i)}break}return}}v(function(a){var
+b=c2(a)?[0,a[1]]:[1,a[1],0];return f(0,b)},O);var
+au=b[8];v(function(b){return bw(0,function(a){var
+c=[0,0],e=b[3],f=p(function(a){c4(a[2],C$,a[1]);if(x(a[1],c[1])){var
+g=a[1],i=b[1],k=m(j(Da),i,g);l(a[2],k)}c[1]=[0,a[1],c[1]];if(q(a[1],cS))l(a[2],Db);if(q(a[1],ag))l(a[2],Dc);var
 e=[0,0],n=a[4],o=p(function(a){var
-c=a[2],b=a[1];cO(c,A_,b);if(w(b,e[1]))l(c,h(j(A$),b));e[1]=[0,b,e[1]];return[0,b,iI(d,a[3])]},n),f=Q(d,a[5]);if(7===f)l(a[5][3],Ba);return[0,a[1],[0,a[3],o,f]]},e);return aJ(d[8],b[1],f)})},av);ez(g);var
-n=au(0,16),C=au(0,8),x=au(0,8);function
-E(a,b){var
-f=cj(d,Q(d,b));if(f)return f[1];if(0===b[2]&&_(b[1],cN))return b[1];var
-e=Q(d,b);a:{if(typeof
+c=a[2],b=a[1];c4(c,Dd,b);if(x(b,e[1]))l(c,h(j(De),b));e[1]=[0,b,e[1]];return[0,b,jp(d,a[3])]},n),f=R(d,a[5]);if(11===f)l(a[5][3],Df);return[0,a[1],[0,a[3],o,f]]},e);return aJ(d[8],b[1],f)})},au);e8(g);var
+o=aw(0,16),C=aw(0,8),w=aw(0,8);function
+D(a,b){var
+f=cs(d,R(d,b));if(f)return f[1];if(0===b[2]&&$(b[1],c3))return b[1];var
+e=R(d,b);a:{if(typeof
 e!=="number")switch(e[0]){case
 2:var
-k=b[1],c=h(j(Ix),k);break a;case
+k=b[1],c=h(j(K4),k);break a;case
 3:var
-n=b[1],o=b[1],c=m(j(Iy),o,n);break a;case
+n=b[1],o=b[1],c=m(j(K5),o,n);break a;case
 13:var
-p=e[1],c=h(j(Iz),p);break a}var
-g=b[1],i=fB(iB),c=m(j(Iw),i,g)}return l(a,c)}function
+p=e[1],c=h(j(K6),p);break a}var
+g=b[1],i=f6(ji),c=m(j(K3),i,g)}return l(a,c)}function
 P(a){var
-b=a[1],e=w(b,cw);if(e)var
+b=a[1],e=x(b,cK);if(e)var
 c=e;else{var
-f=w(b,eC);if(f)var
+f=x(b,e$);if(f)var
 c=f;else{var
 g=A(d[5],b);if(g)var
 c=g;else{var
@@ -4253,24 +4392,24 @@ i=A(d[1],b);if(i)var
 c=i;else
 var
 m=A(d[4],b),c=m||A(d[7],b)}}}if(!c)return c;var
-k=h(j(IA),b);return l(a[2],k)}var
-F=[0,0],ax=b[9];u(function(b){var
-c=D(aK[1]);br(0,function(a){function
-f(a){return ci(d,a)}function
+k=h(j(K7),b);return l(a[2],k)}var
+E=[0,0],av=b[9];v(function(b){var
+c=F(aK[1]);bw(0,function(a){function
+f(a){return cr(d,a)}function
 i(a){var
-b=r(IB,f(a));return m(j(IC),a,b)}var
+b=r(K8,f(a));return m(j(K9),a,b)}var
 g=b[1];a:b:if(typeof
 g!=="number"){if(0!==g[0]){var
 e=g[1];c:{if(0!==f(e)&&0===b[2]){var
-X=b[4],Y=i(e),$=v(j(I7),e,Y,X);l(g[2],$);break c}if(0!==b[2]){var
-S=D(f(e));if(D(b[2])!==S){if(0===f(e))var
-T=b[4],G=v(j(I5),e,e,T);else
+X=b[4],Y=i(e),Z=u(j(LC),e,Y,X);l(g[2],Z);break c}if(0!==b[2]){var
+S=F(f(e));if(F(b[2])!==S){if(0===f(e))var
+T=b[4],G=u(j(LA),e,e,T);else
 var
-U=b[4],V=i(e),W=D(f(e)),G=I(j(I6),e,W,V,U);l(g[2],G);break c}}break b}break a}var
-c=g[3],F=g[1];if(0!==f(c[1])){var
-K=D(f(c[1]));if(D(c[2])!==K){var
-L=i(c[1]),M=D(f(c[1])),N=c[1],O=I(j(I2),N,M,F,L);l(c[3],O)}var
-z=[0,0],R=c[2];u(function(a){var
+U=b[4],V=i(e),W=F(f(e)),G=J(j(LB),e,W,V,U);l(g[2],G);break c}}break b}break a}var
+c=g[3],E=g[1];if(0!==f(c[1])){var
+K=F(f(c[1]));if(F(c[2])!==K){var
+L=i(c[1]),M=F(f(c[1])),N=c[1],O=J(j(Lx),N,M,E,L);l(c[3],O)}var
+z=[0,0],Q=c[2];v(function(a){var
 e=0!==a[2]?1:0;if(e)var
 b=e;else{var
 f=A(d[5],a[1]);if(f)var
@@ -4278,100 +4417,100 @@ b=f;else{var
 g=A(d[4],a[1]);if(g)var
 b=g;else
 var
-r=w(a[1],cw),b=r||w(a[1],eC)}}if(b){var
-k=i(c[1]),m=c[1],n=c[1],o=I(j(I3),n,m,F,k);l(a[3],o)}if(w(a[1],z[1])){var
-p=a[1],q=h(j(I4),p);l(a[3],q)}z[1]=[0,a[1],z[1]];return},R);break a}}u(P,b[2]);u(P,b[3]);var
-B=eH(d,b),H=b[3];u(function(a){var
+r=x(a[1],cK),b=r||x(a[1],e$)}}if(b){var
+k=i(c[1]),m=c[1],n=c[1],o=J(j(Ly),n,m,E,k);l(a[3],o)}if(x(a[1],z[1])){var
+p=a[1],q=h(j(Lz),p);l(a[3],q)}z[1]=[0,a[1],z[1]];return},Q);break a}}v(P,b[2]);v(P,b[3]);var
+B=fe(d,b),H=b[3];v(function(a){var
 g=a[1],f=0,d=0,c=B;for(;;){if(!c){var
-h=w(g,s(d));if(!h)return h;var
+h=x(g,s(d));if(!h)return h;var
 e=b[1],p=typeof
-e==="number"?ID:0===e[0]?e[3][1]:e[1],q=m(j(IE),g,p);return l(a[2],q)}var
-i=c[2],k=c[1],o=D(b[3]),n=f<(D(B)-o|0)?[0,k,d]:d,f=f+1|0,d=n,c=i}},H);function
-J(a){cO(b[5],IF,b[4]);var
-u=b[1];a:{if(typeof
-u!=="number"&&0===u[0]){var
-D=[0,u[1],0];break a}var
-D=0}var
-z=[0,D],X=b[7],Y=p(function(a){var
-c=a[2],b=a[1];cO(c,IG,b);if(w(b,z[1]))l(c,h(j(IH),b));z[1]=[0,b,z[1]];return iI(d,a[3])},X),F=Q(d,b[8]);if(7===F)l(b[8][3],II);var
+e==="number"?K_:0===e[0]?e[3][1]:e[1],q=m(j(K$),g,p);return l(a[2],q)}var
+i=c[2],k=c[1],o=F(b[3]),n=f<(F(B)-o|0)?[0,k,d]:d,f=f+1|0,d=n,c=i}},H);function
+I(a){c4(b[5],La,b[4]);var
+v=b[1];a:{if(typeof
+v!=="number"&&0===v[0]){var
+E=[0,v[1],0];break a}var
+E=0}var
+z=[0,E],X=b[7],Y=p(function(a){var
+c=a[2],b=a[1];c4(c,Lb,b);if(x(b,z[1]))l(c,h(j(Lc),b));z[1]=[0,b,z[1]];return jp(d,a[3])},X),F=R(d,b[8]);if(11===F)l(b[8][3],Ld);var
 r=[0,b,Y,F],s=r[3],f=b[1];if(typeof
-f==="number")throw o([0,y,IJ],1);if(0!==f[0]){var
-c=f[1];if(!k(b[4],cC)){var
-g=f[2],aC=b[2],V=p(function(a){return[0,a[1],0,a[2],0]},aC);E(g,[0,c,V,g,0]);if(q(c,cp))l(g,IV);if(q(c,bC))l(g,IW);if(_(c,cN))l(g,m(j(IX),c,c));if(A(d[4],c)){var
-aD=am(dM(d,c));l(g,m(j(IY),c,aD))}if(A(C,c)){var
-aE=h(j(IZ),c);l(b[5],aE)}if(b[6]){var
-aF=h(j(I0),c);l(b[5],aF)}var
-W=Q(d,[0,c,V,g,0]);a:if(!t(s,W)){if(typeof
+f==="number")throw n([0,y,Le],1);if(0!==f[0]){var
+c=f[1];if(!k(b[4],cS)){var
+g=f[2],aC=b[2],V=p(function(a){return[0,a[1],0,a[2],0]},aC);D(g,[0,c,V,g,0]);if(q(c,cz))l(g,Lq);if(q(c,bH))l(g,Lr);if($(c,c3))l(g,m(j(Ls),c,c));if(A(d[4],c)){var
+aD=ap(d$(d,c));l(g,m(j(Lt),c,aD))}if(A(C,c)){var
+aE=h(j(Lu),c);l(b[5],aE)}if(b[6]){var
+aF=h(j(Lv),c);l(b[5],aF)}var
+W=R(d,[0,c,V,g,0]);a:if(!t(s,W)){if(typeof
 s!=="number"&&6===s[0]&&t(s[1],W))break a;var
-aG=v(j(I1),c,c,c);l(b[8][3],aG)}return aJ(C,c,r)}var
-R=f[2],au=0,av=b[2],i=E(R,[0,c,p(function(a){return[0,a[1],0,a[2],0]},av),R,au]),S=ae(x,[0,i,b[4]]);a:if(S){var
+aG=u(j(Lw),c,c,c);l(b[8][3],aG)}return aJ(C,c,r)}var
+Q=f[2],au=0,av=b[2],i=D(Q,[0,c,p(function(a){return[0,a[1],0,a[2],0]},av),Q,au]),S=ae(w,[0,i,b[4]]);a:if(S){var
 T=S[1][1];if(k(T[5][1],b[5][1])){var
-aw=T[5][1],ax=b[4],ay=v(j(IS),i,ax,aw);l(b[5],ay);break a}}if(A(x,[0,i,b[4]])){var
-az=b[4],aA=m(j(IT),i,az);l(b[5],aA)}var
-U=q(i,bC),aB=U?q(b[4],fc):U;if(aB)l(b[5],IU);return aJ(x,[0,i,b[4]],r)}if(q(b[4],cC)){var
-G=f[3],$=G[1],aa=G[1],ab=m(j(IK),aa,$);return l(b[5],ab)}var
-H=f[3];cO(f[2],IL,f[1]);var
-e=E(H[3],H),I=q(b[4],aj),ac=I?A(d[4],e):I;if(ac){var
-ad=m(j(IM),e,e);l(b[5],ad)}var
-J=q(b[4],aj);if(J)var
-B=ae(d[5],e),af=B?1-cM(B[1]):B,K=af;else
+aw=T[5][1],ax=b[4],ay=u(j(Ln),i,ax,aw);l(b[5],ay);break a}}if(A(w,[0,i,b[4]])){var
+az=b[4],aA=m(j(Lo),i,az);l(b[5],aA)}var
+U=q(i,bH),aB=U?q(b[4],fK):U;if(aB)l(b[5],Lp);return aJ(w,[0,i,b[4]],r)}if(q(b[4],cS)){var
+G=f[3],Z=G[1],aa=G[1],ab=m(j(Lf),aa,Z);return l(b[5],ab)}var
+H=f[3];c4(f[2],Lg,f[1]);var
+e=D(H[3],H),I=q(b[4],ag),ac=I?A(d[4],e):I;if(ac){var
+ad=m(j(Lh),e,e);l(b[5],ad)}var
+J=q(b[4],ag);if(J)var
+B=ae(d[5],e),af=B?1-c2(B[1]):B,K=af;else
 var
 K=J;if(K){var
-ag=m(j(IN),e,e);l(b[5],ag)}var
-L=Z(e,cN);if(L){var
-ah=L[1];if(cg(function(a){var
-c=t(a[1],ah),d=c?q(a[2],b[4]):c;return d},eE)){var
-ai=b[4],ak=m(j(IO),e,ai);l(b[5],ak)}var
-M=ae(n,[0,e,b[4]]);a:if(M){var
+ah=m(j(Li),e,e);l(b[5],ah)}var
+L=_(e,c3);if(L){var
+ai=L[1];if(cp(function(a){var
+c=t(a[1],ai),d=c?q(a[2],b[4]):c;return d},d_)){var
+aj=b[4],ak=m(j(Lj),e,aj);l(b[5],ak)}var
+M=ae(o,[0,e,b[4]]);a:if(M){var
 N=M[1][1];if(k(N[5][1],b[5][1])){var
-al=N[5][1],an=b[4],ao=v(j(IP),e,an,al);l(b[5],ao);break a}}}if(A(n,[0,e,b[4]])){var
-ap=b[4],aq=m(j(IQ),e,ap);l(b[5],aq)}var
-ar=cu(ae(d[6],e),0),O=Z(b[4],ar);a:if(O){var
+al=N[5][1],am=b[4],an=u(j(Lk),e,am,al);l(b[5],an);break a}}}if(A(o,[0,e,b[4]])){var
+ao=b[4],aq=m(j(Ll),e,ao);l(b[5],aq)}var
+ar=cI(ae(d[6],e),0),O=_(b[4],ar);a:if(O){var
 P=O[1];if(typeof
 P!=="number"&&14===P[0]){var
-as=b[4],at=m(j(IR),e,as);l(b[5],at);break a}}return aJ(n,[0,e,b[4]],r)}return gK(eH(d,b),J)});if(c<D(aK[1])){F[1]=[0,b,F[1]];var
+as=b[4],at=m(j(Lm),e,as);l(b[5],at);break a}}return aJ(o,[0,e,b[4]],r)}return he(fe(d,b),I)});if(c<F(aK[1])){E[1]=[0,b,E[1]];var
 a=b[1],e=typeof
-a==="number"?I8:0===a[0]?a[3][1]:a[1];eB[1]=[0,[0,e,b[4]],eB[1]]}return},ax);var
-ay=b[7];u(function(b){var
-a=cM(b),c=a?1-w([0,b[1],I9],eB[1]):a;return c?br(0,function(a){var
-d=ae(n,[0,b[1],I_]);if(d){var
+a==="number"?LD:0===a[0]?a[3][1]:a[1];e_[1]=[0,[0,e,b[4]],e_[1]]}return},av);var
+ay=b[7];v(function(b){var
+a=c2(b),c=a?1-x([0,b[1],LE],e_[1]):a;return c?bw(0,function(a){var
+d=ae(o,[0,b[1],LF]);if(d){var
 c=d[1];if(!c[2]){var
 e=c[3];if(typeof
-e==="number"&&5===e&&!c[1][6])return 0}}var
-f=b[1],g=b[1],h=m(j(I$),g,f);return l(b[2],h)}):c},ay);var
-az=b[6],aA=bY(function(a){var
-b=0!==a[4]?1:0,c=b?[0,[0,a[1],a[5]]]:b;return c})(az),aB=b[7],aC=H(p(function(a){return[0,a[1],a[4]]},aB),aA);u(function(a){var
-b=a[1],c=a[2];return u(function(a){var
-f=a[1],c=k(f,ah);if(!c)return c;var
-x=a[2],e=B(d[8],f);return u(function(a){var
-g=a[2],o=g[3],p=g[2],h=g[1],c=a[1],e=1-w([0,b,c],eB[1]);return e?br(0,function(a){var
-q=fF(b),y=gL(c,[0,0,p,o]),z=h?Ja:Ji,A=I(j(Jb),z,q,b,y),r=ae(n,[0,b,c]);if(!r)return l(x,I(j(Jh),b,f,c,A));var
-k=r[1],s=k[3],e=k[1],B=k[2],C=e[7],t=aP(function(a,b){return[0,a[1],b]},C,B),D=dL(d,s,o),u=e[6]!==h?1:0;if(u)var
+e==="number"&&9===e&&!c[1][6])return 0}}var
+f=b[1],g=b[1],h=m(j(LG),g,f);return l(b[2],h)}):c},ay);var
+az=b[6],aA=b7(function(a){var
+b=0!==a[4]?1:0,c=b?[0,[0,a[1],a[5]]]:b;return c})(az),aB=b[7],aC=I(p(function(a){return[0,a[1],a[4]]},aB),aA);v(function(a){var
+b=a[1],c=a[2];return v(function(a){var
+f=a[1],c=k(f,ai);if(!c)return c;var
+y=a[2],e=B(d[8],f);return v(function(a){var
+g=a[2],n=g[3],p=g[2],h=g[1],c=a[1],e=1-x([0,b,c],e_[1]);return e?bw(0,function(a){var
+q=fc(b),x=hf(c,[0,0,p,n]),z=h?LH:LP,A=J(j(LI),z,q,b,x),r=ae(o,[0,b,c]);if(!r)return l(y,J(j(LO),b,f,c,A));var
+k=r[1],s=k[3],e=k[1],B=k[2],C=e[7],t=aU(function(a,b){return[0,a[1],b]},C,B),D=d9(d,s,n),u=e[6]!==h?1:0;if(u)var
 m=u;else
 var
-J=M(t,p),m=J||1-D;if(!m)return m;var
-E=gL(c,[0,0,t,s]),F=e[6]?Jc:Jg,G=gL(c,g),v=bu(j(Jd),b,f,G,F,q,b,E);if(e[6]!==h)var
-H=h?Je:Jf,w=i(v,H);else
+I=M(t,p),m=I||1-D;if(!m)return m;var
+E=hf(c,[0,0,t,s]),F=e[6]?LJ:LN,G=hf(c,g),v=bp(j(LK),b,f,G,F,q,b,E);if(e[6]!==h)var
+H=h?LL:LM,w=i(v,H);else
 var
 w=v;return l(e[5],w)}):e},e)},c)},aC);var
-R=[0,0];function
+Q=[0,0];function
 S(a,b,c){var
-e=a?a[1][6]:1;return[0,d,n,C,x,c,R,a,b,e,ar]}var
-aD=b[9];u(function(b){var
-a=1-kY(b,F[1]);return a?br(0,function(a){eA[1]=0;function
+e=a?a[1][6]:1;return[0,d,o,C,w,c,Q,a,b,e,aq]}var
+aD=b[9];v(function(b){var
+a=1-lL(b,E[1]);return a?bw(0,function(a){e9[1]=0;function
 c(a){var
 c=b[1];if(typeof
-c==="number")throw o([0,y,Jj],1);if(0===c[0])var
-f=c[3],l=E(f[3],f),m=B(n,[0,l,b[4]]),r=Q(d,f),j=[0,[0,c[1],r],0],i=[0,l],h=m[3],g=m[2];else{var
-e=c[1];if(k(b[4],cC))var
-p=B(x,[0,e,b[4]]),j=0,i=[0,e],h=p[3],g=p[2];else
+c==="number")throw n([0,y,LQ],1);if(0===c[0])var
+f=c[3],l=D(f[3],f),m=B(o,[0,l,b[4]]),r=R(d,f),j=[0,[0,c[1],r],0],i=[0,l],h=m[3],g=m[2];else{var
+e=c[1];if(k(b[4],cS))var
+p=B(w,[0,e,b[4]]),j=0,i=[0,e],h=p[3],g=p[2];else
 var
 q=B(C,e),j=0,i=[0,e],h=q[3],g=q[2]}var
-t=b[7],u=H(s(aP(function(a,b){return[0,a[1],b]},t,g)),j),v=b[10],w=b[9];return iK(S([0,b],h,i),u,w,v)}return gK(eH(d,b),c)}):a},aD);eA[1]=0;br(0,function(a){var
-c=b[11],d=b[10];return iK(S(0,8,0),0,d,c)});ez(g);return[0,d,n,C,x,s(R[1])]}var
-G=[X,Jk,bV(0)],fH=[X,Jl,bV(0)],eJ=[X,Jm,bV(0)],gP=[X,Jn,bV(0)];function
-lR(a,b){var
-f=x(b);function
+t=b[7],u=I(s(aU(function(a,b){return[0,a[1],b]},t,g)),j),v=b[10],x=b[9];return jr(S([0,b],h,i),u,x,v)}return he(fe(d,b),c)}):a},aD);e9[1]=0;bw(0,function(a){var
+c=b[11],d=b[10];return jr(S(0,12,0),0,d,c)});e8(g);return[0,d,o,C,w,s(Q[1])]}var
+D=[Z,LR,b4(0)],f$=[Z,LS,b4(0)],fg=[Z,LT,b4(0)],hj=[Z,LU,b4(0)];function
+mL(a,b){var
+f=w(b);function
 g(a){var
 c=a;for(;;){if(c<f&&48<=e(b,c)&&57>=e(b,c)){var
 c=c+1|0;continue}return c}}var
@@ -4386,316 +4525,311 @@ var
 d=a}else
 var
 d=k;return d}function
-gQ(a){var
-b=h(j(Jo),a);return k8(function(a){var
-b=46===a?1:0,c=b||(hf===a?1:0);return c},b)?b:i(b,Jp)}function
-cl(a){var
+hk(a){var
+b=h(j(LV),a);return lS(function(a){var
+b=46===a?1:0,c=b||(hN===a?1:0);return c},b)?b:i(b,LW)}function
+cu(a){var
 f=1;if(a<1)var
-c=lS;else{var
-b=f,d=lS;for(;;){var
-e=c7(d,Jq),g=b+1|0;if(a===b){var
+c=mM;else{var
+b=f,d=mM;for(;;){var
+e=cU(d,LX),g=b+1|0;if(a===b){var
 c=e;break}var
 b=g,d=e}}return c}function
-gR(a,b){var
-c=cc(a,b);if(Y(a,Js)===Y(b,Jr)&&Y(c,Ju)!==Y(a,Jt))return 0;return[0,c]}function
-Jv(a,b){var
-c=cE(a,b);if(Y(a,Jx)!==Y(b,Jw)&&Y(c,Jz)!==Y(a,Jy))return 0;return[0,c]}function
-gS(a,b){var
-c=c7(a,b);a:{if(t(a,JA)&&t(b,ch))break a;if(t(b,JB)&&t(a,ch))break a;if(M(a,JC)&&M(c6(c,a),b))break a;return[0,c]}return 0}function
-lT(a,b){var
-c=cl(b-a[2]|0);return gS(a[1],c)}function
-gT(a,b,c){var
-e=c[2],f=b[2],d=fp(f,e),g=lT([0,b[1],f],d),h=lT([0,c[1],e],d);if(g&&h){var
-i=a(g[1],h[1]);return fs(function(a){return[0,a,d]},i)}return 0}function
-dO(a,b){var
-c=b[2],e=b[1],d=a[2],f=a[1],g=c6(f,cl(d)),h=c6(e,cl(c));if(M(g,h))return hX(g,h);var
-i=fp(d,c),j=cl(i-c|0),k=c7(gl(e,cl(c)),j),l=cl(i-d|0);return hX(c7(gl(f,cl(d)),l),k)}function
-eK(a,b){return gv(a,b)<0?1:0}function
-lU(a,b,c){if(0>c){var
-q=cl(-c|0),B=gw(a,b),C=fw(a,b),r=fw(B,q),D=c6(q,JJ);a:{if(t(r,JK)&&t(C,JL)){var
+hl(a,b){var
+c=bP(a,b);if(Y(a,LZ)===Y(b,LY)&&Y(c,L1)!==Y(a,L0))return 0;return[0,c]}function
+L2(a,b){var
+c=cV(a,b);if(Y(a,L4)!==Y(b,L3)&&Y(c,L6)!==Y(a,L5))return 0;return[0,c]}function
+hm(a,b){var
+c=cU(a,b);a:{if(t(a,L7)&&t(b,cq))break a;if(t(b,L8)&&t(a,cq))break a;if(M(a,L9)&&M(bQ(c,a),b))break a;return[0,c]}return 0}function
+mN(a,b){var
+c=cu(b-a[2]|0);return hm(a[1],c)}function
+hn(a,b,c){var
+e=c[2],f=b[2],d=eV(f,e),g=mN([0,b[1],f],d),h=mN([0,c[1],e],d);if(g&&h){var
+i=a(g[1],h[1]);return fW(function(a){return[0,a,d]},i)}return 0}function
+eb(a,b){var
+c=b[2],e=b[1],d=a[2],f=a[1],g=bQ(f,cu(d)),h=bQ(e,cu(c));if(M(g,h))return iD(g,h);var
+i=eV(d,c),j=cu(i-c|0),k=cU(dY(e,cu(c)),j),l=cu(i-d|0);return iD(cU(dY(f,cu(d)),l),k)}function
+fh(a,b){return g1(a,b)<0?1:0}function
+mO(a,b,c){if(0>c){var
+q=cu(-c|0),B=g2(a,b),C=f0(a,b),r=f0(B,q),D=bQ(q,Me);a:{if(t(r,Mf)&&t(C,Mg)){var
 E=0;break a}var
-E=eK(r,D)?1:t(r,D)?t(C,JM)?2:3:3}return[0,[0,gw(B,q),E]]}var
-s=gw(a,b),u=fw(a,b),v=1,F=1;if(c<1)var
+E=fh(r,D)?1:t(r,D)?t(C,Mh)?2:3:3}return[0,[0,g2(B,q),E]]}var
+s=g2(a,b),u=f0(a,b),v=1,F=1;if(c<1)var
 x=v,d=u,w=s;else{var
-k=F,g=v,f=u,e=s;for(;;){if(g)if(eK(JE,e))var
+k=F,g=v,f=u,e=s;for(;;){if(g)if(fh(L$,e))var
 j=0,i=f,h=e;else{var
-m=1,l=JG,A=JF;for(;;){var
-n=cc(A,f);if(1-eK(n,b))var
-p=cc(l,JI),o=cE(n,b);else
+m=1,l=Mb,A=Ma;for(;;){var
+n=bP(A,f);if(1-fh(n,b))var
+p=bP(l,Md),o=cV(n,b);else
 var
 p=l,o=n;var
 I=m+1|0;if(10===m)break;var
 m=I,l=p,A=o}var
-j=g,i=o,h=cc(c7(e,JH),p)}else
+j=g,i=o,h=bP(cU(e,Mc),p)}else
 var
 j=g,i=f,h=e;var
 H=k+1|0;if(c===k){var
 x=j,d=i,w=h;break}var
-k=H,g=j,f=i,e=h}}if(!x)return 0;if(t(d,JD))var
+k=H,g=j,f=i,e=h}}if(!x)return 0;if(t(d,L_))var
 y=0;else
 var
-z=cE(b,d),G=eK(d,z)?1:t(d,z)?2:3,y=G;return[0,[0,w,y]]}function
-lV(a,b,c){var
-e=c[2],g=c[1],h=0!==e?1:0;if(h)if(k(a,oB)){var
-i=k(a,m7);if(i)if(k(a,pV))var
-d=k(a,pe)?k(a,mT)?b:1:1!==e?1:0;else{var
+z=cV(b,d),G=fh(d,z)?1:t(d,z)?2:3,y=G;return[0,[0,w,y]]}function
+mP(a,b,c){var
+e=c[2],g=c[1],h=0!==e?1:0;if(h)if(k(a,pQ)){var
+i=k(a,od);if(i)if(k(a,re))var
+d=k(a,qw)?k(a,n1)?b:1:1!==e?1:0;else{var
 l=3===e?1:0;if(l)var
 d=l;else
 var
-m=2===e?1:0,d=m?t(ab_(g,JP),JO):m}else
+m=2===e?1:0,d=m?t(afY(g,Mk),Mj):m}else
 var
 d=i}else
 var
 d=1-b;else
 var
 d=h;var
-f=d?cc(g,JN):g;if(b)return eK(ch,f)?0:[0,fi(f)];var
-j=eK(f,ch),n=j?[0,f]:j;return n}function
-gU(a){return bn(a,JQ)?fi(a):a}function
-lW(a,b,c,d){var
-e=b[1];if(t(e,JR))return JS;if(0<=c&&18>=c){var
-f=a[1],i=(c+b[2]|0)-a[2]|0,j=gU(e),g=lU(gU(f),j,i);if(!g)return JX;var
-h=lV(d,bn(f,JV)!==bn(e,JU)?1:0,g[1]);return h?[0,[0,h[1],c]]:JW}return JT}function
-fI(a){var
-b=a[2],c=a[1];if(0===b)return bW(bw,c);var
-g=gU(c),e=h(j(J9),g),d=i(da(fp(0,(b+1|0)-x(e)|0),48),e),f=x(d)-b|0,k=i(J_,N(d,f,b)),l=i(N(d,0,f),k),m=bn(c,J$)?Ka:Kb;return i(m,l)}function
-lX(a){return bp(function(a){if(typeof
+f=d?bP(g,Mi):g;if(b)return fh(cq,f)?0:[0,fP(f)];var
+j=fh(f,cq),n=j?[0,f]:j;return n}function
+ho(a){return bh(a,Ml)?fP(a):a}function
+mQ(a,b,c,d){var
+e=b[1];if(t(e,Mm))return Mn;if(0<=c&&18>=c){var
+f=a[1],i=(c+b[2]|0)-a[2]|0,j=ho(e),g=mO(ho(f),j,i);if(!g)return Ms;var
+h=mP(d,bh(f,Mq)!==bh(e,Mp)?1:0,g[1]);return h?[0,[0,h[1],c]]:Mr}return Mo}function
+ga(a){var
+b=a[2],c=a[1];if(0===b)return b5(bA,c);var
+g=ho(c),e=h(j(ME),g),d=i(dp(eV(0,(b+1|0)-w(e)|0),48),e),f=w(d)-b|0,k=i(MF,K(d,f,b)),l=i(K(d,0,f),k),m=bh(c,MG)?MH:MI;return i(m,l)}function
+mR(a){return bk(function(a){if(typeof
 a!=="number"&&0===a[0]){var
-b=a[1],c=Y(b,Kc),d=c?eo(b,Kd):c;return d}return 0},a)?[7,[4,r(Kf,p(function(a){if(typeof
-a!=="number"&&0===a[0])return da(1,gs(bK(a[1])));return Ke},a))]]:Kg}function
-lY(a,b,c){function
-u(a){var
-b=Z(a,c);if(b)return b[1];throw o(G,1)}function
-A(a){var
-b=u(a);if(typeof
-b!=="number"&&0===b[0])return b[1];throw o(G,1)}function
-O(a){var
-b=u(a);if(typeof
-b!=="number"&&1===b[0])return b[1];throw o(G,1)}function
+b=a[1],c=Y(b,MJ),d=c?eR(b,MK):c;return d}return 0},a)?[11,[4,r(MM,p(function(a){if(typeof
+a!=="number"&&0===a[0])return dp(1,gV(bR(a[1])));return ML},a))]]:MN}function
+hp(a){var
+b=p(function(a){if(typeof
+a!=="number"&&9===a[0])return a[1];return MR},a),c=0!==b?1:0,d=c?bk(mq,b):c,e=d?[0,r(Be,b)]:d;return e?[11,[5,e[1]]]:MS}function
+mS(a,b,c){function
+l(a){var
+b=_(a,c);if(b)return b[1];throw n(D,1)}function
 B(a){var
-b=u(a);if(typeof
-b!=="number"&&2===b[0])return[0,b[1],b[2]];throw o(G,1)}function
-ap(a){var
-b=u(Kk);a:if(typeof
+b=l(a);if(typeof
+b!=="number"&&0===b[0])return b[1];throw n(D,1)}function
+L(a){var
+b=l(a);if(typeof
+b!=="number"&&1===b[0])return b[1];throw n(D,1)}function
+C(a){var
+b=l(a);if(typeof
+b!=="number"&&2===b[0])return[0,b[1],b[2]];throw n(D,1)}function
+al(a){var
+b=l(MT);a:if(typeof
 b!=="number"){switch(b[0]){case
-14:var
+18:var
 c=b[1];break;case
-15:var
-c=b[2];break;default:break a}return c}throw o(G,1)}function
-aq(a){var
-b=u(Kl);if(typeof
+19:var
+c=b[2];break;default:break a}return c}throw n(D,1)}function
+am(a){var
+b=l(MU);if(typeof
 b!=="number"&&0===b[0]){var
-c=b[1];if(Y(c,Km)&&eo(c,Kn))return bK(c);return-1}throw o(G,1)}function
-ar(a){if(!a)return Ko;var
+c=b[1];if(Y(c,MV)&&eR(c,MW))return bR(c);return-1}throw n(D,1)}function
+an(a){if(!a)return MX;var
 b=a[1];return[0,[0,b[1],b[2]]]}a:if(typeof
 a!=="number"){switch(a[0]){case
 0:var
-f=a[1],aS=bo(b,ed);if(0>aS){if(!k(b,ec)){var
-aX=A(KP),aY=cc(f,aX);if(Y(f,KR)===Y(aX,KQ)&&Y(aY,KT)!==Y(f,KS))return KU;return[7,[0,aY]]}if(!k(b,d1)){var
-at=A(KK);if(t(at,KL))return KM;if(t(f,ch)&&t(at,KN))return KO;return[7,[0,c6(f,at)]]}if(!k(b,aj))return[6,t(f,A(KJ))];if(!k(b,fb)){var
-aW=Y(f,A(KH)),bA=aW?eo(f,A(KI)):aW;return[6,bA]}if(!k(b,eZ))return[6,en(f,A(KG))];if(k(b,e5))break a;return[6,bn(f,A(KF))]}if(0>=aS){var
-W=A(KA),aV=c7(f,W);b:{if(t(f,KB)&&t(W,ch))break b;if(t(W,KD)&&t(f,ch))break b;if(M(f,KE)&&M(c6(aV,f),W))break b;return[7,[0,aV]]}return KC}if(!k(b,my)){var
-as=A(Kv);return t(as,Kw)?Kx:t(as,Ky)?Kz:[7,[0,gl(f,as)]]}if(k(b,d9)){if(!k(b,e0))return[2,f,0];if(!k(b,eX))return[1,ach(f)];if(k(b,az))break a;return[5,bW(bw,f)]}var
-aT=A(Kp),aU=cE(f,aT);if(Y(f,Kr)!==Y(aT,Kq)&&Y(aU,Kt)!==Y(f,Ks))return Ku;return[7,[0,aU]];case
+f=a[1],aW=aT(b,eE);if(0>aW){if(!k(b,eD)){var
+a2=B(Nm),a3=bP(f,a2);if(Y(f,No)===Y(a2,Nn)&&Y(a3,Nq)!==Y(f,Np))return Nr;return[11,[0,a3]]}if(!k(b,ep)){var
+ap=B(Nh);if(t(ap,Ni))return Nj;if(t(f,cq)&&t(ap,Nk))return Nl;return[11,[0,bQ(f,ap)]]}if(!k(b,ag))return[10,t(f,B(Ng))];if(!k(b,fJ)){var
+a1=Y(f,B(Ne)),by=a1?eR(f,B(Nf)):a1;return[10,by]}if(!k(b,fw))return[10,eQ(f,B(Nd))];if(k(b,fB))break a;return[10,bh(f,B(Nc))]}if(0>=aW){var
+Z=B(M9),a0=cU(f,Z);b:{if(t(f,M_)&&t(Z,cq))break b;if(t(Z,Na)&&t(f,cq))break b;if(M(f,Nb)&&M(bQ(a0,f),Z))break b;return[11,[0,a0]]}return M$}if(!k(b,nD)){var
+ao=B(M4);return t(ao,M5)?M6:t(ao,M7)?M8:[11,[0,dY(f,ao)]]}if(k(b,ey)){if(!k(b,fx))return[2,f,0];if(!k(b,fu))return[1,af7(f)];if(k(b,aq))break a;return[9,b5(bA,f)]}var
+aX=B(MY),aY=cV(f,aX);if(Y(f,M0)!==Y(aX,MZ)&&Y(aY,M2)!==Y(f,M1))return M3;return[11,[0,aY]];case
 1:var
-v=a[1],aZ=bo(b,eZ);b:{if(0<=aZ){if(0>=aZ)return[6,O(K0)<v?1:0];if(!k(b,e5))return[6,v<O(KZ)?1:0];if(k(b,ed)){if(!k(b,gg))break b;if(k(b,d9)){if(k(b,e0)){if(k(b,az))break a;return[5,gQ(v)]}var
-bB=ap(g),P=aq(g);c:{if(0<=P&&18>=P){var
-Q=h(j(JZ),v),am=k$(Q,x(Q),0,hf),bu=N(Q,0,am),U=N(Q,am+1|0,(x(Q)-am|0)-1|0),bv=43===e(U,0)?N(U,1,x(U)-1|0):U,by=rG(bv),V=rF(r(J0,cv(46,bu))),R=(by-14|0)+P|0;if(t(V,J1)){var
-J=[0,[0,J2,P]];break c}if(0<=R){if(18<R){var
-J=J3;break c}var
-aQ=gS(V,cl(R));if(aQ){var
-J=[0,[0,aQ[1],P]];break c}var
-J=J4;break c}var
-bz=18<(-R|0)?J5:c_(lU(gU(V),J8,R)),aR=lV(bB,bn(V,J6),bz);if(aR){var
-J=[0,[0,aR[1],P]];break c}var
-J=J7;break c}var
-J=JY}var
-F=J;break}}}else if(k(b,ec)){if(!k(b,nC))break b;if(k(b,d1)){if(!k(b,aj))return[6,v==O(K3)?1:0];if(!k(b,j$))break b;if(k(b,fb))break a;var
-a2=O(K1)<=v?1:0,bD=a2?v<=O(K2)?1:0:a2;return[6,bD]}}var
-S=O(KV);if(q(b,d1)&&S==0.)return KW;var
-au=k(b,ec)?k(b,ed)?k(b,d9)?v/S:v-S:v*S:v+S;if(!fv(au))return KX;var
-bC=au==0.?0.:au;return[7,[1,bC]]}var
-av=k(b,j$)?k(b,gg)?Math.ceil(v):acD(v):Math.floor(v);if(-9.223372036854776e+18<=av&&av<9.223372036854776e+18)return[7,[0,ace(av)]];return KY;case
+v=a[1],a4=aT(b,fw);b:{if(0<=a4){if(0>=a4)return[10,L(Nx)<v?1:0];if(!k(b,fB))return[10,v<L(Nw)?1:0];if(k(b,eE)){if(!k(b,gL))break b;if(k(b,ey)){if(k(b,fx)){if(k(b,aq))break a;return[9,hk(v)]}var
+bz=al(g),N=am(g);c:{if(0<=N&&18>=N){var
+Q=h(j(Mu),v),af=lV(Q,w(Q),0,hN),bu=K(Q,0,af),W=K(Q,af+1|0,(w(Q)-af|0)-1|0),bv=43===e(W,0)?K(W,1,w(W)-1|0):W,bw=s6(bv),X=s5(r(Mv,cJ(46,bu))),R=(bw-14|0)+N|0;if(t(X,Mw)){var
+H=[0,[0,Mx,N]];break c}if(0<=R){if(18<R){var
+H=My;break c}var
+aU=hm(X,cu(R));if(aU){var
+H=[0,[0,aU[1],N]];break c}var
+H=Mz;break c}var
+bx=18<(-R|0)?MA:dm(mO(ho(X),MD,R)),aV=mP(bz,bh(X,MB),bx);if(aV){var
+H=[0,[0,aV[1],N]];break c}var
+H=MC;break c}var
+H=Mt}var
+E=H;break}}}else if(k(b,eD)){if(!k(b,oM))break b;if(k(b,ep)){if(!k(b,ag))return[10,v==L(NA)?1:0];if(!k(b,kU))break b;if(k(b,fJ))break a;var
+a6=L(Ny)<=v?1:0,bD=a6?v<=L(Nz)?1:0:a6;return[10,bD]}}var
+T=L(Ns);if(q(b,ep)&&T==0.)return Nt;var
+ar=k(b,eD)?k(b,eE)?k(b,ey)?v/T:v-T:v*T:v+T;if(!fZ(ar))return Nu;var
+bC=ar==0.?0.:ar;return[11,[1,bC]]}var
+as=k(b,kU)?k(b,gL)?Math.ceil(v):agt(v):Math.floor(v);if(-9.223372036854776e+18<=as&&as<9.223372036854776e+18)return[11,[0,af4(as)]];return Nv;case
 2:var
-w=a[2],z=a[1],a3=bo(b,e5);if(0<=a3){if(0>=a3)return[6,dO([0,z,w],B(K7))<0?1:0];if(k(b,ed))if(k(b,gg)){if(k(b,d9)){if(!k(b,eX))return[1,kt(fI([0,z,w]))];if(k(b,az))break a;return[5,fI([0,z,w])]}var
-F=ar(gT(Jv,[0,z,w],B(K4)))}else
+x=a[2],A=a[1],a7=aT(b,fB);if(0<=a7){if(0>=a7)return[10,eb([0,A,x],C(NE))<0?1:0];if(k(b,eE))if(k(b,gL)){if(k(b,ey)){if(!k(b,fu))return[1,lc(ga([0,A,x]))];if(k(b,aq))break a;return[9,ga([0,A,x])]}var
+E=an(hn(L2,[0,A,x],C(NB)))}else
 var
-bE=ap(g),F=lW([0,z,w],K5,aq(g),bE);else{var
-a5=B(K6),aP=a5[2];if(18<(w+aP|0))var
-a6=0;else
+bE=al(g),E=mQ([0,A,x],NC,am(g),bE);else{var
+a8=C(ND),aS=a8[2];if(18<(x+aS|0))var
+a9=0;else
 var
-bt=gS(z,a5[1]),a6=fs(function(a){return[0,a,w+aP|0]},bt);var
-F=ar(a6)}}else if(k(b,ec)){if(k(b,d1)){if(!k(b,aj))return[6,0===dO([0,z,w],B(K$))?1:0];if(!k(b,fb)){var
-a7=0<=dO([0,z,w],B(K9))?1:0,bF=a7?dO([0,z,w],B(K_))<=0?1:0:a7;return[6,bF]}if(k(b,eZ))break a;return[6,0<dO([0,z,w],B(K8))?1:0]}var
-bG=ap(g),bH=aq(g),F=lW([0,z,w],B(La),bH,bG)}else
+bt=hm(A,a8[1]),a9=fW(function(a){return[0,a,x+aS|0]},bt);var
+E=an(a9)}}else if(k(b,eD)){if(k(b,ep)){if(!k(b,ag))return[10,0===eb([0,A,x],C(NI))?1:0];if(!k(b,fJ)){var
+a_=0<=eb([0,A,x],C(NG))?1:0,bF=a_?eb([0,A,x],C(NH))<=0?1:0:a_;return[10,bF]}if(k(b,fw))break a;return[10,0<eb([0,A,x],C(NF))?1:0]}var
+bG=al(g),bH=am(g),E=mQ([0,A,x],C(NJ),bH,bG)}else
 var
-F=ar(gT(gR,[0,z,w],B(Lb)));break;case
+E=an(hn(hl,[0,A,x],C(NK)));break;case
 3:var
-X=a[1];if(k(b,hp)){if(k(b,aj)){if(k(b,az))break a;return[5,X]}var
-aw=u(Lc);if(typeof
-aw!=="number"&&3===aw[0])return[6,q(X,aw[1])];throw o(G,1)}var
-ao=0,an=0,br=x(X);for(;;){if(br<=ao){var
-bs=s(an);return[11,p(function(a){return[0,a4(a)]},bs)]}var
-aO=iG(X,ao),ao=aO[2],an=[0,aO[1],an]}break;case
+$=a[1];if(k(b,hZ)){if(k(b,ag)){if(k(b,aq))break a;return[9,$]}var
+at=l(NL);if(typeof
+at!=="number"&&3===at[0])return[10,q($,at[1])];throw n(D,1)}var
+ak=0,aj=0,br=w($);for(;;){if(br<=ak){var
+bs=s(aj);return[15,p(function(a){return[0,aZ(a)]},bs)]}var
+aR=jn($,ak),ak=aR[2],aj=[0,aR[1],aj]}break;case
 4:var
-y=a[1];if(!k(b,e7)){var
-aA=u(Lj);if(typeof
-aA!=="number"&&4===aA[0])return[4,i(y,aA[1])];throw o(G,1)}if(!k(b,aj)){var
-ay=u(Li);if(typeof
-ay!=="number"&&4===ay[0])return[6,q(y,ay[1])];throw o(G,1)}if(!k(b,c2)){var
-ax=A(Lg);if(Y(ax,Lh)&&bn(ax,a4(x(y))))return[13,[0,a4(e(y,bK(ax)))]];return 1}if(!k(b,bJ))return[6,q(y,n)];if(!k(b,bx))return[0,a4(x(y))];if(!k(b,nF))return[5,r(Lf,ia(x(y),function(a){var
-b=e(y,a);return h(j(Le),b)}))];if(!k(b,mi))return[11,ia(x(y),function(a){return[0,a4(e(y,a))]})];if(k(b,az))break a;var
-m=bm(y),E=bd(m)-1|0,d=0;for(;;){b:if(E<d)var
-C=1;else{var
-I=ai(m,d);c:{if(fd<=I){if(237<=I){if(245<=I)break c;switch(I-237|0){case
-0:var
-ac=d+2|0;if(E>=ac&&4===(ai(m,d+1|0)>>>5|0)&&!bZ(ai(m,ac))){var
-d=ac+1|0;continue}var
-C=0;break b;case
-3:var
-af=d+3|0;if(E>=af){var
-aN=ai(m,d+1|0),bp=aN<144?1:0,bq=bp||(191<aN?1:0);if(!bq&&!bZ(ai(m,d+2|0))&&!bZ(ai(m,af))){var
-d=af+1|0;continue}}var
-C=0;break b;case
-7:var
-ah=d+3|0;if(E>=ah&&8===(ai(m,d+1|0)>>>4|0)&&!bZ(ai(m,d+2|0))&&!bZ(ai(m,ah))){var
-d=ah+1|0;continue}var
-C=0;break b;case
-1:case
-2:break;default:var
-ag=d+3|0;if(E>=ag&&!bZ(ai(m,d+1|0))&&!bZ(ai(m,d+2|0))&&!bZ(ai(m,ag))){var
-d=ag+1|0;continue}var
-C=0;break b}}else if(225>I){var
-ak=d+2|0;if(E>=ak&&5===(ai(m,d+1|0)>>>5|0)&&!bZ(ai(m,ak))){var
-d=ak+1|0;continue}var
-C=0;break b}var
-ae=d+2|0;if(E>=ae&&!bZ(ai(m,d+1|0))&&!bZ(ai(m,ae))){var
-d=ae+1|0;continue}var
-C=0;break b}if(a0>I){var
-d=d+1|0;continue}if(194<=I){var
-al=d+1|0;if(E>=al&&!bZ(ai(m,al))){var
-d=al+1|0;continue}var
-C=0;break b}}var
-C=0}if(C&&!ih(y,0))return[7,[5,y]];return Ld}case
+z=a[1];if(!k(b,dQ)){var
+aw=l(NS);if(typeof
+aw!=="number"&&4===aw[0])return[4,i(z,aw[1])];throw n(D,1)}if(!k(b,ag)){var
+av=l(NR);if(typeof
+av!=="number"&&4===av[0])return[10,q(z,av[1])];throw n(D,1)}if(k(b,dg)){if(!k(b,bO))return[10,q(z,o)];if(!k(b,bB))return[0,aZ(w(z))];if(!k(b,oP))return[9,r(NO,gW(w(z),function(a){var
+b=e(z,a);return h(j(NN),b)}))];if(!k(b,nk))return[15,gW(w(z),function(a){return[0,aZ(e(z,a))]})];if(k(b,aq))break a;if(lX(z)&&!fY(z,0))return[11,[9,z]];return NM}var
+au=B(NP);if(Y(au,NQ)&&bh(au,aZ(w(z))))return[17,[0,aZ(e(z,bR(au)))]];return 1;case
 5:var
-l=a[1],a8=bo(b,j0);if(0<=a8){if(0<a8){if(!k(b,mW))return[4,l];if(!k(b,e0)){var
-bb=ly(l);if(0!==bb[0])return Lm;var
-bc=bb[1];return[7,[2,bc[1],bc[2]]]}if(k(b,eX)){if(!k(b,mw)){var
-a9=lR(0,l),a_=a9?ik(l):a9;return a_?[7,[0,a_[1]]]:Lk}if(!k(b,az))return[5,l];if(k(b,mQ))break a;var
-bI=gJ(l);return[11,p(function(a){return[3,a]},bI)]}var
-a$=lR(1,l);if(a$){try{var
-bl=[0,kt(l)],ba=bl}catch(f){var
-aM=ad(f);if(aM[1]!==gr)throw o(aM,0);var
-ba=0}var
-aB=ba}else
+aa=a[1];if(!k(b,ag)){var
+aA=l(NV);if(typeof
+aA!=="number"&&5===aA[0])return[10,q(aa,aA[1])];throw n(D,1)}if(k(b,dN)){if(k(b,aq))break a;return[9,aa]}var
+ax=l(NT);if(typeof
+ax!=="number"&&9===ax[0]){var
+ay=ax[1];if(mq(ay))var
+bp=q(aa,aP)?i(Bf,ay):i(aa,i(Bg,ay)),az=[0,bp];else
 var
-aB=a$;if(aB){var
-aC=aB[1];if(fv(aC)){var
-bL=aC==0.?0.:aC;return[7,[1,bL]]}}return Ll}}else if(k(b,nV)&&k(b,jp)){if(!k(b,aj)){var
-aI=u(Lp);if(typeof
-aI!=="number"&&5===aI[0])return[6,q(l,aI[1])];throw o(G,1)}if(!k(b,bJ))return[6,q(l,n)];if(!k(b,bx))return[0,a4(D(gJ(l)))];if(k(b,q5))break a;var
-aF=u(Lo);if(typeof
-aF!=="number"&&5===aF[0]){var
-aG=aF[1];if(!k(aG,n)){var
-bO=gJ(l);return[11,p(function(a){return[5,a]},bO)]}var
-ab=x(aG),T=0,H=0,aH=0;for(;;){if(x(l)<(H+ab|0)){var
-bM=s([0,N(l,T,x(l)-T|0),aH]);return[11,p(function(a){return[5,a]},bM)]}if(q(N(l,H,ab),aG))var
-bN=[0,N(l,T,H-T|0),aH],T=H+ab|0,H=H+ab|0,aH=bN;else
+az=0;return az?[11,[5,az[1]]]:NU}throw n(D,1);case
+8:var
+O=a[1];if(!k(b,rm))return[0,O];if(k(b,ny))break a;if(bh(O,Bh))var
+aB=t(O,Bi)?Bj:h(j(Bk),O);else{var
+ah=BB,V=BA;for(;;){if(!V)throw n([0,y,Bz],1);var
+aO=V[2],aQ=V[1],ai=bQ(ah,Bl),bq=Y(dY(O,ai),bQ(bP(ai,Bn),Bm))?Bo:By,P=bP(bQ(O,ai),bq);if(Y(P,Bp)&&0!==aO){var
+ah=cU(ah,Bx),V=aO;continue}if(t(dY(P,Br),Bq)){var
+aB=m(j(Bt),bQ(P,Bs),aQ);break}var
+aB=u(j(Bw),bQ(P,Bv),dY(P,Bu),aQ);break}}return[9,aB];case
+9:var
+d=a[1],a$=aT(b,n4);if(0<=a$){if(0>=a$)return[4,d];if(!k(b,fx)){var
+be=ms(d);if(0!==be[0])return NZ;var
+bf=be[1];return[11,[2,bf[1],bf[2]]]}if(k(b,fu)){if(!k(b,nB)){var
+ba=mL(0,d),bb=ba?i3(d):ba;return bb?[11,[0,bb[1]]]:NX}if(!k(b,fn))return mp(d)?[11,[5,d]]:NW;if(!k(b,aq))return[9,d];if(k(b,nY))break a;var
+bI=hd(d);return[15,p(function(a){return[3,a]},bI)]}var
+bc=mL(1,d);if(bc){try{var
+bo=[0,lc(d)],bd=bo}catch(f){var
+aN=S(f);if(aN[1]!==fU)throw n(aN,0);var
+bd=0}var
+aC=bd}else
 var
-H=H+1|0}}throw o(G,1)}var
-aD=u(Ln);if(typeof
-aD!=="number"&&5===aD[0]){var
-_=aD[1],$=x(l),K=x(_);if(k(b,jp))if(k(b,j0)){var
-aa=0;for(;;){var
-be=(aa+K|0)<=$?1:0;if(be){var
-bf=q(N(l,aa,K),_);if(!bf){var
-aa=aa+1|0;continue}var
-bg=bf}else
+aC=bc;if(aC){var
+aD=aC[1];if(fZ(aD)){var
+bJ=aD==0.?0.:aD;return[11,[1,bJ]]}}return NY}if(k(b,o5)&&k(b,j$)){if(!k(b,ag)){var
+aJ=l(N2);if(typeof
+aJ!=="number"&&9===aJ[0])return[10,q(d,aJ[1])];throw n(D,1)}if(!k(b,bO))return[10,q(d,o)];if(!k(b,bB))return[0,aZ(F(hd(d)))];if(!k(b,ss)){var
+aG=l(N1);if(typeof
+aG!=="number"&&9===aG[0]){var
+aH=aG[1];if(!k(aH,o)){var
+bM=hd(d);return[15,p(function(a){return[9,a]},bM)]}var
+ae=w(aH),U=0,G=0,aI=0;for(;;){if(w(d)<(G+ae|0)){var
+bK=s([0,K(d,U,w(d)-U|0),aI]);return[15,p(function(a){return[9,a]},bK)]}if(q(K(d,G,ae),aH))var
+bL=[0,K(d,U,G-U|0),aI],U=G+ae|0,G=G+ae|0,aI=bL;else
 var
-bg=be;var
-aE=bg;break}}else
+G=G+1|0}}throw n(D,1)}if(k(b,kJ))break a}var
+aE=l(N0);if(typeof
+aE!=="number"&&9===aE[0]){var
+ab=aE[1],ac=w(d),I=w(ab);if(k(b,j$))if(k(b,kJ)){var
+ad=0;for(;;){var
+bg=(ad+I|0)<=ac?1:0;if(bg){var
+bi=q(K(d,ad,I),ab);if(!bi){var
+ad=ad+1|0;continue}var
+bj=bi}else
 var
-bh=K<=$?1:0,aE=bh?q(N(l,0,K),_):bh;else
+bj=bg;var
+aF=bj;break}}else
 var
-bi=K<=$?1:0,aE=bi?q(N(l,$-K|0,K),_):bi;return[6,aE]}throw o(G,1);case
-6:var
-L=a[1];if(k(b,ny)){if(!k(b,aj)){var
-aK=u(Lt);if(typeof
-aK!=="number"&&6===aK[0])return[6,L===aK[1]?1:0];throw o(G,1)}if(!k(b,m8))return[6,1-L];if(k(b,oi)){if(k(b,az))break a;var
-bP=L?Lq:Lr;return[5,bP]}b:{if(!L){var
-aJ=u(Ls);if(typeof
-aJ!=="number"&&6===aJ[0]){var
-bj=aJ[1];break b}throw o(G,1)}var
-bj=L}return[6,bj]}b:{if(L){var
-aL=u(Lu);if(typeof
-aL!=="number"&&6===aL[0]){var
-bk=aL[1];break b}throw o(G,1)}var
-bk=L}return[6,bk];default:break a}if(0!==F[0])return[8,[10,F[1]]];var
-a1=F[1];return[7,[2,a1[1],a1[2]]]}throw o(G,1)}function
-lZ(a){var
-b=bE(x(a)+2|0);a6(b,34);st(function(a){if(35<=a){if(63===a)return aH(b,L7);if(92===a)return aH(b,L8)}else{var
-c=a-9|0;if(1>=c>>>0)return c?aH(b,L$):aH(b,Ma);if(25<=c)return aH(b,L_)}return 32<=a?a6(b,a):aH(b,h(j(L9),a))},a);a6(b,34);return aQ(b)}function
-cx(a){return i(Mc,i(lZ(a),Mb))}function
-gV(a,b){return 0===b?a:i(a,i(Mf,i(r(Me,p(aZ,b)),Md)))}function
-aZ(a){var
+bk=I<=ac?1:0,aF=bk?q(K(d,0,I),ab):bk;else
+var
+bl=I<=ac?1:0,aF=bl?q(K(d,ac-I|0,I),ab):bl;return[10,aF]}throw n(D,1);case
+10:var
+J=a[1];if(k(b,oI)){if(!k(b,ag)){var
+aL=l(N6);if(typeof
+aL!=="number"&&10===aL[0])return[10,J===aL[1]?1:0];throw n(D,1)}if(!k(b,oe))return[10,1-J];if(k(b,pw)){if(k(b,aq))break a;var
+bN=J?N3:N4;return[9,bN]}b:{if(!J){var
+aK=l(N5);if(typeof
+aK!=="number"&&10===aK[0]){var
+bm=aK[1];break b}throw n(D,1)}var
+bm=J}return[10,bm]}b:{if(J){var
+aM=l(N7);if(typeof
+aM!=="number"&&10===aM[0]){var
+bn=aM[1];break b}throw n(D,1)}var
+bn=J}return[10,bn];case
+6:case
+7:if(k(b,fA))break a;return[5,a[1]];default:break a}if(0!==E[0])return[12,[14,E[1]]];var
+a5=E[1];return[11,[2,a5[1],a5[2]]]}throw n(D,1)}function
+mT(a){var
+b=bJ(w(a)+2|0);a_(b,34);tW(function(a){if(35<=a){if(63===a)return aH(b,OI);if(92===a)return aH(b,OJ)}else{var
+c=a-9|0;if(1>=c>>>0)return c?aH(b,OM):aH(b,ON);if(25<=c)return aH(b,OL)}return 32<=a?a_(b,a):aH(b,h(j(OK),a))},a);a_(b,34);return aV(b)}function
+cM(a){return i(OP,i(mT(a),OO))}function
+hq(a,b){return 0===b?a:i(a,i(OS,i(r(OR,p(a4,b)),OQ)))}function
+a4(a){var
 b=a;for(;;){if(typeof
 b==="number")switch(b){case
-0:return Mg;case
-1:return Mh;case
-2:return Mi;case
-3:return Mj;case
-4:return Mk;case
-5:return Ml;case
-6:return Mm;case
-7:return Mn;case
-8:return Mo;default:return Mp}switch(b[0]){case
-1:return gV(b[1],b[2]);case
+0:return OT;case
+1:return OU;case
+2:return OV;case
+3:return OW;case
+4:return OX;case
+5:return OY;case
+6:return OZ;case
+7:return O0;case
+8:return O1;case
+9:return O2;case
+10:return O3;case
+11:return O4;case
+12:return O5;default:return O6}switch(b[0]){case
+1:return hq(b[1],b[2]);case
 4:return b[1];case
-5:return J(i(Mr,b[1]));case
+5:return E(i(O8,b[1]));case
 6:var
-c=aZ(b[2]),d=aZ(b[1]);return m(j(Ms),d,c);case
+c=a4(b[2]),d=a4(b[1]);return m(j(O9),d,c);case
 7:var
 b=b[1];break;case
-8:return i(Mt,aZ(b[1]));case
+8:return i(O_,a4(b[1]));case
 9:var
-e=aZ(b[2]),f=aZ(b[1]);return m(j(Mu),f,e);case
+e=a4(b[2]),f=a4(b[1]);return m(j(O$),f,e);case
 10:var
-g=aZ(b[2]),h=aZ(b[1]);return m(j(Mv),h,g);case
-11:return i(Mw,aZ(b[1]));case
-12:return i(Mx,aZ(b[1]));case
+g=a4(b[2]),h=a4(b[1]);return m(j(Pa),h,g);case
+11:return i(Pb,a4(b[1]));case
+12:return i(Pc,a4(b[1]));case
 14:var
-k=aZ(b[3]),l=b[2],n=r(My,p(function(a){return aZ(a[2])},l));return m(j(Mz),n,k);case
+k=a4(b[3]),l=b[2],n=r(Pd,p(function(a){return a4(a[2])},l));return m(j(Pe),n,k);case
 3:case
-13:return b[1];default:return Mq}}}function
-df(a){a:{if(typeof
+13:return b[1];default:return O7}}}function
+du(a){a:{if(typeof
 a==="number")switch(a){case
 0:var
-b=MT;break a;case
+b=Pz;break a;case
 2:var
-b=MX;break a;case
-6:var
-b=MZ;break a;case
+b=PD;break a;case
+10:var
+b=PF;break a;case
 3:case
-5:var
-b=MY;break a}else if(4===a[0]){var
-b=M0;break a}throw o([0,y,MW],1)}var
-c=h(j(MU),b);return[0,h(j(MV),b),c]}var
-l0=[0,0];function
-bi(a){var
+9:var
+b=PE;break a}else if(4===a[0]){var
+b=PG;break a}throw n([0,y,PC],1)}var
+c=h(j(PA),b);return[0,h(j(PB),b),c]}var
+mU=[0,0];function
+bn(a){var
 d=a;for(;;){var
 b=d[1];a:{b:{switch(b[0]){case
 10:var
 c=b[3];break a;case
 11:var
-f=bi(b[1]);if(f)return f;var
-j=b[3];return V(function(a){return bi(a[3])},j);case
+f=bn(b[1]);if(f)return f;var
+j=b[3];return U(function(a){return bn(a[3])},j);case
 12:var
 g=b[3];if(g){var
 e=g[1];break b}break;case
 15:return 1;case
 16:var
-h=bi(b[1]);return h?h:V(M_,b[2]);case
-17:return V(bi,b[1]);case
+h=bn(b[1]);return h?h:U(PQ,b[2]);case
+17:return U(bn,b[1]);case
 22:var
 i=b[3];if(i){var
 c=i[1];break a}break;case
@@ -4708,124 +4842,124 @@ c=b[2];break a;case
 19:case
 20:var
 e=b[1];break b;default:return 0}return 0}var
-d=e;continue}return V(function(a){return bi(a[3])},c)}}function
-M_(a){var
-b=a[4];return 0===b[0]?bi(b[1]):V(M$,b[1])}function
-M$(a){switch(a[0]){case
+d=e;continue}return U(function(a){return bn(a[3])},c)}}function
+PQ(a){var
+b=a[4];return 0===b[0]?bn(b[1]):U(PR,b[1])}function
+PR(a){switch(a[0]){case
 0:var
 b=a[5];break;case
 3:var
 b=a[1];break;default:var
-b=a[2]}return bi(b)}function
-iL(a){var
+b=a[2]}return bn(b)}function
+js(a){var
 d=a;for(;;){var
 b=d[1];switch(b[0]){case
 12:var
 c=b[3];if(!c)return c;var
 e=c[1];break;case
-17:return V(iL,b[1]);case
+17:return U(js,b[1]);case
 9:case
 19:case
 20:var
 e=b[1];break;case
-7:case
-8:case
-10:case
-11:case
-13:case
-14:case
-15:case
-16:case
-22:return 1;default:return 0}var
+0:case
+1:case
+2:case
+3:case
+4:case
+5:case
+6:case
+18:case
+21:return 0;default:return 1}var
 d=e}}function
-gW(a){l0[1]++;var
-b=n+l0[1];return[0,[0,[0,a[2],b,a[2],[0,Na,0,a[2],0],a],0],[0,[6,b],a[2],a[3]]]}function
-iM(a){return ft(l1,a)}function
-l1(a){switch(a[0]){case
+hr(a){mU[1]++;var
+b=o+mU[1];return[0,[0,[0,a[2],b,a[2],[0,PS,0,a[2],0],a],0],[0,[6,b],a[2],a[3]]]}function
+jt(a){return eY(mV,a)}function
+mV(a){switch(a[0]){case
 0:var
-b=fJ(a[5]);return H(b[1],[0,[0,a[1],a[2],a[3],a[4],b[2]],0]);case
+b=gb(a[5]);return I(b[1],[0,[0,a[1],a[2],a[3],a[4],b[2]],0]);case
 1:var
-c=fJ(a[2]);return H(c[1],[0,[1,a[1],c[2]],0]);case
+c=gb(a[2]);return I(c[1],[0,[1,a[1],c[2]],0]);case
 2:var
-d=fJ(a[2]);return H(d[1],[0,[2,a[1],d[2]],0]);default:var
-e=fJ(a[1]);return H(e[1],[0,[3,e[2]],0])}}function
-fJ(a){var
-c=a[1];if(15!==c[0])return eL(a);var
-d=eL(c[1]),b=d[2],e=d[1];if(bi(b))var
-f=gW(b),i=H(e,f[1]),h=f[2],g=i;else
+d=gb(a[2]);return I(d[1],[0,[2,a[1],d[2]],0]);default:var
+e=gb(a[1]);return I(e[1],[0,[3,e[2]],0])}}function
+gb(a){var
+c=a[1];if(15!==c[0])return fi(a);var
+d=fi(c[1]),b=d[2],e=d[1];if(bn(b))var
+f=hr(b),i=I(e,f[1]),h=f[2],g=i;else
 var
 h=b,g=e;return[0,g,[0,[15,h],a[2],a[3]]]}function
-eL(a){if(!bi(a)){cS(a);return[0,0,a]}function
-c(a,b){return aP(function(a,b){return[0,a[1],a[2],b]},a,b)}function
+fi(a){if(!bn(a)){c7(a);return[0,0,a]}function
+c(a,b){return aU(function(a,b){return[0,a[1],a[2],b]},a,b)}function
 d(a){return p(function(a){return a[3]},a)}var
 b=a[1];switch(b[0]){case
 7:var
-k=b[2],l=cm(d(k)),K=a[3],L=a[2],M=c(k,l[2]);return[0,l[1],[0,[7,b[1],M],L,K]];case
+k=b[2],l=cv(d(k)),K=a[3],L=a[2],M=c(k,l[2]);return[0,l[1],[0,[7,b[1],M],L,K]];case
 8:var
-m=b[2],n=cm(d(m)),N=a[3],O=a[2],P=c(m,n[2]);return[0,n[1],[0,[8,b[1],P],O,N]];case
+m=b[2],o=cv(d(m)),N=a[3],O=a[2],P=c(m,o[2]);return[0,o[1],[0,[8,b[1],P],O,N]];case
 9:var
-q=cm([0,b[1],0]),e=q[2];if(e&&!e[2])return[0,q[1],[0,[9,e[1],b[2]],a[2],a[3]]];throw o([0,y,Nc],1);case
+q=cv([0,b[1],0]),e=q[2];if(e&&!e[2])return[0,q[1],[0,[9,e[1],b[2]],a[2],a[3]]];throw n([0,y,PU],1);case
 10:var
-r=b[3],s=cm(d(r)),Q=a[3],R=a[2],S=c(r,s[2]);return[0,s[1],[0,[10,b[1],b[2],S],R,Q]];case
+r=b[3],s=cv(d(r)),Q=a[3],R=a[2],S=c(r,s[2]);return[0,s[1],[0,[10,b[1],b[2],S],R,Q]];case
 11:var
-t=b[3],T=d(t),u=cm([0,b[1],T]),f=u[2];if(!f)throw o([0,y,Nd],1);var
+t=b[3],T=d(t),u=cv([0,b[1],T]),f=u[2];if(!f)throw n([0,y,PV],1);var
 U=a[3],V=a[2],W=c(t,f[2]);return[0,u[1],[0,[11,f[1],b[2],W],V,U]];case
 12:var
 v=b[3];if(v){var
-w=cm([0,v[1],0]),g=w[2];if(g&&!g[2])return[0,w[1],[0,[12,b[1],b[2],[0,g[1]]],a[2],a[3]]];throw o([0,y,Ne],1)}break;case
+w=cv([0,v[1],0]),g=w[2];if(g&&!g[2])return[0,w[1],[0,[12,b[1],b[2],[0,g[1]]],a[2],a[3]]];throw n([0,y,PW],1)}break;case
 13:var
-x=eL(b[1]);return[0,x[1],[0,[13,x[2]],a[2],a[3]]];case
+x=fi(b[1]);return[0,x[1],[0,[13,x[2]],a[2],a[3]]];case
 14:var
-z=eL(b[1]);return[0,z[1],[0,[14,z[2]],a[2],a[3]]];case
+z=fi(b[1]);return[0,z[1],[0,[14,z[2]],a[2],a[3]]];case
 15:var
-A=fJ(a),B=gW(A[2]),X=B[2];return[0,H(A[1],B[1]),X];case
+A=gb(a),B=hr(A[2]),X=B[2];return[0,I(A[1],B[1]),X];case
 16:var
-C=cm([0,b[1],0]),h=C[2];if(h&&!h[2]){var
-Y=a[3],Z=a[2],_=p(Nb,b[2]);return[0,C[1],[0,[16,h[1],_],Z,Y]]}throw o([0,y,Nf],1);case
+C=cv([0,b[1],0]),h=C[2];if(h&&!h[2]){var
+Y=a[3],Z=a[2],_=p(PT,b[2]);return[0,C[1],[0,[16,h[1],_],Z,Y]]}throw n([0,y,PX],1);case
 17:var
-D=cm(b[1]);return[0,D[1],[0,[17,D[2]],a[2],a[3]]];case
+D=cv(b[1]);return[0,D[1],[0,[17,D[2]],a[2],a[3]]];case
 19:var
-E=cm([0,b[1],0]),i=E[2];if(i&&!i[2])return[0,E[1],[0,[19,i[1],b[2]],a[2],a[3]]];throw o([0,y,Ng],1);case
+E=cv([0,b[1],0]),i=E[2];if(i&&!i[2])return[0,E[1],[0,[19,i[1],b[2]],a[2],a[3]]];throw n([0,y,PY],1);case
 20:var
-F=cm([0,b[1],0]),j=F[2];if(j&&!j[2])return[0,F[1],[0,[20,j[1],b[2]],a[2],a[3]]];throw o([0,y,Nh],1);case
+F=cv([0,b[1],0]),j=F[2];if(j&&!j[2])return[0,F[1],[0,[20,j[1],b[2]],a[2],a[3]]];throw n([0,y,PZ],1);case
 22:var
 G=b[3];if(G){var
-I=G[1],J=cm(d(I)),$=a[3],aa=a[2],ab=[0,c(I,J[2])];return[0,J[1],[0,[22,b[1],b[2],ab],aa,$]]}break}return[0,0,a]}function
-cm(a){var
-e=aG(fp,-1,bX(function(a,b){return bi(b)?a:-1},a)),b=bX(function(a,b){if(a<e&&iL(b)){var
-f=eL(b),c=f[2],g=f[1];if(!iL(c))return[0,g,c];var
-h=gW(c),l=h[2];return[0,H(g,h[1]),l]}if(a!==e){cS(b);return[0,0,b]}var
-i=eL(b),d=i[2],j=i[1];if(!bi(d))return[0,j,d];var
-k=gW(d),m=k[2];return[0,H(j,k[1]),m]},a),c=p(function(a){return a[2]},b);return[0,ft(function(a){return a[1]},b),c]}function
-Nb(a){var
+H=G[1],J=cv(d(H)),$=a[3],aa=a[2],ab=[0,c(H,J[2])];return[0,J[1],[0,[22,b[1],b[2],ab],aa,$]]}break}return[0,0,a]}function
+cv(a){var
+e=aG(eV,-1,b6(function(a,b){return bn(b)?a:-1},a)),b=b6(function(a,b){if(a<e&&js(b)){var
+f=fi(b),c=f[2],g=f[1];if(!js(c))return[0,g,c];var
+h=hr(c),l=h[2];return[0,I(g,h[1]),l]}if(a!==e){c7(b);return[0,0,b]}var
+i=fi(b),d=i[2],j=i[1];if(!bn(d))return[0,j,d];var
+k=hr(d),m=k[2];return[0,I(j,k[1]),m]},a),c=p(function(a){return a[2]},b);return[0,eY(function(a){return a[1]},b),c]}function
+PT(a){var
 c=a[4];if(0===c[0]){var
-b=c[1];if(bi(b))var
-f=b[2],d=[1,l1([2,b[2],b]),f];else{cS(b);var
+b=c[1];if(bn(b))var
+f=b[2],d=[1,mV([2,b[2],b]),f];else{c7(b);var
 d=[0,b]}var
 e=d}else
 var
-g=c[2],e=[1,iM(c[1]),g];return[0,a[1],a[2],a[3],e]}function
-cS(a){var
+g=c[2],e=[1,jt(c[1]),g];return[0,a[1],a[2],a[3],e]}function
+c7(a){var
 d=a;for(;;){var
-f=function(a){return cS(a[3])},b=d[1];a:{b:{switch(b[0]){case
+f=function(a){return c7(a[3])},b=d[1];a:{b:{switch(b[0]){case
 10:var
 e=b[3];break a;case
-11:cS(b[1]);return u(f,b[3]);case
+11:c7(b[1]);return v(f,b[3]);case
 12:var
 h=b[3];if(h){var
 g=h[1];break b}break;case
-16:cS(b[1]);var
-j=b[2];return u(function(a){var
-b=a[4];if(0===b[0])return cS(b[1]);var
-c=b[1];return u(function(a){switch(a[0]){case
+16:c7(b[1]);var
+j=b[2];return v(function(a){var
+b=a[4];if(0===b[0])return c7(b[1]);var
+c=b[1];return v(function(a){switch(a[0]){case
 0:var
 b=a[5];break;case
 3:var
 b=a[1];break;default:var
-b=a[2]}return cS(b)},c)},j);case
-17:return u(cS,b[1]);case
+b=a[2]}return c7(b)},c)},j);case
+17:return v(c7,b[1]);case
 18:var
-c=b[1],k=c[6],l=c[5],m=iM(c[4]);d[1]=[18,[0,c[1],c[2],c[3],m,l,k]];return;case
+c=b[1],k=c[6],l=c[5],m=jt(c[4]);d[1]=[18,[0,c[1],c[2],c[3],m,l,k]];return;case
 22:var
 i=b[3];if(i){var
 e=i[1];break a}break;case
@@ -4839,61 +4973,63 @@ e=b[2];break a;case
 19:case
 20:var
 g=b[1];break b}return}var
-d=g;continue}return u(f,e)}}var
-iN=[0,0];function
-l2(a){return bp(function(a){switch(a[0]){case
+d=g;continue}return v(f,e)}}var
+ju=[0,0];function
+mW(a){return bk(function(a){switch(a[0]){case
 0:var
 b=a[5];break;case
 3:var
 b=a[1];break;default:var
 b=a[2]}var
 c=b[1];switch(c[0]){case
-15:return 1-bi(c[1]);case
+15:return 1-bn(c[1]);case
 16:var
-d=1-bi(c[1]);if(!d)return d;var
-e=c[2];return bp(function(a){var
-b=a[4];return 0===b[0]?1-bi(b[1]):l2(b[1])},e);default:return 1-bi(b)}},a)}function
-l3(a){var
-c=id(a,iN[1]);if(c)return c[1];var
-b=iM(a);if(1-l2(b))J(Ni);iN[1]=[0,[0,a,b],iN[1]];return b}function
-Nj(ab,T){var
-C=T[1],ai=[0,0];function
-P(a){return aY(ai[1],a)}function
+d=1-bn(c[1]);if(!d)return d;var
+e=c[2];return bk(function(a){var
+b=a[4];return 0===b[0]?1-bn(b[1]):mW(b[1])},e);default:return 1-bn(b)}},a)}function
+mX(a){var
+c=iY(a,ju[1]);if(c)return c[1];var
+b=jt(a);if(1-mW(b))E(P0);ju[1]=[0,[0,a,b],ju[1]];return b}function
+P1(ab,T){var
+C=T[1],aj=[0,0];function
+P(a){return a3(aj[1],a)}function
 l(a){var
 b=P(a);for(;;){if(typeof
 b==="number")switch(b){case
-0:return MA;case
-1:return MB;case
-2:return MC;case
-4:return ME;case
-9:return MG;case
-3:case
-5:return MD;default:return MF}switch(b[0]){case
-1:return i(MI,gV(b[1],b[2]));case
-3:return i(MJ,b[1]);case
-4:return i(MK,b[1]);case
-5:return J(i(ML,b[1]));case
-6:return aZ(b);case
+0:return Pf;case
+1:return Pg;case
+2:return Ph;case
+4:return Pj;case
+8:return Pk;case
+13:return Pm;case
+10:case
+11:case
+12:return Pl;default:return Pi}switch(b[0]){case
+1:return i(Po,hq(b[1],b[2]));case
+3:return i(Pp,b[1]);case
+4:return i(Pq,b[1]);case
+5:return E(i(Pr,b[1]));case
+6:return a4(b);case
 7:var
 b=b[1];break;case
-8:return i(MM,aZ(b));case
-9:return MN;case
-10:return i(MO,aZ(b));case
-11:return MP;case
-12:return i(MQ,aZ(b));case
-13:return i(MR,b[1]);case
-14:return i(MS,aZ(b));default:return MH}}}function
-K(a){return aZ(P(a))}function
-R(c,b){function
-a(a){return Q(c,b)}var
-d=ai[1];return P(gK(p(function(a){return a[1]},d),a))}var
-bi=ab[7],bj=H(dI,bY(function(a){var
-b=cM(a),c=b?[0,a[1]]:b;return c})(bi)),bl=ab[6],bm=bY(function(a){var
-b=0!==a[4]?1:0,c=b?[0,[0,a[1],a[5]]]:b;return c})(bl),bn=ab[7],av=H(p(function(a){return[0,a[1],a[4]]},bn),bm);function
-ap(a){var
-c=1,b=av;for(;;){if(!b)throw o([0,y,Nk],1);if(q(b[1][1],a))return c;var
+8:return i(Ps,a4(b));case
+9:return Pt;case
+10:return i(Pu,a4(b));case
+11:return Pv;case
+12:return i(Pw,a4(b));case
+13:return i(Px,b[1]);case
+14:return i(Py,a4(b));default:return Pn}}}function
+L(a){return a4(P(a))}function
+Q(c,b){function
+a(a){return R(c,b)}var
+d=aj[1];return P(he(p(function(a){return a[1]},d),a))}var
+bk=ab[7],bl=I(d6,b7(function(a){var
+b=c2(a),c=b?[0,a[1]]:b;return c})(bk)),bm=ab[6],bn=b7(function(a){var
+b=0!==a[4]?1:0,c=b?[0,[0,a[1],a[5]]]:b;return c})(bm),bq=ab[7],au=I(p(function(a){return[0,a[1],a[4]]},bq),bn);function
+ao(a){var
+c=1,b=au;for(;;){if(!b)throw n([0,y,P2],1);if(q(b[1][1],a))return c;var
 c=c+1|0,b=b[2]}}var
-U=bE(d8),c=[0,0];function
+V=bJ(ex),c=[0,0];function
 d(a){var
 e=a;for(;;){var
 b=P(e);a:if(typeof
@@ -4903,189 +5039,192 @@ k=b[1];break;case
 1:if(b[2])break b;var
 k=b[1];break;case
 3:var
-n=b[1],J=c[1];if(w(i(Ns,n),J))break a;var
-L=c[1];c[1]=[0,i(Nt,n),L];return h($(U,Nu),n);case
+n=b[1],J=c[1];if(x(i(P_,n),J))break a;var
+K=c[1];c[1]=[0,i(P$,n),K];return h(aa(V,Qa),n);case
 4:var
-M=c[1];if(w(i(Nv,K(b)),M))break a;var
-N=c[1];c[1]=[0,i(Nw,K(b)),N];var
-O=l(b);return h($(U,Nx),O);case
+M=c[1];if(x(i(Qb,L(b)),M))break a;var
+N=c[1];c[1]=[0,i(Qc,L(b)),N];var
+O=l(b);return h(aa(V,Qd),O);case
 6:var
-x=b[2],y=b[1],Q=c[1];if(w(K(b),Q))break a;d(y);d(x);var
-R=c[1];c[1]=[0,K(b),R];var
-S=K(b),T=l(x),V=l(y);return v($(U,Ny),V,T,S);case
+w=b[2],y=b[1],Q=c[1];if(x(L(b),Q))break a;d(y);d(w);var
+R=c[1];c[1]=[0,L(b),R];var
+S=L(b),T=l(w),U=l(y);return u(aa(V,Qe),U,T,S);case
 7:var
 e=b[1];continue;case
 8:var
-W=c[1];if(w(K(b),W))break a;var
-X=c[1];c[1]=[0,K(b),X];var
-Y=l(b);h($(U,Nz),Y);var
+W=c[1];if(x(L(b),W))break a;var
+X=c[1];c[1]=[0,L(b),X];var
+Y=l(b);h(aa(V,Qf),Y);var
 e=b[1];continue;case
 9:var
-Z=c[1];if(w(K(b),Z))break a;var
-_=c[1];c[1]=[0,K(b),_];d(b[1]);var
+Z=c[1];if(x(L(b),Z))break a;var
+_=c[1];c[1]=[0,L(b),_];d(b[1]);var
 e=b[2];continue;case
 10:var
-z=b[2],D=b[1],aa=c[1];if(w(K(b),aa))break a;var
-ab=c[1];c[1]=[0,K(b),ab];d(D);d(z);var
-ac=l(b),ad=l(z),ae=l(D);return v($(U,NA),ae,ad,ac);case
+z=b[2],D=b[1],$=c[1];if(x(L(b),$))break a;var
+ab=c[1];c[1]=[0,L(b),ab];d(D);d(z);var
+ac=l(b),ad=l(z),ae=l(D);return u(aa(V,Qg),ae,ad,ac);case
 11:var
-af=c[1];if(w(K(b),af))break a;var
-ag=c[1];c[1]=[0,K(b),ag];var
+af=c[1];if(x(L(b),af))break a;var
+ag=c[1];c[1]=[0,L(b),ag];var
 e=b[1];continue;case
 12:var
-ah=c[1];if(w(K(b),ah))break a;var
-ai=c[1];c[1]=[0,K(b),ai];var
-aj=l(b);h($(U,NB),aj);var
+ah=c[1];if(x(L(b),ah))break a;var
+ai=c[1];c[1]=[0,L(b),ai];var
+aj=l(b);h(aa(V,Qh),aj);var
 e=b[1];continue;case
 13:var
-o=b[1],ak=c[1];if(w(i(NC,o),ak))break a;var
-al=c[1];c[1]=[0,i(ND,o),al];return h($(U,NE),o);case
+o=b[1],ak=c[1];if(x(i(Qi,o),ak))break a;var
+al=c[1];c[1]=[0,i(Qj,o),al];return h(aa(V,Qk),o);case
 14:var
-E=b[3],F=b[2],am=c[1];if(w(K(b),am))break a;var
-an=c[1];c[1]=[0,K(b),an];d(E);u(function(a){return d(a[2])},F);var
-ao=l(b),ap=r(NG,p(function(a){return i(NF,l(a[2]))},F)),aq=l(E);return v($(U,NH),aq,ap,ao);default:break a}if(A(C[5],k)&&0!==ci(C,k))return}var
+E=b[3],F=b[2],am=c[1];if(x(L(b),am))break a;var
+an=c[1];c[1]=[0,L(b),an];d(E);v(function(a){return d(a[2])},F);var
+ao=l(b),ap=r(Qm,p(function(a){return i(Ql,l(a[2]))},F)),aq=l(E);return u(aa(V,Qn),aq,ap,ao);default:break a}if(A(C[5],k)&&0!==cr(C,k))return}var
 f=b[1];if(A(C[5],f)){b:{var
 G=c[1];if(typeof
 b!=="number"&&1===b[0]){var
-q=K(b);break b}var
-q=f}if(!w(i(Nl,q),G)){b:{var
+q=L(b);break b}var
+q=f}if(!x(i(P3,q),G)){b:{var
 H=c[1];if(typeof
 b!=="number"&&1===b[0]){var
-s=K(b);break b}var
-s=f}c[1]=[0,i(Nm,s),H];b:{if(typeof
+s=L(b);break b}var
+s=f}c[1]=[0,i(P4,s),H];b:{if(typeof
 b!=="number"&&1===b[0]){var
-g=b0(C,f,b[2]);break b}var
-g=B(C[6],f)}u(function(a){return d(a[2])},g);var
-I=0===g?Nn:r(Nr,p(function(a){var
-b=a[1],c=l(a[2]);return m(j(Nq),c,b)},g));b:{if(typeof
+g=b9(C,f,b[2]);break b}var
+g=B(C[6],f)}v(function(a){return d(a[2])},g);var
+I=0===g?P5:r(P9,p(function(a){var
+b=a[1],c=l(a[2]);return m(j(P8),c,b)},g));b:{if(typeof
 b!=="number"&&1===b[0]){var
 t=l(b);break b}var
-t=i(No,f)}return m($(U,Np),I,t)}}}return}}d(NI);d(NJ);d(NK);d(NL);d(NM);d(NN);d(NO);u(function(a){return d(a[4])},eE);var
-bp=ab[7];u(function(a){var
-b=0===a[3]?1:0;return b?d(R(C,[0,a[1],0,a[2],0])):b},bp);var
+t=i(P6,f)}return m(aa(V,P7),I,t)}}}return}}d(Qo);d(Qp);d(Qq);d(Qr);d(Qs);d(Qt);d(Qu);v(function(a){return d(a[4])},d_);var
+bs=ab[7];v(function(a){var
+b=0===a[3]?1:0;return b?d(Q(C,[0,a[1],0,a[2],0])):b},bs);var
 aI=[0,0];function
 s(a){aI[1]++;var
-b=aI[1];return h(j(NP),b)}var
-ag=bE(d8),S=bE(eR);function
+b=aI[1];return h(j(Qv),b)}var
+ah=bJ(ex),S=bJ(fo);function
 f(a){var
-b=a[3];if(!b)throw o([0,y,NQ],1);var
+b=a[3];if(!b)throw n([0,y,Qw],1);var
 c=P(b[1]);d(c);return c}var
-Y=[0,0,0,0],a_=au(0,8);function
-c8(a,b){function
-f(a){return p(function(a){return at(a,b)},a)}if(0===a[3])var
-c=NR;else
+Y=[0,0,0,0],a7=aw(0,8);function
+dc(a,b){function
+f(a){return p(function(a){return as(a,b)},a)}if(0===a[3])var
+c=Qx;else
 var
-w=a[3],c=i(NY,i(r(NX,p(K,f(p(function(a){return a[1]},w)))),NW));var
+w=a[3],c=i(QE,i(r(QD,p(L,f(p(function(a){return a[1]},w)))),QC));var
 d=a[1];if(typeof
-d==="number")throw o([0,y,NS],1);if(0!==d[0]){var
-s=a[2],t=f(p(function(a){return a[1]},s)),h=gV(d[1],t);if(q(a[4],cC))return m(j(NU),h,c);var
-u=a[4];return v(j(NV),h,u,c)}var
-e=d[3];if(0===ci(C,e[1]))var
+d==="number")throw n([0,y,Qy],1);if(0!==d[0]){var
+s=a[2],t=f(p(function(a){return a[1]},s)),h=hq(d[1],t);if(q(a[4],cS))return m(j(QA),h,c);var
+v=a[4];return u(j(QB),h,v,c)}var
+e=d[3];if(0===cr(C,e[1]))var
 g=e[1];else
 var
-l=e[2],n=f(p(function(a){return a[1]},l)),g=gV(e[1],n);var
-k=a[4];return v(j(NT),g,k,c)}function
+l=e[2],o=f(p(function(a){return a[1]},l)),g=hq(e[1],o);var
+k=a[4];return u(j(Qz),g,k,c)}function
 aK(a,b){var
-d=eH(C,a);if(!d)return d;var
-c=cR[1];for(;;){if(!c)throw o(bf,1);var
-e=c[1],f=c[2],g=e[2];if(e[1]===b)return p(function(a){return[0,a,P(at(a,g))]},d);var
+d=fe(C,a);if(!d)return d;var
+c=c6[1];for(;;){if(!c)throw n(bj,1);var
+e=c[1],f=c[2],g=e[2];if(e[1]===b)return p(function(a){return[0,a,P(as(a,g))]},d);var
 c=f}}function
-a$(a,b,c){var
+a8(a,b,c){var
 e=aK(a,c);if(!e)return b;var
-d=c8(a,e);if(1-A(a_,d)){aJ(a_,d,0);lc([0,a,e,d],Y)}return d}function
-ba(a,b,c){var
-d=aK(a,c),e=a[7];return aP(function(a,b){var
-c=aY(d,b);return[0,a[1],c]},e,b)}function
+d=dc(a,e);if(1-A(a7,d)){aJ(a7,d,0);lZ([0,a,e,d],Y)}return d}function
+a_(a,b,c){var
+d=aK(a,c),e=a[7];return aU(function(a,b){var
+c=a3(d,b);return[0,a[1],c]},e,b)}function
 aq(a,b,c){if(typeof
 b!=="number"&&0===b[0]){var
-d=b[1];return v(j(N0),d,a,c)}return m(j(NZ),a,c)}var
-ak=au(0,8);function
+d=b[1];return u(j(QG),d,a,c)}return m(j(QF),a,c)}var
+ak=aw(0,8);function
 ac(a,b,c){var
 d=P(a);if(typeof
 d==="number")switch(d){case
-2:return m(j(N2),b,c);case
-4:return m(j(N4),b,c);case
-8:case
-9:break;case
+2:return m(j(QI),b,c);case
+4:return m(j(QK),b,c);case
 0:case
-1:return m(j(N1),b,c);case
+1:return m(j(QH),b,c);case
 3:case
-5:return m(j(N3),b,c);default:return m(j(N5),b,c)}var
-e=aL(N6,d);return v(j(N7),e,b,c)}function
-X(a,b){var
+9:return m(j(QJ),b,c);case
+10:case
+11:return m(j(QN),b,c)}var
+e=aL(QL,d);return u(j(QM),e,b,c)}function
+W(a,b){var
 c=P(a);if(typeof
 c==="number")switch(c){case
-0:return h(j(N8),b);case
-1:return h(j(N9),b);case
-2:return h(j(N_),b);case
-3:return h(j(N$),b);case
-4:return h(j(Oa),b);case
-5:return h(j(Ob),b);case
-6:return h(j(Oc),b);case
-7:return Od}var
-d=aL(Oe,c);return m(j(Of),d,b)}function
+0:return h(j(QO),b);case
+1:return h(j(QP),b);case
+2:return h(j(QQ),b);case
+3:return h(j(QR),b);case
+4:return h(j(QS),b);case
+9:return h(j(QV),b);case
+10:return h(j(QW),b);case
+11:return QX}var
+d=aL(QT,c);return m(j(QU),d,b)}function
 aL(a,b){var
-c=P(b),Y=K(c),f=m(j(Og),a,Y);a:if(1-A(ak,f)){aJ(ak,f,0);d(c);var
-n=l(c),L=q(a,iY)?v(j(Oh),f,n,n):m(j(Py),f,n);h($(ag,Oi),L);var
+c=P(b),Y=L(c),f=m(j(QY),a,Y);a:if(1-A(ak,f)){aJ(ak,f,0);d(c);var
+o=l(c),K=q(a,jI)?u(j(QZ),f,o,o):m(j(Se),f,o);h(aa(ah,Q0),K);var
 g=function(a){var
-b=bX(function(a,b){return[0,h(j(Oj),a),b]},a),c=r(Ol,p(function(a){var
-b=a[1];return h(j(Ok),b)},b)),d=r(Om,p(function(a){return a[1]},b)),e=D(a),f=r(Oo,p(function(a){var
-b=a[2],c=a[1];return m(j(On),c,b)},b));return I(j(Op),f,e,d,c)},s=function(a,b){return m(j(Oq),b,a)},t=function(a){return h(j(Or),a)};b:{if(k(a,iY)){if(k(a,qz))break b;if(typeof
+b=b6(function(a,b){return[0,h(j(Q1),a),b]},a),c=r(Q3,p(function(a){var
+b=a[1];return h(j(Q2),b)},b)),d=r(Q4,p(function(a){return a[1]},b)),e=F(a),f=r(Q6,p(function(a){var
+b=a[2],c=a[1];return m(j(Q5),c,b)},b));return J(j(Q7),f,e,d,c)},s=function(a,b){return m(j(Q8),b,a)},t=function(a){return h(j(Q9),a)};b:{if(k(a,jI)){if(k(a,rW))break b;if(typeof
 c==="number")break b;switch(c[0]){case
 1:var
-u=c[1],Z=b0(C,u,c[2]),M=p(function(a){var
-b=a[1],c=i(Ot,b);return[0,b,a[2],c]},Z);if(0===M)var
-_=cx(i(u,Ou)),N=h(j(Ov),_);else
+v=c[1],Z=b9(C,v,c[2]),M=p(function(a){var
+b=a[1],c=i(Q$,b);return[0,b,a[2],c]},Z);if(0===M)var
+_=cM(i(v,Ra)),N=h(j(Rb),_);else
 var
-aa=ib(bX(function(a,b){var
-c=[0,X(b[2],b[3]),0],d=b[1],e=0===a?Oy:OA;return[0,cx(m(j(Oz),e,d)),c]},M)),ab=g(H([0,cx(i(u,OB)),aa],Ox)),N=h(j(OC),ab);var
+$=iW(b6(function(a,b){var
+c=[0,W(b[2],b[3]),0],d=b[1],e=0===a?Re:Rg;return[0,cM(m(j(Rf),e,d)),c]},M)),ab=g(I([0,cM(i(v,Rh)),$],Rd)),N=h(j(Ri),ab);var
 e=N;break;case
 3:var
-ad=bs(C,[3,c[1]]),ae=r(OF,p(function(a){var
-b=R(C,[0,a,0,bO,0]),c=l(b),d=X(b,h(j(OD),c)),e=ap(a);return m(j(OE),e,d)},ad)),e=h(j(OG),ae);break;case
+ad=bx(C,[3,c[1]]),ae=r(Rl,p(function(a){var
+b=Q(C,[0,a,0,bV,0]),c=l(b),d=W(b,h(j(Rj),c)),e=ao(a);return m(j(Rk),e,d)},ad)),e=h(j(Rm),ae);break;case
 4:var
-w=c[1],af=dM(C,w),ah=r(OJ,p(function(a){var
-b=cx(i(w,i(OH,a))),c=iJ(C,w,a);return m(j(OI),c,b)},af)),e=h(j(OK),ah);break;case
+w=c[1],af=d$(C,w),ag=r(Rp,p(function(a){var
+b=cM(i(w,i(Rn,a))),c=jq(C,w,a);return m(j(Ro),c,b)},af)),e=h(j(Rq),ag);break;case
 8:var
-O=c[1],ai=t(OL),aj=l(O),al=s(ON,X(O,h(j(OM),aj))),e=m(j(OO),al,ai);break;case
+O=c[1],ai=t(Rr),aj=l(O),al=s(Rt,W(O,h(j(Rs),aj))),e=m(j(Ru),al,ai);break;case
 9:var
-Q=c[2],T=c[1],am=t(OP),an=l(Q),ao=[0,OR,[0,X(Q,h(j(OQ),an)),0]],aq=l(T),ar=s(OT,g([0,X(T,h(j(OS),aq)),ao])),e=m(j(OU),ar,am);break;case
+R=c[2],T=c[1],am=t(Rv),an=l(R),ap=[0,Rx,[0,W(R,h(j(Rw),an)),0]],aq=l(T),ar=s(Rz,g([0,W(T,h(j(Ry),aq)),ap])),e=m(j(RA),ar,am);break;case
 10:var
-as=[0,OX,[0,X(c[2],OW),OV]],at=g([0,OZ,[0,X(c[1],OY),as]]),e=h(j(O0),at);break;case
+as=[0,RD,[0,W(c[2],RC),RB]],at=g([0,RF,[0,W(c[1],RE),as]]),e=h(j(RG),at);break;case
 11:var
-x=c[1],au=t(O1),av=l(x),aw=s(O3,X(x,h(j(O2),av))),ax=z(x),ay=cx(h(j(O4),ax)),e=v(j(O5),ay,aw,au);break;case
+x=c[1],au=t(RH),av=l(x),aw=s(RJ,W(x,h(j(RI),av))),ax=z(x),ay=cM(h(j(RK),ax)),e=u(j(RL),ay,aw,au);break;case
 12:var
-U=c[1],az=l(U),aA=g([0,O8,[0,X(U,h(j(O7),az)),O6]]),e=h(j(O9),aA);break;default:break b}}else{if(typeof
+U=c[1],az=l(U),aA=g([0,RO,[0,W(U,h(j(RN),az)),RM]]),e=h(j(RP),aA);break;default:break b}}else{if(typeof
 c==="number")break b;switch(c[0]){case
 1:var
-aB=b0(C,c[1],c[2]),aD=r(Pb,[0,Pa,p(function(a){var
-b=a[1],c=i(O_,b),d=i(O$,b);return ac(a[2],d,c)},aB)]),e=h(j(Pc),aD);break;case
+aB=b9(C,c[1],c[2]),aC=r(RT,[0,RS,p(function(a){var
+b=a[1],c=i(RQ,b),d=i(RR,b);return ac(a[2],d,c)},aB)]),e=h(j(RU),aC);break;case
 3:var
-aE=bs(C,[3,c[1]]),aF=r(Pg,p(function(a){var
-b=R(C,[0,a,0,bO,0]),c=l(b),d=h(j(Pd),c),e=l(b),f=ac(b,h(j(Pe),e),d),g=ap(a);return m(j(Pf),g,f)},aE)),e=h(j(Ph),aF);break;case
+aE=bx(C,[3,c[1]]),aF=r(RY,p(function(a){var
+b=Q(C,[0,a,0,bV,0]),c=l(b),d=h(j(RV),c),e=l(b),f=ac(b,h(j(RW),e),d),g=ao(a);return m(j(RX),g,f)},aE)),e=h(j(RZ),aF);break;case
 4:var
-e=Pi;break;case
+e=R0;break;case
 8:var
-B=c[1],aG=l(B),aH=h(j(Pj),aG),aI=l(B),aK=ac(B,h(j(Pk),aI),aH),e=h(j(Pl),aK);break;case
+B=c[1],aG=l(B),aH=h(j(R1),aG),aI=l(B),aK=ac(B,h(j(R2),aI),aH),e=h(j(R3),aK);break;case
 9:var
-E=c[2],F=c[1],V=df(F),aL=l(E),aM=h(j(Pm),aL),aN=l(E),aO=ac(E,h(j(Pn),aN),aM),aP=V[2],aQ=V[1],aR=l(F),aS=l(F),e=aC(j(Po),aS,aR,aQ,aP,aO);break;case
+D=c[2],E=c[1],V=du(E),aL=l(D),aM=h(j(R4),aL),aN=l(D),aO=ac(D,h(j(R5),aN),aM),aP=V[2],aQ=V[1],aR=l(E),aS=l(E),e=aD(j(R6),aS,aR,aQ,aP,aO);break;case
 10:var
-aT=ac(c[2],Pq,Pp),aU=ac(c[1],Ps,Pr),e=m(j(Pt),aU,aT);break;case
+aT=ac(c[2],R8,R7),aU=ac(c[1],R_,R9),e=m(j(R$),aU,aT);break;case
 11:var
-G=c[1],W=df(G),aV=W[2],aW=W[1],aX=l(G),aY=l(G),e=I(j(Pu),aY,aX,aW,aV);break;case
+G=c[1],X=du(G),aV=X[2],aW=X[1],aX=l(G),aY=l(G),e=J(j(Sa),aY,aX,aW,aV);break;case
 12:var
-J=c[1],aZ=l(J),a0=h(j(Pv),aZ),a1=l(J),a2=ac(J,h(j(Pw),a1),a0),e=h(j(Px),a2);break;default:break b}}m($(S,Ow),L,e);break a}throw o([0,y,Os],1)}return f}function
+H=c[1],aZ=l(H),a0=h(j(Sb),aZ),a1=l(H),a2=ac(H,h(j(Sc),a1),a0),e=h(j(Sd),a2);break;default:break b}}m(aa(S,Rc),K,e);break a}throw n([0,y,Q_],1)}return f}function
 O(a){var
 c=a;for(;;){var
 b=P(c);a:{b:{if(typeof
 b==="number")switch(b){case
 4:break a;case
-9:break;case
+13:break;case
 3:case
-5:return 1;default:break b}else
+5:case
+6:case
+7:case
+9:return 1;default:break b}else
 switch(b[0]){case
 1:var
-e=b0(C,b[1],b[2]);return V(function(a){return O(a[2])},e);case
+e=b9(C,b[1],b[2]);return U(function(a){return O(a[2])},e);case
 7:var
 c=b[1];continue;case
 14:break;case
@@ -5099,55 +5238,61 @@ c=b[2];continue;case
 5:break b;case
 9:case
 11:return 1;default:return 1}return 1}return 0}return 1}}function
-L(a,b){var
+N(a,b){var
 e=a;for(;;){var
 c=P(e);if(typeof
 c==="number")switch(c){case
 3:case
-5:return h(j(PB),b)}else
+5:case
+6:case
+7:case
+9:return h(j(Sh),b)}else
 switch(c[0]){case
 7:var
 e=c[1];continue;case
 14:var
-d=s(g);return aC(j(PC),d,b,d,d,d)}if(!O(c))return b;var
-f=al(Pz,c);return m(j(PA),f,b)}}function
+d=s(g);return aD(j(Si),d,b,d,d,d)}if(!O(c))return b;var
+f=al(Sf,c);return m(j(Sg),f,b)}}function
 G(a,b){var
 d=a;for(;;){var
 c=P(d);if(typeof
 c==="number")switch(c){case
 3:case
-5:return h(j(PG),b)}else
+5:case
+6:case
+7:case
+9:return h(j(Sm),b)}else
 switch(c[0]){case
 7:var
 d=c[1];continue;case
-14:return h(j(PH),b)}if(!O(c))return PF;var
-e=al(PD,c);return m(j(PE),e,b)}}function
+14:return h(j(Sn),b)}if(!O(c))return Sl;var
+e=al(Sj,c);return m(j(Sk),e,b)}}function
 al(a,b){var
-I=K(b),e=m(j(PI),a,I);if(1-A(ak,e)){aJ(ak,e,0);d(b);var
-f=l(b),u=q(a,gb)?v(j(PJ),f,e,f):m(j(QA),e,f);h($(ag,PK),u);var
+I=L(b),e=m(j(So),a,I);if(1-A(ak,e)){aJ(ak,e,0);d(b);var
+f=l(b),v=q(a,gH)?u(j(Sp),f,e,f):m(j(Tg),e,f);h(aa(ah,Sq),v);var
 w=function(a){a:if(typeof
 b!=="number"){switch(b[0]){case
 1:var
-d=b0(C,b[1],b[2]),c=p(function(a){var
-b=a[2];return[0,i(PM,a[1]),b]},d);break;case
+d=b9(C,b[1],b[2]),c=p(function(a){var
+b=a[2];return[0,i(Ss,a[1]),b]},d);break;case
 10:var
-c=[0,[0,PO,b[1]],[0,[0,PN,b[2]],0]];break;default:break a}return ao(function(a){return O(a[2])})(c)}throw o([0,y,PL],1)};a:{if(k(a,gb))if(typeof
+c=[0,[0,Su,b[1]],[0,[0,St,b[2]],0]];break;default:break a}return at(function(a){return O(a[2])})(c)}throw n([0,y,Sr],1)};a:{if(k(a,gH))if(typeof
 b==="number")switch(b){case
 4:var
-c=PY;break a;case
-9:var
-c=PZ;break a}else
+c=SE;break a;case
+13:var
+c=SF;break a}else
 switch(b[0]){case
 6:var
-V=G(b[2],P_),W=G(b[1],P$),c=m(j(Qa),W,V);break a;case
+V=G(b[2],SQ),W=G(b[1],SR),c=m(j(SS),W,V);break a;case
 8:var
 s=b[1];if(O(s))var
-X=l(s),Y=G(s,h(j(Qb),X)),z=h(j(Qc),Y);else
+X=l(s),Y=G(s,h(j(ST),X)),z=h(j(SU),Y);else
 var
-z=Qe;var
-c=h(j(Qd),z);break a;case
+z=SW;var
+c=h(j(SV),z);break a;case
 12:var
-H=b[1],ac=l(H),ad=G(H,h(j(Qo),ac)),c=h(j(Qp),ad);break a;case
+H=b[1],ac=l(H),ad=G(H,h(j(S6),ac)),c=h(j(S7),ad);break a;case
 9:case
 11:b:if(typeof
 b!=="number"){switch(b[0]){case
@@ -5155,155 +5300,159 @@ b!=="number"){switch(b[0]){case
 t=[0,b[2]],D=b[1];break;case
 11:var
 t=0,D=b[1];break;default:break b}var
-E=function(a,b){if(!O(a))return Qh;var
-c=l(a);return G(a,m(j(Qg),c,b))},Z=t?E(t[1],Qi):Qn,F=i(E(D,Qj),Z),aa=q(F,n)?Qk:h(j(Qm),F),c=h(j(Ql),aa);break a}throw o([0,y,Qf],1);case
+E=function(a,b){if(!O(a))return SZ;var
+c=l(a);return G(a,m(j(SY),c,b))},Z=t?E(t[1],S0):S5,F=i(E(D,S1),Z),_=q(F,o)?S2:h(j(S4),F),c=h(j(S3),_);break a}throw n([0,y,SX],1);case
 3:case
 13:b:if(typeof
 b!=="number"){switch(b[0]){case
 3:var
-x=bs(C,[3,b[1]]);break;case
+x=bx(C,[3,b[1]]);break;case
 13:var
-U=b[1],x=bY(function(a){var
-b=_(U,a[2]),c=b?[0,a[1]]:b;return c})(av);break;default:break b}var
-T=r(P8,bY(function(a){var
-b=R(C,[0,a,0,bO,0]),c=O(b);if(c)var
-e=l(b),f=G(b,h(j(P6),e)),g=ap(a),d=[0,m(j(P7),g,f)];else
+U=b[1],x=b7(function(a){var
+b=$(U,a[2]),c=b?[0,a[1]]:b;return c})(au);break;default:break b}var
+T=r(SO,b7(function(a){var
+b=Q(C,[0,a,0,bV,0]),c=O(b);if(c)var
+e=l(b),f=G(b,h(j(SM),e)),g=ao(a),d=[0,m(j(SN),g,f)];else
 var
-d=c;return d})(x)),c=h(j(P9),T);break a}throw o([0,y,P5],1);case
+d=c;return d})(x)),c=h(j(SP),T);break a}throw n([0,y,SL],1);case
 0:case
 2:var
-N=ab[7],P=ao(cM)(N),Q=r(P3,bY(function(a){var
-c=B(C[6],a[1]),b=ao(function(a){return O(a[2])})(c);if(0===b)return 0;var
-d=r(P1,p(function(a){var
-b=i(P0,a[1]);return G(a[2],b)},b)),e=a[1],f=a[1];return[0,v(j(P2),f,e,d)]})(P)),c=h(j(P4),Q);break a}else if(typeof
+M=ab[7],P=at(c2)(M),R=r(SJ,b7(function(a){var
+c=B(C[6],a[1]),b=at(function(a){return O(a[2])})(c);if(0===b)return 0;var
+d=r(SH,p(function(a){var
+b=i(SG,a[1]);return G(a[2],b)},b)),e=a[1],f=a[1];return[0,u(j(SI),f,e,d)]})(P)),c=h(j(SK),R);break a}else if(typeof
 b==="number")switch(b){case
 4:var
-c=Qq;break a;case
-9:var
-c=Qr;break a}else
+c=S8;break a;case
+13:var
+c=S9;break a}else
 switch(b[0]){case
 6:var
-ae=L(b[2],Qu),af=L(b[1],Qv),c=m(j(Qw),af,ae);break a;case
+ae=N(b[2],Ta),af=N(b[1],Tb),c=m(j(Tc),af,ae);break a;case
 8:var
-c=Qx;break a;case
+c=Td;break a;case
 12:var
-c=Qz;break a;case
+c=Tf;break a;case
 9:case
 11:var
-c=Qy;break a;case
+c=Te;break a;case
 3:case
 13:var
-c=Qt;break a;case
+c=S$;break a;case
 0:case
 2:var
-c=Qs;break a}if(k(a,gb))var
-J=w(g),c=r(PS,p(function(a){var
-b=i(PQ,a[1]);return i(PR,i(G(a[2],b),PP))},J));else
+c=S_;break a}if(k(a,gH))var
+J=w(g),c=r(Sy,p(function(a){var
+b=i(Sw,a[1]);return i(Sx,i(G(a[2],b),Sv))},J));else
 var
-M=w(g),c=i(r(PX,p(function(a){var
-b=a[1],c=i(PV,b),d=L(a[2],c);return m(j(PW),b,d)},M)),PU)}m($(S,PT),u,c)}return e}function
-ax(a,b){var
-c=s(g),d=L(a,b),e=l(a),f=l(a);return aw(j(QB),f,c,e,c,d,c)}function
-bF(a,b,c){var
-e=s(g),d=s(g),f=l(a),h=L(a,v(j(QC),f,c,d)),i=l(a),k=l(a);return abI(j(QD),k,e,b,i,d,d,b,d,e,d,h,e)}function
-ay(e,b,c){var
+K=w(g),c=i(r(SD,p(function(a){var
+b=a[1],c=i(SB,b),d=N(a[2],c);return m(j(SC),b,d)},K)),SA)}m(aa(S,Sz),v,c)}return e}function
+ay(a,b){var
+c=s(g),d=N(a,b),e=l(a),f=l(a);return ax(j(Th),f,c,e,c,d,c)}function
+bG(a,b,c){var
+e=s(g),d=s(g),f=l(a),h=N(a,u(j(Ti),f,c,d)),i=l(a),k=l(a);return afw(j(Tj),k,e,b,i,d,d,b,d,e,d,h,e)}function
+az(e,b,c){var
 d=s(g);function
-a(a,b){if(!O(a))return QG;var
-c=l(a),f=L(a,I(j(QE),c,e,b,d)),g=l(a);return aC(j(QF),g,e,b,d,f)}var
-h=c?a(c[1],QH):QL,f=i(a(b,QI),h);return q(f,n)?QJ:aC(j(QK),d,d,e,d,f)}var
-aa=[0,0],aM=[0,0],aN=[0,0],aD=[0,0];al(QN,QM);al(QP,QO);var
-bb=[0,0];function
-an(a){var
-b=a[1],c=Z(b,bb[1]),d=c?c[1]:i(QQ,b);return G(a[2],d)}function
-bG(a){var
-b=aa[1];return r(QR,ft(function(a){return gt(an,a[1])},b))}function
-E(c,b){var
-u=b;for(;;){var
-a=u[1];switch(a[0]){case
+a(a,b){if(!O(a))return Tm;var
+c=l(a),f=N(a,J(j(Tk),c,e,b,d)),g=l(a);return aD(j(Tl),g,e,b,d,f)}var
+h=c?a(c[1],Tn):Tr,f=i(a(b,To),h);return q(f,o)?Tp:aD(j(Tq),d,d,e,d,f)}var
+Z=[0,0],aM=[0,0],aN=[0,0],av=[0,0];al(Tt,Ts);al(Tv,Tu);var
+ba=[0,0];function
+am(a){var
+b=a[1],c=_(b,ba[1]),d=c?c[1]:i(Tw,b);return G(a[2],d)}function
+bI(a){var
+b=Z[1];return r(Tx,eY(function(a){return gX(am,a[1])},b))}function
+D(c,b){var
+v=b;for(;;){var
+a=v[1];switch(a[0]){case
 0:var
-bH=a[1];return 8===f(u)?bW(bw,bH):t(bH,ch)?QS:h(j(QT),bH);case
+bJ=a[1];return 12===f(v)?b5(bA,bJ):t(bJ,cq)?Ty:h(j(Tz),bJ);case
 1:var
-e5=a[1],bE=h(j(M8),e5);return k8(function(a){var
-b=46===a?1:0,c=b||(hf===a?1:0);return c},bE)?bE:i(bE,M9);case
+e9=a[1],bF=h(j(PO),e9);return lS(function(a){var
+b=46===a?1:0,c=b||(hN===a?1:0);return c},bF)?bF:i(bF,PP);case
 2:var
-da=a[1],e6=a[2],e7=t(da,ch)?QU:h(j(QW),da);return m(j(QV),e7,e6);case
-3:return cx(a[1]);case
+df=a[1],e_=a[2],e$=t(df,cq)?TA:h(j(TC),df);return m(j(TB),e$,e_);case
+3:return cM(a[1]);case
 4:var
-db=a[1],e9=lZ(db);return m(j(QX),x(db),e9);case
+dh=a[1],fa=mT(dh);return m(j(TD),w(dh),fa);case
 5:var
-U=a[1],bI=function(a){if(0===a[0])return cx(a[1]);var
-d=a[1],y=d[2],z=d[5],D=i(QY,d[1]),b=ic(function(a,b,c){return aq(a,b,c)},D,z,y),q=d[4];if(q){var
+Z=a[1],bK=function(a){if(0===a[0])return cM(a[1]);var
+d=a[1],y=d[2],z=d[5],D=i(TE,d[1]),b=iX(function(a,b,c){return aq(a,b,c)},D,z,y),q=d[4];if(q){var
 c=q[1];if(typeof
 c==="number")switch(c){case
-0:return h(j(QZ),b);case
-1:return h(j(Q0),b);case
-2:return h(j(Q1),b);case
-6:return h(j(Q4),b)}else
+0:return h(j(TF),b);case
+1:return h(j(TG),b);case
+2:return h(j(TH),b);case
+10:return h(j(TK),b)}else
 switch(c[0]){case
 3:var
-n=c[1],G=B(C[1],n)[5],w=a5(function(a){return _(Q5,B(C[8],a[1]))},G)[1],o=s(g),H=L([3,n],b);return bu(j(Q6),n,o,H,w,w,o,o);case
+n=c[1],G=B(C[1],n)[5],w=a9(function(a){return $(TL,B(C[8],a[1]))},G)[1],o=s(g),H=N([3,n],b);return bp(j(TM),n,o,H,w,w,o,o);case
 13:var
-x=c[1],I=L([13,x],b);return m(j(Q7),x,I)}if(0!==cj(C,P(c))){var
-E=L(P(c),b),e=P(c),r=c_(cj(C,e)),f=B(T[2],[0,r,l4])[1],l=f[1];a:{if(typeof
+x=c[1],I=N([13,x],b);return m(j(TN),x,I)}if(0!==cs(C,P(c))){var
+E=N(P(c),b),e=P(c),r=dm(cs(C,e)),f=B(T[2],[0,r,mY])[1],l=f[1];a:{if(typeof
 l!=="number"&&0===l[0]&&typeof
 e!=="number"&&1===e[0]){var
 u=e[2];if(0!==u&&0===f[3]){var
-F=l[3][2],v=fu(p(function(a){return a[1]},F),u),k=c8(f,v);if(1-A(a_,k)){aJ(a_,k,0);lc([0,f,v,k],Y)}var
+F=l[3][2],v=fX(p(function(a){return a[1]},F),u),k=dc(f,v);if(1-A(a7,k)){aJ(a7,k,0);lZ([0,f,v,k],Y)}var
 t=k;break a}}var
-t=m(j(Q2),r,l4)}return m(j(Q3),t,E)}}return b},dc=function(a){if(0===a[0])return 0;var
+t=m(j(TI),r,mY)}return m(j(TJ),t,E)}}return b},di=function(a){if(0===a[0])return 0;var
 c=a[1][4];a:{if(c){var
 b=c[1];b:{if(typeof
 b==="number")switch(b){case
 0:case
 1:case
 2:case
-6:break;default:break b}else
+10:break;default:break b}else
 switch(b[0]){case
 3:case
 13:break;default:break b}var
-d=1;break a}return 0!==cj(C,P(b))?1:0}var
-d=c}return d};if(!U)return Re;var
-dd=U[1];if(0===dd[0]&&!U[2])return cx(dd[1]);if(V(dc,U)){var
-bK=p(function(a){var
-b=dc(a),c=b?[0,s(g)]:b;return c},U),e$=ib(aP(function(a,b){if(b)var
-d=bI(a),e=b[1],c=[0,m(j(Q8),e,d),0];else
+d=1;break a}return 0!==cs(C,P(b))?1:0}var
+d=c}return d};if(!Z)return TW;var
+dj=Z[1];if(0===dj[0]&&!Z[2])return cM(dj[1]);if(U(di,Z)){var
+bL=p(function(a){var
+b=di(a),c=b?[0,s(g)]:b;return c},Z),fb=iW(aU(function(a,b){if(b)var
+d=bK(a),e=b[1],c=[0,m(j(TO),e,d),0];else
 var
-c=b;return c},U,bK)),fa=aP(function(a,b){return b?b[1]:bI(a)},U,bK),de=s(g),fb=j(Q9),fd=r(Q_,bY(function(a){return fs(fb,a)})(bK)),fe=r(Q$,fa),ff=D(U),fg=r(Ra,e$);return aw(j(Rb),fg,de,ff,fe,fd,de)}var
-fh=r(Rc,p(bI,U)),fi=D(U);return m(j(Rd),fi,fh);case
+c=b;return c},Z,bL)),fc=aU(function(a,b){return b?b[1]:bK(a)},Z,bL),dk=s(g),fd=j(TP),fe=r(TQ,b7(function(a){return fW(fd,a)})(bL)),ff=r(TR,fc),fg=F(Z),fh=r(TS,fb);return ax(j(TT),fh,dk,fg,ff,fe,dk)}var
+fi=r(TU,p(bK,Z)),fk=F(Z);return m(j(TV),fk,fi);case
 6:var
-dg=a[1];if(!O(f(u)))return i(Rg,dg);var
-fj=i(Rf,dg);return L(f(u),fj);case
+dl=a[1];if(!O(f(v)))return i(TY,dl);var
+fn=i(TX,dl);return N(f(v),fn);case
 7:var
-$=a[1];if(k($,bP)){if(!k($,bk)){var
-fD=a[2],ds=function(b){return a5(function(a){return q(a[1],b)},fD)[3]},dt=s(g),du=az(Rw,ds(Rv)),fF=du[2].call(null,0),fG=du[1],fH=E(c,ds(Rx));return aC(j(Ry),dt,fH,fG,dt,fF)}if(k($,eP)){if(!k($,dq)){var
-bM=a[2];if(bM&&!bM[2]){var
-bd=f(u);if(typeof
+K=a[1];a:{b:if(k(K,ca)){if(k(K,bW)){if(!k(K,bZ))break b;if(!k(K,be)){var
+bR=a[2];if(!bR)break a;if(bR[2])break a;var
+v=bR[1][3];break}if(!k(K,br)){var
+fI=a[2],dx=function(b){return a9(function(a){return q(a[1],b)},fI)[3]},dy=s(g),dz=aA(Uc,dx(Ub)),fJ=dz[2].call(null,0),fL=dz[1],fM=D(c,dx(Ud));return aD(j(Ue),dy,fM,fL,dy,fJ)}if(k(K,fl)){if(k(K,dG))break a;var
+bN=a[2];if(!bN)break a;if(bN[2])break a;var
+bd=f(v);if(typeof
 bd!=="number"&&9===bd[0]){var
-be=bd[2],bf=bd[1],bN=s(g);d([8,[10,bf,be]]);var
-dn=[8,[10,bf,be]],bO=s(g),fo=G(dn,bN),fp=ay(bO,bf,[0,be]),fq=c9(bN,bf,be),fr=E(c,bM[1][3]),ft=l(dn);return cT(j(Ro),ft,bN,fr,bO,fq,fp,fo,bO)}throw o([0,y,Rn],1)}}var
-di=a[2];if(!aB(e($,0))){var
-fl=a[2],fm=B(b2,u[2]),fn=[0,[0,Rk,h(j(Rj),$)],0];return ad(Rm,0,c,h(j(Rl),$),fn,fm)(fl)}var
-dj=ae(T[3],$);if(!dj)return c$(c,u,$,di);var
-bL=dj[1],dk=bL[1],fk=ba(dk,bL[2],u),dl=ad(0,0,c,a$(dk,i(Rh,$),u),0,fk)(di);if(fE(bL[3])&&!fE(f(u)))return h(j(Ri),dl);return dl}}var
-aU=f(u);if(typeof
-aU!=="number"&&10===aU[0]){var
-fv=aU[2],fw=aU[1],fx=a[2],dp=p(function(a){var
-b=a[3],c=s(g);return[0,a[1],c,b]},fx),fy=p(function(a){var
-b=E(c,a[3]),d=a[2],e=q(a[1],W)?fw:fv,f=l(e);return v(j(Rq),f,d,b)},dp),dr=function(b){return a5(function(a){return q(a[1],b)},dp)[2]},fz=dr(Rr),fA=dr(Rs),fB=l(aU),fC=r(Rt,fy);return I(j(Ru),fC,fB,fA,fz)}throw o([0,y,Rp],1);case
-8:return c$(c,u,a[1],a[2]);case
+bf=bd[2],bg=bd[1],bP=s(g);d([8,[10,bg,bf]]);var
+ds=[8,[10,bg,bf]],bQ=s(g),ft=G(ds,bP),fu=az(bQ,bg,[0,bf]),fv=dd(bP,bg,bf),fw=D(c,bN[1][3]),fx=l(ds);return c9(j(T6),fx,bP,fw,bQ,fv,fu,ft,bQ)}throw n([0,y,T5],1)}}var
+aT=f(v);if(typeof
+aT!=="number"&&10===aT[0]){var
+fy=aT[2],fz=aT[1],fA=a[2],dt=p(function(a){var
+b=a[3],c=s(g);return[0,a[1],c,b]},fA),fB=p(function(a){var
+b=D(c,a[3]),d=a[2],e=q(a[1],X)?fz:fy,f=l(e);return u(j(T8),f,d,b)},dt),dv=function(b){return a9(function(a){return q(a[1],b)},dt)[2]},fC=dv(T9),fE=dv(T_),fF=l(aT),fH=r(T$,fB);return J(j(Ua),fH,fF,fE,fC)}throw n([0,y,T7],1)}var
+bS=a[2];if(bS&&!bS[2]){var
+v=bS[1][3];break}}var
+dn=a[2];if(!aC(e(K,0))){var
+fq=a[2],fr=B(b$,v[2]),fs=[0,[0,T2,h(j(T1),K)],0];return ad(T4,0,c,h(j(T3),K),fs,fr)(fq)}var
+dp=ae(T[3],K);if(!dp)return de(c,v,K,dn);var
+bM=dp[1],dq=bM[1],fo=a_(dq,bM[2],v),dr=ad(0,0,c,a8(dq,i(TZ,K),v),0,fo)(dn);if(f9(bM[3])&&!f9(f(v)))return h(j(T0),dr);return dr;case
+8:return de(c,v,a[1],a[2]);case
 9:var
-bQ=a[2],bg=a[1],dv=function(a){var
+bT=a[2],bh=a[1],dA=function(a){var
 b=a[1];switch(b[0]){case
-6:return[0,i(Rz,b[1])];case
+6:return[0,i(Uf,b[1])];case
 9:var
-c=b[1],d=b[2],e=dv(c);return fs(function(a){return aq(a,f(c),d)},e);default:return 0}},bh=f(u),aD=f(bg),dw=dv(bg);if(dw)return L(bh,aq(dw[1],aD,bQ));if(!O(aD))return L(bh,aq(E(c,bg),aD,bQ));var
-bR=s(g),dx=s(g),fI=G(aD,bR),fJ=L(bh,aq(bR,aD,bQ)),fK=l(bh),fL=E(c,bg),fM=l(aD);return cT(j(RA),fM,bR,fL,fK,dx,fJ,fI,dx);case
+c=b[1],d=b[2],e=dA(c);return fW(function(a){return aq(a,f(c),d)},e);default:return 0}},bi=f(v),aw=f(bh),dB=dA(bh);if(dB)return N(bi,aq(dB[1],aw,bT));if(!O(aw))return N(bi,aq(D(c,bh),aw,bT));var
+bU=s(g),dC=s(g),fN=G(aw,bU),fO=N(bi,aq(bU,aw,bT)),fP=l(bi),fQ=D(c,bh),fR=l(aw);return c9(j(Ug),fR,bU,fQ,fP,dC,fO,fN,dC);case
 10:var
-aa=a[1],bS=a[2];if(A(T[4],[0,aa,bS])){var
-dy=B(T[4],[0,aa,bS]),dz=dy[1],fN=a[3],fP=ba(dz,dy[2],u);return ad(0,0,c,a$(dz,m(j(RB),aa,bS),u),0,fP)(fN)}if(!k(aa,eQ)){var
-aI=a[2];if(!k(aI,fR)){var
-bl=a[3],dS=f(am(bl)[3]);a:{if(typeof
-dS!=="number")switch(dS[0]){case
+aa=a[1],bV=a[2];if(A(T[4],[0,aa,bV])){var
+dE=B(T[4],[0,aa,bV]),dF=dE[1],fS=a[3],fT=a_(dF,dE[2],v);return ad(0,0,c,a8(dF,m(j(Uh),aa,bV),v),0,fT)(fS)}if(!k(aa,fm)){var
+aI=a[2];if(!k(aI,gj)){var
+bm=a[3],dZ=f(ap(bm)[3]);a:{if(typeof
+dZ!=="number")switch(dZ[0]){case
 0:case
 2:case
 5:case
@@ -5311,590 +5460,641 @@ dS!=="number")switch(dS[0]){case
 7:case
 13:case
 14:break;default:var
-dT=1;break a}var
-dT=0}if(dT){var
-aK=f(am(bl)[3]),cb=p(function(a){var
-b=s(g);return[0,a[1],b]},bl),gl=p(function(a){var
-b=E(c,a[3]),d=at(a[1],cb),e=l(aK);return v(j(Sc),e,d,b)},bl),cc=at(Sd,cb),cd=at(Se,cb),bm=s(g),ce=s(g),cf=s(g),dU=s(g),gm=G(aK,cd),gn=G(aK,cc),go=X(aK,cc),gp=X(aK,cd),gq=ac(aK,cc,cd),gr=r(Sf,gl);return md(j(Sg),gr,bm,gq,bm,ce,gp,cf,go,dU,ce,cf,ce,cf,bm,dU,gn,gm,bm)}}var
-gf=k(aI,fR)?k(aI,hK)?R0:Sa:Sb,gg=a[3],bj=p(function(a){var
-b=a[3],c=s(g);return[0,a[1],c,b]},gg),dM=p(function(a){var
-b=a[3],d=E(c,b),e=a[2],g=l(f(b));return v(j(R1),g,e,d)},bj),dN=p(function(b){return a5(function(a){return q(a[1],b)},bj)[2]},gf),dO=k(aI,fR)?i(R2,aI):i(R$,K(f(am(bj)[3]))),dQ=q(aI,hK)?R3:r(R_,p(function(a){var
-b=a[2];return G(f(a[3]),b)},bj));if(q(dQ,n)){var
-gh=r(R4,dN),gi=r(R5,dM);return v(j(R6),gi,dO,gh)}var
-dR=s(g),gj=r(R7,dN),gk=r(R8,dM);return aw(j(R9),gk,dR,dO,gj,dQ,dR)}a:if(k(aa,cr)){if(k(aa,ei))if(k(aa,hO)){if(k(aa,bC)){if(!k(aa,bk)&&!k(a[2],dh)){var
-bT=a[3];if(bT&&!bT[2]){var
-bi=s(g),dA=s(g),fQ=G(RD,bi),fS=E(c,bT[1][3]);return bu(j(RE),bi,fS,dA,bi,bi,fQ,dA)}}}else if(!k(a[2],fc)){var
-bV=a[3];if(bV&&!bV[2]){var
-bZ=s(g),dB=s(g),fT=G(RF,bZ),fU=E(c,bV[1][3]);return aw(j(RG),bZ,fU,dB,bZ,fT,dB)}}}else{var
-ai=a[2];if(k(ai,jW)){if(k(ai,jd)){if(k(ai,hE)&&k(ai,jV)){if(k(ai,hw)){if(k(ai,ka))break a;var
-b4=a[3];if(!b4)break a;if(b4[2])break a;var
-dC=b4[1],aE=f(dC[3]);if(typeof
-aE!=="number"&&8===aE[0]){var
-dD=aE[1],dE=l(dD),aF=s(g),aG=s(g),aH=s(g),b5=s(g),dF=s(g),dG=s(g),fV=G(aE,aF),fW=l(aE),fX=i(aF,RI),fY=bF(dD,i(aF,RJ),fX),fZ=E(c,dC[3]),f0=l(aE);return abK(j(RK),f0,aF,fZ,dE,aG,fY,aH,aF,aH,aH,b5,aH,dE,dF,aG,aH,aG,aH,aG,b5,aG,b5,dF,fW,dG,aF,aG,fV,dG)}throw o([0,y,RH],1)}var
-b6=a[3];if(!b6)break a;if(b6[2])break a;var
-dH=b6[1],aV=f(dH[3]);if(typeof
-aV!=="number"&&8===aV[0]){var
-dI=aV[1],aW=s(g),b7=s(g),f1=G(aV,aW),f2=l(dI),f3=ax(dI,v(j(RM),f2,aW,aW)),f4=l(f(u)),f5=E(c,dH[3]),f6=l(aV);return iT(j(RN),f6,aW,f5,f4,b7,aW,b7,f3,f1,b7)}throw o([0,y,RL],1)}var
-f7=a[3],dJ=p(function(a){var
-b=a[3],c=s(g);return[0,a[1],c,b]},f7),f9=p(function(a){var
-b=a[3],d=E(c,b),e=a[2],g=l(f(b));return v(j(RO),g,e,d)},dJ),f_=function(b){return a5(function(a){return q(a[1],b)},dJ)[2]},f$=q(ai,hE)?RP:RT,ga=r(RQ,p(f_,f$)),gb=r(RR,f9);return v(j(RS),gb,ai,ga)}var
-b8=a[3];if(b8&&!b8[2]){var
-gc=E(c,b8[1][3]);return h(j(RU),gc)}}else if(!a[3])return RV}else if(!k(a[2],kf)){var
-b_=a[3];if(b_&&!b_[2]){var
-dK=b_[1];return ad(RX,0,c,RW,0,[0,[0,dK[1],5],0])([0,dK,0])}}}else if(!k(a[2],f8)){var
-b$=a[3];if(b$&&!b$[2]){var
-ca=s(g),dL=s(g),gd=G(RY,ca),ge=E(c,b$[1][3]);return aw(j(RZ),ca,ge,dL,ca,gd,dL)}}throw o([0,y,RC],1);case
-11:var
-z=a[1],w=a[2];if(!k(w,aj)){var
-cz=a[3];if(cz&&!cz[2]){var
-ef=f(z);a:{if(typeof
-ef!=="number")switch(ef[0]){case
-0:case
-2:case
-5:case
-6:case
-7:case
-13:case
-14:break;default:var
-eg=1;break a}var
-eg=0}if(eg){var
-aY=f(z),cA=s(g),cB=s(g),eh=s(g),g1=G(aY,cB),g2=G(aY,cA),g3=ac(aY,cA,cB),g4=E(c,cz[1][3]),g5=l(aY),g6=E(c,z),g7=l(aY);return gZ(j(SE),g7,cA,g6,g5,cB,g4,eh,g3,g2,g1,eh)}}}var
-Q=a[3],dV=f(z);a:{if(typeof
-dV!=="number"&&8===dV[0]){var
-dW=1;break a}var
-dW=0}if(dW)return e4(c,u,z,w,Q);var
-dX=f(z);a:{if(typeof
-dX!=="number"&&9===dX[0]){var
-dY=1;break a}var
-dY=0}if(!dY){var
-dZ=f(z);a:{if(typeof
-dZ!=="number"&&11===dZ[0]){var
 d0=1;break a}var
-d0=0}if(!d0){if(Q&&!Q[2]){var
-cs=Q[1],ec=f(z);a:{if(typeof
-ec!=="number"&&12===ec[0]){var
+d0=0}if(d0){var
+aK=f(ap(bm)[3]),ch=p(function(a){var
+b=s(g);return[0,a[1],b]},bm),gw=p(function(a){var
+b=D(c,a[3]),d=as(a[1],ch),e=l(aK);return u(j(UW),e,d,b)},bm),cj=as(UX,ch),ck=as(UY,ch),bn=s(g),cl=s(g),cm=s(g),d1=s(g),gx=G(aK,ck),gy=G(aK,cj),gz=W(aK,cj),gA=W(aK,ck),gB=ac(aK,cj,ck),gD=r(UZ,gw);return ne(j(U0),gD,bn,gB,bn,cl,gA,cm,gz,d1,cl,cm,cl,cm,bn,d1,gy,gx,bn)}}var
+gp=k(aI,gj)?k(aI,io)?UI:UU:UV,gq=a[3],bl=p(function(a){var
+b=a[3],c=s(g);return[0,a[1],c,b]},gq),dU=p(function(a){var
+b=a[3],d=D(c,b),e=a[2],g=l(f(b));return u(j(UJ),g,e,d)},bl),dV=p(function(b){return a9(function(a){return q(a[1],b)},bl)[2]},gp),dW=k(aI,gj)?i(UK,aI):i(UT,L(f(ap(bl)[3]))),dX=q(aI,io)?UL:r(US,p(function(a){var
+b=a[2];return G(f(a[3]),b)},bl));if(q(dX,o)){var
+gr=r(UM,dV),gt=r(UN,dU);return u(j(UO),gt,dW,gr)}var
+dY=s(g),gu=r(UP,dV),gv=r(UQ,dU);return ax(j(UR),gv,dY,dW,gu,dX,dY)}a:if(k(aa,cB)){if(k(aa,eJ)){if(k(aa,be))if(k(aa,is)){if(k(aa,bH)){if(!k(aa,br)&&!k(a[2],dw)){var
+bX=a[3];if(bX&&!bX[2]){var
+bj=s(g),dH=s(g),fU=G(Uj,bj),fV=D(c,bX[1][3]);return bp(j(Uk),bj,fV,dH,bj,bj,fU,dH)}}}else if(!k(a[2],fK)){var
+bY=a[3];if(bY&&!bY[2]){var
+b0=s(g),dI=s(g),fY=G(Ul,b0),fZ=D(c,bY[1][3]);return ax(j(Um),b0,fZ,dI,b0,fY,dI)}}}else{var
+aj=a[2];if(k(aj,kF)){if(k(aj,go)){if(k(aj,id)&&k(aj,kE)){if(k(aj,h6)){if(k(aj,kV))break a;var
+b1=a[3];if(!b1)break a;if(b1[2])break a;var
+dJ=b1[1],aE=f(dJ[3]);if(typeof
+aE!=="number"&&8===aE[0]){var
+dK=aE[1],dL=l(dK),aF=s(g),aG=s(g),aH=s(g),b2=s(g),dM=s(g),dN=s(g),f0=G(aE,aF),f1=l(aE),f2=i(aF,Uo),f3=bG(dK,i(aF,Up),f2),f4=D(c,dJ[3]),f5=l(aE);return afy(j(Uq),f5,aF,f4,dL,aG,f3,aH,aF,aH,aH,b2,aH,dL,dM,aG,aH,aG,aH,aG,b2,aG,b2,dM,f1,dN,aF,aG,f0,dN)}throw n([0,y,Un],1)}var
+b4=a[3];if(!b4)break a;if(b4[2])break a;var
+dO=b4[1],aV=f(dO[3]);if(typeof
+aV!=="number"&&8===aV[0]){var
+dP=aV[1],aW=s(g),b8=s(g),f6=G(aV,aW),f7=l(dP),f8=ay(dP,u(j(Us),f7,aW,aW)),f_=l(f(v)),f$=D(c,dO[3]),ga=l(aV);return jC(j(Ut),ga,aW,f$,f_,b8,aW,b8,f8,f6,b8)}throw n([0,y,Ur],1)}var
+gb=a[3],dQ=p(function(a){var
+b=a[3],c=s(g);return[0,a[1],c,b]},gb),gc=p(function(a){var
+b=a[3],d=D(c,b),e=a[2],g=l(f(b));return u(j(Uu),g,e,d)},dQ),gd=function(b){return a9(function(a){return q(a[1],b)},dQ)[2]},ge=q(aj,id)?Uv:Uz,gf=r(Uw,p(gd,ge)),gh=r(Ux,gc);return u(j(Uy),gh,aj,gf)}var
+cc=a[3];if(cc&&!cc[2]){var
+gi=D(c,cc[1][3]);return h(j(UA),gi)}}else if(!a[3])return UB}else if(!k(a[2],gs)){var
+cd=a[3];if(cd&&!cd[2]){var
+bk=s(g),dR=s(g),gk=G(UC,bk),gl=D(c,cd[1][3]);return bp(j(UD),bk,gl,dR,bk,bk,gk,dR)}}}else if(!k(a[2],k0)){var
+ce=a[3];if(ce&&!ce[2]){var
+dS=ce[1];return ad(UF,0,c,UE,0,[0,[0,dS[1],9],0])([0,dS,0])}}}else if(!k(a[2],gC)){var
+cf=a[3];if(cf&&!cf[2]){var
+cg=s(g),dT=s(g),gm=G(UG,cg),gn=D(c,cf[1][3]);return ax(j(UH),cg,gn,dT,cg,gm,dT)}}throw n([0,y,Ui],1);case
+11:var
+z=a[1],x=a[2];if(!k(x,ag)){var
+cD=a[3];if(cD&&!cD[2]){var
+eo=f(z);a:{if(typeof
+eo!=="number")switch(eo[0]){case
+0:case
+2:case
+5:case
+6:case
+7:case
+13:case
+14:break;default:var
+ep=1;break a}var
+ep=0}if(ep){var
+aY=f(z),cE=s(g),cF=s(g),eq=s(g),g$=G(aY,cF),ha=G(aY,cE),hb=ac(aY,cE,cF),hc=D(c,cD[1][3]),hd=l(aY),he=D(c,z),hf=l(aY);return hu(j(Vm),hf,cE,he,hd,cF,hc,eq,hb,ha,g$,eq)}}}var
+S=a[3],d2=f(z);a:{if(typeof
+d2!=="number"&&8===d2[0]){var
+d3=1;break a}var
+d3=0}if(d3)return e8(c,v,z,x,S);var
+d4=f(z);a:{if(typeof
+d4!=="number"&&9===d4[0]){var
+d5=1;break a}var
+d5=0}if(!d5){var
+d6=f(z);a:{if(typeof
+d6!=="number"&&11===d6[0]){var
+d7=1;break a}var
+d7=0}if(!d7){if(S&&!S[2]){var
+cy=S[1],el=f(z);a:{if(typeof
+el!=="number"&&12===el[0]){var
+em=1;break a}var
+em=0}if(em){var
+at=f(z);if(typeof
+at!=="number"&&12===at[0]){var
+aL=at[1],al=s(g),aM=s(g),gV=D(c,cy[3]),gW=l(f(cy[3])),gX=D(c,z),gY=l(at),cz=ax(j(Vh),gY,al,gX,gW,aM,gV),gZ=l(aL),cA=N(aL,m(j(Vi),gZ,al));if(k(x,fp)){var
+cC=f(v),bq=s(g),g0=f(cy[3]),g1=G(at,al),g2=l(cC),g3=G(g0,aM),g4=l(cC),g5=l(cC);return afx(j(Vj),cz,g5,bq,al,bq,g4,cA,g3,bq,g2,aM,g1,bq)}if(O(aL)){var
+bs=s(g),g6=G(at,al),g7=G(aL,aM),g8=l(aL);return hu(j(Vk),cz,g8,bs,al,bs,cA,g7,bs,aM,g6,bs)}var
+en=s(g),g9=G(at,al),g_=l(aL);return c9(j(Vl),cz,g_,en,al,cA,aM,g9,en)}throw n([0,y,Vg],1)}}var
+cn=f(z);a:{if(typeof
+cn!=="number"&&1>=cn[0]){var
+eh=cn[1];if(!A(T[2],[0,eh,x])){var
+ei=_(x,cI(ae(C[6],eh),0));b:{if(ei){var
+ej=ei[1];if(typeof
+ej!=="number"&&14===ej[0]){var
+ek=1;break b}}var
+ek=0}var
+d8=ek;break a}}var
+d8=0}if(!d8){if(!k(x,bb)&&!a[3]&&ct(f(z))&&0===cs(C,f(z))){var
+cx=s(g),eg=s(g),gT=G(f(z),cx),gU=D(c,z);return ax(j(Vf),cx,gU,eg,cx,gT,eg)}var
+cr=a[3],ar=a[2],V=f(z),cu=s(g),gM=D(c,z),gN=l(V),bo=[0,u(j(U7),gN,cu,gM),cu],d9=jo(C,T[2],V,ar);if(d9){var
+d$=d9[1],ea=B(T[2],[0,d$,ar]),eb=ea[1],gO=a_(eb,ea[2],v);return ad(0,0,c,a8(eb,m(j(U8),d$,ar),v),[0,bo,0],gO)(cr)}a:{if(typeof
+V!=="number"&&13===V[0]){var
 ed=1;break a}var
-ed=0}if(ed){var
-as=f(z);if(typeof
-as!=="number"&&12===as[0]){var
-aL=as[1],al=s(g),aM=s(g),gJ=E(c,cs[3]),gK=l(f(cs[3])),gL=E(c,z),gM=l(as),ct=aw(j(Sz),gM,al,gL,gK,aM,gJ),gN=l(aL),cv=L(aL,m(j(SA),gN,al));if(k(w,eS)){var
-cw=f(u),bo=s(g),gO=f(cs[3]),gP=G(as,al),gQ=l(cw),gR=G(gO,aM),gS=l(cw),gT=l(cw);return abJ(j(SB),ct,gT,bo,al,bo,gS,cv,gR,bo,gQ,aM,gP,bo)}if(O(aL)){var
-bp=s(g),gU=G(as,al),gV=G(aL,aM),gW=l(aL);return gZ(j(SC),ct,gW,bp,al,bp,cv,gV,bp,aM,gU,bp)}var
-ee=s(g),gY=G(as,al),g0=l(aL);return cT(j(SD),ct,g0,ee,al,cv,aM,gY,ee)}throw o([0,y,Sy],1)}}var
-cg=f(z);a:{if(typeof
-cg!=="number"&&1>=cg[0]){var
-d_=cg[1];if(!A(T[2],[0,d_,w])){var
-d$=Z(w,cu(ae(C[6],d_),0));b:{if(d$){var
-ea=d$[1];if(typeof
-ea!=="number"&&14===ea[0]){var
-eb=1;break b}}var
-eb=0}var
-d1=eb;break a}}var
-d1=0}if(!d1){if(!k(w,a9)&&!a[3]&&ck(f(z))&&0===cj(C,f(z))){var
-cq=s(g),d9=s(g),gH=G(f(z),cq),gI=E(c,z);return aw(j(Sx),cq,gI,d9,cq,gH,d9)}var
-cm=a[3],ar=a[2],S=f(z),cn=s(g),gA=E(c,z),gB=l(S),bn=[0,v(j(Sn),gB,cn,gA),cn],d2=iH(C,T[2],S,ar);if(d2){var
-d3=d2[1],d4=B(T[2],[0,d3,ar]),d5=d4[1],gC=ba(d5,d4[2],u);return ad(0,0,c,a$(d5,m(j(So),d3,ar),u),[0,bn,0],gC)(cm)}a:{if(typeof
-S!=="number"&&13===S[0]){var
-d6=1;break a}var
-d6=0}if(d6){if(typeof
-S!=="number"&&13===S[0]){var
-d7=S[1],gD=at(ar,B(C[8],d7))[2];return ad(0,0,c,m(j(Sq),d7,ar),[0,bn,0],gD)(cm)}throw o([0,y,Sp],1)}var
-gE=a5(function(a){var
-b=t(a[1],S),c=b?q(a[2],ar):b;return c},eE),d8=z[1];a:{if(6===d8[0]&&O(S)){var
-cp=Su,co=[0,Sw,i(Sv,d8[1])];break a}if(O(S))var
-cp=G(S,cn),co=bn;else
+ed=0}if(ed){if(typeof
+V!=="number"&&13===V[0]){var
+ee=V[1],gP=as(ar,B(C[8],ee))[2];return ad(0,0,c,m(j(U_),ee,ar),[0,bo,0],gP)(cr)}throw n([0,y,U9],1)}var
+gQ=a9(function(a){var
+b=t(a[1],V),c=b?q(a[2],ar):b;return c},d_),ef=z[1];a:{if(6===ef[0]&&O(V)){var
+cw=Vc,cv=[0,Ve,i(Vd,ef[1])];break a}if(O(V))var
+cw=G(V,cu),cv=bo;else
 var
-cp=St,co=bn}var
-gF=gE[3],gG=K(S);return ad(Ss,[0,cp],c,m(j(Sr),gG,ar),[0,co,0],gF)(cm)}var
+cw=Vb,cv=bo}var
+gR=gQ[3],gS=L(V);return ad(Va,[0,cw],c,m(j(U$),gS,ar),[0,cv,0],gR)(cr)}var
 ak=f(z);a:if(typeof
 ak!=="number"){switch(ak[0]){case
 0:var
-aX=at(w,B(C[6],ak[1]));break;case
+aX=as(x,B(C[6],ak[1]));break;case
 1:var
-aX=at(w,b0(C,ak[1],ak[2]));break;default:break a}if(typeof
+aX=as(x,b9(C,ak[1],ak[2]));break;default:break a}if(typeof
 aX!=="number"&&14===aX[0]){var
-gs=aX[2],ci=s(g),cl=s(g),gt=i(cl,Sj),gu=aq(ci,ak,w),gv=l(aX),gw=E(c,z),gx=l(ak),gy=[0,[0,aw(j(Sk),gx,ci,gw,gv,cl,gu),gt],0],gz=i(cl,Sl);return ad(Sm,[0,G(ak,ci)],c,gz,gy,gs)(Q)}throw o([0,y,Si],1)}throw o([0,y,Sh],1)}var
-cQ=f(z);if(typeof
-cQ!=="number"&&11===cQ[0]){var
-aQ=cQ[1],cR=l(aQ),eN=df(aQ),cS=eN[2],cV=eN[1],N=s(g),ag=s(g);a:{if(Q&&!Q[2]){var
-eU=Q[1],ip=E(c,eU[3]),iq=l(f(eU[3])),eO=v(j(Uw),iq,ag,ip);break a}var
-eO=Ue}var
-ih=E(c,z),ii=v(j(Uf),N,ih,eO),bz=v(j(Ug),cR,cV,cS);a:{if(k(w,i3)){if(!k(w,e_)){var
-a4=I(j(Uu),gX,N,ag,bz);break a}if(k(w,ja)){if(!k(w,bJ)){var
-a4=m(j(Us),gX,N);break a}if(!k(w,bx)){var
-a4=m(j(Ur),gX,N);break a}if(k(w,bU)){if(!k(w,dm)){d([8,aQ]);var
-il=i(N,Un),im=bF(aQ,i(N,Uo),il),io=l([8,aQ]),a4=I(j(Up),gX,io,N,im);break a}if(k(w,af)){if(k(w,e8))throw o([0,y,Uh],1);var
-a3=aC(j(Ui),N,ag,cR,cV,cS)}else
+gE=aX[2],co=s(g),cp=s(g),gF=i(cp,U3),gG=aq(co,ak,x),gH=l(aX),gI=D(c,z),gJ=l(ak),gK=[0,[0,ax(j(U4),gJ,co,gI,gH,cp,gG),gF],0],gL=i(cp,U5);return ad(U6,[0,G(ak,co)],c,gL,gK,gE)(S)}throw n([0,y,U2],1)}throw n([0,y,U1],1)}var
+cX=f(z);if(typeof
+cX!=="number"&&11===cX[0]){var
+aP=cX[1],cY=l(aP),eU=du(aP),cZ=eU[2],c0=eU[1],R=s(g),ah=s(g);a:{if(S&&!S[2]){var
+eY=S[1],iz=D(c,eY[3]),iA=l(f(eY[3])),eV=u(j(Xe),iA,ah,iz);break a}var
+eV=WY}var
+ir=D(c,z),it=u(j(WZ),R,ir,eV),bz=u(j(W0),cY,c0,cZ);a:{if(k(x,jN)){if(!k(x,fG)){var
+a3=J(j(Xc),hs,R,ah,bz);break a}if(k(x,jW)){if(!k(x,bO)){var
+a3=m(j(Xa),hs,R);break a}if(!k(x,bB)){var
+a3=m(j(W$),hs,R);break a}if(k(x,b3)){if(!k(x,dD)){d([8,aP]);var
+iw=i(R,W7),ix=bG(aP,i(R,W8),iw),iy=l([8,aP]),a3=J(j(W9),hs,iy,R,ix);break a}if(k(x,af)){if(k(x,fD))throw n([0,y,W1],1);var
+a2=aD(j(W2),R,ah,cY,c0,cZ)}else
 var
-a3=aw(j(Um),N,ag,ag,cR,cV,cS)}else
+a2=ax(j(W6),R,ah,ah,cY,c0,cZ)}else
 var
-a3=v(j(Uq),N,ag,bz)}else
+a2=u(j(W_),R,ah,bz)}else
 var
-a3=v(j(Ut),N,ag,bz)}else
+a2=u(j(Xb),R,ah,bz)}else
 var
-a3=v(j(Uv),N,ag,bz);var
-cW=s(g),ij=ay(cW,aQ,0),a4=I(j(Uj),cW,a3,ij,cW)}var
-eR=s(g);a:{if(Q&&!Q[2]){var
-eT=G(f(Q[1][3]),ag);break a}var
-eT=Uk}var
-ik=G(f(z),N);return aw(j(Ul),ii,eR,a4,ik,eT,eR)}throw o([0,y,Ud],1)}var
-bA=f(z);if(typeof
-bA!=="number"&&9===bA[0]){var
-ah=bA[2],av=bA[1],a6=l(av),a8=l(ah),eV=df(av),cX=eV[2],cY=eV[1],J=s(g),cZ=p(function(a){var
-b=a[3],c=s(g);return[0,a[1],c,b]},Q),ir=r(Uz,p(function(a){var
-b=E(c,a[3]),d=a[2],e=q(a[1],W)?a6:a8;return v(j(Uy),e,d,b)},cZ)),bB=function(b){return a5(function(a){return q(a[1],b)},cZ)[2]},is=E(c,z),it=v(j(UA),J,is,ir),eW=function(a){var
-b=bB(UB);return aC(j(UC),J,b,a6,cY,cX)},eX=function(a,b){d([8,a]);var
-c=bF(a,i(J,UD),b),e=l([8,a]);return v(j(UE),e,J,c)};if(k(w,cU))if(k(w,c2))if(k(w,e_))if(k(w,bJ))if(k(w,fO))if(k(w,bx))if(k(w,dm)){if(k(w,af)){if(k(w,e8))throw o([0,y,UF],1);var
-iu=bB(UG),eY=aw(j(UH),J,iu,a6,a8,cY,cX)}else
+a2=u(j(Xd),R,ah,bz);var
+c1=s(g),iu=az(c1,aP,0),a3=J(j(W3),c1,a2,iu,c1)}var
+eW=s(g);a:{if(S&&!S[2]){var
+eX=G(f(S[1][3]),ah);break a}var
+eX=W4}var
+iv=G(f(z),R);return ax(j(W5),it,eW,a3,iv,eX,eW)}throw n([0,y,WX],1)}var
+bC=f(z);if(typeof
+bC!=="number"&&9===bC[0]){var
+ai=bC[2],av=bC[1],a4=l(av),a5=l(ai),eZ=du(av),c2=eZ[2],c3=eZ[1],H=s(g),c4=p(function(a){var
+b=a[3],c=s(g);return[0,a[1],c,b]},S),iB=r(Xh,p(function(a){var
+b=D(c,a[3]),d=a[2],e=q(a[1],X)?a4:a5;return u(j(Xg),e,d,b)},c4)),bD=function(b){return a9(function(a){return q(a[1],b)},c4)[2]},iC=D(c,z),iD=u(j(Xi),H,iC,iB),e0=function(a){var
+b=bD(Xj);return aD(j(Xk),H,b,a4,c3,c2)},e1=function(a,b){d([8,a]);var
+c=bG(a,i(H,Xl),b),e=l([8,a]);return u(j(Xm),e,H,c)};if(k(x,c_))if(k(x,dg))if(k(x,fG))if(k(x,bO))if(k(x,gg))if(k(x,bB))if(k(x,dD)){if(k(x,af)){if(k(x,fD))throw n([0,y,Xn],1);var
+iE=bD(Xo),e2=ax(j(Xp),H,iE,a4,a5,c3,c2)}else
 var
-iy=bB(UL),iz=bB(UM),eY=bu(j(UN),J,iz,iy,a6,a8,cY,cX);var
-c0=s(g),iv=ay(c0,av,[0,ah]),ao=I(j(UI),c0,eY,iv,c0)}else
+iI=bD(Xt),iJ=bD(Xu),e2=bp(j(Xv),H,iJ,iI,a4,a5,c3,c2);var
+c5=s(g),iF=az(c5,av,[0,ai]),an=J(j(Xq),c5,e2,iF,c5)}else
 var
-iA=eX(ah,i(J,UO)),ao=m(j(UP),dP,iA);else
+iK=e1(ai,i(H,Xw)),an=m(j(Xx),ec,iK);else
 var
-ao=m(j(UQ),dP,J);else
+an=m(j(Xy),ec,H);else
 var
-iB=eX(av,i(J,UR)),ao=m(j(US),dP,iB);else
+iL=e1(av,i(H,Xz)),an=m(j(XA),ec,iL);else
 var
-ao=m(j(UT),dP,J);else
+an=m(j(XB),ec,H);else
 var
-iC=eW(g),ao=m(j(UU),dP,iC);else{var
-c1=s(g),c3=s(g);d([12,ah]);var
-iD=ax(ah,v(j(UV),a8,J,c3)),iE=eW(g),iF=l([12,ah]),ao=eM(j(UW),dP,iF,c1,c3,iE,c3,c1,iD,c1)}else{var
-aR=[10,av,ah];d(aR);var
-c4=s(g),aS=s(g),iG=l([8,aR]),iI=v(j(UX),iG,J,c4),iK=L(ah,v(j(UY),a8,J,aS)),iL=L(av,v(j(UZ),a6,J,aS)),iM=l(aR),iN=l(aR),iO=l(aR),iP=mc(j(U0),dP,iO,c4,J,iN,aS,aS,J,aS,c4,aS,iM,iL,iK,iI);d([8,aR]);var
-ao=iP}var
-eZ=s(g),iw=r(UJ,p(function(a){var
-b=a[2],c=q(a[1],W)?av:ah;return G(c,b)},cZ)),ix=G(f(z),J);return aw(j(UK),it,eZ,ao,ix,iw,eZ)}throw o([0,y,Ux],1);case
+iM=e0(g),an=m(j(XC),ec,iM);else{var
+c6=s(g),c7=s(g);d([12,ai]);var
+iN=ay(ai,u(j(XD),a5,H,c7)),iO=e0(g),iP=l([12,ai]),an=fj(j(XE),ec,iP,c6,c7,iO,c7,c6,iN,c6)}else{var
+aQ=[10,av,ai];d(aQ);var
+c8=s(g),aR=s(g),iQ=l([8,aQ]),iR=u(j(XF),iQ,H,c8),iS=N(ai,u(j(XG),a5,H,aR)),iT=N(av,u(j(XH),a4,H,aR)),iU=l(aQ),iV=l(aQ),iY=l(aQ),iZ=nd(j(XI),ec,iY,c8,H,iV,aR,aR,H,aR,c8,aR,iU,iT,iS,iR);d([8,aQ]);var
+an=iZ}var
+e3=s(g),iG=r(Xr,p(function(a){var
+b=a[2],c=q(a[1],X)?av:ai;return G(c,b)},c4)),iH=G(f(z),H);return ax(j(Xs),iD,e3,an,iH,iG,e3)}throw n([0,y,Xf],1);case
 12:var
-aZ=a[1];if(!k(aZ,a7))return q(a[2],cy)?SN:SO;if(!k(aZ,a1)&&!k(a[2],b3)){var
-el=a[3];if(el){var
-cC=f(u);if(typeof
-cC!=="number"&&12===cC[0]){var
-em=cC[1],cD=s(g),hd=l(f(u)),he=E(c,el[1]),hg=l(em),hh=l(em);return bu(j(SM),hh,cD,hg,cD,he,hd,cD)}throw o([0,y,SL],1)}}if(!a[3]&&A(C[4],aZ)){var
-hb=iJ(C,aZ,a[2]),hc=l(f(u));return m(j(SK),hc,hb)}if(!k(aZ,a1)){var
-ha=l(f(u));return h(j(SJ),ha)}if(!k(a[2],b9)){var
-ek=a[3],g_=ek?E(c,ek[1]):SI,g$=l(f(u));return m(j(SH),g$,g_)}var
-ej=a[3];if(!ej)throw o([0,y,SG],1);var
-g8=E(c,ej[1]),g9=l(f(u));return m(j(SF),g9,g8);case
+aZ=a[1];if(!k(aZ,a$))return q(a[2],cN)?Vv:Vw;if(!k(aZ,a6)&&!k(a[2],cb)){var
+et=a[3];if(et){var
+cG=f(v);if(typeof
+cG!=="number"&&12===cG[0]){var
+eu=cG[1],cH=s(g),hn=l(f(v)),ho=D(c,et[1]),hp=l(eu),hq=l(eu);return bp(j(Vu),hq,cH,hp,cH,ho,hn,cH)}throw n([0,y,Vt],1)}}if(!a[3]&&A(C[4],aZ)){var
+hl=jq(C,aZ,a[2]),hm=l(f(v));return m(j(Vs),hm,hl)}if(!k(aZ,a6)){var
+hk=l(f(v));return h(j(Vr),hk)}if(!k(a[2],ci)){var
+es=a[3],hi=es?D(c,es[1]):Vq,hj=l(f(v));return m(j(Vp),hj,hi)}var
+er=a[3];if(!er)throw n([0,y,Vo],1);var
+hg=D(c,er[1]),hh=l(f(v));return m(j(Vn),hh,hg);case
 13:var
-u=a[1];break;case
-14:throw o([0,y,SP],1);case
+v=a[1];break;case
+14:throw n([0,y,Vx],1);case
 15:var
-en=a[1],hi=f(en);d(c);var
-bq=s(g),hj=i(bq,SQ),hk=l(c),hl=bG(g),hm=E(c,en),hn=l(hi);return cT(j(SR),hn,bq,hm,bq,hl,hk,bq,hj);case
+ev=a[1],hr=f(ev);d(c);var
+bt=s(g),ht=i(bt,Vy),hv=l(c),hw=bI(g),hx=D(c,ev),hy=l(hr);return c9(j(Vz),hy,bt,hx,bt,hw,hv,bt,ht);case
 16:var
-ab=a[2],an=a[1],F=f(an),aN=f(u);if(ck(F)){var
-bD=s(g),c5=s(g),e0=bc(c,an),iQ=e0[2],e1=D(ab),iR=r(Wg,bX(function(a,b){var
-g=b[1];if(0===g[0])throw o([0,y,V9],1);var
-e=R(C,[0,g[1],0,b[3],0]),q=bs(C,e),i=r(V$,p(function(a){return m(j(V_),bD,a)},q)),k=b[2];if(k)var
-f=k[1][1],s=L(e,bD),n=[0,[0,f,e],0],l=v(j(Wa),f,s,f);else
+ab=a[2],am=a[1],E=f(am),aN=f(v);if(ct(E)){var
+bE=s(g),c$=s(g),e4=bc(c,am),i0=e4[2],e5=F(ab),i1=r(Y1,b6(function(a,b){var
+g=b[1];if(0===g[0])throw n([0,y,YS],1);var
+e=Q(C,[0,g[1],0,b[3],0]),q=bx(C,e),i=r(YU,p(function(a){return m(j(YT),bE,a)},q)),k=b[2];if(k)var
+f=k[1][1],s=N(e,bE),o=[0,[0,f,e],0],l=u(j(YV),f,s,f);else
 var
-n=0,l=Wf;var
-t=aA([0,n],c,c5,b[4]),u=iQ(bD),d=v(j(Wb),l,u,t);if(0===a&&1===e1)return d;return 0===a?m(j(Wc),i,d):a===(e1-1|0)?h(j(Wd),d):m(j(We),i,d)},ab)),iS=l(aN),iU=e0[1];return aw(j(Wh),bD,iU,iS,c5,iR,c5)}a:{if(typeof
-F!=="number"&&3===F[0]){var
-eo=1;break a}var
-eo=0}if(eo){var
-aT=s(g),c6=s(g),e2=bc(c,an),iV=e2[2],e3=D(ab),c7=function(a){if(typeof
+o=0,l=Y0;var
+t=aB([0,o],c,c$,b[4]),v=i0(bE),d=u(j(YW),l,v,t);if(0===a&&1===e5)return d;return 0===a?m(j(YX),i,d):a===(e5-1|0)?h(j(YY),d):m(j(YZ),i,d)},ab)),i2=l(aN),i3=e4[1];return ax(j(Y2),bE,i3,i2,c$,i1,c$)}a:{if(typeof
+E!=="number"&&3===E[0]){var
+ew=1;break a}var
+ew=0}if(ew){var
+aS=s(g),da=s(g),e6=bc(c,am),i4=e6[2],e7=F(ab),db=function(a){if(typeof
 a!=="number"&&3===a[0]){var
-c=a[1];return v(j(Wj),c,aT,aT)}var
-b=l(a);return m(j(Wi),b,aT)},iW=r(Ww,bX(function(a,b){var
-u=b[1];if(0===u[0])throw o([0,y,Wk],1);var
-e=R(C,[0,u[1],0,b[3],0]);d(e);var
-D=b1(C,e),v=r(Wm,p(function(a){var
-b=ap(a);return m(j(Wl),aT,b)},D)),w=an[1];a:{if(6===w[0]&&M(e,F)){var
-k=w[1],t=s(g),Q=c7(e),S=l(e),T=l(F),z=[0,[0,k,t],0],x=cT(j(Wv),T,t,k,t,S,k,Q,k);break a}var
-z=0,x=Wn}var
+c=a[1];return u(j(Y4),c,aS,aS)}var
+b=l(a);return m(j(Y3),b,aS)},i5=r(Zf,b6(function(a,b){var
+u=b[1];if(0===u[0])throw n([0,y,Y5],1);var
+e=Q(C,[0,u[1],0,b[3],0]);d(e);var
+D=b_(C,e),v=r(Y7,p(function(a){var
+b=ao(a);return m(j(Y6),aS,b)},D)),w=am[1];a:{if(6===w[0]&&M(e,E)){var
+k=w[1],t=s(g),R=db(e),S=l(e),T=l(E),z=[0,[0,k,t],0],x=c9(j(Ze),T,t,k,t,S,k,R,k);break a}var
+z=0,x=Y8}var
 A=b[2];if(A){var
 f=A[1][1];if(O(e))var
-E=L(e,c7(e)),G=l(e),q=[0,[0,f,e],0],n=I(j(Wo),G,f,E,f);else
+F=N(e,db(e)),G=l(e),q=[0,[0,f,e],0],o=J(j(Y9),G,f,F,f);else
 var
-N=c7(e),P=l(e),q=0,n=I(j(Wt),P,f,N,f)}else
+L=db(e),P=l(e),q=0,o=J(j(Zc),P,f,L,f)}else
 var
-q=0,n=Wu;var
-B=bb[1];bb[1]=H(z,B);var
-J=aA([0,q],c,c6,b[4]);bb[1]=B;var
-K=iV(aT),i=I(j(Wp),x,n,K,J);if(0===a&&1===e3)return i;return 0===a?m(j(Wq),v,i):a===(e3-1|0)?h(j(Wr),i):m(j(Ws),v,i)},ab)),iX=l(aN),iY=e2[1],iZ=l(F);return bu(j(Wx),iZ,aT,iY,iX,c6,iW,c6)}if(6===F){var
-ep=s(g),cE=s(g),eq=function(b){return aA(0,c,cE,a5(function(a){return t(a[1],[0,SS,b])},ab)[4])},ho=eq(ST),hp=eq(SU),hq=l(aN),hr=E(c,an);return cT(j(SV),ep,hr,hq,cE,ep,hp,ho,cE)}a:{if(typeof
-F!=="number"&&4===F[0]){var
-er=1;break a}var
-er=0}if(er){if(typeof
-F!=="number"&&4===F[0]){var
-hs=F[1],es=s(g),cF=s(g),ht=D(ab),hu=r(S3,bX(function(a,b){var
-e=b[1];if(0!==e[0])throw o([0,y,S2],1);var
-f=e[2],g=aA(0,c,cF,b[4]),d=h(j(SX),g);if(a===(ht-1|0))return 0===a?d:i(SY,d);var
-k=iJ(C,hs,f),l=0===a?SZ:S1;return I(j(S0),l,es,k,d)},ab)),hv=l(aN),hx=E(c,an),hy=l(F);return bu(j(S4),hy,es,hx,hv,cF,hu,cF)}throw o([0,y,SW],1)}a:{if(typeof
-F!=="number"&&12===F[0]){var
-et=1;break a}var
-et=0}if(et){if(typeof
-F!=="number"&&12===F[0]){var
-au=F[1],a0=s(g),cG=s(g),eu=bc(c,an),hz=eu[2],ev=function(g){var
-e=a5(function(a){return t(a[1],[0,S6,g])},ab),f=e[2];if(f){var
+q=0,o=Zd;var
+B=ba[1];ba[1]=I(z,B);var
+H=aB([0,q],c,da,b[4]);ba[1]=B;var
+K=i4(aS),i=J(j(Y_),x,o,K,H);if(0===a&&1===e7)return i;return 0===a?m(j(Y$),v,i):a===(e7-1|0)?h(j(Za),i):m(j(Zb),v,i)},ab)),i6=l(aN),i7=e6[1],i8=l(E);return bp(j(Zg),i8,aS,i7,i6,da,i5,da)}if(10===E){var
+ex=s(g),cJ=s(g),ey=function(b){return aB(0,c,cJ,a9(function(a){return t(a[1],[0,VA,b])},ab)[4])},hz=ey(VB),hA=ey(VC),hB=l(aN),hC=D(c,am);return c9(j(VD),ex,hC,hB,cJ,ex,hA,hz,cJ)}a:{if(typeof
+E!=="number"&&4===E[0]){var
+ez=1;break a}var
+ez=0}if(ez){if(typeof
+E!=="number"&&4===E[0]){var
+hD=E[1],eA=s(g),cK=s(g),hE=F(ab),hF=r(VL,b6(function(a,b){var
+e=b[1];if(0!==e[0])throw n([0,y,VK],1);var
+f=e[2],g=aB(0,c,cK,b[4]),d=h(j(VF),g);if(a===(hE-1|0))return 0===a?d:i(VG,d);var
+k=jq(C,hD,f),l=0===a?VH:VJ;return J(j(VI),l,eA,k,d)},ab)),hG=l(aN),hH=D(c,am),hI=l(E);return bp(j(VM),hI,eA,hH,hG,cK,hF,cK)}throw n([0,y,VE],1)}a:{if(typeof
+E!=="number"&&12===E[0]){var
+eB=1;break a}var
+eB=0}if(eB){if(typeof
+E!=="number"&&12===E[0]){var
+au=E[1],a0=s(g),cL=s(g),eC=bc(c,am),hJ=eC[2],eD=function(g){var
+e=a9(function(a){return t(a[1],[0,VO,g])},ab),f=e[2];if(f){var
 a=f[1][1];if(O(au))var
-h=l(au),k=L(au,m(j(S7),h,a0)),n=l(au),d=[0,[0,a,au],0],b=I(j(S8),n,a,k,a);else
+h=l(au),k=N(au,m(j(VP),h,a0)),n=l(au),d=[0,[0,a,au],0],b=J(j(VQ),n,a,k,a);else
 var
-p=l(au),q=l(au),d=0,b=aC(j(S9),q,a,p,a0,a)}else
+p=l(au),q=l(au),d=0,b=aD(j(VR),q,a,p,a0,a)}else
 var
-d=0,b=S_;var
-o=aA([0,d],c,cG,e[4]);return i(b,i(hz(a0),o))},hA=ev(S$),hB=ev(Ta),hC=l(aN),hD=eu[1],hF=l(F);return eM(j(Tb),hF,a0,hD,hC,cG,a0,hB,hA,cG)}throw o([0,y,S5],1)}if(typeof
-F!=="number"&&6===F[0]){var
-hG=F[2],hH=F[1],br=s(g),cH=s(g),ew=bc(c,an),hI=ew[2],ex=function(f){var
-g=a5(function(a){return t(a[1],[0,Td,f])},ab),h=g[2];if(h){var
-b=h[1][1];if(q(f,b9))var
-a=hH,k=Te;else
+d=0,b=VS;var
+o=aB([0,d],c,cL,e[4]);return i(b,i(hJ(a0),o))},hK=eD(VT),hL=eD(VU),hM=l(aN),hO=eC[1],hP=l(E);return fj(j(VV),hP,a0,hO,hM,cL,a0,hL,hK,cL)}throw n([0,y,VN],1)}if(typeof
+E!=="number"&&6===E[0]){var
+hQ=E[2],hR=E[1],bu=s(g),cO=s(g),eE=bc(c,am),hS=eE[2],eF=function(f){var
+g=a9(function(a){return t(a[1],[0,VX,f])},ab),h=g[2];if(h){var
+b=h[1][1];if(q(f,ci))var
+a=hR,k=VY;else
 var
-a=hG,k=Ti;var
-n=m(j(Tf),br,k);if(O(a))var
-o=L(a,n),p=l(a),e=[0,[0,b,a],0],d=I(j(Tg),p,b,o,b);else
+a=hQ,k=V2;var
+n=m(j(VZ),bu,k);if(O(a))var
+o=N(a,n),p=l(a),e=[0,[0,b,a],0],d=J(j(V0),p,b,o,b);else
 var
-s=l(a),e=0,d=I(j(Th),s,b,n,b)}else
+s=l(a),e=0,d=J(j(V1),s,b,n,b)}else
 var
-e=0,d=Tj;var
-r=aA([0,e],c,cH,g[4]);return i(d,i(hI(br),r))},hJ=ex(Tk),hL=ex(Tl),hM=l(aN),hN=ew[1],hP=l(F);return eM(j(Tm),hP,br,hN,hM,cH,br,hL,hJ,cH)}throw o([0,y,Tc],1);case
+e=0,d=V3;var
+r=aB([0,e],c,cO,g[4]);return i(d,i(hS(bu),r))},hT=eF(V4),hU=eF(V5),hV=l(aN),hW=eE[1],hX=l(E);return fj(j(V6),hX,bu,hW,hV,cO,bu,hU,hT,cO)}throw n([0,y,VW],1);case
 17:var
-cI=a[1],cJ=f(u);if(typeof
-cJ!=="number"&&8===cJ[0]){var
-ey=l(cJ[1]),cK=s(g),hQ=D(cI),hR=l(f(u)),hS=r(Tp,bX(function(a,b){var
-d=E(c,b);return v(j(To),cK,a,d)},cI)),hT=D(cI);return cT(j(Tq),ey,cK,hT,ey,hS,hR,hQ,cK)}throw o([0,y,Tn],1);case
+cP=a[1],cQ=f(v);if(typeof
+cQ!=="number"&&8===cQ[0]){var
+eG=l(cQ[1]),cR=s(g),hY=F(cP),hZ=l(f(v)),h0=r(V9,b6(function(a,b){var
+d=D(c,b);return u(j(V8),cR,a,d)},cP)),h1=F(cP);return c9(j(V_),eG,cR,h1,eG,h0,hZ,hY,cR)}throw n([0,y,V7],1);case
 18:var
-ez=u[3];a:{if(ez){var
-eA=ez[1];if(typeof
-eA!=="number"&&14===eA[0]){var
-eB=1;break a}}var
-eB=0}if(!eB)throw o([0,y,Tt],1);var
-hU=f(u),eC=az(Tr,u),hV=eC[2].call(null,0),hW=l(hU),hX=eC[1];return v(j(Ts),hX,hW,hV);case
+eH=v[3];a:{if(eH){var
+eI=eH[1];if(typeof
+eI!=="number"&&14===eI[0]){var
+eK=1;break a}}var
+eK=0}if(!eK)throw n([0,y,Wb],1);var
+h2=f(v),eL=aA(V$,v),h3=eL[2].call(null,0),h4=l(h2),h5=eL[1];return u(j(Wa),h5,h4,h3);case
 19:var
-a2=a[1],eD=f(a2);a:{if(typeof
-eD!=="number"&&3===eD[0]){var
-eF=1;break a}var
-eF=0}if(!eF){var
-bt=f(a2);if(typeof
-bt!=="number")switch(bt[0]){case
+a1=a[1],eM=f(a1);a:{if(typeof
+eM!=="number"&&3===eM[0]){var
+eN=1;break a}var
+eN=0}if(!eN){var
+bv=f(a1);if(typeof
+bv!=="number")switch(bv[0]){case
 0:case
 1:case
 4:var
-h1=bt[1],bv=s(g),h2=ap(h1),h3=a[2],h4=E(c,a2),h5=l(bt);return cT(j(Tx),h5,bv,bv,bv,h4,h3,h2,bv)}throw o([0,y,Tw],1)}var
-cL=f(a2);if(typeof
-cL!=="number"&&3===cL[0]){var
-hY=cL[1],cM=s(g),hZ=a[2],h0=E(c,a2);return aw(j(Tv),hY,cM,h0,hZ,cM,cM)}throw o([0,y,Tu],1);case
+h_=bv[1],bw=s(g),h$=ao(h_),ia=a[2],ib=D(c,a1),ic=l(bv);return c9(j(Wf),ic,bw,bw,bw,ib,ia,h$,bw)}throw n([0,y,We],1)}var
+cS=f(a1);if(typeof
+cS!=="number"&&3===cS[0]){var
+h7=cS[1],cT=s(g),h8=a[2],h9=D(c,a1);return ax(j(Wd),h7,cT,h9,h8,cT,cT)}throw n([0,y,Wc],1);case
 20:var
-eG=a[2],cN=a[1],aO=f(cN);if(typeof
+eO=a[2],cU=a[1],aO=f(cU);if(typeof
 aO!=="number"&&3===aO[0]){var
-cO=s(g),h9=E(c,cN),h_=aO[1];return aw(j(Tz),h_,cO,h9,eG,cO,cO)}d(aO);var
-by=s(g),h6=ap(am(b1(C,aO))),h7=E(c,cN),h8=l(aO);return cT(j(Ty),h8,by,by,by,h7,eG,h6,by);case
+cV=s(g),ii=D(c,cU),ij=aO[1];return ax(j(Wh),ij,cV,ii,eO,cV,cV)}d(aO);var
+by=s(g),ie=ao(ap(b_(C,aO))),ig=D(c,cU),ih=l(aO);return c9(j(Wg),ih,by,by,by,ig,eO,ie,by);case
 21:var
-cP=f(u);if(typeof
-cP!=="number"&&11===cP[0]){var
-eH=cP[1],eI=df(eH),h$=eI[2],ia=eI[1],id=l(eH);return v(j(TB),id,ia,h$)}throw o([0,y,TA],1);default:var
-eJ=u[1];if(22!==eJ[0])throw o([0,y,TC],1);var
-eK=B(T[4],[0,eJ[1][1],a[2]]),eL=eK[1],ie=c_(a[3]),ig=ba(eL,eK[2],u);return ad(0,0,c,a$(eL,TD,u),0,ig)(ie)}}}function
+cW=f(v);if(typeof
+cW!=="number"&&11===cW[0]){var
+eP=cW[1],eQ=du(eP),ik=eQ[2],il=eQ[1],im=l(eP);return u(j(Wj),im,il,ik)}throw n([0,y,Wi],1);default:var
+eR=v[1];if(22!==eR[0])throw n([0,y,Wk],1);var
+eS=B(T[4],[0,eR[1][1],a[2]]),eT=eS[1],ip=dm(a[3]),iq=a_(eT,eS[2],v);return ad(0,0,c,a8(eT,Wl,v),0,iq)(ip)}}}function
 bc(a,b){function
 c(a){var
 b=a[1];switch(b[0]){case
-6:return[0,i(TE,b[1])];case
+6:return[0,i(Wm,b[1])];case
 9:var
-d=b[1],e=b[2],g=c(d);return fs(function(a){return aq(a,f(d),e)},g);default:return 0}}var
+d=b[1],e=b[2],g=c(d);return fW(function(a){return aq(a,f(d),e)},g);default:return 0}}var
 d=c(b);if(d){var
-e=function(a){return TF};return[0,d[1],e]}function
-g(a){return G(f(b),a)}return[0,E(a,b),g]}function
-az(a,b){var
-q=a?a[1]:a,w=b[1];if(18!==w[0])throw o([0,y,TG],1);var
-c=w[1],e=s(g),t=R(C,c[3]);d(t);var
-A=c[6];u(function(a){return d(a[2])},A);var
-B=c[2],x=p(function(a){return R(C,a[3])},B);u(d,x);var
-f=i(e,TH),D=c[6],E=r(TJ,p(function(a){var
-b=a[1],c=l(a[2]);return m(j(TI),c,b)},D));m($(U,TK),E,f);var
-F=c[2],H=r(TM,aP(function(a,b){var
-c=a[1],d=l(b);return m(j(TL),d,c)},F,x)),J=l(t),z=v(j(TN),J,e,H);h($(ag,TO),z);var
-K=c[6],M=r(TQ,p(function(a){var
-b=a[1],c=l(a[2]);return I(j(TP),c,b,b,b)},K)),N=aa[1];aa[1]=0;var
-O=aE(0,t,c[4]);aa[1]=N;I($(S,TR),z,f,M,O);var
+e=function(a){return Wn};return[0,d[1],e]}function
+g(a){return G(f(b),a)}return[0,D(a,b),g]}function
+aA(a,b){var
+q=a?a[1]:a,w=b[1];if(18!==w[0])throw n([0,y,Wo],1);var
+c=w[1],e=s(g),t=Q(C,c[3]);d(t);var
+A=c[6];v(function(a){return d(a[2])},A);var
+B=c[2],x=p(function(a){return Q(C,a[3])},B);v(d,x);var
+f=i(e,Wp),D=c[6],E=r(Wr,p(function(a){var
+b=a[1],c=l(a[2]);return m(j(Wq),c,b)},D));m(aa(V,Ws),E,f);var
+F=c[2],H=r(Wu,aU(function(a,b){var
+c=a[1],d=l(b);return m(j(Wt),d,c)},F,x)),I=l(t),z=u(j(Wv),I,e,H);h(aa(ah,Ww),z);var
+K=c[6],L=r(Wy,p(function(a){var
+b=a[1],c=l(a[2]);return J(j(Wx),c,b,b,b)},K)),M=Z[1];Z[1]=0;var
+O=aE(0,t,c[4]);Z[1]=M;J(aa(S,Wz),z,f,L,O);var
 k=s(g);if(0===c[6])var
-n=TS;else if(q)var
-X=c[6],Y=r(T8,p(function(a){var
-b=a[1],c=i(T6,b),d=L(a[2],c);return m(j(T7),b,d)},X)),n=m(j(T9),e,Y);else
+o=WA;else if(q)var
+X=c[6],Y=r(WQ,p(function(a){var
+b=a[1],c=i(WO,b),d=N(a[2],c);return m(j(WP),b,d)},X)),o=m(j(WR),e,Y);else
 var
-Z=c[6],n=r(Ub,p(function(a){var
-b=a[1];if(!q)return m(j(Ua),b,b);var
-c=i(T_,b),d=L(a[2],c);return m(j(T$),b,d)},Z));if(q){h($(ag,TT),e);var
-P=c[6],Q=r(TX,p(function(a){var
-b=i(TV,a[1]);return i(TW,i(G(a[2],b),TU))},P));v($(S,TY),e,f,Q);var
-T=0===c[6]?h(j(TZ),e):n,V=function(a){return m(j(T0),e,k)};return[0,aw(j(T1),f,k,k,k,f,T),V]}function
+_=c[6],o=r(WV,p(function(a){var
+b=a[1];if(!q)return m(j(WU),b,b);var
+c=i(WS,b),d=N(a[2],c);return m(j(WT),b,d)},_));if(q){h(aa(ah,WB),e);var
+P=c[6],R=r(WF,p(function(a){var
+b=i(WD,a[1]);return i(WE,i(G(a[2],b),WC))},P));u(aa(S,WG),e,f,R);var
+T=0===c[6]?h(j(WH),e):o,U=function(a){return m(j(WI),e,k)};return[0,ax(j(WJ),f,k,k,k,f,T),U]}function
 W(a){var
-b=r(T3,p(function(a){return i(T2,a)},a));return v(j(T4),e,k,b)}return[0,v(j(T5),f,k,n),W]}function
-c9(a,b,c){var
+b=r(WL,p(function(a){return i(WK,a)},a));return u(j(WM),e,k,b)}return[0,u(j(WN),f,k,o),W]}function
+dd(a,b,c){var
 i=[10,b,c];d(i);var
-f=s(g),h=s(g),e=s(g),k=s(g),m=df(b),n=m[2],o=m[1],p=l(c),q=l(b),r=l(i),t=l(i),u=l(c),v=l(c),w=l(b),x=l(b);return abL(j(Uc),x,f,a,w,v,h,a,u,e,e,a,e,f,e,t,a,e,h,e,r,a,e,k,a,f,h,q,p,o,n,f,h,k)}function
-e4(Z,b,c,d,e){var
+f=s(g),h=s(g),e=s(g),k=s(g),m=du(b),n=m[2],o=m[1],p=l(c),q=l(b),r=l(i),t=l(i),u=l(c),v=l(c),w=l(b),x=l(b);return afz(j(WW),x,f,a,w,v,h,a,u,e,e,a,e,f,e,t,a,e,h,e,r,a,e,k,a,f,h,q,p,o,n,f,h,k)}function
+e8(Z,b,c,d,e){var
 z=f(c);if(typeof
 z!=="number"&&8===z[0]){var
-n=z[1],A=l(n),h=s(g),u=function(a){return v(j(U2),A,h,a)},M=f(b);a:{if(typeof
-M!=="number"&&7===M[0]){var
-a=M[1];break a}var
-a=M}var
-N=function(b){return a5(function(a){return q(a[1],b)},e)[3]},_=bY(function(a){if(18===a[3][1][0])return 0;var
-b=s(g),c=E(Z,a[3]),d=l(f(a[3])),e=v(j(U3),d,b,c);return[0,[0,a[1],b,e]]})(e),B=function(b){return a5(function(a){return q(a[1],b)},_)[2]},at=r(U4,p(function(a){return a[3]},_)),au=E(Z,c),av=l(z),aA=I(j(U5),av,h,au,at),w=s(g),C=function(a){return aC(j(U6),w,w,h,w,a)},$=bo(d,e1);a:{b:{c:if(0<=$)if(0<$)if(k(d,hr))if(k(d,bx)){if(!k(d,g4)){var
-ai=az(0,N(Vh));if(typeof
+o=z[1],A=l(o),h=s(g),v=function(a){return u(j(XK),A,h,a)},K=f(b);a:{if(typeof
+K!=="number"&&7===K[0]){var
+a=K[1];break a}var
+a=K}var
+M=function(b){return a9(function(a){return q(a[1],b)},e)[3]},_=b7(function(a){if(18===a[3][1][0])return 0;var
+b=s(g),c=D(Z,a[3]),d=l(f(a[3])),e=u(j(XL),d,b,c);return[0,[0,a[1],b,e]]})(e),B=function(b){return a9(function(a){return q(a[1],b)},_)[2]},at=r(XM,p(function(a){return a[3]},_)),au=D(Z,c),av=l(z),aw=J(j(XN),av,h,au,at),w=s(g),C=function(a){return aD(j(XO),w,w,h,w,a)},$=aT(d,h1);a:{b:{c:if(0<=$)if(0<$)if(k(d,bB)){if(!k(d,hz)){var
+ai=aA(0,M(X2));if(typeof
 a!=="number"&&8===a[0]){var
-aj=l(a[1]),R=s(g),aW=l(a),aX=[0,u(w),0],aY=ai[2].call(null,aX),aZ=C(v(j(Vj),R,w,aY)),a0=ai[1],t=iT(j(Vk),bt,a0,aj,R,h,aj,aZ,aW,h,R);break c}throw o([0,y,Vi],1)}if(k(d,fY)){if(k(d,jK)&&k(d,gf)){if(k(d,jr))break a;var
-aa=df(n),D=s(g),aB=l(z),aD=ay(D,n,0),aE=aa[2],aF=aa[1],t=mc(j(U8),bt,D,h,h,h,A,aF,aE,aD,D,D,aB,D,A,D);break c}d:{if(typeof
-n!=="number"&&10===n[0]){var
-ad=n[1];break d}var
-ad=n}var
-ae=df(ad);d:{if(typeof
-n!=="number"&&10===n[0]){var
-ag=n[2],ah=n[1],Q=s(g),aQ=ay(Q,ah,[0,ag]),aR=c9(h,ah,ag),af=I(j(Ve),Q,aR,aQ,Q);break d}var
-P=s(g),aH=ay(P,n,0),aI=ae[2],aJ=ae[1],aK=l(n),af=eM(j(U_),P,h,h,h,aK,aJ,aI,aH,P)}var
-F=s(g),aL=q(d,gf)?U$:Vd,aM=l(a),aN=i(F,Va);if(typeof
+aj=l(a[1]),R=s(g),aX=l(a),aY=[0,v(w),0],aZ=ai[2].call(null,aY),a0=C(u(j(X4),R,w,aZ)),a1=ai[1],t=jC(j(X5),bo,a1,aj,R,h,aj,a0,aX,h,R);break c}throw n([0,y,X3],1)}if(k(d,gr)){if(k(d,kt)){if(!k(d,fn)){var
+t=u(j(XZ),bo,h,h);break c}if(k(d,gK)){if(k(d,kb))break a;var
+aa=du(o),E=s(g),aB=l(z),aC=az(E,o,0),aE=aa[2],aF=aa[1],t=nd(j(XQ),bo,E,h,h,h,A,aF,aE,aC,E,E,aB,E,A,E);break c}}d:{if(typeof
+o!=="number"&&10===o[0]){var
+ad=o[1];break d}var
+ad=o}var
+ae=du(ad);d:{if(typeof
+o!=="number"&&10===o[0]){var
+ag=o[2],ah=o[1],Q=s(g),aQ=az(Q,ah,[0,ag]),aR=dd(h,ah,ag),af=J(j(XY),Q,aR,aQ,Q);break d}var
+P=s(g),aH=az(P,o,0),aI=ae[2],aJ=ae[1],aK=l(o),af=fj(j(XS),P,h,h,h,aK,aJ,aI,aH,P)}var
+F=s(g),aL=q(d,gK)?XT:XX,aM=l(a),aN=i(F,XU);if(typeof
 a!=="number"&&6===a[0]){var
-aO=G(a[1],aN),aP=l(a),ab=gZ(j(Vc),bt,aP,F,af,F,h,aO,F,aM,aL,F);break b}throw o([0,y,Vb],1)}var
-H=s(g),aS=u(w),aT=K(n),aU=C(aC(j(Vf),H,aT,H,aS,H)),aV=l(a),t=aC(j(Vg),bt,aV,H,aU,H)}else
+aO=G(a[1],aN),aP=l(a),ab=hu(j(XW),bo,aP,F,af,F,h,aO,F,aM,aL,F);break b}throw n([0,y,XV],1)}var
+H=s(g),aS=v(w),aU=L(o),aV=C(aD(j(X0),H,aU,H,aS,H)),aW=l(a),t=aD(j(X1),bo,aW,H,aV,H)}else
 var
-t=m(j(Vl),bt,h);else
+t=m(j(X6),bo,h);else
 var
-S=s(g),a1=ax(n,u(i(h,Vm))),a2=l(a),t=bu(j(Vn),bt,a2,S,h,S,a1,S);else
+S=s(g),a2=ay(o,v(i(h,X7))),a3=l(a),t=bp(j(X8),bo,a3,S,h,S,a2,S);else if(k(d,hF))if(k(d,dQ))if(k(d,il))if(k(d,iq))if(k(d,hP))if(k(d,dg))if(k(d,bO)){if(k(d,dN))break a;var
+ak=s(g),a4=B(X9),a5=B(X_),t=bp(j(X$),bo,ak,h,h,a5,a4,ak)}else
 var
-ak=s(g),a3=B(Vo),a4=B(Vp),t=bu(j(Vq),bt,ak,h,h,a4,a3,ak);else if(k(d,g9))if(k(d,e7))if(k(d,hJ))if(k(d,hM))if(k(d,hh))if(k(d,c2)){if(k(d,bJ))break a;var
-t=m(j(Vr),bt,h)}else
+t=m(j(Ya),bo,h);else
 var
-T=s(g),U=B(Vs),a6=ax(n,u(U)),a7=l(a),t=eM(j(Vt),bt,a7,T,U,U,h,T,a6,T);else
+T=s(g),U=B(Yb),a6=ay(o,v(U)),a7=l(a),t=fj(j(Yc),bo,a7,T,U,U,h,T,a6,T);else
 var
-V=s(g),a8=ax(n,u(Vu)),a9=l(a),t=bu(j(Vv),bt,a9,V,h,V,a8,V);else
+V=s(g),a8=ay(o,v(Yd)),a_=l(a),t=bp(j(Ye),bo,a_,V,h,V,a8,V);else
 var
-al=az(0,N(Vw)),W=s(g),a_=ax(n,u(w)),a$=[0,u(w),0],ba=al[2].call(null,a$),bb=C(v(j(Vx),ba,W,a_)),bc=l(a),bd=al[1],t=aw(j(Vy),bt,bd,bc,W,bb,W);else
+al=aA(0,M(Yf)),W=s(g),a$=ay(o,v(w)),ba=[0,v(w),0],bb=al[2].call(null,ba),bc=C(u(j(Yg),bb,W,a$)),bd=l(a),be=al[1],t=ax(j(Yh),bo,be,bd,W,bc,W);else
 var
-am=az(0,N(Vz)),X=s(g),Y=s(g),be=l(z),bf=L(n,u(w)),bg=[0,u(w),0],bh=am[2].call(null,bg),bi=C(I(j(VA),bh,X,Y,bf)),bj=am[1],t=gZ(j(VB),bt,bj,A,X,h,A,Y,bi,be,Y,X);else
+am=aA(0,M(Yi)),X=s(g),Y=s(g),bf=l(z),bg=N(o,v(w)),bh=[0,v(w),0],bi=am[2].call(null,bh),bj=C(J(j(Yj),bi,X,Y,bg)),bk=am[1],t=hu(j(Yk),bo,bk,A,X,h,A,Y,bj,bf,Y,X);else
 var
-O=s(g),J=s(g),bk=l(z),bl=B(VC),bm=L(n,u(J)),t=md(j(VD),bt,A,O,h,A,J,J,h,J,O,J,bm,O,h,bl,bk,h,O);else{var
-an=az(0,N(VE)),ao=an[2],ap=an[1],x=s(g);d:{if(typeof
+O=s(g),I=s(g),bl=l(z),bm=B(Yl),bn=N(o,v(I)),t=ne(j(Ym),bo,A,O,h,A,I,I,h,I,O,I,bn,O,h,bm,bl,h,O);else{var
+an=aA(0,M(Yn)),ao=an[2],ap=an[1],x=s(g);d:{if(typeof
 a!=="number"&&6===a[0]){var
-as=s(g),bw=i(x,VI),by=G(a[1],bw),bz=[0,i(x,VJ),0],bA=ao([0,u(w),bz]),bB=l(a),bC=C(bu(j(VK),bB,as,bA,by,x,as,x)),bD=B(VL),bE=l(a),ar=bu(j(VM),bt,ap,bE,x,bD,bC,x);break d}var
-aq=s(g),bn=G(a,x),bp=ao([0,u(w),[0,x,0]]),bq=l(a),br=C(aw(j(VF),bq,aq,bp,bn,x,aq)),bs=B(VG),bv=l(a),ar=bu(j(VH),bt,ap,bv,x,bs,br,x)}var
+as=s(g),bw=i(x,Yr),bx=G(a[1],bw),by=[0,i(x,Ys),0],bz=ao([0,v(w),by]),bA=l(a),bC=C(bp(j(Yt),bA,as,bz,bx,x,as,x)),bD=B(Yu),bE=l(a),ar=bp(j(Yv),bo,ap,bE,x,bD,bC,x);break d}var
+aq=s(g),bq=G(a,x),br=ao([0,v(w),[0,x,0]]),bs=l(a),bt=C(ax(j(Yo),bs,aq,br,bq,x,aq)),bu=B(Yp),bv=l(a),ar=bp(j(Yq),bo,ap,bv,x,bu,bt,x)}var
 t=ar}var
 ab=t}var
-ac=s(g),aG=G(z,h);return aC(j(U9),aA,ac,ab,aG,ac)}throw o([0,y,U7],1)}throw o([0,y,U1],1)}function
+ac=s(g),aG=G(z,h);return aD(j(XR),aw,ac,ab,aG,ac)}throw n([0,y,XP],1)}throw n([0,y,XJ],1)}function
 ad(a,b,c,d,e,f){var
-h=a?a[1]:a,w=b?b[1]:V0;return function(a){var
+h=a?a[1]:a,w=b?b[1]:YJ;return function(a){var
 b=p(function(a){var
-b=at(a[1],f),e=a[3][1];if(6===e[0]&&h&&O(b)){var
-p=i(VR,e[1]);return[0,a[1],p,VQ,VP]}var
-d=s(g),k=h?G(b,d):VO,m=E(c,a[3]),n=l(b),o=v(j(VN),n,d,m);return[0,a[1],d,o,k]},a),x=p(function(a){var
-c=a[1];return a5(function(a){return q(a[1],c)},b)[2]},f),k=r(VS,p(function(a){return a[3]},b)),o=i(w,r(VT,p(function(a){return a[4]},b))),y=r(VU,H(p(function(a){return a[2]},e),x)),t=m(j(VV),d,y);if(q(o,n)){var
-z=r(VW,p(function(a){return a[1]},e));return v(j(VX),z,k,t)}var
-u=s(g),A=r(VY,p(function(a){return a[1]},e));return aw(j(VZ),A,k,u,t,o,u)}}function
-c$(t,b,c,d){var
+b=as(a[1],f),e=a[3][1];if(6===e[0]&&h&&O(b)){var
+p=i(YA,e[1]);return[0,a[1],p,Yz,Yy]}var
+d=s(g),k=h?G(b,d):Yx,m=D(c,a[3]),n=l(b),o=u(j(Yw),n,d,m);return[0,a[1],d,o,k]},a),x=p(function(a){var
+c=a[1];return a9(function(a){return q(a[1],c)},b)[2]},f),k=r(YB,p(function(a){return a[3]},b)),n=i(w,r(YC,p(function(a){return a[4]},b))),y=r(YD,I(p(function(a){return a[2]},e),x)),t=m(j(YE),d,y);if(q(n,o)){var
+z=r(YF,p(function(a){return a[1]},e));return u(j(YG),z,k,t)}var
+v=s(g),A=r(YH,p(function(a){return a[1]},e));return ax(j(YI),A,k,v,t,n,v)}}function
+de(t,b,c,d){var
 e=f(b);a:{if(typeof
 e!=="number"&&1===e[0]&&q(e[1],c)){var
 a=e;break a}var
-a=R(C,[0,c,0,bO,0])}a:{if(typeof
+a=Q(C,[0,c,0,bV,0])}a:{if(typeof
 a!=="number"&&1===a[0]){var
-k=b0(C,a[1],a[2]);break a}var
+k=b9(C,a[1],a[2]);break a}var
 k=B(C[6],c)}var
 i=p(function(a){var
 b=a[3],c=s(g);return[0,a[1],c,b]},d),n=p(function(a){var
-b=E(t,a[3]),c=a[2],d=l(at(a[1],k));return v(j(V1),d,c,b)},i),o=i?r(V3,p(function(a){var
-b=a[2],c=a[1];return m(j(V2),c,b)},i)):V8;if(typeof
+b=D(t,a[3]),c=a[2],d=l(as(a[1],k));return u(j(YK),d,c,b)},i),o=i?r(YM,p(function(a){var
+b=a[2],c=a[1];return m(j(YL),c,b)},i)):YR;if(typeof
 a!=="number"&&0===a[0]){var
-h=s(g),x=r(V6,n);return eM(j(V7),x,c,h,h,h,c,o,c,h)}var
-u=l(a),w=r(V4,n);return v(j(V5),w,u,o)}function
-aA(a,b,c,d){var
+h=s(g),x=r(YP,n);return fj(j(YQ),x,c,h,h,h,c,o,c,h)}var
+v=l(a),w=r(YN,n);return u(j(YO),w,v,o)}function
+aB(a,b,c,d){var
 e=a?a[1]:a;if(0===d[0]){var
-f=r(Wy,p(an,e)),g=E(b,d[1]);return v(j(Wz),c,g,f)}var
-i=aO(0,b,c,e,d[1]);return h(j(WA),i)}function
+f=r(Zh,p(am,e)),g=D(b,d[1]);return u(j(Zi),c,g,f)}var
+i=aO(0,b,c,e,d[1]);return h(j(Zj),i)}function
 aO(a,k,c,d,e){var
-z=a?a[1]:a,t=[0,d];aa[1]=[0,t,aa[1]];var
-u=et(p(function(a){return gN(0,[0,a,0])},e)),B=u.length-1;function
-x(a){return z?i(WC,i(a,WB)):a}function
+w=a?a[1]:a,t=[0,d];Z[1]=[0,t,Z[1]];var
+v=e1(p(function(a){return hh(0,[0,a,0])},e)),B=v.length-1;function
+z(a){return w?i(Zl,i(a,Zk)):a}function
 A(f){var
-b=t[1],a=kZ(function(a){var
+b=t[1],a=lM(function(a){var
 b=f+1|0,g=a[1];for(;;){var
 c=b<B?1:0;if(c){var
-d=w(g,F(u,b)[1+b]);if(!d){var
+d=x(g,H(v,b)[1+b]);if(!d){var
 b=b+1|0;continue}var
 e=d}else
 var
-e=c;return 1-e}},b);t[1]=a[2];return r(WD,p(an,a[1]))}var
-b=A(-1),C=bX(function(a,b){switch(b[0]){case
+e=c;return 1-e}},b);t[1]=a[2];return r(Zm,p(am,a[1]))}var
+b=A(-1),C=b6(function(a,b){switch(b[0]){case
 0:var
-u=b[5],B=b[2],V=E(k,u),W=l(f(u)),X=v(j(WG),W,B,V);if(O(f(u))){var
-C=am(aa[1]),Y=C[1];C[1]=[0,[0,B,f(u)],Y]}var
+v=b[5],B=b[2],V=D(k,v),W=l(f(v)),X=u(j(Zp),W,B,V);if(O(f(v))){var
+C=ap(Z[1]),Y=C[1];C[1]=[0,[0,B,f(v)],Y]}var
 d=X;break;case
 1:var
-D=b[2][1];if(14===D[0]){var
-L=D[1],M=L[1],Z=13===M[0]?M[1]:L,e=Z[1];a:{b:{switch(e[0]){case
+E=b[2][1];if(14===E[0]){var
+L=E[1],M=L[1],_=13===M[0]?M[1]:L,e=_[1];a:{b:{switch(e[0]){case
 10:var
 N=e[3];break b;case
 11:var
-P=e[3],z=[0,e[1]];break a;case
+P=e[3],x=[0,e[1]];break a;case
 22:var
 U=e[3];if(U){var
-N=U[1];break b}break}throw o([0,y,WJ],1)}var
-P=N,z=0}var
-_=p(function(a){var
-b=at(a[1],aN[1]);return[0,a[1],b,a[3]]},P),Q=aM[1];a:{if(z&&Q){var
-R=Q[1],S=[0,[0,R[1],R[2],z[1]],0];break a}var
+N=U[1];break b}break}throw n([0,y,Zs],1)}var
+P=N,x=0}var
+$=p(function(a){var
+b=as(a[1],aN[1]);return[0,a[1],b,a[3]]},P),Q=aM[1];a:{if(x&&Q){var
+R=Q[1],S=[0,[0,R[1],R[2],x[1]],0];break a}var
 S=0}var
-$=H(S,_),T=p(function(a){var
-b=a[3],c=a[2],d=s(g);return[0,a[1],d,c,b]},$),ab=r(WL,p(function(a){var
-b=E(k,a[4]),c=a[2],d=a[3];return v(j(WK),d,c,b)},T)),ac=bG(g),ad=r(WN,p(function(a){var
-b=a[2],c=a[1];return m(j(WM),c,b)},T));aD[1]=1;var
-d=v(j(WO),ab,ac,ad)}else{var
-F=E(k,b[2]),J=bG(g);if(q(J,n))var
-d=h(j(WH),F);else
+aa=I(S,$),T=p(function(a){var
+b=a[3],c=a[2],d=s(g);return[0,a[1],d,c,b]},aa),ab=r(Zu,p(function(a){var
+b=D(k,a[4]),c=a[2],d=a[3];return u(j(Zt),d,c,b)},T)),ac=bI(g),ad=r(Zw,p(function(a){var
+b=a[2],c=a[1];return m(j(Zv),c,b)},T));av[1]=1;var
+d=u(j(Zx),ab,ac,ad)}else{var
+F=D(k,b[2]),H=bI(g);if(q(H,o))var
+d=h(j(Zq),F);else
 var
-K=s(g),d=I(j(WI),K,F,J,K)}break;case
+K=s(g),d=J(j(Zr),K,F,H,K)}break;case
 2:var
-ae=r(WP,gt(an,am(aa[1])[1])),af=E(k,b[2]),d=v(j(WQ),c,af,ae);break;default:var
+ae=r(Zy,gX(am,ap(Z[1])[1])),af=D(k,b[2]),d=u(j(Zz),c,af,ae);break;default:var
 w=b[1];if(O(f(w)))var
-ag=E(k,w),d=G(f(w),ag);else
+ag=D(k,w),d=G(f(w),ag);else
 var
-ah=E(k,w),d=h(j(WR),ah)}switch(b[0]){case
+ah=D(k,w),d=h(j(ZA),ah)}switch(b[0]){case
 0:case
-3:return x(i(d,A(a)));default:t[1]=0;return x(d)}},e);aa[1]=kT(aa[1]);var
-D=r(WE,C),J=q(b,n)?WF:x(b);return i(J,D)}function
+3:return z(i(d,A(a)));default:t[1]=0;return z(d)}},e);Z[1]=lG(Z[1]);var
+E=r(Zn,C),F=q(b,o)?Zo:z(b);return i(F,E)}function
 aE(a,b,c){var
-d=a?a[1]:a;return aO(WT,b,WS,d,c)}function
-aR(a,b){var
+d=a?a[1]:a;return aO(ZC,b,ZB,d,c)}function
+aP(a,b){var
 c=b[1];if(typeof
-c==="number")throw o([0,y,WU],1);if(0===c[0]){var
-f=R(C,c[3]),t=cj(C,f),w=t?t[1]:c_(eF(f));d(f);var
-F=c[1],G=l(f),I=[0,m(j(WV),G,F),0],J=b[4],K=m(j(WW),w,J),x=B(T[2],[0,w,b[4]]),q=I,p=K,n=x[3],e=x[2]}else{var
-h=c[1];if(k(b[4],cC))var
-U=b[4],V=m(j(W1),h,U),D=B(T[4],[0,h,b[4]]),q=0,p=V,n=D[3],e=D[2];else
+c==="number")throw n([0,y,ZD],1);if(0===c[0]){var
+f=Q(C,c[3]),t=cs(C,f),w=t?t[1]:dm(fb(f));d(f);var
+F=c[1],G=l(f),H=[0,m(j(ZE),G,F),0],J=b[4],K=m(j(ZF),w,J),x=B(T[2],[0,w,b[4]]),q=H,p=K,o=x[3],e=x[2]}else{var
+h=c[1];if(k(b[4],cS))var
+U=b[4],V=m(j(ZK),h,U),D=B(T[4],[0,h,b[4]]),q=0,p=V,o=D[3],e=D[2];else
 var
-W=i(W2,h),E=B(T[3],h),q=0,p=W,n=E[3],e=E[2]}var
-L=cu(a,p),s=P(n);d(s);u(d,e);var
+W=i(ZL,h),E=B(T[3],h),q=0,p=W,o=E[3],e=E[2]}var
+L=cI(a,p),s=P(o);d(s);v(d,e);var
 g=b[1];a:{if(typeof
 g!=="number"&&0===g[0]){var
-S=l(R(C,g[3])),z=[0,[0,g[1],S]];break a}var
+S=l(Q(C,g[3])),z=[0,[0,g[1],S]];break a}var
 z=0}aM[1]=z;var
-M=b[7];aN[1]=aP(function(a,b){var
+M=b[7];aN[1]=aU(function(a,b){var
 c=l(b);return[0,a[1],c]},M,e);var
-N=b[7],A=H(q,aP(function(a,b){var
-c=a[1],d=l(b);return m(j(WX),d,c)},N,e)),O=0===A?WY:r(W0,A),Q=l(s);return[0,s,v(j(WZ),Q,L,O)]}function
-aS(a,b){aD[1]=0;var
-f=l3(a[9]),c=a[1];a:{if(typeof
+N=b[7],A=I(q,aU(function(a,b){var
+c=a[1],d=l(b);return m(j(ZG),d,c)},N,e)),O=0===A?ZH:r(ZJ,A),R=l(s);return[0,s,u(j(ZI),R,L,O)]}function
+aQ(a,b){av[1]=0;var
+f=mX(a[9]),c=a[1];a:{if(typeof
 c!=="number"&&0===c[0]){var
-j=R(C,c[3]),d=[0,[0,c[1],j],0];break a}var
+j=Q(C,c[3]),d=[0,[0,c[1],j],0];break a}var
 d=0}var
-g=a[7],h=H(d,p(function(a){var
-b=a[3],c=a[1];return 0===b[4]?[0,c,R(C,b)]:[0,c,W3]},g)),e=aE([0,bY(function(a){var
-b=a[2],c=O(b),d=c?[0,[0,a[1],b]]:c;return d})(h)],b,f);return aD[1]?i(W4,e):e}var
-bq=ab[9];u(function(a){var
-b=0===eH(C,a)?1:0;if(!b)return b;var
-c=aR(0,a),d=c[2];h($(ag,W5),d);var
-e=aS(a,c[1]);return m($(S,W6),d,e)},bq);var
-br=ab[8];u(function(a){var
+g=a[7],h=I(d,p(function(a){var
+b=a[3],c=a[1];return 0===b[4]?[0,c,Q(C,b)]:[0,c,ZM]},g)),e=aE([0,b7(function(a){var
+b=a[2],c=O(b),d=c?[0,[0,a[1],b]]:c;return d})(h)],b,f);return av[1]?i(ZN,e):e}var
+bt=ab[9];v(function(a){var
+b=0===fe(C,a)?1:0;if(!b)return b;var
+c=aP(0,a),d=c[2];h(aa(ah,ZO),d);var
+e=aQ(a,c[1]);return m(aa(S,ZP),d,e)},bt);var
+bu=ab[8];v(function(a){var
 b=a[1];d([13,b]);var
-n=ao(function(a){return _(b,a[2])})(av),c=B(C[8],b);return u(function(a){var
-f=a[2],c=f[3],e=f[2],g=a[1];d(c);u(function(a){return d(a[2])},e);var
-o=r(W8,p(function(a){var
-b=a[1],c=l(a[2]);return m(j(W7),c,b)},e)),q=l(c),k=aC(j(W9),q,b,g,b,o);h($(ag,W_),k);var
-s=r(Xe,p(function(a){var
-d=a[1],f=R(C,[0,d,0,bO,0]),k=G([13,b],W$),m=r(Xb,p(function(a){return i(Xa,a[1])},e)),n=l(f),o=L(f,h(j(Xc),n)),q=l(c),s=ap(d);return bu(j(Xd),s,q,d,g,o,m,k)},n));return m($(S,Xf),k,s)},c)},br);var
-aT=aE(0,8,l3(ab[10]));for(;;){if(0===Y[1])break;var
-ah=Y[2];if(!ah)throw o(sC,1);var
-as=ah[1];if(ah[2]){var
-a4=ah[2];Y[1]=Y[1]-1|0;Y[2]=a4}else{Y[1]=0;Y[2]=0;Y[3]=0}var
-aW=as[1];ai[1]=as[2];var
-aX=aR([0,as[3]],aW),a0=aX[2];h($(ag,XC),a0);var
-bI=aS(aW,aX[1]);m($(S,XD),a0,bI);ai[1]=0}var
-bv=ab[7],by=ao(cM)(bv);$(S,Xg);u(function(a){var
-b=a[2],c=a[1];if(q(c,d7)){var
-d=cx(b);return h($(S,Xh),d)}var
-e=cx(b);return m($(S,Xi),c,e)},iE);u(function(a){var
-b=a[1],c=a[1];return m($(S,Xj),c,b)},by);$(S,Xk);var
-bz=[0,aQ(S),[0,Xn,[0,Xm,[0,aT,Xl]]]],bA=[0,aQ(ag),bz],aU=i(aQ(S),aT);if(V(function(a){var
-c=x(a),b=0,g=x(aU);for(;;){var
+n=at(function(a){return $(b,a[2])})(au),c=B(C[8],b);return v(function(a){var
+f=a[2],c=f[3],e=f[2],g=a[1];d(c);v(function(a){return d(a[2])},e);var
+o=r(ZR,p(function(a){var
+b=a[1],c=l(a[2]);return m(j(ZQ),c,b)},e)),q=l(c),k=aD(j(ZS),q,b,g,b,o);h(aa(ah,ZT),k);var
+s=r(ZZ,p(function(a){var
+d=a[1],f=Q(C,[0,d,0,bV,0]),k=G([13,b],ZU),m=r(ZW,p(function(a){return i(ZV,a[1])},e)),n=l(f),o=N(f,h(j(ZX),n)),q=l(c),s=ao(d);return bp(j(ZY),s,q,d,g,o,m,k)},n));return m(aa(S,Z0),k,s)},c)},bu);var
+aR=aE(0,12,mX(ab[10]));for(;;){if(0===Y[1])break;var
+ai=Y[2];if(!ai)throw n(t5,1);var
+ar=ai[1];if(ai[2]){var
+a2=ai[2];Y[1]=Y[1]-1|0;Y[2]=a2}else{Y[1]=0;Y[2]=0;Y[3]=0}var
+aX=ar[1];aj[1]=ar[2];var
+aY=aP([0,ar[3]],aX),aZ=aY[2];h(aa(ah,_m),aZ);var
+bF=aQ(aX,aY[1]);m(aa(S,_n),aZ,bF);aj[1]=0}var
+bv=ab[7],bw=at(c2)(bv);aa(S,Z1);v(function(a){var
+b=a[2],c=a[1];if(q(c,ew)){var
+d=cM(b);return h(aa(S,Z2),d)}var
+e=cM(b);return m(aa(S,Z3),c,e)},jl);v(function(a){var
+b=a[1],c=a[1];return m(aa(S,Z4),c,b)},bw);aa(S,Z5);var
+by=[0,aV(S),[0,Z8,[0,Z7,[0,aR,Z6]]]],bz=[0,aV(ah),by],aS=i(aV(S),aR);if(U(function(a){var
+c=w(a),b=0,g=w(aS);for(;;){var
 d=(b+c|0)<=g?1:0;if(d){var
-e=q(N(aU,b,c),a);if(!e){var
+e=q(K(aS,b,c),a);if(!e){var
 b=b+1|0;continue}var
 f=e}else
 var
-f=d;return f}},Xo)){var
-aG=ep(de),b=eY===aG?de[1]:fS===aG?h9(de):de,aH=bE((b.length-1)*24|0),aF=b.length-1-1|0,a2=0;if(aF>=0){var
-a=a2;for(;;){var
-ar=b[1+a],a8=5===(a%6|0)?M4:M6,bd=ar[3],be=ar[2],bg=ar[1];I($(aH,M5),bg,be,bd,a8);var
-a3=a+1|0;if(aF===a)break;var
-a=a3}}var
-bh=aQ(aH),aV=v(j(M7),b.length-1,bh,b.length-1-1|0)}else
+f=d;return f}},Z9)){var
+aG=eT(dt),b=fv===aG?dt[1]:gk===aG?iT(dt):dt,aH=bJ((b.length-1)*24|0),aF=b.length-1-1|0,a0=0;if(aF>=0){var
+a=a0;for(;;){var
+an=b[1+a],bd=5===(a%6|0)?PK:PM,bf=an[3],bg=an[2],bh=an[1];J(aa(aH,PL),bh,bg,bf,bd);var
+a1=a+1|0;if(aF===a)break;var
+a=a1}}var
+bi=aV(aH),aW=u(j(PN),b.length-1,bi,b.length-1-1|0)}else
 var
-aV=XB;var
-bB=[0,Xp,[0,aV,bA]],a6=r(M2,ft(function(a){var
-b=a[1],c=a[2];return p(function(a){return v(j(M1),a,a,b)},c)},iD)),bD=[0,Xq,[0,h(j(M3),a6),bB]],bH=[0,L6,[0,Xu,[0,Xt,[0,Xs,[0,Xr,[0,aQ(U),bD]]]]]];return r(XA,[0,Xz,[0,Xy,[0,Xx,[0,r(Xw,bX(function(a,b){return m(j(Xv),b,a+1|0)},bj)),bH]]]])}au(0,8);function
-l5(a){var
-b=a[9],c=bY(function(a){var
-b=0===a[1]?1:0,c=b?[0,a[4]]:b;return c})(b),d=a[8],e=H(p(function(a){return a[1]},d),c),f=a[6],g=H(p(function(a){return a[1]},f),e),h=a[7];return H(p(function(a){return a[1]},h),g)}var
-l6=[X,XP,bV(0)],gY=[0,function(c){var
-d=rJ(rS(rb,r2,0));rM(d,rb);function
+aW=_l;var
+bC=[0,Z_,[0,aW,bz]],a5=r(PI,eY(function(a){var
+b=a[1],c=a[2];return p(function(a){return u(j(PH),a,a,b)},c)},jk)),bD=[0,Z$,[0,h(j(PJ),a5),bC]],bE=[0,OH,[0,_d,[0,_c,[0,_b,[0,_a,[0,aV(V),bD]]]]]];return r(_k,[0,_j,[0,_i,[0,_h,[0,_g,[0,r(_f,b6(function(a,b){return m(j(_e),b,a+1|0)},bl)),bE]]]]])}aw(0,8);function
+mZ(a){var
+b=a[9],c=b7(function(a){var
+b=0===a[1]?1:0,c=b?[0,a[4]]:b;return c})(b),d=a[8],e=I(p(function(a){return a[1]},d),c),f=a[6],g=I(p(function(a){return a[1]},f),e),h=a[7];return I(p(function(a){return a[1]},h),g)}var
+m0=[Z,_z,b4(0)];function
+c8(a,b){var
+d=w(b),c=0,h=w(a);for(;;){var
+e=(c+d|0)<=h?1:0;if(e){var
+f=q(K(a,c,d),b);if(!f){var
+c=c+1|0;continue}var
+g=f}else
+var
+g=e;return g}}function
+jv(a,b){var
+c=e0(b);if(!c8(c,_A)&&!c8(c,_B)){if(!c8(c,_C)&&!c8(c,_E)&&!c8(c,_F)){if(!c8(c,_G)&&!c8(c,_I))return _J;return _H}return _D}return a}function
+ed(a,b){try{var
+d=[0,b(g)];return d}catch(f){var
+c=S(f);if(c[1]===cn)return[1,jv(a,c[2])];throw n(c,0)}}function
+by(a){try{var
+c=th(a);return c}catch(f){var
+b=S(f);if(b[1]===cn)return 0;throw n(b,0)}}function
+jw(b){return by(b)?_K:ed(_L,function(a){var
+c=iQ(b);function
+d(a){var
+j=et;try{var
+s=agk(c),t=s8(c)-s|0,g=t}catch(f){var
+k=S(f);if(k[1]!==cn)throw n(k,0);var
+g=-1}var
+l=0<=g?g:j,h=l<=cH?l:cH,e=ak(h),d=mj(c,e,0,h);if(d<h)return gZ(e,0,d);try{var
+r=agg(c)}catch(f){var
+m=S(f);if(m===iP)return aA(e);throw n(m,0)}var
+q=mk(e,d,65537);eO(q,d,r);var
+o=q,b=d+1|0;for(;;){var
+f=mk(o,b,j),i=aS(f)-b|0,p=mj(c,f,b,i);if(p<i)return gZ(f,0,b+p|0);var
+o=f,b=b+i|0}}return f2(function(a){return lC(c)},d)})}function
+m1(a,b,c){var
+d=lA([0,1,[0,6,b]],438,a);function
+e(a){eX(d,c);return lB(d)}return f2(function(a){try{cF(d)}catch(f){}try{iH(d);return}catch(f){return}},e)}function
+m2(c,b){if(!cG(c))return by(wI(c))?ed(_P,function(a){return m1(c,_O,b)}):_Q;var
+a=by(c)?_M:_N;return[1,a]}function
+m3(d,b,c){return by(d)?_R:cG(d)?ed(_S,function(a){return m1(d,b,c)}):_T}function
+m4(a,b){var
+c=jw(a);if(0!==c[0])return[1,c[1]];var
+e=m2(b,c[1]);if(0===e[0])return _U;var
+d=e[1],f=k(d,eL);if(f)var
+g=k(d,bG),h=g?cG(b):g;else
+var
+h=f;if(h)try{iM(b)}catch(f){var
+i=S(f);if(i[1]!==cn)throw n(i,0)}return[1,d]}function
+m5(a,b){if(cG(a)&&!by(a))return _7;return jv(_6,b)}function
+m6(b){if(!cG(b))return ed($b,function(a){return agA(b,511)});var
+a=by(b)?_$:$a;return[1,a]}var
+ht=[0,function(c){var
+g=iQ($k);function
 a(a){var
-g=an(c);a:{var
-h=0;if(0<=c&&(bd(g)-c|0)>=0){var
-e=h,b=c;for(;;){if(0>=b)break a;var
-f=acr(d,g,e,b);if(0===f)throw o(kO,1);var
-e=e+f|0,b=b-f|0}}as(r3)}return aF(g)}return ll(function(a){rI(d);return},a)}];function
-l7(a){return abU(bm(h(gY[1],8)),0)}function
-iO(a,b){var
-c=cc(cE(b,a),XQ);if(t(c,XR))return l7(g);var
-e=fw(fi(c),c);for(;;){var
-d=l7(g);if(0<=gv(d,e))return cc(a,fw(d,c))}}function
-l8(a){return bK(iO(XS,a4(a-1|0)))}function
-_z(a){var
-c=x(a),b=0,t=0,A=0;for(;;){if(b>=c)return et(s(A));var
+f=ak(c);a:{var
+h=0;if(0<=c&&(aS(f)-c|0)>=0){var
+d=h,b=c;for(;;){if(0>=b)break a;var
+e=s9(g,f,d,b);if(0===e)throw n(iP,1);var
+d=d+e|0,b=b-e|0}}ar(tu)}return aA(f)}return f2(function(a){iH(g);return},a)}];function
+m7(a){return afI(bt(h(ht[1],8)),0)}function
+jx(a,b){var
+c=bP(cV(b,a),$l);if(t(c,$m))return m7(g);var
+e=f0(fP(c),c);for(;;){var
+d=m7(g);if(0<=g1(d,e))return bP(a,f0(d,c))}}function
+m8(a){return bR(jx($n,aZ(a-1|0)))}function
+acm(a){var
+c=w(a),b=0,t=0,A=0;for(;;){if(b>=c)return e1(s(A));var
 d=e(a,b);if(10===d)var
 E=b+1|0,D=t+1|0;else{if(32!==d&&9!==d&&13!==d){a:{if(47===d&&(b+1|0)<c&&47===e(a,b+1|0)){var
 u=b;for(;;){if(u>=c)break;if(10===e(a,u))break;var
 u=u+1|0}var
-w=N(a,b,u-b|0),j=x(w);for(;;){if(0>=j)break;if(32!==e(w,j-1|0)&&9!==e(w,j-1|0)&&13!==e(w,j-1|0))break;var
+x=K(a,b,u-b|0),j=w(x);for(;;){if(0>=j)break;if(32!==e(x,j-1|0)&&9!==e(x,j-1|0)&&13!==e(x,j-1|0))break;var
 j=j-1|0}var
-m=3,l=N(w,0,j),k=u;break a}if(34===d&&(b+2|0)<c&&34===e(a,b+1|0)&&34===e(a,b+2|0)){var
+m=3,l=K(x,0,j),k=u;break a}if(34===d&&(b+2|0)<c&&34===e(a,b+1|0)&&34===e(a,b+2|0)){var
 B=0,v=b+4|0;for(;;){var
-F=la(a,v,10),z=F?F[1]:c,f=v;for(;;){if(f>=z)break;if(32!==e(a,f))break;var
+F=lW(a,v,10),z=F?F[1]:c,f=v;for(;;){if(f>=z)break;if(32!==e(a,f))break;var
 f=f+1|0}if((f+2|0)<z&&34===e(a,f)&&34===e(a,f+1|0)&&34===e(a,f+2|0))break;var
-B=[0,N(a,v,z-v|0),B],v=z+1|0}var
-G=s(B),Q=f+3|0,R=f-v|0,S=function(b){return function(a){return q(cJ(a),n)?_A:N(a,b,x(a)-b|0)}}(R),T=4,U=0===G?_B:_D,m=T,l=i(r(_C,p(S,G)),U),k=Q;break a}if(34===d){var
+B=[0,K(a,v,z-v|0),B],v=z+1|0}var
+G=s(B),Q=f+3|0,R=f-v|0,S=function(b){return function(a){return q(cZ(a),o)?acn:K(a,b,w(a)-b|0)}}(R),T=4,U=0===G?aco:acq,m=T,l=i(r(acp,p(S,G)),U),k=Q;break a}if(34===d){var
 g=b+1|0;for(;;){if(g>=c)break;if(34===e(a,g))break;if(10===e(a,g))break;var
 g=g+1|0}var
-H=g<c?1:0,V=H?34===e(a,g)?1:0:H,I=V?g+1|0:g,m=1,l=N(a,b,I-b|0),k=I}else{if(45===d&&(b+1|0)<c&&62===e(a,b+1|0)){var
-m=2,l=_E,k=b+2|0;break a}b:if(!bg(d)){if(45===d&&(b+1|0)<c&&bg(e(a,b+1|0)))break b;if(!dG(d)){var
-m=2,l=da(1,d),k=b+1|0;break a}var
-o=b;for(;;){if(o>=c)break;if(!dG(e(a,o))&&!bg(e(a,o)))break;var
-o=o+1|0}var
-m=0,l=N(a,b,o-b|0),k=o;break a}var
-h=b+1|0;for(;;){if(h>=c)break;if(!bg(e(a,h)))break;var
+H=g<c?1:0,V=H?34===e(a,g)?1:0:H,I=V?g+1|0:g,m=1,l=K(a,b,I-b|0),k=I}else{if(45===d&&(b+1|0)<c&&62===e(a,b+1|0)){var
+m=2,l=acr,k=b+2|0;break a}b:if(!bl(d)){if(45===d&&(b+1|0)<c&&bl(e(a,b+1|0)))break b;if(!d4(d)){var
+m=2,l=dp(1,d),k=b+1|0;break a}var
+n=b;for(;;){if(n>=c)break;if(!d4(e(a,n))&&!bl(e(a,n)))break;var
+n=n+1|0}var
+m=0,l=K(a,b,n-b|0),k=n;break a}var
+h=b+1|0;for(;;){if(h>=c)break;if(!bl(e(a,h)))break;var
 h=h+1|0}var
 J=(h+1|0)<c?1:0;if(J)var
-K=46===e(a,h)?1:0,L=K?bg(e(a,h+1|0)):K;else
+L=46===e(a,h)?1:0,M=L?bl(e(a,h+1|0)):L;else
 var
-L=J;if(L){var
-y=h+1|0;for(;;){if(y>=c)break;if(!bg(e(a,y)))break;var
+M=J;if(M){var
+y=h+1|0;for(;;){if(y>=c)break;if(!bl(e(a,y)))break;var
 y=y+1|0}var
 C=y}else
 var
 C=h;var
-m=0,l=N(a,b,C-b|0),k=C}}var
-M=0,O=2,P=eo(t,2)?t:O,b=k,t=0,A=[0,[0,l,m,P,M],A];continue}var
+m=0,l=K(a,b,C-b|0),k=C}}var
+N=0,O=2,P=eR(t,2)?t:O,b=k,t=0,A=[0,[0,l,m,P,N],A];continue}var
 E=b+1|0,D=t}var
 b=E,t=D}}function
-l9(a,b){var
-A=dH[1],h=gG(a,b);function
+m9(a,b){var
+A=d5[1],h=ha(a,b);function
 t(a){var
 b=a[1];if(typeof
-b==="number")return $C;switch(b[0]){case
-0:return i($D,b[1]);case
+b==="number")return adp;switch(b[0]){case
+0:return i(adq,b[1]);case
 1:var
-c=b[1];return i($I,r($H,p(function(a){if(0===a[0])return a[1];var
-b=a[1];return i($G,i(r($F,[0,b[1],b[2]]),$E))},c)));case
-2:return i($J,bW(bw,b[1]));case
-3:return i($K,b[2]);default:return i($L,b[1])}}var
+c=b[1];return i(adv,r(adu,p(function(a){if(0===a[0])return a[1];var
+b=a[1];return i(adt,i(r(ads,[0,b[1],b[2]]),adr))},c)));case
+2:return i(adw,b5(bA,b[1]));case
+3:return i(adx,b[2]);default:return i(ady,b[1])}}var
 g=h.length-1;if(0===g)var
 u=[0];else{var
-o=dB(g,t(h[1])),q=g-1|0,y=1;if(q>=1){var
+o=dZ(g,t(h[1])),q=g-1|0,y=1;if(q>=1){var
 d=y;for(;;){o[1+d]=t(h[1+d]);var
 z=d+1|0;if(q===d)break;var
 d=z}}var
 u=o}var
-B=ij(u);dH[1]=A;function
+B=g0(u);d5[1]=A;function
 v(a){var
 b=a;for(;;){if(b){var
 d=b[1];a:if(!k(d,"s ,")){var
@@ -5905,178 +6105,178 @@ e=[0,d,v(b[2])]}else
 var
 e=b;return e}}var
 l=0,j=0,c=v(B);for(;;){if(!c){var
-D=s(j);return H(k0(bo,l),D)}var
-w=c[1];if(k(w,oR))var
+D=s(j);return I(i0(aT,l),D)}var
+w=c[1];if(k(w,p8))var
 j=[0,w,j],c=c[2];else{a:{b:{var
-f=$P,e=c[2];for(;;){if(!e)break;var
-x=e[1];if(!k(x,ox)){var
+f=adC,e=c[2];for(;;){if(!e)break;var
+x=e[1];if(!k(x,pM)){var
 m=e[2];if(m)break b}var
 f=[0,x,f],e=e[2]}var
-n=[0,r($O,s(f)),0];break a}var
-C=m[2],n=[0,r($N,s([0,m[1],[0,$M,f]])),C]}var
+n=[0,r(adB,s(f)),0];break a}var
+C=m[2],n=[0,r(adA,s([0,m[1],[0,adz,f]])),C]}var
 l=[0,n[1],l],c=n[2]}}}function
-l_(a,b){var
-c=_z(b),g=c.length-1;function
-o(a,b){var
+m_(a,b){var
+c=acm(b),g=c.length-1;function
+n(a,b){var
 c=2===a[2]?1:0,d=c?q(a[1],b):c;return d}function
-v(a){return 3===a[2]?1:0}var
-U=g-1|0,av=1;if(U>=1){var
+u(a){return 3===a[2]?1:0}var
+V=g-1|0,av=1;if(V>=1){var
 f=av;for(;;){var
-ah=f-1|0,C=F(c,ah)[1+ah],D=F(c,f)[1+f],ai=0<D[3]?1:0;if(ai)var
-aj=1-v(C),ak=aj?1-v(D):aj;else
+ah=f-1|0,C=H(c,ah)[1+ah],D=H(c,f)[1+f],ai=0<D[3]?1:0;if(ai)var
+aj=1-u(C),ak=aj?1-u(D):aj;else
 var
 ak=ai;if(ak){var
-al=2===C[2]?1:0,an=al?w(C[1],_F):al;if(an)var
-T=an;else{var
-ap=0===C[2]?1:0;if(ap){var
-aq=w(C[1],gH);if(aq){var
-ar=2<=f?1:0;if(ar)var
-as=f-2|0,at=o(F(c,as)[1+as],$B);else
+al=2===C[2]?1:0,am=al?x(C[1],acs):al;if(am)var
+T=am;else{var
+an=0===C[2]?1:0;if(an){var
+ao=x(C[1],hb);if(ao){var
+aq=2<=f?1:0;if(aq)var
+ar=f-2|0,as=n(H(c,ar)[1+ar],ado);else
 var
-at=ar;var
-I=1-at}else
+as=aq;var
+G=1-as}else
 var
-I=aq}else
+G=ao}else
 var
-I=ap;if(I)var
-T=I;else
+G=an;if(G)var
+T=G;else
 var
-au=2===D[2]?1:0,T=au?w(D[1],_G):au}if(T)D[3]=0}var
-aJ=f+1|0;if(U===f)break;var
+au=2===D[2]?1:0,T=au?x(D[1],act):au}if(T)D[3]=0}var
+aJ=f+1|0;if(V===f)break;var
 f=aJ}}function
-E(a){return k(a,aN)?k(a,dQ)?k(a,bB)?_H:_I:_J:_K}function
+E(a){return k(a,aO)?k(a,ef)?k(a,bF)?acu:acv:acw:acx}function
 W(a,b){var
-j=ao(function(a){var
-b=0<F(c,a)[1+a][3]?1:0,d=b?1-o(F(c,a)[1+a],_L):b;return d})(a);a:{if(a){var
-n=a[1];if(!w(n,j)){var
-p=[0,n,j];break a}}var
+j=at(function(a){var
+b=0<H(c,a)[1+a][3]?1:0,d=b?1-n(H(c,a)[1+a],acy):b;return d})(a);a:{if(a){var
+o=a[1];if(!x(o,j)){var
+p=[0,o,j];break a}}var
 p=j}var
 l=0,e=0,d=p;for(;;){if(!d)break;var
-f=d[1];if(v(F(c,f)[1+f]))var
+f=d[1];if(u(H(c,f)[1+f]))var
 e=[0,f,e],d=d[2];else
 var
 r=s(e),C=r?r[1]:f,D=d[2],l=[0,[0,C,f,s(e)],l],e=0,d=D}var
 E=s(l);function
 t(a){var
-d=F(c,a)[1+a];if(0!==d[2])return _T;var
-b=d[1],e=bo(b,jC);a:{b:{c:{if(0<=e){if(0>=e)break b;if(k(b,e3)){if(!k(b,fT))return _Q;if(!k(b,d5))break c;if(!k(b,bU))break c;if(!k(b,g_))return _O;if(k(b,gc))break a}return _N}if(k(b,cV)&&k(b,eO)&&k(b,dr)){if(k(b,f3)){if(!k(b,bT))break c;if(k(b,eb)){if(k(b,jS))break a;break b}}return _S}}return _P}return _R}return _M}function
-u(a){if(a){var
+d=H(c,a)[1+a];if(0!==d[2])return acG;var
+b=d[1],e=aT(b,kl);a:{b:{c:{if(0<=e){if(0>=e)break b;if(k(b,fy)){if(!k(b,gl))return acD;if(!k(b,eu))break c;if(!k(b,b3))break c;if(!k(b,hG))return acB;if(k(b,gI))break a}return acA}if(k(b,c$)&&k(b,fk)&&k(b,dI)){if(k(b,gx)){if(!k(b,b2))break c;if(k(b,eC)){if(k(b,kB))break a;break b}}return acF}}return acC}return acE}return acz}function
+v(a){if(a){var
 h=a[2],i=a[1],g=i[3],d=i[2],j=i[1];if(h){var
 l=h[1][1]-1|0,k=0;if(l<d)var
 m=k;else{var
 e=d,n=k;for(;;){var
 o=d<e?1:0;if(o)var
-p=0<F(c,e)[1+e][3]?1:0,q=p?1-F(c,e)[1+e][4]:p;else
+p=0<H(c,e)[1+e][3]?1:0,q=p?1-H(c,e)[1+e][4]:p;else
 var
 q=o;var
-E=q||(4===F(c,e)[1+e][2]?1:0),r=E?1:n,G=e+1|0;if(l===e){var
+E=q||(4===H(c,e)[1+e][2]?1:0),r=E?1:n,F=e+1|0;if(l===e){var
 m=r;break}var
-e=G,n=r}}gu(function(a,b){if(0<a)F(c,b)[1+b][3]=1;return},g);if(0!==g)F(c,d)[1+d][3]=1;var
-D=u(h);return[0,[0,j,t(d),m,0!==g?1:0],D]}var
-v=b-1|0,s=0;if(v<d)var
+e=F,n=r}}gY(function(a,b){if(0<a)H(c,b)[1+b][3]=1;return},g);if(0!==g)H(c,d)[1+d][3]=1;var
+D=v(h);return[0,[0,j,t(d),m,0!==g?1:0],D]}var
+u=b-1|0,s=0;if(u<d)var
 w=s;else{var
 f=d,y=s;for(;;){var
 z=d<f?1:0;if(z)var
-A=0<F(c,f)[1+f][3]?1:0,B=A?1-F(c,f)[1+f][4]:A;else
+A=0<H(c,f)[1+f][3]?1:0,B=A?1-H(c,f)[1+f][4]:A;else
 var
 B=z;var
-H=B||(4===F(c,f)[1+f][2]?1:0),C=H?1:y,I=f+1|0;if(v===f){var
+G=B||(4===H(c,f)[1+f][2]?1:0),C=G?1:y,I=f+1|0;if(u===f){var
 w=C;break}var
-f=I,y=C}}gu(function(a,b){if(0<a)F(c,b)[1+b][3]=1;return},g);if(0!==g)F(c,d)[1+d][3]=1;var
+f=I,y=C}}gY(function(a,b){if(0<a)H(c,b)[1+b][3]=1;return},g);if(0!==g)H(c,d)[1+d][3]=1;var
 x=[0,[0,j,t(d),w,0!==g?1:0],0]}else
 var
 x=a;return x}var
-g=u(E);for(;;){if(g){var
+g=v(E);for(;;){if(g){var
 m=g[2];if(m){var
-h=m[1],i=h[2],x=g[1],y=x[2],z=k(y,eb),G=z?k(i,eb):z;if(G){a:{if(!k(y,i)&&!x[3]&&!h[3]&&!h[4]&&!q(i,e3)&&!q(i,pS)){var
+h=m[1],i=h[2],w=g[1],y=w[2],z=k(y,eC),F=z?k(i,eC):z;if(F){a:{if(!k(y,i)&&!w[3]&&!h[3]&&!h[4]&&!q(i,fy)&&!q(i,ra)){var
 A=1;break a}var
 A=2}var
-B=h[1];F(c,B)[1+B][3]=A}var
+B=h[1];H(c,B)[1+B][3]=A}var
 g=m;continue}}return}}function
 X(a,b){var
-d=b,j=0,D=b-1|0,G=E(a);for(;;){if(d>=g)break;if(o(F(c,d)[1+d],G)&&!F(c,d)[1+d][4])break;var
-l=F(c,d)[1+d];a:{var
-H=[0,d,j];if(2===l[2]&&k(E(l[1]),n)){var
+d=b,j=0,D=b-1|0,F=E(a);for(;;){if(d>=g)break;if(n(H(c,d)[1+d],F)&&!H(c,d)[1+d][4])break;var
+l=H(c,d)[1+d];a:{var
+G=[0,d,j];if(2===l[2]&&k(E(l[1]),o)){var
 p=X(l[1],d+1|0)+1|0;break a}var
 p=d+1|0}var
-d=p,j=H}var
+d=p,j=G}var
 f=s(j);if(d<g){var
-e=function(a){return F(c,a)[1+a]};if(q(a,bB)){var
-r=d<g?1:0,I=r?0<e(d)[3]?1:0:r,J=I||V(function(a){return 0<e(a)[3]?1:0},f);if(0===f)e(d)[3]=0;else if(J){gu(function(a,b){if(0===a)e(b)[3]=1;return},f);e(d)[3]=1;var
-i=D;for(;;){if(0===i)break;if(0<F(c,i)[1+i][3])break;var
+e=function(a){return H(c,a)[1+a]};if(q(a,bF)){var
+r=d<g?1:0,I=r?0<e(d)[3]?1:0:r,J=I||U(function(a){return 0<e(a)[3]?1:0},f);if(0===f)e(d)[3]=0;else if(J){gY(function(a,b){if(0===a)e(b)[3]=1;return},f);e(d)[3]=1;var
+i=D;for(;;){if(0===i)break;if(0<H(c,i)[1+i][3])break;var
 i=i-1|0}var
-t=F(c,i)[1+i],x=0===t[2]?1:0,K=x?w(t[1],_U):x,y=1-K;if(y)var
-z=1-V(function(a){return o(F(c,a)[1+a],_V)},f),A=z?1-V(function(a){var
-b=0<F(c,a)[1+a][3]?1:0;if(b){var
+t=H(c,i)[1+i],w=0===t[2]?1:0,K=w?x(t[1],acH):w,y=1-K;if(y)var
+z=1-U(function(a){return n(H(c,a)[1+a],acI)},f),A=z?1-U(function(a){var
+b=0<H(c,a)[1+a][3]?1:0;if(b){var
 d=(a+1|0)<g?1:0;if(d){var
-e=a+1|0;return o(F(c,e)[1+e],_W)}var
+e=a+1|0;return n(H(c,e)[1+e],acJ)}var
 f=d}else
 var
 f=b;return f},f):z;else
 var
-A=y;if(A){W(f,d);e(am(f))[3]=1}}else{u(function(a){e(a)[3]=0;return},f);e(d)[3]=0}}else{var
+A=y;if(A){W(f,d);e(ap(f))[3]=1}}else{v(function(a){e(a)[3]=0;return},f);e(d)[3]=0}}else{var
 m=s(f);a:{if(m){var
-B=m[1];if(o(e(B),_X)){e(B)[4]=1;var
+B=m[1];if(n(e(B),acK)){e(B)[4]=1;var
 h=s(m[2]);break a}}var
 h=f}var
-L=h?0<e(h[1])[3]?1:0:h,M=L||V(function(a){return v(e(a))},h);if(0===h)e(d)[3]=0;else if(M){var
-C=[0,0];u(function(a){var
+L=h?0<e(h[1])[3]?1:0:h,M=L||U(function(a){return u(e(a))},h);if(0===h)e(d)[3]=0;else if(M){var
+C=[0,0];v(function(a){var
 c=C[1];if(c){var
-d=c[1],f=o(e(d),_Y);if(f)var
+d=c[1],f=n(e(d),acL);if(f)var
 b=f;else
 var
-i=v(e(d)),b=i||v(e(a));var
+i=u(e(d)),b=i||u(e(a));var
 h=b?1:b,g=h}else
 var
-g=1;e(a)[3]=g;C[1]=[0,a];return},h);e(d)[3]=1}else{u(function(a){e(a)[3]=0;return},h);e(d)[3]=0}}}return d}var
+g=1;e(a)[3]=g;C[1]=[0,a];return},h);e(d)[3]=1}else{v(function(a){e(a)[3]=0;return},h);e(d)[3]=0}}}return d}var
 J=0,h=0;for(;;){if(h>=g)break;var
-K=F(c,h)[1+h];a:{var
-aw=[0,h,J];if(2===K[2]&&k(E(K[1]),n)){var
-Y=X(K[1],h+1|0)+1|0;break a}var
+L=H(c,h)[1+h];a:{var
+aw=[0,h,J];if(2===L[2]&&k(E(L[1]),o)){var
+Y=X(L[1],h+1|0)+1|0;break a}var
 Y=h+1|0}var
-J=aw,h=Y}W(s(J),g);if(0<g)F(c,0)[1][3]=0;var
-ax=ij(c),y=[0,0],d=[0,0],z=[0,0],ay=ao(function(a){return 1-a[4]})(ax);u(function(a){a:{if(0<a[3]&&0!==d[1]){var
+J=aw,h=Y}W(s(J),g);if(0<g)H(c,0)[1][3]=0;var
+ax=g0(c),y=[0,0],d=[0,0],z=[0,0],ay=at(function(a){return 1-a[4]})(ax);v(function(a){a:{if(0<a[3]&&0!==d[1]){var
 b=y[1];y[1]=[0,s(d[1]),b];z[1]=[0,1<a[3]?1:0,z[1]];d[1]=0;break a}if(0===d[1])z[1]=[0,0,z[1]]}d[1]=[0,a,d[1]];return},ay);if(0!==d[1]){var
 az=y[1];y[1]=[0,s(d[1]),az]}var
-aA=s(y[1]),A=[0,0],aB=s(z[1]),Z=aP(function(a,b){var
+aA=s(y[1]),A=[0,0],aB=s(z[1]),Z=aU(function(a,b){var
 g=A[1];a:{if(a&&g){var
-t=a[1];if(2===t[2]&&w(t[1],_Z)){var
-o=g[1];break a}}var
-o=g?g[1]+4|0:g}a:{if(a){var
-v=a[1];if(2===v[2]&&q(v[1],L)){var
-j=o+4|0;break a}}var
-j=o}u(function(a){if(2===a[2]){if(k(E(a[1]),n)){A[1]=[0,j,A[1]];return}if(w(a[1],_0)){var
+t=a[1];if(2===t[2]&&x(t[1],acM)){var
+n=g[1];break a}}var
+n=g?g[1]+4|0:g}a:{if(a){var
+u=a[1];if(2===u[2]&&q(u[1],N)){var
+j=n+4|0;break a}}var
+j=n}v(function(a){if(2===a[2]){if(k(E(a[1]),o)){A[1]=[0,j,A[1]];return}if(x(a[1],acN)){var
 b=A[1];if(b)A[1]=b[2]}}return},a);var
-h=bE(80);aH(h,da(j,32));function
+h=bJ(80);aH(h,dp(j,32));function
 y(a){if(4!==a[2])return a[1];var
-b=da(j+4|0,32),c=q(a[1],n)?0:cv(10,N(a[1],0,x(a[1])-1|0)),d=i(b,_1);return i(_5,i(r(_4,p(function(a){var
-c=q(a,n)?_3:i(b,a);return i(c,_2)},c)),d))}var
+b=dp(j+4|0,32),c=q(a[1],o)?0:cJ(10,K(a[1],0,w(a[1])-1|0)),d=i(b,acO);return i(acS,i(r(acR,p(function(a){var
+c=q(a,o)?acQ:i(b,a);return i(c,acP)},c)),d))}var
 m=0,l=a;for(;;){if(l){var
 s=l[2],e=l[1];if(s){var
 D=s[1];aH(h,y(e));var
 f=function(c){return function(a){var
 b=2===c[2]?1:0,d=b?q(c[1],a):b;return d}}(e),d=function(c){return function(a){var
-b=2===c[2]?1:0,d=b?q(c[1],a):b;return d}}(D);a:if(d(_6))var
-c=_7;else{if(!f(_8)&&!f(__)){if(!d(_$)&&!d($b)){if(!f($c)&&!d($e)){if(d($f)){var
-c=$g;break a}if(!f($h)&&!d($j)&&!d($k)){if(!d($l)){if(f($s)&&d($t)){var
-c=$u;break a}var
-c=$v;break a}if(!f($m)&&!f($o)){if(0===e[2]&&w(e[1],gH)){if(m)var
-z=m[1],B=2===z[2]?1:0,F=B?q(z[1],L):B,C=F;else
+b=2===c[2]?1:0,d=b?q(c[1],a):b;return d}}(D);a:if(d(acT))var
+c=acU;else{if(!f(acV)&&!f(acX)){if(!d(acY)&&!d(ac0)){if(!f(ac1)&&!d(ac3)){if(d(ac4)){var
+c=ac5;break a}if(!f(ac6)&&!d(ac8)&&!d(ac9)){if(!d(ac_)){if(f(adf)&&d(adg)){var
+c=adh;break a}var
+c=adi;break a}if(!f(ac$)&&!f(adb)){if(0===e[2]&&x(e[1],hb)){if(m)var
+z=m[1],B=2===z[2]?1:0,F=B?q(z[1],N):B,C=F;else
 var
 C=m;if(!C){var
-c=$r;break a}}if(0===e[2]){var
-c=$p;break a}var
-c=$q;break a}var
-c=$n;break a}var
-c=$i;break a}var
-c=$d;break a}var
-c=$a;break a}var
-c=_9}aH(h,c);var
-m=[0,e],l=s;continue}aH(h,y(e))}return[0,b,aQ(h)]}},aA,aB);function
+c=ade;break a}}if(0===e[2]){var
+c=adc;break a}var
+c=add;break a}var
+c=ada;break a}var
+c=ac7;break a}var
+c=ac2;break a}var
+c=acZ;break a}var
+c=acW}aH(h,c);var
+m=[0,e],l=s;continue}aH(h,y(e))}return[0,b,aV(h)]}},aA,aB);function
 M(a){var
-b=cv(32,a[2]);if(b&&!k(b[1],f3)){var
+b=cJ(32,a[2]);if(b&&!k(b[1],gx)){var
 c=b[2];if(c){var
-d=c[2];if(d&&!k(d[1],eb)){var
+d=c[2];if(d&&!k(d[1],eC)){var
 e=d[2];if(e&&!e[2])return[0,[0,c[1],e[1]]]}}}return 0}a:{var
 Q=0,B=Z;for(;;){if(!B)break a;var
 $=B[1];if(0!==M($))break;var
@@ -6087,74 +6287,74 @@ _=e[1];if(0===M(_))break;var
 O=[0,_,O],e=e[2]}}var
 P=s(O);if(0===P)var
 aa=Z;else{var
-aC=es(a2,bY(M)(P)),ac=kZ(function(a){return q(a[1],dY)},aC),ad=function(a,b){var
-c=b[2],d=b[1];return[0,a,m(j($A),d,c)]},S=s(R);if(S)var
-ae=S[1][2],af=2<=x(cJ(ae))?1:0,aD=af?q(N(cJ(ae),0,2),"//"):af,G=1-aD;else
+aC=eZ(a7,b7(M)(P)),ac=lM(function(a){return q(a[1],em)},aC),ad=function(a,b){var
+c=b[2],d=b[1];return[0,a,m(j(adn),d,c)]},S=s(R);if(S)var
+ae=S[1][2],af=2<=w(cZ(ae))?1:0,aD=af?q(K(cZ(ae),0,2),"//"):af,F=1-aD;else
 var
-G=S;var
-aE=ac[1],ag=bX(function(a,b){var
-d=0===a?1:0;if(d)if(G)var
-c=G;else
+F=S;var
+aE=ac[1],ag=b6(function(a,b){var
+d=0===a?1:0;if(d)if(F)var
+c=F;else
 var
-e=0!==R?1:0,c=e?am(P)[1]:e;else
+e=0!==R?1:0,c=e?ap(P)[1]:e;else
 var
-c=d;return ad(c,b)},aE),aF=ac[2],aG=bX(function(a,b){var
+c=d;return ad(c,b)},aE),aF=ac[2],aG=b6(function(a,b){var
 c=0===a?1:0;if(c)var
-e=0!==ag?1:0,d=e||G;else
+e=0!==ag?1:0,d=e||F;else
 var
-d=c;return ad(d,b)},aF),aI=e?[0,[0,1,e[1][2]],e[2]]:e,aa=H(R,H(ag,H(aG,aI)))}var
-ab=r($z,p(function(a){var
-b=i(a[2],$w),c=a[1]?$x:$y;return i(c,b)},aa)),aK=l9(a,b);return t(l9(a,ab),aK)?ab:l([0,a,1,1],$Q)}function
-l$(a,b){var
-ai=a?a[1]:1;return function(E){try{dH[1]=0;aK[1]=0;var
-c=iC(gG(b,E));if(q(c[2],n))l(c[3],$Y);var
-ak=c[5];u(function(a){var
-b=a[1],c=k(b,dY);if(!c)return c;var
-d=h(j($Z),b);return l(a[3],d)},ak);var
-O=au(0,16),al=l5(c);u(function(a){return gC(O,a,c)},al);var
-C=[0,0],L=[0,0],U=c[5];u(function(a){var
-d=a[3],b=a[2],e=a[1],f=D(aK[1]);br(0,function(a){var
-n=q(e,dY),t=n?1-w(b,eC):n;if(t){var
-u=r(XE,eC);l(d,m(j(XF),b,u))}var
-f=_(b,cN);if(f){var
-o=q(e,dY);if(o)var
-v=c[5],g=V(function(a){var
-c=q(a[2],b),d=c?k(a[1],dY):c;return d},v);else
+d=c;return ad(d,b)},aF),aI=e?[0,[0,1,e[1][2]],e[2]]:e,aa=I(R,I(ag,I(aG,aI)))}var
+ab=r(adm,p(function(a){var
+b=i(a[2],adj),c=a[1]?adk:adl;return i(c,b)},aa)),aK=m9(a,b);return t(m9(a,ab),aK)?ab:l([0,a,1,1],adD)}function
+m$(a,b){var
+aj=a?a[1]:1;return function(E){try{d5[1]=0;aK[1]=0;var
+c=jj(ha(b,E));if(q(c[2],o))l(c[3],adL);var
+ak=c[5];v(function(a){var
+b=a[1],c=k(b,em);if(!c)return c;var
+d=h(j(adM),b);return l(a[3],d)},ak);var
+O=aw(0,16),al=mZ(c);v(function(a){return g8(O,a,c)},al);var
+C=[0,0],L=[0,0],W=c[5];v(function(a){var
+d=a[3],b=a[2],e=a[1],f=F(aK[1]);bw(0,function(a){var
+n=q(e,em),t=n?1-x(b,e$):n;if(t){var
+u=r(_o,e$);l(d,m(j(_p),b,u))}var
+f=$(b,c3);if(f){var
+o=q(e,em);if(o)var
+v=c[5],g=U(function(a){var
+c=q(a[2],b),d=c?k(a[1],em):c;return d},v);else
 var
 g=o}else
 var
-g=f;if(g)l(d,aC(j(XG),b,b,b,b,b));var
-p=w([0,e,b],C[1]);if(p)var
+g=f;if(g)l(d,aD(j(_q),b,b,b,b,b));var
+p=x([0,e,b],C[1]);if(p)var
 i=p;else{var
 s=1-f;if(s)var
-x=C[1],i=V(function(a){return q(a[2],b)},x);else
+w=C[1],i=U(function(a){return q(a[2],b)},w);else
 var
-i=s}if(i)l(d,h(j(XH),b));C[1]=[0,[0,e,b],C[1]];return 0});if(f<D(aK[1]))L[1]=[0,d,L[1]];return},U);var
-W=p(function(a){return a[1]},cN),X=ao(function(a){var
-d=i(a,XI),b=q(ew(c[1]),d),e=b?q(c[2],n):b;return e})(W),$=H(l5(c),X),aa=c[5],J=[0,0],ab=p(function(a){return a[2]},aa),f=function(a,b){J[1]=[0,[0,a,b],J[1]];return},d=function(a){var
+i=s}if(i)l(d,h(j(_r),b));C[1]=[0,[0,e,b],C[1]];return 0});if(f<F(aK[1]))L[1]=[0,d,L[1]];return},W);var
+X=p(function(a){return a[1]},c3),Z=at(function(a){var
+d=i(a,_s),b=q(e5(c[1]),d),e=b?q(c[2],o):b;return e})(X),aa=I(mZ(c),Z),ab=c[5],G=[0,0],ac=p(function(a){return a[2]},ab),f=function(a,b){G[1]=[0,[0,a,b],G[1]];return},d=function(a){var
 b=a[4];if(b){var
-c=b[1],e=c[2];u(function(a){return d(a[3])},e);d(c[3])}else
-f(a[1],a[3]);return u(d,a[2])},x=function(a){var
+c=b[1],e=c[2];v(function(a){return d(a[3])},e);d(c[3])}else
+f(a[1],a[3]);return v(d,a[2])},w=function(a){var
 c=a;for(;;){var
 b=c[1];switch(b[0]){case
 10:var
 h=b[3],e=b[1];break;case
-11:x(b[1]);var
-k=b[3];return u(function(a){var
+11:w(b[1]);var
+k=b[3];return v(function(a){var
 b=a[3][1];if(6===b[0]&&q(a[1],af))return f(b[1],a[3][2]);return K(a)},k);case
 12:var
 i=b[3],j=b[1];if(!i)return f(j,c[2]);f(j,c[2]);var
 c=i[1];continue;case
-16:x(b[1]);var
-l=b[2];return u(function(a){f(a[1][1],a[3]);var
+16:w(b[1]);var
+l=b[2];return v(function(a){f(a[1][1],a[3]);var
 c=a[2];a:if(c){var
 e=c[1][3];if(e){d(e[1]);break a}}var
-b=a[4];return 0===b[0]?x(b[1]):z(b[1])},l);case
-17:return u(x,b[1]);case
+b=a[4];return 0===b[0]?w(b[1]):z(b[1])},l);case
+17:return v(w,b[1]);case
 18:var
-g=b[1],m=g[2];u(function(a){return d(a[3])},m);d(g[3]);return z(g[4]);case
+g=b[1],m=g[2];v(function(a){return d(a[3])},m);d(g[3]);return z(g[4]);case
 21:return d(b[1]);case
-22:d(b[1]);return u(K,cu(b[3],0));case
+22:d(b[1]);return v(K,cI(b[3],0));case
 7:case
 8:var
 h=b[2],e=b[1];break;case
@@ -6164,819 +6364,929 @@ h=b[2],e=b[1];break;case
 15:case
 19:case
 20:var
-c=b[1];continue;default:return}f(e,c[2]);return u(function(a){var
-b=a[3][1];if(6===b[0]&&q(e,bk)&&q(a[1],dh))return f(b[1],a[3][2]);return K(a)},h)}},K=function(a){return x(a[3])},z=function(a){return u(function(a){switch(a[0]){case
-0:d(a[4]);return x(a[5]);case
+c=b[1];continue;default:return}f(e,c[2]);return v(function(a){var
+b=a[3][1];if(6===b[0]&&q(e,br)&&q(a[1],dw))return f(b[1],a[3][2]);return K(a)},h)}},K=function(a){return w(a[3])},z=function(a){return v(function(a){switch(a[0]){case
+0:d(a[4]);return w(a[5]);case
 3:var
 b=a[1];break;default:var
-b=a[2]}return x(b)},a)},P=c[7];u(function(a){var
-b=a[4];u(function(a){return f(a[1],a[2])},b);var
-c=a[5];return u(function(a){return d(a[3])},c)},P);var
-R=c[8];u(function(a){var
-b=a[3];return u(function(a){var
-b=a[4];u(function(a){return d(a[3])},b);return d(a[5])},b)},R);var
-S=c[6];u(function(a){var
-b=a[5];u(function(a){return f(a[1],a[2])},b);u(d,a[3]);var
-c=a[4];return u(function(a){return f(a[1],a[2])},c)},S);var
-T=c[9];u(function(a){var
+b=a[2]}return w(b)},a)},P=c[7];v(function(a){var
+b=a[4];v(function(a){return f(a[1],a[2])},b);var
+c=a[5];return v(function(a){return d(a[3])},c)},P);var
+Q=c[8];v(function(a){var
+b=a[3];return v(function(a){var
+b=a[4];v(function(a){return d(a[3])},b);return d(a[5])},b)},Q);var
+T=c[6];v(function(a){var
+b=a[5];v(function(a){return f(a[1],a[2])},b);v(d,a[3]);var
+c=a[4];return v(function(a){return f(a[1],a[2])},c)},T);var
+V=c[9];v(function(a){var
 b=a[1];if(typeof
 b!=="number")if(0===b[0])d(b[3]);else
 f(b[1],b[2]);var
-c=a[7];u(function(a){return d(a[3])},c);d(a[8]);return z(a[9])},T);z(c[10]);var
-N=s(J[1]),M=[0,0],ac=k0(function(a,b){var
-c=b[2],d=a[2];return a2([0,d[2],d[3]],[0,c[2],c[3]])},N);u(function(a){var
-c=a[2],b=a[1];return br(0,function(a){if(!w(b,ab)&&!w(b,$)&&!w(b,M[1])){M[1]=[0,b,M[1]];if(q(b,ei))return l(c,XJ);if(w(b,eC))return l(c,m(j(XK),b,b));var
+c=a[7];v(function(a){return d(a[3])},c);d(a[8]);return z(a[9])},V);z(c[10]);var
+N=s(G[1]),M=[0,0],ad=i0(function(a,b){var
+c=b[2],d=a[2];return a7([0,d[2],d[3]],[0,c[2],c[3]])},N);v(function(a){var
+c=a[2],b=a[1];return bw(0,function(a){if(!x(b,ac)&&!x(b,aa)&&!x(b,M[1])){M[1]=[0,b,M[1]];if(q(b,eJ))return l(c,_t);if(x(b,e$))return l(c,m(j(_u),b,b));var
 e=ae(O,b);if(!e)return e;var
-d=e[1];if(k(d[2],n)){var
-g=ew(d[1]);return l(c,v(j(XL),b,g,b))}var
-f=d[4],h=f?f[1][1]:XN,i=ew(d[1]);return l(c,I(j(XM),b,i,h,b))}return 0})},ac);var
-ag=c[5];u(function(a){var
-d=a[3],b=a[2],c=k(a[1],dY),g=c?_(b,cN):c;return br(0,function(a){var
+d=e[1];if(k(d[2],o)){var
+g=e5(d[1]);return l(c,u(j(_v),b,g,b))}var
+f=d[4],h=f?f[1][1]:_x,i=e5(d[1]);return l(c,J(j(_w),b,i,h,b))}return 0})},ad);var
+ah=c[5];v(function(a){var
+d=a[3],b=a[2],c=k(a[1],em),g=c?$(b,c3):c;return bw(0,function(a){var
 e=1-g;if(e)var
-f=1-kY(d,L[1]),c=f?1-V(function(a){return q(a[1],b)},N):f;else
+f=1-lL(d,L[1]),c=f?1-U(function(a){return q(a[1],b)},N):f;else
 var
-c=e;return c?l(d,h(j(XO),b)):c})},ag);ez(g);var
-an=br(0,function(a){var
-i=lQ(c),ak=[0,0];function
-K(a,b){var
-c=Z(b,a);if(c)return c[1];throw o(G,1)}function
-aQ(a,b){if(typeof
-a!=="number"&&9===a[0]){var
-c=Z(b,a[2]);if(c)return c[1];throw o(G,1)}throw o(G,1)}function
-aR(a){if(typeof
+c=e;return c?l(d,h(j(_y),b)):c})},ah);e8(g);var
+am=bw(0,function(a){var
+i=mK(c),Z=[0,0];function
+z(a,b){var
+c=_(b,a);if(c)return c[1];throw n(D,1)}function
+aJ(a,b){if(typeof
+a!=="number"&&13===a[0]){var
+c=_(b,a[2]);if(c)return c[1];throw n(D,1)}throw n(D,1)}function
+aL(a){if(typeof
 a!=="number")switch(a[0]){case
-9:case
-10:return a[1]}throw o(G,1)}function
-C(a){var
+13:case
+14:return a[1]}throw n(D,1)}function
+w(a){var
 b=a[1];if(typeof
-b!=="number"&&0===b[0])return b[1];throw o(G,1)}function
-S(a,b){var
+b!=="number"&&0===b[0])return b[1];throw n(D,1)}function
+K(a,b){var
 d=a,c=b;for(;;){a:if(typeof
 d!=="number"){switch(d[0]){case
 2:if(typeof
-c!=="number"&&2===c[0])return 0===dO([0,d[1],d[2]],[0,c[1],c[2]])?1:0;break;case
+c!=="number"&&2===c[0])return 0===eb([0,d[1],d[2]],[0,c[1],c[2]])?1:0;break;case
 3:if(typeof
 c!=="number"&&3===c[0])return q(d[1],c[1]);break;case
 4:if(typeof
 c!=="number"&&4===c[0])return q(d[1],c[1]);break;case
-9:if(typeof
-c!=="number"&&9===c[0]){var
+13:if(typeof
+c!=="number"&&13===c[0]){var
 e=c[2],f=d[2],g=q(d[1],c[1]);if(g){var
-m=D(e),h=D(f)===m?1:0;if(h)return bp(function(a){var
-b=Z(a[1],e);return b?S(a[2],b[1]):b},f);var
+m=F(e),h=F(f)===m?1:0;if(h)return bk(function(a){var
+b=_(a[1],e);return b?K(a[2],b[1]):b},f);var
 i=h}else
 var
 i=g;return i}break;case
-11:if(typeof
-c!=="number"&&11===c[0]){var
-j=c[1],k=d[1],n=D(j),l=D(k)===n?1:0;return l?kX(S,k,j):l}break;case
-13:if(typeof
-c!=="number"&&13===c[0]){var
+15:if(typeof
+c!=="number"&&15===c[0]){var
+j=c[1],k=d[1],o=F(j),l=F(k)===o?1:0;return l?lK(K,k,j):l}break;case
+17:if(typeof
+c!=="number"&&17===c[0]){var
 d=d[1],c=c[1];continue}break;case
-14:if(typeof
-c!=="number"&&14===c[0])return q(d[1],c[1]);break;case
+18:if(typeof
+c!=="number"&&18===c[0])return q(d[1],c[1]);break;case
 0:case
 1:case
-5:case
-6:break a}throw o(G,1)}return t(d,c)}}function
-n(a,b,c){var
-g=b,L=c;for(;;){ak[1]+=-1;if(ak[1]<=0)throw o(G,1);var
-u=function(c){return function(a){return p(function(a){var
-b=h(c,a[3]);return[0,a[1],b]},a)}}(g),d=L[1];a:{b:{switch(d[0]){case
+9:case
+10:break a}throw n(D,1)}return t(d,c)}}function
+C(a,b,c){var
+f=b,v=c;for(;;){Z[1]+=-1;if(Z[1]<=0)throw n(D,1);var
+s=function(c){return function(a){return p(function(a){var
+b=h(c,a[3]);return[0,a[1],b]},a)}}(f),d=v[1];a:{b:{switch(d[0]){case
 0:return[0,d[1]];case
 1:return[1,d[1]];case
 2:return[2,d[1],d[2]];case
 3:return[3,d[1]];case
 4:return[4,d[1]];case
 5:var
-bH=d[1];return[5,r(Ly,p(function(a){if(0===a[0])return a[1];var
-d=a[1],l=d[2],c=aG(aQ,K(g,d[1]),l),f=d[4];a:{if(f){var
-e=f[1];b:if(typeof
+br=d[1];return[9,r(N$,p(function(a){if(0===a[0])return a[1];var
+d=a[1],l=d[2],c=aG(aJ,z(f,d[1]),l),g=d[4];a:{if(g){var
+e=g[1];b:if(typeof
 e!=="number"){switch(e[0]){case
 3:case
 13:if(typeof
-c!=="number"&&9===c[0]){var
-h=c[1];break}throw o(G,1);case
+c!=="number"&&13===c[0]){var
+h=c[1];break}throw n(D,1);case
 0:case
 1:case
 4:var
 h=e[1];break;default:break b}var
-j=ae(i[2],[0,h,Lx]);if(!j)throw o(G,1);var
-k=j[1][1],b=x(k,[0,[0,C(k),c],0]);break a}}var
+j=ae(i[2],[0,h,N_]);if(!j)throw n(D,1);var
+k=j[1][1],b=o(k,[0,[0,w(k),c],0]);break a}}var
 b=c}if(typeof
 b!=="number")switch(b[0]){case
-0:return bW(bw,b[1]);case
-1:return gQ(b[1]);case
-2:return fI([0,b[1],b[2]]);case
-6:return b[1]?Lv:Lw;case
+0:return b5(bA,b[1]);case
+1:return hk(b[1]);case
+2:return ga([0,b[1],b[2]]);case
+10:return b[1]?N8:N9;case
 3:case
-5:return b[1]}throw o(G,1)},bH))];case
+5:case
+9:return b[1]}throw n(D,1)},br))];case
 6:var
-aP=Z(d[1],g);if(aP)return aP[1];throw o(G,1);case
+aK=_(d[1],f);if(aK)return aK[1];throw n(D,1);case
 7:var
-m=d[1];if(k(m,bP)&&k(m,eP)&&k(m,dq)){var
-al=d[2];if(aB(e(m,0))){var
-aS=ae(i[3],m);if(!aS){if(w(m,dI))return[10,m];var
-aW=al,an=m;break b}var
-aT=aS[1],bI=u(al),U=x(aT[1],bI),aU=L[3];if(typeof
-U!=="number"&&7===U[0]){var
-aV=aT[3];if(typeof
-aV!=="number"&&6===aV[0]&&aU&&!fE(aU[1]))return U[1]}return U}if(!_(m,g))throw o(G,1);var
-bN=u(al),V=at(m,g);if(typeof
-V!=="number"&&12===V[0]){var
-ap=V[1];if(!ap[1]){var
-bO=V[2],bQ=ap[2],bR=H(p(function(a){var
-b=a[1];return[0,b,K(bN,b)]},bQ),bO);return T(ap[4],bR)}}throw o(G,1)}break a;case
+l=d[1];c:{if(k(l,ca)){if(k(l,bW)){if(!k(l,bZ)){var
+ah=d[2];if(!ah)break c;if(ah[2])break c;var
+aj=h(f,ah[1][3]);if(typeof
+aj!=="number"&&5===aj[0])return[6,aj[1]];throw n(D,1)}if(!k(l,be)){var
+ad=d[2];if(!ad)break c;if(ad[2])break c;var
+af=h(f,ad[1][3]);if(typeof
+af!=="number"&&9===af[0])return[5,af[1]];throw n(D,1)}if(k(l,fl)&&k(l,dG))break c}break a}var
+ak=d[2];if(ak&&!ak[2]){var
+al=h(f,ak[1][3]);if(typeof
+al!=="number"&&5===al[0])return[7,al[1]];throw n(D,1)}}var
+aa=d[2];if(aC(e(l,0))){var
+aM=ae(i[3],l);if(!aM){if(x(l,d6))return[14,l];var
+aQ=aa,ab=l;break b}var
+aN=aM[1],bs=s(aa),M=o(aN[1],bs),aO=v[3];if(typeof
+M!=="number"&&11===M[0]){var
+aP=aN[3];if(typeof
+aP!=="number"&&6===aP[0]&&aO&&!f9(aO[1]))return M[1]}return M}if(!$(l,f))throw n(D,1);var
+bv=s(aa),N=as(l,f);if(typeof
+N!=="number"&&16===N[0]){var
+ac=N[1];if(!ac[1]){var
+bw=N[2],bx=ac[2],by=I(p(function(a){var
+b=a[1];return[0,b,z(bv,b)]},bx),bw);return L(ac[4],by)}}throw n(D,1);case
 8:var
-aW=d[2],an=d[1];break b;case
+aQ=d[2],ab=d[1];break b;case
 9:var
-bS=d[2];return aQ(h(g,d[1]),bS);case
+bz=d[2];return aJ(h(f,d[1]),bz);case
 10:var
-W=d[1],aX=d[2];if(A(i[4],[0,W,aX])){var
-aY=B(i[4],[0,W,aX])[1];if(aY[6])throw o(G,1);return x(aY,u(d[3]))}if(k(W,cr)){if(!k(W,bC)&&!k(d[2],fc)){var
-aq=d[3];if(aq&&!aq[2]){var
-as=h(g,aq[1][3]);if(typeof
-as!=="number"&&11===as[0]){var
-bT=as[1],aZ=lB(p(function(a){if(typeof
+C=d[1],aR=d[2];if(A(i[4],[0,C,aR])){var
+aS=B(i[4],[0,C,aR])[1];if(aS[6])throw n(D,1);return o(aS,s(d[3]))}if(k(C,cB)){if(k(C,be)){if(!k(C,bH)&&!k(d[2],fK)){var
+am=d[3];if(am&&!am[2]){var
+an=h(f,am[1][3]);if(typeof
+an!=="number"&&15===an[0]){var
+bB=an[1],aT=mv(p(function(a){if(typeof
 a!=="number"&&0===a[0]){var
-b=a[1];if(Y(b,Lz)&&eo(b,LA))return bK(b);return-1}throw o(G,1)},bT));return aZ?[7,[3,aZ[1]]]:LB}throw o(G,1)}}}else if(!k(d[2],f8)){var
-au=d[3];if(au&&!au[2]){var
-av=h(g,au[1][3]);if(typeof
-av!=="number"&&11===av[0])return lX(av[1]);throw o(G,1)}}break;case
+b=a[1];if(Y(b,Oa)&&eR(b,Ob))return bR(b);return-1}throw n(D,1)},bB));return aT?[11,[3,aT[1]]]:Oc}throw n(D,1)}}}else if(!k(d[2],gs)){var
+ao=d[3];if(ao&&!ao[2]){var
+aq=h(f,ao[1][3]);if(typeof
+aq!=="number"&&15===aq[0])return hp(aq[1]);throw n(D,1)}}}else if(!k(d[2],gC)){var
+ar=d[3];if(ar&&!ar[2]){var
+at=h(f,ar[1][3]);if(typeof
+at!=="number"&&15===at[0])return mR(at[1]);throw n(D,1)}}break;case
 11:var
-n=d[3],f=d[2],M=d[1],l=h(g,M);c:{if(typeof
-l==="number"){if(1!==l)break c}else
-switch(l[0]){case
-9:var
-X=l[1];if(q(f,aj)&&!A(i[2],[0,X,LD]))return[6,S(l,h(g,am(n)[3]))];if(q(f,a9)&&A(i[2],[0,X,LE])){var
-ba=B(i[2],[0,X,LF])[1];return x(ba,[0,[0,C(ba),l],0])}var
-bb=M[3];d:{if(bb){var
-bc=bb[1];if(typeof
-bc!=="number"&&13===bc[0]){var
-bd=1;break d}}var
-bd=0}if(bd){var
-az=B(i[2],[0,X,f])[1];if(az[6])throw o(G,1);var
-b0=u(n);return x(az,[0,[0,C(az),l],b0])}var
-be=l[2],bf=Z(f,be);d:{if(bf){var
-bg=bf[1];if(typeof
-bg!=="number"&&12===bg[0]){var
-bh=1;break d}}var
-bh=0}if(!bh)break c;var
-b2=u(n),$=at(f,be);if(typeof
-$!=="number"&&12===$[0]){var
-aA=$[1];if(!aA[1]){var
-b4=$[2],b5=aA[2],b6=H(p(function(a){var
-b=a[1];return[0,b,K(b2,b)]},b5),b4);return T(aA[4],b6)}}throw o(G,1);case
-10:if(q(f,a9))return[5,at(l[1],iE)];break c;case
-11:case
-13:case
-14:break;default:break c}if(q(f,aj))return[6,S(l,h(g,am(n)[3]))];if(typeof
-l!=="number")switch(l[0]){case
-11:var
-bU=p(function(a){var
-b=h(g,a[3]);return[0,a[1],b]},n),j=l[1],v=function(a){return K(bU,a)},bt=bo(f,bJ);if(0<=bt){if(0>=bt)return[6,0===j?1:0];if(!k(f,e1)){var
-aE=v(LS);if(typeof
-aE!=="number"&&5===aE[0]){var
-b_=p(function(a){if(typeof
-a!=="number"&&5===a[0])return a[1];throw o(G,1)},j);return[5,r(aE[1],b_)]}throw o(G,1)}if(!k(f,hr)){var
-bv=s(j);return bv?[13,bv[1]]:1}if(!k(f,bx))return[0,a4(D(j))];if(!k(f,g4))return[11,p(function(a){return E(v(LR),[0,a,0])},j)];if(!k(f,fY)){var
-aD=function(a,b){if(typeof
-a!=="number")a:switch(a[0]){case
-7:var
-c=a[1];if(typeof
-c!=="number")switch(c[0]){case
-0:if(typeof
-b!=="number"&&0===b[0]){var
-g=b[1],d=c[1],h=cc(d,g);b:{if(Y(d,LI)===Y(g,LH)&&Y(h,LK)!==Y(d,LJ)){var
-e=0;break b}var
-e=[0,h]}return e?[7,[0,e[1]]]:LL}break a;case
-1:if(typeof
-b!=="number"&&1===b[0]){var
-f=c[1]+b[1];if(!fv(f))return LM;var
-k=f==0.?0.:f;return[7,[1,k]]}break a;case
-2:if(typeof
-b!=="number"&&2===b[0]){var
-i=gT(gR,[0,c[1],c[2]],[0,b[1],b[2]]);if(!i)return LN;var
-j=i[1];return[7,[2,j[1],j[2]]]}break a}break;case
-8:return a}throw o(G,1)};if(!j)throw o(G,1);var
-bu=j[1];if(typeof
-bu!=="number")switch(bu[0]){case
-1:return aG(aD,LP,j);case
-2:return aG(aD,LQ,j)}return aG(aD,LO,j)}}else if(k(f,g9)){if(!k(f,e7))return[11,H(j,[0,v(LZ),0])];if(!k(f,hJ))return[11,ao(function(a){return t(E(v(LY),[0,a,0]),LX)})(j)];if(!k(f,hM)){var
-by=cg(function(a){return t(E(v(LW),[0,a,0]),LV)},j);return by?[13,by[1]]:1}if(!k(f,hh))return j?[13,j[1]]:1;if(!k(f,c2)){var
-aF=v(LT);if(typeof
-aF!=="number"&&0===aF[0]){var
-aH=aF[1];if(Y(aH,LU)&&bn(aH,a4(D(j))))return[13,c$(j,bK(aH))];return 1}throw o(G,1)}}else{var
-aI=v(L0),b$=v(L1);if(!j)throw o(G,1);var
-ca=E(aI,[0,j[1],[0,b$,0]]),z=ca,P=j[2];for(;;){if(!P)return z;var
-bz=P[2],bA=P[1];if(typeof
-z!=="number")switch(z[0]){case
-7:var
-z=E(aI,[0,bA,[0,z[1],0]]),P=bz;continue;case
-8:return z}var
-z=E(aI,[0,bA,[0,z,0]]),P=bz}}throw o(G,1);case
+m=d[3],j=d[2],E=d[1],g=h(f,E);c:{if(typeof
+g==="number"){if(1!==g)break c}else
+switch(g[0]){case
 13:var
-a5=l[1];if(q(f,eS))return a5;if(q(f,fX))return[7,a5];break c;case
-14:var
-a6=M[3];d:{var
-bV=l[1];if(a6){var
-a8=a6[1];if(typeof
-a8!=="number"&&13===a8[0]){var
+O=g[1];if(q(j,ag)&&!A(i[2],[0,O,Oe]))return[10,K(g,h(f,ap(m)[3]))];if(q(j,bb)&&A(i[2],[0,O,Of])){var
+a2=B(i[2],[0,O,Og])[1];return o(a2,[0,[0,w(a2),g],0])}var
+a3=E[3];d:{if(a3){var
+a4=a3[1];if(typeof
+a4!=="number"&&13===a4[0]){var
+a5=1;break d}}var
+a5=0}if(a5){var
+ay=B(i[2],[0,O,j])[1];if(ay[6])throw n(D,1);var
+bI=s(m);return o(ay,[0,[0,w(ay),g],bI])}var
+a7=g[2],a8=_(j,a7);d:{if(a8){var
+a9=a8[1];if(typeof
+a9!=="number"&&16===a9[0]){var
 a_=1;break d}}var
 a_=0}if(!a_)break c;var
-a$=M[3];if(a$){var
-ax=a$[1];if(typeof
-ax!=="number"&&13===ax[0]){var
-N=i[1][4],bX=ax[1],af=lm(N),bY=0;if(1-af)iw(N);try{var
-aN=N[2],ag=[0,bY],aO=aN.length-1-1|0,bE=0;if(aO>=0){var
-J=bE;for(;;){var
-bF=ag[1],I=F(aN,J)[1+J],R=bF;for(;;){if(!I)break;var
-aK=I[2],bB=I[1],bD=I[3];d:{if(_(bX,aK[5])&&_(bV,aK[4])){var
-aL=[0,bB,R];break d}var
-aL=R}var
-I=bD,R=aL}ag[1]=R;var
-bG=J+1|0;if(aO===J)break;var
-J=bG}}if(1-af)iw(N);var
-ai=ag[1]}catch(f){var
-aM=ad(f);if(af)throw o(aM,0);iw(N);throw o(aM,0)}if(ai&&!ai[2]){var
-ay=B(i[2],[0,ai[1],f])[1];if(ay[6])throw o(G,1);var
-bZ=u(n);return x(ay,[0,[0,C(ay),l],bZ])}throw o(G,1)}}throw o([0,y,LC],1)}if(q(f,eS)){var
-L=am(n)[3];continue}if(q(f,fX))return[8,h(g,am(n)[3])]}var
-a0=u(n),a2=M[3];if(!a2)throw o(G,1);var
-a3=iH(i[1],i[2],a2[1],f);if(!a3)return lY(l,f,a0);var
-aw=B(i[2],[0,a3[1],f])[1];if(aw[6])throw o(G,1);return x(aw,[0,[0,C(aw),l],a0]);case
-12:var
-aa=d[1];if(!k(aa,a7))return[6,q(d[2],cy)];if(!k(aa,a1)&&!k(d[2],b3)){var
-bk=d[3];if(bk)return[13,h(g,bk[1])]}if(!d[3]&&A(i[1][4],aa))return[14,d[2]];if(!k(aa,a1))return 1;if(!k(d[2],b9)){var
-bj=d[3];return bj?[7,h(g,bj[1])]:LG}var
-bi=d[3];if(bi)return[8,h(g,bi[1])];throw o(G,1);case
+bJ=s(m),P=as(j,a7);if(typeof
+P!=="number"&&16===P[0]){var
+az=P[1];if(!az[1]){var
+bK=P[2],bL=az[2],bM=I(p(function(a){var
+b=a[1];return[0,b,z(bJ,b)]},bL),bK);return L(az[4],bM)}}throw n(D,1);case
+14:if(q(j,bb))return[9,as(g[1],jl)];break c;case
+15:case
+17:case
+18:break;default:break c}if(q(j,ag))return[10,K(g,h(f,ap(m)[3]))];if(typeof
+g!=="number")switch(g[0]){case
 15:var
-ab=h(g,d[1]);if(typeof
-ab!=="number")switch(ab[0]){case
-7:return ab[1];case
-8:throw o([0,gP,ab[1]],1)}throw o(G,1);case
+bC=p(function(a){var
+b=h(f,a[3]);return[0,a[1],b]},m);return bq(g[1],j,bC);case
+17:var
+aX=g[1];if(q(j,fp))return aX;if(q(j,gq))return[11,aX];break c;case
+18:var
+aY=E[3];d:{var
+bD=g[1];if(aY){var
+aZ=aY[1];if(typeof
+aZ!=="number"&&13===aZ[0]){var
+a0=1;break d}}var
+a0=0}if(!a0)break c;var
+a1=E[3];if(a1){var
+aw=a1[1];if(typeof
+aw!=="number"&&13===aw[0]){var
+F=i[1][4],bE=aw[1],V=l8(F),bF=0;if(1-V)jc(F);try{var
+aH=F[2],W=[0,bF],aI=aH.length-1-1|0,bn=0;if(aI>=0){var
+u=bn;for(;;){var
+bo=W[1],t=H(aH,u)[1+u],J=bo;for(;;){if(!t)break;var
+aD=t[2],bl=t[1],bm=t[3];d:{if($(bE,aD[5])&&$(bD,aD[4])){var
+aE=[0,bl,J];break d}var
+aE=J}var
+t=bm,J=aE}W[1]=J;var
+bp=u+1|0;if(aI===u)break;var
+u=bp}}if(1-V)jc(F);var
+X=W[1]}catch(f){var
+aF=S(f);if(V)throw n(aF,0);jc(F);throw n(aF,0)}if(X&&!X[2]){var
+ax=B(i[2],[0,X[1],j])[1];if(ax[6])throw n(D,1);var
+bG=s(m);return o(ax,[0,[0,w(ax),g],bG])}throw n(D,1)}}throw n([0,y,Od],1)}if(q(j,fp)){var
+v=ap(m)[3];continue}if(q(j,gq))return[12,h(f,ap(m)[3])]}var
+aU=s(m),aV=E[3];if(!aV)throw n(D,1);var
+aW=jo(i[1],i[2],aV[1],j);if(!aW)return mS(g,j,aU);var
+au=B(i[2],[0,aW[1],j])[1];if(au[6])throw n(D,1);return o(au,[0,[0,w(au),g],aU]);case
+12:var
+Q=d[1];if(!k(Q,a$))return[10,q(d[2],cN)];if(!k(Q,a6)&&!k(d[2],cb)){var
+bd=d[3];if(bd)return[17,h(f,bd[1])]}if(!d[3]&&A(i[1][4],Q))return[18,d[2]];if(!k(Q,a6))return 1;if(!k(d[2],ci)){var
+bc=d[3];return bc?[11,h(f,bc[1])]:Oh}var
+ba=d[3];if(ba)return[12,h(f,ba[1])];throw n(D,1);case
+15:var
+T=h(f,d[1]);if(typeof
+T!=="number")switch(T[0]){case
+11:return T[1];case
+12:throw n([0,hj,T[1]],1)}throw n(D,1);case
 16:var
-O=h(g,d[1]),b7=function(b){return function(a){var
+G=h(f,d[1]),bN=function(b){return function(a){var
 d=a[1];a:if(0===d[0]){var
 c=d[2];b:{if(typeof
 b==="number"){if(0===b)break b}else
 switch(b[0]){case
-14:return q(c,b[1]);case
-6:case
-7:case
-8:case
-13:break;default:break b}c:{if(!k(c,ah)){if(typeof
-b!=="number"&&8===b[0])break c;break a}d:{if(!k(c,ef)){if(typeof
-b!=="number"&&6===b[0]){if(b[1])break a;break d}break a}e:{if(k(c,dy)){if(!k(c,b9)){if(typeof
-b!=="number"&&7===b[0])break c;break a}if(!k(c,b3)){if(typeof
-b!=="number"&&13===b[0])break e;break a}if(k(c,cy))break a;if(typeof
-b!=="number"&&6===b[0]){if(b[1])break d;break a}break a}if(typeof
+18:return q(c,b[1]);case
+10:case
+11:case
+12:case
+17:break;default:break b}c:{if(!k(c,ai)){if(typeof
+b!=="number"&&12===b[0])break c;break a}d:{if(!k(c,eG)){if(typeof
+b!=="number"&&10===b[0]){if(b[1])break a;break d}break a}e:{if(k(c,dV)){if(!k(c,ci)){if(typeof
+b!=="number"&&11===b[0])break c;break a}if(!k(c,cb)){if(typeof
+b!=="number"&&17===b[0])break e;break a}if(k(c,cN))break a;if(typeof
+b!=="number"&&10===b[0]){if(b[1])break d;break a}break a}if(typeof
 b!=="number")break a}return 1}return 1}return 1}}else if(typeof
 b!=="number")switch(b[0]){case
-9:case
-10:var
-e=Q(i[1],[0,d[1],0,a[3],0]),f=b1(i[1],e);return w(aR(b),f)}return 0}}(O),bl=cg(b7,d[2]);if(!bl)throw o(G,1);var
-bm=bl[1],bp=bm[2];if(bp){var
-bq=bp[1][1];c:{if(typeof
-O!=="number")switch(O[0]){case
-7:case
-8:case
-13:var
-br=[0,[0,bq,O[1]],g];break c}var
-br=[0,[0,bq,O],g]}var
-ac=br}else
-var
-ac=g;var
-aC=bm[4];if(0===aC[0]){var
-g=ac,L=aC[1];continue}var
-bs=aC[1];return a<50?aJ(a+1|0,ac,bs):ar(aJ,[0,ac,bs]);case
+13:case
+14:var
+e=R(i[1],[0,d[1],0,a[3],0]),f=b_(i[1],e);return x(aL(b),f)}return 0}}(G),bf=cp(bN,d[2]);if(!bf)throw n(D,1);var
+bg=bf[1],bh=bg[2];if(bh){var
+bi=bh[1][1];c:{if(typeof
+G!=="number")switch(G[0]){case
+11:case
+12:case
 17:var
-b8=d[1];return[11,p(function(a){return h(g,a)},b8)];case
-18:return[12,d[1],g];case
+bj=[0,[0,bi,G[1]],f];break c}var
+bj=[0,[0,bi,G],f]}var
+U=bj}else
+var
+U=f;var
+aA=bg[4];if(0===aA[0]){var
+f=U,v=aA[1];continue}var
+bk=aA[1];return a<50?aB(a+1|0,U,bk):av(aB,[0,U,bk]);case
+17:var
+bO=d[1];return[15,p(function(a){return h(f,a)},bO)];case
+18:return[16,d[1],f];case
 19:case
 20:var
-L=d[1];continue;case
+v=d[1];continue;case
 21:case
-22:break a}throw o(G,1)}var
-bL=u(aW),bM=B(i[1][6],an);return[9,an,p(function(a){var
-b=a[1];return[0,b,K(bL,b)]},bM)]}throw o(G,1)}}function
-aJ(a,b,c){var
-d=b,f=c;for(;;){if(!f)throw o(G,1);var
+22:break a}throw n(D,1)}var
+bt=s(aQ),bu=B(i[1][6],ab);return[13,ab,p(function(a){var
+b=a[1];return[0,b,z(bt,b)]},bu)]}throw n(D,1)}}function
+aB(a,b,c){var
+d=b,f=c;for(;;){if(!f)throw n(D,1);var
 e=f[1];switch(e[0]){case
 0:var
-s=f[2],t=h(d,e[5]),d=[0,[0,e[2],t],d],f=s;break;case
+r=f[2],s=h(d,e[5]),d=[0,[0,e[2],s],d],f=r;break;case
 1:var
-i=e[2][1];if(14!==i[0])throw o([0,fH,h(d,e[2])],1);var
+i=e[2][1];if(14!==i[0])throw n([0,f$,h(d,e[2])],1);var
 j=i[1],k=function(a){return p(function(a){var
-b=h(d,a[3]);return[0,a[1],b]},a)},l=j[1],u=13===l[0]?l[1]:j,g=u[1];a:{switch(g[0]){case
+b=h(d,a[3]);return[0,a[1],b]},a)},l=j[1],t=13===l[0]?l[1]:j,g=t[1];a:{switch(g[0]){case
 10:var
 m=g[3];break a;case
 11:var
-v=h(d,g[1]);throw o([0,eJ,[0,v],k(g[3])],1);case
+u=h(d,g[1]);throw n([0,fg,[0,u],k(g[3])],1);case
 22:var
-q=g[3];if(q){var
-m=q[1];break a}break}throw o(G,1)}throw o([0,eJ,0,k(m)],1);case
+o=g[3];if(o){var
+m=o[1];break a}break}throw n(D,1)}throw n([0,fg,0,k(m)],1);case
 2:var
-r=e[2];return a<50?n(a+1|0,d,r):ar(n,[0,d,r]);default:h(d,e[1]);var
+q=e[2];return a<50?C(a+1|0,d,q):av(C,[0,d,q]);default:h(d,e[1]);var
 f=f[2]}}}function
-h(a,b){return eq(n(0,a,b))}function
-d(a,b){return eq(aJ(0,a,b))}function
-x(a,b){var
-d=0,g=b;for(;;){if(!kS(d))return c_(d);try{var
-f=T(a[9],g)}catch(f){var
-c=ad(f);if(c[1]!==eJ)throw o(c,0);var
+h(a,b){return eU(C(0,a,b))}function
+d(a,b){return eU(aB(0,a,b))}function
+o(a,b){var
+d=0,g=b;for(;;){if(!lF(d))return dm(d);try{var
+f=L(a[9],g)}catch(f){var
+c=S(f);if(c[1]!==fg)throw n(c,0);var
 h=c[3],i=c[2],e=a[1];a:{if(i&&typeof
 e!=="number"&&0===e[0]){var
 j=[0,[0,e[1],i[1]],h];break a}var
 j=h}var
 g=j;continue}var
 d=[0,f]}}function
-T(a,b){try{d(b,a);throw o(G,1)}catch(f){var
-c=ad(f);if(c[1]===fH)return c[2];if(c[1]===gP)return[8,c[2]];throw o(c,0)}}function
-E(a,b){if(typeof
-a!=="number"&&12===a[0]){var
-c=a[1],d=a[2],e=c[2],f=H(aP(function(a,b){return[0,a[1],b]},e,b),d);return T(c[4],f)}throw o(G,1)}function
-z(a){ak[1]=100000;try{var
+L(a,b){try{d(b,a);throw n(D,1)}catch(f){var
+c=S(f);if(c[1]===f$)return c[2];if(c[1]===hj)return[12,c[2]];throw n(c,0)}}function
+f(a,b){if(typeof
+a!=="number"&&16===a[0]){var
+c=a[1],d=a[2],e=c[2],f=I(aU(function(a,b){return[0,a[1],b]},e,b),d);return L(c[4],f)}throw n(D,1)}function
+bq(a,b,c){function
+d(a){return z(c,a)}var
+o=aT(b,bO);if(0<=o){if(0>=o)return[10,0===a?1:0];if(!k(b,dN)){var
+i=d(Ot);if(typeof
+i!=="number"&&9===i[0]){var
+y=p(function(a){if(typeof
+a!=="number"&&9===a[0])return a[1];throw n(D,1)},a);return[9,r(i[1],y)]}throw n(D,1)}if(!k(b,h1)){var
+u=s(a);return u?[17,u[1]]:1}if(!k(b,bB))return[0,aZ(F(a))];if(!k(b,hz))return[15,p(function(a){return f(d(Os),[0,a,0])},a)];if(!k(b,gr)){var
+h=function(a,b){if(typeof
+a!=="number")a:switch(a[0]){case
+11:var
+c=a[1];if(typeof
+c!=="number")switch(c[0]){case
+0:if(typeof
+b!=="number"&&0===b[0]){var
+g=b[1],d=c[1],h=bP(d,g);b:{if(Y(d,Oj)===Y(g,Oi)&&Y(h,Ol)!==Y(d,Ok)){var
+e=0;break b}var
+e=[0,h]}return e?[11,[0,e[1]]]:Om}break a;case
+1:if(typeof
+b!=="number"&&1===b[0]){var
+f=c[1]+b[1];if(!fZ(f))return On;var
+k=f==0.?0.:f;return[11,[1,k]]}break a;case
+2:if(typeof
+b!=="number"&&2===b[0]){var
+i=hn(hl,[0,c[1],c[2]],[0,b[1],b[2]]);if(!i)return Oo;var
+j=i[1];return[11,[2,j[1],j[2]]]}break a}break;case
+12:return a}throw n(D,1)};if(!a)throw n(D,1);var
+q=a[1];if(typeof
+q!=="number")switch(q[0]){case
+1:return aG(h,Oq,a);case
+2:return aG(h,Or,a)}return aG(h,Op,a)}if(!k(b,fn))return hp(a)}else if(k(b,hF)){if(!k(b,dQ))return[15,I(a,[0,d(OA),0])];if(!k(b,il))return[15,at(function(a){return t(f(d(Oz),[0,a,0]),Oy)})(a)];if(!k(b,iq)){var
+v=cp(function(a){return t(f(d(Ox),[0,a,0]),Ow)},a);return v?[17,v[1]]:1}if(!k(b,hP))return a?[17,a[1]]:1;if(!k(b,dg)){var
+j=d(Ou);if(typeof
+j!=="number"&&0===j[0]){var
+l=j[1];if(Y(l,Ov)&&bh(l,aZ(F(a))))return[17,dn(a,bR(l))];return 1}throw n(D,1)}}else{var
+m=d(OB),A=d(OC);if(!a)throw n(D,1);var
+B=f(m,[0,a[1],[0,A,0]]),e=B,g=a[2];for(;;){if(!g)return e;var
+w=g[2],x=g[1];if(typeof
+e!=="number")switch(e[0]){case
+11:var
+e=f(m,[0,x,[0,e[1],0]]),g=w;continue;case
+12:return e}var
+e=f(m,[0,x,[0,e,0]]),g=w}}throw n(D,1)}function
+E(a){Z[1]=100000;try{var
 c=[0,a(g)];return c}catch(f){var
-b=ad(f);if(b!==G&&b!==bf&&b!==fo)throw o(b,0);return 0}}aK[1]=0;var
-b=i[5];u(function(a){var
-b=a[2],c=a[1];return br(0,function(a){var
-n=z(function(a){return h(0,c)});if(!n){var
-t=B(i[3],b)[3];if(typeof
-t!=="number"&&6===t[0]){var
-w=m(j(L5),b,b);return l(c[2],w)}return 0}var
+b=S(f);if(b!==D&&b!==bj&&b!==fV)throw n(b,0);return 0}}aK[1]=0;var
+b=i[5];v(function(a){var
+b=a[2],c=a[1];return bw(0,function(a){var
+n=E(function(a){return h(0,c)});if(!n){var
+v=B(i[3],b)[3];if(typeof
+v!=="number"&&6===v[0]){var
+y=m(j(OG),b,b);return l(c[2],y)}return 0}var
 d=n[1];if(typeof
-d!=="number"&&8===d[0]){var
-o=d[1],e=aR(o),f=ae(i[2],[0,e,L2]);if(f){var
-p=f[1][1],q=z(function(a){return x(p,[0,[0,C(p),o],0])});a:{if(q){var
-g=q[1];if(typeof
-g!=="number"&&5===g[0]){var
-r=[0,g[1]];break a}}var
-r=0}var
-k=r}else
+d!=="number"&&12===d[0]){var
+p=d[1],e=aL(p),f=ae(i[2],[0,e,OD]);if(f){var
+q=f[1][1],r=E(function(a){return o(q,[0,[0,w(q),p],0])});a:{if(r){var
+g=r[1];if(typeof
+g!=="number"&&9===g[0]){var
+s=[0,g[1]];break a}}var
+s=0}var
+k=s}else
 var
 k=f;if(k)var
-u=k[1],s=v(j(L3),b,e,u);else
+x=k[1],t=u(j(OE),b,e,x);else
 var
-s=m(j(L4),b,e);return l(c[2],s)}return 0})},b);ez(g);return[0,Nj(c,i)]});if(ai)br(0,function(a){var
-p=l_(b,E),r=k(p,E);if(!r)return r;var
-s=cv(10,E),t=cv(10,p);function
-e(a){return q(cJ(a),n)}a:{b:{var
+t=m(j(OF),b,e);return l(c[2],t)}return 0})},b);e8(g);return[0,P1(c,i)]});if(aj)bw(0,function(a){var
+p=m_(b,E),r=k(p,E);if(!r)return r;var
+s=cJ(10,E),t=cJ(10,p);function
+e(a){return q(cZ(a),o)}a:{b:{var
 f=1,d=s,c=t;for(;;){if(!d)break b;if(!c)break b;var
-g=c[1],o=d[1];if(!q(o,g))break;var
-f=f+1|0,d=d[2],c=c[2]}if(e(o)&&!e(g)){var
-h=[0,,$U];break a}if(e(g)){var
-h=[0,,$R];break a}}var
-h=c?[0,,i($S,c[1])]:[0,,$T]}var
-u=h[2];return l([0,b,f,1],m(j($V),$0,u))});ez(g);var
-ap=[0,c_(an)];return ap}catch(f){var
-a=ad(f);return a[1]===ex?[1,[0,[0,a[2],a[3]],0]]:a[1]===gF?[1,a[2]]:a===fo?[1,[0,[0,bO,$W],0]]:[1,[0,[0,bO,i($X,dE(a))],0]]}}}au(0,8);au(0,8);function
-$_(a){var
-b=a[1];return{line:b[2],col:b[3],message:ct(a[2])}}function
-iP(a){var
-b=am(a),c=b[1],d=acl(et(p($_,a)));return{ok:vh,line:c[2],col:c[3],message:ct(b[2]),errors:d}}function
-$$(a){var
-d=bL(a);try{var
-e=dH[1];iC(gG(ma,d));dH[1]=e;var
-f=[0,l_(ma,d)],c=f}catch(f){var
-b=ad(f);if(b[1]!==ex)throw o(b,0);var
-c=[1,[0,[0,b[2],b[3]],0]]}return 0===c[0]?{ok:gE,code:ct(c[1])}:iP(c[1])}function
-aaa(a){var
-am=bL(a),aa=l$($1,mb)(am);a:if(0===aa[0]){var
-ab=iC(gG(mb,am)),O=lQ(ab),c=bE(d8),aA=function(a){aH(c,a);return a6(c,10)};try{var
-R=O[1],bg=[0,$9[1]],v=function(a,b){var
-c=Z(b,a);return c?c[1]:J(i(XT,b))},S=function(a,b){if(typeof
-a!=="number"&&9===a[0]){var
-c=Z(b,a[2]);return c?c[1]:J(i(XV,b))}return J(i(XU,b))},ag=function(a){var
-b=a[3];return b?b[1]:J(XW)},ai=function(a){if(typeof
+g=c[1],n=d[1];if(!q(n,g))break;var
+f=f+1|0,d=d[2],c=c[2]}if(e(n)&&!e(g)){var
+h=[0,,adH];break a}if(e(g)){var
+h=[0,,adE];break a}}var
+h=c?[0,,i(adF,c[1])]:[0,,adG]}var
+u=h[2];return l([0,b,f,1],m(j(adI),adN,u))});e8(g);var
+an=[0,dm(am)];return an}catch(f){var
+a=S(f);return a[1]===e6?[1,[0,[0,a[2],a[3]],0]]:a[1]===g$?[1,a[2]]:a===fV?[1,[0,[0,bV,adJ],0]]:[1,[0,[0,bV,i(adK,d2(a))],0]]}}}aw(0,8);aw(0,8);function
+adX(a){var
+b=a[1];return{line:b[2],col:b[3],message:cE(a[2])}}function
+jy(a){var
+b=ap(a),c=b[1],d=af$(e1(p(adX,a)));return{ok:wL,line:c[2],col:c[3],message:cE(b[2]),errors:d}}function
+adY(a){var
+d=bS(a);try{var
+e=d5[1];jj(ha(na,d));d5[1]=e;var
+f=[0,m_(na,d)],c=f}catch(f){var
+b=S(f);if(b[1]!==e6)throw n(b,0);var
+c=[1,[0,[0,b[2],b[3]],0]]}return 0===c[0]?{ok:g_,code:cE(c[1])}:jy(c[1])}function
+nb(a){try{var
+i=lu(a),d=i}catch(f){var
+g=S(f);if(g[1]!==cn)throw n(g,0);var
+d=[0]}var
+e=d.length-1-1|0,f=0;if(e>=0){var
+b=f;for(;;){var
+c=mi(a,d[1+b]);if(th(c)){nb(c);tj(c)}else
+iM(c);var
+h=b+1|0;if(e===b)break;var
+b=h}}return}function
+adZ(a){try{nb(tg(0))}catch(f){var
+am=S(f);if(am[1]!==cn)throw n(am,0)}var
+an=bS(a),ab=m$(adO,nc)(an);a:if(0===ab[0]){var
+ac=jj(ha(nc,an)),O=mK(ac),c=bJ(ex),aA=function(a){aH(c,a);return a_(c,10)};try{var
+Q=O[1],bs=[0,adW[1]],u=function(a,b){var
+c=_(b,a);return c?c[1]:E(i($o,b))},T=function(a,b){if(typeof
+a!=="number"&&13===a[0]){var
+c=_(b,a[2]);return c?c[1]:E(i($q,b))}return E(i($p,b))},ah=function(a){var
+b=a[3];return b?b[1]:E($r)},aj=function(a){if(typeof
 a!=="number")switch(a[0]){case
-15:return a[1];case
-19:return XY;case
-9:case
-10:return a[1]}return J(XX)},C=function(a,b){var
+19:return a[1];case
+23:return $t;case
+13:case
+14:return a[1]}return E($s)},G=function(a,b){var
 d=a,c=b;for(;;){if(typeof
 d!=="number")switch(d[0]){case
 1:if(typeof
 c!=="number"&&1===c[0])return d[1]==c[1]?1:0;break;case
 2:if(typeof
-c!=="number"&&2===c[0])return 0===dO([0,d[1],d[2]],[0,c[1],c[2]])?1:0;break;case
-9:if(typeof
-c!=="number"&&9===c[0]){var
+c!=="number"&&2===c[0])return 0===eb([0,d[1],d[2]],[0,c[1],c[2]])?1:0;break;case
+13:if(typeof
+c!=="number"&&13===c[0]){var
 e=c[2],f=d[2],g=q(d[1],c[1]);if(g){var
-v=D(e),h=D(f)===v?1:0;if(h)return bp(function(a){var
-b=Z(a[1],e);return b?C(a[2],b[1]):b},f);var
+v=F(e),h=F(f)===v?1:0;if(h)return bk(function(a){var
+b=_(a[1],e);return b?G(a[2],b[1]):b},f);var
 i=h}else
 var
 i=g;return i}break;case
-11:if(typeof
-c!=="number"&&11===c[0]){var
-j=c[1],k=d[1],w=D(j),l=D(k)===w?1:0;return l?kX(C,k,j):l}break;case
-13:if(typeof
-c!=="number"&&13===c[0]){var
-d=d[1],c=c[1];continue}break;case
 15:if(typeof
 c!=="number"&&15===c[0]){var
-m=q(d[1],c[1]),x=m?q(d[2],c[2]):m;return x}break;case
-16:if(typeof
-c!=="number"&&16===c[0]){var
-n=c[1],o=d[1],y=D(n),p=D(o)===y?1:0;return p?bp(function(a){var
-c=a[1],b=cg(function(a){return C(c,a[1])},n);return b?C(a[2],b[1][2]):b},o):p}break;case
+j=c[1],k=d[1],w=F(j),l=F(k)===w?1:0;return l?lK(G,k,j):l}break;case
 17:if(typeof
 c!=="number"&&17===c[0]){var
-r=c[1],s=d[1],z=D(r),u=D(s)===z?1:0;return u?bp(function(b){return V(function(a){return C(b,a)},r)},s):u}break}return t(d,c)}},ak=function(a,b){return cg(function(a){return C(b,a[1])},a)},I=function(a,b){var
+d=d[1],c=c[1];continue}break;case
+19:if(typeof
+c!=="number"&&19===c[0]){var
+m=q(d[1],c[1]),x=m?q(d[2],c[2]):m;return x}break;case
+20:if(typeof
+c!=="number"&&20===c[0]){var
+n=c[1],o=d[1],y=F(n),p=F(o)===y?1:0;return p?bk(function(a){var
+c=a[1],b=cp(function(a){return G(c,a[1])},n);return b?G(a[2],b[1][2]):b},o):p}break;case
+21:if(typeof
+c!=="number"&&21===c[0]){var
+r=c[1],s=d[1],z=F(r),u=F(s)===z?1:0;return u?bk(function(b){return U(function(a){return G(b,a)},r)},s):u}break}return t(d,c)}},ak=function(a,b){return cp(function(a){return G(b,a[1])},a)},L=function(a,b){var
 c=a;for(;;){a:{b:{if(typeof
 c!=="number"){switch(c[0]){case
 1:var
 d=c[1];if(typeof
 b!=="number")switch(b[0]){case
-9:var
-u=b[2],v=b0(R,d,c[2]),g=p(function(a){var
-b=a[1],c=at(b,u);return i(b,i(X8,I(a[2],c)))},v);return 0===g?i(d,X9):i(d,i(Ya,i(r(X$,g),X_)));case
-15:break b}break a;case
+13:var
+u=b[2],v=b9(Q,d,c[2]),g=p(function(a){var
+b=a[1],c=as(b,u);return i(b,i($D,L(a[2],c)))},v);return 0===g?i(d,$E):i(d,i($H,i(r($G,g),$F)));case
+19:break b}break a;case
 3:if(typeof
 b==="number")break a;switch(b[0]){case
-9:var
+13:var
 k=b[1];break;case
-15:break b;default:break a}break;case
+19:break b;default:break a}break;case
 8:if(typeof
 b==="number")break a;switch(b[0]){case
-11:var
-w=b[1],y=c[1];return i(Yd,i(r(Yc,p(function(a){return I(y,a)},w)),Yb));case
-15:break b;default:break a}case
+15:var
+x=b[1],y=c[1];return i($K,i(r($J,p(function(a){return L(y,a)},x)),$I));case
+19:break b;default:break a}case
 9:var
 A=c[2],B=c[1];if(typeof
 b!=="number")switch(b[0]){case
-15:break b;case
-16:var
-l=b[1];return 0===l?Ye:i(Yi,i(r(Yh,p(function(a){var
-b=i(Yg,I(A,a[2]));return i(I(B,a[1]),b)},l)),Yf))}break a;case
+19:break b;case
+20:var
+l=b[1];return 0===l?$L:i($P,i(r($O,p(function(a){var
+b=i($N,L(A,a[2]));return i(L(B,a[1]),b)},l)),$M))}break a;case
 10:if(typeof
 b==="number")break a;switch(b[0]){case
-9:var
-o=b[2],C=at(Yj,o),D=I(c[2],C),E=at(Yk,o),F=I(c[1],E);return m(j(Yl),F,D);case
-15:break b;default:break a}case
+13:var
+n=b[2],C=as($Q,n),D=L(c[2],C),F=as($R,n),G=L(c[1],F);return m(j($S),G,D);case
+19:break b;default:break a}case
 11:var
 q=c[1];if(typeof
 b!=="number")switch(b[0]){case
-15:break b;case
-17:var
-s=b[1];if(0!==s)return i(Yp,i(r(Yo,p(function(a){return I(q,a)},s)),Yn));var
-G=z(q);return h(j(Ym),G)}break a;case
+19:break b;case
+21:var
+s=b[1];if(0!==s)return i($W,i(r($V,p(function(a){return L(q,a)},s)),$U));var
+H=z(q);return h(j($T),H)}break a;case
 12:if(typeof
 b!=="number")switch(b[0]){case
-13:return i(Ys,i(I(c[1],b[1]),Yr));case
-15:break b;default:break a}if(1===b)return Yq;break a;case
+17:return i($Z,i(L(c[1],b[1]),$Y));case
+19:break b;default:break a}if(1===b)return $X;break a;case
 13:if(typeof
 b==="number")break a;switch(b[0]){case
-9:var
+13:var
 k=b[1];break;case
-15:break b;default:break a}break;default:break b}var
+19:break b;default:break a}break;default:break b}var
 c=[1,k,0];continue}switch(c){case
 0:if(typeof
 b==="number")break a;switch(b[0]){case
-0:return bW(bw,b[1]);case
-15:break;default:break a}break;case
+0:return b5(bA,b[1]);case
+19:break;default:break a}break;case
 1:if(typeof
 b==="number")break a;switch(b[0]){case
-1:return gQ(b[1]);case
-15:break;default:break a}break;case
+1:return hk(b[1]);case
+19:break;default:break a}break;case
 2:if(typeof
 b==="number")break a;switch(b[0]){case
-2:return fI([0,b[1],b[2]]);case
-15:break;default:break a}break;case
+2:return ga([0,b[1],b[2]]);case
+19:break;default:break a}break;case
 3:if(typeof
 b==="number")break a;switch(b[0]){case
-3:return i(X2,i(b[1],X1));case
-15:break;default:break a}break;case
+3:return i($x,i(b[1],$w));case
+19:break;default:break a}break;case
 4:if(typeof
 b==="number")break a;switch(b[0]){case
 4:var
-f=b[1];return i(Kj,i(r(Ki,ia(x(f),function(a){return n+e(f,a)})),Kh));case
-15:break;default:break a}break;case
-5:if(typeof
+f=b[1];return i(MQ,i(r(MP,gW(w(f),function(a){return o+e(f,a)})),MO));case
+19:break;default:break a}break;case
+9:if(typeof
 b==="number")break a;switch(b[0]){case
-5:return i(X4,i(b[1],X3));case
-15:break;default:break a}break;case
-6:if(typeof
+9:return i($z,i(b[1],$y));case
+19:break;default:break a}break;case
+10:if(typeof
 b==="number")break a;switch(b[0]){case
-6:return b[1]?X5:X6;case
-15:break;default:break a}break;case
-7:return X7}}if(typeof
-b!=="number"&&15===b[0]){var
-t=i(X0,b[2]);return i(b[1],t)}}return J(i(XZ,z(c)))}},E=function(a){return[8,[10,a]]},bh=function(a,b){if(typeof
+10:return b[1]?$A:$B;case
+19:break;default:break a}break;case
+11:return $C}}if(typeof
+b!=="number"&&19===b[0]){var
+t=i($v,b[2]);return i(b[1],t)}}return E(i($u,z(c)))}},C=function(a){return[12,[14,a]]},bt=function(a,b){if(typeof
 b!=="number")switch(b[0]){case
-9:var
-c=a(b[1],Yu,b,0);if(typeof
-c!=="number"&&5===c[0])return c[1];return J(Yv);case
-10:return at(b[1],iE);case
-19:return b[1]}return J(Yt)},_=function(a,b,c){var
-f=b,U=c;for(;;){bg[1]+=-1;if(bg[1]<=0)throw o(l6,1);var
-s=function(c){return function(a){return p(function(a){var
-b=y(c,a[3]);return[0,a[1],b]},a)}}(f),d=U[1];switch(d[0]){case
+13:var
+c=a(b[1],$1,b,0);if(typeof
+c!=="number"&&9===c[0])return c[1];return E($2);case
+14:return as(b[1],jl);case
+23:return b[1]}return E($0)},$=function(a,b,c){var
+f=b,W=c;for(;;){bs[1]+=-1;if(bs[1]<=0)throw n(m0,1);var
+w=function(c){return function(a){return p(function(a){var
+b=y(c,a[3]);return[0,a[1],b]},a)}}(f),d=W[1];switch(d[0]){case
 0:return[0,d[1]];case
 1:return[1,d[1]];case
 2:return[2,d[1],d[2]];case
 3:return[3,d[1]];case
 4:return[4,d[1]];case
 5:var
-ce=d[1];return[5,r(YA,p(function(a){if(0===a[0])return a[1];var
-d=a[1],e=d[2],b=aG(S,v(f,d[1]),e);if(typeof
+cs=d[1];return[9,r($7,p(function(a){if(0===a[0])return a[1];var
+d=a[1],e=d[2],b=aG(T,u(f,d[1]),e);if(typeof
 b!=="number")switch(b[0]){case
-0:return bW(bw,b[1]);case
-1:return gQ(b[1]);case
-2:return fI([0,b[1],b[2]]);case
-6:return b[1]?Yy:Yz;case
+0:return b5(bA,b[1]);case
+1:return hk(b[1]);case
+2:return ga([0,b[1],b[2]]);case
+10:return b[1]?$5:$6;case
 3:case
-5:return b[1]}var
-c=T(ai(b),Yw,b,0);if(typeof
-c!=="number"&&5===c[0])return c[1];return J(Yx)},ce))];case
-6:return v(f,d[1]);case
+5:case
+9:return b[1]}var
+c=V(aj(b),$3,b,0);if(typeof
+c!=="number"&&9===c[0])return c[1];return E($4)},cs))];case
+6:return u(f,d[1]);case
 7:var
-K=d[1];if(k(K,bP)){if(!k(K,bk)){var
-bq=s(d[2]),aF=v(bq,YJ);if(typeof
-aF!=="number"&&5===aF[0]){var
-ck=v(bq,YL);return[18,aF[1],ck]}return J(YK)}if(k(K,eP)){if(!k(K,dq)){var
-aD=d[2];if(aD&&!aD[2]){var
-aE=y(f,aD[1][3]);if(typeof
-aE!=="number"&&11===aE[0]){var
-ci=aE[1];return[16,p(function(a){var
-b=S(a,YC);return[0,S(a,YD),b]},ci)]}return J(YB)}}var
-bl=d[2];if(!aB(e(K,0))){var
-ch=s(d[2]);return aC(v(f,K),ch)}var
-bm=ae(O[3],K);if(!bm)return w(K,dI)?[10,K]:bi(K,s(bl));var
-bo=bm[1],cf=s(bl),am=al(bo[1],cf);if(typeof
-am!=="number"&&7===am[0]&&fE(bo[3])&&!fE(ag(U)))return am[1];return am}}var
-bp=s(d[2]),cj=[0,[0,YF,v(bp,YE)],0];return[9,YI,[0,[0,YH,v(bp,YG)],cj]];case
-8:var
-cm=s(d[2]);return bi(d[1],cm);case
-9:var
-cn=d[2];return S(y(f,d[1]),cn);case
-10:var
-L=d[1],br=d[2];if(A(O[4],[0,L,br])){var
-co=B(O[4],[0,L,br]),cp=s(d[3]);return al(co[1],cp)}if(!k(L,eQ)){var
-bF=d[3],_=d[2],$=s(bF);if(k(_,fR)){if(!k(_,hK)){var
-a$=v($,ZA);if(typeof
-a$!=="number"&&5===a$[0])return[8,[19,a$[1]]];return J(ZB)}if(k(_,ek)){if(k(_,d4))return J(i(Zs,_));var
-a_=Zt,a8=t(v($,Zv),Zu)}else
-var
-a_=Zx,a8=t(v($,Zz),Zy)}else
-var
-bG=v($,ZC),bH=v($,ZD),bI=ag(a5(function(a){return q(a[1],cW)},bF)[3]),cC=I(bI,bG),cD=I(bI,bH),cF=m(j(ZE),cD,cC),a_=cF,a8=C(bG,bH);return a8?Zw:[8,[19,a_]]}if(k(L,cr)){if(k(L,ei))if(k(L,hO)){if(k(L,bC)){if(!k(L,bk)&&!k(d[2],dh)){var
-aH=d[3];if(aH&&!aH[2]){var
+s=d[1];a:{if(k(s,ca)){if(k(s,bW)){if(!k(s,bZ)){var
+aJ=d[2];if(!aJ)break a;if(aJ[2])break a;var
+aK=y(f,aJ[1][3]);if(typeof
+aK!=="number"&&5===aK[0])return[6,aK[1]];return E(aai)}if(!k(s,be)){var
+aH=d[2];if(!aH)break a;if(aH[2])break a;var
 aI=y(f,aH[1][3]);if(typeof
-aI!=="number"&&11===aI[0]){var
-bs=[0,0],aJ=[0,0],cs=aI[1];u(function(a){if(typeof
-a!=="number"&&18===a[0]){var
-c=a[1],b=aC(a[2],0);if(typeof
-b!=="number")switch(b[0]){case
-7:bs[1]++;return aA(i(YQ,c));case
-8:aJ[1]++;return aA(i(YS,i(c,i(YR,bh(T,b[1])))))}return J(YP)}return J(YO)},cs);var
-ct=aJ[1],cv=bs[1];aA(m(j(YT),cv,ct));var
-cw=0===aJ[1]?YU:YV;return[0,cw]}return J(YN)}}}else if(!k(d[2],fc)){var
-aK=d[3];if(aK&&!aK[2]){var
-aL=y(f,aK[1][3]);a:{if(typeof
-aL!=="number"&&11===aL[0]){var
-cx=aL[1],bt=p(function(a){if(typeof
-a!=="number"&&0===a[0]){var
-b=a[1];if(Y(b,YY)&&eo(b,YZ))return bK(b)}return-1},cx);break a}var
-bt=J(YW)}var
-bu=lB(bt);return bu?[7,[3,bu[1]]]:E(YX)}}}else{var
-W=d[2];if(k(W,jW))if(k(W,jd)){if(!k(W,hE)){var
-aU=s(d[3]),an=v(aU,Y6),ap=v(aU,Y7),aV=v(aU,Y8);if(typeof
-an!=="number"&&2===an[0]&&typeof
-ap!=="number"&&2===ap[0]&&typeof
-aV!=="number"&&0===aV[0]){var
-aW=aV[1];if(!bn(aW,Y_)&&!en(aW,Za)){var
-aq=bK(aW),bB=function(a,b,c){if(b<=aq){var
-f=gS(a,cl(aq-b|0));return f?[0,g1,f[1]]:en(a,Zb)?ns:-1014551919}var
-g=cl(b-aq|0),d=c6(a,g),h=gl(a,g);a:{if(M(h,Zc)&&c&&en(a,Zd)){var
-e=cc(d,Ze);break a}if(M(h,Zf)&&!c&&bn(a,Zg)){var
-e=cE(d,Zh);break a}var
-e=d}return[0,g1,e]},bD=function(a){return typeof
-a==="number"?ns<=a?Zi:Zj:[0,1,a[2]]},as=bB(an[1],an[2],1),au=bB(ap[1],ap[2],0),cB=bD(au);if(0<a2(bD(as),cB))return E(Zk);if(typeof
-as!=="number"&&g1===as[1]&&typeof
-au!=="number"&&g1===au[1])return[7,[2,iO(as[2],au[2]),aq]];return E(Zl)}return E(Y$)}return J(Y9)}if(!k(W,jV)){var
-by=s(d[3]),aS=v(by,Y2),aT=v(by,Y3);if(typeof
-aS!=="number"&&0===aS[0]&&typeof
-aT!=="number"&&0===aT[0]){var
-bz=aT[1],bA=aS[1];return en(bA,bz)?E(Y5):[7,[0,iO(bA,bz)]]}return J(Y4)}if(k(W,hw)){if(!k(W,ka)){var
-aM=d[3];if(aM&&!aM[2]){var
-aN=y(f,aM[1][3]);if(typeof
-aN!=="number"&&11===aN[0]){var
-X=et(aN[1]),bv=X.length-1-1|0;if(bv>=1){var
-P=bv;for(;;){var
-aO=l8(P+1|0),cz=F(X,P)[1+P];X[1+P]=F(X,aO)[1+aO];X[1+aO]=cz;var
-cA=P-1|0;if(1===P)break;var
-P=cA}}return[11,ij(X)]}return J(Y0)}}}else{var
-aP=d[3];if(aP&&!aP[2]){var
-aQ=y(f,aP[1][3]);if(typeof
-aQ!=="number"&&11===aQ[0]){var
-aR=aQ[1];return aR?[13,c$(aR,l8(D(aR)))]:1}return J(Y1)}}}else{var
-aX=d[3];if(aX&&!aX[2]){var
-aY=y(f,aX[1][3]);if(typeof
-aY!=="number"&&0===aY[0]){var
-bE=aY[1];return bn(bE,Zn)?E(Zo):[7,[4,h(gY[1],bK(bE))]]}return J(Zm)}}else if(!d[3])return[6,1===(e(h(gY[1],1),0)&1)?1:0]}else if(!k(d[2],kf)){var
-aZ=d[3];if(aZ&&!aZ[2]){var
-a0=y(f,aZ[1][3]);if(typeof
-a0!=="number"&&5===a0[0]){aA(a0[1]);return Zq}return J(Zp)}}}else if(!k(d[2],f8)){var
-a3=d[3];if(a3&&!a3[2]){var
-a6=y(f,a3[1][3]);if(typeof
-a6!=="number"&&11===a6[0])return lX(a6[1]);return J(Zr)}}var
-cq=d[2];return J(m(j(YM),L,cq));case
-11:var
-l=d[2],av=d[1],n=y(f,av),N=s(d[3]),ba=function(a){return v(N,a)};if(q(l,aj)){a:{if(typeof
-n!=="number"&&6>=n[0]){var
-bL=0;break a}var
-bL=1}if(bL)return[6,C(n,ba(ZF))]}a:if(typeof
-n==="number"){if(1===n){if(q(l,eS))return ba(ZG);if(q(l,fX))return[8,ba(ZH)]}}else{switch(n[0]){case
+aI!=="number"&&9===aI[0])return[5,aI[1]];return E(aah)}if(!k(s,br)){var
+bz=w(d[2]),aF=u(bz,aae);if(typeof
+aF!=="number"&&9===aF[0]){var
+cy=u(bz,aag);return[22,aF[1],cy]}return E(aaf)}if(k(s,fl)){if(k(s,dG))break a;var
+aD=d[2];if(!aD)break a;if(aD[2])break a;var
+aE=y(f,aD[1][3]);if(typeof
+aE!=="number"&&15===aE[0]){var
+cw=aE[1];return[20,p(function(a){var
+b=T(a,$9);return[0,T(a,$_),b]},cw)]}return E($8)}}var
+by=w(d[2]),cx=[0,[0,aaa,u(by,$$)],0];return[13,aad,[0,[0,aac,u(by,aab)],cx]]}var
+aL=d[2];if(aL&&!aL[2]){var
+aM=y(f,aL[1][3]);if(typeof
+aM!=="number"&&5===aM[0])return[7,aM[1]];return E(aaj)}}var
+bv=d[2];if(!aC(e(s,0))){var
+cv=w(d[2]);return aB(u(f,s),cv)}var
+bw=ae(O[3],s);if(!bw)return x(s,d6)?[14,s]:bu(s,w(bv));var
+bx=bw[1],ct=w(bv),am=al(bx[1],ct);if(typeof
+am!=="number"&&11===am[0]&&f9(bx[3])&&!f9(ah(W)))return am[1];return am;case
+8:var
+cz=w(d[2]);return bu(d[1],cz);case
 9:var
-bO=n[2],bQ=Z(l,bO);b:{if(bQ){var
-bR=bQ[1];if(typeof
-bR!=="number"&&12===bR[0]){var
-bS=1;break b}}var
-bS=0}if(bS)return aC(at(l,bO),N);break;case
-11:return cd(U,av,n[1],l,N);case
-13:var
-bY=n[1];if(q(l,eS))return bY;if(q(l,fX))return[7,bY];break a;case
-16:var
-z=n[1],ab=function(a){return v(N,a)};if(!k(l,cU))return[11,p(function(a){return[9,_r,[0,[0,_q,a[1]],[0,[0,_p,a[2]],0]]]},z)];if(!k(l,c2)){var
-ca=ak(z,ab(_o));return ca?[13,ca[1][2]]:1}if(!k(l,e_))return[6,0!==ak(z,ab(_n))?1:0];if(!k(l,bJ))return[6,0===z?1:0];if(!k(l,fO))return[11,p(function(a){return a[1]},z)];if(!k(l,bx))return[0,a4(D(z))];if(!k(l,dm))return[11,p(function(a){return a[2]},z)];if(k(l,af))return k(l,e8)?J(i(_j,l)):[16,ao(function(a){var
-b=a[1];return 1-C(ab(_k),b)})(z)];var
-bd=ab(_l),b$=ab(_m);return 0===ak(z,bd)?[16,H(z,[0,[0,bd,b$],0])]:[16,p(function(a){var
-b=a[1];return C(bd,b)?[0,b,b$]:[0,b,a[2]]},z)];case
-17:var
-x=n[1],az=function(a){return v(N,a)},ac=function(a,b){return V(function(a){return C(b,a)},a)},be=function(a){var
-b=az(_s);if(typeof
-b!=="number"&&17===b[0])return b[1];return J(_t)};if(!k(l,i3)){var
-cQ=be(g);return[17,ao(function(a){return 1-ac(cQ,a)})(x)]}if(!k(l,e_))return[6,ac(x,az(_x))];if(!k(l,ja)){var
-cP=be(g);return[17,ao(function(a){return ac(cP,a)})(x)]}if(!k(l,bJ))return[6,0===x?1:0];if(!k(l,bx))return[0,a4(D(x))];if(!k(l,bU)){var
-cO=be(g);return[17,H(x,ao(function(a){return 1-ac(x,a)})(cO))]}if(!k(l,dm))return[11,x];if(k(l,af))return k(l,e8)?J(i(_u,l)):[17,ao(function(a){return 1-C(az(_v),a)})(x)];var
-cb=az(_w),cN=ac(x,cb)?x:H(x,[0,cb,0]);return[17,cN];case
-15:break;case
-10:case
-19:if(q(l,a9))return[5,bh(T,n)];break a;default:break a}var
-bT=av[3];b:{if(bT){var
-bV=bT[1];if(typeof
-bV!=="number"&&13===bV[0]){var
-bX=1;break b}}var
-bX=0}if(bX)return T(ai(n),l,n,N)}var
-cG=ag(av),bM=iH(R,O[2],cG,l);if(bM){var
-bN=bM[1];if(A(O[2],[0,bN,l]))return T(bN,l,n,N)}if(typeof
-n!=="number")switch(n[0]){case
+cA=d[2];return T(y(f,d[1]),cA);case
+10:var
+K=d[1],bC=d[2];if(A(O[4],[0,K,bC])){var
+cC=B(O[4],[0,K,bC]),cD=w(d[3]);return al(cC[1],cD)}if(!k(K,fm)){var
+bS=d[3],$=d[2],aa=w(bS);if(k($,gj)){if(!k($,io)){var
+bj=u(aa,aa$);if(typeof
+bj!=="number"&&9===bj[0])return[12,[23,bj[1]]];return E(aba)}if(k($,eM)){if(k($,es))return E(i(aa3,$));var
+bi=aa4,bg=t(u(aa,aa6),aa5)}else
+var
+bi=aa8,bg=t(u(aa,aa_),aa9)}else
+var
+bT=u(aa,abb),bU=u(aa,abc),bV=ah(a9(function(a){return q(a[1],da)},bS)[3]),cP=L(bV,bT),cQ=L(bV,bU),cR=m(j(abd),cQ,cP),bi=cR,bg=G(bT,bU);return bg?aa7:[12,[23,bi]]}if(k(K,cB)){if(k(K,eJ)){if(k(K,be))if(k(K,is)){if(k(K,bH)){if(!k(K,br)&&!k(d[2],dw)){var
+aN=d[3];if(aN&&!aN[2]){var
+aO=y(f,aN[1][3]);if(typeof
+aO!=="number"&&15===aO[0]){var
+bD=[0,0],aP=[0,0],cF=aO[1];v(function(a){if(typeof
+a!=="number"&&22===a[0]){var
+c=a[1],b=aB(a[2],0);if(typeof
+b!=="number")switch(b[0]){case
+11:bD[1]++;return aA(i(aao,c));case
+12:aP[1]++;return aA(i(aaq,i(c,i(aap,bt(V,b[1])))))}return E(aan)}return E(aam)},cF);var
+cG=aP[1],cH=bD[1];aA(m(j(aar),cH,cG));var
+cJ=0===aP[1]?aas:aat;return[0,cJ]}return E(aal)}}}else if(!k(d[2],fK)){var
+aQ=d[3];if(aQ&&!aQ[2]){var
+aR=y(f,aQ[1][3]);a:{if(typeof
+aR!=="number"&&15===aR[0]){var
+cK=aR[1],bE=p(function(a){if(typeof
+a!=="number"&&0===a[0]){var
+b=a[1];if(Y(b,aaw)&&eR(b,aax))return bR(b)}return-1},cK);break a}var
+bE=E(aau)}var
+bF=mv(bE);return bF?[11,[3,bF[1]]]:C(aav)}}}else{var
+X=d[2];if(k(X,kF))if(k(X,go)){if(!k(X,id)){var
+a1=w(d[3]),an=u(a1,aaE),ao=u(a1,aaF),a2=u(a1,aaG);if(typeof
+an!=="number"&&2===an[0]&&typeof
+ao!=="number"&&2===ao[0]&&typeof
+a2!=="number"&&0===a2[0]){var
+a3=a2[1];if(!bh(a3,aaI)&&!eQ(a3,aaK)){var
+ap=bR(a3),bL=function(a,b,c){if(b<=ap){var
+f=hm(a,cu(ap-b|0));return f?[0,hw,f[1]]:eQ(a,aaL)?oB:-1014551919}var
+g=cu(b-ap|0),d=bQ(a,g),h=dY(a,g);a:{if(M(h,aaM)&&c&&eQ(a,aaN)){var
+e=bP(d,aaO);break a}if(M(h,aaP)&&!c&&bh(a,aaQ)){var
+e=cV(d,aaR);break a}var
+e=d}return[0,hw,e]},bM=function(a){return typeof
+a==="number"?oB<=a?aaS:aaT:[0,1,a[2]]},aq=bL(an[1],an[2],1),ar=bL(ao[1],ao[2],0),cO=bM(ar);if(0<a7(bM(aq),cO))return C(aaU);if(typeof
+aq!=="number"&&hw===aq[1]&&typeof
+ar!=="number"&&hw===ar[1])return[11,[2,jx(aq[2],ar[2]),ap]];return C(aaV)}return C(aaJ)}return E(aaH)}if(!k(X,kE)){var
+bI=w(d[3]),aY=u(bI,aaA),a0=u(bI,aaB);if(typeof
+aY!=="number"&&0===aY[0]&&typeof
+a0!=="number"&&0===a0[0]){var
+bJ=a0[1],bK=aY[1];return eQ(bK,bJ)?C(aaD):[11,[0,jx(bK,bJ)]]}return E(aaC)}if(k(X,h6)){if(!k(X,kV)){var
+aS=d[3];if(aS&&!aS[2]){var
+aT=y(f,aS[1][3]);if(typeof
+aT!=="number"&&15===aT[0]){var
+Z=e1(aT[1]),bG=Z.length-1-1|0;if(bG>=1){var
+P=bG;for(;;){var
+aU=m8(P+1|0),cL=H(Z,P)[1+P];Z[1+P]=H(Z,aU)[1+aU];Z[1+aU]=cL;var
+cM=P-1|0;if(1===P)break;var
+P=cM}}return[15,g0(Z)]}return E(aay)}}}else{var
+aV=d[3];if(aV&&!aV[2]){var
+aW=y(f,aV[1][3]);if(typeof
+aW!=="number"&&15===aW[0]){var
+aX=aW[1];return aX?[17,dn(aX,m8(F(aX)))]:1}return E(aaz)}}}else{var
+a4=d[3];if(a4&&!a4[2]){var
+a5=y(f,a4[1][3]);if(typeof
+a5!=="number"&&0===a5[0]){var
+bN=a5[1];return bh(bN,aaX)?C(aaY):[11,[4,h(ht[1],bR(bN))]]}return E(aaW)}}else if(!d[3])return[10,1===(e(h(ht[1],1),0)&1)?1:0]}else if(!k(d[2],gs)){var
+a8=d[3];if(a8&&!a8[2]){var
+a_=y(f,a8[1][3]);if(typeof
+a_!=="number"&&15===a_[0])return hp(a_[1]);return E(aaZ)}}}else if(!k(d[2],k0)){var
+ba=d[3];if(ba&&!ba[2]){var
+bc=y(f,ba[1][3]);if(typeof
+bc!=="number"&&9===bc[0]){aA(bc[1]);return aa1}return E(aa0)}}}else if(!k(d[2],gC)){var
+bd=d[3];if(bd&&!bd[2]){var
+bf=y(f,bd[1][3]);if(typeof
+bf!=="number"&&15===bf[0])return mR(bf[1]);return E(aa2)}}var
+cE=d[2];return E(m(j(aak),K,cE));case
+11:var
+l=d[2],au=d[1],o=y(f,au),N=w(d[3]),bk=function(a){return u(N,a)};if(q(l,ag)){a:{if(typeof
+o!=="number")switch(o[0]){case
+0:case
+1:case
+2:case
+3:case
+4:case
+5:case
 9:case
-15:return T(ai(n),l,n,N)}try{var
-cM=lY(n,l,N);return cM}catch(f){var
-b_=ad(f);if(b_===G)return J(h(j(ZU),l));throw o(b_,0)}case
-12:var
-aw=d[1];if(!k(aw,a7))return[6,q(d[2],cy)];if(!k(aw,a1)){if(!k(d[2],b3)){var
-b2=d[3];if(b2)return[13,y(f,b2[1])]}return 1}if(!k(aw,bj)){if(!k(d[2],b9)){var
-b0=d[3];return b0?[7,y(f,b0[1])]:ZI}var
-bZ=d[3];if(bZ)return[8,y(f,bZ[1])]}return[15,aw,d[2]];case
+10:var
+bX=0;break a}var
+bX=1}if(bX)return[10,G(o,bk(abe))]}a:if(typeof
+o==="number"){if(1===o){if(q(l,fp))return bk(abf);if(q(l,gq))return[12,bk(abg)]}}else{switch(o[0]){case
 13:var
-U=d[1];break;case
-14:return J(ZJ);case
+b1=o[2],b2=_(l,b1);b:{if(b2){var
+b4=b2[1];if(typeof
+b4!=="number"&&16===b4[0]){var
+b6=1;break b}}var
+b6=0}if(b6)return aB(as(l,b1),N);break;case
+15:return cr(W,au,o[1],l,N);case
+17:var
+b$=o[1];if(q(l,fp))return b$;if(q(l,gq))return[11,b$];break a;case
+20:var
+J=o[1],ac=function(a){return u(N,a)};if(!k(l,c_))return[15,p(function(a){return[13,ace,[0,[0,acd,a[1]],[0,[0,acc,a[2]],0]]]},J)];if(!k(l,dg)){var
+cn=ak(J,ac(acb));return cn?[17,cn[1][2]]:1}if(!k(l,fG))return[10,0!==ak(J,ac(aca))?1:0];if(!k(l,bO))return[10,0===J?1:0];if(!k(l,gg))return[15,p(function(a){return a[1]},J)];if(!k(l,bB))return[0,aZ(F(J))];if(!k(l,dD))return[15,p(function(a){return a[2]},J)];if(k(l,af))return k(l,fD)?E(i(ab8,l)):[20,at(function(a){var
+b=a[1];return 1-G(ac(ab9),b)})(J)];var
+bn=ac(ab_),cm=ac(ab$);return 0===ak(J,bn)?[20,I(J,[0,[0,bn,cm],0])]:[20,p(function(a){var
+b=a[1];return G(bn,b)?[0,b,cm]:[0,b,a[2]]},J)];case
+21:var
+z=o[1],az=function(a){return u(N,a)},ad=function(a,b){return U(function(a){return G(b,a)},a)},bo=function(a){var
+b=az(acf);if(typeof
+b!=="number"&&21===b[0])return b[1];return E(acg)};if(!k(l,jN)){var
+c3=bo(g);return[21,at(function(a){return 1-ad(c3,a)})(z)]}if(!k(l,fG))return[10,ad(z,az(ack))];if(!k(l,jW)){var
+c2=bo(g);return[21,at(function(a){return ad(c2,a)})(z)]}if(!k(l,bO))return[10,0===z?1:0];if(!k(l,bB))return[0,aZ(F(z))];if(!k(l,b3)){var
+c1=bo(g);return[21,I(z,at(function(a){return 1-ad(z,a)})(c1))]}if(!k(l,dD))return[15,z];if(k(l,af))return k(l,fD)?E(i(ach,l)):[21,at(function(a){return 1-G(az(aci),a)})(z)];var
+co=az(acj),c0=ad(z,co)?z:I(z,[0,co,0]);return[21,c0];case
+19:break;case
+14:case
+23:if(q(l,bb))return[9,bt(V,o)];break a;default:break a}var
+b7=au[3];b:{if(b7){var
+b8=b7[1];if(typeof
+b8!=="number"&&13===b8[0]){var
+b9=1;break b}}var
+b9=0}if(b9)return V(aj(o),l,o,N)}var
+cS=ah(au),bY=jo(Q,O[2],cS,l);if(bY){var
+b0=bY[1];if(A(O[2],[0,b0,l]))return V(b0,l,o,N)}if(typeof
+o!=="number")switch(o[0]){case
+6:case
+7:if(k(l,fA))return cq(o,l,N);break;case
+13:case
+19:return V(aj(o),l,o,N)}try{var
+cZ=mS(o,l,N);return cZ}catch(f){var
+cl=S(f);if(cl===D)return E(h(j(abH),l));throw n(cl,0)}case
+12:var
+aw=d[1];if(!k(aw,a$))return[10,q(d[2],cN)];if(!k(aw,a6)){if(!k(d[2],cb)){var
+ce=d[3];if(ce)return[17,y(f,ce[1])]}return 1}if(!k(aw,bq)){if(!k(d[2],ci)){var
+cd=d[3];return cd?[11,y(f,cd[1])]:abh}var
+cc=d[3];if(cc)return[12,y(f,cc[1])]}return[19,aw,d[2]];case
+13:var
+W=d[1];break;case
+14:return E(abi);case
 15:var
 ax=y(f,d[1]);if(typeof
 ax!=="number")switch(ax[0]){case
-7:return ax[1];case
-8:throw o([0,gP,ax[1]],1)}return J(ZK);case
+11:return ax[1];case
+12:throw n([0,hj,ax[1]],1)}return E(abj);case
 16:var
-aa=y(f,d[1]),cH=function(b){return function(a){var
+ab=y(f,d[1]),cT=function(b){return function(a){var
 d=a[1];a:if(0===d[0]){var
 c=d[2],f=d[1];b:{if(typeof
 b==="number"){if(0===b)break b}else
 switch(b[0]){case
-15:var
+19:var
 g=q(c,b[2]);if(g)var
-j=q(f,b[1]),h=j||1-A(R[4],f);else
+j=q(f,b[1]),h=j||1-A(Q[4],f);else
 var
 h=g;return h;case
-6:case
-7:case
-8:case
-13:break;default:break b}c:{if(!k(c,ah)){if(typeof
-b!=="number"&&8===b[0])break c;break a}d:{if(!k(c,ef)){if(typeof
-b!=="number"&&6===b[0]){if(b[1])break a;break d}break a}e:{if(k(c,dy)){if(!k(c,b9)){if(typeof
-b!=="number"&&7===b[0])break c;break a}if(!k(c,b3)){if(typeof
-b!=="number"&&13===b[0])break e;break a}if(k(c,cy))break a;if(typeof
-b!=="number"&&6===b[0]){if(b[1])break d;break a}break a}if(typeof
+10:case
+11:case
+12:case
+17:break;default:break b}c:{if(!k(c,ai)){if(typeof
+b!=="number"&&12===b[0])break c;break a}d:{if(!k(c,eG)){if(typeof
+b!=="number"&&10===b[0]){if(b[1])break a;break d}break a}e:{if(k(c,dV)){if(!k(c,ci)){if(typeof
+b!=="number"&&11===b[0])break c;break a}if(!k(c,cb)){if(typeof
+b!=="number"&&17===b[0])break e;break a}if(k(c,cN))break a;if(typeof
+b!=="number"&&10===b[0]){if(b[1])break d;break a}break a}if(typeof
 b!=="number")break a}return 1}return 1}return 1}}else{var
-e=d[1];b:if(!k(e,ah)){if(typeof
+e=d[1];b:if(!k(e,ai)){if(typeof
 b!=="number")switch(b[0]){case
-15:break b;case
-9:case
-10:case
-19:return 1}break a}if(typeof
+19:break b;case
+13:case
+14:case
+23:return 1}break a}if(typeof
 b!=="number")switch(b[0]){case
-9:case
-10:case
-15:case
-19:var
-i=b1(R,Q(R,[0,e,0,a[3],0])),l=0===i?[0,e,0]:i;return w(ai(b),l)}}return 0}}(aa),b4=cg(cH,d[2]),bb=b4?b4[1]:J(ZL),b5=bb[2],cI=bb[1];if(b5){var
-b6=b5[1][1];a:{if(0===cI[0]&&typeof
-aa!=="number")switch(aa[0]){case
-7:case
-8:case
-13:var
-b7=[0,[0,b6,aa[1]],f];break a}var
-b7=[0,[0,b6,aa],f]}var
-ay=b7}else
+13:case
+14:case
+19:case
+23:var
+i=b_(Q,R(Q,[0,e,0,a[3],0])),l=0===i?[0,e,0]:i;return x(aj(b),l)}}return 0}}(ab),cf=cp(cT,d[2]),bl=cf?cf[1]:E(abk),cg=bl[2],cU=bl[1];if(cg){var
+ch=cg[1][1];a:{if(0===cU[0]&&typeof
+ab!=="number")switch(ab[0]){case
+11:case
+12:case
+17:var
+cj=[0,[0,ch,ab[1]],f];break a}var
+cj=[0,[0,ch,ab],f]}var
+ay=cj}else
 var
 ay=f;var
-bc=bb[4];if(0!==bc[0]){var
-b8=bc[1];return a<50?bf(a+1|0,ay,b8):ar(bf,[0,ay,b8])}var
-f=ay,U=bc[1];break;case
+bm=bl[4];if(0!==bm[0]){var
+ck=bm[1];return a<50?bp(a+1|0,ay,ck):av(bp,[0,ay,ck])}var
+f=ay,W=bm[1];break;case
 17:var
-cJ=d[1];return[11,p(function(a){return y(f,a)},cJ)];case
-18:return[12,d[1],f];case
-21:return ZM;case
+cW=d[1];return[15,p(function(a){return y(f,a)},cW)];case
+18:return[16,d[1],f];case
+21:return abl;case
 22:var
-cK=B(O[4],[0,d[1][1],d[2]]),cL=s(cu(d[3],0));return al(cK[1],cL);default:var
-U=d[1]}}},bf=function(a,b,c){var
-d=b,f=c;for(;;){if(!f)return J(ZO);var
+cX=B(O[4],[0,d[1][1],d[2]]),cY=w(cI(d[3],0));return al(cX[1],cY);default:var
+W=d[1]}}},bp=function(a,b,c){var
+d=b,f=c;for(;;){if(!f)return E(abn);var
 e=f[1];switch(e[0]){case
 0:var
 q=f[2],r=y(d,e[5]),d=[0,[0,e[2],r],d],f=q;break;case
 1:var
-h=e[2][1];if(14!==h[0])throw o([0,fH,y(d,e[2])],1);var
+h=e[2][1];if(14!==h[0])throw n([0,f$,y(d,e[2])],1);var
 i=h[1],j=function(a){return p(function(a){var
 b=y(d,a[3]);return[0,a[1],b]},a)},k=i[1],s=13===k[0]?k[1]:i,g=s[1];a:{switch(g[0]){case
 10:var
 l=g[3];break a;case
 11:var
-t=y(d,g[1]);throw o([0,eJ,[0,t],j(g[3])],1);case
+t=y(d,g[1]);throw n([0,fg,[0,t],j(g[3])],1);case
 22:var
 m=g[3];if(m){var
-l=m[1];break a}break}return J(ZN)}throw o([0,eJ,0,j(l)],1);case
+l=m[1];break a}break}return E(abm)}throw n([0,fg,0,j(l)],1);case
 2:var
-n=e[2];return a<50?_(a+1|0,d,n):ar(_,[0,d,n]);default:y(d,e[1]);var
-f=f[2]}}},y=function(a,b){return eq(_(0,a,b))},$=function(a,b){return eq(bf(0,a,b))},bi=function(a,b){var
-c=ae(R[6],a);if(!c)return[9,a,b];var
-d=c[1];return[9,a,p(function(a){var
-c=a[1];return[0,c,v(b,c)]},d)]},al=function(a,b){var
-d=0,g=b;for(;;){if(!kS(d))return c_(d);try{var
+o=e[2];return a<50?$(a+1|0,d,o):av($,[0,d,o]);default:y(d,e[1]);var
+f=f[2]}}},y=function(a,b){return eU($(0,a,b))},aa=function(a,b){return eU(bp(0,a,b))},bu=function(a,b){var
+c=ae(Q[6],a);if(!c)return[13,a,b];var
+d=c[1];return[13,a,p(function(a){var
+c=a[1];return[0,c,u(b,c)]},d)]},al=function(a,b){var
+d=0,g=b;for(;;){if(!lF(d))return dm(d);try{var
 k=f(a[9],g)}catch(f){var
-c=ad(f);if(c[1]!==eJ)throw o(c,0);var
+c=S(f);if(c[1]!==fg)throw n(c,0);var
 h=c[3],i=c[2],e=a[1];a:{if(i&&typeof
 e!=="number"&&0===e[0]){var
 j=[0,[0,e[1],i[1]],h];break a}var
 j=h}var
 g=j;continue}var
-d=[0,k]}},f=function(a,b){try{$(b,a);var
-d=J(ZP);return d}catch(f){var
-c=ad(f);if(c[1]===fH)return c[2];if(c[1]===gP)return[8,c[2]];throw o(c,0)}},T=function(a,b,c,d){var
-f=ae(O[2],[0,a,b]);if(!f)return J(m(j(ZR),a,b));var
+d=[0,k]}},f=function(a,b){try{aa(b,a);var
+d=E(abo);return d}catch(f){var
+c=S(f);if(c[1]===f$)return c[2];if(c[1]===hj)return[12,c[2]];throw n(c,0)}},V=function(a,b,c,d){var
+f=ae(O[2],[0,a,b]);if(!f)return E(m(j(abq),a,b));var
 g=f[1][1],e=g[1];a:{if(typeof
 e!=="number"&&0===e[0]){var
 h=e[1];break a}var
-h=J(ZQ)}return al(g,[0,[0,h,c],d])},aC=function(a,b){if(typeof
-a!=="number"&&12===a[0]){var
-c=a[1],d=a[2],e=c[2],g=H(p(function(a){var
-c=a[1];return[0,c,v(b,c)]},e),d);return f(c[4],g)}return J(ZS)},l=function(a,b){if(typeof
-a!=="number"&&12===a[0]){var
-c=a[1],d=a[2],e=c[2],g=H(aP(function(a,b){return[0,a[1],b]},e,b),d);return f(c[4],g)}return J(ZT)};b:{var
-cd=function(a,b,c,d,e){function
-f(a){return v(e,a)}var
-y=bo(d,e1);if(0<=y){if(0>=y){var
-q=f(Z8);if(typeof
-q!=="number"&&5===q[0]){var
-T=p(function(a){if(typeof
-a!=="number"&&5===a[0])return a[1];return J(Z_)},c);return[5,r(q[1],T)]}return J(Z9)}if(!k(d,hr)){var
-I=s(c);return I?[13,I[1]]:1}if(!k(d,bx))return[0,a4(D(c))];if(!k(d,g4))return[11,p(function(a){return l(f(Z7),[0,a,0])},c)];if(!k(d,fY)){var
+h=E(abp)}return al(g,[0,[0,h,c],d])},aB=function(a,b){if(typeof
+a!=="number"&&16===a[0]){var
+c=a[1],d=a[2],e=c[2],g=I(p(function(a){var
+c=a[1];return[0,c,u(b,c)]},e),d);return f(c[4],g)}return E(abr)},l=function(a,b){if(typeof
+a!=="number"&&16===a[0]){var
+c=a[1],d=a[2],e=c[2],g=I(aU(function(a,b){return[0,a[1],b]},e,b),d);return f(c[4],g)}return E(abs)},cq=function(a,b,c){function
+B(a){var
+d=u(c,a);if(typeof
+d!=="number"&&9===d[0])return d[1];return E(b)}a:if(typeof
+a!=="number"){switch(a[0]){case
+6:var
+d=a[1],T=aT(b,ie);if(0<=T)if(0<T){if(!k(b,hX)){var
+U=cG(d),$=U?1-by(d):U;return[10,$]}if(!k(b,nG)){var
+F=u(c,abx);if(typeof
+F!=="number"&&6===F[0]){var
+s=F[1];b:if(by(d))var
+m=_V;else if(cG(d))if(cG(s))var
+W=by(s)?_W:_X,m=[1,W];else
+try{var
+X=[0,agD(d,s)],m=X}catch(f){var
+r=S(f);if(r[1]===cn){var
+L=r[2];if(!c8(e0(L),_Y)){var
+m=[1,jv(_0,L)];break b}}else if(r[1]!==fU)throw n(r,0);var
+N=m4(d,s),m=0===N[0]?ed(_Z,function(a){return iM(d)}):[1,N[1]]}else
+var
+m=_1;var
+f=m;break}return E(b)}if(k(b,sI)){if(k(b,nA))break a;var
+D=by(d)?_2:ed(_3,function(a){var
+b=iQ(d);function
+c(a){return aZ(s8(b))}return f2(function(a){return lC(b)},c)});return 0===D[0]?[11,[8,D[1]]]:C(D[1])}var
+f=m3(d,abv,B(abu))}else
+var
+aa=by(d)?_4:ed(_5,function(a){return iM(d)}),f=aa;else if(k(b,dQ)){if(!k(b,go)){var
+J=jw(d);return 0===J[0]?[11,[4,J[1]]]:C(J[1])}if(!k(b,dT)){var
+H=jw(d);if(0!==H[0])return C(H[1]);var
+I=H[1];if(lX(I)&&!fY(I,0))return[11,[9,I]];return C(abA)}if(!k(b,nO)){var
+G=u(c,abz);if(typeof
+G!=="number"&&6===G[0]){var
+f=m4(d,G[1]);break}return E(b)}if(k(b,it))break a;var
+f=m2(d,B(aby))}else
+var
+f=m3(d,abC,B(abB));break;case
+7:var
+g=a[1];if(k(b,it)){if(k(b,ie)){if(!k(b,hX))return[10,by(g)];if(k(b,pz))break a;var
+V=t(u(c,abE),abD),O=function(b){var
+a=g0(lu(b));return eY(function(a){var
+c=q(b,aP)?i(_8,a):i(b,i(_9,a));return by(c)?V?O(c):V:[0,c,0]},a)};b:{if(cG(g)&&!by(g)){var
+o=__;break b}try{var
+Y=[0,i0(aT,O(g))],o=Y}catch(f){var
+x=S(f);if(x[1]!==cn)throw n(x,0);var
+o=[1,m5(g,x[2])]}}if(0!==o[0])return C(o[1]);var
+ab=o[1];return[11,[15,p(function(a){return[6,a]},ab)]]}b:{if(cG(g)&&!by(g)){var
+v=$j;break b}if(cG(g))try{var
+_=M(lu(g),[0])?$h:[0,tj(g)],v=_}catch(f){var
+A=S(f);if(A[1]!==cn)throw n(A,0);var
+R=A[2],Z=c8(e0(R),$f)?$g:m5(g,R),v=[1,Z]}else
+var
+v=$i}var
+f=v}else{if(t(u(c,abG),abF)){b:{var
+l=1;for(;;){if(w(g)<=l){var
+Q=$c;break b}if(47===e(g,l)&&0<l){var
+P=m6(K(g,0,l));if(1===P[0]){var
+y=P[1];if(k(y,hC))break}var
+l=l+1|0;continue}var
+l=l+1|0}var
+Q=k(y,cP)?[1,y]:$d}var
+z=Q}else
+var
+z=$e;var
+ac=0===z[0]?m6(g):[1,z[1]],f=ac}break;default:break a}return 0===f[0]?abw:C(f[1])}return E(h(j(abt),b))};b:{var
+cr=function(a,b,c,d,e){function
+f(a){return u(e,a)}var
+y=aT(d,h1);if(0<=y){if(0>=y){var
+J=s(c);return J?[17,J[1]]:1}if(!k(d,bB))return[0,aZ(F(c))];if(!k(d,hz))return[15,p(function(a){return l(f(abU),[0,a,0])},c)];if(!k(d,gr)){var
 R=function(a,b){if(typeof
 a!=="number")a:switch(a[0]){case
-7:var
+11:var
 c=a[1];if(typeof
 c!=="number")switch(c[0]){case
 0:if(typeof
 b!=="number"&&0===b[0]){var
-e=gR(c[1],b[1]);return e?[7,[0,e[1]]]:E(Z1)}break a;case
+e=hl(c[1],b[1]);return e?[11,[0,e[1]]]:C(abO)}break a;case
 1:if(typeof
 b!=="number"&&1===b[0]){var
-d=c[1]+b[1];if(!fv(d))return E(Z2);var
-h=d==0.?0.:d;return[7,[1,h]]}break a;case
+d=c[1]+b[1];if(!fZ(d))return C(abP);var
+h=d==0.?0.:d;return[11,[1,h]]}break a;case
 2:if(typeof
 b!=="number"&&2===b[0]){var
-f=gT(gR,[0,c[1],c[2]],[0,b[1],b[2]]);if(!f)return E(Z3);var
-g=f[1];return[7,[2,g[1],g[2]]]}break a}break;case
-8:return a}return J(Z0)},n=ag(b);a:{b:if(typeof
+f=hn(hl,[0,c[1],c[2]],[0,b[1],b[2]]);if(!f)return C(abQ);var
+g=f[1];return[11,[2,g[1],g[2]]]}break a}break;case
+12:return a}return E(abN)},n=ah(b);a:{b:if(typeof
 n!=="number"&&8===n[0]){var
 o=n[1];if(typeof
 o==="number"&&3>o){switch(o){case
 0:break b;case
 1:var
-G=Z5;break;default:var
-G=Z6}var
-F=G;break a}}var
-F=Z4}return aG(R,F,c)}if(k(d,jK))if(k(d,gf)){if(!k(d,jr)){var
-P=0;return[11,s(aG(function(a,b){return V(function(a){return C(b,a)},a)?a:[0,b,a]},P,c))]}}else{var
-h=0,g=c;for(;;){if(!g)return[7,[17,s(h)]];var
-z=g[1];if(V(function(b){return function(a){return C(b,a)}}(z),h))return E(ZW);var
-h=[0,z,h],g=g[2]}}else{var
-m=0,j=c;for(;;){if(!j)return[7,[16,s(m)]];var
-A=j[1],B=S(A,ZX);if(0!==ak(m,B))return E(ZZ);var
-Q=j[2],m=[0,[0,B,S(A,ZY)],m],j=Q}}}else{if(!k(d,g9)){var
-L=f(_g),M=a[3];a:{b:if(M){var
+H=abS;break;default:var
+H=abT}var
+D=H;break a}}var
+D=abR}return aG(R,D,c)}if(k(d,kt)){if(!k(d,fn))return hp(c);if(k(d,gK)){if(!k(d,kb)){var
+P=0;return[15,s(aG(function(a,b){return U(function(a){return G(b,a)},a)?a:[0,b,a]},P,c))]}}else{var
+h=0,g=c;for(;;){if(!g)return[11,[21,s(h)]];var
+z=g[1];if(U(function(b){return function(a){return G(b,a)}}(z),h))return C(abJ);var
+h=[0,z,h],g=g[2]}}}else{var
+m=0,j=c;for(;;){if(!j)return[11,[20,s(m)]];var
+A=j[1],B=T(A,abK);if(0!==ak(m,B))return C(abM);var
+Q=j[2],m=[0,[0,B,T(A,abL)],m],j=Q}}}else{if(!k(d,hF)){var
+L=f(ab5),M=a[3];a:{b:if(M){var
 x=M[1];c:if(typeof
 x!=="number"){switch(x[0]){case
 7:var
@@ -6985,44 +7295,48 @@ O!=="number"&&6===O[0])break;break b;case
 6:break;default:break c}var
 N=1;break a}}var
 N=0}if(N){var
-U=[7,f(_h)];return aG(function(a,b){if(typeof
-a!=="number"&&7===a[0])return l(L,[0,b,[0,a[1],0]]);return a},U,c)}var
-W=f(_i);return aG(function(a,b){return l(L,[0,b,[0,a,0]])},W,c)}if(!k(d,e7))return[11,H(c,[0,f(_f),0])];if(!k(d,hJ))return[11,ao(function(a){return t(l(f(_e),[0,a,0]),_d)})(c)];if(!k(d,hM)){var
-K=cg(function(a){return t(l(f(_c),[0,a,0]),_b)},c);return K?[13,K[1]]:1}if(!k(d,hh))return c?[13,c[1]]:1;if(!k(d,c2)){var
-u=f(Z$);if(typeof
-u!=="number"&&0===u[0]){var
-w=u[1];if(Y(w,_a)&&bn(w,a4(D(c))))return[13,c$(c,bK(w))]}return 1}if(!k(d,bJ))return[6,0===c?1:0]}return J(i(ZV,d))};try{var
-U=$(0,ab[10])}catch(f){var
-L=ad(f);if(L[1]===fH){var
-P=L[2];if(typeof
+V=[11,f(ab6)];return aG(function(a,b){if(typeof
+a!=="number"&&11===a[0])return l(L,[0,b,[0,a[1],0]]);return a},V,c)}var
+W=f(ab7);return aG(function(a,b){return l(L,[0,b,[0,a,0]])},W,c)}if(!k(d,dQ))return[15,I(c,[0,f(ab4),0])];if(!k(d,il))return[15,at(function(a){return t(l(f(ab3),[0,a,0]),ab2)})(c)];if(!k(d,iq)){var
+K=cp(function(a){return t(l(f(ab1),[0,a,0]),ab0)},c);return K?[17,K[1]]:1}if(!k(d,hP))return c?[17,c[1]]:1;if(!k(d,dg)){var
+v=f(abY);if(typeof
+v!=="number"&&0===v[0]){var
+w=v[1];if(Y(w,abZ)&&bh(w,aZ(F(c))))return[17,dn(c,bR(w))]}return 1}if(!k(d,bO))return[10,0===c?1:0];if(!k(d,dN)){var
+q=f(abV);if(typeof
+q!=="number"&&9===q[0]){var
+S=p(function(a){if(typeof
+a!=="number"&&9===a[0])return a[1];return E(abX)},c);return[9,r(q[1],S)]}return E(abW)}}return E(i(abI,d))};try{var
+W=aa(0,ac[10])}catch(f){var
+N=S(f);if(N[1]===f$){var
+P=N[2];if(typeof
 P!=="number"&&0===P[0]){var
-X=bK(P[1]);break b}}throw o(L,0)}if(typeof
-U!=="number"&&0===U[0]){var
-X=bK(U[1]);break b}var
-X=J(_y)}}catch(f){var
-K=ad(f);if(K===l6){var
-b=[0,[1,aQ(c),$2]];break a}if(K===fo){var
-b=[0,[1,aQ(c),$3]];break a}var
-ac=ii(dE(K)),W=function(a){var
-c=x(a),b=0;for(;;){var
-d=(b+c|0)<=x(ac)?1:0;if(d){var
-e=q(N(ac,b,c),a);if(!e){var
+Z=bR(P[1]);break b}}throw n(N,0)}if(typeof
+W!=="number"&&0===W[0]){var
+Z=bR(W[1]);break b}var
+Z=E(acl)}}catch(f){var
+J=S(f);if(J===m0){var
+b=[0,[1,aV(c),adP]];break a}if(J===fV){var
+b=[0,[1,aV(c),adQ]];break a}var
+ad=e0(d2(J)),X=function(a){var
+c=w(a),b=0;for(;;){var
+d=(b+c|0)<=w(ad)?1:0;if(d){var
+e=q(K(ad,b,c),a);if(!e){var
 b=b+1|0;continue}var
 f=e}else
 var
-f=d;return f}};if(!W($4)&&!W($6)&&!W($7)){var
-an=i($8,dE(K)),b=[0,[1,aQ(c),an]];break a}var
-b=[0,[1,aQ(c),$5]];break a}var
-b=[0,[0,aQ(c),X]]}else
+f=d;return f}};if(!X(adR)&&!X(adT)&&!X(adU)){var
+ao=i(adV,d2(J)),b=[0,[1,aV(c),ao]];break a}var
+b=[0,[1,aV(c),adS]];break a}var
+b=[0,[0,aV(c),Z]]}else
 var
-b=[1,aa[1]];if(0!==b[0])return iP(b[1]);var
-d=b[1];return 0===d[0]?{ok:gE,output:ct(d[1]),exit:d[2]}:{ok:gE,output:ct(d[1]),stopped:ct(d[2])}}bN["vexCheck"]=h0(function(a){var
-b=l$(0,aab)(bL(a));return 0===b[0]?{ok:gE,c:ct(b[1])}:iP(b[1])});bN["vexFormat"]=h0($$);bN["vexRun"]=h0(aaa);function
-iQ(a){if(e2<a){var
-h=iQ(a-65536|0);return i(iQ(e2),h)}var
+b=[1,ab[1]];if(0!==b[0])return jy(b[1]);var
+d=b[1];return 0===d[0]?{ok:g_,output:cE(d[1]),exit:d[2]}:{ok:g_,output:cE(d[1]),stopped:cE(d[2])}}bU["vexCheck"]=iG(function(a){var
+b=m$(0,ad0)(bS(a));return 0===b[0]?{ok:g_,c:cE(b[1])}:jy(b[1])});bU["vexFormat"]=iG(adY);bU["vexRun"]=iG(adZ);function
+jz(a){if(et<a){var
+h=jz(a-65536|0);return i(jz(et),h)}var
 e=new
-bN["Uint8Array"](a);bN["crypto"].getRandomValues(e);var
-c=an(a),d=a-1|0,f=0;if(d>=0){var
-b=f;for(;;){ak(c,b,gs(e[b]));var
+bU["Uint8Array"](a);bU["crypto"].getRandomValues(e);var
+c=ak(a),d=a-1|0,f=0;if(d>=0){var
+b=f;for(;;){an(c,b,gV(e[b]));var
 g=b+1|0;if(d===b)break;var
-b=g}}return aF(c)}gY[1]=iQ;h7(g);return}(globalThis));
+b=g}}return aA(c)}ht[1]=jz;iR(g);return}(globalThis));

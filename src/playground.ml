@@ -4,7 +4,8 @@
    error as { line, col, message } (line and col are 0 when an error has no position), and vexFormat(code), which returns { ok: true, code: "..." }
    with the program in its one layout, or the same error object, and vexRun(code), which
    returns { ok: true, output, exit } once the program ran, { ok: true, output, stopped }
-   when it was stopped, or the same error object.
+   when it was stopped, or the same error object. Files and folders a program makes are
+   kept in memory, and gone at the next run.
    Built with js_of_ocaml: see docs/playground/build.sh. *)
 
 open Js_of_ocaml
@@ -31,7 +32,21 @@ let format (code : Js.js_string Js.t) =
   | Ok formatted -> Js.Unsafe.obj [| field "ok" Js._true; field "code" (Js.string formatted) |]
   | Error found -> failure found
 
+(* Files and folders: js_of_ocaml keeps them in memory, in the folder a program runs
+   from. Each run starts with that folder empty. *)
+let rec empty_folder path =
+  Array.iter
+    (fun name ->
+      let p = Filename.concat path name in
+      if Sys.is_directory p then begin
+        empty_folder p;
+        Sys.rmdir p
+      end
+      else Sys.remove p)
+    (try Sys.readdir path with Sys_error _ -> [||])
+
 let run (code : Js.js_string Js.t) =
+  (try empty_folder (Sys.getcwd ()) with Sys_error _ -> ());
   match Vexc.run_source "main.vex" (Js.to_string code) with
   | Ok (Vexc.Ran (output, exit_code)) ->
       Js.Unsafe.obj [| field "ok" Js._true; field "output" (Js.string output); field "exit" exit_code |]
