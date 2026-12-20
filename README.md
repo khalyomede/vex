@@ -1901,7 +1901,7 @@ Each function of [File](#file) and [Directory](#directory) that can fail gives a
 | `UnknownFileSystemError` | Any other failure the system reports. |
 | `InvalidPathError` | A text or parts do not make a valid [Path](#path). |
 
-The unions: `FileReadError` ([bytes](#bytes-file), [size](#size-file)), `FileContentError` ([content](#content-file)), `FileCreateError` ([create](#create-file)), `FileWriteError` ([overwrite](#overwrite-file), [append](#append-file)), `FileCopyError` ([copy](#copy-file)), `FileMoveError` ([move](#move-file)), `FileDeleteError` ([delete](#delete-file)), `DirectoryReadError` ([files](#files-directory)), `DirectoryCreateError` ([create](#create-directory)) and `DirectoryDeleteError` ([delete](#delete-directory)).
+The unions: `FileReadError` ([bytes](#bytes-file), [size](#size-file)), `FileContentError` ([content](#content-file), [next (LineReader)](#next-linereader)), `FileCreateError` ([create](#create-file)), `FileOpenError` ([writer](#writer-file)), `FileWriteError` ([overwrite](#overwrite-file), [append](#append-file), [append_line](#append_line-filewriter)), `FileCopyError` ([copy](#copy-file)), `FileMoveError` ([move](#move-file)), `FileDeleteError` ([delete](#delete-file)), `DirectoryReadError` ([files](#files-directory)), `DirectoryCreateError` ([create](#create-directory)) and `DirectoryDeleteError` ([delete](#delete-directory)).
 
 In the playground, files and folders are kept in memory: each run starts with an empty folder.
 
@@ -2223,6 +2223,9 @@ The functions of every built-in type.
 - [File](#file)
 - [Directory](#directory)
 - [FileSize](#filesize)
+- [LineReader](#linereader)
+- [Line](#line)
+- [FileWriter](#filewriter)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
 
@@ -5218,6 +5221,8 @@ Writing has three functions, and none does what another does: [create](#create-f
 - [move (File)](#move-file)
 - [size (File)](#size-file)
 - [delete (File)](#delete-file)
+- [lines (File)](#lines-file)
+- [writer (File)](#writer-file)
 
 ##### path (File)
 
@@ -5462,6 +5467,48 @@ variable deleted: Result<Nothing, FileDeleteError> = await File(path = Path(valu
 
 [Back to File](#file)
 
+##### lines (File)
+
+Gives a [LineReader](#linereader) at the start of the file, to read it a line at a time, in constant memory. It reads nothing yet, so it never fails: each [next](#next-linereader) does.
+
+<!-- skip -->
+```typescript
+function (file: File) lines(): LineReader
+```
+
+```typescript
+from vex import File
+from vex import LineReader
+from vex import Path
+
+variable reader: LineReader = File(path = Path(value = "access.log")).lines()
+```
+
+[Back to File](#file)
+
+##### writer (File)
+
+Opens a file that exists to add lines at its end, a line at a time: see [FileWriter](#filewriter). It fails with a `FileNotFoundError` when there is no file: [create](#create-file) it first. The file stays open until the writer's last use, then it is closed.
+
+<!-- skip -->
+```typescript
+async function (file: File) writer(): Result<FileWriter, FileOpenError>
+```
+
+`FileOpenError` is `FileNotFoundError`, `NotAFileError`, `AccessDeniedError` or `UnknownFileSystemError`.
+
+```typescript
+from vex import File
+from vex import FileOpenError
+from vex import FileWriter
+from vex import Path
+from vex import Result
+
+variable log: Result<FileWriter, FileOpenError> = await File(path = Path(value = "app.log")).writer()
+```
+
+[Back to File](#file)
+
 #### Directory
 
 A Directory names a folder by its [Path](#path): `Directory(path = Path(value = "invoices"))`. Like a [File](#file), making one never fails, and each function reading or changing the disk is called with `await`.
@@ -5599,6 +5646,145 @@ variable shown: String = match await File(path = Path(value = "video.mp4")).size
 
 [Back to FileSize](#filesize)
 
+#### LineReader
+
+A LineReader reads a file a line at a time, from [lines (File)](#lines-file), so a file of any size is read in constant memory. It holds only where its next line starts, so it never changes: [next](#next-linereader) gives the line, with a new LineReader for the lines after it. A file is read to its end with a function that calls itself with `again`, as a loop (see [Repeating](#repeating)):
+
+```typescript
+platform console
+
+from vex import File
+from vex import FileContentError
+from vex import Integer
+from vex import Line
+from vex import LineReader
+from vex import Maybe
+from vex import Output
+from vex import OverflowError
+from vex import Path
+from vex import Result
+
+union CountError {
+  FileContentError
+  OverflowError
+}
+
+type Counting {
+  reader: LineReader
+}
+
+async function (counting: Counting) count(total: Integer): Result<Integer, CountError> {
+  return match try await counting.reader.next() {
+    Maybe.Some(value: Line) -> {
+      variable next: Integer = try total.add(value = 1)
+
+      return again await Counting(reader = value.next()).count(total = next)
+    }
+    Maybe.None -> Result.Ok(value = total)
+  }
+}
+
+return match await Counting(reader = File(path = Path(value = "access.log")).lines()).count(total = 0) {
+  Result.Ok(total: Integer) -> match await Output.log(message = "${total} lines") {
+    Result.Ok -> 0
+    Result.Error -> 1
+  }
+  Result.Error -> 1
+}
+```
+
+Only `\n` ends a line, and it is not part of the line's text. A `\r` before it, as in files written on Windows, stays in the text. A last line without a `\n` is a line too, and an empty file has no lines.
+
+- [next (LineReader)](#next-linereader)
+
+##### next (LineReader)
+
+Reads the next line: `Maybe.Some` with the [Line](#line), or `Maybe.None` at the end of the file. It fails with a `NotUtf8TextError` when the line is not a UTF-8 text. Each call opens the file where the line starts, and closes it.
+
+<!-- skip -->
+```typescript
+async function (reader: LineReader) next(): Result<Maybe<Line>, FileContentError>
+```
+
+[Back to LineReader](#linereader)
+
+#### Line
+
+A line of a file, from [next (LineReader)](#next-linereader). Like every built-in name, `Line` cannot name a type of yours.
+
+- [text (Line)](#text-line)
+- [next (Line)](#next-line)
+
+##### text (Line)
+
+Gives the text of the line, without its `\n`.
+
+<!-- skip -->
+```typescript
+function (line: Line) text(): String
+```
+
+[Back to Line](#line)
+
+##### next (Line)
+
+Gives the [LineReader](#linereader) of the lines after this one.
+
+<!-- skip -->
+```typescript
+function (line: Line) next(): LineReader
+```
+
+[Back to Line](#line)
+
+#### FileWriter
+
+A FileWriter adds lines at the end of a file, from [writer (File)](#writer-file). It keeps the file open while it is used, and closes it after its last use: nothing to close by hand.
+
+- [append_line (FileWriter)](#append_line-filewriter)
+
+##### append_line (FileWriter)
+
+Adds the text and a `\n` at the end of the file.
+
+<!-- skip -->
+```typescript
+async function (writer: FileWriter) append_line(line: String): Result<Nothing, FileWriteError>
+```
+
+```typescript
+platform console
+
+from vex import File
+from vex import FileOpenError
+from vex import FileWriteError
+from vex import FileWriter
+from vex import Nothing
+from vex import Path
+from vex import Result
+from vex import String
+
+union LogError {
+  FileOpenError
+  FileWriteError
+}
+
+async function (name: String) log(): Result<Nothing, LogError> {
+  variable writer: FileWriter = try await File(path = Path(value = "app.log")).writer()
+
+  try await writer.append_line(line = "Started.")
+
+  return await writer.append_line(line = "Ready.")
+}
+
+return match await "app".log() {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
+```
+
+[Back to FileWriter](#filewriter)
+
 [Back to API](#api)
 
 [Back to Documentation](#documentation)
@@ -5640,7 +5826,8 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - vexc writes the loop itself, in the C code and in `vexc --run`, instead of counting on the C compiler.
   - [ ] **Files, network and console input**
     - [x] **Files and folders**: `Path`, `File` and `Directory`, to read, write, copy, move and delete whole files, and to list, make and delete folders, with one union of errors per function. In the playground, they are kept in memory. See [File](#file).
-    - [ ] reading a file line by line in constant memory, with `File(...).lines()`, and writing one a line at a time, with `File(...).writer()`;
+    - [x] **Line by line**: reading a file in constant memory, with `File(...).lines()` and a `LineReader`, and adding lines with `File(...).writer()` and a `FileWriter`, closed after its last use. See [LineReader](#linereader).
+    - [ ] writing `Bytes` to a file, with HTTP;
     - [ ] network;
     - [ ] console input.
   - [ ] **JSON**: `response.json<Book>()`.
@@ -5669,6 +5856,8 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Unused variables**: a variable that is never read does not compile, like an import never used, and the editor grays it out, like it does for imports.
   - [ ] **Line breaks in texts**: a text has no `\n`, so a line break is written only with a multi-line text. To discuss: a function adding one, like `text.with_line_break()`, or escapes in texts, like `\n` and `\t`.
   - [ ] **Default values**: for the fields of a type and the parameters of a function, so an argument can be left out when its value is the usual one. To discuss: how a default stays visible, with "no hidden rules".
+  - [ ] **Unnamed unions**: a union of errors written where it is used, without declaring it, like the errors of a function given to another one. To think about first: it may serve elsewhere.
+  - [ ] **`File(...).aggregate_lines(start =, with =)`**: a function run on each line, like `aggregate` on a list, without writing the loop. Waits for unnamed unions, for its errors: those of reading and those of the function.
   - [ ] **Deleting what a folder holds**: like `Directory.delete(only_if_empty = Boolean.False)`, and whether `File.delete` takes the same argument. To discuss: the names, and which value is the safe default, with default values above.
   - [ ] **Freeing a value in the middle of a statement**: right at its last use, not when the statement ends, so its memory can be reused in place, like a list growing with `append` without being copied each time.
 - **1.0**

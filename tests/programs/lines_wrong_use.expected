@@ -1,0 +1,8 @@
+lines_wrong_use.vex:10:23
+Expected Line, but this is Result<Maybe<Line>, FileContentError>.
+
+lines_wrong_use.vex:11:25
+text is a function of Line values, so it is called on a value: line.text(...).
+
+2 errors.
+(does not compile)

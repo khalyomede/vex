@@ -67,7 +67,10 @@
    FileContentError: content, bytes, create, overwrite, append, exists, copy, move (never
    onto a file that exists), size (a FileSize, with byte_count and to_text) and delete;
    files(recursive =), exists, create(parents =) and delete (only an empty folder). In
-   the playground, js_of_ocaml keeps them in memory.
+   the playground, js_of_ocaml keeps them in memory. Line by line: file.lines() gives a
+   LineReader (a path and an offset, so it never changes), whose next() gives a Line
+   (text(), next()); file.writer() gives a FileWriter, whose append_line(line =) adds a
+   line; its file is closed after its last use.
    Random, from the system's secure source: integer and decimal (with scale =; a Result,
    EmptyRangeError for a range with no value), boolean, bytes (a Result,
    NegativeLengthError for a length below 0), pick (Maybe) and shuffle.
@@ -205,6 +208,9 @@ and ty =
   | T_file  (* a file, named by its path, held as the path's text: File(path = ...) *)
   | T_directory  (* a folder, named by its path, held as the path's text: Directory(path = ...) *)
   | T_file_size  (* a number of bytes, from File.size() *)
+  | T_line_reader  (* where the next line of a file starts: its path and a byte offset *)
+  | T_line  (* a line of a file, and the reader of the lines after it *)
+  | T_file_writer  (* a file open to add lines at its end, closed after its last use *)
   | T_string
   | T_boolean
   | T_nothing
@@ -1357,6 +1363,9 @@ let rec show_ty = function
   | T_file -> "File"
   | T_directory -> "Directory"
   | T_file_size -> "FileSize"
+  | T_line_reader -> "LineReader"
+  | T_line -> "Line"
+  | T_file_writer -> "FileWriter"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -1474,6 +1483,7 @@ let file_unions =
     ( "FileMoveError",
       [ "FileNotFoundError"; "NotAFileError"; "FileAlreadyExistsError"; "ParentDirectoryNotFoundError"; "AccessDeniedError"; "DiskFullError"; "UnknownFileSystemError" ] );
     ("FileDeleteError", read);
+    ("FileOpenError", read);
     ("DirectoryReadError", [ "DirectoryNotFoundError"; "NotADirectoryError"; "AccessDeniedError"; "UnknownFileSystemError" ]);
     ( "DirectoryCreateError",
       [ "DirectoryAlreadyExistsError"; "NotADirectoryError"; "ParentDirectoryNotFoundError"; "AccessDeniedError"; "DiskFullError"; "UnknownFileSystemError" ] );
@@ -1520,11 +1530,11 @@ let builtin_unions =
   @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "LineReader"; "Line"; "FileWriter"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Random"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Random"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "LineReader"; "Line"; "FileWriter"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1781,6 +1791,15 @@ let methods =
        "1.5 KB". *)
     (T_file_size, "byte_count", [], T_integer);
     (T_file_size, "to_text", [], T_string);
+    (* Line by line, in constant memory: a reader holds only where the next line starts, so
+       it never changes. Only "\n" ends a line; a "\r" stays in its text. *)
+    (T_file, "lines", [], T_line_reader);
+    (T_line_reader, "next", [], T_async (T_result (T_maybe T_line, T_union "FileContentError")));
+    (T_line, "text", [], T_string);
+    (T_line, "next", [], T_line_reader);
+    (* Adds lines at the end of a file that exists, which stays open until the writer's last use. *)
+    (T_file, "writer", [], T_async (T_result (T_file_writer, T_union "FileOpenError")));
+    (T_file_writer, "append_line", [ ("line", T_string) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
   ]
 
 (* How Decimal.divide and round round, from the most common for money. *)
@@ -2178,6 +2197,9 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   | "File" -> arity 0; T_file
   | "Directory" -> arity 0; T_directory
   | "FileSize" -> arity 0; T_file_size
+  | "LineReader" -> arity 0; T_line_reader
+  | "Line" -> arity 0; T_line
+  | "FileWriter" -> arity 0; T_file_writer
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -3325,8 +3347,12 @@ and infer_desc ctx env e : ty =
   | Static ("Path", "from_parts", args) ->
       check ctx env ((named_args e.pos "Path.from_parts" [ "parts" ] args) "parts") (T_list T_string);
       T_result (T_path, T_error "InvalidPathError")
-  | Static ((("Path" | "File" | "Directory" | "FileSize") as n), m, _) ->
-      let t = List.assoc n [ ("Path", T_path); ("File", T_file); ("Directory", T_directory); ("FileSize", T_file_size) ] in
+  | Static ((("Path" | "File" | "Directory" | "FileSize" | "LineReader" | "Line" | "FileWriter") as n), m, _) ->
+      let t =
+        List.assoc n
+          [ ("Path", T_path); ("File", T_file); ("Directory", T_directory); ("FileSize", T_file_size); ("LineReader", T_line_reader);
+            ("Line", T_line); ("FileWriter", T_file_writer) ]
+      in
       fail e.pos
         (if List.exists (fun (t', name, _, _) -> t' = t && name = m) methods then
            sprintf "%s is a function of %s values, so it is called on a value: %s.%s(...)." m n (snake_of n) m
@@ -3334,6 +3360,9 @@ and infer_desc ctx env e : ty =
            match n with
            | "Path" -> sprintf "Path has no function \"%s\". Available: Path.from_parts(parts = <List<String>>), or Path(value = \"src/main.vex\")." m
            | "FileSize" -> sprintf "FileSize has no function \"%s\". A FileSize comes from file.size()." m
+           | "LineReader" -> sprintf "LineReader has no function \"%s\". A LineReader comes from file.lines()." m
+           | "Line" -> sprintf "Line has no function \"%s\". A Line comes from reader.next()." m
+           | "FileWriter" -> sprintf "FileWriter has no function \"%s\". A FileWriter comes from file.writer()." m
            | _ -> sprintf "%s has no function \"%s\". Make one with %s(path = <Path>), then call its functions on it." n m n)
   | Static ("Bytes", m, _) ->
       fail e.pos
@@ -4645,6 +4674,9 @@ type value =
   | V_file of string  (* its path *)
   | V_directory of string  (* its path *)
   | V_file_size of int64  (* a number of bytes *)
+  | V_line_reader of string * int64  (* a path, and where the next line starts *)
+  | V_line of string * string * int64  (* its text, then the reader of the lines after it *)
+  | V_file_writer of out_channel
   | V_string of string
   | V_bool of bool
   | V_nothing
@@ -4948,6 +4980,9 @@ let builtin_method rv m av =
   | (V_file a | V_directory a), "path" -> V_path a
   | V_file_size n, "byte_count" -> V_int n
   | V_file_size n, "to_text" -> V_string (file_size_text n)
+  | V_file p, "lines" -> V_line_reader (p, 0L)
+  | V_line (text, _, _), "text" -> V_string text
+  | V_line (_, p, offset), "next" -> V_line_reader (p, offset)
   | V_bytes a, "length" -> V_int (Int64.of_int (String.length a))
   | V_bytes a, "is_empty" -> V_bool (a = "")
   | V_bytes a, "get" ->
@@ -5402,6 +5437,9 @@ and mangle = function
   | T_file -> "File"
   | T_directory -> "Directory"
   | T_file_size -> "FileSize"
+  | T_line_reader -> "LineReader"
+  | T_line -> "Line"
+  | T_file_writer -> "FileWriter"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -5430,6 +5468,9 @@ let rec c_type = function
   | T_param p -> failwith ("type parameter left in generated code: " ^ p)
   | T_string | T_symbol | T_path | T_file | T_directory -> "const char *"
   | T_file_size -> "int64_t"
+  | T_line_reader -> "vex_LineReader"
+  | T_line -> "vex_Line"
+  | T_file_writer -> "vex_FileWriter"
   | T_boolean | T_nothing | T_exit_code -> "int"
   | T_error _ | T_union _ -> "VexError"
   | T_result _ as t -> mangle t
@@ -6180,6 +6221,8 @@ let generate (prog : program) (c : checked) : string =
   let rec counted t =
     match sub t with
     | T_string | T_symbol | T_path | T_file | T_directory -> true
+    (* They hold texts, or an open file. *)
+    | T_line_reader | T_line | T_file_writer -> true
     (* Bytes are in a block of their own, counted even when empty. *)
     | T_bytes -> true
     | T_async t -> counted t
@@ -6243,6 +6286,13 @@ let generate (prog : program) (c : checked) : string =
             sprintf "  if (a.value && vex_drop(a.value)) {\n    %s\n    vex_free(a.value);\n  }\n"
               (release i (sprintf "(*(%s *)a.value)" (c_type i)))
         | "share", T_bytes -> "  vex_retain(a.items);\n  return a;\n"
+        | "share", T_line_reader -> "  a.path = vex_share(a.path);\n  return a;\n"
+        | _, T_line_reader -> "  vex_release_text(a.path);\n"
+        | "share", T_line -> "  a.text = vex_share(a.text);\n  a.path = vex_share(a.path);\n  return a;\n"
+        | _, T_line -> "  vex_release_text(a.text);\n  vex_release_text(a.path);\n"
+        (* The file is closed once its writer is no longer used. *)
+        | "share", T_file_writer -> "  vex_retain(a.handle);\n  return a;\n"
+        | _, T_file_writer -> "  if (vex_drop(a.handle)) {\n    close(*a.handle);\n    vex_free(a.handle);\n  }\n"
         | _, T_bytes -> "  if (vex_drop(a.items)) vex_free(a.items);\n"
         | "share", T_test -> "  a.name = vex_share(a.name);\n  a.env = vex_share_env(a.env);\n  return a;\n"
         | _, T_test -> "  vex_release_text(a.name);\n  vex_release_env(a.env);\n"
@@ -7385,6 +7435,9 @@ let generate (prog : program) (c : checked) : string =
       "typedef struct { int kind; int code; void *payload; } VexError;\n";
       "typedef struct { int64_t digits; int scale; } vex_Decimal;\n";
       "typedef struct { int64_t length; unsigned char *items; } vex_Bytes;\n";
+      "typedef struct { const char *path; int64_t offset; } vex_LineReader;\n";
+      "typedef struct { const char *text; const char *path; int64_t offset; } vex_Line;\n";
+      "typedef struct { int *handle; } vex_FileWriter;\n";
       "typedef struct { int64_t length; void *keys; void *values; int64_t *slots; int64_t capacity; } vex_Map;\n";
       Buffer.contents structs;
       {|
@@ -7919,6 +7972,82 @@ static Result_Nothing_Error vex_Directory_delete(const char *path) {
   int code = errno;
   if (code == ENOTEMPTY || code == EEXIST) return vex_fs_result(vex_fs_kind(VEX_KIND_DirectoryNotEmptyError));
   return vex_fs_result(vex_directory_error(path, code));
+}
+/* Line by line: a reader is a path and where the next line starts. Each next opens the
+   file there and reads up to the next "\n", so only one line is ever in memory. */
+static vex_LineReader vex_File_lines(const char *path) { return (vex_LineReader){ vex_share(path), 0 }; }
+static Result_Maybe_Line_Error vex_LineReader_next(vex_LineReader r) {
+  VexError e;
+  int fd = vex_file_open_read(r.path, &e);
+  if (fd < 0) return (Result_Maybe_Line_Error){ 0, { 0 }, e };
+  if (lseek(fd, (off_t)r.offset, SEEK_SET) < 0) {
+    e = vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
+    close(fd);
+    return (Result_Maybe_Line_Error){ 0, { 0 }, e };
+  }
+  size_t capacity = 256, length = 0;
+  int ended = 0;
+  char *data = malloc(capacity);
+  if (!data) vex_out_of_memory();
+  for (;;) {
+    if (length == capacity) {
+      capacity *= 2;
+      data = realloc(data, capacity);
+      if (!data) vex_out_of_memory();
+    }
+    ssize_t n = read(fd, data + length, capacity - length);
+    if (n < 0) {
+      if (errno == EINTR) continue;
+      e = vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
+      free(data);
+      close(fd);
+      return (Result_Maybe_Line_Error){ 0, { 0 }, e };
+    }
+    if (n == 0) break;
+    char *end = memchr(data + length, '\n', (size_t)n);
+    if (end) {
+      length = (size_t)(end - data);
+      ended = 1;
+      break;
+    }
+    length += (size_t)n;
+  }
+  close(fd);
+  /* At the end of the file: no more lines. */
+  if (length == 0 && !ended) {
+    free(data);
+    return (Result_Maybe_Line_Error){ 1, { 0 }, vex_fs_kind(0) };
+  }
+  Result_String_Error text = vex_Bytes_to_string((vex_Bytes){ (int64_t)length, (unsigned char *)data });
+  free(data);
+  if (!text.ok) return (Result_Maybe_Line_Error){ 0, { 0 }, vex_fs_kind(VEX_KIND_NotUtf8TextError) };
+  vex_Line *line = vex_alloc(sizeof *line);
+  *line = (vex_Line){ text.value, vex_share(r.path), r.offset + (int64_t)length + ended };
+  return (Result_Maybe_Line_Error){ 1, { line }, vex_fs_kind(0) };
+}
+static const char *vex_Line_text(vex_Line a) { return vex_share(a.text); }
+static vex_LineReader vex_Line_next(vex_Line a) { return (vex_LineReader){ vex_share(a.path), a.offset }; }
+/* A writer adds lines at the end of a file that exists. */
+static Result_FileWriter_Error vex_File_writer(const char *path) {
+  int fd = vex_fs_open(path, O_WRONLY | O_APPEND, 0);
+  if (fd < 0) {
+    VexError e = errno == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(errno, VEX_KIND_FileNotFoundError);
+    return (Result_FileWriter_Error){ 0, { 0 }, e };
+  }
+  int *handle = vex_alloc(sizeof *handle);
+  *handle = fd;
+  return (Result_FileWriter_Error){ 1, { handle }, vex_fs_kind(0) };
+}
+/* The line and its "\n", in one write. */
+static Result_Nothing_Error vex_FileWriter_append_line(vex_FileWriter w, const char *line) {
+  size_t length = strlen(line);
+  unsigned char *data = malloc(length + 1);
+  if (!data) vex_out_of_memory();
+  memcpy(data, line, length);
+  data[length] = '\n';
+  VexError e = vex_write_all(*w.handle, data, length + 1);
+  free(data);
+  return vex_fs_result(e);
 }
 /* A size: the exact number of bytes, and as people read it, by powers of 1000. The same
    steps as file_size_text in vexc --run. */
@@ -9002,6 +9131,31 @@ let fs_size p =
 let fs_delete p =
   if fs_is_directory p then Error "NotAFileError" else fs_try ~not_found:"FileNotFoundError" (fun () -> Sys.remove p)
 
+(* The line starting at offset, without its "\n", and where the next one starts; None at
+   the end of the file. *)
+let fs_read_line p offset =
+  if fs_is_directory p then Error "NotAFileError"
+  else
+    fs_try ~not_found:"FileNotFoundError" (fun () ->
+        let ic = open_in_bin p in
+        Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+            seek_in ic (Int64.to_int offset);
+            match input_line ic with
+            | line -> Some (line, Int64.of_int (pos_in ic))
+            | exception End_of_file -> None))
+
+(* A file that exists, open to add lines at its end. *)
+let fs_writer p =
+  if fs_is_directory p then Error "NotAFileError"
+  else if not (Sys.file_exists p) then Error "FileNotFoundError"
+  else fs_try ~not_found:"FileNotFoundError" (fun () -> open_out_gen [ Open_wronly; Open_append; Open_binary ] 0o666 p)
+
+let fs_append_line oc line =
+  fs_try ~not_found:"FileNotFoundError" (fun () ->
+      output_string oc line;
+      output_char oc '\n';
+      flush oc)
+
 (* A file there is not a folder. *)
 let fs_directory_error p m =
   if Sys.file_exists p && not (fs_is_directory p) then "NotADirectoryError" else fs_error ~not_found:"DirectoryNotFoundError" m
@@ -9328,7 +9482,8 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
             | _ -> (
                 match (rv, m) with
                 | V_enum (_, _), _ | V_record _, _ -> call_method (type_name rv) m rv av
-                | (V_file _ | V_directory _), _ when m <> "path" -> file_method rv m av
+                | (V_file _ | V_directory _), _ when m <> "path" && m <> "lines" -> file_method rv m av
+                | (V_line_reader _ | V_file_writer _), _ -> file_method rv m av
                 | _ -> builtin_value rv m av)))
     | Variant ("Boolean", v, _) -> V_bool (v = "True")
     | Variant ("Maybe", "Some", Some p) -> V_some (eval env p)
@@ -9435,6 +9590,15 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
     | V_directory p, "exists" -> V_bool (fs_is_directory p)
     | V_directory p, "create" -> done_ (fs_create_directory p (lookup av "parents" = V_bool true))
     | V_directory p, "delete" -> done_ (fs_delete_directory p)
+    | V_line_reader (p, offset), "next" -> (
+        match fs_read_line p offset with
+        | Ok None -> V_ok V_none
+        | Ok (Some (line, next)) when String.is_valid_utf_8 line && not (String.contains line '\000') ->
+            V_ok (V_some (V_line (line, p, next)))
+        | Ok (Some _) -> error "NotUtf8TextError"
+        | Error name -> error name)
+    | V_file p, "writer" -> ( match fs_writer p with Ok oc -> V_ok (V_file_writer oc) | Error name -> error name)
+    | V_file_writer oc, "append_line" -> done_ (fs_append_line oc (text "line"))
     | _ -> failwith (sprintf "the built-in function %s" m)
   and builtin_value rv m av =
     try builtin_method rv m av with Give_up -> failwith (sprintf "the built-in function %s" m)

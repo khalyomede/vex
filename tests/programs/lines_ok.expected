@@ -1,0 +1,7 @@
+empty: 0 lines 
+one line, no break: 1 lines [one]
+multi-line: 3 lines [first] [] [third]
+written: [alpha] [] [ça va]
+writer of a missing file: The file does not exist.
+lines of a missing file: The file does not exist.
+exit 0

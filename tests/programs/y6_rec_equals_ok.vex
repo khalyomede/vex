@@ -16,7 +16,7 @@ type Point {
     y: Float
 }
 
-type Line {
+type Row {
     start: Point
     end: Point
     tags: List<String>
@@ -27,12 +27,12 @@ type Line {
 variable a: Point = Point { x = 1.0, y = 2.0 }
 variable b: Point = Point { y = 2.0, x = 1.0 }
 variable c: Point = Point { x = 1.0, y = 3.0 }
-variable l1: Line = Line { start = a, end = c, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Blue }
-variable l2: Line = Line { start = b, end = c, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Blue }
-variable l3: Line = Line { start = a, end = c, tags = ["x", "y"], note = Maybe.Some(value = "n"), color = Color.Blue }
-variable l4: Line = Line { start = a, end = c, tags = ["x"], note = Maybe.None, color = Color.Blue }
-variable l5: Line = Line { start = a, end = c, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Red }
-variable l6: Line = Line { start = a, end = a, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Blue }
+variable l1: Row = Row { start = a, end = c, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Blue }
+variable l2: Row = Row { start = b, end = c, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Blue }
+variable l3: Row = Row { start = a, end = c, tags = ["x", "y"], note = Maybe.Some(value = "n"), color = Color.Blue }
+variable l4: Row = Row { start = a, end = c, tags = ["x"], note = Maybe.None, color = Color.Blue }
+variable l5: Row = Row { start = a, end = c, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Red }
+variable l6: Row = Row { start = a, end = a, tags = ["x"], note = Maybe.Some(value = "n"), color = Color.Blue }
 
 variable checks: List<Boolean> = [
     a.equals(value = b),

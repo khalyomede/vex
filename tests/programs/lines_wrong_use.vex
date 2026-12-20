@@ -1,0 +1,13 @@
+platform console
+
+from vex import File
+from vex import Line
+from vex import LineReader
+from vex import Path
+from vex import String
+
+variable reader: LineReader = File(path = Path(value = "a.txt")).lines()
+variable line: Line = await reader.next()
+variable text: String = Line.text()
+
+return 0

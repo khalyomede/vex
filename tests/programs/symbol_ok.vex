@@ -10,11 +10,11 @@ from vex import Result
 from vex import String
 from vex import Symbol
 
-type Line {
+type Row {
     label: String
 }
 
-function (line: Line) show(result: Result<Symbol, ConversionError>): String {
+function (line: Row) show(result: Result<Symbol, ConversionError>): String {
     variable label: String = line.label
 
     return match result {
@@ -61,10 +61,10 @@ variable lines: List<String> = [
     "second symbol is the flag: ${same}",
     "family sentence length: ${family}, hindi: ${hindi}",
     "split: ${split}",
-    Line(label = "from codes").show(result = Symbol.from_codes(codes = [127467, 127479])),
-    Line(label = "two symbols").show(result = Symbol.from_codes(codes = [97, 98])),
-    Line(label = "no code").show(result = Symbol.from_codes(codes = [])),
-    Line(label = "surrogate").show(result = Symbol.from_codes(codes = [55296]))
+    Row(label = "from codes").show(result = Symbol.from_codes(codes = [127467, 127479])),
+    Row(label = "two symbols").show(result = Symbol.from_codes(codes = [97, 98])),
+    Row(label = "no code").show(result = Symbol.from_codes(codes = [])),
+    Row(label = "surrogate").show(result = Symbol.from_codes(codes = [55296]))
 ]
 
 variable printed: Result<Integer, OutputError> = await lines.aggregate(start = 0, with = async function (line: String, printed_lines: Integer): Result<Integer, OutputError> {

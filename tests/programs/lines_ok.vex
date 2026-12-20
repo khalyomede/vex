@@ -1,0 +1,110 @@
+platform console
+
+from vex import File
+from vex import FileContentError
+from vex import FileCreateError
+from vex import FileDeleteError
+from vex import FileOpenError
+from vex import FileWriteError
+from vex import FileWriter
+from vex import Integer
+from vex import Line
+from vex import LineReader
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Result
+from vex import String
+
+union StepError {
+    FileContentError
+    FileCreateError
+    FileDeleteError
+    FileOpenError
+    FileWriteError
+    OutputError
+}
+
+// The lines still to read, and the texts read so far.
+type Reading {
+    reader: LineReader
+    texts: List<String>
+}
+
+async function (reading: Reading) collect(): Result<List<String>, FileContentError> {
+    variable texts: List<String> = reading.texts
+
+    return match try await reading.reader.next() {
+        Maybe.Some(value: Line) -> {
+            variable text: String = value.text()
+
+            return again await Reading(reader = value.next(), texts = texts.append(value = "[${text}]")).collect()
+        }
+        Maybe.None -> Result.Ok(value = texts)
+    }
+}
+
+// Writes the file with create, then prints its lines.
+async function (label: String) show(content: String): Result<Nothing, StepError> {
+    variable file: File = File(path = Path(value = "lines.txt"))
+
+    try await file.create(content = content)
+
+    variable texts: List<String> = try await Reading(reader = file.lines(), texts = []).collect()
+    variable count: Integer = texts.length()
+    variable shown: String = texts.join(separator = " ")
+
+    try await file.delete()
+
+    return await Output.log(message = "${label}: ${count} lines ${shown}")
+}
+
+async function (label: String) run(): Result<Nothing, StepError> {
+    variable file: File = File(path = Path(value = "written.txt"))
+
+    try await "empty".show(content = "")
+    try await "one line, no break".show(content = "one")
+
+    try await "multi-line".show(content = """
+        first
+
+        third
+        """)
+
+    try await file.create(content = "")
+
+    variable writer: FileWriter = try await file.writer()
+
+    try await writer.append_line(line = "alpha")
+    try await writer.append_line(line = "")
+    try await writer.append_line(line = "ça va")
+
+    variable content: String = try await file.content()
+    variable texts: List<String> = try await Reading(reader = file.lines(), texts = []).collect()
+    variable shown: String = texts.join(separator = " ")
+
+    try await Output.log(message = "written: ${shown}")
+    try await file.delete()
+
+    variable missing: String = match await File(path = Path(value = "missing.txt")).writer() {
+        Result.Ok -> "opened"
+        Result.Error(error: FileOpenError) -> error.message()
+    }
+
+    variable unread: String = match await File(path = Path(value = "missing.txt")).lines().next() {
+        Result.Ok -> "read"
+        Result.Error(error: FileContentError) -> error.message()
+    }
+
+    try await Output.log(message = "writer of a missing file: ${missing}")
+
+    return await Output.log(message = "lines of a missing file: ${unread}")
+}
+
+return match await "lines".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
