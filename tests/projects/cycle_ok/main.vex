@@ -2,10 +2,12 @@ platform console
 module app
 
 from vex import Boolean
+from vex import List
 
 from app import Author
+from app import Book
 
-variable nobody: Author = Author(name = "Ann", books = [])
+variable nobody: Author = Author(name = "Ann", books = List<Book>())
 
 return match nobody.count().equals(value = 0) {
     Boolean.True -> 0

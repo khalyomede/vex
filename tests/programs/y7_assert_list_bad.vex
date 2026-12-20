@@ -8,7 +8,7 @@ from vex import Nothing
 from vex import Result
 from vex import Test
 
-variable results: List<Result<Integer, AssertionError>> = []
+variable results: List<Result<Integer, AssertionError>> = List<Result<Integer, AssertionError>>()
 
 return await Test.run(tests = [
     Test(name = "bad", run = function (): Result<Nothing, AssertionError> {

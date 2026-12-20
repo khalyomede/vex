@@ -15,7 +15,7 @@ union SetTestError {
     DuplicateValueError
 }
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 variable tests: List<Test> = [
     Test(name = "the order does not matter", run = function (): Result<Nothing, SetTestError> {
@@ -27,7 +27,7 @@ variable tests: List<Test> = [
         return Assert.equal(actual = tags.without(value = "sale"), expected = tags)
     }),
     Test(name = "nothing left", run = function (): Result<Nothing, AssertionError> {
-        return Assert.equal(actual = tags.difference(value = tags), expected = Set<String>.empty().with(value = "new"))
+        return Assert.equal(actual = tags.difference(value = tags), expected = Set<String>().with(value = "new"))
     })
 ]
 

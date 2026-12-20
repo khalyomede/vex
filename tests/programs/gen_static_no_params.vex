@@ -7,7 +7,7 @@ type Page<T> {
 }
 
 function Page.empty(): Page<T> {
-    return Page { items = [] }
+    return Page { items = List<T>() }
 }
 
 return 0

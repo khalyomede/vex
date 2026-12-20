@@ -1,0 +1,8 @@
+✓ an empty list
+✓ an empty map grows
+✓ an empty set
+✗ an empty list is shown with its type: Expected ["Dune"], but got List<String>().
+✗ an empty map is shown with its type: Expected ["tea": 1], but got Map<String, Integer>().
+✗ an empty set is shown with its type: Expected ["new"].to_set(), but got Set<String>().
+3 passed, 3 failed
+exit 1

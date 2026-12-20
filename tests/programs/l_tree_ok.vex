@@ -24,7 +24,7 @@ function (program: Program) count(node: Node): Integer {
     })
 }
 
-variable leaf: Node = Node(name = "leaf", children = [])
+variable leaf: Node = Node(name = "leaf", children = List<Node>())
 variable tree: Node = Node(name = "root", children = [leaf, Node(name = "mid", children = [leaf, leaf])])
 
 return match program.count(node = tree).equals(value = 5) {

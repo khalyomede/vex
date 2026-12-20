@@ -4,6 +4,6 @@ from vex import Bytes
 from vex import Integer
 from vex import Map
 
-variable sizes: Map<Bytes, Integer> = [:]
+variable sizes: Map<Bytes, Integer> = Map<Bytes, Integer>()
 
 return 0

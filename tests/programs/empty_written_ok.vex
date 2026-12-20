@@ -1,0 +1,41 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Nothing
+from vex import Result
+from vex import Set
+from vex import String
+from vex import Test
+
+type Shelf {
+    books: List<String>
+    stock: Map<String, Integer>
+    tags: Set<String>
+}
+
+variable shelf: Shelf = Shelf(books = List<String>(), stock = Map<String, Integer>(), tags = Set<String>())
+
+return await Test.run(tests = [
+    Test(name = "an empty list", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = shelf.books.length(), expected = 0)
+    }),
+    Test(name = "an empty map grows", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = shelf.stock.with(key = "tea", value = 3).length(), expected = 1)
+    }),
+    Test(name = "an empty set", run = function (): Result<Nothing, AssertionError> {
+        return Assert.true(value = shelf.tags.is_empty())
+    }),
+    Test(name = "an empty list is shown with its type", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = shelf.books, expected = ["Dune"])
+    }),
+    Test(name = "an empty map is shown with its type", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = shelf.stock, expected = ["tea": 1])
+    }),
+    Test(name = "an empty set is shown with its type", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = shelf.tags, expected = Set<String>().with(value = "new"))
+    })
+])

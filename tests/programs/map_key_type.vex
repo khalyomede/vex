@@ -8,6 +8,6 @@ type Point {
     x: Integer
 }
 
-variable names: Map<Point, String> = [:]
+variable names: Map<Point, String> = Map<Point, String>()
 
 return 0

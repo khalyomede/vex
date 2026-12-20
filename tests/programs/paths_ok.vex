@@ -29,7 +29,7 @@ variable from_folder: Path = folder.path()
 variable same: Boolean = written.equals(value = from_file)
 variable different: Boolean = written.equals(value = absolute)
 variable text: String = written.to_string()
-variable no_parts: List<String> = []
+variable no_parts: List<String> = List<String>()
 
 variable lines: List<String> = [
     "written: ${written}, root: ${root}, absolute: ${absolute}",
@@ -48,7 +48,7 @@ variable lines: List<String> = [
     "empty part".describe(result = ["tests", ""].to_path()),
     "part with /".describe(result = ["tests/examples", "a"].to_path()),
     "from_parts".describe(result = Path.from_parts(parts = ["a", "b"])),
-    "from_parts, none".describe(result = Path.from_parts(parts = [])),
+    "from_parts, none".describe(result = Path.from_parts(parts = List<String>())),
     "join".describe(result = written.join(part = "more")),
     "join to the root".describe(result = root.join(part = "etc")),
     "join empty".describe(result = written.join(part = "")),

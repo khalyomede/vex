@@ -16,13 +16,13 @@ from vex import String
 // Random values change at every run: this checks what is always true of them.
 variable ten: List<Integer> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
-variable hundred: List<Integer> = ten.aggregate(start = [], with = function (tens: Integer, so_far: List<Integer>): List<Integer> {
+variable hundred: List<Integer> = ten.aggregate(start = List<Integer>(), with = function (tens: Integer, so_far: List<Integer>): List<Integer> {
     return ten.aggregate(start = so_far, with = function (unit: Integer, all: List<Integer>): List<Integer> {
         return all.append(value = unit)
     })
 })
 
-variable six_hundred: List<Integer> = [1, 2, 3, 4, 5, 6].aggregate(start = [], with = function (round: Integer, so_far: List<Integer>): List<Integer> {
+variable six_hundred: List<Integer> = [1, 2, 3, 4, 5, 6].aggregate(start = List<Integer>(), with = function (round: Integer, so_far: List<Integer>): List<Integer> {
     return hundred.aggregate(start = so_far, with = function (draw: Integer, all: List<Integer>): List<Integer> {
         return all.append(value = draw)
     })
@@ -116,7 +116,7 @@ variable picked: Boolean = match Random.pick(list = names) {
     Maybe.None -> Boolean.False
 }
 
-variable nobody: List<String> = []
+variable nobody: List<String> = List<String>()
 
 variable nobody_picked: Boolean = match Random.pick(list = nobody) {
     Maybe.Some -> Boolean.False

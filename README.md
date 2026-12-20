@@ -635,7 +635,7 @@ Vex comes with these types. Like every type, they must be imported before you us
 | [`Symbol`](#symbol) | One character as people see it, like `é`, `😇` or `🇫🇷`. | `Symbol(value = "é")` |
 | [`Bytes`](#bytes) | Raw data, like the content of a file or an image: bytes from 0 to 255. | `Bytes(value = [104, 105])` |
 | [`List`](#list) | Several values of the same type, in order. `List<String>` holds texts. | `["rust", "go"]` |
-| [`Set`](#set) | Values without duplicates. `Set<String>` holds each tag once. | `Set<String>.empty().with(value = "new")` |
+| [`Set`](#set) | Values without duplicates. `Set<String>` holds each tag once. | `Set<String>().with(value = "new")` |
 | [`Map`](#map) | Values found by a key. `Map<String, Decimal>` gives a price for each name. | `["apple": 2]` |
 | [`Maybe`](#maybe) | A value that may be missing. See [Absent values](#absent-values-maybe). | `Maybe.None` |
 | [`Result`](#result) | The outcome of something that can fail. See [Errors](#errors-result). | `Result.Ok(value = 42)` |
@@ -1554,7 +1554,7 @@ type User {
 }
 
 variable books: DatabaseResults<Book> = DatabaseResults(count = 1, results = [Book(title = "Dune", author = "Frank Herbert")])
-variable users: DatabaseResults<User> = DatabaseResults(count = 0, results = [])
+variable users: DatabaseResults<User> = DatabaseResults(count = 0, results = List<User>())
 ```
 
 A type parameter is any `PascalCase` name that is not already a type: `T`, `Item`, `Key`. A type can have several, separated by commas, like `Pair<A, B>`.
@@ -1573,7 +1573,7 @@ type Page<T> {
 }
 
 function Page<T>.empty(): Page<T> {
-  return Page { items = [], number = 1 }
+  return Page { items = List<T>(), number = 1 }
 }
 
 function (page: Page<T>) first(): Maybe<T> {
@@ -3876,6 +3876,8 @@ variable broken: Result<String, ConversionError> = Bytes(value = [195]).to_strin
 
 A list never changes: `append` gives a new list. Functions like `filter` and `map` take a [function](#functions), which they call on each item.
 
+A list is written with its items, `["rust", "go"]`. An empty list is written with what it will hold, `List<String>()`, so its type is always in sight: `[]` does not compile. The same goes for an empty [Map](#map), `Map<String, Integer>()`, and an empty [Set](#set), `Set<String>()`.
+
 - [length (List)](#length-list)
 - [is_empty (List)](#is_empty-list)
 - [get (List)](#get-list)
@@ -3929,7 +3931,7 @@ from vex import Boolean
 from vex import List
 from vex import String
 
-variable cart: List<String> = []
+variable cart: List<String> = List<String>()
 
 // Boolean.True
 variable nothing_to_pay: Boolean = cart.is_empty()
@@ -4216,7 +4218,7 @@ variable lengths: Map<String, Integer> = match names.unique().map(with = functio
   return Entry(key = name, value = name.length())
 }).to_map() {
   Result.Ok(map: Map<String, Integer>) -> map
-  Result.Error -> [:]
+  Result.Error -> Map<String, Integer>()
 }
 ```
 
@@ -4239,7 +4241,7 @@ from vex import String
 // "new" and "sale"
 variable tags: Set<String> = match ["new", "sale", "new"].unique().to_set() {
   Result.Ok(set: Set<String>) -> set
-  Result.Error -> Set<String>.empty()
+  Result.Error -> Set<String>()
 }
 ```
 
@@ -4289,7 +4291,7 @@ variable prices: Map<String, Decimal> = [
 - **No key twice**: between brackets, keys are values written there, like `"apple"` or `3`, and the compiler refuses a key given twice. Keys known only when the program runs go through [to_map](#to_map-list), which gives a Result.
 - **Order**: the entries stay in the order they were added.
 - **A map never changes**: `with` and `without` give a new map. Each copies the map, so to build a large one from your data, make a list of entries first, then the map at once with [to_map](#to_map-list).
-- **An empty map** is written `[:]`, with its type: `variable stock: Map<String, Integer> = [:]`.
+- **An empty map** is written with what it will hold: `Map<String, Integer>()`.
 - **An entry** is a key with its value, given by [entries](#entries-map): `entry.key` and `entry.value`. It is written `Entry(key = "apple", value = 1.20)`.
 
 - [length (Map)](#length-map)
@@ -4585,19 +4587,19 @@ from vex import Result
 from vex import Set
 from vex import String
 
-variable labels: Set<String> = Set<String>.empty().with(value = "new")
+variable labels: Set<String> = Set<String>().with(value = "new")
 
 // "new" and "sale": unique() drops the second "new", so to_set() cannot fail here
 variable tags: Set<String> = match ["new", "sale", "new"].unique().to_set() {
   Result.Ok(set: Set<String>) -> set
-  Result.Error -> Set<String>.empty()
+  Result.Error -> Set<String>()
 }
 ```
 
 - **Values** are Integer, String, Symbol, Boolean, Decimal, or an [enumerable](#enumerables) whose variants hold no values, like the keys of a [Map](#map). `Decimal(value = 2.5)` and `Decimal(value = 2.50)` are the same value.
 - **Order**: the values stay in the order they were added.
 - **A set never changes**: `with`, `without`, `union`, `intersection` and `difference` give a new set.
-- **An empty set** is written with what it will hold: `Set<String>.empty()`.
+- **An empty set** is written with what it will hold: `Set<String>()`.
 - **A value given twice** is never dropped without you saying so: `to_set()` gives a `DuplicateValueError`, and [unique](#unique-list) drops the repeats when that is what you want. `with` a value already there and `union` give each value once, as a set always holds it.
 
 - [length (Set)](#length-set)
@@ -4625,7 +4627,7 @@ from vex import Integer
 from vex import Set
 from vex import String
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 // 2
 variable count: Integer = tags.length()
@@ -4647,7 +4649,7 @@ from vex import Boolean
 from vex import Set
 from vex import String
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 // Boolean.False
 variable untagged: Boolean = tags.is_empty()
@@ -4669,7 +4671,7 @@ from vex import Boolean
 from vex import Set
 from vex import String
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 // Boolean.True
 variable on_sale: Boolean = tags.has(value = "sale")
@@ -4690,7 +4692,7 @@ function (set: Set<T>) with(value: T): Set<T>
 from vex import Set
 from vex import String
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 // "new", "sale", "gift"
 variable more: Set<String> = tags.with(value = "gift")
@@ -4711,7 +4713,7 @@ function (set: Set<T>) without(value: T): Set<T>
 from vex import Set
 from vex import String
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 // "new"
 variable fewer: Set<String> = tags.without(value = "sale")
@@ -4732,10 +4734,10 @@ function (set: Set<T>) union(value: Set<T>): Set<T>
 from vex import Set
 from vex import String
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 // "new", "sale", "promo"
-variable all: Set<String> = tags.union(value = Set<String>.empty().with(value = "sale").with(value = "promo"))
+variable all: Set<String> = tags.union(value = Set<String>().with(value = "sale").with(value = "promo"))
 ```
 
 [Back to Set](#set)
@@ -4753,10 +4755,10 @@ function (set: Set<T>) intersection(value: Set<T>): Set<T>
 from vex import Set
 from vex import String
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 // "sale"
-variable shared: Set<String> = tags.intersection(value = Set<String>.empty().with(value = "sale").with(value = "promo"))
+variable shared: Set<String> = tags.intersection(value = Set<String>().with(value = "sale").with(value = "promo"))
 ```
 
 [Back to Set](#set)
@@ -4774,10 +4776,10 @@ function (set: Set<T>) difference(value: Set<T>): Set<T>
 from vex import Set
 from vex import String
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 // "new"
-variable only_here: Set<String> = tags.difference(value = Set<String>.empty().with(value = "sale").with(value = "promo"))
+variable only_here: Set<String> = tags.difference(value = Set<String>().with(value = "sale").with(value = "promo"))
 ```
 
 [Back to Set](#set)
@@ -4795,7 +4797,7 @@ function (set: Set<T>) values(): List<T>
 from vex import Set
 from vex import String
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 // "new, sale"
 variable shown: String = tags.values().join(separator = ", ")
@@ -4817,10 +4819,10 @@ from vex import Boolean
 from vex import Set
 from vex import String
 
-variable tags: Set<String> = Set<String>.empty().with(value = "new").with(value = "sale")
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
 
 // Boolean.True
-variable same: Boolean = tags.equals(value = Set<String>.empty().with(value = "sale").with(value = "new"))
+variable same: Boolean = tags.equals(value = Set<String>().with(value = "sale").with(value = "new"))
 ```
 
 [Back to Set](#set)
@@ -4848,7 +4850,7 @@ function (maybe: Maybe<T>) value_or(default: T): T
 from vex import List
 from vex import String
 
-variable names: List<String> = []
+variable names: List<String> = List<String>()
 
 // "nobody"
 variable shown: String = names.first().value_or(default = "nobody")
@@ -4877,7 +4879,7 @@ function (error: NoGuestError) message(): String {
   return "Nobody is invited."
 }
 
-variable guests: List<String> = []
+variable guests: List<String> = List<String>()
 
 // Result.Error(value = NoGuestError())
 variable host: Result<String, NoGuestError> = guests.first().or_error(error = NoGuestError())

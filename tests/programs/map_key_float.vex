@@ -4,6 +4,6 @@ from vex import Float
 from vex import Map
 from vex import String
 
-variable rates: Map<Float, String> = [:]
+variable rates: Map<Float, String> = Map<Float, String>()
 
 return 0

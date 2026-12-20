@@ -23,7 +23,7 @@ function (stock: Stock) notes(name: String): String {
     return stock.counts.get(key = name).value_or(default = ["none"]).join(separator = "+")
 }
 
-variable stock: Stock = Stock(shop = "Ada's", counts = ["tea": ["green", "black"], "jam": []])
+variable stock: Stock = Stock(shop = "Ada's", counts = ["tea": ["green", "black"], "jam": List<String>()])
 variable fuller: Stock = stock.with_item(name = "honey", notes = ["sweet"]).with_item(name = "tea", notes = ["mint"])
 variable fewer: Map<String, List<String>> = fuller.counts.without(key = "jam").without(key = "missing")
 variable names: String = fewer.keys().join(separator = ",")
@@ -38,12 +38,12 @@ variable mint: String = fuller.notes(name = "tea")
 
 variable tags: Set<String> = match ["new", "sale", "new"].unique().to_set() {
     Result.Ok(found: Set<String>) -> found
-    Result.Error -> Set<String>.empty()
+    Result.Error -> Set<String>()
 }
 
 variable others: Set<String> = match ["sale", "gift"].to_set() {
     Result.Ok(found: Set<String>) -> found
-    Result.Error -> Set<String>.empty()
+    Result.Error -> Set<String>()
 }
 
 variable twice: Boolean = match ["a", "a"].to_set() {

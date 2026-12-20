@@ -29,7 +29,7 @@ variable prices: Map<String, Decimal> = [
 
 variable more: Map<String, Decimal> = prices.with(key = "kiwi", value = Decimal(value = 0.50)).with(key = "pear", value = Decimal(value = 2.00))
 variable fewer: Map<String, Decimal> = more.without(key = "apple").without(key = "banana")
-variable empty: Map<Integer, String> = [:]
+variable empty: Map<Integer, String> = Map<Integer, String>()
 
 variable apple: String = match prices.get(key = "apple") {
     Maybe.Some(price: Decimal) -> price.to_string()
@@ -72,7 +72,7 @@ variable lengths: Map<String, Integer> = match names.unique().map(with = functio
     return Entry(key = name, value = name.length())
 }).to_map() {
     Result.Ok(map: Map<String, Integer>) -> map
-    Result.Error -> [:]
+    Result.Error -> Map<String, Integer>()
 }
 
 variable repeated: Boolean = match names.map(with = function (person: String): Entry<String, Integer> {

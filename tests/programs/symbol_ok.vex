@@ -63,7 +63,7 @@ variable lines: List<String> = [
     "split: ${split}",
     Row(label = "from codes").show(result = Symbol.from_codes(codes = [127467, 127479])),
     Row(label = "two symbols").show(result = Symbol.from_codes(codes = [97, 98])),
-    Row(label = "no code").show(result = Symbol.from_codes(codes = [])),
+    Row(label = "no code").show(result = Symbol.from_codes(codes = List<Integer>())),
     Row(label = "surrogate").show(result = Symbol.from_codes(codes = [55296]))
 ]
 

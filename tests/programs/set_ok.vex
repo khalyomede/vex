@@ -17,10 +17,10 @@ enumerable Size {
 
 variable tags: Set<String> = match ["new", "sale", "new", "promo", "sale"].unique().to_set() {
     Result.Ok(unique_tags: Set<String>) -> unique_tags
-    Result.Error -> Set<String>.empty()
+    Result.Error -> Set<String>()
 }
 
-variable none: Set<String> = Set<String>.empty()
+variable none: Set<String> = Set<String>()
 
 variable repeated: Boolean = match ["new", "new"].to_set() {
     Result.Ok -> Boolean.False
@@ -32,7 +32,7 @@ variable fewer: Set<String> = more.without(value = "sale").without(value = "miss
 
 variable others: Set<String> = match ["promo", "clearance"].to_set() {
     Result.Ok(other_tags: Set<String>) -> other_tags
-    Result.Error -> Set<String>.empty()
+    Result.Error -> Set<String>()
 }
 
 variable both: Set<String> = tags.union(value = others)
@@ -41,12 +41,12 @@ variable only_tags: Set<String> = tags.difference(value = others)
 
 variable amounts: Set<Decimal> = match [Decimal(value = 2.5), Decimal(value = 2.50), Decimal(value = 1.0)].unique().to_set() {
     Result.Ok(unique_amounts: Set<Decimal>) -> unique_amounts
-    Result.Error -> Set<Decimal>.empty()
+    Result.Error -> Set<Decimal>()
 }
 
 variable sizes: Set<Size> = match [Size.Large, Size.Small, Size.Large].unique().to_set() {
     Result.Ok(unique_sizes: Set<Size>) -> unique_sizes
-    Result.Error -> Set<Size>.empty()
+    Result.Error -> Set<Size>()
 }
 
 variable reordered: Boolean = match ["sale", "promo", "new"].to_set() {

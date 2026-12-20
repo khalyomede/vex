@@ -11,6 +11,6 @@ type Button {
     on_click: function (clicks: Integer): Result<String, ConversionError>
 }
 
-variable clicks: List<function (): Integer> = []
+variable clicks: List<function (): Integer> = List<function (): Integer>()
 
 return 0

@@ -1,8 +1,9 @@
 platform console
 
 from vex import Integer
+from vex import List
 from vex import Test
 
 variable code: Integer = 0
 
-return Test.run(tests = [])
+return Test.run(tests = List<Test>())

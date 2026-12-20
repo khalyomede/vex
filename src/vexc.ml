@@ -49,11 +49,11 @@
    declared types with validated constructors (Longitude.new) and other functions on the
    type itself (Receipt.from_text, called on the type's name), error types and unions of them, and
    List<T>, with [ ... ] literals and functions given to map, filter and aggregate.
-   Map<K, V>, written ["apple": 1, "pear": 2] (written keys, none twice) or [:], or made
+   Map<K, V>, written ["apple": 1, "pear": 2] (written keys, none twice) or Map<String, Integer>(), or made
    with list.to_map() from a List<Entry<K, V>>, in the order the keys were added, with get,
    has, with, without, keys, values and entries. Its keys are Integer, String, Symbol,
    Boolean, Decimal or enumerables.
-   Set<T>, Set<String>.empty() or made with list.to_set(): the same values as a Map's keys,
+   Set<T>, Set<String>() or made with list.to_set(): the same values as a Map's keys,
    each once, in order, with has, with, without, union, intersection, difference and values.
    A repeat is never dropped silently: to_set() and to_map() give a Result, and
    list.unique() drops repeats on purpose.
@@ -569,7 +569,7 @@ and desc =
   | Lambda of lambda  (* function (n: Integer): Integer { ... }, given to a list function *)
   | Box of expr * string  (* added by the checker: a value given where its contract is expected *)
   | Widen of expr * string  (* added by the checker: a value given where its union is expected *)
-  | Empty_set of type_expr  (* Set<String>.empty(): the type says what the set will hold *)
+  | Empty_set of type_expr  (* List<Book>(), Map<String, Decimal>(), Set<String>(): empty, the type says what it will hold *)
   | Static_of of type_expr * string * arg list option
       (* a generic type's function, with its type arguments written: Page<Book>.empty() *)
   | Method_of of expr * string * type_expr list * arg list
@@ -834,7 +834,8 @@ let parse (toks : (token * pos) array) : program =
     | Int_lit n -> advance (); mk (Int n)
     | Float_lit (f, text) -> advance (); mk (Float (f, text))
     | Text_lit parts -> advance (); mk (Text parts)
-    (* A list, [1, 2], or a map, ["apple": 1.20] or [:] when empty. A map is kept as a
+    (* A list, [1, 2], or a map, ["apple": 1.20]; [] and [:] are refused by the checker, which
+       says what to write instead: List<String>(). A map is kept as a
        call to "[map]" with its entries, which no file can write itself. *)
     | Sym "[" when peek2 () = Sym ":" ->
         advance ();
@@ -874,25 +875,32 @@ let parse (toks : (token * pos) array) : program =
         if !pairs <> [] then
           mk (Call ("[map]", [ { arg_name = "entries"; arg_pos = pos; value = mk (List_lit (List.rev !pairs)) } ]))
         else mk (List_lit (List.rev !items))
-    (* Set<String>.empty(), Page<Book>.empty(): a type with its type arguments, then one of
+    (* List<Book>(), Map<String, Integer>(), Set<String>(): empty, with what they will hold.
+       Page<Book>.empty(): a type with its type arguments, then one of
        its functions. *)
     | Ident name when is_upper name.[0] && peek2 () = Sym "<" ->
         let t = type_expr () in
-        expect_sym ".";
-        let mpos = here () in
-        let member = match peek () with Ident s -> advance (); s | _ -> ident () in
-        if name = "Set" then begin
-          expect_sym "(";
-          if member <> "empty" || peek () <> Sym ")" then
-            fail mpos (sprintf "%s has no function \"%s\" here. An empty set is written: Set<String>.empty()" name member);
-          expect_sym ")";
+        if List.mem name [ "List"; "Map"; "Set" ] && peek () = Sym "(" then begin
+          (* List<Book>(): an empty list, written with what it will hold. *)
+          advance ();
+          if peek () <> Sym ")" then
+            fail (here ())
+              (match name with
+               | "List" -> "List<...>() is an empty list. A list with items is written [first, second]."
+               | "Map" -> "Map<...>() is an empty map. A map with entries is written [\"apple\": 1.20]."
+               | _ -> "Set<...>() is an empty set. A set with values is made from a list: [first, second].to_set()");
+          advance ();
           mk (Empty_set t)
         end
-        else if peek () = Sym "(" then begin
+        else begin
+        expect_sym ".";
+        let member = match peek () with Ident s -> advance (); s | _ -> ident () in
+        if peek () = Sym "(" then begin
           advance ();
           mk (Static_of (t, member, Some (args ())))
         end
         else mk (Static_of (t, member, None))
+        end
     | Ident name when is_upper name.[0] && peek2 () = Sym "{" ->
         advance ();
         advance ();
@@ -3116,7 +3124,7 @@ and infer_desc ctx env e : ty =
   | Box (_, c) -> T_contract c
   | Widen (_, n) -> T_oneof n
   | List_lit [] ->
-      fail e.pos "The compiler cannot tell what this empty list holds. Give it a type: variable names: List<String> = []"
+      fail e.pos "An empty list is written with what it will hold, like List<String>()."
   | List_lit (first :: rest) ->
       let t =
         match infer ctx env first with T_async _ -> never_awaited first.pos | t -> t
@@ -3248,9 +3256,7 @@ and infer_desc ctx env e : ty =
       let entries = named_args e.pos "Map" [ "entries" ] args "entries" in
       match entries.desc with
       | List_lit [] ->
-          fail e.pos
-            "The compiler cannot tell what this empty map holds. Give it a type:\n\
-             variable prices: Map<String, Decimal> = [:]"
+          fail e.pos "An empty map is written with what it will hold, like Map<String, Decimal>()."
       | _ -> (
           match infer ctx env entries with
           | T_list (T_entry (k, v)) ->
@@ -3258,16 +3264,15 @@ and infer_desc ctx env e : ty =
               T_map (k, v)
           | _ -> assert false))
   | Method ({ desc = List_lit []; _ }, "to_set", _) ->
-      fail e.pos "An empty set is written with what it will hold: Set<String>.empty()"
+      fail e.pos "An empty set is written with what it will hold, like Set<String>()."
   | Empty_set t -> (
       match resolve ctx.unions t with
-      | T_set _ as s -> s
-      | T_list _ -> fail e.pos "An empty list is written []."
-      | T_map _ -> fail e.pos "An empty map is written [:]."
-      | r -> fail e.pos (sprintf "Only a Set is made with empty(), not %s." (with_article (show_ty r))))
+      | (T_set _ | T_list _) as s -> s
+      | T_map _ as m -> m
+      | r -> fail e.pos (sprintf "Only a List, a Map or a Set is written empty with (), not %s." (with_article (show_ty r))))
   | Call ("Map", _) ->
       fail e.pos
-        "A map is written with its keys and values, like [\"apple\": 1.20], or [:] when empty.\n\
+        "A map is written with its keys and values, like [\"apple\": 1.20], or Map<String, Decimal>() when empty.\n\
          To make one from a List<Entry<K, V>>, write: entries.to_map()"
   | Call (("Entry" | "[entry]"), args) ->
       let arg = named_args e.pos "Entry" [ "key"; "value" ] args in
@@ -3392,10 +3397,12 @@ and infer_desc ctx env e : ty =
           unless_broken te.tname m;
           fail e.pos (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" shown m
                         (match te.targs with [] -> te.tname | _ -> sprintf "%s<%s>" te.tname (String.concat ", " (List.map (fun _ -> "T") te.targs))) m)
-      | _ when m = "empty" && args = Some [] ->
-          (* List<String>.empty(), Map<...>.empty(): explained with the empty set. *)
-          e.desc <- Empty_set te;
-          infer ctx env e
+      | (T_list _ | T_map _ | T_set _) when m = "empty" ->
+          fail e.pos (sprintf "An empty %s is written with what it will hold: %s()" (String.lowercase_ascii te.tname) shown)
+      | T_list _ | T_map _ | T_set _ ->
+          fail e.pos
+            (sprintf "%s has no function \"%s\" written this way. An empty %s is written with what it will hold: %s()" shown m
+               (String.lowercase_ascii te.tname) shown)
       | _ -> fail e.pos (sprintf "%s has no function \"%s\" written this way." shown m))
   | Static (n, "new", _) when Hashtbl.mem ctx.unions.types n ->
       fail e.pos (sprintf "new is called through the type's name: %s(...)." n)
@@ -3813,6 +3820,8 @@ and infer_desc ctx env e : ty =
 
 and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
   (match (e.desc, expected) with
+   | Call ("[map]", [ { value = { desc = List_lit []; _ }; _ } ]), T_map _ ->
+       fail e.pos (sprintf "An empty map is written with what it will hold: %s()" (show_ty expected))
    | Call ("[map]", args), T_map (k, v) ->
        let entries = named_args e.pos "Map" [ "entries" ] args "entries" in
        check ctx env entries (T_list (T_entry (k, v)));
@@ -3879,6 +3888,7 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
    | Variant (enum, variant, _), _ when enum = "Result" ->
        fail e.pos (sprintf "'%s.%s' is not a variant of Result." enum variant)
    | Match (scrutinee, arms), _ -> ignore (check_match ctx env e scrutinee arms (Some expected))
+   | List_lit [], T_list _ -> fail e.pos (sprintf "An empty list is written with what it will hold: %s()" (show_ty expected))
    | List_lit items, T_list t -> List.iter (fun item -> check ctx env item t) items
    | List_lit [], t -> fail e.pos (sprintf "Expected %s, but this is an empty list." (show_full ctx.unions t))
    | _ -> (
@@ -7121,8 +7131,10 @@ let generate (prog : program) (c : checked) : string =
             sprintf
               "  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++)\n    if (!%s) return 0;\n  return 1;\n"
               (eq i (sprintf "((%s *)a.items)[i]" (c_type i)) (sprintf "((%s *)b.items)[i]" (c_type i)))
+        (* Written as it is made: [1, 2], or List<Integer>() *)
         | "show", T_list i ->
-            sprintf "  const char *s = VEX_TEXT(\"[\");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s"
+            sprintf "  if (a.length == 0) return %s;\n  const char *s = VEX_TEXT(\"[\");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s"
+              (c_string (show_ty t ^ "()"))
               (add "\", \"" (show i (sprintf "((%s *)a.items)[i]" (c_type i))))
               (close "\"]\"")
         | "eq", T_map (k, v) ->
@@ -7132,7 +7144,8 @@ let generate (prog : program) (c : checked) : string =
               (c_type k) (c_type k) hash equals
               (eq v (sprintf "((%s *)a.values)[i]" (c_type v)) (sprintf "((%s *)b.values)[j]" (c_type v)))
         | "show", T_map (k, v) ->
-            sprintf "  if (a.length == 0) return VEX_TEXT(\"[:]\");\n  const char *s = VEX_TEXT(\"[\");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s"
+            sprintf "  if (a.length == 0) return %s;\n  const char *s = VEX_TEXT(\"[\");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s"
+              (c_string (show_ty t ^ "()"))
               (add "\", \""
                  (concat [ show k (sprintf "((%s *)a.keys)[i]" (c_type k)); "VEX_TEXT(\": \")"; show v (sprintf "((%s *)a.values)[i]" (c_type v)) ]))
               (close "\"]\"")
@@ -7141,10 +7154,10 @@ let generate (prog : program) (c : checked) : string =
             sprintf
               "  if (a.length != b.length) return 0;\n  for (int64_t i = 0; i < a.length; i++)\n    if (vex_map_find(b, (%s *)a.keys + i, sizeof(%s), %s, %s) < 0) return 0;\n  return 1;\n"
               (c_type t) (c_type t) hash equals
-        (* Written as it is made: ["new", "sale"].to_set(), or Set<String>.empty() *)
+        (* Written as it is made: ["new", "sale"].to_set(), or Set<String>() *)
         | "show", T_set t ->
             sprintf "  if (a.length == 0) return %s;\n  const char *s = VEX_TEXT(\"[\");\n  for (int64_t i = 0; i < a.length; i++)\n    %s\n%s"
-              (c_string (sprintf "Set<%s>.empty()" (show_ty t)))
+              (c_string (sprintf "Set<%s>()" (show_ty t)))
               (add "\", \"" (show t (sprintf "((%s *)a.keys)[i]" (c_type t))))
               (close "\"].to_set()\"")
         | "eq", T_entry (k, v) -> sprintf "  return %s && %s;\n" (eq k "a.f_key" "b.f_key") (eq v "a.f_value" "b.f_value")
@@ -7601,10 +7614,16 @@ let generate (prog : program) (c : checked) : string =
         in
         let tmp n = let _, t, _ = List.find (fun (x, _, _) -> x = n) temps in t in
         sprintf "({ %s(%s){ %s, %s }; })" (String.concat "" decls) (c_type t) (tmp "key") (tmp "value")
-    | Empty_set _ ->
-        let t = match ty_of e with T_set t -> t | _ -> assert false in
-        let hash, equals = map_key_fns t in
-        sprintf "vex_map_build(0, NULL, NULL, sizeof(%s), 0, %s, %s)" (c_type t) hash equals
+    | Empty_set _ -> (
+        match sub (ty_of e) with
+        | T_set t ->
+            let hash, equals = map_key_fns t in
+            sprintf "vex_map_build(0, NULL, NULL, sizeof(%s), 0, %s, %s)" (c_type t) hash equals
+        | T_map (k, v) ->
+            let hash, equals = map_key_fns k in
+            sprintf "vex_map_build(0, NULL, NULL, sizeof(%s), sizeof(%s), %s, %s)" (c_type k) (c_type v) hash equals
+        | T_list _ as t -> sprintf "((%s){ 0, vex_alloc(0) })" (c_type t)
+        | _ -> assert false)
     | Call ("[map]", [ a ]) ->
         let k, v = match ty_of e with T_map (k, v) -> (k, v) | _ -> assert false in
         let l = fresh () in
@@ -10477,11 +10496,12 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
     | T_user (n, args), V_record (_, fs) ->
         let shown = List.map (fun (f, ft) -> f ^ " = " ^ show ft (List.assoc f fs)) (fields_of_t u n args) in
         if shown = [] then n ^ " {}" else n ^ " { " ^ String.concat ", " shown ^ " }"
+    | T_list _, V_list [] -> show_ty t ^ "()"
     | T_list i, V_list items -> "[" ^ String.concat ", " (List.map (show i) items) ^ "]"
     | T_map (k, w), V_map m ->
-        if m = [] then "[:]" else "[" ^ String.concat ", " (List.map (fun (a, b) -> show k a ^ ": " ^ show w b) m) ^ "]"
+        if m = [] then show_ty t ^ "()" else "[" ^ String.concat ", " (List.map (fun (a, b) -> show k a ^ ": " ^ show w b) m) ^ "]"
     | T_set i, V_set items ->
-        if items = [] then sprintf "Set<%s>.empty()" (show_ty i)
+        if items = [] then sprintf "Set<%s>()" (show_ty i)
         else "[" ^ String.concat ", " (List.map (show i) items) ^ "].to_set()"
     | T_entry (k, w), V_record (_, fs) -> sprintf "Entry(key = %s, value = %s)" (show k (List.assoc "key" fs)) (show w (List.assoc "value" fs))
     | T_maybe _, V_none -> "Maybe.None"
@@ -10534,7 +10554,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         match eval env a.value with
         | V_list entries -> V_map (List.map (fun en -> (field en "key", field en "value")) entries)
         | _ -> failwith "map literal")
-    | Empty_set _ -> V_set []
+    | Empty_set _ -> ( match ty_of e with T_list _ -> V_list [] | T_map _ -> V_map [] | _ -> V_set [])
     | Call ("Path", [ a ]) -> ( match eval env a.value with V_string p -> V_path p | _ -> failwith "Path")
     | Call ("File", [ a ]) -> ( match eval env a.value with V_path p -> V_file p | _ -> failwith "File")
     | Call ("Directory", [ a ]) -> ( match eval env a.value with V_path p -> V_directory p | _ -> failwith "Directory")

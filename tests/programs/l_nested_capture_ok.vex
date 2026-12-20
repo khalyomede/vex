@@ -7,7 +7,7 @@ from vex import Result
 from vex import String
 
 variable base: Integer = 100
-variable grid: List<List<Integer>> = [[1, 2], [3], []]
+variable grid: List<List<Integer>> = [[1, 2], [3], List<Integer>()]
 
 variable sums: List<Integer> = grid.map(with = function (row: List<Integer>): Integer {
     variable shifted: List<Integer> = row.map(with = function (n: Integer): Integer {

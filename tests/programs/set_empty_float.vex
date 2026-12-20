@@ -3,6 +3,6 @@ platform console
 from vex import Float
 from vex import Set
 
-variable prices: Set<Float> = Set<Float>.empty()
+variable prices: Set<Float> = Set<Float>()
 
 return 0

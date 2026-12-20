@@ -19,7 +19,7 @@ type Point {
 
 return await Test.run(tests = [
     Test(name = "same point", run = function (): Result<Nothing, AssertionError> {
-        try Assert.equal(actual = Point { x = 1.0, y = 2.0, label = Maybe.None, tags = [] }, expected = Point { y = 2.0, x = 1.0, label = Maybe.None, tags = [] })
+        try Assert.equal(actual = Point { x = 1.0, y = 2.0, label = Maybe.None, tags = List<String>() }, expected = Point { y = 2.0, x = 1.0, label = Maybe.None, tags = List<String>() })
 
         return Result.Ok
     }),

@@ -54,7 +54,7 @@ async function (label: String) run(): Result<Nothing, RunError> {
         mood = Mood.Grumpy,
         home = Maybe.Some(value = Point(x = 51.5, y = -0.12)),
         nickname = Maybe.None,
-        scores = ["math": [100, 99], "poetry": []],
+        scores = ["math": [100, 99], "poetry": List<Integer>()],
         path = [Point(x = 0.1, y = 2.0), Point(x = 100000000000000000000.0, y = 0.30000000000000004)]
     )
 
@@ -86,8 +86,8 @@ async function (label: String) run(): Result<Nothing, RunError> {
     try await Output.log(message = alone.join(separator = " "))
 
     variable nothing: Maybe<Integer> = Maybe.None
-    variable none: List<Integer> = []
-    variable empty_map: Map<String, Boolean> = [:]
+    variable none: List<Integer> = List<Integer>()
+    variable empty_map: Map<String, Boolean> = Map<String, Boolean>()
     variable empties: List<String> = [nothing.to_json(), none.to_json(), empty_map.to_json(), Empty().to_json()]
 
     try await Output.log(message = empties.join(separator = " "))

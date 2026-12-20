@@ -1,0 +1,23 @@
+empty_written_wrong.vex:9:32
+An empty list is written with what it will hold: List<String>()
+
+empty_written_wrong.vex:10:40
+An empty map is written with what it will hold: Map<String, Integer>()
+
+empty_written_wrong.vex:11:29
+An empty list is written with what it will hold, like List<String>().
+
+empty_written_wrong.vex:12:35
+An empty list is written with what it will hold: List<String>()
+
+empty_written_wrong.vex:13:33
+An empty set is written with what it will hold: Set<String>()
+
+empty_written_wrong.vex:14:42
+An empty map is written with what it will hold: Map<String, Integer>()
+
+empty_written_wrong.vex:15:30
+An empty set is written with what it will hold, like Set<String>().
+
+7 errors.
+(does not compile)

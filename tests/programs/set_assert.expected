@@ -1,5 +1,5 @@
 ✓ the order does not matter
 ✗ a tag is missing: Expected ["new", "sale"].to_set(), but got ["new"].to_set().
-✗ nothing left: Expected ["new"].to_set(), but got Set<String>.empty().
+✗ nothing left: Expected ["new"].to_set(), but got Set<String>().
 1 passed, 2 failed
 exit 1

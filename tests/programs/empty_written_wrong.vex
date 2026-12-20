@@ -1,0 +1,17 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Set
+from vex import String
+
+variable names: List<String> = []
+variable stock: Map<String, Integer> = [:]
+variable untyped: Integer = [].length()
+variable old_list: List<String> = List<String>.empty()
+variable old_set: Set<String> = Set<String>.empty()
+variable old_map: Map<String, Integer> = Map<String, Integer>.empty()
+variable tags: Set<String> = [].to_set()
+
+return 0

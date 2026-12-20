@@ -1,0 +1,3 @@
+empty_written_items.vex:5:45
+List<...>() is an empty list. A list with items is written [first, second].
+(does not compile)

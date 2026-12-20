@@ -18,7 +18,7 @@ type Page<T> {
 }
 
 function Page<T>.empty(): Page<T> {
-    return Page { items = [], number = 1 }
+    return Page { items = List<T>(), number = 1 }
 }
 
 function (page: Page<T>) count(): Integer {

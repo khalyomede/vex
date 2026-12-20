@@ -60,7 +60,7 @@ async function (label: String) run(): Result<Nothing, StepError> {
 
     try await Output.log(message = "twice: [${once}] [${same}]")
 
-    variable texts: List<String> = try await Reading(reader = reader, texts = []).collect()
+    variable texts: List<String> = try await Reading(reader = reader, texts = List<String>()).collect()
     variable count: Integer = texts.length()
     variable shown: String = texts.join(separator = " ")
 

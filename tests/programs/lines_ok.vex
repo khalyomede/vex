@@ -53,7 +53,7 @@ async function (label: String) show(content: String): Result<Nothing, StepError>
 
     try await file.create(content = content)
 
-    variable texts: List<String> = try await Reading(reader = file.lines(), texts = []).collect()
+    variable texts: List<String> = try await Reading(reader = file.lines(), texts = List<String>()).collect()
     variable count: Integer = texts.length()
     variable shown: String = texts.join(separator = " ")
 
@@ -83,7 +83,7 @@ async function (label: String) run(): Result<Nothing, StepError> {
     try await writer.append_line(line = "ça va")
 
     variable content: String = try await file.content()
-    variable texts: List<String> = try await Reading(reader = file.lines(), texts = []).collect()
+    variable texts: List<String> = try await Reading(reader = file.lines(), texts = List<String>()).collect()
     variable shown: String = texts.join(separator = " ")
 
     try await Output.log(message = "written: ${shown}")

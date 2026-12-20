@@ -30,7 +30,7 @@ function (program: Program) first_doubled(numbers: List<Integer>): Result<Intege
     return Result.Ok(value = doubled)
 }
 
-variable empty: List<Integer> = []
+variable empty: List<Integer> = List<Integer>()
 
 variable a: Integer = match program.first_doubled(numbers = [21]) {
     Result.Ok(v: Integer) -> v
