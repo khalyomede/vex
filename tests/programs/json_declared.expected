@@ -1,0 +1,3 @@
+json_declared.vex:9:27
+to_json is built in: every type with a JSON form has it, so it cannot be declared.
+(does not compile)

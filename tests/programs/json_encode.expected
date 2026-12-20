@@ -1,0 +1,8 @@
+{"userName":"Ada \"the first\" \\ Lovelace / 1815","age":-36,"balance":1250.05,"active":true,"mood":"Grumpy","home":{"x":51.5,"y":-0.12},"nickname":null,"scores":{"math":[100,99],"poetry":[]},"path":[{"x":0.1,"y":2.0},{"x":1e+20,"y":0.30000000000000004}]}
+same: true
+"\u0001 \u001f \b \f \r \t \n é  "
+kept: true
+"plain" 42 false "Happy"
+null [] {} {}
+{}
+exit 0

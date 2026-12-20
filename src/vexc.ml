@@ -76,6 +76,14 @@
    Input.lines() an InputReader, read at its first next() and keeping what it read, so it
    never changes; its next() gives an InputLine (text(), next()). Both fail with an
    InputError (NotUtf8TextError or UnknownInputError).
+   JSON: text.parse_json<Book>() reads a text into a type (Result<Book, JsonError>), and
+   value.to_json() writes one, without spaces. The compiler writes a reader and a writer for
+   each type from its fields (json_reader, json_writer; json_read and json_write for vexc
+   --run): String, Integer, Float, Decimal (its digits as written), Boolean, enumerables
+   (their variant's name), List, Maybe (null or missing), Map<String, T> and declared types
+   (an object; first_name: String json "firstName" gives another key). Unknown keys are
+   left out; any other type is refused while compiling (json_refusal). Each JsonError says
+   where, like $.books[2].title, or the line and column of a JsonSyntaxError.
    Random, from the system's secure source: integer and decimal (with scale =; a Result,
    EmptyRangeError for a range with no value), boolean, bytes (a Result,
    NegativeLengthError for a length below 0), pick (Maybe) and shuffle.
@@ -564,6 +572,9 @@ and desc =
   | Empty_set of type_expr  (* Set<String>.empty(): the type says what the set will hold *)
   | Static_of of type_expr * string * arg list option
       (* a generic type's function, with its type arguments written: Page<Book>.empty() *)
+  | Method_of of expr * string * type_expr list * arg list
+      (* a value's function with its type arguments written: text.parse_json<Book>(). The
+         checker makes it a Method, whose type then says the rest. *)
 
 (* An anonymous function. It can use the values around it: the checker records which. *)
 and lambda = {
@@ -628,6 +639,7 @@ type type_decl = {
   tparams_decl : (string * pos) list;  (* type Page<T>: its type parameters *)
   implements : (string * pos) list;  (* contracts: Error, or declared ones *)
   fields : (string * pos * type_expr) list;
+  json_keys : (string * string * pos) list;  (* first_name: String json "firstName": field, key, where *)
 }
 
 (* One function a contract promises: async log(message: String): Result<Nothing, OutputError> *)
@@ -802,6 +814,15 @@ let parse (toks : (token * pos) array) : program =
       if peek () = Sym "(" then begin
         advance ();
         postfix { desc = Method (e, member, args ()); pos = e.pos; ty = None }
+      end
+      else if peek () = Sym "<" then begin
+        (* Vex has no operators: a "<" after a function's name starts its type arguments. *)
+        advance ();
+        let targs = ref [ type_expr () ] in
+        while peek () = Sym "," do advance (); targs := type_expr () :: !targs done;
+        expect_sym ">";
+        expect_sym "(";
+        postfix { desc = Method_of (e, member, List.rev !targs, args ()); pos = e.pos; ty = None }
       end
       else postfix { desc = Field (e, member); pos = e.pos; ty = None }
     end
@@ -1280,7 +1301,7 @@ let parse (toks : (token * pos) array) : program =
     let tparams_decl = type_params () in
     let implements = implement_list () in
     expect_sym "{";
-    let fields = ref [] in
+    let fields = ref [] and json_keys = ref [] in
     while peek () <> Sym "}" do
       let fpos = here () in
       let fname = ident () in
@@ -1288,10 +1309,27 @@ let parse (toks : (token * pos) array) : program =
         fail (here ()) (sprintf "The field \"%s\" needs a type. Write: %s: Type" fname fname);
       advance ();
       fields := (fname, fpos, type_expr ()) :: !fields;
+      (* first_name: String json "firstName": the field's key in JSON. *)
+      (if peek () = Ident "json" then
+         match peek2 () with
+         | Text_lit parts ->
+             advance ();
+             let kpos = here () in
+             advance ();
+             let key =
+               String.concat ""
+                 (List.map
+                    (function
+                      | Lit s -> s
+                      | Interp _ -> fail kpos "A JSON key is written as it is, without ${...}.")
+                    parts)
+             in
+             json_keys := (fname, key, kpos) :: !json_keys
+         | _ -> fail (here ()) (sprintf "json gives the field's key in JSON, written as a text: %s: Type json \"key\"" fname));
       if peek () = Sym "," then fail (here ()) "Fields are written one per line, with no ','."
     done;
     expect_sym "}";
-    { tdname; tdpos; tparams_decl; implements; fields = List.rev !fields }
+    { tdname; tdpos; tparams_decl; implements; fields = List.rev !fields; json_keys = List.rev !json_keys }
   in
   (* contract Logger { async log(message: String): Result<Nothing, OutputError> }:
      one function per line, written like a function without its receiver and body. *)
@@ -1446,11 +1484,26 @@ let file_errors =
 (* The errors of reading the console's input, besides NotUtf8TextError. *)
 let input_errors = [ ("UnknownInputError", "Reading the input failed.") ]
 
+(* The errors of reading JSON into a type. Each carries its own message, saying where in
+   the text, like an AssertionError: these are the texts of the errors made without one. *)
+let json_errors =
+  [
+    ("JsonSyntaxError", "The text is not JSON.");
+    ("JsonMissingFieldError", "A field is missing from the JSON.");
+    ("JsonTypeError", "A JSON value is not of the type expected.");
+    ("JsonNumberError", "A JSON number does not fit in its type.");
+    ("JsonVariantError", "A JSON text is not a variant of its enumerable.");
+    ("JsonDuplicateKeyError", "A JSON object has the same key twice.");
+  ]
+
+(* The built-in errors whose message is carried by each value. *)
+let message_errors = "AssertionError" :: List.map fst json_errors
+
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
   :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: List.map fst output_errors
-  @ List.map fst file_errors @ List.map fst input_errors
+  @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
 let builtin_messages =
@@ -1480,7 +1533,7 @@ let builtin_messages =
     ("SystemBuffersFullError", "The system has no buffer space left.");
     ("UnknownOutputError", "Writing to the output failed.");
   ]
-  @ file_errors @ input_errors
+  @ file_errors @ input_errors @ json_errors
 
 (* The errors each function of files and folders can give, one union per function. *)
 let file_unions =
@@ -1538,7 +1591,8 @@ let file_size_text (n : int64) =
 (* Built-in unions, available everywhere like the built-in errors. *)
 let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
-    ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]) ]
+    ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]);
+    ("JsonError", List.map fst json_errors) ]
   @ file_unions
 
 let builtin_types =
@@ -1607,6 +1661,50 @@ let declared u = function
   | _ -> None
 
 let is_error = function T_error _ | T_union _ -> true | _ -> false
+
+(* The key of a field in JSON: its own name, unless its type gives another one with json "...". *)
+let json_key (u : unions) n f =
+  match Hashtbl.find_opt u.types n with
+  | Some d -> ( match List.find_opt (fun (g, _, _) -> g = f) d.json_keys with Some (_, k, _) -> k | None -> f)
+  | None -> f
+
+(* Why a type has no JSON form, or None when it has one: String, Integer, Float, Decimal,
+   Boolean, enumerables (their variant's name), List, Maybe (null), Map<String, ...>
+   (an object), and declared types made of them (an object of their fields). *)
+let json_refusal (u : unions) (top : ty) : string option =
+  (* The type with no JSON form, where it is, and why when its name does not say it. *)
+  let says subject whole detail =
+    match (subject, detail) with
+    | None, "" -> Some (sprintf "%s has no JSON form." (show_ty top))
+    | None, d -> Some (sprintf "%s has no JSON form: %s." (show_ty top) d)
+    | Some s, d ->
+        Some
+          (sprintf "%s has no JSON form: %s is %s%s." (show_ty top) s (with_article (show_ty whole)) (if d = "" then "" else ", and " ^ d))
+  in
+  let rec go seen subject whole t =
+    match t with
+    | T_string | T_integer | T_float | T_decimal | T_boolean | T_enum _ -> None
+    | T_list i -> go seen subject whole i
+    | T_maybe (T_maybe _) ->
+        says subject whole "in JSON, null would be both Maybe.None and Maybe.Some(value = Maybe.None), so a Maybe cannot hold a Maybe"
+    | T_maybe i -> go seen subject whole i
+    | T_map (T_string, v) -> go seen subject whole v
+    | T_map _ -> says subject whole "the keys of a JSON object are texts, so only a Map<String, ...> has a JSON form"
+    | T_user (n, args) ->
+        if List.mem t seen then None
+        else
+          List.find_map
+            (fun (f, ft) -> go (t :: seen) (Some (sprintf "the field \"%s\" of %s" f (show_ty t))) ft ft)
+            (fields_of_t u n args)
+    | T_oneof n -> says subject whole (if subject = None then "unions have none yet" else sprintf "%s is a union: unions have no JSON form yet" n)
+    | T_param p -> says subject whole (sprintf "%s stands for any type: JSON needs the type itself" p)
+    | _ -> says subject whole ""
+  in
+  go [] None top top
+
+(* What a type with no JSON form is told: what JSON holds. *)
+let json_hint =
+  "JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them."
 
 let leaves (u : unions) = function
   | T_error n -> [ n ]
@@ -2590,7 +2688,27 @@ let check_types (u : unions) (types : type_decl list) : unit =
             (f, with_type_params (List.map fst d.tparams_decl) (fun () -> field_type_of u te)))
           d.fields
       in
-      Hashtbl.add u.fields_of d.tdname fields)
+      Hashtbl.add u.fields_of d.tdname fields;
+      (* json "firstName": an error has no JSON form, a key is never its field's own name,
+         and two fields never share a key. *)
+      if d.json_keys <> [] && is_error_decl d then
+        (let _, _, kpos = List.hd d.json_keys in
+         fail kpos (sprintf "%s is an error, so it has no JSON form: its fields have no JSON key." d.tdname));
+      List.iter
+        (fun (f, key, kpos) ->
+          if key = f then
+            fail kpos (sprintf "The field \"%s\" already has the JSON key \"%s\", its own name: remove json \"%s\"." f key key))
+        d.json_keys;
+      let taken = ref [] in
+      List.iter
+        (fun (f, fpos, _) ->
+          let key, kpos = match List.find_opt (fun (g, _, _) -> g = f) d.json_keys with Some (_, k, p) -> (k, p) | None -> (f, fpos) in
+          (match List.assoc_opt key !taken with
+           | Some other ->
+               fail kpos (sprintf "The fields \"%s\" and \"%s\" of %s have the same JSON key, \"%s\". Give each its own." other f d.tdname key)
+           | None -> ());
+          taken := (key, f) :: !taken)
+        d.fields)
     types;
   stop_on_errors ();
   let rec holds path t =
@@ -2791,7 +2909,7 @@ let rec names_in_expr acc (e : expr) =
   | Call (n, args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) (n :: acc) args
   | Construct (_, args) | Static (_, _, args) ->
       List.fold_left (fun acc a -> names_in_expr acc a.value) acc args
-  | Method (r, _, args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) (names_in_expr acc r) args
+  | Method (r, _, args) | Method_of (r, _, _, args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) (names_in_expr acc r) args
   | Field (inner, _) | Await inner | Again inner | Try inner | Variant (_, _, Some inner) | Box (inner, _) | Widen (inner, _) -> names_in_expr acc inner
   | Match (s, arms) ->
       List.fold_left
@@ -3408,6 +3526,24 @@ and infer_desc ctx env e : ty =
         (sprintf "%s is a contract, so its functions are called on a value: give a %s as a parameter, then call value.%s(...)."
            target target m)
   | Static (target, _, _) -> fail e.pos (sprintf "'%s' is not imported or does not exist." target)
+  (* text.parse_json<Book>(): the text read as JSON into the type written. Once checked, it
+     is a Method, whose type, Result<Book, JsonError>, says which type to read. *)
+  | Method_of (receiver, "parse_json", targs, args) -> (
+      (match infer ctx env receiver with
+       | T_string -> ()
+       | T_async _ -> fail receiver.pos "This call is async and is never awaited, so it never runs. Write: (await ...).function(...)"
+       | t -> fail e.pos (sprintf "parse_json reads a String, but this is %s." (with_article (show_ty t))));
+      let (_ : string -> expr) = named_args e.pos "parse_json" [] args in
+      match targs with
+      | [ te ] ->
+          let t = resolve ctx.unions te in
+          (match json_refusal ctx.unions t with Some why -> fail te.tpos (why ^ "\n" ^ json_hint) | None -> ());
+          e.desc <- Method (receiver, "parse_json", args);
+          T_result (t, T_union "JsonError")
+      | _ -> fail e.pos "parse_json reads one type, written after its name: text.parse_json<Book>()")
+  | Method_of (_, m, _, _) ->
+      fail e.pos
+        (sprintf "%s takes no type written after its name: only parse_json<Type>() does. The types of other functions come from their arguments, or from where the value goes." m)
   | Method (receiver, m, args) -> (
       let t =
         match infer ctx env receiver with
@@ -3439,6 +3575,14 @@ and infer_desc ctx env e : ty =
           fail e.pos
             (sprintf "%s stands for any type, so its values have no functions here: they can be stored, passed and given back.\n\
                       Constraints on type parameters, to say what %s must have, come later." p p)
+      (* Every type with a JSON form has to_json(), written in one line, with no spaces. *)
+      | _ when m = "to_json" ->
+          let (_ : string -> expr) = named_args e.pos (target ^ ".to_json") [] args in
+          (match json_refusal ctx.unions t with Some why -> fail e.pos (why ^ "\n" ^ json_hint) | None -> ());
+          T_string
+      | T_string when m = "parse_json" && args = [] && (match e.ty with Some (T_result _) -> true | _ -> false) -> Option.get e.ty
+      | T_string when m = "parse_json" ->
+          fail e.pos "parse_json reads the text into a type, written after its name: text.parse_json<Book>()"
       | (T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _) when m = "equals" ->
           check ctx env ((named_args e.pos (target ^ ".equals") [ "value" ] args) "value") t;
           comparable ctx.unions e.pos t;
@@ -4528,6 +4672,10 @@ let check (prog : program) : checked =
       | Receiver (rname, rpos, rty) ->
           check_lowercase rpos "Receiver" rname;
           let n = declared_type rty.tpos rty in
+          if f.fname = "to_json" then
+            fail f.fpos "to_json is built in: every type with a JSON form has it, so it cannot be declared.";
+          if f.fname = "parse_json" && n = "String" then
+            fail f.fpos "String already has parse_json<Type>(), so it cannot be declared again. Choose another name.";
           if f.fname = "equals" && Hashtbl.mem unions.enums n then
             fail f.fpos
               (sprintf "%s already has equals(value = <%s>): it compares the variants." n n);
@@ -4734,7 +4882,7 @@ type value =
   | V_map of (value * value) list  (* in the order the keys came *)
   | V_set of value list
   | V_test of string * value  (* a test's name and function *)
-  | V_assertion of string  (* an AssertionError, with its message *)
+  | V_message_error of string * string  (* an AssertionError or a JSON error: its kind, and its message *)
 
 exception Give_up
 exception Returned of value
@@ -5135,6 +5283,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
       V_record (name, List.map (fun (f, _) -> (f, lookup given f)) (Hashtbl.find c.u.fields_of name))
     in
     match e.desc with
+    | Method_of _ -> raise Give_up
     | Int n -> V_int n
     | Float (f, _) -> V_float f
     | Decimal_lit (d, s) -> V_decimal (d, s)
@@ -5208,6 +5357,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         | _ -> raise Give_up)
     | Static ("Path", "from_parts", [ a ]) -> ( match eval env a.value with V_list items -> path_from_values items | _ -> raise Give_up)
     | Static _ | Await _ | Again _ -> raise Give_up
+    | Method (_, ("to_json" | "parse_json"), _) -> raise Give_up
     | Method (recv, m, args) -> (
         let rv = eval env recv in
         match rv with
@@ -5419,6 +5569,765 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
           | _ -> ()))
     c.pending;
   stop_on_errors ()
+
+(* ---------- JSON for vexc --run ----------
+
+   The same reading and writing as the C runtime's (json_runtime), step by step, so both
+   give the same values and the same messages. *)
+
+type jvalue =
+  | Jv_null
+  | Jv_bool of bool
+  | Jv_number of string  (* as written *)
+  | Jv_text of string
+  | Jv_list of jvalue list
+  | Jv_object of (string * jvalue) list  (* in the order written, keys repeated or not *)
+
+exception Json_problem of int * string
+
+(* A text in quotes, with quotes, backslashes and control characters escaped. *)
+let json_quote s =
+  let b = Buffer.create (String.length s + 2) in
+  Buffer.add_char b '"';
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string b "\\\""
+      | '\\' -> Buffer.add_string b "\\\\"
+      | '\b' -> Buffer.add_string b "\\b"
+      | '\012' -> Buffer.add_string b "\\f"
+      | '\n' -> Buffer.add_string b "\\n"
+      | '\r' -> Buffer.add_string b "\\r"
+      | '\t' -> Buffer.add_string b "\\t"
+      | c when Char.code c < 0x20 -> Buffer.add_string b (sprintf "\\u%04x" (Char.code c))
+      | c -> Buffer.add_char b c)
+    s;
+  Buffer.add_char b '"';
+  Buffer.contents b
+
+(* The fewest digits that read back as the same Float, and a dot: 2.0, 0.1, 1e+300. *)
+let json_float_text f =
+  let rec pick d =
+    let s = sprintf "%.*g" d f in
+    if d >= 17 || float_of_string s = f then s else pick (d + 1)
+  in
+  let s = pick 15 in
+  if String.exists (fun c -> c = '.' || c = 'e') s then s else s ^ ".0"
+
+let json_depth = 512
+
+(* The whole text, as one value, or the message of its JsonSyntaxError. *)
+let json_parse_text (s : string) : (jvalue, string) result =
+  let n = String.length s in
+  let at = ref 0 in
+  let ch i = if i < n then s.[i] else '\000' in
+  let problem i m = raise (Json_problem (i, m)) in
+  let space () = while !at < n && (match s.[!at] with ' ' | '\t' | '\n' | '\r' -> true | _ -> false) do incr at done in
+  let hex i =
+    let rec go k v =
+      if k = 4 then Some v
+      else
+        match ch (i + k) with
+        | '0' .. '9' as c -> go (k + 1) ((v * 16) + Char.code c - 48)
+        | 'a' .. 'f' as c -> go (k + 1) ((v * 16) + Char.code c - 87)
+        | 'A' .. 'F' as c -> go (k + 1) ((v * 16) + Char.code c - 55)
+        | _ -> None
+    in
+    go 0 0
+  in
+  (* At the opening quote. *)
+  let text () =
+    let b = Buffer.create 16 in
+    let i = ref (!at + 1) in
+    let closed = ref false in
+    while not !closed do
+      if !i >= n then problem !i "a text is not closed";
+      let c = s.[!i] in
+      if c = '"' then closed := true
+      else if Char.code c < 0x20 then problem !i "a control character in a text must be escaped"
+      else if c <> '\\' then (Buffer.add_char b c; incr i)
+      else begin
+        let start = !i in
+        let simple x = Buffer.add_char b x; i := !i + 2 in
+        match ch (!i + 1) with
+        | ('"' | '\\' | '/') as x -> simple x
+        | 'b' -> simple '\b'
+        | 'f' -> simple '\012'
+        | 'n' -> simple '\n'
+        | 'r' -> simple '\r'
+        | 't' -> simple '\t'
+        | 'u' -> (
+            match hex (!i + 2) with
+            | None -> problem start "\\u needs four hexadecimal digits"
+            | Some u ->
+                i := !i + 6;
+                if u = 0 then problem start "a text cannot hold \\u0000";
+                if u >= 0xDC00 && u <= 0xDFFF then problem start "a low surrogate must follow a high one";
+                let u =
+                  if u >= 0xD800 && u <= 0xDBFF then
+                    match (ch !i, ch (!i + 1), hex (!i + 2)) with
+                    | '\\', 'u', Some low when low >= 0xDC00 && low <= 0xDFFF ->
+                        i := !i + 6;
+                        0x10000 + ((u - 0xD800) lsl 10) + (low - 0xDC00)
+                    | _ -> problem start "a high surrogate must be followed by a low one"
+                  else u
+                in
+                Buffer.add_utf_8_uchar b (Uchar.of_int u))
+        | _ -> problem start "this is not an escape: they are \\\", \\\\, \\/, \\b, \\f, \\n, \\r, \\t and \\u"
+      end
+    done;
+    at := !i + 1;
+    Buffer.contents b
+  in
+  let digits () =
+    if not (is_digit (ch !at)) then problem !at "expected a digit";
+    while is_digit (ch !at) do incr at done
+  in
+  let starts_with word = !at + String.length word <= n && String.sub s !at (String.length word) = word in
+  let rec value depth =
+    let start = !at in
+    match ch start with
+    | '"' -> Jv_text (text ())
+    | c when c = '-' || is_digit c ->
+        if c = '-' then incr at;
+        if ch !at = '0' then incr at else digits ();
+        if ch !at = '.' then (incr at; digits ());
+        if ch !at = 'e' || ch !at = 'E' then begin
+          incr at;
+          if ch !at = '+' || ch !at = '-' then incr at;
+          digits ()
+        end;
+        Jv_number (String.sub s start (!at - start))
+    | _ when starts_with "true" -> at := !at + 4; Jv_bool true
+    | _ when starts_with "false" -> at := !at + 5; Jv_bool false
+    | _ when starts_with "null" -> at := !at + 4; Jv_null
+    | ('[' | '{') as c ->
+        if depth >= json_depth then problem start "the values are nested more than 512 deep";
+        let obj = c = '{' in
+        let close = if obj then '}' else ']' in
+        incr at;
+        space ();
+        if ch !at = close then (incr at; if obj then Jv_object [] else Jv_list [])
+        else begin
+          let items = ref [] in
+          let fin = ref false in
+          while not !fin do
+            let key =
+              if obj then begin
+                if ch !at <> '"' then problem !at "expected a key in quotes";
+                let k = text () in
+                space ();
+                if ch !at <> ':' then problem !at "expected \":\"";
+                incr at;
+                space ();
+                k
+              end
+              else ""
+            in
+            let v = value (depth + 1) in
+            items := (key, v) :: !items;
+            space ();
+            if ch !at = close then (incr at; fin := true)
+            else if ch !at <> ',' then problem !at (if obj then "expected \",\" or \"}\"" else "expected \",\" or \"]\"")
+            else (incr at; space ())
+          done;
+          if obj then Jv_object (List.rev !items) else Jv_list (List.rev_map snd !items)
+        end
+    | _ -> problem start "expected a value"
+  in
+  try
+    space ();
+    let v = value 0 in
+    space ();
+    if !at < n then problem !at "expected the end of the text";
+    Ok v
+  with Json_problem (p, m) ->
+    let line = ref 1 and column = ref 1 in
+    for i = 0 to p - 1 do
+      if s.[i] = '\n' then (incr line; column := 1) else if Char.code s.[i] land 0xC0 <> 0x80 then incr column
+    done;
+    Error (sprintf "The text is not JSON: %s at line %d, column %d." m !line !column)
+
+(* Where a value is: $.books[2].title, a key like a name after a dot, any other in brackets. *)
+type json_step = Json_key of string | Json_index of int
+
+let json_where (path : json_step list) =
+  let plain k =
+    k <> ""
+    && (is_letter k.[0])
+    && String.for_all (fun c -> is_letter c || is_digit c) k
+  in
+  "$"
+  ^ String.concat ""
+      (List.rev_map
+         (function
+           | Json_index i -> sprintf "[%d]" i
+           | Json_key k -> if plain k then "." ^ k else "[" ^ json_quote k ^ "]")
+         path)
+
+let json_found = function
+  | Jv_null -> "null"
+  | Jv_bool _ -> "a boolean"
+  | Jv_number _ -> "a number"
+  | Jv_text _ -> "a text"
+  | Jv_list _ -> "a list"
+  | Jv_object _ -> "an object"
+
+exception Json_wrong of string * string  (* the kind of the error, and its message *)
+
+let json_wrong j path expected =
+  raise (Json_wrong ("JsonTypeError", sprintf "Expected %s at %s, found %s." expected (json_where path) (json_found j)))
+
+let json_number_error t path why = raise (Json_wrong ("JsonNumberError", sprintf "The number %s at %s%s" t (json_where path) why))
+
+(* An object's entries, with each key once. *)
+let json_entries j path =
+  match j with
+  | Jv_object entries ->
+      let seen = Hashtbl.create 8 in
+      List.iter
+        (fun (k, _) ->
+          if Hashtbl.mem seen k then
+            raise (Json_wrong ("JsonDuplicateKeyError", sprintf "The key %s is there twice at %s." (json_quote k) (json_where path)));
+          Hashtbl.add seen k ())
+        entries;
+      entries
+  | _ -> json_wrong j path "an object"
+
+(* The digits as written, so no rounding: 2.50 is 250 with a scale of 2, 1.5e2 is 150. *)
+let json_decimal t path =
+  let n = String.length t in
+  let negative = n > 0 && t.[0] = '-' in
+  let limit = if negative then Int64.min_int else Int64.max_int in
+  let gt a b = Int64.unsigned_compare a b > 0 in
+  let m = ref 0L and scale = ref 0 and fraction = ref false and big = ref false in
+  let i = ref (if negative then 1 else 0) in
+  while !i < n && t.[!i] <> 'e' && t.[!i] <> 'E' do
+    (if t.[!i] = '.' then fraction := true
+     else begin
+       let d = Int64.of_int (Char.code t.[!i] - 48) in
+       if gt !m (Int64.unsigned_div (Int64.sub limit d) 10L) then big := true else m := Int64.add (Int64.mul !m 10L) d;
+       if !fraction then incr scale
+     end);
+    incr i
+  done;
+  if !i < n then begin
+    incr i;
+    let down = !i < n && t.[!i] = '-' in
+    if !i < n && (t.[!i] = '+' || t.[!i] = '-') then incr i;
+    let e = ref 0 in
+    while !i < n do
+      if !e < 100000 then e := (!e * 10) + Char.code t.[!i] - 48;
+      incr i
+    done;
+    scale := if down then !scale + !e else !scale - !e
+  end;
+  while !scale < 0 && (not !big) && !m <> 0L do
+    if gt !m (Int64.unsigned_div limit 10L) then big := true else m := Int64.mul !m 10L;
+    if not !big then incr scale
+  done;
+  if !scale < 0 then scale := 0;
+  if !big || !scale > max_scale then json_number_error t path " does not fit in a Decimal (at most 18 digits after the dot).";
+  ((if negative then Int64.neg !m else !m), !scale)
+
+(* A value read from JSON into the type t, or Json_wrong saying where it does not fit. *)
+let rec json_read (u : unions) (t : ty) (j : jvalue) (path : json_step list) : value =
+  let in_order f l = List.rev (List.fold_left (fun acc x -> f x :: acc) [] l) in
+  match (t, j) with
+  | T_string, Jv_text s -> V_string s
+  | T_string, _ -> json_wrong j path "a text"
+  | T_boolean, Jv_bool b -> V_bool b
+  | T_boolean, _ -> json_wrong j path "a boolean"
+  | T_integer, Jv_number s ->
+      if String.exists (fun c -> c = '.' || c = 'e' || c = 'E') s then
+        json_number_error s path " is not an Integer: it has a fraction or an exponent."
+      else (
+        match Int64.of_string_opt s with
+        | Some n -> V_int n
+        | None -> json_number_error s path " does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).")
+  | T_float, Jv_number s ->
+      let f = float_of_string s in
+      if not (Float.is_finite f) then json_number_error s path " is too large for a Float."
+      else V_float (if f = 0.0 then 0.0 else f)
+  | T_decimal, Jv_number s -> let d, sc = json_decimal s path in V_decimal (d, sc)
+  | (T_integer | T_float | T_decimal), _ -> json_wrong j path "a number"
+  | T_enum n, Jv_text s ->
+      let variants = variants_of u n in
+      if List.mem s variants then V_enum (n, s)
+      else
+        raise
+          (Json_wrong
+             ( "JsonVariantError",
+               sprintf "The text %s at %s is not a variant of %s: %s." (json_quote s) (json_where path) n (String.concat ", " variants) ))
+  | T_enum _, _ -> json_wrong j path "a text"
+  | T_maybe _, Jv_null -> V_none
+  | T_maybe i, _ -> V_some (json_read u i j path)
+  | T_list i, Jv_list items ->
+      let k = ref (-1) in
+      V_list (in_order (fun x -> incr k; json_read u i x (Json_index !k :: path)) items)
+  | T_list _, _ -> json_wrong j path "a list"
+  | T_map (_, v), _ ->
+      V_map (in_order (fun (k, x) -> (V_string k, json_read u v x (Json_key k :: path))) (json_entries j path))
+  | T_user (n, args), _ ->
+      let entries = json_entries j path in
+      let fs = fields_of_t u n args in
+      let got = Hashtbl.create 8 in
+      List.iter
+        (fun (k, x) ->
+          match List.find_opt (fun (f, _) -> json_key u n f = k) fs with
+          | Some (f, ft) -> Hashtbl.replace got f (json_read u ft x (Json_key k :: path))
+          | None -> ())
+        entries;
+      V_record
+        ( n,
+          in_order
+            (fun (f, ft) ->
+              match (Hashtbl.find_opt got f, ft) with
+              | Some v, _ -> (f, v)
+              | None, T_maybe _ -> (f, V_none)
+              | None, _ ->
+                  raise
+                    (Json_wrong
+                       ( "JsonMissingFieldError",
+                         sprintf "The field %s is missing at %s." (json_quote (json_key u n f)) (json_where path) )))
+            fs )
+  | _ -> failwith ("no JSON form: " ^ show_ty t)
+
+(* A value of type t written as JSON, without spaces, the fields in their declared order. *)
+let rec json_write (u : unions) (b : Buffer.t) (t : ty) (v : value) =
+  let add = Buffer.add_string b in
+  let each f l = List.iteri (fun i x -> if i > 0 then add ","; f x) l in
+  match (t, v) with
+  | T_string, V_string s -> add (json_quote s)
+  | T_integer, V_int n -> add (Int64.to_string n)
+  | T_float, V_float f -> add (json_float_text f)
+  | T_decimal, V_decimal (d, s) -> add (decimal_text (d, s))
+  | T_boolean, V_bool x -> add (if x then "true" else "false")
+  | T_enum _, V_enum (_, x) -> add (json_quote x)
+  | T_maybe _, V_none -> add "null"
+  | T_maybe i, V_some x -> json_write u b i x
+  | T_list i, V_list xs ->
+      add "[";
+      each (json_write u b i) xs;
+      add "]"
+  | T_map (_, w), V_map m ->
+      add "{";
+      each (fun (k, x) -> (match k with V_string k -> add (json_quote k) | _ -> failwith "a JSON key"); add ":"; json_write u b w x) m;
+      add "}"
+  | T_user (n, args), V_record (_, fs) ->
+      add "{";
+      each (fun (f, ft) -> add (json_quote (json_key u n f)); add ":"; json_write u b ft (List.assoc f fs)) (fields_of_t u n args);
+      add "}"
+  | _ -> failwith ("no JSON form: " ^ show_ty t)
+
+
+(* The C runtime of JSON, only in programs that read or write it. A text is first read
+   whole into a tree on the C heap (vex_Json), then into the program's type by a function
+   vexc writes for that type, which says where a value does not fit: $.books[2].title.
+   vexc --run reads JSON the same way, with the same messages (json_parse_text). *)
+let json_runtime () =
+  {|
+enum { VEX_JSON_NULL, VEX_JSON_FALSE, VEX_JSON_TRUE, VEX_JSON_NUMBER, VEX_JSON_TEXT, VEX_JSON_LIST, VEX_JSON_OBJECT };
+/* A value read from a JSON text: a number keeps its digits as written. */
+typedef struct vex_Json {
+  int kind;
+  char *text;
+  int64_t length;
+  struct vex_Json *items;
+  char **keys;
+} vex_Json;
+/* Where a value is: the key or the place in its list, then where that is. */
+typedef struct vex_JsonPath { const struct vex_JsonPath *up; const char *key; int64_t index; } vex_JsonPath;
+/* A text being written, on the C heap, growing as needed. */
+typedef struct { char *s; size_t n, cap; } vex_JsonOut;
+
+static void vex_out_add(vex_JsonOut *o, const char *p, size_t n) {
+  if (o->n + n + 1 > o->cap) {
+    while (o->n + n + 1 > o->cap) o->cap = o->cap ? 2 * o->cap : 64;
+    o->s = realloc(o->s, o->cap);
+    if (!o->s) vex_out_of_memory();
+  }
+  memcpy(o->s + o->n, p, n);
+  o->n += n;
+  o->s[o->n] = '\0';
+}
+static void vex_out_str(vex_JsonOut *o, const char *s) { vex_out_add(o, s, strlen(s)); }
+/* A text in quotes, with ", \ and the control characters escaped. */
+static void vex_out_quoted(vex_JsonOut *o, const char *s) {
+  vex_out_add(o, "\"", 1);
+  for (const unsigned char *c = (const unsigned char *)s; *c; c++) {
+    char e[8];
+    switch (*c) {
+      case '"': vex_out_add(o, "\\\"", 2); break;
+      case '\\': vex_out_add(o, "\\\\", 2); break;
+      case '\b': vex_out_add(o, "\\b", 2); break;
+      case '\f': vex_out_add(o, "\\f", 2); break;
+      case '\n': vex_out_add(o, "\\n", 2); break;
+      case '\r': vex_out_add(o, "\\r", 2); break;
+      case '\t': vex_out_add(o, "\\t", 2); break;
+      default:
+        if (*c < 0x20) { snprintf(e, sizeof e, "\\u%04x", *c); vex_out_add(o, e, 6); }
+        else vex_out_add(o, (const char *)c, 1);
+    }
+  }
+  vex_out_add(o, "\"", 1);
+}
+/* The text written, as a Vex text. */
+static const char *vex_out_done(vex_JsonOut *o) {
+  char *t = vex_alloc(o->n + 1);
+  memcpy(t, o->s ? o->s : "", o->n);
+  t[o->n] = '\0';
+  free(o->s);
+  return t;
+}
+
+static void vex_json_write_Integer(vex_JsonOut *o, int64_t a) {
+  char s[24];
+  snprintf(s, sizeof s, "%lld", (long long)a);
+  vex_out_str(o, s);
+}
+/* The fewest digits that read back as the same Float, and a dot: 2.0, 0.1, 1e+300. */
+static void vex_json_write_Float(vex_JsonOut *o, double a) {
+  char s[40];
+  for (int digits = 15; digits <= 17; digits++) {
+    snprintf(s, sizeof s, "%.*g", digits, a);
+    if (strtod(s, 0) == a) break;
+  }
+  if (!strpbrk(s, ".e")) strcat(s, ".0");
+  vex_out_str(o, s);
+}
+static void vex_json_write_Decimal(vex_JsonOut *o, vex_Decimal a) {
+  const char *s = vex_Decimal_to_string(a);
+  vex_out_str(o, s);
+  vex_release_text(s);
+}
+static void vex_json_write_Boolean(vex_JsonOut *o, int a) { vex_out_str(o, a ? "true" : "false"); }
+static void vex_json_write_String(vex_JsonOut *o, const char *a) { vex_out_quoted(o, a); }
+
+static void vex_json_free(vex_Json *j) {
+  for (int64_t i = 0; i < j->length; i++) {
+    vex_json_free(&j->items[i]);
+    if (j->keys) free(j->keys[i]);
+  }
+  free(j->items);
+  free(j->keys);
+  free(j->text);
+}
+
+/* Reading: where the text is, and the first problem met. */
+typedef struct { const char *s; size_t at; const char *problem; size_t problem_at; } vex_JsonIn;
+#define VEX_JSON_DEPTH 512
+static int vex_json_fail(vex_JsonIn *in, size_t at, const char *problem) {
+  in->problem = problem;
+  in->problem_at = at;
+  return 0;
+}
+static void vex_json_space(vex_JsonIn *in) {
+  while (in->s[in->at] == ' ' || in->s[in->at] == '\t' || in->s[in->at] == '\n' || in->s[in->at] == '\r') in->at++;
+}
+static int vex_json_hex(const char *p, unsigned *v) {
+  *v = 0;
+  for (int i = 0; i < 4; i++) {
+    char c = p[i];
+    int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+    if (d < 0) return 0;
+    *v = *v * 16 + (unsigned)d;
+  }
+  return 1;
+}
+/* A text in quotes, at its opening quote: its characters, unescaped, on the C heap. */
+static int vex_json_text(vex_JsonIn *in, char **out) {
+  const char *s = in->s;
+  size_t i = in->at + 1, n = 0, end = i;
+  /* Unescaped, a text is never longer than as written. */
+  while (s[end] && s[end] != '"') end += s[end] == '\\' && s[end + 1] ? 2 : 1;
+  char *t = malloc(end - i + 1);
+  if (!t) vex_out_of_memory();
+  for (;;) {
+    unsigned char c = (unsigned char)s[i];
+    if (c == '\0') { free(t); return vex_json_fail(in, i, "a text is not closed"); }
+    if (c == '"') break;
+    if (c < 0x20) { free(t); return vex_json_fail(in, i, "a control character in a text must be escaped"); }
+    if (c != '\\') { t[n++] = (char)c; i++; continue; }
+    size_t at = i;
+    char e = s[i + 1];
+    const char *simple = strchr("\"\\/bfnrt", e);
+    if (e && simple) {
+      t[n++] = "\"\\/\b\f\n\r\t"[simple - "\"\\/bfnrt"];
+      i += 2;
+      continue;
+    }
+    if (e != 'u') { free(t); return vex_json_fail(in, at, "this is not an escape: they are \\\", \\\\, \\/, \\b, \\f, \\n, \\r, \\t and \\u"); }
+    unsigned u, low;
+    if (!vex_json_hex(s + i + 2, &u)) { free(t); return vex_json_fail(in, at, "\\u needs four hexadecimal digits"); }
+    i += 6;
+    if (u == 0) { free(t); return vex_json_fail(in, at, "a text cannot hold \\u0000"); }
+    if (u >= 0xDC00 && u <= 0xDFFF) { free(t); return vex_json_fail(in, at, "a low surrogate must follow a high one"); }
+    if (u >= 0xD800 && u <= 0xDBFF) {
+      if (s[i] != '\\' || s[i + 1] != 'u' || !vex_json_hex(s + i + 2, &low) || low < 0xDC00 || low > 0xDFFF) {
+        free(t);
+        return vex_json_fail(in, at, "a high surrogate must be followed by a low one");
+      }
+      u = 0x10000 + ((u - 0xD800) << 10) + (low - 0xDC00);
+      i += 6;
+    }
+    if (u < 0x80) t[n++] = (char)u;
+    else if (u < 0x800) { t[n++] = (char)(0xC0 | (u >> 6)); t[n++] = (char)(0x80 | (u & 0x3F)); }
+    else if (u < 0x10000) {
+      t[n++] = (char)(0xE0 | (u >> 12)); t[n++] = (char)(0x80 | ((u >> 6) & 0x3F)); t[n++] = (char)(0x80 | (u & 0x3F));
+    } else {
+      t[n++] = (char)(0xF0 | (u >> 18)); t[n++] = (char)(0x80 | ((u >> 12) & 0x3F));
+      t[n++] = (char)(0x80 | ((u >> 6) & 0x3F)); t[n++] = (char)(0x80 | (u & 0x3F));
+    }
+  }
+  t[n] = '\0';
+  in->at = i + 1;
+  *out = t;
+  return 1;
+}
+static int vex_json_digits(vex_JsonIn *in) {
+  if (in->s[in->at] < '0' || in->s[in->at] > '9') return vex_json_fail(in, in->at, "expected a digit");
+  while (in->s[in->at] >= '0' && in->s[in->at] <= '9') in->at++;
+  return 1;
+}
+static int vex_json_value(vex_JsonIn *in, vex_Json *out, int depth) {
+  const char *s = in->s;
+  size_t start = in->at;
+  char c = s[start];
+  memset(out, 0, sizeof *out);
+  if (c == '"') {
+    out->kind = VEX_JSON_TEXT;
+    return vex_json_text(in, &out->text);
+  }
+  if (c == '-' || (c >= '0' && c <= '9')) {
+    if (c == '-') in->at++;
+    if (s[in->at] == '0') in->at++;
+    else if (!vex_json_digits(in)) return 0;
+    if (s[in->at] == '.') { in->at++; if (!vex_json_digits(in)) return 0; }
+    if (s[in->at] == 'e' || s[in->at] == 'E') {
+      in->at++;
+      if (s[in->at] == '+' || s[in->at] == '-') in->at++;
+      if (!vex_json_digits(in)) return 0;
+    }
+    out->kind = VEX_JSON_NUMBER;
+    out->text = malloc(in->at - start + 1);
+    if (!out->text) vex_out_of_memory();
+    memcpy(out->text, s + start, in->at - start);
+    out->text[in->at - start] = '\0';
+    return 1;
+  }
+  if (strncmp(s + start, "true", 4) == 0) { out->kind = VEX_JSON_TRUE; in->at += 4; return 1; }
+  if (strncmp(s + start, "false", 5) == 0) { out->kind = VEX_JSON_FALSE; in->at += 5; return 1; }
+  if (strncmp(s + start, "null", 4) == 0) { out->kind = VEX_JSON_NULL; in->at += 4; return 1; }
+  if (c != '[' && c != '{') return vex_json_fail(in, start, "expected a value");
+  if (depth >= VEX_JSON_DEPTH) return vex_json_fail(in, start, "the values are nested more than 512 deep");
+  int object = c == '{';
+  char close = object ? '}' : ']';
+  out->kind = object ? VEX_JSON_OBJECT : VEX_JSON_LIST;
+  in->at++;
+  vex_json_space(in);
+  if (s[in->at] == close) { in->at++; return 1; }
+  int64_t room = 0;
+  for (;;) {
+    if (out->length == room) {
+      room = room ? 2 * room : 4;
+      out->items = realloc(out->items, room * sizeof(vex_Json));
+      if (!out->items) vex_out_of_memory();
+      if (object) {
+        out->keys = realloc(out->keys, room * sizeof(char *));
+        if (!out->keys) vex_out_of_memory();
+      }
+    }
+    /* Counted before it is read, so a value read in part is freed with the rest. */
+    int64_t k = out->length++;
+    memset(&out->items[k], 0, sizeof(vex_Json));
+    if (object) {
+      out->keys[k] = 0;
+      if (s[in->at] != '"') return vex_json_fail(in, in->at, "expected a key in quotes");
+      if (!vex_json_text(in, &out->keys[k])) return 0;
+      vex_json_space(in);
+      if (s[in->at] != ':') return vex_json_fail(in, in->at, "expected \":\"");
+      in->at++;
+      vex_json_space(in);
+    }
+    if (!vex_json_value(in, &out->items[k], depth + 1)) return 0;
+    vex_json_space(in);
+    if (s[in->at] == close) { in->at++; return 1; }
+    if (s[in->at] != ',') return vex_json_fail(in, in->at, object ? "expected \",\" or \"}\"" : "expected \",\" or \"]\"");
+    in->at++;
+    vex_json_space(in);
+  }
+}
+static VexError vex_json_error(int kind, const char *message) { return (VexError){ kind, 0, (void *)message }; }
+/* The whole text, as one value: a JsonSyntaxError says where it stops being JSON. */
+static int vex_json_parse(const char *text, vex_Json *out, VexError *err) {
+  vex_JsonIn in = { text, 0, 0, 0 };
+  vex_json_space(&in);
+  int ok = vex_json_value(&in, out, 0);
+  if (ok) {
+    vex_json_space(&in);
+    if (text[in.at]) ok = vex_json_fail(&in, in.at, "expected the end of the text");
+  }
+  if (ok) return 1;
+  vex_json_free(out);
+  int64_t line = 1, column = 1;
+  for (size_t i = 0; i < in.problem_at; i++) {
+    if (text[i] == '\n') { line++; column = 1; }
+    else if (((unsigned char)text[i] & 0xC0) != 0x80) column++;
+  }
+  char where[64];
+  snprintf(where, sizeof where, " at line %lld, column %lld.", (long long)line, (long long)column);
+  *err = vex_json_error(VEX_KIND_JsonSyntaxError, vex_concat(3, "The text is not JSON: ", in.problem, where));
+  return 0;
+}
+
+/* $.books[2].title: a key like a name after a dot, any other in brackets and quotes. */
+static void vex_json_where_add(vex_JsonOut *o, const vex_JsonPath *p) {
+  if (!p->up) { vex_out_add(o, "$", 1); return; }
+  vex_json_where_add(o, p->up);
+  if (!p->key) {
+    char s[32];
+    snprintf(s, sizeof s, "[%lld]", (long long)p->index);
+    vex_out_str(o, s);
+    return;
+  }
+  const char *k = p->key;
+  int plain = (*k >= 'a' && *k <= 'z') || (*k >= 'A' && *k <= 'Z') || *k == '_';
+  for (const char *c = k; *c && plain; c++)
+    plain = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '_';
+  if (plain) { vex_out_add(o, ".", 1); vex_out_str(o, k); }
+  else { vex_out_add(o, "[", 1); vex_out_quoted(o, k); vex_out_add(o, "]", 1); }
+}
+/* An error whose message is made of parts, with where in the text after "at ". */
+static VexError vex_json_fault(int kind, const vex_JsonPath *p, const char *before, const char *quoted, const char *middle, const char *after) {
+  vex_JsonOut o = { 0, 0, 0 };
+  vex_out_str(&o, before);
+  if (quoted) vex_out_quoted(&o, quoted);
+  vex_out_str(&o, middle);
+  vex_json_where_add(&o, p);
+  vex_out_str(&o, after);
+  return vex_json_error(kind, vex_out_done(&o));
+}
+static const char *vex_json_found(const vex_Json *j) {
+  switch (j->kind) {
+    case VEX_JSON_NULL: return ", found null.";
+    case VEX_JSON_FALSE: case VEX_JSON_TRUE: return ", found a boolean.";
+    case VEX_JSON_NUMBER: return ", found a number.";
+    case VEX_JSON_TEXT: return ", found a text.";
+    case VEX_JSON_LIST: return ", found a list.";
+    default: return ", found an object.";
+  }
+}
+static int vex_json_wrong(const vex_Json *j, const vex_JsonPath *p, const char *expected, VexError *err) {
+  const char *before = vex_concat(3, "Expected ", expected, " at ");
+  *err = vex_json_fault(VEX_KIND_JsonTypeError, p, before, 0, "", vex_json_found(j));
+  vex_release_text(before);
+  return 0;
+}
+static int vex_json_number_error(const vex_Json *j, const vex_JsonPath *p, const char *why, VexError *err) {
+  const char *before = vex_concat(3, "The number ", j->text, " at ");
+  *err = vex_json_fault(VEX_KIND_JsonNumberError, p, before, 0, "", why);
+  vex_release_text(before);
+  return 0;
+}
+static int vex_json_missing(const vex_JsonPath *p, const char *key, VexError *err) {
+  *err = vex_json_fault(VEX_KIND_JsonMissingFieldError, p, "The field ", key, " is missing at ", ".");
+  return 0;
+}
+static int vex_json_not_variant(const vex_Json *j, const vex_JsonPath *p, const char *variants, VexError *err) {
+  *err = vex_json_fault(VEX_KIND_JsonVariantError, p, "The text ", j->text, " at ", variants);
+  return 0;
+}
+/* The first key of an object that comes again, or 0. */
+static const char *vex_json_repeated(const vex_Json *j) {
+  if (j->length < 2) return 0;
+  vex_Map m = vex_map_build(j->length, j->keys, j->keys, sizeof(char *), 0, vex_hash_String, vex_key_equals_String);
+  const char *repeated = 0;
+  for (int64_t i = 0; i < j->length && !repeated; i++) {
+    int64_t at = vex_map_find(m, &j->keys[i], sizeof(char *), vex_hash_String, vex_key_equals_String);
+    if (((char **)m.keys)[at] != j->keys[i]) repeated = j->keys[i];
+  }
+  vex_free(m.keys);
+  vex_free(m.values);
+  vex_free(m.slots);
+  return repeated;
+}
+/* An object, with each key once. */
+static int vex_json_object(const vex_Json *j, const vex_JsonPath *p, VexError *err) {
+  if (j->kind != VEX_JSON_OBJECT) return vex_json_wrong(j, p, "an object", err);
+  const char *repeated = vex_json_repeated(j);
+  if (repeated) {
+    *err = vex_json_fault(VEX_KIND_JsonDuplicateKeyError, p, "The key ", repeated, " is there twice at ", ".");
+    return 0;
+  }
+  return 1;
+}
+
+static int vex_json_read_String(const vex_Json *j, const vex_JsonPath *p, const char **out, VexError *err) {
+  if (j->kind != VEX_JSON_TEXT) return vex_json_wrong(j, p, "a text", err);
+  size_t n = strlen(j->text);
+  char *t = vex_alloc(n + 1);
+  memcpy(t, j->text, n + 1);
+  *out = t;
+  return 1;
+}
+static int vex_json_read_Boolean(const vex_Json *j, const vex_JsonPath *p, int *out, VexError *err) {
+  if (j->kind != VEX_JSON_TRUE && j->kind != VEX_JSON_FALSE) return vex_json_wrong(j, p, "a boolean", err);
+  *out = j->kind == VEX_JSON_TRUE;
+  return 1;
+}
+/* Only digits, as written: 2 is an Integer, 2.0 and 2e3 are not. */
+static int vex_json_read_Integer(const vex_Json *j, const vex_JsonPath *p, int64_t *out, VexError *err) {
+  if (j->kind != VEX_JSON_NUMBER) return vex_json_wrong(j, p, "a number", err);
+  if (strpbrk(j->text, ".eE")) return vex_json_number_error(j, p, " is not an Integer: it has a fraction or an exponent.", err);
+  errno = 0;
+  long long n = strtoll(j->text, 0, 10);
+  if (errno == ERANGE)
+    return vex_json_number_error(j, p, " does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).", err);
+  *out = n;
+  return 1;
+}
+static int vex_json_read_Float(const vex_Json *j, const vex_JsonPath *p, double *out, VexError *err) {
+  if (j->kind != VEX_JSON_NUMBER) return vex_json_wrong(j, p, "a number", err);
+  double f = strtod(j->text, 0);
+  if (!isfinite(f)) return vex_json_number_error(j, p, " is too large for a Float.", err);
+  *out = f == 0.0 ? 0.0 : f;
+  return 1;
+}
+/* The digits as written, so no rounding: 2.50 is 250 with a scale of 2, 1.5e2 is 150. */
+static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_Decimal *out, VexError *err) {
+  if (j->kind != VEX_JSON_NUMBER) return vex_json_wrong(j, p, "a number", err);
+  const char *c = j->text;
+  int negative = *c == '-';
+  if (negative) c++;
+  uint64_t limit = negative ? (uint64_t)INT64_MAX + 1 : (uint64_t)INT64_MAX, m = 0;
+  int64_t scale = 0, fraction = 0;
+  int big = 0;
+  for (; *c && *c != 'e' && *c != 'E'; c++) {
+    if (*c == '.') { fraction = 1; continue; }
+    if (m > (limit - (uint64_t)(*c - '0')) / 10) big = 1;
+    else m = m * 10 + (uint64_t)(*c - '0');
+    if (fraction) scale++;
+  }
+  if (*c) {
+    c++;
+    int down = *c == '-';
+    if (*c == '+' || *c == '-') c++;
+    int64_t e = 0;
+    for (; *c; c++) if (e < 100000) e = e * 10 + (*c - '0');
+    scale += down ? e : -e;
+  }
+  for (; scale < 0 && !big && m; scale++) {
+    if (m > limit / 10) big = 1;
+    else m *= 10;
+  }
+  if (scale < 0) scale = 0;
+  if (big || scale > 18) return vex_json_number_error(j, p, " does not fit in a Decimal (at most 18 digits after the dot).", err);
+  out->digits = negative ? (int64_t)(0 - m) : (int64_t)m;
+  out->scale = (int)scale;
+  return 1;
+}
+|}
 
 (* ---------- Code generator (C) ----------
 
@@ -5748,7 +6657,7 @@ let rec has_try e =
   | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) ->
       List.exists (fun a -> has_try a.value) args
   | Static_of (_, _, None) | Variant (_, _, None) -> false
-  | Method (r, _, args) -> has_try r || List.exists (fun a -> has_try a.value) args
+  | Method (r, _, args) | Method_of (r, _, _, args) -> has_try r || List.exists (fun a -> has_try a.value) args
   | Field (x, _) | Await x | Again x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_try x
   | List_lit xs -> List.exists has_try xs
   | Match (s, arms) -> has_try s || List.exists arm_has_try arms
@@ -5760,7 +6669,7 @@ and stmt_has_try = function Variable (_, _, _, _, e) | Return (_, e) | Yield (_,
 (* Whether evaluating e may run code: a call of any kind, or a match. *)
 let rec runs_code e =
   match e.desc with
-  | Call _ | Construct _ | Static _ | Static_of _ | Method _ | Await _ | Again _ | Try _ | Match _ -> true
+  | Call _ | Construct _ | Static _ | Static_of _ | Method _ | Method_of _ | Await _ | Again _ | Try _ | Match _ -> true
   | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
   | Variant (_, _, None) -> false
   | Field (x, _) | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> runs_code x
@@ -5903,7 +6812,7 @@ and lower_lambdas e =
   | Lambda l -> e.desc <- Lambda { l with l_body = lower_stmts l.l_body }
   | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Static_of (_, _, None) | Variant (_, _, None) -> ()
   | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) -> List.iter arg args
-  | Method (r, _, args) ->
+  | Method (r, _, args) | Method_of (r, _, _, args) ->
       lower_lambdas r;
       List.iter arg args
   | Field (x, _) | Await x | Again x | Try x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> lower_lambdas x
@@ -6409,6 +7318,124 @@ let generate (prog : program) (c : checked) : string =
     end;
     name
   in
+  (* JSON: for each type, a C function reading it from a vex_Json, giving 1, or 0 with the
+     error, after releasing what it had read; and one writing it. *)
+  let rec json_reader t =
+    let t = sub t in
+    match t with
+    | T_string | T_integer | T_float | T_decimal | T_boolean -> "vex_json_read_" ^ mangle t
+    | _ ->
+        let name = "vex_json_read_" ^ mangle t in
+        if not (Hashtbl.mem made name) then begin
+          Hashtbl.add made name ();
+          need t;
+          let ct = c_type t in
+          let sig_ = sprintf "static int %s(const vex_Json *j, const vex_JsonPath *p, %s *out, VexError *err)" name ct in
+          bprintf prototypes "%s;\n" sig_;
+          let body =
+            match t with
+            | T_enum n ->
+                let variants = variants_of unions n in
+                sprintf "  if (j->kind != VEX_JSON_TEXT) return vex_json_wrong(j, p, \"a text\", err);\n%s  return vex_json_not_variant(j, p, %s, err);\n"
+                  (String.concat ""
+                     (List.map
+                        (fun v -> sprintf "  if (strcmp(j->text, %s) == 0) { *out = (%s){ %d }; return 1; }\n" (c_literal v) ct (variant_tag unions n v))
+                        variants))
+                  (c_literal (sprintf " is not a variant of %s: %s." n (String.concat ", " variants)))
+            | T_maybe i ->
+                let it = c_type i in
+                sprintf
+                  "  if (j->kind == VEX_JSON_NULL) { out->value = 0; return 1; }\n  %s v;\n  if (!%s(j, p, &v, err)) return 0;\n  %s *b = vex_alloc(sizeof(%s));\n  *b = v;\n  out->value = b;\n  return 1;\n"
+                  it (json_reader i) it it
+            | T_list i ->
+                let it = c_type i in
+                sprintf
+                  "  if (j->kind != VEX_JSON_LIST) return vex_json_wrong(j, p, \"a list\", err);\n  %s *items = vex_alloc(j->length * sizeof(%s));\n  for (int64_t i = 0; i < j->length; i++) {\n    vex_JsonPath at = { p, 0, i };\n    if (!%s(&j->items[i], &at, &items[i], err)) {\n      for (int64_t k = 0; k < i; k++) { %s}\n      vex_free(items);\n      return 0;\n    }\n  }\n  *out = (%s){ j->length, items };\n  return 1;\n"
+                  it it (json_reader i) (release i "items[k]") ct
+            | T_map (_, v) ->
+                let vt = c_type v in
+                (* Each key is once in the object, so the map keeps every key and value read. *)
+                sprintf
+                  "  if (!vex_json_object(j, p, err)) return 0;\n  const char **keys = vex_alloc(j->length * sizeof(char *));\n  %s *values = vex_alloc(j->length * sizeof(%s));\n  for (int64_t i = 0; i < j->length; i++) {\n    vex_JsonPath at = { p, j->keys[i], -1 };\n    if (!%s(&j->items[i], &at, &values[i], err)) {\n      for (int64_t k = 0; k < i; k++) { vex_release_text(keys[k]); %s}\n      vex_free(keys);\n      vex_free(values);\n      return 0;\n    }\n    size_t n = strlen(j->keys[i]);\n    char *key = vex_alloc(n + 1);\n    memcpy(key, j->keys[i], n + 1);\n    keys[i] = key;\n  }\n  *out = vex_map_build(j->length, keys, values, sizeof(char *), sizeof(%s), vex_hash_String, vex_key_equals_String);\n  vex_free(keys);\n  vex_free(values);\n  return 1;\n"
+                  vt vt (json_reader v) (release v "values[k]") vt
+            | T_user (n, args) ->
+                let fs = List.mapi (fun i (f, ft) -> (i, f, ft, json_key unions n f)) (fields_of_t unions n args) in
+                if fs = [] then sprintf "  if (!vex_json_object(j, p, err)) return 0;\n  memset(out, 0, sizeof *out);\n  return 1;\n"
+                else
+                  let reads =
+                    String.concat ""
+                      (List.map
+                         (fun (i, f, ft, key) ->
+                           sprintf "    %sif (strcmp(j->keys[i], %s) == 0) { if (!%s(&j->items[i], &at, &r.f_%s, err)) goto fail; has[%d] = 1; }\n"
+                             (if i = 0 then "" else "else ") (c_literal key) (json_reader ft) f i)
+                         fs)
+                  in
+                  let missing =
+                    String.concat ""
+                      (List.filter_map
+                         (fun (i, _, ft, key) ->
+                           match ft with
+                           | T_maybe _ -> None
+                           | _ -> Some (sprintf "  if (!has[%d]) { vex_json_missing(p, %s, err); goto fail; }\n" i (c_literal key)))
+                         fs)
+                  in
+                  let undo =
+                    String.concat ""
+                      (List.filter_map
+                         (fun (i, f, ft, _) -> if counted ft then Some (sprintf "  if (has[%d]) { %s}\n" i (release ft ("r.f_" ^ f))) else None)
+                         fs)
+                  in
+                  sprintf
+                    "  if (!vex_json_object(j, p, err)) return 0;\n  %s r;\n  memset(&r, 0, sizeof r);\n  int has[%d] = { 0 };\n  for (int64_t i = 0; i < j->length; i++) {\n    vex_JsonPath at = { p, j->keys[i], -1 };\n%s  }\n%s  *out = r;\n  return 1;\nfail:\n%s  return 0;\n"
+                    ct (List.length fs) reads missing undo
+            | _ -> assert false
+          in
+          bprintf bodies "\n%s {\n%s}\n" sig_ body
+        end;
+        name
+  and json_writer t =
+    let t = sub t in
+    match t with
+    | T_string | T_integer | T_float | T_decimal | T_boolean -> "vex_json_write_" ^ mangle t
+    | _ ->
+        let name = "vex_json_write_" ^ mangle t in
+        if not (Hashtbl.mem made name) then begin
+          Hashtbl.add made name ();
+          need t;
+          let ct = c_type t in
+          let sig_ = sprintf "static void %s(vex_JsonOut *o, %s a)" name ct in
+          bprintf prototypes "%s;\n" sig_;
+          let body =
+            match t with
+            | T_enum n ->
+                sprintf "  switch (a.tag) {\n%s  }\n"
+                  (String.concat ""
+                     (List.map
+                        (fun v -> sprintf "    case %d: vex_out_str(o, %s); break;\n" (variant_tag unions n v) (c_literal (json_quote v)))
+                        (variants_of unions n)))
+            | T_maybe i -> sprintf "  if (!a.value) vex_out_str(o, \"null\");\n  else %s(o, *(%s *)a.value);\n" (json_writer i) (c_type i)
+            | T_list i ->
+                sprintf "  vex_out_str(o, \"[\");\n  for (int64_t i = 0; i < a.length; i++) {\n    if (i) vex_out_str(o, \",\");\n    %s(o, ((%s *)a.items)[i]);\n  }\n  vex_out_str(o, \"]\");\n"
+                  (json_writer i) (c_type i)
+            | T_map (_, v) ->
+                sprintf "  vex_out_str(o, \"{\");\n  for (int64_t i = 0; i < a.length; i++) {\n    if (i) vex_out_str(o, \",\");\n    vex_out_quoted(o, ((const char **)a.keys)[i]);\n    vex_out_str(o, \":\");\n    %s(o, ((%s *)a.values)[i]);\n  }\n  vex_out_str(o, \"}\");\n"
+                  (json_writer v) (c_type v)
+            | T_user (n, args) ->
+                let fs = fields_of_t unions n args in
+                sprintf "  (void)a;\n  vex_out_str(o, \"{\");\n%s  vex_out_str(o, \"}\");\n"
+                  (String.concat ""
+                     (List.mapi
+                        (fun i (f, ft) ->
+                          sprintf "  vex_out_str(o, %s);\n  %s(o, a.f_%s);\n"
+                            (c_literal ((if i = 0 then "" else ",") ^ json_quote (json_key unions n f) ^ ":"))
+                            (json_writer ft) f)
+                        fs))
+            | _ -> assert false
+          in
+          bprintf bodies "\n%s {\n%s}\n" sig_ body
+        end;
+        name
+  in
   (* The values owned by each block being written, innermost first. *)
   (* A block of its own for a Maybe's value: a share of x, a C expression. *)
   let boxed t x =
@@ -6448,6 +7475,7 @@ let generate (prog : program) (c : checked) : string =
   (* A value just returned by a call: what it holds is its own, and can be taken out. *)
   let rec gen (ret : ty) (e : expr) : string =
     match e.desc with
+    | Method_of _ -> assert false
     | Int n ->
         if ty_of e = T_exit_code then Int64.to_string n
         else if n = Int64.min_int then "INT64_MIN"
@@ -6687,6 +7715,18 @@ let generate (prog : program) (c : checked) : string =
           let r = fresh () in
           sprintf "({ %s__auto_type %s = %s(%s); %s%s; })" (String.concat "" decls) r fn (String.concat ", " passed) releases r
     | Static _ -> assert false
+    | Method (receiver, "to_json", []) ->
+        let t = ty_of receiver and x = fresh () and o = fresh () in
+        sprintf "({ %s %s = %s; vex_JsonOut %s = { 0, 0, 0 }; %s(&%s, %s); %svex_out_done(&%s); })" (c_type t) x (gen ret receiver) o
+          (json_writer t) o x (release t x) o
+    | Method (receiver, "parse_json", []) when sub (ty_of receiver) = T_string ->
+        let rt = sub (ty_of e) in
+        let t = match rt with T_result (t, _) -> t | _ -> assert false in
+        let x = fresh () and r = fresh () and j = fresh () and er = fresh () and root = fresh () and v = fresh () in
+        sprintf
+          "({ const char *%s = %s; %s %s; vex_Json %s; VexError %s; if (!vex_json_parse(%s, &%s, &%s)) %s = (%s){ .ok = 0, .error = %s }; else { vex_JsonPath %s = { 0, 0, -1 }; %s %s; if (%s(&%s, &%s, &%s, &%s)) %s = (%s){ .ok = 1, .value = %s }; else %s = (%s){ .ok = 0, .error = %s }; vex_json_free(&%s); } vex_release_text(%s); %s; })"
+          x (gen ret receiver) (c_type rt) r j er x j er r (c_type rt) er root (c_type t) v (json_reader t) j root v er r (c_type rt) v r
+          (c_type rt) er j x r
     | Method (receiver, "equals", [ a ]) when (match ty_of receiver with T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
         let t = ty_of receiver and x = fresh () and y = fresh () and r = fresh () in
         sprintf "({ %s %s = %s; %s %s = %s; int %s = %s; %s%s%s; })" (c_type t) x (gen ret receiver) (c_type t) y (gen ret a.value) r
@@ -7469,8 +8509,8 @@ let generate (prog : program) (c : checked) : string =
   bprintf bodies "\nstatic const char *vex_error_message(VexError e) {\n  switch (e.kind) {\n";
   List.iter
     (fun (n, text) ->
-      if n = "AssertionError" then
-        bprintf bodies "  case VEX_KIND_AssertionError: return e.payload ? vex_share((const char *)e.payload) : %s;\n" (c_string text)
+      if List.mem n message_errors then
+        bprintf bodies "  case VEX_KIND_%s: return e.payload ? vex_share((const char *)e.payload) : %s;\n" n (c_string text)
       else bprintf bodies "  case VEX_KIND_%s: return %s;\n" n (c_string text))
     builtin_messages;
   (* message() owns its error: it gets its own share. *)
@@ -8794,6 +9834,10 @@ static const char *vex_concat(int count, ...) {
        if List.exists uses [ "vex_String_length"; "vex_String_split"; "vex_String_to_symbols"; "vex_Symbol_codes"; "vex_Symbol_from_codes" ]
        then symbol_runtime ()
        else "");
+      (let code = Buffer.contents bodies ^ main_body in
+       let n = String.length code in
+       let rec at i = i + 9 <= n && (String.sub code i 9 = "vex_json_" || String.sub code i 9 = "vex_out_d" || at (i + 1)) in
+       if at 0 then json_runtime () else "");
       Buffer.contents prototypes;
       Buffer.contents bodies;
       "\nint main(void) {\n  /* A closed pipe must become Result.Error, not kill the program. */\n";
@@ -8937,6 +9981,10 @@ let names_used (p : program) : (string * pos) list =
         List.iter
           (fun a -> match a.value.desc with Var n when a.arg_name = "with" -> add n a.value.pos | _ -> arg a)
           args
+    | Method_of (r, _, targs, args) ->
+        expr r;
+        List.iter texpr targs;
+        List.iter arg args
     | Field (i, _) | Await i | Again i | Try i | Box (i, _) | Widen (i, _) -> expr i
     | Empty_set t -> texpr t
     | Match (sc, arms) ->
@@ -9389,7 +10437,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
   (* The name of the type a value really is, for a match on types and for dispatch. *)
   let type_name = function
     | V_record (n, _) | V_builtin_error n -> n
-    | V_assertion _ -> "AssertionError"
+    | V_message_error (n, _) -> n
     | V_enum (n, _) -> n
     | _ -> failwith "a value without a declared type"
   in
@@ -9444,7 +10492,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
   let message_of call er =
     match er with
     | V_builtin_error n -> List.assoc n builtin_messages
-    | V_assertion m -> m
+    | V_message_error (_, m) -> m
     | V_record (n, _) -> ( match call n "message" er [] with V_string m -> m | _ -> failwith "message")
     | _ -> failwith "not an error"
   in
@@ -9453,6 +10501,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
     if !fuel <= 0 then raise Out_of_steps;
     let args_of args = List.map (fun a -> (a.arg_name, eval env a.value)) args in
     match e.desc with
+    | Method_of _ -> failwith "parse_json<...> is checked first"
     | Int n -> V_int n
     | Float (f, _) -> V_float f
     | Decimal_lit (d, s) -> V_decimal (d, s)
@@ -9601,11 +10650,11 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         | _ -> failwith "Test.run")
     | Static ("Assert", m, args) -> (
         let av = args_of args in
-        let assertion ok message = if ok then V_ok V_nothing else V_error (V_assertion message) in
+        let assertion ok message = if ok then V_ok V_nothing else V_error (V_message_error ("AssertionError", message)) in
         match m with
         | "true" -> assertion (lookup av "value" = V_bool true) "Expected Boolean.True, but got Boolean.False."
         | "false" -> assertion (lookup av "value" = V_bool false) "Expected Boolean.False, but got Boolean.True."
-        | "fail" -> ( match lookup av "message" with V_string s -> V_error (V_assertion s) | _ -> failwith "Assert.fail")
+        | "fail" -> ( match lookup av "message" with V_string s -> V_error (V_message_error ("AssertionError", s)) | _ -> failwith "Assert.fail")
         | "equal" ->
             let actual = lookup av "actual" and expected = lookup av "expected" in
             let t = ty_of (List.find (fun a -> a.arg_name = "actual") args).value in
@@ -9615,6 +10664,18 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
     | Await inner -> eval env inner
     (* Only the value of a return, run by block. *)
     | Again _ -> failwith "again outside a return"
+    | Method (recv, "to_json", []) ->
+        let b = Buffer.create 64 in
+        json_write u b (ty_of recv) (eval env recv);
+        V_string (Buffer.contents b)
+    | Method (recv, "parse_json", []) when ty_of recv = T_string -> (
+        let t = match ty_of e with T_result (t, _) -> t | _ -> failwith "parse_json" in
+        match eval env recv with
+        | V_string s -> (
+            match json_parse_text s with
+            | Error m -> V_error (V_message_error ("JsonSyntaxError", m))
+            | Ok j -> ( try V_ok (json_read u t j []) with Json_wrong (k, m) -> V_error (V_message_error (k, m))))
+        | _ -> failwith "parse_json")
     | Method (recv, m, args) -> (
         let rv = eval env recv in
         let av = args_of args in
@@ -9629,7 +10690,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         | V_none when m = "value_or" -> arg "default"
         | V_some v when m = "or_error" -> V_ok v
         | V_none when m = "or_error" -> V_error (arg "error")
-        | (V_builtin_error _ | V_assertion _) when m = "message" -> V_string (message_of call_method rv)
+        | (V_builtin_error _ | V_message_error _) when m = "message" -> V_string (message_of call_method rv)
         (* A field holding a function. *)
         | V_record (_, fs) when (match List.assoc_opt m fs with Some (V_lambda _) -> true | _ -> false) ->
             apply_named (List.assoc m fs) av
@@ -9660,8 +10721,8 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
           | P_variant (_, "True"), V_bool true | P_variant (_, "False"), V_bool false -> true
           | P_variant (_, "Some"), V_some _ | P_variant (_, "None"), V_none -> true
           | P_variant (n, v), V_enum (n', v') -> v = v' && (n = n' || not (Hashtbl.mem u.enums n))
-          | P_type "Error", (V_record _ | V_builtin_error _ | V_assertion _) -> true
-          | P_type n, (V_record _ | V_builtin_error _ | V_assertion _ | V_enum _) ->
+          | P_type "Error", (V_record _ | V_builtin_error _ | V_message_error _) -> true
+          | P_type n, (V_record _ | V_builtin_error _ | V_message_error _ | V_enum _) ->
               let leaves = type_leaves u (resolve u { tname = n; targs = []; tpos = a.arm_pos; tfunc = None }) in
               List.mem (type_name sv) (if leaves = [] then [ n ] else leaves)
           | _ -> false

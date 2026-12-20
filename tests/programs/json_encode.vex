@@ -1,0 +1,109 @@
+platform console
+
+from vex import Boolean
+from vex import Decimal
+from vex import Float
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+union RunError {
+    JsonError
+    OutputError
+}
+
+enumerable Mood {
+    Happy
+    Grumpy
+}
+
+type Point {
+    x: Float
+    y: Float
+}
+
+type Profile {
+    user_name: String json "userName"
+    age: Integer
+    balance: Decimal
+    active: Boolean
+    mood: Mood
+    home: Maybe<Point>
+    nickname: Maybe<String>
+    scores: Map<String, List<Integer>>
+    path: List<Point>
+}
+
+type Empty {}
+
+async function (label: String) run(): Result<Nothing, RunError> {
+    variable profile: Profile = Profile(
+        user_name = """
+            Ada "the first" \ Lovelace / 1815
+            """,
+        age = -36,
+        balance = Decimal(value = 1250.05),
+        active = Boolean.True,
+        mood = Mood.Grumpy,
+        home = Maybe.Some(value = Point(x = 51.5, y = -0.12)),
+        nickname = Maybe.None,
+        scores = ["math": [100, 99], "poetry": []],
+        path = [Point(x = 0.1, y = 2.0), Point(x = 100000000000000000000.0, y = 0.30000000000000004)]
+    )
+
+    variable text: String = profile.to_json()
+
+    try await Output.log(message = text)
+
+    // Read back, it is the same value.
+    variable copy: Profile = try text.parse_json<Profile>()
+    variable same: Boolean = copy.equals(value = profile)
+
+    try await Output.log(message = "same: ${same}")
+
+    // Control characters are escaped, other characters written as they are.
+    variable odd: String = try """
+        "\u0001 \u001f \b \f \r \t \n é \u2028"
+        """.parse_json<String>()
+
+    try await Output.log(message = odd.to_json())
+
+    variable read: String = try odd.to_json().parse_json<String>()
+    variable kept: Boolean = read.equals(value = odd)
+
+    try await Output.log(message = "kept: ${kept}")
+
+    // Any value with a JSON form, alone.
+    variable alone: List<String> = ["plain".to_json(), 42.to_json(), Boolean.False.to_json(), Mood.Happy.to_json()]
+
+    try await Output.log(message = alone.join(separator = " "))
+
+    variable nothing: Maybe<Integer> = Maybe.None
+    variable none: List<Integer> = []
+    variable empty_map: Map<String, Boolean> = [:]
+    variable empties: List<String> = [nothing.to_json(), none.to_json(), empty_map.to_json(), Empty().to_json()]
+
+    try await Output.log(message = empties.join(separator = " "))
+
+    variable back: Empty = try "{}".parse_json<Empty>()
+
+    return await Output.log(message = back.to_json())
+}
+
+return match await "json".run() {
+    Result.Ok -> 0
+    Result.Error(error: RunError) -> match error {
+        JsonError -> match await Output.log(message = error.message()) {
+            Result.Ok -> 2
+            Result.Error -> 1
+        }
+        OutputError -> 1
+    }
+}

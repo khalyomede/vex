@@ -1,0 +1,9 @@
+platform console
+
+from vex import String
+
+type Person {
+    first_name: String json firstName
+}
+
+return 0

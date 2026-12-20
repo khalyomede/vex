@@ -1,0 +1,13 @@
+platform console
+
+from vex import String
+
+type Person {
+    name: String
+}
+
+function (person: Person) to_json(): String {
+    return person.name
+}
+
+return 0

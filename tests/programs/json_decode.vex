@@ -1,0 +1,130 @@
+platform console
+
+from vex import Boolean
+from vex import Decimal
+from vex import Float
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+union RunError {
+    JsonError
+    OutputError
+}
+
+enumerable Status {
+    Draft
+    Published
+}
+
+type Author {
+    first_name: String json "firstName"
+    last_name: String json "last name"
+    born: Maybe<Integer>
+    died: Maybe<Integer>
+}
+
+type Book {
+    title: String
+    price: Decimal
+    rating: Float
+    in_stock: Boolean
+    status: Status
+    authors: List<Author>
+    sales: Map<String, Integer>
+    notes: List<Maybe<String>>
+}
+
+type Page<T> {
+    number: Integer
+    items: List<T>
+}
+
+async function (label: String) run(): Result<Nothing, RunError> {
+    // Keys in any order, unknown keys ignored, a missing Maybe and null are Maybe.None.
+    variable book: Book = try """
+        {
+          "unknown": {"deep": [1, 2, {"x": null}], "more": "text"},
+          "notes": ["first", null],
+          "sales": {"2025": 120, "2026": -3},
+          "authors": [
+            {"last name": "Herbert", "firstName": "Frank", "born": 1920, "died": null},
+            {"firstName": "Brian", "last name": "Herbert"}
+          ],
+          "status": "Published",
+          "in_stock": true,
+          "rating": 4.5e0,
+          "price": 12.50,
+          "title": "Dune"
+        }
+        """.parse_json<Book>()
+
+    try await Output.log(message = "${book.title} ${book.price} ${book.rating} ${book.in_stock}")
+    try await Output.log(message = book.to_json())
+
+    // A list, a generic type and a Map at the top.
+    variable titles: List<String> = try """
+        ["Dune", "Emma"]
+        """.parse_json<List<String>>()
+
+    variable page: Page<Status> = try """
+        {"number": 2, "items": ["Draft", "Published"]}
+        """.parse_json<Page<Status>>()
+
+    variable counts: Map<String, Maybe<Integer>> = try """
+        {"a": 1, "b": null}
+        """.parse_json<Map<String, Maybe<Integer>>>()
+
+    try await Output.log(message = titles.to_json())
+    try await Output.log(message = page.to_json())
+    try await Output.log(message = counts.to_json())
+
+    // Escapes and unicode, one per line.
+    variable texts: List<String> = try """
+        ["\"quoted\" \\ \/", "caf\u00e9 caf\u00C9", "\ud83d\ude00 smile", "tab\tend", "été 🇫🇷", ""]
+        """.parse_json<List<String>>()
+
+    try await Output.log(message = texts.join(separator = "|"))
+
+    variable lines: String = try """
+        "one\ntwo"
+        """.parse_json<String>()
+
+    try await Output.log(message = lines)
+
+    // Numbers: the limits of Integer, exact decimals, and Floats.
+    variable integers: List<Integer> = try """
+        [0, -0, 9223372036854775807, -9223372036854775808, 42]
+        """.parse_json<List<Integer>>()
+
+    variable decimals: List<Decimal> = try """
+        [0.1, -12.50, 1.5e2, 1E-2, 25e-1, 0, -0.000000000000000001, 9223372036854775807, -9223372036854775808, 0e99]
+        """.parse_json<List<Decimal>>()
+
+    variable floats: List<Float> = try """
+        [0.1, -2, 1e300, -1.5E-3, -0, 1.7976931348623157e308, 5e-324]
+        """.parse_json<List<Float>>()
+
+    try await Output.log(message = integers.to_json())
+    try await Output.log(message = decimals.to_json())
+
+    return await Output.log(message = floats.to_json())
+}
+
+return match await "json".run() {
+    Result.Ok -> 0
+    Result.Error(error: RunError) -> match error {
+        JsonError -> match await Output.log(message = error.message()) {
+            Result.Ok -> 2
+            Result.Error -> 1
+        }
+        OutputError -> 1
+    }
+}

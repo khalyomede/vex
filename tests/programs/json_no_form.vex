@@ -1,0 +1,64 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Result
+from vex import String
+
+type Cover {
+    image: Bytes
+}
+
+type Shelf {
+    covers: List<Cover>
+}
+
+type Circle {
+    radius: Integer
+}
+
+type Square {
+    side: Integer
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+type Drawing {
+    shapes: List<Shape>
+}
+
+type Button {
+    on_click: function (clicks: Integer): Boolean
+}
+
+type Page<T> {
+    items: List<T>
+}
+
+function (page: Page<T>) encode(): String {
+    return page.to_json()
+}
+
+variable text: String = "{}"
+variable shelf: Result<Shelf, JsonError> = text.parse_json<Shelf>()
+variable drawing: Result<Drawing, JsonError> = text.parse_json<Drawing>()
+variable circle: Shape = Circle(radius = 1)
+variable shape: String = circle.to_json()
+variable by_number: Result<Map<Integer, String>, JsonError> = text.parse_json<Map<Integer, String>>()
+variable twice: Result<Maybe<Maybe<Integer>>, JsonError> = text.parse_json<Maybe<Maybe<Integer>>>()
+variable button: String = Button(on_click = function (clicks: Integer): Boolean { return Boolean.True }).to_json()
+variable number: Result<Integer, JsonError> = 5.parse_json<Integer>()
+variable untyped: Result<Integer, JsonError> = text.parse_json()
+variable pair: Result<Integer, JsonError> = text.parse_json<Integer, String>()
+variable lengths: List<Integer> = ["a"].map<Integer>(with = function (word: String): Integer { return word.length() })
+variable pretty: String = 5.to_json(indent_size = 2)
+
+return 0

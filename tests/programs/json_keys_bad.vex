@@ -1,0 +1,28 @@
+platform console
+
+from vex import Error
+from vex import String
+
+type Person {
+    first_name: String json "name"
+    name: String
+}
+
+type Pet {
+    name: String json "name"
+}
+
+type Twins {
+    left: String json "same"
+    right: String json "same"
+}
+
+type NotFoundError implements Error {
+    path: String json "filePath"
+}
+
+function (error: NotFoundError) message(): String {
+    return "not found"
+}
+
+return 0

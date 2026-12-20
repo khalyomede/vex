@@ -1,0 +1,50 @@
+syntax: The text is not JSON: expected a value at line 1, column 1.
+syntax: The text is not JSON: expected a value at line 1, column 4.
+syntax: The text is not JSON: expected a key in quotes at line 1, column 14.
+syntax: The text is not JSON: expected a value at line 1, column 7.
+syntax: The text is not JSON: expected ":" at line 1, column 6.
+syntax: The text is not JSON: expected "," or "}" at line 1, column 9.
+syntax: The text is not JSON: expected "," or "]" at line 1, column 4.
+syntax: The text is not JSON: expected the end of the text at line 1, column 4.
+syntax: The text is not JSON: a text is not closed at line 1, column 6.
+syntax: The text is not JSON: a control character in a text must be escaped at line 1, column 4.
+syntax: The text is not JSON: this is not an escape: they are \", \\, \/, \b, \f, \n, \r, \t and \u at line 1, column 3.
+syntax: The text is not JSON: \u needs four hexadecimal digits at line 1, column 3.
+syntax: The text is not JSON: a text cannot hold \u0000 at line 1, column 3.
+syntax: The text is not JSON: a low surrogate must follow a high one at line 1, column 3.
+syntax: The text is not JSON: a high surrogate must be followed by a low one at line 1, column 3.
+syntax: The text is not JSON: a high surrogate must be followed by a low one at line 1, column 3.
+syntax: The text is not JSON: expected a digit at line 1, column 3.
+syntax: The text is not JSON: expected a digit at line 1, column 4.
+syntax: The text is not JSON: expected a digit at line 1, column 4.
+syntax: The text is not JSON: expected "," or "]" at line 1, column 3.
+syntax: The text is not JSON: expected a value at line 1, column 2.
+syntax: The text is not JSON: expected a value at line 1, column 2.
+syntax: The text is not JSON: expected a value at line 1, column 2.
+syntax: The text is not JSON: expected a value at line 1, column 7.
+syntax: The text is not JSON: expected a value at line 3, column 3.
+type: Expected a list at $, found an object.
+missing: The field "title" is missing at $[0].
+type: Expected a text at $[0].title, found a number.
+type: Expected a text at $[0].title, found null.
+type: Expected a number at $[0].year, found a text.
+number: The number 1.5 at $[0].year is not an Integer: it has a fraction or an exponent.
+number: The number 2e3 at $[0].year is not an Integer: it has a fraction or an exponent.
+number: The number 9223372036854775808 at $[0].year does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).
+number: The number -9223372036854775809 at $[0].year does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).
+number: The number 1e400 at $[0].rating is too large for a Float.
+number: The number 1e-19 at $[0].price does not fit in a Decimal (at most 18 digits after the dot).
+number: The number 99999999999999999999 at $[0].price does not fit in a Decimal (at most 18 digits after the dot).
+variant: The text "Gone" at $[0].status is not a variant of Status: Draft, Published.
+type: Expected a text at $[0].status, found a number.
+type: Expected a list at $[0].tags, found an object.
+type: Expected a text at $[0].tags[2], found a boolean.
+type: Expected a boolean at $[0].extra["a b"], found a number.
+type: Expected a boolean at $[0].extra["say \"hi\""], found a list.
+type: Expected an object at $[0].extra, found a list.
+duplicate: The key "x" is there twice at $[0].extra.
+type: Expected a text at $[0].note, found a number.
+duplicate: The key "title" is there twice at $[1].
+[{"title":"Dune","year":1965,"price":9.99,"rating":4.5,"status":"Draft","tags":["sf"],"extra":{"signed":true},"note":null}]
+[{"title":"Dune","year":1965,"price":9.99,"rating":4.5,"status":"Draft","tags":["sf"],"extra":{"signed":true},"note":"signed"},{"title":"Emma","year":1965,"price":-0.5,"rating":4.5,"status":"Draft","tags":[],"extra":{"signed":true},"note":null}]
+exit 0

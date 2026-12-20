@@ -1,0 +1,3 @@
+json_key_syntax.vex:6:24
+json gives the field's key in JSON, written as a text: first_name: Type json "key"
+(does not compile)

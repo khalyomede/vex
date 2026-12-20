@@ -1,0 +1,19 @@
+Formatted main.vex
+exit 0
+== ./main.vex
+platform console
+
+from vex import JsonError
+from vex import List
+from vex import Result
+from vex import String
+
+type Author {
+    first_name: String json "firstName"
+    last_name: String json "lastName"
+}
+
+variable text: String = "[]"
+variable authors: Result<List<Author>, JsonError> = text.parse_json<List<Author>>()
+
+return 0

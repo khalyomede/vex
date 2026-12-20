@@ -1,0 +1,12 @@
+Dune 12.50 4.5 true
+{"title":"Dune","price":12.50,"rating":4.5,"in_stock":true,"status":"Published","authors":[{"firstName":"Frank","last name":"Herbert","born":1920,"died":null},{"firstName":"Brian","last name":"Herbert","born":null,"died":null}],"sales":{"2025":120,"2026":-3},"notes":["first",null]}
+["Dune","Emma"]
+{"number":2,"items":["Draft","Published"]}
+{"a":1,"b":null}
+"quoted" \ /|café cafÉ|😀 smile|tab	end|été 🇫🇷|
+one
+two
+[0,0,9223372036854775807,-9223372036854775808,42]
+[0.1,-12.50,150,0.01,2.5,0,-0.000000000000000001,9223372036854775807,-9223372036854775808,0]
+[0.1,-2.0,1e+300,-0.0015,0.0,1.7976931348623157e+308,4.94065645841247e-324]
+exit 0

@@ -728,7 +728,7 @@ variable dune: Book = Book(title = "Dune", price = 9.5)
 variable title: String = dune.title
 ```
 
-A custom type has functions too, written next to it: see [Type functions](#type-functions).
+A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`.
 
 [Back to Types](#types)
 
@@ -1631,6 +1631,7 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
   - [OutputError](#outputerror)
   - [File and folder errors](#file-and-folder-errors)
   - [InputError](#inputerror)
+  - [JsonError](#jsonerror)
 
 #### Absent values (Maybe)
 
@@ -1802,6 +1803,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `FileNotFoundError`, ... | A file or a folder cannot be read, written or found: see [File and folder errors](#file-and-folder-errors). |
 | `InvalidPathError` | A text or parts do not make a valid [Path](#path). |
 | `InputError` | Reading the console's input fails: see [InputError](#inputerror). |
+| `JsonError` | A text is not JSON, or does not fit the type it is read into: see [JsonError](#jsonerror). |
 
 Every error has a `message()`.
 
@@ -1919,6 +1921,21 @@ Reading a line of the console's input, with [Input.line](#line-input) or [next (
 | `UnknownInputError` | Any other failure the system reports, like an input that is a folder. |
 
 The end of the input is not an error: it is `Maybe.None`.
+
+[Back to Error handling](#error-handling)
+
+#### JsonError
+
+Reading JSON with [parse_json](#parse_json-string) gives a `JsonError`, a union of the errors below. Each message says where, with the line and column of the text, or the place of the value, like `$.authors[2].born`.
+
+| Error | When | Message |
+|---|---|---|
+| `JsonSyntaxError` | The text is not JSON, or its values are nested more than 512 deep. | `The text is not JSON: expected "," or "]" at line 1, column 6.` |
+| `JsonMissingFieldError` | A field that is not a `Maybe` is missing. | `The field "title" is missing at $[0].` |
+| `JsonTypeError` | A value is not of the type expected, like a text for an `Integer`, or `null` for a field that is not a `Maybe`. | `Expected a text at $.title, found a number.` |
+| `JsonNumberError` | A number does not fit its type: a fraction for an `Integer`, a number out of its range, or more than 18 digits after the dot for a `Decimal`. | `The number 1.5 at $.year is not an Integer: it has a fraction or an exponent.` |
+| `JsonVariantError` | A text is not a variant of its enumerable. | `The text "Gone" at $.status is not a variant of Status: Draft, Published.` |
+| `JsonDuplicateKeyError` | An object read into a type or a `Map` has the same key twice. | `The key "title" is there twice at $.` |
 
 [Back to Error handling](#error-handling)
 
@@ -2244,6 +2261,7 @@ The functions of every built-in type.
 - [Input](#input)
 - [InputReader](#inputreader)
 - [InputLine](#inputline)
+- [JSON](#json)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
 
@@ -5974,6 +5992,132 @@ function (line: InputLine) next(): InputReader
 
 [Back to API](#api)
 
+#### JSON
+
+A JSON text is read into your own types, and a value is written back as JSON, with nothing in between: `text.parse_json<Book>()` reads, `book.to_json()` writes. The compiler writes the reading and the writing of each type itself, from its fields, so a type that JSON cannot hold does not compile, and reading never guesses.
+
+```typescript
+from vex import Decimal
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Maybe
+from vex import Result
+from vex import String
+
+type Author {
+  first_name: String json "firstName"
+  born: Maybe<Integer>
+}
+
+type Book {
+  title: String
+  price: Decimal
+  authors: List<Author>
+}
+
+variable text: String = """
+  {"title": "Dune", "price": 9.99, "authors": [{"firstName": "Frank", "born": 1920}]}
+  """
+
+variable title: String = match text.parse_json<Book>() {
+  Result.Ok(book: Book) -> book.title
+  Result.Error(error: JsonError) -> error.message()
+}
+```
+
+Each type has one JSON form, the same for reading and writing:
+
+| Type | In JSON | Example |
+|---|---|---|
+| `String` | A text. | `"Dune"` |
+| `Integer` | A number without a fraction or an exponent, from -9223372036854775808 to 9223372036854775807. | `1965` |
+| `Float` | Any number. It is written with the fewest digits that read back as the same Float, always with a dot or an exponent. | `4.5`, `2.0`, `1e+300` |
+| `Decimal` | Any number, read from its digits as written, so nothing is rounded: `9.90` keeps its two digits after the dot, and `1.5e2` is `150`. At most 18 digits after the dot. | `9.90` |
+| `Boolean` | `true` or `false`. | `true` |
+| An [enumerable](#enumerables) | The name of its variant, as a text. | `"Published"` |
+| `List<T>` | A list. | `["sf", "classic"]` |
+| `Maybe<T>` | `null` for `Maybe.None`, otherwise its value. | `null` |
+| `Map<String, T>` | An object, its keys in the map's order. | `{"2025": 120}` |
+| A [type](#custom-types) | An object of its fields, in the order they are declared. | `{"title": "Dune"}` |
+
+What reading and writing do, so nothing is hidden:
+
+- **A field's key is its name**: `title` is `"title"`. To use another key, write it after the field's type: `first_name: String json "firstName"`. It is the key for both reading and writing, and two fields never share one.
+- **A missing field** is an error, a `JsonMissingFieldError`, unless the field is a `Maybe`: then a missing field and `null` both give `Maybe.None`.
+- **A key with no field is left out**: it is read, so it must be JSON, then ignored. A service that adds a field to what it sends does not break the program.
+- **A key is once per object**: an object read into a type or a `Map` with the same key twice gives a `JsonDuplicateKeyError`, instead of keeping one of the two values. The objects of keys left out are not checked.
+- **Texts**: every escape of JSON is read, `\u00e9` and the surrogate pairs of `\ud83d\ude00` too. `\u0000` is refused, since a Vex text never holds the byte 0. Writing escapes `"`, `\` and the control characters, and writes every other character as it is.
+- **512 levels at most**: values nested deeper are a `JsonSyntaxError`, so no text can exhaust the program's stack.
+- **Written without spaces**: `to_json()` writes no spaces and no line breaks.
+
+Unions of types have no JSON form yet, and neither do `Map`s whose keys are not texts, a `Maybe` holding a `Maybe`, `Bytes`, `Symbol`, files, functions and errors. A type parameter has none either: JSON needs the type itself, so generic code cannot read or write its `T`. The compiler says which field is the reason, like:
+
+<!-- skip -->
+```
+Shelf has no JSON form: the field "image" of Cover is a Bytes.
+```
+
+- [parse_json (String)](#parse_json-string)
+- [to_json](#to_json)
+
+##### parse_json (String)
+
+Reads the text as JSON into the type written after the function's name. It fails with a [JsonError](#jsonerror), which says where: `$` is the whole text, `.title` a key, `[2]` the place of an item in its list, like `$.authors[2].born`.
+
+<!-- skip -->
+```typescript
+function (text: String) parse_json<T>(): Result<T, JsonError>
+```
+
+```typescript
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Result
+from vex import String
+
+variable text: String = "[1, 2, 3.5]"
+
+// "The number 3.5 at $[2] is not an Integer: it has a fraction or an exponent."
+variable message: String = match text.parse_json<List<Integer>>() {
+  Result.Ok -> "read"
+  Result.Error(error: JsonError) -> error.message()
+}
+```
+
+[Back to JSON](#json)
+
+##### to_json
+
+Writes the value as JSON. Every type with a JSON form has it, built in.
+
+<!-- skip -->
+```typescript
+function (value: T) to_json(): String
+```
+
+```typescript
+from vex import Decimal
+from vex import List
+from vex import String
+
+type Product {
+  name: String
+  unit_price: Decimal json "unitPrice"
+  tags: List<String>
+}
+
+variable tea: Product = Product(name = "Tea", unit_price = Decimal(value = 4.50), tags = ["green"])
+
+// {"name":"Tea","unitPrice":4.50,"tags":["green"]}
+variable text: String = tea.to_json()
+```
+
+[Back to JSON](#json)
+
+[Back to API](#api)
+
 [Back to Documentation](#documentation)
 
 [Back to summary](#summary)
@@ -6018,7 +6162,11 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - [ ] writing `Bytes` to a file, with HTTP;
     - [ ] network;
     - [x] **Console input**: reading what the user types, or what is piped in, a line at a time, with `Input.line()`, or with `Input.lines()` and an `InputReader`, in constant memory. In the playground, each line is typed in the browser's dialog. See [Input](#input).
-  - [ ] **JSON**: `response.json<Book>()`.
+  - [x] **JSON**: reading a text into your own types with `text.parse_json<Book>()`, and writing a value with `book.to_json()`, the compiler writing both for each type, with errors saying where, like `$.authors[2].born`. See [JSON](#json).
+    - [ ] `response.json<Book>()`, with HTTP, reading the body the same way;
+    - [ ] reading JSON Lines, one value per line, in constant memory, from a [LineReader](#linereader) or an [InputReader](#inputreader);
+    - [ ] **unions in JSON**: to discuss how a value says its type, like `{"Circle": {...}}` or a `"type"` key;
+    - [ ] **a `Json` value** for data whose shape is not known in advance, a union of `Json.Object`, `Json.List`, `Json.Text`, `Json.Number`, `Json.Boolean` and `Json.Null`, matched like any union.
   - [x] **`Bytes`**: raw data, for files and HTTP bodies. See [Bytes](#bytes).
   - [x] **`Random.bytes(length =)`**: secure random bytes, for tokens and keys. See [bytes (Random)](#bytes-random).
   - [ ] **Fakes for `Random` in tests**, to fix the values.
@@ -6045,6 +6193,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Unused variables**: a variable that is never read does not compile, like an import never used, and the editor grays it out, like it does for imports.
   - [ ] **Line breaks in texts**: a text has no `\n`, so a line break is written only with a multi-line text. To discuss: a function adding one, like `text.with_line_break()`, or escapes in texts, like `\n` and `\t`.
   - [ ] **Default values**: for the fields of a type and the parameters of a function, so an argument can be left out when its value is the usual one. To discuss: how a default stays visible, with "no hidden rules".
+  - [ ] **Indented JSON**: `book.to_json(compact = Boolean.True, indent_size = 2)`, once default values exist, so `to_json()` stays compact.
   - [ ] **Unnamed unions**: a union of errors written where it is used, without declaring it, like the errors of a function given to another one. To think about first: it may serve elsewhere.
   - [ ] **`File(...).aggregate_lines(start =, with =)`**: a function run on each line, like `aggregate` on a list, without writing the loop. Waits for unnamed unions, for its errors: those of reading and those of the function.
   - [ ] **Deleting what a folder holds**: like `Directory.delete(only_if_empty = Boolean.False)`, and whether `File.delete` takes the same argument. To discuss: the names, and which value is the safe default, with default values above.

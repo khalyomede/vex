@@ -1,0 +1,194 @@
+platform console
+
+from vex import Boolean
+from vex import Decimal
+from vex import Float
+from vex import Integer
+from vex import JsonDuplicateKeyError
+from vex import JsonError
+from vex import JsonMissingFieldError
+from vex import JsonNumberError
+from vex import JsonSyntaxError
+from vex import JsonTypeError
+from vex import JsonVariantError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+enumerable Status {
+    Draft
+    Published
+}
+
+type Book {
+    title: String
+    year: Integer
+    price: Decimal
+    rating: Float
+    status: Status
+    tags: List<String>
+    extra: Map<String, Boolean>
+    note: Maybe<String>
+}
+
+// What reading the text as a list of books gives: the error's type, then its message.
+function (text: String) read(): String {
+    return match text.parse_json<List<Book>>() {
+        Result.Ok(books: List<Book>) -> books.to_json()
+        Result.Error(error: JsonError) -> {
+            variable message: String = error.message()
+
+            yield match error {
+                JsonSyntaxError -> "syntax: ${message}"
+                JsonMissingFieldError -> "missing: ${message}"
+                JsonTypeError -> "type: ${message}"
+                JsonNumberError -> "number: ${message}"
+                JsonVariantError -> "variant: ${message}"
+                JsonDuplicateKeyError -> "duplicate: ${message}"
+            }
+        }
+    }
+}
+
+variable newline: String = """
+
+
+    """
+
+variable cases: List<String> = [
+    "",
+    "   ",
+    """
+        [{"title": 1,}]
+        """,
+    "[1, 2,]",
+    """
+        {"a" 1}
+        """,
+    """
+        {"a": 1 "b": 2}
+        """,
+    "[1 2]",
+    "[] x",
+    """
+        ["abc
+        """,
+    """
+        ["a
+        b"]
+        """,
+    """
+        ["\x"]
+        """,
+    """
+        ["\u12"]
+        """,
+    """
+        ["\u0000"]
+        """,
+    """
+        ["\udc00"]
+        """,
+    """
+        ["\ud83d"]
+        """,
+    """
+        ["\ud83d\u0041"]
+        """,
+    "[-]",
+    "[1.]",
+    "[1e]",
+    "[01]",
+    "[tru]",
+    "[NaN]",
+    """
+        ['a']
+        """,
+    """
+        ["é", x]
+        """,
+    """
+        [
+          {"title": "Dune"},
+          @
+        ]
+        """,
+    "{}",
+    "[{}]",
+    """
+        [{"title": 3, "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": null, "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": "1965", "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1.5, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 2e3, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 9223372036854775808, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": -9223372036854775809, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 1e400, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 1e-19, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 99999999999999999999, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Gone", "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": 1, "tags": ["sf"], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": {}, "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["a", "b", false], "extra": {"signed": true}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"a b": 1}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"say \"hi\"": []}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": []}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"x": true, "x": false}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}, "note": 5}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}}, {"price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}, "title": "Emma", "year": 1815, "title": "Emma"}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}, "unknown": {"a": 1, "a": 2}}]
+        """,
+    """
+        [{"title": "Dune", "year": 1965, "price": 9.99, "rating": 4.5, "status": "Draft", "tags": ["sf"], "extra": {"signed": true}, "note": "signed"}, {"year": 1965, "price": -0.5, "rating": 4.5, "status": "Draft", "tags": [], "extra": {"signed": true}, "title": "Emma"}]
+        """
+]
+
+return match await Output.log(message = cases.map(with = function (text: String): String {
+    return text.read()
+}).join(separator = newline)) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

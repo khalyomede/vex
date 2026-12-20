@@ -1,0 +1,45 @@
+json_no_form.vex:47:12
+Page<T> has no JSON form: the field "items" of Page<T> is a List<T>, and T stands for any type: JSON needs the type itself.
+JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+json_no_form.vex:51:60
+Shelf has no JSON form: the field "image" of Cover is a Bytes.
+JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+json_no_form.vex:52:64
+Drawing has no JSON form: the field "shapes" of Drawing is a List<Shape>, and Shape is a union: unions have no JSON form yet.
+JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+json_no_form.vex:54:26
+Shape has no JSON form: unions have none yet.
+JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+json_no_form.vex:55:79
+Map<Integer, String> has no JSON form: the keys of a JSON object are texts, so only a Map<String, ...> has a JSON form.
+JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+json_no_form.vex:56:76
+Maybe<Maybe<Integer>> has no JSON form: in JSON, null would be both Maybe.None and Maybe.Some(value = Maybe.None), so a Maybe cannot hold a Maybe.
+JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+json_no_form.vex:57:27
+Button has no JSON form: the field "on_click" of Button is a function (clicks: Integer): Boolean.
+JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+json_no_form.vex:58:47
+parse_json reads a String, but this is an Integer.
+
+json_no_form.vex:59:48
+parse_json reads the text into a type, written after its name: text.parse_json<Book>()
+
+json_no_form.vex:60:45
+parse_json reads one type, written after its name: text.parse_json<Book>()
+
+json_no_form.vex:61:35
+map takes no type written after its name: only parse_json<Type>() does. The types of other functions come from their arguments, or from where the value goes.
+
+json_no_form.vex:62:37
+"Integer.to_json" takes no arguments.
+
+12 errors.
+(does not compile)

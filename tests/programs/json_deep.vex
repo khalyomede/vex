@@ -1,0 +1,45 @@
+platform console
+
+from vex import Input
+from vex import InputError
+from vex import Integer
+from vex import JsonError
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+union RunError {
+    InputError
+    OutputError
+}
+
+// The values nested inside "deep" are read, then left out: only n is kept.
+type Small {
+    n: Integer
+}
+
+function (line: String) read(): String {
+    return match line.parse_json<Small>() {
+        Result.Ok(small: Small) -> small.to_json()
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+async function (label: String) run(): Result<Nothing, RunError> {
+    return match try await Input.line() {
+        Maybe.Some(line: String) -> {
+            try await Output.log(message = line.read())
+
+            return again await label.run()
+        }
+        Maybe.None -> Result.Ok
+    }
+}
+
+return match await "deep".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

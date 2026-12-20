@@ -1,0 +1,14 @@
+json_keys_bad.vex:8:5
+The fields "first_name" and "name" of Person have the same JSON key, "name". Give each its own.
+
+json_keys_bad.vex:12:23
+The field "name" already has the JSON key "name", its own name: remove json "name".
+
+json_keys_bad.vex:17:24
+The fields "left" and "right" of Twins have the same JSON key, "same". Give each its own.
+
+json_keys_bad.vex:21:23
+NotFoundError is an error, so it has no JSON form: its fields have no JSON key.
+
+4 errors.
+(does not compile)
