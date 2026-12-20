@@ -141,13 +141,80 @@ Vex favors safety and clarity over raw speed. Programs compile to native code, t
 
 ## Installation
 
-To try Vex without installing anything, open the [playground](https://khalyomede.github.io/vex/playground/): write a program in your browser, the compiler checks it as you type, and the Run button runs it right there.
+- [Playground](#playground)
+- [Installation from sources](#installation-from-sources)
+- [Installation using Docker Compose](#installation-using-docker-compose)
+- [Running the interpreter](#running-the-interpreter)
+- [Formatting your program](#formatting-your-program)
+- [Compiling your program](#compiling-your-program)
+- [Editor support](#editor-support)
 
-To install the compiler, build it from its source: a single OCaml file. You need OCaml and a C compiler, which `vexc` also uses to turn programs into binaries:
+### Playground
 
-- macOS: `brew install ocaml`, and the Xcode Command Line Tools (`xcode-select --install`).
-- Debian and Ubuntu: `sudo apt install ocaml-nox gcc`.
-- Windows: use WSL, then follow the Debian and Ubuntu line.
+- [Online playground](#online-playground)
+- [Local playground](#local-playground)
+
+#### Online playground
+
+Vex offers an online compiler so you can write Vex code and see the output directly in your browser.
+
+Browse [https://khalyomede.github.io/vex/playground](https://khalyomede.github.io/vex/playground) to start without installing Vex.
+
+#### Local playground
+
+When you clone the repository, the playground is already in [docs/playground/index.html](docs/playground/index.html): open this file in your browser to get started.
+
+After changing the compiler, rebuild the playground with this Docker Compose command:
+
+```bash
+docker compose run --rm playground
+```
+
+The examples in its menu come from the `.vex` files in [examples](examples), plus [docs/playground/examples/mistake.vex](docs/playground/examples/mistake.vex). After changing one, rewrite `docs/playground/examples.js`:
+
+```bash
+sh docs/playground/examples.sh
+```
+
+To serve the playground like GitHub Pages does, run this command:
+
+```bash
+docker compose up docs
+```
+
+Then browse [http://localhost:8417/playground/](http://localhost:8417/playground/).
+
+[Back to Installation](#installation)
+
+### Installation from sources
+
+Clone the repository, then move into it:
+
+```bash
+git clone https://github.com/khalyomede/vex.git
+```
+
+```bash
+cd vex
+```
+
+- [Installation on macOS](#installation-on-macos)
+- [Installation on Debian/Ubuntu](#installation-on-debianubuntu)
+- [Installation on Windows WSL2](#installation-on-windows-wsl2)
+
+#### Installation on macOS
+
+Run this command to install OCaml using Homebrew:
+
+```bash
+brew install ocaml
+```
+
+Run this command to install the Xcode Command Line Tools, which bring the C compiler:
+
+```bash
+xcode-select --install
+```
 
 Then, from this folder:
 
@@ -157,27 +224,33 @@ ocamlopt src/vexc.ml -o vexc
 
 Move `vexc` to a folder of your `PATH`, like `/usr/local/bin`, to use it from anywhere. After pulling a newer Vex, build it again.
 
-To try your program at once, interpret it: it is checked like when compiling, then run right away, without a C compiler. Only its [layout](#formatting) is not checked yet, so you can try it before formatting it. The command is the same on macOS, Linux and Windows (in WSL):
+#### Installation on Debian/Ubuntu
+
+Run this command to install OCaml and a C compiler:
 
 ```bash
-vexc --run main.vex
+sudo apt install ocaml-nox gcc
 ```
 
-Compile your program, then run it:
+Then, from this folder:
 
 ```bash
-vexc main.vex
+ocamlopt src/vexc.ml -o vexc
 ```
+
+Move `vexc` to a folder of your `PATH`, like `/usr/local/bin`, to use it from anywhere. After pulling a newer Vex, build it again.
+
+#### Installation on Windows WSL2
+
+On Windows, Vex runs in WSL2. Install it with Ubuntu, from PowerShell:
 
 ```bash
-./main
+wsl --install
 ```
 
-A program compiles only once it follows the one [layout](#formatting). When it does not, the compiler says so ("This file is not formatted"): rewrite the program, and the files it imports, in that layout, then compile again:
+Then, in the Ubuntu terminal, follow the [installation on Debian/Ubuntu](#installation-on-debianubuntu).
 
-```bash
-vexc --format main.vex
-```
+### Installation using Docker Compose
 
 To run Vex programs without installing OCaml or a C compiler, use Docker Compose, from this folder.
 
@@ -213,41 +286,81 @@ When the compiler says "This file is not formatted", rewrite the program, and th
 docker compose run --rm ocaml --format examples/main.vex
 ```
 
-[Back to Installation](#installation)
+### Running the interpreter
 
-### The playground
-
-The playground is a static page in [docs/playground](docs/playground), published by GitHub Pages. It runs the real compiler: [js_of_ocaml](https://ocsigen.org/js_of_ocaml/) turns `src/vexc.ml` into JavaScript, and [src/playground.ml](src/playground.ml) gives the page a `vexCheck(code)` function. After changing the compiler, rebuild `docs/playground/vexc.js`:
+To try your program at once, interpret it: it is checked like when compiling, then run right away, without a C compiler. Only its [layout](#formatting) is not checked yet, so you can try it before formatting it. The command is the same on macOS, Linux and Windows (in WSL):
 
 ```bash
-docker compose run --rm playground
+vexc --run main.vex
 ```
 
-The examples in its menu come from the `.vex` files in [examples](examples), plus [docs/playground/examples/mistake.vex](docs/playground/examples/mistake.vex). After changing one, rewrite `docs/playground/examples.js`:
+### Formatting your program
+
+A program compiles only once it follows the one [layout](#formatting). When it does not, the compiler says so ("This file is not formatted"): rewrite the program, and the files it imports, in that layout, then compile again:
 
 ```bash
-sh docs/playground/examples.sh
+vexc --format main.vex
 ```
 
-To try the page on your computer, serve `docs` like GitHub Pages does, then open <http://localhost:8417/playground/>:
+### Compiling your program
+
+Compile your program, then run it:
 
 ```bash
-docker compose up docs
+vexc main.vex
 ```
+
+```bash
+./main
+```
+
+> [!WARNING]
+> The program runs only on the kind of system it was compiled on: compiled on macOS, it runs on macOS, not on Linux or Windows.
 
 [Back to Installation](#installation)
 
 ### Editor support
 
-Vex has an extension for Visual Studio Code, in [editors/vscode](editors/vscode): highlighting, every error as you type, and formatting on save. The errors and the formatting come from the compiler, so [install `vexc`](#installation) first, then copy that folder into your extensions folder, and restart VS Code:
+- [Visual Studio Code](#visual-studio-code)
+- [Other editors](#other-editors)
+
+#### Visual Studio Code
+
+The extension in [editors/vscode](editors/vscode) brings:
+
+- highlighting;
+- every error as you type, underlined in the code and listed in the Problems panel, even before saving;
+- formatting each file when it is saved.
+
+The errors and the formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
+
+Then, from the repository's folder, copy the extension into your extensions folder:
 
 ```bash
 cp -r editors/vscode ~/.vscode/extensions/vex
 ```
 
-When `vexc` is not on your `PATH`, set `vex.command` in VS Code's settings to where it is. It can also be a whole command, like a Docker Compose one, so you need not install the compiler: see [the extension's README](editors/vscode/README.md#try-it).
+Restart VS Code, and open a `.vex` file: it is highlighted, and checked as you type.
 
-Other editors can use the same errors and formatting: `vexc --lsp` is a language server, speaking the Language Server Protocol over its input and output. Setups for Neovim, Zed and Helix are planned.
+The extension starts the compiler with the command in the `vex.command` setting, followed by `--lsp`. It is `vexc` by default, so it finds `vexc` on your `PATH`. Otherwise, open the settings (`Cmd+,` on macOS, `Ctrl+,` elsewhere), search for "vex command", and set it to:
+
+- where `vexc` is, like `/usr/local/bin/vexc`;
+- or, with Docker Compose, this command, with the path of your copy of the repository:
+
+```text
+docker compose -f /path/to/vex/docker-compose.yml run --rm -T -v "${workspaceFolder}:${workspaceFolder}" ocaml
+```
+
+`${workspaceFolder}` stands for the folder open in VS Code: the `-v` part shares it with the container at the same path, so the compiler finds the files your program imports. With Docker, the first check takes a few seconds, while the container starts. After pulling a newer Vex, build the image again, then restart VS Code.
+
+> [!TIP]
+> In `settings.json`, the quotes in this command are written `\"`, since the setting is a JSON text.
+
+When the compiler cannot start, VS Code says so, with the reason.
+
+#### Other editors
+
+`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors and formatting. Setups for Neovim, Zed and Helix are planned.
 
 [Back to Installation](#installation)
 
@@ -297,27 +410,47 @@ return match await Output.log(message = "Hello world") {
 
 ### Commands
 
-Today, the compiler is a single command: `vexc` turns a `.vex` file into a program you can run.
+- [Compile a program](#compile-a-program)
+- [Run a program](#run-a-program)
+- [Format a program](#format-a-program)
+- [List todos](#list-todos)
+- [Language server](#language-server)
+
+#### Compile a program
+
+`vexc` turns a `.vex` file into a program you can run:
 
 ```bash
 vexc main.vex
+```
+
+```bash
 ./main
 ```
 
 It also leaves the generated C code next to it, in `main.c`.
 
-> [!NOTE] 
-> When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are. 
+> [!NOTE]
+> When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are.
 
-`vexc --run main.vex` checks a program the same way, except for its [layout](#formatting), then runs it at once, without a C compiler. A program that is not formatted yet runs, and compiling tells you to format it. It prints the same and gives the same exit code as the compiled program: the [playground](https://khalyomede.github.io/vex/playground/)'s Run button uses it too. A compiled program is faster, and goes deeper when a function calls itself.
+#### Run a program
+
+`vexc --run main.vex` checks a program like compiling does, except for its [layout](#formatting), then runs it at once, without a C compiler. A program that is not formatted yet runs, and compiling tells you to format it. It prints the same and gives the same exit code as the compiled program: the [playground](https://khalyomede.github.io/vex/playground/)'s Run button uses it too. A compiled program is faster, and goes deeper when a function calls itself.
+
+#### Format a program
 
 `vexc --format main.vex` rewrites a program, and the files it imports, in their one [layout](#formatting).
 
+#### List todos
+
 `vexc --todos main.vex` lists the [todos](#todos) left in a program, and `vexc --todos --fail main.vex` fails while any is left.
+
+#### Language server
 
 `vexc --lsp` is the language server that [editors](#editor-support) start: it checks each file as it is typed, saved or not, and formats it.
 
-A `vex` command is planned, with `vex run main.vex` to try a program, and `vex build --os linux main.vex` to build it for a given system.
+> [!TIP]
+> A `vex` command is planned, with `vex run main.vex` to try a program, and `vex build --os linux main.vex` to build it for a given system.
 
 [Back to Documentation](#documentation)
 
