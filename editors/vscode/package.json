@@ -1,19 +1,27 @@
 {
   "name": "vex",
   "displayName": "Vex",
-  "description": "Syntax highlighting for Vex, the programming language for humans who like to sleep at night.",
-  "version": "0.1.0",
+  "description": "Vex for VS Code: highlighting, every error as you type, and formatting, from the Vex compiler's language server.",
+  "version": "0.2.0",
   "publisher": "vex-lang",
   "engines": {
     "vscode": "^1.80.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Formatters",
+    "Linters"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:vex"
   ],
   "keywords": [
     "vex",
     "syntax",
-    "highlighting"
+    "highlighting",
+    "language server",
+    "formatter"
   ],
   "contributes": {
     "languages": [
@@ -35,6 +43,21 @@
         "scopeName": "source.vex",
         "path": "./syntaxes/vex.tmLanguage.json"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Vex",
+      "properties": {
+        "vex.path": {
+          "type": "string",
+          "default": "vexc",
+          "markdownDescription": "The `vexc` command, which the extension starts with `--lsp` for errors as you type and formatting. Set it when `vexc` is not on your `PATH`, like `/usr/local/bin/vexc`."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[vex]": {
+        "editor.formatOnSave": true
+      }
+    }
   }
 }
