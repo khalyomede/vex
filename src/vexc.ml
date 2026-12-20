@@ -3673,7 +3673,15 @@ and error_arms ctx match_pos arms st : (arm * ty) list =
   typed
 
 and check_match ctx env e scrutinee arms expected : ty =
-  let st = infer ctx env scrutinee in
+  (* A call that is never awaited still says what it gives: the error is listed, and the
+     arms are checked against that. *)
+  let st =
+    match infer ctx env scrutinee with
+    | T_async t ->
+        errors := (scrutinee.pos, "This call is async and is never awaited, so it never runs. Write: match await ...") :: !errors;
+        t
+    | t -> t
+  in
   let typed =
     match st with
     | T_result (ok_ty, err_ty) -> variant_arms e.pos "Result" [ ("Ok", ok_ty); ("Error", err_ty) ] arms
@@ -3681,9 +3689,6 @@ and check_match ctx env e scrutinee arms expected : ty =
     | T_maybe t -> variant_arms e.pos "Maybe" [ ("Some", t); ("None", T_nothing) ] arms
     | T_enum n -> variant_arms e.pos n (List.map (fun v -> (v, T_nothing)) (variants_of ctx.unions n)) arms
     | T_error _ | T_union _ | T_oneof _ -> error_arms ctx e.pos arms st
-    | T_async _ ->
-        fail scrutinee.pos
-          "This call is async and is never awaited, so it never runs. Write: match await ..."
     | t ->
         fail scrutinee.pos
           (sprintf "Only a Result, a Maybe, a Boolean, an enumerable, a union or an error can be matched, but this is %s." (show_ty t))
@@ -3736,18 +3741,21 @@ and check_match ctx env e scrutinee arms expected : ty =
   in
   (* With no expected type, the first arm that gives a value sets it, and the arms after
      it must match. A match whose every arm returns would never give a value. *)
-  let found = ref expected and gives = ref false in
+  (* An arm with an error is listed, and the next arms are still checked. *)
+  let found = ref expected and gives = ref false and failed = ref false in
   List.iter
     (fun at ->
-      match body_ty at !found with
-      | Some t ->
+      match recover `Failed (fun () -> match body_ty at !found with Some t -> `Gives t | None -> `Returns) with
+      | `Gives t ->
           gives := true;
           if !found = None then found := Some t
-      | None -> ())
+      | `Returns -> ()
+      | `Failed -> failed := true)
     typed;
   let result =
     match !found with
-    | Some t when !gives -> t
+    | Some t when !gives || !failed -> t
+    | None when !failed -> raise Already_reported
     | _ ->
         fail e.pos
           "Every arm of this match ends with return, so the match never gives a value.\n\

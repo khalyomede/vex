@@ -1,8 +1,11 @@
 Place.vex:25:25
 Expected Integer, but this is String.
 
+Place.vex:26:26
+Expected Integer, but this is String.
+
 main.vex:26:22
 Write the type of "error", like a variable's: Result.Error(error: PlaceError) ->
 
-2 errors.
+3 errors.
 (does not compile)

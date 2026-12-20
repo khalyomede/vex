@@ -1,0 +1,19 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+variable count: Integer = 3
+
+variable label: String = match count.is_greater_than(value = 2) {
+    Boolean.True -> 1
+    Boolean.False -> "small"
+}
+
+return match Output.log(message = "hello world") {
+    Result.Ook -> 0
+    Result.Error -> 1
+}
