@@ -5050,10 +5050,12 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it. See [Editor support](#editor-support).
     - each file is checked as it is in the editor, saved or not, and a file of a project through the programs that import it, so a change in one file shows the errors it causes in the others;
     - the VS Code extension speaks the protocol itself, so it has no npm dependencies, and formats each file when it is saved;
+    - an import never used is grayed out, besides being an error;
     - the `vex.command` setting starts the server with any command, like `/usr/local/bin/vexc`, or Docker Compose, so the compiler need not be installed.
 - **0.4**
   - [ ] **Dates and times**: `Date`, `Time`, `Instant` and `Duration`, with the current time given by a `Clock` built-in that tests can fake.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
+  - [ ] **Unused variables**: a variable that is never read does not compile, like an import never used, and the editor grays it out, like it does for imports.
   - [ ] **Freeing a value in the middle of a statement**: right at its last use, not when the statement ends, so its memory can be reused in place, like a list growing with `append` without being copied each time.
 - **1.0**
   - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.

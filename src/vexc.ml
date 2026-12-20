@@ -9620,20 +9620,28 @@ let error_end (line : string) (start : int) =
       !k
     end
 
+(* Code that can go, like an import never used: the editor grays out its whole line. *)
+let unnecessary message =
+  let ending = "is imported but never used. Remove this import." in
+  let n = String.length message and e = String.length ending in
+  n >= e && String.sub message (n - e) e = ending
+
 let diagnostic (src : string) ((pos : pos), message) =
   let lines = String.split_on_char '\n' src in
   let line = max 0 (pos.line - 1) in
   let text = match List.nth_opt lines line with Some l -> l | None -> "" in
-  let start = max 0 (pos.col - 1) in
-  let stop = if pos.line = 0 then 0 else error_end text start in
+  let fade = unnecessary message && pos.line > 0 in
+  let start = if fade then 0 else max 0 (pos.col - 1) in
+  let stop = if pos.line = 0 then 0 else if fade then String.length text else error_end text start in
   let at col = J_obj [ ("line", num line); ("character", num (utf16_units text col)) ] in
   J_obj
-    [
-      ("range", J_obj [ ("start", at start); ("end", at stop) ]);
-      ("severity", num 1);
-      ("source", J_str "vex");
-      ("message", J_str message);
-    ]
+    ([
+       ("range", J_obj [ ("start", at start); ("end", at stop) ]);
+       ("severity", num 1);
+       ("source", J_str "vex");
+       ("message", J_str message);
+     ]
+    @ if fade then [ ("tags", J_arr [ num 1 ]) ] else [])
 
 (* The first line that starts with [prefix], without it. *)
 let line_after prefix (src : string) =

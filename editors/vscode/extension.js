@@ -59,6 +59,8 @@ function handle(message) {
         const range = new vscode.Range(d.range.start.line, d.range.start.character, d.range.end.line, d.range.end.character);
         const diagnostic = new vscode.Diagnostic(range, d.message, vscode.DiagnosticSeverity.Error);
         diagnostic.source = "vex";
+        // Code that can go, like an import never used: VS Code grays it out.
+        if ((d.tags || []).includes(1)) diagnostic.tags = [vscode.DiagnosticTag.Unnecessary];
         return diagnostic;
       }),
     );
