@@ -1799,6 +1799,8 @@ variable message: String = match tea.take_from(stock = 2) {
 | `EmptyRangeError` | A [Random](#random) range holds no value: its minimum is above its maximum, or no value with the digits asked lies between them. |
 | `NegativeLengthError` | A length is below 0, like in [Random.bytes](#bytes-random). |
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
+| `NegativeDurationError` | A [Duration](#duration) is made from a number below 0. |
+| `DurationError` | Either a `NegativeDurationError` or an `OverflowError`, from a [Duration](#duration) made from a number known only while the program runs. |
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
@@ -2253,6 +2255,8 @@ The functions of every built-in type.
 - [Maybe](#maybe)
 - [Result](#result)
 - [Random](#random)
+- [Duration](#duration)
+- [Clock](#clock)
 - [Path](#path)
 - [File](#file)
 - [Directory](#directory)
@@ -5071,6 +5075,253 @@ variable order: List<String> = Random.shuffle(list = ["Ada", "Grace", "Linus"])
 
 [Back to Random](#random)
 
+#### Duration
+
+A Duration is a length of time, like the pause between two tries, counted in milliseconds. It is never negative, and holds up to about 292 million years.
+
+It is made from a number of milliseconds, seconds, minutes or hours. Like a type that [checks its values](#check-at-instantiation-new), a number written in the code is checked while compiling, so it gives the Duration directly: `Duration.seconds(value = -5)` does not compile. A number known only while the program runs gives a [Result](#result), with a `DurationError`: a `NegativeDurationError` below 0, or an `OverflowError` for a length too long.
+
+```typescript
+from vex import Duration
+from vex import DurationError
+from vex import Integer
+from vex import Result
+
+variable pause: Duration = Duration.seconds(value = 10)
+
+// Known only while the program runs: the result can be an error.
+variable minutes: Integer = 5
+variable timeout: Result<Duration, DurationError> = Duration.minutes(value = minutes)
+```
+
+- **Compared like numbers**: with [equals](#equals-duration), [is_less_than](#is_less_than-duration) and [is_greater_than](#is_greater_than-duration), whatever unit made them: `Duration.minutes(value = 1)` equals `Duration.seconds(value = 60)`.
+- **Not inside `"${...}"` yet**: write [to_milliseconds](#to_milliseconds-duration) instead. Adding durations, and writing one as a text, come with dates and times.
+
+- [milliseconds (Duration)](#milliseconds-duration)
+- [seconds (Duration)](#seconds-duration)
+- [minutes (Duration)](#minutes-duration)
+- [hours (Duration)](#hours-duration)
+- [to_milliseconds (Duration)](#to_milliseconds-duration)
+- [equals (Duration)](#equals-duration)
+- [is_less_than (Duration)](#is_less_than-duration)
+- [is_greater_than (Duration)](#is_greater_than-duration)
+
+##### milliseconds (Duration)
+
+Makes a Duration of `value` milliseconds, called on the type itself. A number written in the code gives the Duration; one known only while the program runs gives a Result, and fails with a `NegativeDurationError` below 0.
+
+<!-- skip -->
+```typescript
+function Duration.milliseconds(value: Integer): Result<Duration, DurationError>
+```
+
+```typescript
+from vex import Duration
+
+variable blink: Duration = Duration.milliseconds(value = 500)
+```
+
+[Back to Duration](#duration)
+
+##### seconds (Duration)
+
+Makes a Duration of `value` seconds. A number known only while the program runs fails with a `NegativeDurationError` below 0, or an `OverflowError` for a length too long.
+
+<!-- skip -->
+```typescript
+function Duration.seconds(value: Integer): Result<Duration, DurationError>
+```
+
+```typescript
+from vex import Duration
+from vex import DurationError
+from vex import Integer
+from vex import Result
+
+variable typed: Integer = -3
+
+// Result.Error(value = NegativeDurationError())
+variable pause: Result<Duration, DurationError> = Duration.seconds(value = typed)
+```
+
+[Back to Duration](#duration)
+
+##### minutes (Duration)
+
+Makes a Duration of `value` minutes, failing like [seconds](#seconds-duration).
+
+<!-- skip -->
+```typescript
+function Duration.minutes(value: Integer): Result<Duration, DurationError>
+```
+
+```typescript
+from vex import Duration
+
+variable break_time: Duration = Duration.minutes(value = 15)
+```
+
+[Back to Duration](#duration)
+
+##### hours (Duration)
+
+Makes a Duration of `value` hours, failing like [seconds](#seconds-duration).
+
+<!-- skip -->
+```typescript
+function Duration.hours(value: Integer): Result<Duration, DurationError>
+```
+
+```typescript
+from vex import Duration
+
+variable shift: Duration = Duration.hours(value = 8)
+```
+
+[Back to Duration](#duration)
+
+##### to_milliseconds (Duration)
+
+Gives the number of milliseconds.
+
+<!-- skip -->
+```typescript
+function (duration: Duration) to_milliseconds(): Integer
+```
+
+```typescript
+from vex import Duration
+from vex import Integer
+
+// 90000
+variable milliseconds: Integer = Duration.seconds(value = 90).to_milliseconds()
+```
+
+[Back to Duration](#duration)
+
+##### equals (Duration)
+
+Tells whether two durations are as long.
+
+<!-- skip -->
+```typescript
+function (duration: Duration) equals(value: Duration): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Duration
+
+// Boolean.True
+variable same: Boolean = Duration.hours(value = 1).equals(value = Duration.minutes(value = 60))
+```
+
+[Back to Duration](#duration)
+
+##### is_less_than (Duration)
+
+Tells whether the duration is shorter than `value`.
+
+<!-- skip -->
+```typescript
+function (duration: Duration) is_less_than(value: Duration): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Duration
+
+// Boolean.True
+variable quick: Boolean = Duration.milliseconds(value = 800).is_less_than(value = Duration.seconds(value = 1))
+```
+
+[Back to Duration](#duration)
+
+##### is_greater_than (Duration)
+
+Tells whether the duration is longer than `value`.
+
+<!-- skip -->
+```typescript
+function (duration: Duration) is_greater_than(value: Duration): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Duration
+
+// Boolean.False
+variable slow: Boolean = Duration.seconds(value = 2).is_greater_than(value = Duration.minutes(value = 1))
+```
+
+[Back to Duration](#duration)
+
+[Back to API](#api)
+
+#### Clock
+
+Clock gives the program the time. For now, it waits: [sleep](#sleep-clock) pauses the task that calls it for a [Duration](#duration), and the other tasks go on meanwhile, so the program never blocks.
+
+```typescript
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+
+async function (seconds: Integer) countdown(): Result<Nothing, OutputError> {
+  try await Output.log(message = "${seconds}")
+  await Clock.sleep(duration = Duration.seconds(value = 1))
+
+  return match seconds.subtract(value = 1) {
+    Result.Ok(next: Integer) -> match next.is_greater_than(value = 0) {
+      Boolean.True -> {
+        return again await next.countdown()
+      }
+      Boolean.False -> await Output.log(message = "liftoff")
+    }
+    Result.Error -> Result.Ok
+  }
+}
+
+return match await 3.countdown() {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
+```
+
+- **At least the duration**: a task sleeping 500 milliseconds goes on after 500 milliseconds or a little more, never sooner, once the tasks running then have waited in turn.
+- **It cannot fail**, so it gives `Nothing`, without a Result or `try`.
+- **A sleep of 0** waits for nothing, but still lets the other tasks go first.
+- **In the playground**, the page stays responsive while a program sleeps, and Stop ends it.
+
+- [sleep (Clock)](#sleep-clock)
+
+##### sleep (Clock)
+
+Waits for `duration`, while the other tasks go on.
+
+<!-- skip -->
+```typescript
+async function Clock.sleep(duration: Duration): Nothing
+```
+
+```typescript
+from vex import Clock
+from vex import Duration
+
+await Clock.sleep(duration = Duration.milliseconds(value = 250))
+```
+
+[Back to Clock](#clock)
+
+[Back to API](#api)
+
 #### Path
 
 A Path says where a file or a folder is, like `src/main.vex`. [File](#file) and [Directory](#directory) take a Path, never a String, so a path is checked once, when it is made.
@@ -6174,7 +6425,12 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
       - [ ] **`spawn`**: `variable page: Task<Result<Page, FetchError>> = spawn site.fetch(url = ...)` starts an async call and goes on; `await page` gives its result. No error of a task can vanish:
         - a `Task` lives only in the variables and lists of the function that spawned it, and must be awaited there, one by one or with `await tasks.all()`, which gives a list of the results; it cannot be returned, put in a field or passed on;
         - no `try` may run between a `spawn` and its `await`, since leaving early would drop the task's result: the error is matched by hand there instead.
-      - [ ] **`Duration` and `Clock.sleep`**: `Duration.seconds(value = 10)` and `Duration.milliseconds(value = 500)`, brought forward from the dates and times of 0.4, and `await Clock.sleep(duration = ...)` to wait. A built-in that can wait long takes its own limit, like `channel.receive(within = ...)`, with a `TimeoutError` in its union, so each timeout shows in the call and in the errors to match.
+      - [x] **`Duration` and `Clock.sleep`**: `Duration.seconds(value = 10)` and `Duration.milliseconds(value = 500)`, brought forward from the dates and times of 0.4, and `await Clock.sleep(duration = ...)` to wait. See [Duration](#duration) and [Clock](#clock).
+        - minutes and hours too, compared with `equals`, `is_less_than` and `is_greater_than`, and read with `to_milliseconds()`; adding durations, and writing one as a text, wait for the dates and times of 0.4;
+        - a number written in the code is checked while compiling, like a type's `new`; one known only while running gives a `DurationError` (`NegativeDurationError` or `OverflowError`), so a Duration is never negative;
+        - `Clock.sleep` cannot fail, so it gives `Nothing`; it waits at least the duration, through the event loop's timers, `vexc --run`'s scheduler, or `setTimeout` in the playground;
+        - a loop written with `return again await` that sleeps each round runs in constant memory, and the tests check that a sleeping program never ends sooner than it should.
+      - [ ] **Timeouts**: a built-in that can wait long takes its own limit, like `channel.receive(within = ...)`, with a `TimeoutError` in its union, so each timeout shows in the call and in the errors to match.
       - [ ] **Stopping with Ctrl-C**: a program that runs until it is stopped is written with `return again await`, with no new keyword. Ctrl-C (SIGINT) or SIGTERM cancels every task at its next `await`, the top level included; each frees its values on the way out, so a stopped program frees everything too, and it ends with 130 or 143, like shells expect. A second Ctrl-C ends it at once.
       - [ ] **Channels**: a `Channel<T>` carries values from task to task, with `send` and `receive`. State shared between connections, like the people in a chat room, is owned by one task, as the parameters of its loop: `return again await room.listen(members = next)`. Values still never change, and no state is ever touched by two tasks. A question that needs an answer sends a channel to reply on.
       - [ ] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy.
@@ -6214,7 +6470,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Imports first**: an import after the first line of code does not compile, and the formatter moves it up with the others.
   - [ ] **Finding files**: `Directory(path = Path(value = "...")).find_files(pattern = ...)`, with a pattern written like a query for full type safety, like `RegularExpression.start_with(...).and(...)`, instead of a text the compiler cannot check.
   - [ ] **The type of a file**: `File(path = Path(value = "...")).type()` gives a `Mime`, like `application/json`, also knowing that `application/scim+json` is JSON. To discuss: finding it from the file's first bytes, from its extension, or both.
-  - [ ] **Dates and times**: `Date`, `Time` and `Instant`, with the current time given by the `Clock` built-in, which tests can fake. `Duration` and `Clock.sleep` come in 0.3, with the network.
+  - [ ] **Dates and times**: `Date`, `Time` and `Instant`, with the current time given by the `Clock` built-in, which tests can fake. `Duration` and `Clock.sleep` come in 0.3, with the network; adding durations, and writing one as a text, come here.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
   - [ ] **Unused variables**: a variable that is never read does not compile, like an import never used, and the editor grays it out, like it does for imports.
   - [ ] **Line breaks in texts**: a text has no `\n`, so a line break is written only with a multi-line text. To discuss: a function adding one, like `text.with_line_break()`, or escapes in texts, like `\n` and `\t`.
