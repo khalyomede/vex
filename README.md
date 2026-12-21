@@ -447,7 +447,10 @@ It also leaves the generated C code next to it, in `main.c`.
 
 #### Run a program
 
-`vexc --run main.vex` checks a program like compiling does, except for its [layout](#formatting), then runs it at once, without a C compiler. A program that is not formatted yet runs, and compiling tells you to format it. It prints the same and gives the same exit code as the compiled program: the [playground](https://khalyomede.github.io/vex/playground/)'s Run button uses it too. A compiled program is faster, and goes deeper when a function calls itself.
+`vexc --run main.vex` compiles and run your program at once. This is useful for quick iteration on your program. Every time you edit your program, you need to re-run this command.
+
+> [!NOTE]
+> A "watch" mode is planned such as editing a file will recompile and run your program automatically.
 
 #### Format a program
 
@@ -468,9 +471,9 @@ It also leaves the generated C code next to it, in `main.c`.
 
 ### Formatting
 
-Vex strives to have a single way of writing programs: every Vex program must follow the same layout, or it does not compile.
+Vex programs won't compile unless they are formatted. Formatting ensures all Vex programs are written in the same fashion to unify the coding style.
 
-You do not need to learn the layout: `vexc --format main.vex` rewrites the program and the files it imports. It changes the spaces and the lines only, never what the program does, and it works on a program that does not compile yet.
+You do not need to learn the layout: `vexc --format main.vex` rewrites the program and the files it imports. 
 
 While you try a program, the layout can wait: `vexc --run` and the playground's Run button run a program that is not formatted yet. Only compiling requires the layout.
 
@@ -478,8 +481,6 @@ While you try a program, the layout can wait: `vexc --run` and the playground's 
 ```bash
 vexc --format main.vex
 ```
-
-The compiler checks the layout last, so it first tells you about the mistakes that matter. When a file is not formatted, it shows the first line that differs:
 
 <!-- skip -->
 ```
@@ -491,7 +492,8 @@ variable count: Integer = 3
 
 The layout, in short:
 
-- Files are UTF-8, without a byte order mark, with `\n` line breaks.
+- Encoding: UTF-8 (without a byte order mark)
+- Line break: `\n`
 - Four spaces per level, never tabs, and at most one blank line in a row. The examples of this documentation use two spaces, to stay compact.
 - The imports come right after the `platform` or `module` line and a blank line: those from `vex`, sorted, then those from your project, sorted, each group followed by a blank line.
 - Arguments and list items are all on one line, or one per line, when the line breaks right after `(` or `[`. The closing bracket then takes its own line, and the last item has no comma after it.
@@ -500,44 +502,6 @@ The layout, in short:
 - `return` and `yield` have a blank line before them, unless they are the first line of their block.
 - Declarations, like types and functions, are separated by a blank line.
 - A comment belongs to the line below it: a blank line goes above the comment, never below, even inside a group.
-
-```typescript
-from vex import Decimal
-from vex import Map
-from vex import String
-
-variable prices: Map<String, Decimal> = [
-  "apple": Decimal(value = 1.20),
-  "pear": Decimal(value = 2.10)
-]
-
-variable updated: Map<String, Decimal> = prices
-  .with(key = "pear", value = Decimal(value = 1.90))
-  .with(key = "kiwi", value = Decimal(value = 0.50))
-```
-
-```typescript
-from vex import Integer
-from vex import Nothing
-from vex import Output
-from vex import OutputError
-from vex import Result
-from vex import String
-
-type Counter {
-  start: Integer
-}
-
-async function (counter: Counter) show(name: String): Result<Nothing, OutputError> {
-  variable label: String = "counter ${name}"
-  variable start: String = counter.start.to_string()
-
-  try await Output.log(message = label)
-  try await Output.log(message = start)
-
-  return Result.Ok
-}
-```
 
 The [playground](https://khalyomede.github.io/vex/playground/) has a Format button that does the same.
 
