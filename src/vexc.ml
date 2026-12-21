@@ -94,6 +94,14 @@
    to_milliseconds, equals, is_less_than and is_greater_than. await Clock.sleep(duration =)
    waits at least that long, through the event loop (a timer of vex_loop, the scheduler of
    vexc --run, setTimeout in the playground), so the other tasks go on; it gives Nothing.
+   Tasks: variable page: Task<Result<Page, FetchError>> = spawn site.fetch(url = ...) starts
+   any async call as a task, which takes turns with the others at each await, on the one
+   thread, and await page gives what the call gave. A task lives only in the variables of
+   the function that spawned it: a spawn is the whole value of a variable, an item of a
+   list in one, [spawn ..., spawn ...], or what the function given to map returns; the
+   task is used only by its await, once on every path, and no try runs between the spawn
+   and the await (check_tasks). A list of tasks is awaited all at once, await tasks.all(),
+   giving what each one gave, failed or not.
    Generics: type Page<T> { ... }, with functions written once for every instance,
    (page: Page<T>) and function Page<T>.empty(), and functions with their own type
    parameters, map<U>(...). Type arguments come from the arguments or the expected type,
@@ -247,6 +255,7 @@ and ty =
   | T_param of string  (* a type parameter, inside generic code: the T of type Page<T> *)
   | T_result of ty * ty
   | T_async of ty
+  | T_task of ty  (* a task the function spawned, to await there: Task<Result<Page, FetchError>> *)
   | T_list of ty
   | T_map of ty * ty  (* keys in the order they were added, each with its value *)
   | T_entry of ty * ty  (* a key and its value: Entry(key = "apple", value = 1.20) *)
@@ -571,6 +580,7 @@ and desc =
   | Method of expr * string * arg list  (* a function of a value: age.add(value = 1) *)
   | Variant of string * string * expr option  (* Result.Ok, Result.Ok(value) *)
   | Await of expr
+  | Spawn of expr  (* spawn site.fetch(url = ...): starts an async call as a task, and goes on *)
   | Again of expr  (* return again rocket.countdown(...): the function runs again, as a loop *)
   | Try of expr
   | Match of expr * arm list
@@ -684,7 +694,7 @@ type program = {
 }
 
 let keywords =
-  [ "platform"; "module"; "from"; "import"; "return"; "variable"; "function"; "async"; "await"; "again"; "try"; "match"; "yield"; "union"; "enumerable"; "type"; "implements"; "contract" ]
+  [ "platform"; "module"; "from"; "import"; "return"; "variable"; "function"; "async"; "await"; "spawn"; "again"; "try"; "match"; "yield"; "union"; "enumerable"; "type"; "implements"; "contract" ]
 
 let stmt_pos = function
   | Variable (p, _, _, _, _) | Return (p, _) | Yield (p, _) -> p
@@ -768,6 +778,7 @@ let parse (toks : (token * pos) array) : program =
     let mk desc = { desc; pos; ty = None } in
     match peek () with
     | Ident "await" -> advance (); mk (Await (expr ()))
+    | Ident "spawn" -> advance (); mk (Spawn (expr ()))
     | Ident "again" ->
         fail pos
           "'again' runs the function again, as a loop, so it only follows return: return again rocket.countdown(seconds = next)"
@@ -1440,6 +1451,7 @@ let rec show_ty = function
   | T_user (n, args) -> sprintf "%s<%s>" n (String.concat ", " (List.map show_ty args))
   | T_result (v, e) -> sprintf "Result<%s, %s>" (show_ty v) (show_ty e)
   | T_async t -> sprintf "Async<%s>" (show_ty t)
+  | T_task t -> sprintf "Task<%s>" (show_ty t)
   | T_list t -> sprintf "List<%s>" (show_ty t)
   | T_map (k, v) -> sprintf "Map<%s, %s>" (show_ty k) (show_ty v)
   | T_entry (k, v) -> sprintf "Entry<%s, %s>" (show_ty k) (show_ty v)
@@ -1626,11 +1638,11 @@ let builtin_unions =
   @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1659,6 +1671,7 @@ let rec subst (s : (string * ty) list) t =
     | T_user (n, a) -> T_user (n, List.map (subst s) a)
     | T_result (a, b) -> T_result (subst s a, subst s b)
     | T_async a -> T_async (subst s a)
+    | T_task a -> T_task (subst s a)
     | T_list a -> T_list (subst s a)
     | T_set a -> T_set (subst s a)
     | T_maybe a -> T_maybe (subst s a)
@@ -1672,7 +1685,7 @@ let rec mentions p = function
   | T_param q -> p = q
   | T_user (_, a) -> List.exists (mentions p) a
   | T_result (a, b) | T_map (a, b) | T_entry (a, b) -> mentions p a || mentions p b
-  | T_async a | T_list a | T_set a | T_maybe a -> mentions p a
+  | T_async a | T_task a | T_list a | T_set a | T_maybe a -> mentions p a
   | T_func (_, ps, r) -> List.exists (fun (_, t) -> mentions p t) ps || mentions p r
   | _ -> false
 
@@ -2323,6 +2336,29 @@ let with_type_params ps f =
   type_params := ps;
   Fun.protect ~finally:(fun () -> type_params := saved) f
 
+(* A Task lives only in the variables of the function that spawned it: while checking, the
+   type is refused everywhere else, like a field, a parameter or what a function gives. *)
+let refuse_task = ref false
+
+let task_refusal =
+  "A Task can only be the type of a variable, or of a list in a variable, like\n\
+   variable page: Task<...> = spawn ... or variable pages: List<Task<...>> = [spawn ..., spawn ...]:\n\
+   a task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function."
+
+let rec has_task = function
+  | T_task _ -> true
+  | T_async a | T_list a | T_set a | T_maybe a -> has_task a
+  | T_result (a, b) | T_map (a, b) | T_entry (a, b) -> has_task a || has_task b
+  | T_user (_, xs) -> List.exists has_task xs
+  | T_func (_, ps, r) -> has_task r || List.exists (fun (_, t) -> has_task t) ps
+  | _ -> false
+
+(* Runs f with Task allowed, as the type of a variable or of the function given to map. *)
+let allowing_task f =
+  let saved = !refuse_task in
+  refuse_task := false;
+  Fun.protect ~finally:(fun () -> refuse_task := saved) f
+
 let rec resolve (u : unions) (t : type_expr) : ty =
   if t.tfunc <> None then
     fail t.tpos
@@ -2357,6 +2393,13 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
   | "List" -> arity 1; T_list (resolve u (List.hd t.targs))
+  | "Task" ->
+      arity 1;
+      if !refuse_task then fail t.tpos task_refusal;
+      let inner = List.hd t.targs in
+      let r = resolve u inner in
+      if has_task r then fail inner.tpos "A task gives a value, never another task.";
+      T_task r
   | ("Map" | "Entry") as n ->
       arity 2;
       let k = resolve u (List.nth t.targs 0) and v = resolve u (List.nth t.targs 1) in
@@ -2946,7 +2989,7 @@ let rec names_in_expr acc (e : expr) =
   | Construct (_, args) | Static (_, _, args) ->
       List.fold_left (fun acc a -> names_in_expr acc a.value) acc args
   | Method (r, _, args) | Method_of (r, _, _, args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) (names_in_expr acc r) args
-  | Field (inner, _) | Await inner | Again inner | Try inner | Variant (_, _, Some inner) | Box (inner, _) | Widen (inner, _) -> names_in_expr acc inner
+  | Field (inner, _) | Await inner | Spawn inner | Again inner | Try inner | Variant (_, _, Some inner) | Box (inner, _) | Widen (inner, _) -> names_in_expr acc inner
   | Match (s, arms) ->
       List.fold_left
         (fun acc (a : arm) ->
@@ -3146,6 +3189,14 @@ and infer_desc ctx env e : ty =
             (sprintf "\"%s\" is a function: call it, %s(%s), or give it to a parameter or field of type %s." name name
                (String.concat ", " (List.map (fun (n, _) -> n ^ " = ...") params))
                (show_ty t))
+      | Some (T_task _) ->
+          fail e.pos
+            (sprintf "\"%s\" is a task: it can only be awaited, with await %s. A task is awaited in the function that spawned it,\n\
+                      so it cannot be returned, put in a field or a list, or given to a function." name name)
+      | Some (T_list (T_task _)) ->
+          fail e.pos
+            (sprintf "\"%s\" is a list of tasks: it can only be awaited, all at once, with await %s.all(). A task is awaited in the\n\
+                      function that spawned it, so it cannot be returned, put in a field or a list, or given to a function." name name)
       | Some t -> t
       | None -> unknown_variable e.pos name)
   | Lambda _ -> not_a_value_function e.pos
@@ -3795,9 +3846,32 @@ and infer_desc ctx env e : ty =
                sprintf "'await' can only be used inside an async function. Declare it: async function %s(...)"
                  (if f.fname = "anonymous" then "" else f.fname)
            | None -> "'await' cannot be used here.");
+      match inner.desc with
+      (* A task, or a list of tasks all at once: what the tasks give. *)
+      | Var x when (match List.assoc_opt x env with Some (T_task _) -> true | _ -> false) -> (
+          match List.assoc x env with
+          | T_task t as tt -> inner.ty <- Some tt; t
+          | _ -> assert false)
+      | Method (({ desc = Var x; _ } as v), m, args) when (match List.assoc_opt x env with Some (T_list (T_task _)) -> true | _ -> false) -> (
+          if m <> "all" || args <> [] then
+            fail inner.pos (sprintf "A list of tasks can only be awaited all at once, with await %s.all()." x);
+          match List.assoc x env with
+          | T_list (T_task t) as lt ->
+              v.ty <- Some lt;
+              inner.ty <- Some (T_async (T_list t));
+              T_list t
+          | _ -> assert false)
+      | _ -> (
+          match infer ctx env inner with
+          | T_async t -> t
+          | t -> fail inner.pos (sprintf "Only an async call can be awaited, but this is %s." (show_ty t))))
+  | Spawn inner -> (
       match infer ctx env inner with
-      | T_async t -> t
-      | t -> fail inner.pos (sprintf "Only an async call can be awaited, but this is %s." (show_ty t)))
+      | T_async t -> T_task t
+      | t ->
+          fail inner.pos
+            (sprintf "spawn starts an async call as a task, which goes on while this function does, but this is %s.\n\
+                      Call it directly, without spawn." (show_ty t)))
   | Again inner ->
       let f =
         match ctx.current with
@@ -4464,7 +4538,14 @@ and callback ctx env (f : expr) (inputs : ty list) : ty * bool =
           l.l_params
       in
       expect_types (List.map (fun (_, p, _) -> p) params) (List.map (fun (_, _, t) -> t) params);
-      let ret = resolve u l.l_ret in
+      (* The function given to map can spawn a task for each item: see check_tasks. *)
+      let ret = allowing_task (fun () -> resolve u l.l_ret) in
+      (match ret with
+       | T_task _ when l.l_async ->
+           fail l.l_ret.tpos "A function giving a Task is not async: it spawns the task and goes on, like function (url: String): Task<...> { return spawn ... }"
+       | T_task _ -> ()
+       | t when has_task t -> fail l.l_ret.tpos task_refusal
+       | _ -> ());
       if ret = T_nothing then
         fail l.l_ret.tpos "A function returning Nothing could do nothing useful. Return Result<Nothing, ...> instead.";
       let pseudo =
@@ -4475,6 +4556,13 @@ and callback ctx env (f : expr) (inputs : ty list) : ty * bool =
       check_stmts inner (List.rev_map (fun (n, _, t) -> (n, t)) params @ env) l.l_body l.l_end;
       let used = names_in_stmts [] l.l_body in
       l.l_captures <- List.filter (fun (n, _) -> List.mem n used) env;
+      List.iter
+        (fun (n, t) ->
+          if has_task t then
+            fail f.pos
+              (sprintf "This function uses the task \"%s\", which only the function that spawned it can await. Await it first,\n\
+                        and use its result here." n))
+        l.l_captures;
       (ret, l.l_async)
   | Var n when List.mem_assoc n env ->
       fail f.pos (sprintf "\"%s\" is a variable, not a function." n)
@@ -4512,7 +4600,11 @@ and check_stmt ctx env (st : stmt) : (string * ty) list =
         fail npos
           (sprintf "\"%s\" already exists. Values are immutable and names cannot be reused, so pick another one."
              name);
-      let t = resolve ctx.unions te in
+      let t = allowing_task (fun () -> resolve ctx.unions te) in
+      (match t with
+       | T_task _ | T_list (T_task _) -> ()
+       | t when has_task t -> fail te.tpos task_refusal
+       | _ -> ());
       check ctx env e t;
       (name, t) :: env
   | Expr_stmt e ->
@@ -4524,6 +4616,9 @@ and check_stmt ctx env (st : stmt) : (string * ty) list =
               else
                 "This Result is never handled. Use 'try' to pass its error on, or 'match' to handle it.")
        | T_async _ -> never_awaited e.pos
+       | T_task _ ->
+           fail e.pos "This task is never awaited, so its result would be lost. Keep it in a variable, and await it:\n\
+                       variable page: Task<...> = spawn ..., then await page."
        | t ->
            fail e.pos
              (sprintf "This %s value is never used. Store it with 'variable', or remove it." (show_ty t)));
@@ -4585,7 +4680,7 @@ and checked_stmt ctx env (st : stmt) : (string * ty) list =
   let after_failure () =
     match st with
     | Variable (_, name, _, te, _) when not (List.mem_assoc name env) -> (
-        match resolve ctx.unions te with
+        match allowing_task (fun () -> resolve ctx.unions te) with
         | t -> (name, t) :: env
         | exception (Compile_error _ | Already_reported) ->
             failed_names := name :: !failed_names;
@@ -4616,6 +4711,143 @@ and check_block ctx env (stmts : stmt list) (close : pos) (expected : ty option)
   | ((Yield _ | Return _) as st) :: next :: _ -> unreachable_after st next
   | st :: rest -> check_block ctx (checked_stmt ctx env st) rest close expected
 
+(* Tasks: each task a function spawns is awaited there, once, on every path, and no try
+   runs between its spawn and its await, since leaving early would lose its result. A
+   spawn is the whole value of a variable, an item of a list that is, or what the function
+   given to map returns, for a list of tasks; a task is used only by its await (see infer).
+   The body is walked in the order it runs, with the tasks not awaited yet. Anonymous
+   functions are their own functions, walked apart. *)
+let rec check_tasks (body : stmt list) =
+  let task_ty = function Some (T_task _ | T_list (T_task _)) -> true | _ -> false in
+  let awaited = ref [] in
+  let quoted names = String.concat ", " (List.map (fun (n, _) -> "\"" ^ n ^ "\"") names) in
+  let plural l one many = if List.length l = 1 then one else many in
+  let spawn_place pos =
+    fail pos
+      "spawn starts a task that must be awaited in this function, so it is the whole value of a variable:\n\
+       variable page: Task<...> = spawn ..., an item of a list in a variable: variable pages: List<Task<...>> = [spawn ..., spawn ...],\n\
+       or what the function given to map returns, to spawn a task for each item."
+  in
+  let rec stmts pending = function
+    | [] -> Some pending
+    | st :: rest -> ( match stmt pending st with None -> None | Some p -> stmts p rest)
+  (* None: the statement leaves the function. *)
+  and stmt pending = function
+    | Variable (_, name, npos, _, e) ->
+        let p = value pending e in
+        Some (if task_ty e.ty then p @ [ (name, npos) ] else p)
+    | Expr_stmt e | Yield (_, e) -> Some (expr pending e)
+    | Return (p, e) ->
+        let left = expr pending e in
+        if left <> [] then
+          fail p
+            (sprintf "This return leaves before the %s %s %s awaited, and %s result would be lost. Await %s first."
+               (plural left "task" "tasks") (quoted left) (plural left "is" "are") (plural left "its" "their")
+               (plural left "it" "them"));
+        None
+  (* A variable's whole value, where a spawn can be. *)
+  and value pending e =
+    match e.desc with
+    | Spawn call -> expr pending call
+    | List_lit items when task_ty e.ty ->
+        List.fold_left (fun p i -> match i.desc with Spawn call -> expr p call | _ -> spawn_place i.pos) pending items
+    | Method (r, "map", [ { value = { desc = Lambda l; _ }; _ } ]) when task_ty e.ty ->
+        let p = expr pending r in
+        spawning l.l_body;
+        p
+    | _ -> expr pending e
+  and expr pending e =
+    let args p args = List.fold_left (fun p a -> expr p a.value) p args in
+    match e.desc with
+    | Spawn _ -> spawn_place e.pos
+    | (List_lit _ | Method _) when task_ty e.ty ->
+        fail e.pos
+          "A list of tasks is the whole value of a variable, written [spawn ..., spawn ...] or made by map, so it is awaited there:\n\
+           variable pages: List<Task<...>> = [spawn ..., spawn ...], then await pages.all()."
+    | Await { desc = Var x | Method ({ desc = Var x; _ }, "all", []); ty = Some (T_task _ | T_async (T_list _)); _ }
+      when List.mem_assoc x pending || List.mem x !awaited ->
+        if not (List.mem_assoc x pending) then
+          fail e.pos
+            (sprintf "\"%s\" was already awaited: a task gives its result once. Keep the result in a variable to use it again." x);
+        awaited := x :: !awaited;
+        List.remove_assoc x pending
+    | Try inner ->
+        let p = expr pending inner in
+        if p <> [] then
+          fail e.pos
+            (sprintf "This try could leave the function before the %s %s %s awaited, and %s result would be lost.\n\
+                      Match the error by hand here instead, or await %s before."
+               (plural p "task" "tasks") (quoted p) (plural p "is" "are") (plural p "its" "their") (plural p "it" "them"));
+        p
+    | Match (s, arms) -> (
+        let p = expr pending s in
+        let outs =
+          List.filter_map
+            (fun (a : arm) -> match a.body with Value b -> Some (expr p b) | Block (ss, _) -> block p ss)
+            arms
+        in
+        match outs with
+        | [] -> p
+        | first :: rest ->
+            let names o = List.sort compare (List.map fst o) in
+            List.iter
+              (fun o ->
+                if names o <> names first then
+                  let differ = List.filter (fun t -> not (List.mem t o && List.mem t first)) (List.sort_uniq compare (first @ o)) in
+                  fail e.pos
+                    (sprintf "The %s %s %s awaited in some arms of this match and not in others. Await %s in each arm, or after the match."
+                       (plural differ "task" "tasks") (quoted differ) (plural differ "is" "are") (plural differ "it" "them")))
+              rest;
+            first)
+    | Lambda l ->
+        check_tasks l.l_body;
+        pending
+    | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Variant (_, _, None)
+    | Static_of (_, _, None) ->
+        pending
+    | Call (_, a) | Construct (_, a) | Static (_, _, a) | Static_of (_, _, Some a) -> args pending a
+    | Method (r, _, a) | Method_of (r, _, _, a) -> args (expr pending r) a
+    | Field (x, _) | Await x | Again x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> expr pending x
+    | List_lit xs -> List.fold_left expr pending xs
+  (* An arm's block: the tasks it spawns are awaited inside it. *)
+  and block pending ss =
+    match stmts pending ss with
+    | None -> None
+    | Some p ->
+        let inner = List.filter (fun t -> not (List.mem t pending)) p in
+        if inner <> [] then
+          fail (snd (List.hd inner))
+            (sprintf "The %s %s %s never awaited in this block. Await %s before yield."
+               (plural inner "task" "tasks") (quoted inner) (plural inner "is" "are") (plural inner "it" "them"));
+        Some p
+  (* The function given to map for a list of tasks: what it gives is a spawn, or a match
+     whose arms each give one. *)
+  and spawning ss =
+    let rec given pending e =
+      match e.desc with
+      | Spawn call -> expr pending call
+      | Match (s, arms) ->
+          let p = expr pending s in
+          List.iter (fun (a : arm) -> match a.body with Value b -> ignore (given p b) | Block (ss, _) -> go p ss) arms;
+          p
+      | _ -> expr pending e
+    and go pending = function
+      | [] -> ()
+      | ((Return (_, e) | Yield (_, e)) as st) :: _ ->
+          let left = given pending e in
+          (match st with Return _ -> ignore (stmt left (Return (stmt_pos st, { e with desc = Int 0L }))) | _ -> ())
+      | st :: rest -> ( match stmt pending st with None -> () | Some p -> go p rest)
+    in
+    go [] ss
+  in
+  match stmts [] body with
+  | None -> ()
+  | Some left ->
+      if left <> [] then
+        fail (snd (List.hd left))
+          (sprintf "The %s %s %s never awaited, and %s result would be lost." (plural left "task" "tasks") (quoted left)
+             (plural left "is" "are") (plural left "its" "their"))
+
 type checked = {
   u : unions;
   methods_tbl : (string * string, func * ty list * ty) Hashtbl.t;
@@ -4624,7 +4856,11 @@ type checked = {
   pending : (expr * string * arg list) list;
 }
 
-let check (prog : program) : checked =
+let rec check (prog : program) : checked =
+  refuse_task := true;
+  Fun.protect ~finally:(fun () -> refuse_task := false) (fun () -> check_program prog)
+
+and check_program (prog : program) : checked =
   if prog.platform <> "console" then
     fail prog.platform_pos
       (sprintf "Unknown platform '%s'. This compiler only supports 'console'." prog.platform);
@@ -4894,10 +5130,15 @@ let check (prog : program) : checked =
             ((), p, r, Some n, [])
       in
       let env = List.rev (List.map2 (fun (n, _, _) t -> (n, t)) f.params param_tys) @ receiver in
-      check_stmts (ctx_for (Some f) ret owner) env f.body f.fend)
+      let before = List.length !errors in
+      check_stmts (ctx_for (Some f) ret owner) env f.body f.fend;
+      if List.length !errors = before then check_tasks f.body)
     prog.funcs;
   failed_names := [];
-  recover () (fun () -> check_stmts (ctx_for None T_exit_code None) [] prog.main prog.main_end);
+  recover () (fun () ->
+      let before = List.length !errors in
+      check_stmts (ctx_for None T_exit_code None) [] prog.main prog.main_end;
+      if List.length !errors = before then check_tasks prog.main);
   stop_on_errors ();
   { u = unions; methods_tbl; ctors; statics; pending = List.rev !pending }
 
@@ -4917,7 +5158,9 @@ and input_state =
   | Ended
   | Failed of string  (* the error's name *)
 
-type value =
+type task_cell = { mutable task_result : value option }
+
+and value =
   | V_int of int64
   | V_float of float
   | V_decimal of int64 * int  (* digits and scale: 2.50 is (250, 2) *)
@@ -4951,6 +5194,7 @@ type value =
   | V_set of value list
   | V_test of string * value  (* a test's name and function *)
   | V_message_error of string * string  (* an AssertionError or a JSON error: its kind, and its message *)
+  | V_task of task_cell  (* a spawned task: what it gave, once it ended *)
 
 exception Give_up
 exception Returned of value
@@ -5429,7 +5673,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         | V_list items -> bytes_of_integers items
         | _ -> raise Give_up)
     | Static ("Path", "from_parts", [ a ]) -> ( match eval env a.value with V_list items -> path_from_values items | _ -> raise Give_up)
-    | Static _ | Await _ | Again _ -> raise Give_up
+    | Static _ | Await _ | Spawn _ | Again _ -> raise Give_up
     | Method (_, ("to_json" | "parse_json"), _) -> raise Give_up
     | Method (recv, m, args) -> (
         let rv = eval env recv in
@@ -6439,7 +6683,11 @@ static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_D
    (gen_list_loop). An async function given as a value, or through a contract, gives the
    frame it started. The top level is vex_main, the first task; vex_loop, in the runtime,
    runs every task's frames one after the other, not on the C stack, and waits with
-   poll(2) when none is ready.
+   poll(2) when none is ready. spawn gives the call's frame to vex_spawn, which puts it in
+   a new vex_Task on the ready queue; a spawned built-in, which pauses in its caller's
+   frame, first gets a small async function of its own (spawn_builtin). await of a task
+   resumes once it ended (VEX_AWAIT_TASK, VEX_AWAIT_TASKS for all()), the waiting task
+   being woken by the one it waits for, then VEX_TASK_TAKE frees the frame and the task.
    Memory: every value on the heap (a text, a list's items, a map's arrays, a declared
    error's fields) comes from vex_alloc, behind a vex_Head holding its counter. A text
    written in the code is a static VEX_TEXT, whose counter says it is never freed. Values
@@ -6462,9 +6710,9 @@ let frame_decls =
 typedef struct vex_Frame vex_Frame;
 struct vex_Frame { int (*step)(vex_Frame *); int state; vex_Frame *caller; vex_Frame *callee; };
 typedef struct { vex_Frame frame; int result; } vex_A_ExitCode;
-/* What a step gives back: the function ended, it awaits its callee, or it waits for the
-   event loop (an input or output to be ready, a time). */
-enum { VEX_DONE, VEX_CALL, VEX_WAIT };
+/* What a step gives back: the function ended, it awaits its callee, it waits for the
+   event loop (an input or output to be ready, a time), or for a task it spawned to end. */
+enum { VEX_DONE, VEX_CALL, VEX_WAIT, VEX_JOIN };
 /* Inside a step, F is the frame. VEX_AWAIT(n, call) starts call, gives its frame to the
    task to run, and resumes at n once it ended; VEX_TAKE(A) then takes its result out and
    frees its frame. VEX_WAIT_FD and VEX_WAIT_INPUT resume at n once ready. */
@@ -6475,6 +6723,15 @@ enum { VEX_DONE, VEX_CALL, VEX_WAIT };
 /* Clock.sleep: the task waits until a time, on vex_now(), and resumes at n. It always goes
    through the loop, so even a sleep of 0 gives the other tasks a turn. */
 #define VEX_SLEEP(n, until) do { F->base.frame.state = n; return vex_wait_until(until); case n:; } while (0)
+/* await of a task the function spawned: resumes at n once the task ended, and
+   VEX_TASK_TAKE(A, task) takes its result out, freeing its frame and the task. A list of
+   tasks resumes once each one ended. */
+#define VEX_AWAIT_TASK(n, task) do { F->base.frame.state = n; case n: if (!vex_task_ended(task)) return VEX_JOIN; } while (0)
+#define VEX_AWAIT_TASKS(n, list) do { F->base.frame.state = n; case n: for (int64_t vex_i = 0; vex_i < (list).length; vex_i++) if (!vex_task_ended(((vex_Task **)(list).items)[vex_i])) return VEX_JOIN; } while (0)
+#define VEX_TASK_TAKE(A, task) ({ vex_Task *vex_t = (task); A *vex_done = (A *)vex_t->frame; __typeof__(vex_done->result) vex_r = vex_done->result; vex_free(vex_done); vex_free(vex_t); vex_r; })
+typedef struct vex_Task vex_Task;
+static vex_Task *vex_spawn(vex_Frame *frame);
+static int vex_task_ended(vex_Task *t);
 static void *vex_frame_new(size_t size, int (*step)(vex_Frame *));
 static int vex_fd_ready(int fd, short events);
 static int vex_wait_fd(int fd, short events);
@@ -6531,6 +6788,7 @@ and mangle = function
   | T_error _ | T_union _ -> "Error"
   | T_result (v, e) -> sprintf "Result_%s_%s" (mangle v) (mangle e)
   | T_async t -> mangle t
+  | T_task t -> "Task_" ^ mangle t
   | T_list t -> "List_" ^ mangle t
   | T_test -> "Test"
   | T_enum n -> n
@@ -6559,6 +6817,7 @@ let rec c_type = function
   | T_error _ | T_union _ -> "VexError"
   | T_result _ as t -> mangle t
   | T_async t -> c_type t
+  | T_task _ -> "vex_Task *"
   | T_list _ as t -> "vex_" ^ mangle t
   | T_test -> "vex_Test"
   | T_enum n -> "vex_E_" ^ n
@@ -6793,7 +7052,7 @@ let rec has_try e =
       List.exists (fun a -> has_try a.value) args
   | Static_of (_, _, None) | Variant (_, _, None) -> false
   | Method (r, _, args) | Method_of (r, _, _, args) -> has_try r || List.exists (fun a -> has_try a.value) args
-  | Field (x, _) | Again x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_try x
+  | Field (x, _) | Again x | Spawn x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_try x
   | List_lit xs -> List.exists has_try xs
   | Match (s, arms) -> has_try s || List.exists arm_has_try arms
 
@@ -6810,7 +7069,7 @@ let rec has_await e =
       List.exists (fun a -> has_await a.value) args
   | Static_of (_, _, None) | Variant (_, _, None) -> false
   | Method (r, _, args) | Method_of (r, _, _, args) -> has_await r || List.exists (fun a -> has_await a.value) args
-  | Field (x, _) | Try x | Again x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_await x
+  | Field (x, _) | Try x | Again x | Spawn x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_await x
   | List_lit xs -> List.exists has_await xs
   | Match (s, arms) ->
       has_await s
@@ -6824,7 +7083,7 @@ let rec has_await e =
 (* Whether evaluating e may run code: a call of any kind, or a match. *)
 let rec runs_code e =
   match e.desc with
-  | Call _ | Construct _ | Static _ | Static_of _ | Method _ | Method_of _ | Await _ | Again _ | Try _ | Match _ -> true
+  | Call _ | Construct _ | Static _ | Static_of _ | Method _ | Method_of _ | Await _ | Spawn _ | Again _ | Try _ | Match _ -> true
   | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
   | Variant (_, _, None) -> false
   | Field (x, _) | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> runs_code x
@@ -6916,6 +7175,10 @@ and lower e =
     | Again x ->
         let pre, x = lower x in
         (pre, { e with desc = Again x })
+    | Spawn x ->
+        (* The call's operands run before the task starts; the call itself is not awaited. *)
+        let pre, x = lower x in
+        (pre, { e with desc = Spawn x })
     | Field (x, f) -> (
         match lower_operands [ x ] with pre, [ x ] -> (pre, { e with desc = Field (x, f) }) | _ -> assert false)
     | Box (x, n) -> (
@@ -6982,7 +7245,7 @@ and lower_lambdas e =
   | Method (r, _, args) | Method_of (r, _, _, args) ->
       lower_lambdas r;
       List.iter arg args
-  | Field (x, _) | Await x | Again x | Try x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> lower_lambdas x
+  | Field (x, _) | Await x | Spawn x | Again x | Try x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> lower_lambdas x
   | List_lit xs -> List.iter lower_lambdas xs
   | Match (s, arms) ->
       lower_lambdas s;
@@ -7072,6 +7335,7 @@ let generate (prog : program) (c : checked) : string =
         bprintf structs "typedef struct { int ok; %s value; %s error; } %s;\n" (c_type v) (c_type e)
           (mangle t)
     | T_async t -> need t
+    | T_task t -> need t
     (* An enumerable: the variant's tag, its place from 1. *)
     | T_enum _ when not (List.mem ("enum " ^ mangle t) !defined) ->
         defined := ("enum " ^ mangle t) :: !defined;
@@ -7360,6 +7624,8 @@ let generate (prog : program) (c : checked) : string =
     (* Bytes are in a block of their own, counted even when empty. *)
     | T_bytes -> true
     | T_async t -> counted t
+    (* A task is freed by its await, with its result taken out: never released. *)
+    | T_task _ -> false
     | T_user (n, args) -> List.exists (fun (_, ft) -> counted ft) (fields_of_t unions n args)
     | T_entry (k, v) -> counted k || counted v
     (* A Maybe's value is in a block of its own, counted even for a number. *)
@@ -7380,6 +7646,7 @@ let generate (prog : program) (c : checked) : string =
     match sub t with
     | T_string | T_symbol | T_path | T_file | T_directory -> sprintf "vex_share(%s)" x
     | T_async t -> share t x
+    | T_task _ -> x
     | T_func _ ->
         let f = fresh () in
         sprintf "({ __auto_type %s = %s; %s.env = vex_share_env(%s.env); %s; })" f x f f f
@@ -7390,6 +7657,7 @@ let generate (prog : program) (c : checked) : string =
     match sub t with
     | T_string | T_symbol | T_path | T_file | T_directory -> sprintf "vex_release_text(%s); " x
     | T_async t -> release t x
+    | T_task _ -> ""
     | T_func _ -> sprintf "vex_release_env((%s).env); " x
     | t when counted t -> sprintf "%s(%s); " (memory_fn "release" t) x
     | _ -> ""
@@ -7654,6 +7922,8 @@ let generate (prog : program) (c : checked) : string =
   let frame : (string * string) list ref option ref = ref None in
   let var_names : (string * string) list ref = ref [] in
   let points = ref 0 in
+  (* Each spawn of a built-in call gets a small async function of its own: vex_spawned_<n>. *)
+  let spawned = ref 0 in
   let replaced : (expr * string) list ref = ref [] in
   let var_c x = match List.assoc_opt x !var_names with Some c -> c | None -> "v_" ^ x in
   let frame_field ctype base =
@@ -8063,6 +8333,8 @@ let generate (prog : program) (c : checked) : string =
           (c_type (ty_of e)) (List.length items) a
     | Lambda _ -> assert false
     | Await inner -> gen ret inner
+    | Spawn call when frame_call call -> sprintf "vex_spawn(%s)" (gen ret call)
+    | Spawn call -> spawn_builtin ret call
     (* Only the value of a return, written by gen_stmt. *)
     | Again _ -> assert false
     | Try inner ->
@@ -8768,6 +9040,24 @@ let generate (prog : program) (c : checked) : string =
         let code, v = gen_list_loop ret call receiver m args in
         replaced := (a, v) :: !replaced;
         code
+    | Some (a, ({ desc = Var _; ty = Some (T_task t); _ } as v)) ->
+        let n = point () in
+        let task = gen ret v in
+        replaced := (a, sprintf "VEX_TASK_TAKE(%s, %s)" (async_view t) task) :: !replaced;
+        sprintf "VEX_AWAIT_TASK(%d, %s);\n  " n task
+    | Some (a, { desc = Method ({ desc = Var x; ty = Some (T_list (T_task t)); _ }, "all", []); _ }) ->
+        (* Each task's result, in the list's order; the list itself is released like any. *)
+        let n = point () in
+        let l = var_c x in
+        let rt = sub t in
+        need (T_list rt);
+        replaced :=
+          ( a,
+            sprintf
+              "({ %s *vex_a = vex_alloc(%s.length * sizeof(%s)); for (int64_t vex_i = 0; vex_i < %s.length; vex_i++) vex_a[vex_i] = VEX_TASK_TAKE(%s, ((vex_Task **)%s.items)[vex_i]); (%s){ %s.length, vex_a }; })"
+              (c_type rt) l (c_type rt) l (async_view rt) l (c_type (T_list rt)) l )
+          :: !replaced;
+        sprintf "VEX_AWAIT_TASKS(%d, %s);\n  " n l
     | Some (a, call) when frame_call call ->
         let n = point () in
         let start = gen ret call in
@@ -8782,6 +9072,56 @@ let generate (prog : program) (c : checked) : string =
             replaced := (value, into) :: !replaced;
             code ^ "\n  "
         | _ -> "")
+  (* spawn of a built-in call, like Clock.sleep or file.content(), which pauses inside its
+     caller's frame rather than in one of its own: it gets a small async function,
+     vex_spawned_<n>, whose parameters are the call's operands, plus the values the
+     functions given to it use, and which returns the call awaited. *)
+  and spawn_builtin ret call =
+    incr spawned;
+    let k = !spawned in
+    let name = sprintf "vex_spawned_%d" k in
+    let operands = ref [] and captured = ref [] in
+    let operand (x : expr) =
+      match x.desc with
+      | Lambda l ->
+          List.iter (fun (n, t) -> if not (List.mem_assoc n !captured) then captured := (n, t) :: !captured) l.l_captures;
+          x
+      | _ ->
+          let n = sprintf "%d_%d" k (List.length !operands) in
+          operands := (n, x) :: !operands;
+          { x with desc = Var n }
+    in
+    let args = List.map (fun a -> { a with value = operand a.value }) in
+    let inner =
+      match call.desc with
+      | Static (m, f, a) -> { call with desc = Static (m, f, args a) }
+      | Method (r, f, a) ->
+          let r = operand r in
+          { call with desc = Method (r, f, args a) }
+      | _ -> assert false
+    in
+    let inputs = List.rev_map (fun (n, (x : expr)) -> (n, sub (ty_of x))) !operands in
+    let operand_values = List.rev_map snd !operands in
+    let captures = List.rev_map (fun (n, t) -> (n, sub t)) !captured in
+    let all = inputs @ captures in
+    let rt = match ty_of call with T_async t -> sub t | t -> sub t in
+    need rt;
+    let params = if all = [] then "void" else String.concat ", " (List.map (fun (n, t) -> sprintf "%s v_%s" (c_type t) n) all) in
+    let body = [ Return (call.pos, { desc = Await inner; pos = call.pos; ty = Some rt }) ] in
+    async_function name params rt
+      (List.map (fun (n, t) -> (n, t, "v_" ^ n)) all)
+      (List.filter (fun (_, t) -> counted t) all)
+      body;
+    (* The operands run in order, before the task starts. *)
+    let temps =
+      List.map (fun (x : expr) -> let tmp = fresh () in (tmp, sprintf "%s %s = %s; " (c_type (ty_of x)) tmp (gen ret x))) operand_values
+      @ List.map
+          (fun (n, t) ->
+            let tmp = fresh () in
+            (tmp, sprintf "%s %s = %s; " (c_type t) tmp (gen ret { desc = Var n; pos = call.pos; ty = Some t })))
+          captures
+    in
+    sprintf "({ %svex_spawn(%s(%s)); })" (String.concat "" (List.map snd temps)) name (String.concat ", " (List.map fst temps))
   (* An awaited map, filter, find or aggregate given an async function: its loop is written
      in the frame, around a resume point, since each call of the function can pause. *)
   and gen_list_loop ret call receiver m args =
@@ -10347,13 +10687,14 @@ static void vex_release_env(void *env) {
    gives the call's frame, which runs until it ended, then its caller goes on. A frame
    that must wait gives VEX_WAIT, and the loop runs the other tasks meanwhile; with none
    ready, it waits with poll(2) for the first input, output or time it needs. */
-typedef struct vex_Task vex_Task;
 struct vex_Task {
   vex_Frame *frame; /* the frame to run next, or, once it ended, its first one */
   vex_Task *next;   /* in the ready queue, or among the waiting tasks */
   int fd;           /* what it waits for: fd ready for events (POLLIN, POLLOUT), */
   short events;
   int64_t until;    /* or the time on vex_now(), in microseconds, or -1 */
+  int ended;        /* whether its first frame ended, so its result can be taken */
+  vex_Task *joiner; /* the task awaiting it, to wake once it ended */
 };
 static struct { vex_Task *first, *last; } vex_ready;
 static vex_Task *vex_waiting = 0;
@@ -10403,6 +10744,24 @@ static void vex_ready_push(vex_Task *t) {
   else vex_ready.first = t;
   vex_ready.last = t;
 }
+/* spawn: a new task running frame, after the tasks ready before it. It is on the heap,
+   like its frame, and freed with it by the await that takes its result. */
+__attribute__((unused)) static vex_Task *vex_spawn(vex_Frame *frame) {
+  vex_Task *t = vex_alloc(sizeof *t);
+  memset(t, 0, sizeof *t);
+  t->frame = frame;
+  t->fd = -1;
+  t->until = -1;
+  vex_ready_push(t);
+  return t;
+}
+/* Whether t ended; if not, the running task waits for it, outside the loop's lists, and
+   t wakes it when it ends. */
+__attribute__((unused)) static int vex_task_ended(vex_Task *t) {
+  if (t->ended) return 1;
+  t->joiner = vex_running;
+  return 0;
+}
 /* Runs a task until it waits or ends: its frames run in a loop, not on the C stack, so
    async calls can nest as deep as memory allows. */
 static void vex_task_run(vex_Task *t) {
@@ -10422,6 +10781,9 @@ static void vex_task_run(vex_Task *t) {
   if (step == VEX_WAIT) {
     t->next = vex_waiting;
     vex_waiting = t;
+  } else if (step == VEX_DONE) {
+    t->ended = 1;
+    if (t->joiner) vex_ready_push(t->joiner);
   }
 }
 /* Runs the tasks until none is left. */
@@ -10706,7 +11068,7 @@ let names_used (p : program) : (string * pos) list =
         expr r;
         List.iter texpr targs;
         List.iter arg args
-    | Field (i, _) | Await i | Again i | Try i | Box (i, _) | Widen (i, _) -> expr i
+    | Field (i, _) | Await i | Spawn i | Again i | Try i | Box (i, _) | Widen (i, _) -> expr i
     | Empty_set t -> texpr t
     | Match (sc, arms) ->
         expr sc;
@@ -11113,12 +11475,15 @@ let fs_delete_directory p =
    unless it is already there (wait_ready): the scheduler keeps the rest of the task, an
    OCaml 5 continuation, and runs the other tasks meanwhile. Once none can go on,
    run_tasks gives what they wait for: vexc --run then waits for the first of them with
-   select(2), and the playground gives the page back until one is there. *)
+   select(2), and the playground gives the page back until one is there. spawn starts a
+   task with start_task, after computing the call's operands in the task spawning it; an
+   await of a task that has not ended waits for Joined, which run_tasks alone looks at. *)
 type wait =
   | Input_line  (* a line of the console's input, or its end *)
   | Output  (* the console's output can be written *)
   | Time of float  (* a time, in seconds on Unix.gettimeofday *)
   | Turn  (* the playground's page gets a turn, every few milliseconds *)
+  | Joined of task_cell  (* a spawned task to end: run_tasks sees it, never vexc --run or the page *)
 
 type _ Effect.t += Wait : wait -> unit Effect.t
 
@@ -11160,11 +11525,12 @@ let run_tasks () =
   let turns, others = List.partition (fun (w, _) -> w = Turn) !waiting_tasks in
   waiting_tasks := others;
   List.iter (fun (_, k) -> Queue.push k ready_tasks) turns;
+  let ready = function Joined c -> c.task_result <> None | Turn -> false | w -> !wait_ready w in
   let rec go () =
-    let over, still = List.partition (fun (w, _) -> w <> Turn && !wait_ready w) !waiting_tasks in
+    let over, still = List.partition (fun (w, _) -> ready w) !waiting_tasks in
     waiting_tasks := still;
     List.iter (fun (_, k) -> Queue.push k ready_tasks) over;
-    if Queue.is_empty ready_tasks then List.map fst !waiting_tasks
+    if Queue.is_empty ready_tasks then List.filter (function Joined _ -> false | _ -> true) (List.map fst !waiting_tasks)
     else begin
       (Queue.pop ready_tasks) ();
       go ()
@@ -11201,6 +11567,7 @@ let native_ready = function
   | Output -> fd_ready ~write:true Unix.stdout
   | Time t -> Unix.gettimeofday () >= t
   | Turn -> true
+  | Joined c -> c.task_result <> None
 
 (* Waits until one of the waits is over. What was printed is written out first. *)
 let native_block waits =
@@ -11528,7 +11895,38 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
             assertion (same actual expected) (sprintf "Expected %s, but got %s." (show t expected) (show t actual))
         | _ -> failwith ("Assert." ^ m))
     | Static (n, m, _) -> failwith (sprintf "%s.%s" n m)
+    (* A task: once it ended, what it gave. *)
+    | Await ({ desc = Var _; ty = Some (T_task _); _ } as v) -> joined (eval env v)
+    | Await { desc = Method (({ ty = Some (T_list (T_task _)); _ } as v), "all", []); _ } -> (
+        match eval env v with V_list tasks -> V_list (List.map joined tasks) | _ -> failwith "all")
     | Await inner -> eval env inner
+    (* spawn: the call's operands are known now, in this task; the call runs in a new one. *)
+    | Spawn call ->
+        let frozen = ref env and count = ref 0 in
+        let operand (x : expr) =
+          match x.desc with
+          | Lambda _ -> x
+          | _ ->
+              let v = eval env x in
+              incr count;
+              let n = sprintf "spawn %d" !count in
+              frozen := (n, v) :: !frozen;
+              { x with desc = Var n }
+        in
+        let args = List.map (fun a -> { a with value = operand a.value }) in
+        let desc =
+          match call.desc with
+          | Static (m, f, a) -> Static (m, f, args a)
+          | Static_of (t, f, Some a) -> Static_of (t, f, Some (args a))
+          | Call (n, a) -> Call (n, args a)
+          | Method (r, f, a) ->
+              let r = operand r in
+              Method (r, f, args a)
+          | d -> d
+        in
+        let cell = { task_result = None } and env = !frozen in
+        start_task (fun () -> cell.task_result <- Some (eval env { call with desc }));
+        V_task cell
     (* Only the value of a return, run by block. *)
     | Again _ -> failwith "again outside a return"
     | Method (recv, "to_json", []) ->
@@ -11602,6 +12000,11 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
           | Some (b, _, _), _, v -> (b, v) :: env
         in
         match a.body with Value b -> eval env b | Block (stmts, _) -> block env stmts)
+  and joined = function
+    | V_task c ->
+        if c.task_result = None then Effect.perform (Wait (Joined c));
+        Option.get c.task_result
+    | _ -> failwith "await of a task"
   and record name given =
     match Hashtbl.find_opt u.fields_of name with
     | Some fields -> V_record (name, List.map (fun (f, _) -> (f, lookup given f)) fields)
@@ -12372,7 +12775,8 @@ let run_start (name : string) (src : string) : (run_session, (pos * string) list
           | Input_line -> session.input_ended || not (Queue.is_empty session.lines)
           | Output -> true
           | Time t -> Unix.gettimeofday () >= t
-          | Turn -> false);
+          | Turn -> false
+          | Joined c -> c.task_result <> None);
       (* A task computing for long gives the page a turn every 30 milliseconds. *)
       let turn_start = ref (Unix.gettimeofday ()) in
       on_steps :=

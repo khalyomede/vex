@@ -1,0 +1,10 @@
+platform console
+
+from vex import Nothing
+from vex import Task
+
+type Job {
+    nap: Task<Nothing>
+}
+
+return 0

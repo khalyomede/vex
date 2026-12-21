@@ -1,0 +1,4 @@
+spawn_statement.vex:6:1
+This task is never awaited, so its result would be lost. Keep it in a variable, and await it:
+variable page: Task<...> = spawn ..., then await page.
+(does not compile)

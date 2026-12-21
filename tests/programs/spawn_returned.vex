@@ -1,0 +1,20 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import Nothing
+from vex import OutputError
+from vex import Result
+from vex import Task
+
+type Job {
+    seconds: Duration
+}
+
+async function (job: Job) start(): Result<Nothing, OutputError> {
+    variable nap: Task<Nothing> = spawn Clock.sleep(duration = job.seconds)
+
+    return nap
+}
+
+return 0

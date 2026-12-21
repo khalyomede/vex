@@ -1,0 +1,57 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Worker {
+    name: String
+}
+
+async function (worker: Worker) step(round: Integer): Result<Integer, OverflowError> {
+    await Clock.sleep(duration = Duration.milliseconds(value = 0))
+
+    return round.add(value = 1)
+}
+
+// Each round spawns two tasks and awaits them: the tasks, their frames and their results
+// are freed before the next round, so a million rounds run in constant memory.
+async function (worker: Worker) work(left: Integer, done: Integer): Result<Integer, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable label: String = "${worker.name} ${left}"
+            variable first: Task<Result<Integer, OverflowError>> = spawn worker.step(round = done)
+            variable nap: Task<Nothing> = spawn Clock.sleep(duration = Duration.milliseconds(value = 0))
+
+            await nap
+
+            variable next_done: Result<Integer, OverflowError> = await first
+            variable next: Integer = try left.subtract(value = 1)
+
+            return match next_done {
+                Result.Ok(count: Integer) -> {
+                    return again await worker.work(left = next, done = count)
+                }
+                Result.Error(error: OverflowError) -> Result.Error(value = error)
+            }
+        }
+        Boolean.False -> Result.Ok(value = done)
+    }
+}
+
+variable worker: Worker = Worker(name = "worker")
+
+return match await worker.work(left = 1000000, done = 0) {
+    Result.Ok(done: Integer) -> match await Output.log(message = "${done} rounds") {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

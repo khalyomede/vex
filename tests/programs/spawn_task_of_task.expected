@@ -1,0 +1,3 @@
+spawn_task_of_task.vex:8:20
+A task gives a value, never another task.
+(does not compile)

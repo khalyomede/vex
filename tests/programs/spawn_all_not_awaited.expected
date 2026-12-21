@@ -1,0 +1,4 @@
+spawn_all_not_awaited.vex:10:31
+"naps" is a list of tasks: it can only be awaited, all at once, with await naps.all(). A task is awaited in the
+function that spawned it, so it cannot be returned, put in a field or a list, or given to a function.
+(does not compile)

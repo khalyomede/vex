@@ -1,0 +1,20 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import Nothing
+from vex import Task
+
+variable late: Boolean = Boolean.True
+
+variable done: Boolean = match late {
+    Boolean.True -> {
+        variable nap: Task<Nothing> = spawn Clock.sleep(duration = Duration.seconds(value = 1))
+
+        yield Boolean.True
+    }
+    Boolean.False -> Boolean.False
+}
+
+return 0

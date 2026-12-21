@@ -1,0 +1,9 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import Integer
+
+variable count: Integer = [spawn Clock.sleep(duration = Duration.seconds(value = 1))].length()
+
+return 0

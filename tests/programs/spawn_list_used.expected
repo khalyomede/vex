@@ -1,0 +1,4 @@
+spawn_list_used.vex:7:27
+A list of tasks is the whole value of a variable, written [spawn ..., spawn ...] or made by map, so it is awaited there:
+variable pages: List<Task<...>> = [spawn ..., spawn ...], then await pages.all().
+(does not compile)

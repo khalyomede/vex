@@ -1,0 +1,3 @@
+spawn_one_arm.vex:12:26
+The task "nap" is awaited in some arms of this match and not in others. Await it in each arm, or after the match.
+(does not compile)

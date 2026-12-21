@@ -1,0 +1,4 @@
+spawn_captured.vex:12:59
+This function uses the task "nap", which only the function that spawned it can await. Await it first,
+and use its result here.
+(does not compile)

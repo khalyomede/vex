@@ -1,0 +1,16 @@
+platform console
+
+from vex import Nothing
+from vex import Task
+
+type Job {
+    name: Nothing
+}
+
+async function (job: Job) finish(nap: Task<Nothing>): Nothing {
+    await nap
+
+    return Nothing
+}
+
+return 0

@@ -1,0 +1,9 @@
+platform console
+
+from vex import Maybe
+from vex import Nothing
+from vex import Task
+
+variable nap: Maybe<Task<Nothing>> = Maybe.None
+
+return 0

@@ -1,0 +1,16 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import Nothing
+from vex import Task
+
+type Job {
+    seconds: Duration
+}
+
+function (job: Job) start(): Task<Nothing> {
+    return spawn Clock.sleep(duration = job.seconds)
+}
+
+return 0

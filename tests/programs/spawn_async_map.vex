@@ -1,0 +1,14 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Task
+
+variable naps: List<Task<Nothing>> = [1, 2].map(with = async function (n: Integer): Task<Nothing> {
+    return spawn Clock.sleep(duration = Duration.seconds(value = n))
+})
+
+return 0

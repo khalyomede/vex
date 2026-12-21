@@ -1,0 +1,117 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Order {
+    quantity: Integer
+}
+
+type ZeroQuantityError implements Error {
+    reason: String
+}
+
+function (error: ZeroQuantityError) message(): String {
+    return error.reason
+}
+
+union OrderError {
+    ZeroQuantityError
+    OutputError
+}
+
+// Fails for an empty order, after letting the other tasks go first.
+async function (order: Order) check(): Result<Integer, ZeroQuantityError> {
+    await Clock.sleep(duration = Duration.milliseconds(value = 0))
+
+    return match order.quantity.is_greater_than(value = 0) {
+        Boolean.True -> Result.Ok(value = order.quantity)
+        Boolean.False -> Result.Error(value = ZeroQuantityError(reason = "nothing ordered"))
+    }
+}
+
+// A task's error is matched after its await; once every task is awaited, try is allowed again.
+async function (order: Order) confirm(): Result<Integer, OrderError> {
+    variable checked: Task<Result<Integer, ZeroQuantityError>> = spawn order.check()
+    variable noted: Task<Result<Nothing, OutputError>> = spawn Output.log(message = "checking ${order.quantity}")
+    variable checked_quantity: Result<Integer, ZeroQuantityError> = await checked
+
+    try await noted
+
+    variable quantity: Integer = try checked_quantity
+
+    try await Output.log(message = "confirmed ${quantity}")
+
+    return Result.Ok(value = quantity)
+}
+
+// A task spawned and awaited inside an arm.
+async function (order: Order) describe(): Result<String, OutputError> {
+    return match order.quantity.is_greater_than(value = 1) {
+        Boolean.True -> {
+            variable saying: Task<Result<Nothing, OutputError>> = spawn Output.log(message = "many")
+            variable said: Result<Nothing, OutputError> = await saying
+
+            yield match said {
+                Result.Ok -> Result.Ok(value = "many")
+                Result.Error(error: OutputError) -> Result.Error(value = error)
+            }
+        }
+        Boolean.False -> Result.Ok(value = "few")
+    }
+}
+
+variable orders: List<Order> = [Order(quantity = 2), Order(quantity = 0), Order(quantity = 5)]
+
+// Every task gives its own result, failed or not.
+variable checks: List<Task<Result<Integer, ZeroQuantityError>>> = orders.map(with = function (order: Order): Task<Result<Integer, ZeroQuantityError>> {
+    return spawn order.check()
+})
+
+variable results: List<Result<Integer, ZeroQuantityError>> = await checks.all()
+
+variable lines: List<String> = results.map(with = function (result: Result<Integer, ZeroQuantityError>): String {
+    return match result {
+        Result.Ok(quantity: Integer) -> "ok ${quantity}"
+        Result.Error(error: ZeroQuantityError) -> "failed: ${error.reason}"
+    }
+})
+
+variable report: Task<Result<Nothing, OutputError>> = spawn Output.log(message = lines.join(separator = ", "))
+variable reported: Result<Nothing, OutputError> = await report
+variable good: Result<Integer, OrderError> = await Order(quantity = 3).confirm()
+variable empty: Task<Result<Integer, OrderError>> = spawn Order(quantity = 0).confirm()
+
+variable code: Integer = match await empty {
+    Result.Ok -> 1
+    Result.Error(error: OrderError) -> match error {
+        ZeroQuantityError -> 0
+        OutputError -> 2
+    }
+}
+
+variable many: Result<String, OutputError> = await Order(quantity = 2).describe()
+
+return match code.equals(value = 0) {
+    Boolean.True -> match good {
+        Result.Ok -> match many {
+            Result.Ok -> match reported {
+                Result.Ok -> 0
+                Result.Error -> 6
+            }
+            Result.Error -> 5
+        }
+        Result.Error -> 3
+    }
+    Boolean.False -> 4
+}

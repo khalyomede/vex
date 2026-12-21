@@ -1,0 +1,3 @@
+spawn_never_awaited.vex:10:1
+This return leaves before the task "nap" is awaited, and its result would be lost. Await it first.
+(does not compile)

@@ -1,0 +1,12 @@
+fast 4
+slow 2
+fast 3
+fast 2
+slow 1
+fast 1
+hello ada
+hello bob
+hello cy
+fast 1
+slow 1
+exit 0

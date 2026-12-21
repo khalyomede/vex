@@ -1,0 +1,71 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Runner {
+    name: String
+}
+
+// Counts down, sleeping between each step, so another task runs meanwhile.
+async function (runner: Runner) run(steps: Integer, pause: Duration): Result<Integer, OutputError> {
+    try await Output.log(message = "${runner.name} ${steps}")
+
+    await Clock.sleep(duration = pause)
+
+    return match steps.is_greater_than(value = 1) {
+        Boolean.True -> match steps.subtract(value = 1) {
+            Result.Ok(next: Integer) -> {
+                return again await runner.run(steps = next, pause = pause)
+            }
+            Result.Error -> Result.Ok(value = 0)
+        }
+        Boolean.False -> Result.Ok(value = steps)
+    }
+}
+
+variable fast: Runner = Runner(name = "fast")
+variable slow: Runner = Runner(name = "slow")
+
+// Both start at once: their lines interleave, 50 ms against 125 ms.
+variable a: Task<Result<Integer, OutputError>> = spawn fast.run(steps = 4, pause = Duration.milliseconds(value = 50))
+variable b: Task<Result<Integer, OutputError>> = spawn slow.run(steps = 2, pause = Duration.milliseconds(value = 125))
+variable first: Result<Integer, OutputError> = await a
+variable second: Result<Integer, OutputError> = await b
+
+// A spawned built-in, and a list of tasks awaited at once.
+variable nap: Task<Nothing> = spawn Clock.sleep(duration = Duration.milliseconds(value = 10))
+
+await nap
+
+variable names: List<String> = ["ada", "bob", "cy"]
+
+variable greetings: List<Task<Result<Nothing, OutputError>>> = names.map(with = function (name: String): Task<Result<Nothing, OutputError>> {
+    return spawn Output.log(message = "hello ${name}")
+})
+
+variable results: List<Result<Nothing, OutputError>> = await greetings.all()
+variable pair: List<Task<Result<Integer, OutputError>>> = [spawn fast.run(steps = 1, pause = Duration.milliseconds(value = 0)), spawn slow.run(steps = 1, pause = Duration.milliseconds(value = 0))]
+variable both: List<Result<Integer, OutputError>> = await pair.all()
+
+variable ok: Boolean = match first {
+    Result.Ok(steps: Integer) -> steps.equals(value = 1)
+    Result.Error -> Boolean.False
+}
+
+return match ok {
+    Boolean.True -> match both.length().equals(value = 2) {
+        Boolean.True -> 0
+        Boolean.False -> 2
+    }
+    Boolean.False -> 1
+}

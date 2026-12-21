@@ -1,0 +1,4 @@
+spawn_try_between.vex:18:5
+This try could leave the function before the task "nap" is awaited, and its result would be lost.
+Match the error by hand here instead, or await it before.
+(does not compile)

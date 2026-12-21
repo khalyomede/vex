@@ -1,0 +1,5 @@
+spawn_return_type.vex:12:30
+A Task can only be the type of a variable, or of a list in a variable, like
+variable page: Task<...> = spawn ... or variable pages: List<Task<...>> = [spawn ..., spawn ...]:
+a task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+(does not compile)
