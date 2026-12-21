@@ -71,7 +71,7 @@
    LineReader (a path and an offset, so it never changes), whose next() gives a Line
    (text(), next()); file.writer() gives a FileWriter, whose append_line(line =) adds a
    line; its file is closed after its last use.
-   Input, the console's input a line at a time (stdin; the browser's prompt dialog in the
+   Input, the console's input a line at a time (stdin; a field under the output in the
    playground): Input.line() gives a Maybe<String>, None once the input ended, and
    Input.lines() an InputReader, read at its first next() and keeping what it read, so it
    never changes; its next() gives an InputLine (text(), next()). Both fail with an
@@ -10845,8 +10845,6 @@ let load (main_path : string) : program =
    a task pauses where it would wait, as an OCaml 5 effect (see Tasks above).
    tests/run.sh compares both for every test program. *)
 
-exception Out_of_steps
-
 (* Files and folders for vexc --run, through OCaml's Sys and channels, giving the same
    errors as the C runtime. Each is checked first where OCaml's message would not tell
    them apart. In the playground, js_of_ocaml keeps them in memory. *)
@@ -11157,9 +11155,8 @@ let random_below n = Int64.to_int (random_between 0L (Int64.of_int (n - 1)))
 let on_steps : (unit -> unit) ref = ref ignore
 
 (* Starts a program as the first task; the exit code is there once its tasks ended. *)
-let start_program ?(steps = max_int) (prog : program) (c : checked) ~(print : string -> unit) : int option ref =
+let start_program (prog : program) (c : checked) ~(print : string -> unit) : int option ref =
   let u = c.u in
-  let fuel = ref steps in
   let turn = ref 10_000 in
   let lookup env n = match List.assoc_opt n env with Some v -> v | None -> failwith ("no value named " ^ n) in
   let field v f =
@@ -11232,8 +11229,6 @@ let start_program ?(steps = max_int) (prog : program) (c : checked) ~(print : st
     | _ -> failwith "not an error"
   in
   let rec eval env (e : expr) : value =
-    decr fuel;
-    if !fuel <= 0 then raise Out_of_steps;
     decr turn;
     if !turn = 0 then begin
       turn := 10_000;
@@ -11685,8 +11680,8 @@ let start_program ?(steps = max_int) (prog : program) (c : checked) ~(print : st
 
 (* vexc --run: runs a program until its tasks ended, waiting with select(2), and gives its
    exit code. *)
-let interpret ?steps (prog : program) (c : checked) ~(print : string -> unit) : int =
-  let code = start_program ?steps prog c ~print in
+let interpret (prog : program) (c : checked) ~(print : string -> unit) : int =
+  let code = start_program prog c ~print in
   let rec go () = match run_tasks () with [] -> () | waits -> native_block waits; go () in
   go ();
   match !code with Some n -> n | None -> failwith "the program ended without an exit code"
@@ -12217,42 +12212,82 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
   | Stack_overflow -> Error [ (no_pos, "This program is nested too deeply for the compiler.") ]
   | e -> Error [ (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e) ]
 
-(* The playground's Run button: what the program prints, and its exit code, or the
-   first error. A budget of steps stops a program that would never end. *)
-type run_result = Ran of string * int | Stopped of string * string  (* what it printed, and why *)
+(* The playground's Run button. The program runs as tasks, like with vexc --run, but the
+   page is never blocked: run_step runs them until they all wait or ended, or until they
+   ran for a few milliseconds, then gives the page back with what to do next. *)
+type run_session = {
+  out : Buffer.t;  (* printed since the page last took it *)
+  lines : string Queue.t;  (* lines of input the page gave, not read yet *)
+  mutable input_ended : bool;
+  mutable code : int option ref;
+}
 
-(* The playground's input: given what the program printed since its last line of input,
-   the next line, or None once the input ended. The page sets it; none by default. *)
-let playground_input : (string -> string option) ref = ref (fun _ -> None)
+type run_step =
+  | Finished of int  (* the exit code *)
+  | Stopped of string  (* why it stopped *)
+  | Needs_input  (* waits for a line, or the end of the input *)
+  | Resume_in of float  (* seconds after which run_step goes on *)
 
-let run_source (name : string) (src : string) : (run_result, (pos * string) list) result =
+let run_start (name : string) (src : string) : (run_session, (pos * string) list) result =
   match check_source ~layout:false name src with
   | Error e -> Error e
-  | Ok _ -> (
+  | Ok _ ->
       let main = parse (lex name src) in
       let c = check main in
-      let out = Buffer.create 256 in
-      let print line = Buffer.add_string out line; Buffer.add_char out '\n' in
-      (* Each line of input is asked with what the program printed since the last one. *)
-      let shown = ref 0 in
-      let saved = !input_source in
-      (input_source :=
-         fun () ->
-           let since = Buffer.sub out !shown (Buffer.length out - !shown) in
-           shown := Buffer.length out;
-           !playground_input since);
-      Fun.protect ~finally:(fun () -> input_source := saved) @@ fun () ->
-      match interpret ~steps:5_000_000 main c ~print with
-      | code -> Ok (Ran (Buffer.contents out, code))
-      | exception Out_of_steps -> Ok (Stopped (Buffer.contents out, "The program ran for too long in the playground, and was stopped."))
-      | exception Stack_overflow -> Ok (Stopped (Buffer.contents out, "The program called itself too deeply, and stopped."))
-      | exception e ->
-          (* In the browser, a stack that runs out can show up as another exception. *)
-          let text = String.lowercase_ascii (Printexc.to_string e) in
-          let has s = let n = String.length s in let rec at i = i + n <= String.length text && (String.sub text i n = s || at (i + 1)) in at 0 in
-          if has "stack overflow" || has "call stack" || has "too much recursion" then
-            Ok (Stopped (Buffer.contents out, "The program called itself too deeply, and stopped."))
-          else Ok (Stopped (Buffer.contents out, "The playground failed to run this program: " ^ Printexc.to_string e)))
+      let session = { out = Buffer.create 256; lines = Queue.create (); input_ended = false; code = ref None } in
+      let print line = Buffer.add_string session.out line; Buffer.add_char session.out '\n' in
+      input_source := (fun () -> if Queue.is_empty session.lines then None else Some (Queue.pop session.lines));
+      wait_ready :=
+        (function
+          | Input_line -> session.input_ended || not (Queue.is_empty session.lines)
+          | Output -> true
+          | Time t -> Unix.gettimeofday () >= t
+          | Turn -> false);
+      (* A task computing for long gives the page a turn every 30 milliseconds. *)
+      let turn_start = ref (Unix.gettimeofday ()) in
+      on_steps :=
+        (fun () ->
+          if Unix.gettimeofday () -. !turn_start > 0.03 then begin
+            Effect.perform (Wait Turn);
+            turn_start := Unix.gettimeofday ()
+          end);
+      session.code <- start_program main c ~print;
+      Ok session
+
+(* What the program printed since the last call. *)
+let run_output session =
+  let text = Buffer.contents session.out in
+  Buffer.clear session.out;
+  text
+
+(* A line typed in the page, or None for the end of the input. *)
+let run_input session line =
+  match line with Some l -> Queue.push l session.lines | None -> session.input_ended <- true
+
+let run_step session : run_step =
+  match run_tasks () with
+  | [] -> ( match !(session.code) with Some n -> Finished n | None -> Stopped "The program ended without an exit code.")
+  | waits ->
+      if List.mem Turn waits then Resume_in 0.0
+      else if List.mem Input_line waits then Needs_input
+      else (
+        match List.filter_map (function Time t -> Some t | _ -> None) waits with
+        | t :: rest -> Resume_in (max 0.0 (List.fold_left min t rest -. Unix.gettimeofday ()))
+        | [] -> Resume_in 0.0)
+  | exception Stack_overflow ->
+      clear_tasks ();
+      Stopped "The program called itself too deeply, and stopped."
+  | exception e ->
+      clear_tasks ();
+      (* In the browser, a stack that runs out can show up as another exception. *)
+      let text = String.lowercase_ascii (Printexc.to_string e) in
+      let has s = let n = String.length s in let rec at i = i + n <= String.length text && (String.sub text i n = s || at (i + 1)) in at 0 in
+      if has "stack overflow" || has "call stack" || has "too much recursion" then
+        Stopped "The program called itself too deeply, and stopped."
+      else Stopped ("The playground failed to run this program: " ^ Printexc.to_string e)
+
+(* Stop: its tasks are dropped. *)
+let run_stop () = clear_tasks ()
 
 (* The playground's Format button: the program in its one layout, when it reads as Vex. *)
 let format_playground (name : string) (src : string) : (string, (pos * string) list) result =

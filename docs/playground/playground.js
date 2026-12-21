@@ -124,32 +124,100 @@ function showSuccess(result) {
 const ran = document.getElementById("ran");
 const output = document.getElementById("output");
 const exit = document.getElementById("exit");
+const runButton = document.getElementById("run");
+const inputForm = document.getElementById("input");
+const inputLine = document.getElementById("line");
 
-// Runs the program in the browser: what it prints, then its exit code.
+// The program running, while it runs: how to give it a line of input, end its input, or stop it.
+let running = null;
+
+function printed(text, className) {
+  if (output.classList.contains("empty")) {
+    output.replaceChildren();
+    output.classList.remove("empty");
+  }
+  const part = document.createElement("span");
+  if (className) part.className = className;
+  part.textContent = text;
+  output.append(part);
+  output.scrollTop = output.scrollHeight;
+}
+
+function finished(text, failed) {
+  running = null;
+  runButton.textContent = "Run";
+  runButton.title = "Run the program (Ctrl+Enter)";
+  inputForm.hidden = true;
+  if (!output.childNodes.length) {
+    output.textContent = "Nothing was printed.";
+    output.classList.add("empty");
+  }
+  exit.textContent = text;
+  exit.classList.toggle("failed", failed);
+}
+
+// Runs the program in the browser, without blocking the page: what it prints shows as it
+// goes, a line of input is typed under it, and Stop ends it.
 function run() {
+  if (running) running.stop();
+  running = null;
   const code = editor.getValue();
   clearMarks();
-  const result = window.vexRun(code);
+  const result = window.vexRun(code, {
+    output: (text) => printed(text),
+    input: () => {
+      inputForm.hidden = false;
+      inputLine.focus();
+    },
+    finish: (end) => {
+      if (end.stopped !== undefined) finished(end.stopped, true);
+      else finished(`Exit code ${end.exit}` + (end.exit === 0 ? ": success" : ""), end.exit !== 0);
+    },
+  });
   if (!result.ok) {
     ran.hidden = true;
     showError(result);
     return;
   }
+  running = result;
   errors.replaceChildren();
-  output.textContent = result.output || "Nothing was printed.";
-  output.classList.toggle("empty", !result.output);
-  if (result.stopped !== undefined) {
-    exit.textContent = result.stopped;
-    exit.classList.add("failed");
-  } else {
-    exit.textContent = `Exit code ${result.exit}` + (result.exit === 0 ? ": success" : "");
-    exit.classList.toggle("failed", result.exit !== 0);
-  }
+  output.replaceChildren();
+  output.classList.remove("empty");
+  inputForm.hidden = true;
+  inputLine.value = "";
+  exit.textContent = "Running…";
+  exit.classList.remove("failed");
+  runButton.textContent = "Stop";
+  runButton.title = "Stop the program";
   ran.hidden = false;
 }
 
-document.getElementById("run").addEventListener("click", () => {
-  run();
+function stop() {
+  if (!running) return;
+  running.stop();
+  finished("Stopped.", true);
+}
+
+// A line typed for the program shows in its output, like in a terminal.
+inputForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!running) return;
+  const line = inputLine.value;
+  inputLine.value = "";
+  inputForm.hidden = true;
+  printed(line + "\n", "typed");
+  running.send(line);
+});
+document.getElementById("end-input").addEventListener("click", () => {
+  if (!running) return;
+  inputForm.hidden = true;
+  running.end();
+  editor.focus();
+});
+
+runButton.addEventListener("click", () => {
+  if (running) stop();
+  else run();
   editor.focus();
 });
 editor.setOption("extraKeys", {
@@ -160,6 +228,8 @@ editor.setOption("extraKeys", {
 
 function check() {
   const code = editor.getValue();
+  // The output shown is the code's before this change: a program still running stops.
+  if (running) stop();
   ran.hidden = true;
   clearMarks();
   const result = window.vexCheck(code);

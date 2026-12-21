@@ -7,7 +7,7 @@
   <meta name="description" content="Write Vex in your browser, and see what the compiler says.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
-  <link rel="stylesheet" href="style.css?v=2387a4b5">
+  <link rel="stylesheet" href="style.css?v=f5bed1e9">
 </head>
 <body>
   <header>
@@ -43,20 +43,24 @@
       <section id="ran" class="ran" aria-label="Output" hidden>
         <h2>Output</h2>
         <pre id="output"></pre>
+        <form id="input" class="input" hidden>
+          <input id="line" type="text" autocomplete="off" spellcheck="false" aria-label="A line of input" placeholder="The program reads a line: type it, then Enter">
+          <button id="end-input" type="button">End input</button>
+        </form>
         <p id="exit" class="exit"></p>
       </section>
       <details id="generated" hidden>
         <summary>Generated C</summary>
         <pre id="c"></pre>
       </details>
-      <p class="note">The playground checks your program with the real Vex compiler, running in your browser. The Run button runs it right here, and prints what the compiled program would.</p>
+      <p class="note">The playground checks your program with the real Vex compiler, running in your browser. The Run button runs it right here, and prints what the compiled program would; each line it reads is typed under its output.</p>
     </section>
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/mode/simple.min.js"></script>
-  <script src="vexc.js?v=2387a4b5"></script>
-  <script src="examples.js?v=2387a4b5"></script>
-  <script src="playground.js?v=2387a4b5"></script>
+  <script src="vexc.js?v=f5bed1e9"></script>
+  <script src="examples.js?v=f5bed1e9"></script>
+  <script src="playground.js?v=f5bed1e9"></script>
 </body>
 </html>

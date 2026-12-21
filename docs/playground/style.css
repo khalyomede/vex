@@ -209,6 +209,20 @@ pre {
 .ran h2 { margin: 16px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .ran pre { font-size: 13px; white-space: pre-wrap; }
 .ran pre.empty { color: var(--muted); font-style: italic; }
+.ran pre .typed { color: var(--star); }
+.input { display: flex; gap: 8px; margin-top: 8px; }
+.input[hidden] { display: none; }
+.input input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--moon);
+  border-radius: 8px;
+  background: var(--dusk);
+  color: var(--text);
+  font: 13px var(--mono);
+}
+.input input:focus { outline: none; box-shadow: 0 0 0 2px rgba(94, 234, 212, 0.25); }
 .exit { margin: 8px 0 0; font: 13px var(--mono); color: var(--moon); }
 .exit.failed { color: var(--error); }
 

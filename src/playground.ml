@@ -2,12 +2,13 @@
    { ok: true, c: "..." } with the generated C, or
    { ok: false, line, col, message, errors } with the first error and, in errors, every
    error as { line, col, message } (line and col are 0 when an error has no position), and vexFormat(code), which returns { ok: true, code: "..." }
-   with the program in its one layout, or the same error object, and vexRun(code), which
-   returns { ok: true, output, exit } once the program ran, { ok: true, output, stopped }
-   when it was stopped, or the same error object. Files and folders a program makes are
-   kept in memory, and gone at the next run. Each line of input the program reads is asked
-   with the browser's prompt dialog, showing what the program printed since the last
-   one; Cancel ends the input.
+   with the program in its one layout, or the same error object, and vexRun(code, page),
+   which gives the same error object, or runs the program without ever blocking the page
+   and gives { ok: true, send(line), end(), stop() }. As it runs, page.output(text) gets
+   what it prints, page.input() is called when it waits for a line of input, given with
+   send(line) or ended with end(), and page.finish(result) once it ended, with { exit } or
+   { stopped }, the reason it was stopped. stop() stops it, and so does the next vexRun.
+   Files and folders a program makes are kept in memory, and gone at the next run.
    Built with js_of_ocaml: see docs/playground/build.sh. *)
 
 open Js_of_ocaml
@@ -47,14 +48,57 @@ let rec empty_folder path =
       else Sys.remove p)
     (try Sys.readdir path with Sys_error _ -> [||])
 
-let run (code : Js.js_string Js.t) =
+(* One program runs at a time: a run started later makes the earlier one stop. *)
+let current_run = ref 0
+
+let later seconds f =
+  ignore (Js.Unsafe.fun_call (Js.Unsafe.get Js.Unsafe.global "setTimeout") [| Js.Unsafe.inject (Js.wrap_callback f); Js.Unsafe.inject (seconds *. 1000.) |])
+
+let run (code : Js.js_string Js.t) page =
   (try empty_folder (Sys.getcwd ()) with Sys_error _ -> ());
-  match Vexc.run_source "main.vex" (Js.to_string code) with
-  | Ok (Vexc.Ran (output, exit_code)) ->
-      Js.Unsafe.obj [| field "ok" Js._true; field "output" (Js.string output); field "exit" exit_code |]
-  | Ok (Vexc.Stopped (output, reason)) ->
-      Js.Unsafe.obj [| field "ok" Js._true; field "output" (Js.string output); field "stopped" (Js.string reason) |]
+  match Vexc.run_start "main.vex" (Js.to_string code) with
   | Error found -> failure found
+  | Ok session ->
+      incr current_run;
+      let id = !current_run in
+      let running () = !current_run = id in
+      let call name args = ignore (Js.Unsafe.meth_call page name args) in
+      let rec step () =
+        if running () then begin
+          let result = Vexc.run_step session in
+          let text = Vexc.run_output session in
+          if text <> "" then call "output" [| Js.Unsafe.inject (Js.string text) |];
+          match result with
+          | Vexc.Finished n ->
+              incr current_run;
+              call "finish" [| Js.Unsafe.inject (Js.Unsafe.obj [| field "exit" n |]) |]
+          | Vexc.Stopped reason ->
+              incr current_run;
+              call "finish" [| Js.Unsafe.inject (Js.Unsafe.obj [| field "stopped" (Js.string reason) |]) |]
+          | Vexc.Needs_input -> call "input" [||]
+          | Vexc.Resume_in seconds -> later seconds step
+        end
+      in
+      let give line () =
+        if running () then begin
+          Vexc.run_input session line;
+          step ()
+        end
+      in
+      let stop () =
+        if running () then begin
+          incr current_run;
+          Vexc.run_stop ()
+        end
+      in
+      later 0.0 step;
+      Js.Unsafe.obj
+        [|
+          field "ok" Js._true;
+          field "send" (Js.wrap_callback (fun (line : Js.js_string Js.t) -> give (Some (Js.to_string line)) ()));
+          field "end" (Js.wrap_callback (fun () -> give None ()));
+          field "stop" (Js.wrap_callback (fun () -> stop ()));
+        |]
 
 let check (code : Js.js_string Js.t) =
   match Vexc.check_source "main.vex" (Js.to_string code) with
@@ -75,12 +119,3 @@ let () =
       String.init n (fun i -> Char.chr (Js.Unsafe.get bytes i))
   in
   Vexc.random_source := source;
-  (* The console's input, a line at a time, typed in the browser's prompt dialog. *)
-  Vexc.playground_input :=
-    fun printed ->
-      let printed = String.trim printed in
-      let message =
-        (if printed = "" then "The program reads a line of input." else printed) ^ "\n\n(Cancel ends the input.)"
-      in
-      let answer = Js.Unsafe.fun_call (Js.Unsafe.get Js.Unsafe.global "prompt") [| Js.Unsafe.inject (Js.string message); Js.Unsafe.inject (Js.string "") |] in
-      Js.Opt.case (answer : Js.js_string Js.t Js.opt) (fun () -> None) (fun text -> Some (Js.to_string text))
