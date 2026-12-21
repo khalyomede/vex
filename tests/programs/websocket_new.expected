@@ -1,0 +1,3 @@
+websocket_new.vex:5:30
+A WebSocket is not made, it is given to the handler of HttpResponse.websocket(...).
+(does not compile)

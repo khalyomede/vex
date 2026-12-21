@@ -1,0 +1,3 @@
+websocket_handler_not_async.vex:8:171
+Expected async function (socket: WebSocket): WebSocketClose, but this function is not async.
+(does not compile)

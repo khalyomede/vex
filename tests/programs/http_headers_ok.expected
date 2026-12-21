@@ -3,5 +3,5 @@
 200 text/plain; charset=utf-8, for none, 4 bytes
 500 none, for none, 0 bytes
 refused refused refused
-The header is not valid: its name holds a character other than letters, digits and !#$%&'*+-.^_`|~, its value holds a line break or another control character, or the server writes this header itself (content-length, transfer-encoding, connection, date).
+The header is not valid: its name holds a character other than letters, digits and !#$%&'*+-.^_`|~, its value holds a line break or another control character, or the server writes this header itself (content-length, transfer-encoding, connection, date, upgrade, sec-websocket-accept, sec-websocket-extensions).
 exit 0

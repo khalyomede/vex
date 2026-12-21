@@ -1,0 +1,3 @@
+websocket_origin_ws.vex:8:77
+An origin is the start of a site's address, as browsers send it, like "https://example.com" or "http://localhost:8080": it starts with http:// or https://, and never ws://.
+(does not compile)

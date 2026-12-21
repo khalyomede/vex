@@ -1,0 +1,3 @@
+websocket_close_code_computed.vex:12:34
+A close's code is a number written in the code, like 1000, so it is checked before the program runs.
+(does not compile)

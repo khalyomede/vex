@@ -1,0 +1,13 @@
+platform console
+
+from vex import String
+
+type WebSocketText {
+    text: String
+}
+
+variable mine: WebSocketText = WebSocketText(text = "mine")
+
+assert mine.text.equals(value = "mine")
+
+return 0

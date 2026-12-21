@@ -822,6 +822,7 @@ Errors cannot be compared, and so cannot the types that hold them.
 - [Channels](#channels)
 - [Timeouts](#timeouts)
 - [HTTP server](#http-server)
+- [WebSockets](#websockets)
 - [Anonymous functions](#anonymous-functions)
 
 #### Type functions
@@ -1330,6 +1331,7 @@ curl 'http://localhost:8080/hello?name=ada'
 - **Open files**: each connection holds a file descriptor, so a Vex program raises its limit of open files to the most the system allows, when it starts.
 - **Plain HTTP only**: HTTPS is done by a proxy in front, like nginx or Caddy.
 - `vexc --run` waits with select(2), which only watches descriptors below 1024: it serves about a thousand connections at once, and closes the ones over. A server under load runs compiled.
+- **A connection can become a [WebSocket](#websockets)**, for messages both ways.
 - The playground has no network: `serve` and `send` stop the program with a message saying so.
 
 A test starts the server with `spawn`, sends it requests with the client that comes with Vex, an [HttpRequest](#httprequest) and its [send](#send-httprequest), then stops it:
@@ -1368,6 +1370,127 @@ variable served: Result<Nothing, ServeError> = await serving
 - **A plain HTTP client**: the URL is written like `http://localhost:8080/books?page=2`, and HTTPS comes later. Each request opens a connection of its own, closed after the response.
 - **`within` covers it all**, from connecting to the last byte of the response, and gives a `TimeoutError` after. The other failures make an [HttpError](#http-errors).
 - **Finding a host by name waits**, and the other tasks with it: a name like `localhost`, or an address like `127.0.0.1`, is found at once.
+
+[Back to Functions](#functions)
+
+#### WebSockets
+
+A WebSocket is a connection that stays open, on which a browser and a server send each other messages at any time. A handler of an [HTTP server](#http-server) opens one by answering with [HttpResponse.websocket](#websocket-httpresponse-static): the connection then belongs to the WebSocket's own handler, an async anonymous function given the [socket](#websocket), until it returns a [WebSocketClose](#websocketclose).
+
+```typescript
+from vex import Duration
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import Nothing
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketText
+
+type Echo {
+  limit: Duration
+}
+
+// Sends each message back, until the other side leaves.
+async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocketError> {
+  variable message: WebSocketMessage = try await socket.receive(within = Duration.hours(value = 1))
+
+  variable sent: Result<Nothing, WebSocketError> = match message {
+    WebSocketText -> await socket.send(text = message.text, within = echo.limit)
+    WebSocketBytes -> await socket.send_bytes(bytes = message.bytes, within = echo.limit)
+  }
+
+  try sent
+
+  return again await echo.answer(socket = socket)
+}
+
+variable echo: Echo = Echo(limit = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1048576, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+
+variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+  return HttpResponse.websocket(origins = ["https://example.com", "http://localhost:3000"], max_message_size = 65536, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+    return match await echo.answer(socket = socket) {
+      Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
+      Result.Error -> WebSocketClose(code = 1000, reason = "")
+    }
+  })
+})
+```
+
+In a page of `http://localhost:3000`:
+
+<!-- skip -->
+```javascript
+const socket = new WebSocket("ws://localhost:8080/")
+socket.onmessage = event => console.log(event.data)
+socket.onopen = () => socket.send("hello")
+```
+
+- **`origins` lists the sites whose pages may connect**, compared exactly with the `Origin` header a browser sends: any site's page can try to open a WebSocket to your server, with its visitor's cookies, and no other rule of the browser stops it. An origin written in the code is checked when compiling. There is no `"*"`, and an empty list refuses every page. A request without an `Origin` comes from a program, not a page, and is let in.
+- **A message is a [WebSocketMessage](#websocketmessage)**, a union of `WebSocketText` and `WebSocketBytes`, so a `match` covers both. One larger than `max_message_size` bytes closes the socket, before any memory is taken for it.
+- **At most one message waits** for [receive](#receive-websocket). Until it is received, nothing more is read, so the other side is slowed down instead of filling the memory.
+- **A socket closes once**. After that, `receive` and `send` give the error saying why, in a [WebSocketError](#websocket-errors), each time they are called. A message that came before the other side left is still received first. The handler is not stopped by a close: it goes on until it returns.
+- **The close it returns is sent** when the socket is still open, and changes nothing otherwise. [close](#close-websocket) closes it earlier, from any task.
+- **Pings are automatic**: when nothing came for `ping_every`, the server asks the other side whether it is still there, which browsers answer by themselves. After as long again without anything, the connection is lost. The other side's pings are answered too.
+- **A send that takes longer than `within` cuts the connection**, since half a message may be on its way: it gives a `TimeoutError`, and what comes after it a `ConnectionLostError`. A `receive` that gives up changes nothing.
+- **Stopping the server** closes each WebSocket with the code 1001, so a `receive` gives an error right away. The handlers have until the server's `stop_timeout` to return, and are then cancelled.
+- **The server refuses a request itself**, whatever the handler answered with `HttpResponse.websocket`: 426 when it does not ask for a WebSocket, 400 when its key is not valid, and 403 when its origin is not in the list.
+- **What is not there**: messages are not compressed (the permessage-deflate extension is never agreed on), no subprotocol is chosen, and `wss://` is done by a proxy in front, like HTTPS.
+
+Two tasks can share a socket, one receiving and one sending. Here, a page gets a line each second, while the handler waits for it to leave:
+
+```typescript
+from vex import Clock
+from vex import Duration
+from vex import HttpResponse
+from vex import Nothing
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import WebSocket
+from vex import WebSocketClose
+from vex import WebSocketError
+from vex import WebSocketMessage
+
+type Ticker {
+  line: String
+}
+
+async function (ticker: Ticker) tick(socket: WebSocket): Result<Nothing, WebSocketError> {
+  try await socket.send(text = ticker.line, within = Duration.seconds(value = 5))
+
+  await Clock.sleep(duration = Duration.seconds(value = 1))
+
+  return again await ticker.tick(socket = socket)
+}
+
+// Drops what the page sends, until it leaves.
+async function (ticker: Ticker) listen(socket: WebSocket): Result<Nothing, WebSocketError> {
+  variable message: WebSocketMessage = try await socket.receive(within = Duration.hours(value = 1))
+
+  return again await ticker.listen(socket = socket)
+}
+
+variable ticker: Ticker = Ticker(line = "tick")
+
+variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = 1024, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+  variable ticking: Task<Result<Nothing, WebSocketError>> = spawn ticker.tick(socket = socket)
+  variable left: Result<Nothing, WebSocketError> = await ticker.listen(socket = socket)
+
+  // The page left: the task that sends is cancelled.
+  variable ticked: Result<Result<Nothing, WebSocketError>, TimeoutError> = await ticking(within = Duration.seconds(value = 0))
+
+  return WebSocketClose(code = 1000, reason = "")
+})
+```
 
 [Back to Functions](#functions)
 
@@ -2014,6 +2137,7 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
   - [InputError](#inputerror)
   - [JsonError](#jsonerror)
   - [HTTP errors](#http-errors)
+  - [WebSocket errors](#websocket-errors)
 
 #### Absent values (Maybe)
 
@@ -2181,7 +2305,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
 | `NegativeDurationError` | A [Duration](#duration) is made from a number below 0. |
 | `DurationError` | Either a `NegativeDurationError` or an `OverflowError`, from a [Duration](#duration) made from a number known only while the program runs. |
-| `TimeoutError` | A wait on a [channel](#timeouts), on a [task](#tasks), or for a [request sent](#send-httprequest), lasted longer than its limit, `within`. Its message says how long. |
+| `TimeoutError` | A wait on a [channel](#timeouts), on a [task](#tasks), on a [WebSocket](#websockets), or for a [request sent](#send-httprequest), lasted longer than its limit, `within`. Its message says how long. |
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
@@ -2192,6 +2316,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `ServeError` | An [HTTP server](#http-server) cannot start: see [HTTP errors](#http-errors). |
 | `HttpError` | A request [sent](#send-httprequest) got no response: see [HTTP errors](#http-errors). |
 | `InvalidHeaderError` | A header given with [with_header](#with_header-httprequest) cannot be sent: see [HTTP errors](#http-errors). |
+| `WebSocketError` | A [WebSocket](#websockets) closed, or a wait on it lasted too long: see [WebSocket errors](#websocket-errors). |
 
 Every error has a `message()`.
 
@@ -2343,6 +2468,19 @@ Reading JSON with [parse_json](#parse_json-string) gives a `JsonError`, a union 
 | `InvalidResponseError` | `HttpError` | The server's response is not HTTP/1.x, or stops before its end. | `The server's answer is not valid HTTP.` |
 | `TimeoutError` | `HttpError` | No whole response came within `within`. | `No response came within 5000 milliseconds.` |
 | `InvalidHeaderError` | | A header's name is not a token, its value holds a line break or another control character, or the server writes it itself. | `The header is not valid: ...` |
+
+[Back to Error handling](#error-handling)
+
+#### WebSocket errors
+
+[receive](#receive-websocket), [send](#send-websocket) and [send_bytes](#send_bytes-websocket) give a `WebSocketError`. Each says what happened in its message, for a log. Once a [WebSocket](#websockets) is closed, every call gives the same error again.
+
+| Error | When | Message, like |
+|---|---|---|
+| `WebSocketClosedError` | The WebSocket was closed by the other side, by the program, or by the server stopping. | `The other side closed the WebSocket with the code 1001.` |
+| `ConnectionLostError` | The connection ended without a close, did not answer a ping, or was cut after a send that took too long. | `The connection was lost: the other side hung up without closing the WebSocket.` |
+| `WebSocketProtocolError` | The other side sent what the protocol does not allow, or a message larger than `max_message_size`. It is told so, with the code 1002, 1007 or 1009. | `The other side sent a message larger than 65536 bytes.` |
+| `TimeoutError` | No message came within `within`, or the other side did not take one in that time. | `Nothing was received within 5000 milliseconds.` |
 
 [Back to Error handling](#error-handling)
 
@@ -2677,6 +2815,9 @@ The functions of every built-in type.
 - [HttpResponse](#httpresponse)
 - [HttpMethod](#httpmethod)
 - [HttpStatus](#httpstatus)
+- [WebSocket](#websocket)
+- [WebSocketMessage](#websocketmessage)
+- [WebSocketClose](#websocketclose)
 - [Stop](#stop)
 - [JSON](#json)
 
@@ -6916,7 +7057,7 @@ function (request: HttpRequest) text(): Result<String, NotUtf8TextError>
 
 ##### with_header (HttpRequest)
 
-Gives the request with one header more, or with a new value for a header of that name. Fails with an `InvalidHeaderError` when the name is not made of letters, digits and ``!#$%&'*+-.^_`|~``, when the value holds a line break or another control character, or for a header the client writes itself: `content-length`, `transfer-encoding`, `connection` and `date`.
+Gives the request with one header more, or with a new value for a header of that name. Fails with an `InvalidHeaderError` when the name is not made of letters, digits and ``!#$%&'*+-.^_`|~``, when the value holds a line break or another control character, or for a header the client writes itself: `content-length`, `transfer-encoding`, `connection`, `date`, `upgrade`, `sec-websocket-accept` and `sec-websocket-extensions`.
 
 <!-- skip -->
 ```typescript
@@ -6971,6 +7112,7 @@ An HttpResponse is what a handler gives, or what [send](#send-httprequest) got.
 - [text (HttpResponse, static)](#text-httpresponse-static)
 - [json (HttpResponse, static)](#json-httpresponse-static)
 - [bytes (HttpResponse, static)](#bytes-httpresponse-static)
+- [websocket (HttpResponse, static)](#websocket-httpresponse-static)
 - [status (HttpResponse)](#status-httpresponse)
 - [headers (HttpResponse)](#headers-httpresponse)
 - [body (HttpResponse)](#body-httpresponse)
@@ -7036,6 +7178,36 @@ from vex import HttpResponse
 from vex import HttpStatus
 
 variable response: HttpResponse = HttpResponse.bytes(status = HttpStatus.Ok, bytes = Bytes(value = [137, 80, 78, 71]), content_type = "image/png")
+```
+
+[Back to HttpResponse](#httpresponse)
+
+##### websocket (HttpResponse, static)
+
+Makes a response that opens a [WebSocket](#websockets), once the request asked for one from an origin of the list. `handler` gets the [socket](#websocket), and ends with the [WebSocketClose](#websocketclose) to send. `origins` lists the sites whose pages may connect, `max_message_size` counts the bytes of the largest message received, and a side silent for `ping_every` is asked whether it is still there. An origin, a `max_message_size` below 1 or a `ping_every` of 0 written in the code are checked when compiling.
+
+Its [status](#status-httpresponse) is `HttpStatus.UpgradeRequired`, what a request that asks for no WebSocket gets. A header given with [with_header](#with_header-httpresponse), like `set-cookie`, is sent when the WebSocket opens.
+
+<!-- skip -->
+```typescript
+function HttpResponse.websocket(origins: List<String>, max_message_size: Integer, ping_every: Duration, handler: async function (socket: WebSocket): WebSocketClose): HttpResponse
+```
+
+```typescript
+from vex import Duration
+from vex import HttpResponse
+from vex import Nothing
+from vex import Result
+from vex import WebSocket
+from vex import WebSocketClose
+from vex import WebSocketError
+
+// Says hello, then closes.
+variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = 1024, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+  variable sent: Result<Nothing, WebSocketError> = await socket.send(text = "hello", within = Duration.seconds(value = 5))
+
+  return WebSocketClose(code = 1000, reason = "bye")
+})
 ```
 
 [Back to HttpResponse](#httpresponse)
@@ -7117,7 +7289,7 @@ An enumerable of the methods: `HttpMethod.Get`, `Head`, `Post`, `Put`, `Patch`, 
 
 #### HttpStatus
 
-An enumerable of the status codes: `Ok` (200), `Created` (201), `Accepted` (202), `NoContent` (204), `MovedPermanently` (301), `Found` (302), `SeeOther` (303), `NotModified` (304), `TemporaryRedirect` (307), `PermanentRedirect` (308), `BadRequest` (400), `Unauthorized` (401), `Forbidden` (403), `NotFound` (404), `MethodNotAllowed` (405), `NotAcceptable` (406), `RequestTimeout` (408), `Conflict` (409), `Gone` (410), `LengthRequired` (411), `ContentTooLarge` (413), `UriTooLong` (414), `UnsupportedMediaType` (415), `UnprocessableContent` (422), `TooManyRequests` (429), `RequestHeaderFieldsTooLarge` (431), `InternalServerError` (500), `NotImplemented` (501), `BadGateway` (502), `ServiceUnavailable` (503), `GatewayTimeout` (504) and `HttpVersionNotSupported` (505). A response [sent](#send-httprequest) with another code is an `InvalidResponseError`.
+An enumerable of the status codes: `Ok` (200), `Created` (201), `Accepted` (202), `NoContent` (204), `MovedPermanently` (301), `Found` (302), `SeeOther` (303), `NotModified` (304), `TemporaryRedirect` (307), `PermanentRedirect` (308), `BadRequest` (400), `Unauthorized` (401), `Forbidden` (403), `NotFound` (404), `MethodNotAllowed` (405), `NotAcceptable` (406), `RequestTimeout` (408), `Conflict` (409), `Gone` (410), `LengthRequired` (411), `ContentTooLarge` (413), `UriTooLong` (414), `UnsupportedMediaType` (415), `UnprocessableContent` (422), `UpgradeRequired` (426), `TooManyRequests` (429), `RequestHeaderFieldsTooLarge` (431), `InternalServerError` (500), `NotImplemented` (501), `BadGateway` (502), `ServiceUnavailable` (503), `GatewayTimeout` (504) and `HttpVersionNotSupported` (505). A response [sent](#send-httprequest) with another code is an `InvalidResponseError`.
 
 - [code (HttpStatus)](#code-httpstatus)
 
@@ -7139,6 +7311,100 @@ variable code: Integer = HttpStatus.NotFound.code()
 ```
 
 [Back to HttpStatus](#httpstatus)
+
+[Back to API](#api)
+
+#### WebSocket
+
+A WebSocket is an open connection carrying messages both ways, given to the handler of [HttpResponse.websocket](#websocket-httpresponse-static): see [WebSockets](#websockets). It can be given to functions and to spawned tasks, and used by several at once.
+
+- [receive (WebSocket)](#receive-websocket)
+- [send (WebSocket)](#send-websocket)
+- [send_bytes (WebSocket)](#send_bytes-websocket)
+- [close (WebSocket)](#close-websocket)
+
+##### receive (WebSocket)
+
+Waits for the next message, up to `within`. Fails with a [WebSocketError](#websocket-errors): a `TimeoutError` once no message came within that time, which leaves the socket usable, or the error saying why the socket is closed.
+
+<!-- skip -->
+```typescript
+async function (socket: WebSocket) receive(within: Duration): Result<WebSocketMessage, WebSocketError>
+```
+
+[Back to WebSocket](#websocket)
+
+##### send (WebSocket)
+
+Sends a text, and waits until the system took it, up to `within`. Messages of several tasks are sent one after the other, never mixed. Fails with a [WebSocketError](#websocket-errors): a `TimeoutError` once the time is over, which cuts the connection, or the error saying why the socket is closed. `Result.Ok` does not say that the other side read the message.
+
+<!-- skip -->
+```typescript
+async function (socket: WebSocket) send(text: String, within: Duration): Result<Nothing, WebSocketError>
+```
+
+[Back to WebSocket](#websocket)
+
+##### send_bytes (WebSocket)
+
+Sends [Bytes](#bytes), like [send](#send-websocket) does a text.
+
+<!-- skip -->
+```typescript
+async function (socket: WebSocket) send_bytes(bytes: Bytes, within: Duration): Result<Nothing, WebSocketError>
+```
+
+[Back to WebSocket](#websocket)
+
+##### close (WebSocket)
+
+Closes the socket, with a code and a reason like those of a [WebSocketClose](#websocketclose), without waiting for the other side to answer. A message not received yet is dropped, and every task waiting on the socket gets a `WebSocketClosedError`. Closing a closed socket does nothing. The other side has 5 seconds to answer, then the connection ends anyway.
+
+<!-- skip -->
+```typescript
+async function (socket: WebSocket) close(code: Integer, reason: String): Nothing
+```
+
+[Back to WebSocket](#websocket)
+
+[Back to API](#api)
+
+#### WebSocketMessage
+
+What [receive](#receive-websocket) gives: a [union](#unions) of `WebSocketText`, with a field `text`, a [String](#string), and `WebSocketBytes`, with a field `bytes`, [Bytes](#bytes). All three are imported from `vex`. A text holding a byte 0, which no String holds, closes the socket like one that is not UTF-8.
+
+```typescript
+from vex import Integer
+from vex import WebSocketBytes
+from vex import WebSocketMessage
+from vex import WebSocketText
+
+variable message: WebSocketMessage = WebSocketText(text = "hello")
+
+// 5
+variable size: Integer = match message {
+  WebSocketText -> message.text.to_bytes().length()
+  WebSocketBytes -> message.bytes.length()
+}
+```
+
+[Back to API](#api)
+
+#### WebSocketClose
+
+What the handler of a [WebSocket](#websockets) returns: `WebSocketClose(code =, reason =)`, the code and the reason sent to the other side. The code is written in the code of the program, and checked when compiling:
+
+- 1000 for a normal end, 1001 when leaving, 1008 for a rule of yours that was broken, 1011 for an error of the program;
+- 1002, 1003, 1007, 1009, 1010, 1012, 1013 and 1014, with the meaning the protocol gives them;
+- 3000 to 3999 for libraries, and 4000 to 4999 for your own.
+
+The reason is a short text for the other side, up to 123 bytes. A longer one written in the code does not compile; one known only while running is cut, between two symbols.
+
+```typescript
+from vex import WebSocketClose
+
+variable full: WebSocketClose = WebSocketClose(code = 4001, reason = "The room is full.")
+```
 
 [Back to API](#api)
 
@@ -7400,7 +7666,14 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - the server answers 400 to a request it cannot read, 413 to a body over `max_body_size`, 431 to headers over 16 KB, 501 and 505 to what it does not speak, and 408 when the headers take longer than `header_timeout`, before the handler; a client hanging up only ends its connection;
         - `until` says what stops it: `Stop.on_signal()` for Ctrl-C and SIGTERM, after which it stops accepting and lets open requests finish for up to `stop_timeout`; or a `Stop()` that a test gives, then ends with `await stop.now()`;
         - a plain HTTP client comes with it, so a test starts a server with `spawn`, sends it requests, stops it, and checks that everything was freed.
-      - [ ] **WebSockets**: `HttpResponse.websocket(handler = async function (socket: WebSocket): Nothing { ... })` takes over the connection, with `socket.receive(within = ...)` and `socket.send(text = ...)`.
+      - [x] **WebSockets**, on the server (RFC 6455): `HttpResponse.websocket(origins = [...], max_message_size = ..., ping_every = ..., handler = async function (socket: WebSocket): WebSocketClose { ... })` takes over the connection. See [WebSockets](#websockets).
+        - `await socket.receive(within = ...)` gives a `WebSocketMessage`, a union of `WebSocketText` and `WebSocketBytes`; `send(text =, within =)` and `send_bytes(bytes =, within =)`, and every failure is in one union, `WebSocketError`;
+        - the handler returns the `WebSocketClose` to send, whose code is checked while compiling; `await socket.close(code =, reason =)` closes earlier, from any task;
+        - `origins` is always written, and has no `"*"`: any site's page can open a WebSocket with its visitor's cookies;
+        - pings are sent and answered by the runtime, one message at most waits to be received, and a send past its limit cuts the connection;
+        - a server that stops closes each WebSocket with the code 1001, and lets the handlers return for up to `stop_timeout`;
+        - no compression (permessage-deflate) and no subprotocols.
+      - [ ] **A WebSocket client**, plain `ws://`, so a test can open one to its own server.
       - [ ] **A live chat**, in [examples](examples): a room task holding the members, a WebSocket per person, messages sent to everyone in the room.
       - [ ] **An HTTP client with TLS** (OpenSSL), for HTTPS addresses.
     - [x] **Console input**: reading what the user types, or what is piped in, a line at a time, with `Input.line()`, or with `Input.lines()` and an `InputReader`, in constant memory. In the playground, each line is typed under the program's output. See [Input](#input).

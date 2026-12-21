@@ -1,0 +1,7 @@
+platform console
+
+from vex import WebSocket
+
+variable socket: WebSocket = WebSocket.receive()
+
+return 0

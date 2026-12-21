@@ -1,0 +1,7 @@
+platform console
+
+from vex import WebSocket
+
+variable socket: WebSocket = WebSocket(url = "ws://localhost")
+
+return 0

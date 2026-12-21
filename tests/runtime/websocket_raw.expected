@@ -1,0 +1,269 @@
+== compiled ==
+handshake: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+allowed origin: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+other origin: HTTP/1.1 403 Forbidden
+origin in another case: HTTP/1.1 403 Forbidden
+no upgrade: HTTP/1.1 426 Upgrade Required
+  upgrade: websocket
+  connection: upgrade
+  sec-websocket-version: 13
+no connection header: HTTP/1.1 426 Upgrade Required
+  upgrade: websocket
+  connection: upgrade
+  sec-websocket-version: 13
+post: HTTP/1.1 426 Upgrade Required
+  upgrade: websocket
+  connection: upgrade
+  sec-websocket-version: 13
+version 8: HTTP/1.1 426 Upgrade Required
+  upgrade: websocket
+  connection: upgrade
+  sec-websocket-version: 13
+no key: HTTP/1.1 400 Bad Request
+short key: HTTP/1.1 400 Bad Request
+no extension: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+text: 81 "hello"
+bytes: 82 "\x00\x01\xff"
+empty: 81 ""
+largest: 81, 1000 bytes
+ping between fragments: 8a "are you there"
+fragments: 81 "caf\xc3\xa9"
+byte by byte: 81 "slow"
+at once: 81 "1"
+at once: 81 "2"
+at once: 81 "3"
+client closes: close 1000 ""
+client closes: closed
+close without a code: close, no code
+close without a code: closed
+close with a code of its own: close 4001 ""
+close with a code of its own: closed
+not masked: close 1002 ""
+not masked: closed
+reserved bit: close 1002 ""
+reserved bit: closed
+unknown kind: close 1002 ""
+unknown kind: closed
+unknown control: close 1002 ""
+unknown control: closed
+rest of nothing: close 1002 ""
+rest of nothing: closed
+message inside a message: close 1002 ""
+message inside a message: closed
+ping in fragments: close 1002 ""
+ping in fragments: closed
+long ping: close 1002 ""
+long ping: closed
+length written long: close 1002 ""
+length written long: closed
+length above 63 bits: close 1002 ""
+length above 63 bits: closed
+not UTF-8: close 1007 ""
+not UTF-8: closed
+surrogate: close 1007 ""
+surrogate: closed
+byte 0: close 1007 ""
+byte 0: closed
+too large: close 1009 ""
+too large: closed
+far too large, only announced: close 1009 ""
+far too large, only announced: closed
+too large in fragments: close 1009 ""
+too large in fragments: closed
+close with half a code: close 1002 ""
+close with half a code: closed
+close with a reserved code: close 1002 ""
+close with a reserved code: closed
+close with a reason not UTF-8: close 1007 ""
+close with a reason not UTF-8: closed
+receive gives up: 81 "Nothing was received within 100 milliseconds."
+and says so once: 81 ""
+then goes on: 81 "still here"
+pinged: 89 ""
+pinged: 89 ""
+pinged: 89 ""
+alive after pongs: 81 "alive"
+no pong: 89 ""
+no pong: reset
+lost in time: yes
+room: 81 "room: hi"
+kicked: close 4001 "kicked"
+kicked, then: closed
+many: 300 of 300 answered
+before the stop: 81 "last"
+stopped: close 1001 ""
+stopped, asleep: close 1001 ""
+stopped, then: closed
+stopped, asleep, then: closed
+stopped within its limit: yes
+the server ended by signal 15, exit 0
+-- the server's log --
+3 times /echo The connection was lost: the other side hung up without closing the WebSocket.
+/echo The other side closed the WebSocket with the code 1000 and the reason "done".
+/echo The other side closed the WebSocket without a code.
+/echo The other side closed the WebSocket with the code 4001 and the reason "bye!".
+/echo The other side sent a frame that is not masked.
+/echo The other side sent a frame using an extension, and none was agreed on.
+2 times /echo The other side sent a frame of an unknown kind.
+/echo The other side sent the rest of a message that did not start.
+/echo The other side started a message before the end of another.
+2 times /echo The other side sent a ping, a pong or a close that is cut or too long.
+2 times /echo The other side sent a frame whose length is not written as it must be.
+2 times /echo The other side sent a text that is not valid UTF-8.
+/echo The other side sent a text holding the byte 0, which no String holds.
+3 times /echo The other side sent a message larger than 1000 bytes.
+/echo The other side sent a close whose code is cut.
+/echo The other side sent a close with a code that is not one.
+/echo The other side sent a close whose reason is not a text.
+/echo The connection was lost: the other side hung up without closing the WebSocket.
+/wait The connection was lost: the other side hung up without closing the WebSocket.
+/ping The connection was lost: the other side did not answer a ping within 200 milliseconds.
+/flood The message was not sent within 300 milliseconds, so the connection was cut.
+/room The program closed the WebSocket with the code 4001 and the reason "kicked".
+300 times /room The other side closed the WebSocket with the code 1000.
+/echo The server is stopping, so it closed the WebSocket with the code 1001.
+the server left 0 values alive
+== vexc --run ==
+handshake: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+allowed origin: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+other origin: HTTP/1.1 403 Forbidden
+origin in another case: HTTP/1.1 403 Forbidden
+no upgrade: HTTP/1.1 426 Upgrade Required
+  upgrade: websocket
+  connection: upgrade
+  sec-websocket-version: 13
+no connection header: HTTP/1.1 426 Upgrade Required
+  upgrade: websocket
+  connection: upgrade
+  sec-websocket-version: 13
+post: HTTP/1.1 426 Upgrade Required
+  upgrade: websocket
+  connection: upgrade
+  sec-websocket-version: 13
+version 8: HTTP/1.1 426 Upgrade Required
+  upgrade: websocket
+  connection: upgrade
+  sec-websocket-version: 13
+no key: HTTP/1.1 400 Bad Request
+short key: HTTP/1.1 400 Bad Request
+no extension: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+text: 81 "hello"
+bytes: 82 "\x00\x01\xff"
+empty: 81 ""
+largest: 81, 1000 bytes
+ping between fragments: 8a "are you there"
+fragments: 81 "caf\xc3\xa9"
+byte by byte: 81 "slow"
+at once: 81 "1"
+at once: 81 "2"
+at once: 81 "3"
+client closes: close 1000 ""
+client closes: closed
+close without a code: close, no code
+close without a code: closed
+close with a code of its own: close 4001 ""
+close with a code of its own: closed
+not masked: close 1002 ""
+not masked: closed
+reserved bit: close 1002 ""
+reserved bit: closed
+unknown kind: close 1002 ""
+unknown kind: closed
+unknown control: close 1002 ""
+unknown control: closed
+rest of nothing: close 1002 ""
+rest of nothing: closed
+message inside a message: close 1002 ""
+message inside a message: closed
+ping in fragments: close 1002 ""
+ping in fragments: closed
+long ping: close 1002 ""
+long ping: closed
+length written long: close 1002 ""
+length written long: closed
+length above 63 bits: close 1002 ""
+length above 63 bits: closed
+not UTF-8: close 1007 ""
+not UTF-8: closed
+surrogate: close 1007 ""
+surrogate: closed
+byte 0: close 1007 ""
+byte 0: closed
+too large: close 1009 ""
+too large: closed
+far too large, only announced: close 1009 ""
+far too large, only announced: closed
+too large in fragments: close 1009 ""
+too large in fragments: closed
+close with half a code: close 1002 ""
+close with half a code: closed
+close with a reserved code: close 1002 ""
+close with a reserved code: closed
+close with a reason not UTF-8: close 1007 ""
+close with a reason not UTF-8: closed
+receive gives up: 81 "Nothing was received within 100 milliseconds."
+and says so once: 81 ""
+then goes on: 81 "still here"
+pinged: 89 ""
+pinged: 89 ""
+pinged: 89 ""
+alive after pongs: 81 "alive"
+no pong: 89 ""
+no pong: reset
+lost in time: yes
+room: 81 "room: hi"
+kicked: close 4001 "kicked"
+kicked, then: closed
+many: 300 of 300 answered
+before the stop: 81 "last"
+stopped: close 1001 ""
+stopped, asleep: close 1001 ""
+stopped, then: closed
+stopped, asleep, then: closed
+stopped within its limit: yes
+the server ended by signal 15, exit 0
+-- the server's log --
+3 times /echo The connection was lost: the other side hung up without closing the WebSocket.
+/echo The other side closed the WebSocket with the code 1000 and the reason "done".
+/echo The other side closed the WebSocket without a code.
+/echo The other side closed the WebSocket with the code 4001 and the reason "bye!".
+/echo The other side sent a frame that is not masked.
+/echo The other side sent a frame using an extension, and none was agreed on.
+2 times /echo The other side sent a frame of an unknown kind.
+/echo The other side sent the rest of a message that did not start.
+/echo The other side started a message before the end of another.
+2 times /echo The other side sent a ping, a pong or a close that is cut or too long.
+2 times /echo The other side sent a frame whose length is not written as it must be.
+2 times /echo The other side sent a text that is not valid UTF-8.
+/echo The other side sent a text holding the byte 0, which no String holds.
+3 times /echo The other side sent a message larger than 1000 bytes.
+/echo The other side sent a close whose code is cut.
+/echo The other side sent a close with a code that is not one.
+/echo The other side sent a close whose reason is not a text.
+/echo The connection was lost: the other side hung up without closing the WebSocket.
+/wait The connection was lost: the other side hung up without closing the WebSocket.
+/ping The connection was lost: the other side did not answer a ping within 200 milliseconds.
+/flood The message was not sent within 300 milliseconds, so the connection was cut.
+/room The program closed the WebSocket with the code 4001 and the reason "kicked".
+300 times /room The other side closed the WebSocket with the code 1000.
+/echo The server is stopping, so it closed the WebSocket with the code 1001.
+exit 0
+values alive at the end: 

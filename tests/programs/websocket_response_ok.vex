@@ -1,0 +1,37 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import InvalidHeaderError
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import WebSocket
+from vex import WebSocketClose
+
+// Not opened by any request, its handler never runs.
+variable response: HttpResponse = HttpResponse.websocket(origins = List<String>(), max_message_size = 1000, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+    await socket.close(code = 4000, reason = "")
+
+    return WebSocketClose(code = 1000, reason = "bye")
+})
+
+variable status: String = match response.status().equals(value = HttpStatus.UpgradeRequired) {
+    Boolean.True -> "a WebSocket needs a request that asks for one"
+    Boolean.False -> "another status"
+}
+
+variable refused: String = match response.with_header(name = "Sec-WebSocket-Extensions", value = "permessage-deflate") {
+    Result.Ok -> "taken"
+    Result.Error(error: InvalidHeaderError) -> error.message()
+}
+
+variable first: Result<Nothing, OutputError> = await Output.log(message = status)
+variable second: Result<Nothing, OutputError> = await Output.log(message = refused)
+
+return 0

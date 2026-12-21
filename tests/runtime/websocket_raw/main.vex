@@ -1,0 +1,178 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketText
+
+type Site {
+    path: String
+}
+
+// Each message back, until the socket gives an error.
+async function (site: Site) echo(socket: WebSocket): Result<Nothing, WebSocketError> {
+    variable message: WebSocketMessage = try await socket.receive(within = Duration.seconds(value = 20))
+
+    variable sent: Result<Nothing, WebSocketError> = match message {
+        WebSocketText -> await socket.send(text = message.text, within = Duration.seconds(value = 5))
+        WebSocketBytes -> await socket.send_bytes(bytes = message.bytes, within = Duration.seconds(value = 5))
+    }
+
+    try sent
+
+    return again await site.echo(socket = socket)
+}
+
+// Never reads, and sends until the other side is too slow.
+async function (site: Site) flood(socket: WebSocket, text: String): Result<Nothing, WebSocketError> {
+    try await socket.send(text = text, within = Duration.milliseconds(value = 300))
+
+    return again await site.flood(socket = socket, text = text)
+}
+
+// Forwards what comes in the channel, and closes the socket on "kick".
+async function (site: Site) forward(socket: WebSocket, lines: Channel<String>): Result<Nothing, WebSocketError> {
+    return match await lines.receive(within = Duration.seconds(value = 20)) {
+        Result.Ok(line: String) -> {
+            variable kicked: Boolean = match line.equals(value = "kick") {
+                Boolean.True -> {
+                    await socket.close(code = 4001, reason = "kicked")
+
+                    yield Boolean.True
+                }
+                Boolean.False -> Boolean.False
+            }
+
+            try await socket.send(text = "room: ${line}", within = Duration.seconds(value = 5))
+
+            return again await site.forward(socket = socket, lines = lines)
+        }
+        Result.Error -> Result.Ok
+    }
+}
+
+// Two tasks share the socket: this one reads, and gives each text to the one that writes.
+async function (site: Site) relay(socket: WebSocket, room: Sender<String>): Result<Nothing, WebSocketError> {
+    variable message: WebSocketMessage = try await socket.receive(within = Duration.seconds(value = 20))
+
+    variable line: String = match message {
+        WebSocketText -> message.text
+        WebSocketBytes -> "bytes"
+    }
+
+    variable given: Result<Nothing, TimeoutError> = await room.send(value = line, within = Duration.seconds(value = 5))
+
+    return again await site.relay(socket = socket, room = room)
+}
+
+async function (site: Site) join(socket: WebSocket): Result<Nothing, WebSocketError> {
+    variable lines: Channel<String> = Channel<String>(capacity = 8)
+    variable writing: Task<Result<Nothing, WebSocketError>> = spawn site.forward(socket = socket, lines = lines)
+    variable read: Result<Nothing, WebSocketError> = await site.relay(socket = socket, room = lines.sender())
+    variable wrote: Result<Result<Nothing, WebSocketError>, TimeoutError> = await writing(within = Duration.seconds(value = 0))
+
+    return read
+}
+
+// Gives up waiting twice, says so, then reads what came meanwhile.
+async function (site: Site) wait(socket: WebSocket): Result<Nothing, WebSocketError> {
+    variable first: Result<WebSocketMessage, WebSocketError> = await socket.receive(within = Duration.milliseconds(value = 100))
+
+    variable why: String = match first {
+        Result.Ok -> "a message"
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+
+    try await socket.send(text = why, within = Duration.seconds(value = 5))
+    try await socket.send(text = "", within = Duration.seconds(value = 5))
+
+    return await site.echo(socket = socket)
+}
+
+// Does not look at the socket: only stop_timeout ends it.
+async function (site: Site) sleep(): Result<Nothing, WebSocketError> {
+    await Clock.sleep(duration = Duration.seconds(value = 30))
+
+    return Result.Ok
+}
+
+function (site: Site) grow(text: String, left: Integer): String {
+    return match left.equals(value = 0) {
+        Boolean.True -> text
+        Boolean.False -> match left.subtract(value = 1) {
+            Result.Ok(next: Integer) -> {
+                return again site.grow(text = "${text}${text}", left = next)
+            }
+            Result.Error -> text
+        }
+    }
+}
+
+async function (site: Site) say(ended: Result<Nothing, WebSocketError>): WebSocketClose {
+    variable text: String = match ended {
+        Result.Ok -> "ended"
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+
+    variable logged: Result<Nothing, OutputError> = await Output.log(message = "${site.path} ${text}")
+
+    return WebSocketClose(code = 1000, reason = "bye")
+}
+
+async function (site: Site) answer(socket: WebSocket): WebSocketClose {
+    variable ended: Result<Nothing, WebSocketError> = match site.path.equals(value = "/room") {
+        Boolean.True -> await site.join(socket = socket)
+        Boolean.False -> match site.path.equals(value = "/wait") {
+            Boolean.True -> await site.wait(socket = socket)
+            Boolean.False -> match site.path.equals(value = "/flood") {
+                Boolean.True -> await site.flood(socket = socket, text = site.grow(text = "0123456789abcdef", left = 14))
+                Boolean.False -> match site.path.equals(value = "/sleep") {
+                    Boolean.True -> await site.sleep()
+                    Boolean.False -> await site.echo(socket = socket)
+                }
+            }
+        }
+    }
+
+    return await site.say(ended = ended)
+}
+
+variable server: HttpServer = HttpServer(port = 18091, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.milliseconds(value = 500))
+
+variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+    variable site: Site = Site(path = request.path())
+
+    variable ping_every: Duration = match site.path.equals(value = "/ping") {
+        Boolean.True -> Duration.milliseconds(value = 200)
+        Boolean.False -> Duration.seconds(value = 30)
+    }
+
+    return HttpResponse.websocket(origins = ["https://chat.example.com"], max_message_size = 1000, ping_every = ping_every, handler = async function (socket: WebSocket): WebSocketClose {
+        return await site.answer(socket = socket)
+    })
+})
+
+return match served {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

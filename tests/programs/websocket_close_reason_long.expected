@@ -1,0 +1,3 @@
+websocket_close_reason_long.vex:9:49
+A close's reason takes at most 123 bytes, and this one takes 124.
+(does not compile)

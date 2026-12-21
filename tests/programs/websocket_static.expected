@@ -1,0 +1,3 @@
+websocket_static.vex:5:30
+receive is a function of WebSocket values, so it is called on a value: socket.receive(...).
+(does not compile)
