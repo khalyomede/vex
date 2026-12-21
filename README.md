@@ -820,6 +820,7 @@ Errors cannot be compared, and so cannot the types that hold them.
 - [Async functions](#async-functions)
 - [Tasks](#tasks)
 - [Channels](#channels)
+- [Timeouts](#timeouts)
 - [Anonymous functions](#anonymous-functions)
 
 #### Type functions
@@ -1095,19 +1096,21 @@ A signal ignored when the program started stays ignored, like SIGHUP for a progr
 
 A channel carries values from task to task. State that many tasks need, like the people in a chat room, is owned by one task: the others send it what to do, and it keeps the state as the parameters of its loop. Values still never change, and no state is ever touched by two tasks.
 
-`Channel<T>(capacity = ...)` makes a channel, and is its receiving end: [receive](#receive-channel) waits for the oldest value sent, and gives it as a `Maybe`. [sender](#sender-channel) gives a [Sender](#sender), which [sends](#send-sender) to it. A question that needs an answer sends a channel to reply on, like `reply` here:
+`Channel<T>(capacity = ...)` makes a channel, and is its receiving end: [receive](#receive-channel) waits for the oldest value sent. [sender](#sender-channel) gives a [Sender](#sender), which [sends](#send-sender) to it. Each wait has a limit, `within`, after which it gives up with a `TimeoutError`: see [Timeouts](#timeouts). A question that needs an answer sends a channel to reply on, like `reply` here:
 
 ```typescript
 from vex import Channel
+from vex import Duration
 from vex import Integer
 from vex import List
-from vex import Maybe
+from vex import Nothing
 from vex import Output
 from vex import OutputError
 from vex import Result
 from vex import Sender
 from vex import String
 from vex import Task
+from vex import TimeoutError
 
 type Join {
   name: String
@@ -1118,19 +1121,20 @@ type Room {
   title: String
 }
 
-// Owns the members, one message at a time, until no task can send to it any more.
+// Owns the members, one message at a time, until no one joined for a second.
 async function (room: Room) listen(inbox: Channel<Join>, members: List<String>): Result<List<String>, OutputError> {
-  return match await inbox.receive() {
-    Maybe.Some(join: Join) -> {
+  return match await inbox.receive(within = Duration.seconds(value = 1)) {
+    Result.Ok(join: Join) -> {
       variable next: List<String> = members.append(value = join.name)
 
       try await Output.log(message = "${join.name} joins ${room.title}")
 
-      await join.reply.send(value = next.length())
+      // Someone who left without reading the answer does not hold up the room.
+      variable answered: Result<Nothing, TimeoutError> = await join.reply.send(value = next.length(), within = Duration.seconds(value = 1))
 
       return again await room.listen(inbox = inbox, members = next)
     }
-    Maybe.None -> Result.Ok(value = members)
+    Result.Error -> Result.Ok(value = members)
   }
 }
 
@@ -1139,12 +1143,12 @@ type Person {
 }
 
 // Asks to join, and waits for the answer on a channel of its own.
-async function (person: Person) enter(room: Sender<Join>): Maybe<Integer> {
+async function (person: Person) enter(room: Sender<Join>): Result<Integer, TimeoutError> {
   variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
 
-  await room.send(value = Join(name = person.name, reply = answers.sender()))
+  try await room.send(value = Join(name = person.name, reply = answers.sender()), within = Duration.seconds(value = 1))
 
-  return await answers.receive()
+  return await answers.receive(within = Duration.seconds(value = 1))
 }
 
 variable inbox: Channel<Join> = Channel<Join>(capacity = 64)
@@ -1152,24 +1156,78 @@ variable room: Sender<Join> = inbox.sender()
 variable listening: Task<Result<List<String>, OutputError>> = spawn Room(title = "lobby").listen(inbox = inbox, members = List<String>())
 
 // ada joins lobby, then bob joins lobby
-variable ada: Maybe<Integer> = await Person(name = "ada").enter(room = room)
+variable ada: Result<Integer, TimeoutError> = await Person(name = "ada").enter(room = room)
 
-// Maybe.Some(value = 2): bob is the second one in
-variable bob: Maybe<Integer> = await Person(name = "bob").enter(room = room)
+// Result.Ok(value = 2): bob is the second one in
+variable bob: Result<Integer, TimeoutError> = await Person(name = "bob").enter(room = room)
 
-// Once no task can send to the room, it gives its members: ["ada", "bob"]
+// A second later, no one else joined, so the room gives its members: ["ada", "bob"]
 variable members: Result<List<String>, OutputError> = await listening
 ```
 
 - **A `Channel` stays with the tasks that receive from it**: it is only the type of a variable, or of a parameter of a function with a name, given to a task when it is spawned. It cannot be returned, put in a field, a list or a `Maybe`, sent, or used in an anonymous function: give `channel.sender()` instead.
 - **A `Sender` goes anywhere**, like any value: in a field, in a list of members, in a message, in an anonymous function like a server's handler, and even through the channel it sends to.
 - **A channel holds up to its capacity**, a number written in the code, at least 1. Sending to a full channel waits until a value was received, so a fast sender cannot make the memory grow.
-- **receive gives `Maybe.None` once no task can run**: none is ready, sleeping, or waiting for input, so none could send anything any more. The task that has waited longest gets it first. That is how an owner ends: its loop returns on `Maybe.None`, like the room above, once the people are in.
-- **When every task waits** and none can go on, because one sends to a full channel that no task receives from, the program says so and ends with the exit code 1, after freeing everything.
+- **Values come out in the order they were sent**, and the task that has waited longest to receive gets the next one.
 - Once no task holds a channel's receiving end, the values waiting in it are freed, and a value sent after that is freed at once. The channel still counts it, so a full channel stays full.
 - **`send` and `receive` are awaits** like the others: Ctrl-C stops a task waiting on them, and frees the values it was sending or that wait in its channels.
 
 In the playground, channels work the same.
+
+[Back to Functions](#functions)
+
+#### Timeouts
+
+Each wait on a channel says how long it may last, with `within`: [receive](#receive-channel) gives up once no value came in that time, and [send](#send-sender) once the channel stayed full that long. Both then give a `TimeoutError` in their `Result`, so each timeout shows in the call, and in the errors a `match` names.
+
+A chat room sends each line to every member. One who stopped reading only misses lines, instead of holding up the room:
+
+```typescript
+from vex import Channel
+from vex import Duration
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import TimeoutError
+
+type Member {
+  name: String
+  inbox: Sender<String>
+}
+
+// Gives the member the line, waiting at most 2 seconds for room in their channel.
+async function (member: Member) tell(line: String): Result<Nothing, OutputError> {
+  return match await member.inbox.send(value = line, within = Duration.seconds(value = 2)) {
+    Result.Ok -> Result.Ok
+    Result.Error(error: TimeoutError) -> {
+      variable why: String = error.message()
+
+      yield await Output.log(message = "${member.name} misses a line: ${why}")
+    }
+  }
+}
+
+// bob reads nothing: the first line fills his channel.
+variable lines: Channel<String> = Channel<String>(capacity = 1)
+variable bob: Member = Member(name = "bob", inbox = lines.sender())
+variable first: Result<Nothing, OutputError> = await bob.tell(line = "hello")
+
+// Two seconds later: bob misses a line: The channel stayed full for 2000 milliseconds, so the value was not sent.
+variable second: Result<Nothing, OutputError> = await bob.tell(line = "are you there?")
+```
+
+- **The limit is always written, for now**: until [default values](#roadmap) come in 0.4, every `receive` and `send` says how long it may wait. A task meant to wait as long as the program runs, like a room waiting for people, writes a long limit and starts its loop again on a `TimeoutError`, so waiting forever shows in the code.
+- **A server needs it most**: without a limit, a room sending to a member whose channel is full would wait for that member, and every other member would wait for the room. Nothing could tell: the server still accepts connections, so the program never looks stuck.
+- **At least the limit**: a wait of 500 milliseconds gives up after 500 milliseconds or a little more, never sooner, like [Clock.sleep](#sleep-clock).
+- **Nothing is lost**: a `receive` that gave up leaves the channel as it was, and a value sent afterwards waits for the next `receive`. A `send` that gave up frees the value it did not send, and leaves the channel as it was. A value, or room, that comes at the same moment as the limit wins.
+- **A limit of 0** takes a value, or room, that is already there. Otherwise it lets the tasks ready to run go first, then gives up.
+- **The message says how long**, like "Nothing was received within 500 milliseconds."
+- Reading the console's [Input](#input) has no limit yet: `Input.line(within = ...)` comes in 0.4.
+
+In the playground, timeouts work the same.
 
 [Back to Functions](#functions)
 
@@ -1982,6 +2040,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
 | `NegativeDurationError` | A [Duration](#duration) is made from a number below 0. |
 | `DurationError` | Either a `NegativeDurationError` or an `OverflowError`, from a [Duration](#duration) made from a number known only while the program runs. |
+| `TimeoutError` | A wait on a [channel](#timeouts) lasted longer than its limit, `within`. Its message says how long. |
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
@@ -5521,29 +5580,31 @@ variable inbox: Channel<String> = Channel<String>(capacity = 16)
 
 ##### receive (Channel)
 
-Waits for the oldest value sent, and takes it out of the channel. Gives `Maybe.None` once no task can run any more, so no task could send one: none is ready, sleeping, or waiting for input.
+Waits for the oldest value sent, up to `within`, and takes it out of the channel. Fails with a `TimeoutError` once no value came within that time, and leaves the channel as it was: see [Timeouts](#timeouts).
 
 <!-- skip -->
 ```typescript
-async function (channel: Channel<T>) receive(): Maybe<T>
+async function (channel: Channel<T>) receive(within: Duration): Result<T, TimeoutError>
 ```
 
 ```typescript
 from vex import Channel
-from vex import Maybe
+from vex import Duration
+from vex import Nothing
+from vex import Result
 from vex import Sender
 from vex import String
+from vex import TimeoutError
 
 variable inbox: Channel<String> = Channel<String>(capacity = 16)
 variable to_inbox: Sender<String> = inbox.sender()
+variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = "hello", within = Duration.seconds(value = 1))
 
-await to_inbox.send(value = "hello")
+// Result.Ok(value = "hello")
+variable first: Result<String, TimeoutError> = await inbox.receive(within = Duration.seconds(value = 1))
 
-// Maybe.Some(value = "hello")
-variable first: Maybe<String> = await inbox.receive()
-
-// Maybe.None: no task can send any more
-variable second: Maybe<String> = await inbox.receive()
+// A second later: a TimeoutError, "Nothing was received within 1000 milliseconds."
+variable second: Result<String, TimeoutError> = await inbox.receive(within = Duration.seconds(value = 1))
 ```
 
 [Back to Channel](#channel)
@@ -5578,22 +5639,27 @@ A Sender sends values to a channel, from [sender (Channel)](#sender-channel). It
 
 ##### send (Sender)
 
-Puts a value in the channel, after the ones sent before. When the channel is full, it waits until a value was received. It cannot fail, so it gives `Nothing`.
+Puts a value in the channel, after the ones sent before. When the channel is full, it waits until a value was received, up to `within`. Fails with a `TimeoutError` once the channel stayed full that long: the value is then freed, not sent, and the channel stays as it was. See [Timeouts](#timeouts).
 
 <!-- skip -->
 ```typescript
-async function (sender: Sender<T>) send(value: T): Nothing
+async function (sender: Sender<T>) send(value: T, within: Duration): Result<Nothing, TimeoutError>
 ```
 
 ```typescript
 from vex import Channel
+from vex import Duration
+from vex import Nothing
+from vex import Result
 from vex import Sender
 from vex import String
+from vex import TimeoutError
 
 variable inbox: Channel<String> = Channel<String>(capacity = 16)
 variable to_inbox: Sender<String> = inbox.sender()
 
-await to_inbox.send(value = "hello")
+// Result.Ok: the channel had room
+variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = "hello", within = Duration.seconds(value = 1))
 ```
 
 [Back to Sender](#sender)
@@ -6711,7 +6777,12 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - a number written in the code is checked while compiling, like a type's `new`; one known only while running gives a `DurationError` (`NegativeDurationError` or `OverflowError`), so a Duration is never negative;
         - `Clock.sleep` cannot fail, so it gives `Nothing`; it waits at least the duration, through the event loop's timers, `vexc --run`'s scheduler, or `setTimeout` in the playground;
         - a loop written with `return again await` that sleeps each round runs in constant memory, and the tests check that a sleeping program never ends sooner than it should.
-      - [ ] **Timeouts**: a built-in that can wait long takes its own limit, like `channel.receive(within = ...)`, with a `TimeoutError` in its union, so each timeout shows in the call and in the errors to match.
+      - [x] **Timeouts**: a wait on a channel takes its own limit, `channel.receive(within = ...)` and `sender.send(value = ..., within = ...)`, and gives a `Result` with a `TimeoutError`, so each timeout shows in the call and in the errors to match. See [Timeouts](#timeouts).
+        - the limit is always written until default values come in 0.4, so `receive` gives `Result<T, TimeoutError>` instead of a `Maybe`, and an owner ends on its limit or on a message saying so;
+        - a server's room gives each send to a member a limit, so a member who stopped reading only misses lines instead of holding up the room, which no check could see while the server still accepts connections;
+        - a send that gives up frees the value it did not send, a receive that gives up leaves the channel usable, and a value that comes with the limit wins; a limit of 0 lets the tasks ready to run go first;
+        - at least the limit, on a clock that never goes back in the C code; the event loop keeps the tasks parked on a channel with a limit, in the order they started waiting, `vexc --run`'s scheduler too, and the playground's timers;
+        - a test runs a million rounds of a send and a receive both giving up, in constant memory, and Ctrl-C stops a task waiting with a limit, freeing what it holds.
       - [x] **Stopping with Ctrl-C**: a program that runs until it is stopped is written with `return again await`, with no new keyword. Ctrl-C (SIGINT), SIGTERM or SIGHUP cancels every task at its next `await`, the top level included; each frees its values on the way out, so a stopped program frees everything too, and it ends by the signal, with 130, 143 or 129, like shells expect. A second Ctrl-C ends it at once. See [Tasks](#tasks).
         - stopping is not an error: no `match` arm runs for it and nothing is returned, and nothing is printed;
         - each round of a `return again await` loop is a place where it stops, even a round that waits for nothing; a long computation with no `await` goes on until its next one;
@@ -6722,10 +6793,9 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
       - [x] **Channels**: a `Channel<T>` carries values from task to task, with `send` and `receive`. State shared between connections, like the people in a chat room, is owned by one task, as the parameters of its loop: `return again await room.listen(members = next)`. Values still never change, and no state is ever touched by two tasks. A question that needs an answer sends a channel to reply on. See [Channels](#channels).
         - `Channel<T>(capacity = 64)` is the receiving end, only the type of a variable or of a parameter; `channel.sender()` gives a `Sender<T>`, a value like any other, so a server's handler can use one, and a message can carry one, even to its own channel;
         - a channel holds up to its capacity, written in the code: `await sender.send(value = ...)` waits while it is full, so a fast sender cannot make the memory grow;
-        - `await channel.receive()` gives a `Maybe`: `Maybe.None` once no task can run any more, so none could send, the task waiting longest first, which is how an owner ends. It does not wait for every Sender to be freed, which `vexc --run` could not tell, so a program prints the same compiled, with `vexc --run` and in the playground;
-        - a program whose tasks all wait, one sending to a full channel no task receives from, says so and ends with 1, after freeing everything;
+        - `await channel.receive()` first gave a `Maybe`: `Maybe.None` once no task could run any more, which is how an owner ended. With timeouts, every wait on a channel has a limit, so it gives a `Result` with a `TimeoutError` instead, and an owner ends on its limit;
         - since the receiving end is never inside a value, no value can hold its own channel's queue: once no task holds it, the values waiting are freed, those holding a Sender of the same channel too, so counting references frees everything;
-        - one thread, so no locks; `send` and `receive` are awaits, where Ctrl-C stops a task, and timeouts will;
+        - one thread, so no locks; `send` and `receive` are awaits, where Ctrl-C stops a task, and where a limit ends the wait;
         - a test sends a million values through a channel of 8, each carrying a Sender of its own channel and a channel to answer on, in constant memory.
       - [ ] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy.
         - `HttpServer(port = 8080, max_body_size = ..., header_timeout = ..., stop_timeout = ...)` holds the server's settings, all written until default values exist in 0.4; `server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse { ... })` runs it, and gives a `ServeError` (`PortInUseError`, `PortPermissionError`, `AddressError`) only when it cannot start;
@@ -6768,7 +6838,8 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
   - [ ] **Unused variables**: a variable that is never read does not compile, like an import never used, and the editor grays it out, like it does for imports.
   - [ ] **Line breaks in texts**: a text has no `\n`, so a line break is written only with a multi-line text. To discuss: a function adding one, like `text.with_line_break()`, or escapes in texts, like `\n` and `\t`.
-  - [ ] **Default values**: for the fields of a type and the parameters of a function, so an argument can be left out when its value is the usual one. To discuss: how a default stays visible, with "no hidden rules".
+  - [ ] **Default values**: for the fields of a type and the parameters of a function, so an argument can be left out when its value is the usual one. To discuss: how a default stays visible, with "no hidden rules". The built-ins' arguments too, like the `within` of a channel's `receive` and `send`, always written in 0.3.
+  - [ ] **A limit on reading the console**: `Input.line(within = ...)` and `reader.next(within = ...)`, giving up with a `TimeoutError` like a channel's [timeouts](#timeouts).
   - [ ] **Indented JSON**: `book.to_json(compact = Boolean.True, indent_size = 2)`, once default values exist, so `to_json()` stays compact.
   - [ ] **Unnamed unions**: a union of errors written where it is used, without declaring it, like the errors of a function given to another one. To think about first: it may serve elsewhere.
   - [ ] **`File(...).aggregate_lines(start =, with =)`**: a function run on each line, like `aggregate` on a list, without writing the loop. Waits for unnamed unions, for its errors: those of reading and those of the function.
