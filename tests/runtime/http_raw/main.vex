@@ -1,0 +1,30 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Nothing
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+
+// /echo gives the body back, the rest says which path it was.
+variable server: HttpServer = HttpServer(port = 18081, max_body_size = 16, header_timeout = Duration.milliseconds(value = 300), stop_timeout = Duration.seconds(value = 1))
+
+variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+    variable path: String = request.path()
+
+    return match path.equals(value = "/echo") {
+        Boolean.True -> HttpResponse.bytes(status = HttpStatus.Created, bytes = request.body(), content_type = "text/plain")
+        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, text = "at ${path}")
+    }
+})
+
+return match served {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

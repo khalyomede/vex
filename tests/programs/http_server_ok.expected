@@ -1,0 +1,7 @@
+200 vex says hello to ada
+200 vex says hello to you
+404 nothing at /café
+201 ping
+413 Content Too Large
+400 Bad Request
+exit 0

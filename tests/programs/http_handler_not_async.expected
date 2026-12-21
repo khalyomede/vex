@@ -1,0 +1,3 @@
+http_handler_not_async.vex:15:93
+Expected async function (request: HttpRequest): HttpResponse, but this function is not async.
+(does not compile)

@@ -1,0 +1,7 @@
+The URL is not valid: a plain HTTP address is written like http://localhost:8080/books (https comes later).
+The URL is not valid: a plain HTTP address is written like http://localhost:8080/books (https comes later).
+The connection was refused: no server listens at this address.
+The host was not found.
+No response came within 100 milliseconds.
+The port is already used by another program.
+exit 0

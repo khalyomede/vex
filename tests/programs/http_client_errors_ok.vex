@@ -1,0 +1,95 @@
+platform console
+
+from vex import Bytes
+from vex import Clock
+from vex import Duration
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+
+type Client {
+    name: String
+}
+
+// The status that came back, or why nothing did.
+function (client: Client) describe(answer: Result<HttpResponse, HttpError>): String {
+    return match answer {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+
+            yield "${code}"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+}
+
+async function (client: Client) get(url: String, within: Duration): Result<Nothing, OutputError> {
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).send(within = within)
+
+    return await Output.log(message = client.describe(answer = answer))
+}
+
+function (client: Client) serve_result(served: Result<Nothing, ServeError>): String {
+    return match served {
+        Result.Ok -> "served"
+        Result.Error(error: ServeError) -> error.message()
+    }
+}
+
+async function (client: Client) run(): Result<Nothing, OutputError> {
+    variable second: Duration = Duration.seconds(value = 5)
+
+    // Not a plain HTTP address.
+    try await client.get(url = "ftp://127.0.0.1/books", within = second)
+    try await client.get(url = "127.0.0.1:18083", within = second)
+
+    // Nothing listens on this port.
+    try await client.get(url = "http://127.0.0.1:18099/", within = second)
+
+    // The .invalid domain never exists.
+    try await client.get(url = "http://nothing.invalid/", within = second)
+
+    // The handler sleeps longer than the client waits.
+    try await client.get(url = "http://127.0.0.1:18083/slow", within = Duration.milliseconds(value = 100))
+
+    // A second server on the same port.
+    variable other: HttpServer = HttpServer(port = 18083, max_body_size = 16, header_timeout = second, stop_timeout = second)
+
+    variable served: Result<Nothing, ServeError> = await other.serve(until = Stop(), handler = async function (request: HttpRequest): HttpResponse {
+        return HttpResponse.text(status = HttpStatus.Ok, text = "never")
+    })
+
+    return await Output.log(message = client.serve_result(served = served))
+}
+
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18083, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    await Clock.sleep(duration = Duration.milliseconds(value = 300))
+
+    return HttpResponse.text(status = HttpStatus.Ok, text = "late")
+})
+
+variable ran: Result<Nothing, OutputError> = await Client(name = "client").run()
+
+await stop.now()
+
+variable served: Result<Nothing, ServeError> = await serving
+
+return match served {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

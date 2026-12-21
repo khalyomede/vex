@@ -1,0 +1,40 @@
+keep-alive 1: HTTP/1.1 200 OK, body "at /one"
+keep-alive 2: HTTP/1.1 200 OK, body "at /two"
+pipelined 1: HTTP/1.1 200 OK, body "at /three"
+pipelined 2: HTTP/1.1 200 OK, body "at /four"
+chunked: HTTP/1.1 201 Created, body "ping"
+expect: HTTP/1.1 100 Continue, body "", no length
+expect, then: HTTP/1.1 201 Created, body "pong"
+HEAD: HTTP/1.1 200 OK, body ""
+close: HTTP/1.1 200 OK, body "at /last", closing
+close: the server closed the connection
+1.0: HTTP/1.1 200 OK, body "at /old", closing
+1.0: the server closed the connection
+no host: HTTP/1.1 400 Bad Request, body "Bad Request", closing
+no host: the server closed the connection
+bad line: HTTP/1.1 400 Bad Request, body "Bad Request", closing
+bad line: the server closed the connection
+bad path: HTTP/1.1 400 Bad Request, body "Bad Request", closing
+bad path: the server closed the connection
+not a header: HTTP/1.1 400 Bad Request, body "Bad Request", closing
+not a header: the server closed the connection
+two lengths: HTTP/1.1 400 Bad Request, body "Bad Request", closing
+two lengths: the server closed the connection
+unknown method: HTTP/1.1 501 Not Implemented, body "Not Implemented", closing
+unknown method: the server closed the connection
+gzip: HTTP/1.1 501 Not Implemented, body "Not Implemented", closing
+gzip: the server closed the connection
+version 2: HTTP/1.1 505 HTTP Version Not Supported, body "HTTP Version Not Supported", closing
+version 2: the server closed the connection
+body too large: HTTP/1.1 413 Content Too Large, body "Content Too Large", closing
+body too large: the server closed the connection
+chunks too large: HTTP/1.1 413 Content Too Large, body "Content Too Large", closing
+chunks too large: the server closed the connection
+head too large: HTTP/1.1 431 Request Header Fields Too Large, body "Request Header Fields Too Large", closing
+head too large: the server closed the connection
+slow head: HTTP/1.1 408 Request Timeout, body "Request Timeout", closing
+slow head: the server closed the connection
+silent: closed, nothing more
+Terminated
+exit 143
+values alive at the end: 0

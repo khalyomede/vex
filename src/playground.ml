@@ -119,3 +119,5 @@ let () =
       String.init n (fun i -> Char.chr (Js.Unsafe.get bytes i))
   in
   Vexc.random_source := source;
+  (* The page has no network: a server or a request stops the program, saying so. *)
+  Vexc.http_network := false

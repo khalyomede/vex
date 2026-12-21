@@ -1,0 +1,70 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+
+type Client {
+    base: String
+}
+
+// Sends a request a round, each on its own connection, and adds up the sizes of the
+// answers.
+async function (client: Client) ask(left: Integer, total: Integer): Result<Integer, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Post, url = "${client.base}/echo?round=${left}", body = "round ${left}".to_bytes()).send(within = Duration.seconds(value = 5))
+
+            variable size: Integer = match answer {
+                Result.Ok(response: HttpResponse) -> response.body().length()
+                Result.Error -> 0
+            }
+
+            variable next: Integer = try left.subtract(value = 1)
+            variable sum: Integer = try total.add(value = size)
+
+            return again await client.ask(left = next, total = sum)
+        }
+        Boolean.False -> Result.Ok(value = total)
+    }
+}
+
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18085, max_body_size = 64, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    variable round: String = request.query().get(key = "round").value_or(default = "?")
+
+    return match request.text() {
+        Result.Ok(value: String) -> HttpResponse.text(status = HttpStatus.Ok, text = "${value} of ${round}")
+        Result.Error -> HttpResponse.text(status = HttpStatus.BadRequest, text = "not a text")
+    }
+})
+
+variable total: Result<Integer, OverflowError> = await Client(base = "http://127.0.0.1:18085").ask(left = 2000, total = 0)
+
+await stop.now()
+
+variable served: Result<Nothing, ServeError> = await serving
+
+variable logged: Result<Nothing, OutputError> = await Output.log(message = match total {
+    Result.Ok(value: Integer) -> "${value} bytes back"
+    Result.Error -> "overflow"
+})
+
+return 0

@@ -261,6 +261,10 @@ and ty =
   | T_file_writer  (* a file open to add lines at its end, closed after its last use *)
   | T_input_reader  (* where the next line of the console's input is, read once and kept *)
   | T_input_line  (* a line of the console's input, and the reader of the lines after it *)
+  | T_http_server  (* an HTTP server's settings: port, largest body, limits on headers and on stopping *)
+  | T_http_request  (* a request, read by the server or built to send: method, path, query, headers, body *)
+  | T_http_response  (* a response, given by a handler or read by a client: status, headers, body *)
+  | T_stop  (* what stops a server: a signal, or a test calling stop.now() *)
   | T_string
   | T_boolean
   | T_nothing
@@ -1467,6 +1471,10 @@ let rec show_ty = function
   | T_file_writer -> "FileWriter"
   | T_input_reader -> "InputReader"
   | T_input_line -> "InputLine"
+  | T_http_server -> "HttpServer"
+  | T_http_request -> "HttpRequest"
+  | T_http_response -> "HttpResponse"
+  | T_stop -> "Stop"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -1553,6 +1561,43 @@ let json_errors =
     ("JsonDuplicateKeyError", "A JSON object has the same key twice.");
   ]
 
+(* The errors of the HTTP server and client, with their messages. A connection reset is
+   ConnectionResetError, shared with the output, and a client's limit a TimeoutError. *)
+let http_errors =
+  [
+    ("PortInUseError", "The port is already used by another program.");
+    ("PortPermissionError", "The program is not allowed to listen on this port: on most systems, ports below 1024 need special rights.");
+    ("AddressError", "The server cannot listen there: the port is not from 1 to 65535, or the address cannot be used.");
+    ( "InvalidHeaderError",
+      "The header is not valid: its name holds a character other than letters, digits and !#$%&'*+-.^_`|~, its value holds a line break or another control character, or the server writes this header itself (content-length, transfer-encoding, connection, date)." );
+    ("InvalidUrlError", "The URL is not valid: a plain HTTP address is written like http://localhost:8080/books (https comes later).");
+    ("HostNotFoundError", "The host was not found.");
+    ("ConnectionRefusedError", "The connection was refused: no server listens at this address.");
+    ("InvalidResponseError", "The server's answer is not valid HTTP.");
+  ]
+
+(* A header's name: letters, digits and the characters HTTP allows in a token. *)
+let http_header_name_valid n =
+  n <> "" && String.for_all (fun c -> (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || String.contains "!#$%&'*+-.^_`|~" c) n
+
+(* A header's value: no line break, nor another control character but a tab. *)
+let http_header_value_valid v = String.for_all (fun c -> c = '\t' || (Char.code c >= 32 && Char.code c <> 127)) v
+
+(* A content type: a type and a subtype made of token characters, like image/png, then
+   parameters after a ";" with no line break. *)
+let http_content_type_valid t =
+  let main, rest = match String.index_opt t ';' with Some i -> (String.sub t 0 i, String.sub t i (String.length t - i)) | None -> (t, "") in
+  let rec cut n = if n > 0 && (main.[n - 1] = ' ' || main.[n - 1] = '\t') then cut (n - 1) else n in
+  let main = String.sub main 0 (cut (String.length main)) in
+  http_header_value_valid rest
+  &&
+  match String.split_on_char '/' main with
+  | [ a; b ] -> http_header_name_valid a && http_header_name_valid b
+  | _ -> false
+
+(* The headers the server and the client write themselves. *)
+let http_own_headers = [ "content-length"; "transfer-encoding"; "connection"; "date" ]
+
 (* The built-in errors whose message is carried by each value. *)
 let message_errors = "AssertionError" :: "TimeoutError" :: List.map fst json_errors
 
@@ -1560,7 +1605,7 @@ let message_errors = "AssertionError" :: "TimeoutError" :: List.map fst json_err
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
   :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "TimeoutError" :: List.map fst output_errors
-  @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors
+  @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst http_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
 let builtin_messages =
@@ -1592,7 +1637,7 @@ let builtin_messages =
     ("SystemBuffersFullError", "The system has no buffer space left.");
     ("UnknownOutputError", "Writing to the output failed.");
   ]
-  @ file_errors @ input_errors @ json_errors
+  @ file_errors @ input_errors @ json_errors @ http_errors
 
 (* The errors each function of files and folders can give, one union per function. *)
 let file_unions =
@@ -1662,15 +1707,18 @@ let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
     ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]);
     ("DurationError", [ "NegativeDurationError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]);
-    ("JsonError", List.map fst json_errors) ]
+    ("JsonError", List.map fst json_errors);
+    ("ServeError", [ "PortInUseError"; "PortPermissionError"; "AddressError" ]);
+    ( "HttpError",
+      [ "InvalidUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "InvalidResponseError"; "TimeoutError" ] ) ]
   @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "Stop"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "Stop"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1993,10 +2041,56 @@ let methods =
     (T_input_reader, "next", [], T_async (T_result (T_maybe T_input_line, T_union "InputError")));
     (T_input_line, "text", [], T_string);
     (T_input_line, "next", [], T_input_reader);
+    (* HTTP: a server runs until it is stopped, giving each request to its handler, which
+       answers it; it fails only when it cannot start. *)
+    ( T_http_server,
+      "serve",
+      [ ("until", T_stop); ("handler", T_func (true, [ ("request", T_http_request) ], T_http_response)) ],
+      T_async (T_result (T_nothing, T_union "ServeError")) );
+    (T_http_request, "method", [], T_enum "HttpMethod");
+    (* Read from the request, decoded: "/caf%C3%A9" is "/café". *)
+    (T_http_request, "path", [], T_string);
+    (T_http_request, "query", [], T_map (T_string, T_string));
+    (* Names in lowercase; a header given twice has its values joined with ", ". *)
+    (T_http_request, "headers", [], T_map (T_string, T_string));
+    (T_http_request, "body", [], T_bytes);
+    (T_http_request, "text", [], T_result (T_string, T_error "NotUtf8TextError"));
+    (T_http_request, "with_header", [ ("name", T_string); ("value", T_string) ], T_result (T_http_request, T_error "InvalidHeaderError"));
+    (* Sent to the server of its URL, a plain HTTP one, waiting at most for the limit. *)
+    (T_http_request, "send", [ ("within", T_duration) ], T_async (T_result (T_http_response, T_union "HttpError")));
+    (T_http_response, "status", [], T_enum "HttpStatus");
+    (T_http_response, "headers", [], T_map (T_string, T_string));
+    (T_http_response, "body", [], T_bytes);
+    (T_http_response, "text", [], T_result (T_string, T_error "NotUtf8TextError"));
+    (T_http_response, "with_header", [ ("name", T_string); ("value", T_string) ], T_result (T_http_response, T_error "InvalidHeaderError"));
+    (T_enum "HttpStatus", "code", [], T_integer);
+    (* Each server serving until this Stop stops accepting, ends the requests it is
+       answering, then gives Result.Ok. *)
+    (T_stop, "now", [], T_async T_nothing);
   ]
 
 (* How Decimal.divide and round round, from the most common for money. *)
 let rounding_variants = [ "HalfEven"; "HalfUp"; "Up"; "Down"; "Ceiling"; "Floor" ]
+
+(* The methods of HTTP requests the server reads: another one is answered 501. *)
+let http_methods = [ ("Get", "GET"); ("Head", "HEAD"); ("Post", "POST"); ("Put", "PUT"); ("Patch", "PATCH"); ("Delete", "DELETE"); ("Options", "OPTIONS") ]
+
+(* The status codes of HttpStatus, with the text written after the code. *)
+let http_statuses =
+  [
+    ("Ok", 200, "OK"); ("Created", 201, "Created"); ("Accepted", 202, "Accepted"); ("NoContent", 204, "No Content");
+    ("MovedPermanently", 301, "Moved Permanently"); ("Found", 302, "Found"); ("SeeOther", 303, "See Other");
+    ("NotModified", 304, "Not Modified"); ("TemporaryRedirect", 307, "Temporary Redirect"); ("PermanentRedirect", 308, "Permanent Redirect");
+    ("BadRequest", 400, "Bad Request"); ("Unauthorized", 401, "Unauthorized"); ("Forbidden", 403, "Forbidden");
+    ("NotFound", 404, "Not Found"); ("MethodNotAllowed", 405, "Method Not Allowed"); ("NotAcceptable", 406, "Not Acceptable");
+    ("RequestTimeout", 408, "Request Timeout"); ("Conflict", 409, "Conflict"); ("Gone", 410, "Gone");
+    ("LengthRequired", 411, "Length Required"); ("ContentTooLarge", 413, "Content Too Large"); ("UriTooLong", 414, "URI Too Long");
+    ("UnsupportedMediaType", 415, "Unsupported Media Type"); ("UnprocessableContent", 422, "Unprocessable Content");
+    ("TooManyRequests", 429, "Too Many Requests"); ("RequestHeaderFieldsTooLarge", 431, "Request Header Fields Too Large");
+    ("InternalServerError", 500, "Internal Server Error"); ("NotImplemented", 501, "Not Implemented"); ("BadGateway", 502, "Bad Gateway");
+    ("ServiceUnavailable", 503, "Service Unavailable"); ("GatewayTimeout", 504, "Gateway Timeout");
+    ("HttpVersionNotSupported", 505, "HTTP Version Not Supported");
+  ]
 
 (* A Decimal keeps at most 18 digits after the dot. *)
 let max_scale = 18
@@ -2456,6 +2550,10 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
   | "FileWriter" -> arity 0; T_file_writer
   | "InputReader" -> arity 0; T_input_reader
   | "InputLine" -> arity 0; T_input_line
+  | "HttpServer" -> arity 0; T_http_server
+  | "HttpRequest" -> arity 0; T_http_request
+  | "HttpResponse" -> arity 0; T_http_response
+  | "Stop" -> arity 0; T_stop
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -2827,6 +2925,10 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
       variants = List.map (fun v -> (v, no_pos)) rounding_variants;
       uimplements = [];
     };
+  (* HttpMethod and HttpStatus too, for the HTTP server and client. *)
+  List.iter
+    (fun (n, vs) -> Hashtbl.add u.enums n { uname = n; upos = no_pos; members = []; variants = List.map (fun v -> (v, no_pos)) vs; uimplements = [] })
+    [ ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses) ];
   u
 
 (* Resolves every field, then refuses a type that holds itself: it could never be built. *)
@@ -3385,6 +3487,29 @@ and infer_desc ctx env e : ty =
                       or make one from a text with .to_path(), which gives a Result." n)
       | T_async _ -> never_awaited v.pos
       | t -> fail v.pos (sprintf "%s(path = ...) takes a Path, but this is %s." n (with_article (show_ty t))))
+  (* An HTTP server's settings. A port or a largest body written in the code is checked
+     here; one known only while running is checked when the server starts. *)
+  | Call ("HttpServer", args) ->
+      check_args ctx env e.pos "HttpServer"
+        [ ("port", T_integer); ("max_body_size", T_integer); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
+        args;
+      List.iter
+        (fun a ->
+          match (a.arg_name, a.value.desc) with
+          | "port", Int n when n < 1L || n > 65535L -> fail a.value.pos (sprintf "%Ld is not a port: a port is from 1 to 65535." n)
+          | "max_body_size", Int n when n < 0L ->
+              fail a.value.pos (sprintf "max_body_size counts the bytes of a request's body, from 0, so it cannot be %Ld." n)
+          | _ -> ())
+        args;
+      T_http_server
+  (* A request to send: its URL is read when it is sent, which gives an InvalidUrlError for
+     one that is not a plain HTTP address. *)
+  | Call ("HttpRequest", args) ->
+      check_args ctx env e.pos "HttpRequest" [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes) ] args;
+      T_http_request
+  | Call ("Stop", args) ->
+      check_args ctx env e.pos "Stop" [] args;
+      T_stop
   | Call ("Decimal", args) -> (
       let v = (named_args e.pos "Decimal" [ "value" ] args) "value" in
       let text =
@@ -3637,6 +3762,51 @@ and infer_desc ctx env e : ty =
       check_args ctx env e.pos "Clock.sleep" [ ("duration", T_duration) ] args;
       T_async T_nothing
   | Static ("Clock", m, _) -> fail e.pos (sprintf "Clock has no function \"%s\". Available: Clock.sleep(duration = <Duration>)." m)
+  (* A handler's answer: a text, a value written as JSON, or bytes of a type it names. *)
+  | Static ("HttpResponse", "text", args) ->
+      check_args ctx env e.pos "HttpResponse.text" [ ("status", T_enum "HttpStatus"); ("text", T_string) ] args;
+      T_http_response
+  | Static ("HttpResponse", "json", args) ->
+      let arg = named_args e.pos "HttpResponse.json" [ "status"; "value" ] args in
+      check ctx env (arg "status") (T_enum "HttpStatus");
+      let t = infer ctx env (arg "value") in
+      (match t with T_async _ -> never_awaited (arg "value").pos | _ -> ());
+      (match json_refusal ctx.unions t with Some why -> fail (arg "value").pos (why ^ "\n" ^ json_hint) | None -> ());
+      T_http_response
+  | Static ("HttpResponse", "bytes", args) ->
+      check_args ctx env e.pos "HttpResponse.bytes" [ ("status", T_enum "HttpStatus"); ("bytes", T_bytes); ("content_type", T_string) ] args;
+      List.iter
+        (fun a ->
+          match (a.arg_name, a.value.desc) with
+          | "content_type", Text ([] | [ Lit _ ]) ->
+              let v = match a.value.desc with Text [ Lit t ] -> t | _ -> "" in
+              if not (http_content_type_valid v) then
+                fail a.value.pos
+                  (sprintf "\"%s\" is not a content type: write a type and a subtype like \"image/png\", then any parameters after a \";\"." (String.escaped v))
+          | _ -> ())
+        args;
+      T_http_response
+  | Static ("HttpResponse", m, _) ->
+      fail e.pos
+        (if List.exists (fun (t, name, _, _) -> t = T_http_response && name = m) methods then
+           sprintf "%s is a function of HttpResponse values, so it is called on a value: response.%s(...)." m m
+         else
+           sprintf
+             "HttpResponse has no function \"%s\". Available: HttpResponse.text(status =, text =), HttpResponse.json(status =, value =),\n\
+              HttpResponse.bytes(status =, bytes =, content_type =)." m)
+  | Static ("Stop", "on_signal", args) ->
+      check_args ctx env e.pos "Stop.on_signal" [] args;
+      T_stop
+  | Static ((("Stop" | "HttpServer" | "HttpRequest") as n), m, _) ->
+      let t = List.assoc n [ ("Stop", T_stop); ("HttpServer", T_http_server); ("HttpRequest", T_http_request) ] in
+      fail e.pos
+        (if List.exists (fun (t', name, _, _) -> t' = t && name = m) methods then
+           sprintf "%s is a function of %s values, so it is called on a value: %s.%s(...)." m n (snake_of n) m
+         else
+           match n with
+           | "Stop" -> sprintf "Stop has no function \"%s\". Available: Stop.on_signal(), or Stop() for a test to call stop.now()." m
+           | "HttpServer" -> sprintf "HttpServer has no function \"%s\". Make one with HttpServer(port =, max_body_size =, header_timeout =, stop_timeout =)." m
+           | _ -> sprintf "HttpRequest has no function \"%s\". Make one with HttpRequest(method =, url =, body =)." m)
   (* Random: the system's secure source. Each call gives a new value, so none is known
      while compiling. *)
   | Static ("Random", "integer", args) ->
@@ -3855,6 +4025,11 @@ and infer_desc ctx env e : ty =
           (* Every error describes itself: built-in ones with a built-in text. *)
           let (_ : string -> expr) = named_args e.pos (target ^ ".message") [] args in
           T_string
+      (* A built-in enumerable's own functions, like status.code(). *)
+      | T_enum _ when List.exists (fun (r, name, _, _) -> r = t && name = m) methods ->
+          let _, _, params, ret = List.find (fun (r, name, _, _) -> r = t && name = m) methods in
+          check_args ctx env e.pos (target ^ "." ^ m) params args;
+          ret
       | _ ->
       match declared ctx.unions t with
       | Some n -> (
@@ -5295,6 +5470,12 @@ and chan = {
 (* A task waiting on a channel, to receive or to send, until a time on Unix.gettimeofday. *)
 and parked = { mutable resume : unit -> unit; mutable timed_out : bool; on : chan; until : float }
 
+(* HTTP, in vexc --run: a request (the method as its variant's name, the URL of one built to
+   send), a response, and a Stop, which servers look at while they wait. *)
+and http_request = { r_method : string; r_url : string option; r_path : string; r_query : (string * string) list; r_headers : (string * string) list; r_body : string }
+and http_response = { s_status : string; s_broken : bool; s_headers : (string * string) list; s_body : string }
+and stop = { mutable fired : bool; on_signal : bool }
+
 and value =
   | V_int of int64
   | V_float of float
@@ -5332,6 +5513,11 @@ and value =
   | V_task of task_cell  (* a spawned task: what it gave, once it ended *)
   | V_channel of chan  (* a channel's receiving end *)
   | V_sender of chan
+  | V_http_server of int64 * int64 * int64 * int64  (* port, largest body, header and stop limits in milliseconds *)
+  | V_http_request of http_request
+  | V_http_response of http_response
+  | V_stop of stop
+  | V_socket of Unix.file_descr  (* a server already listening, spawned: see Spawn *)
 
 exception Give_up
 exception Returned of value
@@ -6918,6 +7104,1298 @@ let c_literal (s : string) : string =
   Buffer.add_char b '"';
   Buffer.contents b
 
+(* The C runtime of the HTTP server and client, only in programs that use them: the names
+   of the methods and the codes of the statuses, by tag, then the rest. *)
+let http_runtime () =
+  sprintf "\nstatic const char *const vex_http_method_names[] = { 0, %s };\n" (String.concat ", " (List.map (fun (_, m) -> c_literal m) http_methods))
+  ^ sprintf "static const int vex_http_codes[] = { 0, %s };\n" (String.concat ", " (List.map (fun (_, c, _) -> string_of_int c) http_statuses))
+  ^ sprintf "static const char *const vex_http_reasons[] = { 0, %s };\n" (String.concat ", " (List.map (fun (_, _, r) -> c_literal r) http_statuses))
+  ^ {|
+/* HTTP: a server and a plain client, on the event loop, only in programs that use them.
+   A request (vex_HttpRequest), a response (vex_HttpResponse) and a Stop are counted blocks,
+   shared and released like texts; an HttpServer is only its settings, by value.
+   server.serve(until =, handler =) is a frame of the runtime (vex_Serve): it listens, then
+   accepts each connection and spawns a task for it, owned by its frame, running another
+   frame of the runtime (vex_Conn). That task reads a request, its head within
+   header_timeout and its body within header_timeout again, then starts the handler's frame
+   and awaits it, writes the response, and reads the next request on the same connection,
+   until the client closes it or asks to. It ends by freeing itself (on_end), since no Vex
+   code awaits it. Answers the server gives without the handler: 400 to a request it cannot
+   read, 408 to one too slow, 413 to a body over max_body_size, 431 to a head over 16 KB, 501
+   to a method or a transfer coding it does not know, 505 to another version than HTTP/1.x.
+   stop.now() wakes each server serving until it: it stops accepting, closes the
+   connections waiting for a request, lets the others finish the one they are answering,
+   then gives Result.Ok once the last one ended. Ctrl-C cancels its frame, and with it every
+   connection's task, like any other.
+   request.send(within =) is a frame too (vex_Fetch): it connects, writes the request, and
+   reads the response until the server closes the connection, or until the body it said. */
+#define vex_http_share(p) ({ __typeof__(p) vex_hp = (p); vex_retain(vex_hp); vex_hp; })
+typedef struct vex_Serve vex_Serve;
+typedef struct vex_Conn vex_Conn;
+struct vex_HttpReq { int method; const char *url; const char *path; vex_Map query, headers; vex_Bytes body; };
+/* broken: a content type that is not a header's value, answered with a 500. */
+struct vex_HttpRes { int status; int broken; vex_Map headers; vex_Bytes body; };
+struct vex_StopCell { int fired; int on_signal; vex_Serve *servers; };
+/* The handler's frame, once it ended: its result is the response. */
+typedef struct { vex_Frame frame; vex_HttpResponse result; } vex_http_A;
+#define VEX_HTTP_HEAD_MAX 16384
+
+static const char *vex_http_text(const char *s, size_t n) {
+  char *t = vex_alloc(n + 1);
+  memcpy(t, s, n);
+  t[n] = '\0';
+  return t;
+}
+static vex_Bytes vex_http_bytes(const char *s, size_t n) {
+  vex_Bytes b = { (int64_t)n, vex_alloc(n ? n : 1) };
+  if (n) memcpy(b.items, s, n);
+  return b;
+}
+static void vex_http_bytes_release(vex_Bytes b) {
+  if (vex_drop(b.items)) vex_free(b.items);
+}
+/* Names and values on their way into a map of texts, each text owned. */
+typedef struct { const char **names, **values; int64_t length; size_t size; } vex_HttpPairs;
+static int64_t vex_http_pairs_find(vex_HttpPairs *p, const char *name) {
+  for (int64_t i = 0; i < p->length; i++)
+    if (strcmp(p->names[i], name) == 0) return i;
+  return -1;
+}
+static void vex_http_pairs_add(vex_HttpPairs *p, const char *name, const char *value) {
+  size_t size = p->size;
+  p->names = vex_grow(p->names, &size, (size_t)p->length + 1, sizeof *p->names);
+  p->values = vex_grow(p->values, &p->size, (size_t)p->length + 1, sizeof *p->values);
+  p->names[p->length] = name;
+  p->values[p->length++] = value;
+}
+static void vex_http_pairs_drop(vex_HttpPairs *p) {
+  for (int64_t i = 0; i < p->length; i++) {
+    vex_release_text(p->names[i]);
+    vex_release_text(p->values[i]);
+  }
+  free(p->names);
+  free(p->values);
+  memset(p, 0, sizeof *p);
+}
+/* The map, in the order they came; the pairs are then empty. Each name is there once. */
+static vex_Map vex_http_pairs_map(vex_HttpPairs *p) {
+  vex_Map m = vex_map_build(p->length, p->names ? (void *)p->names : (void *)"", p->values ? (void *)p->values : (void *)"", sizeof(char *), sizeof(char *), vex_hash_String, vex_key_equals_String);
+  free(p->names);
+  free(p->values);
+  memset(p, 0, sizeof *p);
+  return m;
+}
+static void vex_http_map_release(vex_Map m) {
+  if (m.keys && vex_drop(m.keys)) {
+    for (int64_t i = 0; i < m.length; i++) {
+      vex_release_text(((const char **)m.keys)[i]);
+      vex_release_text(((const char **)m.values)[i]);
+    }
+    vex_free(m.keys);
+    vex_free(m.values);
+    vex_free(m.slots);
+  }
+}
+static vex_Map vex_http_map_share(vex_Map m) {
+  if (m.keys) vex_retain(m.keys);
+  return m;
+}
+/* A header given again: its values joined with ", ", as HTTP reads them. */
+static void vex_http_header_add(vex_HttpPairs *p, const char *name, const char *value) {
+  int64_t i = vex_http_pairs_find(p, name);
+  if (i < 0) {
+    vex_http_pairs_add(p, name, value);
+    return;
+  }
+  const char *joined = vex_concat(3, p->values[i], ", ", value);
+  vex_release_text(p->values[i]);
+  vex_release_text(value);
+  vex_release_text(name);
+  p->values[i] = joined;
+}
+/* The same map with name holding value, in its place when it was there: name and value
+   are owned. */
+static vex_Map vex_http_map_set(vex_Map m, const char *name, const char *value) {
+  vex_HttpPairs p = { 0 };
+  int replaced = 0;
+  for (int64_t i = 0; i < m.length; i++) {
+    const char *k = ((const char **)m.keys)[i], *v = ((const char **)m.values)[i];
+    if (strcmp(k, name) == 0) {
+      vex_http_pairs_add(&p, vex_share(k), value);
+      replaced = 1;
+    } else vex_http_pairs_add(&p, vex_share(k), vex_share(v));
+  }
+  if (replaced) vex_release_text(name);
+  else vex_http_pairs_add(&p, name, value);
+  return vex_http_pairs_map(&p);
+}
+static int vex_http_token_char(unsigned char c) {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || (c && strchr("!#$%&'*+-.^_`|~", c));
+}
+static int vex_http_value_ok(const char *v, size_t n) {
+  for (size_t i = 0; i < n; i++) {
+    unsigned char c = (unsigned char)v[i];
+    if (c != '\t' && (c < 32 || c == 127)) return 0;
+  }
+  return 1;
+}
+/* A content type: type/subtype in token characters, then parameters after a ";". */
+static int vex_http_type_ok(const char *t) {
+  size_t i = 0, a = 0, b = 0;
+  while (vex_http_token_char((unsigned char)t[i])) i++, a++;
+  if (t[i] != '/') return 0;
+  i++;
+  while (vex_http_token_char((unsigned char)t[i])) i++, b++;
+  while (t[i] == ' ' || t[i] == '\t') i++;
+  if (!a || !b || (t[i] && t[i] != ';')) return 0;
+  return vex_http_value_ok(t + i, strlen(t + i));
+}
+static const char *vex_http_lower(const char *s, size_t n) {
+  char *t = vex_alloc(n + 1);
+  for (size_t i = 0; i < n; i++) t[i] = (s[i] >= 'A' && s[i] <= 'Z') ? (char)(s[i] + 32) : s[i];
+  t[n] = '\0';
+  return t;
+}
+/* with_header(name =, value =): the name in lowercase, or 0 when it cannot be a header a
+   program gives. */
+static const char *vex_http_header_name(const char *name, const char *value) {
+  size_t n = strlen(name);
+  if (!n || !vex_http_value_ok(value, strlen(value))) return 0;
+  for (size_t i = 0; i < n; i++)
+    if (!vex_http_token_char((unsigned char)name[i])) return 0;
+  const char *lower = vex_http_lower(name, n);
+  static const char *const own[] = { "content-length", "transfer-encoding", "connection", "date" };
+  for (int i = 0; i < 4; i++)
+    if (strcmp(lower, own[i]) == 0) {
+      vex_release_text(lower);
+      return 0;
+    }
+  return lower;
+}
+/* A text of n bytes, when they are UTF-8 without a 0, as every Vex text is; or 0. */
+static const char *vex_http_utf8(const char *s, size_t n) {
+  Result_String_Error r = vex_Bytes_to_string((vex_Bytes){ (int64_t)n, (unsigned char *)s });
+  return r.ok ? r.value : 0;
+}
+static int vex_http_hex(int c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+/* A part of a URL decoded: %XX, and + as a space in a query; 0 when it is not valid, or
+   not UTF-8. */
+static const char *vex_http_decode(const char *s, size_t n, int plus) {
+  char *t = malloc(n + 1);
+  size_t k = 0;
+  if (!t) vex_out_of_memory();
+  for (size_t i = 0; i < n; i++) {
+    if (s[i] == '%') {
+      if (i + 2 >= n) { free(t); return 0; }
+      int h = vex_http_hex((unsigned char)s[i + 1]), l = vex_http_hex((unsigned char)s[i + 2]);
+      if (h < 0 || l < 0) { free(t); return 0; }
+      t[k++] = (char)(h * 16 + l);
+      i += 2;
+    } else t[k++] = plus && s[i] == '+' ? ' ' : s[i];
+  }
+  const char *r = vex_http_utf8(t, k);
+  free(t);
+  return r;
+}
+/* The path and the query of a request's target: 0 when one does not decode, or a key of
+   the query comes twice. */
+static int vex_http_target(const char *t, size_t n, const char **path, vex_Map *query) {
+  size_t q = 0;
+  while (q < n && t[q] != '?' && t[q] != '#') q++;
+  const char *p = vex_http_decode(t, q, 0);
+  if (!p) return 0;
+  vex_HttpPairs pairs = { 0 };
+  size_t end = q;
+  while (end < n && t[end] != '#') end++;
+  size_t i = q < n && t[q] == '?' ? q + 1 : end;
+  while (i < end) {
+    size_t j = i;
+    while (j < end && t[j] != '&') j++;
+    if (j > i) {
+      size_t eq = i;
+      while (eq < j && t[eq] != '=') eq++;
+      const char *k = vex_http_decode(t + i, eq - i, 1);
+      const char *v = k ? vex_http_decode(t + eq + (eq < j), j - eq - (eq < j), 1) : 0;
+      if (!k || !v || vex_http_pairs_find(&pairs, k) >= 0) {
+        if (k) vex_release_text(k);
+        if (v) vex_release_text(v);
+        vex_http_pairs_drop(&pairs);
+        vex_release_text(p);
+        return 0;
+      }
+      vex_http_pairs_add(&pairs, k, v);
+    }
+    i = j + 1;
+  }
+  *path = p;
+  *query = vex_http_pairs_map(&pairs);
+  return 1;
+}
+/* A plain HTTP URL: http://host[:port][/target], host a name, an IPv4 address or [an IPv6
+   one]. Gives its host (without brackets), its port and its target ("/" when it has none),
+   all owned; 0 when it is not one. */
+static int vex_http_url(const char *url, const char **host, const char **authority, int *port, const char **target) {
+  if (strncasecmp(url, "http://", 7) != 0) return 0;
+  const char *a = url + 7, *e = a;
+  for (const char *c = url; *c; c++)
+    if ((unsigned char)*c <= 32 || (unsigned char)*c >= 127) return 0;
+  while (*e && *e != '/' && *e != '?' && *e != '#') e++;
+  if (e == a || memchr(a, '@', (size_t)(e - a))) return 0;
+  const char *h = a, *he, *colon;
+  if (*a == '[') {
+    he = memchr(a, ']', (size_t)(e - a));
+    if (!he) return 0;
+    h = a + 1;
+    colon = he + 1 < e ? he + 1 : 0;
+    if (colon && *colon != ':') return 0;
+  } else {
+    colon = memchr(a, ':', (size_t)(e - a));
+    he = colon ? colon : e;
+  }
+  if (he == h) return 0;
+  long p = 80;
+  if (colon) {
+    if (colon + 1 == e) return 0;
+    p = 0;
+    for (const char *c = colon + 1; c < e; c++) {
+      if (*c < '0' || *c > '9' || p > 65535) return 0;
+      p = p * 10 + (*c - '0');
+    }
+    if (p < 1 || p > 65535) return 0;
+  }
+  const char *t = e;
+  size_t tn = strlen(t);
+  const char *hash = strchr(t, '#');
+  if (hash) tn = (size_t)(hash - t);
+  *host = vex_http_text(h, (size_t)(he - h));
+  *authority = vex_http_text(a, (size_t)(e - a));
+  *port = (int)p;
+  if (tn == 0) *target = vex_http_text("/", 1);
+  else if (*t == '?') {
+    const char *rest = vex_http_text(t, tn);
+    *target = vex_concat(2, "/", rest);
+    vex_release_text(rest);
+  } else *target = vex_http_text(t, tn);
+  return 1;
+}
+
+/* Requests. */
+static void vex_http_request_release(vex_HttpRequest r) {
+  if (!vex_drop(r)) return;
+  if (r->url) vex_release_text(r->url);
+  vex_release_text(r->path);
+  vex_http_map_release(r->query);
+  vex_http_map_release(r->headers);
+  vex_http_bytes_release(r->body);
+  vex_free(r);
+}
+static vex_Map vex_http_empty_map(void) {
+  vex_HttpPairs p = { 0 };
+  return vex_http_pairs_map(&p);
+}
+/* HttpRequest(method =, url =, body =): its path and query read from its URL when it is
+   one; its URL is checked when it is sent. */
+static vex_HttpRequest vex_http_request_new(vex_E_HttpMethod method, const char *url, vex_Bytes body) {
+  struct vex_HttpReq *r = vex_alloc(sizeof *r);
+  r->method = method.tag;
+  r->url = url;
+  r->body = body;
+  r->headers = vex_http_empty_map();
+  const char *host, *authority, *target;
+  int port;
+  if (vex_http_url(url, &host, &authority, &port, &target)) {
+    if (!vex_http_target(target, strlen(target), &r->path, &r->query)) {
+      r->path = vex_http_text("", 0);
+      r->query = vex_http_empty_map();
+    }
+    vex_release_text(host);
+    vex_release_text(authority);
+    vex_release_text(target);
+  } else {
+    r->path = vex_http_text("", 0);
+    r->query = vex_http_empty_map();
+  }
+  return r;
+}
+__attribute__((unused)) static vex_E_HttpMethod vex_HttpRequest_method(vex_HttpRequest r) { return (vex_E_HttpMethod){ r->method }; }
+__attribute__((unused)) static const char *vex_HttpRequest_path(vex_HttpRequest r) { return vex_share(r->path); }
+__attribute__((unused)) static vex_Map vex_HttpRequest_query(vex_HttpRequest r) { return vex_http_map_share(r->query); }
+__attribute__((unused)) static vex_Map vex_HttpRequest_headers(vex_HttpRequest r) { return vex_http_map_share(r->headers); }
+__attribute__((unused)) static vex_Bytes vex_HttpRequest_body(vex_HttpRequest r) {
+  vex_retain(r->body.items);
+  return r->body;
+}
+static Result_String_Error vex_http_body_text(vex_Bytes b) {
+  Result_String_Error r = vex_Bytes_to_string(b);
+  if (!r.ok) r.error = (VexError){ VEX_KIND_NotUtf8TextError, 0, 0 };
+  return r;
+}
+__attribute__((unused)) static Result_String_Error vex_HttpRequest_text(vex_HttpRequest r) { return vex_http_body_text(r->body); }
+__attribute__((unused)) static Result_HttpRequest_Error vex_HttpRequest_with_header(vex_HttpRequest r, const char *name, const char *value) {
+  const char *lower = vex_http_header_name(name, value);
+  if (!lower) return (Result_HttpRequest_Error){ 0, 0, (VexError){ VEX_KIND_InvalidHeaderError, 0, 0 } };
+  struct vex_HttpReq *n = vex_alloc(sizeof *n);
+  n->method = r->method;
+  n->url = r->url ? vex_share(r->url) : 0;
+  n->path = vex_share(r->path);
+  n->query = vex_http_map_share(r->query);
+  n->headers = vex_http_map_set(r->headers, lower, vex_share(value));
+  vex_retain(r->body.items);
+  n->body = r->body;
+  return (Result_HttpRequest_Error){ 1, n, (VexError){ 0, 0, 0 } };
+}
+
+/* Responses. */
+static void vex_http_response_release(vex_HttpResponse r) {
+  if (!vex_drop(r)) return;
+  vex_http_map_release(r->headers);
+  vex_http_bytes_release(r->body);
+  vex_free(r);
+}
+static vex_HttpResponse vex_http_response_new(int status, const char *type, vex_Bytes body) {
+  struct vex_HttpRes *r = vex_alloc(sizeof *r);
+  r->status = status;
+  r->broken = 0;
+  vex_HttpPairs p = { 0 };
+  if (type) vex_http_pairs_add(&p, vex_http_text("content-type", 12), type);
+  r->headers = vex_http_pairs_map(&p);
+  r->body = body;
+  return r;
+}
+static vex_HttpResponse vex_http_response_text(vex_E_HttpStatus status, const char *text) {
+  vex_HttpResponse r = vex_http_response_new(status.tag, vex_http_text("text/plain; charset=utf-8", 25), vex_http_bytes(text, strlen(text)));
+  vex_release_text(text);
+  return r;
+}
+__attribute__((unused)) static vex_HttpResponse vex_http_response_json(vex_E_HttpStatus status, const char *json) {
+  vex_HttpResponse r = vex_http_response_new(status.tag, vex_http_text("application/json", 16), vex_http_bytes(json, strlen(json)));
+  vex_release_text(json);
+  return r;
+}
+__attribute__((unused)) static vex_HttpResponse vex_http_response_bytes(vex_E_HttpStatus status, vex_Bytes bytes, const char *type) {
+  int broken = !vex_http_type_ok(type);
+  vex_HttpResponse r = vex_http_response_new(status.tag, type, bytes);
+  r->broken = broken;
+  return r;
+}
+__attribute__((unused)) static vex_E_HttpStatus vex_HttpResponse_status(vex_HttpResponse r) { return (vex_E_HttpStatus){ r->status }; }
+__attribute__((unused)) static vex_Map vex_HttpResponse_headers(vex_HttpResponse r) { return vex_http_map_share(r->headers); }
+__attribute__((unused)) static vex_Bytes vex_HttpResponse_body(vex_HttpResponse r) {
+  vex_retain(r->body.items);
+  return r->body;
+}
+__attribute__((unused)) static Result_String_Error vex_HttpResponse_text(vex_HttpResponse r) { return vex_http_body_text(r->body); }
+__attribute__((unused)) static Result_HttpResponse_Error vex_HttpResponse_with_header(vex_HttpResponse r, const char *name, const char *value) {
+  const char *lower = vex_http_header_name(name, value);
+  if (!lower) return (Result_HttpResponse_Error){ 0, 0, (VexError){ VEX_KIND_InvalidHeaderError, 0, 0 } };
+  struct vex_HttpRes *n = vex_alloc(sizeof *n);
+  n->status = r->status;
+  n->broken = r->broken && strcmp(lower, "content-type") != 0;
+  n->headers = vex_http_map_set(r->headers, lower, vex_share(value));
+  vex_retain(r->body.items);
+  n->body = r->body;
+  return (Result_HttpResponse_Error){ 1, n, (VexError){ 0, 0, 0 } };
+}
+__attribute__((unused)) static int64_t vex_HttpStatus_code(vex_E_HttpStatus s) { return vex_http_codes[s.tag]; }
+static int vex_http_status_of(int code) {
+  for (int i = 1; i < (int)(sizeof vex_http_codes / sizeof *vex_http_codes); i++)
+    if (vex_http_codes[i] == code) return i;
+  return 0;
+}
+
+/* Settings and stops. */
+__attribute__((unused)) static vex_HttpServer vex_http_server(int64_t port, int64_t max_body, int64_t header_ms, int64_t stop_ms) {
+  return (vex_HttpServer){ port, max_body < 0 ? 0 : max_body, header_ms, stop_ms };
+}
+__attribute__((unused)) static vex_Stop vex_http_stop_new(int on_signal) {
+  struct vex_StopCell *s = vex_alloc(sizeof *s);
+  s->fired = 0;
+  s->on_signal = on_signal;
+  s->servers = 0;
+  return s;
+}
+static void vex_http_stop_release(vex_Stop s) {
+  if (vex_drop(s)) vex_free(s);
+}
+/* A task waiting on a descriptor or a time goes on now, as if it came. */
+static void vex_wait_cut(vex_Task *t) {
+  if (t->fd < 0 && !t->timer_at) return;
+  if (t->fd >= 0) {
+    int fd = t->fd;
+    vex_fd_remove(t);
+    vex_fd_update(fd);
+  }
+  vex_timer_remove(t);
+  t->fd = -1;
+  t->until = -1;
+  vex_ready_push(t);
+}
+
+/* The server. */
+struct vex_Serve {
+  vex_Frame frame;
+  Result_Nothing_Error result;
+  vex_HttpServer settings;
+  vex_Stop stop;
+  vex_AsyncFn_HttpRequest_to_HttpResponse handler;
+  int fd, stopping;
+  VexError failed;  /* why it could not listen */
+  vex_Task *task;
+  vex_Conn *conns;
+  int64_t count;
+  vex_Serve *stop_next;
+};
+struct vex_Conn {
+  vex_Frame frame;
+  int result;
+  vex_Serve *server;
+  vex_Conn *before, *after;
+  vex_Task *task;
+  int fd, idle, closing, linger, chunked, trailers, keep, is_head;
+  char *in;  /* what was read and not used yet: malloc(3), the loop's own */
+  size_t len, cap, used;
+  int64_t until, length;
+  int method;
+  const char *path;
+  vex_Map query;
+  vex_HttpPairs headers;
+  char *body;
+  size_t body_len, body_cap;
+  char *out;
+  size_t out_len, out_at, out_cap;
+};
+static VexError vex_http_error(int kind) { return (VexError){ kind, 0, 0 }; }
+static void vex_http_nonblocking(int fd) {
+  fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+  fcntl(fd, F_SETFD, FD_CLOEXEC);
+}
+/* Listens on every address of the machine, IPv6 and IPv4 when it can. */
+static VexError vex_http_listen(int64_t port, int *out) {
+  if (port < 1 || port > 65535) return vex_http_error(VEX_KIND_AddressError);
+  int one = 1, zero = 0, fd = socket(AF_INET6, SOCK_STREAM, 0), code = 0;
+  if (fd >= 0) {
+    struct sockaddr_in6 a;
+    memset(&a, 0, sizeof a);
+    a.sin6_family = AF_INET6;
+    a.sin6_port = htons((uint16_t)port);
+    a.sin6_addr = in6addr_any;
+    setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &zero, sizeof zero);
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    if (bind(fd, (struct sockaddr *)&a, sizeof a) != 0) {
+      code = errno;
+      close(fd);
+      fd = -1;
+    }
+  }
+  if (fd < 0 && code != EADDRINUSE && code != EACCES && code != EPERM) {
+    fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) return vex_http_error(VEX_KIND_AddressError);
+    struct sockaddr_in a;
+    memset(&a, 0, sizeof a);
+    a.sin_family = AF_INET;
+    a.sin_port = htons((uint16_t)port);
+    a.sin_addr.s_addr = htonl(INADDR_ANY);
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    if (bind(fd, (struct sockaddr *)&a, sizeof a) != 0) {
+      code = errno;
+      close(fd);
+      fd = -1;
+    }
+  }
+  if (fd < 0)
+    return vex_http_error(code == EADDRINUSE ? VEX_KIND_PortInUseError : code == EACCES || code == EPERM ? VEX_KIND_PortPermissionError : VEX_KIND_AddressError);
+  if (listen(fd, 4096) != 0) {
+    code = errno;
+    close(fd);
+    return vex_http_error(code == EADDRINUSE ? VEX_KIND_PortInUseError : VEX_KIND_AddressError);
+  }
+  vex_http_nonblocking(fd);
+  *out = fd;
+  return vex_http_error(0);
+}
+static void vex_serve_unlist(vex_Serve *S) {
+  for (vex_Serve **p = &S->stop->servers; *p; p = &(*p)->stop_next)
+    if (*p == S) {
+      *p = S->stop_next;
+      break;
+    }
+}
+static void vex_serve_end(vex_Serve *S) {
+  if (S->fd >= 0) {
+    vex_serve_unlist(S);
+    close(S->fd);
+    S->fd = -1;
+  }
+  if (S->stop) vex_http_stop_release(S->stop);
+  S->stop = 0;
+  vex_release_env(S->handler.env);
+  S->handler.env = 0;
+}
+static void vex_conn_ended(vex_Task *t);
+static int vex_conn_step(vex_Frame *f);
+static void vex_conn_cancel(vex_Frame *f);
+static void vex_conn_start(vex_Serve *S, int fd) {
+  int one = 1;
+  vex_http_nonblocking(fd);
+  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+#ifdef SO_NOSIGPIPE
+  setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+#endif
+  vex_Conn *c = vex_frame_new(sizeof *c, vex_conn_step, vex_conn_cancel);
+  c->server = S;
+  c->fd = fd;
+  c->after = S->conns;
+  if (S->conns) S->conns->before = c;
+  S->conns = c;
+  S->count++;
+  c->task = vex_spawn(&c->frame);
+  c->task->on_end = vex_conn_ended;
+}
+/* It listens as soon as serve is called, so a test can spawn it then send it requests at
+   once. Each connection's task is owned by this frame: a stopped program cancels them with it. */
+static int vex_serve_step(vex_Frame *f) {
+  vex_Serve *S = (vex_Serve *)f;
+  switch (S->frame.state) {
+  case 0:
+    S->task = vex_running;
+    if (S->fd < 0) {
+      S->result = (Result_Nothing_Error){ 0, 0, S->failed };
+      vex_serve_end(S);
+      return VEX_DONE;
+    }
+    S->frame.state = 1;
+  /* fallthrough */
+  case 1:
+    for (int n = 0; !S->stop->fired; n++) {
+      if (n == 64) return vex_wait_fd(S->fd, POLLIN);
+      int fd = accept(S->fd, 0, 0);
+      if (fd >= 0) {
+        vex_conn_start(S, fd);
+        continue;
+      }
+      if (errno == EINTR || errno == ECONNABORTED) continue;
+      if (errno == EAGAIN || errno == EWOULDBLOCK) return vex_wait_fd(S->fd, POLLIN);
+      /* Out of descriptors, or another failure: it tries again a little later, rather
+         than at once. */
+      return vex_wait_until(vex_sleep_until(100));
+    }
+    vex_serve_unlist(S);
+    close(S->fd);
+    S->fd = -1;
+    S->stopping = 1;
+    for (vex_Conn *c = S->conns; c; c = c->after)
+      if (c->idle) vex_wait_cut(c->task);
+    S->frame.state = 2;
+  /* fallthrough */
+  case 2:
+    if (S->count) return VEX_JOIN;
+    S->result = (Result_Nothing_Error){ 1, 0, (VexError){ 0, 0, 0 } };
+    vex_serve_end(S);
+    return VEX_DONE;
+  }
+  return VEX_DONE;
+}
+static void vex_serve_cancel(vex_Frame *f) { vex_serve_end((vex_Serve *)f); }
+__attribute__((unused)) static vex_Frame *vex_HttpServer_serve(vex_HttpServer settings, vex_Stop stop, vex_AsyncFn_HttpRequest_to_HttpResponse handler) {
+  vex_Serve *S = vex_frame_new(sizeof *S, vex_serve_step, vex_serve_cancel);
+  S->settings = settings;
+  S->stop = vex_http_share(stop);
+  S->handler = handler;
+  S->handler.env = vex_share_env(handler.env);
+  S->fd = -1;
+  S->failed = vex_http_listen(settings.port, &S->fd);
+  if (S->fd >= 0) {
+    S->stop_next = stop->servers;
+    stop->servers = S;
+  }
+  return &S->frame;
+}
+/* stop.now(): each server serving until it stops; once is enough. */
+__attribute__((unused)) static int vex_Stop_now(vex_Stop s) {
+  if (s->fired) return 0;
+  s->fired = 1;
+  for (vex_Serve *S = s->servers; S; S = S->stop_next)
+    if (S->task) vex_wait_cut(S->task);
+  return 0;
+}
+
+/* A connection. */
+static void vex_conn_request_drop(vex_Conn *c) {
+  if (c->path) vex_release_text(c->path);
+  c->path = 0;
+  if (c->query.keys) vex_http_map_release(c->query);
+  memset(&c->query, 0, sizeof c->query);
+  vex_http_pairs_drop(&c->headers);
+  free(c->body);
+  c->body = 0;
+  c->body_len = c->body_cap = 0;
+}
+static void vex_conn_free(vex_Conn *c) {
+  if (c->fd >= 0) close(c->fd);
+  c->fd = -1;
+  vex_conn_request_drop(c);
+  free(c->in);
+  free(c->out);
+  c->in = c->out = 0;
+  vex_Serve *S = c->server;
+  if (c->before) c->before->after = c->after;
+  else S->conns = c->after;
+  if (c->after) c->after->before = c->before;
+  S->count--;
+}
+/* Its frame and task are freed once it ended; the server waits for its last one. */
+static void vex_conn_ended(vex_Task *t) {
+  vex_Conn *c = (vex_Conn *)t->frame;
+  vex_Serve *S = c->server;
+  vex_free(c);
+  vex_task_free(t);
+  if (S->stopping && S->count == 0) vex_ready_push(S->task);
+}
+static void vex_conn_cancel(vex_Frame *f) { vex_conn_free((vex_Conn *)f); }
+/* Reads what is there, keeping up to max bytes: >0 read, 0 the client closed, -1 nothing
+   yet, -2 failed, -3 full. */
+static int vex_conn_read(vex_Conn *c, size_t max) {
+  if (c->len >= max) return -3;
+  if (c->len == c->cap) {
+    size_t cap = c->cap ? c->cap * 2 : 4096;
+    if (cap > max) cap = max;
+    char *in = realloc(c->in, cap);
+    if (!in) vex_out_of_memory();
+    c->in = in;
+    c->cap = cap;
+  }
+  ssize_t n = read(c->fd, c->in + c->len, c->cap - c->len);
+  if (n > 0) {
+    c->len += (size_t)n;
+    return 1;
+  }
+  if (n == 0) return 0;
+  return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR ? -1 : -2;
+}
+static void vex_conn_drop_front(vex_Conn *c, size_t n) {
+  memmove(c->in, c->in + n, c->len - n);
+  c->len -= n;
+}
+static void vex_conn_out_add(vex_Conn *c, const char *s, size_t n) {
+  if (c->out_len + n > c->out_cap) {
+    size_t cap = c->out_cap ? c->out_cap : 512;
+    while (cap < c->out_len + n) cap *= 2;
+    char *o = realloc(c->out, cap);
+    if (!o) vex_out_of_memory();
+    c->out = o;
+    c->out_cap = cap;
+  }
+  memcpy(c->out + c->out_len, s, n);
+  c->out_len += n;
+}
+static void vex_conn_out_text(vex_Conn *c, const char *s) { vex_conn_out_add(c, s, strlen(s)); }
+/* The response, written to c->out. */
+static void vex_conn_write(vex_Conn *c, int status, vex_Map headers, const char *body, size_t n) {
+  char line[96];
+  time_t now = time(0);
+  struct tm g;
+  gmtime_r(&now, &g);
+  c->out_len = 0;
+  snprintf(line, sizeof line, "HTTP/1.1 %d %s\r\n", vex_http_codes[status], vex_http_reasons[status]);
+  vex_conn_out_text(c, line);
+  for (int64_t i = 0; i < headers.length; i++) {
+    vex_conn_out_text(c, ((const char **)headers.keys)[i]);
+    vex_conn_out_add(c, ": ", 2);
+    vex_conn_out_text(c, ((const char **)headers.values)[i]);
+    vex_conn_out_add(c, "\r\n", 2);
+  }
+  int code = vex_http_codes[status], empty = code == 204 || code == 304;
+  if (!empty) {
+    snprintf(line, sizeof line, "content-length: %zu\r\n", n);
+    vex_conn_out_text(c, line);
+  }
+  strftime(line, sizeof line, "date: %a, %d %b %Y %H:%M:%S GMT\r\n", &g);
+  vex_conn_out_text(c, line);
+  if (c->closing) vex_conn_out_text(c, "connection: close\r\n");
+  vex_conn_out_add(c, "\r\n", 2);
+  if (!empty && !c->is_head) vex_conn_out_add(c, body, n);
+}
+/* An answer of the server itself, after which it closes the connection. */
+static void vex_conn_refuse(vex_Conn *c, int code) {
+  vex_conn_request_drop(c);
+  c->closing = 1;
+  c->linger = 1;
+  c->is_head = 0;
+  int status = vex_http_status_of(code);
+  vex_HttpPairs p = { 0 };
+  vex_http_pairs_add(&p, vex_http_text("content-type", 12), vex_http_text("text/plain; charset=utf-8", 25));
+  vex_Map h = vex_http_pairs_map(&p);
+  vex_conn_write(c, status, h, vex_http_reasons[status], strlen(vex_http_reasons[status]));
+  vex_http_map_release(h);
+}
+/* Where the head of the request at the front ends, after its empty line: 0 when it is
+   not all there yet. Empty lines before it are dropped. */
+static size_t vex_http_head_end(vex_Conn *c) {
+  size_t skip = 0;
+  while (skip < c->len && (c->in[skip] == '\r' || c->in[skip] == '\n')) skip++;
+  if (skip) vex_conn_drop_front(c, skip);
+  for (size_t i = 3; i < c->len; i++)
+    if (c->in[i] == '\n' && c->in[i - 1] == '\r' && c->in[i - 2] == '\n' && c->in[i - 3] == '\r') return i + 1;
+  return 0;
+}
+/* Header lines from p to e, each ending with CRLF, into pairs: 0, or 400. */
+static int vex_http_header_lines(const char *p, const char *e, vex_HttpPairs *out) {
+  while (p < e) {
+    const char *eol = p;
+    while (eol + 1 < e && !(eol[0] == '\r' && eol[1] == '\n')) eol++;
+    if (eol + 1 >= e) return 400;
+    const char *colon = p;
+    while (colon < eol && *colon != ':') colon++;
+    if (colon == p || colon == eol) return 400;
+    for (const char *k = p; k < colon; k++)
+      if (!vex_http_token_char((unsigned char)*k)) return 400;
+    const char *v = colon + 1, *ve = eol;
+    while (v < ve && (*v == ' ' || *v == '\t')) v++;
+    while (ve > v && (ve[-1] == ' ' || ve[-1] == '\t')) ve--;
+    if (!vex_http_value_ok(v, (size_t)(ve - v))) return 400;
+    const char *value = vex_http_utf8(v, (size_t)(ve - v));
+    if (!value) return 400;
+    vex_http_header_add(out, vex_http_lower(p, (size_t)(colon - p)), value);
+    p = eol + 2;
+  }
+  return 0;
+}
+static const char *vex_http_header_of(vex_HttpPairs *p, const char *name) {
+  int64_t i = vex_http_pairs_find(p, name);
+  return i < 0 ? 0 : p->values[i];
+}
+/* Whether a list of tokens, like a Connection header, holds this one, in any case. */
+static int vex_http_has_token(const char *list, const char *token) {
+  size_t n = strlen(token);
+  for (const char *p = list; *p;) {
+    while (*p == ' ' || *p == '\t' || *p == ',') p++;
+    const char *e = p;
+    while (*e && *e != ',') e++;
+    const char *t = e;
+    while (t > p && (t[-1] == ' ' || t[-1] == '\t')) t--;
+    if ((size_t)(t - p) == n && strncasecmp(p, token, n) == 0) return 1;
+    p = e;
+  }
+  return 0;
+}
+/* The request's head, which ends at end: 0 once read, or the status to answer. */
+static int vex_conn_head(vex_Conn *c, size_t end) {
+  const char *p = c->in, *e = c->in + end - 2;
+  const char *eol = p;
+  while (!(eol[0] == '\r' && eol[1] == '\n')) eol++;
+  const char *sp1 = memchr(p, ' ', (size_t)(eol - p));
+  if (!sp1 || sp1 == p) return 400;
+  const char *sp2 = memchr(sp1 + 1, ' ', (size_t)(eol - sp1 - 1));
+  if (!sp2 || sp2 == sp1 + 1 || memchr(sp2 + 1, ' ', (size_t)(eol - sp2 - 1))) return 400;
+  for (const char *k = p; k < sp1; k++)
+    if (!vex_http_token_char((unsigned char)*k)) return 400;
+  size_t vn = (size_t)(eol - sp2 - 1);
+  const char *v = sp2 + 1;
+  if (vn != 8 || strncmp(v, "HTTP/", 5) != 0 || v[5] < '0' || v[5] > '9' || v[6] != '.' || v[7] < '0' || v[7] > '9') return 400;
+  if (v[5] != '1') return 505;
+  int minor = v[7] - '0';
+  c->method = 0;
+  for (int i = 1; i < (int)(sizeof vex_http_method_names / sizeof *vex_http_method_names); i++)
+    if (strlen(vex_http_method_names[i]) == (size_t)(sp1 - p) && strncmp(p, vex_http_method_names[i], (size_t)(sp1 - p)) == 0) c->method = i;
+  if (!c->method) return 501;
+  c->is_head = strcmp(vex_http_method_names[c->method], "HEAD") == 0;
+  const char *t = sp1 + 1;
+  size_t tn = (size_t)(sp2 - t);
+  if (*t != '/') return 400;
+  for (size_t i = 0; i < tn; i++)
+    if ((unsigned char)t[i] < 33 || (unsigned char)t[i] > 126) return 400;
+  if (!vex_http_target(t, tn, &c->path, &c->query)) return 400;
+  if (vex_http_header_lines(eol + 2, e, &c->headers)) return 400;
+  const char *host = vex_http_header_of(&c->headers, "host");
+  if (minor >= 1 && (!host || strchr(host, ','))) return 400;
+  const char *te = vex_http_header_of(&c->headers, "transfer-encoding"), *cl = vex_http_header_of(&c->headers, "content-length");
+  c->chunked = 0;
+  c->length = 0;
+  if (te) {
+    if (cl || minor == 0) return 400;
+    if (strcasecmp(te, "chunked") != 0) return 501;
+    c->chunked = 1;
+  } else if (cl) {
+    if (!*cl) return 400;
+    int64_t n = 0;
+    for (const char *k = cl; *k; k++) {
+      if (*k < '0' || *k > '9') return 400;
+      if (n > (INT64_MAX - 9) / 10) return 413;
+      n = n * 10 + (*k - '0');
+    }
+    if (n > c->server->settings.max_body) return 413;
+    c->length = n;
+  }
+  const char *connection = vex_http_header_of(&c->headers, "connection");
+  c->keep = minor >= 1 && !(connection && vex_http_has_token(connection, "close"));
+  /* A client asking before it sends its body is told to go on. */
+  const char *expect = vex_http_header_of(&c->headers, "expect");
+  if (expect && strcasecmp(expect, "100-continue") == 0 && minor >= 1 && (c->chunked || c->length > 0)) {
+    static const char go_on[] = "HTTP/1.1 100 Continue\r\n\r\n";
+    ssize_t w = send(c->fd, go_on, sizeof go_on - 1, 0);
+    (void)w;
+  }
+  return 0;
+}
+static void vex_body_add(vex_Conn *c, const char *s, size_t n) {
+  if (c->body_len + n > c->body_cap) {
+    size_t cap = c->body_cap ? c->body_cap : 1024;
+    while (cap < c->body_len + n) cap *= 2;
+    char *b = realloc(c->body, cap);
+    if (!b) vex_out_of_memory();
+    c->body = b;
+    c->body_cap = cap;
+  }
+  memcpy(c->body + c->body_len, s, n);
+  c->body_len += n;
+}
+/* The body at the front, once its head was read: 1 when it is all there (used then says
+   how many bytes it took), 0 for more, or the status to answer. A chunked body is decoded
+   chunk by chunk, each one dropped from the front once copied. */
+static int vex_conn_body(vex_Conn *c) {
+  if (!c->chunked) {
+    if (c->len < (size_t)c->length) return 0;
+    vex_body_add(c, c->in, (size_t)c->length);
+    c->used = (size_t)c->length;
+    return 1;
+  }
+  for (;;) {
+    const char *p = c->in;
+    size_t eol = 0;
+    while (eol + 1 < c->len && !(p[eol] == '\r' && p[eol + 1] == '\n')) eol++;
+    if (eol + 1 >= c->len) return c->len > 4096 ? 400 : 0;
+    if (c->trailers) {
+      vex_conn_drop_front(c, eol + 2);
+      if (eol == 0) {
+        c->used = 0;
+        return 1;
+      }
+      continue;
+    }
+    size_t i = 0;
+    uint64_t size = 0;
+    while (i < eol && vex_http_hex((unsigned char)p[i]) >= 0) {
+      if (size > ((uint64_t)1 << 59)) return 413;
+      size = size * 16 + (uint64_t)vex_http_hex((unsigned char)p[i]);
+      i++;
+    }
+    if (i == 0 || (i < eol && p[i] != ';' && p[i] != ' ' && p[i] != '\t')) return 400;
+    if (size == 0) {
+      vex_conn_drop_front(c, eol + 2);
+      c->trailers = 1;
+      continue;
+    }
+    if (c->body_len + size > (uint64_t)c->server->settings.max_body) return 413;
+    size_t need = eol + 2 + (size_t)size + 2;
+    if (c->len < need) return 0;
+    if (p[need - 2] != '\r' || p[need - 1] != '\n') return 400;
+    vex_body_add(c, p + eol + 2, (size_t)size);
+    vex_conn_drop_front(c, need);
+  }
+}
+/* The request read, given to the handler; the connection keeps nothing of it. */
+static vex_HttpRequest vex_conn_request(vex_Conn *c) {
+  struct vex_HttpReq *r = vex_alloc(sizeof *r);
+  r->method = c->method;
+  r->url = 0;
+  r->path = c->path;
+  r->query = c->query;
+  r->headers = vex_http_pairs_map(&c->headers);
+  r->body = vex_http_bytes(c->body ? c->body : "", c->body_len);
+  c->path = 0;
+  memset(&c->query, 0, sizeof c->query);
+  free(c->body);
+  c->body = 0;
+  c->body_len = c->body_cap = 0;
+  return r;
+}
+/* States: 1 reading a head, 2 a body, 3 the handler answering, 4 writing, 5 reading what
+   is left before closing, after an answer of the server itself. */
+static int vex_conn_step(vex_Frame *f) {
+  vex_Conn *c = (vex_Conn *)f;
+  vex_Serve *S = c->server;
+  int late, r;
+  size_t end = 0;
+  switch (c->frame.state) {
+  case 1: goto reading_head;
+  case 2: goto reading_body;
+  case 3: goto handled;
+  case 4: goto writing;
+  case 5: goto lingering;
+  default: break;
+  }
+next_request:
+  if (c->used) vex_conn_drop_front(c, c->used);
+  c->used = 0;
+  c->trailers = 0;
+  c->until = vex_sleep_until(S->settings.header_ms);
+  c->frame.state = 1;
+reading_head:
+  for (;;) {
+    late = vex_took_too_long();
+    end = vex_http_head_end(c);
+    if (end) break;
+    if (c->len > VEX_HTTP_HEAD_MAX) {
+      vex_conn_refuse(c, 431);
+      goto write;
+    }
+    if (late || (S->stopping && c->len == 0)) {
+      if (c->len == 0) goto close;
+      vex_conn_refuse(c, 408);
+      goto write;
+    }
+    r = vex_conn_read(c, VEX_HTTP_HEAD_MAX + 1024);
+    if (r == 0 || r == -2) goto close;
+    if (r == -1) {
+      c->idle = c->len == 0;
+      return vex_wait_fd_until(c->fd, POLLIN, c->until);
+    }
+  }
+  c->idle = 0;
+  if (end > VEX_HTTP_HEAD_MAX + 2) {
+    vex_conn_refuse(c, 431);
+    goto write;
+  }
+  r = vex_conn_head(c, end);
+  if (r) {
+    vex_conn_refuse(c, r);
+    goto write;
+  }
+  vex_conn_drop_front(c, end);
+  c->until = vex_sleep_until(S->settings.header_ms);
+  c->frame.state = 2;
+reading_body:
+  for (;;) {
+    late = vex_took_too_long();
+    r = vex_conn_body(c);
+    if (r == 1) break;
+    if (r > 1) {
+      vex_conn_refuse(c, r);
+      goto write;
+    }
+    if (late) {
+      vex_conn_refuse(c, 408);
+      goto write;
+    }
+    r = vex_conn_read(c, (c->chunked ? (size_t)S->settings.max_body + 4096 : (size_t)c->length) + VEX_HTTP_HEAD_MAX);
+    if (r == 0 || r == -2) goto close;
+    if (r == -3) {
+      vex_conn_refuse(c, 413);
+      goto write;
+    }
+    if (r == -1) return vex_wait_fd_until(c->fd, POLLIN, c->until);
+  }
+  c->frame.state = 3;
+  {
+    vex_HttpRequest request = vex_conn_request(c);
+    c->frame.callee = S->handler.fn(S->handler.env, request);
+    vex_http_request_release(request);
+  }
+  return VEX_CALL;
+handled: {
+  vex_HttpResponse response = ((vex_http_A *)c->frame.callee)->result;
+  vex_free(c->frame.callee);
+  c->frame.callee = 0;
+  vex_http_pairs_drop(&c->headers);
+  c->closing = !c->keep || S->stopping;
+  if (response->broken) {
+    vex_HttpPairs p = { 0 };
+    vex_Map h = vex_http_pairs_map(&p);
+    vex_conn_write(c, vex_http_status_of(500), h, "", 0);
+    vex_http_map_release(h);
+  } else vex_conn_write(c, response->status, response->headers, (const char *)response->body.items, (size_t)response->body.length);
+  vex_http_response_release(response);
+}
+write:
+  c->out_at = 0;
+  c->frame.state = 4;
+  c->until = vex_sleep_until(S->settings.header_ms);
+writing:
+  if (vex_took_too_long()) goto close;
+  while (c->out_at < c->out_len) {
+#ifdef MSG_NOSIGNAL
+    ssize_t n = send(c->fd, c->out + c->out_at, c->out_len - c->out_at, MSG_NOSIGNAL);
+#else
+    ssize_t n = send(c->fd, c->out + c->out_at, c->out_len - c->out_at, 0);
+#endif
+    if (n > 0) {
+      c->out_at += (size_t)n;
+      c->until = vex_sleep_until(S->settings.header_ms);
+      continue;
+    }
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return vex_wait_fd_until(c->fd, POLLOUT, c->until);
+    goto close;
+  }
+  c->out_len = c->out_at = 0;
+  if (!c->closing) goto next_request;
+  if (!c->linger) goto close;
+  /* What the client still sends is read and dropped for a moment, so closing does not
+     reset the connection before it read the answer. */
+  shutdown(c->fd, SHUT_WR);
+  c->until = vex_sleep_until(1000);
+  c->frame.state = 5;
+lingering:
+  for (;;) {
+    char junk[4096];
+    if (vex_took_too_long()) goto close;
+    ssize_t n = read(c->fd, junk, sizeof junk);
+    if (n > 0) continue;
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return vex_wait_fd_until(c->fd, POLLIN, c->until);
+    goto close;
+  }
+close:
+  vex_conn_free(c);
+  return VEX_DONE;
+}
+
+/* The client. */
+typedef struct {
+  vex_Frame frame;
+  Result_HttpResponse_Error result;
+  vex_HttpRequest request;
+  int fd, is_head;
+  int64_t limit, until;
+  char *out, *in;
+  size_t out_len, out_at, len, cap;
+} vex_Fetch;
+static void vex_fetch_end(vex_Fetch *F) {
+  if (F->fd >= 0) close(F->fd);
+  F->fd = -1;
+  if (F->request) vex_http_request_release(F->request);
+  F->request = 0;
+  free(F->out);
+  free(F->in);
+  F->out = F->in = 0;
+}
+static int vex_fetch_failed(vex_Fetch *F, VexError e) {
+  F->result = (Result_HttpResponse_Error){ 0, 0, e };
+  vex_fetch_end(F);
+  return VEX_DONE;
+}
+static int vex_fetch_late(vex_Fetch *F) {
+  char text[96];
+  snprintf(text, sizeof text, "No response came within %lld millisecond%s.", (long long)F->limit, F->limit == 1 ? "" : "s");
+  return vex_fetch_failed(F, (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) });
+}
+/* The response read until here: 1 with it in result, 0 when more is needed (and the
+   connection is still open), or -1 when it is not valid HTTP. */
+static int vex_fetch_parse(vex_Fetch *F, int ended) {
+  size_t head = 0;
+  for (size_t i = 3; i < F->len; i++)
+    if (F->in[i] == '\n' && F->in[i - 1] == '\r' && F->in[i - 2] == '\n' && F->in[i - 3] == '\r') {
+      head = i + 1;
+      break;
+    }
+  if (!head) return ended ? -1 : 0;
+  const char *p = F->in, *eol = p;
+  while (!(eol[0] == '\r' && eol[1] == '\n')) eol++;
+  if (eol - p < 12 || strncmp(p, "HTTP/1.", 7) != 0 || p[8] != ' ' || p[9] < '1' || p[9] > '5' || p[10] < '0' || p[10] > '9' || p[11] < '0' || p[11] > '9' ||
+      (eol - p > 12 && p[12] != ' '))
+    return -1;
+  int code = (p[9] - '0') * 100 + (p[10] - '0') * 10 + (p[11] - '0');
+  int status = vex_http_status_of(code);
+  if (!status) return -1;
+  vex_HttpPairs headers = { 0 };
+  if (vex_http_header_lines(eol + 2, F->in + head - 2, &headers)) {
+    vex_http_pairs_drop(&headers);
+    return -1;
+  }
+  const char *te = vex_http_header_of(&headers, "transfer-encoding"), *cl = vex_http_header_of(&headers, "content-length");
+  char *body = 0;
+  size_t body_len = 0, at = head;
+  int result = 1;
+  if (F->is_head || code == 204 || code == 304) {
+  } else if (te && strcasecmp(te, "chunked") == 0) {
+    for (;;) {
+      size_t eol2 = at;
+      while (eol2 + 1 < F->len && !(F->in[eol2] == '\r' && F->in[eol2 + 1] == '\n')) eol2++;
+      if (eol2 + 1 >= F->len) { result = ended ? -1 : 0; break; }
+      size_t i = at;
+      uint64_t size = 0;
+      while (i < eol2 && vex_http_hex((unsigned char)F->in[i]) >= 0 && size < ((uint64_t)1 << 59)) size = size * 16 + (uint64_t)vex_http_hex((unsigned char)F->in[i++]);
+      if (i == at) { result = -1; break; }
+      if (size == 0) break;
+      if (F->len < eol2 + 2 + size + 2) { result = ended ? -1 : 0; break; }
+      char *b = realloc(body, body_len + size + 1);
+      if (!b) vex_out_of_memory();
+      body = b;
+      memcpy(body + body_len, F->in + eol2 + 2, (size_t)size);
+      body_len += (size_t)size;
+      at = eol2 + 2 + (size_t)size + 2;
+    }
+  } else if (cl) {
+    char *e;
+    long long n = strtoll(cl, &e, 10);
+    if (*e || n < 0) result = -1;
+    else if (F->len - head < (size_t)n) result = ended ? -1 : 0;
+    else {
+      body = malloc((size_t)n + 1);
+      if (!body) vex_out_of_memory();
+      memcpy(body, F->in + head, (size_t)n);
+      body_len = (size_t)n;
+    }
+  } else if (!ended) result = 0;
+  else {
+    body_len = F->len - head;
+    body = malloc(body_len + 1);
+    if (!body) vex_out_of_memory();
+    memcpy(body, F->in + head, body_len);
+  }
+  if (result != 1) {
+    free(body);
+    vex_http_pairs_drop(&headers);
+    return result;
+  }
+  struct vex_HttpRes *r = vex_alloc(sizeof *r);
+  r->status = status;
+  r->broken = 0;
+  r->headers = vex_http_pairs_map(&headers);
+  r->body = vex_http_bytes(body ? body : "", body_len);
+  free(body);
+  F->result = (Result_HttpResponse_Error){ 1, r, (VexError){ 0, 0, 0 } };
+  return 1;
+}
+static int vex_fetch_step(vex_Frame *f) {
+  vex_Fetch *F = (vex_Fetch *)f;
+  switch (F->frame.state) {
+  case 0: {
+    const char *host, *authority, *target;
+    int port;
+    if (!vex_http_url(F->request->url, &host, &authority, &port, &target)) return vex_fetch_failed(F, vex_http_error(VEX_KIND_InvalidUrlError));
+    struct addrinfo hints, *found = 0;
+    memset(&hints, 0, sizeof hints);
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    char service[8];
+    snprintf(service, sizeof service, "%d", port);
+    int failed = getaddrinfo(host, service, &hints, &found);
+    vex_release_text(host);
+    if (failed || !found) {
+      vex_release_text(authority);
+      vex_release_text(target);
+      return vex_fetch_failed(F, vex_http_error(VEX_KIND_HostNotFoundError));
+    }
+    F->fd = socket(found->ai_family, SOCK_STREAM, 0);
+    int code = F->fd < 0 ? errno : 0;
+    if (F->fd >= 0) {
+      int one = 1;
+      vex_http_nonblocking(F->fd);
+      setsockopt(F->fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+#ifdef SO_NOSIGPIPE
+      setsockopt(F->fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+#endif
+      if (connect(F->fd, found->ai_addr, found->ai_addrlen) != 0 && errno != EINPROGRESS) code = errno;
+    }
+    freeaddrinfo(found);
+    /* The request, which asks the server to close the connection once it answered. */
+    struct vex_HttpReq *r = F->request;
+    F->is_head = strcmp(vex_http_method_names[r->method], "HEAD") == 0;
+    char *out;
+    size_t n;
+    FILE *w = open_memstream(&out, &n);
+    if (!w) vex_out_of_memory();
+    fprintf(w, "%s %s HTTP/1.1\r\n", vex_http_method_names[r->method], target);
+    if (vex_map_find(r->headers, &(const char *){ "host" }, sizeof(char *), vex_hash_String, vex_key_equals_String) < 0) fprintf(w, "host: %s\r\n", authority);
+    for (int64_t i = 0; i < r->headers.length; i++) fprintf(w, "%s: %s\r\n", ((const char **)r->headers.keys)[i], ((const char **)r->headers.values)[i]);
+    if (r->body.length || (strcmp(vex_http_method_names[r->method], "GET") != 0 && !F->is_head)) fprintf(w, "content-length: %lld\r\n", (long long)r->body.length);
+    fprintf(w, "connection: close\r\n\r\n");
+    if (r->body.length) fwrite(r->body.items, 1, (size_t)r->body.length, w);
+    fclose(w);
+    F->out = out;
+    F->out_len = n;
+    vex_release_text(authority);
+    vex_release_text(target);
+    if (code) return vex_fetch_failed(F, vex_http_error(VEX_KIND_ConnectionRefusedError));
+    F->frame.state = 1;
+    return vex_wait_fd_until(F->fd, POLLOUT, F->until);
+  }
+  case 1: {
+    if (vex_took_too_long()) return vex_fetch_late(F);
+    int code = 0;
+    socklen_t size = sizeof code;
+    if (getsockopt(F->fd, SOL_SOCKET, SO_ERROR, &code, &size) != 0) code = errno;
+    if (code) return vex_fetch_failed(F, vex_http_error(VEX_KIND_ConnectionRefusedError));
+    F->frame.state = 2;
+  }
+  /* fallthrough */
+  case 2:
+    if (vex_took_too_long()) return vex_fetch_late(F);
+    while (F->out_at < F->out_len) {
+#ifdef MSG_NOSIGNAL
+      ssize_t n = send(F->fd, F->out + F->out_at, F->out_len - F->out_at, MSG_NOSIGNAL);
+#else
+      ssize_t n = send(F->fd, F->out + F->out_at, F->out_len - F->out_at, 0);
+#endif
+      if (n > 0) {
+        F->out_at += (size_t)n;
+        continue;
+      }
+      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return vex_wait_fd_until(F->fd, POLLOUT, F->until);
+      /* The server closed the connection: what it answered, if anything, is read. */
+      break;
+    }
+    F->frame.state = 3;
+  /* fallthrough */
+  case 3:
+    for (;;) {
+      int late = vex_took_too_long();
+      if (F->len == F->cap) {
+        size_t cap = F->cap ? F->cap * 2 : 4096;
+        char *in = realloc(F->in, cap);
+        if (!in) vex_out_of_memory();
+        F->in = in;
+        F->cap = cap;
+      }
+      ssize_t n = read(F->fd, F->in + F->len, F->cap - F->len);
+      if (n > 0) {
+        F->len += (size_t)n;
+        int r = vex_fetch_parse(F, 0);
+        if (r == 1) {
+          vex_fetch_end(F);
+          return VEX_DONE;
+        }
+        if (r < 0) return vex_fetch_failed(F, vex_http_error(VEX_KIND_InvalidResponseError));
+        continue;
+      }
+      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
+        if (late) return vex_fetch_late(F);
+        return vex_wait_fd_until(F->fd, POLLIN, F->until);
+      }
+      if (n < 0 && F->len == 0) return vex_fetch_failed(F, vex_http_error(VEX_KIND_ConnectionResetError));
+      int r = vex_fetch_parse(F, 1);
+      if (r == 1) {
+        vex_fetch_end(F);
+        return VEX_DONE;
+      }
+      return vex_fetch_failed(F, vex_http_error(F->len ? VEX_KIND_InvalidResponseError : VEX_KIND_ConnectionResetError));
+    }
+  }
+  return VEX_DONE;
+}
+static void vex_fetch_http_cancel(vex_Frame *f) {
+  vex_Fetch *F = (vex_Fetch *)f;
+  vex_fetch_end(F);
+  if (F->frame.state == -1) {
+    if (F->result.ok) vex_http_response_release(F->result.value);
+    else if (F->result.error.payload && vex_drop(F->result.error.payload)) vex_free(F->result.error.payload);
+  }
+}
+/* The limit starts when the send is awaited. */
+__attribute__((unused)) static vex_Frame *vex_HttpRequest_send(vex_HttpRequest r, int64_t within) {
+  vex_Fetch *F = vex_frame_new(sizeof *F, vex_fetch_step, vex_fetch_http_cancel);
+  F->request = vex_http_share(r);
+  F->fd = -1;
+  F->limit = within;
+  F->until = vex_sleep_until(within);
+  return &F->frame;
+}
+|}
+
 (* A text written in the code, as a C expression: a never-freed VEX_TEXT. *)
 let c_string (s : string) : string = "VEX_TEXT(" ^ c_literal s ^ ")"
 
@@ -6940,6 +8418,10 @@ and mangle = function
   | T_file_writer -> "FileWriter"
   | T_input_reader -> "InputReader"
   | T_input_line -> "InputLine"
+  | T_http_server -> "HttpServer"
+  | T_http_request -> "HttpRequest"
+  | T_http_response -> "HttpResponse"
+  | T_stop -> "Stop"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -6976,6 +8458,10 @@ let rec c_type = function
   | T_file_writer -> "vex_FileWriter"
   | T_input_reader -> "vex_InputReader"
   | T_input_line -> "vex_InputLine"
+  | T_http_server -> "vex_HttpServer"
+  | T_http_request -> "vex_HttpRequest"
+  | T_http_response -> "vex_HttpResponse"
+  | T_stop -> "vex_Stop"
   | T_boolean | T_nothing | T_exit_code -> "int"
   | T_error _ | T_union _ -> "VexError"
   | T_result _ as t -> mangle t
@@ -7558,6 +9044,13 @@ let generate (prog : program) (c : checked) : string =
   need (T_list T_test);
   need (T_result (T_maybe T_string, T_union "InputError"));
   need (T_result (T_duration, T_union "DurationError"));
+  (* What the HTTP runtime uses, in every program: it is only there when it is used. *)
+  need (T_enum "HttpMethod");
+  need (T_enum "HttpStatus");
+  need (T_func (true, [ ("request", T_http_request) ], T_http_response));
+  need (T_result (T_http_response, T_union "HttpError"));
+  need (T_result (T_http_request, T_error "InvalidHeaderError"));
+  need (T_result (T_string, T_error "NotUtf8TextError"));
   List.iter (fun (_, _, _, r) -> need r) methods;
   List.iter
     (fun d -> if d.tparams_decl = [] then need (resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos; tfunc = None }))
@@ -7787,6 +9280,8 @@ let generate (prog : program) (c : checked) : string =
     | T_line_reader | T_line | T_file_writer -> true
     (* A line read from the console, kept until no reader or line uses it. *)
     | T_input_reader | T_input_line -> true
+    (* Requests, responses and stops are blocks of the runtime (see HTTP in the runtime). *)
+    | T_http_request | T_http_response | T_stop -> true
     (* Bytes are in a block of their own, counted even when empty. *)
     | T_bytes -> true
     | T_async t -> counted t
@@ -7817,6 +9312,7 @@ let generate (prog : program) (c : checked) : string =
     | T_task _ -> x
     | T_channel _ -> sprintf "vex_chan_end_share(%s)" x
     | T_sender _ -> sprintf "vex_chan_share(%s)" x
+    | T_http_request | T_http_response | T_stop -> sprintf "vex_http_share(%s)" x
     | T_func _ ->
         let f = fresh () in
         sprintf "({ __auto_type %s = %s; %s.env = vex_share_env(%s.env); %s; })" f x f f f
@@ -7830,6 +9326,9 @@ let generate (prog : program) (c : checked) : string =
     | T_task _ -> ""
     | T_channel _ -> sprintf "vex_chan_end_release(%s); " x
     | T_sender _ -> sprintf "vex_chan_release(%s); " x
+    | T_http_request -> sprintf "vex_http_request_release(%s); " x
+    | T_http_response -> sprintf "vex_http_response_release(%s); " x
+    | T_stop -> sprintf "vex_http_stop_release(%s); " x
     | T_func _ -> sprintf "vex_release_env((%s).env); " x
     | t when counted t -> sprintf "%s(%s); " (memory_fn "release" t) x
     | _ -> ""
@@ -8312,6 +9811,12 @@ let generate (prog : program) (c : checked) : string =
     (* A path, a file and a folder are each the path's text. *)
     | Call ("Path", [ a ]) -> gen ret a.value
     | Call (("File" | "Directory"), [ a ]) -> gen ret a.value
+    (* HTTP values: their arguments in written order, given to the runtime, which keeps them. *)
+    | Call ("HttpServer", args) ->
+        gen_call ret "vex_http_server" [] [ ("port", T_integer); ("max_body_size", T_integer); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
+    | Call ("HttpRequest", args) ->
+        gen_call ret "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes) ] args
+    | Call ("Stop", []) -> "vex_http_stop_new(0)"
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, param_tys, cret) ->
@@ -8420,6 +9925,22 @@ let generate (prog : program) (c : checked) : string =
         else
           let r = fresh () in
           sprintf "({ %s__auto_type %s = %s(%s); %s%s; })" (String.concat "" decls) r fn (String.concat ", " passed) releases r
+    | Static ("Stop", "on_signal", []) -> "vex_http_stop_new(1)"
+    | Static ("HttpResponse", "text", args) ->
+        gen_call ret "vex_http_response_text" [] [ ("status", T_enum "HttpStatus"); ("text", T_string) ] args
+    | Static ("HttpResponse", "bytes", args) ->
+        gen_call ret "vex_http_response_bytes" [] [ ("status", T_enum "HttpStatus"); ("bytes", T_bytes); ("content_type", T_string) ] args
+    | Static ("HttpResponse", "json", args) ->
+        (* The status, then the value, written as JSON like to_json(). *)
+        let status = List.find (fun a -> a.arg_name = "status") args and value = List.find (fun a -> a.arg_name = "value") args in
+        let t = ty_of value.value in
+        let st = fresh () and x = fresh () and o = fresh () in
+        let first, second =
+          let s = sprintf "vex_E_HttpStatus %s = %s; " st (gen ret status.value) and v = sprintf "%s %s = %s; " (c_type t) x (gen ret value.value) in
+          if (List.hd args).arg_name = "status" then (s, v) else (v, s)
+        in
+        sprintf "({ %s%svex_JsonOut %s = { 0, 0, 0 }; %s(&%s, %s); %svex_http_response_json(%s, vex_out_done(&%s)); })" first second o
+          (json_writer t) o x (release t x) st o
     | Static _ -> assert false
     | Method (receiver, "to_json", []) ->
         let t = ty_of receiver and x = fresh () and o = fresh () in
@@ -8501,6 +10022,7 @@ let generate (prog : program) (c : checked) : string =
             f ^ ".env" )
         in
         gen_call ~borrow:true ~after:(release rt r) ret (f ^ ".fn") [ first ] params args
+    | Method (receiver, "code", []) when ty_of receiver = T_enum "HttpStatus" -> sprintf "vex_HttpStatus_code(%s)" (gen ret receiver)
     | Method (receiver, "message", []) when is_error (ty_of receiver) && declared unions (ty_of receiver) = None ->
         let x = fresh () and r = fresh () in
         sprintf "({ VexError %s = %s; const char *%s = vex_error_message(%s); %s%s; })" x (gen ret receiver) r x
@@ -9227,6 +10749,8 @@ let generate (prog : program) (c : checked) : string =
         match sub rt with
         | T_channel _ when m = "receive" -> true
         | T_sender _ when m = "send" -> true
+        | T_http_server when m = "serve" -> true
+        | T_http_request when m = "send" -> true
         | T_contract _ -> true
         | (T_user (n, _) | T_error n)
           when (not (Hashtbl.mem c.methods_tbl (n, m)))
@@ -9738,7 +11262,9 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
       (* The event loop's back end (see Waiting in the runtime). *)
       "#if defined(__linux__) && !defined(VEX_USE_POLL)\n#include <sys/epoll.h>\n#define VEX_EPOLL 1\n";
       "#elif (defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)) && !defined(VEX_USE_POLL)\n";
-      "#include <sys/event.h>\n#define VEX_KQUEUE 1\n#endif\n\n";
+      "#include <sys/event.h>\n#define VEX_KQUEUE 1\n#endif\n";
+      (* Sockets, for the HTTP server and client, and the limit on open files. *)
+      "#include <sys/socket.h>\n#include <sys/resource.h>\n#include <netinet/in.h>\n#include <netinet/tcp.h>\n#include <netdb.h>\n\n";
       String.concat ""
         (List.mapi (fun i n -> sprintf "#define VEX_KIND_%s %d\n" n (i + 1)) all_kinds);
       vex_head_decls;
@@ -9753,6 +11279,8 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
       "typedef struct { vex_InputNode *node; } vex_InputLine;\n";
       "static void vex_release_input(vex_InputNode *node);\n";
       "typedef struct { int64_t length; void *keys; void *values; int64_t *slots; int64_t capacity; } vex_Map;\n";
+      "typedef struct { int64_t port, max_body, header_ms, stop_ms; } vex_HttpServer;\n";
+      "typedef struct vex_HttpReq *vex_HttpRequest;\ntypedef struct vex_HttpRes *vex_HttpResponse;\ntypedef struct vex_StopCell *vex_Stop;\n";
       frame_decls;
       Buffer.contents structs;
       {|
@@ -11002,6 +12530,7 @@ struct vex_Task {
   int ended;        /* whether its first frame ended, so its result can be taken */
   vex_Task *joiner; /* the task awaiting it, to wake once it ended */
   vex_Frame *owner; /* the frame that spawned it, which awaits it before it ends */
+  void (*on_end)(vex_Task *); /* or what frees it once it ended, when no frame awaits it */
   vex_Task *before, *after; /* among every spawned task not freed yet (vex_spawned) */
   struct vex_Chan *parked;  /* the channel it waits on, to receive or to send, or 0 */
   vex_Task *chan_next;      /* among the tasks waiting on that channel */
@@ -11477,6 +13006,7 @@ static void vex_task_run(vex_Task *t) {
   vex_running_frame = 0;
   t->frame = f;
   if (step == VEX_WAIT) vex_wait_start(t);
+  else if (step == VEX_DONE && t->on_end) t->on_end(t);
   else if (step == VEX_DONE) {
     t->ended = 1;
     if (t->joiner) vex_ready_push(t->joiner);
@@ -11757,6 +13287,24 @@ static void vex_on_signal(int sig) {
   if (write(vex_wake[1], &byte, 1) < 0) {}
   errno = saved;
 }
+/* Open files: the soft limit goes up to the hard one when a program starts, like Go and
+   nginx do, so a server holds as many connections as the system lets it rather than 1024
+   (Linux) or 256 (macOS). macOS refuses a limit above OPEN_MAX for some hard limits. */
+static void vex_open_files_start(void) {
+  struct rlimit r;
+  if (getrlimit(RLIMIT_NOFILE, &r) != 0 || r.rlim_cur >= r.rlim_max) return;
+  rlim_t was = r.rlim_cur;
+  r.rlim_cur = r.rlim_max;
+  if (setrlimit(RLIMIT_NOFILE, &r) == 0) return;
+#ifdef OPEN_MAX
+  if (r.rlim_max > OPEN_MAX && was < OPEN_MAX) {
+    r.rlim_cur = OPEN_MAX;
+    setrlimit(RLIMIT_NOFILE, &r);
+  }
+#else
+  (void)was;
+#endif
+}
 static void vex_signals_start(void) {
   if (pipe(vex_wake) < 0) return;
   for (int i = 0; i < 2; i++) {
@@ -11914,6 +13462,16 @@ static const char *vex_concat(int count, ...) {
        if List.exists uses [ "vex_String_length"; "vex_String_split"; "vex_String_to_symbols"; "vex_Symbol_codes"; "vex_Symbol_from_codes" ]
        then symbol_runtime ()
        else "");
+      (* The HTTP server and client: only in programs that use them. *)
+      (let code = Buffer.contents bodies ^ main_body in
+       let uses name =
+         let n = String.length name and m = String.length code in
+         let rec at i = i + n <= m && (String.sub code i n = name || at (i + 1)) in
+         at 0
+       in
+       if List.exists uses [ "vex_http_"; "vex_HttpServer_"; "vex_HttpRequest_"; "vex_HttpResponse_"; "vex_HttpStatus_"; "vex_Stop_" ]
+       then http_runtime ()
+       else "");
       (let code = Buffer.contents bodies ^ main_body in
        let n = String.length code in
        let rec at i = i + 9 <= n && (String.sub code i 9 = "vex_json_" || String.sub code i 9 = "vex_out_d" || at (i + 1)) in
@@ -11921,7 +13479,7 @@ static const char *vex_concat(int count, ...) {
       Buffer.contents prototypes;
       Buffer.contents bodies;
       "\nint main(void) {\n  /* A closed pipe must become Result.Error, not kill the program. */\n";
-      "  signal(SIGPIPE, SIG_IGN);\n  vex_leaks_start();\n  vex_signals_start();\n";
+      "  signal(SIGPIPE, SIG_IGN);\n  vex_leaks_start();\n  vex_signals_start();\n  vex_open_files_start();\n";
       main_body;
       "}\n";
     ]
@@ -12483,6 +14041,9 @@ type wait =
   | Joined of task_cell  (* a spawned task to end: run_tasks sees it, never vexc --run or the page *)
   | Parked of parked  (* on a channel, which resumes it: run_tasks never sees it *)
   | Cancelled  (* the program was stopped: the task is dropped where it is *)
+  (* a socket ready to read, or to write, or a time, or a Stop that fired, whichever first *)
+  | Socket of Unix.file_descr * bool * float * stop option
+  | Drained of int ref  (* a server's connections all ended: run_tasks sees it, never vexc --run *)
 
 type _ Effect.t += Wait : wait -> unit Effect.t
 
@@ -12595,7 +14156,7 @@ let run_tasks () =
   let turns, others = List.partition (fun (w, _) -> w = Turn) !waiting_tasks in
   waiting_tasks := others;
   List.iter (fun (_, k) -> Queue.push k ready_tasks) turns;
-  let ready = function Joined c -> c.task_result <> None | Turn | Cancelled -> false | w -> !wait_ready w in
+  let ready = function Joined c -> c.task_result <> None | Drained n -> !n = 0 | Turn | Cancelled -> false | w -> !wait_ready w in
   let rec go () =
     if !stop_signal <> 0 then (clear_tasks (); []) else
     let over, still = List.partition (fun (w, _) -> ready w) !waiting_tasks in
@@ -12606,7 +14167,7 @@ let run_tasks () =
       let now = Unix.gettimeofday () in
       match List.filter (fun p -> p.until <= now) !timed with
       | [] ->
-          List.filter (function Joined _ -> false | _ -> true) (List.map fst !waiting_tasks)
+          List.filter (function Joined _ | Drained _ -> false | _ -> true) (List.map fst !waiting_tasks)
           @ List.map (fun p -> Time p.until) !timed
       | over ->
           List.iter (fun p -> wake p; p.timed_out <- true) over;
@@ -12649,18 +14210,616 @@ let native_ready = function
   | Time t -> Unix.gettimeofday () >= t
   | Turn -> true
   | Joined c -> c.task_result <> None
+  | Drained n -> !n = 0
+  | Socket (fd, write, until, stop) ->
+      (match stop with Some s -> s.fired | None -> false) || Unix.gettimeofday () >= until || fd_ready ~write fd
   | Parked _ | Cancelled -> false
 
 (* Waits until one of the waits is over. What was printed is written out first. *)
 let native_block waits =
   flush stdout;
-  let reads = if List.mem Input_line waits then [ Unix.stdin ] else [] in
-  let writes = if List.mem Output waits then [ Unix.stdout ] else [] in
-  let times = List.filter_map (function Time t -> Some t | _ -> None) waits in
+  let sockets write = List.filter_map (function Socket (fd, w, _, _) when w = write -> Some fd | _ -> None) waits in
+  let reads = (if List.mem Input_line waits then [ Unix.stdin ] else []) @ sockets false in
+  let writes = (if List.mem Output waits then [ Unix.stdout ] else []) @ sockets true in
+  let times = List.filter_map (function Time t -> Some t | Socket (_, _, t, _) when t < infinity -> Some t | _ -> None) waits in
   let timeout = match times with [] -> -1.0 | t :: rest -> max 0.0 (List.fold_left min t rest -. Unix.gettimeofday ()) in
   try ignore (Unix.select reads writes [] timeout) with Unix.Unix_error (Unix.EINTR, _, _) -> ()
 
 let () = wait_ready := native_ready
+
+(* ---------- HTTP, for vexc --run ----------
+
+   The same server and client as the C runtime's (see HTTP there), on OCaml's sockets: a
+   task per connection, waiting with Socket, so select(2) watches it; select only watches
+   descriptors below 1024, so a server here takes about a thousand connections at once, and
+   closes the ones past that at once. The playground has no network: there, serving or
+   sending stops the program with No_network. *)
+let http_network = ref true
+
+exception No_network
+
+let no_network_message =
+  "The playground has no network, so a server cannot listen and a request cannot be sent here. Run this program with vexc on your computer."
+
+let http_utf8 s = if String.is_valid_utf_8 s && not (String.contains s '\000') then Some s else None
+
+let http_hex c =
+  match c with '0' .. '9' -> Char.code c - 48 | 'a' .. 'f' -> Char.code c - 87 | 'A' .. 'F' -> Char.code c - 55 | _ -> -1
+
+(* A part of a URL decoded: %XX, and + as a space in a query; None when it is not valid, or not UTF-8. *)
+let http_decode s plus =
+  let n = String.length s and b = Buffer.create (String.length s) in
+  let rec go i =
+    if i >= n then true
+    else
+      match s.[i] with
+      | '%' ->
+          if i + 2 >= n then false
+          else
+            let h = http_hex s.[i + 1] and l = http_hex s.[i + 2] in
+            if h < 0 || l < 0 then false
+            else (
+              Buffer.add_char b (Char.chr ((h * 16) + l));
+              go (i + 3))
+      | '+' when plus -> Buffer.add_char b ' '; go (i + 1)
+      | c -> Buffer.add_char b c; go (i + 1)
+  in
+  if go 0 then http_utf8 (Buffer.contents b) else None
+
+let http_index_from s i p =
+  let n = String.length s in
+  let rec go i = if i >= n then n else if p s.[i] then i else go (i + 1) in
+  go i
+
+(* The path and the query of a request's target: None when one does not decode, or a key
+   of the query comes twice. *)
+let http_target t =
+  let n = String.length t in
+  let q = http_index_from t 0 (fun c -> c = '?' || c = '#') in
+  match http_decode (String.sub t 0 q) false with
+  | None -> None
+  | Some path ->
+      let e = http_index_from t q (fun c -> c = '#') in
+      let i = if q < n && t.[q] = '?' then q + 1 else e in
+      let parts = if i >= e then [] else String.split_on_char '&' (String.sub t i (e - i)) in
+      let rec go acc = function
+        | [] -> Some (path, List.rev acc)
+        | "" :: rest -> go acc rest
+        | part :: rest -> (
+            let k, v =
+              match String.index_opt part '=' with
+              | Some j -> (String.sub part 0 j, String.sub part (j + 1) (String.length part - j - 1))
+              | None -> (part, "")
+            in
+            match (http_decode k true, http_decode v true) with
+            | Some k, Some v when not (List.mem_assoc k acc) -> go ((k, v) :: acc) rest
+            | _ -> None)
+      in
+      go [] parts
+
+(* A plain HTTP URL: its host, its authority (host and port as written), its port and its
+   target. *)
+let http_url url =
+  let n = String.length url in
+  if n < 7 || String.lowercase_ascii (String.sub url 0 7) <> "http://" || String.exists (fun c -> Char.code c <= 32 || Char.code c >= 127) url then None
+  else
+    let e = http_index_from url 7 (fun c -> c = '/' || c = '?' || c = '#') in
+    let a = String.sub url 7 (e - 7) in
+    if a = "" || String.contains a '@' then None
+    else
+      let host_port =
+        if a.[0] = '[' then
+          match String.index_opt a ']' with
+          | None -> None
+          | Some j ->
+              let rest = String.sub a (j + 1) (String.length a - j - 1) in
+              if rest = "" then Some (String.sub a 1 (j - 1), None)
+              else if rest.[0] = ':' then Some (String.sub a 1 (j - 1), Some (String.sub rest 1 (String.length rest - 1)))
+              else None
+        else
+          match String.index_opt a ':' with
+          | Some j -> Some (String.sub a 0 j, Some (String.sub a (j + 1) (String.length a - j - 1)))
+          | None -> Some (a, None)
+      in
+      let port_of = function
+        | None -> Some 80
+        | Some "" -> None
+        | Some p when String.for_all (fun c -> c >= '0' && c <= '9') p && String.length p <= 5 ->
+            let v = int_of_string p in
+            if v >= 1 && v <= 65535 then Some v else None
+        | Some _ -> None
+      in
+      match host_port with
+      | Some (host, p) when host <> "" -> (
+          match port_of p with
+          | None -> None
+          | Some port ->
+              let h = http_index_from url e (fun c -> c = '#') in
+              let t = String.sub url e (h - e) in
+              let target = if t = "" then "/" else if t.[0] = '?' then "/" ^ t else t in
+              Some (host, a, port, target))
+      | _ -> None
+
+let http_request_new meth url body =
+  let path, query =
+    match http_url url with
+    | Some (_, _, _, target) -> ( match http_target target with Some (p, q) -> (p, q) | None -> ("", []))
+    | None -> ("", [])
+  in
+  { r_method = meth; r_url = Some url; r_path = path; r_query = query; r_headers = []; r_body = body }
+
+(* with_header: the name in lowercase, or None when a program cannot give this header. *)
+let http_header_name name value =
+  let lower = String.lowercase_ascii name in
+  if http_header_name_valid name && http_header_value_valid value && not (List.mem lower http_own_headers) then Some lower else None
+
+(* The same headers with name holding value, in its place when it was there. *)
+let http_set_header headers name value =
+  if List.mem_assoc name headers then List.map (fun (k, v) -> if k = name then (k, value) else (k, v)) headers else headers @ [ (name, value) ]
+
+(* A header given again: its values joined with ", ". *)
+let http_add_header headers name value =
+  if List.mem_assoc name headers then List.map (fun (k, v) -> if k = name then (k, v ^ ", " ^ value) else (k, v)) headers else headers @ [ (name, value) ]
+
+let http_status_variant code = List.find_map (fun (v, c, _) -> if c = code then Some v else None) http_statuses
+let http_status_code v = List.find_map (fun (v', c, _) -> if v = v' then Some c else None) http_statuses |> Option.get
+let http_status_reason v = List.find_map (fun (v', _, r) -> if v = v' then Some r else None) http_statuses |> Option.get
+
+let http_token_char c = http_header_name_valid (String.make 1 c)
+
+(* Header lines, each ending with CRLF, into names and values: None for a line that is not one. *)
+let http_header_lines block =
+  let rec go acc i =
+    if i >= String.length block then Some acc
+    else
+      match
+        let rec eol j = if j + 1 >= String.length block then None else if block.[j] = '\r' && block.[j + 1] = '\n' then Some j else eol (j + 1) in
+        eol i
+      with
+      | None -> None
+      | Some j -> (
+          let line = String.sub block i (j - i) in
+          match String.index_opt line ':' with
+          | None | Some 0 -> None
+          | Some c ->
+              let name = String.sub line 0 c in
+              let trim s =
+                let n = String.length s in
+                let a = ref 0 and b = ref n in
+                while !a < n && (s.[!a] = ' ' || s.[!a] = '\t') do incr a done;
+                while !b > !a && (s.[!b - 1] = ' ' || s.[!b - 1] = '\t') do decr b done;
+                String.sub s !a (!b - !a)
+              in
+              let value = trim (String.sub line (c + 1) (String.length line - c - 1)) in
+              if (not (String.for_all http_token_char name)) || not (http_header_value_valid value) then None
+              else (
+                match http_utf8 value with
+                | None -> None
+                | Some value -> go (http_add_header acc (String.lowercase_ascii name) value) (j + 2)))
+  in
+  go [] 0
+
+let http_has_token list token =
+  List.exists (fun t -> String.lowercase_ascii (String.trim t) = token) (String.split_on_char ',' list)
+
+let http_find s sub from =
+  let n = String.length s and k = String.length sub in
+  let rec go i = if i + k > n then None else if String.sub s i k = sub then Some i else go (i + 1) in
+  go from
+
+let http_date () =
+  let t = Unix.gmtime (Unix.time ()) in
+  let days = [| "Sun"; "Mon"; "Tue"; "Wed"; "Thu"; "Fri"; "Sat" |]
+  and months = [| "Jan"; "Feb"; "Mar"; "Apr"; "May"; "Jun"; "Jul"; "Aug"; "Sep"; "Oct"; "Nov"; "Dec" |] in
+  sprintf "%s, %02d %s %d %02d:%02d:%02d GMT" days.(t.tm_wday) t.tm_mday months.(t.tm_mon) (1900 + t.tm_year) t.tm_hour t.tm_min t.tm_sec
+
+(* A response as the server writes it. *)
+let http_response_text status headers body ~closing ~is_head =
+  let code = http_status_code status in
+  let empty = code = 204 || code = 304 in
+  let b = Buffer.create (String.length body + 256) in
+  bprintf b "HTTP/1.1 %d %s\r\n" code (http_status_reason status);
+  List.iter (fun (k, v) -> bprintf b "%s: %s\r\n" k v) headers;
+  if not empty then bprintf b "content-length: %d\r\n" (String.length body);
+  bprintf b "date: %s\r\n" (http_date ());
+  if closing then Buffer.add_string b "connection: close\r\n";
+  Buffer.add_string b "\r\n";
+  if (not empty) && not is_head then Buffer.add_string b body;
+  Buffer.contents b
+
+type http_head = { h_method : string; h_is_head : bool; h_path : string; h_query : (string * string) list; h_headers : (string * string) list; h_chunked : bool; h_length : int; h_keep : bool }
+
+(* The request's head, without its empty line: the head, or the status to answer. *)
+let http_parse_head head max_body =
+  let eol = Option.get (http_find head "\r\n" 0) in
+  let line = String.sub head 0 eol in
+  match String.split_on_char ' ' line with
+  | [ meth; target; version ] when meth <> "" && target <> "" -> (
+      let v = version in
+      if String.length v <> 8 || String.sub v 0 5 <> "HTTP/" || v.[5] < '0' || v.[5] > '9' || v.[6] <> '.' || v.[7] < '0' || v.[7] > '9' then Error 400
+      else if not (String.for_all http_token_char meth) then Error 400
+      else if v.[5] <> '1' then Error 505
+      else
+        let minor = Char.code v.[7] - 48 in
+        match List.find_map (fun (variant, m) -> if m = meth then Some variant else None) http_methods with
+        | None -> Error 501
+        | Some variant -> (
+            if target.[0] <> '/' || String.exists (fun c -> Char.code c < 33 || Char.code c > 126) target then Error 400
+            else
+              match http_target target with
+              | None -> Error 400
+              | Some (path, query) -> (
+                  match http_header_lines (String.sub head (eol + 2) (String.length head - eol - 2)) with
+                  | None -> Error 400
+                  | Some headers -> (
+                      let get n = List.assoc_opt n headers in
+                      let host_bad = match get "host" with None -> true | Some h -> String.contains h ',' in
+                      if minor >= 1 && host_bad then Error 400
+                      else
+                        let body =
+                          match (get "transfer-encoding", get "content-length") with
+                          | Some _, Some _ -> Error 400
+                          | Some _, None when minor = 0 -> Error 400
+                          | Some te, None -> if String.lowercase_ascii te = "chunked" then Ok (true, 0) else Error 501
+                          | None, Some cl ->
+                              if cl = "" || not (String.for_all (fun c -> c >= '0' && c <= '9') cl) then Error 400
+                              else if String.length cl > 18 then Error 413
+                              else
+                                let n = int_of_string cl in
+                                if Int64.of_int n > max_body then Error 413 else Ok (false, n)
+                          | None, None -> Ok (false, 0)
+                        in
+                        match body with
+                        | Error e -> Error e
+                        | Ok (chunked, length) ->
+                            let keep = minor >= 1 && not (match get "connection" with Some c -> http_has_token c "close" | None -> false) in
+                            let expect = match get "expect" with Some e -> String.lowercase_ascii e = "100-continue" | None -> false in
+                            Ok
+                              ( { h_method = variant; h_is_head = meth = "HEAD"; h_path = path; h_query = query; h_headers = headers; h_chunked = chunked; h_length = length; h_keep = keep },
+                                expect && minor >= 1 && (chunked || length > 0) ) ))))
+  | _ -> Error 400
+
+let ms_later ms = Unix.gettimeofday () +. (Int64.to_float ms /. 1000.)
+
+let http_would_block = function Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR -> true | _ -> false
+
+(* One connection's task: requests one after the other, each given to the handler. *)
+let http_conn (_, max_body, header_ms, _) (stop : stop) (handler : http_request -> http_response) fd =
+  let buf = ref "" in
+  let chunk = Bytes.create 65536 in
+  (* `Read, `Closed, `Again, or `Full past max bytes. *)
+  let read max =
+    if String.length !buf >= max then `Full
+    else
+      match Unix.read fd chunk 0 (min 65536 (max - String.length !buf)) with
+      | 0 -> `Closed
+      | k -> buf := !buf ^ Bytes.sub_string chunk 0 k; `Read
+      | exception Unix.Unix_error (e, _, _) when http_would_block e -> `Again
+      | exception Unix.Unix_error _ -> `Closed
+  in
+  let drop n = buf := String.sub !buf n (String.length !buf - n) in
+  (* Gives whether everything was written. *)
+  let write s =
+    let n = String.length s in
+    let rec go off until =
+      if off >= n then true
+      else
+        match Unix.single_write_substring fd s off (n - off) with
+        | k -> go (off + k) (ms_later header_ms)
+        | exception Unix.Unix_error (e, _, _) when http_would_block e ->
+            wait_for (Socket (fd, true, until, None));
+            if Unix.gettimeofday () >= until && not (fd_ready ~write:true fd) then false else go off until
+        | exception Unix.Unix_error _ -> false
+    in
+    go 0 (ms_later header_ms)
+  in
+  let close () = try Unix.close fd with Unix.Unix_error _ -> () in
+  (* An answer of the server itself, then what the client still sends is dropped for a moment. *)
+  let refuse code =
+    let status = Option.get (http_status_variant code) in
+    let reason = http_status_reason status in
+    if write (http_response_text status [ ("content-type", "text/plain; charset=utf-8") ] reason ~closing:true ~is_head:false) then begin
+      (try Unix.shutdown fd Unix.SHUTDOWN_SEND with Unix.Unix_error _ -> ());
+      let until = ms_later 1000L in
+      let rec linger () =
+        match Unix.read fd chunk 0 65536 with
+        | 0 -> ()
+        | _ -> linger ()
+        | exception Unix.Unix_error (e, _, _) when http_would_block e ->
+            wait_for (Socket (fd, false, until, None));
+            if Unix.gettimeofday () < until || fd_ready fd then linger ()
+        | exception Unix.Unix_error _ -> ()
+      in
+      linger ()
+    end;
+    close ()
+  in
+  let rec next_request () =
+    let until = ms_later header_ms in
+    let rec head () =
+      let skip = http_index_from !buf 0 (fun c -> c <> '\r' && c <> '\n') in
+      if skip > 0 then drop skip;
+      match http_find !buf "\r\n\r\n" 0 with
+      | Some i -> if i + 4 > 16384 + 2 then `Refuse 431 else `Head (i + 4)
+      | None ->
+          if String.length !buf > 16384 then `Refuse 431
+          else if Unix.gettimeofday () >= until || (stop.fired && !buf = "") then if !buf = "" then `Close else `Refuse 408
+          else (
+            match read (16384 + 1024) with
+            | `Closed -> `Close
+            | `Read | `Full -> head ()
+            | `Again ->
+                wait_for (Socket (fd, false, until, if !buf = "" then Some stop else None));
+                head ())
+    in
+    match head () with
+    | `Close -> close ()
+    | `Refuse code -> refuse code
+    | `Head end_ -> (
+        match http_parse_head (String.sub !buf 0 (end_ - 2)) max_body with
+        | Error code -> refuse code
+        | Ok (h, go_on) -> (
+            if go_on then ignore (try Unix.single_write_substring fd "HTTP/1.1 100 Continue\r\n\r\n" 0 25 with Unix.Unix_error _ -> 0);
+            drop end_;
+            let until = ms_later header_ms in
+            let body = Buffer.create 64 in
+            let trailers = ref false in
+            (* `Done used, `More, or `Refuse code. *)
+            let rec decode () =
+              if not h.h_chunked then if String.length !buf < h.h_length then `More else (Buffer.add_string body (String.sub !buf 0 h.h_length); `Done h.h_length)
+              else
+                match http_find !buf "\r\n" 0 with
+                | None -> if String.length !buf > 4096 then `Refuse 400 else `More
+                | Some eol ->
+                    if !trailers then (
+                      drop (eol + 2);
+                      if eol = 0 then `Done 0 else decode ())
+                    else
+                      let line = String.sub !buf 0 eol in
+                      let digits = http_index_from line 0 (fun c -> http_hex c < 0) in
+                      if digits = 0 || (digits < eol && not (List.mem line.[digits] [ ';'; ' '; '\t' ])) then `Refuse 400
+                      else if digits > 15 then `Refuse 413
+                      else
+                        let size = int_of_string ("0x" ^ String.sub line 0 digits) in
+                        if size = 0 then (
+                          drop (eol + 2);
+                          trailers := true;
+                          decode ())
+                        else if Int64.of_int (Buffer.length body + size) > max_body then `Refuse 413
+                        else
+                          let need = eol + 2 + size + 2 in
+                          if String.length !buf < need then `More
+                          else if String.sub !buf (need - 2) 2 <> "\r\n" then `Refuse 400
+                          else (
+                            Buffer.add_string body (String.sub !buf (eol + 2) size);
+                            drop need;
+                            decode ())
+            in
+            let limit = (if h.h_chunked then Int64.to_int max_body + 4096 else h.h_length) + 16384 in
+            let rec read_body () =
+              match decode () with
+              | `Done used -> `Done used
+              | `Refuse code -> `Refuse code
+              | `More -> (
+                  if Unix.gettimeofday () >= until then `Refuse 408
+                  else
+                    match read limit with
+                    | `Closed -> `Close
+                    | `Full -> `Refuse 413
+                    | `Read -> read_body ()
+                    | `Again ->
+                        wait_for (Socket (fd, false, until, None));
+                        read_body ())
+            in
+            match read_body () with
+            | `Close -> close ()
+            | `Refuse code -> refuse code
+            | `Done used ->
+                drop used;
+                let request =
+                  { r_method = h.h_method; r_url = None; r_path = h.h_path; r_query = h.h_query; r_headers = h.h_headers; r_body = Buffer.contents body }
+                in
+                let response = handler request in
+                let closing = (not h.h_keep) || stop.fired in
+                let text =
+                  if response.s_broken then http_response_text "InternalServerError" [] "" ~closing ~is_head:h.h_is_head
+                  else http_response_text response.s_status response.s_headers response.s_body ~closing ~is_head:h.h_is_head
+                in
+                if not (write text) then close () else if closing then close () else next_request ()))
+  in
+  next_request ()
+
+(* Listens on every address of the machine: the socket, or the name of the error. *)
+let http_listen port =
+  if not !http_network then raise No_network;
+  if port < 1L || port > 65535L then Error "AddressError"
+  else
+    let bind domain addr =
+      let fd = Unix.socket ~cloexec:true domain Unix.SOCK_STREAM 0 in
+      try
+        Unix.setsockopt fd Unix.SO_REUSEADDR true;
+        if domain = Unix.PF_INET6 then (try Unix.setsockopt fd Unix.IPV6_ONLY false with Unix.Unix_error _ -> ());
+        Unix.bind fd (Unix.ADDR_INET (addr, Int64.to_int port));
+        Unix.listen fd 4096;
+        Unix.set_nonblock fd;
+        Ok fd
+      with Unix.Unix_error (e, _, _) ->
+        Unix.close fd;
+        Error e
+    in
+    let name = function Unix.EADDRINUSE -> "PortInUseError" | Unix.EACCES | Unix.EPERM -> "PortPermissionError" | _ -> "AddressError" in
+    match (try bind Unix.PF_INET6 Unix.inet6_addr_any with Unix.Unix_error (e, _, _) -> Error e) with
+    | Ok fd -> Ok fd
+    | Error ((Unix.EADDRINUSE | Unix.EACCES | Unix.EPERM) as e) -> Error (name e)
+    | Error _ -> (
+        match (try bind Unix.PF_INET Unix.inet_addr_any with Unix.Unix_error (e, _, _) -> Error e) with
+        | Ok fd -> Ok fd
+        | Error e -> Error (name e))
+
+(* server.serve: accepts until the Stop fires, then waits for each connection's task. *)
+let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, string) result) =
+  match listening with
+  | Error name -> Error name
+  | Ok fd ->
+      let count = ref 0 in
+      while not stop.fired do
+        wait_for (Socket (fd, false, infinity, Some stop));
+        if not stop.fired then
+          match Unix.accept ~cloexec:true fd with
+          | c, _ ->
+              (* select(2) only watches descriptors below 1024. *)
+              if (Obj.magic c : int) >= 1000 then Unix.close c
+              else begin
+                Unix.set_nonblock c;
+                (try Unix.setsockopt c Unix.TCP_NODELAY true with Unix.Unix_error _ -> ());
+                incr count;
+                start_task (fun () -> Fun.protect ~finally:(fun () -> decr count) (fun () -> http_conn settings stop handler c))
+              end
+          | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR | Unix.ECONNABORTED), _, _) -> ()
+          | exception Unix.Unix_error _ -> Effect.perform (Wait (Time (Unix.gettimeofday () +. 0.1)))
+      done;
+      Unix.close fd;
+      if !count > 0 then Effect.perform (Wait (Drained count));
+      Ok ()
+
+(* The response read until here: `Done, `More, or `Invalid. *)
+let http_parse_response data ~ended ~is_head =
+  match http_find data "\r\n\r\n" 0 with
+  | None -> if ended then `Invalid else `More
+  | Some h -> (
+      let head_end = h + 4 in
+      let eol = Option.get (http_find data "\r\n" 0) in
+      let line = String.sub data 0 eol in
+      let ok =
+        String.length line >= 12
+        && String.sub line 0 7 = "HTTP/1."
+        && line.[8] = ' '
+        && line.[9] >= '1' && line.[9] <= '5'
+        && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub line 10 2)
+        && (String.length line = 12 || line.[12] = ' ')
+      in
+      if not ok then `Invalid
+      else
+        let code = int_of_string (String.sub line 9 3) in
+        match (http_status_variant code, http_header_lines (String.sub data (eol + 2) (head_end - 2 - eol - 2))) with
+        | None, _ | _, None -> `Invalid
+        | Some status, Some headers -> (
+            let rest = String.sub data head_end (String.length data - head_end) in
+            let get n = List.assoc_opt n headers in
+            let body =
+              if is_head || code = 204 || code = 304 then `Body ""
+              else
+                match (get "transfer-encoding", get "content-length") with
+                | Some te, _ when String.lowercase_ascii te = "chunked" ->
+                    let b = Buffer.create 64 in
+                    let rec go at =
+                      match http_find rest "\r\n" at with
+                      | None -> if ended then `Invalid else `More
+                      | Some eol ->
+                          let digits = http_index_from rest at (fun c -> http_hex c < 0) - at in
+                          if digits = 0 then `Invalid
+                          else
+                            let size = int_of_string ("0x" ^ String.sub rest at (min digits 15)) in
+                            if size = 0 then `Body (Buffer.contents b)
+                            else if String.length rest < eol + 2 + size + 2 then if ended then `Invalid else `More
+                            else (
+                              Buffer.add_string b (String.sub rest (eol + 2) size);
+                              go (eol + 2 + size + 2))
+                    in
+                    go 0
+                | _, Some cl -> (
+                    match int_of_string_opt cl with
+                    | Some n when n >= 0 && String.for_all (fun c -> c >= '0' && c <= '9') cl ->
+                        if String.length rest < n then if ended then `Invalid else `More else `Body (String.sub rest 0 n)
+                    | _ -> `Invalid)
+                | _ -> if ended then `Body rest else `More
+            in
+            match body with
+            | `Invalid -> `Invalid
+            | `More -> `More
+            | `Body b -> `Done { s_status = status; s_broken = false; s_headers = headers; s_body = b }))
+
+(* request.send(within =): connects, writes the request, reads the response. *)
+let http_send (r : http_request) (ms : int64) =
+  if not !http_network then raise No_network;
+  let until = ms_later ms in
+  let failed name = Error (`Named name) in
+  let late () = Error (`Late (sprintf "No response came within %Ld millisecond%s." ms (if ms = 1L then "" else "s"))) in
+  match http_url (Option.value ~default:"" r.r_url) with
+  | None -> failed "InvalidUrlError"
+  | Some (host, authority, port, target) -> (
+      match (try Unix.getaddrinfo host (string_of_int port) [ Unix.AI_SOCKTYPE Unix.SOCK_STREAM ] with Not_found -> []) with
+      | [] -> failed "HostNotFoundError"
+      | a :: _ -> (
+          let fd = Unix.socket ~cloexec:true a.Unix.ai_family Unix.SOCK_STREAM 0 in
+          let close () = try Unix.close fd with Unix.Unix_error _ -> () in
+          Unix.set_nonblock fd;
+          let meth = List.assoc r.r_method http_methods in
+          let is_head = meth = "HEAD" in
+          let b = Buffer.create 256 in
+          bprintf b "%s %s HTTP/1.1\r\n" meth target;
+          if not (List.mem_assoc "host" r.r_headers) then bprintf b "host: %s\r\n" authority;
+          List.iter (fun (k, v) -> bprintf b "%s: %s\r\n" k v) r.r_headers;
+          if r.r_body <> "" || (meth <> "GET" && not is_head) then bprintf b "content-length: %d\r\n" (String.length r.r_body);
+          Buffer.add_string b "connection: close\r\n\r\n";
+          Buffer.add_string b r.r_body;
+          let out = Buffer.contents b in
+          let connected =
+            match Unix.connect fd a.Unix.ai_addr with
+            | () -> `Ok
+            | exception Unix.Unix_error ((Unix.EINPROGRESS | Unix.EWOULDBLOCK | Unix.EAGAIN), _, _) ->
+                wait_for (Socket (fd, true, until, None));
+                if not (fd_ready ~write:true fd) then `Late
+                else (match Unix.getsockopt_error fd with None -> `Ok | Some _ -> `Refused)
+            | exception Unix.Unix_error _ -> `Refused
+          in
+          let result =
+            match connected with
+            | `Late -> late ()
+            | `Refused -> failed "ConnectionRefusedError"
+            | `Ok -> (
+                let rec write off =
+                  if off >= String.length out then `Ok
+                  else
+                    match Unix.single_write_substring fd out off (String.length out - off) with
+                    | k -> write (off + k)
+                    | exception Unix.Unix_error (e, _, _) when http_would_block e ->
+                        wait_for (Socket (fd, true, until, None));
+                        if fd_ready ~write:true fd then write off else `Late
+                    | exception Unix.Unix_error _ -> `Ok
+                in
+                match write 0 with
+                | `Late -> late ()
+                | `Ok ->
+                    let data = Buffer.create 4096 and chunk = Bytes.create 65536 in
+                    let rec read () =
+                      match Unix.read fd chunk 0 65536 with
+                      | 0 -> (
+                          match http_parse_response (Buffer.contents data) ~ended:true ~is_head with
+                          | `Done resp -> Ok resp
+                          | _ -> failed (if Buffer.length data = 0 then "ConnectionResetError" else "InvalidResponseError"))
+                      | k -> (
+                          Buffer.add_subbytes data chunk 0 k;
+                          match http_parse_response (Buffer.contents data) ~ended:false ~is_head with
+                          | `Done resp -> Ok resp
+                          | `Invalid -> failed "InvalidResponseError"
+                          | `More -> read ())
+                      | exception Unix.Unix_error (e, _, _) when http_would_block e ->
+                          if Unix.gettimeofday () >= until then late ()
+                          else (
+                            wait_for (Socket (fd, false, until, None));
+                            read ())
+                      | exception Unix.Unix_error _ ->
+                          if Buffer.length data = 0 then failed "ConnectionResetError"
+                          else (
+                            match http_parse_response (Buffer.contents data) ~ended:true ~is_head with
+                            | `Done resp -> Ok resp
+                            | _ -> failed "InvalidResponseError")
+                    in
+                    read ())
+          in
+          close ();
+          result))
 
 (* The console's input, a line at a time, without its "\n": None once it ended. vexc --run
    reads stdin, after writing out what was printed so far; the playground asks the page. *)
@@ -12836,6 +14995,34 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | Call ("Path", [ a ]) -> ( match eval env a.value with V_string p -> V_path p | _ -> failwith "Path")
     | Call ("File", [ a ]) -> ( match eval env a.value with V_path p -> V_file p | _ -> failwith "File")
     | Call ("Directory", [ a ]) -> ( match eval env a.value with V_path p -> V_directory p | _ -> failwith "Directory")
+    | Call ("HttpServer", args) -> (
+        let av = args_of args in
+        match (lookup av "port", lookup av "max_body_size", lookup av "header_timeout", lookup av "stop_timeout") with
+        | V_int port, V_int body, V_duration header, V_duration stop -> V_http_server (port, max 0L body, header, stop)
+        | _ -> failwith "HttpServer")
+    | Call ("HttpRequest", args) -> (
+        let av = args_of args in
+        match (lookup av "method", lookup av "url", lookup av "body") with
+        | V_enum (_, m), V_string url, V_bytes body -> V_http_request (http_request_new m url body)
+        | _ -> failwith "HttpRequest")
+    | Call ("Stop", []) -> V_stop { fired = false; on_signal = false }
+    | Static ("Stop", "on_signal", []) -> V_stop { fired = false; on_signal = true }
+    | Static ("HttpResponse", m, args) -> (
+        let av = args_of args in
+        let status = match lookup av "status" with V_enum (_, s) -> s | _ -> failwith "HttpResponse" in
+        let make kind body = V_http_response { s_status = status; s_broken = false; s_headers = [ ("content-type", kind) ]; s_body = body } in
+        match m with
+        | "text" -> ( match lookup av "text" with V_string t -> make "text/plain; charset=utf-8" t | _ -> failwith "text")
+        | "json" ->
+            let v = List.find (fun a -> a.arg_name = "value") args in
+            let b = Buffer.create 64 in
+            json_write u b (ty_of v.value) (lookup av "value");
+            make "application/json" (Buffer.contents b)
+        | _ -> (
+            match (lookup av "bytes", lookup av "content_type") with
+            | V_bytes b, V_string t ->
+                V_http_response { s_status = status; s_broken = not (http_content_type_valid t); s_headers = [ ("content-type", t) ]; s_body = b }
+            | _ -> failwith "bytes"))
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, _, cret) -> (
@@ -13008,6 +15195,17 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
           | Static (m, f, a) -> Static (m, f, args a)
           | Static_of (t, f, Some a) -> Static_of (t, f, Some (args a))
           | Call (n, a) -> Call (n, args a)
+          | Method (r, "serve", a) when ty_of r = T_http_server ->
+              (* A spawned server listens at once, like a compiled one. *)
+              let r = operand r in
+              let listening =
+                match eval !frozen r with
+                | V_http_server (port, _, _, _) -> (
+                    match http_listen port with Ok fd -> V_ok (V_socket fd) | Error name -> V_error (V_builtin_error name))
+                | _ -> failwith "serve"
+              in
+              frozen := ("spawn listening", listening) :: !frozen;
+              Method (r, "serve", args a @ [ { arg_name = "listening"; arg_pos = call.pos; value = { call with desc = Var "spawn listening" } } ])
           | Method (r, f, a) ->
               let r = operand r in
               Method (r, f, args a)
@@ -13040,6 +15238,62 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
             match arg "within" with V_duration ms -> chan_receive ch ms | _ -> failwith "receive")
         | V_sender ch when m = "send" -> (
             match arg "within" with V_duration ms -> chan_send ch (arg "value") ms | _ -> failwith "send")
+        | V_http_server (port, _, _, _) when m = "serve" -> (
+            let stop = match arg "until" with V_stop s -> s | _ -> failwith "serve" in
+            let handler = arg "handler" in
+            let listening =
+              match List.assoc_opt "listening" av with
+              | Some (V_ok (V_socket fd)) -> Ok fd
+              | Some (V_error (V_builtin_error name)) -> Error name
+              | _ -> http_listen port
+            in
+            let answer request = match apply handler [ V_http_request request ] with V_http_response r -> r | _ -> failwith "handler" in
+            match (rv, http_serve (match rv with V_http_server (a, b, c, d) -> (a, b, c, d) | _ -> assert false) stop answer listening) with
+            | _, Ok () -> V_ok V_nothing
+            | _, Error name -> error name)
+        | V_http_request r -> (
+            let pairs l = V_map (List.map (fun (k, v) -> (V_string k, V_string v)) l) in
+            match m with
+            | "method" -> V_enum ("HttpMethod", r.r_method)
+            | "path" -> V_string r.r_path
+            | "query" -> pairs r.r_query
+            | "headers" -> pairs r.r_headers
+            | "body" -> V_bytes r.r_body
+            | "text" -> ( match http_utf8 r.r_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
+            | "with_header" -> (
+                match (arg "name", arg "value") with
+                | V_string n, V_string v -> (
+                    match http_header_name n v with
+                    | Some l -> V_ok (V_http_request { r with r_headers = http_set_header r.r_headers l v })
+                    | None -> error "InvalidHeaderError")
+                | _ -> failwith "with_header")
+            | "send" -> (
+                match arg "within" with
+                | V_duration ms -> (
+                    match http_send r ms with
+                    | Ok resp -> V_ok (V_http_response resp)
+                    | Error (`Named name) -> error name
+                    | Error (`Late text) -> V_error (V_message_error ("TimeoutError", text)))
+                | _ -> failwith "send")
+            | _ -> failwith ("HttpRequest." ^ m))
+        | V_http_response r -> (
+            match m with
+            | "status" -> V_enum ("HttpStatus", r.s_status)
+            | "headers" -> V_map (List.map (fun (k, v) -> (V_string k, V_string v)) r.s_headers)
+            | "body" -> V_bytes r.s_body
+            | "text" -> ( match http_utf8 r.s_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
+            | "with_header" -> (
+                match (arg "name", arg "value") with
+                | V_string n, V_string v -> (
+                    match http_header_name n v with
+                    | Some l -> V_ok (V_http_response { r with s_headers = http_set_header r.s_headers l v; s_broken = r.s_broken && l <> "content-type" })
+                    | None -> error "InvalidHeaderError")
+                | _ -> failwith "with_header")
+            | _ -> failwith ("HttpResponse." ^ m))
+        | V_enum ("HttpStatus", v) when m = "code" -> V_int (Int64.of_int (http_status_code v))
+        | V_stop s when m = "now" ->
+            s.fired <- true;
+            V_nothing
         | _ when m = "equals" && (match rv with V_int _ | V_float _ | V_decimal _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_bool _ -> false | _ -> true) ->
             V_bool (same rv (arg "value"))
         | V_list items -> list_method e recv items m av
@@ -13904,7 +16158,9 @@ let run_start (name : string) (src : string) : (run_session, (pos * string) list
           | Time t -> Unix.gettimeofday () >= t
           | Turn -> false
           | Joined c -> c.task_result <> None
-          | Parked _ | Cancelled -> false);
+          | Drained n -> !n = 0
+          (* The playground stops a program before it waits on the network. *)
+          | Socket _ | Parked _ | Cancelled -> false);
       (* A task computing for long gives the page a turn every 30 milliseconds. *)
       let turn_start = ref (Unix.gettimeofday ()) in
       on_steps :=
@@ -13937,6 +16193,9 @@ let run_step session : run_step =
         match List.filter_map (function Time t -> Some t | _ -> None) waits with
         | t :: rest -> Resume_in (max 0.0 (List.fold_left min t rest -. Unix.gettimeofday ()))
         | [] -> Resume_in 0.0)
+  | exception No_network ->
+      clear_tasks ();
+      Stopped no_network_message
   | exception Stack_overflow ->
       clear_tasks ();
       Stopped "The program called itself too deeply, and stopped."

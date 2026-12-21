@@ -1,0 +1,155 @@
+platform console
+
+from vex import Bytes
+from vex import Duration
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import InvalidHeaderError
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Symbol
+from vex import Task
+
+type Book {
+    title: String
+    pages: Integer
+}
+
+// The book as JSON, a header the client sent, read back in one of the response's own.
+// With an x-type header, the title as bytes of that content type instead.
+async function (book: Book) answer(request: HttpRequest): HttpResponse {
+    variable kind: Maybe<String> = request.headers().get(key = "x-type")
+
+    return match kind {
+        Maybe.Some(value: String) -> HttpResponse.bytes(status = HttpStatus.Ok, bytes = book.title.to_bytes(), content_type = value)
+        Maybe.None -> book.as_json(request = request)
+    }
+}
+
+function (book: Book) as_json(request: HttpRequest): HttpResponse {
+    variable asked: String = request.headers().get(key = "x-asked-by").value_or(default = "nobody")
+    variable json: HttpResponse = HttpResponse.json(status = HttpStatus.Ok, value = book)
+
+    return match json.with_header(name = "X-Answered-For", value = asked) {
+        Result.Ok(value: HttpResponse) -> value
+        Result.Error -> HttpResponse.text(status = HttpStatus.InternalServerError, text = "no header")
+    }
+}
+
+type Reader {
+    base: String
+}
+
+function (reader: Reader) show(answer: Result<HttpResponse, HttpError>): String {
+    return match answer {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+            variable kind: String = response.headers().get(key = "content-type").value_or(default = "none")
+            variable answered: String = response.headers().get(key = "x-answered-for").value_or(default = "none")
+            variable size: Integer = response.body().length()
+
+            yield "${code} ${kind}, for ${answered}, ${size} bytes"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+}
+
+async function (reader: Reader) run(): Result<Nothing, OutputError> {
+    variable get: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "${reader.base}/book", body = Bytes(value = []))
+    variable named: Result<HttpRequest, InvalidHeaderError> = get.with_header(name = "X-Asked-By", value = "ada")
+
+    try await Output.log(message = match named {
+        Result.Ok(request: HttpRequest) -> {
+            variable answer: Result<HttpResponse, HttpError> = await request.send(within = Duration.seconds(value = 5))
+
+            variable text: String = match answer {
+                Result.Ok(response: HttpResponse) -> match response.text() {
+                    Result.Ok(value: String) -> value
+                    Result.Error -> "?"
+                }
+                Result.Error -> "?"
+            }
+
+            variable shown: String = reader.show(answer = answer)
+
+            yield "${shown}: ${text}"
+        }
+        Result.Error(error: InvalidHeaderError) -> error.message()
+    })
+
+    // A HEAD request: the same headers, no body.
+    variable head: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Head, url = "${reader.base}/book", body = Bytes(value = [])).send(within = Duration.seconds(value = 5))
+
+    try await Output.log(message = reader.show(answer = head))
+
+    // A content type given while running: a good one is sent, a broken one is a 500.
+    try await reader.typed(kind = "text/plain; charset=utf-8")
+    try await reader.typed(kind = "plain")
+
+    // Headers a program cannot give.
+    variable line: String = match Symbol.from_codes(codes = [10]) {
+        Result.Ok(value: Symbol) -> value.to_string()
+        Result.Error -> ""
+    }
+
+    variable line_break: Result<HttpRequest, InvalidHeaderError> = get.with_header(name = "X-A", value = "a${line}b")
+    variable own: Result<HttpRequest, InvalidHeaderError> = get.with_header(name = "Content-Length", value = "3")
+    variable spaced: Result<HttpRequest, InvalidHeaderError> = get.with_header(name = "X A", value = "b")
+    variable a: String = reader.refusal(header = line_break)
+    variable b: String = reader.refusal(header = own)
+    variable c: String = reader.refusal(header = spaced)
+
+    try await Output.log(message = "${a} ${b} ${c}")
+
+    return match own {
+        Result.Ok -> await Output.log(message = "accepted")
+        Result.Error(error: InvalidHeaderError) -> await Output.log(message = error.message())
+    }
+}
+
+async function (reader: Reader) typed(kind: String): Result<Nothing, OutputError> {
+    variable get: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "${reader.base}/book", body = Bytes(value = []))
+
+    return match get.with_header(name = "X-Type", value = kind) {
+        Result.Ok(request: HttpRequest) -> {
+            variable answer: Result<HttpResponse, HttpError> = await request.send(within = Duration.seconds(value = 5))
+
+            yield await Output.log(message = reader.show(answer = answer))
+        }
+        Result.Error(error: InvalidHeaderError) -> await Output.log(message = error.message())
+    }
+}
+
+function (reader: Reader) refusal(header: Result<HttpRequest, InvalidHeaderError>): String {
+    return match header {
+        Result.Ok -> "accepted"
+        Result.Error -> "refused"
+    }
+}
+
+variable stop: Stop = Stop()
+variable book: Book = Book(title = "Dune", pages = 412)
+variable server: HttpServer = HttpServer(port = 18082, max_body_size = 1024, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return await book.answer(request = request)
+})
+
+variable ran: Result<Nothing, OutputError> = await Reader(base = "http://localhost:18082").run()
+
+await stop.now()
+
+variable served: Result<Nothing, ServeError> = await serving
+
+return 0

@@ -1,0 +1,106 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Duration
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+
+type App {
+    name: String
+}
+
+// Answers each path: /hello greets, /echo gives the body back, the rest is not found.
+async function (app: App) answer(request: HttpRequest): HttpResponse {
+    variable path: String = request.path()
+
+    return match path.equals(value = "/hello") {
+        Boolean.True -> {
+            variable name: String = request.query().get(key = "name").value_or(default = "you")
+
+            yield HttpResponse.text(status = HttpStatus.Ok, text = "${app.name} says hello to ${name}")
+        }
+        Boolean.False -> match path.equals(value = "/echo") {
+            Boolean.True -> HttpResponse.bytes(status = HttpStatus.Created, bytes = request.body(), content_type = "application/octet-stream")
+            Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, text = "nothing at ${path}")
+        }
+    }
+}
+
+type Client {
+    base: String
+}
+
+// The status and the text that came back, or why nothing did.
+function (client: Client) describe(answer: Result<HttpResponse, HttpError>): String {
+    return match answer {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+
+            variable text: String = match response.text() {
+                Result.Ok(value: String) -> value
+                Result.Error -> "(not a text)"
+            }
+
+            yield "${code} ${text}"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+}
+
+async function (client: Client) get(path: String): Result<Nothing, OutputError> {
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration.seconds(value = 5))
+
+    return await Output.log(message = client.describe(answer = answer))
+}
+
+async function (client: Client) post(path: String, text: String): Result<Nothing, OutputError> {
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Post, url = "${client.base}${path}", body = text.to_bytes()).send(within = Duration.seconds(value = 5))
+
+    return await Output.log(message = client.describe(answer = answer))
+}
+
+async function (client: Client) run(): Result<Nothing, OutputError> {
+    try await client.get(path = "/hello?name=ada")
+    try await client.get(path = "/hello")
+    try await client.get(path = "/caf%C3%A9")
+    try await client.post(path = "/echo", text = "ping")
+
+    // Over max_body_size: the server answers 413 itself.
+    try await client.post(path = "/echo", text = "a body longer than sixteen bytes")
+
+    // A key given twice in the query: 400, before the handler.
+    return await client.get(path = "/hello?name=ada&name=bob")
+}
+
+variable app: App = App(name = "vex")
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18080, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return await app.answer(request = request)
+})
+
+variable ran: Result<Nothing, OutputError> = await Client(base = "http://127.0.0.1:18080").run()
+
+await stop.now()
+
+variable served: Result<Nothing, ServeError> = await serving
+
+return match served {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

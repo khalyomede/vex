@@ -821,6 +821,7 @@ Errors cannot be compared, and so cannot the types that hold them.
 - [Tasks](#tasks)
 - [Channels](#channels)
 - [Timeouts](#timeouts)
+- [HTTP server](#http-server)
 - [Anonymous functions](#anonymous-functions)
 
 #### Type functions
@@ -1228,6 +1229,110 @@ variable second: Result<Nothing, OutputError> = await bob.tell(line = "are you t
 - Reading the console's [Input](#input) has no limit yet: `Input.line(within = ...)` comes in 0.4.
 
 In the playground, timeouts work the same.
+
+[Back to Functions](#functions)
+
+#### HTTP server
+
+An [HttpServer](#httpserver) answers HTTP requests. [serve](#serve-httpserver) runs it: each connection gets a task of its own, on the same thread as the rest of the program, and the handler, an async anonymous function, turns each [request](#httprequest) into a [response](#httpresponse).
+
+```typescript
+from vex import Boolean
+from vex import Duration
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Nothing
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+
+type Library {
+  name: String
+}
+
+// Greets on /hello, with the name from the query, and finds nothing anywhere else.
+async function (library: Library) answer(request: HttpRequest): HttpResponse {
+  variable path: String = request.path()
+
+  return match path.equals(value = "/hello") {
+    Boolean.True -> {
+      variable name: String = request.query().get(key = "name").value_or(default = "you")
+
+      yield HttpResponse.text(status = HttpStatus.Ok, text = "${library.name} says hello to ${name}")
+    }
+    Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, text = "nothing at ${path}")
+  }
+}
+
+variable library: Library = Library(name = "vex")
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1048576, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+
+// Runs until Ctrl-C.
+variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+  return await library.answer(request = request)
+})
+```
+
+From another terminal:
+
+<!-- skip -->
+```bash
+curl 'http://localhost:8080/hello?name=ada'
+# vex says hello to ada
+```
+
+- **Routing is a `match`**: `match` has no text patterns, so the handler compares `path()` with [equals](#equals-string).
+- **The handler never fails**: it gives an `HttpResponse`, not a `Result`, so each error it meets is answered, like with `HttpStatus.InternalServerError`.
+- **Every setting is written**, until [default values](#roadmap) come in 0.4: the port, from 1 to 65535; `max_body_size`, in bytes; `header_timeout`, how long a client may take to send its request; and `stop_timeout`, for stopping.
+- **The port is taken when `serve` is called**, even with `spawn`, so a request sent right after finds the server. `serve` gives a `ServeError` only when it cannot start: `PortInUseError`, `PortPermissionError` or `AddressError`.
+- **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 413 to a body over `max_body_size`; 431 to headers over 16 KB; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
+- **HTTP/1.1 basics**: a connection stays open for the next request, requests sent one after the other without waiting are answered in order, a body can come in chunks, and `Expect: 100-continue` is answered. A `HEAD` request gets the headers without the body, and HTTP/1.0 is answered then closed.
+- **What a response holds**: the server writes `content-length`, `date`, and `connection: close` when it closes, so [with_header](#with_header-httpresponse) refuses them. A 204 or a 304 has no body. A content type written in the code is checked when compiling; one known only while running that is not a valid content type gives a 500.
+- **Stopping**: `until` says what stops the server. `Stop.on_signal()` stops it on Ctrl-C, SIGTERM or SIGHUP, and the program ends by that signal, cutting off the requests in progress. A [Stop()](#stop) stops it with `await stop.now()`: it stops accepting, waits for the requests in progress, then `serve` gives `Result.Ok`.
+- **Open files**: each connection holds a file descriptor, so a Vex program raises its limit of open files to the most the system allows, when it starts.
+- **Plain HTTP only**: HTTPS is done by a proxy in front, like nginx or Caddy.
+- `vexc --run` waits with select(2), which only watches descriptors below 1024: it serves about a thousand connections at once, and closes the ones over. A server under load runs compiled.
+- The playground has no network: `serve` and `send` stop the program with a message saying so.
+
+A test starts the server with `spawn`, sends it requests with the client that comes with Vex, an [HttpRequest](#httprequest) and its [send](#send-httprequest), then stops it:
+
+```typescript
+from vex import Bytes
+from vex import Duration
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Nothing
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import Task
+
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18080, max_body_size = 1024, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+  return HttpResponse.text(status = HttpStatus.Ok, text = "pong")
+})
+
+// Result.Ok, a response with the status HttpStatus.Ok and the text "pong".
+variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:18080/ping", body = Bytes(value = [])).send(within = Duration.seconds(value = 5))
+
+await stop.now()
+
+// Result.Ok
+variable served: Result<Nothing, ServeError> = await serving
+```
+
+- **A plain HTTP client**: the URL is written like `http://localhost:8080/books?page=2`, and HTTPS comes later. Each request opens a connection of its own, closed after the response.
+- **`within` covers it all**, from connecting to the last byte of the response, and gives a `TimeoutError` after. The other failures make an [HttpError](#http-errors).
+- **Finding a host by name waits**, and the other tasks with it: a name like `localhost`, or an address like `127.0.0.1`, is found at once.
 
 [Back to Functions](#functions)
 
@@ -1873,6 +1978,7 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
   - [File and folder errors](#file-and-folder-errors)
   - [InputError](#inputerror)
   - [JsonError](#jsonerror)
+  - [HTTP errors](#http-errors)
 
 #### Absent values (Maybe)
 
@@ -2040,7 +2146,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
 | `NegativeDurationError` | A [Duration](#duration) is made from a number below 0. |
 | `DurationError` | Either a `NegativeDurationError` or an `OverflowError`, from a [Duration](#duration) made from a number known only while the program runs. |
-| `TimeoutError` | A wait on a [channel](#timeouts) lasted longer than its limit, `within`. Its message says how long. |
+| `TimeoutError` | A wait on a [channel](#timeouts), or a [request sent](#send-httprequest), lasted longer than its limit, `within`. Its message says how long. |
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
@@ -2048,6 +2154,9 @@ variable message: String = match tea.take_from(stock = 2) {
 | `InvalidPathError` | A text or parts do not make a valid [Path](#path). |
 | `InputError` | Reading the console's input fails: see [InputError](#inputerror). |
 | `JsonError` | A text is not JSON, or does not fit the type it is read into: see [JsonError](#jsonerror). |
+| `ServeError` | An [HTTP server](#http-server) cannot start: see [HTTP errors](#http-errors). |
+| `HttpError` | A request [sent](#send-httprequest) got no response: see [HTTP errors](#http-errors). |
+| `InvalidHeaderError` | A header given with [with_header](#with_header-httprequest) cannot be sent: see [HTTP errors](#http-errors). |
 
 Every error has a `message()`.
 
@@ -2180,6 +2289,25 @@ Reading JSON with [parse_json](#parse_json-string) gives a `JsonError`, a union 
 | `JsonNumberError` | A number does not fit its type: a fraction for an `Integer`, a number out of its range, or more than 18 digits after the dot for a `Decimal`. | `The number 1.5 at $.year is not an Integer: it has a fraction or an exponent.` |
 | `JsonVariantError` | A text is not a variant of its enumerable. | `The text "Gone" at $.status is not a variant of Status: Draft, Published.` |
 | `JsonDuplicateKeyError` | An object read into a type or a `Map` has the same key twice. | `The key "title" is there twice at $.` |
+
+[Back to Error handling](#error-handling)
+
+#### HTTP errors
+
+[serve (HttpServer)](#serve-httpserver) gives a `ServeError` when the server cannot start, and [send (HttpRequest)](#send-httprequest) gives an `HttpError` when no response came. [with_header](#with_header-httprequest) gives an `InvalidHeaderError`.
+
+| Error | In | When | Message |
+|---|---|---|---|
+| `PortInUseError` | `ServeError` | Another program listens on the port. | `The port is already used by another program.` |
+| `PortPermissionError` | `ServeError` | The program may not listen on the port, like one below 1024. | `The program is not allowed to listen on this port: on most systems, ports below 1024 need special rights.` |
+| `AddressError` | `ServeError` | The port, known only while running, is not from 1 to 65535, or the address cannot be used. | `The server cannot listen there: the port is not from 1 to 65535, or the address cannot be used.` |
+| `InvalidUrlError` | `HttpError` | The URL is not a plain HTTP address. | `The URL is not valid: a plain HTTP address is written like http://localhost:8080/books (https comes later).` |
+| `HostNotFoundError` | `HttpError` | No address has this name. | `The host was not found.` |
+| `ConnectionRefusedError` | `HttpError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
+| `ConnectionResetError` | `HttpError` | The server closed the connection before any response. | `The connection was reset.` |
+| `InvalidResponseError` | `HttpError` | The server's response is not HTTP/1.x, or stops before its end. | `The server's answer is not valid HTTP.` |
+| `TimeoutError` | `HttpError` | No whole response came within `within`. | `No response came within 5000 milliseconds.` |
+| `InvalidHeaderError` | | A header's name is not a token, its value holds a line break or another control character, or the server writes it itself. | `The header is not valid: ...` |
 
 [Back to Error handling](#error-handling)
 
@@ -2509,6 +2637,12 @@ The functions of every built-in type.
 - [Input](#input)
 - [InputReader](#inputreader)
 - [InputLine](#inputline)
+- [HttpServer](#httpserver)
+- [HttpRequest](#httprequest)
+- [HttpResponse](#httpresponse)
+- [HttpMethod](#httpmethod)
+- [HttpStatus](#httpstatus)
+- [Stop](#stop)
 - [JSON](#json)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
@@ -6591,6 +6725,425 @@ function (line: InputLine) next(): InputReader
 
 [Back to API](#api)
 
+#### HttpServer
+
+An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port =, max_body_size =, header_timeout =, stop_timeout =)` makes one, and listens on every address of the machine once [served](#serve-httpserver). A port written in the code is checked when compiling, from 1 to 65535, and so is a `max_body_size` below 0.
+
+```typescript
+from vex import Duration
+from vex import HttpServer
+
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1048576, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+```
+
+- [serve (HttpServer)](#serve-httpserver)
+
+##### serve (HttpServer)
+
+Listens on the port, then answers each request with `handler`, a task per connection, until `until` stops it: [Stop.on_signal()](#on_signal-stop) or a [Stop()](#stop). Gives `Result.Ok` once stopped by a `Stop()`, or a `ServeError` when it cannot start: see [HTTP errors](#http-errors).
+
+<!-- skip -->
+```typescript
+async function (server: HttpServer) serve(until: Stop, handler: async function (request: HttpRequest): HttpResponse): Result<Nothing, ServeError>
+```
+
+```typescript
+from vex import Duration
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Nothing
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1048576, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+
+variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+  return HttpResponse.text(status = HttpStatus.Ok, text = "hello")
+})
+```
+
+[Back to HttpServer](#httpserver)
+
+[Back to API](#api)
+
+#### HttpRequest
+
+An HttpRequest is a request a server got, given to its handler, or one to [send](#send-httprequest), made with `HttpRequest(method =, url =, body =)`. For one made that way, `path()` and `query()` read its URL, which is checked when it is sent.
+
+```typescript
+from vex import HttpMethod
+from vex import HttpRequest
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost:8080/books?page=2", body = "Dune".to_bytes())
+```
+
+- [method (HttpRequest)](#method-httprequest)
+- [path (HttpRequest)](#path-httprequest)
+- [query (HttpRequest)](#query-httprequest)
+- [headers (HttpRequest)](#headers-httprequest)
+- [body (HttpRequest)](#body-httprequest)
+- [text (HttpRequest)](#text-httprequest)
+- [with_header (HttpRequest)](#with_header-httprequest)
+- [send (HttpRequest)](#send-httprequest)
+
+##### method (HttpRequest)
+
+Gives the request's [HttpMethod](#httpmethod).
+
+<!-- skip -->
+```typescript
+function (request: HttpRequest) method(): HttpMethod
+```
+
+[Back to HttpRequest](#httprequest)
+
+##### path (HttpRequest)
+
+Gives the path, without the query, its `%` escapes decoded: `/caf%C3%A9?x=1` gives `/café`.
+
+<!-- skip -->
+```typescript
+function (request: HttpRequest) path(): String
+```
+
+```typescript
+from vex import Bytes
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import String
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books?page=2", body = Bytes(value = []))
+
+// "/books"
+variable path: String = request.path()
+```
+
+[Back to HttpRequest](#httprequest)
+
+##### query (HttpRequest)
+
+Gives the query's keys and values, decoded, with `+` as a space. A key given twice is answered with a 400 by the server, before the handler, so each key has one value.
+
+<!-- skip -->
+```typescript
+function (request: HttpRequest) query(): Map<String, String>
+```
+
+```typescript
+from vex import Bytes
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import String
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books?page=2", body = Bytes(value = []))
+
+// "2"
+variable page: String = request.query().get(key = "page").value_or(default = "1")
+```
+
+[Back to HttpRequest](#httprequest)
+
+##### headers (HttpRequest)
+
+Gives the headers, their names in lowercase.
+
+<!-- skip -->
+```typescript
+function (request: HttpRequest) headers(): Map<String, String>
+```
+
+[Back to HttpRequest](#httprequest)
+
+##### body (HttpRequest)
+
+Gives the body, as [Bytes](#bytes), decoded already when it came in chunks.
+
+<!-- skip -->
+```typescript
+function (request: HttpRequest) body(): Bytes
+```
+
+[Back to HttpRequest](#httprequest)
+
+##### text (HttpRequest)
+
+Gives the body as a text, or a `NotUtf8TextError` when it is not UTF-8 or holds a byte 0.
+
+<!-- skip -->
+```typescript
+function (request: HttpRequest) text(): Result<String, NotUtf8TextError>
+```
+
+[Back to HttpRequest](#httprequest)
+
+##### with_header (HttpRequest)
+
+Gives the request with one header more, or with a new value for a header of that name. Fails with an `InvalidHeaderError` when the name is not made of letters, digits and ``!#$%&'*+-.^_`|~``, when the value holds a line break or another control character, or for a header the client writes itself: `content-length`, `transfer-encoding`, `connection` and `date`.
+
+<!-- skip -->
+```typescript
+function (request: HttpRequest) with_header(name: String, value: String): Result<HttpRequest, InvalidHeaderError>
+```
+
+```typescript
+from vex import Bytes
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import InvalidHeaderError
+from vex import Result
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books", body = Bytes(value = []))
+
+// Result.Ok, with the header accept: application/json.
+variable asking: Result<HttpRequest, InvalidHeaderError> = request.with_header(name = "Accept", value = "application/json")
+```
+
+[Back to HttpRequest](#httprequest)
+
+##### send (HttpRequest)
+
+Sends the request, and gives the response once it came whole, up to `within`. Fails with an `HttpError`: see [HTTP errors](#http-errors).
+
+<!-- skip -->
+```typescript
+async function (request: HttpRequest) send(within: Duration): Result<HttpResponse, HttpError>
+```
+
+```typescript
+from vex import Bytes
+from vex import Duration
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import Result
+
+// A ConnectionRefusedError, when nothing listens on port 8080.
+variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books", body = Bytes(value = [])).send(within = Duration.seconds(value = 5))
+```
+
+[Back to HttpRequest](#httprequest)
+
+[Back to API](#api)
+
+#### HttpResponse
+
+An HttpResponse is what a handler gives, or what [send](#send-httprequest) got.
+
+- [text (HttpResponse, static)](#text-httpresponse-static)
+- [json (HttpResponse, static)](#json-httpresponse-static)
+- [bytes (HttpResponse, static)](#bytes-httpresponse-static)
+- [status (HttpResponse)](#status-httpresponse)
+- [headers (HttpResponse)](#headers-httpresponse)
+- [body (HttpResponse)](#body-httpresponse)
+- [text (HttpResponse)](#text-httpresponse)
+- [with_header (HttpResponse)](#with_header-httpresponse)
+
+##### text (HttpResponse, static)
+
+Makes a response with a text, of the content type `text/plain; charset=utf-8`.
+
+<!-- skip -->
+```typescript
+function HttpResponse.text(status: HttpStatus, text: String): HttpResponse
+```
+
+```typescript
+from vex import HttpResponse
+from vex import HttpStatus
+
+variable response: HttpResponse = HttpResponse.text(status = HttpStatus.NotFound, text = "No book has this number.")
+```
+
+[Back to HttpResponse](#httpresponse)
+
+##### json (HttpResponse, static)
+
+Makes a response with a value written as JSON, like [to_json](#to_json) does, of the content type `application/json`. A value that JSON cannot hold does not compile.
+
+<!-- skip -->
+```typescript
+function HttpResponse.json(status: HttpStatus, value: T): HttpResponse
+```
+
+```typescript
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Integer
+from vex import String
+
+type Book {
+  title: String
+  pages: Integer
+}
+
+// {"title":"Dune","pages":412}
+variable response: HttpResponse = HttpResponse.json(status = HttpStatus.Ok, value = Book(title = "Dune", pages = 412))
+```
+
+[Back to HttpResponse](#httpresponse)
+
+##### bytes (HttpResponse, static)
+
+Makes a response with bytes, of the content type given: a type and a subtype, like `image/png`, then any parameters after a `;`. One written in the code is checked when compiling; one known only while running that is not valid makes the server answer a 500 instead.
+
+<!-- skip -->
+```typescript
+function HttpResponse.bytes(status: HttpStatus, bytes: Bytes, content_type: String): HttpResponse
+```
+
+```typescript
+from vex import Bytes
+from vex import HttpResponse
+from vex import HttpStatus
+
+variable response: HttpResponse = HttpResponse.bytes(status = HttpStatus.Ok, bytes = Bytes(value = [137, 80, 78, 71]), content_type = "image/png")
+```
+
+[Back to HttpResponse](#httpresponse)
+
+##### status (HttpResponse)
+
+Gives the response's [HttpStatus](#httpstatus).
+
+<!-- skip -->
+```typescript
+function (response: HttpResponse) status(): HttpStatus
+```
+
+[Back to HttpResponse](#httpresponse)
+
+##### headers (HttpResponse)
+
+Gives the headers, their names in lowercase. A response a handler made holds the headers it was given, and the content type; one that [send](#send-httprequest) got holds every header the server wrote.
+
+<!-- skip -->
+```typescript
+function (response: HttpResponse) headers(): Map<String, String>
+```
+
+[Back to HttpResponse](#httpresponse)
+
+##### body (HttpResponse)
+
+Gives the body, as [Bytes](#bytes).
+
+<!-- skip -->
+```typescript
+function (response: HttpResponse) body(): Bytes
+```
+
+[Back to HttpResponse](#httpresponse)
+
+##### text (HttpResponse)
+
+Gives the body as a text, or a `NotUtf8TextError` when it is not UTF-8 or holds a byte 0.
+
+<!-- skip -->
+```typescript
+function (response: HttpResponse) text(): Result<String, NotUtf8TextError>
+```
+
+[Back to HttpResponse](#httpresponse)
+
+##### with_header (HttpResponse)
+
+Gives the response with one header more, or with a new value for a header of that name, like the content type. Fails with an `InvalidHeaderError` like [with_header (HttpRequest)](#with_header-httprequest).
+
+<!-- skip -->
+```typescript
+function (response: HttpResponse) with_header(name: String, value: String): Result<HttpResponse, InvalidHeaderError>
+```
+
+```typescript
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import InvalidHeaderError
+from vex import Result
+
+variable response: HttpResponse = HttpResponse.text(status = HttpStatus.Ok, text = "hello")
+
+// Result.Ok, with the header cache-control: no-store.
+variable fresh: Result<HttpResponse, InvalidHeaderError> = response.with_header(name = "Cache-Control", value = "no-store")
+```
+
+[Back to HttpResponse](#httpresponse)
+
+[Back to API](#api)
+
+#### HttpMethod
+
+An enumerable of the methods: `HttpMethod.Get`, `Head`, `Post`, `Put`, `Patch`, `Delete` and `Options`. The server answers another method with a 501.
+
+[Back to API](#api)
+
+#### HttpStatus
+
+An enumerable of the status codes: `Ok` (200), `Created` (201), `Accepted` (202), `NoContent` (204), `MovedPermanently` (301), `Found` (302), `SeeOther` (303), `NotModified` (304), `TemporaryRedirect` (307), `PermanentRedirect` (308), `BadRequest` (400), `Unauthorized` (401), `Forbidden` (403), `NotFound` (404), `MethodNotAllowed` (405), `NotAcceptable` (406), `RequestTimeout` (408), `Conflict` (409), `Gone` (410), `LengthRequired` (411), `ContentTooLarge` (413), `UriTooLong` (414), `UnsupportedMediaType` (415), `UnprocessableContent` (422), `TooManyRequests` (429), `RequestHeaderFieldsTooLarge` (431), `InternalServerError` (500), `NotImplemented` (501), `BadGateway` (502), `ServiceUnavailable` (503), `GatewayTimeout` (504) and `HttpVersionNotSupported` (505). A response [sent](#send-httprequest) with another code is an `InvalidResponseError`.
+
+- [code (HttpStatus)](#code-httpstatus)
+
+##### code (HttpStatus)
+
+Gives the status's number.
+
+<!-- skip -->
+```typescript
+function (status: HttpStatus) code(): Integer
+```
+
+```typescript
+from vex import HttpStatus
+from vex import Integer
+
+// 404
+variable code: Integer = HttpStatus.NotFound.code()
+```
+
+[Back to HttpStatus](#httpstatus)
+
+[Back to API](#api)
+
+#### Stop
+
+A Stop says when an [HTTP server](#http-server) stops. `Stop()` makes one that a program fires with [now](#now-stop), like a test does.
+
+```typescript
+from vex import Stop
+
+variable stop: Stop = Stop()
+```
+
+- [on_signal (Stop)](#on_signal-stop)
+- [now (Stop)](#now-stop)
+
+##### on_signal (Stop)
+
+Gives a Stop fired by Ctrl-C, SIGTERM or SIGHUP.
+
+<!-- skip -->
+```typescript
+function Stop.on_signal(): Stop
+```
+
+[Back to Stop](#stop)
+
+##### now (Stop)
+
+Fires the Stop: each server it stops stops accepting, and `now` waits for the requests in progress to be answered.
+
+<!-- skip -->
+```typescript
+async function (stop: Stop) now(): Nothing
+```
+
+[Back to Stop](#stop)
+
+[Back to API](#api)
+
 #### JSON
 
 A JSON text is read into your own types, and a value is written back as JSON, with nothing in between: `text.parse_json<Book>()` reads, `book.to_json()` writes. The compiler writes the reading and the writing of each type itself, from its fields, so a type that JSON cannot hold does not compile, and reading never guesses.
@@ -6804,11 +7357,12 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - poll(2) stays for a system with neither, and for what the kernel will not watch that way, like `/dev/null`; Ctrl-C still wakes the loop through its pipe, whatever waits;
         - `vexc --run` still waits with select(2), which only watches descriptors below 1024: enough for the console, and for about a thousand connections once it serves them, to try a program; a server under load runs compiled;
         - measured on Linux, one pipe of 10,000 woken at a time: about 500 µs a wake with poll(2), 1.2 µs with epoll; a task sleeping beside 10,000 other sleeping ones: 50 µs a round before, under 1 µs now.
-      - [ ] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy.
+      - [ ] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy. See [HTTP server](#http-server).
+        - done: the server, its client, `Stop()` and the stop on a signal; left: on a signal, letting open requests finish for up to `stop_timeout` before cancelling the rest, instead of ending at once;
         - `HttpServer(port = 8080, max_body_size = ..., header_timeout = ..., stop_timeout = ...)` holds the server's settings, all written until default values exist in 0.4; `server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse { ... })` runs it, and gives a `ServeError` (`PortInUseError`, `PortPermissionError`, `AddressError`) only when it cannot start;
         - the server runs a task per connection itself; the handler gives an `HttpResponse`, never a `Result`, so it answers each of its errors, like with a 500;
-        - `HttpRequest` has `method()` (an `HttpMethod`), `path()`, `query()`, `headers()` (names in lowercase), `body()` (`Bytes`), `text()` and `json<Book>()`; `HttpResponse.text(status =, text =)`, `json(status =, value =)` and `bytes(status =, bytes =, content_type =)`, with `HttpStatus.Ok` and the other codes, and `with_header(name =, value =)`;
-        - the server answers 400 to a request it cannot read, 413 to a body over `max_body_size` and 408 when the headers take longer than `header_timeout`, before the handler; a client hanging up only ends its connection;
+        - `HttpRequest` has `method()` (an `HttpMethod`), `path()`, `query()`, `headers()` (names in lowercase), `body()` (`Bytes`) and `text()`; `HttpResponse.text(status =, text =)`, `json(status =, value =)` and `bytes(status =, bytes =, content_type =)`, with `HttpStatus.Ok` and the other codes, and `with_header(name =, value =)`;
+        - the server answers 400 to a request it cannot read, 413 to a body over `max_body_size`, 431 to headers over 16 KB, 501 and 505 to what it does not speak, and 408 when the headers take longer than `header_timeout`, before the handler; a client hanging up only ends its connection;
         - `until` says what stops it: `Stop.on_signal()` for Ctrl-C and SIGTERM, after which it stops accepting and lets open requests finish for up to `stop_timeout`; or a `Stop()` that a test gives, then ends with `await stop.now()`;
         - a plain HTTP client comes with it, so a test starts a server with `spawn`, sends it requests, stops it, and checks that everything was freed.
       - [ ] **WebSockets**: `HttpResponse.websocket(handler = async function (socket: WebSocket): Nothing { ... })` takes over the connection, with `socket.receive(within = ...)` and `socket.send(text = ...)`.
@@ -6816,7 +7370,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
       - [ ] **An HTTP client with TLS** (OpenSSL), for HTTPS addresses.
     - [x] **Console input**: reading what the user types, or what is piped in, a line at a time, with `Input.line()`, or with `Input.lines()` and an `InputReader`, in constant memory. In the playground, each line is typed under the program's output. See [Input](#input).
   - [x] **JSON**: reading a text into your own types with `text.parse_json<Book>()`, and writing a value with `book.to_json()`, the compiler writing both for each type, with errors saying where, like `$.authors[2].born`. See [JSON](#json).
-    - [ ] `response.json<Book>()`, with HTTP, reading the body the same way;
+    - [ ] `request.json<Book>()` and `response.json<Book>()`, with HTTP, reading the body the same way;
     - [ ] reading JSON Lines, one value per line, in constant memory, from a [LineReader](#linereader) or an [InputReader](#inputreader);
     - [ ] **unions in JSON**: to discuss how a value says its type, like `{"Circle": {...}}` or a `"type"` key;
     - [ ] **a `Json` value** for data whose shape is not known in advance, a union of `Json.Object`, `Json.List`, `Json.Text`, `Json.Number`, `Json.Boolean` and `Json.Null`, matched like any union.

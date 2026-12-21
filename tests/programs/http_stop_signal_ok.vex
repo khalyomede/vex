@@ -1,0 +1,66 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Duration
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+
+// stopped by SIGINT after 300 ms
+type Client {
+    base: String
+}
+
+function (client: Client) describe(answer: Result<HttpResponse, HttpError>): String {
+    return match answer {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+
+            yield "${code}"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+}
+
+async function (client: Client) get(path: String): Result<Nothing, OutputError> {
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration.seconds(value = 5))
+
+    return await Output.log(message = client.describe(answer = answer))
+}
+
+variable server: HttpServer = HttpServer(port = 18084, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+    variable path: String = request.path()
+
+    // /slow is still running when the signal comes.
+    return match path.equals(value = "/slow") {
+        Boolean.True -> {
+            await Clock.sleep(duration = Duration.seconds(value = 10))
+
+            yield HttpResponse.text(status = HttpStatus.Ok, text = "too late")
+        }
+        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, text = "quick")
+    }
+})
+
+variable client: Client = Client(base = "http://127.0.0.1:18084")
+variable quick: Result<Nothing, OutputError> = await client.get(path = "/quick")
+variable slow: Result<Nothing, OutputError> = await client.get(path = "/slow")
+variable served: Result<Nothing, ServeError> = await serving
+
+return 0
