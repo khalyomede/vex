@@ -2,6 +2,18 @@
 
 The programming language for humans who like to sleep at night.
 
+```typescript
+platform console
+
+from vex import Output
+from vex import Result
+
+return match await Output.log(message = "Hello world") {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
+```
+
 ## Summary
 
 - [About](#about)
@@ -12,11 +24,9 @@ The programming language for humans who like to sleep at night.
 
 ## About
 
-Vex is designed for mission-critical apps, and for developers who care about type safety.
+Vex is a type-safe programming language. It takes the best ideas from [OOP](https://en.wikipedia.org/wiki/Object-oriented_programming), [PBP](https://en.wikipedia.org/wiki/Prototype-based_programming), and [FP](https://en.wikipedia.org/wiki/Functional_programming).
 
-Its syntax aims to feel modern and to read like plain English, while the compiler is strict enough that you can trust a compiled program not to crash unexpectedly. Everything that can fail says so in its type, and the compiler refuses a program that forgets to handle it.
-
-In Vex, every value has a type, and every type has its own functions. A `Boolean`, a `String`, or your own `Invoice`: you call a function on the value itself, like `age.add(value = 1)`.
+Types are at the core of Vex. Every function you call belong to types. Event built-in types like `String` or `Boolean` are types.
 
 ### How "Hello world" was designed
 
@@ -29,7 +39,7 @@ A first idea is a simple function call.
 log("Hello world")
 ```
 
-But in Vex, every function belongs to a type. Printing is about the program's output, so `log` belongs to `Output`.
+In Vex, every function belongs to a type. Printing is about the program's output, so `log` belongs to `Output`.
 
 <!-- skip -->
 ```typescript
@@ -117,9 +127,9 @@ return match await Output.log(message = "Hello world") {
 
 Vex is well suited for programs like:
 
-- Web APIs and server-side rendered web apps
+- Web (APIs, and server-side rendered web apps, ...)
 - Command line tools
-- Scheduled tasks and queue workers
+- Background services (queue workers, scheduled tasks, ...)
 
 [Back to About](#about)
 
@@ -170,7 +180,7 @@ After changing the compiler, rebuild the playground with this Docker Compose com
 docker compose run --rm playground
 ```
 
-The examples in its menu come from the `.vex` files in [examples](examples), plus [docs/playground/examples/mistake.vex](docs/playground/examples/mistake.vex). After changing one, rewrite `docs/playground/examples.js`:
+The examples in its menu come from the `.vex` files in the [examples](examples) folder, plus [docs/playground/examples/mistake.vex](docs/playground/examples/mistake.vex). After changing one, rewrite `docs/playground/examples.js`:
 
 ```bash
 sh docs/playground/examples.sh
@@ -198,7 +208,7 @@ git clone https://github.com/khalyomede/vex.git
 cd vex
 ```
 
-Building `vexc` needs OCaml 5 or newer, since `vexc --run` pauses its tasks with OCaml 5's effects. Homebrew has it (5.5), and so do Debian 13 (5.3) and Ubuntu 26.04 (5.4); Ubuntu 24.04 and Debian 12 have only OCaml 4.14, so on them use [opam](https://ocaml.org/install), or [Docker Compose](#installation-using-docker-compose). `ocamlopt -version` says which one you have.
+Building `vexc` needs OCaml 5 or newer. Homebrew has it (5.5), and so do Debian 13 (5.3) and Ubuntu 26.04 (5.4); Ubuntu 24.04 and Debian 12 have only OCaml 4.14, so on them use [opam](https://ocaml.org/install), or [Docker Compose](#installation-using-docker-compose). `ocamlopt -version` says which one you have.
 
 - [Installation on macOS](#installation-on-macos)
 - [Installation on Debian/Ubuntu](#installation-on-debianubuntu)
