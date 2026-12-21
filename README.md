@@ -855,6 +855,7 @@ Errors cannot be compared, and so cannot the types that hold them.
 - [Extending built-in types](#extending-built-in-types)
 - [Async functions](#async-functions)
 - [Tasks](#tasks)
+- [Channels](#channels)
 - [Anonymous functions](#anonymous-functions)
 
 #### Type functions
@@ -1123,6 +1124,88 @@ Ctrl-C (SIGINT), SIGTERM or SIGHUP stops a program the same way, whatever it doe
 - a long computation with no `await` in it goes on until it reaches one. A second Ctrl-C ends the program at once, without waiting.
 
 A signal ignored when the program started stays ignored, like SIGHUP for a program started with `nohup`, so it keeps running once the terminal is closed. In the playground, the Stop button ends the program at once, at any point.
+
+[Back to Functions](#functions)
+
+#### Channels
+
+A channel carries values from task to task. State that many tasks need, like the people in a chat room, is owned by one task: the others send it what to do, and it keeps the state as the parameters of its loop. Values still never change, and no state is ever touched by two tasks.
+
+`Channel<T>(capacity = ...)` makes a channel, and is its receiving end: [receive](#receive-channel) waits for the oldest value sent, and gives it as a `Maybe`. [sender](#sender-channel) gives a [Sender](#sender), which [sends](#send-sender) to it. A question that needs an answer sends a channel to reply on, like `reply` here:
+
+```typescript
+from vex import Channel
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+
+type Join {
+  name: String
+  reply: Sender<Integer>
+}
+
+type Room {
+  title: String
+}
+
+// Owns the members, one message at a time, until no task can send to it any more.
+async function (room: Room) listen(inbox: Channel<Join>, members: List<String>): Result<List<String>, OutputError> {
+  return match await inbox.receive() {
+    Maybe.Some(join: Join) -> {
+      variable next: List<String> = members.append(value = join.name)
+
+      try await Output.log(message = "${join.name} joins ${room.title}")
+
+      await join.reply.send(value = next.length())
+
+      return again await room.listen(inbox = inbox, members = next)
+    }
+    Maybe.None -> Result.Ok(value = members)
+  }
+}
+
+type Person {
+  name: String
+}
+
+// Asks to join, and waits for the answer on a channel of its own.
+async function (person: Person) enter(room: Sender<Join>): Maybe<Integer> {
+  variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
+
+  await room.send(value = Join(name = person.name, reply = answers.sender()))
+
+  return await answers.receive()
+}
+
+variable inbox: Channel<Join> = Channel<Join>(capacity = 64)
+variable room: Sender<Join> = inbox.sender()
+variable listening: Task<Result<List<String>, OutputError>> = spawn Room(title = "lobby").listen(inbox = inbox, members = List<String>())
+
+// ada joins lobby, then bob joins lobby
+variable ada: Maybe<Integer> = await Person(name = "ada").enter(room = room)
+
+// Maybe.Some(value = 2): bob is the second one in
+variable bob: Maybe<Integer> = await Person(name = "bob").enter(room = room)
+
+// Once no task can send to the room, it gives its members: ["ada", "bob"]
+variable members: Result<List<String>, OutputError> = await listening
+```
+
+- **A `Channel` stays with the tasks that receive from it**: it is only the type of a variable, or of a parameter of a function with a name, given to a task when it is spawned. It cannot be returned, put in a field, a list or a `Maybe`, sent, or used in an anonymous function: give `channel.sender()` instead.
+- **A `Sender` goes anywhere**, like any value: in a field, in a list of members, in a message, in an anonymous function like a server's handler, and even through the channel it sends to.
+- **A channel holds up to its capacity**, a number written in the code, at least 1. Sending to a full channel waits until a value was received, so a fast sender cannot make the memory grow.
+- **receive gives `Maybe.None` once no task can run**: none is ready, sleeping, or waiting for input, so none could send anything any more. The task that has waited longest gets it first. That is how an owner ends: its loop returns on `Maybe.None`, like the room above, once the people are in.
+- **When every task waits** and none can go on, because one sends to a full channel that no task receives from, the program says so and ends with the exit code 1, after freeing everything.
+- Once no task holds a channel's receiving end, the values waiting in it are freed, and a value sent after that is freed at once. The channel still counts it, so a full channel stays full.
+- **`send` and `receive` are awaits** like the others: Ctrl-C stops a task waiting on them, and frees the values it was sending or that wait in its channels.
+
+In the playground, channels work the same.
 
 [Back to Functions](#functions)
 
@@ -2391,6 +2474,8 @@ The functions of every built-in type.
 - [Random](#random)
 - [Duration](#duration)
 - [Clock](#clock)
+- [Channel](#channel)
+- [Sender](#sender)
 - [Path](#path)
 - [File](#file)
 - [Directory](#directory)
@@ -5456,6 +5541,101 @@ await Clock.sleep(duration = Duration.milliseconds(value = 250))
 
 [Back to API](#api)
 
+#### Channel
+
+A Channel is the receiving end of a channel, which carries values from task to task: see [Channels](#channels). `Channel<T>(capacity = ...)` makes one, holding up to that many values not received yet, a number written in the code, at least 1. It is only the type of a variable, or of a parameter of a function with a name.
+
+```typescript
+from vex import Channel
+from vex import String
+
+variable inbox: Channel<String> = Channel<String>(capacity = 16)
+```
+
+- [receive (Channel)](#receive-channel)
+- [sender (Channel)](#sender-channel)
+
+##### receive (Channel)
+
+Waits for the oldest value sent, and takes it out of the channel. Gives `Maybe.None` once no task can run any more, so no task could send one: none is ready, sleeping, or waiting for input.
+
+<!-- skip -->
+```typescript
+async function (channel: Channel<T>) receive(): Maybe<T>
+```
+
+```typescript
+from vex import Channel
+from vex import Maybe
+from vex import Sender
+from vex import String
+
+variable inbox: Channel<String> = Channel<String>(capacity = 16)
+variable to_inbox: Sender<String> = inbox.sender()
+
+await to_inbox.send(value = "hello")
+
+// Maybe.Some(value = "hello")
+variable first: Maybe<String> = await inbox.receive()
+
+// Maybe.None: no task can send any more
+variable second: Maybe<String> = await inbox.receive()
+```
+
+[Back to Channel](#channel)
+
+##### sender (Channel)
+
+Gives a [Sender](#sender) of the channel, to give the tasks that send to it.
+
+<!-- skip -->
+```typescript
+function (channel: Channel<T>) sender(): Sender<T>
+```
+
+```typescript
+from vex import Channel
+from vex import Sender
+from vex import String
+
+variable inbox: Channel<String> = Channel<String>(capacity = 16)
+variable to_inbox: Sender<String> = inbox.sender()
+```
+
+[Back to Channel](#channel)
+
+[Back to API](#api)
+
+#### Sender
+
+A Sender sends values to a channel, from [sender (Channel)](#sender-channel). It is a value like any other: it goes in a field, a list or a message, and in anonymous functions. See [Channels](#channels).
+
+- [send (Sender)](#send-sender)
+
+##### send (Sender)
+
+Puts a value in the channel, after the ones sent before. When the channel is full, it waits until a value was received. It cannot fail, so it gives `Nothing`.
+
+<!-- skip -->
+```typescript
+async function (sender: Sender<T>) send(value: T): Nothing
+```
+
+```typescript
+from vex import Channel
+from vex import Sender
+from vex import String
+
+variable inbox: Channel<String> = Channel<String>(capacity = 16)
+variable to_inbox: Sender<String> = inbox.sender()
+
+await to_inbox.send(value = "hello")
+```
+
+[Back to Sender](#sender)
+
+[Back to API](#api)
+
 #### Path
 
 A Path says where a file or a folder is, like `src/main.vex`. [File](#file) and [Directory](#directory) take a Path, never a String, so a path is checked once, when it is made.
@@ -6575,7 +6755,14 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - `vexc --run` drops each task's continuation at its next `await`, with the same output and exit codes; in the playground, the Stop button already drops every task at once, which is all a stop does there, since nothing is freed by hand;
         - a signal ignored when the program started, like SIGHUP under `nohup`, stays ignored;
         - the tests send programs SIGINT, SIGTERM and SIGHUP while their tasks sleep, wait for input, hold values in a match arm, or are spawned and not awaited, and check that nothing is left alive.
-      - [ ] **Channels**: a `Channel<T>` carries values from task to task, with `send` and `receive`. State shared between connections, like the people in a chat room, is owned by one task, as the parameters of its loop: `return again await room.listen(members = next)`. Values still never change, and no state is ever touched by two tasks. A question that needs an answer sends a channel to reply on.
+      - [x] **Channels**: a `Channel<T>` carries values from task to task, with `send` and `receive`. State shared between connections, like the people in a chat room, is owned by one task, as the parameters of its loop: `return again await room.listen(members = next)`. Values still never change, and no state is ever touched by two tasks. A question that needs an answer sends a channel to reply on. See [Channels](#channels).
+        - `Channel<T>(capacity = 64)` is the receiving end, only the type of a variable or of a parameter; `channel.sender()` gives a `Sender<T>`, a value like any other, so a server's handler can use one, and a message can carry one, even to its own channel;
+        - a channel holds up to its capacity, written in the code: `await sender.send(value = ...)` waits while it is full, so a fast sender cannot make the memory grow;
+        - `await channel.receive()` gives a `Maybe`: `Maybe.None` once no task can run any more, so none could send, the task waiting longest first, which is how an owner ends. It does not wait for every Sender to be freed, which `vexc --run` could not tell, so a program prints the same compiled, with `vexc --run` and in the playground;
+        - a program whose tasks all wait, one sending to a full channel no task receives from, says so and ends with 1, after freeing everything;
+        - since the receiving end is never inside a value, no value can hold its own channel's queue: once no task holds it, the values waiting are freed, those holding a Sender of the same channel too, so counting references frees everything;
+        - one thread, so no locks; `send` and `receive` are awaits, where Ctrl-C stops a task, and timeouts will;
+        - a test sends a million values through a channel of 8, each carrying a Sender of its own channel and a channel to answer on, in constant memory.
       - [ ] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy.
         - `HttpServer(port = 8080, max_body_size = ..., header_timeout = ..., stop_timeout = ...)` holds the server's settings, all written until default values exist in 0.4; `server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse { ... })` runs it, and gives a `ServeError` (`PortInUseError`, `PortPermissionError`, `AddressError`) only when it cannot start;
         - the server runs a task per connection itself; the handler gives an `HttpResponse`, never a `Result`, so it answers each of its errors, like with a 500;
