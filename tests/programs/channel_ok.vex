@@ -1,0 +1,106 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+
+type Join {
+    name: String
+    reply: Sender<Integer>
+}
+
+type Say {
+    name: String
+    text: String
+}
+
+union RoomMessage {
+    Join
+    Say
+}
+
+type Room {
+    title: String
+}
+
+// Owns the members: each message is handled in turn, and the room ends once no task can
+// send to it any more.
+async function (room: Room) listen(inbox: Channel<RoomMessage>, members: List<String>): Result<List<String>, OutputError> {
+    return match await inbox.receive() {
+        Maybe.Some(message: RoomMessage) -> {
+            variable next: List<String> = try await room.handle(message = message, members = members)
+
+            return again await room.listen(inbox = inbox, members = next)
+        }
+        Maybe.None -> {
+            try await Output.log(message = "${room.title} closes")
+
+            yield Result.Ok(value = members)
+        }
+    }
+}
+
+async function (room: Room) handle(message: RoomMessage, members: List<String>): Result<List<String>, OutputError> {
+    return match message {
+        Join -> {
+            variable next: List<String> = members.append(value = message.name)
+
+            try await Output.log(message = "${message.name} joins ${room.title}")
+
+            await message.reply.send(value = next.length())
+
+            yield Result.Ok(value = next)
+        }
+        Say -> {
+            try await Output.log(message = "${message.name}: ${message.text}")
+
+            yield Result.Ok(value = members)
+        }
+    }
+}
+
+type Person {
+    name: String
+}
+
+// Joins, waits for the answer on a channel of its own, then speaks.
+async function (person: Person) visit(room: Sender<RoomMessage>): Result<Integer, OutputError> {
+    variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
+
+    await room.send(value = Join(name = person.name, reply = answers.sender()))
+
+    variable count: Integer = match await answers.receive() {
+        Maybe.Some(value: Integer) -> value
+        Maybe.None -> 0
+    }
+
+    await room.send(value = Say(name = person.name, text = "hello, we are ${count}"))
+
+    return Result.Ok(value = count)
+}
+
+variable inbox: Channel<RoomMessage> = Channel<RoomMessage>(capacity = 2)
+variable room: Sender<RoomMessage> = inbox.sender()
+variable lobby: Room = Room(title = "lobby")
+variable listening: Task<Result<List<String>, OutputError>> = spawn lobby.listen(inbox = inbox, members = List<String>())
+variable ada: Task<Result<Integer, OutputError>> = spawn Person(name = "ada").visit(room = room)
+variable bob: Task<Result<Integer, OutputError>> = spawn Person(name = "bob").visit(room = room)
+variable visited: Result<Integer, OutputError> = await ada
+variable visited_too: Result<Integer, OutputError> = await bob
+variable members: Result<List<String>, OutputError> = await listening
+
+return match members {
+    Result.Ok(value: List<String>) -> match value.length().equals(value = 2) {
+        Boolean.True -> 0
+        Boolean.False -> 1
+    }
+    Result.Error -> 2
+}

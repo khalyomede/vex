@@ -1,0 +1,10 @@
+platform console
+
+from vex import Channel
+from vex import String
+
+type Room {
+    inbox: Channel<String>
+}
+
+return 0

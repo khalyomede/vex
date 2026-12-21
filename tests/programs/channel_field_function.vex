@@ -1,0 +1,11 @@
+platform console
+
+from vex import Channel
+from vex import Integer
+from vex import String
+
+type Button {
+    on_message: function (inbox: Channel<String>): Integer
+}
+
+return 0

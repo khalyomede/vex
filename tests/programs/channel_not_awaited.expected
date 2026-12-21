@@ -1,0 +1,8 @@
+channel_not_awaited.vex:11:1
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+
+channel_not_awaited.vex:13:32
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+
+2 errors.
+(does not compile)

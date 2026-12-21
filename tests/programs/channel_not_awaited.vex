@@ -1,0 +1,15 @@
+platform console
+
+from vex import Channel
+from vex import Maybe
+from vex import Sender
+from vex import String
+
+variable inbox: Channel<String> = Channel<String>(capacity = 1)
+variable to_inbox: Sender<String> = inbox.sender()
+
+to_inbox.send(value = "lost")
+
+variable next: Maybe<String> = inbox.receive()
+
+return 0

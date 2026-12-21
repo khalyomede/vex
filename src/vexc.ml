@@ -102,6 +102,16 @@
    task is used only by its await, once on every path, and no try runs between the spawn
    and the await (check_tasks). A list of tasks is awaited all at once, await tasks.all(),
    giving what each one gave, failed or not.
+   Channels: Channel<RoomMessage>(capacity = 64), the capacity written in the code, is a
+   channel's receiving end: await channel.receive() gives a Maybe, the oldest value sent,
+   or None once no task can run any more (none ready, sleeping or waiting for input), the
+   task waiting longest first; channel.sender() gives a Sender, whose await send(value =)
+   waits while the channel is full. A Channel is only the whole type of a variable or of a
+   named function's parameter (channel_here), never inside a value nor captured, so no
+   value holds its own channel's queue, and freeing the receiving end frees what waits in
+   it. A Sender is a value like any other. When every task waits and one sends to a full
+   channel, the program says so and ends with 1. The same in C (vex_Chan, vex_loop),
+   vexc --run and the playground (chan, run_tasks).
    Stopping: a program that runs until it is stopped is a return again await loop. Ctrl-C
    (SIGINT), SIGTERM or SIGHUP stops every task at its next await, or its next round of
    return again in an async function, the top level included; no arm runs for it and
@@ -262,6 +272,8 @@ and ty =
   | T_result of ty * ty
   | T_async of ty
   | T_task of ty  (* a task the function spawned, to await there: Task<Result<Page, FetchError>> *)
+  | T_channel of ty  (* a channel's receiving end, only in variables and parameters: Channel<RoomMessage> *)
+  | T_sender of ty  (* what sends to a channel, a value like any other: Sender<RoomMessage> *)
   | T_list of ty
   | T_map of ty * ty  (* keys in the order they were added, each with its value *)
   | T_entry of ty * ty  (* a key and its value: Entry(key = "apple", value = 1.20) *)
@@ -918,6 +930,11 @@ let parse (toks : (token * pos) array) : program =
           advance ();
           mk (Empty_set t)
         end
+        else if name = "Channel" && peek () = Sym "(" then begin
+          (* Channel<RoomMessage>(capacity = 64): a new channel, its receiving end. *)
+          advance ();
+          mk (Static_of (t, "", Some (args ())))
+        end
         else begin
         expect_sym ".";
         let member = match peek () with Ident s -> advance (); s | _ -> ident () in
@@ -1458,6 +1475,8 @@ let rec show_ty = function
   | T_result (v, e) -> sprintf "Result<%s, %s>" (show_ty v) (show_ty e)
   | T_async t -> sprintf "Async<%s>" (show_ty t)
   | T_task t -> sprintf "Task<%s>" (show_ty t)
+  | T_channel t -> sprintf "Channel<%s>" (show_ty t)
+  | T_sender t -> sprintf "Sender<%s>" (show_ty t)
   | T_list t -> sprintf "List<%s>" (show_ty t)
   | T_map (k, v) -> sprintf "Map<%s, %s>" (show_ty k) (show_ty v)
   | T_entry (k, v) -> sprintf "Entry<%s, %s>" (show_ty k) (show_ty v)
@@ -1644,11 +1663,11 @@ let builtin_unions =
   @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1678,6 +1697,8 @@ let rec subst (s : (string * ty) list) t =
     | T_result (a, b) -> T_result (subst s a, subst s b)
     | T_async a -> T_async (subst s a)
     | T_task a -> T_task (subst s a)
+    | T_channel a -> T_channel (subst s a)
+    | T_sender a -> T_sender (subst s a)
     | T_list a -> T_list (subst s a)
     | T_set a -> T_set (subst s a)
     | T_maybe a -> T_maybe (subst s a)
@@ -1691,7 +1712,7 @@ let rec mentions p = function
   | T_param q -> p = q
   | T_user (_, a) -> List.exists (mentions p) a
   | T_result (a, b) | T_map (a, b) | T_entry (a, b) -> mentions p a || mentions p b
-  | T_async a | T_task a | T_list a | T_set a | T_maybe a -> mentions p a
+  | T_async a | T_task a | T_channel a | T_sender a | T_list a | T_set a | T_maybe a -> mentions p a
   | T_func (_, ps, r) -> List.exists (fun (_, t) -> mentions p t) ps || mentions p r
   | _ -> false
 
@@ -2365,7 +2386,44 @@ let allowing_task f =
   refuse_task := false;
   Fun.protect ~finally:(fun () -> refuse_task := saved) f
 
+(* A channel's receiving end, Channel<T>, is the whole type of a variable or of a function's
+   parameter, never part of a value: so no value can carry it back into its own channel,
+   and once the tasks holding it ended, what waits in it is freed. While checking, the type
+   is refused everywhere else; resolve allows it only where channel_here says so. *)
+let channel_here = ref false
+
+(* Whether a program is being checked: the places of Channel are checked then. *)
+let checking_types = ref false
+
+let channel_refusal =
+  "A Channel, the receiving end of a channel, can only be the type of a variable, or of a parameter of a function with a name:\n\
+   it stays in the tasks that receive from it, so it cannot be returned, put in a field, a list or a Maybe,\n\
+   sent, or used in an anonymous function. Give the others channel.sender(), a Sender<...>, which goes anywhere."
+
+let rec has_channel = function
+  | T_channel _ -> true
+  | T_async a | T_task a | T_sender a | T_list a | T_set a | T_maybe a -> has_channel a
+  | T_result (a, b) | T_map (a, b) | T_entry (a, b) -> has_channel a || has_channel b
+  | T_user (_, xs) -> List.exists has_channel xs
+  | T_func (_, ps, r) -> has_channel r || List.exists (fun (_, t) -> has_channel t) ps
+  | _ -> false
+
+(* A Channel inside another type, where it is never allowed. *)
+let channel_inside = function T_channel t -> has_channel t | t -> has_channel t
+
+(* Runs f with Channel allowed as the whole type it resolves, for a variable or a parameter. *)
+let allowing_channel f =
+  let saved = !channel_here in
+  channel_here := true;
+  Fun.protect ~finally:(fun () -> channel_here := saved) f
+
 let rec resolve (u : unions) (t : type_expr) : ty =
+  (* Only the whole type may be a Channel: not a type argument of it. *)
+  let here = !channel_here in
+  channel_here := false;
+  Fun.protect ~finally:(fun () -> channel_here := here) (fun () -> resolve_here u t here)
+
+and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
   if t.tfunc <> None then
     fail t.tpos
       "A function type can only be the type of a field, or of a parameter of a type's function, like:\n\
@@ -2406,6 +2464,16 @@ let rec resolve (u : unions) (t : type_expr) : ty =
       let r = resolve u inner in
       if has_task r then fail inner.tpos "A task gives a value, never another task.";
       T_task r
+  | ("Channel" | "Sender") as n ->
+      arity 1;
+      if n = "Channel" && !checking_types && not here then fail t.tpos channel_refusal;
+      let inner = List.hd t.targs in
+      let r = resolve u inner in
+      if !checking_types && has_channel r then fail inner.tpos channel_refusal;
+      if !checking_types && has_task r then fail inner.tpos "A channel carries values, never a task: a task is awaited where it was spawned.";
+      if r = T_nothing then
+        fail inner.tpos "A channel carries values, so it cannot carry Nothing. To only say that something happened, send a Boolean or an enumerable.";
+      if n = "Channel" then T_channel r else T_sender r
   | ("Map" | "Entry") as n ->
       arity 2;
       let k = resolve u (List.nth t.targs 0) and v = resolve u (List.nth t.targs 1) in
@@ -3115,6 +3183,8 @@ let func_type_params (u : unions) (f : func) =
 
 let rec infer (ctx : ctx) (env : (string * ty) list) (e : expr) : ty =
   let t = infer_desc ctx env e in
+  (* A value holding a channel's receiving end, like [inbox] or Maybe.Some(value = inbox). *)
+  if channel_inside t then fail e.pos channel_refusal;
   e.ty <- Some t;
   t
 
@@ -3463,6 +3533,21 @@ and infer_desc ctx env e : ty =
         | ps -> generic_call ctx env e (n ^ "." ^ m) ps [] params ret args
       in
       if f.is_async then T_async ret else ret
+  (* Channel<RoomMessage>(capacity = 64): a channel holding up to that many values not
+     received yet, the number written in the code. *)
+  | Static_of (te, "", args) when te.tname = "Channel" -> (
+      let t = allowing_channel (fun () -> resolve ctx.unions te) in
+      let args = Option.value ~default:[] args in
+      check_args ctx env e.pos "Channel" [ ("capacity", T_integer) ] args;
+      match args with
+      | [ { value = { desc = Int n; _ }; _ } ] when n >= 1L -> t
+      | [ { value = { desc = Int n; _ }; _ } ] ->
+          fail e.pos (sprintf "A channel holds at least 1 value waiting to be received, so its capacity cannot be %Ld." n)
+      | [ a ] ->
+          fail a.value.pos
+            "A channel's capacity is a number written in the code, like Channel<RoomMessage>(capacity = 64):\n\
+             it says how many values can wait in it, and is known before the program runs."
+      | _ -> assert false)
   (* Page<Book>.empty(): a generic type's function, with its type arguments written. *)
   | Static_of (te, m, args) -> (
       let u = ctx.unions in
@@ -3721,6 +3806,26 @@ and infer_desc ctx env e : ty =
               fail e.pos
                 (sprintf "The contract %s has no function \"%s\". It promises: %s." n m
                    (String.concat ", " (List.map (fun (name, s) -> show_sig name s) sigs))))
+      (* A channel's receiving end gives the next value sent, waiting for one; Maybe.None
+         once nothing else can run, so nothing can send to it any more. *)
+      | T_channel item -> (
+          match m with
+          | "receive" ->
+              let (_ : string -> expr) = named_args e.pos (target ^ ".receive") [] args in
+              T_async (T_maybe item)
+          | "sender" ->
+              let (_ : string -> expr) = named_args e.pos (target ^ ".sender") [] args in
+              T_sender item
+          | _ ->
+              fail e.pos
+                (sprintf "A Channel has no function \"%s\". It has: receive(), to wait for the next value, and sender(), to give others a Sender." m))
+      (* Waits while the channel is full, then puts the value in it. *)
+      | T_sender item -> (
+          match m with
+          | "send" ->
+              check ctx env ((named_args e.pos (target ^ ".send") [ "value" ] args) "value") item;
+              T_async T_nothing
+          | _ -> fail e.pos (sprintf "A Sender has no function \"%s\". It has: send(value = ...)." m))
       | T_list item -> list_method ctx env e (target ^ "." ^ m) item m args
       | T_map (k, v) -> map_method ctx env e (target ^ "." ^ m) k v m args
       | T_set t -> set_method ctx env e (target ^ "." ^ m) t m args
@@ -4567,7 +4672,11 @@ and callback ctx env (f : expr) (inputs : ty list) : ty * bool =
           if has_task t then
             fail f.pos
               (sprintf "This function uses the task \"%s\", which only the function that spawned it can await. Await it first,\n\
-                        and use its result here." n))
+                        and use its result here." n);
+          if has_channel t then
+            fail f.pos
+              (sprintf "This function uses \"%s\", the receiving end of a channel, which stays in the tasks that receive from it.\n\
+                        To send to the channel from here, make a sender first: variable sender: Sender<...> = %s.sender(), and use it instead." n n))
         l.l_captures;
       (ret, l.l_async)
   | Var n when List.mem_assoc n env ->
@@ -4606,7 +4715,7 @@ and check_stmt ctx env (st : stmt) : (string * ty) list =
         fail npos
           (sprintf "\"%s\" already exists. Values are immutable and names cannot be reused, so pick another one."
              name);
-      let t = allowing_task (fun () -> resolve ctx.unions te) in
+      let t = allowing_task (fun () -> allowing_channel (fun () -> resolve ctx.unions te)) in
       (match t with
        | T_task _ | T_list (T_task _) -> ()
        | t when has_task t -> fail te.tpos task_refusal
@@ -4686,7 +4795,7 @@ and checked_stmt ctx env (st : stmt) : (string * ty) list =
   let after_failure () =
     match st with
     | Variable (_, name, _, te, _) when not (List.mem_assoc name env) -> (
-        match allowing_task (fun () -> resolve ctx.unions te) with
+        match allowing_task (fun () -> allowing_channel (fun () -> resolve ctx.unions te)) with
         | t -> (name, t) :: env
         | exception (Compile_error _ | Already_reported) ->
             failed_names := name :: !failed_names;
@@ -4864,7 +4973,8 @@ type checked = {
 
 let rec check (prog : program) : checked =
   refuse_task := true;
-  Fun.protect ~finally:(fun () -> refuse_task := false) (fun () -> check_program prog)
+  checking_types := true;
+  Fun.protect ~finally:(fun () -> refuse_task := false; checking_types := false) (fun () -> check_program prog)
 
 and check_program (prog : program) : checked =
   if prog.platform <> "console" then
@@ -4908,7 +5018,8 @@ and check_program (prog : program) : checked =
           check_lowercase ppos "Parameter" n;
           if List.mem n !seen then fail ppos (sprintf "The parameter \"%s\" is declared twice." n);
           seen := n :: !seen;
-          field_type_of unions te)
+          (* A parameter can be a channel's receiving end, like a variable. *)
+          if te.tfunc = None then allowing_channel (fun () -> field_type_of unions te) else field_type_of unions te)
         f.params
     in
     let ret = resolve unions f.ret in
@@ -5166,6 +5277,18 @@ and input_state =
 
 type task_cell = { mutable task_result : value option }
 
+(* A channel, in vexc --run and the playground: the values sent and not received yet, and
+   the tasks waiting on it, to receive or to send while it is full, each parked with what
+   resumes it. OCaml frees it once no task holds it. See Tasks below. *)
+and chan = {
+  items : value Queue.t;
+  capacity : int64;
+  mutable receivers : parked list;
+  mutable senders : parked list;
+}
+
+and parked = { mutable resume : unit -> unit; mutable nothing_left : bool; on : chan }
+
 and value =
   | V_int of int64
   | V_float of float
@@ -5201,6 +5324,8 @@ and value =
   | V_test of string * value  (* a test's name and function *)
   | V_message_error of string * string  (* an AssertionError or a JSON error: its kind, and its message *)
   | V_task of task_cell  (* a spawned task: what it gave, once it ended *)
+  | V_channel of chan  (* a channel's receiving end *)
+  | V_sender of chan
 
 exception Give_up
 exception Returned of value
@@ -6694,6 +6819,8 @@ static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_D
    frame, first gets a small async function of its own (spawn_builtin). await of a task
    resumes once it ended (VEX_AWAIT_TASK, VEX_AWAIT_TASKS for all()), the waiting task
    being woken by the one it waits for, then VEX_TASK_TAKE frees the frame and the task.
+   sender.send and channel.receive start a frame of the runtime (vex_chan_send,
+   vex_chan_receive), awaited like a call; a task waiting on a channel is parked on it.
    Stopping (vex_stop, set by a signal): vex_task_run stops a task at its next await, and
    return again at its next round (VEX_STOP); vex_loop then runs nothing more, and
    vex_cancel_task goes through the top level's frames, each one cancelling the tasks it
@@ -6748,6 +6875,9 @@ static volatile sig_atomic_t vex_stop = 0;
 #define VEX_AWAIT_TASKS(n, list) do { F->base.frame.state = n; case n: for (int64_t vex_i = 0; vex_i < (list).length; vex_i++) if (!vex_task_ended(((vex_Task **)(list).items)[vex_i])) return VEX_JOIN; } while (0)
 #define VEX_TASK_TAKE(A, task) ({ vex_Task *vex_t = (task); A *vex_done = (A *)vex_t->frame; __typeof__(vex_done->result) vex_r = vex_done->result; vex_free(vex_done); vex_task_free(vex_t); vex_r; })
 typedef struct vex_Task vex_Task;
+/* A channel, and its receiving end: see Channels in the runtime. */
+typedef struct vex_Chan vex_Chan;
+typedef struct vex_ChanEnd vex_ChanEnd;
 static vex_Task *vex_spawn(vex_Frame *frame);
 static int vex_task_ended(vex_Task *t);
 static void vex_task_free(vex_Task *t);
@@ -6808,6 +6938,8 @@ and mangle = function
   | T_result (v, e) -> sprintf "Result_%s_%s" (mangle v) (mangle e)
   | T_async t -> mangle t
   | T_task t -> "Task_" ^ mangle t
+  | T_channel t -> "Channel_" ^ mangle t
+  | T_sender t -> "Sender_" ^ mangle t
   | T_list t -> "List_" ^ mangle t
   | T_test -> "Test"
   | T_enum n -> n
@@ -6837,6 +6969,8 @@ let rec c_type = function
   | T_result _ as t -> mangle t
   | T_async t -> c_type t
   | T_task _ -> "vex_Task *"
+  | T_channel _ -> "vex_ChanEnd *"
+  | T_sender _ -> "vex_Chan *"
   | T_list _ as t -> "vex_" ^ mangle t
   | T_test -> "vex_Test"
   | T_enum n -> "vex_E_" ^ n
@@ -7355,6 +7489,7 @@ let generate (prog : program) (c : checked) : string =
           (mangle t)
     | T_async t -> need t
     | T_task t -> need t
+    | T_channel t | T_sender t -> need t; need (T_maybe t)
     (* An enumerable: the variant's tag, its place from 1. *)
     | T_enum _ when not (List.mem ("enum " ^ mangle t) !defined) ->
         defined := ("enum " ^ mangle t) :: !defined;
@@ -7645,6 +7780,8 @@ let generate (prog : program) (c : checked) : string =
     | T_async t -> counted t
     (* A task is freed by its await, with its result taken out: never released. *)
     | T_task _ -> false
+    (* A channel's receiving end and its senders: see Channels in the runtime. *)
+    | T_channel _ | T_sender _ -> true
     | T_user (n, args) -> List.exists (fun (_, ft) -> counted ft) (fields_of_t unions n args)
     | T_entry (k, v) -> counted k || counted v
     (* A Maybe's value is in a block of its own, counted even for a number. *)
@@ -7666,6 +7803,8 @@ let generate (prog : program) (c : checked) : string =
     | T_string | T_symbol | T_path | T_file | T_directory -> sprintf "vex_share(%s)" x
     | T_async t -> share t x
     | T_task _ -> x
+    | T_channel _ -> sprintf "vex_chan_end_share(%s)" x
+    | T_sender _ -> sprintf "vex_chan_share(%s)" x
     | T_func _ ->
         let f = fresh () in
         sprintf "({ __auto_type %s = %s; %s.env = vex_share_env(%s.env); %s; })" f x f f f
@@ -7677,6 +7816,8 @@ let generate (prog : program) (c : checked) : string =
     | T_string | T_symbol | T_path | T_file | T_directory -> sprintf "vex_release_text(%s); " x
     | T_async t -> release t x
     | T_task _ -> ""
+    | T_channel _ -> sprintf "vex_chan_end_release(%s); " x
+    | T_sender _ -> sprintf "vex_chan_release(%s); " x
     | T_func _ -> sprintf "vex_release_env((%s).env); " x
     | t when counted t -> sprintf "%s(%s); " (memory_fn "release" t) x
     | _ -> ""
@@ -7988,6 +8129,17 @@ let generate (prog : program) (c : checked) : string =
     cancels := (!points, exit_releases () ^ extra) :: !cancels;
     !points
   in
+  (* What frees the block of a value of a channel carrying t, the block a Maybe points to. *)
+  let chan_drop t =
+    let name = sprintf "vex_chan_drop_%s" (mangle t) in
+    if not (Hashtbl.mem made name) then begin
+      Hashtbl.add made name ();
+      let rel = release (T_maybe t) (sprintf "((%s){ b })" (c_type (T_maybe t))) in
+      bprintf prototypes "static void %s(void *b);\n" name;
+      bprintf bodies "\nstatic void %s(void *b) {\n  %s\n}\n" name rel
+    end;
+    name
+  in
   (* A value just returned by a call: what it holds is its own, and can be taken out. *)
   let rec gen (ret : ty) (e : expr) : string =
     match List.assq_opt e !replaced with
@@ -8163,6 +8315,10 @@ let generate (prog : program) (c : checked) : string =
     | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
         let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
         gen_call ret (callee f (sprintf "vex_s_%s_%s" n m) e) [] (params_for f param_tys e) args
+    (* A new channel: its receiving end. *)
+    | Static_of (_, "", Some [ { value = { desc = Int n; _ }; _ } ]) ->
+        let t = match sub (ty_of e) with T_channel t -> t | _ -> assert false in
+        sprintf "vex_chan_new(%LdLL, %s)" n (chan_drop t)
     | Static_of (_, m, args) ->
         let n = match e.desc with Static_of (te, _, _) -> te.tname | _ -> assert false in
         let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
@@ -8269,6 +8425,19 @@ let generate (prog : program) (c : checked) : string =
         let t = ty_of receiver and x = fresh () and y = fresh () and r = fresh () in
         sprintf "({ %s %s = %s; %s %s = %s; int %s = %s; %s%s%s; })" (c_type t) x (gen ret receiver) (c_type t) y (gen ret a.value) r
           (eq t x y) (release t x) (release t y) r
+    (* Channels: sender() borrows the receiving end; send and receive start a frame of the
+       runtime, owning the channel and the value (see Channels in the runtime). *)
+    | Method (receiver, "sender", []) when (match sub (ty_of receiver) with T_channel _ -> true | _ -> false) ->
+        let x = fresh () and r = fresh () in
+        sprintf "({ vex_ChanEnd *%s = %s; vex_Chan *%s = vex_chan_sender(%s); vex_chan_end_release(%s); %s; })" x (gen ret receiver) r x x r
+    | Method (receiver, "receive", []) when (match sub (ty_of receiver) with T_channel _ -> true | _ -> false) ->
+        let t = match sub (ty_of receiver) with T_channel t -> t | _ -> assert false in
+        sprintf "vex_chan_receive(%s, %s)" (gen ret receiver) (chan_drop t)
+    | Method (receiver, "send", [ a ]) when (match sub (ty_of receiver) with T_sender _ -> true | _ -> false) ->
+        let t = match sub (ty_of receiver) with T_sender t -> t | _ -> assert false in
+        let x = fresh () and b = fresh () in
+        sprintf "({ vex_Chan *%s = %s; %s *%s = vex_alloc(sizeof(%s)); *%s = %s; vex_chan_send(%s, %s); })" x (gen ret receiver) (c_type t)
+          b (c_type t) b (gen ret a.value) x b
     | Method (receiver, m, args) when (match ty_of receiver with T_list _ -> true | _ -> false) ->
         gen_list_method ret e receiver m args
     | Method (receiver, m, args) when (match ty_of receiver with T_map _ -> true | _ -> false) ->
@@ -9034,7 +9203,9 @@ let generate (prog : program) (c : checked) : string =
     | Call (name, _) -> not (is_upper name.[0])
     | Method (receiver, m, _) -> (
         let rt = ty_of receiver in
-        match rt with
+        match sub rt with
+        | T_channel _ when m = "receive" -> true
+        | T_sender _ when m = "send" -> true
         | T_contract _ -> true
         | (T_user (n, _) | T_error n)
           when (not (Hashtbl.mem c.methods_tbl (n, m)))
@@ -9488,6 +9659,12 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
     \  if (vex_stop) {\n\
     \    vex_cancel_task(&top);\n\
     \    vex_stopped();\n\
+    \  }\n\
+    \  /* Every task left waits to send to a full channel, or for such a task: none can go on. */\n\
+    \  if (!top.ended) {\n\
+    \    fputs(\"vex: every task waits, and none can go on: a task sends to a full channel that no task receives from.\\n\", stderr);\n\
+    \    vex_cancel_task(&top);\n\
+    \    return 1;\n\
     \  }\n\
     \  int code = ((vex_A_ExitCode *)top.frame)->result;\n\
     \  vex_free(top.frame);\n\
@@ -10782,6 +10959,10 @@ struct vex_Task {
   vex_Task *joiner; /* the task awaiting it, to wake once it ended */
   vex_Frame *owner; /* the frame that spawned it, which awaits it before it ends */
   vex_Task *before, *after; /* among every spawned task not freed yet (vex_spawned) */
+  struct vex_Chan *parked;  /* the channel it waits on, to receive or to send, or 0 */
+  vex_Task *chan_next;      /* among the tasks waiting on that channel */
+  vex_Task *receiving_before, *receiving_after; /* among every task waiting to receive (vex_receiving) */
+  int no_sender;            /* woken with nothing to receive: no task could send any more */
 };
 static struct { vex_Task *first, *last; } vex_ready;
 static vex_Task *vex_waiting = 0;
@@ -10897,6 +11078,201 @@ static void vex_task_run(vex_Task *t) {
     if (t->joiner) vex_ready_push(t->joiner);
   }
 }
+/* Channels. A channel keeps the values sent and not received yet, in the order sent, up
+   to its capacity, each in the block a Maybe points to, so receive gives it as it is. Its
+   receiving end (Channel<T>, a vex_ChanEnd) is a counted block of its own, held only by
+   the variables of tasks: once the last one is released, the values waiting are freed,
+   and a value sent after that is freed at once, the channel still counting it as
+   waiting, so a sender to a full channel waits as it would have. The channel itself is
+   counted by its receiving end and by each Sender (a vex_Chan *).
+   A task waiting to receive, or to send to a full channel, is parked on the channel,
+   outside the loop's lists, and the task that sends, or makes room, wakes the first one.
+   A task waiting to receive is also in vex_receiving, in the order they started waiting:
+   when no task can run, the first one is woken with nothing (Maybe.None), since no task
+   could send to it any more (see vex_loop). */
+struct vex_Chan {
+  void **items;  /* a ring of size slots, from first; 0 once the receiving end is gone */
+  int64_t size, first, length, capacity;
+  int open;      /* whether its receiving end is still held */
+  void (*drop)(void *);  /* releases a value's block */
+  vex_Task *receivers, *receivers_last, *senders, *senders_last;
+};
+struct vex_ChanEnd { vex_Chan *chan; };
+static vex_Task *vex_receiving = 0, *vex_receiving_last = 0;
+__attribute__((unused)) static vex_ChanEnd *vex_chan_new(int64_t capacity, void (*drop)(void *)) {
+  vex_Chan *c = vex_alloc(sizeof *c);
+  memset(c, 0, sizeof *c);
+  c->capacity = capacity;
+  c->open = 1;
+  c->drop = drop;
+  vex_ChanEnd *e = vex_alloc(sizeof *e);
+  e->chan = c;
+  return e;
+}
+/* A Sender is released: the channel is freed with its last user, its values already freed
+   with its receiving end. */
+static void vex_chan_release(vex_Chan *c) {
+  if (vex_drop(c)) vex_free(c);
+}
+__attribute__((unused)) static vex_Chan *vex_chan_share(vex_Chan *c) {
+  vex_retain(c);
+  return c;
+}
+/* The receiving end is released: once no task holds it, the values waiting are freed. */
+static void vex_chan_end_release(vex_ChanEnd *e) {
+  if (!vex_drop(e)) return;
+  vex_Chan *c = e->chan;
+  vex_free(e);
+  void **items = c->items;
+  int64_t first = c->first, size = c->size, length = c->length;
+  c->open = 0;
+  c->items = 0;
+  c->size = 0;
+  c->first = 0;
+  for (int64_t i = 0; i < length; i++) c->drop(items[(first + i) % size]);
+  if (items) vex_free(items);
+  vex_chan_release(c);
+}
+__attribute__((unused)) static vex_ChanEnd *vex_chan_end_share(vex_ChanEnd *e) {
+  vex_retain(e);
+  return e;
+}
+/* channel.sender(): borrows the receiving end. */
+__attribute__((unused)) static vex_Chan *vex_chan_sender(vex_ChanEnd *e) {
+  vex_retain(e->chan);
+  return e->chan;
+}
+static void vex_park(vex_Task **first, vex_Task **last, vex_Task *t) {
+  t->chan_next = 0;
+  if (*last) (*last)->chan_next = t;
+  else *first = t;
+  *last = t;
+}
+static void vex_unpark(vex_Task **first, vex_Task **last, vex_Task *t) {
+  vex_Task *before = 0;
+  for (vex_Task *s = *first; s; before = s, s = s->chan_next)
+    if (s == t) {
+      if (before) before->chan_next = t->chan_next;
+      else *first = t->chan_next;
+      if (*last == t) *last = before;
+      t->chan_next = 0;
+      return;
+    }
+}
+static void vex_receiving_remove(vex_Task *t) {
+  if (t->receiving_before) t->receiving_before->receiving_after = t->receiving_after;
+  else vex_receiving = t->receiving_after;
+  if (t->receiving_after) t->receiving_after->receiving_before = t->receiving_before;
+  else vex_receiving_last = t->receiving_before;
+  t->receiving_before = t->receiving_after = 0;
+}
+/* The task parked on c, to receive or to send, goes on; woken: what it waits for came. */
+static void vex_chan_wake(vex_Chan *c, vex_Task *t) {
+  if (vex_receiving == t || t->receiving_before) {
+    vex_unpark(&c->receivers, &c->receivers_last, t);
+    vex_receiving_remove(t);
+  } else vex_unpark(&c->senders, &c->senders_last, t);
+  t->parked = 0;
+}
+/* sender.send(value =): a frame holding the channel and the value's block, both its own. */
+typedef struct { vex_Frame frame; int result; vex_Chan *chan; void *value; vex_Task *task; } vex_F_send;
+static int vex_send_step(vex_Frame *f) {
+  vex_F_send *F = (vex_F_send *)f;
+  vex_Chan *c = F->chan;
+  if (c->length >= c->capacity) {
+    F->task = vex_running;
+    vex_running->parked = c;
+    vex_park(&c->senders, &c->senders_last, vex_running);
+    return VEX_JOIN;
+  }
+  if (c->open) {
+    if (c->length == c->size) {
+      /* The ring grows twice as large, up to the capacity. */
+      int64_t size = c->size ? c->size * 2 : 4;
+      if (size > c->capacity) size = c->capacity;
+      void **items = vex_alloc((size_t)size * sizeof *items);
+      for (int64_t i = 0; i < c->length; i++) items[i] = c->items[(c->first + i) % c->size];
+      if (c->items) vex_free(c->items);
+      c->items = items;
+      c->size = size;
+      c->first = 0;
+    }
+    c->items[(c->first + c->length) % c->size] = F->value;
+  } else c->drop(F->value);
+  c->length++;
+  F->value = 0;
+  if (c->receivers) {
+    vex_Task *t = c->receivers;
+    vex_chan_wake(c, t);
+    vex_ready_push(t);
+  }
+  F->chan = 0;
+  F->task = 0;
+  vex_chan_release(c);
+  F->result = 0;
+  return VEX_DONE;
+}
+static void vex_send_cancel(vex_Frame *f) {
+  vex_F_send *F = (vex_F_send *)f;
+  if (F->chan && F->task && F->task->parked == F->chan) vex_chan_wake(F->chan, F->task);
+  if (F->value) F->chan->drop(F->value);
+  if (F->chan) vex_chan_release(F->chan);
+}
+__attribute__((unused)) static vex_Frame *vex_chan_send(vex_Chan *c, void *value) {
+  vex_F_send *F = vex_frame_new(sizeof *F, vex_send_step, vex_send_cancel);
+  F->chan = c;
+  F->value = value;
+  return &F->frame;
+}
+/* channel.receive(): the next value's block, or 0 (Maybe.None) when the task was woken
+   because no task could send any more. */
+typedef struct { vex_Frame frame; void *result; vex_ChanEnd *end; void (*drop)(void *); vex_Task *task; } vex_F_receive;
+static int vex_receive_step(vex_Frame *f) {
+  vex_F_receive *F = (vex_F_receive *)f;
+  vex_Chan *c = F->end->chan;
+  if (c->length > 0) {
+    F->result = c->items[c->first];
+    c->first = (c->first + 1) % c->size;
+    c->length--;
+    if (c->senders) {
+      vex_Task *t = c->senders;
+      vex_chan_wake(c, t);
+      vex_ready_push(t);
+    }
+  } else if (vex_running->no_sender) {
+    vex_running->no_sender = 0;
+    F->result = 0;
+  } else {
+    vex_Task *t = vex_running;
+    F->task = t;
+    t->parked = c;
+    vex_park(&c->receivers, &c->receivers_last, t);
+    t->receiving_after = 0;
+    t->receiving_before = vex_receiving_last;
+    if (vex_receiving_last) vex_receiving_last->receiving_after = t;
+    else vex_receiving = t;
+    vex_receiving_last = t;
+    return VEX_JOIN;
+  }
+  F->task = 0;
+  vex_chan_end_release(F->end);
+  F->end = 0;
+  return VEX_DONE;
+}
+static void vex_receive_cancel(vex_Frame *f) {
+  vex_F_receive *F = (vex_F_receive *)f;
+  if (F->end) {
+    if (F->task && F->task->parked == F->end->chan) vex_chan_wake(F->end->chan, F->task);
+    vex_chan_end_release(F->end);
+  }
+  if (F->result) F->drop(F->result);
+}
+__attribute__((unused)) static vex_Frame *vex_chan_receive(vex_ChanEnd *e, void (*drop)(void *)) {
+  vex_F_receive *F = vex_frame_new(sizeof *F, vex_receive_step, vex_receive_cancel);
+  F->end = e;
+  F->drop = drop;
+  return &F->frame;
+}
 /* With VEX_LEAKS set to a file, the program writes there how many values it left alive,
    then the most it held at once. */
 static const char *vex_leaks_file = 0;
@@ -10991,7 +11367,17 @@ static void vex_loop(void) {
       if (!vex_ready.first) vex_ready.last = 0;
       vex_task_run(t);
     }
-    if (vex_stop || !vex_waiting) return;
+    if (vex_stop) return;
+    if (!vex_waiting) {
+      /* No task can run, nor will: the one waiting longest to receive gets nothing, since
+         no task could send to it any more. */
+      if (!vex_receiving) return;
+      vex_Task *t = vex_receiving;
+      vex_chan_wake(t->parked, t);
+      t->no_sender = 1;
+      vex_ready_push(t);
+      continue;
+    }
     int n = 0, timeout = -1;
     int64_t now = vex_now();
     for (vex_Task *t = vex_waiting; t; t = t->next) {
@@ -11672,6 +12058,7 @@ type wait =
   | Time of float  (* a time, in seconds on Unix.gettimeofday *)
   | Turn  (* the playground's page gets a turn, every few milliseconds *)
   | Joined of task_cell  (* a spawned task to end: run_tasks sees it, never vexc --run or the page *)
+  | Parked of parked  (* on a channel, which resumes it: run_tasks never sees it *)
   | Cancelled  (* the program was stopped: the task is dropped where it is *)
 
 type _ Effect.t += Wait : wait -> unit Effect.t
@@ -11707,15 +12094,56 @@ let start_task (f : unit -> unit) =
             (fun (type a) (e : a Effect.t) ->
               match e with
               | Wait Cancelled -> Some (fun (_ : (a, unit) Effect.Deep.continuation) -> ())
+              | Wait (Parked p) -> Some (fun (k : (a, unit) Effect.Deep.continuation) -> p.resume <- (fun () -> Effect.Deep.continue k ()))
               | Wait w ->
                   Some (fun (k : (a, unit) Effect.Deep.continuation) -> waiting_tasks := !waiting_tasks @ [ (w, fun () -> Effect.Deep.continue k ()) ])
               | _ -> None);
         })
     ready_tasks
 
+(* Every task waiting to receive, in the order they started waiting: when no task can run,
+   the first one gets nothing (Maybe.None), since no task could send to it any more. *)
+let receiving : parked list ref = ref []
+
 let clear_tasks () =
   Queue.clear ready_tasks;
-  waiting_tasks := []
+  waiting_tasks := [];
+  receiving := []
+
+(* A parked task goes on: what it waits for came. *)
+let wake (p : parked) =
+  p.on.receivers <- List.filter (fun q -> q != p) p.on.receivers;
+  p.on.senders <- List.filter (fun q -> q != p) p.on.senders;
+  receiving := List.filter (fun q -> q != p) !receiving;
+  Queue.push p.resume ready_tasks
+
+(* sender.send(value =): waits while the channel is full, then puts the value in it, and
+   wakes the first task waiting to receive. *)
+let rec chan_send (ch : chan) (v : value) =
+  if Int64.of_int (Queue.length ch.items) >= ch.capacity then begin
+    let p = { resume = ignore; nothing_left = false; on = ch } in
+    ch.senders <- ch.senders @ [ p ];
+    Effect.perform (Wait (Parked p));
+    chan_send ch v
+  end
+  else begin
+    Queue.push v ch.items;
+    match ch.receivers with p :: _ -> wake p | [] -> ()
+  end
+
+(* channel.receive(): the next value, waiting for one, and wakes the first task waiting to
+   send; None when woken because no task could send any more. *)
+let rec chan_receive (ch : chan) : value option =
+  match Queue.take_opt ch.items with
+  | Some v ->
+      (match ch.senders with p :: _ -> wake p | [] -> ());
+      Some v
+  | None ->
+      let p = { resume = ignore; nothing_left = false; on = ch } in
+      ch.receivers <- ch.receivers @ [ p ];
+      receiving := !receiving @ [ p ];
+      Effect.perform (Wait (Parked p));
+      if p.nothing_left then None else chan_receive ch
 
 (* Runs the tasks until each one ended or waits: gives what they wait for, nothing once
    they all ended. A task waiting for Turn goes on at the next call, after the page's turn. *)
@@ -11729,7 +12157,15 @@ let run_tasks () =
     let over, still = List.partition (fun (w, _) -> ready w) !waiting_tasks in
     waiting_tasks := still;
     List.iter (fun (_, k) -> Queue.push k ready_tasks) over;
-    if Queue.is_empty ready_tasks then List.filter (function Joined _ -> false | _ -> true) (List.map fst !waiting_tasks)
+    if Queue.is_empty ready_tasks then
+      match List.filter (function Joined _ -> false | _ -> true) (List.map fst !waiting_tasks) with
+      | [] when !receiving <> [] ->
+          (* No task can run, nor will: see receiving. *)
+          let p = List.hd !receiving in
+          wake p;
+          p.nothing_left <- true;
+          go ()
+      | waits -> waits
     else begin
       (Queue.pop ready_tasks) ();
       go ()
@@ -11767,7 +12203,7 @@ let native_ready = function
   | Time t -> Unix.gettimeofday () >= t
   | Turn -> true
   | Joined c -> c.task_result <> None
-  | Cancelled -> false
+  | Parked _ | Cancelled -> false
 
 (* Waits until one of the waits is over. What was printed is written out first. *)
 let native_block waits =
@@ -11972,6 +12408,8 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
         let f, _, _ = Hashtbl.find c.statics (n, m) in
         run f (args_of args)
+    | Static_of (_, "", Some [ { value = { desc = Int n; _ }; _ } ]) ->
+        V_channel { items = Queue.create (); capacity = n; receivers = []; senders = [] }
     | Static_of (te, m, args) ->
         let f, _, _ = Hashtbl.find c.statics (te.tname, m) in
         run f (args_of (Option.value ~default:[] args))
@@ -12151,6 +12589,9 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         let av = args_of args in
         let arg n = lookup av n in
         match rv with
+        | V_channel ch when m = "sender" -> V_sender ch
+        | V_channel ch when m = "receive" -> ( match chan_receive ch with Some v -> V_some v | None -> V_none)
+        | V_sender ch when m = "send" -> chan_send ch (arg "value"); V_nothing
         | _ when m = "equals" && (match rv with V_int _ | V_float _ | V_decimal _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_bool _ -> false | _ -> true) ->
             V_bool (same rv (arg "value"))
         | V_list items -> list_method e recv items m av
@@ -12449,7 +12890,14 @@ let interpret (prog : program) (c : checked) ~(print : string -> unit) : int =
     Unix.kill (Unix.getpid ()) s;
     exit (128 + number)
   end;
-  match !code with Some n -> n | None -> failwith "the program ended without an exit code"
+  match !code with
+  | Some n -> n
+  | None ->
+      (* Like a compiled program: every task left waits to send to a full channel, or for
+         such a task. *)
+      flush stdout;
+      prerr_string "vex: every task waits, and none can go on: a task sends to a full channel that no task receives from.\n";
+      1
 
 (* ---------- Formatting ---------- *)
 
@@ -13009,7 +13457,7 @@ let run_start (name : string) (src : string) : (run_session, (pos * string) list
           | Time t -> Unix.gettimeofday () >= t
           | Turn -> false
           | Joined c -> c.task_result <> None
-          | Cancelled -> false);
+          | Parked _ | Cancelled -> false);
       (* A task computing for long gives the page a turn every 30 milliseconds. *)
       let turn_start = ref (Unix.gettimeofday ()) in
       on_steps :=
@@ -13033,7 +13481,8 @@ let run_input session line =
 
 let run_step session : run_step =
   match run_tasks () with
-  | [] -> ( match !(session.code) with Some n -> Finished n | None -> Stopped "The program ended without an exit code.")
+  | [] -> ( match !(session.code) with Some n -> Finished n
+      | None -> Stopped "Every task waits, and none can go on: a task sends to a full channel that no task receives from.")
   | waits ->
       if List.mem Turn waits then Resume_in 0.0
       else if List.mem Input_line waits then Needs_input

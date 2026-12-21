@@ -1,0 +1,98 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Integer
+from vex import Maybe
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+
+// A value carrying a text, a channel to answer on, and a sender of the channel it goes
+// through, which only its receiving end frees.
+type Note {
+    text: String
+    answer: Sender<Integer>
+    back: Sender<Note>
+}
+
+// Whether the number divides by value, which is never 0 here.
+function (number: Integer) is_multiple_of(value: Integer): Boolean {
+    return match number.remainder(value = value) {
+        Result.Ok(left: Integer) -> left.equals(value = 0)
+        Result.Error -> Boolean.False
+    }
+}
+
+type Producer {
+    name: String
+}
+
+// Sends a million notes through a small channel, so it waits for the consumer at each
+// round once the channel is full, and gets every hundredth note answered.
+async function (producer: Producer) produce(notes: Sender<Note>, left: Integer): Result<Integer, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
+
+            await notes.send(value = Note(text = "${producer.name} ${left}", answer = answers.sender(), back = notes))
+
+            variable next: Integer = try left.subtract(value = 1)
+
+            return match next.is_multiple_of(value = 100) {
+                Boolean.True -> match await answers.receive() {
+                    Maybe.Some(value: Integer) -> {
+                        return again await producer.produce(notes = notes, left = next)
+                    }
+                    Maybe.None -> Result.Ok(value = -1)
+                }
+                Boolean.False -> {
+                    return again await producer.produce(notes = notes, left = next)
+                }
+            }
+        }
+        Boolean.False -> Result.Ok(value = 0)
+    }
+}
+
+type Consumer {
+    name: String
+}
+
+// Counts the notes until no task can send any more, answering each hundredth one.
+async function (consumer: Consumer) consume(notes: Channel<Note>, count: Integer): Result<Integer, OverflowError> {
+    return match await notes.receive() {
+        Maybe.Some(note: Note) -> {
+            variable next: Integer = try count.add(value = 1)
+
+            variable answered: Boolean = match next.is_multiple_of(value = 100) {
+                Boolean.True -> {
+                    await note.answer.send(value = next)
+
+                    yield Boolean.True
+                }
+                Boolean.False -> Boolean.False
+            }
+
+            return again await consumer.consume(notes = notes, count = next)
+        }
+        Maybe.None -> Result.Ok(value = count)
+    }
+}
+
+variable notes: Channel<Note> = Channel<Note>(capacity = 8)
+variable producing: Task<Result<Integer, OverflowError>> = spawn Producer(name = "note").produce(notes = notes.sender(), left = 1000000)
+variable consuming: Task<Result<Integer, OverflowError>> = spawn Consumer(name = "counter").consume(notes = notes, count = 0)
+variable produced: Result<Integer, OverflowError> = await producing
+variable consumed: Result<Integer, OverflowError> = await consuming
+
+return match consumed {
+    Result.Ok(count: Integer) -> match await Output.log(message = "${count} notes") {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

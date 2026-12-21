@@ -1,0 +1,3 @@
+channel_task.vex:7:25
+A channel carries values, never a task: a task is awaited where it was spawned.
+(does not compile)

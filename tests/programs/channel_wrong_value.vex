@@ -1,0 +1,12 @@
+platform console
+
+from vex import Channel
+from vex import Sender
+from vex import String
+
+variable inbox: Channel<String> = Channel<String>(capacity = 1)
+variable to_inbox: Sender<String> = inbox.sender()
+
+await to_inbox.send(value = 42)
+
+return 0

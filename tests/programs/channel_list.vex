@@ -1,0 +1,9 @@
+platform console
+
+from vex import Channel
+from vex import Integer
+
+variable inbox: Channel<Integer> = Channel<Integer>(capacity = 1)
+variable count: Integer = [inbox].length()
+
+return 0

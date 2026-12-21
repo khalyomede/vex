@@ -1,0 +1,6 @@
+ada joins lobby
+bob joins lobby
+ada: hello, we are 1
+bob: hello, we are 2
+lobby closes
+exit 0

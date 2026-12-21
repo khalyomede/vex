@@ -1,0 +1,3 @@
+channel_wrong_value.vex:10:29
+Expected String, but this is Integer.
+(does not compile)

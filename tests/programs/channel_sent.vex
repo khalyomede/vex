@@ -1,0 +1,10 @@
+platform console
+
+from vex import Channel
+from vex import Sender
+from vex import String
+
+variable inboxes: Channel<Channel<String>> = Channel<Channel<String>>(capacity = 1)
+variable to_inboxes: Sender<Channel<String>> = inboxes.sender()
+
+return 0

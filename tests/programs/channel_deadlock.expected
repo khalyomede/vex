@@ -1,0 +1,3 @@
+writer sent one
+vex: every task waits, and none can go on: a task sends to a full channel that no task receives from.
+exit 1

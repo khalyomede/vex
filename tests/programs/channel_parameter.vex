@@ -1,0 +1,12 @@
+platform console
+
+from vex import Channel
+from vex import Integer
+from vex import List
+from vex import String
+
+variable lengths: List<Integer> = [1].map(with = function (inbox: Channel<String>): Integer {
+    return 1
+})
+
+return 0

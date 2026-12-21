@@ -1,0 +1,63 @@
+platform console
+
+from vex import Channel
+from vex import Input
+from vex import InputError
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+
+// stopped by SIGINT after 300 ms
+type Note {
+    text: String
+    back: Sender<Note>
+}
+
+type Room {
+    name: String
+}
+
+// Waits for a note that never comes, while a reader waits for input, so the program goes
+// on until it is stopped.
+async function (room: Room) listen(notes: Channel<Note>): Result<String, OutputError> {
+    return match await notes.receive() {
+        Maybe.Some(note: Note) -> Result.Ok(value = note.text)
+        Maybe.None -> Result.Ok(value = "${room.name} ended")
+    }
+}
+
+// Sends to a full channel no task receives from, holding the note it sends.
+async function (room: Room) push(notes: Sender<Note>): Result<Nothing, OutputError> {
+    await notes.send(value = Note(text = "${room.name} one", back = notes))
+    await notes.send(value = Note(text = "${room.name} two", back = notes))
+
+    try await Output.log(message = "never")
+
+    return Result.Ok
+}
+
+async function (room: Room) read(): Result<String, InputError> {
+    return match try await Input.line() {
+        Maybe.Some(value: String) -> Result.Ok(value = value)
+        Maybe.None -> Result.Ok(value = "${room.name} input ended")
+    }
+}
+
+variable quiet: Channel<Note> = Channel<Note>(capacity = 4)
+variable full: Channel<Note> = Channel<Note>(capacity = 1)
+variable lobby: Room = Room(name = "lobby")
+variable listening: Task<Result<String, OutputError>> = spawn lobby.listen(notes = quiet)
+variable pushing: Task<Result<Nothing, OutputError>> = spawn lobby.push(notes = full.sender())
+variable reading: Task<Result<String, InputError>> = spawn lobby.read()
+variable started: Result<Nothing, OutputError> = await Output.log(message = "started")
+variable heard: Result<String, OutputError> = await listening
+variable pushed: Result<Nothing, OutputError> = await pushing
+variable read: Result<String, InputError> = await reading
+variable still_held: Maybe<Note> = await full.receive()
+
+return 0

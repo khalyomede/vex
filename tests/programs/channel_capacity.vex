@@ -1,0 +1,11 @@
+platform console
+
+from vex import Channel
+from vex import Integer
+from vex import String
+
+variable none: Channel<String> = Channel<String>(capacity = 0)
+variable size: Integer = 4
+variable sized: Channel<String> = Channel<String>(capacity = size)
+
+return 0

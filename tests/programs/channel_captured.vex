@@ -1,0 +1,17 @@
+platform console
+
+from vex import Channel
+from vex import Integer
+from vex import List
+from vex import Maybe
+
+variable inbox: Channel<Integer> = Channel<Integer>(capacity = 1)
+
+variable numbers: List<Integer> = await [1, 2].map(with = async function (n: Integer): Integer {
+    return match await inbox.receive() {
+        Maybe.Some(value: Integer) -> value
+        Maybe.None -> n
+    }
+})
+
+return 0

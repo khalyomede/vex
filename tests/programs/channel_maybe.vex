@@ -1,0 +1,10 @@
+platform console
+
+from vex import Channel
+from vex import Maybe
+from vex import String
+
+variable inbox: Channel<String> = Channel<String>(capacity = 1)
+variable kept: Maybe<Channel<String>> = Maybe.Some(value = inbox)
+
+return 0

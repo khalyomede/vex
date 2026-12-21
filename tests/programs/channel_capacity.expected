@@ -1,0 +1,9 @@
+channel_capacity.vex:7:34
+A channel holds at least 1 value waiting to be received, so its capacity cannot be 0.
+
+channel_capacity.vex:9:62
+A channel's capacity is a number written in the code, like Channel<RoomMessage>(capacity = 64):
+it says how many values can wait in it, and is known before the program runs.
+
+2 errors.
+(does not compile)

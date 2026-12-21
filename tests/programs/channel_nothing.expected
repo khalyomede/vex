@@ -1,0 +1,3 @@
+channel_nothing.vex:6:27
+A channel carries values, so it cannot carry Nothing. To only say that something happened, send a Boolean or an enumerable.
+(does not compile)
