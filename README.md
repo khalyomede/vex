@@ -854,6 +854,7 @@ Errors cannot be compared, and so cannot the types that hold them.
 - [Static functions](#static-functions)
 - [Extending built-in types](#extending-built-in-types)
 - [Async functions](#async-functions)
+- [Tasks](#tasks)
 - [Anonymous functions](#anonymous-functions)
 
 #### Type functions
@@ -999,6 +1000,87 @@ variable greeted: Result<Nothing, OutputError> = await ada.greet()
 
 > [!NOTE]
 > [try](#error-bubbling-try) passes an error on to the caller, instead of handling it with `match`.
+
+To run several async calls at once, start each one as a [task](#tasks).
+
+[Back to Functions](#functions)
+
+#### Tasks
+
+A task is async work that runs alongside the rest of the program. `spawn`, written before an async call, starts the call as a task and goes on right away, without waiting for it. Later, `await` on the task gives what the call gave.
+
+Everything runs on one thread, so the tasks take turns: each time a task waits at an `await`, for the output, for input, or for [`Clock.sleep`](#sleep-clock), another one goes on. A long computation with no `await` in it makes the other tasks wait until it is done.
+
+```typescript
+from vex import Clock
+from vex import Duration
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Kettle {
+  name: String
+}
+
+async function (kettle: Kettle) boil(minutes: Duration): Result<Nothing, OutputError> {
+  try await Output.log(message = "${kettle.name} heats up")
+
+  await Clock.sleep(duration = minutes)
+
+  try await Output.log(message = "${kettle.name} boils")
+
+  return Result.Ok
+}
+
+variable tea: Kettle = Kettle(name = "tea")
+variable soup: Kettle = Kettle(name = "soup")
+
+// Both start now: soup heats up while tea waits.
+variable first: Task<Result<Nothing, OutputError>> = spawn tea.boil(minutes = Duration.milliseconds(value = 300))
+variable second: Task<Result<Nothing, OutputError>> = spawn soup.boil(minutes = Duration.milliseconds(value = 100))
+
+// tea heats up, soup heats up, soup boils, tea boils
+variable tea_done: Result<Nothing, OutputError> = await first
+variable soup_done: Result<Nothing, OutputError> = await second
+
+return 0
+```
+
+A list of tasks is written `[spawn ..., spawn ...]`, or made by [`map`](#map-list) with a function that spawns a task for each item. `await tasks.all()` gives what each task gave, in the list's order, whether it failed or not, so no error is lost.
+
+```typescript
+from vex import File
+from vex import FileContentError
+from vex import List
+from vex import Path
+from vex import Result
+from vex import String
+from vex import Task
+
+variable paths: List<Path> = [Path(value = "notes.txt"), Path(value = "missing.txt")]
+
+// One task per file: both files are read at once.
+variable reads: List<Task<Result<String, FileContentError>>> = paths.map(with = function (path: Path): Task<Result<String, FileContentError>> {
+  return spawn File(path = path).content()
+})
+
+// What each task gave, in the list's order, failed or not.
+variable contents: List<Result<String, FileContentError>> = await reads.all()
+
+return 0
+```
+
+No task can be forgotten, and so no error can be lost either. The compiler checks that:
+
+- **a task is awaited where it was spawned**: it lives only in the variables of the function that spawned it, so it cannot be returned, put in a field or in another list, given to a function, or used in an anonymous function;
+- **it is awaited once, on every path**: a task left unawaited when a `return` leaves, or awaited in only some arms of a `match`, does not compile, and neither does a second `await` of it;
+- **no `try` runs between a `spawn` and its `await`**, since leaving early would lose the task's result: match the error by hand there, or await the task first;
+- **a list of tasks is awaited all at once**, with `await tasks.all()`, never one item at a time.
+
+Any async call can be spawned, your own functions and the built-in ones like [`Clock.sleep`](#sleep-clock) or [`File.content`](#content-file). A task never runs on another core: tasks spread over the CPU's cores are planned for a later version.
 
 [Back to Functions](#functions)
 
@@ -6432,9 +6514,12 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - `vexc --run` pauses a task with OCaml 5's effects, so building `vexc` needs OCaml 5: the Docker image moves to Debian 13, and the installation steps say which systems have it (Ubuntu 24.04 has only 4.14);
         - `Output.log`, `Input.line()` and an `InputReader`'s `next()` go through the loop: a task waiting for a line lets the others go on; the file built-ins still block, which is quick on a local disk;
         - in the playground, tasks work for real, the scheduler already keeps timers for `Clock.sleep`, and the page stays responsive while a program waits: a line of input is typed under the output, and a long computation gives the page a turn every few milliseconds, so the Stop button can end it. The network does not exist there yet, and its built-ins will say so.
-      - [ ] **`spawn`**: `variable page: Task<Result<Page, FetchError>> = spawn site.fetch(url = ...)` starts an async call and goes on; `await page` gives its result. No error of a task can vanish:
-        - a `Task` lives only in the variables and lists of the function that spawned it, and must be awaited there, one by one or with `await tasks.all()`, which gives a list of the results; it cannot be returned, put in a field or passed on;
-        - no `try` may run between a `spawn` and its `await`, since leaving early would drop the task's result: the error is matched by hand there instead.
+      - [x] **`spawn`**: `variable page: Task<Result<Page, FetchError>> = spawn site.fetch(url = ...)` starts an async call and goes on; `await page` gives its result. No error of a task can vanish. See [Tasks](#tasks).
+        - a `Task` lives only in the variables and lists of the function that spawned it, and must be awaited there, once on every path, one by one or with `await tasks.all()`, which gives what each task gave, failed or not; it cannot be returned, put in a field, passed on or used in an anonymous function;
+        - a list of tasks is written `[spawn ..., spawn ...]`, or made by `map` with a function that spawns a task for each item, and is only awaited all at once;
+        - no `try` may run between a `spawn` and its `await`, since leaving early would drop the task's result: the error is matched by hand there instead;
+        - any async call can be spawned, the built-in ones too, and the top level follows the same rules as a function;
+        - in the C code, a spawned call's frame goes to the event loop's ready queue in a small task block, and the await that takes its result frees both; a million rounds that each spawn and await run in constant memory.
       - [x] **`Duration` and `Clock.sleep`**: `Duration.seconds(value = 10)` and `Duration.milliseconds(value = 500)`, brought forward from the dates and times of 0.4, and `await Clock.sleep(duration = ...)` to wait. See [Duration](#duration) and [Clock](#clock).
         - minutes and hours too, compared with `equals`, `is_less_than` and `is_greater_than`, and read with `to_milliseconds()`; adding durations, and writing one as a text, wait for the dates and times of 0.4;
         - a number written in the code is checked while compiling, like a type's `new`; one known only while running gives a `DurationError` (`NegativeDurationError` or `OverflowError`), so a Duration is never negative;
