@@ -4,7 +4,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM ubuntu:24.04
+        FROM debian:13-slim
         RUN apt-get update \
          && apt-get install -y --no-install-recommends ocaml-nox gcc libc6-dev \
          && rm -rf /var/lib/apt/lists/*
@@ -30,7 +30,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM ubuntu:24.04
+        FROM debian:13-slim
         RUN apt-get update \
          && apt-get install -y --no-install-recommends ocaml-nox ocaml-findlib js-of-ocaml libjs-of-ocaml-dev \
          && rm -rf /var/lib/apt/lists/*

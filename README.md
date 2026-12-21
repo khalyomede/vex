@@ -198,6 +198,8 @@ git clone https://github.com/khalyomede/vex.git
 cd vex
 ```
 
+Building `vexc` needs OCaml 5 or newer, since `vexc --run` pauses its tasks with OCaml 5's effects. Homebrew has it (5.5), and so do Debian 13 (5.3) and Ubuntu 26.04 (5.4); Ubuntu 24.04 and Debian 12 have only OCaml 4.14, so on them use [opam](https://ocaml.org/install), or [Docker Compose](#installation-using-docker-compose). `ocamlopt -version` says which one you have.
+
 - [Installation on macOS](#installation-on-macos)
 - [Installation on Debian/Ubuntu](#installation-on-debianubuntu)
 - [Installation on Windows WSL2](#installation-on-windows-wsl2)
@@ -226,7 +228,7 @@ Move `vexc` to a folder of your `PATH`, like `/usr/local/bin`, to use it from an
 
 #### Installation on Debian/Ubuntu
 
-Run this command to install OCaml and a C compiler:
+On Debian 13, Ubuntu 26.04 or newer, run this command to install OCaml and a C compiler:
 
 ```bash
 sudo apt install ocaml-nox gcc
@@ -248,7 +250,7 @@ On Windows, Vex runs in WSL2. Install it with Ubuntu, from PowerShell:
 wsl --install
 ```
 
-Then, in the Ubuntu terminal, follow the [installation on Debian/Ubuntu](#installation-on-debianubuntu).
+Then, in the Ubuntu terminal, check that it is Ubuntu 26.04 or newer with `lsb_release -r`, and follow the [installation on Debian/Ubuntu](#installation-on-debianubuntu).
 
 ### Installation using Docker Compose
 
