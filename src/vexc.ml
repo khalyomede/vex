@@ -6641,7 +6641,7 @@ let c_float f =
   let s = sprintf "%.17g" f in
   if String.exists (fun c -> c = '.' || c = 'e') s then s else s ^ ".0"
 
-(* ---------- Naming every try, before writing C ----------
+(* ---------- Naming every try and await, before writing C ----------
 
    A try can leave a function in the middle of a statement, like an argument in
    Book(title = title, price = try text.to_float()). To free what is alive when it leaves,
@@ -6649,6 +6649,12 @@ let c_float f =
    every try is the whole value of its own statement: `variable 3 = try ...`,
    `return try ...`, `yield try ...` or `try ...` alone. When it leaves, the only values
    alive are then variables.
+
+   An await is rewritten the same way, since an async function can pause there: it is the
+   whole value of its statement (`variable 3 = await ...`, `return await ...`,
+   `try await ...`, `await ...` alone, `return again await ...`), and the arguments of the
+   call it awaits never wait. Each such statement is then one point where the function
+   resumes, and only variables are alive across it, never half of a statement.
 
    A value that runs code and comes before the try in the same statement, like an earlier
    argument calling a function, gets a name too, so it still runs first. A match whose arms
@@ -6659,16 +6665,16 @@ let c_float f =
 
 let lowered_count = ref 0
 
-(* Whether e holds a try outside any anonymous function. *)
+(* Whether e holds a try or an await outside any anonymous function. *)
 let rec has_try e =
   match e.desc with
-  | Try _ -> true
+  | Try _ | Await _ -> true
   | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
   | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) ->
       List.exists (fun a -> has_try a.value) args
   | Static_of (_, _, None) | Variant (_, _, None) -> false
   | Method (r, _, args) | Method_of (r, _, _, args) -> has_try r || List.exists (fun a -> has_try a.value) args
-  | Field (x, _) | Await x | Again x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_try x
+  | Field (x, _) | Again x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_try x
   | List_lit xs -> List.exists has_try xs
   | Match (s, arms) -> has_try s || List.exists arm_has_try arms
 
@@ -6708,19 +6714,31 @@ and lower_stmt = function
       let pre, e = lower_top e in
       pre @ [ Expr_stmt e ]
 
-(* The whole value of a statement, where a try may stay. *)
+(* The whole value of a statement, where a try or an await may stay. *)
 and lower_top e =
   match e.desc with
   | Try inner ->
-      let pre, inner = lower inner in
-      (* try match { ... try ... }: the match is named first. *)
+      let pre, inner = lower_await inner in
+      (* try match { ... try ... }: the match is named first. try await stays. *)
       let pre, inner =
-        if has_try inner then
+        if (match inner.desc with Await _ -> false | _ -> has_try inner) then
           let pre2, v = name_value inner in
           (pre @ pre2, v)
         else (pre, inner)
       in
       (pre, { e with desc = Try inner })
+  | Await _ -> lower_await e
+  | Again inner ->
+      let pre, inner = lower_await inner in
+      (pre, { e with desc = Again inner })
+  | _ -> lower e
+
+(* An await kept at the top of its statement: the call's operands are named when they wait. *)
+and lower_await e =
+  match e.desc with
+  | Await x ->
+      let pre, x = lower x in
+      (pre, { e with desc = Await x })
   | _ -> lower e
 
 (* A value inside a statement: the statements to run first, and what is left of it, which
@@ -6841,13 +6859,16 @@ and lower_lambdas e =
    once per instance. *)
 let lowered_bodies : (stmt list * stmt list) list ref = ref []
 
-(* Whether every try of a rewritten body is the whole value of its statement. *)
+(* Whether every try and await of a rewritten body is the whole value of its statement. *)
 let rec tries_on_top stmts =
   List.for_all
     (function
       | Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> (
+          let awaited x = match x.desc with Await c -> not (has_try c) | _ -> not (has_try x) in
           match e.desc with
-          | Try inner -> not (has_try inner)
+          | Try inner -> awaited inner
+          | Await _ -> awaited e
+          | Again inner -> awaited inner
           | Match (s, arms) ->
               (not (has_try s))
               && List.for_all
@@ -6861,7 +6882,7 @@ let lowered body =
   | Some b -> b
   | None ->
       let b = lower_stmts body in
-      if not (tries_on_top b) then failwith "vexc: a try was left inside a statement";
+      if not (tries_on_top b) then failwith "vexc: a try or an await was left inside a statement";
       lowered_bodies := (body, b) :: !lowered_bodies;
       b
 
