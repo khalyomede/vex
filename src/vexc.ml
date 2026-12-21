@@ -87,6 +87,13 @@
    Random, from the system's secure source: integer and decimal (with scale =; a Result,
    EmptyRangeError for a range with no value), boolean, bytes (a Result,
    NegativeLengthError for a length below 0), pick (Maybe) and shuffle.
+   Duration, milliseconds in 64 bits, never below 0: Duration.milliseconds, seconds, minutes
+   and hours (value =). Like a constructor's new, a number written in the code is checked
+   while compiling and gives the Duration; a number known only while running gives a
+   Result with a DurationError (NegativeDurationError or OverflowError). It has
+   to_milliseconds, equals, is_less_than and is_greater_than. await Clock.sleep(duration =)
+   waits at least that long, through the event loop (a timer of vex_loop, the scheduler of
+   vexc --run, setTimeout in the playground), so the other tasks go on; it gives Nothing.
    Generics: type Page<T> { ... }, with functions written once for every instance,
    (page: Page<T>) and function Page<T>.empty(), and functions with their own type
    parameters, map<U>(...). Type arguments come from the arguments or the expected type,
@@ -94,8 +101,9 @@
    constraints exist. Only types are generic. The C code has one copy per instance.
    Built-in errors: OverflowError, DivisionByZeroError, DivisionError (both),
    AssertionError, ConversionError, DuplicateValueError, DuplicateKeyError, EmptyRangeError,
-   NegativeLengthError,
-   RandomDecimalError (EmptyRangeError or OverflowError), and OutputError: a built-in
+   NegativeLengthError, NegativeDurationError,
+   RandomDecimalError (EmptyRangeError or OverflowError), DurationError
+   (NegativeDurationError or OverflowError), and OutputError: a built-in
    union of DiskFullError, BrokenPipeError and the other output errors. The errors of
    files and folders (file_errors), like FileNotFoundError, and their unions (file_unions).
    Projects: the program (platform console, module app) imports its other files with
@@ -221,6 +229,7 @@ and ty =
   | T_file  (* a file, named by its path, held as the path's text: File(path = ...) *)
   | T_directory  (* a folder, named by its path, held as the path's text: Directory(path = ...) *)
   | T_file_size  (* a number of bytes, from File.size() *)
+  | T_duration  (* a length of time, never negative: milliseconds, in 64 bits *)
   | T_line_reader  (* where the next line of a file starts: its path and a byte offset *)
   | T_line  (* a line of a file, and the reader of the lines after it *)
   | T_file_writer  (* a file open to add lines at its end, closed after its last use *)
@@ -1416,6 +1425,7 @@ let rec show_ty = function
   | T_file -> "File"
   | T_directory -> "Directory"
   | T_file_size -> "FileSize"
+  | T_duration -> "Duration"
   | T_line_reader -> "LineReader"
   | T_line -> "Line"
   | T_file_writer -> "FileWriter"
@@ -1510,7 +1520,7 @@ let message_errors = "AssertionError" :: List.map fst json_errors
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
-  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: List.map fst output_errors
+  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: List.map fst output_errors
   @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
@@ -1523,6 +1533,7 @@ let builtin_messages =
     ("DuplicateKeyError", "Two entries have the same key.");
     ("EmptyRangeError", "The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them.");
     ("NegativeLengthError", "The length is negative: a length counts something, from 0.");
+    ("NegativeDurationError", "The duration is negative: a duration counts time, from 0.");
     ("ConversionError", "The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
@@ -1579,6 +1590,16 @@ let path_of_parts parts = if parts <> [] && List.for_all path_part_valid parts t
 
 let path_join base part = if not (path_part_valid part) then None else Some (if base = "/" then "/" ^ part else base ^ "/" ^ part)
 
+(* A Duration counts milliseconds in 64 bits, never below 0: the milliseconds of a number
+   of each unit, or the error it gives. *)
+let duration_units = [ ("milliseconds", 1L); ("seconds", 1000L); ("minutes", 60_000L); ("hours", 3_600_000L) ]
+
+let duration_of unit (n : int64) =
+  let ms = Int64.mul n (List.assoc unit duration_units) in
+  if n < 0L then Error "NegativeDurationError"
+  else if Int64.div ms (List.assoc unit duration_units) <> n || ms < 0L then Error "OverflowError"
+  else Ok ms
+
 (* The size of a file as people read it, by powers of 1000 like macOS: "512 bytes",
    "1.5 KB". Rounded to one digit after the dot, half up; "1 MB" rather than "1000 KB". *)
 let file_size_text (n : int64) =
@@ -1599,16 +1620,17 @@ let file_size_text (n : int64) =
 (* Built-in unions, available everywhere like the built-in errors. *)
 let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
-    ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]);
+    ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]);
+    ("DurationError", [ "NegativeDurationError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]);
     ("JsonError", List.map fst json_errors) ]
   @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "String"; "Boolean"; "Nothing"; "Result"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
@@ -1909,6 +1931,11 @@ let methods =
        "1.5 KB". *)
     (T_file_size, "byte_count", [], T_integer);
     (T_file_size, "to_text", [], T_string);
+    (* A Duration counts milliseconds; it is compared like a number. *)
+    (T_duration, "to_milliseconds", [], T_integer);
+    (T_duration, "equals", [ ("value", T_duration) ], T_boolean);
+    (T_duration, "is_less_than", [ ("value", T_duration) ], T_boolean);
+    (T_duration, "is_greater_than", [ ("value", T_duration) ], T_boolean);
     (* Line by line, in constant memory: a reader holds only where the next line starts, so
        it never changes. Only "\n" ends a line; a "\r" stays in its text. *)
     (T_file, "lines", [], T_line_reader);
@@ -2320,6 +2347,7 @@ let rec resolve (u : unions) (t : type_expr) : ty =
   | "File" -> arity 0; T_file
   | "Directory" -> arity 0; T_directory
   | "FileSize" -> arity 0; T_file_size
+  | "Duration" -> arity 0; T_duration
   | "LineReader" -> arity 0; T_line_reader
   | "Line" -> arity 0; T_line
   | "FileWriter" -> arity 0; T_file_writer
@@ -2790,7 +2818,7 @@ let implements u t c =
 let not_comparable u t =
   let rec go seen t =
     match t with
-    | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean | T_nothing -> None
+    | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean | T_nothing | T_duration -> None
     | T_func _ -> Some "function"
     | T_list i | T_maybe i | T_map (_, i) | T_entry (_, i) -> go seen i
     | T_set _ -> None
@@ -3435,6 +3463,35 @@ and infer_desc ctx env e : ty =
       check_args ctx env e.pos "Input.lines" [] args;
       T_input_reader
   | Static ("Input", m, _) -> fail e.pos (sprintf "Input has no function \"%s\". Available: Input.line(), Input.lines()." m)
+  (* A Duration from a number of a unit. Like a constructor's new, a number written in the
+     code is checked here and gives the Duration; one known only while running gives a
+     Result, with a NegativeDurationError or an OverflowError. *)
+  | Static ("Duration", (("milliseconds" | "seconds" | "minutes" | "hours") as m), args) -> (
+      check_args ctx env e.pos ("Duration." ^ m) [ ("value", T_integer) ] args;
+      match args with
+      | [ { value = { desc = Int n; _ }; _ } ] -> (
+          match duration_of m n with
+          | Ok _ -> T_duration
+          | Error "NegativeDurationError" ->
+              fail e.pos (sprintf "Duration.%s(value = %Ld) is negative: a duration counts time, from 0." m n)
+          | Error _ ->
+              fail e.pos
+                (sprintf "Duration.%s(value = %Ld) is too long for a Duration, which holds up to %Ld milliseconds (about 292 million years)." m n
+                   Int64.max_int))
+      | _ -> T_result (T_duration, T_union "DurationError"))
+  | Static ("Duration", m, _) ->
+      fail e.pos
+        (if List.exists (fun (t, name, _, _) -> t = T_duration && name = m) methods then
+           sprintf "%s is a function of Duration values, so it is called on a value: duration.%s(...)." m m
+         else
+           sprintf
+             "Duration has no function \"%s\". Available: Duration.milliseconds(value =), Duration.seconds(value =),\n\
+              Duration.minutes(value =), Duration.hours(value =)." m)
+  (* Waits for a duration, while the other tasks go on. It cannot fail. *)
+  | Static ("Clock", "sleep", args) ->
+      check_args ctx env e.pos "Clock.sleep" [ ("duration", T_duration) ] args;
+      T_async T_nothing
+  | Static ("Clock", m, _) -> fail e.pos (sprintf "Clock has no function \"%s\". Available: Clock.sleep(duration = <Duration>)." m)
   (* Random: the system's secure source. Each call gives a new value, so none is known
      while compiling. *)
   | Static ("Random", "integer", args) ->
@@ -3475,12 +3532,12 @@ and infer_desc ctx env e : ty =
       let arg = named_args e.pos "Assert.equal" [ "actual"; "expected" ] args in
       let t = infer ctx env (arg "actual") in
       (match t with
-       | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean -> ()
+       | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean | T_duration -> ()
        | T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> comparable ctx.unions (arg "actual").pos t
        | T_async _ -> never_awaited (arg "actual").pos
        | t ->
            fail (arg "actual").pos
-             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, lists, maps, sets, Maybe, declared types or enumerable values, not %s." (show_ty t)));
+             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, lists, maps, sets, Maybe, declared types or enumerable values, not %s." (show_ty t)));
       check ctx env (arg "expected") t;
       T_result (T_nothing, T_error "AssertionError")
   | Static ("Assert", m, _) ->
@@ -3948,7 +4005,7 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
              fail e.pos
                (sprintf "Expected Float, but this is an Integer. Numbers are never converted: write %s.0"
                   (match e.desc with Int n -> Int64.to_string n | _ -> ""))
-         | _, T_result (v, _) when subtype u t v && (match e.desc with Call (n, _) -> is_upper n.[0] | _ -> false) ->
+         | _, T_result (v, _) when subtype u t v && (match e.desc with Call (n, _) -> is_upper n.[0] | Static ("Duration", _, _) -> true | _ -> false) ->
              fail e.pos
                (sprintf "Expected %s, but this is %s.\nEvery argument is a literal, so the compiler already checked this value: it cannot fail. Write the type %s."
                   (show_full u expected) (show_full u t) (show_full u t))
@@ -4870,6 +4927,7 @@ type value =
   | V_file of string  (* its path *)
   | V_directory of string  (* its path *)
   | V_file_size of int64  (* a number of bytes *)
+  | V_duration of int64  (* milliseconds, never below 0 *)
   | V_line_reader of string * int64  (* a path, and where the next line starts *)
   | V_line of string * string * int64  (* its text, then the reader of the lines after it *)
   | V_file_writer of out_channel
@@ -5178,6 +5236,11 @@ let builtin_method rv m av =
   | (V_file a | V_directory a), "path" -> V_path a
   | V_file_size n, "byte_count" -> V_int n
   | V_file_size n, "to_text" -> V_string (file_size_text n)
+  | V_duration n, "to_milliseconds" -> V_int n
+  | V_duration a, (("equals" | "is_less_than" | "is_greater_than") as m) -> (
+      match arg "value" with
+      | V_duration b -> V_bool (match m with "equals" -> a = b | "is_less_than" -> a < b | _ -> a > b)
+      | _ -> raise Give_up)
   | V_file p, "lines" -> V_line_reader (p, 0L)
   | V_line (text, _, _), "text" -> V_string text
   | V_line (_, p, offset), "next" -> V_line_reader (p, offset)
@@ -6409,10 +6472,15 @@ enum { VEX_DONE, VEX_CALL, VEX_WAIT };
 #define VEX_TAKE(A) ({ A *vex_done = (A *)F->base.frame.callee; __typeof__(vex_done->result) vex_r = vex_done->result; F->base.frame.callee = 0; vex_free(vex_done); vex_r; })
 #define VEX_WAIT_FD(n, fd, events) do { F->base.frame.state = n; case n: if (!vex_fd_ready(fd, events)) return vex_wait_fd(fd, events); } while (0)
 #define VEX_WAIT_INPUT(n) do { F->base.frame.state = n; case n: if (!vex_input_ready()) return vex_wait_fd(STDIN_FILENO, POLLIN); } while (0)
+/* Clock.sleep: the task waits until a time, on vex_now(), and resumes at n. It always goes
+   through the loop, so even a sleep of 0 gives the other tasks a turn. */
+#define VEX_SLEEP(n, until) do { F->base.frame.state = n; return vex_wait_until(until); case n:; } while (0)
 static void *vex_frame_new(size_t size, int (*step)(vex_Frame *));
 static int vex_fd_ready(int fd, short events);
 static int vex_wait_fd(int fd, short events);
 static int vex_input_ready(void);
+static int vex_wait_until(int64_t time);
+static int64_t vex_sleep_until(int64_t milliseconds);
 |}
 
 (* A C string literal. *)
@@ -6448,6 +6516,7 @@ and mangle = function
   | T_file -> "File"
   | T_directory -> "Directory"
   | T_file_size -> "FileSize"
+  | T_duration -> "Duration"
   | T_line_reader -> "LineReader"
   | T_line -> "Line"
   | T_file_writer -> "FileWriter"
@@ -6480,7 +6549,7 @@ let rec c_type = function
   | T_user (n, args) -> "vex_T_" ^ instance n args
   | T_param p -> failwith ("type parameter left in generated code: " ^ p)
   | T_string | T_symbol | T_path | T_file | T_directory -> "const char *"
-  | T_file_size -> "int64_t"
+  | T_file_size | T_duration -> "int64_t"
   | T_line_reader -> "vex_LineReader"
   | T_line -> "vex_Line"
   | T_file_writer -> "vex_FileWriter"
@@ -7058,6 +7127,7 @@ let generate (prog : program) (c : checked) : string =
   need (T_result (T_bytes, T_error "ConversionError"));
   need (T_list T_test);
   need (T_result (T_maybe T_string, T_union "InputError"));
+  need (T_result (T_duration, T_union "DurationError"));
   List.iter (fun (_, _, _, r) -> need r) methods;
   List.iter
     (fun d -> if d.tparams_decl = [] then need (resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos; tfunc = None }))
@@ -7130,7 +7200,7 @@ let generate (prog : program) (c : checked) : string =
   let rec eq t a b =
     let t = sub t in
     match t with
-    | T_integer | T_float -> sprintf "(%s == %s)" a b
+    | T_integer | T_float | T_duration -> sprintf "(%s == %s)" a b
     | T_decimal -> sprintf "(vex_decimal_compare(%s, %s) == 0)" a b
     | T_string | T_symbol -> sprintf "(strcmp(%s, %s) == 0)" a b
     | T_bytes -> sprintf "vex_Bytes_equals(%s, %s)" a b
@@ -7148,6 +7218,7 @@ let generate (prog : program) (c : checked) : string =
     | T_bytes -> sprintf "vex_bytes_text(%s)" x
     | T_boolean -> sprintf "vex_boolean_text(%s)" x
     | T_nothing -> "VEX_TEXT(\"Nothing\")"
+    | T_duration -> sprintf "vex_duration_text(%s)" x
     | t -> sprintf "%s(%s)" (helper "show" t) x
   and helper kind t =
     let t = sub t in
@@ -7805,6 +7876,12 @@ let generate (prog : program) (c : checked) : string =
         sprintf "({ %svex_random_%s(%s); })" (String.concat "" decls) m (String.concat ", " passed)
     | Static ("Random", "boolean", []) -> "((int)(vex_random_u64() & 1))"
     | Static ("Input", "line", []) -> "vex_input_line()"
+    (* A written number was checked while compiling: the milliseconds themselves. *)
+    | Static ("Duration", m, [ { value = { desc = Int n; _ }; _ } ]) -> (
+        match duration_of m n with Ok ms -> sprintf "((int64_t)%LdLL)" ms | Error _ -> assert false)
+    | Static ("Duration", m, [ a ]) -> sprintf "vex_duration_of(%s, %LdLL)" (gen ret a.value) (List.assoc m duration_units)
+    (* Clock.sleep waited at its statement's pause point (see pause_point). *)
+    | Static ("Clock", "sleep", [ _ ]) -> "0"
     | Static ("Input", "lines", []) -> "vex_input_lines()"
     | Static ("Random", "bytes", [ a ]) -> sprintf "vex_random_bytes(%s)" (gen ret a.value)
     | Static ("Random", "pick", [ a ]) ->
@@ -8661,6 +8738,7 @@ let generate (prog : program) (c : checked) : string =
      - Output.log, Input.line and InputReader.next: VEX_WAIT_FD or VEX_WAIT_INPUT resumes
        once the output or the input is ready, then the statement calls them; the other
        built-ins, like those of files, never wait for the loop;
+     - Clock.sleep: VEX_SLEEP waits for the time its duration ends, kept in the frame;
      - map, filter, find and aggregate given an async function: their loop (gen_list_loop).
      A statement holding a match whose arms await is written as a C block storing the
      match's value in the frame, since C cannot resume inside a value "({ ... })". *)
@@ -8679,6 +8757,10 @@ let generate (prog : program) (c : checked) : string =
     match awaited with
     | Some (_, { desc = Static ("Output", "log", _); _ }) -> sprintf "VEX_WAIT_FD(%d, STDOUT_FILENO, POLLOUT);\n  " (point ())
     | Some (_, { desc = Static ("Input", "line", _); _ }) -> sprintf "VEX_WAIT_INPUT(%d);\n  " (point ())
+    | Some (_, { desc = Static ("Clock", "sleep", [ a ]); _ }) ->
+        let until = frame_field "int64_t" (fresh ()) in
+        let d = gen ret a.value in
+        sprintf "%s = vex_sleep_until(%s);\n  VEX_SLEEP(%d, %s);\n  " until d (point ()) until
     | Some (_, { desc = Method (r, "next", _); _ }) when sub (ty_of r) = T_input_reader ->
         sprintf "VEX_WAIT_INPUT(%d);\n  " (point ())
     | Some (a, ({ desc = Method (receiver, (("map" | "filter" | "find" | "aggregate") as m), args); _ } as call))
@@ -9766,6 +9848,25 @@ static const char *vex_FileSize_to_text(int64_t a) {
   }
   return vex_concat(1, text);
 }
+/* A Duration counts milliseconds, never below 0: the same steps as duration_of in vexc
+   --run, for a number known only while running (a written one is checked while compiling). */
+static Result_Duration_Error vex_duration_of(int64_t value, int64_t unit) {
+  int64_t ms;
+  if (value < 0) return (Result_Duration_Error){ 0, 0, (VexError){ VEX_KIND_NegativeDurationError, 0, 0 } };
+  if (__builtin_mul_overflow(value, unit, &ms)) return (Result_Duration_Error){ 0, 0, (VexError){ VEX_KIND_OverflowError, 0, 0 } };
+  return (Result_Duration_Error){ 1, ms, (VexError){ 0, 0, 0 } };
+}
+static int64_t vex_Duration_to_milliseconds(int64_t a) { return a; }
+static int vex_Duration_equals(int64_t a, int64_t b) { return a == b; }
+static int vex_Duration_is_less_than(int64_t a, int64_t b) { return a < b; }
+static int vex_Duration_is_greater_than(int64_t a, int64_t b) { return a > b; }
+/* As Vex writes it, for Assert.equal: Duration.milliseconds(value = 500). */
+static const char *vex_duration_text(int64_t a) {
+  const char *n = vex_integer_to_text(a);
+  const char *r = vex_concat(3, "Duration.milliseconds(value = ", n, ")");
+  vex_release_text(n);
+  return r;
+}
 static int vex_Symbol_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }
 static double vex_Integer_to_float(int64_t a) { return (double)a; }
 /* A number written the way Vex writes one: -12, or 2.5 when decimals are allowed. */
@@ -10252,7 +10353,7 @@ struct vex_Task {
   vex_Task *next;   /* in the ready queue, or among the waiting tasks */
   int fd;           /* what it waits for: fd ready for events (POLLIN, POLLOUT), */
   short events;
-  int64_t until;    /* or the time on vex_now(), or -1 */
+  int64_t until;    /* or the time on vex_now(), in microseconds, or -1 */
 };
 static struct { vex_Task *first, *last; } vex_ready;
 static vex_Task *vex_waiting = 0;
@@ -10263,11 +10364,21 @@ static void *vex_frame_new(size_t size, int (*step)(vex_Frame *)) {
   f->step = step;
   return f;
 }
-/* Milliseconds on a clock that never goes back. */
-__attribute__((unused)) static int64_t vex_now(void) {
+/* Microseconds on a clock that never goes back. */
+static int64_t vex_now(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
-  return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+  return (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+/* When a sleep of that many milliseconds, starting now, is over: never sooner, since the
+   clock is read rounded down, so one more microsecond is waited (none for a sleep of 0,
+   which only gives the other tasks a turn). A Duration too long for the clock waits as
+   long as the clock can count. */
+__attribute__((unused)) static int64_t vex_sleep_until(int64_t milliseconds) {
+  int64_t until, now = vex_now();
+  if (milliseconds == 0) return now;
+  if (__builtin_mul_overflow(milliseconds, (int64_t)1000, &until) || __builtin_add_overflow(until, now + 1, &until)) return INT64_MAX;
+  return until;
 }
 /* Whether fd is ready, without waiting: an error or a hang-up counts, so the call sees it. */
 static int vex_fd_ready(int fd, short events) {
@@ -10281,7 +10392,7 @@ static int vex_wait_fd(int fd, short events) {
   vex_running->until = -1;
   return VEX_WAIT;
 }
-__attribute__((unused)) static int vex_wait_until(int64_t time) {
+static int vex_wait_until(int64_t time) {
   vex_running->fd = -1;
   vex_running->until = time;
   return VEX_WAIT;
@@ -10328,7 +10439,8 @@ static void vex_loop(void) {
     for (vex_Task *t = vex_waiting; t; t = t->next) {
       n++;
       if (t->until >= 0) {
-        int64_t left = t->until > now ? t->until - now : 0;
+        /* In milliseconds, rounded up, so poll(2) never wakes before the time. */
+        int64_t left = t->until > now ? (t->until - now + 999) / 1000 : 0;
         if (timeout < 0 || left < timeout) timeout = left > INT32_MAX ? INT32_MAX : (int)left;
       }
     }
@@ -10413,6 +10525,7 @@ VEX_ASSERT_EQUAL(Decimal, vex_Decimal, vex_decimal_compare(actual, expected) == 
 static const char *vex_symbol_text(const char *r) { return vex_concat(3, "Symbol(value = \"", r, "\")"); }
 VEX_ASSERT_EQUAL(Symbol, const char *, strcmp(actual, expected) == 0, vex_symbol_text)
 VEX_ASSERT_EQUAL(Bytes, vex_Bytes, vex_Bytes_equals(actual, expected), vex_bytes_text)
+VEX_ASSERT_EQUAL(Duration, int64_t, actual == expected, vex_duration_text)
 
 /* Test.run: runs each test in order, prints one line for it, then a summary. The exit
    code is 0 when every test passed, 1 otherwise, or when the output failed. */
@@ -11203,6 +11316,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | T_bytes, V_bytes b -> bytes_text b
     | T_boolean, V_bool b -> if b then "Boolean.True" else "Boolean.False"
     | T_nothing, _ -> "Nothing"
+    | T_duration, V_duration n -> sprintf "Duration.milliseconds(value = %Ld)" n
     | _, V_enum (n, x) -> n ^ "." ^ x
     | T_oneof _, V_record (n, _) | T_contract _, V_record (n, _) -> show (T_user (n, [])) v
     | T_user (n, args), V_record (_, fs) ->
@@ -11306,6 +11420,22 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         | Ok (Some line) -> V_ok (V_some (V_string line))
         | Error name -> error name)
     | Static ("Input", "lines", []) -> V_input_reader { state = Unread }
+    (* A written number was checked while compiling, so it gives the Duration itself. *)
+    | Static ("Duration", m, [ a ]) -> (
+        match (eval env a.value, duration_of m) with
+        | V_int n, of_unit -> (
+            match (of_unit n, a.value.desc) with
+            | Ok ms, Int _ -> V_duration ms
+            | Ok ms, _ -> V_ok (V_duration ms)
+            | Error name, _ -> error name)
+        | _ -> failwith "Duration")
+    (* Always through the scheduler, so even a sleep of 0 gives the other tasks a turn. *)
+    | Static ("Clock", "sleep", [ a ]) -> (
+        match eval env a.value with
+        | V_duration ms ->
+            Effect.perform (Wait (Time (Unix.gettimeofday () +. (Int64.to_float ms /. 1000.))));
+            V_nothing
+        | _ -> failwith "Clock.sleep")
     | Static ("Symbol", "from_codes", [ a ]) -> (
         let codes =
           match eval env a.value with

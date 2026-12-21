@@ -1,0 +1,3 @@
+duration_negative.vex:6:28
+Duration.seconds(value = -5) is negative: a duration counts time, from 0.
+(does not compile)

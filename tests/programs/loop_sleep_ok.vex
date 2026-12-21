@@ -1,0 +1,42 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import Integer
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Ticker {
+    name: String
+}
+
+// A loop that sleeps each round, like a program waiting for its next turn, runs in
+// constant memory: each round's values are gone before the next one.
+async function (ticker: Ticker) tick(left: Integer, ticks: Integer): Result<Integer, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable note: String = "${ticker.name} ${left}"
+
+            await Clock.sleep(duration = Duration.milliseconds(value = 0))
+
+            variable next: Integer = try left.subtract(value = 1)
+            variable more: Integer = try ticks.add(value = 1)
+
+            return again await ticker.tick(left = next, ticks = more)
+        }
+        Boolean.False -> Result.Ok(value = ticks)
+    }
+}
+
+variable ticker: Ticker = Ticker(name = "clock")
+
+return match await ticker.tick(left = 1000000, ticks = 0) {
+    Result.Ok(ticks: Integer) -> match await Output.log(message = "${ticks} ticks") {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

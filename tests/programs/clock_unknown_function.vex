@@ -1,0 +1,10 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import Integer
+
+variable pause: Duration = Duration.seconds(value = 1)
+variable now: Integer = Clock.now()
+
+return 0

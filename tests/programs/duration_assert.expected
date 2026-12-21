@@ -1,0 +1,10 @@
+✓ each unit in milliseconds
+✓ the same length in other units
+✓ compared
+✓ from numbers known while running
+✓ the largest Duration
+✓ in a type
+✗ a wrong duration: Expected Duration.milliseconds(value = 100), but got Duration.milliseconds(value = 1000).
+✗ a wrong retry: Expected Retry { name = "upload", pause = Duration.milliseconds(value = 3000) }, but got Retry { name = "upload", pause = Duration.milliseconds(value = 2000) }.
+6 passed, 2 failed
+exit 1

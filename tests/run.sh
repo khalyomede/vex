@@ -21,7 +21,9 @@
 #   tests/programs/name.vex        a program in one file, given tests/programs/name.input as
 #                                  its input when there is one (a project: main.input); a
 #                                  program named wait_... gets it through a pipe, a line at
-#                                  a time with a pause before each, so it waits for each line
+#                                  a time with a pause before each, so it waits for each line;
+#                                  a program named sleep_... with a comment "// sleeps at
+#                                  least 100 ms" fails when a run of it ends sooner
 #   tests/projects/name/main.vex   a program and its modules
 #   tests/examples/name.expected   the programs in examples/, and the places project
 #   tests/todos/name/main.vex      a program whose todos are listed with vexc --todos --fail
@@ -188,6 +190,22 @@ for file in "$root"/tests/programs/*.vex; do
   mkdir "$work/p_$name" && cp "$file" "$work/p_$name/"
   [ -f "${file%.vex}.input" ] && cp "${file%.vex}.input" "$work/p_$name/"
   check "$name" "${file%.vex}.expected" "$work/p_$name" "$name.vex"
+  # A sleep_ program says in a comment how long it sleeps at least, like "// sleeps at
+  # least 100 ms": compiled and with vexc --run, it must not end sooner.
+  least=$(sed -n 's|^// sleeps at least \([0-9]*\) ms$|\1|p' "$file")
+  if [ -n "$least" ] && selected "$name" && [ $update -eq 0 ]; then
+    for how in compiled run; do
+      start=$(date +%s%N)
+      if [ $how = compiled ]; then (cd "$work/p_$name" && "./$name" >/dev/null 2>&1 </dev/null)
+      else (cd "$work/p_$name" && vexc --run "$name.vex" >/dev/null 2>&1 </dev/null); fi
+      took=$(( ($(date +%s%N) - start) / 1000000 ))
+      if [ "$took" -lt "$least" ]; then
+        failed=$((failed + 1))
+        failures="$failures $name"
+        echo "FAIL  $name ($how): ended after $took ms, before the $least ms it sleeps"
+      fi
+    done
+  fi
 done
 
 for dir in "$root"/tests/projects/*/; do

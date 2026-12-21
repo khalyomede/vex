@@ -1,0 +1,10 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+
+variable pause: Duration = Duration.seconds(value = 1)
+
+await Clock.sleep(seconds = 1)
+
+return 0

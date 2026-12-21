@@ -1,0 +1,3 @@
+clock_unknown_function.vex:8:25
+Clock has no function "now". Available: Clock.sleep(duration = <Duration>).
+(does not compile)

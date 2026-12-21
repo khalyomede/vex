@@ -1,0 +1,4 @@
+duration_written_result.vex:7:51
+Expected Result<Duration, DurationError>, but this is Duration.
+Every argument is a literal, so the compiler already checked this value: it cannot fail. Write the type Duration.
+(does not compile)

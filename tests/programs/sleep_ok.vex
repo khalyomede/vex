@@ -1,0 +1,65 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationError
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+// tests/run.sh checks that the program took at least this long, compiled and with vexc --run:
+// sleeps at least 100 ms
+type Kettle {
+    name: String
+}
+
+// Sleeping inside an async function, between two outputs.
+async function (kettle: Kettle) boil(pause: Duration): Result<Nothing, OutputError> {
+    try await Output.log(message = "${kettle.name} heats up")
+
+    await Clock.sleep(duration = pause)
+
+    try await Output.log(message = "${kettle.name} boils")
+
+    return Result.Ok
+}
+
+// A sleep in an arm, with a duration known only while running.
+async function (kettle: Kettle) rest(milliseconds: Integer): Result<String, DurationError> {
+    variable pause: Duration = try Duration.milliseconds(value = milliseconds)
+
+    return match pause.is_greater_than(value = Duration.milliseconds(value = 0)) {
+        Boolean.True -> {
+            await Clock.sleep(duration = pause)
+
+            return Result.Ok(value = "rested")
+        }
+        Boolean.False -> Result.Ok(value = "no rest")
+    }
+}
+
+variable kettle: Kettle = Kettle(name = "kettle")
+
+await Clock.sleep(duration = Duration.milliseconds(value = 40))
+
+variable boiled: Result<Nothing, OutputError> = await kettle.boil(pause = Duration.milliseconds(value = 30))
+variable rested: Result<String, DurationError> = await kettle.rest(milliseconds = 30)
+variable skipped: Result<String, DurationError> = await kettle.rest(milliseconds = 0)
+
+// A sleep of 0 still goes through the event loop, and ends at once.
+await Clock.sleep(duration = Duration.seconds(value = 0))
+
+return match rested {
+    Result.Ok(first: String) -> match skipped {
+        Result.Ok(second: String) -> match await Output.log(message = "${first}, then ${second}") {
+            Result.Ok -> 0
+            Result.Error -> 1
+        }
+        Result.Error -> 2
+    }
+    Result.Error -> 3
+}
