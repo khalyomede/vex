@@ -1,0 +1,82 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Duration
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+
+type Client {
+    base: String
+}
+
+async function (client: Client) get(path: String): String {
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration.seconds(value = 10))
+
+    variable shown: String = match answer {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+
+            yield "${code}"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+
+    return "${path}: ${shown}"
+}
+
+function (client: Client) served(result: Result<Nothing, ServeError>): String {
+    return match result {
+        Result.Ok -> "served"
+        Result.Error(error: ServeError) -> error.message()
+    }
+}
+
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18086, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.milliseconds(value = 300))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    variable path: String = request.path()
+
+    variable pause: Duration = match path.equals(value = "/slow") {
+        Boolean.True -> Duration.seconds(value = 5)
+        Boolean.False -> Duration.milliseconds(value = 100)
+    }
+
+    await Clock.sleep(duration = pause)
+
+    return HttpResponse.text(status = HttpStatus.Ok, text = path)
+})
+
+variable client: Client = Client(base = "http://127.0.0.1:18086")
+variable slow: Task<String> = spawn client.get(path = "/slow")
+variable medium: Task<String> = spawn client.get(path = "/medium")
+
+// Both requests are being answered when the server is stopped.
+await Clock.sleep(duration = Duration.milliseconds(value = 50))
+await stop.now()
+await Clock.sleep(duration = Duration.milliseconds(value = 20))
+
+// It no longer accepts.
+variable late: Result<Nothing, OutputError> = await Output.log(message = await client.get(path = "/late"))
+
+// /medium ends within stop_timeout; /slow is cancelled once it is over, then serve gives Ok.
+variable done: Result<Nothing, OutputError> = await Output.log(message = client.served(result = await serving))
+variable second: Result<Nothing, OutputError> = await Output.log(message = await medium)
+variable first: Result<Nothing, OutputError> = await Output.log(message = await slow)
+
+return 0

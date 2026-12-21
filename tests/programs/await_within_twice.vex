@@ -1,0 +1,25 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import Integer
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Worker {
+    name: String
+}
+
+async function (worker: Worker) quick(): Integer {
+    await Clock.sleep(duration = Duration.milliseconds(value = 10))
+
+    return 42
+}
+
+variable fast: Task<Integer> = spawn Worker(name = "w").quick()
+variable first: Result<Integer, TimeoutError> = await fast(within = Duration.seconds(value = 1))
+variable second: Integer = await fast
+
+return 0

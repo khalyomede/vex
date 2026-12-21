@@ -1,0 +1,96 @@
+platform console
+
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Worker {
+    name: String
+}
+
+// Sleeps, then says so: cancelled before, it never prints.
+async function (worker: Worker) nap(milliseconds: Integer): Result<Nothing, OutputError> {
+    await Clock.sleep(duration = Duration.seconds(value = 5))
+
+    return await Output.log(message = "${worker.name} woke up after ${milliseconds} ms")
+}
+
+// Spawns a nap of its own, which is cancelled with it.
+async function (worker: Worker) nest(): Result<Nothing, OutputError> {
+    variable inner: Task<Result<Nothing, OutputError>> = spawn worker.nap(milliseconds = 5000)
+    variable done: Result<Nothing, OutputError> = await inner
+
+    return await Output.log(message = "${worker.name} is done")
+}
+
+// Waits on a channel for longer than it is given.
+async function (worker: Worker) listen(inbox: Channel<String>): String {
+    return match await inbox.receive(within = Duration.seconds(value = 10)) {
+        Result.Ok(value: String) -> "${worker.name} got ${value}"
+        Result.Error -> "${worker.name} got nothing"
+    }
+}
+
+async function (worker: Worker) quick(): Integer {
+    await Clock.sleep(duration = Duration.milliseconds(value = 10))
+
+    return 42
+}
+
+function (worker: Worker) show(result: Result<String, TimeoutError>): String {
+    return match result {
+        Result.Ok(value: String) -> value
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+}
+
+variable worker: Worker = Worker(name = "worker")
+
+// A task ending in time gives its result.
+variable fast: Task<Integer> = spawn worker.quick()
+
+variable answer: String = match await fast(within = Duration.seconds(value = 5)) {
+    Result.Ok(value: Integer) -> "quick gave ${value}"
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+variable a: Result<Nothing, OutputError> = await Output.log(message = answer)
+
+// A task, and the one it spawned, cancelled once 100 ms are over.
+variable nested: Task<Result<Nothing, OutputError>> = spawn worker.nest()
+
+variable cut: String = match await nested(within = Duration.milliseconds(value = 100)) {
+    Result.Ok -> "nest ended"
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+variable b: Result<Nothing, OutputError> = await Output.log(message = cut)
+
+// A task waiting on a channel leaves it when cancelled: the value sent after is not lost.
+variable inbox: Channel<String> = Channel<String>(capacity = 1)
+variable listening: Task<String> = spawn worker.listen(inbox = inbox)
+variable heard: Result<String, TimeoutError> = await listening(within = Duration.milliseconds(value = 50))
+variable c: Result<Nothing, OutputError> = await Output.log(message = worker.show(result = heard))
+variable to_inbox: Sender<String> = inbox.sender()
+variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = "hello", within = Duration.seconds(value = 1))
+
+variable got: String = match await inbox.receive(within = Duration.seconds(value = 1)) {
+    Result.Ok(value: String) -> "the channel still holds ${value}"
+    Result.Error -> "the value was lost"
+}
+
+variable d: Result<Nothing, OutputError> = await Output.log(message = got)
+
+// Nothing cancelled prints, nor keeps the program waiting for its sleep.
+await Clock.sleep(duration = Duration.milliseconds(value = 200))
+
+return 0

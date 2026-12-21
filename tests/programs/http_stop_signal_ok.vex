@@ -30,37 +30,69 @@ function (client: Client) describe(answer: Result<HttpResponse, HttpError>): Str
         Result.Ok(response: HttpResponse) -> {
             variable code: Integer = response.status().code()
 
-            yield "${code}"
+            variable text: String = match response.text() {
+                Result.Ok(value: String) -> value
+                Result.Error -> "(not a text)"
+            }
+
+            yield "${code} ${text}"
         }
         Result.Error(error: HttpError) -> error.message()
     }
 }
 
 async function (client: Client) get(path: String): Result<Nothing, OutputError> {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration.seconds(value = 5))
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration.seconds(value = 20))
+    variable shown: String = client.describe(answer = answer)
 
-    return await Output.log(message = client.describe(answer = answer))
+    return await Output.log(message = "${path}: ${shown}")
 }
 
-variable server: HttpServer = HttpServer(port = 18084, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+async function (client: Client) later(path: String): Result<Nothing, OutputError> {
+    await Clock.sleep(duration = Duration.milliseconds(value = 600))
 
-variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+    return await client.get(path = path)
+}
+
+type Sleeper {
+    name: String
+}
+
+// /short takes 900 ms, /long 10 seconds, the rest answers at once.
+async function (sleeper: Sleeper) answer(request: HttpRequest): HttpResponse {
     variable path: String = request.path()
 
-    // /slow is still running when the signal comes.
-    return match path.equals(value = "/slow") {
-        Boolean.True -> {
-            await Clock.sleep(duration = Duration.seconds(value = 10))
-
-            yield HttpResponse.text(status = HttpStatus.Ok, text = "too late")
+    variable pause: Duration = match path.equals(value = "/short") {
+        Boolean.True -> Duration.milliseconds(value = 900)
+        Boolean.False -> match path.equals(value = "/long") {
+            Boolean.True -> Duration.seconds(value = 10)
+            Boolean.False -> Duration.milliseconds(value = 0)
         }
-        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, text = "quick")
     }
+
+    await Clock.sleep(duration = pause)
+
+    return HttpResponse.text(status = HttpStatus.Ok, text = "${sleeper.name} ${path}")
+}
+
+// On the signal, the server stops accepting: /late is refused. /short ends within
+// stop_timeout and is answered; /long is cancelled after 2 seconds, then the program
+// ends by the signal.
+variable sleeper: Sleeper = Sleeper(name = "answered")
+variable server: HttpServer = HttpServer(port = 18084, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 2))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+    return await sleeper.answer(request = request)
 })
 
 variable client: Client = Client(base = "http://127.0.0.1:18084")
 variable quick: Result<Nothing, OutputError> = await client.get(path = "/quick")
-variable slow: Result<Nothing, OutputError> = await client.get(path = "/slow")
+variable short: Task<Result<Nothing, OutputError>> = spawn client.get(path = "/short")
+variable long: Task<Result<Nothing, OutputError>> = spawn client.get(path = "/long")
+variable late: Task<Result<Nothing, OutputError>> = spawn client.later(path = "/late")
 variable served: Result<Nothing, ServeError> = await serving
+variable a: Result<Nothing, OutputError> = await short
+variable b: Result<Nothing, OutputError> = await long
+variable c: Result<Nothing, OutputError> = await late
 
 return 0

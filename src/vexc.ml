@@ -4143,6 +4143,19 @@ and infer_desc ctx env e : ty =
           match List.assoc x env with
           | T_task t as tt -> inner.ty <- Some tt; t
           | _ -> assert false)
+      (* A task with a limit: what it gives, or a TimeoutError once the limit is over, the
+         task then cancelled. Written like a call, task(within = ...), it is kept as a
+         function "within" of the task. *)
+      | (Call (x, args) | Method ({ desc = Var x; _ }, "within", args))
+        when (match List.assoc_opt x env with Some (T_task _) -> true | _ -> false) -> (
+          match List.assoc x env with
+          | T_task t as tt ->
+              check ctx env ((named_args inner.pos (x ^ "(...)") [ "within" ] args) "within") T_duration;
+              let rt = T_result (t, T_error "TimeoutError") in
+              inner.desc <- Method ({ desc = Var x; pos = inner.pos; ty = Some tt }, "within", args);
+              inner.ty <- Some (T_async rt);
+              rt
+          | _ -> assert false)
       | Method (({ desc = Var x; _ } as v), m, args) when (match List.assoc_opt x env with Some (T_list (T_task _)) -> true | _ -> false) -> (
           if m <> "all" || args <> [] then
             fail inner.pos (sprintf "A list of tasks can only be awaited all at once, with await %s.all()." x);
@@ -5059,7 +5072,12 @@ let rec check_tasks (body : stmt list) =
         fail e.pos
           "A list of tasks is the whole value of a variable, written [spawn ..., spawn ...] or made by map, so it is awaited there:\n\
            variable pages: List<Task<...>> = [spawn ..., spawn ...], then await pages.all()."
-    | Await { desc = Var x | Method ({ desc = Var x; _ }, "all", []); ty = Some (T_task _ | T_async (T_list _)); _ }
+    | Await
+        {
+          desc = Var x | Method ({ desc = Var x; _ }, "all", []) | Method ({ desc = Var x; ty = Some (T_task _); _ }, "within", _);
+          ty = Some (T_task _ | T_async (T_list _) | T_async (T_result _));
+          _;
+        }
       when List.mem_assoc x pending || List.mem x !awaited ->
         if not (List.mem_assoc x pending) then
           fail e.pos
@@ -5455,7 +5473,7 @@ and input_state =
   | Ended
   | Failed of string  (* the error's name *)
 
-type task_cell = { mutable task_result : value option }
+type task_cell = { mutable task_result : value option; mutable task_cancel : unit -> unit }
 
 (* A channel, in vexc --run and the playground: the values sent and not received yet, and
    the tasks waiting on it, to receive or to send while it is full, each parked with what
@@ -7051,6 +7069,12 @@ typedef struct { vex_Frame frame; int result; } vex_A_ExitCode;
 enum { VEX_DONE, VEX_CALL, VEX_WAIT, VEX_JOIN, VEX_STOP };
 /* The signal stopping the program (SIGINT, SIGTERM or SIGHUP), 0 until one came. */
 static volatile sig_atomic_t vex_stop = 0;
+/* While servers stopped by a signal (Stop.on_signal()) serve, vex_draining counts them, and
+   a signal goes to vex_signal instead: they stop accepting and finish what they answer,
+   then vex_stop is set, and the program stops as usual (see vex_signal_take). */
+static volatile sig_atomic_t vex_signal = 0, vex_draining = 0;
+static int vex_signal_taken = 0;
+static void (*vex_signal_drain)(void) = 0;
 /* Inside a step, F is the frame. VEX_AWAIT(n, call) starts call, gives its frame to the
    task to run, and resumes at n once it ended; VEX_TAKE(A) then takes its result out and
    frees its frame. VEX_WAIT_FD and VEX_WAIT_INPUT resume at n once ready. */
@@ -7068,6 +7092,9 @@ static volatile sig_atomic_t vex_stop = 0;
    VEX_TASK_TAKE(A, task) takes its result out, freeing its frame and the task. A list of
    tasks resumes once each one ended. */
 #define VEX_AWAIT_TASK(n, task) do { F->base.frame.state = n; case n: if (!vex_task_ended(task)) return VEX_JOIN; } while (0)
+/* The same with a limit, a time on vex_now(): late is then 1 when the time came first,
+   and the task no longer wakes this one. */
+#define VEX_AWAIT_TASK_WITHIN(n, task, until, late) do { F->base.frame.state = n; (late) = 0; case n: if (vex_task_ended(task)) vex_running->joining = 0; else if (vex_running->joining && vex_now() >= (until)) { (late) = 1; vex_running->joining = 0; (task)->joiner = 0; } else { vex_running->joining = 1; return vex_wait_until(until); } } while (0)
 #define VEX_AWAIT_TASKS(n, list) do { F->base.frame.state = n; case n: for (int64_t vex_i = 0; vex_i < (list).length; vex_i++) if (!vex_task_ended(((vex_Task **)(list).items)[vex_i])) return VEX_JOIN; } while (0)
 #define VEX_TASK_TAKE(A, task) ({ vex_Task *vex_t = (task); A *vex_done = (A *)vex_t->frame; __typeof__(vex_done->result) vex_r = vex_done->result; vex_free(vex_done); vex_task_free(vex_t); vex_r; })
 typedef struct vex_Task vex_Task;
@@ -7543,13 +7570,17 @@ struct vex_Serve {
   vex_HttpServer settings;
   vex_Stop stop;
   vex_AsyncFn_HttpRequest_to_HttpResponse handler;
-  int fd, stopping;
+  int fd, stopping, on_signal;
+  int64_t deadline; /* once stopping: when the requests still answered are cancelled */
   VexError failed;  /* why it could not listen */
   vex_Task *task;
   vex_Conn *conns;
   int64_t count;
   vex_Serve *stop_next;
+  vex_Serve *signal_next; /* among the servers stopped by a signal */
 };
+static vex_Serve *vex_signal_serves = 0;
+static void vex_http_signal_drain(void);
 struct vex_Conn {
   vex_Frame frame;
   int result;
@@ -7631,6 +7662,15 @@ static void vex_serve_end(vex_Serve *S) {
     close(S->fd);
     S->fd = -1;
   }
+  if (S->on_signal) {
+    S->on_signal = 0;
+    for (vex_Serve **p = &vex_signal_serves; *p; p = &(*p)->signal_next)
+      if (*p == S) {
+        *p = S->signal_next;
+        break;
+      }
+    vex_drained();
+  }
   if (S->stop) vex_http_stop_release(S->stop);
   S->stop = 0;
   vex_release_env(S->handler.env);
@@ -7688,12 +7728,20 @@ static int vex_serve_step(vex_Frame *f) {
     close(S->fd);
     S->fd = -1;
     S->stopping = 1;
+    S->deadline = vex_sleep_until(S->settings.stop_ms);
     for (vex_Conn *c = S->conns; c; c = c->after)
       if (c->idle) vex_wait_cut(c->task);
     S->frame.state = 2;
   /* fallthrough */
   case 2:
-    if (S->count) return VEX_JOIN;
+    /* The requests being answered have until stop_timeout; each connection ending wakes it. */
+    if (S->count && vex_now() < S->deadline) return vex_wait_until(S->deadline);
+    /* Then those left are cancelled, like a stopped program cancels its tasks. */
+    while (S->conns) {
+      vex_Task *t = S->conns->task;
+      vex_cancel_task(t);
+      vex_task_free(t);
+    }
     S->result = (Result_Nothing_Error){ 1, 0, (VexError){ 0, 0, 0 } };
     vex_serve_end(S);
     return VEX_DONE;
@@ -7712,16 +7760,31 @@ __attribute__((unused)) static vex_Frame *vex_HttpServer_serve(vex_HttpServer se
   if (S->fd >= 0) {
     S->stop_next = stop->servers;
     stop->servers = S;
+    if (stop->on_signal) {
+      S->on_signal = 1;
+      S->signal_next = vex_signal_serves;
+      vex_signal_serves = S;
+      vex_draining++;
+      vex_signal_drain = vex_http_signal_drain;
+    }
   }
   return &S->frame;
 }
 /* stop.now(): each server serving until it stops; once is enough. */
-__attribute__((unused)) static int vex_Stop_now(vex_Stop s) {
-  if (s->fired) return 0;
+static void vex_http_stop_fire(vex_Stop s) {
+  if (s->fired) return;
   s->fired = 1;
   for (vex_Serve *S = s->servers; S; S = S->stop_next)
     if (S->task) vex_wait_cut(S->task);
+}
+__attribute__((unused)) static int vex_Stop_now(vex_Stop s) {
+  vex_http_stop_fire(s);
   return 0;
+}
+/* A signal: each server stopped by one stops. */
+static void vex_http_signal_drain(void) {
+  for (vex_Serve *S = vex_signal_serves; S; S = S->signal_next)
+    if (S->stop) vex_http_stop_fire(S->stop);
 }
 
 /* A connection. */
@@ -7754,7 +7817,7 @@ static void vex_conn_ended(vex_Task *t) {
   vex_Serve *S = c->server;
   vex_free(c);
   vex_task_free(t);
-  if (S->stopping && S->count == 0) vex_ready_push(S->task);
+  if (S->stopping && S->count == 0) vex_wait_cut(S->task);
 }
 static void vex_conn_cancel(vex_Frame *f) { vex_conn_free((vex_Conn *)f); }
 /* Reads what is there, keeping up to max bytes: >0 read, 0 the client closed, -1 nothing
@@ -10794,6 +10857,26 @@ let generate (prog : program) (c : checked) : string =
         let code, v = gen_list_loop ret call receiver m args in
         replaced := (a, v) :: !replaced;
         code
+    (* A task with a limit: once it is over, the task is cancelled and freed, and the
+       await gives a TimeoutError; a task ending at the same time wins. *)
+    | Some (a, { desc = Method (({ desc = Var _; ty = Some (T_task t); _ } as v), "within", [ w ]); _ }) ->
+        let n = point () in
+        let task = gen ret v in
+        let ms = frame_field "int64_t" (fresh ()) and until = frame_field "int64_t" (fresh ()) and late = frame_field "int" (fresh ()) in
+        let d = gen ret w.value in
+        let rt = sub (T_result (t, T_error "TimeoutError")) in
+        need rt;
+        let rc = c_type rt in
+        replaced :=
+          ( a,
+            sprintf
+              "({ %s vex_r; if (%s) { vex_cancel_task(%s); vex_task_free(%s); vex_r = (%s){ .ok = 0, .error = vex_task_timeout(%s) }; } else vex_r = (%s){ .ok = 1, .value = VEX_TASK_TAKE(%s, %s) }; vex_r; })"
+              rc late task task rc ms rc (async_view t) task )
+          :: !replaced;
+        sprintf "%s = %s;
+  %s = vex_sleep_until(%s);
+  VEX_AWAIT_TASK_WITHIN(%d, %s, %s, %s);
+  " ms d until ms n task until late
     | Some (a, ({ desc = Var _; ty = Some (T_task t); _ } as v)) ->
         let n = point () in
         let task = gen ret v in
@@ -12539,6 +12622,7 @@ struct vex_Task {
   vex_Task *fd_before, *fd_after; /* among the tasks waiting on the same fd, for the same events */
   size_t timer_at;          /* its place in vex_timers, from 1, or 0 */
   uint64_t since;           /* when it started waiting, counted in waits */
+  int joining;              /* it awaits a task with a limit, waiting for its time too */
 };
 static struct { vex_Task *first, *last; } vex_ready;
 static vex_Task *vex_running = 0;
@@ -12866,7 +12950,7 @@ static void vex_io_events(int timeout) {
   struct epoll_event events[256];
   int n;
   while ((n = epoll_wait(vex_io, events, 256, timeout)) < 0)
-    if (errno != EINTR || vex_stop) return;
+    if (errno != EINTR || vex_stop || vex_signal) return;
   for (int i = 0; i < n; i++) {
     int fd = events[i].data.fd;
     if (fd == vex_wake[0] || fd < 0 || fd >= vex_fds.size) continue;
@@ -12880,7 +12964,7 @@ static void vex_io_events(int timeout) {
   struct timespec limit = { timeout / 1000, (long)(timeout % 1000) * 1000000 };
   int n;
   while ((n = kevent(vex_io, 0, 0, events, 256, timeout < 0 ? 0 : &limit)) < 0)
-    if (errno != EINTR || vex_stop) return;
+    if (errno != EINTR || vex_stop || vex_signal) return;
   for (int i = 0; i < n; i++) {
     int fd = (int)events[i].ident;
     if (fd == vex_wake[0] || fd < 0 || fd >= vex_fds.size) continue;
@@ -12910,7 +12994,7 @@ static void vex_io_wait(int timeout) {
   }
   vex_pollfds[n] = (struct pollfd){ vex_io >= 0 ? vex_io : vex_wake[0], POLLIN, 0 };
   while (poll(vex_pollfds, (nfds_t)n + 1, timeout) < 0)
-    if (errno != EINTR || vex_stop) return;
+    if (errno != EINTR || vex_stop || vex_signal) return;
   for (size_t i = 0; i < n; i++) {
     short r = vex_pollfds[i].revents;
     if (r) vex_fd_woke(vex_pollfds[i].fd, (r & ~POLLOUT) != 0, (r & ~POLLIN) != 0);
@@ -12981,6 +13065,27 @@ __attribute__((unused)) static int vex_task_ended(vex_Task *t) {
 }
 /* Runs a task until it waits or ends: its frames run in a loop, not on the C stack, so
    async calls can nest as deep as memory allows. */
+/* A signal came while servers stopped by one serve: each stops accepting, and the
+   program stops once the last one ended. The byte the handler wrote is read, so the loop
+   does not wake for it again. */
+static void vex_signal_take(void) {
+  vex_signal_taken = 1;
+  char bytes[16];
+  while (vex_wake[0] >= 0 && read(vex_wake[0], bytes, sizeof bytes) > 0) {}
+  if (vex_signal_drain) vex_signal_drain();
+  if (vex_draining <= 0) vex_stop = vex_signal;
+}
+/* Whether the program is stopped, a signal for servers taken first. */
+static int vex_stop_now(void) {
+  if (vex_signal && !vex_signal_taken) vex_signal_take();
+  return vex_stop != 0;
+}
+/* A server stopped by a signal ended: once it was the last one, after a signal, the
+   program stops. */
+__attribute__((unused)) static void vex_drained(void) {
+  vex_draining--;
+  if (vex_draining <= 0 && vex_signal_taken) vex_stop = vex_signal;
+}
 static void vex_task_run(vex_Task *t) {
   vex_Frame *f = t->frame;
   int step;
@@ -12993,12 +13098,12 @@ static void vex_task_run(vex_Task *t) {
       f = f->callee;
       /* Each await is a place where a stopped program stops: the call is cancelled
          before it starts. */
-      if (vex_stop) { step = VEX_STOP; break; }
+      if (vex_stop_now()) { step = VEX_STOP; break; }
     } else if (step == VEX_DONE) {
       f->state = -1;
       if (!f->caller) break;
       /* Or with its result, before its caller takes it. */
-      if (vex_stop) { step = VEX_STOP; break; }
+      if (vex_stop_now()) { step = VEX_STOP; break; }
       f = f->caller;
     } else break;
   }
@@ -13009,7 +13114,13 @@ static void vex_task_run(vex_Task *t) {
   else if (step == VEX_DONE && t->on_end) t->on_end(t);
   else if (step == VEX_DONE) {
     t->ended = 1;
-    if (t->joiner) vex_ready_push(t->joiner);
+    if (t->joiner && !t->joiner->joining) vex_ready_push(t->joiner);
+    /* One awaiting it with a limit goes on now, unless its time already woke it. */
+    else if (t->joiner && t->joiner->timer_at) {
+      vex_timer_remove(t->joiner);
+      t->joiner->until = -1;
+      vex_ready_push(t->joiner);
+    }
   }
 }
 /* Channels. A channel keeps the values sent and not received yet, in the order sent, up
@@ -13120,6 +13231,12 @@ static VexError vex_timeout_error(int receiving, int64_t milliseconds) {
   char text[160];
   snprintf(text, sizeof text, receiving ? "Nothing was received within %lld millisecond%s." : "The channel stayed full for %lld millisecond%s, so the value was not sent.",
            (long long)milliseconds, milliseconds == 1 ? "" : "s");
+  return (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) };
+}
+/* await task(within =): the task did not end in time, so it was cancelled. */
+__attribute__((unused)) static VexError vex_task_timeout(int64_t milliseconds) {
+  char text[160];
+  snprintf(text, sizeof text, "The task did not end within %lld millisecond%s, so it was cancelled.", (long long)milliseconds, milliseconds == 1 ? "" : "s");
   return (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) };
 }
 /* sender.send(value =, within =): a frame holding the channel and the value's block, both
@@ -13282,7 +13399,8 @@ static void vex_on_signal(int sig) {
   d.sa_handler = SIG_DFL;
   for (int i = 0; i < 3; i++)
     if (vex_caught[i]) sigaction(vex_stop_signals[i], &d, 0);
-  vex_stop = sig;
+  if (vex_draining > 0) vex_signal = sig;
+  else vex_stop = sig;
   char byte = 0;
   if (write(vex_wake[1], &byte, 1) < 0) {}
   errno = saved;
@@ -13337,7 +13455,38 @@ static void vex_cancel_frame(vex_Frame *f) {
   f->cancel(f);
   vex_free(f);
 }
+/* A task cancelled while the program goes on leaves every place it waits in first: a
+   descriptor's list, vex_timers, a channel, the tasks woken in this round and the ready
+   queue; a task it awaits no longer wakes it. */
+static void vex_task_unwait(vex_Task *t) {
+  if (t->parked) vex_chan_wake(t->parked, t);
+  if (t->fd >= 0 && t->fd < vex_fds.size) {
+    vex_FdWaits *w = &vex_fds.items[t->fd];
+    if (t->fd_before || t->fd_after || w->in == t || w->out == t) {
+      int fd = t->fd;
+      vex_fd_remove(t);
+      vex_fd_update(fd);
+    }
+  }
+  vex_timer_remove(t);
+  t->fd = -1;
+  t->until = -1;
+  size_t kept = 0;
+  for (size_t i = 0; i < vex_woken.length; i++)
+    if (vex_woken.items[i].task != t) vex_woken.items[kept++] = vex_woken.items[i];
+  vex_woken.length = kept;
+  for (vex_Task **p = &vex_ready.first, *before = 0; *p; before = *p, p = &(*p)->next)
+    if (*p == t) {
+      *p = t->next;
+      if (vex_ready.last == t) vex_ready.last = before;
+      t->next = 0;
+      break;
+    }
+  for (vex_Task *s = vex_spawned; s; s = s->after)
+    if (s->joiner == t) s->joiner = 0;
+}
 static void vex_cancel_task(vex_Task *t) {
+  vex_task_unwait(t);
   for (vex_Frame *f = t->frame, *caller; f; f = caller) {
     caller = f->caller;
     vex_cancel_frame(f);
@@ -13359,7 +13508,7 @@ static void vex_stopped(void) {
 /* Runs the tasks until none is left, or the program is stopped. */
 static void vex_loop(void) {
   for (;;) {
-    while (vex_ready.first && !vex_stop) {
+    while (vex_ready.first && !vex_stop_now()) {
       vex_Task *t = vex_ready.first;
       vex_ready.first = t->next;
       if (!vex_ready.first) vex_ready.last = 0;
@@ -13380,7 +13529,7 @@ static void vex_loop(void) {
     }
     /* Only times to wait for, the first one already there: nothing to ask the kernel. */
     if (timeout != 0 || vex_fd_waiting) vex_io_wait(timeout);
-    if (vex_stop) return;
+    if (vex_stop_now()) return;
     int64_t now = vex_now();
     while (vex_timers.length && vex_timers.items[1].until <= now) vex_timer_over(vex_timers.items[1].task);
     vex_woken_go();
@@ -14039,18 +14188,30 @@ type wait =
   | Time of float  (* a time, in seconds on Unix.gettimeofday *)
   | Turn  (* the playground's page gets a turn, every few milliseconds *)
   | Joined of task_cell  (* a spawned task to end: run_tasks sees it, never vexc --run or the page *)
+  | Joined_until of task_cell * float  (* the same, or a time, whichever first *)
   | Parked of parked  (* on a channel, which resumes it: run_tasks never sees it *)
   | Cancelled  (* the program was stopped: the task is dropped where it is *)
   (* a socket ready to read, or to write, or a time, or a Stop that fired, whichever first *)
   | Socket of Unix.file_descr * bool * float * stop option
   | Drained of int ref  (* a server's connections all ended: run_tasks sees it, never vexc --run *)
+  | Drained_until of int ref * float  (* the same, or a time, whichever first *)
 
 type _ Effect.t += Wait : wait -> unit Effect.t
 
 let ready_tasks : (unit -> unit) Queue.t = Queue.create ()
 
-(* In the order they started waiting. *)
-let waiting_tasks : (wait * (unit -> unit)) list ref = ref []
+(* A task, to cancel it while the program goes on, like a server cancels the requests
+   still answered once its stop_timeout is over: gone, it is never resumed, it leaves the
+   channel it is parked on, and the tasks it spawned are cancelled with it. *)
+type task_ctl = { mutable gone : bool; mutable parked_at : parked option; mutable children : task_ctl list; parent : task_ctl option }
+
+let root_ctl = { gone = false; parked_at = None; children = []; parent = None }
+
+(* The task running. *)
+let current_ctl = ref root_ctl
+
+(* In the order they started waiting, with their task. *)
+let waiting_tasks : (wait * task_ctl * (unit -> unit)) list ref = ref []
 
 (* Whether what a task would wait for is already there, without waiting. *)
 let wait_ready : (wait -> bool) ref = ref (fun _ -> true)
@@ -14063,31 +14224,81 @@ let wait_for w = if not (!wait_ready w) then Effect.perform (Wait w)
    OCaml collects what it held. *)
 let stop_signal = ref 0
 
-let stop_point () = if !stop_signal <> 0 then Effect.perform (Wait Cancelled)
+(* While servers stopped by a signal serve, draining counts them, and a signal goes to
+   signal_pending instead: take_signal fires their Stop, and stop_signal is set once the
+   last one ended (drained). *)
+let signal_pending = ref 0
+let signal_taken = ref false
+let draining = ref 0
+let signal_stops : stop list ref = ref []
+
+let take_signal () =
+  if !signal_pending <> 0 && not !signal_taken then begin
+    signal_taken := true;
+    List.iter (fun (s : stop) -> s.fired <- true) !signal_stops;
+    if !draining <= 0 then stop_signal := !signal_pending
+  end
+
+let drained () =
+  decr draining;
+  if !draining <= 0 && !signal_taken then stop_signal := !signal_pending
+
+let stop_point () =
+  take_signal ();
+  if !stop_signal <> 0 then Effect.perform (Wait Cancelled)
 
 (* A new task, run once the tasks before it waited or ended. An exception leaving it
    leaves run_tasks too. *)
-let start_task (f : unit -> unit) =
+let start_task ?ctl (f : unit -> unit) =
+  let parent = !current_ctl in
+  let ctl = match ctl with Some c -> c | None -> { gone = false; parked_at = None; children = []; parent = Some parent } in
+  parent.children <- ctl :: parent.children;
+  let ended () = parent.children <- List.filter (fun c -> c != ctl) parent.children in
+  let resume go () =
+    if not ctl.gone then begin
+      current_ctl := ctl;
+      go ()
+    end
+  in
   Queue.push
-    (fun () ->
-      Effect.Deep.match_with f ()
-        {
-          retc = (fun () -> ());
-          exnc = raise;
-          effc =
-            (fun (type a) (e : a Effect.t) ->
-              match e with
-              | Wait Cancelled -> Some (fun (_ : (a, unit) Effect.Deep.continuation) -> ())
-              | Wait (Parked p) -> Some (fun (k : (a, unit) Effect.Deep.continuation) -> p.resume <- (fun () -> Effect.Deep.continue k ()))
-              | Wait w ->
-                  Some (fun (k : (a, unit) Effect.Deep.continuation) -> waiting_tasks := !waiting_tasks @ [ (w, fun () -> Effect.Deep.continue k ()) ])
-              | _ -> None);
-        })
+    (resume (fun () ->
+         Effect.Deep.match_with f ()
+           {
+             retc = (fun () -> ended ());
+             exnc = (fun e -> ended (); raise e);
+             effc =
+               (fun (type a) (e : a Effect.t) ->
+                 match e with
+                 | Wait Cancelled -> Some (fun (_ : (a, unit) Effect.Deep.continuation) -> ())
+                 | Wait (Parked p) ->
+                     Some
+                       (fun (k : (a, unit) Effect.Deep.continuation) ->
+                         ctl.parked_at <- Some p;
+                         p.resume <- resume (fun () -> ctl.parked_at <- None; Effect.Deep.continue k ()))
+                 | Wait w ->
+                     Some (fun (k : (a, unit) Effect.Deep.continuation) -> waiting_tasks := !waiting_tasks @ [ (w, ctl, resume (fun () -> Effect.Deep.continue k ())) ])
+                 | _ -> None);
+           }))
     ready_tasks
+
 
 (* Every task parked on a channel, in the order they started waiting: run_tasks wakes each
    one once its limit is over, with timed_out set. *)
 let timed : parked list ref = ref []
+
+(* Cancels a task and those it spawned: none is resumed again, and each leaves the channel
+   it is parked on. *)
+let rec cancel_task ctl =
+  ctl.gone <- true;
+  (match ctl.parked_at with
+  | Some p ->
+      p.on.receivers <- List.filter (fun q -> q != p) p.on.receivers;
+      p.on.senders <- List.filter (fun q -> q != p) p.on.senders;
+      timed := List.filter (fun q -> q != p) !timed;
+      ctl.parked_at <- None
+  | None -> ());
+  (match ctl.parent with Some parent -> parent.children <- List.filter (fun c -> c != ctl) parent.children | None -> ());
+  List.iter cancel_task ctl.children
 
 let clear_tasks () =
   Queue.clear ready_tasks;
@@ -14153,21 +14364,31 @@ let chan_receive (ch : chan) (ms : int64) =
 (* Runs the tasks until each one ended or waits: gives what they wait for, nothing once
    they all ended. A task waiting for Turn goes on at the next call, after the page's turn. *)
 let run_tasks () =
-  let turns, others = List.partition (fun (w, _) -> w = Turn) !waiting_tasks in
+  let turns, others = List.partition (fun (w, _, _) -> w = Turn) !waiting_tasks in
   waiting_tasks := others;
-  List.iter (fun (_, k) -> Queue.push k ready_tasks) turns;
-  let ready = function Joined c -> c.task_result <> None | Drained n -> !n = 0 | Turn | Cancelled -> false | w -> !wait_ready w in
+  List.iter (fun (_, _, k) -> Queue.push k ready_tasks) turns;
+  let ready = function
+    | Joined c -> c.task_result <> None
+    | Joined_until (c, t) -> c.task_result <> None || Unix.gettimeofday () >= t
+    | Drained n -> !n = 0
+    | Drained_until (n, t) -> !n = 0 || Unix.gettimeofday () >= t
+    | Turn | Cancelled -> false
+    | w -> !wait_ready w
+  in
   let rec go () =
+    take_signal ();
     if !stop_signal <> 0 then (clear_tasks (); []) else
-    let over, still = List.partition (fun (w, _) -> ready w) !waiting_tasks in
+    let over, still = List.partition (fun (w, _, _) -> ready w) (List.filter (fun (_, ctl, _) -> not ctl.gone) !waiting_tasks) in
     waiting_tasks := still;
-    List.iter (fun (_, k) -> Queue.push k ready_tasks) over;
+    List.iter (fun (_, _, k) -> Queue.push k ready_tasks) over;
     if Queue.is_empty ready_tasks then begin
       (* The tasks parked on a channel whose limit is over, in the order they started waiting. *)
       let now = Unix.gettimeofday () in
       match List.filter (fun p -> p.until <= now) !timed with
       | [] ->
-          List.filter (function Joined _ | Drained _ -> false | _ -> true) (List.map fst !waiting_tasks)
+          List.filter_map
+            (function Joined _ | Drained _ -> None | Drained_until (_, t) | Joined_until (_, t) -> Some (Time t) | w -> Some w)
+            (List.map (fun (w, _, _) -> w) !waiting_tasks)
           @ List.map (fun p -> Time p.until) !timed
       | over ->
           List.iter (fun p -> wake p; p.timed_out <- true) over;
@@ -14210,7 +14431,9 @@ let native_ready = function
   | Time t -> Unix.gettimeofday () >= t
   | Turn -> true
   | Joined c -> c.task_result <> None
+  | Joined_until (c, t) -> c.task_result <> None || Unix.gettimeofday () >= t
   | Drained n -> !n = 0
+  | Drained_until (n, t) -> !n = 0 || Unix.gettimeofday () >= t
   | Socket (fd, write, until, stop) ->
       (match stop with Some s -> s.fired | None -> false) || Unix.gettimeofday () >= until || fd_ready ~write fd
   | Parked _ | Cancelled -> false
@@ -14662,6 +14885,19 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
   | Error name -> Error name
   | Ok fd ->
       let count = ref 0 in
+      (* Each connection's task, to cancel those left once stop_timeout is over. *)
+      let conns : (Unix.file_descr * task_ctl) list ref = ref [] in
+      if stop.on_signal then begin
+        incr draining;
+        signal_stops := stop :: !signal_stops
+      end;
+      let _, _, _, stop_ms = settings in
+      Fun.protect ~finally:(fun () ->
+          if stop.on_signal then begin
+            signal_stops := List.filter (fun s -> s != stop) !signal_stops;
+            drained ()
+          end)
+      @@ fun () ->
       while not stop.fired do
         wait_for (Socket (fd, false, infinity, Some stop));
         if not stop.fired then
@@ -14673,13 +14909,28 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
                 Unix.set_nonblock c;
                 (try Unix.setsockopt c Unix.TCP_NODELAY true with Unix.Unix_error _ -> ());
                 incr count;
-                start_task (fun () -> Fun.protect ~finally:(fun () -> decr count) (fun () -> http_conn settings stop handler c))
+                let ctl = { gone = false; parked_at = None; children = []; parent = Some !current_ctl } in
+                conns := (c, ctl) :: !conns;
+                start_task ~ctl (fun () ->
+                    Fun.protect
+                      ~finally:(fun () ->
+                        decr count;
+                        conns := List.filter (fun (_, x) -> x != ctl) !conns)
+                      (fun () -> http_conn settings stop handler c))
               end
           | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR | Unix.ECONNABORTED), _, _) -> ()
           | exception Unix.Unix_error _ -> Effect.perform (Wait (Time (Unix.gettimeofday () +. 0.1)))
       done;
       Unix.close fd;
-      if !count > 0 then Effect.perform (Wait (Drained count));
+      (* The requests being answered have until stop_timeout, then those left are cancelled. *)
+      if !count > 0 then Effect.perform (Wait (Drained_until (count, Unix.gettimeofday () +. (Int64.to_float stop_ms /. 1000.))));
+      List.iter
+        (fun (c, ctl) ->
+          cancel_task ctl;
+          (try Unix.close c with Unix.Unix_error _ -> ());
+          decr count)
+        !conns;
+      conns := [];
       Ok ()
 
 (* The response read until here: `Done, `More, or `Invalid. *)
@@ -15170,6 +15421,20 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | Await ({ desc = Var _; ty = Some (T_task _); _ } as v) ->
         stop_point ();
         joined (eval env v)
+    (* A task with a limit: once it is over, the task is cancelled. *)
+    | Await { desc = Method (({ desc = Var _; ty = Some (T_task _); _ } as v), "within", [ w ]); _ } -> (
+        stop_point ();
+        match (eval env v, eval env w.value) with
+        | V_task c, V_duration ms ->
+            let until = limit_end ms in
+            if c.task_result = None then wait_for (Joined_until (c, until));
+            (match c.task_result with
+            | Some r -> V_ok r
+            | None ->
+                c.task_cancel ();
+                let s = if ms = 1L then "" else "s" in
+                V_error (V_message_error ("TimeoutError", sprintf "The task did not end within %Ld millisecond%s, so it was cancelled." ms s)))
+        | _ -> failwith "await within")
     | Await { desc = Method (({ ty = Some (T_list (T_task _)); _ } as v), "all", []); _ } -> (
         stop_point ();
         match eval env v with V_list tasks -> V_list (List.map joined tasks) | _ -> failwith "all")
@@ -15211,8 +15476,10 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
               Method (r, f, args a)
           | d -> d
         in
-        let cell = { task_result = None } and env = !frozen in
-        start_task (fun () -> cell.task_result <- Some (eval env { call with desc }));
+        let cell = { task_result = None; task_cancel = ignore } and env = !frozen in
+        let ctl = { gone = false; parked_at = None; children = []; parent = Some !current_ctl } in
+        cell.task_cancel <- (fun () -> cancel_task ctl);
+        start_task ~ctl (fun () -> cell.task_result <- Some (eval env { call with desc }));
         V_task cell
     (* Only the value of a return, run by block. *)
     | Again _ -> failwith "again outside a return"
@@ -15571,7 +15838,7 @@ let interpret (prog : program) (c : checked) ~(print : string -> unit) : int =
   let caught = ref [] in
   let on_signal number _ =
     List.iter (fun s -> Sys.set_signal s Sys.Signal_default) !caught;
-    stop_signal := number;
+    if !draining > 0 then signal_pending := number else stop_signal := number;
     flush stdout
   in
   List.iter
@@ -16158,7 +16425,9 @@ let run_start (name : string) (src : string) : (run_session, (pos * string) list
           | Time t -> Unix.gettimeofday () >= t
           | Turn -> false
           | Joined c -> c.task_result <> None
+          | Joined_until (c, t) -> c.task_result <> None || Unix.gettimeofday () >= t
           | Drained n -> !n = 0
+          | Drained_until (n, t) -> !n = 0 || Unix.gettimeofday () >= t
           (* The playground stops a program before it waits on the network. *)
           | Socket _ | Parked _ | Cancelled -> false);
       (* A task computing for long gives the page a turn every 30 milliseconds. *)

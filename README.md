@@ -1049,6 +1049,39 @@ No task can be forgotten, and so no error can be lost either. The compiler check
 
 Any async call can be spawned, your own functions and the built-in ones like [`Clock.sleep`](#sleep-clock) or [`File.content`](#content-file). A task never runs on another core: tasks spread over the CPU's cores are planned for a later version.
 
+A task can be given a limit: `await task(within = ...)` gives what the task gave, or a `TimeoutError` once the limit is over. The task is then cancelled the way Ctrl-C stops a program: where it waits, freeing what it holds and the tasks it spawned. It never goes on with its result thrown away, since an error it gave later would vanish.
+
+```typescript
+from vex import Clock
+from vex import Duration
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Oven {
+  name: String
+}
+
+async function (oven: Oven) bake(): String {
+  await Clock.sleep(duration = Duration.seconds(value = 10))
+
+  return "${oven.name} baked the bread"
+}
+
+variable baking: Task<String> = spawn Oven(name = "oven").bake()
+
+// A second later: a TimeoutError, "The task did not end within 1000 milliseconds, so it was cancelled."
+variable bread: Result<String, TimeoutError> = await baking(within = Duration.seconds(value = 1))
+
+return 0
+```
+
+- **The limit shows in the type**: a `Task<T>` awaited with a limit gives a `Result<T, TimeoutError>`. A task that gives a `Result` gives it inside another, like `Result<Result<Page, FetchError>, TimeoutError>`, so its own failure and the limit are told apart.
+- **At least the limit**, like [Clock.sleep](#sleep-clock); a task ending at the same moment as the limit wins.
+- **A cancelled task leaves where it waits**: a value sent to the channel it was waiting on goes to the next `receive`.
+- A list of tasks has no limit yet: `await tasks.all(within = ...)` is to discuss.
+
 A program that runs until it is stopped, like a server, is a loop written with [`return again await`](#repeating), with no other way to end. Ctrl-C stops it.
 
 ```typescript
@@ -1087,7 +1120,8 @@ Ctrl-C (SIGINT), SIGTERM or SIGHUP stops a program the same way, whatever it doe
 - stopping is not an error: no `match` arm runs for it, and nothing is returned;
 - each task frees every value it holds on the way out, and the tasks it spawned and has not awaited yet, so a stopped program frees everything;
 - the program prints nothing more, and ends by the signal itself, so the shell sees 130 for Ctrl-C, 143 for SIGTERM and 129 for SIGHUP. Every line written with `Output.log` before is out, since each one is written whole;
-- a long computation with no `await` in it goes on until it reaches one. A second Ctrl-C ends the program at once, without waiting.
+- a long computation with no `await` in it goes on until it reaches one. A second Ctrl-C ends the program at once, without waiting;
+- an [HTTP server](#http-server) serving until `Stop.on_signal()` is let finish first: it stops accepting, answers the requests in progress for up to its `stop_timeout`, cancels the rest, then the program stops as above.
 
 A signal ignored when the program started stays ignored, like SIGHUP for a program started with `nohup`, so it keeps running once the terminal is closed. In the playground, the Stop button ends the program at once, at any point.
 
@@ -1227,6 +1261,7 @@ variable second: Result<Nothing, OutputError> = await bob.tell(line = "are you t
 - **A limit of 0** takes a value, or room, that is already there. Otherwise it lets the tasks ready to run go first, then gives up.
 - **The message says how long**, like "Nothing was received within 500 milliseconds."
 - Reading the console's [Input](#input) has no limit yet: `Input.line(within = ...)` comes in 0.4.
+- A [task](#tasks) is awaited with a limit the same way, `await task(within = ...)`, and is cancelled once it is over.
 
 In the playground, timeouts work the same.
 
@@ -1291,7 +1326,7 @@ curl 'http://localhost:8080/hello?name=ada'
 - **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 413 to a body over `max_body_size`; 431 to headers over 16 KB; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
 - **HTTP/1.1 basics**: a connection stays open for the next request, requests sent one after the other without waiting are answered in order, a body can come in chunks, and `Expect: 100-continue` is answered. A `HEAD` request gets the headers without the body, and HTTP/1.0 is answered then closed.
 - **What a response holds**: the server writes `content-length`, `date`, and `connection: close` when it closes, so [with_header](#with_header-httpresponse) refuses them. A 204 or a 304 has no body. A content type written in the code is checked when compiling; one known only while running that is not a valid content type gives a 500.
-- **Stopping**: `until` says what stops the server. `Stop.on_signal()` stops it on Ctrl-C, SIGTERM or SIGHUP, and the program ends by that signal, cutting off the requests in progress. A [Stop()](#stop) stops it with `await stop.now()`: it stops accepting, waits for the requests in progress, then `serve` gives `Result.Ok`.
+- **Stopping**: `until` says what stops the server: `Stop.on_signal()` on Ctrl-C, SIGTERM or SIGHUP, or a [Stop()](#stop) with `await stop.now()`. The server then stops accepting, closes the connections waiting for a request, and lets the requests in progress finish for up to `stop_timeout`. Those still running then are cancelled, like Ctrl-C cancels a task, and their clients see the connection closed. With a `Stop()`, `serve` then gives `Result.Ok`; with `Stop.on_signal()`, the program stops by the signal, ending with 130, 143 or 129. A second Ctrl-C ends it at once.
 - **Open files**: each connection holds a file descriptor, so a Vex program raises its limit of open files to the most the system allows, when it starts.
 - **Plain HTTP only**: HTTPS is done by a proxy in front, like nginx or Caddy.
 - `vexc --run` waits with select(2), which only watches descriptors below 1024: it serves about a thousand connections at once, and closes the ones over. A server under load runs compiled.
@@ -2146,7 +2181,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
 | `NegativeDurationError` | A [Duration](#duration) is made from a number below 0. |
 | `DurationError` | Either a `NegativeDurationError` or an `OverflowError`, from a [Duration](#duration) made from a number known only while the program runs. |
-| `TimeoutError` | A wait on a [channel](#timeouts), or a [request sent](#send-httprequest), lasted longer than its limit, `within`. Its message says how long. |
+| `TimeoutError` | A wait on a [channel](#timeouts), on a [task](#tasks), or for a [request sent](#send-httprequest), lasted longer than its limit, `within`. Its message says how long. |
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
@@ -6740,7 +6775,7 @@ variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1048576, h
 
 ##### serve (HttpServer)
 
-Listens on the port, then answers each request with `handler`, a task per connection, until `until` stops it: [Stop.on_signal()](#on_signal-stop) or a [Stop()](#stop). Gives `Result.Ok` once stopped by a `Stop()`, or a `ServeError` when it cannot start: see [HTTP errors](#http-errors).
+Listens on the port, then answers each request with `handler`, a task per connection, until `until` stops it: [Stop.on_signal()](#on_signal-stop) or a [Stop()](#stop). Once stopped, it lets the requests in progress finish for up to `stop_timeout`, and cancels the rest. Gives `Result.Ok` once stopped by a `Stop()`, or a `ServeError` when it cannot start: see [HTTP errors](#http-errors).
 
 <!-- skip -->
 ```typescript
@@ -7122,7 +7157,7 @@ variable stop: Stop = Stop()
 
 ##### on_signal (Stop)
 
-Gives a Stop fired by Ctrl-C, SIGTERM or SIGHUP.
+Gives a Stop fired by Ctrl-C, SIGTERM or SIGHUP. Once its servers stopped, the program stops by that signal: see [Tasks](#tasks).
 
 <!-- skip -->
 ```typescript
@@ -7133,7 +7168,7 @@ function Stop.on_signal(): Stop
 
 ##### now (Stop)
 
-Fires the Stop: each server it stops stops accepting, and `now` waits for the requests in progress to be answered.
+Fires the Stop: each server it stops stops accepting, and lets the requests in progress finish for up to its `stop_timeout`, then its `serve` gives `Result.Ok`. `now` itself does not wait: await the `serve` for that.
 
 <!-- skip -->
 ```typescript
@@ -7336,7 +7371,8 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - a send that gives up frees the value it did not send, a receive that gives up leaves the channel usable, and a value that comes with the limit wins; a limit of 0 lets the tasks ready to run go first;
         - at least the limit, on a clock that never goes back in the C code; the event loop keeps the tasks parked on a channel with a limit, in the order they started waiting, `vexc --run`'s scheduler too, and the playground's timers;
         - a test runs a million rounds of a send and a receive both giving up, in constant memory, and Ctrl-C stops a task waiting with a limit, freeing what it holds.
-      - [ ] **A limit on awaiting a task**: `await task(within = ...)` gives a `TimeoutError` once the limit is over, and the task is cancelled, the same way Ctrl-C stops it: at its next `await`, freeing what it holds and the tasks it spawned. It is never left running with its result thrown away, since an error it gave later would vanish, and a task would outlive the function that spawned it. To discuss: the same for `await tasks.all(within = ...)`.
+      - [x] **A limit on awaiting a task**: `await task(within = ...)` gives a `Result<T, TimeoutError>`, and once the limit is over the task is cancelled, the same way Ctrl-C stops it: where it waits, freeing what it holds and the tasks it spawned. It is never left running with its result thrown away, since an error it gave later would vanish, and a task would outlive the function that spawned it. See [Tasks](#tasks).
+        - [ ] to discuss: the same for `await tasks.all(within = ...)`.
       - [x] **Stopping with Ctrl-C**: a program that runs until it is stopped is written with `return again await`, with no new keyword. Ctrl-C (SIGINT), SIGTERM or SIGHUP cancels every task at its next `await`, the top level included; each frees its values on the way out, so a stopped program frees everything too, and it ends by the signal, with 130, 143 or 129, like shells expect. A second Ctrl-C ends it at once. See [Tasks](#tasks).
         - stopping is not an error: no `match` arm runs for it and nothing is returned, and nothing is printed;
         - each round of a `return again await` loop is a place where it stops, even a round that waits for nothing; a long computation with no `await` goes on until its next one;
@@ -7357,8 +7393,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - poll(2) stays for a system with neither, and for what the kernel will not watch that way, like `/dev/null`; Ctrl-C still wakes the loop through its pipe, whatever waits;
         - `vexc --run` still waits with select(2), which only watches descriptors below 1024: enough for the console, and for about a thousand connections once it serves them, to try a program; a server under load runs compiled;
         - measured on Linux, one pipe of 10,000 woken at a time: about 500 µs a wake with poll(2), 1.2 µs with epoll; a task sleeping beside 10,000 other sleeping ones: 50 µs a round before, under 1 µs now.
-      - [ ] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy. See [HTTP server](#http-server).
-        - done: the server, its client, `Stop()` and the stop on a signal; left: on a signal, letting open requests finish for up to `stop_timeout` before cancelling the rest, instead of ending at once;
+      - [x] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy. See [HTTP server](#http-server).
         - `HttpServer(port = 8080, max_body_size = ..., header_timeout = ..., stop_timeout = ...)` holds the server's settings, all written until default values exist in 0.4; `server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse { ... })` runs it, and gives a `ServeError` (`PortInUseError`, `PortPermissionError`, `AddressError`) only when it cannot start;
         - the server runs a task per connection itself; the handler gives an `HttpResponse`, never a `Result`, so it answers each of its errors, like with a 500;
         - `HttpRequest` has `method()` (an `HttpMethod`), `path()`, `query()`, `headers()` (names in lowercase), `body()` (`Bytes`) and `text()`; `HttpResponse.text(status =, text =)`, `json(status =, value =)` and `bytes(status =, bytes =, content_type =)`, with `HttpStatus.Ok` and the other codes, and `with_header(name =, value =)`;

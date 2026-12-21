@@ -1,2 +1,4 @@
-200
+/quick: 200 answered /quick
+/late: The connection was refused: no server listens at this address.
+/short: 200 answered /short
 exit 130
