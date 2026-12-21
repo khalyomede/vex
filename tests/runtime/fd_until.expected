@@ -1,0 +1,9 @@
+b: read y
+c1: nothing within 40 ms
+a: nothing within 50 ms
+c2: read z
+of 600 readers on descriptors of their own: 300 read, 300 gave up
+every task ended: yes
+tasks still waiting on a descriptor: 0, on a time: 0
+exit 0
+values alive at the end: 0

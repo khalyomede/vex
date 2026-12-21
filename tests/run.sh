@@ -34,6 +34,9 @@
 #                                  each file of the folder as it is afterwards
 #   tests/run/name/main.vex        a program tried with vexc --run only: what it prints and
 #                                  its exit code, or the compiler's message
+#   tests/runtime/name/test.c      the C runtime itself: test.c includes the main.c vexc
+#                                  writes for the folder's main.vex, and prints what it
+#                                  checks; then its exit code, and the values left alive
 #   tests/lsp/name/session.jsonl   messages sent to vexc --lsp, one per line, ROOT standing
 #                                  for the test's folder: what the server sends back, one
 #                                  message per line
@@ -273,6 +276,22 @@ for dir in "$root"/tests/run/*/; do
   name=$(basename "$dir")
   mkdir "$work/r_$name" && cp -R "$dir". "$work/r_$name/"
   check "run only $name" "$root/tests/run/$name.expected" "$work/r_$name" main.vex interpreted
+done
+
+# runtime <folder> <file>: test.c built with the runtime vexc wrote for main.vex, what it
+# prints, its exit code, and how many values it left alive.
+runtime() {
+  (cd "$1" && vexc main.vex >/dev/null 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o test "$2" -lm 2>&1 | grep error)
+  rm -f "$work/alive"
+  (cd "$1" && VEX_LEAKS="$work/alive" ./test 2>&1; echo "exit $?")
+  echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
+}
+
+# The C runtime, tried from C, like a wait no Vex program asks for yet.
+for dir in "$root"/tests/runtime/*/; do
+  name=$(basename "$dir")
+  mkdir "$work/c_$name" && cp -R "$dir". "$work/c_$name/"
+  check "runtime $name" "$root/tests/runtime/$name.expected" "$work/c_$name" test.c runtime
 done
 
 # The language server, given messages as an editor sends them.

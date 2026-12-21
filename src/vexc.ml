@@ -112,7 +112,7 @@
    named function's parameter (channel_here), never inside a value nor captured, so no
    value holds its own channel's queue, and freeing the receiving end frees what waits in
    it. A Sender is a value like any other. When every task waits and none can go on, the
-   program says so and ends with 1. The same in C (vex_Chan, vex_timed, vex_loop),
+   program says so and ends with 1. The same in C (vex_Chan, vex_timers, vex_loop),
    vexc --run and the playground (chan, timed, run_tasks).
    Stopping: a program that runs until it is stopped is a return again await loop. Ctrl-C
    (SIGINT), SIGTERM or SIGHUP stops every task at its next await, or its next round of
@@ -6819,8 +6819,9 @@ static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_D
    find or aggregate given an async function has its loop written in the frame
    (gen_list_loop). An async function given as a value, or through a contract, gives the
    frame it started. The top level is vex_main, the first task; vex_loop, in the runtime,
-   runs every task's frames one after the other, not on the C stack, and waits with
-   poll(2) when none is ready. spawn gives the call's frame to vex_spawn, which puts it in
+   runs every task's frames one after the other, not on the C stack, and when none is
+   ready waits with epoll(7) on Linux, kqueue(2) on macOS and the BSDs, poll(2) elsewhere
+   (see Waiting in the runtime). spawn gives the call's frame to vex_spawn, which puts it in
    a new vex_Task on the ready queue; a spawned built-in, which pauses in its caller's
    frame, first gets a small async function of its own (spawn_builtin). await of a task
    resumes once it ended (VEX_AWAIT_TASK, VEX_AWAIT_TASKS for all()), the waiting task
@@ -6870,6 +6871,9 @@ static volatile sig_atomic_t vex_stop = 0;
 #define VEX_AWAIT(n, call) do { F->base.frame.state = n; F->base.frame.callee = (call); return VEX_CALL; case n:; } while (0)
 #define VEX_TAKE(A) ({ A *vex_done = (A *)F->base.frame.callee; __typeof__(vex_done->result) vex_r = vex_done->result; F->base.frame.callee = 0; vex_free(vex_done); vex_r; })
 #define VEX_WAIT_FD(n, fd, events) do { F->base.frame.state = n; case n: if (!vex_fd_ready(fd, events)) return vex_wait_fd(fd, events); } while (0)
+/* VEX_WAIT_FD_UNTIL: the same, or until a time on vex_now(), whichever comes first; late
+   is then 1 when the time came first, and fd is no longer waited on. */
+#define VEX_WAIT_FD_UNTIL(n, fd, events, until, late) do { F->base.frame.state = n; (late) = 0; case n: if (vex_took_too_long()) (late) = 1; else if (!vex_fd_ready(fd, events)) return vex_wait_fd_until(fd, events, until); } while (0)
 #define VEX_WAIT_INPUT(n) do { F->base.frame.state = n; case n: if (!vex_input_ready()) return vex_wait_fd(STDIN_FILENO, POLLIN); } while (0)
 /* Clock.sleep: the task waits until a time, on vex_now(), and resumes at n. It always goes
    through the loop, so even a sleep of 0 gives the other tasks a turn. */
@@ -6890,6 +6894,8 @@ static void vex_task_free(vex_Task *t);
 static void *vex_frame_new(size_t size, int (*step)(vex_Frame *), void (*cancel)(vex_Frame *));
 static int vex_fd_ready(int fd, short events);
 static int vex_wait_fd(int fd, short events);
+static int vex_wait_fd_until(int fd, short events, int64_t time);
+static int vex_took_too_long(void);
 static int vex_input_ready(void);
 static int vex_wait_until(int64_t time);
 static int64_t vex_sleep_until(int64_t milliseconds);
@@ -9686,7 +9692,7 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
   async_function "vex_main" "void" T_exit_code [] [] (lowered prog.main);
   let main_body =
     "  /* The top level is the first task: the loop runs until every task ended. */\n\
-    \  vex_Task top = { vex_main(), 0, -1, 0, -1 };\n\
+    \  vex_Task top = { .frame = vex_main(), .fd = -1, .until = -1 };\n\
     \  vex_ready_push(&top);\n\
     \  vex_loop();\n\
     \  /* Stopped by a signal: every task is cancelled with the top level, which owns them. */\n\
@@ -9728,7 +9734,11 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
       "#include <errno.h>\n#include <math.h>\n#include <poll.h>\n#include <signal.h>\n#include <stdarg.h>\n";
       "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n";
       "#include <unistd.h>\n#include <fcntl.h>\n#include <dirent.h>\n#include <sys/stat.h>\n#include <time.h>\n";
-      "#ifdef __APPLE__\n#include <sys/random.h>\n#endif\n#ifdef __linux__\n#include <sys/syscall.h>\n#endif\n\n";
+      "#ifdef __APPLE__\n#include <sys/random.h>\n#endif\n#ifdef __linux__\n#include <sys/syscall.h>\n#endif\n";
+      (* The event loop's back end (see Waiting in the runtime). *)
+      "#if defined(__linux__) && !defined(VEX_USE_POLL)\n#include <sys/epoll.h>\n#define VEX_EPOLL 1\n";
+      "#elif (defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)) && !defined(VEX_USE_POLL)\n";
+      "#include <sys/event.h>\n#define VEX_KQUEUE 1\n#endif\n\n";
       String.concat ""
         (List.mapi (fun i n -> sprintf "#define VEX_KIND_%s %d\n" n (i + 1)) all_kinds);
       vex_head_decls;
@@ -10982,13 +10992,13 @@ static void vex_release_env(void *env) {
    A task runs its frames one after the other (see vex_task_run): a frame awaiting a call
    gives the call's frame, which runs until it ended, then its caller goes on. A frame
    that must wait gives VEX_WAIT, and the loop runs the other tasks meanwhile; with none
-   ready, it waits with poll(2) for the first input, output or time it needs. */
+   ready, it waits for the first descriptor or time it needs (see Waiting). */
 struct vex_Task {
   vex_Frame *frame; /* the frame to run next, or, once it ended, its first one */
-  vex_Task *next;   /* in the ready queue, or among the waiting tasks */
-  int fd;           /* what it waits for: fd ready for events (POLLIN, POLLOUT), */
+  vex_Task *next;   /* in the ready queue */
+  int fd;           /* what it waits for: fd ready for events (POLLIN or POLLOUT), or -1, */
   short events;
-  int64_t until;    /* or the time on vex_now(), in microseconds, or -1 */
+  int64_t until;    /* and a time on vex_now(), in microseconds, or -1: the first one wins */
   int ended;        /* whether its first frame ended, so its result can be taken */
   vex_Task *joiner; /* the task awaiting it, to wake once it ended */
   vex_Frame *owner; /* the frame that spawned it, which awaits it before it ends */
@@ -10996,12 +11006,12 @@ struct vex_Task {
   struct vex_Chan *parked;  /* the channel it waits on, to receive or to send, or 0 */
   vex_Task *chan_next;      /* among the tasks waiting on that channel */
   int receiving;            /* whether it waits there to receive, or to send */
-  int64_t parked_until;     /* the time on vex_now() its wait's limit is over */
-  vex_Task *timed_before, *timed_after; /* among every task parked on a channel (vex_timed) */
-  int timed_out;            /* woken by its limit, not by what it waits for */
+  int timed_out;            /* woken by its time, not by its fd or its channel */
+  vex_Task *fd_before, *fd_after; /* among the tasks waiting on the same fd, for the same events */
+  size_t timer_at;          /* its place in vex_timers, from 1, or 0 */
+  uint64_t since;           /* when it started waiting, counted in waits */
 };
 static struct { vex_Task *first, *last; } vex_ready;
-static vex_Task *vex_waiting = 0;
 static vex_Task *vex_running = 0;
 static vex_Frame *vex_running_frame = 0;
 static vex_Task *vex_spawned = 0;
@@ -11033,7 +11043,8 @@ static int vex_fd_ready(int fd, short events) {
   struct pollfd p = { fd, events, 0 };
   return poll(&p, 1, 0) != 0;
 }
-/* The running task waits for fd, or for a time: its step gives back what these give. */
+/* The running task waits for fd, for a time, or for both, whichever comes first: its step
+   gives back what these give. */
 static int vex_wait_fd(int fd, short events) {
   vex_running->fd = fd;
   vex_running->events = events;
@@ -11045,11 +11056,370 @@ static int vex_wait_until(int64_t time) {
   vex_running->until = time;
   return VEX_WAIT;
 }
+__attribute__((unused)) static int vex_wait_fd_until(int fd, short events, int64_t time) {
+  vex_running->fd = fd;
+  vex_running->events = events;
+  vex_running->until = time;
+  return VEX_WAIT;
+}
+/* Whether the running task was woken by its time rather than by what it waited for; read
+   once, by the frame that waited. */
+__attribute__((unused)) static int vex_took_too_long(void) {
+  int late = vex_running->timed_out;
+  vex_running->timed_out = 0;
+  return late;
+}
 static void vex_ready_push(vex_Task *t) {
   t->next = 0;
   if (vex_ready.last) vex_ready.last->next = t;
   else vex_ready.first = t;
   vex_ready.last = t;
+}
+/* Waiting. A waiting task is in up to two places, never in a list of every waiting task,
+   so a round of the loop costs what woke, not what waits:
+   - with a time, in vex_timers, a heap ordered by time, then by when it started waiting;
+   - with a descriptor, in that descriptor's list of tasks waiting to read, or to write
+     (vex_fds, indexed by the descriptor).
+   The kernel is told which descriptors have tasks waiting, and for what, once per wait,
+   by the back end chosen while compiling the C: epoll(7) on Linux, kqueue(2) on macOS and
+   the BSDs, both one-shot, so a descriptor stops being watched once it woke its tasks.
+   Elsewhere, or with VEX_USE_POLL defined, poll(2) is given every descriptor with tasks
+   waiting, at each round. A descriptor the back end refuses (a regular file or /dev/null
+   on Linux, /dev/null on macOS) is given to poll(2) the same way, with the back end's own
+   descriptor among them, while tasks wait on it.
+   Whichever comes first, the descriptor or the time, wakes the task, and the other is
+   cleared: a task woken by its time has timed_out set and no longer waits on its
+   descriptor, nor on its channel. Nothing is allocated for a wait, so nothing is freed
+   twice. The tasks woken in a round go on in the order they started waiting, those whose
+   limit on a channel is over last.
+   A signal stopping the program writes to vex_wake, which the back end always watches. */
+static int vex_wake[2] = { -1, -1 };
+#define VEX_IN 1
+#define VEX_OUT 2
+typedef struct { vex_Task *in, *in_last, *out, *out_last; int armed, added, polled; size_t polled_at; } vex_FdWaits;
+static struct { vex_FdWaits *items; int size; } vex_fds;
+static int vex_fd_waiting = 0;
+static struct { int *items; size_t length, size; } vex_polled;
+/* Each with its task's time and when it started waiting, so ordering reads no task. */
+typedef struct { int64_t until; uint64_t since; vex_Task *task; } vex_Timer;
+static struct { vex_Timer *items; size_t length, size; } vex_timers;
+static struct { struct { vex_Task *task; uint64_t order; } *items; size_t length, size; } vex_woken;
+static struct pollfd *vex_pollfds = 0;
+static size_t vex_pollfds_size = 0;
+static uint64_t vex_waits = 0;
+static int vex_io = -1, vex_io_opened = 0;
+/* Grows an array of malloc(3) to hold at least n items (the loop's own, not Vex values). */
+static void *vex_grow(void *items, size_t *size, size_t n, size_t item) {
+  if (n <= *size) return items;
+  size_t more = *size ? *size : 16;
+  while (more < n) more *= 2;
+  items = realloc(items, more * item);
+  if (!items) vex_out_of_memory();
+  *size = more;
+  return items;
+}
+static int vex_timer_before(const vex_Timer *a, const vex_Timer *b) {
+  return a->until < b->until || (a->until == b->until && a->since < b->since);
+}
+static void vex_timer_put(size_t i, vex_Timer t) {
+  vex_timers.items[i] = t;
+  t.task->timer_at = i;
+}
+static void vex_timer_up(size_t i) {
+  vex_Timer t = vex_timers.items[i];
+  while (i > 1 && vex_timer_before(&t, &vex_timers.items[i / 2])) {
+    vex_timer_put(i, vex_timers.items[i / 2]);
+    i /= 2;
+  }
+  vex_timer_put(i, t);
+}
+static void vex_timer_down(size_t i) {
+  vex_Timer t = vex_timers.items[i];
+  for (;;) {
+    size_t c = 2 * i;
+    if (c > vex_timers.length) break;
+    if (c < vex_timers.length && vex_timer_before(&vex_timers.items[c + 1], &vex_timers.items[c])) c++;
+    if (!vex_timer_before(&vex_timers.items[c], &t)) break;
+    vex_timer_put(i, vex_timers.items[c]);
+    i = c;
+  }
+  vex_timer_put(i, t);
+}
+static void vex_timer_add(vex_Task *t) {
+  vex_timers.items = vex_grow(vex_timers.items, &vex_timers.size, vex_timers.length + 2, sizeof *vex_timers.items);
+  vex_timers.items[++vex_timers.length] = (vex_Timer){ t->until, t->since, t };
+  vex_timer_up(vex_timers.length);
+}
+static void vex_timer_remove(vex_Task *t) {
+  size_t i = t->timer_at;
+  if (!i) return;
+  t->timer_at = 0;
+  vex_Timer last = vex_timers.items[vex_timers.length--];
+  if (i > vex_timers.length) return;
+  vex_timer_put(i, last);
+  vex_timer_up(i);
+  vex_timer_down(last.task->timer_at);
+}
+/* The back end: opened at the first wait on a descriptor. vex_io stays -1 when there is
+   none, or it could not be opened: every descriptor is then given to poll(2). */
+static void vex_io_open(void) {
+  if (vex_io_opened) return;
+  vex_io_opened = 1;
+#if defined(VEX_EPOLL)
+  vex_io = epoll_create1(EPOLL_CLOEXEC);
+  struct epoll_event e = { .events = EPOLLIN, .data.fd = vex_wake[0] };
+  if (vex_io >= 0 && vex_wake[0] >= 0 && epoll_ctl(vex_io, EPOLL_CTL_ADD, vex_wake[0], &e) < 0) {
+    close(vex_io);
+    vex_io = -1;
+  }
+#elif defined(VEX_KQUEUE)
+  vex_io = kqueue();
+  if (vex_io >= 0) fcntl(vex_io, F_SETFD, FD_CLOEXEC);
+  struct kevent e;
+  EV_SET(&e, vex_wake[0], EVFILT_READ, EV_ADD, 0, 0, 0);
+  if (vex_io >= 0 && vex_wake[0] >= 0 && kevent(vex_io, &e, 1, 0, 0, 0) < 0) {
+    close(vex_io);
+    vex_io = -1;
+  }
+#endif
+}
+/* Tells the back end what fd is watched for (VEX_IN, VEX_OUT, both or nothing) from now
+   on: -1 when it refuses the descriptor. */
+static int vex_io_watch(int fd, vex_FdWaits *w, int want) {
+  vex_io_open();
+  if (want == w->armed) return 0;
+  if (vex_io < 0) return -1;
+#if defined(VEX_EPOLL)
+  if (!want) {
+    epoll_ctl(vex_io, EPOLL_CTL_DEL, fd, 0);
+    w->added = w->armed = 0;
+    return 0;
+  }
+  struct epoll_event e = { .events = EPOLLONESHOT | (want & VEX_IN ? EPOLLIN : 0) | (want & VEX_OUT ? EPOLLOUT : 0), .data.fd = fd };
+  int op = w->added ? EPOLL_CTL_MOD : EPOLL_CTL_ADD;
+  /* The descriptor may have been closed and opened again since: the kernel then forgot
+     it, or still knows it. */
+  if (epoll_ctl(vex_io, op, fd, &e) < 0) {
+    if (errno == ENOENT) op = EPOLL_CTL_ADD;
+    else if (errno == EEXIST) op = EPOLL_CTL_MOD;
+    else return -1;
+    if (epoll_ctl(vex_io, op, fd, &e) < 0) return -1;
+  }
+  w->added = 1;
+  w->armed = want;
+  return 0;
+#elif defined(VEX_KQUEUE)
+  static const short filters[2] = { EVFILT_READ, EVFILT_WRITE };
+  for (int i = 0; i < 2; i++) {
+    int bit = i ? VEX_OUT : VEX_IN;
+    struct kevent e;
+    if ((want & bit) && !(w->armed & bit)) {
+      EV_SET(&e, fd, filters[i], EV_ADD | EV_ONESHOT, 0, 0, 0);
+      if (kevent(vex_io, &e, 1, 0, 0, 0) < 0) return -1;
+      w->armed |= bit;
+    } else if (!(want & bit) && (w->armed & bit)) {
+      EV_SET(&e, fd, filters[i], EV_DELETE, 0, 0, 0);
+      kevent(vex_io, &e, 1, 0, 0, 0);
+      w->armed &= ~bit;
+    }
+  }
+  return 0;
+#else
+  (void)fd;
+  (void)w;
+  (void)want;
+  return -1;
+#endif
+}
+/* Once the tasks waiting on fd changed: the back end, or poll(2), watches it for them. */
+static void vex_fd_update(int fd) {
+  vex_FdWaits *w = &vex_fds.items[fd];
+  int want = (w->in ? VEX_IN : 0) | (w->out ? VEX_OUT : 0);
+  if (!w->polled && vex_io_watch(fd, w, want) < 0) w->polled = 1;
+  if (!w->polled) return;
+  if (want && !w->polled_at) {
+    vex_polled.items = vex_grow(vex_polled.items, &vex_polled.size, vex_polled.length + 1, sizeof *vex_polled.items);
+    vex_polled.items[vex_polled.length++] = fd;
+    w->polled_at = vex_polled.length;
+  } else if (!want && w->polled_at) {
+    int moved = vex_polled.items[--vex_polled.length];
+    vex_polled.items[w->polled_at - 1] = moved;
+    vex_fds.items[moved].polled_at = w->polled_at;
+    w->polled_at = 0;
+    w->polled = 0;
+    vex_io_watch(fd, w, 0);
+  }
+}
+static void vex_fd_add(vex_Task *t) {
+  int fd = t->fd;
+  if (fd >= vex_fds.size) {
+    size_t size = (size_t)vex_fds.size;
+    vex_fds.items = vex_grow(vex_fds.items, &size, (size_t)fd + 1, sizeof *vex_fds.items);
+    memset(vex_fds.items + vex_fds.size, 0, (size - (size_t)vex_fds.size) * sizeof *vex_fds.items);
+    vex_fds.size = (int)size;
+  }
+  vex_FdWaits *w = &vex_fds.items[fd];
+  vex_Task **first = t->events & POLLIN ? &w->in : &w->out, **last = t->events & POLLIN ? &w->in_last : &w->out_last;
+  t->fd_after = 0;
+  t->fd_before = *last;
+  if (*last) (*last)->fd_after = t;
+  else *first = t;
+  *last = t;
+  vex_fd_waiting++;
+  vex_fd_update(fd);
+}
+static void vex_fd_remove(vex_Task *t) {
+  vex_FdWaits *w = &vex_fds.items[t->fd];
+  vex_Task **first = t->events & POLLIN ? &w->in : &w->out, **last = t->events & POLLIN ? &w->in_last : &w->out_last;
+  if (t->fd_before) t->fd_before->fd_after = t->fd_after;
+  else *first = t->fd_after;
+  if (t->fd_after) t->fd_after->fd_before = t->fd_before;
+  else *last = t->fd_before;
+  t->fd_before = t->fd_after = 0;
+  vex_fd_waiting--;
+}
+/* A task stops waiting, and goes on in this round; after_the_rest for a limit on a
+   channel. */
+static void vex_woke(vex_Task *t, int after_the_rest) {
+  vex_timer_remove(t);
+  t->fd = -1;
+  t->until = -1;
+  vex_woken.items = vex_grow(vex_woken.items, &vex_woken.size, vex_woken.length + 1, sizeof *vex_woken.items);
+  vex_woken.items[vex_woken.length].task = t;
+  vex_woken.items[vex_woken.length++].order = t->since | (after_the_rest ? UINT64_C(1) << 63 : 0);
+}
+/* fd is ready, for reading or writing: the tasks waiting on it for that go on. */
+static void vex_fd_woke(int fd, int in, int out) {
+  if (fd < 0 || fd >= vex_fds.size) return;
+  vex_FdWaits *w = &vex_fds.items[fd];
+  while (in && w->in) {
+    vex_Task *t = w->in;
+    vex_fd_remove(t);
+    vex_woke(t, 0);
+  }
+  while (out && w->out) {
+    vex_Task *t = w->out;
+    vex_fd_remove(t);
+    vex_woke(t, 0);
+  }
+  vex_fd_update(fd);
+}
+/* A task starts waiting, for what its step said. */
+static void vex_wait_start(vex_Task *t) {
+  t->since = vex_waits++;
+  t->timed_out = 0;
+  if (t->until >= 0) vex_timer_add(t);
+  if (t->fd >= 0) vex_fd_add(t);
+}
+static void vex_chan_wake(struct vex_Chan *c, vex_Task *t);
+/* The first task in vex_timers, whose time came: it goes on, and no longer waits for its
+   descriptor or its channel. */
+static void vex_timer_over(vex_Task *t) {
+  vex_timer_remove(t);
+  if (t->parked) {
+    vex_chan_wake(t->parked, t);
+    t->timed_out = 1;
+    vex_woke(t, 1);
+    return;
+  }
+  if (t->fd >= 0) {
+    int fd = t->fd;
+    vex_fd_remove(t);
+    vex_fd_update(fd);
+    t->timed_out = 1;
+  }
+  vex_woke(t, 0);
+}
+/* Reads what the back end says is ready, waiting at most timeout milliseconds (-1: until
+   something is). */
+static void vex_io_events(int timeout) {
+#if defined(VEX_EPOLL)
+  struct epoll_event events[256];
+  int n;
+  while ((n = epoll_wait(vex_io, events, 256, timeout)) < 0)
+    if (errno != EINTR || vex_stop) return;
+  for (int i = 0; i < n; i++) {
+    int fd = events[i].data.fd;
+    if (fd == vex_wake[0] || fd < 0 || fd >= vex_fds.size) continue;
+    uint32_t e = events[i].events;
+    /* One-shot: the descriptor is no longer watched, until vex_fd_update asks again. */
+    vex_fds.items[fd].armed = 0;
+    vex_fd_woke(fd, (e & (EPOLLIN | EPOLLERR | EPOLLHUP)) != 0, (e & (EPOLLOUT | EPOLLERR | EPOLLHUP)) != 0);
+  }
+#elif defined(VEX_KQUEUE)
+  struct kevent events[256];
+  struct timespec limit = { timeout / 1000, (long)(timeout % 1000) * 1000000 };
+  int n;
+  while ((n = kevent(vex_io, 0, 0, events, 256, timeout < 0 ? 0 : &limit)) < 0)
+    if (errno != EINTR || vex_stop) return;
+  for (int i = 0; i < n; i++) {
+    int fd = (int)events[i].ident;
+    if (fd == vex_wake[0] || fd < 0 || fd >= vex_fds.size) continue;
+    int bit = events[i].filter == EVFILT_WRITE ? VEX_OUT : VEX_IN;
+    vex_fds.items[fd].armed &= ~bit;
+    vex_fd_woke(fd, bit == VEX_IN, bit == VEX_OUT);
+  }
+#else
+  (void)timeout;
+#endif
+}
+/* Waits at most timeout milliseconds for a descriptor some task waits on, or the signal
+   pipe, and wakes the tasks waiting on those that are ready. */
+static void vex_io_wait(int timeout) {
+  vex_io_open();
+  if (vex_io >= 0 && !vex_polled.length) {
+    vex_io_events(timeout);
+    return;
+  }
+  /* poll(2): each descriptor the back end refused, then the back end's own descriptor,
+     or the signal pipe when there is no back end. */
+  size_t n = vex_polled.length;
+  vex_pollfds = vex_grow(vex_pollfds, &vex_pollfds_size, n + 1, sizeof *vex_pollfds);
+  for (size_t i = 0; i < n; i++) {
+    vex_FdWaits *w = &vex_fds.items[vex_polled.items[i]];
+    vex_pollfds[i] = (struct pollfd){ vex_polled.items[i], (short)((w->in ? POLLIN : 0) | (w->out ? POLLOUT : 0)), 0 };
+  }
+  vex_pollfds[n] = (struct pollfd){ vex_io >= 0 ? vex_io : vex_wake[0], POLLIN, 0 };
+  while (poll(vex_pollfds, (nfds_t)n + 1, timeout) < 0)
+    if (errno != EINTR || vex_stop) return;
+  for (size_t i = 0; i < n; i++) {
+    short r = vex_pollfds[i].revents;
+    if (r) vex_fd_woke(vex_pollfds[i].fd, (r & ~POLLOUT) != 0, (r & ~POLLIN) != 0);
+  }
+  if (vex_io >= 0 && vex_pollfds[n].revents) vex_io_events(0);
+}
+/* The tasks woken in this round go to the ready queue, in the order they started
+   waiting, those whose limit on a channel is over last. */
+static int vex_woken_order(const void *a, const void *b) {
+  uint64_t x = ((const __typeof__(*vex_woken.items) *)a)->order, y = ((const __typeof__(*vex_woken.items) *)b)->order;
+  return x < y ? -1 : x > y;
+}
+static void vex_woken_go(void) {
+  /* Times of the same length come in that order already. */
+  for (size_t i = 1; i < vex_woken.length; i++)
+    if (vex_woken.items[i].order < vex_woken.items[i - 1].order) {
+      qsort(vex_woken.items, vex_woken.length, sizeof *vex_woken.items, vex_woken_order);
+      break;
+    }
+  for (size_t i = 0; i < vex_woken.length; i++) vex_ready_push(vex_woken.items[i].task);
+  vex_woken.length = 0;
+}
+/* Once every task ended: what the loop kept is given back. */
+static void vex_io_end(void) {
+  if (vex_io >= 0) close(vex_io);
+  vex_io = -1;
+  vex_io_opened = 0;
+  free(vex_fds.items);
+  free(vex_polled.items);
+  free(vex_timers.items);
+  free(vex_woken.items);
+  free(vex_pollfds);
+  memset(&vex_fds, 0, sizeof vex_fds);
+  memset(&vex_polled, 0, sizeof vex_polled);
+  memset(&vex_timers, 0, sizeof vex_timers);
+  memset(&vex_woken, 0, sizeof vex_woken);
+  vex_pollfds = 0;
+  vex_pollfds_size = 0;
 }
 /* spawn: a new task running frame, after the tasks ready before it. It is on the heap,
    like its frame, and freed with it by the await that takes its result. The frame
@@ -11106,10 +11476,8 @@ static void vex_task_run(vex_Task *t) {
   vex_running = 0;
   vex_running_frame = 0;
   t->frame = f;
-  if (step == VEX_WAIT) {
-    t->next = vex_waiting;
-    vex_waiting = t;
-  } else if (step == VEX_DONE) {
+  if (step == VEX_WAIT) vex_wait_start(t);
+  else if (step == VEX_DONE) {
     t->ended = 1;
     if (t->joiner) vex_ready_push(t->joiner);
   }
@@ -11123,8 +11491,8 @@ static void vex_task_run(vex_Task *t) {
    counted by its receiving end and by each Sender (a vex_Chan *).
    A task waiting to receive, or to send to a full channel, is parked on the channel,
    outside the loop's lists, and the task that sends, or makes room, wakes the first one.
-   Each such wait has a limit (within =): a parked task is also in vex_timed, in the order
-   they started waiting, and the loop wakes it once its limit is over, with timed_out set;
+   Each such wait has a limit (within =): a parked task is also in vex_timers, and the
+   loop wakes it once its limit is over, with timed_out set;
    its frame then gives a TimeoutError, unless what it waited for came meanwhile, which
    wins (see vex_loop). */
 struct vex_Chan {
@@ -11135,7 +11503,6 @@ struct vex_Chan {
   vex_Task *receivers, *receivers_last, *senders, *senders_last;
 };
 struct vex_ChanEnd { vex_Chan *chan; };
-static vex_Task *vex_timed = 0, *vex_timed_last = 0;
 __attribute__((unused)) static vex_ChanEnd *vex_chan_new(int64_t capacity, void (*drop)(void *)) {
   vex_Chan *c = vex_alloc(sizeof *c);
   memset(c, 0, sizeof *c);
@@ -11203,12 +11570,10 @@ static int vex_chan_park(vex_Chan *c, int receiving, int64_t until) {
   t->receiving = receiving;
   if (receiving) vex_park(&c->receivers, &c->receivers_last, t);
   else vex_park(&c->senders, &c->senders_last, t);
-  t->parked_until = until;
-  t->timed_after = 0;
-  t->timed_before = vex_timed_last;
-  if (vex_timed_last) vex_timed_last->timed_after = t;
-  else vex_timed = t;
-  vex_timed_last = t;
+  t->fd = -1;
+  t->until = until;
+  t->since = vex_waits++;
+  vex_timer_add(t);
   return VEX_JOIN;
 }
 /* The task parked on c, to receive or to send, goes on: what it waits for came, or its
@@ -11216,11 +11581,8 @@ static int vex_chan_park(vex_Chan *c, int receiving, int64_t until) {
 static void vex_chan_wake(vex_Chan *c, vex_Task *t) {
   if (t->receiving) vex_unpark(&c->receivers, &c->receivers_last, t);
   else vex_unpark(&c->senders, &c->senders_last, t);
-  if (t->timed_before) t->timed_before->timed_after = t->timed_after;
-  else vex_timed = t->timed_after;
-  if (t->timed_after) t->timed_after->timed_before = t->timed_before;
-  else vex_timed_last = t->timed_before;
-  t->timed_before = t->timed_after = 0;
+  vex_timer_remove(t);
+  t->until = -1;
   t->parked = 0;
 }
 /* A TimeoutError, saying what did not happen within the limit, in milliseconds. */
@@ -11374,12 +11736,13 @@ static void vex_leaks_start(void) {
   if (vex_leaks_file && *vex_leaks_file) atexit(vex_leaks_report);
 }
 /* Stopping: SIGINT (Ctrl-C), SIGTERM or SIGHUP only records the signal in vex_stop and
-   writes a byte to a pipe the loop also polls, so a task waiting for input or a time
-   wakes. The loop then runs no task further: every one stops where it is, at an await,
+   writes a byte to a pipe the loop also watches (vex_wake), so a task waiting for input
+   or a time wakes. A pipe rather than signalfd(2) or EVFILT_SIGNAL: the same on every
+   back end, poll(2) included, and the signals stay unblocked, so a program started from
+   Vex later gets them as usual. The loop then runs no task further: every one stops where it is, at an await,
    and vex_cancel_task frees what it holds. The handlers go back to the default action
    first, so a second signal ends the program at once. A signal ignored when the program
    started, like SIGHUP under nohup or SIGINT for a job started with &, stays ignored. */
-static int vex_wake[2] = { -1, -1 };
 static const int vex_stop_signals[3] = { SIGINT, SIGTERM, SIGHUP };
 static int vex_caught[3] = { 0, 0, 0 };
 static void vex_on_signal(int sig) {
@@ -11456,56 +11819,23 @@ static void vex_loop(void) {
     }
     if (vex_stop) return;
     /* No task can run, nor will. */
-    if (!vex_waiting && !vex_timed) return;
-    int n = 0, timeout = -1;
-    int64_t now = vex_now();
-    for (vex_Task *t = vex_waiting; t; t = t->next) {
-      n++;
-      if (t->until >= 0) {
-        /* In milliseconds, rounded up, so poll(2) never wakes before the time. */
-        int64_t left = t->until > now ? (t->until - now + 999) / 1000 : 0;
-        if (timeout < 0 || left < timeout) timeout = left > INT32_MAX ? INT32_MAX : (int)left;
-      }
-    }
-    /* And the limits of the tasks parked on channels. */
-    for (vex_Task *t = vex_timed; t; t = t->timed_after) {
-      int64_t left = t->parked_until > now ? (t->parked_until - now + 999) / 1000 : 0;
-      if (timeout < 0 || left < timeout) timeout = left > INT32_MAX ? INT32_MAX : (int)left;
-    }
-    /* One more: the pipe a signal writes to. */
-    struct pollfd *fds = malloc((size_t)(n + 1) * sizeof *fds);
-    if (!fds) vex_out_of_memory();
-    int i = 0;
-    for (vex_Task *t = vex_waiting; t; t = t->next) fds[i++] = (struct pollfd){ t->fd, t->events, 0 };
-    fds[n] = (struct pollfd){ vex_wake[0], POLLIN, 0 };
-    while (!vex_stop && poll(fds, (nfds_t)n + 1, timeout) < 0 && errno == EINTR) {}
-    if (vex_stop) {
-      free(fds);
+    if (!vex_fd_waiting && !vex_timers.length) {
+      vex_io_end();
       return;
     }
-    now = vex_now();
-    /* The ready ones go to the ready queue, in the order they started waiting. */
-    vex_Task *still = 0, *woken = 0;
-    i = 0;
-    for (vex_Task *t = vex_waiting, *next; t; t = next) {
-      next = t->next;
-      int ready = fds[i++].revents != 0 || (t->until >= 0 && t->until <= now);
-      if (ready) { t->next = woken; woken = t; }
-      else { t->next = still; still = t; }
+    /* In milliseconds, rounded up, so the wait never ends before the first time. */
+    int timeout = -1;
+    if (vex_timers.length) {
+      int64_t now = vex_now(), until = vex_timers.items[1].until;
+      int64_t left = until > now ? (until - now + 999) / 1000 : 0;
+      timeout = left > INT32_MAX ? INT32_MAX : (int)left;
     }
-    free(fds);
-    vex_waiting = 0;
-    for (vex_Task *t = still, *next; t; t = next) { next = t->next; t->next = vex_waiting; vex_waiting = t; }
-    for (vex_Task *t = woken, *next; t; t = next) { next = t->next; vex_ready_push(t); }
-    /* Then the tasks whose limit is over, in the order they started waiting. */
-    for (vex_Task *t = vex_timed, *next; t; t = next) {
-      next = t->timed_after;
-      if (t->parked_until <= now) {
-        vex_chan_wake(t->parked, t);
-        t->timed_out = 1;
-        vex_ready_push(t);
-      }
-    }
+    /* Only times to wait for, the first one already there: nothing to ask the kernel. */
+    if (timeout != 0 || vex_fd_waiting) vex_io_wait(timeout);
+    if (vex_stop) return;
+    int64_t now = vex_now();
+    while (vex_timers.length && vex_timers.items[1].until <= now) vex_timer_over(vex_timers.items[1].task);
+    vex_woken_go();
   }
 }
 
