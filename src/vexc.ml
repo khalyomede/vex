@@ -102,6 +102,12 @@
    task is used only by its await, once on every path, and no try runs between the spawn
    and the await (check_tasks). A list of tasks is awaited all at once, await tasks.all(),
    giving what each one gave, failed or not.
+   Stopping: a program that runs until it is stopped is a return again await loop. Ctrl-C
+   (SIGINT), SIGTERM or SIGHUP stops every task at its next await, or its next round of
+   return again in an async function, the top level included; no arm runs for it and
+   nothing is returned. Each task frees what it holds, and the tasks it spawned and has
+   not awaited (vex_cancel_task), then the program ends by the signal: 130, 143 or 129. A
+   second signal ends it at once; one ignored when the program started stays ignored.
    Generics: type Page<T> { ... }, with functions written once for every instance,
    (page: Page<T>) and function Page<T>.empty(), and functions with their own type
    parameters, map<U>(...). Type arguments come from the arguments or the expected type,
@@ -6688,6 +6694,13 @@ static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_D
    frame, first gets a small async function of its own (spawn_builtin). await of a task
    resumes once it ended (VEX_AWAIT_TASK, VEX_AWAIT_TASKS for all()), the waiting task
    being woken by the one it waits for, then VEX_TASK_TAKE frees the frame and the task.
+   Stopping (vex_stop, set by a signal): vex_task_run stops a task at its next await, and
+   return again at its next round (VEX_STOP); vex_loop then runs nothing more, and
+   vex_cancel_task goes through the top level's frames, each one cancelling the tasks it
+   spawned and has not awaited, then calling vex_<name>_cancel, which releases what the
+   frame holds at the state it stopped in: its parameters at 0, its result once it ended
+   (-1), and at each resume point what the function would release leaving there
+   (resume_point records it, from the variables alive in its blocks).
    Memory: every value on the heap (a text, a list's items, a map's arrays, a declared
    error's fields) comes from vex_alloc, behind a vex_Head holding its counter. A text
    written in the code is a static VEX_TEXT, whose counter says it is never freed. Values
@@ -6705,14 +6718,19 @@ let vex_head_decls =
 let frame_decls =
   {|
 /* An async function's frame: the C function running it from where it paused (step), that
-   place (state, 0 at the start), the frame awaiting it (caller), and the frame it awaits
-   (callee). Each async function's frame type starts with it, then its result. */
+   place (state, 0 at the start, -1 once it ended), the frame awaiting it (caller), the
+   frame it awaits (callee), and the C function releasing what it holds at that place when
+   the program is stopped (cancel). Each async function's frame type starts with it, then
+   its result. */
 typedef struct vex_Frame vex_Frame;
-struct vex_Frame { int (*step)(vex_Frame *); int state; vex_Frame *caller; vex_Frame *callee; };
+struct vex_Frame { int (*step)(vex_Frame *); int state; vex_Frame *caller; vex_Frame *callee; void (*cancel)(vex_Frame *); };
 typedef struct { vex_Frame frame; int result; } vex_A_ExitCode;
 /* What a step gives back: the function ended, it awaits its callee, it waits for the
-   event loop (an input or output to be ready, a time), or for a task it spawned to end. */
-enum { VEX_DONE, VEX_CALL, VEX_WAIT, VEX_JOIN };
+   event loop (an input or output to be ready, a time), or for a task it spawned to end;
+   VEX_STOP: the program was stopped where it is (see vex_stop). */
+enum { VEX_DONE, VEX_CALL, VEX_WAIT, VEX_JOIN, VEX_STOP };
+/* The signal stopping the program (SIGINT, SIGTERM or SIGHUP), 0 until one came. */
+static volatile sig_atomic_t vex_stop = 0;
 /* Inside a step, F is the frame. VEX_AWAIT(n, call) starts call, gives its frame to the
    task to run, and resumes at n once it ended; VEX_TAKE(A) then takes its result out and
    frees its frame. VEX_WAIT_FD and VEX_WAIT_INPUT resume at n once ready. */
@@ -6728,11 +6746,12 @@ enum { VEX_DONE, VEX_CALL, VEX_WAIT, VEX_JOIN };
    tasks resumes once each one ended. */
 #define VEX_AWAIT_TASK(n, task) do { F->base.frame.state = n; case n: if (!vex_task_ended(task)) return VEX_JOIN; } while (0)
 #define VEX_AWAIT_TASKS(n, list) do { F->base.frame.state = n; case n: for (int64_t vex_i = 0; vex_i < (list).length; vex_i++) if (!vex_task_ended(((vex_Task **)(list).items)[vex_i])) return VEX_JOIN; } while (0)
-#define VEX_TASK_TAKE(A, task) ({ vex_Task *vex_t = (task); A *vex_done = (A *)vex_t->frame; __typeof__(vex_done->result) vex_r = vex_done->result; vex_free(vex_done); vex_free(vex_t); vex_r; })
+#define VEX_TASK_TAKE(A, task) ({ vex_Task *vex_t = (task); A *vex_done = (A *)vex_t->frame; __typeof__(vex_done->result) vex_r = vex_done->result; vex_free(vex_done); vex_task_free(vex_t); vex_r; })
 typedef struct vex_Task vex_Task;
 static vex_Task *vex_spawn(vex_Frame *frame);
 static int vex_task_ended(vex_Task *t);
-static void *vex_frame_new(size_t size, int (*step)(vex_Frame *));
+static void vex_task_free(vex_Task *t);
+static void *vex_frame_new(size_t size, int (*step)(vex_Frame *), void (*cancel)(vex_Frame *));
 static int vex_fd_ready(int fd, short events);
 static int vex_wait_fd(int fd, short events);
 static int vex_input_ready(void);
@@ -7922,6 +7941,11 @@ let generate (prog : program) (c : checked) : string =
   let frame : (string * string) list ref option ref = ref None in
   let var_names : (string * string) list ref = ref [] in
   let points = ref 0 in
+  (* What the frame holds at each of its resume points, as the C code releasing it when the
+     program is stopped there (see vex_cancel_frame); [cancel_start], what it holds at its
+     start, its parameters, which is also what a round of return again holds. *)
+  let cancels : (int * string) list ref = ref [] in
+  let cancel_start = ref "" in
   (* Each spawn of a built-in call gets a small async function of its own: vex_spawned_<n>. *)
   let spawned = ref 0 in
   let replaced : (expr * string) list ref = ref [] in
@@ -7957,6 +7981,13 @@ let generate (prog : program) (c : checked) : string =
   let leave v = match !frame with None -> sprintf "return %s; " v | Some _ -> sprintf "F->base.result = %s; return VEX_DONE; " v in
   let release_var (x, t) = release t (match List.assoc_opt x !c_names with Some c -> c | None -> var_c x) in
   let exit_releases () = String.concat "" (List.concat_map (fun s -> List.rev_map release_var !s) !scopes) in
+  (* A new resume point, where the frame holds what the function would release leaving
+     now, and [extra]. *)
+  let resume_point ?(extra = "") () =
+    incr points;
+    cancels := (!points, exit_releases () ^ extra) :: !cancels;
+    !points
+  in
   (* A value just returned by a call: what it holds is its own, and can be taken out. *)
   let rec gen (ret : ty) (e : expr) : string =
     match List.assq_opt e !replaced with
@@ -8968,7 +8999,17 @@ let generate (prog : program) (c : checked) : string =
         let releases = exit_releases () in
         let assigns = String.concat "" (List.map (fun (n, tmp, _, _) -> sprintf "%s = %s; " (var_c n) tmp) temps) in
         again_used := true;
-        sprintf "{ %s%s%sgoto vex_again; } " decls releases assigns
+        (* In an async function, each round is a place where a stopped program stops,
+           holding only the next round's parameters. *)
+        let stop =
+          match !frame with
+          | None -> ""
+          | Some _ ->
+              incr points;
+              cancels := (!points, !cancel_start) :: !cancels;
+              sprintf "if (vex_stop) { F->base.frame.state = %d; return VEX_STOP; } " !points
+        in
+        sprintf "{ %s%s%s%sgoto vex_again; } " decls releases assigns stop
     | Return (_, e) when !frame <> None ->
         let v = gen ret e in
         sprintf "{ F->base.result = %s; %sreturn VEX_DONE; } " v (exit_releases ())
@@ -9016,10 +9057,7 @@ let generate (prog : program) (c : checked) : string =
      match's value in the frame, since C cannot resume inside a value "({ ... })". *)
   and pause_point ret s =
     let value = match s with Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> e in
-    let point () =
-      incr points;
-      !points
-    in
+    let point () = resume_point () in
     let awaited =
       match value.desc with
       | Await call -> Some (value, call)
@@ -9144,7 +9182,27 @@ let generate (prog : program) (c : checked) : string =
     let f = value "with" in
     let cb_ret = match f.desc with Lambda l -> resolve unions l.l_ret | _ -> assert false in
     let setup, call_with = gen_callback f in
-    let n = incr points; !points in
+    (* The items made so far, by map and filter, and how many filter kept. *)
+    let made = match m with "map" | "filter" -> Some (field ((match rt with T_list t -> c_type t | _ -> it) ^ " *")) | _ -> None in
+    let kept = if m = "filter" then Some (field "int64_t") else None in
+    (* Stopped while an item's call is awaited: the list, what was made so far, or what
+       aggregate holds. *)
+    let extra =
+      release lt l
+      ^
+      match (m, made, rt) with
+      | "map", Some a, T_list t ->
+          let each = release t (sprintf "%s[vex_j]" a) in
+          (if each = "" then "" else sprintf "for (int64_t vex_j = 0; vex_j < %s; vex_j++) %s" i each) ^ sprintf "vex_free(%s); " a
+      | "filter", Some a, _ ->
+          let k = Option.get kept in
+          let each = release item (sprintf "%s[vex_j]" a) in
+          (if each = "" then "" else sprintf "for (int64_t vex_j = 0; vex_j < %s; vex_j++) %s" k each) ^ sprintf "vex_free(%s); " a
+      | "aggregate", _, T_result (v, _) -> release v (r ^ ".value")
+      | "aggregate", _, _ -> release rt r
+      | _ -> ""
+    in
+    let n = resume_point ~extra () in
     let await_with xs = sprintf "VEX_AWAIT(%d, ({ %s%s; }));" n setup (call_with xs) in
     let take = sprintf "VEX_TAKE(%s)" (async_view cb_ret) in
     let loop body = sprintf "for (%s = 0; %s < %s.length; %s++) {\n    %s\n  }\n  " i i l i body in
@@ -9152,12 +9210,12 @@ let generate (prog : program) (c : checked) : string =
       match m with
       | "map" ->
           let out = match rt with T_list t -> c_type t | _ -> assert false in
-          let a = field (out ^ " *") in
+          let a = Option.get made in
           sprintf "%s = vex_alloc(%s.length * sizeof(%s));\n  %s%s = (%s){ %s.length, %s }; " a l out
             (loop (sprintf "%s\n    %s[%s] = %s;" (await_with [ at ]) a i take))
             r (c_type rt) l a
       | "filter" ->
-          let a = field (it ^ " *") and k = field "int64_t" in
+          let a = Option.get made and k = Option.get kept in
           sprintf "%s = vex_alloc(%s.length * sizeof(%s)); %s = 0;\n  %s%s = (%s){ %s, %s }; " a l it k
             (loop (sprintf "%s\n    if (%s) %s[%s++] = %s;" (await_with [ at ]) take a k (share item at)))
             r (c_type rt) k a
@@ -9189,8 +9247,16 @@ let generate (prog : program) (c : checked) : string =
       bprintf prototypes "static vex_Frame *vex_test_run(vex_List_Test tests);\nstatic int vex_test_run_step(vex_Frame *vex_frame);\n";
       Buffer.add_string bodies
         ({|
+/* Stopped: the tests, and the line being written. */
+static void vex_test_run_cancel(vex_Frame *vex_frame) {
+  vex_F_test_run *F = (vex_F_test_run *)vex_frame;
+  if (F->base.frame.state == -1) return;
+  if (F->base.frame.state == 2) vex_release_text(F->line);
+  |} ^ release_tests ^ {|
+}
+
 static vex_Frame *vex_test_run(vex_List_Test tests) {
-  vex_F_test_run *F = vex_frame_new(sizeof *F, vex_test_run_step);
+  vex_F_test_run *F = vex_frame_new(sizeof *F, vex_test_run_step, vex_test_run_cancel);
   F->tests = tests;
   F->output_ok = 1;
   return &F->base.frame;
@@ -9256,9 +9322,11 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
      from where it paused. [owned]: the variables it must release. *)
   and async_function ?(prelude = "") name params ret inputs owned body =
     let saved = (!frame, !var_names, !points, !again_used, !scopes, !c_names, !replaced) in
+    let saved_cancels = (!cancels, !cancel_start) in
     frame := Some (ref []);
     var_names := [];
     points := 0;
+    cancels := [];
     again_used := false;
     scopes := [];
     c_names := [];
@@ -9275,8 +9343,12 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
              sprintf "  %s = %s;\n" f from)
            inputs)
     in
+    cancel_start := String.concat "" (List.map release_var owned);
+    let start = !cancel_start in
     let code = gen_stmts ~owned ret body in
-    let fields = !(Option.get !frame) and again = !again_used in
+    let fields = !(Option.get !frame) and again = !again_used and points_held = List.rev !cancels in
+    cancels := fst saved_cancels;
+    cancel_start := snd saved_cancels;
     let fr, vn, pt, ag, sc, cn, rp = saved in
     frame := fr;
     var_names := vn;
@@ -9288,9 +9360,17 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
     bprintf structs "typedef struct {\n  %s base;\n%s} %s;\n" view
       (String.concat "" (List.map (fun (t, n) -> sprintf "  %s %s;\n" t n) fields))
       frame_t;
-    bprintf prototypes "static vex_Frame *%s(%s);\nstatic int %s_step(vex_Frame *vex_frame);\n" name params name;
-    bprintf bodies "\nstatic vex_Frame *%s(%s) {\n%s  %s *F = vex_frame_new(sizeof *F, %s_step);\n%s  return &F->base.frame;\n}\n"
-      name params prelude frame_t name fill;
+    bprintf prototypes "static vex_Frame *%s(%s);\nstatic int %s_step(vex_Frame *vex_frame);\nstatic void %s_cancel(vex_Frame *vex_frame);\n" name params name name;
+    bprintf bodies "\nstatic vex_Frame *%s(%s) {\n%s  %s *F = vex_frame_new(sizeof *F, %s_step, %s_cancel);\n%s  return &F->base.frame;\n}\n"
+      name params prelude frame_t name name fill;
+    (* What the frame holds where it stopped: its parameters at the start, its result once
+       it ended, and at each resume point what pause_point found alive there. *)
+    let case (n, code) = if code = "" then "" else sprintf "  case %d: %sbreak;\n" n code in
+    let cases =
+      case (-1, release ret "F->base.result") ^ case (0, start) ^ String.concat "" (List.map case points_held)
+    in
+    bprintf bodies "\nstatic void %s_cancel(vex_Frame *vex_frame) {\n  %s *F = (%s *)vex_frame;\n  (void)F;\n  switch (F->base.frame.state) {\n%s  }\n}\n"
+      name frame_t frame_t cases;
     bprintf bodies "\nstatic int %s_step(vex_Frame *vex_frame) {\n  %s *F = (%s *)vex_frame;\n  switch (F->base.frame.state) {\n  case 0:;\n%s%s  }\n  abort();\n}\n"
       name frame_t frame_t (if again then "  vex_again:;\n" else "") code
   in
@@ -9404,6 +9484,11 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
     \  vex_Task top = { vex_main(), 0, -1, 0, -1 };\n\
     \  vex_ready_push(&top);\n\
     \  vex_loop();\n\
+    \  /* Stopped by a signal: every task is cancelled with the top level, which owns them. */\n\
+    \  if (vex_stop) {\n\
+    \    vex_cancel_task(&top);\n\
+    \    vex_stopped();\n\
+    \  }\n\
     \  int code = ((vex_A_ExitCode *)top.frame)->result;\n\
     \  vex_free(top.frame);\n\
     \  return code;\n"
@@ -10695,14 +10780,19 @@ struct vex_Task {
   int64_t until;    /* or the time on vex_now(), in microseconds, or -1 */
   int ended;        /* whether its first frame ended, so its result can be taken */
   vex_Task *joiner; /* the task awaiting it, to wake once it ended */
+  vex_Frame *owner; /* the frame that spawned it, which awaits it before it ends */
+  vex_Task *before, *after; /* among every spawned task not freed yet (vex_spawned) */
 };
 static struct { vex_Task *first, *last; } vex_ready;
 static vex_Task *vex_waiting = 0;
 static vex_Task *vex_running = 0;
-static void *vex_frame_new(size_t size, int (*step)(vex_Frame *)) {
+static vex_Frame *vex_running_frame = 0;
+static vex_Task *vex_spawned = 0;
+static void *vex_frame_new(size_t size, int (*step)(vex_Frame *), void (*cancel)(vex_Frame *)) {
   vex_Frame *f = vex_alloc(size);
   memset(f, 0, size);
   f->step = step;
+  f->cancel = cancel;
   return f;
 }
 /* Microseconds on a clock that never goes back. */
@@ -10745,15 +10835,26 @@ static void vex_ready_push(vex_Task *t) {
   vex_ready.last = t;
 }
 /* spawn: a new task running frame, after the tasks ready before it. It is on the heap,
-   like its frame, and freed with it by the await that takes its result. */
+   like its frame, and freed with it by the await that takes its result. The frame
+   spawning it owns it until then: a stopped program cancels it with that frame. */
 __attribute__((unused)) static vex_Task *vex_spawn(vex_Frame *frame) {
   vex_Task *t = vex_alloc(sizeof *t);
   memset(t, 0, sizeof *t);
   t->frame = frame;
   t->fd = -1;
   t->until = -1;
+  t->owner = vex_running_frame;
+  t->after = vex_spawned;
+  if (vex_spawned) vex_spawned->before = t;
+  vex_spawned = t;
   vex_ready_push(t);
   return t;
+}
+static void vex_task_free(vex_Task *t) {
+  if (t->before) t->before->after = t->after;
+  else vex_spawned = t->after;
+  if (t->after) t->after->before = t->before;
+  vex_free(t);
 }
 /* Whether t ended; if not, the running task waits for it, outside the loop's lists, and
    t wakes it when it ends. */
@@ -10769,14 +10870,24 @@ static void vex_task_run(vex_Task *t) {
   int step;
   vex_running = t;
   for (;;) {
+    vex_running_frame = f;
     step = f->step(f);
     if (step == VEX_CALL) {
       f->callee->caller = f;
       f = f->callee;
-    } else if (step == VEX_DONE && f->caller) f = f->caller;
-    else break;
+      /* Each await is a place where a stopped program stops: the call is cancelled
+         before it starts. */
+      if (vex_stop) { step = VEX_STOP; break; }
+    } else if (step == VEX_DONE) {
+      f->state = -1;
+      if (!f->caller) break;
+      /* Or with its result, before its caller takes it. */
+      if (vex_stop) { step = VEX_STOP; break; }
+      f = f->caller;
+    } else break;
   }
   vex_running = 0;
+  vex_running_frame = 0;
   t->frame = f;
   if (step == VEX_WAIT) {
     t->next = vex_waiting;
@@ -10786,16 +10897,101 @@ static void vex_task_run(vex_Task *t) {
     if (t->joiner) vex_ready_push(t->joiner);
   }
 }
-/* Runs the tasks until none is left. */
+/* With VEX_LEAKS set to a file, the program writes there how many values it left alive,
+   then the most it held at once. */
+static const char *vex_leaks_file = 0;
+static void vex_leaks_report(void) {
+  FILE *f = fopen(vex_leaks_file, "w");
+  if (!f) return;
+  fprintf(f, "%lld\n%lld\n", (long long)vex_live, (long long)vex_live_peak);
+  fclose(f);
+}
+static void vex_leaks_start(void) {
+  vex_leaks_file = getenv("VEX_LEAKS");
+  if (vex_leaks_file && *vex_leaks_file) atexit(vex_leaks_report);
+}
+/* Stopping: SIGINT (Ctrl-C), SIGTERM or SIGHUP only records the signal in vex_stop and
+   writes a byte to a pipe the loop also polls, so a task waiting for input or a time
+   wakes. The loop then runs no task further: every one stops where it is, at an await,
+   and vex_cancel_task frees what it holds. The handlers go back to the default action
+   first, so a second signal ends the program at once. A signal ignored when the program
+   started, like SIGHUP under nohup or SIGINT for a job started with &, stays ignored. */
+static int vex_wake[2] = { -1, -1 };
+static const int vex_stop_signals[3] = { SIGINT, SIGTERM, SIGHUP };
+static int vex_caught[3] = { 0, 0, 0 };
+static void vex_on_signal(int sig) {
+  int saved = errno;
+  struct sigaction d;
+  memset(&d, 0, sizeof d);
+  d.sa_handler = SIG_DFL;
+  for (int i = 0; i < 3; i++)
+    if (vex_caught[i]) sigaction(vex_stop_signals[i], &d, 0);
+  vex_stop = sig;
+  char byte = 0;
+  if (write(vex_wake[1], &byte, 1) < 0) {}
+  errno = saved;
+}
+static void vex_signals_start(void) {
+  if (pipe(vex_wake) < 0) return;
+  for (int i = 0; i < 2; i++) {
+    fcntl(vex_wake[i], F_SETFL, fcntl(vex_wake[i], F_GETFL) | O_NONBLOCK);
+    fcntl(vex_wake[i], F_SETFD, FD_CLOEXEC);
+  }
+  struct sigaction a, old;
+  memset(&a, 0, sizeof a);
+  a.sa_handler = vex_on_signal;
+  sigemptyset(&a.sa_mask);
+  for (int i = 0; i < 3; i++) sigaddset(&a.sa_mask, vex_stop_signals[i]);
+  for (int i = 0; i < 3; i++) {
+    if (sigaction(vex_stop_signals[i], 0, &old) == 0 && old.sa_handler == SIG_IGN) continue;
+    vex_caught[i] = 1;
+    sigaction(vex_stop_signals[i], &a, 0);
+  }
+}
+/* A stopped task: each of its frames, from the one it stopped in to its first, releases
+   what it holds where it stopped (its cancel, by its state), the tasks it spawned and has
+   not awaited first, then is freed. */
+static void vex_cancel_task(vex_Task *t);
+static void vex_cancel_frame(vex_Frame *f) {
+  for (vex_Task *s = vex_spawned; s;) {
+    if (s->owner == f) {
+      vex_cancel_task(s);
+      vex_task_free(s);
+      s = vex_spawned;
+    } else s = s->after;
+  }
+  f->cancel(f);
+  vex_free(f);
+}
+static void vex_cancel_task(vex_Task *t) {
+  for (vex_Frame *f = t->frame, *caller; f; f = caller) {
+    caller = f->caller;
+    vex_cancel_frame(f);
+  }
+  t->frame = 0;
+}
+/* The program was stopped: what is left was freed, so it ends by the signal itself, as
+   shells expect (130 for SIGINT, 143 for SIGTERM, 129 for SIGHUP). */
+static void vex_stopped(void) {
+  if (vex_leaks_file && *vex_leaks_file) vex_leaks_report();
+  sigset_t set;
+  sigemptyset(&set);
+  sigaddset(&set, (int)vex_stop);
+  sigprocmask(SIG_UNBLOCK, &set, 0);
+  signal((int)vex_stop, SIG_DFL);
+  raise((int)vex_stop);
+  _exit(128 + (int)vex_stop);
+}
+/* Runs the tasks until none is left, or the program is stopped. */
 static void vex_loop(void) {
   for (;;) {
-    while (vex_ready.first) {
+    while (vex_ready.first && !vex_stop) {
       vex_Task *t = vex_ready.first;
       vex_ready.first = t->next;
       if (!vex_ready.first) vex_ready.last = 0;
       vex_task_run(t);
     }
-    if (!vex_waiting) return;
+    if (vex_stop || !vex_waiting) return;
     int n = 0, timeout = -1;
     int64_t now = vex_now();
     for (vex_Task *t = vex_waiting; t; t = t->next) {
@@ -10806,11 +11002,17 @@ static void vex_loop(void) {
         if (timeout < 0 || left < timeout) timeout = left > INT32_MAX ? INT32_MAX : (int)left;
       }
     }
-    struct pollfd *fds = malloc((size_t)n * sizeof *fds);
+    /* One more: the pipe a signal writes to. */
+    struct pollfd *fds = malloc((size_t)(n + 1) * sizeof *fds);
     if (!fds) vex_out_of_memory();
     int i = 0;
     for (vex_Task *t = vex_waiting; t; t = t->next) fds[i++] = (struct pollfd){ t->fd, t->events, 0 };
-    while (poll(fds, (nfds_t)n, timeout) < 0 && errno == EINTR) {}
+    fds[n] = (struct pollfd){ vex_wake[0], POLLIN, 0 };
+    while (!vex_stop && poll(fds, (nfds_t)n + 1, timeout) < 0 && errno == EINTR) {}
+    if (vex_stop) {
+      free(fds);
+      return;
+    }
     now = vex_now();
     /* The ready ones go to the ready queue, in the order they started waiting. */
     vex_Task *still = 0, *woken = 0;
@@ -10826,20 +11028,6 @@ static void vex_loop(void) {
     for (vex_Task *t = still, *next; t; t = next) { next = t->next; t->next = vex_waiting; vex_waiting = t; }
     for (vex_Task *t = woken, *next; t; t = next) { next = t->next; vex_ready_push(t); }
   }
-}
-
-/* With VEX_LEAKS set to a file, the program writes there how many values it left alive,
-   then the most it held at once. */
-static const char *vex_leaks_file = 0;
-static void vex_leaks_report(void) {
-  FILE *f = fopen(vex_leaks_file, "w");
-  if (!f) return;
-  fprintf(f, "%lld\n%lld\n", (long long)vex_live, (long long)vex_live_peak);
-  fclose(f);
-}
-static void vex_leaks_start(void) {
-  vex_leaks_file = getenv("VEX_LEAKS");
-  if (vex_leaks_file && *vex_leaks_file) atexit(vex_leaks_report);
 }
 
 static const char *vex_join(int64_t length, const char **items, const char *separator) {
@@ -10924,7 +11112,7 @@ static const char *vex_concat(int count, ...) {
       Buffer.contents prototypes;
       Buffer.contents bodies;
       "\nint main(void) {\n  /* A closed pipe must become Result.Error, not kill the program. */\n";
-      "  signal(SIGPIPE, SIG_IGN);\n  vex_leaks_start();\n";
+      "  signal(SIGPIPE, SIG_IGN);\n  vex_leaks_start();\n  vex_signals_start();\n";
       main_body;
       "}\n";
     ]
@@ -11484,6 +11672,7 @@ type wait =
   | Time of float  (* a time, in seconds on Unix.gettimeofday *)
   | Turn  (* the playground's page gets a turn, every few milliseconds *)
   | Joined of task_cell  (* a spawned task to end: run_tasks sees it, never vexc --run or the page *)
+  | Cancelled  (* the program was stopped: the task is dropped where it is *)
 
 type _ Effect.t += Wait : wait -> unit Effect.t
 
@@ -11497,6 +11686,14 @@ let wait_ready : (wait -> bool) ref = ref (fun _ -> true)
 
 let wait_for w = if not (!wait_ready w) then Effect.perform (Wait w)
 
+(* The signal stopping vexc --run (2 for SIGINT, 15 for SIGTERM, 1 for SIGHUP), 0 until one
+   came. Like a compiled program, each task then stops at its next await, or its next round
+   of return again in an async function (stop_point): its continuation is dropped, and
+   OCaml collects what it held. *)
+let stop_signal = ref 0
+
+let stop_point () = if !stop_signal <> 0 then Effect.perform (Wait Cancelled)
+
 (* A new task, run once the tasks before it waited or ended. An exception leaving it
    leaves run_tasks too. *)
 let start_task (f : unit -> unit) =
@@ -11509,6 +11706,7 @@ let start_task (f : unit -> unit) =
           effc =
             (fun (type a) (e : a Effect.t) ->
               match e with
+              | Wait Cancelled -> Some (fun (_ : (a, unit) Effect.Deep.continuation) -> ())
               | Wait w ->
                   Some (fun (k : (a, unit) Effect.Deep.continuation) -> waiting_tasks := !waiting_tasks @ [ (w, fun () -> Effect.Deep.continue k ()) ])
               | _ -> None);
@@ -11525,8 +11723,9 @@ let run_tasks () =
   let turns, others = List.partition (fun (w, _) -> w = Turn) !waiting_tasks in
   waiting_tasks := others;
   List.iter (fun (_, k) -> Queue.push k ready_tasks) turns;
-  let ready = function Joined c -> c.task_result <> None | Turn -> false | w -> !wait_ready w in
+  let ready = function Joined c -> c.task_result <> None | Turn | Cancelled -> false | w -> !wait_ready w in
   let rec go () =
+    if !stop_signal <> 0 then (clear_tasks (); []) else
     let over, still = List.partition (fun (w, _) -> ready w) !waiting_tasks in
     waiting_tasks := still;
     List.iter (fun (_, k) -> Queue.push k ready_tasks) over;
@@ -11568,6 +11767,7 @@ let native_ready = function
   | Time t -> Unix.gettimeofday () >= t
   | Turn -> true
   | Joined c -> c.task_result <> None
+  | Cancelled -> false
 
 (* Waits until one of the waits is over. What was printed is written out first. *)
 let native_block waits =
@@ -11896,10 +12096,15 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         | _ -> failwith ("Assert." ^ m))
     | Static (n, m, _) -> failwith (sprintf "%s.%s" n m)
     (* A task: once it ended, what it gave. *)
-    | Await ({ desc = Var _; ty = Some (T_task _); _ } as v) -> joined (eval env v)
+    | Await ({ desc = Var _; ty = Some (T_task _); _ } as v) ->
+        stop_point ();
+        joined (eval env v)
     | Await { desc = Method (({ ty = Some (T_list (T_task _)); _ } as v), "all", []); _ } -> (
+        stop_point ();
         match eval env v with V_list tasks -> V_list (List.map joined tasks) | _ -> failwith "all")
-    | Await inner -> eval env inner
+    | Await inner ->
+        stop_point ();
+        eval env inner
     (* spawn: the call's operands are known now, in this task; the call runs in a new one. *)
     | Spawn call ->
         let frozen = ref env and count = ref 0 in
@@ -12034,7 +12239,8 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
       match run_body f.body !env with
       | v -> result := Some v
       | exception Again_round (rv, av) ->
-          env := (match (rv, f.owner) with Some v, Receiver (r, _, _) -> (r, v) :: av | _ -> av)
+          env := (match (rv, f.owner) with Some v, Receiver (r, _, _) -> (r, v) :: av | _ -> av);
+          if f.is_async then stop_point ()
     done;
     Option.get !result
   and run_body body env = try ignore (block env body); failwith "a function without return" with Returned v -> v | Tried er -> V_error er
@@ -12214,9 +12420,35 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
 (* vexc --run: runs a program until its tasks ended, waiting with select(2), and gives its
    exit code. *)
 let interpret (prog : program) (c : checked) ~(print : string -> unit) : int =
+  (* SIGINT, SIGTERM and SIGHUP stop the program, unless ignored when it started; the
+     first one puts them back to their default action, so a second one ends it at once.
+     What was printed is written out then: no task prints after it, since Output.log is
+     an await, so nothing is lost even when a second signal comes. *)
+  let signals = [ (Sys.sigint, 2); (Sys.sigterm, 15); (Sys.sighup, 1) ] in
+  let caught = ref [] in
+  let on_signal number _ =
+    List.iter (fun s -> Sys.set_signal s Sys.Signal_default) !caught;
+    stop_signal := number;
+    flush stdout
+  in
+  List.iter
+    (fun (s, number) ->
+      match Sys.signal s (Sys.Signal_handle (on_signal number)) with
+      | Sys.Signal_ignore -> Sys.set_signal s Sys.Signal_ignore
+      | _ -> caught := s :: !caught)
+    signals;
   let code = start_program prog c ~print in
   let rec go () = match run_tasks () with [] -> () | waits -> native_block waits; go () in
   go ();
+  (* Stopped: it ends by the signal itself, as shells expect, after writing out what was
+     printed. *)
+  if !stop_signal <> 0 then begin
+    flush stdout;
+    let s, number = List.find (fun (_, n) -> n = !stop_signal) signals in
+    Sys.set_signal s Sys.Signal_default;
+    Unix.kill (Unix.getpid ()) s;
+    exit (128 + number)
+  end;
   match !code with Some n -> n | None -> failwith "the program ended without an exit code"
 
 (* ---------- Formatting ---------- *)
@@ -12776,7 +13008,8 @@ let run_start (name : string) (src : string) : (run_session, (pos * string) list
           | Output -> true
           | Time t -> Unix.gettimeofday () >= t
           | Turn -> false
-          | Joined c -> c.task_result <> None);
+          | Joined c -> c.task_result <> None
+          | Cancelled -> false);
       (* A task computing for long gives the page a turn every 30 milliseconds. *)
       let turn_start = ref (Unix.gettimeofday ()) in
       on_steps :=

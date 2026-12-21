@@ -1,0 +1,26 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import List
+from vex import Nothing
+from vex import Result
+from vex import Test
+
+// stopped by SIGINT after 300 ms
+// The first test ends and is written out; the second one is stopped while it sleeps.
+variable tests: List<Test> = [
+    Test(name = "quick", run = function (): Result<Nothing, AssertionError> {
+        return Assert.true(value = Boolean.True)
+    }),
+    Test(name = "slow", run = async function (): Result<Nothing, AssertionError> {
+        await Clock.sleep(duration = Duration.seconds(value = 10))
+
+        return Assert.true(value = Boolean.True)
+    })
+]
+
+return await Test.run(tests = tests)

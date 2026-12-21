@@ -23,7 +23,10 @@
 #                                  program named wait_... gets it through a pipe, a line at
 #                                  a time with a pause before each, so it waits for each line;
 #                                  a program named sleep_... with a comment "// sleeps at
-#                                  least 100 ms" fails when a run of it ends sooner
+#                                  least 100 ms" fails when a run of it ends sooner; one
+#                                  with a comment "// stopped by SIGINT after 300 ms" is sent
+#                                  that signal (or several: "SIGINT SIGINT") then, its input
+#                                  kept open, so it would otherwise never end
 #   tests/projects/name/main.vex   a program and its modules
 #   tests/examples/name.expected   the programs in examples/, and the places project
 #   tests/todos/name/main.vex      a program whose todos are listed with vexc --todos --fail
@@ -84,12 +87,50 @@ feed() {
   esac
 }
 
+# stopping <folder> <file>: whether the program's comment says to stop it, like "// stopped
+# by SIGINT after 300 ms", setting stop_signals and stop_ms.
+stopping() {
+  stop_signals=$(sed -n 's|^// stopped by \(.*\) after [0-9]* ms$|\1|p' "$1/$2")
+  stop_ms=$(sed -n 's|^// stopped by .* after \([0-9]*\) ms$|\1|p' "$1/$2")
+  [ -n "$stop_signals" ]
+}
+
+# stopped <folder> <file> <command>...: runs the command in the folder, its input given
+# then kept open, sends it the signals after stop_ms, and prints its output and exit code.
+# The command execs from a shell that wrote its pid first, so the signals reach it.
+stopped() {
+  dir=$1
+  file=$2
+  shift 2
+  rm -f "$work/fifo" "$work/pid"
+  mkfifo "$work/fifo"
+  (
+    exec 9>"$work/fifo"
+    cat "$(input "$dir" "$file")" >&9
+    sleep "$((stop_ms / 1000)).$(printf '%03d' $((stop_ms % 1000)))"
+    pid=$(cat "$work/pid")
+    for s in $stop_signals; do
+      kill -s "${s#SIG}" "$pid"
+      sleep 0.1
+    done
+    while kill -0 "$pid" 2>/dev/null; do sleep 0.05; done
+  ) &
+  killer=$!
+  # The shell's own note, like "Terminated", goes to its stderr, left out.
+  out=$( (cd "$dir" && exec sh -c 'echo $$ > "$0"; exec "$@"' "$work/pid" "$@" < "$work/fifo" 2>&1); echo "exit $?") 2>/dev/null
+  wait "$killer"
+  printf '%s\n' "$out"
+}
+
 # result <folder> <file>: compiles the file inside the folder, and prints the compiler's
 # message, or the program's output and exit code.
 result() {
   out=$(cd "$1" && vexc "$2" 2>&1)
   binary="$1/${2%.vex}"
-  if [ -x "$binary" ]; then
+  if [ -x "$binary" ] && stopping "$1" "$2"; then
+    rm -f "$work/alive"
+    stopped "$1" "$2" env VEX_LEAKS="$work/alive" "./${2%.vex}"
+  elif [ -x "$binary" ]; then
     rm -f "$work/alive"
     (cd "$1" && feed "$1" "$2" | VEX_LEAKS="$work/alive" "./${2%.vex}" 2>&1; echo "exit $?")
   else
@@ -116,7 +157,8 @@ formats() {
 
 # interpreted <folder> <file>: what vexc --run prints, and its exit code.
 interpreted() {
-  (cd "$1" && feed "$1" "$2" | vexc --run "$2" 2>&1; echo "exit $?")
+  if stopping "$1" "$2"; then stopped "$1" "$2" vexc --run "$2"
+  else (cd "$1" && feed "$1" "$2" | vexc --run "$2" 2>&1; echo "exit $?"); fi
 }
 
 # lsp <folder> <file>: each line of the file sent to vexc --lsp as a message, then each

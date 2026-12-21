@@ -1,0 +1,31 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import List
+from vex import String
+from vex import Task
+
+// stopped by SIGTERM after 300 ms
+type Kettle {
+    name: String
+}
+
+async function (kettle: Kettle) boil(minutes: Duration): String {
+    variable heating: String = "${kettle.name} heats up"
+
+    await Clock.sleep(duration = minutes)
+
+    return "${heating}, then boils"
+}
+
+variable tea: Kettle = Kettle(name = "tea")
+variable soup: Kettle = Kettle(name = "soup")
+
+// Ends right away: its text waits to be taken when the program is stopped.
+variable early: Task<String> = spawn tea.boil(minutes = Duration.milliseconds(value = 0))
+variable slow: List<Task<String>> = [spawn tea.boil(minutes = Duration.seconds(value = 10)), spawn soup.boil(minutes = Duration.hours(value = 1))]
+variable boiled: List<String> = await slow.all()
+variable first: String = await early
+
+return 0

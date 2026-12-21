@@ -1,0 +1,89 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import Input
+from vex import InputError
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+
+// stopped by SIGINT after 300 ms
+type Room {
+    name: String
+}
+
+// Runs until it is stopped: each round holds texts and a list while it sleeps.
+async function (room: Room) listen(members: List<String>, rounds: Integer): Result<Integer, OverflowError> {
+    variable greeting: String = "welcome to ${room.name}"
+    variable next: List<String> = members.append(value = greeting)
+    variable more: Integer = try rounds.add(value = 1)
+
+    await Clock.sleep(duration = Duration.milliseconds(value = 20))
+
+    return again await room.listen(members = next, rounds = more)
+}
+
+// Waits for a line that never comes.
+async function (room: Room) read(): Result<String, InputError> {
+    return match try await Input.line() {
+        Maybe.Some(value: String) -> Result.Ok(value = value)
+        Maybe.None -> Result.Ok(value = "${room.name} ended")
+    }
+}
+
+// Spawns a task of its own, still sleeping when the program is stopped, and holds a
+// value inside a match arm while it waits.
+async function (room: Room) watch(): Result<String, OutputError> {
+    variable inner: Task<Result<Integer, OverflowError>> = spawn room.listen(members = ["inner"], rounds = 0)
+    variable found: Maybe<String> = Maybe.Some(value = "${room.name} watched")
+
+    return match found {
+        Maybe.Some(value: String) -> {
+            await Clock.sleep(duration = Duration.seconds(value = 10))
+
+            variable rounds: Result<Integer, OverflowError> = await inner
+
+            yield Result.Ok(value = value)
+        }
+        Maybe.None -> {
+            variable rounds: Result<Integer, OverflowError> = await inner
+
+            yield Result.Ok(value = "none")
+        }
+    }
+}
+
+async function (name: String) shout(): String {
+    await Clock.sleep(duration = Duration.seconds(value = 10))
+
+    return "${name}!"
+}
+
+variable lobby: Room = Room(name = "lobby")
+variable listening: Task<Result<Integer, OverflowError>> = spawn lobby.listen(members = ["ada"], rounds = 0)
+variable reading: Task<Result<String, InputError>> = spawn lobby.read()
+variable watching: Task<Result<String, OutputError>> = spawn lobby.watch()
+
+// Ends at once: its result, a text, waits to be taken when the program is stopped.
+variable quick: Task<Result<Nothing, OutputError>> = spawn Output.log(message = "started")
+variable names: List<String> = ["grace", "linus"]
+
+// Stopped halfway through a map whose function awaits.
+variable shouted: List<String> = await names.map(with = async function (name: String): String {
+    return await name.shout()
+})
+
+variable listened: Result<Integer, OverflowError> = await listening
+variable read: Result<String, InputError> = await reading
+variable watched: Result<String, OutputError> = await watching
+variable logged: Result<Nothing, OutputError> = await quick
+
+return 0

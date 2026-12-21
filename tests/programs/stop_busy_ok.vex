@@ -1,0 +1,29 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+// stopped by SIGINT after 300 ms
+type Spinner {
+    name: String
+}
+
+// A loop that never waits: each round is still a place where a stopped program stops.
+async function (spinner: Spinner) spin(note: String, rounds: Integer): Result<Integer, OutputError> {
+    variable next: String = "${spinner.name} ${rounds}"
+
+    return again await spinner.spin(note = next, rounds = rounds)
+}
+
+variable spinner: Spinner = Spinner(name = "top")
+
+return match await Output.log(message = "spinning") {
+    Result.Ok -> match await spinner.spin(note = "", rounds = 0) {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

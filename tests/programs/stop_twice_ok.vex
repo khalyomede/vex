@@ -1,0 +1,27 @@
+platform console
+
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+// stopped by SIGINT SIGINT after 300 ms
+type Spinner {
+    name: String
+}
+
+// Never awaits: the first Ctrl-C waits for an await that never comes, the second one
+// ends the program at once.
+function (spinner: Spinner) spin(note: String, rounds: Integer): Integer {
+    variable next: String = "${spinner.name} ${rounds}"
+
+    return again spinner.spin(note = next, rounds = rounds)
+}
+
+variable spinner: Spinner = Spinner(name = "top")
+variable logged: Result<Nothing, OutputError> = await Output.log(message = "spinning")
+variable spun: Integer = spinner.spin(note = "", rounds = 0)
+
+return 0
