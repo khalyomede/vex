@@ -1,3 +1,3 @@
 websocket_new.vex:5:30
-A WebSocket is not made, it is given to the handler of HttpResponse.websocket(...).
+A WebSocket is not made, it is given to a handler: HttpResponse.websocket(...) opens one on a server, and WebSocketRequest(...).open(...) one to a server.
 (does not compile)

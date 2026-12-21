@@ -1,0 +1,105 @@
+== compiled ==
+1
+GET /1?a=b HTTP/1.1
+host: 127.0.0.1:18094
+upgrade: websocket
+connection: Upgrade
+sec-websocket-version: 13
+sec-websocket-key: ????????????????????????
+
+  the client sends 81 "got hello"
+  the client sends 8a "hi"
+  the client closes with 1000 ""
+  the client hung up
+2
+  the client closes with 1002 ""
+  the client hung up
+3
+  the client closes with 1009 ""
+  the client hung up
+4
+  the client closes with 1007 ""
+  the client hung up
+5
+6
+7
+  the client hung up
+8
+  the client hung up
+9
+  the client hung up
+10
+11
+12
+13
+14
+  the client hung up
+-- what the client says, exit 0 --
+1 opened: The other side closed the WebSocket with the code 1000 and the reason "bye".
+2 opened: The other side sent a masked frame, which only a client does.
+3 opened: The other side sent a message larger than 100 bytes.
+4 opened: The other side sent a text that is not valid UTF-8.
+5 opened: The connection was lost: the other side hung up without closing the WebSocket.
+6 The server did not open a WebSocket: it answered with the status 403.
+7 The server did not open a WebSocket: its answer does not fit what was asked.
+8 The server did not open a WebSocket: its answer does not fit what was asked.
+9 The server did not open a WebSocket: its answer does not fit what was asked.
+10 The server's answer is not valid HTTP.
+11 The connection was reset.
+12 The server's answer is not valid HTTP.
+13 The server's answer is not valid HTTP.
+14 The WebSocket was not open within 300 milliseconds.
+the client left 0 values alive
+== vexc --run ==
+1
+GET /1?a=b HTTP/1.1
+host: 127.0.0.1:18094
+upgrade: websocket
+connection: Upgrade
+sec-websocket-version: 13
+sec-websocket-key: ????????????????????????
+
+  the client sends 81 "got hello"
+  the client sends 8a "hi"
+  the client closes with 1000 ""
+  the client hung up
+2
+  the client closes with 1002 ""
+  the client hung up
+3
+  the client closes with 1009 ""
+  the client hung up
+4
+  the client closes with 1007 ""
+  the client hung up
+5
+6
+7
+  the client hung up
+8
+  the client hung up
+9
+  the client hung up
+10
+11
+12
+13
+14
+  the client hung up
+-- what the client says, exit 0 --
+1 opened: The other side closed the WebSocket with the code 1000 and the reason "bye".
+2 opened: The other side sent a masked frame, which only a client does.
+3 opened: The other side sent a message larger than 100 bytes.
+4 opened: The other side sent a text that is not valid UTF-8.
+5 opened: The connection was lost: the other side hung up without closing the WebSocket.
+6 The server did not open a WebSocket: it answered with the status 403.
+7 The server did not open a WebSocket: its answer does not fit what was asked.
+8 The server did not open a WebSocket: its answer does not fit what was asked.
+9 The server did not open a WebSocket: its answer does not fit what was asked.
+10 The server's answer is not valid HTTP.
+11 The connection was reset.
+12 The server's answer is not valid HTTP.
+13 The server's answer is not valid HTTP.
+14 The WebSocket was not open within 300 milliseconds.
+exit 0
+values alive at the end: 

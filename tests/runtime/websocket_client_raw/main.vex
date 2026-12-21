@@ -1,0 +1,65 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketText
+
+type Visitor {
+    limit: Duration
+}
+
+// Sends back what comes, until the socket gives an error.
+async function (visitor: Visitor) talk(socket: WebSocket): Result<Nothing, WebSocketError> {
+    variable message: WebSocketMessage = try await socket.receive(within = visitor.limit)
+
+    variable text: String = match message {
+        WebSocketText -> message.text
+        WebSocketBytes -> "bytes"
+    }
+
+    try await socket.send(text = "got ${text}", within = visitor.limit)
+
+    return again await visitor.talk(socket = socket)
+}
+
+async function (visitor: Visitor) visit(number: Integer): Result<Nothing, OverflowError> {
+    variable opened: Result<String, WebSocketConnectError> = await WebSocketRequest(url = "ws://127.0.0.1:18094/${number}?a=b#c", max_message_size = 100, ping_every = Duration.seconds(value = 30)).open(within = Duration.milliseconds(value = 300), handler = async function (socket: WebSocket): String {
+        return match await visitor.talk(socket = socket) {
+            Result.Ok -> "ended"
+            Result.Error(error: WebSocketError) -> error.message()
+        }
+    })
+
+    variable why: String = match opened {
+        Result.Ok(text: String) -> "opened: ${text}"
+        Result.Error(error: WebSocketConnectError) -> error.message()
+    }
+
+    variable logged: Result<Nothing, OutputError> = await Output.log(message = "${number} ${why}")
+
+    return match number.equals(value = 14) {
+        Boolean.True -> Result.Ok
+        Boolean.False -> {
+            variable next: Integer = try number.add(value = 1)
+
+            return again await visitor.visit(number = next)
+        }
+    }
+}
+
+variable visited: Result<Nothing, OverflowError> = await Visitor(limit = Duration.seconds(value = 5)).visit(number = 1)
+
+return 0

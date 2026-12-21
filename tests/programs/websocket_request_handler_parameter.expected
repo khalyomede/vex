@@ -1,0 +1,3 @@
+websocket_request_handler_parameter.vex:9:238
+Expected async function (socket: WebSocket): String, but this function's parameters are (text): the names must be the same, in the same order.
+(does not compile)

@@ -1,0 +1,3 @@
+websocket_request_not_async.vex:10:232
+Expected async function (socket: WebSocket): String, but this function is not async.
+(does not compile)

@@ -1608,6 +1608,15 @@ let websocket_errors =
     ("WebSocketProtocolError", "The other side broke the WebSocket protocol.");
   ]
 
+(* Why a WebSocketRequest opened no socket, besides what an HTTP request can meet. A refusal
+   carries its message, with the status the server answered. *)
+let websocket_refused = ("WebSocketRefusedError", "The server did not open a WebSocket.")
+let websocket_connect_errors =
+  [
+    ("InvalidWebSocketUrlError", "The URL is not valid: a plain WebSocket address is written like ws://localhost:8080/chat (wss comes later).");
+    websocket_refused;
+  ]
+
 (* An origin, as a browser writes it in the Origin header: http or https, a host in
    lowercase, a port unless it is the usual one, and nothing after; or "null", from a page
    with no site, like a file. *)
@@ -1640,14 +1649,14 @@ let close_code_valid n = (n >= 1000L && n <= 1003L) || (n >= 1007L && n <= 1014L
 let close_reason_max = 123
 
 (* The built-in errors whose message is carried by each value. *)
-let message_errors = "AssertionError" :: "TimeoutError" :: List.map fst json_errors @ List.map fst websocket_errors
+let message_errors = "AssertionError" :: "TimeoutError" :: List.map fst json_errors @ List.map fst websocket_errors @ [ fst websocket_refused ]
 
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
   :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "TimeoutError" :: List.map fst output_errors
   @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst http_errors
-  @ List.map fst websocket_errors
+  @ List.map fst websocket_errors @ List.map fst websocket_connect_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
 let builtin_messages =
@@ -1679,7 +1688,7 @@ let builtin_messages =
     ("SystemBuffersFullError", "The system has no buffer space left.");
     ("UnknownOutputError", "Writing to the output failed.");
   ]
-  @ file_errors @ input_errors @ json_errors @ http_errors @ websocket_errors
+  @ file_errors @ input_errors @ json_errors @ http_errors @ websocket_errors @ websocket_connect_errors
 
 (* The errors each function of files and folders can give, one union per function. *)
 let file_unions =
@@ -1753,19 +1762,22 @@ let builtin_unions =
     ("ServeError", [ "PortInUseError"; "PortPermissionError"; "AddressError" ]);
     ( "HttpError",
       [ "InvalidUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "InvalidResponseError"; "TimeoutError" ] );
-    ("WebSocketError", List.map fst websocket_errors @ [ "TimeoutError" ]) ]
+    ("WebSocketError", List.map fst websocket_errors @ [ "TimeoutError" ]);
+    ( "WebSocketConnectError",
+      [ "InvalidWebSocketUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "InvalidResponseError"; "WebSocketRefusedError"; "TimeoutError" ] ) ]
   @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* What WebSockets add to the program importing them, like types it would declare itself:
-   a message is a text or bytes, and a handler ends with a WebSocketClose. *)
+   a message is a text or bytes, a server's handler ends with a WebSocketClose, and a
+   client starts with a WebSocketRequest. *)
 let websocket_types : type_decl list =
   let field t n = (n, no_pos, { tname = t; targs = []; tpos = no_pos; tfunc = None }) in
   List.map
@@ -1774,6 +1786,7 @@ let websocket_types : type_decl list =
       ("WebSocketText", [ field "String" "text" ]);
       ("WebSocketBytes", [ field "Bytes" "bytes" ]);
       ("WebSocketClose", [ field "Integer" "code"; field "String" "reason" ]);
+      ("WebSocketRequest", [ field "String" "url"; field "Integer" "max_message_size"; field "Duration" "ping_every" ]);
     ]
 
 let websocket_message : union_decl =
@@ -1786,6 +1799,12 @@ let websocket_message : union_decl =
   }
 
 let uses_websockets imports = List.exists (fun (m, n, _) -> m = "vex" && String.starts_with ~prefix:"WebSocket" n) imports
+
+(* A checked program's types and unions, with those of WebSockets when it imports them. *)
+let with_websockets (p : program) =
+  if uses_websockets p.imports then { p with unions = p.unions @ [ websocket_message ]; types = p.types @ websocket_types } else p
+
+let websocket_request = T_user ("WebSocketRequest", [])
 
 let websocket_handler = T_func (true, [ ("socket", T_web_socket) ], T_user ("WebSocketClose", []))
 
@@ -3379,6 +3398,18 @@ let check_close_args args =
       | _ -> ())
     args
 
+(* The settings of a WebSocket, those written in the code. *)
+let check_socket_settings args =
+  List.iter
+    (fun a ->
+      match (a.arg_name, a.value.desc) with
+      | "max_message_size", Int n when n < 1L ->
+          fail a.value.pos (sprintf "max_message_size counts the bytes of the largest message, from 1, so it cannot be %Ld." n)
+      | "ping_every", Static ("Duration", _, [ { value = { desc = Int 0L; _ }; _ } ]) ->
+          fail a.value.pos "ping_every is how long the other side may stay silent before it is asked whether it is still there, so it cannot be 0."
+      | _ -> ())
+    args
+
 let rec infer (ctx : ctx) (env : (string * ty) list) (e : expr) : ty =
   let t = infer_desc ctx env e in
   (* A value holding a channel's receiving end, like [inbox] or Maybe.Some(value = inbox). *)
@@ -3608,7 +3639,13 @@ and infer_desc ctx env e : ty =
       check_args ctx env e.pos "WebSocketClose" [ ("code", T_integer); ("reason", T_string) ] args;
       check_close_args args;
       T_user ("WebSocketClose", [])
-  | Call ("WebSocket", _) -> fail e.pos "A WebSocket is not made, it is given to the handler of HttpResponse.websocket(...)."
+  (* A client's side: where, and the socket's settings. *)
+  | (Call ("WebSocketRequest", args) | Construct ("WebSocketRequest", args)) when Hashtbl.mem ctx.unions.types "WebSocketRequest" ->
+      check_args ctx env e.pos "WebSocketRequest" [ ("url", T_string); ("max_message_size", T_integer); ("ping_every", T_duration) ] args;
+      check_socket_settings args;
+      websocket_request
+  | Call ("WebSocket", _) ->
+      fail e.pos "A WebSocket is not made, it is given to a handler: HttpResponse.websocket(...) opens one on a server, and WebSocketRequest(...).open(...) one to a server."
   | Call ("Decimal", args) -> (
       let v = (named_args e.pos "Decimal" [ "value" ] args) "value" in
       let text =
@@ -3895,13 +3932,10 @@ and infer_desc ctx env e : ty =
       check_args ctx env e.pos "HttpResponse.websocket"
         [ ("origins", T_list T_string); ("max_message_size", T_integer); ("ping_every", T_duration); ("handler", websocket_handler) ]
         args;
+      check_socket_settings args;
       List.iter
         (fun a ->
           match (a.arg_name, a.value.desc) with
-          | "max_message_size", Int n when n < 1L ->
-              fail a.value.pos (sprintf "max_message_size counts the bytes of the largest message, from 1, so it cannot be %Ld." n)
-          | "ping_every", Static ("Duration", _, [ { value = { desc = Int 0L; _ }; _ } ]) ->
-              fail a.value.pos "ping_every is how long the other side may stay silent before it is asked whether it is still there, so it cannot be 0."
           | "origins", List_lit items ->
               List.iter
                 (fun (i : expr) ->
@@ -4162,6 +4196,23 @@ and infer_desc ctx env e : ty =
           let _, _, params, ret = List.find (fun (r, name, _, _) -> r = t && name = m) methods in
           check_args ctx env e.pos (target ^ "." ^ m) params args;
           ret
+      (* Opens a WebSocket, given to a handler, whose result open gives. *)
+      | t when t = websocket_request && not (Hashtbl.mem ctx.methods_tbl ("WebSocketRequest", m)) ->
+          if m <> "open" then
+            fail e.pos (sprintf "A WebSocketRequest has no function \"%s\". It has: open(within = <Duration>, handler = async function (socket: WebSocket): ... { ... })." m);
+          let arg = named_args e.pos (target ^ ".open") [ "within"; "handler" ] args in
+          check ctx env (arg "within") T_duration;
+          let handler = arg "handler" in
+          let ret =
+            match handler.desc with
+            | Lambda l -> resolve ctx.unions l.l_ret
+            | _ -> (
+                match infer ctx env handler with
+                | T_func (_, _, ret) -> ret
+                | t -> fail handler.pos (sprintf "open takes a handler, an async function given the WebSocket, but this is %s." (with_article (show_ty t))))
+          in
+          check ctx env handler (T_func (true, [ ("socket", T_web_socket) ], ret));
+          T_async (T_result (ret, T_union "WebSocketConnectError"))
       | _ ->
       match declared ctx.unions t with
       | Some n -> (
@@ -8538,6 +8589,41 @@ static int vex_fetch_parse(vex_Fetch *F, int ended) {
   F->result = (Result_HttpResponse_Error){ 1, r, (VexError){ 0, 0, 0 } };
   return 1;
 }
+/* Starts connecting: the descriptor, writable once connected or refused, or -1 and the
+   kind of the error. */
+static int vex_http_dial(const char *host, int port, int *kind) {
+  struct addrinfo hints, *found = 0;
+  memset(&hints, 0, sizeof hints);
+  hints.ai_family = AF_UNSPEC;
+  hints.ai_socktype = SOCK_STREAM;
+  char service[8];
+  snprintf(service, sizeof service, "%d", port);
+  if (getaddrinfo(host, service, &hints, &found) || !found) {
+    *kind = VEX_KIND_HostNotFoundError;
+    return -1;
+  }
+  int fd = socket(found->ai_family, SOCK_STREAM, 0), failed = fd < 0;
+  if (fd >= 0) {
+    int one = 1;
+    vex_http_nonblocking(fd);
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+#ifdef SO_NOSIGPIPE
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+#endif
+    failed = connect(fd, found->ai_addr, found->ai_addrlen) != 0 && errno != EINPROGRESS;
+  }
+  freeaddrinfo(found);
+  if (!failed) return fd;
+  if (fd >= 0) close(fd);
+  *kind = VEX_KIND_ConnectionRefusedError;
+  return -1;
+}
+/* Whether the connection started was refused, once its descriptor is writable. */
+static int vex_http_dial_failed(int fd) {
+  int code = 0;
+  socklen_t size = sizeof code;
+  return getsockopt(fd, SOL_SOCKET, SO_ERROR, &code, &size) != 0 || code != 0;
+}
 static int vex_fetch_step(vex_Frame *f) {
   vex_Fetch *F = (vex_Fetch *)f;
   switch (F->frame.state) {
@@ -8545,31 +8631,14 @@ static int vex_fetch_step(vex_Frame *f) {
     const char *host, *authority, *target;
     int port;
     if (!vex_http_url(F->request->url, &host, &authority, &port, &target)) return vex_fetch_failed(F, vex_http_error(VEX_KIND_InvalidUrlError));
-    struct addrinfo hints, *found = 0;
-    memset(&hints, 0, sizeof hints);
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    char service[8];
-    snprintf(service, sizeof service, "%d", port);
-    int failed = getaddrinfo(host, service, &hints, &found);
+    int kind = 0;
+    F->fd = vex_http_dial(host, port, &kind);
     vex_release_text(host);
-    if (failed || !found) {
+    if (kind) {
       vex_release_text(authority);
       vex_release_text(target);
-      return vex_fetch_failed(F, vex_http_error(VEX_KIND_HostNotFoundError));
+      return vex_fetch_failed(F, vex_http_error(kind));
     }
-    F->fd = socket(found->ai_family, SOCK_STREAM, 0);
-    int code = F->fd < 0 ? errno : 0;
-    if (F->fd >= 0) {
-      int one = 1;
-      vex_http_nonblocking(F->fd);
-      setsockopt(F->fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
-#ifdef SO_NOSIGPIPE
-      setsockopt(F->fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
-#endif
-      if (connect(F->fd, found->ai_addr, found->ai_addrlen) != 0 && errno != EINPROGRESS) code = errno;
-    }
-    freeaddrinfo(found);
     /* The request, which asks the server to close the connection once it answered. */
     struct vex_HttpReq *r = F->request;
     F->is_head = strcmp(vex_http_method_names[r->method], "HEAD") == 0;
@@ -8588,16 +8657,12 @@ static int vex_fetch_step(vex_Frame *f) {
     F->out_len = n;
     vex_release_text(authority);
     vex_release_text(target);
-    if (code) return vex_fetch_failed(F, vex_http_error(VEX_KIND_ConnectionRefusedError));
     F->frame.state = 1;
     return vex_wait_fd_until(F->fd, POLLOUT, F->until);
   }
   case 1: {
     if (vex_took_too_long()) return vex_fetch_late(F);
-    int code = 0;
-    socklen_t size = sizeof code;
-    if (getsockopt(F->fd, SOL_SOCKET, SO_ERROR, &code, &size) != 0) code = errno;
-    if (code) return vex_fetch_failed(F, vex_http_error(VEX_KIND_ConnectionRefusedError));
+    if (vex_http_dial_failed(F->fd)) return vex_fetch_failed(F, vex_http_error(VEX_KIND_ConnectionRefusedError));
     F->frame.state = 2;
   }
   /* fallthrough */
@@ -8679,7 +8744,8 @@ __attribute__((unused)) static vex_Frame *vex_HttpRequest_send(vex_HttpRequest r
 let websocket_runtime ~text ~bytes =
   sprintf "\n#define VEX_WS_TEXT %d\n#define VEX_WS_BYTES %d\n" text bytes
   ^ {|
-/* WebSockets (RFC 6455), on a connection of the HTTP server. HttpResponse.websocket(...) is
+/* WebSockets (RFC 6455), on a connection of the HTTP server, or on one of its own for a
+   client (see vex_ws_open). HttpResponse.websocket(...) is
    a response holding a vex_WsOpen: its settings and its handler. When the handler of the
    server gives one, the connection's task answers the handshake (vex_ws_upgrade), then runs
    vex_ws_run instead of reading requests, until the socket is closed and its handler ended.
@@ -9133,6 +9199,11 @@ static void vex_ws_handled(vex_Task *t) {
   vex_release_text(how.f_reason);
   vex_ws_poke(ws);
 }
+static void vex_ws_start(vex_WebSocket ws, vex_Frame *handler) {
+  ws->started = 1;
+  ws->heard = vex_now();
+  ws->running = vex_spawn(handler);
+}
 /* The pump's step, from the connection's own: what it waits for, or VEX_DONE once the
    descriptor is closed and the handler ended. */
 static int vex_ws_run(vex_WebSocket ws) {
@@ -9141,9 +9212,7 @@ static int vex_ws_run(vex_WebSocket ws) {
   ws->parked = 0;
   ws->pump = vex_running;
   if (!ws->started) {
-    ws->started = 1;
-    ws->heard = vex_now();
-    ws->running = vex_spawn(ws->handler.fn(ws->handler.env, ws));
+    vex_ws_start(ws, ws->handler.fn(ws->handler.env, ws));
     ws->running->on_end = vex_ws_handled;
     ws->running->of = ws;
   }
@@ -9462,6 +9531,215 @@ static vex_HttpResponse vex_http_response_websocket(vex_List_String origins, int
   o->handler = handler;
   r->open = o;
   return r;
+}
+
+/* The client's side: request.open(within =, handler =). It connects, asks for a WebSocket,
+   then is itself the socket's pump, inside the task awaiting it, with the handler in a task
+   it owns. The handler ends with a value of any type: it goes in a block (result), taken
+   from the handler's frame at an offset, like a value received from a channel. */
+typedef struct {
+  vex_Frame frame;
+  void *result;
+  VexError error;
+  void (*drop)(void *);
+  const char *url;
+  int64_t max, ping, limit, until;
+  vex_Frame *(*handler)(void *, vex_WebSocket);
+  void *env;
+  size_t at, size;     /* where the handler's frame holds its value */
+  int fd;
+  char accept[29];
+  char *out, *in;
+  size_t out_len, out_at, len, cap;
+  vex_WebSocket ws;
+} vex_F_ws_open;
+/* Gives back all but the result. */
+static void vex_ws_open_drop(vex_F_ws_open *F) {
+  if (F->ws) vex_ws_end(F->ws);
+  F->ws = 0;
+  if (F->fd >= 0) close(F->fd);
+  F->fd = -1;
+  if (F->url) vex_release_text(F->url);
+  F->url = 0;
+  vex_release_env(F->env);
+  F->env = 0;
+  free(F->out);
+  free(F->in);
+  F->out = F->in = 0;
+}
+static int vex_ws_open_failed(vex_F_ws_open *F, VexError e) {
+  F->error = e;
+  vex_ws_open_drop(F);
+  return VEX_DONE;
+}
+static int vex_ws_open_late(vex_F_ws_open *F) {
+  char text[96];
+  snprintf(text, sizeof text, "The WebSocket was not open within %lld millisecond%s.", (long long)F->limit, F->limit == 1 ? "" : "s");
+  return vex_ws_open_failed(F, (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) });
+}
+/* The handler ended: its value, then a normal close, unless the socket is closed already. */
+static void vex_ws_open_handled(vex_Task *t) {
+  vex_F_ws_open *F = t->of;
+  F->result = vex_alloc(F->size);
+  memcpy(F->result, (char *)t->frame + F->at, F->size);
+  vex_free(t->frame);
+  vex_task_free(t);
+  F->ws->running = 0;
+  vex_ws_shut(F->ws, "The program", 1000, "");
+  vex_ws_poke(F->ws);
+}
+/* The server's answer, up to its empty line at head: 1 when it opens the socket asked for. */
+static int vex_ws_open_answer(vex_F_ws_open *F, size_t head) {
+  const char *p = F->in, *eol = p;
+  while (!(eol[0] == '\r' && eol[1] == '\n')) eol++;
+  if (eol - p < 12 || strncmp(p, "HTTP/1.", 7) != 0 || p[8] != ' ' || p[9] < '1' || p[9] > '5' || p[10] < '0' || p[10] > '9' || p[11] < '0' || p[11] > '9' ||
+      (eol - p > 12 && p[12] != ' '))
+    return vex_ws_open_failed(F, vex_http_error(VEX_KIND_InvalidResponseError)), 0;
+  if (strncmp(p + 9, "101", 3) != 0) {
+    char text[80];
+    snprintf(text, sizeof text, "The server did not open a WebSocket: it answered with the status %.3s.", p + 9);
+    return vex_ws_open_failed(F, (VexError){ VEX_KIND_WebSocketRefusedError, 0, (void *)vex_concat(1, text) }), 0;
+  }
+  vex_HttpPairs h = { 0 };
+  int ok = !vex_http_header_lines(eol + 2, p + head - 2, &h);
+  if (ok) {
+    const char *upgrade = vex_http_header_of(&h, "upgrade"), *connection = vex_http_header_of(&h, "connection"), *accept = vex_http_header_of(&h, "sec-websocket-accept");
+    /* Nothing was asked for that an extension or a subprotocol could answer. */
+    ok = upgrade && strcasecmp(upgrade, "websocket") == 0 && connection && vex_http_has_token(connection, "upgrade") && accept && strcmp(accept, F->accept) == 0
+      && !vex_http_header_of(&h, "sec-websocket-extensions") && !vex_http_header_of(&h, "sec-websocket-protocol");
+  }
+  vex_http_pairs_drop(&h);
+  if (!ok) vex_ws_open_failed(F, (VexError){ VEX_KIND_WebSocketRefusedError, 0, (void *)vex_concat(1, "The server did not open a WebSocket: its answer does not fit what was asked.") });
+  return ok;
+}
+static int vex_ws_open_step(vex_Frame *f) {
+  vex_F_ws_open *F = (vex_F_ws_open *)f;
+  switch (F->frame.state) {
+  case 0: {
+    const char *host, *authority, *target;
+    int port, kind = 0, ok = 0;
+    if (strncasecmp(F->url, "ws://", 5) == 0) {
+      const char *url = vex_concat(2, "http://", F->url + 5);
+      ok = vex_http_url(url, &host, &authority, &port, &target);
+      vex_release_text(url);
+    }
+    if (!ok) return vex_ws_open_failed(F, vex_http_error(VEX_KIND_InvalidWebSocketUrlError));
+    unsigned char random[16];
+    char key[29];
+    vex_random_fill(random, 16);
+    vex_ws_base64(random, 16, key);
+    vex_ws_accept(key, F->accept);
+    F->fd = vex_http_dial(host, port, &kind);
+    if (!kind) {
+      const char *out = vex_concat(7, "GET ", target, " HTTP/1.1\r\nhost: ", authority, "\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: ", key, "\r\n\r\n");
+      F->out_len = strlen(out);
+      F->out = malloc(F->out_len);
+      if (!F->out) vex_out_of_memory();
+      memcpy(F->out, out, F->out_len);
+      vex_release_text(out);
+    }
+    vex_release_text(host);
+    vex_release_text(authority);
+    vex_release_text(target);
+    if (kind) return vex_ws_open_failed(F, vex_http_error(kind));
+    F->frame.state = 1;
+    return vex_wait_fd_until(F->fd, POLLOUT, F->until);
+  }
+  case 1:
+    if (vex_took_too_long()) return vex_ws_open_late(F);
+    if (vex_http_dial_failed(F->fd)) return vex_ws_open_failed(F, vex_http_error(VEX_KIND_ConnectionRefusedError));
+    F->frame.state = 2;
+  /* fallthrough */
+  case 2:
+    if (vex_took_too_long()) return vex_ws_open_late(F);
+    while (F->out_at < F->out_len) {
+#ifdef MSG_NOSIGNAL
+      ssize_t n = send(F->fd, F->out + F->out_at, F->out_len - F->out_at, MSG_NOSIGNAL);
+#else
+      ssize_t n = send(F->fd, F->out + F->out_at, F->out_len - F->out_at, 0);
+#endif
+      if (n > 0) F->out_at += (size_t)n;
+      else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return vex_wait_fd_until(F->fd, POLLOUT, F->until);
+      else break;
+    }
+    F->frame.state = 3;
+  /* fallthrough */
+  case 3: {
+    int late = vex_took_too_long();
+    size_t head = 0;
+    while (!head) {
+      if (F->len == F->cap) {
+        /* As much as a server reads of a request's headers. */
+        if (F->cap >= 16384) return vex_ws_open_failed(F, vex_http_error(VEX_KIND_InvalidResponseError));
+        F->cap = F->cap ? F->cap * 2 : 1024;
+        F->in = realloc(F->in, F->cap);
+        if (!F->in) vex_out_of_memory();
+      }
+      ssize_t n = read(F->fd, F->in + F->len, F->cap - F->len);
+      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
+        if (late) return vex_ws_open_late(F);
+        return vex_wait_fd_until(F->fd, POLLIN, F->until);
+      }
+      if (n <= 0) return vex_ws_open_failed(F, vex_http_error(F->len ? VEX_KIND_InvalidResponseError : VEX_KIND_ConnectionResetError));
+      size_t from = F->len < 3 ? 3 : F->len;
+      F->len += (size_t)n;
+      for (size_t i = from; i < F->len && !head; i++)
+        if (F->in[i] == '\n' && F->in[i - 1] == '\r' && F->in[i - 2] == '\n' && F->in[i - 3] == '\r') head = i + 1;
+    }
+    if (!vex_ws_open_answer(F, head)) return VEX_DONE;
+    vex_AsyncFn_WebSocket_to_WebSocketClose none;
+    memset(&none, 0, sizeof none);
+    F->ws = vex_ws_new(F->max, F->ping, none);
+    F->ws->client = 1;
+    F->ws->fd = F->fd;
+    F->fd = -1;
+    vex_ws_keep_rest(F->ws, F->in + head, F->len - head);
+    free(F->out);
+    free(F->in);
+    F->out = F->in = 0;
+    vex_ws_start(F->ws, F->handler(F->env, F->ws));
+    F->ws->running->on_end = vex_ws_open_handled;
+    F->ws->running->of = F;
+    F->frame.state = 4;
+  }
+  /* fallthrough */
+  case 4: {
+    int step = vex_ws_run(F->ws);
+    if (step == VEX_DONE) vex_ws_open_drop(F);
+    return step;
+  }
+  }
+  return VEX_DONE;
+}
+static void vex_ws_open_cancel(vex_Frame *f) {
+  vex_F_ws_open *F = (vex_F_ws_open *)f;
+  vex_ws_open_drop(F);
+  if (F->result) F->drop(F->result);
+  if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
+}
+/* Borrows the URL and the handler. The limit covers connecting and the handshake. */
+__attribute__((unused)) static vex_Frame *vex_ws_open(const char *url, int64_t max, int64_t ping, int64_t within, vex_Frame *(*handler)(void *, vex_WebSocket), void *env, size_t at, size_t size, void (*drop)(void *)) {
+  vex_F_ws_open *F = vex_frame_new(sizeof *F, vex_ws_open_step, vex_ws_open_cancel);
+  F->url = vex_share(url);
+  F->max = max;
+  F->ping = ping;
+  F->limit = within;
+  F->until = vex_sleep_until(within);
+  F->handler = handler;
+  F->env = vex_share_env(env);
+  F->at = at;
+  F->size = size;
+  F->drop = drop;
+  F->fd = -1;
+  return &F->frame;
+}
+/* The awaiting frame takes the handler's value, or 0 and why no socket was open. */
+__attribute__((unused)) static void *vex_ws_opened(vex_Frame *f, VexError *error) {
+  vex_F_ws_open *F = (vex_F_ws_open *)f;
+  void *b = F->result;
+  *error = F->error;
+  vex_free(F);
+  return b;
 }
 |}
 
@@ -10715,6 +10993,7 @@ let generate (prog : program) (c : checked) : string =
     !points
   in
   (* What frees the block of a value of a channel carrying t, the block a Maybe points to. *)
+  let opens_socket receiver m = m = "open" && ty_of receiver = websocket_request && not (Hashtbl.mem c.methods_tbl ("WebSocketRequest", m)) in
   let chan_drop t =
     let name = sprintf "vex_chan_drop_%s" (mangle t) in
     if not (Hashtbl.mem made name) then begin
@@ -11103,6 +11382,25 @@ let generate (prog : program) (c : checked) : string =
         let x = fresh () and r = fresh () in
         sprintf "({ VexError %s = %s; const char *%s = vex_error_message(%s); %s%s; })" x (gen ret receiver) r x
           (release (ty_of receiver) x) r
+    (* A WebSocket's client: what the handler gives has any type, so the runtime is told
+       where the handler's frame holds it, and how to release it. *)
+    | Method (receiver, "open", args) when opens_socket receiver "open" ->
+        let t = match ty_of e with T_async (T_result (t, _)) | T_result (t, _) -> sub t | _ -> assert false in
+        let handler = T_func (true, [ ("socket", T_web_socket) ], t) in
+        need handler;
+        let name = "vex_ws_open_" ^ mangle t in
+        if not (Hashtbl.mem made name) then begin
+          Hashtbl.add made name ();
+          let view = async_view t and drop = chan_drop t in
+          bprintf bodies
+            "\nstatic vex_Frame *%s(%s r, int64_t within, %s h) {\n  return vex_ws_open(r.f_url, r.f_max_message_size, r.f_ping_every, within, h.fn, h.env, __builtin_offsetof(%s, result), sizeof(%s), %s);\n}\n"
+            name (c_type websocket_request) (c_type handler) view (c_type t) drop;
+          bprintf prototypes "static vex_Frame *%s(%s r, int64_t within, %s h);\n" name (c_type websocket_request) (c_type handler)
+        end;
+        let r = fresh () in
+        gen_call ~borrow:true ~after:(release websocket_request r) ret name
+          [ (sprintf "%s %s = %s; " (c_type websocket_request) r (gen ret receiver), r) ]
+          [ ("within", T_duration); ("handler", handler) ] args
     | Method (receiver, m, args) ->
         (* The receiver, then the arguments, are evaluated in written order. *)
         let rt = ty_of receiver in
@@ -11152,6 +11450,7 @@ let generate (prog : program) (c : checked) : string =
     | Spawn ({ desc = Method (r, ("receive" | "send"), _); _ } as call)
       when (match sub (ty_of r) with T_channel _ | T_sender _ -> true | _ -> false) ->
         spawn_builtin ret call
+    | Spawn ({ desc = Method (r, "open", _); _ } as call) when opens_socket r "open" -> spawn_builtin ret call
     | Spawn call when frame_call call -> sprintf "vex_spawn(%s)" (gen ret call)
     | Spawn call -> spawn_builtin ret call
     (* Only the value of a return, written by gen_stmt. *)
@@ -11828,6 +12127,7 @@ let generate (prog : program) (c : checked) : string =
         | T_http_server when m = "serve" -> true
         | T_http_request when m = "send" -> true
         | T_web_socket -> m <> "close"
+        | _ when opens_socket receiver m -> true
         | T_contract _ -> true
         | (T_user (n, _) | T_error n)
           when (not (Hashtbl.mem c.methods_tbl (n, m)))
@@ -11910,8 +12210,8 @@ let generate (prog : program) (c : checked) : string =
           :: !replaced;
         sprintf "VEX_AWAIT_TASKS(%d, %s);\n  " n l
     (* A channel's frames give a value's block, or a TimeoutError, made into the Result. *)
-    | Some (a, ({ desc = Method (r, (("receive" | "send") as m), _); _ } as call))
-      when (match sub (ty_of r) with T_channel _ | T_sender _ -> true | _ -> false) ->
+    | Some (a, ({ desc = Method (r, (("receive" | "send" | "open") as m), _); _ } as call))
+      when opens_socket r m || (match sub (ty_of r) with T_channel _ | T_sender _ -> true | _ -> false) ->
         let n = point () in
         let start = gen ret call in
         let rt = match sub (ty_of call) with T_async t -> sub t | t -> sub t in
@@ -11923,8 +12223,8 @@ let generate (prog : program) (c : checked) : string =
           else
             let t = match rt with T_result (t, _) -> t | _ -> assert false in
             sprintf
-              "({ VexError vex_e; void *vex_b = vex_chan_received(F->base.frame.callee, &vex_e); F->base.frame.callee = 0; %s vex_r; if (vex_b) { vex_r = (%s){ .ok = 1, .value = *(%s *)vex_b }; vex_free(vex_b); } else vex_r = (%s){ .ok = 0, .error = vex_e }; vex_r; })"
-              rc rc (c_type t) rc
+              "({ VexError vex_e; void *vex_b = %s(F->base.frame.callee, &vex_e); F->base.frame.callee = 0; %s vex_r; if (vex_b) { vex_r = (%s){ .ok = 1, .value = *(%s *)vex_b }; vex_free(vex_b); } else vex_r = (%s){ .ok = 0, .error = vex_e }; vex_r; })"
+              (if m = "open" then "vex_ws_opened" else "vex_chan_received") rc rc (c_type t) rc
         in
         replaced := (a, take) :: !replaced;
         sprintf "VEX_AWAIT(%d, %s);\n  " n start
@@ -15035,12 +15335,12 @@ let load (main_path : string) : program =
   List.iter (fun p -> check_file_names p owner) all;
   (* Every mistake in the imports of every file, before checking what the names mean. *)
   stop_on_errors ();
-  let sockets = List.exists (fun (p : program) -> uses_websockets p.imports) all in
+  with_websockets
   {
     main with
     imports = List.concat_map (fun (p : program) -> List.filter (fun (m, _, _) -> m = "vex") p.imports) all;
-    unions = List.concat_map (fun (p : program) -> p.unions) all @ (if sockets then [ websocket_message ] else []);
-    types = List.concat_map (fun (p : program) -> p.types) all @ (if sockets then websocket_types else []);
+    unions = List.concat_map (fun (p : program) -> p.unions) all;
+    types = List.concat_map (fun (p : program) -> p.types) all;
     contracts = List.concat_map (fun (p : program) -> p.contracts) all;
     funcs = List.concat_map (fun (p : program) -> p.funcs) all;
   }
@@ -15230,10 +15530,11 @@ let ready_tasks : (unit -> unit) Queue.t = Queue.create ()
 
 (* A task, to cancel it while the program goes on, like a server cancels the requests
    still answered once its stop_timeout is over: gone, it is never resumed, it leaves the
-   channel it is parked on, and the tasks it spawned are cancelled with it. *)
-type task_ctl = { mutable gone : bool; mutable parked_at : parked option; mutable children : task_ctl list; parent : task_ctl option }
+   channel it is parked on, and the tasks it spawned are cancelled with it. cleanup then
+   ends what it holds outside the program, like a client's WebSocket. *)
+type task_ctl = { mutable gone : bool; mutable parked_at : parked option; mutable children : task_ctl list; parent : task_ctl option; mutable cleanup : unit -> unit }
 
-let root_ctl = { gone = false; parked_at = None; children = []; parent = None }
+let root_ctl = { gone = false; parked_at = None; children = []; parent = None; cleanup = ignore }
 
 (* The task running. *)
 let current_ctl = ref root_ctl
@@ -15279,7 +15580,7 @@ let stop_point () =
    leaves run_tasks too. *)
 let start_task ?ctl (f : unit -> unit) =
   let parent = !current_ctl in
-  let ctl = match ctl with Some c -> c | None -> { gone = false; parked_at = None; children = []; parent = Some parent } in
+  let ctl = match ctl with Some c -> c | None -> { gone = false; parked_at = None; children = []; parent = Some parent; cleanup = ignore } in
   parent.children <- ctl :: parent.children;
   let ended () = parent.children <- List.filter (fun c -> c != ctl) parent.children in
   let resume go () =
@@ -15326,7 +15627,8 @@ let rec cancel_task ctl =
       ctl.parked_at <- None
   | None -> ());
   (match ctl.parent with Some parent -> parent.children <- List.filter (fun c -> c != ctl) parent.children | None -> ());
-  List.iter cancel_task ctl.children
+  List.iter cancel_task ctl.children;
+  ctl.cleanup ()
 
 let clear_tasks () =
   Queue.clear ready_tasks;
@@ -16414,7 +16716,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
                 Unix.set_nonblock c;
                 (try Unix.setsockopt c Unix.TCP_NODELAY true with Unix.Unix_error _ -> ());
                 incr count;
-                let ctl = { gone = false; parked_at = None; children = []; parent = Some !current_ctl } in
+                let ctl = { gone = false; parked_at = None; children = []; parent = Some !current_ctl; cleanup = ignore } in
                 let ended = ref ignore in
                 (* Once: the number of a closed descriptor may already be another's. *)
                 (ended := fun () -> ended := ignore; try Unix.close c with Unix.Unix_error _ -> ());
@@ -16498,6 +16800,30 @@ let http_parse_response data ~ended ~is_head =
             | `More -> `More
             | `Body b -> `Done { s_status = status; s_broken = false; s_headers = headers; s_body = b; s_open = None }))
 
+(* Connects a descriptor that does not block, up to a time. *)
+let http_connect fd addr until =
+  match Unix.connect fd addr with
+  | () -> `Ok
+  | exception Unix.Unix_error ((Unix.EINPROGRESS | Unix.EWOULDBLOCK | Unix.EAGAIN), _, _) ->
+      wait_for (Socket (fd, true, until, None));
+      if not (fd_ready ~write:true fd) then `Late else (match Unix.getsockopt_error fd with None -> `Ok | Some _ -> `Refused)
+  | exception Unix.Unix_error _ -> `Refused
+
+(* Writes a whole request, up to a time. A server that closed the connection may have
+   answered already, so that is not an error here. *)
+let http_write_until fd out until =
+  let rec write off =
+    if off >= String.length out then `Ok
+    else
+      match Unix.single_write_substring fd out off (String.length out - off) with
+      | k -> write (off + k)
+      | exception Unix.Unix_error (e, _, _) when http_would_block e ->
+          wait_for (Socket (fd, true, until, None));
+          if fd_ready ~write:true fd then write off else `Late
+      | exception Unix.Unix_error _ -> `Ok
+  in
+  write 0
+
 (* request.send(within =): connects, writes the request, reads the response. *)
 let http_send (r : http_request) (ms : int64) =
   if not !http_network then raise No_network;
@@ -16523,31 +16849,13 @@ let http_send (r : http_request) (ms : int64) =
           Buffer.add_string b "connection: close\r\n\r\n";
           Buffer.add_string b r.r_body;
           let out = Buffer.contents b in
-          let connected =
-            match Unix.connect fd a.Unix.ai_addr with
-            | () -> `Ok
-            | exception Unix.Unix_error ((Unix.EINPROGRESS | Unix.EWOULDBLOCK | Unix.EAGAIN), _, _) ->
-                wait_for (Socket (fd, true, until, None));
-                if not (fd_ready ~write:true fd) then `Late
-                else (match Unix.getsockopt_error fd with None -> `Ok | Some _ -> `Refused)
-            | exception Unix.Unix_error _ -> `Refused
-          in
+          let connected = http_connect fd a.Unix.ai_addr until in
           let result =
             match connected with
             | `Late -> late ()
             | `Refused -> failed "ConnectionRefusedError"
             | `Ok -> (
-                let rec write off =
-                  if off >= String.length out then `Ok
-                  else
-                    match Unix.single_write_substring fd out off (String.length out - off) with
-                    | k -> write (off + k)
-                    | exception Unix.Unix_error (e, _, _) when http_would_block e ->
-                        wait_for (Socket (fd, true, until, None));
-                        if fd_ready ~write:true fd then write off else `Late
-                    | exception Unix.Unix_error _ -> `Ok
-                in
-                match write 0 with
+                match http_write_until fd out until with
                 | `Late -> late ()
                 | `Ok ->
                     let data = Buffer.create 4096 and chunk = Bytes.create 65536 in
@@ -16579,6 +16887,101 @@ let http_send (r : http_request) (ms : int64) =
           in
           close ();
           result))
+
+(* A WebSocketRequest's open(within =, handler =): connects, asks for the socket, then is its
+   pump until it is closed and the handler ended. Ok, or the error. *)
+let ws_open url ~max ~ping ms (handler : web_socket -> unit) =
+  if not !http_network then raise No_network;
+  let until = ms_later ms in
+  let failed name = Error (`Named name) in
+  let late () = Error (`Message ("TimeoutError", sprintf "The WebSocket was not open within %Ld millisecond%s." ms (if ms = 1L then "" else "s"))) in
+  let plain =
+    if String.length url >= 5 && String.lowercase_ascii (String.sub url 0 5) = "ws://" then http_url ("http://" ^ String.sub url 5 (String.length url - 5)) else None
+  in
+  match plain with
+  | None -> failed "InvalidWebSocketUrlError"
+  | Some (host, authority, port, target) -> (
+      match (try Unix.getaddrinfo host (string_of_int port) [ Unix.AI_SOCKTYPE Unix.SOCK_STREAM ] with Not_found -> []) with
+      | [] -> failed "HostNotFoundError"
+      | a :: _ -> (
+          let fd = Unix.socket ~cloexec:true a.Unix.ai_family Unix.SOCK_STREAM 0 in
+          Unix.set_nonblock fd;
+          let close () = try Unix.close fd with Unix.Unix_error _ -> () in
+          let ctl = !current_ctl in
+          ctl.cleanup <- close;
+          let refused e =
+            ctl.cleanup <- ignore;
+            close ();
+            e
+          in
+          let key = ws_base64 (!random_source 16) in
+          let ask =
+            sprintf "GET %s HTTP/1.1\r\nhost: %s\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: %s\r\n\r\n" target authority key
+          in
+          match http_connect fd a.Unix.ai_addr until with
+          | `Late -> refused (late ())
+          | `Refused -> refused (failed "ConnectionRefusedError")
+          | `Ok -> (
+              match http_write_until fd ask until with
+              | `Late -> refused (late ())
+              | `Ok -> (
+                  let data = Buffer.create 1024 and chunk = Bytes.create 4096 in
+                  let ended () = failed (if Buffer.length data = 0 then "ConnectionResetError" else "InvalidResponseError") in
+                  let rec read () =
+                    match http_find (Buffer.contents data) "\r\n\r\n" 0 with
+                    | Some h -> Ok (h + 4)
+                    | None when Buffer.length data >= 16384 -> failed "InvalidResponseError"
+                    | None -> (
+                        match Unix.read fd chunk 0 4096 with
+                        | 0 -> ended ()
+                        | k ->
+                            Buffer.add_subbytes data chunk 0 k;
+                            read ()
+                        | exception Unix.Unix_error (e, _, _) when http_would_block e ->
+                            if Unix.gettimeofday () >= until then late ()
+                            else begin
+                              wait_for (Socket (fd, false, until, None));
+                              read ()
+                            end
+                        | exception Unix.Unix_error _ -> ended ())
+                  in
+                  match read () with
+                  | Error e -> refused (Error e)
+                  | Ok head -> (
+                      let data = Buffer.contents data in
+                      let eol = Option.get (http_find data "\r\n" 0) in
+                      let line = String.sub data 0 eol in
+                      let digit c = c >= '0' && c <= '9' in
+                      if
+                        not
+                          (String.length line >= 12 && String.sub line 0 7 = "HTTP/1." && line.[8] = ' ' && line.[9] >= '1' && line.[9] <= '5' && digit line.[10]
+                         && digit line.[11]
+                          && (String.length line = 12 || line.[12] = ' '))
+                      then refused (failed "InvalidResponseError")
+                      else if String.sub line 9 3 <> "101" then
+                        refused (Error (`Message ("WebSocketRefusedError", sprintf "The server did not open a WebSocket: it answered with the status %s." (String.sub line 9 3))))
+                      else
+                        let opened =
+                          match http_header_lines (String.sub data (eol + 2) (head - 2 - eol - 2)) with
+                          | None -> false
+                          | Some headers ->
+                              let get n = Option.value ~default:"" (List.assoc_opt n headers) in
+                              String.lowercase_ascii (get "upgrade") = "websocket"
+                              && http_has_token (get "connection") "upgrade"
+                              && get "sec-websocket-accept" = ws_accept key
+                              && (not (List.mem_assoc "sec-websocket-extensions" headers))
+                              && not (List.mem_assoc "sec-websocket-protocol" headers)
+                        in
+                        if not opened then refused (Error (`Message ("WebSocketRefusedError", "The server did not open a WebSocket: its answer does not fit what was asked.")))
+                        else begin
+                          let ws = ws_new ~client:true ~max ~ping None in
+                          ctl.cleanup <- (fun () -> ws_end ws);
+                          ws_pump ws fd (String.sub data head (String.length data - head)) (fun () ->
+                              handler ws;
+                              (1000, ""));
+                          ctl.cleanup <- ignore;
+                          Ok ()
+                        end)))))
 
 (* The console's input, a line at a time, without its "\n": None once it ended. vexc --run
    reads stdin, after writing out what was printed so far; the playground asks the page. *)
@@ -16996,7 +17399,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
           | d -> d
         in
         let cell = { task_result = None; task_cancel = ignore } and env = !frozen in
-        let ctl = { gone = false; parked_at = None; children = []; parent = Some !current_ctl } in
+        let ctl = { gone = false; parked_at = None; children = []; parent = Some !current_ctl; cleanup = ignore } in
         cell.task_cancel <- (fun () -> cancel_task ctl);
         start_task ~ctl (fun () -> cell.task_result <- Some (eval env { call with desc }));
         V_task cell
@@ -17077,6 +17480,15 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
                 | _ -> failwith "with_header")
             | _ -> failwith ("HttpResponse." ^ m))
         | V_enum ("HttpStatus", v) when m = "code" -> V_int (Int64.of_int (http_status_code v))
+        | V_record ("WebSocketRequest", _) when m = "open" && not (Hashtbl.mem c.methods_tbl ("WebSocketRequest", m)) -> (
+            let result = ref V_nothing in
+            match (field rv "url", field rv "max_message_size", field rv "ping_every", arg "within") with
+            | V_string url, V_int max, V_duration ping, V_duration ms -> (
+                match ws_open url ~max ~ping ms (fun ws -> result := apply (arg "handler") [ V_web_socket ws ]) with
+                | Ok () -> V_ok !result
+                | Error (`Named name) -> error name
+                | Error (`Message (kind, text)) -> V_error (V_message_error (kind, text)))
+            | _ -> failwith "open")
         | V_web_socket ws -> (
             let within () = match arg "within" with V_duration ms -> ms | _ -> failwith "within" in
             match m with
@@ -17904,6 +18316,7 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
     List.iter (fun n -> Hashtbl.replace owner n main) (declared_names main);
     check_file_names main owner;
     stop_on_errors ();
+    let main = with_websockets main in
     let code =
       recover None (fun () ->
           let c = check main in
@@ -17945,7 +18358,7 @@ let run_start (name : string) (src : string) : (run_session, (pos * string) list
   match check_source ~layout:false name src with
   | Error e -> Error e
   | Ok _ ->
-      let main = parse (lex name src) in
+      let main = with_websockets (parse (lex name src)) in
       let c = check main in
       let session = { out = Buffer.create 256; lines = Queue.create (); input_ended = false; code = ref None } in
       let print line = Buffer.add_string session.out line; Buffer.add_char session.out '\n' in

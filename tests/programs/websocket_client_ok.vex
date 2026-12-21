@@ -1,0 +1,161 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketText
+
+type Echo {
+    url: String
+    limit: Duration
+}
+
+async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocketError> {
+    variable message: WebSocketMessage = try await socket.receive(within = echo.limit)
+
+    variable sent: Result<Nothing, WebSocketError> = match message {
+        WebSocketText -> await socket.send(text = message.text, within = echo.limit)
+        WebSocketBytes -> await socket.send_bytes(bytes = message.bytes, within = echo.limit)
+    }
+
+    try sent
+
+    return again await echo.answer(socket = socket)
+}
+
+function (echo: Echo) show(opened: Result<String, WebSocketConnectError>): String {
+    return match opened {
+        Result.Ok(text: String) -> text
+        Result.Error(error: WebSocketConnectError) -> error.message()
+    }
+}
+
+type Talk {
+    texts: List<String>
+    count: Integer
+}
+
+variable echo: Echo = Echo(url = "ws://127.0.0.1:18096/", limit = Duration.seconds(value = 5))
+variable room: WebSocketRequest = WebSocketRequest(url = echo.url, max_message_size = 100000, ping_every = Duration.seconds(value = 30))
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18096, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = 100000, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+        return match await echo.answer(socket = socket) {
+            Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
+            Result.Error(error: WebSocketError) -> {
+                variable logged: Result<Nothing, OutputError> = await Output.log(message = error.message())
+
+                yield WebSocketClose(code = 1000, reason = "")
+            }
+        }
+    })
+})
+
+// The handler's result is any value, which open gives.
+variable talk: Result<Talk, WebSocketConnectError> = await room.open(within = echo.limit, handler = async function (socket: WebSocket): Talk {
+    variable sent: Result<Nothing, WebSocketError> = await socket.send_bytes(bytes = echo.url.to_bytes(), within = echo.limit)
+
+    return match await socket.receive(within = echo.limit) {
+        Result.Ok(message: WebSocketMessage) -> match message {
+            WebSocketText -> Talk(texts = [message.text], count = 0)
+            WebSocketBytes -> Talk(texts = [echo.url], count = message.bytes.length())
+        }
+        Result.Error(error: WebSocketError) -> Talk(texts = [error.message()], count = -1)
+    }
+})
+
+variable shown: String = match talk {
+    Result.Ok(value: Talk) -> "${value.count} bytes came back"
+    Result.Error(error: WebSocketConnectError) -> error.message()
+}
+
+variable first: Result<Nothing, OutputError> = await Output.log(message = shown)
+
+// Cancelled while its handler waits, a client hangs up.
+variable waiting: Task<Result<String, WebSocketConnectError>> = spawn room.open(within = echo.limit, handler = async function (socket: WebSocket): String {
+    await Clock.sleep(duration = Duration.minutes(value = 1))
+
+    return echo.url
+})
+
+variable gone: Result<Result<String, WebSocketConnectError>, TimeoutError> = await waiting(within = Duration.milliseconds(value = 200))
+
+variable second: Result<Nothing, OutputError> = await Output.log(message = match gone {
+    Result.Ok -> "not cancelled"
+    Result.Error(error: TimeoutError) -> error.message()
+})
+
+// Several at once, one of them closing with a code of its own.
+variable codes: List<Integer> = [1, 2, 3]
+
+variable talks: List<Task<Result<String, WebSocketConnectError>>> = codes.map(with = function (code: Integer): Task<Result<String, WebSocketConnectError>> {
+    return spawn room.open(within = echo.limit, handler = async function (socket: WebSocket): String {
+        variable sent: Result<Nothing, WebSocketError> = await socket.send(text = "hello ${code}", within = echo.limit)
+
+        return match await socket.receive(within = echo.limit) {
+            Result.Ok(message: WebSocketMessage) -> match message {
+                WebSocketText -> message.text
+                WebSocketBytes -> "bytes"
+            }
+            Result.Error(error: WebSocketError) -> error.message()
+        }
+    })
+})
+
+variable said: List<Result<String, WebSocketConnectError>> = await talks.all()
+
+variable third: Result<Nothing, OutputError> = await Output.log(message = said.map(with = function (one: Result<String, WebSocketConnectError>): String {
+    return echo.show(opened = one)
+}).join(separator = ", "))
+
+variable closed: Result<String, WebSocketConnectError> = await room.open(within = echo.limit, handler = async function (socket: WebSocket): String {
+    await socket.close(code = 4001, reason = "enough")
+
+    return match await socket.receive(within = echo.limit) {
+        Result.Ok -> "a message"
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+})
+
+variable fourth: Result<Nothing, OutputError> = await Output.log(message = echo.show(opened = closed))
+
+// The server stops while a client listens.
+variable listening: Task<Result<String, WebSocketConnectError>> = spawn room.open(within = echo.limit, handler = async function (socket: WebSocket): String {
+    variable sent: Result<Nothing, WebSocketError> = await socket.send(text = "ready", within = echo.limit)
+    variable ready: Result<WebSocketMessage, WebSocketError> = await socket.receive(within = echo.limit)
+
+    await stop.now()
+
+    return match await socket.receive(within = echo.limit) {
+        Result.Ok -> "a message"
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+})
+
+variable served: Result<Nothing, ServeError> = await serving
+variable heard: Result<String, WebSocketConnectError> = await listening
+variable fifth: Result<Nothing, OutputError> = await Output.log(message = echo.show(opened = heard))
+
+return 0

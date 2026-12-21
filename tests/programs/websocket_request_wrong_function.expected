@@ -1,0 +1,3 @@
+websocket_request_wrong_function.vex:10:64
+A WebSocketRequest has no function "send". It has: open(within = <Duration>, handler = async function (socket: WebSocket): ... { ... }).
+(does not compile)

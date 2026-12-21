@@ -1492,6 +1492,51 @@ variable response: HttpResponse = HttpResponse.websocket(origins = ["https://exa
 })
 ```
 
+A program opens a WebSocket to a server with a [WebSocketRequest](#websocketrequest), like a test does with its own server. [open](#open-websocketrequest) connects, gives the socket to its handler, and gives back what the handler returns:
+
+```typescript
+from vex import Duration
+from vex import Result
+from vex import String
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketText
+
+type Visitor {
+  name: String
+}
+
+// Says a name, and gives the first answer.
+async function (visitor: Visitor) greet(socket: WebSocket): Result<String, WebSocketError> {
+  try await socket.send(text = visitor.name, within = Duration.seconds(value = 5))
+
+  variable message: WebSocketMessage = try await socket.receive(within = Duration.seconds(value = 5))
+
+  return Result.Ok(value = match message {
+    WebSocketText -> message.text
+    WebSocketBytes -> "bytes"
+  })
+}
+
+variable visitor: Visitor = Visitor(name = "ada")
+variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/", max_message_size = 65536, ping_every = Duration.seconds(value = 30))
+
+// From the echo server above: Result.Ok, holding a Result.Ok with "ada".
+variable greeted: Result<Result<String, WebSocketError>, WebSocketConnectError> = await request.open(within = Duration.seconds(value = 5), handler = async function (socket: WebSocket): Result<String, WebSocketError> {
+  return await visitor.greet(socket = socket)
+})
+```
+
+- **The socket lives as long as its handler**: once the handler returned, the socket is closed with the code 1000, unless it is closed already, so none is left open by mistake. Both sides use a [WebSocket](#websocket) the same way.
+- **`within` covers connecting**, until the server accepted. The waits on the socket have their own limits.
+- **Two errors, two places**: a `WebSocketConnectError` when no socket was opened, and what the handler makes of a `WebSocketError` after that. See [WebSocket errors](#websocket-errors).
+- **Plain `ws://` only**: `wss://` comes with HTTPS. The client sends no `Origin`, asks for no extension and no subprotocol, and does not follow a redirection.
+- The playground has no network: `open` stops the program with a message saying so.
+
 [Back to Functions](#functions)
 
 #### Anonymous functions
@@ -2317,6 +2362,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `HttpError` | A request [sent](#send-httprequest) got no response: see [HTTP errors](#http-errors). |
 | `InvalidHeaderError` | A header given with [with_header](#with_header-httprequest) cannot be sent: see [HTTP errors](#http-errors). |
 | `WebSocketError` | A [WebSocket](#websockets) closed, or a wait on it lasted too long: see [WebSocket errors](#websocket-errors). |
+| `WebSocketConnectError` | A [WebSocketRequest](#websocketrequest) opened no WebSocket: see [WebSocket errors](#websocket-errors). |
 
 Every error has a `message()`.
 
@@ -2481,6 +2527,18 @@ Reading JSON with [parse_json](#parse_json-string) gives a `JsonError`, a union 
 | `ConnectionLostError` | The connection ended without a close, did not answer a ping, or was cut after a send that took too long. | `The connection was lost: the other side hung up without closing the WebSocket.` |
 | `WebSocketProtocolError` | The other side sent what the protocol does not allow, or a message larger than `max_message_size`. It is told so, with the code 1002, 1007 or 1009. | `The other side sent a message larger than 65536 bytes.` |
 | `TimeoutError` | No message came within `within`, or the other side did not take one in that time. | `Nothing was received within 5000 milliseconds.` |
+
+[open](#open-websocketrequest) gives a `WebSocketConnectError` when it opened no socket:
+
+| Error | When | Message, like |
+|---|---|---|
+| `InvalidWebSocketUrlError` | The URL is not a plain WebSocket address. | `The URL is not valid: a plain WebSocket address is written like ws://localhost:8080/chat (wss comes later).` |
+| `HostNotFoundError` | No address has this name. | `The host was not found.` |
+| `ConnectionRefusedError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
+| `ConnectionResetError` | The server closed the connection before any answer. | `The connection was reset.` |
+| `InvalidResponseError` | The server's answer is not HTTP/1.x, stops before its end, or has more than 16 KB of headers. | `The server's answer is not valid HTTP.` |
+| `WebSocketRefusedError` | The server answered, but did not open the WebSocket. | `The server did not open a WebSocket: it answered with the status 403.` |
+| `TimeoutError` | The server did not accept within `within`. | `The WebSocket was not open within 5000 milliseconds.` |
 
 [Back to Error handling](#error-handling)
 
@@ -2818,6 +2876,7 @@ The functions of every built-in type.
 - [WebSocket](#websocket)
 - [WebSocketMessage](#websocketmessage)
 - [WebSocketClose](#websocketclose)
+- [WebSocketRequest](#websocketrequest)
 - [Stop](#stop)
 - [JSON](#json)
 
@@ -7316,7 +7375,7 @@ variable code: Integer = HttpStatus.NotFound.code()
 
 #### WebSocket
 
-A WebSocket is an open connection carrying messages both ways, given to the handler of [HttpResponse.websocket](#websocket-httpresponse-static): see [WebSockets](#websockets). It can be given to functions and to spawned tasks, and used by several at once.
+A WebSocket is an open connection carrying messages both ways, given to the handler of [HttpResponse.websocket](#websocket-httpresponse-static) on a server, or of [open](#open-websocketrequest) on a client: see [WebSockets](#websockets). It can be given to functions and to spawned tasks, and used by several at once.
 
 - [receive (WebSocket)](#receive-websocket)
 - [send (WebSocket)](#send-websocket)
@@ -7405,6 +7464,51 @@ from vex import WebSocketClose
 
 variable full: WebSocketClose = WebSocketClose(code = 4001, reason = "The room is full.")
 ```
+
+[Back to API](#api)
+
+#### WebSocketRequest
+
+Where a client opens a [WebSocket](#websockets), and the settings of that socket: `max_message_size`, in bytes, for the messages it receives, and `ping_every`, how long the server may stay silent before it is asked whether it is still there. Both are checked when compiling, once written in the code; the URL is checked by [open](#open-websocketrequest).
+
+```typescript
+from vex import Duration
+from vex import WebSocketRequest
+
+variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/chat", max_message_size = 65536, ping_every = Duration.seconds(value = 30))
+```
+
+- [open (WebSocketRequest)](#open-websocketrequest)
+
+##### open (WebSocketRequest)
+
+Connects to the server, up to `within`, then runs `handler` with the open socket, and gives what it returned, of any type `T`, once the socket is closed. A socket still open then is closed with the code 1000, and the server has 5 seconds to answer. Fails with a `WebSocketConnectError` when no socket was opened: see [WebSocket errors](#websocket-errors).
+
+<!-- skip -->
+```typescript
+async function (request: WebSocketRequest) open(within: Duration, handler: async function (socket: WebSocket): T): Result<T, WebSocketConnectError>
+```
+
+```typescript
+from vex import Boolean
+from vex import Duration
+from vex import Result
+from vex import WebSocket
+from vex import WebSocketConnectError
+from vex import WebSocketRequest
+
+variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/chat", max_message_size = 65536, ping_every = Duration.seconds(value = 30))
+
+// Whether the text was sent, or a ConnectionRefusedError when nothing listens on port 8080.
+variable sent: Result<Boolean, WebSocketConnectError> = await request.open(within = Duration.seconds(value = 5), handler = async function (socket: WebSocket): Boolean {
+  return match await socket.send(text = "hello", within = Duration.seconds(value = 5)) {
+    Result.Ok -> Boolean.True
+    Result.Error -> Boolean.False
+  }
+})
+```
+
+[Back to WebSocketRequest](#websocketrequest)
 
 [Back to API](#api)
 
@@ -7673,7 +7777,9 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - pings are sent and answered by the runtime, one message at most waits to be received, and a send past its limit cuts the connection;
         - a server that stops closes each WebSocket with the code 1001, and lets the handlers return for up to `stop_timeout`;
         - no compression (permessage-deflate) and no subprotocols.
-      - [ ] **A WebSocket client**, plain `ws://`, so a test can open one to its own server.
+      - [x] **A WebSocket client**, plain `ws://`: `await WebSocketRequest(url = ..., max_message_size = ..., ping_every = ...).open(within = ..., handler = async function (socket: WebSocket): T { ... })` gives what the handler returned, or a `WebSocketConnectError`. The socket lives as long as its handler, so it cannot be left open. See [WebSockets](#websockets).
+        - a test opens 1,500 sockets one after the other to its own server, then sends 5,000 messages on one, in constant memory; both sides are also tried against another that breaks the protocol;
+        - [ ] to discuss: `with_header` on a `WebSocketRequest`, to send an origin, a cookie or a token.
       - [ ] **A live chat**, in [examples](examples): a room task holding the members, a WebSocket per person, messages sent to everyone in the room.
       - [ ] **An HTTP client with TLS** (OpenSSL), for HTTPS addresses.
     - [x] **Console input**: reading what the user types, or what is piped in, a line at a time, with `Input.line()`, or with `Input.lines()` and an `InputReader`, in constant memory. In the playground, each line is typed under the program's output. See [Input](#input).

@@ -1,0 +1,129 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketText
+
+type Echo {
+    url: String
+    limit: Duration
+}
+
+async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocketError> {
+    variable message: WebSocketMessage = try await socket.receive(within = echo.limit)
+
+    variable sent: Result<Nothing, WebSocketError> = match message {
+        WebSocketText -> await socket.send(text = message.text, within = echo.limit)
+        WebSocketBytes -> await socket.send_bytes(bytes = message.bytes, within = echo.limit)
+    }
+
+    try sent
+
+    return again await echo.answer(socket = socket)
+}
+
+// Opens a WebSocket a round, and says one thing.
+async function (echo: Echo) open(left: Integer, total: Integer): Result<Integer, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable opened: Result<Result<String, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = echo.url, max_message_size = 1000, ping_every = Duration.seconds(value = 30)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<String, WebSocketError> {
+                try await socket.send(text = "round ${left}", within = echo.limit)
+
+                return match try await socket.receive(within = echo.limit) {
+                    WebSocketText(message: WebSocketText) -> Result.Ok(value = message.text)
+                    WebSocketBytes -> Result.Ok(value = "")
+                }
+            })
+
+            variable size: Integer = match opened {
+                Result.Ok(answer: Result<String, WebSocketError>) -> match answer {
+                    Result.Ok(text: String) -> text.length()
+                    Result.Error -> 0
+                }
+                Result.Error -> 0
+            }
+
+            variable next: Integer = try left.subtract(value = 1)
+            variable sum: Integer = try total.add(value = size)
+
+            return again await echo.open(left = next, total = sum)
+        }
+        Boolean.False -> Result.Ok(value = total)
+    }
+}
+
+// Sends a message a round on one socket.
+async function (echo: Echo) say(socket: WebSocket, left: Integer): Result<Nothing, WebSocketError> {
+    return match left.subtract(value = 1) {
+        Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
+            Boolean.True -> Result.Ok
+            Boolean.False -> {
+                try await socket.send(text = "round ${left}", within = echo.limit)
+
+                variable back: WebSocketMessage = try await socket.receive(within = echo.limit)
+
+                return again await echo.say(socket = socket, left = next)
+            }
+        }
+        Result.Error -> Result.Ok
+    }
+}
+
+variable echo: Echo = Echo(url = "ws://127.0.0.1:18095/", limit = Duration.seconds(value = 5))
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18095, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = 100000, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+        return match await echo.answer(socket = socket) {
+            Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
+            Result.Error -> WebSocketClose(code = 1000, reason = "")
+        }
+    })
+})
+
+variable total: Result<Integer, OverflowError> = await echo.open(left = 1500, total = 0)
+
+variable said: Result<Result<Nothing, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = echo.url, max_message_size = 1000, ping_every = Duration.seconds(value = 30)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<Nothing, WebSocketError> {
+    return await echo.say(socket = socket, left = 5000)
+})
+
+await stop.now()
+
+variable served: Result<Nothing, ServeError> = await serving
+
+variable counted: Result<Nothing, OutputError> = await Output.log(message = match total {
+    Result.Ok(value: Integer) -> "${value} characters back"
+    Result.Error -> "overflow"
+})
+
+variable ended: Result<Nothing, OutputError> = await Output.log(message = match said {
+    Result.Ok(result: Result<Nothing, WebSocketError>) -> match result {
+        Result.Ok -> "all said"
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+    Result.Error(error: WebSocketConnectError) -> error.message()
+})
+
+return 0
