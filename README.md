@@ -1082,6 +1082,48 @@ No task can be forgotten, and so no error can be lost either. The compiler check
 
 Any async call can be spawned, your own functions and the built-in ones like [`Clock.sleep`](#sleep-clock) or [`File.content`](#content-file). A task never runs on another core: tasks spread over the CPU's cores are planned for a later version.
 
+A program that runs until it is stopped, like a server, is a loop written with [`return again await`](#repeating), with no other way to end. Ctrl-C stops it.
+
+```typescript
+from vex import Clock
+from vex import Duration
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Metronome {
+  sound: String
+}
+
+// Ticks every second, until Ctrl-C.
+async function (metronome: Metronome) tick(): Result<Nothing, OutputError> {
+  try await Output.log(message = metronome.sound)
+
+  await Clock.sleep(duration = Duration.seconds(value = 1))
+
+  return again await metronome.tick()
+}
+
+variable metronome: Metronome = Metronome(sound = "tick")
+
+return match await metronome.tick() {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
+```
+
+Ctrl-C (SIGINT), SIGTERM or SIGHUP stops a program the same way, whatever it does:
+
+- every task stops at its next `await`, the top level included, and each round of a `return again await` loop counts as one, even a round that waits for nothing;
+- stopping is not an error: no `match` arm runs for it, and nothing is returned;
+- each task frees every value it holds on the way out, and the tasks it spawned and has not awaited yet, so a stopped program frees everything;
+- the program prints nothing more, and ends by the signal itself, so the shell sees 130 for Ctrl-C, 143 for SIGTERM and 129 for SIGHUP. Every line written with `Output.log` before is out, since each one is written whole;
+- a long computation with no `await` in it goes on until it reaches one. A second Ctrl-C ends the program at once, without waiting.
+
+A signal ignored when the program started stays ignored, like SIGHUP for a program started with `nohup`, so it keeps running once the terminal is closed. In the playground, the Stop button ends the program at once, at any point.
+
 [Back to Functions](#functions)
 
 #### Anonymous functions
@@ -1301,7 +1343,7 @@ Every loop shows in the code:
 
 - `again` only follows `return`, and calls the function it is written in, on any value of its type: the receiver can be the loop's state, like `return again next.settle()`.
 - A last step that calls the function itself without `again` does not compile. In a match, the arm becomes a block that leaves with `return again`.
-- In an async function, the next round is awaited like any async call: `return again await server.serve()`.
+- In an async function, the next round is awaited like any async call: `return again await server.serve()`. A program that runs until Ctrl-C is such a loop: see [Tasks](#tasks).
 - Each round frees what it made before the next one starts, except what it passes on, so a loop running for months uses as much memory as on its first round.
 
 A function that still has work to do after calling itself, like joining texts with the result, is not a loop: each call waits for the next one, and a few tens of thousands of calls deep, the program stops.
@@ -6526,7 +6568,13 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - `Clock.sleep` cannot fail, so it gives `Nothing`; it waits at least the duration, through the event loop's timers, `vexc --run`'s scheduler, or `setTimeout` in the playground;
         - a loop written with `return again await` that sleeps each round runs in constant memory, and the tests check that a sleeping program never ends sooner than it should.
       - [ ] **Timeouts**: a built-in that can wait long takes its own limit, like `channel.receive(within = ...)`, with a `TimeoutError` in its union, so each timeout shows in the call and in the errors to match.
-      - [ ] **Stopping with Ctrl-C**: a program that runs until it is stopped is written with `return again await`, with no new keyword. Ctrl-C (SIGINT) or SIGTERM cancels every task at its next `await`, the top level included; each frees its values on the way out, so a stopped program frees everything too, and it ends with 130 or 143, like shells expect. A second Ctrl-C ends it at once.
+      - [x] **Stopping with Ctrl-C**: a program that runs until it is stopped is written with `return again await`, with no new keyword. Ctrl-C (SIGINT), SIGTERM or SIGHUP cancels every task at its next `await`, the top level included; each frees its values on the way out, so a stopped program frees everything too, and it ends by the signal, with 130, 143 or 129, like shells expect. A second Ctrl-C ends it at once. See [Tasks](#tasks).
+        - stopping is not an error: no `match` arm runs for it and nothing is returned, and nothing is printed;
+        - each round of a `return again await` loop is a place where it stops, even a round that waits for nothing; a long computation with no `await` goes on until its next one;
+        - in the C code, a signal only records itself and wakes the event loop through a pipe, so a task waiting for input or sleeping stops too; each async function gets a function releasing what its frame holds at each place where it waits, and a frame frees the tasks it spawned and has not awaited before its own values;
+        - `vexc --run` drops each task's continuation at its next `await`, with the same output and exit codes; in the playground, the Stop button already drops every task at once, which is all a stop does there, since nothing is freed by hand;
+        - a signal ignored when the program started, like SIGHUP under `nohup`, stays ignored;
+        - the tests send programs SIGINT, SIGTERM and SIGHUP while their tasks sleep, wait for input, hold values in a match arm, or are spawned and not awaited, and check that nothing is left alive.
       - [ ] **Channels**: a `Channel<T>` carries values from task to task, with `send` and `receive`. State shared between connections, like the people in a chat room, is owned by one task, as the parameters of its loop: `return again await room.listen(members = next)`. Values still never change, and no state is ever touched by two tasks. A question that needs an answer sends a channel to reply on.
       - [ ] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy.
         - `HttpServer(port = 8080, max_body_size = ..., header_timeout = ..., stop_timeout = ...)` holds the server's settings, all written until default values exist in 0.4; `server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse { ... })` runs it, and gives a `ServeError` (`PortInUseError`, `PortPermissionError`, `AddressError`) only when it cannot start;
