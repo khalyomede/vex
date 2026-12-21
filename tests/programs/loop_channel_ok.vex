@@ -2,14 +2,16 @@ platform console
 
 from vex import Boolean
 from vex import Channel
+from vex import Duration
 from vex import Integer
-from vex import Maybe
+from vex import Nothing
 from vex import Output
 from vex import OverflowError
 from vex import Result
 from vex import Sender
 from vex import String
 from vex import Task
+from vex import TimeoutError
 
 // A value carrying a text, a channel to answer on, and a sender of the channel it goes
 // through, which only its receiving end frees.
@@ -37,17 +39,15 @@ async function (producer: Producer) produce(notes: Sender<Note>, left: Integer):
     return match left.is_greater_than(value = 0) {
         Boolean.True -> {
             variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
-
-            await notes.send(value = Note(text = "${producer.name} ${left}", answer = answers.sender(), back = notes))
-
+            variable sent: Result<Nothing, TimeoutError> = await notes.send(value = Note(text = "${producer.name} ${left}", answer = answers.sender(), back = notes), within = Duration.seconds(value = 5))
             variable next: Integer = try left.subtract(value = 1)
 
             return match next.is_multiple_of(value = 100) {
-                Boolean.True -> match await answers.receive() {
-                    Maybe.Some(value: Integer) -> {
+                Boolean.True -> match await answers.receive(within = Duration.seconds(value = 5)) {
+                    Result.Ok(value: Integer) -> {
                         return again await producer.produce(notes = notes, left = next)
                     }
-                    Maybe.None -> Result.Ok(value = -1)
+                    Result.Error -> Result.Ok(value = -1)
                 }
                 Boolean.False -> {
                     return again await producer.produce(notes = notes, left = next)
@@ -62,15 +62,15 @@ type Consumer {
     name: String
 }
 
-// Counts the notes until no task can send any more, answering each hundredth one.
+// Counts the notes until none came for 100 milliseconds, answering each hundredth one.
 async function (consumer: Consumer) consume(notes: Channel<Note>, count: Integer): Result<Integer, OverflowError> {
-    return match await notes.receive() {
-        Maybe.Some(note: Note) -> {
+    return match await notes.receive(within = Duration.milliseconds(value = 100)) {
+        Result.Ok(note: Note) -> {
             variable next: Integer = try count.add(value = 1)
 
             variable answered: Boolean = match next.is_multiple_of(value = 100) {
                 Boolean.True -> {
-                    await note.answer.send(value = next)
+                    variable answered: Result<Nothing, TimeoutError> = await note.answer.send(value = next, within = Duration.seconds(value = 5))
 
                     yield Boolean.True
                 }
@@ -79,7 +79,7 @@ async function (consumer: Consumer) consume(notes: Channel<Note>, count: Integer
 
             return again await consumer.consume(notes = notes, count = next)
         }
-        Maybe.None -> Result.Ok(value = count)
+        Result.Error -> Result.Ok(value = count)
     }
 }
 

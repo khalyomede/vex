@@ -1,13 +1,15 @@
 platform console
 
 from vex import Channel
-from vex import Maybe
+from vex import Duration
+from vex import Nothing
 from vex import Output
 from vex import OutputError
 from vex import Result
 from vex import Sender
 from vex import String
 from vex import Task
+from vex import TimeoutError
 
 // Each note holds a sender of the channel it waits in: once the receiving end is gone,
 // the notes still waiting are freed with it, and so is the channel.
@@ -22,29 +24,27 @@ type Owner {
 
 // Takes one note, then ends, while two more still wait in the channel.
 async function (owner: Owner) take_one(notes: Channel<Note>): Result<String, OutputError> {
-    return match await notes.receive() {
-        Maybe.Some(note: Note) -> {
+    return match await notes.receive(within = Duration.seconds(value = 5)) {
+        Result.Ok(note: Note) -> {
             try await Output.log(message = "${owner.name} took ${note.text}")
 
             yield Result.Ok(value = note.text)
         }
-        Maybe.None -> Result.Ok(value = "nothing")
+        Result.Error -> Result.Ok(value = "nothing")
     }
 }
 
 variable notes: Channel<Note> = Channel<Note>(capacity = 3)
 variable sender: Sender<Note> = notes.sender()
-
-await sender.send(value = Note(text = "first", back = sender))
-await sender.send(value = Note(text = "second", back = sender))
-await sender.send(value = Note(text = "third", back = sender))
-
+variable first: Result<Nothing, TimeoutError> = await sender.send(value = Note(text = "first", back = sender), within = Duration.seconds(value = 5))
+variable second: Result<Nothing, TimeoutError> = await sender.send(value = Note(text = "second", back = sender), within = Duration.seconds(value = 5))
+variable third: Result<Nothing, TimeoutError> = await sender.send(value = Note(text = "third", back = sender), within = Duration.seconds(value = 5))
 variable owner: Task<Result<String, OutputError>> = spawn Owner(name = "owner").take_one(notes = notes)
 variable taken: Result<String, OutputError> = await owner
 
 // No task receives any more: the value is freed at once, and the channel still counts it,
 // so it is as full as before.
-await sender.send(value = Note(text = "fourth", back = sender))
+variable fourth: Result<Nothing, TimeoutError> = await sender.send(value = Note(text = "fourth", back = sender), within = Duration.seconds(value = 5))
 
 return match await Output.log(message = "sent after the owner ended") {
     Result.Ok -> 0

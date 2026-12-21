@@ -1,0 +1,6 @@
+Nothing was received within 100 milliseconds.
+probe got 7
+The channel stayed full for 100 milliseconds, so the value was not sent.
+probe got 1
+Nothing was received within 1 millisecond.
+exit 0

@@ -1,0 +1,67 @@
+platform console
+
+from vex import Channel
+from vex import Duration
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Pager {
+    name: String
+}
+
+// Sends at its first turn.
+async function (pager: Pager) page(to: Sender<Integer>, number: Integer): Result<Nothing, TimeoutError> {
+    return await to.send(value = number, within = Duration.seconds(value = 5))
+}
+
+function (pager: Pager) describe(received: Result<Integer, TimeoutError>): String {
+    return match received {
+        Result.Ok(value: Integer) -> "${pager.name} got ${value}"
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+}
+
+async function (pager: Pager) run(inbox: Channel<Integer>): Result<Nothing, OutputError> {
+    variable to_inbox: Sender<Integer> = inbox.sender()
+
+    // A limit of 0 still lets the tasks ready to run go first: the one spawned here sends
+    // before the limit is over, and its value wins.
+    variable paging: Task<Result<Nothing, TimeoutError>> = spawn pager.page(to = to_inbox, number = 1)
+    variable first: Result<Integer, TimeoutError> = await inbox.receive(within = Duration.milliseconds(value = 0))
+    variable paged: Result<Nothing, TimeoutError> = await paging
+
+    try await Output.log(message = pager.describe(received = first))
+
+    // With no task to send, a limit of 0 gives up right after the others had their turn.
+    variable second: Result<Integer, TimeoutError> = await inbox.receive(within = Duration.milliseconds(value = 0))
+
+    try await Output.log(message = pager.describe(received = second))
+
+    // A send to a full channel with a limit of 0 waits for the receiver spawned just
+    // before, which makes room first.
+    variable filled: Result<Nothing, TimeoutError> = await to_inbox.send(value = 2, within = Duration.milliseconds(value = 0))
+    variable taking: Task<Result<Integer, TimeoutError>> = spawn inbox.receive(within = Duration.seconds(value = 5))
+    variable third: Result<Nothing, TimeoutError> = await to_inbox.send(value = 3, within = Duration.milliseconds(value = 0))
+    variable taken: Result<Integer, TimeoutError> = await taking
+
+    try await Output.log(message = pager.describe(received = taken))
+
+    return await Output.log(message = match third {
+        Result.Ok -> "${pager.name} sent 3"
+        Result.Error(error: TimeoutError) -> error.message()
+    })
+}
+
+variable inbox: Channel<Integer> = Channel<Integer>(capacity = 1)
+
+return match await Pager(name = "pager").run(inbox = inbox) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,15 +1,17 @@
 platform console
 
 from vex import Channel
-from vex import Maybe
+from vex import Duration
+from vex import Result
 from vex import Sender
 from vex import String
+from vex import TimeoutError
 
 variable inbox: Channel<String> = Channel<String>(capacity = 1)
 variable to_inbox: Sender<String> = inbox.sender()
 
-to_inbox.send(value = "lost")
+to_inbox.send(value = "lost", within = Duration.seconds(value = 1))
 
-variable next: Maybe<String> = inbox.receive()
+variable next: Result<String, TimeoutError> = inbox.receive(within = Duration.seconds(value = 1))
 
 return 0

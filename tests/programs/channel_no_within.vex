@@ -1,0 +1,16 @@
+platform console
+
+from vex import Channel
+from vex import Integer
+from vex import Nothing
+from vex import Result
+from vex import Sender
+from vex import TimeoutError
+
+variable inbox: Channel<Integer> = Channel<Integer>(capacity = 1)
+variable to_inbox: Sender<Integer> = inbox.sender()
+variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = 1)
+variable received: Result<Integer, TimeoutError> = await inbox.receive()
+variable late: Result<Integer, TimeoutError> = await inbox.receive(within = 100)
+
+return 0

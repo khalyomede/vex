@@ -1,0 +1,61 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Duration
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import TimeoutError
+
+type Note {
+    text: String
+    back: Sender<Note>
+}
+
+type Waiter {
+    name: String
+}
+
+// Each round, a send to a full channel and a receive on an empty one both give up at once,
+// so a million rounds show that the limits and the notes not sent do not pile up.
+async function (waiter: Waiter) wait(full: Sender<Note>, empty: Channel<Note>, left: Integer, timeouts: Integer): Result<Integer, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable sent: Result<Nothing, TimeoutError> = await full.send(value = Note(text = "${waiter.name} ${left}", back = full), within = Duration.milliseconds(value = 0))
+            variable received: Result<Note, TimeoutError> = await empty.receive(within = Duration.milliseconds(value = 0))
+
+            variable gave_up: Integer = match sent {
+                Result.Ok -> 0
+                Result.Error -> 1
+            }
+
+            variable count: Integer = match received {
+                Result.Ok -> try timeouts.add(value = gave_up)
+                Result.Error -> try timeouts.add(value = gave_up)
+            }
+
+            variable next: Integer = try left.subtract(value = 1)
+
+            return again await waiter.wait(full = full, empty = empty, left = next, timeouts = count)
+        }
+        Boolean.False -> Result.Ok(value = timeouts)
+    }
+}
+
+variable stuck: Channel<Note> = Channel<Note>(capacity = 1)
+variable full: Sender<Note> = stuck.sender()
+variable first: Result<Nothing, TimeoutError> = await full.send(value = Note(text = "first", back = full), within = Duration.milliseconds(value = 0))
+variable empty: Channel<Note> = Channel<Note>(capacity = 1)
+
+return match await Waiter(name = "waiter").wait(full = full, empty = empty, left = 1000000, timeouts = 0) {
+    Result.Ok(timeouts: Integer) -> match await Output.log(message = "${timeouts} sends gave up") {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

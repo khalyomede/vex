@@ -1,0 +1,3 @@
+writer sent one
+The channel stayed full for 50 milliseconds, so the value was not sent.
+exit 1

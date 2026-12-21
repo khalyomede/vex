@@ -1,0 +1,11 @@
+channel_no_within.vex:12:54
+The call to "to_inbox.send" is missing the argument "within".
+
+channel_no_within.vex:13:58
+The call to "inbox.receive" is missing the argument "within".
+
+channel_no_within.vex:14:77
+Expected Duration, but this is Integer.
+
+3 errors.
+(does not compile)

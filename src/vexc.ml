@@ -103,15 +103,17 @@
    and the await (check_tasks). A list of tasks is awaited all at once, await tasks.all(),
    giving what each one gave, failed or not.
    Channels: Channel<RoomMessage>(capacity = 64), the capacity written in the code, is a
-   channel's receiving end: await channel.receive() gives a Maybe, the oldest value sent,
-   or None once no task can run any more (none ready, sleeping or waiting for input), the
-   task waiting longest first; channel.sender() gives a Sender, whose await send(value =)
-   waits while the channel is full. A Channel is only the whole type of a variable or of a
+   channel's receiving end: await channel.receive(within =) gives the oldest value sent,
+   waiting for one up to the limit, a Result with a TimeoutError; channel.sender() gives a
+   Sender, whose await send(value =, within =) waits while the channel is full, up to the
+   limit, and gives Result<Nothing, TimeoutError>, the value freed when it was not sent.
+   The limit is always written, until default values (0.4). A value there when the limit
+   is over wins. A Channel is only the whole type of a variable or of a
    named function's parameter (channel_here), never inside a value nor captured, so no
    value holds its own channel's queue, and freeing the receiving end frees what waits in
-   it. A Sender is a value like any other. When every task waits and one sends to a full
-   channel, the program says so and ends with 1. The same in C (vex_Chan, vex_loop),
-   vexc --run and the playground (chan, run_tasks).
+   it. A Sender is a value like any other. When every task waits and none can go on, the
+   program says so and ends with 1. The same in C (vex_Chan, vex_timed, vex_loop),
+   vexc --run and the playground (chan, timed, run_tasks).
    Stopping: a program that runs until it is stopped is a return again await loop. Ctrl-C
    (SIGINT), SIGTERM or SIGHUP stops every task at its next await, or its next round of
    return again in an async function, the top level included; no arm runs for it and
@@ -125,7 +127,7 @@
    constraints exist. Only types are generic. The C code has one copy per instance.
    Built-in errors: OverflowError, DivisionByZeroError, DivisionError (both),
    AssertionError, ConversionError, DuplicateValueError, DuplicateKeyError, EmptyRangeError,
-   NegativeLengthError, NegativeDurationError,
+   NegativeLengthError, NegativeDurationError, TimeoutError (its message says the limit),
    RandomDecimalError (EmptyRangeError or OverflowError), DurationError
    (NegativeDurationError or OverflowError), and OutputError: a built-in
    union of DiskFullError, BrokenPipeError and the other output errors. The errors of
@@ -1552,12 +1554,12 @@ let json_errors =
   ]
 
 (* The built-in errors whose message is carried by each value. *)
-let message_errors = "AssertionError" :: List.map fst json_errors
+let message_errors = "AssertionError" :: "TimeoutError" :: List.map fst json_errors
 
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
-  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: List.map fst output_errors
+  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "TimeoutError" :: List.map fst output_errors
   @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
@@ -1571,6 +1573,7 @@ let builtin_messages =
     ("EmptyRangeError", "The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them.");
     ("NegativeLengthError", "The length is negative: a length counts something, from 0.");
     ("NegativeDurationError", "The duration is negative: a duration counts time, from 0.");
+    ("TimeoutError", "The wait took longer than its limit.");
     ("ConversionError", "The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
@@ -3806,26 +3809,28 @@ and infer_desc ctx env e : ty =
               fail e.pos
                 (sprintf "The contract %s has no function \"%s\". It promises: %s." n m
                    (String.concat ", " (List.map (fun (name, s) -> show_sig name s) sigs))))
-      (* A channel's receiving end gives the next value sent, waiting for one; Maybe.None
-         once nothing else can run, so nothing can send to it any more. *)
+      (* A channel's receiving end gives the next value sent, waiting for one up to its
+         limit, which is always written (until default values come in 0.4). *)
       | T_channel item -> (
           match m with
           | "receive" ->
-              let (_ : string -> expr) = named_args e.pos (target ^ ".receive") [] args in
-              T_async (T_maybe item)
+              check ctx env ((named_args e.pos (target ^ ".receive") [ "within" ] args) "within") T_duration;
+              T_async (T_result (item, T_error "TimeoutError"))
           | "sender" ->
               let (_ : string -> expr) = named_args e.pos (target ^ ".sender") [] args in
               T_sender item
           | _ ->
               fail e.pos
-                (sprintf "A Channel has no function \"%s\". It has: receive(), to wait for the next value, and sender(), to give others a Sender." m))
-      (* Waits while the channel is full, then puts the value in it. *)
+                (sprintf "A Channel has no function \"%s\". It has: receive(within = ...), to wait for the next value, and sender(), to give others a Sender." m))
+      (* Waits while the channel is full, up to its limit, then puts the value in it. *)
       | T_sender item -> (
           match m with
           | "send" ->
-              check ctx env ((named_args e.pos (target ^ ".send") [ "value" ] args) "value") item;
-              T_async T_nothing
-          | _ -> fail e.pos (sprintf "A Sender has no function \"%s\". It has: send(value = ...)." m))
+              let arg = named_args e.pos (target ^ ".send") [ "value"; "within" ] args in
+              check ctx env (arg "value") item;
+              check ctx env (arg "within") T_duration;
+              T_async (T_result (T_nothing, T_error "TimeoutError"))
+          | _ -> fail e.pos (sprintf "A Sender has no function \"%s\". It has: send(value = ..., within = ...)." m))
       | T_list item -> list_method ctx env e (target ^ "." ^ m) item m args
       | T_map (k, v) -> map_method ctx env e (target ^ "." ^ m) k v m args
       | T_set t -> set_method ctx env e (target ^ "." ^ m) t m args
@@ -5287,7 +5292,8 @@ and chan = {
   mutable senders : parked list;
 }
 
-and parked = { mutable resume : unit -> unit; mutable nothing_left : bool; on : chan }
+(* A task waiting on a channel, to receive or to send, until a time on Unix.gettimeofday. *)
+and parked = { mutable resume : unit -> unit; mutable timed_out : bool; on : chan; until : float }
 
 and value =
   | V_int of int64
@@ -8430,14 +8436,19 @@ let generate (prog : program) (c : checked) : string =
     | Method (receiver, "sender", []) when (match sub (ty_of receiver) with T_channel _ -> true | _ -> false) ->
         let x = fresh () and r = fresh () in
         sprintf "({ vex_ChanEnd *%s = %s; vex_Chan *%s = vex_chan_sender(%s); vex_chan_end_release(%s); %s; })" x (gen ret receiver) r x x r
-    | Method (receiver, "receive", []) when (match sub (ty_of receiver) with T_channel _ -> true | _ -> false) ->
+    | Method (receiver, "receive", [ w ]) when (match sub (ty_of receiver) with T_channel _ -> true | _ -> false) ->
         let t = match sub (ty_of receiver) with T_channel t -> t | _ -> assert false in
-        sprintf "vex_chan_receive(%s, %s)" (gen ret receiver) (chan_drop t)
-    | Method (receiver, "send", [ a ]) when (match sub (ty_of receiver) with T_sender _ -> true | _ -> false) ->
+        let x = fresh () in
+        sprintf "({ vex_ChanEnd *%s = %s; vex_chan_receive(%s, %s, %s); })" x (gen ret receiver) x (chan_drop t) (gen ret w.value)
+    | Method (receiver, "send", args) when (match sub (ty_of receiver) with T_sender _ -> true | _ -> false) ->
         let t = match sub (ty_of receiver) with T_sender t -> t | _ -> assert false in
-        let x = fresh () and b = fresh () in
-        sprintf "({ vex_Chan *%s = %s; %s *%s = vex_alloc(sizeof(%s)); *%s = %s; vex_chan_send(%s, %s); })" x (gen ret receiver) (c_type t)
-          b (c_type t) b (gen ret a.value) x b
+        let x = fresh () and b = fresh () and w = fresh () in
+        (* The arguments in written order, then the value goes in its block. *)
+        let temps = List.map (fun a -> (a.arg_name, fresh (), a.value)) args in
+        let decls = List.map (fun (_, tmp, v) -> sprintf "%s %s = %s; " (c_type (ty_of v)) tmp (gen ret v)) temps in
+        let tmp n = let _, t, _ = List.find (fun (x, _, _) -> x = n) temps in t in
+        sprintf "({ vex_Chan *%s = %s; %s%s *%s = vex_alloc(sizeof(%s)); *%s = %s; int64_t %s = %s; vex_chan_send(%s, %s, %s); })" x (gen ret receiver)
+          (String.concat "" decls) (c_type t) b (c_type t) b (tmp "value") w (tmp "within") x b w
     | Method (receiver, m, args) when (match ty_of receiver with T_list _ -> true | _ -> false) ->
         gen_list_method ret e receiver m args
     | Method (receiver, m, args) when (match ty_of receiver with T_map _ -> true | _ -> false) ->
@@ -8533,6 +8544,10 @@ let generate (prog : program) (c : checked) : string =
           (c_type (ty_of e)) (List.length items) a
     | Lambda _ -> assert false
     | Await inner -> gen ret inner
+    (* A channel's frame gives its result in its own layout: it is spawned like a built-in. *)
+    | Spawn ({ desc = Method (r, ("receive" | "send"), _); _ } as call)
+      when (match sub (ty_of r) with T_channel _ | T_sender _ -> true | _ -> false) ->
+        spawn_builtin ret call
     | Spawn call when frame_call call -> sprintf "vex_spawn(%s)" (gen ret call)
     | Spawn call -> spawn_builtin ret call
     (* Only the value of a return, written by gen_stmt. *)
@@ -9267,6 +9282,25 @@ let generate (prog : program) (c : checked) : string =
               (c_type rt) l (c_type rt) l (async_view rt) l (c_type (T_list rt)) l )
           :: !replaced;
         sprintf "VEX_AWAIT_TASKS(%d, %s);\n  " n l
+    (* A channel's frames give a value's block, or a TimeoutError, made into the Result. *)
+    | Some (a, ({ desc = Method (r, (("receive" | "send") as m), _); _ } as call))
+      when (match sub (ty_of r) with T_channel _ | T_sender _ -> true | _ -> false) ->
+        let n = point () in
+        let start = gen ret call in
+        let rt = match sub (ty_of call) with T_async t -> sub t | t -> sub t in
+        need rt;
+        let rc = c_type rt in
+        let take =
+          if m = "send" then
+            sprintf "({ VexError vex_e; int vex_ok = vex_chan_sent(F->base.frame.callee, &vex_e); F->base.frame.callee = 0; (%s){ .ok = vex_ok, .value = 0, .error = vex_e }; })" rc
+          else
+            let t = match rt with T_result (t, _) -> t | _ -> assert false in
+            sprintf
+              "({ VexError vex_e; void *vex_b = vex_chan_received(F->base.frame.callee, &vex_e); F->base.frame.callee = 0; %s vex_r; if (vex_b) { vex_r = (%s){ .ok = 1, .value = *(%s *)vex_b }; vex_free(vex_b); } else vex_r = (%s){ .ok = 0, .error = vex_e }; vex_r; })"
+              rc rc (c_type t) rc
+        in
+        replaced := (a, take) :: !replaced;
+        sprintf "VEX_AWAIT(%d, %s);\n  " n start
     | Some (a, call) when frame_call call ->
         let n = point () in
         let start = gen ret call in
@@ -9660,9 +9694,9 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
     \    vex_cancel_task(&top);\n\
     \    vex_stopped();\n\
     \  }\n\
-    \  /* Every task left waits to send to a full channel, or for such a task: none can go on. */\n\
+    \  /* Every task left waits, and none can go on. */\n\
     \  if (!top.ended) {\n\
-    \    fputs(\"vex: every task waits, and none can go on: a task sends to a full channel that no task receives from.\\n\", stderr);\n\
+    \    fputs(\"vex: every task waits, and none can go on.\\n\", stderr);\n\
     \    vex_cancel_task(&top);\n\
     \    return 1;\n\
     \  }\n\
@@ -10961,8 +10995,10 @@ struct vex_Task {
   vex_Task *before, *after; /* among every spawned task not freed yet (vex_spawned) */
   struct vex_Chan *parked;  /* the channel it waits on, to receive or to send, or 0 */
   vex_Task *chan_next;      /* among the tasks waiting on that channel */
-  vex_Task *receiving_before, *receiving_after; /* among every task waiting to receive (vex_receiving) */
-  int no_sender;            /* woken with nothing to receive: no task could send any more */
+  int receiving;            /* whether it waits there to receive, or to send */
+  int64_t parked_until;     /* the time on vex_now() its wait's limit is over */
+  vex_Task *timed_before, *timed_after; /* among every task parked on a channel (vex_timed) */
+  int timed_out;            /* woken by its limit, not by what it waits for */
 };
 static struct { vex_Task *first, *last; } vex_ready;
 static vex_Task *vex_waiting = 0;
@@ -11087,9 +11123,10 @@ static void vex_task_run(vex_Task *t) {
    counted by its receiving end and by each Sender (a vex_Chan *).
    A task waiting to receive, or to send to a full channel, is parked on the channel,
    outside the loop's lists, and the task that sends, or makes room, wakes the first one.
-   A task waiting to receive is also in vex_receiving, in the order they started waiting:
-   when no task can run, the first one is woken with nothing (Maybe.None), since no task
-   could send to it any more (see vex_loop). */
+   Each such wait has a limit (within =): a parked task is also in vex_timed, in the order
+   they started waiting, and the loop wakes it once its limit is over, with timed_out set;
+   its frame then gives a TimeoutError, unless what it waited for came meanwhile, which
+   wins (see vex_loop). */
 struct vex_Chan {
   void **items;  /* a ring of size slots, from first; 0 once the receiving end is gone */
   int64_t size, first, length, capacity;
@@ -11098,7 +11135,7 @@ struct vex_Chan {
   vex_Task *receivers, *receivers_last, *senders, *senders_last;
 };
 struct vex_ChanEnd { vex_Chan *chan; };
-static vex_Task *vex_receiving = 0, *vex_receiving_last = 0;
+static vex_Task *vex_timed = 0, *vex_timed_last = 0;
 __attribute__((unused)) static vex_ChanEnd *vex_chan_new(int64_t capacity, void (*drop)(void *)) {
   vex_Chan *c = vex_alloc(sizeof *c);
   memset(c, 0, sizeof *c);
@@ -11159,31 +11196,62 @@ static void vex_unpark(vex_Task **first, vex_Task **last, vex_Task *t) {
       return;
     }
 }
-static void vex_receiving_remove(vex_Task *t) {
-  if (t->receiving_before) t->receiving_before->receiving_after = t->receiving_after;
-  else vex_receiving = t->receiving_after;
-  if (t->receiving_after) t->receiving_after->receiving_before = t->receiving_before;
-  else vex_receiving_last = t->receiving_before;
-  t->receiving_before = t->receiving_after = 0;
+/* The running task parks on c, to receive or to send, until its limit. */
+static int vex_chan_park(vex_Chan *c, int receiving, int64_t until) {
+  vex_Task *t = vex_running;
+  t->parked = c;
+  t->receiving = receiving;
+  if (receiving) vex_park(&c->receivers, &c->receivers_last, t);
+  else vex_park(&c->senders, &c->senders_last, t);
+  t->parked_until = until;
+  t->timed_after = 0;
+  t->timed_before = vex_timed_last;
+  if (vex_timed_last) vex_timed_last->timed_after = t;
+  else vex_timed = t;
+  vex_timed_last = t;
+  return VEX_JOIN;
 }
-/* The task parked on c, to receive or to send, goes on; woken: what it waits for came. */
+/* The task parked on c, to receive or to send, goes on: what it waits for came, or its
+   limit is over. */
 static void vex_chan_wake(vex_Chan *c, vex_Task *t) {
-  if (vex_receiving == t || t->receiving_before) {
-    vex_unpark(&c->receivers, &c->receivers_last, t);
-    vex_receiving_remove(t);
-  } else vex_unpark(&c->senders, &c->senders_last, t);
+  if (t->receiving) vex_unpark(&c->receivers, &c->receivers_last, t);
+  else vex_unpark(&c->senders, &c->senders_last, t);
+  if (t->timed_before) t->timed_before->timed_after = t->timed_after;
+  else vex_timed = t->timed_after;
+  if (t->timed_after) t->timed_after->timed_before = t->timed_before;
+  else vex_timed_last = t->timed_before;
+  t->timed_before = t->timed_after = 0;
   t->parked = 0;
 }
-/* sender.send(value =): a frame holding the channel and the value's block, both its own. */
-typedef struct { vex_Frame frame; int result; vex_Chan *chan; void *value; vex_Task *task; } vex_F_send;
+/* A TimeoutError, saying what did not happen within the limit, in milliseconds. */
+static VexError vex_timeout_error(int receiving, int64_t milliseconds) {
+  char text[160];
+  snprintf(text, sizeof text, receiving ? "Nothing was received within %lld millisecond%s." : "The channel stayed full for %lld millisecond%s, so the value was not sent.",
+           (long long)milliseconds, milliseconds == 1 ? "" : "s");
+  return (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) };
+}
+/* sender.send(value =, within =): a frame holding the channel and the value's block, both
+   its own, until the limit; once it is over, the value is freed, not sent, and the frame
+   gives a TimeoutError. */
+typedef struct { vex_Frame frame; int ok; VexError error; vex_Chan *chan; void *value; vex_Task *task; int64_t limit, until; } vex_F_send;
 static int vex_send_step(vex_Frame *f) {
   vex_F_send *F = (vex_F_send *)f;
   vex_Chan *c = F->chan;
+  int late = vex_running->timed_out;
+  vex_running->timed_out = 0;
   if (c->length >= c->capacity) {
+    if (late) {
+      F->task = 0;
+      c->drop(F->value);
+      F->value = 0;
+      F->chan = 0;
+      vex_chan_release(c);
+      F->ok = 0;
+      F->error = vex_timeout_error(0, F->limit);
+      return VEX_DONE;
+    }
     F->task = vex_running;
-    vex_running->parked = c;
-    vex_park(&c->senders, &c->senders_last, vex_running);
-    return VEX_JOIN;
+    return vex_chan_park(c, 0, F->until);
   }
   if (c->open) {
     if (c->length == c->size) {
@@ -11209,7 +11277,7 @@ static int vex_send_step(vex_Frame *f) {
   F->chan = 0;
   F->task = 0;
   vex_chan_release(c);
-  F->result = 0;
+  F->ok = 1;
   return VEX_DONE;
 }
 static void vex_send_cancel(vex_Frame *f) {
@@ -11217,19 +11285,34 @@ static void vex_send_cancel(vex_Frame *f) {
   if (F->chan && F->task && F->task->parked == F->chan) vex_chan_wake(F->chan, F->task);
   if (F->value) F->chan->drop(F->value);
   if (F->chan) vex_chan_release(F->chan);
+  if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
 }
-__attribute__((unused)) static vex_Frame *vex_chan_send(vex_Chan *c, void *value) {
+/* The limit starts when the send is awaited. */
+__attribute__((unused)) static vex_Frame *vex_chan_send(vex_Chan *c, void *value, int64_t within) {
   vex_F_send *F = vex_frame_new(sizeof *F, vex_send_step, vex_send_cancel);
   F->chan = c;
   F->value = value;
+  F->limit = within;
+  F->until = vex_sleep_until(within);
   return &F->frame;
 }
-/* channel.receive(): the next value's block, or 0 (Maybe.None) when the task was woken
-   because no task could send any more. */
-typedef struct { vex_Frame frame; void *result; vex_ChanEnd *end; void (*drop)(void *); vex_Task *task; } vex_F_receive;
+/* The awaiting frame takes the send's result, and frees its frame: whether it was sent,
+   or its TimeoutError. */
+__attribute__((unused)) static int vex_chan_sent(vex_Frame *f, VexError *error) {
+  vex_F_send *F = (vex_F_send *)f;
+  int ok = F->ok;
+  *error = F->error;
+  vex_free(F);
+  return ok;
+}
+/* channel.receive(within =): the next value's block, or 0 and a TimeoutError once the
+   limit is over with nothing received. */
+typedef struct { vex_Frame frame; void *result; VexError error; vex_ChanEnd *end; void (*drop)(void *); vex_Task *task; int64_t limit, until; } vex_F_receive;
 static int vex_receive_step(vex_Frame *f) {
   vex_F_receive *F = (vex_F_receive *)f;
   vex_Chan *c = F->end->chan;
+  int late = vex_running->timed_out;
+  vex_running->timed_out = 0;
   if (c->length > 0) {
     F->result = c->items[c->first];
     c->first = (c->first + 1) % c->size;
@@ -11239,20 +11322,12 @@ static int vex_receive_step(vex_Frame *f) {
       vex_chan_wake(c, t);
       vex_ready_push(t);
     }
-  } else if (vex_running->no_sender) {
-    vex_running->no_sender = 0;
+  } else if (late) {
     F->result = 0;
+    F->error = vex_timeout_error(1, F->limit);
   } else {
-    vex_Task *t = vex_running;
-    F->task = t;
-    t->parked = c;
-    vex_park(&c->receivers, &c->receivers_last, t);
-    t->receiving_after = 0;
-    t->receiving_before = vex_receiving_last;
-    if (vex_receiving_last) vex_receiving_last->receiving_after = t;
-    else vex_receiving = t;
-    vex_receiving_last = t;
-    return VEX_JOIN;
+    F->task = vex_running;
+    return vex_chan_park(c, 1, F->until);
   }
   F->task = 0;
   vex_chan_end_release(F->end);
@@ -11266,12 +11341,24 @@ static void vex_receive_cancel(vex_Frame *f) {
     vex_chan_end_release(F->end);
   }
   if (F->result) F->drop(F->result);
+  if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
 }
-__attribute__((unused)) static vex_Frame *vex_chan_receive(vex_ChanEnd *e, void (*drop)(void *)) {
+__attribute__((unused)) static vex_Frame *vex_chan_receive(vex_ChanEnd *e, void (*drop)(void *), int64_t within) {
   vex_F_receive *F = vex_frame_new(sizeof *F, vex_receive_step, vex_receive_cancel);
   F->end = e;
   F->drop = drop;
+  F->limit = within;
+  F->until = vex_sleep_until(within);
   return &F->frame;
+}
+/* The awaiting frame takes the value's block, or 0 and the TimeoutError, and frees the
+   receive's frame. */
+__attribute__((unused)) static void *vex_chan_received(vex_Frame *f, VexError *error) {
+  vex_F_receive *F = (vex_F_receive *)f;
+  void *b = F->result;
+  *error = F->error;
+  vex_free(F);
+  return b;
 }
 /* With VEX_LEAKS set to a file, the program writes there how many values it left alive,
    then the most it held at once. */
@@ -11368,16 +11455,8 @@ static void vex_loop(void) {
       vex_task_run(t);
     }
     if (vex_stop) return;
-    if (!vex_waiting) {
-      /* No task can run, nor will: the one waiting longest to receive gets nothing, since
-         no task could send to it any more. */
-      if (!vex_receiving) return;
-      vex_Task *t = vex_receiving;
-      vex_chan_wake(t->parked, t);
-      t->no_sender = 1;
-      vex_ready_push(t);
-      continue;
-    }
+    /* No task can run, nor will. */
+    if (!vex_waiting && !vex_timed) return;
     int n = 0, timeout = -1;
     int64_t now = vex_now();
     for (vex_Task *t = vex_waiting; t; t = t->next) {
@@ -11387,6 +11466,11 @@ static void vex_loop(void) {
         int64_t left = t->until > now ? (t->until - now + 999) / 1000 : 0;
         if (timeout < 0 || left < timeout) timeout = left > INT32_MAX ? INT32_MAX : (int)left;
       }
+    }
+    /* And the limits of the tasks parked on channels. */
+    for (vex_Task *t = vex_timed; t; t = t->timed_after) {
+      int64_t left = t->parked_until > now ? (t->parked_until - now + 999) / 1000 : 0;
+      if (timeout < 0 || left < timeout) timeout = left > INT32_MAX ? INT32_MAX : (int)left;
     }
     /* One more: the pipe a signal writes to. */
     struct pollfd *fds = malloc((size_t)(n + 1) * sizeof *fds);
@@ -11413,6 +11497,15 @@ static void vex_loop(void) {
     vex_waiting = 0;
     for (vex_Task *t = still, *next; t; t = next) { next = t->next; t->next = vex_waiting; vex_waiting = t; }
     for (vex_Task *t = woken, *next; t; t = next) { next = t->next; vex_ready_push(t); }
+    /* Then the tasks whose limit is over, in the order they started waiting. */
+    for (vex_Task *t = vex_timed, *next; t; t = next) {
+      next = t->timed_after;
+      if (t->parked_until <= now) {
+        vex_chan_wake(t->parked, t);
+        t->timed_out = 1;
+        vex_ready_push(t);
+      }
+    }
   }
 }
 
@@ -12101,49 +12194,70 @@ let start_task (f : unit -> unit) =
         })
     ready_tasks
 
-(* Every task waiting to receive, in the order they started waiting: when no task can run,
-   the first one gets nothing (Maybe.None), since no task could send to it any more. *)
-let receiving : parked list ref = ref []
+(* Every task parked on a channel, in the order they started waiting: run_tasks wakes each
+   one once its limit is over, with timed_out set. *)
+let timed : parked list ref = ref []
 
 let clear_tasks () =
   Queue.clear ready_tasks;
   waiting_tasks := [];
-  receiving := []
+  timed := []
 
-(* A parked task goes on: what it waits for came. *)
+(* A parked task goes on: what it waits for came, or its limit is over. *)
 let wake (p : parked) =
   p.on.receivers <- List.filter (fun q -> q != p) p.on.receivers;
   p.on.senders <- List.filter (fun q -> q != p) p.on.senders;
-  receiving := List.filter (fun q -> q != p) !receiving;
+  timed := List.filter (fun q -> q != p) !timed;
   Queue.push p.resume ready_tasks
 
-(* sender.send(value =): waits while the channel is full, then puts the value in it, and
-   wakes the first task waiting to receive. *)
-let rec chan_send (ch : chan) (v : value) =
-  if Int64.of_int (Queue.length ch.items) >= ch.capacity then begin
-    let p = { resume = ignore; nothing_left = false; on = ch } in
-    ch.senders <- ch.senders @ [ p ];
-    Effect.perform (Wait (Parked p));
-    chan_send ch v
-  end
-  else begin
-    Queue.push v ch.items;
-    match ch.receivers with p :: _ -> wake p | [] -> ()
-  end
+(* The running task waits on ch, until a time, and is woken by a task that sends or makes
+   room, or by its limit: whether its limit is over. *)
+let park (ch : chan) ~receiving until =
+  let p = { resume = ignore; timed_out = false; on = ch; until } in
+  if receiving then ch.receivers <- ch.receivers @ [ p ] else ch.senders <- ch.senders @ [ p ];
+  timed := !timed @ [ p ];
+  Effect.perform (Wait (Parked p));
+  p.timed_out
 
-(* channel.receive(): the next value, waiting for one, and wakes the first task waiting to
-   send; None when woken because no task could send any more. *)
-let rec chan_receive (ch : chan) : value option =
-  match Queue.take_opt ch.items with
-  | Some v ->
-      (match ch.senders with p :: _ -> wake p | [] -> ());
-      Some v
-  | None ->
-      let p = { resume = ignore; nothing_left = false; on = ch } in
-      ch.receivers <- ch.receivers @ [ p ];
-      receiving := !receiving @ [ p ];
-      Effect.perform (Wait (Parked p));
-      if p.nothing_left then None else chan_receive ch
+(* A TimeoutError, saying what did not happen within the limit, like a compiled program. *)
+let timeout_error ~receiving (ms : int64) =
+  let s = if ms = 1L then "" else "s" in
+  V_error
+    (V_message_error
+       ( "TimeoutError",
+         if receiving then sprintf "Nothing was received within %Ld millisecond%s." ms s
+         else sprintf "The channel stayed full for %Ld millisecond%s, so the value was not sent." ms s ))
+
+let limit_end (ms : int64) = Unix.gettimeofday () +. (Int64.to_float ms /. 1000.)
+
+(* sender.send(value =, within =): waits while the channel is full, up to the limit, then
+   puts the value in it, and wakes the first task waiting to receive. Once the limit is
+   over, the value is not sent. *)
+let chan_send (ch : chan) (v : value) (ms : int64) =
+  let until = limit_end ms in
+  let rec go late =
+    if Int64.of_int (Queue.length ch.items) >= ch.capacity then
+      if late then timeout_error ~receiving:false ms else go (park ch ~receiving:false until)
+    else begin
+      Queue.push v ch.items;
+      (match ch.receivers with p :: _ -> wake p | [] -> ());
+      V_ok V_nothing
+    end
+  in
+  go false
+
+(* channel.receive(within =): the next value, waiting for one up to the limit, and wakes
+   the first task waiting to send. A value there when the limit is over still wins. *)
+let chan_receive (ch : chan) (ms : int64) =
+  let until = limit_end ms in
+  let rec go late =
+    match Queue.take_opt ch.items with
+    | Some v ->
+        (match ch.senders with p :: _ -> wake p | [] -> ());
+        V_ok v
+    | None -> if late then timeout_error ~receiving:true ms else go (park ch ~receiving:true until)
+  in
+  go false
 
 (* Runs the tasks until each one ended or waits: gives what they wait for, nothing once
    they all ended. A task waiting for Turn goes on at the next call, after the page's turn. *)
@@ -12157,15 +12271,17 @@ let run_tasks () =
     let over, still = List.partition (fun (w, _) -> ready w) !waiting_tasks in
     waiting_tasks := still;
     List.iter (fun (_, k) -> Queue.push k ready_tasks) over;
-    if Queue.is_empty ready_tasks then
-      match List.filter (function Joined _ -> false | _ -> true) (List.map fst !waiting_tasks) with
-      | [] when !receiving <> [] ->
-          (* No task can run, nor will: see receiving. *)
-          let p = List.hd !receiving in
-          wake p;
-          p.nothing_left <- true;
+    if Queue.is_empty ready_tasks then begin
+      (* The tasks parked on a channel whose limit is over, in the order they started waiting. *)
+      let now = Unix.gettimeofday () in
+      match List.filter (fun p -> p.until <= now) !timed with
+      | [] ->
+          List.filter (function Joined _ -> false | _ -> true) (List.map fst !waiting_tasks)
+          @ List.map (fun p -> Time p.until) !timed
+      | over ->
+          List.iter (fun p -> wake p; p.timed_out <- true) over;
           go ()
-      | waits -> waits
+    end
     else begin
       (Queue.pop ready_tasks) ();
       go ()
@@ -12590,8 +12706,10 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         let arg n = lookup av n in
         match rv with
         | V_channel ch when m = "sender" -> V_sender ch
-        | V_channel ch when m = "receive" -> ( match chan_receive ch with Some v -> V_some v | None -> V_none)
-        | V_sender ch when m = "send" -> chan_send ch (arg "value"); V_nothing
+        | V_channel ch when m = "receive" -> (
+            match arg "within" with V_duration ms -> chan_receive ch ms | _ -> failwith "receive")
+        | V_sender ch when m = "send" -> (
+            match arg "within" with V_duration ms -> chan_send ch (arg "value") ms | _ -> failwith "send")
         | _ when m = "equals" && (match rv with V_int _ | V_float _ | V_decimal _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_bool _ -> false | _ -> true) ->
             V_bool (same rv (arg "value"))
         | V_list items -> list_method e recv items m av
@@ -12893,10 +13011,9 @@ let interpret (prog : program) (c : checked) ~(print : string -> unit) : int =
   match !code with
   | Some n -> n
   | None ->
-      (* Like a compiled program: every task left waits to send to a full channel, or for
-         such a task. *)
+      (* Like a compiled program: every task left waits, and none can go on. *)
       flush stdout;
-      prerr_string "vex: every task waits, and none can go on: a task sends to a full channel that no task receives from.\n";
+      prerr_string "vex: every task waits, and none can go on.\n";
       1
 
 (* ---------- Formatting ---------- *)
@@ -13482,7 +13599,7 @@ let run_input session line =
 let run_step session : run_step =
   match run_tasks () with
   | [] -> ( match !(session.code) with Some n -> Finished n
-      | None -> Stopped "Every task waits, and none can go on: a task sends to a full channel that no task receives from.")
+      | None -> Stopped "Every task waits, and none can go on.")
   | waits ->
       if List.mem Turn waits then Resume_in 0.0
       else if List.mem Input_line waits then Needs_input

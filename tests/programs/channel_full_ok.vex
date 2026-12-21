@@ -1,0 +1,44 @@
+platform console
+
+from vex import Channel
+from vex import Duration
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Writer {
+    name: String
+}
+
+union WriteError {
+    OutputError
+    TimeoutError
+}
+
+// The channel holds one value and no task receives from it: the second send gives up once
+// its limit is over, so the writer is not stuck forever, and the note it held is freed.
+async function (writer: Writer) write(lines: Sender<String>): Result<Nothing, WriteError> {
+    try await lines.send(value = "${writer.name} 1", within = Duration.milliseconds(value = 50))
+    try await Output.log(message = "${writer.name} sent one")
+    try await lines.send(value = "${writer.name} 2", within = Duration.milliseconds(value = 50))
+    try await Output.log(message = "${writer.name} sent two")
+
+    return Result.Ok
+}
+
+variable lines: Channel<String> = Channel<String>(capacity = 1)
+variable writing: Task<Result<Nothing, WriteError>> = spawn Writer(name = "writer").write(lines = lines.sender())
+variable written: Result<Nothing, WriteError> = await writing
+
+return match written {
+    Result.Ok -> 0
+    Result.Error(error: WriteError) -> match await Output.log(message = error.message()) {
+        Result.Ok -> 1
+        Result.Error -> 2
+    }
+}

@@ -1,8 +1,8 @@
 channel_unknown.vex:10:1
-A Channel has no function "close". It has: receive(), to wait for the next value, and sender(), to give others a Sender.
+A Channel has no function "close". It has: receive(within = ...), to wait for the next value, and sender(), to give others a Sender.
 
 channel_unknown.vex:11:1
-A Sender has no function "receive". It has: send(value = ...).
+A Sender has no function "receive". It has: send(value = ..., within = ...).
 
 2 errors.
 (does not compile)

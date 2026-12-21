@@ -2,15 +2,17 @@ platform console
 
 from vex import Boolean
 from vex import Channel
+from vex import Duration
 from vex import Integer
 from vex import List
-from vex import Maybe
+from vex import Nothing
 from vex import Output
 from vex import OutputError
 from vex import Result
 from vex import Sender
 from vex import String
 from vex import Task
+from vex import TimeoutError
 
 type Join {
     name: String
@@ -31,16 +33,16 @@ type Room {
     title: String
 }
 
-// Owns the members: each message is handled in turn, and the room ends once no task can
-// send to it any more.
+// Owns the members: each message is handled in turn, and the room ends once no message
+// came for 100 milliseconds.
 async function (room: Room) listen(inbox: Channel<RoomMessage>, members: List<String>): Result<List<String>, OutputError> {
-    return match await inbox.receive() {
-        Maybe.Some(message: RoomMessage) -> {
+    return match await inbox.receive(within = Duration.milliseconds(value = 100)) {
+        Result.Ok(message: RoomMessage) -> {
             variable next: List<String> = try await room.handle(message = message, members = members)
 
             return again await room.listen(inbox = inbox, members = next)
         }
-        Maybe.None -> {
+        Result.Error -> {
             try await Output.log(message = "${room.title} closes")
 
             yield Result.Ok(value = members)
@@ -55,7 +57,7 @@ async function (room: Room) handle(message: RoomMessage, members: List<String>):
 
             try await Output.log(message = "${message.name} joins ${room.title}")
 
-            await message.reply.send(value = next.length())
+            variable replied: Result<Nothing, TimeoutError> = await message.reply.send(value = next.length(), within = Duration.seconds(value = 5))
 
             yield Result.Ok(value = next)
         }
@@ -74,15 +76,14 @@ type Person {
 // Joins, waits for the answer on a channel of its own, then speaks.
 async function (person: Person) visit(room: Sender<RoomMessage>): Result<Integer, OutputError> {
     variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
+    variable joined: Result<Nothing, TimeoutError> = await room.send(value = Join(name = person.name, reply = answers.sender()), within = Duration.seconds(value = 5))
 
-    await room.send(value = Join(name = person.name, reply = answers.sender()))
-
-    variable count: Integer = match await answers.receive() {
-        Maybe.Some(value: Integer) -> value
-        Maybe.None -> 0
+    variable count: Integer = match await answers.receive(within = Duration.seconds(value = 5)) {
+        Result.Ok(value: Integer) -> value
+        Result.Error -> 0
     }
 
-    await room.send(value = Say(name = person.name, text = "hello, we are ${count}"))
+    variable said: Result<Nothing, TimeoutError> = await room.send(value = Say(name = person.name, text = "hello, we are ${count}"), within = Duration.seconds(value = 5))
 
     return Result.Ok(value = count)
 }

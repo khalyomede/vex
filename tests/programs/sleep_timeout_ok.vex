@@ -1,0 +1,64 @@
+platform console
+
+from vex import Channel
+from vex import Duration
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import TimeoutError
+
+// sleeps at least 200 ms
+type Probe {
+    name: String
+}
+
+function (probe: Probe) describe(received: Result<Integer, TimeoutError>): String {
+    return match received {
+        Result.Ok(value: Integer) -> "${probe.name} got ${value}"
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+}
+
+async function (probe: Probe) run(numbers: Channel<Integer>): Result<Nothing, OutputError> {
+    variable to_numbers: Sender<Integer> = numbers.sender()
+
+    // Nothing comes: the receive gives a TimeoutError once its limit is over, and the
+    // channel stays usable.
+    variable nothing: Result<Integer, TimeoutError> = await numbers.receive(within = Duration.milliseconds(value = 100))
+
+    try await Output.log(message = probe.describe(received = nothing))
+
+    variable sent: Result<Nothing, TimeoutError> = await to_numbers.send(value = 7, within = Duration.milliseconds(value = 100))
+    variable seven: Result<Integer, TimeoutError> = await numbers.receive(within = Duration.milliseconds(value = 100))
+
+    try await Output.log(message = probe.describe(received = seven))
+
+    // The channel holds one value: the second send waits, then gives up, and its value is
+    // freed, not sent.
+    variable first: Result<Nothing, TimeoutError> = await to_numbers.send(value = 1, within = Duration.milliseconds(value = 100))
+    variable second: Result<Nothing, TimeoutError> = await to_numbers.send(value = 2, within = Duration.milliseconds(value = 100))
+
+    try await Output.log(message = match second {
+        Result.Ok -> "${probe.name} sent 2"
+        Result.Error(error: TimeoutError) -> error.message()
+    })
+
+    // Only the first value is there, and a limit of 0 takes it at once.
+    variable kept: Result<Integer, TimeoutError> = await numbers.receive(within = Duration.milliseconds(value = 0))
+    variable none: Result<Integer, TimeoutError> = await numbers.receive(within = Duration.milliseconds(value = 1))
+
+    try await Output.log(message = probe.describe(received = kept))
+
+    return await Output.log(message = probe.describe(received = none))
+}
+
+variable numbers: Channel<Integer> = Channel<Integer>(capacity = 1)
+
+return match await Probe(name = "probe").run(numbers = numbers) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
