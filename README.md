@@ -5868,7 +5868,7 @@ return match await "What is your name?".ask() {
 - **A line has no `\n`**: only `\n` ends a line, and it is not part of the text. A `\r` before it, as typed on Windows, stays in the text, like in [LineReader](#linereader). A last line without a `\n` is a line too.
 - **The end of the input is `Maybe.None`**, not an error: the user pressed Ctrl-D (Ctrl-Z then Enter on Windows), or everything piped in was read. Reading again after the end gives `Maybe.None` again.
 - **The question is written first**, with [Output.log](#hello-world): reading writes nothing.
-- **In the playground**, each line is typed in the browser's dialog, which shows what the program printed since the line before. Cancel ends the input.
+- **In the playground**, each line is typed in the field that shows under the program's output while it waits, and Enter gives it. End input ends the input.
 
 To read every line, call [Input.line](#line-input) in a function that calls itself with `again`, or go through an [InputReader](#inputreader) from [Input.lines](#lines-input), like the lines of a file.
 
@@ -6165,11 +6165,12 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - [ ] **`aggregate_lines`**: `File(...).aggregate_lines(start =, with =)` goes through every line of a file in constant memory, like `aggregate` on a list, for counting or summing without writing the loop by hand. It is built on [LineReader](#linereader).
     - [ ] writing `Bytes` to a file, with HTTP;
     - [ ] **Network**: an HTTP server and WebSockets, enough to write a live chat in Vex, built in this order:
-      - [ ] **Many tasks at once, on one thread**: while one task waits, like a connection waiting for its next message, the others go on. One thread and an event loop (epoll, kqueue), so reference counts stay plain numbers, with no locks.
+      - [x] **Many tasks at once, on one thread**: while one task waits, like a connection waiting for its next message, the others go on. One thread and an event loop, so reference counts stay plain numbers, with no locks. The loop waits with poll(2) for now, behind a small interface that epoll or kqueue can take over when connections come.
         - in the C code, an async function becomes a state machine: the values alive across an `await` are kept in a small block on the heap, about a kilobyte for a connection, instead of a stack per task; every `await` is first made the whole value of its statement, like `try` is today, so each such statement is one point where the function resumes;
         - functions that are not async never wait, so they run on the program's one stack, as deep as today;
         - `vexc --run` pauses a task with OCaml 5's effects, so building `vexc` needs OCaml 5: the Docker image moves to Debian 13, and the installation steps say which systems have it (Ubuntu 24.04 has only 4.14);
-        - in the playground, tasks and timers work for real, and the page stays responsive while a program waits; the network does not exist there yet, and its built-ins say so.
+        - `Output.log`, `Input.line()` and an `InputReader`'s `next()` go through the loop: a task waiting for a line lets the others go on; the file built-ins still block, which is quick on a local disk;
+        - in the playground, tasks work for real, the scheduler already keeps timers for `Clock.sleep`, and the page stays responsive while a program waits: a line of input is typed under the output, and a long computation gives the page a turn every few milliseconds, so the Stop button can end it. The network does not exist there yet, and its built-ins will say so.
       - [ ] **`spawn`**: `variable page: Task<Result<Page, FetchError>> = spawn site.fetch(url = ...)` starts an async call and goes on; `await page` gives its result. No error of a task can vanish:
         - a `Task` lives only in the variables and lists of the function that spawned it, and must be awaited there, one by one or with `await tasks.all()`, which gives a list of the results; it cannot be returned, put in a field or passed on;
         - no `try` may run between a `spawn` and its `await`, since leaving early would drop the task's result: the error is matched by hand there instead.
@@ -6186,7 +6187,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
       - [ ] **WebSockets**: `HttpResponse.websocket(handler = async function (socket: WebSocket): Nothing { ... })` takes over the connection, with `socket.receive(within = ...)` and `socket.send(text = ...)`.
       - [ ] **A live chat**, in [examples](examples): a room task holding the members, a WebSocket per person, messages sent to everyone in the room.
       - [ ] **An HTTP client with TLS** (OpenSSL), for HTTPS addresses.
-    - [x] **Console input**: reading what the user types, or what is piped in, a line at a time, with `Input.line()`, or with `Input.lines()` and an `InputReader`, in constant memory. In the playground, each line is typed in the browser's dialog. See [Input](#input).
+    - [x] **Console input**: reading what the user types, or what is piped in, a line at a time, with `Input.line()`, or with `Input.lines()` and an `InputReader`, in constant memory. In the playground, each line is typed under the program's output. See [Input](#input).
   - [x] **JSON**: reading a text into your own types with `text.parse_json<Book>()`, and writing a value with `book.to_json()`, the compiler writing both for each type, with errors saying where, like `$.authors[2].born`. See [JSON](#json).
     - [ ] `response.json<Book>()`, with HTTP, reading the body the same way;
     - [ ] reading JSON Lines, one value per line, in constant memory, from a [LineReader](#linereader) or an [InputReader](#inputreader);
