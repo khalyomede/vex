@@ -1,0 +1,70 @@
+platform console
+
+from vex import Boolean
+from vex import Input
+from vex import InputError
+from vex import InputLine
+from vex import InputReader
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+union EchoError {
+    InputError
+    OutputError
+    OverflowError
+}
+
+// Each line arrives after a pause: the task waits for it, then goes on where it was.
+async function (count: Integer) echo(rounds: Integer): Result<Integer, EchoError> {
+    return match rounds.is_greater_than(value = 0) {
+        Boolean.True -> match try await Input.line() {
+            Maybe.Some(value: String) -> {
+                try await Output.log(message = "line ${count}: ${value}")
+
+                variable next: Integer = try count.add(value = 1)
+                variable left: Integer = try rounds.subtract(value = 1)
+
+                return again await next.echo(rounds = left)
+            }
+            Maybe.None -> Result.Ok(value = count)
+        }
+        Boolean.False -> Result.Ok(value = count)
+    }
+}
+
+type Echo {
+    reader: InputReader
+}
+
+async function (echo: Echo) rest(count: Integer): Result<Integer, EchoError> {
+    return match try await echo.reader.next() {
+        Maybe.Some(value: InputLine) -> {
+            variable text: String = value.text()
+
+            try await Output.log(message = "then ${count}: ${text}")
+
+            variable next: Integer = try count.add(value = 1)
+
+            return again await Echo(reader = value.next()).rest(count = next)
+        }
+        Maybe.None -> Result.Ok(value = count)
+    }
+}
+
+async function (name: String) run(): Result<Nothing, EchoError> {
+    variable first: Integer = try await 1.echo(rounds = 3)
+    variable last: Integer = try await Echo(reader = Input.lines()).rest(count = first)
+
+    return await Output.log(message = "${last} lines in all")
+}
+
+return match await "echo".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -221,7 +221,7 @@ xcode-select --install
 Then, from this folder:
 
 ```bash
-ocamlopt src/vexc.ml -o vexc
+ocamlopt -I +unix unix.cmxa src/vexc.ml -o vexc
 ```
 
 Move `vexc` to a folder of your `PATH`, like `/usr/local/bin`, to use it from anywhere. After pulling a newer Vex, build it again.
@@ -237,7 +237,7 @@ sudo apt install ocaml-nox gcc
 Then, from this folder:
 
 ```bash
-ocamlopt src/vexc.ml -o vexc
+ocamlopt -I +unix unix.cmxa src/vexc.ml -o vexc
 ```
 
 Move `vexc` to a folder of your `PATH`, like `/usr/local/bin`, to use it from anywhere. After pulling a newer Vex, build it again.

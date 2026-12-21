@@ -1,6 +1,6 @@
 (* vexc.ml - minimal Vex compiler: Vex source -> C -> native binary.
 
-   Build:  ocamlopt src/vexc.ml -o vexc
+   Build:  ocamlopt -I +unix unix.cmxa src/vexc.ml -o vexc
    Use:    ./vexc main.vex && ./main
            ./vexc --format main.vex rewrites the program in its one layout; a file in
            another layout does not compile (see Formatting).
@@ -10841,8 +10841,9 @@ let load (main_path : string) : program =
 
    vexc --run, and the playground's Run button, run a checked program without a C
    compiler: the same values, the same text and the same exit code as the program the C
-   code makes. Async functions run as soon as they are called, since every call is
-   awaited where it is written. tests/run.sh compares both for every test program. *)
+   code makes. An async call runs at once, as every call is awaited where it is written;
+   a task pauses where it would wait, as an OCaml 5 effect (see Tasks above).
+   tests/run.sh compares both for every test program. *)
 
 exception Out_of_steps
 
@@ -10994,12 +10995,132 @@ let fs_delete_directory p =
 
 (* Where random values come from: the system's secure source, like compiled programs.
    The playground replaces it with the browser's, crypto.getRandomValues. *)
+(* ---------- Tasks, for vexc --run and the playground ----------
+
+   Like a compiled program, a program run by vexc --run is made of tasks on one thread, its
+   top level the first one. A task that must wait performs Wait, with what it waits for,
+   unless it is already there (wait_ready): the scheduler keeps the rest of the task, an
+   OCaml 5 continuation, and runs the other tasks meanwhile. Once none can go on,
+   run_tasks gives what they wait for: vexc --run then waits for the first of them with
+   select(2), and the playground gives the page back until one is there. *)
+type wait =
+  | Input_line  (* a line of the console's input, or its end *)
+  | Output  (* the console's output can be written *)
+  | Time of float  (* a time, in seconds on Unix.gettimeofday *)
+  | Turn  (* the playground's page gets a turn, every few milliseconds *)
+
+type _ Effect.t += Wait : wait -> unit Effect.t
+
+let ready_tasks : (unit -> unit) Queue.t = Queue.create ()
+
+(* In the order they started waiting. *)
+let waiting_tasks : (wait * (unit -> unit)) list ref = ref []
+
+(* Whether what a task would wait for is already there, without waiting. *)
+let wait_ready : (wait -> bool) ref = ref (fun _ -> true)
+
+let wait_for w = if not (!wait_ready w) then Effect.perform (Wait w)
+
+(* A new task, run once the tasks before it waited or ended. An exception leaving it
+   leaves run_tasks too. *)
+let start_task (f : unit -> unit) =
+  Queue.push
+    (fun () ->
+      Effect.Deep.match_with f ()
+        {
+          retc = (fun () -> ());
+          exnc = raise;
+          effc =
+            (fun (type a) (e : a Effect.t) ->
+              match e with
+              | Wait w ->
+                  Some (fun (k : (a, unit) Effect.Deep.continuation) -> waiting_tasks := !waiting_tasks @ [ (w, fun () -> Effect.Deep.continue k ()) ])
+              | _ -> None);
+        })
+    ready_tasks
+
+let clear_tasks () =
+  Queue.clear ready_tasks;
+  waiting_tasks := []
+
+(* Runs the tasks until each one ended or waits: gives what they wait for, nothing once
+   they all ended. A task waiting for Turn goes on at the next call, after the page's turn. *)
+let run_tasks () =
+  let turns, others = List.partition (fun (w, _) -> w = Turn) !waiting_tasks in
+  waiting_tasks := others;
+  List.iter (fun (_, k) -> Queue.push k ready_tasks) turns;
+  let rec go () =
+    let over, still = List.partition (fun (w, _) -> w <> Turn && !wait_ready w) !waiting_tasks in
+    waiting_tasks := still;
+    List.iter (fun (_, k) -> Queue.push k ready_tasks) over;
+    if Queue.is_empty ready_tasks then List.map fst !waiting_tasks
+    else begin
+      (Queue.pop ready_tasks) ();
+      go ()
+    end
+  in
+  go ()
+
+(* vexc --run's console input, read with Unix.read into a buffer of its own rather than an
+   in_channel's, so select(2) tells whether the next line can be read. *)
+let stdin_data = Buffer.create 4096
+let stdin_ended = ref false
+let stdin_failed = ref false
+
+let stdin_fill () =
+  let chunk = Bytes.create 65536 in
+  match Unix.read Unix.stdin chunk 0 65536 with
+  | 0 -> stdin_ended := true
+  | n -> Buffer.add_subbytes stdin_data chunk 0 n
+  | exception Unix.Unix_error (Unix.EINTR, _, _) -> ()
+  | exception Unix.Unix_error _ -> stdin_failed := true
+
+let stdin_has_line () = !stdin_ended || !stdin_failed || String.contains (Buffer.contents stdin_data) '\n'
+
+(* Whether fd can be read (or written) without waiting; a failure counts, so the call sees it. *)
+let fd_ready ?(write = false) fd =
+  match Unix.select (if write then [] else [ fd ]) (if write then [ fd ] else []) [] 0.0 with
+  | r, w, _ -> r <> [] || w <> []
+  | exception Unix.Unix_error _ -> true
+
+let native_ready = function
+  | Input_line ->
+      let rec go () = stdin_has_line () || (fd_ready Unix.stdin && (stdin_fill (); go ())) in
+      go ()
+  | Output -> fd_ready ~write:true Unix.stdout
+  | Time t -> Unix.gettimeofday () >= t
+  | Turn -> true
+
+(* Waits until one of the waits is over. What was printed is written out first. *)
+let native_block waits =
+  flush stdout;
+  let reads = if List.mem Input_line waits then [ Unix.stdin ] else [] in
+  let writes = if List.mem Output waits then [ Unix.stdout ] else [] in
+  let times = List.filter_map (function Time t -> Some t | _ -> None) waits in
+  let timeout = match times with [] -> -1.0 | t :: rest -> max 0.0 (List.fold_left min t rest -. Unix.gettimeofday ()) in
+  try ignore (Unix.select reads writes [] timeout) with Unix.Unix_error (Unix.EINTR, _, _) -> ()
+
+let () = wait_ready := native_ready
+
 (* The console's input, a line at a time, without its "\n": None once it ended. vexc --run
-   reads stdin, after writing out what was printed so far; the playground asks the browser. *)
+   reads stdin, after writing out what was printed so far; the playground asks the page. *)
 let input_source : (unit -> string option) ref =
   ref (fun () ->
       flush stdout;
-      try Some (input_line stdin) with End_of_file -> None)
+      while not (stdin_has_line ()) do stdin_fill () done;
+      let data = Buffer.contents stdin_data in
+      match String.index_opt data '\n' with
+      | Some i ->
+          Buffer.clear stdin_data;
+          Buffer.add_string stdin_data (String.sub data (i + 1) (String.length data - i - 1));
+          Some (String.sub data 0 i)
+      | None when data <> "" ->
+          Buffer.clear stdin_data;
+          Some data
+      | None when !stdin_failed ->
+          stdin_failed := false;
+          raise (Sys_error "the input failed")
+      | None -> None)
 
 (* The next line, or the name of its error. *)
 let read_input_line () =
@@ -11032,9 +11153,14 @@ let random_between minimum maximum =
 
 let random_below n = Int64.to_int (random_between 0L (Int64.of_int (n - 1)))
 
-let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string -> unit) : int =
+(* Called every 10,000 steps of a program: the playground gives the page a turn there. *)
+let on_steps : (unit -> unit) ref = ref ignore
+
+(* Starts a program as the first task; the exit code is there once its tasks ended. *)
+let start_program ?(steps = max_int) (prog : program) (c : checked) ~(print : string -> unit) : int option ref =
   let u = c.u in
   let fuel = ref steps in
+  let turn = ref 10_000 in
   let lookup env n = match List.assoc_opt n env with Some v -> v | None -> failwith ("no value named " ^ n) in
   let field v f =
     match v with
@@ -11108,6 +11234,11 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
   let rec eval env (e : expr) : value =
     decr fuel;
     if !fuel <= 0 then raise Out_of_steps;
+    decr turn;
+    if !turn = 0 then begin
+      turn := 10_000;
+      !on_steps ()
+    end;
     let args_of args = List.map (fun a -> (a.arg_name, eval env a.value)) args in
     match e.desc with
     | Method_of _ -> failwith "parse_json<...> is checked first"
@@ -11169,10 +11300,12 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
         let f, _, _ = Hashtbl.find c.statics (te.tname, m) in
         run f (args_of (Option.value ~default:[] args))
     | Static ("Output", "log", [ a ]) -> (
+        wait_for Output;
         match eval env a.value with
         | V_string s -> print s; V_ok V_nothing
         | _ -> failwith "Output.log")
     | Static ("Input", "line", []) -> (
+        wait_for Input_line;
         match read_input_line () with
         | Ok None -> V_ok V_none
         | Ok (Some line) -> V_ok (V_some (V_string line))
@@ -11429,6 +11562,7 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
     | V_file p, "writer" -> ( match fs_writer p with Ok oc -> V_ok (V_file_writer oc) | Error name -> error name)
     | V_file_writer oc, "append_line" -> done_ (fs_append_line oc (text "line"))
     | V_input_reader node, "next" -> (
+        if node.state = Unread then wait_for Input_line;
         if node.state = Unread then
           node.state <-
             (match read_input_line () with
@@ -11538,10 +11672,24 @@ let interpret ?(steps = max_int) (prog : program) (c : checked) ~(print : string
     | "values" -> V_list items
     | _ -> failwith ("Set has no " ^ m)
   in
-  match block [] prog.main with
-  | V_int n -> Int64.to_int n
-  | _ -> failwith "the program gave no exit code"
-  | exception Returned (V_int n) -> Int64.to_int n
+  let code = ref None in
+  clear_tasks ();
+  start_task (fun () ->
+      code :=
+        Some
+          (match block [] prog.main with
+           | V_int n -> Int64.to_int n
+           | _ -> failwith "the program gave no exit code"
+           | exception Returned (V_int n) -> Int64.to_int n));
+  code
+
+(* vexc --run: runs a program until its tasks ended, waiting with select(2), and gives its
+   exit code. *)
+let interpret ?steps (prog : program) (c : checked) ~(print : string -> unit) : int =
+  let code = start_program ?steps prog c ~print in
+  let rec go () = match run_tasks () with [] -> () | waits -> native_block waits; go () in
+  go ();
+  match !code with Some n -> n | None -> failwith "the program ended without an exit code"
 
 (* ---------- Formatting ---------- *)
 

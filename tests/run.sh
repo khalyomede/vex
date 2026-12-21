@@ -19,7 +19,9 @@
 # program, and its report fails the test too.
 #
 #   tests/programs/name.vex        a program in one file, given tests/programs/name.input as
-#                                  its input when there is one (a project: main.input)
+#                                  its input when there is one (a project: main.input); a
+#                                  program named wait_... gets it through a pipe, a line at
+#                                  a time with a pause before each, so it waits for each line
 #   tests/projects/name/main.vex   a program and its modules
 #   tests/examples/name.expected   the programs in examples/, and the places project
 #   tests/todos/name/main.vex      a program whose todos are listed with vexc --todos --fail
@@ -52,7 +54,7 @@ work=$(mktemp -d)
 
 # The compiler is built from the source, so the tests never run an outdated image.
 mkdir "$work/compiler" && cp "$root/src/vexc.ml" "$work/compiler/"
-if ! (cd "$work/compiler" && ocamlopt vexc.ml -o vexc 2>&1); then
+if ! (cd "$work/compiler" && ocamlopt -I +unix unix.cmxa vexc.ml -o vexc 2>&1); then
   echo "The compiler does not build."
   exit 2
 fi
@@ -72,6 +74,14 @@ input() {
   if [ -f "$1/${2%.vex}.input" ]; then echo "$1/${2%.vex}.input"; else echo /dev/null; fi
 }
 
+# feed <folder> <file>: gives the program's input on stdout, slowly for a wait_ program.
+feed() {
+  case "$2" in
+    wait_*) while IFS= read -r line; do sleep 0.05; printf '%s\n' "$line"; done < "$(input "$1" "$2")" ;;
+    *) cat "$(input "$1" "$2")" ;;
+  esac
+}
+
 # result <folder> <file>: compiles the file inside the folder, and prints the compiler's
 # message, or the program's output and exit code.
 result() {
@@ -79,7 +89,7 @@ result() {
   binary="$1/${2%.vex}"
   if [ -x "$binary" ]; then
     rm -f "$work/alive"
-    (cd "$1" && VEX_LEAKS="$work/alive" "./${2%.vex}" < "$(input "$1" "$2")" 2>&1; echo "exit $?")
+    (cd "$1" && feed "$1" "$2" | VEX_LEAKS="$work/alive" "./${2%.vex}" 2>&1; echo "exit $?")
   else
     echo "$out"
     echo "(does not compile)"
@@ -104,7 +114,7 @@ formats() {
 
 # interpreted <folder> <file>: what vexc --run prints, and its exit code.
 interpreted() {
-  (cd "$1" && vexc --run "$2" < "$(input "$1" "$2")" 2>&1; echo "exit $?")
+  (cd "$1" && feed "$1" "$2" | vexc --run "$2" 2>&1; echo "exit $?")
 }
 
 # lsp <folder> <file>: each line of the file sent to vexc --lsp as a message, then each

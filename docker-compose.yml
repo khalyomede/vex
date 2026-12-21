@@ -9,7 +9,7 @@ services:
          && apt-get install -y --no-install-recommends ocaml-nox gcc libc6-dev \
          && rm -rf /var/lib/apt/lists/*
         COPY src/vexc.ml /src/vexc.ml
-        RUN ocamlopt /src/vexc.ml -o /usr/local/bin/vexc
+        RUN ocamlopt -I +unix unix.cmxa /src/vexc.ml -o /usr/local/bin/vexc
     entrypoint: ["vexc"]
     working_dir: /work
     volumes:
