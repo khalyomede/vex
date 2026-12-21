@@ -1,0 +1,140 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+union AppError {
+    OutputError
+    OverflowError
+}
+
+type Circle {
+    radius: Integer
+}
+
+type Square {
+    side: Integer
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+type Button {
+    label: String
+    on_click: async function (clicks: Integer): Result<Nothing, OutputError>
+}
+
+// A match whose arms await: each binding and the narrowed shape live across the pause.
+type Painter {
+    name: String
+}
+
+async function (painter: Painter) show(shape: Shape, count: Maybe<Integer>): Result<Integer, AppError> {
+    variable times: Integer = match count {
+        Maybe.Some(value: Integer) -> {
+            try await Output.log(message = "counted ${value}")
+
+            yield try value.add(value = 1)
+        }
+        Maybe.None -> 0
+    }
+
+    return match shape {
+        Circle -> {
+            try await Output.log(message = "a circle of radius ${shape.radius}")
+
+            return shape.radius.add(value = times)
+        }
+        Square -> {
+            variable label: String = "a square of side ${shape.side}"
+
+            try await Output.log(message = label)
+            try await Output.log(message = "still ${label}")
+
+            yield shape.side.add(value = times)
+        }
+    }
+}
+
+// Not a loop: each call waits for the next one, as deep as memory allows.
+async function (n: Integer) depth(): Result<Integer, OverflowError> {
+    return match n.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable less: Integer = try n.subtract(value = 1)
+            variable below: Integer = try await less.depth()
+
+            return below.add(value = 1)
+        }
+        Boolean.False -> Result.Ok(value = 0)
+    }
+}
+
+async function (name: String) run(): Result<Nothing, AppError> {
+    variable a: Integer = try await Painter(name = "p").show(shape = Circle(radius = 2), count = Maybe.Some(value = 5))
+    variable b: Integer = try await Painter(name = "p").show(shape = Square(side = 3), count = Maybe.None)
+
+    try await Output.log(message = "${a} ${b}")
+
+    variable prefix: String = "item"
+    variable numbers: List<Integer> = [1, 2, 3, 4]
+
+    variable logged: List<Result<Integer, OutputError>> = await numbers.map(with = async function (number: Integer): Result<Integer, OutputError> {
+        try await Output.log(message = "${prefix} ${number}")
+
+        return Result.Ok(value = number)
+    })
+
+    variable even: List<Integer> = await numbers.filter(with = async function (number: Integer): Boolean {
+        return match await Output.log(message = "is ${number} above 2?") {
+            Result.Ok -> number.is_greater_than(value = 2)
+            Result.Error -> Boolean.False
+        }
+    })
+
+    variable found: Maybe<Integer> = await numbers.find(with = async function (number: Integer): Boolean {
+        return match await Output.log(message = "looking at ${number}") {
+            Result.Ok -> number.is_greater_than(value = 2)
+            Result.Error -> Boolean.False
+        }
+    })
+
+    variable total: Integer = try await numbers.aggregate(start = 0, with = async function (number: Integer, sum: Integer): Result<Integer, AppError> {
+        try await Output.log(message = "adding ${number} to ${sum}")
+
+        return sum.add(value = number)
+    })
+
+    variable count: Integer = logged.length()
+    variable first: Integer = found.value_or(default = 0)
+    variable evens: Integer = even.length()
+
+    try await Output.log(message = "${count} logged, ${evens} above 2, ${first} found, ${total} in all")
+
+    variable button: Button = Button(label = "Save", on_click = async function (clicks: Integer): Result<Nothing, OutputError> {
+        return await Output.log(message = "${prefix} clicked ${clicks} times")
+    })
+
+    try await button.on_click(clicks = 2)
+
+    variable deep: Integer = try await 100000.depth()
+
+    return await Output.log(message = "${deep} calls deep")
+}
+
+return match await "frames".run() {
+    Result.Ok -> 0
+    Result.Error(error: AppError) -> match error {
+        OutputError -> 1
+        OverflowError -> 2
+    }
+}

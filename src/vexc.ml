@@ -6349,9 +6349,34 @@ static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_D
    declared error's fields (struct vex_P_<Name>). Widening an error into a union
    therefore changes nothing at runtime.
    Result<T, E> -> a struct { ok, value, error }, one per value type.
-   Async functions are plain C functions: the checker guarantees every call is awaited,
-   and without parallelism awaiting is just running the call.
    try and match become GNU statement expressions "({ ... })", supported by gcc and clang.
+   Functions that are not async are plain C functions, on the program's one stack.
+
+   An async function is a state machine, so many tasks can wait at once on one thread.
+   Before writing C, every await is made the whole value of its statement (see lowered),
+   so each such statement is one point where the function pauses and resumes, and only
+   variables are alive across it. The function becomes:
+     - its frame's type, vex_F_<name>: a vex_Frame (the step function, the state it
+       resumes at, its caller and callee), its result, then every variable it declares,
+       parameters included, as fields. The frame comes from vex_alloc and is freed by
+       its caller once the result is taken, so it counts like any other value;
+     - vex_<name>(parameters), which allocates the frame, fills in the parameters and
+       gives it, without running anything: calling an async function starts it;
+     - vex_<name>_step(frame), its body inside "switch (F->base.frame.state) { case 0: ... }",
+       where a variable x is F->v_x. A statement awaiting a call starts with
+       VEX_AWAIT(n, vex_<callee>(...)), which gives the call's frame back to the task and
+       is also "case n:", where the step resumes once the call ended; the statement then
+       takes its result with VEX_TAKE. A return stores the result and gives VEX_DONE.
+       Output.log, Input.line and InputReader.next resume at VEX_WAIT_FD or VEX_WAIT_INPUT,
+       which gives VEX_WAIT until the output or the input is ready. return again sets the
+       parameters and jumps back to vex_again, in the same frame: a loop of any length.
+   C cannot resume inside "({ ... })", so a match whose arms await is written as a C block
+   storing its value in a field instead (see pause_point), and an awaited map, filter,
+   find or aggregate given an async function has its loop written in the frame
+   (gen_list_loop). An async function given as a value, or through a contract, gives the
+   frame it started. The top level is vex_main, the first task; vex_loop, in the runtime,
+   runs every task's frames one after the other, not on the C stack, and waits with
+   poll(2) when none is ready.
    Memory: every value on the heap (a text, a list's items, a map's arrays, a declared
    error's fields) comes from vex_alloc, behind a vex_Head holding its counter. A text
    written in the code is a static VEX_TEXT, whose counter says it is never freed. Values
@@ -6363,6 +6388,31 @@ let vex_head_decls =
   {|typedef struct { int64_t refs; int64_t check; } vex_Head;
 #define VEX_CHECK INT64_C(0x5665782076616c75)
 #define VEX_TEXT(s) ({ static struct { vex_Head head; char text[sizeof s]; } vex_text = { { -1, VEX_CHECK }, s }; (const char *)vex_text.text; })
+|}
+
+(* Async functions as state machines, before any struct: see the header. *)
+let frame_decls =
+  {|
+/* An async function's frame: the C function running it from where it paused (step), that
+   place (state, 0 at the start), the frame awaiting it (caller), and the frame it awaits
+   (callee). Each async function's frame type starts with it, then its result. */
+typedef struct vex_Frame vex_Frame;
+struct vex_Frame { int (*step)(vex_Frame *); int state; vex_Frame *caller; vex_Frame *callee; };
+typedef struct { vex_Frame frame; int result; } vex_A_ExitCode;
+/* What a step gives back: the function ended, it awaits its callee, or it waits for the
+   event loop (an input or output to be ready, a time). */
+enum { VEX_DONE, VEX_CALL, VEX_WAIT };
+/* Inside a step, F is the frame. VEX_AWAIT(n, call) starts call, gives its frame to the
+   task to run, and resumes at n once it ended; VEX_TAKE(A) then takes its result out and
+   frees its frame. VEX_WAIT_FD and VEX_WAIT_INPUT resume at n once ready. */
+#define VEX_AWAIT(n, call) do { F->base.frame.state = n; F->base.frame.callee = (call); return VEX_CALL; case n:; } while (0)
+#define VEX_TAKE(A) ({ A *vex_done = (A *)F->base.frame.callee; __typeof__(vex_done->result) vex_r = vex_done->result; F->base.frame.callee = 0; vex_free(vex_done); vex_r; })
+#define VEX_WAIT_FD(n, fd, events) do { F->base.frame.state = n; case n: if (!vex_fd_ready(fd, events)) return vex_wait_fd(fd, events); } while (0)
+#define VEX_WAIT_INPUT(n) do { F->base.frame.state = n; case n: if (!vex_input_ready()) return vex_wait_fd(STDIN_FILENO, POLLIN); } while (0)
+static void *vex_frame_new(size_t size, int (*step)(vex_Frame *));
+static int vex_fd_ready(int fd, short events);
+static int vex_wait_fd(int fd, short events);
+static int vex_input_ready(void);
 |}
 
 (* A C string literal. *)
@@ -6417,7 +6467,7 @@ and mangle = function
   | T_enum n -> n
   | T_maybe t -> "Maybe_" ^ mangle t
   | T_contract n | T_oneof n -> n
-  | T_func (_, params, ret) -> sprintf "Fn_%s_to_%s" (String.concat "_" (List.map (fun (_, t) -> mangle t) params)) (mangle ret)
+  | T_func (a, params, ret) -> sprintf "%sFn_%s_to_%s" (if a then "Async" else "") (String.concat "_" (List.map (fun (_, t) -> mangle t) params)) (mangle ret)
   | T_map (k, v) -> sprintf "Map_%s_%s" (mangle k) (mangle v)
   | T_entry (k, v) -> sprintf "Entry_%s_%s" (mangle k) (mangle v)
   | T_set t -> "Set_" ^ mangle t
@@ -6682,6 +6732,26 @@ and arm_has_try (a : arm) = match a.body with Value b -> has_try b | Block (ss, 
 
 and stmt_has_try = function Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> has_try e
 
+(* Whether e holds an await outside any anonymous function. *)
+let rec has_await e =
+  match e.desc with
+  | Await _ -> true
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
+  | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) ->
+      List.exists (fun a -> has_await a.value) args
+  | Static_of (_, _, None) | Variant (_, _, None) -> false
+  | Method (r, _, args) | Method_of (r, _, _, args) -> has_await r || List.exists (fun a -> has_await a.value) args
+  | Field (x, _) | Try x | Again x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> has_await x
+  | List_lit xs -> List.exists has_await xs
+  | Match (s, arms) ->
+      has_await s
+      || List.exists
+           (fun (a : arm) ->
+             match a.body with
+             | Value b -> has_await b
+             | Block (ss, _) -> List.exists (function Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> has_await e) ss)
+           arms
+
 (* Whether evaluating e may run code: a call of any kind, or a match. *)
 let rec runs_code e =
   match e.desc with
@@ -6910,7 +6980,7 @@ let generate (prog : program) (c : checked) : string =
     go 1 keepers
   in
   let structs = Buffer.create 256 in
-  let defined = ref [] in
+  let defined = ref [ "vex_A_ExitCode" ] in
   let rec need t =
     let t = sub t in
     match t with
@@ -6952,11 +7022,12 @@ let generate (prog : program) (c : checked) : string =
         bprintf structs "typedef struct { void *value; } %s;\n" (c_type t);
         need item
     (* A field's function: a C function, and the values it was created among. *)
-    | T_func (_, params, ret) when not (List.mem (mangle t) !defined) ->
+    | T_func (is_async, params, ret) when not (List.mem (mangle t) !defined) ->
         defined := mangle t :: !defined;
         need ret;
         List.iter (fun (_, p) -> need p) params;
-        bprintf structs "typedef struct { %s (*fn)(void *%s); void *env; } %s;\n" (c_type ret)
+        bprintf structs "typedef struct { %s (*fn)(void *%s); void *env; } %s;\n"
+          (if is_async then "vex_Frame *" else c_type ret)
           (String.concat "" (List.map (fun (_, p) -> ", " ^ c_type p) params))
           (c_type t)
     | T_list item when not (List.mem (mangle t) !defined) ->
@@ -7504,10 +7575,52 @@ let generate (prog : program) (c : checked) : string =
   ignore (memory_fn "release" (T_union "Error"));
   (* A variable's C name when released: its own, unless an arm hides it (see gen_oneof_match). *)
   let c_names : (string * string) list ref = ref [] in
-  let release_var (x, t) = release t (match List.assoc_opt x !c_names with Some c -> c | None -> "v_" ^ x) in
+  (* While an async function is written, [frame] holds its frame's fields, a C type and a
+     name each, and [var_names] the field of each of its variables: they live there, not on
+     the C stack, so they outlive a pause. [points] counts its resume points, and
+     [replaced] gives the C value of an await (or a match) already written before its
+     statement, by pause_point. *)
+  let frame : (string * string) list ref option ref = ref None in
+  let var_names : (string * string) list ref = ref [] in
+  let points = ref 0 in
+  let replaced : (expr * string) list ref = ref [] in
+  let var_c x = match List.assoc_opt x !var_names with Some c -> c | None -> "v_" ^ x in
+  let frame_field ctype base =
+    let fields = Option.get !frame in
+    let rec pick k =
+      let n = if k = 1 then base else sprintf "%s_%d" base k in
+      if List.exists (fun (_, m) -> m = n) !fields then pick (k + 1) else n
+    in
+    let n = pick 1 in
+    fields := !fields @ [ (ctype, n) ];
+    "F->" ^ n
+  in
+  (* A variable declared with its value: a C variable, or in an async function, a field. *)
+  let declare ctype x value =
+    match !frame with
+    | None -> sprintf "%s v_%s = %s; (void)v_%s; " ctype x value x
+    | Some _ ->
+        let c = frame_field ctype ("v_" ^ x) in
+        var_names := (x, c) :: !var_names;
+        sprintf "%s = %s; " c value
+  in
+  (* An arm's variables are its own. *)
+  let arm_scope f =
+    let saved = !var_names in
+    let code = f () in
+    var_names := saved;
+    code
+  in
+  (* Leaving the function with v: a C return, or in an async function, its result, before
+     going back to the task. *)
+  let leave v = match !frame with None -> sprintf "return %s; " v | Some _ -> sprintf "F->base.result = %s; return VEX_DONE; " v in
+  let release_var (x, t) = release t (match List.assoc_opt x !c_names with Some c -> c | None -> var_c x) in
   let exit_releases () = String.concat "" (List.concat_map (fun s -> List.rev_map release_var !s) !scopes) in
   (* A value just returned by a call: what it holds is its own, and can be taken out. *)
   let rec gen (ret : ty) (e : expr) : string =
+    match List.assq_opt e !replaced with
+    | Some code -> code
+    | None ->
     match e.desc with
     | Method_of _ -> assert false
     | Int n ->
@@ -7524,7 +7637,7 @@ let generate (prog : program) (c : checked) : string =
           | Lit s -> c_string s
           | Interp it -> (
               let value =
-                List.fold_left2 (fun base t f -> field_c base t f) ("v_" ^ it.var) it.ipath it.fields
+                List.fold_left2 (fun base t f -> field_c base t f) (var_c it.var) it.ipath it.fields
               in
               match it.ity with
               | Some T_integer -> sprintf "vex_integer_to_text(%s)" value
@@ -7578,8 +7691,8 @@ let generate (prog : program) (c : checked) : string =
         let t = ty_of e in
         let setup, call = gen_callback ~heap:true e in
         sprintf "({ %s(%s){ %s }; })" setup (c_type t) (call [])
-    | Var name when counted (ty_of e) -> share (ty_of e) ("v_" ^ name)
-    | Var name -> "v_" ^ name
+    | Var name when counted (ty_of e) -> share (ty_of e) (var_c name)
+    | Var name -> var_c name
     | Widen (inner, n) -> (
         match ty_of inner with
         | T_oneof m ->
@@ -7606,7 +7719,7 @@ let generate (prog : program) (c : checked) : string =
            record made for this read is released once the field is taken out. *)
         let rec place (x : expr) =
           match x.desc with
-          | Var name -> Some ("v_" ^ name)
+          | Var name -> Some (var_c name)
           | Field (i, g) -> Option.map (fun b -> field_c b (ty_of i) g) (place i)
           | _ -> None
         in
@@ -7623,8 +7736,16 @@ let generate (prog : program) (c : checked) : string =
         let value n = (List.find (fun a -> a.arg_name = n) args).value in
         let name = fresh () in
         let setup, call = gen_callback ~heap:true (value "run") in
-        sprintf "({ const char *%s = %s; %s(vex_Test){ %s, %s }; })" name (gen ret (value "name")) setup name
-          (call [])
+        let fields =
+          match (value "run").desc with
+          | Lambda { l_async = true; _ } ->
+              (* call gives "function, values": an async test is started, not run. *)
+              let c = call [] in
+              let k = String.index c ',' in
+              sprintf ".name = %s, .start = %s, .env =%s" name (String.sub c 0 k) (String.sub c (k + 1) (String.length c - k - 1))
+          | _ -> sprintf "%s, %s" name (call [])
+        in
+        sprintf "({ const char *%s = %s; %s(vex_Test){ %s }; })" name (gen ret (value "name")) setup fields
     | Call (("Entry" | "[entry]"), args) ->
         let t = ty_of e in
         let k, v = match t with T_entry (k, v) -> (k, v) | _ -> assert false in
@@ -7666,7 +7787,7 @@ let generate (prog : program) (c : checked) : string =
         | None -> gen_record ret e name args)
     (* A function parameter: called with the values it was created among. *)
     | Call (name, args) ->
-        gen_call ~borrow:true ret (sprintf "v_%s.fn" name) [ ("", sprintf "v_%s.env" name) ] (Hashtbl.find parameter_calls e.pos) args
+        gen_call ~borrow:true ret (var_c name ^ ".fn") [ ("", var_c name ^ ".env") ] (Hashtbl.find parameter_calls e.pos) args
     | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
         let f, param_tys, _ = Hashtbl.find c.statics (n, m) in
         gen_call ret (callee f (sprintf "vex_s_%s_%s" n m) e) [] (params_for f param_tys e) args
@@ -7720,9 +7841,8 @@ let generate (prog : program) (c : checked) : string =
         sprintf "({ vex_List_Integer %s = %s; __auto_type %s = vex_Bytes_from_integers(%s); %s%s; })" l (gen ret a.value) r l
           (release (T_list T_integer) l) r
     | Static ("Test", "run", [ a ]) ->
-        let l = fresh () and r = fresh () in
-        sprintf "({ vex_List_Test %s = %s; __auto_type %s = vex_test_run(%s.length, %s.items); %s%s; })" l (gen ret a.value) r l l
-          (release (T_list T_test) l) r
+        test_runner ();
+        sprintf "vex_test_run(%s)" (gen ret a.value)
     | Static ("Assert", "equal", args) when (match ty_of (List.hd args).value with T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
         let t = ty_of (List.hd args).value in
         (* The arguments in written order; the message shows the expected value first. *)
@@ -7838,7 +7958,7 @@ let generate (prog : program) (c : checked) : string =
              let _, _, params, _ = List.find (fun (r, name, _, _) -> r = rt && name = m) methods in
              let first, after =
                match receiver.desc with
-               | Var x when counted rt -> (("", "v_" ^ x), "")
+               | Var x when counted rt -> (("", var_c x), "")
                | _ when counted rt -> (first, release rt rtmp)
                | _ -> (first, "")
              in
@@ -7874,60 +7994,68 @@ let generate (prog : program) (c : checked) : string =
         let tmp = fresh () in
         (* The Result is owned: its value moves out. *)
         let value = tmp ^ ".value" in
-        sprintf "({ %s %s = %s; if (!%s.ok) { %sreturn (%s){ .ok = 0, .error = %s.error }; } %s; })"
-          (c_type it) tmp (gen ret inner) tmp (exit_releases ()) (c_type ret) tmp value
+        sprintf "({ %s %s = %s; if (!%s.ok) { %s%s} %s; })"
+          (c_type it) tmp (gen ret inner) tmp (exit_releases ()) (leave (sprintf "(%s){ .ok = 0, .error = %s.error }" (c_type ret) tmp)) value
+    | Match _ -> gen_match ret e
+  (* A match is a value, "({ ... })"; with [into], a C block storing its value there
+     instead, since an async function cannot resume inside a value (see pause_point). *)
+  and gen_match ?into ret e =
+    match e.desc with
     | Match (scrutinee, arms) ->
         let st = ty_of scrutinee and rt = ty_of e in
-        if is_error st then gen_error_match ret scrutinee arms st rt
-        else if (match st with T_oneof _ -> true | _ -> false) then gen_oneof_match ret scrutinee arms st rt
+        if is_error st then gen_error_match ?into ret scrutinee arms st rt
+        else if (match st with T_oneof _ -> true | _ -> false) then gen_oneof_match ?into ret scrutinee arms st rt
         else if st = T_boolean then begin
-          let s = fresh () and r = fresh () in
-          let branch v =
+          let s = fresh () and r = result_var into in
+          let branch v = arm_scope @@ fun () ->
             let a = List.find (fun a -> a.pattern = P_variant ("Boolean", v)) arms in
             gen_arm ret r a.body
           in
-          sprintf "({ int %s = %s; %s %s; if (%s) { %s } else { %s } %s; })" s (gen ret scrutinee)
-            (c_type rt) r s (branch "True") (branch "False") r
+          let pre = sprintf "int %s = %s; " s (gen ret scrutinee) in
+          let yes = branch "True" in
+          let no = branch "False" in
+          finish_match into pre rt r (sprintf "if (%s) { %s } else { %s }" s yes no)
         end
         else if (match st with T_enum _ -> true | _ -> false) then begin
           let n = match st with T_enum n -> n | _ -> assert false in
-          let s = fresh () and r = fresh () in
+          let s = fresh () and r = result_var into in
           let count = List.length arms in
           let branches =
             List.mapi
-              (fun i a ->
+              (fun i a -> arm_scope @@ fun () ->
                 let v = match a.pattern with P_variant (_, v) -> v | P_type _ -> assert false in
                 let body = sprintf "{ %s }" (gen_arm ret r a.body) in
                 if i = count - 1 then (if i = 0 then body else " else " ^ body)
                 else sprintf "%sif (%s.tag == %d) %s" (if i = 0 then "" else " else ") s (variant_tag unions n v) body)
               arms
           in
-          sprintf "({ %s %s = %s; %s %s; %s %s; })" (c_type st) s (gen ret scrutinee) (c_type rt) r
-            (String.concat "" branches) r
+          finish_match into (sprintf "%s %s = %s; " (c_type st) s (gen ret scrutinee)) rt r (String.concat "" branches)
         end
         else if (match st with T_maybe _ -> true | _ -> false) then begin
           let t = match st with T_maybe t -> t | _ -> assert false in
-          let s = fresh () and r = fresh () in
+          let s = fresh () and r = result_var into in
           let value, done_ = scrutinee_of ret scrutinee in
-          let branch variant =
+          let branch variant = arm_scope @@ fun () ->
             let a = List.find (fun a -> a.pattern = P_variant ("Maybe", variant)) arms in
             let bind, owned =
               match a.binding with
               | Some (b, _, _) when counted t ->
-                  (sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b (share t (sprintf "*(%s *)%s.value" (c_type t) s)) b, [ (b, t) ])
-              | Some (b, _, _) -> (sprintf "%s v_%s = *(%s *)%s.value; (void)v_%s; " (c_type t) b (c_type t) s b, [])
+                  (declare (c_type t) b (share t (sprintf "*(%s *)%s.value" (c_type t) s)), [ (b, t) ])
+              | Some (b, _, _) -> (declare (c_type t) b (sprintf "*(%s *)%s.value" (c_type t) s), [])
               | None -> ("", [])
             in
             bind ^ done_ s ^ gen_arm ~owned ret r a.body
           in
-          sprintf "({ %s %s = %s; %s %s; if (%s.value) { %s } else { %s } %s; })" (c_type st) s value
-            (c_type rt) r s (branch "Some") (branch "None") r
+          let some = branch "Some" in
+          let none = branch "None" in
+          finish_match into (sprintf "%s %s = %s; " (c_type st) s value) rt r
+            (sprintf "if (%s.value) { %s } else { %s }" s some none)
         end
         else
         let ok_ty, err_ty = match st with T_result (v, er) -> (v, er) | _ -> assert false in
-        let s = fresh () and r = fresh () in
+        let s = fresh () and r = result_var into in
         let value, done_ = scrutinee_of ret scrutinee in
-        let branch variant =
+        let branch variant = arm_scope @@ fun () ->
           let a = List.find (fun a -> a.pattern = P_variant ("Result", variant)) arms in
           let bind, owned =
             match a.binding with
@@ -7935,19 +8063,27 @@ let generate (prog : program) (c : checked) : string =
             | Some (b, _, _) ->
                 let field, t = if variant = "Ok" then ("value", ok_ty) else ("error", err_ty) in
                 let v = sprintf "%s.%s" s field in
-                if counted t then (sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b (share t v) b, [ (b, t) ])
-                else (sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b v b, [])
+                if counted t then (declare (c_type t) b (share t v), [ (b, t) ])
+                else (declare (c_type t) b v, [])
           in
           bind ^ done_ s ^ gen_arm ~owned ret r a.body
         in
-        sprintf "({ %s %s = %s; %s %s; if (%s.ok) { %s } else { %s } %s; })" (c_type st) s
-          value (c_type rt) r s (branch "Ok") (branch "Error") r
+        let ok = branch "Ok" in
+        let error = branch "Error" in
+        finish_match into (sprintf "%s %s = %s; " (c_type st) s value) rt r
+          (sprintf "if (%s.ok) { %s } else { %s }" s ok error)
+    | _ -> assert false
+  and result_var into = match into with Some lv -> lv | None -> fresh ()
+  and finish_match into pre rt r branches =
+    match into with
+    | None -> sprintf "({ %s%s %s; %s %s; })" pre (c_type rt) r branches r
+    | Some _ -> sprintf "{ %s%s } " pre branches
   (* The value a match looks at: a variable, or a field of one, in place; any other value is
      owned, and released once its arm has taken its own share out of it. *)
   and scrutinee_of ret (x : expr) =
     let rec place (x : expr) =
       match x.desc with
-      | Var name -> Some ("v_" ^ name)
+      | Var name -> Some (var_c name)
       | Field (i, g) -> Option.map (fun b -> field_c b (ty_of i) g) (place i)
       | _ -> None
     in
@@ -7972,31 +8108,54 @@ let generate (prog : program) (c : checked) : string =
         bprintf structs "typedef struct { void (*vex_drop)(void *); %s} %s;\n"
           (String.concat "" (List.map (fun (n, t) -> sprintf "%s c_%s; " (c_type t) n) l.l_captures))
           env_t;
-        let sig_ =
-          sprintf "static %s %s(void *vex_envp%s)" (c_type ret) id
-            (String.concat "" (List.map2 (fun (n, _, _) t -> sprintf ", %s v_%s" (c_type t) n) l.l_params param_tys))
+        let params =
+          "void *vex_envp" ^ String.concat "" (List.map2 (fun (n, _, _) t -> sprintf ", %s v_%s" (c_type t) n) l.l_params param_tys)
         in
-        bprintf prototypes "%s;\n" sig_;
-        let unpack =
-          String.concat ""
-            (List.map (fun (n, t) -> sprintf "  %s v_%s = vex_env->c_%s; (void)v_%s;\n" (c_type t) n n n) l.l_captures)
-        in
-        (* Its own function: the blocks being written around it are not its own. *)
-        let outer = !scopes in
-        scopes := [];
-        let body = gen_stmts ret l.l_body in
-        scopes := outer;
-        bprintf bodies "\n%s {\n  %s *vex_env = vex_envp;\n  (void)vex_env;\n%s%s}\n" sig_ env_t unpack body;
+        let prelude = sprintf "  %s *vex_env = vex_envp;\n  (void)vex_env;\n" env_t in
+        if l.l_async then begin
+          (* Its frame keeps its own share of what it is given, since the caller only lends
+             it, and may be done with it before the function ends. *)
+          let inputs =
+            List.map2 (fun (n, _, _) t -> (n, t, share t ("v_" ^ n))) l.l_params param_tys
+            @ List.map (fun (n, t) -> (n, t, share t ("vex_env->c_" ^ n))) l.l_captures
+          in
+          let owned = List.filter_map (fun (n, t, _) -> if counted t then Some (n, t) else None) inputs in
+          async_function ~prelude id params ret (List.map (fun (n, t, v) -> (n, t, v)) inputs) owned l.l_body
+        end
+        else begin
+          let sig_ = sprintf "static %s %s(%s)" (c_type ret) id params in
+          bprintf prototypes "%s;\n" sig_;
+          let unpack =
+            String.concat ""
+              (List.map (fun (n, t) -> sprintf "  %s v_%s = vex_env->c_%s; (void)v_%s;\n" (c_type t) n n n) l.l_captures)
+          in
+          (* Its own function: the blocks being written around it are not its own, nor is the
+             frame of an async function around it. *)
+          let outer = (!scopes, !frame, !var_names, !c_names, !replaced) in
+          scopes := [];
+          frame := None;
+          var_names := [];
+          c_names := [];
+          replaced := [];
+          let body = gen_stmts ret l.l_body in
+          let sc, fr, vn, cn, rp = outer in
+          scopes := sc;
+          frame := fr;
+          var_names := vn;
+          c_names := cn;
+          replaced := rp;
+          bprintf bodies "\n%s {\n%s%s%s}\n" sig_ prelude unpack body
+        end;
         let env_v = fresh () in
         let init =
           if l.l_captures = [] then "0"
           else if heap then
             sprintf ".vex_drop = %s_drop, %s" id
-              (String.concat ", " (List.map (fun (n, t) -> sprintf ".c_%s = %s" n (share t ("v_" ^ n))) l.l_captures))
+              (String.concat ", " (List.map (fun (n, t) -> sprintf ".c_%s = %s" n (share t (var_c n))) l.l_captures))
           else
             String.concat ", "
               (List.map
-                 (fun (n, t) -> if heap then sprintf ".c_%s = %s" n (share t ("v_" ^ n)) else sprintf ".c_%s = v_%s" n n)
+                 (fun (n, t) -> if heap then sprintf ".c_%s = %s" n (share t (var_c n)) else sprintf ".c_%s = %s" n (var_c n))
                  l.l_captures)
         in
         (* A stored function outlives this code, so its values go on the heap. *)
@@ -8248,7 +8407,7 @@ let generate (prog : program) (c : checked) : string =
         (fun a ->
           let t = List.assoc a.arg_name params in
           match a.value.desc with
-          | Var x when borrow && counted t -> (a.arg_name, "v_" ^ x, "", "")
+          | Var x when borrow && counted t -> (a.arg_name, var_c x, "", "")
           | _ ->
               let tmp = fresh () in
               ( a.arg_name,
@@ -8299,14 +8458,14 @@ let generate (prog : program) (c : checked) : string =
     | _ -> sprintf "({ %s(%s){ %s }; })" (String.concat "" decls) (c_type rt) init
   (* An error is matched on its kind; the checker guarantees the arms cover every kind,
      so the last arm needs no test. *)
-  and gen_error_match ret scrutinee arms st rt =
+  and gen_error_match ?into ret scrutinee arms st rt =
     ignore st;
-    let s = fresh () and r = fresh () in
+    let s = fresh () and r = result_var into in
     let value, done_ = scrutinee_of ret scrutinee in
     let n = List.length arms in
     let branches =
       List.mapi
-        (fun i a ->
+        (fun i a -> arm_scope @@ fun () ->
           let n_ty = match a.pattern with P_type n -> n | P_variant _ -> assert false in
           let t = resolve unions { tname = n_ty; targs = []; tpos = a.arm_pos; tfunc = None } in
           let test =
@@ -8316,7 +8475,7 @@ let generate (prog : program) (c : checked) : string =
           let bind, owned =
             match a.binding with
             | None -> ("", [])
-            | Some (b, _, _) -> (sprintf "VexError v_%s = %s; (void)v_%s; " b (share t s) b, [ (b, t) ])
+            | Some (b, _, _) -> (declare "VexError" b (share t s), [ (b, t) ])
           in
           let body = sprintf "{ %s%s%s }" bind (done_ s) (gen_arm ~owned ret r a.body) in
           if i = 0 && n = 1 then body
@@ -8325,13 +8484,12 @@ let generate (prog : program) (c : checked) : string =
           else sprintf " else if (%s) %s" test body)
         arms
     in
-    sprintf "({ VexError %s = %s; %s %s; %s %s; })" s value (c_type rt) r
-      (String.concat "" branches) r
+    finish_match into (sprintf "VexError %s = %s; " s value) rt r (String.concat "" branches)
   (* A union of types is matched on the number of its type. Inside an arm naming one
      type, the variable matched is that type: a C variable of the same name, declared in
      the arm, hides the union's. *)
-  and gen_oneof_match ret scrutinee arms st rt =
-    let s = fresh () and r = fresh () in
+  and gen_oneof_match ?into ret scrutinee arms st rt =
+    let s = fresh () and r = result_var into in
     let value, done_ = scrutinee_of ret scrutinee in
     let n = List.length arms in
     let as_type t =
@@ -8341,7 +8499,7 @@ let generate (prog : program) (c : checked) : string =
     in
     let branches =
       List.mapi
-        (fun i a ->
+        (fun i a -> arm_scope @@ fun () ->
           let n_ty = match a.pattern with P_type n -> n | P_variant _ -> assert false in
           let t = resolve unions { tname = n_ty; targs = []; tpos = a.arm_pos; tfunc = None } in
           need t;
@@ -8351,17 +8509,23 @@ let generate (prog : program) (c : checked) : string =
              name of a copy. *)
           let narrow, renamed =
             match scrutinee.desc with
-            | Var x when t <> st ->
-                let keep = fresh () in
-                ( sprintf "%s %s = v_%s; (void)%s; %s v_%s = %s; (void)v_%s; " (c_type st) keep x keep (c_type t) x (as_type t) x,
-                  [ (x, keep) ] )
+            | Var x when t <> st -> (
+                let union = var_c x in
+                match !frame with
+                | None ->
+                    let keep = fresh () in
+                    ( sprintf "%s %s = %s; (void)%s; %s" (c_type st) keep union keep (declare (c_type t) x (as_type t)),
+                      [ (x, keep) ] )
+                | Some _ ->
+                    let keep = frame_field (c_type st) (fresh ()) in
+                    (sprintf "%s = %s; %s" keep union (declare (c_type t) x (as_type t)), [ (x, keep) ]))
             | _ -> ("", [])
           in
           let bind, owned =
             match a.binding with
             | None -> ("", [])
-            | Some (b, _, _) when counted t -> (sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b (share t (as_type t)) b, [ (b, t) ])
-            | Some (b, _, _) -> (sprintf "%s v_%s = %s; (void)v_%s; " (c_type t) b (as_type t) b, [])
+            | Some (b, _, _) when counted t -> (declare (c_type t) b (share t (as_type t)), [ (b, t) ])
+            | Some (b, _, _) -> (declare (c_type t) b (as_type t), [])
           in
           let outer = !c_names in
           c_names := renamed @ outer;
@@ -8374,8 +8538,7 @@ let generate (prog : program) (c : checked) : string =
           else sprintf " else if (%s) %s" test body)
         arms
     in
-    sprintf "({ %s %s = %s; %s %s; %s %s; })" (c_type st) s value (c_type rt) r
-      (String.concat "" branches) r
+    finish_match into (sprintf "%s %s = %s; " (c_type st) s value) rt r (String.concat "" branches)
   (* An arm stores its value in [r]: directly, or through the yield ending its block.
      A return inside the block leaves the C function, as it leaves the Vex one. *)
   (* [owned]: the texts the arm's binding owns. *)
@@ -8413,9 +8576,28 @@ let generate (prog : program) (c : checked) : string =
     in
     scopes := List.tl !scopes;
     (if first = "" then "" else line first) ^ String.concat "" codes
-  and gen_stmt ret r = function
+  (* In an async function, a statement awaiting a call, or holding a match that does, is
+     written after its pause point. *)
+  and gen_stmt ret r s =
+    match !frame with
+    | None -> gen_plain_stmt ret r s
+    | Some _ ->
+        let saved = !replaced in
+        let pause = pause_point ret s in
+        let code = gen_plain_stmt ret r s in
+        replaced := saved;
+        pause ^ code
+  and gen_plain_stmt ret r = function
     | Variable (_, name, _, _, e) ->
-        let code = sprintf "%s v_%s = %s; " (c_type (ty_of e)) name (gen ret e) in
+        let value = gen ret e in
+        let code =
+          match !frame with
+          | None -> sprintf "%s v_%s = %s; " (c_type (ty_of e)) name value
+          | Some _ ->
+              let c = frame_field (c_type (ty_of e)) ("v_" ^ name) in
+              var_names := (name, c) :: !var_names;
+              sprintf "%s = %s; " c value
+        in
         if counted (ty_of e) then (let cur = List.hd !scopes in cur := (name, ty_of e) :: !cur);
         code
     | Return (_, { desc = Again inner; _ }) ->
@@ -8435,9 +8617,12 @@ let generate (prog : program) (c : checked) : string =
         let temps = List.map (fun (n, t, v) -> (n, fresh (), t, v)) next in
         let decls = String.concat "" (List.map (fun (_, tmp, t, v) -> sprintf "%s %s = %s; " t tmp (gen ret v)) temps) in
         let releases = exit_releases () in
-        let assigns = String.concat "" (List.map (fun (n, tmp, _, _) -> sprintf "v_%s = %s; " n tmp) temps) in
+        let assigns = String.concat "" (List.map (fun (n, tmp, _, _) -> sprintf "%s = %s; " (var_c n) tmp) temps) in
         again_used := true;
         sprintf "{ %s%s%sgoto vex_again; } " decls releases assigns
+    | Return (_, e) when !frame <> None ->
+        let v = gen ret e in
+        sprintf "{ F->base.result = %s; %sreturn VEX_DONE; } " v (exit_releases ())
     | Return (_, e) ->
         let v = gen ret e in
         let releases = exit_releases () in
@@ -8449,6 +8634,243 @@ let generate (prog : program) (c : checked) : string =
     | Expr_stmt e when counted (ty_of e) -> release (ty_of e) (gen ret e)
     | Expr_stmt e -> sprintf "(void)(%s); " (gen ret e)
   and gen_stmts ?(owned = []) ret stmts = gen_block ~indent:true ret "" owned stmts
+  (* Whether an awaited call runs as a frame of its own: a function written in Vex, a
+     contract's, or a function value. A built-in runs at once (see pause_point). *)
+  and frame_call (call : expr) =
+    match call.desc with
+    | Static ("Test", "run", _) -> true
+    | Static (n, m, _) -> Hashtbl.mem c.statics (n, m)
+    | Static_of _ -> true
+    | Call (name, _) -> not (is_upper name.[0])
+    | Method (receiver, m, _) -> (
+        let rt = ty_of receiver in
+        match rt with
+        | T_contract _ -> true
+        | (T_user (n, _) | T_error n)
+          when (not (Hashtbl.mem c.methods_tbl (n, m)))
+               && (match List.assoc_opt m (Option.value ~default:[] (Hashtbl.find_opt unions.fields_of n)) with
+                  | Some (T_func _) -> true
+                  | _ -> false) ->
+            true
+        | _ -> owner_of_method unions c.methods_tbl rt m <> None)
+    | _ -> false
+  (* What an async function writes before a statement awaiting a call, which is the whole
+     value of its statement (see lowered), so only variables, in the frame, live across it:
+     - a call running as a frame: VEX_AWAIT starts it and resumes once it ended, then the
+       statement takes its result with VEX_TAKE;
+     - Output.log, Input.line and InputReader.next: VEX_WAIT_FD or VEX_WAIT_INPUT resumes
+       once the output or the input is ready, then the statement calls them; the other
+       built-ins, like those of files, never wait for the loop;
+     - map, filter, find and aggregate given an async function: their loop (gen_list_loop).
+     A statement holding a match whose arms await is written as a C block storing the
+     match's value in the frame, since C cannot resume inside a value "({ ... })". *)
+  and pause_point ret s =
+    let value = match s with Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> e in
+    let point () =
+      incr points;
+      !points
+    in
+    let awaited =
+      match value.desc with
+      | Await call -> Some (value, call)
+      | Try ({ desc = Await call; _ } as a) -> Some (a, call)
+      | _ -> None
+    in
+    match awaited with
+    | Some (_, { desc = Static ("Output", "log", _); _ }) -> sprintf "VEX_WAIT_FD(%d, STDOUT_FILENO, POLLOUT);\n  " (point ())
+    | Some (_, { desc = Static ("Input", "line", _); _ }) -> sprintf "VEX_WAIT_INPUT(%d);\n  " (point ())
+    | Some (_, { desc = Method (r, "next", _); _ }) when sub (ty_of r) = T_input_reader ->
+        sprintf "VEX_WAIT_INPUT(%d);\n  " (point ())
+    | Some (a, ({ desc = Method (receiver, (("map" | "filter" | "find" | "aggregate") as m), args); _ } as call))
+      when (match ty_of receiver with T_list _ -> true | _ -> false) ->
+        let code, v = gen_list_loop ret call receiver m args in
+        replaced := (a, v) :: !replaced;
+        code
+    | Some (a, call) when frame_call call ->
+        let n = point () in
+        let start = gen ret call in
+        replaced := (a, sprintf "VEX_TAKE(%s)" (async_view (ty_of a))) :: !replaced;
+        sprintf "VEX_AWAIT(%d, %s);\n  " n start
+    | Some _ -> ""
+    | None -> (
+        match value.desc with
+        | Match _ when has_await value ->
+            let into = frame_field (c_type (ty_of value)) (fresh ()) in
+            let code = gen_match ~into ret value in
+            replaced := (value, into) :: !replaced;
+            code ^ "\n  "
+        | _ -> "")
+  (* An awaited map, filter, find or aggregate given an async function: its loop is written
+     in the frame, around a resume point, since each call of the function can pause. *)
+  and gen_list_loop ret call receiver m args =
+    let lt = ty_of receiver in
+    let item = match lt with T_list t -> t | _ -> assert false in
+    let it = c_type item in
+    let rt = match ty_of call with T_async t -> sub t | t -> t in
+    let field t = frame_field t (fresh ()) in
+    let l = field (c_type lt) and i = field "int64_t" and r = field (c_type rt) in
+    let value n = (List.find (fun a -> a.arg_name = n) args).value in
+    let at = sprintf "((%s *)%s.items)[%s]" it l i in
+    let list = sprintf "%s = %s; " l (gen ret receiver) in
+    let start =
+      if m <> "aggregate" then ""
+      else
+        match rt with
+        | T_result _ -> sprintf "%s = (%s){ .ok = 1, .value = %s }; " r (c_type rt) (gen ret (value "start"))
+        | _ -> sprintf "%s = %s; " r (gen ret (value "start"))
+    in
+    let f = value "with" in
+    let cb_ret = match f.desc with Lambda l -> resolve unions l.l_ret | _ -> assert false in
+    let setup, call_with = gen_callback f in
+    let n = incr points; !points in
+    let await_with xs = sprintf "VEX_AWAIT(%d, ({ %s%s; }));" n setup (call_with xs) in
+    let take = sprintf "VEX_TAKE(%s)" (async_view cb_ret) in
+    let loop body = sprintf "for (%s = 0; %s < %s.length; %s++) {\n    %s\n  }\n  " i i l i body in
+    let code =
+      match m with
+      | "map" ->
+          let out = match rt with T_list t -> c_type t | _ -> assert false in
+          let a = field (out ^ " *") in
+          sprintf "%s = vex_alloc(%s.length * sizeof(%s));\n  %s%s = (%s){ %s.length, %s }; " a l out
+            (loop (sprintf "%s\n    %s[%s] = %s;" (await_with [ at ]) a i take))
+            r (c_type rt) l a
+      | "filter" ->
+          let a = field (it ^ " *") and k = field "int64_t" in
+          sprintf "%s = vex_alloc(%s.length * sizeof(%s)); %s = 0;\n  %s%s = (%s){ %s, %s }; " a l it k
+            (loop (sprintf "%s\n    if (%s) %s[%s++] = %s;" (await_with [ at ]) take a k (share item at)))
+            r (c_type rt) k a
+      | "find" ->
+          sprintf "%s = (%s){ 0 };\n  %s" r (c_type rt)
+            (loop (sprintf "%s\n    if (%s) { %s.value = %s; break; }" (await_with [ at ]) take r (boxed item at)))
+      | "aggregate" -> (
+          match rt with
+          | T_result (v, _) ->
+              loop
+                (sprintf "%s\n    { %s vex_next = %s; %s%s = vex_next; if (!%s.ok) break; }" (await_with [ at; r ^ ".value" ])
+                   (c_type rt) take (release v (r ^ ".value")) r r)
+          | _ ->
+              loop (sprintf "%s\n    { %s vex_next = %s; %s%s = vex_next; }" (await_with [ at; r ]) (c_type rt) take (release rt r) r))
+      | _ -> assert false
+    in
+    (list ^ start ^ code ^ release lt l ^ "\n  ", r)
+  (* Test.run, an async function running each test in turn, an async one awaited, and
+     writing a line for each, then the count. Its exit code is 1 when one failed or the
+     output did. Written once, by the first program asking for it. *)
+  and test_runner () =
+    if not (List.mem "test runner" !defined) then begin
+      defined := "test runner" :: !defined;
+      need (T_list T_test);
+      ignore (async_view output_result);
+      let release_tests = release (T_list T_test) "F->tests" in
+      bprintf structs
+        "typedef struct { vex_A_ExitCode base; vex_List_Test tests; int64_t i, passed, failed; int output_ok; Result_Nothing_Error r; const char *line; } vex_F_test_run;\n";
+      bprintf prototypes "static vex_Frame *vex_test_run(vex_List_Test tests);\nstatic int vex_test_run_step(vex_Frame *vex_frame);\n";
+      Buffer.add_string bodies
+        ({|
+static vex_Frame *vex_test_run(vex_List_Test tests) {
+  vex_F_test_run *F = vex_frame_new(sizeof *F, vex_test_run_step);
+  F->tests = tests;
+  F->output_ok = 1;
+  return &F->base.frame;
+}
+
+static int vex_test_run_step(vex_Frame *vex_frame) {
+  vex_F_test_run *F = (vex_F_test_run *)vex_frame;
+  vex_Test *test;
+  switch (F->base.frame.state) {
+  case 0:
+  for (F->i = 0; F->i < F->tests.length; F->i++) {
+    test = &((vex_Test *)F->tests.items)[F->i];
+    if (test->start) {
+      VEX_AWAIT(1, test->start(test->env));
+      F->r = VEX_TAKE(vex_A_Result_Nothing_Error);
+    } else F->r = test->run(test->env);
+    test = &((vex_Test *)F->tests.items)[F->i];
+    if (F->r.ok) {
+      F->passed++;
+      F->line = vex_concat(2, "\xe2\x9c\x93 ", test->name);
+    } else {
+      F->failed++;
+      const char *message = vex_error_message(F->r.error);
+      F->line = vex_concat(4, "\xe2\x9c\x97 ", test->name, ": ", message);
+      vex_release_text(message);
+      vex_release_Error(F->r.error);
+    }
+    VEX_WAIT_FD(2, STDOUT_FILENO, POLLOUT);
+    if (!vex_output_log(F->line).ok) F->output_ok = 0;
+    vex_release_text(F->line);
+  }
+  VEX_WAIT_FD(3, STDOUT_FILENO, POLLOUT);
+  {
+    const char *p = vex_integer_to_text(F->passed), *f = vex_integer_to_text(F->failed);
+    const char *summary = vex_concat(4, p, " passed, ", f, " failed");
+    if (!vex_output_log(summary).ok) F->output_ok = 0;
+    vex_release_text(summary);
+    vex_release_text(p);
+    vex_release_text(f);
+  }
+  |} ^ release_tests ^ {|
+  F->base.result = F->failed == 0 && F->output_ok ? 0 : 1;
+  return VEX_DONE;
+  }
+  abort();
+}
+|})
+    end
+  (* The frame's type of an async function giving t starts like this: the result after the
+     frame, so the caller takes it out whatever function it called. *)
+  and async_view t =
+    let t = sub t in
+    need t;
+    let n = "vex_A_" ^ mangle t in
+    if not (List.mem n !defined) then begin
+      defined := n :: !defined;
+      bprintf structs "typedef struct { vex_Frame frame; %s result; } %s;\n" (c_type t) n
+    end;
+    n
+  (* An async function as a state machine: vex_F_<name>, its frame's type; <name>, which
+     starts it from its C parameters [params] (after [prelude]), giving each of [inputs]
+     (a variable, its type, its C value) its field; and <name>_step, which runs its body
+     from where it paused. [owned]: the variables it must release. *)
+  and async_function ?(prelude = "") name params ret inputs owned body =
+    let saved = (!frame, !var_names, !points, !again_used, !scopes, !c_names, !replaced) in
+    frame := Some (ref []);
+    var_names := [];
+    points := 0;
+    again_used := false;
+    scopes := [];
+    c_names := [];
+    replaced := [];
+    let view = async_view ret in
+    (* vex_m_Rocket_launch's frame is vex_F_m_Rocket_launch. *)
+    let frame_t = "vex_F_" ^ if String.starts_with ~prefix:"vex_" name then String.sub name 4 (String.length name - 4) else name in
+    let fill =
+      String.concat ""
+        (List.map
+           (fun (x, t, from) ->
+             let f = frame_field (c_type t) ("v_" ^ x) in
+             var_names := (x, f) :: !var_names;
+             sprintf "  %s = %s;\n" f from)
+           inputs)
+    in
+    let code = gen_stmts ~owned ret body in
+    let fields = !(Option.get !frame) and again = !again_used in
+    let fr, vn, pt, ag, sc, cn, rp = saved in
+    frame := fr;
+    var_names := vn;
+    points := pt;
+    again_used := ag;
+    scopes := sc;
+    c_names := cn;
+    replaced := rp;
+    bprintf structs "typedef struct {\n  %s base;\n%s} %s;\n" view
+      (String.concat "" (List.map (fun (t, n) -> sprintf "  %s %s;\n" t n) fields))
+      frame_t;
+    bprintf prototypes "static vex_Frame *%s(%s);\nstatic int %s_step(vex_Frame *vex_frame);\n" name params name;
+    bprintf bodies "\nstatic vex_Frame *%s(%s) {\n%s  %s *F = vex_frame_new(sizeof *F, %s_step);\n%s  return &F->base.frame;\n}\n"
+      name params prelude frame_t name fill;
+    bprintf bodies "\nstatic int %s_step(vex_Frame *vex_frame) {\n  %s *F = (%s *)vex_frame;\n  switch (F->base.frame.state) {\n  case 0:;\n%s%s  }\n  abort();\n}\n"
+      name frame_t frame_t (if again then "  vex_again:;\n" else "") code
   in
   let signature ?cname_override f =
     let (_, param_tys, ret), cname, receiver =
@@ -8477,7 +8899,7 @@ let generate (prog : program) (c : checked) : string =
       receiver @ List.map2 (fun (n, _, _) t -> sprintf "%s v_%s" (c_type t) n) f.params param_tys
     in
     let params = if params = [] then "void" else String.concat ", " params in
-    (ret, sprintf "static %s %s(%s)" (c_type ret) cname params)
+    (ret, cname, params)
   in
   (* The texts a function owns from the start: its parameters, receiver included. *)
   let owned_params f =
@@ -8498,14 +8920,32 @@ let generate (prog : program) (c : checked) : string =
     let body = gen_stmts ~owned:(owned_params f) ret (lowered f.body) in
     if !again_used then "vex_again:;\n" ^ body else body
   in
-  List.iter
-    (fun f ->
-      if func_type_params unions f = [] then begin
-        let ret, sig_ = signature f in
-        bprintf prototypes "%s;\n" sig_;
-        bprintf bodies "\n%s {\n%s}\n" sig_ (function_body f ret)
-      end)
-    prog.funcs;
+  (* A function: a plain C function, or an async one's state machine, whose frame gets the
+     receiver and the parameters. *)
+  let write_function ?cname_override f =
+    let ret, cname, params = signature ?cname_override f in
+    if f.is_async then begin
+      let receiver = match f.owner with Receiver (n, _, te) -> [ (n, resolve unions te) ] | _ -> [] in
+      let param_tys =
+        match f.owner with
+        | Receiver (_, _, rty) ->
+            let rt = resolve unions rty in
+            let n = match declared unions rt with Some n -> n | None -> Option.get (extended_name rt) in
+            let _, tys, _ = Hashtbl.find c.methods_tbl (n, f.fname) in
+            tys
+        | Constructor (n, _) -> let _, tys, _ = Hashtbl.find c.statics (n, f.fname) in tys
+        | Free -> assert false
+      in
+      let inputs = receiver @ List.map2 (fun (n, _, _) t -> (n, sub t)) f.params param_tys in
+      async_function cname params ret (List.map (fun (n, t) -> (n, t, "v_" ^ n)) inputs) (owned_params f) (lowered f.body)
+    end
+    else begin
+      let sig_ = sprintf "static %s %s(%s)" (c_type ret) cname params in
+      bprintf prototypes "%s;\n" sig_;
+      bprintf bodies "\n%s {\n%s}\n" sig_ (function_body f ret)
+    end
+  in
+  List.iter (fun f -> if func_type_params unions f = [] then write_function f) prog.funcs;
   (* A contract's functions run the function of the type the value really is. *)
   List.iter
     (fun (cd : contract_decl) ->
@@ -8513,11 +8953,13 @@ let generate (prog : program) (c : checked) : string =
       need (T_contract n);
       let implementers = List.filter (fun (_, implements) -> List.mem_assoc n implements) keepers in
       List.iter
-        (fun (m, (_, params, ret)) ->
+        (fun (m, (is_async, params, ret)) ->
           need ret;
           List.iter (fun (_, t) -> need t) params;
+          (* An async one gives the frame of the function it starts. *)
+          let rc = if is_async then "vex_Frame *" else c_type ret in
           let sig_ =
-            sprintf "static %s vex_c_%s_%s(vex_C_%s vex_self%s)" (c_type ret) n m n
+            sprintf "static %s vex_c_%s_%s(vex_C_%s vex_self%s)" rc n m n
               (String.concat "" (List.map (fun (p, t) -> sprintf ", %s v_%s" (c_type t) p) params))
           in
           bprintf prototypes "%s;\n" sig_;
@@ -8525,7 +8967,7 @@ let generate (prog : program) (c : checked) : string =
             List.map
               (fun (k, _) ->
                 let t = resolve unions { tname = k; targs = []; tpos = no_pos; tfunc = None } in
-                sprintf "  case %d: { %s r = vex_m_%s_%s(%s%s); %sreturn r; }\n" (type_id k) (c_type ret) k m
+                sprintf "  case %d: { %s r = vex_m_%s_%s(%s%s); %sreturn r; }\n" (type_id k) rc k m
                   (share t (sprintf "*(%s *)vex_self.value" (c_type t)))
                   (String.concat "" (List.map (fun (p, _) -> ", v_" ^ p) params))
                   (release (T_contract n) "vex_self"))
@@ -8534,14 +8976,21 @@ let generate (prog : program) (c : checked) : string =
           bprintf bodies "\n%s {\n  switch (vex_self.type) {\n%s  }\n  abort();\n}\n" sig_ (String.concat "" cases))
         (Hashtbl.find unions.sigs_of n))
     prog.contracts;
-  let main_body = gen_stmts T_exit_code (lowered prog.main) in
+  async_function "vex_main" "void" T_exit_code [] [] (lowered prog.main);
+  let main_body =
+    "  /* The top level is the first task: the loop runs until every task ended. */\n\
+    \  vex_Task top = { vex_main(), 0, -1, 0, -1 };\n\
+    \  vex_ready_push(&top);\n\
+    \  vex_loop();\n\
+    \  int code = ((vex_A_ExitCode *)top.frame)->result;\n\
+    \  vex_free(top.frame);\n\
+    \  return code;\n"
+  in
   (* Each instance of generic code asked for so far, and those they ask for in turn. *)
   while not (Queue.is_empty pending_instances) do
     let f, s, name = Queue.pop pending_instances in
     cur := s;
-    let ret, sig_ = signature ~cname_override:name f in
-    bprintf prototypes "%s;\n" sig_;
-    bprintf bodies "\n%s {\n%s}\n" sig_ (function_body f ret);
+    write_function ~cname_override:name f;
     cur := []
   done;
   (* message() of any error: a built-in text, an assertion's own, or the type's message(). *)
@@ -8560,7 +9009,7 @@ let generate (prog : program) (c : checked) : string =
     [
       "#include <errno.h>\n#include <math.h>\n#include <poll.h>\n#include <signal.h>\n#include <stdarg.h>\n";
       "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n";
-      "#include <unistd.h>\n#include <fcntl.h>\n#include <dirent.h>\n#include <sys/stat.h>\n";
+      "#include <unistd.h>\n#include <fcntl.h>\n#include <dirent.h>\n#include <sys/stat.h>\n#include <time.h>\n";
       "#ifdef __APPLE__\n#include <sys/random.h>\n#endif\n#ifdef __linux__\n#include <sys/syscall.h>\n#endif\n\n";
       String.concat ""
         (List.mapi (fun i n -> sprintf "#define VEX_KIND_%s %d\n" n (i + 1)) all_kinds);
@@ -8576,6 +9025,7 @@ let generate (prog : program) (c : checked) : string =
       "typedef struct { vex_InputNode *node; } vex_InputLine;\n";
       "static void vex_release_input(vex_InputNode *node);\n";
       "typedef struct { int64_t length; void *keys; void *values; int64_t *slots; int64_t capacity; } vex_Map;\n";
+      frame_decls;
       Buffer.contents structs;
       {|
 |};
@@ -8597,8 +9047,9 @@ static int vex_drop(const void *p);
 static const char *vex_share(const char *p);
 static void vex_release_text(const char *p);
 
-/* A test: its name, and its function with the values that function uses. */
-typedef struct { const char *name; Result_Nothing_Error (*run)(void *); void *env; } vex_Test;
+/* A test: its name, and its function with the values that function uses: run, or start
+   when it is async. */
+typedef struct { const char *name; Result_Nothing_Error (*run)(void *); void *env; vex_Frame *(*start)(void *); } vex_Test;
 
 /* Output.log succeeds once the text and its newline are fully written. It writes with
    write(2), not stdio, so every failure is seen with its errno. An interrupted write
@@ -9166,25 +9617,53 @@ static Result_Maybe_Line_Error vex_LineReader_next(vex_LineReader r) {
 }
 static const char *vex_Line_text(vex_Line a) { return vex_share(a.text); }
 static vex_LineReader vex_Line_next(vex_Line a) { return (vex_LineReader){ vex_share(a.path), a.offset }; }
-/* The console's input, a line at a time, through stdin's own buffer. Gives 1 with the
-   line's text, without its "\n", 0 once the input ended, or -1 with the error. */
-static int vex_input_read(const char **text, VexError *e) {
-  char *data = NULL;
-  size_t capacity = 0;
-  errno = 0;
-  ssize_t n = getline(&data, &capacity, stdin);
-  if (n < 0) {
-    free(data);
-    if (ferror(stdin)) {
-      clearerr(stdin);
-      *e = (VexError){ VEX_KIND_UnknownInputError, errno, 0 };
-      return -1;
-    }
-    return 0;
+/* The console's input, read with read(2) into a buffer of its own rather than stdio's, so
+   the event loop can see whether a line is there before waiting for stdin. */
+static struct { char *data; size_t length, capacity; int ended, error; } vex_stdin;
+/* Reads what stdin gives at once, after the buffer; 0 at the end or on an error. */
+static int vex_input_fill(void) {
+  if (vex_stdin.capacity - vex_stdin.length < 4096) {
+    vex_stdin.capacity = vex_stdin.capacity * 2 + 65536;
+    vex_stdin.data = realloc(vex_stdin.data, vex_stdin.capacity);
+    if (!vex_stdin.data) vex_out_of_memory();
   }
-  if (n > 0 && data[n - 1] == '\n') n--;
+  ssize_t n;
+  do n = read(STDIN_FILENO, vex_stdin.data + vex_stdin.length, vex_stdin.capacity - vex_stdin.length);
+  while (n < 0 && errno == EINTR);
+  if (n > 0) vex_stdin.length += (size_t)n;
+  else if (n == 0) vex_stdin.ended = 1;
+  else vex_stdin.error = errno;
+  return n > 0;
+}
+static int vex_input_has_line(void) {
+  return vex_stdin.ended || vex_stdin.error || (vex_stdin.length && memchr(vex_stdin.data, '\n', vex_stdin.length));
+}
+/* Whether the next line, the end or an error is there, reading only what stdin already has. */
+static int vex_input_ready(void) {
+  while (!vex_input_has_line()) {
+    if (!vex_fd_ready(STDIN_FILENO, POLLIN)) return 0;
+    vex_input_fill();
+  }
+  return 1;
+}
+/* The next line of the input: 1 with its text, without its "\n", 0 once the input ended,
+   or -1 with the error. */
+static int vex_input_read(const char **text, VexError *e) {
+  while (!vex_input_has_line()) vex_input_fill();
+  char *end = vex_stdin.length ? memchr(vex_stdin.data, '\n', vex_stdin.length) : NULL;
+  /* The lines read before an error come first. */
+  if (!end && vex_stdin.error) {
+    *e = (VexError){ VEX_KIND_UnknownInputError, vex_stdin.error, 0 };
+    vex_stdin.error = 0;
+    return -1;
+  }
+  if (!end && vex_stdin.length == 0) return 0;
+  size_t n = end ? (size_t)(end - vex_stdin.data) : vex_stdin.length;
+  size_t taken = end ? n + 1 : n;
+  char *data = vex_stdin.data;
   Result_String_Error r = vex_Bytes_to_string((vex_Bytes){ (int64_t)n, (unsigned char *)data });
-  free(data);
+  memmove(vex_stdin.data, vex_stdin.data + taken, vex_stdin.length - taken);
+  vex_stdin.length -= taken;
   if (!r.ok) {
     *e = (VexError){ VEX_KIND_NotUtf8TextError, 0, 0 };
     return -1;
@@ -9734,7 +10213,9 @@ __attribute__((unused)) static int vex_drop(const void *p) {
   vex_Head *h = vex_head(p);
   return h->refs > 0 && --h->refs == 0;
 }
-static void vex_free(const void *p) {
+/* Not inlined: gcc would otherwise warn that a text written in the code may be freed,
+   not seeing that its counter of -1 never reaches 0. */
+__attribute__((noinline)) static void vex_free(const void *p) {
   vex_Head *h = vex_head(p);
   h->check = 0;
   vex_live--;
@@ -9760,6 +10241,119 @@ static void vex_release_env(void *env) {
     vex_free(env);
   }
 }
+/* Tasks and the event loop. One thread runs every task, so reference counts need no locks.
+   A task runs its frames one after the other (see vex_task_run): a frame awaiting a call
+   gives the call's frame, which runs until it ended, then its caller goes on. A frame
+   that must wait gives VEX_WAIT, and the loop runs the other tasks meanwhile; with none
+   ready, it waits with poll(2) for the first input, output or time it needs. */
+typedef struct vex_Task vex_Task;
+struct vex_Task {
+  vex_Frame *frame; /* the frame to run next, or, once it ended, its first one */
+  vex_Task *next;   /* in the ready queue, or among the waiting tasks */
+  int fd;           /* what it waits for: fd ready for events (POLLIN, POLLOUT), */
+  short events;
+  int64_t until;    /* or the time on vex_now(), or -1 */
+};
+static struct { vex_Task *first, *last; } vex_ready;
+static vex_Task *vex_waiting = 0;
+static vex_Task *vex_running = 0;
+static void *vex_frame_new(size_t size, int (*step)(vex_Frame *)) {
+  vex_Frame *f = vex_alloc(size);
+  memset(f, 0, size);
+  f->step = step;
+  return f;
+}
+/* Milliseconds on a clock that never goes back. */
+__attribute__((unused)) static int64_t vex_now(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+/* Whether fd is ready, without waiting: an error or a hang-up counts, so the call sees it. */
+static int vex_fd_ready(int fd, short events) {
+  struct pollfd p = { fd, events, 0 };
+  return poll(&p, 1, 0) != 0;
+}
+/* The running task waits for fd, or for a time: its step gives back what these give. */
+static int vex_wait_fd(int fd, short events) {
+  vex_running->fd = fd;
+  vex_running->events = events;
+  vex_running->until = -1;
+  return VEX_WAIT;
+}
+__attribute__((unused)) static int vex_wait_until(int64_t time) {
+  vex_running->fd = -1;
+  vex_running->until = time;
+  return VEX_WAIT;
+}
+static void vex_ready_push(vex_Task *t) {
+  t->next = 0;
+  if (vex_ready.last) vex_ready.last->next = t;
+  else vex_ready.first = t;
+  vex_ready.last = t;
+}
+/* Runs a task until it waits or ends: its frames run in a loop, not on the C stack, so
+   async calls can nest as deep as memory allows. */
+static void vex_task_run(vex_Task *t) {
+  vex_Frame *f = t->frame;
+  int step;
+  vex_running = t;
+  for (;;) {
+    step = f->step(f);
+    if (step == VEX_CALL) {
+      f->callee->caller = f;
+      f = f->callee;
+    } else if (step == VEX_DONE && f->caller) f = f->caller;
+    else break;
+  }
+  vex_running = 0;
+  t->frame = f;
+  if (step == VEX_WAIT) {
+    t->next = vex_waiting;
+    vex_waiting = t;
+  }
+}
+/* Runs the tasks until none is left. */
+static void vex_loop(void) {
+  for (;;) {
+    while (vex_ready.first) {
+      vex_Task *t = vex_ready.first;
+      vex_ready.first = t->next;
+      if (!vex_ready.first) vex_ready.last = 0;
+      vex_task_run(t);
+    }
+    if (!vex_waiting) return;
+    int n = 0, timeout = -1;
+    int64_t now = vex_now();
+    for (vex_Task *t = vex_waiting; t; t = t->next) {
+      n++;
+      if (t->until >= 0) {
+        int64_t left = t->until > now ? t->until - now : 0;
+        if (timeout < 0 || left < timeout) timeout = left > INT32_MAX ? INT32_MAX : (int)left;
+      }
+    }
+    struct pollfd *fds = malloc((size_t)n * sizeof *fds);
+    if (!fds) vex_out_of_memory();
+    int i = 0;
+    for (vex_Task *t = vex_waiting; t; t = t->next) fds[i++] = (struct pollfd){ t->fd, t->events, 0 };
+    while (poll(fds, (nfds_t)n, timeout) < 0 && errno == EINTR) {}
+    now = vex_now();
+    /* The ready ones go to the ready queue, in the order they started waiting. */
+    vex_Task *still = 0, *woken = 0;
+    i = 0;
+    for (vex_Task *t = vex_waiting, *next; t; t = next) {
+      next = t->next;
+      int ready = fds[i++].revents != 0 || (t->until >= 0 && t->until <= now);
+      if (ready) { t->next = woken; woken = t; }
+      else { t->next = still; still = t; }
+    }
+    free(fds);
+    vex_waiting = 0;
+    for (vex_Task *t = still, *next; t; t = next) { next = t->next; t->next = vex_waiting; vex_waiting = t; }
+    for (vex_Task *t = woken, *next; t; t = next) { next = t->next; vex_ready_push(t); }
+  }
+}
+
 /* With VEX_LEAKS set to a file, the program writes there how many values it left alive,
    then the most it held at once. */
 static const char *vex_leaks_file = 0;
@@ -9822,32 +10416,6 @@ VEX_ASSERT_EQUAL(Bytes, vex_Bytes, vex_Bytes_equals(actual, expected), vex_bytes
 
 /* Test.run: runs each test in order, prints one line for it, then a summary. The exit
    code is 0 when every test passed, 1 otherwise, or when the output failed. */
-static int vex_test_run(int64_t length, void *items) {
-  vex_Test *tests = items;
-  int64_t passed = 0, failed = 0;
-  int output_ok = 1;
-  for (int64_t i = 0; i < length; i++) {
-    Result_Nothing_Error r = tests[i].run(tests[i].env);
-    const char *line;
-    if (r.ok) { passed++; line = vex_concat(2, "\xe2\x9c\x93 ", tests[i].name); }
-    else {
-      failed++;
-      const char *message = vex_error_message(r.error);
-      line = vex_concat(4, "\xe2\x9c\x97 ", tests[i].name, ": ", message);
-      vex_release_text(message);
-      vex_release_Error(r.error);
-    }
-    if (!vex_output_log(line).ok) output_ok = 0;
-    vex_release_text(line);
-  }
-  const char *p = vex_integer_to_text(passed), *f = vex_integer_to_text(failed);
-  const char *summary = vex_concat(4, p, " passed, ", f, " failed");
-  if (!vex_output_log(summary).ok) output_ok = 0;
-  vex_release_text(summary);
-  vex_release_text(p);
-  vex_release_text(f);
-  return failed == 0 && output_ok ? 0 : 1;
-}
 
 static const char *vex_concat(int count, ...) {
   va_list ap;
