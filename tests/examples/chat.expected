@@ -1,0 +1,23 @@
+== compiled ==
+ada sees: ada joined the lobby
+bob sees: bob joined the lobby
+ada sees: The other side closed the WebSocket with the code 4000 and the reason "This name is taken.".
+bob sees: bob: hi ada ✨
+ada sees: bob joined the lobby
+ada sees: bob: hi ada ✨
+ada sees: bob left
+people: exit 0
+chat: exit 143
+Starting the chat on http://localhost:8080
+values alive at the end: 0
+== run ==
+ada sees: ada joined the lobby
+bob sees: bob joined the lobby
+ada sees: The other side closed the WebSocket with the code 4000 and the reason "This name is taken.".
+bob sees: bob: hi ada ✨
+ada sees: bob joined the lobby
+ada sees: bob: hi ada ✨
+ada sees: bob left
+people: exit 0
+chat: exit 143
+Starting the chat on http://localhost:8080

@@ -28,7 +28,9 @@
 #                                  that signal (or several: "SIGINT SIGINT") then, its input
 #                                  kept open, so it would otherwise never end
 #   tests/projects/name/main.vex   a program and its modules
-#   tests/examples/name.expected   the programs in examples/, and the places project
+#   tests/examples/name.expected   the programs in examples/, and the places project; for the
+#                                  live chat, what the people of tests/examples/chat_client.vex
+#                                  see, then what the chat printed until it was stopped
 #   tests/todos/name/main.vex      a program whose todos are listed with vexc --todos --fail
 #   tests/format/name/main.vex     a program rewritten by vexc --format: what it prints, then
 #                                  each file of the folder as it is afterwards
@@ -308,6 +310,36 @@ done
 mkdir "$work/places" && cp -R "$root/examples/places/." "$work/places/"
 check "example places" "$root/tests/examples/places.expected" "$work/places" main.vex
 check "example places test" "$root/tests/examples/places_test.expected" "$work/places/geography" Longitude_test.vex
+
+# chat <folder> <file>: the live chat, with the people of chat_client.vex on it, stopped
+# once they left. Compiled, then with vexc --run: both must print the same.
+chat() {
+  for how in compiled run; do
+    echo "== $how =="
+    if [ $how = compiled ]; then
+      (cd "$1" && vexc "$2" 2>&1 && vexc chat_client.vex 2>&1)
+      set -- "$1" "$2" ./chat ./chat_client
+    else
+      set -- "$1" "$2" "vexc --run chat.vex" "vexc --run chat_client.vex"
+    fi
+    rm -f "$work/alive"
+    (cd "$1" && VEX_LEAKS="$work/alive" exec $3 > "$work/chat_out" 2>&1) &
+    server=$!
+    # The first line comes just before the port is taken.
+    tries=0
+    while [ ! -s "$work/chat_out" ] && [ $tries -lt 100 ]; do sleep 0.05; tries=$((tries + 1)); done
+    sleep 0.2
+    (cd "$1" && timeout 30 $4 2>&1; echo "people: exit $?")
+    kill -TERM "$server"
+    wait "$server" 2>/dev/null
+    echo "chat: exit $?"
+    cat "$work/chat_out"
+    [ $how = compiled ] && echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
+  done
+}
+
+mkdir "$work/chat" && cp "$root/examples/chat.vex" "$root/tests/examples/chat_client.vex" "$work/chat/"
+check "example chat" "$root/tests/examples/chat.expected" "$work/chat" chat.vex chat
 
 if [ $update -eq 1 ]; then
   echo "$updated expected results written."

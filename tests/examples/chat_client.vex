@@ -1,0 +1,86 @@
+platform console
+
+from vex import Duration
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketText
+
+// Two people on the chat of examples/chat.vex, and a third one whose name is taken: run by
+// tests/run.sh, beside the chat.
+type Guest {
+    name: String
+}
+
+// Prints the next line of the chat, or why there is none.
+async function (guest: Guest) hear(socket: WebSocket): Result<Nothing, OutputError> {
+    variable line: String = match await socket.receive(within = Duration.seconds(value = 5)) {
+        Result.Ok(message: WebSocketMessage) -> match message {
+            WebSocketText -> message.text
+            WebSocketBytes -> "bytes"
+        }
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+
+    return await Output.log(message = "${guest.name} sees: ${line}")
+}
+
+async function (guest: Guest) say(socket: WebSocket, text: String): Result<Nothing, OutputError> {
+    return match await socket.send(text = text, within = Duration.seconds(value = 5)) {
+        Result.Ok -> Result.Ok
+        Result.Error -> await Output.log(message = "${guest.name} could not send")
+    }
+}
+
+function (guest: Guest) request(): WebSocketRequest {
+    return WebSocketRequest(url = "ws://localhost:8080/chat?name=${guest.name}", max_message_size = 4096, ping_every = Duration.seconds(value = 30))
+}
+
+async function (guest: Guest) twin(): Result<Nothing, OutputError> {
+    return match await guest.request().open(within = Duration.seconds(value = 5), handler = async function (socket: WebSocket): Result<Nothing, OutputError> {
+        return await guest.hear(socket = socket)
+    }) {
+        Result.Ok(heard: Result<Nothing, OutputError>) -> heard
+        Result.Error(error: WebSocketConnectError) -> await Output.log(message = error.message())
+    }
+}
+
+async function (guest: Guest) visit(): Result<Nothing, OutputError> {
+    return match await guest.request().open(within = Duration.seconds(value = 5), handler = async function (socket: WebSocket): Result<Nothing, OutputError> {
+        try await guest.hear(socket = socket)
+        try await Guest(name = "ada").twin()
+        try await guest.say(socket = socket, text = "hi ada ✨")
+
+        return await guest.hear(socket = socket)
+    }) {
+        Result.Ok(heard: Result<Nothing, OutputError>) -> heard
+        Result.Error(error: WebSocketConnectError) -> await Output.log(message = error.message())
+    }
+}
+
+async function (guest: Guest) host(): Result<Nothing, OutputError> {
+    return match await guest.request().open(within = Duration.seconds(value = 5), handler = async function (socket: WebSocket): Result<Nothing, OutputError> {
+        try await guest.hear(socket = socket)
+        try await Guest(name = "bob").visit()
+        try await guest.hear(socket = socket)
+        try await guest.hear(socket = socket)
+
+        return await guest.hear(socket = socket)
+    }) {
+        Result.Ok(heard: Result<Nothing, OutputError>) -> heard
+        Result.Error(error: WebSocketConnectError) -> await Output.log(message = error.message())
+    }
+}
+
+return match await Guest(name = "ada").host() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

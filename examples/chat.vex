@@ -1,0 +1,242 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Duration
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import List
+from vex import Map
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketText
+
+// Someone who wants to come in: the room answers whether their name was free.
+type Join {
+    name: String
+    lines: Sender<String>
+    reply: Sender<Boolean>
+}
+
+type Say {
+    name: String
+    text: String
+}
+
+type Leave {
+    name: String
+}
+
+union RoomEvent {
+    Join
+    Say
+    Leave
+}
+
+type Room {
+    title: String
+}
+
+// Gives a line to every member, then the members back. One whose channel is full misses the line, instead of holding up the room.
+async function (room: Room) tell(members: Map<String, Sender<String>>, line: String): Map<String, Sender<String>> {
+    variable sending: List<Task<Result<Nothing, TimeoutError>>> = members.values().map(with = function (lines: Sender<String>): Task<Result<Nothing, TimeoutError>> {
+        return spawn lines.send(value = line, within = Duration.seconds(value = 0))
+    })
+
+    variable sent: List<Result<Nothing, TimeoutError>> = await sending.all()
+
+    return members
+}
+
+// Lets someone in, unless their name is taken.
+async function (room: Room) welcome(join: Join, members: Map<String, Sender<String>>): Map<String, Sender<String>> {
+    variable free: Boolean = members.has(key = join.name).not()
+    variable replied: Result<Nothing, TimeoutError> = await join.reply.send(value = free, within = Duration.seconds(value = 0))
+
+    return match free {
+        Boolean.True -> await room.tell(members = members.with(key = join.name, value = join.lines), line = "${join.name} joined ${room.title}")
+        Boolean.False -> members
+    }
+}
+
+// Owns the members: one event at a time, for as long as the server runs.
+async function (room: Room) listen(events: Channel<RoomEvent>, members: Map<String, Sender<String>>): Result<Nothing, TimeoutError> {
+    variable next: Map<String, Sender<String>> = match await events.receive(within = Duration.hours(value = 1)) {
+        Result.Ok(event: RoomEvent) -> match event {
+            Join -> await room.welcome(join = event, members = members)
+            Say -> await room.tell(members = members, line = "${event.name}: ${event.text}")
+            Leave -> await room.tell(members = members.without(key = event.name), line = "${event.name} left")
+        }
+        Result.Error -> members
+    }
+
+    return again await room.listen(events = events, members = next)
+}
+
+type Person {
+    name: String
+    room: Sender<RoomEvent>
+}
+
+// Asks the room to come in.
+async function (person: Person) enter(lines: Sender<String>): Result<Boolean, TimeoutError> {
+    variable answers: Channel<Boolean> = Channel<Boolean>(capacity = 1)
+
+    try await person.room.send(value = Join(name = person.name, lines = lines, reply = answers.sender()), within = Duration.seconds(value = 5))
+
+    return await answers.receive(within = Duration.seconds(value = 5))
+}
+
+// Shows the room's lines in the person's page.
+async function (person: Person) read(socket: WebSocket, lines: Channel<String>): Result<Nothing, WebSocketError> {
+    variable shown: Result<Nothing, WebSocketError> = match await lines.receive(within = Duration.hours(value = 1)) {
+        Result.Ok(line: String) -> await socket.send(text = line, within = Duration.seconds(value = 10))
+        Result.Error -> Result.Ok
+    }
+
+    try shown
+
+    return again await person.read(socket = socket, lines = lines)
+}
+
+// Gives the room what the person writes, until they leave.
+async function (person: Person) write(socket: WebSocket): Result<Nothing, WebSocketError> {
+    variable message: WebSocketMessage = try await socket.receive(within = Duration.hours(value = 1))
+
+    variable text: String = match message {
+        WebSocketText -> message.text
+        WebSocketBytes -> "(not a text)"
+    }
+
+    variable said: Result<Nothing, TimeoutError> = await person.room.send(value = Say(name = person.name, text = text), within = Duration.seconds(value = 5))
+
+    return again await person.write(socket = socket)
+}
+
+// Two tasks share the socket: one reads the room's lines, the other writes to the room.
+async function (person: Person) chat(socket: WebSocket): WebSocketClose {
+    variable lines: Channel<String> = Channel<String>(capacity = 64)
+
+    variable entered: Boolean = match await person.enter(lines = lines.sender()) {
+        Result.Ok(free: Boolean) -> free
+        Result.Error -> Boolean.False
+    }
+
+    return match entered {
+        Boolean.False -> WebSocketClose(code = 4000, reason = "This name is taken.")
+        Boolean.True -> {
+            variable reading: Task<Result<Nothing, WebSocketError>> = spawn person.read(socket = socket, lines = lines)
+            variable wrote: Result<Nothing, WebSocketError> = await person.write(socket = socket)
+            variable left: Result<Nothing, TimeoutError> = await person.room.send(value = Leave(name = person.name), within = Duration.seconds(value = 5))
+
+            // The page is gone: the task sending to it is cancelled.
+            variable read: Result<Result<Nothing, WebSocketError>, TimeoutError> = await reading(within = Duration.seconds(value = 0))
+
+            yield WebSocketClose(code = 1000, reason = "")
+        }
+    }
+}
+
+type Site {
+    page: String
+    room: Sender<RoomEvent>
+}
+
+function (site: Site) answer(request: HttpRequest): HttpResponse {
+    return match request.path().equals(value = "/chat") {
+        Boolean.True -> {
+            variable name: String = request.query().get(key = "name").value_or(default = "")
+            variable person: Person = Person(name = name, room = site.room)
+
+            yield match name.is_empty() {
+                Boolean.True -> HttpResponse.text(status = HttpStatus.BadRequest, text = "A name is needed.")
+                Boolean.False -> HttpResponse.websocket(origins = ["http://localhost:8080"], max_message_size = 4096, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+                    return await person.chat(socket = socket)
+                })
+            }
+        }
+        Boolean.False -> match request.path().equals(value = "/") {
+            Boolean.True -> HttpResponse.bytes(status = HttpStatus.Ok, bytes = site.page.to_bytes(), content_type = "text/html; charset=utf-8")
+            Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, text = "Nothing here.")
+        }
+    }
+}
+
+variable page: String = """
+    <!doctype html>
+    <meta charset="utf-8">
+    <title>Vex chat</title>
+    <ul id="lines"></ul>
+    <form id="form">
+      <input id="text" placeholder="Your name" autocomplete="off" maxlength="500" required autofocus>
+      <button>Send</button>
+    </form>
+    <script>
+      const text = document.getElementById("text")
+      let socket = null
+
+      const show = line => {
+        const item = document.createElement("li")
+        item.textContent = line
+        document.getElementById("lines").append(item)
+      }
+
+      const join = name => {
+        socket = new WebSocket("ws://" + location.host + "/chat?name=" + encodeURIComponent(name))
+        socket.onopen = () => text.placeholder = "Your message"
+        socket.onmessage = event => show(event.data)
+        socket.onclose = event => {
+          show(event.reason || "Disconnected.")
+          text.placeholder = "Your name"
+          socket = null
+        }
+      }
+
+      // The first text is a name, the next ones are messages.
+      document.getElementById("form").onsubmit = event => {
+        event.preventDefault()
+        if (socket === null) join(text.value)
+        else if (socket.readyState === WebSocket.OPEN) socket.send(text.value)
+        text.value = ""
+      }
+    </script>
+    """
+
+variable events: Channel<RoomEvent> = Channel<RoomEvent>(capacity = 64)
+variable site: Site = Site(page = page, room = events.sender())
+variable listening: Task<Result<Nothing, TimeoutError>> = spawn Room(title = "the lobby").listen(events = events, members = Map<String, Sender<String>>())
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1024, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+variable logged: Result<Nothing, OutputError> = await Output.log(message = "Starting the chat on http://localhost:8080")
+
+// Runs until Ctrl-C.
+variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+    return site.answer(request = request)
+})
+
+// The server could not start: the room closes too.
+variable closed: Result<Result<Nothing, TimeoutError>, TimeoutError> = await listening(within = Duration.seconds(value = 0))
+
+return match served {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> {
+        variable why: String = error.message()
+        variable told: Result<Nothing, OutputError> = await Output.log(message = why)
+
+        yield 1
+    }
+}
