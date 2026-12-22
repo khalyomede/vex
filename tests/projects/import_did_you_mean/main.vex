@@ -1,0 +1,11 @@
+platform console
+
+module app
+
+from app import Persno
+from vex import String
+
+variable person: Persno = Persno(name = "Ada")
+variable name: String = person.name
+
+return 0

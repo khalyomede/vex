@@ -209,6 +209,52 @@ exception Compile_error of pos * string
 
 let fail pos msg = raise (Compile_error (pos, msg))
 
+(* How many letters to add, remove, replace or swap with the next one to turn [a] into [b],
+   whatever their case. *)
+let typing_distance a b =
+  let a = String.lowercase_ascii a and b = String.lowercase_ascii b in
+  let la = String.length a and lb = String.length b in
+  let d = Array.init (la + 1) (fun i -> Array.init (lb + 1) (fun j -> if i = 0 then j else if j = 0 then i else 0)) in
+  for i = 1 to la do
+    for j = 1 to lb do
+      let replaced = d.(i - 1).(j - 1) + if a.[i - 1] = b.[j - 1] then 0 else 1 in
+      d.(i).(j) <- min replaced (1 + min d.(i - 1).(j) d.(i).(j - 1));
+      if i > 1 && j > 1 && a.[i - 1] = b.[j - 2] && a.[i - 2] = b.[j - 1] then
+        d.(i).(j) <- min d.(i).(j) (1 + d.(i - 2).(j - 2))
+    done
+  done;
+  d.(la).(lb)
+
+(* The names closest to a mistyped one, several when they are as close: none when more than
+   a third of its letters differ, as it is then likely another name, or when the name is one
+   of them, as the mistake is then elsewhere. *)
+let closest_names name names =
+  let near =
+    if List.mem name names then []
+    else
+      List.filter
+        (fun (d, _) -> d <= String.length name / 3)
+        (List.map (fun n -> (typing_distance name n, n)) (List.sort_uniq compare names))
+  in
+  let best = List.fold_left (fun m (d, _) -> min m d) max_int near in
+  List.filter_map (fun (d, n) -> if d = best then Some n else None) near
+
+(* The message of an error about a name that does not exist, with the closest of the [names]
+   it could be, if any, after its first sentence. *)
+let did_you_mean name names msg =
+  match closest_names name names with
+  | [] -> msg
+  | near ->
+      let hint = sprintf " Did you mean %s?" (String.concat " or " (List.map (sprintf "'%s'") near)) in
+      let n = String.length msg in
+      let rec first_end i =
+        if i >= n then n
+        else if msg.[i] = '.' && (i + 1 = n || msg.[i + 1] = ' ' || msg.[i + 1] = '\n') then i + 1
+        else first_end (i + 1)
+      in
+      let i = first_end 0 in
+      String.sub msg 0 i ^ hint ^ String.sub msg i (n - i)
+
 (* Every error at once: where the compiler can go on after an error, it lists the error
    here and goes on, then reports them all. *)
 let errors : (pos * string) list ref = ref []
@@ -2607,6 +2653,17 @@ let map_key ?(what = "The keys of a Map") pos t =
         (sprintf "%s are Integer, String, Symbol, Boolean, Decimal or an enumerable, not %s."
            what (show_ty t))
 
+(* Every type a file could name, for the hint of an unknown one. *)
+let type_names u =
+  let names t l = Hashtbl.fold (fun n _ l -> if n <> "" && is_upper n.[0] then n :: l else l) t l in
+  List.filter (fun n -> n <> "Async") builtin_types |> names u.types |> names u.enums |> names u.decls |> names u.contracts
+
+(* What can come before a dot: a type, or a built-in like Output. *)
+let static_names u = importable @ type_names u
+
+(* The functions declared for a type, in one of the checker's tables. *)
+let functions_of tbl n = Hashtbl.fold (fun (t, m) _ l -> if t = n then m :: l else l) tbl []
+
 (* A function type is only allowed as the type of a field: field_type resolves it. *)
 (* The type parameters that can be named where code is being checked: inside type Page<T>
    or function (page: Page<T>) first(), T is one. *)
@@ -2774,10 +2831,12 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
       fail t.tpos
         "Async<...> cannot be written as a type. Declare the function 'async' and give the type of the value it produces after await."
   | n when n <> "" && not (is_upper n.[0]) ->
-      fail t.tpos (sprintf "Types are capitalized. Did you mean '%s'?" (String.capitalize_ascii n))
+      let near = match closest_names n (type_names u) with [] -> [ String.capitalize_ascii n ] | near -> near in
+      fail t.tpos (sprintf "Types are capitalized. Did you mean %s?" (String.concat " or " (List.map (sprintf "'%s'") near)))
   | n when String.length n > 5 && String.sub n (String.length n - 5) 5 = "Error" ->
-      fail t.tpos (sprintf "Unknown type '%s'. To group errors, declare: union %s { ... | ... }" n n)
-  | n -> fail t.tpos (sprintf "Unknown type '%s'." n)
+      fail t.tpos
+        (did_you_mean n (type_names u) (sprintf "Unknown type '%s'. To group errors, declare: union %s { ... | ... }" n n))
+  | n -> fail t.tpos (did_you_mean n (type_names u) (sprintf "Unknown type '%s'." n))
 
 (* The calls to a function parameter, action(attempt = 1), with the parameters of the
    function it holds: the code generator calls it through them. *)
@@ -2865,7 +2924,10 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
              else if List.exists (fun (d : union_decl) -> d.uname = i) decls then
                sprintf "%s is %s, not a contract, so it cannot be implemented.\nA type implements contracts: Error, or one declared with contract Name { ... }" i
                  (union_kind_article (List.find (fun (d : union_decl) -> d.uname = i) decls))
-             else sprintf "There is no contract named %s. Declare it: contract %s { ... }" i i))
+             else
+               did_you_mean i
+                 ("Error" :: Hashtbl.fold (fun n _ l -> n :: l) u.contracts [])
+                 (sprintf "There is no contract named %s. Declare it: contract %s { ... }" i i)))
       implements
   in
   (* Contracts first, so a type can say which ones it implements. *)
@@ -2986,8 +3048,9 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
             (* No member is a type at all: these were meant as variants. *)
             if not (List.exists known d.members) then
               fail m.tpos
-                (sprintf "%s is not a type. A union joins existing types.\nTo declare your own variants, write: enumerable %s {\n%s}"
-                   m.tname d.uname (String.concat "" (List.map (fun (m : type_expr) -> "    " ^ m.tname ^ "\n") d.members)));
+                (did_you_mean m.tname (type_names u)
+                   (sprintf "%s is not a type. A union joins existing types.\nTo declare your own variants, write: enumerable %s {\n%s}"
+                      m.tname d.uname (String.concat "" (List.map (fun (m : type_expr) -> "    " ^ m.tname ^ "\n") d.members))));
             if List.mem m.tname !seen then
               fail m.tpos (sprintf "%s is listed twice in the union \"%s\"." m.tname name);
             seen := m.tname :: !seen;
@@ -3238,10 +3301,11 @@ let field_type u pos t f =
         (sprintf "%s is a contract: it promises functions, not fields, since its values can be of any type that implements it." n)
   | T_entry (k, _) when f = "key" -> k
   | T_entry (_, v) when f = "value" -> v
-  | T_entry _ -> fail pos (sprintf "An Entry has no value \"%s\". Its values are: key, value." f)
+  | T_entry _ -> fail pos (did_you_mean f [ "key"; "value" ] (sprintf "An Entry has no value \"%s\". Its values are: key, value." f))
   | (T_duration | T_file_size) when f = "value" -> T_integer
   | (T_duration | T_file_size) when f = "unit" -> T_enum (show_ty t ^ "Unit")
-  | T_duration | T_file_size -> fail pos (sprintf "%s has no field \"%s\". Its fields are: value, unit." (show_ty t) f)
+  | T_duration | T_file_size -> 
+      fail pos (did_you_mean f [ "value"; "unit" ] (sprintf "%s has no field \"%s\". Its fields are: value, unit." (show_ty t) f))
   | _ ->
   match declared u t with
   | Some n -> (
@@ -3252,8 +3316,8 @@ let field_type u pos t f =
           fail pos
             (if fields = [] then sprintf "%s has no fields." n
              else
-               sprintf "%s has no field \"%s\". Its fields are: %s." n f
-                 (String.concat ", " (List.map fst fields))))
+               did_you_mean f (List.map fst fields)
+                 (sprintf "%s has no field \"%s\". Its fields are: %s." n f (String.concat ", " (List.map fst fields)))))
   | None -> fail pos (sprintf "%s has no fields." (with_article (show_ty t)) |> String.capitalize_ascii)
 
 (* A value the compiler knows without running anything: a constructor given only these
@@ -3290,15 +3354,37 @@ type ctx = {
   has_output : bool;
 }
 
-let unknown_variable pos name =
+(* Every function a value of type t can call, for the hint of an unknown one. *)
+let value_functions ctx t =
+  let declared_ones =
+    match declared ctx.unions t with
+    | Some n ->
+        let fields = Option.value ~default:[] (Hashtbl.find_opt ctx.unions.fields_of n) in
+        functions_of ctx.methods_tbl n @ List.filter_map (fun (f, ft) -> match ft with T_func _ -> Some f | _ -> None) fields
+    | None -> ( match extended_name t with Some n -> functions_of ctx.methods_tbl n | None -> [])
+  in
+  let built_in = List.filter_map (fun (rt, m, _, _) -> if rt = t then Some m else None) methods in
+  let compared = match t with T_enum _ | T_user _ | T_oneof _ -> [ "equals" ] | _ -> [] in
+  let json =
+    (if json_refusal ctx.unions t = None then [ "to_json" ] else [])
+    @ match t with T_string -> [ "parse_json" ] | T_http_request | T_http_response -> [ "json" ] | _ -> []
+  in
+  declared_ones @ built_in @ compared @ json
+
+(* A mistyped keyword before a value, like retrun 0, reads as a variable. *)
+let unknown_variable u env pos name =
   if List.mem name !failed_names then raise Already_reported
   else if name = "Ok" || name = "Error" then
     fail pos (sprintf "Variants are qualified. Write Result.%s." name)
   else if List.mem name [ "True"; "False"; "true"; "false" ] then
     fail pos (sprintf "Booleans are written Boolean.%s." (String.capitalize_ascii name))
   else if name <> "" && is_upper name.[0] then
-    fail pos (sprintf "'%s' is not imported or does not exist." name)
-  else fail pos (sprintf "There is no variable named \"%s\"." name)
+    fail pos (did_you_mean name (static_names u) (sprintf "'%s' is not imported or does not exist." name))
+  else
+    fail pos
+      (did_you_mean name
+         ([ "return"; "yield"; "await"; "match"; "spawn" ] @ List.map fst env)
+         (sprintf "There is no variable named \"%s\"." name))
 
 let never_awaited pos =
   fail pos "This call is async and is never awaited, so it never runs. Add 'await' before it."
@@ -3502,7 +3588,7 @@ and infer_desc ctx env e : ty =
           | Lit _ -> ()
           | Interp it -> (
               let start =
-                match List.assoc_opt it.var env with Some t -> t | None -> unknown_variable it.ipos it.var
+                match List.assoc_opt it.var env with Some t -> t | None -> unknown_variable ctx.unions env it.ipos it.var
               in
               let path = ref [] in
               let t =
@@ -3575,7 +3661,7 @@ and infer_desc ctx env e : ty =
             (sprintf "\"%s\" is a list of tasks: it can only be awaited, all at once, with await %s.all(). A task is awaited in the\n\
                       function that spawned it, so it cannot be returned, put in a field or a list, or given to a function." name name)
       | Some t -> t
-      | None -> unknown_variable e.pos name)
+      | None -> unknown_variable ctx.unions env e.pos name)
   | Lambda _ -> not_a_value_function e.pos
   | Box (_, c) -> T_contract c
   | Widen (_, n) -> T_oneof n
@@ -3800,7 +3886,7 @@ and infer_desc ctx env e : ty =
       | None ->
           if List.mem name builtin_types then
             fail e.pos (sprintf "%s has no constructor: its values are written directly." name)
-          else fail e.pos (sprintf "There is no type named %s." name)
+          else fail e.pos (did_you_mean name (type_names ctx.unions) (sprintf "There is no type named %s." name))
       | Some _ -> (
           unless_broken name "new";
           match Hashtbl.find_opt ctx.ctors name with
@@ -3833,7 +3919,7 @@ and infer_desc ctx env e : ty =
               resolve u { tname = name; targs = []; tpos = e.pos; tfunc = None }))
   | Construct (name, args) ->
       let u = ctx.unions in
-      if not (Hashtbl.mem u.types name) then fail e.pos (sprintf "There is no type named %s." name);
+      if not (Hashtbl.mem u.types name) then fail e.pos (did_you_mean name (type_names ctx.unions) (sprintf "There is no type named %s." name));
       let home = (Hashtbl.find u.types name).tdpos.file in
       if Hashtbl.mem ctx.ctors name && ctx.self_type <> Some name && home <> e.pos.file && home <> "" then
         fail e.pos
@@ -3874,7 +3960,9 @@ and infer_desc ctx env e : ty =
       | _ -> assert false)
   | Call (name, _) ->
       if List.mem_assoc name env then fail e.pos (sprintf "\"%s\" is a variable, not a function." name)
-      else fail e.pos (sprintf "There is no function named \"%s\"." name)
+      else
+        let functions = List.filter_map (fun (n, t) -> match t with T_func _ -> Some n | _ -> None) env in
+        fail e.pos (did_you_mean name functions (sprintf "There is no function named \"%s\"." name))
   | Variant (n, v, None) when Hashtbl.mem ctx.unions.enums n ->
       if not (List.mem v (variants_of ctx.unions n)) then no_variant ctx.unions e.pos n v;
       T_enum n
@@ -3920,8 +4008,10 @@ and infer_desc ctx env e : ty =
               if f.is_async then T_async ret else ret)
       | T_user _ | T_enum _ ->
           unless_broken te.tname m;
-          fail e.pos (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" shown m
-                        (match te.targs with [] -> te.tname | _ -> sprintf "%s<%s>" te.tname (String.concat ", " (List.map (fun _ -> "T") te.targs))) m)
+          fail e.pos
+            (did_you_mean m (functions_of ctx.statics te.tname)
+               (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" shown m
+                  (match te.targs with [] -> te.tname | _ -> sprintf "%s<%s>" te.tname (String.concat ", " (List.map (fun _ -> "T") te.targs))) m))
       | (T_list _ | T_map _ | T_set _) when m = "empty" ->
           fail e.pos (sprintf "An empty %s is written with what it will hold: %s()" (String.lowercase_ascii te.tname) shown)
       | T_list _ | T_map _ | T_set _ ->
@@ -3937,7 +4027,8 @@ and infer_desc ctx env e : ty =
         (if Hashtbl.mem ctx.methods_tbl (n, m) then
            sprintf "%s is a function of %s values, so it is called on a value: value.%s(...)." m n m
          else
-           sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m n m)
+           did_you_mean m (functions_of ctx.statics n)
+             (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m n m))
   | Static (n, v, _) when Hashtbl.mem ctx.unions.enums n ->
       if not (List.mem v (variants_of ctx.unions n)) then no_variant ctx.unions e.pos n v;
       fail e.pos
@@ -3945,13 +4036,13 @@ and infer_desc ctx env e : ty =
                   To give each case its own values, declare a type for each one and join them with a union."
            n v n v)
   | Variant (n, _, _) when not (List.mem n [ "Result"; "Boolean"; "Maybe" ]) ->
-      fail e.pos (sprintf "'%s' is not imported or does not exist." n)
+      fail e.pos (did_you_mean n (static_names ctx.unions) (sprintf "'%s' is not imported or does not exist." n))
   | Static ("Output", "log", args) ->
       if not ctx.has_output then fail e.pos "'Output' is not imported. Add: from vex import Output";
       check_args ctx env e.pos "Output.log" [ ("message", T_string) ] args;
       T_async (T_result (T_nothing, T_union "OutputError"))
   | Static ("Output", m, _) ->
-      fail e.pos (sprintf "Output has no function \"%s\". Available: Output.log(message = <String>)." m)
+      fail e.pos (did_you_mean m [ "log" ] (sprintf "Output has no function \"%s\". Available: Output.log(message = <String>)." m))
   (* The console's input, a line at a time: Maybe.None once it ended. *)
   | Static ("Input", "line", args) ->
       check_args ctx env e.pos "Input.line" [] args;
@@ -3959,7 +4050,7 @@ and infer_desc ctx env e : ty =
   | Static ("Input", "lines", args) ->
       check_args ctx env e.pos "Input.lines" [] args;
       T_input_reader
-  | Static ("Input", m, _) -> fail e.pos (sprintf "Input has no function \"%s\". Available: Input.line(), Input.lines()." m)
+  | Static ("Input", m, _) -> fail e.pos (did_you_mean m [ "line"; "lines" ] (sprintf "Input has no function \"%s\". Available: Input.line(), Input.lines()." m))
   | Static ((("Duration" | "FileSize") as n), m, _) ->
       fail e.pos
         (if List.exists (fun (t, name, _, _) -> show_ty t = n && name = m) methods then
@@ -3969,7 +4060,7 @@ and infer_desc ctx env e : ty =
   | Static ("Clock", "sleep", args) ->
       check_args ctx env e.pos "Clock.sleep" [ ("duration", T_duration) ] args;
       T_async T_nothing
-  | Static ("Clock", m, _) -> fail e.pos (sprintf "Clock has no function \"%s\". Available: Clock.sleep(duration = <Duration>)." m)
+  | Static ("Clock", m, _) -> fail e.pos (did_you_mean m [ "sleep" ] (sprintf "Clock has no function \"%s\". Available: Clock.sleep(duration = <Duration>)." m))
   (* A handler's answer: a text, a page, a value written as JSON, or bytes of a type it names. *)
   | Static ("HttpResponse", "text", args) ->
       check_args ctx env e.pos "HttpResponse.text" [ ("status", T_enum "HttpStatus"); ("content", T_string) ] args;
@@ -4032,10 +4123,10 @@ and infer_desc ctx env e : ty =
         (if List.exists (fun (t, name, _, _) -> t = T_http_response && name = m) methods then
            sprintf "%s is a function of HttpResponse values, so it is called on a value: response.%s(...)." m m
          else
-           sprintf
+           did_you_mean m [ "text"; "html"; "json"; "bytes"; "websocket" ] (sprintf
              "HttpResponse has no function \"%s\". Available: HttpResponse.text(status =, content =), HttpResponse.html(status =, content =),\n\
               HttpResponse.json(status =, content =), HttpResponse.bytes(status =, content =, content_type =),\n\
-              HttpResponse.websocket(origins =, max_message_size =, ping_every =, handler =)." m)
+              HttpResponse.websocket(origins =, max_message_size =, ping_every =, handler =)." m))
   | Static ("Stop", "on_signal", args) ->
       check_args ctx env e.pos "Stop.on_signal" [] args;
       T_stop
@@ -4046,7 +4137,7 @@ and infer_desc ctx env e : ty =
            sprintf "%s is a function of %s values, so it is called on a value: %s.%s(...)." m n (snake_of n) m
          else
            match n with
-           | "Stop" -> sprintf "Stop has no function \"%s\". Available: Stop.on_signal(), or Stop() for a test to call stop.now()." m
+           | "Stop" -> did_you_mean m [ "on_signal" ] (sprintf "Stop has no function \"%s\". Available: Stop.on_signal(), or Stop() for a test to call stop.now()." m)
            | "HttpServer" -> sprintf "HttpServer has no function \"%s\". Make one with HttpServer(port =, max_body_size =, header_timeout =, stop_timeout =)." m
            | _ -> sprintf "HttpRequest has no function \"%s\". Make one with HttpRequest(method =, url =, body =)." m)
   (* Random: the system's secure source. Each call gives a new value, so none is known
@@ -4071,14 +4162,14 @@ and infer_desc ctx env e : ty =
       | t -> fail l.pos (sprintf "Random.%s takes a List, but this is %s." m (with_article (show_ty t))))
   | Static ("Random", m, _) ->
       fail e.pos
-        (sprintf
+        (did_you_mean m [ "integer"; "decimal"; "boolean"; "bytes"; "pick"; "shuffle" ] (sprintf
            "Random has no function \"%s\". Available: Random.integer(minimum =, maximum =), Random.decimal(minimum =, maximum =, scale =),\n\
-            Random.boolean(), Random.bytes(length =), Random.pick(list =), Random.shuffle(list =)." m)
+            Random.boolean(), Random.bytes(length =), Random.pick(list =), Random.shuffle(list =)." m))
   | Static ("Test", "run", args) ->
       check ctx env ((named_args e.pos "Test.run" [ "tests" ] args) "tests") (T_list T_test);
       (* It prints each test, then gives the exit code: 0 when every test passed. *)
       T_async T_exit_code
-  | Static ("Test", m, _) -> fail e.pos (sprintf "Test has no function \"%s\". Available: Test.run(tests = <List<Test>>)." m)
+  | Static ("Test", m, _) -> fail e.pos (did_you_mean m [ "run" ] (sprintf "Test has no function \"%s\". Available: Test.run(tests = <List<Test>>)." m))
   | Static ("Assert", (("true" | "false") as m), args) ->
       check ctx env ((named_args e.pos ("Assert." ^ m) [ "value" ] args) "value") T_boolean;
       T_result (T_nothing, T_error "AssertionError")
@@ -4099,7 +4190,7 @@ and infer_desc ctx env e : ty =
       T_result (T_nothing, T_error "AssertionError")
   | Static ("Assert", m, _) ->
       fail e.pos
-        (sprintf "Assert has no function \"%s\". Available: Assert.true(value =), Assert.false(value =), Assert.equal(actual =, expected =), Assert.fail(message =)." m)
+        (did_you_mean m [ "true"; "false"; "equal"; "fail" ] (sprintf "Assert has no function \"%s\". Available: Assert.true(value =), Assert.false(value =), Assert.equal(actual =, expected =), Assert.fail(message =)." m))
   (* A symbol from its code points: 🇫🇷 is [127467, 127479]. *)
   | Static ("Symbol", "from_codes", args) ->
       check ctx env ((named_args e.pos "Symbol.from_codes" [ "codes" ] args) "codes") (T_list T_integer);
@@ -4124,7 +4215,7 @@ and infer_desc ctx env e : ty =
            sprintf "%s is a function of %s values, so it is called on a value: %s.%s(...)." m n (snake_of n) m
          else
            match n with
-           | "Path" -> sprintf "Path has no function \"%s\". Available: Path.from_parts(parts = <List<String>>), or Path(value = \"src/main.vex\")." m
+           | "Path" -> did_you_mean m [ "from_parts" ] (sprintf "Path has no function \"%s\". Available: Path.from_parts(parts = <List<String>>), or Path(value = \"src/main.vex\")." m)
            | "LineReader" -> sprintf "LineReader has no function \"%s\". A LineReader comes from file.lines()." m
            | "Line" -> sprintf "Line has no function \"%s\". A Line comes from reader.next()." m
            | "FileWriter" -> sprintf "FileWriter has no function \"%s\". A FileWriter comes from file.writer()." m
@@ -4135,17 +4226,18 @@ and infer_desc ctx env e : ty =
       fail e.pos
         (if List.exists (fun (t, name, _, _) -> t = T_bytes && name = m) methods then
            sprintf "%s is a function of Bytes values, so it is called on a value: bytes.%s(...)." m m
-         else sprintf "Bytes has no function \"%s\". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105])." m)
+         else did_you_mean m [ "from_integers" ] (sprintf "Bytes has no function \"%s\". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105])." m))
   | Static ("Symbol", m, _) ->
       fail e.pos
         (if List.exists (fun (t, name, _, _) -> t = T_symbol && name = m) methods then
            sprintf "%s is a function of Symbol values, so it is called on a value: symbol.%s(...)." m m
-         else sprintf "Symbol has no function \"%s\". Available: Symbol.from_codes(codes = <List<Integer>>), or Symbol(value = \"é\")." m)
+         else did_you_mean m [ "from_codes" ] (sprintf "Symbol has no function \"%s\". Available: Symbol.from_codes(codes = <List<Integer>>), or Symbol(value = \"é\")." m))
   | Static (target, m, _) when Hashtbl.mem ctx.unions.contracts target ->
       fail e.pos
         (sprintf "%s is a contract, so its functions are called on a value: give a %s as a parameter, then call value.%s(...)."
            target target m)
-  | Static (target, _, _) -> fail e.pos (sprintf "'%s' is not imported or does not exist." target)
+  | Static (target, _, _) -> 
+      fail e.pos (did_you_mean target (static_names ctx.unions) (sprintf "'%s' is not imported or does not exist." target))
   (* text.parse_json<Book>(): the text read as JSON into the type written, and
      request.json<Book>() or response.json<Book>(), the body read the same way, once its
      content type says it is JSON. Once checked, it is a Method, whose type, like
@@ -4170,7 +4262,7 @@ and infer_desc ctx env e : ty =
       | _ -> fail e.pos (sprintf "%s reads one type, written after its name: %s" m example))
   | Method_of (_, m, _, _) ->
       fail e.pos
-        (sprintf "%s takes no type written after its name: only parse_json<Type>() and json<Type>() do. The types of other functions come from their arguments, or from where the value goes." m)
+        (did_you_mean m [ "parse_json"; "json" ] @@ sprintf "%s takes no type written after its name: only parse_json<Type>() and json<Type>() do. The types of other functions come from their arguments, or from where the value goes." m)
   | Method (receiver, m, args) -> (
       let t =
         match infer ctx env receiver with
@@ -4228,8 +4320,9 @@ and infer_desc ctx env e : ty =
                 (sprintf "Values of the contract %s cannot be compared: two of them can be of different types." n)
           | None ->
               fail e.pos
-                (sprintf "The contract %s has no function \"%s\". It promises: %s." n m
-                   (String.concat ", " (List.map (fun (name, s) -> show_sig name s) sigs))))
+                (did_you_mean m (List.map fst sigs)
+                   (sprintf "The contract %s has no function \"%s\". It promises: %s." n m
+                      (String.concat ", " (List.map (fun (name, s) -> show_sig name s) sigs)))))
       (* A channel's receiving end gives the next value sent, waiting for one up to its
          limit, which is always written (until default values come in 0.4). *)
       | T_channel item -> (
@@ -4242,7 +4335,7 @@ and infer_desc ctx env e : ty =
               T_sender item
           | _ ->
               fail e.pos
-                (sprintf "A Channel has no function \"%s\". It has: receive(within = ...), to wait for the next value, and sender(), to give others a Sender." m))
+                (did_you_mean m [ "receive"; "sender" ] (sprintf "A Channel has no function \"%s\". It has: receive(within = ...), to wait for the next value, and sender(), to give others a Sender." m)))
       (* Waits while the channel is full, up to its limit, then puts the value in it. *)
       | T_sender item -> (
           match m with
@@ -4251,7 +4344,7 @@ and infer_desc ctx env e : ty =
               check ctx env (arg "value") item;
               check ctx env (arg "within") T_duration;
               T_async (T_result (T_nothing, T_error "TimeoutError"))
-          | _ -> fail e.pos (sprintf "A Sender has no function \"%s\". It has: send(value = ..., within = ...)." m))
+          | _ -> fail e.pos (did_you_mean m [ "send" ] (sprintf "A Sender has no function \"%s\". It has: send(value = ..., within = ...)." m)))
       | T_list item -> list_method ctx env e (target ^ "." ^ m) item m args
       | T_map (k, v) -> map_method ctx env e (target ^ "." ^ m) k v m args
       | T_set t -> set_method ctx env e (target ^ "." ^ m) t m args
@@ -4271,7 +4364,7 @@ and infer_desc ctx env e : ty =
                        (with_article (show_ty t))))
           | _ ->
               fail e.pos
-                (sprintf "A Maybe has no function \"%s\". It has: value_or(default = <value>), or_error(error = <error>), equals(value = <Maybe>).\nTo see what it holds, match it: Maybe.Some(value) -> ... Maybe.None -> ..." m))
+                (did_you_mean m [ "value_or"; "or_error"; "equals"; "to_json" ] (sprintf "A Maybe has no function \"%s\". It has: value_or(default = <value>), or_error(error = <error>), equals(value = <Maybe>).\nTo see what it holds, match it: Maybe.Some(value) -> ... Maybe.None -> ..." m)))
       | t when is_error t && m = "message" && declared ctx.unions t = None ->
           (* Every error describes itself: built-in ones with a built-in text. *)
           let (_ : string -> expr) = named_args e.pos (target ^ ".message") [] args in
@@ -4284,7 +4377,7 @@ and infer_desc ctx env e : ty =
       (* Opens a WebSocket, given to a handler, whose result open gives. *)
       | t when t = websocket_request && not (Hashtbl.mem ctx.methods_tbl ("WebSocketRequest", m)) ->
           if m <> "open" then
-            fail e.pos (sprintf "A WebSocketRequest has no function \"%s\". It has: open(within = <Duration>, handler = async function (socket: WebSocket): ... { ... })." m);
+            fail e.pos (did_you_mean m [ "open" ] (sprintf "A WebSocketRequest has no function \"%s\". It has: open(within = <Duration>, handler = async function (socket: WebSocket): ... { ... })." m));
           let arg = named_args e.pos (target ^ ".open") [ "within"; "handler" ] args in
           check ctx env (arg "within") T_duration;
           let handler = arg "handler" in
@@ -4326,8 +4419,9 @@ and infer_desc ctx env e : ty =
               else begin
                 unless_broken n m;
                 fail e.pos
-                  (sprintf "%s has no function \"%s\". Add one: function (%s: %s) %s(...): Type { ... }" n m
-                     (snake_of n) n m)
+                  (did_you_mean m (value_functions ctx t)
+                     (sprintf "%s has no function \"%s\". Add one: function (%s: %s) %s(...): Type { ... }" n m
+                        (snake_of n) n m))
               end)
       | None when (match extended_name t with Some n -> Hashtbl.mem ctx.methods_tbl (n, m) | None -> false) ->
           let n = Option.get (extended_name t) in
@@ -4361,9 +4455,14 @@ and infer_desc ctx env e : ty =
                    sprintf "%s is a union, so it has no functions of its own: match it on its types first.\n\
                             To call the same function on each of its types, make them implement a contract, then: union %s implements Contract { ... }" n n
                  else
-                   sprintf "%s is a union, so its functions are those of its contracts: %s.\n\
-                            For another one, match it on its types first." n
-                     (String.concat ", " (List.sort_uniq compare (List.map (fun (m, _) -> m ^ "()") promised))))
+                   did_you_mean m (List.map fst promised @ value_functions ctx t)
+                     (sprintf "%s is a union, so its functions are those of its contracts: %s.\n\
+                               For another one, match it on its types first." n
+                        (String.concat ", " (List.sort_uniq compare (List.map (fun (m, _) -> m ^ "()") promised)))))
+          | t when is_error t ->
+              fail e.pos
+                (did_you_mean m [ "message" ]
+                   (sprintf "%s has no function \"%s\". It has: message()." (String.capitalize_ascii (with_article (show_ty t))) m))
           | _ -> fail e.pos (sprintf "A value of type %s has no functions." (show_ty t)))
       | None ->
           (match extended_name t with Some n -> unless_broken n m | None -> ());
@@ -4372,7 +4471,8 @@ and infer_desc ctx env e : ty =
               (String.concat ", " (List.map (fun (p, pt) -> sprintf "%s = <%s>" p (show_ty pt)) params))
           in
           fail e.pos
-            (sprintf "%s has no function \"%s\". It has: %s.%s"
+            (did_you_mean m (value_functions ctx t)
+            @@ sprintf "%s has no function \"%s\". It has: %s.%s"
                (String.capitalize_ascii (with_article (show_ty t)))
                m
                (String.concat ", " (List.map show available))
@@ -4382,7 +4482,7 @@ and infer_desc ctx env e : ty =
                 | None -> "")))
   | Variant ("Boolean", v, payload) ->
       if v <> "True" && v <> "False" then
-        fail e.pos (sprintf "'Boolean.%s' does not exist. Use Boolean.True or Boolean.False." v);
+        fail e.pos (did_you_mean v [ "True"; "False" ] (sprintf "'Boolean.%s' does not exist. Use Boolean.True or Boolean.False." v));
       (match payload with
        | Some p -> fail p.pos (sprintf "Boolean.%s takes no value." v)
        | None -> ());
@@ -4394,7 +4494,8 @@ and infer_desc ctx env e : ty =
   | Variant ("Maybe", "None", None) ->
       fail e.pos
         "The compiler cannot tell what this Maybe holds here. Give it a type, for example: variable nickname: Maybe<String> = Maybe.None"
-  | Variant ("Maybe", v, _) -> fail e.pos (sprintf "'Maybe.%s' does not exist. Use Maybe.Some(value = ...) or Maybe.None." v)
+  | Variant ("Maybe", v, _) -> 
+      fail e.pos (did_you_mean v [ "Some"; "None" ] (sprintf "'Maybe.%s' does not exist. Use Maybe.Some(value = ...) or Maybe.None." v))
   | Variant _ ->
       fail e.pos
         "The compiler cannot tell which Result type this is here. Put it in a place with a known type, for example: variable x: Result<Integer, OverflowError> = ..."
@@ -4582,7 +4683,8 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
        | "Error", None ->
            fail e.pos
              "Result.Error needs an error value, for example one bound in a match arm: Result.Error(value = error)"
-       | v, _ -> fail e.pos (sprintf "'Result.%s' does not exist. Use Result.Ok or Result.Error." v))
+       | v, _ -> 
+           fail e.pos (did_you_mean v [ "Ok"; "Error" ] (sprintf "'Result.%s' does not exist. Use Result.Ok or Result.Error." v)))
    | Variant ("Result", _, _), t ->
        fail e.pos (sprintf "Expected %s, but this is a Result." (show_ty t))
    | Variant ("Maybe", "Some", Some p), T_maybe t -> check ctx env p t
@@ -4695,8 +4797,9 @@ and variant_arms match_pos enum (variants : (string * ty) list) arms : (arm * ty
               | Some t -> t
               | None ->
                   fail a.arm_pos
-                    (sprintf "'%s.%s' does not exist. Use %s." enum variant
-                       (String.concat " or " (List.map (fun v -> enum ^ "." ^ v) names)))
+                    (did_you_mean variant names
+                       (sprintf "'%s.%s' does not exist. Use %s." enum variant
+                          (String.concat " or " (List.map (fun v -> enum ^ "." ^ v) names))))
             in
             if List.mem variant !seen then
               fail a.arm_pos (sprintf "'%s.%s' is matched twice." enum variant);
@@ -4933,7 +5036,9 @@ and generic_call ctx env (e : expr) callee (tparams : string list) known (params
   subst !sol ret
 
 and no_variant u pos n v =
-  fail pos (sprintf "'%s.%s' does not exist. The variants of %s are: %s." n v n (String.concat ", " (variants_of u n)))
+  fail pos
+    (did_you_mean v (variants_of u n)
+       (sprintf "'%s.%s' does not exist. The variants of %s are: %s." n v n (String.concat ", " (variants_of u n))))
 
 and named_args pos callee names (args : arg list) : string -> expr =
   let given = ref [] in
@@ -4945,8 +5050,9 @@ and named_args pos callee names (args : arg list) : string -> expr =
         fail a.arg_pos
           (if names = [] then sprintf "\"%s\" takes no arguments." callee
            else
-             sprintf "\"%s\" has no argument named \"%s\". Its arguments are: %s." callee a.arg_name
-               (String.concat ", " names)))
+             did_you_mean a.arg_name names
+               (sprintf "\"%s\" has no argument named \"%s\". Its arguments are: %s." callee a.arg_name
+                  (String.concat ", " names))))
     args;
   List.iter
     (fun n ->
@@ -5048,11 +5154,11 @@ and list_method ctx env e callee item m args : ty =
       async_if is_async r
   | _ ->
       fail e.pos
-        (sprintf
+        (did_you_mean m [ "length"; "is_empty"; "equals"; "get"; "first"; "last"; "append"; "map"; "filter"; "find"; "aggregate"; "sum"; "join"; "unique"; "to_map"; "to_set"; "to_json" ] (sprintf
            "A List has no function \"%s\". It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),\n\
             map(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),\n\
             sum(), join(separator = <String>), unique(), to_map(), to_set()."
-           m)
+           m))
 
 (* The functions of a Map. A map never changes: with and without give a new one. *)
 and map_method ctx env e callee k v m args : ty =
@@ -5080,10 +5186,10 @@ and map_method ctx env e callee k v m args : ty =
   | "entries" -> let (_ : string -> expr) = arg [] args in (); T_list (T_entry (k, v))
   | _ ->
       fail e.pos
-        (sprintf
+        (did_you_mean m [ "length"; "is_empty"; "equals"; "get"; "has"; "with"; "without"; "keys"; "values"; "entries"; "to_json" ] (sprintf
            "A Map has no function \"%s\". It has: length(), is_empty(), equals(value = <Map>), get(key = <key>), has(key = <key>),\n\
             with(key = <key>, value = <value>), without(key = <key>), keys(), values(), entries()."
-           m)
+           m))
 
 (* The functions of a Set. A set never changes: with, without and the others give a new one. *)
 and set_method ctx env e callee t m args : ty =
@@ -5097,11 +5203,11 @@ and set_method ctx env e callee t m args : ty =
   | "values" -> let (_ : string -> expr) = arg [] args in (); T_list t
   | _ ->
       fail e.pos
-        (sprintf
+        (did_you_mean m [ "length"; "is_empty"; "equals"; "has"; "with"; "without"; "union"; "intersection"; "difference"; "values"; "to_json" ] (sprintf
            "A Set has no function \"%s\". It has: length(), is_empty(), equals(value = <Set>), has(value = <value>),\n\
             with(value = <value>), without(value = <value>), union(value = <Set>), intersection(value = <Set>),\n\
             difference(value = <Set>), values()."
-           m)
+           m))
 
 (* An anonymous function given to a list function, a Test, a field or a parameter.
    It receives [inputs] in order. Gives what it returns, and whether it is async. *)
@@ -5179,8 +5285,9 @@ and check_args ctx env pos callee (params : (string * ty) list) (args : arg list
           fail a.arg_pos
             (if params = [] then sprintf "\"%s\" takes no arguments." callee
              else
-               sprintf "\"%s\" has no argument named \"%s\". Its arguments are: %s." callee a.arg_name
-                 (String.concat ", " (List.map fst params)))
+               did_you_mean a.arg_name (List.map fst params)
+                 (sprintf "\"%s\" has no argument named \"%s\". Its arguments are: %s." callee a.arg_name
+                    (String.concat ", " (List.map fst params))))
       | Some t -> check ctx env a.value t)
     args;
   List.iter
@@ -15353,7 +15460,11 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
       let before = List.length !errors in
       recover () (fun () ->
       if m = "vex" && not (List.mem name importable) then
-        fail ipos (sprintf "vex has no '%s'. Available: %s." name (String.concat ", " importable));
+        fail ipos
+          (* The whole list is long, so it is only given when no name is close. *)
+          (if closest_names name importable = [] then
+             sprintf "vex has no '%s'. Available: %s." name (String.concat ", " importable)
+           else did_you_mean name importable (sprintf "vex has no '%s'." name));
       let extension = List.mem_assoc name extensible in
       (* Integer from app is the built-in Integer with the project's functions. *)
       if extension && m = "vex" && List.exists (fun (m', n', _) -> n' = name && m' <> "vex") p.imports then
@@ -15471,7 +15582,14 @@ let load (main_path : string) : program =
             let folder = folder_of m in
             let exists = Sys.file_exists folder && Array.mem (name ^ ".vex") (Sys.readdir folder) in
             if not exists then
-              fail ipos (sprintf "There is no file %s, so %s cannot be imported from %s." (path_of m name) name m);
+              fail ipos
+                (did_you_mean name
+                   (if Sys.file_exists folder then
+                      List.filter_map
+                        (fun f -> if Filename.check_suffix f ".vex" && is_upper f.[0] then Some (Filename.chop_suffix f ".vex") else None)
+                        (Array.to_list (Sys.readdir folder))
+                    else [])
+                   (sprintf "There is no file %s, so %s cannot be imported from %s." (path_of m name) name m));
             let q = parse_file (path_of m name) in
             if q.platform <> "" then
               fail ipos

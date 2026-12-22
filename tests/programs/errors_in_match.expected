@@ -5,7 +5,7 @@ errors_in_match.vex:16:14
 This call is async and is never awaited, so it never runs. Write: match await ...
 
 errors_in_match.vex:17:5
-'Result.Ook' does not exist. Use Result.Ok or Result.Error.
+'Result.Ook' does not exist. Did you mean 'Ok'? Use Result.Ok or Result.Error.
 
 3 errors.
 (does not compile)

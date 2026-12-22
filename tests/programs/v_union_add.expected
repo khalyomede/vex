@@ -1,3 +1,3 @@
 v_union_add.vex:34:5
-Unknown type 'OutputErrorX'.
+Unknown type 'OutputErrorX'. Did you mean 'OutputError'?
 (does not compile)

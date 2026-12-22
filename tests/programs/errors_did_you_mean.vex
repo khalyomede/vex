@@ -1,0 +1,110 @@
+platform console
+
+from vex import Assert
+from vex import Boolean
+from vex import Channel
+from vex import Duration
+from vex import DurationUnit
+from vex import Entry
+from vex import HttpStatus
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import OverflowError
+from vex import Path
+from vex import Random
+from vex import Set
+from vex import String
+
+enumerable Color {
+    Red
+    Green
+}
+
+type Person {
+    name: String
+    age: Integer
+}
+
+function (person: Person) greeting(): String {
+    return person.nmae
+}
+
+function (person: Person) explain(error: OverflowError): String {
+    return error.mesage()
+}
+
+function Person.unknown(): Person {
+    return Person(name = "?", age = 0)
+}
+
+variable person: Person = Person(name = "Ada", age = 36)
+variable color: Color = Color.Red
+variable numbers: List<Integer> = [1, 2]
+variable prices: Map<String, Integer> = ["apple": 1]
+variable tags: Set<String> = Set<String>()
+variable entry: Entry<String, Integer> = Entry(key = "a", value = 1)
+variable nickname: Maybe<String> = Maybe.None
+variable channel: Channel<Integer> = Channel<Integer>(capacity = 1)
+variable duration: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
+
+// Variables, in and out of a text, and a keyword read as one.
+variable a1: Person = persn
+variable a2: String = "${persn.name}"
+
+retrun 0
+
+// Types.
+variable b1: Persn = person
+variable b2: string = "a"
+variable b3: person = person
+variable b4: Person = Persno(name = "Ada", age = 36)
+variable b5: Color = Colr.Red
+variable b6: Banana = person
+
+// Fields and arguments.
+variable c1: String = person.nam
+variable c2: Integer = entry.vlaue
+variable c3: Integer = duration.valeu
+variable c4: Person = Person(nme = "Ada", age = 36)
+variable c5: Maybe<Integer> = numbers.get(indx = 0)
+
+// Variants.
+variable d1: Color = Color.Gren
+variable d2: Boolean = Boolean.Ture
+variable d3: Maybe<String> = Maybe.Nome
+variable d4: HttpStatus = HttpStatus.NotFuond
+
+variable d5: Integer = match color {
+    Color.Rde -> 1
+    Color.Green -> 2
+}
+
+// Functions of values.
+variable e1: String = person.greting()
+variable e2: Integer = "abc".lenght()
+variable e3: Integer = numbers.lenght()
+variable e4: Integer = prices.lenght()
+variable e5: Integer = tags.lenght()
+variable e6: String = nickname.value_ro(default = "a")
+variable e8: String = person.to_jsn()
+variable e9: Boolean = color.equal(value = color)
+
+await channel.recieve(within = duration)
+
+variable e10: String = person.banana()
+
+// Functions of types.
+variable f1: Person = Person.unknwon()
+
+await Output.lgo(message = "a")
+
+variable f2: Boolean = Random.bolean()
+variable f3: Path = Path.from_part(parts = ["a"])
+
+Assert.equals(actual = 1, expected = 1)
+await Outptu.log(message = "a")
+
+return 0

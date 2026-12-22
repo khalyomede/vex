@@ -1,0 +1,125 @@
+errors_did_you_mean.vex:32:12
+Person has no field "nmae". Did you mean 'name'? Its fields are: name, age.
+
+errors_did_you_mean.vex:36:12
+An OverflowError has no function "mesage". Did you mean 'message'? It has: message().
+
+errors_did_you_mean.vex:54:23
+There is no variable named "persn". Did you mean 'person'?
+
+errors_did_you_mean.vex:55:26
+There is no variable named "persn". Did you mean 'person'?
+
+errors_did_you_mean.vex:57:1
+There is no variable named "retrun". Did you mean 'return'?
+
+errors_did_you_mean.vex:57:8
+This Integer value is never used. Store it with 'variable', or remove it.
+
+errors_did_you_mean.vex:60:14
+Unknown type 'Persn'. Did you mean 'Person'?
+
+errors_did_you_mean.vex:61:14
+Types are capitalized. Did you mean 'String'?
+
+errors_did_you_mean.vex:62:14
+Types are capitalized. Did you mean 'Person'?
+
+errors_did_you_mean.vex:63:23
+There is no type named Persno. Did you mean 'Person'?
+
+errors_did_you_mean.vex:64:22
+'Colr' is not imported or does not exist. Did you mean 'Color'?
+
+errors_did_you_mean.vex:65:14
+Unknown type 'Banana'.
+
+errors_did_you_mean.vex:68:23
+Person has no field "nam". Did you mean 'name'? Its fields are: name, age.
+
+errors_did_you_mean.vex:69:24
+An Entry has no value "vlaue". Did you mean 'value'? Its values are: key, value.
+
+errors_did_you_mean.vex:70:24
+Duration has no field "valeu". Did you mean 'value'? Its fields are: value, unit.
+
+errors_did_you_mean.vex:71:30
+"Person" has no argument named "nme". Did you mean 'name'? Its arguments are: name, age.
+
+errors_did_you_mean.vex:72:43
+"numbers.get" has no argument named "indx". Did you mean 'index'? Its arguments are: index.
+
+errors_did_you_mean.vex:75:22
+'Color.Gren' does not exist. Did you mean 'Green'? The variants of Color are: Red, Green.
+
+errors_did_you_mean.vex:76:24
+'Boolean.Ture' does not exist. Did you mean 'True'? Use Boolean.True or Boolean.False.
+
+errors_did_you_mean.vex:77:30
+'Maybe.Nome' does not exist. Did you mean 'None' or 'Some'? Use Maybe.Some(value = ...) or Maybe.None.
+
+errors_did_you_mean.vex:78:27
+'HttpStatus.NotFuond' does not exist. Did you mean 'NotFound'? The variants of HttpStatus are: Ok, Created, Accepted, NoContent, MovedPermanently, Found, SeeOther, NotModified, TemporaryRedirect, PermanentRedirect, BadRequest, Unauthorized, Forbidden, NotFound, MethodNotAllowed, NotAcceptable, RequestTimeout, Conflict, Gone, LengthRequired, ContentTooLarge, UriTooLong, UnsupportedMediaType, UnprocessableContent, UpgradeRequired, TooManyRequests, RequestHeaderFieldsTooLarge, InternalServerError, NotImplemented, BadGateway, ServiceUnavailable, GatewayTimeout, HttpVersionNotSupported.
+
+errors_did_you_mean.vex:81:5
+'Color.Rde' does not exist. Did you mean 'Red'? Use Color.Red or Color.Green.
+
+errors_did_you_mean.vex:86:23
+Person has no function "greting". Did you mean 'greeting'? Add one: function (person: Person) greting(...): Type { ... }
+
+errors_did_you_mean.vex:87:24
+A String has no function "lenght". Did you mean 'length'? It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), to_path().
+To add one, write in String.vex: function (string: String) lenght(...): Type { ... }
+
+errors_did_you_mean.vex:88:24
+A List has no function "lenght". Did you mean 'length'? It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),
+map(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),
+sum(), join(separator = <String>), unique(), to_map(), to_set().
+
+errors_did_you_mean.vex:89:24
+A Map has no function "lenght". Did you mean 'length'? It has: length(), is_empty(), equals(value = <Map>), get(key = <key>), has(key = <key>),
+with(key = <key>, value = <value>), without(key = <key>), keys(), values(), entries().
+
+errors_did_you_mean.vex:90:24
+A Set has no function "lenght". Did you mean 'length'? It has: length(), is_empty(), equals(value = <Set>), has(value = <value>),
+with(value = <value>), without(value = <value>), union(value = <Set>), intersection(value = <Set>),
+difference(value = <Set>), values().
+
+errors_did_you_mean.vex:91:23
+A Maybe has no function "value_ro". Did you mean 'value_or'? It has: value_or(default = <value>), or_error(error = <error>), equals(value = <Maybe>).
+To see what it holds, match it: Maybe.Some(value) -> ... Maybe.None -> ...
+
+errors_did_you_mean.vex:92:23
+Person has no function "to_jsn". Did you mean 'to_json'? Add one: function (person: Person) to_jsn(...): Type { ... }
+
+errors_did_you_mean.vex:93:24
+Color has no function "equal". Did you mean 'equals'? Add one: function (color: Color) equal(...): Type { ... }
+
+errors_did_you_mean.vex:95:7
+A Channel has no function "recieve". Did you mean 'receive'? It has: receive(within = ...), to wait for the next value, and sender(), to give others a Sender.
+
+errors_did_you_mean.vex:97:24
+Person has no function "banana". Add one: function (person: Person) banana(...): Type { ... }
+
+errors_did_you_mean.vex:100:23
+Person has no function "unknwon". Did you mean 'unknown'? To add one, write:
+function Person.unknwon(...): Type { ... }
+
+errors_did_you_mean.vex:102:7
+Output has no function "lgo". Did you mean 'log'? Available: Output.log(message = <String>).
+
+errors_did_you_mean.vex:104:24
+Random has no function "bolean". Did you mean 'boolean'? Available: Random.integer(minimum =, maximum =), Random.decimal(minimum =, maximum =, scale =),
+Random.boolean(), Random.bytes(length =), Random.pick(list =), Random.shuffle(list =).
+
+errors_did_you_mean.vex:105:21
+Path has no function "from_part". Did you mean 'from_parts'? Available: Path.from_parts(parts = <List<String>>), or Path(value = "src/main.vex").
+
+errors_did_you_mean.vex:107:1
+Assert has no function "equals". Did you mean 'equal'? Available: Assert.true(value =), Assert.false(value =), Assert.equal(actual =, expected =), Assert.fail(message =).
+
+errors_did_you_mean.vex:108:7
+'Outptu' is not imported or does not exist. Did you mean 'Output'?
+
+38 errors.
+(does not compile)

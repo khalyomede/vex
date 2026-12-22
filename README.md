@@ -443,7 +443,7 @@ vexc main.vex
 It also leaves the generated C code next to it, in `main.c`.
 
 > [!NOTE]
-> When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are.
+> When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are. A mistyped name comes with the closest one that exists, like `Output has no function "lgo". Did you mean 'log'?`
 
 > [!NOTE]
 > An `--os` option is planned, to compile a program for a given system, such as `--os linux`.
