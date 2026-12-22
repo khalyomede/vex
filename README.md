@@ -8795,6 +8795,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - a program says what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`;
     - both are checked against each other while compiling, and while running for paths and addresses the program builds.
   - [ ] **Parallelism**, safe since values never change: tasks spread over the CPU's cores, where 0.3 runs them all on one thread.
+  - [ ] **Caching the precompiled runtime**: the C code behind the built-ins, compiled once and reused by the next builds, so only the program's own code is compiled again and builds stay fast as Vex grows. To discuss: where the cache lives, and how to keep programs as fast as today, since the C compiler optimizes the runtime and the program together.
 - **2.0**
   - [ ] **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with built-ins suited to the browser, like the page and network requests.
 - **?** (to discuss, no version yet)
