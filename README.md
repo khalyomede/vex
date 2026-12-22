@@ -638,6 +638,7 @@ Every value has a type, and the compiler checks that each value is used as its t
   - [Channels](#channels)
     - [Timeouts](#timeouts)
   - [HTTP server](#http-server)
+  - [HTTP requests and responses](#http-requests-and-responses)
   - [WebSockets](#websockets)
 - [Custom types](#custom-types)
 - [Functions in fields](#functions-in-fields)
@@ -1530,6 +1531,95 @@ variable served: Result<Nothing, ServeError> = await serving
 - **A plain HTTP client**: the URL is written like `http://localhost:8080/books?page=2`, and HTTPS comes later. Each request opens a connection of its own, closed after the response.
 - **`within` covers it all**, from connecting to the last byte of the response, and gives a `TimeoutError` after. The other failures make an [HttpError](#http-errors).
 - **Finding a host by name waits**, and the other tasks with it: a name like `localhost`, or an address like `127.0.0.1`, is found at once.
+
+[Back to Types](#types)
+
+##### HTTP requests and responses
+
+An `HttpRequest` asks, an `HttpResponse` answers. Both are used on each side: a [server](#http-server) reads the request it got and makes a response, while a client makes a request and reads the response it got. See their functions in [HttpRequest](#httprequest) and [HttpResponse](#httpresponse).
+
+On a server, the handler reads the request, then picks a status and a body for the response:
+
+```typescript
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Integer
+from vex import JsonBodyError
+from vex import Result
+from vex import String
+
+type Book {
+  title: String
+  year: Integer
+}
+
+type Library {
+  name: String
+}
+
+// Gives back the book it was sent, or says what is wrong with it.
+function (library: Library) add(request: HttpRequest): HttpResponse {
+  return match request.json<Book>() {
+    Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, value = book)
+    Result.Error(error: JsonBodyError) -> HttpResponse.text(status = HttpStatus.BadRequest, text = error.message())
+  }
+}
+
+function (library: Library) answer(request: HttpRequest): HttpResponse {
+  return match request.method() {
+    HttpMethod.Get -> HttpResponse.text(status = HttpStatus.Ok, text = "Welcome to ${library.name}.")
+    HttpMethod.Post -> library.add(request = request)
+    HttpMethod.Head
+    HttpMethod.Put
+    HttpMethod.Patch
+    HttpMethod.Delete
+    HttpMethod.Options -> HttpResponse.text(status = HttpStatus.MethodNotAllowed, text = "Only GET and POST.")
+  }
+}
+```
+
+On a client, the request is made with a method, a URL and a body, sent with [send](#send-httprequest), and the response is read:
+
+```typescript
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import Integer
+from vex import Result
+from vex import String
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books?page=2", body = Bytes(value = []))
+
+// "/books"
+variable path: String = request.path()
+
+// "2"
+variable page: String = request.query().get(key = "page").value_or(default = "1")
+variable answer: Result<HttpResponse, HttpError> = await request.send(within = Duration(value = 5, unit = DurationUnit.Seconds))
+
+// Like "200, text/plain; charset=utf-8", or why no response came.
+variable summary: String = match answer {
+  Result.Ok(response: HttpResponse) -> {
+    variable code: Integer = response.status().code()
+    variable kind: String = response.headers().get(key = "content-type").value_or(default = "no content type")
+
+    yield "${code}, ${kind}"
+  }
+  Result.Error(error: HttpError) -> error.message()
+}
+```
+
+- **Making a response**: `HttpResponse.text`, `HttpResponse.json` and `HttpResponse.bytes` each set the content type, and [HttpResponse.websocket](#websocket-httpresponse-static) opens a [WebSocket](#websockets).
+- **Reading a body** is the same on both: `body()` gives its [Bytes](#raw-bytes), `text()` a text, and `json<Book>()` a value of your own type. The last two give a [Result](#results), since the body may be something else.
+- **Headers** are read with `headers()`, a [Map](#maps) whose names are in lowercase. `with_header` changes nothing in place: it gives a new request or response, in a Result, since a value holding a line break is refused.
+- **A request to send has no content type** until you give it one: to send JSON, use `with_header` with `HttpHeader.ContentType` and `"application/json"`.
+- **A 404 or a 500 is still a response**: `send` gives it in `Result.Ok`, so check its `status()`. An [HttpError](#http-errors) means that no valid response came.
 
 [Back to Types](#types)
 
