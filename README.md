@@ -1387,7 +1387,7 @@ variable greeted: Result<Result<String, WebSocketError>, WebSocketConnectError> 
 
 - [Type functions](#type-functions)
 - [Static functions](#static-functions)
-- [Extending built-in types](#extending-built-in-types)
+- [Functions on built-in types](#functions-on-built-in-types)
 - [Async functions](#async-functions)
 - [Anonymous functions](#anonymous-functions)
 
@@ -1484,7 +1484,7 @@ variable ada: Employee = Employee.intern(email = "ada@company.com")
 
 [Back to Functions](#functions)
 
-#### Extending built-in types
+#### Functions on built-in types
 
 `Integer`, `Float`, `Decimal`, `Symbol`, `String` and `Boolean` accept your own functions too, as long as their names are not already taken by a [built-in function](#api). This is "extending" a type.
 
