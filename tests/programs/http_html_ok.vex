@@ -1,0 +1,32 @@
+platform console
+
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Page {
+    title: String
+}
+
+function (page: Page) answer(): HttpResponse {
+    return HttpResponse.html(status = HttpStatus.NotFound, html = "<h1>${page.title}</h1>")
+}
+
+variable response: HttpResponse = Page(title = "Café & <b>bar</b>").answer()
+variable kind: String = response.headers().get(key = "content-type").value_or(default = "none")
+
+variable html: String = match response.text() {
+    Result.Ok(value: String) -> value
+    Result.Error -> "?"
+}
+
+variable code: Integer = response.status().code()
+variable size: Integer = response.body().length()
+variable shown: Result<Nothing, OutputError> = await Output.log(message = "${code} ${kind}, ${size} bytes: ${html}")
+
+return 0

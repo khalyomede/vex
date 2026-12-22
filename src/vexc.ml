@@ -3970,9 +3970,12 @@ and infer_desc ctx env e : ty =
       check_args ctx env e.pos "Clock.sleep" [ ("duration", T_duration) ] args;
       T_async T_nothing
   | Static ("Clock", m, _) -> fail e.pos (sprintf "Clock has no function \"%s\". Available: Clock.sleep(duration = <Duration>)." m)
-  (* A handler's answer: a text, a value written as JSON, or bytes of a type it names. *)
+  (* A handler's answer: a text, a page, a value written as JSON, or bytes of a type it names. *)
   | Static ("HttpResponse", "text", args) ->
       check_args ctx env e.pos "HttpResponse.text" [ ("status", T_enum "HttpStatus"); ("text", T_string) ] args;
+      T_http_response
+  | Static ("HttpResponse", "html", args) ->
+      check_args ctx env e.pos "HttpResponse.html" [ ("status", T_enum "HttpStatus"); ("html", T_string) ] args;
       T_http_response
   | Static ("HttpResponse", "json", args) ->
       let arg = named_args e.pos "HttpResponse.json" [ "status"; "value" ] args in
@@ -4030,8 +4033,9 @@ and infer_desc ctx env e : ty =
            sprintf "%s is a function of HttpResponse values, so it is called on a value: response.%s(...)." m m
          else
            sprintf
-             "HttpResponse has no function \"%s\". Available: HttpResponse.text(status =, text =), HttpResponse.json(status =, value =),\n\
-              HttpResponse.bytes(status =, bytes =, content_type =), HttpResponse.websocket(origins =, max_message_size =, ping_every =, handler =)." m)
+             "HttpResponse has no function \"%s\". Available: HttpResponse.text(status =, text =), HttpResponse.html(status =, html =),\n\
+              HttpResponse.json(status =, value =), HttpResponse.bytes(status =, bytes =, content_type =),\n\
+              HttpResponse.websocket(origins =, max_message_size =, ping_every =, handler =)." m)
   | Static ("Stop", "on_signal", args) ->
       check_args ctx env e.pos "Stop.on_signal" [] args;
       T_stop
@@ -7885,6 +7889,11 @@ static vex_HttpResponse vex_http_response_text(vex_E_HttpStatus status, const ch
   vex_release_text(text);
   return r;
 }
+__attribute__((unused)) static vex_HttpResponse vex_http_response_html(vex_E_HttpStatus status, const char *html) {
+  vex_HttpResponse r = vex_http_response_new(status.tag, vex_http_text("text/html; charset=utf-8", 24), vex_http_bytes(html, strlen(html)));
+  vex_release_text(html);
+  return r;
+}
 __attribute__((unused)) static vex_HttpResponse vex_http_response_json(vex_E_HttpStatus status, const char *json) {
   vex_HttpResponse r = vex_http_response_new(status.tag, vex_http_text("application/json", 16), vex_http_bytes(json, strlen(json)));
   vex_release_text(json);
@@ -11448,6 +11457,8 @@ let generate (prog : program) (c : checked) : string =
     | Static ("Stop", "on_signal", []) -> "vex_http_stop_new(1)"
     | Static ("HttpResponse", "text", args) ->
         gen_call ret "vex_http_response_text" [] [ ("status", T_enum "HttpStatus"); ("text", T_string) ] args
+    | Static ("HttpResponse", "html", args) ->
+        gen_call ret "vex_http_response_html" [] [ ("status", T_enum "HttpStatus"); ("html", T_string) ] args
     | Static ("HttpResponse", "bytes", args) ->
         gen_call ret "vex_http_response_bytes" [] [ ("status", T_enum "HttpStatus"); ("bytes", T_bytes); ("content_type", T_string) ] args
     | Static ("HttpResponse", "websocket", args) ->
@@ -17395,6 +17406,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         let make kind body = V_http_response { s_status = status; s_broken = false; s_headers = [ ("content-type", kind) ]; s_body = body; s_open = None } in
         match m with
         | "text" -> ( match lookup av "text" with V_string t -> make "text/plain; charset=utf-8" t | _ -> failwith "text")
+        | "html" -> ( match lookup av "html" with V_string t -> make "text/html; charset=utf-8" t | _ -> failwith "html")
         | "json" ->
             let v = List.find (fun a -> a.arg_name = "value") args in
             let b = Buffer.create 64 in

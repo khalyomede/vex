@@ -174,7 +174,7 @@ function (site: Site) answer(request: HttpRequest): HttpResponse {
             }
         }
         Boolean.False -> match request.path().equals(value = "/") {
-            Boolean.True -> HttpResponse.bytes(status = HttpStatus.Ok, bytes = site.page.to_bytes(), content_type = "text/html; charset=utf-8")
+            Boolean.True -> HttpResponse.html(status = HttpStatus.Ok, html = site.page)
             Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, text = "Nothing here.")
         }
     }

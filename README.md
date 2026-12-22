@@ -1615,7 +1615,7 @@ variable summary: String = match answer {
 }
 ```
 
-- **Making a response**: `HttpResponse.text`, `HttpResponse.json` and `HttpResponse.bytes` each set the content type, and [HttpResponse.websocket](#websocket-httpresponse-static) opens a [WebSocket](#websockets).
+- **Making a response**: `HttpResponse.text`, `HttpResponse.html`, `HttpResponse.json` and `HttpResponse.bytes` each set the content type, and [HttpResponse.websocket](#websocket-httpresponse-static) opens a [WebSocket](#websockets).
 - **Reading a body** is the same on both: `body()` gives its [Bytes](#raw-bytes), `text()` a text, and `json<Book>()` a value of your own type. The last two give a [Result](#results), since the body may be something else.
 - **Headers** are read with `headers()`, a [Map](#maps) whose names are in lowercase. `with_header` changes nothing in place: it gives a new request or response, in a Result, since a value holding a line break is refused.
 - **A request to send has no content type** until you give it one: to send JSON, use `with_header` with `HttpHeader.ContentType` and `"application/json"`.
@@ -3582,7 +3582,7 @@ function (site: Site) answer(request: HttpRequest): HttpResponse {
       }
     }
     Boolean.False -> match request.path().equals(value = "/") {
-      Boolean.True -> HttpResponse.bytes(status = HttpStatus.Ok, bytes = site.page.to_bytes(), content_type = "text/html; charset=utf-8")
+      Boolean.True -> HttpResponse.html(status = HttpStatus.Ok, html = site.page)
       Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, text = "Nothing here.")
     }
   }
@@ -8068,6 +8068,7 @@ variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = Ht
 An HttpResponse is what a handler gives, or what [send](#send-httprequest) got.
 
 - [text (HttpResponse, static)](#text-httpresponse-static)
+- [html (HttpResponse, static)](#html-httpresponse-static)
 - [json (HttpResponse, static)](#json-httpresponse-static)
 - [bytes (HttpResponse, static)](#bytes-httpresponse-static)
 - [websocket (HttpResponse, static)](#websocket-httpresponse-static)
@@ -8092,6 +8093,24 @@ from vex import HttpResponse
 from vex import HttpStatus
 
 variable response: HttpResponse = HttpResponse.text(status = HttpStatus.NotFound, text = "No book has this number.")
+```
+
+[Back to HttpResponse](#httpresponse)
+
+##### html (HttpResponse, static)
+
+Makes a response with a page, of the content type `text/html; charset=utf-8`. The text is sent as it is: nothing in it is escaped, so a value that a visitor wrote, put in the page, can add tags and scripts of its own.
+
+<!-- skip -->
+```typescript
+function HttpResponse.html(status: HttpStatus, html: String): HttpResponse
+```
+
+```typescript
+from vex import HttpResponse
+from vex import HttpStatus
+
+variable response: HttpResponse = HttpResponse.html(status = HttpStatus.Ok, html = "<h1>Welcome</h1>")
 ```
 
 [Back to HttpResponse](#httpresponse)
@@ -8706,7 +8725,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
       - [x] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy. See [HTTP server](#http-server).
         - `HttpServer(port = 8080, max_body_size = ..., header_timeout = ..., stop_timeout = ...)` holds the server's settings, all written until default values exist in 0.4; `server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse { ... })` runs it, and gives a `ServeError` (`PortInUseError`, `PortPermissionError`, `AddressError`) only when it cannot start;
         - the server runs a task per connection itself; the handler gives an `HttpResponse`, never a `Result`, so it answers each of its errors, like with a 500;
-        - `HttpRequest` has `method()` (an `HttpMethod`), `path()`, `query()`, `headers()` (names in lowercase), `body()` (`Bytes`) and `text()`; `HttpResponse.text(status =, text =)`, `json(status =, value =)` and `bytes(status =, bytes =, content_type =)`, with `HttpStatus.Ok` and the other codes, and `with_header(name =, value =)`, whose name is an `HttpHeader`;
+        - `HttpRequest` has `method()` (an `HttpMethod`), `path()`, `query()`, `headers()` (names in lowercase), `body()` (`Bytes`) and `text()`; `HttpResponse.text(status =, text =)`, `html(status =, html =)`, `json(status =, value =)` and `bytes(status =, bytes =, content_type =)`, with `HttpStatus.Ok` and the other codes, and `with_header(name =, value =)`, whose name is an `HttpHeader`;
         - the server answers 400 to a request it cannot read, 413 to a body over `max_body_size`, 431 to headers over 16 KB, 501 and 505 to what it does not speak, and 408 when the headers take longer than `header_timeout`, before the handler; a client hanging up only ends its connection;
         - `until` says what stops it: `Stop.on_signal()` for Ctrl-C and SIGTERM, after which it stops accepting and lets open requests finish for up to `stop_timeout`; or a `Stop()` that a test gives, then ends with `await stop.now()`;
         - a plain HTTP client comes with it, so a test starts a server with `spawn`, sends it requests, stops it, and checks that everything was freed.

@@ -1,0 +1,8 @@
+platform console
+
+from vex import HttpResponse
+from vex import HttpStatus
+
+variable page: HttpResponse = HttpResponse.xml(status = HttpStatus.Ok, text = "<page/>")
+
+return 0
