@@ -1,0 +1,120 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Duration
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+// Requests and a server cancelled by the limit of await close what they opened: many
+// requests leave no connection behind, and the server's port can be taken again.
+type Site {
+    url: String
+}
+
+async function (site: Site) answer(request: HttpRequest): HttpResponse {
+    return match request.path().equals(value = "/slow") {
+        Boolean.True -> {
+            await Clock.sleep(duration = Duration.milliseconds(value = 30))
+
+            yield HttpResponse.text(status = HttpStatus.Ok, text = "late")
+        }
+        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, text = "quick")
+    }
+}
+
+async function (site: Site) serve(stop: Stop): Result<Nothing, ServeError> {
+    variable server: HttpServer = HttpServer(port = 18098, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 1))
+
+    return await server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+        return await site.answer(request = request)
+    })
+}
+
+async function (site: Site) get(path: String): Result<HttpResponse, HttpError> {
+    return await HttpRequest(method = HttpMethod.Get, url = "${site.url}${path}", body = Bytes(value = [])).send(within = Duration.seconds(value = 10))
+}
+
+async function (site: Site) crowd(people: List<Integer>): List<Result<HttpResponse, HttpError>> {
+    variable sending: List<Task<Result<HttpResponse, HttpError>>> = people.map(with = function (person: Integer): Task<Result<HttpResponse, HttpError>> {
+        return spawn site.get(path = "/slow")
+    })
+
+    return await sending.all()
+}
+
+// A crowd of requests cancelled before any answer, again and again.
+async function (site: Site) give_up(people: List<Integer>, rounds: List<Integer>): Result<Nothing, OutputError> {
+    return match rounds.is_empty() {
+        Boolean.True -> Result.Ok
+        Boolean.False -> {
+            variable crowd: Task<List<Result<HttpResponse, HttpError>>> = spawn site.crowd(people = people)
+            variable answers: Result<List<Result<HttpResponse, HttpError>>, TimeoutError> = await crowd(within = Duration.milliseconds(value = 15))
+
+            // Until the server is done with them too.
+            await Clock.sleep(duration = Duration.milliseconds(value = 25))
+
+            return again await site.give_up(people = people, rounds = rounds.filter(with = function (round: Integer): Boolean {
+                return round.equals(value = rounds.length()).not()
+            }))
+        }
+    }
+}
+
+async function (site: Site) show(): Result<Nothing, OutputError> {
+    return match await site.get(path = "/quick") {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+
+            yield await Output.log(message = "answered ${code}")
+        }
+        Result.Error(error: HttpError) -> await Output.log(message = error.message())
+    }
+}
+
+async function (site: Site) end(served: Result<Result<Nothing, ServeError>, TimeoutError>): Result<Nothing, OutputError> {
+    return match served {
+        Result.Ok(result: Result<Nothing, ServeError>) -> match result {
+            Result.Ok -> await Output.log(message = "stopped")
+            Result.Error(error: ServeError) -> await Output.log(message = error.message())
+        }
+        Result.Error(error: TimeoutError) -> await Output.log(message = "cancelled")
+    }
+}
+
+variable site: Site = Site(url = "http://127.0.0.1:18098")
+variable numbers: List<Integer> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
+variable first: Task<Result<Nothing, ServeError>> = spawn site.serve(stop = Stop())
+variable gave_up: Result<Nothing, OutputError> = await site.give_up(people = numbers, rounds = numbers)
+variable shown: Result<Nothing, OutputError> = await site.show()
+variable first_end: Result<Nothing, OutputError> = await site.end(served = await first(within = Duration.milliseconds(value = 0)))
+variable closed: Result<Nothing, OutputError> = await site.show()
+variable stop: Stop = Stop()
+variable second: Task<Result<Nothing, ServeError>> = spawn site.serve(stop = stop)
+
+// The new server starts.
+await Clock.sleep(duration = Duration.milliseconds(value = 20))
+
+variable shown_again: Result<Nothing, OutputError> = await site.show()
+
+await stop.now()
+
+variable second_end: Result<Nothing, OutputError> = await site.end(served = await second(within = Duration.seconds(value = 5)))
+
+return 0

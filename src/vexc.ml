@@ -5718,7 +5718,8 @@ and chan = {
 }
 
 (* A task waiting on a channel, to receive or to send, until a time on Unix.gettimeofday. *)
-and parked = { mutable resume : unit -> unit; mutable timed_out : bool; on : chan; until : float; gone : unit -> bool  (* its task was cancelled *) }
+and parked = { mutable resume : unit -> unit; mutable timed_out : bool; on : chan; until : float; gone : unit -> bool  (* its task was cancelled *);
+  receives : bool option  (* on a channel, whether to receive or to send; None on a WebSocket, which gives turns itself *) }
 
 (* HTTP, in vexc --run: a request (the method as its variant's name, the URL of one built to
    send), a response, and a Stop, which servers look at while they wait. *)
@@ -14014,6 +14015,7 @@ struct vex_Task {
   void *of;                   /* and what that is about, like a WebSocket's handler's socket */
   vex_Task *before, *after; /* among every spawned task not freed yet (vex_spawned) */
   struct vex_Chan *parked;  /* the channel it waits on, to receive or to send, or 0 */
+  int woken;                 /* taken off its channel to go on, and not cancelled meanwhile */
   vex_Task *chan_next;      /* among the tasks waiting on that channel */
   int receiving;            /* whether it waits there to receive, or to send */
   int timed_out;            /* woken by its time, not by its fd or its channel */
@@ -14616,6 +14618,7 @@ static void vex_unpark(vex_Task **first, vex_Task **last, vex_Task *t) {
 static int vex_chan_park(vex_Chan *c, int receiving, int64_t until) {
   vex_Task *t = vex_running;
   t->parked = c;
+  t->woken = 0;
   t->receiving = receiving;
   if (receiving) vex_park(&c->receivers, &c->receivers_last, t);
   else vex_park(&c->senders, &c->senders_last, t);
@@ -14633,6 +14636,17 @@ static void vex_chan_wake(vex_Chan *c, vex_Task *t) {
   vex_timer_remove(t);
   t->until = -1;
   t->parked = 0;
+  t->woken = 1;
+}
+/* A task woken for what came on c is cancelled before it could run: the next one waiting
+   goes on in its place, or it would wait although a value, or room, is there. */
+static void vex_chan_hand_over(vex_Chan *c, vex_Task *t) {
+  if (!t->woken) return;
+  t->woken = 0;
+  vex_Task *next = t->receiving ? (c->length > 0 ? c->receivers : 0) : (c->length < c->capacity ? c->senders : 0);
+  if (!next) return;
+  vex_chan_wake(c, next);
+  vex_ready_push(next);
 }
 /* A TimeoutError, saying what did not happen within the limit, in milliseconds. */
 static VexError vex_timeout_error(int receiving, int64_t milliseconds) {
@@ -14699,7 +14713,7 @@ static int vex_send_step(vex_Frame *f) {
 }
 static void vex_send_cancel(vex_Frame *f) {
   vex_F_send *F = (vex_F_send *)f;
-  if (F->chan && F->task && F->task->parked == F->chan) vex_chan_wake(F->chan, F->task);
+  if (F->chan && F->task) vex_chan_hand_over(F->chan, F->task);
   if (F->value) F->chan->drop(F->value);
   if (F->chan) vex_chan_release(F->chan);
   if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
@@ -14754,7 +14768,7 @@ static int vex_receive_step(vex_Frame *f) {
 static void vex_receive_cancel(vex_Frame *f) {
   vex_F_receive *F = (vex_F_receive *)f;
   if (F->end) {
-    if (F->task && F->task->parked == F->end->chan) vex_chan_wake(F->end->chan, F->task);
+    if (F->task) vex_chan_hand_over(F->end->chan, F->task);
     vex_chan_end_release(F->end);
   }
   if (F->result) F->drop(F->result);
@@ -14867,7 +14881,10 @@ static void vex_cancel_frame(vex_Frame *f) {
    descriptor's list, vex_timers, a channel, the tasks woken in this round and the ready
    queue; a task it awaits no longer wakes it. */
 static void vex_task_unwait(vex_Task *t) {
-  if (t->parked) vex_chan_wake(t->parked, t);
+  if (t->parked) {
+    vex_chan_wake(t->parked, t);
+    t->woken = 0;
+  }
   if (t->fd >= 0 && t->fd < vex_fds.size) {
     vex_FdWaits *w = &vex_fds.items[t->fd];
     if (t->fd_before || t->fd_after || w->in == t || w->out == t || w->both == t) {
@@ -15697,16 +15714,35 @@ let start_task ?ctl (f : unit -> unit) =
    one once its limit is over, with timed_out set. *)
 let timed : parked list ref = ref []
 
+(* A task leaves the channel it is parked on. *)
+let unpark (p : parked) =
+  p.on.receivers <- List.filter (fun q -> q != p) p.on.receivers;
+  p.on.senders <- List.filter (fun q -> q != p) p.on.senders;
+  timed := List.filter (fun q -> q != p) !timed
+
+(* A parked task goes on: what it waits for came, or its limit is over. *)
+let wake (p : parked) =
+  unpark p;
+  Queue.push p.resume ready_tasks
+
 (* Cancels a task and those it spawned: none is resumed again, and each leaves the channel
    it is parked on. *)
 let rec cancel_task ctl =
   ctl.gone <- true;
   (match ctl.parked_at with
   | Some p ->
-      p.on.receivers <- List.filter (fun q -> q != p) p.on.receivers;
-      p.on.senders <- List.filter (fun q -> q != p) p.on.senders;
-      timed := List.filter (fun q -> q != p) !timed;
-      ctl.parked_at <- None
+      let ch = p.on in
+      let waits = List.memq p ch.receivers || List.memq p ch.senders in
+      unpark p;
+      ctl.parked_at <- None;
+      (* Woken for what came on the channel, but cancelled before it could run: the next
+         one waiting goes on in its place, or it would wait although a value, or room, is
+         there. *)
+      if not waits then (
+        match (p.receives, ch.receivers, ch.senders) with
+        | Some true, next :: _, _ when not (Queue.is_empty ch.items) -> wake next
+        | Some false, _, next :: _ when Int64.of_int (Queue.length ch.items) < ch.capacity -> wake next
+        | _ -> ())
   | None -> ());
   (match ctl.parent with Some parent -> parent.children <- List.filter (fun c -> c != ctl) parent.children | None -> ());
   List.iter cancel_task ctl.children;
@@ -15717,17 +15753,10 @@ let clear_tasks () =
   waiting_tasks := [];
   timed := []
 
-(* A parked task goes on: what it waits for came, or its limit is over. *)
-let wake (p : parked) =
-  p.on.receivers <- List.filter (fun q -> q != p) p.on.receivers;
-  p.on.senders <- List.filter (fun q -> q != p) p.on.senders;
-  timed := List.filter (fun q -> q != p) !timed;
-  Queue.push p.resume ready_tasks
-
 (* The running task waits on ch, until a time, and is woken by a task that sends or makes
    room, or by its limit: whether its limit is over. *)
 let park (ch : chan) ~receiving until =
-  let p = { resume = ignore; timed_out = false; on = ch; until; gone = (fun () -> false) } in
+  let p = { resume = ignore; timed_out = false; on = ch; until; gone = (fun () -> false); receives = Some receiving } in
   if receiving then ch.receivers <- ch.receivers @ [ p ] else ch.senders <- ch.senders @ [ p ];
   timed := !timed @ [ p ];
   Effect.perform (Wait (Parked p));
@@ -16515,7 +16544,7 @@ let ws_error ws = match ws.w_why with Some (kind, text) -> V_error (V_message_er
 (* The running task waits in one of the socket's places: where it waited, and whether its limit is over. *)
 let ws_park place ~receiving until =
   let ctl = !current_ctl in
-  let p = { resume = ignore; timed_out = false; on = place; until; gone = (fun () -> ctl.gone) } in
+  let p = { resume = ignore; timed_out = false; on = place; until; gone = (fun () -> ctl.gone); receives = None } in
   if receiving then place.receivers <- place.receivers @ [ p ] else place.senders <- place.senders @ [ p ];
   timed := !timed @ [ p ];
   Effect.perform (Wait (Parked p));
@@ -16779,12 +16808,26 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
         signal_stops := stop :: !signal_stops
       end;
       let _, _, _, stop_ms = settings in
-      Fun.protect ~finally:(fun () ->
-          if stop.on_signal then begin
-            signal_stops := List.filter (fun s -> s != stop) !signal_stops;
-            drained ()
-          end)
-      @@ fun () ->
+      let over () =
+        if stop.on_signal then begin
+          signal_stops := List.filter (fun s -> s != stop) !signal_stops;
+          drained ()
+        end
+      in
+      let listens = ref true in
+      let deaf () = if !listens then (listens := false; Unix.close fd) in
+      (* The server itself cancelled, like by the limit of an await: its port is free again,
+         and its connections, whose tasks are cancelled with it, are closed. *)
+      let ctl = !current_ctl in
+      let before = ctl.cleanup in
+      ctl.cleanup <-
+        (fun () ->
+          deaf ();
+          List.iter (fun (ended, _) -> !ended ()) !conns;
+          conns := [];
+          over ();
+          before ());
+      Fun.protect ~finally:(fun () -> ctl.cleanup <- before; over ()) @@ fun () ->
       while not stop.fired do
         wait_for (Socket (fd, false, infinity, Some stop));
         if not stop.fired then
@@ -16811,7 +16854,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
           | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR | Unix.ECONNABORTED), _, _) -> ()
           | exception Unix.Unix_error _ -> Effect.perform (Wait (Time (Unix.gettimeofday () +. 0.1)))
       done;
-      Unix.close fd;
+      deaf ();
       (* The requests being answered have until stop_timeout, then those left are cancelled. *)
       if !count > 0 then Effect.perform (Wait (Drained_until (count, Unix.gettimeofday () +. (Int64.to_float stop_ms /. 1000.))));
       List.iter
@@ -16919,6 +16962,10 @@ let http_send (r : http_request) (ms : int64) =
           let fd = Unix.socket ~cloexec:true a.Unix.ai_family Unix.SOCK_STREAM 0 in
           let close () = try Unix.close fd with Unix.Unix_error _ -> () in
           Unix.set_nonblock fd;
+          (* Cancelled in the middle, the connection is closed too. *)
+          let ctl = !current_ctl in
+          let before = ctl.cleanup in
+          ctl.cleanup <- (fun () -> close (); before ());
           let meth = List.assoc r.r_method http_methods in
           let is_head = meth = "HEAD" in
           let b = Buffer.create 256 in
@@ -16965,6 +17012,7 @@ let http_send (r : http_request) (ms : int64) =
                     in
                     read ())
           in
+          ctl.cleanup <- before;
           close ();
           result))
 
@@ -17481,7 +17529,12 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         let cell = { task_result = None; task_cancel = ignore } and env = !frozen in
         let ctl = { gone = false; parked_at = None; children = []; parent = Some !current_ctl; cleanup = ignore } in
         cell.task_cancel <- (fun () -> cancel_task ctl);
-        start_task ~ctl (fun () -> cell.task_result <- Some (eval env { call with desc }));
+        (* A server's port is taken already: it is given back when its task is cancelled
+           before it starts. *)
+        (match List.assoc_opt "spawn listening" env with
+        | Some (V_ok (V_socket fd)) -> ctl.cleanup <- (fun () -> Unix.close fd)
+        | _ -> ());
+        start_task ~ctl (fun () -> ctl.cleanup <- ignore; cell.task_result <- Some (eval env { call with desc }));
         V_task cell
     (* Only the value of a return, run by block. *)
     | Again _ -> failwith "again outside a return"

@@ -8192,9 +8192,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **`File(...).aggregate_lines(start =, with =)`**: a function run on each line, like `aggregate` on a list, without writing the loop. Waits for unnamed unions, for its errors: those of reading and those of the function.
   - [ ] **Deleting what a folder holds**: like `Directory.delete(only_if_empty = Boolean.False)`, and whether `File.delete` takes the same argument. To discuss: the names, and which value is the safe default, with default values above.
   - [ ] **Freeing a value in the middle of a statement**: right at its last use, not when the statement ends, so its memory can be reused in place, like a list growing with `append` without being copied each time.
-  - [ ] **Two cancellations to test, and fix if needed**: both seen while reading the code, neither confirmed by a test yet.
-    - under `vexc --run`, cancelling a task in the middle of an `HttpRequest`'s `send` may leave its connection open until the program ends;
-    - a task woken to receive from a channel, then cancelled before it runs, may not wake the next task waiting on that channel, which would then wait although a message is there.
 - **1.0**
   - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
   - [ ] **The rest of the language server**: the type of a value on hover, going to a definition, and completion, with setups for other editors, like Neovim, Zed and Helix.

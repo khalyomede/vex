@@ -1,0 +1,122 @@
+platform console
+
+from vex import Bytes
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import Random
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+// A task handed a value, or room for one, then cancelled before it could run: the next
+// task waiting on the channel gets it at once, not when its own limit is over.
+type Round {
+    limit: Duration
+}
+
+async function (round: Round) take(values: Channel<Integer>): Result<Integer, TimeoutError> {
+    return await values.receive(within = Duration.seconds(value = 30))
+}
+
+async function (round: Round) give(values: Sender<Integer>, value: Integer): Result<Nothing, TimeoutError> {
+    return await values.send(value = value, within = Duration.seconds(value = 30))
+}
+
+// Both wait as long as the limit, this one first.
+async function (round: Round) give_late(values: Sender<Integer>): Result<Nothing, TimeoutError> {
+    await Clock.sleep(duration = round.limit)
+
+    return await round.give(values = values, value = 7)
+}
+
+async function (round: Round) take_late(values: Channel<Integer>): Result<Integer, TimeoutError> {
+    await Clock.sleep(duration = round.limit)
+
+    return await round.take(values = values)
+}
+
+function (round: Round) got(taken: Result<Result<Integer, TimeoutError>, TimeoutError>): String {
+    return match taken {
+        Result.Ok(value: Result<Integer, TimeoutError>) -> match value {
+            Result.Ok -> "has it"
+            Result.Error -> "gave up"
+        }
+        Result.Error -> "was cancelled"
+    }
+}
+
+function (round: Round) sent(given: Result<Result<Nothing, TimeoutError>, TimeoutError>): String {
+    return match given {
+        Result.Ok(value: Result<Nothing, TimeoutError>) -> match value {
+            Result.Ok -> "sent it"
+            Result.Error -> "gave up"
+        }
+        Result.Error -> "was cancelled"
+    }
+}
+
+async function (round: Round) receivers(): String {
+    variable values: Channel<Integer> = Channel<Integer>(capacity = 4)
+    variable first: Task<Result<Integer, TimeoutError>> = spawn round.take(values = values)
+    variable second: Task<Result<Integer, TimeoutError>> = spawn round.take(values = values)
+    variable late: Task<Result<Nothing, TimeoutError>> = spawn round.give_late(values = values.sender())
+
+    // The three tasks start, then wait.
+    await Clock.sleep(duration = Duration.milliseconds(value = 0))
+
+    variable by_first: Result<Result<Integer, TimeoutError>, TimeoutError> = await first(within = round.limit)
+    variable by_second: Result<Result<Integer, TimeoutError>, TimeoutError> = await second(within = Duration.seconds(value = 1))
+    variable given: Result<Nothing, TimeoutError> = await late
+    variable a: String = round.got(taken = by_first)
+    variable b: String = round.got(taken = by_second)
+
+    return "the first task ${a}, the second one ${b}"
+}
+
+async function (round: Round) senders(): String {
+    variable values: Channel<Integer> = Channel<Integer>(capacity = 1)
+    variable filled: Result<Nothing, TimeoutError> = await round.give(values = values.sender(), value = 1)
+    variable first: Task<Result<Nothing, TimeoutError>> = spawn round.give(values = values.sender(), value = 2)
+    variable second: Task<Result<Nothing, TimeoutError>> = spawn round.give(values = values.sender(), value = 3)
+    variable late: Task<Result<Integer, TimeoutError>> = spawn round.take_late(values = values)
+
+    await Clock.sleep(duration = Duration.milliseconds(value = 0))
+
+    variable by_first: Result<Result<Nothing, TimeoutError>, TimeoutError> = await first(within = round.limit)
+    variable by_second: Result<Result<Nothing, TimeoutError>, TimeoutError> = await second(within = Duration.seconds(value = 1))
+    variable taken: Result<Integer, TimeoutError> = await late
+    variable a: String = round.sent(given = by_first)
+    variable b: String = round.sent(given = by_second)
+
+    return "the first task ${a}, the second one ${b}"
+}
+
+// Holds the program's one thread while the limit goes by, so the task sending and the task
+// cancelling both have to go on at the same moment, in this order.
+async function (round: Round) hold(): Integer {
+    await Clock.sleep(duration = Duration.milliseconds(value = 10))
+
+    return match Random.bytes(length = 40000000) {
+        Result.Ok(bytes: Bytes) -> bytes.length()
+        Result.Error -> 0
+    }
+}
+
+variable round: Round = Round(limit = Duration.milliseconds(value = 20))
+variable holding: Task<Integer> = spawn round.hold()
+variable received: String = await round.receivers()
+variable held: Integer = await holding
+variable holding_again: Task<Integer> = spawn round.hold()
+variable sent: String = await round.senders()
+variable held_again: Integer = await holding_again
+
+return match await Output.log(message = "receiving: ${received}; sending: ${sent}; ${held}, ${held_again}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
