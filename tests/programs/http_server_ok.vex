@@ -34,11 +34,11 @@ async function (app: App) answer(request: HttpRequest): HttpResponse {
         Boolean.True -> {
             variable name: String = request.query().get(key = "name").value_or(default = "you")
 
-            yield HttpResponse.text(status = HttpStatus.Ok, text = "${app.name} says hello to ${name}")
+            yield HttpResponse.text(status = HttpStatus.Ok, content = "${app.name} says hello to ${name}")
         }
         Boolean.False -> match path.equals(value = "/echo") {
-            Boolean.True -> HttpResponse.bytes(status = HttpStatus.Created, bytes = request.body(), content_type = "application/octet-stream")
-            Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, text = "nothing at ${path}")
+            Boolean.True -> HttpResponse.bytes(status = HttpStatus.Created, content = request.body(), content_type = "application/octet-stream")
+            Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, content = "nothing at ${path}")
         }
     }
 }

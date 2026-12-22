@@ -1,5 +1,5 @@
 http_response_unknown.vex:6:31
-HttpResponse has no function "xml". Available: HttpResponse.text(status =, text =), HttpResponse.html(status =, html =),
-HttpResponse.json(status =, value =), HttpResponse.bytes(status =, bytes =, content_type =),
+HttpResponse has no function "xml". Available: HttpResponse.text(status =, content =), HttpResponse.html(status =, content =),
+HttpResponse.json(status =, content =), HttpResponse.bytes(status =, content =, content_type =),
 HttpResponse.websocket(origins =, max_message_size =, ping_every =, handler =).
 (does not compile)

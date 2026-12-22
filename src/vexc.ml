@@ -3972,20 +3972,20 @@ and infer_desc ctx env e : ty =
   | Static ("Clock", m, _) -> fail e.pos (sprintf "Clock has no function \"%s\". Available: Clock.sleep(duration = <Duration>)." m)
   (* A handler's answer: a text, a page, a value written as JSON, or bytes of a type it names. *)
   | Static ("HttpResponse", "text", args) ->
-      check_args ctx env e.pos "HttpResponse.text" [ ("status", T_enum "HttpStatus"); ("text", T_string) ] args;
+      check_args ctx env e.pos "HttpResponse.text" [ ("status", T_enum "HttpStatus"); ("content", T_string) ] args;
       T_http_response
   | Static ("HttpResponse", "html", args) ->
-      check_args ctx env e.pos "HttpResponse.html" [ ("status", T_enum "HttpStatus"); ("html", T_string) ] args;
+      check_args ctx env e.pos "HttpResponse.html" [ ("status", T_enum "HttpStatus"); ("content", T_string) ] args;
       T_http_response
   | Static ("HttpResponse", "json", args) ->
-      let arg = named_args e.pos "HttpResponse.json" [ "status"; "value" ] args in
+      let arg = named_args e.pos "HttpResponse.json" [ "status"; "content" ] args in
       check ctx env (arg "status") (T_enum "HttpStatus");
-      let t = infer ctx env (arg "value") in
-      (match t with T_async _ -> never_awaited (arg "value").pos | _ -> ());
-      (match json_refusal ctx.unions t with Some why -> fail (arg "value").pos (why ^ "\n" ^ json_hint) | None -> ());
+      let t = infer ctx env (arg "content") in
+      (match t with T_async _ -> never_awaited (arg "content").pos | _ -> ());
+      (match json_refusal ctx.unions t with Some why -> fail (arg "content").pos (why ^ "\n" ^ json_hint) | None -> ());
       T_http_response
   | Static ("HttpResponse", "bytes", args) ->
-      check_args ctx env e.pos "HttpResponse.bytes" [ ("status", T_enum "HttpStatus"); ("bytes", T_bytes); ("content_type", T_string) ] args;
+      check_args ctx env e.pos "HttpResponse.bytes" [ ("status", T_enum "HttpStatus"); ("content", T_bytes); ("content_type", T_string) ] args;
       List.iter
         (fun a ->
           match (a.arg_name, a.value.desc) with
@@ -4033,8 +4033,8 @@ and infer_desc ctx env e : ty =
            sprintf "%s is a function of HttpResponse values, so it is called on a value: response.%s(...)." m m
          else
            sprintf
-             "HttpResponse has no function \"%s\". Available: HttpResponse.text(status =, text =), HttpResponse.html(status =, html =),\n\
-              HttpResponse.json(status =, value =), HttpResponse.bytes(status =, bytes =, content_type =),\n\
+             "HttpResponse has no function \"%s\". Available: HttpResponse.text(status =, content =), HttpResponse.html(status =, content =),\n\
+              HttpResponse.json(status =, content =), HttpResponse.bytes(status =, content =, content_type =),\n\
               HttpResponse.websocket(origins =, max_message_size =, ping_every =, handler =)." m)
   | Static ("Stop", "on_signal", args) ->
       check_args ctx env e.pos "Stop.on_signal" [] args;
@@ -11456,16 +11456,16 @@ let generate (prog : program) (c : checked) : string =
           sprintf "({ %s__auto_type %s = %s(%s); %s%s; })" (String.concat "" decls) r fn (String.concat ", " passed) releases r
     | Static ("Stop", "on_signal", []) -> "vex_http_stop_new(1)"
     | Static ("HttpResponse", "text", args) ->
-        gen_call ret "vex_http_response_text" [] [ ("status", T_enum "HttpStatus"); ("text", T_string) ] args
+        gen_call ret "vex_http_response_text" [] [ ("status", T_enum "HttpStatus"); ("content", T_string) ] args
     | Static ("HttpResponse", "html", args) ->
-        gen_call ret "vex_http_response_html" [] [ ("status", T_enum "HttpStatus"); ("html", T_string) ] args
+        gen_call ret "vex_http_response_html" [] [ ("status", T_enum "HttpStatus"); ("content", T_string) ] args
     | Static ("HttpResponse", "bytes", args) ->
-        gen_call ret "vex_http_response_bytes" [] [ ("status", T_enum "HttpStatus"); ("bytes", T_bytes); ("content_type", T_string) ] args
+        gen_call ret "vex_http_response_bytes" [] [ ("status", T_enum "HttpStatus"); ("content", T_bytes); ("content_type", T_string) ] args
     | Static ("HttpResponse", "websocket", args) ->
         gen_call ret "vex_http_response_websocket" [] [ ("origins", T_list T_string); ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ] args
     | Static ("HttpResponse", "json", args) ->
         (* The status, then the value, written as JSON like to_json(). *)
-        let status = List.find (fun a -> a.arg_name = "status") args and value = List.find (fun a -> a.arg_name = "value") args in
+        let status = List.find (fun a -> a.arg_name = "status") args and value = List.find (fun a -> a.arg_name = "content") args in
         let t = ty_of value.value in
         let st = fresh () and x = fresh () and o = fresh () in
         let first, second =
@@ -17405,15 +17405,15 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         let status = match lookup av "status" with V_enum (_, s) -> s | _ -> failwith "HttpResponse" in
         let make kind body = V_http_response { s_status = status; s_broken = false; s_headers = [ ("content-type", kind) ]; s_body = body; s_open = None } in
         match m with
-        | "text" -> ( match lookup av "text" with V_string t -> make "text/plain; charset=utf-8" t | _ -> failwith "text")
-        | "html" -> ( match lookup av "html" with V_string t -> make "text/html; charset=utf-8" t | _ -> failwith "html")
+        | "text" -> ( match lookup av "content" with V_string t -> make "text/plain; charset=utf-8" t | _ -> failwith "text")
+        | "html" -> ( match lookup av "content" with V_string t -> make "text/html; charset=utf-8" t | _ -> failwith "html")
         | "json" ->
-            let v = List.find (fun a -> a.arg_name = "value") args in
+            let v = List.find (fun a -> a.arg_name = "content") args in
             let b = Buffer.create 64 in
-            json_write u b (ty_of v.value) (lookup av "value");
+            json_write u b (ty_of v.value) (lookup av "content");
             make "application/json" (Buffer.contents b)
         | _ -> (
-            match (lookup av "bytes", lookup av "content_type") with
+            match (lookup av "content", lookup av "content_type") with
             | V_bytes b, V_string t ->
                 V_http_response { s_status = status; s_broken = not (http_content_type_valid t); s_headers = [ ("content-type", t) ]; s_body = b; s_open = None }
             | _ -> failwith "bytes"))

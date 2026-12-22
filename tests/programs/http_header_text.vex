@@ -6,7 +6,7 @@ from vex import HttpStatus
 from vex import InvalidHeaderError
 from vex import Result
 
-variable response: HttpResponse = HttpResponse.text(status = HttpStatus.Ok, text = "hello")
+variable response: HttpResponse = HttpResponse.text(status = HttpStatus.Ok, content = "hello")
 variable custom: Result<HttpResponse, InvalidHeaderError> = response.with_header(name = "X-Answered-By", value = "vex")
 variable own: Result<HttpResponse, InvalidHeaderError> = response.with_header(name = HttpHeader.ContentLength, value = "3")
 

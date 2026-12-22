@@ -110,8 +110,8 @@ function (reader: Reader) from_request(body: Bytes): String {
 // Gives back the book it was sent, or a 400 saying what is wrong.
 function (reader: Reader) answer(request: HttpRequest): HttpResponse {
     return match request.json<Book>() {
-        Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, value = book)
-        Result.Error(error: JsonBodyError) -> HttpResponse.text(status = HttpStatus.BadRequest, text = reader.explain(error = error))
+        Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, content = book)
+        Result.Error(error: JsonBodyError) -> HttpResponse.text(status = HttpStatus.BadRequest, content = reader.explain(error = error))
     }
 }
 
@@ -156,7 +156,7 @@ async function (reader: Reader) run(): Result<Nothing, OutputError> {
         {"title": "a", "title": "b", "price": 9.90, "authors": []}
         """.to_bytes()))
 
-    variable counts: String = match HttpResponse.bytes(status = HttpStatus.Ok, bytes = "[1, 2, 3.5]".to_bytes(), content_type = "application/json").json<List<Integer>>() {
+    variable counts: String = match HttpResponse.bytes(status = HttpStatus.Ok, content = "[1, 2, 3.5]".to_bytes(), content_type = "application/json").json<List<Integer>>() {
         Result.Ok -> "read"
         Result.Error(error: JsonBodyError) -> reader.explain(error = error)
     }
@@ -183,7 +183,7 @@ async function (reader: Reader) run(): Result<Nothing, OutputError> {
 
     try await Output.log(message = outcomes)
     try await Output.log(message = reader.tell(read = reader.plain(body = dune.to_bytes()).json<Book>()))
-    try await Output.log(message = reader.tell(read = HttpResponse.text(status = HttpStatus.Ok, text = dune).json<Book>()))
+    try await Output.log(message = reader.tell(read = HttpResponse.text(status = HttpStatus.Ok, content = dune).json<Book>()))
 
     // A byte 0 inside a text, on the second line.
     try await Output.log(message = reader.from_request(body = Bytes(value = [123, 10, 34, 97, 0, 34, 125])))

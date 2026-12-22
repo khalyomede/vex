@@ -71,7 +71,7 @@ async function (client: Client) run(): Result<Nothing, OutputError> {
     variable other: HttpServer = HttpServer(port = 18083, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = second, stop_timeout = second)
 
     variable served: Result<Nothing, ServeError> = await other.serve(until = Stop(), handler = async function (request: HttpRequest): HttpResponse {
-        return HttpResponse.text(status = HttpStatus.Ok, text = "never")
+        return HttpResponse.text(status = HttpStatus.Ok, content = "never")
     })
 
     return await Output.log(message = client.serve_result(served = served))
@@ -83,7 +83,7 @@ variable server: HttpServer = HttpServer(port = 18083, max_body_size = FileSize(
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     await Clock.sleep(duration = Duration(value = 300, unit = DurationUnit.Milliseconds))
 
-    return HttpResponse.text(status = HttpStatus.Ok, text = "late")
+    return HttpResponse.text(status = HttpStatus.Ok, content = "late")
 })
 
 variable ran: Result<Nothing, OutputError> = await Client(name = "client").run()

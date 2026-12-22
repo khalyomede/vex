@@ -22,8 +22,8 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
     variable path: String = request.path()
 
     return match path.equals(value = "/echo") {
-        Boolean.True -> HttpResponse.bytes(status = HttpStatus.Created, bytes = request.body(), content_type = "text/plain")
-        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, text = "at ${path}")
+        Boolean.True -> HttpResponse.bytes(status = HttpStatus.Created, content = request.body(), content_type = "text/plain")
+        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, content = "at ${path}")
     }
 })
 

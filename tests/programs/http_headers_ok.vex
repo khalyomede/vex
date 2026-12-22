@@ -36,18 +36,18 @@ async function (book: Book) answer(request: HttpRequest): HttpResponse {
     variable kind: Maybe<String> = request.headers().get(key = "accept")
 
     return match kind {
-        Maybe.Some(value: String) -> HttpResponse.bytes(status = HttpStatus.Ok, bytes = book.title.to_bytes(), content_type = value)
+        Maybe.Some(value: String) -> HttpResponse.bytes(status = HttpStatus.Ok, content = book.title.to_bytes(), content_type = value)
         Maybe.None -> book.as_json(request = request)
     }
 }
 
 function (book: Book) as_json(request: HttpRequest): HttpResponse {
     variable asked: String = request.headers().get(key = "user-agent").value_or(default = "nobody")
-    variable json: HttpResponse = HttpResponse.json(status = HttpStatus.Ok, value = book)
+    variable json: HttpResponse = HttpResponse.json(status = HttpStatus.Ok, content = book)
 
     return match json.with_header(name = HttpHeader.ContentLanguage, value = asked) {
         Result.Ok(value: HttpResponse) -> value
-        Result.Error -> HttpResponse.text(status = HttpStatus.InternalServerError, text = "no header")
+        Result.Error -> HttpResponse.text(status = HttpStatus.InternalServerError, content = "no header")
     }
 }
 

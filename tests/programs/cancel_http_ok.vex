@@ -36,9 +36,9 @@ async function (site: Site) answer(request: HttpRequest): HttpResponse {
         Boolean.True -> {
             await Clock.sleep(duration = Duration(value = 30, unit = DurationUnit.Milliseconds))
 
-            yield HttpResponse.text(status = HttpStatus.Ok, text = "late")
+            yield HttpResponse.text(status = HttpStatus.Ok, content = "late")
         }
-        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, text = "quick")
+        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, content = "quick")
     }
 }
 

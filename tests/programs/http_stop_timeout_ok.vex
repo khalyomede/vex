@@ -62,7 +62,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
 
     await Clock.sleep(duration = pause)
 
-    return HttpResponse.text(status = HttpStatus.Ok, text = path)
+    return HttpResponse.text(status = HttpStatus.Ok, content = path)
 })
 
 variable client: Client = Client(base = "http://127.0.0.1:18086")

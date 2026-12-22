@@ -54,8 +54,8 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     variable round: String = request.query().get(key = "round").value_or(default = "?")
 
     return match request.text() {
-        Result.Ok(value: String) -> HttpResponse.text(status = HttpStatus.Ok, text = "${value} of ${round}")
-        Result.Error -> HttpResponse.text(status = HttpStatus.BadRequest, text = "not a text")
+        Result.Ok(value: String) -> HttpResponse.text(status = HttpStatus.Ok, content = "${value} of ${round}")
+        Result.Error -> HttpResponse.text(status = HttpStatus.BadRequest, content = "not a text")
     }
 })
 

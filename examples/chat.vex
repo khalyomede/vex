@@ -167,15 +167,15 @@ function (site: Site) answer(request: HttpRequest): HttpResponse {
             variable person: Person = Person(name = name, room = site.room)
 
             yield match name.is_empty() {
-                Boolean.True -> HttpResponse.text(status = HttpStatus.BadRequest, text = "A name is needed.")
+                Boolean.True -> HttpResponse.text(status = HttpStatus.BadRequest, content = "A name is needed.")
                 Boolean.False -> HttpResponse.websocket(origins = ["http://localhost:8080"], max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
                     return await person.chat(socket = socket)
                 })
             }
         }
         Boolean.False -> match request.path().equals(value = "/") {
-            Boolean.True -> HttpResponse.html(status = HttpStatus.Ok, html = site.page)
-            Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, text = "Nothing here.")
+            Boolean.True -> HttpResponse.html(status = HttpStatus.Ok, content = site.page)
+            Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, content = "Nothing here.")
         }
     }
 }

@@ -1454,9 +1454,9 @@ async function (library: Library) answer(request: HttpRequest): HttpResponse {
     Boolean.True -> {
       variable name: String = request.query().get(key = "name").value_or(default = "you")
 
-      yield HttpResponse.text(status = HttpStatus.Ok, text = "${library.name} says hello to ${name}")
+      yield HttpResponse.text(status = HttpStatus.Ok, content = "${library.name} says hello to ${name}")
     }
-    Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, text = "nothing at ${path}")
+    Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, content = "nothing at ${path}")
   }
 }
 
@@ -1516,7 +1516,7 @@ variable stop: Stop = Stop()
 variable server: HttpServer = HttpServer(port = 18080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-  return HttpResponse.text(status = HttpStatus.Ok, text = "pong")
+  return HttpResponse.text(status = HttpStatus.Ok, content = "pong")
 })
 
 // Result.Ok, a response with the status HttpStatus.Ok and the text "pong".
@@ -1562,20 +1562,20 @@ type Library {
 // Gives back the book it was sent, or says what is wrong with it.
 function (library: Library) add(request: HttpRequest): HttpResponse {
   return match request.json<Book>() {
-    Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, value = book)
-    Result.Error(error: JsonBodyError) -> HttpResponse.text(status = HttpStatus.BadRequest, text = error.message())
+    Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, content = book)
+    Result.Error(error: JsonBodyError) -> HttpResponse.text(status = HttpStatus.BadRequest, content = error.message())
   }
 }
 
 function (library: Library) answer(request: HttpRequest): HttpResponse {
   return match request.method() {
-    HttpMethod.Get -> HttpResponse.text(status = HttpStatus.Ok, text = "Welcome to ${library.name}.")
+    HttpMethod.Get -> HttpResponse.text(status = HttpStatus.Ok, content = "Welcome to ${library.name}.")
     HttpMethod.Post -> library.add(request = request)
     HttpMethod.Head
     HttpMethod.Put
     HttpMethod.Patch
     HttpMethod.Delete
-    HttpMethod.Options -> HttpResponse.text(status = HttpStatus.MethodNotAllowed, text = "Only GET and POST.")
+    HttpMethod.Options -> HttpResponse.text(status = HttpStatus.MethodNotAllowed, content = "Only GET and POST.")
   }
 }
 ```
@@ -3575,15 +3575,15 @@ function (site: Site) answer(request: HttpRequest): HttpResponse {
       variable person: Person = Person(name = name, room = site.room)
 
       yield match name.is_empty() {
-        Boolean.True -> HttpResponse.text(status = HttpStatus.BadRequest, text = "A name is needed.")
+        Boolean.True -> HttpResponse.text(status = HttpStatus.BadRequest, content = "A name is needed.")
         Boolean.False -> HttpResponse.websocket(origins = ["http://localhost:8080"], max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
           return await person.chat(socket = socket)
         })
       }
     }
     Boolean.False -> match request.path().equals(value = "/") {
-      Boolean.True -> HttpResponse.html(status = HttpStatus.Ok, html = site.page)
-      Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, text = "Nothing here.")
+      Boolean.True -> HttpResponse.html(status = HttpStatus.Ok, content = site.page)
+      Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, content = "Nothing here.")
     }
   }
 }
@@ -7850,7 +7850,7 @@ from vex import Stop
 variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
-  return HttpResponse.text(status = HttpStatus.Ok, text = "hello")
+  return HttpResponse.text(status = HttpStatus.Ok, content = "hello")
 })
 ```
 
@@ -8001,8 +8001,8 @@ type Library {
 // Answers with the book it was sent, or says what is wrong with it.
 function (library: Library) add(request: HttpRequest): HttpResponse {
   return match request.json<Book>() {
-    Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, value = book)
-    Result.Error(error: JsonBodyError) -> HttpResponse.text(status = HttpStatus.BadRequest, text = error.message())
+    Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, content = book)
+    Result.Error(error: JsonBodyError) -> HttpResponse.text(status = HttpStatus.BadRequest, content = error.message())
   }
 }
 ```
@@ -8085,14 +8085,14 @@ Makes a response with a text, of the content type `text/plain; charset=utf-8`.
 
 <!-- skip -->
 ```typescript
-function HttpResponse.text(status: HttpStatus, text: String): HttpResponse
+function HttpResponse.text(status: HttpStatus, content: String): HttpResponse
 ```
 
 ```typescript
 from vex import HttpResponse
 from vex import HttpStatus
 
-variable response: HttpResponse = HttpResponse.text(status = HttpStatus.NotFound, text = "No book has this number.")
+variable response: HttpResponse = HttpResponse.text(status = HttpStatus.NotFound, content = "No book has this number.")
 ```
 
 [Back to HttpResponse](#httpresponse)
@@ -8103,14 +8103,14 @@ Makes a response with a page, of the content type `text/html; charset=utf-8`. Th
 
 <!-- skip -->
 ```typescript
-function HttpResponse.html(status: HttpStatus, html: String): HttpResponse
+function HttpResponse.html(status: HttpStatus, content: String): HttpResponse
 ```
 
 ```typescript
 from vex import HttpResponse
 from vex import HttpStatus
 
-variable response: HttpResponse = HttpResponse.html(status = HttpStatus.Ok, html = "<h1>Welcome</h1>")
+variable response: HttpResponse = HttpResponse.html(status = HttpStatus.Ok, content = "<h1>Welcome</h1>")
 ```
 
 [Back to HttpResponse](#httpresponse)
@@ -8121,7 +8121,7 @@ Makes a response with a value written as JSON, like [to_json](#to_json) does, of
 
 <!-- skip -->
 ```typescript
-function HttpResponse.json(status: HttpStatus, value: T): HttpResponse
+function HttpResponse.json(status: HttpStatus, content: T): HttpResponse
 ```
 
 ```typescript
@@ -8136,7 +8136,7 @@ type Book {
 }
 
 // {"title":"Dune","pages":412}
-variable response: HttpResponse = HttpResponse.json(status = HttpStatus.Ok, value = Book(title = "Dune", pages = 412))
+variable response: HttpResponse = HttpResponse.json(status = HttpStatus.Ok, content = Book(title = "Dune", pages = 412))
 ```
 
 [Back to HttpResponse](#httpresponse)
@@ -8147,7 +8147,7 @@ Makes a response with bytes, of the content type given: a type and a subtype, li
 
 <!-- skip -->
 ```typescript
-function HttpResponse.bytes(status: HttpStatus, bytes: Bytes, content_type: String): HttpResponse
+function HttpResponse.bytes(status: HttpStatus, content: Bytes, content_type: String): HttpResponse
 ```
 
 ```typescript
@@ -8155,7 +8155,7 @@ from vex import Bytes
 from vex import HttpResponse
 from vex import HttpStatus
 
-variable response: HttpResponse = HttpResponse.bytes(status = HttpStatus.Ok, bytes = Bytes(value = [137, 80, 78, 71]), content_type = "image/png")
+variable response: HttpResponse = HttpResponse.bytes(status = HttpStatus.Ok, content = Bytes(value = [137, 80, 78, 71]), content_type = "image/png")
 ```
 
 [Back to HttpResponse](#httpresponse)
@@ -8254,7 +8254,7 @@ from vex import JsonBodyError
 from vex import List
 from vex import Result
 
-variable response: HttpResponse = HttpResponse.json(status = HttpStatus.Ok, value = [1, 2, 3])
+variable response: HttpResponse = HttpResponse.json(status = HttpStatus.Ok, content = [1, 2, 3])
 
 // Result.Ok(value = [1, 2, 3])
 variable numbers: Result<List<Integer>, JsonBodyError> = response.json<List<Integer>>()
@@ -8278,7 +8278,7 @@ from vex import HttpStatus
 from vex import InvalidHeaderError
 from vex import Result
 
-variable response: HttpResponse = HttpResponse.text(status = HttpStatus.Ok, text = "hello")
+variable response: HttpResponse = HttpResponse.text(status = HttpStatus.Ok, content = "hello")
 
 // Result.Ok, with the header cache-control: no-store.
 variable fresh: Result<HttpResponse, InvalidHeaderError> = response.with_header(name = HttpHeader.CacheControl, value = "no-store")
@@ -8725,7 +8725,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
       - [x] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy. See [HTTP server](#http-server).
         - `HttpServer(port = 8080, max_body_size = ..., header_timeout = ..., stop_timeout = ...)` holds the server's settings, all written until default values exist in 0.4; `server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse { ... })` runs it, and gives a `ServeError` (`PortInUseError`, `PortPermissionError`, `AddressError`) only when it cannot start;
         - the server runs a task per connection itself; the handler gives an `HttpResponse`, never a `Result`, so it answers each of its errors, like with a 500;
-        - `HttpRequest` has `method()` (an `HttpMethod`), `path()`, `query()`, `headers()` (names in lowercase), `body()` (`Bytes`) and `text()`; `HttpResponse.text(status =, text =)`, `html(status =, html =)`, `json(status =, value =)` and `bytes(status =, bytes =, content_type =)`, with `HttpStatus.Ok` and the other codes, and `with_header(name =, value =)`, whose name is an `HttpHeader`;
+        - `HttpRequest` has `method()` (an `HttpMethod`), `path()`, `query()`, `headers()` (names in lowercase), `body()` (`Bytes`) and `text()`; `HttpResponse.text(status =, content =)`, `html(status =, content =)`, `json(status =, content =)` and `bytes(status =, content =, content_type =)`, with `HttpStatus.Ok` and the other codes, and `with_header(name =, value =)`, whose name is an `HttpHeader`;
         - the server answers 400 to a request it cannot read, 413 to a body over `max_body_size`, 431 to headers over 16 KB, 501 and 505 to what it does not speak, and 408 when the headers take longer than `header_timeout`, before the handler; a client hanging up only ends its connection;
         - `until` says what stops it: `Stop.on_signal()` for Ctrl-C and SIGTERM, after which it stops accepting and lets open requests finish for up to `stop_timeout`; or a `Stop()` that a test gives, then ends with `await stop.now()`;
         - a plain HTTP client comes with it, so a test starts a server with `spawn`, sends it requests, stops it, and checks that everything was freed.

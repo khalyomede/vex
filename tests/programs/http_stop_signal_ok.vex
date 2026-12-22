@@ -75,7 +75,7 @@ async function (sleeper: Sleeper) answer(request: HttpRequest): HttpResponse {
 
     await Clock.sleep(duration = pause)
 
-    return HttpResponse.text(status = HttpStatus.Ok, text = "${sleeper.name} ${path}")
+    return HttpResponse.text(status = HttpStatus.Ok, content = "${sleeper.name} ${path}")
 }
 
 // On the signal, the server stops accepting: /late is refused. /short ends within

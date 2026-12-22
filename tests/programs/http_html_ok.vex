@@ -14,7 +14,7 @@ type Page {
 }
 
 function (page: Page) answer(): HttpResponse {
-    return HttpResponse.html(status = HttpStatus.NotFound, html = "<h1>${page.title}</h1>")
+    return HttpResponse.html(status = HttpStatus.NotFound, content = "<h1>${page.title}</h1>")
 }
 
 variable response: HttpResponse = Page(title = "Café & <b>bar</b>").answer()
