@@ -1,0 +1,43 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+type Gray {
+    level: Integer
+}
+
+type Rgb {
+    red: Integer
+}
+
+union Color {
+    Gray
+    Rgb
+}
+
+type Pixel {
+    color: Color
+}
+
+function (pixel: Pixel) shade(): Color {
+    return pixel.color
+}
+
+variable pixel: Pixel = Pixel(color = Rgb(red = 7))
+variable color: Color = pixel.shade()
+
+variable red: Integer = match color {
+    Rgb -> color.red
+    Gray -> 0
+}
+
+variable is_rgb: Integer = match pixel.shade() {
+    Rgb -> 1
+    Gray -> 0
+}
+
+return match red.equals(value = 7).and(value = is_rgb.equals(value = 1)) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

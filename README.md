@@ -2290,7 +2290,8 @@ variable message: String = match yellow {
 }
 ```
 
-When the value matched is not a variable, the arm names it, with its type: `Rgb(rgb: Rgb) -> rgb.red`.
+> [!NOTE]
+> An arm never gives the value a second name: `Rgb(rgb: Rgb) -> ...` does not compile. To read the fields of a value that is not in a variable, like what a function returns, give it a variable first, then match it.
 
 A union can join other unions, and an arm can name one of them, to cover all of its types at once:
 

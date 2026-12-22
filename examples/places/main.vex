@@ -26,7 +26,7 @@ return match paris_described {
             Boolean.False -> 0
         }
         Result.Error(error: PlaceError) -> match error {
-            OutOfBoundError(out_of_bound: OutOfBoundError) -> match await Output.log(message = out_of_bound.message()) {
+            OutOfBoundError -> match await Output.log(message = error.message()) {
                 Result.Ok -> 3
                 Result.Error -> 1
             }

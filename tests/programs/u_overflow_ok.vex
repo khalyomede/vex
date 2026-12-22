@@ -27,6 +27,6 @@ return match await program.f(n = 9223372036854775807) {
     Result.Ok -> 0
     Result.Error(error: AppError) -> match error {
         OutputError -> 1
-        OverflowError(overflow: OverflowError) -> 7
+        OverflowError -> 7
     }
 }

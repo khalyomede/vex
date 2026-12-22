@@ -1025,16 +1025,17 @@ let parse (toks : (token * pos) array) : program =
     let first = arm_head () in
     let heads = ref [ first ] in
     while peek () <> Sym "->" do
-      let (_, prev_binding, prev_pos) = List.hd !heads in
+      let (prev_pattern, prev_binding, prev_pos) = List.hd !heads in
       if (here ()).line = prev_pos.line then expect_sym "->";
-      (match prev_binding with
-       | Some (b, bpos, _) ->
+      (* A type naming its value is refused later, with how to write it. *)
+      (match (prev_pattern, prev_binding) with
+       | P_variant _, Some (b, bpos, _) ->
            fail bpos
              (sprintf "This pattern binds \"%s\", so it has an arm of its own. Patterns sharing an arm bind nothing." b)
-       | None -> ());
+       | _ -> ());
       let next = arm_head () in
       (match next with
-       | (_, Some (b, bpos, _), _) ->
+       | (P_variant _, Some (b, bpos, _), _) ->
            fail bpos
              (sprintf "This pattern binds \"%s\", so it has an arm of its own. Patterns sharing an arm bind nothing." b)
        | _ -> ());
@@ -4761,11 +4762,26 @@ and check_match ctx env e scrutinee arms expected : ty =
   in
   let arm_env (a, t) =
     let env = match narrowed (a, t) with Some n -> n :: env | None -> env in
-    match a.binding with
-    | None -> env
-    | Some (b, bpos, te) ->
+    match (a.binding, a.pattern) with
+    | None, _ -> env
+    (* The variable matched is already the arm's type, so a second name for the same value
+       is refused. A value with no name, like a call's, gets a variable first. *)
+    | Some (_, bpos, _), P_type n -> (
+        match scrutinee.desc with
+        | Var x ->
+            fail bpos
+              (sprintf "Inside this arm, \"%s\" is already %s, so it needs no second name. Write: %s -> ... and use %s."
+                 x n n x)
+        | _ ->
+            fail bpos
+              (sprintf
+                 "An arm naming a type does not name its value. Give the value a variable first, and match it:\n\
+                  variable value: %s = ...\n\
+                  match value {\n    %s -> ... value is %s here\n}"
+                 (show_ty st) n n))
+    | Some (b, bpos, te), P_variant (n, v) ->
         check_lowercase bpos "Variable" b;
-        let shown = match a.pattern with P_variant (n, v) -> n ^ "." ^ v | P_type n -> n in
+        let shown = n ^ "." ^ v in
         (match te with
          | None -> (
              match Sys.getenv_opt "VEX_BINDINGS" with
@@ -6370,7 +6386,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
           match (a.binding, sv) with
           | None, _ -> env
           | Some (b, _, _), (V_ok v | V_error v | V_some v) -> (b, v) :: env
-          | Some (b, _, _), v -> (b, v) :: env
+          | Some _, _ -> raise Give_up
         in
         match a.body with Value b -> eval env b | Block (stmts, _) -> block env stmts)
   and block env = function
@@ -12022,12 +12038,7 @@ let generate (prog : program) (c : checked) : string =
             String.concat " || "
               (List.map (fun l -> sprintf "%s.kind == VEX_KIND_%s" s l) (leaves unions t))
           in
-          let bind, owned =
-            match a.binding with
-            | None -> ("", [])
-            | Some (b, _, _) -> (declare "VexError" b (share t s), [ (b, t) ])
-          in
-          let body = sprintf "{ %s%s%s }" bind (done_ s) (gen_arm ~owned ret r a.body) in
+          let body = sprintf "{ %s%s }" (done_ s) (gen_arm ret r a.body) in
           if i = 0 && n = 1 then body
           else if i = 0 then sprintf "if (%s) %s" test body
           else if i = n - 1 then sprintf " else %s" body
@@ -12071,17 +12082,11 @@ let generate (prog : program) (c : checked) : string =
                     (sprintf "%s = %s; %s" keep union (declare (c_type t) x (as_type t)), [ (x, keep) ]))
             | _ -> ("", [])
           in
-          let bind, owned =
-            match a.binding with
-            | None -> ("", [])
-            | Some (b, _, _) when counted t -> (declare (c_type t) b (share t (as_type t)), [ (b, t) ])
-            | Some (b, _, _) -> (declare (c_type t) b (as_type t), [])
-          in
           let outer = !c_names in
           c_names := renamed @ outer;
-          let arm = gen_arm ~owned ret r a.body in
+          let arm = gen_arm ret r a.body in
           c_names := outer;
-          let body = sprintf "{ %s%s%s%s }" narrow bind (done_ s) arm in
+          let body = sprintf "{ %s%s%s }" narrow (done_ s) arm in
           if i = 0 && n = 1 then body
           else if i = 0 then sprintf "if (%s) %s" test body
           else if i = n - 1 then sprintf " else %s" body
@@ -17706,10 +17711,10 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         in
         let a = match List.find_opt matches arms with Some a -> a | None -> failwith "no arm matched" in
         let env =
-          match (a.binding, a.pattern, sv) with
-          | None, _, _ -> env
-          | Some (b, _, _), P_variant _, (V_ok v | V_error v | V_some v) -> (b, v) :: env
-          | Some (b, _, _), _, v -> (b, v) :: env
+          match (a.binding, sv) with
+          | None, _ -> env
+          | Some (b, _, _), (V_ok v | V_error v | V_some v) -> (b, v) :: env
+          | Some _, _ -> failwith "a name for a variant that holds nothing"
         in
         match a.body with Value b -> eval env b | Block (stmts, _) -> block env stmts)
   and joined = function

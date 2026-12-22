@@ -1,0 +1,44 @@
+platform console
+
+from vex import Integer
+
+type Gray {
+    level: Integer
+}
+
+type Rgb {
+    red: Integer
+}
+
+union Color {
+    Gray
+    Rgb
+}
+
+type Pixel {
+    color: Color
+}
+
+function (pixel: Pixel) shade(): Color {
+    return pixel.color
+}
+
+variable pixel: Pixel = Pixel(color = Rgb(red = 7))
+variable color: Color = pixel.shade()
+
+variable from_variable: Integer = match color {
+    Rgb(rgb: Rgb) -> rgb.red
+    Gray -> color.level
+}
+
+variable from_call: Integer = match pixel.shade() {
+    Rgb(rgb: Rgb) -> rgb.red
+    Gray -> 0
+}
+
+variable shared: Integer = match color {
+    Rgb(rgb: Rgb)
+    Gray -> 1
+}
+
+return 0

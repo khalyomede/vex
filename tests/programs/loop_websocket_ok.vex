@@ -50,8 +50,10 @@ async function (echo: Echo) open(left: Integer, total: Integer): Result<Integer,
             variable opened: Result<Result<String, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = echo.url, max_message_size = 1000, ping_every = Duration.seconds(value = 30)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<String, WebSocketError> {
                 try await socket.send(text = "round ${left}", within = echo.limit)
 
-                return match try await socket.receive(within = echo.limit) {
-                    WebSocketText(message: WebSocketText) -> Result.Ok(value = message.text)
+                variable message: WebSocketMessage = try await socket.receive(within = echo.limit)
+
+                return match message {
+                    WebSocketText -> Result.Ok(value = message.text)
                     WebSocketBytes -> Result.Ok(value = "")
                 }
             })

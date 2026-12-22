@@ -66,7 +66,7 @@ function (printer: Printer) is_exact(color: Color): Boolean {
 
 function (printer: Printer) exact_kind(value: Exact): Boolean {
     return match value {
-        Rgb(rgb: Rgb) -> rgb.red.is_greater_than(value = -1)
+        Rgb -> value.red.is_greater_than(value = -1)
         Rgba -> Boolean.True
     }
 }

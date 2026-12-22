@@ -1,0 +1,15 @@
+union_arm_names_value.vex:30:9
+Inside this arm, "color" is already Rgb, so it needs no second name. Write: Rgb -> ... and use color.
+
+union_arm_names_value.vex:35:9
+An arm naming a type does not name its value. Give the value a variable first, and match it:
+variable value: Color = ...
+match value {
+    Rgb -> ... value is Rgb here
+}
+
+union_arm_names_value.vex:40:9
+Inside this arm, "color" is already Rgb, so it needs no second name. Write: Rgb -> ... and use color.
+
+3 errors.
+(does not compile)

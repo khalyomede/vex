@@ -30,8 +30,8 @@ union DeliveryError {
 function (program: Program) first_message(errors: List<DeliveryError>): String {
     return match errors.get(index = 1) {
         Maybe.Some(error: DeliveryError) -> match error {
-            LateError(late: LateError) -> late.message()
-            LostError(lost: LostError) -> lost.message()
+            LateError -> error.message()
+            LostError -> error.message()
         }
         Maybe.None -> "none"
     }

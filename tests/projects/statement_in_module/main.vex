@@ -19,7 +19,7 @@ return match paris {
       Boolean.False -> 0
     }
     Result.Error(error) -> match error {
-      OutOfBoundError(out_of_bound) -> match await Output.log(message = out_of_bound.message()) {
+      OutOfBoundError -> match await Output.log(message = error.message()) {
         Result.Ok -> 3
         Result.Error -> 1
       }
