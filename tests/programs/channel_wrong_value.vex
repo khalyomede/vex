@@ -2,6 +2,7 @@ platform console
 
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
 from vex import Nothing
 from vex import Result
 from vex import Sender
@@ -10,6 +11,6 @@ from vex import TimeoutError
 
 variable inbox: Channel<String> = Channel<String>(capacity = 1)
 variable to_inbox: Sender<String> = inbox.sender()
-variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = 42, within = Duration.seconds(value = 1))
+variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = 42, within = Duration(value = 1, unit = DurationUnit.Seconds))
 
 return 0

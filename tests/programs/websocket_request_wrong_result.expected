@@ -1,4 +1,4 @@
-websocket_request_wrong_result.vex:8:27
+websocket_request_wrong_result.vex:11:27
 Expected String, but this is Result<String, WebSocketConnectError>: it can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
 (does not compile)

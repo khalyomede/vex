@@ -2,6 +2,9 @@ platform console
 
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpHeader
 from vex import HttpResponse
 from vex import HttpStatus
@@ -16,7 +19,7 @@ from vex import WebSocket
 from vex import WebSocketClose
 
 // Not opened by any request, its handler never runs.
-variable response: HttpResponse = HttpResponse.websocket(origins = List<String>(), max_message_size = 1000, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+variable response: HttpResponse = HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
     await socket.close(code = 4000, reason = "")
 
     return WebSocketClose(code = 1000, reason = "bye")

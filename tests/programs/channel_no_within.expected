@@ -5,7 +5,7 @@ channel_no_within.vex:13:58
 The call to "inbox.receive" is missing the argument "within".
 
 channel_no_within.vex:14:77
-Expected Duration, but this is Integer.
+Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too: Duration(value = 100, unit = DurationUnit.Seconds)
 
 3 errors.
 (does not compile)

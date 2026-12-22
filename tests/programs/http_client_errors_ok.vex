@@ -3,6 +3,9 @@ platform console
 from vex import Bytes
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -49,7 +52,7 @@ function (client: Client) serve_result(served: Result<Nothing, ServeError>): Str
 }
 
 async function (client: Client) run(): Result<Nothing, OutputError> {
-    variable second: Duration = Duration.seconds(value = 5)
+    variable second: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
 
     // Not a plain HTTP address.
     try await client.get(url = "ftp://127.0.0.1/books", within = second)
@@ -62,10 +65,10 @@ async function (client: Client) run(): Result<Nothing, OutputError> {
     try await client.get(url = "http://nothing.invalid/", within = second)
 
     // The handler sleeps longer than the client waits.
-    try await client.get(url = "http://127.0.0.1:18083/slow", within = Duration.milliseconds(value = 100))
+    try await client.get(url = "http://127.0.0.1:18083/slow", within = Duration(value = 100, unit = DurationUnit.Milliseconds))
 
     // A second server on the same port.
-    variable other: HttpServer = HttpServer(port = 18083, max_body_size = 16, header_timeout = second, stop_timeout = second)
+    variable other: HttpServer = HttpServer(port = 18083, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = second, stop_timeout = second)
 
     variable served: Result<Nothing, ServeError> = await other.serve(until = Stop(), handler = async function (request: HttpRequest): HttpResponse {
         return HttpResponse.text(status = HttpStatus.Ok, text = "never")
@@ -75,10 +78,10 @@ async function (client: Client) run(): Result<Nothing, OutputError> {
 }
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18083, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 18083, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    await Clock.sleep(duration = Duration.milliseconds(value = 300))
+    await Clock.sleep(duration = Duration(value = 300, unit = DurationUnit.Milliseconds))
 
     return HttpResponse.text(status = HttpStatus.Ok, text = "late")
 })

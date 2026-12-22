@@ -4,6 +4,9 @@ from vex import Boolean
 from vex import Bytes
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -25,7 +28,7 @@ type Client {
 }
 
 async function (client: Client) get(path: String): String {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration.seconds(value = 10))
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds))
 
     variable shown: String = match answer {
         Result.Ok(response: HttpResponse) -> {
@@ -47,14 +50,14 @@ function (client: Client) served(result: Result<Nothing, ServeError>): String {
 }
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18086, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.milliseconds(value = 300))
+variable server: HttpServer = HttpServer(port = 18086, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 300, unit = DurationUnit.Milliseconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     variable path: String = request.path()
 
     variable pause: Duration = match path.equals(value = "/slow") {
-        Boolean.True -> Duration.seconds(value = 5)
-        Boolean.False -> Duration.milliseconds(value = 100)
+        Boolean.True -> Duration(value = 5, unit = DurationUnit.Seconds)
+        Boolean.False -> Duration(value = 100, unit = DurationUnit.Milliseconds)
     }
 
     await Clock.sleep(duration = pause)
@@ -67,9 +70,9 @@ variable slow: Task<String> = spawn client.get(path = "/slow")
 variable medium: Task<String> = spawn client.get(path = "/medium")
 
 // Both requests are being answered when the server is stopped.
-await Clock.sleep(duration = Duration.milliseconds(value = 50))
+await Clock.sleep(duration = Duration(value = 50, unit = DurationUnit.Milliseconds))
 await stop.now()
-await Clock.sleep(duration = Duration.milliseconds(value = 20))
+await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
 
 // It no longer accepts.
 variable late: Result<Nothing, OutputError> = await Output.log(message = await client.get(path = "/late"))

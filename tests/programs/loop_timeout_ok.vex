@@ -3,6 +3,7 @@ platform console
 from vex import Boolean
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import Nothing
 from vex import Output
@@ -26,8 +27,8 @@ type Waiter {
 async function (waiter: Waiter) wait(full: Sender<Note>, empty: Channel<Note>, left: Integer, timeouts: Integer): Result<Integer, OverflowError> {
     return match left.is_greater_than(value = 0) {
         Boolean.True -> {
-            variable sent: Result<Nothing, TimeoutError> = await full.send(value = Note(text = "${waiter.name} ${left}", back = full), within = Duration.milliseconds(value = 0))
-            variable received: Result<Note, TimeoutError> = await empty.receive(within = Duration.milliseconds(value = 0))
+            variable sent: Result<Nothing, TimeoutError> = await full.send(value = Note(text = "${waiter.name} ${left}", back = full), within = Duration(value = 0, unit = DurationUnit.Milliseconds))
+            variable received: Result<Note, TimeoutError> = await empty.receive(within = Duration(value = 0, unit = DurationUnit.Milliseconds))
 
             variable gave_up: Integer = match sent {
                 Result.Ok -> 0
@@ -49,7 +50,7 @@ async function (waiter: Waiter) wait(full: Sender<Note>, empty: Channel<Note>, l
 
 variable stuck: Channel<Note> = Channel<Note>(capacity = 1)
 variable full: Sender<Note> = stuck.sender()
-variable first: Result<Nothing, TimeoutError> = await full.send(value = Note(text = "first", back = full), within = Duration.milliseconds(value = 0))
+variable first: Result<Nothing, TimeoutError> = await full.send(value = Note(text = "first", back = full), within = Duration(value = 0, unit = DurationUnit.Milliseconds))
 variable empty: Channel<Note> = Channel<Note>(capacity = 1)
 
 return match await Waiter(name = "waiter").wait(full = full, empty = empty, left = 1000000, timeouts = 0) {

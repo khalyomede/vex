@@ -5,6 +5,7 @@ from vex import AssertionError
 from vex import Boolean
 from vex import Duration
 from vex import DurationError
+from vex import DurationUnit
 from vex import Integer
 from vex import List
 from vex import NegativeDurationError
@@ -21,7 +22,7 @@ type Retry {
 
 // A number known only while running gives a Result, its error matched by name.
 function (minutes: Integer) to_pause(): String {
-    return match Duration.minutes(value = minutes) {
+    return match Duration(value = minutes, unit = DurationUnit.Minutes) {
         Result.Ok(pause: Duration) -> "${minutes} minutes"
         Result.Error(error: DurationError) -> match error {
             NegativeDurationError -> "negative"
@@ -33,27 +34,27 @@ function (minutes: Integer) to_pause(): String {
 variable tests: List<Test> = [
     Test(name = "each unit in milliseconds", run = function (): Result<Nothing, AssertionError> {
         variable all: List<Integer> = [
-            Duration.milliseconds(value = 500).to_milliseconds(),
-            Duration.seconds(value = 10).to_milliseconds(),
-            Duration.minutes(value = 2).to_milliseconds(),
-            Duration.hours(value = 1).to_milliseconds()
+            Duration(value = 500, unit = DurationUnit.Milliseconds).to_milliseconds(),
+            Duration(value = 10, unit = DurationUnit.Seconds).to_milliseconds(),
+            Duration(value = 2, unit = DurationUnit.Minutes).to_milliseconds(),
+            Duration(value = 1, unit = DurationUnit.Hours).to_milliseconds()
         ]
 
         return Assert.equal(actual = all, expected = [500, 10000, 120000, 3600000])
     }),
     Test(name = "the same length in other units", run = function (): Result<Nothing, AssertionError> {
-        return Assert.equal(actual = Duration.minutes(value = 1), expected = Duration.seconds(value = 60))
+        return Assert.equal(actual = Duration(value = 1, unit = DurationUnit.Minutes), expected = Duration(value = 60, unit = DurationUnit.Seconds))
     }),
     Test(name = "compared", run = function (): Result<Nothing, AssertionError> {
-        variable short: Duration = Duration.milliseconds(value = 999)
-        variable long: Duration = Duration.seconds(value = 1)
+        variable short: Duration = Duration(value = 999, unit = DurationUnit.Milliseconds)
+        variable long: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
 
         variable checks: List<Boolean> = [
             short.is_less_than(value = long),
             long.is_greater_than(value = short),
             short.is_greater_than(value = long),
-            long.equals(value = Duration.milliseconds(value = 1000)),
-            Duration.milliseconds(value = 0).equals(value = Duration.hours(value = 0))
+            long.equals(value = Duration(value = 1000, unit = DurationUnit.Milliseconds)),
+            Duration(value = 0, unit = DurationUnit.Milliseconds).equals(value = Duration(value = 0, unit = DurationUnit.Hours))
         ]
 
         return Assert.equal(actual = checks, expected = [Boolean.True, Boolean.True, Boolean.False, Boolean.True, Boolean.True])
@@ -64,22 +65,22 @@ variable tests: List<Test> = [
         return Assert.equal(actual = texts, expected = ["3 minutes", "negative", "too long"])
     }),
     Test(name = "the largest Duration", run = function (): Result<Nothing, AssertionError> {
-        variable longest: Duration = Duration.milliseconds(value = 9223372036854775807)
+        variable longest: Duration = Duration(value = 9223372036854775807, unit = DurationUnit.Milliseconds)
 
         return Assert.equal(actual = longest.to_milliseconds(), expected = 9223372036854775807)
     }),
     Test(name = "in a type", run = function (): Result<Nothing, AssertionError> {
-        variable retry: Retry = Retry(name = "upload", pause = Duration.seconds(value = 2))
+        variable retry: Retry = Retry(name = "upload", pause = Duration(value = 2, unit = DurationUnit.Seconds))
 
-        return Assert.equal(actual = retry, expected = Retry(name = "upload", pause = Duration.milliseconds(value = 2000)))
+        return Assert.equal(actual = retry, expected = Retry(name = "upload", pause = Duration(value = 2000, unit = DurationUnit.Milliseconds)))
     }),
     Test(name = "a wrong duration", run = function (): Result<Nothing, AssertionError> {
-        return Assert.equal(actual = Duration.seconds(value = 1), expected = Duration.milliseconds(value = 100))
+        return Assert.equal(actual = Duration(value = 1, unit = DurationUnit.Seconds), expected = Duration(value = 100, unit = DurationUnit.Milliseconds))
     }),
     Test(name = "a wrong retry", run = function (): Result<Nothing, AssertionError> {
-        variable retry: Retry = Retry(name = "upload", pause = Duration.seconds(value = 2))
+        variable retry: Retry = Retry(name = "upload", pause = Duration(value = 2, unit = DurationUnit.Seconds))
 
-        return Assert.equal(actual = retry, expected = Retry(name = "upload", pause = Duration.seconds(value = 3)))
+        return Assert.equal(actual = retry, expected = Retry(name = "upload", pause = Duration(value = 3, unit = DurationUnit.Seconds)))
     })
 ]
 

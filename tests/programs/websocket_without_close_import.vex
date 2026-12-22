@@ -1,11 +1,14 @@
 platform console
 
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpResponse
 from vex import String
 from vex import WebSocket
 
-variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = 1000, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): String {
+variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): String {
     return "bye"
 })
 

@@ -1,0 +1,8 @@
+platform console
+
+from vex import FileSize
+from vex import FileSizeUnit
+
+variable size: FileSize = FileSize(value = -2, unit = FileSizeUnit.MegaBytes)
+
+return 0

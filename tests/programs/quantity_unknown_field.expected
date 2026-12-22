@@ -1,0 +1,3 @@
+quantity_unknown_field.vex:7:29
+Duration has no field "seconds". Its fields are: value, unit.
+(does not compile)

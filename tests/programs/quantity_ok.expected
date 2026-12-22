@@ -1,0 +1,8 @@
+✓ the bytes of each unit
+✓ the value and the unit are kept
+✓ sizes known while running
+✓ a unit known while running
+✓ a duration checked by a new
+✓ the unit of a duration
+6 passed, 0 failed
+exit 0

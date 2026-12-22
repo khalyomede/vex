@@ -2,6 +2,7 @@ platform console
 
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Input
 from vex import InputError
 from vex import Integer
@@ -26,7 +27,7 @@ async function (room: Room) listen(members: List<String>, rounds: Integer): Resu
     variable next: List<String> = members.append(value = greeting)
     variable more: Integer = try rounds.add(value = 1)
 
-    await Clock.sleep(duration = Duration.milliseconds(value = 20))
+    await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
 
     return again await room.listen(members = next, rounds = more)
 }
@@ -47,7 +48,7 @@ async function (room: Room) watch(): Result<String, OutputError> {
 
     return match found {
         Maybe.Some(value: String) -> {
-            await Clock.sleep(duration = Duration.seconds(value = 10))
+            await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Seconds))
 
             variable rounds: Result<Integer, OverflowError> = await inner
 
@@ -62,7 +63,7 @@ async function (room: Room) watch(): Result<String, OutputError> {
 }
 
 async function (name: String) shout(): String {
-    await Clock.sleep(duration = Duration.seconds(value = 10))
+    await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Seconds))
 
     return "${name}!"
 }

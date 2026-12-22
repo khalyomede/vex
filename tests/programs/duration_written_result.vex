@@ -2,8 +2,9 @@ platform console
 
 from vex import Duration
 from vex import DurationError
+from vex import DurationUnit
 from vex import Result
 
-variable pause: Result<Duration, DurationError> = Duration.seconds(value = 1)
+variable pause: Result<Duration, DurationError> = Duration(value = 1, unit = DurationUnit.Seconds)
 
 return 0

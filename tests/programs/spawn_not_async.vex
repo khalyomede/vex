@@ -1,9 +1,10 @@
 platform console
 
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import Task
 
-variable size: Task<Integer> = spawn Duration.seconds(value = 1).to_milliseconds()
+variable size: Task<Integer> = spawn Duration(value = 1, unit = DurationUnit.Seconds).to_milliseconds()
 
 return 0

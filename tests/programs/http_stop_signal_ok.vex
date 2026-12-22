@@ -4,6 +4,9 @@ from vex import Boolean
 from vex import Bytes
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -42,14 +45,14 @@ function (client: Client) describe(answer: Result<HttpResponse, HttpError>): Str
 }
 
 async function (client: Client) get(path: String): Result<Nothing, OutputError> {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration.seconds(value = 20))
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration(value = 20, unit = DurationUnit.Seconds))
     variable shown: String = client.describe(answer = answer)
 
     return await Output.log(message = "${path}: ${shown}")
 }
 
 async function (client: Client) later(path: String): Result<Nothing, OutputError> {
-    await Clock.sleep(duration = Duration.milliseconds(value = 600))
+    await Clock.sleep(duration = Duration(value = 600, unit = DurationUnit.Milliseconds))
 
     return await client.get(path = path)
 }
@@ -63,10 +66,10 @@ async function (sleeper: Sleeper) answer(request: HttpRequest): HttpResponse {
     variable path: String = request.path()
 
     variable pause: Duration = match path.equals(value = "/short") {
-        Boolean.True -> Duration.milliseconds(value = 900)
+        Boolean.True -> Duration(value = 900, unit = DurationUnit.Milliseconds)
         Boolean.False -> match path.equals(value = "/long") {
-            Boolean.True -> Duration.seconds(value = 10)
-            Boolean.False -> Duration.milliseconds(value = 0)
+            Boolean.True -> Duration(value = 10, unit = DurationUnit.Seconds)
+            Boolean.False -> Duration(value = 0, unit = DurationUnit.Milliseconds)
         }
     }
 
@@ -79,7 +82,7 @@ async function (sleeper: Sleeper) answer(request: HttpRequest): HttpResponse {
 // stop_timeout and is answered; /long is cancelled after 2 seconds, then the program
 // ends by the signal.
 variable sleeper: Sleeper = Sleeper(name = "answered")
-variable server: HttpServer = HttpServer(port = 18084, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 2))
+variable server: HttpServer = HttpServer(port = 18084, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 2, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
     return await sleeper.answer(request = request)

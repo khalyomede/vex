@@ -2,6 +2,9 @@ platform console
 
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import Integer
 from vex import Nothing
 from vex import Output
@@ -36,7 +39,7 @@ async function (visitor: Visitor) talk(socket: WebSocket): Result<Nothing, WebSo
 }
 
 async function (visitor: Visitor) visit(number: Integer): Result<Nothing, OverflowError> {
-    variable opened: Result<String, WebSocketConnectError> = await WebSocketRequest(url = "ws://127.0.0.1:18094/${number}?a=b#c", max_message_size = 100, ping_every = Duration.seconds(value = 30)).open(within = Duration.milliseconds(value = 300), handler = async function (socket: WebSocket): String {
+    variable opened: Result<String, WebSocketConnectError> = await WebSocketRequest(url = "ws://127.0.0.1:18094/${number}?a=b#c", max_message_size = FileSize(value = 100, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = Duration(value = 300, unit = DurationUnit.Milliseconds), handler = async function (socket: WebSocket): String {
         return match await visitor.talk(socket = socket) {
             Result.Ok -> "ended"
             Result.Error(error: WebSocketError) -> error.message()
@@ -60,6 +63,6 @@ async function (visitor: Visitor) visit(number: Integer): Result<Nothing, Overfl
     }
 }
 
-variable visited: Result<Nothing, OverflowError> = await Visitor(limit = Duration.seconds(value = 5)).visit(number = 1)
+variable visited: Result<Nothing, OverflowError> = await Visitor(limit = Duration(value = 5, unit = DurationUnit.Seconds)).visit(number = 1)
 
 return 0

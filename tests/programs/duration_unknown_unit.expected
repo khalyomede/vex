@@ -1,4 +1,3 @@
 duration_unknown_unit.vex:6:28
-Duration has no function "days". Available: Duration.milliseconds(value =), Duration.seconds(value =),
-Duration.minutes(value =), Duration.hours(value =).
+Duration has no function "days". Make one with its value and its unit: Duration(value = 10, unit = DurationUnit.Seconds).
 (does not compile)

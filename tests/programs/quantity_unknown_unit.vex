@@ -1,0 +1,8 @@
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+
+variable pause: Duration = Duration(value = 2, unit = DurationUnit.Days)
+
+return 0

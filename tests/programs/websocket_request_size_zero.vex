@@ -1,13 +1,16 @@
 platform console
 
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import Result
 from vex import String
 from vex import WebSocket
 from vex import WebSocketConnectError
 from vex import WebSocketRequest
 
-variable opened: Result<String, WebSocketConnectError> = await WebSocketRequest(url = "ws://localhost:8080/", max_message_size = 0, ping_every = Duration.seconds(value = 30)).open(within = Duration.seconds(value = 1), handler = async function (socket: WebSocket): String {
+variable opened: Result<String, WebSocketConnectError> = await WebSocketRequest(url = "ws://localhost:8080/", max_message_size = FileSize(value = 0, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = Duration(value = 1, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): String {
     return "bye"
 })
 

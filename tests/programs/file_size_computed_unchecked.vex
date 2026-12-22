@@ -1,0 +1,10 @@
+platform console
+
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import Integer
+
+variable count: Integer = 2
+variable size: FileSize = FileSize(value = count, unit = FileSizeUnit.MegaBytes)
+
+return 0

@@ -3,6 +3,7 @@ platform console
 from vex import Boolean
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import Output
 from vex import OverflowError
@@ -20,7 +21,7 @@ async function (ticker: Ticker) tick(left: Integer, ticks: Integer): Result<Inte
         Boolean.True -> {
             variable note: String = "${ticker.name} ${left}"
 
-            await Clock.sleep(duration = Duration.milliseconds(value = 0))
+            await Clock.sleep(duration = Duration(value = 0, unit = DurationUnit.Milliseconds))
 
             variable next: Integer = try left.subtract(value = 1)
             variable more: Integer = try ticks.add(value = 1)

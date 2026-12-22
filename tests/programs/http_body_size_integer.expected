@@ -1,0 +1,3 @@
+http_body_size_integer.vex:7:71
+Expected FileSize, but this is an Integer. A number alone does not say its unit, so write it too: FileSize(value = 1024, unit = FileSizeUnit.Bytes)
+(does not compile)

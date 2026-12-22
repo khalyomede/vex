@@ -2,6 +2,9 @@ platform console
 
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -13,7 +16,7 @@ from vex import Stop
 from vex import String
 
 // /echo gives the body back, the rest says which path it was.
-variable server: HttpServer = HttpServer(port = 18081, max_body_size = 16, header_timeout = Duration.milliseconds(value = 300), stop_timeout = Duration.seconds(value = 1))
+variable server: HttpServer = HttpServer(port = 18081, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 300, unit = DurationUnit.Milliseconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
     variable path: String = request.path()

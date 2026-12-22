@@ -1,0 +1,29 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import Error
+from vex import Result
+from vex import String
+
+type EmptyPauseError implements Error {}
+
+function (error: EmptyPauseError) message(): String {
+    return "a pause lasts"
+}
+
+type Pause {
+    length: Duration
+}
+
+function Pause.new(length: Duration): Result<Pause, EmptyPauseError> {
+    return match length.is_greater_than(value = Duration(value = 0, unit = DurationUnit.Seconds)) {
+        Boolean.True -> Result.Ok(value = Pause { length = length })
+        Boolean.False -> Result.Error(value = EmptyPauseError())
+    }
+}
+
+variable pause: Pause = Pause(length = Duration(value = 0, unit = DurationUnit.Hours))
+
+return 0

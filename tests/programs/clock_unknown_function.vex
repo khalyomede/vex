@@ -2,9 +2,10 @@ platform console
 
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 
-variable pause: Duration = Duration.seconds(value = 1)
+variable pause: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
 variable now: Integer = Clock.now()
 
 return 0

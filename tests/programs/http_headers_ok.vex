@@ -2,6 +2,9 @@ platform console
 
 from vex import Bytes
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpError
 from vex import HttpHeader
 from vex import HttpMethod
@@ -72,7 +75,7 @@ async function (reader: Reader) run(): Result<Nothing, OutputError> {
 
     try await Output.log(message = match named {
         Result.Ok(request: HttpRequest) -> {
-            variable answer: Result<HttpResponse, HttpError> = await request.send(within = Duration.seconds(value = 5))
+            variable answer: Result<HttpResponse, HttpError> = await request.send(within = Duration(value = 5, unit = DurationUnit.Seconds))
 
             variable text: String = match answer {
                 Result.Ok(response: HttpResponse) -> match response.text() {
@@ -90,7 +93,7 @@ async function (reader: Reader) run(): Result<Nothing, OutputError> {
     })
 
     // A HEAD request: the same headers, no body.
-    variable head: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Head, url = "${reader.base}/book", body = Bytes(value = [])).send(within = Duration.seconds(value = 5))
+    variable head: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Head, url = "${reader.base}/book", body = Bytes(value = [])).send(within = Duration(value = 5, unit = DurationUnit.Seconds))
 
     try await Output.log(message = reader.show(answer = head))
 
@@ -115,7 +118,7 @@ async function (reader: Reader) typed(kind: String): Result<Nothing, OutputError
 
     return match get.with_header(name = HttpHeader.Accept, value = kind) {
         Result.Ok(request: HttpRequest) -> {
-            variable answer: Result<HttpResponse, HttpError> = await request.send(within = Duration.seconds(value = 5))
+            variable answer: Result<HttpResponse, HttpError> = await request.send(within = Duration(value = 5, unit = DurationUnit.Seconds))
 
             yield await Output.log(message = reader.show(answer = answer))
         }
@@ -125,7 +128,7 @@ async function (reader: Reader) typed(kind: String): Result<Nothing, OutputError
 
 variable stop: Stop = Stop()
 variable book: Book = Book(title = "Dune", pages = 412)
-variable server: HttpServer = HttpServer(port = 18082, max_body_size = 1024, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 18082, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     return await book.answer(request = request)

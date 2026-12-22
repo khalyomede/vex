@@ -1,0 +1,3 @@
+quantity_unit_integer.vex:8:30
+Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too: Duration(value = ..., unit = DurationUnit.Seconds)
+(does not compile)

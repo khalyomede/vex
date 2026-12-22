@@ -1,3 +1,3 @@
-websocket_request_handler_text.vex:9:232
+websocket_request_handler_text.vex:12:319
 open takes a handler, an async function given the WebSocket, but this is a String.
 (does not compile)

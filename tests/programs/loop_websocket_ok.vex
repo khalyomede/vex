@@ -2,6 +2,9 @@ platform console
 
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -47,7 +50,7 @@ async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocket
 async function (echo: Echo) open(left: Integer, total: Integer): Result<Integer, OverflowError> {
     return match left.is_greater_than(value = 0) {
         Boolean.True -> {
-            variable opened: Result<Result<String, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = echo.url, max_message_size = 1000, ping_every = Duration.seconds(value = 30)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<String, WebSocketError> {
+            variable opened: Result<Result<String, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = echo.url, max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<String, WebSocketError> {
                 try await socket.send(text = "round ${left}", within = echo.limit)
 
                 variable message: WebSocketMessage = try await socket.receive(within = echo.limit)
@@ -92,12 +95,12 @@ async function (echo: Echo) say(socket: WebSocket, left: Integer): Result<Nothin
     }
 }
 
-variable echo: Echo = Echo(url = "ws://127.0.0.1:18095/", limit = Duration.seconds(value = 5))
+variable echo: Echo = Echo(url = "ws://127.0.0.1:18095/", limit = Duration(value = 5, unit = DurationUnit.Seconds))
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18095, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 18095, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.websocket(origins = List<String>(), max_message_size = 100000, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 100000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
         return match await echo.answer(socket = socket) {
             Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
             Result.Error -> WebSocketClose(code = 1000, reason = "")
@@ -107,7 +110,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
 
 variable total: Result<Integer, OverflowError> = await echo.open(left = 1500, total = 0)
 
-variable said: Result<Result<Nothing, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = echo.url, max_message_size = 1000, ping_every = Duration.seconds(value = 30)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<Nothing, WebSocketError> {
+variable said: Result<Result<Nothing, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = echo.url, max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<Nothing, WebSocketError> {
     return await echo.say(socket = socket, left = 5000)
 })
 

@@ -1,3 +1,3 @@
-await_within_twice.vex:23:28
+await_within_twice.vex:24:28
 "fast" was already awaited: a task gives its result once. Keep the result in a variable to use it again.
 (does not compile)

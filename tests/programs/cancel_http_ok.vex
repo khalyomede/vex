@@ -4,6 +4,9 @@ from vex import Boolean
 from vex import Bytes
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -31,7 +34,7 @@ type Site {
 async function (site: Site) answer(request: HttpRequest): HttpResponse {
     return match request.path().equals(value = "/slow") {
         Boolean.True -> {
-            await Clock.sleep(duration = Duration.milliseconds(value = 30))
+            await Clock.sleep(duration = Duration(value = 30, unit = DurationUnit.Milliseconds))
 
             yield HttpResponse.text(status = HttpStatus.Ok, text = "late")
         }
@@ -40,7 +43,7 @@ async function (site: Site) answer(request: HttpRequest): HttpResponse {
 }
 
 async function (site: Site) serve(stop: Stop): Result<Nothing, ServeError> {
-    variable server: HttpServer = HttpServer(port = 18098, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 1))
+    variable server: HttpServer = HttpServer(port = 18098, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
     return await server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
         return await site.answer(request = request)
@@ -48,7 +51,7 @@ async function (site: Site) serve(stop: Stop): Result<Nothing, ServeError> {
 }
 
 async function (site: Site) get(path: String): Result<HttpResponse, HttpError> {
-    return await HttpRequest(method = HttpMethod.Get, url = "${site.url}${path}", body = Bytes(value = [])).send(within = Duration.seconds(value = 10))
+    return await HttpRequest(method = HttpMethod.Get, url = "${site.url}${path}", body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds))
 }
 
 async function (site: Site) crowd(people: List<Integer>): List<Result<HttpResponse, HttpError>> {
@@ -65,10 +68,10 @@ async function (site: Site) give_up(people: List<Integer>, rounds: List<Integer>
         Boolean.True -> Result.Ok
         Boolean.False -> {
             variable crowd: Task<List<Result<HttpResponse, HttpError>>> = spawn site.crowd(people = people)
-            variable answers: Result<List<Result<HttpResponse, HttpError>>, TimeoutError> = await crowd(within = Duration.milliseconds(value = 15))
+            variable answers: Result<List<Result<HttpResponse, HttpError>>, TimeoutError> = await crowd(within = Duration(value = 15, unit = DurationUnit.Milliseconds))
 
             // Until the server is done with them too.
-            await Clock.sleep(duration = Duration.milliseconds(value = 25))
+            await Clock.sleep(duration = Duration(value = 25, unit = DurationUnit.Milliseconds))
 
             return again await site.give_up(people = people, rounds = rounds.filter(with = function (round: Integer): Boolean {
                 return round.equals(value = rounds.length()).not()
@@ -103,18 +106,18 @@ variable numbers: List<Integer> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 variable first: Task<Result<Nothing, ServeError>> = spawn site.serve(stop = Stop())
 variable gave_up: Result<Nothing, OutputError> = await site.give_up(people = numbers, rounds = numbers)
 variable shown: Result<Nothing, OutputError> = await site.show()
-variable first_end: Result<Nothing, OutputError> = await site.end(served = await first(within = Duration.milliseconds(value = 0)))
+variable first_end: Result<Nothing, OutputError> = await site.end(served = await first(within = Duration(value = 0, unit = DurationUnit.Milliseconds)))
 variable closed: Result<Nothing, OutputError> = await site.show()
 variable stop: Stop = Stop()
 variable second: Task<Result<Nothing, ServeError>> = spawn site.serve(stop = stop)
 
 // The new server starts.
-await Clock.sleep(duration = Duration.milliseconds(value = 20))
+await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
 
 variable shown_again: Result<Nothing, OutputError> = await site.show()
 
 await stop.now()
 
-variable second_end: Result<Nothing, OutputError> = await site.end(served = await second(within = Duration.seconds(value = 5)))
+variable second_end: Result<Nothing, OutputError> = await site.end(served = await second(within = Duration(value = 5, unit = DurationUnit.Seconds)))
 
 return 0

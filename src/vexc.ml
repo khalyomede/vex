@@ -65,7 +65,7 @@
    join, equals and to_string. File(path =) and Directory(path =) take a Path and never
    fail; their functions are async and give one union of errors each, like
    FileContentError: content, bytes, create, overwrite, append, exists, copy, move (never
-   onto a file that exists), size (a FileSize, with byte_count and to_text) and delete;
+   onto a file that exists), size (a FileSize, in bytes) and delete;
    files(recursive =), exists, create(parents =) and delete (only an empty folder). In
    the playground, js_of_ocaml keeps them in memory. Line by line: file.lines() gives a
    LineReader (a path and an offset, so it never changes), whose next() gives a Line
@@ -90,11 +90,14 @@
    Random, from the system's secure source: integer and decimal (with scale =; a Result,
    EmptyRangeError for a range with no value), boolean, bytes (a Result,
    NegativeLengthError for a length below 0), pick (Maybe) and shuffle.
-   Duration, milliseconds in 64 bits, never below 0: Duration.milliseconds, seconds, minutes
-   and hours (value =). Like a constructor's new, a number written in the code is checked
-   while compiling and gives the Duration; a number known only while running gives a
-   Result with a DurationError (NegativeDurationError or OverflowError). It has
-   to_milliseconds, equals, is_less_than and is_greater_than. await Clock.sleep(duration =)
+   Quantities, a number and its unit, never below 0 (see quantities): Duration(value = 10,
+   unit = DurationUnit.Seconds) and FileSize(value = 2, unit = FileSizeUnit.MegaBytes), whose
+   value and unit are read like fields. Like a constructor's new, one written in the code is
+   checked while compiling and gives the value itself; one known only while running gives a
+   Result with a DurationError (NegativeDurationError or OverflowError) or a FileSizeError
+   (NegativeFileSizeError or OverflowError): its milliseconds, or bytes, fit in 64 bits. A
+   Duration has to_milliseconds, equals, is_less_than and is_greater_than, comparing lengths
+   whatever their units; a FileSize has byte_count and to_text. await Clock.sleep(duration =)
    waits at least that long, through the event loop (a timer of vex_loop, the scheduler of
    vexc --run, setTimeout in the playground), so the other tasks go on; it gives Nothing.
    Tasks: variable page: Task<Result<Page, FetchError>> = spawn site.fetch(url = ...) starts
@@ -132,7 +135,8 @@
    AssertionError, ConversionError, DuplicateValueError, DuplicateKeyError, EmptyRangeError,
    NegativeLengthError, NegativeDurationError, TimeoutError (its message says the limit),
    RandomDecimalError (EmptyRangeError or OverflowError), DurationError
-   (NegativeDurationError or OverflowError), and OutputError: a built-in
+   (NegativeDurationError or OverflowError), FileSizeError (NegativeFileSizeError or
+   OverflowError), and OutputError: a built-in
    union of DiskFullError, BrokenPipeError and the other output errors. The errors of
    files and folders (file_errors), like FileNotFoundError, and their unions (file_unions).
    Projects: the program (platform console, module app) imports its other files with
@@ -257,8 +261,8 @@ and ty =
   | T_path  (* where a file or folder is, held as its text: Path(value = "src/main.vex") *)
   | T_file  (* a file, named by its path, held as the path's text: File(path = ...) *)
   | T_directory  (* a folder, named by its path, held as the path's text: Directory(path = ...) *)
-  | T_file_size  (* a number of bytes, from File.size() *)
-  | T_duration  (* a length of time, never negative: milliseconds, in 64 bits *)
+  | T_file_size  (* a number of a FileSizeUnit, never negative *)
+  | T_duration  (* a length of time, never negative: a number of a DurationUnit *)
   | T_line_reader  (* where the next line of a file starts: its path and a byte offset *)
   | T_line  (* a line of a file, and the reader of the lines after it *)
   | T_file_writer  (* a file open to add lines at its end, closed after its last use *)
@@ -1677,7 +1681,7 @@ let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
-  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "TimeoutError" :: List.map fst output_errors
+  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "NegativeFileSizeError" :: "TimeoutError" :: List.map fst output_errors
   @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst json_body_errors @ List.map fst http_errors
   @ List.map fst websocket_errors @ List.map fst websocket_connect_errors
 
@@ -1692,6 +1696,7 @@ let builtin_messages =
     ("EmptyRangeError", "The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them.");
     ("NegativeLengthError", "The length is negative: a length counts something, from 0.");
     ("NegativeDurationError", "The duration is negative: a duration counts time, from 0.");
+    ("NegativeFileSizeError", "The size is negative: a size counts bytes, from 0.");
     ("TimeoutError", "The wait took longer than its limit.");
     ("ConversionError", "The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
@@ -1749,15 +1754,23 @@ let path_of_parts parts = if parts <> [] && List.for_all path_part_valid parts t
 
 let path_join base part = if not (path_part_valid part) then None else Some (if base = "/" then "/" ^ part else base ^ "/" ^ part)
 
-(* A Duration counts milliseconds in 64 bits, never below 0: the milliseconds of a number
-   of each unit, or the error it gives. *)
-let duration_units = [ ("milliseconds", 1L); ("seconds", 1000L); ("minutes", 60_000L); ("hours", 3_600_000L) ]
+(* A number and its unit: each unit, with how many of the smallest one it holds. The
+   total, in the smallest unit, is never below 0 and fits in 64 bits. *)
+let quantities =
+  [
+    ("Duration", [ ("Milliseconds", 1L); ("Seconds", 1000L); ("Minutes", 60_000L); ("Hours", 3_600_000L) ]);
+    (* By powers of 1000, like FileSize's to_text. *)
+    ( "FileSize",
+      [ ("Bytes", 1L); ("KiloBytes", 1000L); ("MegaBytes", 1_000_000L); ("GigaBytes", 1_000_000_000L); ("TeraBytes", 1_000_000_000_000L) ] );
+  ]
 
-let duration_of unit (n : int64) =
-  let ms = Int64.mul n (List.assoc unit duration_units) in
-  if n < 0L then Error "NegativeDurationError"
-  else if Int64.div ms (List.assoc unit duration_units) <> n || ms < 0L then Error "OverflowError"
-  else Ok ms
+let quantity_total name (value : int64) unit = Int64.mul value (List.assoc unit (List.assoc name quantities))
+
+(* Why a number of a unit makes no value of this type, or None when it does. *)
+let quantity_error name (value : int64) unit =
+  if value < 0L then Some ("Negative" ^ name ^ "Error")
+  else if value > Int64.div Int64.max_int (List.assoc unit (List.assoc name quantities)) then Some "OverflowError"
+  else None
 
 (* The size of a file as people read it, by powers of 1000 like macOS: "512 bytes",
    "1.5 KB". Rounded to one digit after the dot, half up; "1 MB" rather than "1000 KB". *)
@@ -1780,7 +1793,8 @@ let file_size_text (n : int64) =
 let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
     ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]);
-    ("DurationError", [ "NegativeDurationError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]);
+    ("DurationError", [ "NegativeDurationError"; "OverflowError" ]);
+    ("FileSizeError", [ "NegativeFileSizeError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]);
     ("JsonError", List.map fst json_errors);
     ("JsonBodyError", List.map fst (json_errors @ json_body_errors));
     ("ServeError", [ "PortInUseError"; "PortPermissionError"; "AddressError" ]);
@@ -1792,11 +1806,11 @@ let builtin_unions =
   @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* What WebSockets add to the program importing them, like types it would declare itself:
@@ -1810,7 +1824,7 @@ let websocket_types : type_decl list =
       ("WebSocketText", [ field "String" "text" ]);
       ("WebSocketBytes", [ field "Bytes" "bytes" ]);
       ("WebSocketClose", [ field "Integer" "code"; field "String" "reason" ]);
-      ("WebSocketRequest", [ field "String" "url"; field "Integer" "max_message_size"; field "Duration" "ping_every" ]);
+      ("WebSocketRequest", [ field "String" "url"; field "FileSize" "max_message_size"; field "Duration" "ping_every" ]);
     ]
 
 let websocket_message : union_decl =
@@ -2133,7 +2147,7 @@ let methods =
        "1.5 KB". *)
     (T_file_size, "byte_count", [], T_integer);
     (T_file_size, "to_text", [], T_string);
-    (* A Duration counts milliseconds; it is compared like a number. *)
+    (* Durations are compared by their lengths, whatever their units. *)
     (T_duration, "to_milliseconds", [], T_integer);
     (T_duration, "equals", [ ("value", T_duration) ], T_boolean);
     (T_duration, "is_less_than", [ ("value", T_duration) ], T_boolean);
@@ -3059,10 +3073,12 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
       variants = List.map (fun v -> (v, no_pos)) rounding_variants;
       uimplements = [];
     };
-  (* HttpMethod, HttpStatus and HttpHeader too, for the HTTP server and client. *)
+  (* The units of quantities, and HttpMethod, HttpStatus and HttpHeader for the HTTP
+     server and client. *)
   List.iter
     (fun (n, vs) -> Hashtbl.add u.enums n { uname = n; upos = no_pos; members = []; variants = List.map (fun v -> (v, no_pos)) vs; uimplements = [] })
-    [ ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers) ];
+    (List.map (fun (n, units) -> (n ^ "Unit", List.map fst units)) quantities
+    @ [ ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers) ]);
   u
 
 (* Resolves every field, then refuses a type that holds itself: it could never be built. *)
@@ -3213,6 +3229,9 @@ let field_type u pos t f =
   | T_entry (k, _) when f = "key" -> k
   | T_entry (_, v) when f = "value" -> v
   | T_entry _ -> fail pos (sprintf "An Entry has no value \"%s\". Its values are: key, value." f)
+  | (T_duration | T_file_size) when f = "value" -> T_integer
+  | (T_duration | T_file_size) when f = "unit" -> T_enum (show_ty t ^ "Unit")
+  | T_duration | T_file_size -> fail pos (sprintf "%s has no field \"%s\". Its fields are: value, unit." (show_ty t) f)
   | _ ->
   match declared u t with
   | Some n -> (
@@ -3439,15 +3458,19 @@ let check_close_args args =
 
 (* The settings of a WebSocket, those written in the code. *)
 let check_socket_settings args =
+  let written_zero = List.exists (fun a -> a.arg_name = "value" && a.value.desc = Int 0L) in
   List.iter
     (fun a ->
       match (a.arg_name, a.value.desc) with
-      | "max_message_size", Int n when n < 1L ->
-          fail a.value.pos (sprintf "max_message_size counts the bytes of the largest message, from 1, so it cannot be %Ld." n)
-      | "ping_every", Static ("Duration", _, [ { value = { desc = Int 0L; _ }; _ } ]) ->
+      | "max_message_size", Call ("FileSize", q) when written_zero q ->
+          fail a.value.pos "max_message_size is the size of the largest message, from 1 byte, so it cannot be 0."
+      | "ping_every", Call ("Duration", q) when written_zero q ->
           fail a.value.pos "ping_every is how long the other side may stay silent before it is asked whether it is still there, so it cannot be 0."
       | _ -> ())
     args
+
+let quantity_example n value =
+  sprintf "%s(value = %Ld, unit = %sUnit.%s)" n value n (if n = "Duration" then "Seconds" else "Bytes")
 
 let rec infer (ctx : ctx) (env : (string * ty) list) (e : expr) : ty =
   let t = infer_desc ctx env e in
@@ -3650,18 +3673,37 @@ and infer_desc ctx env e : ty =
                       or make one from a text with .to_path(), which gives a Result." n)
       | T_async _ -> never_awaited v.pos
       | t -> fail v.pos (sprintf "%s(path = ...) takes a Path, but this is %s." n (with_article (show_ty t))))
-  (* An HTTP server's settings. A port or a largest body written in the code is checked
-     here; one known only while running is checked when the server starts. *)
+  (* A number and its unit. Like a constructor's new, one written in the code is checked here
+     and gives the value itself; one known only while running gives a Result. *)
+  | Call ((("Duration" | "FileSize") as n), args) -> (
+      let t = if n = "Duration" then T_duration else T_file_size in
+      check_args ctx env e.pos n [ ("value", T_integer); ("unit", T_enum (n ^ "Unit")) ] args;
+      match (List.find (fun a -> a.arg_name = "value") args, List.find (fun a -> a.arg_name = "unit") args) with
+      | { value = { desc = Int value; _ }; _ }, { value = { desc = Variant (_, unit, None); _ }; _ } -> (
+          let written = sprintf "%s(value = %Ld, unit = %sUnit.%s)" n value n unit in
+          match quantity_error n value unit with
+          | None -> t
+          | Some "OverflowError" ->
+              fail e.pos
+                (sprintf "%s is too %s, which holds up to %Ld %s." written
+                   (if n = "Duration" then "long for a Duration" else "large for a FileSize")
+                   Int64.max_int
+                   (if n = "Duration" then "milliseconds (about 292 million years)" else "bytes (about 9 million terabytes)"))
+          | Some _ ->
+              fail e.pos (sprintf "%s is negative: a %s, from 0." written (if n = "Duration" then "duration counts time" else "size counts bytes")))
+      | _ -> T_result (t, T_union (n ^ "Error")))
+  | Construct ((("Duration" | "FileSize") as n), _) ->
+      fail e.pos (sprintf "%s checks its values, so build it with %s(...), like %s." n n (quantity_example n 10L))
+  (* An HTTP server's settings. A port written in the code is checked here; one
+     known only while running is checked when the server starts. *)
   | Call ("HttpServer", args) ->
       check_args ctx env e.pos "HttpServer"
-        [ ("port", T_integer); ("max_body_size", T_integer); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
+        [ ("port", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
         args;
       List.iter
         (fun a ->
           match (a.arg_name, a.value.desc) with
           | "port", Int n when n < 1L || n > 65535L -> fail a.value.pos (sprintf "%Ld is not a port: a port is from 1 to 65535." n)
-          | "max_body_size", Int n when n < 0L ->
-              fail a.value.pos (sprintf "max_body_size counts the bytes of a request's body, from 0, so it cannot be %Ld." n)
           | _ -> ())
         args;
       T_http_server
@@ -3680,7 +3722,7 @@ and infer_desc ctx env e : ty =
       T_user ("WebSocketClose", [])
   (* A client's side: where, and the socket's settings. *)
   | (Call ("WebSocketRequest", args) | Construct ("WebSocketRequest", args)) when Hashtbl.mem ctx.unions.types "WebSocketRequest" ->
-      check_args ctx env e.pos "WebSocketRequest" [ ("url", T_string); ("max_message_size", T_integer); ("ping_every", T_duration) ] args;
+      check_args ctx env e.pos "WebSocketRequest" [ ("url", T_string); ("max_message_size", T_file_size); ("ping_every", T_duration) ] args;
       check_socket_settings args;
       websocket_request
   | Call ("WebSocket", _) ->
@@ -3908,30 +3950,11 @@ and infer_desc ctx env e : ty =
       check_args ctx env e.pos "Input.lines" [] args;
       T_input_reader
   | Static ("Input", m, _) -> fail e.pos (sprintf "Input has no function \"%s\". Available: Input.line(), Input.lines()." m)
-  (* A Duration from a number of a unit. Like a constructor's new, a number written in the
-     code is checked here and gives the Duration; one known only while running gives a
-     Result, with a NegativeDurationError or an OverflowError. *)
-  | Static ("Duration", (("milliseconds" | "seconds" | "minutes" | "hours") as m), args) -> (
-      check_args ctx env e.pos ("Duration." ^ m) [ ("value", T_integer) ] args;
-      match args with
-      | [ { value = { desc = Int n; _ }; _ } ] -> (
-          match duration_of m n with
-          | Ok _ -> T_duration
-          | Error "NegativeDurationError" ->
-              fail e.pos (sprintf "Duration.%s(value = %Ld) is negative: a duration counts time, from 0." m n)
-          | Error _ ->
-              fail e.pos
-                (sprintf "Duration.%s(value = %Ld) is too long for a Duration, which holds up to %Ld milliseconds (about 292 million years)." m n
-                   Int64.max_int))
-      | _ -> T_result (T_duration, T_union "DurationError"))
-  | Static ("Duration", m, _) ->
+  | Static ((("Duration" | "FileSize") as n), m, _) ->
       fail e.pos
-        (if List.exists (fun (t, name, _, _) -> t = T_duration && name = m) methods then
-           sprintf "%s is a function of Duration values, so it is called on a value: duration.%s(...)." m m
-         else
-           sprintf
-             "Duration has no function \"%s\". Available: Duration.milliseconds(value =), Duration.seconds(value =),\n\
-              Duration.minutes(value =), Duration.hours(value =)." m)
+        (if List.exists (fun (t, name, _, _) -> show_ty t = n && name = m) methods then
+           sprintf "%s is a function of %s values, so it is called on a value: %s.%s(...)." m n (if n = "Duration" then "duration" else "size") m
+         else sprintf "%s has no function \"%s\". Make one with its value and its unit: %s." n m (quantity_example n 10L))
   (* Waits for a duration, while the other tasks go on. It cannot fail. *)
   | Static ("Clock", "sleep", args) ->
       check_args ctx env e.pos "Clock.sleep" [ ("duration", T_duration) ] args;
@@ -3969,7 +3992,7 @@ and infer_desc ctx env e : ty =
           "HttpResponse.websocket(...) takes a handler, an async function given the WebSocket, which ends with a WebSocketClose.\n\
            Import them: from vex import WebSocket, then from vex import WebSocketClose";
       check_args ctx env e.pos "HttpResponse.websocket"
-        [ ("origins", T_list T_string); ("max_message_size", T_integer); ("ping_every", T_duration); ("handler", websocket_handler) ]
+        [ ("origins", T_list T_string); ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ]
         args;
       check_socket_settings args;
       List.iter
@@ -4076,10 +4099,10 @@ and infer_desc ctx env e : ty =
   | Static ("Path", "from_parts", args) ->
       check ctx env ((named_args e.pos "Path.from_parts" [ "parts" ] args) "parts") (T_list T_string);
       T_result (T_path, T_error "InvalidPathError")
-  | Static ((("Path" | "File" | "Directory" | "FileSize" | "LineReader" | "Line" | "FileWriter" | "InputReader" | "InputLine") as n), m, _) ->
+  | Static ((("Path" | "File" | "Directory" | "LineReader" | "Line" | "FileWriter" | "InputReader" | "InputLine") as n), m, _) ->
       let t =
         List.assoc n
-          [ ("Path", T_path); ("File", T_file); ("Directory", T_directory); ("FileSize", T_file_size); ("LineReader", T_line_reader);
+          [ ("Path", T_path); ("File", T_file); ("Directory", T_directory); ("LineReader", T_line_reader);
             ("Line", T_line); ("FileWriter", T_file_writer); ("InputReader", T_input_reader); ("InputLine", T_input_line) ]
       in
       fail e.pos
@@ -4088,7 +4111,6 @@ and infer_desc ctx env e : ty =
          else
            match n with
            | "Path" -> sprintf "Path has no function \"%s\". Available: Path.from_parts(parts = <List<String>>), or Path(value = \"src/main.vex\")." m
-           | "FileSize" -> sprintf "FileSize has no function \"%s\". A FileSize comes from file.size()." m
            | "LineReader" -> sprintf "LineReader has no function \"%s\". A LineReader comes from file.lines()." m
            | "Line" -> sprintf "Line has no function \"%s\". A Line comes from reader.next()." m
            | "FileWriter" -> sprintf "FileWriter has no function \"%s\". A FileWriter comes from file.writer()." m
@@ -4612,11 +4634,17 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
                (sprintf "Expected Decimal, but this is %s. Numbers are never converted: write Decimal(value = %s)"
                   (with_article (show_ty t))
                   (match e.desc with Int n -> Int64.to_string n | Float (_, text) -> text | _ -> ""))
+         | T_integer, (T_duration | T_file_size) ->
+             fail e.pos
+               (sprintf "Expected %s, but this is an Integer. A number alone does not say its unit, so write it too: %s" (show_ty expected)
+                  (match e.desc with
+                   | Int n -> quantity_example (show_ty expected) n
+                   | _ -> sprintf "%s(value = ..., unit = %sUnit.%s)" (show_ty expected) (show_ty expected) (if expected = T_duration then "Seconds" else "Bytes")))
          | T_integer, T_float when (match e.desc with Int _ -> true | _ -> false) ->
              fail e.pos
                (sprintf "Expected Float, but this is an Integer. Numbers are never converted: write %s.0"
                   (match e.desc with Int n -> Int64.to_string n | _ -> ""))
-         | _, T_result (v, _) when subtype u t v && (match e.desc with Call (n, _) -> is_upper n.[0] | Static ("Duration", _, _) -> true | _ -> false) ->
+         | _, T_result (v, _) when subtype u t v && (match e.desc with Call (n, _) -> is_upper n.[0] | _ -> false) ->
              fail e.pos
                (sprintf "Expected %s, but this is %s.\nEvery argument is a literal, so the compiler already checked this value: it cannot fail. Write the type %s."
                   (show_full u expected) (show_full u t) (show_full u t))
@@ -5793,8 +5821,7 @@ and value =
   | V_path of string
   | V_file of string  (* its path *)
   | V_directory of string  (* its path *)
-  | V_file_size of int64  (* a number of bytes *)
-  | V_duration of int64  (* milliseconds, never below 0 *)
+  | V_quantity of string * int64 * string  (* a Duration or a FileSize: its type, its number and its unit *)
   | V_line_reader of string * int64  (* a path, and where the next line starts *)
   | V_line of string * string * int64  (* its text, then the reader of the lines after it *)
   | V_file_writer of out_channel
@@ -5827,6 +5854,20 @@ and value =
   | V_stop of stop
   | V_web_socket of web_socket
   | V_socket of Unix.file_descr  (* a server already listening, spawned: see Spawn *)
+
+(* Duration(value =, unit =) or FileSize(value =, unit =), from its arguments' values: the
+   value itself when it was checked while compiling, and a Result otherwise. *)
+let make_quantity name args ~checked =
+  let unit = match List.assoc "unit" args with V_variant u | V_enum (_, u) -> u | _ -> failwith name in
+  let value = match List.assoc "value" args with V_int n -> n | _ -> failwith name in
+  if checked then V_quantity (name, value, unit)
+  else
+    match quantity_error name value unit with
+    | None -> V_ok (V_quantity (name, value, unit))
+    | Some error -> V_error (V_builtin_error error)
+
+(* The milliseconds of a Duration, or the bytes of a FileSize. *)
+let total_of = function V_quantity (n, value, unit) -> quantity_total n value unit | _ -> failwith "a quantity"
 
 exception Give_up
 exception Returned of value
@@ -6110,12 +6151,14 @@ let builtin_method rv m av =
   | V_path a, "equals" -> ( match arg "value" with V_path b -> V_bool (a = b) | _ -> raise Give_up)
   | V_path a, "to_string" -> V_string a
   | (V_file a | V_directory a), "path" -> V_path a
-  | V_file_size n, "byte_count" -> V_int n
-  | V_file_size n, "to_text" -> V_string (file_size_text n)
-  | V_duration n, "to_milliseconds" -> V_int n
-  | V_duration a, (("equals" | "is_less_than" | "is_greater_than") as m) -> (
+  | V_quantity (n, value, unit), ("byte_count" | "to_milliseconds") -> V_int (quantity_total n value unit)
+  | V_quantity (n, value, unit), "to_text" -> V_string (file_size_text (quantity_total n value unit))
+  | V_quantity (n, value, unit), (("equals" | "is_less_than" | "is_greater_than") as m) -> (
+      let a = quantity_total n value unit in
       match arg "value" with
-      | V_duration b -> V_bool (match m with "equals" -> a = b | "is_less_than" -> a < b | _ -> a > b)
+      | V_quantity (n, value, unit) ->
+          let b = quantity_total n value unit in
+          V_bool (match m with "equals" -> a = b | "is_less_than" -> a < b | _ -> a > b)
       | _ -> raise Give_up)
   | V_file p, "lines" -> V_line_reader (p, 0L)
   | V_line (text, _, _), "text" -> V_string text
@@ -6189,6 +6232,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
   let field v f =
     match v with
     | V_record (_, fs) -> ( match List.assoc_opt f fs with Some v -> v | None -> raise Give_up)
+    | V_quantity (_, value, unit) -> if f = "value" then V_int value else V_variant unit
     | _ -> raise Give_up
   in
   let text_of = function
@@ -6215,6 +6259,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | V_decimal (da, sa), V_decimal (db, sb) -> decimal_compare (da, sa) (db, sb) = 0
     | V_symbol x, V_symbol y -> x = y
     | V_bytes x, V_bytes y -> x = y
+    | V_quantity _, V_quantity _ -> total_of a = total_of b
     | (V_int _ | V_float _ | V_string _ | V_bool _ | V_none | V_nothing), _ -> a = b
     | _ -> raise Give_up
   in
@@ -6264,6 +6309,8 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         | None -> raise Give_up)
     | Call (("[map]" | "Entry" | "[entry]"), _) | Empty_set _ | Static_of _ -> raise Give_up
     | Call ("Path", [ a ]) -> ( match eval env a.value with V_string p -> V_path p | _ -> raise Give_up)
+    | Call ((("Duration" | "FileSize") as n), args) ->
+        make_quantity n (args_of args) ~checked:(match e.ty with Some (T_result _) -> false | _ -> true)
     | Call ("File", [ a ]) -> ( match eval env a.value with V_path p -> V_file p | _ -> raise Give_up)
     | Call ("Directory", [ a ]) -> ( match eval env a.value with V_path p -> V_directory p | _ -> raise Give_up)
     | Call (name, args) when is_upper name.[0] -> (
@@ -7867,8 +7914,8 @@ static int vex_http_status_of(int code) {
 }
 
 /* Settings and stops. */
-__attribute__((unused)) static vex_HttpServer vex_http_server(int64_t port, int64_t max_body, int64_t header_ms, int64_t stop_ms) {
-  return (vex_HttpServer){ port, max_body < 0 ? 0 : max_body, header_ms, stop_ms };
+__attribute__((unused)) static vex_HttpServer vex_http_server(int64_t port, vex_FileSize max_body, vex_Duration header, vex_Duration stop) {
+  return (vex_HttpServer){ port, vex_FileSize_total(max_body), vex_Duration_total(header), vex_Duration_total(stop) };
 }
 __attribute__((unused)) static vex_Stop vex_http_stop_new(int on_signal) {
   struct vex_StopCell *s = vex_alloc(sizeof *s);
@@ -8818,7 +8865,8 @@ static void vex_fetch_http_cancel(vex_Frame *f) {
   }
 }
 /* The limit starts when the send is awaited. */
-__attribute__((unused)) static vex_Frame *vex_HttpRequest_send(vex_HttpRequest r, int64_t within) {
+__attribute__((unused)) static vex_Frame *vex_HttpRequest_send(vex_HttpRequest r, vex_Duration limit) {
+  int64_t within = vex_Duration_total(limit);
   vex_Fetch *F = vex_frame_new(sizeof *F, vex_fetch_step, vex_fetch_http_cancel);
   F->request = vex_http_share(r);
   F->fd = -1;
@@ -9432,7 +9480,8 @@ static void vex_ws_receive_cancel(vex_Frame *f) {
     vex_free(F->result.value.value);
   }
 }
-__attribute__((unused)) static vex_Frame *vex_WebSocket_receive(vex_WebSocket ws, int64_t within) {
+__attribute__((unused)) static vex_Frame *vex_WebSocket_receive(vex_WebSocket ws, vex_Duration limit) {
+  int64_t within = vex_Duration_total(limit);
   vex_F_ws_receive *F = vex_frame_new(sizeof *F, vex_ws_receive_step, vex_ws_receive_cancel);
   F->ws = vex_http_share(ws);
   F->limit = within;
@@ -9502,13 +9551,13 @@ static vex_F_ws_send *vex_ws_sending(vex_WebSocket ws, int64_t within) {
   F->until = vex_sleep_until(within);
   return F;
 }
-__attribute__((unused)) static vex_Frame *vex_WebSocket_send(vex_WebSocket ws, const char *text, int64_t within) {
-  vex_F_ws_send *F = vex_ws_sending(ws, within);
+__attribute__((unused)) static vex_Frame *vex_WebSocket_send(vex_WebSocket ws, const char *text, vex_Duration within) {
+  vex_F_ws_send *F = vex_ws_sending(ws, vex_Duration_total(within));
   F->text = vex_share(text);
   return &F->frame;
 }
-__attribute__((unused)) static vex_Frame *vex_WebSocket_send_bytes(vex_WebSocket ws, vex_Bytes bytes, int64_t within) {
-  vex_F_ws_send *F = vex_ws_sending(ws, within);
+__attribute__((unused)) static vex_Frame *vex_WebSocket_send_bytes(vex_WebSocket ws, vex_Bytes bytes, vex_Duration within) {
+  vex_F_ws_send *F = vex_ws_sending(ws, vex_Duration_total(within));
   vex_retain(bytes.items);
   F->bytes = bytes;
   return &F->frame;
@@ -9605,7 +9654,7 @@ static void vex_ws_end(vex_WebSocket ws) {
   }
   vex_ws_release(ws);
 }
-static vex_HttpResponse vex_http_response_websocket(vex_List_String origins, int64_t max, int64_t ping, vex_AsyncFn_WebSocket_to_WebSocketClose handler) {
+static vex_HttpResponse vex_http_response_websocket(vex_List_String origins, vex_FileSize max, vex_Duration ping, vex_AsyncFn_WebSocket_to_WebSocketClose handler) {
   vex_ws_hooks.release = vex_ws_open_release;
   vex_ws_hooks.upgrade = vex_ws_upgrade;
   vex_ws_hooks.take = vex_ws_take;
@@ -9615,8 +9664,8 @@ static vex_HttpResponse vex_http_response_websocket(vex_List_String origins, int
   vex_HttpResponse r = vex_http_response_new(vex_http_status_of(426), 0, vex_http_bytes("", 0));
   struct vex_WsOpen *o = vex_alloc(sizeof *o);
   o->origins = origins;
-  o->max = max;
-  o->ping = ping;
+  o->max = vex_FileSize_total(max);
+  o->ping = vex_Duration_total(ping);
   o->handler = handler;
   r->open = o;
   return r;
@@ -9889,7 +9938,8 @@ let rec c_type = function
   | T_user (n, args) -> "vex_T_" ^ instance n args
   | T_param p -> failwith ("type parameter left in generated code: " ^ p)
   | T_string | T_symbol | T_path | T_file | T_directory -> "const char *"
-  | T_file_size | T_duration -> "int64_t"
+  | T_file_size -> "vex_FileSize"
+  | T_duration -> "vex_Duration"
   | T_line_reader -> "vex_LineReader"
   | T_line -> "vex_Line"
   | T_file_writer -> "vex_FileWriter"
@@ -10426,6 +10476,16 @@ let generate (prog : program) (c : checked) : string =
     | T_async t -> need t
     | T_task t -> need t
     | T_channel t | T_sender t -> need t; need (T_maybe t)
+    (* A number and its unit, and its total in the smallest unit: a tag is the unit's place
+       from 1. *)
+    | (T_duration | T_file_size) when not (List.mem (mangle t) !defined) ->
+        let n = mangle t in
+        defined := n :: !defined;
+        need (T_enum (n ^ "Unit"));
+        bprintf structs "typedef struct { int64_t f_value; vex_E_%sUnit f_unit; } %s;\n" n (c_type t);
+        bprintf structs "__attribute__((unused)) static const int64_t vex_%s_units[] = { 0%s };\n" n
+          (String.concat "" (List.map (fun (_, u) -> sprintf ", %LdLL" u) (List.assoc n quantities)));
+        bprintf structs "__attribute__((unused)) static int64_t vex_%s_total(%s a) { return a.f_value * vex_%s_units[a.f_unit.tag]; }\n" n (c_type t) n
     (* An enumerable: the variant's tag, its place from 1. *)
     | T_enum _ when not (List.mem ("enum " ^ mangle t) !defined) ->
         defined := ("enum " ^ mangle t) :: !defined;
@@ -10482,6 +10542,7 @@ let generate (prog : program) (c : checked) : string =
   need (T_list T_test);
   need (T_result (T_maybe T_string, T_union "InputError"));
   need (T_result (T_duration, T_union "DurationError"));
+  need (T_result (T_file_size, T_union "FileSizeError"));
   (* What the HTTP runtime uses, in every program: it is only there when it is used. *)
   need (T_enum "HttpMethod");
   need (T_enum "HttpStatus");
@@ -10564,7 +10625,8 @@ let generate (prog : program) (c : checked) : string =
   let rec eq t a b =
     let t = sub t in
     match t with
-    | T_integer | T_float | T_duration -> sprintf "(%s == %s)" a b
+    | T_integer | T_float -> sprintf "(%s == %s)" a b
+    | T_duration -> sprintf "vex_Duration_equals(%s, %s)" a b
     | T_decimal -> sprintf "(vex_decimal_compare(%s, %s) == 0)" a b
     | T_string | T_symbol -> sprintf "(strcmp(%s, %s) == 0)" a b
     | T_bytes -> sprintf "vex_Bytes_equals(%s, %s)" a b
@@ -10582,7 +10644,6 @@ let generate (prog : program) (c : checked) : string =
     | T_bytes -> sprintf "vex_bytes_text(%s)" x
     | T_boolean -> sprintf "vex_boolean_text(%s)" x
     | T_nothing -> "VEX_TEXT(\"Nothing\")"
-    | T_duration -> sprintf "vex_duration_text(%s)" x
     | t -> sprintf "%s(%s)" (helper "show" t) x
   and helper kind t =
     let t = sub t in
@@ -10638,6 +10699,11 @@ let generate (prog : program) (c : checked) : string =
                 (leaves unions (T_oneof n))
             in
             sprintf "  switch (a.type) {\n%s  }\n  return VEX_TEXT(\"\");\n" (String.concat "" cases)
+        | "show", (T_duration | T_file_size) ->
+            let n = mangle t in
+            sprintf "  return %s;\n"
+              (concat
+                 [ c_string (n ^ "(value = "); show T_integer "a.f_value"; c_string ", unit = "; show (T_enum (n ^ "Unit")) "a.f_unit"; "VEX_TEXT(\")\")" ])
         | "show", T_enum n ->
             let cases =
               List.map
@@ -11254,9 +11320,14 @@ let generate (prog : program) (c : checked) : string =
     (* A path, a file and a folder are each the path's text. *)
     | Call ("Path", [ a ]) -> gen ret a.value
     | Call (("File" | "Directory"), [ a ]) -> gen ret a.value
+    (* A quantity written in the code was checked while compiling: the value itself. *)
+    | Call ((("Duration" | "FileSize") as n), args) ->
+        let arg f = (List.find (fun a -> a.arg_name = f) args).value in
+        if is_result (ty_of e) then gen_call ret (sprintf "vex_%s_of" n) [] [ ("value", T_integer); ("unit", T_enum (n ^ "Unit")) ] args
+        else sprintf "((vex_%s){ %s, %s })" n (gen ret (arg "value")) (gen ret (arg "unit"))
     (* HTTP values: their arguments in written order, given to the runtime, which keeps them. *)
     | Call ("HttpServer", args) ->
-        gen_call ret "vex_http_server" [] [ ("port", T_integer); ("max_body_size", T_integer); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
+        gen_call ret "vex_http_server" [] [ ("port", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
     | Call ("HttpRequest", args) ->
         gen_call ret "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes) ] args
     | Call ("Stop", []) -> "vex_http_stop_new(0)"
@@ -11293,10 +11364,6 @@ let generate (prog : program) (c : checked) : string =
         sprintf "({ %svex_random_%s(%s); })" (String.concat "" decls) m (String.concat ", " passed)
     | Static ("Random", "boolean", []) -> "((int)(vex_random_u64() & 1))"
     | Static ("Input", "line", []) -> "vex_input_line()"
-    (* A written number was checked while compiling: the milliseconds themselves. *)
-    | Static ("Duration", m, [ { value = { desc = Int n; _ }; _ } ]) -> (
-        match duration_of m n with Ok ms -> sprintf "((int64_t)%LdLL)" ms | Error _ -> assert false)
-    | Static ("Duration", m, [ a ]) -> sprintf "vex_duration_of(%s, %LdLL)" (gen ret a.value) (List.assoc m duration_units)
     (* Clock.sleep waited at its statement's pause point (see pause_point). *)
     | Static ("Clock", "sleep", [ _ ]) -> "0"
     | Static ("Input", "lines", []) -> "vex_input_lines()"
@@ -11337,7 +11404,7 @@ let generate (prog : program) (c : checked) : string =
     | Static ("Test", "run", [ a ]) ->
         test_runner ();
         sprintf "vex_test_run(%s)" (gen ret a.value)
-    | Static ("Assert", "equal", args) when (match ty_of (List.hd args).value with T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
+    | Static ("Assert", "equal", args) when (match ty_of (List.hd args).value with T_duration | T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
         let t = ty_of (List.hd args).value in
         (* The arguments in written order; the message shows the expected value first. *)
         let temps = List.map (fun a -> (a.arg_name, fresh ())) args in
@@ -11374,7 +11441,7 @@ let generate (prog : program) (c : checked) : string =
     | Static ("HttpResponse", "bytes", args) ->
         gen_call ret "vex_http_response_bytes" [] [ ("status", T_enum "HttpStatus"); ("bytes", T_bytes); ("content_type", T_string) ] args
     | Static ("HttpResponse", "websocket", args) ->
-        gen_call ret "vex_http_response_websocket" [] [ ("origins", T_list T_string); ("max_message_size", T_integer); ("ping_every", T_duration); ("handler", websocket_handler) ] args
+        gen_call ret "vex_http_response_websocket" [] [ ("origins", T_list T_string); ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ] args
     | Static ("HttpResponse", "json", args) ->
         (* The status, then the value, written as JSON like to_json(). *)
         let status = List.find (fun a -> a.arg_name = "status") args and value = List.find (fun a -> a.arg_name = "value") args in
@@ -11420,7 +11487,7 @@ let generate (prog : program) (c : checked) : string =
     | Method (receiver, "receive", [ w ]) when (match sub (ty_of receiver) with T_channel _ -> true | _ -> false) ->
         let t = match sub (ty_of receiver) with T_channel t -> t | _ -> assert false in
         let x = fresh () in
-        sprintf "({ vex_ChanEnd *%s = %s; vex_chan_receive(%s, %s, %s); })" x (gen ret receiver) x (chan_drop t) (gen ret w.value)
+        sprintf "({ vex_ChanEnd *%s = %s; vex_chan_receive(%s, %s, vex_Duration_total(%s)); })" x (gen ret receiver) x (chan_drop t) (gen ret w.value)
     | Method (receiver, "send", args) when (match sub (ty_of receiver) with T_sender _ -> true | _ -> false) ->
         let t = match sub (ty_of receiver) with T_sender t -> t | _ -> assert false in
         let x = fresh () and b = fresh () and w = fresh () in
@@ -11428,7 +11495,7 @@ let generate (prog : program) (c : checked) : string =
         let temps = List.map (fun a -> (a.arg_name, fresh (), a.value)) args in
         let decls = List.map (fun (_, tmp, v) -> sprintf "%s %s = %s; " (c_type (ty_of v)) tmp (gen ret v)) temps in
         let tmp n = let _, t, _ = List.find (fun (x, _, _) -> x = n) temps in t in
-        sprintf "({ vex_Chan *%s = %s; %s%s *%s = vex_alloc(sizeof(%s)); *%s = %s; int64_t %s = %s; vex_chan_send(%s, %s, %s); })" x (gen ret receiver)
+        sprintf "({ vex_Chan *%s = %s; %s%s *%s = vex_alloc(sizeof(%s)); *%s = %s; int64_t %s = vex_Duration_total(%s); vex_chan_send(%s, %s, %s); })" x (gen ret receiver)
           (String.concat "" decls) (c_type t) b (c_type t) b (tmp "value") w (tmp "within") x b w
     | Method (receiver, m, args) when (match ty_of receiver with T_list _ -> true | _ -> false) ->
         gen_list_method ret e receiver m args
@@ -11492,9 +11559,9 @@ let generate (prog : program) (c : checked) : string =
           Hashtbl.add made name ();
           let view = async_view t and drop = chan_drop t in
           bprintf bodies
-            "\nstatic vex_Frame *%s(%s r, int64_t within, %s h) {\n  return vex_ws_open(r.f_url, r.f_max_message_size, r.f_ping_every, within, h.fn, h.env, __builtin_offsetof(%s, result), sizeof(%s), %s);\n}\n"
+            "\nstatic vex_Frame *%s(%s r, vex_Duration within, %s h) {\n  return vex_ws_open(r.f_url, vex_FileSize_total(r.f_max_message_size), vex_Duration_total(r.f_ping_every), vex_Duration_total(within), h.fn, h.env, __builtin_offsetof(%s, result), sizeof(%s), %s);\n}\n"
             name (c_type websocket_request) (c_type handler) view (c_type t) drop;
-          bprintf prototypes "static vex_Frame *%s(%s r, int64_t within, %s h);\n" name (c_type websocket_request) (c_type handler)
+          bprintf prototypes "static vex_Frame *%s(%s r, vex_Duration within, %s h);\n" name (c_type websocket_request) (c_type handler)
         end;
         let r = fresh () in
         gen_call ~borrow:true ~after:(release websocket_request r) ret name
@@ -12251,7 +12318,7 @@ let generate (prog : program) (c : checked) : string =
     | Some (_, { desc = Static ("Clock", "sleep", [ a ]); _ }) ->
         let until = frame_field "int64_t" (fresh ()) in
         let d = gen ret a.value in
-        sprintf "%s = vex_sleep_until(%s);\n  VEX_SLEEP(%d, %s);\n  " until d (point ()) until
+        sprintf "%s = vex_sleep_until(vex_Duration_total(%s));\n  VEX_SLEEP(%d, %s);\n  " until d (point ()) until
     | Some (_, { desc = Method (r, "next", _); _ }) when sub (ty_of r) = T_input_reader ->
         sprintf "VEX_WAIT_INPUT(%d);\n  " (point ())
     | Some (a, ({ desc = Method (receiver, (("map" | "filter" | "find" | "aggregate") as m), args); _ } as call))
@@ -12275,7 +12342,7 @@ let generate (prog : program) (c : checked) : string =
               "({ %s vex_r; if (%s) { vex_cancel_task(%s); vex_task_free(%s); vex_r = (%s){ .ok = 0, .error = vex_task_timeout(%s) }; } else vex_r = (%s){ .ok = 1, .value = VEX_TASK_TAKE(%s, %s) }; vex_r; })"
               rc late task task rc ms rc (async_view t) task )
           :: !replaced;
-        sprintf "%s = %s;
+        sprintf "%s = vex_Duration_total(%s);
   %s = vex_sleep_until(%s);
   VEX_AWAIT_TASK_WITHIN(%d, %s, %s, %s);
   " ms d until ms n task until late
@@ -13213,9 +13280,9 @@ static Result_Nothing_Error vex_File_move(const char *from, const char *to) {
 }
 static Result_FileSize_Error vex_File_size(const char *path) {
   struct stat st;
-  if (stat(path, &st) != 0) return (Result_FileSize_Error){ 0, 0, vex_fs_error(errno, VEX_KIND_FileNotFoundError) };
-  if (S_ISDIR(st.st_mode)) return (Result_FileSize_Error){ 0, 0, vex_fs_kind(VEX_KIND_NotAFileError) };
-  return (Result_FileSize_Error){ 1, (int64_t)st.st_size, vex_fs_kind(0) };
+  if (stat(path, &st) != 0) return (Result_FileSize_Error){ .ok = 0, .error = vex_fs_error(errno, VEX_KIND_FileNotFoundError) };
+  if (S_ISDIR(st.st_mode)) return (Result_FileSize_Error){ .ok = 0, .error = vex_fs_kind(VEX_KIND_NotAFileError) };
+  return (Result_FileSize_Error){ .ok = 1, .value = { (int64_t)st.st_size, { 1 } } };
 }
 static Result_Nothing_Error vex_File_delete(const char *path) {
   struct stat st;
@@ -13490,8 +13557,9 @@ static Result_Nothing_Error vex_FileWriter_append_line(vex_FileWriter w, const c
 }
 /* A size: the exact number of bytes, and as people read it, by powers of 1000. The same
    steps as file_size_text in vexc --run. */
-static int64_t vex_FileSize_byte_count(int64_t a) { return a; }
-static const char *vex_FileSize_to_text(int64_t a) {
+static int64_t vex_FileSize_byte_count(vex_FileSize a) { return vex_FileSize_total(a); }
+static const char *vex_FileSize_to_text(vex_FileSize size) {
+  int64_t a = vex_FileSize_total(size);
   char text[64];
   if (a < 1000) snprintf(text, sizeof text, a == 1 ? "1 byte" : "%lld bytes", (long long)a);
   else {
@@ -13508,25 +13576,20 @@ static const char *vex_FileSize_to_text(int64_t a) {
   }
   return vex_concat(1, text);
 }
-/* A Duration counts milliseconds, never below 0: the same steps as duration_of in vexc
-   --run, for a number known only while running (a written one is checked while compiling). */
-static Result_Duration_Error vex_duration_of(int64_t value, int64_t unit) {
-  int64_t ms;
-  if (value < 0) return (Result_Duration_Error){ 0, 0, (VexError){ VEX_KIND_NegativeDurationError, 0, 0 } };
-  if (__builtin_mul_overflow(value, unit, &ms)) return (Result_Duration_Error){ 0, 0, (VexError){ VEX_KIND_OverflowError, 0, 0 } };
-  return (Result_Duration_Error){ 1, ms, (VexError){ 0, 0, 0 } };
-}
-static int64_t vex_Duration_to_milliseconds(int64_t a) { return a; }
-static int vex_Duration_equals(int64_t a, int64_t b) { return a == b; }
-static int vex_Duration_is_less_than(int64_t a, int64_t b) { return a < b; }
-static int vex_Duration_is_greater_than(int64_t a, int64_t b) { return a > b; }
-/* As Vex writes it, for Assert.equal: Duration.milliseconds(value = 500). */
-static const char *vex_duration_text(int64_t a) {
-  const char *n = vex_integer_to_text(a);
-  const char *r = vex_concat(3, "Duration.milliseconds(value = ", n, ")");
-  vex_release_text(n);
-  return r;
-}
+/* A number and its unit known only while running (written ones are checked while
+   compiling): the same steps as quantity_error in vexc --run. */
+#define VEX_QUANTITY(Name) \
+  static Result_##Name##_Error vex_##Name##_of(int64_t value, vex_E_##Name##Unit unit) { \
+    if (value < 0) return (Result_##Name##_Error){ .ok = 0, .error = { VEX_KIND_Negative##Name##Error, 0, 0 } }; \
+    if (value > INT64_MAX / vex_##Name##_units[unit.tag]) return (Result_##Name##_Error){ .ok = 0, .error = { VEX_KIND_OverflowError, 0, 0 } }; \
+    return (Result_##Name##_Error){ .ok = 1, .value = { value, unit } }; \
+  }
+VEX_QUANTITY(Duration)
+VEX_QUANTITY(FileSize)
+static int64_t vex_Duration_to_milliseconds(vex_Duration a) { return vex_Duration_total(a); }
+static int vex_Duration_equals(vex_Duration a, vex_Duration b) { return vex_Duration_total(a) == vex_Duration_total(b); }
+static int vex_Duration_is_less_than(vex_Duration a, vex_Duration b) { return vex_Duration_total(a) < vex_Duration_total(b); }
+static int vex_Duration_is_greater_than(vex_Duration a, vex_Duration b) { return vex_Duration_total(a) > vex_Duration_total(b); }
 static int vex_Symbol_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }
 static double vex_Integer_to_float(int64_t a) { return (double)a; }
 /* A number written the way Vex writes one: -12, or 2.5 when decimals are allowed. */
@@ -15011,7 +15074,6 @@ VEX_ASSERT_EQUAL(Decimal, vex_Decimal, vex_decimal_compare(actual, expected) == 
 static const char *vex_symbol_text(const char *r) { return vex_concat(3, "Symbol(value = \"", r, "\")"); }
 VEX_ASSERT_EQUAL(Symbol, const char *, strcmp(actual, expected) == 0, vex_symbol_text)
 VEX_ASSERT_EQUAL(Bytes, vex_Bytes, vex_Bytes_equals(actual, expected), vex_bytes_text)
-VEX_ASSERT_EQUAL(Duration, int64_t, actual == expected, vex_duration_text)
 
 /* Test.run: runs each test in order, prints one line for it, then a summary. The exit
    code is 0 when every test passed, 1 otherwise, or when the output failed. */
@@ -17173,6 +17235,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
   let field v f =
     match v with
     | V_record (_, fs) -> ( match List.assoc_opt f fs with Some v -> v | None -> failwith ("no field " ^ f))
+    | V_quantity (n, value, unit) -> if f = "value" then V_int value else V_enum (n ^ "Unit", unit)
     | _ -> failwith ("no record for the field " ^ f)
   in
   let ty_of (e : expr) = match e.ty with Some t -> t | None -> failwith "an expression without a type" in
@@ -17200,6 +17263,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         && List.for_all (fun (k, v) -> match List.find_opt (fun (k', _) -> same k k') ys with Some (_, w) -> same v w | None -> false) xs
     | V_set xs, V_set ys -> List.length xs = List.length ys && List.for_all (has ys) xs
     | V_float x, V_float y -> x = y
+    | V_quantity _, V_quantity _ -> total_of a = total_of b
     | _ -> a = b
   in
   let find_key m k = List.find_opt (fun (k', _) -> same k k') m in
@@ -17214,7 +17278,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | T_bytes, V_bytes b -> bytes_text b
     | T_boolean, V_bool b -> if b then "Boolean.True" else "Boolean.False"
     | T_nothing, _ -> "Nothing"
-    | T_duration, V_duration n -> sprintf "Duration.milliseconds(value = %Ld)" n
+    | _, V_quantity (n, value, unit) -> sprintf "%s(value = %Ld, unit = %sUnit.%s)" n value n unit
     | _, V_enum (n, x) -> n ^ "." ^ x
     | T_oneof _, V_record (n, _) | T_contract _, V_record (n, _) -> show (T_user (n, [])) v
     | T_user (n, args), V_record (_, fs) ->
@@ -17285,10 +17349,12 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | Call ("Path", [ a ]) -> ( match eval env a.value with V_string p -> V_path p | _ -> failwith "Path")
     | Call ("File", [ a ]) -> ( match eval env a.value with V_path p -> V_file p | _ -> failwith "File")
     | Call ("Directory", [ a ]) -> ( match eval env a.value with V_path p -> V_directory p | _ -> failwith "Directory")
+    | Call ((("Duration" | "FileSize") as n), args) ->
+        make_quantity n (args_of args) ~checked:(match e.ty with Some (T_result _) -> false | _ -> true)
     | Call ("HttpServer", args) -> (
         let av = args_of args in
         match (lookup av "port", lookup av "max_body_size", lookup av "header_timeout", lookup av "stop_timeout") with
-        | V_int port, V_int body, V_duration header, V_duration stop -> V_http_server (port, max 0L body, header, stop)
+        | V_int port, body, header, stop -> V_http_server (port, total_of body, total_of header, total_of stop)
         | _ -> failwith "HttpServer")
     | Call ("HttpRequest", args) -> (
         let av = args_of args in
@@ -17307,11 +17373,11 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
           | _ -> failwith "handler"
         in
         match (lookup av "origins", lookup av "max_message_size", lookup av "ping_every") with
-        | V_list origins, V_int max, V_duration ping ->
+        | V_list origins, max, ping ->
             let origins = List.map (function V_string o -> o | _ -> failwith "origins") origins in
             V_http_response
               { s_status = "UpgradeRequired"; s_broken = false; s_headers = []; s_body = "";
-                s_open = Some { o_origins = origins; o_max = max; o_ping = ping; o_handler = run } }
+                s_open = Some { o_origins = origins; o_max = total_of max; o_ping = total_of ping; o_handler = run } }
         | _ -> failwith "websocket")
     | Static ("HttpResponse", m, args) -> (
         let av = args_of args in
@@ -17364,22 +17430,11 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         | Ok (Some line) -> V_ok (V_some (V_string line))
         | Error name -> error name)
     | Static ("Input", "lines", []) -> V_input_reader { state = Unread }
-    (* A written number was checked while compiling, so it gives the Duration itself. *)
-    | Static ("Duration", m, [ a ]) -> (
-        match (eval env a.value, duration_of m) with
-        | V_int n, of_unit -> (
-            match (of_unit n, a.value.desc) with
-            | Ok ms, Int _ -> V_duration ms
-            | Ok ms, _ -> V_ok (V_duration ms)
-            | Error name, _ -> error name)
-        | _ -> failwith "Duration")
     (* Always through the scheduler, so even a sleep of 0 gives the other tasks a turn. *)
-    | Static ("Clock", "sleep", [ a ]) -> (
-        match eval env a.value with
-        | V_duration ms ->
-            Effect.perform (Wait (Time (Unix.gettimeofday () +. (Int64.to_float ms /. 1000.))));
-            V_nothing
-        | _ -> failwith "Clock.sleep")
+    | Static ("Clock", "sleep", [ a ]) ->
+        let ms = total_of (eval env a.value) in
+        Effect.perform (Wait (Time (Unix.gettimeofday () +. (Int64.to_float ms /. 1000.))));
+        V_nothing
     | Static ("Symbol", "from_codes", [ a ]) -> (
         let codes =
           match eval env a.value with
@@ -17480,7 +17535,8 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | Await { desc = Method (({ desc = Var _; ty = Some (T_task _); _ } as v), "within", [ w ]); _ } -> (
         stop_point ();
         match (eval env v, eval env w.value) with
-        | V_task c, V_duration ms ->
+        | V_task c, limit ->
+            let ms = total_of limit in
             let until = limit_end ms in
             if c.task_result = None then wait_for (Joined_until (c, until));
             (match c.task_result with
@@ -17581,10 +17637,10 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         let arg n = lookup av n in
         match rv with
         | V_channel ch when m = "sender" -> V_sender ch
-        | V_channel ch when m = "receive" -> (
-            match arg "within" with V_duration ms -> chan_receive ch ms | _ -> failwith "receive")
-        | V_sender ch when m = "send" -> (
-            match arg "within" with V_duration ms -> chan_send ch (arg "value") ms | _ -> failwith "send")
+        | V_channel ch when m = "receive" -> chan_receive ch (total_of (arg "within"))
+        | V_sender ch when m = "send" ->
+            let ms = total_of (arg "within") in
+            chan_send ch (arg "value") ms
         | V_http_server (port, _, _, _) when m = "serve" -> (
             let stop = match arg "until" with V_stop s -> s | _ -> failwith "serve" in
             let handler = arg "handler" in
@@ -17615,13 +17671,10 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
                     | None -> error "InvalidHeaderError")
                 | _ -> failwith "with_header")
             | "send" -> (
-                match arg "within" with
-                | V_duration ms -> (
-                    match http_send r ms with
-                    | Ok resp -> V_ok (V_http_response resp)
-                    | Error (`Named name) -> error name
-                    | Error (`Late text) -> V_error (V_message_error ("TimeoutError", text)))
-                | _ -> failwith "send")
+                match http_send r (total_of (arg "within")) with
+                | Ok resp -> V_ok (V_http_response resp)
+                | Error (`Named name) -> error name
+                | Error (`Late text) -> V_error (V_message_error ("TimeoutError", text)))
             | _ -> failwith ("HttpRequest." ^ m))
         | V_http_response r -> (
             match m with
@@ -17640,15 +17693,16 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         | V_enum ("HttpStatus", v) when m = "code" -> V_int (Int64.of_int (http_status_code v))
         | V_record ("WebSocketRequest", _) when m = "open" && not (Hashtbl.mem c.methods_tbl ("WebSocketRequest", m)) -> (
             let result = ref V_nothing in
-            match (field rv "url", field rv "max_message_size", field rv "ping_every", arg "within") with
-            | V_string url, V_int max, V_duration ping, V_duration ms -> (
-                match ws_open url ~max ~ping ms (fun ws -> result := apply (arg "handler") [ V_web_socket ws ]) with
+            match field rv "url" with
+            | V_string url -> (
+                let max = total_of (field rv "max_message_size") and ping = total_of (field rv "ping_every") in
+                match ws_open url ~max ~ping (total_of (arg "within")) (fun ws -> result := apply (arg "handler") [ V_web_socket ws ]) with
                 | Ok () -> V_ok !result
                 | Error (`Named name) -> error name
                 | Error (`Message (kind, text)) -> V_error (V_message_error (kind, text)))
             | _ -> failwith "open")
         | V_web_socket ws -> (
-            let within () = match arg "within" with V_duration ms -> ms | _ -> failwith "within" in
+            let within () = total_of (arg "within") in
             match m with
             | "receive" -> ws_receive ws (within ())
             | "send" -> ( match arg "text" with V_string t -> ws_send ws 1 t (within ()) | _ -> failwith "send")
@@ -17789,7 +17843,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | V_file p, "exists" -> V_bool (Sys.file_exists p && not (fs_is_directory p))
     | V_file p, "copy" -> ( match lookup av "to" with V_file q -> done_ (fs_copy p q) | _ -> failwith m)
     | V_file p, "move" -> ( match lookup av "to" with V_file q -> done_ (fs_move p q) | _ -> failwith m)
-    | V_file p, "size" -> ( match fs_size p with Ok n -> V_ok (V_file_size n) | Error name -> error name)
+    | V_file p, "size" -> ( match fs_size p with Ok n -> V_ok (V_quantity ("FileSize", n, "Bytes")) | Error name -> error name)
     | V_file p, "delete" -> done_ (fs_delete p)
     | V_directory p, "files" -> (
         match fs_files p (lookup av "recursive" = V_bool true) with

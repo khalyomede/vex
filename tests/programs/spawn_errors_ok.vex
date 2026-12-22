@@ -3,6 +3,7 @@ platform console
 from vex import Boolean
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Error
 from vex import Integer
 from vex import List
@@ -32,7 +33,7 @@ union OrderError {
 
 // Fails for an empty order, after letting the other tasks go first.
 async function (order: Order) check(): Result<Integer, ZeroQuantityError> {
-    await Clock.sleep(duration = Duration.milliseconds(value = 0))
+    await Clock.sleep(duration = Duration(value = 0, unit = DurationUnit.Milliseconds))
 
     return match order.quantity.is_greater_than(value = 0) {
         Boolean.True -> Result.Ok(value = order.quantity)

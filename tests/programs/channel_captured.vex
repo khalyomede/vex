@@ -2,6 +2,7 @@ platform console
 
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import List
 from vex import Result
@@ -9,7 +10,7 @@ from vex import Result
 variable inbox: Channel<Integer> = Channel<Integer>(capacity = 1)
 
 variable numbers: List<Integer> = await [1, 2].map(with = async function (n: Integer): Integer {
-    return match await inbox.receive(within = Duration.seconds(value = 1)) {
+    return match await inbox.receive(within = Duration(value = 1, unit = DurationUnit.Seconds)) {
         Result.Ok(value: Integer) -> value
         Result.Error -> n
     }

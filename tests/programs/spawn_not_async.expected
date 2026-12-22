@@ -1,4 +1,4 @@
-spawn_not_async.vex:7:38
+spawn_not_async.vex:8:38
 spawn starts an async call as a task, which goes on while this function does, but this is Integer.
 Call it directly, without spawn.
 (does not compile)

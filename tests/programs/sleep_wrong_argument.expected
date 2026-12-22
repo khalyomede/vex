@@ -1,3 +1,3 @@
-sleep_wrong_argument.vex:8:19
+sleep_wrong_argument.vex:9:19
 "Clock.sleep" has no argument named "seconds". Its arguments are: duration.
 (does not compile)

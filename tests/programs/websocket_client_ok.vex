@@ -2,6 +2,9 @@ platform console
 
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -55,13 +58,13 @@ type Talk {
     count: Integer
 }
 
-variable echo: Echo = Echo(url = "ws://127.0.0.1:18096/", limit = Duration.seconds(value = 5))
-variable room: WebSocketRequest = WebSocketRequest(url = echo.url, max_message_size = 100000, ping_every = Duration.seconds(value = 30))
+variable echo: Echo = Echo(url = "ws://127.0.0.1:18096/", limit = Duration(value = 5, unit = DurationUnit.Seconds))
+variable room: WebSocketRequest = WebSocketRequest(url = echo.url, max_message_size = FileSize(value = 100000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18096, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 18096, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.websocket(origins = List<String>(), max_message_size = 100000, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 100000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
         return match await echo.answer(socket = socket) {
             Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
             Result.Error(error: WebSocketError) -> {
@@ -95,12 +98,12 @@ variable first: Result<Nothing, OutputError> = await Output.log(message = shown)
 
 // Cancelled while its handler waits, a client hangs up.
 variable waiting: Task<Result<String, WebSocketConnectError>> = spawn room.open(within = echo.limit, handler = async function (socket: WebSocket): String {
-    await Clock.sleep(duration = Duration.minutes(value = 1))
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Minutes))
 
     return echo.url
 })
 
-variable gone: Result<Result<String, WebSocketConnectError>, TimeoutError> = await waiting(within = Duration.milliseconds(value = 200))
+variable gone: Result<Result<String, WebSocketConnectError>, TimeoutError> = await waiting(within = Duration(value = 200, unit = DurationUnit.Milliseconds))
 
 variable second: Result<Nothing, OutputError> = await Output.log(message = match gone {
     Result.Ok -> "not cancelled"

@@ -1,0 +1,4 @@
+quantity_new_fails.vex:27:25
+Pause(...) always fails with these values, with EmptyPauseError:
+a pause lasts
+(does not compile)

@@ -2,10 +2,11 @@ platform console
 
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Nothing
 from vex import Task
 
-variable nap: Task<Nothing> = spawn Clock.sleep(duration = Duration.seconds(value = 1))
+variable nap: Task<Nothing> = spawn Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Seconds))
 
 await nap
 await nap

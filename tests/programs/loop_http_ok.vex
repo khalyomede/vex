@@ -2,6 +2,9 @@ platform console
 
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -28,7 +31,7 @@ type Client {
 async function (client: Client) ask(left: Integer, total: Integer): Result<Integer, OverflowError> {
     return match left.is_greater_than(value = 0) {
         Boolean.True -> {
-            variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Post, url = "${client.base}/echo?round=${left}", body = "round ${left}".to_bytes()).send(within = Duration.seconds(value = 5))
+            variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Post, url = "${client.base}/echo?round=${left}", body = "round ${left}".to_bytes()).send(within = Duration(value = 5, unit = DurationUnit.Seconds))
 
             variable size: Integer = match answer {
                 Result.Ok(response: HttpResponse) -> response.body().length()
@@ -45,7 +48,7 @@ async function (client: Client) ask(left: Integer, total: Integer): Result<Integ
 }
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18085, max_body_size = 64, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 18085, max_body_size = FileSize(value = 64, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     variable round: String = request.query().get(key = "round").value_or(default = "?")

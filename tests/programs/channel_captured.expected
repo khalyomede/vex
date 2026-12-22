@@ -1,4 +1,4 @@
-channel_captured.vex:11:65
+channel_captured.vex:12:65
 This function uses "inbox", the receiving end of a channel, which stays in the tasks that receive from it.
 To send to the channel from here, make a sender first: variable sender: Sender<...> = inbox.sender(), and use it instead.
 (does not compile)

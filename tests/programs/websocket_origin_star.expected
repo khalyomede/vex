@@ -1,4 +1,4 @@
-websocket_origin_star.vex:8:69
+websocket_origin_star.vex:11:69
 No "*" stands for every origin, since any site could then open this WebSocket as its visitors, with their cookies.
 Write the origins of your pages, like "https://example.com".
 (does not compile)

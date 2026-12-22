@@ -5,6 +5,7 @@ from vex import AssertionError
 from vex import Boolean
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import List
 from vex import Nothing
 from vex import Result
@@ -17,7 +18,7 @@ variable tests: List<Test> = [
         return Assert.true(value = Boolean.True)
     }),
     Test(name = "slow", run = async function (): Result<Nothing, AssertionError> {
-        await Clock.sleep(duration = Duration.seconds(value = 10))
+        await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Seconds))
 
         return Assert.true(value = Boolean.True)
     })

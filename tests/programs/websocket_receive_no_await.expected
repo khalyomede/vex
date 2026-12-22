@@ -1,3 +1,3 @@
-websocket_receive_no_await.vex:12:66
+websocket_receive_no_await.vex:15:66
 This call is async and is never awaited, so it never runs. Add 'await' before it.
 (does not compile)

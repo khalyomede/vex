@@ -4,6 +4,9 @@ from vex import Boolean
 from vex import Bytes
 from vex import Decimal
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpError
 from vex import HttpHeader
 from vex import HttpMethod
@@ -113,7 +116,7 @@ function (reader: Reader) answer(request: HttpRequest): HttpResponse {
 }
 
 async function (reader: Reader) send(body: String): String {
-    return match await reader.request(body = body.to_bytes()).send(within = Duration.seconds(value = 5)) {
+    return match await reader.request(body = body.to_bytes()).send(within = Duration(value = 5, unit = DurationUnit.Seconds)) {
         Result.Ok(response: HttpResponse) -> {
             variable code: Integer = response.status().code()
 
@@ -208,7 +211,7 @@ async function (reader: Reader) run(): Result<Nothing, OutputError> {
 
 variable reader: Reader = Reader(name = "reader")
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18097, max_body_size = 1024, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 18097, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     return reader.answer(request = request)

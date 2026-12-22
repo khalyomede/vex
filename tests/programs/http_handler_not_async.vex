@@ -1,6 +1,9 @@
 platform console
 
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -10,7 +13,7 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 
-variable server: HttpServer = HttpServer(port = 18090, max_body_size = 16, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 18090, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop(), handler = function (request: HttpRequest): HttpResponse {
     return HttpResponse.text(status = HttpStatus.Ok, text = "hi")

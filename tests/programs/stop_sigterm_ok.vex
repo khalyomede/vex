@@ -2,6 +2,7 @@ platform console
 
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import List
 from vex import String
 from vex import Task
@@ -23,8 +24,8 @@ variable tea: Kettle = Kettle(name = "tea")
 variable soup: Kettle = Kettle(name = "soup")
 
 // Ends right away: its text waits to be taken when the program is stopped.
-variable early: Task<String> = spawn tea.boil(minutes = Duration.milliseconds(value = 0))
-variable slow: List<Task<String>> = [spawn tea.boil(minutes = Duration.seconds(value = 10)), spawn soup.boil(minutes = Duration.hours(value = 1))]
+variable early: Task<String> = spawn tea.boil(minutes = Duration(value = 0, unit = DurationUnit.Milliseconds))
+variable slow: List<Task<String>> = [spawn tea.boil(minutes = Duration(value = 10, unit = DurationUnit.Seconds)), spawn soup.boil(minutes = Duration(value = 1, unit = DurationUnit.Hours))]
 variable boiled: List<String> = await slow.all()
 variable first: String = await early
 

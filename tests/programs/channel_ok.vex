@@ -3,6 +3,7 @@ platform console
 from vex import Boolean
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import List
 from vex import Nothing
@@ -36,7 +37,7 @@ type Room {
 // Owns the members: each message is handled in turn, and the room ends once no message
 // came for 100 milliseconds.
 async function (room: Room) listen(inbox: Channel<RoomMessage>, members: List<String>): Result<List<String>, OutputError> {
-    return match await inbox.receive(within = Duration.milliseconds(value = 100)) {
+    return match await inbox.receive(within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
         Result.Ok(message: RoomMessage) -> {
             variable next: List<String> = try await room.handle(message = message, members = members)
 
@@ -57,7 +58,7 @@ async function (room: Room) handle(message: RoomMessage, members: List<String>):
 
             try await Output.log(message = "${message.name} joins ${room.title}")
 
-            variable replied: Result<Nothing, TimeoutError> = await message.reply.send(value = next.length(), within = Duration.seconds(value = 5))
+            variable replied: Result<Nothing, TimeoutError> = await message.reply.send(value = next.length(), within = Duration(value = 5, unit = DurationUnit.Seconds))
 
             yield Result.Ok(value = next)
         }
@@ -76,14 +77,14 @@ type Person {
 // Joins, waits for the answer on a channel of its own, then speaks.
 async function (person: Person) visit(room: Sender<RoomMessage>): Result<Integer, OutputError> {
     variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
-    variable joined: Result<Nothing, TimeoutError> = await room.send(value = Join(name = person.name, reply = answers.sender()), within = Duration.seconds(value = 5))
+    variable joined: Result<Nothing, TimeoutError> = await room.send(value = Join(name = person.name, reply = answers.sender()), within = Duration(value = 5, unit = DurationUnit.Seconds))
 
-    variable count: Integer = match await answers.receive(within = Duration.seconds(value = 5)) {
+    variable count: Integer = match await answers.receive(within = Duration(value = 5, unit = DurationUnit.Seconds)) {
         Result.Ok(value: Integer) -> value
         Result.Error -> 0
     }
 
-    variable said: Result<Nothing, TimeoutError> = await room.send(value = Say(name = person.name, text = "hello, we are ${count}"), within = Duration.seconds(value = 5))
+    variable said: Result<Nothing, TimeoutError> = await room.send(value = Say(name = person.name, text = "hello, we are ${count}"), within = Duration(value = 5, unit = DurationUnit.Seconds))
 
     return Result.Ok(value = count)
 }

@@ -4,6 +4,7 @@ from vex import Boolean
 from vex import Clock
 from vex import Duration
 from vex import DurationError
+from vex import DurationUnit
 from vex import Integer
 from vex import Nothing
 from vex import Output
@@ -30,9 +31,9 @@ async function (kettle: Kettle) boil(pause: Duration): Result<Nothing, OutputErr
 
 // A sleep in an arm, with a duration known only while running.
 async function (kettle: Kettle) rest(milliseconds: Integer): Result<String, DurationError> {
-    variable pause: Duration = try Duration.milliseconds(value = milliseconds)
+    variable pause: Duration = try Duration(value = milliseconds, unit = DurationUnit.Milliseconds)
 
-    return match pause.is_greater_than(value = Duration.milliseconds(value = 0)) {
+    return match pause.is_greater_than(value = Duration(value = 0, unit = DurationUnit.Milliseconds)) {
         Boolean.True -> {
             await Clock.sleep(duration = pause)
 
@@ -44,14 +45,14 @@ async function (kettle: Kettle) rest(milliseconds: Integer): Result<String, Dura
 
 variable kettle: Kettle = Kettle(name = "kettle")
 
-await Clock.sleep(duration = Duration.milliseconds(value = 40))
+await Clock.sleep(duration = Duration(value = 40, unit = DurationUnit.Milliseconds))
 
-variable boiled: Result<Nothing, OutputError> = await kettle.boil(pause = Duration.milliseconds(value = 30))
+variable boiled: Result<Nothing, OutputError> = await kettle.boil(pause = Duration(value = 30, unit = DurationUnit.Milliseconds))
 variable rested: Result<String, DurationError> = await kettle.rest(milliseconds = 30)
 variable skipped: Result<String, DurationError> = await kettle.rest(milliseconds = 0)
 
 // A sleep of 0 still goes through the event loop, and ends at once.
-await Clock.sleep(duration = Duration.seconds(value = 0))
+await Clock.sleep(duration = Duration(value = 0, unit = DurationUnit.Seconds))
 
 return match rested {
     Result.Ok(first: String) -> match skipped {

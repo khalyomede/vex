@@ -1,0 +1,125 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Boolean
+from vex import Duration
+from vex import DurationError
+from vex import DurationUnit
+from vex import Error
+from vex import FileSize
+from vex import FileSizeError
+from vex import FileSizeUnit
+from vex import Integer
+from vex import List
+from vex import NegativeFileSizeError
+from vex import Nothing
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Test
+
+type EmptyPauseError implements Error {
+    pause: Duration
+}
+
+function (error: EmptyPauseError) message(): String {
+    return "a pause cannot be ${error.pause.value}"
+}
+
+// Its new is run while compiling, on a Duration written in the code.
+type Pause {
+    length: Duration
+}
+
+function Pause.new(length: Duration): Result<Pause, EmptyPauseError> {
+    return match length.equals(value = Duration(value = 0, unit = DurationUnit.Hours)) {
+        Boolean.True -> Result.Error(value = EmptyPauseError(pause = length))
+        Boolean.False -> Result.Ok(value = Pause { length = length })
+    }
+}
+
+type Upload {
+    name: String
+    largest: FileSize
+}
+
+function (unit: FileSizeUnit) symbol(): String {
+    return match unit {
+        FileSizeUnit.Bytes -> "B"
+        FileSizeUnit.KiloBytes -> "KB"
+        FileSizeUnit.MegaBytes -> "MB"
+        FileSizeUnit.GigaBytes -> "GB"
+        FileSizeUnit.TeraBytes -> "TB"
+    }
+}
+
+// A number, or a unit, known only while running.
+function (value: Integer) describe(unit: FileSizeUnit): String {
+    return match FileSize(value = value, unit = unit) {
+        Result.Ok(size: FileSize) -> size.to_text()
+        Result.Error(error: FileSizeError) -> match error {
+            NegativeFileSizeError -> error.message()
+            OverflowError -> "too large"
+        }
+    }
+}
+
+function (unit: DurationUnit) one(): Result<Integer, DurationError> {
+    // The arguments in another order than the type's fields.
+    variable length: Duration = try Duration(unit = unit, value = 1)
+
+    return Result.Ok(value = length.to_milliseconds())
+}
+
+variable tests: List<Test> = [
+    Test(name = "the bytes of each unit", run = function (): Result<Nothing, AssertionError> {
+        variable all: List<Integer> = [
+            FileSize(value = 2, unit = FileSizeUnit.Bytes).byte_count(),
+            FileSize(value = 2, unit = FileSizeUnit.KiloBytes).byte_count(),
+            FileSize(value = 2, unit = FileSizeUnit.MegaBytes).byte_count(),
+            FileSize(value = 2, unit = FileSizeUnit.GigaBytes).byte_count(),
+            FileSize(value = 2, unit = FileSizeUnit.TeraBytes).byte_count()
+        ]
+
+        return Assert.equal(actual = all, expected = [2, 2000, 2000000, 2000000000, 2000000000000])
+    }),
+    Test(name = "the value and the unit are kept", run = function (): Result<Nothing, AssertionError> {
+        variable upload: Upload = Upload(name = "photo", largest = FileSize(value = 1500, unit = FileSizeUnit.KiloBytes))
+        variable value: Integer = upload.largest.value
+        variable text: String = upload.largest.to_text()
+        variable symbol: String = upload.largest.unit.symbol()
+
+        return Assert.equal(actual = "${value} ${symbol} is ${text}", expected = "1500 KB is 1.5 MB")
+    }),
+    Test(name = "sizes known while running", run = function (): Result<Nothing, AssertionError> {
+        variable texts: List<String> = [
+            3.describe(unit = FileSizeUnit.MegaBytes),
+            -1.describe(unit = FileSizeUnit.Bytes),
+            9223372.describe(unit = FileSizeUnit.TeraBytes),
+            9223373.describe(unit = FileSizeUnit.TeraBytes)
+        ]
+
+        return Assert.equal(actual = texts, expected = ["3 MB", "The size is negative: a size counts bytes, from 0.", "9.2 EB", "too large"])
+    }),
+    Test(name = "a unit known while running", run = function (): Result<Nothing, AssertionError> {
+        variable same: Boolean = match DurationUnit.Hours.one() {
+            Result.Ok(milliseconds: Integer) -> milliseconds.equals(value = 3600000)
+            Result.Error -> Boolean.False
+        }
+
+        return Assert.true(value = same)
+    }),
+    Test(name = "a duration checked by a new", run = function (): Result<Nothing, AssertionError> {
+        variable pause: Pause = Pause(length = Duration(value = 2, unit = DurationUnit.Minutes))
+
+        return Assert.equal(actual = pause.length, expected = Duration(value = 120, unit = DurationUnit.Seconds))
+    }),
+    Test(name = "the unit of a duration", run = function (): Result<Nothing, AssertionError> {
+        variable pause: Duration = Duration(value = 2, unit = DurationUnit.Minutes)
+
+        return Assert.equal(actual = pause.unit, expected = DurationUnit.Minutes)
+    })
+]
+
+return await Test.run(tests = tests)

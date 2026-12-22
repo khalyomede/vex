@@ -2,6 +2,7 @@ platform console
 
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -23,9 +24,9 @@ union WriteError {
 // The channel holds one value and no task receives from it: the second send gives up once
 // its limit is over, so the writer is not stuck forever, and the note it held is freed.
 async function (writer: Writer) write(lines: Sender<String>): Result<Nothing, WriteError> {
-    try await lines.send(value = "${writer.name} 1", within = Duration.milliseconds(value = 50))
+    try await lines.send(value = "${writer.name} 1", within = Duration(value = 50, unit = DurationUnit.Milliseconds))
     try await Output.log(message = "${writer.name} sent one")
-    try await lines.send(value = "${writer.name} 2", within = Duration.milliseconds(value = 50))
+    try await lines.send(value = "${writer.name} 2", within = Duration(value = 50, unit = DurationUnit.Milliseconds))
     try await Output.log(message = "${writer.name} sent two")
 
     return Result.Ok

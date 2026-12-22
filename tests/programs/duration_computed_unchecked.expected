@@ -1,4 +1,4 @@
-duration_computed_unchecked.vex:8:28
+duration_computed_unchecked.vex:9:28
 Expected Duration, but this is Result<Duration, DurationError>: it can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
 (does not compile)

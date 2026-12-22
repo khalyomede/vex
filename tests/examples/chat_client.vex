@@ -1,6 +1,9 @@
 platform console
 
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -22,7 +25,7 @@ type Guest {
 
 // Prints the next line of the chat, or why there is none.
 async function (guest: Guest) hear(socket: WebSocket): Result<Nothing, OutputError> {
-    variable line: String = match await socket.receive(within = Duration.seconds(value = 5)) {
+    variable line: String = match await socket.receive(within = Duration(value = 5, unit = DurationUnit.Seconds)) {
         Result.Ok(message: WebSocketMessage) -> match message {
             WebSocketText -> message.text
             WebSocketBytes -> "bytes"
@@ -34,18 +37,18 @@ async function (guest: Guest) hear(socket: WebSocket): Result<Nothing, OutputErr
 }
 
 async function (guest: Guest) say(socket: WebSocket, text: String): Result<Nothing, OutputError> {
-    return match await socket.send(text = text, within = Duration.seconds(value = 5)) {
+    return match await socket.send(text = text, within = Duration(value = 5, unit = DurationUnit.Seconds)) {
         Result.Ok -> Result.Ok
         Result.Error -> await Output.log(message = "${guest.name} could not send")
     }
 }
 
 function (guest: Guest) request(): WebSocketRequest {
-    return WebSocketRequest(url = "ws://localhost:8080/chat?name=${guest.name}", max_message_size = 4096, ping_every = Duration.seconds(value = 30))
+    return WebSocketRequest(url = "ws://localhost:8080/chat?name=${guest.name}", max_message_size = FileSize(value = 4096, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 }
 
 async function (guest: Guest) twin(): Result<Nothing, OutputError> {
-    return match await guest.request().open(within = Duration.seconds(value = 5), handler = async function (socket: WebSocket): Result<Nothing, OutputError> {
+    return match await guest.request().open(within = Duration(value = 5, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): Result<Nothing, OutputError> {
         return await guest.hear(socket = socket)
     }) {
         Result.Ok(heard: Result<Nothing, OutputError>) -> heard
@@ -54,7 +57,7 @@ async function (guest: Guest) twin(): Result<Nothing, OutputError> {
 }
 
 async function (guest: Guest) visit(): Result<Nothing, OutputError> {
-    return match await guest.request().open(within = Duration.seconds(value = 5), handler = async function (socket: WebSocket): Result<Nothing, OutputError> {
+    return match await guest.request().open(within = Duration(value = 5, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): Result<Nothing, OutputError> {
         try await guest.hear(socket = socket)
         try await Guest(name = "ada").twin()
         try await guest.say(socket = socket, text = "hi ada ✨")
@@ -67,7 +70,7 @@ async function (guest: Guest) visit(): Result<Nothing, OutputError> {
 }
 
 async function (guest: Guest) host(): Result<Nothing, OutputError> {
-    return match await guest.request().open(within = Duration.seconds(value = 5), handler = async function (socket: WebSocket): Result<Nothing, OutputError> {
+    return match await guest.request().open(within = Duration(value = 5, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): Result<Nothing, OutputError> {
         try await guest.hear(socket = socket)
         try await Guest(name = "bob").visit()
         try await guest.hear(socket = socket)

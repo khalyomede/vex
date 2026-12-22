@@ -2,6 +2,7 @@ platform console
 
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import Result
 from vex import String
@@ -13,13 +14,13 @@ type Worker {
 }
 
 async function (worker: Worker) quick(): Integer {
-    await Clock.sleep(duration = Duration.milliseconds(value = 10))
+    await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Milliseconds))
 
     return 42
 }
 
 variable fast: Task<Integer> = spawn Worker(name = "w").quick()
-variable first: Result<Integer, TimeoutError> = await fast(within = Duration.seconds(value = 1))
+variable first: Result<Integer, TimeoutError> = await fast(within = Duration(value = 1, unit = DurationUnit.Seconds))
 variable second: Integer = await fast
 
 return 0

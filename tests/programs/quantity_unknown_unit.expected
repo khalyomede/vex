@@ -1,0 +1,3 @@
+quantity_unknown_unit.vex:6:55
+'DurationUnit.Days' does not exist. The variants of DurationUnit are: Milliseconds, Seconds, Minutes, Hours.
+(does not compile)

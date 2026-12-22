@@ -4,6 +4,7 @@ from vex import Bytes
 from vex import Channel
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import Nothing
 from vex import Output
@@ -21,11 +22,11 @@ type Round {
 }
 
 async function (round: Round) take(values: Channel<Integer>): Result<Integer, TimeoutError> {
-    return await values.receive(within = Duration.seconds(value = 30))
+    return await values.receive(within = Duration(value = 30, unit = DurationUnit.Seconds))
 }
 
 async function (round: Round) give(values: Sender<Integer>, value: Integer): Result<Nothing, TimeoutError> {
-    return await values.send(value = value, within = Duration.seconds(value = 30))
+    return await values.send(value = value, within = Duration(value = 30, unit = DurationUnit.Seconds))
 }
 
 // Both wait as long as the limit, this one first.
@@ -68,10 +69,10 @@ async function (round: Round) receivers(): String {
     variable late: Task<Result<Nothing, TimeoutError>> = spawn round.give_late(values = values.sender())
 
     // The three tasks start, then wait.
-    await Clock.sleep(duration = Duration.milliseconds(value = 0))
+    await Clock.sleep(duration = Duration(value = 0, unit = DurationUnit.Milliseconds))
 
     variable by_first: Result<Result<Integer, TimeoutError>, TimeoutError> = await first(within = round.limit)
-    variable by_second: Result<Result<Integer, TimeoutError>, TimeoutError> = await second(within = Duration.seconds(value = 1))
+    variable by_second: Result<Result<Integer, TimeoutError>, TimeoutError> = await second(within = Duration(value = 1, unit = DurationUnit.Seconds))
     variable given: Result<Nothing, TimeoutError> = await late
     variable a: String = round.got(taken = by_first)
     variable b: String = round.got(taken = by_second)
@@ -86,10 +87,10 @@ async function (round: Round) senders(): String {
     variable second: Task<Result<Nothing, TimeoutError>> = spawn round.give(values = values.sender(), value = 3)
     variable late: Task<Result<Integer, TimeoutError>> = spawn round.take_late(values = values)
 
-    await Clock.sleep(duration = Duration.milliseconds(value = 0))
+    await Clock.sleep(duration = Duration(value = 0, unit = DurationUnit.Milliseconds))
 
     variable by_first: Result<Result<Nothing, TimeoutError>, TimeoutError> = await first(within = round.limit)
-    variable by_second: Result<Result<Nothing, TimeoutError>, TimeoutError> = await second(within = Duration.seconds(value = 1))
+    variable by_second: Result<Result<Nothing, TimeoutError>, TimeoutError> = await second(within = Duration(value = 1, unit = DurationUnit.Seconds))
     variable taken: Result<Integer, TimeoutError> = await late
     variable a: String = round.sent(given = by_first)
     variable b: String = round.sent(given = by_second)
@@ -100,7 +101,7 @@ async function (round: Round) senders(): String {
 // Holds the program's one thread while the limit goes by, so the task sending and the task
 // cancelling both have to go on at the same moment, in this order.
 async function (round: Round) hold(): Integer {
-    await Clock.sleep(duration = Duration.milliseconds(value = 10))
+    await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Milliseconds))
 
     return match Random.bytes(length = 40000000) {
         Result.Ok(bytes: Bytes) -> bytes.length()
@@ -108,7 +109,7 @@ async function (round: Round) hold(): Integer {
     }
 }
 
-variable round: Round = Round(limit = Duration.milliseconds(value = 20))
+variable round: Round = Round(limit = Duration(value = 20, unit = DurationUnit.Milliseconds))
 variable holding: Task<Integer> = spawn round.hold()
 variable received: String = await round.receivers()
 variable held: Integer = await holding

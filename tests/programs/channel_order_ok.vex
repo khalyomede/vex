@@ -4,6 +4,7 @@ from vex import Boolean
 from vex import Channel
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import Nothing
 from vex import Output
@@ -20,7 +21,7 @@ type Pipe {
 
 // Sends the numbers, each one waiting while the channel is full.
 async function (pipe: Pipe) fill(numbers: Sender<Integer>, first: Integer, to: Integer): Result<Nothing, OutputError> {
-    variable sent: Result<Nothing, TimeoutError> = await numbers.send(value = first, within = Duration.seconds(value = 5))
+    variable sent: Result<Nothing, TimeoutError> = await numbers.send(value = first, within = Duration(value = 5, unit = DurationUnit.Seconds))
 
     try await Output.log(message = "${pipe.name} sent ${first}")
 
@@ -39,11 +40,11 @@ async function (pipe: Pipe) fill(numbers: Sender<Integer>, first: Integer, to: I
 
 // Receives until nothing came for 100 milliseconds, sleeping a little at each value.
 async function (pipe: Pipe) drain(numbers: Channel<Integer>, total: Integer): Result<Integer, OutputError> {
-    return match await numbers.receive(within = Duration.milliseconds(value = 100)) {
+    return match await numbers.receive(within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
         Result.Ok(value: Integer) -> {
             try await Output.log(message = "${pipe.name} got ${value}")
 
-            await Clock.sleep(duration = Duration.milliseconds(value = 5))
+            await Clock.sleep(duration = Duration(value = 5, unit = DurationUnit.Milliseconds))
 
             variable sum: Integer = match total.add(value = value) {
                 Result.Ok(sum: Integer) -> sum
@@ -67,7 +68,7 @@ type Echo {
 // Waits for a word; once none came for 100 milliseconds, says goodbye to the other echo,
 // which then still gets that word before its own end.
 async function (echo: Echo) wait(words: Channel<String>, other: Sender<String>): Result<Nothing, OutputError> {
-    return match await words.receive(within = Duration.milliseconds(value = 100)) {
+    return match await words.receive(within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
         Result.Ok(value: String) -> {
             try await Output.log(message = "${echo.name} heard ${value}")
 
@@ -76,7 +77,7 @@ async function (echo: Echo) wait(words: Channel<String>, other: Sender<String>):
         Result.Error -> {
             try await Output.log(message = "${echo.name} hears no one")
 
-            variable said: Result<Nothing, TimeoutError> = await other.send(value = "goodbye from ${echo.name}", within = Duration.seconds(value = 5))
+            variable said: Result<Nothing, TimeoutError> = await other.send(value = "goodbye from ${echo.name}", within = Duration(value = 5, unit = DurationUnit.Seconds))
 
             yield Result.Ok
         }
@@ -96,7 +97,7 @@ variable to_left: Sender<String> = left.sender()
 variable to_right: Sender<String> = right.sender()
 variable first: Task<Result<Nothing, OutputError>> = spawn Echo(name = "left").wait(words = left, other = to_right)
 variable second: Task<Result<Nothing, OutputError>> = spawn Echo(name = "right").wait(words = right, other = to_left)
-variable spawned_send: Task<Result<Nothing, TimeoutError>> = spawn to_left.send(value = "hello", within = Duration.seconds(value = 5))
+variable spawned_send: Task<Result<Nothing, TimeoutError>> = spawn to_left.send(value = "hello", within = Duration(value = 5, unit = DurationUnit.Seconds))
 variable hello_sent: Result<Nothing, TimeoutError> = await spawned_send
 variable done_first: Result<Nothing, OutputError> = await first
 variable done_second: Result<Nothing, OutputError> = await second
@@ -104,8 +105,8 @@ variable done_second: Result<Nothing, OutputError> = await second
 // A receive spawned as a task of its own.
 variable box: Channel<Integer> = Channel<Integer>(capacity = 1)
 variable to_box: Sender<Integer> = box.sender()
-variable boxed: Result<Nothing, TimeoutError> = await to_box.send(value = 42, within = Duration.seconds(value = 5))
-variable taking: Task<Result<Integer, TimeoutError>> = spawn box.receive(within = Duration.seconds(value = 5))
+variable boxed: Result<Nothing, TimeoutError> = await to_box.send(value = 42, within = Duration(value = 5, unit = DurationUnit.Seconds))
+variable taking: Task<Result<Integer, TimeoutError>> = spawn box.receive(within = Duration(value = 5, unit = DurationUnit.Seconds))
 
 return match await taking {
     Result.Ok(value: Integer) -> match value.equals(value = 42) {

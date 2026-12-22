@@ -2,6 +2,7 @@ platform console
 
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
 from vex import Input
 from vex import InputError
 from vex import Maybe
@@ -27,7 +28,7 @@ type Room {
 // Waits for a note that never comes, while a reader waits for input, so the program goes
 // on until it is stopped.
 async function (room: Room) listen(notes: Channel<Note>): Result<String, OutputError> {
-    return match await notes.receive(within = Duration.seconds(value = 60)) {
+    return match await notes.receive(within = Duration(value = 60, unit = DurationUnit.Seconds)) {
         Result.Ok(note: Note) -> Result.Ok(value = note.text)
         Result.Error -> Result.Ok(value = "${room.name} ended")
     }
@@ -36,8 +37,8 @@ async function (room: Room) listen(notes: Channel<Note>): Result<String, OutputE
 // Sends to a full channel no task receives from, holding the note it sends, with a limit
 // longer than the program runs.
 async function (room: Room) push(notes: Sender<Note>): Result<Nothing, OutputError> {
-    variable one: Result<Nothing, TimeoutError> = await notes.send(value = Note(text = "${room.name} one", back = notes), within = Duration.seconds(value = 60))
-    variable two: Result<Nothing, TimeoutError> = await notes.send(value = Note(text = "${room.name} two", back = notes), within = Duration.seconds(value = 60))
+    variable one: Result<Nothing, TimeoutError> = await notes.send(value = Note(text = "${room.name} one", back = notes), within = Duration(value = 60, unit = DurationUnit.Seconds))
+    variable two: Result<Nothing, TimeoutError> = await notes.send(value = Note(text = "${room.name} two", back = notes), within = Duration(value = 60, unit = DurationUnit.Seconds))
 
     try await Output.log(message = "never")
 
@@ -61,6 +62,6 @@ variable started: Result<Nothing, OutputError> = await Output.log(message = "sta
 variable heard: Result<String, OutputError> = await listening
 variable pushed: Result<Nothing, OutputError> = await pushing
 variable read: Result<String, InputError> = await reading
-variable still_held: Result<Note, TimeoutError> = await full.receive(within = Duration.seconds(value = 60))
+variable still_held: Result<Note, TimeoutError> = await full.receive(within = Duration(value = 60, unit = DurationUnit.Seconds))
 
 return 0

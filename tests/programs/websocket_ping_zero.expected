@@ -1,3 +1,3 @@
-websocket_ping_zero.vex:8:131
+websocket_ping_zero.vex:11:176
 ping_every is how long the other side may stay silent before it is asked whether it is still there, so it cannot be 0.
 (does not compile)

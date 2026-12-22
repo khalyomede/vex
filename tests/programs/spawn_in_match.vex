@@ -3,14 +3,15 @@ platform console
 from vex import Boolean
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Nothing
 from vex import Task
 
 variable late: Boolean = Boolean.True
 
 variable nap: Task<Nothing> = match late {
-    Boolean.True -> spawn Clock.sleep(duration = Duration.seconds(value = 2))
-    Boolean.False -> spawn Clock.sleep(duration = Duration.seconds(value = 1))
+    Boolean.True -> spawn Clock.sleep(duration = Duration(value = 2, unit = DurationUnit.Seconds))
+    Boolean.False -> spawn Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Seconds))
 }
 
 await nap

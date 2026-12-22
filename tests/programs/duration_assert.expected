@@ -4,7 +4,7 @@
 ✓ from numbers known while running
 ✓ the largest Duration
 ✓ in a type
-✗ a wrong duration: Expected Duration.milliseconds(value = 100), but got Duration.milliseconds(value = 1000).
-✗ a wrong retry: Expected Retry { name = "upload", pause = Duration.milliseconds(value = 3000) }, but got Retry { name = "upload", pause = Duration.milliseconds(value = 2000) }.
+✗ a wrong duration: Expected Duration(value = 100, unit = DurationUnit.Milliseconds), but got Duration(value = 1, unit = DurationUnit.Seconds).
+✗ a wrong retry: Expected Retry { name = "upload", pause = Duration(value = 3, unit = DurationUnit.Seconds) }, but got Retry { name = "upload", pause = Duration(value = 2, unit = DurationUnit.Seconds) }.
 6 passed, 2 failed
 exit 1

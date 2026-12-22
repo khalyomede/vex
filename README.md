@@ -941,16 +941,17 @@ variable winner: Maybe<String> = Random.pick(list = ["Ada", "Grace", "Linus"])
 
 ##### Durations
 
-A `Duration` is a length of time, made from milliseconds, seconds, minutes or hours. It is never negative: `Duration.seconds(value = -5)` does not compile. See its functions in [Duration](#duration).
+A `Duration` is a length of time: a number, and its unit, milliseconds, seconds, minutes or hours. It is never negative: `Duration(value = -5, unit = DurationUnit.Seconds)` does not compile. See its functions in [Duration](#duration).
 
 ```typescript
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
 
-variable pause: Duration = Duration.seconds(value = 90)
+variable pause: Duration = Duration(value = 90, unit = DurationUnit.Seconds)
 
 // Boolean.True
-variable is_long: Boolean = pause.is_greater_than(value = Duration.minutes(value = 1))
+variable is_long: Boolean = pause.is_greater_than(value = Duration(value = 1, unit = DurationUnit.Minutes))
 ```
 
 [Back to Types](#types)
@@ -962,8 +963,9 @@ variable is_long: Boolean = pause.is_greater_than(value = Duration.minutes(value
 ```typescript
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 
-await Clock.sleep(duration = Duration.milliseconds(value = 250))
+await Clock.sleep(duration = Duration(value = 250, unit = DurationUnit.Milliseconds))
 ```
 
 [Back to Types](#types)
@@ -1120,6 +1122,7 @@ Everything runs on one thread, so the tasks take turns: each time a task waits a
 ```typescript
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -1145,8 +1148,8 @@ variable tea: Kettle = Kettle(name = "tea")
 variable soup: Kettle = Kettle(name = "soup")
 
 // Both start now: soup heats up while tea waits.
-variable first: Task<Result<Nothing, OutputError>> = spawn tea.boil(minutes = Duration.milliseconds(value = 300))
-variable second: Task<Result<Nothing, OutputError>> = spawn soup.boil(minutes = Duration.milliseconds(value = 100))
+variable first: Task<Result<Nothing, OutputError>> = spawn tea.boil(minutes = Duration(value = 300, unit = DurationUnit.Milliseconds))
+variable second: Task<Result<Nothing, OutputError>> = spawn soup.boil(minutes = Duration(value = 100, unit = DurationUnit.Milliseconds))
 
 // tea heats up, soup heats up, soup boils, tea boils
 variable tea_done: Result<Nothing, OutputError> = await first
@@ -1193,6 +1196,7 @@ A task can be given a limit: `await task(within = ...)` gives what the task gave
 ```typescript
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Result
 from vex import String
 from vex import Task
@@ -1203,7 +1207,7 @@ type Oven {
 }
 
 async function (oven: Oven) bake(): String {
-  await Clock.sleep(duration = Duration.seconds(value = 10))
+  await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Seconds))
 
   return "${oven.name} baked the bread"
 }
@@ -1211,7 +1215,7 @@ async function (oven: Oven) bake(): String {
 variable baking: Task<String> = spawn Oven(name = "oven").bake()
 
 // A second later: a TimeoutError, "The task did not end within 1000 milliseconds, so it was cancelled."
-variable bread: Result<String, TimeoutError> = await baking(within = Duration.seconds(value = 1))
+variable bread: Result<String, TimeoutError> = await baking(within = Duration(value = 1, unit = DurationUnit.Seconds))
 
 return 0
 ```
@@ -1226,6 +1230,7 @@ A program that runs until it is stopped, like a server, is a loop written with [
 ```typescript
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -1240,7 +1245,7 @@ type Metronome {
 async function (metronome: Metronome) tick(): Result<Nothing, OutputError> {
   try await Output.log(message = metronome.sound)
 
-  await Clock.sleep(duration = Duration.seconds(value = 1))
+  await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Seconds))
 
   return again await metronome.tick()
 }
@@ -1275,6 +1280,7 @@ A channel carries values from task to task. State that many tasks need, like the
 ```typescript
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import List
 from vex import Nothing
@@ -1297,14 +1303,14 @@ type Room {
 
 // Owns the members, one message at a time, until no one joined for a second.
 async function (room: Room) listen(inbox: Channel<Join>, members: List<String>): Result<List<String>, OutputError> {
-  return match await inbox.receive(within = Duration.seconds(value = 1)) {
+  return match await inbox.receive(within = Duration(value = 1, unit = DurationUnit.Seconds)) {
     Result.Ok(join: Join) -> {
       variable next: List<String> = members.append(value = join.name)
 
       try await Output.log(message = "${join.name} joins ${room.title}")
 
       // Someone who left without reading the answer does not hold up the room.
-      variable answered: Result<Nothing, TimeoutError> = await join.reply.send(value = next.length(), within = Duration.seconds(value = 1))
+      variable answered: Result<Nothing, TimeoutError> = await join.reply.send(value = next.length(), within = Duration(value = 1, unit = DurationUnit.Seconds))
 
       return again await room.listen(inbox = inbox, members = next)
     }
@@ -1320,9 +1326,9 @@ type Person {
 async function (person: Person) enter(room: Sender<Join>): Result<Integer, TimeoutError> {
   variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
 
-  try await room.send(value = Join(name = person.name, reply = answers.sender()), within = Duration.seconds(value = 1))
+  try await room.send(value = Join(name = person.name, reply = answers.sender()), within = Duration(value = 1, unit = DurationUnit.Seconds))
 
-  return await answers.receive(within = Duration.seconds(value = 1))
+  return await answers.receive(within = Duration(value = 1, unit = DurationUnit.Seconds))
 }
 
 variable inbox: Channel<Join> = Channel<Join>(capacity = 64)
@@ -1359,6 +1365,7 @@ A chat room sends each line to every member. One who stopped reading only misses
 ```typescript
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -1374,7 +1381,7 @@ type Member {
 
 // Gives the member the line, waiting at most 2 seconds for room in their channel.
 async function (member: Member) tell(line: String): Result<Nothing, OutputError> {
-  return match await member.inbox.send(value = line, within = Duration.seconds(value = 2)) {
+  return match await member.inbox.send(value = line, within = Duration(value = 2, unit = DurationUnit.Seconds)) {
     Result.Ok -> Result.Ok
     Result.Error(error: TimeoutError) -> {
       variable why: String = error.message()
@@ -1413,6 +1420,9 @@ An [HttpServer](#httpserver) answers HTTP requests. [serve](#serve-httpserver) r
 ```typescript
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -1442,7 +1452,7 @@ async function (library: Library) answer(request: HttpRequest): HttpResponse {
 }
 
 variable library: Library = Library(name = "vex")
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1048576, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 // Runs until Ctrl-C.
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
@@ -1461,7 +1471,7 @@ curl 'http://localhost:8080/hello?name=ada'
 - **Routing is a `match`**: `match` has no text patterns, so the handler compares `path()` with [equals](#equals-string).
 - **The handler never fails**: it gives an `HttpResponse`, not a `Result`, so each error it meets is answered, like with `HttpStatus.InternalServerError`.
 - **A JSON body** is read into your own type with [`request.json<Book>()`](#json-httprequest), only when its content type says it is JSON, and a value is answered as JSON with [HttpResponse.json](#json-httpresponse-static).
-- **Every setting is written**, until [default values](#roadmap) come in 0.4: the port, from 1 to 65535; `max_body_size`, in bytes; `header_timeout`, how long a client may take to send its request; and `stop_timeout`, for stopping.
+- **Every setting is written**, until [default values](#roadmap) come in 0.4: the port, from 1 to 65535; `max_body_size`, a [FileSize](#filesize); `header_timeout`, how long a client may take to send its request; and `stop_timeout`, for stopping.
 - **The port is taken when `serve` is called**, even with `spawn`, so a request sent right after finds the server. `serve` gives a `ServeError` only when it cannot start: `PortInUseError`, `PortPermissionError` or `AddressError`.
 - **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 413 to a body over `max_body_size`; 431 to headers over 16 KB; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
 - **HTTP/1.1 basics**: a connection stays open for the next request, requests sent one after the other without waiting are answered in order, a body can come in chunks, and `Expect: 100-continue` is answered. A `HEAD` request gets the headers without the body, and HTTP/1.0 is answered then closed.
@@ -1478,6 +1488,9 @@ A test starts the server with `spawn`, sends it requests with the client that co
 ```typescript
 from vex import Bytes
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -1491,14 +1504,14 @@ from vex import Stop
 from vex import Task
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18080, max_body_size = 1024, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 18080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.text(status = HttpStatus.Ok, text = "pong")
 })
 
 // Result.Ok, a response with the status HttpStatus.Ok and the text "pong".
-variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:18080/ping", body = Bytes(value = [])).send(within = Duration.seconds(value = 5))
+variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:18080/ping", body = Bytes(value = [])).send(within = Duration(value = 5, unit = DurationUnit.Seconds))
 
 await stop.now()
 
@@ -1518,6 +1531,9 @@ A WebSocket is a connection that stays open, on which a browser and a server sen
 
 ```typescript
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -1538,7 +1554,7 @@ type Echo {
 
 // Sends each message back, until the other side leaves.
 async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocketError> {
-  variable message: WebSocketMessage = try await socket.receive(within = Duration.hours(value = 1))
+  variable message: WebSocketMessage = try await socket.receive(within = Duration(value = 1, unit = DurationUnit.Hours))
 
   variable sent: Result<Nothing, WebSocketError> = match message {
     WebSocketText -> await socket.send(text = message.text, within = echo.limit)
@@ -1550,11 +1566,11 @@ async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocket
   return again await echo.answer(socket = socket)
 }
 
-variable echo: Echo = Echo(limit = Duration.seconds(value = 5))
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1048576, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+variable echo: Echo = Echo(limit = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
-  return HttpResponse.websocket(origins = ["https://example.com", "http://localhost:3000"], max_message_size = 65536, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+  return HttpResponse.websocket(origins = ["https://example.com", "http://localhost:3000"], max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
     return match await echo.answer(socket = socket) {
       Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
       Result.Error -> WebSocketClose(code = 1000, reason = "")
@@ -1573,7 +1589,7 @@ socket.onopen = () => socket.send("hello")
 ```
 
 - **`origins` lists the sites whose pages may connect**, compared exactly with the `Origin` header a browser sends: any site's page can try to open a WebSocket to your server, with its visitor's cookies, and no other rule of the browser stops it. An origin written in the code is checked when compiling. There is no `"*"`, and an empty list refuses every page. A request without an `Origin` comes from a program, not a page, and is let in.
-- **A message is a [WebSocketMessage](#websocketmessage)**, a union of `WebSocketText` and `WebSocketBytes`, so a `match` covers both. One larger than `max_message_size` bytes closes the socket, before any memory is taken for it.
+- **A message is a [WebSocketMessage](#websocketmessage)**, a union of `WebSocketText` and `WebSocketBytes`, so a `match` covers both. One larger than `max_message_size`, a [FileSize](#filesize), closes the socket, before any memory is taken for it.
 - **At most one message waits** for [receive](#receive-websocket). Until it is received, nothing more is read, so the other side is slowed down instead of filling the memory.
 - **A socket closes once**. After that, `receive` and `send` give the error saying why, in a [WebSocketError](#websocket-errors), each time they are called. A message that came before the other side left is still received first. The handler is not stopped by a close: it goes on until it returns.
 - **The close it returns is sent** when the socket is still open, and changes nothing otherwise. [close](#close-websocket) closes it earlier, from any task.
@@ -1588,6 +1604,9 @@ Two tasks can share a socket, one receiving and one sending. A whole program doi
 ```typescript
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpResponse
 from vex import Nothing
 from vex import Result
@@ -1604,28 +1623,28 @@ type Ticker {
 }
 
 async function (ticker: Ticker) tick(socket: WebSocket): Result<Nothing, WebSocketError> {
-  try await socket.send(text = ticker.line, within = Duration.seconds(value = 5))
+  try await socket.send(text = ticker.line, within = Duration(value = 5, unit = DurationUnit.Seconds))
 
-  await Clock.sleep(duration = Duration.seconds(value = 1))
+  await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Seconds))
 
   return again await ticker.tick(socket = socket)
 }
 
 // Drops what the page sends, until it leaves.
 async function (ticker: Ticker) listen(socket: WebSocket): Result<Nothing, WebSocketError> {
-  variable message: WebSocketMessage = try await socket.receive(within = Duration.hours(value = 1))
+  variable message: WebSocketMessage = try await socket.receive(within = Duration(value = 1, unit = DurationUnit.Hours))
 
   return again await ticker.listen(socket = socket)
 }
 
 variable ticker: Ticker = Ticker(line = "tick")
 
-variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = 1024, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
   variable ticking: Task<Result<Nothing, WebSocketError>> = spawn ticker.tick(socket = socket)
   variable left: Result<Nothing, WebSocketError> = await ticker.listen(socket = socket)
 
   // The page left: the task that sends is cancelled.
-  variable ticked: Result<Result<Nothing, WebSocketError>, TimeoutError> = await ticking(within = Duration.seconds(value = 0))
+  variable ticked: Result<Result<Nothing, WebSocketError>, TimeoutError> = await ticking(within = Duration(value = 0, unit = DurationUnit.Seconds))
 
   return WebSocketClose(code = 1000, reason = "")
 })
@@ -1635,6 +1654,9 @@ A program opens a WebSocket to a server with a [WebSocketRequest](#websocketrequ
 
 ```typescript
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import Result
 from vex import String
 from vex import WebSocket
@@ -1651,9 +1673,9 @@ type Visitor {
 
 // Says a name, and gives the first answer.
 async function (visitor: Visitor) greet(socket: WebSocket): Result<String, WebSocketError> {
-  try await socket.send(text = visitor.name, within = Duration.seconds(value = 5))
+  try await socket.send(text = visitor.name, within = Duration(value = 5, unit = DurationUnit.Seconds))
 
-  variable message: WebSocketMessage = try await socket.receive(within = Duration.seconds(value = 5))
+  variable message: WebSocketMessage = try await socket.receive(within = Duration(value = 5, unit = DurationUnit.Seconds))
 
   return Result.Ok(value = match message {
     WebSocketText -> message.text
@@ -1662,10 +1684,10 @@ async function (visitor: Visitor) greet(socket: WebSocket): Result<String, WebSo
 }
 
 variable visitor: Visitor = Visitor(name = "ada")
-variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/", max_message_size = 65536, ping_every = Duration.seconds(value = 30))
+variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/", max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 
 // From the echo server above: Result.Ok, holding a Result.Ok with "ada".
-variable greeted: Result<Result<String, WebSocketError>, WebSocketConnectError> = await request.open(within = Duration.seconds(value = 5), handler = async function (socket: WebSocket): Result<String, WebSocketError> {
+variable greeted: Result<Result<String, WebSocketError>, WebSocketConnectError> = await request.open(within = Duration(value = 5, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): Result<String, WebSocketError> {
   return await visitor.greet(socket = socket)
 })
 ```
@@ -2776,6 +2798,8 @@ variable message: String = match tea.take_from(stock = 2) {
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
 | `NegativeDurationError` | A [Duration](#duration) is made from a number below 0. |
 | `DurationError` | Either a `NegativeDurationError` or an `OverflowError`, from a [Duration](#duration) made from a number known only while the program runs. |
+| `NegativeFileSizeError` | A [FileSize](#filesize) is made from a number below 0. |
+| `FileSizeError` | Either a `NegativeFileSizeError` or an `OverflowError`, from a [FileSize](#filesize) made from a number known only while the program runs. |
 | `TimeoutError` | A wait on a [channel](#timeouts), on a [task](#tasks), on a [WebSocket](#websockets), or for a [request sent](#send-httprequest), lasted longer than its limit, `within`. Its message says how long. |
 | `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
@@ -3289,6 +3313,9 @@ platform console
 from vex import Boolean
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -3341,7 +3368,7 @@ type Room {
 // Gives a line to every member, then the members back. One whose channel is full misses the line, instead of holding up the room.
 async function (room: Room) tell(members: Map<String, Sender<String>>, line: String): Map<String, Sender<String>> {
   variable sending: List<Task<Result<Nothing, TimeoutError>>> = members.values().map(with = function (lines: Sender<String>): Task<Result<Nothing, TimeoutError>> {
-    return spawn lines.send(value = line, within = Duration.seconds(value = 0))
+    return spawn lines.send(value = line, within = Duration(value = 0, unit = DurationUnit.Seconds))
   })
 
   variable sent: List<Result<Nothing, TimeoutError>> = await sending.all()
@@ -3352,7 +3379,7 @@ async function (room: Room) tell(members: Map<String, Sender<String>>, line: Str
 // Lets someone in, unless their name is taken.
 async function (room: Room) welcome(join: Join, members: Map<String, Sender<String>>): Map<String, Sender<String>> {
   variable free: Boolean = members.has(key = join.name).not()
-  variable replied: Result<Nothing, TimeoutError> = await join.reply.send(value = free, within = Duration.seconds(value = 0))
+  variable replied: Result<Nothing, TimeoutError> = await join.reply.send(value = free, within = Duration(value = 0, unit = DurationUnit.Seconds))
 
   return match free {
     Boolean.True -> await room.tell(members = members.with(key = join.name, value = join.lines), line = "${join.name} joined ${room.title}")
@@ -3362,7 +3389,7 @@ async function (room: Room) welcome(join: Join, members: Map<String, Sender<Stri
 
 // Owns the members: one event at a time, for as long as the server runs.
 async function (room: Room) listen(events: Channel<RoomEvent>, members: Map<String, Sender<String>>): Result<Nothing, TimeoutError> {
-  variable next: Map<String, Sender<String>> = match await events.receive(within = Duration.hours(value = 1)) {
+  variable next: Map<String, Sender<String>> = match await events.receive(within = Duration(value = 1, unit = DurationUnit.Hours)) {
     Result.Ok(event: RoomEvent) -> match event {
       Join -> await room.welcome(join = event, members = members)
       Say -> await room.tell(members = members, line = "${event.name}: ${event.text}")
@@ -3383,15 +3410,15 @@ type Person {
 async function (person: Person) enter(lines: Sender<String>): Result<Boolean, TimeoutError> {
   variable answers: Channel<Boolean> = Channel<Boolean>(capacity = 1)
 
-  try await person.room.send(value = Join(name = person.name, lines = lines, reply = answers.sender()), within = Duration.seconds(value = 5))
+  try await person.room.send(value = Join(name = person.name, lines = lines, reply = answers.sender()), within = Duration(value = 5, unit = DurationUnit.Seconds))
 
-  return await answers.receive(within = Duration.seconds(value = 5))
+  return await answers.receive(within = Duration(value = 5, unit = DurationUnit.Seconds))
 }
 
 // Shows the room's lines in the person's page.
 async function (person: Person) read(socket: WebSocket, lines: Channel<String>): Result<Nothing, WebSocketError> {
-  variable shown: Result<Nothing, WebSocketError> = match await lines.receive(within = Duration.hours(value = 1)) {
-    Result.Ok(line: String) -> await socket.send(text = line, within = Duration.seconds(value = 10))
+  variable shown: Result<Nothing, WebSocketError> = match await lines.receive(within = Duration(value = 1, unit = DurationUnit.Hours)) {
+    Result.Ok(line: String) -> await socket.send(text = line, within = Duration(value = 10, unit = DurationUnit.Seconds))
     Result.Error -> Result.Ok
   }
 
@@ -3402,14 +3429,14 @@ async function (person: Person) read(socket: WebSocket, lines: Channel<String>):
 
 // Gives the room what the person writes, until they leave.
 async function (person: Person) write(socket: WebSocket): Result<Nothing, WebSocketError> {
-  variable message: WebSocketMessage = try await socket.receive(within = Duration.hours(value = 1))
+  variable message: WebSocketMessage = try await socket.receive(within = Duration(value = 1, unit = DurationUnit.Hours))
 
   variable text: String = match message {
     WebSocketText -> message.text
     WebSocketBytes -> "(not a text)"
   }
 
-  variable said: Result<Nothing, TimeoutError> = await person.room.send(value = Say(name = person.name, text = text), within = Duration.seconds(value = 5))
+  variable said: Result<Nothing, TimeoutError> = await person.room.send(value = Say(name = person.name, text = text), within = Duration(value = 5, unit = DurationUnit.Seconds))
 
   return again await person.write(socket = socket)
 }
@@ -3428,10 +3455,10 @@ async function (person: Person) chat(socket: WebSocket): WebSocketClose {
     Boolean.True -> {
       variable reading: Task<Result<Nothing, WebSocketError>> = spawn person.read(socket = socket, lines = lines)
       variable wrote: Result<Nothing, WebSocketError> = await person.write(socket = socket)
-      variable left: Result<Nothing, TimeoutError> = await person.room.send(value = Leave(name = person.name), within = Duration.seconds(value = 5))
+      variable left: Result<Nothing, TimeoutError> = await person.room.send(value = Leave(name = person.name), within = Duration(value = 5, unit = DurationUnit.Seconds))
 
       // The page is gone: the task sending to it is cancelled.
-      variable read: Result<Result<Nothing, WebSocketError>, TimeoutError> = await reading(within = Duration.seconds(value = 0))
+      variable read: Result<Result<Nothing, WebSocketError>, TimeoutError> = await reading(within = Duration(value = 0, unit = DurationUnit.Seconds))
 
       yield WebSocketClose(code = 1000, reason = "")
     }
@@ -3451,7 +3478,7 @@ function (site: Site) answer(request: HttpRequest): HttpResponse {
 
       yield match name.is_empty() {
         Boolean.True -> HttpResponse.text(status = HttpStatus.BadRequest, text = "A name is needed.")
-        Boolean.False -> HttpResponse.websocket(origins = ["http://localhost:8080"], max_message_size = 4096, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+        Boolean.False -> HttpResponse.websocket(origins = ["http://localhost:8080"], max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
           return await person.chat(socket = socket)
         })
       }
@@ -3506,7 +3533,7 @@ variable page: String = """
 variable events: Channel<RoomEvent> = Channel<RoomEvent>(capacity = 64)
 variable site: Site = Site(page = page, room = events.sender())
 variable listening: Task<Result<Nothing, TimeoutError>> = spawn Room(title = "the lobby").listen(events = events, members = Map<String, Sender<String>>())
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1024, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 variable logged: Result<Nothing, OutputError> = await Output.log(message = "Starting the chat on http://localhost:8080")
 
 // Runs until Ctrl-C.
@@ -3515,7 +3542,7 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
 })
 
 // The server could not start: the room closes too.
-variable closed: Result<Result<Nothing, TimeoutError>, TimeoutError> = await listening(within = Duration.seconds(value = 0))
+variable closed: Result<Result<Nothing, TimeoutError>, TimeoutError> = await listening(within = Duration(value = 0, unit = DurationUnit.Seconds))
 
 return match served {
   Result.Ok -> 0
@@ -3568,6 +3595,7 @@ The functions of every built-in type.
 - [Result](#result)
 - [Random](#random)
 - [Duration](#duration)
+- [DurationUnit](#durationunit)
 - [Clock](#clock)
 - [Channel](#channel)
 - [Sender](#sender)
@@ -3575,6 +3603,7 @@ The functions of every built-in type.
 - [File](#file)
 - [Directory](#directory)
 - [FileSize](#filesize)
+- [FileSizeUnit](#filesizeunit)
 - [LineReader](#linereader)
 - [Line](#line)
 - [FileWriter](#filewriter)
@@ -6403,108 +6432,42 @@ variable order: List<String> = Random.shuffle(list = ["Ada", "Grace", "Linus"])
 
 #### Duration
 
-A Duration is a length of time, like the pause between two tries, counted in milliseconds. It is never negative, and holds up to about 292 million years.
+A Duration is a length of time, like the pause between two tries: a number, `value`, of a [DurationUnit](#durationunit), `unit`. It is never negative, and holds up to about 292 million years.
 
-It is made from a number of milliseconds, seconds, minutes or hours. Like a type that [checks its values](#check-at-instantiation-new), a number written in the code is checked while compiling, so it gives the Duration directly: `Duration.seconds(value = -5)` does not compile. A number known only while the program runs gives a [Result](#result), with a `DurationError`: a `NegativeDurationError` below 0, or an `OverflowError` for a length too long.
+Like a type that [checks its values](#check-at-instantiation-new), a Duration written in the code is checked while compiling, so it gives the Duration directly: `Duration(value = -5, unit = DurationUnit.Seconds)` does not compile. One whose number or unit is known only while the program runs gives a [Result](#result), with a `DurationError`: a `NegativeDurationError` below 0, or an `OverflowError` for a length too long.
+
+<!-- skip -->
+```typescript
+type Duration {
+  value: Integer
+  unit: DurationUnit
+}
+```
 
 ```typescript
 from vex import Duration
 from vex import DurationError
+from vex import DurationUnit
 from vex import Integer
 from vex import Result
 
-variable pause: Duration = Duration.seconds(value = 10)
+variable pause: Duration = Duration(value = 10, unit = DurationUnit.Seconds)
 
 // Known only while the program runs: the result can be an error.
 variable minutes: Integer = 5
-variable timeout: Result<Duration, DurationError> = Duration.minutes(value = minutes)
+variable timeout: Result<Duration, DurationError> = Duration(value = minutes, unit = DurationUnit.Minutes)
+
+// 10
+variable seconds: Integer = pause.value
 ```
 
-- **Compared like numbers**: with [equals](#equals-duration), [is_less_than](#is_less_than-duration) and [is_greater_than](#is_greater_than-duration), whatever unit made them: `Duration.minutes(value = 1)` equals `Duration.seconds(value = 60)`.
+- **Compared like numbers**: with [equals](#equals-duration), [is_less_than](#is_less_than-duration) and [is_greater_than](#is_greater_than-duration), whatever their units: `Duration(value = 1, unit = DurationUnit.Minutes)` equals `Duration(value = 60, unit = DurationUnit.Seconds)`.
 - **Not inside `"${...}"` yet**: write [to_milliseconds](#to_milliseconds-duration) instead. Adding durations, and writing one as a text, come with dates and times.
 
-- [milliseconds (Duration)](#milliseconds-duration)
-- [seconds (Duration)](#seconds-duration)
-- [minutes (Duration)](#minutes-duration)
-- [hours (Duration)](#hours-duration)
 - [to_milliseconds (Duration)](#to_milliseconds-duration)
 - [equals (Duration)](#equals-duration)
 - [is_less_than (Duration)](#is_less_than-duration)
 - [is_greater_than (Duration)](#is_greater_than-duration)
-
-##### milliseconds (Duration)
-
-Makes a Duration of `value` milliseconds, called on the type itself. A number written in the code gives the Duration; one known only while the program runs gives a Result, and fails with a `NegativeDurationError` below 0.
-
-<!-- skip -->
-```typescript
-function Duration.milliseconds(value: Integer): Result<Duration, DurationError>
-```
-
-```typescript
-from vex import Duration
-
-variable blink: Duration = Duration.milliseconds(value = 500)
-```
-
-[Back to Duration](#duration)
-
-##### seconds (Duration)
-
-Makes a Duration of `value` seconds. A number known only while the program runs fails with a `NegativeDurationError` below 0, or an `OverflowError` for a length too long.
-
-<!-- skip -->
-```typescript
-function Duration.seconds(value: Integer): Result<Duration, DurationError>
-```
-
-```typescript
-from vex import Duration
-from vex import DurationError
-from vex import Integer
-from vex import Result
-
-variable typed: Integer = -3
-
-// Result.Error(value = NegativeDurationError())
-variable pause: Result<Duration, DurationError> = Duration.seconds(value = typed)
-```
-
-[Back to Duration](#duration)
-
-##### minutes (Duration)
-
-Makes a Duration of `value` minutes, failing like [seconds](#seconds-duration).
-
-<!-- skip -->
-```typescript
-function Duration.minutes(value: Integer): Result<Duration, DurationError>
-```
-
-```typescript
-from vex import Duration
-
-variable break_time: Duration = Duration.minutes(value = 15)
-```
-
-[Back to Duration](#duration)
-
-##### hours (Duration)
-
-Makes a Duration of `value` hours, failing like [seconds](#seconds-duration).
-
-<!-- skip -->
-```typescript
-function Duration.hours(value: Integer): Result<Duration, DurationError>
-```
-
-```typescript
-from vex import Duration
-
-variable shift: Duration = Duration.hours(value = 8)
-```
-
-[Back to Duration](#duration)
 
 ##### to_milliseconds (Duration)
 
@@ -6517,10 +6480,11 @@ function (duration: Duration) to_milliseconds(): Integer
 
 ```typescript
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 
 // 90000
-variable milliseconds: Integer = Duration.seconds(value = 90).to_milliseconds()
+variable milliseconds: Integer = Duration(value = 90, unit = DurationUnit.Seconds).to_milliseconds()
 ```
 
 [Back to Duration](#duration)
@@ -6537,9 +6501,10 @@ function (duration: Duration) equals(value: Duration): Boolean
 ```typescript
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
 
 // Boolean.True
-variable same: Boolean = Duration.hours(value = 1).equals(value = Duration.minutes(value = 60))
+variable same: Boolean = Duration(value = 1, unit = DurationUnit.Hours).equals(value = Duration(value = 60, unit = DurationUnit.Minutes))
 ```
 
 [Back to Duration](#duration)
@@ -6556,9 +6521,10 @@ function (duration: Duration) is_less_than(value: Duration): Boolean
 ```typescript
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
 
 // Boolean.True
-variable quick: Boolean = Duration.milliseconds(value = 800).is_less_than(value = Duration.seconds(value = 1))
+variable quick: Boolean = Duration(value = 800, unit = DurationUnit.Milliseconds).is_less_than(value = Duration(value = 1, unit = DurationUnit.Seconds))
 ```
 
 [Back to Duration](#duration)
@@ -6575,12 +6541,19 @@ function (duration: Duration) is_greater_than(value: Duration): Boolean
 ```typescript
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
 
 // Boolean.False
-variable slow: Boolean = Duration.seconds(value = 2).is_greater_than(value = Duration.minutes(value = 1))
+variable slow: Boolean = Duration(value = 2, unit = DurationUnit.Seconds).is_greater_than(value = Duration(value = 1, unit = DurationUnit.Minutes))
 ```
 
 [Back to Duration](#duration)
+
+[Back to API](#api)
+
+#### DurationUnit
+
+An enumerable of the units of a [Duration](#duration): `DurationUnit.Milliseconds`, `Seconds`, `Minutes` and `Hours`.
 
 [Back to API](#api)
 
@@ -6594,6 +6567,7 @@ platform console
 from vex import Boolean
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import Nothing
 from vex import Output
@@ -6602,7 +6576,7 @@ from vex import Result
 
 async function (seconds: Integer) countdown(): Result<Nothing, OutputError> {
   try await Output.log(message = "${seconds}")
-  await Clock.sleep(duration = Duration.seconds(value = 1))
+  await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Seconds))
 
   return match seconds.subtract(value = 1) {
     Result.Ok(next: Integer) -> match next.is_greater_than(value = 0) {
@@ -6640,8 +6614,9 @@ async function Clock.sleep(duration: Duration): Nothing
 ```typescript
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 
-await Clock.sleep(duration = Duration.milliseconds(value = 250))
+await Clock.sleep(duration = Duration(value = 250, unit = DurationUnit.Milliseconds))
 ```
 
 [Back to Clock](#clock)
@@ -6674,6 +6649,7 @@ async function (channel: Channel<T>) receive(within: Duration): Result<T, Timeou
 ```typescript
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
 from vex import Nothing
 from vex import Result
 from vex import Sender
@@ -6682,13 +6658,13 @@ from vex import TimeoutError
 
 variable inbox: Channel<String> = Channel<String>(capacity = 16)
 variable to_inbox: Sender<String> = inbox.sender()
-variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = "hello", within = Duration.seconds(value = 1))
+variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = "hello", within = Duration(value = 1, unit = DurationUnit.Seconds))
 
 // Result.Ok(value = "hello")
-variable first: Result<String, TimeoutError> = await inbox.receive(within = Duration.seconds(value = 1))
+variable first: Result<String, TimeoutError> = await inbox.receive(within = Duration(value = 1, unit = DurationUnit.Seconds))
 
 // A second later: a TimeoutError, "Nothing was received within 1000 milliseconds."
-variable second: Result<String, TimeoutError> = await inbox.receive(within = Duration.seconds(value = 1))
+variable second: Result<String, TimeoutError> = await inbox.receive(within = Duration(value = 1, unit = DurationUnit.Seconds))
 ```
 
 [Back to Channel](#channel)
@@ -6733,6 +6709,7 @@ async function (sender: Sender<T>) send(value: T, within: Duration): Result<Noth
 ```typescript
 from vex import Channel
 from vex import Duration
+from vex import DurationUnit
 from vex import Nothing
 from vex import Result
 from vex import Sender
@@ -6743,7 +6720,7 @@ variable inbox: Channel<String> = Channel<String>(capacity = 16)
 variable to_inbox: Sender<String> = inbox.sender()
 
 // Result.Ok: the channel had room
-variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = "hello", within = Duration.seconds(value = 1))
+variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = "hello", within = Duration(value = 1, unit = DurationUnit.Seconds))
 ```
 
 [Back to Sender](#sender)
@@ -7324,14 +7301,38 @@ async function (directory: Directory) delete(): Result<Nothing, DirectoryDeleteE
 
 #### FileSize
 
-The size of a file, from [size (File)](#size-file): the exact number of bytes, and a text to show to people.
+A number of bytes, like the size of a file or the largest body an [HttpServer](#httpserver) accepts: a number, `value`, of a [FileSizeUnit](#filesizeunit), `unit`. It is never negative. [size (File)](#size-file) gives one in `FileSizeUnit.Bytes`.
+
+<!-- skip -->
+```typescript
+type FileSize {
+  value: Integer
+  unit: FileSizeUnit
+}
+```
+
+Like a [Duration](#duration), a FileSize written in the code is checked while compiling. One whose number or unit is known only while the program runs gives a [Result](#result), with a `FileSizeError`: a `NegativeFileSizeError` below 0, or an `OverflowError` over 9223372036854775807 bytes.
+
+```typescript
+from vex import FileSize
+from vex import FileSizeError
+from vex import FileSizeUnit
+from vex import Integer
+from vex import Result
+
+variable largest: FileSize = FileSize(value = 2, unit = FileSizeUnit.MegaBytes)
+
+// Known only while the program runs: the result can be an error.
+variable megabytes: Integer = 5
+variable quota: Result<FileSize, FileSizeError> = FileSize(value = megabytes, unit = FileSizeUnit.MegaBytes)
+```
 
 - [byte_count (FileSize)](#byte_count-filesize)
 - [to_text (FileSize)](#to_text-filesize)
 
 ##### byte_count (FileSize)
 
-Gives the exact number of bytes.
+Gives the exact number of bytes, whatever the unit: 2000000 for 2 megabytes.
 
 <!-- skip -->
 ```typescript
@@ -7364,6 +7365,12 @@ variable shown: String = match await File(path = Path(value = "video.mp4")).size
 ```
 
 [Back to FileSize](#filesize)
+
+#### FileSizeUnit
+
+An enumerable of the units of a [FileSize](#filesize), by powers of 1000: `FileSizeUnit.Bytes`, `KiloBytes` (1000 bytes), `MegaBytes` (1000 kilobytes), `GigaBytes` and `TeraBytes`.
+
+[Back to API](#api)
 
 #### LineReader
 
@@ -7705,13 +7712,16 @@ function (line: InputLine) next(): InputReader
 
 #### HttpServer
 
-An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port =, max_body_size =, header_timeout =, stop_timeout =)` makes one, and listens on every address of the machine once [served](#serve-httpserver). A port written in the code is checked when compiling, from 1 to 65535, and so is a `max_body_size` below 0.
+An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port =, max_body_size =, header_timeout =, stop_timeout =)` makes one, and listens on every address of the machine once [served](#serve-httpserver). `max_body_size` is a [FileSize](#filesize), and the two limits of time are [Durations](#duration). A port written in the code is checked when compiling, from 1 to 65535.
 
 ```typescript
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpServer
 
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1048576, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 ```
 
 - [serve (HttpServer)](#serve-httpserver)
@@ -7727,6 +7737,9 @@ async function (server: HttpServer) serve(until: Stop, handler: async function (
 
 ```typescript
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -7736,7 +7749,7 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1048576, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.text(status = HttpStatus.Ok, text = "hello")
@@ -7937,6 +7950,7 @@ async function (request: HttpRequest) send(within: Duration): Result<HttpRespons
 ```typescript
 from vex import Bytes
 from vex import Duration
+from vex import DurationUnit
 from vex import HttpError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -7944,7 +7958,7 @@ from vex import HttpResponse
 from vex import Result
 
 // A ConnectionRefusedError, when nothing listens on port 8080.
-variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books", body = Bytes(value = [])).send(within = Duration.seconds(value = 5))
+variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books", body = Bytes(value = [])).send(within = Duration(value = 5, unit = DurationUnit.Seconds))
 ```
 
 [Back to HttpRequest](#httprequest)
@@ -8031,17 +8045,20 @@ variable response: HttpResponse = HttpResponse.bytes(status = HttpStatus.Ok, byt
 
 ##### websocket (HttpResponse, static)
 
-Makes a response that opens a [WebSocket](#websockets), once the request asked for one from an origin of the list. `handler` gets the [socket](#websocket), and ends with the [WebSocketClose](#websocketclose) to send. `origins` lists the sites whose pages may connect, `max_message_size` counts the bytes of the largest message received, and a side silent for `ping_every` is asked whether it is still there. An origin, a `max_message_size` below 1 or a `ping_every` of 0 written in the code are checked when compiling.
+Makes a response that opens a [WebSocket](#websockets), once the request asked for one from an origin of the list. `handler` gets the [socket](#websocket), and ends with the [WebSocketClose](#websocketclose) to send. `origins` lists the sites whose pages may connect, `max_message_size` is the [size](#filesize) of the largest message received, and a side silent for `ping_every` is asked whether it is still there. An origin, a `max_message_size` of 0 or a `ping_every` of 0 written in the code are checked when compiling.
 
 Its [status](#status-httpresponse) is `HttpStatus.UpgradeRequired`, what a request that asks for no WebSocket gets. A header given with [with_header](#with_header-httpresponse), like `set-cookie`, is sent when the WebSocket opens.
 
 <!-- skip -->
 ```typescript
-function HttpResponse.websocket(origins: List<String>, max_message_size: Integer, ping_every: Duration, handler: async function (socket: WebSocket): WebSocketClose): HttpResponse
+function HttpResponse.websocket(origins: List<String>, max_message_size: FileSize, ping_every: Duration, handler: async function (socket: WebSocket): WebSocketClose): HttpResponse
 ```
 
 ```typescript
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpResponse
 from vex import Nothing
 from vex import Result
@@ -8050,8 +8067,8 @@ from vex import WebSocketClose
 from vex import WebSocketError
 
 // Says hello, then closes.
-variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = 1024, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
-  variable sent: Result<Nothing, WebSocketError> = await socket.send(text = "hello", within = Duration.seconds(value = 5))
+variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+  variable sent: Result<Nothing, WebSocketError> = await socket.send(text = "hello", within = Duration(value = 5, unit = DurationUnit.Seconds))
 
   return WebSocketClose(code = 1000, reason = "bye")
 })
@@ -8291,13 +8308,16 @@ variable full: WebSocketClose = WebSocketClose(code = 4001, reason = "The room i
 
 #### WebSocketRequest
 
-Where a client opens a [WebSocket](#websockets), and the settings of that socket: `max_message_size`, in bytes, for the messages it receives, and `ping_every`, how long the server may stay silent before it is asked whether it is still there. Both are checked when compiling, once written in the code; the URL is checked by [open](#open-websocketrequest).
+Where a client opens a [WebSocket](#websockets), and the settings of that socket: `max_message_size`, a [FileSize](#filesize), for the messages it receives, and `ping_every`, how long the server may stay silent before it is asked whether it is still there. Both are checked when compiling, once written in the code; the URL is checked by [open](#open-websocketrequest).
 
 ```typescript
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import WebSocketRequest
 
-variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/chat", max_message_size = 65536, ping_every = Duration.seconds(value = 30))
+variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/chat", max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 ```
 
 - [open (WebSocketRequest)](#open-websocketrequest)
@@ -8314,16 +8334,19 @@ async function (request: WebSocketRequest) open(within: Duration, handler: async
 ```typescript
 from vex import Boolean
 from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import Result
 from vex import WebSocket
 from vex import WebSocketConnectError
 from vex import WebSocketRequest
 
-variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/chat", max_message_size = 65536, ping_every = Duration.seconds(value = 30))
+variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/chat", max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 
 // Whether the text was sent, or a ConnectionRefusedError when nothing listens on port 8080.
-variable sent: Result<Boolean, WebSocketConnectError> = await request.open(within = Duration.seconds(value = 5), handler = async function (socket: WebSocket): Boolean {
-  return match await socket.send(text = "hello", within = Duration.seconds(value = 5)) {
+variable sent: Result<Boolean, WebSocketConnectError> = await request.open(within = Duration(value = 5, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): Boolean {
+  return match await socket.send(text = "hello", within = Duration(value = 5, unit = DurationUnit.Seconds)) {
     Result.Ok -> Boolean.True
     Result.Error -> Boolean.False
   }
@@ -8550,7 +8573,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - no `try` may run between a `spawn` and its `await`, since leaving early would drop the task's result: the error is matched by hand there instead;
         - any async call can be spawned, the built-in ones too, and the top level follows the same rules as a function;
         - in the C code, a spawned call's frame goes to the event loop's ready queue in a small task block, and the await that takes its result frees both; a million rounds that each spawn and await run in constant memory.
-      - [x] **`Duration` and `Clock.sleep`**: `Duration.seconds(value = 10)` and `Duration.milliseconds(value = 500)`, brought forward from the dates and times of 0.4, and `await Clock.sleep(duration = ...)` to wait. See [Duration](#duration) and [Clock](#clock).
+      - [x] **`Duration` and `Clock.sleep`**: `Duration(value = 10, unit = DurationUnit.Seconds)` and `Duration(value = 500, unit = DurationUnit.Milliseconds)`, brought forward from the dates and times of 0.4, and `await Clock.sleep(duration = ...)` to wait. See [Duration](#duration) and [Clock](#clock).
         - minutes and hours too, compared with `equals`, `is_less_than` and `is_greater_than`, and read with `to_milliseconds()`; adding durations, and writing one as a text, wait for the dates and times of 0.4;
         - a number written in the code is checked while compiling, like a type's `new`; one known only while running gives a `DurationError` (`NegativeDurationError` or `OverflowError`), so a Duration is never negative;
         - `Clock.sleep` cannot fail, so it gives `Nothing`; it waits at least the duration, through the event loop's timers, `vexc --run`'s scheduler, or `setTimeout` in the playground;

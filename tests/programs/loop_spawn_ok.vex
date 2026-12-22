@@ -3,6 +3,7 @@ platform console
 from vex import Boolean
 from vex import Clock
 from vex import Duration
+from vex import DurationUnit
 from vex import Integer
 from vex import Nothing
 from vex import Output
@@ -16,7 +17,7 @@ type Worker {
 }
 
 async function (worker: Worker) step(round: Integer): Result<Integer, OverflowError> {
-    await Clock.sleep(duration = Duration.milliseconds(value = 0))
+    await Clock.sleep(duration = Duration(value = 0, unit = DurationUnit.Milliseconds))
 
     return round.add(value = 1)
 }
@@ -28,7 +29,7 @@ async function (worker: Worker) work(left: Integer, done: Integer): Result<Integ
         Boolean.True -> {
             variable label: String = "${worker.name} ${left}"
             variable first: Task<Result<Integer, OverflowError>> = spawn worker.step(round = done)
-            variable nap: Task<Nothing> = spawn Clock.sleep(duration = Duration.milliseconds(value = 0))
+            variable nap: Task<Nothing> = spawn Clock.sleep(duration = Duration(value = 0, unit = DurationUnit.Milliseconds))
 
             await nap
 
