@@ -12,7 +12,7 @@ CodeMirror.defineSimpleMode("vex", {
     { regex: /\b(?:Boolean|Integer|Float|String|List|Maybe|Result|Nothing|Error|Output|Assert|Test)\b/, token: "builtin" },
     { regex: /\b[A-Z][A-Za-z0-9]*\b/, token: "type" },
     { regex: /\b[a-z_][a-z0-9_]*(?=\s*\()/, token: "variable-2" },
-    { regex: /-?\b\d+(?:\.\d+)?\b/, token: "number" },
+    { regex: /-?\b\d+(?:_\d+)*(?:\.\d+(?:_\d+)*)?\b/, token: "number" },
     { regex: /->|[=:|<>{}(),.]/, token: "operator" },
     { regex: /\b[a-z_][a-z0-9_]*\b/, token: "variable-3" },
   ],

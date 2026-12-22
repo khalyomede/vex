@@ -301,7 +301,7 @@ type token =
   | Ident of string
   | Text_lit of text_part list
   | Int_lit of int64
-  | Float_lit of float * string  (* the value, and the digits as written *)
+  | Float_lit of float * string  (* the value, and the digits as written, without '_' *)
   | Sym of string
   | Eof
 
@@ -558,18 +558,28 @@ let lex (file : string) (src : string) : (token * pos) array =
       (* Vex has no operators, so a "-" before a digit can only start a negative number. *)
       let start = !i in
       if c = '-' then incr i;
-      while !i < n && is_digit src.[!i] do incr i done;
+      (* Underscores group digits, like 1_000_000: they change nothing to the number. *)
+      let digits () =
+        while !i < n && (is_digit src.[!i] || src.[!i] = '_') do
+          if src.[!i] = '_' && not (is_digit src.[!i - 1] && !i + 1 < n && is_digit src.[!i + 1]) then
+            fail (pos_at !i) "In a number, write each '_' between two digits, like 1_000_000.";
+          incr i
+        done
+      in
+      let written () = String.concat "" (String.split_on_char '_' (String.sub src start (!i - start))) in
+      digits ();
       if !i + 1 < n && src.[!i] = '.' && is_digit src.[!i + 1] then begin
         (* A Float: digits, a dot, digits. "2.add(...)" stays an Integer and a function. *)
         incr i;
-        while !i < n && is_digit src.[!i] do incr i done;
-        let f = float_of_string (String.sub src start (!i - start)) in
+        digits ();
+        let text = written () in
+        let f = float_of_string text in
         if not (Float.is_finite f) then fail (pos_at start) "This number is too large for a Float.";
         (* -0.0 and 0.0 are the same Float. *)
-        push (Float_lit ((if f = 0.0 then 0.0 else f), String.sub src start (!i - start))) start
+        push (Float_lit ((if f = 0.0 then 0.0 else f), text)) start
       end
       else
-      match Int64.of_string_opt (String.sub src start (!i - start)) with
+      match Int64.of_string_opt (written ()) with
       | Some v -> push (Int_lit v) start
       | None -> fail (pos_at start) "This number does not fit in an Integer (from -9223372036854775808 to 9223372036854775807)."
     end
@@ -18084,11 +18094,13 @@ let format_tokens (src : string) : ftok array =
     end
     else if c = '-' && !i + 1 < n && src.[!i + 1] = '>' then (i := !i + 2; push "->" F_sym)
     else if is_digit c || (c = '-' && !i + 1 < n && is_digit src.[!i + 1]) then begin
+      (* The lexer checked where each '_' is; they are kept as written. *)
+      let digits () = while !i < n && (is_digit src.[!i] || src.[!i] = '_') do incr i done in
       incr i;
-      while !i < n && is_digit src.[!i] do incr i done;
+      digits ();
       if !i + 1 < n && src.[!i] = '.' && is_digit src.[!i + 1] then begin
         incr i;
-        while !i < n && is_digit src.[!i] do incr i done
+        digits ()
       end;
       push (String.sub src start (!i - start)) F_word
     end

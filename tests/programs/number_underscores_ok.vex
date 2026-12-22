@@ -1,0 +1,17 @@
+platform console
+
+from vex import Decimal
+from vex import Float
+from vex import Integer
+from vex import Output
+from vex import Result
+
+variable million: Integer = 1_000_000
+variable lowest: Integer = -9_223_372_036_854_775_808
+variable distance: Float = 12_345.678_9
+variable price: Decimal = Decimal(value = 1_250_000.50)
+
+return match await Output.log(message = "${million} ${lowest} ${distance} ${price}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

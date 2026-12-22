@@ -273,11 +273,11 @@
       "patterns": [
         {
           "name": "constant.numeric.float.vex",
-          "match": "-?\\b\\d+\\.\\d+\\b"
+          "match": "-?\\b\\d+(?:_\\d+)*\\.\\d+(?:_\\d+)*\\b"
         },
         {
           "name": "constant.numeric.integer.vex",
-          "match": "-?\\b\\d+\\b"
+          "match": "-?\\b\\d+(?:_\\d+)*\\b"
         }
       ]
     },

@@ -1,0 +1,3 @@
+number_underscore_double.vex:5:28
+In a number, write each '_' between two digits, like 1_000_000.
+(does not compile)

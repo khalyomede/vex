@@ -1,0 +1,16 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import Result
+
+// Underscores are for numbers in the code: a text read as a number has none.
+variable typed: Integer = match "1_000".to_integer() {
+    Result.Ok(number: Integer) -> number
+    Result.Error -> -1
+}
+
+return match await Output.log(message = "${typed}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

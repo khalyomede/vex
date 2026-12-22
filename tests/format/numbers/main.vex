@@ -1,0 +1,9 @@
+platform console
+
+from vex import Float
+from vex import Integer
+
+variable total :Integer=1_000_000
+variable ratio:Float = -1_000.000_5
+
+return 0

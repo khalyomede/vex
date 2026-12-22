@@ -678,6 +678,14 @@ variable is_high: Boolean = max_retries.is_greater_than(value = 3)
 variable next: Result<Integer, OverflowError> = max_retries.add(value = 1)
 ```
 
+Underscores make a big number easier to read, and change nothing to its value. Each one goes between two digits, in an `Integer`, a `Float` or a `Decimal`.
+
+```typescript
+from vex import Integer
+
+variable population: Integer = 1_000_000
+```
+
 [Back to Types](#types)
 
 ##### Floats

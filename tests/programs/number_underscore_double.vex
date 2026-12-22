@@ -1,0 +1,7 @@
+platform console
+
+from vex import Integer
+
+variable total: Integer = 1__000
+
+return 0
