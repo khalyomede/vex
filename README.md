@@ -596,6 +596,11 @@ Every value has a type, and the compiler checks that each value is used as its t
 - [Functions in fields](#functions-in-fields)
 - [Check at instantiation (new)](#check-at-instantiation-new)
 - [Equality](#equality)
+- [Tasks](#tasks)
+- [Channels](#channels)
+  - [Timeouts](#timeouts)
+- [HTTP server](#http-server)
+- [WebSockets](#websockets)
 
 #### Built-in types
 
@@ -810,169 +815,6 @@ Errors cannot be compared, and so cannot the types that hold them.
 
 [Back to Types](#types)
 
-[Back to Documentation](#documentation)
-
-### Functions
-
-- [Type functions](#type-functions)
-- [Static functions](#static-functions)
-- [Extending built-in types](#extending-built-in-types)
-- [Async functions](#async-functions)
-- [Tasks](#tasks)
-- [Channels](#channels)
-- [Timeouts](#timeouts)
-- [HTTP server](#http-server)
-- [WebSockets](#websockets)
-- [Anonymous functions](#anonymous-functions)
-
-#### Type functions
-
-Functions on types are the core of Vex. Functions define behavior to be run on a given type.
-
-The value a function works on, called its receiver, comes first, in parentheses. Then come the function's name, its parameters with their types, and the type it gives back.
-
-```typescript
-from vex import Error
-from vex import Result
-from vex import String
-
-enumerable InvoiceStatus {
-  Pending
-  Sent
-  Paid
-}
-
-function (status: InvoiceStatus) to_string(): String {
-  return match status {
-    InvoiceStatus.Pending -> "pending"
-    InvoiceStatus.Sent -> "sent"
-    InvoiceStatus.Paid -> "paid"
-  }
-}
-
-type InvoiceStatusError implements Error {
-  current_status: InvoiceStatus
-  desired_status: InvoiceStatus
-}
-
-function (error: InvoiceStatusError) message(): String {
-  return "Cannot move from ${error.current_status} to ${error.desired_status}."
-}
-
-type Invoice {
-  id: String
-  status: InvoiceStatus
-}
-
-function (invoice: Invoice) mark_as_paid(): Result<Invoice, InvoiceStatusError> {
-  return match invoice.status {
-    InvoiceStatus.Pending
-    InvoiceStatus.Paid -> Result.Error(value = InvoiceStatusError(current_status = invoice.status, desired_status = InvoiceStatus.Paid))
-    InvoiceStatus.Sent -> Result.Ok(value = Invoice(id = invoice.id, status = InvoiceStatus.Paid))
-  }
-}
-
-variable invoice: Invoice = Invoice(id = "F-42", status = InvoiceStatus.Sent)
-variable paid: Result<Invoice, InvoiceStatusError> = invoice.mark_as_paid()
-```
-
-> [!NOTE]
-> Every argument of a function is named, so you can write them in any order.
-
-> [!NOTE]
-> Function names are written in `snake_case`.
-
-##### Choosing the type of a function
-
-Before writing a function, find the concept it works on, and give it a type with the fields it needs. A function that prints a receipt belongs to a `Receipt`, and a function that checks an order belongs to an `Order`.
-
-Two habits defeat this, so avoid them:
-
-- **Catch-all types**, like `type Utils {}` or `type Helpers {}`, that only exist to hold unrelated functions. Each function belongs with the concept it works on.
-- **Super types**, like an `App` or a `Manager` holding every value of the program. A type with many unrelated fields holds several concepts: split it, one type per concept.
-
-[Back to Type functions](#type-functions)
-
-[Back to Functions](#functions)
-
-#### Static functions
-
-A static function belongs to the [type](#types) itself rather than to one of its values: it has no receiver, and it is called on the type's name. It suits the work that makes a value, like a shortcut to create one.
-
-```typescript
-from vex import String
-
-type Employee {
-  email: String
-  position: String
-}
-
-function Employee.intern(email: String): Employee {
-  return Employee(email = email, position = "Intern")
-}
-
-variable ada: Employee = Employee.intern(email = "ada@company.com")
-```
-
-`new` is a special static function: it checks every value of the type. See [Check at instantiation](#check-at-instantiation-new).
-
-[Back to Functions](#functions)
-
-#### Extending built-in types
-
-`Integer`, `Float`, `Decimal`, `Symbol`, `String` and `Boolean` accept your own functions too, as long as their names are not already taken by a [built-in function](#api). This is "extending" a type.
-
-```typescript
-from vex import String
-
-function (text: String) shout(): String {
-  return "${text}!"
-}
-
-variable greeting: String = "Hello"
-
-// "Hello!"
-variable shouted: String = greeting.shout()
-```
-
-In a project, they go in a file named after the type, like `String.vex`: see [Modules and imports](#modules-and-imports).
-
-[Back to Functions](#functions)
-
-#### Async functions
-
-Some work takes time, like writing to the output. Such functions are `async`, and their result must be awaited with `await`: the compiler refuses a call that is never awaited, since it would never run.
-
-A function that awaits must itself be `async`.
-
-```typescript
-from vex import Nothing
-from vex import Output
-from vex import OutputError
-from vex import Result
-from vex import String
-
-type Customer {
-  name: String
-}
-
-async function (customer: Customer) greet(): Result<Nothing, OutputError> {
-  try await Output.log(message = "Hello ${customer.name}")
-
-  return Result.Ok
-}
-
-variable ada: Customer = Customer(name = "Ada")
-variable greeted: Result<Nothing, OutputError> = await ada.greet()
-```
-
-> [!NOTE]
-> [try](#error-bubbling-try) passes an error on to the caller, instead of handling it with `match`.
-
-To run several async calls at once, start each one as a [task](#tasks).
-
-[Back to Functions](#functions)
-
 #### Tasks
 
 A task is async work that runs alongside the rest of the program. `spawn`, written before an async call, starts the call as a task and goes on right away, without waiting for it. Later, `await` on the task gives what the call gave.
@@ -1126,7 +968,7 @@ Ctrl-C (SIGINT), SIGTERM or SIGHUP stops a program the same way, whatever it doe
 
 A signal ignored when the program started stays ignored, like SIGHUP for a program started with `nohup`, so it keeps running once the terminal is closed. In the playground, the Stop button ends the program at once, at any point.
 
-[Back to Functions](#functions)
+[Back to Types](#types)
 
 #### Channels
 
@@ -1210,9 +1052,9 @@ variable members: Result<List<String>, OutputError> = await listening
 
 In the playground, channels work the same.
 
-[Back to Functions](#functions)
+[Back to Types](#types)
 
-#### Timeouts
+##### Timeouts
 
 Each wait on a channel says how long it may last, with `within`: [receive](#receive-channel) gives up once no value came in that time, and [send](#send-sender) once the channel stayed full that long. Both then give a `TimeoutError` in their `Result`, so each timeout shows in the call, and in the errors a `match` names.
 
@@ -1266,7 +1108,7 @@ variable second: Result<Nothing, OutputError> = await bob.tell(line = "are you t
 
 In the playground, timeouts work the same.
 
-[Back to Functions](#functions)
+[Back to Channels](#channels)
 
 #### HTTP server
 
@@ -1371,7 +1213,7 @@ variable served: Result<Nothing, ServeError> = await serving
 - **`within` covers it all**, from connecting to the last byte of the response, and gives a `TimeoutError` after. The other failures make an [HttpError](#http-errors).
 - **Finding a host by name waits**, and the other tasks with it: a name like `localhost`, or an address like `127.0.0.1`, is found at once.
 
-[Back to Functions](#functions)
+[Back to Types](#types)
 
 #### WebSockets
 
@@ -1536,6 +1378,164 @@ variable greeted: Result<Result<String, WebSocketError>, WebSocketConnectError> 
 - **Two errors, two places**: a `WebSocketConnectError` when no socket was opened, and what the handler makes of a `WebSocketError` after that. See [WebSocket errors](#websocket-errors).
 - **Plain `ws://` only**: `wss://` comes with HTTPS. The client sends no `Origin`, asks for no extension and no subprotocol, and does not follow a redirection.
 - The playground has no network: `open` stops the program with a message saying so.
+
+[Back to Types](#types)
+
+[Back to Documentation](#documentation)
+
+### Functions
+
+- [Type functions](#type-functions)
+- [Static functions](#static-functions)
+- [Extending built-in types](#extending-built-in-types)
+- [Async functions](#async-functions)
+- [Anonymous functions](#anonymous-functions)
+
+#### Type functions
+
+Functions on types are the core of Vex. Functions define behavior to be run on a given type.
+
+The value a function works on, called its receiver, comes first, in parentheses. Then come the function's name, its parameters with their types, and the type it gives back.
+
+```typescript
+from vex import Error
+from vex import Result
+from vex import String
+
+enumerable InvoiceStatus {
+  Pending
+  Sent
+  Paid
+}
+
+function (status: InvoiceStatus) to_string(): String {
+  return match status {
+    InvoiceStatus.Pending -> "pending"
+    InvoiceStatus.Sent -> "sent"
+    InvoiceStatus.Paid -> "paid"
+  }
+}
+
+type InvoiceStatusError implements Error {
+  current_status: InvoiceStatus
+  desired_status: InvoiceStatus
+}
+
+function (error: InvoiceStatusError) message(): String {
+  return "Cannot move from ${error.current_status} to ${error.desired_status}."
+}
+
+type Invoice {
+  id: String
+  status: InvoiceStatus
+}
+
+function (invoice: Invoice) mark_as_paid(): Result<Invoice, InvoiceStatusError> {
+  return match invoice.status {
+    InvoiceStatus.Pending
+    InvoiceStatus.Paid -> Result.Error(value = InvoiceStatusError(current_status = invoice.status, desired_status = InvoiceStatus.Paid))
+    InvoiceStatus.Sent -> Result.Ok(value = Invoice(id = invoice.id, status = InvoiceStatus.Paid))
+  }
+}
+
+variable invoice: Invoice = Invoice(id = "F-42", status = InvoiceStatus.Sent)
+variable paid: Result<Invoice, InvoiceStatusError> = invoice.mark_as_paid()
+```
+
+> [!NOTE]
+> Every argument of a function is named, so you can write them in any order.
+
+> [!NOTE]
+> Function names are written in `snake_case`.
+
+##### Choosing the type of a function
+
+Before writing a function, find the concept it works on, and give it a type with the fields it needs. A function that prints a receipt belongs to a `Receipt`, and a function that checks an order belongs to an `Order`.
+
+Two habits defeat this, so avoid them:
+
+- **Catch-all types**, like `type Utils {}` or `type Helpers {}`, that only exist to hold unrelated functions. Each function belongs with the concept it works on.
+- **Super types**, like an `App` or a `Manager` holding every value of the program. A type with many unrelated fields holds several concepts: split it, one type per concept.
+
+[Back to Type functions](#type-functions)
+
+[Back to Functions](#functions)
+
+#### Static functions
+
+A static function belongs to the [type](#types) itself rather than to one of its values: it has no receiver, and it is called on the type's name. It suits the work that makes a value, like a shortcut to create one.
+
+```typescript
+from vex import String
+
+type Employee {
+  email: String
+  position: String
+}
+
+function Employee.intern(email: String): Employee {
+  return Employee(email = email, position = "Intern")
+}
+
+variable ada: Employee = Employee.intern(email = "ada@company.com")
+```
+
+`new` is a special static function: it checks every value of the type. See [Check at instantiation](#check-at-instantiation-new).
+
+[Back to Functions](#functions)
+
+#### Extending built-in types
+
+`Integer`, `Float`, `Decimal`, `Symbol`, `String` and `Boolean` accept your own functions too, as long as their names are not already taken by a [built-in function](#api). This is "extending" a type.
+
+```typescript
+from vex import String
+
+function (text: String) shout(): String {
+  return "${text}!"
+}
+
+variable greeting: String = "Hello"
+
+// "Hello!"
+variable shouted: String = greeting.shout()
+```
+
+In a project, they go in a file named after the type, like `String.vex`: see [Modules and imports](#modules-and-imports).
+
+[Back to Functions](#functions)
+
+#### Async functions
+
+Some work takes time, like writing to the output. Such functions are `async`, and their result must be awaited with `await`: the compiler refuses a call that is never awaited, since it would never run.
+
+A function that awaits must itself be `async`.
+
+```typescript
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Customer {
+  name: String
+}
+
+async function (customer: Customer) greet(): Result<Nothing, OutputError> {
+  try await Output.log(message = "Hello ${customer.name}")
+
+  return Result.Ok
+}
+
+variable ada: Customer = Customer(name = "Ada")
+variable greeted: Result<Nothing, OutputError> = await ada.greet()
+```
+
+> [!NOTE]
+> [try](#error-bubbling-try) passes an error on to the caller, instead of handling it with `match`.
+
+To run several async calls at once, start each one as a [task](#tasks).
 
 [Back to Functions](#functions)
 
