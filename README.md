@@ -26,7 +26,7 @@ return match await Output.log(message = "Hello world") {
 
 Vex is a type-safe programming language. It takes the best ideas from [OOP](https://en.wikipedia.org/wiki/Object-oriented_programming), [PBP](https://en.wikipedia.org/wiki/Prototype-based_programming), and [FP](https://en.wikipedia.org/wiki/Functional_programming).
 
-Types are at the core of Vex. Every function you call belong to types. Event built-in types like `String` or `Boolean` are types.
+Types are at the core of Vex. Every function you call belongs to a type. Even built-in ones like `String` or `Boolean` are types.
 
 ### How "Hello world" was designed
 
@@ -135,7 +135,7 @@ Vex is well suited for programs like:
 
 ### Key ideas
 
-- **Safety**: No `null`/`nil`, no unexpected throwed exceptions, no `undefined`, no `Any`, no `panic()`, no `mut`
+- **Safety**: No `null`/`nil`, no unexpected thrown exceptions, no `undefined`, no `Any`, no `panic()`, no `mut`
 - **Immutability**: a value never changes. To change something, build a new value from the old one.
 - **Explicit errors**: a function that can fail returns a `Result`, and the compiler refuses a program that ignores it.
 - **Readability**: arguments are always named, and there are no symbols for operations: you write `price.add(value = tax)`, not `price + tax`.
