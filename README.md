@@ -445,6 +445,9 @@ It also leaves the generated C code next to it, in `main.c`.
 > [!NOTE]
 > When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are.
 
+> [!NOTE]
+> An `--os` option is planned, to compile a program for a given system, such as `--os linux`.
+
 #### Run a program
 
 `vexc --run main.vex` compiles and run your program at once. This is useful for quick iteration on your program. Every time you edit your program, you need to re-run this command.
@@ -463,9 +466,6 @@ It also leaves the generated C code next to it, in `main.c`.
 #### Language server
 
 `vexc --lsp` is the language server that [editors](#editor-support) start: it checks each file as it is typed, saved or not, and formats it.
-
-> [!TIP]
-> A `vex` command is planned, with `vex run main.vex` to try a program, and `vex build --os linux main.vex` to build it for a given system.
 
 [Back to Documentation](#documentation)
 
@@ -505,6 +505,24 @@ The layout, in short:
 
 The [playground](https://khalyomede.github.io/vex/playground/) has a Format button that does the same.
 
+> [!NOTE]
+> An [EditorConfig](https://editorconfig.org) file gives your editor the basics of the layout as you type: the indentation, the line breaks and the encoding. `vexc --format` still does the rest.
+
+Save it as `.editorconfig`, at the root of your project:
+
+<!-- skip -->
+```ini
+root = true
+
+[*.vex]
+charset = utf-8
+end_of_line = lf
+indent_size = 4
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+```
+
 [Back to Documentation](#documentation)
 
 ### Platforms
@@ -522,7 +540,8 @@ platform console
 return 0
 ```
 
-`console` is the only platform for now. Others, like a `javascript` platform to run in browsers, are on the [Roadmap](#roadmap).
+> [!NOTE]
+> Other platforms are planned, like a `javascript` platform to run in browsers. See the [Roadmap](#roadmap).
 
 [Back to Documentation](#documentation)
 
@@ -592,51 +611,110 @@ variable retries: Integer = 4
 Every value has a type, and the compiler checks that each value is used as its type allows.
 
 - [Built-in types](#built-in-types)
+  - [Booleans](#booleans)
+  - [Integers](#integers)
+  - [Floats](#floats)
+  - [Decimals](#decimals)
+  - [Strings](#strings)
+  - [Symbols](#symbols)
+  - [Raw bytes](#raw-bytes)
+  - [Lists](#lists)
+  - [Sets](#sets)
+  - [Maps](#maps)
+  - [Maybe values](#maybe-values)
+  - [Results](#results)
+  - [Nothing](#nothing)
+  - [Random values](#random-values)
+  - [Durations](#durations)
+  - [Pauses](#pauses)
+  - [Paths](#paths)
+  - [Files](#files)
+  - [Lines of a file](#lines-of-a-file)
+  - [Directories](#directories)
+  - [Console output](#console-output)
+  - [Console input](#console-input)
+  - [JSON texts](#json-texts)
+  - [Tasks](#tasks)
+  - [Channels](#channels)
+    - [Timeouts](#timeouts)
+  - [HTTP server](#http-server)
+  - [WebSockets](#websockets)
 - [Custom types](#custom-types)
 - [Functions in fields](#functions-in-fields)
 - [Check at instantiation (new)](#check-at-instantiation-new)
 - [Equality](#equality)
-- [Tasks](#tasks)
-- [Channels](#channels)
-  - [Timeouts](#timeouts)
-- [HTTP server](#http-server)
-- [WebSockets](#websockets)
 
 #### Built-in types
 
-Vex comes with these types. Like every type, they must be imported before you use them, with `from vex import ...`. Their functions are listed in the [API](#api).
+Vex comes with these types. Like every type, they must be imported before you use them, with `from vex import ...`. The [API](#api) lists all their functions.
 
-| Type | What it holds | Example |
-|---|---|---|
-| [`Boolean`](#boolean) | `Boolean.True` or `Boolean.False`. | `Boolean.True` |
-| [`Integer`](#integer) | A whole number, from -2⁶³ to 2⁶³ - 1 (about 9 billion billion). | `42` |
-| [`Float`](#float) | A number with decimals, precise to about 15 digits, always written with a dot. | `2.0` |
-| [`Decimal`](#decimal) | An exact number with decimals, for money: `0.1` plus `0.2` is exactly `0.3`. | `Decimal(value = 19.90)` |
-| [`String`](#string) | A piece of text, between double quotes. | `"Ada"` |
-| [`Symbol`](#symbol) | One character as people see it, like `é`, `😇` or `🇫🇷`. | `Symbol(value = "é")` |
-| [`Bytes`](#bytes) | Raw data, like the content of a file or an image: bytes from 0 to 255. | `Bytes(value = [104, 105])` |
-| [`List`](#list) | Several values of the same type, in order. `List<String>` holds texts. | `["rust", "go"]` |
-| [`Set`](#set) | Values without duplicates. `Set<String>` holds each tag once. | `Set<String>().with(value = "new")` |
-| [`Map`](#map) | Values found by a key. `Map<String, Decimal>` gives a price for each name. | `["apple": 2]` |
-| [`Maybe`](#maybe) | A value that may be missing. See [Absent values](#absent-values-maybe). | `Maybe.None` |
-| [`Result`](#result) | The outcome of something that can fail. See [Errors](#errors-result). | `Result.Ok(value = 42)` |
-| `Nothing` | No value: a function that gives nothing back returns `Result<Nothing, ...>`, and succeeds with a plain `Result.Ok`. | `Result.Ok` |
+##### Booleans
+
+A `Boolean` is either `Boolean.True` or `Boolean.False`. It is what a comparison gives, and what a [condition](#conditions) often reads. See its functions in [Boolean](#boolean).
 
 ```typescript
 from vex import Boolean
-from vex import Decimal
-from vex import Float
-from vex import Integer
-from vex import List
-from vex import String
 
 variable conditions_accepted: Boolean = Boolean.True
-variable max_retries: Integer = 5
-variable grade: Float = 17.79
-variable price: Decimal = Decimal(value = 19.90)
-variable first_name: String = "Ada"
-variable languages: List<String> = ["rust", "go", "javascript"]
+variable is_refused: Boolean = conditions_accepted.not()
 ```
+
+[Back to Types](#types)
+
+##### Integers
+
+An `Integer` is a whole number, from -2⁶³ to 2⁶³ - 1 (about 9 billion billion). A calculation whose result does not fit is an error, so arithmetic gives a [Result](#results). See its functions in [Integer](#integer).
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+variable max_retries: Integer = 5
+variable is_high: Boolean = max_retries.is_greater_than(value = 3)
+
+// Result.Ok(value = 6)
+variable next: Result<Integer, OverflowError> = max_retries.add(value = 1)
+```
+
+[Back to Types](#types)
+
+##### Floats
+
+A `Float` is a number with decimals, precise to about 15 digits. It is always written with a dot: `2.0`, not `2`. For money, use a [Decimal](#decimals), which is exact. See its functions in [Float](#float).
+
+```typescript
+from vex import Boolean
+from vex import Float
+
+variable grade: Float = 17.79
+variable is_valid: Boolean = grade.is_between(minimum = 0.0, maximum = 20.0)
+```
+
+[Back to Types](#types)
+
+##### Decimals
+
+A `Decimal` is an exact number with decimals, for money: `0.1` plus `0.2` is exactly `0.3`. It keeps its digits as you write them, so `19.90` reads `19.90`. See its functions, and how to round, in [Decimal](#decimal).
+
+```typescript
+from vex import Decimal
+from vex import OverflowError
+from vex import Result
+
+variable price: Decimal = Decimal(value = 19.90)
+variable shipping: Decimal = Decimal(value = 4.50)
+
+// Result.Ok(value = 24.40)
+variable total: Result<Decimal, OverflowError> = price.add(value = shipping)
+```
+
+[Back to Types](#types)
+
+##### Strings
+
+A `String` is a piece of text, between double quotes. See its functions in [String](#string).
 
 Inside a String, `${...}` inserts a variable, or one of its fields.
 
@@ -692,130 +770,348 @@ The text ends with its last line, without a line break: to end with one, leave a
 
 [Back to Types](#types)
 
-#### Custom types
+##### Symbols
 
-A type gives a name to a concept of your program, made of fields. Its name is written in `PascalCase`: capitalized words joined together, with only letters and digits and no `_`, like `ShoppingCart`. The same goes for contracts, unions, enumerables, their variants and type parameters.
+A `Symbol` is one character as people see it, like `é`, `😇` or `🇫🇷`. The compiler checks that the text written holds exactly one. See its functions in [Symbol](#symbol).
 
 ```typescript
-from vex import Float
-from vex import String
+from vex import List
+from vex import Symbol
 
-type Book {
-  title: String
-  price: Float
-}
+variable flag: Symbol = Symbol(value = "🇫🇷")
 
-variable dune: Book = Book(title = "Dune", price = 9.5)
-variable title: String = dune.title
+// "h", "é" and "😇"
+variable symbols: List<Symbol> = "hé😇".to_symbols()
 ```
-
-A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`.
 
 [Back to Types](#types)
 
-#### Functions in fields
+##### Raw bytes
 
-A field can hold a function. Its type is written like an [anonymous function](#anonymous-functions) or an [async function](#async-functions).
+`Bytes` hold raw data, like the content of a file or an image: numbers from 0 to 255. See their functions in [Bytes](#bytes).
+
+```typescript
+from vex import Bytes
+from vex import String
+
+variable greeting: Bytes = Bytes(value = [104, 105])
+
+// "6869"
+variable hex: String = greeting.to_hex()
+```
+
+[Back to Types](#types)
+
+##### Lists
+
+A `List` holds several values of the same type, in order: `List<String>` holds texts. It never changes: `append` gives a new list. An empty one is written with what it will hold, `List<String>()`. See its functions in [List](#list).
+
+```typescript
+from vex import List
+from vex import String
+
+variable languages: List<String> = ["rust", "go"]
+
+// "rust", "go" and "javascript"
+variable more: List<String> = languages.append(value = "javascript")
+```
+
+[Back to Types](#types)
+
+##### Sets
+
+A `Set` holds values without duplicates, like the tags of a product. It never changes: `with` gives a new set, the same when the value is already there. See its functions in [Set](#set).
+
+```typescript
+from vex import Boolean
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>().with(value = "new").with(value = "sale")
+
+// Boolean.True
+variable is_new: Boolean = tags.has(value = "new")
+```
+
+[Back to Types](#types)
+
+##### Maps
+
+A `Map` gives a value for each key: `Map<String, Decimal>` gives a price for each name. The key may not be there, so `get` gives a [Maybe](#maybe-values). See its functions in [Map](#map).
+
+```typescript
+from vex import Decimal
+from vex import Map
+from vex import Maybe
+from vex import String
+
+variable prices: Map<String, Decimal> = [
+  "apple": Decimal(value = 1.20),
+  "pear": Decimal(value = 2.10)
+]
+
+// Maybe.Some(value = 1.20)
+variable price: Maybe<Decimal> = prices.get(key = "apple")
+```
+
+[Back to Types](#types)
+
+##### Maybe values
+
+A `Maybe` is a value that may be missing: `Maybe.Some(value = ...)` or `Maybe.None`. It replaces the `null` of other languages. See [Absent values](#absent-values-maybe), and its functions in [Maybe](#maybe).
+
+```typescript
+from vex import List
+from vex import Maybe
+from vex import String
+
+variable names: List<String> = ["Ada", "Grace"]
+
+// Maybe.Some(value = "Ada")
+variable first: Maybe<String> = names.first()
+
+variable shown: String = first.value_or(default = "nobody")
+```
+
+[Back to Types](#types)
+
+##### Results
+
+A `Result` is the outcome of something that can fail: `Result.Ok(value = ...)`, or `Result.Error(value = ...)` with an error. The compiler refuses a program that ignores one. See [Errors](#errors-result).
 
 ```typescript
 from vex import ConversionError
 from vex import Integer
 from vex import Result
-from vex import String
 
-type Button {
-  label: String
-  on_click: function (clicks: Integer): Result<String, ConversionError>
+variable typed: Result<Integer, ConversionError> = "12".to_integer()
+
+variable quantity: Integer = match typed {
+  Result.Ok(number: Integer) -> number
+  Result.Error -> 1
 }
-
-variable greeting: String = "Saved"
-
-variable save: Button = Button(label = "Save", on_click = function (clicks: Integer): Result<String, ConversionError> {
-  return Result.Ok(value = "${greeting} after ${clicks} clicks")
-})
-
-// Result.Ok(value = "Saved after 2 clicks")
-variable clicked: Result<String, ConversionError> = save.on_click(clicks = 2)
 ```
-
-The function given must have the same parameters as the field, with the same names and types, and the same return type.
-
-> [!NOTE]
-> A field holding a function is only called, never read: `variable handler = save.on_click` does not compile.
-
-> [!WARNING]
-> A value holding a function cannot be compared, since two functions cannot be told equal.
 
 [Back to Types](#types)
 
-#### Check at instantiation (new)
+##### Nothing
 
-A type can check its values when they are created. For example, a longitude is a [Float](#float) from -180 to 180. By declaring a `new` [static function](#static-functions) on the type, every `Longitude(...)` goes through it, and gets a Result.
+`Nothing` is no value. A function that can fail, but has nothing to give back, returns `Result<Nothing, ...>`, and succeeds with a plain `Result.Ok`.
 
 ```typescript
-from vex import Boolean
-from vex import Error
-from vex import Float
+from vex import Nothing
+from vex import Output
+from vex import OutputError
 from vex import Result
 from vex import String
 
-type Longitude {
-  value: Float
+type Guest {
+  name: String
 }
 
-type OutOfBoundError implements Error {
-  value: Float
+async function (guest: Guest) greet(): Result<Nothing, OutputError> {
+  try await Output.log(message = "Hello ${guest.name}")
+
+  return Result.Ok
 }
-
-function (error: OutOfBoundError) message(): String {
-  return "A longitude is between -180 and 180, not ${error.value}."
-}
-
-function Longitude.new(value: Float): Result<Longitude, OutOfBoundError> {
-  return match value.is_between(minimum = -180.0, maximum = 180.0) {
-    Boolean.True -> Result.Ok(value = Longitude { value = value })
-    Boolean.False -> Result.Error(value = OutOfBoundError(value = value))
-  }
-}
-
-// Checked while compiling: Longitude(value = 200.0) would not compile.
-variable paris: Longitude = Longitude(value = 2.35)
-
-// Known only when the program runs: the result can be an error.
-variable typed: Float = 2.35
-variable checked: Result<Longitude, OutOfBoundError> = Longitude(value = typed)
 ```
-
-Inside `new`, the value is built with its fields, written with braces: `Longitude { value = value }`. Only the file of the type can do this, so no one can skip the check.
-
-> [!NOTE]
-> When every argument is written directly in the code, like `Longitude(value = 200.0)`, the compiler runs `new` itself: a wrong value does not compile, and a good one gives the value directly, without a Result.
 
 [Back to Types](#types)
 
-#### Equality
+##### Random values
 
-`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, `Maybe`, your own types, enumerables and unions, and compares everything inside them.
+`Random` draws values from the system's secure source, the one used for passwords and keys. A range holds both its ends, and one with no value, like from 6 to 1, is an error. See its functions in [Random](#random).
+
+```typescript
+from vex import EmptyRangeError
+from vex import Integer
+from vex import Maybe
+from vex import Random
+from vex import Result
+from vex import String
+
+// 1, 2, 3, 4, 5 or 6
+variable dice: Result<Integer, EmptyRangeError> = Random.integer(minimum = 1, maximum = 6)
+
+// One of the three names
+variable winner: Maybe<String> = Random.pick(list = ["Ada", "Grace", "Linus"])
+```
+
+[Back to Types](#types)
+
+##### Durations
+
+A `Duration` is a length of time, made from milliseconds, seconds, minutes or hours. It is never negative: `Duration.seconds(value = -5)` does not compile. See its functions in [Duration](#duration).
 
 ```typescript
 from vex import Boolean
-from vex import Float
+from vex import Duration
 
-type Point {
-  x: Float
-  y: Float
-}
+variable pause: Duration = Duration.seconds(value = 90)
 
-variable a: Point = Point(x = 1.0, y = 2.0)
-variable b: Point = Point(y = 2.0, x = 1.0)
-variable same: Boolean = a.equals(value = b)
+// Boolean.True
+variable is_long: Boolean = pause.is_greater_than(value = Duration.minutes(value = 1))
 ```
-
-Errors cannot be compared, and so cannot the types that hold them.
 
 [Back to Types](#types)
 
-#### Tasks
+##### Pauses
+
+`Clock` gives the program the time. For now, it only waits: `Clock.sleep` pauses for a [Duration](#durations), while the other [tasks](#tasks) go on. It cannot fail, so there is no Result to handle. See [Clock](#clock).
+
+```typescript
+from vex import Clock
+from vex import Duration
+
+await Clock.sleep(duration = Duration.milliseconds(value = 250))
+```
+
+[Back to Types](#types)
+
+##### Paths
+
+A `Path` says where a file or a folder is. One written in the code is checked while compiling; one known only when the program runs gives a [Result](#results). It does not say whether something is there. See its functions in [Path](#path).
+
+```typescript
+from vex import InvalidPathError
+from vex import Path
+from vex import Result
+
+variable folder: Path = Path(value = "invoices")
+
+// Result.Ok(value = Path(value = "invoices/2026.csv"))
+variable invoice: Result<Path, InvalidPathError> = folder.join(part = "2026.csv")
+```
+
+[Back to Types](#types)
+
+##### Files
+
+A `File` names a file by its [Path](#paths). Making one reads nothing: its functions do, and those reading or changing the disk are called with `await`. `create` makes a new file, `overwrite` replaces the text of one that exists, and `append` adds to its end. Its size is a [FileSize](#filesize). See its functions in [File](#file), and what can fail in [File and folder errors](#file-and-folder-errors).
+
+```typescript
+from vex import File
+from vex import FileContentError
+from vex import Path
+from vex import Result
+from vex import String
+
+variable notes: File = File(path = Path(value = "notes.txt"))
+
+variable text: String = match await notes.content() {
+  Result.Ok(content: String) -> content
+  Result.Error(error: FileContentError) -> error.message()
+}
+```
+
+[Back to Types](#types)
+
+##### Lines of a file
+
+A large file is read a line at a time, without holding it whole in memory. `lines()` gives a `LineReader`, and each `next()` gives a `Line`, or `Maybe.None` at the end. To write line by line, `writer()` gives a [FileWriter](#filewriter). See [LineReader](#linereader) for a loop over every line, and [Line](#line).
+
+```typescript
+from vex import File
+from vex import Line
+from vex import LineReader
+from vex import Maybe
+from vex import Path
+from vex import Result
+from vex import String
+
+variable reader: LineReader = File(path = Path(value = "access.log")).lines()
+
+variable first_line: String = match await reader.next() {
+  Result.Ok(line: Maybe<Line>) -> match line {
+    Maybe.Some(value: Line) -> value.text()
+    Maybe.None -> "The file is empty."
+  }
+  Result.Error -> "The file cannot be read."
+}
+```
+
+[Back to Types](#types)
+
+##### Directories
+
+A `Directory` names a folder by its [Path](#paths). Like a [File](#files), making one reads nothing, and its functions reading or changing the disk are called with `await`. See its functions in [Directory](#directory).
+
+```typescript
+from vex import Boolean
+from vex import Directory
+from vex import DirectoryReadError
+from vex import File
+from vex import List
+from vex import Path
+from vex import Result
+
+variable invoices: Directory = Directory(path = Path(value = "invoices"))
+
+// The files of the folder, without those of the folders inside it
+variable files: Result<List<File>, DirectoryReadError> = await invoices.files(recursive = Boolean.False)
+```
+
+[Back to Types](#types)
+
+##### Console output
+
+`Output` prints to the console: `Output.log` writes a text, then a line break. Writing can fail, so it gives a [Result](#results). See its functions in [Output](#output), and what can fail in [OutputError](#outputerror).
+
+```typescript
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+
+variable printed: Result<Nothing, OutputError> = await Output.log(message = "Hello world")
+```
+
+[Back to Types](#types)
+
+##### Console input
+
+`Input` reads the console a line at a time: what the user types, or what is piped into the program. `Input.line()` gives `Maybe.None` once the input ended. To go through every line, `Input.lines()` gives an [InputReader](#inputreader), whose lines are each an [InputLine](#inputline). See its functions in [Input](#input).
+
+```typescript
+from vex import Input
+from vex import Maybe
+from vex import Result
+from vex import String
+
+variable name: String = match await Input.line() {
+  Result.Ok(line: Maybe<String>) -> line.value_or(default = "stranger")
+  Result.Error -> "stranger"
+}
+```
+
+[Back to Types](#types)
+
+##### JSON texts
+
+JSON has no type of its own: a text is read into your own types with `parse_json`, and a value is written with `to_json`. The compiler writes both from the fields of the type. See [JSON](#json) for the form of each type.
+
+```typescript
+from vex import Integer
+from vex import JsonError
+from vex import Result
+from vex import String
+
+type Book {
+  title: String
+  year: Integer
+}
+
+variable dune: Book = Book(title = "Dune", year = 1965)
+
+// {"title":"Dune","year":1965}
+variable text: String = dune.to_json()
+
+variable read: Result<Book, JsonError> = text.parse_json<Book>()
+```
+
+[Back to Types](#types)
+
+##### Tasks
 
 A task is async work that runs alongside the rest of the program. `spawn`, written before an async call, starts the call as a task and goes on right away, without waiting for it. Later, `await` on the task gives what the call gave.
 
@@ -970,7 +1266,7 @@ A signal ignored when the program started stays ignored, like SIGHUP for a progr
 
 [Back to Types](#types)
 
-#### Channels
+##### Channels
 
 A channel carries values from task to task. State that many tasks need, like the people in a chat room, is owned by one task: the others send it what to do, and it keeps the state as the parameters of its loop. Values still never change, and no state is ever touched by two tasks.
 
@@ -1054,7 +1350,7 @@ In the playground, channels work the same.
 
 [Back to Types](#types)
 
-##### Timeouts
+###### Timeouts
 
 Each wait on a channel says how long it may last, with `within`: [receive](#receive-channel) gives up once no value came in that time, and [send](#send-sender) once the channel stayed full that long. Both then give a `TimeoutError` in their `Result`, so each timeout shows in the call, and in the errors a `match` names.
 
@@ -1110,7 +1406,7 @@ In the playground, timeouts work the same.
 
 [Back to Channels](#channels)
 
-#### HTTP server
+##### HTTP server
 
 An [HttpServer](#httpserver) answers HTTP requests. [serve](#serve-httpserver) runs it: each connection gets a task of its own, on the same thread as the rest of the program, and the handler, an async anonymous function, turns each [request](#httprequest) into a [response](#httpresponse).
 
@@ -1216,7 +1512,7 @@ variable served: Result<Nothing, ServeError> = await serving
 
 [Back to Types](#types)
 
-#### WebSockets
+##### WebSockets
 
 A WebSocket is a connection that stays open, on which a browser and a server send each other messages at any time. A handler of an [HTTP server](#http-server) opens one by answering with [HttpResponse.websocket](#websocket-httpresponse-static): the connection then belongs to the WebSocket's own handler, an async anonymous function given the [socket](#websocket), until it returns a [WebSocketClose](#websocketclose).
 
@@ -1382,6 +1678,129 @@ variable greeted: Result<Result<String, WebSocketError>, WebSocketConnectError> 
 
 [Back to Types](#types)
 
+#### Custom types
+
+A type gives a name to a concept of your program, made of fields. Its name is written in `PascalCase`: capitalized words joined together, with only letters and digits and no `_`, like `ShoppingCart`. The same goes for contracts, unions, enumerables, their variants and type parameters.
+
+```typescript
+from vex import Float
+from vex import String
+
+type Book {
+  title: String
+  price: Float
+}
+
+variable dune: Book = Book(title = "Dune", price = 9.5)
+variable title: String = dune.title
+```
+
+A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`.
+
+[Back to Types](#types)
+
+#### Functions in fields
+
+A field can hold a function. Its type is written like an [anonymous function](#anonymous-functions) or an [async function](#async-functions).
+
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import Result
+from vex import String
+
+type Button {
+  label: String
+  on_click: function (clicks: Integer): Result<String, ConversionError>
+}
+
+variable greeting: String = "Saved"
+
+variable save: Button = Button(label = "Save", on_click = function (clicks: Integer): Result<String, ConversionError> {
+  return Result.Ok(value = "${greeting} after ${clicks} clicks")
+})
+
+// Result.Ok(value = "Saved after 2 clicks")
+variable clicked: Result<String, ConversionError> = save.on_click(clicks = 2)
+```
+
+The function given must have the same parameters as the field, with the same names and types, and the same return type.
+
+> [!NOTE]
+> A field holding a function is only called, never read: `variable handler = save.on_click` does not compile.
+
+> [!WARNING]
+> A value holding a function cannot be compared, since two functions cannot be told equal.
+
+[Back to Types](#types)
+
+#### Check at instantiation (new)
+
+A type can check its values when they are created. For example, a longitude is a [Float](#float) from -180 to 180. By declaring a `new` [static function](#static-functions) on the type, every `Longitude(...)` goes through it, and gets a Result.
+
+```typescript
+from vex import Boolean
+from vex import Error
+from vex import Float
+from vex import Result
+from vex import String
+
+type Longitude {
+  value: Float
+}
+
+type OutOfBoundError implements Error {
+  value: Float
+}
+
+function (error: OutOfBoundError) message(): String {
+  return "A longitude is between -180 and 180, not ${error.value}."
+}
+
+function Longitude.new(value: Float): Result<Longitude, OutOfBoundError> {
+  return match value.is_between(minimum = -180.0, maximum = 180.0) {
+    Boolean.True -> Result.Ok(value = Longitude { value = value })
+    Boolean.False -> Result.Error(value = OutOfBoundError(value = value))
+  }
+}
+
+// Checked while compiling: Longitude(value = 200.0) would not compile.
+variable paris: Longitude = Longitude(value = 2.35)
+
+// Known only when the program runs: the result can be an error.
+variable typed: Float = 2.35
+variable checked: Result<Longitude, OutOfBoundError> = Longitude(value = typed)
+```
+
+Inside `new`, the value is built with its fields, written with braces: `Longitude { value = value }`. Only the file of the type can do this, so no one can skip the check.
+
+> [!NOTE]
+> When every argument is written directly in the code, like `Longitude(value = 200.0)`, the compiler runs `new` itself: a wrong value does not compile, and a good one gives the value directly, without a Result.
+
+[Back to Types](#types)
+
+#### Equality
+
+`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, `Maybe`, your own types, enumerables and unions, and compares everything inside them.
+
+```typescript
+from vex import Boolean
+from vex import Float
+
+type Point {
+  x: Float
+  y: Float
+}
+
+variable a: Point = Point(x = 1.0, y = 2.0)
+variable b: Point = Point(y = 2.0, x = 1.0)
+variable same: Boolean = a.equals(value = b)
+```
+
+Errors cannot be compared, and so cannot the types that hold them.
+
+[Back to Types](#types)
+
 [Back to Documentation](#documentation)
 
 ### Functions
@@ -1453,10 +1872,11 @@ variable paid: Result<Invoice, InvoiceStatusError> = invoice.mark_as_paid()
 
 Before writing a function, find the concept it works on, and give it a type with the fields it needs. A function that prints a receipt belongs to a `Receipt`, and a function that checks an order belongs to an `Order`.
 
-Two habits defeat this, so avoid them:
+> [!TIP]
+> Avoid **catch-all types**, like `type Utils {}` or `type Helpers {}`, that only exist to hold unrelated functions. Each function belongs with the concept it works on.
 
-- **Catch-all types**, like `type Utils {}` or `type Helpers {}`, that only exist to hold unrelated functions. Each function belongs with the concept it works on.
-- **Super types**, like an `App` or a `Manager` holding every value of the program. A type with many unrelated fields holds several concepts: split it, one type per concept.
+> [!TIP]
+> Avoid **super types**, like an `App` or a `Manager` holding every value of the program. A type with many unrelated fields holds several concepts: split it, one type per concept.
 
 [Back to Type functions](#type-functions)
 
@@ -1613,7 +2033,8 @@ variable plan: String = match today {
 }
 ```
 
-When a possibility holds a value, like `Result.Ok`, the arm names it, with its type: `Result.Ok(total: Float) -> ...`. Such a possibility has an arm of its own. See [Errors (Result)](#errors-result).
+> [!NOTE]
+> When a possibility holds a value, like `Result.Ok`, the arm names it, with its type: `Result.Ok(total: Float) -> ...`. Such a possibility has an arm of its own. See [Errors (Result)](#errors-result).
 
 [Back to Documentation](#documentation)
 
@@ -1760,7 +2181,10 @@ Every loop shows in the code:
 - In an async function, the next round is awaited like any async call: `return again await server.serve()`. A program that runs until Ctrl-C is such a loop: see [Tasks](#tasks).
 - Each round frees what it made before the next one starts, except what it passes on, so a loop running for months uses as much memory as on its first round.
 
-A function that still has work to do after calling itself, like joining texts with the result, is not a loop: each call waits for the next one, and a few tens of thousands of calls deep, the program stops.
+> [!WARNING]
+> Without `again`, a function that calls itself is not a loop. This happens when it still has work to do with the result, like adding a text to it: each call stays in memory until the next one is done. After a few tens of thousands of calls, the memory kept for them runs out, and the program stops.
+>
+> To repeat that many times, do the work before the call and pass the result on as a parameter, like `text` in `countdown` above. The call is then the last step, and can use `return again`.
 
 [Back to Documentation](#documentation)
 
@@ -3153,6 +3577,7 @@ The functions of every built-in type.
 - [LineReader](#linereader)
 - [Line](#line)
 - [FileWriter](#filewriter)
+- [Output](#output)
 - [Input](#input)
 - [InputReader](#inputreader)
 - [InputLine](#inputline)
@@ -6476,7 +6901,7 @@ variable text: String = Path(value = "src/main.vex").to_string()
 
 A File names a file by its [Path](#path): `File(path = Path(value = "notes.txt"))`. Making one reads nothing, so it never fails: each function says what it does with the file, when it is called.
 
-Each function reading or changing the disk is async: it is called with `await`, like [Output.log](#hello-world). Each one that can fail gives a Result whose error is a union of only what can happen to it, like `FileContentError` for [content](#content-file), so a match lists every case and no more. See [File and folder errors](#file-and-folder-errors).
+Each function reading or changing the disk is async: it is called with `await`, like [Output.log](#log-output). Each one that can fail gives a Result whose error is a union of only what can happen to it, like `FileContentError` for [content](#content-file), so a match lists every case and no more. See [File and folder errors](#file-and-folder-errors).
 
 ```typescript
 platform console
@@ -7080,6 +7505,34 @@ return match await "app".log() {
 
 [Back to API](#api)
 
+#### Output
+
+Output prints to the console. Writing waits for the outside world, so it is called with `await`.
+
+- [log (Output)](#log-output)
+
+##### log (Output)
+
+Writes the text, then a line break. It fails with an [OutputError](#outputerror), like when the program reading the output stopped early.
+
+<!-- skip -->
+```typescript
+async function Output.log(message: String): Result<Nothing, OutputError>
+```
+
+```typescript
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+
+variable printed: Result<Nothing, OutputError> = await Output.log(message = "Hello world")
+```
+
+[Back to Output](#output)
+
+[Back to API](#api)
+
 #### Input
 
 Input reads the console's input a line at a time: what the user types, a line each time they press Enter, or what is piped into the program, like `cat names.txt | ./main`. Reading waits for the line, so it is called with `await`.
@@ -7120,7 +7573,7 @@ return match await "What is your name?".ask() {
 
 - **A line has no `\n`**: only `\n` ends a line, and it is not part of the text. A `\r` before it, as typed on Windows, stays in the text, like in [LineReader](#linereader). A last line without a `\n` is a line too.
 - **The end of the input is `Maybe.None`**, not an error: the user pressed Ctrl-D (Ctrl-Z then Enter on Windows), or everything piped in was read. Reading again after the end gives `Maybe.None` again.
-- **The question is written first**, with [Output.log](#hello-world): reading writes nothing.
+- **The question is written first**, with [Output.log](#log-output): reading writes nothing.
 - **In the playground**, each line is typed in the field that shows under the program's output while it waits, and Enter gives it. End input ends the input.
 
 To read every line, call [Input.line](#line-input) in a function that calls itself with `again`, or go through an [InputReader](#inputreader) from [Input.lines](#lines-input), like the lines of a file.
