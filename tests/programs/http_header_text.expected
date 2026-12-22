@@ -1,0 +1,8 @@
+http_header_text.vex:10:89
+Expected HttpHeader, but this is String.
+
+http_header_text.vex:11:86
+'HttpHeader.ContentLength' does not exist. The variants of HttpHeader are: Accept, AcceptLanguage, AccessControlAllowCredentials, AccessControlAllowHeaders, AccessControlAllowMethods, AccessControlAllowOrigin, AccessControlExposeHeaders, AccessControlMaxAge, Allow, Authorization, CacheControl, ContentDisposition, ContentEncoding, ContentLanguage, ContentSecurityPolicy, ContentType, Cookie, ETag, Expires, IfMatch, IfModifiedSince, IfNoneMatch, LastModified, Link, Location, Origin, Referer, ReferrerPolicy, RetryAfter, SetCookie, StrictTransportSecurity, UserAgent, Vary, WwwAuthenticate, XContentTypeOptions, XFrameOptions.
+
+2 errors.
+(does not compile)

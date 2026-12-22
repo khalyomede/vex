@@ -1,0 +1,226 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Decimal
+from vex import Duration
+from vex import HttpError
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import JsonBodyError
+from vex import JsonContentTypeError
+from vex import JsonDuplicateKeyError
+from vex import JsonMissingFieldError
+from vex import JsonNotUtf8Error
+from vex import JsonNumberError
+from vex import JsonSyntaxError
+from vex import JsonTypeError
+from vex import JsonVariantError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+
+type Author {
+    first_name: String json "firstName"
+    born: Maybe<Integer>
+}
+
+type Book {
+    title: String
+    price: Decimal
+    authors: List<Author>
+}
+
+type Reader {
+    name: String
+}
+
+// Which error it is, and what it says.
+function (reader: Reader) explain(error: JsonBodyError): String {
+    variable message: String = error.message()
+
+    variable kind: String = match error {
+        JsonSyntaxError -> "syntax"
+        JsonMissingFieldError -> "missing field"
+        JsonTypeError -> "type"
+        JsonNumberError -> "number"
+        JsonVariantError -> "variant"
+        JsonDuplicateKeyError -> "duplicate key"
+        JsonNotUtf8Error -> "not UTF-8"
+        JsonContentTypeError -> "content type"
+    }
+
+    return "${kind}: ${message}"
+}
+
+function (reader: Reader) tell(read: Result<Book, JsonBodyError>): String {
+    return match read {
+        Result.Ok(book: Book) -> book.to_json()
+        Result.Error(error: JsonBodyError) -> reader.explain(error = error)
+    }
+}
+
+function (reader: Reader) plain(body: Bytes): HttpRequest {
+    return HttpRequest(method = HttpMethod.Post, url = "http://localhost:18097/books", body = body)
+}
+
+function (reader: Reader) typed(body: Bytes, kind: String): HttpRequest {
+    variable request: HttpRequest = reader.plain(body = body)
+
+    return match request.with_header(name = HttpHeader.ContentType, value = kind) {
+        Result.Ok(value: HttpRequest) -> value
+        Result.Error -> request
+    }
+}
+
+function (reader: Reader) request(body: Bytes): HttpRequest {
+    return reader.typed(body = body, kind = "application/json")
+}
+
+// Whether a body of this content type is read.
+function (reader: Reader) accepts(kind: String): String {
+    variable outcome: String = match reader.typed(body = "[]".to_bytes(), kind = kind).json<List<Integer>>() {
+        Result.Ok -> "read"
+        Result.Error(error: JsonBodyError) -> reader.explain(error = error)
+    }
+
+    return "${kind} -> ${outcome}"
+}
+
+function (reader: Reader) from_request(body: Bytes): String {
+    return reader.tell(read = reader.request(body = body).json<Book>())
+}
+
+// Gives back the book it was sent, or a 400 saying what is wrong.
+function (reader: Reader) answer(request: HttpRequest): HttpResponse {
+    return match request.json<Book>() {
+        Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, value = book)
+        Result.Error(error: JsonBodyError) -> HttpResponse.text(status = HttpStatus.BadRequest, text = reader.explain(error = error))
+    }
+}
+
+async function (reader: Reader) send(body: String): String {
+    return match await reader.request(body = body.to_bytes()).send(within = Duration.seconds(value = 5)) {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+
+            variable text: String = match response.text() {
+                Result.Ok(value: String) -> value
+                Result.Error -> "(not a text)"
+            }
+
+            variable book: String = reader.tell(read = response.json<Book>())
+
+            yield "${code} ${text}, read as ${book}"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+}
+
+async function (reader: Reader) run(): Result<Nothing, OutputError> {
+    variable dune: String = """
+        {"title": "Dune", "price": 9.90, "isbn": 1, "authors": [{"firstName": "Frank é", "born": 1920}, {"firstName": "Kim"}]}
+        """
+
+    // Built requests and responses, with no network.
+    try await Output.log(message = reader.from_request(body = dune.to_bytes()))
+    try await Output.log(message = reader.from_request(body = Bytes(value = [])))
+    try await Output.log(message = reader.from_request(body = Bytes(value = [123, 255, 125])))
+    try await Output.log(message = reader.from_request(body = Bytes(value = [123, 0, 125])))
+
+    try await Output.log(message = reader.from_request(body = """
+        {"title": "Dune", "price": 9.90}
+        """.to_bytes()))
+
+    try await Output.log(message = reader.from_request(body = """
+        {"title": 3, "price": 9.90, "authors": []}
+        """.to_bytes()))
+
+    try await Output.log(message = reader.from_request(body = """
+        {"title": "a", "title": "b", "price": 9.90, "authors": []}
+        """.to_bytes()))
+
+    variable counts: String = match HttpResponse.bytes(status = HttpStatus.Ok, bytes = "[1, 2, 3.5]".to_bytes(), content_type = "application/json").json<List<Integer>>() {
+        Result.Ok -> "read"
+        Result.Error(error: JsonBodyError) -> reader.explain(error = error)
+    }
+
+    try await Output.log(message = counts)
+
+    variable kinds: List<String> = [
+        "application/json",
+        "Application/JSON; charset=utf-8",
+        "text/json",
+        "application/scim+json ; v=2",
+        "application/+json",
+        "application/jsonp",
+        "text/plain",
+        "text/plain; application/json",
+        "application/json, text/plain",
+        "json",
+        ""
+    ]
+
+    variable outcomes: String = kinds.map(with = function (kind: String): String {
+        return reader.accepts(kind = kind)
+    }).join(separator = "; ")
+
+    try await Output.log(message = outcomes)
+    try await Output.log(message = reader.tell(read = reader.plain(body = dune.to_bytes()).json<Book>()))
+    try await Output.log(message = reader.tell(read = HttpResponse.text(status = HttpStatus.Ok, text = dune).json<Book>()))
+
+    // A byte 0 inside a text, on the second line.
+    try await Output.log(message = reader.from_request(body = Bytes(value = [123, 10, 34, 97, 0, 34, 125])))
+
+    // The same request read twice.
+    variable request: HttpRequest = reader.request(body = "[true]".to_bytes())
+    variable first: Result<List<Boolean>, JsonBodyError> = request.json<List<Boolean>>()
+    variable second: Result<Map<String, Integer>, JsonBodyError> = request.json<Map<String, Integer>>()
+
+    try await Output.log(message = match first {
+        Result.Ok(list: List<Boolean>) -> list.to_json()
+        Result.Error(error: JsonBodyError) -> error.message()
+    })
+
+    try await Output.log(message = match second {
+        Result.Ok(map: Map<String, Integer>) -> map.to_json()
+        Result.Error(error: JsonBodyError) -> error.message()
+    })
+
+    // Through a server.
+    try await Output.log(message = await reader.send(body = dune))
+
+    return await Output.log(message = await reader.send(body = "{"))
+}
+
+variable reader: Reader = Reader(name = "reader")
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18097, max_body_size = 1024, header_timeout = Duration.seconds(value = 5), stop_timeout = Duration.seconds(value = 5))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return reader.answer(request = request)
+})
+
+variable ran: Result<Nothing, OutputError> = await reader.run()
+
+await stop.now()
+
+variable served: Result<Nothing, ServeError> = await serving
+
+return match ran {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

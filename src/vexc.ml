@@ -76,7 +76,10 @@
    Input.lines() an InputReader, read at its first next() and keeping what it read, so it
    never changes; its next() gives an InputLine (text(), next()). Both fail with an
    InputError (NotUtf8TextError or UnknownInputError).
-   JSON: text.parse_json<Book>() reads a text into a type (Result<Book, JsonError>), and
+   JSON: text.parse_json<Book>() reads a text into a type (Result<Book, JsonError>),
+   request.json<Book>() and response.json<Book>() the body of an HttpRequest or an
+   HttpResponse the same way, when its content type says it is JSON (Result<Book,
+   JsonBodyError>), and
    value.to_json() writes one, without spaces. The compiler writes a reader and a writer for
    each type from its fields (json_reader, json_writer; json_read and json_write for vexc
    --run): String, Integer, Float, Decimal (its digits as written), Boolean, enumerables
@@ -1504,6 +1507,7 @@ let rec show_ty = function
 let with_article s =
   match s.[0] with
   | 'A' | 'E' | 'I' | 'O' | 'U' -> "an " ^ s
+  | 'H' when String.starts_with ~prefix:"Http" s -> "an " ^ s
   | _ -> "a " ^ s
 
 (* Every way writing to the output can fail, from write(2) on Linux and macOS, and the
@@ -1563,6 +1567,15 @@ let json_errors =
     ("JsonDuplicateKeyError", "A JSON object has the same key twice.");
   ]
 
+(* What request.json<Book>() and response.json<Book>() add to them: a text is always UTF-8 and
+   has no content type, so parse_json never gives these. A JsonContentTypeError carries its
+   message, saying which content type came. *)
+let json_body_errors =
+  [
+    ("JsonNotUtf8Error", "The body is not JSON: it is not UTF-8.");
+    ("JsonContentTypeError", "The body is not said to be JSON by its content type.");
+  ]
+
 (* The errors of the HTTP server and client, with their messages. A connection reset is
    ConnectionResetError, shared with the output, and a client's limit a TimeoutError. *)
 let http_errors =
@@ -1571,7 +1584,7 @@ let http_errors =
     ("PortPermissionError", "The program is not allowed to listen on this port: on most systems, ports below 1024 need special rights.");
     ("AddressError", "The server cannot listen there: the port is not from 1 to 65535, or the address cannot be used.");
     ( "InvalidHeaderError",
-      "The header is not valid: its name holds a character other than letters, digits and !#$%&'*+-.^_`|~, its value holds a line break or another control character, or the server writes this header itself (content-length, transfer-encoding, connection, date, upgrade, sec-websocket-accept, sec-websocket-extensions)." );
+      "The header is not valid: its value holds a line break or another control character." );
     ("InvalidUrlError", "The URL is not valid: a plain HTTP address is written like http://localhost:8080/books (https comes later).");
     ("HostNotFoundError", "The host was not found.");
     ("ConnectionRefusedError", "The connection was refused: no server listens at this address.");
@@ -1597,8 +1610,17 @@ let http_content_type_valid t =
   | [ a; b ] -> http_header_name_valid a && http_header_name_valid b
   | _ -> false
 
-(* The headers the server and the client write themselves. *)
-let http_own_headers = [ "content-length"; "transfer-encoding"; "connection"; "date"; "upgrade"; "sec-websocket-accept"; "sec-websocket-extensions" ]
+(* What a content type says when a body is JSON: application/json, text/json, or any type
+   ending with +json, like application/scim+json, its case and parameters aside. *)
+let http_json_type t =
+  let main = match String.index_opt t ';' with Some i -> String.sub t 0 i | None -> t in
+  let main = String.lowercase_ascii (String.trim main) in
+  http_content_type_valid main
+  && (main = "application/json" || main = "text/json" || (String.ends_with ~suffix:"+json" main && not (String.ends_with ~suffix:"/+json" main)))
+
+(* The message of a JsonContentTypeError. *)
+let json_type_missing = "The body is not said to be JSON: it has no content type."
+let json_type_wrong = "The body is not said to be JSON: its content type is "
 
 (* Why a WebSocket gives nothing more, each value carrying its message. *)
 let websocket_errors =
@@ -1649,13 +1671,13 @@ let close_code_valid n = (n >= 1000L && n <= 1003L) || (n >= 1007L && n <= 1014L
 let close_reason_max = 123
 
 (* The built-in errors whose message is carried by each value. *)
-let message_errors = "AssertionError" :: "TimeoutError" :: List.map fst json_errors @ List.map fst websocket_errors @ [ fst websocket_refused ]
+let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ [ fst websocket_refused ]
 
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
   :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "TimeoutError" :: List.map fst output_errors
-  @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst http_errors
+  @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst json_body_errors @ List.map fst http_errors
   @ List.map fst websocket_errors @ List.map fst websocket_connect_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
@@ -1688,7 +1710,7 @@ let builtin_messages =
     ("SystemBuffersFullError", "The system has no buffer space left.");
     ("UnknownOutputError", "Writing to the output failed.");
   ]
-  @ file_errors @ input_errors @ json_errors @ http_errors @ websocket_errors @ websocket_connect_errors
+  @ file_errors @ input_errors @ json_errors @ json_body_errors @ http_errors @ websocket_errors @ websocket_connect_errors
 
 (* The errors each function of files and folders can give, one union per function. *)
 let file_unions =
@@ -1759,6 +1781,7 @@ let builtin_unions =
     ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]);
     ("DurationError", [ "NegativeDurationError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]);
     ("JsonError", List.map fst json_errors);
+    ("JsonBodyError", List.map fst (json_errors @ json_body_errors));
     ("ServeError", [ "PortInUseError"; "PortPermissionError"; "AddressError" ]);
     ( "HttpError",
       [ "InvalidUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "InvalidResponseError"; "TimeoutError" ] );
@@ -1768,11 +1791,11 @@ let builtin_unions =
   @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "Duration"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* What WebSockets add to the program importing them, like types it would declare itself:
@@ -2142,14 +2165,14 @@ let methods =
     (T_http_request, "headers", [], T_map (T_string, T_string));
     (T_http_request, "body", [], T_bytes);
     (T_http_request, "text", [], T_result (T_string, T_error "NotUtf8TextError"));
-    (T_http_request, "with_header", [ ("name", T_string); ("value", T_string) ], T_result (T_http_request, T_error "InvalidHeaderError"));
+    (T_http_request, "with_header", [ ("name", T_enum "HttpHeader"); ("value", T_string) ], T_result (T_http_request, T_error "InvalidHeaderError"));
     (* Sent to the server of its URL, a plain HTTP one, waiting at most for the limit. *)
     (T_http_request, "send", [ ("within", T_duration) ], T_async (T_result (T_http_response, T_union "HttpError")));
     (T_http_response, "status", [], T_enum "HttpStatus");
     (T_http_response, "headers", [], T_map (T_string, T_string));
     (T_http_response, "body", [], T_bytes);
     (T_http_response, "text", [], T_result (T_string, T_error "NotUtf8TextError"));
-    (T_http_response, "with_header", [ ("name", T_string); ("value", T_string) ], T_result (T_http_response, T_error "InvalidHeaderError"));
+    (T_http_response, "with_header", [ ("name", T_enum "HttpHeader"); ("value", T_string) ], T_result (T_http_response, T_error "InvalidHeaderError"));
     (T_enum "HttpStatus", "code", [], T_integer);
     (* Each server serving until this Stop stops accepting, ends the requests it is
        answering, then gives Result.Ok. *)
@@ -2168,6 +2191,21 @@ let rounding_variants = [ "HalfEven"; "HalfUp"; "Up"; "Down"; "Ceiling"; "Floor"
 
 (* The methods of HTTP requests the server reads: another one is answered 501. *)
 let http_methods = [ ("Get", "GET"); ("Head", "HEAD"); ("Post", "POST"); ("Put", "PUT"); ("Patch", "PATCH"); ("Delete", "DELETE"); ("Options", "OPTIONS") ]
+
+(* The headers of HttpHeader, given to with_header, with the names written. Those the server
+   and the client write themselves, like content-length, are not there. *)
+let http_headers =
+  [
+    ("Accept", "accept"); ("AcceptLanguage", "accept-language"); ("AccessControlAllowCredentials", "access-control-allow-credentials"); ("AccessControlAllowHeaders", "access-control-allow-headers");
+    ("AccessControlAllowMethods", "access-control-allow-methods"); ("AccessControlAllowOrigin", "access-control-allow-origin"); ("AccessControlExposeHeaders", "access-control-expose-headers"); ("AccessControlMaxAge", "access-control-max-age");
+    ("Allow", "allow"); ("Authorization", "authorization"); ("CacheControl", "cache-control"); ("ContentDisposition", "content-disposition");
+    ("ContentEncoding", "content-encoding"); ("ContentLanguage", "content-language"); ("ContentSecurityPolicy", "content-security-policy"); ("ContentType", "content-type");
+    ("Cookie", "cookie"); ("ETag", "etag"); ("Expires", "expires"); ("IfMatch", "if-match");
+    ("IfModifiedSince", "if-modified-since"); ("IfNoneMatch", "if-none-match"); ("LastModified", "last-modified"); ("Link", "link");
+    ("Location", "location"); ("Origin", "origin"); ("Referer", "referer"); ("ReferrerPolicy", "referrer-policy");
+    ("RetryAfter", "retry-after"); ("SetCookie", "set-cookie"); ("StrictTransportSecurity", "strict-transport-security"); ("UserAgent", "user-agent");
+    ("Vary", "vary"); ("WwwAuthenticate", "www-authenticate"); ("XContentTypeOptions", "x-content-type-options"); ("XFrameOptions", "x-frame-options");
+  ]
 
 (* The status codes of HttpStatus, with the text written after the code. *)
 let http_statuses =
@@ -3020,10 +3058,10 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
       variants = List.map (fun v -> (v, no_pos)) rounding_variants;
       uimplements = [];
     };
-  (* HttpMethod and HttpStatus too, for the HTTP server and client. *)
+  (* HttpMethod, HttpStatus and HttpHeader too, for the HTTP server and client. *)
   List.iter
     (fun (n, vs) -> Hashtbl.add u.enums n { uname = n; upos = no_pos; members = []; variants = List.map (fun v -> (v, no_pos)) vs; uimplements = [] })
-    [ ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses) ];
+    [ ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers) ];
   u
 
 (* Resolves every field, then refuses a type that holds itself: it could never be built. *)
@@ -4071,24 +4109,31 @@ and infer_desc ctx env e : ty =
         (sprintf "%s is a contract, so its functions are called on a value: give a %s as a parameter, then call value.%s(...)."
            target target m)
   | Static (target, _, _) -> fail e.pos (sprintf "'%s' is not imported or does not exist." target)
-  (* text.parse_json<Book>(): the text read as JSON into the type written. Once checked, it
-     is a Method, whose type, Result<Book, JsonError>, says which type to read. *)
-  | Method_of (receiver, "parse_json", targs, args) -> (
-      (match infer ctx env receiver with
-       | T_string -> ()
-       | T_async _ -> fail receiver.pos "This call is async and is never awaited, so it never runs. Write: (await ...).function(...)"
-       | t -> fail e.pos (sprintf "parse_json reads a String, but this is %s." (with_article (show_ty t))));
-      let (_ : string -> expr) = named_args e.pos "parse_json" [] args in
+  (* text.parse_json<Book>(): the text read as JSON into the type written, and
+     request.json<Book>() or response.json<Book>(), the body read the same way, once its
+     content type says it is JSON. Once checked, it is a Method, whose type, like
+     Result<Book, JsonError>, says which type to read. *)
+  | Method_of (receiver, (("parse_json" | "json") as m), targs, args) -> (
+      let example = if m = "json" then "request.json<Book>()" else "text.parse_json<Book>()" in
+      (match (infer ctx env receiver, m) with
+       | T_string, "parse_json" | (T_http_request | T_http_response), "json" -> ()
+       | T_async _, _ -> fail receiver.pos "This call is async and is never awaited, so it never runs. Write: (await ...).function(...)"
+       | (T_http_request | T_http_response as t), _ ->
+           fail e.pos (sprintf "parse_json reads a String, but this is %s. To read its body, write: json<Book>()" (with_article (show_ty t)))
+       | T_string, _ -> fail e.pos "json reads the body of an HttpRequest or an HttpResponse. To read a String, write: text.parse_json<Book>()"
+       | t, "parse_json" -> fail e.pos (sprintf "parse_json reads a String, but this is %s." (with_article (show_ty t)))
+       | t, _ -> fail e.pos (sprintf "json reads the body of an HttpRequest or an HttpResponse, but this is %s." (with_article (show_ty t))));
+      let (_ : string -> expr) = named_args e.pos m [] args in
       match targs with
       | [ te ] ->
           let t = resolve ctx.unions te in
           (match json_refusal ctx.unions t with Some why -> fail te.tpos (why ^ "\n" ^ json_hint) | None -> ());
-          e.desc <- Method (receiver, "parse_json", args);
-          T_result (t, T_union "JsonError")
-      | _ -> fail e.pos "parse_json reads one type, written after its name: text.parse_json<Book>()")
+          e.desc <- Method (receiver, m, args);
+          T_result (t, T_union (if m = "json" then "JsonBodyError" else "JsonError"))
+      | _ -> fail e.pos (sprintf "%s reads one type, written after its name: %s" m example))
   | Method_of (_, m, _, _) ->
       fail e.pos
-        (sprintf "%s takes no type written after its name: only parse_json<Type>() does. The types of other functions come from their arguments, or from where the value goes." m)
+        (sprintf "%s takes no type written after its name: only parse_json<Type>() and json<Type>() do. The types of other functions come from their arguments, or from where the value goes." m)
   | Method (receiver, m, args) -> (
       let t =
         match infer ctx env receiver with
@@ -4128,6 +4173,9 @@ and infer_desc ctx env e : ty =
       | T_string when m = "parse_json" && args = [] && (match e.ty with Some (T_result _) -> true | _ -> false) -> Option.get e.ty
       | T_string when m = "parse_json" ->
           fail e.pos "parse_json reads the text into a type, written after its name: text.parse_json<Book>()"
+      | (T_http_request | T_http_response) when m = "json" && args = [] && (match e.ty with Some (T_result _) -> true | _ -> false) -> Option.get e.ty
+      | T_http_request when m = "json" -> fail e.pos "json reads the body into a type, written after its name: request.json<Book>()"
+      | T_http_response when m = "json" -> fail e.pos "json reads the body into a type, written after its name: response.json<Book>()"
       | (T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _) when m = "equals" ->
           check ctx env ((named_args e.pos (target ^ ".equals") [ "value" ] args) "value") t;
           comparable ctx.unions e.pos t;
@@ -6241,7 +6289,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
         | _ -> raise Give_up)
     | Static ("Path", "from_parts", [ a ]) -> ( match eval env a.value with V_list items -> path_from_values items | _ -> raise Give_up)
     | Static _ | Await _ | Spawn _ | Again _ -> raise Give_up
-    | Method (_, ("to_json" | "parse_json"), _) -> raise Give_up
+    | Method (_, ("to_json" | "parse_json" | "json"), _) -> raise Give_up
     | Method (recv, m, args) -> (
         let rv = eval env recv in
         match rv with
@@ -7361,6 +7409,8 @@ let c_literal (s : string) : string =
    of the methods and the codes of the statuses, by tag, then the rest. *)
 let http_runtime () =
   sprintf "\nstatic const char *const vex_http_method_names[] = { 0, %s };\n" (String.concat ", " (List.map (fun (_, m) -> c_literal m) http_methods))
+  ^ sprintf "__attribute__((unused)) static const char *const vex_http_header_names[] = { 0, %s };\n" (String.concat ", " (List.map (fun (_, n) -> c_literal n) http_headers))
+  ^ sprintf "__attribute__((unused)) static const char vex_json_type_missing[] = %s, vex_json_type_wrong[] = %s;\n" (c_literal json_type_missing) (c_literal json_type_wrong)
   ^ sprintf "static const int vex_http_codes[] = { 0, %s };\n" (String.concat ", " (List.map (fun (_, c, _) -> string_of_int c) http_statuses))
   ^ sprintf "static const char *const vex_http_reasons[] = { 0, %s };\n" (String.concat ", " (List.map (fun (_, _, r) -> c_literal r) http_statuses))
   ^ {|
@@ -7521,21 +7571,10 @@ static const char *vex_http_lower(const char *s, size_t n) {
   t[n] = '\0';
   return t;
 }
-/* with_header(name =, value =): the name in lowercase, or 0 when it cannot be a header a
-   program gives. */
-static const char *vex_http_header_name(const char *name, const char *value) {
-  size_t n = strlen(name);
-  if (!n || !vex_http_value_ok(value, strlen(value))) return 0;
-  for (size_t i = 0; i < n; i++)
-    if (!vex_http_token_char((unsigned char)name[i])) return 0;
-  const char *lower = vex_http_lower(name, n);
-  static const char *const own[] = { "content-length", "transfer-encoding", "connection", "date", "upgrade", "sec-websocket-accept", "sec-websocket-extensions" };
-  for (size_t i = 0; i < sizeof own / sizeof *own; i++)
-    if (strcmp(lower, own[i]) == 0) {
-      vex_release_text(lower);
-      return 0;
-    }
-  return lower;
+/* with_header(name =, value =): the header's name, or 0 when the value cannot be sent. */
+static const char *vex_http_header_name(vex_E_HttpHeader name, const char *value) {
+  if (!vex_http_value_ok(value, strlen(value))) return 0;
+  return vex_http_text(vex_http_header_names[name.tag], strlen(vex_http_header_names[name.tag]));
 }
 /* A text of n bytes, when they are UTF-8 without a 0, as every Vex text is; or 0. */
 static const char *vex_http_utf8(const char *s, size_t n) {
@@ -7700,8 +7739,41 @@ static Result_String_Error vex_http_body_text(vex_Bytes b) {
   if (!r.ok) r.error = (VexError){ VEX_KIND_NotUtf8TextError, 0, 0 };
   return r;
 }
+/* Whether a content type says JSON: application/json, text/json or .../...+json. */
+static int vex_http_json_type(const char *t) {
+  size_t n = strcspn(t, ";");
+  while (n && (t[n - 1] == ' ' || t[n - 1] == '\t')) n--;
+  while (n && (*t == ' ' || *t == '\t')) t++, n--;
+  const char *main = vex_http_lower(t, n);
+  int json = vex_http_type_ok(main) && (strcmp(main, "application/json") == 0 || strcmp(main, "text/json") == 0 || (n > 5 && strcmp(main + n - 5, "+json") == 0 && main[n - 6] != '/'));
+  vex_release_text(main);
+  return json;
+}
+/* The body of request.json<Book>() as a text to parse, or 0 and the error. A byte 0 is
+   given as a 1, another control character JSON refuses, so the syntax error says where. */
+__attribute__((unused)) static const char *vex_http_json_text(vex_Map headers, vex_Bytes body, VexError *err) {
+  const char *type = 0;
+  for (int64_t i = 0; i < headers.length; i++)
+    if (strcmp(((const char **)headers.keys)[i], "content-type") == 0) type = ((const char **)headers.values)[i];
+  if (!type || !vex_http_json_type(type)) {
+    const char *why = type ? vex_concat(4, vex_json_type_wrong, "\"", type, "\".") : vex_concat(1, vex_json_type_missing);
+    *err = (VexError){ VEX_KIND_JsonContentTypeError, 0, (void *)why };
+    return 0;
+  }
+  Result_String_Error r;
+  if (body.length && memchr(body.items, 0, (size_t)body.length)) {
+    unsigned char *copy = malloc((size_t)body.length);
+    if (!copy) vex_out_of_memory();
+    for (int64_t i = 0; i < body.length; i++) copy[i] = body.items[i] ? body.items[i] : 1;
+    r = vex_Bytes_to_string((vex_Bytes){ body.length, copy });
+    free(copy);
+  } else r = vex_Bytes_to_string(body);
+  if (r.ok) return r.value;
+  *err = (VexError){ VEX_KIND_JsonNotUtf8Error, 0, 0 };
+  return 0;
+}
 __attribute__((unused)) static Result_String_Error vex_HttpRequest_text(vex_HttpRequest r) { return vex_http_body_text(r->body); }
-__attribute__((unused)) static Result_HttpRequest_Error vex_HttpRequest_with_header(vex_HttpRequest r, const char *name, const char *value) {
+__attribute__((unused)) static Result_HttpRequest_Error vex_HttpRequest_with_header(vex_HttpRequest r, vex_E_HttpHeader name, const char *value) {
   const char *lower = vex_http_header_name(name, value);
   if (!lower) return (Result_HttpRequest_Error){ 0, 0, (VexError){ VEX_KIND_InvalidHeaderError, 0, 0 } };
   struct vex_HttpReq *n = vex_alloc(sizeof *n);
@@ -7757,7 +7829,7 @@ __attribute__((unused)) static vex_Bytes vex_HttpResponse_body(vex_HttpResponse 
   return r->body;
 }
 __attribute__((unused)) static Result_String_Error vex_HttpResponse_text(vex_HttpResponse r) { return vex_http_body_text(r->body); }
-__attribute__((unused)) static Result_HttpResponse_Error vex_HttpResponse_with_header(vex_HttpResponse r, const char *name, const char *value) {
+__attribute__((unused)) static Result_HttpResponse_Error vex_HttpResponse_with_header(vex_HttpResponse r, vex_E_HttpHeader name, const char *value) {
   const char *lower = vex_http_header_name(name, value);
   if (!lower) return (Result_HttpResponse_Error){ 0, 0, (VexError){ VEX_KIND_InvalidHeaderError, 0, 0 } };
   struct vex_HttpRes *n = vex_alloc(sizeof *n);
@@ -10396,6 +10468,7 @@ let generate (prog : program) (c : checked) : string =
   (* What the HTTP runtime uses, in every program: it is only there when it is used. *)
   need (T_enum "HttpMethod");
   need (T_enum "HttpStatus");
+  need (T_enum "HttpHeader");
   need (T_func (true, [ ("request", T_http_request) ], T_http_response));
   need (T_result (T_http_response, T_union "HttpError"));
   need (T_result (T_http_request, T_error "InvalidHeaderError"));
@@ -11309,6 +11382,15 @@ let generate (prog : program) (c : checked) : string =
           "({ const char *%s = %s; %s %s; vex_Json %s; VexError %s; if (!vex_json_parse(%s, &%s, &%s)) %s = (%s){ .ok = 0, .error = %s }; else { vex_JsonPath %s = { 0, 0, -1 }; %s %s; if (%s(&%s, &%s, &%s, &%s)) %s = (%s){ .ok = 1, .value = %s }; else %s = (%s){ .ok = 0, .error = %s }; vex_json_free(&%s); } vex_release_text(%s); %s; })"
           x (gen ret receiver) (c_type rt) r j er x j er r (c_type rt) er root (c_type t) v (json_reader t) j root v er r (c_type rt) v r
           (c_type rt) er j x r
+    (* request.json<Book>(): the body as a text, then read like parse_json. *)
+    | Method (receiver, "json", []) when (match sub (ty_of receiver) with T_http_request | T_http_response -> true | _ -> false) ->
+        let ht = sub (ty_of receiver) and rt = sub (ty_of e) in
+        let t = match rt with T_result (t, _) -> t | _ -> assert false in
+        let q = fresh () and x = fresh () and r = fresh () and j = fresh () and er = fresh () and root = fresh () and v = fresh () in
+        sprintf
+          "({ %s %s = %s; %s %s; vex_Json %s; VexError %s; const char *%s = vex_http_json_text(%s->headers, %s->body, &%s); %sif (!%s) %s = (%s){ .ok = 0, .error = %s }; else { if (!vex_json_parse(%s, &%s, &%s)) %s = (%s){ .ok = 0, .error = %s }; else { vex_JsonPath %s = { 0, 0, -1 }; %s %s; if (%s(&%s, &%s, &%s, &%s)) %s = (%s){ .ok = 1, .value = %s }; else %s = (%s){ .ok = 0, .error = %s }; vex_json_free(&%s); } vex_release_text(%s); } %s; })"
+          (c_type ht) q (gen ret receiver) (c_type rt) r j er x q q er (release ht q) x r (c_type rt) er x j er r (c_type rt) er root (c_type t) v
+          (json_reader t) j root v er r (c_type rt) v r (c_type rt) er j x r
     | Method (receiver, "equals", [ a ]) when (match ty_of receiver with T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
         let t = ty_of receiver and x = fresh () and y = fresh () and r = fresh () in
         sprintf "({ %s %s = %s; %s %s = %s; int %s = %s; %s%s%s; })" (c_type t) x (gen ret receiver) (c_type t) y (gen ret a.value) r
@@ -15915,10 +15997,8 @@ let http_request_new meth url body =
   in
   { r_method = meth; r_url = Some url; r_path = path; r_query = query; r_headers = []; r_body = body }
 
-(* with_header: the name in lowercase, or None when a program cannot give this header. *)
-let http_header_name name value =
-  let lower = String.lowercase_ascii name in
-  if http_header_name_valid name && http_header_value_valid value && not (List.mem lower http_own_headers) then Some lower else None
+(* with_header: the header's name, or None when the value cannot be sent. *)
+let http_header_name variant value = if http_header_value_valid value then List.assoc_opt variant http_headers else None
 
 (* The same headers with name holding value, in its place when it was there. *)
 let http_set_header headers name value =
@@ -17115,7 +17195,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     end;
     let args_of args = List.map (fun a -> (a.arg_name, eval env a.value)) args in
     match e.desc with
-    | Method_of _ -> failwith "parse_json<...> is checked first"
+    | Method_of _ -> failwith "parse_json<...> and json<...> are checked first"
     | Int n -> V_int n
     | Float (f, _) -> V_float f
     | Decimal_lit (d, s) -> V_decimal (d, s)
@@ -17417,6 +17497,26 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
             | Error m -> V_error (V_message_error ("JsonSyntaxError", m))
             | Ok j -> ( try V_ok (json_read u t j []) with Json_wrong (k, m) -> V_error (V_message_error (k, m))))
         | _ -> failwith "parse_json")
+    | Method (recv, "json", []) when (match ty_of recv with T_http_request | T_http_response -> true | _ -> false) -> (
+        let t = match ty_of e with T_result (t, _) -> t | _ -> failwith "json" in
+        let headers, body =
+          match eval env recv with
+          | V_http_request r -> (r.r_headers, r.r_body)
+          | V_http_response r -> (r.s_headers, r.s_body)
+          | _ -> failwith "json"
+        in
+        let wrong_type m = V_error (V_message_error ("JsonContentTypeError", m)) in
+        match List.assoc_opt "content-type" headers with
+        | None -> wrong_type json_type_missing
+        | Some t when not (http_json_type t) -> wrong_type (sprintf "%s\"%s\"." json_type_wrong t)
+        | Some _ -> (
+            (* A byte 0 as a 1, like the C runtime, so the syntax error says where. *)
+            match http_utf8 (String.map (fun c -> if c = '\000' then '\001' else c) body) with
+            | None -> error "JsonNotUtf8Error"
+            | Some s -> (
+                match json_parse_text s with
+                | Error m -> V_error (V_message_error ("JsonSyntaxError", m))
+                | Ok j -> ( try V_ok (json_read u t j []) with Json_wrong (k, m) -> V_error (V_message_error (k, m))))))
     | Method (recv, m, args) -> (
         let rv = eval env recv in
         let av = args_of args in
@@ -17451,7 +17551,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
             | "text" -> ( match http_utf8 r.r_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
             | "with_header" -> (
                 match (arg "name", arg "value") with
-                | V_string n, V_string v -> (
+                | V_enum (_, n), V_string v -> (
                     match http_header_name n v with
                     | Some l -> V_ok (V_http_request { r with r_headers = http_set_header r.r_headers l v })
                     | None -> error "InvalidHeaderError")
@@ -17473,7 +17573,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
             | "text" -> ( match http_utf8 r.s_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
             | "with_header" -> (
                 match (arg "name", arg "value") with
-                | V_string n, V_string v -> (
+                | V_enum (_, n), V_string v -> (
                     match http_header_name n v with
                     | Some l -> V_ok (V_http_response { r with s_headers = http_set_header r.s_headers l v; s_broken = r.s_broken && l <> "content-type" })
                     | None -> error "InvalidHeaderError")

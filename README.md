@@ -1164,11 +1164,12 @@ curl 'http://localhost:8080/hello?name=ada'
 
 - **Routing is a `match`**: `match` has no text patterns, so the handler compares `path()` with [equals](#equals-string).
 - **The handler never fails**: it gives an `HttpResponse`, not a `Result`, so each error it meets is answered, like with `HttpStatus.InternalServerError`.
+- **A JSON body** is read into your own type with [`request.json<Book>()`](#json-httprequest), only when its content type says it is JSON, and a value is answered as JSON with [HttpResponse.json](#json-httpresponse-static).
 - **Every setting is written**, until [default values](#roadmap) come in 0.4: the port, from 1 to 65535; `max_body_size`, in bytes; `header_timeout`, how long a client may take to send its request; and `stop_timeout`, for stopping.
 - **The port is taken when `serve` is called**, even with `spawn`, so a request sent right after finds the server. `serve` gives a `ServeError` only when it cannot start: `PortInUseError`, `PortPermissionError` or `AddressError`.
 - **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 413 to a body over `max_body_size`; 431 to headers over 16 KB; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
 - **HTTP/1.1 basics**: a connection stays open for the next request, requests sent one after the other without waiting are answered in order, a body can come in chunks, and `Expect: 100-continue` is answered. A `HEAD` request gets the headers without the body, and HTTP/1.0 is answered then closed.
-- **What a response holds**: the server writes `content-length`, `date`, and `connection: close` when it closes, so [with_header](#with_header-httpresponse) refuses them. A 204 or a 304 has no body. A content type written in the code is checked when compiling; one known only while running that is not a valid content type gives a 500.
+- **What a response holds**: the server writes `content-length`, `date`, and `connection: close` when it closes, so they are not in [HttpHeader](#httpheader), and [with_header](#with_header-httpresponse) cannot give them. A 204 or a 304 has no body. A content type written in the code is checked when compiling; one known only while running that is not a valid content type gives a 500.
 - **Stopping**: `until` says what stops the server: `Stop.on_signal()` on Ctrl-C, SIGTERM or SIGHUP, or a [Stop()](#stop) with `await stop.now()`. The server then stops accepting, closes the connections waiting for a request, and lets the requests in progress finish for up to `stop_timeout`. Those still running then are cancelled, like Ctrl-C cancels a task, and their clients see the connection closed. With a `Stop()`, `serve` then gives `Result.Ok`; with `Stop.on_signal()`, the program stops by the signal, ending with 130, 143 or 129. A second Ctrl-C ends it at once.
 - **Open files**: each connection holds a file descriptor, so a Vex program raises its limit of open files to the most the system allows, when it starts.
 - **Plain HTTP only**: HTTPS is done by a proxy in front, like nginx or Caddy.
@@ -1286,7 +1287,7 @@ socket.onopen = () => socket.send("hello")
 - **The server refuses a request itself**, whatever the handler answered with `HttpResponse.websocket`: 426 when it does not ask for a WebSocket, 400 when its key is not valid, and 403 when its origin is not in the list.
 - **What is not there**: messages are not compressed (the permessage-deflate extension is never agreed on), no subprotocol is chosen, and `wss://` is done by a proxy in front, like HTTPS.
 
-Two tasks can share a socket, one receiving and one sending. Here, a page gets a line each second, while the handler waits for it to leave:
+Two tasks can share a socket, one receiving and one sending. A whole program doing so is [a live chat](#a-live-chat). Here, a page gets a line each second, while the handler waits for it to leave:
 
 ```typescript
 from vex import Clock
@@ -2358,6 +2359,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `InvalidPathError` | A text or parts do not make a valid [Path](#path). |
 | `InputError` | Reading the console's input fails: see [InputError](#inputerror). |
 | `JsonError` | A text is not JSON, or does not fit the type it is read into: see [JsonError](#jsonerror). |
+| `JsonBodyError` | The body of an HTTP request or response cannot be read as JSON: see [JsonError](#jsonerror). |
 | `ServeError` | An [HTTP server](#http-server) cannot start: see [HTTP errors](#http-errors). |
 | `HttpError` | A request [sent](#send-httprequest) got no response: see [HTTP errors](#http-errors). |
 | `InvalidHeaderError` | A header given with [with_header](#with_header-httprequest) cannot be sent: see [HTTP errors](#http-errors). |
@@ -2496,6 +2498,13 @@ Reading JSON with [parse_json](#parse_json-string) gives a `JsonError`, a union 
 | `JsonVariantError` | A text is not a variant of its enumerable. | `The text "Gone" at $.status is not a variant of Status: Draft, Published.` |
 | `JsonDuplicateKeyError` | An object read into a type or a `Map` has the same key twice. | `The key "title" is there twice at $.` |
 
+Reading the body of an HTTP request or response with [json](#json-httprequest) gives a `JsonBodyError`: one of the errors above, or one of these two, which a text cannot have.
+
+| Error | When | Message |
+|---|---|---|
+| `JsonContentTypeError` | The content type is missing, or does not say JSON. | `The body is not said to be JSON: its content type is "text/plain".` |
+| `JsonNotUtf8Error` | The body is not UTF-8. | `The body is not JSON: it is not UTF-8.` |
+
 [Back to Error handling](#error-handling)
 
 #### HTTP errors
@@ -2513,7 +2522,7 @@ Reading JSON with [parse_json](#parse_json-string) gives a `JsonError`, a union 
 | `ConnectionResetError` | `HttpError` | The server closed the connection before any response. | `The connection was reset.` |
 | `InvalidResponseError` | `HttpError` | The server's response is not HTTP/1.x, or stops before its end. | `The server's answer is not valid HTTP.` |
 | `TimeoutError` | `HttpError` | No whole response came within `within`. | `No response came within 5000 milliseconds.` |
-| `InvalidHeaderError` | | A header's name is not a token, its value holds a line break or another control character, or the server writes it itself. | `The header is not valid: ...` |
+| `InvalidHeaderError` | | A header's value holds a line break or another control character. | `The header is not valid: its value holds a line break or another control character.` |
 
 [Back to Error handling](#error-handling)
 
@@ -2657,6 +2666,11 @@ It prints each result, and exits with `0` when every test passed, `1` otherwise.
 [Back to Documentation](#documentation)
 
 ### Examples
+
+- [A shopping receipt](#a-shopping-receipt)
+- [Reading a number](#reading-a-number)
+- [Printing shapes](#printing-shapes)
+- [A live chat](#a-live-chat)
 
 #### A shopping receipt
 
@@ -2835,6 +2849,280 @@ return match await Output.log(message = "Shapes: ${names}.") {
 
 [Back to Examples](#examples)
 
+#### A live chat
+
+A chat room in the browser, in one program: it gives the page, and opens a [WebSocket](#websockets) for each person. The first text someone sends is their name, the next ones are messages.
+
+- **One task owns the room**: the members are the parameter of its loop, `listen`, so no two tasks ever change them. The others send it a `RoomEvent` on a [channel](#channels).
+- **Each person has two tasks** sharing their WebSocket: `read` shows them the room's lines, `write` gives the room what they type.
+- **Each person has a channel of 64 lines**: someone too slow to read them misses lines, and nobody waits for them.
+- **A name is held by one person at a time**: the room answers on a channel sent with the question.
+
+```typescript
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Duration
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import List
+from vex import Map
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketText
+
+// Someone who wants to come in: the room answers whether their name was free.
+type Join {
+  name: String
+  lines: Sender<String>
+  reply: Sender<Boolean>
+}
+
+type Say {
+  name: String
+  text: String
+}
+
+type Leave {
+  name: String
+}
+
+union RoomEvent {
+  Join
+  Say
+  Leave
+}
+
+type Room {
+  title: String
+}
+
+// Gives a line to every member, then the members back. One whose channel is full misses the line, instead of holding up the room.
+async function (room: Room) tell(members: Map<String, Sender<String>>, line: String): Map<String, Sender<String>> {
+  variable sending: List<Task<Result<Nothing, TimeoutError>>> = members.values().map(with = function (lines: Sender<String>): Task<Result<Nothing, TimeoutError>> {
+    return spawn lines.send(value = line, within = Duration.seconds(value = 0))
+  })
+
+  variable sent: List<Result<Nothing, TimeoutError>> = await sending.all()
+
+  return members
+}
+
+// Lets someone in, unless their name is taken.
+async function (room: Room) welcome(join: Join, members: Map<String, Sender<String>>): Map<String, Sender<String>> {
+  variable free: Boolean = members.has(key = join.name).not()
+  variable replied: Result<Nothing, TimeoutError> = await join.reply.send(value = free, within = Duration.seconds(value = 0))
+
+  return match free {
+    Boolean.True -> await room.tell(members = members.with(key = join.name, value = join.lines), line = "${join.name} joined ${room.title}")
+    Boolean.False -> members
+  }
+}
+
+// Owns the members: one event at a time, for as long as the server runs.
+async function (room: Room) listen(events: Channel<RoomEvent>, members: Map<String, Sender<String>>): Result<Nothing, TimeoutError> {
+  variable next: Map<String, Sender<String>> = match await events.receive(within = Duration.hours(value = 1)) {
+    Result.Ok(event: RoomEvent) -> match event {
+      Join -> await room.welcome(join = event, members = members)
+      Say -> await room.tell(members = members, line = "${event.name}: ${event.text}")
+      Leave -> await room.tell(members = members.without(key = event.name), line = "${event.name} left")
+    }
+    Result.Error -> members
+  }
+
+  return again await room.listen(events = events, members = next)
+}
+
+type Person {
+  name: String
+  room: Sender<RoomEvent>
+}
+
+// Asks the room to come in.
+async function (person: Person) enter(lines: Sender<String>): Result<Boolean, TimeoutError> {
+  variable answers: Channel<Boolean> = Channel<Boolean>(capacity = 1)
+
+  try await person.room.send(value = Join(name = person.name, lines = lines, reply = answers.sender()), within = Duration.seconds(value = 5))
+
+  return await answers.receive(within = Duration.seconds(value = 5))
+}
+
+// Shows the room's lines in the person's page.
+async function (person: Person) read(socket: WebSocket, lines: Channel<String>): Result<Nothing, WebSocketError> {
+  variable shown: Result<Nothing, WebSocketError> = match await lines.receive(within = Duration.hours(value = 1)) {
+    Result.Ok(line: String) -> await socket.send(text = line, within = Duration.seconds(value = 10))
+    Result.Error -> Result.Ok
+  }
+
+  try shown
+
+  return again await person.read(socket = socket, lines = lines)
+}
+
+// Gives the room what the person writes, until they leave.
+async function (person: Person) write(socket: WebSocket): Result<Nothing, WebSocketError> {
+  variable message: WebSocketMessage = try await socket.receive(within = Duration.hours(value = 1))
+
+  variable text: String = match message {
+    WebSocketText -> message.text
+    WebSocketBytes -> "(not a text)"
+  }
+
+  variable said: Result<Nothing, TimeoutError> = await person.room.send(value = Say(name = person.name, text = text), within = Duration.seconds(value = 5))
+
+  return again await person.write(socket = socket)
+}
+
+// Two tasks share the socket: one reads the room's lines, the other writes to the room.
+async function (person: Person) chat(socket: WebSocket): WebSocketClose {
+  variable lines: Channel<String> = Channel<String>(capacity = 64)
+
+  variable entered: Boolean = match await person.enter(lines = lines.sender()) {
+    Result.Ok(free: Boolean) -> free
+    Result.Error -> Boolean.False
+  }
+
+  return match entered {
+    Boolean.False -> WebSocketClose(code = 4000, reason = "This name is taken.")
+    Boolean.True -> {
+      variable reading: Task<Result<Nothing, WebSocketError>> = spawn person.read(socket = socket, lines = lines)
+      variable wrote: Result<Nothing, WebSocketError> = await person.write(socket = socket)
+      variable left: Result<Nothing, TimeoutError> = await person.room.send(value = Leave(name = person.name), within = Duration.seconds(value = 5))
+
+      // The page is gone: the task sending to it is cancelled.
+      variable read: Result<Result<Nothing, WebSocketError>, TimeoutError> = await reading(within = Duration.seconds(value = 0))
+
+      yield WebSocketClose(code = 1000, reason = "")
+    }
+  }
+}
+
+type Site {
+  page: String
+  room: Sender<RoomEvent>
+}
+
+function (site: Site) answer(request: HttpRequest): HttpResponse {
+  return match request.path().equals(value = "/chat") {
+    Boolean.True -> {
+      variable name: String = request.query().get(key = "name").value_or(default = "")
+      variable person: Person = Person(name = name, room = site.room)
+
+      yield match name.is_empty() {
+        Boolean.True -> HttpResponse.text(status = HttpStatus.BadRequest, text = "A name is needed.")
+        Boolean.False -> HttpResponse.websocket(origins = ["http://localhost:8080"], max_message_size = 4096, ping_every = Duration.seconds(value = 30), handler = async function (socket: WebSocket): WebSocketClose {
+          return await person.chat(socket = socket)
+        })
+      }
+    }
+    Boolean.False -> match request.path().equals(value = "/") {
+      Boolean.True -> HttpResponse.bytes(status = HttpStatus.Ok, bytes = site.page.to_bytes(), content_type = "text/html; charset=utf-8")
+      Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, text = "Nothing here.")
+    }
+  }
+}
+
+variable page: String = """
+  <!doctype html>
+  <meta charset="utf-8">
+  <title>Vex chat</title>
+  <ul id="lines"></ul>
+  <form id="form">
+    <input id="text" placeholder="Your name" autocomplete="off" maxlength="500" required autofocus>
+    <button>Send</button>
+  </form>
+  <script>
+    const text = document.getElementById("text")
+    let socket = null
+
+    const show = line => {
+      const item = document.createElement("li")
+      item.textContent = line
+      document.getElementById("lines").append(item)
+    }
+
+    const join = name => {
+      socket = new WebSocket("ws://" + location.host + "/chat?name=" + encodeURIComponent(name))
+      socket.onopen = () => text.placeholder = "Your message"
+      socket.onmessage = event => show(event.data)
+      socket.onclose = event => {
+        show(event.reason || "Disconnected.")
+        text.placeholder = "Your name"
+        socket = null
+      }
+    }
+
+    // The first text is a name, the next ones are messages.
+    document.getElementById("form").onsubmit = event => {
+      event.preventDefault()
+      if (socket === null) join(text.value)
+      else if (socket.readyState === WebSocket.OPEN) socket.send(text.value)
+      text.value = ""
+    }
+  </script>
+  """
+
+variable events: Channel<RoomEvent> = Channel<RoomEvent>(capacity = 64)
+variable site: Site = Site(page = page, room = events.sender())
+variable listening: Task<Result<Nothing, TimeoutError>> = spawn Room(title = "the lobby").listen(events = events, members = Map<String, Sender<String>>())
+variable server: HttpServer = HttpServer(port = 8080, max_body_size = 1024, header_timeout = Duration.seconds(value = 10), stop_timeout = Duration.seconds(value = 5))
+variable logged: Result<Nothing, OutputError> = await Output.log(message = "Starting the chat on http://localhost:8080")
+
+// Runs until Ctrl-C.
+variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+  return site.answer(request = request)
+})
+
+// The server could not start: the room closes too.
+variable closed: Result<Result<Nothing, TimeoutError>, TimeoutError> = await listening(within = Duration.seconds(value = 0))
+
+return match served {
+  Result.Ok -> 0
+  Result.Error(error: ServeError) -> {
+    variable why: String = error.message()
+    variable told: Result<Nothing, OutputError> = await Output.log(message = why)
+
+    yield 1
+  }
+}
+```
+
+Save it as `chat.vex` (it is also in [examples/chat.vex](examples/chat.vex)), run it, then open http://localhost:8080 in two tabs:
+
+<!-- skip -->
+```bash
+vexc --run chat.vex
+```
+
+```text
+ada joined the lobby
+bob joined the lobby
+bob: hi ada ✨
+bob left
+```
+
+With Docker Compose, publish the port: `docker compose run --rm --publish 8080:8080 ocaml --run examples/chat.vex`.
+
+To put it on another address, change `origins`, which names the site whose pages may connect. Behind a proxy doing HTTPS, also change `ws://` to `wss://` in the page.
+
+[Back to Examples](#examples)
+
 [Back to Documentation](#documentation)
 
 ### API
@@ -2873,6 +3161,7 @@ The functions of every built-in type.
 - [HttpResponse](#httpresponse)
 - [HttpMethod](#httpmethod)
 - [HttpStatus](#httpstatus)
+- [HttpHeader](#httpheader)
 - [WebSocket](#websocket)
 - [WebSocketMessage](#websocketmessage)
 - [WebSocketClose](#websocketclose)
@@ -7021,6 +7310,7 @@ variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "htt
 - [headers (HttpRequest)](#headers-httprequest)
 - [body (HttpRequest)](#body-httprequest)
 - [text (HttpRequest)](#text-httprequest)
+- [json (HttpRequest)](#json-httprequest)
 - [with_header (HttpRequest)](#with_header-httprequest)
 - [send (HttpRequest)](#send-httprequest)
 
@@ -7114,17 +7404,60 @@ function (request: HttpRequest) text(): Result<String, NotUtf8TextError>
 
 [Back to HttpRequest](#httprequest)
 
-##### with_header (HttpRequest)
+##### json (HttpRequest)
 
-Gives the request with one header more, or with a new value for a header of that name. Fails with an `InvalidHeaderError` when the name is not made of letters, digits and ``!#$%&'*+-.^_`|~``, when the value holds a line break or another control character, or for a header the client writes itself: `content-length`, `transfer-encoding`, `connection`, `date`, `upgrade`, `sec-websocket-accept` and `sec-websocket-extensions`.
+Reads the body as JSON into the type written after the function's name, like [parse_json](#parse_json-string) reads a text: see [JSON](#json). It fails with a [JsonBodyError](#jsonerror).
+
+The body is only read when its content type says it is JSON: `application/json`, `text/json`, or any type ending with `+json`, like `application/scim+json`. Its case does not matter, nor its parameters, like `; charset=utf-8`. Any other, or none, is a `JsonContentTypeError`, which a server can answer with `HttpStatus.UnsupportedMediaType`. This is also a protection: a page of another site can make its visitor's browser send your server a text with their cookies, but not say it is JSON without your server agreeing first.
 
 <!-- skip -->
 ```typescript
-function (request: HttpRequest) with_header(name: String, value: String): Result<HttpRequest, InvalidHeaderError>
+function (request: HttpRequest) json<T>(): Result<T, JsonBodyError>
+```
+
+```typescript
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Integer
+from vex import JsonBodyError
+from vex import Result
+from vex import String
+
+type Book {
+  title: String
+  year: Integer
+}
+
+type Library {
+  name: String
+}
+
+// Answers with the book it was sent, or says what is wrong with it.
+function (library: Library) add(request: HttpRequest): HttpResponse {
+  return match request.json<Book>() {
+    Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, value = book)
+    Result.Error(error: JsonBodyError) -> HttpResponse.text(status = HttpStatus.BadRequest, text = error.message())
+  }
+}
+```
+
+[Back to HttpRequest](#httprequest)
+
+##### with_header (HttpRequest)
+
+Gives the request with one header more, or with a new value for that header. `name` is an [HttpHeader](#httpheader), so a misspelled name does not compile. Fails with an `InvalidHeaderError` when the value holds a line break or another control character.
+
+A request has no content type of its own: to send JSON, give it one, with `HttpHeader.ContentType` and `"application/json"`.
+
+<!-- skip -->
+```typescript
+function (request: HttpRequest) with_header(name: HttpHeader, value: String): Result<HttpRequest, InvalidHeaderError>
 ```
 
 ```typescript
 from vex import Bytes
+from vex import HttpHeader
 from vex import HttpMethod
 from vex import HttpRequest
 from vex import InvalidHeaderError
@@ -7133,7 +7466,7 @@ from vex import Result
 variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books", body = Bytes(value = []))
 
 // Result.Ok, with the header accept: application/json.
-variable asking: Result<HttpRequest, InvalidHeaderError> = request.with_header(name = "Accept", value = "application/json")
+variable asking: Result<HttpRequest, InvalidHeaderError> = request.with_header(name = HttpHeader.Accept, value = "application/json")
 ```
 
 [Back to HttpRequest](#httprequest)
@@ -7176,6 +7509,7 @@ An HttpResponse is what a handler gives, or what [send](#send-httprequest) got.
 - [headers (HttpResponse)](#headers-httpresponse)
 - [body (HttpResponse)](#body-httpresponse)
 - [text (HttpResponse)](#text-httpresponse)
+- [json (HttpResponse)](#json-httpresponse)
 - [with_header (HttpResponse)](#with_header-httpresponse)
 
 ##### text (HttpResponse, static)
@@ -7315,16 +7649,42 @@ function (response: HttpResponse) text(): Result<String, NotUtf8TextError>
 
 [Back to HttpResponse](#httpresponse)
 
-##### with_header (HttpResponse)
+##### json (HttpResponse)
 
-Gives the response with one header more, or with a new value for a header of that name, like the content type. Fails with an `InvalidHeaderError` like [with_header (HttpRequest)](#with_header-httprequest).
+Reads the body as JSON into the type written after the function's name, like [json (HttpRequest)](#json-httprequest), and only when its content type says it is JSON. For a service that sends JSON under another content type, read the [text](#text-httpresponse), then use [parse_json](#parse_json-string). The status is not looked at: a 404 whose body is JSON is read too, so check [status](#status-httpresponse) first when it matters.
 
 <!-- skip -->
 ```typescript
-function (response: HttpResponse) with_header(name: String, value: String): Result<HttpResponse, InvalidHeaderError>
+function (response: HttpResponse) json<T>(): Result<T, JsonBodyError>
 ```
 
 ```typescript
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Integer
+from vex import JsonBodyError
+from vex import List
+from vex import Result
+
+variable response: HttpResponse = HttpResponse.json(status = HttpStatus.Ok, value = [1, 2, 3])
+
+// Result.Ok(value = [1, 2, 3])
+variable numbers: Result<List<Integer>, JsonBodyError> = response.json<List<Integer>>()
+```
+
+[Back to HttpResponse](#httpresponse)
+
+##### with_header (HttpResponse)
+
+Gives the response with one header more, or with a new value for that header, like `HttpHeader.ContentType`. Fails with an `InvalidHeaderError` like [with_header (HttpRequest)](#with_header-httprequest).
+
+<!-- skip -->
+```typescript
+function (response: HttpResponse) with_header(name: HttpHeader, value: String): Result<HttpResponse, InvalidHeaderError>
+```
+
+```typescript
+from vex import HttpHeader
 from vex import HttpResponse
 from vex import HttpStatus
 from vex import InvalidHeaderError
@@ -7333,7 +7693,7 @@ from vex import Result
 variable response: HttpResponse = HttpResponse.text(status = HttpStatus.Ok, text = "hello")
 
 // Result.Ok, with the header cache-control: no-store.
-variable fresh: Result<HttpResponse, InvalidHeaderError> = response.with_header(name = "Cache-Control", value = "no-store")
+variable fresh: Result<HttpResponse, InvalidHeaderError> = response.with_header(name = HttpHeader.CacheControl, value = "no-store")
 ```
 
 [Back to HttpResponse](#httpresponse)
@@ -7370,6 +7730,14 @@ variable code: Integer = HttpStatus.NotFound.code()
 ```
 
 [Back to HttpStatus](#httpstatus)
+
+[Back to API](#api)
+
+#### HttpHeader
+
+An enumerable of the headers a program can give with [with_header](#with_header-httprequest): `Accept` (`accept`), `AcceptLanguage` (`accept-language`), `AccessControlAllowCredentials` (`access-control-allow-credentials`), `AccessControlAllowHeaders` (`access-control-allow-headers`), `AccessControlAllowMethods` (`access-control-allow-methods`), `AccessControlAllowOrigin` (`access-control-allow-origin`), `AccessControlExposeHeaders` (`access-control-expose-headers`), `AccessControlMaxAge` (`access-control-max-age`), `Allow` (`allow`), `Authorization` (`authorization`), `CacheControl` (`cache-control`), `ContentDisposition` (`content-disposition`), `ContentEncoding` (`content-encoding`), `ContentLanguage` (`content-language`), `ContentSecurityPolicy` (`content-security-policy`), `ContentType` (`content-type`), `Cookie` (`cookie`), `ETag` (`etag`), `Expires` (`expires`), `IfMatch` (`if-match`), `IfModifiedSince` (`if-modified-since`), `IfNoneMatch` (`if-none-match`), `LastModified` (`last-modified`), `Link` (`link`), `Location` (`location`), `Origin` (`origin`), `Referer` (`referer`), `ReferrerPolicy` (`referrer-policy`), `RetryAfter` (`retry-after`), `SetCookie` (`set-cookie`), `StrictTransportSecurity` (`strict-transport-security`), `UserAgent` (`user-agent`), `Vary` (`vary`), `WwwAuthenticate` (`www-authenticate`), `XContentTypeOptions` (`x-content-type-options`) and `XFrameOptions` (`x-frame-options`).
+
+Those that the server or the client writes itself, like `content-length` and `connection`, are not there. Headers with another name come in 0.4.
 
 [Back to API](#api)
 
@@ -7551,7 +7919,7 @@ async function (stop: Stop) now(): Nothing
 
 #### JSON
 
-A JSON text is read into your own types, and a value is written back as JSON, with nothing in between: `text.parse_json<Book>()` reads, `book.to_json()` writes. The compiler writes the reading and the writing of each type itself, from its fields, so a type that JSON cannot hold does not compile, and reading never guesses.
+A JSON text is read into your own types, and a value is written back as JSON, with nothing in between: `text.parse_json<Book>()` reads, `book.to_json()` writes. The body of an HTTP request or response is read the same way, with [`request.json<Book>()`](#json-httprequest) and [`response.json<Book>()`](#json-httpresponse). The compiler writes the reading and the writing of each type itself, from its fields, so a type that JSON cannot hold does not compile, and reading never guesses.
 
 ```typescript
 from vex import Decimal
@@ -7712,12 +8080,10 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - `again` only follows `return`, so it is always the last step;
     - a last-step call to itself without `again` does not compile either, so every loop is visible in the code;
     - vexc writes the loop itself, in the C code and in `vexc --run`, instead of counting on the C compiler.
-  - [ ] **Files, network and console input**
+  - [x] **Files, network and console input**
     - [x] **Files and folders**: `Path`, `File` and `Directory`, to read, write, copy, move and delete whole files, and to list, make and delete folders, with one union of errors per function. In the playground, they are kept in memory. See [File](#file).
     - [x] **Line by line**: reading a file in constant memory, with `File(...).lines()` and a `LineReader`, and adding lines with `File(...).writer()` and a `FileWriter`, closed after its last use. See [LineReader](#linereader).
-    - [ ] **`aggregate_lines`**: `File(...).aggregate_lines(start =, with =)` goes through every line of a file in constant memory, like `aggregate` on a list, for counting or summing without writing the loop by hand. It is built on [LineReader](#linereader).
-    - [ ] writing `Bytes` to a file, with HTTP;
-    - [ ] **Network**: an HTTP server and WebSockets, enough to write a live chat in Vex, built in this order:
+    - [x] **Network**: an HTTP server and WebSockets, enough to write a live chat in Vex, built in this order:
       - [x] **Many tasks at once, on one thread**: while one task waits, like a connection waiting for its next message, the others go on. One thread and an event loop, so reference counts stay plain numbers, with no locks. The loop first waited with poll(2), behind a small interface that epoll and kqueue have since taken over (see below).
         - in the C code, an async function becomes a state machine: the values alive across an `await` are kept in a small block on the heap, about a kilobyte for a connection, instead of a stack per task; every `await` is first made the whole value of its statement, like `try` is today, so each such statement is one point where the function resumes;
         - functions that are not async never wait, so they run on the program's one stack, as deep as today;
@@ -7742,7 +8108,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - at least the limit, on a clock that never goes back in the C code; the event loop keeps the tasks parked on a channel with a limit, in the order they started waiting, `vexc --run`'s scheduler too, and the playground's timers;
         - a test runs a million rounds of a send and a receive both giving up, in constant memory, and Ctrl-C stops a task waiting with a limit, freeing what it holds.
       - [x] **A limit on awaiting a task**: `await task(within = ...)` gives a `Result<T, TimeoutError>`, and once the limit is over the task is cancelled, the same way Ctrl-C stops it: where it waits, freeing what it holds and the tasks it spawned. It is never left running with its result thrown away, since an error it gave later would vanish, and a task would outlive the function that spawned it. See [Tasks](#tasks).
-        - [ ] to discuss: the same for `await tasks.all(within = ...)`.
       - [x] **Stopping with Ctrl-C**: a program that runs until it is stopped is written with `return again await`, with no new keyword. Ctrl-C (SIGINT), SIGTERM or SIGHUP cancels every task at its next `await`, the top level included; each frees its values on the way out, so a stopped program frees everything too, and it ends by the signal, with 130, 143 or 129, like shells expect. A second Ctrl-C ends it at once. See [Tasks](#tasks).
         - stopping is not an error: no `match` arm runs for it and nothing is returned, and nothing is printed;
         - each round of a `return again await` loop is a place where it stops, even a round that waits for nothing; a long computation with no `await` goes on until its next one;
@@ -7766,7 +8131,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
       - [x] **An HTTP server**, on TCP inside the runtime (a public `Tcp` type can come later), plain HTTP only: TLS is done by a proxy in front, like nginx or Caddy. See [HTTP server](#http-server).
         - `HttpServer(port = 8080, max_body_size = ..., header_timeout = ..., stop_timeout = ...)` holds the server's settings, all written until default values exist in 0.4; `server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse { ... })` runs it, and gives a `ServeError` (`PortInUseError`, `PortPermissionError`, `AddressError`) only when it cannot start;
         - the server runs a task per connection itself; the handler gives an `HttpResponse`, never a `Result`, so it answers each of its errors, like with a 500;
-        - `HttpRequest` has `method()` (an `HttpMethod`), `path()`, `query()`, `headers()` (names in lowercase), `body()` (`Bytes`) and `text()`; `HttpResponse.text(status =, text =)`, `json(status =, value =)` and `bytes(status =, bytes =, content_type =)`, with `HttpStatus.Ok` and the other codes, and `with_header(name =, value =)`;
+        - `HttpRequest` has `method()` (an `HttpMethod`), `path()`, `query()`, `headers()` (names in lowercase), `body()` (`Bytes`) and `text()`; `HttpResponse.text(status =, text =)`, `json(status =, value =)` and `bytes(status =, bytes =, content_type =)`, with `HttpStatus.Ok` and the other codes, and `with_header(name =, value =)`, whose name is an `HttpHeader`;
         - the server answers 400 to a request it cannot read, 413 to a body over `max_body_size`, 431 to headers over 16 KB, 501 and 505 to what it does not speak, and 408 when the headers take longer than `header_timeout`, before the handler; a client hanging up only ends its connection;
         - `until` says what stops it: `Stop.on_signal()` for Ctrl-C and SIGTERM, after which it stops accepting and lets open requests finish for up to `stop_timeout`; or a `Stop()` that a test gives, then ends with `await stop.now()`;
         - a plain HTTP client comes with it, so a test starts a server with `spawn`, sends it requests, stops it, and checks that everything was freed.
@@ -7778,27 +8143,17 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
         - a server that stops closes each WebSocket with the code 1001, and lets the handlers return for up to `stop_timeout`;
         - no compression (permessage-deflate) and no subprotocols.
       - [x] **A WebSocket client**, plain `ws://`: `await WebSocketRequest(url = ..., max_message_size = ..., ping_every = ...).open(within = ..., handler = async function (socket: WebSocket): T { ... })` gives what the handler returned, or a `WebSocketConnectError`. The socket lives as long as its handler, so it cannot be left open. See [WebSockets](#websockets).
-        - a test opens 1,500 sockets one after the other to its own server, then sends 5,000 messages on one, in constant memory; both sides are also tried against another that breaks the protocol;
-        - [ ] to discuss: `with_header` on a `WebSocketRequest`, to send an origin, a cookie or a token.
-      - [ ] **A live chat**, in [examples](examples): a room task holding the members, a WebSocket per person, messages sent to everyone in the room.
-      - [ ] **An HTTP client with TLS** (OpenSSL), for HTTPS addresses.
+        - a test opens 1,500 sockets one after the other to its own server, then sends 5,000 messages on one, in constant memory; both sides are also tried against another that breaks the protocol.
+      - [x] **A live chat**, in [examples](examples): a room task holding the members, a WebSocket per person, messages sent to everyone in the room. See [A live chat](#a-live-chat).
     - [x] **Console input**: reading what the user types, or what is piped in, a line at a time, with `Input.line()`, or with `Input.lines()` and an `InputReader`, in constant memory. In the playground, each line is typed under the program's output. See [Input](#input).
   - [x] **JSON**: reading a text into your own types with `text.parse_json<Book>()`, and writing a value with `book.to_json()`, the compiler writing both for each type, with errors saying where, like `$.authors[2].born`. See [JSON](#json).
-    - [ ] `request.json<Book>()` and `response.json<Book>()`, with HTTP, reading the body the same way;
-    - [ ] reading JSON Lines, one value per line, in constant memory, from a [LineReader](#linereader) or an [InputReader](#inputreader);
-    - [ ] **unions in JSON**: to discuss how a value says its type, like `{"Circle": {...}}` or a `"type"` key;
-    - [ ] **a `Json` value** for data whose shape is not known in advance, a union of `Json.Object`, `Json.List`, `Json.Text`, `Json.Number`, `Json.Boolean` and `Json.Null`, matched like any union.
+    - [x] `request.json<Book>()` and `response.json<Book>()`, with HTTP, reading the body the same way, only when its content type says it is JSON. See [json (HttpRequest)](#json-httprequest).
   - [x] **`Bytes`**: raw data, for files and HTTP bodies. See [Bytes](#bytes).
   - [x] **`Random.bytes(length =)`**: secure random bytes, for tokens and keys. See [bytes (Random)](#bytes-random).
-  - [ ] **Fakes for `Random` in tests**, to fix the values.
-    - the console's [Input](#input) too, to give a test the lines it reads.
-    - to discuss: a seed, so a test or a simulation draws the same values at every run. Only where it is asked for, like in tests, since the secure source has no seed on purpose: a program's tokens and keys must never be guessable.
   - [x] **Every error at once**: the compiler lists all the errors of a program, instead of stopping at the first one. See [Commands](#commands).
     - after an error, it goes on with the next statement and the next function, and leaves out what only follows from that error, like each use of a variable whose type is unknown, or each call to a function whose signature is wrong;
     - the imports of every file, then the declarations of types, unions and contracts, are checked first: their errors are listed together, and the rest is checked once they are fixed;
     - `vexc --run` and the playground list them all too, and the playground marks each line.
-  - [ ] **Every syntax error at once**: a file that does not read as Vex still stops at its first syntax error.
-  - [ ] **`--usage`**: after a program ends, how long it ran, in microseconds, and the most memory it held at once. Only with `vexc --run` for now: `vexc --run --usage main.vex`.
   - [x] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it. See [Editor support](#editor-support).
     - each file is checked as it is in the editor, saved or not, and a file of a project through the programs that import it, so a change in one file shows the errors it causes in the others;
     - the VS Code extension speaks the protocol itself, so it has no npm dependencies, and formats each file when it is saved;
@@ -7809,13 +8164,30 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Imports first**: an import after the first line of code does not compile, and the formatter moves it up with the others.
   - [ ] **Finding files**: `Directory(path = Path(value = "...")).find_files(pattern = ...)`, with a pattern written like a query for full type safety, like `RegularExpression.start_with(...).and(...)`, instead of a text the compiler cannot check.
   - [ ] **The type of a file**: `File(path = Path(value = "...")).type()` gives a `Mime`, like `application/json`, also knowing that `application/scim+json` is JSON. To discuss: finding it from the file's first bytes, from its extension, or both.
+  - [ ] **Writing `Bytes` to a file**: saving raw data, like a photo sent to an HTTP server, or an image downloaded with an `HttpRequest`. Reading them exists already, with [bytes](#bytes-file).
+  - [ ] **An HTTP client with TLS** (OpenSSL), for HTTPS addresses.
+  - [ ] **HTTP streaming**: sending and receiving a body piece by piece, in constant memory, where 0.3 holds each body whole. To discuss: how it is written.
+    - a response sent in pieces, for a large download, or for events sent to a browser over time;
+    - a request's body read in pieces, for a large upload, and a response's body in the client;
+    - files read and written in pieces of `Bytes`, so a large file goes from the disk to the network, or back, without being held in memory.
   - [ ] **Dates and times**: `Date`, `Time` and `Instant`, with the current time given by the `Clock` built-in, which tests can fake. `Duration` and `Clock.sleep` come in 0.3, with the network; adding durations, and writing one as a text, come here.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
   - [ ] **Unused variables**: a variable that is never read does not compile, like an import never used, and the editor grays it out, like it does for imports.
   - [ ] **Line breaks in texts**: a text has no `\n`, so a line break is written only with a multi-line text. To discuss: a function adding one, like `text.with_line_break()`, or escapes in texts, like `\n` and `\t`.
   - [ ] **Default values**: for the fields of a type and the parameters of a function, so an argument can be left out when its value is the usual one. To discuss: how a default stays visible, with "no hidden rules". The built-ins' arguments too, like the `within` of a channel's `receive` and `send`, always written in 0.3.
   - [ ] **A limit on reading the console**: `Input.line(within = ...)` and `reader.next(within = ...)`, giving up with a `TimeoutError` like a channel's [timeouts](#timeouts).
+  - [ ] **A limit on awaiting a list of tasks**: `await tasks.all(within = ...)`, one limit for the whole list, like `await task(within = ...)` for one task. To discuss: whether the results that came in time are kept, or the whole list gives a `TimeoutError`.
+  - [ ] **Custom headers**: `with_header` with a name that is not in [HttpHeader](#httpheader), like `X-Request-Id`. To discuss: how it is written, like `HttpHeader.Custom(name = ...)`.
+  - [ ] **Headers on a WebSocket client**: `with_header` on a `WebSocketRequest`, like on an `HttpRequest`, to send an origin, a cookie or a token, for a server that asks for one before opening the WebSocket.
   - [ ] **Indented JSON**: `book.to_json(compact = Boolean.True, indent_size = 2)`, once default values exist, so `to_json()` stays compact.
+  - [ ] **JSON Lines**: reading one value per line, in constant memory, from a [LineReader](#linereader) or an [InputReader](#inputreader).
+  - [ ] **Unions in JSON**: to discuss how a value says its type, like `{"Circle": {...}}` or a `"type"` key.
+  - [ ] **A `Json` value** for data whose shape is not known in advance, a union of `Json.Object`, `Json.List`, `Json.Text`, `Json.Number`, `Json.Boolean` and `Json.Null`, matched like any union.
+  - [ ] **Fakes for `Random` in tests**, to fix the values.
+    - the console's [Input](#input) too, to give a test the lines it reads.
+    - to discuss: a seed, so a test or a simulation draws the same values at every run. Only where it is asked for, like in tests, since the secure source has no seed on purpose: a program's tokens and keys must never be guessable.
+  - [ ] **Every syntax error at once**: a file that does not read as Vex still stops at its first syntax error.
+  - [ ] **`--usage`**: after a program ends, how long it ran, in microseconds, and the most memory it held at once. Only with `vexc --run` for now: `vexc --run --usage main.vex`.
   - [ ] **Unnamed unions**: a union of errors written where it is used, without declaring it, like the errors of a function given to another one. To think about first: it may serve elsewhere.
   - [ ] **`File(...).aggregate_lines(start =, with =)`**: a function run on each line, like `aggregate` on a list, without writing the loop. Waits for unnamed unions, for its errors: those of reading and those of the function.
   - [ ] **Deleting what a folder holds**: like `Directory.delete(only_if_empty = Boolean.False)`, and whether `File.delete` takes the same argument. To discuss: the names, and which value is the safe default, with default values above.

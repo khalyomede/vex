@@ -1,0 +1,30 @@
+http_json_misused.vex:20:52
+json reads the body into a type, written after its name: request.json<Book>()
+
+http_json_misused.vex:21:59
+json reads the body into a type, written after its name: response.json<Book>()
+
+http_json_misused.vex:22:54
+json reads one type, written after its name: request.json<Book>()
+
+http_json_misused.vex:23:75
+"json" takes no arguments.
+
+http_json_misused.vex:24:51
+parse_json reads a String, but this is an HttpResponse. To read its body, write: json<Book>()
+
+http_json_misused.vex:25:48
+json reads the body of an HttpRequest or an HttpResponse. To read a String, write: text.parse_json<Book>()
+
+http_json_misused.vex:26:51
+json reads the body of an HttpRequest or an HttpResponse, but this is an Integer.
+
+http_json_misused.vex:27:63
+Photo has no JSON form: the field "image" of Photo is a Bytes.
+JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+http_json_misused.vex:28:47
+Expected Result<Integer, JsonError>, but this is Result<Integer, JsonBodyError>.
+
+9 errors.
+(does not compile)

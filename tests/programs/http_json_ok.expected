@@ -1,0 +1,17 @@
+{"title":"Dune","price":9.90,"authors":[{"firstName":"Frank é","born":1920},{"firstName":"Kim","born":null}]}
+syntax: The text is not JSON: expected a value at line 1, column 1.
+not UTF-8: The body is not JSON: it is not UTF-8.
+syntax: The text is not JSON: expected a key in quotes at line 1, column 2.
+missing field: The field "authors" is missing at $.
+type: Expected a text at $.title, found a number.
+duplicate key: The key "title" is there twice at $.
+number: The number 3.5 at $[2] is not an Integer: it has a fraction or an exponent.
+application/json -> read; Application/JSON; charset=utf-8 -> read; text/json -> read; application/scim+json ; v=2 -> read; application/+json -> content type: The body is not said to be JSON: its content type is "application/+json".; application/jsonp -> content type: The body is not said to be JSON: its content type is "application/jsonp".; text/plain -> content type: The body is not said to be JSON: its content type is "text/plain".; text/plain; application/json -> content type: The body is not said to be JSON: its content type is "text/plain; application/json".; application/json, text/plain -> content type: The body is not said to be JSON: its content type is "application/json, text/plain".; json -> content type: The body is not said to be JSON: its content type is "json".;  -> content type: The body is not said to be JSON: its content type is "".
+content type: The body is not said to be JSON: it has no content type.
+content type: The body is not said to be JSON: its content type is "text/plain; charset=utf-8".
+syntax: The text is not JSON: a control character in a text must be escaped at line 2, column 3.
+[true]
+Expected an object at $, found a list.
+201 {"title":"Dune","price":9.90,"authors":[{"firstName":"Frank é","born":1920},{"firstName":"Kim","born":null}]}, read as {"title":"Dune","price":9.90,"authors":[{"firstName":"Frank é","born":1920},{"firstName":"Kim","born":null}]}
+400 syntax: The text is not JSON: expected a key in quotes at line 1, column 2., read as content type: The body is not said to be JSON: its content type is "text/plain; charset=utf-8".
+exit 0

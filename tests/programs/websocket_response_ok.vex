@@ -2,6 +2,7 @@ platform console
 
 from vex import Boolean
 from vex import Duration
+from vex import HttpHeader
 from vex import HttpResponse
 from vex import HttpStatus
 from vex import InvalidHeaderError
@@ -26,12 +27,12 @@ variable status: String = match response.status().equals(value = HttpStatus.Upgr
     Boolean.False -> "another status"
 }
 
-variable refused: String = match response.with_header(name = "Sec-WebSocket-Extensions", value = "permessage-deflate") {
-    Result.Ok -> "taken"
+variable cookie: String = match response.with_header(name = HttpHeader.SetCookie, value = "seen=1") {
+    Result.Ok(value: HttpResponse) -> value.headers().get(key = "set-cookie").value_or(default = "none")
     Result.Error(error: InvalidHeaderError) -> error.message()
 }
 
 variable first: Result<Nothing, OutputError> = await Output.log(message = status)
-variable second: Result<Nothing, OutputError> = await Output.log(message = refused)
+variable second: Result<Nothing, OutputError> = await Output.log(message = cookie)
 
 return 0

@@ -36,7 +36,7 @@ json_no_form.vex:60:45
 parse_json reads one type, written after its name: text.parse_json<Book>()
 
 json_no_form.vex:61:35
-map takes no type written after its name: only parse_json<Type>() does. The types of other functions come from their arguments, or from where the value goes.
+map takes no type written after its name: only parse_json<Type>() and json<Type>() do. The types of other functions come from their arguments, or from where the value goes.
 
 json_no_form.vex:62:37
 "Integer.to_json" takes no arguments.

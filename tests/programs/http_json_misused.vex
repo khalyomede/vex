@@ -1,0 +1,30 @@
+platform console
+
+from vex import Bytes
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Integer
+from vex import JsonBodyError
+from vex import JsonError
+from vex import Result
+from vex import String
+
+type Photo {
+    image: Bytes
+}
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:18097/", body = Bytes(value = []))
+variable response: HttpResponse = HttpResponse.text(status = HttpStatus.Ok, text = "1")
+variable no_type: Result<Integer, JsonBodyError> = request.json()
+variable no_type_either: Result<Integer, JsonBodyError> = response.json()
+variable two_types: Result<Integer, JsonBodyError> = request.json<Integer, String>()
+variable argument: Result<Integer, JsonBodyError> = request.json<Integer>(value = 1)
+variable other_name: Result<Integer, JsonError> = response.parse_json<Integer>()
+variable of_text: Result<Integer, JsonError> = "1".json<Integer>()
+variable of_integer: Result<Integer, JsonError> = 1.json<Integer>()
+variable no_form: Result<Photo, JsonBodyError> = request.json<Photo>()
+variable narrow: Result<Integer, JsonError> = request.json<Integer>()
+
+return 0
