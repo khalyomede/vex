@@ -13818,9 +13818,19 @@ static vex_LineReader vex_Line_next(vex_Line a) {
 }
 /* The console's input, read with read(2) into a buffer of its own rather than stdio's, so
    the event loop can see whether a line is there before waiting for stdin. */
-static struct { char *data; size_t length, capacity; int ended, error; } vex_stdin;
-/* Reads what stdin gives at once, after the buffer; 0 at the end or on an error. */
+static struct {
+  char *data;
+  size_t start, length; /* what was read and not used yet: length bytes, from start */
+  size_t capacity;
+  int ended, error;
+} vex_stdin;
+/* Reads what stdin gives at once, after the buffer; 0 at the end or on an error. Called
+   when no whole line is left, so only the start of one is moved to the front. */
 static int vex_input_fill(void) {
+  if (vex_stdin.start) {
+    memmove(vex_stdin.data, vex_stdin.data + vex_stdin.start, vex_stdin.length);
+    vex_stdin.start = 0;
+  }
   if (vex_stdin.capacity - vex_stdin.length < 4096) {
     vex_stdin.capacity = vex_stdin.capacity * 2 + 65536;
     vex_stdin.data = realloc(vex_stdin.data, vex_stdin.capacity);
@@ -13835,7 +13845,7 @@ static int vex_input_fill(void) {
   return n > 0;
 }
 static int vex_input_has_line(void) {
-  return vex_stdin.ended || vex_stdin.error || (vex_stdin.length && memchr(vex_stdin.data, '\n', vex_stdin.length));
+  return vex_stdin.ended || vex_stdin.error || (vex_stdin.length && memchr(vex_stdin.data + vex_stdin.start, '\n', vex_stdin.length));
 }
 /* Whether the next line, the end or an error is there, reading only what stdin already has. */
 static int vex_input_ready(void) {
@@ -13849,7 +13859,8 @@ static int vex_input_ready(void) {
    or -1 with the error. */
 static int vex_input_read(const char **text, VexError *e) {
   while (!vex_input_has_line()) vex_input_fill();
-  char *end = vex_stdin.length ? memchr(vex_stdin.data, '\n', vex_stdin.length) : NULL;
+  char *data = vex_stdin.data + vex_stdin.start;
+  char *end = vex_stdin.length ? memchr(data, '\n', vex_stdin.length) : NULL;
   /* The lines read before an error come first. */
   if (!end && vex_stdin.error) {
     *e = (VexError){ VEX_KIND_UnknownInputError, vex_stdin.error, 0 };
@@ -13857,11 +13868,10 @@ static int vex_input_read(const char **text, VexError *e) {
     return -1;
   }
   if (!end && vex_stdin.length == 0) return 0;
-  size_t n = end ? (size_t)(end - vex_stdin.data) : vex_stdin.length;
+  size_t n = end ? (size_t)(end - data) : vex_stdin.length;
   size_t taken = end ? n + 1 : n;
-  char *data = vex_stdin.data;
   Result_String_Error r = vex_Bytes_to_string((vex_Bytes){ (int64_t)n, (unsigned char *)data });
-  memmove(vex_stdin.data, vex_stdin.data + taken, vex_stdin.length - taken);
+  vex_stdin.start += taken;
   vex_stdin.length -= taken;
   if (!r.ok) {
     *e = (VexError){ VEX_KIND_NotUtf8TextError, 0, 0 };

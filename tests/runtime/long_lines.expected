@@ -1,0 +1,5 @@
+file: 6000 lines of 6000, 6000 right, 6000 right when read again
+room kept by the reader: 65536 bytes
+input: 6000 lines of 6000, 6000 right, then the end
+exit 0
+values alive at the end: 0
