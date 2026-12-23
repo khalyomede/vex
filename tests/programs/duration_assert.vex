@@ -23,7 +23,7 @@ type Retry {
 // A number known only while running gives a Result, its error matched by name.
 function (minutes: Integer) to_pause(): String {
     return match Duration(value = minutes, unit = DurationUnit.Minutes) {
-        Result.Ok(pause: Duration) -> "${minutes} minutes"
+        Result.Ok -> "${minutes} minutes"
         Result.Error(error: DurationError) -> match error {
             NegativeDurationError -> "negative"
             OverflowError -> "too long"

@@ -60,7 +60,7 @@ variable checked: Book = match notes.checked(pages = "52") {
 
 variable refused: String = match sketch.checked(pages = "many") {
     Result.Ok(value: Book) -> value.title
-    Result.Error(error: ConversionError) -> "refused"
+    Result.Error -> "refused"
 }
 
 variable picked: Book = notes.pick(other = sketch, first = Boolean.False)

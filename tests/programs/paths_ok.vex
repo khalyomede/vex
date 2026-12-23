@@ -15,7 +15,7 @@ from vex import String
 function (label: String) describe(result: Result<Path, InvalidPathError>): String {
     return match result {
         Result.Ok(path: Path) -> "${label}: ${path}"
-        Result.Error(error: InvalidPathError) -> "${label}: invalid"
+        Result.Error -> "${label}: invalid"
     }
 }
 

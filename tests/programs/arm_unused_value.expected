@@ -1,0 +1,20 @@
+arm_unused_value.vex:20:19
+"half" is never used in this arm. Leave it out: Result.Ok -> ...
+
+arm_unused_value.vex:25:22
+"error" is never used in this arm. Leave it out: Result.Error -> ...
+
+arm_unused_value.vex:32:18
+"value" is never used in this arm. Leave it out: Result.Error -> ...
+
+arm_unused_value.vex:36:16
+"number" is never used in this arm. Leave it out: Maybe.Some -> ...
+
+arm_unused_value.vex:40:27
+Expected Integer, but this is String.
+
+arm_unused_value.vex:60:32
+There is no variable named "totl". Did you mean 'total'?
+
+6 errors.
+(does not compile)

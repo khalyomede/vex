@@ -1,0 +1,67 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import DivisionError
+from vex import Float
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+type Order {
+    items: Integer
+}
+
+function (order: Order) label(): String {
+    return match order.items.divided_by(value = 2) {
+        Result.Ok(half: Integer) -> {
+            variable text: String = "some"
+
+            return text
+        }
+        Result.Error(error: DivisionError) -> "none"
+    }
+}
+
+// Never used: in a value, in a block, and next to another error.
+variable rate: Float = match 1.0.divided_by(value = 3.0) {
+    Result.Ok(value: Float) -> value
+    Result.Error(value: DivisionError) -> 0.0
+}
+
+variable first: String = match [1, 2].first() {
+    Maybe.Some(number: Integer) -> "a number"
+    Maybe.None -> "nothing"
+}
+
+variable wrong: Integer = "three"
+
+// Used: in a text, in a match inside the arm, and in a function inside the arm.
+variable shown: String = match "3".to_integer() {
+    Result.Ok(count: Integer) -> "${count} items"
+    Result.Error(problem: ConversionError) -> problem.message()
+}
+
+variable numbers: List<Integer> = match "3".to_integer() {
+    Result.Ok(step: Integer) -> [1, 2].map(with = function (n: Integer): Integer {
+        return match n.equals(value = step) {
+            Boolean.True -> step
+            Boolean.False -> n
+        }
+    })
+    Result.Error -> List<Integer>()
+}
+
+// Mistyped: only the mistake is listed.
+variable typo: Float = match 1.0.divided_by(value = 3.0) {
+    Result.Ok(total: Float) -> totl
+    Result.Error -> 0.0
+}
+
+return match await Output.log(message = "${rate}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

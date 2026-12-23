@@ -156,5 +156,5 @@ async function (name: String) demo(): Result<Nothing, StepError> {
 
 return match await "work".demo() {
     Result.Ok -> 0
-    Result.Error(error: StepError) -> 1
+    Result.Error -> 1
 }

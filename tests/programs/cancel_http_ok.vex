@@ -97,7 +97,7 @@ async function (site: Site) end(served: Result<Result<Nothing, ServeError>, Time
             Result.Ok -> await Output.log(message = "stopped")
             Result.Error(error: ServeError) -> await Output.log(message = error.message())
         }
-        Result.Error(error: TimeoutError) -> await Output.log(message = "cancelled")
+        Result.Error -> await Output.log(message = "cancelled")
     }
 }
 

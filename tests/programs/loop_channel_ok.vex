@@ -45,7 +45,7 @@ async function (producer: Producer) produce(notes: Sender<Note>, left: Integer):
 
             return match next.is_multiple_of(value = 100) {
                 Boolean.True -> match await answers.receive(within = Duration(value = 5, unit = DurationUnit.Seconds)) {
-                    Result.Ok(value: Integer) -> {
+                    Result.Ok -> {
                         return again await producer.produce(notes = notes, left = next)
                     }
                     Result.Error -> Result.Ok(value = -1)

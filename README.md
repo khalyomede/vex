@@ -2157,6 +2157,8 @@ variable plan: String = match today {
 
 > [!NOTE]
 > When a possibility holds a value, like `Result.Ok`, the arm names it, with its type: `Result.Ok(total: Float) -> ...`. Such a possibility has an arm of its own. See [Errors (Result)](#errors-result).
+>
+> An arm that never uses the value leaves its name out, `Result.Ok -> ...`: naming it without using it does not compile, like an import never used.
 
 [Back to Documentation](#documentation)
 
@@ -8754,7 +8756,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it. See [Editor support](#editor-support).
     - each file is checked as it is in the editor, saved or not, and a file of a project through the programs that import it, so a change in one file shows the errors it causes in the others;
     - the VS Code extension speaks the protocol itself, so it has no npm dependencies, and formats each file when it is saved;
-    - an import never used, and the code after a `return` or a `yield`, are grayed out, besides being errors;
+    - an import never used, a value an arm names and never uses, and the code after a `return` or a `yield`, are grayed out, besides being errors;
     - an error is underlined up to where the code really ends, over several lines if needed;
     - the `vex.command` setting starts the server with any command, like `/usr/local/bin/vexc`, or Docker Compose, so the compiler need not be installed;
     - a server that cannot start or stops is started again by itself, and the status bar shows whether it runs.
@@ -8776,7 +8778,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - files read and written in pieces of `Bytes`, so a large file goes from the disk to the network, or back, without being held in memory.
   - [ ] **Dates and times**: `Date`, `Time` and `Instant`, with the current time given by the `Clock` built-in, which tests can fake. `Duration` and `Clock.sleep` come in 0.3, with the network; adding durations, and writing one as a text, come here.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
-  - [ ] **Unused variables**: a variable that is never read does not compile, like an import never used, and the editor grays it out, like it does for imports.
+  - [ ] **Unused variables**: a variable that is never read does not compile, and the editor grays it out, like it does already for an import, or for the value an arm names, like `Result.Error(error: DivisionError) -> 0.0`.
   - [ ] **Line breaks in texts**: a text has no `\n`, so a line break is written only with a multi-line text. To discuss: a function adding one, like `text.with_line_break()`, or escapes in texts, like `\n` and `\t`.
   - [ ] **Default values**: for the fields of a type and the parameters of a function, so an argument can be left out when its value is the usual one. To discuss: how a default stays visible, with "no hidden rules". The built-ins' arguments too, like the `within` of a channel's `receive` and `send`, always written in 0.3.
   - [ ] **A limit on reading the console**: `Input.line(within = ...)` and `reader.next(within = ...)`, giving up with a `TimeoutError` like a channel's [timeouts](#timeouts).

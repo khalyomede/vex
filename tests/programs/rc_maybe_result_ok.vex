@@ -43,7 +43,7 @@ variable counted: String = match top.counted(text = "3") {
 
 variable refused: String = match top.counted(text = "three") {
     Result.Ok(value: String) -> value
-    Result.Error(error: ConversionError) -> "refused"
+    Result.Error -> "refused"
 }
 
 variable labels: Result<String, ConversionError> = bottom.counted(text = "4")

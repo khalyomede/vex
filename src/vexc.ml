@@ -195,7 +195,8 @@
    vexc --lsp is a language server: errors as you type, and formatting (see Language server).
    Every error at once: after an error, the checker goes on with the next statement and
    function (see recover), then lists them all; imports, then type declarations, come first,
-   except an import never used, which hides nothing.
+   except an import never used, which hides nothing. A value an arm names and never uses,
+   Result.Error(error: DivisionError) -> 0.0, is an error too, listed the same way.
 *)
 
 open Printf
@@ -314,14 +315,15 @@ let stop_on_errors () =
     raise (Compile_errors found)
   end
 
-(* The imports never used. They say nothing about the rest of the program, so it is still
-   checked, and they are reported with its errors. *)
-let unused_imports : (pos * string) list ref = ref []
+(* The imports never used, and the values an arm names and never uses. They say nothing
+   about the rest of the program, so it is still checked, and they are reported with its
+   errors. *)
+let unused_names : (pos * string) list ref = ref []
 
-(* Stops when errors were listed or imports are never used. *)
+(* Stops when errors were listed or names are never used. *)
 let stop_on_errors_and_unused () =
-  errors := !unused_imports @ !errors;
-  unused_imports := [];
+  errors := !unused_names @ !errors;
+  unused_names := [];
   stop_on_errors ()
 
 (* The names whose declaration failed, like a variable of an unknown type: using them
@@ -3535,6 +3537,9 @@ and names_in_stmts acc stmts =
       | Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> names_in_expr acc e)
     acc stmts
 
+(* The value of an arm like Result.Error(error: DivisionError), when the arm never uses it. *)
+let unused_value name pattern = sprintf "\"%s\" is never used in this arm. Leave it out: %s -> ..." name pattern
+
 (* How messages name a function: the function "greet", or this anonymous function. *)
 let fn_label (f : func) =
   if f.fname = "anonymous" then "this anonymous function" else sprintf "the function \"%s\"" f.fname
@@ -5095,6 +5100,16 @@ and check_match ctx env e scrutinee arms expected : ty =
             (sprintf "\"%s\" already exists. Names cannot be reused, so pick another one." b);
         (b, t) :: env
   in
+  (* An arm naming a value it never uses leaves the name out. An expression can be checked
+     several times: the name is listed once. *)
+  let check_used (a : arm) =
+    match (a.binding, a.pattern) with
+    | Some (b, bpos, _), P_variant (n, v) ->
+        let used = match a.body with Value e -> names_in_expr [] e | Block (stmts, _) -> names_in_stmts [] stmts in
+        let unused = (bpos, unused_value b (n ^ "." ^ v)) in
+        if not (List.mem b used || List.mem unused !unused_names) then unused_names := unused :: !unused_names
+    | _ -> ()
+  in
   (* The type an arm gives, or None when its block ends with return instead. *)
   let body_ty ((a, _) as at) expected =
     let env = arm_env at in
@@ -5111,7 +5126,11 @@ and check_match ctx env e scrutinee arms expected : ty =
   let found = ref expected and gives = ref false and failed = ref false in
   List.iter
     (fun at ->
-      match recover `Failed (fun () -> match body_ty at !found with Some t -> `Gives t | None -> `Returns) with
+      let before = List.length !errors in
+      let gave = recover `Failed (fun () -> match body_ty at !found with Some t -> `Gives t | None -> `Returns) in
+      (* With an error in the arm, like a name mistyped, the value may be meant to be used. *)
+      if gave <> `Failed && List.length !errors = before then check_used (fst at);
+      match gave with
       | `Gives t ->
           gives := true;
           if !found = None then found := Some t
@@ -15657,7 +15676,7 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
       (* Functions added to a built-in are called on values, which may never name the type. *)
       let extension = m <> "vex" && List.mem_assoc n extensible in
       if (not extension) && (not (List.memq ipos !wrong)) && not (List.exists (fun (u, _) -> u = n) used) then
-        unused_imports := (ipos, sprintf "%s is imported but never used. Remove this import." n) :: !unused_imports)
+        unused_names := (ipos, sprintf "%s is imported but never used. Remove this import." n) :: !unused_names)
     p.imports
 
 (* Reads the program and every file it imports, directly or not, and gives them as one
@@ -15667,7 +15686,7 @@ let loaded_files : string list ref = ref []
 
 let load (main_path : string) : program =
   loaded_files := [];
-  unused_imports := [];
+  unused_names := [];
   let parse_file path = loaded_files := !loaded_files @ [ path ]; parse (lex path (read_file path)) in
   let main = parse_file main_path in
   if main.platform = "" then
@@ -15784,7 +15803,7 @@ let load (main_path : string) : program =
   errors := [];
   List.iter (fun p -> check_file_names p owner) all;
   (* Every mistake in the imports of every file, before checking what the names mean. Those
-     never used wait for the errors of the program, in [unused_imports]. *)
+     never used wait for the errors of the program, in [unused_names]. *)
   if !errors <> [] then stop_on_errors_and_unused ();
   with_websockets
   {
@@ -18809,7 +18828,7 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
   try
     todos := [];
     errors := [];
-    unused_imports := [];
+    unused_names := [];
     let main = parse (lex name src) in
     if main.platform = "" then
       fail main.platform_pos "The playground checks a program, so the file starts with: platform console";
@@ -19159,16 +19178,20 @@ let utf16_units (line : string) (bytes : int) =
   done;
   !units
 
-(* Code that can go, which the editor grays out: the whole line of an import never used, or
-   the statements after a return or a yield. *)
+(* Code that can go, which the editor grays out: the whole line of an import never used, the
+   name of a value an arm never uses, or the statements after a return or a yield. *)
 let unused_import message = String.ends_with ~suffix:"is imported but never used. Remove this import." message
+let unused_name message =
+  match String.split_on_char '"' message with
+  | "" :: _ :: rest -> String.starts_with ~prefix:" is never used in this arm. " (String.concat "\"" rest)
+  | _ -> false
 let dead_code message =
   String.starts_with ~prefix:"This code comes after a " message
   && String.ends_with ~suffix:", so it never runs. Remove it." message
 
 let diagnostic (src : string) ((pos : pos), message) =
   let lines = String.split_on_char '\n' src in
-  let fade = unused_import message || dead_code message in
+  let fade = unused_import message || unused_name message || dead_code message in
   let pos = if unused_import message then whole_line pos.file src pos.line else pos in
   (* Lines and columns count from 0 in editors. *)
   let at line col =
@@ -19248,7 +19271,7 @@ let check_program (main : string) : (pos * string) list * string list =
                 let line, expected = first_difference src out in
                 not_formatted path src line expected "format the document to rewrite it"))
         !loaded_files;
-      let l = !unused_imports @ !errors in
+      let l = !unused_names @ !errors in
       errors := [];
       l
     with
