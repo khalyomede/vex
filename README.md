@@ -8781,6 +8781,26 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - the console's [Input](#input) too, to give a test the lines it reads.
     - to discuss: a seed, so a test or a simulation draws the same values at every run. Only where it is asked for, like in tests, since the secure source has no seed on purpose: a program's tokens and keys must never be guessable.
   - [ ] **Every syntax error at once**: a file that does not read as Vex still stops at its first syntax error.
+  - [ ] **Named errors**: every message of the compiler gets the same shape, with a name that never changes, to search for it or link to its explanation, and that the editor shows too:
+
+    ```text
+    main.vex:41:8
+    error: match_with_return_only
+    message: No arm gives this match a value: they all use return, which leaves the function.
+    ```
+
+  - [ ] **A linter**: the compiler also suggests improvements to code that is correct, in the same shape, with `lint:` instead of `error:`. A long item, made of many small rules. It waits for named errors.
+
+    ```text
+    main.vex:45:21
+    lint: superfluous_variable
+    message: The variable "path" is used only once. Write its value where it is used.
+    ```
+
+    - the first rule: a variable used only once, written where it is used instead;
+    - to discuss: when such a variable is worth keeping, like when its name explains the value, or when moving the value would change the order of an `await`;
+    - to discuss: whether a suggestion stops the program from compiling, or only shows with a command, like `vexc --lint`, and in the editor;
+    - to discuss: whether a rule can be turned off, for a project or for one line.
   - [ ] **`--usage`**: after a program ends, how long it ran, in microseconds, and the most memory it held at once. Only with `vexc --run` for now: `vexc --run --usage main.vex`.
   - [ ] **Unnamed unions**: a union of errors written where it is used, without declaring it, like the errors of a function given to another one. To think about first: it may serve elsewhere.
   - [ ] **`File(...).aggregate_lines(start =, with =)`**: a function run on each line, like `aggregate` on a list, without writing the loop. Waits for unnamed unions, for its errors: those of reading and those of the function.

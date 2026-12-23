@@ -1,0 +1,8 @@
+y_all_return_many.vex:18:12
+No arm gives this match a value: they all use return, which leaves the function.
+The match is already returned, so its arms only give their value, with yield or right after the arrow:
+match ... {
+    Day.Monday -> <value>
+    ...
+}
+(does not compile)

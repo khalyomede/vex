@@ -1,0 +1,17 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+function (n: Integer) forever(): Integer {
+    return match n.is_greater_than(value = 10) {
+        Boolean.True -> {
+            return again 0.forever()
+        }
+        Boolean.False -> {
+            return again 1.forever()
+        }
+    }
+}
+
+return 0

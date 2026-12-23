@@ -1,0 +1,27 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Maybe
+
+type Program {}
+
+variable program: Program = Program()
+
+function (program: Program) f(b: Boolean, found: Maybe<Integer>): Integer {
+    return match b {
+        Boolean.True -> {
+            yield match found {
+                Maybe.Some(n: Integer) -> {
+                    return n
+                }
+                Maybe.None -> {
+                    return 0
+                }
+            }
+        }
+        Boolean.False -> 1
+    }
+}
+
+return 0

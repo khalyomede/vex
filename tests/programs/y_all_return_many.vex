@@ -1,0 +1,37 @@
+platform console
+
+from vex import Integer
+
+enumerable Day {
+    Monday
+    Tuesday
+    Wednesday
+    Thursday
+    Friday
+}
+
+type Program {}
+
+variable program: Program = Program()
+
+function (program: Program) f(day: Day): Integer {
+    return match day {
+        Day.Monday -> {
+            return 0
+        }
+        Day.Tuesday -> {
+            return 1
+        }
+        Day.Wednesday -> {
+            return 2
+        }
+        Day.Thursday -> {
+            return 3
+        }
+        Day.Friday -> {
+            return 4
+        }
+    }
+}
+
+return 0

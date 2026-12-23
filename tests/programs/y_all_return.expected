@@ -1,4 +1,4 @@
 y_all_return.vex:11:27
-Every arm of this match ends with return, so the match never gives a value.
-Return the match instead: return match ... { ... -> value }
+No arm gives this match a value: they all use return, which leaves the function.
+Return the match instead: return match ... { ... -> <value> }
 (does not compile)

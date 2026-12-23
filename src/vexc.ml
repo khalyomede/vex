@@ -3341,6 +3341,19 @@ let rec is_literal (e : expr) =
       List.for_all (fun a -> is_literal a.value) args
   | _ -> false
 
+(* The matches whose value is the value of e: e itself, and those its arms give. *)
+let rec returned_matches (e : expr) =
+  match e.desc with
+  | Match (_, arms) ->
+      e
+      :: List.concat_map
+           (fun (a : arm) ->
+             match a.body with
+             | Value b -> returned_matches b
+             | Block (ss, _) -> ( match List.rev ss with Yield (_, y) :: _ -> returned_matches y | _ -> []))
+           arms
+  | _ -> []
+
 type ctx = {
   unions : unions;
   methods_tbl : (string * string, func * ty list * ty) Hashtbl.t;  (* (type, name): functions of values *)
@@ -3350,6 +3363,7 @@ type ctx = {
   pending : (expr * string * arg list) list ref;  (* constructor calls to evaluate at compile time *)
   current : func option;  (* None at the top level *)
   ret_ty : ty;  (* expected return type; T_exit_code at the top level *)
+  returned : expr list;  (* the matches whose value the return being checked gives: its own, and those its arms give *)
   async_ok : bool;  (* await is allowed: async functions and the console top level *)
   has_output : bool;
 }
@@ -4876,6 +4890,49 @@ and error_arms ctx match_pos arms st : (arm * ty) list =
             (List.length ms) (if errors then "errors" else "types") (String.concat ", " (name_errors u st ms))));
   typed
 
+(* Every arm of a match leaves the function, so the match has no value. When the match is
+   already returned, its arms only have to give their values: the message shows how, with
+   its arms, or the first of each shape (several steps, or only a value) when they are many.
+   An arm leaving with
+   "return again" has no value to give. *)
+and no_arm_gives ctx (e : expr) arms =
+  let problem = "No arm gives this match a value: they all use return, which leaves the function." in
+  if not (List.memq e ctx.returned) then
+    problem ^ "\nReturn the match instead: return match ... { ... -> <value> }"
+  else
+    let steps (a : arm) =
+      match a.body with
+      | Value _ -> None
+      | Block (ss, _) -> (
+          match List.rev ss with
+          | Return (_, { desc = Again _; _ }) :: _ -> None
+          | [ _ ] -> Some `Value
+          | _ -> Some `Steps)
+    in
+    let shown (a : arm) =
+      let name = match a.pattern with P_variant (n, v) -> n ^ "." ^ v | P_type n -> n in
+      match a.binding with
+      | Some (b, _, Some te) -> sprintf "%s(%s: %s)" name b (show_ty (resolve ctx.unions te))
+      | _ -> name
+    in
+    let example (a : arm) =
+      match steps a with
+      | Some `Steps -> sprintf "    %s -> {\n        ...\n        yield <value>\n    }\n" (shown a)
+      | _ -> sprintf "    %s -> <value>\n" (shown a)
+    in
+    let first shape = List.find_opt (fun a -> steps a = Some shape) arms in
+    let giving = List.filter (fun a -> steps a <> None) arms in
+    let examples =
+      if List.length giving <= 4 then giving
+      else List.filter (fun a -> List.memq a (List.filter_map first [ `Steps; `Value ])) giving
+    in
+    if examples = [] then problem ^ "\nAt least one arm must give a value, or the function would run again forever."
+    else
+      sprintf "%s\nThe match is already returned, so its arms only give their value, with yield or right after the arrow:\nmatch ... {\n%s%s}"
+        problem
+        (String.concat "" (List.map example examples))
+        (if List.length examples < List.length arms then "    ...\n" else "")
+
 and check_match ctx env e scrutinee arms expected : ty =
   (* A call that is never awaited still says what it gives: the error is listed, and the
      arms are checked against that. *)
@@ -4975,10 +5032,7 @@ and check_match ctx env e scrutinee arms expected : ty =
     match !found with
     | Some t when !gives || !failed -> t
     | None when !failed -> raise Already_reported
-    | _ ->
-        fail e.pos
-          "Every arm of this match ends with return, so the match never gives a value.\n\
-           Return the match instead: return match ... { ... -> value }"
+    | _ -> fail e.pos (no_arm_gives ctx e arms)
   in
   e.ty <- Some result;
   result
@@ -5252,7 +5306,7 @@ and callback ctx env (f : expr) (inputs : ty list) : ty * bool =
         { owner = Free; owner_params = []; tparams = []; fname = "anonymous"; fpos = f.pos; is_async = l.l_async; params = l.l_params; ret = l.l_ret;
           body = l.l_body; fend = l.l_end }
       in
-      let inner = { ctx with current = Some pseudo; ret_ty = ret; async_ok = l.l_async } in
+      let inner = { ctx with current = Some pseudo; ret_ty = ret; returned = []; async_ok = l.l_async } in
       check_stmts inner (List.rev_map (fun (n, _, t) -> (n, t)) params @ env) l.l_body l.l_end;
       let used = names_in_stmts [] l.l_body in
       l.l_captures <- List.filter (fun (n, _) -> List.mem n used) env;
@@ -5370,7 +5424,7 @@ and check_stmts ctx env (stmts : stmt list) (end_pos : pos) : unit =
              "The console platform requires the program to end with: return <exit code from 0 to 255>.")
   | [ Return (_, e) ] ->
       recover () (fun () ->
-          check ctx env e ctx.ret_ty;
+          check { ctx with returned = returned_matches e } env e ctx.ret_ty;
           no_hidden_loop ctx env e)
   | (Return _ as st) :: next :: _ -> unreachable_after st next
   | Yield (p, _) :: _ ->
@@ -5410,7 +5464,7 @@ and check_block ctx env (stmts : stmt list) (close : pos) (expected : ty option)
       | Some t -> check ctx env e t; Some t
       | None -> Some (infer ctx env e))
   | [ Return (_, e) ] ->
-      check ctx env e ctx.ret_ty;
+      check { ctx with returned = returned_matches e } env e ctx.ret_ty;
       no_hidden_loop ctx env e;
       None
   | ((Yield _ | Return _) as st) :: next :: _ -> unreachable_after st next
@@ -5818,7 +5872,7 @@ and check_program (prog : program) : checked =
     keepers;
   let pending = ref [] in
   let ctx_for f ret owner =
-    { unions; methods_tbl; ctors; statics; self_type = owner; pending; current = f; ret_ty = ret;
+    { unions; methods_tbl; ctors; statics; self_type = owner; pending; current = f; ret_ty = ret; returned = [];
       async_ok = (match f with Some f -> f.is_async | None -> true); has_output }
   in
   List.iter

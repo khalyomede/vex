@@ -1,0 +1,8 @@
+y_all_return_nested.vex:14:19
+No arm gives this match a value: they all use return, which leaves the function.
+The match is already returned, so its arms only give their value, with yield or right after the arrow:
+match ... {
+    Maybe.Some(n: Integer) -> <value>
+    Maybe.None -> <value>
+}
+(does not compile)
