@@ -1,0 +1,11 @@
+after_unused_import.vex:3:17
+Float is imported but never used. Remove this import.
+
+after_unused_import.vex:7:27
+Expected Integer, but this is String.
+
+after_unused_import.vex:11:1
+This code comes after a return, so it never runs. Remove it.
+
+3 errors.
+(does not compile)

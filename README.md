@@ -8747,11 +8747,13 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [x] **Every error at once**: the compiler lists all the errors of a program, instead of stopping at the first one. See [Commands](#commands).
     - after an error, it goes on with the next statement and the next function, and leaves out what only follows from that error, like each use of a variable whose type is unknown, or each call to a function whose signature is wrong;
     - the imports of every file, then the declarations of types, unions and contracts, are checked first: their errors are listed together, and the rest is checked once they are fixed;
+    - an import never used says nothing about the rest, so it is listed with the errors of the program, and `vexc --format` still formats the file;
     - `vexc --run` and the playground list them all too, and the playground marks each line.
   - [x] **A language server**, `vexc --lsp`: errors as you type and formatting from the editor, with the VS Code extension starting it. See [Editor support](#editor-support).
     - each file is checked as it is in the editor, saved or not, and a file of a project through the programs that import it, so a change in one file shows the errors it causes in the others;
     - the VS Code extension speaks the protocol itself, so it has no npm dependencies, and formats each file when it is saved;
-    - an import never used is grayed out, besides being an error;
+    - an import never used, and the code after a `return` or a `yield`, are grayed out, besides being errors;
+    - an error is underlined up to where the code really ends, over several lines if needed;
     - the `vex.command` setting starts the server with any command, like `/usr/local/bin/vexc`, or Docker Compose, so the compiler need not be installed.
 - **0.4**
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.

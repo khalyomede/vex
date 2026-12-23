@@ -1,9 +1,10 @@
 module app
+
 from vex import OutputError
 
 from app import OutOfBoundError
 
 union PlaceError {
-  OutOfBoundError
-  OutputError
+    OutOfBoundError
+    OutputError
 }

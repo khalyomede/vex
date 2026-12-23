@@ -194,7 +194,8 @@
    (action(attempt = 1)), and nothing else: no variable or list holds a function.
    vexc --lsp is a language server: errors as you type, and formatting (see Language server).
    Every error at once: after an error, the checker goes on with the next statement and
-   function (see recover), then lists them all; imports, then type declarations, come first.
+   function (see recover), then lists them all; imports, then type declarations, come first,
+   except an import never used, which hides nothing.
 *)
 
 open Printf
@@ -312,6 +313,16 @@ let stop_on_errors () =
     errors := [];
     raise (Compile_errors found)
   end
+
+(* The imports never used. They say nothing about the rest of the program, so it is still
+   checked, and they are reported with its errors. *)
+let unused_imports : (pos * string) list ref = ref []
+
+(* Stops when errors were listed or imports are never used. *)
+let stop_on_errors_and_unused () =
+  errors := !unused_imports @ !errors;
+  unused_imports := [];
+  stop_on_errors ()
 
 (* The names whose declaration failed, like a variable of an unknown type: using them
    says nothing new. *)
@@ -3554,8 +3565,9 @@ let not_a_value_function pos =
      whose type is a function, like:\n\
      numbers.map(with = function (number: Integer): Integer { ... })"
 
-let unreachable_after (st : stmt) next =
-  fail (stmt_pos next)
+(* [dead], the statements after [st] in its block, never run: the error covers them all. *)
+let unreachable_after (st : stmt) (dead : stmt list) =
+  fail (up_to (stmt_pos (List.hd dead)) (stmt_range (List.nth dead (List.length dead - 1))))
     (sprintf "This code comes after a %s, so it never runs. Remove it."
        (match st with Yield _ -> "yield" | _ -> "return"))
 
@@ -5504,7 +5516,7 @@ and check_stmts ctx env (stmts : stmt list) (end_pos : pos) : unit =
       recover () (fun () ->
           check { ctx with returned = returned_matches e } env e ctx.ret_ty;
           no_hidden_loop ctx env e)
-  | (Return _ as st) :: next :: _ -> unreachable_after st next
+  | (Return _ as st) :: (_ :: _ as dead) -> unreachable_after st dead
   | Yield (p, _) :: _ ->
       fail p
         "'yield' can only end a block arm, to give the arm its value. To leave the function, use return."
@@ -5545,7 +5557,7 @@ and check_block ctx env (stmts : stmt list) (close : pos) (expected : ty option)
       check { ctx with returned = returned_matches e } env e ctx.ret_ty;
       no_hidden_loop ctx env e;
       None
-  | ((Yield _ | Return _) as st) :: next :: _ -> unreachable_after st next
+  | ((Yield _ | Return _) as st) :: (_ :: _ as dead) -> unreachable_after st dead
   | st :: rest -> check_block ctx (checked_stmt ctx env st) rest close expected
 
 (* Tasks: each task a function spawns is awaited there, once, on every path, and no try
@@ -15644,9 +15656,8 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
     (fun (m, n, ipos) ->
       (* Functions added to a built-in are called on values, which may never name the type. *)
       let extension = m <> "vex" && List.mem_assoc n extensible in
-      recover () @@ fun () ->
       if (not extension) && (not (List.memq ipos !wrong)) && not (List.exists (fun (u, _) -> u = n) used) then
-        fail ipos (sprintf "%s is imported but never used. Remove this import." n))
+        unused_imports := (ipos, sprintf "%s is imported but never used. Remove this import." n) :: !unused_imports)
     p.imports
 
 (* Reads the program and every file it imports, directly or not, and gives them as one
@@ -15656,6 +15667,7 @@ let loaded_files : string list ref = ref []
 
 let load (main_path : string) : program =
   loaded_files := [];
+  unused_imports := [];
   let parse_file path = loaded_files := !loaded_files @ [ path ]; parse (lex path (read_file path)) in
   let main = parse_file main_path in
   if main.platform = "" then
@@ -15771,8 +15783,9 @@ let load (main_path : string) : program =
     all;
   errors := [];
   List.iter (fun p -> check_file_names p owner) all;
-  (* Every mistake in the imports of every file, before checking what the names mean. *)
-  stop_on_errors ();
+  (* Every mistake in the imports of every file, before checking what the names mean. Those
+     never used wait for the errors of the program, in [unused_imports]. *)
+  if !errors <> [] then stop_on_errors_and_unused ();
   with_websockets
   {
     main with
@@ -18711,7 +18724,7 @@ let compile (main_path : string) : string =
   in
   (* Last: the layout. *)
   check_layout main_path;
-  stop_on_errors ();
+  stop_on_errors_and_unused ();
   Option.get code
 
 (* The errors, one after the other, then how many there are when there are several. *)
@@ -18729,9 +18742,14 @@ let print_errors (main_path : string) (found : (pos * string) list) =
 let run_file (main_path : string) =
   match
     let prog = load main_path in
-    let c = check prog in
-    evaluate_constructors prog c;
-    (prog, c)
+    let checked =
+      recover None (fun () ->
+          let c = check prog in
+          evaluate_constructors prog c;
+          Some c)
+    in
+    stop_on_errors_and_unused ();
+    (prog, Option.get checked)
   with
   | exception Compile_error (pos, msg) ->
       print_errors main_path [ (pos, msg) ];
@@ -18791,6 +18809,7 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
   try
     todos := [];
     errors := [];
+    unused_imports := [];
     let main = parse (lex name src) in
     if main.platform = "" then
       fail main.platform_pos "The playground checks a program, so the file starts with: platform console";
@@ -18802,7 +18821,7 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
     let owner = Hashtbl.create 16 in
     List.iter (fun n -> Hashtbl.replace owner n main) (declared_names main);
     check_file_names main owner;
-    stop_on_errors ();
+    if !errors <> [] then stop_on_errors_and_unused ();
     let main = with_websockets main in
     let code =
       recover None (fun () ->
@@ -18817,7 +18836,7 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
             let line, expected = first_difference src out in
             not_formatted name src line expected "press Format to rewrite it"
           end);
-    stop_on_errors ();
+    stop_on_errors_and_unused ();
     Ok (Option.get code)
   with
   | Compile_error (pos, msg) -> Error [ (pos, msg) ]
@@ -18926,6 +18945,7 @@ let format_playground (name : string) (src : string) : (string, (pos * string) l
 let list_todos file ~fail_if_any =
   try
     ignore (load file);
+    stop_on_errors_and_unused ();
     let found = List.sort_uniq compare (List.map (fun ((p : pos), text) -> ((p.file, p.line), text)) !todos) in
     let width = List.fold_left (fun w ((f, l), _) -> max w (String.length (sprintf "%s:%d" f l))) 0 found in
     List.iter (fun ((f, l), text) -> printf "%-*s  %s\n" width (sprintf "%s:%d" f l) text) found;
@@ -19139,16 +19159,17 @@ let utf16_units (line : string) (bytes : int) =
   done;
   !units
 
-(* Code that can go, like an import never used: the editor grays out its whole line. *)
-let unnecessary message =
-  let ending = "is imported but never used. Remove this import." in
-  let n = String.length message and e = String.length ending in
-  n >= e && String.sub message (n - e) e = ending
+(* Code that can go, which the editor grays out: the whole line of an import never used, or
+   the statements after a return or a yield. *)
+let unused_import message = String.ends_with ~suffix:"is imported but never used. Remove this import." message
+let dead_code message =
+  String.starts_with ~prefix:"This code comes after a " message
+  && String.ends_with ~suffix:", so it never runs. Remove it." message
 
 let diagnostic (src : string) ((pos : pos), message) =
   let lines = String.split_on_char '\n' src in
-  let fade = unnecessary message && pos.line > 0 in
-  let pos = if fade then whole_line pos.file src pos.line else pos in
+  let fade = unused_import message || dead_code message in
+  let pos = if unused_import message then whole_line pos.file src pos.line else pos in
   (* Lines and columns count from 0 in editors. *)
   let at line col =
     let line = max 0 (line - 1) in
@@ -19227,7 +19248,7 @@ let check_program (main : string) : (pos * string) list * string list =
                 let line, expected = first_difference src out in
                 not_formatted path src line expected "format the document to rewrite it"))
         !loaded_files;
-      let l = !errors in
+      let l = !unused_imports @ !errors in
       errors := [];
       l
     with

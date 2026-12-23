@@ -1,28 +1,32 @@
 module app
+
 from vex import Boolean
-from vex import Nothing
-from vex import Result
 from vex import Float
+from vex import Nothing
+from vex import Output
+from vex import Result
 from vex import String
 
-from vex import Output
 from app import Longitude
-from app import PlaceError
 from app import OutOfBoundError
+from app import PlaceError
 
 type Place {
-  name: String
-  value: Float
+    name: String
+    value: Float
 }
 
 async function (place: Place) describe(): Result<Nothing, PlaceError> {
-  variable name: String = place.name
-  variable value: Float = place.value
-  variable longitude: Longitude = try Longitude(value = value)
-  variable side: String = match longitude.is_east() {
-    Boolean.True -> "east"
-    Boolean.False -> "west"
-  }
-  try await Output.log(message = "${name} is at ${longitude.value}, ${side} of Greenwich")
-  return Result.Ok
+    variable name: String = place.name
+    variable value: Float = place.value
+    variable longitude: Longitude = try Longitude(value = value)
+
+    variable side: String = match longitude.is_east() {
+        Boolean.True -> "east"
+        Boolean.False -> "west"
+    }
+
+    try await Output.log(message = "${name} is at ${longitude.value}, ${side} of Greenwich")
+
+    return Result.Ok
 }

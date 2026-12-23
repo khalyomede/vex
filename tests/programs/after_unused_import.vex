@@ -1,0 +1,12 @@
+platform console
+
+from vex import Float
+from vex import Integer
+from vex import String
+
+variable count: Integer = "three"
+
+return 0
+
+variable name: String = "never"
+variable size: Integer = 2

@@ -1,15 +1,16 @@
 platform console
 module app
-from vex import OutputError
+
 from vex import Boolean
 from vex import Nothing
+from vex import Output
+from vex import OutputError
 from vex import Result
 
-from vex import Output
 from app import Longitude
 from app import OutOfBoundError
-from app import PlaceError
 from app import Place
+from app import PlaceError
 
 // Checked at compile time: Longitude(value = 200.0) would not compile.
 variable greenwich: Longitude = Longitude(value = 0.0)
@@ -17,18 +18,18 @@ variable paris: Result<Nothing, PlaceError> = await Place(name = "Paris", value 
 variable nowhere: Result<Nothing, PlaceError> = await Place(name = "Nowhere", value = 200.0).describe()
 
 return match paris {
-  Result.Ok -> match nowhere {
-    Result.Ok -> match greenwich.is_east() {
-      Boolean.True -> 1
-      Boolean.False -> 0
+    Result.Ok -> match nowhere {
+        Result.Ok -> match greenwich.is_east() {
+            Boolean.True -> 1
+            Boolean.False -> 0
+        }
+        Result.Error(error: PlaceError) -> match error {
+            OutOfBoundError -> match await Output.log(message = error.message()) {
+                Result.Ok -> 3
+                Result.Error -> 1
+            }
+            OutputError -> 1
+        }
     }
-    Result.Error(error) -> match error {
-      OutOfBoundError -> match await Output.log(message = error.message()) {
-        Result.Ok -> 3
-        Result.Error -> 1
-      }
-      OutputError -> 1
-    }
-  }
-  Result.Error -> 1
+    Result.Error -> 1
 }

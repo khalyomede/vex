@@ -1,0 +1,11 @@
+Formatted main.vex
+exit 0
+== ./main.vex
+platform console
+
+from vex import Float
+from vex import Integer
+
+variable count: Integer = 3
+
+return 0
