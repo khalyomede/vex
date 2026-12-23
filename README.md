@@ -475,7 +475,7 @@ It also leaves the generated C code next to it, in `main.c`.
 
 Vex programs won't compile unless they are formatted. Formatting ensures all Vex programs are written in the same fashion to unify the coding style.
 
-You do not need to learn the layout: `vexc --format main.vex` rewrites the program and the files it imports. 
+You do not need to learn the layout: `vexc --format main.vex` rewrites the program and the files it imports.
 
 While you try a program, the layout can wait: `vexc --run` and the playground's Run button run a program that is not formatted yet. Only compiling requires the layout.
 
@@ -3221,6 +3221,7 @@ It prints each result, and exits with `0` when every test passed, `1` otherwise.
 - [A shopping receipt](#a-shopping-receipt)
 - [Reading a number](#reading-a-number)
 - [Printing shapes](#printing-shapes)
+- [A Hello World HTTP server](#a-hello-world-http-server)
 - [A live chat](#a-live-chat)
 
 #### A shopping receipt
@@ -3395,6 +3396,45 @@ return match await Output.log(message = "Shapes: ${names}.") {
       Result.Ok -> 0
     }
   }
+}
+```
+
+[Back to Examples](#examples)
+
+#### A Hello World HTTP server
+
+This examples shows a simple server that answers all request/path with the same "hello world" message.
+
+```typescript
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Nothing
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+variable server: HttpServer = HttpServer(
+  port = 80,
+  max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
+  header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
+  stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds)
+)
+
+variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+  return HttpResponse.html(content = "<h1>Hello world</h1>", status = HttpStatus.Ok)
+})
+
+return match served {
+  Result.Ok -> 0
+  Result.Error -> 1
 }
 ```
 
