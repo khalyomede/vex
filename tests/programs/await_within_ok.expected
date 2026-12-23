@@ -2,4 +2,6 @@ quick gave 42
 The task did not end within 100 milliseconds, so it was cancelled.
 The task did not end within 50 milliseconds, so it was cancelled.
 the channel still holds hello
+worker started
+The task did not end within 0 milliseconds, so it was cancelled.
 exit 0

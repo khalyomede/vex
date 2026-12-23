@@ -15987,12 +15987,10 @@ type wait =
   | Joined of task_cell  (* a spawned task to end: run_tasks sees it, never vexc --run or the page *)
   | Joined_until of task_cell * float  (* the same, or a time, whichever first *)
   | Parked of parked  (* on a channel, which resumes it: run_tasks never sees it *)
-  | Cancelled  (* the program was stopped: the task is dropped where it is *)
   (* a socket ready to read, or to write, or a time, or a Stop that fired, whichever first *)
   | Socket of Unix.file_descr * bool * float * stop option
   | Wired of web_socket * bool * bool * float  (* a WebSocket's descriptor to read, to write, or neither, a time, or a poke *)
-  | Drained of int ref  (* a server's connections all ended: run_tasks sees it, never vexc --run *)
-  | Drained_until of int ref * float  (* the same, or a time, whichever first *)
+  | Drained_until of int ref * float  (* a server's connections all ended, or a time, whichever first: run_tasks sees it, never vexc --run *)
 
 type _ Effect.t += Wait : wait -> unit Effect.t
 
@@ -16001,13 +15999,29 @@ let ready_tasks : (unit -> unit) Queue.t = Queue.create ()
 (* A task, to cancel it while the program goes on, like a server cancels the requests
    still answered once its stop_timeout is over: gone, it is never resumed, it leaves the
    channel it is parked on, and the tasks it spawned are cancelled with it. cleanup then
-   ends what it holds outside the program, like a client's WebSocket. *)
-type task_ctl = { mutable gone : bool; mutable parked_at : parked option; mutable children : task_ctl list; parent : task_ctl option; mutable cleanup : unit -> unit }
+   ends what it holds outside the program, like a client's WebSocket, and unwind its stack:
+   while a task waits, it raises Task_cancelled where it does. *)
+type task_ctl = {
+  mutable gone : bool;
+  mutable parked_at : parked option;
+  mutable children : task_ctl list;
+  parent : task_ctl option;
+  mutable cleanup : unit -> unit;
+  mutable unwind : unit -> unit;
+}
 
-let root_ctl = { gone = false; parked_at = None; children = []; parent = None; cleanup = ignore }
+(* Ends a task where it is. OCaml never frees the stack of a continuation that is dropped,
+   so a cancelled task must be left this way. Only start_task catches it; what a finally
+   does on the way must not wait, nor close again what cleanup closed. *)
+exception Task_cancelled
+
+let root_ctl = { gone = false; parked_at = None; children = []; parent = None; cleanup = ignore; unwind = ignore }
 
 (* The task running. *)
 let current_ctl = ref root_ctl
+
+(* What cancels a task spawned by the running one. *)
+let new_ctl () = { gone = false; parked_at = None; children = []; parent = Some !current_ctl; cleanup = ignore; unwind = ignore }
 
 (* In the order they started waiting, with their task. *)
 let waiting_tasks : (wait * task_ctl * (unit -> unit)) list ref = ref []
@@ -16019,8 +16033,8 @@ let wait_for w = if not (!wait_ready w) then Effect.perform (Wait w)
 
 (* The signal stopping vexc --run (2 for SIGINT, 15 for SIGTERM, 1 for SIGHUP), 0 until one
    came. Like a compiled program, each task then stops at its next await, or its next round
-   of return again in an async function (stop_point): its continuation is dropped, and
-   OCaml collects what it held. *)
+   of return again in an async function (stop_point). The tasks waiting are dropped by
+   run_tasks, their stacks never freed, since vexc --run ends right after. *)
 let stop_signal = ref 0
 
 (* While servers stopped by a signal serve, draining counts them, and a signal goes to
@@ -16044,13 +16058,13 @@ let drained () =
 
 let stop_point () =
   take_signal ();
-  if !stop_signal <> 0 then Effect.perform (Wait Cancelled)
+  if !stop_signal <> 0 then raise Task_cancelled
 
 (* A new task, run once the tasks before it waited or ended. An exception leaving it
-   leaves run_tasks too. *)
+   leaves run_tasks too, except Task_cancelled. *)
 let start_task ?ctl (f : unit -> unit) =
   let parent = !current_ctl in
-  let ctl = match ctl with Some c -> c | None -> { gone = false; parked_at = None; children = []; parent = Some parent; cleanup = ignore } in
+  let ctl = match ctl with Some c -> c | None -> new_ctl () in
   parent.children <- ctl :: parent.children;
   let ended () = parent.children <- List.filter (fun c -> c != ctl) parent.children in
   let resume go () =
@@ -16059,23 +16073,30 @@ let start_task ?ctl (f : unit -> unit) =
       go ()
     end
   in
+  (* The rest of the task, k, runs once: as it goes on, or as it is cancelled. *)
+  let suspended (k : (unit, unit) Effect.Deep.continuation) =
+    ctl.unwind <- (fun () -> Effect.Deep.discontinue k Task_cancelled);
+    resume (fun () ->
+        ctl.parked_at <- None;
+        ctl.unwind <- ignore;
+        Effect.Deep.continue k ())
+  in
   Queue.push
     (resume (fun () ->
          Effect.Deep.match_with f ()
            {
              retc = (fun () -> ended ());
-             exnc = (fun e -> ended (); raise e);
+             exnc = (fun e -> ended (); match e with Task_cancelled -> () | e -> raise e);
              effc =
                (fun (type a) (e : a Effect.t) ->
                  match e with
-                 | Wait Cancelled -> Some (fun (_ : (a, unit) Effect.Deep.continuation) -> ())
                  | Wait (Parked p) ->
                      Some
                        (fun (k : (a, unit) Effect.Deep.continuation) ->
                          ctl.parked_at <- Some p;
-                         p.resume <- resume (fun () -> ctl.parked_at <- None; Effect.Deep.continue k ()))
+                         p.resume <- suspended k)
                  | Wait w ->
-                     Some (fun (k : (a, unit) Effect.Deep.continuation) -> waiting_tasks := !waiting_tasks @ [ (w, ctl, resume (fun () -> Effect.Deep.continue k ())) ])
+                     Some (fun (k : (a, unit) Effect.Deep.continuation) -> waiting_tasks := !waiting_tasks @ [ (w, ctl, suspended k) ])
                  | _ -> None);
            }))
     ready_tasks
@@ -16097,7 +16118,8 @@ let wake (p : parked) =
   Queue.push p.resume ready_tasks
 
 (* Cancels a task and those it spawned: none is resumed again, and each leaves the channel
-   it is parked on. *)
+   it is parked on. Its stack, when it started, is unwound last: the finally of http_serve
+   puts back the cleanup there was before it. *)
 let rec cancel_task ctl =
   ctl.gone <- true;
   (match ctl.parked_at with
@@ -16117,8 +16139,11 @@ let rec cancel_task ctl =
   | None -> ());
   (match ctl.parent with Some parent -> parent.children <- List.filter (fun c -> c != ctl) parent.children | None -> ());
   List.iter cancel_task ctl.children;
-  ctl.cleanup ()
+  ctl.cleanup ();
+  ctl.unwind ()
 
+(* Drops every task without unwinding it: vexc --run then starts or ends, and in the
+   playground JavaScript frees them. *)
 let clear_tasks () =
   Queue.clear ready_tasks;
   waiting_tasks := [];
@@ -16182,9 +16207,8 @@ let run_tasks () =
   let ready = function
     | Joined c -> c.task_result <> None
     | Joined_until (c, t) -> c.task_result <> None || Unix.gettimeofday () >= t
-    | Drained n -> !n = 0
     | Drained_until (n, t) -> !n = 0 || Unix.gettimeofday () >= t
-    | Turn | Cancelled -> false
+    | Turn -> false
     | w -> !wait_ready w
   in
   let rec go () =
@@ -16199,7 +16223,7 @@ let run_tasks () =
       match List.filter (fun p -> p.until <= now) !timed with
       | [] ->
           List.filter_map
-            (function Joined _ | Drained _ -> None | Drained_until (_, t) | Joined_until (_, t) -> Some (Time t) | w -> Some w)
+            (function Joined _ -> None | Drained_until (_, t) | Joined_until (_, t) -> Some (Time t) | w -> Some w)
             (List.map (fun (w, _, _) -> w) !waiting_tasks)
           @ List.map (fun p -> Time p.until) !timed
       | over ->
@@ -16244,7 +16268,6 @@ let native_ready = function
   | Turn -> true
   | Joined c -> c.task_result <> None
   | Joined_until (c, t) -> c.task_result <> None || Unix.gettimeofday () >= t
-  | Drained n -> !n = 0
   | Drained_until (n, t) -> !n = 0 || Unix.gettimeofday () >= t
   | Socket (fd, write, until, stop) ->
       (match stop with Some s -> s.fired | None -> false) || Unix.gettimeofday () >= until || fd_ready ~write fd
@@ -16255,7 +16278,7 @@ let native_ready = function
       || (match ws.w_turn with Some (_, gone) -> gone () | None -> false)
       || Unix.gettimeofday () >= until
       || match ws.w_fd with Some fd -> (reading && fd_ready fd) || (writing && fd_ready ~write:true fd) | None -> false)
-  | Parked _ | Cancelled -> false
+  | Parked _ -> false
 
 (* Waits until one of the waits is over. What was printed is written out first. *)
 let native_block waits =
@@ -17188,7 +17211,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
       let listens = ref true in
       let deaf () = if !listens then (listens := false; Unix.close fd) in
       (* The server itself cancelled, like by the limit of an await: its port is free again,
-         and its connections, whose tasks are cancelled with it, are closed. *)
+         and the connections whose tasks, cancelled with it, never started are closed. *)
       let ctl = !current_ctl in
       let before = ctl.cleanup in
       ctl.cleanup <-
@@ -17196,7 +17219,6 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
           deaf ();
           List.iter (fun (ended, _) -> !ended ()) !conns;
           conns := [];
-          over ();
           before ());
       Fun.protect ~finally:(fun () -> ctl.cleanup <- before; over ()) @@ fun () ->
       while not stop.fired do
@@ -17210,7 +17232,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
                 Unix.set_nonblock c;
                 (try Unix.setsockopt c Unix.TCP_NODELAY true with Unix.Unix_error _ -> ());
                 incr count;
-                let ctl = { gone = false; parked_at = None; children = []; parent = Some !current_ctl; cleanup = ignore } in
+                let ctl = new_ctl () in
                 let ended = ref ignore in
                 (* Once: the number of a closed descriptor may already be another's. *)
                 (ended := fun () -> ended := ignore; try Unix.close c with Unix.Unix_error _ -> ());
@@ -17218,6 +17240,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
                 start_task ~ctl (fun () ->
                     Fun.protect
                       ~finally:(fun () ->
+                        !ended ();
                         decr count;
                         conns := List.filter (fun (_, x) -> x != ctl) !conns)
                       (fun () -> http_conn settings stop handler c ended))
@@ -17231,8 +17254,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
       List.iter
         (fun (ended, ctl) ->
           cancel_task ctl;
-          !ended ();
-          decr count)
+          !ended ())
         !conns;
       conns := [];
       Ok ()
@@ -17843,7 +17865,9 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         | V_task c, limit ->
             let ms = total_of limit in
             let until = limit_end ms in
-            if c.task_result = None then wait_for (Joined_until (c, until));
+            (* Always through the scheduler, like a compiled program: with a limit of 0, the
+               task still starts, and those cancelled do not pile up in ready_tasks. *)
+            if c.task_result = None then Effect.perform (Wait (Joined_until (c, until)));
             (match c.task_result with
             | Some r -> V_ok r
             | None ->
@@ -17893,7 +17917,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
           | d -> d
         in
         let cell = { task_result = None; task_cancel = ignore } and env = !frozen in
-        let ctl = { gone = false; parked_at = None; children = []; parent = Some !current_ctl; cleanup = ignore } in
+        let ctl = new_ctl () in
         cell.task_cancel <- (fun () -> cancel_task ctl);
         (* A server's port is taken already: it is given back when its task is cancelled
            before it starts. *)
@@ -18896,10 +18920,9 @@ let run_start (name : string) (src : string) : (run_session, (pos * string) list
           | Turn -> false
           | Joined c -> c.task_result <> None
           | Joined_until (c, t) -> c.task_result <> None || Unix.gettimeofday () >= t
-          | Drained n -> !n = 0
           | Drained_until (n, t) -> !n = 0 || Unix.gettimeofday () >= t
           (* The playground stops a program before it waits on the network. *)
-          | Socket _ | Wired _ | Parked _ | Cancelled -> false);
+          | Socket _ | Wired _ | Parked _ -> false);
       (* A task computing for long gives the page a turn every 30 milliseconds. *)
       let turn_start = ref (Unix.gettimeofday ()) in
       on_steps :=

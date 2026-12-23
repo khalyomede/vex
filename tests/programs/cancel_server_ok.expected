@@ -1,0 +1,6 @@
+The task did not end within 200 milliseconds, so it was cancelled.
+/slow: The connection was reset. /relay: The connection was reset. /socket: lost
+/quick answered 200
+The server stopped.
+/slow: The connection was reset. /relay: The connection was reset. /socket: lost
+exit 0

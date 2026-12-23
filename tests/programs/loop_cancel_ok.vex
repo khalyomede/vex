@@ -1,0 +1,79 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Waiter {
+    name: String
+    long: Duration
+}
+
+async function (waiter: Waiter) sleep(): String {
+    variable label: String = "${waiter.name} sleeps"
+    variable nap: Task<Nothing> = spawn Clock.sleep(duration = waiter.long)
+
+    await nap
+
+    return label
+}
+
+async function (waiter: Waiter) receive(): String {
+    variable empty: Channel<String> = Channel<String>(capacity = 1)
+
+    return match await empty.receive(within = waiter.long) {
+        Result.Ok(text: String) -> text
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+}
+
+// Each round cancels two tasks where they wait: one for a task it spawned, cancelled with
+// it, and one for a channel. What they hold is freed before the next round, so 100000
+// rounds run in constant memory.
+async function (waiter: Waiter) wait(left: Integer, cancelled: Integer): Result<Integer, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable sleeping: Task<String> = spawn waiter.sleep()
+            variable receiving: Task<String> = spawn waiter.receive()
+            variable slept: Result<String, TimeoutError> = await sleeping(within = Duration(value = 0, unit = DurationUnit.Milliseconds))
+            variable received: Result<String, TimeoutError> = await receiving(within = Duration(value = 0, unit = DurationUnit.Milliseconds))
+
+            variable first: Integer = match slept {
+                Result.Ok -> 0
+                Result.Error -> 1
+            }
+
+            variable second: Integer = match received {
+                Result.Ok -> 0
+                Result.Error -> 1
+            }
+
+            variable both: Integer = try first.plus(value = second)
+            variable count: Integer = try cancelled.plus(value = both)
+            variable next: Integer = try left.minus(value = 1)
+
+            return again await waiter.wait(left = next, cancelled = count)
+        }
+        Boolean.False -> Result.Ok(value = cancelled)
+    }
+}
+
+variable waiter: Waiter = Waiter(name = "waiter", long = Duration(value = 5, unit = DurationUnit.Seconds))
+
+return match await waiter.wait(left = 100000, cancelled = 0) {
+    Result.Ok(count: Integer) -> match await Output.log(message = "${count} tasks were cancelled") {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

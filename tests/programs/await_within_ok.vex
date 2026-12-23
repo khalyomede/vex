@@ -41,6 +41,15 @@ async function (worker: Worker) listen(inbox: Channel<String>): String {
     }
 }
 
+// Says that it started, then sleeps for longer than it is given.
+async function (worker: Worker) begin(): Result<Nothing, OutputError> {
+    variable said: Result<Nothing, OutputError> = await Output.log(message = "${worker.name} started")
+
+    await Clock.sleep(duration = Duration(value = 5, unit = DurationUnit.Seconds))
+
+    return said
+}
+
 async function (worker: Worker) quick(): Integer {
     await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Milliseconds))
 
@@ -90,6 +99,16 @@ variable got: String = match await inbox.receive(within = Duration(value = 1, un
 }
 
 variable d: Result<Nothing, OutputError> = await Output.log(message = got)
+
+// Even a limit of 0 lets a task start, up to where it waits.
+variable begun: Task<Result<Nothing, OutputError>> = spawn worker.begin()
+
+variable no_time: String = match await begun(within = Duration(value = 0, unit = DurationUnit.Milliseconds)) {
+    Result.Ok -> "begin ended"
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+variable e: Result<Nothing, OutputError> = await Output.log(message = no_time)
 
 // Nothing cancelled prints, nor keeps the program waiting for its sleep.
 await Clock.sleep(duration = Duration(value = 200, unit = DurationUnit.Milliseconds))

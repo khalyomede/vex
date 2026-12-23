@@ -14,9 +14,10 @@
 #
 # Every compiled program must free everything: it says how many values it left alive
 # when it ended (through VEX_LEAKS), and any left fails its test. A test named loop_...
-# runs a loop for many rounds, and fails when more than 1000 values were alive at once. Programs are compiled
-# with AddressSanitizer, so a value used after it was freed, or freed twice, stops the
-# program, and its report fails the test too.
+# runs a loop for many rounds, and fails when more than 1000 values were alive at once;
+# with vexc --run, it may use 64 MB of memory at most, or it stops there, which fails the
+# test too. Programs are compiled with AddressSanitizer, so a value used after it was
+# freed, or freed twice, stops the program, and its report fails the test too.
 #
 #   tests/programs/name.vex        a program in one file, given tests/programs/name.input as
 #                                  its input when there is one (a project: main.input); a
@@ -160,10 +161,18 @@ formats() {
   (cd "$1" && find . -name "*.vex" | sort | while read -r f; do echo "== $f"; cat "$f"; done)
 }
 
-# interpreted <folder> <file>: what vexc --run prints, and its exit code.
+# interpreted <folder> <file>: what vexc --run prints, and its exit code. The rounds of a
+# loop_ test must not pile up here either: past 64 MB, the most any needs being under 16,
+# OCaml has no memory left and stops.
 interpreted() {
   if stopping "$1" "$2"; then stopped "$1" "$2" vexc --run "$2"
-  else (cd "$1" && feed "$1" "$2" | vexc --run "$2" 2>&1; echo "exit $?"); fi
+  else
+    (
+      case "$2" in loop_*) ulimit -d 64000 ;; esac
+      cd "$1" && feed "$1" "$2" | vexc --run "$2" 2>&1
+      echo "exit $?"
+    )
+  fi
 }
 
 # lsp <folder> <file>: each line of the file sent to vexc --lsp as a message, then each
