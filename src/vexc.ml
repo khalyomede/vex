@@ -201,9 +201,30 @@ open Printf
 
 (* ---------- Positions and errors ---------- *)
 
-type pos = { file : string; line : int; col : int }
+(* Where something starts, and where it ends: just after its last character, maybe lines
+   below. Lines and columns count from 1, columns in bytes. The terminal shows where an
+   error starts; the language server underlines it up to its end. *)
+type pos = { file : string; line : int; col : int; end_line : int; end_col : int }
 
-let no_pos = { file = ""; line = 0; col = 0 }
+let no_pos = { file = ""; line = 0; col = 0; end_line = 0; end_col = 0 }
+
+(* From the start of [first] to the end of [last]. *)
+let up_to (first : pos) (last : pos) = { first with end_line = last.end_line; end_col = last.end_col }
+
+(* The first [length] bytes of [pos], like a name that starts a longer piece of code. *)
+let first_bytes length (pos : pos) = { pos with end_line = pos.line; end_col = pos.col + length }
+
+(* A whole line of a file, empty when the file has fewer. *)
+let whole_line file (src : string) line =
+  let text = Option.value ~default:"" (List.nth_opt (String.split_on_char '\n' src) (line - 1)) in
+  { file; line; col = 1; end_line = line; end_col = String.length text + 1 }
+
+(* Where the character starting at byte [i] ends: it may be several bytes long. *)
+let char_end (src : string) i =
+  let n = String.length src in
+  let k = ref (min n (i + 1)) in
+  while !k < n && Char.code src.[!k] land 0xC0 = 0x80 do incr k done;
+  !k
 
 exception Compile_error of pos * string
 
@@ -259,6 +280,17 @@ let did_you_mean name names msg =
    here and goes on, then reports them all. *)
 let errors : (pos * string) list ref = ref []
 
+(* Errors in the order of the files and of their lines, each once: the same message at the
+   same place says nothing new, wherever it ends. The shortest is kept. *)
+let sorted_errors (found : (pos * string) list) =
+  let start ((p : pos), m) = (p.file, p.line, p.col, m) in
+  let rec once = function
+    | a :: b :: rest when start a = start b -> once (a :: rest)
+    | a :: rest -> a :: once rest
+    | [] -> []
+  in
+  once (List.sort (fun a b -> compare (start a, fst a) (start b, fst b)) found)
+
 (* Several errors, in the order of the files and of their lines. *)
 exception Compile_errors of (pos * string) list
 
@@ -276,7 +308,7 @@ let recover default f =
 (* Stops when errors were listed, because what comes next depends on what they are about. *)
 let stop_on_errors () =
   if !errors <> [] then begin
-    let found = List.sort_uniq compare !errors in
+    let found = sorted_errors !errors in
     errors := [];
     raise (Compile_errors found)
   end
@@ -403,11 +435,11 @@ let read_todo (at : pos) (body : string) =
 let check_utf8 (file : string) (src : string) =
   let n = String.length src in
   if n >= 3 && String.sub src 0 3 = "\xEF\xBB\xBF" then
-    fail { file; line = 1; col = 1 }
+    fail { file; line = 1; col = 1; end_line = 1; end_col = 4 }
       "This file starts with a byte order mark (BOM). Save it as UTF-8 without a BOM.";
   let line = ref 1 and line_start = ref 0 and i = ref 0 in
   let bad () =
-    fail { file; line = !line; col = !i - !line_start + 1 }
+    fail { file; line = !line; col = !i - !line_start + 1; end_line = !line; end_col = char_end src !i - !line_start + 1 }
       "This file is not UTF-8 from here. Save it as UTF-8: Vex files are always UTF-8."
   in
   let cont k = !i + k < n && Char.code src.[!i + k] land 0xC0 = 0x80 in
@@ -438,9 +470,14 @@ let lex (file : string) (src : string) : (token * pos) array =
   let n = String.length src in
   let tokens = ref [] in
   let line = ref 1 and line_start = ref 0 and token_on_line = ref false in
-  let pos_at i = { file; line = !line; col = i - !line_start + 1 } in
-  let push tok i =
-    tokens := (tok, pos_at i) :: !tokens;
+  (* From byte [start] to just before byte [stop], both on the current line. *)
+  let span start stop =
+    { file; line = !line; col = start - !line_start + 1; end_line = !line; end_col = stop - !line_start + 1 }
+  in
+  let pos_at i = span i (char_end src i) in
+  let line_end i = match String.index_from_opt src i '\n' with Some e -> e | None -> n in
+  let push tok start stop =
+    tokens := (tok, span start stop) :: !tokens;
     token_on_line := true
   in
   let i = ref 0 in
@@ -453,19 +490,19 @@ let lex (file : string) (src : string) : (token * pos) array =
     else if c = '/' && !i + 1 < n && src.[!i + 1] = '/' then begin
       (* Comment rule: "//" must be the first thing on its line. *)
       if !token_on_line then
-        fail (pos_at !i) "A comment must be alone on its line. Move this \"//\" to its own line.";
+        fail (span !i (line_end !i)) "A comment must be alone on its line. Move this \"//\" to its own line.";
       let start = !i in
       while !i < n && src.[!i] <> '\n' do incr i done;
-      read_todo { file; line = !line; col = start - !line_start + 1 } (String.sub src (start + 2) (!i - start - 2))
+      read_todo (span start !i) (String.sub src (start + 2) (!i - start - 2))
     end
     else if c = '"' && !i + 2 < n && src.[!i + 1] = '"' && src.[!i + 2] = '"' then begin
       (* A multi-line text: a triple quote ends its line, the lines follow, and a closing
          triple quote alone on its line sets the margin, removed from every line. The text ends with its
          last line, without a line break. *)
-      let start = !i and open_pos = pos_at !i in
+      let open_pos = span !i (!i + 3) in
       i := !i + 3;
       if !i >= n || src.[!i] <> '\n' then
-        fail (pos_at !i) "A multi-line text starts on the next line: write nothing after its opening \"\"\".";
+        fail (span !i (line_end !i)) "A multi-line text starts on the next line: write nothing after its opening \"\"\".";
       (* The lines, as offsets, up to the closing one. *)
       let rec lines acc from =
         if from >= n then fail open_pos "This multi-line text is never closed: end it with \"\"\" alone on its line."
@@ -494,11 +531,11 @@ let lex (file : string) (src : string) : (token * pos) array =
           if not !blank then begin
             for k = from to from + margin - 1 do
               if k >= stop || src.[k] <> ' ' then
-                fail { file; line = !line; col = k - from + 1 }
+                fail (pos_at k)
                   (sprintf "This line starts left of the closing \"\"\", which sets the margin: every line starts with its %d spaces." margin)
             done;
             if src.[stop - 1] = ' ' || src.[stop - 1] = '\t' || src.[stop - 1] = '\r' then
-              fail { file; line = !line; col = stop - from }
+              fail (pos_at (stop - 1))
                 "This line ends with spaces, which nobody sees. Remove them, or write the text another way.";
             let k = ref (from + margin) in
             while !k < stop do
@@ -507,7 +544,7 @@ let lex (file : string) (src : string) : (token * pos) array =
                 let open_at = !k in
                 k := !k + 2;
                 let bad () =
-                  fail { file; line = !line; col = open_at - from + 1 }
+                  fail (span open_at !k)
                     "Inside \"${...}\" write a variable, or its fields, like ${name} or ${error.value}, then close it with }."
                 in
                 let read_name () =
@@ -516,7 +553,7 @@ let lex (file : string) (src : string) : (token * pos) array =
                   if !k = s then bad ();
                   String.sub src s (!k - s)
                 in
-                let name_pos = { file; line = !line; col = !k - from + 1 } in
+                let name_start = !k in
                 let var = read_name () in
                 let fields = ref [] in
                 while !k < stop && src.[!k] = '.' do
@@ -524,7 +561,7 @@ let lex (file : string) (src : string) : (token * pos) array =
                   fields := read_name () :: !fields
                 done;
                 if !k >= stop || src.[!k] <> '}' then bad ();
-                parts := Interp { var; fields = List.rev !fields; ipos = name_pos; ity = None; ipath = [] } :: !parts;
+                parts := Interp { var; fields = List.rev !fields; ipos = span name_start !k; ity = None; ipath = [] } :: !parts;
                 incr k
               end
               else begin
@@ -538,14 +575,13 @@ let lex (file : string) (src : string) : (token * pos) array =
       incr line;
       line_start := close_line_start;
       i := close_line_start + margin + 3;
-      tokens := (Text_lit (List.rev !parts), open_pos) :: !tokens;
-      token_on_line := true;
-      ignore start
+      tokens := (Text_lit (List.rev !parts), up_to open_pos (span !i !i)) :: !tokens;
+      token_on_line := true
     end
     else if c = '"' then begin
       let start = !i in
       let unterminated () =
-        fail (pos_at start) "This text is never closed. Add a closing \" on the same line."
+        fail (span start (line_end start)) "This text is never closed. Add a closing \" on the same line."
       in
       incr i;
       let parts = ref [] in
@@ -563,7 +599,7 @@ let lex (file : string) (src : string) : (token * pos) array =
           i := !i + 2;
           let name_start = !i in
           let bad () =
-            fail (pos_at open_at)
+            fail (span open_at !i)
               "Inside \"${...}\" write a variable, or its fields, like ${name} or ${error.value}, then close it with }."
           in
           let read_name () =
@@ -580,7 +616,7 @@ let lex (file : string) (src : string) : (token * pos) array =
           done;
           if !i >= n || src.[!i] <> '}' then bad ();
           parts :=
-            Interp { var; fields = List.rev !fields; ipos = pos_at name_start; ity = None; ipath = [] }
+            Interp { var; fields = List.rev !fields; ipos = span name_start !i; ity = None; ipath = [] }
             :: !parts;
           incr i
         end
@@ -592,13 +628,13 @@ let lex (file : string) (src : string) : (token * pos) array =
       if !i >= n then unterminated ();
       flush ();
       incr i;
-      push (Text_lit (List.rev !parts)) start
+      push (Text_lit (List.rev !parts)) start !i
     end
     else if c = '-' && !i + 1 < n && src.[!i + 1] = '>' then begin
-      push (Sym "->") !i; i := !i + 2
+      push (Sym "->") !i (!i + 2); i := !i + 2
     end
     else if String.contains "(){}[]=.,:<>|" c then begin
-      push (Sym (String.make 1 c)) !i; incr i
+      push (Sym (String.make 1 c)) !i (!i + 1); incr i
     end
     else if is_digit c || (c = '-' && !i + 1 < n && is_digit src.[!i + 1]) then begin
       (* Vex has no operators, so a "-" before a digit can only start a negative number. *)
@@ -620,23 +656,23 @@ let lex (file : string) (src : string) : (token * pos) array =
         digits ();
         let text = written () in
         let f = float_of_string text in
-        if not (Float.is_finite f) then fail (pos_at start) "This number is too large for a Float.";
+        if not (Float.is_finite f) then fail (span start !i) "This number is too large for a Float.";
         (* -0.0 and 0.0 are the same Float. *)
-        push (Float_lit ((if f = 0.0 then 0.0 else f), text)) start
+        push (Float_lit ((if f = 0.0 then 0.0 else f), text)) start !i
       end
       else
       match Int64.of_string_opt (written ()) with
-      | Some v -> push (Int_lit v) start
-      | None -> fail (pos_at start) "This number does not fit in an Integer (from -9223372036854775808 to 9223372036854775807)."
+      | Some v -> push (Int_lit v) start !i
+      | None -> fail (span start !i) "This number does not fit in an Integer (from -9223372036854775808 to 9223372036854775807)."
     end
     else if is_letter c then begin
       let start = !i in
       while !i < n && (is_letter src.[!i] || is_digit src.[!i]) do incr i done;
-      push (Ident (String.sub src start (!i - start))) start
+      push (Ident (String.sub src start (!i - start))) start !i
     end
     else fail (pos_at !i) (sprintf "Unexpected character '%c'." c)
   done;
-  push Eof n;
+  push Eof n n;
   Array.of_list (List.rev !tokens)
 
 (* ---------- AST ---------- *)
@@ -650,8 +686,12 @@ type type_expr = { tname : string; targs : type_expr list; tpos : pos; tfunc : f
 
 and func_type = bool * (string * pos * type_expr) list * type_expr
 
-(* [ty] is filled in by the checker and read by the code generator. *)
-type expr = { mutable desc : desc; pos : pos; mutable ty : ty option }
+(* [pos] is what an error about the expression underlines, and [range] all of its code,
+   from its first token to the end of its last one. They are the same, except when the
+   expression holds a block, the arms of a match or the body of a function: [pos] then stops
+   before it, so an error never underlines a whole block.
+   [ty] is filled in by the checker and read by the code generator. *)
+type expr = { mutable desc : desc; pos : pos; range : pos; mutable ty : ty option }
 
 and desc =
   | Int of int64
@@ -788,6 +828,12 @@ let stmt_pos = function
   | Variable (p, _, _, _, _) | Return (p, _) | Yield (p, _) -> p
   | Expr_stmt e -> e.pos
 
+(* All the code of a statement, from its first token to the end of its last one, over
+   several lines if needed. [stmt_pos] is only what an error about it underlines. *)
+let stmt_range = function
+  | Variable (p, _, _, _, e) | Return (p, e) | Yield (p, e) -> up_to p e.range
+  | Expr_stmt e -> e.range
+
 (* ---------- Parser (recursive descent) ---------- *)
 
 let parse (toks : (token * pos) array) : program =
@@ -796,6 +842,17 @@ let parse (toks : (token * pos) array) : program =
   let peek2 () = if !p + 1 < Array.length toks then fst toks.(!p + 1) else Eof in
   let here () = snd toks.(!p) in
   let advance () = if peek () <> Eof then incr p in
+  (* From the start of [first] to the end of the last token read. *)
+  let through (first : pos) = up_to first (snd toks.(!p - 1)) in
+  let holds_block (e : expr) = up_to e.range e.pos <> e.range in
+  (* An expression starting at [first] and ending at the last token read. When one of its
+     [parts] holds a block, errors only underline it up to the end of [head]: its name. *)
+  let node ?head ?(parts = []) (first : pos) desc : expr =
+    let range = through first in
+    let pos = if List.exists holds_block parts then up_to first (Option.value ~default:first head) else range in
+    { desc; pos; range; ty = None }
+  in
+  let values = List.map (fun a -> a.value) in
   let describe = function
     | Ident s -> sprintf "the name '%s'" s
     | Text_lit _ -> "a text"
@@ -863,14 +920,19 @@ let parse (toks : (token * pos) array) : program =
   in
   let rec expr () : expr =
     let pos = here () in
-    let mk desc = { desc; pos; ty = None } in
+    (* await, spawn or try, then a value. *)
+    let before make =
+      advance ();
+      let e = expr () in
+      node ~head:e.pos ~parts:[ e ] pos (make e)
+    in
     match peek () with
-    | Ident "await" -> advance (); mk (Await (expr ()))
-    | Ident "spawn" -> advance (); mk (Spawn (expr ()))
+    | Ident "await" -> before (fun e -> Await e)
+    | Ident "spawn" -> before (fun e -> Spawn e)
     | Ident "again" ->
         fail pos
           "'again' runs the function again, as a loop, so it only follows return: return again rocket.countdown(seconds = next)"
-    | Ident "try" -> advance (); mk (Try (expr ()))
+    | Ident "try" -> before (fun e -> Try e)
     | Ident "match" ->
         advance ();
         let scrutinee = expr () in
@@ -878,12 +940,12 @@ let parse (toks : (token * pos) array) : program =
         let arms = ref [] in
         while peek () <> Sym "}" do arms := List.rev_append (arms_sharing ()) !arms done;
         expect_sym "}";
-        mk (Match (scrutinee, List.rev !arms))
+        { desc = Match (scrutinee, List.rev !arms); pos; range = through pos; ty = None }
     | Ident "yield" ->
         fail pos
           "'yield' gives a block arm its value, so it starts a line inside an arm block: Result.Ok -> { ... yield value }"
-    | Ident "function" when peek2 () = Sym "(" -> lambda false
-    | Ident "async" when peek2 () = Ident "function" -> advance (); lambda true
+    | Ident "function" when peek2 () = Sym "(" -> lambda pos false
+    | Ident "async" when peek2 () = Ident "function" -> advance (); lambda pos true
     | Ident ("function" | "async") ->
         fail pos "Functions can only be declared at the top level of a file, not inside another function."
     | Ident ("union" | "enumerable" | "type" | "contract") ->
@@ -892,8 +954,8 @@ let parse (toks : (token * pos) array) : program =
         fail pos (sprintf "Expected a value but found the keyword '%s'." k)
     | Int_lit _ | Float_lit _ | Text_lit _ | Ident _ | Sym "[" -> postfix (primary ())
     | t -> fail pos (sprintf "Expected a value but found %s." (describe t))
-  (* function (name: Type, ...): Type { ... }, after "async" if there is one. *)
-  and lambda is_async : expr =
+  (* function (name: Type, ...): Type { ... }, after "async" if there is one, at [first]. *)
+  and lambda (first : pos) is_async : expr =
     let pos = here () in
     expect_keyword "function";
     expect_sym "(";
@@ -910,6 +972,7 @@ let parse (toks : (token * pos) array) : program =
     {
       desc = Lambda { l_async = is_async; l_params = params; l_ret; l_body = List.rev !body; l_end; l_captures = [] };
       pos;
+      range = through first;
       ty = None;
     }
   (* Functions and fields chain on any value: age.add(value = 1), error.value, a.or(value = b).not() *)
@@ -918,10 +981,17 @@ let parse (toks : (token * pos) array) : program =
       advance ();
       (* A built-in function can be named like a keyword: tags.union(value = others).
          Names declared in a file never are, so this is never ambiguous. *)
+      let member_pos = here () in
       let member = match peek () with Ident s -> advance (); s | _ -> ident () in
+      (* A block in [e] comes before the function's name: the first one ends the underline. *)
+      let chained args desc =
+        let head = if holds_block e then e.pos else member_pos in
+        postfix (node ~head ~parts:(e :: values args) e.range desc)
+      in
       if peek () = Sym "(" then begin
         advance ();
-        postfix { desc = Method (e, member, args ()); pos = e.pos; ty = None }
+        let args = args () in
+        chained args (Method (e, member, args))
       end
       else if peek () = Sym "<" then begin
         (* Vex has no operators: a "<" after a function's name starts its type arguments. *)
@@ -930,14 +1000,15 @@ let parse (toks : (token * pos) array) : program =
         while peek () = Sym "," do advance (); targs := type_expr () :: !targs done;
         expect_sym ">";
         expect_sym "(";
-        postfix { desc = Method_of (e, member, List.rev !targs, args ()); pos = e.pos; ty = None }
+        let args = args () in
+        chained args (Method_of (e, member, List.rev !targs, args))
       end
-      else postfix { desc = Field (e, member); pos = e.pos; ty = None }
+      else chained [] (Field (e, member))
     end
     else e
   and primary () : expr =
     let pos = here () in
-    let mk desc = { desc; pos; ty = None } in
+    let mk ?head ?parts desc = node ?head ?parts pos desc in
     match peek () with
     | Int_lit n -> advance (); mk (Int n)
     | Float_lit (f, text) -> advance (); mk (Float (f, text))
@@ -961,15 +1032,11 @@ let parse (toks : (token * pos) array) : program =
              advance ();
              let value = expr () in
              pairs :=
-               {
-                 desc =
-                   Call
-                     ( "[entry]",
-                       [ { arg_name = "key"; arg_pos = item.pos; value = item };
-                         { arg_name = "value"; arg_pos = value.pos; value } ] );
-                 pos = item.pos;
-                 ty = None;
-               }
+               node ~head:item.pos ~parts:[ item; value ] item.range
+                 (Call
+                    ( "[entry]",
+                      [ { arg_name = "key"; arg_pos = item.pos; value = item };
+                        { arg_name = "value"; arg_pos = value.pos; value } ] ))
                :: !pairs
            end
            else begin
@@ -981,8 +1048,9 @@ let parse (toks : (token * pos) array) : program =
         done;
         expect_sym "]";
         if !pairs <> [] then
-          mk (Call ("[map]", [ { arg_name = "entries"; arg_pos = pos; value = mk (List_lit (List.rev !pairs)) } ]))
-        else mk (List_lit (List.rev !items))
+          let entries = mk ~parts:!pairs (List_lit (List.rev !pairs)) in
+          mk ~parts:[ entries ] (Call ("[map]", [ { arg_name = "entries"; arg_pos = pos; value = entries } ]))
+        else mk ~parts:!items (List_lit (List.rev !items))
     (* List<Book>(), Map<String, Integer>(), Set<String>(): empty, with what they will hold.
        Page<Book>.empty(): a type with its type arguments, then one of
        its functions. *)
@@ -1003,25 +1071,30 @@ let parse (toks : (token * pos) array) : program =
         else if name = "Channel" && peek () = Sym "(" then begin
           (* Channel<RoomMessage>(capacity = 64): a new channel, its receiving end. *)
           advance ();
-          mk (Static_of (t, "", Some (args ())))
+          let args = args () in
+          mk ~parts:(values args) (Static_of (t, "", Some args))
         end
         else begin
         expect_sym ".";
+        let head = here () in
         let member = match peek () with Ident s -> advance (); s | _ -> ident () in
         if peek () = Sym "(" then begin
           advance ();
-          mk (Static_of (t, member, Some (args ())))
+          let args = args () in
+          mk ~head ~parts:(values args) (Static_of (t, member, Some args))
         end
         else mk (Static_of (t, member, None))
         end
     | Ident name when is_upper name.[0] && peek2 () = Sym "{" ->
         advance ();
         advance ();
-        mk (Construct (name, args_until "}"))
+        let fields = args_until "}" in
+        mk ~parts:(values fields) (Construct (name, fields))
     | Ident name when is_upper name.[0] && peek2 () = Sym "." ->
         advance ();
         if peek () = Sym "." then begin
           advance ();
+          let head = here () in
           let member = ident () in
           if name = "Result" || name = "Boolean" || name = "Maybe" || peek () <> Sym "(" then begin
             let payload =
@@ -1042,11 +1115,12 @@ let parse (toks : (token * pos) array) : program =
               end
               else None
             in
-            mk (Variant (name, member, payload))
+            mk ~head ~parts:(Option.to_list payload) (Variant (name, member, payload))
           end
           else begin
             expect_sym "(";
-            mk (Static (name, member, args ()))
+            let args = args () in
+            mk ~head ~parts:(values args) (Static (name, member, args))
           end
         end
         else assert false
@@ -1054,7 +1128,8 @@ let parse (toks : (token * pos) array) : program =
         advance ();
         if peek () = Sym "(" then begin
           advance ();
-          mk (Call (name, args ()))
+          let args = args () in
+          mk ~parts:(values args) (Call (name, args))
         end
         else mk (Var name)
     | _ -> assert false
@@ -1120,6 +1195,8 @@ let parse (toks : (token * pos) array) : program =
         fail arm_pos (sprintf "The variant '%s' must be qualified. Write 'Boolean.%s'." name name)
       else P_type name
     in
+    (* The pattern without what it names: Result.Ok *)
+    let arm_pos = through arm_pos in
     let binding =
       if peek () = Sym "(" then begin
         advance ();
@@ -1168,7 +1245,8 @@ let parse (toks : (token * pos) array) : program =
           | Ident "again" ->
               let apos = here () in
               advance ();
-              { desc = Again (expr ()); pos = apos; ty = None }
+              let e = expr () in
+              node ~head:e.pos ~parts:[ e ] apos (Again e)
           | _ -> expr ()
         in
         if peek () = Sym "{" then
@@ -1307,7 +1385,7 @@ let parse (toks : (token * pos) array) : program =
     done;
     let m = String.concat "." (List.rev !parts) in
     if List.exists (fun part -> part <> "" && is_upper part.[0]) !parts then
-      fail mp
+      fail (through mp)
         (sprintf "Module names are lowercase, because capitalized names are types. Write \"%s\"."
            (String.lowercase_ascii m));
     m
@@ -1317,7 +1395,7 @@ let parse (toks : (token * pos) array) : program =
       advance ();
       let mp = here () in
       let m = dotted () in
-      Some (m, mp)
+      Some (m, through mp)
     end
     else None
   in
@@ -4536,7 +4614,7 @@ and infer_desc ctx env e : ty =
           | T_task t as tt ->
               check ctx env ((named_args inner.pos (x ^ "(...)") [ "within" ] args) "within") T_duration;
               let rt = T_result (t, T_error "TimeoutError") in
-              inner.desc <- Method ({ desc = Var x; pos = inner.pos; ty = Some tt }, "within", args);
+              inner.desc <- Method ({ desc = Var x; pos = inner.pos; range = inner.range; ty = Some tt }, "within", args);
               inner.ty <- Some (T_async rt);
               rt
           | _ -> assert false)
@@ -10413,7 +10491,7 @@ let name_value e =
   incr lowered_count;
   let n = string_of_int !lowered_count in
   let te = { tname = "_"; targs = []; tpos = e.pos; tfunc = None } in
-  ([ Variable (e.pos, n, e.pos, te, e) ], { desc = Var n; pos = e.pos; ty = e.ty })
+  ([ Variable (e.pos, n, e.pos, te, e) ], { desc = Var n; pos = e.pos; range = e.range; ty = e.ty })
 
 let rec lower_stmts ss = List.concat_map lower_stmt ss
 
@@ -12614,7 +12692,7 @@ let generate (prog : program) (c : checked) : string =
     let rt = match ty_of call with T_async t -> sub t | t -> sub t in
     need rt;
     let params = if all = [] then "void" else String.concat ", " (List.map (fun (n, t) -> sprintf "%s v_%s" (c_type t) n) all) in
-    let body = [ Return (call.pos, { desc = Await inner; pos = call.pos; ty = Some rt }) ] in
+    let body = [ Return (call.pos, { desc = Await inner; pos = call.pos; range = call.range; ty = Some rt }) ] in
     async_function name params rt
       (List.map (fun (n, t) -> (n, t, "v_" ^ n)) all)
       (List.filter (fun (_, t) -> counted t) all)
@@ -12625,7 +12703,7 @@ let generate (prog : program) (c : checked) : string =
       @ List.map
           (fun (n, t) ->
             let tmp = fresh () in
-            (tmp, sprintf "%s %s = %s; " (c_type t) tmp (gen ret { desc = Var n; pos = call.pos; ty = Some t })))
+            (tmp, sprintf "%s %s = %s; " (c_type t) tmp (gen ret { desc = Var n; pos = call.pos; range = call.range; ty = Some t })))
           captures
     in
     sprintf "({ %svex_spawn(%s(%s)); })" (String.concat "" (List.map snd temps)) name (String.concat ", " (List.map fst temps))
@@ -15415,7 +15493,8 @@ let check_one_thing (p : program) (name : string) =
    with where each use is. *)
 let names_used (p : program) : (string * pos) list =
   let acc = ref [] in
-  let add n pos = acc := (n, pos) :: !acc in
+  (* Each use starts with the name: an error about it underlines the name alone. *)
+  let add n pos = acc := (n, first_bytes (String.length n) pos) :: !acc in
   let rec texpr (t : type_expr) =
     (match t.tfunc with
      | Some (_, params, ret) ->
@@ -18588,7 +18667,7 @@ let meaning (file : string) (src : string) : string list =
 let formatted (file : string) (src : string) : string =
   let out = format_source src in
   if meaning file out = meaning file src then out
-  else fail { file; line = 1; col = 1 } "The formatter could not rewrite this file without changing it. Please report it."
+  else fail (whole_line file src 1) "The formatter could not rewrite this file without changing it. Please report it."
 
 (* The first line where the file differs from its layout, and what changes there. *)
 let first_difference (src : string) (out : string) : int * string =
@@ -18604,8 +18683,8 @@ let first_difference (src : string) (out : string) : int * string =
   in
   go 1 a b
 
-let not_formatted file line change how =
-  fail { file; line; col = 1 } (sprintf "This file is not formatted: %s.\n%s" how change)
+let not_formatted file src line change how =
+  fail (whole_line file src line) (sprintf "This file is not formatted: %s.\n%s" how change)
 
 (* ---------- Driver ---------- *)
 
@@ -18618,7 +18697,7 @@ let check_layout (main_path : string) =
       let out = formatted path src in
       if out <> src then
         let line, expected = first_difference src out in
-        not_formatted path line expected (sprintf "vexc --format %s rewrites it" main_path))
+        not_formatted path src line expected (sprintf "vexc --format %s rewrites it" main_path))
     !loaded_files
 
 (* Every error of the program, then the files that are not formatted. *)
@@ -18736,7 +18815,7 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
           let out = formatted name src in
           if out <> src then begin
             let line, expected = first_difference src out in
-            not_formatted name line expected "press Format to rewrite it"
+            not_formatted name src line expected "press Format to rewrite it"
           end);
     stop_on_errors ();
     Ok (Option.get code)
@@ -19060,28 +19139,6 @@ let utf16_units (line : string) (bytes : int) =
   done;
   !units
 
-(* Where an error ends on its line: a text in quotes, a name, or one character. *)
-let error_end (line : string) (start : int) =
-  let n = String.length line in
-  if start >= n then start
-  else if line.[start] = '"' then begin
-    let k = ref (start + 1) in
-    while !k < n && line.[!k] <> '"' do (if line.[!k] = '\\' then incr k); incr k done;
-    min n (!k + 1)
-  end
-  else
-    let name c = is_letter c || is_digit c || c = '.' in
-    if name line.[start] then begin
-      let k = ref start in
-      while !k < n && name line.[!k] do incr k done;
-      !k
-    end
-    else begin
-      let k = ref (start + 1) in
-      while !k < n && Char.code line.[!k] land 0xC0 = 0x80 do incr k done;
-      !k
-    end
-
 (* Code that can go, like an import never used: the editor grays out its whole line. *)
 let unnecessary message =
   let ending = "is imported but never used. Remove this import." in
@@ -19090,15 +19147,17 @@ let unnecessary message =
 
 let diagnostic (src : string) ((pos : pos), message) =
   let lines = String.split_on_char '\n' src in
-  let line = max 0 (pos.line - 1) in
-  let text = match List.nth_opt lines line with Some l -> l | None -> "" in
   let fade = unnecessary message && pos.line > 0 in
-  let start = if fade then 0 else max 0 (pos.col - 1) in
-  let stop = if pos.line = 0 then 0 else if fade then String.length text else error_end text start in
-  let at col = J_obj [ ("line", num line); ("character", num (utf16_units text col)) ] in
+  let pos = if fade then whole_line pos.file src pos.line else pos in
+  (* Lines and columns count from 0 in editors. *)
+  let at line col =
+    let line = max 0 (line - 1) in
+    let text = Option.value ~default:"" (List.nth_opt lines line) in
+    J_obj [ ("line", num line); ("character", num (utf16_units text (col - 1))) ]
+  in
   J_obj
     ([
-       ("range", J_obj [ ("start", at start); ("end", at stop) ]);
+       ("range", J_obj [ ("start", at pos.line pos.col); ("end", at pos.end_line pos.end_col) ]);
        ("severity", num 1);
        ("source", J_str "vex");
        ("message", J_str message);
@@ -19166,7 +19225,7 @@ let check_program (main : string) : (pos * string) list * string list =
               let out = formatted path src in
               if out <> src then
                 let line, expected = first_difference src out in
-                not_formatted path line expected "format the document to rewrite it"))
+                not_formatted path src line expected "format the document to rewrite it"))
         !loaded_files;
       let l = !errors in
       errors := [];
@@ -19189,7 +19248,7 @@ let lsp_check (path : string) =
   let src = try read_file path with Sys_error _ -> "" in
   let results = List.map check_program (programs_for path src) in
   let seen = List.sort_uniq compare (path :: List.concat_map snd results) in
-  let found = List.sort_uniq compare (List.concat_map fst results) in
+  let found = sorted_errors (List.concat_map fst results) in
   (* A file no program reads is still read on its own, for its syntax. *)
   let found =
     if List.exists (fun (_, files) -> List.mem path files) results then found
