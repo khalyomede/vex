@@ -1,12 +1,14 @@
 # docker-compose.yml
 services:
+  # OCaml 5.5, from forky, the next Debian (14): Debian 13 has 5.3.
   ocaml:
     build:
       context: .
       dockerfile_inline: |
-        FROM debian:13-slim
+        ARG DEBIAN=forky
+        FROM debian:$${DEBIAN}-slim
         RUN apt-get update \
-         && apt-get install -y --no-install-recommends ocaml-nox gcc libc6-dev \
+         && apt-get install -y --no-install-recommends ocaml gcc libc6-dev \
          && rm -rf /var/lib/apt/lists/*
         COPY src/vexc.ml /src/vexc.ml
         RUN ocamlopt -I +unix unix.cmxa /src/vexc.ml -o /usr/local/bin/vexc
@@ -16,6 +18,13 @@ services:
       - .:/work
     ports:
       - 80:80
+  # The same with Debian 13's OCaml 5.3, the oldest supported, to run the tests: see tests/run.sh
+  ocaml-5.3:
+    extends: ocaml
+    build:
+      args:
+        DEBIAN: 13
+    ports: !reset []
 
   # Image conversions, like the logo: docker compose run --rm ffmpeg -i in.jpeg out.png
   ffmpeg:
@@ -33,9 +42,9 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM debian:13-slim
+        FROM debian:forky-slim
         RUN apt-get update \
-         && apt-get install -y --no-install-recommends ocaml-nox ocaml-findlib js-of-ocaml libjs-of-ocaml-dev \
+         && apt-get install -y --no-install-recommends ocaml ocaml-findlib js-of-ocaml libjs-of-ocaml-dev \
          && rm -rf /var/lib/apt/lists/*
     entrypoint: ["sh", "docs/playground/build.sh"]
     working_dir: /work

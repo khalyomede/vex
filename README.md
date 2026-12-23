@@ -208,7 +208,7 @@ git clone https://github.com/khalyomede/vex.git
 cd vex
 ```
 
-Building `vexc` needs OCaml 5 or newer. Homebrew has it (5.5), and so do Debian 13 (5.3) and Ubuntu 26.04 (5.4); Ubuntu 24.04 and Debian 12 have only OCaml 4.14, so on them use [opam](https://ocaml.org/install), or [Docker Compose](#installation-using-docker-compose). `ocamlopt -version` says which one you have.
+Building `vexc` needs OCaml 5.3 or newer. Homebrew has it (5.5), and so do Debian 13 (5.3) and Ubuntu 26.04 (5.4); Ubuntu 24.04 and Debian 12 have only OCaml 4, so on them use [opam](https://ocaml.org/install), or [Docker Compose](#installation-using-docker-compose). `ocamlopt -version` says which one you have.
 
 - [Installation on macOS](#installation-on-macos)
 - [Installation on Debian/Ubuntu](#installation-on-debianubuntu)
@@ -241,7 +241,7 @@ Move `vexc` to a folder of your `PATH`, like `/usr/local/bin`, to use it from an
 On Debian 13, Ubuntu 26.04 or newer, run this command to install OCaml and a C compiler:
 
 ```bash
-sudo apt install ocaml-nox gcc
+sudo apt install ocaml gcc
 ```
 
 Then, from this folder:
@@ -8725,7 +8725,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
       - [x] **Many tasks at once, on one thread**: while one task waits, like a connection waiting for its next message, the others go on. One thread and an event loop, so reference counts stay plain numbers, with no locks. The loop first waited with poll(2), behind a small interface that epoll and kqueue have since taken over (see below).
         - in the C code, an async function becomes a state machine: the values alive across an `await` are kept in a small block on the heap, about a kilobyte for a connection, instead of a stack per task; every `await` is first made the whole value of its statement, like `try` is today, so each such statement is one point where the function resumes;
         - functions that are not async never wait, so they run on the program's one stack, as deep as today;
-        - `vexc --run` pauses a task with OCaml 5's effects, so building `vexc` needs OCaml 5: the Docker image moves to Debian 13, and the installation steps say which systems have it (Ubuntu 24.04 has only 4.14);
+        - `vexc --run` pauses a task with OCaml 5's effects, so building `vexc` needs OCaml 5: the Docker image has OCaml 5.5, and the installation steps say which systems have it (Ubuntu 24.04 has only 4.14);
         - `Output.log`, `Input.line()` and an `InputReader`'s `next()` go through the loop: a task waiting for a line lets the others go on; the file built-ins still block, which is quick on a local disk;
         - in the playground, tasks work for real, the scheduler already keeps timers for `Clock.sleep`, and the page stays responsive while a program waits: a line of input is typed under the output, and a long computation gives the page a turn every few milliseconds, so the Stop button can end it. The network does not exist there yet, and its built-ins will say so.
       - [x] **`spawn`**: `variable page: Task<Result<Page, FetchError>> = spawn site.fetch(url = ...)` starts an async call and goes on; `await page` gives its result. No error of a task can vanish. See [Tasks](#tasks).
