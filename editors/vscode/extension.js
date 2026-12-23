@@ -1,28 +1,47 @@
 // The Vex extension's client for the language server: it starts `vexc --lsp`, sends it
 // the .vex files as they are typed, shows the errors it finds, and asks it to format.
+// When the server cannot start or stops, it says so and starts it again by itself.
 // It speaks the Language Server Protocol by hand, so the extension needs no npm package
-// and installs by copying its folder.
+// and VS Code runs it from its folder as it is.
 const vscode = require("vscode");
 const { spawn } = require("child_process");
 
+const RESTART = "vex.restartLanguageServer";
+const FIRST_DELAY = 2000;
+const LONGEST_DELAY = 30000;
+// A server that ran this long was fine: when it stops, that is a new problem to tell.
+const STEADY = 60000;
+
+// The one server, from its start until its process is gone, or null: a new one only starts
+// when this is null, so there are never two.
 let server = null;
-let received = Buffer.alloc(0);
 let nextId = 1;
 const pending = new Map();
 const timers = new Map();
 let diagnostics;
-let stopping = false;
+let status;
+
+// Starting again after a failure: when, how long to wait, and whether the user was told.
+let retry;
+let delay = FIRST_DELAY;
+let told = false;
+let restarting = null;
+let closing = false;
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Every message: a Content-Length header, a blank line, then the JSON in UTF-8.
 function send(message) {
-  if (!server) return;
+  if (!server || !server.process.stdin.writable) return;
   const body = Buffer.from(JSON.stringify({ jsonrpc: "2.0", ...message }), "utf8");
-  server.stdin.write(`Content-Length: ${body.length}\r\n\r\n`);
-  server.stdin.write(body);
+  server.process.stdin.write(`Content-Length: ${body.length}\r\n\r\n`);
+  server.process.stdin.write(body);
 }
 
+// What happens in the editor is only sent to a server that answered "initialize": the
+// documents already open by then are all sent at that moment.
 function notify(method, params) {
-  send({ method, params });
+  if (server && server.ready) send({ method, params });
 }
 
 function request(method, params) {
@@ -32,6 +51,8 @@ function request(method, params) {
     send({ id, method, params });
   });
 }
+
+let received = Buffer.alloc(0);
 
 function receive(chunk) {
   received = Buffer.concat([received, chunk]);
@@ -92,49 +113,176 @@ function changeSoon(document) {
   timers.set(document.uri.toString(), setTimeout(() => change(document), 200));
 }
 
+// Shows the server's state for the .vex files, so that a server that is not running does
+// not look like a file without errors.
+function show(state, detail) {
+  const looks = {
+    starting: { text: "$(loading~spin) Vex: starting", detail: "The Vex language server is starting: errors come once it runs." },
+    running: { text: "$(check) Vex", detail: "The Vex language server is running." },
+    failed: { text: "$(error) Vex: not running", detail, color: new vscode.ThemeColor("statusBarItem.errorBackground") },
+  };
+  const look = looks[state];
+  status.text = look.text;
+  status.tooltip = `${look.detail}\nClick to restart it.`;
+  status.backgroundColor = look.color;
+}
+
+function showForVexFiles(editor) {
+  if (editor && isVex(editor.document)) status.show();
+  else status.hide();
+}
+
 // The command from the "vex.command" setting, run by the shell in the first folder of the
 // workspace, with --lsp after it: "vexc", "/usr/local/bin/vexc", or a Docker command.
 // ${workspaceFolder} in it is that folder.
-function start(context) {
+function start() {
+  clearTimeout(retry);
+  if (server || closing) return;
   const folder = (vscode.workspace.workspaceFolders || [])[0];
   const cwd = folder ? folder.uri.fsPath : undefined;
   const command = (vscode.workspace.getConfiguration("vex").get("command") || "vexc")
     .split("${workspaceFolder}")
     .join(cwd || process.cwd());
-  let started = false;
-  let said = "";
-  stopping = false;
+  // In a group of its own, except on Windows, so that stopping it stops the shell and
+  // everything the shell started.
+  const child = spawn(`${command} --lsp`, { shell: true, cwd, detached: process.platform !== "win32" });
+  const started = { process: child, command, said: "", ready: false, readySince: 0, stopped: null, ended: false };
+  started.end = new Promise((resolve) => (started.resolveEnd = resolve));
+  server = started;
   received = Buffer.alloc(0);
-  server = spawn(`${command} --lsp`, { shell: true, cwd });
-  server.stdout.on("data", receive);
-  server.stderr.on("data", (chunk) => {
-    said = (said + chunk.toString("utf8")).slice(-2000);
+  // While it is tried again and again, the status keeps saying that it does not run.
+  if (!told) show("starting");
+  child.stdout.on("data", (chunk) => {
+    if (server === started) receive(chunk);
   });
-  server.on("exit", () => {
-    const wasRunning = server !== null;
-    server = null;
-    pending.forEach((resolve) => resolve(null));
-    pending.clear();
-    if (!wasRunning || stopping) return;
-    const last = said.trim().split("\n").pop();
-    vscode.window.showErrorMessage(
-      started
-        ? "The Vex language server stopped."
-        : `Vex could not start "${command} --lsp"${last ? `: ${last}` : ""}. Install vexc, or set "vex.command" to the command that runs it.`,
-    );
+  child.stderr.on("data", (chunk) => {
+    started.said = (started.said + chunk.toString("utf8")).slice(-2000);
   });
+  // Writing to a server that just died fails here, instead of throwing: its end follows.
+  child.stdin.on("error", () => {});
+  child.on("error", (error) => {
+    if (child.pid !== undefined) return;
+    started.said = error.message;
+    ended(started);
+  });
+  // "close" comes once nothing holds the server's output any more. When the shell exits
+  // before what it started, that has to stop too.
+  child.on("exit", () => kill(started));
+  child.on("close", () => ended(started));
   request("initialize", { processId: process.pid, rootUri: null, capabilities: {} }).then((answer) => {
-    if (!answer) return;
-    started = true;
+    if (!answer || started.stopped || started.ended) return;
+    started.ready = true;
+    started.readySince = Date.now();
+    show("running");
     notify("initialized", {});
     vscode.workspace.textDocuments.forEach(open);
   });
 }
 
+// The server is gone: what it found may no longer be true, and nothing will answer.
+function ended(gone) {
+  if (gone.ended) return;
+  gone.ended = true;
+  gone.ready = false;
+  server = null;
+  pending.forEach((resolve) => resolve(null));
+  pending.clear();
+  diagnostics.clear();
+  gone.resolveEnd();
+  if (!gone.stopped) startAgainLater(gone);
+}
+
+// After a server that failed or stopped by itself: says so once, then tries again, waiting
+// longer each time.
+function startAgainLater(gone) {
+  if (gone.readySince && Date.now() - gone.readySince >= STEADY) {
+    delay = FIRST_DELAY;
+    told = false;
+  }
+  const last = gone.said.trim().split("\n").pop().trim().replace(/\.$/, "");
+  const reason = last ? `: ${last}` : "";
+  const problem = gone.readySince
+    ? `The Vex language server stopped${reason}.`
+    : `Vex could not start "${gone.command} --lsp"${reason}.`;
+  show("failed", `${problem}\nErrors are not checked. Vex keeps trying to start it.`);
+  if (!told) {
+    told = true;
+    const advice = gone.readySince ? "" : ' Install vexc, or set "vex.command" to the command that runs it.';
+    vscode.window
+      .showErrorMessage(`${problem}${advice} Vex keeps trying to start it.`, "Restart Language Server")
+      .then((choice) => {
+        if (choice) restart();
+      });
+  }
+  retry = setTimeout(start, delay);
+  delay = Math.min(delay * 2, LONGEST_DELAY);
+}
+
+function signal(child, name) {
+  try {
+    if (process.platform === "win32") child.kill(name);
+    else process.kill(-child.pid, name);
+  } catch {
+    // Already gone.
+  }
+}
+
+async function kill(running) {
+  if (running.ended) return;
+  signal(running.process, "SIGTERM");
+  await Promise.race([running.end, wait(2000)]);
+  if (running.ended) return;
+  signal(running.process, "SIGKILL");
+  await Promise.race([running.end, wait(1000)]);
+  ended(running);
+}
+
+// Stops the server on purpose, so it is not started again. Done once its process is gone.
+function stop() {
+  clearTimeout(retry);
+  if (!server) return Promise.resolve();
+  if (!server.stopped) server.stopped = stopServer(server);
+  return server.stopped;
+}
+
+async function stopServer(running) {
+  const wasReady = running.ready;
+  running.ready = false;
+  if (wasReady) await Promise.race([request("shutdown", null), wait(1000)]);
+  if (running.ended) return;
+  send({ method: "exit" });
+  running.process.stdin.end();
+  await Promise.race([running.end, wait(1000)]);
+  await kill(running);
+}
+
+// Asked by the user, or after a change of "vex.command". Asked again while the server stops,
+// it is the same restart: the command is read when the new server starts.
+function restart() {
+  if (!restarting) {
+    delay = FIRST_DELAY;
+    told = false;
+    show("starting");
+    restarting = stop().then(() => {
+      restarting = null;
+      start();
+    });
+  }
+  return restarting;
+}
+
 function activate(context) {
+  closing = false;
   diagnostics = vscode.languages.createDiagnosticCollection("vex");
+  status = vscode.window.createStatusBarItem("vex.status", vscode.StatusBarAlignment.Right, 100);
+  status.name = "Vex";
+  status.command = RESTART;
+  showForVexFiles(vscode.window.activeTextEditor);
   context.subscriptions.push(
     diagnostics,
+    status,
+    vscode.commands.registerCommand(RESTART, restart),
+    vscode.window.onDidChangeActiveTextEditor(showForVexFiles),
     vscode.workspace.onDidOpenTextDocument(open),
     vscode.workspace.onDidChangeTextDocument((event) => changeSoon(event.document)),
     vscode.workspace.onDidSaveTextDocument((document) => {
@@ -148,7 +296,7 @@ function activate(context) {
     }),
     vscode.languages.registerDocumentFormattingEditProvider("vex", {
       provideDocumentFormattingEdits(document) {
-        if (!server) return [];
+        if (!server || !server.ready) return [];
         change(document);
         return request("textDocument/formatting", {
           textDocument: { uri: document.uri.toString() },
@@ -164,24 +312,14 @@ function activate(context) {
       },
     }),
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("vex.command")) stop().then(() => start(context));
+      if (event.affectsConfiguration("vex.command")) restart();
     }),
   );
-  start(context);
-}
-
-function stop() {
-  if (!server) return Promise.resolve();
-  stopping = true;
-  const running = server;
-  return Promise.race([request("shutdown", null), new Promise((resolve) => setTimeout(resolve, 1000))]).then(() => {
-    notify("exit", null);
-    running.kill();
-    server = null;
-  });
+  start();
 }
 
 function deactivate() {
+  closing = true;
   return stop();
 }
 

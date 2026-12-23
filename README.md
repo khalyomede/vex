@@ -346,13 +346,15 @@ The extension in [editors/vscode](editors/vscode) brings:
 
 The errors and the formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
 
-Then, from the repository's folder, copy the extension into your extensions folder:
+Then, in VS Code:
 
-```bash
-cp -r editors/vscode ~/.vscode/extensions/vex
-```
+1. open the Command Palette (`Cmd+Shift+P` on macOS, `Ctrl+Shift+P` elsewhere);
+2. run "Developer: Install Extension from Location...";
+3. choose the `editors/vscode` folder of your copy of the repository.
 
-Restart VS Code, and open a `.vex` file: it is highlighted, and checked as you type.
+Open a `.vex` file: it is highlighted, and checked as you type.
+
+VS Code runs the extension from that folder, so keep it there. To update it, pull the newer Vex, then run "Developer: Reload Window" from the Command Palette, and once more if VS Code says that extensions changed on disk. If you had copied the extension into `~/.vscode/extensions` before, these steps replace that copy.
 
 The extension starts the compiler with the command in the `vex.command` setting, followed by `--lsp`. It is `vexc` by default, so it finds `vexc` on your `PATH`. Otherwise, open the settings (`Cmd+,` on macOS, `Ctrl+,` elsewhere), search for "vex command", and set it to:
 
@@ -363,12 +365,12 @@ The extension starts the compiler with the command in the `vex.command` setting,
 docker compose -f /path/to/vex/docker-compose.yml run --rm -T -v "${workspaceFolder}:${workspaceFolder}" ocaml
 ```
 
-`${workspaceFolder}` stands for the folder open in VS Code: the `-v` part shares it with the container at the same path, so the compiler finds the files your program imports. With Docker, the first check takes a few seconds, while the container starts. After pulling a newer Vex, build the image again, then restart VS Code.
+`${workspaceFolder}` stands for the folder open in VS Code: the `-v` part shares it with the container at the same path, so the compiler finds the files your program imports. With Docker, the first check takes a few seconds, while the container starts. After pulling a newer Vex, build the image again, then run "Vex: Restart Language Server" from the Command Palette.
 
 > [!TIP]
 > In `settings.json`, the quotes in this command are written `\"`, since the setting is a JSON text.
 
-When the compiler cannot start, VS Code says so, with the reason.
+For a `.vex` file, the status bar shows whether the compiler runs: "Vex: not running", in red, means that errors are not checked, not that there are none. VS Code also says it once, with the reason. The extension then tries again by itself, after 2 seconds, then less and less often, up to every 30 seconds, so the errors come back without reloading the window, like when Docker starts after VS Code. To try right away, click "Vex: not running", or run "Vex: Restart Language Server" from the Command Palette.
 
 #### Other editors
 
@@ -8754,7 +8756,8 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - the VS Code extension speaks the protocol itself, so it has no npm dependencies, and formats each file when it is saved;
     - an import never used, and the code after a `return` or a `yield`, are grayed out, besides being errors;
     - an error is underlined up to where the code really ends, over several lines if needed;
-    - the `vex.command` setting starts the server with any command, like `/usr/local/bin/vexc`, or Docker Compose, so the compiler need not be installed.
+    - the `vex.command` setting starts the server with any command, like `/usr/local/bin/vexc`, or Docker Compose, so the compiler need not be installed;
+    - a server that cannot start or stops is started again by itself, and the status bar shows whether it runs.
 - **0.4**
   - [ ] **Capabilities**: securing a program's side effects, like reading and writing files, or HTTP requests in and out.
     - the compiler finds what a program does, from the built-ins it uses;

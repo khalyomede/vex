@@ -24,6 +24,13 @@
     "formatter"
   ],
   "contributes": {
+    "commands": [
+      {
+        "command": "vex.restartLanguageServer",
+        "title": "Restart Language Server",
+        "category": "Vex"
+      }
+    ],
     "languages": [
       {
         "id": "vex",

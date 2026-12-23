@@ -18,13 +18,27 @@ docker compose -f /path/to/vex/docker-compose.yml run --rm -T -v "${workspaceFol
 
 The shell runs the command in the workspace's folder, and `${workspaceFolder}` stands for that folder. The `-v` part shares it with the container at the same path, so the compiler finds the files your program imports, and `-T` keeps the container's output clean for the extension. Build the image first, and again after pulling a newer Vex: `docker compose build --no-cache ocaml`.
 
-Then copy this folder into your VS Code extensions folder, and restart VS Code:
+Then, in VS Code:
 
-```bash
-cp -r editors/vscode ~/.vscode/extensions/vex
-```
+1. open the Command Palette (`Cmd+Shift+P` on macOS, `Ctrl+Shift+P` elsewhere);
+2. run "Developer: Install Extension from Location...";
+3. choose the `editors/vscode` folder of your copy of the repository.
 
 Every `.vex` file is now highlighted and checked.
+
+VS Code runs the extension from that folder, so keep it there. To update it, pull the newer Vex, then run "Developer: Reload Window" from the Command Palette, and once more if VS Code says that extensions changed on disk. If you had copied the extension into `~/.vscode/extensions` before, these steps replace that copy.
+
+## When the server does not run
+
+For a `.vex` file, the status bar shows the language server's state:
+
+- **Vex: starting**: errors come once it runs. With Docker, that takes a few seconds.
+- **Vex**, with a check mark: it runs, so a file without errors has none.
+- **Vex: not running**, in red: errors are not checked. Hover it for the reason.
+
+When the server cannot start, or stops, a notification says it once. The extension then tries again by itself, after 2 seconds, then waiting twice as long each time, up to 30 seconds. Once the server runs, every open `.vex` file is checked again, without reloading the window.
+
+To start it again right away, like after building a newer image, run "Vex: Restart Language Server" from the Command Palette, or click the state in the status bar.
 
 ## Package it
 
@@ -40,4 +54,4 @@ Publishing to the VS Code Marketplace and to Open VSX needs a publisher account:
 
 The colors come from a TextMate grammar, `syntaxes/vex.tmLanguage.json`, the format that VS Code, GitHub and most highlighters read. It only knows the shape of the code, not its types.
 
-The errors and the formatting come from `vexc --lsp`, the compiler's language server. It speaks the Language Server Protocol, which other editors speak too. `extension.js` is the client: it starts the server, sends it each `.vex` file as it is typed, and shows what it answers. It speaks the protocol itself, so the extension has no npm dependencies, and installs by copying its folder.
+The errors and the formatting come from `vexc --lsp`, the compiler's language server. It speaks the Language Server Protocol, which other editors speak too. `extension.js` is the client: it starts the server, sends it each `.vex` file as it is typed, and shows what it answers. It speaks the protocol itself, so the extension has no npm dependencies, and VS Code runs it from its folder as it is.
