@@ -1,0 +1,16 @@
+first: one
+second: two
+second again: two
+first again: one
+second, overwritten: TWO
+third, overwritten: THREE
+last, added to: FOUR and more
+at the end: no more lines
+after the end: five
+at the end again: no more lines
+moved: The file does not exist.
+moved back: ONE
+deleted: The file does not exist.
+created again: new
+its second line: file
+exit 0

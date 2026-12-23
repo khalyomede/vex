@@ -1,0 +1,131 @@
+platform console
+
+from vex import File
+from vex import FileContentError
+from vex import FileCreateError
+from vex import FileDeleteError
+from vex import FileMoveError
+from vex import FileOpenError
+from vex import FileWriteError
+from vex import FileWriter
+from vex import Line
+from vex import LineReader
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Result
+from vex import String
+
+union StepError {
+    FileContentError
+    FileCreateError
+    FileDeleteError
+    FileMoveError
+    FileOpenError
+    FileWriteError
+    OutputError
+}
+
+// A file read a line at a time while the program changes it: each line is read as the file
+// is now, not as it was when the lines before it were read.
+type Reading {
+    reader: LineReader
+}
+
+// Prints the next line, the end, or the error.
+async function (reading: Reading) show(label: String): Result<Nothing, StepError> {
+    variable shown: String = match await reading.reader.next() {
+        Result.Ok(line: Maybe<Line>) -> match line {
+            Maybe.Some(value: Line) -> value.text()
+            Maybe.None -> "no more lines"
+        }
+        Result.Error(error: FileContentError) -> error.message()
+    }
+
+    return await Output.log(message = "${label}: ${shown}")
+}
+
+// The reading of the lines after the next one, or the same one at the end.
+async function (reading: Reading) after(): Result<Reading, FileContentError> {
+    return match try await reading.reader.next() {
+        Maybe.Some(value: Line) -> Result.Ok(value = Reading(reader = value.next()))
+        Maybe.None -> Result.Ok(value = reading)
+    }
+}
+
+async function (name: String) run(): Result<Nothing, StepError> {
+    variable file: File = File(path = Path(value = "changed.txt"))
+    variable other: File = File(path = Path(value = "other.txt"))
+
+    try await file.create(content = """
+        one
+        two
+        three
+        four
+        """)
+
+    variable start: Reading = Reading(reader = file.lines())
+
+    try await start.show(label = "first")
+
+    variable second: Reading = try await start.after()
+
+    try await second.show(label = "second")
+
+    variable third: Reading = try await second.after()
+
+    try await second.show(label = "second again")
+    try await start.show(label = "first again")
+
+    try await file.overwrite(content = """
+        ONE
+        TWO
+        THREE
+        FOUR
+        """)
+
+    try await second.show(label = "second, overwritten")
+    try await third.show(label = "third, overwritten")
+
+    variable fourth: Reading = try await third.after()
+    variable writer: FileWriter = try await file.writer()
+
+    try await writer.append_line(line = " and more")
+    try await fourth.show(label = "last, added to")
+
+    variable end: Reading = try await fourth.after()
+
+    try await end.show(label = "at the end")
+    try await writer.append_line(line = "five")
+    try await end.show(label = "after the end")
+
+    variable last: Reading = try await end.after()
+
+    try await last.show(label = "at the end again")
+    try await file.move(to = other)
+    try await start.show(label = "moved")
+    try await other.move(to = file)
+    try await start.show(label = "moved back")
+    try await file.delete()
+    try await second.show(label = "deleted")
+
+    try await file.create(content = """
+        new
+        file
+        """)
+
+    try await start.show(label = "created again")
+
+    variable created: Reading = try await start.after()
+
+    try await created.show(label = "its second line")
+
+    return await file.delete()
+}
+
+return match await "lines".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

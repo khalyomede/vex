@@ -11210,10 +11210,10 @@ let generate (prog : program) (c : checked) : string =
             release_block "value"
               ((if counted i then sprintf "  %s\n" (release i (sprintf "(*(%s *)a.value)" (c_type i))) else "") ^ "  vex_free(a.value);\n")
         | "share", T_bytes -> "  vex_retain(a.items);\n  return a;\n"
-        | "share", T_line_reader -> "  a.path = vex_share(a.path);\n  return a;\n"
-        | _, T_line_reader -> "  vex_release_text(a.path);\n"
-        | "share", T_line -> "  a.text = vex_share(a.text);\n  a.path = vex_share(a.path);\n  return a;\n"
-        | _, T_line -> "  vex_release_text(a.text);\n  vex_release_text(a.path);\n"
+        | "share", T_line_reader -> "  vex_retain(a.source);\n  return a;\n"
+        | _, T_line_reader -> "  vex_release_lines(a.source);\n"
+        | "share", T_line -> "  a.text = vex_share(a.text);\n  vex_retain(a.source);\n  return a;\n"
+        | _, T_line -> "  vex_release_text(a.text);\n  vex_release_lines(a.source);\n"
         (* The file is closed once its writer is no longer used. *)
         | "share", T_file_writer -> "  vex_retain(a.handle);\n  return a;\n"
         | _, T_file_writer -> "  if (vex_drop(a.handle)) {\n    close(*a.handle);\n    vex_free(a.handle);\n  }\n"
@@ -13155,8 +13155,10 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
       "typedef struct { int kind; int code; void *payload; } VexError;\n";
       "typedef struct { int64_t digits; int scale; } vex_Decimal;\n";
       "typedef struct { int64_t length; unsigned char *items; } vex_Bytes;\n";
-      "typedef struct { const char *path; int64_t offset; } vex_LineReader;\n";
-      "typedef struct { const char *text; const char *path; int64_t offset; } vex_Line;\n";
+      "typedef struct vex_LineSource vex_LineSource;\n";
+      "typedef struct { vex_LineSource *source; int64_t offset; } vex_LineReader;\n";
+      "typedef struct { const char *text; vex_LineSource *source; int64_t offset; } vex_Line;\n";
+      "static void vex_release_lines(vex_LineSource *source);\n";
       "typedef struct { int *handle; } vex_FileWriter;\n";
       "typedef struct vex_InputNode vex_InputNode;\n";
       "typedef struct { vex_InputNode *node; } vex_InputReader;\n";
@@ -13534,13 +13536,19 @@ static Result_Nothing_Error vex_File_create(const char *path, const char *conten
   if (fd < 0) return vex_fs_result(e);
   return vex_fs_result(vex_close_written(fd, vex_write_all(fd, (const unsigned char *)content, strlen(content))));
 }
+/* How many times the program changed what a file holds or where a path leads. Adding at
+   the end of a file does not count: what was read of it before is still there. */
+static int64_t vex_files_changed = 0;
 /* Writes to a file that exists: overwrite empties it first, append writes after its end. */
 static Result_Nothing_Error vex_file_write(const char *path, int flags, const char *content) {
   int fd = vex_fs_open(path, O_WRONLY | flags, 0);
   if (fd < 0) return vex_fs_result(errno == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(errno, VEX_KIND_FileNotFoundError));
   return vex_fs_result(vex_close_written(fd, vex_write_all(fd, (const unsigned char *)content, strlen(content))));
 }
-static Result_Nothing_Error vex_File_overwrite(const char *path, const char *content) { return vex_file_write(path, O_TRUNC, content); }
+static Result_Nothing_Error vex_File_overwrite(const char *path, const char *content) {
+  vex_files_changed++;
+  return vex_file_write(path, O_TRUNC, content);
+}
 static Result_Nothing_Error vex_File_append(const char *path, const char *content) { return vex_file_write(path, O_APPEND, content); }
 static int vex_File_exists(const char *path) {
   struct stat st;
@@ -13599,6 +13607,7 @@ static int vex_rename_new(const char *from, const char *to) {
 /* Moves a file: on another disk, it is copied, then the first one is deleted. */
 static Result_Nothing_Error vex_File_move(const char *from, const char *to) {
   struct stat st;
+  vex_files_changed++;
   if (stat(from, &st) != 0) return vex_fs_result(vex_fs_error(errno, VEX_KIND_FileNotFoundError));
   if (S_ISDIR(st.st_mode)) return vex_fs_result(vex_fs_kind(VEX_KIND_NotAFileError));
   if (vex_rename_new(from, to) == 0) return vex_fs_result(vex_fs_kind(0));
@@ -13620,6 +13629,7 @@ static Result_FileSize_Error vex_File_size(const char *path) {
 }
 static Result_Nothing_Error vex_File_delete(const char *path) {
   struct stat st;
+  vex_files_changed++;
   if (lstat(path, &st) == 0 && S_ISDIR(st.st_mode)) return vex_fs_result(vex_fs_kind(VEX_KIND_NotAFileError));
   if (unlink(path) != 0) return vex_fs_result(vex_fs_error(errno, VEX_KIND_FileNotFoundError));
   return vex_fs_result(vex_fs_kind(0));
@@ -13706,60 +13716,106 @@ static Result_Nothing_Error vex_Directory_delete(const char *path) {
   if (code == ENOTEMPTY || code == EEXIST) return vex_fs_result(vex_fs_kind(VEX_KIND_DirectoryNotEmptyError));
   return vex_fs_result(vex_directory_error(path, code));
 }
-/* Line by line: a reader is a path and where the next line starts. Each next opens the
-   file there and reads up to the next "\n", so only one line is ever in memory. */
-static vex_LineReader vex_File_lines(const char *path) { return (vex_LineReader){ vex_share(path), 0 }; }
-static Result_Maybe_Line_Error vex_LineReader_next(vex_LineReader r) {
+/* Line by line: a reader is a file's source and where its next line starts. The source is
+   shared by every reader and line made from one lines(): the path, and a part of the file
+   read ahead, so the file is opened once per part and not once per line. Only the part
+   and one line are in memory.
+   A line is taken from the part only when it is whole there: at the end of the part, the
+   file is read again, which finds the lines added meanwhile. The part is also read again
+   once the program overwrote, moved or deleted any file (see vex_files_changed), so what
+   it wrote is what it reads. */
+#define VEX_LINES_PART 65536
+struct vex_LineSource {
+  const char *path;
+  char *data;             /* the part: length bytes of the file, from its byte at */
+  int64_t at;
+  size_t length, capacity;
+  int64_t changed;        /* vex_files_changed when it was read */
+};
+static vex_LineReader vex_File_lines(const char *path) {
+  vex_LineSource *source = vex_alloc(sizeof *source);
+  *source = (vex_LineSource){ vex_share(path), 0, 0, 0, 0, 0 };
+  return (vex_LineReader){ source, 0 };
+}
+static void vex_release_lines(vex_LineSource *source) {
+  if (!vex_drop(source)) return;
+  vex_release_text(source->path);
+  free(source->data);
+  vex_free(source);
+}
+/* Reads the part starting at offset: at least up to the first "\n", or the end of the
+   file. */
+static VexError vex_lines_fill(vex_LineSource *s, int64_t offset) {
   VexError e;
-  int fd = vex_file_open_read(r.path, &e);
-  if (fd < 0) return (Result_Maybe_Line_Error){ 0, { 0 }, e };
-  if (lseek(fd, (off_t)r.offset, SEEK_SET) < 0) {
+  s->at = offset;
+  s->length = 0;
+  s->changed = vex_files_changed;
+  int fd = vex_file_open_read(s->path, &e);
+  if (fd < 0) return e;
+  if (lseek(fd, (off_t)offset, SEEK_SET) < 0) {
     e = vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
     close(fd);
-    return (Result_Maybe_Line_Error){ 0, { 0 }, e };
+    return e;
   }
-  size_t capacity = 256, length = 0;
-  int ended = 0;
-  char *data = malloc(capacity);
-  if (!data) vex_out_of_memory();
+  /* The room a long line took is given back. */
+  if (s->capacity != VEX_LINES_PART) {
+    free(s->data);
+    s->capacity = VEX_LINES_PART;
+    s->data = malloc(s->capacity);
+    if (!s->data) vex_out_of_memory();
+  }
   for (;;) {
-    if (length == capacity) {
-      capacity *= 2;
-      data = realloc(data, capacity);
-      if (!data) vex_out_of_memory();
+    if (s->length == s->capacity) {
+      s->capacity *= 2;
+      s->data = realloc(s->data, s->capacity);
+      if (!s->data) vex_out_of_memory();
     }
-    ssize_t n = read(fd, data + length, capacity - length);
+    ssize_t n = read(fd, s->data + s->length, s->capacity - s->length);
     if (n < 0) {
       if (errno == EINTR) continue;
       e = vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
-      free(data);
+      s->length = 0;
       close(fd);
-      return (Result_Maybe_Line_Error){ 0, { 0 }, e };
+      return e;
     }
     if (n == 0) break;
-    char *end = memchr(data + length, '\n', (size_t)n);
-    if (end) {
-      length = (size_t)(end - data);
-      ended = 1;
-      break;
-    }
-    length += (size_t)n;
+    s->length += (size_t)n;
+    if (memchr(s->data + s->length - n, '\n', (size_t)n)) break;
   }
   close(fd);
-  /* At the end of the file: no more lines. */
-  if (length == 0 && !ended) {
-    free(data);
-    return (Result_Maybe_Line_Error){ 1, { 0 }, vex_fs_kind(0) };
+  return vex_fs_kind(0);
+}
+static Result_Maybe_Line_Error vex_LineReader_next(vex_LineReader r) {
+  vex_LineSource *s = r.source;
+  const char *from = 0, *end = 0;
+  size_t left = 0;
+  if (s->changed == vex_files_changed && r.offset >= s->at && r.offset - s->at < (int64_t)s->length) {
+    from = s->data + (r.offset - s->at);
+    left = s->length - (size_t)(r.offset - s->at);
+    end = memchr(from, '\n', left);
   }
-  Result_String_Error text = vex_Bytes_to_string((vex_Bytes){ (int64_t)length, (unsigned char *)data });
-  free(data);
+  if (!end) {
+    VexError e = vex_lines_fill(s, r.offset);
+    if (e.kind) return (Result_Maybe_Line_Error){ 0, { 0 }, e };
+    from = s->data;
+    left = s->length;
+    /* At the end of the file: no more lines. */
+    if (left == 0) return (Result_Maybe_Line_Error){ 1, { 0 }, vex_fs_kind(0) };
+    end = memchr(from, '\n', left);
+  }
+  int64_t length = end ? end - from : (int64_t)left;
+  Result_String_Error text = vex_Bytes_to_string((vex_Bytes){ length, (unsigned char *)from });
   if (!text.ok) return (Result_Maybe_Line_Error){ 0, { 0 }, vex_fs_kind(VEX_KIND_NotUtf8TextError) };
   vex_Line *line = vex_alloc(sizeof *line);
-  *line = (vex_Line){ text.value, vex_share(r.path), r.offset + (int64_t)length + ended };
+  vex_retain(s);
+  *line = (vex_Line){ text.value, s, r.offset + length + (end != 0) };
   return (Result_Maybe_Line_Error){ 1, { line }, vex_fs_kind(0) };
 }
 static const char *vex_Line_text(vex_Line a) { return vex_share(a.text); }
-static vex_LineReader vex_Line_next(vex_Line a) { return (vex_LineReader){ vex_share(a.path), a.offset }; }
+static vex_LineReader vex_Line_next(vex_Line a) {
+  vex_retain(a.source);
+  return (vex_LineReader){ a.source, a.offset };
+}
 /* The console's input, read with read(2) into a buffer of its own rather than stdio's, so
    the event loop can see whether a line is there before waiting for stdin. */
 static struct { char *data; size_t length, capacity; int ended, error; } vex_stdin;

@@ -7516,7 +7516,7 @@ An enumerable of the units of a [FileSize](#filesize), by powers of 1000: `FileS
 
 #### LineReader
 
-A LineReader reads a file a line at a time, from [lines (File)](#lines-file), so a file of any size is read in constant memory. It holds only where its next line starts, so it never changes: [next](#next-linereader) gives the line, with a new LineReader for the lines after it. A file is read to its end with a function that calls itself with `again`, as a loop (see [Repeating](#repeating)):
+A LineReader reads a file a line at a time, from [lines (File)](#lines-file), so a file of any size is read in constant memory. It says where its next line starts, and never changes: [next](#next-linereader) gives the line, with a new LineReader for the lines after it. A file is read to its end with a function that calls itself with `again`, as a loop (see [Repeating](#repeating)):
 
 ```typescript
 platform console
@@ -7567,7 +7567,7 @@ Only `\n` ends a line, and it is not part of the line's text. A `\r` before it, 
 
 ##### next (LineReader)
 
-Reads the next line: `Maybe.Some` with the [Line](#line), or `Maybe.None` at the end of the file. It fails with a `NotUtf8TextError` when the line is not a UTF-8 text. Each call opens the file where the line starts, and closes it.
+Reads the next line: `Maybe.Some` with the [Line](#line), or `Maybe.None` at the end of the file. It fails with a `NotUtf8TextError` when the line is not a UTF-8 text. The file is read 64 KB at a time, so it is not opened again for each line, and it never stays open between two calls. What your program writes, moves or deletes meanwhile is seen at once, and so are the lines any program adds at the end. A line that another program rewrites in place may still be read as it was, when it is in the 64 KB already read.
 
 <!-- skip -->
 ```typescript
