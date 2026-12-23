@@ -8804,7 +8804,16 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Capabilities**: securing a program's side effects, like reading and writing files, or HTTP requests in and out.
     - the compiler finds what a program does, from the built-ins it uses;
     - a program says what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`;
-    - both are checked against each other while compiling, and while running for paths and addresses the program builds.
+    - both are checked against each other while compiling, and while running for paths and addresses the program builds: a folder that is not allowed gives an error the program handles, like a `FileWriteError`;
+    - the permissions are written in the program, never given to the command, so the same code always compiles the same way, and a review shows when they change;
+    - a side effect that is not allowed does not compile, and the error says what to add:
+
+    ```text
+    main.vex:12:48
+    error: capability_missing
+    message: The function "log" of "FileLogger" writes files, but the program does not allow it. Add allow(file_writer = "./logs") after "platform console", with the folder it may write to, or remove the write.
+    ```
+
     - each function's side effects are shown, with nothing to write in the code: the editor says it above the function, like "reads files, calls HTTP", and `vexc --capabilities` lists them, to review a program.
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - [ ] **Imports first**: an import after the first line of code does not compile, and the formatter moves it up with the others.
@@ -8829,9 +8838,24 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **JSON Lines**: reading one value per line, in constant memory, from a [LineReader](#linereader) or an [InputReader](#inputreader).
   - [ ] **Unions in JSON**: to discuss how a value says its type, like `{"Circle": {...}}` or a `"type"` key.
   - [ ] **A `Json` value** for data whose shape is not known in advance, a union of `Json.Object`, `Json.List`, `Json.Text`, `Json.Number`, `Json.Boolean` and `Json.Null`, matched like any union.
-  - [ ] **Fakes for `Random` in tests**, to fix the values.
-    - the console's [Input](#input) too, to give a test the lines it reads.
+  - [ ] **Fakes in tests**: replacing what a program does outside of itself, for one test, without changing the code it tests, like `Test(name = ..., run = ...).with(fakes = [File.fake()])`. All of them are written the same way.
+    - `File`: files kept in memory, so a test writes nothing on the disk, then checks what was written;
+    - `Random`, to fix the values, and `Clock`, to fix the current time;
+    - the console's [Input](#input), to give a test the lines it reads, and `Output`, to check what was written;
+    - HTTP requests, to give a test the responses it receives.
+    - to discuss: how a test checks what happened, like `Assert.written(path = ..., content = ...)`, and whether a side effect that is not faked fails the test.
     - to discuss: a seed, so a test or a simulation draws the same values at every run. Only where it is asked for, like in tests, since the secure source has no seed on purpose: a program's tokens and keys must never be guessable.
+  - [ ] **Generated tests**: a test that states a rule, like "the opposite of a longitude is still on the globe", and that the compiler runs on many values it makes up, instead of on a few written by hand.
+    - the values are valid ones, built from the type of the function's parameters, through `new`;
+    - the extremes are always tried, like the smallest and largest `Integer`, or an empty list, and every value is tried when there are few, like a `Boolean` or an enumerable;
+    - a failure shows the simplest value that breaks the rule, and a seed to run the same values again;
+    - they run with the other tests, never while compiling, so builds stay fast.
+    - to discuss: how it is written, like `Test.for_all(name = ..., run = function (longitude: Longitude) ...)`, and how many values are tried.
+  - [ ] **New built-in types**:
+    - [ ] **`Secret<T>`**: a value that must not leak, like a password or a token. It cannot go in a `${...}`, in `Output.log` or in `to_json()`, unless the code asks for the value inside, like `token.reveal()`, which is easy to find in a review.
+    - [ ] **`Tcp`**: connections sending and receiving `Bytes`, to speak protocols Vex does not have. To discuss: how it is written, and whether both the client and the server come first.
+    - [ ] **`Sql`**: running queries on a database, with values always sent apart from the query, so none can change its meaning. To discuss: which databases come first, and whether the `SqlDriver` is an enumerable or a union.
+    - [ ] **`SqlQuery`**: building queries the compiler checks, from a `Schema` describing the tables, so a column that does not exist, or compared with the wrong type, does not compile. To discuss: how a `Schema` is written, and how it is checked against the real database.
   - [ ] **Every syntax error at once**: a file that does not read as Vex still stops at its first syntax error.
   - [ ] **Named errors**: every message of the compiler gets the same shape, with a name that never changes, to search for it or link to its explanation, and that the editor shows too:
 
@@ -8864,6 +8888,9 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
   - [ ] **Parallelism**, safe since values never change: tasks spread over the CPU's cores, where 0.3 runs them all on one thread.
   - [ ] **Caching the precompiled runtime**: the C code behind the built-ins, compiled once and reused by the next builds, so only the program's own code is compiled again and builds stay fast as Vex grows. To discuss: where the cache lives, and how to keep programs as fast as today, since the C compiler optimizes the runtime and the program together.
+- **1.1**
+  - [ ] **Mutation tests**: the compiler changes the program in small ways, like `is_greater_than` into `is_less_than`, runs its tests again, and lists the changes that no test noticed: the code whose tests check too little.
+  - [ ] **Simulated concurrency**: tests that run tasks with a fake clock and in many different orders, so a timeout of 30 seconds is tested at once, and a bug that depends on the order of the tasks is found, then run again from its seed. Builds on the fakes for `Clock` and `Random` of 0.4.
 - **2.0**
   - [ ] **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with built-ins suited to the browser, like the page and network requests.
 - **?** (to discuss, no version yet)

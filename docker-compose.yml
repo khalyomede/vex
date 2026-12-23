@@ -14,6 +14,9 @@ services:
     working_dir: /work
     volumes:
       - .:/work
+    ports:
+      - 80:80
+
   # Image conversions, like the logo: docker compose run --rm ffmpeg -i in.jpeg out.png
   ffmpeg:
     build:
