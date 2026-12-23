@@ -15508,10 +15508,10 @@ static const char *vex_concat(int count, ...) {
   va_start(ap, count);
   for (int i = 0; i < count; i++) length += strlen(va_arg(ap, const char *));
   va_end(ap);
-  char *s = vex_alloc(length + 1);
-  s[0] = '\0';
+  char *s = vex_alloc(length + 1), *end = s;
+  *end = '\0';
   va_start(ap, count);
-  for (int i = 0; i < count; i++) strcat(s, va_arg(ap, const char *));
+  for (int i = 0; i < count; i++) end = stpcpy(end, va_arg(ap, const char *));
   va_end(ap);
   return s;
 }
