@@ -8884,7 +8884,9 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Freeing a value in the middle of a statement**: right at its last use, not when the statement ends, so its memory can be reused in place, like a list growing with `append` without being copied each time.
 - **1.0**
   - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
-  - [ ] **The rest of the language server**: the type of a value on hover, going to a definition, and completion, with setups for other editors, like Neovim, Zed and Helix.
+  - [ ] **The rest of the language server**: the type and the documentation of a value or a function on hover, going to a definition, and completion, with setups for other editors, like Neovim, Zed and Helix.
+    - the documentation of your own code is the comment above it, written with `//` like any other, without its `// @todo` lines;
+    - the documentation of a built-in is the one of this README, so it is written once.
   - [ ] **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
   - [ ] **Parallelism**, safe since values never change: tasks spread over the CPU's cores, where 0.3 runs them all on one thread.
   - [ ] **Caching the precompiled runtime**: the C code behind the built-ins, compiled once and reused by the next builds, so only the program's own code is compiled again and builds stay fast as Vex grows. To discuss: where the cache lives, and how to keep programs as fast as today, since the C compiler optimizes the runtime and the program together.
