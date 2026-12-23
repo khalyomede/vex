@@ -1,0 +1,64 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Well {
+    name: String
+}
+
+// Two functions calling each other, each keeping a text of its own.
+function (well: Well) down(left: Integer, text: String): Result<String, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable next: Integer = try left.minus(value = 1)
+            variable below: String = try well.further(left = next, text = "${left}")
+            variable length: Integer = below.length()
+
+            return Result.Ok(value = "${text}${length}")
+        }
+        Boolean.False -> Result.Ok(value = text)
+    }
+}
+
+function (well: Well) further(left: Integer, text: String): Result<String, OverflowError> {
+    variable below: String = try well.down(left = left, text = text)
+    variable length: Integer = below.length()
+
+    return Result.Ok(value = "${well.name}${length}")
+}
+
+async function (well: Well) wait(): Integer {
+    await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Seconds))
+
+    return 0
+}
+
+async function (well: Well) fall(): Integer {
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    return match well.down(left = 100000000, text = "") {
+        Result.Ok(text: String) -> text.length()
+        Result.Error -> 1
+    }
+}
+
+variable well: Well = Well(name = "well")
+
+// The program stops at once, without waiting for the other task.
+variable waiting: Task<Integer> = spawn well.wait()
+variable falling: Task<Integer> = spawn well.fall()
+variable fell: Integer = await falling
+variable waited: Integer = await waiting
+
+return match fell.equals(value = waited) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

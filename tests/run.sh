@@ -20,8 +20,11 @@
 # when it ended (through VEX_LEAKS), and any left fails its test. A test named loop_...
 # runs a loop for many rounds, and fails when more than 1000 values were alive at once;
 # with vexc --run, it may use 64 MB of memory at most, or it stops there, which fails the
-# test too. Programs are compiled with AddressSanitizer, so a value used after it was
-# freed, or freed twice, stops the program, and its report fails the test too.
+# test too. A test named deep_... calls functions too deeply for the stack, and must stop
+# saying so: with vexc --run, it gets a stack of 8 MB, like a compiled program's, since
+# OCaml's own limit is 1 GB, which takes seconds to fill. Programs are compiled with
+# AddressSanitizer, so a value used after it was freed, or freed twice, stops the program,
+# and its report fails the test too.
 #
 #   tests/programs/name.vex        a program in one file, given tests/programs/name.input as
 #                                  its input when there is one (a project: main.input); a
@@ -172,7 +175,10 @@ interpreted() {
   if stopping "$1" "$2"; then stopped "$1" "$2" vexc --run "$2"
   else
     (
-      case "$2" in loop_*) ulimit -d 64000 ;; esac
+      case "$2" in
+        loop_*) ulimit -d 64000 ;;
+        deep_*) export OCAMLRUNPARAM=l=1M ;;
+      esac
       cd "$1" && feed "$1" "$2" | vexc --run "$2" 2>&1
       echo "exit $?"
     )

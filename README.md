@@ -2306,7 +2306,7 @@ Every loop shows in the code:
 - Each round frees what it made before the next one starts, except what it passes on, so a loop running for months uses as much memory as on its first round.
 
 > [!WARNING]
-> Without `again`, a function that calls itself is not a loop. This happens when it still has work to do with the result, like adding a text to it: each call stays in memory until the next one is done. After a few tens of thousands of calls, the memory kept for them runs out, and the program stops.
+> Without `again`, a function that calls itself is not a loop. This happens when it still has work to do with the result, like adding a text to it: each call stays in memory until the next one is done. After a few tens of thousands of calls, the memory kept for them runs out: the program writes `The program called itself too deeply, and stopped.` on its error output, and ends with the exit code `2`.
 >
 > To repeat that many times, do the work before the call and pass the result on as a parameter, like `text` in `countdown` above. The call is then the last step, and can use `return again`.
 

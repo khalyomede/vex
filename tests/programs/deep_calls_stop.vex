@@ -1,0 +1,48 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Well {
+    name: String
+}
+
+// Not a loop: each call still has 1 to add once the next one is done.
+function (well: Well) depth(left: Integer): Result<Integer, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable next: Integer = try left.minus(value = 1)
+            variable below: Integer = try well.depth(left = next)
+
+            return below.plus(value = 1)
+        }
+        Boolean.False -> Result.Ok(value = 0)
+    }
+}
+
+async function (well: Well) measure(left: Integer): Result<Nothing, OutputError> {
+    variable text: String = match well.depth(left = left) {
+        Result.Ok(depth: Integer) -> "${well.name}: ${depth}"
+        Result.Error(error: OverflowError) -> error.message()
+    }
+
+    return await Output.log(message = text)
+}
+
+variable well: Well = Well(name = "well")
+
+// Deep, but the stack holds it. The next one is too deep: what was printed stays, then the
+// program says why it stops, and exits with 2.
+return match await well.measure(left = 5000) {
+    Result.Ok -> match await well.measure(left = 100000000) {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 1
+}

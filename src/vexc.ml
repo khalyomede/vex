@@ -15221,6 +15221,50 @@ static void vex_signals_start(void) {
     sigaction(vex_stop_signals[i], &a, 0);
   }
 }
+/* Functions calling each other too deeply: the program's one stack is full, and the system
+   sends SIGSEGV, or SIGBUS on some. The program then says so and exits with 2, like with
+   vexc --run, instead of crashing. The handler runs on a small stack of its own, since no
+   room is left on the other, and frees nothing: the program stopped in the middle of a
+   function. Only an address where the stack grows counts, from vex_stack_low to
+   vex_stack_high; any other is a bug in vexc, left to what handled the signal before. */
+static char vex_fault_stack[65536];
+static uintptr_t vex_stack_low = 0, vex_stack_high = 0;
+static const int vex_fault_signals[2] = { SIGSEGV, SIGBUS };
+static struct sigaction vex_fault_before[2];
+static void vex_on_fault(int sig, siginfo_t *info, void *context) {
+  (void)context;
+  uintptr_t at = (uintptr_t)info->si_addr;
+  /* On Linux, a signal sent by kill(1) has a code of 0 or less, and no address. */
+  if (info->si_code > 0 && at >= vex_stack_low && at < vex_stack_high) {
+    static const char message[] = "The program called itself too deeply, and stopped.\n";
+    if (write(STDERR_FILENO, message, sizeof message - 1) < 0) {}
+    _exit(2);
+  }
+  /* Raised again, and not only left to fail again: a signal sent by kill(1) would not, and
+     macOS does not tell the two apart. */
+  for (int i = 0; i < 2; i++) sigaction(vex_fault_signals[i], &vex_fault_before[i], 0);
+  raise(sig);
+}
+static void vex_stack_start(void) {
+  /* A call may need more than what is left: up to a megabyte past the limit counts too. */
+  const uintptr_t past = 1 << 20;
+  uintptr_t here = (uintptr_t)__builtin_frame_address(0);
+  struct rlimit r;
+  if (getrlimit(RLIMIT_STACK, &r) != 0) return;
+  vex_stack_high = here;
+  vex_stack_low = r.rlim_cur == RLIM_INFINITY || r.rlim_cur >= here - 2 * past ? past : here - (uintptr_t)r.rlim_cur - past;
+  stack_t own;
+  memset(&own, 0, sizeof own);
+  own.ss_sp = vex_fault_stack;
+  own.ss_size = sizeof vex_fault_stack;
+  if (sigaltstack(&own, 0) != 0) return;
+  struct sigaction a;
+  memset(&a, 0, sizeof a);
+  a.sa_sigaction = vex_on_fault;
+  a.sa_flags = SA_SIGINFO | SA_ONSTACK;
+  sigemptyset(&a.sa_mask);
+  for (int i = 0; i < 2; i++) sigaction(vex_fault_signals[i], &a, &vex_fault_before[i]);
+}
 /* A stopped task: each of its frames, from the one it stopped in to its first, releases
    what it holds where it stopped (its cancel, by its state), the tasks it spawned and has
    not awaited first, then is freed. */
@@ -15413,7 +15457,7 @@ static const char *vex_concat(int count, ...) {
       Buffer.contents prototypes;
       Buffer.contents bodies;
       "\nint main(void) {\n  /* A closed pipe must become Result.Error, not kill the program. */\n";
-      "  signal(SIGPIPE, SIG_IGN);\n  vex_leaks_start();\n  vex_signals_start();\n  vex_open_files_start();\n";
+      "  signal(SIGPIPE, SIG_IGN);\n  vex_stack_start();\n  vex_leaks_start();\n  vex_signals_start();\n  vex_open_files_start();\n";
       main_body;
       "}\n";
     ]
