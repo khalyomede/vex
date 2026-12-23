@@ -1,0 +1,23 @@
+{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"documentFormattingProvider":true},"serverInfo":{"name":"vexc"}}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/alone.vex","diagnostics":[{"range":{"start":{"line":2,"character":0},"end":{"line":2,"character":21}},"severity":1,"source":"vex","message":"Float is imported but never used. Remove this import.","tags":[1]}]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/Point.vex","diagnostics":[{"range":{"start":{"line":3,"character":0},"end":{"line":3,"character":22}},"severity":1,"source":"vex","message":"String is imported but never used. Remove this import.","tags":[1]}]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/one.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/two.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/Point.vex","diagnostics":[{"range":{"start":{"line":3,"character":0},"end":{"line":3,"character":22}},"severity":1,"source":"vex","message":"String is imported but never used. Remove this import.","tags":[1]}]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/one.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/two.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/Point.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/one.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/two.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/Point.vex","diagnostics":[{"range":{"start":{"line":3,"character":0},"end":{"line":3,"character":22}},"severity":1,"source":"vex","message":"String is imported but never used. Remove this import.","tags":[1]}]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/one.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/two.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/Point.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/one.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/two.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/Point.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/gone.vex","diagnostics":[{"range":{"start":{"line":3,"character":0},"end":{"line":3,"character":21}},"severity":1,"source":"vex","message":"Float is imported but never used. Remove this import.","tags":[1]}]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/one.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/two.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/app/gone.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","id":9,"result":null}

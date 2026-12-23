@@ -19261,29 +19261,60 @@ let check_program (main : string) : (pos * string) list * string list =
   (List.map (fun ((p : pos), m) -> ({ p with file = normalize_path (if p.file = "" then main else p.file) }, m)) found,
    main :: List.map normalize_path !loaded_files)
 
-(* The files that had errors last time: they are cleared once fixed. *)
-let reported : (string, unit) Hashtbl.t = Hashtbl.create 8
+(* What the last check of each program found, and the files it read. An editor may have
+   unrelated programs open: checking one says nothing about the errors of the others. *)
+let checked_programs : (string, (pos * string) list * string list) Hashtbl.t = Hashtbl.create 8
 
-(* Checks what [path] belongs to, then sends the errors of every file involved. *)
+(* The syntax errors of the files no program reads. *)
+let checked_alone : (string, (pos * string) list) Hashtbl.t = Hashtbl.create 8
+
+(* Checks what [path] belongs to, then sends the errors of every file involved: those the
+   programs read, and those that had errors these programs no longer give. *)
 let lsp_check (path : string) =
-  let src = try read_file path with Sys_error _ -> "" in
-  let results = List.map check_program (programs_for path src) in
-  let seen = List.sort_uniq compare (path :: List.concat_map snd results) in
-  let found = sorted_errors (List.concat_map fst results) in
-  (* A file no program reads is still read on its own, for its syntax. *)
-  let found =
-    if List.exists (fun (_, files) -> List.mem path files) results then found
-    else
-      match parse (lex path src) with
-      | _ -> found
-      | exception Compile_error (p, m) -> ({ p with file = path }, m) :: found
+  let read file = try Some (read_file file) with Sys_error _ -> None in
+  let src = Option.value ~default:"" (read path) in
+  let cleared = ref [] in
+  let forget table errors_of file =
+    Option.iter
+      (fun last -> cleared := List.map (fun ((p : pos), _) -> p.file) (errors_of last) @ !cleared)
+      (Hashtbl.find_opt table file);
+    Hashtbl.remove table file
   in
-  let files = List.sort_uniq compare (seen @ Hashtbl.fold (fun p () acc -> p :: acc) reported []) in
+  let keys table = Hashtbl.fold (fun file _ acc -> file :: acc) table [] in
+  (* A program may be deleted, or not be one anymore. *)
+  List.iter
+    (fun main ->
+      match read main with
+      | Some src when line_after "platform " src <> None -> ()
+      | _ -> forget checked_programs fst main)
+    (keys checked_programs);
+  let readers = Hashtbl.fold (fun main (_, files) acc -> if List.mem path files then main :: acc else acc) checked_programs [] in
+  let results = List.map (fun main -> (main, check_program main)) (List.sort_uniq compare (programs_for path src @ readers)) in
+  List.iter
+    (fun (main, result) ->
+      forget checked_programs fst main;
+      Hashtbl.replace checked_programs main result)
+    results;
+  let seen = List.concat_map (fun (_, (_, files)) -> files) results in
+  List.iter
+    (fun file -> if file = path || List.mem file seen || read file = None then forget checked_alone Fun.id file)
+    (keys checked_alone);
+  (* A file no program reads is still read on its own, for its syntax, unless it is deleted. *)
+  if not (List.mem path seen) && read path <> None then (
+    match parse (lex path src) with
+    | _ -> ()
+    | exception Compile_error (p, m) -> Hashtbl.replace checked_alone path [ ({ p with file = path }, m) ]);
+  (* A file shared by several programs has the errors of all of them. *)
+  let found =
+    sorted_errors
+      (Hashtbl.fold (fun _ (errors, _) acc -> errors @ acc) checked_programs []
+      @ Hashtbl.fold (fun _ errors acc -> errors @ acc) checked_alone [])
+  in
+  let failing = List.concat_map (fun (_, (errors, _)) -> List.map (fun ((p : pos), _) -> p.file) errors) results in
   List.iter
     (fun file ->
       let mine = List.filter (fun ((p : pos), _) -> p.file = file) found in
-      if mine = [] then Hashtbl.remove reported file else Hashtbl.replace reported file ();
-      let text = try read_file file with Sys_error _ -> "" in
+      let text = Option.value ~default:"" (read file) in
       lsp_send
         (J_obj
            [
@@ -19291,7 +19322,7 @@ let lsp_check (path : string) =
              ("method", J_str "textDocument/publishDiagnostics");
              ("params", J_obj [ ("uri", J_str (uri_of_path file)); ("diagnostics", J_arr (List.map (diagnostic text) mine)) ]);
            ]))
-    files
+    (List.sort_uniq compare ((path :: seen) @ failing @ !cleared))
 
 (* The edits that put a file in its one layout: none when it is already, or does not read. *)
 let lsp_format (path : string) =

@@ -1,0 +1,12 @@
+{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"processId": null, "rootUri": "file://ROOT", "capabilities": {}}}
+{"jsonrpc": "2.0", "method": "initialized", "params": {}}
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/alone.vex", "languageId": "vex", "version": 1, "text": "platform console\n\nfrom vex import Float\n\nreturn 0\n"}}}
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/app/Point.vex", "languageId": "vex", "version": 1, "text": "module app\n\nfrom vex import Float\nfrom vex import String\n\ntype Point {\n    x: Float\n}\n"}}}
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/app/one.vex", "languageId": "vex", "version": 1, "text": "platform console\nmodule app\n\nreturn 0\n"}}}
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/app/two.vex", "languageId": "vex", "version": 1, "text": "platform console\nmodule app\n\nreturn 0\n"}}}
+{"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {"textDocument": {"uri": "file://ROOT/app/two.vex", "version": 2}, "contentChanges": [{"text": "platform console\nmodule app\n\nfrom app import Point\n\nvariable point: Point = Point { x = 1.5 }\n\nreturn 0\n"}]}}
+{"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {"textDocument": {"uri": "file://ROOT/app/Point.vex", "version": 3}, "contentChanges": [{"text": "module app\n\nfrom vex import Float\n\ntype Point {\n    x: Float\n}\n"}]}}
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/app/gone.vex", "languageId": "vex", "version": 3, "text": "platform console\nmodule app\n\nfrom vex import Float\n\nreturn 0\n"}}}
+{"jsonrpc": "2.0", "method": "textDocument/didClose", "params": {"textDocument": {"uri": "file://ROOT/app/gone.vex"}}}
+{"jsonrpc": "2.0", "id": 9, "method": "shutdown"}
+{"jsonrpc": "2.0", "method": "exit"}
