@@ -13993,9 +13993,17 @@ static void vex_random_fill(void *p, size_t n) {
     n -= k;
   }
 }
+/* Asking the system costs far more than a number, so 32 are asked at once, the most it
+   gives in one call. Each is used once, then erased. */
 static uint64_t vex_random_u64(void) {
-  uint64_t r;
-  vex_random_fill(&r, sizeof r);
+  static uint64_t ready[32];
+  static int left = 0;
+  if (left == 0) {
+    vex_random_fill(ready, sizeof ready);
+    left = 32;
+  }
+  uint64_t r = ready[--left];
+  ready[left] = 0;
   return r;
 }
 /* A number from 0 to n - 1, each as likely: the few draws that would favour the small
