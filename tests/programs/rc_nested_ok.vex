@@ -1,0 +1,256 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+// Values nested very deep: freeing the outer one frees them all, and must not go as deep on
+// the stack, which ends before 300000 levels. Each kind of value that can nest is here.
+union NestedError {
+    OutputError
+    OverflowError
+}
+
+type Node {
+    value: Integer
+    next: Maybe<Node>
+}
+
+function (node: Node) grow(levels: Integer): Result<Node, OverflowError> {
+    return match levels.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable left: Integer = try levels.minus(value = 1)
+
+            return again Node(value = levels, next = Maybe.Some(value = node)).grow(levels = left)
+        }
+        Boolean.False -> Result.Ok(value = node)
+    }
+}
+
+// The node this many levels inside.
+function (node: Node) inside(levels: Integer): Result<Node, OverflowError> {
+    return match levels.is_greater_than(value = 0) {
+        Boolean.True -> match node.next {
+            Maybe.Some(next: Node) -> {
+                variable left: Integer = try levels.minus(value = 1)
+
+                return again next.inside(levels = left)
+            }
+            Maybe.None -> Result.Ok(value = node)
+        }
+        Boolean.False -> Result.Ok(value = node)
+    }
+}
+
+type Tree {
+    name: String
+    branches: List<Tree>
+}
+
+function (tree: Tree) grow(levels: Integer): Result<Tree, OverflowError> {
+    return match levels.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable left: Integer = try levels.minus(value = 1)
+
+            return again Tree(name = "${levels}", branches = [Tree(name = "left", branches = List<Tree>()), tree, Tree(name = "right", branches = List<Tree>())]).grow(levels = left)
+        }
+        Boolean.False -> Result.Ok(value = tree)
+    }
+}
+
+type Folder {
+    name: String
+    folders: Map<String, Folder>
+}
+
+function (folder: Folder) grow(levels: Integer): Result<Folder, OverflowError> {
+    return match levels.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable left: Integer = try levels.minus(value = 1)
+
+            return again Folder(name = "${levels}", folders = ["in": folder]).grow(levels = left)
+        }
+        Boolean.False -> Result.Ok(value = folder)
+    }
+}
+
+type Step {
+    run: function (value: Integer): Integer
+}
+
+function (step: Step) grow(levels: Integer): Result<Step, OverflowError> {
+    return match levels.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable left: Integer = try levels.minus(value = 1)
+
+            return again Step(run = function (value: Integer): Integer {
+                return step.run(value = value)
+            }).grow(levels = left)
+        }
+        Boolean.False -> Result.Ok(value = step)
+    }
+}
+
+type Core {
+    name: String
+}
+
+type Skin {
+    around: Layer
+}
+
+union Layer {
+    Core
+    Skin
+}
+
+type Onion {
+    layer: Layer
+}
+
+function (onion: Onion) grow(levels: Integer): Result<Onion, OverflowError> {
+    return match levels.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable left: Integer = try levels.minus(value = 1)
+
+            return again Onion(layer = Skin(around = onion.layer)).grow(levels = left)
+        }
+        Boolean.False -> Result.Ok(value = onion)
+    }
+}
+
+contract Shape {
+    name(): String
+}
+
+type Dot implements Shape {
+    label: String
+}
+
+function (dot: Dot) name(): String {
+    return dot.label
+}
+
+type Frame implements Shape {
+    around: Shape
+}
+
+function (frame: Frame) name(): String {
+    return "frame"
+}
+
+type Drawing {
+    shape: Shape
+}
+
+function (drawing: Drawing) grow(levels: Integer): Result<Drawing, OverflowError> {
+    return match levels.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable left: Integer = try levels.minus(value = 1)
+
+            return again Drawing(shape = Frame(around = drawing.shape)).grow(levels = left)
+        }
+        Boolean.False -> Result.Ok(value = drawing)
+    }
+}
+
+type LostError implements Error {
+    name: String
+}
+
+function (error: LostError) message(): String {
+    return "${error.name} is lost."
+}
+
+type BecauseError implements Error {
+    cause: TripError
+}
+
+function (error: BecauseError) message(): String {
+    return "Something else went wrong first."
+}
+
+union TripError {
+    LostError
+    BecauseError
+}
+
+type Trip {
+    problem: TripError
+}
+
+function (trip: Trip) grow(levels: Integer): Result<Trip, OverflowError> {
+    return match levels.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable left: Integer = try levels.minus(value = 1)
+
+            return again Trip(problem = BecauseError(cause = trip.problem)).grow(levels = left)
+        }
+        Boolean.False -> Result.Ok(value = trip)
+    }
+}
+
+type Program {}
+
+// The outer half is freed first, while the inner one is still used.
+async function (program: Program) halves(levels: Integer): Result<Nothing, NestedError> {
+    variable outer: Node = try Node(value = 0, next = Maybe.None).grow(levels = levels)
+    variable middle: Node = try outer.inside(levels = 150000)
+
+    try await Output.log(message = "outer ${outer.value}, middle ${middle.value}")
+
+    variable core: Node = try middle.inside(levels = levels)
+
+    try await Output.log(message = "middle ${middle.value}, core ${core.value}")
+
+    return Result.Ok
+}
+
+async function (program: Program) run(levels: Integer): Result<Nothing, NestedError> {
+    try await program.halves(levels = levels)
+
+    variable tree: Tree = try Tree(name = "leaf", branches = List<Tree>()).grow(levels = levels)
+
+    try await Output.log(message = "tree ${tree.name}")
+
+    variable folder: Folder = try Folder(name = "empty", folders = Map<String, Folder>()).grow(levels = levels)
+
+    try await Output.log(message = "folder ${folder.name}")
+
+    variable step: Step = try Step(run = function (value: Integer): Integer {
+        return value
+    }).grow(levels = levels)
+
+    try await Output.log(message = "step")
+
+    variable onion: Onion = try Onion(layer = Core(name = "core")).grow(levels = levels)
+
+    try await Output.log(message = "onion")
+
+    variable drawing: Drawing = try Drawing(shape = Dot(label = "dot")).grow(levels = levels)
+    variable name: String = drawing.shape.name()
+
+    try await Output.log(message = "drawing ${name}")
+
+    variable trip: Trip = try Trip(problem = LostError(name = "The map")).grow(levels = levels)
+
+    try await Output.log(message = "trip")
+
+    return Result.Ok
+}
+
+variable program: Program = Program()
+
+return match await program.run(levels = 300000) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

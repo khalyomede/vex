@@ -11100,6 +11100,48 @@ let generate (prog : program) (c : checked) : string =
     | T_result (v, e) -> counted v || counted e
     | _ -> false
   in
+  (* The types a union's or a contract's value can be of, each with its name. *)
+  let members t =
+    let names =
+      match t with
+      | T_oneof n -> leaves unions (T_oneof n)
+      | T_contract n -> List.filter_map (fun (k, implements) -> if List.mem_assoc n implements then Some k else None) keepers
+      | _ -> []
+    in
+    List.map (fun l -> (l, resolve unions { tname = l; targs = []; tpos = no_pos; tfunc = None })) names
+  in
+  (* The declared errors, each with its fields. *)
+  let error_fields () =
+    List.filter_map
+      (fun (d : type_decl) -> if is_error_decl d then Some (d.tdname, Hashtbl.find unions.fields_of d.tdname) else None)
+      prog.types
+  in
+  (* Whether a value of this type can hold another one of its type, at any depth, like a
+     tree in a list of a tree: a program can then nest them without end. A stored function
+     can too, whatever its type: see vex_release_env. *)
+  let nests t =
+    let parts t =
+      match t with
+      | T_maybe i | T_list i | T_set i | T_async i -> [ i ]
+      | T_map (a, b) | T_entry (a, b) | T_result (a, b) -> [ a; b ]
+      | T_user (n, args) -> List.map snd (fields_of_t unions n args)
+      | T_oneof _ | T_contract _ -> List.map snd (members t)
+      | T_error _ | T_union _ -> List.concat_map (fun (_, fs) -> List.map snd fs) (error_fields ())
+      | _ -> []
+    in
+    let start = mangle (sub t) and seen = Hashtbl.create 16 in
+    let rec reaches t =
+      let t = sub t in
+      let name = mangle t in
+      if name = start then true
+      else if Hashtbl.mem seen name then false
+      else begin
+        Hashtbl.add seen name ();
+        List.exists reaches (parts t)
+      end
+    in
+    List.exists reaches (parts (sub t))
+  in
   (* x, a C expression, given to one more owner. *)
   let rec share t x =
     match sub t with
@@ -11148,13 +11190,25 @@ let generate (prog : program) (c : checked) : string =
         in
         List.filter (fun (_, ft) -> counted ft) fields
       in
+      (* Releasing a value's block, once its last user is gone, with what it holds. Values
+         that nest must not go deeper on the stack: see Nested values in the runtime. *)
+      let release_block block contents =
+        if not (nests t) then sprintf "  if (!a.%s || !vex_drop(a.%s)) return;\n%s" block block contents
+        else begin
+          let later = "vex_later_" ^ mangle t in
+          bprintf prototypes "static void %s(const void *a);\n" later;
+          bprintf bodies "\nstatic void %s(const void *a) { %s(*(const %s *)a); }\n" later name ct;
+          sprintf "  if (!a.%s || !vex_drop(a.%s) || vex_nested_later(a.%s, %s, &a, sizeof a)) return;\n%s  vex_nested_end();\n"
+            block block block later contents
+        end
+      in
       let body =
         match (kind, t) with
         (* Sharing a Maybe shares its block: the value inside has one more owner through it. *)
         | "share", T_maybe _ -> "  if (a.value) vex_retain(a.value);\n  return a;\n"
         | _, T_maybe i ->
-            sprintf "  if (a.value && vex_drop(a.value)) {\n    %s\n    vex_free(a.value);\n  }\n"
-              (release i (sprintf "(*(%s *)a.value)" (c_type i)))
+            release_block "value"
+              ((if counted i then sprintf "  %s\n" (release i (sprintf "(*(%s *)a.value)" (c_type i))) else "") ^ "  vex_free(a.value);\n")
         | "share", T_bytes -> "  vex_retain(a.items);\n  return a;\n"
         | "share", T_line_reader -> "  a.path = vex_share(a.path);\n  return a;\n"
         | _, T_line_reader -> "  vex_release_text(a.path);\n"
@@ -11175,53 +11229,40 @@ let generate (prog : program) (c : checked) : string =
               if counted t then release t (sprintf "((%s *)a.%s)[i]" (c_type t) field) else ""
             in
             let each = part k "keys" ^ (match v with Some v -> part v "values" | None -> "") in
-            sprintf "  if (a.keys && vex_drop(a.keys)) {\n%s    vex_free(a.keys);\n    vex_free(a.values);\n    vex_free(a.slots);\n  }\n"
-              (if each = "" then "" else sprintf "    for (int64_t i = 0; i < a.length; i++) { %s}\n" each)
+            release_block "keys"
+              ((if each = "" then "" else sprintf "  for (int64_t i = 0; i < a.length; i++) { %s}\n" each)
+              ^ "  vex_free(a.keys);\n  vex_free(a.values);\n  vex_free(a.slots);\n")
         | "share", T_list _ -> "  if (a.items) vex_retain(a.items);\n  return a;\n"
         | _, T_list i ->
-            let each =
-              if counted i then
-                sprintf "    for (int64_t i = 0; i < a.length; i++) { %s}\n" (release i (sprintf "((%s *)a.items)[i]" (c_type i)))
-              else ""
-            in
-            sprintf "  if (a.items && vex_drop(a.items)) {\n%s    vex_free(a.items);\n  }\n" each
+            release_block "items"
+              ((if counted i then sprintf "  for (int64_t i = 0; i < a.length; i++) { %s}\n" (release i (sprintf "((%s *)a.items)[i]" (c_type i))) else "")
+              ^ "  vex_free(a.items);\n")
         | "share", T_result (v, e) -> sprintf "  if (a.ok) a.value = %s;\n  else a.error = %s;\n  return a;\n" (share v "a.value") (share e "a.error")
         | _, T_result (v, e) -> sprintf "  if (a.ok) { %s}\n  else { %s}\n" (release v "a.value") (release e "a.error")
         | "share", (T_oneof _ | T_contract _) -> "  if (a.value) vex_retain(a.value);\n  return a;\n"
         | _, (T_oneof _ | T_contract _) ->
-            let names =
-              match t with
-              | T_oneof n -> leaves unions (T_oneof n)
-              | T_contract n -> List.filter_map (fun (k, implements) -> if List.mem_assoc n implements then Some k else None) keepers
-              | _ -> assert false
-            in
             let cases =
               List.filter_map
-                (fun l ->
-                  let lt = resolve unions { tname = l; targs = []; tpos = no_pos; tfunc = None } in
-                  if counted lt then
-                    Some (sprintf "    case %d: %sbreak;\n" (type_id l) (release lt (sprintf "(*(%s *)a.value)" (c_type lt))))
-                  else None)
-                names
+                (fun (l, lt) ->
+                  if counted lt then Some (sprintf "  case %d: %sbreak;\n" (type_id l) (release lt (sprintf "(*(%s *)a.value)" (c_type lt)))) else None)
+                (members t)
             in
-            sprintf "  if (a.value && vex_drop(a.value)) {\n    switch (a.type) {\n%s    }\n    vex_free(a.value);\n  }\n"
-              (String.concat "" cases)
+            release_block "value" ((if cases = [] then "" else sprintf "  switch (a.type) {\n%s  }\n" (String.concat "" cases)) ^ "  vex_free(a.value);\n")
         (* An error's payload: a declared error's fields, or an assertion's message. *)
         | "share", (T_error _ | T_union _) -> "  if (a.payload) vex_retain(a.payload);\n  return a;\n"
         | _, (T_error _ | T_union _) ->
             let cases =
               List.filter_map
-                (fun (d : type_decl) ->
-                  let fs = List.filter (fun (_, ft) -> counted ft) (Hashtbl.find unions.fields_of d.tdname) in
-                  if fs = [] then None
-                  else
-                    Some
-                      (sprintf "    case VEX_KIND_%s: { vex_P_%s *p = a.payload; %sbreak; }\n" d.tdname d.tdname
-                         (String.concat "" (List.map (fun (f, ft) -> release ft ("p->f_" ^ f)) fs))))
-                (List.filter is_error_decl prog.types)
+                (fun (n, fields) ->
+                  match List.filter (fun (_, ft) -> counted ft) fields with
+                  | [] -> None
+                  | fs ->
+                      Some
+                        (sprintf "  case VEX_KIND_%s: { vex_P_%s *p = a.payload; %sbreak; }\n" n n
+                           (String.concat "" (List.map (fun (f, ft) -> release ft ("p->f_" ^ f)) fs))))
+                (error_fields ())
             in
-            sprintf "  if (a.payload && vex_drop(a.payload)) {\n    switch (a.kind) {\n%s    }\n    vex_free(a.payload);\n  }\n"
-              (String.concat "" cases)
+            release_block "payload" ((if cases = [] then "" else sprintf "  switch (a.kind) {\n%s  }\n" (String.concat "" cases)) ^ "  vex_free(a.payload);\n")
         | "share", _ ->
             String.concat "" (List.map (fun (f, ft) -> sprintf "  a.%s = %s;\n" f (share ft ("a." ^ f))) (fields ())) ^ "  return a;\n"
         | _ -> String.concat "" (List.map (fun (f, ft) -> "  " ^ release ft ("a." ^ f) ^ "\n") (fields ()))
@@ -13144,6 +13185,8 @@ static void vex_release_env(void *env);
 static void vex_free(const void *p);
 static void vex_retain(const void *p);
 static int vex_drop(const void *p);
+static int vex_nested_later(const void *p, void (*release)(const void *), const void *a, size_t size);
+static void vex_nested_end(void);
 static const char *vex_share(const char *p);
 static void vex_release_text(const char *p);
 
@@ -14345,16 +14388,54 @@ static const char *vex_share(const char *p) {
 static void vex_release_text(const char *p) {
   if (vex_drop(p)) vex_free(p);
 }
+/* Nested values: releasing a block releases what it holds, like a list its items, which may
+   hold more, a million deep for a value built by a loop. Each level would go deeper on the
+   stack, so past VEX_NESTED_MAX levels a block is left in vex_laters, and the first
+   release, the one that nothing holds, takes them one after the other before it ends. A
+   block goes there with one user again, and its release starts over: release is given a, a
+   copy of the value whose block is p. */
+#define VEX_NESTED_MAX 100
+typedef struct vex_Later vex_Later;
+struct vex_Later { vex_Later *next; void (*release)(const void *); char value[]; };
+static vex_Later *vex_laters = 0;
+static int vex_nested = 0;
+/* A block's last user is gone: whether it is released later. If not, what it holds is
+   released now, then vex_nested_end() ends it. */
+__attribute__((unused)) static int vex_nested_later(const void *p, void (*release)(const void *), const void *a, size_t size) {
+  if (vex_nested < VEX_NESTED_MAX) {
+    vex_nested++;
+    return 0;
+  }
+  vex_Later *l = malloc(sizeof *l + size);
+  if (!l) vex_out_of_memory();
+  l->next = vex_laters;
+  l->release = release;
+  memcpy(l->value, a, size);
+  vex_laters = l;
+  vex_head(p)->refs = 1;
+  return 1;
+}
+__attribute__((unused)) static void vex_nested_end(void) {
+  /* The first release stays counted while it takes the others, so theirs come here too. */
+  while (vex_nested == 1 && vex_laters) {
+    vex_Later *l = vex_laters;
+    vex_laters = l->next;
+    l->release(l->value);
+    free(l);
+  }
+  vex_nested--;
+}
 /* A stored function's values: its block starts with how to release them. */
 static void *vex_share_env(void *env) {
   if (env) vex_retain(env);
   return env;
 }
+static void vex_later_env(const void *env) { vex_release_env(*(void *const *)env); }
 static void vex_release_env(void *env) {
-  if (env && vex_drop(env)) {
-    (*(void (**)(void *))env)(env);
-    vex_free(env);
-  }
+  if (!env || !vex_drop(env) || vex_nested_later(env, vex_later_env, &env, sizeof env)) return;
+  (*(void (**)(void *))env)(env);
+  vex_free(env);
+  vex_nested_end();
 }
 /* Tasks and the event loop. One thread runs every task, so reference counts need no locks.
    A task runs its frames one after the other (see vex_task_run): a frame awaiting a call
