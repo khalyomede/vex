@@ -8756,6 +8756,10 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - an error is underlined up to where the code really ends, over several lines if needed;
     - the `vex.command` setting starts the server with any command, like `/usr/local/bin/vexc`, or Docker Compose, so the compiler need not be installed.
 - **0.4**
+  - [ ] **Capabilities**: securing a program's side effects, like reading and writing files, or HTTP requests in and out.
+    - the compiler finds what a program does, from the built-ins it uses;
+    - a program says what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`;
+    - both are checked against each other while compiling, and while running for paths and addresses the program builds.
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - [ ] **Imports first**: an import after the first line of code does not compile, and the formatter moves it up with the others.
   - [ ] **Finding files**: `Directory(path = Path(value = "...")).find_files(pattern = ...)`, with a pattern written like a query for full type safety, like `RegularExpression.start_with(...).and(...)`, instead of a text the compiler cannot check.
@@ -8812,10 +8816,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
   - [ ] **The rest of the language server**: the type of a value on hover, going to a definition, and completion, with setups for other editors, like Neovim, Zed and Helix.
   - [ ] **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
-  - [ ] **Capabilities**: securing a program's side effects, like reading and writing files, or HTTP requests in and out.
-    - the compiler finds what a program does, from the built-ins it uses;
-    - a program says what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`;
-    - both are checked against each other while compiling, and while running for paths and addresses the program builds.
   - [ ] **Parallelism**, safe since values never change: tasks spread over the CPU's cores, where 0.3 runs them all on one thread.
   - [ ] **Caching the precompiled runtime**: the C code behind the built-ins, compiled once and reused by the next builds, so only the program's own code is compiled again and builds stay fast as Vex grows. To discuss: where the cache lives, and how to keep programs as fast as today, since the C compiler optimizes the runtime and the program together.
 - **2.0**
