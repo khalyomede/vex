@@ -8760,6 +8760,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - the compiler finds what a program does, from the built-ins it uses;
     - a program says what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`;
     - both are checked against each other while compiling, and while running for paths and addresses the program builds.
+    - each function's side effects are shown, with nothing to write in the code: the editor says it above the function, like "reads files, calls HTTP", and `vexc --capabilities` lists them, to review a program.
   - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
   - [ ] **Imports first**: an import after the first line of code does not compile, and the formatter moves it up with the others.
   - [ ] **Finding files**: `Directory(path = Path(value = "...")).find_files(pattern = ...)`, with a pattern written like a query for full type safety, like `RegularExpression.start_with(...).and(...)`, instead of a text the compiler cannot check.
