@@ -9,7 +9,7 @@ type Ratio {
 }
 
 function Ratio.new(top: Integer, bottom: Integer): Result<Ratio, DivisionError> {
-    variable value: Integer = try top.divide(value = bottom)
+    variable value: Integer = try top.divided_by(value = bottom)
 
     return Result.Ok(value = Ratio { value = value })
 }

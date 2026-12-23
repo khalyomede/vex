@@ -38,7 +38,7 @@ type Writing {
 async function (writing: Writing) write(rounds: Integer): Result<Nothing, LoopError> {
     return match rounds.is_greater_than(value = 0) {
         Boolean.True -> {
-            variable next: Integer = try rounds.subtract(value = 1)
+            variable next: Integer = try rounds.minus(value = 1)
 
             try await writing.writer.append_line(line = "line ${rounds}")
 
@@ -56,7 +56,7 @@ type Counting {
 async function (counting: Counting) count(total: Integer): Result<Integer, LoopError> {
     return match try await counting.reader.next() {
         Maybe.Some(value: Line) -> {
-            variable next: Integer = try total.add(value = 1)
+            variable next: Integer = try total.plus(value = 1)
 
             return again await Counting(reader = value.next()).count(total = next)
         }

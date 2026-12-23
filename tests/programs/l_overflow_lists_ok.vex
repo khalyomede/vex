@@ -15,7 +15,7 @@ variable a: Integer = match xs.sum() {
 }
 
 variable rs: List<Result<Integer, OverflowError>> = xs.map(with = function (n: Integer): Result<Integer, OverflowError> {
-    return n.add(value = 1)
+    return n.plus(value = 1)
 })
 
 variable b: Integer = match rs.get(index = 0) {
@@ -27,7 +27,7 @@ variable b: Integer = match rs.get(index = 0) {
 }
 
 variable total: Result<Integer, OverflowError> = xs.aggregate(start = 0, with = function (n: Integer, t: Integer): Result<Integer, OverflowError> {
-    return t.add(value = n)
+    return t.plus(value = n)
 })
 
 variable c: Integer = match total {

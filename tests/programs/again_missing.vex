@@ -7,7 +7,7 @@ from vex import Result
 type Counter {}
 
 function (counter: Counter) down(n: Integer): Result<Integer, OverflowError> {
-    variable next: Integer = try n.subtract(value = 1)
+    variable next: Integer = try n.minus(value = 1)
 
     return counter.down(n = next)
 }

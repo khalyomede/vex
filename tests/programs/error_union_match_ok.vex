@@ -12,7 +12,7 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) divide(a: Integer, b: Integer): Result<Integer, DivisionError> {
-    variable q: Integer = try a.divide(value = b)
+    variable q: Integer = try a.divided_by(value = b)
 
     return Result.Ok(value = q)
 }

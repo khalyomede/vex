@@ -38,8 +38,8 @@ async function (client: Client) ask(left: Integer, total: Integer): Result<Integ
                 Result.Error -> 0
             }
 
-            variable next: Integer = try left.subtract(value = 1)
-            variable sum: Integer = try total.add(value = size)
+            variable next: Integer = try left.minus(value = 1)
+            variable sum: Integer = try total.plus(value = size)
 
             return again await client.ask(left = next, total = sum)
         }

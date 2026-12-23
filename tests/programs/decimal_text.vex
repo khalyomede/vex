@@ -27,7 +27,7 @@ function (text: String) read(): String {
 }
 
 function (amount: Decimal) with_tax(): Result<Decimal, OverflowError> {
-    variable taxed: Decimal = try amount.multiply(value = Decimal(value = 1.20))
+    variable taxed: Decimal = try amount.multiplied_by(value = Decimal(value = 1.20))
 
     return taxed.round(scale = 2, rounding = Rounding.HalfEven)
 }

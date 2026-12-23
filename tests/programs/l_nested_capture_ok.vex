@@ -11,7 +11,7 @@ variable grid: List<List<Integer>> = [[1, 2], [3], List<Integer>()]
 
 variable sums: List<Integer> = grid.map(with = function (row: List<Integer>): Integer {
     variable shifted: List<Integer> = row.map(with = function (n: Integer): Integer {
-        return match n.add(value = base) {
+        return match n.plus(value = base) {
             Result.Ok(v: Integer) -> v
             Result.Error -> 0
         }

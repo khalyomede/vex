@@ -29,7 +29,7 @@ function (count: Integer) letters(): Result<String, DivisionError> {
     return match count.is_greater_than(value = 0) {
         Boolean.False -> Result.Ok(value = "")
         Boolean.True -> {
-            variable half: Integer = try count.divide(value = 2)
+            variable half: Integer = try count.divided_by(value = 2)
             variable rest: Integer = try count.remainder(value = 2)
             variable part: String = try half.letters()
 

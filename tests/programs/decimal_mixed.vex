@@ -5,6 +5,6 @@ from vex import OverflowError
 from vex import Result
 
 variable price: Decimal = Decimal(value = 2.50)
-variable total: Result<Decimal, OverflowError> = price.add(value = 3)
+variable total: Result<Decimal, OverflowError> = price.plus(value = 3)
 
 return 0

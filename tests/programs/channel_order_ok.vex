@@ -27,7 +27,7 @@ async function (pipe: Pipe) fill(numbers: Sender<Integer>, first: Integer, to: I
 
     return match first.is_less_than(value = to) {
         Boolean.True -> {
-            variable next: Integer = match first.add(value = 1) {
+            variable next: Integer = match first.plus(value = 1) {
                 Result.Ok(sum: Integer) -> sum
                 Result.Error -> to
             }
@@ -46,7 +46,7 @@ async function (pipe: Pipe) drain(numbers: Channel<Integer>, total: Integer): Re
 
             await Clock.sleep(duration = Duration(value = 5, unit = DurationUnit.Milliseconds))
 
-            variable sum: Integer = match total.add(value = value) {
+            variable sum: Integer = match total.plus(value = value) {
                 Result.Ok(sum: Integer) -> sum
                 Result.Error -> 0
             }

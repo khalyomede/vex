@@ -24,7 +24,7 @@ function (square: Square) name(): String {
 }
 
 function (square: Square) area(): Result<Integer, OverflowError> {
-    return square.side.multiply(value = square.side)
+    return square.side.multiplied_by(value = square.side)
 }
 
 type Rectangle implements Shape {
@@ -37,7 +37,7 @@ function (rectangle: Rectangle) name(): String {
 }
 
 function (rectangle: Rectangle) area(): Result<Integer, OverflowError> {
-    return rectangle.width.multiply(value = rectangle.height)
+    return rectangle.width.multiplied_by(value = rectangle.height)
 }
 
 union PrintError {

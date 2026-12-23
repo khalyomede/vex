@@ -9,7 +9,7 @@ type Program {}
 variable program: Program = Program()
 
 function (program: Program) half(n: Integer): Result<Integer, OverflowError> {
-    variable h: Integer = try n.divide(value = 2)
+    variable h: Integer = try n.divided_by(value = 2)
 
     return Result.Ok(value = h)
 }

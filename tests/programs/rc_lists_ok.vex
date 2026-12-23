@@ -52,7 +52,7 @@ variable twice: List<String> = shouted.append(value = "apple!").unique()
 variable unique: String = twice.join(separator = ",")
 
 variable letters: Integer = fuller.fruits.aggregate(start = 0, with = function (fruit: String, total: Integer): Integer {
-    return match total.add(value = fruit.length()) {
+    return match total.plus(value = fruit.length()) {
         Result.Ok(value: Integer) -> value
         Result.Error -> total
     }

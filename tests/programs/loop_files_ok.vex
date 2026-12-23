@@ -36,7 +36,7 @@ async function (log: Log) write(rounds: Integer): Result<Nothing, LogError> {
     return match rounds.is_greater_than(value = 0) {
         Boolean.True -> {
             variable file: File = log.file
-            variable next: Integer = try rounds.subtract(value = 1)
+            variable next: Integer = try rounds.minus(value = 1)
 
             try await file.append(content = "round ${rounds}, ")
 

@@ -44,7 +44,7 @@ union GrowError {
 }
 
 function (count: Integer) grow(): Result<Integer, GrowError> {
-    variable more: Integer = try count.add(value = 1)
+    variable more: Integer = try count.plus(value = 1)
 
     return Result.Ok(value = more)
 }

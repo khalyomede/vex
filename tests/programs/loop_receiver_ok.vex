@@ -20,8 +20,8 @@ type Savings {
 function (savings: Savings) years_to_reach(target: Integer): Result<Integer, OverflowError> {
     return match savings.balance.is_less_than(value = target) {
         Boolean.True -> {
-            variable balance: Integer = try savings.balance.add(value = savings.deposit)
-            variable years: Integer = try savings.years.add(value = 1)
+            variable balance: Integer = try savings.balance.plus(value = savings.deposit)
+            variable years: Integer = try savings.years.plus(value = 1)
             variable next: Savings = Savings(owner = "${savings.owner}", balance = balance, deposit = savings.deposit, years = years)
 
             return again next.years_to_reach(target = target)
@@ -34,8 +34,8 @@ function (savings: Savings) years_to_reach(target: Integer): Result<Integer, Ove
 function Savings.sum(start: Integer, total: Integer): Result<Integer, OverflowError> {
     return match start.is_greater_than(value = 0) {
         Boolean.True -> {
-            variable more: Integer = try total.add(value = start)
-            variable next: Integer = try start.subtract(value = 1)
+            variable more: Integer = try total.plus(value = start)
+            variable next: Integer = try start.minus(value = 1)
 
             return again Savings.sum(start = next, total = more)
         }
@@ -49,7 +49,7 @@ async function (savings: Savings) report(left: Integer): Result<Nothing, OutputE
         Boolean.True -> {
             variable shown: Result<Nothing, OutputError> = await Output.log(message = "${savings.owner}: ${left}")
 
-            variable next: Integer = match left.subtract(value = 1) {
+            variable next: Integer = match left.minus(value = 1) {
                 Result.Ok(fewer: Integer) -> fewer
                 Result.Error -> 0
             }

@@ -25,7 +25,7 @@ async function (counter: Counter) show(name: String): Result<Nothing, OutputErro
 }
 
 function (counter: Counter) next(): Integer {
-    return match counter.start.add(value = 1) {
+    return match counter.start.plus(value = 1) {
         Result.Ok(value: Integer) -> {
             variable doubled: Integer = value
 

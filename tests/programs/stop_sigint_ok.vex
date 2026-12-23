@@ -25,7 +25,7 @@ type Room {
 async function (room: Room) listen(members: List<String>, rounds: Integer): Result<Integer, OverflowError> {
     variable greeting: String = "welcome to ${room.name}"
     variable next: List<String> = members.append(value = greeting)
-    variable more: Integer = try rounds.add(value = 1)
+    variable more: Integer = try rounds.plus(value = 1)
 
     await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
 

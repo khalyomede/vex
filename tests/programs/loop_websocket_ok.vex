@@ -69,8 +69,8 @@ async function (echo: Echo) open(left: Integer, total: Integer): Result<Integer,
                 Result.Error -> 0
             }
 
-            variable next: Integer = try left.subtract(value = 1)
-            variable sum: Integer = try total.add(value = size)
+            variable next: Integer = try left.minus(value = 1)
+            variable sum: Integer = try total.plus(value = size)
 
             return again await echo.open(left = next, total = sum)
         }
@@ -80,7 +80,7 @@ async function (echo: Echo) open(left: Integer, total: Integer): Result<Integer,
 
 // Sends a message a round on one socket.
 async function (echo: Echo) say(socket: WebSocket, left: Integer): Result<Nothing, WebSocketError> {
-    return match left.subtract(value = 1) {
+    return match left.minus(value = 1) {
         Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
             Boolean.True -> Result.Ok
             Boolean.False -> {

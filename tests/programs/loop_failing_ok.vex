@@ -27,11 +27,11 @@ function (plan: Plan) amount(left: Integer, turn: Integer, place: Integer): Inte
 // Rounds until one fails, at the try given by turn.
 function (plan: Plan) burst(left: Integer, turn: Integer, note: String): Result<String, OverflowError> {
     variable first: Integer = plan.amount(left = left, turn = turn, place = 1)
-    variable a: Integer = try first.add(value = 1)
+    variable a: Integer = try first.plus(value = 1)
     variable label: String = "${note}${a}"
     variable second: Integer = plan.amount(left = left, turn = turn, place = 2)
-    variable b: Integer = try second.add(value = 1)
-    variable next: Integer = try left.subtract(value = 1)
+    variable b: Integer = try second.plus(value = 1)
+    variable next: Integer = try left.minus(value = 1)
 
     return again plan.burst(left = next, turn = turn, note = "${b}")
 }
@@ -44,8 +44,8 @@ function (plan: Plan) rounds(done: Integer, turn: Integer, failures: Integer): R
                 Result.Error -> 1
             }
 
-            variable more: Integer = try done.add(value = plan.every)
-            variable counted: Integer = try failures.add(value = failed)
+            variable more: Integer = try done.plus(value = plan.every)
+            variable counted: Integer = try failures.plus(value = failed)
 
             variable other: Integer = match turn.equals(value = 1) {
                 Boolean.True -> 2

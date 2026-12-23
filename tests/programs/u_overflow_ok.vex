@@ -16,7 +16,7 @@ union AppError {
 }
 
 async function (program: Program) f(n: Integer): Result<Integer, AppError> {
-    variable m: Integer = try n.add(value = 1)
+    variable m: Integer = try n.plus(value = 1)
 
     try await Output.log(message = "m = ${m}")
 

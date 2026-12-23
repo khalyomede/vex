@@ -27,9 +27,9 @@ async function (visit: Visit) greet(): Result<Nothing, OutputError> {
     return Result.Ok
 }
 
-// A sync function: Integer arithmetic can overflow, so add returns a Result.
+// A sync function: Integer arithmetic can overflow, so plus returns a Result.
 function (visit: Visit) next_year(): Result<Integer, OverflowError> {
-    variable next: Integer = try visit.year.add(value = 1)
+    variable next: Integer = try visit.year.plus(value = 1)
 
     return Result.Ok(value = next)
 }

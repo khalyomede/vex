@@ -25,7 +25,7 @@ union FirstDoubledError {
 
 function (program: Program) first_doubled(numbers: List<Integer>): Result<Integer, FirstDoubledError> {
     variable first: Integer = try numbers.first().or_error(error = EmptyError())
-    variable doubled: Integer = try first.multiply(value = 2)
+    variable doubled: Integer = try first.multiplied_by(value = 2)
 
     return Result.Ok(value = doubled)
 }

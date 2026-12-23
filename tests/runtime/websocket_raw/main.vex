@@ -122,7 +122,7 @@ async function (site: Site) sleep(): Result<Nothing, WebSocketError> {
 function (site: Site) grow(text: String, left: Integer): String {
     return match left.equals(value = 0) {
         Boolean.True -> text
-        Boolean.False -> match left.subtract(value = 1) {
+        Boolean.False -> match left.minus(value = 1) {
             Result.Ok(next: Integer) -> {
                 return again site.grow(text = "${text}${text}", left = next)
             }

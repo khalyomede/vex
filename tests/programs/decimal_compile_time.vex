@@ -18,12 +18,12 @@ type Split {
 }
 
 function Split.new(total: Decimal, people: Decimal): Result<Split, UnevenSplitError> {
-    variable part: Decimal = match total.divide(value = people, scale = 2, rounding = Rounding.HalfEven) {
+    variable part: Decimal = match total.divided_by(value = people, scale = 2, rounding = Rounding.HalfEven) {
         Result.Ok(value: Decimal) -> value
         Result.Error -> total
     }
 
-    variable back: Decimal = match part.multiply(value = people) {
+    variable back: Decimal = match part.multiplied_by(value = people) {
         Result.Ok(value: Decimal) -> value
         Result.Error -> total
     }

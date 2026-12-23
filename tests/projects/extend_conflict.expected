@@ -5,7 +5,7 @@ geography/Integer.vex:5:29
 Integer already has a function named "is_even", declared in Integer.vex. A function is declared once in a project.
 
 main.vex:14:60
-An Integer has no function "is_valid_longitude". It has: add(value = <Integer>), subtract(value = <Integer>), multiply(value = <Integer>), divide(value = <Integer>), remainder(value = <Integer>), equals(value = <Integer>), is_less_than(value = <Integer>), is_greater_than(value = <Integer>), is_between(minimum = <Integer>, maximum = <Integer>), to_string(), to_float(), to_decimal().
+An Integer has no function "is_valid_longitude". It has: plus(value = <Integer>), minus(value = <Integer>), multiplied_by(value = <Integer>), divided_by(value = <Integer>), remainder(value = <Integer>), equals(value = <Integer>), is_less_than(value = <Integer>), is_greater_than(value = <Integer>), is_between(minimum = <Integer>, maximum = <Integer>), to_string(), to_float(), to_decimal().
 To add one, write in Integer.vex: function (integer: Integer) is_valid_longitude(...): Type { ... }
 
 3 errors.

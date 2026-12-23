@@ -32,7 +32,7 @@ function (attempts: Integer) retry(action: function (attempt: Integer): Result<S
     return match action(attempt = attempts) {
         Result.Ok(text: String) -> Result.Ok(value = text)
         Result.Error(error: ConversionError) -> match attempts.is_greater_than(value = 1) {
-            Boolean.True -> match attempts.subtract(value = 1) {
+            Boolean.True -> match attempts.minus(value = 1) {
                 Result.Ok(fewer: Integer) -> {
                     return again fewer.retry(action = action)
                 }

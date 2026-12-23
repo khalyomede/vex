@@ -24,7 +24,7 @@ async function (runner: Runner) run(steps: Integer, pause: Duration): Result<Int
     await Clock.sleep(duration = pause)
 
     return match steps.is_greater_than(value = 1) {
-        Boolean.True -> match steps.subtract(value = 1) {
+        Boolean.True -> match steps.minus(value = 1) {
             Result.Ok(next: Integer) -> {
                 return again await runner.run(steps = next, pause = pause)
             }

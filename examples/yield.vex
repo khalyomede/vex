@@ -23,7 +23,7 @@ type Person {
 function (person: Person) describe_age(): Result<String, OverflowError> {
     variable label: String = match person.age.is_greater_than(value = 17) {
         Boolean.True -> {
-            variable years: Integer = try person.age.add(value = -18)
+            variable years: Integer = try person.age.plus(value = -18)
 
             yield "an adult for ${years} years"
         }

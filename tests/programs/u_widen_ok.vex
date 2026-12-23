@@ -15,7 +15,7 @@ union AppError {
 }
 
 function (program: Program) f(n: Integer): Result<Integer, OverflowError> {
-    return n.add(value = 1)
+    return n.plus(value = 1)
 }
 
 function (program: Program) g(n: Integer): Result<Integer, AppError> {

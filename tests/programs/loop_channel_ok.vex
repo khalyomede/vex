@@ -41,7 +41,7 @@ async function (producer: Producer) produce(notes: Sender<Note>, left: Integer):
         Boolean.True -> {
             variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
             variable sent: Result<Nothing, TimeoutError> = await notes.send(value = Note(text = "${producer.name} ${left}", answer = answers.sender(), back = notes), within = Duration(value = 5, unit = DurationUnit.Seconds))
-            variable next: Integer = try left.subtract(value = 1)
+            variable next: Integer = try left.minus(value = 1)
 
             return match next.is_multiple_of(value = 100) {
                 Boolean.True -> match await answers.receive(within = Duration(value = 5, unit = DurationUnit.Seconds)) {
@@ -67,7 +67,7 @@ type Consumer {
 async function (consumer: Consumer) consume(notes: Channel<Note>, count: Integer): Result<Integer, OverflowError> {
     return match await notes.receive(within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
         Result.Ok(note: Note) -> {
-            variable next: Integer = try count.add(value = 1)
+            variable next: Integer = try count.plus(value = 1)
 
             variable answered: Boolean = match next.is_multiple_of(value = 100) {
                 Boolean.True -> {

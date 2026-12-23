@@ -27,8 +27,8 @@ async function (count: Integer) echo(rounds: Integer): Result<Integer, EchoError
             Maybe.Some(value: String) -> {
                 try await Output.log(message = "line ${count}: ${value}")
 
-                variable next: Integer = try count.add(value = 1)
-                variable left: Integer = try rounds.subtract(value = 1)
+                variable next: Integer = try count.plus(value = 1)
+                variable left: Integer = try rounds.minus(value = 1)
 
                 return again await next.echo(rounds = left)
             }
@@ -49,7 +49,7 @@ async function (echo: Echo) rest(count: Integer): Result<Integer, EchoError> {
 
             try await Output.log(message = "then ${count}: ${text}")
 
-            variable next: Integer = try count.add(value = 1)
+            variable next: Integer = try count.plus(value = 1)
 
             return again await Echo(reader = value.next()).rest(count = next)
         }

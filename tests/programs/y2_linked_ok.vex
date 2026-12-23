@@ -20,7 +20,7 @@ function (program: Program) total(node: Node): Integer {
         Maybe.None -> 0
     }
 
-    return match node.value.add(value = rest) {
+    return match node.value.plus(value = rest) {
         Result.Ok(v: Integer) -> v
         Result.Error -> 0
     }

@@ -1,7 +1,7 @@
 price: 2.50 rate: 1.2 three: 3 small: -0.05
-add: 3.70
-subtract: -2.55
-multiply: 3.000
+plus: 3.70
+minus: -2.55
+multiplied_by: 3.000
 10 / 3 HalfEven: 3.3333
 -10 / 3 Floor: -3.34
 2.5 round HalfEven: 2

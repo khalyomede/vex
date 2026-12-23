@@ -27,7 +27,7 @@
      // functions, sync or async, on a receiver, with typed parameters and a return type;
      // try passes on any error the function's own error type covers
      async function (name: String) greet(year: Integer): Result<Nothing, GreetError> {
-       variable next: Integer = try year.add(value = 1)
+       variable next: Integer = try year.plus(value = 1)
        try await Output.log(message = "hello ${name}, see you in ${next}")
        return Result.Ok
      }
@@ -662,7 +662,7 @@ let lex (file : string) (src : string) : (token * pos) array =
       let written () = String.concat "" (String.split_on_char '_' (String.sub src start (!i - start))) in
       digits ();
       if !i + 1 < n && src.[!i] = '.' && is_digit src.[!i + 1] then begin
-        (* A Float: digits, a dot, digits. "2.add(...)" stays an Integer and a function. *)
+        (* A Float: digits, a dot, digits. "2.plus(...)" stays an Integer and a function. *)
         incr i;
         digits ();
         let text = written () in
@@ -716,7 +716,7 @@ and desc =
   | Construct of string * arg list  (* the field form, Longitude { value = 2.35 } *)
   | Field of expr * string  (* error.value *)
   | Static of string * string * arg list  (* a function of a module object: Output.log(...) *)
-  | Method of expr * string * arg list  (* a function of a value: age.add(value = 1) *)
+  | Method of expr * string * arg list  (* a function of a value: age.plus(value = 1) *)
   | Variant of string * string * expr option  (* Result.Ok, Result.Ok(value) *)
   | Await of expr
   | Spawn of expr  (* spawn site.fetch(url = ...): starts an async call as a task, and goes on *)
@@ -986,7 +986,7 @@ let parse (toks : (token * pos) array) : program =
       range = through first;
       ty = None;
     }
-  (* Functions and fields chain on any value: age.add(value = 1), error.value, a.or(value = b).not() *)
+  (* Functions and fields chain on any value: age.plus(value = 1), error.value, a.or(value = b).not() *)
   and postfix (e : expr) : expr =
     if peek () = Sym "." then begin
       advance ();
@@ -2159,19 +2159,19 @@ let rec subtype u a b =
    function named vex_<Receiver>_<name>. Comparing never fails, so it gives a Boolean. *)
 let methods =
   [
-    (T_integer, "add", [ ("value", T_integer) ], T_result (T_integer, T_error "OverflowError"));
-    (T_integer, "subtract", [ ("value", T_integer) ], T_result (T_integer, T_error "OverflowError"));
-    (T_integer, "multiply", [ ("value", T_integer) ], T_result (T_integer, T_error "OverflowError"));
+    (T_integer, "plus", [ ("value", T_integer) ], T_result (T_integer, T_error "OverflowError"));
+    (T_integer, "minus", [ ("value", T_integer) ], T_result (T_integer, T_error "OverflowError"));
+    (T_integer, "multiplied_by", [ ("value", T_integer) ], T_result (T_integer, T_error "OverflowError"));
     (* Rounds toward zero: 7 / 2 is 3, -7 / 2 is -3. The smallest Integer divided by -1
        is one more than the largest, so dividing can also overflow. *)
-    (T_integer, "divide", [ ("value", T_integer) ], T_result (T_integer, T_union "DivisionError"));
-    (* What divide leaves, with the sign of the divided number: -7 / 2 leaves -1. *)
+    (T_integer, "divided_by", [ ("value", T_integer) ], T_result (T_integer, T_union "DivisionError"));
+    (* What divided_by leaves, with the sign of the divided number: -7 / 2 leaves -1. *)
     (T_integer, "remainder", [ ("value", T_integer) ], T_result (T_integer, T_error "DivisionByZeroError"));
     (* A Float result that would be too large for a Float is an OverflowError. *)
-    (T_float, "add", [ ("value", T_float) ], T_result (T_float, T_error "OverflowError"));
-    (T_float, "subtract", [ ("value", T_float) ], T_result (T_float, T_error "OverflowError"));
-    (T_float, "multiply", [ ("value", T_float) ], T_result (T_float, T_error "OverflowError"));
-    (T_float, "divide", [ ("value", T_float) ], T_result (T_float, T_union "DivisionError"));
+    (T_float, "plus", [ ("value", T_float) ], T_result (T_float, T_error "OverflowError"));
+    (T_float, "minus", [ ("value", T_float) ], T_result (T_float, T_error "OverflowError"));
+    (T_float, "multiplied_by", [ ("value", T_float) ], T_result (T_float, T_error "OverflowError"));
+    (T_float, "divided_by", [ ("value", T_float) ], T_result (T_float, T_union "DivisionError"));
     (T_integer, "equals", [ ("value", T_integer) ], T_boolean);
     (T_integer, "is_less_than", [ ("value", T_integer) ], T_boolean);
     (T_integer, "is_greater_than", [ ("value", T_integer) ], T_boolean);
@@ -2209,14 +2209,14 @@ let methods =
     (T_boolean, "and", [ ("value", T_boolean) ], T_boolean);
     (T_boolean, "or", [ ("value", T_boolean) ], T_boolean);
     (* A Decimal is exact: 64-bit digits and a scale, from 0 to 18 digits after the dot.
-       add, subtract and multiply keep every digit, so 2.50 times 1.2 is 3.000; past 64
+       plus, minus and multiplied_by keep every digit, so 2.50 times 1.2 is 3.000; past 64
        bits or 18 digits after the dot, the result is an OverflowError. *)
-    (T_decimal, "add", [ ("value", T_decimal) ], T_result (T_decimal, T_error "OverflowError"));
-    (T_decimal, "subtract", [ ("value", T_decimal) ], T_result (T_decimal, T_error "OverflowError"));
-    (T_decimal, "multiply", [ ("value", T_decimal) ], T_result (T_decimal, T_error "OverflowError"));
+    (T_decimal, "plus", [ ("value", T_decimal) ], T_result (T_decimal, T_error "OverflowError"));
+    (T_decimal, "minus", [ ("value", T_decimal) ], T_result (T_decimal, T_error "OverflowError"));
+    (T_decimal, "multiplied_by", [ ("value", T_decimal) ], T_result (T_decimal, T_error "OverflowError"));
     (* Dividing and rounding always say how many digits to keep, and how to round. *)
     ( T_decimal,
-      "divide",
+      "divided_by",
       [ ("value", T_decimal); ("scale", T_integer); ("rounding", T_enum "Rounding") ],
       T_result (T_decimal, T_union "DivisionError") );
     (T_decimal, "round", [ ("scale", T_integer); ("rounding", T_enum "Rounding") ], T_result (T_decimal, T_error "OverflowError"));
@@ -2346,7 +2346,7 @@ let methods =
     (T_web_socket, "close", [ ("code", T_integer); ("reason", T_string) ], T_async T_nothing);
   ]
 
-(* How Decimal.divide and round round, from the most common for money. *)
+(* How Decimal.divided_by and round round, from the most common for money. *)
 let rounding_variants = [ "HalfEven"; "HalfUp"; "Up"; "Down"; "Ceiling"; "Floor" ]
 
 (* The methods of HTTP requests the server reads: another one is answered 501. *)
@@ -3226,7 +3226,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
         fail d.upos
           (sprintf "An enumerable needs at least two variants. With one, declare a type: type %s { ... }" d.uname))
     enum_decls;
-  (* Rounding is a built-in enumerable: Rounding.HalfEven, given to Decimal.divide. *)
+  (* Rounding is a built-in enumerable: Rounding.HalfEven, given to Decimal.divided_by. *)
   Hashtbl.add u.enums "Rounding"
     {
       uname = "Rounding";
@@ -6339,10 +6339,10 @@ let builtin_method rv m av =
   in
   let overflow = function Some (d, s) -> Ok (d, s) | None -> Error "OverflowError" in
   match (rv, m) with
-  | V_decimal (d, s), "add" -> decimal_result (overflow (decimal_add checked_add (d, s) (dec "value")))
-  | V_decimal (d, s), "subtract" -> decimal_result (overflow (decimal_add checked_sub (d, s) (dec "value")))
-  | V_decimal (d, s), "multiply" -> decimal_result (overflow (decimal_multiply (d, s) (dec "value")))
-  | V_decimal (d, s), "divide" -> decimal_result (decimal_divide (d, s) (dec "value") (scale ()) (rounding ()))
+  | V_decimal (d, s), "plus" -> decimal_result (overflow (decimal_add checked_add (d, s) (dec "value")))
+  | V_decimal (d, s), "minus" -> decimal_result (overflow (decimal_add checked_sub (d, s) (dec "value")))
+  | V_decimal (d, s), "multiplied_by" -> decimal_result (overflow (decimal_multiply (d, s) (dec "value")))
+  | V_decimal (d, s), "divided_by" -> decimal_result (decimal_divide (d, s) (dec "value") (scale ()) (rounding ()))
   | V_decimal (d, s), "round" -> decimal_result (decimal_divide (d, s) (1L, 0) (scale ()) (rounding ()))
   | V_decimal (d, s), "equals" -> V_bool (decimal_compare (d, s) (dec "value") = 0)
   | V_decimal (d, s), "is_less_than" -> V_bool (decimal_compare (d, s) (dec "value") < 0)
@@ -6357,23 +6357,23 @@ let builtin_method rv m av =
       | Ok (d, s) -> V_ok (V_decimal (d, s))
       | Error _ -> V_error (V_builtin_error "ConversionError"))
   | V_float a, "to_decimal" -> decimal_result (decimal_of_float a (scale ()) (rounding ()))
-  | V_int a, "add" ->
+  | V_int a, "plus" ->
       let b = int "value" in
       let sum = Int64.add a b in
       if a >= 0L = (b >= 0L) && sum >= 0L <> (a >= 0L) then V_error (V_builtin_error "OverflowError")
       else V_ok (V_int sum)
-  | V_int a, "subtract" ->
+  | V_int a, "minus" ->
       let b = int "value" in
       let d = Int64.sub a b in
       if a >= 0L <> (b >= 0L) && d >= 0L <> (a >= 0L) then V_error (V_builtin_error "OverflowError")
       else V_ok (V_int d)
-  | V_int a, "multiply" ->
+  | V_int a, "multiplied_by" ->
       let b = int "value" in
       let p = Int64.mul a b in
       if (a = -1L && b = Int64.min_int) || (b = -1L && a = Int64.min_int) || (a <> 0L && Int64.div p a <> b)
       then V_error (V_builtin_error "OverflowError")
       else V_ok (V_int p)
-  | V_int a, "divide" ->
+  | V_int a, "divided_by" ->
       let b = int "value" in
       if b = 0L then V_error (V_builtin_error "DivisionByZeroError")
       else if a = Int64.min_int && b = -1L then V_error (V_builtin_error "OverflowError")
@@ -6383,12 +6383,12 @@ let builtin_method rv m av =
       if b = 0L then V_error (V_builtin_error "DivisionByZeroError")
       else if b = -1L then V_ok (V_int 0L)
       else V_ok (V_int (Int64.rem a b))
-  | V_float a, ("add" | "subtract" | "multiply" | "divide") ->
+  | V_float a, ("plus" | "minus" | "multiplied_by" | "divided_by") ->
       let b = flt "value" in
-      if m = "divide" && b = 0.0 then V_error (V_builtin_error "DivisionByZeroError")
+      if m = "divided_by" && b = 0.0 then V_error (V_builtin_error "DivisionByZeroError")
       else
         let x =
-          match m with "add" -> a +. b | "subtract" -> a -. b | "multiply" -> a *. b | _ -> a /. b
+          match m with "plus" -> a +. b | "minus" -> a -. b | "multiplied_by" -> a *. b | _ -> a /. b
         in
         if Float.is_finite x then V_ok (V_float (if x = 0.0 then 0.0 else x))
         else V_error (V_builtin_error "OverflowError")
@@ -12270,7 +12270,7 @@ let generate (prog : program) (c : checked) : string =
     | "sum" ->
         let r = fresh () in
         sprintf "({ %s%s %s = { .ok = 1 }; %s %s; })" pre (c_type rt) r
-          (loop (sprintf "%s = vex_%s_add(%s.value, %s); if (!%s.ok) break;" r (mangle item) r (at i) r))
+          (loop (sprintf "%s = vex_%s_plus(%s.value, %s); if (!%s.ok) break;" r (mangle item) r (at i) r))
           r
     | "map" ->
         let setup, call = gen_callback (value "with") in
@@ -13162,7 +13162,7 @@ static Result_Nothing_Error vex_output_log(const char *message) {
   return r;
 }
 
-static Result_Integer_Error vex_Integer_add(int64_t a, int64_t b) {
+static Result_Integer_Error vex_Integer_plus(int64_t a, int64_t b) {
   Result_Integer_Error r = { 1, 0, { 0, 0 } };
   if (__builtin_add_overflow(a, b, &r.value)) {
     r.ok = 0;
@@ -13175,17 +13175,17 @@ static Result_Integer_Error vex_Integer_add(int64_t a, int64_t b) {
 static Result_Integer_Error vex_integer_error(int kind) {
   return (Result_Integer_Error){ 0, 0, (VexError){ kind, 0, 0 } };
 }
-static Result_Integer_Error vex_Integer_subtract(int64_t a, int64_t b) {
+static Result_Integer_Error vex_Integer_minus(int64_t a, int64_t b) {
   Result_Integer_Error r = { 1, 0, { 0, 0, 0 } };
   if (__builtin_sub_overflow(a, b, &r.value)) return vex_integer_error(VEX_KIND_OverflowError);
   return r;
 }
-static Result_Integer_Error vex_Integer_multiply(int64_t a, int64_t b) {
+static Result_Integer_Error vex_Integer_multiplied_by(int64_t a, int64_t b) {
   Result_Integer_Error r = { 1, 0, { 0, 0, 0 } };
   if (__builtin_mul_overflow(a, b, &r.value)) return vex_integer_error(VEX_KIND_OverflowError);
   return r;
 }
-static Result_Integer_Error vex_Integer_divide(int64_t a, int64_t b) {
+static Result_Integer_Error vex_Integer_divided_by(int64_t a, int64_t b) {
   if (b == 0) return vex_integer_error(VEX_KIND_DivisionByZeroError);
   if (a == INT64_MIN && b == -1) return vex_integer_error(VEX_KIND_OverflowError);
   return (Result_Integer_Error){ 1, a / b, { 0, 0, 0 } };
@@ -13202,10 +13202,10 @@ static Result_Float_Error vex_float_result(double x) {
   if (!isfinite(x)) return (Result_Float_Error){ 0, 0.0, (VexError){ VEX_KIND_OverflowError, 0, 0 } };
   return (Result_Float_Error){ 1, x == 0.0 ? 0.0 : x, { 0, 0, 0 } };
 }
-static Result_Float_Error vex_Float_add(double a, double b) { return vex_float_result(a + b); }
-static Result_Float_Error vex_Float_subtract(double a, double b) { return vex_float_result(a - b); }
-static Result_Float_Error vex_Float_multiply(double a, double b) { return vex_float_result(a * b); }
-static Result_Float_Error vex_Float_divide(double a, double b) {
+static Result_Float_Error vex_Float_plus(double a, double b) { return vex_float_result(a + b); }
+static Result_Float_Error vex_Float_minus(double a, double b) { return vex_float_result(a - b); }
+static Result_Float_Error vex_Float_multiplied_by(double a, double b) { return vex_float_result(a * b); }
+static Result_Float_Error vex_Float_divided_by(double a, double b) {
   if (b == 0.0) return (Result_Float_Error){ 0, 0.0, (VexError){ VEX_KIND_DivisionByZeroError, 0, 0 } };
   return vex_float_result(a / b);
 }
@@ -13976,14 +13976,14 @@ static Result_Decimal_Error vex_random_decimal(vex_Decimal minimum, vex_Decimal 
   if (low < INT64_MIN || high > INT64_MAX) return vex_decimal_error(VEX_KIND_OverflowError);
   return vex_decimal_ok((int64_t)vex_random_between((int64_t)low, (int64_t)high), (int)scale);
 }
-static Result_Decimal_Error vex_Decimal_add(vex_Decimal a, vex_Decimal b) {
+static Result_Decimal_Error vex_Decimal_plus(vex_Decimal a, vex_Decimal b) {
   int s = a.scale > b.scale ? a.scale : b.scale;
   int64_t x, y, r;
   if (!vex_decimal_rescale(a, s, &x) || !vex_decimal_rescale(b, s, &y) || __builtin_add_overflow(x, y, &r))
     return vex_decimal_error(VEX_KIND_OverflowError);
   return vex_decimal_ok(r, s);
 }
-static Result_Decimal_Error vex_Decimal_subtract(vex_Decimal a, vex_Decimal b) {
+static Result_Decimal_Error vex_Decimal_minus(vex_Decimal a, vex_Decimal b) {
   int s = a.scale > b.scale ? a.scale : b.scale;
   int64_t x, y, r;
   if (!vex_decimal_rescale(a, s, &x) || !vex_decimal_rescale(b, s, &y) || __builtin_sub_overflow(x, y, &r))
@@ -13991,7 +13991,7 @@ static Result_Decimal_Error vex_Decimal_subtract(vex_Decimal a, vex_Decimal b) {
   return vex_decimal_ok(r, s);
 }
 /* Every digit is kept: 2.50 times 1.2 is 3.000. */
-static Result_Decimal_Error vex_Decimal_multiply(vex_Decimal a, vex_Decimal b) {
+static Result_Decimal_Error vex_Decimal_multiplied_by(vex_Decimal a, vex_Decimal b) {
   int64_t r;
   if (a.scale + b.scale > 18 || __builtin_mul_overflow(a.digits, b.digits, &r))
     return vex_decimal_error(VEX_KIND_OverflowError);
@@ -14189,7 +14189,7 @@ static Result_Decimal_Error vex_decimal_divide(vex_Decimal a, vex_Decimal b, int
     return vex_decimal_error(VEX_KIND_OverflowError);
   return vex_decimal_ok(d, (int)scale);
 }
-static Result_Decimal_Error vex_Decimal_divide(vex_Decimal a, vex_Decimal b, int64_t scale, vex_E_Rounding rounding) {
+static Result_Decimal_Error vex_Decimal_divided_by(vex_Decimal a, vex_Decimal b, int64_t scale, vex_E_Rounding rounding) {
   return vex_decimal_divide(a, b, scale, rounding.tag);
 }
 static Result_Decimal_Error vex_Decimal_round(vex_Decimal a, int64_t scale, vex_E_Rounding rounding) {

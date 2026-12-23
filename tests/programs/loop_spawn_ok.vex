@@ -19,7 +19,7 @@ type Worker {
 async function (worker: Worker) step(round: Integer): Result<Integer, OverflowError> {
     await Clock.sleep(duration = Duration(value = 0, unit = DurationUnit.Milliseconds))
 
-    return round.add(value = 1)
+    return round.plus(value = 1)
 }
 
 // Each round spawns two tasks and awaits them: the tasks, their frames and their results
@@ -34,7 +34,7 @@ async function (worker: Worker) work(left: Integer, done: Integer): Result<Integ
             await nap
 
             variable next_done: Result<Integer, OverflowError> = await first
-            variable next: Integer = try left.subtract(value = 1)
+            variable next: Integer = try left.minus(value = 1)
 
             return match next_done {
                 Result.Ok(count: Integer) -> {

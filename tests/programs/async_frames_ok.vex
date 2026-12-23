@@ -44,7 +44,7 @@ async function (painter: Painter) show(shape: Shape, count: Maybe<Integer>): Res
         Maybe.Some(value: Integer) -> {
             try await Output.log(message = "counted ${value}")
 
-            yield try value.add(value = 1)
+            yield try value.plus(value = 1)
         }
         Maybe.None -> 0
     }
@@ -53,7 +53,7 @@ async function (painter: Painter) show(shape: Shape, count: Maybe<Integer>): Res
         Circle -> {
             try await Output.log(message = "a circle of radius ${shape.radius}")
 
-            return shape.radius.add(value = times)
+            return shape.radius.plus(value = times)
         }
         Square -> {
             variable label: String = "a square of side ${shape.side}"
@@ -61,7 +61,7 @@ async function (painter: Painter) show(shape: Shape, count: Maybe<Integer>): Res
             try await Output.log(message = label)
             try await Output.log(message = "still ${label}")
 
-            yield shape.side.add(value = times)
+            yield shape.side.plus(value = times)
         }
     }
 }
@@ -70,10 +70,10 @@ async function (painter: Painter) show(shape: Shape, count: Maybe<Integer>): Res
 async function (n: Integer) depth(): Result<Integer, OverflowError> {
     return match n.is_greater_than(value = 0) {
         Boolean.True -> {
-            variable less: Integer = try n.subtract(value = 1)
+            variable less: Integer = try n.minus(value = 1)
             variable below: Integer = try await less.depth()
 
-            return below.add(value = 1)
+            return below.plus(value = 1)
         }
         Boolean.False -> Result.Ok(value = 0)
     }
@@ -111,7 +111,7 @@ async function (name: String) run(): Result<Nothing, AppError> {
     variable total: Integer = try await numbers.aggregate(start = 0, with = async function (number: Integer, sum: Integer): Result<Integer, AppError> {
         try await Output.log(message = "adding ${number} to ${sum}")
 
-        return sum.add(value = number)
+        return sum.plus(value = number)
     })
 
     variable count: Integer = logged.length()

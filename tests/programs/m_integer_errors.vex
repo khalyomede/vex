@@ -27,10 +27,10 @@ function (program: Program) widen(r: Result<Integer, OverflowError>): Result<Int
 
 variable zero: Integer = 0
 variable min: Integer = -9223372036854775808
-variable a: Integer = program.which(r = 5.divide(value = zero))
-variable b: Integer = program.which(r = min.divide(value = -1))
-variable c: Integer = program.which(r = program.widen(r = min.subtract(value = 1)))
-variable d: Integer = program.which(r = program.widen(r = 4611686018427387904.multiply(value = 2)))
+variable a: Integer = program.which(r = 5.divided_by(value = zero))
+variable b: Integer = program.which(r = min.divided_by(value = -1))
+variable c: Integer = program.which(r = program.widen(r = min.minus(value = 1)))
+variable d: Integer = program.which(r = program.widen(r = 4611686018427387904.multiplied_by(value = 2)))
 
 return match a.equals(value = 1).and(value = b.equals(value = 2)).and(value = c.equals(value = 2)).and(value = d.equals(value = 2)) {
     Boolean.True -> 0

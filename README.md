@@ -138,7 +138,7 @@ Vex is well suited for programs like:
 - **Safety**: No `null`/`nil`, no unexpected thrown exceptions, no `undefined`, no `Any`, no `panic()`, no `mut`
 - **Immutability**: a value never changes. To change something, build a new value from the old one.
 - **Explicit errors**: a function that can fail returns a `Result`, and the compiler refuses a program that ignores it.
-- **Readability**: arguments are always named, and there are no symbols for operations: you write `price.add(value = tax)`, not `price + tax`.
+- **Readability**: arguments are always named, and there are no symbols for operations: you write `price.plus(value = tax)`, not `price + tax`.
 - **Checked early**: values written in the code are checked while compiling. An impossible value is a compile error, not a crash in production.
 - **No memory management**: you never allocate or free memory yourself.
 - **Safe parallelism** (planned): since values never change, parallel code will not be able to corrupt shared memory.
@@ -678,7 +678,7 @@ variable max_retries: Integer = 5
 variable is_high: Boolean = max_retries.is_greater_than(value = 3)
 
 // Result.Ok(value = 6)
-variable next: Result<Integer, OverflowError> = max_retries.add(value = 1)
+variable next: Result<Integer, OverflowError> = max_retries.plus(value = 1)
 ```
 
 Underscores make a big number easier to read, and change nothing to its value. Each one goes between two digits, in an `Integer`, a `Float` or a `Decimal`.
@@ -718,7 +718,7 @@ variable price: Decimal = Decimal(value = 19.90)
 variable shipping: Decimal = Decimal(value = 4.50)
 
 // Result.Ok(value = 24.40)
-variable total: Result<Decimal, OverflowError> = price.add(value = shipping)
+variable total: Result<Decimal, OverflowError> = price.plus(value = shipping)
 ```
 
 [Back to Types](#types)
@@ -2095,7 +2095,7 @@ variable prices: List<Float> = [9.5, 12.0]
 variable discount: Float = 0.9
 
 variable discounted: List<Float> = prices.map(with = function (price: Float): Float {
-  return match price.multiply(value = discount) {
+  return match price.multiplied_by(value = discount) {
     Result.Ok(total: Float) -> total
     Result.Error -> price
   }
@@ -2178,7 +2178,7 @@ variable apply_discount: Boolean = Boolean.True
 
 variable message: String = match apply_discount {
   Boolean.True -> {
-    variable discounted_price: Decimal = match price.subtract(value = Decimal(value = 5.00)) {
+    variable discounted_price: Decimal = match price.minus(value = Decimal(value = 5.00)) {
       Result.Ok(cheaper: Decimal) -> cheaper
       Result.Error -> price
     }
@@ -2284,7 +2284,7 @@ type Rocket {
 function (rocket: Rocket) countdown(seconds: Integer, text: String): Result<String, OverflowError> {
   return match seconds.is_greater_than(value = 0) {
     Boolean.True -> {
-      variable next: Integer = try seconds.subtract(value = 1)
+      variable next: Integer = try seconds.minus(value = 1)
 
       return again rocket.countdown(seconds = next, text = "${text}${seconds}, ")
     }
@@ -2504,7 +2504,7 @@ function (square: Square) name(): String {
 }
 
 function (square: Square) area(): Result<Integer, OverflowError> {
-  return square.side.multiply(value = square.side)
+  return square.side.multiplied_by(value = square.side)
 }
 
 type Rectangle implements Shape {
@@ -2517,7 +2517,7 @@ function (rectangle: Rectangle) name(): String {
 }
 
 function (rectangle: Rectangle) area(): Result<Integer, OverflowError> {
-  return rectangle.width.multiply(value = rectangle.height)
+  return rectangle.width.multiplied_by(value = rectangle.height)
 }
 ```
 
@@ -2781,7 +2781,7 @@ from vex import Result
 
 variable year: Integer = 2026
 
-variable next_year: Integer = match year.add(value = 1) {
+variable next_year: Integer = match year.plus(value = 1) {
   Result.Ok(next: Integer) -> next
   Result.Error -> year
 }
@@ -2804,7 +2804,7 @@ type Invoice {
 }
 
 function (invoice: Invoice) total(): Result<Integer, OverflowError> {
-  variable sum: Integer = try invoice.price.add(value = invoice.tax)
+  variable sum: Integer = try invoice.price.plus(value = invoice.tax)
 
   return Result.Ok(value = sum)
 }
@@ -2861,7 +2861,7 @@ type Order {
 
 // Gives what is left in stock once the order is taken.
 function (order: Order) take_from(stock: Integer): Result<Integer, OrderError> {
-  variable left: Integer = try stock.subtract(value = order.quantity)
+  variable left: Integer = try stock.minus(value = order.quantity)
 
   return match left.is_less_than(value = 0) {
     Boolean.True -> Result.Error(value = OutOfStockError(product = order.product))
@@ -2890,7 +2890,7 @@ variable message: String = match tea.take_from(stock = 2) {
 |---|---|
 | `OverflowError` | A number is too large for its type. |
 | `DivisionByZeroError` | A number is divided by zero. |
-| `DivisionError` | Either of the two above, from `divide`. |
+| `DivisionError` | Either of the two above, from `divided_by`. |
 | `DuplicateValueError` | A list made into a [Set](#set) holds a value twice: see [unique](#unique-list). |
 | `DuplicateKeyError` | A list of entries made into a [Map](#map) holds a key twice. |
 | `EmptyRangeError` | A [Random](#random) range holds no value: its minimum is above its maximum, or no value with the digits asked lies between them. |
@@ -3343,7 +3343,7 @@ function (square: Square) name(): String {
 }
 
 function (square: Square) area(): Result<Integer, OverflowError> {
-  return square.side.multiply(value = square.side)
+  return square.side.multiplied_by(value = square.side)
 }
 
 type Rectangle implements Shape {
@@ -3356,7 +3356,7 @@ function (rectangle: Rectangle) name(): String {
 }
 
 function (rectangle: Rectangle) area(): Result<Integer, OverflowError> {
-  return rectangle.width.multiply(value = rectangle.height)
+  return rectangle.width.multiplied_by(value = rectangle.height)
 }
 
 union PrintError {
@@ -3728,7 +3728,7 @@ Each function is shown with its signature: the value it is called on comes first
 
 <!-- skip -->
 ```typescript
-function (number: Integer) add(value: Integer): Result<Integer, OverflowError>
+function (number: Integer) plus(value: Integer): Result<Integer, OverflowError>
 ```
 
 #### Boolean
@@ -3851,10 +3851,10 @@ variable text: String = is_paid.to_string()
 
 An Integer is a whole number. Arithmetic can fail: a result too large for an Integer is an `OverflowError`, and dividing by zero is a `DivisionByZeroError`. So these functions return a [Result](#result).
 
-- [add (Integer)](#add-integer)
-- [subtract (Integer)](#subtract-integer)
-- [multiply (Integer)](#multiply-integer)
-- [divide (Integer)](#divide-integer)
+- [plus (Integer)](#plus-integer)
+- [minus (Integer)](#minus-integer)
+- [multiplied_by (Integer)](#multiplied_by-integer)
+- [divided_by (Integer)](#divided_by-integer)
 - [remainder (Integer)](#remainder-integer)
 - [equals (Integer)](#equals-integer)
 - [is_less_than (Integer)](#is_less_than-integer)
@@ -3864,13 +3864,13 @@ An Integer is a whole number. Arithmetic can fail: a result too large for an Int
 - [to_float (Integer)](#to_float-integer)
 - [to_decimal (Integer)](#to_decimal-integer)
 
-##### add (Integer)
+##### plus (Integer)
 
 Adds a number.
 
 <!-- skip -->
 ```typescript
-function (number: Integer) add(value: Integer): Result<Integer, OverflowError>
+function (number: Integer) plus(value: Integer): Result<Integer, OverflowError>
 ```
 
 ```typescript
@@ -3880,7 +3880,7 @@ from vex import Result
 variable age: Integer = 25
 
 // 35
-variable age_in_ten_years: Integer = match age.add(value = 10) {
+variable age_in_ten_years: Integer = match age.plus(value = 10) {
   Result.Ok(older: Integer) -> older
   Result.Error -> age
 }
@@ -3888,13 +3888,13 @@ variable age_in_ten_years: Integer = match age.add(value = 10) {
 
 [Back to Integer](#integer)
 
-##### subtract (Integer)
+##### minus (Integer)
 
 Subtracts a number.
 
 <!-- skip -->
 ```typescript
-function (number: Integer) subtract(value: Integer): Result<Integer, OverflowError>
+function (number: Integer) minus(value: Integer): Result<Integer, OverflowError>
 ```
 
 ```typescript
@@ -3905,18 +3905,18 @@ from vex import Result
 variable stock: Integer = 12
 
 // Result.Ok(value = 9)
-variable left: Result<Integer, OverflowError> = stock.subtract(value = 3)
+variable left: Result<Integer, OverflowError> = stock.minus(value = 3)
 ```
 
 [Back to Integer](#integer)
 
-##### multiply (Integer)
+##### multiplied_by (Integer)
 
 Multiplies by a number.
 
 <!-- skip -->
 ```typescript
-function (number: Integer) multiply(value: Integer): Result<Integer, OverflowError>
+function (number: Integer) multiplied_by(value: Integer): Result<Integer, OverflowError>
 ```
 
 ```typescript
@@ -3927,18 +3927,18 @@ from vex import Result
 variable delay: Integer = 5
 
 // Result.Ok(value = 10)
-variable next_delay: Result<Integer, OverflowError> = delay.multiply(value = 2)
+variable next_delay: Result<Integer, OverflowError> = delay.multiplied_by(value = 2)
 ```
 
 [Back to Integer](#integer)
 
-##### divide (Integer)
+##### divided_by (Integer)
 
 Divides by a number, and rounds toward zero: `7` divided by `2` is `3`. It fails with a `DivisionError`, which is either a `DivisionByZeroError` or an `OverflowError`.
 
 <!-- skip -->
 ```typescript
-function (number: Integer) divide(value: Integer): Result<Integer, DivisionError>
+function (number: Integer) divided_by(value: Integer): Result<Integer, DivisionError>
 ```
 
 ```typescript
@@ -3949,7 +3949,7 @@ from vex import Result
 variable minutes: Integer = 135
 
 // Result.Ok(value = 2)
-variable hours: Result<Integer, DivisionError> = minutes.divide(value = 60)
+variable hours: Result<Integer, DivisionError> = minutes.divided_by(value = 60)
 ```
 
 [Back to Integer](#integer)
@@ -4129,10 +4129,10 @@ variable amount: Decimal = quantity.to_decimal()
 
 A Float is always a real number: a result too large to fit, or a division by zero, is an error, never "infinity". So arithmetic returns a [Result](#result), like for Integers.
 
-- [add (Float)](#add-float)
-- [subtract (Float)](#subtract-float)
-- [multiply (Float)](#multiply-float)
-- [divide (Float)](#divide-float)
+- [plus (Float)](#plus-float)
+- [minus (Float)](#minus-float)
+- [multiplied_by (Float)](#multiplied_by-float)
+- [divided_by (Float)](#divided_by-float)
 - [equals (Float)](#equals-float)
 - [is_less_than (Float)](#is_less_than-float)
 - [is_greater_than (Float)](#is_greater_than-float)
@@ -4143,13 +4143,13 @@ A Float is always a real number: a result too large to fit, or a division by zer
 - [to_string (Float)](#to_string-float)
 - [to_decimal (Float)](#to_decimal-float)
 
-##### add (Float)
+##### plus (Float)
 
 Adds a number.
 
 <!-- skip -->
 ```typescript
-function (number: Float) add(value: Float): Result<Float, OverflowError>
+function (number: Float) plus(value: Float): Result<Float, OverflowError>
 ```
 
 ```typescript
@@ -4159,7 +4159,7 @@ from vex import Result
 variable price: Float = 9.5
 
 // 11.5
-variable with_shipping: Float = match price.add(value = 2.0) {
+variable with_shipping: Float = match price.plus(value = 2.0) {
   Result.Ok(total: Float) -> total
   Result.Error -> price
 }
@@ -4167,13 +4167,13 @@ variable with_shipping: Float = match price.add(value = 2.0) {
 
 [Back to Float](#float)
 
-##### subtract (Float)
+##### minus (Float)
 
 Subtracts a number.
 
 <!-- skip -->
 ```typescript
-function (number: Float) subtract(value: Float): Result<Float, OverflowError>
+function (number: Float) minus(value: Float): Result<Float, OverflowError>
 ```
 
 ```typescript
@@ -4184,18 +4184,18 @@ from vex import Result
 variable balance: Float = 100.0
 
 // Result.Ok(value = 75.5)
-variable after_payment: Result<Float, OverflowError> = balance.subtract(value = 24.5)
+variable after_payment: Result<Float, OverflowError> = balance.minus(value = 24.5)
 ```
 
 [Back to Float](#float)
 
-##### multiply (Float)
+##### multiplied_by (Float)
 
 Multiplies by a number.
 
 <!-- skip -->
 ```typescript
-function (number: Float) multiply(value: Float): Result<Float, OverflowError>
+function (number: Float) multiplied_by(value: Float): Result<Float, OverflowError>
 ```
 
 ```typescript
@@ -4206,18 +4206,18 @@ from vex import Result
 variable price: Float = 20.0
 
 // Result.Ok(value = 24.0)
-variable with_tax: Result<Float, OverflowError> = price.multiply(value = 1.2)
+variable with_tax: Result<Float, OverflowError> = price.multiplied_by(value = 1.2)
 ```
 
 [Back to Float](#float)
 
-##### divide (Float)
+##### divided_by (Float)
 
 Divides by a number. It fails with a `DivisionError`, which is either a `DivisionByZeroError` or an `OverflowError`.
 
 <!-- skip -->
 ```typescript
-function (number: Float) divide(value: Float): Result<Float, DivisionError>
+function (number: Float) divided_by(value: Float): Result<Float, DivisionError>
 ```
 
 ```typescript
@@ -4228,7 +4228,7 @@ from vex import Result
 variable bill: Float = 90.0
 
 // Result.Ok(value = 30.0)
-variable share: Result<Float, DivisionError> = bill.divide(value = 3.0)
+variable share: Result<Float, DivisionError> = bill.divided_by(value = 3.0)
 ```
 
 [Back to Float](#float)
@@ -4446,8 +4446,8 @@ variable discount: Decimal = Decimal(value = -0.05)
 
 Each Decimal keeps its own number of digits after the dot, its scale: `2.50` has a scale of 2, and `1.2` a scale of 1. Its digits, without the dot, fit in 64 bits, like an [Integer](#integer), and the scale goes from 0 to 18.
 
-- `add`, `subtract` and `multiply` keep every digit: `2.50` times `1.2` is `3.000`. When the result does not fit, it is an `OverflowError`. That is also the case when a multiplication would need more than 18 digits after the dot: round first.
-- `divide` and `round` always say how many digits to keep, and how to round. Nothing is rounded without being written.
+- `plus`, `minus` and `multiplied_by` keep every digit: `2.50` times `1.2` is `3.000`. When the result does not fit, it is an `OverflowError`. That is also the case when a multiplication would need more than 18 digits after the dot: round first.
+- `divided_by` and `round` always say how many digits to keep, and how to round. Nothing is rounded without being written.
 - Decimals are compared by their value: `2.5` equals `2.50`.
 
 How to round is a `Rounding`, a built-in [enumerable](#enumerables):
@@ -4461,10 +4461,10 @@ How to round is a `Rounding`, a built-in [enumerable](#enumerables):
 | `Rounding.Ceiling` | Toward the larger number. | `-2.41` gives `-2.4` |
 | `Rounding.Floor` | Toward the smaller number. | `-2.41` gives `-2.5` |
 
-- [add (Decimal)](#add-decimal)
-- [subtract (Decimal)](#subtract-decimal)
-- [multiply (Decimal)](#multiply-decimal)
-- [divide (Decimal)](#divide-decimal)
+- [plus (Decimal)](#plus-decimal)
+- [minus (Decimal)](#minus-decimal)
+- [multiplied_by (Decimal)](#multiplied_by-decimal)
+- [divided_by (Decimal)](#divided_by-decimal)
 - [round (Decimal)](#round-decimal)
 - [equals (Decimal)](#equals-decimal)
 - [is_less_than (Decimal)](#is_less_than-decimal)
@@ -4473,13 +4473,13 @@ How to round is a `Rounding`, a built-in [enumerable](#enumerables):
 - [to_string (Decimal)](#to_string-decimal)
 - [to_float (Decimal)](#to_float-decimal)
 
-##### add (Decimal)
+##### plus (Decimal)
 
 Adds a number. The result keeps the larger scale: `0.1` plus `0.20` is `0.30`.
 
 <!-- skip -->
 ```typescript
-function (number: Decimal) add(value: Decimal): Result<Decimal, OverflowError>
+function (number: Decimal) plus(value: Decimal): Result<Decimal, OverflowError>
 ```
 
 ```typescript
@@ -4489,7 +4489,7 @@ from vex import Result
 variable price: Decimal = Decimal(value = 0.1)
 
 // 0.30
-variable total: Decimal = match price.add(value = Decimal(value = 0.20)) {
+variable total: Decimal = match price.plus(value = Decimal(value = 0.20)) {
   Result.Ok(sum: Decimal) -> sum
   Result.Error -> price
 }
@@ -4497,13 +4497,13 @@ variable total: Decimal = match price.add(value = Decimal(value = 0.20)) {
 
 [Back to Decimal](#decimal)
 
-##### subtract (Decimal)
+##### minus (Decimal)
 
 Subtracts a number. The result keeps the larger scale.
 
 <!-- skip -->
 ```typescript
-function (number: Decimal) subtract(value: Decimal): Result<Decimal, OverflowError>
+function (number: Decimal) minus(value: Decimal): Result<Decimal, OverflowError>
 ```
 
 ```typescript
@@ -4514,18 +4514,18 @@ from vex import Result
 variable balance: Decimal = Decimal(value = 100.00)
 
 // Result.Ok(value = 75.50)
-variable after_payment: Result<Decimal, OverflowError> = balance.subtract(value = Decimal(value = 24.50))
+variable after_payment: Result<Decimal, OverflowError> = balance.minus(value = Decimal(value = 24.50))
 ```
 
 [Back to Decimal](#decimal)
 
-##### multiply (Decimal)
+##### multiplied_by (Decimal)
 
 Multiplies by a number, keeping every digit: the result's scale is the sum of both scales. Past 18 digits after the dot, it is an `OverflowError`.
 
 <!-- skip -->
 ```typescript
-function (number: Decimal) multiply(value: Decimal): Result<Decimal, OverflowError>
+function (number: Decimal) multiplied_by(value: Decimal): Result<Decimal, OverflowError>
 ```
 
 ```typescript
@@ -4536,18 +4536,18 @@ from vex import Result
 variable price: Decimal = Decimal(value = 19.90)
 
 // Result.Ok(value = 23.880)
-variable with_tax: Result<Decimal, OverflowError> = price.multiply(value = Decimal(value = 1.2))
+variable with_tax: Result<Decimal, OverflowError> = price.multiplied_by(value = Decimal(value = 1.2))
 ```
 
 [Back to Decimal](#decimal)
 
-##### divide (Decimal)
+##### divided_by (Decimal)
 
 Divides by a number, keeping `scale` digits after the dot, from 0 to 18, rounded with `rounding`. It fails with a `DivisionError`: a `DivisionByZeroError`, or an `OverflowError` when the result does not fit.
 
 <!-- skip -->
 ```typescript
-function (number: Decimal) divide(value: Decimal, scale: Integer, rounding: Rounding): Result<Decimal, DivisionError>
+function (number: Decimal) divided_by(value: Decimal, scale: Integer, rounding: Rounding): Result<Decimal, DivisionError>
 ```
 
 ```typescript
@@ -4559,7 +4559,7 @@ from vex import Rounding
 variable bill: Decimal = Decimal(value = 100.00)
 
 // Result.Ok(value = 33.33)
-variable share: Result<Decimal, DivisionError> = bill.divide(value = Decimal(value = 3), scale = 2, rounding = Rounding.HalfEven)
+variable share: Result<Decimal, DivisionError> = bill.divided_by(value = Decimal(value = 3), scale = 2, rounding = Rounding.HalfEven)
 ```
 
 [Back to Decimal](#decimal)
@@ -5579,7 +5579,7 @@ variable words: List<String> = ["a", "cup", "of", "tea"]
 
 // 9
 variable letters: Integer = words.aggregate(start = 0, with = function (word: String, total: Integer): Integer {
-  return match total.add(value = word.length()) {
+  return match total.plus(value = word.length()) {
     Result.Ok(sum: Integer) -> sum
     Result.Error -> total
   }
@@ -6678,7 +6678,7 @@ async function (seconds: Integer) countdown(): Result<Nothing, OutputError> {
   try await Output.log(message = "${seconds}")
   await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Seconds))
 
-  return match seconds.subtract(value = 1) {
+  return match seconds.minus(value = 1) {
     Result.Ok(next: Integer) -> match next.is_greater_than(value = 0) {
       Boolean.True -> {
         return again await next.countdown()
@@ -7502,7 +7502,7 @@ type Counting {
 async function (counting: Counting) count(total: Integer): Result<Integer, CountError> {
   return match try await counting.reader.next() {
     Maybe.Some(value: Line) -> {
-      variable next: Integer = try total.add(value = 1)
+      variable next: Integer = try total.plus(value = 1)
 
       return again await Counting(reader = value.next()).count(total = next)
     }
@@ -7747,7 +7747,7 @@ type Counting {
 async function (counting: Counting) count(total: Integer): Result<Integer, CountError> {
   return match try await counting.reader.next() {
     Maybe.Some(value: InputLine) -> {
-      variable next: Integer = try total.add(value = 1)
+      variable next: Integer = try total.plus(value = 1)
 
       return again await Counting(reader = value.next()).count(total = next)
     }

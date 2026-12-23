@@ -36,11 +36,11 @@ async function (waiter: Waiter) wait(full: Sender<Note>, empty: Channel<Note>, l
             }
 
             variable count: Integer = match received {
-                Result.Ok -> try timeouts.add(value = gave_up)
-                Result.Error -> try timeouts.add(value = gave_up)
+                Result.Ok -> try timeouts.plus(value = gave_up)
+                Result.Error -> try timeouts.plus(value = gave_up)
             }
 
-            variable next: Integer = try left.subtract(value = 1)
+            variable next: Integer = try left.minus(value = 1)
 
             return again await waiter.wait(full = full, empty = empty, left = next, timeouts = count)
         }

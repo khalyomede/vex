@@ -4,7 +4,7 @@ from vex import DivisionByZeroError
 from vex import DivisionError
 from vex import Result
 
-return match 6.divide(value = 3) {
+return match 6.divided_by(value = 3) {
     Result.Ok -> 0
     Result.Error(error: DivisionError) -> match error {
         DivisionByZeroError -> 1

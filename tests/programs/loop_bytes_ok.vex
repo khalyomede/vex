@@ -15,7 +15,7 @@ type Download {
 function (download: Download) receive(chunks: Integer, last: Bytes): Result<Bytes, OverflowError> {
     return match chunks.is_greater_than(value = 0) {
         Boolean.True -> {
-            variable next: Integer = try chunks.subtract(value = 1)
+            variable next: Integer = try chunks.minus(value = 1)
             variable chunk: Bytes = "chunk ${chunks} of ${download.name}".to_bytes()
             variable both: Bytes = last.append(value = chunk)
 

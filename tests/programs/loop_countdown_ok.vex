@@ -14,7 +14,7 @@ type Rocket {
 function (rocket: Rocket) countdown(seconds: Integer, text: String): Result<String, OverflowError> {
     return match seconds.is_greater_than(value = 0) {
         Boolean.True -> {
-            variable next: Integer = try seconds.subtract(value = 1)
+            variable next: Integer = try seconds.minus(value = 1)
 
             return again rocket.countdown(seconds = next, text = "${seconds}")
         }

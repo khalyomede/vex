@@ -9,7 +9,7 @@ type Counter {
 }
 
 function Counter.new(start: Integer): Result<Counter, OverflowError> {
-    variable next: Integer = try start.add(value = 1)
+    variable next: Integer = try start.plus(value = 1)
 
     return Result.Ok(value = Counter { value = next })
 }
