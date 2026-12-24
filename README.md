@@ -8884,6 +8884,15 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **`File(...).aggregate_lines(start =, with =)`**: a function run on each line, like `aggregate` on a list, without writing the loop. Waits for unnamed unions, for its errors: those of reading and those of the function.
   - [ ] **Deleting what a folder holds**: like `Directory.delete(only_if_empty = Boolean.False)`, and whether `File.delete` takes the same argument. To discuss: the names, and which value is the safe default, with default values above.
   - [ ] **Freeing a value in the middle of a statement**: right at its last use, not when the statement ends. Lists, maps and sets already hand their memory over to `append` and `with`; the rest still waits for the end of the statement.
+  - [ ] **Less memory, and faster programs**: what was measured and is left to do, the largest gain first.
+    - [ ] **A `Maybe` without a block of its own**: each `Maybe.Some` takes memory, even for an `Integer`, and most are read at once and freed. Without it, reading a list with `get` is about 10 times faster. A type holding itself, like a `Node` with a `Maybe<Node>`, still needs the block.
+    - [ ] **Lists and maps in `vexc --run` and the playground**: `get` reads a list or a map from its start each time, and `append` copies the list. Building a list of 16,000 items, then reading them one by one, takes 1.3 seconds, and less than a millisecond once compiled.
+    - [ ] **More functions in place**: `without`, `filter`, `map`, and `union`, `intersection` and `difference` on sets always make a new list, map or set, even when nothing else uses the first one. A text growing in a loop is copied each time too.
+    - [ ] **JSON read straight into your types**: `parse_json` first reads the whole text into a tree, then makes your values from it, so both are in memory at once.
+    - [ ] **Functions with very many variables**: the time to compile one grows faster than its size. One function with 1,500 variables takes 9 seconds, before the C compiler starts.
+    - to discuss: short texts kept in the variable itself, up to 15 bytes, without memory of their own. Every built-in reading a text would change, and texts of all sizes would be a little slower to read;
+    - to discuss: a `${...}` written straight into the output, a file or a response, without making the text first. Making it takes about a tenth of the time of writing it, so there is little to win, except for very large texts;
+    - to discuss: instructions working on 16 bytes at once, or more (SIMD), to check texts, read JSON and search in a text. Checking texts already works on 8 bytes at once, in plain C, which is most of the gain. They would need code for each kind of processor.
 - **1.0**
   - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
   - [ ] **The rest of the language server**: the type and the documentation of a value or a function on hover, going to a definition, and completion, with setups for other editors, like Neovim, Zed and Helix.
