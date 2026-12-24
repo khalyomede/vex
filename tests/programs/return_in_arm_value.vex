@@ -1,0 +1,20 @@
+platform console
+
+from vex import Integer
+from vex import Maybe
+from vex import String
+
+type Program {}
+
+variable program: Program = Program()
+
+function (program: Program) f(found: Maybe<Integer>): String {
+    variable text: String = match found {
+        Maybe.Some(n: Integer) -> return "${n}"
+        Maybe.None -> "nothing"
+    }
+
+    return "Found ${text}"
+}
+
+return 0

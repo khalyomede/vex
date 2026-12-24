@@ -965,6 +965,9 @@ let parse (toks : (token * pos) array) : program =
     | Ident "yield" ->
         fail pos
           "'yield' gives a block arm its value, so it starts a line inside an arm block: Result.Ok -> { ... yield value }"
+    | Ident "return" ->
+        fail pos
+          "'return' is not a value: it leaves the whole function, right away. It starts a line of its own, followed by the value the function gives."
     | Ident "function" when peek2 () = Sym "(" -> lambda pos false
     | Ident "async" when peek2 () = Ident "function" -> advance (); lambda pos true
     | Ident ("function" | "async") ->
@@ -1231,16 +1234,27 @@ let parse (toks : (token * pos) array) : program =
       else None
     in
     (pattern, binding, arm_pos)
+  (* What follows an arm's arrow: a block, or a value. "return" and "again" are neither, so
+     they say what an arrow expects, and that leaving the function takes a block. *)
   and arm_body () =
-    if peek () = Sym "{" then begin
-      advance ();
-      let stmts = ref [] in
-      while peek () <> Sym "}" && peek () <> Eof do stmts := stmt () :: !stmts done;
-      let close = here () in
-      expect_sym "}";
-      Block (List.rev !stmts, close)
-    end
-    else Value (expr ())
+    let block = "To leave the function, an arm needs a block: steps between braces, the last one being 'return'." in
+    match peek () with
+    | Sym "{" ->
+        advance ();
+        let stmts = ref [] in
+        while peek () <> Sym "}" && peek () <> Eof do stmts := stmt () :: !stmts done;
+        let close = here () in
+        expect_sym "}";
+        Block (List.rev !stmts, close)
+    | Ident "return" ->
+        fail (here ())
+          ("Right after its arrow, an arm gives the match a value. 'return' gives it none: it leaves the whole function, right away.\n"
+           ^ block)
+    | Ident "again" ->
+        fail (here ())
+          ("Right after its arrow, an arm gives the match a value. 'again' gives it none: it runs the whole function again, as a loop, so it only follows 'return'.\n"
+           ^ block)
+    | _ -> Value (expr ())
   and stmt () : stmt =
     let pos = here () in
     match peek () with
@@ -1278,6 +1292,15 @@ let parse (toks : (token * pos) array) : program =
         Return (pos, e)
     | Ident "yield" ->
         advance ();
+        (match peek () with
+         | Ident "return" ->
+             fail (here ())
+               "'yield' gives the arm its value, and the function goes on. 'return' leaves the whole function, and the arm gives no value.\n\
+                A block ends with one or the other, never both."
+         | Ident "again" ->
+             fail (here ())
+               "'yield' gives the arm its value, and the function goes on. 'again' runs the whole function again, as a loop, so it only follows 'return'."
+         | _ -> ());
         Yield (pos, expr ())
     | Ident "from" -> fail pos "Imports must come before any other code."
     | _ -> Expr_stmt (expr ())

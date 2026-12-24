@@ -1,0 +1,3 @@
+y_yield_again.vex:15:19
+'yield' gives the arm its value, and the function goes on. 'again' runs the whole function again, as a loop, so it only follows 'return'.
+(does not compile)

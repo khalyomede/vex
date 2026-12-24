@@ -1,0 +1,3 @@
+return_as_value.vex:5:23
+'return' is not a value: it leaves the whole function, right away. It starts a line of its own, followed by the value the function gives.
+(does not compile)

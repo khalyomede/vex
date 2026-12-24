@@ -1,0 +1,4 @@
+return_in_shared_arm_value.vex:18:24
+Right after its arrow, an arm gives the match a value. 'return' gives it none: it leaves the whole function, right away.
+To leave the function, an arm needs a block: steps between braces, the last one being 'return'.
+(does not compile)

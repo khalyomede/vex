@@ -1,0 +1,25 @@
+platform console
+
+from vex import Integer
+
+enumerable Status {
+    Pending
+    Paid
+    Refused
+}
+
+type Program {}
+
+variable program: Program = Program()
+
+function (program: Program) f(status: Status): Integer {
+    variable n: Integer = match status {
+        Status.Pending
+        Status.Paid -> return 1
+        Status.Refused -> 2
+    }
+
+    return n
+}
+
+return 0

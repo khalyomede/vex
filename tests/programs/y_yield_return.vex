@@ -1,0 +1,15 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+variable b: Boolean = Boolean.True
+
+variable n: Integer = match b {
+    Boolean.True -> {
+        yield return 3
+    }
+    Boolean.False -> 2
+}
+
+return 0

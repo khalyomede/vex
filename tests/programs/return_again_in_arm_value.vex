@@ -1,0 +1,17 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+type Counter {}
+
+function (counter: Counter) down(n: Integer): Result<Integer, OverflowError> {
+    return match n.is_greater_than(value = 0) {
+        Boolean.True -> return again counter.down(n = 0)
+        Boolean.False -> Result.Ok(value = n)
+    }
+}
+
+return 0
