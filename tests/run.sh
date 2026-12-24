@@ -5,10 +5,11 @@
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh maybe list  tests whose name has "maybe" or "list"
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh --update    rewrites the .expected files
 #   docker compose run --rm --entrypoint sh ocaml tests/run.sh --no-asan   compiles without AddressSanitizer: faster
-#   docker compose run --rm --entrypoint sh ocaml-5.3 tests/run.sh         every test, with OCaml 5.3 instead of 5.5
+#   docker compose run --rm --entrypoint sh ocaml-5.3 tests/run.sh         every test, with OCaml 5.3: before each release
 #
 # OCaml 5.3 is the oldest version supported: Debian 13 installs it, and Ubuntu 26.04 has
-# 5.4. So the compiler uses nothing that came later, and its tests must pass with 5.3 too.
+# 5.4. The tests are run with it before each release, not after every change. Until 1.0,
+# 5.3 is dropped as soon as something newer makes the compiler simpler or faster.
 #
 # Each test has a .expected file next to it: the compiler's message when the program must
 # not compile, or what the program prints followed by its exit code. A program that runs
