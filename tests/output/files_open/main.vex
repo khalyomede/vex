@@ -1,0 +1,50 @@
+platform console
+
+from vex import File
+from vex import FileOpenError
+from vex import FileWriteError
+from vex import FileWriter
+from vex import Input
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Path
+from vex import Result
+from vex import String
+
+union NoteError {
+    FileOpenError
+    FileWriteError
+}
+
+// Prints and reads while a file is open: the file only gets its own lines, even when the
+// output and the input are closed.
+async function (line: String) note(): Result<Nothing, NoteError> {
+    variable file: File = File(path = Path(value = "notes.txt"))
+
+    try await file.overwrite(content = "")
+
+    variable writer: FileWriter = try await file.writer()
+
+    variable printed: String = match await Output.log(message = line) {
+        Result.Ok -> "The output took a line."
+        Result.Error -> "The output failed."
+    }
+
+    variable read: String = match await Input.line() {
+        Result.Ok(typed: Maybe<String>) -> match typed {
+            Maybe.Some -> "The input gave a line."
+            Maybe.None -> "The input ended."
+        }
+        Result.Error -> "The input failed."
+    }
+
+    try await writer.append_line(line = printed)
+
+    return await writer.append_line(line = read)
+}
+
+return match await "printed".note() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

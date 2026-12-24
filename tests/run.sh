@@ -47,7 +47,9 @@
 #                                  its exit code, or the compiler's message
 #   tests/output/name/main.vex     a program whose output fails: its exit code, compiled then
 #                                  with vexc --run, when the disk is full, when the pipe is
-#                                  closed, and when a file grows too large
+#                                  closed, when a file grows too large, and when it starts
+#                                  with its output, then its input and stderr too, closed;
+#                                  then its notes.txt, when it writes one
 #   tests/runtime/name/test.c      the C runtime itself: test.c includes the main.c vexc
 #                                  writes for the folder's main.vex, and prints what it
 #                                  checks; then its exit code, and the values left alive
@@ -315,6 +317,7 @@ failing_outputs() {
       cd "$1" || exit
       export VEX_LEAKS="$work/alive"
       left() { [ $how = compiled ] && echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"; rm -f "$work/alive"; }
+      exec < /dev/null
       timeout 20 $3 2>&1 > /dev/full
       echo "full disk: exit $?"
       left
@@ -327,6 +330,13 @@ failing_outputs() {
       (trap '' XFSZ; ulimit -f 1; exec timeout 20 $3 2>&1 > file)
       echo "file too large: exit $?, $(wc -c < file) bytes written"
       left
+      timeout 20 $3 2>&1 >&-
+      echo "closed output: exit $?"
+      left
+      timeout 20 $3 <&- >&- 2>&-
+      echo "everything closed: exit $?"
+      left
+      if [ -f notes.txt ]; then cat notes.txt; fi
     )
   done
 }

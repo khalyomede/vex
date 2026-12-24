@@ -15630,6 +15630,14 @@ static void vex_on_signal(int sig) {
   if (write(vex_wake[1], &byte, 1) < 0) {}
   errno = saved;
 }
+/* stdin, stdout and stderr, when the program starts with some closed: the next descriptor
+   opened would take their place, like a file that would then receive what the program
+   prints. /dev/null takes it instead, opened the wrong way around, so reading or writing it
+   fails with EBADF, as when it is closed. open gives the lowest one free, so each its own. */
+static void vex_standard_files_start(void) {
+  for (int fd = STDIN_FILENO; fd <= STDERR_FILENO; fd++)
+    if (fcntl(fd, F_GETFD) < 0 && open("/dev/null", fd == STDIN_FILENO ? O_WRONLY : O_RDONLY) < 0) return;
+}
 /* Open files: the soft limit goes up to the hard one when a program starts, like Go and
    nginx do, so a server holds as many connections as the system lets it rather than 1024
    (Linux) or 256 (macOS). macOS refuses a limit above OPEN_MAX for some hard limits. */
@@ -15901,7 +15909,7 @@ static const char *vex_concat(int count, ...) {
       Buffer.contents prototypes;
       Buffer.contents bodies;
       "\nint main(void) {\n  /* A closed pipe must become Result.Error, not kill the program. */\n";
-      "  signal(SIGPIPE, SIG_IGN);\n  vex_stack_start();\n  vex_leaks_start();\n  vex_signals_start();\n  vex_open_files_start();\n";
+      "  signal(SIGPIPE, SIG_IGN);\n  vex_standard_files_start();\n  vex_stack_start();\n  vex_leaks_start();\n  vex_signals_start();\n  vex_open_files_start();\n";
       main_body;
       "}\n";
     ]
@@ -16803,6 +16811,17 @@ let write_output line =
           go at
   in
   go 0
+
+(* The standard descriptors closed when vexc started are taken by /dev/null, like by the C
+   runtime's vex_standard_files_start, so nothing the program opens takes their place. *)
+let hold_standard_files () =
+  List.iter
+    (fun (fd, wrong_way) ->
+      match Unix.fstat fd with
+      | exception Unix.Unix_error (Unix.EBADF, _, _) -> (
+          try ignore (Unix.openfile "/dev/null" [ wrong_way ] 0) with Unix.Unix_error _ -> ())
+      | _ | (exception Unix.Unix_error _) -> ())
+    [ (Unix.stdin, Unix.O_WRONLY); (Unix.stdout, Unix.O_RDONLY); (Unix.stderr, Unix.O_RDONLY) ]
 
 (* The error of a failed write, the same as in output_errors. OCaml has no name for EDQUOT,
    only its message. *)
@@ -18859,6 +18878,7 @@ let interpret (prog : program) (c : checked) ~(print : string -> unit) : int =
     signals;
   (* Writing to a closed pipe is an error the program sees, instead of a signal ending it. *)
   Sys.set_signal Sys.sigpipe Sys.Signal_ignore;
+  hold_standard_files ();
   let code = start_program prog c ~print in
   let rec go () = match run_tasks () with [] -> () | waits -> native_block waits; go () in
   go ();

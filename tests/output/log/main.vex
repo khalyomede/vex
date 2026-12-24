@@ -57,11 +57,11 @@ return match failure.error {
         Boolean.True -> 4
         Boolean.False -> 5
     }
+    FileDescriptorUnavailableError -> 6
     ConnectionResetError
     DestinationUnavailableError
     DeviceError
     DeviceNotFoundError
-    FileDescriptorUnavailableError
     FileNotDownloadedError
     InvalidOutputError
     NetworkDownError

@@ -1,0 +1,21 @@
+== compiled ==
+full disk: exit 0
+values alive at the end: 0
+closed pipe: exit 0
+values alive at the end: 0
+file too large: exit 0, 8 bytes written
+values alive at the end: 0
+closed output: exit 0
+values alive at the end: 0
+everything closed: exit 0
+values alive at the end: 0
+The output failed.
+The input failed.
+== run ==
+full disk: exit 0
+closed pipe: exit 0
+file too large: exit 0, 8 bytes written
+closed output: exit 0
+everything closed: exit 0
+The output failed.
+The input failed.
