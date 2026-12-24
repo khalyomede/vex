@@ -86,8 +86,8 @@ with(value = <value>), without(value = <value>), union(value = <Set>), intersect
 difference(value = <Set>), values().
 
 errors_did_you_mean.vex:91:23
-A Maybe has no function "value_ro". Did you mean 'value_or'? It has: value_or(default = <value>), or_error(error = <error>), equals(value = <Maybe>).
-To see what it holds, match it: Maybe.Some(value) -> ... Maybe.None -> ...
+A Maybe has no function "to_jsn". Did you mean 'to_json'?
+To see what it holds, match it: Maybe.Some(value: String) -> ... Maybe.None -> ...
 
 errors_did_you_mean.vex:92:23
 Person has no function "to_jsn". Did you mean 'to_json'? Add one: function (person: Person) to_jsn(...): Type { ... }

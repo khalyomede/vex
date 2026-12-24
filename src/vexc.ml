@@ -153,7 +153,8 @@
    Result.Ok(value = x), Result.Error(value = e) and Maybe.Some(value = x) name their value
    like any argument. In a match, Result.Ok(total: Integer) -> names it with its type.
    Maybe<T> is Maybe.Some(value = ...) or Maybe.None, matched like a Result; list.get,
-   first, last and find give one. value_or(default =) and or_error(error =) unwrap it.
+   first, last and find give one. A match is the only way to read it: it has no functions
+   to unwrap or compare it.
    Patterns written one per line, binding nothing, share the arm after the last one.
    An enumerable declares its own variants, one per line, which are only names:
    enumerable InvoiceStatus { Pending  Paid }, written InvoiceStatus.Paid and matched the
@@ -168,7 +169,8 @@
    Two enumerable values are compared with a.equals(value = b) or Assert.equal: the same
    variant. Two values of a declared type are compared field by field, deeply through
    lists, Maybe and unions, which compare the type of their values first.
-   Lists, Maybe values and Booleans have equals too; Assert.equal compares them all.
+   Lists and Booleans have equals too, but not a Maybe: match it, then compare its value.
+   Assert.equal compares them all.
    A String has length() (in symbols), is_empty(), contains, starts_with, ends_with
    (value =), split(separator =), which gives a List<String>, and to_symbols().
    Any value with a to_string() can go inside "${...}".
@@ -4449,7 +4451,7 @@ and infer_desc ctx env e : ty =
       | (T_http_request | T_http_response) when m = "json" && args = [] && (match e.ty with Some (T_result _) -> true | _ -> false) -> Option.get e.ty
       | T_http_request when m = "json" -> fail e.pos "json reads the body into a type, written after its name: request.json<Book>()"
       | T_http_response when m = "json" -> fail e.pos "json reads the body into a type, written after its name: response.json<Book>()"
-      | (T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _) when m = "equals" ->
+      | (T_enum _ | T_user _ | T_oneof _ | T_list _ | T_map _ | T_entry _ | T_set _) when m = "equals" ->
           check ctx env ((named_args e.pos (target ^ ".equals") [ "value" ] args) "value") t;
           comparable ctx.unions e.pos t;
           T_boolean
@@ -4492,23 +4494,11 @@ and infer_desc ctx env e : ty =
       | T_list item -> list_method ctx env e (target ^ "." ^ m) item m args
       | T_map (k, v) -> map_method ctx env e (target ^ "." ^ m) k v m args
       | T_set t -> set_method ctx env e (target ^ "." ^ m) t m args
-      | T_maybe inner -> (
-          match m with
-          | "value_or" ->
-              check ctx env ((named_args e.pos (target ^ ".value_or") [ "default" ] args) "default") inner;
-              inner
-          | "or_error" -> (
-              let a = (named_args e.pos (target ^ ".or_error") [ "error" ] args) "error" in
-              match infer ctx env a with
-              | t when is_error t -> T_result (inner, t)
-              | T_async _ -> never_awaited a.pos
-              | t ->
-                  fail a.pos
-                    (sprintf "or_error needs the error to give when there is no value, like or_error(error = NotFoundError()), but this is %s."
-                       (with_article (show_ty t))))
-          | _ ->
-              fail e.pos
-                (did_you_mean m [ "value_or"; "or_error"; "equals"; "to_json" ] (sprintf "A Maybe has no function \"%s\". It has: value_or(default = <value>), or_error(error = <error>), equals(value = <Maybe>).\nTo see what it holds, match it: Maybe.Some(value) -> ... Maybe.None -> ..." m)))
+      (* A Maybe is read with a match, never unwrapped or compared by a function. *)
+      | T_maybe inner ->
+          fail e.pos
+            (did_you_mean m [ "to_json" ]
+               (sprintf "A Maybe has no function \"%s\".\nTo see what it holds, match it: Maybe.Some(value: %s) -> ... Maybe.None -> ..." m (show_ty inner)))
       | t when is_error t && m = "message" && declared ctx.unions t = None ->
           (* Every error describes itself: built-in ones with a built-in text. *)
           let (_ : string -> expr) = named_args e.pos (target ^ ".message") [] args in
@@ -6732,15 +6722,11 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     | Method (recv, m, args) -> (
         let rv = eval env recv in
         match rv with
-        | (V_variant _ | V_list _ | V_some _ | V_none) when m = "equals" -> V_bool (same rv (eval env (List.hd args).value))
+        | (V_variant _ | V_list _) when m = "equals" -> V_bool (same rv (eval env (List.hd args).value))
         | V_list items -> list_builtin items m (List.map (fun a -> (a.arg_name, eval env a.value)) args)
         | V_builtin_error n when m = "message" -> V_string (List.assoc n builtin_messages)
         | V_record (n, _) when m = "equals" && not (Hashtbl.mem c.methods_tbl (n, "equals")) ->
             V_bool (same rv (eval env (List.hd args).value))
-        | V_some v when m = "value_or" -> v
-        | V_none when m = "value_or" -> eval env (List.hd args).value
-        | V_some v when m = "or_error" -> V_ok v
-        | V_none when m = "or_error" -> V_error (eval env (List.hd args).value)
         | V_record (n, _) when m = "message" && Hashtbl.mem c.methods_tbl (n, "message") ->
             let f, _, _ = Hashtbl.find c.methods_tbl (n, "message") in
             run f [ (receiver_name f, rv) ]
@@ -12073,7 +12059,7 @@ let generate (prog : program) (c : checked) : string =
           "({ %s %s = %s; %s %s; vex_Json %s; VexError %s; const char *%s = vex_http_json_text(%s->headers, %s->body, &%s); %sif (!%s) %s = (%s){ .ok = 0, .error = %s }; else { if (!vex_json_parse(%s, &%s, &%s)) %s = (%s){ .ok = 0, .error = %s }; else { vex_JsonPath %s = { 0, 0, -1 }; %s %s; if (%s(&%s, &%s, &%s, &%s)) %s = (%s){ .ok = 1, .value = %s }; else %s = (%s){ .ok = 0, .error = %s }; vex_json_free(&%s); } vex_release_text(%s); } %s; })"
           (c_type ht) q (gen ret receiver) (c_type rt) r j er x q q er (release ht q) x r (c_type rt) er x j er r (c_type rt) er root (c_type t) v
           (json_reader t) j root v er r (c_type rt) v r (c_type rt) er j x r
-    | Method (receiver, "equals", [ a ]) when (match ty_of receiver with T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
+    | Method (receiver, "equals", [ a ]) when (match ty_of receiver with T_enum _ | T_user _ | T_oneof _ | T_list _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
         let t = ty_of receiver and x = fresh () and y = fresh () and r = fresh () in
         sprintf "({ %s %s = %s; %s %s = %s; int %s = %s; %s%s%s; })" (c_type t) x (gen ret receiver) (c_type t) y (gen ret a.value) r
           (eq t x y) (release t x) (release t y) r
@@ -12101,24 +12087,6 @@ let generate (prog : program) (c : checked) : string =
         gen_map_method ret receiver m args
     | Method (receiver, m, args) when (match ty_of receiver with T_set _ -> true | _ -> false) ->
         gen_set_method ret receiver m args
-    | Method (receiver, m, [ a ]) when (match ty_of receiver with T_maybe _ -> true | _ -> false) -> (
-        (* The receiver, then the argument: both are always evaluated, like any argument. *)
-        let mt = ty_of receiver in
-        let t = match mt with T_maybe t -> t | _ -> assert false in
-        let mv = fresh () and av = fresh () in
-        let pre = sprintf "%s %s = %s; %s %s = %s; " (c_type mt) mv (gen ret receiver) (c_type (ty_of a.value)) av (gen ret a.value) in
-        let inside = share t (sprintf "*(%s *)%s.value" (c_type t) mv) in
-        match m with
-        | "value_or" when counted t ->
-            let r = fresh () in
-            sprintf "({ %s%s %s; if (%s.value) { %s = %s; %s} else %s = %s; %s%s; })" pre (c_type t) r mv r inside
-              (release t av) r av (release mt mv) r
-        | "value_or" -> let r = fresh () in sprintf "({ %s%s %s = %s.value ? %s : %s; %s%s; })" pre (c_type t) r mv inside av (release mt mv) r
-        | _ ->
-            let rt = ty_of e and r = fresh () in
-            let et = ty_of a.value in
-            sprintf "({ %s%s %s; if (%s.value) { %s = (%s){ .ok = 1, .value = %s }; %s} else %s = (%s){ .ok = 0, .error = %s }; %s%s; })"
-              pre (c_type rt) r mv r (c_type rt) inside (release et av) r (c_type rt) av (release mt mv) r)
     (* A field holding a function: called with the values it was created among. *)
     | Method (receiver, m, args)
       when (match ty_of receiver with
@@ -18693,10 +18661,6 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         | V_list items -> list_method e recv items m av
         | V_map entries -> map_method entries m av
         | V_set items -> set_method items m av
-        | V_some v when m = "value_or" -> v
-        | V_none when m = "value_or" -> arg "default"
-        | V_some v when m = "or_error" -> V_ok v
-        | V_none when m = "or_error" -> V_error (arg "error")
         | (V_builtin_error _ | V_message_error _) when m = "message" -> V_string (message_of call_method rv)
         (* A field holding a function. *)
         | V_record (_, fs) when (match List.assoc_opt m fs with Some (V_lambda _) -> true | _ -> false) ->

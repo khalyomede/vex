@@ -12,9 +12,18 @@ from vex import String
 // A Maybe taken out of a list or a map has its own share of the item.
 variable words: List<String> = ["first", "second", "last"]
 variable numbers: Map<String, Integer> = ["one": 1, "two": 2]
-variable first: String = words.first().value_or(default = "none")
+
+variable first: String = match words.first() {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "none"
+}
+
 variable last: Maybe<String> = words.last()
-variable missing: String = words.get(index = 9).value_or(default = "missing")
+
+variable missing: String = match words.get(index = 9) {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "missing"
+}
 
 variable found: String = match words.find(with = function (word: String): Boolean {
     return word.starts_with(value = "s")
@@ -23,7 +32,10 @@ variable found: String = match words.find(with = function (word: String): Boolea
     Maybe.None -> "nothing"
 }
 
-variable two: Integer = numbers.get(key = "two").value_or(default = 0)
+variable two: Integer = match numbers.get(key = "two") {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> 0
+}
 
 variable end: String = match last {
     Maybe.Some(value: String) -> value

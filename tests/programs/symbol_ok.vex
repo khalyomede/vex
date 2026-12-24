@@ -4,6 +4,7 @@ from vex import Boolean
 from vex import ConversionError
 from vex import Integer
 from vex import List
+from vex import Maybe
 from vex import Output
 from vex import OutputError
 from vex import Result
@@ -48,7 +49,11 @@ variable decomposed_codes: String = decomposed.codes().map(with = function (code
     return code.to_string()
 }).join(separator = ", ")
 
-variable same: Boolean = symbols.get(index = 1).value_or(default = flag).equals(value = flag)
+variable same: Boolean = match symbols.get(index = 1) {
+    Maybe.Some(value: Symbol) -> value.equals(value = flag)
+    Maybe.None -> Boolean.False
+}
+
 variable family: Integer = "👨‍👩‍👧 and 👍🏽!".length()
 variable split: String = "a🇫🇷b".split(separator = "").join(separator = "|")
 variable hindi: Integer = "क्षि".length()

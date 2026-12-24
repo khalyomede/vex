@@ -1,0 +1,14 @@
+maybe_no_functions.vex:12:27
+A Maybe has no function "value_or".
+To see what it holds, match it: Maybe.Some(value: Integer) -> ... Maybe.None -> ...
+
+maybe_no_functions.vex:13:52
+A Maybe has no function "or_error".
+To see what it holds, match it: Maybe.Some(value: Integer) -> ... Maybe.None -> ...
+
+maybe_no_functions.vex:14:26
+A Maybe has no function "equals".
+To see what it holds, match it: Maybe.Some(value: Integer) -> ... Maybe.None -> ...
+
+3 errors.
+(does not compile)

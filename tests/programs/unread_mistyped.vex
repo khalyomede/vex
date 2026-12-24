@@ -8,6 +8,10 @@ variable numbers: List<Integer> = [1, 2]
 
 // Read under a mistyped name: only that name is reported.
 variable first: Maybe<Integer> = numbers.first()
-variable shown: Integer = frist.value_or(default = 0)
+
+variable shown: Integer = match frist {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> 0
+}
 
 return 0

@@ -873,7 +873,7 @@ variable price: Maybe<Decimal> = prices.get(key = "apple")
 
 ##### Maybe values
 
-A `Maybe` is a value that may be missing: `Maybe.Some(value = ...)` or `Maybe.None`. It replaces the `null` of other languages. See [Absent values](#absent-values-maybe), and its functions in [Maybe](#maybe).
+A `Maybe` is a value that may be missing: `Maybe.Some(value = ...)` or `Maybe.None`. It replaces the `null` of other languages. You read it with [match](#conditions). See [Absent values](#absent-values-maybe).
 
 ```typescript
 from vex import List
@@ -885,7 +885,10 @@ variable names: List<String> = ["Ada", "Grace"]
 // Maybe.Some(value = "Ada")
 variable first: Maybe<String> = names.first()
 
-variable shown: String = first.value_or(default = "nobody")
+variable shown: String = match first {
+  Maybe.Some(value: String) -> value
+  Maybe.None -> "nobody"
+}
 ```
 
 [Back to Types](#types)
@@ -1101,7 +1104,10 @@ from vex import Result
 from vex import String
 
 variable name: String = match await Input.line() {
-  Result.Ok(line: Maybe<String>) -> line.value_or(default = "stranger")
+  Result.Ok(line: Maybe<String>) -> match line {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "stranger"
+  }
   Result.Error -> "stranger"
 }
 ```
@@ -1467,6 +1473,7 @@ from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
+from vex import Maybe
 from vex import Nothing
 from vex import Result
 from vex import ServeError
@@ -1483,7 +1490,10 @@ async function (library: Library) answer(request: HttpRequest): HttpResponse {
 
   return match path.equals(value = "/hello") {
     Boolean.True -> {
-      variable name: String = request.query().get(key = "name").value_or(default = "you")
+      variable name: String = match request.query().get(key = "name") {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "you"
+      }
 
       yield HttpResponse.text(status = HttpStatus.Ok, content = "${library.name} says hello to ${name}")
     }
@@ -1628,6 +1638,7 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import Integer
+from vex import Maybe
 from vex import Result
 from vex import String
 
@@ -1637,14 +1648,22 @@ variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http
 variable path: String = request.path()
 
 // "2"
-variable page: String = request.query().get(key = "page").value_or(default = "1")
+variable page: String = match request.query().get(key = "page") {
+  Maybe.Some(value: String) -> value
+  Maybe.None -> "1"
+}
+
 variable answer: Result<HttpResponse, HttpError> = await request.send(within = Duration(value = 5, unit = DurationUnit.Seconds))
 
 // Like "200, text/plain; charset=utf-8", or why no response came.
 variable summary: String = match answer {
   Result.Ok(response: HttpResponse) -> {
     variable code: Integer = response.status().code()
-    variable kind: String = response.headers().get(key = "content-type").value_or(default = "no content type")
+
+    variable kind: String = match response.headers().get(key = "content-type") {
+      Maybe.Some(value: String) -> value
+      Maybe.None -> "no content type"
+    }
 
     yield "${code}, ${kind}"
   }
@@ -1950,7 +1969,7 @@ Inside `new`, the value is built with its fields, written with braces: `Longitud
 
 #### Equality
 
-`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, `Maybe`, your own types, enumerables and unions, and compares everything inside them.
+`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, your own types, enumerables and unions, and compares everything inside them.
 
 ```typescript
 from vex import Boolean
@@ -1965,6 +1984,8 @@ variable a: Point = Point(x = 1.0, y = 2.0)
 variable b: Point = Point(y = 2.0, x = 1.0)
 variable same: Boolean = a.equals(value = b)
 ```
+
+A `Maybe` has no `equals`: [match](#conditions) it, then compare its value. Inside a list or one of your types, it is compared with the rest.
 
 Errors cannot be compared, and so cannot the types that hold them.
 
@@ -2770,7 +2791,11 @@ function (page: Page<T>) first(): Maybe<T> {
 }
 
 variable titles: Page<String> = Page.empty()
-variable first: String = titles.first().value_or(default = "none")
+
+variable first: String = match titles.first() {
+  Maybe.Some(value: String) -> value
+  Maybe.None -> "none"
+}
 ```
 
 The compiler works out what each type parameter stands for, from the arguments, or from where the value goes: in `variable titles: Page<String> = Page.empty()`, `T` is `String`. When nothing tells it, write the types after the name: `Page<String>.empty()`.
@@ -2828,7 +2853,7 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
 
 A Maybe is a value that may be missing: either `Maybe.Some(value = ...)` or `Maybe.None`. It replaces `null`, found in other languages: since the type says the value may be missing, you cannot forget to check.
 
-The usual way to read it is [match](#conditions). The arm of `Maybe.Some` names the value, with its type.
+You read it with [match](#conditions). The arm of `Maybe.Some` names the value, with its type.
 
 ```typescript
 from vex import List
@@ -2843,7 +2868,48 @@ variable third_name: String = match names.get(index = 2) {
 }
 ```
 
-To give a default value instead, or to turn a missing value into an error, see the functions of [Maybe](#maybe).
+The arm of `Maybe.None` gives a default value, like `"nobody"` here, or an error, in a [Result](#errors-result):
+
+```typescript
+from vex import Error
+from vex import List
+from vex import Maybe
+from vex import Result
+from vex import String
+
+type NoGuestError implements Error {}
+
+function (error: NoGuestError) message(): String {
+  return "Nobody is invited."
+}
+
+type Party {
+  guests: List<String>
+}
+
+function (party: Party) welcome(): Result<String, NoGuestError> {
+  return match party.guests.first() {
+    Maybe.Some(name: String) -> Result.Ok(value = "Welcome to the party of ${name}.")
+    Maybe.None -> Result.Error(value = NoGuestError())
+  }
+}
+```
+
+To compare it, match it too, then use the `equals` of its value:
+
+```typescript
+from vex import Boolean
+from vex import List
+from vex import Maybe
+from vex import String
+
+variable names: List<String> = ["Ada", "Grace"]
+
+variable starts_with_ada: Boolean = match names.first() {
+  Maybe.Some(name: String) -> name.equals(value = "Ada")
+  Maybe.None -> Boolean.False
+}
+```
 
 A Maybe kept in a variable that nothing reads does not compile, like a [Result](#errors-result): match it, or remove the variable.
 
@@ -3624,6 +3690,7 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Map
+from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import Result
@@ -3803,7 +3870,11 @@ type Site {
 function (site: Site) answer(request: HttpRequest): HttpResponse {
   return match request.path().equals(value = "/chat") {
     Boolean.True -> {
-      variable name: String = request.query().get(key = "name").value_or(default = "")
+      variable name: String = match request.query().get(key = "name") {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> ""
+      }
+
       variable person: Person = Person(name = name, room = site.room)
 
       yield match name.is_empty() {
@@ -6536,84 +6607,7 @@ variable same: Boolean = tags.equals(value = Set<String>().with(value = "sale").
 
 #### Maybe
 
-A Maybe is a value that may be missing. See [Absent values](#absent-values-maybe).
-
-- [value_or (Maybe)](#value_or-maybe)
-- [or_error (Maybe)](#or_error-maybe)
-- [equals (Maybe)](#equals-maybe)
-
-##### value_or (Maybe)
-
-Gives the value, or the default when there is none.
-
-<!-- skip -->
-```typescript
-function (maybe: Maybe<T>) value_or(default: T): T
-```
-
-```typescript
-from vex import List
-from vex import String
-
-variable names: List<String> = List<String>()
-
-// "nobody"
-variable shown: String = names.first().value_or(default = "nobody")
-```
-
-[Back to Maybe](#maybe)
-
-##### or_error (Maybe)
-
-Turns it into a [Result](#result): the value, or the given error when there is none. Useful with [try](#error-bubbling-try).
-
-<!-- skip -->
-```typescript
-function (maybe: Maybe<T>) or_error(error: E): Result<T, E>
-```
-
-```typescript
-from vex import Error
-from vex import List
-from vex import Result
-from vex import String
-
-type NoGuestError implements Error {}
-
-function (error: NoGuestError) message(): String {
-  return "Nobody is invited."
-}
-
-variable guests: List<String> = List<String>()
-
-// Result.Error(value = NoGuestError())
-variable host: Result<String, NoGuestError> = guests.first().or_error(error = NoGuestError())
-```
-
-[Back to Maybe](#maybe)
-
-##### equals (Maybe)
-
-Gives `Boolean.True` when both are `Maybe.None`, or both hold the same value.
-
-<!-- skip -->
-```typescript
-function (maybe: Maybe<T>) equals(value: Maybe<T>): Boolean
-```
-
-```typescript
-from vex import Boolean
-from vex import List
-from vex import String
-
-variable today: List<String> = ["Ada", "Grace"]
-variable yesterday: List<String> = ["Ada"]
-
-// Boolean.True
-variable same_first: Boolean = today.first().equals(value = yesterday.first())
-```
-
-[Back to Maybe](#maybe)
+A Maybe has no functions of its own: you read it with [match](#conditions). See [Absent values](#absent-values-maybe).
 
 [Back to API](#api)
 
@@ -8172,12 +8166,16 @@ function (request: HttpRequest) query(): Map<String, String>
 from vex import Bytes
 from vex import HttpMethod
 from vex import HttpRequest
+from vex import Maybe
 from vex import String
 
 variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books?page=2", body = Bytes(value = []))
 
 // "2"
-variable page: String = request.query().get(key = "page").value_or(default = "1")
+variable page: String = match request.query().get(key = "page") {
+  Maybe.Some(value: String) -> value
+  Maybe.None -> "1"
+}
 ```
 
 [Back to HttpRequest](#httprequest)

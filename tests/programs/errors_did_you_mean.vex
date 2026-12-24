@@ -88,7 +88,7 @@ variable e2: Integer = "abc".lenght()
 variable e3: Integer = numbers.lenght()
 variable e4: Integer = prices.lenght()
 variable e5: Integer = tags.lenght()
-variable e6: String = nickname.value_ro(default = "a")
+variable e6: String = nickname.to_jsn()
 variable e8: String = person.to_jsn()
 variable e9: Boolean = color.equal(value = color)
 

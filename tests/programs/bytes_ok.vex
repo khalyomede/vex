@@ -5,6 +5,7 @@ from vex import Bytes
 from vex import ConversionError
 from vex import Integer
 from vex import List
+from vex import Maybe
 from vex import Output
 from vex import OutputError
 from vex import Result
@@ -49,9 +50,22 @@ variable empty_length: Integer = empty.length()
 variable is_empty: Boolean = empty.is_empty()
 variable greeting_is_empty: Boolean = greeting.is_empty()
 variable hex: String = all.to_hex()
-variable first: Integer = greeting.get(index = 0).value_or(default = 0)
-variable outside: Integer = greeting.get(index = 2).value_or(default = 999)
-variable negative: Integer = greeting.get(index = -1).value_or(default = 999)
+
+variable first: Integer = match greeting.get(index = 0) {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> 0
+}
+
+variable outside: Integer = match greeting.get(index = 2) {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> 999
+}
+
+variable negative: Integer = match greeting.get(index = -1) {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> 999
+}
+
 variable same: Boolean = greeting.equals(value = "hi".to_bytes())
 variable different: Boolean = greeting.equals(value = all)
 

@@ -157,7 +157,12 @@ async function (shown: Shown) lists(): Result<Nothing, StepError> {
 
     // The list inside another list, a map or a Maybe is still there.
     variable rows: List<List<Integer>> = [same, same.append(value = 9)]
-    variable row: List<Integer> = rows.get(index = 0).value_or(default = List<Integer>()).append(value = 6)
+
+    variable row: List<Integer> = match rows.get(index = 0) {
+        Maybe.Some(value: List<Integer>) -> value.append(value = 6)
+        Maybe.None -> List<Integer>()
+    }
+
     variable longer: List<List<Integer>> = rows.append(value = row)
     variable by_name: Map<String, List<Integer>> = ["row": row]
     variable changed: Map<String, List<Integer>> = by_name.with(key = "row", value = row.append(value = 7)).with(key = "new", value = row)
@@ -168,8 +173,15 @@ async function (shown: Shown) lists(): Result<Nothing, StepError> {
         return Result.Ok(value = done)
     })
 
-    try await Output.log(message = shown.integers(of = by_name.get(key = "row").value_or(default = List<Integer>())))
-    try await Output.log(message = shown.integers(of = changed.get(key = "row").value_or(default = List<Integer>())))
+    try await Output.log(message = shown.integers(of = match by_name.get(key = "row") {
+        Maybe.Some(value: List<Integer>) -> value
+        Maybe.None -> List<Integer>()
+    }))
+
+    try await Output.log(message = shown.integers(of = match changed.get(key = "row") {
+        Maybe.Some(value: List<Integer>) -> value
+        Maybe.None -> List<Integer>()
+    }))
 
     variable maybe: Maybe<List<Integer>> = Maybe.Some(value = same)
 
@@ -208,7 +220,10 @@ async function (shown: Shown) functions(): Result<Nothing, StepError> {
     variable sums: List<Integer> = [5, 6].aggregate(start = base, with = function (n: Integer, done: List<Integer>): List<Integer> { return done.append(value = n) })
 
     variable steps: List<List<Integer>> = [5, 6].aggregate(start = [base], with = function (n: Integer, done: List<List<Integer>>): List<List<Integer>> {
-        variable last: List<Integer> = done.last().value_or(default = List<Integer>())
+        variable last: List<Integer> = match done.last() {
+            Maybe.Some(value: List<Integer>) -> value
+            Maybe.None -> List<Integer>()
+        }
 
         return done.append(value = last.append(value = n))
     })

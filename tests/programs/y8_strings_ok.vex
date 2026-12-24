@@ -45,13 +45,17 @@ return await Test.run(tests = [
 
         return Result.Ok
     }),
-    Test(name = "equals on Boolean, List and Maybe", run = function (): Result<Nothing, AssertionError> {
+    Test(name = "equals on Boolean and List", run = function (): Result<Nothing, AssertionError> {
         try Assert.true(value = Boolean.True.equals(value = Boolean.True))
         try Assert.false(value = Boolean.True.equals(value = Boolean.False))
         try Assert.true(value = [1, 2].equals(value = [1, 2]))
         try Assert.false(value = [1, 2].equals(value = [2, 1]))
-        try Assert.true(value = [1, 2].first().equals(value = Maybe.Some(value = 1)))
-        try Assert.false(value = [1, 2].get(index = 9).equals(value = Maybe.Some(value = 1)))
+
+        return Result.Ok
+    }),
+    Test(name = "Assert.equal on Maybe", run = function (): Result<Nothing, AssertionError> {
+        try Assert.equal(actual = [1, 2].first(), expected = Maybe.Some(value = 1))
+        try Assert.equal(actual = [1, 2].get(index = 9), expected = Maybe.None)
 
         return Result.Ok
     })

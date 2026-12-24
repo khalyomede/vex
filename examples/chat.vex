@@ -12,6 +12,7 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Map
+from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import Result
@@ -191,7 +192,11 @@ type Site {
 function (site: Site) answer(request: HttpRequest): HttpResponse {
     return match request.path().equals(value = "/chat") {
         Boolean.True -> {
-            variable name: String = request.query().get(key = "name").value_or(default = "")
+            variable name: String = match request.query().get(key = "name") {
+                Maybe.Some(value: String) -> value
+                Maybe.None -> ""
+            }
+
             variable person: Person = Person(name = name, room = site.room)
 
             yield match name.is_empty() {

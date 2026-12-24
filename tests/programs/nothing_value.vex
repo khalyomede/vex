@@ -20,7 +20,12 @@ variable held: Nothing = match open {
     Boolean.False -> Nothing
 }
 
-variable list: List<Integer> = [Nothing, count, absent.value_or(default = 1)]
+variable kept: Integer = match absent {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> 1
+}
+
+variable list: List<Integer> = [Nothing, count, kept]
 
 Nothing
 

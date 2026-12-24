@@ -115,7 +115,12 @@ async function (name: String) run(): Result<Nothing, AppError> {
     })
 
     variable count: Integer = logged.length()
-    variable first: Integer = found.value_or(default = 0)
+
+    variable first: Integer = match found {
+        Maybe.Some(value: Integer) -> value
+        Maybe.None -> 0
+    }
+
     variable evens: Integer = even.length()
 
     try await Output.log(message = "${count} logged, ${evens} above 2, ${first} found, ${total} in all")

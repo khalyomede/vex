@@ -3,6 +3,7 @@ platform console
 from vex import HttpResponse
 from vex import HttpStatus
 from vex import Integer
+from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import Result
@@ -17,7 +18,11 @@ function (page: Page) answer(): HttpResponse {
 }
 
 variable response: HttpResponse = Page(title = "Café & <b>bar</b>").answer()
-variable kind: String = response.headers().get(key = "content-type").value_or(default = "none")
+
+variable kind: String = match response.headers().get(key = "content-type") {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "none"
+}
 
 variable html: String = match response.text() {
     Result.Ok(value: String) -> value

@@ -55,7 +55,12 @@ variable total: String = match more.values().sum() {
 variable decimals: Map<Decimal, String> = [Decimal(value = 2.5): "two and a half"]
 variable found: Boolean = decimals.has(key = Decimal(value = 2.50))
 variable sizes: Map<Size, Integer> = [Size.Small: 1, Size.Large: 3]
-variable large: Integer = sizes.get(key = Size.Large).value_or(default = 0)
+
+variable large: Integer = match sizes.get(key = Size.Large) {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> 0
+}
+
 variable flags: Map<Symbol, Boolean> = [Symbol(value = "🇫🇷"): Boolean.True]
 variable french: Boolean = flags.has(key = Symbol(value = "🇫🇷"))
 variable same: Boolean = ["pear": Decimal(value = 2.00), "kiwi": Decimal(value = 0.5)].equals(value = fewer)
@@ -87,7 +92,12 @@ variable built: String = lengths.entries().map(with = function (entry: Entry<Str
 }).join(separator = " ")
 
 variable size: Integer = counts.length()
-variable last: Integer = counts.get(key = 17).value_or(default = -1)
+
+variable last: Integer = match counts.get(key = 17) {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> -1
+}
+
 variable nothing_left: Boolean = empty.is_empty()
 variable in_basket: Integer = basket.prices.length()
 

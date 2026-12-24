@@ -4,6 +4,7 @@ from vex import Boolean
 from vex import Integer
 from vex import List
 from vex import Map
+from vex import Maybe
 from vex import Output
 from vex import Result
 from vex import Set
@@ -20,7 +21,10 @@ function (stock: Stock) with_item(name: String, notes: List<String>): Stock {
 }
 
 function (stock: Stock) notes(name: String): String {
-    return stock.counts.get(key = name).value_or(default = ["none"]).join(separator = "+")
+    return match stock.counts.get(key = name) {
+        Maybe.Some(value: List<String>) -> value.join(separator = "+")
+        Maybe.None -> "none"
+    }
 }
 
 variable stock: Stock = Stock(shop = "Ada's", counts = ["tea": ["green", "black"], "jam": List<String>()])

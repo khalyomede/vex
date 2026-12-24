@@ -38,7 +38,11 @@ variable last: String = match people.last() {
 }
 
 variable empty: List<Integer> = List<Integer>()
-variable none_first: Integer = empty.first().value_or(default = 42)
+
+variable none_first: Integer = match empty.first() {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> 42
+}
 
 variable found_name: String = match found {
     Maybe.Some(p: Person) -> p.name

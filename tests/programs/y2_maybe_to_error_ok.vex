@@ -4,6 +4,7 @@ from vex import Boolean
 from vex import Error
 from vex import Integer
 from vex import List
+from vex import Maybe
 from vex import OverflowError
 from vex import Result
 from vex import String
@@ -24,7 +25,12 @@ union FirstDoubledError {
 }
 
 function (program: Program) first_doubled(numbers: List<Integer>): Result<Integer, FirstDoubledError> {
-    variable first: Integer = try numbers.first().or_error(error = EmptyError())
+    variable found: Result<Integer, EmptyError> = match numbers.first() {
+        Maybe.Some(value: Integer) -> Result.Ok(value = value)
+        Maybe.None -> Result.Error(value = EmptyError())
+    }
+
+    variable first: Integer = try found
     variable doubled: Integer = try first.multiplied_by(value = 2)
 
     return Result.Ok(value = doubled)

@@ -1,0 +1,16 @@
+platform console
+
+from vex import AssertionError
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Result
+
+variable numbers: List<Integer> = [1, 2]
+
+// A match is the only way to read a Maybe: it has no functions to unwrap or compare it.
+variable first: Integer = numbers.first().value_or(default = 0)
+variable second: Result<Integer, AssertionError> = numbers.get(index = 1).or_error(error = 5)
+variable same: Boolean = numbers.first().equals(value = numbers.last())
+
+return 0

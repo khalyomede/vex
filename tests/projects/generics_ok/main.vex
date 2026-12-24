@@ -1,6 +1,7 @@
 platform console
 module app
 
+from vex import Maybe
 from vex import Output
 from vex import Result
 from vex import String
@@ -10,7 +11,11 @@ from app import Page
 
 variable books: Page<Book> = Page<Book>.first_page(items = [Book(title = "Dune"), Book(title = "Emma")])
 variable titles: Page<String> = books.map(change = function (item: Book): String { return item.title })
-variable first: String = titles.first().value_or(default = "none")
+
+variable first: String = match titles.first() {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "none"
+}
 
 return match await Output.log(message = first) {
     Result.Ok -> 0

@@ -26,8 +26,15 @@ function (basket: Basket) weights(texts: List<String>): Result<List<Integer>, Co
         return text.is_empty().equals(value = Boolean.False)
     })
 
-    variable first: Integer = try kept.first().value_or(default = "0").to_integer()
-    variable second: Integer = try kept.last().value_or(default = "0").to_integer()
+    variable first: Integer = try match kept.first() {
+        Maybe.Some(value: String) -> value.to_integer()
+        Maybe.None -> "0".to_integer()
+    }
+
+    variable second: Integer = try match kept.last() {
+        Maybe.Some(value: String) -> value.to_integer()
+        Maybe.None -> "0".to_integer()
+    }
 
     return Result.Ok(value = [first, second])
 }

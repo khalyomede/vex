@@ -13,6 +13,7 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Integer
+from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -32,7 +33,10 @@ async function (app: App) answer(request: HttpRequest): HttpResponse {
 
     return match path.equals(value = "/hello") {
         Boolean.True -> {
-            variable name: String = request.query().get(key = "name").value_or(default = "you")
+            variable name: String = match request.query().get(key = "name") {
+                Maybe.Some(value: String) -> value
+                Maybe.None -> "you"
+            }
 
             yield HttpResponse.text(status = HttpStatus.Ok, content = "${app.name} says hello to ${name}")
         }

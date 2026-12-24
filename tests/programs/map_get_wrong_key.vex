@@ -2,9 +2,14 @@ platform console
 
 from vex import Integer
 from vex import Map
+from vex import Maybe
 from vex import String
 
 variable prices: Map<String, Integer> = ["apple": 1]
-variable apple: Integer = prices.get(key = 1).value_or(default = 0)
+
+variable apple: Integer = match prices.get(key = 1) {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> 0
+}
 
 return 0

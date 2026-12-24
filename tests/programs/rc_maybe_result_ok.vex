@@ -12,7 +12,10 @@ type Shelf {
 }
 
 function (shelf: Shelf) label_or(fallback: String): String {
-    return shelf.label.value_or(default = fallback)
+    return match shelf.label {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> fallback
+    }
 }
 
 // Gives back the Result it was given.

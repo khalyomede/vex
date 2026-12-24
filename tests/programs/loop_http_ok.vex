@@ -12,6 +12,7 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Integer
+from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OverflowError
@@ -50,7 +51,10 @@ variable stop: Stop = Stop()
 variable server: HttpServer = HttpServer(port = 18085, max_body_size = FileSize(value = 64, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    variable round: String = request.query().get(key = "round").value_or(default = "?")
+    variable round: String = match request.query().get(key = "round") {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "?"
+    }
 
     return match request.text() {
         Result.Ok(value: String) -> HttpResponse.text(status = HttpStatus.Ok, content = "${value} of ${round}")

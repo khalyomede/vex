@@ -42,7 +42,11 @@ async function (book: Book) answer(request: HttpRequest): HttpResponse {
 }
 
 function (book: Book) as_json(request: HttpRequest): HttpResponse {
-    variable asked: String = request.headers().get(key = "user-agent").value_or(default = "nobody")
+    variable asked: String = match request.headers().get(key = "user-agent") {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "nobody"
+    }
+
     variable json: HttpResponse = HttpResponse.json(status = HttpStatus.Ok, content = book)
 
     return match json.with_header(name = HttpHeader.ContentLanguage, value = asked) {
@@ -59,8 +63,17 @@ function (reader: Reader) show(answer: Result<HttpResponse, HttpError>): String 
     return match answer {
         Result.Ok(response: HttpResponse) -> {
             variable code: Integer = response.status().code()
-            variable kind: String = response.headers().get(key = "content-type").value_or(default = "none")
-            variable answered: String = response.headers().get(key = "content-language").value_or(default = "none")
+
+            variable kind: String = match response.headers().get(key = "content-type") {
+                Maybe.Some(value: String) -> value
+                Maybe.None -> "none"
+            }
+
+            variable answered: String = match response.headers().get(key = "content-language") {
+                Maybe.Some(value: String) -> value
+                Maybe.None -> "none"
+            }
+
             variable size: Integer = response.body().length()
 
             yield "${code} ${kind}, for ${answered}, ${size} bytes"
