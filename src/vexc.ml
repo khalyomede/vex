@@ -7666,15 +7666,17 @@ static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_D
    (resume_point records it, from the variables alive in its blocks).
    Memory: every value on the heap (a text, a list's items, a map's arrays, a declared
    error's fields) comes from vex_alloc, behind a vex_Head holding its counter. A text
-   written in the code is a static VEX_TEXT, whose counter says it is never freed. Values
-   are not released yet: reference counting is being built.
+   written in the code is a static VEX_TEXT, whose counter says it is never freed. A
+   variable holding a list, a map or a set hands it over at its last use rather than
+   sharing it (see Last uses), so append and with can change in place a value that nothing
+   else uses.
 
    C code that starts every program: the header in front of every value on the heap, and
    the texts written in the code, which carry a header too. *)
 let vex_head_decls =
-  {|typedef struct { int64_t refs; int64_t check; } vex_Head;
-#define VEX_CHECK INT64_C(0x5665782076616c75)
-#define VEX_TEXT(s) ({ static struct { vex_Head head; char text[sizeof s]; } vex_text = { { -1, VEX_CHECK }, s }; (const char *)vex_text.text; })
+  {|typedef struct { int64_t refs; uint32_t check, room; } vex_Head;
+#define VEX_CHECK UINT32_C(0x56657820)
+#define VEX_TEXT(s) ({ static struct { vex_Head head; char text[sizeof s]; } vex_text = { { -1, VEX_CHECK, 0 }, s }; (const char *)vex_text.text; })
 |}
 
 (* Async functions as state machines, before any struct: see the header. *)
@@ -10719,6 +10721,117 @@ let lowered body =
       lowered_bodies := (body, b) :: !lowered_bodies;
       b
 
+(* ---------- Last uses, before writing C ----------
+
+   Reading a variable shares its value: the variable and the reader both use it. When
+   nothing reads the variable afterwards, it can hand its value over instead, so a list
+   given to append is used by nothing else, and grows in place rather than being copied.
+
+   A use is a path: a variable, or a field of one, like state.items, which can be handed
+   over while the other fields of state are still read later. A path is used last when no
+   path that is the same, holds it, or is inside it, is read afterwards, on any way the
+   function can take from there. The parts of an expression count as read after each other,
+   whatever their order: in items.append(value = items.length()), items is read twice, so
+   none is the last. The arms of a match exclude each other. What an anonymous function
+   reads is read as a whole, by the expression that holds the function.
+
+   This only finds the places. Whether a value is handed over there is decided when writing
+   C, from its type, and from whether the variable owns it (see handed_over). *)
+module Paths = Set.Make (struct
+  type t = string list
+
+  let compare = compare
+end)
+
+let last_uses : (pos, expr) Hashtbl.t = Hashtbl.create 64
+
+(* The path an expression reads in place, when it is one. *)
+let rec path_of (e : expr) =
+  match e.desc with
+  | Var n -> Some [ n ]
+  | Field (x, f) -> Option.map (fun p -> p @ [ f ]) (path_of x)
+  | _ -> None
+
+let rec paths_of (e : expr) : Paths.t =
+  match path_of e with
+  | Some p -> Paths.singleton p
+  | None -> (
+      match e.desc with
+      | Lambda l -> Paths.of_list (List.map (fun n -> [ n ]) (names_in_stmts [] l.l_body))
+      | Match (s, arms) -> List.fold_left (fun acc (a : arm) -> Paths.union acc (paths_of_arm a)) (paths_of s) arms
+      | Text parts ->
+          Paths.of_list (List.filter_map (function Interp it -> Some (it.var :: it.fields) | Lit _ -> None) parts)
+      | Call (n, _) -> Paths.add [ n ] (paths_of_all (parts_of e))
+      | _ -> paths_of_all (parts_of e))
+
+and paths_of_all es = List.fold_left (fun acc e -> Paths.union acc (paths_of e)) Paths.empty es
+and paths_of_arm (a : arm) = match a.body with Value b -> paths_of b | Block (ss, _) -> paths_of_stmts ss
+
+and paths_of_stmts ss =
+  paths_of_all (List.map (function Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> e) ss)
+
+(* The expressions an expression is made of, a match and an anonymous function aside. *)
+and parts_of (e : expr) : expr list =
+  let values = List.map (fun a -> a.value) in
+  match e.desc with
+  | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) -> values args
+  | Method (r, _, args) | Method_of (r, _, _, args) -> r :: values args
+  | Field (x, _) | Await x | Spawn x | Again x | Try x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> [ x ]
+  | List_lit xs -> xs
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ | Match _
+  | Static_of (_, _, None) | Variant (_, _, None) -> []
+
+(* Marks the last uses inside e, [after] being the paths read after it. *)
+let rec mark_expr (after : Paths.t) (e : expr) =
+  let rec starts p q = match (p, q) with [], _ -> true | x :: p, y :: q -> x = y && starts p q | _ -> false in
+  (* The paths inside p come right after it in the set, which is sorted; those holding p are
+     p without its last fields. *)
+  let read_after p =
+    let rec held = function [] -> false | _ :: up as q -> Paths.mem (List.rev q) after || held up in
+    held (List.rev p) || match Paths.find_first_opt (fun q -> compare q p >= 0) after with Some q -> starts p q | None -> false
+  in
+  match path_of e with
+  | Some p -> if not (read_after p) then Hashtbl.add last_uses e.pos e
+  | None -> (
+      match e.desc with
+      | Match (s, arms) ->
+          mark_expr (List.fold_left (fun acc a -> Paths.union acc (paths_of_arm a)) after arms) s;
+          List.iter
+            (fun (a : arm) -> match a.body with Value b -> mark_expr after b | Block (ss, _) -> mark_stmts after ss)
+            arms
+      | _ ->
+          (* For each part, what the ones on its left and on its right read, added up along
+             the way: a list written in the code may have thousands of items. *)
+          let rec mark left parts =
+            match parts with
+            | [] -> ()
+            | (x, right) :: rest ->
+                mark_expr (Paths.union left right) x;
+                if rest <> [] then mark (Paths.union left (paths_of x)) rest
+          in
+          let _, parts =
+            List.fold_right
+              (fun x (right, parts) -> ((if parts = [] then paths_of x else Paths.union right (paths_of x)), (x, right) :: parts))
+              (parts_of e) (Paths.empty, [])
+          in
+          mark after parts)
+
+(* The statements of a block. A return leaves the function: nothing is read after it. *)
+and mark_stmts after ss =
+  ignore
+    (List.fold_right
+       (fun s after ->
+         match s with
+         | Return (_, e) ->
+             mark_expr Paths.empty e;
+             paths_of e
+         | Variable (_, _, _, _, e) | Yield (_, e) | Expr_stmt e ->
+             mark_expr after e;
+             Paths.union after (paths_of e))
+       ss after)
+
+let used_last (e : expr) = List.memq e (Hashtbl.find_all last_uses e.pos)
+
 let generate (prog : program) (c : checked) : string =
   let unions = c.u in
   (* Generic code is written once per instance: while one is written, cur says what each
@@ -11274,6 +11387,52 @@ let generate (prog : program) (c : checked) : string =
     end;
     name
   in
+  (* Whether a value of this type can be handed over by the variable holding it: a list, a
+     map or a set, or what holds one. The others are shared, which costs as little. *)
+  let handed_over t =
+    let rec holds seen t =
+      let t = sub t in
+      let name = mangle t in
+      (not (List.mem name seen))
+      &&
+      let holds = holds (name :: seen) in
+      match t with
+      | T_list _ | T_map _ | T_set _ -> true
+      | T_maybe i -> holds i
+      | T_result (v, _) -> holds v
+      | T_entry (k, v) -> holds k || holds v
+      | T_user (n, args) -> List.exists (fun (_, ft) -> holds ft) (fields_of_t unions n args)
+      | _ -> false
+    in
+    holds [] t
+  in
+  (* The value of a variable, or of a field of one, given by its C place: the reader owns it.
+     A list, a map, a set or a Maybe leaves its place empty, which releasing does nothing
+     to, so the variable can still be released on every way out of the function. A record
+     hands over each of its fields, and shares the others. *)
+  let rec hand_over t place = if handed_over t then sprintf "%s(&%s)" (hand_over_fn (sub t)) place else share t place
+  and hand_over_fn t =
+    let name = "vex_take_" ^ mangle t in
+    if not (Hashtbl.mem made name) then begin
+      Hashtbl.add made name ();
+      need t;
+      let ct = c_type t in
+      bprintf prototypes "static %s %s(%s *a);\n" ct name ct;
+      let field f ft = if counted ft then sprintf "  r.%s = %s;\n" f (hand_over ft ("a->" ^ f)) else "" in
+      let body =
+        match t with
+        | T_list _ -> "  a->items = 0;\n"
+        | T_map _ | T_set _ -> "  a->keys = 0;\n"
+        | T_maybe _ -> "  a->value = 0;\n"
+        | T_result (v, e) -> sprintf "  if (r.ok) r.value = %s;\n  else r.error = %s;\n" (hand_over v "a->value") (share e "a->error")
+        | T_entry (k, v) -> field "f_key" k ^ field "f_value" v
+        | T_user (n, args) -> String.concat "" (List.map (fun (f, ft) -> field ("f_" ^ f) ft) (fields_of_t unions n args))
+        | _ -> assert false
+      in
+      bprintf bodies "\nstatic %s %s(%s *a) {\n  %s r = *a;\n%s  return r;\n}\n" ct name ct ct body
+    end;
+    name
+  in
   (* JSON: for each type, a C function reading it from a vex_Json, giving 1, or 0 with the
      error, after releasing what it had read; and one writing it. *)
   let rec json_reader t =
@@ -11493,6 +11652,18 @@ let generate (prog : program) (c : checked) : string =
     end;
     name
   in
+  (* Whether e, a variable or a field of one, hands its value over: this is its last use, and
+     the variable owns it. What an anonymous function is lent, and a variable that an arm
+     narrows to one type of its union, are not owned. *)
+  let hands_over (e : expr) =
+    let rec owned (x : expr) =
+      match x.desc with
+      | Var n -> List.exists (fun s -> List.mem_assoc n !s) !scopes && not (List.mem_assoc n !c_names)
+      | Field (i, _) -> (match ty_of i with T_user _ | T_entry _ -> owned i | _ -> false)
+      | _ -> false
+    in
+    used_last e && owned e
+  in
   (* A value just returned by a call: what it holds is its own, and can be taken out. *)
   let rec gen (ret : ty) (e : expr) : string =
     match List.assq_opt e !replaced with
@@ -11568,7 +11739,7 @@ let generate (prog : program) (c : checked) : string =
         let t = ty_of e in
         let setup, call = gen_callback ~heap:true e in
         sprintf "({ %s(%s){ %s }; })" setup (c_type t) (call [])
-    | Var name when counted (ty_of e) -> share (ty_of e) (var_c name)
+    | Var name when counted (ty_of e) -> (if hands_over e then hand_over else share) (ty_of e) (var_c name)
     | Var name -> var_c name
     | Widen (inner, n) -> (
         match ty_of inner with
@@ -11602,7 +11773,7 @@ let generate (prog : program) (c : checked) : string =
         in
         let t = ty_of e and it = ty_of inner in
         (match place inner with
-         | Some b -> share t (field_c b it f)
+         | Some b -> (if hands_over e then hand_over else share) t (field_c b it f)
          | None when counted it ->
              let x = fresh () and r = fresh () in
              sprintf "({ %s %s = %s; %s %s = %s; %s%s; })" (c_type it) x (gen ret inner) (c_type t) r
@@ -12062,7 +12233,7 @@ let generate (prog : program) (c : checked) : string =
      on C expressions. It becomes a C function of its own, given the values it uses
      through a struct. With [heap], for a Test, a field or a parameter, those values go
      on the heap, since the function outlives this code. *)
-  and gen_callback ?(heap = false) (f : expr) : string * (string list -> string) =
+  and gen_callback ?(heap = false) ?(gives_last = false) (f : expr) : string * (string list -> string) =
     match f.desc with
     | Lambda l ->
         let id = fresh () in
@@ -12071,6 +12242,13 @@ let generate (prog : program) (c : checked) : string =
         List.iter (fun (_, t) -> need t) l.l_captures;
         let param_tys = List.map (fun (_, _, te) -> resolve unions te) l.l_params in
         List.iter need param_tys;
+        (* With [gives_last], the last parameter is given, not lent: the function owns it. *)
+        let given =
+          if not gives_last then []
+          else
+            let n, _, _ = List.nth l.l_params (List.length l.l_params - 1) and t = List.nth param_tys (List.length param_tys - 1) in
+            if counted t then [ (n, t) ] else []
+        in
         let env_t = id ^ "_env" in
         (* First, how to release the values it holds: any stored function is released alike. *)
         bprintf structs "typedef struct { void (*vex_drop)(void *); %s} %s;\n"
@@ -12084,7 +12262,7 @@ let generate (prog : program) (c : checked) : string =
           (* Its frame keeps its own share of what it is given, since the caller only lends
              it, and may be done with it before the function ends. *)
           let inputs =
-            List.map2 (fun (n, _, _) t -> (n, t, share t ("v_" ^ n))) l.l_params param_tys
+            List.map2 (fun (n, _, _) t -> (n, t, if List.mem_assoc n given then "v_" ^ n else share t ("v_" ^ n))) l.l_params param_tys
             @ List.map (fun (n, t) -> (n, t, share t ("vex_env->c_" ^ n))) l.l_captures
           in
           let owned = List.filter_map (fun (n, t, _) -> if counted t then Some (n, t) else None) inputs in
@@ -12105,7 +12283,7 @@ let generate (prog : program) (c : checked) : string =
           var_names := [];
           c_names := [];
           replaced := [];
-          let body = gen_stmts ret l.l_body in
+          let body = gen_stmts ~owned:given ret l.l_body in
           let sc, fr, vn, cn, rp = outer in
           scopes := sc;
           frame := fr;
@@ -12150,6 +12328,25 @@ let generate (prog : program) (c : checked) : string =
       "%s *%s = vex_alloc(%s.length * sizeof(%s)); %s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) { %s[%s] = ((%s *)%s.items)[%s].f_key; %s[%s] = ((%s *)%s.items)[%s].f_value; } vex_Map %s = vex_map_build(%s.length, %s, %s, sizeof(%s), sizeof(%s), %s, %s); vex_free(%s); vex_free(%s); %s"
       (c_type k) ks l (c_type k) (c_type v) vs l (c_type v) i i l i ks i (c_type et) l i vs i (c_type et) l i m l ks vs
       (c_type k) (c_type v) hash equals ks vs m
+  (* Statements putting key, and value for a map, in the map m, C variables that are all used
+     up. A map nothing else uses is changed in place, and any other is copied first: either
+     way, m is then the new map. A key that is there keeps its place, with the new value. *)
+  and map_put m k v key value =
+    let kt = c_type k and hash, equals = map_key_fns k in
+    let vs = match v with Some v -> sprintf "sizeof(%s)" (c_type v) | None -> "0" in
+    let c = fresh () and j = fresh () in
+    let mt = match v with Some v -> T_map (k, v) | None -> T_set k in
+    let replace =
+      match (v, value) with
+      | Some v, Some value ->
+          let at = sprintf "((%s *)%s.values)[%s]" (c_type v) m j in
+          sprintf "%s%s = %s; " (release v at) at value
+      | _ -> ""
+    in
+    sprintf
+      "if (!vex_only_user(%s.keys)) { vex_Map %s = vex_map_copy(%s, sizeof(%s), %s); %s%s%s = %s; } int64_t %s = vex_map_find(%s, &%s, sizeof(%s), %s, %s); if (%s >= 0) { %s%s} else vex_map_add(&%s, &%s, &%s, sizeof(%s), %s, %s); "
+      m c m kt vs (own_map c k v) (release mt m) m c j m key kt hash equals j replace (release k key) m key
+      (Option.value ~default:key value) kt vs hash
   (* The functions of a Set. The receiver, then the argument, are evaluated in written order. *)
   and gen_set_method ret receiver m args =
     let t = match ty_of receiver with T_set t -> t | _ -> assert false in
@@ -12176,12 +12373,14 @@ let generate (prog : program) (c : checked) : string =
       let mp = fresh () in
       sprintf "({ vex_Map %s = %s; %s%s; })" mp code (own_map mp t None) mp
     in
+    match m with
+    | "with" -> sprintf "({ %s%s%s; })" outer (map_put sv t None arg None) sv
+    | _ ->
     finish @@
     match m with
     | "length" -> sprintf "({ %s%s.length; })" pre sv
     | "is_empty" -> sprintf "({ %s%s.length == 0; })" pre sv
     | "has" -> sprintf "({ %svex_map_find(%s, &%s, %s) >= 0; })" pre sv arg fns
-    | "with" -> built (sprintf "vex_map_with(%s, &%s, &%s, sizeof(%s), 0, %s, %s)" sv arg arg ct hash equals)
     | "without" -> built (sprintf "vex_map_without(%s, &%s, sizeof(%s), 0, %s, %s)" sv arg ct hash equals)
     | "union" -> built (sprintf "vex_set_union(%s, %s, %s)" sv arg fns)
     | "intersection" -> built (sprintf "vex_set_keep(%s, %s, 1, %s)" sv arg fns)
@@ -12218,6 +12417,9 @@ let generate (prog : program) (c : checked) : string =
     in
     let find () = sprintf "vex_map_find(%s, &%s, sizeof(%s), %s, %s)" mv (tmp "key") kt hash equals in
     let list_of t items = need (T_list t); sprintf "(%s){ %s.length, %s }" (c_type (T_list t)) mv (copied t (mv ^ ".length") items) in
+    match m with
+    | "with" -> sprintf "({ %s%s%s; })" outer (map_put mv k (Some v) (tmp "key") (Some (tmp "value"))) mv
+    | _ ->
     finish @@
     match m with
     | "length" -> sprintf "({ %s%s.length; })" pre mv
@@ -12229,8 +12431,6 @@ let generate (prog : program) (c : checked) : string =
         sprintf "({ %s%s %s = { 0 }; int64_t %s = %s; if (%s >= 0) %s.value = %s; %s; })" pre
           (c_type (T_maybe v)) r j (find ()) j r (boxed v (sprintf "((%s *)%s.values)[%s]" vt mv j)) r
     | "has" -> sprintf "({ %s%s >= 0; })" pre (find ())
-    | "with" ->
-        built (sprintf "vex_map_with(%s, &%s, &%s, sizeof(%s), sizeof(%s), %s, %s)" mv (tmp "key") (tmp "value") kt vt hash equals)
     | "without" -> built (sprintf "vex_map_without(%s, &%s, sizeof(%s), sizeof(%s), %s, %s)" mv (tmp "key") kt vt hash equals)
     | "keys" -> sprintf "({ %s%s; })" pre (list_of k (mv ^ ".keys"))
     | "values" -> sprintf "({ %s%s; })" pre (list_of v (mv ^ ".values"))
@@ -12275,6 +12475,16 @@ let generate (prog : program) (c : checked) : string =
     in
     let i = fresh () in
     let loop body = sprintf "for (int64_t %s = 0; %s < %s.length; %s++) { %s }" i i l i body in
+    match m with
+    (* A list nothing else uses grows in place, and any other is copied first: either way, it
+       is then the new list. *)
+    | "append" ->
+        let a = fresh () in
+        let own = loop (sprintf "%s[%s] = %s;" a i (share item (sprintf "%s[%s]" a i))) in
+        sprintf
+          "({ %sif (!vex_only_user(%s.items)) { %s *%s = vex_copy(%s.items, %s.length, sizeof(%s)); %s%s%s.items = %s; } %s.items = vex_room(%s.items, %s.length, sizeof(%s)); ((%s *)%s.items)[%s.length++] = %s; %s; })"
+          outer l it a l l it (if counted item then own ^ " " else "") (release lt l) l a l l l it it l l (tmp "value") l
+    | _ ->
     finish @@
     match m with
     | "length" -> sprintf "({ %s%s.length; })" pre l
@@ -12297,11 +12507,6 @@ let generate (prog : program) (c : checked) : string =
         sprintf "({ %s%s%s %s = { 0 }; %s %s; })" pre setup (c_type rt) r
           (loop (sprintf "if (%s) { %s.value = %s; break; }" (call [ at i ]) r (boxed item (at i))))
           r
-    | "append" ->
-        let a = fresh () in
-        let k = fresh () in
-        sprintf "({ %s%s *%s = vex_alloc((%s.length + 1) * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = %s; %s[%s.length] = %s; (%s){ %s.length + 1, %s }; })"
-          pre it a l it k k l k a k (share item (at k)) a l (tmp "value") (c_type lt) l a
     | "to_path" -> sprintf "%svex_path_from_parts(%s.length, (const char **)%s.items)" pre l l
     | "join" ->
         let r = fresh () in
@@ -12348,21 +12553,22 @@ let generate (prog : program) (c : checked) : string =
         sprintf "({ %s%s%s *%s = vex_alloc(%s.length * sizeof(%s)); int64_t %s = 0; %s (%s){ %s, %s }; })" pre setup it a l it k
           (loop (sprintf "if (%s) %s[%s++] = %s;" (call [ at i ]) a k (share item (at i))))
           (c_type lt) k a
+    (* The function is given what was made so far, so it can change it in place. *)
     | "aggregate" ->
-        let setup, call = gen_callback (value "with") in
+        let setup, call = gen_callback ~gives_last:true (value "with") in
         let r = fresh () in
         (match rt with
          | T_result (v, _) ->
              let next = fresh () in
              let drop = release v (r ^ ".value") in
              sprintf "({ %s%s%s %s = { .ok = 1, .value = %s }; %s %s; })" pre setup (c_type rt) r (tmp "start")
-               (loop (sprintf "%s %s = %s; %s%s = %s; if (!%s.ok) break;" (c_type rt) next (call [ at i; r ^ ".value" ]) drop r next r))
+               (loop (sprintf "%s %s = %s; %s%s = %s; if (!%s.ok) break;" (c_type rt) next (call [ at i; hand_over v (r ^ ".value") ]) drop r next r))
                r
          | _ ->
              let next = fresh () in
              let drop = release rt r in
              sprintf "({ %s%s%s %s = %s; %s %s; })" pre setup (c_type rt) r (tmp "start")
-               (loop (sprintf "%s %s = %s; %s%s = %s;" (c_type rt) next (call [ at i; r ]) drop r next))
+               (loop (sprintf "%s %s = %s; %s%s = %s;" (c_type rt) next (call [ at i; hand_over rt r ]) drop r next))
                r)
     | _ -> assert false
   (* A call: the arguments are evaluated in the order they are written, into temporaries,
@@ -12600,7 +12806,9 @@ let generate (prog : program) (c : checked) : string =
     | Yield (_, e) -> sprintf "%s = %s; %s" r (gen ret e) (String.concat "" (List.rev_map release_var !(List.hd !scopes)))
     | Expr_stmt e when counted (ty_of e) -> release (ty_of e) (gen ret e)
     | Expr_stmt e -> sprintf "(void)(%s); " (gen ret e)
-  and gen_stmts ?(owned = []) ret stmts = gen_block ~indent:true ret "" owned stmts
+  and gen_stmts ?(owned = []) ret stmts =
+    mark_stmts Paths.empty stmts;
+    gen_block ~indent:true ret "" owned stmts
   (* Whether an awaited call runs as a frame of its own: a function written in Vex, a
      contract's, or a function value. A built-in runs at once (see pause_point). *)
   and frame_call (call : expr) =
@@ -12803,7 +13011,7 @@ let generate (prog : program) (c : checked) : string =
     in
     let f = value "with" in
     let cb_ret = match f.desc with Lambda l -> resolve unions l.l_ret | _ -> assert false in
-    let setup, call_with = gen_callback f in
+    let setup, call_with = gen_callback ~gives_last:(m = "aggregate") f in
     (* The items made so far, by map and filter, and how many filter kept. *)
     let made = match m with "map" | "filter" -> Some (field ((match rt with T_list t -> c_type t | _ -> it) ^ " *")) | _ -> None in
     let kept = if m = "filter" then Some (field "int64_t") else None in
@@ -12848,10 +13056,10 @@ let generate (prog : program) (c : checked) : string =
           match rt with
           | T_result (v, _) ->
               loop
-                (sprintf "%s\n    { %s vex_next = %s; %s%s = vex_next; if (!%s.ok) break; }" (await_with [ at; r ^ ".value" ])
+                (sprintf "%s\n    { %s vex_next = %s; %s%s = vex_next; if (!%s.ok) break; }" (await_with [ at; hand_over v (r ^ ".value") ])
                    (c_type rt) take (release v (r ^ ".value")) r r)
           | _ ->
-              loop (sprintf "%s\n    { %s vex_next = %s; %s%s = vex_next; }" (await_with [ at; r ]) (c_type rt) take (release rt r) r))
+              loop (sprintf "%s\n    { %s vex_next = %s; %s%s = vex_next; }" (await_with [ at; hand_over rt r ]) (c_type rt) take (release rt r) r))
       | _ -> assert false
     in
     (list ^ start ^ code ^ release lt l ^ "\n  ", r)
@@ -13167,7 +13375,7 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
       "typedef struct { vex_InputNode *node; } vex_InputReader;\n";
       "typedef struct { vex_InputNode *node; } vex_InputLine;\n";
       "static void vex_release_input(vex_InputNode *node);\n";
-      "typedef struct { int64_t length; void *keys; void *values; int64_t *slots; int64_t capacity; } vex_Map;\n";
+      "typedef struct { int64_t length; void *keys; void *values; uint32_t *slots; int64_t capacity; } vex_Map;\n";
       "typedef struct { int64_t port, max_body, header_ms, stop_ms; } vex_HttpServer;\n";
       "typedef struct vex_HttpReq *vex_HttpRequest;\ntypedef struct vex_HttpRes *vex_HttpResponse;\ntypedef struct vex_StopCell *vex_Stop;\n";
       "typedef struct vex_WsCell *vex_WebSocket;\n";
@@ -13190,6 +13398,9 @@ static void vex_release_env(void *env);
 static void vex_free(const void *p);
 static void vex_retain(const void *p);
 static int vex_drop(const void *p);
+static int vex_only_user(const void *p);
+static void *vex_room(void *p, int64_t length, size_t size);
+static void *vex_copy(const void *p, int64_t length, size_t size);
 static int vex_nested_later(const void *p, void (*release)(const void *), const void *a, size_t size);
 static void vex_nested_end(void);
 static const char *vex_share(const char *p);
@@ -14157,8 +14368,9 @@ static int vex_decimal_compare(vex_Decimal a, vex_Decimal b) {
 static int vex_Decimal_equals(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) == 0; }
 
 /* Maps: keys and values in the order they were added, and slots, a table that finds
-   the place of a key from its hash. A slot holds that place plus one, or 0 when empty.
-   There are always at least twice as many slots as keys, so a search ends quickly. */
+   the place of a key from its hash. A slot holds that place plus one, or 0 when empty: a
+   map holds 4 billion keys at most, so a slot is half as large as a pointer. There are
+   always at least twice as many slots as keys, so a search ends quickly. */
 typedef uint64_t (*vex_key_hash)(const void *);
 typedef int (*vex_key_equals)(const void *, const void *);
 static uint64_t vex_mix(uint64_t x) {
@@ -14191,6 +14403,18 @@ static int vex_key_equals_Decimal(const void *a, const void *b) {
 static uint64_t vex_hash_tag(const void *p) { return vex_mix((uint64_t)*(const int *)p); }
 static int vex_key_equals_tag(const void *a, const void *b) { return *(const int *)a == *(const int *)b; }
 
+/* New slots for a map, all empty. */
+static void vex_map_slots(vex_Map *m, int64_t capacity) {
+  m->capacity = capacity;
+  m->slots = vex_alloc((size_t)capacity * sizeof *m->slots);
+  memset(m->slots, 0, (size_t)capacity * sizeof *m->slots);
+}
+/* The first empty slot for a key that is not in the map. */
+static uint64_t vex_map_free_slot(const vex_Map *m, const void *key, vex_key_hash hash) {
+  uint64_t s = hash(key) & (uint64_t)(m->capacity - 1);
+  while (m->slots[s]) s = (s + 1) & (uint64_t)(m->capacity - 1);
+  return s;
+}
 /* The place of key in the map, or -1. */
 static int64_t vex_map_find(vex_Map m, const void *key, size_t ks, vex_key_hash hash, vex_key_equals equals) {
   if (m.capacity == 0) return -1;
@@ -14204,34 +14428,48 @@ static int64_t vex_map_find(vex_Map m, const void *key, size_t ks, vex_key_hash 
    last value given for it. */
 static vex_Map vex_map_build(int64_t n, const void *keys, const void *values, size_t ks, size_t vs,
                              vex_key_hash hash, vex_key_equals equals) {
-  vex_Map m = { 0, vex_alloc(n * ks), vex_alloc(n * vs), 0, 1 };
-  while (m.capacity < 2 * n) m.capacity *= 2;
-  m.slots = vex_alloc(m.capacity * sizeof(int64_t));
-  memset(m.slots, 0, m.capacity * sizeof(int64_t));
+  vex_Map m = { 0, vex_alloc(n * ks), vex_alloc(n * vs), 0, 0 };
+  if (n >= UINT32_MAX) vex_out_of_memory();
+  int64_t capacity = 1;
+  while (capacity < 2 * n) capacity *= 2;
+  vex_map_slots(&m, capacity);
   for (int64_t i = 0; i < n; i++) {
     const char *key = (const char *)keys + i * ks, *value = (const char *)values + i * vs;
     int64_t j = vex_map_find(m, key, ks, hash, equals);
     if (j >= 0) { memcpy((char *)m.values + j * vs, value, vs); continue; }
-    uint64_t s = hash(key) & (uint64_t)(m.capacity - 1);
-    while (m.slots[s]) s = (s + 1) & (uint64_t)(m.capacity - 1);
     memcpy((char *)m.keys + m.length * ks, key, ks);
     memcpy((char *)m.values + m.length * vs, value, vs);
-    m.slots[s] = ++m.length;
+    m.slots[vex_map_free_slot(&m, key, hash)] = (uint32_t)++m.length;
   }
   return m;
 }
-/* A new map: the same, with key holding value, at the end when the key is new. */
-static vex_Map vex_map_with(vex_Map m, const void *key, const void *value, size_t ks, size_t vs,
-                            vex_key_hash hash, vex_key_equals equals) {
-  char *keys = vex_alloc((m.length + 1) * ks), *values = vex_alloc((m.length + 1) * vs);
-  memcpy(keys, m.keys, m.length * ks);
-  memcpy(values, m.values, m.length * vs);
-  memcpy(keys + m.length * ks, key, ks);
-  memcpy(values + m.length * vs, value, vs);
-  vex_Map r = vex_map_build(m.length + 1, keys, values, ks, vs, hash, equals);
-  vex_free(keys);
-  vex_free(values);
+/* A map with the same keys and values, in blocks of its own with room for one more. */
+__attribute__((unused)) static vex_Map vex_map_copy(vex_Map m, size_t ks, size_t vs) {
+  vex_Map r = m;
+  r.keys = vex_copy(m.keys, m.length, ks);
+  r.values = vex_copy(m.values, m.length, vs);
+  r.slots = vex_alloc((size_t)m.capacity * sizeof *m.slots);
+  memcpy(r.slots, m.slots, (size_t)m.capacity * sizeof *m.slots);
   return r;
+}
+/* Adds a key that is not in the map, at the end, with its value. The map is changed in
+   place: nothing else uses it. */
+__attribute__((unused)) static void vex_map_add(vex_Map *m, const void *key, const void *value, size_t ks, size_t vs, vex_key_hash hash) {
+  if (m->length + 1 >= UINT32_MAX) vex_out_of_memory();
+  m->keys = vex_room(m->keys, m->length, ks);
+  m->values = vex_room(m->values, m->length, vs);
+  memcpy((char *)m->keys + m->length * ks, key, ks);
+  memcpy((char *)m->values + m->length * vs, value, vs);
+  m->length++;
+  if (m->capacity >= 2 * m->length) {
+    m->slots[vex_map_free_slot(m, key, hash)] = (uint32_t)m->length;
+    return;
+  }
+  /* Twice as many slots, where each key is given its place again. */
+  vex_free(m->slots);
+  vex_map_slots(m, 2 * m->capacity);
+  for (int64_t i = 0; i < m->length; i++)
+    m->slots[vex_map_free_slot(m, (const char *)m->keys + i * ks, hash)] = (uint32_t)(i + 1);
 }
 /* Sets are maps whose values take no room. Both sets' values, in order, without duplicates. */
 static vex_Map vex_set_union(vex_Map a, vex_Map b, size_t ks, vex_key_hash hash, vex_key_equals equals) {
@@ -14257,15 +14495,17 @@ static vex_Map vex_set_keep(vex_Map a, vex_Map b, int present, size_t ks, vex_ke
 /* A new map: the same, without key. Always new, even without the key: its blocks are its own. */
 static vex_Map vex_map_without(vex_Map m, const void *key, size_t ks, size_t vs, vex_key_hash hash, vex_key_equals equals) {
   int64_t j = vex_map_find(m, key, ks, hash, equals);
-  if (j < 0) return vex_map_build(m.length, m.keys, m.values, ks, vs, hash, equals);
-  char *keys = vex_alloc(m.length * ks), *values = vex_alloc(m.length * vs);
-  memcpy(keys, m.keys, j * ks);
-  memcpy(values, m.values, j * vs);
-  memcpy(keys + j * ks, (const char *)m.keys + (j + 1) * ks, (m.length - j - 1) * ks);
-  memcpy(values + j * vs, (const char *)m.values + (j + 1) * vs, (m.length - j - 1) * vs);
-  vex_Map r = vex_map_build(m.length - 1, keys, values, ks, vs, hash, equals);
-  vex_free(keys);
-  vex_free(values);
+  if (j < 0) return vex_map_copy(m, ks, vs);
+  int64_t n = m.length - 1;
+  vex_Map r = { n, vex_alloc(n * ks), vex_alloc(n * vs), 0, 0 };
+  memcpy(r.keys, m.keys, j * ks);
+  memcpy(r.values, m.values, j * vs);
+  memcpy((char *)r.keys + j * ks, (const char *)m.keys + (j + 1) * ks, (n - j) * ks);
+  memcpy((char *)r.values + j * vs, (const char *)m.values + (j + 1) * vs, (n - j) * vs);
+  int64_t capacity = 1;
+  while (capacity < 2 * n) capacity *= 2;
+  vex_map_slots(&r, capacity);
+  for (int64_t i = 0; i < n; i++) r.slots[vex_map_free_slot(&r, (const char *)r.keys + i * ks, hash)] = (uint32_t)(i + 1);
   return r;
 }
 static int vex_Decimal_is_less_than(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) < 0; }
@@ -14445,6 +14685,7 @@ static void *vex_alloc(size_t size) {
   if (!h) vex_out_of_memory();
   h->refs = 1;
   h->check = VEX_CHECK;
+  h->room = 0;
   if (++vex_live > vex_live_peak) vex_live_peak = vex_live;
   return h + 1;
 }
@@ -14472,9 +14713,34 @@ __attribute__((unused)) static int vex_drop(const void *p) {
    not seeing that its counter of -1 never reaches 0. */
 __attribute__((noinline)) static void vex_free(const void *p) {
   vex_Head *h = vex_head(p);
-  h->check = 0;
+  /* Both at once: free(3) may read them as one number, which is slow after writing half. */
+  h->check = h->room = 0;
   vex_live--;
   free(h);
+}
+/* Whether nothing else uses a value: its only user, who is done with it, can then change
+   it in place to make the next one, like a list with one more item. */
+__attribute__((unused)) static int vex_only_user(const void *p) { return vex_head(p)->refs == 1; }
+/* The block p of length items of size bytes, with only one user, where one more item can
+   be added. It grows by half when it is full, so adding items one by one copies each of
+   them a few times at most. Its room is how many items it can hold, or 0 when it was made
+   for the ones it has (or for more than 4 billion: it then grows by one). */
+__attribute__((unused)) static void *vex_room(void *p, int64_t length, size_t size) {
+  vex_Head *h = vex_head(p);
+  if (h->room > length || size == 0) return p;
+  uint64_t room = (uint64_t)length + (uint64_t)length / 2 + 4;
+  if (room > UINT32_MAX) room = (uint64_t)length + 1;
+  h = realloc(h, sizeof *h + room * size);
+  if (!h) vex_out_of_memory();
+  h->room = room > UINT32_MAX ? 0 : (uint32_t)room;
+  return h + 1;
+}
+/* A copy of the block p of length items, with room for one more. */
+__attribute__((unused)) static void *vex_copy(const void *p, int64_t length, size_t size) {
+  void *copy = vex_alloc(((size_t)length + 1) * size);
+  memcpy(copy, p, (size_t)length * size);
+  if (length < UINT32_MAX) vex_head(copy)->room = (uint32_t)length + 1;
+  return copy;
 }
 /* A text given to one more user, who will release it. */
 static const char *vex_share(const char *p) {

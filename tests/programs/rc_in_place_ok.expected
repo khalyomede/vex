@@ -1,0 +1,46 @@
+list: [1 2 3]
+list: [1 2 3 4]
+list: [1 2 3 4 40 400]
+list: [1 2 3 5 4 4]
+list: [1 2 3]
+list: [1 2 3 9]
+list: [1 2 3 6]
+list: [1 2 3 6]
+list: [1 2 3 6 7]
+list: [1 2 3 8] list: [1 2 3]
+list: [1 2 3 100]
+list: [1 2 3] list: [1 2 3 200]
+list: [1 2 3]
+list: [1 2 7] list: [1 2 8] list: [1 2 9]
+list: [1 2 3]
+list: [1 2 4]
+list: [1 2 5 6]
+list: [1 2] list: [1 2 5] list: [1 2 5 6]
+list: [6]
+[bread] [bread] at most 2, count 1
+[bread milk tea milk] [bread milk tea] at most 3, count 4
+The result is too large for its type.
+list: [1 2]
+[] [] at most 0, count 0
+[bread] [bread] at most 2, count 1
+[bread milk] [bread milk] at most 2, count 2
+[bread milk bread] [bread milk] at most 90, count 3
+[bread milk bread] [bread milk] at most 90, count 3
+bread milk bread tea last, 3 prices, order+, count 4
+list: [1] list: [2] list: [3], from 1
+list: [3 4 5] list: [3 4]
+square 2 square 2
+list: [1 3]
+list: [1 3 5 7]
+list: [1 5 7 9]
+The result is too large for its type.
+list: [1 1 9223372036854775807 0]
+list: [1 1]
+list: [1 1]
+list: [1 1 2 3 1]
+list: [1 1 2 3 1]
+list: [1 1 2 3 50]
+list: [1 1 2 3 1 2 3]
+list: [1 1 2 3]
+list: [1]
+exit 0

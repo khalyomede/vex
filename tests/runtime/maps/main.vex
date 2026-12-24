@@ -1,0 +1,12 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Map
+
+variable ages: Map<Integer, Integer> = Map<Integer, Integer>().with(key = 1, value = 2)
+
+return match ages.length().is_greater_than(value = 1) {
+    Boolean.True -> 1
+    Boolean.False -> 0
+}

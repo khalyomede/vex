@@ -1,0 +1,324 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import Set
+from vex import String
+from vex import Task
+
+// A value changed in place must never be one that something else still reads: each
+// function here grows a list, a map or a set that is held somewhere else too, then shows
+// both. With vexc --run, nothing is ever changed in place.
+union StepError {
+    OutputError
+    OverflowError
+}
+
+type Cart {
+    names: List<String>
+    prices: Map<String, Integer>
+    count: Integer
+}
+
+type Order {
+    cart: Cart
+    label: String
+}
+
+type Box<T> {
+    items: List<T>
+}
+
+type Circle {
+    points: List<Integer>
+}
+
+type Square {
+    side: Integer
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+type Grower {
+    grow: function (n: Integer): List<Integer>
+}
+
+type Shown {
+    label: String
+}
+
+function (shown: Shown) integers(of: List<Integer>): String {
+    variable all: String = of.map(with = function (n: Integer): String { return n.to_string() }).join(separator = " ")
+
+    return "${shown.label}: [${all}]"
+}
+
+function (cart: Cart) shown(): String {
+    variable names: String = cart.names.join(separator = " ")
+    variable keys: String = cart.prices.keys().join(separator = " ")
+
+    variable sum: Integer = cart.prices.values().aggregate(start = 0, with = function (price: Integer, most: Integer): Integer {
+        return match price.is_greater_than(value = most) {
+            Boolean.True -> price
+            Boolean.False -> most
+        }
+    })
+
+    return "[${names}] [${keys}] at most ${sum}, count ${cart.count}"
+}
+
+// The receiver is not used afterwards: its fields are handed over.
+function (cart: Cart) add(name: String, price: Integer): Result<Cart, OverflowError> {
+    variable count: Integer = try cart.count.plus(value = 1)
+
+    return Result.Ok(value = Cart(names = cart.names.append(value = name), prices = cart.prices.with(key = name, value = price), count = count))
+}
+
+function (order: Order) add(name: String): Result<Order, OverflowError> {
+    return Result.Ok(value = Order(cart = try order.cart.add(name = name, price = 7), label = "${order.label}+"))
+}
+
+function (box: Box<T>) add(item: T): Box<T> {
+    return Box(items = box.items.append(value = item))
+}
+
+// One arm hands the list over, the other one reads it twice.
+function (shown: Shown) by_arm(items: List<Integer>, grow: Boolean): String {
+    return match grow {
+        Boolean.True -> shown.integers(of = items.append(value = 100))
+        Boolean.False -> {
+            variable grown: List<Integer> = items.append(value = 200)
+            variable before: String = shown.integers(of = items)
+            variable after: String = shown.integers(of = grown)
+
+            yield "${before} ${after}"
+        }
+    }
+}
+
+// A union's value stays whole when an arm grows a list of the type it matched.
+function (shown: Shown) by_type(shape: Shape): String {
+    variable grown: String = match shape {
+        Circle -> shown.integers(of = shape.points.append(value = 5))
+        Square -> "square ${shape.side}"
+    }
+
+    variable kept: String = match shape {
+        Circle -> shown.integers(of = shape.points)
+        Square -> "square ${shape.side}"
+    }
+
+    return "${grown} ${kept}"
+}
+
+// The list is handed over, then the function is left by the try, or goes on.
+function (shown: Shown) failing(items: List<Integer>, n: Integer): Result<List<Integer>, OverflowError> {
+    variable grown: List<Integer> = items.append(value = n)
+    variable next: Integer = try n.plus(value = 9223372036854775806)
+
+    return Result.Ok(value = grown.append(value = next))
+}
+
+async function (shown: Shown) later(items: List<Integer>): Result<List<Integer>, OutputError> {
+    variable one: List<Integer> = items.append(value = 1)
+
+    try await Output.log(message = shown.integers(of = one))
+
+    variable two: List<Integer> = one.append(value = 2)
+
+    try await Output.log(message = shown.integers(of = one))
+
+    return Result.Ok(value = two.append(value = 3))
+}
+
+async function (shown: Shown) lists(): Result<Nothing, StepError> {
+    variable base: List<Integer> = [1, 2, 3]
+    variable same: List<Integer> = base
+    variable four: List<Integer> = base.append(value = 4)
+    variable five: List<Integer> = base.append(value = 5)
+    variable more: List<Integer> = four.append(value = 40).append(value = 400)
+    variable twice: List<Integer> = five.append(value = five.length()).append(value = five.length())
+
+    try await Output.log(message = shown.integers(of = same))
+    try await Output.log(message = shown.integers(of = four))
+    try await Output.log(message = shown.integers(of = more))
+    try await Output.log(message = shown.integers(of = twice))
+
+    // The list inside another list, a map or a Maybe is still there.
+    variable rows: List<List<Integer>> = [same, same.append(value = 9)]
+    variable row: List<Integer> = rows.get(index = 0).value_or(default = List<Integer>()).append(value = 6)
+    variable longer: List<List<Integer>> = rows.append(value = row)
+    variable by_name: Map<String, List<Integer>> = ["row": row]
+    variable changed: Map<String, List<Integer>> = by_name.with(key = "row", value = row.append(value = 7)).with(key = "new", value = row)
+
+    variable shown_rows: Integer = try await longer.aggregate(start = 0, with = async function (each: List<Integer>, done: Integer): Result<Integer, OutputError> {
+        try await Output.log(message = shown.integers(of = each))
+
+        return Result.Ok(value = done)
+    })
+
+    try await Output.log(message = shown.integers(of = by_name.get(key = "row").value_or(default = List<Integer>())))
+    try await Output.log(message = shown.integers(of = changed.get(key = "row").value_or(default = List<Integer>())))
+
+    variable maybe: Maybe<List<Integer>> = Maybe.Some(value = same)
+
+    variable taken: String = match maybe {
+        Maybe.Some(value: List<Integer>) -> shown.integers(of = value.append(value = 8))
+        Maybe.None -> "nothing"
+    }
+
+    variable left: String = match maybe {
+        Maybe.Some(value: List<Integer>) -> shown.integers(of = value)
+        Maybe.None -> "nothing"
+    }
+
+    try await Output.log(message = "${taken} ${left}")
+    try await Output.log(message = shown.by_arm(items = same, grow = Boolean.True))
+    try await Output.log(message = shown.by_arm(items = same, grow = Boolean.False))
+
+    return await Output.log(message = shown.integers(of = same))
+}
+
+async function (shown: Shown) functions(): Result<Nothing, StepError> {
+    variable base: List<Integer> = [1, 2]
+
+    // Each call starts from the same list, whether the function is lent it or keeps it.
+    variable grown: List<List<Integer>> = [7, 8, 9].map(with = function (n: Integer): List<Integer> { return base.append(value = n) })
+    variable grower: Grower = Grower(grow = function (n: Integer): List<Integer> { return base.append(value = n) })
+    variable first: List<Integer> = grower.grow(n = 3)
+    variable second: List<Integer> = grower.grow(n = 4)
+    variable all: String = grown.map(with = function (each: List<Integer>): String { return shown.integers(of = each) }).join(separator = " ")
+
+    try await Output.log(message = all)
+    try await Output.log(message = shown.integers(of = first))
+    try await Output.log(message = shown.integers(of = second))
+
+    // The start of an aggregate is still there, and so is what it held on its way.
+    variable sums: List<Integer> = [5, 6].aggregate(start = base, with = function (n: Integer, done: List<Integer>): List<Integer> { return done.append(value = n) })
+
+    variable steps: List<List<Integer>> = [5, 6].aggregate(start = [base], with = function (n: Integer, done: List<List<Integer>>): List<List<Integer>> {
+        variable last: List<Integer> = done.last().value_or(default = List<Integer>())
+
+        return done.append(value = last.append(value = n))
+    })
+
+    variable shown_steps: String = steps.map(with = function (each: List<Integer>): String { return shown.integers(of = each) }).join(separator = " ")
+    variable unused: List<Integer> = [5, 6].aggregate(start = base, with = function (n: Integer, done: List<Integer>): List<Integer> { return [n] })
+    variable cart: Cart = Cart(names = ["bread"], prices = ["bread": 2], count = 1)
+
+    variable filled: Cart = try ["milk", "tea", "milk"].aggregate(start = cart, with = function (name: String, so_far: Cart): Result<Cart, OverflowError> {
+        return so_far.add(name = name, price = 3)
+    })
+
+    variable failed: String = match [1, 9223372036854775807, 2].aggregate(start = base, with = function (n: Integer, done: List<Integer>): Result<List<Integer>, OverflowError> {
+        variable grown_once: List<Integer> = done.append(value = n)
+
+        return Result.Ok(value = grown_once.append(value = try n.plus(value = 1)))
+    }) {
+        Result.Ok(all_of_them: List<Integer>) -> shown.integers(of = all_of_them)
+        Result.Error(error: OverflowError) -> error.message()
+    }
+
+    try await Output.log(message = shown.integers(of = sums))
+    try await Output.log(message = shown_steps)
+    try await Output.log(message = shown.integers(of = unused))
+    try await Output.log(message = cart.shown())
+    try await Output.log(message = filled.shown())
+    try await Output.log(message = failed)
+
+    return await Output.log(message = shown.integers(of = base))
+}
+
+async function (shown: Shown) records(): Result<Nothing, StepError> {
+    variable cart: Cart = Cart(names = List<String>(), prices = Map<String, Integer>(), count = 0)
+    variable one: Cart = try cart.add(name = "bread", price = 2)
+    variable two: Cart = try one.add(name = "milk", price = 1)
+
+    // The key is there already: it keeps its place, and the cart before keeps its price.
+    variable three: Cart = try two.add(name = "bread", price = 90)
+    variable order: Order = Order(cart = three, label = "order")
+    variable bigger: Order = try order.add(name = "tea")
+
+    try await Output.log(message = cart.shown())
+    try await Output.log(message = one.shown())
+    try await Output.log(message = two.shown())
+    try await Output.log(message = three.shown())
+    try await Output.log(message = order.cart.shown())
+
+    // One field is handed over, and the others are read afterwards.
+    variable names: List<String> = bigger.cart.names.append(value = "last")
+    variable left: Integer = bigger.cart.prices.length()
+    variable joined: String = names.join(separator = " ")
+
+    try await Output.log(message = "${joined}, ${left} prices, ${bigger.label}, count ${bigger.cart.count}")
+
+    variable box: Box<List<Integer>> = Box(items = [[1]])
+    variable fuller: Box<List<Integer>> = box.add(item = [2]).add(item = [3])
+    variable boxes: String = fuller.items.map(with = function (each: List<Integer>): String { return shown.integers(of = each) }).join(separator = " ")
+    variable count: Integer = box.items.length()
+
+    try await Output.log(message = "${boxes}, from ${count}")
+    try await Output.log(message = shown.by_type(shape = Circle(points = [3, 4])))
+
+    return await Output.log(message = shown.by_type(shape = Square(side = 2)))
+}
+
+async function (shown: Shown) sets_and_errors(): Result<Nothing, StepError> {
+    variable odd: Set<Integer> = Set<Integer>().with(value = 1).with(value = 3).with(value = 1)
+    variable odder: Set<Integer> = odd.with(value = 5).with(value = 3).with(value = 7)
+    variable fewer: Set<Integer> = odder.without(value = 3).with(value = 9)
+
+    try await Output.log(message = shown.integers(of = odd.values()))
+    try await Output.log(message = shown.integers(of = odder.values()))
+    try await Output.log(message = shown.integers(of = fewer.values()))
+
+    variable base: List<Integer> = [1]
+
+    variable stopped: String = match shown.failing(items = base, n = 2) {
+        Result.Ok(items: List<Integer>) -> shown.integers(of = items)
+        Result.Error(error: OverflowError) -> error.message()
+    }
+
+    variable passed: String = match shown.failing(items = base, n = 1) {
+        Result.Ok(items: List<Integer>) -> shown.integers(of = items.append(value = 0))
+        Result.Error(error: OverflowError) -> error.message()
+    }
+
+    try await Output.log(message = stopped)
+    try await Output.log(message = passed)
+
+    variable here: List<Integer> = try await shown.later(items = base)
+    variable started: Task<Result<List<Integer>, OutputError>> = spawn shown.later(items = here)
+    variable meanwhile: List<Integer> = here.append(value = 50)
+    variable there: Result<List<Integer>, OutputError> = await started
+
+    try await Output.log(message = shown.integers(of = meanwhile))
+    try await Output.log(message = shown.integers(of = try there))
+    try await Output.log(message = shown.integers(of = here))
+
+    return await Output.log(message = shown.integers(of = base))
+}
+
+async function (shown: Shown) run(): Result<Nothing, StepError> {
+    try await shown.lists()
+    try await shown.functions()
+    try await shown.records()
+
+    return await shown.sets_and_errors()
+}
+
+return match await Shown(label = "list").run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

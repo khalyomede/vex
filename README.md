@@ -5552,6 +5552,8 @@ variable guests: List<String> = ["Ada", "Grace"]
 variable more_guests: List<String> = guests.append(value = "Alan")
 ```
 
+A list never changes for the code that reads it, but when nothing uses the list anymore, its memory becomes the new list's, and only the item is added. So building a list of any size one item at a time is quick, in a loop written with [again](#repeating) or in [aggregate](#aggregate-list). A list still used afterwards, or twice in the same expression, like in `scores.append(value = scores.length())`, is copied.
+
 [Back to List](#list)
 
 ##### map (List)
@@ -5793,7 +5795,7 @@ variable prices: Map<String, Decimal> = [
 - **Keys** are Integer, String, Symbol, Boolean, Decimal, or an [enumerable](#enumerables) whose variants hold no values. `Decimal(value = 2.5)` and `Decimal(value = 2.50)` are the same key.
 - **No key twice**: between brackets, keys are values written there, like `"apple"` or `3`, and the compiler refuses a key given twice. Keys known only when the program runs go through [to_map](#to_map-list), which gives a Result.
 - **Order**: the entries stay in the order they were added.
-- **A map never changes**: `with` and `without` give a new map. Each copies the map, so to build a large one from your data, make a list of entries first, then the map at once with [to_map](#to_map-list).
+- **A map never changes**: `with` and `without` give a new map. `without` copies the map. `with` copies it only when it is still used afterwards, like [append](#append-list) does for a list, so a large map can be built one key at a time.
 - **An empty map** is written with what it will hold: `Map<String, Integer>()`.
 - **An entry** is a key with its value, given by [entries](#entries-map): `entry.key` and `entry.value`. It is written `Entry(key = "apple", value = 1.20)`.
 
@@ -8881,7 +8883,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Unnamed unions**: a union of errors written where it is used, without declaring it, like the errors of a function given to another one. To think about first: it may serve elsewhere.
   - [ ] **`File(...).aggregate_lines(start =, with =)`**: a function run on each line, like `aggregate` on a list, without writing the loop. Waits for unnamed unions, for its errors: those of reading and those of the function.
   - [ ] **Deleting what a folder holds**: like `Directory.delete(only_if_empty = Boolean.False)`, and whether `File.delete` takes the same argument. To discuss: the names, and which value is the safe default, with default values above.
-  - [ ] **Freeing a value in the middle of a statement**: right at its last use, not when the statement ends, so its memory can be reused in place, like a list growing with `append` without being copied each time.
+  - [ ] **Freeing a value in the middle of a statement**: right at its last use, not when the statement ends. Lists, maps and sets already hand their memory over to `append` and `with`; the rest still waits for the end of the statement.
 - **1.0**
   - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
   - [ ] **The rest of the language server**: the type and the documentation of a value or a function on hover, going to a definition, and completion, with setups for other editors, like Neovim, Zed and Helix.
