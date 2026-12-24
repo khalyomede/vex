@@ -16768,9 +16768,8 @@ let native_ready = function
       || match ws.w_fd with Some fd -> (reading && fd_ready fd) || (writing && fd_ready ~write:true fd) | None -> false)
   | Parked _ -> false
 
-(* Waits until one of the waits is over. What was printed is written out first. *)
+(* Waits until one of the waits is over. *)
 let native_block waits =
-  flush stdout;
   let sockets write =
     List.filter_map
       (function
@@ -16786,6 +16785,44 @@ let native_block waits =
   try ignore (Unix.select reads writes [] timeout) with Unix.Unix_error (Unix.EINTR, _, _) -> ()
 
 let () = wait_ready := native_ready
+
+(* vexc --run's console output. A line is written at once with write(2), like by the C
+   runtime's vex_output_log, not through stdout's buffer: a failure is then the result of
+   the Output.log it happened in. An interrupted write is retried, and a full non-blocking
+   output is waited for; any other failure raises its Unix_error. *)
+let write_output line =
+  let text = line ^ "\n" in
+  let length = String.length text in
+  let rec go at =
+    if at < length then
+      match Unix.single_write_substring Unix.stdout text at (length - at) with
+      | n -> go (at + n)
+      | exception Unix.Unix_error (Unix.EINTR, _, _) -> go at
+      | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK), _, _) ->
+          native_block [ Output ];
+          go at
+  in
+  go 0
+
+(* The error of a failed write, the same as in output_errors. OCaml has no name for EDQUOT,
+   only its message. *)
+let output_error = function
+  | Unix.EPIPE -> "BrokenPipeError"
+  | Unix.ECONNRESET -> "ConnectionResetError"
+  | Unix.EDESTADDRREQ -> "DestinationUnavailableError"
+  | Unix.EIO -> "DeviceError"
+  | Unix.ENXIO -> "DeviceNotFoundError"
+  | Unix.ENOSPC -> "DiskFullError"
+  | Unix.EBADF -> "FileDescriptorUnavailableError"
+  | Unix.EDEADLK -> "FileNotDownloadedError"
+  | Unix.EFBIG -> "FileTooLargeError"
+  | Unix.EINVAL -> "InvalidOutputError"
+  | Unix.ENETDOWN -> "NetworkDownError"
+  | Unix.ENETUNREACH -> "NetworkUnreachableError"
+  | Unix.EPERM | Unix.EACCES -> "PermissionDeniedError"
+  | Unix.ENOBUFS -> "SystemBuffersFullError"
+  | e when fs_has (String.lowercase_ascii (Unix.error_message e)) "quota" -> "QuotaExceededError"
+  | _ -> "UnknownOutputError"
 
 (* ---------- HTTP, for vexc --run ----------
 
@@ -17993,10 +18030,9 @@ let ws_open url ~max ~ping ms (handler : web_socket -> unit) =
                         end)))))
 
 (* The console's input, a line at a time, without its "\n": None once it ended. vexc --run
-   reads stdin, after writing out what was printed so far; the playground asks the page. *)
+   reads stdin; the playground asks the page. *)
 let input_source : (unit -> string option) ref =
   ref (fun () ->
-      flush stdout;
       while not (stdin_has_line ()) do stdin_fill () done;
       let data = Buffer.contents stdin_data in
       match String.index_opt data '\n' with
@@ -18236,7 +18272,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | Static ("Output", "log", [ a ]) -> (
         wait_for Output;
         match eval env a.value with
-        | V_string s -> print s; V_ok V_nothing
+        | V_string s -> ( match print s with () -> V_ok V_nothing | exception Unix.Unix_error (e, _, _) -> error (output_error e))
         | _ -> failwith "Output.log")
     | Static ("Input", "line", []) -> (
         wait_for Input_line;
@@ -18316,7 +18352,11 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | Static ("Test", "run", [ a ]) -> (
         match eval env a.value with
         | V_list tests ->
-            let passed = ref 0 and failed = ref 0 in
+            let passed = ref 0 and failed = ref 0 and output_ok = ref true in
+            let print line =
+              wait_for Output;
+              try print line with Unix.Unix_error _ -> output_ok := false
+            in
             List.iter
               (function
                 | V_test (name, run) -> (
@@ -18327,7 +18367,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
                 | _ -> failwith "Test.run")
               tests;
             print (sprintf "%d passed, %d failed" !passed !failed);
-            V_int (if !failed = 0 then 0L else 1L)
+            V_int (if !failed = 0 && !output_ok then 0L else 1L)
         | _ -> failwith "Test.run")
     | Static ("Assert", m, args) -> (
         let av = args_of args in
@@ -18804,15 +18844,12 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
    exit code. *)
 let interpret (prog : program) (c : checked) ~(print : string -> unit) : int =
   (* SIGINT, SIGTERM and SIGHUP stop the program, unless ignored when it started; the
-     first one puts them back to their default action, so a second one ends it at once.
-     What was printed is written out then: no task prints after it, since Output.log is
-     an await, so nothing is lost even when a second signal comes. *)
+     first one puts them back to their default action, so a second one ends it at once. *)
   let signals = [ (Sys.sigint, 2); (Sys.sigterm, 15); (Sys.sighup, 1) ] in
   let caught = ref [] in
   let on_signal number _ =
     List.iter (fun s -> Sys.set_signal s Sys.Signal_default) !caught;
-    if !draining > 0 then signal_pending := number else stop_signal := number;
-    flush stdout
+    if !draining > 0 then signal_pending := number else stop_signal := number
   in
   List.iter
     (fun (s, number) ->
@@ -18820,13 +18857,13 @@ let interpret (prog : program) (c : checked) ~(print : string -> unit) : int =
       | Sys.Signal_ignore -> Sys.set_signal s Sys.Signal_ignore
       | _ -> caught := s :: !caught)
     signals;
+  (* Writing to a closed pipe is an error the program sees, instead of a signal ending it. *)
+  Sys.set_signal Sys.sigpipe Sys.Signal_ignore;
   let code = start_program prog c ~print in
   let rec go () = match run_tasks () with [] -> () | waits -> native_block waits; go () in
   go ();
-  (* Stopped: it ends by the signal itself, as shells expect, after writing out what was
-     printed. *)
+  (* Stopped: it ends by the signal itself, as shells expect. *)
   if !stop_signal <> 0 then begin
-    flush stdout;
     let s, number = List.find (fun (_, n) -> n = !stop_signal) signals in
     Sys.set_signal s Sys.Signal_default;
     Unix.kill (Unix.getpid ()) s;
@@ -18836,7 +18873,6 @@ let interpret (prog : program) (c : checked) ~(print : string -> unit) : int =
   | Some n -> n
   | None ->
       (* Like a compiled program: every task left waits, and none can go on. *)
-      flush stdout;
       prerr_string "vex: every task waits, and none can go on.\n";
       1
 
@@ -19292,10 +19328,9 @@ let run_file (main_path : string) =
       prerr_endline msg;
       exit 1
   | prog, c -> (
-      match interpret prog c ~print:(fun line -> print_string line; print_char '\n') with
-      | code -> flush stdout; exit code
+      match interpret prog c ~print:write_output with
+      | code -> exit code
       | exception Stack_overflow ->
-          flush stdout;
           prerr_endline "The program called itself too deeply, and stopped.";
           exit 2)
 

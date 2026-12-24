@@ -1,0 +1,73 @@
+platform console
+
+from vex import Boolean
+from vex import BrokenPipeError
+from vex import ConnectionResetError
+from vex import DestinationUnavailableError
+from vex import DeviceError
+from vex import DeviceNotFoundError
+from vex import DiskFullError
+from vex import FileDescriptorUnavailableError
+from vex import FileNotDownloadedError
+from vex import FileTooLargeError
+from vex import Integer
+from vex import InvalidOutputError
+from vex import NetworkDownError
+from vex import NetworkUnreachableError
+from vex import Output
+from vex import OutputError
+from vex import PermissionDeniedError
+from vex import QuotaExceededError
+from vex import Result
+from vex import String
+from vex import SystemBuffersFullError
+from vex import UnknownOutputError
+
+type Printer {
+    line: String
+}
+
+type Failure {
+    written: Integer
+    error: OutputError
+}
+
+// Prints the line until it cannot be written: how many times it was, and why it stopped.
+async function (printer: Printer) print(count: Integer): Failure {
+    return match await Output.log(message = printer.line) {
+        Result.Ok -> {
+            variable next: Integer = match count.plus(value = 1) {
+                Result.Ok(sum: Integer) -> sum
+                Result.Error -> 0
+            }
+
+            return again await printer.print(count = next)
+        }
+        Result.Error(error: OutputError) -> Failure(written = count, error = error)
+    }
+}
+
+variable failure: Failure = await Printer(line = "a line").print(count = 0)
+
+return match failure.error {
+    DiskFullError -> 2
+    BrokenPipeError -> 3
+    // A file of 512 bytes holds 73 lines of 7 bytes, and the start of another.
+    FileTooLargeError -> match failure.written.equals(value = 73) {
+        Boolean.True -> 4
+        Boolean.False -> 5
+    }
+    ConnectionResetError
+    DestinationUnavailableError
+    DeviceError
+    DeviceNotFoundError
+    FileDescriptorUnavailableError
+    FileNotDownloadedError
+    InvalidOutputError
+    NetworkDownError
+    NetworkUnreachableError
+    PermissionDeniedError
+    QuotaExceededError
+    SystemBuffersFullError
+    UnknownOutputError -> 1
+}

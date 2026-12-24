@@ -2993,7 +2993,7 @@ return match await Output.log(message = "Report saved.") {
 
 When every output error is handled the same way, skip the inner match: `Result.Error -> 1`, or `Result.Error(error: OutputError) -> error.message()`.
 
-`vexc --run` and the playground print to the screen, where writing does not fail.
+The playground prints to the page, where writing does not fail.
 
 [Back to Error handling](#error-handling)
 

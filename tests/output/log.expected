@@ -1,0 +1,11 @@
+== compiled ==
+full disk: exit 2
+values alive at the end: 0
+closed pipe: exit 3
+values alive at the end: 0
+file too large: exit 4, 512 bytes written
+values alive at the end: 0
+== run ==
+full disk: exit 2
+closed pipe: exit 3
+file too large: exit 4, 512 bytes written

@@ -45,6 +45,9 @@
 #                                  each file of the folder as it is afterwards
 #   tests/run/name/main.vex        a program tried with vexc --run only: what it prints and
 #                                  its exit code, or the compiler's message
+#   tests/output/name/main.vex     a program whose output fails: its exit code, compiled then
+#                                  with vexc --run, when the disk is full, when the pipe is
+#                                  closed, and when a file grows too large
 #   tests/runtime/name/test.c      the C runtime itself: test.c includes the main.c vexc
 #                                  writes for the folder's main.vex, and prints what it
 #                                  checks; then its exit code, and the values left alive
@@ -298,6 +301,41 @@ for dir in "$root"/tests/run/*/; do
   name=$(basename "$dir")
   mkdir "$work/r_$name" && cp -R "$dir". "$work/r_$name/"
   check "run only $name" "$root/tests/run/$name.expected" "$work/r_$name" main.vex interpreted
+done
+
+# failing_outputs <folder> <file>: the program's exit code for each output that fails, and
+# what it says on stderr, compiled then with vexc --run: both must print the same. One that
+# never sees the failure is stopped after 20 seconds (exit 124).
+failing_outputs() {
+  (cd "$1" && vexc "$2" 2>&1)
+  for how in compiled run; do
+    echo "== $how =="
+    if [ $how = compiled ]; then set -- "$1" "$2" "./${2%.vex}"; else set -- "$1" "$2" "vexc --run $2"; fi
+    (
+      cd "$1" || exit
+      export VEX_LEAKS="$work/alive"
+      left() { [ $how = compiled ] && echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"; rm -f "$work/alive"; }
+      timeout 20 $3 2>&1 > /dev/full
+      echo "full disk: exit $?"
+      left
+      # A pipe whose only reader is gone before the program starts.
+      rm -f pipe && mkfifo pipe
+      (exec 8<> pipe 9> pipe 8<&-; exec timeout 20 $3 2>&1 >&9 9>&-)
+      echo "closed pipe: exit $?"
+      left
+      # A file of 1 block at most, 512 bytes, without the signal that would end the program.
+      (trap '' XFSZ; ulimit -f 1; exec timeout 20 $3 2>&1 > file)
+      echo "file too large: exit $?, $(wc -c < file) bytes written"
+      left
+    )
+  done
+}
+
+# Programs whose output fails.
+for dir in "$root"/tests/output/*/; do
+  name=$(basename "$dir")
+  mkdir "$work/o_$name" && cp -R "$dir". "$work/o_$name/"
+  check "output $name" "$root/tests/output/$name.expected" "$work/o_$name" main.vex failing_outputs
 done
 
 # runtime <folder> <file>: test.c built with the runtime vexc wrote for main.vex, what it
