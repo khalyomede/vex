@@ -140,7 +140,7 @@ Vex is well suited for programs like:
 - **Explicit errors**: a function that can fail returns a `Result`, and the compiler refuses a program that ignores it.
 - **Readability**: arguments are always named, and there are no symbols for operations: you write `price.plus(value = tax)`, not `price + tax`.
 - **Checked early**: values written in the code are checked while compiling. An impossible value is a compile error, not a crash in production.
-- **No memory management**: you never allocate or free memory yourself.
+- **No memory management**: you never allocate or free memory yourself, and there is no garbage collector. See [Where values live](#where-values-live).
 - **Safe parallelism** (planned): since values never change, parallel code will not be able to corrupt shared memory.
 
 Vex favors safety and clarity over raw speed. Programs compile to native code, through C.
@@ -400,6 +400,7 @@ For a `.vex` file, the status bar shows whether the compiler runs: "Vex: not run
 - [Error handling](#error-handling)
 - [Modules and imports](#modules-and-imports)
 - [Testing](#testing)
+- [Where values live](#where-values-live)
 - [Examples](#examples)
 - [API](#api)
 
@@ -3213,6 +3214,59 @@ It prints each result, and exits with `0` when every test passed, `1` otherwise.
 ✓ is east of Greenwich
 2 passed, 0 failed
 ```
+
+[Back to Documentation](#documentation)
+
+### Where values live
+
+You never allocate or free memory yourself: the compiler chooses where each value lives, by its type. Knowing how it chooses helps when a program must be fast, or use little memory. This is for compiled programs: with [`vexc --run`](#run-a-program), values are managed by the interpreter.
+
+These values take no memory of their own. They are held in the variable, the field or the list item they are given to:
+
+- `Integer`, `Float`, `Decimal`, `Boolean`, `Duration` and `FileSize`;
+- [enumerables](#enumerables);
+- your own [types](#custom-types), which are their fields side by side, and a [Result](#errors-result). A text or a list in a field still has its own block;
+- texts written in the code, which are part of the program itself.
+
+These ones take a block of memory, asked for while the program runs:
+
+- a text made by the program, like `"${name} is ${age}"`;
+- the items of a [List](#list), in one block, side by side, and [Bytes](#bytes) too. A [Map](#map) and a [Set](#set) keep theirs in a few blocks;
+- each `Maybe.Some`, even for an `Integer`;
+- each value given as a [union](#unions) or as a [contract](#contracts), since it can be of several types;
+- the fields of a [custom error](#custom-errors);
+- each call of an async function, until its result is read;
+- an anonymous function kept in a variable or a field. Given directly to a function like `map`, it takes none.
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import Maybe
+
+type Point {
+  x: Integer
+  y: Integer
+}
+
+// No block: the variable holds the two numbers.
+variable origin: Point = Point(x = 0, y = 0)
+
+// One block, holding the two points side by side.
+variable path: List<Point> = [origin, Point(x = 3, y = 4)]
+
+// One block for the Maybe.Some, freed once it was read.
+variable start: Integer = match path.first() {
+  Maybe.Some(point: Point) -> point.x
+  Maybe.None -> 0
+}
+```
+
+Each block counts what uses it, and is freed after the last statement using it. Since values never change, two variables can share the same block safely. There is no garbage collector, so a program never pauses to look for unused values.
+
+> [!TIP]
+> To go through a large list, use its functions, like [aggregate](#aggregate-list), rather than [get](#get-list) in a loop: `get` gives a `Maybe`, so each item read takes a block, while `aggregate` takes none to read them. A `Maybe` without a block of its own is planned for 0.4: see the [Roadmap](#roadmap).
+
+You cannot choose where a value lives: there is no list of a fixed size kept out of these blocks, and no way to refuse them in a part of the program. When every byte must be under your control, like in a device with very little memory, a language made for it, like Zig or Odin, is a better choice.
 
 [Back to Documentation](#documentation)
 
