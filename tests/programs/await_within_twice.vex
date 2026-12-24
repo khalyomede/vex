@@ -4,10 +4,10 @@ from vex import Clock
 from vex import Duration
 from vex import DurationUnit
 from vex import Integer
+from vex import Nothing
 from vex import Result
 from vex import String
 from vex import Task
-from vex import TimeoutError
 
 type Worker {
     name: String
@@ -20,7 +20,12 @@ async function (worker: Worker) quick(): Integer {
 }
 
 variable fast: Task<Integer> = spawn Worker(name = "w").quick()
-variable first: Result<Integer, TimeoutError> = await fast(within = Duration(value = 1, unit = DurationUnit.Seconds))
+
+match await fast(within = Duration(value = 1, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable second: Integer = await fast
 
 return 0

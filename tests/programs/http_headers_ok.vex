@@ -134,10 +134,16 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return await book.answer(request = request)
 })
 
-variable ran: Result<Nothing, OutputError> = await Reader(base = "http://localhost:18082").run()
+match await Reader(base = "http://localhost:18082").run() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 await stop.now()
 
-variable served: Result<Nothing, ServeError> = await serving
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

@@ -1,0 +1,37 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import Nothing
+from vex import Result
+from vex import String
+
+type TooYoungError implements Error {
+    age: Integer
+}
+
+function (error: TooYoungError) message(): String {
+    return "${error.age} is too young."
+}
+
+type Adult {
+    age: Integer
+}
+
+function Adult.new(age: Integer): Result<Adult, TooYoungError> {
+    match age.is_less_than(value = 18) {
+        Boolean.True -> {
+            return Result.Error(value = TooYoungError(age = age))
+        }
+        Boolean.False -> Nothing
+    }
+
+    return Result.Ok(value = Adult { age = age })
+}
+
+// Known before the program runs: the first is an Adult, and the second does not compile.
+variable adult: Adult = Adult(age = 20)
+variable child: Adult = Adult(age = 12)
+
+return 0

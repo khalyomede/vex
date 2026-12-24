@@ -12,7 +12,6 @@ from vex import Result
 from vex import Sender
 from vex import String
 from vex import Task
-from vex import TimeoutError
 
 // A value carrying a text, a channel to answer on, and a sender of the channel it goes
 // through, which only its receiving end frees.
@@ -40,7 +39,12 @@ async function (producer: Producer) produce(notes: Sender<Note>, left: Integer):
     return match left.is_greater_than(value = 0) {
         Boolean.True -> {
             variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
-            variable sent: Result<Nothing, TimeoutError> = await notes.send(value = Note(text = "${producer.name} ${left}", answer = answers.sender(), back = notes), within = Duration(value = 5, unit = DurationUnit.Seconds))
+
+            match await notes.send(value = Note(text = "${producer.name} ${left}", answer = answers.sender(), back = notes), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
+
             variable next: Integer = try left.minus(value = 1)
 
             return match next.is_multiple_of(value = 100) {
@@ -71,7 +75,10 @@ async function (consumer: Consumer) consume(notes: Channel<Note>, count: Integer
 
             variable answered: Boolean = match next.is_multiple_of(value = 100) {
                 Boolean.True -> {
-                    variable answered: Result<Nothing, TimeoutError> = await note.answer.send(value = next, within = Duration(value = 5, unit = DurationUnit.Seconds))
+                    match await note.answer.send(value = next, within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+                        Result.Ok -> Nothing
+                        Result.Error -> Nothing
+                    }
 
                     yield Boolean.True
                 }
@@ -87,7 +94,12 @@ async function (consumer: Consumer) consume(notes: Channel<Note>, count: Integer
 variable notes: Channel<Note> = Channel<Note>(capacity = 8)
 variable producing: Task<Result<Integer, OverflowError>> = spawn Producer(name = "note").produce(notes = notes.sender(), left = 1000000)
 variable consuming: Task<Result<Integer, OverflowError>> = spawn Consumer(name = "counter").consume(notes = notes, count = 0)
-variable produced: Result<Integer, OverflowError> = await producing
+
+match await producing {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable consumed: Result<Integer, OverflowError> = await consuming
 
 return match consumed {

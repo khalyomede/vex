@@ -1,0 +1,69 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+
+type Door {
+    open: Boolean
+}
+
+function (door: Door) knock(): Integer {
+    // Every arm leaves the function.
+    match door.open {
+        Boolean.True -> {
+            return 1
+        }
+        Boolean.False -> {
+            return 2
+        }
+    }
+
+    return 3
+}
+
+variable open: Boolean = Boolean.True
+
+// Every arm gives a value: the match is what nothing uses.
+match open {
+    Boolean.True -> 1
+    Boolean.False -> 2
+}
+
+match open {
+    Boolean.True -> await Output.log(message = "open")
+    Boolean.False -> await Output.log(message = "closed")
+}
+
+// One arm does.
+match open {
+    Boolean.True -> Nothing
+    Boolean.False -> 2
+}
+
+match open {
+    Boolean.True -> await Output.log(message = "open")
+    Boolean.False -> Nothing
+}
+
+match open {
+    Boolean.True -> Nothing
+    Boolean.False -> {
+        yield Maybe.Some(value = 1)
+    }
+}
+
+match open {
+    Boolean.True -> Result.Ok
+    Boolean.False -> Nothing
+}
+
+match open {
+    Boolean.True -> Output.log(message = "open")
+    Boolean.False -> Nothing
+}
+
+return 0

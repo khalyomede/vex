@@ -50,7 +50,12 @@ async function (waiter: Waiter) wait(full: Sender<Note>, empty: Channel<Note>, l
 
 variable stuck: Channel<Note> = Channel<Note>(capacity = 1)
 variable full: Sender<Note> = stuck.sender()
-variable first: Result<Nothing, TimeoutError> = await full.send(value = Note(text = "first", back = full), within = Duration(value = 0, unit = DurationUnit.Milliseconds))
+
+match await full.send(value = Note(text = "first", back = full), within = Duration(value = 0, unit = DurationUnit.Milliseconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable empty: Channel<Note> = Channel<Note>(capacity = 1)
 
 return match await Waiter(name = "waiter").wait(full = full, empty = empty, left = 1000000, timeouts = 0) {

@@ -6,6 +6,7 @@ from vex import Duration
 from vex import DurationUnit
 from vex import Integer
 from vex import List
+from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -41,7 +42,11 @@ variable slow: Runner = Runner(name = "slow")
 variable a: Task<Result<Integer, OutputError>> = spawn fast.run(steps = 4, pause = Duration(value = 50, unit = DurationUnit.Milliseconds))
 variable b: Task<Result<Integer, OutputError>> = spawn slow.run(steps = 2, pause = Duration(value = 125, unit = DurationUnit.Milliseconds))
 variable first: Result<Integer, OutputError> = await a
-variable second: Result<Integer, OutputError> = await b
+
+match await b {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // A spawned built-in, and a list of tasks awaited at once.
 variable nap: Task<Nothing> = spawn Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Milliseconds))
@@ -55,6 +60,20 @@ variable greetings: List<Task<Result<Nothing, OutputError>>> = names.map(with = 
 })
 
 variable results: List<Result<Nothing, OutputError>> = await greetings.all()
+
+// One that failed, looked for in the list.
+match results.find(with = function (result: Result<Nothing, OutputError>): Boolean {
+    return match result {
+        Result.Ok -> Boolean.False
+        Result.Error -> Boolean.True
+    }
+}) {
+    Maybe.Some -> {
+        return 3
+    }
+    Maybe.None -> Nothing
+}
+
 variable pair: List<Task<Result<Integer, OutputError>>> = [spawn fast.run(steps = 1, pause = Duration(value = 0, unit = DurationUnit.Milliseconds)), spawn slow.run(steps = 1, pause = Duration(value = 0, unit = DurationUnit.Milliseconds))]
 variable both: List<Result<Integer, OutputError>> = await pair.all()
 

@@ -1,0 +1,3 @@
+unread_mistyped.vex:11:27
+There is no variable named "frist". Did you mean 'first'?
+(does not compile)

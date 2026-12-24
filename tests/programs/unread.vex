@@ -1,0 +1,69 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Guest {
+    name: String
+}
+
+// Its error can be passed on.
+async function (guest: Guest) greet(): Result<Nothing, OutputError> {
+    variable greeted: Result<Nothing, OutputError> = await Output.log(message = guest.name)
+
+    return Result.Ok
+}
+
+// Here it cannot.
+async function (guest: Guest) wave(): Integer {
+    variable waved: Result<Nothing, OutputError> = await Output.log(message = guest.name)
+
+    return 1
+}
+
+variable guest: Guest = Guest(name = "Ada")
+variable numbers: List<Integer> = [1, 2]
+variable first: Maybe<Integer> = numbers.first()
+variable both: List<Maybe<Integer>> = [numbers.first(), numbers.last()]
+
+variable sums: List<Result<Integer, OverflowError>> = numbers.map(with = function (number: Integer): Result<Integer, OverflowError> {
+    variable unused: Result<Integer, OverflowError> = number.minus(value = 1)
+
+    return number.plus(value = 1)
+})
+
+variable by_name: Map<String, Result<Integer, OverflowError>> = ["one": 1.plus(value = 0)]
+
+// In an arm's block too.
+variable size: Integer = match numbers.is_empty() {
+    Boolean.True -> 0
+    Boolean.False -> {
+        variable last: Maybe<Integer> = numbers.last()
+
+        yield 1
+    }
+}
+
+// Read: by a text, by a call, by an anonymous function.
+variable total: Result<Integer, OverflowError> = numbers.sum()
+
+variable kept: List<Integer> = numbers.filter(with = function (number: Integer): Boolean {
+    return match total {
+        Result.Ok(sum: Integer) -> sum.is_greater_than(value = number)
+        Result.Error -> Boolean.False
+    }
+})
+
+variable length: Integer = kept.length()
+variable done: Result<Nothing, OutputError> = await Output.log(message = "${size} ${length}")
+
+return 0

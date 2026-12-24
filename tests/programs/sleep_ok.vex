@@ -47,7 +47,11 @@ variable kettle: Kettle = Kettle(name = "kettle")
 
 await Clock.sleep(duration = Duration(value = 40, unit = DurationUnit.Milliseconds))
 
-variable boiled: Result<Nothing, OutputError> = await kettle.boil(pause = Duration(value = 30, unit = DurationUnit.Milliseconds))
+match await kettle.boil(pause = Duration(value = 30, unit = DurationUnit.Milliseconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable rested: Result<String, DurationError> = await kettle.rest(milliseconds = 30)
 variable skipped: Result<String, DurationError> = await kettle.rest(milliseconds = 0)
 

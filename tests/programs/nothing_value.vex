@@ -1,0 +1,27 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+
+variable open: Boolean = Boolean.True
+
+variable count: Integer = match open {
+    Boolean.True -> 1
+    Boolean.False -> Nothing
+}
+
+variable absent: Maybe<Integer> = Nothing
+
+variable held: Nothing = match open {
+    Boolean.True -> Nothing
+    Boolean.False -> Nothing
+}
+
+variable list: List<Integer> = [Nothing, count, absent.value_or(default = 1)]
+
+Nothing
+
+return 0

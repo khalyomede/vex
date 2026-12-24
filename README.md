@@ -404,6 +404,9 @@ For a `.vex` file, the status bar shows whether the compiler runs: "Vex: not run
 - [Examples](#examples)
 - [API](#api)
 
+> [!NOTE]
+> A sample without `platform console` is a piece of a program: the last variables it declares show what a call gives, and the code after them would read it. In a whole program, a Result or a Maybe that nothing reads [does not compile](#errors-result).
+
 ### Hello world
 
 Here is how to print "Hello world" in the console.
@@ -928,6 +931,8 @@ async function (guest: Guest) greet(): Result<Nothing, OutputError> {
 }
 ```
 
+It is also what an arm with nothing to do gives, in a [match that stands alone](#match-that-stands-alone). As a value, it is written nowhere else.
+
 [Back to Types](#types)
 
 ##### Random values
@@ -1074,10 +1079,13 @@ variable files: Result<List<File>, DirectoryReadError> = await invoices.files(re
 ```typescript
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import Result
 
-variable printed: Result<Nothing, OutputError> = await Output.log(message = "Hello world")
+// Goes on, whether the line was written or not.
+match await Output.log(message = "Hello world") {
+  Result.Ok -> Nothing
+  Result.Error -> Nothing
+}
 ```
 
 [Back to Types](#types)
@@ -1167,7 +1175,13 @@ variable second: Task<Result<Nothing, OutputError>> = spawn soup.boil(minutes = 
 variable tea_done: Result<Nothing, OutputError> = await first
 variable soup_done: Result<Nothing, OutputError> = await second
 
-return 0
+return match tea_done {
+  Result.Ok -> match soup_done {
+    Result.Ok -> 0
+    Result.Error -> 1
+  }
+  Result.Error -> 1
+}
 ```
 
 A list of tasks is written `[spawn ..., spawn ...]`, or made by [`map`](#map-list) with a function that spawns a task for each item. `await tasks.all()` gives what each task gave, in the list's order, whether it failed or not, so no error is lost.
@@ -1190,6 +1204,14 @@ variable reads: List<Task<Result<String, FileContentError>>> = paths.map(with = 
 
 // What each task gave, in the list's order, failed or not.
 variable contents: List<Result<String, FileContentError>> = await reads.all()
+
+// Each one is handled: its text, or why there is none.
+variable shown: List<String> = contents.map(with = function (content: Result<String, FileContentError>): String {
+  return match content {
+    Result.Ok(text: String) -> text
+    Result.Error(error: FileContentError) -> error.message()
+  }
+})
 
 return 0
 ```
@@ -1229,7 +1251,10 @@ variable baking: Task<String> = spawn Oven(name = "oven").bake()
 // A second later: a TimeoutError, "The task did not end within 1000 milliseconds, so it was cancelled."
 variable bread: Result<String, TimeoutError> = await baking(within = Duration(value = 1, unit = DurationUnit.Seconds))
 
-return 0
+return match bread {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
 ```
 
 - **The limit shows in the type**: a `Task<T>` awaited with a limit gives a `Result<T, TimeoutError>`. A task that gives a `Result` gives it inside another, like `Result<Result<Page, FetchError>, TimeoutError>`, so its own failure and the limit are told apart.
@@ -1322,7 +1347,10 @@ async function (room: Room) listen(inbox: Channel<Join>, members: List<String>):
       try await Output.log(message = "${join.name} joins ${room.title}")
 
       // Someone who left without reading the answer does not hold up the room.
-      variable answered: Result<Nothing, TimeoutError> = await join.reply.send(value = next.length(), within = Duration(value = 1, unit = DurationUnit.Seconds))
+      match await join.reply.send(value = next.length(), within = Duration(value = 1, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+      }
 
       return again await room.listen(inbox = inbox, members = next)
     }
@@ -1470,6 +1498,12 @@ variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(v
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return await library.answer(request = request)
 })
+
+// It could not start, like when the port is taken.
+return match served {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
 ```
 
 From another terminal:
@@ -1678,6 +1712,11 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
     }
   })
 })
+
+return match served {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
 ```
 
 In a page of `http://localhost:3000`:
@@ -1713,7 +1752,6 @@ from vex import Nothing
 from vex import Result
 from vex import String
 from vex import Task
-from vex import TimeoutError
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketError
@@ -1742,10 +1780,18 @@ variable ticker: Ticker = Ticker(line = "tick")
 
 variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
   variable ticking: Task<Result<Nothing, WebSocketError>> = spawn ticker.tick(socket = socket)
-  variable left: Result<Nothing, WebSocketError> = await ticker.listen(socket = socket)
 
-  // The page left: the task that sends is cancelled.
-  variable ticked: Result<Result<Nothing, WebSocketError>, TimeoutError> = await ticking(within = Duration(value = 0, unit = DurationUnit.Seconds))
+  // Until the page leaves, or says nothing for an hour.
+  match await ticker.listen(socket = socket) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+  }
+
+  // The task that sends is cancelled.
+  match await ticking(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+  }
 
   return WebSocketClose(code = 1000, reason = "")
 })
@@ -2160,6 +2206,49 @@ variable plan: String = match today {
 > When a possibility holds a value, like `Result.Ok`, the arm names it, with its type: `Result.Ok(total: Float) -> ...`. Such a possibility has an arm of its own. See [Errors (Result)](#errors-result).
 >
 > An arm that never uses the value leaves its name out, `Result.Ok -> ...`: naming it without using it does not compile, like an import never used.
+
+#### Match that stands alone
+
+A match does not have to give a value. Written on its own, as a step of a function or of the program, its arms do something, and an arm with nothing to do gives `Nothing`.
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Order {
+  number: Integer
+  paid: Boolean
+}
+
+async function (order: Order) ship(): Result<String, OutputError> {
+  // Leaves the function here when the order is not paid.
+  match order.paid {
+    Boolean.True -> Nothing
+    Boolean.False -> {
+      return Result.Ok(value = "waiting for the payment")
+    }
+  }
+
+  // Goes on, whether the line was written or not.
+  match await Output.log(message = "Shipping ${order.number}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+  }
+
+  return Result.Ok(value = "shipped")
+}
+```
+
+- **An arm gives `Nothing`**, a call that gives nothing, like [`await Clock.sleep(...)`](#sleep-clock), or another match that stands alone. A block with several steps ends with `yield Nothing`, or leaves the function with `return`.
+- **Any other value does not compile**, since nothing would use it: an arm giving an Integer, or a Result, which would then never be handled.
+- **It covers every possibility**, like any match: doing nothing about an error is written, never forgotten.
+
+[Back to Conditions](#conditions)
 
 [Back to Documentation](#documentation)
 
@@ -2756,6 +2845,8 @@ variable third_name: String = match names.get(index = 2) {
 
 To give a default value instead, or to turn a missing value into an error, see the functions of [Maybe](#maybe).
 
+A Maybe kept in a variable that nothing reads does not compile, like a [Result](#errors-result): match it, or remove the variable.
+
 [Back to Error handling](#error-handling)
 
 #### Errors (Result)
@@ -2776,7 +2867,7 @@ variable message: String = match typed {
 }
 ```
 
-A Result must be handled: the compiler refuses a program that ignores one. The usual way is [match](#conditions).
+A Result must be handled: the compiler refuses a program that ignores one, whether the call is written on its own or its Result is kept in a variable that nothing reads. The usual way is [match](#conditions).
 
 ```typescript
 from vex import Integer
@@ -2789,6 +2880,21 @@ variable next_year: Integer = match year.plus(value = 1) {
   Result.Error -> year
 }
 ```
+
+Sometimes there is nothing to do about an error, like a line of a log that could not be written. A [match that stands alone](#match-that-stands-alone) says so, and anyone reading the code sees which error is dropped.
+
+```typescript
+from vex import Nothing
+from vex import Output
+from vex import Result
+
+match await Output.log(message = "Starting") {
+  Result.Ok -> Nothing
+  Result.Error -> Nothing
+}
+```
+
+A list, a set or a map of Results is read too: [map](#map-list) handles each one, and [find](#find-list) looks for one that failed.
 
 [Back to Error handling](#error-handling)
 
@@ -3508,6 +3614,7 @@ platform console
 
 from vex import Boolean
 from vex import Channel
+from vex import ConnectionLostError
 from vex import Duration
 from vex import DurationUnit
 from vex import FileSize
@@ -3516,11 +3623,9 @@ from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
-from vex import List
 from vex import Map
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import Result
 from vex import Sender
 from vex import ServeError
@@ -3531,8 +3636,10 @@ from vex import TimeoutError
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
+from vex import WebSocketClosedError
 from vex import WebSocketError
 from vex import WebSocketMessage
+from vex import WebSocketProtocolError
 from vex import WebSocketText
 
 // Someone who wants to come in: the room answers whether their name was free.
@@ -3563,23 +3670,26 @@ type Room {
 
 // Gives a line to every member, then the members back. One whose channel is full misses the line, instead of holding up the room.
 async function (room: Room) tell(members: Map<String, Sender<String>>, line: String): Map<String, Sender<String>> {
-  variable sending: List<Task<Result<Nothing, TimeoutError>>> = members.values().map(with = function (lines: Sender<String>): Task<Result<Nothing, TimeoutError>> {
-    return spawn lines.send(value = line, within = Duration(value = 0, unit = DurationUnit.Seconds))
+  return await members.values().aggregate(start = members, with = async function (lines: Sender<String>, told: Map<String, Sender<String>>): Map<String, Sender<String>> {
+    match await lines.send(value = line, within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+      Result.Ok -> Nothing
+      Result.Error -> Nothing
+    }
+
+    return told
   })
-
-  variable sent: List<Result<Nothing, TimeoutError>> = await sending.all()
-
-  return members
 }
 
-// Lets someone in, unless their name is taken.
+// Lets someone in, unless their name is taken, or they could not be answered.
 async function (room: Room) welcome(join: Join, members: Map<String, Sender<String>>): Map<String, Sender<String>> {
   variable free: Boolean = members.has(key = join.name).not()
-  variable replied: Result<Nothing, TimeoutError> = await join.reply.send(value = free, within = Duration(value = 0, unit = DurationUnit.Seconds))
 
-  return match free {
-    Boolean.True -> await room.tell(members = members.with(key = join.name, value = join.lines), line = "${join.name} joined ${room.title}")
-    Boolean.False -> members
+  return match await join.reply.send(value = free, within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+    Result.Ok -> match free {
+      Boolean.True -> await room.tell(members = members.with(key = join.name, value = join.lines), line = "${join.name} joined ${room.title}")
+      Boolean.False -> members
+    }
+    Result.Error -> members
   }
 }
 
@@ -3632,9 +3742,22 @@ async function (person: Person) write(socket: WebSocket): Result<Nothing, WebSoc
     WebSocketBytes -> "(not a text)"
   }
 
-  variable said: Result<Nothing, TimeoutError> = await person.room.send(value = Say(name = person.name, text = text), within = Duration(value = 5, unit = DurationUnit.Seconds))
+  match await person.room.send(value = Say(name = person.name, text = text), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> try await socket.send(text = "The room is busy: your message was not sent.", within = Duration(value = 10, unit = DurationUnit.Seconds))
+  }
 
   return again await person.write(socket = socket)
+}
+
+// Tells the room that the person left, until it knows: their name would stay taken. Gives back how their page is closed.
+async function (person: Person) leave(close: WebSocketClose): WebSocketClose {
+  return match await person.room.send(value = Leave(name = person.name), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    Result.Ok -> close
+    Result.Error -> {
+      return again await person.leave(close = close)
+    }
+  }
 }
 
 // Two tasks share the socket: one reads the room's lines, the other writes to the room.
@@ -3650,13 +3773,24 @@ async function (person: Person) chat(socket: WebSocket): WebSocketClose {
     Boolean.False -> WebSocketClose(code = 4000, reason = "This name is taken.")
     Boolean.True -> {
       variable reading: Task<Result<Nothing, WebSocketError>> = spawn person.read(socket = socket, lines = lines)
-      variable wrote: Result<Nothing, WebSocketError> = await person.write(socket = socket)
-      variable left: Result<Nothing, TimeoutError> = await person.room.send(value = Leave(name = person.name), within = Duration(value = 5, unit = DurationUnit.Seconds))
+
+      variable reason: String = match await person.write(socket = socket) {
+        Result.Ok -> ""
+        Result.Error(error: WebSocketError) -> match error {
+          TimeoutError -> "You wrote nothing for an hour."
+          WebSocketClosedError
+          ConnectionLostError
+          WebSocketProtocolError -> ""
+        }
+      }
 
       // The page is gone: the task sending to it is cancelled.
-      variable read: Result<Result<Nothing, WebSocketError>, TimeoutError> = await reading(within = Duration(value = 0, unit = DurationUnit.Seconds))
+      match await reading(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+      }
 
-      yield WebSocketClose(code = 1000, reason = "")
+      yield await person.leave(close = WebSocketClose(code = 1000, reason = reason))
     }
   }
 }
@@ -3730,7 +3864,12 @@ variable events: Channel<RoomEvent> = Channel<RoomEvent>(capacity = 64)
 variable site: Site = Site(page = page, room = events.sender())
 variable listening: Task<Result<Nothing, TimeoutError>> = spawn Room(title = "the lobby").listen(events = events, members = Map<String, Sender<String>>())
 variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
-variable logged: Result<Nothing, OutputError> = await Output.log(message = "Starting the chat on http://localhost:8080")
+
+// The chat works as well when this line cannot be written.
+match await Output.log(message = "Starting the chat on http://localhost:8080") {
+  Result.Ok -> Nothing
+  Result.Error -> Nothing
+}
 
 // Runs until Ctrl-C.
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
@@ -3738,13 +3877,20 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
 })
 
 // The server could not start: the room closes too.
-variable closed: Result<Result<Nothing, TimeoutError>, TimeoutError> = await listening(within = Duration(value = 0, unit = DurationUnit.Seconds))
+match await listening(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+  Result.Ok -> Nothing
+  Result.Error -> Nothing
+}
 
 return match served {
   Result.Ok -> 0
   Result.Error(error: ServeError) -> {
     variable why: String = error.message()
-    variable told: Result<Nothing, OutputError> = await Output.log(message = why)
+
+    match await Output.log(message = why) {
+      Result.Ok -> Nothing
+      Result.Error -> Nothing
+    }
 
     yield 1
   }
@@ -8281,11 +8427,13 @@ from vex import Nothing
 from vex import Result
 from vex import WebSocket
 from vex import WebSocketClose
-from vex import WebSocketError
 
-// Says hello, then closes.
+// Says hello, then closes, even when the hello could not be sent.
 variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
-  variable sent: Result<Nothing, WebSocketError> = await socket.send(text = "hello", within = Duration(value = 5, unit = DurationUnit.Seconds))
+  match await socket.send(text = "hello", within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+  }
 
   return WebSocketClose(code = 1000, reason = "bye")
 })
@@ -8777,7 +8925,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - files read and written in pieces of `Bytes`, so a large file goes from the disk to the network, or back, without being held in memory.
   - [ ] **Dates and times**: `Date`, `Time` and `Instant`, with the current time given by the `Clock` built-in, which tests can fake. `Duration` and `Clock.sleep` come in 0.3, with the network; adding durations, and writing one as a text, come here.
   - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
-  - [ ] **Unused variables**: a variable that is never read does not compile, and the editor grays it out, like it does already for an import, or for the value an arm names, like `Result.Error(error: DivisionError) -> 0.0`.
+  - [ ] **Unused variables**: a variable that is never read does not compile, whatever it holds, like one holding a [Result](#errors-result) or a [Maybe](#absent-values-maybe) already, and the editor grays it out, like it does for an import, or for the value an arm names, like `Result.Error(error: DivisionError) -> 0.0`.
   - [ ] **Line breaks in texts**: a text has no `\n`, so a line break is written only with a multi-line text. To discuss: a function adding one, like `text.with_line_break()`, or escapes in texts, like `\n` and `\t`.
   - [ ] **Default values**: for the fields of a type and the parameters of a function, so an argument can be left out when its value is the usual one. To discuss: how a default stays visible, with "no hidden rules". The built-ins' arguments too, like the `within` of a channel's `receive` and `send`, always written in 0.3.
   - [ ] **A limit on reading the console**: `Input.line(within = ...)` and `reader.next(within = ...)`, giving up with a `TimeoutError` like a channel's [timeouts](#timeouts).

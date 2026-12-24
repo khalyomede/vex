@@ -1,0 +1,10 @@
+platform console
+
+from vex import Boolean
+
+match Boolean.True {
+    Boolean.True -> Nothing
+    Boolean.False -> Nothing
+}
+
+return 0

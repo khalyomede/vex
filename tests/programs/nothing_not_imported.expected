@@ -1,0 +1,4 @@
+nothing_not_imported.vex:6:21
+Nothing is a built-in, and a file imports every built-in it names.
+Import it: from vex import Nothing
+(does not compile)

@@ -73,7 +73,12 @@ async function (round: Round) receivers(): String {
 
     variable by_first: Result<Result<Integer, TimeoutError>, TimeoutError> = await first(within = round.limit)
     variable by_second: Result<Result<Integer, TimeoutError>, TimeoutError> = await second(within = Duration(value = 1, unit = DurationUnit.Seconds))
-    variable given: Result<Nothing, TimeoutError> = await late
+
+    match await late {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
     variable a: String = round.got(taken = by_first)
     variable b: String = round.got(taken = by_second)
 
@@ -82,7 +87,12 @@ async function (round: Round) receivers(): String {
 
 async function (round: Round) senders(): String {
     variable values: Channel<Integer> = Channel<Integer>(capacity = 1)
-    variable filled: Result<Nothing, TimeoutError> = await round.give(values = values.sender(), value = 1)
+
+    match await round.give(values = values.sender(), value = 1) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
     variable first: Task<Result<Nothing, TimeoutError>> = spawn round.give(values = values.sender(), value = 2)
     variable second: Task<Result<Nothing, TimeoutError>> = spawn round.give(values = values.sender(), value = 3)
     variable late: Task<Result<Integer, TimeoutError>> = spawn round.take_late(values = values)
@@ -91,7 +101,12 @@ async function (round: Round) senders(): String {
 
     variable by_first: Result<Result<Nothing, TimeoutError>, TimeoutError> = await first(within = round.limit)
     variable by_second: Result<Result<Nothing, TimeoutError>, TimeoutError> = await second(within = Duration(value = 1, unit = DurationUnit.Seconds))
-    variable taken: Result<Integer, TimeoutError> = await late
+
+    match await late {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
     variable a: String = round.sent(given = by_first)
     variable b: String = round.sent(given = by_second)
 

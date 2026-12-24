@@ -33,14 +33,22 @@ async function (probe: Probe) run(numbers: Channel<Integer>): Result<Nothing, Ou
 
     try await Output.log(message = probe.describe(received = nothing))
 
-    variable sent: Result<Nothing, TimeoutError> = await to_numbers.send(value = 7, within = Duration(value = 100, unit = DurationUnit.Milliseconds))
+    match await to_numbers.send(value = 7, within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
     variable seven: Result<Integer, TimeoutError> = await numbers.receive(within = Duration(value = 100, unit = DurationUnit.Milliseconds))
 
     try await Output.log(message = probe.describe(received = seven))
 
     // The channel holds one value: the second send waits, then gives up, and its value is
     // freed, not sent.
-    variable first: Result<Nothing, TimeoutError> = await to_numbers.send(value = 1, within = Duration(value = 100, unit = DurationUnit.Milliseconds))
+    match await to_numbers.send(value = 1, within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
     variable second: Result<Nothing, TimeoutError> = await to_numbers.send(value = 2, within = Duration(value = 100, unit = DurationUnit.Milliseconds))
 
     try await Output.log(message = match second {

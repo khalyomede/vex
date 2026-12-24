@@ -1,0 +1,27 @@
+match_alone_value.vex:16:5
+No arm gives this match a value: they all use return, which leaves the function.
+Return the match instead: return match ... { ... -> <value> }
+
+match_alone_value.vex:31:1
+This Integer value is never used. Store it with 'variable', or remove it.
+
+match_alone_value.vex:36:1
+This Result is never handled. Handle it with 'match'.
+
+match_alone_value.vex:44:22
+This match stands alone, so nothing uses the Integer this arm gives. Write Nothing instead, or store the match with 'variable'.
+
+match_alone_value.vex:48:21
+This Result is never handled. Handle it with 'match'.
+
+match_alone_value.vex:55:15
+This Maybe is never handled. Handle it with 'match', or remove it.
+
+match_alone_value.vex:60:21
+This Result is never handled. Handle it with 'match'.
+
+match_alone_value.vex:65:21
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+
+8 errors.
+(does not compile)

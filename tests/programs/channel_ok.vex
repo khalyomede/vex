@@ -13,7 +13,6 @@ from vex import Result
 from vex import Sender
 from vex import String
 from vex import Task
-from vex import TimeoutError
 
 type Join {
     name: String
@@ -58,7 +57,10 @@ async function (room: Room) handle(message: RoomMessage, members: List<String>):
 
             try await Output.log(message = "${message.name} joins ${room.title}")
 
-            variable replied: Result<Nothing, TimeoutError> = await message.reply.send(value = next.length(), within = Duration(value = 5, unit = DurationUnit.Seconds))
+            match await message.reply.send(value = next.length(), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
 
             yield Result.Ok(value = next)
         }
@@ -77,14 +79,21 @@ type Person {
 // Joins, waits for the answer on a channel of its own, then speaks.
 async function (person: Person) visit(room: Sender<RoomMessage>): Result<Integer, OutputError> {
     variable answers: Channel<Integer> = Channel<Integer>(capacity = 1)
-    variable joined: Result<Nothing, TimeoutError> = await room.send(value = Join(name = person.name, reply = answers.sender()), within = Duration(value = 5, unit = DurationUnit.Seconds))
+
+    match await room.send(value = Join(name = person.name, reply = answers.sender()), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
 
     variable count: Integer = match await answers.receive(within = Duration(value = 5, unit = DurationUnit.Seconds)) {
         Result.Ok(value: Integer) -> value
         Result.Error -> 0
     }
 
-    variable said: Result<Nothing, TimeoutError> = await room.send(value = Say(name = person.name, text = "hello, we are ${count}"), within = Duration(value = 5, unit = DurationUnit.Seconds))
+    match await room.send(value = Say(name = person.name, text = "hello, we are ${count}"), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
 
     return Result.Ok(value = count)
 }
@@ -95,8 +104,17 @@ variable lobby: Room = Room(title = "lobby")
 variable listening: Task<Result<List<String>, OutputError>> = spawn lobby.listen(inbox = inbox, members = List<String>())
 variable ada: Task<Result<Integer, OutputError>> = spawn Person(name = "ada").visit(room = room)
 variable bob: Task<Result<Integer, OutputError>> = spawn Person(name = "bob").visit(room = room)
-variable visited: Result<Integer, OutputError> = await ada
-variable visited_too: Result<Integer, OutputError> = await bob
+
+match await ada {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await bob {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable members: Result<List<String>, OutputError> = await listening
 
 return match members {

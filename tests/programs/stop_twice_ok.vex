@@ -3,7 +3,6 @@ platform console
 from vex import Integer
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import Result
 from vex import String
 
@@ -21,7 +20,12 @@ function (spinner: Spinner) spin(note: String, rounds: Integer): Integer {
 }
 
 variable spinner: Spinner = Spinner(name = "top")
-variable logged: Result<Nothing, OutputError> = await Output.log(message = "spinning")
+
+match await Output.log(message = "spinning") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable spun: Integer = spinner.spin(note = "", rounds = 0)
 
 return 0

@@ -50,12 +50,18 @@ async function (room: Room) watch(): Result<String, OutputError> {
         Maybe.Some(value: String) -> {
             await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Seconds))
 
-            variable rounds: Result<Integer, OverflowError> = await inner
+            match await inner {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
 
             yield Result.Ok(value = value)
         }
         Maybe.None -> {
-            variable rounds: Result<Integer, OverflowError> = await inner
+            match await inner {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
 
             yield Result.Ok(value = "none")
         }
@@ -82,9 +88,24 @@ variable shouted: List<String> = await names.map(with = async function (name: St
     return await name.shout()
 })
 
-variable listened: Result<Integer, OverflowError> = await listening
-variable read: Result<String, InputError> = await reading
-variable watched: Result<String, OutputError> = await watching
-variable logged: Result<Nothing, OutputError> = await quick
+match await listening {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await reading {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await watching {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await quick {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

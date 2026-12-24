@@ -5,7 +5,6 @@ from vex import HttpStatus
 from vex import Integer
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import Result
 from vex import String
 
@@ -27,6 +26,10 @@ variable html: String = match response.text() {
 
 variable code: Integer = response.status().code()
 variable size: Integer = response.body().length()
-variable shown: Result<Nothing, OutputError> = await Output.log(message = "${code} ${kind}, ${size} bytes: ${html}")
+
+match await Output.log(message = "${code} ${kind}, ${size} bytes: ${html}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

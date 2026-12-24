@@ -196,7 +196,9 @@
    Every error at once: after an error, the checker goes on with the next statement and
    function (see recover), then lists them all; imports, then type declarations, come first,
    except an import never used, which hides nothing. A value an arm names and never uses,
-   Result.Error(error: DivisionError) -> 0.0, is an error too, listed the same way.
+   Result.Error(error: DivisionError) -> 0.0, is an error too, listed the same way, and so
+   is a variable holding a Result or a Maybe that nothing reads, whose error would be lost.
+   A match can stand alone, as a statement: its arms do something, or Nothing.
 *)
 
 open Printf
@@ -315,8 +317,8 @@ let stop_on_errors () =
     raise (Compile_errors found)
   end
 
-(* The imports never used, and the values an arm names and never uses. They say nothing
-   about the rest of the program, so it is still checked, and they are reported with its
+(* The imports never used, the values an arm names and never uses, and the variables
+   holding a Result or a Maybe that nothing reads. They say nothing about the rest of the program, so it is still checked, and they are reported with its
    errors. *)
 let unused_names : (pos * string) list ref = ref []
 
@@ -329,6 +331,9 @@ let stop_on_errors_and_unused () =
 (* The names whose declaration failed, like a variable of an unknown type: using them
    says nothing new. *)
 let failed_names : string list ref = ref []
+
+(* The names of variables that do not exist, latest first: each may be another one, mistyped. *)
+let unknown_names : string list ref = ref []
 
 (* The functions whose signature is wrong, by type and name: calling them says nothing new. *)
 let broken_functions : (string * string) list ref = ref []
@@ -725,6 +730,7 @@ and desc =
   | Again of expr  (* return again rocket.countdown(...): the function runs again, as a loop *)
   | Try of expr
   | Match of expr * arm list
+  | Nothing_value  (* Nothing, given by an arm with nothing to do, in a match that stands alone *)
   | List_lit of expr list  (* [1, 2, 3] *)
   | Lambda of lambda  (* function (n: Integer): Integer { ... }, given to a list function *)
   | Box of expr * string  (* added by the checker: a value given where its contract is expected *)
@@ -1137,6 +1143,7 @@ let parse (toks : (token * pos) array) : program =
           end
         end
         else assert false
+    | Ident "Nothing" when peek2 () <> Sym "(" -> advance (); mk Nothing_value
     | Ident name ->
         advance ();
         if peek () = Sym "(" then begin
@@ -3459,6 +3466,22 @@ type ctx = {
   has_output : bool;
 }
 
+(* A variable whose type is to_handle, and that nothing reads. *)
+let never_read ctx name t =
+  let rec fails = function
+    | T_result _ -> true
+    | T_list t | T_set t | T_maybe t -> fails t
+    | T_map (k, v) | T_entry (k, v) -> fails k || fails v
+    | _ -> false
+  in
+  match t with
+  | T_result _ ->
+      sprintf "\"%s\" is never read, so its error would be lost. %s\nAn arm with nothing to do gives Nothing: Result.Error -> Nothing" name
+        (if is_result ctx.ret_ty then "Use 'try' to pass the error on, or 'match' to handle it." else "Handle it with 'match'.")
+  | T_maybe _ -> sprintf "\"%s\" is never read, so nothing handles its absence. Handle it with 'match', or remove this variable." name
+  | t when fails t -> sprintf "\"%s\" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it." name
+  | _ -> sprintf "\"%s\" is never read. Use it, or remove this variable." name
+
 (* Every function a value of type t can call, for the hint of an unknown one. *)
 let value_functions ctx t =
   let declared_ones =
@@ -3478,6 +3501,7 @@ let value_functions ctx t =
 
 (* A mistyped keyword before a value, like retrun 0, reads as a variable. *)
 let unknown_variable u env pos name =
+  unknown_names := name :: !unknown_names;
   if List.mem name !failed_names then raise Already_reported
   else if name = "Ok" || name = "Error" then
     fail pos (sprintf "Variants are qualified. Write Result.%s." name)
@@ -3514,7 +3538,7 @@ let union_name_for fname =
 (* Every name an expression or statements use, in nested functions too. *)
 let rec names_in_expr acc (e : expr) =
   match e.desc with
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Variant (_, _, None) | Empty_set _ | Static_of (_, _, None) -> acc
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Nothing_value | Variant (_, _, None) | Empty_set _ | Static_of (_, _, None) -> acc
   | Static_of (_, _, Some args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) acc args
   | Text parts -> List.fold_left (fun acc -> function Interp it -> it.var :: acc | Lit _ -> acc) acc parts
   | Var n -> n :: acc
@@ -3539,6 +3563,13 @@ and names_in_stmts acc stmts =
 
 (* The value of an arm like Result.Error(error: DivisionError), when the arm never uses it. *)
 let unused_value name pattern = sprintf "\"%s\" is never used in this arm. Leave it out: %s -> ..." name pattern
+
+(* Whether a value of this type may be an error, or absent, or hold one that may. *)
+let rec to_handle = function
+  | T_result _ | T_maybe _ -> true
+  | T_list t | T_set t -> to_handle t
+  | T_map (k, v) | T_entry (k, v) -> to_handle k || to_handle v
+  | _ -> false
 
 (* How messages name a function: the function "greet", or this anonymous function. *)
 let fn_label (f : func) =
@@ -3689,6 +3720,10 @@ and infer_desc ctx env e : ty =
   | Int _ -> T_integer
   | Float _ -> T_float
   | Decimal_lit _ -> T_decimal
+  | Nothing_value ->
+      fail e.pos
+        "Nothing is not a value, so it cannot be used here. It is what an arm with nothing to do gives, in a match that stands alone:\n\
+         match printed {\n    Result.Ok -> Nothing\n    Result.Error -> Nothing\n}"
   | Symbol_lit _ -> T_symbol
   | Bytes_lit _ -> T_bytes
   | Text parts ->
@@ -4798,6 +4833,7 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
        fail e.pos (sprintf "Expected %s, but this is a Result." (show_ty t))
    | Variant ("Maybe", "Some", Some p), T_maybe t -> check ctx env p t
    | Variant ("Maybe", "None", None), T_maybe _ -> ()
+   | Nothing_value, T_maybe _ -> fail e.pos "Nothing is not a value. For a value that is absent, write: Maybe.None"
    | Variant ("Maybe", _, _), T_maybe _ -> ignore (infer ctx env e)
    | Variant ("Maybe", _, _), t -> fail e.pos (sprintf "Expected %s, but this is a Maybe." (show_ty t))
    | Variant (enum, variant, _), _ when enum = "Result" ->
@@ -5110,20 +5146,19 @@ and check_match ctx env e scrutinee arms expected : ty =
         if not (List.mem b used || List.mem unused !unused_names) then unused_names := unused :: !unused_names
     | _ -> ()
   in
+  (* The values given by the arms of a match that stands alone, though nothing uses them. *)
+  let unused = ref [] in
   (* The type an arm gives, or None when its block ends with return instead. *)
   let body_ty ((a, _) as at) expected =
     let env = arm_env at in
     match a.body with
-    | Value b -> (
-        match expected with
-        | Some t -> check ctx env b t; Some t
-        | None -> Some (infer ctx env b))
-    | Block (stmts, close) -> check_block ctx env stmts close expected
+    | Value b -> Some (check_given ctx env ~unused b expected)
+    | Block (stmts, close) -> check_block ctx env ~unused stmts close expected
   in
   (* With no expected type, the first arm that gives a value sets it, and the arms after
      it must match. A match whose every arm returns would never give a value. *)
   (* An arm with an error is listed, and the next arms are still checked. *)
-  let found = ref expected and gives = ref false and failed = ref false in
+  let found = ref expected and gives = ref 0 and failed = ref false in
   List.iter
     (fun at ->
       let before = List.length !errors in
@@ -5132,19 +5167,64 @@ and check_match ctx env e scrutinee arms expected : ty =
       if gave <> `Failed && List.length !errors = before then check_used (fst at);
       match gave with
       | `Gives t ->
-          gives := true;
+          incr gives;
           if !found = None then found := Some t
       | `Returns -> ()
       | `Failed -> failed := true)
     typed;
+  (* When every arm gives a value, the match is what nothing uses. *)
+  (match List.rev !unused with
+   | (_, t) :: _ when List.length !unused = !gives && not !failed -> never_used ctx e.pos t
+   | l -> List.iter (fun (p, t) -> recover () (fun () -> never_used ~arm:true ctx p t)) (List.sort_uniq compare l));
   let result =
     match !found with
-    | Some t when !gives || !failed -> t
+    | Some t when !gives > 0 || !failed -> t
     | None when !failed -> raise Already_reported
     | _ -> fail e.pos (no_arm_gives ctx e arms)
   in
   e.ty <- Some result;
   result
+
+(* The value an arm gives, directly or with yield. In a match that stands alone, it is
+   Nothing, another match like this one, or a call giving Nothing, like
+   await Clock.sleep(...); any other value is added to [unused], with its type. *)
+and check_given ctx env ~unused (e : expr) (expected : ty option) : ty =
+  let add t = unused := (e.pos, t) :: !unused in
+  match (expected, e.desc) with
+  | None, _ -> infer ctx env e
+  | Some T_nothing, Nothing_value -> e.ty <- Some T_nothing; T_nothing
+  | Some T_nothing, Match _ -> check ctx env e T_nothing; T_nothing
+  (* Its type would come from the place it goes to, and it goes nowhere. *)
+  | Some T_nothing, Variant ("Result", _, _) -> add (T_result (T_nothing, T_error "Error")); T_nothing
+  | Some T_nothing, Variant ("Maybe", "None", None) -> add (T_maybe T_nothing); T_nothing
+  | Some T_nothing, _ ->
+      (match infer ctx env e with
+       | T_nothing -> ()
+       | (T_async _ | T_task _) as t -> never_used ctx e.pos t
+       | t -> add t);
+      T_nothing
+  | Some t, _ -> check ctx env e t; t
+
+(* A value that no variable, call or return takes: a statement's, or, with [arm], an arm's
+   in a match that stands alone. *)
+and never_used : 'a. ?arm:bool -> ctx -> pos -> ty -> 'a =
+ fun ?(arm = false) ctx pos t ->
+  match t with
+  | T_result _ ->
+      fail pos
+        (if is_result ctx.ret_ty then "This Result is never handled. Use 'try' to pass its error on, or 'match' to handle it."
+         else "This Result is never handled. Handle it with 'match'.")
+  | T_maybe _ -> fail pos "This Maybe is never handled. Handle it with 'match', or remove it."
+  | T_async _ -> never_awaited pos
+  | T_task _ ->
+      fail pos
+        "This task is never awaited, so its result would be lost. Keep it in a variable, and await it:\n\
+         variable page: Task<...> = spawn ..., then await page."
+  | t when arm ->
+      fail pos
+        (sprintf "This match stands alone, so nothing uses the %s this arm gives. Write Nothing instead, or store the match with 'variable'."
+           (show_ty t))
+  | t -> fail pos (sprintf "This %s value is never used. Store it with 'variable', or remove it." (show_ty t))
 
 (* The arguments of a call must be exactly [names]; gives each name its value. *)
 and comparable u pos t =
@@ -5473,23 +5553,16 @@ and check_stmt ctx env (st : stmt) : (string * ty) list =
        | T_task _ | T_list (T_task _) -> ()
        | t when has_task t -> fail te.tpos task_refusal
        | _ -> ());
+      (match (t, e.desc) with
+       | T_nothing, Match _ -> fail npos (sprintf "This match gives Nothing, so \"%s\" would hold no value. Let the match stand alone: match ... { ... }" name)
+       | _ -> ());
       check ctx env e t;
       (name, t) :: env
+  (* A match that stands alone: its arms do something, or Nothing, and give no value. *)
+  | Expr_stmt ({ desc = Match _; _ } as e) -> check ctx env e T_nothing; env
+  | Expr_stmt { desc = Nothing_value; pos; _ } -> fail pos "Nothing does nothing here. Remove it."
   | Expr_stmt e ->
-      (match infer ctx env e with
-       | T_nothing -> ()
-       | T_result _ ->
-           fail e.pos
-             (if ctx.current = None then "This Result is never handled. Handle it with 'match'."
-              else
-                "This Result is never handled. Use 'try' to pass its error on, or 'match' to handle it.")
-       | T_async _ -> never_awaited e.pos
-       | T_task _ ->
-           fail e.pos "This task is never awaited, so its result would be lost. Keep it in a variable, and await it:\n\
-                       variable page: Task<...> = spawn ..., then await page."
-       | t ->
-           fail e.pos
-             (sprintf "This %s value is never used. Store it with 'variable', or remove it." (show_ty t)));
+      (match infer ctx env e with T_nothing -> () | t -> never_used ctx e.pos t);
       env
   | Return _ | Yield _ -> assert false
 
@@ -5539,7 +5612,27 @@ and check_stmts ctx env (stmts : stmt list) (end_pos : pos) : unit =
   | Yield (p, _) :: _ ->
       fail p
         "'yield' can only end a block arm, to give the arm its value. To leave the function, use return."
-  | st :: rest -> check_stmts ctx (checked_stmt ctx env st) rest end_pos
+  | st :: rest -> followed ctx env st rest (fun env -> check_stmts ctx env rest end_pos)
+
+(* A statement, then those after it, [rest], checked by [check_rest]. A variable that may
+   hold an error, or no value, is read by one of them: stored and never read, a Result
+   would hide its error. When its own statement has an error, that one comes first. When a
+   statement after it reads a variable that does not exist, it may be this one, mistyped. *)
+and followed : 'a. ctx -> (string * ty) list -> stmt -> stmt list -> ((string * ty) list -> 'a) -> 'a =
+ fun ctx env st rest check_rest ->
+  let before = List.length !errors in
+  let env = checked_stmt ctx env st in
+  let right = List.length !errors = before and unknown = !unknown_names in
+  let checked = check_rest env in
+  (match st with
+   | Variable (_, name, npos, _, _) when right && !unknown_names == unknown -> (
+       match List.assoc_opt name env with
+       | Some t when to_handle t && not (List.mem name (names_in_stmts [] rest)) ->
+           let unread = (npos, never_read ctx name t) in
+           if not (List.mem unread !unused_names) then unused_names := unread :: !unused_names
+       | _ -> ())
+   | _ -> ());
+  checked
 
 (* A statement, then the names after it. When it has an error, the error is listed and the
    statements after it are still checked: a variable it declares keeps its declared type,
@@ -5563,21 +5656,18 @@ and checked_stmt ctx env (st : stmt) : (string * ty) list =
 
 (* The block of an arm: it ends with yield, giving the arm its value, or with return,
    leaving the function (then it gives no value: None). Its names stay inside it. *)
-and check_block ctx env (stmts : stmt list) (close : pos) (expected : ty option) : ty option =
+and check_block ctx env ~unused (stmts : stmt list) (close : pos) (expected : ty option) : ty option =
   match stmts with
   | [] ->
       fail close
         "This arm block must end with 'yield <value>' to give the arm its value, or with 'return' to leave the function."
-  | [ Yield (_, e) ] -> (
-      match expected with
-      | Some t -> check ctx env e t; Some t
-      | None -> Some (infer ctx env e))
+  | [ Yield (_, e) ] -> Some (check_given ctx env ~unused e expected)
   | [ Return (_, e) ] ->
       check { ctx with returned = returned_matches e } env e ctx.ret_ty;
       no_hidden_loop ctx env e;
       None
   | ((Yield _ | Return _) as st) :: (_ :: _ as dead) -> unreachable_after st dead
-  | st :: rest -> check_block ctx (checked_stmt ctx env st) rest close expected
+  | st :: rest -> followed ctx env st rest (fun env -> check_block ctx env ~unused rest close expected)
 
 (* Tasks: each task a function spawns is awaited there, once, on every path, and no try
    runs between its spawn and its await, since leaving early would lose its result. A
@@ -5675,7 +5765,7 @@ let rec check_tasks (body : stmt list) =
     | Lambda l ->
         check_tasks l.l_body;
         pending
-    | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Variant (_, _, None)
+    | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Nothing_value | Text _ | Var _ | Empty_set _ | Variant (_, _, None)
     | Static_of (_, _, None) ->
         pending
     | Call (_, a) | Construct (_, a) | Static (_, _, a) | Static_of (_, _, Some a) -> args pending a
@@ -6563,6 +6653,7 @@ let evaluate_constructors (_prog : program) (c : checked) : unit =
     match e.desc with
     | Method_of _ -> raise Give_up
     | Int n -> V_int n
+    | Nothing_value -> V_nothing
     | Float (f, _) -> V_float f
     | Decimal_lit (d, s) -> V_decimal (d, s)
     | Symbol_lit s -> V_symbol s
@@ -10480,7 +10571,7 @@ let lowered_count = ref 0
 let rec has_try e =
   match e.desc with
   | Try _ | Await _ -> true
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Nothing_value | Text _ | Var _ | Empty_set _ | Lambda _ -> false
   | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) ->
       List.exists (fun a -> has_try a.value) args
   | Static_of (_, _, None) | Variant (_, _, None) -> false
@@ -10497,7 +10588,7 @@ and stmt_has_try = function Variable (_, _, _, _, e) | Return (_, e) | Yield (_,
 let rec has_await e =
   match e.desc with
   | Await _ -> true
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Nothing_value | Text _ | Var _ | Empty_set _ | Lambda _ -> false
   | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) ->
       List.exists (fun a -> has_await a.value) args
   | Static_of (_, _, None) | Variant (_, _, None) -> false
@@ -10517,7 +10608,7 @@ let rec has_await e =
 let rec runs_code e =
   match e.desc with
   | Call _ | Construct _ | Static _ | Static_of _ | Method _ | Method_of _ | Await _ | Spawn _ | Again _ | Try _ | Match _ -> true
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ -> false
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Nothing_value | Text _ | Var _ | Empty_set _ | Lambda _ -> false
   | Variant (_, _, None) -> false
   | Field (x, _) | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> runs_code x
   | List_lit xs -> List.exists runs_code xs
@@ -10673,7 +10764,7 @@ and lower_lambdas e =
   let arg a = lower_lambdas a.value in
   match e.desc with
   | Lambda l -> e.desc <- Lambda { l with l_body = lower_stmts l.l_body }
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Static_of (_, _, None) | Variant (_, _, None) -> ()
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Nothing_value | Text _ | Var _ | Empty_set _ | Static_of (_, _, None) | Variant (_, _, None) -> ()
   | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) -> List.iter arg args
   | Method (r, _, args) | Method_of (r, _, _, args) ->
       lower_lambdas r;
@@ -10778,7 +10869,7 @@ and parts_of (e : expr) : expr list =
   | Method (r, _, args) | Method_of (r, _, _, args) -> r :: values args
   | Field (x, _) | Await x | Spawn x | Again x | Try x | Box (x, _) | Widen (x, _) | Variant (_, _, Some x) -> [ x ]
   | List_lit xs -> xs
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ | Empty_set _ | Lambda _ | Match _
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Nothing_value | Text _ | Var _ | Empty_set _ | Lambda _ | Match _
   | Static_of (_, _, None) | Variant (_, _, None) -> []
 
 (* Marks the last uses inside e, [after] being the paths read after it. *)
@@ -11671,6 +11762,7 @@ let generate (prog : program) (c : checked) : string =
     | None ->
     match e.desc with
     | Method_of _ -> assert false
+    | Nothing_value -> "0"
     | Int n ->
         if ty_of e = T_exit_code then Int64.to_string n
         else if n = Int64.min_int then "INT64_MIN"
@@ -16033,6 +16125,7 @@ let names_used (p : program) : (string * pos) list =
   let rec expr (e : expr) =
     match e.desc with
     | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Var _ -> ()
+    | Nothing_value -> add "Nothing" e.pos
     | Variant (enum, _, None) -> add enum e.pos
     | Variant (enum, _, Some i) ->
         add enum e.pos;
@@ -16183,6 +16276,7 @@ let loaded_files : string list ref = ref []
 let load (main_path : string) : program =
   loaded_files := [];
   unused_names := [];
+  unknown_names := [];
   let parse_file path = loaded_files := !loaded_files @ [ path ]; parse (lex path (read_file path)) in
   let main = parse_file main_path in
   if main.platform = "" then
@@ -18183,6 +18277,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     match e.desc with
     | Method_of _ -> failwith "parse_json<...> and json<...> are checked first"
     | Int n -> V_int n
+    | Nothing_value -> V_nothing
     | Float (f, _) -> V_float f
     | Decimal_lit (d, s) -> V_decimal (d, s)
     | Symbol_lit s -> V_symbol s

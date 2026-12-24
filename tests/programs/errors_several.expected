@@ -13,8 +13,12 @@ Expected Integer, but this is String.
 errors_several.vex:36:17
 Unknown type 'Price'.
 
+errors_several.vex:38:10
+"shipped" is never read, so its error would be lost. Handle it with 'match'.
+An arm with nothing to do gives Nothing: Result.Error -> Nothing
+
 errors_several.vex:41:1
 This call is async and is never awaited, so it never runs. Add 'await' before it.
 
-6 errors.
+7 errors.
 (does not compile)

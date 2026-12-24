@@ -97,7 +97,10 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return await app.answer(request = request)
 })
 
-variable ran: Result<Nothing, OutputError> = await Client(base = "http://127.0.0.1:18080").run()
+match await Client(base = "http://127.0.0.1:18080").run() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 await stop.now()
 

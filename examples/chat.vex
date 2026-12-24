@@ -2,6 +2,7 @@ platform console
 
 from vex import Boolean
 from vex import Channel
+from vex import ConnectionLostError
 from vex import Duration
 from vex import DurationUnit
 from vex import FileSize
@@ -10,11 +11,9 @@ from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
-from vex import List
 from vex import Map
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import Result
 from vex import Sender
 from vex import ServeError
@@ -25,8 +24,10 @@ from vex import TimeoutError
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
+from vex import WebSocketClosedError
 from vex import WebSocketError
 from vex import WebSocketMessage
+from vex import WebSocketProtocolError
 from vex import WebSocketText
 
 // Someone who wants to come in: the room answers whether their name was free.
@@ -57,23 +58,26 @@ type Room {
 
 // Gives a line to every member, then the members back. One whose channel is full misses the line, instead of holding up the room.
 async function (room: Room) tell(members: Map<String, Sender<String>>, line: String): Map<String, Sender<String>> {
-    variable sending: List<Task<Result<Nothing, TimeoutError>>> = members.values().map(with = function (lines: Sender<String>): Task<Result<Nothing, TimeoutError>> {
-        return spawn lines.send(value = line, within = Duration(value = 0, unit = DurationUnit.Seconds))
+    return await members.values().aggregate(start = members, with = async function (lines: Sender<String>, told: Map<String, Sender<String>>): Map<String, Sender<String>> {
+        match await lines.send(value = line, within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        return told
     })
-
-    variable sent: List<Result<Nothing, TimeoutError>> = await sending.all()
-
-    return members
 }
 
-// Lets someone in, unless their name is taken.
+// Lets someone in, unless their name is taken, or they could not be answered.
 async function (room: Room) welcome(join: Join, members: Map<String, Sender<String>>): Map<String, Sender<String>> {
     variable free: Boolean = members.has(key = join.name).not()
-    variable replied: Result<Nothing, TimeoutError> = await join.reply.send(value = free, within = Duration(value = 0, unit = DurationUnit.Seconds))
 
-    return match free {
-        Boolean.True -> await room.tell(members = members.with(key = join.name, value = join.lines), line = "${join.name} joined ${room.title}")
-        Boolean.False -> members
+    return match await join.reply.send(value = free, within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+        Result.Ok -> match free {
+            Boolean.True -> await room.tell(members = members.with(key = join.name, value = join.lines), line = "${join.name} joined ${room.title}")
+            Boolean.False -> members
+        }
+        Result.Error -> members
     }
 }
 
@@ -126,9 +130,22 @@ async function (person: Person) write(socket: WebSocket): Result<Nothing, WebSoc
         WebSocketBytes -> "(not a text)"
     }
 
-    variable said: Result<Nothing, TimeoutError> = await person.room.send(value = Say(name = person.name, text = text), within = Duration(value = 5, unit = DurationUnit.Seconds))
+    match await person.room.send(value = Say(name = person.name, text = text), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> try await socket.send(text = "The room is busy: your message was not sent.", within = Duration(value = 10, unit = DurationUnit.Seconds))
+    }
 
     return again await person.write(socket = socket)
+}
+
+// Tells the room that the person left, until it knows: their name would stay taken. Gives back how their page is closed.
+async function (person: Person) leave(close: WebSocketClose): WebSocketClose {
+    return match await person.room.send(value = Leave(name = person.name), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+        Result.Ok -> close
+        Result.Error -> {
+            return again await person.leave(close = close)
+        }
+    }
 }
 
 // Two tasks share the socket: one reads the room's lines, the other writes to the room.
@@ -144,13 +161,24 @@ async function (person: Person) chat(socket: WebSocket): WebSocketClose {
         Boolean.False -> WebSocketClose(code = 4000, reason = "This name is taken.")
         Boolean.True -> {
             variable reading: Task<Result<Nothing, WebSocketError>> = spawn person.read(socket = socket, lines = lines)
-            variable wrote: Result<Nothing, WebSocketError> = await person.write(socket = socket)
-            variable left: Result<Nothing, TimeoutError> = await person.room.send(value = Leave(name = person.name), within = Duration(value = 5, unit = DurationUnit.Seconds))
+
+            variable reason: String = match await person.write(socket = socket) {
+                Result.Ok -> ""
+                Result.Error(error: WebSocketError) -> match error {
+                    TimeoutError -> "You wrote nothing for an hour."
+                    WebSocketClosedError
+                    ConnectionLostError
+                    WebSocketProtocolError -> ""
+                }
+            }
 
             // The page is gone: the task sending to it is cancelled.
-            variable read: Result<Result<Nothing, WebSocketError>, TimeoutError> = await reading(within = Duration(value = 0, unit = DurationUnit.Seconds))
+            match await reading(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
 
-            yield WebSocketClose(code = 1000, reason = "")
+            yield await person.leave(close = WebSocketClose(code = 1000, reason = reason))
         }
     }
 }
@@ -224,7 +252,12 @@ variable events: Channel<RoomEvent> = Channel<RoomEvent>(capacity = 64)
 variable site: Site = Site(page = page, room = events.sender())
 variable listening: Task<Result<Nothing, TimeoutError>> = spawn Room(title = "the lobby").listen(events = events, members = Map<String, Sender<String>>())
 variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
-variable logged: Result<Nothing, OutputError> = await Output.log(message = "Starting the chat on http://localhost:8080")
+
+// The chat works as well when this line cannot be written.
+match await Output.log(message = "Starting the chat on http://localhost:8080") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // Runs until Ctrl-C.
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
@@ -232,13 +265,20 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
 })
 
 // The server could not start: the room closes too.
-variable closed: Result<Result<Nothing, TimeoutError>, TimeoutError> = await listening(within = Duration(value = 0, unit = DurationUnit.Seconds))
+match await listening(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return match served {
     Result.Ok -> 0
     Result.Error(error: ServeError) -> {
         variable why: String = error.message()
-        variable told: Result<Nothing, OutputError> = await Output.log(message = why)
+
+        match await Output.log(message = why) {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
 
         yield 1
     }

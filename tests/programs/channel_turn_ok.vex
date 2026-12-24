@@ -36,7 +36,11 @@ async function (pager: Pager) run(inbox: Channel<Integer>): Result<Nothing, Outp
     // before the limit is over, and its value wins.
     variable paging: Task<Result<Nothing, TimeoutError>> = spawn pager.page(to = to_inbox, number = 1)
     variable first: Result<Integer, TimeoutError> = await inbox.receive(within = Duration(value = 0, unit = DurationUnit.Milliseconds))
-    variable paged: Result<Nothing, TimeoutError> = await paging
+
+    match await paging {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
 
     try await Output.log(message = pager.describe(received = first))
 
@@ -47,7 +51,11 @@ async function (pager: Pager) run(inbox: Channel<Integer>): Result<Nothing, Outp
 
     // A send to a full channel with a limit of 0 waits for the receiver spawned just
     // before, which makes room first.
-    variable filled: Result<Nothing, TimeoutError> = await to_inbox.send(value = 2, within = Duration(value = 0, unit = DurationUnit.Milliseconds))
+    match await to_inbox.send(value = 2, within = Duration(value = 0, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
     variable taking: Task<Result<Integer, TimeoutError>> = spawn inbox.receive(within = Duration(value = 5, unit = DurationUnit.Seconds))
     variable third: Result<Nothing, TimeoutError> = await to_inbox.send(value = 3, within = Duration(value = 0, unit = DurationUnit.Milliseconds))
     variable taken: Result<Integer, TimeoutError> = await taking

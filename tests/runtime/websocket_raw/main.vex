@@ -13,14 +13,12 @@ from vex import HttpServer
 from vex import Integer
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import Result
 from vex import Sender
 from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
-from vex import TimeoutError
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -83,7 +81,10 @@ async function (site: Site) relay(socket: WebSocket, room: Sender<String>): Resu
         WebSocketBytes -> "bytes"
     }
 
-    variable given: Result<Nothing, TimeoutError> = await room.send(value = line, within = Duration(value = 5, unit = DurationUnit.Seconds))
+    match await room.send(value = line, within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
 
     return again await site.relay(socket = socket, room = room)
 }
@@ -92,7 +93,11 @@ async function (site: Site) join(socket: WebSocket): Result<Nothing, WebSocketEr
     variable lines: Channel<String> = Channel<String>(capacity = 8)
     variable writing: Task<Result<Nothing, WebSocketError>> = spawn site.forward(socket = socket, lines = lines)
     variable read: Result<Nothing, WebSocketError> = await site.relay(socket = socket, room = lines.sender())
-    variable wrote: Result<Result<Nothing, WebSocketError>, TimeoutError> = await writing(within = Duration(value = 0, unit = DurationUnit.Seconds))
+
+    match await writing(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
 
     return read
 }
@@ -137,7 +142,10 @@ async function (site: Site) say(ended: Result<Nothing, WebSocketError>): WebSock
         Result.Error(error: WebSocketError) -> error.message()
     }
 
-    variable logged: Result<Nothing, OutputError> = await Output.log(message = "${site.path} ${text}")
+    match await Output.log(message = "${site.path} ${text}") {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
 
     return WebSocketClose(code = 1000, reason = "bye")
 }

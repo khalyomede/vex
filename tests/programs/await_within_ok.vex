@@ -28,7 +28,11 @@ async function (worker: Worker) nap(milliseconds: Integer): Result<Nothing, Outp
 // Spawns a nap of its own, which is cancelled with it.
 async function (worker: Worker) nest(): Result<Nothing, OutputError> {
     variable inner: Task<Result<Nothing, OutputError>> = spawn worker.nap(milliseconds = 5000)
-    variable done: Result<Nothing, OutputError> = await inner
+
+    match await inner {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
 
     return await Output.log(message = "${worker.name} is done")
 }
@@ -73,7 +77,10 @@ variable answer: String = match await fast(within = Duration(value = 5, unit = D
     Result.Error(error: TimeoutError) -> error.message()
 }
 
-variable a: Result<Nothing, OutputError> = await Output.log(message = answer)
+match await Output.log(message = answer) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // A task, and the one it spawned, cancelled once 100 ms are over.
 variable nested: Task<Result<Nothing, OutputError>> = spawn worker.nest()
@@ -83,22 +90,37 @@ variable cut: String = match await nested(within = Duration(value = 100, unit = 
     Result.Error(error: TimeoutError) -> error.message()
 }
 
-variable b: Result<Nothing, OutputError> = await Output.log(message = cut)
+match await Output.log(message = cut) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // A task waiting on a channel leaves it when cancelled: the value sent after is not lost.
 variable inbox: Channel<String> = Channel<String>(capacity = 1)
 variable listening: Task<String> = spawn worker.listen(inbox = inbox)
 variable heard: Result<String, TimeoutError> = await listening(within = Duration(value = 50, unit = DurationUnit.Milliseconds))
-variable c: Result<Nothing, OutputError> = await Output.log(message = worker.show(result = heard))
+
+match await Output.log(message = worker.show(result = heard)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable to_inbox: Sender<String> = inbox.sender()
-variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = "hello", within = Duration(value = 1, unit = DurationUnit.Seconds))
+
+match await to_inbox.send(value = "hello", within = Duration(value = 1, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 variable got: String = match await inbox.receive(within = Duration(value = 1, unit = DurationUnit.Seconds)) {
     Result.Ok(value: String) -> "the channel still holds ${value}"
     Result.Error -> "the value was lost"
 }
 
-variable d: Result<Nothing, OutputError> = await Output.log(message = got)
+match await Output.log(message = got) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // Even a limit of 0 lets a task start, up to where it waits.
 variable begun: Task<Result<Nothing, OutputError>> = spawn worker.begin()
@@ -108,7 +130,10 @@ variable no_time: String = match await begun(within = Duration(value = 0, unit =
     Result.Error(error: TimeoutError) -> error.message()
 }
 
-variable e: Result<Nothing, OutputError> = await Output.log(message = no_time)
+match await Output.log(message = no_time) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // Nothing cancelled prints, nor keeps the program waiting for its sleep.
 await Clock.sleep(duration = Duration(value = 200, unit = DurationUnit.Milliseconds))

@@ -89,13 +89,34 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
 })
 
 variable client: Client = Client(base = "http://127.0.0.1:18084")
-variable quick: Result<Nothing, OutputError> = await client.get(path = "/quick")
+
+match await client.get(path = "/quick") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable short: Task<Result<Nothing, OutputError>> = spawn client.get(path = "/short")
 variable long: Task<Result<Nothing, OutputError>> = spawn client.get(path = "/long")
 variable late: Task<Result<Nothing, OutputError>> = spawn client.later(path = "/late")
-variable served: Result<Nothing, ServeError> = await serving
-variable a: Result<Nothing, OutputError> = await short
-variable b: Result<Nothing, OutputError> = await long
-variable c: Result<Nothing, OutputError> = await late
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await short {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await long {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await late {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

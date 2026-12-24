@@ -21,7 +21,10 @@ type Pipe {
 
 // Sends the numbers, each one waiting while the channel is full.
 async function (pipe: Pipe) fill(numbers: Sender<Integer>, first: Integer, to: Integer): Result<Nothing, OutputError> {
-    variable sent: Result<Nothing, TimeoutError> = await numbers.send(value = first, within = Duration(value = 5, unit = DurationUnit.Seconds))
+    match await numbers.send(value = first, within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
 
     try await Output.log(message = "${pipe.name} sent ${first}")
 
@@ -77,7 +80,10 @@ async function (echo: Echo) wait(words: Channel<String>, other: Sender<String>):
         Result.Error -> {
             try await Output.log(message = "${echo.name} hears no one")
 
-            variable said: Result<Nothing, TimeoutError> = await other.send(value = "goodbye from ${echo.name}", within = Duration(value = 5, unit = DurationUnit.Seconds))
+            match await other.send(value = "goodbye from ${echo.name}", within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
 
             yield Result.Ok
         }
@@ -87,8 +93,16 @@ async function (echo: Echo) wait(words: Channel<String>, other: Sender<String>):
 variable numbers: Channel<Integer> = Channel<Integer>(capacity = 2)
 variable filling: Task<Result<Nothing, OutputError>> = spawn Pipe(name = "filler").fill(numbers = numbers.sender(), first = 1, to = 5)
 variable draining: Task<Result<Integer, OutputError>> = spawn Pipe(name = "drainer").drain(numbers = numbers, total = 0)
-variable filled: Result<Nothing, OutputError> = await filling
-variable drained: Result<Integer, OutputError> = await draining
+
+match await filling {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await draining {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // Both echoes wait first; the one that waited first gives up first.
 variable left: Channel<String> = Channel<String>(capacity = 1)
@@ -98,14 +112,31 @@ variable to_right: Sender<String> = right.sender()
 variable first: Task<Result<Nothing, OutputError>> = spawn Echo(name = "left").wait(words = left, other = to_right)
 variable second: Task<Result<Nothing, OutputError>> = spawn Echo(name = "right").wait(words = right, other = to_left)
 variable spawned_send: Task<Result<Nothing, TimeoutError>> = spawn to_left.send(value = "hello", within = Duration(value = 5, unit = DurationUnit.Seconds))
-variable hello_sent: Result<Nothing, TimeoutError> = await spawned_send
-variable done_first: Result<Nothing, OutputError> = await first
-variable done_second: Result<Nothing, OutputError> = await second
+
+match await spawned_send {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await first {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await second {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // A receive spawned as a task of its own.
 variable box: Channel<Integer> = Channel<Integer>(capacity = 1)
 variable to_box: Sender<Integer> = box.sender()
-variable boxed: Result<Nothing, TimeoutError> = await to_box.send(value = 42, within = Duration(value = 5, unit = DurationUnit.Seconds))
+
+match await to_box.send(value = 42, within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable taking: Task<Result<Integer, TimeoutError>> = spawn box.receive(within = Duration(value = 5, unit = DurationUnit.Seconds))
 
 return match await taking {

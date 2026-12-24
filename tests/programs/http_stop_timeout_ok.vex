@@ -16,7 +16,6 @@ from vex import HttpStatus
 from vex import Integer
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -75,11 +74,25 @@ await stop.now()
 await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
 
 // It no longer accepts.
-variable late: Result<Nothing, OutputError> = await Output.log(message = await client.get(path = "/late"))
+match await Output.log(message = await client.get(path = "/late")) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // /medium ends within stop_timeout; /slow is cancelled once it is over, then serve gives Ok.
-variable done: Result<Nothing, OutputError> = await Output.log(message = client.served(result = await serving))
-variable second: Result<Nothing, OutputError> = await Output.log(message = await medium)
-variable first: Result<Nothing, OutputError> = await Output.log(message = await slow)
+match await Output.log(message = client.served(result = await serving)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await Output.log(message = await medium) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await Output.log(message = await slow) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

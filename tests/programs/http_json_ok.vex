@@ -221,7 +221,10 @@ variable ran: Result<Nothing, OutputError> = await reader.run()
 
 await stop.now()
 
-variable served: Result<Nothing, ServeError> = await serving
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return match ran {
     Result.Ok -> 0

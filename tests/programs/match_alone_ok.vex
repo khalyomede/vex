@@ -1,0 +1,118 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import DivisionByZeroError
+from vex import DivisionError
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+enumerable Light {
+    Red
+    Green
+}
+
+type Circle {
+    name: String
+}
+
+type Square {
+    name: String
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+type Guest {
+    name: String
+}
+
+// A guard: one arm leaves the function, the other goes on.
+async function (guest: Guest) greet(names: List<String>): Integer {
+    match names.first() {
+        Maybe.Some(first: String) -> match await Output.log(message = "${guest.name} and ${first}") {
+            Result.Ok
+            Result.Error -> Nothing
+        }
+        Maybe.None -> {
+            return 0
+        }
+    }
+
+    // An arm can wait, giving Nothing.
+    match names.is_empty() {
+        Boolean.True -> Nothing
+        Boolean.False -> await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+    }
+
+    return names.length()
+}
+
+// An arm passes its error on.
+async function (guest: Guest) paint(shape: Shape): Result<Nothing, OutputError> {
+    match shape {
+        Circle -> try await Output.log(message = "${guest.name} paints the circle ${shape.name}")
+        Square -> Nothing
+    }
+
+    return Result.Ok
+}
+
+function (guest: Guest) share(count: Integer): String {
+    match 12.divided_by(value = count) {
+        Result.Ok -> Nothing
+        Result.Error(error: DivisionError) -> match error {
+            DivisionByZeroError -> {
+                return "${guest.name} shares with nobody"
+            }
+            OverflowError -> Nothing
+        }
+    }
+
+    return "${guest.name} shares"
+}
+
+variable guest: Guest = Guest(name = "Ada")
+variable some: Integer = await guest.greet(names = ["Bob", "Cid"])
+variable none: Integer = await guest.greet(names = List<String>())
+variable shares: String = [guest.share(count = 3), guest.share(count = 0)].join(separator = ", ")
+variable painted: List<Result<Nothing, OutputError>> = [await guest.paint(shape = Circle(name = "sun")), await guest.paint(shape = Square(name = "box"))]
+variable count: Integer = painted.length()
+variable light: Light = Light.Green
+variable printed: Result<Nothing, OutputError> = await Output.log(message = "${some} ${none} ${shares} ${count}")
+
+match light {
+    Light.Red -> Nothing
+    Light.Green -> {
+        variable message: String = "go"
+
+        match await Output.log(message = message) {
+            Result.Ok -> Nothing
+            Result.Error -> {
+                return 2
+            }
+        }
+
+        yield Nothing
+    }
+}
+
+match printed {
+    Result.Ok -> Nothing
+    Result.Error -> {
+        return 1
+    }
+}
+
+return 0

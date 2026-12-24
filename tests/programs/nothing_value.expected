@@ -1,0 +1,25 @@
+nothing_value.vex:13:22
+Nothing is not a value, so it cannot be used here. It is what an arm with nothing to do gives, in a match that stands alone:
+match printed {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+nothing_value.vex:16:35
+Nothing is not a value. For a value that is absent, write: Maybe.None
+
+nothing_value.vex:18:10
+This match gives Nothing, so "held" would hold no value. Let the match stand alone: match ... { ... }
+
+nothing_value.vex:23:33
+Nothing is not a value, so it cannot be used here. It is what an arm with nothing to do gives, in a match that stands alone:
+match printed {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+nothing_value.vex:25:1
+Nothing does nothing here. Remove it.
+
+5 errors.
+(does not compile)

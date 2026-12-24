@@ -14,7 +14,6 @@ from vex import HttpStatus
 from vex import Integer
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import OverflowError
 from vex import Result
 from vex import ServeError
@@ -63,11 +62,17 @@ variable total: Result<Integer, OverflowError> = await Client(base = "http://127
 
 await stop.now()
 
-variable served: Result<Nothing, ServeError> = await serving
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
-variable logged: Result<Nothing, OutputError> = await Output.log(message = match total {
+match await Output.log(message = match total {
     Result.Ok(value: Integer) -> "${value} bytes back"
     Result.Error -> "overflow"
-})
+}) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

@@ -86,7 +86,10 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return HttpResponse.text(status = HttpStatus.Ok, content = "late")
 })
 
-variable ran: Result<Nothing, OutputError> = await Client(name = "client").run()
+match await Client(name = "client").run() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 await stop.now()
 

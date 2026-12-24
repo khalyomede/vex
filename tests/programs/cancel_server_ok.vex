@@ -17,7 +17,6 @@ from vex import Integer
 from vex import List
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -126,8 +125,15 @@ variable first_end: String = match await first(within = Duration(value = 200, un
     Result.Error(error: TimeoutError) -> error.message()
 }
 
-variable a: Result<Nothing, OutputError> = await Output.log(message = first_end)
-variable b: Result<Nothing, OutputError> = await Output.log(message = await first_asked)
+match await Output.log(message = first_end) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await Output.log(message = await first_asked) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // The port is free again. This server's requests are cancelled once stop_timeout is over.
 variable stop: Stop = Stop()
@@ -136,7 +142,12 @@ variable second: Task<Result<Nothing, ServeError>> = spawn site.serve(stop = sto
 await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
 
 variable quick: String = await site.get(path = "/quick")
-variable c: Result<Nothing, OutputError> = await Output.log(message = quick)
+
+match await Output.log(message = quick) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable second_asked: Task<String> = spawn site.ask()
 
 await Clock.sleep(duration = Duration(value = 200, unit = DurationUnit.Milliseconds))
@@ -147,7 +158,14 @@ variable second_end: String = match await second {
     Result.Error(error: ServeError) -> error.message()
 }
 
-variable d: Result<Nothing, OutputError> = await Output.log(message = second_end)
-variable e: Result<Nothing, OutputError> = await Output.log(message = await second_asked)
+match await Output.log(message = second_end) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await Output.log(message = await second_asked) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

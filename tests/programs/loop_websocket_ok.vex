@@ -12,7 +12,6 @@ from vex import Integer
 from vex import List
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import OverflowError
 from vex import Result
 from vex import ServeError
@@ -116,19 +115,28 @@ variable said: Result<Result<Nothing, WebSocketError>, WebSocketConnectError> = 
 
 await stop.now()
 
-variable served: Result<Nothing, ServeError> = await serving
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
-variable counted: Result<Nothing, OutputError> = await Output.log(message = match total {
+match await Output.log(message = match total {
     Result.Ok(value: Integer) -> "${value} characters back"
     Result.Error -> "overflow"
-})
+}) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
-variable ended: Result<Nothing, OutputError> = await Output.log(message = match said {
+match await Output.log(message = match said {
     Result.Ok(result: Result<Nothing, WebSocketError>) -> match result {
         Result.Ok -> "all said"
         Result.Error(error: WebSocketError) -> error.message()
     }
     Result.Error(error: WebSocketConnectError) -> error.message()
-})
+}) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

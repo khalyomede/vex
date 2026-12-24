@@ -1,0 +1,13 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Maybe
+
+variable numbers: List<Integer> = [1, 2]
+
+// Read under a mistyped name: only that name is reported.
+variable first: Maybe<Integer> = numbers.first()
+variable shown: Integer = frist.value_or(default = 0)
+
+return 0

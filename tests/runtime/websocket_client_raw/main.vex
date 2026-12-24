@@ -8,7 +8,6 @@ from vex import FileSizeUnit
 from vex import Integer
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import OverflowError
 from vex import Result
 from vex import String
@@ -51,7 +50,10 @@ async function (visitor: Visitor) visit(number: Integer): Result<Nothing, Overfl
         Result.Error(error: WebSocketConnectError) -> error.message()
     }
 
-    variable logged: Result<Nothing, OutputError> = await Output.log(message = "${number} ${why}")
+    match await Output.log(message = "${number} ${why}") {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
 
     return match number.equals(value = 14) {
         Boolean.True -> Result.Ok
@@ -63,6 +65,9 @@ async function (visitor: Visitor) visit(number: Integer): Result<Nothing, Overfl
     }
 }
 
-variable visited: Result<Nothing, OverflowError> = await Visitor(limit = Duration(value = 5, unit = DurationUnit.Seconds)).visit(number = 1)
+match await Visitor(limit = Duration(value = 5, unit = DurationUnit.Seconds)).visit(number = 1) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

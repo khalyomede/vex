@@ -1,0 +1,43 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Result
+from vex import String
+
+type Counter {
+    name: String
+}
+
+// Each round matches a text it made, then lets it go.
+function (counter: Counter) count(left: Integer, names: List<String>): String {
+    match names.append(value = "${counter.name} ${left}").last() {
+        Maybe.Some(name: String) -> match name.is_empty() {
+            Boolean.True -> {
+                return "empty"
+            }
+            Boolean.False -> Nothing
+        }
+        Maybe.None -> Nothing
+    }
+
+    return match left.minus(value = 1) {
+        Result.Ok(next: Integer) -> match next.equals(value = 0) {
+            Boolean.True -> "${counter.name} done"
+            Boolean.False -> {
+                return again counter.count(left = next, names = ["${next}"])
+            }
+        }
+        Result.Error -> "too low"
+    }
+}
+
+variable shown: String = Counter(name = "rounds").count(left = 100000, names = List<String>())
+
+return match shown.equals(value = "rounds done") {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

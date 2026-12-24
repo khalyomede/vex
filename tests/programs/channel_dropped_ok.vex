@@ -10,7 +10,6 @@ from vex import Result
 from vex import Sender
 from vex import String
 from vex import Task
-from vex import TimeoutError
 
 // Each note holds a sender of the channel it waits in: once the receiving end is gone,
 // the notes still waiting are freed with it, and so is the channel.
@@ -37,15 +36,35 @@ async function (owner: Owner) take_one(notes: Channel<Note>): Result<String, Out
 
 variable notes: Channel<Note> = Channel<Note>(capacity = 3)
 variable sender: Sender<Note> = notes.sender()
-variable first: Result<Nothing, TimeoutError> = await sender.send(value = Note(text = "first", back = sender), within = Duration(value = 5, unit = DurationUnit.Seconds))
-variable second: Result<Nothing, TimeoutError> = await sender.send(value = Note(text = "second", back = sender), within = Duration(value = 5, unit = DurationUnit.Seconds))
-variable third: Result<Nothing, TimeoutError> = await sender.send(value = Note(text = "third", back = sender), within = Duration(value = 5, unit = DurationUnit.Seconds))
+
+match await sender.send(value = Note(text = "first", back = sender), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await sender.send(value = Note(text = "second", back = sender), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await sender.send(value = Note(text = "third", back = sender), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable owner: Task<Result<String, OutputError>> = spawn Owner(name = "owner").take_one(notes = notes)
-variable taken: Result<String, OutputError> = await owner
+
+match await owner {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 // No task receives any more: the value is freed at once, and the channel still counts it,
 // so it is as full as before.
-variable fourth: Result<Nothing, TimeoutError> = await sender.send(value = Note(text = "fourth", back = sender), within = Duration(value = 5, unit = DurationUnit.Seconds))
+match await sender.send(value = Note(text = "fourth", back = sender), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return match await Output.log(message = "sent after the owner ended") {
     Result.Ok -> 0

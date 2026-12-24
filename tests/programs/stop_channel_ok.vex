@@ -13,7 +13,6 @@ from vex import Result
 from vex import Sender
 from vex import String
 from vex import Task
-from vex import TimeoutError
 
 // stopped by SIGINT after 300 ms
 type Note {
@@ -37,8 +36,15 @@ async function (room: Room) listen(notes: Channel<Note>): Result<String, OutputE
 // Sends to a full channel no task receives from, holding the note it sends, with a limit
 // longer than the program runs.
 async function (room: Room) push(notes: Sender<Note>): Result<Nothing, OutputError> {
-    variable one: Result<Nothing, TimeoutError> = await notes.send(value = Note(text = "${room.name} one", back = notes), within = Duration(value = 60, unit = DurationUnit.Seconds))
-    variable two: Result<Nothing, TimeoutError> = await notes.send(value = Note(text = "${room.name} two", back = notes), within = Duration(value = 60, unit = DurationUnit.Seconds))
+    match await notes.send(value = Note(text = "${room.name} one", back = notes), within = Duration(value = 60, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    match await notes.send(value = Note(text = "${room.name} two", back = notes), within = Duration(value = 60, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
 
     try await Output.log(message = "never")
 
@@ -58,10 +64,30 @@ variable lobby: Room = Room(name = "lobby")
 variable listening: Task<Result<String, OutputError>> = spawn lobby.listen(notes = quiet)
 variable pushing: Task<Result<Nothing, OutputError>> = spawn lobby.push(notes = full.sender())
 variable reading: Task<Result<String, InputError>> = spawn lobby.read()
-variable started: Result<Nothing, OutputError> = await Output.log(message = "started")
-variable heard: Result<String, OutputError> = await listening
-variable pushed: Result<Nothing, OutputError> = await pushing
-variable read: Result<String, InputError> = await reading
-variable still_held: Result<Note, TimeoutError> = await full.receive(within = Duration(value = 60, unit = DurationUnit.Seconds))
+
+match await Output.log(message = "started") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await listening {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await pushing {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await reading {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await full.receive(within = Duration(value = 60, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

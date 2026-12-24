@@ -12,7 +12,6 @@ from vex import InvalidHeaderError
 from vex import List
 from vex import Nothing
 from vex import Output
-from vex import OutputError
 from vex import Result
 from vex import String
 from vex import WebSocket
@@ -35,7 +34,14 @@ variable cookie: String = match response.with_header(name = HttpHeader.SetCookie
     Result.Error(error: InvalidHeaderError) -> error.message()
 }
 
-variable first: Result<Nothing, OutputError> = await Output.log(message = status)
-variable second: Result<Nothing, OutputError> = await Output.log(message = cookie)
+match await Output.log(message = status) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await Output.log(message = cookie) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0

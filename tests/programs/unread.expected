@@ -1,0 +1,33 @@
+unread.vex:21:14
+"greeted" is never read, so its error would be lost. Use 'try' to pass the error on, or 'match' to handle it.
+An arm with nothing to do gives Nothing: Result.Error -> Nothing
+
+unread.vex:28:14
+"waved" is never read, so its error would be lost. Handle it with 'match'.
+An arm with nothing to do gives Nothing: Result.Error -> Nothing
+
+unread.vex:35:10
+"first" is never read, so nothing handles its absence. Handle it with 'match', or remove this variable.
+
+unread.vex:36:10
+"both" is never read. Use it, or remove this variable.
+
+unread.vex:38:10
+"sums" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it.
+
+unread.vex:39:14
+"unused" is never read, so its error would be lost. Use 'try' to pass the error on, or 'match' to handle it.
+An arm with nothing to do gives Nothing: Result.Error -> Nothing
+
+unread.vex:44:10
+"by_name" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it.
+
+unread.vex:50:18
+"last" is never read, so nothing handles its absence. Handle it with 'match', or remove this variable.
+
+unread.vex:67:10
+"done" is never read, so its error would be lost. Handle it with 'match'.
+An arm with nothing to do gives Nothing: Result.Error -> Nothing
+
+9 errors.
+(does not compile)

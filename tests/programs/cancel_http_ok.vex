@@ -68,7 +68,11 @@ async function (site: Site) give_up(people: List<Integer>, rounds: List<Integer>
         Boolean.True -> Result.Ok
         Boolean.False -> {
             variable crowd: Task<List<Result<HttpResponse, HttpError>>> = spawn site.crowd(people = people)
-            variable answers: Result<List<Result<HttpResponse, HttpError>>, TimeoutError> = await crowd(within = Duration(value = 15, unit = DurationUnit.Milliseconds))
+
+            match await crowd(within = Duration(value = 15, unit = DurationUnit.Milliseconds)) {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
 
             // Until the server is done with them too.
             await Clock.sleep(duration = Duration(value = 25, unit = DurationUnit.Milliseconds))
@@ -104,20 +108,43 @@ async function (site: Site) end(served: Result<Result<Nothing, ServeError>, Time
 variable site: Site = Site(url = "http://127.0.0.1:18098")
 variable numbers: List<Integer> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
 variable first: Task<Result<Nothing, ServeError>> = spawn site.serve(stop = Stop())
-variable gave_up: Result<Nothing, OutputError> = await site.give_up(people = numbers, rounds = numbers)
-variable shown: Result<Nothing, OutputError> = await site.show()
-variable first_end: Result<Nothing, OutputError> = await site.end(served = await first(within = Duration(value = 0, unit = DurationUnit.Milliseconds)))
-variable closed: Result<Nothing, OutputError> = await site.show()
+
+match await site.give_up(people = numbers, rounds = numbers) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await site.show() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await site.end(served = await first(within = Duration(value = 0, unit = DurationUnit.Milliseconds))) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await site.show() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
 variable stop: Stop = Stop()
 variable second: Task<Result<Nothing, ServeError>> = spawn site.serve(stop = stop)
 
 // The new server starts.
 await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
 
-variable shown_again: Result<Nothing, OutputError> = await site.show()
+match await site.show() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 await stop.now()
 
-variable second_end: Result<Nothing, OutputError> = await site.end(served = await second(within = Duration(value = 5, unit = DurationUnit.Seconds)))
+match await site.end(served = await second(within = Duration(value = 5, unit = DurationUnit.Seconds))) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return 0
