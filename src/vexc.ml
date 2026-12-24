@@ -7232,10 +7232,15 @@ static void vex_out_add(vex_JsonOut *o, const char *p, size_t n) {
   o->s[o->n] = '\0';
 }
 static void vex_out_str(vex_JsonOut *o, const char *s) { vex_out_add(o, s, strlen(s)); }
-/* A text in quotes, with ", \ and the control characters escaped. */
+/* A text in quotes, with ", \ and the control characters escaped. What needs no escape is
+   copied a run at a time. */
 static void vex_out_quoted(vex_JsonOut *o, const char *s) {
+  const unsigned char *c = (const unsigned char *)s, *run = c;
   vex_out_add(o, "\"", 1);
-  for (const unsigned char *c = (const unsigned char *)s; *c; c++) {
+  for (;;) {
+    while (*c >= 0x20 && *c != '"' && *c != '\\') c++;
+    if (c > run) vex_out_add(o, (const char *)run, (size_t)(c - run));
+    if (!*c) break;
     char e[8];
     switch (*c) {
       case '"': vex_out_add(o, "\\\"", 2); break;
@@ -7245,10 +7250,9 @@ static void vex_out_quoted(vex_JsonOut *o, const char *s) {
       case '\n': vex_out_add(o, "\\n", 2); break;
       case '\r': vex_out_add(o, "\\r", 2); break;
       case '\t': vex_out_add(o, "\\t", 2); break;
-      default:
-        if (*c < 0x20) { snprintf(e, sizeof e, "\\u%04x", *c); vex_out_add(o, e, 6); }
-        else vex_out_add(o, (const char *)c, 1);
+      default: snprintf(e, sizeof e, "\\u%04x", *c); vex_out_add(o, e, 6);
     }
+    run = ++c;
   }
   vex_out_add(o, "\"", 1);
 }
@@ -7262,9 +7266,8 @@ static const char *vex_out_done(vex_JsonOut *o) {
 }
 
 static void vex_json_write_Integer(vex_JsonOut *o, int64_t a) {
-  char s[24];
-  snprintf(s, sizeof s, "%lld", (long long)a);
-  vex_out_str(o, s);
+  char digits[20], *end = digits + sizeof digits, *from = vex_digits(end, a);
+  vex_out_add(o, from, (size_t)(end - from));
 }
 /* The fewest digits that read back as the same Float, and a dot: 2.0, 0.1, 1e+300. */
 static void vex_json_write_Float(vex_JsonOut *o, double a) {
@@ -13351,8 +13354,17 @@ static const char *vex_Bytes_to_hex(vex_Bytes a) {
 static Result_String_Error vex_Bytes_to_string(vex_Bytes a) {
   Result_String_Error failed = { 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };
   const unsigned char *p = a.items;
-  int64_t i = 0, n = a.length;
+  int64_t i = 0, n = a.length, slow = 0;
   while (i < n) {
+    /* Eight plain letters at once: none is a 0, nor starts a longer one. Otherwise, the
+       eight are read one by one. */
+    while (i >= slow && n - i >= 8) {
+      uint64_t eight;
+      memcpy(&eight, p + i, 8);
+      if (((eight - 0x0101010101010101ULL) | eight) & 0x8080808080808080ULL) slow = i + 8;
+      else i += 8;
+    }
+    if (i == n) break;
     unsigned c = p[i], low = 0x80, high = 0xBF;
     int more;
     if (c == 0) return failed;
@@ -14399,9 +14411,20 @@ static void vex_out_of_memory(void) {
   abort();
 }
 
+/* The digits of n, written so that they stop right before end: where they start. At most
+   20 characters, the sign included. */
+static char *vex_digits(char *end, int64_t n) {
+  uint64_t left = n < 0 ? 0 - (uint64_t)n : (uint64_t)n;
+  do *--end = (char)('0' + left % 10); while (left /= 10);
+  if (n < 0) *--end = '-';
+  return end;
+}
 static const char *vex_integer_to_text(int64_t n) {
-  char *s = vex_alloc(21);
-  snprintf(s, 21, "%lld", (long long)n);
+  char digits[20], *end = digits + sizeof digits, *from = vex_digits(end, n);
+  size_t length = (size_t)(end - from);
+  char *s = vex_alloc(length + 1);
+  memcpy(s, from, length);
+  s[length] = '\0';
   return s;
 }
 
