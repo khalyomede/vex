@@ -1,0 +1,107 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import WebSocket
+from vex import WebSocketClose
+
+variable server: HttpServer = HttpServer(
+    port = 80,
+    max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
+    header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
+    stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds)
+)
+
+variable served: Result<Nothing, ServeError> = await server.serve(
+    until = Stop.on_signal(),
+    handler = async function (request: HttpRequest): HttpResponse {
+        return match request.path().equals(value = "/chat") {
+            Boolean.True -> HttpResponse.websocket(
+                origins = ["http://localhost"],
+                max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes),
+                ping_every = Duration(value = 30, unit = DurationUnit.Seconds),
+                handler = async function (socket: WebSocket): WebSocketClose {
+                    return match await Output.log(message = "Web socket connection succeeded") {
+                        Result.Ok -> WebSocketClose(code = 1000, reason = "")
+                        Result.Error -> WebSocketClose(code = 4000, reason = "Unable to log")
+                    }
+                }
+            )
+            Boolean.False -> HttpResponse.html(
+                status = HttpStatus.Ok,
+                content = """
+                        <!DOCTYPE html>
+                        <meta charset="utf-8" />
+                        <title>Vex chat</title>
+                        <head>
+                            <meta charset="UTF-8" />
+                            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                            <title>Vex - Real Time Chat</title>
+                        </head>
+                        <body>
+                            <ul id="lines"></ul>
+                            <form id="form">
+                                <input id="text" placeholder="Your name" autocomplete="off" maxlength="500" required autofocus>
+                                <button>Send</button>
+                            </form>
+                        </body>
+                        <script>
+                            const text = document.getElementById("text")
+                            let socket = null
+
+                            const show = line => {
+                                const item = document.createElement("li")
+                                item.textContent = line
+                                document.getElementById("lines").append(item)
+                            }
+
+                            const join = name => {
+                                socket = new WebSocket("ws://" + location.host + "/chat?name=" + encodeURIComponent(name))
+                                socket.onopen = () => text.placeholder = "Your message"
+                                socket.onmessage = event => show(event.data)
+
+                                socket.onclose = event => {
+                                    show(event.reason || "Disconnected.")
+                                    text.placeholder = "Your name"
+                                    socket = null
+                                }
+                            }
+
+                            // The first text is a name, the next ones are messages.
+                            document.getElementById("form").onsubmit = event => {
+                                event.preventDefault()
+                                if (socket === null) {
+                                    join(text.value)
+                                }
+                                else if (socket.readyState === WebSocket.OPEN) {
+                                    socket.send(text.value)
+                                }
+
+                                text.value = ""
+                            }
+                        </script>
+                    """
+            )
+        }
+    }
+)
+
+return match served {
+    Result.Ok -> 0
+    Result.Error(value: ServeError) -> match await Output.log(message = value.message()) {
+        Result.Ok
+        Result.Error -> 1
+    }
+}

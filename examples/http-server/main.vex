@@ -1,3 +1,4 @@
+// This example listens for HTTP request on http://localhost:80 and returns "Hello world" to the browser for any paths.
 platform console
 
 from vex import Duration
