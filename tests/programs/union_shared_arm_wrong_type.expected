@@ -1,0 +1,3 @@
+union_shared_arm_wrong_type.vex:40:39
+Expected Spoken (Say, Exit), but this is Ping.
+(does not compile)

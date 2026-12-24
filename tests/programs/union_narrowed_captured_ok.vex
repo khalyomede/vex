@@ -1,0 +1,128 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Say {
+    text: String
+}
+
+type Exit {
+    name: String
+}
+
+type Ping {
+    count: String
+}
+
+union Spoken {
+    Say
+    Exit
+}
+
+union Event {
+    Spoken
+    Ping
+}
+
+type Greeter {
+    greet: function (name: String): String
+}
+
+type Teller {
+    names: List<String>
+}
+
+// An anonymous function using the variable an arm narrows, and one inside another.
+function (teller: Teller) tell(event: Event): List<String> {
+    return match event {
+        Say -> teller.names.map(with = function (name: String): String {
+            return "${name} hears ${event.text}"
+        })
+        Exit -> teller.names.map(with = function (name: String): String {
+            return teller.names.map(with = function (other: String): String {
+                return "${name} tells ${other} that ${event.name} left"
+            }).join(separator = " and ")
+        })
+        Ping -> [teller.names.aggregate(start = event.count, with = function (name: String, done: String): String {
+            return "${done} ${name} ${event.count}"
+        })]
+    }
+}
+
+// The same variable narrowed twice, by a match inside another, and owned: the inner arm
+// leaves the function while it holds the event.
+function (teller: Teller) repeat(words: List<String>): List<String> {
+    variable event: Event = Say(text = words.join(separator = "-"))
+
+    return match event {
+        Spoken -> {
+            variable name: String = match event {
+                Say -> {
+                    variable heard: List<String> = teller.names.map(with = function (name: String): String {
+                        return "${name} repeats ${event.text}"
+                    })
+
+                    return heard
+                }
+                Exit -> event.name
+            }
+
+            yield [name]
+        }
+        Ping -> [event.count]
+    }
+}
+
+// A match inside the anonymous function, whose arm holds another one.
+function (teller: Teller) cross(event: Event): List<String> {
+    return teller.names.map(with = function (name: String): String {
+        return match event {
+            Say -> teller.names.map(with = function (other: String): String {
+                return "${name}/${other} ${event.text}"
+            }).join(separator = "+")
+            Exit -> event.name
+            Ping -> event.count
+        }
+    })
+}
+
+// A function kept in a field outlives the arm.
+function (teller: Teller) greeter(event: Event): Greeter {
+    return match event {
+        Say -> Greeter(greet = function (name: String): String {
+            return "${name} got ${event.text}"
+        })
+        Exit -> Greeter(greet = function (name: String): String {
+            return "${name} misses ${event.name}"
+        })
+        Ping -> Greeter(greet = function (name: String): String {
+            return "${name} counts ${event.count}"
+        })
+    }
+}
+
+variable teller: Teller = Teller(names = ["Ada", "Bob"])
+variable events: List<Event> = [Say(text = "hi"), Exit(name = "Cleo"), Ping(count = "3")]
+
+variable lines: List<String> = events.map(with = function (event: Event): String {
+    variable told: String = teller.tell(event = event).join(separator = ", ")
+    variable crossed: String = teller.cross(event = event).join(separator = ", ")
+    variable greeter: Greeter = teller.greeter(event = event)
+    variable greeted: String = greeter.greet(name = "Ada")
+
+    return "${told} | ${crossed} | ${greeted}"
+}).append(value = teller.repeat(words = ["a", "b"]).join(separator = ", "))
+
+return match await lines.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
+    try await Output.log(message = line)
+
+    return Result.Ok(value = done)
+}) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

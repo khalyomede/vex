@@ -1180,7 +1180,9 @@ let parse (toks : (token * pos) array) : program =
   (* Patterns written one per line share the arm that follows them:
        InvoiceStatus.Pending
        InvoiceStatus.Paid -> ...
-     Each becomes an arm of its own, with the same body. *)
+     Each becomes an arm of its own, with the same body. An arm naming a type gets a copy of
+     it, since the checker writes types in it, and the variable matched has another type in
+     each of these arms. *)
   and arms_sharing () : arm list =
     let first = arm_head () in
     let heads = ref [ first ] in
@@ -1203,7 +1205,12 @@ let parse (toks : (token * pos) array) : program =
     done;
     expect_sym "->";
     let body = arm_body () in
-    List.rev_map (fun (pattern, binding, arm_pos) -> { pattern; binding; arm_pos; body }) !heads
+    let copy () : body = Marshal.from_string (Marshal.to_string body []) 0 in
+    List.mapi
+      (fun i (pattern, binding, arm_pos) ->
+        let body = match pattern with P_type _ when i > 0 -> copy () | _ -> body in
+        { pattern; binding; arm_pos; body })
+      (List.rev !heads)
   and arm_head () =
     let arm_pos = here () in
     let name = ident () in
@@ -5511,7 +5518,13 @@ and callback ctx env (f : expr) (inputs : ty list) : ty * bool =
       let inner = { ctx with current = Some pseudo; ret_ty = ret; returned = []; async_ok = l.l_async } in
       check_stmts inner (List.rev_map (fun (n, _, t) -> (n, t)) params @ env) l.l_body l.l_end;
       let used = names_in_stmts [] l.l_body in
-      l.l_captures <- List.filter (fun (n, _) -> List.mem n used) env;
+      (* Inside an arm naming a type, the variable matched is there twice: the arm's comes
+         first and hides the union's, so only it is captured. *)
+      l.l_captures <-
+        List.rev
+          (List.fold_left
+             (fun captured (n, t) -> if List.mem n used && not (List.mem_assoc n captured) then (n, t) :: captured else captured)
+             [] env);
       List.iter
         (fun (n, t) ->
           if has_task t then
@@ -12758,9 +12771,10 @@ let generate (prog : program) (c : checked) : string =
           let l = type_leaves unions t in
           let test = String.concat " || " (List.map (fun l -> sprintf "%s.type == %d" s (type_id l)) l) in
           (* The narrowed variable hides the union's: the union is still released under the
-             name of a copy. *)
+             name of a copy. In an arm narrowing it again, the copy is already there. *)
           let narrow, renamed =
             match scrutinee.desc with
+            | Var x when t <> st && List.mem_assoc x !c_names -> (declare (c_type t) x (as_type t), [])
             | Var x when t <> st -> (
                 let union = var_c x in
                 match !frame with

@@ -1,0 +1,70 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Say {
+    text: String
+}
+
+type Count {
+    text: Integer
+}
+
+union Event {
+    Say
+    Count
+}
+
+type Teller {
+    names: List<String>
+}
+
+function (teller: Teller) label(event: Event): String {
+    return match event {
+        Say -> "say ${event.text}"
+        Count -> "count ${event.text}"
+    }
+}
+
+// Two types sharing an arm: in it, the event is each of them in turn.
+function (teller: Teller) show(event: Event): String {
+    return match event {
+        Say
+        Count -> "${event.text}"
+    }
+}
+
+function (teller: Teller) tell(event: Event): List<String> {
+    return match event {
+        Say
+        Count -> teller.names.map(with = function (name: String): String {
+            variable label: String = teller.label(event = event)
+
+            return "${name}: ${label}, ${event.text}"
+        })
+    }
+}
+
+variable teller: Teller = Teller(names = ["Ada", "Bob"])
+variable events: List<Event> = [Say(text = "hi"), Count(text = 4)]
+
+variable lines: List<String> = events.map(with = function (event: Event): String {
+    variable shown: String = teller.show(event = event)
+    variable told: String = teller.tell(event = event).join(separator = "; ")
+
+    return "${shown} | ${told}"
+})
+
+return match await lines.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
+    try await Output.log(message = line)
+
+    return Result.Ok(value = done)
+}) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

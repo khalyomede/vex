@@ -1,0 +1,45 @@
+platform console
+
+from vex import String
+
+type Say {
+    text: String
+}
+
+type Exit {
+    name: String
+}
+
+type Ping {
+    count: String
+}
+
+union Spoken {
+    Say
+    Exit
+}
+
+union Event {
+    Spoken
+    Ping
+}
+
+type Teller {}
+
+function (teller: Teller) label(spoken: Spoken): String {
+    return match spoken {
+        Say -> spoken.text
+        Exit -> spoken.name
+    }
+}
+
+// Say is a Spoken, and Ping, sharing its arm, is not.
+function (teller: Teller) show(event: Event): String {
+    return match event {
+        Say
+        Ping -> teller.label(spoken = event)
+        Exit -> event.name
+    }
+}
+
+return 0

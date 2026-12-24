@@ -1,0 +1,3 @@
+hi | Ada: say hi, hi; Bob: say hi, hi
+4 | Ada: count 4, 4; Bob: count 4, 4
+exit 0

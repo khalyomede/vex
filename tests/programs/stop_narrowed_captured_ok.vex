@@ -1,0 +1,53 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+// stopped by SIGINT after 300 ms
+type Say {
+    text: String
+}
+
+type Exit {
+    name: String
+}
+
+union Event {
+    Say
+    Exit
+}
+
+type Teller {
+    names: List<String>
+}
+
+// Stopped while an anonymous function holds the variable an arm narrows: it is freed once.
+async function (teller: Teller) tell(words: List<String>): List<String> {
+    variable event: Event = Say(text = words.join(separator = "-"))
+
+    return match event {
+        Say -> await teller.names.map(with = async function (name: String): String {
+            await Clock.sleep(duration = Duration(value = 60, unit = DurationUnit.Seconds))
+
+            return "${name} hears ${event.text}"
+        })
+        Exit -> [event.name]
+    }
+}
+
+return match await Output.log(message = "telling") {
+    Result.Ok -> {
+        variable told: List<String> = await Teller(names = ["Ada", "Bob"]).tell(words = ["a", "b"])
+
+        yield match await Output.log(message = told.join(separator = ", ")) {
+            Result.Ok -> 0
+            Result.Error -> 1
+        }
+    }
+    Result.Error -> 2
+}

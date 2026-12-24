@@ -1,0 +1,84 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Say {
+    text: String
+}
+
+type Exit {
+    name: String
+}
+
+union Event {
+    Say
+    Exit
+}
+
+type Teller {
+    names: List<String>
+}
+
+// An async anonymous function using the variable an arm narrows.
+async function (teller: Teller) tell(event: Event): List<String> {
+    return match event {
+        Say -> await teller.names.map(with = async function (name: String): String {
+            return "${name} hears ${event.text}"
+        })
+        Exit -> [await teller.names.aggregate(start = "${event.name} left", with = async function (name: String, done: String): String {
+            await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+            return "${done}, ${name} misses ${event.name}"
+        })]
+    }
+}
+
+// The event is owned, and used by a task, after a pause, in a function inside another.
+async function (teller: Teller) cross(words: List<String>): List<String> {
+    variable event: Event = Say(text = words.join(separator = "-"))
+
+    return match event {
+        Say -> {
+            variable telling: Task<List<String>> = spawn teller.names.map(with = async function (name: String): String {
+                await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+                variable others: List<String> = await teller.names.map(with = async function (other: String): String {
+                    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+                    return "${name}/${other} ${event.text}"
+                })
+
+                return others.join(separator = "+")
+            })
+
+            yield await telling
+        }
+        Exit -> [event.name]
+    }
+}
+
+variable teller: Teller = Teller(names = ["Ada", "Bob"])
+variable said: Event = Say(text = "hi")
+variable left: Event = Exit(name = "Cleo")
+variable first: List<String> = await teller.tell(event = said)
+variable second: List<String> = await teller.tell(event = left)
+variable third: List<String> = await teller.cross(words = ["a", "b"])
+variable lines: List<String> = [first.join(separator = ", "), second.join(separator = ", "), third.join(separator = ", ")]
+
+return match await lines.aggregate(start = 0, with = async function (line: String, done: Integer): Result<Integer, OutputError> {
+    try await Output.log(message = line)
+
+    return Result.Ok(value = done)
+}) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

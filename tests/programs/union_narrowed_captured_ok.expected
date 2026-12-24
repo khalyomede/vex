@@ -1,0 +1,5 @@
+Ada hears hi, Bob hears hi | Ada/Ada hi+Ada/Bob hi, Bob/Ada hi+Bob/Bob hi | Ada got hi
+Ada tells Ada that Cleo left and Ada tells Bob that Cleo left, Bob tells Ada that Cleo left and Bob tells Bob that Cleo left | Cleo, Cleo | Ada misses Cleo
+3 Ada 3 Bob 3 | 3, 3 | Ada counts 3
+Ada repeats a-b, Bob repeats a-b
+exit 0

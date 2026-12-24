@@ -1,0 +1,51 @@
+platform console
+
+from vex import Output
+from vex import Result
+from vex import String
+
+type Say {
+    text: String
+}
+
+type Exit {
+    name: String
+}
+
+type Ping {
+    count: String
+}
+
+union Spoken {
+    Say
+    Exit
+}
+
+union Event {
+    Spoken
+    Ping
+}
+
+// A match inside another narrows the event again: leaving from the inner arm releases it once.
+function (words: String) spoken(): String {
+    variable event: Event = Say(text = [words, words].join(separator = " "))
+
+    return match event {
+        Spoken -> {
+            variable name: String = match event {
+                Say -> {
+                    return event.text
+                }
+                Exit -> event.name
+            }
+
+            yield "${name} left"
+        }
+        Ping -> event.count
+    }
+}
+
+return match await Output.log(message = "hi".spoken()) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
