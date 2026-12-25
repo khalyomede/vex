@@ -1,0 +1,66 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Output
+from vex import Result
+from vex import String
+
+type OddError implements Error {}
+
+function (error: OddError) message(): String {
+    return "odd"
+}
+
+type Many {
+    count: Integer
+}
+
+function (many: Many) less(value: Integer): Integer {
+    return match value.minus(value = 1) {
+        Result.Ok(n: Integer) -> n
+        Result.Error -> 0
+    }
+}
+
+function (many: Many) fill(left: Integer, base: Integer, list: List<Integer>): List<Integer> {
+    return match left.is_greater_than(value = base) {
+        Boolean.True -> {
+            return again many.fill(left = many.less(value = left), base = base, list = list.append(value = left))
+        }
+        Boolean.False -> list
+    }
+}
+
+function (many: Many) fill_map(left: Integer, map: Map<Integer, Integer>): Map<Integer, Integer> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            return again many.fill_map(left = many.less(value = left), map = map.with(key = left, value = left))
+        }
+        Boolean.False -> map
+    }
+}
+
+// Each list and map made from the one before shares its items, so 2,500 of each take the
+// compiler little memory: it checks this.
+function Many.new(count: Integer): Result<Many, OddError> {
+    variable many: Many = Many { count = count }
+    variable list: List<Integer> = many.fill(left = count, base = 0, list = List<Integer>())
+    variable map: Map<Integer, Integer> = many.fill_map(left = count, map = Map<Integer, Integer>())
+
+    return match list.equals(value = map.keys()) {
+        Boolean.True -> Result.Ok(value = many)
+        Boolean.False -> Result.Error(value = OddError())
+    }
+}
+
+variable many: Many = Many(count = 2500)
+variable count: String = many.count.to_string()
+
+return match await Output.log(message = count) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

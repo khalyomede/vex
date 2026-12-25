@@ -1,0 +1,7 @@
+41 prices: -20.0 is -20, 0.0 is 0, 0.000 is 0, 7.50 is not there, 7.000 is 7, 20.00 is 0, 21.0 is not there
+The last ones: 15 16 17 19 20
+Letters: 2 0 5 26 none
+20 cards: 200 1 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 100
+JSON: true true true false false, true false
+Numbers: an item is there twice
+exit 0

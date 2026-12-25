@@ -1,0 +1,167 @@
+platform console
+
+from vex import Boolean
+from vex import Decimal
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Symbol
+
+// Past 16 keys, vexc --run finds a key by its hash: keys that are equal are still the same
+// key, however they are written, for each type a key can have. 1.00 is 1, and its map
+// keeps the key it had first.
+enumerable Card {
+    Ace
+    Two
+    Three
+    Four
+    Five
+    Six
+    Seven
+    Eight
+    Nine
+    Ten
+    Eleven
+    Twelve
+    Thirteen
+    Fourteen
+    Fifteen
+    Sixteen
+    Seventeen
+    Eighteen
+    Nineteen
+    Twenty
+}
+
+type Keys {}
+
+function (keys: Keys) price(number: Integer): Decimal {
+    return number.to_decimal()
+}
+
+// The same number, with two more digits: 3.00 for 3.
+function (keys: Keys) exact(number: Integer): Decimal {
+    return match number.to_decimal().plus(value = Decimal(value = 0.00)) {
+        Result.Ok(price: Decimal) -> price
+        Result.Error -> Decimal(value = 0.0)
+    }
+}
+
+function (keys: Keys) numbers(first: Integer, last: Integer, made: List<Integer>): List<Integer> {
+    return match first.is_greater_than(value = last) {
+        Boolean.True -> made
+        Boolean.False -> {
+            return again keys.numbers(first = match first.plus(value = 1) {
+                Result.Ok(next: Integer) -> next
+                Result.Error -> last
+            }, last = last, made = made.append(value = first))
+        }
+    }
+}
+
+variable keys: Keys = Keys()
+variable numbers: List<Integer> = keys.numbers(first = -20, last = 20, made = List<Integer>())
+
+variable prices: Map<Decimal, Integer> = numbers.aggregate(start = Map<Decimal, Integer>(), with = function (number: Integer, map: Map<Decimal, Integer>): Map<Decimal, Integer> {
+    return map.with(key = keys.price(number = number), value = number)
+})
+
+variable exact: Map<Decimal, Integer> = numbers.filter(with = function (number: Integer): Boolean { return number.is_greater_than(value = 15) }).aggregate(start = prices, with = function (number: Integer, map: Map<Decimal, Integer>): Map<Decimal, Integer> {
+    return map.with(key = keys.exact(number = number), value = 0)
+})
+
+variable some_prices: String = [Decimal(value = -20.0), Decimal(value = 0.0), Decimal(value = 0.000), Decimal(value = 7.50), Decimal(value = 7.000), Decimal(value = 20.00), Decimal(value = 21.0)].map(with = function (price: Decimal): String {
+    return match exact.get(key = price) {
+        Maybe.Some(number: Integer) -> "${price} is ${number}"
+        Maybe.None -> "${price} is not there"
+    }
+}).join(separator = ", ")
+
+variable last_prices: String = exact.without(key = Decimal(value = 18.00)).keys().filter(with = function (price: Decimal): Boolean { return price.is_greater_than(value = Decimal(value = 14.5)) }).map(with = function (price: Decimal): String { return price.to_string() }).join(separator = " ")
+variable price_count: Integer = exact.length()
+variable letters: List<Symbol> = "abcdefghijklmnopqrstuvwxyzéèà".to_symbols()
+
+variable places: Map<Symbol, Integer> = letters.aggregate(start = Map<Symbol, Integer>(), with = function (letter: Symbol, map: Map<Symbol, Integer>): Map<Symbol, Integer> {
+    return map.with(key = letter, value = map.length())
+})
+
+variable word: String = "café!".to_symbols().map(with = function (letter: Symbol): String {
+    return match places.get(key = letter) {
+        Maybe.Some(place: Integer) -> place.to_string()
+        Maybe.None -> "none"
+    }
+}).join(separator = " ")
+
+variable cards: List<Card> = [
+    Card.Ace,
+    Card.Two,
+    Card.Three,
+    Card.Four,
+    Card.Five,
+    Card.Six,
+    Card.Seven,
+    Card.Eight,
+    Card.Nine,
+    Card.Ten,
+    Card.Eleven,
+    Card.Twelve,
+    Card.Thirteen,
+    Card.Fourteen,
+    Card.Fifteen,
+    Card.Sixteen,
+    Card.Seventeen,
+    Card.Eighteen,
+    Card.Nineteen,
+    Card.Twenty
+]
+
+variable different: Integer = cards.append(value = Card.Ace).append(value = Card.Twenty).unique().length()
+
+// A key taken out then added again comes last.
+variable worth: Map<Card, Integer> = cards.aggregate(start = Map<Card, Integer>(), with = function (card: Card, map: Map<Card, Integer>): Map<Card, Integer> {
+    return map.with(key = card, value = map.length())
+}).without(key = Card.Three).with(key = Card.Three, value = 100).with(key = Card.Ace, value = 200)
+
+variable worths: String = worth.values().map(with = function (value: Integer): String { return value.to_string() }).join(separator = " ")
+
+variable pairs: String = numbers.map(with = function (number: Integer): String {
+    return """
+        "key ${number}": ${number}
+        """
+}).join(separator = ", ")
+
+variable read: Map<String, Integer> = match "{${pairs}}".parse_json<Map<String, Integer>>() {
+    Result.Ok(map: Map<String, Integer>) -> map
+    Result.Error -> Map<String, Integer>()
+}
+
+variable in_json: String = ["key -20", "key 0", "key 20", "key 21", "key"].map(with = function (key: String): String { return read.has(key = key).to_string() }).join(separator = " ")
+
+variable reread: Map<String, Integer> = match read.to_json().parse_json<Map<String, Integer>>() {
+    Result.Ok(map: Map<String, Integer>) -> map
+    Result.Error -> Map<String, Integer>()
+}
+
+variable same: Boolean = reread.equals(value = read)
+variable other: Boolean = reread.with(key = "key 3", value = 4).equals(value = read)
+
+variable twice: String = match numbers.append(value = 3).to_set() {
+    Result.Ok -> "a set"
+    Result.Error -> "an item is there twice"
+}
+
+return match await Output.log(message = """
+    ${price_count} prices: ${some_prices}
+    The last ones: ${last_prices}
+    Letters: ${word}
+    ${different} cards: ${worths}
+    JSON: ${in_json}, ${same} ${other}
+    Numbers: ${twice}
+    """) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

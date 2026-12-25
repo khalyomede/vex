@@ -1,0 +1,39 @@
+platform console
+
+from vex import Bytes
+from vex import File
+from vex import FileContentError
+from vex import FileReadError
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Result
+from vex import String
+
+union ReadingError {
+    FileContentError
+    FileReadError
+    OutputError
+}
+
+type Reader {}
+
+async function (reader: Reader) read(): Result<Nothing, ReadingError> {
+    variable file: File = File(path = Path(value = "large.txt"))
+    variable text: String = try await file.content()
+    variable characters: Integer = text.length()
+
+    try await Output.log(message = "a text of ${characters} characters")
+
+    variable bytes: Bytes = try await file.bytes()
+    variable count: Integer = bytes.length()
+
+    return await Output.log(message = "${count} bytes")
+}
+
+return match await Reader().read() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

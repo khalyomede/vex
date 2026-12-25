@@ -6565,13 +6565,17 @@ and value =
   | V_error of value
   | V_record of string * (string * value) list  (* a value of a declared type *)
   | V_builtin_error of string
-  | V_list of value list
+  | V_list of value array * int  (* its items, and how many: see Lists, maps and sets of running code *)
   | V_lambda of lambda * (string * value) list  (* with the values it was created among *)
   | V_some of value
   | V_none
   | V_enum of string * string  (* an enumerable, and its variant *)
-  | V_map of (value * value) list  (* in the order the keys came *)
-  | V_set of value list
+  (* In the order the keys came: each key then its value, or each value of a set; how many
+     were placed, those gone since included; and where each key is. *)
+  | V_map of { entries : value array; placed : int; mutable index : index }
+  | V_set of { values : value array; placed : int; mutable index : index }
+  | V_group of value array  (* 32 items of a longer list, or 32 groups of them *)
+  | V_unused  (* no item: a place not used yet, or one whose key is gone *)
   | V_test of string * value  (* a test's name and function *)
   | V_message_error of string * string  (* an AssertionError or a JSON error: its kind, and its message *)
   | V_task of task_cell  (* a spawned task: what it gave, once it ended *)
@@ -6584,6 +6588,14 @@ and value =
   | V_web_socket of web_socket
   | V_web_socket_room of room
   | V_socket of Unix.file_descr  (* a server already listening, spawned: see Spawn *)
+
+(* Where the keys of a map or a set are: none while there are few, or before the first
+   search. gone counts the keys placed then taken out. *)
+and index = No_index | Index of { gone : int; slots : slots }
+
+(* A slot is 32 bits: 0, or 1 more than the place of a key, in the first slot that was free
+   from the one its hash gives. filled: how many keys were placed there. *)
+and slots = { places : Bytes.t; mutable filled : int }
 
 (* Duration(value =, unit =) or FileSize(value =, unit =), from its arguments' values: the
    value itself when it was checked while compiling, and a Result otherwise. *)
@@ -6598,6 +6610,219 @@ let make_quantity name args ~checked =
 
 (* The milliseconds of a Duration, or the bytes of a FileSize. *)
 let total_of = function V_quantity (n, value, unit) -> quantity_total n value unit | _ -> failwith "a quantity"
+
+(* ---------- Lists, maps and sets of running code ----------
+
+   Values never change in Vex, so a list with one more item is another list. Copying the
+   first one each time would make building a list slower and slower: both share its items.
+
+   A list is an array with room for more items than it has, and how many it has. The item
+   after its last one goes in the next place when nothing is there yet: the first list does
+   not look that far, so it stays the same. When something is there, another list was made
+   from the same one before, and the items are copied.
+
+   An array holds 32 items at most. A longer list is an array of groups, each an array of 32
+   items, then of groups of groups: five bits of an item's place say where it is at each
+   level. So an item is found in 7 steps at most, and what is copied stays small. Only the
+   first array may have less than 32 places. *)
+
+module Items = struct
+  let group = function V_group a -> a | _ -> failwith "a group of items"
+
+  (* How many bits of a place are for the groups under the first array, for n items. *)
+  let bits_under n =
+    let rec go bits = if (n - 1) lsr (bits + 5) = 0 then bits else go (bits + 5) in
+    if n <= 32 then 0 else go 5
+
+  let rec under a bits i = if bits = 0 then a.(i land 31) else under (group a.((i lsr bits) land 31)) (bits - 5) i
+
+  (* The item at i, of the n items of a. *)
+  let get a n i = if n <= 32 then a.(i) else under a (bits_under n) i
+
+  let rec append_under a bits i x =
+    let k = (i lsr bits) land 31 in
+    let was = if k < Array.length a then a.(k) else V_unused in
+    let now =
+      if bits = 0 then x
+      else
+        match was with
+        | V_group inner ->
+            let longer = append_under inner (bits - 5) i x in
+            if longer == inner then was else V_group longer
+        | _ -> V_group (append_under (Array.make 32 V_unused) (bits - 5) i x)
+    in
+    if now == was then a
+    else if was == V_unused && k < Array.length a then begin
+      a.(k) <- now;
+      a
+    end
+    else begin
+      (* About three times the places, so items added one by one are copied a few times at
+         most, and an even number of them, for the keys and values of a map. What another
+         list placed from k on is left out. *)
+      let places = if k = 0 then 1 else min 32 (((3 * k) + 1) land lnot 1) in
+      let copy = Array.make (max places (Array.length a)) V_unused in
+      Array.blit a 0 copy 0 k;
+      copy.(k) <- now;
+      copy
+    end
+
+  (* Few items, then those of more, in one array: faster than filling it item by item. *)
+  let joined a n more = Array.append (if n = Array.length a then a else Array.sub a 0 n) more
+
+  (* The n items of a, then x. The shortest lists, by far the most common, come first. *)
+  let append a n x =
+    if n < Array.length a && a.(n) == V_unused then begin
+      a.(n) <- x;
+      a
+    end
+    else
+      match n with
+      | 0 -> [| x |]
+      | 1 -> [| a.(0); x; V_unused; V_unused |]
+      | 2 -> [| a.(0); a.(1); x; V_unused; V_unused; V_unused |]
+      | _ when n <= 24 -> joined a n [| x; V_unused; V_unused; V_unused; V_unused; V_unused; V_unused; V_unused |]
+      | _ ->
+          let bits = bits_under (n + 1) in
+          append_under (if bits > bits_under n then [| V_group a |] else a) bits n x
+
+  (* The same with two, for a key and its value. *)
+  let append_two a n x y =
+    if n + 1 < Array.length a && a.(n) == V_unused then begin
+      a.(n) <- x;
+      a.(n + 1) <- y;
+      a
+    end
+    else
+      match n with
+      | 0 -> [| x; y |]
+      | 2 -> [| a.(0); a.(1); x; y; V_unused; V_unused |]
+      | _ when n <= 24 -> joined a n [| x; y; V_unused; V_unused; V_unused; V_unused; V_unused; V_unused |]
+      | _ -> append (append a n x) (n + 1) y
+
+  (* The n items that f gives, called in order. *)
+  let rec make n f =
+    if n <= 32 then begin
+      let a = Array.make n V_unused in
+      for i = 0 to n - 1 do a.(i) <- f i done;
+      a
+    end
+    else
+      make ((n + 31) / 32) (fun g ->
+          let a = Array.make 32 V_unused in
+          for k = 0 to min 31 (n - 1 - (32 * g)) do a.(k) <- f ((32 * g) + k) done;
+          V_group a)
+
+  let rec iter_under f a bits n =
+    if bits = 0 then for k = 0 to n - 1 do f a.(k) done
+    else
+      for k = 0 to (n - 1) lsr bits do
+        iter_under f (group a.(k)) (bits - 5) (min (1 lsl bits) (n - (k lsl bits)))
+      done
+
+  let iter f a n = iter_under f a (bits_under n) n
+
+  (* Whether f says yes for each of the places before n, asked in order until it says no. *)
+  let rec all_from i n f = i = n || (f i && all_from (i + 1) n f)
+
+  let rec change_under a bits i change =
+    let copy = Array.copy a and k = (i lsr bits) land 31 in
+    if bits = 0 then change copy k else copy.(k) <- V_group (change_under (group a.(k)) (bits - 5) i change);
+    copy
+
+  (* The same n items, but what change does to the array of the one at i, given with its
+     place there. Only the arrays leading to it are copied. *)
+  let change a n i change = change_under a (bits_under n) i change
+
+  let to_list a n = List.init n (get a n)
+end
+
+let list_from n f = V_list (Items.make n f, n)
+
+(* The list of what f gives for each value of an OCaml list, in order. *)
+let list_of f = function
+  | [] -> V_list ([||], 0)
+  | [ x ] -> V_list ([| f x |], 1)
+  | [ x; y ] ->
+      let x = f x in
+      V_list ([| x; f y |], 2)
+  | [ x; y; z ] ->
+      let x = f x in
+      let y = f y in
+      V_list ([| x; y; f z |], 3)
+  | l ->
+      let left = ref l in
+      let next _ =
+        match !left with
+        | x :: rest ->
+            left := rest;
+            f x
+        | [] -> assert false
+      in
+      list_from (List.length l) next
+
+(* The list of the items that fill gives to the function it is called with. *)
+let list_filled fill =
+  let a = ref [||] and n = ref 0 in
+  fill (fun x ->
+      a := Items.append !a !n x;
+      incr n);
+  V_list (!a, !n)
+
+(* The map of these keys, each there once, and values. *)
+let map_of pairs =
+  let left = ref pairs and placed = List.length pairs in
+  let next i =
+    match !left with
+    | (k, _) :: _ when i land 1 = 0 -> k
+    | (_, v) :: rest ->
+        left := rest;
+        v
+    | [] -> assert false
+  in
+  V_map { entries = Items.make (2 * placed) next; placed; index = No_index }
+
+(* The set of the items of a list, each there once. *)
+let set_of = function V_list (values, placed) -> V_set { values; placed; index = No_index } | _ -> failwith "a list"
+
+(* Few keys are searched without an index: see find. *)
+let few_keys = 16
+
+(* The slots of an index: how many there are, always a power of 2, the place of the key in
+   one, or -1 when it is free, and a key put in one. *)
+let slot_count slots = Bytes.length slots.places / 4
+let slot_place slots slot = Int32.to_int (Bytes.get_int32_ne slots.places (4 * slot)) - 1
+let slot_fill slots slot place = Bytes.set_int32_ne slots.places (4 * slot) (Int32.of_int (place + 1))
+
+(* The index of a map or a set, made by find when it needs one. *)
+let index_now = function V_map { index; _ } | V_set { index; _ } -> index | _ -> failwith "a map or a set"
+let gone_from = function No_index -> 0 | Index { gone; _ } -> gone
+
+(* How many items a list or a set has, or keys a map. *)
+let count_items = function
+  | V_list (_, n) -> n
+  | V_map { placed; index; _ } | V_set { placed; index; _ } -> placed - gone_from index
+  | _ -> failwith "a list, a map or a set"
+
+(* Calls f with each key of a map and its value, in order. *)
+let each_entry f = function
+  | V_map { entries; placed; _ } ->
+      let key = ref V_unused in
+      Items.iter
+        (fun x ->
+          if !key == V_unused then key := x
+          else begin
+            let k = !key in
+            key := V_unused;
+            f k x
+          end)
+        entries (2 * placed)
+  | _ -> failwith "a map"
+
+(* Calls f with each value of a set, in order. *)
+let each_value f = function
+  | V_set { values; placed; _ } -> Items.iter (fun x -> if x != V_unused then f x) values placed
+  | _ -> failwith "a set"
 
 exception Returned of value
 (* return again: the function runs again, on this receiver and with these values. *)
@@ -6774,10 +6999,11 @@ let decimal_text (d, s) =
     (if d < 0L then "-" else "") ^ String.sub digits 0 cut ^ "." ^ String.sub digits cut s
 
 (* Bytes from numbers, each from 0 to 255, or a ConversionError. *)
-let bytes_of_integers items =
-  let b = Buffer.create 16 in
-  let add = function V_int n when n >= 0L && n <= 255L -> Buffer.add_char b (Char.chr (Int64.to_int n)); true | _ -> false in
-  if List.for_all add items then V_ok (V_bytes (Buffer.contents b)) else V_error (V_builtin_error "ConversionError")
+let bytes_of_integers a n =
+  let wrong = ref false in
+  let byte i = match Items.get a n i with V_int n when n >= 0L && n <= 255L -> Char.chr (Int64.to_int n) | _ -> wrong := true; '\000' in
+  let bytes = String.init n byte in
+  if !wrong then V_error (V_builtin_error "ConversionError") else V_ok (V_bytes bytes)
 
 (* Bytes as Vex writes them: Bytes(value = [104, 105]). *)
 let bytes_text b =
@@ -6892,17 +7118,20 @@ let builtin_method rv m av =
   | V_string a, "ends_with" -> V_bool (String.ends_with ~suffix:(text_arg av "value") a)
   | V_string a, "split" -> (
       match text_arg av "separator" with
-      | "" -> V_list (List.map (fun c -> V_string c) (symbols_of a))
+      | "" -> list_of (fun c -> V_string c) (symbols_of a)
       | separator ->
           let find = finder separator in
-          let rec go start parts =
-            match find a start with
-            | -1 -> List.rev (V_string (String.sub a start (String.length a - start)) :: parts)
-            | i -> go (i + String.length separator) (V_string (String.sub a start (i - start)) :: parts)
-          in
-          V_list (go 0 []))
+          list_filled (fun add ->
+              let rec go start =
+                match find a start with
+                | -1 -> add (V_string (String.sub a start (String.length a - start)))
+                | i ->
+                    add (V_string (String.sub a start (i - start)));
+                    go (i + String.length separator)
+              in
+              go 0))
   | V_string a, "to_string" -> V_string a
-  | V_string a, "to_symbols" -> V_list (List.map (fun r -> V_symbol r) (symbols_of a))
+  | V_string a, "to_symbols" -> list_of (fun r -> V_symbol r) (symbols_of a)
   | V_string a, "to_bytes" -> V_bytes a
   | V_string a, "to_integer" -> (
       match if number_text false a then Int64.of_string_opt a else None with
@@ -6919,7 +7148,7 @@ let builtin_method rv m av =
   | V_string a, "to_path" -> if path_valid a then V_ok (V_path a) else V_error (V_builtin_error "InvalidPathError")
   | V_symbol a, "equals" -> V_bool (match lookup av "value" with V_symbol b -> String.equal a b | _ -> wrong_value "value")
   | V_symbol a, "to_string" -> V_string a
-  | V_symbol a, "codes" -> V_list (List.map (fun c -> V_int (Int64.of_int c)) (codes_of a))
+  | V_symbol a, "codes" -> list_of (fun c -> V_int (Int64.of_int c)) (codes_of a)
   | V_bytes a, "length" -> V_int (Int64.of_int (String.length a))
   | V_bytes a, "is_empty" -> V_bool (a = "")
   | V_bytes a, "get" ->
@@ -6927,7 +7156,7 @@ let builtin_method rv m av =
       if i >= 0L && i < Int64.of_int (String.length a) then V_some (V_int (Int64.of_int (Char.code a.[Int64.to_int i]))) else V_none
   | V_bytes a, "append" -> V_bytes (a ^ bytes_arg av "value")
   | V_bytes a, "equals" -> V_bool (String.equal a (bytes_arg av "value"))
-  | V_bytes a, "to_integers" -> V_list (List.init (String.length a) (fun i -> V_int (Int64.of_int (Char.code a.[i]))))
+  | V_bytes a, "to_integers" -> list_from (String.length a) (fun i -> V_int (Int64.of_int (Char.code a.[i])))
   | V_bytes a, "to_hex" ->
       let digit i = let b = Char.code a.[i / 2] in "0123456789abcdef".[if i mod 2 = 0 then b lsr 4 else b land 15] in
       V_string (String.init (2 * String.length a) digit)
@@ -7248,10 +7477,10 @@ let rec json_read (u : unions) ~(count : int -> unit) (t : ty) (j : jvalue) (pat
   | T_maybe i, _ -> V_some (json_read u i j path)
   | T_list i, Jv_list items ->
       let k = ref (-1) in
-      V_list (in_order (fun x -> incr k; json_read u i x (Json_index !k :: path)) items)
+      list_of (fun x -> incr k; json_read u i x (Json_index !k :: path)) items
   | T_list _, _ -> json_wrong j path "a list"
   | T_map (_, v), _ ->
-      V_map (in_order (fun (k, x) -> (V_string k, json_read u v x (Json_key k :: path))) (json_entries j path))
+      map_of (in_order (fun (k, x) -> (V_string k, json_read u v x (Json_key k :: path))) (json_entries j path))
   | T_user (n, args), _ ->
       let entries = json_entries j path in
       let fs = fields_of_t u n args in
@@ -7285,7 +7514,8 @@ let rec json_write (u : unions) ~(count : int -> unit) (b : Buffer.t) (t : ty) (
   let add = Buffer.add_string b in
   let quoted s = count (Buffer.length b + (6 * String.length s)); json_add_quoted b s in
   let write = json_write u ~count b in
-  let each f l = List.iteri (fun i x -> if i > 0 then add ","; f x) l in
+  let first = ref true in
+  let comma () = if !first then first := false else add "," in
   match (t, v) with
   | T_string, V_string s -> quoted s
   | T_integer, V_int n -> add (Int64.to_string n)
@@ -7295,17 +7525,17 @@ let rec json_write (u : unions) ~(count : int -> unit) (b : Buffer.t) (t : ty) (
   | T_enum _, V_enum (_, x) -> quoted x
   | T_maybe _, V_none -> add "null"
   | T_maybe i, V_some x -> write i x
-  | T_list i, V_list xs ->
+  | T_list i, V_list (a, n) ->
       add "[";
-      each (fun x -> count (Buffer.length b); write i x) xs;
+      Items.iter (fun x -> comma (); count (Buffer.length b); write i x) a n;
       add "]"
-  | T_map (_, w), V_map m ->
+  | T_map (_, w), V_map _ ->
       add "{";
-      each (fun (k, x) -> (match k with V_string k -> quoted k | _ -> failwith "a JSON key"); add ":"; write w x) m;
+      each_entry (fun k x -> comma (); (match k with V_string k -> quoted k | _ -> failwith "a JSON key"); add ":"; write w x) v;
       add "}"
   | T_user (n, args), V_record (_, fs) ->
       add "{";
-      each (fun (f, ft) -> quoted (json_key u n f); add ":"; write ft (lookup fs f)) (fields_of_t u n args);
+      List.iter (fun (f, ft) -> comma (); quoted (json_key u n f); add ":"; write ft (lookup fs f)) (fields_of_t u n args);
       add "}"
   | _ -> failwith ("no JSON form: " ^ show_ty t)
 
@@ -14365,12 +14595,10 @@ static const char *vex_Bytes_to_hex(vex_Bytes a) {
   s[a.length * 2] = '\0';
   return s;
 }
-/* Read as UTF-8, strictly: no byte 0, which no text holds, no overlong form, no surrogate
-   and nothing past U+10FFFF. The same rule as String.is_valid_utf_8 in vexc --run. */
-static Result_String_Error vex_Bytes_to_string(vex_Bytes a) {
-  Result_String_Error failed = { 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };
-  const unsigned char *p = a.items;
-  int64_t i = 0, n = a.length, slow = 0;
+/* Whether n bytes are UTF-8, strictly: no byte 0, which no text holds, no overlong form, no
+   surrogate and nothing past U+10FFFF. The same rule as String.is_valid_utf_8 in vexc --run. */
+static int vex_utf8(const unsigned char *p, int64_t n) {
+  int64_t i = 0, slow = 0;
   while (i < n) {
     /* Eight plain letters at once: none is a 0, nor starts a longer one. Otherwise, the
        eight are read one by one. */
@@ -14383,20 +14611,26 @@ static Result_String_Error vex_Bytes_to_string(vex_Bytes a) {
     if (i == n) break;
     unsigned c = p[i], low = 0x80, high = 0xBF;
     int more;
-    if (c == 0) return failed;
+    if (c == 0) return 0;
     if (c < 0x80) { i++; continue; }
     if (c >= 0xC2 && c <= 0xDF) more = 1;
     else if (c >= 0xE0 && c <= 0xEF) { more = 2; if (c == 0xE0) low = 0xA0; if (c == 0xED) high = 0x9F; }
     else if (c >= 0xF0 && c <= 0xF4) { more = 3; if (c == 0xF0) low = 0x90; if (c == 0xF4) high = 0x8F; }
-    else return failed;
-    if (i + more >= n) return failed;
-    if (p[i + 1] < low || p[i + 1] > high) return failed;
+    else return 0;
+    if (i + more >= n) return 0;
+    if (p[i + 1] < low || p[i + 1] > high) return 0;
     for (int k = 2; k <= more; k++)
-      if (p[i + k] < 0x80 || p[i + k] > 0xBF) return failed;
+      if (p[i + k] < 0x80 || p[i + k] > 0xBF) return 0;
     i += more + 1;
   }
-  char *s = vex_alloc((size_t)n + 1);
-  memcpy(s, a.items, (size_t)n);
+  return 1;
+}
+/* Bytes as a text, or a ConversionError. */
+static Result_String_Error vex_Bytes_to_string(vex_Bytes a) {
+  if (!vex_utf8(a.items, a.length)) return (Result_String_Error){ 0, 0, (VexError){ VEX_KIND_ConversionError, 0, 0 } };
+  size_t n = (size_t)a.length;
+  char *s = vex_alloc(n + 1);
+  memcpy(s, a.items, n);
   s[n] = '\0';
   return (Result_String_Error){ 1, s, (VexError){ 0, 0, 0 } };
 }
@@ -14512,35 +14746,40 @@ static VexError vex_close_written(int fd, VexError e) {
   if (close(fd) != 0 && !e.kind && errno != EINTR) return vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
   return e;
 }
-/* A whole file's bytes, or the error. */
+/* A whole file's bytes, or the error, read straight into the block that the program keeps:
+   a large file is in memory once. A 0 follows them, so they can be a text as they are. The
+   block is made for the size the system gives, and one byte more: reading into it finds the
+   end. A file larger than that is read whole too, in a block that grows by half: one that
+   something writes to meanwhile, or whose size is not known, like a pipe or those of /proc. */
 static VexError vex_file_read(const char *path, vex_Bytes *out) {
   VexError e;
   int fd = vex_file_open_read(path, &e);
   if (fd < 0) return e;
-  size_t capacity = 4096, length = 0;
-  unsigned char *data = malloc(capacity);
-  if (!data) vex_out_of_memory();
+  struct stat st;
+  size_t room = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 ? (size_t)st.st_size + 1 : 4096, length = 0;
+  unsigned char *items = vex_alloc(room);
   for (;;) {
-    if (length == capacity) {
-      capacity *= 2;
-      data = realloc(data, capacity);
-      if (!data) vex_out_of_memory();
+    if (length == room) {
+      room += room / 2 + 4096;
+      vex_Head *h = realloc(vex_head(items), sizeof *h + room);
+      if (!h) vex_out_of_memory();
+      items = (unsigned char *)(h + 1);
     }
-    ssize_t n = read(fd, data + length, capacity - length);
+    /* At most 1 GB at once: macOS refuses to read more than 2 GB. */
+    size_t part = room - length < 1 << 30 ? room - length : 1 << 30;
+    ssize_t n = read(fd, items + length, part);
     if (n > 0) length += (size_t)n;
     else if (n == 0) break;
     else if (errno != EINTR) {
       int code = errno;
-      free(data);
+      vex_free(items);
       close(fd);
       return code == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(code, VEX_KIND_UnknownFileSystemError);
     }
   }
   close(fd);
-  unsigned char *items = vex_alloc(length);
-  memcpy(items, data, length);
-  free(data);
-  *out = (vex_Bytes){ (int64_t)length, items };
+  items[length] = 0;
+  *out = (vex_Bytes){ (int64_t)length, vex_fit(items, (int64_t)length + 1, (int64_t)room, 1) };
   return vex_fs_kind(0);
 }
 static Result_Bytes_Error vex_File_bytes(const char *path) {
@@ -14553,10 +14792,9 @@ static Result_String_Error vex_File_content(const char *path) {
   vex_Bytes b;
   VexError e = vex_file_read(path, &b);
   if (e.kind) return (Result_String_Error){ 0, 0, e };
-  Result_String_Error r = vex_Bytes_to_string(b);
+  if (vex_utf8(b.items, b.length)) return (Result_String_Error){ 1, (const char *)b.items, e };
   vex_free(b.items);
-  if (!r.ok) r.error = vex_fs_kind(VEX_KIND_NotUtf8TextError);
-  return r;
+  return (Result_String_Error){ 0, 0, vex_fs_kind(VEX_KIND_NotUtf8TextError) };
 }
 static Result_Nothing_Error vex_File_create(const char *path, const char *content) {
   VexError e;
@@ -19707,8 +19945,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   (* What a value holds, in items, or in groups of 4 characters. *)
   let size = function
     | V_string s | V_symbol s | V_bytes s | V_path s -> (String.length s / 4) + 1
-    | V_list l | V_set l -> List.length l
-    | V_map l -> List.length l
+    | (V_list _ | V_map _ | V_set _) as v -> count_items v
     | V_http_request { r_body = s; _ } | V_http_response { s_body = s; _ } -> (String.length s / 4) + 1
     | _ -> 0
   in
@@ -19716,13 +19953,15 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   let count_call m rv av =
     count_given av;
     match (rv, m) with
-    | _, ("is_empty" | "first" | "starts_with" | "ends_with") | V_bytes _, ("get" | "length") | (V_string _ | V_symbol _ | V_path _), "to_string" | V_string _, "to_bytes" -> ()
+    | _, ("is_empty" | "first" | "starts_with" | "ends_with") | (V_bytes _ | V_list _ | V_map _ | V_set _), ("get" | "length" | "last" | "has") | (V_string _ | V_symbol _ | V_path _), "to_string" | V_string _, "to_bytes" -> ()
     (* A text read symbol by symbol, then given as a list, each item with its own text. *)
     | V_string s, "length" -> read (2 * String.length s)
     | V_string s, ("to_symbols" | "split") | V_symbol s, "codes" | V_bytes s, "to_integers" ->
         read (2 * String.length s);
         build ~each:64 (String.length s)
-    | V_map l, "entries" -> read (List.length l); build ~each:144 (List.length l)
+    | V_map _, "entries" -> read (size rv); build ~each:144 (size rv)
+    (* What it already has is shared, but for a few arrays: see Items. *)
+    | (V_list _ | V_map _ | V_set _), ("append" | "with") -> read (min 32 (size rv))
     | _ -> read (size rv)
   in
   (* What it built, but not a text it only gives as another type. *)
@@ -19730,8 +19969,9 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     match (m, match v with V_ok v -> v | v -> v) with
     | ("to_string" | "to_bytes" | "text" | "body"), _ -> ()
     | _, (V_string s | V_bytes s | V_path s) -> build (String.length s)
-    | _, (V_list l | V_set l) -> build ~each:24 (List.length l)
-    | _, V_map l -> build ~each:48 (List.length l)
+    | ("append" | "with"), v -> build ~each:24 (min 32 (size v))
+    | _, ((V_list _ | V_set _) as v) -> build ~each:8 (size v)
+    | _, (V_map _ as v) -> build ~each:16 (size v)
     | _ -> ()
   in
   let field v f =
@@ -19740,8 +19980,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_quantity (n, value, unit) -> if f = "value" then V_int value else V_enum (n ^ "Unit", unit)
     | _ -> failwith ("no record for the field " ^ f)
   in
-  let path_from items =
-    let parts = List.map (function V_string s -> s | _ -> failwith "a path's part") items in
+  let path_from a n =
+    let parts = List.map (function V_string s -> s | _ -> failwith "a path's part") (Items.to_list a n) in
     build_text "/" parts;
     match path_of_parts parts with Some p -> V_ok (V_path p) | None -> V_error (V_builtin_error "InvalidPathError")
   in
@@ -19766,20 +20006,175 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_float x, V_float y -> x = y
     | V_bool x, V_bool y -> x = y
     | V_record (x, fa), V_record (y, fb) -> String.equal x y && List.for_all (fun (f, v) -> same v (lookup fb f)) fa
-    | V_list xs, V_list ys -> List.compare_lengths xs ys = 0 && List.for_all2 same xs ys
+    | V_list (xs, n), V_list (ys, m) -> n = m && Items.all_from 0 n (fun i -> same (Items.get xs n i) (Items.get ys n i))
     | V_some x, V_some y -> same x y
     | V_none, V_none | V_nothing, V_nothing -> true
     (* In any order: the keys of a map, and the values of a set, are there once. *)
-    | V_map xs, V_map ys ->
-        List.compare_lengths xs ys = 0
-        && List.for_all (fun (k, v) -> match find_key ys k with Some (_, w) -> same v w | None -> false) xs
-    | V_set xs, V_set ys -> List.compare_lengths xs ys = 0 && List.for_all (fun x -> List.exists (same x) ys) xs
+    | V_map { entries; placed; _ }, V_map other ->
+        let get i = Items.get entries (2 * placed) i in
+        let found p =
+          match get (2 * p) with
+          | V_unused -> true
+          | key ->
+              let q = find b key in
+              q >= 0 && same (get ((2 * p) + 1)) (Items.get other.entries (2 * other.placed) ((2 * q) + 1))
+        in
+        count_items a = count_items b && Items.all_from 0 placed found
+    | V_set { values; placed; _ }, V_set _ ->
+        let found p = match Items.get values placed p with V_unused -> true | x -> find b x >= 0 in
+        count_items a = count_items b && Items.all_from 0 placed found
     | V_quantity _, V_quantity _ -> total_of a = total_of b
     | (V_some _ | V_none), (V_some _ | V_none) -> false
     (* The values of a union, of two of its types. *)
     | (V_record _ | V_enum _), (V_record _ | V_enum _) -> false
     | _ -> failwith "values that cannot be compared"
-  and find_key m k = List.find_opt (fun (k', _) -> same k k') m in
+  (* The place of a key in a map or a set. When it is not there, -1 less the slot it would
+     take in its index, so always less than 0.
+
+     Up to few_keys, they are read one after the other: it is as fast, and takes no memory.
+     Past that, an index is made at the first search. The maps made from this one share it,
+     like their items (see key_added), so a place past those of this map is not one of its
+     keys, and neither is one whose key it does not have any more. *)
+  and find v key =
+    match v with
+    | V_map { entries; placed; index = No_index } when placed <= few_keys -> find_among entries 2 placed key 0
+    | V_set { values; placed; index = No_index } when placed <= few_keys -> find_among values 1 placed key 0
+    | V_map ({ entries; placed; _ } as m) ->
+        (match m.index with No_index -> m.index <- index_of entries 2 placed | Index _ -> ());
+        find_slot entries 2 placed placed m.index key
+    | V_set ({ values; placed; _ } as s) ->
+        (match s.index with No_index -> s.index <- index_of values 1 placed | Index _ -> ());
+        find_slot values 1 placed placed s.index key
+    | _ -> failwith "a map or a set"
+  (* width: 2 for the entries of a map, a key then its value, and 1 for the values of a set. *)
+  and find_among a width placed key p =
+    if p = placed then -1 else if same a.(width * p) key then p else find_among a width placed key (p + 1)
+  (* Among the keys placed before the place before. *)
+  and find_slot a width placed before index key =
+    match index with
+    | No_index -> failwith "an index"
+    | Index { slots; _ } ->
+        let n = width * placed and last = slot_count slots - 1 in
+        let rec look slot =
+          let p = slot_place slots slot in
+          if p < 0 then -1 - slot
+          else if p < before && (match Items.get a n (width * p) with V_unused -> false | k -> same k key) then p
+          else look ((slot + 1) land last)
+        in
+        look (hash key land last)
+  (* Keys that are the same have the same hash: 1.0 and 1.00 too. *)
+  and hash key =
+    read 1;
+    match key with
+    | V_int n -> Hashtbl.hash n
+    | V_string s | V_symbol s ->
+        if checking then read (String.length s / 32);
+        Hashtbl.hash s
+    | V_enum (_, v) -> Hashtbl.hash v
+    | V_decimal (d, s) ->
+        let d = ref d and s = ref s in
+        while !s > 0 && Int64.rem !d 10L = 0L do
+          read 1;
+          d := Int64.div !d 10L;
+          decr s
+        done;
+        Hashtbl.hash !d + !s
+    | _ -> 0
+  (* A key that is there twice, which repeated is told, keeps its first place. *)
+  and index_of ?(repeated = ignore) a width placed =
+    let count = ref 32 in
+    while !count < 2 * placed do count := 2 * !count done;
+    build ~each:4 !count;
+    let slots = { places = Bytes.make (4 * !count) '\000'; filled = placed } in
+    let index = Index { gone = 0; slots } in
+    for p = 0 to placed - 1 do
+      let at = find_slot a width placed p index (Items.get a (width * placed) (width * p)) in
+      if at < 0 then slot_fill slots (-1 - at) p else repeated ()
+    done;
+    index
+  in
+  let made width a placed index =
+    if width = 2 then V_map { entries = a; placed; index } else V_set { values = a; placed; index }
+  in
+  (* The same without the key at p, and without the places of those gone before: -1 for
+     these only. *)
+  let compacted a width placed p =
+    let i = ref (-1) in
+    match list_filled (fun add -> Items.iter (fun x -> incr i; if !i / width <> p && x != V_unused then add x) a (width * placed)) with
+    | V_list (a, n) -> (a, n / width)
+    | _ -> failwith "a list"
+  in
+  (* The same with a key that find did not find, giving at, and its value (none in a set). *)
+  let rec key_added a width placed index at key value =
+    let longer () = if width = 1 then Items.append a placed key else Items.append_two a (2 * placed) key value in
+    match index with
+    | No_index -> made width (longer ()) (placed + 1) No_index
+    | Index { slots; gone } when 4 * (placed + 1) <= 3 * slot_count slots ->
+        if slots.filled = placed then begin
+          slot_fill slots (-1 - at) placed;
+          slots.filled <- placed + 1;
+          made width (longer ()) (placed + 1) index
+        end
+        else begin
+          (* Another map was made from this one before, and has its own key at this place: a
+             copy of the index, without the keys that came after those of this map. They
+             never took a slot that one of its keys looks at before finding its own. *)
+          build (Bytes.length slots.places);
+          let slots = { places = Bytes.copy slots.places; filled = placed } in
+          for slot = 0 to slot_count slots - 1 do
+            if slot_place slots slot >= placed then slot_fill slots slot (-1)
+          done;
+          let index = Index { gone; slots } in
+          key_added a width placed index (find_slot a width placed placed index key) key value
+        end
+    (* Its slots are nearly full: the next search makes a larger index. *)
+    | Index { gone = 0; _ } -> made width (longer ()) (placed + 1) No_index
+    | Index _ ->
+        let a, placed = compacted a width placed (-1) in
+        key_added a width placed No_index at key value
+  in
+  (* The same without the key at p. In a large one, its place stays, not used, until half of
+     them are so. *)
+  let key_gone a width placed index p =
+    match index with
+    | Index { gone; slots } when 2 * (gone + 1) < placed ->
+        let a = Items.change a (width * placed) (width * p) (fun items k -> Array.fill items k width V_unused) in
+        made width a placed (Index { gone = gone + 1; slots })
+    | No_index when placed <= few_keys ->
+        let left = width * (placed - 1) and at = width * p in
+        let less = Array.sub a 0 left in
+        Array.blit a (at + width) less at (left - at);
+        made width less (placed - 1) No_index
+    | _ ->
+        let a, placed = compacted a width placed p in
+        made width a placed No_index
+  in
+  let set_with s x =
+    let at = find s x in
+    match s with
+    | V_set { values; placed; index } when at < 0 -> key_added values 1 placed index at x V_unused
+    | _ -> s
+  in
+  let set_filled fill =
+    let s = ref (V_set { values = [||]; placed = 0; index = No_index }) in
+    fill (fun x -> s := set_with !s x);
+    !s
+  in
+  (* The list of a set's values, which shares them when none is gone. *)
+  let list_of_set = function
+    | V_set { values; placed; index } when gone_from index = 0 -> V_list (values, placed)
+    | s -> list_filled (fun add -> each_value add s)
+  in
+  (* A map or a set made from items that may have the same key twice, or None. *)
+  let distinct a width placed =
+    match
+      if placed > few_keys then index_of ~repeated:(fun () -> raise_notrace Exit) a width placed
+      else if Items.all_from 0 placed (fun p -> find_among a width p a.(width * p) 0 < 0) then No_index
+      else raise_notrace Exit
+    with
+    | index -> Some (made width a placed index)
+    | exception Exit -> None
+  in
   let is_true = function V_bool b -> b | _ -> failwith "not a Boolean" in
   (* A value as Vex writes it, in the message of a failed Assert.equal. *)
   let rec show t v =
@@ -19799,13 +20194,14 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | T_user (n, args), V_record (_, fs) ->
         let shown = List.map (fun (f, ft) -> f ^ " = " ^ show ft (lookup fs f)) (fields_of_t u n args) in
         if shown = [] then n ^ " {}" else n ^ " { " ^ join ", " shown ^ " }"
-    | T_list _, V_list [] -> show_ty t ^ "()"
-    | T_list i, V_list items -> "[" ^ join ", " (List.map (show i) items) ^ "]"
-    | T_map (k, w), V_map m ->
-        if m = [] then show_ty t ^ "()" else "[" ^ join ", " (List.map (fun (a, b) -> show k a ^ ": " ^ show w b) m) ^ "]"
-    | T_set i, V_set items ->
-        if items = [] then sprintf "Set<%s>()" (show_ty i)
-        else "[" ^ join ", " (List.map (show i) items) ^ "].to_set()"
+    | T_list _, V_list (_, 0) -> show_ty t ^ "()"
+    | T_list i, V_list (a, n) -> "[" ^ join ", " (List.map (show i) (Items.to_list a n)) ^ "]"
+    | (T_map _ | T_set _), (V_map _ | V_set _) when count_items v = 0 -> show_ty t ^ "()"
+    | T_map (k, w), V_map _ ->
+        let shown = ref [] in
+        each_entry (fun a b -> shown := (show k a ^ ": " ^ show w b) :: !shown) v;
+        "[" ^ join ", " (List.rev !shown) ^ "]"
+    | T_set i, V_set _ -> show (T_list i) (list_of_set v) ^ ".to_set()"
     | T_entry (k, w), V_record (_, fs) -> sprintf "Entry(key = %s, value = %s)" (show k (lookup fs "key")) (show w (lookup fs "value"))
     | T_maybe _, V_none -> "Maybe.None"
     | T_maybe i, V_some x -> join "" [ "Maybe.Some(value = "; show i x; ")" ]
@@ -19858,6 +20254,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     in
     List.exists (String.equal (type_name v)) types
   in
+  (* The keys and values of a list of entries, one after the other. *)
+  let entries_of a n = Items.make (2 * n) (fun i -> field (Items.get a n (i / 2)) (if i land 1 = 0 then "key" else "value")) in
   let rec eval env (e : expr) : value =
     left.steps <- left.steps - 1;
     if left.steps <= 0 then out_of_steps ();
@@ -19891,9 +20289,13 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         V_record ("Entry", [ ("key", lookup av "key"); ("value", lookup av "value") ])
     | Call ("[map]", [ a ]) -> (
         match eval env a.value with
-        | V_list entries -> V_map (List.map (fun en -> (field en "key", field en "value")) entries)
+        | V_list (a, n) -> V_map { entries = entries_of a n; placed = n; index = No_index }
         | _ -> failwith "map literal")
-    | Empty_set _ -> ( match ty_of e with T_list _ -> V_list [] | T_map _ -> V_map [] | _ -> V_set [])
+    | Empty_set _ -> (
+        match ty_of e with
+        | T_list _ -> V_list ([||], 0)
+        | T_map _ -> V_map { entries = [||]; placed = 0; index = No_index }
+        | _ -> V_set { values = [||]; placed = 0; index = No_index })
     | Call ("Path", [ a ]) -> ( match eval env a.value with V_string p -> V_path p | _ -> failwith "Path")
     | Call ("File", [ a ]) -> ( match eval env a.value with V_path p -> V_file p | _ -> failwith "File")
     | Call ("Directory", [ a ]) -> ( match eval env a.value with V_path p -> V_directory p | _ -> failwith "Directory")
@@ -19937,7 +20339,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | None -> record name (args_of env args))
     | Call (name, args) -> apply_named (lookup env name) (args_of env args)
     | Construct (name, args) -> record name (args_of env args)
-    | List_lit items -> V_list (List.map (eval env) items)
+    | List_lit items -> list_of (eval env) items
     | Lambda l -> V_lambda (l, env)
     | Box (inner, _) | Widen (inner, _) -> eval env inner
     | Field (inner, f) -> field (eval env inner) f
@@ -19970,7 +20372,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | _ -> failwith "await within")
     | Await { desc = Method (({ ty = Some (T_list (T_task _)); _ } as v), "all", []); _ } -> (
         stop_point ();
-        match eval env v with V_list tasks -> V_list (List.map joined tasks) | _ -> failwith "all")
+        match eval env v with V_list (tasks, n) -> list_from n (fun i -> joined (Items.get tasks n i)) | _ -> failwith "all")
     | Await inner ->
         stop_point ();
         eval env inner
@@ -20183,9 +20585,9 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_int _ | V_float _ | V_decimal _ | V_bool _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_line _ | V_input_line _ -> builtin_method rv m av
     | (V_list _ | V_map _ | V_set _ | V_quantity _) when m = "equals" -> V_bool (same rv (arg "value"))
     | V_quantity _ -> builtin_method rv m av
-    | V_list items -> list_method e recv items m av
-    | V_map entries -> map_method entries m av
-    | V_set items -> set_method items m av
+    | V_list (items, n) -> list_method e recv items n m av
+    | V_map { entries; placed; _ } -> map_method rv entries placed m av
+    | V_set { values; placed; _ } -> set_method rv values placed m av
     | V_builtin_error _ | V_message_error _ -> V_string (message_of rv)
     | V_file _ | V_directory _ -> if m = "path" || m = "lines" then builtin_method rv m av else file_method rv m av
     | V_line_reader _ | V_file_writer _ | V_input_reader _ -> file_method rv m av
@@ -20208,7 +20610,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | _, Ok () -> V_ok V_nothing
         | _, Error name -> error name)
     | V_http_request r -> (
-        let pairs l = V_map (List.map (fun (k, v) -> (V_string k, V_string v)) l) in
+        let pairs l = map_of (List.map (fun (k, v) -> (V_string k, V_string v)) l) in
         match m with
         | "method" -> V_enum ("HttpMethod", r.r_method)
         | "path" -> V_string r.r_path
@@ -20232,7 +20634,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_http_response r -> (
         match m with
         | "status" -> V_enum ("HttpStatus", r.s_status)
-        | "headers" -> V_map (List.map (fun (k, v) -> (V_string k, V_string v)) r.s_headers)
+        | "headers" -> map_of (List.map (fun (k, v) -> (V_string k, V_string v)) r.s_headers)
         | "body" -> V_bytes r.s_body
         | "text" -> ( match http_utf8 r.s_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
         | "with_header" -> (
@@ -20264,8 +20666,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
             | _ -> failwith "join")
         | "broadcast" -> (
             match (arg "text", arg "except") with
-            | V_string text, V_list except ->
-                room_broadcast room text (List.map (function V_web_socket ws -> ws | _ -> failwith "except") except);
+            | V_string text, V_list (except, n) ->
+                room_broadcast room text (List.map (function V_web_socket ws -> ws | _ -> failwith "except") (Items.to_list except n));
                 V_nothing
             | _ -> failwith "broadcast")
         | _ -> failwith ("WebSocketRoom." ^ m))
@@ -20288,8 +20690,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
           | _ -> failwith "handler"
         in
         match (lookup av "origins", lookup av "max_message_size", lookup av "ping_every") with
-        | V_list origins, max, ping ->
-            let origins = List.map (function V_string o -> o | _ -> failwith "origins") origins in
+        | V_list (origins, n), max, ping ->
+            let origins = List.map (function V_string o -> o | _ -> failwith "origins") (Items.to_list origins n) in
             V_http_response
               { s_status = "UpgradeRequired"; s_broken = false; s_headers = []; s_body = "";
                 s_open = Some { o_origins = origins; o_max = total_of max; o_ping = total_of ping; o_handler = run } }
@@ -20328,15 +20730,15 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         Effect.perform (Wait (Time (limit_end ms)));
         V_nothing
     | ("Symbol" | "Bytes" | "Path"), _, [ a ] -> (
-        let items = match eval env a.value with V_list items -> items | _ -> failwith m in
-        read (List.length items);
-        build ~each:80 (List.length items);
+        let items, count = match eval env a.value with V_list (items, n) -> (items, n) | _ -> failwith m in
+        read count;
+        build ~each:80 count;
         match n with
-        | "Bytes" -> bytes_of_integers items
-        | "Path" -> path_from items
+        | "Bytes" -> bytes_of_integers items count
+        | "Path" -> path_from items count
         | _ -> (
             let code = function V_int n when n >= 0L && n <= 0x10FFFFL -> Int64.to_int n | _ -> -1 in
-            match symbol_of_codes (List.map code items) with Some r -> V_ok (V_symbol r) | None -> error "ConversionError"))
+            match symbol_of_codes (List.map code (Items.to_list items count)) with Some r -> V_ok (V_symbol r) | None -> error "ConversionError"))
     | "Random", "integer", args -> (
         let av = args_of env args in
         match (lookup av "minimum", lookup av "maximum") with
@@ -20373,30 +20775,30 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | _ -> failwith "Random.bytes")
     | "Random", "pick", [ a ] -> (
         match eval env a.value with
-        | V_list [] -> V_none
-        | V_list items -> V_some (List.nth items (random_below (List.length items)))
+        | V_list (_, 0) -> V_none
+        | V_list (items, n) -> V_some (Items.get items n (random_below n))
         | _ -> failwith "Random.pick")
     | "Random", "shuffle", [ a ] -> (
         match eval env a.value with
-        | V_list items ->
-            let arr = Array.of_list items in
+        | V_list (items, n) ->
+            let arr = Array.init n (Items.get items n) in
             for i = Array.length arr - 1 downto 1 do
               let j = random_below (i + 1) in
               let x = arr.(i) in
               arr.(i) <- arr.(j);
               arr.(j) <- x
             done;
-            V_list (Array.to_list arr)
+            list_from n (Array.get arr)
         | _ -> failwith "Random.shuffle")
     | "Test", "run", [ a ] -> (
         match eval env a.value with
-        | V_list tests ->
+        | V_list (tests, n) ->
             let passed = ref 0 and failed = ref 0 and output_ok = ref true in
             let print line =
               wait_for Output;
               try print line with Unix.Unix_error _ -> output_ok := false
             in
-            List.iter
+            Items.iter
               (function
                 | V_test (name, run) -> (
                     match apply_named run [] with
@@ -20404,7 +20806,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
                     | V_error er -> incr failed; print ("\xe2\x9c\x97 " ^ name ^ ": " ^ message_of er)
                     | _ -> failwith "a test gave no Result")
                 | _ -> failwith "Test.run")
-              tests;
+              tests n;
             print (sprintf "%d passed, %d failed" !passed !failed);
             V_int (if !failed = 0 && !output_ok then 0L else 1L)
         | _ -> failwith "Test.run")
@@ -20442,7 +20844,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_file p, "delete" -> done_ (fs_delete p)
     | V_directory p, "files" -> (
         match fs_files p (is_true (lookup av "recursive")) with
-        | Ok l -> V_ok (V_list (List.map (fun f -> V_file f) l))
+        | Ok l -> V_ok (list_of (fun f -> V_file f) l)
         | Error name -> error name)
     | V_directory p, "exists" -> V_bool (fs_is_directory p)
     | V_directory p, "create" -> done_ (fs_create_directory p (is_true (lookup av "parents")))
@@ -20469,26 +20871,28 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | Ended | Unread -> V_ok V_none
         | Failed name -> error name)
     | _ -> failwith (sprintf "the built-in function %s" m)
-  and list_method e recv items m av =
-    let arg n = lookup av n in
+  and list_method e recv items n m av =
+    let arg name = lookup av name in
+    let each f = Items.iter f items n in
     match m with
-    | "length" -> V_int (Int64.of_int (List.length items))
-    | "is_empty" -> V_bool (List.is_empty items)
-    | "get" -> (
+    | "length" -> V_int (Int64.of_int n)
+    | "is_empty" -> V_bool (n = 0)
+    | "get" ->
         let i = int_arg av "index" in
-        match if i >= 0L && i <= Int64.of_int max_int then List.nth_opt items (Int64.to_int i) else None with
-        | Some x -> V_some x
-        | None -> V_none)
-    | "first" -> ( match items with x :: _ -> V_some x | [] -> V_none)
-    | "last" ->
-        let rec last = function [] -> V_none | [ x ] -> V_some x | _ :: rest -> last rest in
-        last items
-    | "find" -> (
-        let f = arg "with" in
-        match List.find_opt (fun x -> is_true (apply f [ x ])) items with Some x -> V_some x | None -> V_none)
-    | "append" -> V_list (items @ [ arg "value" ])
-    | "join" -> V_string (join (text_arg av "separator") (List.map (function V_string x -> x | _ -> failwith "join") items))
-    | "to_path" -> path_from items
+        if i >= 0L && i < Int64.of_int n then V_some (Items.get items n (Int64.to_int i)) else V_none
+    | "first" -> if n = 0 then V_none else V_some (Items.get items n 0)
+    | "last" -> if n = 0 then V_none else V_some (Items.get items n (n - 1))
+    | "find" ->
+        let f = arg "with" and found = ref V_none in
+        let other i =
+          let x = Items.get items n i in
+          not (is_true (apply f [ x ])) || (found := V_some x; false)
+        in
+        ignore (Items.all_from 0 n other);
+        !found
+    | "append" -> V_list (Items.append items n (arg "value"), n + 1)
+    | "join" -> V_string (join (text_arg av "separator") (List.map (function V_string x -> x | _ -> failwith "join") (Items.to_list items n)))
+    | "to_path" -> path_from items n
     | "sum" ->
         let step total item =
           match (total, item) with
@@ -20501,70 +20905,69 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
           | (V_error _ as er), _ -> er
           | _ -> failwith "sum"
         in
-        let start =
-          match ty_of recv with
-          | T_list T_float -> V_ok (V_float 0.0)
-          | T_list T_decimal -> V_ok (V_decimal (0L, 0))
-          | _ -> V_ok (V_int 0L)
+        let total =
+          ref
+            (match ty_of recv with
+             | T_list T_float -> V_ok (V_float 0.0)
+             | T_list T_decimal -> V_ok (V_decimal (0L, 0))
+             | _ -> V_ok (V_int 0L))
         in
-        List.fold_left step start items
-    | "map" -> let f = arg "with" in V_list (List.map (fun x -> apply f [ x ]) items)
-    | "filter" -> let f = arg "with" in V_list (List.filter (fun x -> is_true (apply f [ x ])) items)
+        each (fun x -> total := step !total x);
+        !total
+    | "map" -> let f = arg "with" in list_from n (fun i -> apply f [ Items.get items n i ])
+    | "filter" -> let f = arg "with" in list_filled (fun add -> each (fun x -> if is_true (apply f [ x ]) then add x))
     | "aggregate" ->
         let f = arg "with" in
         (* A total that can fail starts as Result.Ok(start), and stops at the first error. *)
         let fallible = match e.ty with Some (T_result _ | T_async (T_result _)) -> true | _ -> false in
-        if fallible then
-          List.fold_left
-            (fun total x -> match total with V_ok t -> apply f [ x; t ] | er -> er)
-            (V_ok (arg "start")) items
-        else List.fold_left (fun t x -> apply f [ x; t ]) (arg "start") items
-    | "unique" -> V_list (List.rev (List.fold_left (fun acc x -> if List.exists (same x) acc then acc else x :: acc) [] items))
-    | "to_set" ->
-        let rec go acc = function
-          | [] -> V_ok (V_set (List.rev acc))
-          | x :: rest -> if List.exists (same x) acc then error "DuplicateValueError" else go (x :: acc) rest
-        in
-        go [] items
-    | "to_map" ->
-        let rec go acc = function
-          | [] -> V_ok (V_map (List.rev acc))
-          | en :: rest ->
-              let k = field en "key" in
-              if Option.is_some (find_key acc k) then error "DuplicateKeyError" else go ((k, field en "value") :: acc) rest
-        in
-        go [] items
+        let total = ref (if fallible then V_ok (arg "start") else arg "start") in
+        each (fun x -> if not fallible then total := apply f [ x; !total ] else match !total with V_ok t -> total := apply f [ x; t ] | _ -> ());
+        !total
+    | "unique" -> list_of_set (set_filled each)
+    | "to_set" -> ( match distinct items 1 n with Some s -> V_ok s | None -> error "DuplicateValueError")
+    | "to_map" -> ( match distinct (entries_of items n) 2 n with Some m -> V_ok m | None -> error "DuplicateKeyError")
     | _ -> failwith ("List has no " ^ m)
-  and map_method entries m av =
-    let arg n = lookup av n in
+  and map_method rv entries placed m av =
+    let arg name = lookup av name in
     match m with
-    | "length" -> V_int (Int64.of_int (List.length entries))
-    | "is_empty" -> V_bool (List.is_empty entries)
-    | "get" -> ( match find_key entries (arg "key") with Some (_, v) -> V_some v | None -> V_none)
-    | "has" -> V_bool (Option.is_some (find_key entries (arg "key")))
+    | "length" -> V_int (Int64.of_int (count_items rv))
+    | "is_empty" -> V_bool (count_items rv = 0)
+    | "get" ->
+        let p = find rv (arg "key") in
+        if p < 0 then V_none else V_some (Items.get entries (2 * placed) ((2 * p) + 1))
+    | "has" -> V_bool (find rv (arg "key") >= 0)
     | "with" ->
-        let k = arg "key" and v = arg "value" in
-        if Option.is_some (find_key entries k) then V_map (List.map (fun (k', w) -> if same k k' then (k', v) else (k', w)) entries)
-        else V_map (entries @ [ (k, v) ])
-    | "without" -> let k = arg "key" in V_map (List.filter (fun (k', _) -> not (same k k')) entries)
-    | "keys" -> V_list (List.map fst entries)
-    | "values" -> V_list (List.map snd entries)
-    | "entries" -> V_list (List.map (fun (k, v) -> V_record ("Entry", [ ("key", k); ("value", v) ])) entries)
+        let key = arg "key" and value = arg "value" in
+        let p = find rv key in
+        if p < 0 then key_added entries 2 placed (index_now rv) p key value
+        else
+          let entries = Items.change entries (2 * placed) (2 * p) (fun items k -> items.(k + 1) <- value) in
+          V_map { entries; placed; index = index_now rv }
+    | "without" ->
+        let p = find rv (arg "key") in
+        if p < 0 then rv else key_gone entries 2 placed (index_now rv) p
+    | "keys" -> list_filled (fun add -> each_entry (fun k _ -> add k) rv)
+    | "values" -> list_filled (fun add -> each_entry (fun _ v -> add v) rv)
+    | "entries" -> list_filled (fun add -> each_entry (fun k v -> add (V_record ("Entry", [ ("key", k); ("value", v) ]))) rv)
     | _ -> failwith ("Map has no " ^ m)
-  and set_method items m av =
-    let arg n = lookup av n in
-    let has l x = List.exists (same x) l in
-    let other () = match arg "value" with V_set l -> l | _ -> failwith "set" in
+  and set_method rv values placed m av =
+    let arg name = lookup av name in
     match m with
-    | "length" -> V_int (Int64.of_int (List.length items))
-    | "is_empty" -> V_bool (List.is_empty items)
-    | "has" -> V_bool (has items (arg "value"))
-    | "with" -> let x = arg "value" in V_set (if has items x then items else items @ [ x ])
-    | "without" -> let x = arg "value" in V_set (List.filter (fun y -> not (same x y)) items)
-    | "union" -> V_set (items @ List.filter (fun y -> not (has items y)) (other ()))
-    | "intersection" -> let o = other () in V_set (List.filter (has o) items)
-    | "difference" -> let o = other () in V_set (List.filter (fun y -> not (has o y)) items)
-    | "values" -> V_list items
+    | "length" -> V_int (Int64.of_int (count_items rv))
+    | "is_empty" -> V_bool (count_items rv = 0)
+    | "has" -> V_bool (find rv (arg "value") >= 0)
+    | "with" -> set_with rv (arg "value")
+    | "without" ->
+        let p = find rv (arg "value") in
+        if p < 0 then rv else key_gone values 1 placed (index_now rv) p
+    | "union" ->
+        let all = ref rv in
+        each_value (fun x -> all := set_with !all x) (arg "value");
+        !all
+    | "intersection" | "difference" ->
+        let other = arg "value" and kept = m = "intersection" in
+        set_of (list_filled (fun add -> each_value (fun x -> if find other x >= 0 = kept then add x) rv))
+    | "values" -> list_of_set rv
     | _ -> failwith ("Set has no " ^ m)
   in
   {

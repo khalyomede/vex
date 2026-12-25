@@ -1,0 +1,8 @@
+files of 21 sizes, as they are, interrupted, and in parts: 0 wrong
+files that grow, shrink, or fail as they are read: 0 wrong
+a pipe, /proc, and bytes that are not a text: 0 wrong
+a text of 3000000 characters
+3000000 bytes
+exit 0, it held the text and the bytes at most: yes
+exit 0
+values alive at the end: 0

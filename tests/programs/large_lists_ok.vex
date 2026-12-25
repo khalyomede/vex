@@ -1,0 +1,122 @@
+platform console
+
+from vex import Boolean
+from vex import DuplicateKeyError
+from vex import DuplicateValueError
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import Set
+
+// A list, a map and a set of 32,000 items are filled then read in milliseconds, with
+// vexc --run too: when adding or finding an item went through all the others there, each of
+// these loops took from 12 to 60 seconds.
+// ends within 5000 ms
+type Many {}
+
+union ManyError {
+    DuplicateKeyError
+    DuplicateValueError
+    OutputError
+    OverflowError
+}
+
+function (many: Many) fill_list(left: Integer, list: List<Integer>): Result<List<Integer>, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            return again many.fill_list(left = try left.minus(value = 1), list = list.append(value = left))
+        }
+        Boolean.False -> Result.Ok(value = list)
+    }
+}
+
+function (many: Many) read_list(left: Integer, list: List<Integer>, total: Integer): Result<Integer, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable index: Integer = try left.minus(value = 1)
+
+            variable item: Integer = match list.get(index = index) {
+                Maybe.Some(item: Integer) -> item
+                Maybe.None -> 0
+            }
+
+            return again many.read_list(left = index, list = list, total = try total.plus(value = item))
+        }
+        Boolean.False -> Result.Ok(value = total)
+    }
+}
+
+function (many: Many) fill_map(left: Integer, map: Map<Integer, Integer>, more: Integer): Result<Map<Integer, Integer>, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable value: Integer = match map.get(key = left) {
+                Maybe.Some(value: Integer) -> value
+                Maybe.None -> 0
+            }
+
+            return again many.fill_map(left = try left.minus(value = 1), map = map.with(key = left, value = try value.plus(value = more)), more = more)
+        }
+        Boolean.False -> Result.Ok(value = map)
+    }
+}
+
+function (many: Many) shorten(left: Integer, map: Map<Integer, Integer>): Result<Map<Integer, Integer>, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            return again many.shorten(left = try left.minus(value = 1), map = map.without(key = left))
+        }
+        Boolean.False -> Result.Ok(value = map)
+    }
+}
+
+function (many: Many) count(left: Integer, set: Set<Integer>, count: Integer): Result<Integer, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable one: Integer = match set.has(value = left) {
+                Boolean.True -> 1
+                Boolean.False -> 0
+            }
+
+            return again many.count(left = try left.minus(value = 1), set = set, count = try count.plus(value = one))
+        }
+        Boolean.False -> Result.Ok(value = count)
+    }
+}
+
+async function (many: Many) run(): Result<Nothing, ManyError> {
+    variable list: List<Integer> = try many.fill_list(left = 32000, list = List<Integer>())
+    variable total: Integer = try many.read_list(left = 32000, list = list, total = 0)
+
+    try await Output.log(message = "The list: ${total}")
+
+    variable map: Map<Integer, Integer> = try many.fill_map(left = 32000, map = Map<Integer, Integer>(), more = 1)
+    variable twice: Map<Integer, Integer> = try many.fill_map(left = 32000, map = map, more = 2)
+    variable less: Map<Integer, Integer> = try many.shorten(left = 100, map = twice)
+    variable values: Integer = try less.values().sum()
+    variable left: Integer = less.length()
+    variable before: Integer = try map.values().sum()
+
+    try await Output.log(message = "The map: ${before}, then ${values} in ${left}")
+
+    variable set: Set<Integer> = try list.to_set()
+    variable found: Integer = try many.count(left = 40000, set = set, count = 0)
+    variable lower: Set<Integer> = try list.filter(with = function (item: Integer): Boolean { return item.is_less_than(value = 16001) }).to_set()
+    variable both: Integer = set.intersection(value = lower).length()
+    variable only: Integer = set.difference(value = lower).length()
+    variable all: Integer = set.union(value = lower).length()
+    variable again_map: Map<Integer, Integer> = try map.entries().to_map()
+    variable same: Boolean = again_map.equals(value = map)
+
+    return await Output.log(message = "The set: ${found}, ${both} and ${only} of ${all}, ${same}")
+}
+
+return match await Many().run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

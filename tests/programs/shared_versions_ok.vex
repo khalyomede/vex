@@ -1,0 +1,303 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Set
+
+// Values never change, so with vexc --run, lists, maps and sets made from one another share
+// what they hold. Here, 24 of each are kept, and thousands of others are made from any of
+// them, an old one as often as a new one: with one more item, or a hundred, or without
+// them, joined with another, or turned into another kind. Every 250 rounds, all that they
+// hold is read again, in order, and by looking for each key: a change that another one
+// could see would give another line than the compiled program, which shares nothing.
+type Play {}
+
+function (play: Play) plus(a: Integer, b: Integer): Integer {
+    return match a.plus(value = b) {
+        Result.Ok(sum: Integer) -> sum
+        Result.Error -> 0
+    }
+}
+
+function (play: Play) minus_one(value: Integer): Integer {
+    return play.plus(a = value, b = -1)
+}
+
+function (play: Play) rest(value: Integer, by: Integer): Integer {
+    return match value.remainder(value = by) {
+        Result.Ok(rest: Integer) -> rest
+        Result.Error -> 0
+    }
+}
+
+// What was read so far, then one more number: another order gives another result.
+function (play: Play) mixed(digest: Integer, value: Integer): Integer {
+    return match digest.multiplied_by(value = 31) {
+        Result.Ok(product: Integer) -> play.rest(value = play.plus(a = product, b = value), by = 1000003)
+        Result.Error -> 0
+    }
+}
+
+// The same numbers at each run, unlike Random's.
+function (play: Play) next(seed: Integer): Integer {
+    return match seed.multiplied_by(value = 48271) {
+        Result.Ok(product: Integer) -> play.rest(value = product, by = 2147483647)
+        Result.Error -> 1
+    }
+}
+
+function (play: Play) below(seed: Integer, limit: Integer): Integer {
+    return match seed.divided_by(value = 1000) {
+        Result.Ok(high: Integer) -> play.rest(value = high, by = limit)
+        Result.Error -> 0
+    }
+}
+
+function (play: Play) list_with(list: List<Integer>, first: Integer, left: Integer): List<Integer> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            return again play.list_with(list = list.append(value = first), first = play.plus(a = first, b = 1), left = play.minus_one(value = left))
+        }
+        Boolean.False -> list
+    }
+}
+
+function (play: Play) set_with(set: Set<Integer>, first: Integer, left: Integer): Set<Integer> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            return again play.set_with(set = set.with(value = first), first = play.plus(a = first, b = 1), left = play.minus_one(value = left))
+        }
+        Boolean.False -> set
+    }
+}
+
+function (play: Play) set_without(set: Set<Integer>, first: Integer, left: Integer): Set<Integer> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            return again play.set_without(set = set.without(value = first), first = play.plus(a = first, b = 1), left = play.minus_one(value = left))
+        }
+        Boolean.False -> set
+    }
+}
+
+function (play: Play) map_with(map: Map<Integer, Integer>, first: Integer, value: Integer, left: Integer): Map<Integer, Integer> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            return again play.map_with(map = map.with(key = first, value = value), first = play.plus(a = first, b = 1), value = value, left = play.minus_one(value = left))
+        }
+        Boolean.False -> map
+    }
+}
+
+function (play: Play) map_without(map: Map<Integer, Integer>, first: Integer, left: Integer): Map<Integer, Integer> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            return again play.map_without(map = map.without(key = first), first = play.plus(a = first, b = 1), left = play.minus_one(value = left))
+        }
+        Boolean.False -> map
+    }
+}
+
+// One more list from a list, or from a set, which has its values in common with it.
+function (play: Play) new_list(list: List<Integer>, set: Set<Integer>, seed: Integer): List<Integer> {
+    variable what: Integer = play.below(seed = seed, limit = 12)
+    variable value: Integer = play.below(seed = play.next(seed = seed), limit = 400)
+
+    return match what.is_less_than(value = 6) {
+        Boolean.True -> list.append(value = value)
+        Boolean.False -> match what.is_less_than(value = 8) {
+            Boolean.True -> play.list_with(list = list, first = value, left = play.below(seed = seed, limit = 90))
+            Boolean.False -> match what.is_less_than(value = 10) {
+                Boolean.True -> set.values().append(value = value)
+                Boolean.False -> match what.equals(value = 10) {
+                    Boolean.True -> list.filter(with = function (item: Integer): Boolean { return item.is_less_than(value = value) })
+                    Boolean.False -> list.map(with = function (item: Integer): Integer { return play.rest(value = play.plus(a = item, b = value), by = 400) }).unique()
+                }
+            }
+        }
+    }
+}
+
+function (play: Play) new_set(set: Set<Integer>, other: Set<Integer>, list: List<Integer>, seed: Integer): Set<Integer> {
+    variable what: Integer = play.below(seed = seed, limit = 16)
+    variable value: Integer = play.below(seed = play.next(seed = seed), limit = 400)
+    variable many: Integer = play.below(seed = seed, limit = 110)
+
+    return match what.is_less_than(value = 5) {
+        Boolean.True -> set.with(value = value)
+        Boolean.False -> match what.is_less_than(value = 8) {
+            Boolean.True -> set.without(value = value)
+            Boolean.False -> match what.is_less_than(value = 10) {
+                Boolean.True -> play.set_with(set = set, first = value, left = many)
+                Boolean.False -> match what.is_less_than(value = 12) {
+                    Boolean.True -> play.set_without(set = set, first = value, left = many)
+                    Boolean.False -> match what.equals(value = 12) {
+                        Boolean.True -> set.union(value = other)
+                        Boolean.False -> match what.equals(value = 13) {
+                            Boolean.True -> set.intersection(value = other)
+                            Boolean.False -> match what.equals(value = 14) {
+                                Boolean.True -> set.difference(value = other)
+                                Boolean.False -> match list.unique().to_set() {
+                                    Result.Ok(made: Set<Integer>) -> made
+                                    Result.Error -> set
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+function (play: Play) new_map(map: Map<Integer, Integer>, seed: Integer): Map<Integer, Integer> {
+    variable what: Integer = play.below(seed = seed, limit = 13)
+    variable key: Integer = play.below(seed = play.next(seed = seed), limit = 400)
+    variable many: Integer = play.below(seed = seed, limit = 110)
+
+    return match what.is_less_than(value = 6) {
+        Boolean.True -> map.with(key = key, value = many)
+        Boolean.False -> match what.is_less_than(value = 8) {
+            Boolean.True -> map.without(key = key)
+            Boolean.False -> match what.is_less_than(value = 10) {
+                Boolean.True -> play.map_with(map = map, first = key, value = many, left = many)
+                Boolean.False -> match what.is_less_than(value = 12) {
+                    Boolean.True -> play.map_without(map = map, first = key, left = many)
+                    Boolean.False -> match map.entries().to_map() {
+                        Result.Ok(made: Map<Integer, Integer>) -> made
+                        Result.Error -> Map<Integer, Integer>()
+                    }
+                }
+            }
+        }
+    }
+}
+
+function (play: Play) list_digest(list: List<Integer>, digest: Integer): Integer {
+    return list.append(value = list.length()).aggregate(start = digest, with = function (item: Integer, total: Integer): Integer {
+        return play.mixed(digest = total, value = item)
+    })
+}
+
+// How many of the first numbers a set has.
+function (play: Play) found(set: Set<Integer>, left: Integer, count: Integer): Integer {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable one: Integer = match set.has(value = left) {
+                Boolean.True -> 1
+                Boolean.False -> 0
+            }
+
+            return again play.found(set = set, left = play.minus_one(value = left), count = play.plus(a = count, b = one))
+        }
+        Boolean.False -> count
+    }
+}
+
+function (play: Play) set_digest(set: Set<Integer>, digest: Integer): Integer {
+    variable found: Integer = play.found(set = set, left = 200, count = set.length())
+
+    return play.mixed(digest = play.list_digest(list = set.values(), digest = digest), value = found)
+}
+
+function (play: Play) map_digest(map: Map<Integer, Integer>, digest: Integer): Integer {
+    variable read: Integer = map.keys().aggregate(start = digest, with = function (key: Integer, total: Integer): Integer {
+        return play.mixed(digest = total, value = match map.get(key = key) {
+            Maybe.Some(value: Integer) -> play.plus(a = key, b = value)
+            Maybe.None -> -1
+        })
+    })
+
+    return play.list_digest(list = map.values(), digest = play.mixed(digest = read, value = map.length()))
+}
+
+type Kept {
+    lists: Map<Integer, List<Integer>>
+    sets: Map<Integer, Set<Integer>>
+    maps: Map<Integer, Map<Integer, Integer>>
+}
+
+function (kept: Kept) list(at: Integer): List<Integer> {
+    return match kept.lists.get(key = at) {
+        Maybe.Some(list: List<Integer>) -> list
+        Maybe.None -> List<Integer>()
+    }
+}
+
+function (kept: Kept) set(at: Integer): Set<Integer> {
+    return match kept.sets.get(key = at) {
+        Maybe.Some(set: Set<Integer>) -> set
+        Maybe.None -> Set<Integer>()
+    }
+}
+
+function (kept: Kept) map(at: Integer): Map<Integer, Integer> {
+    return match kept.maps.get(key = at) {
+        Maybe.Some(map: Map<Integer, Integer>) -> map
+        Maybe.None -> Map<Integer, Integer>()
+    }
+}
+
+function (kept: Kept) digest(play: Play): Integer {
+    variable lists: Integer = kept.lists.values().aggregate(start = 1, with = function (list: List<Integer>, digest: Integer): Integer {
+        return play.list_digest(list = list, digest = digest)
+    })
+
+    variable sets: Integer = kept.sets.values().aggregate(start = lists, with = function (set: Set<Integer>, digest: Integer): Integer {
+        return play.set_digest(set = set, digest = digest)
+    })
+
+    return kept.maps.values().aggregate(start = sets, with = function (map: Map<Integer, Integer>, digest: Integer): Integer {
+        return play.map_digest(map = map, digest = digest)
+    })
+}
+
+async function (play: Play) rounds(left: Integer, seed: Integer, kept: Kept): Result<Integer, OutputError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable second: Integer = play.next(seed = seed)
+            variable third: Integer = play.next(seed = second)
+            variable first: Integer = play.below(seed = seed, limit = 24)
+            variable into: Integer = play.below(seed = second, limit = 24)
+            variable list: List<Integer> = play.new_list(list = kept.list(at = first), set = kept.set(at = into), seed = third)
+            variable set: Set<Integer> = play.new_set(set = kept.set(at = first), other = kept.set(at = into), list = kept.list(at = into), seed = third)
+            variable map: Map<Integer, Integer> = play.new_map(map = kept.map(at = first), seed = third)
+
+            variable shorter: List<Integer> = match list.length().is_greater_than(value = 1500) {
+                Boolean.True -> list.filter(with = function (item: Integer): Boolean { return item.is_less_than(value = 20) })
+                Boolean.False -> list
+            }
+
+            variable next: Kept = Kept(lists = kept.lists.with(key = into, value = shorter), sets = kept.sets.with(key = into, value = set), maps = kept.maps.with(key = into, value = map))
+
+            variable shown: Result<Nothing, OutputError> = match play.rest(value = left, by = 250).equals(value = 0) {
+                Boolean.True -> {
+                    variable digest: Integer = next.digest(play = play)
+
+                    yield await Output.log(message = "${left}: ${digest}")
+                }
+                Boolean.False -> Result.Ok
+            }
+
+            try shown
+
+            return again await play.rounds(left = play.minus_one(value = left), seed = play.next(seed = third), kept = next)
+        }
+        Boolean.False -> Result.Ok(value = kept.digest(play = play))
+    }
+}
+
+variable play: Play = Play()
+variable kept: Kept = Kept(lists = Map<Integer, List<Integer>>(), sets = Map<Integer, Set<Integer>>(), maps = Map<Integer, Map<Integer, Integer>>())
+
+return match await play.rounds(left = 5000, seed = 12345, kept = kept) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
