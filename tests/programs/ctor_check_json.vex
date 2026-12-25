@@ -1,0 +1,57 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+type Size {
+    width: Integer
+    tags: List<String>
+    note: Maybe<String>
+}
+
+type SettingsError implements Error {
+    reason: String
+}
+
+function (error: SettingsError) message(): String {
+    return "These settings cannot be read. ${error.reason}"
+}
+
+type Settings {
+    text: String
+    size: Size
+}
+
+function Settings.new(text: String): Result<Settings, SettingsError> {
+    return match text.parse_json<Size>() {
+        Result.Ok(size: Size) -> match size.to_json().equals(value = text) {
+            Boolean.True -> Result.Ok(value = Settings { text = text, size = size })
+            Boolean.False -> Result.Error(value = SettingsError(reason = size.to_json()))
+        }
+        Result.Error(error: JsonError) -> Result.Error(value = SettingsError(reason = error.message()))
+    }
+}
+
+// Checked by the compiler, then by the program.
+variable settings: Settings = Settings(text = """
+    {"width":3,"tags":["a","é"],"note":null}
+    """)
+
+variable text: String = settings.size.to_json()
+
+variable same: String = match Settings(text = text) {
+    Result.Ok(made: Settings) -> made.text
+    Result.Error(error: SettingsError) -> error.message()
+}
+
+return match await Output.log(message = same) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

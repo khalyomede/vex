@@ -1,0 +1,77 @@
+platform console
+
+from vex import Boolean
+from vex import Entry
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Output
+from vex import Result
+from vex import Set
+from vex import String
+
+type SummaryError implements Error {
+    found: String
+}
+
+function (error: SummaryError) message(): String {
+    return "The summary is: ${error.found}"
+}
+
+type Stock {
+    counts: Map<String, Integer>
+    summary: String
+}
+
+function Stock.new(counts: Map<String, Integer>, summary: String): Result<Stock, SummaryError> {
+    variable none: Map<String, Integer> = Map<String, Integer>()
+    variable changed: Map<String, Integer> = counts.with(key = "pear", value = 5).with(key = "apple", value = 9).without(key = "fig")
+
+    variable entries: List<String> = changed.entries().map(with = function (entry: Entry<String, Integer>): String {
+        return "${entry.key} ${entry.value}"
+    })
+
+    variable fruits: Set<String> = Set<String>().with(value = "apple").with(value = "kiwi")
+
+    variable keys: Set<String> = match counts.keys().to_set() {
+        Result.Ok(set: Set<String>) -> set
+        Result.Error -> Set<String>()
+    }
+
+    variable found: String = [
+        counts.is_empty().to_string(),
+        none.is_empty().to_string(),
+        entries.join(separator = " "),
+        counts.has(key = "fig").to_string(),
+        changed.has(key = "fig").to_string(),
+        keys.union(value = fruits).values().join(separator = " "),
+        keys.intersection(value = fruits).values().join(separator = " "),
+        keys.difference(value = fruits).values().join(separator = " "),
+        counts.with(key = "apple", value = 9).equals(value = counts).to_string()
+    ].join(separator = ", ")
+
+    return match found.equals(value = summary) {
+        Boolean.True -> Result.Ok(value = Stock { counts = counts, summary = found })
+        Boolean.False -> Result.Error(value = SummaryError(found = found))
+    }
+}
+
+// Checked by the compiler, then by the program: the same summary.
+variable stock: Stock = Stock(counts = ["apple": 1, "fig": 2], summary = "false, true, apple 9 pear 5, true, false, apple fig kiwi, apple, fig, false")
+variable one: Integer = 1
+
+variable same: String = match Stock(counts = ["apple": one, "fig": 2], summary = stock.summary) {
+    Result.Ok(made: Stock) -> made.summary
+    Result.Error(error: SummaryError) -> error.message()
+}
+
+variable lines: String = """
+    ${stock.summary}
+    ${same}
+    """
+
+return match await Output.log(message = lines) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,4 @@
+ctor_too_deep.vex:35:23
+Even(...) could not be checked at compile time: Even.new calls too many functions inside one another with these values.
+Put a value in a variable first to check it when the program runs.
+(does not compile)

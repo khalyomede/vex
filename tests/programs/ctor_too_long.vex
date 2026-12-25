@@ -1,0 +1,40 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import String
+
+type EmptyError implements Error {}
+
+function (error: EmptyError) message(): String {
+    return "empty"
+}
+
+type Text {
+    value: String
+}
+
+// Few functions called, but each one reads a text of several million characters.
+function Text.new(value: String): Result<Text, EmptyError> {
+    variable eight: List<Integer> = [1, 2, 3, 4, 5, 6, 7, 8]
+
+    variable long: String = eight.aggregate(start = value, with = function (round: Integer, text: String): String {
+        return "${text}${text}${text}${text}${text}${text}"
+    })
+
+    variable lengths: List<Integer> = eight.map(with = function (round: Integer): Integer {
+        return long.length()
+    })
+
+    return match lengths.unique().equals(value = [0]) {
+        Boolean.True -> Result.Error(value = EmptyError())
+        Boolean.False -> Result.Ok(value = Text { value = value })
+    }
+}
+
+variable text: Text = Text(value = "ab")
+
+return 0

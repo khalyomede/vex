@@ -1,0 +1,14 @@
+ctor_refused_reason.vex:64:25
+Names(...) always fails with these values, with RepeatedNameError:
+Only 2 of these names are different.
+
+ctor_refused_reason.vex:65:27
+Prices(...) always fails with these values, with NoPriceError:
+The price of bread is missing: there are only milk and eggs.
+
+ctor_refused_reason.vex:66:29
+Numbers(...) always fails with these values, with JsonTypeError:
+Expected a number at $[2], found a boolean.
+
+3 errors.
+(does not compile)

@@ -1,0 +1,52 @@
+platform console
+
+from vex import Boolean
+from vex import EmptyRangeError
+from vex import Error
+from vex import Integer
+from vex import Random
+from vex import Result
+from vex import String
+
+type Die {
+    sides: Integer
+    face: Integer
+}
+
+function Die.new(sides: Integer): Result<Die, EmptyRangeError> {
+    variable face: Integer = try Random.integer(minimum = 1, maximum = sides)
+
+    return Result.Ok(value = Die { sides = sides, face = face })
+}
+
+type TailsError implements Error {}
+
+function (error: TailsError) message(): String {
+    return "Tails."
+}
+
+type Coin {
+    heads: Boolean
+}
+
+// Without a value given, nothing can wait for the program to run.
+function Coin.new(): Result<Coin, TailsError> {
+    variable heads: Boolean = Random.boolean()
+
+    return match heads {
+        Boolean.True -> Result.Ok(value = Coin { heads = heads })
+        Boolean.False -> Result.Error(value = TailsError())
+    }
+}
+
+variable die: Die = Die(sides = 6)
+variable coin: Coin = Coin()
+
+// Known only when the program runs: rolled then.
+variable sides: Integer = 6
+variable rolled: Result<Die, EmptyRangeError> = Die(sides = sides)
+
+return match rolled {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

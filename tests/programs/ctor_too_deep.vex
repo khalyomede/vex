@@ -1,0 +1,37 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import Result
+from vex import String
+
+type OddError implements Error {}
+
+function (error: OddError) message(): String {
+    return "odd"
+}
+
+type Even {
+    number: Integer
+}
+
+// Each one calls the other, for ever: nothing says when to stop.
+function Even.is_even(number: Integer): Boolean {
+    return Even.is_odd(number = number).not()
+}
+
+function Even.is_odd(number: Integer): Boolean {
+    return Even.is_even(number = number).not()
+}
+
+function Even.new(number: Integer): Result<Even, OddError> {
+    return match Even.is_even(number = number) {
+        Boolean.True -> Result.Ok(value = Even { number = number })
+        Boolean.False -> Result.Error(value = OddError())
+    }
+}
+
+variable even: Even = Even(number = 2)
+
+return 0

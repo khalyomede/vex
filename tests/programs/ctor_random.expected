@@ -1,0 +1,10 @@
+ctor_random.vex:42:21
+Die(...) could not be checked at compile time: Die.new uses Random.integer, whose result changes at each run.
+Put a value in a variable first to check it when the program runs.
+
+ctor_random.vex:43:23
+Coin(...) could not be checked at compile time: Coin.new uses Random.boolean, whose result changes at each run.
+Without a value given, new always runs at compile time: write another function, like Coin.create(), to run it with the program.
+
+2 errors.
+(does not compile)

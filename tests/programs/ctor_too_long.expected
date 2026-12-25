@@ -1,0 +1,4 @@
+ctor_too_long.vex:38:23
+Text(...) could not be checked at compile time: Text.new takes too long with these values.
+Put a value in a variable first to check it when the program runs.
+(does not compile)

@@ -1,0 +1,95 @@
+platform console
+
+from vex import Boolean
+from vex import DuplicateValueError
+from vex import Entry
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import Set
+from vex import String
+
+type SummaryError implements Error {
+    found: String
+}
+
+function (error: SummaryError) message(): String {
+    return "The summary is: ${error.found}"
+}
+
+type Team {
+    names: List<String>
+    summary: String
+}
+
+function Team.new(names: List<String>, summary: String): Result<Team, SummaryError> {
+    variable different: List<String> = names.unique()
+
+    variable lengths: Map<String, Integer> = match different.map(with = function (name: String): Entry<String, Integer> {
+        return Entry(key = name, value = name.length())
+    }).to_map() {
+        Result.Ok(map: Map<String, Integer>) -> map
+        Result.Error -> Map<String, Integer>()
+    }
+
+    variable total: Result<Integer, OverflowError> = lengths.values().sum()
+
+    variable none: List<String> = names.filter(with = function (name: String): Boolean {
+        return name.is_empty()
+    })
+
+    variable nothing: Result<Integer, OverflowError> = none.map(with = function (name: String): Integer {
+        return name.length()
+    }).sum()
+
+    variable start: Integer = none.aggregate(start = 7, with = function (name: String, done: Integer): Integer {
+        return name.length()
+    })
+
+    variable set: Result<Set<String>, DuplicateValueError> = names.to_set()
+    variable empty: Set<String> = Set<String>()
+
+    variable found: String = [
+        different.join(separator = " "),
+        match total { Result.Ok(sum: Integer) -> sum.to_string() Result.Error -> "too large" },
+        match nothing { Result.Ok(sum: Integer) -> sum.to_string() Result.Error -> "too large" },
+        start.to_string(),
+        match set { Result.Ok -> "all different" Result.Error(error: DuplicateValueError) -> error.message() },
+        empty.is_empty().to_string()
+    ].join(separator = ", ")
+
+    return match found.equals(value = summary) {
+        Boolean.True -> Result.Ok(value = Team { names = names, summary = found })
+        Boolean.False -> Result.Error(value = SummaryError(found = found))
+    }
+}
+
+function Team.show(made: Result<Team, SummaryError>): String {
+    return match made {
+        Result.Ok(team: Team) -> team.summary
+        Result.Error(error: SummaryError) -> error.message()
+    }
+}
+
+// Checked by the compiler, then by the program: the same summary.
+variable twice: Team = Team(names = ["Ada", "Grace", "Ada"], summary = "Ada Grace, 8, 0, 7, A value is there more than once. To keep each value once, use unique() first., true")
+variable once: Team = Team(names = ["Ada", "Zoé"], summary = "Ada Zoé, 6, 0, 7, all different, true")
+variable first: String = "Ada"
+variable again_twice: String = Team.show(made = Team(names = [first, "Grace", "Ada"], summary = twice.summary))
+variable again_once: String = Team.show(made = Team(names = [first, "Zoé"], summary = once.summary))
+
+variable lines: String = """
+    ${twice.summary}
+    ${again_twice}
+    ${once.summary}
+    ${again_once}
+    """
+
+return match await Output.log(message = lines) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

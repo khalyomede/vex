@@ -1,0 +1,68 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Map
+from vex import Result
+from vex import String
+
+type RepeatedNameError implements Error {
+    count: Integer
+}
+
+function (error: RepeatedNameError) message(): String {
+    return "Only ${error.count} of these names are different."
+}
+
+type Names {
+    list: List<String>
+}
+
+function Names.new(list: List<String>): Result<Names, RepeatedNameError> {
+    variable different: List<String> = list.unique()
+
+    return match different.length().equals(value = list.length()) {
+        Boolean.True -> Result.Ok(value = Names { list = list })
+        Boolean.False -> Result.Error(value = RepeatedNameError(count = different.length()))
+    }
+}
+
+type NoPriceError implements Error {
+    items: String
+}
+
+function (error: NoPriceError) message(): String {
+    return "The price of bread is missing: there are only ${error.items}."
+}
+
+type Prices {
+    prices: Map<String, Integer>
+}
+
+function Prices.new(prices: Map<String, Integer>): Result<Prices, NoPriceError> {
+    return match prices.has(key = "bread") {
+        Boolean.True -> Result.Ok(value = Prices { prices = prices })
+        Boolean.False -> Result.Error(value = NoPriceError(items = prices.keys().join(separator = " and ")))
+    }
+}
+
+type Numbers {
+    text: String
+    list: List<Integer>
+}
+
+// Its error is a built-in one, with a message made while reading.
+function Numbers.new(text: String): Result<Numbers, JsonError> {
+    variable list: List<Integer> = try text.parse_json<List<Integer>>()
+
+    return Result.Ok(value = Numbers { text = text, list = list })
+}
+
+variable names: Names = Names(list = ["Ada", "Grace", "Ada"])
+variable prices: Prices = Prices(prices = ["milk": 2, "eggs": 3])
+variable numbers: Numbers = Numbers(text = "[1, 2, true]")
+
+return 0

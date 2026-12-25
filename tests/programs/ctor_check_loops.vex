@@ -1,0 +1,81 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Error
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import Stop
+from vex import String
+from vex import WebSocketRoom
+
+type OddError implements Error {
+    number: Integer
+}
+
+function (error: OddError) message(): String {
+    return "${error.number} is odd."
+}
+
+type Even {
+    number: Integer
+}
+
+// Down to 0 or 1, two by two: 3,000 rounds for 6,000.
+function Even.rest(number: Integer): Integer {
+    return match number.is_less_than(value = 2) {
+        Boolean.True -> number
+        Boolean.False -> match number.minus(value = 2) {
+            Result.Ok(less: Integer) -> {
+                return again Even.rest(number = less)
+            }
+            Result.Error -> number
+        }
+    }
+}
+
+function Even.new(number: Integer): Result<Even, OddError> {
+    return match Even.rest(number = number).equals(value = 0) {
+        Boolean.True -> Result.Ok(value = Even { number = number })
+        Boolean.False -> Result.Error(value = OddError(number = number))
+    }
+}
+
+type NoRoomError implements Error {}
+
+function (error: NoRoomError) message(): String {
+    return "This chat has no room."
+}
+
+// Values that are new at each run, and always the same when new looks at them.
+type Chat {
+    room: WebSocketRoom
+    stop: Stop
+    first: HttpRequest
+}
+
+function Chat.new(room: WebSocketRoom, stop: Stop, first: HttpRequest): Result<Chat, NoRoomError> {
+    return match first.path().equals(value = "/chat") {
+        Boolean.True -> Result.Ok(value = Chat { room = room, stop = stop, first = first })
+        Boolean.False -> Result.Error(value = NoRoomError())
+    }
+}
+
+variable even: Even = Even(number = 6000)
+variable odd: Integer = 6001
+
+variable same: String = match Even(number = odd) {
+    Result.Ok(made: Even) -> "${made.number} is even."
+    Result.Error(error: OddError) -> error.message()
+}
+
+variable chat: Chat = Chat(room = WebSocketRoom(capacity = 4), stop = Stop(), first = HttpRequest(method = HttpMethod.Get, url = "http://localhost/chat", body = Bytes(value = [])))
+variable path: String = chat.first.path()
+
+return match await Output.log(message = "${even.number} ${same} ${path}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

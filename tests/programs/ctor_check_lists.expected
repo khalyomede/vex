@@ -1,0 +1,5 @@
+Ada Grace, 8, 0, 7, A value is there more than once. To keep each value once, use unique() first., true
+Ada Grace, 8, 0, 7, A value is there more than once. To keep each value once, use unique() first., true
+Ada Zoé, 6, 0, 7, all different, true
+Ada Zoé, 6, 0, 7, all different, true
+exit 0

@@ -1,0 +1,28 @@
+platform console
+
+from vex import Boolean
+from vex import Output
+from vex import Random
+from vex import Result
+from vex import String
+
+type Coin {
+    heads: Boolean
+}
+
+// This new cannot refuse anything, so there is nothing to check at compile time.
+function Coin.new(): Coin {
+    return Coin { heads = Random.boolean() }
+}
+
+variable coin: Coin = Coin()
+
+variable side: String = match coin.heads {
+    Boolean.True -> "a side"
+    Boolean.False -> "a side"
+}
+
+return match await Output.log(message = side) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

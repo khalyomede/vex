@@ -1,0 +1,38 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import String
+
+type EmptyError implements Error {}
+
+function (error: EmptyError) message(): String {
+    return "empty"
+}
+
+type Text {
+    value: String
+}
+
+// Twice as long 64 times: more than any memory holds.
+function Text.new(value: String): Result<Text, EmptyError> {
+    variable eight: List<Integer> = [1, 2, 3, 4, 5, 6, 7, 8]
+
+    variable long: String = eight.aggregate(start = value, with = function (round: Integer, text: String): String {
+        return eight.aggregate(start = text, with = function (time: Integer, done: String): String {
+            return "${done}${done}"
+        })
+    })
+
+    return match long.is_empty() {
+        Boolean.True -> Result.Error(value = EmptyError())
+        Boolean.False -> Result.Ok(value = Text { value = value })
+    }
+}
+
+variable text: Text = Text(value = "abcdefgh")
+
+return 0

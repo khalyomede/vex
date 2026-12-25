@@ -1,0 +1,4 @@
+ctor_too_large.vex:36:23
+Text(...) could not be checked at compile time: Text.new builds more than 64 MB of texts and lists with these values.
+Put a value in a variable first to check it when the program runs.
+(does not compile)

@@ -1987,7 +1987,9 @@ let path_valid p =
   let n = String.length p in
   n > 0
   && (p = "/" || p.[n - 1] <> '/')
-  && not (List.exists (fun i -> p.[i] = '/' && p.[i + 1] = '/') (List.init (max 0 (n - 1)) Fun.id))
+  &&
+  let rec no_empty_part i = i >= n - 1 || ((p.[i] <> '/' || p.[i + 1] <> '/') && no_empty_part (i + 1)) in
+  no_empty_part 0
 
 (* A part added to a path: not empty, and without "/". *)
 let path_part_valid p = p <> "" && not (String.contains p '/')
@@ -2741,6 +2743,9 @@ and gb_prepend = 7 and gb_spacing = 8 and gb_l = 9 and gb_v = 10 and gb_t = 11 a
    it ends, so each symbol is read on its own. *)
 let symbol_end s i =
   let n = String.length s in
+  (* Most texts: a visible ASCII character before another ASCII one, or at the end. *)
+  if s.[i] >= ' ' && s.[i] < '\127' && (i + 1 = n || s.[i + 1] < '\128') then i + 1
+  else
   (* Regional indicators so far, and the sequences rules GB11 and GB9c look for. *)
   let ri = ref 0 and pictographic = ref false and after_zwj = ref false in
   let consonant = ref false and linker = ref false in
@@ -2792,6 +2797,12 @@ let symbols_of s =
   let n = String.length s in
   let rec go i acc = if i >= n then List.rev acc else let j = symbol_end s i in go j (String.sub s i (j - i) :: acc) in
   go 0 []
+
+(* How many there are. *)
+let symbol_count s =
+  let n = String.length s in
+  let rec go i count = if i >= n then count else go (symbol_end s i) (count + 1) in
+  go 0 0
 
 (* The code points of a text. *)
 let codes_of s =
@@ -3634,10 +3645,12 @@ let field_type u pos t f =
                  (sprintf "%s has no field \"%s\". Its fields are: %s." n f (String.concat ", " (List.map fst fields)))))
   | None -> fail pos (sprintf "%s has no fields." (with_article (show_ty t)) |> String.capitalize_ascii)
 
-(* A value the compiler knows without running anything: a constructor given only these
-   is checked at compile time. *)
 let is_result = function T_result _ -> true | _ -> false
 
+(* A value written in the code: a constructor given only these is checked at compile time.
+   Some can change later, like a Stop or a WebSocketRoom, but every run makes the same new
+   one, and new, which is not async, can call none of their functions: it always answers
+   the same. *)
 let rec is_literal (e : expr) =
   match e.desc with
   | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Variant ("Boolean", _, None) -> true
@@ -3647,9 +3660,8 @@ let rec is_literal (e : expr) =
   | Variant ("Maybe", "Some", Some p) -> is_literal p
   | Variant ("Maybe", "None", None) -> true
   | Variant (n, _, None) when n <> "Result" -> true
-  | Static (n, v, args) when is_upper v.[0] && not (List.mem n [ "Output"; "Test"; "Assert" ]) ->
-      List.for_all (fun a -> is_literal a.value) args
-  (* A value of a declared type, built from literals: Size(width = 1) or Size { width = 1 }. *)
+  (* A value of a declared type, built from literals: Size(width = 1) or Size { width = 1 }.
+     A map written in the code is a call too, of "[map]". *)
   | (Call (n, args) | Construct (n, args))
     when n <> "" && Char.uppercase_ascii n.[0] = n.[0] && not (List.mem n [ "Test"; "Entry" ]) ->
       List.for_all (fun a -> is_literal a.value) args
@@ -6367,14 +6379,10 @@ and check_program (prog : program) : checked =
   stop_on_errors ();
   { u = unions; methods_tbl; ctors; statics; pending = List.rev !pending }
 
-(* ---------- Compile-time evaluation of constructors ----------
+(* ---------- Values of running code ----------
 
-   A constructor called with literals only, like Longitude(value = 200.0), is run here.
-   If it always fails, the program is rejected with the error's own message. new is never
-   async, and every I/O function is, so running it cannot print or wait. A budget of
-   steps stops a constructor that would not end; the check is then left to runtime. *)
+   What the interpreter works on (see Running Vex code). *)
 
-(* A reader of the console's input: read at its first next(), then it keeps what it read. *)
 type input_node = { mutable state : input_state }
 
 and input_state =
@@ -6477,10 +6485,8 @@ and value =
   | V_list of value list
   | V_lambda of lambda * (string * value) list  (* with the values it was created among *)
   | V_some of value
-  | V_variant of string  (* a variant of an enumerable *)
   | V_none
-  (* Only when running a whole program: *)
-  | V_enum of string * string  (* an enumerable's variant, knowing its enumerable *)
+  | V_enum of string * string  (* an enumerable, and its variant *)
   | V_map of (value * value) list  (* in the order the keys came *)
   | V_set of value list
   | V_test of string * value  (* a test's name and function *)
@@ -6499,7 +6505,7 @@ and value =
 (* Duration(value =, unit =) or FileSize(value =, unit =), from its arguments' values: the
    value itself when it was checked while compiling, and a Result otherwise. *)
 let make_quantity name args ~checked =
-  let unit = match List.assoc "unit" args with V_variant u | V_enum (_, u) -> u | _ -> failwith name in
+  let unit = match List.assoc "unit" args with V_enum (_, u) -> u | _ -> failwith name in
   let value = match List.assoc "value" args with V_int n -> n | _ -> failwith name in
   if checked then V_quantity (name, value, unit)
   else
@@ -6510,7 +6516,6 @@ let make_quantity name args ~checked =
 (* The milliseconds of a Duration, or the bytes of a FileSize. *)
 let total_of = function V_quantity (n, value, unit) -> quantity_total n value unit | _ -> failwith "a quantity"
 
-exception Give_up
 exception Returned of value
 (* return again: the function runs again, on this receiver and with these values. *)
 exception Again_round of value option * (string * value) list
@@ -6687,168 +6692,135 @@ let decimal_text (d, s) =
 
 (* Bytes from numbers, each from 0 to 255, or a ConversionError. *)
 let bytes_of_integers items =
-  if List.for_all (function V_int n -> n >= 0L && n <= 255L | _ -> false) items then
-    V_ok (V_bytes (String.concat "" (List.map (function V_int n -> String.make 1 (Char.chr (Int64.to_int n)) | _ -> "") items)))
-  else V_error (V_builtin_error "ConversionError")
+  let b = Buffer.create 16 in
+  let add = function V_int n when n >= 0L && n <= 255L -> Buffer.add_char b (Char.chr (Int64.to_int n)); true | _ -> false in
+  if List.for_all add items then V_ok (V_bytes (Buffer.contents b)) else V_error (V_builtin_error "ConversionError")
 
 (* Bytes as Vex writes them: Bytes(value = [104, 105]). *)
 let bytes_text b =
   "Bytes(value = [" ^ String.concat ", " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ "])"
 
-(* Built-in functions of values, as the C runtime computes them. *)
-(* A path from a list of texts: an InvalidPathError when one is not a valid part. *)
-let path_from_values items =
-  match path_of_parts (List.map (function V_string x -> x | _ -> "") items) with
-  | Some p -> V_ok (V_path p)
-  | None -> V_error (V_builtin_error "InvalidPathError")
+(* Finds a text inside others: gives where it is first, from the byte [i], or -1. No byte is
+   read again after a partial match (Knuth, Morris and Pratt), so a text that repeats itself
+   takes no longer: borders.(k) is how many of the text's first k bytes also end them. *)
+let finder sub =
+  let m = String.length sub in
+  let borders = Array.make (m + 1) (-1) in
+  let k = ref (-1) in
+  for i = 0 to m - 1 do
+    while !k >= 0 && sub.[!k] <> sub.[i] do k := borders.(!k) done;
+    incr k;
+    borders.(i + 1) <- !k
+  done;
+  fun text i ->
+    let n = String.length text in
+    let rec go i k =
+      if k = m then i - m
+      else if i >= n then -1
+      else if k < 0 || text.[i] = sub.[k] then go (i + 1) (k + 1)
+      else go i borders.(k)
+    in
+    go i 0
 
+(* The value a name has: a variable among those around it, a field, or an argument. *)
+let rec lookup env name =
+  match env with
+  | (n, v) :: rest -> if String.equal n name then v else lookup rest name
+  | [] -> failwith ("no value named " ^ name)
+
+let wrong_value name = failwith (sprintf "the value \"%s\" is of another type" name)
+let int_arg av n = match lookup av n with V_int v -> v | _ -> wrong_value n
+let float_arg av n = match lookup av n with V_float v -> v | _ -> wrong_value n
+let decimal_arg av n = match lookup av n with V_decimal (d, s) -> (d, s) | _ -> wrong_value n
+let bool_arg av n = match lookup av n with V_bool v -> v | _ -> wrong_value n
+let text_arg av n = match lookup av n with V_string v -> v | _ -> wrong_value n
+let bytes_arg av n = match lookup av n with V_bytes v -> v | _ -> wrong_value n
+
+let overflow = V_error (V_builtin_error "OverflowError")
+let integer_result = function Some n -> V_ok (V_int n) | None -> overflow
+let decimal_result = function Ok (d, s) -> V_ok (V_decimal (d, s)) | Error er -> V_error (V_builtin_error er)
+
+(* The built-in functions of values, but those of lists, maps and sets, as the C runtime
+   computes them. *)
 let builtin_method rv m av =
-  let arg n = match List.assoc_opt n av with Some v -> v | None -> raise Give_up in
-  let int n = match arg n with V_int v -> v | _ -> raise Give_up in
-  let flt n = match arg n with V_float v -> v | _ -> raise Give_up in
-  let dec n = match arg n with V_decimal (d, s) -> (d, s) | _ -> raise Give_up in
-  let rounding () = match arg "rounding" with V_variant v | V_enum (_, v) -> v | _ -> raise Give_up in
-  let scale () = match arg "scale" with V_int n when n >= 0L && n <= 18L -> Int64.to_int n | V_int _ -> -1 | _ -> raise Give_up in
-  let decimal_result = function
-    | Ok (d, s) -> V_ok (V_decimal (d, s))
-    | Error er -> V_error (V_builtin_error er)
-  in
-  let overflow = function Some (d, s) -> Ok (d, s) | None -> Error "OverflowError" in
+  let decimal = function Some (d, s) -> V_ok (V_decimal (d, s)) | None -> overflow in
+  let rounding () = match lookup av "rounding" with V_enum (_, v) -> v | _ -> wrong_value "rounding" in
+  let scale () = match int_arg av "scale" with n when n >= 0L && n <= 18L -> Int64.to_int n | _ -> -1 in
   match (rv, m) with
-  | V_decimal (d, s), "plus" -> decimal_result (overflow (decimal_add checked_add (d, s) (dec "value")))
-  | V_decimal (d, s), "minus" -> decimal_result (overflow (decimal_add checked_sub (d, s) (dec "value")))
-  | V_decimal (d, s), "multiplied_by" -> decimal_result (overflow (decimal_multiply (d, s) (dec "value")))
-  | V_decimal (d, s), "divided_by" -> decimal_result (decimal_divide (d, s) (dec "value") (scale ()) (rounding ()))
-  | V_decimal (d, s), "round" -> decimal_result (decimal_divide (d, s) (1L, 0) (scale ()) (rounding ()))
-  | V_decimal (d, s), "equals" -> V_bool (decimal_compare (d, s) (dec "value") = 0)
-  | V_decimal (d, s), "is_less_than" -> V_bool (decimal_compare (d, s) (dec "value") < 0)
-  | V_decimal (d, s), "is_greater_than" -> V_bool (decimal_compare (d, s) (dec "value") > 0)
-  | V_decimal (d, s), "is_between" ->
-      V_bool (decimal_compare (d, s) (dec "minimum") >= 0 && decimal_compare (d, s) (dec "maximum") <= 0)
-  | V_decimal (d, s), "to_string" -> V_string (decimal_text (d, s))
-  | V_decimal (d, s), "to_float" -> V_float (float_of_string (decimal_text (d, s)))
-  | V_int a, "to_decimal" -> V_decimal (a, 0)
-  | V_string a, "to_decimal" -> (
-      match decimal_of_text a with
-      | Ok (d, s) -> V_ok (V_decimal (d, s))
-      | Error _ -> V_error (V_builtin_error "ConversionError"))
-  | V_float a, "to_decimal" -> decimal_result (decimal_of_float a (scale ()) (rounding ()))
-  | V_int a, "plus" ->
-      let b = int "value" in
-      let sum = Int64.add a b in
-      if a >= 0L = (b >= 0L) && sum >= 0L <> (a >= 0L) then V_error (V_builtin_error "OverflowError")
-      else V_ok (V_int sum)
-  | V_int a, "minus" ->
-      let b = int "value" in
-      let d = Int64.sub a b in
-      if a >= 0L <> (b >= 0L) && d >= 0L <> (a >= 0L) then V_error (V_builtin_error "OverflowError")
-      else V_ok (V_int d)
-  | V_int a, "multiplied_by" ->
-      let b = int "value" in
-      let p = Int64.mul a b in
-      if (a = -1L && b = Int64.min_int) || (b = -1L && a = Int64.min_int) || (a <> 0L && Int64.div p a <> b)
-      then V_error (V_builtin_error "OverflowError")
-      else V_ok (V_int p)
+  | V_int a, "plus" -> integer_result (checked_add a (int_arg av "value"))
+  | V_int a, "minus" -> integer_result (checked_sub a (int_arg av "value"))
+  | V_int a, "multiplied_by" -> integer_result (checked_mul a (int_arg av "value"))
   | V_int a, "divided_by" ->
-      let b = int "value" in
+      let b = int_arg av "value" in
       if b = 0L then V_error (V_builtin_error "DivisionByZeroError")
-      else if a = Int64.min_int && b = -1L then V_error (V_builtin_error "OverflowError")
+      else if a = Int64.min_int && b = -1L then overflow
       else V_ok (V_int (Int64.div a b))
   | V_int a, "remainder" ->
-      let b = int "value" in
+      let b = int_arg av "value" in
       if b = 0L then V_error (V_builtin_error "DivisionByZeroError")
       else if b = -1L then V_ok (V_int 0L)
       else V_ok (V_int (Int64.rem a b))
+  | V_int a, "equals" -> V_bool (Int64.equal a (int_arg av "value"))
+  | V_int a, "is_less_than" -> V_bool (Int64.compare a (int_arg av "value") < 0)
+  | V_int a, "is_greater_than" -> V_bool (Int64.compare a (int_arg av "value") > 0)
+  | V_int a, "is_between" -> V_bool (Int64.compare a (int_arg av "minimum") >= 0 && Int64.compare a (int_arg av "maximum") <= 0)
+  | V_int a, "to_string" -> V_string (Int64.to_string a)
+  | V_int a, "to_float" -> V_float (Int64.to_float a)
+  | V_int a, "to_decimal" -> V_decimal (a, 0)
   | V_float a, ("plus" | "minus" | "multiplied_by" | "divided_by") ->
-      let b = flt "value" in
+      let b = float_arg av "value" in
       if m = "divided_by" && b = 0.0 then V_error (V_builtin_error "DivisionByZeroError")
       else
         let x =
           match m with "plus" -> a +. b | "minus" -> a -. b | "multiplied_by" -> a *. b | _ -> a /. b
         in
-        if Float.is_finite x then V_ok (V_float (if x = 0.0 then 0.0 else x))
-        else V_error (V_builtin_error "OverflowError")
-  | V_int a, "equals" -> V_bool (a = int "value")
-  | V_int a, "is_less_than" -> V_bool (a < int "value")
-  | V_int a, "is_greater_than" -> V_bool (a > int "value")
-  | V_int a, "is_between" -> V_bool (a >= int "minimum" && a <= int "maximum")
-  | V_float a, "equals" -> V_bool (a = flt "value")
-  | V_float a, "is_less_than" -> V_bool (a < flt "value")
-  | V_float a, "is_greater_than" -> V_bool (a > flt "value")
-  | V_float a, "is_between" -> V_bool (a >= flt "minimum" && a <= flt "maximum")
-  | V_string a, "equals" -> V_bool (match arg "value" with V_string b -> a = b | _ -> raise Give_up)
-  | V_string a, "length" -> V_int (Int64.of_int (List.length (symbols_of a)))
-  | V_string a, "to_symbols" -> V_list (List.map (fun r -> V_symbol r) (symbols_of a))
-  | V_symbol a, "equals" -> V_bool (match arg "value" with V_symbol b -> a = b | _ -> raise Give_up)
-  | V_symbol a, "to_string" -> V_string a
-  | V_symbol a, "codes" -> V_list (List.map (fun c -> V_int (Int64.of_int c)) (codes_of a))
-  | V_string a, "to_bytes" -> V_bytes a
-  | V_string a, "to_path" -> if path_valid a then V_ok (V_path a) else V_error (V_builtin_error "InvalidPathError")
-  | V_path a, "join" -> (
-      match arg "part" with
-      | V_string part -> (
-          match path_join a part with Some p -> V_ok (V_path p) | None -> V_error (V_builtin_error "InvalidPathError"))
-      | _ -> raise Give_up)
-  | V_path a, "equals" -> ( match arg "value" with V_path b -> V_bool (a = b) | _ -> raise Give_up)
-  | V_path a, "to_string" -> V_string a
-  | (V_file a | V_directory a), "path" -> V_path a
-  | V_quantity (n, value, unit), ("byte_count" | "to_milliseconds") -> V_int (quantity_total n value unit)
-  | V_quantity (n, value, unit), "to_text" -> V_string (file_size_text (quantity_total n value unit))
-  | V_quantity (n, value, unit), (("equals" | "is_less_than" | "is_greater_than") as m) -> (
-      let a = quantity_total n value unit in
-      match arg "value" with
-      | V_quantity (n, value, unit) ->
-          let b = quantity_total n value unit in
-          V_bool (match m with "equals" -> a = b | "is_less_than" -> a < b | _ -> a > b)
-      | _ -> raise Give_up)
-  | V_file p, "lines" -> V_line_reader (p, 0L)
-  | V_line (text, _, _), "text" -> V_string text
-  | V_line (_, p, offset), "next" -> V_line_reader (p, offset)
-  | V_input_line (text, _), "text" -> V_string text
-  | V_input_line (_, next), "next" -> V_input_reader next
-  | V_bytes a, "length" -> V_int (Int64.of_int (String.length a))
-  | V_bytes a, "is_empty" -> V_bool (a = "")
-  | V_bytes a, "get" ->
-      let i = int "index" in
-      if i >= 0L && i < Int64.of_int (String.length a) then V_some (V_int (Int64.of_int (Char.code a.[Int64.to_int i]))) else V_none
-  | V_bytes a, "append" -> ( match arg "value" with V_bytes b -> V_bytes (a ^ b) | _ -> raise Give_up)
-  | V_bytes a, "equals" -> ( match arg "value" with V_bytes b -> V_bool (a = b) | _ -> raise Give_up)
-  | V_bytes a, "to_integers" -> V_list (List.init (String.length a) (fun i -> V_int (Int64.of_int (Char.code a.[i]))))
-  | V_bytes a, "to_hex" -> V_string (String.concat "" (List.init (String.length a) (fun i -> sprintf "%02x" (Char.code a.[i]))))
-  | V_bytes a, "to_string" ->
-      if String.is_valid_utf_8 a && not (String.contains a '\000') then V_ok (V_string a)
-      else V_error (V_builtin_error "ConversionError")
-  | V_string a, "is_empty" -> V_bool (a = "")
-  | V_string a, ("contains" | "starts_with" | "ends_with") -> (
-      match arg "value" with
-      | V_string b ->
-          let la = String.length a and lb = String.length b in
-          V_bool
-            (match m with
-             | "starts_with" -> lb <= la && String.sub a 0 lb = b
-             | "ends_with" -> lb <= la && String.sub a (la - lb) lb = b
-             | _ ->
-                 let rec at i = i + lb <= la && (String.sub a i lb = b || at (i + 1)) in
-                 at 0)
-      | _ -> raise Give_up)
-  | V_string a, "split" -> (
-      match arg "separator" with
-      | V_string "" -> V_list (List.map (fun c -> V_string c) (symbols_of a))
-      | V_string sep ->
-          let ls = String.length sep in
-          let rec go start i acc =
-            if i + ls > String.length a then List.rev (String.sub a start (String.length a - start) :: acc)
-            else if String.sub a i ls = sep then go (i + ls) (i + ls) (String.sub a start (i - start) :: acc)
-            else go start (i + 1) acc
-          in
-          V_list (List.map (fun x -> V_string x) (go 0 0 []))
-      | _ -> raise Give_up)
-  | V_bool a, "equals" -> V_bool (match arg "value" with V_bool b -> a = b | _ -> raise Give_up)
-  | V_int a, "to_string" -> V_string (Int64.to_string a)
+        if Float.is_finite x then V_ok (V_float (if x = 0.0 then 0.0 else x)) else overflow
+  | V_float a, "equals" -> V_bool (a = float_arg av "value")
+  | V_float a, "is_less_than" -> V_bool (a < float_arg av "value")
+  | V_float a, "is_greater_than" -> V_bool (a > float_arg av "value")
+  | V_float a, "is_between" -> V_bool (a >= float_arg av "minimum" && a <= float_arg av "maximum")
   | V_float a, "to_string" -> V_string (float_text a)
+  | V_float a, "to_decimal" -> decimal_result (decimal_of_float a (scale ()) (rounding ()))
+  | V_float a, ("round" | "floor" | "ceil") ->
+      let r = match m with "round" -> Float.round a | "floor" -> floor a | _ -> ceil a in
+      if r >= -9223372036854775808.0 && r < 9223372036854775808.0 then V_ok (V_int (Int64.of_float r)) else overflow
+  | V_decimal (d, s), "plus" -> decimal (decimal_add checked_add (d, s) (decimal_arg av "value"))
+  | V_decimal (d, s), "minus" -> decimal (decimal_add checked_sub (d, s) (decimal_arg av "value"))
+  | V_decimal (d, s), "multiplied_by" -> decimal (decimal_multiply (d, s) (decimal_arg av "value"))
+  | V_decimal (d, s), "divided_by" -> decimal_result (decimal_divide (d, s) (decimal_arg av "value") (scale ()) (rounding ()))
+  | V_decimal (d, s), "round" -> decimal_result (decimal_divide (d, s) (1L, 0) (scale ()) (rounding ()))
+  | V_decimal (d, s), "equals" -> V_bool (decimal_compare (d, s) (decimal_arg av "value") = 0)
+  | V_decimal (d, s), "is_less_than" -> V_bool (decimal_compare (d, s) (decimal_arg av "value") < 0)
+  | V_decimal (d, s), "is_greater_than" -> V_bool (decimal_compare (d, s) (decimal_arg av "value") > 0)
+  | V_decimal (d, s), "is_between" ->
+      V_bool (decimal_compare (d, s) (decimal_arg av "minimum") >= 0 && decimal_compare (d, s) (decimal_arg av "maximum") <= 0)
+  | V_decimal (d, s), "to_string" -> V_string (decimal_text (d, s))
+  | V_decimal (d, s), "to_float" -> V_float (float_of_string (decimal_text (d, s)))
+  | V_bool a, "equals" -> V_bool (a = bool_arg av "value")
+  | V_bool a, "not" -> V_bool (not a)
+  | V_bool a, "and" -> V_bool (a && bool_arg av "value")
+  | V_bool a, "or" -> V_bool (a || bool_arg av "value")
   | V_bool a, "to_string" -> V_string (if a then "true" else "false")
+  | V_string a, "equals" -> V_bool (String.equal a (text_arg av "value"))
+  | V_string a, "length" -> V_int (Int64.of_int (symbol_count a))
+  | V_string a, "is_empty" -> V_bool (a = "")
+  | V_string a, "contains" -> V_bool (finder (text_arg av "value") a 0 >= 0)
+  | V_string a, "starts_with" -> V_bool (String.starts_with ~prefix:(text_arg av "value") a)
+  | V_string a, "ends_with" -> V_bool (String.ends_with ~suffix:(text_arg av "value") a)
+  | V_string a, "split" -> (
+      match text_arg av "separator" with
+      | "" -> V_list (List.map (fun c -> V_string c) (symbols_of a))
+      | separator ->
+          let find = finder separator in
+          let rec go start parts =
+            match find a start with
+            | -1 -> List.rev (V_string (String.sub a start (String.length a - start)) :: parts)
+            | i -> go (i + String.length separator) (V_string (String.sub a start (i - start)) :: parts)
+          in
+          V_list (go 0 []))
   | V_string a, "to_string" -> V_string a
-  | V_int a, "to_float" -> V_float (Int64.to_float a)
+  | V_string a, "to_symbols" -> V_list (List.map (fun r -> V_symbol r) (symbols_of a))
+  | V_string a, "to_bytes" -> V_bytes a
   | V_string a, "to_integer" -> (
       match if number_text false a then Int64.of_string_opt a else None with
       | Some n -> V_ok (V_int n)
@@ -6857,354 +6829,45 @@ let builtin_method rv m av =
       match if number_text true a then float_of_string_opt a else None with
       | Some f when Float.is_finite f -> V_ok (V_float (if f = 0.0 then 0.0 else f))
       | _ -> V_error (V_builtin_error "ConversionError"))
-  | V_float a, ("round" | "floor" | "ceil") ->
-      let r = match m with "round" -> Float.round a | "floor" -> floor a | _ -> ceil a in
-      if r >= -9223372036854775808.0 && r < 9223372036854775808.0 then V_ok (V_int (Int64.of_float r))
-      else V_error (V_builtin_error "OverflowError")
-  | V_bool a, "not" -> V_bool (not a)
-  | V_bool a, "and" -> V_bool (a && (match arg "value" with V_bool b -> b | _ -> raise Give_up))
-  | V_bool a, "or" -> V_bool (a || (match arg "value" with V_bool b -> b | _ -> raise Give_up))
-  | _ -> raise Give_up
+  | V_string a, "to_decimal" -> (
+      match decimal_of_text a with
+      | Ok (d, s) -> V_ok (V_decimal (d, s))
+      | Error _ -> V_error (V_builtin_error "ConversionError"))
+  | V_string a, "to_path" -> if path_valid a then V_ok (V_path a) else V_error (V_builtin_error "InvalidPathError")
+  | V_symbol a, "equals" -> V_bool (match lookup av "value" with V_symbol b -> String.equal a b | _ -> wrong_value "value")
+  | V_symbol a, "to_string" -> V_string a
+  | V_symbol a, "codes" -> V_list (List.map (fun c -> V_int (Int64.of_int c)) (codes_of a))
+  | V_bytes a, "length" -> V_int (Int64.of_int (String.length a))
+  | V_bytes a, "is_empty" -> V_bool (a = "")
+  | V_bytes a, "get" ->
+      let i = int_arg av "index" in
+      if i >= 0L && i < Int64.of_int (String.length a) then V_some (V_int (Int64.of_int (Char.code a.[Int64.to_int i]))) else V_none
+  | V_bytes a, "append" -> V_bytes (a ^ bytes_arg av "value")
+  | V_bytes a, "equals" -> V_bool (String.equal a (bytes_arg av "value"))
+  | V_bytes a, "to_integers" -> V_list (List.init (String.length a) (fun i -> V_int (Int64.of_int (Char.code a.[i]))))
+  | V_bytes a, "to_hex" ->
+      let digit i = let b = Char.code a.[i / 2] in "0123456789abcdef".[if i mod 2 = 0 then b lsr 4 else b land 15] in
+      V_string (String.init (2 * String.length a) digit)
+  | V_bytes a, "to_string" ->
+      if String.is_valid_utf_8 a && not (String.contains a '\000') then V_ok (V_string a)
+      else V_error (V_builtin_error "ConversionError")
+  | V_path a, "join" -> (
+      match path_join a (text_arg av "part") with Some p -> V_ok (V_path p) | None -> V_error (V_builtin_error "InvalidPathError"))
+  | V_path a, "equals" -> V_bool (match lookup av "value" with V_path b -> String.equal a b | _ -> wrong_value "value")
+  | V_path a, "to_string" -> V_string a
+  | (V_file a | V_directory a), "path" -> V_path a
+  | V_quantity (n, value, unit), ("byte_count" | "to_milliseconds") -> V_int (quantity_total n value unit)
+  | V_quantity (n, value, unit), "to_text" -> V_string (file_size_text (quantity_total n value unit))
+  | V_quantity _, "is_less_than" -> V_bool (total_of rv < total_of (lookup av "value"))
+  | V_quantity _, "is_greater_than" -> V_bool (total_of rv > total_of (lookup av "value"))
+  | V_file p, "lines" -> V_line_reader (p, 0L)
+  | V_line (text, _, _), "text" -> V_string text
+  | V_line (_, p, offset), "next" -> V_line_reader (p, offset)
+  | V_input_line (text, _), "text" -> V_string text
+  | V_input_line (_, next), "next" -> V_input_reader next
+  | _ -> failwith (sprintf "the built-in function %s" m)
 
-
-let evaluate_constructors (_prog : program) (c : checked) : unit =
-  let fuel = ref 0 in
-  let lookup env n = match List.assoc_opt n env with Some v -> v | None -> raise Give_up in
-  let field v f =
-    match v with
-    | V_record (_, fs) -> ( match List.assoc_opt f fs with Some v -> v | None -> raise Give_up)
-    | V_quantity (_, value, unit) -> if f = "value" then V_int value else V_variant unit
-    | _ -> raise Give_up
-  in
-  let text_of = function
-    | V_bool b -> if b then "true" else "false"
-    | V_int n -> Int64.to_string n
-    | V_float f -> float_text f
-    | V_decimal (d, s) -> decimal_text (d, s)
-    | V_symbol s | V_string s | V_path s -> s
-    | _ -> raise Give_up
-  in
-  let error_name = function V_record (n, _) | V_builtin_error n -> n | _ -> raise Give_up in
-  let receiver_name f = match f.owner with Receiver (r, _, _) -> r | _ -> raise Give_up in
-  (* Equal values: fields are compared by name, whatever order they were written in. *)
-  let rec same a b =
-    let fields fa fb =
-      List.length fa = List.length fb
-      && List.for_all (fun (k, v) -> match List.assoc_opt k fb with Some w -> same v w | None -> false) fa
-    in
-    match (a, b) with
-    | V_variant x, V_variant y -> x = y
-    | V_record (x, fa), V_record (y, fb) -> x = y && fields fa fb
-    | V_list xs, V_list ys -> List.length xs = List.length ys && List.for_all2 same xs ys
-    | V_some x, V_some y -> same x y
-    | V_decimal (da, sa), V_decimal (db, sb) -> decimal_compare (da, sa) (db, sb) = 0
-    | V_symbol x, V_symbol y -> x = y
-    | V_bytes x, V_bytes y -> x = y
-    | V_quantity _, V_quantity _ -> total_of a = total_of b
-    | (V_int _ | V_float _ | V_string _ | V_bool _ | V_none | V_nothing), _ -> a = b
-    | _ -> raise Give_up
-  in
-  let builtin = builtin_method in
-  let integer_add a b =
-    let sum = Int64.add a b in
-    if a >= 0L = (b >= 0L) && sum >= 0L <> (a >= 0L) then None else Some sum
-  in
-  let rec eval env (e : expr) : value =
-    decr fuel;
-    if !fuel <= 0 then raise Give_up;
-    let args_of args = List.map (fun a -> (a.arg_name, eval env a.value)) args in
-    let record name args =
-      let given = args_of args in
-      V_record (name, List.map (fun (f, _) -> (f, lookup given f)) (Hashtbl.find c.u.fields_of name))
-    in
-    match e.desc with
-    | Method_of _ -> raise Give_up
-    | Int n -> V_int n
-    | Nothing_value -> V_nothing
-    | Float (f, _) -> V_float f
-    | Decimal_lit (d, s) -> V_decimal (d, s)
-    | Symbol_lit s -> V_symbol s
-    | Bytes_lit b -> V_bytes b
-    | Text parts ->
-        V_string
-          (String.concat ""
-             (List.map
-                (function
-                  | Lit s -> s
-                  | Interp it -> (
-                      let v = List.fold_left field (lookup env it.var) it.fields in
-                      (* A declared type reads as text through its own to_string(). *)
-                      let own n =
-                        match Hashtbl.find_opt c.methods_tbl (n, "to_string") with
-                        | Some (f, _, _) -> text_of (run f [ (receiver_name f, v) ])
-                        | None -> raise Give_up
-                      in
-                      match (it.ity, v) with
-                      | Some (T_user (n, _) | T_error n | T_enum n), _ -> own n
-                      | Some (T_contract _ | T_oneof _), V_record (n, _) -> own n
-                      | Some (T_contract _ | T_oneof _), _ -> raise Give_up
-                      | _ -> text_of v))
-                parts))
-    | Var n -> (
-        match List.assoc_opt n env with
-        | Some v -> v
-        | None -> raise Give_up)
-    | Call (("[map]" | "Entry" | "[entry]"), _) | Empty_set _ | Static_of _ -> raise Give_up
-    | Call ("Path", [ a ]) -> ( match eval env a.value with V_string p -> V_path p | _ -> raise Give_up)
-    | Call ((("Duration" | "FileSize") as n), args) ->
-        make_quantity n (args_of args) ~checked:(match e.ty with Some (T_result _) -> false | _ -> true)
-    | Call ("File", [ a ]) -> ( match eval env a.value with V_path p -> V_file p | _ -> raise Give_up)
-    | Call ("Directory", [ a ]) -> ( match eval env a.value with V_path p -> V_directory p | _ -> raise Give_up)
-    | Call (name, args) when is_upper name.[0] -> (
-        match Hashtbl.find_opt c.ctors name with
-        | Some (f, _, ret) -> (
-            match (run f (args_of args), ret, e.ty) with
-            | V_ok v, T_result _, Some t when not (is_result t) -> v
-            | v, _, _ -> v)
-        | None when List.mem name error_types -> V_builtin_error name
-        | None -> record name args)
-    | Call (name, args) when List.mem_assoc name env -> (
-        let av = args_of args in
-        match List.assoc name env with
-        | V_lambda (l, cenv) when not l.l_async ->
-            run_body l.l_body (List.map (fun (n, _, _) -> (n, lookup av n)) l.l_params @ cenv)
-        | _ -> raise Give_up)
-    | Call _ -> raise Give_up
-    | Construct (name, args) -> record name args
-    | List_lit items -> V_list (List.map (eval env) items)
-    | Lambda l -> V_lambda (l, env)
-    | Box (inner, _) | Widen (inner, _) -> eval env inner
-    | Field (inner, f) -> field (eval env inner) f
-    | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
-        let f, _, _ = Hashtbl.find c.statics (n, m) in
-        if f.is_async then raise Give_up;
-        run f (args_of args)
-    | Static ("Symbol", "from_codes", [ a ]) -> (
-        let codes =
-          match eval env a.value with
-          | V_list items ->
-              List.map (function V_int n when n >= 0L && n <= 0x10FFFFL -> Int64.to_int n | V_int _ -> -1 | _ -> raise Give_up) items
-          | _ -> raise Give_up
-        in
-        match symbol_of_codes codes with
-        | Some r -> V_ok (V_symbol r)
-        | None -> V_error (V_builtin_error "ConversionError"))
-    | Static ("Bytes", "from_integers", [ a ]) -> (
-        match eval env a.value with
-        | V_list items -> bytes_of_integers items
-        | _ -> raise Give_up)
-    | Static ("Path", "from_parts", [ a ]) -> ( match eval env a.value with V_list items -> path_from_values items | _ -> raise Give_up)
-    | Static _ | Await _ | Spawn _ | Again _ -> raise Give_up
-    | Method (_, ("to_json" | "parse_json" | "json"), _) -> raise Give_up
-    | Method (recv, m, args) -> (
-        let rv = eval env recv in
-        match rv with
-        | (V_variant _ | V_list _) when m = "equals" -> V_bool (same rv (eval env (List.hd args).value))
-        | V_list items -> list_builtin items m (List.map (fun a -> (a.arg_name, eval env a.value)) args)
-        | V_builtin_error n when m = "message" -> V_string (List.assoc n builtin_messages)
-        | V_record (n, _) when m = "equals" && not (Hashtbl.mem c.methods_tbl (n, "equals")) ->
-            V_bool (same rv (eval env (List.hd args).value))
-        | V_record (n, _) when m = "message" && Hashtbl.mem c.methods_tbl (n, "message") ->
-            let f, _, _ = Hashtbl.find c.methods_tbl (n, "message") in
-            run f [ (receiver_name f, rv) ]
-        (* A contract's function: the one of the type the value really is. *)
-        | V_record (n, _) when (match recv.ty with Some (T_contract _) -> true | _ -> false) ->
-            let f, _, _ = Hashtbl.find c.methods_tbl (n, m) in
-            if f.is_async then raise Give_up;
-            run f ((receiver_name f, rv) :: args_of args)
-        (* A variant only knows its own name: its union is the one implementing the
-           contract that has it, when there is exactly one. *)
-        | V_variant v when (match recv.ty with Some (T_contract _) -> true | _ -> false) -> (
-            let cn = match recv.ty with Some (T_contract cn) -> cn | _ -> assert false in
-            let owners =
-              Hashtbl.fold
-                (fun n (d : union_decl) acc ->
-                  if List.mem_assoc cn d.uimplements && List.mem_assoc v d.variants then n :: acc
-                  else acc)
-                c.u.enums []
-            in
-            match owners with
-            | [ n ] ->
-                let f, _, _ = Hashtbl.find c.methods_tbl (n, m) in
-                if f.is_async then raise Give_up;
-                run f ((receiver_name f, rv) :: args_of args)
-            | _ -> raise Give_up)
-        (* A field holding a function: its parameters have the field's names. *)
-        | V_record (_, fs) when (match List.assoc_opt m fs with Some (V_lambda _) -> true | _ -> false) -> (
-            let av = args_of args in
-            match List.assoc m fs with
-            | V_lambda (l, cenv) when not l.l_async ->
-                run_body l.l_body (List.map (fun (n, _, _) -> (n, lookup av n)) l.l_params @ cenv)
-            | _ -> raise Give_up)
-        | _ ->
-        let av = args_of args in
-        match owner_of_method c.u c.methods_tbl (match recv.ty with Some t -> t | None -> raise Give_up) m with
-        | Some n ->
-            let f, _, _ = Hashtbl.find c.methods_tbl (n, m) in
-            if f.is_async then raise Give_up;
-            run f ((receiver_name f, rv) :: av)
-        | None -> builtin rv m av)
-    | Variant ("Boolean", v, _) -> V_bool (v = "True")
-    | Variant (n, v, None) when Hashtbl.mem c.u.enums n -> V_variant v
-    | Variant ("Maybe", "Some", Some p) -> V_some (eval env p)
-    | Variant ("Maybe", _, _) -> V_none
-    | Variant (_, "Ok", None) -> V_ok V_nothing
-    | Variant (_, "Ok", Some p) -> V_ok (eval env p)
-    | Variant (_, _, Some p) -> V_error (eval env p)
-    | Variant _ -> raise Give_up
-    | Try inner -> (
-        match eval env inner with V_ok v -> v | V_error er -> raise (Tried er) | _ -> raise Give_up)
-    | Match (scrutinee, arms) -> (
-        let sv = eval env scrutinee in
-        let matches a =
-          match (a.pattern, sv) with
-          | P_variant (_, "Ok"), V_ok _ | P_variant (_, "Error"), V_error _ -> true
-          | P_variant (_, "True"), V_bool true | P_variant (_, "False"), V_bool false -> true
-          | P_variant (_, "Some"), V_some _ | P_variant (_, "None"), V_none -> true
-          | P_variant (_, v), V_variant v' -> v = v'
-          | P_type n, (V_record _ | V_builtin_error _) ->
-              List.mem (error_name sv) (type_leaves c.u (resolve c.u { tname = n; targs = []; tpos = a.arm_pos; tfunc = None }))
-          | _ -> false
-        in
-        let a = match List.find_opt matches arms with Some a -> a | None -> raise Give_up in
-        let env =
-          match (a.binding, sv) with
-          | None, _ -> env
-          | Some (b, _, _), (V_ok v | V_error v | V_some v) -> (b, v) :: env
-          | Some _, _ -> raise Give_up
-        in
-        match a.body with Value b -> eval env b | Block (stmts, _) -> block env stmts)
-  and block env = function
-    | [] -> raise Give_up
-    | Yield (_, e) :: _ -> eval env e
-    | Return (_, { desc = Again inner; _ }) :: _ -> (
-        let values args = List.map (fun a -> (a.arg_name, eval env a.value)) args in
-        match (match inner.desc with Await c -> c | _ -> inner).desc with
-        | Method (r, _, args) ->
-            let rv = eval env r in
-            raise (Again_round (Some rv, values args))
-        | Static (_, _, args) | Static_of (_, _, Some args) -> raise (Again_round (None, values args))
-        | _ -> raise Give_up)
-    | Return (_, e) :: _ -> raise (Returned (eval env e))
-    | Variable (_, n, _, _, e) :: rest -> block ((n, eval env e) :: env) rest
-    | Expr_stmt e :: rest ->
-        ignore (eval env e);
-        block env rest
-  (* return again: a loop, like when the program runs (see interpret). *)
-  and run f env =
-    let env = ref env and result = ref None in
-    while Option.is_none !result do
-      match run_body f.body !env with
-      | v -> result := Some v
-      | exception Again_round (rv, av) ->
-          env := (match (rv, f.owner) with Some v, Receiver (r, _, _) -> (r, v) :: av | _ -> av)
-    done;
-    Option.get !result
-  and run_body body env = try ignore (block env body); raise Give_up with Returned v -> v | Tried er -> V_error er
-  and apply fn (inputs : value list) =
-    match fn with
-    | V_lambda (l, cenv) -> run_body l.l_body (List.map2 (fun (n, _, _) v -> (n, v)) l.l_params inputs @ cenv)
-    | _ -> raise Give_up
-  and list_builtin items m av =
-    let arg n = lookup av n in
-    match m with
-    | "length" -> V_int (Int64.of_int (List.length items))
-    | "is_empty" -> V_bool (items = [])
-    | "get" -> (
-        match arg "index" with
-        | V_int i when i >= 0L && i < Int64.of_int (List.length items) -> V_some (List.nth items (Int64.to_int i))
-        | V_int _ -> V_none
-        | _ -> raise Give_up)
-    | "first" -> ( match items with x :: _ -> V_some x | [] -> V_none)
-    | "last" -> ( match List.rev items with x :: _ -> V_some x | [] -> V_none)
-    | "find" -> (
-        match List.find_opt (fun x -> apply (arg "with") [ x ] = V_bool true) items with
-        | Some x -> V_some x
-        | None -> V_none)
-    | "append" -> V_list (items @ [ arg "value" ])
-    | "join" -> (
-        match arg "separator" with
-        | V_string sep -> V_string (String.concat sep (List.map (function V_string x -> x | _ -> raise Give_up) items))
-        | _ -> raise Give_up)
-    | "to_path" -> path_from_values items
-    | "sum" -> (
-        let step total item =
-          match (total, item) with
-          | V_ok (V_int a), V_int b -> ( match integer_add a b with Some x -> V_ok (V_int x) | None -> V_error (V_builtin_error "OverflowError"))
-          | V_ok (V_float a), V_float b ->
-              let x = a +. b in
-              if Float.is_finite x then V_ok (V_float (if x = 0.0 then 0.0 else x)) else V_error (V_builtin_error "OverflowError")
-          | V_ok (V_decimal (da, sa)), V_decimal (db, sb) -> (
-              match decimal_add checked_add (da, sa) (db, sb) with
-              | Some (d, s) -> V_ok (V_decimal (d, s))
-              | None -> V_error (V_builtin_error "OverflowError"))
-          | (V_error _ as er), _ -> er
-          | _ -> raise Give_up
-        in
-        match items with
-        | [] -> raise Give_up
-        | V_float _ :: _ -> List.fold_left step (V_ok (V_float 0.0)) items
-        | V_decimal _ :: _ -> List.fold_left step (V_ok (V_decimal (0L, 0))) items
-        | _ -> List.fold_left step (V_ok (V_int 0L)) items)
-    | "map" -> V_list (List.map (fun x -> apply (arg "with") [ x ]) items)
-    | "filter" -> V_list (List.filter (fun x -> apply (arg "with") [ x ] = V_bool true) items)
-    | "aggregate" ->
-        let f = arg "with" in
-        let rec go total = function
-          | [] -> total
-          | x :: rest -> (
-              match total with
-              | V_error _ -> total
-              | V_ok t -> go (apply f [ x; t ]) rest
-              | t -> go (apply f [ x; t ]) rest)
-        in
-        (* A fallible total starts as Result.Ok(start). *)
-        let start = arg "start" in
-        (match items with
-         | [] -> raise Give_up  (* the result type is not known here *)
-         | x :: rest -> (
-             match apply f [ x; start ] with
-             | (V_ok _ | V_error _) as first -> go first rest
-             | first -> go first rest))
-    | _ -> raise Give_up
-  in
-  let attempt thunk =
-    fuel := 100_000;
-    try Some (thunk ()) with Give_up | Not_found | Stack_overflow -> None
-  in
-  errors := [];
-  List.iter
-    (fun ((call : expr), name, _) ->
-      recover () @@ fun () ->
-      match attempt (fun () -> eval [] call) with
-      | Some (V_error er) ->
-          let n = error_name er in
-          let message =
-            match Hashtbl.find_opt c.methods_tbl (n, "message") with
-            | Some (f, _, _) -> (
-                match attempt (fun () -> run f [ (receiver_name f, er) ]) with
-                | Some (V_string m) -> Some m
-                | _ -> None)
-            | None -> None
-          in
-          fail call.pos
-            (match message with
-             | Some m -> sprintf "%s(...) always fails with these values, with %s:\n%s" name n m
-             | None -> sprintf "%s(...) always fails with these values, with %s." name n)
-      | Some _ -> ()
-      | None -> (
-          match Hashtbl.find c.ctors name with
-          | _, _, T_result _ ->
-              fail call.pos
-                (sprintf
-                   "%s(...) could not be checked at compile time: %s.new takes too long with these values.\n\
-                    Put a value in a variable first to check it when the program runs."
-                   name name)
-          | _ -> ()))
-    c.pending;
-  stop_on_errors ()
-
-(* ---------- JSON for vexc --run ----------
+(* ---------- JSON for running code ----------
 
    The same reading and writing as the C runtime's (json_runtime), step by step, so both
    give the same values and the same messages. *)
@@ -7219,9 +6882,8 @@ type jvalue =
 
 exception Json_problem of int * string
 
-(* A text in quotes, with quotes, backslashes and control characters escaped. *)
-let json_quote s =
-  let b = Buffer.create (String.length s + 2) in
+(* Writes a text in quotes, with quotes, backslashes and control characters escaped. *)
+let json_add_quoted b s =
   Buffer.add_char b '"';
   String.iter
     (fun c ->
@@ -7236,7 +6898,11 @@ let json_quote s =
       | c when Char.code c < 0x20 -> Buffer.add_string b (sprintf "\\u%04x" (Char.code c))
       | c -> Buffer.add_char b c)
     s;
-  Buffer.add_char b '"';
+  Buffer.add_char b '"'
+
+let json_quote s =
+  let b = Buffer.create (String.length s + 2) in
+  json_add_quoted b s;
   Buffer.contents b
 
 (* The fewest digits that read back as the same Float, and a dot: 2.0, 0.1, 1e+300. *)
@@ -7464,8 +7130,10 @@ let json_decimal t path =
   if !big || !scale > max_scale then json_number_error t path " does not fit in a Decimal (at most 18 digits after the dot).";
   ((if negative then Int64.neg !m else !m), !scale)
 
-(* A value read from JSON into the type t, or Json_wrong saying where it does not fit. *)
-let rec json_read (u : unions) (t : ty) (j : jvalue) (path : json_step list) : value =
+(* A value read from JSON into the type t, or Json_wrong saying where it does not fit. Each
+   object's fields are counted before they are made (see the interpreter's limits). *)
+let rec json_read (u : unions) ~(count : int -> unit) (t : ty) (j : jvalue) (path : json_step list) : value =
+  let json_read = json_read ~count in
   let in_order f l = List.rev (List.fold_left (fun acc x -> f x :: acc) [] l) in
   match (t, j) with
   | T_string, Jv_text s -> V_string s
@@ -7505,6 +7173,7 @@ let rec json_read (u : unions) (t : ty) (j : jvalue) (path : json_step list) : v
   | T_user (n, args), _ ->
       let entries = json_entries j path in
       let fs = fields_of_t u n args in
+      count (List.length fs);
       let got = Hashtbl.create 8 in
       List.iter
         (fun (k, x) ->
@@ -7527,33 +7196,36 @@ let rec json_read (u : unions) (t : ty) (j : jvalue) (path : json_step list) : v
             fs )
   | _ -> failwith ("no JSON form: " ^ show_ty t)
 
-(* A value of type t written as JSON, without spaces, the fields in their declared order. *)
-let rec json_write (u : unions) (b : Buffer.t) (t : ty) (v : value) =
+(* A value of type t written as JSON, without spaces, the fields in their declared order.
+   How long the JSON may be after each part is said before writing it (see the interpreter's
+   limits): a character takes up to 6 bytes, like \u0001. *)
+let rec json_write (u : unions) ~(count : int -> unit) (b : Buffer.t) (t : ty) (v : value) =
   let add = Buffer.add_string b in
+  let quoted s = count (Buffer.length b + (6 * String.length s)); json_add_quoted b s in
+  let write = json_write u ~count b in
   let each f l = List.iteri (fun i x -> if i > 0 then add ","; f x) l in
   match (t, v) with
-  | T_string, V_string s -> add (json_quote s)
+  | T_string, V_string s -> quoted s
   | T_integer, V_int n -> add (Int64.to_string n)
   | T_float, V_float f -> add (json_float_text f)
   | T_decimal, V_decimal (d, s) -> add (decimal_text (d, s))
   | T_boolean, V_bool x -> add (if x then "true" else "false")
-  | T_enum _, V_enum (_, x) -> add (json_quote x)
+  | T_enum _, V_enum (_, x) -> quoted x
   | T_maybe _, V_none -> add "null"
-  | T_maybe i, V_some x -> json_write u b i x
+  | T_maybe i, V_some x -> write i x
   | T_list i, V_list xs ->
       add "[";
-      each (json_write u b i) xs;
+      each (fun x -> count (Buffer.length b); write i x) xs;
       add "]"
   | T_map (_, w), V_map m ->
       add "{";
-      each (fun (k, x) -> (match k with V_string k -> add (json_quote k) | _ -> failwith "a JSON key"); add ":"; json_write u b w x) m;
+      each (fun (k, x) -> (match k with V_string k -> quoted k | _ -> failwith "a JSON key"); add ":"; write w x) m;
       add "}"
   | T_user (n, args), V_record (_, fs) ->
       add "{";
-      each (fun (f, ft) -> add (json_quote (json_key u n f)); add ":"; json_write u b ft (List.assoc f fs)) (fields_of_t u n args);
+      each (fun (f, ft) -> quoted (json_key u n f); add ":"; write ft (lookup fs f)) (fields_of_t u n args);
       add "}"
   | _ -> failwith ("no JSON form: " ^ show_ty t)
-
 
 (* The C runtime of JSON, only in programs that read or write it. A text is first read
    whole into a tree on the C heap (vex_Json), then into the program's type by a function
@@ -18686,16 +18358,108 @@ let random_below n = Int64.to_int (random_between 0L (Int64.of_int (n - 1)))
 (* Called every 10,000 steps of a program: the playground gives the page a turn there. *)
 let on_steps : (unit -> unit) ref = ref ignore
 
-(* Starts a program as the first task; the exit code is there once its tasks ended. *)
-let start_program (prog : program) (c : checked) ~(print : string -> unit) : int option ref =
+(* ---------- Running Vex code ----------
+
+   One interpreter runs programs, with vexc --run and in the playground, and the
+   constructors the compiler checks (see evaluate_constructors). It gives what the C runtime
+   gives: a compiled program does not look again at what the compiler checked. *)
+
+(* What a constructor run by the compiler may still use: steps, items and characters read by
+   built-in functions, bytes of the texts and lists built, and calls inside one another. And
+   the constructor calls already refused, each with its arguments. *)
+type limits = {
+  mutable steps : int;
+  mutable reads : int;
+  mutable bytes : int;
+  mutable calls : int;
+  mutable refused : (string * arg list) list;
+}
+
+(* Why it cannot go on: it used one of them up, or called a function whose result changes
+   at each run. *)
+type stopped = Too_long | Too_large | Too_deep | Changing of string
+
+exception Constructor_stopped of stopped
+
+type interpreter = {
+  values : arg list -> (string * value) list;
+  construct : string -> (string * value) list -> value;  (* what a type's new gives *)
+  message_of : value -> string;  (* an error's message *)
+  body : stmt list -> value;  (* what statements return *)
+}
+
+(* Runs a program without limits, or a constructor within some. A constructor never waits,
+   prints, or reads anything: new is not async, and every function that does is. *)
+let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   let u = c.u in
-  let turn = ref 10_000 in
-  let lookup env n = match List.assoc_opt n env with Some v -> v | None -> failwith ("no value named " ^ n) in
+  let checking = limits <> None in
+  let left = match limits with Some l -> l | None -> { steps = 10_000; reads = 0; bytes = 0; calls = 0; refused = [] } in
+  let stop why = raise (Constructor_stopped why) in
+  let out_of_steps () =
+    if checking then stop Too_long;
+    left.steps <- 10_000;
+    !on_steps ()
+  in
+  (* These only count while checking a constructor, and before the work is done: a single
+     call can go through a long list many times, or make a text far longer than the code. *)
+  let read n =
+    if checking then begin
+      if n > left.reads then stop Too_long;
+      left.reads <- left.reads - n
+    end
+  in
+  (* n items of so many bytes each, never multiplied first: an int has 32 bits in the browser. *)
+  let build ?(each = 1) n =
+    if checking then begin
+      if n > left.bytes / each then stop Too_large;
+      left.bytes <- left.bytes - (n * each)
+    end
+  in
+  (* The texts about to be joined into a new one. *)
+  let build_text separator texts =
+    if checking then List.iter (fun s -> read 1; build (String.length s + String.length separator)) texts
+  in
+  let join separator texts = build_text separator texts; String.concat separator texts in
+  (* What a value holds, in items, or in groups of 4 characters. *)
+  let size = function
+    | V_string s | V_symbol s | V_bytes s | V_path s -> (String.length s / 4) + 1
+    | V_list l | V_set l -> List.length l
+    | V_map l -> List.length l
+    | V_http_request { r_body = s; _ } | V_http_response { s_body = s; _ } -> (String.length s / 4) + 1
+    | _ -> 0
+  in
+  let count_given av = if checking then List.iter (fun (_, v) -> read (size v)) av in
+  let count_call m rv av =
+    count_given av;
+    match (rv, m) with
+    | _, ("is_empty" | "first" | "starts_with" | "ends_with") | V_bytes _, ("get" | "length") | (V_string _ | V_symbol _ | V_path _), "to_string" | V_string _, "to_bytes" -> ()
+    (* A text read symbol by symbol, then given as a list, each item with its own text. *)
+    | V_string s, "length" -> read (2 * String.length s)
+    | V_string s, ("to_symbols" | "split") | V_symbol s, "codes" | V_bytes s, "to_integers" ->
+        read (2 * String.length s);
+        build ~each:64 (String.length s)
+    | V_map l, "entries" -> read (List.length l); build ~each:144 (List.length l)
+    | _ -> read (size rv)
+  in
+  (* What it built, but not a text it only gives as another type. *)
+  let count_result m v =
+    match (m, match v with V_ok v -> v | v -> v) with
+    | ("to_string" | "to_bytes" | "text" | "body"), _ -> ()
+    | _, (V_string s | V_bytes s | V_path s) -> build (String.length s)
+    | _, (V_list l | V_set l) -> build ~each:24 (List.length l)
+    | _, V_map l -> build ~each:48 (List.length l)
+    | _ -> ()
+  in
   let field v f =
     match v with
-    | V_record (_, fs) -> ( match List.assoc_opt f fs with Some v -> v | None -> failwith ("no field " ^ f))
+    | V_record (_, fs) -> lookup fs f
     | V_quantity (n, value, unit) -> if f = "value" then V_int value else V_enum (n ^ "Unit", unit)
     | _ -> failwith ("no record for the field " ^ f)
+  in
+  let path_from items =
+    let parts = List.map (function V_string s -> s | _ -> failwith "a path's part") items in
+    build_text "/" parts;
+    match path_of_parts parts with Some p -> V_ok (V_path p) | None -> V_error (V_builtin_error "InvalidPathError")
   in
   let ty_of (e : expr) = match e.ty with Some t -> t | None -> failwith "an expression without a type" in
   (* The name of the type a value really is, for a match on types and for dispatch. *)
@@ -18705,34 +18469,42 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | V_enum (n, _) -> n
     | _ -> failwith "a value without a declared type"
   in
+  (* Equal values, compared by their types' rules. *)
   let rec same a b =
-    let fields fa fb =
-      List.length fa = List.length fb
-      && List.for_all (fun (k, v) -> match List.assoc_opt k fb with Some w -> same v w | None -> false) fa
-    in
-    let has items x = List.exists (same x) items in
+    if checking then read 1;
     match (a, b) with
-    | V_enum (x, v), V_enum (y, w) -> x = y && v = w
-    | V_record (x, fa), V_record (y, fb) -> x = y && fields fa fb
-    | V_list xs, V_list ys -> List.length xs = List.length ys && List.for_all2 same xs ys
-    | V_some x, V_some y -> same x y
+    | V_int x, V_int y -> Int64.equal x y
+    | (V_string x, V_string y | V_symbol x, V_symbol y | V_bytes x, V_bytes y | V_path x, V_path y) ->
+        if checking then read (String.length x / 32);
+        String.equal x y
+    | V_enum (x, v), V_enum (y, w) -> String.equal v w && String.equal x y
     | V_decimal (da, sa), V_decimal (db, sb) -> decimal_compare (da, sa) (db, sb) = 0
-    | V_map xs, V_map ys ->
-        List.length xs = List.length ys
-        && List.for_all (fun (k, v) -> match List.find_opt (fun (k', _) -> same k k') ys with Some (_, w) -> same v w | None -> false) xs
-    | V_set xs, V_set ys -> List.length xs = List.length ys && List.for_all (has ys) xs
     | V_float x, V_float y -> x = y
+    | V_bool x, V_bool y -> x = y
+    | V_record (x, fa), V_record (y, fb) -> String.equal x y && List.for_all (fun (f, v) -> same v (lookup fb f)) fa
+    | V_list xs, V_list ys -> List.compare_lengths xs ys = 0 && List.for_all2 same xs ys
+    | V_some x, V_some y -> same x y
+    | V_none, V_none | V_nothing, V_nothing -> true
+    (* In any order: the keys of a map, and the values of a set, are there once. *)
+    | V_map xs, V_map ys ->
+        List.compare_lengths xs ys = 0
+        && List.for_all (fun (k, v) -> match find_key ys k with Some (_, w) -> same v w | None -> false) xs
+    | V_set xs, V_set ys -> List.compare_lengths xs ys = 0 && List.for_all (fun x -> List.exists (same x) ys) xs
     | V_quantity _, V_quantity _ -> total_of a = total_of b
-    | _ -> a = b
-  in
-  let find_key m k = List.find_opt (fun (k', _) -> same k k') m in
+    | (V_some _ | V_none), (V_some _ | V_none) -> false
+    (* The values of a union, of two of its types. *)
+    | (V_record _ | V_enum _), (V_record _ | V_enum _) -> false
+    | _ -> failwith "values that cannot be compared"
+  and find_key m k = List.find_opt (fun (k', _) -> same k k') m in
+  let is_true = function V_bool b -> b | _ -> failwith "not a Boolean" in
   (* A value as Vex writes it, in the message of a failed Assert.equal. *)
   let rec show t v =
+    read 1;
     match (t, v) with
     | T_integer, V_int n -> Int64.to_string n
     | T_float, V_float f -> float_text f
     | T_decimal, V_decimal (d, s) -> decimal_text (d, s)
-    | T_string, V_string s -> "\"" ^ s ^ "\""
+    | T_string, V_string s -> join "" [ "\""; s; "\"" ]
     | T_symbol, V_symbol s -> "Symbol(value = \"" ^ s ^ "\")"
     | T_bytes, V_bytes b -> bytes_text b
     | T_boolean, V_bool b -> if b then "Boolean.True" else "Boolean.False"
@@ -18741,35 +18513,70 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | _, V_enum (n, x) -> n ^ "." ^ x
     | T_oneof _, V_record (n, _) | T_contract _, V_record (n, _) -> show (T_user (n, [])) v
     | T_user (n, args), V_record (_, fs) ->
-        let shown = List.map (fun (f, ft) -> f ^ " = " ^ show ft (List.assoc f fs)) (fields_of_t u n args) in
-        if shown = [] then n ^ " {}" else n ^ " { " ^ String.concat ", " shown ^ " }"
+        let shown = List.map (fun (f, ft) -> f ^ " = " ^ show ft (lookup fs f)) (fields_of_t u n args) in
+        if shown = [] then n ^ " {}" else n ^ " { " ^ join ", " shown ^ " }"
     | T_list _, V_list [] -> show_ty t ^ "()"
-    | T_list i, V_list items -> "[" ^ String.concat ", " (List.map (show i) items) ^ "]"
+    | T_list i, V_list items -> "[" ^ join ", " (List.map (show i) items) ^ "]"
     | T_map (k, w), V_map m ->
-        if m = [] then show_ty t ^ "()" else "[" ^ String.concat ", " (List.map (fun (a, b) -> show k a ^ ": " ^ show w b) m) ^ "]"
+        if m = [] then show_ty t ^ "()" else "[" ^ join ", " (List.map (fun (a, b) -> show k a ^ ": " ^ show w b) m) ^ "]"
     | T_set i, V_set items ->
         if items = [] then sprintf "Set<%s>()" (show_ty i)
-        else "[" ^ String.concat ", " (List.map (show i) items) ^ "].to_set()"
-    | T_entry (k, w), V_record (_, fs) -> sprintf "Entry(key = %s, value = %s)" (show k (List.assoc "key" fs)) (show w (List.assoc "value" fs))
+        else "[" ^ join ", " (List.map (show i) items) ^ "].to_set()"
+    | T_entry (k, w), V_record (_, fs) -> sprintf "Entry(key = %s, value = %s)" (show k (lookup fs "key")) (show w (lookup fs "value"))
     | T_maybe _, V_none -> "Maybe.None"
-    | T_maybe i, V_some x -> "Maybe.Some(value = " ^ show i x ^ ")"
+    | T_maybe i, V_some x -> join "" [ "Maybe.Some(value = "; show i x; ")" ]
     | _ -> failwith ("cannot show a value of type " ^ show_ty t)
   in
   let error n = V_error (V_builtin_error n) in
-  let message_of call er =
-    match er with
-    | V_builtin_error n -> List.assoc n builtin_messages
-    | V_message_error (_, m) -> m
-    | V_record (n, _) -> ( match call n "message" er [] with V_string m -> m | _ -> failwith "message")
-    | _ -> failwith "not an error"
+  let json_text t v =
+    let b = Buffer.create 64 in
+    json_write u ~count:(fun size -> if checking then (read 8; if size > left.bytes then stop Too_large)) b t v;
+    build (Buffer.length b);
+    V_string (Buffer.contents b)
+  in
+  (* A text read into the type a call to parse_json or json gives. *)
+  let read_json (e : expr) s =
+    let t = match ty_of e with T_result (t, _) -> t | _ -> failwith "no type to read" in
+    read (8 * String.length s);
+    build ~each:64 (String.length s);
+    match json_parse_text s with
+    | Error m -> V_error (V_message_error ("JsonSyntaxError", m))
+    | Ok j -> (
+        try V_ok (json_read u ~count:(fun fields -> read (4 * fields); build ~each:48 fields) t j [])
+        with Json_wrong (k, m) -> V_error (V_message_error (k, m)))
+  in
+  (* The functions a project added to a built-in type: most programs have none. *)
+  let extends = Hashtbl.fold (fun (t, _) _ found -> found || List.mem t extensible_names) c.methods_tbl false in
+  let extension rv m =
+    if not extends then None
+    else
+      let find t = Hashtbl.find_opt c.methods_tbl (t, m) in
+      match rv with
+      | V_int _ -> find "Integer"
+      | V_float _ -> find "Float"
+      | V_decimal _ -> find "Decimal"
+      | V_symbol _ -> find "Symbol"
+      | V_string _ -> find "String"
+      | V_bool _ -> find "Boolean"
+      | _ -> None
+  in
+  (* The types a pattern stands for: its own, or those of its union. *)
+  let types_of_pattern = Hashtbl.create 16 in
+  let is_type n arm_pos v =
+    let types =
+      match Hashtbl.find_opt types_of_pattern n with
+      | Some types -> types
+      | None ->
+          let leaves = type_leaves u (resolve u { tname = n; targs = []; tpos = arm_pos; tfunc = None }) in
+          let types = if leaves = [] then [ n ] else leaves in
+          Hashtbl.add types_of_pattern n types;
+          types
+    in
+    List.exists (String.equal (type_name v)) types
   in
   let rec eval env (e : expr) : value =
-    decr turn;
-    if !turn = 0 then begin
-      turn := 10_000;
-      !on_steps ()
-    end;
-    let args_of args = List.map (fun a -> (a.arg_name, eval env a.value)) args in
+    left.steps <- left.steps - 1;
+    if left.steps <= 0 then out_of_steps ();
     match e.desc with
     | Method_of _ -> failwith "parse_json<...> and json<...> are checked first"
     | Int n -> V_int n
@@ -18779,27 +18586,24 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | Symbol_lit s -> V_symbol s
     | Bytes_lit b -> V_bytes b
     | Text parts ->
-        V_string
-          (String.concat ""
-             (List.map
-                (function
-                  | Lit s -> s
-                  | Interp it -> (
-                      let v = List.fold_left field (lookup env it.var) it.fields in
-                      match v with
-                      | V_int n -> Int64.to_string n
-                      | V_float f -> float_text f
-                      | V_decimal (d, s) -> decimal_text (d, s)
-                      | V_bool b -> if b then "true" else "false"
-                      | V_string s | V_symbol s | V_path s -> s
-                      | _ -> ( match call_method (type_name v) "to_string" v [] with V_string s -> s | _ -> failwith "to_string")))
-                parts))
+        let text = function
+          | Lit s -> s
+          | Interp it -> (
+              match List.fold_left field (lookup env it.var) it.fields with
+              | V_int n -> Int64.to_string n
+              | V_float f -> float_text f
+              | V_decimal (d, s) -> decimal_text (d, s)
+              | V_bool b -> if b then "true" else "false"
+              | V_string s | V_symbol s | V_path s -> s
+              | v -> ( match call_method (type_name v) "to_string" v [] with V_string s -> s | _ -> failwith "to_string"))
+        in
+        V_string (join "" (List.map text parts))
     | Var n -> lookup env n
     | Call ("Test", args) ->
-        let av = args_of args in
+        let av = args_of env args in
         (match lookup av "name" with V_string n -> V_test (n, lookup av "run") | _ -> failwith "Test")
     | Call (("Entry" | "[entry]"), args) ->
-        let av = args_of args in
+        let av = args_of env args in
         V_record ("Entry", [ ("key", lookup av "key"); ("value", lookup av "value") ])
     | Call ("[map]", [ a ]) -> (
         match eval env a.value with
@@ -18810,192 +18614,55 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | Call ("File", [ a ]) -> ( match eval env a.value with V_path p -> V_file p | _ -> failwith "File")
     | Call ("Directory", [ a ]) -> ( match eval env a.value with V_path p -> V_directory p | _ -> failwith "Directory")
     | Call ((("Duration" | "FileSize") as n), args) ->
-        make_quantity n (args_of args) ~checked:(match e.ty with Some (T_result _) -> false | _ -> true)
+        make_quantity n (args_of env args) ~checked:(match e.ty with Some (T_result _) -> false | _ -> true)
     | Call ("HttpServer", args) -> (
-        let av = args_of args in
+        let av = args_of env args in
         match (lookup av "port", lookup av "max_body_size", lookup av "header_timeout", lookup av "stop_timeout") with
         | V_int port, body, header, stop -> V_http_server (port, total_of body, total_of header, total_of stop)
         | _ -> failwith "HttpServer")
     | Call ("HttpRequest", args) -> (
-        let av = args_of args in
+        let av = args_of env args in
         match (lookup av "method", lookup av "url", lookup av "body") with
-        | V_enum (_, m), V_string url, V_bytes body -> V_http_request (http_request_new m url body)
+        | V_enum (_, m), V_string url, V_bytes body ->
+            (* Each name of its query is looked for among those before it. *)
+            if checking then begin
+              let names = String.fold_left (fun n c -> if c = '&' then n + 1 else n) 0 url in
+              build ~each:64 (String.length url);
+              read (if names > 10_000 then max_int else names * names)
+            end;
+            V_http_request (http_request_new m url body)
         | _ -> failwith "HttpRequest")
     | Call ("Stop", []) -> V_stop { fired = false; on_signal = false }
     | Call ("WebSocketRoom", args) -> (
-        match lookup (args_of args) "capacity" with
+        match lookup (args_of env args) "capacity" with
         | V_int n -> V_web_socket_room { room_capacity = Int64.to_int n; members = [] }
         | _ -> failwith "WebSocketRoom")
-    | Static ("Stop", "on_signal", []) -> V_stop { fired = false; on_signal = true }
-    | Static ("HttpResponse", "websocket", args) -> (
-        let av = args_of args in
-        let handler = lookup av "handler" in
-        let run ws =
-          match apply handler [ V_web_socket ws ] with
-          | V_record (_, fs) -> (
-              match (List.assoc "code" fs, List.assoc "reason" fs) with V_int c, V_string why -> (Int64.to_int c, why) | _ -> failwith "WebSocketClose")
-          | _ -> failwith "handler"
-        in
-        match (lookup av "origins", lookup av "max_message_size", lookup av "ping_every") with
-        | V_list origins, max, ping ->
-            let origins = List.map (function V_string o -> o | _ -> failwith "origins") origins in
-            V_http_response
-              { s_status = "UpgradeRequired"; s_broken = false; s_headers = []; s_body = "";
-                s_open = Some { o_origins = origins; o_max = total_of max; o_ping = total_of ping; o_handler = run } }
-        | _ -> failwith "websocket")
-    | Static ("HttpResponse", m, args) -> (
-        let av = args_of args in
-        let status = match lookup av "status" with V_enum (_, s) -> s | _ -> failwith "HttpResponse" in
-        let make kind body = V_http_response { s_status = status; s_broken = false; s_headers = [ ("content-type", kind) ]; s_body = body; s_open = None } in
-        match m with
-        | "text" -> ( match lookup av "content" with V_string t -> make "text/plain; charset=utf-8" t | _ -> failwith "text")
-        | "html" -> ( match lookup av "content" with V_string t -> make "text/html; charset=utf-8" t | _ -> failwith "html")
-        | "json" ->
-            let v = List.find (fun a -> a.arg_name = "content") args in
-            let b = Buffer.create 64 in
-            json_write u b (ty_of v.value) (lookup av "content");
-            make "application/json" (Buffer.contents b)
-        | _ -> (
-            match (lookup av "content", lookup av "content_type") with
-            | V_bytes b, V_string t ->
-                V_http_response { s_status = status; s_broken = not (http_content_type_valid t); s_headers = [ ("content-type", t) ]; s_body = b; s_open = None }
-            | _ -> failwith "bytes"))
+    | Static (n, m, args) -> ( match Hashtbl.find_opt c.statics (n, m) with Some (f, _, _) -> run f (args_of env args) | None -> static env n m args)
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, _, cret) -> (
-            match run f (args_of args) with
-            (* Proved valid while compiling: the value, out of its Result. *)
-            | V_ok v when is_result cret && not (is_result (ty_of e)) -> v
-            | v -> v)
-        | None when List.mem name error_types -> V_builtin_error name
-        | None -> record name (args_of args))
-    | Call (name, args) -> apply_named (lookup env name) (args_of args)
-    | Construct (name, args) -> record name (args_of args)
+            if checking && List.exists (fun (n, a) -> n = name && a == args) left.refused then raise Already_reported;
+            let v = run f (args_of env args) in
+            if not (is_result cret) || is_result (ty_of e) then v
+            else
+              (* Checked by the compiler: the value itself, out of its Result. *)
+              match v with
+              | V_ok v -> v
+              | V_error _ -> raise Already_reported
+              | _ -> failwith "new")
+        | None -> record name (args_of env args))
+    | Call (name, args) -> apply_named (lookup env name) (args_of env args)
+    | Construct (name, args) -> record name (args_of env args)
     | List_lit items -> V_list (List.map (eval env) items)
     | Lambda l -> V_lambda (l, env)
     | Box (inner, _) | Widen (inner, _) -> eval env inner
     | Field (inner, f) -> field (eval env inner) f
-    | Static (n, m, args) when Hashtbl.mem c.statics (n, m) ->
-        let f, _, _ = Hashtbl.find c.statics (n, m) in
-        run f (args_of args)
     | Static_of (_, "", Some [ { value = { desc = Int n; _ }; _ } ]) ->
         V_channel { items = Queue.create (); capacity = n; receivers = []; senders = [] }
     | Static_of (te, m, args) ->
         let f, _, _ = Hashtbl.find c.statics (te.tname, m) in
-        run f (args_of (Option.value ~default:[] args))
-    | Static ("Output", "log", [ a ]) -> (
-        wait_for Output;
-        match eval env a.value with
-        | V_string s -> ( match print s with () -> V_ok V_nothing | exception Unix.Unix_error (e, _, _) -> error (output_error e))
-        | _ -> failwith "Output.log")
-    | Static ("Input", "line", []) -> (
-        wait_for Input_line;
-        match read_input_line () with
-        | Ok None -> V_ok V_none
-        | Ok (Some line) -> V_ok (V_some (V_string line))
-        | Error name -> error name)
-    | Static ("Input", "lines", []) -> V_input_reader { state = Unread }
-    (* Always through the scheduler, so even a sleep of 0 gives the other tasks a turn. *)
-    | Static ("Clock", "sleep", [ a ]) ->
-        let ms = total_of (eval env a.value) in
-        Effect.perform (Wait (Time (Unix.gettimeofday () +. (Int64.to_float ms /. 1000.))));
-        V_nothing
-    | Static ("Symbol", "from_codes", [ a ]) -> (
-        let codes =
-          match eval env a.value with
-          | V_list items ->
-              List.map (function V_int n when n >= 0L && n <= 0x10FFFFL -> Int64.to_int n | _ -> -1) items
-          | _ -> failwith "from_codes"
-        in
-        match symbol_of_codes codes with Some r -> V_ok (V_symbol r) | None -> error "ConversionError")
-    | Static ("Bytes", "from_integers", [ a ]) -> (
-        match eval env a.value with V_list items -> bytes_of_integers items | _ -> failwith "from_integers")
-    | Static ("Path", "from_parts", [ a ]) -> (
-        match eval env a.value with V_list items -> path_from_values items | _ -> failwith "from_parts")
-    | Static ("Random", "integer", args) -> (
-        let av = args_of args in
-        match (lookup av "minimum", lookup av "maximum") with
-        | V_int a, V_int b -> if a > b then error "EmptyRangeError" else V_ok (V_int (random_between a b))
-        | _ -> failwith "Random.integer")
-    | Static ("Random", "decimal", args) -> (
-        let av = args_of args in
-        match (lookup av "minimum", lookup av "maximum", lookup av "scale") with
-        | V_decimal (da, sa), V_decimal (db, sb), V_int scale ->
-            if scale < 0L || scale > 18L then error "OverflowError"
-            else
-              let scale = Int64.to_int scale in
-              (* The bounds at that scale, never rounded outside: None past 64 bits, with its side. *)
-              let bound d s up =
-                if scale >= s then (match checked_mul d (pow10 (scale - s)) with Some x -> `In x | None -> if d > 0L then `Above else `Below)
-                else
-                  let q = pow10 (s - scale) in
-                  let x = Int64.div d q and r = Int64.rem d q in
-                  `In (if r <> 0L && up && d > 0L then Int64.add x 1L else if r <> 0L && (not up) && d < 0L then Int64.sub x 1L else x)
-              in
-              let rank = function `Below -> (0, 0L) | `In x -> (1, x) | `Above -> (2, 0L) in
-              let low = bound da sa true and high = bound db sb false in
-              if compare (rank low) (rank high) > 0 then error "EmptyRangeError"
-              else (
-                match (low, high) with
-                | `In l, `In h -> V_ok (V_decimal (random_between l h, scale))
-                | _ -> error "OverflowError")
-        | _ -> failwith "Random.decimal")
-    | Static ("Random", "boolean", []) -> V_bool (Char.code (!random_source 1).[0] land 1 = 1)
-    | Static ("Random", "bytes", [ a ]) -> (
-        match eval env a.value with
-        | V_int n when n < 0L -> error "NegativeLengthError"
-        | V_int n -> V_ok (V_bytes (!random_source (Int64.to_int n)))
-        | _ -> failwith "Random.bytes")
-    | Static ("Random", "pick", [ a ]) -> (
-        match eval env a.value with
-        | V_list [] -> V_none
-        | V_list items -> V_some (List.nth items (random_below (List.length items)))
-        | _ -> failwith "Random.pick")
-    | Static ("Random", "shuffle", [ a ]) -> (
-        match eval env a.value with
-        | V_list items ->
-            let arr = Array.of_list items in
-            for i = Array.length arr - 1 downto 1 do
-              let j = random_below (i + 1) in
-              let x = arr.(i) in
-              arr.(i) <- arr.(j);
-              arr.(j) <- x
-            done;
-            V_list (Array.to_list arr)
-        | _ -> failwith "Random.shuffle")
-    | Static ("Test", "run", [ a ]) -> (
-        match eval env a.value with
-        | V_list tests ->
-            let passed = ref 0 and failed = ref 0 and output_ok = ref true in
-            let print line =
-              wait_for Output;
-              try print line with Unix.Unix_error _ -> output_ok := false
-            in
-            List.iter
-              (function
-                | V_test (name, run) -> (
-                    match apply_named run [] with
-                    | V_ok _ -> incr passed; print ("\xe2\x9c\x93 " ^ name)
-                    | V_error er -> incr failed; print ("\xe2\x9c\x97 " ^ name ^ ": " ^ message_of call_method er)
-                    | _ -> failwith "a test gave no Result")
-                | _ -> failwith "Test.run")
-              tests;
-            print (sprintf "%d passed, %d failed" !passed !failed);
-            V_int (if !failed = 0 && !output_ok then 0L else 1L)
-        | _ -> failwith "Test.run")
-    | Static ("Assert", m, args) -> (
-        let av = args_of args in
-        let assertion ok message = if ok then V_ok V_nothing else V_error (V_message_error ("AssertionError", message)) in
-        match m with
-        | "true" -> assertion (lookup av "value" = V_bool true) "Expected Boolean.True, but got Boolean.False."
-        | "false" -> assertion (lookup av "value" = V_bool false) "Expected Boolean.False, but got Boolean.True."
-        | "fail" -> ( match lookup av "message" with V_string s -> V_error (V_message_error ("AssertionError", s)) | _ -> failwith "Assert.fail")
-        | "equal" ->
-            let actual = lookup av "actual" and expected = lookup av "expected" in
-            let t = ty_of (List.find (fun a -> a.arg_name = "actual") args).value in
-            assertion (same actual expected) (sprintf "Expected %s, but got %s." (show t expected) (show t actual))
-        | _ -> failwith ("Assert." ^ m))
-    | Static (n, m, _) -> failwith (sprintf "%s.%s" n m)
+        run f (args_of env (Option.value ~default:[] args))
+    | (Await _ | Spawn _) when checking -> failwith "a constructor that waits"
     (* A task: once it ended, what it gave. *)
     | Await ({ desc = Var _; ty = Some (T_task _); _ } as v) ->
         stop_point ();
@@ -19070,20 +18737,10 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         V_task cell
     (* Only the value of a return, run by block. *)
     | Again _ -> failwith "again outside a return"
-    | Method (recv, "to_json", []) ->
-        let b = Buffer.create 64 in
-        json_write u b (ty_of recv) (eval env recv);
-        V_string (Buffer.contents b)
+    | Method (recv, "to_json", []) -> json_text (ty_of recv) (eval env recv)
     | Method (recv, "parse_json", []) when ty_of recv = T_string -> (
-        let t = match ty_of e with T_result (t, _) -> t | _ -> failwith "parse_json" in
-        match eval env recv with
-        | V_string s -> (
-            match json_parse_text s with
-            | Error m -> V_error (V_message_error ("JsonSyntaxError", m))
-            | Ok j -> ( try V_ok (json_read u t j []) with Json_wrong (k, m) -> V_error (V_message_error (k, m))))
-        | _ -> failwith "parse_json")
+        match eval env recv with V_string s -> read_json e s | _ -> failwith "parse_json")
     | Method (recv, "json", []) when (match ty_of recv with T_http_request | T_http_response -> true | _ -> false) -> (
-        let t = match ty_of e with T_result (t, _) -> t | _ -> failwith "json" in
         let headers, body =
           match eval env recv with
           | V_http_request r -> (r.r_headers, r.r_body)
@@ -19095,132 +18752,17 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         | None -> wrong_type json_type_missing
         | Some t when not (http_json_type t) -> wrong_type (sprintf "%s\"%s\"." json_type_wrong t)
         | Some _ -> (
+            build (String.length body);
             (* A byte 0 as a 1, like the C runtime, so the syntax error says where. *)
             match http_utf8 (String.map (fun c -> if c = '\000' then '\001' else c) body) with
             | None -> error "JsonNotUtf8Error"
-            | Some s -> (
-                match json_parse_text s with
-                | Error m -> V_error (V_message_error ("JsonSyntaxError", m))
-                | Ok j -> ( try V_ok (json_read u t j []) with Json_wrong (k, m) -> V_error (V_message_error (k, m))))))
+            | Some s -> read_json e s))
     | Method (recv, m, args) -> (
         let rv = eval env recv in
-        let av = args_of args in
-        let arg n = lookup av n in
-        match rv with
-        | V_channel ch when m = "sender" -> V_sender ch
-        | V_channel ch when m = "receive" -> chan_receive ch (total_of (arg "within"))
-        | V_sender ch when m = "send" ->
-            let ms = total_of (arg "within") in
-            chan_send ch (arg "value") ms
-        | V_http_server (port, _, _, _) when m = "serve" -> (
-            let stop = match arg "until" with V_stop s -> s | _ -> failwith "serve" in
-            let handler = arg "handler" in
-            let listening =
-              match List.assoc_opt "listening" av with
-              | Some (V_ok (V_socket fd)) -> Ok fd
-              | Some (V_error (V_builtin_error name)) -> Error name
-              | _ -> http_listen port
-            in
-            let answer request = match apply handler [ V_http_request request ] with V_http_response r -> r | _ -> failwith "handler" in
-            match (rv, http_serve (match rv with V_http_server (a, b, c, d) -> (a, b, c, d) | _ -> assert false) stop answer listening) with
-            | _, Ok () -> V_ok V_nothing
-            | _, Error name -> error name)
-        | V_http_request r -> (
-            let pairs l = V_map (List.map (fun (k, v) -> (V_string k, V_string v)) l) in
-            match m with
-            | "method" -> V_enum ("HttpMethod", r.r_method)
-            | "path" -> V_string r.r_path
-            | "query" -> pairs r.r_query
-            | "headers" -> pairs r.r_headers
-            | "body" -> V_bytes r.r_body
-            | "text" -> ( match http_utf8 r.r_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
-            | "with_header" -> (
-                match (arg "name", arg "value") with
-                | V_enum (_, n), V_string v -> (
-                    match http_header_name n v with
-                    | Some l -> V_ok (V_http_request { r with r_headers = http_set_header r.r_headers l v })
-                    | None -> error "InvalidHeaderError")
-                | _ -> failwith "with_header")
-            | "send" -> (
-                match http_send r (total_of (arg "within")) with
-                | Ok resp -> V_ok (V_http_response resp)
-                | Error (`Named name) -> error name
-                | Error (`Late text) -> V_error (V_message_error ("TimeoutError", text)))
-            | _ -> failwith ("HttpRequest." ^ m))
-        | V_http_response r -> (
-            match m with
-            | "status" -> V_enum ("HttpStatus", r.s_status)
-            | "headers" -> V_map (List.map (fun (k, v) -> (V_string k, V_string v)) r.s_headers)
-            | "body" -> V_bytes r.s_body
-            | "text" -> ( match http_utf8 r.s_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
-            | "with_header" -> (
-                match (arg "name", arg "value") with
-                | V_enum (_, n), V_string v -> (
-                    match http_header_name n v with
-                    | Some l -> V_ok (V_http_response { r with s_headers = http_set_header r.s_headers l v; s_broken = r.s_broken && l <> "content-type" })
-                    | None -> error "InvalidHeaderError")
-                | _ -> failwith "with_header")
-            | _ -> failwith ("HttpResponse." ^ m))
-        | V_enum ("HttpStatus", v) when m = "code" -> V_int (Int64.of_int (http_status_code v))
-        | V_record ("WebSocketRequest", _) when m = "open" && not (Hashtbl.mem c.methods_tbl ("WebSocketRequest", m)) -> (
-            let result = ref V_nothing in
-            match field rv "url" with
-            | V_string url -> (
-                let max = total_of (field rv "max_message_size") and ping = total_of (field rv "ping_every") in
-                match ws_open url ~max ~ping (total_of (arg "within")) (fun ws -> result := apply (arg "handler") [ V_web_socket ws ]) with
-                | Ok () -> V_ok !result
-                | Error (`Named name) -> error name
-                | Error (`Message (kind, text)) -> V_error (V_message_error (kind, text)))
-            | _ -> failwith "open")
-        | V_web_socket ws -> (
-            let within () = total_of (arg "within") in
-            match m with
-            | "receive" -> ws_receive ws (within ())
-            | "send" -> ( match arg "text" with V_string t -> ws_send ws 1 t (within ()) | _ -> failwith "send")
-            | "send_bytes" -> ( match arg "bytes" with V_bytes b -> ws_send ws 2 b (within ()) | _ -> failwith "send_bytes")
-            | "close" -> (
-                match (arg "code", arg "reason") with
-                | V_int code, V_string reason ->
-                    ws_shut ws "The program" (Int64.to_int code) reason;
-                    V_nothing
-                | _ -> failwith "close")
-            | _ -> failwith ("WebSocket." ^ m))
-        | V_web_socket_room room -> (
-            match m with
-            | "join" -> (
-                match arg "socket" with
-                | V_web_socket ws -> room_join room ws (fun text -> apply (arg "on_message") [ V_string text ])
-                | _ -> failwith "join")
-            | "broadcast" -> (
-                match (arg "text", arg "except") with
-                | V_string text, V_list except ->
-                    room_broadcast room text (List.map (function V_web_socket ws -> ws | _ -> failwith "except") except);
-                    V_nothing
-                | _ -> failwith "broadcast")
-            | _ -> failwith ("WebSocketRoom." ^ m))
-        | V_stop s when m = "now" ->
-            s.fired <- true;
-            V_nothing
-        | _ when m = "equals" && (match rv with V_int _ | V_float _ | V_decimal _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_bool _ -> false | _ -> true) ->
-            V_bool (same rv (arg "value"))
-        | V_list items -> list_method e recv items m av
-        | V_map entries -> map_method entries m av
-        | V_set items -> set_method items m av
-        | (V_builtin_error _ | V_message_error _) when m = "message" -> V_string (message_of call_method rv)
-        (* A field holding a function. *)
-        | V_record (_, fs) when (match List.assoc_opt m fs with Some (V_lambda _) -> true | _ -> false) ->
-            apply_named (List.assoc m fs) av
-        | V_record _ | V_enum _ when (match recv.ty with Some (T_contract _) -> true | _ -> false) ->
-            call_method (type_name rv) m rv av
-        | _ -> (
-            match owner_of_method u c.methods_tbl (ty_of recv) m with
-            | Some n when Hashtbl.mem c.methods_tbl (n, m) -> call_method n m rv av
-            | _ -> (
-                match (rv, m) with
-                | V_enum (_, _), _ | V_record _, _ -> call_method (type_name rv) m rv av
-                | (V_file _ | V_directory _), _ when m <> "path" && m <> "lines" -> file_method rv m av
-                | (V_line_reader _ | V_file_writer _ | V_input_reader _), _ -> file_method rv m av
-                | _ -> builtin_value rv m av)))
+        let av = args_of env args in
+        match extension rv m with
+        | Some (f, _, _) -> run_on f rv av
+        | None -> method_of e recv rv m av)
     | Variant ("Boolean", v, _) -> V_bool (v = "True")
     | Variant ("Maybe", "Some", Some p) -> V_some (eval env p)
     | Variant ("Maybe", _, _) -> V_none
@@ -19228,7 +18770,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | Variant ("Result", "Ok", Some p) -> V_ok (eval env p)
     | Variant ("Result", _, Some p) -> V_error (eval env p)
     | Variant (n, v, _) -> V_enum (n, v)
-    | Try inner -> ( match eval env inner with V_ok v -> v | V_error er -> raise (Tried er) | _ -> failwith "try")
+    | Try inner -> ( match eval env inner with V_ok v -> v | V_error er -> raise_notrace (Tried er) | _ -> failwith "try")
     | Match (scrutinee, arms) -> (
         let sv = eval env scrutinee in
         let matches a =
@@ -19239,8 +18781,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
           | P_variant (n, v), V_enum (n', v') -> v = v' && (n = n' || not (Hashtbl.mem u.enums n))
           | P_type "Error", (V_record _ | V_builtin_error _ | V_message_error _) -> true
           | P_type n, (V_record _ | V_builtin_error _ | V_message_error _ | V_enum _) ->
-              let leaves = type_leaves u (resolve u { tname = n; targs = []; tpos = a.arm_pos; tfunc = None }) in
-              List.mem (type_name sv) (if leaves = [] then [ n ] else leaves)
+              is_type n a.arm_pos sv
           | _ -> false
         in
         let a = match List.find_opt matches arms with Some a -> a | None -> failwith "no arm matched" in
@@ -19256,23 +18797,24 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         if c.task_result = None then Effect.perform (Wait (Joined c));
         Option.get c.task_result
     | _ -> failwith "await of a task"
+  and args_of env args = List.map (fun a -> (a.arg_name, eval env a.value)) args
   and record name given =
     match Hashtbl.find_opt u.fields_of name with
     | Some fields -> V_record (name, List.map (fun (f, _) -> (f, lookup given f)) fields)
+    | None when List.mem name error_types -> V_builtin_error name
     | None -> V_record (name, given)
   and block env = function
     | [] -> failwith "a block without yield"
     | Yield (_, e) :: _ -> eval env e
     | Return (_, { desc = Again inner; _ }) :: _ -> (
         (* The next round's values are all known before it starts. *)
-        let values args = List.map (fun a -> (a.arg_name, eval env a.value)) args in
         match (match inner.desc with Await c -> c | _ -> inner).desc with
         | Method (r, _, args) ->
             let rv = eval env r in
-            raise (Again_round (Some rv, values args))
-        | Static (_, _, args) | Static_of (_, _, Some args) -> raise (Again_round (None, values args))
+            raise_notrace (Again_round (Some rv, args_of env args))
+        | Static (_, _, args) | Static_of (_, _, Some args) -> raise_notrace (Again_round (None, args_of env args))
         | _ -> failwith "again on another function")
-    | Return (_, e) :: _ -> raise (Returned (eval env e))
+    | Return (_, e) :: _ -> raise_notrace (Returned (eval env e))
     | Variable (_, n, _, _, e) :: rest -> block ((n, eval env e) :: env) rest
     | Expr_stmt e :: rest ->
         ignore (eval env e);
@@ -19280,23 +18822,38 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
   (* A function written with return again runs as a loop: each round starts from the
      values the last one gave, so the rounds do not pile up. *)
   and run f env =
-    let env = ref env and result = ref None in
-    while Option.is_none !result do
-      match run_body f.body !env with
-      | v -> result := Some v
-      | exception Again_round (rv, av) ->
-          env := (match (rv, f.owner) with Some v, Receiver (r, _, _) -> (r, v) :: av | _ -> av);
-          if f.is_async then stop_point ()
-    done;
-    Option.get !result
-  and run_body body env = try ignore (block env body); failwith "a function without return" with Returned v -> v | Tried er -> V_error er
+    let calls = left.calls in
+    match run_body f.body env with
+    | v -> v
+    | exception Again_round (rv, av) ->
+        left.calls <- calls;
+        if f.is_async then stop_point ();
+        run f (match (rv, f.owner) with Some v, Receiver (r, _, _) -> (r, v) :: av | _ -> av)
+  and run_body body env =
+    let calls = left.calls in
+    if checking then begin
+      if calls = 0 then stop Too_deep;
+      left.calls <- calls - 1
+    end;
+    let v =
+      match block env body with
+      | _ -> failwith "a function without return"
+      | exception Returned v -> v
+      | exception Tried er -> V_error er
+    in
+    left.calls <- calls;
+    v
+  and run_on f rv av =
+    match f.owner with Receiver (r, _, _) -> run f ((r, rv) :: av) | _ -> failwith "a function without a receiver"
   (* A function of a type, or a contract's, run for the type the value really is. *)
   and call_method n m rv av =
     match Hashtbl.find_opt c.methods_tbl (n, m) with
-    | Some (f, _, _) ->
-        let r = match f.owner with Receiver (r, _, _) -> r | _ -> failwith "receiver" in
-        run f ((r, rv) :: av)
+    | Some (f, _, _) -> run_on f rv av
     | None -> failwith (sprintf "%s has no function %s" n m)
+  and message_of = function
+    | V_builtin_error n -> List.assoc n builtin_messages
+    | V_message_error (_, m) -> m
+    | er -> ( match call_method (type_name er) "message" er [] with V_string m -> m | _ -> failwith "message")
   (* An anonymous function, given its values by name. *)
   and apply_named fn av =
     match fn with
@@ -19306,6 +18863,277 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     match fn with
     | V_lambda (l, cenv) -> run_body l.l_body (List.map2 (fun (n, _, _) v -> (n, v)) l.l_params inputs @ cenv)
     | _ -> failwith "not a function"
+  (* A function of a value: one its type declares, one of a field, or a built-in one. *)
+  and method_of (e : expr) (recv : expr) rv m av =
+    let arg n = lookup av n in
+    match rv with
+    | (V_record _ | V_enum _) when m = "equals" -> V_bool (same rv (arg "value"))
+    | V_record ("WebSocketRequest", _) when m = "open" && not (Hashtbl.mem c.methods_tbl ("WebSocketRequest", m)) -> (
+        let result = ref V_nothing in
+        match field rv "url" with
+        | V_string url -> (
+            let max = total_of (field rv "max_message_size") and ping = total_of (field rv "ping_every") in
+            match ws_open url ~max ~ping (total_of (arg "within")) (fun ws -> result := apply (arg "handler") [ V_web_socket ws ]) with
+            | Ok () -> V_ok !result
+            | Error (`Named name) -> error name
+            | Error (`Message (kind, text)) -> V_error (V_message_error (kind, text)))
+        | _ -> failwith "open")
+    | V_record (n, fs) -> (
+        match List.find_opt (fun (f, _) -> String.equal f m) fs with
+        | Some (_, (V_lambda _ as f)) -> apply_named f av
+        | _ -> call_method n m rv av)
+    | V_enum ("HttpStatus", v) when m = "code" -> V_int (Int64.of_int (http_status_code v))
+    | V_enum (n, _) -> call_method n m rv av
+    | _ when not checking -> built_in e recv rv m av
+    | _ ->
+        count_call m rv av;
+        let v = built_in e recv rv m av in
+        count_result m v;
+        v
+  and built_in e recv rv m av =
+    let arg n = lookup av n in
+    match rv with
+    | V_int _ | V_float _ | V_decimal _ | V_bool _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_line _ | V_input_line _ -> builtin_method rv m av
+    | (V_list _ | V_map _ | V_set _ | V_quantity _) when m = "equals" -> V_bool (same rv (arg "value"))
+    | V_quantity _ -> builtin_method rv m av
+    | V_list items -> list_method e recv items m av
+    | V_map entries -> map_method entries m av
+    | V_set items -> set_method items m av
+    | V_builtin_error _ | V_message_error _ -> V_string (message_of rv)
+    | V_file _ | V_directory _ -> if m = "path" || m = "lines" then builtin_method rv m av else file_method rv m av
+    | V_line_reader _ | V_file_writer _ | V_input_reader _ -> file_method rv m av
+    | V_channel ch when m = "sender" -> V_sender ch
+    | V_channel ch when m = "receive" -> chan_receive ch (total_of (arg "within"))
+    | V_sender ch when m = "send" ->
+        let ms = total_of (arg "within") in
+        chan_send ch (arg "value") ms
+    | V_http_server (port, _, _, _) when m = "serve" -> (
+        let stop = match arg "until" with V_stop s -> s | _ -> failwith "serve" in
+        let handler = arg "handler" in
+        let listening =
+          match List.assoc_opt "listening" av with
+          | Some (V_ok (V_socket fd)) -> Ok fd
+          | Some (V_error (V_builtin_error name)) -> Error name
+          | _ -> http_listen port
+        in
+        let answer request = match apply handler [ V_http_request request ] with V_http_response r -> r | _ -> failwith "handler" in
+        match (rv, http_serve (match rv with V_http_server (a, b, c, d) -> (a, b, c, d) | _ -> assert false) stop answer listening) with
+        | _, Ok () -> V_ok V_nothing
+        | _, Error name -> error name)
+    | V_http_request r -> (
+        let pairs l = V_map (List.map (fun (k, v) -> (V_string k, V_string v)) l) in
+        match m with
+        | "method" -> V_enum ("HttpMethod", r.r_method)
+        | "path" -> V_string r.r_path
+        | "query" -> pairs r.r_query
+        | "headers" -> pairs r.r_headers
+        | "body" -> V_bytes r.r_body
+        | "text" -> ( match http_utf8 r.r_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
+        | "with_header" -> (
+            match (arg "name", arg "value") with
+            | V_enum (_, n), V_string v -> (
+                match http_header_name n v with
+                | Some l -> V_ok (V_http_request { r with r_headers = http_set_header r.r_headers l v })
+                | None -> error "InvalidHeaderError")
+            | _ -> failwith "with_header")
+        | "send" -> (
+            match http_send r (total_of (arg "within")) with
+            | Ok resp -> V_ok (V_http_response resp)
+            | Error (`Named name) -> error name
+            | Error (`Late text) -> V_error (V_message_error ("TimeoutError", text)))
+        | _ -> failwith ("HttpRequest." ^ m))
+    | V_http_response r -> (
+        match m with
+        | "status" -> V_enum ("HttpStatus", r.s_status)
+        | "headers" -> V_map (List.map (fun (k, v) -> (V_string k, V_string v)) r.s_headers)
+        | "body" -> V_bytes r.s_body
+        | "text" -> ( match http_utf8 r.s_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
+        | "with_header" -> (
+            match (arg "name", arg "value") with
+            | V_enum (_, n), V_string v -> (
+                match http_header_name n v with
+                | Some l -> V_ok (V_http_response { r with s_headers = http_set_header r.s_headers l v; s_broken = r.s_broken && l <> "content-type" })
+                | None -> error "InvalidHeaderError")
+            | _ -> failwith "with_header")
+        | _ -> failwith ("HttpResponse." ^ m))
+    | V_web_socket ws -> (
+        let within () = total_of (arg "within") in
+        match m with
+        | "receive" -> ws_receive ws (within ())
+        | "send" -> ( match arg "text" with V_string t -> ws_send ws 1 t (within ()) | _ -> failwith "send")
+        | "send_bytes" -> ( match arg "bytes" with V_bytes b -> ws_send ws 2 b (within ()) | _ -> failwith "send_bytes")
+        | "close" -> (
+            match (arg "code", arg "reason") with
+            | V_int code, V_string reason ->
+                ws_shut ws "The program" (Int64.to_int code) reason;
+                V_nothing
+            | _ -> failwith "close")
+        | _ -> failwith ("WebSocket." ^ m))
+    | V_web_socket_room room -> (
+        match m with
+        | "join" -> (
+            match arg "socket" with
+            | V_web_socket ws -> room_join room ws (fun text -> apply (arg "on_message") [ V_string text ])
+            | _ -> failwith "join")
+        | "broadcast" -> (
+            match (arg "text", arg "except") with
+            | V_string text, V_list except ->
+                room_broadcast room text (List.map (function V_web_socket ws -> ws | _ -> failwith "except") except);
+                V_nothing
+            | _ -> failwith "broadcast")
+        | _ -> failwith ("WebSocketRoom." ^ m))
+    | V_stop s when m = "now" ->
+        s.fired <- true;
+        V_nothing
+    | _ -> failwith (sprintf "the built-in function %s" m)
+  (* The functions of built-in types themselves. *)
+  and static env n m args =
+    match (n, m, args) with
+    | "Stop", "on_signal", [] -> V_stop { fired = false; on_signal = true }
+    | "Random", _, _ when checking -> stop (Changing ("Random." ^ m))
+    | "HttpResponse", "websocket", args -> (
+        let av = args_of env args in
+        let handler = lookup av "handler" in
+        let run ws =
+          match apply handler [ V_web_socket ws ] with
+          | V_record (_, fs) -> (
+              match (lookup fs "code", lookup fs "reason") with V_int c, V_string why -> (Int64.to_int c, why) | _ -> failwith "WebSocketClose")
+          | _ -> failwith "handler"
+        in
+        match (lookup av "origins", lookup av "max_message_size", lookup av "ping_every") with
+        | V_list origins, max, ping ->
+            let origins = List.map (function V_string o -> o | _ -> failwith "origins") origins in
+            V_http_response
+              { s_status = "UpgradeRequired"; s_broken = false; s_headers = []; s_body = "";
+                s_open = Some { o_origins = origins; o_max = total_of max; o_ping = total_of ping; o_handler = run } }
+        | _ -> failwith "websocket")
+    | "HttpResponse", m, args -> (
+        let av = args_of env args in
+        count_given av;
+        let status = match lookup av "status" with V_enum (_, s) -> s | _ -> failwith "HttpResponse" in
+        let make kind body = V_http_response { s_status = status; s_broken = false; s_headers = [ ("content-type", kind) ]; s_body = body; s_open = None } in
+        match m with
+        | "text" -> ( match lookup av "content" with V_string t -> make "text/plain; charset=utf-8" t | _ -> failwith "text")
+        | "html" -> ( match lookup av "content" with V_string t -> make "text/html; charset=utf-8" t | _ -> failwith "html")
+        | "json" ->
+            let v = List.find (fun a -> a.arg_name = "content") args in
+            (match json_text (ty_of v.value) (lookup av "content") with V_string s -> make "application/json" s | _ -> failwith "json")
+        | _ -> (
+            match (lookup av "content", lookup av "content_type") with
+            | V_bytes b, V_string t ->
+                V_http_response { s_status = status; s_broken = not (http_content_type_valid t); s_headers = [ ("content-type", t) ]; s_body = b; s_open = None }
+            | _ -> failwith "bytes"))
+    | "Output", "log", [ a ] -> (
+        wait_for Output;
+        match eval env a.value with
+        | V_string s -> ( match print s with () -> V_ok V_nothing | exception Unix.Unix_error (e, _, _) -> error (output_error e))
+        | _ -> failwith "Output.log")
+    | "Input", "line", [] -> (
+        wait_for Input_line;
+        match read_input_line () with
+        | Ok None -> V_ok V_none
+        | Ok (Some line) -> V_ok (V_some (V_string line))
+        | Error name -> error name)
+    | "Input", "lines", [] -> V_input_reader { state = Unread }
+    (* Always through the scheduler, so even a sleep of 0 gives the other tasks a turn. *)
+    | "Clock", "sleep", [ a ] ->
+        let ms = total_of (eval env a.value) in
+        Effect.perform (Wait (Time (Unix.gettimeofday () +. (Int64.to_float ms /. 1000.))));
+        V_nothing
+    | ("Symbol" | "Bytes" | "Path"), _, [ a ] -> (
+        let items = match eval env a.value with V_list items -> items | _ -> failwith m in
+        read (List.length items);
+        build ~each:80 (List.length items);
+        match n with
+        | "Bytes" -> bytes_of_integers items
+        | "Path" -> path_from items
+        | _ -> (
+            let code = function V_int n when n >= 0L && n <= 0x10FFFFL -> Int64.to_int n | _ -> -1 in
+            match symbol_of_codes (List.map code items) with Some r -> V_ok (V_symbol r) | None -> error "ConversionError"))
+    | "Random", "integer", args -> (
+        let av = args_of env args in
+        match (lookup av "minimum", lookup av "maximum") with
+        | V_int a, V_int b -> if a > b then error "EmptyRangeError" else V_ok (V_int (random_between a b))
+        | _ -> failwith "Random.integer")
+    | "Random", "decimal", args -> (
+        let av = args_of env args in
+        match (lookup av "minimum", lookup av "maximum", lookup av "scale") with
+        | V_decimal (da, sa), V_decimal (db, sb), V_int scale ->
+            if scale < 0L || scale > 18L then error "OverflowError"
+            else
+              let scale = Int64.to_int scale in
+              (* The bounds at that scale, never rounded outside: None past 64 bits, with its side. *)
+              let bound d s up =
+                if scale >= s then (match checked_mul d (pow10 (scale - s)) with Some x -> `In x | None -> if d > 0L then `Above else `Below)
+                else
+                  let q = pow10 (s - scale) in
+                  let x = Int64.div d q and r = Int64.rem d q in
+                  `In (if r <> 0L && up && d > 0L then Int64.add x 1L else if r <> 0L && (not up) && d < 0L then Int64.sub x 1L else x)
+              in
+              let rank = function `Below -> (0, 0L) | `In x -> (1, x) | `Above -> (2, 0L) in
+              let low = bound da sa true and high = bound db sb false in
+              if compare (rank low) (rank high) > 0 then error "EmptyRangeError"
+              else (
+                match (low, high) with
+                | `In l, `In h -> V_ok (V_decimal (random_between l h, scale))
+                | _ -> error "OverflowError")
+        | _ -> failwith "Random.decimal")
+    | "Random", "boolean", [] -> V_bool (Char.code (!random_source 1).[0] land 1 = 1)
+    | "Random", "bytes", [ a ] -> (
+        match eval env a.value with
+        | V_int n when n < 0L -> error "NegativeLengthError"
+        | V_int n -> V_ok (V_bytes (!random_source (Int64.to_int n)))
+        | _ -> failwith "Random.bytes")
+    | "Random", "pick", [ a ] -> (
+        match eval env a.value with
+        | V_list [] -> V_none
+        | V_list items -> V_some (List.nth items (random_below (List.length items)))
+        | _ -> failwith "Random.pick")
+    | "Random", "shuffle", [ a ] -> (
+        match eval env a.value with
+        | V_list items ->
+            let arr = Array.of_list items in
+            for i = Array.length arr - 1 downto 1 do
+              let j = random_below (i + 1) in
+              let x = arr.(i) in
+              arr.(i) <- arr.(j);
+              arr.(j) <- x
+            done;
+            V_list (Array.to_list arr)
+        | _ -> failwith "Random.shuffle")
+    | "Test", "run", [ a ] -> (
+        match eval env a.value with
+        | V_list tests ->
+            let passed = ref 0 and failed = ref 0 and output_ok = ref true in
+            let print line =
+              wait_for Output;
+              try print line with Unix.Unix_error _ -> output_ok := false
+            in
+            List.iter
+              (function
+                | V_test (name, run) -> (
+                    match apply_named run [] with
+                    | V_ok _ -> incr passed; print ("\xe2\x9c\x93 " ^ name)
+                    | V_error er -> incr failed; print ("\xe2\x9c\x97 " ^ name ^ ": " ^ message_of er)
+                    | _ -> failwith "a test gave no Result")
+                | _ -> failwith "Test.run")
+              tests;
+            print (sprintf "%d passed, %d failed" !passed !failed);
+            V_int (if !failed = 0 && !output_ok then 0L else 1L)
+        | _ -> failwith "Test.run")
+    | "Assert", m, args -> (
+        let av = args_of env args in
+        let assertion ok message = if ok then V_ok V_nothing else V_error (V_message_error ("AssertionError", message ())) in
+        match m with
+        | "true" -> assertion (is_true (lookup av "value")) (fun () -> "Expected Boolean.True, but got Boolean.False.")
+        | "false" -> assertion (not (is_true (lookup av "value"))) (fun () -> "Expected Boolean.False, but got Boolean.True.")
+        | "fail" -> assertion false (fun () -> text_arg av "message")
+        | "equal" ->
+            let actual = lookup av "actual" and expected = lookup av "expected" in
+            let t = ty_of (List.find (fun a -> a.arg_name = "actual") args).value in
+            assertion (same actual expected) (fun () -> sprintf "Expected %s, but got %s." (show t expected) (show t actual))
+        | _ -> failwith ("Assert." ^ m))
+    | _ -> failwith (sprintf "%s.%s" n m)
   (* Files and folders, on the disk, or in the playground in memory. *)
   and file_method rv m av =
     let text n = match lookup av n with V_string s -> s | _ -> failwith m in
@@ -19326,11 +19154,11 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     | V_file p, "size" -> ( match fs_size p with Ok n -> V_ok (V_quantity ("FileSize", n, "Bytes")) | Error name -> error name)
     | V_file p, "delete" -> done_ (fs_delete p)
     | V_directory p, "files" -> (
-        match fs_files p (lookup av "recursive" = V_bool true) with
+        match fs_files p (is_true (lookup av "recursive")) with
         | Ok l -> V_ok (V_list (List.map (fun f -> V_file f) l))
         | Error name -> error name)
     | V_directory p, "exists" -> V_bool (fs_is_directory p)
-    | V_directory p, "create" -> done_ (fs_create_directory p (lookup av "parents" = V_bool true))
+    | V_directory p, "create" -> done_ (fs_create_directory p (is_true (lookup av "parents")))
     | V_directory p, "delete" -> done_ (fs_delete_directory p)
     | V_line_reader (p, offset), "next" -> (
         match fs_read_line p offset with
@@ -19354,26 +19182,26 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         | Ended | Unread -> V_ok V_none
         | Failed name -> error name)
     | _ -> failwith (sprintf "the built-in function %s" m)
-  and builtin_value rv m av =
-    try builtin_method rv m av with Give_up -> failwith (sprintf "the built-in function %s" m)
   and list_method e recv items m av =
     let arg n = lookup av n in
     match m with
     | "length" -> V_int (Int64.of_int (List.length items))
-    | "is_empty" -> V_bool (items = [])
+    | "is_empty" -> V_bool (List.is_empty items)
     | "get" -> (
-        match arg "index" with
-        | V_int i when i >= 0L && i < Int64.of_int (List.length items) -> V_some (List.nth items (Int64.to_int i))
-        | _ -> V_none)
+        let i = int_arg av "index" in
+        match if i >= 0L && i <= Int64.of_int max_int then List.nth_opt items (Int64.to_int i) else None with
+        | Some x -> V_some x
+        | None -> V_none)
     | "first" -> ( match items with x :: _ -> V_some x | [] -> V_none)
-    | "last" -> ( match List.rev items with x :: _ -> V_some x | [] -> V_none)
-    | "find" -> ( match List.find_opt (fun x -> apply (arg "with") [ x ] = V_bool true) items with Some x -> V_some x | None -> V_none)
+    | "last" ->
+        let rec last = function [] -> V_none | [ x ] -> V_some x | _ :: rest -> last rest in
+        last items
+    | "find" -> (
+        let f = arg "with" in
+        match List.find_opt (fun x -> is_true (apply f [ x ])) items with Some x -> V_some x | None -> V_none)
     | "append" -> V_list (items @ [ arg "value" ])
-    | "join" -> (
-        match arg "separator" with
-        | V_string sep -> V_string (String.concat sep (List.map (function V_string x -> x | _ -> failwith "join") items))
-        | _ -> failwith "join")
-    | "to_path" -> path_from_values items
+    | "join" -> V_string (join (text_arg av "separator") (List.map (function V_string x -> x | _ -> failwith "join") items))
+    | "to_path" -> path_from items
     | "sum" ->
         let step total item =
           match (total, item) with
@@ -19393,8 +19221,8 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
           | _ -> V_ok (V_int 0L)
         in
         List.fold_left step start items
-    | "map" -> V_list (List.map (fun x -> apply (arg "with") [ x ]) items)
-    | "filter" -> V_list (List.filter (fun x -> apply (arg "with") [ x ] = V_bool true) items)
+    | "map" -> let f = arg "with" in V_list (List.map (fun x -> apply f [ x ]) items)
+    | "filter" -> let f = arg "with" in V_list (List.filter (fun x -> is_true (apply f [ x ])) items)
     | "aggregate" ->
         let f = arg "with" in
         (* A total that can fail starts as Result.Ok(start), and stops at the first error. *)
@@ -19416,7 +19244,7 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
           | [] -> V_ok (V_map (List.rev acc))
           | en :: rest ->
               let k = field en "key" in
-              if find_key acc k <> None then error "DuplicateKeyError" else go ((k, field en "value") :: acc) rest
+              if Option.is_some (find_key acc k) then error "DuplicateKeyError" else go ((k, field en "value") :: acc) rest
         in
         go [] items
     | _ -> failwith ("List has no " ^ m)
@@ -19424,14 +19252,14 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     let arg n = lookup av n in
     match m with
     | "length" -> V_int (Int64.of_int (List.length entries))
-    | "is_empty" -> V_bool (entries = [])
+    | "is_empty" -> V_bool (List.is_empty entries)
     | "get" -> ( match find_key entries (arg "key") with Some (_, v) -> V_some v | None -> V_none)
-    | "has" -> V_bool (find_key entries (arg "key") <> None)
+    | "has" -> V_bool (Option.is_some (find_key entries (arg "key")))
     | "with" ->
         let k = arg "key" and v = arg "value" in
-        if find_key entries k <> None then V_map (List.map (fun (k', w) -> if same k k' then (k', v) else (k', w)) entries)
+        if Option.is_some (find_key entries k) then V_map (List.map (fun (k', w) -> if same k k' then (k', v) else (k', w)) entries)
         else V_map (entries @ [ (k, v) ])
-    | "without" -> V_map (List.filter (fun (k', _) -> not (same (arg "key") k')) entries)
+    | "without" -> let k = arg "key" in V_map (List.filter (fun (k', _) -> not (same k k')) entries)
     | "keys" -> V_list (List.map fst entries)
     | "values" -> V_list (List.map snd entries)
     | "entries" -> V_list (List.map (fun (k, v) -> V_record ("Entry", [ ("key", k); ("value", v) ])) entries)
@@ -19442,26 +19270,95 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
     let other () = match arg "value" with V_set l -> l | _ -> failwith "set" in
     match m with
     | "length" -> V_int (Int64.of_int (List.length items))
-    | "is_empty" -> V_bool (items = [])
+    | "is_empty" -> V_bool (List.is_empty items)
     | "has" -> V_bool (has items (arg "value"))
     | "with" -> let x = arg "value" in V_set (if has items x then items else items @ [ x ])
-    | "without" -> V_set (List.filter (fun y -> not (same (arg "value") y)) items)
+    | "without" -> let x = arg "value" in V_set (List.filter (fun y -> not (same x y)) items)
     | "union" -> V_set (items @ List.filter (fun y -> not (has items y)) (other ()))
     | "intersection" -> let o = other () in V_set (List.filter (has o) items)
     | "difference" -> let o = other () in V_set (List.filter (fun y -> not (has o y)) items)
     | "values" -> V_list items
     | _ -> failwith ("Set has no " ^ m)
   in
+  {
+    values = args_of [];
+    construct = (fun name given -> let f, _, _ = Hashtbl.find c.ctors name in run f given);
+    message_of;
+    body = (fun stmts -> run_body stmts []);
+  }
+
+(* Starts a program as the first task; the exit code is there once its tasks ended. *)
+let start_program (prog : program) (c : checked) ~(print : string -> unit) : int option ref =
+  let program = interpreter c ~print in
   let code = ref None in
   clear_tasks ();
   start_task (fun () ->
-      code :=
-        Some
-          (match block [] prog.main with
-           | V_int n -> Int64.to_int n
-           | _ -> failwith "the program gave no exit code"
-           | exception Returned (V_int n) -> Int64.to_int n));
+      code := Some (match program.body prog.main with V_int n -> Int64.to_int n | _ -> failwith "the program gave no exit code"));
   code
+
+(* ---------- Constructors checked while compiling ----------
+
+   A constructor given only values written in the code, like Longitude(value = 200.0), is
+   run by the compiler. When it fails, the program does not compile, and the error's own
+   message says why; when it succeeds, the call gives the value itself, not a Result. The
+   compiled program does not look at that Result again, so a constructor that cannot be
+   checked is refused too, with the reason and what to write instead.
+
+   Nothing happens outside of the compiler (see interpreter), and nothing is kept from one
+   check to the next. Each constructor has all of its limits. *)
+
+(* Whether an exception says that the stack is full: in the browser, not always Stack_overflow. *)
+let stack_ran_out = function
+  | Stack_overflow -> true
+  | e ->
+      let text = String.lowercase_ascii (Printexc.to_string e) in
+      List.exists (fun s -> finder s text 0 >= 0) [ "stack overflow"; "call stack"; "too much recursion" ]
+
+let evaluate_constructors (c : checked) : unit =
+  let left = { steps = 0; reads = 0; bytes = 0; calls = 0; refused = [] } in
+  let interpreter = interpreter ~limits:left c ~print:ignore in
+  let attempt f =
+    left.steps <- 100_000;
+    left.reads <- 20_000_000;
+    left.bytes <- 64_000_000;
+    left.calls <- 10_000;
+    match f () with
+    | v -> Ok v
+    | exception Constructor_stopped why -> Error why
+    | exception e when stack_ran_out e -> Error Too_deep
+  in
+  let check_call ((call : expr), name, args) =
+    recover () @@ fun () ->
+    (* The reason starts with what could not be run: the values given, or new itself. *)
+    let refuse what values why =
+      left.refused <- (name, args) :: left.refused;
+      fail call.pos
+        (sprintf "%s(...) could not be checked at compile time: %s %s.\n%s" name what
+           (match why with
+            | Too_long -> "takes too long" ^ values
+            | Too_large -> "builds more than 64 MB of texts and lists" ^ values
+            | Too_deep -> "calls too many functions inside one another" ^ values
+            | Changing f -> sprintf "uses %s, whose result changes at each run" f)
+           (if args = [] then
+              sprintf "Without a value given, new always runs at compile time: write another function, like %s.create(), to run it with the program." name
+            else "Put a value in a variable first to check it when the program runs."))
+    in
+    match attempt (fun () -> interpreter.values args) with
+    | Error why -> refuse "making its values" "" why
+    | Ok values -> (
+        match attempt (fun () -> interpreter.construct name values) with
+        | Error why -> refuse (name ^ ".new") (if args = [] then "" else " with these values") why
+        | Ok (V_error er) ->
+            let error = match er with V_record (n, _) | V_builtin_error n | V_message_error (n, _) -> n | _ -> failwith "not an error" in
+            let message = match er with V_builtin_error _ -> None | _ -> Result.to_option (attempt (fun () -> interpreter.message_of er)) in
+            fail call.pos
+              (sprintf "%s(...) always fails with these values, with %s%s" name error
+                 (match message with Some m -> ":\n" ^ m | None -> "."))
+        | Ok _ -> ())
+  in
+  (* Only a new that gives a Result can refuse its values. *)
+  List.iter (fun ((_, name, _) as call) -> match Hashtbl.find c.ctors name with _, _, T_result _ -> check_call call | _ -> ()) c.pending;
+  stop_on_errors ()
 
 (* vexc --run: runs a program until its tasks ended, waiting with select(2), and gives its
    exit code. *)
@@ -19917,7 +19814,7 @@ let compile (main_path : string) : string =
   let code =
     recover None (fun () ->
         let c = check prog in
-        evaluate_constructors prog c;
+        evaluate_constructors c;
         Some (generate prog c))
   in
   (* Last: the layout. *)
@@ -19943,7 +19840,7 @@ let run_file (main_path : string) =
     let checked =
       recover None (fun () ->
           let c = check prog in
-          evaluate_constructors prog c;
+          evaluate_constructors c;
           Some c)
     in
     stop_on_errors_and_unused ();
@@ -20023,7 +19920,7 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
     let code =
       recover None (fun () ->
           let c = check main in
-          evaluate_constructors main c;
+          evaluate_constructors c;
           Some (generate main c))
     in
     if layout then
@@ -20112,16 +20009,9 @@ let run_step session : run_step =
   | exception No_network ->
       clear_tasks ();
       Stopped no_network_message
-  | exception Stack_overflow ->
-      clear_tasks ();
-      Stopped "The program called itself too deeply, and stopped."
   | exception e ->
       clear_tasks ();
-      (* In the browser, a stack that runs out can show up as another exception. *)
-      let text = String.lowercase_ascii (Printexc.to_string e) in
-      let has s = let n = String.length s in let rec at i = i + n <= String.length text && (String.sub text i n = s || at (i + 1)) in at 0 in
-      if has "stack overflow" || has "call stack" || has "too much recursion" then
-        Stopped "The program called itself too deeply, and stopped."
+      if stack_ran_out e then Stopped "The program called itself too deeply, and stopped."
       else Stopped ("The playground failed to run this program: " ^ Printexc.to_string e)
 
 (* Stop: its tasks are dropped. *)
@@ -20433,7 +20323,7 @@ let check_program (main : string) : (pos * string) list * string list =
       let prog = load main in
       recover () (fun () ->
           let c = check prog in
-          evaluate_constructors prog c);
+          evaluate_constructors c);
       List.iter
         (fun path ->
           recover () (fun () ->

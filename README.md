@@ -2036,6 +2036,32 @@ Inside `new`, the value is built with its fields, written with braces: `Longitud
 > [!NOTE]
 > When every argument is written directly in the code, like `Longitude(value = 200.0)`, the compiler runs `new` itself: a wrong value does not compile, and a good one gives the value directly, without a Result.
 
+A `new` that the compiler runs must give the same answer each time, and quickly. If it uses [Random](#random), takes too long, or builds more than 64 MB of texts and lists, the call does not compile, and the message says which. Put a value in a variable first: `new` then runs with the program, and gives a Result.
+
+```typescript
+from vex import EmptyRangeError
+from vex import Integer
+from vex import Random
+from vex import Result
+
+type Die {
+  sides: Integer
+  face: Integer
+}
+
+function Die.new(sides: Integer): Result<Die, EmptyRangeError> {
+  variable face: Integer = try Random.integer(minimum = 1, maximum = sides)
+
+  return Result.Ok(value = Die { sides = sides, face = face })
+}
+
+// Die(sides = 6) would not compile: its face changes at each run.
+variable sides: Integer = 6
+variable die: Result<Die, EmptyRangeError> = Die(sides = sides)
+```
+
+Without any value to give, like `Coin()`, there is nothing to put in a variable: write another [static function](#static-functions), like `Coin.create()`, instead of `new`.
+
 [Back to Types](#types)
 
 #### Equality
