@@ -4239,12 +4239,18 @@ and infer_desc ctx env e : ty =
      known only while running is checked when the server starts. *)
   | Call ("HttpServer", args) ->
       check_args ctx env e.pos "HttpServer"
-        [ ("port", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
+        [ ("port", T_integer); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
         args;
       List.iter
         (fun a ->
           match (a.arg_name, a.value.desc) with
           | "port", Int n when n < 1L || n > 65535L -> fail a.value.pos (sprintf "%Ld is not a port: a port is from 1 to 65535." n)
+          | "max_connections", Int n when n >= 1L -> ()
+          | "max_connections", Int n -> fail a.value.pos (sprintf "A server holds at least 1 connection, so max_connections cannot be %Ld." n)
+          | "max_connections", _ ->
+              fail a.value.pos
+                "max_connections is a number written in the code, like max_connections = 1000:\n\
+                 it says how many connections the server holds at once, before new ones wait for a place."
           | _ -> ())
         args;
       T_http_server
@@ -4600,7 +4606,7 @@ and infer_desc ctx env e : ty =
          else
            match n with
            | "Stop" -> did_you_mean m [ "on_signal" ] (sprintf "Stop has no function \"%s\". Available: Stop.on_signal(), or Stop() for a test to call stop.now()." m)
-           | "HttpServer" -> sprintf "HttpServer has no function \"%s\". Make one with HttpServer(port =, max_body_size =, header_timeout =, stop_timeout =)." m
+           | "HttpServer" -> sprintf "HttpServer has no function \"%s\". Make one with HttpServer(port =, max_connections =, max_body_size =, header_timeout =, stop_timeout =)." m
            | _ -> sprintf "HttpRequest has no function \"%s\". Make one with HttpRequest(method =, url =, body =)." m)
   (* Random: the system's secure source. Each call gives a new value, so none is known
      while compiling. *)
@@ -6527,7 +6533,8 @@ and web_socket = {
 and room = { room_capacity : int; mutable members : room_member list }
 and room_member = { m_socket : web_socket }
 
-and stop = { mutable fired : bool; on_signal : bool }
+(* servers: what wakes each server serving until it, when it is full. *)
+and stop = { mutable fired : bool; on_signal : bool; mutable servers : (unit -> unit) ref list }
 
 and value =
   | V_int of int64
@@ -6563,7 +6570,7 @@ and value =
   | V_task of task_cell  (* a spawned task: what it gave, once it ended *)
   | V_channel of chan  (* a channel's receiving end *)
   | V_sender of chan
-  | V_http_server of int64 * int64 * int64 * int64  (* port, largest body, header and stop limits in milliseconds *)
+  | V_http_server of int64 * int64 * int64 * int64 * int64  (* port, most connections, largest body, header and stop limits in milliseconds *)
   | V_http_request of http_request
   | V_http_response of http_response
   | V_stop of stop
@@ -7843,6 +7850,7 @@ static int vex_took_too_long(void);
 static int vex_input_ready(void);
 static int vex_wait_until(int64_t time);
 static int64_t vex_sleep_until(int64_t milliseconds);
+static int vex_fd_ready(int fd, short events);
 |}
 
 (* A C string literal. *)
@@ -7883,6 +7891,9 @@ let http_runtime () =
    (vex_conn_ended), since no Vex code awaits it. Answers the server gives without the handler: 400 to a request it cannot
    read, 408 to one too slow, 413 to a body over max_body_size, 431 to a head over 16 KB, 501
    to a method or a transfer coding it does not know, 505 to another version than HTTP/1.x.
+   With max_connections of them, the server is full: it closes the one that waited longest
+   for its client to send a request, and accepts no other until there is room, so new ones
+   wait in the system's queue, where they cost the program nothing (vex_serve_room).
    stop.now() wakes each server serving until it: it stops accepting, closes the
    connections waiting for a request, lets the others finish the one they are answering,
    then gives Result.Ok once the last one ended. Ctrl-C cancels its frame, and with it every
@@ -8304,8 +8315,8 @@ static int vex_http_status_like(int code) {
 }
 
 /* Settings and stops. */
-__attribute__((unused)) static vex_HttpServer vex_http_server(int64_t port, vex_FileSize max_body, vex_Duration header, vex_Duration stop) {
-  return (vex_HttpServer){ port, vex_FileSize_total(max_body), vex_Duration_total(header), vex_Duration_total(stop) };
+__attribute__((unused)) static vex_HttpServer vex_http_server(int64_t port, int64_t connections, vex_FileSize max_body, vex_Duration header, vex_Duration stop) {
+  return (vex_HttpServer){ port, connections, vex_FileSize_total(max_body), vex_Duration_total(header), vex_Duration_total(stop) };
 }
 __attribute__((unused)) static vex_Stop vex_http_stop_new(int on_signal) {
   struct vex_StopCell *s = vex_alloc(sizeof *s);
@@ -8497,6 +8508,8 @@ struct vex_Serve {
   vex_Task *task;
   vex_Conn *conns;
   int64_t count;
+  vex_Conn *idle, *idle_last; /* those waiting for their client to send a request, the longest first */
+  int held;         /* it is full, and waits for one to end, or to be idle for long enough */
   vex_Serve *stop_next;
   vex_Serve *signal_next; /* among the servers stopped by a signal */
 };
@@ -8507,6 +8520,8 @@ struct vex_Conn {
   int result;
   vex_Serve *server;
   vex_Conn *before, *after;
+  vex_Conn *idle_before, *idle_after;
+  int64_t since; /* when it started waiting for this request */
   vex_Task *task;
   int fd, idle, closing, linger, keep, is_head;
   int busy;  /* how many reads, writes and requests since it last waited: see vex_conn_yield */
@@ -8622,6 +8637,51 @@ static void vex_conn_start(vex_Serve *S, int fd) {
   c->task = vex_spawn(&c->frame);
   c->task->life = VEX_DETACHED;
 }
+/* A connection starts waiting for its client to send a request, or no longer does. */
+static void vex_conn_idle(vex_Conn *c) {
+  vex_Serve *S = c->server;
+  if (S->held && !S->idle) vex_wait_cut(S->task);
+  c->idle = 1;
+  c->idle_after = 0;
+  c->idle_before = S->idle_last;
+  if (S->idle_last) S->idle_last->idle_after = c;
+  else S->idle = c;
+  S->idle_last = c;
+}
+static void vex_conn_not_idle(vex_Conn *c) {
+  vex_Serve *S = c->server;
+  if (!c->idle) return;
+  c->idle = 0;
+  if (c->idle_before) c->idle_before->idle_after = c->idle_after;
+  else S->idle = c->idle_after;
+  if (c->idle_after) c->idle_after->idle_before = c->idle_before;
+  else S->idle_last = c->idle_before;
+}
+/* Makes room for one more connection, which waits to be accepted: the one that waited
+   longest for its client to send a request is closed, as HTTP lets a server do, and its
+   client connects again. One that waits since less than this many microseconds is kept, as
+   its request may be on its way; so is one whose request just came. Gives 0 when there is
+   none to close. */
+#define VEX_IDLE_LEAST 100000
+static int vex_serve_room(vex_Serve *S) {
+  int64_t now = S->idle ? vex_now() : 0;
+  for (vex_Conn *c; (c = S->idle) && c->since + VEX_IDLE_LEAST <= now;) {
+    char byte;
+    vex_conn_not_idle(c);
+    if (recv(c->fd, &byte, 1, MSG_PEEK) > 0) continue;
+    vex_Task *t = c->task;
+    vex_cancel_task(t);
+    vex_task_free(t);
+    return 1;
+  }
+  return 0;
+}
+/* The server is full: it waits until a connection ends, or can be closed, or until a time. */
+static int vex_serve_hold(vex_Serve *S, int64_t until) {
+  S->held = 1;
+  if (S->idle && S->idle->since + VEX_IDLE_LEAST < until) until = S->idle->since + VEX_IDLE_LEAST;
+  return vex_wait_until(until);
+}
 /* It listens as soon as serve is called, so a test can spawn it then send it requests at
    once. Each connection's task is owned by this frame: a stopped program cancels them with it. */
 static int vex_serve_step(vex_Frame *f) {
@@ -8637,8 +8697,14 @@ static int vex_serve_step(vex_Frame *f) {
     S->frame.state = 1;
   /* fallthrough */
   case 1:
+    S->held = 0;
     for (int n = 0; !S->stop->fired; n++) {
       if (n == 64) return vex_wait_fd(S->fd, POLLIN);
+      if (S->count >= S->settings.connections) {
+        /* No connection is closed until another one needs its place. */
+        if (!vex_fd_ready(S->fd, POLLIN)) return vex_wait_fd(S->fd, POLLIN);
+        if (!vex_serve_room(S)) return vex_serve_hold(S, INT64_MAX);
+      }
       int fd = accept(S->fd, 0, 0);
       if (fd >= 0) {
         vex_conn_start(S, fd);
@@ -8646,9 +8712,10 @@ static int vex_serve_step(vex_Frame *f) {
       }
       if (errno == EINTR || errno == ECONNABORTED) continue;
       if (errno == EAGAIN || errno == EWOULDBLOCK) return vex_wait_fd(S->fd, POLLIN);
-      /* Out of descriptors, or another failure: it tries again a little later, rather
-         than at once. */
-      return vex_wait_until(vex_sleep_until(100));
+      /* Out of descriptors, it is full too, but others than its connections may give some
+         back. After another failure, it also tries again a little later, not at once. */
+      if (errno != EMFILE && errno != ENFILE) return vex_wait_until(vex_sleep_until(100));
+      if (!vex_serve_room(S)) return vex_serve_hold(S, vex_sleep_until(100));
     }
     vex_serve_unlist(S);
     close(S->fd);
@@ -8738,17 +8805,19 @@ static void vex_conn_free(vex_Conn *c) {
   free(c->out);
   c->in = c->out = 0;
   vex_Serve *S = c->server;
+  vex_conn_not_idle(c);
   if (c->before) c->before->after = c->after;
   else S->conns = c->after;
   if (c->after) c->after->before = c->before;
   S->count--;
 }
-/* A connection's task ended: its frame and itself are freed; the server waits for its last one. */
+/* A connection's task ended: its frame and itself are freed; the server waits for its last
+   one, or for the first one when it is full. */
 static void vex_conn_ended(vex_Frame *f, vex_Task *t) {
   vex_Serve *S = (vex_Serve *)f;
   vex_free(t->frame);
   vex_task_free(t);
-  if (S->stopping && S->count == 0) vex_wait_cut(S->task);
+  if (S->stopping ? S->count == 0 : S->held) vex_wait_cut(S->task);
 }
 static void vex_conn_cancel(vex_Frame *f) { vex_conn_free((vex_Conn *)f); }
 /* As much as is ever read before it is used: a head too large, and what one read brings
@@ -8996,6 +9065,7 @@ static int vex_conn_step(vex_Frame *f) {
   }
 next_request:
   c->until = vex_sleep_until(S->settings.header_ms);
+  c->since = vex_clock;
   c->frame.state = 1;
   if (++c->busy > VEX_CONN_BUSY) return vex_conn_yield(c);
 reading_head:
@@ -9005,6 +9075,7 @@ reading_head:
     size_t skip = 0;
     while (skip < c->len && (c->in[c->at + skip] == '\r' || c->in[c->at + skip] == '\n')) skip++;
     if (skip) vex_conn_drop_front(c, skip);
+    if (c->len) vex_conn_not_idle(c);
     end = c->len ? vex_http_head_end(c->in + c->at, c->len, &c->seen) : 0;
     if (end) break;
     if (c->len > VEX_HTTP_HEAD_MAX) {
@@ -9024,11 +9095,10 @@ reading_head:
     r = vex_conn_read(c);
     if (r == 0 || r == -2) goto close;
     if (r == -1) {
-      c->idle = c->len == 0;
+      if (!c->len && !c->idle) vex_conn_idle(c);
       return vex_conn_wait(c, POLLIN);
     }
   }
-  c->idle = 0;
   if (end > VEX_HTTP_HEAD_MAX + 2) {
     vex_conn_refuse(c, 431);
     goto write;
@@ -12518,7 +12588,7 @@ let generate (prog : program) (c : checked) : string =
         else sprintf "((vex_%s){ %s, %s })" n (gen ret (arg "value")) (gen ret (arg "unit"))
     (* HTTP values: their arguments in written order, given to the runtime, which keeps them. *)
     | Call ("HttpServer", args) ->
-        gen_call ret "vex_http_server" [] [ ("port", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
+        gen_call ret "vex_http_server" [] [ ("port", T_integer); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
     | Call ("HttpRequest", args) ->
         gen_call ret "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes) ] args
     | Call ("Stop", []) -> "vex_http_stop_new(0)"
@@ -14048,7 +14118,7 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
       "typedef struct { vex_InputNode *node; } vex_InputLine;\n";
       "static void vex_release_input(vex_InputNode *node);\n";
       "typedef struct { int64_t length; void *keys; void *values; uint32_t *slots; int64_t capacity; } vex_Map;\n";
-      "typedef struct { int64_t port, max_body, header_ms, stop_ms; } vex_HttpServer;\n";
+      "typedef struct { int64_t port, connections, max_body, header_ms, stop_ms; } vex_HttpServer;\n";
       "typedef struct vex_HttpReq *vex_HttpRequest;\ntypedef struct vex_HttpRes *vex_HttpResponse;\ntypedef struct vex_StopCell *vex_Stop;\n";
       "typedef struct vex_WsCell *vex_WebSocket;\ntypedef struct vex_WsRoomCell *vex_WebSocketRoom;\n";
       frame_decls;
@@ -17403,10 +17473,14 @@ let signal_taken = ref false
 let draining = ref 0
 let signal_stops : stop list ref = ref []
 
+let fire (s : stop) =
+  s.fired <- true;
+  List.iter (fun wake -> !wake ()) s.servers
+
 let take_signal () =
   if !signal_pending <> 0 && not !signal_taken then begin
     signal_taken := true;
-    List.iter (fun (s : stop) -> s.fired <- true) !signal_stops;
+    List.iter fire !signal_stops;
     if !draining <= 0 then stop_signal := !signal_pending
   end
 
@@ -17795,7 +17869,7 @@ let output_error = function
    The same server and client as the C runtime's (see HTTP there), on OCaml's sockets: a
    task per connection, waiting with Socket, so select(2) watches it; select only watches
    descriptors below 1024, so a server here takes about a thousand connections at once, and
-   closes the ones past that at once. The playground has no network: there, serving or
+   is full past that. The playground has no network: there, serving or
    sending stops the program with No_network. *)
 let http_network = ref true
 
@@ -18709,8 +18783,9 @@ let http_body fd until ~request ~chunked ~size ~max came i n =
   end
 
 (* One connection's task: requests one after the other, each given to the handler. ended
-   closes it when the task is cancelled. *)
-let http_conn (_, max_body, header_ms, _) (stop : stop) (handler : http_request -> http_response) fd (ended : (unit -> unit) ref) =
+   closes it when the task is cancelled. idle is told since when it waits for its client to
+   send a request, then that it no longer does. *)
+let http_conn (_, _, max_body, header_ms, _) (stop : stop) (handler : http_request -> http_response) fd (ended : (unit -> unit) ref) ~idle =
   (* What was read and not used yet: len bytes from at, the first seen ones not ending a head. *)
   let data = ref (Bytes.create 4096) and at = ref 0 and len = ref 0 and seen = ref 0 in
   let data_max = http_head_max + 1024 in
@@ -18778,9 +18853,11 @@ let http_conn (_, max_body, header_ms, _) (stop : stop) (handler : http_request 
   in
   let rec next_request () =
     let until = ms_later header_ms in
+    let since = !clock in
     if long () then turn ();
     let rec head late =
       while !len > 0 && (match Bytes.get !data !at with '\r' | '\n' -> true | _ -> false) do drop 1 done;
+      if !len > 0 then idle None;
       match http_head_end !data !at !len !seen with
       | Some e -> if e > http_head_max + 2 then `Refuse 431 else `Head e
       | None ->
@@ -18797,7 +18874,9 @@ let http_conn (_, max_body, header_ms, _) (stop : stop) (handler : http_request 
             match read () with
             | `Closed -> `Close
             | `Read -> head false
-            | `Again -> head (wait ?stop:(if !len = 0 then Some stop else None) false until)
+            | `Again ->
+                if !len = 0 then idle (Some since);
+                head (wait ?stop:(if !len = 0 then Some stop else None) false until)
     in
     match head false with
     | `Close -> close ()
@@ -18881,6 +18960,10 @@ let http_listen port =
         | Ok fd -> Ok fd
         | Error e -> Error (name e))
 
+(* How long a connection waited at least for its client to send a request, before a full
+   server closes it: VEX_IDLE_LEAST there. *)
+let http_idle_least = 0.1
+
 (* server.serve: accepts until the Stop fires, then waits for each connection's task. *)
 let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, string) result) =
   match listening with
@@ -18893,8 +18976,42 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
         incr draining;
         signal_stops := stop :: !signal_stops
       end;
-      let _, _, _, stop_ms = settings in
+      let _, most, _, _, stop_ms = settings in
+      (* Full, like in the C runtime: those waiting for their client to send a request, the
+         longest first, with since when, and what closes each; and what wakes the server. *)
+      let idles : (float * Unix.file_descr * (unit -> unit)) By_order.t ref = ref By_order.empty in
+      let wake = ref ignore in
+      stop.servers <- wake :: stop.servers;
+      let rec make_room () =
+        match By_order.min_binding_opt !idles with
+        | Some (place, (since, c, close)) when since +. http_idle_least <= Unix.gettimeofday () -> (
+            idles := By_order.remove place !idles;
+            match Unix.recv c (Bytes.create 1) 0 1 [ Unix.MSG_PEEK ] with
+            | 1 -> make_room ()
+            | _ | (exception Unix.Unix_error _) -> close (); true)
+        | _ -> false
+      in
+      let hold until =
+        let until = match By_order.min_binding_opt !idles with Some (_, (since, _, _)) -> min until (since +. http_idle_least) | None -> until in
+        Effect.perform (Wait (Event (wake, until)))
+      in
+      (* Out of descriptors: others than the connections may give some back. *)
+      let find_descriptor () = if not (make_room ()) then hold (ms_later 100L) in
+      (* select(2) only watches descriptors below 1024: a connection accepted past that waits
+         for a lower one. *)
+      let rec lowered c =
+        if (Obj.magic c : int) < 1000 then Some c
+        else if stop.fired then (Unix.close c; None)
+        else begin
+          (try find_descriptor () with e -> Unix.close c; raise e);
+          match Unix.dup ~cloexec:true c with
+          | lower when (Obj.magic lower : int) < (Obj.magic c : int) -> Unix.close c; lowered lower
+          | higher -> Unix.close higher; lowered c
+          | exception Unix.Unix_error _ -> lowered c
+        end
+      in
       let over () =
+        stop.servers <- List.filter (fun w -> w != wake) stop.servers;
         if stop.on_signal then begin
           signal_stops := List.filter (fun s -> s != stop) !signal_stops;
           drained ()
@@ -18917,30 +19034,42 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
         (* Connections that keep coming still give the other tasks a turn. *)
         incr turns;
         if !turns land 63 = 0 then Effect.perform (Wait (Socket (fd, false, infinity, Some stop))) else wait_for (Socket (fd, false, infinity, Some stop));
-        if not stop.fired then
-          match Unix.accept ~cloexec:true fd with
-          | c, _ ->
-              (* select(2) only watches descriptors below 1024. *)
-              if (Obj.magic c : int) >= 1000 then Unix.close c
-              else begin
-                Unix.set_nonblock c;
-                (try Unix.setsockopt c Unix.TCP_NODELAY true with Unix.Unix_error _ -> ());
-                incr count;
-                let ctl = new_ctl () in
-                let ended = ref ignore in
-                (* Once: the number of a closed descriptor may already be another's. *)
-                (ended := fun () -> ended := ignore; try Unix.close c with Unix.Unix_error _ -> ());
-                conns := (ended, ctl) :: !conns;
-                start_task ~ctl (fun () ->
-                    Fun.protect
-                      ~finally:(fun () ->
-                        !ended ();
-                        decr count;
-                        if !count = 0 then !none_left ();
-                        conns := List.filter (fun (_, x) -> x != ctl) !conns)
-                      (fun () -> http_conn settings stop handler c ended))
-              end
+        if stop.fired then ()
+        else if Int64.of_int !count >= most && not (make_room ()) then hold infinity
+        else
+          match lowered (fst (Unix.accept ~cloexec:true fd)) with
+          | None -> ()
+          | Some c ->
+              Unix.set_nonblock c;
+              (try Unix.setsockopt c Unix.TCP_NODELAY true with Unix.Unix_error _ -> ());
+              incr count;
+              let ctl = new_ctl () in
+              let ended = ref ignore in
+              (* Once: the number of a closed descriptor may already be another's. *)
+              (ended := fun () -> ended := ignore; try Unix.close c with Unix.Unix_error _ -> ());
+              conns := (ended, ctl) :: !conns;
+              let place = ref 0. in
+              let close () = cancel_task ctl; !ended () in
+              let idle = function
+                | None -> idles := By_order.remove !place !idles
+                | Some _ when By_order.mem !place !idles -> ()
+                | Some since ->
+                    if By_order.is_empty !idles then !wake ();
+                    place := next_number ();
+                    idles := By_order.add !place (since, c, close) !idles
+              in
+              start_task ~ctl (fun () ->
+                  Fun.protect
+                    ~finally:(fun () ->
+                      idle None;
+                      !ended ();
+                      decr count;
+                      if !count = 0 then !none_left ();
+                      !wake ();
+                      conns := List.filter (fun (_, x) -> x != ctl) !conns)
+                    (fun () -> http_conn settings stop handler c ended ~idle))
           | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR | Unix.ECONNABORTED), _, _) -> ()
+          | exception Unix.Unix_error ((Unix.EMFILE | Unix.ENFILE), _, _) -> find_descriptor ()
           | exception Unix.Unix_error _ -> Effect.perform (Wait (Time (Unix.gettimeofday () +. 0.1)))
       done;
       deaf ();
@@ -19620,8 +19749,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         make_quantity n (args_of env args) ~checked:(match e.ty with Some (T_result _) -> false | _ -> true)
     | Call ("HttpServer", args) -> (
         let av = args_of env args in
-        match (lookup av "port", lookup av "max_body_size", lookup av "header_timeout", lookup av "stop_timeout") with
-        | V_int port, body, header, stop -> V_http_server (port, total_of body, total_of header, total_of stop)
+        match (lookup av "port", lookup av "max_connections", lookup av "max_body_size", lookup av "header_timeout", lookup av "stop_timeout") with
+        | V_int port, V_int connections, body, header, stop -> V_http_server (port, connections, total_of body, total_of header, total_of stop)
         | _ -> failwith "HttpServer")
     | Call ("HttpRequest", args) -> (
         let av = args_of env args in
@@ -19635,7 +19764,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
             end;
             V_http_request (http_request_new m url body)
         | _ -> failwith "HttpRequest")
-    | Call ("Stop", []) -> V_stop { fired = false; on_signal = false }
+    | Call ("Stop", []) -> V_stop { fired = false; on_signal = false; servers = [] }
     | Call ("WebSocketRoom", args) -> (
         match lookup (args_of env args) "capacity" with
         | V_int n -> V_web_socket_room { room_capacity = count_of n; members = [] }
@@ -19717,7 +19846,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
               let r = operand r in
               let listening =
                 match eval !frozen r with
-                | V_http_server (port, _, _, _) -> (
+                | V_http_server (port, _, _, _, _) -> (
                     match http_listen port with Ok fd -> V_ok (V_socket fd) | Error name -> V_error (V_builtin_error name))
                 | _ -> failwith "serve"
               in
@@ -19913,7 +20042,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_sender ch when m = "send" ->
         let ms = total_of (arg "within") in
         chan_send ch (arg "value") ms
-    | V_http_server (port, _, _, _) when m = "serve" -> (
+    | V_http_server (port, _, _, _, _) when m = "serve" -> (
         let stop = match arg "until" with V_stop s -> s | _ -> failwith "serve" in
         let handler = arg "handler" in
         let listening =
@@ -19923,7 +20052,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
           | _ -> http_listen port
         in
         let answer request = match apply handler [ V_http_request request ] with V_http_response r -> r | _ -> failwith "handler" in
-        match (rv, http_serve (match rv with V_http_server (a, b, c, d) -> (a, b, c, d) | _ -> assert false) stop answer listening) with
+        match (rv, http_serve (match rv with V_http_server (a, b, c, d, e) -> (a, b, c, d, e) | _ -> assert false) stop answer listening) with
         | _, Ok () -> V_ok V_nothing
         | _, Error name -> error name)
     | V_http_request r -> (
@@ -19989,13 +20118,13 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
             | _ -> failwith "broadcast")
         | _ -> failwith ("WebSocketRoom." ^ m))
     | V_stop s when m = "now" ->
-        s.fired <- true;
+        fire s;
         V_nothing
     | _ -> failwith (sprintf "the built-in function %s" m)
   (* The functions of built-in types themselves. *)
   and static env n m args =
     match (n, m, args) with
-    | "Stop", "on_signal", [] -> V_stop { fired = false; on_signal = true }
+    | "Stop", "on_signal", [] -> V_stop { fired = false; on_signal = true; servers = [] }
     | "Random", _, _ when checking -> stop (Changing ("Random." ^ m))
     | "HttpResponse", "websocket", args -> (
         let av = args_of env args in

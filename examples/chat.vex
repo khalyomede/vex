@@ -256,7 +256,7 @@ variable page: String = """
 variable events: Channel<RoomEvent> = Channel<RoomEvent>(capacity = 64)
 variable site: Site = Site(page = page, room = events.sender())
 variable listening: Task<Result<Nothing, TimeoutError>> = spawn Room(title = "the lobby").listen(events = events, members = Map<String, Sender<String>>())
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = 8080, max_connections = 10000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 // The chat works as well when this line cannot be written.
 match await Output.log(message = "Starting the chat on http://localhost:8080") {

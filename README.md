@@ -1507,7 +1507,7 @@ async function (library: Library) answer(request: HttpRequest): HttpResponse {
 }
 
 variable library: Library = Library(name = "vex")
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = 8080, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 // Runs until Ctrl-C.
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
@@ -1532,16 +1532,18 @@ curl 'http://localhost:8080/hello?name=ada'
 - **Routing is a `match`**: `match` has no text patterns, so the handler compares `path()` with [equals](#equals-string).
 - **The handler never fails**: it gives an `HttpResponse`, not a `Result`, so each error it meets is answered, like with `HttpStatus.InternalServerError`.
 - **A JSON body** is read into your own type with [`request.json<Book>()`](#json-httprequest), only when its content type says it is JSON, and a value is answered as JSON with [HttpResponse.json](#json-httpresponse-static).
-- **Every setting is written**, until [default values](#roadmap) come in 0.4: the port, from 1 to 65535; `max_body_size`, a [FileSize](#filesize); `header_timeout`, how long a client may take to send its request; and `stop_timeout`, for stopping.
+- **Every setting is written**, until [default values](#roadmap) come in 0.4: the port, from 1 to 65535; `max_connections`, how many connections it holds at once; `max_body_size`, a [FileSize](#filesize); `header_timeout`, how long a client may take to send its request; and `stop_timeout`, for stopping.
 - **The port is taken when `serve` is called**, even with `spawn`, so a request sent right after finds the server. `serve` gives a `ServeError` only when it cannot start: `PortInUseError`, `PortPermissionError` or `AddressError`.
 - **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 413 to a body over `max_body_size`; 431 to headers over 16 KB; 400 to a body in chunks where what surrounds them, like extensions and trailers, takes over 16 KB more than the body; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
 - **No client keeps the server for itself**: reading a request takes a time in proportion to its size, however it is written or cut. A client that sends without a pause, or that sends many requests at once, still lets the other tasks go on, and `header_timeout` counts for it too.
 - **HTTP/1.1 basics**: a connection stays open for the next request, requests sent one after the other without waiting are answered in order, a body can come in chunks, and `Expect: 100-continue` is answered. A `HEAD` request gets the headers without the body, and HTTP/1.0 is answered then closed.
 - **What a response holds**: the server writes `content-length`, `date`, and `connection: close` when it closes, so they are not in [HttpHeader](#httpheader), and [with_header](#with_header-httpresponse) cannot give them. A 204, a 205 or a 304 has no body. A content type written in the code is checked when compiling; one known only while running that is not a valid content type gives a 500.
 - **Stopping**: `until` says what stops the server: `Stop.on_signal()` on Ctrl-C, SIGTERM or SIGHUP, or a [Stop()](#stop) with `await stop.now()`. The server then stops accepting, closes the connections waiting for a request, and lets the requests in progress finish for up to `stop_timeout`. Those still running then are cancelled, like Ctrl-C cancels a task, and their clients see the connection closed. With a `Stop()`, `serve` then gives `Result.Ok`; with `Stop.on_signal()`, the program stops by the signal, ending with 130, 143 or 129. A second Ctrl-C ends it at once.
-- **Open files**: each connection holds a file descriptor, so a Vex program raises its limit of open files to the most the system allows, when it starts.
+- **A full server makes new connections wait**, and refuses none. With `max_connections` of them, it closes the one that has waited longest for its client to send a request, for 100 milliseconds at least: HTTP allows it, and the client connects again for its next request. When all of them are busy, new ones wait until one ends. They wait in the system's queue, up to 4096 or what the system allows, and take no memory in the program. Past that, their clients try again by themselves, then give up. So the bodies of requests take `max_connections` times `max_body_size` at most.
+- **What keeps a place**: a request being answered, one that started to come, for up to `header_timeout`, and an open [WebSocket](#websockets), for as long as it is open. So a server with WebSockets needs a high `max_connections`, or new people wait until someone leaves. The limit is for the whole server: a limit for each address is set in the proxy in front.
+- **Open files**: each connection holds a file descriptor, so a Vex program raises its limit of open files to the most the system allows, when it starts. A server that has no more of them is full too, whatever its `max_connections`.
 - **Plain HTTP only**: HTTPS is done by a proxy in front, like nginx or Caddy.
-- `vexc --run` waits with select(2), which only watches descriptors below 1024: it serves about a thousand connections at once, and closes the ones over. A server under load runs compiled.
+- `vexc --run` waits with select(2), which only watches descriptors below 1024: it holds about a thousand connections at once, and is full past that. A server under load runs compiled.
 - **A connection can become a [WebSocket](#websockets)**, for messages both ways.
 - The playground has no network: `serve` and `send` stop the program with a message saying so.
 
@@ -1566,7 +1568,7 @@ from vex import Stop
 from vex import Task
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = 18080, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.text(status = HttpStatus.Ok, content = "pong")
@@ -1739,7 +1741,7 @@ async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocket
 }
 
 variable echo: Echo = Echo(limit = Duration(value = 5, unit = DurationUnit.Seconds))
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = 8080, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.websocket(origins = ["https://example.com", "http://localhost:3000"], max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
@@ -1774,6 +1776,7 @@ socket.onopen = () => socket.send("hello")
 - **A send that takes longer than `within` cuts the connection**, since half a message may be on its way: it gives a `TimeoutError`, and what comes after it a `ConnectionLostError`. A `receive` that gives up changes nothing.
 - **Stopping the server** closes each WebSocket with the code 1001, so a `receive` gives an error right away. The handlers have until the server's `stop_timeout` to return, and are then cancelled.
 - **The server refuses a request itself**, whatever the handler answered with `HttpResponse.websocket`: 426 when it does not ask for a WebSocket, 400 when its key is not valid, and 403 when its origin is not in the list.
+- **Each open WebSocket counts in the server's `max_connections`**, and is never closed to make room for another one.
 - **To send to everyone connected**, like in a chat, use a [room](#rooms).
 - **What is not there**: messages are not compressed (the permessage-deflate extension is never agreed on), no subprotocol is chosen, and `wss://` is done by a proxy in front, like HTTPS.
 
@@ -3764,6 +3767,7 @@ from vex import Stop
 
 variable server: HttpServer = HttpServer(
   port = 80,
+  max_connections = 1000,
   max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
   header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
   stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds)
@@ -3814,6 +3818,7 @@ from vex import WebSocketRoom
 
 variable server: HttpServer = HttpServer(
   port = 80,
+  max_connections = 10000,
   max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
   header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
   stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds)
@@ -8021,7 +8026,7 @@ function (line: InputLine) next(): InputReader
 
 #### HttpServer
 
-An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port =, max_body_size =, header_timeout =, stop_timeout =)` makes one, and listens on every address of the machine once [served](#serve-httpserver). `max_body_size` is a [FileSize](#filesize), and the two limits of time are [Durations](#duration). A port written in the code is checked when compiling, from 1 to 65535.
+An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port =, max_connections =, max_body_size =, header_timeout =, stop_timeout =)` makes one, and listens on every address of the machine once [served](#serve-httpserver). `max_body_size` is a [FileSize](#filesize), and the two limits of time are [Durations](#duration). A port written in the code is checked when compiling, from 1 to 65535. `max_connections` is a number written in the code, at least 1: a server that holds that many [makes new ones wait](#http-server).
 
 ```typescript
 from vex import Duration
@@ -8030,7 +8035,7 @@ from vex import FileSize
 from vex import FileSizeUnit
 from vex import HttpServer
 
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = 8080, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 ```
 
 - [serve (HttpServer)](#serve-httpserver)
@@ -8058,7 +8063,7 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = 8080, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.text(status = HttpStatus.Ok, content = "hello")

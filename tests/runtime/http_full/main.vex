@@ -1,0 +1,54 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Nothing
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import WebSocket
+from vex import WebSocketClose
+
+type Site {
+    path: String
+}
+
+// /slow answers after 400 milliseconds, /socket opens a WebSocket that waits for its end.
+async function (site: Site) answer(): HttpResponse {
+    match site.path.equals(value = "/slow") {
+        Boolean.True -> await Clock.sleep(duration = Duration(value = 400, unit = DurationUnit.Milliseconds))
+        Boolean.False -> Nothing
+    }
+
+    return match site.path.equals(value = "/socket") {
+        Boolean.True -> HttpResponse.websocket(origins = ["https://example.com"], max_message_size = FileSize(value = 100, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+            match await socket.receive(within = Duration(value = 30, unit = DurationUnit.Seconds)) {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
+
+            return WebSocketClose(code = 1000, reason = "bye")
+        })
+        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, content = site.path)
+    }
+}
+
+variable server: HttpServer = HttpServer(port = 18127, max_connections = 3, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 3, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+
+variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+    return await Site(path = request.path()).answer()
+})
+
+return match served {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -141,7 +141,7 @@ async function (reader: Reader) typed(kind: String): Result<Nothing, OutputError
 
 variable stop: Stop = Stop()
 variable book: Book = Book(title = "Dune", pages = 412)
-variable server: HttpServer = HttpServer(port = 18082, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = 18082, max_connections = 1000, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     return await book.answer(request = request)

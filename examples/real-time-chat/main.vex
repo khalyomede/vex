@@ -24,6 +24,7 @@ from vex import WebSocketRoom
 
 variable server: HttpServer = HttpServer(
     port = 80,
+    max_connections = 10000,
     max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
     header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
     stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds)

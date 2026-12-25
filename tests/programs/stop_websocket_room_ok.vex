@@ -76,7 +76,7 @@ async function (guest: Guest) visit(text: String): Result<Boolean, WebSocketConn
 
 variable limit: Duration = Duration(value = 20, unit = DurationUnit.Seconds)
 variable site: Site = Site(room = WebSocketRoom(capacity = 4), limit = limit)
-variable server: HttpServer = HttpServer(port = 18123, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+variable server: HttpServer = HttpServer(port = 18123, max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = Stop(), handler = async function (request: HttpRequest): HttpResponse {
     return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {

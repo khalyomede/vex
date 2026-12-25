@@ -1,0 +1,30 @@
+-- compiled --
+three idle, and nobody else: 200, open, open, open
+a fourth: 200, soon; the others: open, closed, open
+a fifth: 200, soon; the others: open, closed, open
+one kept: 200
+after three silent ones: 200, soon
+while three are answered, the others: open, open, open
+then: 200, 200, 200, 200, 200, 200, soon
+a crowd: 40 right of 40, soon
+after three that stopped in a request: 200, late; they got: 408, 408, 408
+three WebSockets: 101, 101, 101; another: open; they are: open, open, open
+once one ended: 200, soon
+many clients: hundreds of requests, 0 lost
+stopped while full: 200, 200, 200, closed, ended by the signal: yes, soon
+-- with vexc --run --
+three idle, and nobody else: 200, open, open, open
+a fourth: 200, soon; the others: open, closed, open
+a fifth: 200, soon; the others: open, closed, open
+one kept: 200
+after three silent ones: 200, soon
+while three are answered, the others: open, open, open
+then: 200, 200, 200, 200, 200, 200, soon
+a crowd: 40 right of 40, soon
+after three that stopped in a request: 200, late; they got: 408, 408, 408
+three WebSockets: 101, 101, 101; another: open; they are: open, open, open
+once one ended: 200, soon
+many clients: hundreds of requests, 0 lost
+stopped while full: 200, 200, 200, closed, ended by the signal: yes, soon
+exit 0
+values alive at the end: 0

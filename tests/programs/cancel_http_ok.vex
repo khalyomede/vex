@@ -43,7 +43,7 @@ async function (site: Site) answer(request: HttpRequest): HttpResponse {
 }
 
 async function (site: Site) serve(stop: Stop): Result<Nothing, ServeError> {
-    variable server: HttpServer = HttpServer(port = 18098, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+    variable server: HttpServer = HttpServer(port = 18098, max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
     return await server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
         return await site.answer(request = request)

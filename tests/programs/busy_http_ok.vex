@@ -69,7 +69,7 @@ async function (table: Table) play(inbox: Channel<Integer>, other: Sender<Intege
 }
 
 async function (table: Table) serve(stop: Stop): Result<Nothing, ServeError> {
-    variable server: HttpServer = HttpServer(port = 18143, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+    variable server: HttpServer = HttpServer(port = 18143, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
     return await server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
         await Clock.sleep(duration = Duration(value = 5, unit = DurationUnit.Milliseconds))
