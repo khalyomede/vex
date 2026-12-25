@@ -19709,6 +19709,13 @@ let formatted (file : string) (src : string) : string =
   if meaning file out = meaning file src then out
   else fail (whole_line file src 1) "The formatter could not rewrite this file without changing it. Please report it."
 
+(* The same for a file nothing parsed yet, like one being typed: it must read as Vex
+   first, since a bracket too many, or missing, would put the lines after it anywhere. *)
+let parsed_and_formatted (file : string) (src : string) : string =
+  let saved = !todos in
+  Fun.protect ~finally:(fun () -> todos := saved) (fun () -> ignore (parse (lex file src)));
+  formatted file src
+
 (* The first line where the file differs from its layout, and what changes there. *)
 let first_difference (src : string) (out : string) : int * string =
   let a = String.split_on_char '\n' src and b = String.split_on_char '\n' out in
@@ -19958,12 +19965,7 @@ let run_stop () = clear_tasks ()
 
 (* The playground's Format button: the program in its one layout, when it reads as Vex. *)
 let format_playground (name : string) (src : string) : (string, (pos * string) list) result =
-  try
-    let saved = !todos in
-    ignore (parse (lex name src));
-    todos := saved;
-    Ok (formatted name src)
-  with Compile_error (pos, msg) -> Error [ (pos, msg) ]
+  try Ok (parsed_and_formatted name src) with Compile_error (pos, msg) -> Error [ (pos, msg) ]
 
 (* vexc --todos [--fail] main.vex: lists the todos of the program and of the files it
    imports. With --fail, exits with 1 while any is left. *)
@@ -20359,7 +20361,7 @@ let lsp_format (path : string) =
   | exception Sys_error _ -> J_arr []
   | src -> (
       let saved = !todos in
-      match formatted path src with
+      match parsed_and_formatted path src with
       | out when out <> src ->
           todos := saved;
           let last = List.length (String.split_on_char '\n' src) in

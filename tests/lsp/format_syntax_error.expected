@@ -1,0 +1,8 @@
+{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"documentFormattingProvider":true},"serverInfo":{"name":"vexc"}}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[{"range":{"start":{"line":10,"character":4},"end":{"line":10,"character":5}},"severity":1,"source":"vex","message":"Expected a value but found ')'."}]}}
+{"jsonrpc":"2.0","id":2,"result":[]}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[{"range":{"start":{"line":15,"character":0},"end":{"line":15,"character":0}},"severity":1,"source":"vex","message":"Expected '}' but found the end of the file."}]}}
+{"jsonrpc":"2.0","id":3,"result":[]}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[{"range":{"start":{"line":11,"character":0},"end":{"line":11,"character":38}},"severity":1,"source":"vex","message":"This file is not formatted: format the document to rewrite it.\nA blank line would come before this one."}]}}
+{"jsonrpc":"2.0","id":4,"result":[{"range":{"start":{"line":0,"character":0},"end":{"line":17,"character":0}},"newText":"platform console\n\nfrom vex import Boolean\nfrom vex import Integer\n\nfunction (ready: Boolean) pick(): Integer {\n    return match ready {\n        Boolean.True -> 1\n        Boolean.False -> 2\n    }\n}\n\nvariable ready: Boolean = Boolean.True\nvariable picked: Integer = ready.pick()\n\nreturn 0\n"}]}
+{"jsonrpc":"2.0","id":9,"result":null}

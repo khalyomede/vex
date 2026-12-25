@@ -342,7 +342,7 @@ The extension in [editors/vscode](editors/vscode) brings:
 
 - highlighting;
 - every error as you type, underlined in the code and listed in the Problems panel, even before saving;
-- formatting each file when it is saved.
+- formatting each file when it is saved, once it has no syntax error.
 
 The errors and the formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
 
