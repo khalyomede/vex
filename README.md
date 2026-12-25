@@ -8997,6 +8997,19 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - to discuss: whether a suggestion stops the program from compiling, or only shows with a command, like `vexc --lint`, and in the editor;
     - to discuss: whether a rule can be turned off, for a project or for one line.
   - [ ] **`--usage`**: after a program ends, how long it ran, in microseconds, and the most memory it held at once. Only with `vexc --run` for now: `vexc --run --usage main.vex`.
+  - [ ] **A profiler**: `vexc --profile main.vex` builds a program that measures itself: once it ends, it says how many times each line ran, how long it took, the memory it asked for, and the most it held at once. A program built without it is not slower, nor larger.
+
+    ```text
+    line            calls      time    allocated   most at once
+    main.vex:14    20,000    3.1 ms       1.2 MB         640 KB
+    main.vex:22         1    0.4 ms        96 KB          96 KB
+    ```
+
+  - [ ] **Running a program step by step**: a debugger for `vexc --run`, that editors drive with their usual buttons, through the Debug Adapter Protocol. It comes after the profiler.
+    - stopping at a line, then going to the next one, or into the function it calls;
+    - at each step, each variable with its value and the memory it takes, and the total. These sizes are those of the compiled program, worked out and not measured, since `vexc --run` holds values in its own way;
+    - the program's time stops with it, so a limit like `within` does not pass while you read your variables;
+    - to discuss: how it is started without an editor, and what the other tasks do while one is stopped.
   - [ ] **Unnamed unions**: a union of errors written where it is used, without declaring it, like the errors of a function given to another one. To think about first: it may serve elsewhere.
   - [ ] **`File(...).aggregate_lines(start =, with =)`**: a function run on each line, like `aggregate` on a list, without writing the loop. Waits for unnamed unions, for its errors: those of reading and those of the function.
   - [ ] **Deleting what a folder holds**: like `Directory.delete(only_if_empty = Boolean.False)`, and whether `File.delete` takes the same argument. To discuss: the names, and which value is the safe default, with default values above.
