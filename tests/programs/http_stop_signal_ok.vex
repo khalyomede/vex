@@ -45,7 +45,7 @@ function (client: Client) describe(answer: Result<HttpResponse, HttpError>): Str
 }
 
 async function (client: Client) get(path: String): Result<Nothing, OutputError> {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration(value = 20, unit = DurationUnit.Seconds))
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration(value = 20, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
     variable shown: String = client.describe(answer = answer)
 
     return await Output.log(message = "${path}: ${shown}")

@@ -1,0 +1,111 @@
+== compiled ==
+-- what the client says, exit 0 --
+1 200, hello
+2 204, 
+3 The server's answer is not valid HTTP.
+4 The server's answer is not valid HTTP.
+5 200, hello
+6 300, hello
+7 400, hello
+8 500, hello
+9 The server's answer is not valid HTTP.
+10 The server's answer is not valid HTTP.
+11 200, hello, 01234567
+12 The server's answer is not valid HTTP.
+13 The server's answer is not valid HTTP.
+14 The server's answer is not valid HTTP.
+15 The server's answer has a body larger than 24000000 bytes.
+16 The server's answer is not valid HTTP.
+17 The server's answer is not valid HTTP.
+18 The server's answer has a body larger than 24000000 bytes.
+19 The server's answer is not valid HTTP.
+20 200, 
+21 200, until the end
+22 The server's answer is not valid HTTP.
+23 200, hello
+24 The server's answer is not valid HTTP.
+25 The connection was reset.
+26 The server's answer is not valid HTTP.
+27 The server's answer is not valid HTTP.
+28 The server's answer is not valid HTTP.
+29 205, 
+30 200, hello
+31 The server's answer has a body larger than 5 bytes.
+32 200, hello
+33 The server's answer has a body larger than 5 bytes.
+34 The server's answer has a body larger than 5 bytes.
+35 200, hello
+36 The server's answer has a body larger than 5 bytes.
+37 204, 
+38 304, 
+39 The server's answer has a body larger than 5 bytes.
+HEAD 200, 
+29 205, 
+30 The server's answer has a body larger than 0 bytes.
+40 200, 
+chunked 200, 24000000 bytes, then 200, same
+sized 200, 24000000 bytes, then 200, same
+The server's answer has a body larger than 24000000 bytes.
+endless No response came within 1000 milliseconds. The other tasks went on.
+cancelled: The task did not end within 100 milliseconds, so it was cancelled.
+localhost:18096 200, hello
+localhost:18097 200, hello
+localhost:18100 No response came within 400 milliseconds.
+localhost:18101 200, hello
+the client left 0 values alive
+== vexc --run ==
+-- what the client says, exit 0 --
+1 200, hello
+2 204, 
+3 The server's answer is not valid HTTP.
+4 The server's answer is not valid HTTP.
+5 200, hello
+6 300, hello
+7 400, hello
+8 500, hello
+9 The server's answer is not valid HTTP.
+10 The server's answer is not valid HTTP.
+11 200, hello, 01234567
+12 The server's answer is not valid HTTP.
+13 The server's answer is not valid HTTP.
+14 The server's answer is not valid HTTP.
+15 The server's answer has a body larger than 24000000 bytes.
+16 The server's answer is not valid HTTP.
+17 The server's answer is not valid HTTP.
+18 The server's answer has a body larger than 24000000 bytes.
+19 The server's answer is not valid HTTP.
+20 200, 
+21 200, until the end
+22 The server's answer is not valid HTTP.
+23 200, hello
+24 The server's answer is not valid HTTP.
+25 The connection was reset.
+26 The server's answer is not valid HTTP.
+27 The server's answer is not valid HTTP.
+28 The server's answer is not valid HTTP.
+29 205, 
+30 200, hello
+31 The server's answer has a body larger than 5 bytes.
+32 200, hello
+33 The server's answer has a body larger than 5 bytes.
+34 The server's answer has a body larger than 5 bytes.
+35 200, hello
+36 The server's answer has a body larger than 5 bytes.
+37 204, 
+38 304, 
+39 The server's answer has a body larger than 5 bytes.
+HEAD 200, 
+29 205, 
+30 The server's answer has a body larger than 0 bytes.
+40 200, 
+chunked 200, 24000000 bytes, then 200, same
+sized 200, 24000000 bytes, then 200, same
+The server's answer has a body larger than 24000000 bytes.
+endless No response came within 1000 milliseconds. The other tasks went on.
+cancelled: The task did not end within 100 milliseconds, so it was cancelled.
+localhost:18096 200, hello
+localhost:18097 200, hello
+localhost:18100 No response came within 400 milliseconds.
+localhost:18101 200, hello
+exit 0
+values alive at the end: 

@@ -1532,7 +1532,7 @@ curl 'http://localhost:8080/hello?name=ada'
 - **The port is taken when `serve` is called**, even with `spawn`, so a request sent right after finds the server. `serve` gives a `ServeError` only when it cannot start: `PortInUseError`, `PortPermissionError` or `AddressError`.
 - **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 413 to a body over `max_body_size`; 431 to headers over 16 KB; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
 - **HTTP/1.1 basics**: a connection stays open for the next request, requests sent one after the other without waiting are answered in order, a body can come in chunks, and `Expect: 100-continue` is answered. A `HEAD` request gets the headers without the body, and HTTP/1.0 is answered then closed.
-- **What a response holds**: the server writes `content-length`, `date`, and `connection: close` when it closes, so they are not in [HttpHeader](#httpheader), and [with_header](#with_header-httpresponse) cannot give them. A 204 or a 304 has no body. A content type written in the code is checked when compiling; one known only while running that is not a valid content type gives a 500.
+- **What a response holds**: the server writes `content-length`, `date`, and `connection: close` when it closes, so they are not in [HttpHeader](#httpheader), and [with_header](#with_header-httpresponse) cannot give them. A 204, a 205 or a 304 has no body. A content type written in the code is checked when compiling; one known only while running that is not a valid content type gives a 500.
 - **Stopping**: `until` says what stops the server: `Stop.on_signal()` on Ctrl-C, SIGTERM or SIGHUP, or a [Stop()](#stop) with `await stop.now()`. The server then stops accepting, closes the connections waiting for a request, and lets the requests in progress finish for up to `stop_timeout`. Those still running then are cancelled, like Ctrl-C cancels a task, and their clients see the connection closed. With a `Stop()`, `serve` then gives `Result.Ok`; with `Stop.on_signal()`, the program stops by the signal, ending with 130, 143 or 129. A second Ctrl-C ends it at once.
 - **Open files**: each connection holds a file descriptor, so a Vex program raises its limit of open files to the most the system allows, when it starts.
 - **Plain HTTP only**: HTTPS is done by a proxy in front, like nginx or Caddy.
@@ -1568,7 +1568,10 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
 })
 
 // Result.Ok, a response with the status HttpStatus.Ok and the text "pong".
-variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:18080/ping", body = Bytes(value = [])).send(within = Duration(value = 5, unit = DurationUnit.Seconds))
+variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:18080/ping", body = Bytes(value = [])).send(
+  within = Duration(value = 5, unit = DurationUnit.Seconds),
+  max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
+)
 
 await stop.now()
 
@@ -1578,7 +1581,11 @@ variable served: Result<Nothing, ServeError> = await serving
 
 - **A plain HTTP client**: the URL is written like `http://localhost:8080/books?page=2`, and HTTPS comes later. Each request opens a connection of its own, closed after the response.
 - **`within` covers it all**, from connecting to the last byte of the response, and gives a `TimeoutError` after. The other failures make an [HttpError](#http-errors).
-- **Finding a host by name waits**, and the other tasks with it: a name like `localhost`, or an address like `127.0.0.1`, is found at once.
+- **A host's name** is looked up by the system, while the other tasks go on. An address like `127.0.0.1` needs no lookup. Requests looking for the same name at the same time share one lookup, and at most 64 names are looked up at once, the others waiting for their turn. Nothing is kept for the next requests: how long a name stays known is up to the system.
+- **A host can have many addresses**, like `localhost`, which is often `::1` and `127.0.0.1`. They are tried in the order the system gives: the next one when an address refuses, or when it did not answer within 250 milliseconds. The slow ones are still waited for, up to 8 at a time, and the first to answer gets the request, which is sent once. The error is a `ConnectionRefusedError` when all of them refuse.
+- **What `send` skips**: the interim answers a server may write before its response, with a status from 100 to 199, like 103 Early Hints.
+- **The headers have a limit**, so a server cannot fill the memory with them: 64 KB with the interim answers, and 256 headers. Over it, the response is an `InvalidResponseError`.
+- **`max_body_size` is the largest body it accepts**, a [FileSize](#filesize), so a server cannot fill the memory with it either. A body of exactly this size is accepted. A larger one gives a `ResponseTooLargeError`, and the connection is closed: before any of the body is read when the server says its size, as soon as it goes over otherwise. A response without a body, like the one to a `HEAD` request, is never too large, whatever size the server says.
 
 [Back to Types](#types)
 
@@ -1634,6 +1641,8 @@ On a client, the request is made with a method, a URL and a body, sent with [sen
 from vex import Bytes
 from vex import Duration
 from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -1654,7 +1663,10 @@ variable page: String = match request.query().get(key = "page") {
   Maybe.None -> "1"
 }
 
-variable answer: Result<HttpResponse, HttpError> = await request.send(within = Duration(value = 5, unit = DurationUnit.Seconds))
+variable answer: Result<HttpResponse, HttpError> = await request.send(
+  within = Duration(value = 5, unit = DurationUnit.Seconds),
+  max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
+)
 
 // Like "200, text/plain; charset=utf-8", or why no response came.
 variable summary: String = match answer {
@@ -1676,7 +1688,7 @@ variable summary: String = match answer {
 - **Reading a body** is the same on both: `body()` gives its [Bytes](#raw-bytes), `text()` a text, and `json<Book>()` a value of your own type. The last two give a [Result](#results), since the body may be something else.
 - **Headers** are read with `headers()`, a [Map](#maps) whose names are in lowercase. `with_header` changes nothing in place: it gives a new request or response, in a Result, since a value holding a line break is refused.
 - **A request to send has no content type** until you give it one: to send JSON, use `with_header` with `HttpHeader.ContentType` and `"application/json"`.
-- **A 404 or a 500 is still a response**: `send` gives it in `Result.Ok`, so check its `status()`. An [HttpError](#http-errors) means that no valid response came.
+- **A 404 or a 500 is still a response**: `send` gives it in `Result.Ok`, so check its `status()`, which is always one of [HttpStatus](#httpstatus). An [HttpError](#http-errors) means that no valid response came, or one with a body over `max_body_size`.
 
 [Back to Types](#types)
 
@@ -3182,7 +3194,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `JsonError` | A text is not JSON, or does not fit the type it is read into: see [JsonError](#jsonerror). |
 | `JsonBodyError` | The body of an HTTP request or response cannot be read as JSON: see [JsonError](#jsonerror). |
 | `ServeError` | An [HTTP server](#http-server) cannot start: see [HTTP errors](#http-errors). |
-| `HttpError` | A request [sent](#send-httprequest) got no response: see [HTTP errors](#http-errors). |
+| `HttpError` | A request [sent](#send-httprequest) got no response, or one too large: see [HTTP errors](#http-errors). |
 | `InvalidHeaderError` | A header given with [with_header](#with_header-httprequest) cannot be sent: see [HTTP errors](#http-errors). |
 | `WebSocketError` | A [WebSocket](#websockets) closed, or a wait on it lasted too long: see [WebSocket errors](#websocket-errors). |
 | `WebSocketConnectError` | A [WebSocketRequest](#websocketrequest) opened no WebSocket: see [WebSocket errors](#websocket-errors). |
@@ -3330,7 +3342,7 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 
 #### HTTP errors
 
-[serve (HttpServer)](#serve-httpserver) gives a `ServeError` when the server cannot start, and [send (HttpRequest)](#send-httprequest) gives an `HttpError` when no response came. [with_header](#with_header-httprequest) gives an `InvalidHeaderError`.
+[serve (HttpServer)](#serve-httpserver) gives a `ServeError` when the server cannot start, and [send (HttpRequest)](#send-httprequest) gives an `HttpError` when no response came, or one too large. [with_header](#with_header-httprequest) gives an `InvalidHeaderError`.
 
 | Error | In | When | Message |
 |---|---|---|---|
@@ -3341,7 +3353,8 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 | `HostNotFoundError` | `HttpError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | `HttpError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
 | `ConnectionResetError` | `HttpError` | The server closed the connection before any response. | `The connection was reset.` |
-| `InvalidResponseError` | `HttpError` | The server's response is not HTTP/1.x, or stops before its end. | `The server's answer is not valid HTTP.` |
+| `InvalidResponseError` | `HttpError` | The server's response is not HTTP/1.x, stops before its end, has a status that is not from 100 to 599, or has more than 64 KB of headers or 256 of them. | `The server's answer is not valid HTTP.` |
+| `ResponseTooLargeError` | `HttpError` | The response's body is larger than `max_body_size`. | `The server's answer has a body larger than 1000000 bytes.` |
 | `TimeoutError` | `HttpError` | No whole response came within `within`. | `No response came within 5000 milliseconds.` |
 | `InvalidHeaderError` | | A header's value holds a line break or another control character. | `The header is not valid: its value holds a line break or another control character.` |
 
@@ -3366,7 +3379,7 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 | `HostNotFoundError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
 | `ConnectionResetError` | The server closed the connection before any answer. | `The connection was reset.` |
-| `InvalidResponseError` | The server's answer is not HTTP/1.x, stops before its end, or has more than 16 KB of headers. | `The server's answer is not valid HTTP.` |
+| `InvalidResponseError` | The server's answer is not HTTP/1.x, stops before its end, or has more than 16 KB of headers or 256 of them. | `The server's answer is not valid HTTP.` |
 | `WebSocketRefusedError` | The server answered, but did not open the WebSocket. | `The server did not open a WebSocket: it answered with the status 403.` |
 | `TimeoutError` | The server did not accept within `within`. | `The WebSocket was not open within 5000 milliseconds.` |
 
@@ -8227,17 +8240,19 @@ variable asking: Result<HttpRequest, InvalidHeaderError> = request.with_header(n
 
 ##### send (HttpRequest)
 
-Sends the request, and gives the response once it came whole, up to `within`. Fails with an `HttpError`: see [HTTP errors](#http-errors).
+Sends the request, and gives the response once it came whole, up to `within`, with a body of at most `max_body_size`. Fails with an `HttpError`: see [HTTP errors](#http-errors).
 
 <!-- skip -->
 ```typescript
-async function (request: HttpRequest) send(within: Duration): Result<HttpResponse, HttpError>
+async function (request: HttpRequest) send(within: Duration, max_body_size: FileSize): Result<HttpResponse, HttpError>
 ```
 
 ```typescript
 from vex import Bytes
 from vex import Duration
 from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
 from vex import HttpError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -8245,7 +8260,10 @@ from vex import HttpResponse
 from vex import Result
 
 // A ConnectionRefusedError, when nothing listens on port 8080.
-variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books", body = Bytes(value = [])).send(within = Duration(value = 5, unit = DurationUnit.Seconds))
+variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books", body = Bytes(value = [])).send(
+  within = Duration(value = 5, unit = DurationUnit.Seconds),
+  max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
+)
 ```
 
 [Back to HttpRequest](#httprequest)
@@ -8487,7 +8505,9 @@ An enumerable of the methods: `HttpMethod.Get`, `Head`, `Post`, `Put`, `Patch`, 
 
 #### HttpStatus
 
-An enumerable of the status codes: `Ok` (200), `Created` (201), `Accepted` (202), `NoContent` (204), `MovedPermanently` (301), `Found` (302), `SeeOther` (303), `NotModified` (304), `TemporaryRedirect` (307), `PermanentRedirect` (308), `BadRequest` (400), `Unauthorized` (401), `Forbidden` (403), `NotFound` (404), `MethodNotAllowed` (405), `NotAcceptable` (406), `RequestTimeout` (408), `Conflict` (409), `Gone` (410), `LengthRequired` (411), `ContentTooLarge` (413), `UriTooLong` (414), `UnsupportedMediaType` (415), `UnprocessableContent` (422), `UpgradeRequired` (426), `TooManyRequests` (429), `RequestHeaderFieldsTooLarge` (431), `InternalServerError` (500), `NotImplemented` (501), `BadGateway` (502), `ServiceUnavailable` (503), `GatewayTimeout` (504) and `HttpVersionNotSupported` (505). A response [sent](#send-httprequest) with another code is an `InvalidResponseError`.
+An enumerable of the status codes that end a request, all those of the [official list](https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml): `Ok` (200), `Created` (201), `Accepted` (202), `NonAuthoritativeInformation` (203), `NoContent` (204), `ResetContent` (205), `PartialContent` (206), `MultiStatus` (207), `AlreadyReported` (208), `ImUsed` (226), `MultipleChoices` (300), `MovedPermanently` (301), `Found` (302), `SeeOther` (303), `NotModified` (304), `UseProxy` (305), `TemporaryRedirect` (307), `PermanentRedirect` (308), `BadRequest` (400), `Unauthorized` (401), `PaymentRequired` (402), `Forbidden` (403), `NotFound` (404), `MethodNotAllowed` (405), `NotAcceptable` (406), `ProxyAuthenticationRequired` (407), `RequestTimeout` (408), `Conflict` (409), `Gone` (410), `LengthRequired` (411), `PreconditionFailed` (412), `ContentTooLarge` (413), `UriTooLong` (414), `UnsupportedMediaType` (415), `RangeNotSatisfiable` (416), `ExpectationFailed` (417), `ImATeapot` (418), `MisdirectedRequest` (421), `UnprocessableContent` (422), `Locked` (423), `FailedDependency` (424), `TooEarly` (425), `UpgradeRequired` (426), `PreconditionRequired` (428), `TooManyRequests` (429), `RequestHeaderFieldsTooLarge` (431), `UnavailableForLegalReasons` (451), `InternalServerError` (500), `NotImplemented` (501), `BadGateway` (502), `ServiceUnavailable` (503), `GatewayTimeout` (504), `HttpVersionNotSupported` (505), `VariantAlsoNegotiates` (506), `InsufficientStorage` (507), `LoopDetected` (508), `NotExtended` (510) and `NetworkAuthenticationRequired` (511).
+
+A server can answer with a code that is not in this list, like 299 or 520. A response that [send](#send-httprequest) got with such a code has the first status of its class, as [the HTTP standard](https://www.rfc-editor.org/rfc/rfc9110#section-15) asks: `Ok` (200) for 200 to 299, `MultipleChoices` (300) for 300 to 399, `BadRequest` (400) for 400 to 499, and `InternalServerError` (500) for 500 to 599. Its [code](#code-httpstatus) is then the one of this status, not the one the server wrote.
 
 - [code (HttpStatus)](#code-httpstatus)
 

@@ -1,0 +1,23 @@
+slow.test: No response came within 150 milliseconds. The other tasks went on.
+cancelled: The task did not end within 50 milliseconds, so it was cancelled.
+none.test: The host was not found.
+many.test: 200
+9 of 9 answered
+81 of 81 answered
+== compiled ==
+exit 0, 0 threads, 0 lookups and 0 descriptors left
+86 lookups
+slow.test: 2 times
+== vexc --run ==
+slow.test: No response came within 150 milliseconds. The other tasks went on.
+cancelled: The task did not end within 50 milliseconds, so it was cancelled.
+none.test: The host was not found.
+many.test: 200
+9 of 9 answered
+81 of 81 answered
+exit 0
+0 processes left
+86 lookups
+slow.test: 2 times
+exit 0
+values alive at the end: 0

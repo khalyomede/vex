@@ -51,7 +51,7 @@ async function (site: Site) serve(stop: Stop): Result<Nothing, ServeError> {
 }
 
 async function (site: Site) get(path: String): Result<HttpResponse, HttpError> {
-    return await HttpRequest(method = HttpMethod.Get, url = "${site.url}${path}", body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds))
+    return await HttpRequest(method = HttpMethod.Get, url = "${site.url}${path}", body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 }
 
 async function (site: Site) crowd(people: List<Integer>): List<Result<HttpResponse, HttpError>> {

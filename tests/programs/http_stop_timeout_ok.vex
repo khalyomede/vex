@@ -27,7 +27,7 @@ type Client {
 }
 
 async function (client: Client) get(path: String): String {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds))
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 
     variable shown: String = match answer {
         Result.Ok(response: HttpResponse) -> {

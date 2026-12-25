@@ -34,6 +34,11 @@ sec-websocket-key: ????????????????????????
 13
 14
   the client hung up
+15
+  the client sends 81 "got hi"
+  the client closes with 1000 ""
+  the client hung up
+16
 -- what the client says, exit 0 --
 1 opened: The other side closed the WebSocket with the code 1000 and the reason "bye".
 2 opened: The other side sent a masked frame, which only a client does.
@@ -49,6 +54,8 @@ sec-websocket-key: ????????????????????????
 12 The server's answer is not valid HTTP.
 13 The server's answer is not valid HTTP.
 14 The WebSocket was not open within 300 milliseconds.
+15 opened: The other side closed the WebSocket with the code 1000 and the reason "bye".
+16 The server's answer is not valid HTTP.
 the client left 0 values alive
 == vexc --run ==
 1
@@ -86,6 +93,11 @@ sec-websocket-key: ????????????????????????
 13
 14
   the client hung up
+15
+  the client sends 81 "got hi"
+  the client closes with 1000 ""
+  the client hung up
+16
 -- what the client says, exit 0 --
 1 opened: The other side closed the WebSocket with the code 1000 and the reason "bye".
 2 opened: The other side sent a masked frame, which only a client does.
@@ -101,5 +113,7 @@ sec-websocket-key: ????????????????????????
 12 The server's answer is not valid HTTP.
 13 The server's answer is not valid HTTP.
 14 The WebSocket was not open within 300 milliseconds.
+15 opened: The other side closed the WebSocket with the code 1000 and the reason "bye".
+16 The server's answer is not valid HTTP.
 exit 0
 values alive at the end: 

@@ -39,7 +39,7 @@ function (client: Client) describe(answer: Result<HttpResponse, HttpError>): Str
 }
 
 async function (client: Client) get(url: String, within: Duration): Result<Nothing, OutputError> {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).send(within = within)
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).send(within = within, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 
     return await Output.log(message = client.describe(answer = answer))
 }

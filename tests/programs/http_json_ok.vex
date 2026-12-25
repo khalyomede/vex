@@ -116,7 +116,7 @@ function (reader: Reader) answer(request: HttpRequest): HttpResponse {
 }
 
 async function (reader: Reader) send(body: String): String {
-    return match await reader.request(body = body.to_bytes()).send(within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    return match await reader.request(body = body.to_bytes()).send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
         Result.Ok(response: HttpResponse) -> {
             variable code: Integer = response.status().code()
 

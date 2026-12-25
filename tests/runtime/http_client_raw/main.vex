@@ -1,0 +1,247 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import Integer
+from vex import NotUtf8TextError
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Visitor {
+    limit: Duration
+    largest: FileSize
+}
+
+async function (visitor: Visitor) get(url: String, within: Duration): Result<HttpResponse, HttpError> {
+    return await HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).send(within = within, max_body_size = visitor.largest)
+}
+
+function (visitor: Visitor) read(response: HttpResponse): String {
+    variable size: Integer = response.body().length()
+
+    return match size.is_greater_than(value = 40) {
+        Boolean.True -> "${size} bytes"
+        Boolean.False -> match response.text() {
+            Result.Ok(text: String) -> text
+            Result.Error(error: NotUtf8TextError) -> error.message()
+        }
+    }
+}
+
+function (visitor: Visitor) describe(answer: Result<HttpResponse, HttpError>): String {
+    return match answer {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+            variable text: String = visitor.read(response = response)
+
+            yield "${code}, ${text}"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+}
+
+// Each answer of the server, one after the other.
+async function (visitor: Visitor) visit(number: Integer, last: Integer): Result<Nothing, OverflowError> {
+    variable answer: Result<HttpResponse, HttpError> = await visitor.get(url = "http://127.0.0.1:18096/${number}", within = visitor.limit)
+    variable described: String = visitor.describe(answer = answer)
+
+    match await Output.log(message = "${number} ${described}") {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    return match number.equals(value = last) {
+        Boolean.True -> Result.Ok
+        Boolean.False -> {
+            variable next: Integer = try number.plus(value = 1)
+
+            return again await visitor.visit(number = next, last = last)
+        }
+    }
+}
+
+// The body that came goes back to the server, which looks at each byte of it.
+async function (visitor: Visitor) give_back(path: String): Result<String, HttpError> {
+    variable large: HttpResponse = try await visitor.get(url = "http://127.0.0.1:18096/${path}", within = visitor.limit)
+    variable described: String = visitor.describe(answer = Result.Ok(value = large))
+    variable back: HttpResponse = try await HttpRequest(method = HttpMethod.Post, url = "http://127.0.0.1:18096/back", body = large.body()).send(within = visitor.limit, max_body_size = visitor.largest)
+    variable same: String = visitor.describe(answer = Result.Ok(value = back))
+
+    return Result.Ok(value = "${path} ${described}, then ${same}")
+}
+
+// The body a HEAD request would get, had it been another one, is larger than the limit.
+async function (visitor: Visitor) head(): Result<Nothing, OutputError> {
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Head, url = "http://127.0.0.1:18096/head", body = Bytes(value = [])).send(within = visitor.limit, max_body_size = visitor.largest)
+    variable described: String = visitor.describe(answer = answer)
+
+    return await Output.log(message = "HEAD ${described}")
+}
+
+async function (visitor: Visitor) show(path: String): Result<Nothing, OutputError> {
+    variable said: String = match await visitor.give_back(path = path) {
+        Result.Ok(text: String) -> text
+        Result.Error(error: HttpError) -> error.message()
+    }
+
+    return await Output.log(message = said)
+}
+
+// Ends in time only when no other task keeps the program for itself.
+async function (visitor: Visitor) tick(times: Integer): Result<String, OverflowError> {
+    await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Milliseconds))
+
+    return match times.equals(value = 1) {
+        Boolean.True -> Result.Ok(value = "The other tasks went on.")
+        Boolean.False -> {
+            variable left: Integer = try times.minus(value = 1)
+
+            return again await visitor.tick(times = left)
+        }
+    }
+}
+
+async function (visitor: Visitor) tick_in_time(): String {
+    variable ticking: Task<Result<String, OverflowError>> = spawn visitor.tick(times = 10)
+
+    return match await ticking(within = Duration(value = 700, unit = DurationUnit.Milliseconds)) {
+        Result.Ok(ended: Result<String, OverflowError>) -> match ended {
+            Result.Ok(text: String) -> text
+            Result.Error(error: OverflowError) -> error.message()
+        }
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+}
+
+// An answer that never ends, and never pauses: the other tasks go on, and the limit counts.
+async function (visitor: Visitor) endless(within: Duration): Result<Nothing, OutputError> {
+    variable ticking: Task<String> = spawn visitor.tick_in_time()
+    variable answer: Result<HttpResponse, HttpError> = await visitor.get(url = "http://127.0.0.1:18096/endless", within = within)
+    variable described: String = visitor.describe(answer = answer)
+    variable ticked: String = await ticking
+
+    return await Output.log(message = "endless ${described} ${ticked}")
+}
+
+async function (visitor: Visitor) cancelled(path: String): Result<Nothing, OutputError> {
+    variable asking: Task<Result<HttpResponse, HttpError>> = spawn visitor.get(url = "http://127.0.0.1:18096/${path}", within = visitor.limit)
+
+    variable said: String = match await asking(within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> "answered"
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    try await Output.log(message = "cancelled: ${said}")
+
+    return Result.Ok
+}
+
+async function (visitor: Visitor) by_name(port: Integer, within: Duration): Result<Nothing, OutputError> {
+    variable answer: Result<HttpResponse, HttpError> = await visitor.get(url = "http://localhost:${port}/", within = within)
+    variable described: String = visitor.describe(answer = answer)
+
+    try await Output.log(message = "localhost:${port} ${described}")
+
+    return Result.Ok
+}
+
+// The large bodies hold exactly 24 MB.
+variable visitor: Visitor = Visitor(limit = Duration(value = 20, unit = DurationUnit.Seconds), largest = FileSize(value = 24, unit = FileSizeUnit.MegaBytes))
+
+match await visitor.visit(number = 1, last = 29) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// Bodies of 5 bytes, and larger ones.
+variable careful: Visitor = Visitor(limit = visitor.limit, largest = FileSize(value = 5, unit = FileSizeUnit.Bytes))
+
+match await careful.visit(number = 30, last = 39) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await careful.head() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// With a limit of 0, only a response without a body is accepted.
+variable bodiless: Visitor = Visitor(limit = visitor.limit, largest = FileSize(value = 0, unit = FileSizeUnit.Bytes))
+
+match await bodiless.visit(number = 29, last = 30) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await bodiless.visit(number = 40, last = 40) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await visitor.show(path = "chunked") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await visitor.show(path = "sized") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// A body without end stops at the limit of its size.
+match await visitor.show(path = "growing") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await visitor.endless(within = Duration(value = 1, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await visitor.cancelled(path = "endless") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// localhost is ::1, then 127.0.0.1. Only the second one listens.
+match await visitor.by_name(port = 18096, within = visitor.limit) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// The first one does not answer, the second one does.
+match await visitor.by_name(port = 18097, within = visitor.limit) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// Neither answers.
+match await visitor.by_name(port = 18100, within = Duration(value = 400, unit = DurationUnit.Milliseconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// The first one answers late, once the second one was refused.
+match await visitor.by_name(port = 18101, within = visitor.limit) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0

@@ -55,7 +55,7 @@ async function (visitor: Visitor) visit(number: Integer): Result<Nothing, Overfl
         Result.Error -> Nothing
     }
 
-    return match number.equals(value = 14) {
+    return match number.equals(value = 16) {
         Boolean.True -> Result.Ok
         Boolean.False -> {
             variable next: Integer = try number.plus(value = 1)

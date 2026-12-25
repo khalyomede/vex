@@ -1,0 +1,156 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Visitor {
+    limit: Duration
+}
+
+async function (visitor: Visitor) get(host: String, within: Duration): String {
+    return match await HttpRequest(method = HttpMethod.Get, url = "http://${host}:18102/", body = Bytes(value = [])).send(within = within, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+
+            yield "${code}"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+}
+
+async function (visitor: Visitor) show(host: String, within: Duration): Result<Nothing, OutputError> {
+    variable said: String = await visitor.get(host = host, within = within)
+
+    try await Output.log(message = "${host}: ${said}")
+
+    return Result.Ok
+}
+
+// Ends in time only when no other task keeps the program for itself.
+async function (visitor: Visitor) tick(times: Integer): Result<String, OverflowError> {
+    await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Milliseconds))
+
+    return match times.equals(value = 1) {
+        Boolean.True -> Result.Ok(value = "The other tasks went on.")
+        Boolean.False -> {
+            variable left: Integer = try times.minus(value = 1)
+
+            return again await visitor.tick(times = left)
+        }
+    }
+}
+
+async function (visitor: Visitor) tick_in_time(): String {
+    variable ticking: Task<Result<String, OverflowError>> = spawn visitor.tick(times = 10)
+
+    return match await ticking(within = Duration(value = 700, unit = DurationUnit.Milliseconds)) {
+        Result.Ok(ended: Result<String, OverflowError>) -> match ended {
+            Result.Ok(text: String) -> text
+            Result.Error(error: OverflowError) -> error.message()
+        }
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+}
+
+// The limit is over before the name is found, and the other tasks go on meanwhile.
+async function (visitor: Visitor) late(): Result<Nothing, OutputError> {
+    variable ticking: Task<String> = spawn visitor.tick_in_time()
+
+    await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+    variable said: String = await visitor.get(host = "slow.test", within = Duration(value = 150, unit = DurationUnit.Milliseconds))
+    variable ticked: String = await ticking
+
+    return await Output.log(message = "slow.test: ${said} ${ticked}")
+}
+
+// How many of these hosts, asked at the same time, answered.
+async function (visitor: Visitor) crowd(hosts: List<String>): Result<Nothing, OutputError> {
+    variable asking: List<Task<String>> = hosts.map(with = function (host: String): Task<String> {
+        return spawn visitor.get(host = host, within = visitor.limit)
+    })
+
+    variable said: List<String> = await asking.all()
+
+    variable answered: Integer = said.filter(with = function (text: String): Boolean {
+        return text.equals(value = "200")
+    }).length()
+
+    variable all: Integer = hosts.length()
+
+    try await Output.log(message = "${answered} of ${all} answered")
+
+    return Result.Ok
+}
+
+variable visitor: Visitor = Visitor(limit = Duration(value = 20, unit = DurationUnit.Seconds))
+
+match await visitor.late() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// Cancelled before the name is found.
+variable cancelled: Task<Result<Nothing, OutputError>> = spawn visitor.show(host = "slow.test", within = visitor.limit)
+
+variable gave_up: String = match await cancelled(within = Duration(value = 50, unit = DurationUnit.Milliseconds)) {
+    Result.Ok -> "answered"
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+match await Output.log(message = "cancelled: ${gave_up}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await visitor.show(host = "none.test", within = visitor.limit) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// A name with twelve addresses, only the last one listening.
+match await visitor.show(host = "many.test", within = visitor.limit) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable tens: List<Integer> = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+// The same name, wanted by all at the same time: it is looked up once.
+match await visitor.crowd(hosts = tens.map(with = function (ten: Integer): String {
+    return "crowd.test"
+})) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// More names than are looked up at once.
+match await visitor.crowd(hosts = tens.map(with = function (ten: Integer): String {
+    return tens.map(with = function (one: Integer): String {
+        return "n${ten}${one}.test"
+    }).join(separator = " ")
+}).join(separator = " ").split(separator = " ")) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0

@@ -97,6 +97,17 @@ static void serve(int server, int number) {
     /* The client stops reading long before the end. */
     char rest;
     while (read(fd, &rest, 1) > 0) {}
+  } else if (number == 15) {
+    /* Another answer comes before the one that opens the socket. */
+    send_all(fd, "HTTP/1.1 103 Early Hints\r\nlink: a\r\n\r\n", 37);
+    send_all(fd, out, (size_t)n);
+    send_all(fd, "\r\n\x81\x02hi", 6);
+    show(fd);
+    send_all(fd, "\x88\x05\x03\xe8" "bye", 7);
+    while (show(fd)) {}
+  } else if (number == 16) {
+    /* Such answers, without end. */
+    while (send(fd, "HTTP/1.1 103 Early Hints\r\n\r\n", 28, MSG_NOSIGNAL) > 0) {}
   } else show(fd);
   close(fd);
 }
@@ -125,7 +136,7 @@ int main(void) {
       execlp("vexc", "vexc", "--run", "main.vex", (char *)0);
       _exit(127);
     }
-    for (int i = 1; i <= 14; i++) serve(server, i);
+    for (int i = 1; i <= 16; i++) serve(server, i);
     int status;
     waitpid(client, &status, 0);
     printf("-- what the client says, exit %d --\n", WIFEXITED(status) ? WEXITSTATUS(status) : -1);

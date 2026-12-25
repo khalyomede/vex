@@ -36,7 +36,7 @@ type Site {
 }
 
 async function (site: Site) get(path: String): String {
-    return match await HttpRequest(method = HttpMethod.Get, url = "http://${site.address}${path}", body = Bytes(value = [])).send(within = site.long) {
+    return match await HttpRequest(method = HttpMethod.Get, url = "http://${site.address}${path}", body = Bytes(value = [])).send(within = site.long, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
         Result.Ok(response: HttpResponse) -> {
             variable code: Integer = response.status().code()
 
