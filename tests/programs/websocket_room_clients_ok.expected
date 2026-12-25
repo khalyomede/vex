@@ -1,0 +1,2 @@
+ada: The other side closed the WebSocket with the code 4000 and the reason "400 heard"., bob: The other side closed the WebSocket with the code 4000 and the reason "400 heard".
+exit 0

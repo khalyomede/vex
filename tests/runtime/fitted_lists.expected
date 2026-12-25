@@ -1,0 +1,7 @@
+blocks of items of 1 bytes: 0 wrong, 0 too large
+blocks of items of 8 bytes: 0 wrong, 0 too large
+blocks of items of 24 bytes: 0 wrong, 0 too large
+filtered: 20100, awaited: 20100, unique: 1400, in sets: 20000
+exit 0, it held less than 4 MB: yes
+exit 0
+values alive at the end: 0

@@ -1,0 +1,85 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import Set
+
+// What it holds stays small: 200 times a part of the 10,000 numbers.
+type Keeper {
+    filtered: List<List<Integer>>
+    awaited: List<List<Integer>>
+    unique: List<List<Integer>>
+    both: List<Set<Integer>>
+}
+
+function (keeper: Keeper) minus_one(value: Integer): Integer {
+    return match value.minus(value = 1) {
+        Result.Ok(less: Integer) -> less
+        Result.Error -> 0
+    }
+}
+
+function (keeper: Keeper) numbers(left: Integer, same: Boolean, made: List<Integer>): List<Integer> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable number: Integer = match same {
+                Boolean.True -> 7
+                Boolean.False -> left
+            }
+
+            return again keeper.numbers(left = keeper.minus_one(value = left), same = same, made = made.append(value = number))
+        }
+        Boolean.False -> made
+    }
+}
+
+async function (keeper: Keeper) keep(left: Integer, numbers: List<Integer>, same: List<Integer>, all: Set<Integer>): Keeper {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable filtered: List<Integer> = numbers.filter(with = function (item: Integer): Boolean { return item.equals(value = left) })
+            variable awaited: List<Integer> = await numbers.filter(with = async function (item: Integer): Boolean { return item.equals(value = left) })
+            variable next: Integer = keeper.minus_one(value = left)
+
+            return again await Keeper(filtered = keeper.filtered.append(value = filtered), awaited = keeper.awaited.append(value = awaited), unique = keeper.unique.append(value = same.unique()), both = keeper.both.append(value = all.union(value = all))).keep(left = next, numbers = numbers, same = same, all = all)
+        }
+        Boolean.False -> keeper
+    }
+}
+
+function (keeper: Keeper) total(lists: List<List<Integer>>): Integer {
+    return lists.aggregate(start = 0, with = function (list: List<Integer>, sum: Integer): Integer {
+        return match list.append(value = sum).sum() {
+            Result.Ok(more: Integer) -> more
+            Result.Error -> 0
+        }
+    })
+}
+
+variable none: Keeper = Keeper(filtered = List<List<Integer>>(), awaited = List<List<Integer>>(), unique = List<List<Integer>>(), both = List<Set<Integer>>())
+variable numbers: List<Integer> = none.numbers(left = 10000, same = Boolean.False, made = List<Integer>())
+variable same: List<Integer> = none.numbers(left = 10000, same = Boolean.True, made = List<Integer>())
+
+variable all: Set<Integer> = match numbers.filter(with = function (item: Integer): Boolean { return item.is_less_than(value = 101) }).to_set() {
+    Result.Ok(set: Set<Integer>) -> set
+    Result.Error -> Set<Integer>()
+}
+
+variable kept: Keeper = await none.keep(left = 200, numbers = numbers, same = same, all = all)
+variable filtered: Integer = kept.total(lists = kept.filtered)
+variable awaited: Integer = kept.total(lists = kept.awaited)
+variable unique: Integer = kept.total(lists = kept.unique)
+
+variable sets: Integer = kept.both.aggregate(start = 0, with = function (set: Set<Integer>, sum: Integer): Integer {
+    return match set.length().plus(value = sum) {
+        Result.Ok(more: Integer) -> more
+        Result.Error -> 0
+    }
+})
+
+return match await Output.log(message = "filtered: ${filtered}, awaited: ${awaited}, unique: ${unique}, in sets: ${sets}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

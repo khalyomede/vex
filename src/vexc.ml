@@ -1029,8 +1029,14 @@ and func_type = bool * (string * pos * type_expr) list * type_expr
    from its first token to the end of its last one. They are the same, except when the
    expression holds a block, the arms of a match or the body of a function: [pos] then stops
    before it, so an error never underlines a whole block.
-   [ty] is filled in by the checker and read by the code generator. *)
-type expr = { mutable desc : desc; pos : pos; range : pos; mutable ty : ty option }
+   [ty] and [targs] are filled in by the checker and read by the code generator. *)
+type expr = {
+  mutable desc : desc;
+  pos : pos;
+  range : pos;
+  mutable ty : ty option;
+  mutable targs : (string * ty) list;  (* what each type parameter stands for, in a generic call *)
+}
 
 and desc =
   | Int of int64
@@ -1191,7 +1197,7 @@ let parse (toks : (token * pos) array) : program =
   let node ?head ?(parts = []) (first : pos) desc : expr =
     let range = through first in
     let pos = if List.exists holds_block parts then up_to first (Option.value ~default:first head) else range in
-    { desc; pos; range; ty = None }
+    { desc; pos; range; ty = None; targs = [] }
   in
   let values = List.map (fun a -> a.value) in
   (* Where errors say an arm is out of its match: whether what is read is the value of a
@@ -1322,7 +1328,7 @@ let parse (toks : (token * pos) array) : program =
         let arms = ref [] in
         while peek () <> Sym "}" do arms := List.rev_append (arms_sharing ()) !arms done;
         expect_sym "}";
-        { desc = Match (scrutinee, List.rev !arms); pos; range = through pos; ty = None }
+        { desc = Match (scrutinee, List.rev !arms); pos; range = through pos; ty = None; targs = [] }
     | Ident "yield" ->
         fail pos
           "'yield' gives a block arm its value, so it starts a line inside an arm block: Result.Ok -> { ... yield value }"
@@ -1359,6 +1365,7 @@ let parse (toks : (token * pos) array) : program =
       pos;
       range = through first;
       ty = None;
+      targs = [];
     }
   (* Functions and fields chain on any value: age.plus(value = 1), error.value, a.or(value = b).not() *)
   and postfix (e : expr) : expr =
@@ -3926,9 +3933,6 @@ let distinct_keys (entries : expr) =
    from it: in variable page: Page<Book> = Page.empty(), T is Book. *)
 let expected_hint : (expr * ty) option ref = ref None
 
-(* The type arguments found for each generic call, for the code generator. *)
-let call_targs : (expr * (string * ty) list) list ref = ref []
-
 (* Matches a type written with parameters against a known one, adding what each
    parameter stands for: List<T> against List<Book> gives T = Book. *)
 let rec unify (ps : string list) sol pt at =
@@ -4978,7 +4982,7 @@ and infer_desc ctx env e : ty =
           | T_task t as tt ->
               check ctx env ((named_args inner.pos (x ^ "(...)") [ "within" ] args) "within") T_duration;
               let rt = T_result (t, T_error "TimeoutError") in
-              inner.desc <- Method ({ desc = Var x; pos = inner.pos; range = inner.range; ty = Some tt }, "within", args);
+              inner.desc <- Method ({ desc = Var x; pos = inner.pos; range = inner.range; ty = Some tt; targs = [] }, "within", args);
               inner.ty <- Some (T_async rt);
               rt
           | _ -> assert false)
@@ -5162,12 +5166,10 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : unit =
        | _, T_oneof n when t <> expected && type_leaves u t <> [] && subset (type_leaves u t) (leaves u expected) ->
            (* The value keeps its own type inside, so a match finds it again. *)
            let inner = { e with ty = Some t } in
-           (match List.assq_opt e !call_targs with Some s -> call_targs := (inner, s) :: !call_targs | None -> ());
            e.desc <- Widen (inner, n)
        | _, T_contract c when implements u t c ->
            (* The value keeps its own type inside, so its functions are found when called. *)
            let inner = { e with ty = Some t } in
-           (match List.assq_opt e !call_targs with Some s -> call_targs := (inner, s) :: !call_targs | None -> ());
            e.desc <- Box (inner, c)
        | _ ->
        if not (subtype u t expected) then
@@ -5588,7 +5590,7 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
                    variable name: Type<...> = ..." p callee)
    | None -> ());
   check_args ctx env e.pos callee (List.map (fun (n, t) -> (n, subst !sol t)) params) args;
-  call_targs := (e, !sol) :: !call_targs;
+  e.targs <- !sol;
   Option.iter (fun f -> note_generic_use ctx f !sol e.pos) f;
   subst !sol ret
 
@@ -6512,10 +6514,11 @@ and web_socket = {
   mutable w_rest : string;  (* what came and was not looked at yet, from w_rest_at *)
   mutable w_rest_at : int;
   mutable w_ready : value option;
-  mutable w_out : string;
+  w_frames : ws_out Queue.t;  (* the frames that wait to be written, the first one from w_at *)
   mutable w_at : int;
   mutable w_queued : int;
   mutable w_written : int;
+  mutable w_ping_end : int;
   mutable w_pong : string option;
   mutable w_pinged : bool;
   mutable w_heard : float;
@@ -6525,9 +6528,13 @@ and web_socket = {
   mutable w_broken : bool;
   mutable w_close_by : float;
   mutable w_why : (string * string) option;
-  w_marks : int Queue.t;  (* where each message of a room not written yet ends, in all that was queued *)
+  mutable w_waiting : int;  (* how many messages of rooms wait in w_frames *)
   mutable w_told : int;  (* the last broadcast that reached it, or left it out *)
 }
+
+(* A frame to write: its head, ending with the mask of a client's, and its payload as it is,
+   the same text for each socket of a room. *)
+and ws_out = { f_head : string; f_data : string; f_room : bool }
 
 (* A WebSocketRoom: a member for each join, in the order they came. *)
 and room = { room_capacity : int; mutable members : room_member list }
@@ -9773,16 +9780,22 @@ let websocket_runtime ~text ~bytes =
    reads frames until a whole message waits (ready), then reads no more until receive took
    it, so a fast client fills the kernel's buffers, not the memory. It answers pings and
    closes, and pings a side silent for ping_every, which is lost once silent for as long again.
-   A send puts its whole frame in out, once out is empty and its turn came (senders wait in
-   gate, in order), writes what the kernel takes, and waits in flush until the pump wrote
-   the rest. Frames are whole in out, so a ping or a close goes after them, never inside; a
-   pong waits for out to be empty, the last ping's only, so a client sending pings without
-   reading does not make it grow.
+   What is to be written waits in frames, in order, each frame sharing its payload with
+   whatever else uses it. A send puts its frame there once none waits and its turn came
+   (senders wait in gate, in order), writes what the kernel takes, and waits in flush until
+   the pump wrote the rest. A ping or a close goes after the frames that wait, never inside
+   one; a pong waits for none to be left, the last ping's only, and a ping is not added while
+   another waits, so a side that sends without reading does not make frames grow.
    why is set once, with its message: after it, receive gives a message that still waits,
    then this error, and send gives it at once.
    compression (permessage-deflate) and every other extension are never accepted. */
 struct vex_WsOpen { vex_List_String origins; int64_t max, ping; vex_AsyncFn_WebSocket_to_WebSocketClose handler; };
 typedef struct { vex_Frame frame; vex_T_WebSocketClose result; } vex_ws_A;
+/* A frame to write: its head, then its payload as it is, a counted block (or 0) freed once
+   nothing else uses it: a text sent to a room is there once, whoever it waits for. A
+   client's head ends with the mask, given to the payload as it is written. room is 1 for a
+   message of a room. */
+typedef struct { const void *data; size_t length; unsigned char head[14], head_length, room; } vex_WsFrame;
 struct vex_WsCell {
   vex_Chan gate;   /* receivers: the tasks in receive; senders: those whose turn to send is to come */
   vex_Chan flush;  /* senders: the tasks whose message is being written */
@@ -9807,10 +9820,13 @@ struct vex_WsCell {
   int ready;       /* the message waiting: VEX_WS_TEXT, VEX_WS_BYTES or 0 */
   const char *text;
   vex_Bytes bytes;
-  /* writing */
-  char *out;
-  size_t out_len, out_at, out_cap;
-  int64_t queued, written;
+  /* writing: the frames that wait, in a ring of frames_size (a power of 2) from
+     frames_first, out_at bytes of the first one being written; then, in all the bytes that
+     were ever put there, how many, how many were written, and where the last ping ends */
+  vex_WsFrame *frames;
+  int64_t frames_first, frames_length, frames_size;
+  size_t out_at;
+  int64_t queued, written, ping_end;
   int pong, pong_len, pinged;
   unsigned char pong_data[125];
   int64_t heard;   /* when something last came from the other side */
@@ -9819,11 +9835,9 @@ struct vex_WsCell {
   int64_t close_by;
   int why;
   const char *why_text;
-  /* messages of rooms (see Rooms): where each one not written yet ends, in all that was
-     queued, in a ring of marks_size from marks_first; and the last broadcast that reached
-     the socket, or left it out */
-  int64_t *marks;
-  int64_t marks_first, marks_length, marks_size, told;
+  /* rooms (see Rooms): how many of their messages wait in frames; and the last broadcast
+     that reached the socket, or left it out */
+  int64_t waiting, told;
 };
 /* How long the other side has to answer a close, in milliseconds. */
 #define VEX_WS_CLOSE_LIMIT 5000
@@ -9888,6 +9902,23 @@ static int vex_ws_key_ok(const char *key) {
   return ((strchr(vex_ws_digits, key[21]) - vex_ws_digits) & 15) == 0;
 }
 
+/* The frame at a place among those that wait. */
+static vex_WsFrame *vex_ws_frame_at(vex_WebSocket ws, int64_t i) { return &ws->frames[(ws->frames_first + i) & (ws->frames_size - 1)]; }
+/* The first frame is written, or never will be. */
+static void vex_ws_frame_end(vex_WebSocket ws) {
+  vex_WsFrame *f = vex_ws_frame_at(ws, 0);
+  if (f->data && vex_drop(f->data)) vex_free(f->data);
+  ws->waiting -= f->room;
+  ws->frames_first = (ws->frames_first + 1) & (ws->frames_size - 1);
+  ws->frames_length--;
+}
+static void vex_ws_frames_drop(vex_WebSocket ws) {
+  while (ws->frames_length) vex_ws_frame_end(ws);
+  free(ws->frames);
+  ws->frames = 0;
+  ws->frames_first = ws->frames_size = 0;
+  ws->out_at = 0;
+}
 static void vex_ws_release(vex_WebSocket ws) {
   if (!vex_drop(ws)) return;
   if (ws->fd >= 0) close(ws->fd);
@@ -9897,8 +9928,7 @@ static void vex_ws_release(vex_WebSocket ws) {
   vex_release_env(ws->handler.env);
   free(ws->msg);
   free(ws->rest);
-  free(ws->out);
-  free(ws->marks);
+  vex_ws_frames_drop(ws);
   vex_free(ws);
 }
 static vex_WebSocket vex_ws_new(int64_t max, int64_t ping, vex_AsyncFn_WebSocket_to_WebSocketClose handler) {
@@ -9931,9 +9961,9 @@ static void vex_ws_poke(vex_WebSocket ws) {
     vex_ready_push(ws->pump);
   } else if (ws->pump && ws->pump != vex_running) vex_wait_cut(ws->pump);
 }
-/* The first task waiting to send gets its turn, once out is empty. */
+/* The first task waiting to send gets its turn, once no frame waits. */
 static void vex_ws_next_sender(vex_WebSocket ws) {
-  if (ws->turn || ws->out_len || !ws->gate.senders) return;
+  if (ws->turn || ws->frames_length || !ws->gate.senders) return;
   ws->turn = ws->gate.senders;
   vex_go_on(ws->turn);
 }
@@ -9960,12 +9990,22 @@ static void vex_ws_lost(vex_WebSocket ws, const char *how) {
   ws->broken = 1;
 }
 
-/* Writing. A frame goes whole at the end of out; a client's is masked. */
-static void vex_ws_frame(vex_WebSocket ws, int opcode, const void *data, size_t n) {
-  unsigned char head[14];
+/* Writing. A frame goes after those that wait. It takes over data, a counted block, or 0. */
+static void vex_ws_frame(vex_WebSocket ws, int opcode, const void *data, size_t n, int room) {
+  if (ws->frames_length == ws->frames_size) {
+    int64_t size = ws->frames_size ? ws->frames_size * 2 : 2;
+    vex_WsFrame *frames = malloc((size_t)size * sizeof *frames);
+    if (!frames) vex_out_of_memory();
+    for (int64_t i = 0; i < ws->frames_length; i++) frames[i] = *vex_ws_frame_at(ws, i);
+    free(ws->frames);
+    ws->frames = frames;
+    ws->frames_first = 0;
+    ws->frames_size = size;
+  }
+  vex_WsFrame *f = vex_ws_frame_at(ws, ws->frames_length++);
+  unsigned char *head = f->head, masked = ws->client ? 0x80 : 0;
   int k = 0;
   head[k++] = (unsigned char)(0x80 | opcode);
-  unsigned char masked = ws->client ? 0x80 : 0;
   if (n < 126) head[k++] = (unsigned char)(masked | n);
   else if (n < 65536) {
     head[k++] = masked | 126;
@@ -9975,51 +10015,93 @@ static void vex_ws_frame(vex_WebSocket ws, int opcode, const void *data, size_t 
     head[k++] = masked | 127;
     for (int i = 7; i >= 0; i--) head[k++] = (unsigned char)((uint64_t)n >> (8 * i));
   }
-  unsigned char *mask = head + k;
   if (ws->client) {
-    vex_random_fill(mask, 4);
+    vex_random_fill(head + k, 4);
     k += 4;
   }
-  size_t need = ws->out_len + (size_t)k + n;
-  if (need > ws->out_cap) {
-    size_t cap = ws->out_cap ? ws->out_cap : 128;
-    while (cap < need) cap *= 2;
-    char *o = realloc(ws->out, cap);
-    if (!o) vex_out_of_memory();
-    ws->out = o;
-    ws->out_cap = cap;
-  }
-  memcpy(ws->out + ws->out_len, head, (size_t)k);
-  char *to = ws->out + ws->out_len + k;
-  if (n) memcpy(to, data, n);
-  if (ws->client)
-    for (size_t i = 0; i < n; i++) to[i] = (char)((unsigned char)to[i] ^ mask[i & 3]);
-  ws->out_len = need;
+  f->head_length = (unsigned char)k;
+  f->data = data;
+  f->length = n;
+  f->room = (unsigned char)room;
+  ws->waiting += room;
   ws->queued += (int64_t)((size_t)k + n);
 }
-/* Writes what the kernel takes: 1 once out is empty, 0 when the kernel is full, -1 when
+/* A pong or a close, with a payload of its own. */
+static void vex_ws_control(vex_WebSocket ws, int opcode, const unsigned char *data, size_t n) {
+  void *copy = n ? vex_alloc(n) : 0;
+  if (n) memcpy(copy, data, n);
+  vex_ws_frame(ws, opcode, copy, n, 0);
+}
+/* n more bytes to write, with those before them when they follow them. */
+static void vex_ws_part(struct iovec *parts, int *count, const char *p, size_t n) {
+  if (*count && (const char *)parts[*count - 1].iov_base + parts[*count - 1].iov_len == p) parts[*count - 1].iov_len += n;
+  else if (n) parts[(*count)++] = (struct iovec){ (void *)p, n };
+}
+/* Gives the kernel the frames that wait, several at once: what send(2) gives back. The heads
+   and the small payloads are put together in a buffer, like a client's payloads, masked;
+   the others are written from where they are. */
+static ssize_t vex_ws_write(vex_WebSocket ws) {
+  char buffer[16384];
+  struct iovec parts[32];
+  int count = 0, flags = 0;
+  size_t used = 0, at = ws->out_at;
+  for (int64_t i = 0; i < ws->frames_length && count < 31 && used < sizeof buffer - sizeof ((vex_WsFrame *)0)->head; i++, at = 0) {
+    vex_WsFrame *f = vex_ws_frame_at(ws, i);
+    if (at < f->head_length) {
+      size_t k = f->head_length - at;
+      memcpy(buffer + used, f->head + at, k);
+      vex_ws_part(parts, &count, buffer + used, k);
+      used += k;
+      at = 0;
+    } else at -= f->head_length;
+    size_t left = f->length - at, k = left;
+    if (!left) continue;
+    const char *data = (const char *)f->data + at;
+    if (ws->client || left <= 1024) {
+      char *to = buffer + used;
+      if (k > sizeof buffer - used) k = sizeof buffer - used;
+      if (ws->client) {
+        const unsigned char *mask = f->head + f->head_length - 4;
+        for (size_t j = 0; j < k; j++) to[j] = (char)((unsigned char)data[j] ^ mask[(at + j) & 3]);
+      } else memcpy(to, data, k);
+      data = to;
+      used += k;
+    }
+    vex_ws_part(parts, &count, data, k);
+    if (k < left) break;
+  }
+#ifdef MSG_NOSIGNAL
+  flags = MSG_NOSIGNAL;
+#endif
+  if (count == 1) return send(ws->fd, parts[0].iov_base, parts[0].iov_len, flags);
+  struct msghdr m;
+  memset(&m, 0, sizeof m);
+  m.msg_iov = parts;
+  m.msg_iovlen = count;
+  return sendmsg(ws->fd, &m, flags);
+}
+/* Writes what the kernel takes: 1 once no frame is left, 0 when the kernel is full, -1 when
    the connection is over. */
 static int vex_ws_flush(vex_WebSocket ws) {
   if (ws->fd < 0 || ws->broken) return -1;
   for (;;) {
-    while (ws->out_at < ws->out_len) {
-#ifdef MSG_NOSIGNAL
-      ssize_t n = send(ws->fd, ws->out + ws->out_at, ws->out_len - ws->out_at, MSG_NOSIGNAL);
-#else
-      ssize_t n = send(ws->fd, ws->out + ws->out_at, ws->out_len - ws->out_at, 0);
-#endif
+    while (ws->frames_length) {
+      ssize_t n = vex_ws_write(ws);
       if (n > 0) {
-        ws->out_at += (size_t)n;
         ws->written += n;
-        while (ws->marks_length && ws->marks[ws->marks_first] <= ws->written) {
-          ws->marks_first = (ws->marks_first + 1) % ws->marks_size;
-          ws->marks_length--;
+        ws->out_at += (size_t)n;
+        while (ws->frames_length) {
+          vex_WsFrame *f = vex_ws_frame_at(ws, 0);
+          size_t whole = f->head_length + f->length;
+          if (ws->out_at < whole) break;
+          ws->out_at -= whole;
+          vex_ws_frame_end(ws);
         }
       } else if (n < 0 && errno == EINTR) continue;
       else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-        /* With a room's messages after it, a send looks at whether its own was written: out
-           may not be empty for long. */
-        if (ws->marks_length)
+        /* With a room's messages after it, a send looks at whether its own was written: some
+           frame may always wait. */
+        if (ws->waiting)
           while (ws->flush.senders) vex_go_on(ws->flush.senders);
         return 0;
       } else {
@@ -10027,21 +10109,12 @@ static int vex_ws_flush(vex_WebSocket ws) {
         return -1;
       }
     }
-    ws->out_len = ws->out_at = 0;
-    if (ws->out_cap > 1024) {
-      free(ws->out);
-      ws->out = 0;
-      ws->out_cap = 0;
-    }
-    if (ws->marks) {
-      free(ws->marks);
-      ws->marks = 0;
-      ws->marks_first = ws->marks_length = ws->marks_size = 0;
-    }
+    /* A few places are kept for the next frames. */
+    if (ws->frames_size > 4) vex_ws_frames_drop(ws);
     while (ws->flush.senders) vex_go_on(ws->flush.senders);
     if (!ws->pong || ws->close_sent) break;
     ws->pong = 0;
-    vex_ws_frame(ws, 10, ws->pong_data, (size_t)ws->pong_len);
+    vex_ws_control(ws, 10, ws->pong_data, (size_t)ws->pong_len);
   }
   vex_ws_next_sender(ws);
   return 1;
@@ -10061,7 +10134,7 @@ static void vex_ws_send_close(vex_WebSocket ws, int64_t code, const char *reason
   memcpy(data + 2, reason, n);
   ws->close_sent = 1;
   ws->close_by = vex_sleep_until(VEX_WS_CLOSE_LIMIT);
-  vex_ws_frame(ws, 8, data, code ? n + 2 : 0);
+  vex_ws_control(ws, 8, data, code ? n + 2 : 0);
 }
 static const char *vex_ws_close_text(const char *who, int64_t code, const char *reason) {
   char number[48];
@@ -10213,7 +10286,7 @@ static void vex_ws_keep_rest(vex_WebSocket ws, const char *p, size_t n) {
   ws->rest_len = n;
 }
 /* The descriptor is closed by the pump alone, at once when abort says so: what the kernel
-   still holds for a side that does not read is dropped. */
+   still holds for a side that does not read is dropped. What still waits here always is. */
 static void vex_ws_hang_up(vex_WebSocket ws, int abort) {
   if (abort) {
     struct linger none = { 1, 0 };
@@ -10221,6 +10294,7 @@ static void vex_ws_hang_up(vex_WebSocket ws, int abort) {
   }
   close(ws->fd);
   ws->fd = -1;
+  vex_ws_frames_drop(ws);
   while (ws->flush.senders) vex_go_on(ws->flush.senders);
 }
 /* The handler ended: it says how to close. */
@@ -10308,7 +10382,10 @@ static int vex_ws_run(vex_WebSocket ws) {
           break;
         }
         ws->pinged = 1;
-        vex_ws_frame(ws, 9, 0, 0);
+        if (ws->ping_end <= ws->written) {
+          vex_ws_frame(ws, 9, 0, 0, 0);
+          ws->ping_end = ws->queued;
+        }
         continue;
       }
     }
@@ -10382,7 +10459,7 @@ __attribute__((unused)) static vex_Frame *vex_WebSocket_receive(vex_WebSocket ws
   return &F->frame;
 }
 /* socket.send(text =, within =) and send_bytes(bytes =, within =): one frame holding the
-   message until it goes in out, then where in all that was written its end is. */
+   message until it goes after those that wait, then where in all that was written its end is. */
 typedef struct { vex_Frame frame; Result_Nothing_Error result; vex_WebSocket ws; vex_Task *task; const char *text; vex_Bytes bytes; int64_t mark, limit, until; } vex_F_ws_send;
 static void vex_ws_send_drop(vex_F_ws_send *F) {
   if (F->text) vex_release_text(F->text);
@@ -10395,11 +10472,12 @@ static int vex_ws_send_step(vex_Frame *f) {
   vex_WebSocket ws = F->ws;
   int late = vex_took_too_long(), mine = ws->turn == vex_running;
   if (mine) ws->turn = 0;
-  if (!F->mark && !ws->why && (mine || (!ws->out_len && !ws->turn && !ws->gate.senders))) {
-    if (F->text) vex_ws_frame(ws, 1, F->text, strlen(F->text));
-    else vex_ws_frame(ws, 2, F->bytes.items, (size_t)F->bytes.length);
+  if (!F->mark && !ws->why && (mine || (!ws->frames_length && !ws->turn && !ws->gate.senders))) {
+    if (F->text) vex_ws_frame(ws, 1, F->text, strlen(F->text), 0);
+    else vex_ws_frame(ws, 2, F->bytes.items, (size_t)F->bytes.length, 0);
+    F->text = 0;
+    memset(&F->bytes, 0, sizeof F->bytes);
     F->mark = ws->queued;
-    vex_ws_send_drop(F);
     if (vex_ws_flush(ws) != 1) vex_ws_poke(ws);
   }
   if (F->mark && ws->written >= F->mark) F->result = (Result_Nothing_Error){ 1, 0, { 0, 0, 0 } };
@@ -10464,9 +10542,11 @@ __attribute__((unused)) static int vex_WebSocket_close(vex_WebSocket ws, int64_t
 /* Rooms. WebSocketRoom(capacity =) is a counted block, with the frame of each room.join: a
    join holds the room and its socket until it ends, so the room's list holds nothing. join
    receives for its socket, with no limit, and gives each text to on_message, until it says
-   how to close, or the socket closes. A broadcast waits for nobody: it puts a frame at the
-   end of each socket's out and writes what the kernel takes, and the pump writes the rest.
-   A socket with capacity messages of rooms not written yet reads too slowly: it is cut. */
+   how to close, or the socket closes. A broadcast waits for nobody: it puts a frame after
+   those that wait for each socket and writes what the kernel takes, and the pump writes the
+   rest. The frames share the text, which is freed once the last socket that needs it wrote
+   it, or was cut. A socket with capacity messages of rooms not written yet reads too slowly:
+   it is cut. */
 struct vex_WsRoomCell { int64_t capacity; struct vex_F_ws_join *first, *last; };
 typedef struct vex_F_ws_join {
   vex_Frame frame;
@@ -10488,21 +10568,6 @@ __attribute__((unused)) static vex_WebSocketRoom vex_ws_room_new(int64_t capacit
 __attribute__((unused)) static void vex_ws_room_release(vex_WebSocketRoom room) {
   if (vex_drop(room)) vex_free(room);
 }
-/* A room's message, just put in out, is not written yet: it ends where all that was queued does. */
-static void vex_ws_mark(vex_WebSocket ws, int64_t end) {
-  if (ws->marks_length == ws->marks_size) {
-    int64_t size = ws->marks_size ? ws->marks_size * 2 : 4;
-    int64_t *marks = malloc((size_t)size * sizeof *marks);
-    if (!marks) vex_out_of_memory();
-    for (int64_t i = 0; i < ws->marks_length; i++) marks[i] = ws->marks[(ws->marks_first + i) % ws->marks_size];
-    free(ws->marks);
-    ws->marks = marks;
-    ws->marks_first = 0;
-    ws->marks_size = size;
-  }
-  ws->marks[(ws->marks_first + ws->marks_length) % ws->marks_size] = end;
-  ws->marks_length++;
-}
 /* A socket in the room twice, or left out, is told apart by the number of its last broadcast. */
 __attribute__((unused)) static int vex_WebSocketRoom_broadcast(vex_WebSocketRoom room, const char *text, vex_List_WebSocket except) {
   int64_t told = ++vex_ws_told;
@@ -10512,21 +10577,19 @@ __attribute__((unused)) static int vex_WebSocketRoom_broadcast(vex_WebSocketRoom
     vex_WebSocket ws = J->ws;
     if (ws->told == told || ws->why || ws->fd < 0) continue;
     ws->told = told;
-    if (ws->marks_length >= room->capacity) vex_ws_flush(ws);
-    if (!ws->broken && ws->marks_length >= room->capacity) {
+    if (ws->waiting >= room->capacity) vex_ws_flush(ws);
+    if (!ws->broken && ws->waiting >= room->capacity) {
       char how[128];
-      snprintf(how, sizeof how, "the other side reads too slowly, and %lld message%s waiting for it", (long long)ws->marks_length, ws->marks_length == 1 ? " was" : "s were");
+      snprintf(how, sizeof how, "the other side reads too slowly, and %lld message%s waiting for it", (long long)ws->waiting, ws->waiting == 1 ? " was" : "s were");
       vex_ws_lost(ws, how);
     }
     if (ws->broken) {
       vex_ws_poke(ws);
       continue;
     }
-    int writing = ws->out_len > 0;
-    vex_ws_frame(ws, 1, text, n);
-    int64_t end = ws->queued;
+    int writing = ws->frames_length > 0;
+    vex_ws_frame(ws, 1, vex_share(text), n, 1);
     if (!writing && vex_ws_flush(ws) != 1) vex_ws_poke(ws);
-    if (!ws->broken && ws->written < end) vex_ws_mark(ws, end);
   }
   return 0;
 }
@@ -11265,7 +11328,7 @@ let name_value e =
   incr lowered_count;
   let n = string_of_int !lowered_count in
   let te = { tname = "_"; targs = []; tpos = e.pos; tfunc = None } in
-  ([ Variable (e.pos, n, e.pos, te, e) ], { desc = Var n; pos = e.pos; range = e.range; ty = e.ty })
+  ([ Variable (e.pos, n, e.pos, te, e) ], { desc = Var n; pos = e.pos; range = e.range; ty = e.ty; targs = [] })
 
 let rec lower_stmts ss = List.concat_map lower_stmt ss
 
@@ -11739,9 +11802,7 @@ let generate (prog : program) (c : checked) : string =
   let call_subst (f : func) (call : expr) =
     match func_type_params unions f with
     | [] -> []
-    | ps ->
-        let s = List.assq call !call_targs in
-        List.map (fun p -> (p, sub (List.assoc p s))) ps
+    | ps -> List.map (fun p -> (p, sub (List.assoc p call.targs))) ps
   in
   let callee (f : func) plain (call : expr) =
     match call_subst f call with
@@ -13273,8 +13334,8 @@ let generate (prog : program) (c : checked) : string =
     | "unique" ->
         let hash, equals = map_key_fns item and s = fresh () in
         (* The map's keys become the list's block: the rest of the map is freed. *)
-        sprintf "({ %svex_Map %s = vex_map_build(%s.length, %s.items, %s.items, sizeof(%s), 0, %s, %s); %svex_free(%s.values); vex_free(%s.slots); (%s){ %s.length, (%s *)%s.keys }; })"
-          pre s l l l it hash equals (own_map s item None) s s (c_type lt) s it s
+        sprintf "({ %svex_Map %s = vex_map_build(%s.length, %s.items, %s.items, sizeof(%s), 0, %s, %s); %svex_free(%s.values); vex_free(%s.slots); (%s){ %s.length, vex_fit(%s.keys, %s.length, %s.length, sizeof(%s)) }; })"
+          pre s l l l it hash equals (own_map s item None) s s (c_type lt) s s s l it
     | "sum" ->
         let r = fresh () in
         sprintf "({ %s%s %s = { .ok = 1 }; %s %s; })" pre (c_type rt) r
@@ -13290,9 +13351,9 @@ let generate (prog : program) (c : checked) : string =
     | "filter" ->
         let setup, call = gen_callback (value "with") in
         let a = fresh () and k = fresh () in
-        sprintf "({ %s%s%s *%s = vex_alloc(%s.length * sizeof(%s)); int64_t %s = 0; %s (%s){ %s, %s }; })" pre setup it a l it k
+        sprintf "({ %s%s%s *%s = vex_alloc(%s.length * sizeof(%s)); int64_t %s = 0; %s (%s){ %s, vex_fit(%s, %s, %s.length, sizeof(%s)) }; })" pre setup it a l it k
           (loop (sprintf "if (%s) %s[%s++] = %s;" (call [ at i ]) a k (share item (at i))))
-          (c_type lt) k a
+          (c_type lt) k a k l it
     (* The function is given what was made so far, so it can change it in place. *)
     | "aggregate" ->
         let setup, call = gen_callback ~gives_last:true (value "with") in
@@ -13717,7 +13778,7 @@ let generate (prog : program) (c : checked) : string =
     let rt = match ty_of call with T_async t -> sub t | t -> sub t in
     need rt;
     let params = if all = [] then "void" else String.concat ", " (List.map (fun (n, t) -> sprintf "%s v_%s" (c_type t) n) all) in
-    let body = [ Return (call.pos, { desc = Await inner; pos = call.pos; range = call.range; ty = Some rt }) ] in
+    let body = [ Return (call.pos, { desc = Await inner; pos = call.pos; range = call.range; ty = Some rt; targs = [] }) ] in
     async_function name params rt
       (List.map (fun (n, t) -> (n, t, "v_" ^ n)) all)
       (List.filter (fun (_, t) -> counted t) all)
@@ -13728,7 +13789,7 @@ let generate (prog : program) (c : checked) : string =
       @ List.map
           (fun (n, t) ->
             let tmp = fresh () in
-            (tmp, sprintf "%s %s = %s; " (c_type t) tmp (gen ret { desc = Var n; pos = call.pos; range = call.range; ty = Some t })))
+            (tmp, sprintf "%s %s = %s; " (c_type t) tmp (gen ret { desc = Var n; pos = call.pos; range = call.range; ty = Some t; targs = [] })))
           captures
     in
     sprintf "({ %svex_spawn(%s(%s)); })" (String.concat "" (List.map snd temps)) name (String.concat ", " (List.map fst temps))
@@ -13788,9 +13849,9 @@ let generate (prog : program) (c : checked) : string =
             r (c_type rt) l a
       | "filter" ->
           let a = Option.get made and k = Option.get kept in
-          sprintf "%s = vex_alloc(%s.length * sizeof(%s)); %s = 0;\n  %s%s = (%s){ %s, %s }; " a l it k
+          sprintf "%s = vex_alloc(%s.length * sizeof(%s)); %s = 0;\n  %s%s = (%s){ %s, vex_fit(%s, %s, %s.length, sizeof(%s)) }; " a l it k
             (loop (sprintf "%s\n    if (%s) %s[%s++] = %s;" (await_with [ at ]) take a k (share item at)))
-            r (c_type rt) k a
+            r (c_type rt) k a k l it
       | "find" ->
           sprintf "%s = (%s){ 0 };\n  %s" r (c_type rt)
             (loop (sprintf "%s\n    if (%s) { %s.value = %s; break; }" (await_with [ at ]) take r (boxed item at)))
@@ -14144,6 +14205,7 @@ static int vex_drop(const void *p);
 static int vex_only_user(const void *p);
 static void *vex_room(void *p, int64_t length, size_t size);
 static void *vex_copy(const void *p, int64_t length, size_t size);
+static void *vex_fit(void *p, int64_t length, int64_t room, size_t size);
 static int vex_nested_later(const void *p, void (*release)(const void *), const void *a, size_t size);
 static void vex_nested_end(void);
 static const char *vex_share(const char *p);
@@ -15312,13 +15374,25 @@ __attribute__((unused)) static void vex_map_add(vex_Map *m, const void *key, con
   for (int64_t i = 0; i < m->length; i++)
     m->slots[vex_map_free_slot(m, (const char *)m->keys + i * ks, hash)] = (uint32_t)(i + 1);
 }
-/* Sets are maps whose values take no room. Both sets' values, in order, without duplicates. */
-static vex_Map vex_set_union(vex_Map a, vex_Map b, size_t ks, vex_key_hash hash, vex_key_equals equals) {
-  char *keys = vex_alloc((a.length + b.length) * ks);
-  memcpy(keys, a.keys, a.length * ks);
-  memcpy(keys + a.length * ks, b.keys, b.length * ks);
-  vex_Map r = vex_map_build(a.length + b.length, keys, keys, ks, 0, hash, equals);
-  vex_free(keys);
+/* Sets are maps whose values take no room. Both sets' values, in order, without duplicates:
+   those of the first set, then those that it does not have. Never inlined: small sets are
+   measurably faster so. */
+__attribute__((noinline)) static vex_Map vex_set_union(vex_Map a, vex_Map b, size_t ks, vex_key_hash hash, vex_key_equals equals) {
+  int64_t most = a.length + b.length;
+  uint64_t slot;
+  vex_Map r = vex_map_start(most, ks, 0);
+  memcpy(r.keys, a.keys, a.length * ks);
+  while (r.length < a.length) {
+    slot = vex_map_free_slot(&r, (const char *)r.keys + r.length * ks, hash);
+    r.slots[slot] = (uint32_t)++r.length;
+  }
+  for (int64_t i = 0; i < b.length; i++) {
+    const char *key = (const char *)b.keys + i * ks;
+    if (vex_map_look(r, key, ks, hash, equals, &slot) >= 0) continue;
+    memcpy((char *)r.keys + r.length * ks, key, ks);
+    r.slots[slot] = (uint32_t)++r.length;
+  }
+  r.keys = vex_fit(r.keys, r.length, most, ks);
   return r;
 }
 /* The values of a that b has too (present = 1), or that b does not have (present = 0). */
@@ -15580,6 +15654,26 @@ __attribute__((unused)) static void *vex_copy(const void *p, int64_t length, siz
   memcpy(copy, p, (size_t)length * size);
   if (length < UINT32_MAX) vex_head(copy)->room = (uint32_t)length + 1;
   return copy;
+}
+/* The block p, with only one user, made for room items when only length of them came: its
+   room is given back when more than a third of it is not used, the most that vex_room
+   leaves, and at least VEX_FIT_MIN bytes. Less is not worth the time: a few nanoseconds, as
+   long as filter takes to look at ten Integers. A few items go to a new block, which is
+   faster than cutting theirs. */
+#define VEX_FIT_MIN 1024
+__attribute__((unused)) static void *vex_fit(void *p, int64_t length, int64_t room, size_t size) {
+  size_t used = (size_t)length * size;
+  if (room - length <= room / 3 || (size_t)(room - length) * size < VEX_FIT_MIN) return p;
+  if (used <= 1024) {
+    void *few = vex_alloc(used);
+    memcpy(few, p, used);
+    vex_free(p);
+    return few;
+  }
+  vex_Head *h = vex_head(p), *cut;
+  h->room = 0;
+  cut = realloc(h, sizeof *h + used);
+  return (cut ? cut : h) + 1;
 }
 /* A text given to one more user, who will release it. */
 static const char *vex_share(const char *p) {
@@ -17184,7 +17278,28 @@ let fs_error ~not_found message =
   else if fs_has m "no space" || fs_has m "quota" then "DiskFullError"
   else "UnknownFileSystemError"
 
-let fs_try ~not_found f = try Ok (f ()) with Sys_error m -> Error (fs_error ~not_found m)
+(* A compiled program closes a file's writer as soon as nothing uses it any more. Here, only
+   the garbage collector knows, and it runs when memory is needed, not descriptors: it closes
+   those it finds (see fs_writer), and is made to look for them once fs_writers_spare were
+   opened since the last time, or when the system has no descriptor left. A cycle, Gc.major,
+   finds those that nothing used when it started, which is enough in the first case; the
+   second one needs them all, so Gc.full_major, three times as long. *)
+let fs_writers = ref 0
+let fs_writers_spare = 128
+let fs_writers_most = ref fs_writers_spare
+
+let fs_close_unused_writers collect =
+  collect ();
+  fs_writers_most := !fs_writers + fs_writers_spare
+
+(* Runs what opens a file or a folder. *)
+let fs_opening f =
+  try f ()
+  with Sys_error m when !fs_writers > 0 && fs_has (String.lowercase_ascii m) "too many open files" ->
+    fs_close_unused_writers Gc.full_major;
+    f ()
+
+let fs_try ~not_found f = try Ok (fs_opening f) with Sys_error m -> Error (fs_error ~not_found m)
 let fs_is_directory p = try Sys.is_directory p with Sys_error _ -> false
 
 let fs_read p =
@@ -17260,11 +17375,19 @@ let fs_read_line p offset =
             | line -> Some (line, Int64.of_int (pos_in ic))
             | exception End_of_file -> None))
 
-(* A file that exists, open to add lines at its end. *)
+(* A file that exists, open to add lines at its end, until nothing uses the writer: each line
+   is written at once, so nothing waits for the file to be closed. *)
 let fs_writer p =
   if fs_is_directory p then Error "NotAFileError"
   else if not (Sys.file_exists p) then Error "FileNotFoundError"
-  else fs_try ~not_found:"FileNotFoundError" (fun () -> open_out_gen [ Open_wronly; Open_append; Open_binary ] 0o666 p)
+  else begin
+    if !fs_writers >= !fs_writers_most then fs_close_unused_writers Gc.major;
+    fs_try ~not_found:"FileNotFoundError" (fun () ->
+        let oc = open_out_gen [ Open_wronly; Open_append; Open_binary ] 0o666 p in
+        incr fs_writers;
+        Gc.finalise (fun oc -> decr fs_writers; close_out_noerr oc) oc;
+        oc)
+  end
 
 let fs_append_line oc line =
   fs_try ~not_found:"FileNotFoundError" (fun () ->
@@ -17302,7 +17425,7 @@ let fs_files p recursive =
               | `Folder -> ((if recursive then c :: folders else folders), files)
               | `Link_to_folder -> (folders, files)
               | `File -> (folders, c :: files))
-            (rest, files) (Sys.readdir p)
+            (rest, files) (fs_opening (fun () -> Sys.readdir p))
         with
         | folders, files -> list folders files
         | exception Sys_error m -> Error (fs_directory_error p m)
@@ -18223,9 +18346,9 @@ let ws_new ~client ~max ~ping stop =
   let place () = { items = Queue.create (); capacity = 1L; receivers = By_order.empty; senders = By_order.empty } in
   { w_fd = None; w_client = client; w_max = count_of (Stdlib.max 1L max); w_ping = Stdlib.max 1L ping; w_stop = stop; w_gate = place (); w_flush = place ();
     w_poked = false; w_turn = None; w_taker = None; w_handled = false; w_head = Buffer.create 14; w_in_payload = false; w_left = 0; w_mask_at = 0;
-    w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_rest_at = 0; w_ready = None; w_out = ""; w_at = 0; w_queued = 0; w_written = 0;
+    w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_rest_at = 0; w_ready = None; w_frames = Queue.create (); w_at = 0; w_queued = 0; w_written = 0; w_ping_end = 0;
     w_pong = None; w_pinged = false; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None;
-    w_marks = Queue.create (); w_told = 0 }
+    w_waiting = 0; w_told = 0 }
 
 let ws_later time ms = time +. (Int64.to_float ms /. 1000.)
 
@@ -18234,7 +18357,7 @@ let ws_held = function Some (_, gone) -> not (gone ()) | None -> false
 let ws_mine holder p = match (holder, p) with Some (q, _), Some p -> q == p | _ -> false
 
 let ws_next_sender ws =
-  if (not (ws_held ws.w_turn)) && ws.w_out = "" then
+  if (not (ws_held ws.w_turn)) && Queue.is_empty ws.w_frames then
     match By_order.min_binding_opt ws.w_gate.senders with
     | Some (_, p) -> ws.w_turn <- Some (p, p.gone); p.go_on ()
     | None -> ws.w_turn <- None
@@ -18258,58 +18381,83 @@ let ws_lost ws how =
 
 let ws_hung_up = "the other side hung up without closing the WebSocket"
 
-let ws_frame ws opcode data =
-  let n = String.length data and b = Buffer.create 16 in
+let ws_frame ?(room = false) ws opcode data =
+  let n = String.length data and b = Buffer.create 14 in
   let masked = if ws.w_client then 0x80 else 0 in
   Buffer.add_uint8 b (0x80 lor opcode);
   if n < 126 then Buffer.add_uint8 b (masked lor n)
   else if n < 65536 then (Buffer.add_uint8 b (masked lor 126); Buffer.add_uint16_be b n)
   else (Buffer.add_uint8 b (masked lor 127); Buffer.add_int64_be b (Int64.of_int n));
-  if ws.w_client then begin
-    let mask = !random_source 4 in
-    Buffer.add_string b mask;
-    String.iteri (fun i c -> Buffer.add_char b (Char.chr (Char.code c lxor Char.code mask.[i land 3]))) data
-  end
-  else Buffer.add_string b data;
-  let frame = Buffer.contents b in
-  ws.w_out <- (if ws.w_out = "" then frame else ws.w_out ^ frame);
-  ws.w_queued <- ws.w_queued + String.length frame
+  if ws.w_client then Buffer.add_string b (!random_source 4);
+  let head = Buffer.contents b in
+  Queue.push { f_head = head; f_data = data; f_room = room } ws.w_frames;
+  if room then ws.w_waiting <- ws.w_waiting + 1;
+  ws.w_queued <- ws.w_queued + String.length head + n
 
-(* Whether out is empty, the kernel full, or the connection over. *)
+(* What one write gives the system: the most that Unix.write takes at once. *)
+let ws_buffer = lazy (Bytes.create 65536)
+
+(* Gives the system the frames that wait, as many as fit in the buffer, a client's masked. *)
+let ws_write ws fd =
+  let b = Lazy.force ws_buffer in
+  let size = Bytes.length b in
+  let rec gather used at frames =
+    match frames () with
+    | Seq.Cons (f, rest) when used < size ->
+        let head = String.length f.f_head in
+        let h = min (max 0 (head - at)) (size - used) in
+        Bytes.blit_string f.f_head (min at head) b used h;
+        let used = used + h and from = max 0 (at - head) in
+        let k = min (String.length f.f_data - from) (size - used) in
+        if ws.w_client then
+          for j = 0 to k - 1 do
+            Bytes.set b (used + j) (Char.chr (Char.code f.f_data.[from + j] lxor Char.code f.f_head.[head - 4 + ((from + j) land 3)]))
+          done
+        else Bytes.blit_string f.f_data from b used k;
+        gather (used + k) 0 rest
+    | _ -> used
+  in
+  Unix.single_write fd b 0 (gather 0 ws.w_at (Queue.to_seq ws.w_frames))
+
+(* That many bytes more are written: the frames that end there no longer wait. *)
+let rec ws_wrote ws n =
+  ws.w_at <- ws.w_at + n;
+  ws.w_written <- ws.w_written + n;
+  match Queue.peek_opt ws.w_frames with
+  | Some f when ws.w_at >= String.length f.f_head + String.length f.f_data ->
+      ignore (Queue.pop ws.w_frames);
+      if f.f_room then ws.w_waiting <- ws.w_waiting - 1;
+      ws.w_at <- ws.w_at - String.length f.f_head - String.length f.f_data;
+      ws_wrote ws 0
+  | _ -> ()
+
+(* Whether no frame is left, the kernel is full, or the connection is over. *)
 let rec ws_flush ws =
   match ws.w_fd with
   | None -> `Over
   | Some _ when ws.w_broken -> `Over
-  | Some fd -> (
-      if ws.w_at < String.length ws.w_out then
-        match Unix.single_write_substring fd ws.w_out ws.w_at (String.length ws.w_out - ws.w_at) with
-        | k ->
-            ws.w_at <- ws.w_at + k;
-            ws.w_written <- ws.w_written + k;
-            while (match Queue.peek_opt ws.w_marks with Some mark -> mark <= ws.w_written | None -> false) do ignore (Queue.pop ws.w_marks) done;
-            ws_flush ws
-        | exception Unix.Unix_error (Unix.EINTR, _, _) -> ws_flush ws
-        | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK), _, _) ->
-            (* With a room's messages after it, a send looks at whether its own was written:
-               out may not be empty for long. *)
-            if not (Queue.is_empty ws.w_marks) then wake_all ws.w_flush.senders;
-            `Full
-        | exception Unix.Unix_error _ ->
-            ws_lost ws ws_hung_up;
-            `Over
-      else begin
-        ws.w_out <- "";
-        ws.w_at <- 0;
-        wake_all ws.w_flush.senders;
-        match ws.w_pong with
-        | Some data when not ws.w_close_sent ->
-            ws.w_pong <- None;
-            ws_frame ws 10 data;
-            ws_flush ws
-        | _ ->
-            ws_next_sender ws;
-            `Empty
-      end)
+  | Some fd when not (Queue.is_empty ws.w_frames) -> (
+      match ws_write ws fd with
+      | k -> ws_wrote ws k; ws_flush ws
+      | exception Unix.Unix_error (Unix.EINTR, _, _) -> ws_flush ws
+      | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK), _, _) ->
+          (* With a room's messages after it, a send looks at whether its own was written:
+             some frame may always wait. *)
+          if ws.w_waiting > 0 then wake_all ws.w_flush.senders;
+          `Full
+      | exception Unix.Unix_error _ ->
+          ws_lost ws ws_hung_up;
+          `Over)
+  | Some _ -> (
+      wake_all ws.w_flush.senders;
+      match ws.w_pong with
+      | Some data when not ws.w_close_sent ->
+          ws.w_pong <- None;
+          ws_frame ws 10 data;
+          ws_flush ws
+      | _ ->
+          ws_next_sender ws;
+          `Empty)
 
 let ws_cut_reason reason =
   if String.length reason <= close_reason_max then reason
@@ -18452,6 +18600,9 @@ let ws_hang_up ws =
        (try Unix.close fd with Unix.Unix_error _ -> ())
    | None -> ());
   ws.w_fd <- None;
+  Queue.clear ws.w_frames;
+  ws.w_waiting <- 0;
+  ws.w_at <- 0;
   wake_all ws.w_flush.senders
 
 (* The connection ends, or was cancelled: the socket's other users see it lost. *)
@@ -18512,7 +18663,10 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
               end
               else begin
                 ws.w_pinged <- true;
-                ws_frame ws 9 "";
+                if ws.w_ping_end <= ws.w_written then begin
+                  ws_frame ws 9 "";
+                  ws.w_ping_end <- ws.w_queued
+                end;
                 go reads
               end
             else begin
@@ -18575,7 +18729,7 @@ let ws_send ws opcode data ms =
   let rec go (p, late) =
     let mine = ws_mine ws.w_turn p in
     if mine then ws.w_turn <- None;
-    if !mark = 0 && ws.w_why = None && (mine || (ws.w_out = "" && (not (ws_held ws.w_turn)) && By_order.is_empty ws.w_gate.senders)) then begin
+    if !mark = 0 && ws.w_why = None && (mine || (Queue.is_empty ws.w_frames && (not (ws_held ws.w_turn)) && By_order.is_empty ws.w_gate.senders)) then begin
       ws_frame ws opcode data;
       mark := ws.w_queued;
       if ws_flush ws <> `Empty then ws.w_poked <- true
@@ -18602,19 +18756,17 @@ let room_broadcast room text except =
     (fun { m_socket = ws } ->
       if ws.w_told <> !room_told && ws.w_why = None && ws.w_fd <> None then begin
         ws.w_told <- !room_told;
-        if Queue.length ws.w_marks >= room.room_capacity then ignore (ws_flush ws);
+        if ws.w_waiting >= room.room_capacity then ignore (ws_flush ws);
         if ws.w_broken then ws.w_poked <- true
-        else if Queue.length ws.w_marks >= room.room_capacity then begin
-          let n = Queue.length ws.w_marks in
+        else if ws.w_waiting >= room.room_capacity then begin
+          let n = ws.w_waiting in
           ws_lost ws (sprintf "the other side reads too slowly, and %d message%s waiting for it" n (if n = 1 then " was" else "s were"));
           ws.w_poked <- true
         end
         else begin
-          let writing = ws.w_out <> "" in
-          ws_frame ws 1 text;
-          let mark = ws.w_queued in
-          if (not writing) && ws_flush ws <> `Empty then ws.w_poked <- true;
-          if (not ws.w_broken) && ws.w_written < mark then Queue.push mark ws.w_marks
+          let writing = not (Queue.is_empty ws.w_frames) in
+          ws_frame ~room:true ws 1 text;
+          if (not writing) && ws_flush ws <> `Empty then ws.w_poked <- true
         end
       end)
     room.members

@@ -1,0 +1,19 @@
+a server: 3000 frames, up to 40 waiting, 0 wrong, all released: yes
+values alive after: 0
+a client: 3000 frames, up to 40 waiting, 0 wrong, all released: yes
+values alive after: 0
+== compiled ==
+1500 messages heard by the four who read, 0 wrong
+the server held little: yes
+1000 messages of many sizes heard by the four who read, 0 wrong
+the one who never read was cut, a part of the messages sent: yes
+the server ended by signal 15, exit 0
+the server left 0 values alive
+== vexc --run ==
+1500 messages heard by the four who read, 0 wrong
+the server held little: yes
+1000 messages of many sizes heard by the four who read, 0 wrong
+the one who never read was cut, a part of the messages sent: yes
+the server ended by signal 15, exit 0
+exit 0
+values alive at the end: 

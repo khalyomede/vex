@@ -1949,6 +1949,7 @@ function (chat: Chat) answer(request: HttpRequest): HttpResponse {
 - **To write to the person the handler is for**, use their socket's [send](#send-websocket). A room holds sockets, not names, so writing to someone else takes a program that keeps each name with its socket.
 - **A broadcast gives Nothing**, since nobody knows yet who will get the text: someone whose connection just died looks connected until a ping goes unanswered. What goes wrong with a person ends their own `join`, once, which is the place to log it.
 - **Nobody waits for someone slow**: a text that a socket cannot take yet waits for it, up to `capacity` of them. One more, and that socket is cut: its own `join` gives a `ConnectionLostError`, and the others hear everything.
+- **A text is kept once**, however many sockets it waits for, and freed when the last of them took it or was cut. A large text said to a thousand slow people takes hardly more memory than said to one.
 - **Everyone who left is told apart**: `join` gives the [WebSocketError](#websocket-errors) saying why, whether they closed the page, lost their connection, or were cut.
 - **Texts only, for now**: bytes close the socket, with the code 1003. Sending any type comes with [unions in JSON](#roadmap), in 0.4.
 - **A socket is in one room at a time**: in two, each text it sends goes to one of them only.

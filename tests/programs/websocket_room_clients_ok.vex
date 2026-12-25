@@ -1,0 +1,150 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketRoom
+from vex import WebSocketText
+
+// A room of clients, to a server that starts to read late: many texts, small and large, wait
+// for each socket, which gives each one a mask of its own. All arrive, whole and in order.
+type Story {
+    large: String
+    limit: Duration
+}
+
+function (story: Story) grow(text: String, times: Integer): String {
+    return match times.is_greater_than(value = 0) {
+        Boolean.True -> {
+            return again story.grow(text = "${text}${text}", times = story.after(number = times, step = -1))
+        }
+        Boolean.False -> text
+    }
+}
+
+function (story: Story) after(number: Integer, step: Integer): Integer {
+    return match number.plus(value = step) {
+        Result.Ok(next: Integer) -> next
+        Result.Error -> 0
+    }
+}
+
+// One text in four is large.
+function (story: Story) line(number: Integer): String {
+    return match number.remainder(value = 4) {
+        Result.Ok(rest: Integer) -> match rest.equals(value = 0) {
+            Boolean.True -> "${number} ${story.large}"
+            Boolean.False -> "line ${number}"
+        }
+        Result.Error -> ""
+    }
+}
+
+async function (story: Story) tell(room: WebSocketRoom, number: Integer, last: Integer): Boolean {
+    return match number.is_greater_than(value = last) {
+        Boolean.True -> Boolean.True
+        Boolean.False -> {
+            await room.broadcast(text = story.line(number = number), except = List<WebSocket>())
+
+            return again await story.tell(room = room, number = story.after(number = number, step = 1), last = last)
+        }
+    }
+}
+
+// How many texts came as they were told.
+async function (story: Story) hear(socket: WebSocket, number: Integer, last: Integer, whole: Integer): Result<Integer, WebSocketError> {
+    return match number.is_greater_than(value = last) {
+        Boolean.True -> Result.Ok(value = whole)
+        Boolean.False -> {
+            variable message: WebSocketMessage = try await socket.receive(within = story.limit)
+
+            variable same: Boolean = match message {
+                WebSocketText -> message.text.equals(value = story.line(number = number))
+                WebSocketBytes -> Boolean.False
+            }
+
+            variable more: Integer = match same {
+                Boolean.True -> story.after(number = whole, step = 1)
+                Boolean.False -> whole
+            }
+
+            return again await story.hear(socket = socket, number = story.after(number = number, step = 1), last = last, whole = more)
+        }
+    }
+}
+
+async function (story: Story) listen(socket: WebSocket): WebSocketClose {
+    await Clock.sleep(duration = Duration(value = 100, unit = DurationUnit.Milliseconds))
+
+    return match await story.hear(socket = socket, number = 1, last = 400, whole = 0) {
+        Result.Ok(whole: Integer) -> WebSocketClose(code = 4000, reason = "${whole} heard")
+        Result.Error(error: WebSocketError) -> WebSocketClose(code = 4001, reason = error.message())
+    }
+}
+
+async function (story: Story) join(room: WebSocketRoom): String {
+    return match await WebSocketRequest(url = "ws://127.0.0.1:18132/", max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = story.limit).open(within = story.limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
+        return await room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> { return Maybe.None })
+    }) {
+        Result.Ok(left: Result<WebSocketClose, WebSocketError>) -> match left {
+            Result.Ok(close: WebSocketClose) -> close.reason
+            Result.Error(error: WebSocketError) -> error.message()
+        }
+        Result.Error(error: WebSocketConnectError) -> error.message()
+    }
+}
+
+variable limit: Duration = Duration(value = 20, unit = DurationUnit.Seconds)
+variable short: Story = Story(large = "", limit = limit)
+variable story: Story = Story(large = short.grow(text = "é✨ 16 bytes ", times = 12), limit = limit)
+variable room: WebSocketRoom = WebSocketRoom(capacity = 400)
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18132, max_connections = 10, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = limit, handler = async function (socket: WebSocket): WebSocketClose { return await story.listen(socket = socket) })
+})
+
+variable ada: Task<String> = spawn story.join(room = room)
+variable bob: Task<String> = spawn story.join(room = room)
+
+await Clock.sleep(duration = Duration(value = 50, unit = DurationUnit.Milliseconds))
+
+variable told: Boolean = await story.tell(room = room, number = 1, last = 400)
+variable first: String = await ada
+variable second: String = await bob
+
+await stop.now()
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match await Output.log(message = "ada: ${first}, bob: ${second}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -36,6 +36,8 @@
 #                                  with a comment "// ends within 10000 ms" when it ends
 #                                  later: about ten times what it needs, so a slow machine
 #                                  passes, and work that grows too fast does not; one
+#                                  with a comment "// with 60 files open at most" is run where
+#                                  the system refuses to open more at once; one
 #                                  with a comment "// stopped by SIGINT after 300 ms" is sent
 #                                  that signal (or several: "SIGINT SIGINT") then, its input
 #                                  kept open, so it would otherwise never end
@@ -62,7 +64,10 @@
 #                                  checks; then its exit code, and the values left alive
 #   tests/lsp/name/session.jsonl   messages sent to vexc --lsp, one per line, ROOT standing
 #                                  for the test's folder: what the server sends back, one
-#                                  message per line
+#                                  message per line; in a folder named loop_..., each change
+#                                  is sent 1500 times to a server that may use 32 MB of
+#                                  memory at most, twice what it needs, and each message is
+#                                  shown once, with how many times in a row it came
 #
 # A test that is a folder may need links: its file links.txt has one per line, like
 # "data/loop ." for a link data/loop to the folder holding it. They are made in the copy
@@ -126,6 +131,13 @@ feed() {
   esac
 }
 
+# few_files <folder> <file>: lets what this shell runs next open few files at once, when the
+# program's comment says how many, like "// with 60 files open at most".
+few_files() {
+  most_files=$(sed -n 's|^// with \([0-9]*\) files open at most$|\1|p' "$1/$2")
+  if [ -n "$most_files" ]; then ulimit -n "$most_files"; fi
+}
+
 # stopping <folder> <file>: whether the program's comment says to stop it, like "// stopped
 # by SIGINT after 300 ms", setting stop_signals and stop_ms.
 stopping() {
@@ -171,7 +183,7 @@ result() {
     stopped "$1" "$2" env VEX_LEAKS="$work/alive" "./${2%.vex}"
   elif [ -x "$binary" ]; then
     rm -f "$work/alive"
-    (cd "$1" && feed "$1" "$2" | VEX_LEAKS="$work/alive" "./${2%.vex}" 2>&1; echo "exit $?")
+    (few_files "$1" "$2"; cd "$1" && feed "$1" "$2" | VEX_LEAKS="$work/alive" "./${2%.vex}" 2>&1; echo "exit $?")
   else
     echo "$out"
     echo "(does not compile)"
@@ -215,6 +227,7 @@ interpreted() {
         loop_*) ulimit -d 64000 ;;
         deep_*) export OCAMLRUNPARAM=l=1M ;;
       esac
+      few_files "$1" "$2"
       cd "$1" && feed "$1" "$2" | vexc --run "$2" 2>&1
       echo "exit $?"
     )
@@ -222,12 +235,23 @@ interpreted() {
 }
 
 # lsp <folder> <file>: each line of the file sent to vexc --lsp as a message, then each
-# message the server sends back, on a line of its own.
+# message the server sends back, on a line of its own. In a loop_ test, what a check leaves
+# must not pile up: each change is sent many times, to a server with little memory.
 lsp() {
+  times=1
+  case "$1" in */l_loop_*) times=1500 ;; esac
   (cd "$1" && while IFS= read -r line || [ -n "$line" ]; do
     line=$(printf '%s' "$line" | sed "s|ROOT|$1|g")
-    printf 'Content-Length: %d\r\n\r\n%s' "$(printf '%s' "$line" | wc -c)" "$line"
-  done < "$2" | vexc --lsp | awk 'BEGIN { RS = "Content-Length: [0-9]+\r\n\r\n" } NR > 1 { print }' | sed "s|$1|ROOT|g")
+    bytes=$(printf '%s' "$line" | wc -c)
+    left=1
+    case "$line" in *'"textDocument/didChange"'*) left=$times ;; esac
+    while [ $left -gt 0 ]; do
+      printf 'Content-Length: %d\r\n\r\n%s' "$bytes" "$line"
+      left=$((left - 1))
+    done
+  done < "$2" | (if [ $times -gt 1 ]; then ulimit -d 32000; fi; exec vexc --lsp) \
+    | awk 'BEGIN { RS = "Content-Length: [0-9]+\r\n\r\n" } NR > 1 { print }' | sed "s|$1|ROOT|g" \
+    | if [ $times -gt 1 ]; then uniq -c | sed 's/^ *//'; else cat; fi)
 }
 
 # compare <name> <expected file> <actual>: counts a pass or a failure.

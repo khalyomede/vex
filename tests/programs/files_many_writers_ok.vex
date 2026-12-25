@@ -1,0 +1,85 @@
+platform console
+
+from vex import Boolean
+from vex import Directory
+from vex import DirectoryReadError
+from vex import File
+from vex import FileCreateError
+from vex import FileDeleteError
+from vex import FileOpenError
+from vex import FileReadError
+from vex import FileSize
+from vex import FileWriteError
+from vex import FileWriter
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Path
+from vex import Result
+
+// with 60 files open at most
+// Opens a file 3000 times, one writer after the other: each is closed once nothing uses it,
+// before the system refuses to open more.
+union NotesError {
+    DirectoryReadError
+    FileCreateError
+    FileDeleteError
+    FileOpenError
+    FileReadError
+    FileWriteError
+}
+
+type Notes {
+    file: File
+}
+
+async function (notes: Notes) write(left: Integer): Result<Integer, NotesError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable writer: FileWriter = try await notes.file.writer()
+
+            try await writer.append_line(line = "line ${left}")
+
+            return again await notes.write(left = match left.minus(value = 1) {
+                Result.Ok(next: Integer) -> next
+                Result.Error -> 0
+            })
+        }
+        Boolean.False -> Result.Ok(value = 0)
+    }
+}
+
+async function (notes: Notes) keep(): Result<Integer, NotesError> {
+    try await notes.file.create(content = "")
+
+    // Used before and after the others: it stays open meanwhile.
+    variable kept: FileWriter = try await notes.file.writer()
+
+    try await kept.append_line(line = "first")
+
+    variable left: Integer = try await notes.write(left = 3000)
+
+    try await kept.append_line(line = "last")
+
+    // The system still opens files and folders.
+    variable size: FileSize = try await notes.file.size()
+    variable files: List<File> = try await Directory(path = Path(value = ".")).files(recursive = Boolean.False)
+
+    try await notes.file.delete()
+
+    return match files.is_empty() {
+        Boolean.True -> Result.Ok(value = left)
+        Boolean.False -> Result.Ok(value = size.byte_count())
+    }
+}
+
+return match await Notes(file = File(path = Path(value = "many_writers.txt"))).keep() {
+    Result.Ok(bytes: Integer) -> match await Output.log(message = "${bytes} bytes") {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error(error: NotesError) -> match await Output.log(message = error.message()) {
+        Result.Ok -> 1
+        Result.Error -> 1
+    }
+}
