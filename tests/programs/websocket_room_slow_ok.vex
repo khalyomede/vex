@@ -1,0 +1,342 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import Sender
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketRoom
+from vex import WebSocketText
+
+type Repeater {
+    start: String
+}
+
+function (repeater: Repeater) grow(times: Integer): String {
+    return repeater.double(text = repeater.start, times = times)
+}
+
+// The text, doubled that many times.
+function (repeater: Repeater) double(text: String, times: Integer): String {
+    return match times.minus(value = 1) {
+        Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
+            Boolean.True -> text
+            Boolean.False -> {
+                return again repeater.double(text = "${text}${text}", times = next)
+            }
+        }
+        Result.Error -> text
+    }
+}
+
+type Site {
+    room: WebSocketRoom
+    big: String
+    notes: Sender<String>
+    limit: Duration
+}
+
+async function (site: Site) note(line: String): Boolean {
+    return match await site.notes.send(value = line, within = site.limit) {
+        Result.Ok -> Boolean.True
+        Result.Error -> Boolean.False
+    }
+}
+
+// Each text said gives everyone a big one: who does not read has too many waiting.
+async function (site: Site) talk(name: String, socket: WebSocket): WebSocketClose {
+    variable left: Result<WebSocketClose, WebSocketError> = await site.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+        await site.room.broadcast(text = site.big, except = List<WebSocket>())
+
+        return Maybe.None
+    })
+
+    variable why: String = match left {
+        Result.Ok(close: WebSocketClose) -> close.reason
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+
+    match await site.note(line = "${name}: ${why}") {
+        Boolean.True
+        Boolean.False -> Nothing
+    }
+
+    return WebSocketClose(code = 1000, reason = "")
+}
+
+async function (site: Site) repeat(times: Integer): Boolean {
+    return match times.minus(value = 1) {
+        Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
+            Boolean.True -> Boolean.True
+            Boolean.False -> {
+                await site.room.broadcast(text = site.big, except = List<WebSocket>())
+
+                return again await site.repeat(times = next)
+            }
+        }
+        Result.Error -> Boolean.False
+    }
+}
+
+// A send of its own, with messages of the room after it: each one arrives, in order.
+async function (site: Site) share(socket: WebSocket): WebSocketClose {
+    variable joining: Task<Result<WebSocketClose, WebSocketError>> = spawn site.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+        return Maybe.Some(value = WebSocketClose(code = 4000, reason = text))
+    })
+
+    variable own: String = "own ${site.big}"
+    variable sending: Task<Result<Nothing, WebSocketError>> = spawn socket.send(text = own, within = site.limit)
+
+    await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Milliseconds))
+
+    variable repeated: Boolean = await site.repeat(times = 14)
+
+    variable sent: String = match await sending {
+        Result.Ok -> "sent"
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+
+    match await site.note(line = "its own message was ${sent}") {
+        Boolean.True
+        Boolean.False -> Nothing
+    }
+
+    return match await joining {
+        Result.Ok(close: WebSocketClose) -> close
+        Result.Error -> WebSocketClose(code = 1000, reason = "")
+    }
+}
+
+type Guest {
+    url: String
+    big: String
+    limit: Duration
+}
+
+function (guest: Guest) request(path: String): WebSocketRequest {
+    return WebSocketRequest(url = "${guest.url}${path}", max_message_size = FileSize(value = 4, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+}
+
+// Whether the next message is this one.
+async function (guest: Guest) hears(socket: WebSocket, text: String): Result<Boolean, WebSocketError> {
+    variable message: WebSocketMessage = try await socket.receive(within = guest.limit)
+
+    return Result.Ok(value = match message {
+        WebSocketText -> message.text.equals(value = text)
+        WebSocketBytes -> Boolean.False
+    })
+}
+
+async function (guest: Guest) ask(socket: WebSocket, left: Integer, heard: Integer): Result<Integer, WebSocketError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            try await socket.send(text = "next", within = guest.limit)
+
+            variable whole: Boolean = try await guest.hears(socket = socket, text = guest.big)
+
+            variable one: Integer = match whole {
+                Boolean.True -> 1
+                Boolean.False -> 0
+            }
+
+            return match left.minus(value = 1) {
+                Result.Ok(next: Integer) -> match heard.plus(value = one) {
+                    Result.Ok(more: Integer) -> {
+                        return again await guest.ask(socket = socket, left = next, heard = more)
+                    }
+                    Result.Error -> Result.Ok(value = heard)
+                }
+                Result.Error -> Result.Ok(value = heard)
+            }
+        }
+        Boolean.False -> Result.Ok(value = heard)
+    }
+}
+
+async function (guest: Guest) listen(socket: WebSocket, left: Integer, heard: Integer): Result<Integer, WebSocketError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable whole: Boolean = try await guest.hears(socket = socket, text = guest.big)
+
+            variable one: Integer = match whole {
+                Boolean.True -> 1
+                Boolean.False -> 0
+            }
+
+            return match left.minus(value = 1) {
+                Result.Ok(next: Integer) -> match heard.plus(value = one) {
+                    Result.Ok(more: Integer) -> {
+                        return again await guest.listen(socket = socket, left = next, heard = more)
+                    }
+                    Result.Error -> Result.Ok(value = heard)
+                }
+                Result.Error -> Result.Ok(value = heard)
+            }
+        }
+        Boolean.False -> Result.Ok(value = heard)
+    }
+}
+
+function (guest: Guest) told(result: Result<Result<Integer, WebSocketError>, WebSocketConnectError>): String {
+    return match result {
+        Result.Ok(answer: Result<Integer, WebSocketError>) -> match answer {
+            Result.Ok(count: Integer) -> "${count} whole messages"
+            Result.Error(error: WebSocketError) -> error.message()
+        }
+        Result.Error(error: WebSocketConnectError) -> error.message()
+    }
+}
+
+type Notes {
+    writer: String
+}
+
+async function (notes: Notes) show(lines: Channel<String>, left: Integer): Boolean {
+    return match left.minus(value = 1) {
+        Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
+            Boolean.True -> Boolean.True
+            Boolean.False -> {
+                variable line: String = match await lines.receive(within = Duration(value = 10, unit = DurationUnit.Seconds)) {
+                    Result.Ok(text: String) -> text
+                    Result.Error -> "nothing came"
+                }
+
+                match await Output.log(message = "${notes.writer}: ${line}") {
+                    Result.Ok -> Nothing
+                    Result.Error -> Nothing
+                }
+
+                return again await notes.show(lines = lines, left = next)
+            }
+        }
+        Result.Error -> Boolean.False
+    }
+}
+
+variable limit: Duration = Duration(value = 20, unit = DurationUnit.Seconds)
+variable big: String = Repeater(start = "é✨ 16 bytes ").grow(times = 16)
+variable lines: Channel<String> = Channel<String>(capacity = 16)
+variable notes: Notes = Notes(writer = "server")
+variable crowd: Site = Site(room = WebSocketRoom(capacity = 2), big = big, notes = lines.sender(), limit = limit)
+variable shared: Site = Site(room = WebSocketRoom(capacity = 20), big = big, notes = lines.sender(), limit = limit)
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18122, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    variable path: String = request.path()
+
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+        return match path.equals(value = "/shared") {
+            Boolean.True -> await shared.share(socket = socket)
+            Boolean.False -> await crowd.talk(name = path, socket = socket)
+        }
+    })
+})
+
+variable guest: Guest = Guest(url = "ws://127.0.0.1:18122", big = big, limit = limit)
+
+// Reads nothing, until it is cancelled.
+variable slow: Task<Result<Boolean, WebSocketConnectError>> = spawn guest.request(path = "/slow").open(within = limit, handler = async function (socket: WebSocket): Boolean {
+    await Clock.sleep(duration = Duration(value = 60, unit = DurationUnit.Seconds))
+
+    return Boolean.True
+})
+
+await Clock.sleep(duration = Duration(value = 50, unit = DurationUnit.Milliseconds))
+
+// Who reads hears everything, whoever does not.
+variable fast: Result<Result<Integer, WebSocketError>, WebSocketConnectError> = await guest.request(path = "/fast").open(within = limit, handler = async function (socket: WebSocket): Result<Integer, WebSocketError> {
+    return await guest.ask(socket = socket, left = 30, heard = 0)
+})
+
+variable fast_told: String = guest.told(result = fast)
+
+match await slow(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// Starts to read late.
+variable late: Result<Result<Integer, WebSocketError>, WebSocketConnectError> = await guest.request(path = "/shared").open(within = limit, handler = async function (socket: WebSocket): Result<Integer, WebSocketError> {
+    await Clock.sleep(duration = Duration(value = 100, unit = DurationUnit.Milliseconds))
+
+    variable own: Boolean = try await guest.hears(socket = socket, text = "own ${big}")
+
+    variable first: Integer = match own {
+        Boolean.True -> 100
+        Boolean.False -> 0
+    }
+
+    variable count: Integer = try await guest.listen(socket = socket, left = 14, heard = first)
+
+    try await socket.send(text = "bye", within = limit)
+
+    return match await socket.receive(within = limit) {
+        Result.Ok -> Result.Ok(value = 0)
+        Result.Error -> Result.Ok(value = count)
+    }
+})
+
+variable late_told: String = guest.told(result = late)
+
+// A room of clients: what is broadcast leaves from each one.
+variable mirror: WebSocketRoom = WebSocketRoom(capacity = 1)
+
+variable mirrored: Result<Result<WebSocketClose, WebSocketError>, WebSocketConnectError> = await guest.request(path = "/client").open(within = limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
+    variable joining: Task<Result<WebSocketClose, WebSocketError>> = spawn mirror.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+        return match text.equals(value = big) {
+            Boolean.True -> Maybe.Some(value = WebSocketClose(code = 4003, reason = "heard back"))
+            Boolean.False -> Maybe.None
+        }
+    })
+
+    await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Milliseconds))
+    await mirror.broadcast(text = "next", except = List<WebSocket>())
+
+    return await joining
+})
+
+variable reason: String = match mirrored {
+    Result.Ok(answer: Result<WebSocketClose, WebSocketError>) -> match answer {
+        Result.Ok(close: WebSocketClose) -> close.reason
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+    Result.Error(error: WebSocketConnectError) -> error.message()
+}
+
+variable shown: Boolean = await notes.show(lines = lines, left = 4)
+
+await stop.now()
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match await Output.log(message = "fast: ${fast_told}, late: ${late_told}, client: ${reason}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

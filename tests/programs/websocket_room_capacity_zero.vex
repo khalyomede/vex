@@ -1,0 +1,7 @@
+platform console
+
+from vex import WebSocketRoom
+
+variable room: WebSocketRoom = WebSocketRoom(capacity = 0)
+
+return 0

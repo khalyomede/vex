@@ -1,0 +1,106 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import WebSocket
+from vex import WebSocketClose
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketRequest
+from vex import WebSocketRoom
+
+// Stopped while one person of the room says nothing, and what another said is being answered.
+// stopped by SIGINT after 400 ms
+type Site {
+    room: WebSocketRoom
+    limit: Duration
+}
+
+async function (site: Site) visit(socket: WebSocket): WebSocketClose {
+    variable left: Result<WebSocketClose, WebSocketError> = await site.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+        await site.room.broadcast(text = "${text} said", except = [socket])
+        await Clock.sleep(duration = site.limit)
+
+        return Maybe.Some(value = WebSocketClose(code = 1000, reason = text))
+    })
+
+    return match left {
+        Result.Ok(close: WebSocketClose) -> close
+        Result.Error -> WebSocketClose(code = 1000, reason = "")
+    }
+}
+
+type Guest {
+    limit: Duration
+}
+
+async function (guest: Guest) visit(text: String): Result<Boolean, WebSocketConnectError> {
+    return await WebSocketRequest(url = "ws://127.0.0.1:18123/", max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = guest.limit, handler = async function (socket: WebSocket): Boolean {
+        variable said: Boolean = match text.is_empty() {
+            Boolean.True -> Boolean.False
+            Boolean.False -> match await socket.send(text = text, within = guest.limit) {
+                Result.Ok -> Boolean.True
+                Result.Error -> Boolean.False
+            }
+        }
+
+        return match await socket.receive(within = guest.limit) {
+            Result.Ok -> match await Output.log(message = "one heard the other") {
+                Result.Ok -> {
+                    await Clock.sleep(duration = guest.limit)
+
+                    yield said
+                }
+                Result.Error -> said
+            }
+            Result.Error -> said
+        }
+    })
+}
+
+variable limit: Duration = Duration(value = 20, unit = DurationUnit.Seconds)
+variable site: Site = Site(room = WebSocketRoom(capacity = 4), limit = limit)
+variable server: HttpServer = HttpServer(port = 18123, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = Stop(), handler = async function (request: HttpRequest): HttpResponse {
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+        return await site.visit(socket = socket)
+    })
+})
+
+variable silent: Task<Result<Boolean, WebSocketConnectError>> = spawn Guest(limit = limit).visit(text = "")
+
+await Clock.sleep(duration = Duration(value = 50, unit = DurationUnit.Milliseconds))
+
+variable talking: Task<Result<Boolean, WebSocketConnectError>> = spawn Guest(limit = limit).visit(text = "ada")
+
+match await silent {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await talking {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match await serving {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

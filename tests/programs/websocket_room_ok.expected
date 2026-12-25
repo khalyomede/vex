@@ -1,0 +1,16 @@
+ada: hears Bob joined
+bob: hears Ada: hello
+ada: hears Bob: hi é ✨
+bob: The other side closed the WebSocket with the code 4001 and the reason "Bob quit".
+ada: hears Bob left
+eve: The other side closed the WebSocket with the code 1003.
+ada: hears Eve joined
+ada: hears Eve left
+eve: hears only once
+eve: The other side closed the WebSocket with the code 4002 and the reason "enough".
+bob: The other side closed the WebSocket with the code 1001.
+server: Eve: The other side sent bytes, and a room takes only texts.
+server: Ada: The other side closed the WebSocket with the code 1000.
+server: cancelled, cancelled, The program closed the WebSocket with the code 4002 and the reason "enough".
+server: Bob: The server is stopping, so it closed the WebSocket with the code 1001.
+exit 0

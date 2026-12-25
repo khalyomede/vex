@@ -1,0 +1,3 @@
+websocket_room_wrong_function.vex:7:7
+A WebSocketRoom has no function "brodcast". Did you mean 'broadcast'? It has: join(socket = <WebSocket>, on_message = <async function (text: String): Maybe<WebSocketClose>>), broadcast(text = <String>, except = <List<WebSocket>>).
+(does not compile)

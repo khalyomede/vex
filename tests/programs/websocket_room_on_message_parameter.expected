@@ -1,0 +1,3 @@
+websocket_room_on_message_parameter.vex:16:69
+Expected async function (text: String): Maybe<WebSocketClose>, but this function's parameters are (message): the names must be the same, in the same order.
+(does not compile)

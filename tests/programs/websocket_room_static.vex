@@ -1,0 +1,9 @@
+platform console
+
+from vex import List
+from vex import WebSocket
+from vex import WebSocketRoom
+
+await WebSocketRoom.broadcast(text = "hello", except = List<WebSocket>())
+
+return 0

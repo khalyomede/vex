@@ -1,0 +1,11 @@
+platform console
+
+from vex import List
+from vex import WebSocket
+from vex import WebSocketRoom
+
+variable room: WebSocketRoom = WebSocketRoom(capacity = 64)
+
+room.broadcast(text = "hello", except = List<WebSocket>())
+
+return 0

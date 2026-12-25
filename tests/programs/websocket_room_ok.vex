@@ -1,0 +1,312 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import Sender
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketRoom
+from vex import WebSocketText
+
+// Someone of the test, who connects, then says and hears lines in turn.
+type Guest {
+    name: String
+    limit: Duration
+}
+
+async function (guest: Guest) log(line: String): Boolean {
+    return match await Output.log(message = "${guest.name}: ${line}") {
+        Result.Ok -> Boolean.True
+        Result.Error -> Boolean.False
+    }
+}
+
+async function (guest: Guest) hear(socket: WebSocket): Result<Boolean, WebSocketError> {
+    variable message: WebSocketMessage = try await socket.receive(within = guest.limit)
+
+    variable text: String = match message {
+        WebSocketText -> message.text
+        WebSocketBytes -> "bytes"
+    }
+
+    return Result.Ok(value = await guest.log(line = "hears ${text}"))
+}
+
+async function (guest: Guest) say(socket: WebSocket, text: String): Result<Nothing, WebSocketError> {
+    return await socket.send(text = text, within = guest.limit)
+}
+
+// What closed the socket, once nothing comes any more.
+async function (guest: Guest) closed(socket: WebSocket): Boolean {
+    return match await socket.receive(within = guest.limit) {
+        Result.Ok -> await guest.log(line = "hears something else")
+        Result.Error(error: WebSocketError) -> {
+            variable why: String = error.message()
+
+            yield await guest.log(line = why)
+        }
+    }
+}
+
+type Site {
+    room: WebSocketRoom
+    other: WebSocketRoom
+    log: Sender<String>
+}
+
+async function (site: Site) note(line: String): Boolean {
+    return match await site.log.send(value = line, within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Boolean.True
+        Result.Error -> Boolean.False
+    }
+}
+
+async function (site: Site) chat(name: String, socket: WebSocket): WebSocketClose {
+    await site.room.broadcast(text = "${name} joined", except = List<WebSocket>())
+
+    variable left: Result<WebSocketClose, WebSocketError> = await site.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+        return match text.equals(value = "/quit") {
+            Boolean.True -> Maybe.Some(value = WebSocketClose(code = 4001, reason = "${name} quit"))
+            Boolean.False -> {
+                // The same socket twice is left out once.
+                await site.room.broadcast(text = "${name}: ${text}", except = [socket, socket])
+
+                yield Maybe.None
+            }
+        }
+    })
+
+    await site.room.broadcast(text = "${name} left", except = List<WebSocket>())
+
+    return match left {
+        Result.Ok(close: WebSocketClose) -> close
+        Result.Error(error: WebSocketError) -> {
+            variable why: String = error.message()
+
+            match await site.note(line = "${name}: ${why}") {
+                Boolean.True
+                Boolean.False -> Nothing
+            }
+
+            yield WebSocketClose(code = 1000, reason = "")
+        }
+    }
+}
+
+// Joins twice with one socket, in a task cancelled after a moment, then once it is closed.
+async function (site: Site) wander(socket: WebSocket): WebSocketClose {
+    variable twice: Task<Result<WebSocketClose, WebSocketError>> = spawn site.other.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+        return Maybe.None
+    })
+
+    variable too: Task<Result<WebSocketClose, WebSocketError>> = spawn site.other.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+        return Maybe.None
+    })
+
+    // Both tasks start, and the message comes once.
+    variable first: Result<Result<WebSocketClose, WebSocketError>, TimeoutError> = await twice(within = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+    await site.other.broadcast(text = "only once", except = List<WebSocket>())
+
+    variable second: Result<Result<WebSocketClose, WebSocketError>, TimeoutError> = await too(within = Duration(value = 0, unit = DurationUnit.Seconds))
+
+    // Nobody is there any more.
+    await site.other.broadcast(text = "never heard", except = List<WebSocket>())
+    await socket.close(code = 4002, reason = "enough")
+
+    variable late: Result<WebSocketClose, WebSocketError> = await site.other.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+        return Maybe.None
+    })
+
+    variable stayed: String = match first {
+        Result.Ok -> "ended"
+        Result.Error -> "cancelled"
+    }
+
+    variable stayed_too: String = match second {
+        Result.Ok -> "ended"
+        Result.Error -> "cancelled"
+    }
+
+    variable why: String = match late {
+        Result.Ok -> "joined"
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+
+    match await site.note(line = "${stayed}, ${stayed_too}, ${why}") {
+        Boolean.True
+        Boolean.False -> Nothing
+    }
+
+    return WebSocketClose(code = 1000, reason = "")
+}
+
+function (guest: Guest) request(path: String): WebSocketRequest {
+    return WebSocketRequest(url = "ws://127.0.0.1:18121${path}", max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+}
+
+// Bob comes in while Ada is there: only the socket that hears is named.
+async function (bob: Guest) meet(ada: Guest, of_ada: WebSocket): Result<Result<Boolean, WebSocketError>, WebSocketConnectError> {
+    return await bob.request(path = "/chat?name=Bob").open(within = bob.limit, handler = async function (socket: WebSocket): Result<Boolean, WebSocketError> {
+        // Told to those in the room, not to who comes in.
+        variable came: Boolean = try await ada.hear(socket = of_ada)
+
+        // Not told to who says it.
+        try await ada.say(socket = of_ada, text = "hello")
+
+        variable bob_heard: Boolean = try await bob.hear(socket = socket)
+
+        try await bob.say(socket = socket, text = "hi é ✨")
+
+        variable ada_heard: Boolean = try await ada.hear(socket = of_ada)
+
+        // on_message says how to close.
+        try await bob.say(socket = socket, text = "/quit")
+
+        return Result.Ok(value = await bob.closed(socket = socket))
+    })
+}
+
+// Only texts: the room says so.
+async function (eve: Guest) send_bytes(): Result<Boolean, WebSocketConnectError> {
+    return await eve.request(path = "/chat?name=Eve").open(within = eve.limit, handler = async function (socket: WebSocket): Boolean {
+        return match await socket.send_bytes(bytes = "x".to_bytes(), within = eve.limit) {
+            Result.Ok -> await eve.closed(socket = socket)
+            Result.Error -> Boolean.False
+        }
+    })
+}
+
+variable limit: Duration = Duration(value = 10, unit = DurationUnit.Seconds)
+variable notes: Channel<String> = Channel<String>(capacity = 16)
+variable site: Site = Site(room = WebSocketRoom(capacity = 8), other = WebSocketRoom(capacity = 1), log = notes.sender())
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18121, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    variable name: String = match request.query().get(key = "name") {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "nobody"
+    }
+
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+        return match request.path().equals(value = "/wander") {
+            Boolean.True -> await site.wander(socket = socket)
+            Boolean.False -> await site.chat(name = name, socket = socket)
+        }
+    })
+})
+
+// A room with nobody in it.
+await site.room.broadcast(text = "nobody hears", except = List<WebSocket>())
+
+variable ada: Guest = Guest(name = "ada", limit = limit)
+variable bob: Guest = Guest(name = "bob", limit = limit)
+variable eve: Guest = Guest(name = "eve", limit = limit)
+
+variable met: Result<Result<Boolean, WebSocketError>, WebSocketConnectError> = await ada.request(path = "/chat?name=Ada").open(within = limit, handler = async function (socket: WebSocket): Result<Boolean, WebSocketError> {
+    match await bob.meet(ada = ada, of_ada = socket) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    variable gone: Boolean = try await ada.hear(socket = socket)
+
+    match await eve.send_bytes() {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    variable eve_came: Boolean = try await ada.hear(socket = socket)
+    variable eve_gone: Boolean = try await ada.hear(socket = socket)
+
+    return Result.Ok(value = Boolean.True)
+})
+
+variable wandered: Result<Result<Boolean, WebSocketError>, WebSocketConnectError> = await eve.request(path = "/wander").open(within = limit, handler = async function (socket: WebSocket): Result<Boolean, WebSocketError> {
+    variable once: Boolean = try await eve.hear(socket = socket)
+
+    return Result.Ok(value = await eve.closed(socket = socket))
+})
+
+// The server stops: those in the room see their socket closed.
+variable stopped: Result<Boolean, WebSocketConnectError> = await bob.request(path = "/chat?name=Bob").open(within = limit, handler = async function (socket: WebSocket): Boolean {
+    return match await bob.say(socket = socket, text = "alone") {
+        Result.Ok -> {
+            await stop.now()
+
+            yield await bob.closed(socket = socket)
+        }
+        Result.Error -> Boolean.False
+    }
+})
+
+variable ended: Result<Nothing, ServeError> = await serving
+
+type Notes {
+    writer: String
+}
+
+async function (notes: Notes) show(lines: Channel<String>): Boolean {
+    return match await lines.receive(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+        Result.Ok(line: String) -> {
+            match await Output.log(message = "${notes.writer}: ${line}") {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
+
+            return again await notes.show(lines = lines)
+        }
+        Result.Error -> Boolean.True
+    }
+}
+
+variable shown: Boolean = await Notes(writer = "server").show(lines = notes)
+
+match met {
+    Result.Ok(result: Result<Boolean, WebSocketError>) -> match result {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+    Result.Error -> Nothing
+}
+
+match wandered {
+    Result.Ok(result: Result<Boolean, WebSocketError>) -> match result {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+    Result.Error -> Nothing
+}
+
+match stopped {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match ended {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,3 @@
+websocket_room_no_except.vex:7:7
+The call to "room.broadcast" is missing the argument "except".
+(does not compile)

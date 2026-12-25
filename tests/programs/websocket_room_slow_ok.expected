@@ -1,0 +1,6 @@
+server: /slow: The connection was lost: the other side reads too slowly, and 2 messages were waiting for it.
+server: /fast: The other side closed the WebSocket with the code 1000.
+server: its own message was sent
+server: /client: The other side closed the WebSocket with the code 1000.
+fast: 30 whole messages, late: 114 whole messages, client: heard back
+exit 0

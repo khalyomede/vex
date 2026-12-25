@@ -371,6 +371,7 @@ and ty =
   | T_http_response  (* a response, given by a handler or read by a client: status, headers, body *)
   | T_stop  (* what stops a server: a signal, or a test calling stop.now() *)
   | T_web_socket  (* a WebSocket's connection, given to its handler: receive, send, close *)
+  | T_web_socket_room  (* the WebSockets that hear each other: join, broadcast *)
   | T_string
   | T_boolean
   | T_nothing
@@ -1671,6 +1672,7 @@ let rec show_ty = function
   | T_http_response -> "HttpResponse"
   | T_stop -> "Stop"
   | T_web_socket -> "WebSocket"
+  | T_web_socket_room -> "WebSocketRoom"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -1992,11 +1994,11 @@ let builtin_unions =
   @ file_unions
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
 
 (* What WebSockets add to the program importing them, like types it would declare itself:
@@ -2031,6 +2033,9 @@ let with_websockets (p : program) =
 let websocket_request = T_user ("WebSocketRequest", [])
 
 let websocket_handler = T_func (true, [ ("socket", T_web_socket) ], T_user ("WebSocketClose", []))
+
+(* What a room's join gives each text to: how to close the socket, or None to go on. *)
+let room_on_message = T_func (true, [ ("text", T_string) ], T_maybe (T_user ("WebSocketClose", [])))
 
 (* Declared unions, each one flattened to the errors it can hold, and declared types
    with their resolved fields. *)
@@ -2385,6 +2390,15 @@ let methods =
     (T_web_socket, "send", [ ("text", T_string); ("within", T_duration) ], T_async (T_result (T_nothing, T_union "WebSocketError")));
     (T_web_socket, "send_bytes", [ ("bytes", T_bytes); ("within", T_duration) ], T_async (T_result (T_nothing, T_union "WebSocketError")));
     (T_web_socket, "close", [ ("code", T_integer); ("reason", T_string) ], T_async T_nothing);
+    (* A room, shared by the handlers of its sockets. join lasts as long as the socket is in
+       it: until on_message says how to close it, or the error saying why it closed.
+       broadcast waits for nobody: a socket with too many messages waiting is cut, and its
+       own join says so. *)
+    ( T_web_socket_room,
+      "join",
+      [ ("socket", T_web_socket); ("on_message", room_on_message) ],
+      T_async (T_result (T_user ("WebSocketClose", []), T_union "WebSocketError")) );
+    (T_web_socket_room, "broadcast", [ ("text", T_string); ("except", T_list T_web_socket) ], T_async T_nothing);
   ]
 
 (* How Decimal.divided_by and round round, from the most common for money. *)
@@ -2899,6 +2913,7 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
   | "HttpResponse" -> arity 0; T_http_response
   | "Stop" -> arity 0; T_stop
   | "WebSocket" -> arity 0; T_web_socket
+  | "WebSocketRoom" -> arity 0; T_web_socket_room
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -3997,6 +4012,18 @@ and infer_desc ctx env e : ty =
       check_args ctx env e.pos "WebSocketRequest" [ ("url", T_string); ("max_message_size", T_file_size); ("ping_every", T_duration) ] args;
       check_socket_settings args;
       websocket_request
+  (* The WebSockets that hear each other: how many messages may wait for each one. *)
+  | Call ("WebSocketRoom", args) -> (
+      check_args ctx env e.pos "WebSocketRoom" [ ("capacity", T_integer) ] args;
+      match args with
+      | [ { value = { desc = Int n; _ }; _ } ] when n >= 1L -> T_web_socket_room
+      | [ { value = { desc = Int n; _ }; _ } ] ->
+          fail e.pos (sprintf "A room lets at least 1 message wait for each WebSocket in it, so its capacity cannot be %Ld." n)
+      | [ a ] ->
+          fail a.value.pos
+            "A room's capacity is a number written in the code, like WebSocketRoom(capacity = 64):\n\
+             it says how many messages can wait for a WebSocket that reads slowly, before it is cut."
+      | _ -> assert false)
   | Call ("WebSocket", _) ->
       fail e.pos "A WebSocket is not made, it is given to a handler: HttpResponse.websocket(...) opens one on a server, and WebSocketRequest(...).open(...) one to a server."
   | Call ("Decimal", args) -> (
@@ -4294,6 +4321,11 @@ and infer_desc ctx env e : ty =
         (if List.exists (fun (t, name, _, _) -> t = T_web_socket && name = m) methods then
            sprintf "%s is a function of WebSocket values, so it is called on a value: socket.%s(...)." m m
          else sprintf "WebSocket has no function \"%s\". A WebSocket is given to the handler of HttpResponse.websocket(...)." m)
+  | Static ("WebSocketRoom", m, _) ->
+      fail e.pos
+        (if List.exists (fun (t, name, _, _) -> t = T_web_socket_room && name = m) methods then
+           sprintf "%s is a function of WebSocketRoom values, so it is called on a value: room.%s(...)." m m
+         else sprintf "WebSocketRoom has no function \"%s\". Make one with WebSocketRoom(capacity = 64)." m)
   | Static ("HttpResponse", m, _) ->
       fail e.pos
         (if List.exists (fun (t, name, _, _) -> t = T_http_response && name = m) methods then
@@ -6208,7 +6240,13 @@ and web_socket = {
   mutable w_broken : bool;
   mutable w_close_by : float;
   mutable w_why : (string * string) option;
+  w_marks : int Queue.t;  (* where each message of a room not written yet ends, in all that was queued *)
+  mutable w_told : int;  (* the last broadcast that reached it, or left it out *)
 }
+
+(* A WebSocketRoom: a member for each join, in the order they came. *)
+and room = { room_capacity : int; mutable members : room_member list }
+and room_member = { m_socket : web_socket }
 
 and stop = { mutable fired : bool; on_signal : bool }
 
@@ -6253,6 +6291,7 @@ and value =
   | V_http_response of http_response
   | V_stop of stop
   | V_web_socket of web_socket
+  | V_web_socket_room of room
   | V_socket of Unix.file_descr  (* a server already listening, spawned: see Spawn *)
 
 (* Duration(value =, unit =) or FileSize(value =, unit =), from its arguments' values: the
@@ -9345,6 +9384,11 @@ struct vex_WsCell {
   int64_t close_by;
   int why;
   const char *why_text;
+  /* messages of rooms (see Rooms): where each one not written yet ends, in all that was
+     queued, in a ring of marks_size from marks_first; and the last broadcast that reached
+     the socket, or left it out */
+  int64_t *marks;
+  int64_t marks_first, marks_length, marks_size, told;
 };
 /* How long the other side has to answer a close, in milliseconds. */
 #define VEX_WS_CLOSE_LIMIT 5000
@@ -9419,6 +9463,7 @@ static void vex_ws_release(vex_WebSocket ws) {
   free(ws->msg);
   free(ws->rest);
   free(ws->out);
+  free(ws->marks);
   vex_free(ws);
 }
 static vex_WebSocket vex_ws_new(int64_t max, int64_t ping, vex_AsyncFn_WebSocket_to_WebSocketClose handler) {
@@ -9535,9 +9580,18 @@ static int vex_ws_flush(vex_WebSocket ws) {
       if (n > 0) {
         ws->out_at += (size_t)n;
         ws->written += n;
+        while (ws->marks_length && ws->marks[ws->marks_first] <= ws->written) {
+          ws->marks_first = (ws->marks_first + 1) % ws->marks_size;
+          ws->marks_length--;
+        }
       } else if (n < 0 && errno == EINTR) continue;
-      else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return 0;
-      else {
+      else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        /* With a room's messages after it, a send looks at whether its own was written: out
+           may not be empty for long. */
+        if (ws->marks_length)
+          while (ws->flush.senders) vex_ws_wake(&ws->flush, ws->flush.senders);
+        return 0;
+      } else {
         vex_ws_lost(ws, "the other side hung up without closing the WebSocket");
         return -1;
       }
@@ -9547,6 +9601,11 @@ static int vex_ws_flush(vex_WebSocket ws) {
       free(ws->out);
       ws->out = 0;
       ws->out_cap = 0;
+    }
+    if (ws->marks) {
+      free(ws->marks);
+      ws->marks = 0;
+      ws->marks_first = ws->marks_length = ws->marks_size = 0;
     }
     while (ws->flush.senders) vex_ws_wake(&ws->flush, ws->flush.senders);
     if (!ws->pong || ws->close_sent) break;
@@ -9976,6 +10035,165 @@ __attribute__((unused)) static int vex_WebSocket_close(vex_WebSocket ws, int64_t
   return 0;
 }
 
+/* Rooms. WebSocketRoom(capacity =) is a counted block, with the frame of each room.join: a
+   join holds the room and its socket until it ends, so the room's list holds nothing. join
+   receives for its socket, with no limit, and gives each text to on_message, until it says
+   how to close, or the socket closes. A broadcast waits for nobody: it puts a frame at the
+   end of each socket's out and writes what the kernel takes, and the pump writes the rest.
+   A socket with capacity messages of rooms not written yet reads too slowly: it is cut. */
+struct vex_WsRoomCell { int64_t capacity; struct vex_F_ws_join *first, *last; };
+typedef struct vex_F_ws_join {
+  vex_Frame frame;
+  Result_WebSocketClose_Error result;
+  vex_WebSocketRoom room;  /* 0 once it ended */
+  vex_WebSocket ws;
+  vex_AsyncFn_String_to_Maybe_WebSocketClose on_message;
+  int in;
+  struct vex_F_ws_join *before, *after;
+} vex_F_ws_join;
+typedef struct { vex_Frame frame; vex_Maybe_WebSocketClose result; } vex_ws_message_A;
+static int64_t vex_ws_told = 0;
+__attribute__((unused)) static vex_WebSocketRoom vex_ws_room_new(int64_t capacity) {
+  struct vex_WsRoomCell *room = vex_alloc(sizeof *room);
+  memset(room, 0, sizeof *room);
+  room->capacity = capacity;
+  return room;
+}
+__attribute__((unused)) static void vex_ws_room_release(vex_WebSocketRoom room) {
+  if (vex_drop(room)) vex_free(room);
+}
+/* A room's message, just put in out, is not written yet: it ends where all that was queued does. */
+static void vex_ws_mark(vex_WebSocket ws, int64_t end) {
+  if (ws->marks_length == ws->marks_size) {
+    int64_t size = ws->marks_size ? ws->marks_size * 2 : 4;
+    int64_t *marks = malloc((size_t)size * sizeof *marks);
+    if (!marks) vex_out_of_memory();
+    for (int64_t i = 0; i < ws->marks_length; i++) marks[i] = ws->marks[(ws->marks_first + i) % ws->marks_size];
+    free(ws->marks);
+    ws->marks = marks;
+    ws->marks_first = 0;
+    ws->marks_size = size;
+  }
+  ws->marks[(ws->marks_first + ws->marks_length) % ws->marks_size] = end;
+  ws->marks_length++;
+}
+/* A socket in the room twice, or left out, is told apart by the number of its last broadcast. */
+__attribute__((unused)) static int vex_WebSocketRoom_broadcast(vex_WebSocketRoom room, const char *text, vex_List_WebSocket except) {
+  int64_t told = ++vex_ws_told;
+  size_t n = strlen(text);
+  for (int64_t i = 0; i < except.length; i++) ((vex_WebSocket *)except.items)[i]->told = told;
+  for (vex_F_ws_join *J = room->first; J; J = J->after) {
+    vex_WebSocket ws = J->ws;
+    if (ws->told == told || ws->why || ws->fd < 0) continue;
+    ws->told = told;
+    if (ws->marks_length >= room->capacity) vex_ws_flush(ws);
+    if (!ws->broken && ws->marks_length >= room->capacity) {
+      char how[128];
+      snprintf(how, sizeof how, "the other side reads too slowly, and %lld message%s waiting for it", (long long)ws->marks_length, ws->marks_length == 1 ? " was" : "s were");
+      vex_ws_lost(ws, how);
+    }
+    if (ws->broken) {
+      vex_ws_poke(ws);
+      continue;
+    }
+    int writing = ws->out_len > 0;
+    vex_ws_frame(ws, 1, text, n);
+    int64_t end = ws->queued;
+    if (!writing && vex_ws_flush(ws) != 1) vex_ws_poke(ws);
+    if (!ws->broken && ws->written < end) vex_ws_mark(ws, end);
+  }
+  return 0;
+}
+/* The socket is no longer in the room, and the frame holds nothing but its result. */
+static void vex_ws_leave(vex_F_ws_join *J) {
+  if (J->in) {
+    if (J->before) J->before->after = J->after;
+    else J->room->first = J->after;
+    if (J->after) J->after->before = J->before;
+    else J->room->last = J->before;
+    J->in = 0;
+  }
+  vex_WebSocketRoom room = J->room;
+  J->room = 0;
+  vex_ws_release(J->ws);
+  J->ws = 0;
+  vex_release_env(J->on_message.env);
+  J->on_message.env = 0;
+  vex_ws_room_release(room);
+}
+static int vex_ws_join_step(vex_Frame *f) {
+  vex_F_ws_join *J = (vex_F_ws_join *)f;
+  switch (J->frame.state) {
+  case 0:
+    J->before = J->room->last;
+    if (J->before) J->before->after = J;
+    else J->room->first = J;
+    J->room->last = J;
+    J->in = 1;
+    break;
+  /* The next message, or why there is none. */
+  case 1: {
+    Result_WebSocketMessage_Error got = ((vex_F_ws_receive *)J->frame.callee)->result;
+    vex_free(J->frame.callee);
+    J->frame.callee = 0;
+    if (!got.ok) {
+      J->result = (Result_WebSocketClose_Error){ .ok = 0, .error = got.error };
+      vex_ws_leave(J);
+      return VEX_DONE;
+    }
+    if (got.value.type != VEX_WS_TEXT) {
+      vex_http_bytes_release(((vex_T_WebSocketBytes *)got.value.value)->f_bytes);
+      vex_free(got.value.value);
+      vex_ws_fail(J->ws, 1003, "sent bytes, and a room takes only texts");
+      vex_ws_poke(J->ws);
+      J->result = (Result_WebSocketClose_Error){ .ok = 0, .error = vex_ws_error(J->ws) };
+      vex_ws_leave(J);
+      return VEX_DONE;
+    }
+    const char *text = ((vex_T_WebSocketText *)got.value.value)->f_text;
+    vex_free(got.value.value);
+    J->frame.state = 2;
+    J->frame.callee = J->on_message.fn(J->on_message.env, text);
+    vex_release_text(text);
+    return VEX_CALL;
+  }
+  /* What on_message said: how to close, or to go on. */
+  case 2: {
+    vex_T_WebSocketClose *how = ((vex_ws_message_A *)J->frame.callee)->result.value;
+    vex_free(J->frame.callee);
+    J->frame.callee = 0;
+    if (how) {
+      J->result = (Result_WebSocketClose_Error){ .ok = 1, .value = *how };
+      if (vex_drop(how)) vex_free(how);
+      else vex_share(J->result.value.f_reason);
+      vex_ws_leave(J);
+      return VEX_DONE;
+    }
+    break;
+  }
+  }
+  vex_F_ws_receive *R = vex_frame_new(sizeof *R, vex_ws_receive_step, vex_ws_receive_cancel);
+  R->ws = vex_http_share(J->ws);
+  R->until = INT64_MAX;
+  J->frame.state = 1;
+  J->frame.callee = &R->frame;
+  return VEX_CALL;
+}
+static void vex_ws_join_cancel(vex_Frame *f) {
+  vex_F_ws_join *J = (vex_F_ws_join *)f;
+  if (J->room) vex_ws_leave(J);
+  else if (J->result.ok) vex_release_text(J->result.value.f_reason);
+  else vex_release_text(J->result.error.payload);
+}
+__attribute__((unused)) static vex_Frame *vex_WebSocketRoom_join(vex_WebSocketRoom room, vex_WebSocket ws, vex_AsyncFn_String_to_Maybe_WebSocketClose on_message) {
+  vex_F_ws_join *J = vex_frame_new(sizeof *J, vex_ws_join_step, vex_ws_join_cancel);
+  J->room = vex_http_share(room);
+  J->ws = vex_http_share(ws);
+  J->on_message = on_message;
+  J->on_message.env = vex_share_env(on_message.env);
+  return &J->frame;
+}
+
 /* The server's side. */
 static void vex_ws_open_release(struct vex_WsOpen *o) {
   if (!vex_drop(o)) return;
@@ -10315,6 +10533,7 @@ and mangle = function
   | T_http_response -> "HttpResponse"
   | T_stop -> "Stop"
   | T_web_socket -> "WebSocket"
+  | T_web_socket_room -> "WebSocketRoom"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -10357,6 +10576,7 @@ let rec c_type = function
   | T_http_response -> "vex_HttpResponse"
   | T_stop -> "vex_Stop"
   | T_web_socket -> "vex_WebSocket"
+  | T_web_socket_room -> "vex_WebSocketRoom"
   | T_boolean | T_nothing | T_exit_code -> "int"
   | T_error _ | T_union _ -> "VexError"
   | T_result _ as t -> mangle t
@@ -11070,8 +11290,8 @@ let generate (prog : program) (c : checked) : string =
   need (T_result (T_http_request, T_error "InvalidHeaderError"));
   need (T_result (T_string, T_error "NotUtf8TextError"));
   let sockets = Hashtbl.mem unions.types "WebSocketClose" in
-  List.iter (fun (t, _, _, r) -> if t <> T_web_socket || sockets then need r) methods;
-  if sockets then need websocket_handler;
+  List.iter (fun (t, _, _, r) -> if (t <> T_web_socket && t <> T_web_socket_room) || sockets then need r) methods;
+  if sockets then List.iter need [ websocket_handler; room_on_message; T_list T_web_socket ];
   List.iter
     (fun d -> if d.tparams_decl = [] then need (resolve unions { tname = d.tdname; targs = []; tpos = d.tdpos; tfunc = None }))
     prog.types;
@@ -11306,7 +11526,7 @@ let generate (prog : program) (c : checked) : string =
     (* A line read from the console, kept until no reader or line uses it. *)
     | T_input_reader | T_input_line -> true
     (* Requests, responses and stops are blocks of the runtime (see HTTP in the runtime). *)
-    | T_http_request | T_http_response | T_stop | T_web_socket -> true
+    | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room -> true
     (* Bytes are in a block of their own, counted even when empty. *)
     | T_bytes -> true
     | T_async t -> counted t
@@ -11379,7 +11599,7 @@ let generate (prog : program) (c : checked) : string =
     | T_task _ -> x
     | T_channel _ -> sprintf "vex_chan_end_share(%s)" x
     | T_sender _ -> sprintf "vex_chan_share(%s)" x
-    | T_http_request | T_http_response | T_stop | T_web_socket -> sprintf "vex_http_share(%s)" x
+    | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room -> sprintf "vex_http_share(%s)" x
     | T_func _ ->
         let f = fresh () in
         sprintf "({ __auto_type %s = %s; %s.env = vex_share_env(%s.env); %s; })" f x f f f
@@ -11397,6 +11617,7 @@ let generate (prog : program) (c : checked) : string =
     | T_http_response -> sprintf "vex_http_response_release(%s); " x
     | T_stop -> sprintf "vex_http_stop_release(%s); " x
     | T_web_socket -> sprintf "vex_ws_release(%s); " x
+    | T_web_socket_room -> sprintf "vex_ws_room_release(%s); " x
     | T_func _ -> sprintf "vex_release_env((%s).env); " x
     | t when counted t -> sprintf "%s(%s); " (memory_fn "release" t) x
     | _ -> ""
@@ -11949,6 +12170,7 @@ let generate (prog : program) (c : checked) : string =
     | Call ("HttpRequest", args) ->
         gen_call ret "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes) ] args
     | Call ("Stop", []) -> "vex_http_stop_new(0)"
+    | Call ("WebSocketRoom", [ { value = { desc = Int n; _ }; _ } ]) -> sprintf "vex_ws_room_new(%LdLL)" n
     | Call (name, args) when is_upper name.[0] -> (
         match Hashtbl.find_opt c.ctors name with
         | Some (f, param_tys, cret) ->
@@ -12922,6 +13144,7 @@ let generate (prog : program) (c : checked) : string =
         | T_http_server when m = "serve" -> true
         | T_http_request when m = "send" -> true
         | T_web_socket -> m <> "close"
+        | T_web_socket_room -> m = "join"
         | _ when opens_socket receiver m -> true
         | T_contract _ -> true
         | (T_user (n, _) | T_error n)
@@ -13475,7 +13698,7 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
       "typedef struct { int64_t length; void *keys; void *values; uint32_t *slots; int64_t capacity; } vex_Map;\n";
       "typedef struct { int64_t port, max_body, header_ms, stop_ms; } vex_HttpServer;\n";
       "typedef struct vex_HttpReq *vex_HttpRequest;\ntypedef struct vex_HttpRes *vex_HttpResponse;\ntypedef struct vex_StopCell *vex_Stop;\n";
-      "typedef struct vex_WsCell *vex_WebSocket;\n";
+      "typedef struct vex_WsCell *vex_WebSocket;\ntypedef struct vex_WsRoomCell *vex_WebSocketRoom;\n";
       frame_decls;
       Buffer.contents structs;
       {|
@@ -16820,7 +17043,7 @@ let run_tasks () =
           List.filter_map
             (function Joined _ -> None | Drained_until (_, t) | Joined_until (_, t) -> Some (Time t) | w -> Some w)
             (List.map (fun (w, _, _) -> w) !waiting_tasks)
-          @ List.map (fun p -> Time p.until) !timed
+          @ List.filter_map (fun p -> if p.until < infinity then Some (Time p.until) else None) !timed
       | over ->
           List.iter (fun p -> wake p; p.timed_out <- true) over;
           go ()
@@ -17262,7 +17485,8 @@ let ws_new ~client ~max ~ping stop =
   { w_fd = None; w_client = client; w_max = Int64.to_int (Stdlib.max 1L max); w_ping = Stdlib.max 1L ping; w_stop = stop; w_gate = place (); w_flush = place ();
     w_poked = false; w_turn = None; w_taker = None; w_handled = false; w_head = Buffer.create 14; w_in_payload = false; w_left = 0; w_mask_at = 0;
     w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_ready = None; w_out = ""; w_at = 0; w_queued = 0; w_written = 0;
-    w_pong = None; w_pinged = false; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None }
+    w_pong = None; w_pinged = false; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None;
+    w_marks = Queue.create (); w_told = 0 }
 
 let ws_later time ms = time +. (Int64.to_float ms /. 1000.)
 
@@ -17323,9 +17547,14 @@ let rec ws_flush ws =
         | k ->
             ws.w_at <- ws.w_at + k;
             ws.w_written <- ws.w_written + k;
+            while (match Queue.peek_opt ws.w_marks with Some mark -> mark <= ws.w_written | None -> false) do ignore (Queue.pop ws.w_marks) done;
             ws_flush ws
         | exception Unix.Unix_error (Unix.EINTR, _, _) -> ws_flush ws
-        | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK), _, _) -> `Full
+        | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK), _, _) ->
+            (* With a room's messages after it, a send looks at whether its own was written:
+               out may not be empty for long. *)
+            if not (Queue.is_empty ws.w_marks) then List.iter wake ws.w_flush.senders;
+            `Full
         | exception Unix.Unix_error _ ->
             ws_lost ws ws_hung_up;
             `Over
@@ -17587,8 +17816,8 @@ let ws_park place ~receiving until =
   Effect.perform (Wait (Parked p));
   (Some p, p.timed_out)
 
-let ws_receive ws ms =
-  let until = limit_end ms in
+let ws_receive ?limit ws ms =
+  let until = Option.value ~default:(limit_end ms) limit in
   let rec go (p, late) =
     let mine = ws_mine ws.w_taker p in
     if mine then ws.w_taker <- None;
@@ -17627,6 +17856,49 @@ let ws_send ws opcode data ms =
     else go (ws_park (if !mark > 0 then ws.w_flush else ws.w_gate) ~receiving:false until)
   in
   go (None, false)
+
+(* Rooms: see the C runtime's. *)
+let room_told = ref 0
+
+let room_broadcast room text except =
+  incr room_told;
+  List.iter (fun ws -> ws.w_told <- !room_told) except;
+  List.iter
+    (fun { m_socket = ws } ->
+      if ws.w_told <> !room_told && ws.w_why = None && ws.w_fd <> None then begin
+        ws.w_told <- !room_told;
+        if Queue.length ws.w_marks >= room.room_capacity then ignore (ws_flush ws);
+        if ws.w_broken then ws.w_poked <- true
+        else if Queue.length ws.w_marks >= room.room_capacity then begin
+          let n = Queue.length ws.w_marks in
+          ws_lost ws (sprintf "the other side reads too slowly, and %d message%s waiting for it" n (if n = 1 then " was" else "s were"));
+          ws.w_poked <- true
+        end
+        else begin
+          let writing = ws.w_out <> "" in
+          ws_frame ws 1 text;
+          let mark = ws.w_queued in
+          if (not writing) && ws_flush ws <> `Empty then ws.w_poked <- true;
+          if (not ws.w_broken) && ws.w_written < mark then Queue.push mark ws.w_marks
+        end
+      end)
+    room.members
+
+let room_join room ws (on_message : string -> value) =
+  let member = { m_socket = ws } in
+  room.members <- room.members @ [ member ];
+  Fun.protect ~finally:(fun () -> room.members <- List.filter (fun m -> m != member) room.members) @@ fun () ->
+  let rec go () =
+    match ws_receive ~limit:infinity ws 0L with
+    | V_ok (V_record ("WebSocketText", [ (_, V_string text) ])) -> (
+        match on_message text with V_some close -> V_ok close | _ -> go ())
+    | V_ok _ ->
+        ws_fail ws 1003 "sent bytes, and a room takes only texts";
+        ws.w_poked <- true;
+        ws_error ws
+    | failed -> failed
+  in
+  go ()
 
 (* The handshake: the socket's settings go on, or the answer refusing it. *)
 let ws_upgrade (o : ws_open) ~minor meth headers =
@@ -18331,6 +18603,10 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
         | V_enum (_, m), V_string url, V_bytes body -> V_http_request (http_request_new m url body)
         | _ -> failwith "HttpRequest")
     | Call ("Stop", []) -> V_stop { fired = false; on_signal = false }
+    | Call ("WebSocketRoom", args) -> (
+        match lookup (args_of args) "capacity" with
+        | V_int n -> V_web_socket_room { room_capacity = Int64.to_int n; members = [] }
+        | _ -> failwith "WebSocketRoom")
     | Static ("Stop", "on_signal", []) -> V_stop { fired = false; on_signal = true }
     | Static ("HttpResponse", "websocket", args) -> (
         let av = args_of args in
@@ -18690,6 +18966,19 @@ let start_program (prog : program) (c : checked) ~(print : string -> unit) : int
                     V_nothing
                 | _ -> failwith "close")
             | _ -> failwith ("WebSocket." ^ m))
+        | V_web_socket_room room -> (
+            match m with
+            | "join" -> (
+                match arg "socket" with
+                | V_web_socket ws -> room_join room ws (fun text -> apply (arg "on_message") [ V_string text ])
+                | _ -> failwith "join")
+            | "broadcast" -> (
+                match (arg "text", arg "except") with
+                | V_string text, V_list except ->
+                    room_broadcast room text (List.map (function V_web_socket ws -> ws | _ -> failwith "except") except);
+                    V_nothing
+                | _ -> failwith "broadcast")
+            | _ -> failwith ("WebSocketRoom." ^ m))
         | V_stop s when m = "now" ->
             s.fired <- true;
             V_nothing

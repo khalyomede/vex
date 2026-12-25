@@ -1,0 +1,3 @@
+websocket_room_capacity_zero.vex:5:32
+A room lets at least 1 message wait for each WebSocket in it, so its capacity cannot be 0.
+(does not compile)

@@ -1,0 +1,3 @@
+websocket_room_join_ignored.vex:14:5
+This Result is never handled. Handle it with 'match'.
+(does not compile)

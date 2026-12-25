@@ -1,0 +1,9 @@
+platform console
+
+from vex import Integer
+from vex import WebSocketRoom
+
+variable capacity: Integer = 64
+variable room: WebSocketRoom = WebSocketRoom(capacity = capacity)
+
+return 0

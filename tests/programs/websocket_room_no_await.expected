@@ -1,0 +1,3 @@
+websocket_room_no_await.vex:9:1
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+(does not compile)

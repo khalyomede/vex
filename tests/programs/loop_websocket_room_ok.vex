@@ -1,0 +1,136 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketRoom
+from vex import WebSocketText
+
+type Site {
+    room: WebSocketRoom
+    limit: Duration
+}
+
+type Echo {
+    limit: Duration
+}
+
+// Says a text a round, and hears it back from the room.
+async function (echo: Echo) say(socket: WebSocket, left: Integer): Result<Nothing, WebSocketError> {
+    return match left.minus(value = 1) {
+        Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
+            Boolean.True -> Result.Ok
+            Boolean.False -> {
+                try await socket.send(text = "round ${left}", within = echo.limit)
+
+                variable back: WebSocketMessage = try await socket.receive(within = echo.limit)
+
+                variable same: Boolean = match back {
+                    WebSocketText -> back.text.equals(value = "round ${left}")
+                    WebSocketBytes -> Boolean.False
+                }
+
+                return match same {
+                    Boolean.True -> {
+                        return again await echo.say(socket = socket, left = next)
+                    }
+                    Boolean.False -> Result.Ok
+                }
+            }
+        }
+        Result.Error -> Result.Ok
+    }
+}
+
+// Comes into the room a round, and leaves.
+async function (echo: Echo) come(left: Integer, texts: Integer): Boolean {
+    return match left.minus(value = 1) {
+        Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
+            Boolean.True -> Boolean.True
+            Boolean.False -> {
+                variable came: Result<Result<Nothing, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = "ws://127.0.0.1:18124/", max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<Nothing, WebSocketError> {
+                    return await echo.say(socket = socket, left = texts)
+                })
+
+                variable fine: Boolean = match came {
+                    Result.Ok(said: Result<Nothing, WebSocketError>) -> match said {
+                        Result.Ok -> Boolean.True
+                        Result.Error -> Boolean.False
+                    }
+                    Result.Error -> Boolean.False
+                }
+
+                return match fine {
+                    Boolean.True -> {
+                        return again await echo.come(left = next, texts = texts)
+                    }
+                    Boolean.False -> Boolean.False
+                }
+            }
+        }
+        Result.Error -> Boolean.False
+    }
+}
+
+variable limit: Duration = Duration(value = 10, unit = DurationUnit.Seconds)
+variable site: Site = Site(room = WebSocketRoom(capacity = 4), limit = limit)
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18124, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+        return match await site.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+            await site.room.broadcast(text = text, except = List<WebSocket>())
+
+            return Maybe.None
+        }) {
+            Result.Ok(close: WebSocketClose) -> close
+            Result.Error -> WebSocketClose(code = 1000, reason = "")
+        }
+    })
+})
+
+variable talked: Boolean = await Echo(limit = limit).come(left = 1, texts = 4000)
+variable came: Boolean = await Echo(limit = limit).come(left = 1000, texts = 1)
+
+await stop.now()
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable all: String = match talked {
+    Boolean.True -> match came {
+        Boolean.True -> "everything was heard"
+        Boolean.False -> "someone could not come"
+    }
+    Boolean.False -> "a text was lost"
+}
+
+return match await Output.log(message = all) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

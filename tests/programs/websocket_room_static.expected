@@ -1,0 +1,3 @@
+websocket_room_static.vex:7:7
+broadcast is a function of WebSocketRoom values, so it is called on a value: room.broadcast(...).
+(does not compile)
