@@ -1,0 +1,70 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import Integer
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+// Reading the parameters of a URL takes a time in proportion to how many there are, and
+// finds one whose name is there twice: 131072 of them, each named by 17 letters.
+// ends within 10000 ms
+type Names {}
+
+function (names: Names) all(start: String, left: Integer): String {
+    return match left.minus(value = 1) {
+        Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
+            Boolean.True -> "&${start}=1"
+            Boolean.False -> {
+                variable first: String = names.all(start = "${start}a", left = next)
+                variable second: String = names.all(start = "${start}b", left = next)
+
+                yield "${first}${second}"
+            }
+        }
+        Result.Error -> ""
+    }
+}
+
+function (names: Names) request(end: String): HttpRequest {
+    variable all: String = names.all(start = "", left = 17)
+
+    return HttpRequest(method = HttpMethod.Get, url = "http://localhost/list?first=one${all}${end}", body = Bytes(value = []))
+}
+
+async function (names: Names) show(name: String, request: HttpRequest): Result<Nothing, OutputError> {
+    variable query: Map<String, String> = request.query()
+
+    variable last: String = match query.get(key = "last") {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "none"
+    }
+
+    variable length: Integer = query.length()
+    variable path: String = request.path()
+
+    try await Output.log(message = "${name}: ${length} parameters, last: ${last}, path: ${path}")
+
+    return Result.Ok
+}
+
+async function (names: Names) show_all(): Result<Nothing, OutputError> {
+    try await names.show(name = "each once", request = names.request(end = "&last=two"))
+    try await names.show(name = "one twice", request = names.request(end = "&last=two&first=three"))
+
+    return Result.Ok
+}
+
+variable shown: Result<Nothing, OutputError> = await Names().show_all()
+
+return match shown {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

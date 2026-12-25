@@ -1,0 +1,26 @@
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Nothing
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+variable server: HttpServer = HttpServer(port = 18126, max_body_size = FileSize(value = 4, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 3, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+
+// Each request gets its body back.
+variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+    return HttpResponse.bytes(status = HttpStatus.Ok, content = request.body(), content_type = "text/plain")
+})
+
+return match served {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,58 @@
+-- compiled --
+tiny chunks: 200, the same body, in time
+many requests after a body: 200, then 20000, in time
+a head a byte at a time: 200, in time
+bodies cut at random: 60 right of 60
+a chunk: 200, hello
+zeros before a size: 200, hello
+an extension: 200, hello
+a space after a size: 200, hello
+a letter after a size: 400
+no size: 400
+a size larger than any number: 413
+a line feed alone after a size: 400
+a line feed alone in an extension: 400
+a return alone in an extension: 400
+a chunk longer than it says: 400
+a trailer: 200, hello
+a line feed alone in a trailer: 400
+a return alone in a trailer: 400
+a line feed alone after the trailers: 400
+long extensions: 200, hello
+long extensions, one byte too many: 400
+long trailers: 200, hello
+long trailers, one byte too many: 400
+many zeros: 200, hello
+many zeros, one byte too many: 400
+lines without end: 2 of 2 stopped
+the server ended by the signal: yes
+-- with vexc --run --
+tiny chunks: 200, the same body, in time
+many requests after a body: 200, then 20000, in time
+a head a byte at a time: 200, in time
+bodies cut at random: 60 right of 60
+a chunk: 200, hello
+zeros before a size: 200, hello
+an extension: 200, hello
+a space after a size: 200, hello
+a letter after a size: 400
+no size: 400
+a size larger than any number: 413
+a line feed alone after a size: 400
+a line feed alone in an extension: 400
+a return alone in an extension: 400
+a chunk longer than it says: 400
+a trailer: 200, hello
+a line feed alone in a trailer: 400
+a return alone in a trailer: 400
+a line feed alone after the trailers: 400
+long extensions: 200, hello
+long extensions, one byte too many: 400
+long trailers: 200, hello
+long trailers, one byte too many: 400
+many zeros: 200, hello
+many zeros, one byte too many: 400
+lines without end: 2 of 2 stopped
+the server ended by the signal: yes
+exit 0
+values alive at the end: 0

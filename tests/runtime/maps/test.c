@@ -3,6 +3,7 @@
 #define main vex_program_main
 #include "main.c"
 #undef main
+#include <sys/wait.h>
 
 static uint64_t state = 88172645463325252u;
 static uint64_t next(void) {
@@ -39,8 +40,53 @@ static void drop(vex_Map m) {
   vex_free(m.slots);
 }
 
+/* The hash is SipHash-1-3: with a key of zeros, what another implementation of it gives. */
+static void known_hashes(void) {
+  static const struct { const char *text; uint64_t hash; } known[] = {
+    { "", 0xd1fba762150c532c },
+    { "a", 0x407448d2b89b1813 },
+    { "id", 0xd560c7e4a29451c2 },
+    { "name", 0xa8ff84c12d48cfa6 },
+    { "content-type", 0x478b25eb91cddb6b },
+    { "sixteen bytes ok", 0x990122690d52edb7 },
+    { "a text that is longer than two words", 0xaba0794a0c38ff07 },
+  };
+  int right = 0;
+  vex_sip_key((const uint64_t[2]){ 0, 0 });
+  for (size_t i = 0; i < sizeof known / sizeof *known; i++) right += vex_hash_String(&known[i].text) == known[i].hash;
+  printf("texts hashed as SipHash-1-3 does: %d\n", right);
+}
+/* Keys chosen by who knows all of the hash but its key, here thought to be 0: they all want
+   the same slot, unless the key is another one, which each process draws. */
+#define CHOSEN 1024
+static int64_t compared;
+static int count_equals(const void *a, const void *b) {
+  compared++;
+  return *(const int64_t *)a == *(const int64_t *)b;
+}
+static void chosen_keys(void) {
+  static int64_t keys[CHOSEN];
+  int64_t n = 0;
+  vex_sip_key((const uint64_t[2]){ 0, 0 });
+  for (int64_t key = 0; n < CHOSEN; key++)
+    if (vex_hash_Integer(&key) % (2 * CHOSEN) == 0) keys[n++] = key;
+  int ends[2];
+  if (pipe(ends) != 0) exit(1);
+  pid_t child = fork();
+  drop(vex_map_build(CHOSEN, keys, keys, sizeof *keys, sizeof *keys, vex_hash_Integer, count_equals));
+  if (child == 0) _exit(write(ends[1], &vex_sip, sizeof vex_sip) != sizeof vex_sip);
+  vex_Sip other;
+  int differ = read(ends[0], &other, sizeof other) == sizeof other && memcmp(&other, &vex_sip, sizeof other) != 0;
+  waitpid(child, 0, 0);
+  close(ends[0]);
+  close(ends[1]);
+  printf("keys chosen for one slot: %s compared, another process hashes %s\n", compared < 8 * CHOSEN ? "few" : "too many", differ ? "otherwise" : "the same way");
+}
+
 int main(void) {
   vex_leaks_start();
+  known_hashes();
+  chosen_keys();
   static const vex_key_hash hashes[] = { vex_hash_Integer, crowded };
   const size_t size = sizeof(int64_t);
   for (int h = 0; h < 2; h++) {
@@ -67,7 +113,9 @@ int main(void) {
         vex_Map old = m;
         int copied = next() % 2;
         if (copied) m = vex_map_copy(old, size, size);
-        vex_map_add(&m, &key, &value, size, size, hash);
+        uint64_t slot;
+        vex_map_look(m, &key, size, hash, vex_key_equals_Integer, &slot);
+        vex_map_add(&m, &key, &value, size, size, hash, slot);
         if (copied) { check(old, &before, hash); drop(old); }
         now.keys[now.length] = key;
         now.values[now.length++] = value;

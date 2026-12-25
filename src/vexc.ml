@@ -6446,6 +6446,10 @@ and input_state =
    also in the browser, where an int has 32 bits. *)
 module By_order = Map.Make (Float)
 
+(* By a text. Unlike with Hashtbl, whose hash is known, whoever chooses the texts, like the
+   client of a server, cannot make it slow. *)
+module Names = Map.Make (String)
+
 (* A spawned task: what it gave, once it ended, what cancels it, and what it calls as it
    ends, for the task awaiting it to go on. *)
 type task_cell = { mutable task_result : value option; mutable task_cancel : unit -> unit; task_ended : (unit -> unit) ref }
@@ -6499,7 +6503,8 @@ and web_socket = {
   mutable w_message : int;
   w_data : Buffer.t;
   w_control : Buffer.t;
-  mutable w_rest : string;
+  mutable w_rest : string;  (* what came and was not looked at yet, from w_rest_at *)
+  mutable w_rest_at : int;
   mutable w_ready : value option;
   mutable w_out : string;
   mutable w_at : int;
@@ -7148,13 +7153,12 @@ let json_number_error t path why = raise (Json_wrong ("JsonNumberError", sprintf
 let json_entries j path =
   match j with
   | Jv_object entries ->
-      let seen = Hashtbl.create 8 in
-      List.iter
-        (fun (k, _) ->
-          if Hashtbl.mem seen k then
-            raise (Json_wrong ("JsonDuplicateKeyError", sprintf "The key %s is there twice at %s." (json_quote k) (json_where path)));
-          Hashtbl.add seen k ())
-        entries;
+      let once seen (k, _) =
+        if Names.mem k seen then
+          raise (Json_wrong ("JsonDuplicateKeyError", sprintf "The key %s is there twice at %s." (json_quote k) (json_where path)));
+        Names.add k () seen
+      in
+      ignore (List.fold_left once Names.empty entries);
       entries
   | _ -> json_wrong j path "an object"
 
@@ -7923,36 +7927,20 @@ static vex_Bytes vex_http_bytes(const char *s, size_t n) {
 static void vex_http_bytes_release(vex_Bytes b) {
   if (vex_drop(b.items)) vex_free(b.items);
 }
-/* Names and values on their way into a map of texts, each text owned. */
-typedef struct { const char **names, **values; int64_t length; size_t size; } vex_HttpPairs;
-static int64_t vex_http_pairs_find(vex_HttpPairs *p, const char *name) {
-  for (int64_t i = 0; i < p->length; i++)
-    if (strcmp(p->names[i], name) == 0) return i;
-  return -1;
+/* Maps of texts by name, in the order they came: a query, or headers. */
+static vex_Map vex_http_map_new(int64_t n) { return vex_map_start(n, sizeof(char *), sizeof(char *)); }
+/* Adds a value, unless its name is there already: the place of that one, or -1 once added,
+   both texts being then the map's. */
+static int64_t vex_http_map_add(vex_Map *m, const char *name, const char *value) {
+  uint64_t slot;
+  int64_t at = vex_map_look(*m, &name, sizeof name, vex_hash_String, vex_key_equals_String, &slot);
+  if (at < 0) vex_map_add(m, &name, &value, sizeof name, sizeof value, vex_hash_String, slot);
+  return at;
 }
-static void vex_http_pairs_add(vex_HttpPairs *p, const char *name, const char *value) {
-  size_t size = p->size;
-  p->names = vex_grow(p->names, &size, (size_t)p->length + 1, sizeof *p->names);
-  p->values = vex_grow(p->values, &p->size, (size_t)p->length + 1, sizeof *p->values);
-  p->names[p->length] = name;
-  p->values[p->length++] = value;
-}
-static void vex_http_pairs_drop(vex_HttpPairs *p) {
-  for (int64_t i = 0; i < p->length; i++) {
-    vex_release_text(p->names[i]);
-    vex_release_text(p->values[i]);
-  }
-  free(p->names);
-  free(p->values);
-  memset(p, 0, sizeof *p);
-}
-/* The map, in the order they came; the pairs are then empty. Each name is there once. */
-static vex_Map vex_http_pairs_map(vex_HttpPairs *p) {
-  vex_Map m = vex_map_build(p->length, p->names ? (void *)p->names : (void *)"", p->values ? (void *)p->values : (void *)"", sizeof(char *), sizeof(char *), vex_hash_String, vex_key_equals_String);
-  free(p->names);
-  free(p->values);
-  memset(p, 0, sizeof *p);
-  return m;
+/* The value of a name, still the map's, or 0. */
+static const char *vex_http_map_of(vex_Map m, const char *name) {
+  int64_t at = vex_map_find(m, &name, sizeof name, vex_hash_String, vex_key_equals_String);
+  return at < 0 ? 0 : ((const char **)m.values)[at];
 }
 static void vex_http_map_release(vex_Map m) {
   if (m.keys && vex_drop(m.keys)) {
@@ -7969,34 +7957,43 @@ static vex_Map vex_http_map_share(vex_Map m) {
   if (m.keys) vex_retain(m.keys);
   return m;
 }
-/* A header given again: its values joined with ", ", as HTTP reads them. */
-static void vex_http_header_add(vex_HttpPairs *p, const char *name, const char *value) {
-  int64_t i = vex_http_pairs_find(p, name);
-  if (i < 0) {
-    vex_http_pairs_add(p, name, value);
-    return;
+/* Adds a header, its name and its value owned. One given again: its values are joined with
+   ", ", as HTTP reads them. */
+static void vex_http_header_add(vex_Map *m, const char *name, const char *value) {
+  int64_t at = vex_http_map_add(m, name, value);
+  if (at < 0) return;
+  /* The first value's block grows by half when it is full, as many may come. */
+  const char **joined = (const char **)m->values + at;
+  size_t n = strlen(*joined), k = strlen(value), need = n + 2 + k + 1;
+  vex_Head *h = vex_head(*joined);
+  if (h->room < need) {
+    h = realloc(h, sizeof *h + need + need / 2);
+    if (!h) vex_out_of_memory();
+    h->room = (uint32_t)(need + need / 2);
   }
-  const char *joined = vex_concat(3, p->values[i], ", ", value);
-  vex_release_text(p->values[i]);
+  char *text = (char *)(h + 1);
+  memcpy(text + n, ", ", 2);
+  memcpy(text + n + 2, value, k + 1);
+  *joined = text;
   vex_release_text(value);
   vex_release_text(name);
-  p->values[i] = joined;
 }
 /* The same map with name holding value, in its place when it was there: name and value
    are owned. */
 static vex_Map vex_http_map_set(vex_Map m, const char *name, const char *value) {
-  vex_HttpPairs p = { 0 };
-  int replaced = 0;
-  for (int64_t i = 0; i < m.length; i++) {
-    const char *k = ((const char **)m.keys)[i], *v = ((const char **)m.values)[i];
-    if (strcmp(k, name) == 0) {
-      vex_http_pairs_add(&p, vex_share(k), value);
-      replaced = 1;
-    } else vex_http_pairs_add(&p, vex_share(k), vex_share(v));
+  vex_Map r = vex_map_copy(m, sizeof(char *), sizeof(char *));
+  const char **values = r.values;
+  for (int64_t i = 0; i < r.length; i++) {
+    vex_retain(((const char **)r.keys)[i]);
+    vex_retain(values[i]);
   }
-  if (replaced) vex_release_text(name);
-  else vex_http_pairs_add(&p, name, value);
-  return vex_http_pairs_map(&p);
+  int64_t at = vex_http_map_add(&r, name, value);
+  if (at >= 0) {
+    vex_release_text(name);
+    vex_release_text(values[at]);
+    values[at] = value;
+  }
+  return r;
 }
 static int vex_http_token_char(unsigned char c) {
   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || (c && strchr("!#$%&'*+-.^_`|~", c));
@@ -8067,7 +8064,7 @@ static int vex_http_target(const char *t, size_t n, const char **path, vex_Map *
   while (q < n && t[q] != '?' && t[q] != '#') q++;
   const char *p = vex_http_decode(t, q, 0);
   if (!p) return 0;
-  vex_HttpPairs pairs = { 0 };
+  vex_Map pairs = vex_http_map_new(0);
   size_t end = q;
   while (end < n && t[end] != '#') end++;
   size_t i = q < n && t[q] == '?' ? q + 1 : end;
@@ -8079,19 +8076,18 @@ static int vex_http_target(const char *t, size_t n, const char **path, vex_Map *
       while (eq < j && t[eq] != '=') eq++;
       const char *k = vex_http_decode(t + i, eq - i, 1);
       const char *v = k ? vex_http_decode(t + eq + (eq < j), j - eq - (eq < j), 1) : 0;
-      if (!k || !v || vex_http_pairs_find(&pairs, k) >= 0) {
+      if (!k || !v || vex_http_map_add(&pairs, k, v) >= 0) {
         if (k) vex_release_text(k);
         if (v) vex_release_text(v);
-        vex_http_pairs_drop(&pairs);
+        vex_http_map_release(pairs);
         vex_release_text(p);
         return 0;
       }
-      vex_http_pairs_add(&pairs, k, v);
     }
     i = j + 1;
   }
   *path = p;
-  *query = vex_http_pairs_map(&pairs);
+  *query = pairs;
   return 1;
 }
 /* A plain HTTP URL: http://host[:port][/target], host a name, an IPv4 address or [an IPv6
@@ -8152,10 +8148,6 @@ static void vex_http_request_release(vex_HttpRequest r) {
   vex_http_bytes_release(r->body);
   vex_free(r);
 }
-static vex_Map vex_http_empty_map(void) {
-  vex_HttpPairs p = { 0 };
-  return vex_http_pairs_map(&p);
-}
 /* HttpRequest(method =, url =, body =): its path and query read from its URL when it is
    one; its URL is checked when it is sent. */
 static vex_HttpRequest vex_http_request_new(vex_E_HttpMethod method, const char *url, vex_Bytes body) {
@@ -8163,20 +8155,20 @@ static vex_HttpRequest vex_http_request_new(vex_E_HttpMethod method, const char 
   r->method = method.tag;
   r->url = url;
   r->body = body;
-  r->headers = vex_http_empty_map();
+  r->headers = vex_http_map_new(0);
   const char *host, *authority, *target;
   int port;
   if (vex_http_url(url, &host, &authority, &port, &target)) {
     if (!vex_http_target(target, strlen(target), &r->path, &r->query)) {
       r->path = vex_http_text("", 0);
-      r->query = vex_http_empty_map();
+      r->query = vex_http_map_new(0);
     }
     vex_release_text(host);
     vex_release_text(authority);
     vex_release_text(target);
   } else {
     r->path = vex_http_text("", 0);
-    r->query = vex_http_empty_map();
+    r->query = vex_http_map_new(0);
   }
   return r;
 }
@@ -8206,9 +8198,7 @@ static int vex_http_json_type(const char *t) {
 /* The body of request.json<Book>() as a text to parse, or 0 and the error. A byte 0 is
    given as a 1, another control character JSON refuses, so the syntax error says where. */
 __attribute__((unused)) static const char *vex_http_json_text(vex_Map headers, vex_Bytes body, VexError *err) {
-  const char *type = 0;
-  for (int64_t i = 0; i < headers.length; i++)
-    if (strcmp(((const char **)headers.keys)[i], "content-type") == 0) type = ((const char **)headers.values)[i];
+  const char *type = vex_http_map_of(headers, "content-type");
   if (!type || !vex_http_json_type(type)) {
     const char *why = type ? vex_concat(4, vex_json_type_wrong, "\"", type, "\".") : vex_concat(1, vex_json_type_missing);
     *err = (VexError){ VEX_KIND_JsonContentTypeError, 0, (void *)why };
@@ -8254,9 +8244,8 @@ static vex_HttpResponse vex_http_response_new(int status, const char *type, vex_
   r->status = status;
   r->broken = 0;
   r->open = 0;
-  vex_HttpPairs p = { 0 };
-  if (type) vex_http_pairs_add(&p, vex_http_text("content-type", 12), type);
-  r->headers = vex_http_pairs_map(&p);
+  r->headers = vex_http_map_new(type != 0);
+  if (type) vex_http_map_add(&r->headers, vex_http_text("content-type", 12), type);
   r->body = body;
   return r;
 }
@@ -8333,6 +8322,168 @@ static void vex_wait_cut(vex_Task *t) {
   if (t->timer_at) vex_go_on(t);
 }
 
+/* A body, a request's or an answer's: it is read right into the block of the Bytes the
+   program gets, which grows as it comes, whatever its sender says its size is. So there is
+   no other copy of it, and what is not used yet of a large block takes no memory. A body over
+   the limit is refused before any of it is read when its size is said, or the size of the
+   chunk that goes over; without a size, once one byte over the limit came. Each byte that
+   came is looked at once. */
+#define VEX_BODY_AT_ONCE (1 << 18)
+typedef struct {
+  vex_Bytes bytes;      /* what was read of it, items being 0 before it starts and once it is taken */
+  size_t room, most;    /* how many bytes its block holds, and will hold at most */
+  uint64_t max;         /* the size of the largest body */
+  uint64_t left;        /* how many bytes come before the next chunk, or the end */
+  uint64_t around;      /* in a request: how many bytes came that are not the body's, nor needed to cut it */
+  int chunked, at;      /* in a chunked body: where it is between two chunks */
+  int last;             /* whether the last chunk came */
+  int to_end;           /* whether the body ends with the connection */
+  int request;          /* whether it is a request's */
+} vex_Body;
+static void vex_body_drop(vex_Body *B) {
+  if (B->bytes.items) vex_http_bytes_release(B->bytes);
+  memset(B, 0, sizeof *B);
+}
+/* The body's block, made for size bytes. */
+static void vex_body_resize(vex_Body *B, size_t size) {
+  vex_Head *h = realloc(vex_head(B->bytes.items), sizeof *h + (size ? size : 1));
+  if (!h) vex_out_of_memory();
+  B->bytes.items = (unsigned char *)(h + 1);
+  B->room = size;
+}
+/* How many of the bytes left can go in the body's block, which grows when it is full. */
+static size_t vex_body_room(vex_Body *B) {
+  size_t used = (size_t)B->bytes.length;
+  if (used == B->room) vex_body_resize(B, B->room > B->most / 2 ? B->most : B->room * 2);
+  size_t room = B->room - used;
+  return room < B->left ? room : (size_t)B->left;
+}
+/* What reading the body came to: more is to come, now or later, it is whole, it is not
+   valid, it is over the limit, or the connection ended before it. */
+enum { VEX_BODY_MORE, VEX_BODY_LATER, VEX_BODY_WHOLE, VEX_BODY_BAD, VEX_BODY_LARGE, VEX_BODY_CUT };
+/* What surrounds the chunks of a chunked body: a line with the size of the chunk in
+   hexadecimal, its bytes, then an empty line. The last chunk has a size of 0, and other
+   headers may follow it, the trailers, until an empty line: they are of no use here, so
+   what follows an answer is not read, but a request must be read whole, as another may
+   come after it. Extensions may follow a size, and are of no use either. In a request, both,
+   and the zeros a size starts with, may take VEX_BODY_AROUND bytes more than the body
+   itself, so no client can send them without end; an answer has the time its request has.
+   The lines of a request must be as those of its head: a CR or an LF alone could be an end
+   of line for a proxy before this server. */
+#define VEX_BODY_AROUND 16384
+enum { VEX_AT_SIZE, VEX_AT_DIGITS, VEX_AT_REST, VEX_AT_LINE_END, VEX_AT_DATA_CR, VEX_AT_DATA_LF, VEX_AT_TRAILER, VEX_AT_END };
+/* Takes the bytes from *from to e that are the body's: *from is then after them. */
+static int vex_body_take(vex_Body *B, const char **from, const char *e) {
+  const char *p = *from;
+  int took = VEX_BODY_MORE;
+  while (p < e && took == VEX_BODY_MORE) {
+    if (B->left && B->at == VEX_AT_DATA_CR) {
+      size_t k = vex_body_room(B);
+      if (k > (size_t)(e - p)) k = (size_t)(e - p);
+      memcpy(B->bytes.items + B->bytes.length, p, k);
+      B->bytes.length += (int64_t)k;
+      B->left -= k;
+      p += k;
+      continue;
+    }
+    if (!B->chunked) break;
+    char c = *p++;
+    int h = vex_http_hex((unsigned char)c), around = B->last; /* around: the chunks do not need c */
+    switch (B->at) {
+    case VEX_AT_DATA_CR:
+    case VEX_AT_DATA_LF:
+      if (c != (B->at == VEX_AT_DATA_CR ? '\r' : '\n')) took = VEX_BODY_BAD;
+      B->at = B->at == VEX_AT_DATA_CR ? VEX_AT_DATA_LF : VEX_AT_SIZE;
+      break;
+    case VEX_AT_SIZE:
+    case VEX_AT_DIGITS:
+      if (h >= 0) {
+        /* A size that does not fit is over any limit. */
+        if (B->left >> 57) took = VEX_BODY_LARGE;
+        B->left = B->left * 16 + (uint64_t)h;
+        B->at = VEX_AT_DIGITS;
+        around = !B->left;
+        break;
+      }
+      if (B->at == VEX_AT_SIZE || (B->request && c != '\r' && c != ';' && c != ' ' && c != '\t')) took = VEX_BODY_BAD;
+      B->at = VEX_AT_REST;
+    /* fallthrough */
+    case VEX_AT_REST:
+      if (c == '\r') {
+        B->at = VEX_AT_LINE_END;
+        break;
+      }
+      around = 1;
+      if (c == '\n' && B->request) took = VEX_BODY_BAD;
+      break;
+    case VEX_AT_LINE_END:
+      if (c != '\n') {
+        around = 1;
+        if (B->request) took = VEX_BODY_BAD;
+        if (c != '\r') B->at = VEX_AT_REST;
+      } else if (B->last) B->at = VEX_AT_TRAILER;
+      else if (B->left > B->max - (uint64_t)B->bytes.length) took = VEX_BODY_LARGE;
+      else if (B->left) B->at = VEX_AT_DATA_CR;
+      else if (B->request) {
+        B->last = 1;
+        B->at = VEX_AT_TRAILER;
+      } else took = VEX_BODY_WHOLE;
+      break;
+    case VEX_AT_TRAILER:
+      B->at = c == '\r' ? VEX_AT_END : VEX_AT_REST;
+      if (c == '\n') took = VEX_BODY_BAD;
+      break;
+    case VEX_AT_END:
+      took = c == '\n' ? VEX_BODY_WHOLE : VEX_BODY_BAD;
+      break;
+    }
+    if (around && B->request && took == VEX_BODY_MORE && ++B->around > (uint64_t)B->bytes.length + VEX_BODY_AROUND) took = VEX_BODY_BAD;
+  }
+  *from = p;
+  if (took != VEX_BODY_MORE || B->chunked || B->left) return took;
+  return B->to_end ? VEX_BODY_LARGE : VEX_BODY_WHOLE;
+}
+/* The body starts, chunked, to_end, max, and left without chunks, being set: with the bytes
+   from *from to e, which came with its head. */
+static int vex_body_start(vex_Body *B, const char **from, const char *e) {
+  size_t room = B->chunked || B->to_end ? 4096 : 65536;
+  if (room < (size_t)(e - *from)) room = (size_t)(e - *from);
+  B->most = B->chunked ? B->max : B->left;
+  B->at = B->chunked ? VEX_AT_SIZE : VEX_AT_DATA_CR;
+  B->room = room < B->most ? room : B->most;
+  B->bytes = (vex_Bytes){ 0, vex_alloc(B->room) };
+  return vex_body_take(B, from, e);
+}
+/* Reads more of the body, right into its block; with chunks, what follows the end of this
+   one is read apart, at the same time, in after. What came after the body, if anything, is
+   there from *rest to *end. */
+static int vex_body_more(vex_Body *B, int fd, char *after, size_t size, const char **rest, const char **end) {
+  int inside = B->left && B->at == VEX_AT_DATA_CR;
+  size_t k = inside ? vex_body_room(B) : 0;
+  if (k > VEX_BODY_AT_ONCE) k = VEX_BODY_AT_ONCE;
+  struct iovec to[2] = { { B->bytes.items + B->bytes.length, k }, { after, size } };
+  struct msghdr m;
+  memset(&m, 0, sizeof m);
+  m.msg_iov = inside ? to : to + 1;
+  m.msg_iovlen = 1 + (inside && B->chunked && k == B->left);
+  *rest = *end = after;
+  ssize_t n = recvmsg(fd, &m, 0);
+  if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return VEX_BODY_LATER;
+  if (n <= 0) return B->to_end ? VEX_BODY_WHOLE : VEX_BODY_CUT;
+  if (k > (size_t)n) k = (size_t)n;
+  B->bytes.length += (int64_t)k;
+  B->left -= k;
+  *end = after + ((size_t)n - k);
+  return vex_body_take(B, rest, *end);
+}
+/* The whole body, given to the program. */
+static vex_Bytes vex_body_give(vex_Body *B) {
+  if (B->room > (size_t)B->bytes.length) vex_body_resize(B, (size_t)B->bytes.length);
+  vex_Bytes bytes = B->bytes;
+  memset(B, 0, sizeof *B);
+  return bytes;
+}
+
 /* The server. */
 struct vex_Serve {
   vex_Frame frame;
@@ -8357,16 +8508,17 @@ struct vex_Conn {
   vex_Serve *server;
   vex_Conn *before, *after;
   vex_Task *task;
-  int fd, idle, closing, linger, chunked, trailers, keep, is_head;
-  char *in;  /* what was read and not used yet: malloc(3), the loop's own */
-  size_t len, cap, used;
-  int64_t until, length;
+  int fd, idle, closing, linger, keep, is_head;
+  int busy;  /* how many reads, writes and requests since it last waited: see vex_conn_yield */
+  char *in;  /* what was read and not used yet, len bytes from at: malloc(3), the loop's own */
+  size_t at, len, cap;
+  size_t seen;  /* how many of them do not end a head */
+  int64_t until;
   int method;
   const char *path;
   vex_Map query;
-  vex_HttpPairs headers;
-  char *body;
-  size_t body_len, body_cap;
+  vex_Map headers;
+  vex_Body body;
   char *out;
   size_t out_len, out_at, out_cap;
   int minor;
@@ -8570,10 +8722,9 @@ static void vex_conn_request_drop(vex_Conn *c) {
   c->path = 0;
   if (c->query.keys) vex_http_map_release(c->query);
   memset(&c->query, 0, sizeof c->query);
-  vex_http_pairs_drop(&c->headers);
-  free(c->body);
-  c->body = 0;
-  c->body_len = c->body_cap = 0;
+  vex_http_map_release(c->headers);
+  memset(&c->headers, 0, sizeof c->headers);
+  vex_body_drop(&c->body);
 }
 static void vex_conn_free(vex_Conn *c) {
   if (c->ws) vex_ws_hooks.end(c->ws);
@@ -8600,18 +8751,20 @@ static void vex_conn_ended(vex_Frame *f, vex_Task *t) {
   if (S->stopping && S->count == 0) vex_wait_cut(S->task);
 }
 static void vex_conn_cancel(vex_Frame *f) { vex_conn_free((vex_Conn *)f); }
-/* Reads what is there, keeping up to max bytes: >0 read, 0 the client closed, -1 nothing
-   yet, -2 failed, -3 full. */
-static int vex_conn_read(vex_Conn *c, size_t max) {
-  if (c->len >= max) return -3;
-  if (c->len == c->cap) {
-    size_t cap = c->cap ? c->cap * 2 : 4096;
-    if (cap > max) cap = max;
-    char *in = realloc(c->in, cap);
-    if (!in) vex_out_of_memory();
-    c->in = in;
-    c->cap = cap;
-  }
+/* As much as is ever read before it is used: a head too large, and what one read brings
+   after a body. */
+#define VEX_CONN_IN_MAX (VEX_HTTP_HEAD_MAX + 1024)
+static void vex_conn_room(vex_Conn *c, size_t cap) {
+  c->in = realloc(c->in, cap);
+  if (!c->in) vex_out_of_memory();
+  c->cap = cap;
+}
+/* Reads what is there, after what was not used yet, moved to the front: >0 read, 0 the
+   client closed, -1 nothing yet, -2 failed. */
+static int vex_conn_read(vex_Conn *c) {
+  if (c->at) memmove(c->in, c->in + c->at, c->len);
+  c->at = 0;
+  if (c->len == c->cap) vex_conn_room(c, c->cap ? VEX_CONN_IN_MAX : 4096);
   ssize_t n = read(c->fd, c->in + c->len, c->cap - c->len);
   if (n > 0) {
     c->len += (size_t)n;
@@ -8620,9 +8773,24 @@ static int vex_conn_read(vex_Conn *c, size_t max) {
   if (n == 0) return 0;
   return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR ? -1 : -2;
 }
+/* The first n bytes were used. */
 static void vex_conn_drop_front(vex_Conn *c, size_t n) {
-  memmove(c->in, c->in + n, c->len - n);
+  c->at += n;
   c->len -= n;
+  c->seen = 0;
+}
+/* Gives the other tasks a turn: after VEX_CONN_BUSY reads, writes or requests without a
+   wait, since a client that always sends more, or always takes more, would never let them
+   run. It then goes on at its state. */
+#define VEX_CONN_BUSY 16
+static int vex_conn_yield(vex_Conn *c) {
+  c->busy = 0;
+  vex_ready_push(vex_running);
+  return VEX_WAIT;
+}
+static int vex_conn_wait(vex_Conn *c, short events) {
+  c->busy = 0;
+  return vex_wait_fd_until(c->fd, events, c->until);
 }
 static void vex_conn_out_add(vex_Conn *c, const char *s, size_t n) {
   if (c->out_len + n > c->out_cap) {
@@ -8671,24 +8839,22 @@ static void vex_conn_refuse(vex_Conn *c, int code) {
   c->linger = 1;
   c->is_head = 0;
   int status = vex_http_status_of(code);
-  vex_HttpPairs p = { 0 };
-  vex_http_pairs_add(&p, vex_http_text("content-type", 12), vex_http_text("text/plain; charset=utf-8", 25));
-  vex_Map h = vex_http_pairs_map(&p);
+  vex_Map h = vex_http_map_new(1);
+  vex_http_map_add(&h, vex_http_text("content-type", 12), vex_http_text("text/plain; charset=utf-8", 25));
   vex_conn_write(c, status, h, vex_http_reasons[status], strlen(vex_http_reasons[status]));
   vex_http_map_release(h);
 }
-/* Where the head of the request at the front ends, after its empty line: 0 when it is
-   not all there yet. Empty lines before it are dropped. */
-static size_t vex_http_head_end(vex_Conn *c) {
-  size_t skip = 0;
-  while (skip < c->len && (c->in[skip] == '\r' || c->in[skip] == '\n')) skip++;
-  if (skip) vex_conn_drop_front(c, skip);
-  for (size_t i = 3; i < c->len; i++)
-    if (c->in[i] == '\n' && c->in[i - 1] == '\r' && c->in[i - 2] == '\n' && c->in[i - 3] == '\r') return i + 1;
+/* Where the head that starts at p ends, after its empty line: 0 when it is not all in these
+   n bytes, all seen then, so none is looked at again when more come. */
+static size_t vex_http_head_end(const char *p, size_t n, size_t *seen) {
+  for (const char *k = p + *seen; (k = memchr(k, '\n', (size_t)(p + n - k))); k++)
+    if (k - p >= 3 && k[-1] == '\r' && k[-2] == '\n' && k[-3] == '\r') return (size_t)(k - p) + 1;
+  *seen = n;
   return 0;
 }
-/* Header lines from p to e, each ending with CRLF, into pairs: 0, or 400. */
-static int vex_http_header_lines(const char *p, const char *e, vex_HttpPairs *out) {
+/* Header lines from p to e, each ending with CRLF, into a new map: 0, or 400. */
+static int vex_http_header_lines(const char *p, const char *e, vex_Map *out) {
+  *out = vex_http_map_new(16);
   while (p < e) {
     const char *eol = p;
     while (eol + 1 < e && !(eol[0] == '\r' && eol[1] == '\n')) eol++;
@@ -8709,10 +8875,6 @@ static int vex_http_header_lines(const char *p, const char *e, vex_HttpPairs *ou
   }
   return 0;
 }
-static const char *vex_http_header_of(vex_HttpPairs *p, const char *name) {
-  int64_t i = vex_http_pairs_find(p, name);
-  return i < 0 ? 0 : p->values[i];
-}
 /* Whether a list of tokens, like a Connection header, holds this one, in any case. */
 static int vex_http_has_token(const char *list, const char *token) {
   size_t n = strlen(token);
@@ -8729,7 +8891,7 @@ static int vex_http_has_token(const char *list, const char *token) {
 }
 /* The request's head, which ends at end: 0 once read, or the status to answer. */
 static int vex_conn_head(vex_Conn *c, size_t end) {
-  const char *p = c->in, *e = c->in + end - 2;
+  const char *p = c->in + c->at, *e = p + end - 2;
   const char *eol = p;
   while (!(eol[0] == '\r' && eol[1] == '\n')) eol++;
   const char *sp1 = memchr(p, ' ', (size_t)(eol - p));
@@ -8755,93 +8917,52 @@ static int vex_conn_head(vex_Conn *c, size_t end) {
     if ((unsigned char)t[i] < 33 || (unsigned char)t[i] > 126) return 400;
   if (!vex_http_target(t, tn, &c->path, &c->query)) return 400;
   if (vex_http_header_lines(eol + 2, e, &c->headers)) return 400;
-  const char *host = vex_http_header_of(&c->headers, "host");
+  const char *host = vex_http_map_of(c->headers, "host");
   if (minor >= 1 && (!host || strchr(host, ','))) return 400;
-  const char *te = vex_http_header_of(&c->headers, "transfer-encoding"), *cl = vex_http_header_of(&c->headers, "content-length");
-  c->chunked = 0;
-  c->length = 0;
+  const char *te = vex_http_map_of(c->headers, "transfer-encoding"), *cl = vex_http_map_of(c->headers, "content-length");
+  int chunked = 0;
+  int64_t length = 0;
   if (te) {
     if (cl || minor == 0) return 400;
     if (strcasecmp(te, "chunked") != 0) return 501;
-    c->chunked = 1;
+    chunked = 1;
   } else if (cl) {
     if (!*cl) return 400;
-    int64_t n = 0;
     for (const char *k = cl; *k; k++) {
       if (*k < '0' || *k > '9') return 400;
-      if (n > (INT64_MAX - 9) / 10) return 413;
-      n = n * 10 + (*k - '0');
+      if (length > (INT64_MAX - 9) / 10) return 413;
+      length = length * 10 + (*k - '0');
     }
-    if (n > c->server->settings.max_body) return 413;
-    c->length = n;
+    if (length > c->server->settings.max_body) return 413;
   }
-  const char *connection = vex_http_header_of(&c->headers, "connection");
+  c->body.request = 1;
+  c->body.max = (uint64_t)c->server->settings.max_body;
+  c->body.chunked = chunked;
+  c->body.left = (uint64_t)length;
+  const char *connection = vex_http_map_of(c->headers, "connection");
   c->minor = minor;
   c->keep = minor >= 1 && !(connection && vex_http_has_token(connection, "close"));
   /* A client asking before it sends its body is told to go on. */
-  const char *expect = vex_http_header_of(&c->headers, "expect");
-  if (expect && strcasecmp(expect, "100-continue") == 0 && minor >= 1 && (c->chunked || c->length > 0)) {
+  const char *expect = vex_http_map_of(c->headers, "expect");
+  if (expect && strcasecmp(expect, "100-continue") == 0 && minor >= 1 && (chunked || length > 0)) {
     static const char go_on[] = "HTTP/1.1 100 Continue\r\n\r\n";
     ssize_t w = send(c->fd, go_on, sizeof go_on - 1, 0);
     (void)w;
   }
   return 0;
 }
-static void vex_body_add(vex_Conn *c, const char *s, size_t n) {
-  if (c->body_len + n > c->body_cap) {
-    size_t cap = c->body_cap ? c->body_cap : 1024;
-    while (cap < c->body_len + n) cap *= 2;
-    char *b = realloc(c->body, cap);
-    if (!b) vex_out_of_memory();
-    c->body = b;
-    c->body_cap = cap;
-  }
-  memcpy(c->body + c->body_len, s, n);
-  c->body_len += n;
-}
-/* The body at the front, once its head was read: 1 when it is all there (used then says
-   how many bytes it took), 0 for more, or the status to answer. A chunked body is decoded
-   chunk by chunk, each one dropped from the front once copied. */
+/* Reads more of the body: what came after it is kept, for the next request. */
 static int vex_conn_body(vex_Conn *c) {
-  if (!c->chunked) {
-    if (c->len < (size_t)c->length) return 0;
-    vex_body_add(c, c->in, (size_t)c->length);
-    c->used = (size_t)c->length;
-    return 1;
+  char after[VEX_HTTP_HEAD_MAX];
+  const char *rest, *end;
+  int took = vex_body_more(&c->body, c->fd, after, sizeof after, &rest, &end);
+  if (took == VEX_BODY_WHOLE && rest < end) {
+    c->at = 0;
+    c->len = (size_t)(end - rest);
+    if (c->len > c->cap) vex_conn_room(c, VEX_CONN_IN_MAX);
+    memcpy(c->in, rest, c->len);
   }
-  for (;;) {
-    const char *p = c->in;
-    size_t eol = 0;
-    while (eol + 1 < c->len && !(p[eol] == '\r' && p[eol + 1] == '\n')) eol++;
-    if (eol + 1 >= c->len) return c->len > 4096 ? 400 : 0;
-    if (c->trailers) {
-      vex_conn_drop_front(c, eol + 2);
-      if (eol == 0) {
-        c->used = 0;
-        return 1;
-      }
-      continue;
-    }
-    size_t i = 0;
-    uint64_t size = 0;
-    while (i < eol && vex_http_hex((unsigned char)p[i]) >= 0) {
-      if (size > ((uint64_t)1 << 59)) return 413;
-      size = size * 16 + (uint64_t)vex_http_hex((unsigned char)p[i]);
-      i++;
-    }
-    if (i == 0 || (i < eol && p[i] != ';' && p[i] != ' ' && p[i] != '\t')) return 400;
-    if (size == 0) {
-      vex_conn_drop_front(c, eol + 2);
-      c->trailers = 1;
-      continue;
-    }
-    if (c->body_len + size > (uint64_t)c->server->settings.max_body) return 413;
-    size_t need = eol + 2 + (size_t)size + 2;
-    if (c->len < need) return 0;
-    if (p[need - 2] != '\r' || p[need - 1] != '\n') return 400;
-    vex_body_add(c, p + eol + 2, (size_t)size);
-    vex_conn_drop_front(c, need);
-  }
+  return took;
 }
 /* The request read, given to the handler; the connection keeps nothing of it. */
 static vex_HttpRequest vex_conn_request(vex_Conn *c) {
@@ -8850,13 +8971,11 @@ static vex_HttpRequest vex_conn_request(vex_Conn *c) {
   r->url = 0;
   r->path = c->path;
   r->query = c->query;
-  r->headers = vex_http_pairs_map(&c->headers);
-  r->body = vex_http_bytes(c->body ? c->body : "", c->body_len);
+  r->headers = c->headers;
+  r->body = vex_body_give(&c->body);
   c->path = 0;
   memset(&c->query, 0, sizeof c->query);
-  free(c->body);
-  c->body = 0;
-  c->body_len = c->body_cap = 0;
+  memset(&c->headers, 0, sizeof c->headers);
   return r;
 }
 /* States: 1 reading a head, 2 a body, 3 the handler answering, 4 writing, 5 reading what
@@ -8864,7 +8983,7 @@ static vex_HttpRequest vex_conn_request(vex_Conn *c) {
 static int vex_conn_step(vex_Frame *f) {
   vex_Conn *c = (vex_Conn *)f;
   vex_Serve *S = c->server;
-  int late, r;
+  int late, r, took = VEX_BODY_MORE;
   size_t end = 0;
   switch (c->frame.state) {
   case 1: goto reading_head;
@@ -8876,15 +8995,17 @@ static int vex_conn_step(vex_Frame *f) {
   default: break;
   }
 next_request:
-  if (c->used) vex_conn_drop_front(c, c->used);
-  c->used = 0;
-  c->trailers = 0;
   c->until = vex_sleep_until(S->settings.header_ms);
   c->frame.state = 1;
+  if (++c->busy > VEX_CONN_BUSY) return vex_conn_yield(c);
 reading_head:
+  late = vex_took_too_long();
   for (;;) {
-    late = vex_took_too_long();
-    end = vex_http_head_end(c);
+    /* Empty lines before a request are dropped. */
+    size_t skip = 0;
+    while (skip < c->len && (c->in[c->at + skip] == '\r' || c->in[c->at + skip] == '\n')) skip++;
+    if (skip) vex_conn_drop_front(c, skip);
+    end = c->len ? vex_http_head_end(c->in + c->at, c->len, &c->seen) : 0;
     if (end) break;
     if (c->len > VEX_HTTP_HEAD_MAX) {
       vex_conn_refuse(c, 431);
@@ -8895,11 +9016,16 @@ reading_head:
       vex_conn_refuse(c, 408);
       goto write;
     }
-    r = vex_conn_read(c, VEX_HTTP_HEAD_MAX + 1024);
+    if (++c->busy > VEX_CONN_BUSY) {
+      late = vex_now() >= c->until;
+      if (!late) return vex_conn_yield(c);
+      continue;
+    }
+    r = vex_conn_read(c);
     if (r == 0 || r == -2) goto close;
     if (r == -1) {
       c->idle = c->len == 0;
-      return vex_wait_fd_until(c->fd, POLLIN, c->until);
+      return vex_conn_wait(c, POLLIN);
     }
   }
   c->idle = 0;
@@ -8915,30 +9041,30 @@ reading_head:
   vex_conn_drop_front(c, end);
   c->until = vex_sleep_until(S->settings.header_ms);
   c->frame.state = 2;
+  {
+    const char *came = c->in + c->at, *from = came;
+    took = vex_body_start(&c->body, &from, came + c->len);
+    vex_conn_drop_front(c, (size_t)(from - came));
+  }
 reading_body:
-  for (;;) {
-    late = vex_took_too_long();
-    r = vex_conn_body(c);
-    if (r == 1) break;
-    if (r > 1) {
-      vex_conn_refuse(c, r);
+  late = vex_took_too_long();
+  while (took != VEX_BODY_WHOLE) {
+    if (took == VEX_BODY_CUT) goto close;
+    if (took == VEX_BODY_LATER && !late) return vex_conn_wait(c, POLLIN);
+    if (took == VEX_BODY_MORE && ++c->busy > VEX_CONN_BUSY) {
+      late = vex_now() >= c->until;
+      if (!late) return vex_conn_yield(c);
+      took = VEX_BODY_LATER;
+    }
+    if (took != VEX_BODY_MORE) {
+      vex_conn_refuse(c, took == VEX_BODY_BAD ? 400 : took == VEX_BODY_LARGE ? 413 : 408);
       goto write;
     }
-    if (late) {
-      vex_conn_refuse(c, 408);
-      goto write;
-    }
-    r = vex_conn_read(c, (c->chunked ? (size_t)S->settings.max_body + 4096 : (size_t)c->length) + VEX_HTTP_HEAD_MAX);
-    if (r == 0 || r == -2) goto close;
-    if (r == -3) {
-      vex_conn_refuse(c, 413);
-      goto write;
-    }
-    if (r == -1) return vex_wait_fd_until(c->fd, POLLIN, c->until);
+    took = vex_conn_body(c);
   }
   c->frame.state = 3;
   {
-    int upgrades = vex_http_header_of(&c->headers, "upgrade") != 0;
+    int upgrades = vex_http_map_of(c->headers, "upgrade") != 0;
     vex_HttpRequest request = vex_conn_request(c);
     if (upgrades) c->asked = vex_http_share(request);
     vex_callee = S->handler.fn(S->handler.env, request);
@@ -8948,12 +9074,10 @@ reading_body:
 handled: {
   vex_HttpResponse response = ((vex_http_A *)vex_callee)->result;
   vex_free(vex_callee);
-  vex_http_pairs_drop(&c->headers);
   c->closing = !c->keep || S->stopping;
   if (response->open) vex_ws_hooks.upgrade(c, response);
   else if (response->broken) {
-    vex_HttpPairs p = { 0 };
-    vex_Map h = vex_http_pairs_map(&p);
+    vex_Map h = vex_http_map_new(0);
     vex_conn_write(c, vex_http_status_of(500), h, "", 0);
     vex_http_map_release(h);
   } else vex_conn_write(c, response->status, response->headers, (const char *)response->body.items, (size_t)response->body.length);
@@ -8976,12 +9100,19 @@ writing:
     if (n > 0) {
       c->out_at += (size_t)n;
       c->until = vex_sleep_until(S->settings.header_ms);
+      if (c->out_at < c->out_len && ++c->busy > VEX_CONN_BUSY) return vex_conn_yield(c);
       continue;
     }
-    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return vex_wait_fd_until(c->fd, POLLOUT, c->until);
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return vex_conn_wait(c, POLLOUT);
     goto close;
   }
   c->out_len = c->out_at = 0;
+  /* The room of a large response is not kept while the client asks for nothing. */
+  if (c->out_cap > VEX_HTTP_HEAD_MAX) {
+    free(c->out);
+    c->out = 0;
+    c->out_cap = 0;
+  }
   if (c->ws) {
     vex_ws_hooks.take(c);
     c->frame.state = 6;
@@ -8996,11 +9127,12 @@ writing:
   c->frame.state = 5;
 lingering:
   for (;;) {
-    char junk[4096];
+    char junk[VEX_HTTP_HEAD_MAX];
     if (vex_took_too_long()) goto close;
     ssize_t n = read(c->fd, junk, sizeof junk);
-    if (n > 0) continue;
-    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return vex_wait_fd_until(c->fd, POLLIN, c->until);
+    if (n > 0 && ++c->busy <= VEX_CONN_BUSY) continue;
+    if (n > 0 && vex_now() < c->until) return vex_conn_yield(c);
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return vex_conn_wait(c, POLLIN);
     goto close;
   }
 socket:
@@ -9313,11 +9445,7 @@ static int vex_answer_code(const char *p) {
 static size_t vex_answer_read(vex_Answer *a, int fd, size_t max, int upgrade, int *code, int *kind) {
   *kind = 0;
   for (;;) {
-    size_t end = 0;
-    while (a->seen < a->len && !end) {
-      const char *p = a->in + a->seen++;
-      if (*p == '\n' && a->seen >= 4 && p[-1] == '\r' && p[-2] == '\n' && p[-3] == '\r') end = a->seen;
-    }
+    size_t end = a->len ? vex_http_head_end(a->in, a->len, &a->seen) : 0;
     if (a->skipped + (end ? end - 1 : a->len) >= max) break;
     if (end) {
       *code = vex_answer_code(a->in);
@@ -9348,8 +9476,8 @@ static size_t vex_answer_read(vex_Answer *a, int fd, size_t max, int upgrade, in
   return 0;
 }
 /* The headers of a head which ends at end: 0 when they are not valid, or more than
-   VEX_ANSWER_LINES_MAX, since each is looked for among those before it. */
-static int vex_answer_headers(const char *head, size_t end, vex_HttpPairs *out) {
+   VEX_ANSWER_LINES_MAX. */
+static int vex_answer_headers(const char *head, size_t end, vex_Map *out) {
   const char *p = head, *e = head + end - 2;
   int lines = 0;
   while (!(p[0] == '\r' && p[1] == '\n')) p++;
@@ -9357,16 +9485,11 @@ static int vex_answer_headers(const char *head, size_t end, vex_HttpPairs *out) 
   for (const char *k = p; k < e; k = (const char *)memchr(k, '\n', (size_t)(e - k)) + 1)
     if (++lines > VEX_ANSWER_LINES_MAX) return 0;
   if (!vex_http_header_lines(p, e, out)) return 1;
-  vex_http_pairs_drop(out);
+  vex_http_map_release(*out);
   return 0;
 }
 
-/* request.send(within =, max_body_size =). The body of the answer is read into the block of
-   the response's Bytes, which grows as it comes, whatever the server says its size is: there
-   is no other copy of it, and what is not used yet of a large block takes no memory. A body
-   over the limit is refused before any of it is read when the server says its size, or the
-   size of the chunk that goes over; without a size, once one byte over the limit came. */
-#define VEX_FETCH_AT_ONCE (1 << 18)
+/* request.send(within =, max_body_size =). */
 typedef struct {
   vex_Frame frame;
   Result_HttpResponse_Error result;
@@ -9374,15 +9497,12 @@ typedef struct {
   vex_Dial dial;
   int fd, is_head;
   int64_t limit, until;
-  uint64_t max;          /* the size of the largest body */
   char *out;             /* the head of the request; its body is sent from its own block */
   size_t out_len, sent;
   vex_Answer answer;
-  vex_HttpResponse response;
-  size_t room, most;     /* how many bytes the body's block holds, and will hold at most */
-  uint64_t left;         /* how many bytes come before the next chunk, or the end */
-  int chunked, at;       /* in a chunked body: where it is between two chunks */
-  int to_end;            /* whether the body ends with the connection */
+  int status;
+  vex_Map headers;
+  vex_Body body;         /* its max is set from the start */
 } vex_Fetch;
 static void vex_fetch_end(vex_Fetch *F) {
   vex_dial_drop(&F->dial);
@@ -9390,8 +9510,9 @@ static void vex_fetch_end(vex_Fetch *F) {
   F->fd = -1;
   if (F->request) vex_http_request_release(F->request);
   F->request = 0;
-  if (F->response) vex_http_response_release(F->response);
-  F->response = 0;
+  vex_http_map_release(F->headers);
+  memset(&F->headers, 0, sizeof F->headers);
+  vex_body_drop(&F->body);
   free(F->out);
   free(F->answer.in);
   F->out = F->answer.in = 0;
@@ -9412,146 +9533,37 @@ static int vex_fetch_turn(vex_Fetch *F, short events) {
   if (vex_now() >= F->until) return vex_fetch_late(F);
   return vex_wait_fd_until(F->fd, events, F->until);
 }
-/* The body's block, made for size bytes. */
-static void vex_fetch_resize(vex_Fetch *F, size_t size) {
-  vex_Head *h = realloc(vex_head(F->response->body.items), sizeof *h + (size ? size : 1));
-  if (!h) vex_out_of_memory();
-  F->response->body.items = (unsigned char *)(h + 1);
-  F->room = size;
-}
-/* How many of the bytes left can go in the body's block, which grows when it is full. */
-static size_t vex_fetch_room(vex_Fetch *F) {
-  size_t used = (size_t)F->response->body.length;
-  if (used == F->room) vex_fetch_resize(F, F->room > F->most / 2 ? F->most : F->room * 2);
-  size_t room = F->room - used;
-  return room < F->left ? room : (size_t)F->left;
-}
 static int vex_fetch_too_large(vex_Fetch *F) {
   char text[96];
-  snprintf(text, sizeof text, "The server's answer has a body larger than %llu byte%s.", (unsigned long long)F->max, F->max == 1 ? "" : "s");
+  snprintf(text, sizeof text, "The server's answer has a body larger than %llu byte%s.", (unsigned long long)F->body.max, F->body.max == 1 ? "" : "s");
   return vex_fetch_failed(F, (VexError){ VEX_KIND_ResponseTooLargeError, 0, (void *)vex_concat(1, text) });
 }
-/* What reading the body came to: more is to come, now or later, it is whole, it is not
-   valid, or it is over the limit. */
-enum { VEX_BODY_MORE, VEX_BODY_LATER, VEX_BODY_WHOLE, VEX_BODY_BAD, VEX_BODY_LARGE };
-/* Bytes of the body, with what surrounds the chunks of a chunked one: a line with the size
-   of the chunk in hexadecimal, its bytes, then an empty line. The last chunk has a size of
-   0, and what may follow it is of no use here. */
-enum { VEX_AT_SIZE, VEX_AT_DIGITS, VEX_AT_REST, VEX_AT_LINE_END, VEX_AT_DATA_CR, VEX_AT_DATA_LF };
-static int vex_fetch_take(vex_Fetch *F, const char *p, size_t n) {
-  const char *e = p + n;
-  while (p < e) {
-    if (F->left && F->at == VEX_AT_DATA_CR) {
-      size_t k = vex_fetch_room(F);
-      if (k > (size_t)(e - p)) k = (size_t)(e - p);
-      memcpy(F->response->body.items + F->response->body.length, p, k);
-      F->response->body.length += (int64_t)k;
-      F->left -= k;
-      p += k;
-      continue;
-    }
-    if (!F->chunked) break;
-    char c = *p++;
-    int h = vex_http_hex((unsigned char)c);
-    switch (F->at) {
-    case VEX_AT_DATA_CR:
-      if (c != '\r') return VEX_BODY_BAD;
-      F->at = VEX_AT_DATA_LF;
-      break;
-    case VEX_AT_DATA_LF:
-      if (c != '\n') return VEX_BODY_BAD;
-      F->at = VEX_AT_SIZE;
-      break;
-    case VEX_AT_SIZE:
-      if (h < 0) return VEX_BODY_BAD;
-      F->at = VEX_AT_DIGITS;
-    /* fallthrough */
-    case VEX_AT_DIGITS:
-      if (h >= 0) {
-        /* A size that does not fit is over any limit. */
-        F->left = F->left >> 60 ? UINT64_MAX : F->left * 16 + (uint64_t)h;
-        break;
-      }
-      F->at = VEX_AT_REST;
-    /* fallthrough */
-    case VEX_AT_REST:
-      if (c == '\r') F->at = VEX_AT_LINE_END;
-      break;
-    case VEX_AT_LINE_END:
-      if (c != '\n') F->at = c == '\r' ? VEX_AT_LINE_END : VEX_AT_REST;
-      else if (F->left > F->max - (uint64_t)F->response->body.length) return VEX_BODY_LARGE;
-      else if (F->left) F->at = VEX_AT_DATA_CR;
-      else return VEX_BODY_WHOLE;
-      break;
-    }
-  }
-  if (F->chunked || F->left) return VEX_BODY_MORE;
-  return F->to_end ? VEX_BODY_LARGE : VEX_BODY_WHOLE;
-}
-/* The head of the answer ends at end: the response, whose body starts with what came after it. */
+/* The head of the answer ends at end: its headers, then its body, which starts with what
+   came after it. */
 static int vex_fetch_head(vex_Fetch *F, size_t end, int code) {
-  vex_HttpPairs headers = { 0 };
+  vex_Map headers;
   if (!vex_answer_headers(F->answer.in, end, &headers)) return VEX_BODY_BAD;
-  const char *te = vex_http_header_of(&headers, "transfer-encoding"), *cl = vex_http_header_of(&headers, "content-length");
-  size_t rest = F->answer.len - end, room = rest < 4096 ? 4096 : rest;
-  int refused = 0;
-  F->at = VEX_AT_DATA_CR;
-  F->left = 0;
-  F->most = F->max;
-  if (F->is_head || code == 204 || code == 304) F->most = 0;
-  else if (te && strcasecmp(te, "chunked") == 0) {
-    F->chunked = 1;
-    F->at = VEX_AT_SIZE;
-  } else if (cl) {
-    uint64_t size = 0;
-    if (!*cl || cl[strspn(cl, "0123456789")]) refused = VEX_BODY_BAD;
+  F->headers = headers;
+  F->status = vex_http_status_like(code);
+  const char *te = vex_http_map_of(headers, "transfer-encoding"), *cl = vex_http_map_of(headers, "content-length");
+  vex_Body *B = &F->body;
+  if (F->is_head || code == 204 || code == 304) B->left = 0;
+  else if (te && strcasecmp(te, "chunked") == 0) B->chunked = 1;
+  else if (cl) {
+    if (!*cl || cl[strspn(cl, "0123456789")]) return VEX_BODY_BAD;
     /* A size that does not fit is over any limit. */
-    for (const char *k = cl; *k && !refused; k++) size = size > UINT64_C(1000000000000000000) ? UINT64_MAX : size * 10 + (uint64_t)(*k - '0');
-    if (!refused && size > F->max) refused = VEX_BODY_LARGE;
-    F->left = F->most = size;
-    room = 65536;
+    for (const char *k = cl; *k; k++) B->left = B->left > UINT64_C(1000000000000000000) ? UINT64_MAX : B->left * 10 + (uint64_t)(*k - '0');
+    if (B->left > B->max) return VEX_BODY_LARGE;
   } else {
     /* Until the server closes the connection: one byte over the limit tells that it is. */
-    F->to_end = 1;
-    F->left = F->most = F->max + 1;
+    B->to_end = 1;
+    B->left = B->max + 1;
   }
-  if (refused) {
-    vex_http_pairs_drop(&headers);
-    return refused;
-  }
-  struct vex_HttpRes *r = vex_alloc(sizeof *r);
-  r->open = 0;
-  r->broken = 0;
-  r->status = vex_http_status_like(code);
-  r->headers = vex_http_pairs_map(&headers);
-  F->room = room < F->most ? room : F->most;
-  r->body = (vex_Bytes){ 0, vex_alloc(F->room) };
-  F->response = r;
-  int took = vex_fetch_take(F, F->answer.in + end, rest);
+  const char *from = F->answer.in + end;
+  int took = vex_body_start(B, &from, F->answer.in + F->answer.len);
   free(F->answer.in);
   F->answer.in = 0;
   return took;
-}
-/* Reads more of the body, right into its block; with chunks, what follows the end of this
-   one is read apart, at the same time. */
-static int vex_fetch_more(vex_Fetch *F) {
-  char after[16384];
-  int inside = F->left && F->at == VEX_AT_DATA_CR;
-  size_t k = inside ? vex_fetch_room(F) : 0;
-  if (k > VEX_FETCH_AT_ONCE) k = VEX_FETCH_AT_ONCE;
-  struct iovec to[2] = { { F->response->body.items + F->response->body.length, k }, { after, sizeof after } };
-  struct msghdr m;
-  memset(&m, 0, sizeof m);
-  m.msg_iov = inside ? to : to + 1;
-  m.msg_iovlen = 1 + (inside && F->chunked && k == F->left);
-  ssize_t n = recvmsg(F->fd, &m, 0);
-  if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return VEX_BODY_LATER;
-  /* The connection ended: so did a body whose size was not said. */
-  if (n <= 0) return F->to_end ? VEX_BODY_WHOLE : VEX_BODY_BAD;
-  if (k > (size_t)n) k = (size_t)n;
-  F->response->body.length += (int64_t)k;
-  F->left -= k;
-  return vex_fetch_take(F, after, (size_t)n - k);
 }
 /* Sends what is left of the request, its head then its body: 1 once it is all sent, 0 when
    the server cannot take more for now. A server that hung up may have answered already, so
@@ -9592,7 +9604,7 @@ static int vex_fetch_step(vex_Frame *f) {
     FILE *w = open_memstream(&F->out, &F->out_len);
     if (!w) vex_out_of_memory();
     fprintf(w, "%s %s HTTP/1.1\r\n", vex_http_method_names[r->method], target);
-    if (vex_map_find(r->headers, &(const char *){ "host" }, sizeof(char *), vex_hash_String, vex_key_equals_String) < 0) fprintf(w, "host: %s\r\n", authority);
+    if (!vex_http_map_of(r->headers, "host")) fprintf(w, "host: %s\r\n", authority);
     for (int64_t i = 0; i < r->headers.length; i++) fprintf(w, "%s: %s\r\n", ((const char **)r->headers.keys)[i], ((const char **)r->headers.values)[i]);
     if (r->body.length || (strcmp(vex_http_method_names[r->method], "GET") != 0 && !F->is_head)) fprintf(w, "content-length: %lld\r\n", (long long)r->body.length);
     fprintf(w, "connection: close\r\n\r\n");
@@ -9640,14 +9652,17 @@ took_some:
   for (int reads = 0;; reads++) {
     if (took == VEX_BODY_WHOLE) break;
     if (took == VEX_BODY_LARGE) return vex_fetch_too_large(F);
-    if (took == VEX_BODY_BAD) return vex_fetch_failed(F, vex_http_error(VEX_KIND_InvalidResponseError));
+    if (took == VEX_BODY_BAD || took == VEX_BODY_CUT) return vex_fetch_failed(F, vex_http_error(VEX_KIND_InvalidResponseError));
     if (took == VEX_BODY_LATER) return late ? vex_fetch_late(F) : vex_wait_fd_until(F->fd, POLLIN, F->until);
     if (reads == 16) return vex_fetch_turn(F, POLLIN);
-    took = vex_fetch_more(F);
+    char after[16384];
+    const char *rest, *end;
+    took = vex_body_more(&F->body, F->fd, after, sizeof after, &rest, &end);
   }
-  if (F->room > (size_t)F->response->body.length) vex_fetch_resize(F, (size_t)F->response->body.length);
-  F->result = (Result_HttpResponse_Error){ 1, F->response, (VexError){ 0, 0, 0 } };
-  F->response = 0;
+  struct vex_HttpRes *response = vex_alloc(sizeof *response);
+  *response = (struct vex_HttpRes){ F->status, 0, F->headers, vex_body_give(&F->body), 0 };
+  memset(&F->headers, 0, sizeof F->headers);
+  F->result = (Result_HttpResponse_Error){ 1, response, (VexError){ 0, 0, 0 } };
   vex_fetch_end(F);
   return VEX_DONE;
 }
@@ -9667,7 +9682,7 @@ __attribute__((unused)) static vex_Frame *vex_HttpRequest_send(vex_HttpRequest r
   F->fd = -1;
   F->limit = within;
   F->until = vex_sleep_until(within);
-  F->max = (uint64_t)vex_FileSize_total(max);
+  F->body.max = (uint64_t)vex_FileSize_total(max);
   return &F->frame;
 }
 |}
@@ -9717,8 +9732,8 @@ struct vex_WsCell {
   size_t msg_len, msg_cap;
   unsigned char control[125];
   int control_len;
-  char *rest;      /* read, and not looked at yet */
-  size_t rest_len;
+  char *rest;      /* read, and not looked at yet: rest_len bytes, from rest_at */
+  size_t rest_at, rest_len;
   int ready;       /* the message waiting: VEX_WS_TEXT, VEX_WS_BYTES or 0 */
   const char *text;
   vex_Bytes bytes;
@@ -10124,6 +10139,7 @@ static void vex_ws_keep_rest(vex_WebSocket ws, const char *p, size_t n) {
   if (n) memcpy(rest, p, n);
   free(ws->rest);
   ws->rest = rest;
+  ws->rest_at = 0;
   ws->rest_len = n;
 }
 /* The descriptor is closed by the pump alone, at once when abort says so: what the kernel
@@ -10192,9 +10208,11 @@ static int vex_ws_run(vex_WebSocket ws) {
     }
     if (reading) {
       if (ws->rest_len) {
-        size_t used = vex_ws_feed(ws, ws->rest, ws->rest_len);
+        size_t used = vex_ws_feed(ws, ws->rest + ws->rest_at, ws->rest_len);
         if (ws->failing) used = ws->rest_len;
-        vex_ws_keep_rest(ws, ws->rest + used, ws->rest_len - used);
+        ws->rest_at += used;
+        ws->rest_len -= used;
+        if (!ws->rest_len) vex_ws_keep_rest(ws, 0, 0);
         continue;
       }
       ssize_t n = reads++ < 16 ? read(ws->fd, chunk, sizeof chunk) : -1;
@@ -10542,21 +10560,19 @@ static void vex_ws_open_release(struct vex_WsOpen *o) {
 }
 /* An answer to a request that cannot become a WebSocket: the connection goes on. */
 static void vex_ws_refuse(vex_Conn *c, int code, const char *text) {
-  vex_HttpPairs p = { 0 };
-  vex_http_pairs_add(&p, vex_http_text("content-type", 12), vex_http_text("text/plain; charset=utf-8", 25));
+  vex_Map h = vex_http_map_new(4);
+  vex_http_map_add(&h, vex_http_text("content-type", 12), vex_http_text("text/plain; charset=utf-8", 25));
   if (code == 426) {
-    vex_http_pairs_add(&p, vex_http_text("upgrade", 7), vex_http_text("websocket", 9));
-    vex_http_pairs_add(&p, vex_http_text("connection", 10), vex_http_text("upgrade", 7));
-    vex_http_pairs_add(&p, vex_http_text("sec-websocket-version", 21), vex_http_text("13", 2));
+    vex_http_map_add(&h, vex_http_text("upgrade", 7), vex_http_text("websocket", 9));
+    vex_http_map_add(&h, vex_http_text("connection", 10), vex_http_text("upgrade", 7));
+    vex_http_map_add(&h, vex_http_text("sec-websocket-version", 21), vex_http_text("13", 2));
   }
-  vex_Map h = vex_http_pairs_map(&p);
   vex_conn_write(c, vex_http_status_of(code), h, text, strlen(text));
   vex_http_map_release(h);
 }
 static const char *vex_ws_header(vex_Map h, const char *name) {
-  for (int64_t i = 0; i < h.length; i++)
-    if (strcmp(((const char **)h.keys)[i], name) == 0) return ((const char **)h.values)[i];
-  return "";
+  const char *value = vex_http_map_of(h, name);
+  return value ? value : "";
 }
 /* The handshake's answer, in c->out: a 101 and its socket, or why not. */
 static void vex_ws_upgrade(vex_Conn *c, vex_HttpResponse response) {
@@ -10592,11 +10608,11 @@ static void vex_ws_upgrade(vex_Conn *c, vex_HttpResponse response) {
 static void vex_ws_take(vex_Conn *c) {
   c->ws->fd = c->fd;
   c->fd = -1;
-  if (c->len > c->used) vex_ws_keep_rest(c->ws, c->in + c->used, c->len - c->used);
+  if (c->len) vex_ws_keep_rest(c->ws, c->in + c->at, c->len);
   free(c->in);
   free(c->out);
   c->in = c->out = 0;
-  c->len = c->cap = c->used = c->out_len = c->out_cap = 0;
+  c->at = c->len = c->cap = c->out_len = c->out_cap = 0;
 }
 /* The server stops: 1001, and its handler has until stop_timeout to end. */
 static void vex_ws_stopping(vex_WebSocket ws) {
@@ -10698,15 +10714,15 @@ static int vex_ws_open_answer(vex_F_ws_open *F, size_t head, int code) {
     snprintf(text, sizeof text, "The server did not open a WebSocket: it answered with the status %d.", code);
     return vex_ws_open_failed(F, (VexError){ VEX_KIND_WebSocketRefusedError, 0, (void *)vex_concat(1, text) }), 0;
   }
-  vex_HttpPairs h = { 0 };
+  vex_Map h;
   int ok = vex_answer_headers(F->answer.in, head, &h);
   if (ok) {
-    const char *upgrade = vex_http_header_of(&h, "upgrade"), *connection = vex_http_header_of(&h, "connection"), *accept = vex_http_header_of(&h, "sec-websocket-accept");
+    const char *upgrade = vex_http_map_of(h, "upgrade"), *connection = vex_http_map_of(h, "connection"), *accept = vex_http_map_of(h, "sec-websocket-accept");
     /* Nothing was asked for that an extension or a subprotocol could answer. */
     ok = upgrade && strcasecmp(upgrade, "websocket") == 0 && connection && vex_http_has_token(connection, "upgrade") && accept && strcmp(accept, F->accept) == 0
-      && !vex_http_header_of(&h, "sec-websocket-extensions") && !vex_http_header_of(&h, "sec-websocket-protocol");
+      && !vex_http_map_of(h, "sec-websocket-extensions") && !vex_http_map_of(h, "sec-websocket-protocol");
+    vex_http_map_release(h);
   }
-  vex_http_pairs_drop(&h);
   if (!ok) vex_ws_open_failed(F, (VexError){ VEX_KIND_WebSocketRefusedError, 0, (void *)vex_concat(1, "The server did not open a WebSocket: its answer does not fit what was asked.") });
   return ok;
 }
@@ -12988,7 +13004,7 @@ let generate (prog : program) (c : checked) : string =
   and map_put m k v key value =
     let kt = c_type k and hash, equals = map_key_fns k in
     let vs = match v with Some v -> sprintf "sizeof(%s)" (c_type v) | None -> "0" in
-    let c = fresh () and j = fresh () in
+    let c = fresh () and j = fresh () and slot = fresh () in
     let mt = match v with Some v -> T_map (k, v) | None -> T_set k in
     let replace =
       match (v, value) with
@@ -12998,9 +13014,9 @@ let generate (prog : program) (c : checked) : string =
       | _ -> ""
     in
     sprintf
-      "if (!vex_only_user(%s.keys)) { vex_Map %s = vex_map_copy(%s, sizeof(%s), %s); %s%s%s = %s; } int64_t %s = vex_map_find(%s, &%s, sizeof(%s), %s, %s); if (%s >= 0) { %s%s} else vex_map_add(&%s, &%s, &%s, sizeof(%s), %s, %s); "
-      m c m kt vs (own_map c k v) (release mt m) m c j m key kt hash equals j replace (release k key) m key
-      (Option.value ~default:key value) kt vs hash
+      "if (!vex_only_user(%s.keys)) { vex_Map %s = vex_map_copy(%s, sizeof(%s), %s); %s%s%s = %s; } uint64_t %s; int64_t %s = vex_map_look(%s, &%s, sizeof(%s), %s, %s, &%s); if (%s >= 0) { %s%s} else vex_map_add(&%s, &%s, &%s, sizeof(%s), %s, %s, %s); "
+      m c m kt vs (own_map c k v) (release mt m) m c slot j m key kt hash equals slot j replace (release k key) m key
+      (Option.value ~default:key value) kt vs hash slot
   (* The functions of a Set. The receiver, then the argument, are evaluated in written order. *)
   and gen_set_method ret receiver m args =
     let t = match ty_of receiver with T_set t -> t | _ -> assert false in
@@ -14048,6 +14064,7 @@ static const char *vex_float_to_text(double f);
 static const char *vex_concat(int count, ...);
 static const char *vex_join(int64_t length, const char **items, const char *separator);
 static void *vex_alloc(size_t size);
+static vex_Head *vex_head(const void *p);
 static void vex_release_Error(VexError a);
 static void *vex_share_env(void *env);
 static void vex_release_env(void *env);
@@ -15052,22 +15069,67 @@ static int vex_Decimal_equals(vex_Decimal a, vex_Decimal b) { return vex_decimal
 /* Maps: keys and values in the order they were added, and slots, a table that finds
    the place of a key from its hash. A slot holds that place plus one, or 0 when empty: a
    map holds 4 billion keys at most, so a slot is half as large as a pointer. There are
-   always at least twice as many slots as keys, so a search ends quickly. */
+   always at least twice as many slots as keys, so a search ends quickly.
+   Keys often come from outside, like in the JSON a client sends: chosen so that they all
+   want the same slots, each search would go through all of them. So their hash is
+   SipHash-1-3, with a key drawn when the program makes its first map: without it, nobody
+   can tell which slot a key goes to. The order of a map never depends on it. A hash starts
+   from vex_sip, four words made of the key once. */
 typedef uint64_t (*vex_key_hash)(const void *);
 typedef int (*vex_key_equals)(const void *, const void *);
-static uint64_t vex_mix(uint64_t x) {
-  x ^= x >> 30; x *= 0xbf58476d1ce4e5b9ULL;
-  x ^= x >> 27; x *= 0x94d049bb133111ebULL;
-  return x ^ (x >> 31);
+typedef struct { uint64_t a, b, c, d; } vex_Sip;
+static vex_Sip vex_sip;
+static void vex_sip_key(const uint64_t key[2]) {
+  vex_sip = (vex_Sip){ key[0] ^ 0x736f6d6570736575ULL, key[1] ^ 0x646f72616e646f6dULL,
+                       key[0] ^ 0x6c7967656e657261ULL, key[1] ^ 0x7465646279746573ULL };
 }
-static uint64_t vex_hash_Integer(const void *p) { return vex_mix((uint64_t)*(const int64_t *)p); }
+#define VEX_SIP static inline __attribute__((always_inline))
+VEX_SIP void vex_sip_round(vex_Sip *s) {
+#define VEX_ROL(x, k) ((x) << (k) | (x) >> (64 - (k)))
+  s->a += s->b; s->b = VEX_ROL(s->b, 13) ^ s->a; s->a = VEX_ROL(s->a, 32);
+  s->c += s->d; s->d = VEX_ROL(s->d, 16) ^ s->c;
+  s->a += s->d; s->d = VEX_ROL(s->d, 21) ^ s->a;
+  s->c += s->b; s->b = VEX_ROL(s->b, 17) ^ s->c; s->c = VEX_ROL(s->c, 32);
+#undef VEX_ROL
+}
+VEX_SIP void vex_sip_add(vex_Sip *s, uint64_t word) {
+  s->d ^= word;
+  vex_sip_round(s);
+  s->a ^= word;
+}
+VEX_SIP uint64_t vex_sip_end(vex_Sip *s) {
+  s->c ^= 0xff;
+  vex_sip_round(s);
+  vex_sip_round(s);
+  vex_sip_round(s);
+  return s->a ^ s->b ^ s->c ^ s->d;
+}
+/* The length of a number is always the same, so it is not hashed with it. */
+static uint64_t vex_hash_Integer(const void *p) {
+  vex_Sip s = vex_sip;
+  vex_sip_add(&s, (uint64_t)*(const int64_t *)p);
+  return vex_sip_end(&s);
+}
 static int vex_key_equals_Integer(const void *a, const void *b) { return *(const int64_t *)a == *(const int64_t *)b; }
-static uint64_t vex_hash_Boolean(const void *p) { return vex_mix(!*(const int *)p); }
 static int vex_key_equals_Boolean(const void *a, const void *b) { return !*(const int *)a == !*(const int *)b; }
+/* Eight bytes at a time, then those left with the length above them. */
 static uint64_t vex_hash_String(const void *p) {
-  uint64_t h = 1469598103934665603ULL;
-  for (const unsigned char *s = (const unsigned char *)*(const char *const *)p; *s; s++) h = (h ^ *s) * 1099511628211ULL;
-  return vex_mix(h);
+  const char *t = *(const char *const *)p;
+  size_t n = strlen(t), left = n;
+  uint64_t word, last = (uint64_t)n << 56;
+  uint32_t four;
+  uint16_t two;
+  vex_Sip s = vex_sip;
+  for (; left >= 8; left -= 8, t += 8) {
+    memcpy(&word, t, 8);
+    vex_sip_add(&s, word);
+  }
+  int at = 0;
+  if (left & 4) { memcpy(&four, t, 4); last |= four; t += 4; at = 32; }
+  if (left & 2) { memcpy(&two, t, 2); last |= (uint64_t)two << at; t += 2; at += 16; }
+  if (left & 1) last |= (uint64_t)(unsigned char)*t << at;
+  vex_sip_add(&s, last);
+  return vex_sip_end(&s);
 }
 static int vex_key_equals_String(const void *a, const void *b) {
   return strcmp(*(const char *const *)a, *(const char *const *)b) == 0;
@@ -15076,20 +15138,43 @@ static int vex_key_equals_String(const void *a, const void *b) {
 static uint64_t vex_hash_Decimal(const void *p) {
   vex_Decimal d = *(const vex_Decimal *)p;
   while (d.scale > 0 && d.digits % 10 == 0) { d.digits /= 10; d.scale--; }
-  return vex_mix((uint64_t)d.digits ^ ((uint64_t)d.scale << 58));
+  vex_Sip s = vex_sip;
+  vex_sip_add(&s, (uint64_t)d.digits);
+  vex_sip_add(&s, (uint64_t)d.scale);
+  return vex_sip_end(&s);
 }
 static int vex_key_equals_Decimal(const void *a, const void *b) {
   return vex_decimal_compare(*(const vex_Decimal *)a, *(const vex_Decimal *)b) == 0;
 }
-/* An enumerable is known by its tag alone. */
-static uint64_t vex_hash_tag(const void *p) { return vex_mix((uint64_t)*(const int *)p); }
+/* An enumerable is known by its tag alone, and a Boolean by whether it is 0: as few keys as
+   the program has variants, so nobody can choose many wanting the same slot. */
+static uint64_t vex_hash_tag(const void *p) { return (uint64_t)*(const int *)p; }
 static int vex_key_equals_tag(const void *a, const void *b) { return *(const int *)a == *(const int *)b; }
+static uint64_t vex_hash_Boolean(const void *p) { return !*(const int *)p; }
 
-/* New slots for a map, all empty. */
+/* New slots for a map, all empty. Where a key goes depends on its hash once there are two of
+   them: the key of the hashes is drawn before. */
 static void vex_map_slots(vex_Map *m, int64_t capacity) {
+  static int drawn = 0;
+  if (!drawn && capacity > 1) {
+    uint64_t key[2];
+    vex_random_fill(key, sizeof key);
+    vex_sip_key(key);
+    drawn = 1;
+  }
   m->capacity = capacity;
   m->slots = vex_alloc((size_t)capacity * sizeof *m->slots);
   memset(m->slots, 0, (size_t)capacity * sizeof *m->slots);
+}
+/* An empty map, with room for n keys and their values. */
+static vex_Map vex_map_start(int64_t n, size_t ks, size_t vs) {
+  if (n >= UINT32_MAX) vex_out_of_memory();
+  vex_Map m = { 0, vex_alloc((size_t)n * ks), vex_alloc((size_t)n * vs), 0, 0 };
+  vex_head(m.keys)->room = vex_head(m.values)->room = (uint32_t)n;
+  int64_t capacity = 1;
+  while (capacity < 2 * n) capacity *= 2;
+  vex_map_slots(&m, capacity);
+  return m;
 }
 /* The first empty slot for a key that is not in the map. */
 static uint64_t vex_map_free_slot(const vex_Map *m, const void *key, vex_key_hash hash) {
@@ -15097,31 +15182,35 @@ static uint64_t vex_map_free_slot(const vex_Map *m, const void *key, vex_key_has
   while (m->slots[s]) s = (s + 1) & (uint64_t)(m->capacity - 1);
   return s;
 }
-/* The place of key in the map, or -1. */
-static int64_t vex_map_find(vex_Map m, const void *key, size_t ks, vex_key_hash hash, vex_key_equals equals) {
-  if (m.capacity == 0) return -1;
+/* The place of key in the map, or -1, with the slot it would take in *slot. */
+static int64_t vex_map_look(vex_Map m, const void *key, size_t ks, vex_key_hash hash, vex_key_equals equals, uint64_t *slot) {
   for (uint64_t i = hash(key) & (uint64_t)(m.capacity - 1);; i = (i + 1) & (uint64_t)(m.capacity - 1)) {
     int64_t s = m.slots[i];
-    if (s == 0) return -1;
+    if (s == 0) {
+      *slot = i;
+      return -1;
+    }
     if (equals((const char *)m.keys + (s - 1) * ks, key)) return s - 1;
   }
+}
+/* The place of key in the map, or -1. */
+static int64_t vex_map_find(vex_Map m, const void *key, size_t ks, vex_key_hash hash, vex_key_equals equals) {
+  uint64_t slot;
+  return m.length ? vex_map_look(m, key, ks, hash, equals, &slot) : -1;
 }
 /* A map of n keys and values, in order. A key given again keeps its first place, with the
    last value given for it. */
 static vex_Map vex_map_build(int64_t n, const void *keys, const void *values, size_t ks, size_t vs,
                              vex_key_hash hash, vex_key_equals equals) {
-  vex_Map m = { 0, vex_alloc(n * ks), vex_alloc(n * vs), 0, 0 };
-  if (n >= UINT32_MAX) vex_out_of_memory();
-  int64_t capacity = 1;
-  while (capacity < 2 * n) capacity *= 2;
-  vex_map_slots(&m, capacity);
+  vex_Map m = vex_map_start(n, ks, vs);
+  uint64_t slot;
   for (int64_t i = 0; i < n; i++) {
     const char *key = (const char *)keys + i * ks, *value = (const char *)values + i * vs;
-    int64_t j = vex_map_find(m, key, ks, hash, equals);
+    int64_t j = vex_map_look(m, key, ks, hash, equals, &slot);
     if (j >= 0) { memcpy((char *)m.values + j * vs, value, vs); continue; }
     memcpy((char *)m.keys + m.length * ks, key, ks);
     memcpy((char *)m.values + m.length * vs, value, vs);
-    m.slots[vex_map_free_slot(&m, key, hash)] = (uint32_t)++m.length;
+    m.slots[slot] = (uint32_t)++m.length;
   }
   return m;
 }
@@ -15134,9 +15223,9 @@ __attribute__((unused)) static vex_Map vex_map_copy(vex_Map m, size_t ks, size_t
   memcpy(r.slots, m.slots, (size_t)m.capacity * sizeof *m.slots);
   return r;
 }
-/* Adds a key that is not in the map, at the end, with its value. The map is changed in
-   place: nothing else uses it. */
-__attribute__((unused)) static void vex_map_add(vex_Map *m, const void *key, const void *value, size_t ks, size_t vs, vex_key_hash hash) {
+/* Adds a key that is not in the map, at the end, with its value, in the slot vex_map_look
+   gave for it. The map is changed in place: nothing else uses it. */
+__attribute__((unused)) static void vex_map_add(vex_Map *m, const void *key, const void *value, size_t ks, size_t vs, vex_key_hash hash, uint64_t slot) {
   if (m->length + 1 >= UINT32_MAX) vex_out_of_memory();
   m->keys = vex_room(m->keys, m->length, ks);
   m->values = vex_room(m->values, m->length, vs);
@@ -15144,7 +15233,7 @@ __attribute__((unused)) static void vex_map_add(vex_Map *m, const void *key, con
   memcpy((char *)m->values + m->length * vs, value, vs);
   m->length++;
   if (m->capacity >= 2 * m->length) {
-    m->slots[vex_map_free_slot(m, key, hash)] = (uint32_t)m->length;
+    m->slots[slot] = (uint32_t)m->length;
     return;
   }
   /* Twice as many slots, where each key is given its place again. */
@@ -15179,14 +15268,12 @@ static vex_Map vex_map_without(vex_Map m, const void *key, size_t ks, size_t vs,
   int64_t j = vex_map_find(m, key, ks, hash, equals);
   if (j < 0) return vex_map_copy(m, ks, vs);
   int64_t n = m.length - 1;
-  vex_Map r = { n, vex_alloc(n * ks), vex_alloc(n * vs), 0, 0 };
+  vex_Map r = vex_map_start(n, ks, vs);
+  r.length = n;
   memcpy(r.keys, m.keys, j * ks);
   memcpy(r.values, m.values, j * vs);
   memcpy((char *)r.keys + j * ks, (const char *)m.keys + (j + 1) * ks, (n - j) * ks);
   memcpy((char *)r.values + j * vs, (const char *)m.values + (j + 1) * vs, (n - j) * vs);
-  int64_t capacity = 1;
-  while (capacity < 2 * n) capacity *= 2;
-  vex_map_slots(&r, capacity);
   for (int64_t i = 0; i < n; i++) r.slots[vex_map_free_slot(&r, (const char *)r.keys + i * ks, hash)] = (uint32_t)(i + 1);
   return r;
 }
@@ -17288,6 +17375,12 @@ let wait_ready : (wait -> bool) ref = ref (fun _ -> true)
 
 let wait_for w = if not (!wait_ready w) then Effect.perform (Wait w)
 
+(* The tasks that are ready go first, then the running one goes on. *)
+let let_others_go () =
+  let go_on = ref ignore in
+  Queue.push (fun () -> !go_on ()) ready_tasks;
+  Effect.perform (Wait (Event (go_on, infinity)))
+
 (* Several tasks may wait for the next line: once it came, the first takes it, and the
    others wait for the next one. *)
 let rec wait_for_line () =
@@ -17752,9 +17845,9 @@ let http_target t =
       let e = http_index_from t q (fun c -> c = '#') in
       let i = if q < n && t.[q] = '?' then q + 1 else e in
       let parts = if i >= e then [] else String.split_on_char '&' (String.sub t i (e - i)) in
-      let rec go acc = function
+      let rec go seen acc = function
         | [] -> Some (path, List.rev acc)
-        | "" :: rest -> go acc rest
+        | "" :: rest -> go seen acc rest
         | part :: rest -> (
             let k, v =
               match String.index_opt part '=' with
@@ -17762,10 +17855,10 @@ let http_target t =
               | None -> (part, "")
             in
             match (http_decode k true, http_decode v true) with
-            | Some k, Some v when not (List.mem_assoc k acc) -> go ((k, v) :: acc) rest
+            | Some k, Some v when not (Names.mem k seen) -> go (Names.add k () seen) ((k, v) :: acc) rest
             | _ -> None)
       in
-      go [] parts
+      go Names.empty [] parts
 
 (* A plain HTTP URL: its host, its authority (host and port as written), its port and its
    target. *)
@@ -17825,20 +17918,17 @@ let http_header_name variant value = if http_header_value_valid value then List.
 let http_set_header headers name value =
   if List.mem_assoc name headers then List.map (fun (k, v) -> if k = name then (k, value) else (k, v)) headers else headers @ [ (name, value) ]
 
-(* A header given again: its values joined with ", ". *)
-let http_add_header headers name value =
-  if List.mem_assoc name headers then List.map (fun (k, v) -> if k = name then (k, v ^ ", " ^ value) else (k, v)) headers else headers @ [ (name, value) ]
-
 let http_status_variant code = List.find_map (fun (v, c, _) -> if c = code then Some v else None) http_statuses
 let http_status_code v = List.find_map (fun (v', c, _) -> if v = v' then Some c else None) http_statuses |> Option.get
 let http_status_reason v = List.find_map (fun (v', _, r) -> if v = v' then Some r else None) http_statuses |> Option.get
 
 let http_token_char c = http_header_name_valid (String.make 1 c)
 
-(* Header lines, each ending with CRLF, into names and values: None for a line that is not one. *)
+(* Header lines, each ending with CRLF, into names and values: None for a line that is not
+   one. The values of a header given again are joined with ", ". *)
 let http_header_lines block =
-  let rec go acc i =
-    if i >= String.length block then Some acc
+  let rec go seen acc i =
+    if i >= String.length block then Some (List.rev_map (fun (name, values) -> (name, String.concat ", " (List.rev !values))) acc)
     else
       match
         let rec eol j = if j + 1 >= String.length block then None else if block.[j] = '\r' && block.[j + 1] = '\n' then Some j else eol (j + 1) in
@@ -17863,17 +17953,37 @@ let http_header_lines block =
               else (
                 match http_utf8 value with
                 | None -> None
-                | Some value -> go (http_add_header acc (String.lowercase_ascii name) value) (j + 2)))
+                | Some value -> (
+                    let name = String.lowercase_ascii name in
+                    match Names.find_opt name seen with
+                    | Some values ->
+                        values := value :: !values;
+                        go seen acc (j + 2)
+                    | None ->
+                        let values = ref [ value ] in
+                        go (Names.add name values seen) ((name, values) :: acc) (j + 2))))
   in
-  go [] 0
+  go Names.empty [] 0
 
 let http_has_token list token =
   List.exists (fun t -> String.lowercase_ascii (String.trim t) = token) (String.split_on_char ',' list)
 
 let http_find s sub from =
   let n = String.length s and k = String.length sub in
-  let rec go i = if i + k > n then None else if String.sub s i k = sub then Some i else go (i + 1) in
+  let rec same i j = j = k || (s.[i + j] = sub.[j] && same i (j + 1)) in
+  let rec go i = if i + k > n then None else if same i 0 then Some i else go (i + 1) in
   go from
+
+let http_head_max = 16384
+
+(* Where the head that starts at at ends, after its empty line, in the n bytes there: those
+   seen before, which do not end it, are not looked at again. *)
+let http_head_end data at n seen =
+  let is k c = Bytes.get data (at + k) = c in
+  let rec go k =
+    if k >= n then None else if is k '\n' && k >= 3 && is (k - 1) '\r' && is (k - 2) '\n' && is (k - 3) '\r' then Some (k + 1) else go (k + 1)
+  in
+  go seen
 
 let http_date () =
   let t = Unix.gmtime (Unix.time ()) in
@@ -17895,6 +18005,11 @@ let http_response_text status headers body ~closing ~is_head =
   Buffer.add_string b "\r\n";
   if (not empty) && not is_head then Buffer.add_string b body;
   Buffer.contents b
+
+(* The size a content-length says, or None. One that does not fit is over any limit. *)
+let http_body_size text =
+  if text = "" || String.exists (fun c -> c < '0' || c > '9') text then None
+  else Some (String.fold_left (fun n c -> if n > 100_000_000_000_000_000 then max_int else (n * 10) + Char.code c - 48) 0 text)
 
 type http_head = { h_method : string; h_is_head : bool; h_path : string; h_query : (string * string) list; h_headers : (string * string) list; h_chunked : bool; h_length : int; h_keep : bool; h_minor : int }
 
@@ -17930,12 +18045,10 @@ let http_parse_head head max_body =
                           | Some _, Some _ -> Error 400
                           | Some _, None when minor = 0 -> Error 400
                           | Some te, None -> if String.lowercase_ascii te = "chunked" then Ok (true, 0) else Error 501
-                          | None, Some cl ->
-                              if cl = "" || not (String.for_all (fun c -> c >= '0' && c <= '9') cl) then Error 400
-                              else if String.length cl > 18 then Error 413
-                              else
-                                let n = int_of_string cl in
-                                if Int64.of_int n > max_body then Error 413 else Ok (false, n)
+                          | None, Some cl -> (
+                              match http_body_size cl with
+                              | None -> Error 400
+                              | Some n -> if n > count_of max_body then Error 413 else Ok (false, n))
                           | None, None -> Ok (false, 0)
                         in
                         match body with
@@ -18036,7 +18149,7 @@ let ws_new ~client ~max ~ping stop =
   let place () = { items = Queue.create (); capacity = 1L; receivers = By_order.empty; senders = By_order.empty } in
   { w_fd = None; w_client = client; w_max = count_of (Stdlib.max 1L max); w_ping = Stdlib.max 1L ping; w_stop = stop; w_gate = place (); w_flush = place ();
     w_poked = false; w_turn = None; w_taker = None; w_handled = false; w_head = Buffer.create 14; w_in_payload = false; w_left = 0; w_mask_at = 0;
-    w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_ready = None; w_out = ""; w_at = 0; w_queued = 0; w_written = 0;
+    w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_rest_at = 0; w_ready = None; w_out = ""; w_at = 0; w_queued = 0; w_written = 0;
     w_pong = None; w_pinged = false; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None;
     w_marks = Queue.create (); w_told = 0 }
 
@@ -18193,8 +18306,8 @@ let ws_framed ws =
       end
   | _ -> ()
 
-(* Looks at what came, until a message is ready: what is left. *)
-let ws_feed ws data =
+(* Looks at what came, data from there on, until a message is ready: w_rest is what is left. *)
+let ws_feed ws data from =
   let n = String.length data in
   let rec go i =
     if i >= n || ws.w_ready <> None || ws.w_close_got || ws.w_failing then i
@@ -18253,8 +18366,10 @@ let ws_feed ws data =
       go i
     end
   in
-  let used = go 0 in
-  if ws.w_failing then "" else String.sub data used (n - used)
+  let used = go from in
+  let left = used < n && not ws.w_failing in
+  ws.w_rest <- (if left then data else "");
+  ws.w_rest_at <- (if left then used else 0)
 
 let ws_hang_up ws =
   (match ws.w_fd with
@@ -18310,9 +18425,7 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
           ws_hang_up ws
         end
         else if reading && ws.w_rest <> "" then begin
-          let rest = ws.w_rest in
-          ws.w_rest <- "";
-          ws.w_rest <- ws_feed ws rest;
+          ws_feed ws ws.w_rest ws.w_rest_at;
           go reads
         end
         else begin
@@ -18343,7 +18456,7 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
             | k ->
                 ws.w_heard <- now;
                 ws.w_pinged <- false;
-                if not ws.w_failing then ws.w_rest <- ws_feed ws (Bytes.sub_string chunk 0 k);
+                if not ws.w_failing then ws_feed ws (Bytes.sub_string chunk 0 k) 0;
                 go (reads + 1)
             | exception Unix.Unix_error (e, _, _) when http_would_block e -> idle ()
             | exception Unix.Unix_error _ ->
@@ -18460,22 +18573,173 @@ let ws_upgrade (o : ws_open) ~minor meth headers =
   else if origin <> "" && not (List.mem origin o.o_origins) then Error ("Forbidden", [], "This origin is not one of those the WebSocket allows.")
   else Ok (ws_accept (get "sec-websocket-key"))
 
+(* What reading gives, up to a time: how many bytes, 0 once the connection ended. *)
+let http_read_until fd until into at room =
+  let rec read () =
+    match Unix.read fd into at room with
+    | n -> Ok n
+    | exception Unix.Unix_error (e, _, _) when http_would_block e ->
+        if Unix.gettimeofday () >= until then Error "TimeoutError"
+        else begin
+          wait_for (Socket (fd, false, until, None));
+          read ()
+        end
+    | exception Unix.Unix_error _ -> Ok 0
+  in
+  read ()
+
+(* A body, a request's or an answer's, as it is read: see the C runtime's vex_Body. *)
+type http_cut = At_size | At_digits | At_rest | At_line_end | At_data_cr | At_data_lf | At_trailer | At_end
+
+type http_body = {
+  mutable b_bytes : Bytes.t;
+  mutable b_length : int;
+  b_most : int;
+  b_max : int;
+  mutable b_left : int;
+  mutable b_around : int;
+  b_chunked : bool;
+  mutable b_at : http_cut;
+  mutable b_last : bool;
+  b_to_end : bool;
+  b_request : bool;
+}
+
+let http_body_around = 16384
+
+(* How many of the bytes left can go in the body's block, which grows when it is full. *)
+let http_body_room b =
+  let held = Bytes.length b.b_bytes in
+  if b.b_length = held then b.b_bytes <- Bytes.extend b.b_bytes 0 ((if held > b.b_most / 2 then b.b_most else held * 2) - held);
+  min (Bytes.length b.b_bytes - b.b_length) b.b_left
+
+(* Takes the bytes from i to n that are the body's, looking at each once: what the body came
+   to, and where what follows it starts. *)
+let rec http_body_take b from i n =
+  if b.b_left > 0 && b.b_at = At_data_cr && i < n then begin
+    let k = min (http_body_room b) (n - i) in
+    Bytes.blit from i b.b_bytes b.b_length k;
+    b.b_length <- b.b_length + k;
+    b.b_left <- b.b_left - k;
+    http_body_take b from (i + k) n
+  end
+  else if not b.b_chunked then ((if b.b_left > 0 then `More else if b.b_to_end then `Large else `Whole), i)
+  else if i = n then (`More, i)
+  else begin
+    let c = Bytes.get from i in
+    (* around: whether the byte is one the chunks do not need. *)
+    let go_on ?(around = b.b_last) at =
+      b.b_at <- at;
+      if around && b.b_request then b.b_around <- b.b_around + 1;
+      if b.b_around > b.b_length + http_body_around then `Bad else `More
+    in
+    let took =
+      match b.b_at with
+      | At_data_cr -> if c = '\r' then go_on At_data_lf else `Bad
+      | At_data_lf -> if c = '\n' then go_on At_size else `Bad
+      | (At_size | At_digits) when http_hex c >= 0 ->
+          (* A size that does not fit is over any limit. *)
+          if b.b_left lsr 57 > 0 then `Large
+          else begin
+            b.b_left <- (b.b_left * 16) + http_hex c;
+            go_on At_digits ~around:(b.b_left = 0)
+          end
+      | At_size -> `Bad
+      | At_digits when b.b_request && not (List.mem c [ '\r'; ';'; ' '; '\t' ]) -> `Bad
+      | At_digits | At_rest -> if c = '\r' then go_on At_line_end else if c = '\n' && b.b_request then `Bad else go_on At_rest ~around:true
+      | At_line_end when c <> '\n' -> if b.b_request then `Bad else go_on (if c = '\r' then At_line_end else At_rest) ~around:true
+      | At_line_end when b.b_last -> go_on At_trailer
+      | At_line_end ->
+          if b.b_left > b.b_max - b.b_length then `Large
+          else if b.b_left > 0 then go_on At_data_cr
+          else if not b.b_request then `Whole
+          else begin
+            b.b_last <- true;
+            go_on At_trailer ~around:false
+          end
+      | At_trailer -> if c = '\n' then `Bad else go_on (if c = '\r' then At_end else At_rest)
+      | At_end -> if c = '\n' then `Whole else `Bad
+    in
+    if took = `More then http_body_take b from (i + 1) n else (took, i + 1)
+  end
+
+(* The body of a request, or of an answer, up to a time, starting with the bytes of came from
+   i to n, which came with its head: its chunks, or as many bytes as size, or all until the
+   connection ends. Once whole, it comes with the bytes that follow it: where they are, and
+   from where to where. *)
+let http_body fd until ~request ~chunked ~size ~max came i n =
+  if (match size with Some n -> n > max | None -> false) then `Large
+  else begin
+    let to_end = size = None && not chunked in
+    let most = match size with Some n -> n | None -> if chunked || max = max_int then max else max + 1 in
+    let b =
+      { b_bytes = Bytes.create (min most (Int.max (n - i) (if size = None then 4096 else 65536))); b_length = 0; b_most = most; b_max = max;
+        b_left = (if chunked then 0 else most); b_around = 0; b_chunked = chunked; b_at = (if chunked then At_size else At_data_cr); b_last = false;
+        b_to_end = to_end; b_request = request }
+    in
+    let whole from i n =
+      `Whole ((if b.b_length = Bytes.length b.b_bytes then Bytes.unsafe_to_string b.b_bytes else Bytes.sub_string b.b_bytes 0 b.b_length), from, i, n)
+    in
+    (* Chunks are read here first; without any, a body is read right into its block. *)
+    let chunk = lazy (Bytes.create 65536) in
+    let rec go reads from n (took, i) =
+      match took with
+      | `Whole -> whole from i n
+      | (`Bad | `Large) as wrong -> wrong
+      | `More when reads = 16 ->
+          (* The other tasks go on meanwhile, also when more always came. *)
+          if Unix.gettimeofday () >= until then `Late
+          else begin
+            Effect.perform (Wait (Socket (fd, false, until, None)));
+            go 0 from n (`More, i)
+          end
+      | `More -> (
+          let room = if chunked then 65536 else http_body_room b in
+          let into = if chunked then Lazy.force chunk else b.b_bytes in
+          match http_read_until fd until into (if chunked then 0 else b.b_length) room with
+          | Error _ -> `Late
+          | Ok 0 -> if to_end then whole from n n else `Cut
+          | Ok n when chunked -> go (reads + 1) into n (http_body_take b into 0 n)
+          | Ok k ->
+              b.b_length <- b.b_length + k;
+              b.b_left <- b.b_left - k;
+              go (reads + 1) from n (http_body_take b from n n))
+    in
+    go 0 came n (http_body_take b came i n)
+  end
+
 (* One connection's task: requests one after the other, each given to the handler. ended
    closes it when the task is cancelled. *)
 let http_conn (_, max_body, header_ms, _) (stop : stop) (handler : http_request -> http_response) fd (ended : (unit -> unit) ref) =
-  let buf = ref "" in
-  let chunk = Bytes.create 65536 in
-  (* `Read, `Closed, `Again, or `Full past max bytes. *)
-  let read max =
-    if String.length !buf >= max then `Full
-    else
-      match Unix.read fd chunk 0 (min 65536 (max - String.length !buf)) with
-      | 0 -> `Closed
-      | k -> buf := !buf ^ Bytes.sub_string chunk 0 k; `Read
-      | exception Unix.Unix_error (e, _, _) when http_would_block e -> `Again
-      | exception Unix.Unix_error _ -> `Closed
+  (* What was read and not used yet: len bytes from at, the first seen ones not ending a head. *)
+  let data = ref (Bytes.create 4096) and at = ref 0 and len = ref 0 and seen = ref 0 in
+  let data_max = http_head_max + 1024 in
+  let read () =
+    if !at > 0 then Bytes.blit !data !at !data 0 !len;
+    at := 0;
+    if !len = Bytes.length !data then data := Bytes.extend !data 0 (data_max - !len);
+    match Unix.read fd !data !len (Bytes.length !data - !len) with
+    | 0 -> `Closed
+    | k -> len := !len + k; `Read
+    | exception Unix.Unix_error (e, _, _) when http_would_block e -> `Again
+    | exception Unix.Unix_error _ -> `Closed
   in
-  let drop n = buf := String.sub !buf n (String.length !buf - n) in
+  let drop n =
+    at := !at + n;
+    len := !len - n;
+    seen := 0
+  in
+  (* A client that always sends more, or always takes more, still lets the other tasks go
+     on: after 16 reads, writes or requests without a wait, like in the C runtime. *)
+  let busy = ref 0 in
+  let long () = incr busy; !busy > 16 in
+  let turn () = busy := 0; let_others_go () in
+  (* Gives whether the time is over, and nothing came. *)
+  let wait ?stop write until =
+    busy := 0;
+    wait_for (Socket (fd, write, until, stop));
+    Unix.gettimeofday () >= until && not (fd_ready ~write fd)
+  in
   (* Gives whether everything was written. *)
   let write s =
     let n = String.length s in
@@ -18483,10 +18747,11 @@ let http_conn (_, max_body, header_ms, _) (stop : stop) (handler : http_request 
       if off >= n then true
       else
         match Unix.single_write_substring fd s off (n - off) with
-        | k -> go (off + k) (ms_later header_ms)
-        | exception Unix.Unix_error (e, _, _) when http_would_block e ->
-            wait_for (Socket (fd, true, until, None));
-            if Unix.gettimeofday () >= until && not (fd_ready ~write:true fd) then false else go off until
+        | k ->
+            let until = ms_later header_ms in
+            if off + k < n && long () then turn ();
+            go (off + k) until
+        | exception Unix.Unix_error (e, _, _) when http_would_block e -> (not (wait true until)) && go off until
         | exception Unix.Unix_error _ -> false
     in
     go 0 (ms_later header_ms)
@@ -18500,12 +18765,11 @@ let http_conn (_, max_body, header_ms, _) (stop : stop) (handler : http_request 
       (try Unix.shutdown fd Unix.SHUTDOWN_SEND with Unix.Unix_error _ -> ());
       let until = ms_later 1000L in
       let rec linger () =
-        match Unix.read fd chunk 0 65536 with
+        match Unix.read fd !data 0 (Bytes.length !data) with
         | 0 -> ()
-        | _ -> linger ()
-        | exception Unix.Unix_error (e, _, _) when http_would_block e ->
-            wait_for (Socket (fd, false, until, None));
-            if Unix.gettimeofday () < until || fd_ready fd then linger ()
+        | _ when not (long ()) -> linger ()
+        | _ -> if Unix.gettimeofday () < until then (turn (); linger ())
+        | exception Unix.Unix_error (e, _, _) when http_would_block e -> if not (wait false until) then linger ()
         | exception Unix.Unix_error _ -> ()
       in
       linger ()
@@ -18514,88 +18778,53 @@ let http_conn (_, max_body, header_ms, _) (stop : stop) (handler : http_request 
   in
   let rec next_request () =
     let until = ms_later header_ms in
-    let rec head () =
-      let skip = http_index_from !buf 0 (fun c -> c <> '\r' && c <> '\n') in
-      if skip > 0 then drop skip;
-      match http_find !buf "\r\n\r\n" 0 with
-      | Some i -> if i + 4 > 16384 + 2 then `Refuse 431 else `Head (i + 4)
+    if long () then turn ();
+    let rec head late =
+      while !len > 0 && (match Bytes.get !data !at with '\r' | '\n' -> true | _ -> false) do drop 1 done;
+      match http_head_end !data !at !len !seen with
+      | Some e -> if e > http_head_max + 2 then `Refuse 431 else `Head e
       | None ->
-          if String.length !buf > 16384 then `Refuse 431
-          else if Unix.gettimeofday () >= until || (stop.fired && !buf = "") then if !buf = "" then `Close else `Refuse 408
-          else (
-            match read (16384 + 1024) with
+          seen := !len;
+          if !len > http_head_max then `Refuse 431
+          else if late || (stop.fired && !len = 0) then if !len = 0 then `Close else `Refuse 408
+          else if long () then
+            if Unix.gettimeofday () >= until then head true
+            else begin
+              turn ();
+              head false
+            end
+          else
+            match read () with
             | `Closed -> `Close
-            | `Read | `Full -> head ()
-            | `Again ->
-                wait_for (Socket (fd, false, until, if !buf = "" then Some stop else None));
-                head ())
+            | `Read -> head false
+            | `Again -> head (wait ?stop:(if !len = 0 then Some stop else None) false until)
     in
-    match head () with
+    match head false with
     | `Close -> close ()
     | `Refuse code -> refuse code
     | `Head end_ -> (
-        match http_parse_head (String.sub !buf 0 (end_ - 2)) max_body with
+        match http_parse_head (Bytes.sub_string !data !at (end_ - 2)) max_body with
         | Error code -> refuse code
         | Ok (h, go_on) -> (
             if go_on then ignore (try Unix.single_write_substring fd "HTTP/1.1 100 Continue\r\n\r\n" 0 25 with Unix.Unix_error _ -> 0);
             drop end_;
-            let until = ms_later header_ms in
-            let body = Buffer.create 64 in
-            let trailers = ref false in
-            (* `Done used, `More, or `Refuse code. *)
-            let rec decode () =
-              if not h.h_chunked then if String.length !buf < h.h_length then `More else (Buffer.add_string body (String.sub !buf 0 h.h_length); `Done h.h_length)
-              else
-                match http_find !buf "\r\n" 0 with
-                | None -> if String.length !buf > 4096 then `Refuse 400 else `More
-                | Some eol ->
-                    if !trailers then (
-                      drop (eol + 2);
-                      if eol = 0 then `Done 0 else decode ())
-                    else
-                      let line = String.sub !buf 0 eol in
-                      let digits = http_index_from line 0 (fun c -> http_hex c < 0) in
-                      if digits = 0 || (digits < eol && not (List.mem line.[digits] [ ';'; ' '; '\t' ])) then `Refuse 400
-                      else if digits > 15 then `Refuse 413
-                      else
-                        let size = int_of_string ("0x" ^ String.sub line 0 digits) in
-                        if size = 0 then (
-                          drop (eol + 2);
-                          trailers := true;
-                          decode ())
-                        else if Int64.of_int (Buffer.length body + size) > max_body then `Refuse 413
-                        else
-                          let need = eol + 2 + size + 2 in
-                          if String.length !buf < need then `More
-                          else if String.sub !buf (need - 2) 2 <> "\r\n" then `Refuse 400
-                          else (
-                            Buffer.add_string body (String.sub !buf (eol + 2) size);
-                            drop need;
-                            decode ())
-            in
-            let limit = min (if h.h_chunked then count_of max_body else h.h_length) (max_int - 20480) + 20480 in
-            let rec read_body () =
-              match decode () with
-              | `Done used -> `Done used
-              | `Refuse code -> `Refuse code
-              | `More -> (
-                  if Unix.gettimeofday () >= until then `Refuse 408
-                  else
-                    match read limit with
-                    | `Closed -> `Close
-                    | `Full -> `Refuse 413
-                    | `Read -> read_body ()
-                    | `Again ->
-                        wait_for (Socket (fd, false, until, None));
-                        read_body ())
-            in
-            match read_body () with
-            | `Close -> close ()
-            | `Refuse code -> refuse code
-            | `Done used ->
-                drop used;
+            let size = if h.h_chunked then None else Some h.h_length in
+            match http_body fd (ms_later header_ms) ~request:true ~chunked:h.h_chunked ~size ~max:(count_of max_body) !data !at (!at + !len) with
+            | `Cut -> close ()
+            | `Bad -> refuse 400
+            | `Large -> refuse 413
+            | `Late -> refuse 408
+            | `Whole (body, from, i, n) ->
+                (* What came after the body is for the next request. *)
+                len := n - i;
+                if from == !data then at := i
+                else begin
+                  at := 0;
+                  if !len > Bytes.length !data then data := Bytes.create (max !len data_max);
+                  Bytes.blit from i !data 0 !len
+                end;
                 let request =
-                  { r_method = h.h_method; r_url = None; r_path = h.h_path; r_query = h.h_query; r_headers = h.h_headers; r_body = Buffer.contents body }
+                  { r_method = h.h_method; r_url = None; r_path = h.h_path; r_query = h.h_query; r_headers = h.h_headers; r_body = body }
                 in
                 let response = handler request in
                 let closing = (not h.h_keep) || stop.fired in
@@ -18610,7 +18839,7 @@ let http_conn (_, max_body, header_ms, _) (stop : stop) (handler : http_request 
                     else begin
                       let ws = ws_new ~client:false ~max:o.o_max ~ping:o.o_ping (Some stop) in
                       ended := (fun () -> ws_end ws);
-                      ws_pump ws fd !buf (fun () -> o.o_handler ws)
+                      ws_pump ws fd (Bytes.sub_string !data !at !len) (fun () -> o.o_handler ws)
                     end
                 | _ ->
                 let text =
@@ -18930,21 +19159,6 @@ let http_write_until fd out until =
   in
   write 0 0
 
-(* What reading gives, up to a time: how many bytes, 0 once the connection ended. *)
-let http_read_until fd until into at room =
-  let rec read () =
-    match Unix.read fd into at room with
-    | n -> Ok n
-    | exception Unix.Unix_error (e, _, _) when http_would_block e ->
-        if Unix.gettimeofday () >= until then Error "TimeoutError"
-        else begin
-          wait_for (Socket (fd, false, until, None));
-          read ()
-        end
-    | exception Unix.Unix_error _ -> Ok 0
-  in
-  read ()
-
 (* The code of the status line a head starts with, or 0 when it is not one of HTTP/1.x. *)
 let http_answer_code head =
   let line = String.sub head 0 (Option.get (http_find head "\r\n" 0)) in
@@ -19001,87 +19215,10 @@ let http_answer_headers head =
   let block = String.sub head from (String.length head - 2 - from) in
   if String.fold_left (fun n c -> if c = '\n' then n + 1 else n) 0 block > http_answer_lines_max then None else http_header_lines block
 
-(* The size a content-length says, or None. One that does not fit is over any limit. *)
-let http_body_size text =
-  if text = "" || String.exists (fun c -> c < '0' || c > '9') text then None
-  else Some (String.fold_left (fun n c -> if n > 100_000_000_000_000_000 then max_int else (n * 10) + Char.code c - 48) 0 text)
-
-(* The body of an answer, up to a time, starting with the bytes that came with its head: its
-   chunks, or as many bytes as size, or all until the connection ends. It is read into one
-   block, which grows as it comes, whatever the server says its size is, each byte being
-   looked at once. A body of more than max bytes is refused before any of it is read when the
-   server says its size, or the size of the chunk that goes over; without a size, once one
-   byte over the limit came. *)
-let http_body fd until ~chunked ~size ~max rest =
-  if (match size with Some n -> n > max | None -> false) then Error "ResponseTooLargeError"
-  else
-  let to_end = size = None && not chunked in
-  let most = match size with Some n -> n | None -> if chunked || max = max_int then max else max + 1 in
-  let body = ref (Bytes.create (min most (Int.max (String.length rest) (if size = None then 4096 else 65536)))) and length = ref 0 in
-  let whole = if to_end then `Large else `Whole in
-  (* How many bytes come before the next chunk, or the end; and where it is between two chunks. *)
-  let left = ref (if chunked then 0 else most) and at = ref (if chunked then `Size else `Data_cr) in
-  (* How many of the bytes left can go in the block, which grows when it is full. *)
-  let room () =
-    let held = Bytes.length !body in
-    if !length = held then body := Bytes.extend !body 0 ((if held > most / 2 then most else held * 2) - held);
-    min (Bytes.length !body - !length) !left
-  in
-  let rec take from i n =
-    if i = n then if !left = 0 && not chunked then whole else `More
-    else if !left > 0 && !at = `Data_cr then begin
-      let k = min (room ()) (n - i) in
-      Bytes.blit from i !body !length k;
-      length := !length + k;
-      left := !left - k;
-      take from (i + k) n
-    end
-    else if not chunked then whole
-    else
-      let c = Bytes.get from i in
-      let go_on next = at := next; take from (i + 1) n in
-      match !at with
-      | `Data_cr -> if c = '\r' then go_on `Data_lf else `Bad
-      | `Data_lf -> if c = '\n' then go_on `Size else `Bad
-      | `Size when http_hex c < 0 -> `Bad
-      | (`Size | `Digits) when http_hex c >= 0 ->
-          (* A size that does not fit is over any limit. *)
-          left := if !left lsr 57 > 0 then max_int else (!left * 16) + http_hex c;
-          go_on `Digits
-      | `Size | `Digits | `Rest -> go_on (if c = '\r' then `Line_end else `Rest)
-      | `Line_end when c <> '\n' -> go_on (if c = '\r' then `Line_end else `Rest)
-      | `Line_end -> if !left > max - !length then `Large else if !left = 0 then `Whole else go_on `Data_cr
-  in
-  let chunk = if chunked then Bytes.create 65536 else Bytes.empty in
-  let rec go reads took =
-    match took with
-    | `Whole -> Ok (if !length = Bytes.length !body then Bytes.unsafe_to_string !body else Bytes.sub_string !body 0 !length)
-    | `Bad -> Error "InvalidResponseError"
-    | `Large -> Error "ResponseTooLargeError"
-    | `More when reads = 16 ->
-        (* The other tasks go on meanwhile, also when more always came. *)
-        if Unix.gettimeofday () >= until then Error "TimeoutError"
-        else begin
-          Effect.perform (Wait (Socket (fd, false, until, None)));
-          go 0 `More
-        end
-    | `More -> (
-        let room = if chunked then 65536 else room () in
-        match http_read_until fd until (if chunked then chunk else !body) (if chunked then 0 else !length) room with
-        | Error e -> Error e
-        | Ok 0 -> go reads (if to_end then `Whole else `Bad)
-        | Ok n when chunked -> go (reads + 1) (take chunk 0 n)
-        | Ok n ->
-            length := !length + n;
-            left := !left - n;
-            go (reads + 1) (if !left = 0 then whole else `More))
-  in
-  go 0 (take (Bytes.unsafe_of_string rest) 0 (String.length rest))
-
 (* request.send(within =, max_body_size =): connects, writes the request, reads the response. *)
 let http_send (r : http_request) (ms : int64) (max_body : int64) =
   if not !http_network then raise No_network;
-  let until = ms_later ms and max = count_of max_body in
+  let until = ms_later ms in
   let ( let* ) = Result.bind in
   let answer =
     let* host, authority, port, target = Option.to_result ~none:"InvalidUrlError" (http_url (Option.value ~default:"" r.r_url)) in
@@ -19099,14 +19236,20 @@ let http_send (r : http_request) (ms : int64) (max_body : int64) =
     let* () = http_write_until fd (Buffer.contents b) until in
     let* code, head, rest = http_answer fd until ~max:http_answer_head_max ~upgrade:false in
     let* headers = Option.to_result ~none:"InvalidResponseError" (http_answer_headers head) in
+    let read ~chunked size =
+      match http_body fd until ~request:false ~chunked ~size ~max:(count_of max_body) (Bytes.unsafe_of_string rest) 0 (String.length rest) with
+      | `Whole (body, _, _, _) -> Ok body
+      | `Large -> Error "ResponseTooLargeError"
+      | `Late -> Error "TimeoutError"
+      | `Bad | `Cut -> Error "InvalidResponseError"
+    in
     let* body =
       if is_head || code = 204 || code = 304 then Ok ""
       else
         match (List.assoc_opt "transfer-encoding" headers, List.assoc_opt "content-length" headers) with
-        | Some te, _ when String.lowercase_ascii te = "chunked" -> http_body fd until ~chunked:true ~size:None ~max rest
-        | _, Some length -> (
-            match http_body_size length with None -> Error "InvalidResponseError" | size -> http_body fd until ~chunked:false ~size ~max rest)
-        | _ -> http_body fd until ~chunked:false ~size:None ~max rest
+        | Some te, _ when String.lowercase_ascii te = "chunked" -> read ~chunked:true None
+        | _, Some length -> ( match http_body_size length with None -> Error "InvalidResponseError" | size -> read ~chunked:false size)
+        | _ -> read ~chunked:false None
     in
     Ok { s_status = http_status_like code; s_broken = false; s_headers = headers; s_body = body; s_open = None }
   in

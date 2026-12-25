@@ -1,3 +1,5 @@
+texts hashed as SipHash-1-3 does: 7
+keys chosen for one slot: few compared, another process hashes otherwise
 thousands of maps, 0 wrong
 100000 items: few moves, all there: yes, room to spare below half: yes
 exit 0
