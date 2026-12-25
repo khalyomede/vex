@@ -1,0 +1,36 @@
+Formatted main.vex
+exit 0
+== ./main.vex
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import String
+
+variable broken: Duration = Duration(
+    value = 10,
+    unit = DurationUnit.Seconds
+)
+
+variable one_line: Duration = Duration(value = 10, unit = DurationUnit.Seconds)
+
+variable after_function: List<Integer> = [1, 2].map(
+    with = function (item: Integer): Integer {
+        return item
+    }
+)
+
+variable after_text: List<String> = """
+    a,b
+    """.split(
+    separator = ","
+)
+
+variable list: List<Integer> = [
+    1,
+    2
+]
+
+return 0
