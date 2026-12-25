@@ -7295,7 +7295,7 @@ variable logo: Result<Bytes, FileReadError> = await File(path = Path(value = "lo
 
 ##### create (File)
 
-Makes a new file holding the text. It fails with a `FileAlreadyExistsError` when a file is already there, and never replaces it: use [overwrite](#overwrite-file) for that. The folder that holds it must exist: see [create (Directory)](#create-directory).
+Makes a new file holding the text. It fails with a `FileAlreadyExistsError` when a file is already there, and never replaces it: use [overwrite](#overwrite-file) for that. The folder that holds it must exist: see [create (Directory)](#create-directory). A file that could not be written whole, like on a full disk, is removed, so `create` can be called again.
 
 <!-- skip -->
 ```typescript
@@ -7392,7 +7392,7 @@ variable configured: Boolean = await File(path = Path(value = "config.json")).ex
 
 ##### copy (File)
 
-Copies the file to a new one. It fails with a `FileAlreadyExistsError` when the destination exists, and never replaces it. A copy that fails halfway is removed.
+Copies the file to a new one. It fails with a `FileAlreadyExistsError` when the destination exists, and never replaces it. The copy has the permissions of the file, so a script can still be executed. A copy that fails halfway is removed.
 
 <!-- skip -->
 ```typescript

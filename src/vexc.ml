@@ -14931,11 +14931,14 @@ static Result_String_Error vex_File_content(const char *path) {
   vex_free(b.items);
   return (Result_String_Error){ 0, 0, vex_fs_kind(VEX_KIND_NotUtf8TextError) };
 }
+/* A new file: one that could not be written whole is removed. */
 static Result_Nothing_Error vex_File_create(const char *path, const char *content) {
   VexError e;
   int fd = vex_file_open_new(path, 0666, &e);
   if (fd < 0) return vex_fs_result(e);
-  return vex_fs_result(vex_close_written(fd, vex_write_all(fd, (const unsigned char *)content, strlen(content))));
+  e = vex_close_written(fd, vex_write_all(fd, (const unsigned char *)content, strlen(content)));
+  if (e.kind) unlink(path);
+  return vex_fs_result(e);
 }
 /* How many times the program changed what a file holds or where a path leads. Adding at
    the end of a file does not count: what was read of it before is still there. */
@@ -18008,16 +18011,18 @@ let fs_read p =
         let ic = open_in_bin p in
         Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () -> In_channel.input_all ic))
 
-let fs_output p flag content =
-  let oc = open_out_gen [ Open_wronly; Open_binary; Open_creat; flag ] 0o666 p in
+let fs_output oc content =
   Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () -> output_string oc content; close_out oc)
 
-(* Never a file that exists. *)
-let fs_create p content =
+(* Never a file that exists. One that could not be written whole is removed. *)
+let fs_create ?(permissions = 0o666) p content =
   if Sys.file_exists p then Error (if fs_is_directory p then "NotAFileError" else "FileAlreadyExistsError")
     (* Checked first, since the playground's memory would make the folder. *)
   else if not (fs_is_directory (Filename.dirname p)) then Error "ParentDirectoryNotFoundError"
-  else fs_try ~not_found:"ParentDirectoryNotFoundError" (fun () -> fs_output p Open_excl content)
+  else fs_try ~not_found:"ParentDirectoryNotFoundError" (fun () ->
+      let oc = open_out_gen [ Open_wronly; Open_binary; Open_creat; Open_excl ] permissions p in
+      try fs_output oc content
+      with failed -> (try Sys.remove p with Sys_error _ -> ()); raise failed)
 
 (* Changes a file, only one that exists. *)
 let fs_change p f =
@@ -18035,7 +18040,7 @@ let fs_overwrite p content =
   fs_change p (fun () ->
       try replace_file ~over:has_writer p content
       (* The playground's files, in memory: there is one text, and no disk to be full. *)
-      with Failure _ -> fs_output p Open_trunc content)
+      with Failure _ -> fs_output (open_out_bin p) content)
 
 (* Adds a text at the end of a file opened with O_APPEND, without a buffer: all of it, or
    nothing. When only a part fits on the disk, it is taken back, unless another program wrote
@@ -18064,16 +18069,14 @@ let fs_append p content =
       let fd = Unix.openfile p [ Unix.O_WRONLY; Unix.O_APPEND; Unix.O_CLOEXEC ] 0 in
       closing fd (fun () -> fs_add fd content))
 
+(* The copy has the same permissions, so a script can still be executed. The playground's
+   files, in memory, have none. *)
 let fs_copy p q =
   match fs_read p with
   | Error e -> Error e
-  | Ok content -> (
-      match fs_create q content with
-      | Error e ->
-          (* A copy that failed while writing is removed. *)
-          if e <> "FileAlreadyExistsError" && e <> "NotAFileError" && Sys.file_exists q then (try Sys.remove q with Sys_error _ -> ());
-          Error e
-      | Ok () -> Ok ())
+  | Ok content ->
+      let permissions = match Unix.stat p with st -> st.st_perm land 0o777 | exception (Unix.Unix_error _ | Failure _) -> 0o666 in
+      fs_create ~permissions q content
 
 (* On another disk, the file is copied, then the first one is deleted. *)
 let fs_move p q =

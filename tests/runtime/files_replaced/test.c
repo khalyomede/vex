@@ -168,6 +168,28 @@ int main(void) {
     change("append", 512, 0);
     look();
 
+    printf("a new file, of which a part fits, then a short one\n");
+    prepare("", 0644);
+    unlink("folder/notes.txt");
+    change("create", 512, 0);
+    look();
+    printf("a new file, when there is one: it stays\n");
+    change("create", 512, 0);
+    look();
+
+    printf("copied, with the same permissions\n");
+    prepare("a script", 0751);
+    change("copy", 0, 0);
+    show("other/copy.txt");
+    prepare("only to be read", 0444);
+    change("copy", 0, 0);
+    show("other/copy.txt");
+    printf("a copy of which a part fits: none is left\n");
+    prepare(text, 0644);
+    if (system("cat folder/notes.txt folder/notes.txt > other/both && mv other/both folder/notes.txt")) printf("cannot prepare\n");
+    change("copy", 512, 0);
+    show("other/copy.txt");
+
     printf("no disk to fill\n");
     prepare("", 0644);
     if (unlink("folder/notes.txt") != 0 || symlink("/dev/full", "folder/notes.txt") != 0) printf("cannot link\n");
