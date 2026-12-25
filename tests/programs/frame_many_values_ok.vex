@@ -1,0 +1,139 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Shelf {
+    name: String
+}
+
+// Holds more than 64 texts over its awaits: each way out releases the ones alive there.
+async function (shelf: Shelf) read(count: Integer, pause: Duration): Result<String, OverflowError> {
+    variable text0: String = "${shelf.name} 0"
+    variable text1: String = "${shelf.name} 1"
+    variable text2: String = "${shelf.name} 2"
+    variable text3: String = "${shelf.name} 3"
+    variable text4: String = "${shelf.name} 4"
+    variable text5: String = "${shelf.name} 5"
+    variable text6: String = "${shelf.name} 6"
+    variable text7: String = "${shelf.name} 7"
+    variable text8: String = "${shelf.name} 8"
+    variable text9: String = "${shelf.name} 9"
+    variable text10: String = "${shelf.name} 10"
+    variable text11: String = "${shelf.name} 11"
+    variable text12: String = "${shelf.name} 12"
+    variable text13: String = "${shelf.name} 13"
+    variable text14: String = "${shelf.name} 14"
+    variable text15: String = "${shelf.name} 15"
+    variable text16: String = "${shelf.name} 16"
+    variable text17: String = "${shelf.name} 17"
+    variable text18: String = "${shelf.name} 18"
+    variable text19: String = "${shelf.name} 19"
+    variable text20: String = "${shelf.name} 20"
+    variable text21: String = "${shelf.name} 21"
+    variable text22: String = "${shelf.name} 22"
+    variable text23: String = "${shelf.name} 23"
+    variable text24: String = "${shelf.name} 24"
+    variable text25: String = "${shelf.name} 25"
+    variable text26: String = "${shelf.name} 26"
+    variable text27: String = "${shelf.name} 27"
+    variable text28: String = "${shelf.name} 28"
+    variable text29: String = "${shelf.name} 29"
+    variable text30: String = "${shelf.name} 30"
+    variable text31: String = "${shelf.name} 31"
+    variable text32: String = "${shelf.name} 32"
+    variable text33: String = "${shelf.name} 33"
+    variable text34: String = "${shelf.name} 34"
+    variable text35: String = "${shelf.name} 35"
+    variable text36: String = "${shelf.name} 36"
+    variable text37: String = "${shelf.name} 37"
+    variable text38: String = "${shelf.name} 38"
+    variable text39: String = "${shelf.name} 39"
+    variable text40: String = "${shelf.name} 40"
+    variable text41: String = "${shelf.name} 41"
+    variable text42: String = "${shelf.name} 42"
+    variable text43: String = "${shelf.name} 43"
+    variable text44: String = "${shelf.name} 44"
+    variable text45: String = "${shelf.name} 45"
+    variable text46: String = "${shelf.name} 46"
+    variable text47: String = "${shelf.name} 47"
+    variable text48: String = "${shelf.name} 48"
+    variable text49: String = "${shelf.name} 49"
+    variable text50: String = "${shelf.name} 50"
+    variable text51: String = "${shelf.name} 51"
+    variable text52: String = "${shelf.name} 52"
+    variable text53: String = "${shelf.name} 53"
+    variable text54: String = "${shelf.name} 54"
+    variable text55: String = "${shelf.name} 55"
+    variable text56: String = "${shelf.name} 56"
+    variable text57: String = "${shelf.name} 57"
+    variable text58: String = "${shelf.name} 58"
+    variable text59: String = "${shelf.name} 59"
+    variable text60: String = "${shelf.name} 60"
+    variable text61: String = "${shelf.name} 61"
+    variable text62: String = "${shelf.name} 62"
+    variable text63: String = "${shelf.name} 63"
+    variable text64: String = "${shelf.name} 64"
+    variable text65: String = "${shelf.name} 65"
+    variable text66: String = "${shelf.name} 66"
+    variable text67: String = "${shelf.name} 67"
+    variable text68: String = "${shelf.name} 68"
+    variable text69: String = "${shelf.name} 69"
+
+    await Clock.sleep(duration = pause)
+
+    variable more: Integer = try count.plus(value = 1)
+    variable half: String = "${text0} ${text2} ${text4} ${text6} ${text8} ${text10} ${text12} ${text14} ${text16} ${text18} ${text20} ${text22} ${text24} ${text26} ${text28} ${text30} ${text32} ${text34} ${text36} ${text38} ${text40} ${text42} ${text44} ${text46} ${text48} ${text50} ${text52} ${text54} ${text56} ${text58} ${text60} ${text62} ${text64} ${text66} ${text68}"
+
+    await Clock.sleep(duration = pause)
+
+    return Result.Ok(value = "${more}: ${half} ${text1} ${text3} ${text5} ${text7} ${text9} ${text11} ${text13} ${text15} ${text17} ${text19} ${text21} ${text23} ${text25} ${text27} ${text29} ${text31} ${text33} ${text35} ${text37} ${text39} ${text41} ${text43} ${text45} ${text47} ${text49} ${text51} ${text53} ${text55} ${text57} ${text59} ${text61} ${text63} ${text65} ${text67} ${text69}")
+}
+
+async function (shelf: Shelf) show(count: Integer): Result<Nothing, OutputError> {
+    variable read: Result<String, OverflowError> = await shelf.read(count = count, pause = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    variable text: String = match read {
+        Result.Ok(text: String) -> text
+        Result.Error(error: OverflowError) -> error.message()
+    }
+
+    return await Output.log(message = text)
+}
+
+variable shelf: Shelf = Shelf(name = "book")
+variable first: Result<Nothing, OutputError> = await shelf.show(count = 1)
+
+// The try fails, half way.
+variable second: Result<Nothing, OutputError> = await shelf.show(count = 9223372036854775807)
+
+// Cancelled at its first await, while it holds every text.
+variable slow: Task<Result<String, OverflowError>> = spawn shelf.read(count = 1, pause = Duration(value = 20, unit = DurationUnit.Seconds))
+
+variable late: String = match await slow(within = Duration(value = 5, unit = DurationUnit.Milliseconds)) {
+    Result.Ok -> "read"
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+variable third: Result<Nothing, OutputError> = await Output.log(message = late)
+
+return match first {
+    Result.Ok -> match second {
+        Result.Ok -> match third {
+            Result.Ok -> 0
+            Result.Error -> 1
+        }
+        Result.Error -> 1
+    }
+    Result.Error -> 1
+}

@@ -17,6 +17,9 @@
 # compiler on purpose, run with --update and review the changes to the .expected files
 # with git diff.
 #
+# A few programs are then compiled with vexc --quick too ("quick <name>"), and must print
+# and free the same: see near the end of this file.
+#
 # Every compiled program must free everything: it says how many values it left alive
 # when it ended (through VEX_LEAKS), and any left fails its test. A test named loop_...
 # runs a loop for many rounds, and fails when more than 1000 values were alive at once;
@@ -173,10 +176,11 @@ stopped() {
   printf '%s\n' "$out"
 }
 
-# result <folder> <file>: compiles the file inside the folder, and prints the compiler's
-# message, or the program's output and exit code.
+# result <folder> <file> [<option>]: compiles the file inside the folder, with the option of
+# vexc when there is one, and prints the compiler's message, or the program's output and
+# exit code.
 result() {
-  out=$(cd "$1" && vexc "$2" 2>&1)
+  out=$(cd "$1" && vexc $3 "$2" 2>&1)
   binary="$1/${2%.vex}"
   if [ -x "$binary" ] && stopping "$1" "$2"; then
     rm -f "$work/alive"
@@ -254,6 +258,11 @@ lsp() {
     | if [ $times -gt 1 ]; then uniq -c | sed 's/^ *//'; else cat; fi)
 }
 
+# quick <folder> <file>: the same, compiled with vexc --quick.
+quick() {
+  result "$1" "$2" --quick
+}
+
 # compare <name> <expected file> <actual>: counts a pass or a failure.
 compare() {
   if [ -f "$2" ] && [ "$(cat "$2")" = "$3" ]; then
@@ -271,13 +280,13 @@ compare() {
   fi
 }
 
-# check <name> <expected file> <folder> <file> [<how>]: how is result, todos or formats.
+# check <name> <expected file> <folder> <file> [<how>]: how is result, quick, todos or formats.
 check() {
   selected "$1" || return 0
   rm -f "$work/alive"
   actual=$(${5:-result} "$3" "$4")
   # What a compiled program left alive. The file is gone when the program did not run.
-  if [ -z "$5" ] && [ -f "$work/alive" ]; then
+  if [ "${5:-quick}" = quick ] && [ -f "$work/alive" ]; then
     alive=$(sed -n 1p "$work/alive")
     if [ "$alive" != "0" ]; then
       failed=$((failed + 1))
@@ -288,7 +297,7 @@ check() {
     # the next one, so the values alive at once stay few, whatever the number of rounds.
     peak=$(sed -n 2p "$work/alive")
     case "$1" in
-      loop_*)
+      loop_* | "quick loop_"*)
         if [ "$peak" -gt 1000 ]; then
           failed=$((failed + 1))
           failures="$failures $1"
@@ -340,6 +349,15 @@ for file in "$root"/tests/programs/*.vex; do
     done
   fi
 done
+
+# Programs compiled with vexc --quick too: calls going deep then too deep, loops, values
+# holding others many levels down, errors, tasks, files, then a server and its client.
+if [ $update -eq 0 ]; then
+  for name in deep_calls_stop loop_countdown_ok loop_failing_ok rc_nested_ok frame_many_values_ok crowd_cancel_ok files_ok http_json_ok; do
+    mkdir "$work/q_$name" && cp "$root/tests/programs/$name.vex" "$work/q_$name/"
+    check "quick $name" "$root/tests/programs/$name.expected" "$work/q_$name" "$name.vex" quick
+  done
+fi
 
 for dir in "$root"/tests/projects/*/; do
   name=$(basename "$dir")
@@ -410,9 +428,10 @@ for dir in "$root"/tests/output/*/; do
 done
 
 # runtime <folder> <file>: test.c built with the runtime vexc wrote for main.vex, what it
-# prints, its exit code, and how many values it left alive.
+# prints, its exit code, and how many values it left alive. With VEX_WHOLE_RUNTIME, vexc
+# writes all of the runtime, not only what main.vex uses.
 runtime() {
-  (cd "$1" && vexc main.vex >/dev/null 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o test "$2" -lm 2>&1 | grep error)
+  (cd "$1" && VEX_WHOLE_RUNTIME=1 vexc main.vex >/dev/null 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o test "$2" -lm 2>&1 | grep error)
   rm -f "$work/alive"
   (cd "$1" && VEX_LEAKS="$work/alive" ./test 2>&1; echo "exit $?")
   echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"

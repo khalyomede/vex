@@ -326,6 +326,8 @@ vexc main.vex
 ./main
 ```
 
+While you work on it, `vexc --quick main.vex` [compiles it sooner](#compile-a-program).
+
 > [!WARNING]
 > The program runs only on the kind of system it was compiled on: compiled on macOS, it runs on macOS, not on Linux or Windows.
 
@@ -447,6 +449,26 @@ vexc main.vex
 ```
 
 It also leaves the generated C code next to it, in `main.c`.
+
+While you work on a program, `--quick` compiles it sooner:
+
+```bash
+vexc --quick main.vex
+```
+
+The program does the same, with the same messages, the same memory freed at the same time, and calls that go as deep. The C compiler only spends less time making it fast:
+
+| | `vexc` | `vexc --quick` |
+| --- | --- | --- |
+| Compiling a small program | 0.07 s | 0.05 s |
+| Compiling a chat server | 0.8 s | 0.3 s |
+| Running a server | | about as fast |
+| Running a program that computes, or makes many texts | | up to 1.7 times slower |
+
+Leave `--quick` out for the program you give to others, or keep running.
+
+> [!NOTE]
+> These times were measured with GCC, the C compiler of most Linux systems and of the Docker image. With Clang, the one of macOS, `--quick` saves less: about a fifth of the time.
 
 > [!NOTE]
 > When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are. A mistyped name comes with the closest one that exists, like `Output has no function "lgo". Did you mean 'log'?`
@@ -9027,7 +9049,7 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - [ ] **A `Maybe` without a block of its own**: each `Maybe.Some` takes memory, even for an `Integer`, and most are read at once and freed. Without it, reading a list with `get` is about 10 times faster. A type holding itself, like a `Node` with a `Maybe<Node>`, still needs the block.
     - [ ] **More functions in place**: `without`, `filter`, `map`, and `union`, `intersection` and `difference` on sets always make a new list, map or set, even when nothing else uses the first one. A text growing in a loop is copied each time too.
     - [ ] **JSON read straight into your types**: `parse_json` first reads the whole text into a tree, then makes your values from it, so both are in memory at once.
-    - [ ] **Functions with very many variables**: the time to compile one grows faster than its size. One function with 1,500 variables takes 9 seconds, before the C compiler starts.
+    - [ ] **Functions with very many `try`**: each `try` of a function that is not async writes the releases of all its variables again, so the time the C compiler takes grows faster than the function. One with 800 variables and 400 `try` takes 5 seconds.
     - to discuss: short texts kept in the variable itself, up to 15 bytes, without memory of their own. Every built-in reading a text would change, and texts of all sizes would be a little slower to read;
     - to discuss: a `${...}` written straight into the output, a file or a response, without making the text first. Making it takes about a tenth of the time of writing it, so there is little to win, except for very large texts;
     - to discuss: instructions working on 16 bytes at once, or more (SIMD), to check texts, read JSON and search in a text. Checking texts already works on 8 bytes at once, in plain C, which is most of the gain. They would need code for each kind of processor.

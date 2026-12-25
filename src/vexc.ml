@@ -2,6 +2,7 @@
 
    Build:  ocamlopt -I +unix unix.cmxa src/vexc.ml -o vexc
    Use:    ./vexc main.vex && ./main
+           ./vexc --quick main.vex compiles sooner a program that runs slower (see cc_level)
            ./vexc --format main.vex rewrites the program in its one layout; a file in
            another layout does not compile (see Formatting).
 
@@ -7791,7 +7792,7 @@ static int vex_json_value(vex_JsonIn *in, vex_Json *out, int depth) {
     vex_json_space(in);
   }
 }
-static VexError vex_json_error(int kind, const char *message) { return (VexError){ kind, 0, (void *)message }; }
+__attribute__((cold)) static VexError vex_json_error(int kind, const char *message) { return (VexError){ kind, 0, (void *)message }; }
 /* The whole text, as one value: a JsonSyntaxError says where it stops being JSON. */
 static int vex_json_parse(const char *text, vex_Json *out, VexError *err) {
   vex_JsonIn in = { text, 0, 0, 0 };
@@ -8000,20 +8001,23 @@ static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_D
    frame it started. The top level is vex_main, the first task; vex_loop, in the runtime,
    runs every task's frames one after the other, not on the C stack, and when none is
    ready waits with epoll(7) on Linux, kqueue(2) on macOS and the BSDs, poll(2) elsewhere
-   (see Waiting in the runtime). spawn gives the call's frame to vex_spawn, which puts it in
+   (see Waiting in the runtime); a program that never has a second task gets a smaller loop
+   (one_task_runtime). spawn gives the call's frame to vex_spawn, which puts it in
    a new vex_Task on the ready queue; a spawned built-in, which pauses in its caller's
    frame, first gets a small async function of its own (spawn_builtin). await of a task
    resumes once it ended (VEX_AWAIT_TASK, VEX_AWAIT_TASKS for all()), the waiting task
    being woken by the one it waits for, then VEX_TASK_TAKE frees the frame and the task.
    sender.send and channel.receive start a frame of the runtime (vex_chan_send,
    vex_chan_receive), awaited like a call; a task waiting on a channel is parked on it.
-   Stopping (vex_stop, set by a signal): vex_task_run stops a task at its next await, and
+   Stopping (vex_stop, set by a signal): vex_frames_run stops a task at its next await, and
    return again at its next round (VEX_STOP); vex_loop then runs nothing more, and
    vex_cancel_task cancels the tasks the top level spawned and has not awaited, then goes
    through its frames, calling for each one vex_<name>_cancel, which releases what the
    frame holds at the state it stopped in: its parameters at 0, its result once it ended
    (-1), and at each resume point what the function would release leaving there
-   (resume_point records it, from the variables alive in its blocks).
+   (resume_point records it, from the variables alive in its blocks). A try that fails and
+   a return release what the frame holds the same way, by vex_R_<name> (see What a frame
+   holds).
    Memory: every value on the heap (a text, a list's items, a map's arrays, a declared
    error's fields) comes from vex_alloc, behind a vex_Head holding its counter. A text
    written in the code is a static VEX_TEXT, whose counter says it is never freed. A
@@ -8149,7 +8153,7 @@ let http_runtime () =
    connection's task, like any other.
    request.send(within =) is a frame too (vex_Fetch): it connects, writes the request, and
    reads the response until the server closes the connection, or until the body it said. */
-#define vex_http_share(p) ({ __typeof__(p) vex_hp = (p); vex_retain(vex_hp); vex_hp; })
+#define vex_http_share(p) ({ __typeof__(p) vex_hp = (p); vex_apart_retain(vex_hp); vex_hp; })
 typedef struct vex_Serve vex_Serve;
 typedef struct vex_Conn vex_Conn;
 struct vex_HttpReq { int method; const char *url; const char *path; vex_Map query, headers; vex_Bytes body; };
@@ -8184,7 +8188,7 @@ static vex_Bytes vex_http_bytes(const char *s, size_t n) {
   if (n) memcpy(b.items, s, n);
   return b;
 }
-static void vex_http_bytes_release(vex_Bytes b) {
+__attribute__((noinline)) static void vex_http_bytes_release(vex_Bytes b) {
   if (vex_drop(b.items)) vex_free(b.items);
 }
 /* Maps of texts by name, in the order they came: a query, or headers. */
@@ -8205,8 +8209,8 @@ static const char *vex_http_map_of(vex_Map m, const char *name) {
 static void vex_http_map_release(vex_Map m) {
   if (m.keys && vex_drop(m.keys)) {
     for (int64_t i = 0; i < m.length; i++) {
-      vex_release_text(((const char **)m.keys)[i]);
-      vex_release_text(((const char **)m.values)[i]);
+      vex_apart_release_text(((const char **)m.keys)[i]);
+      vex_apart_release_text(((const char **)m.values)[i]);
     }
     vex_free(m.keys);
     vex_free(m.values);
@@ -8214,7 +8218,7 @@ static void vex_http_map_release(vex_Map m) {
   }
 }
 static vex_Map vex_http_map_share(vex_Map m) {
-  if (m.keys) vex_retain(m.keys);
+  if (m.keys) vex_apart_retain(m.keys);
   return m;
 }
 /* Adds a header, its name and its value owned. One given again: its values are joined with
@@ -8235,8 +8239,8 @@ static void vex_http_header_add(vex_Map *m, const char *name, const char *value)
   memcpy(text + n, ", ", 2);
   memcpy(text + n + 2, value, k + 1);
   *joined = text;
-  vex_release_text(value);
-  vex_release_text(name);
+  vex_apart_release_text(value);
+  vex_apart_release_text(name);
 }
 /* The same map with name holding value, in its place when it was there: name and value
    are owned. */
@@ -8244,13 +8248,13 @@ static vex_Map vex_http_map_set(vex_Map m, const char *name, const char *value) 
   vex_Map r = vex_map_copy(m, sizeof(char *), sizeof(char *));
   const char **values = r.values;
   for (int64_t i = 0; i < r.length; i++) {
-    vex_retain(((const char **)r.keys)[i]);
-    vex_retain(values[i]);
+    vex_apart_retain(((const char **)r.keys)[i]);
+    vex_apart_retain(values[i]);
   }
   int64_t at = vex_http_map_add(&r, name, value);
   if (at >= 0) {
-    vex_release_text(name);
-    vex_release_text(values[at]);
+    vex_apart_release_text(name);
+    vex_apart_release_text(values[at]);
     values[at] = value;
   }
   return r;
@@ -8292,7 +8296,7 @@ static const char *vex_http_utf8(const char *s, size_t n) {
   Result_String_Error r = vex_Bytes_to_string((vex_Bytes){ (int64_t)n, (unsigned char *)s });
   return r.ok ? r.value : 0;
 }
-static int vex_http_hex(int c) {
+__attribute__((noinline)) static int vex_http_hex(int c) {
   if (c >= '0' && c <= '9') return c - '0';
   if (c >= 'a' && c <= 'f') return c - 'a' + 10;
   if (c >= 'A' && c <= 'F') return c - 'A' + 10;
@@ -8337,10 +8341,10 @@ static int vex_http_target(const char *t, size_t n, const char **path, vex_Map *
       const char *k = vex_http_decode(t + i, eq - i, 1);
       const char *v = k ? vex_http_decode(t + eq + (eq < j), j - eq - (eq < j), 1) : 0;
       if (!k || !v || vex_http_map_add(&pairs, k, v) >= 0) {
-        if (k) vex_release_text(k);
-        if (v) vex_release_text(v);
+        if (k) vex_apart_release_text(k);
+        if (v) vex_apart_release_text(v);
         vex_http_map_release(pairs);
-        vex_release_text(p);
+        vex_apart_release_text(p);
         return 0;
       }
     }
@@ -8393,16 +8397,16 @@ static int vex_http_url(const char *url, const char **host, const char **authori
   else if (*t == '?') {
     const char *rest = vex_http_text(t, tn);
     *target = vex_concat(2, "/", rest);
-    vex_release_text(rest);
+    vex_apart_release_text(rest);
   } else *target = vex_http_text(t, tn);
   return 1;
 }
 
 /* Requests. */
-static void vex_http_request_release(vex_HttpRequest r) {
+__attribute__((noinline)) static void vex_http_request_release(vex_HttpRequest r) {
   if (!vex_drop(r)) return;
-  if (r->url) vex_release_text(r->url);
-  vex_release_text(r->path);
+  if (r->url) vex_apart_release_text(r->url);
+  vex_apart_release_text(r->path);
   vex_http_map_release(r->query);
   vex_http_map_release(r->headers);
   vex_http_bytes_release(r->body);
@@ -8423,9 +8427,9 @@ static vex_HttpRequest vex_http_request_new(vex_E_HttpMethod method, const char 
       r->path = vex_http_text("", 0);
       r->query = vex_http_map_new(0);
     }
-    vex_release_text(host);
-    vex_release_text(authority);
-    vex_release_text(target);
+    vex_apart_release_text(host);
+    vex_apart_release_text(authority);
+    vex_apart_release_text(target);
   } else {
     r->path = vex_http_text("", 0);
     r->query = vex_http_map_new(0);
@@ -8433,11 +8437,11 @@ static vex_HttpRequest vex_http_request_new(vex_E_HttpMethod method, const char 
   return r;
 }
 __attribute__((unused)) static vex_E_HttpMethod vex_HttpRequest_method(vex_HttpRequest r) { return (vex_E_HttpMethod){ r->method }; }
-__attribute__((unused)) static const char *vex_HttpRequest_path(vex_HttpRequest r) { return vex_share(r->path); }
+__attribute__((unused)) static const char *vex_HttpRequest_path(vex_HttpRequest r) { return vex_apart_share(r->path); }
 __attribute__((unused)) static vex_Map vex_HttpRequest_query(vex_HttpRequest r) { return vex_http_map_share(r->query); }
 __attribute__((unused)) static vex_Map vex_HttpRequest_headers(vex_HttpRequest r) { return vex_http_map_share(r->headers); }
 __attribute__((unused)) static vex_Bytes vex_HttpRequest_body(vex_HttpRequest r) {
-  vex_retain(r->body.items);
+  vex_apart_retain(r->body.items);
   return r->body;
 }
 static Result_String_Error vex_http_body_text(vex_Bytes b) {
@@ -8452,7 +8456,7 @@ static int vex_http_json_type(const char *t) {
   while (n && (*t == ' ' || *t == '\t')) t++, n--;
   const char *main = vex_http_lower(t, n);
   int json = vex_http_type_ok(main) && (strcmp(main, "application/json") == 0 || strcmp(main, "text/json") == 0 || (n > 5 && strcmp(main + n - 5, "+json") == 0 && main[n - 6] != '/'));
-  vex_release_text(main);
+  vex_apart_release_text(main);
   return json;
 }
 /* The body of request.json<Book>() as a text to parse, or 0 and the error. A byte 0 is
@@ -8482,17 +8486,17 @@ __attribute__((unused)) static Result_HttpRequest_Error vex_HttpRequest_with_hea
   if (!lower) return (Result_HttpRequest_Error){ 0, 0, (VexError){ VEX_KIND_InvalidHeaderError, 0, 0 } };
   struct vex_HttpReq *n = vex_alloc(sizeof *n);
   n->method = r->method;
-  n->url = r->url ? vex_share(r->url) : 0;
-  n->path = vex_share(r->path);
+  n->url = r->url ? vex_apart_share(r->url) : 0;
+  n->path = vex_apart_share(r->path);
   n->query = vex_http_map_share(r->query);
-  n->headers = vex_http_map_set(r->headers, lower, vex_share(value));
-  vex_retain(r->body.items);
+  n->headers = vex_http_map_set(r->headers, lower, vex_apart_share(value));
+  vex_apart_retain(r->body.items);
   n->body = r->body;
   return (Result_HttpRequest_Error){ 1, n, (VexError){ 0, 0, 0 } };
 }
 
 /* Responses. */
-static void vex_http_response_release(vex_HttpResponse r) {
+__attribute__((noinline)) static void vex_http_response_release(vex_HttpResponse r) {
   if (!vex_drop(r)) return;
   vex_http_map_release(r->headers);
   vex_http_bytes_release(r->body);
@@ -8511,17 +8515,17 @@ static vex_HttpResponse vex_http_response_new(int status, const char *type, vex_
 }
 static vex_HttpResponse vex_http_response_text(vex_E_HttpStatus status, const char *text) {
   vex_HttpResponse r = vex_http_response_new(status.tag, vex_http_text("text/plain; charset=utf-8", 25), vex_http_bytes(text, strlen(text)));
-  vex_release_text(text);
+  vex_apart_release_text(text);
   return r;
 }
 __attribute__((unused)) static vex_HttpResponse vex_http_response_html(vex_E_HttpStatus status, const char *html) {
   vex_HttpResponse r = vex_http_response_new(status.tag, vex_http_text("text/html; charset=utf-8", 24), vex_http_bytes(html, strlen(html)));
-  vex_release_text(html);
+  vex_apart_release_text(html);
   return r;
 }
 __attribute__((unused)) static vex_HttpResponse vex_http_response_json(vex_E_HttpStatus status, const char *json) {
   vex_HttpResponse r = vex_http_response_new(status.tag, vex_http_text("application/json", 16), vex_http_bytes(json, strlen(json)));
-  vex_release_text(json);
+  vex_apart_release_text(json);
   return r;
 }
 __attribute__((unused)) static vex_HttpResponse vex_http_response_bytes(vex_E_HttpStatus status, vex_Bytes bytes, const char *type) {
@@ -8533,7 +8537,7 @@ __attribute__((unused)) static vex_HttpResponse vex_http_response_bytes(vex_E_Ht
 __attribute__((unused)) static vex_E_HttpStatus vex_HttpResponse_status(vex_HttpResponse r) { return (vex_E_HttpStatus){ r->status }; }
 __attribute__((unused)) static vex_Map vex_HttpResponse_headers(vex_HttpResponse r) { return vex_http_map_share(r->headers); }
 __attribute__((unused)) static vex_Bytes vex_HttpResponse_body(vex_HttpResponse r) {
-  vex_retain(r->body.items);
+  vex_apart_retain(r->body.items);
   return r->body;
 }
 __attribute__((unused)) static Result_String_Error vex_HttpResponse_text(vex_HttpResponse r) { return vex_http_body_text(r->body); }
@@ -8544,14 +8548,14 @@ __attribute__((unused)) static Result_HttpResponse_Error vex_HttpResponse_with_h
   n->status = r->status;
   n->broken = r->broken && strcmp(lower, "content-type") != 0;
   n->open = r->open;
-  if (n->open) vex_retain(n->open);
-  n->headers = vex_http_map_set(r->headers, lower, vex_share(value));
-  vex_retain(r->body.items);
+  if (n->open) vex_apart_retain(n->open);
+  n->headers = vex_http_map_set(r->headers, lower, vex_apart_share(value));
+  vex_apart_retain(r->body.items);
   n->body = r->body;
   return (Result_HttpResponse_Error){ 1, n, (VexError){ 0, 0, 0 } };
 }
 __attribute__((unused)) static int64_t vex_HttpStatus_code(vex_E_HttpStatus s) { return vex_http_codes[s.tag]; }
-static int vex_http_status_of(int code) {
+__attribute__((noinline)) static int vex_http_status_of(int code) {
   for (int i = 1; i < (int)(sizeof vex_http_codes / sizeof *vex_http_codes); i++)
     if (vex_http_codes[i] == code) return i;
   return 0;
@@ -8789,7 +8793,7 @@ struct vex_Conn {
   vex_HttpRequest asked;  /* the request, when it asks to upgrade the connection */
   struct vex_WsCell *ws;  /* what the connection became */
 };
-static VexError vex_http_error(int kind) { return (VexError){ kind, 0, 0 }; }
+__attribute__((cold)) static VexError vex_http_error(int kind) { return (VexError){ kind, 0, 0 }; }
 static void vex_http_nonblocking(int fd) {
   fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
   fcntl(fd, F_SETFD, FD_CLOEXEC);
@@ -8845,7 +8849,7 @@ static void vex_serve_unlist(vex_Serve *S) {
       break;
     }
 }
-static void vex_serve_end(vex_Serve *S) {
+__attribute__((cold)) static void vex_serve_end(vex_Serve *S) {
   if (S->fd >= 0) {
     vex_serve_unlist(S);
     close(S->fd);
@@ -8933,7 +8937,7 @@ static int vex_serve_hold(vex_Serve *S, int64_t until) {
 }
 /* It listens as soon as serve is called, so a test can spawn it then send it requests at
    once. Each connection's task is owned by this frame: a stopped program cancels them with it. */
-static int vex_serve_step(vex_Frame *f) {
+__attribute__((cold)) static int vex_serve_step(vex_Frame *f) {
   vex_Serve *S = (vex_Serve *)f;
   switch (S->frame.state) {
   case 0:
@@ -9027,14 +9031,14 @@ __attribute__((unused)) static int vex_Stop_now(vex_Stop s) {
   return 0;
 }
 /* A signal: each server stopped by one stops. */
-static void vex_http_signal_drain(void) {
+__attribute__((cold)) static void vex_http_signal_drain(void) {
   for (vex_Serve *S = vex_signal_serves; S; S = S->signal_next)
     if (S->stop) vex_http_stop_fire(S->stop);
 }
 
 /* A connection. */
 static void vex_conn_request_drop(vex_Conn *c) {
-  if (c->path) vex_release_text(c->path);
+  if (c->path) vex_apart_release_text(c->path);
   c->path = 0;
   if (c->query.keys) vex_http_map_release(c->query);
   memset(&c->query, 0, sizeof c->query);
@@ -9042,7 +9046,7 @@ static void vex_conn_request_drop(vex_Conn *c) {
   memset(&c->headers, 0, sizeof c->headers);
   vex_body_drop(&c->body);
 }
-static void vex_conn_free(vex_Conn *c) {
+__attribute__((cold)) static void vex_conn_free(vex_Conn *c) {
   if (c->ws) vex_ws_hooks.end(c->ws);
   c->ws = 0;
   if (c->asked) vex_http_request_release(c->asked);
@@ -9062,7 +9066,7 @@ static void vex_conn_free(vex_Conn *c) {
 }
 /* A connection's task ended: its frame and itself are freed; the server waits for its last
    one, or for the first one when it is full. */
-static void vex_conn_ended(vex_Frame *f, vex_Task *t) {
+__attribute__((cold)) static void vex_conn_ended(vex_Frame *f, vex_Task *t) {
   vex_Serve *S = (vex_Serve *)f;
   vex_free(t->frame);
   vex_task_free(t);
@@ -9101,7 +9105,7 @@ static void vex_conn_drop_front(vex_Conn *c, size_t n) {
    wait, since a client that always sends more, or always takes more, would never let them
    run. It then goes on at its state. */
 #define VEX_CONN_BUSY 16
-static int vex_conn_yield(vex_Conn *c) {
+__attribute__((noinline)) static int vex_conn_yield(vex_Conn *c) {
   c->busy = 0;
   vex_ready_push(vex_running);
   return VEX_WAIT;
@@ -9151,7 +9155,7 @@ static void vex_conn_write(vex_Conn *c, int status, vex_Map headers, const char 
   if (!empty && !c->is_head) vex_conn_out_add(c, body, n);
 }
 /* An answer of the server itself, after which it closes the connection. */
-static void vex_conn_refuse(vex_Conn *c, int code) {
+__attribute__((cold)) static void vex_conn_refuse(vex_Conn *c, int code) {
   vex_conn_request_drop(c);
   c->closing = 1;
   c->linger = 1;
@@ -9297,8 +9301,11 @@ static vex_HttpRequest vex_conn_request(vex_Conn *c) {
   return r;
 }
 /* States: 1 reading a head, 2 a body, 3 the handler answering, 4 writing, 5 reading what
-   is left before closing, after an answer of the server itself, 6 a WebSocket. */
-static int vex_conn_step(vex_Frame *f) {
+   is left before closing, after an answer of the server itself, 6 a WebSocket. Cold, like
+   the other long steps of the server and the client: gcc then writes it small rather than
+   fast, in half the time, and the system calls it makes take so much longer than the rest
+   that a server answers as many requests. */
+__attribute__((cold)) static int vex_conn_step(vex_Frame *f) {
   vex_Conn *c = (vex_Conn *)f;
   vex_Serve *S = c->server;
   int late, r, took = VEX_BODY_MORE;
@@ -9836,12 +9843,12 @@ static void vex_fetch_end(vex_Fetch *F) {
   free(F->answer.in);
   F->out = F->answer.in = 0;
 }
-static int vex_fetch_failed(vex_Fetch *F, VexError e) {
+__attribute__((cold)) static int vex_fetch_failed(vex_Fetch *F, VexError e) {
   F->result = (Result_HttpResponse_Error){ 0, 0, e };
   vex_fetch_end(F);
   return VEX_DONE;
 }
-static int vex_fetch_late(vex_Fetch *F) {
+__attribute__((cold)) static int vex_fetch_late(vex_Fetch *F) {
   char text[96];
   snprintf(text, sizeof text, "No response came within %lld millisecond%s.", (long long)F->limit, F->limit == 1 ? "" : "s");
   return vex_fetch_failed(F, (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) });
@@ -9903,7 +9910,7 @@ static int vex_fetch_send(vex_Fetch *F) {
   return F->sent == all;
 }
 /* States: 1 connecting, 2 sending the request, 3 reading the head of the answer, 4 its body. */
-static int vex_fetch_step(vex_Frame *f) {
+__attribute__((cold)) static int vex_fetch_step(vex_Frame *f) {
   vex_Fetch *F = (vex_Fetch *)f;
   int late = 0, kind = 0, code = 0, took = VEX_BODY_MORE;
   switch (F->frame.state) {
@@ -9929,9 +9936,9 @@ static int vex_fetch_step(vex_Frame *f) {
     fprintf(w, "connection: close\r\n\r\n");
     if (fclose(w) != 0) vex_out_of_memory();
     vex_dial_start(&F->dial, host, port, F->until);
-    vex_release_text(host);
-    vex_release_text(authority);
-    vex_release_text(target);
+    vex_apart_release_text(host);
+    vex_apart_release_text(authority);
+    vex_apart_release_text(target);
   }
   F->frame.state = 1;
 connecting:
@@ -10172,7 +10179,7 @@ static void vex_ws_said_drop(vex_WsSaid *said) {
   if (said->after) said->after->before = said->before;
   else room->newest = said->before;
   room->held--;
-  vex_release_text(said->text);
+  vex_apart_release_text(said->text);
   vex_free(said);
   vex_ws_room_release(room);
 }
@@ -10221,12 +10228,12 @@ static void vex_ws_frames_drop(vex_WebSocket ws) {
   ws->frames_first = ws->frames_size = 0;
   ws->out_at = 0;
 }
-static void vex_ws_release(vex_WebSocket ws) {
+__attribute__((noinline)) static void vex_ws_release(vex_WebSocket ws) {
   if (!vex_drop(ws)) return;
   if (ws->fd >= 0) close(ws->fd);
-  if (ws->text) vex_release_text(ws->text);
+  if (ws->text) vex_apart_release_text(ws->text);
   if (ws->bytes.items) vex_http_bytes_release(ws->bytes);
-  if (ws->why_text) vex_release_text(ws->why_text);
+  if (ws->why_text) vex_apart_release_text(ws->why_text);
   vex_release_env(ws->handler.env);
   free(ws->msg);
   free(ws->rest);
@@ -10244,7 +10251,7 @@ static vex_WebSocket vex_ws_new(int64_t max, int64_t ping, vex_AsyncFn_WebSocket
   return ws;
 }
 static void vex_ws_drop_ready(vex_WebSocket ws) {
-  if (ws->text) vex_release_text(ws->text);
+  if (ws->text) vex_apart_release_text(ws->text);
   if (ws->bytes.items) vex_http_bytes_release(ws->bytes);
   ws->text = 0;
   memset(&ws->bytes, 0, sizeof ws->bytes);
@@ -10276,9 +10283,9 @@ static void vex_ws_next_receiver(vex_WebSocket ws) {
   vex_go_on(ws->taker);
 }
 /* The socket gives and takes nothing more; the first reason wins. Owns text. */
-static void vex_ws_finish(vex_WebSocket ws, int kind, const char *text) {
+__attribute__((cold)) static void vex_ws_finish(vex_WebSocket ws, int kind, const char *text) {
   if (ws->why) {
-    vex_release_text(text);
+    vex_apart_release_text(text);
     return;
   }
   ws->why = kind;
@@ -10286,9 +10293,9 @@ static void vex_ws_finish(vex_WebSocket ws, int kind, const char *text) {
   while (ws->gate.receivers) vex_go_on(ws->gate.receivers);
   while (ws->gate.senders) vex_go_on(ws->gate.senders);
 }
-static VexError vex_ws_error(vex_WebSocket ws) { return (VexError){ ws->why, 0, (void *)vex_share(ws->why_text) }; }
+__attribute__((cold)) static VexError vex_ws_error(vex_WebSocket ws) { return (VexError){ ws->why, 0, (void *)vex_apart_share(ws->why_text) }; }
 /* What still waits is dropped at once: nothing more is written. */
-static void vex_ws_lost(vex_WebSocket ws, const char *how) {
+__attribute__((cold)) static void vex_ws_lost(vex_WebSocket ws, const char *how) {
   vex_ws_finish(ws, VEX_KIND_ConnectionLostError, vex_concat(3, "The connection was lost: ", how, "."));
   ws->broken = 1;
   vex_ws_frames_drop(ws);
@@ -10437,7 +10444,7 @@ static int vex_ws_flush(vex_WebSocket ws) {
 }
 /* A close frame, once: its code, or none (0), and a reason of at most 123 bytes, cut between two
    symbols when it is longer. */
-static void vex_ws_send_close(vex_WebSocket ws, int64_t code, const char *reason) {
+__attribute__((cold)) static void vex_ws_send_close(vex_WebSocket ws, int64_t code, const char *reason) {
   if (ws->close_sent) return;
   unsigned char data[125];
   size_t n = strlen(reason);
@@ -10461,7 +10468,7 @@ static const char *vex_ws_close_text(const char *who, int64_t code, const char *
   return vex_concat(6, who, " closed the WebSocket with the code ", number, " and the reason \"", reason, "\".");
 }
 /* This side closes it: a message not received yet is dropped. */
-static void vex_ws_shut(vex_WebSocket ws, const char *who, int64_t code, const char *reason) {
+__attribute__((cold)) static void vex_ws_shut(vex_WebSocket ws, const char *who, int64_t code, const char *reason) {
   if (ws->why) return;
   vex_ws_finish(ws, VEX_KIND_WebSocketClosedError, vex_ws_close_text(who, code, reason));
   vex_ws_drop_ready(ws);
@@ -10471,7 +10478,7 @@ static void vex_ws_shut(vex_WebSocket ws, const char *who, int64_t code, const c
 
 /* Reading. The other side broke the protocol: it is told so with this code, then what it
    still sends is not looked at. */
-static void vex_ws_fail(vex_WebSocket ws, int code, const char *what) {
+__attribute__((cold)) static void vex_ws_fail(vex_WebSocket ws, int code, const char *what) {
   vex_ws_finish(ws, VEX_KIND_WebSocketProtocolError, vex_concat(3, "The other side ", what, "."));
   vex_ws_send_close(ws, code, "");
   ws->failing = 1;
@@ -10497,7 +10504,7 @@ static void vex_ws_framed(vex_WebSocket ws) {
     ws->close_got = 1;
     vex_ws_finish(ws, VEX_KIND_WebSocketClosedError, vex_ws_close_text("The other side", code, reason ? reason : ""));
     vex_ws_send_close(ws, code, "");
-    if (reason) vex_release_text(reason);
+    if (reason) vex_apart_release_text(reason);
   } else if (opcode < 8 && fin) {
     int text = ws->message == 1;
     ws->message = 0;
@@ -10613,13 +10620,13 @@ static void vex_ws_hang_up(vex_WebSocket ws, int abort) {
   while (ws->flush.senders) vex_go_on(ws->flush.senders);
 }
 /* The handler ended: it says how to close. */
-static void vex_ws_handled(vex_WebSocket ws, vex_Task *t) {
+__attribute__((noinline)) static void vex_ws_handled(vex_WebSocket ws, vex_Task *t) {
   vex_T_WebSocketClose how = ((vex_ws_A *)t->frame)->result;
   vex_free(t->frame);
   vex_task_free(t);
   ws->running = 0;
   vex_ws_shut(ws, "The program", how.f_code, how.f_reason);
-  vex_release_text(how.f_reason);
+  vex_apart_release_text(how.f_reason);
   vex_ws_poke(ws);
 }
 static void vex_ws_start(vex_WebSocket ws, vex_Frame *handler) {
@@ -10755,9 +10762,9 @@ static void vex_ws_receive_cancel(vex_Frame *f) {
       vex_ws_next_receiver(ws);
     }
     vex_ws_release(ws);
-  } else if (!F->result.ok) vex_release_text(F->result.error.payload);
+  } else if (!F->result.ok) vex_apart_release_text(F->result.error.payload);
   else {
-    if (F->result.value.type == VEX_WS_TEXT) vex_release_text(((vex_T_WebSocketText *)F->result.value.value)->f_text);
+    if (F->result.value.type == VEX_WS_TEXT) vex_apart_release_text(((vex_T_WebSocketText *)F->result.value.value)->f_text);
     else vex_http_bytes_release(((vex_T_WebSocketBytes *)F->result.value.value)->f_bytes);
     vex_free(F->result.value.value);
   }
@@ -10774,7 +10781,7 @@ __attribute__((unused)) static vex_Frame *vex_WebSocket_receive(vex_WebSocket ws
    turn comes and a frame takes it, then its number among those of the sends, in mark. */
 typedef struct { vex_Frame frame; Result_Nothing_Error result; vex_WebSocket ws; vex_Task *task; const char *text; vex_Bytes bytes; int64_t mark, limit, until; } vex_F_ws_send;
 static void vex_ws_send_drop(vex_F_ws_send *F) {
-  if (F->text) vex_release_text(F->text);
+  if (F->text) vex_apart_release_text(F->text);
   if (F->bytes.items) vex_http_bytes_release(F->bytes);
   F->text = 0;
   memset(&F->bytes, 0, sizeof F->bytes);
@@ -10819,7 +10826,7 @@ static void vex_ws_send_cancel(vex_Frame *f) {
   vex_WebSocket ws = F->ws;
   vex_ws_send_drop(F);
   if (!ws) {
-    if (!F->result.ok) vex_release_text(F->result.error.payload);
+    if (!F->result.ok) vex_apart_release_text(F->result.error.payload);
     return;
   }
   if (F->task && ws->turn == F->task) {
@@ -10837,12 +10844,12 @@ static vex_F_ws_send *vex_ws_sending(vex_WebSocket ws, int64_t within) {
 }
 __attribute__((unused)) static vex_Frame *vex_WebSocket_send(vex_WebSocket ws, const char *text, vex_Duration within) {
   vex_F_ws_send *F = vex_ws_sending(ws, vex_Duration_total(within));
-  F->text = vex_share(text);
+  F->text = vex_apart_share(text);
   return &F->frame;
 }
 __attribute__((unused)) static vex_Frame *vex_WebSocket_send_bytes(vex_WebSocket ws, vex_Bytes bytes, vex_Duration within) {
   vex_F_ws_send *F = vex_ws_sending(ws, vex_Duration_total(within));
-  vex_retain(bytes.items);
+  vex_apart_retain(bytes.items);
   F->bytes = bytes;
   return &F->frame;
 }
@@ -10912,7 +10919,7 @@ static vex_WsSaid *vex_ws_said_new(vex_WebSocketRoom room, const char *text) {
     }
   }
   vex_WsSaid *said = vex_alloc(sizeof *said);
-  *said = (vex_WsSaid){ vex_http_share(room), vex_share(text), 1, room->newest, 0 };
+  *said = (vex_WsSaid){ vex_http_share(room), vex_apart_share(text), 1, room->newest, 0 };
   if (said->before) said->before->after = said;
   else room->oldest = said;
   room->newest = said;
@@ -10933,14 +10940,14 @@ __attribute__((unused)) static int vex_WebSocketRoom_broadcast(vex_WebSocketRoom
     if (ws->frames_length && !said && room->held >= room->capacity && vex_ws_flush(ws) < 0) vex_ws_poke(ws);
     if (ws->broken) continue;
     if (!ws->frames_length) {
-      vex_ws_frame(ws, 1, vex_share(text), n, VEX_WS_PLAIN);
+      vex_ws_frame(ws, 1, vex_apart_share(text), n, VEX_WS_PLAIN);
       int flushed = vex_ws_flush(ws);
       if (flushed != 1) vex_ws_poke(ws);
       if (flushed) continue;
       /* The rest of it waits, the only frame there. */
       if (!said) said = vex_ws_said_new(room, text);
       vex_WsFrame *f = vex_ws_frame_at(ws, 0);
-      vex_release_text(f->data);
+      vex_apart_release_text(f->data);
       f->data = said;
       f->kind = VEX_WS_ROOM;
     } else {
@@ -11002,7 +11009,7 @@ static int vex_ws_join_step(vex_Frame *f) {
     vex_free(got.value.value);
     J->frame.state = 2;
     vex_callee = J->on_message.fn(J->on_message.env, text);
-    vex_release_text(text);
+    vex_apart_release_text(text);
     return VEX_CALL;
   }
   /* What on_message said: how to close, or to go on. */
@@ -11012,7 +11019,7 @@ static int vex_ws_join_step(vex_Frame *f) {
     if (how) {
       J->result = (Result_WebSocketClose_Error){ .ok = 1, .value = *how };
       if (vex_drop(how)) vex_free(how);
-      else vex_share(J->result.value.f_reason);
+      else vex_apart_share(J->result.value.f_reason);
       vex_ws_leave(J);
       return VEX_DONE;
     }
@@ -11029,8 +11036,8 @@ static int vex_ws_join_step(vex_Frame *f) {
 static void vex_ws_join_cancel(vex_Frame *f) {
   vex_F_ws_join *J = (vex_F_ws_join *)f;
   if (J->room) vex_ws_leave(J);
-  else if (J->result.ok) vex_release_text(J->result.value.f_reason);
-  else vex_release_text(J->result.error.payload);
+  else if (J->result.ok) vex_apart_release_text(J->result.value.f_reason);
+  else vex_apart_release_text(J->result.error.payload);
 }
 __attribute__((unused)) static vex_Frame *vex_WebSocketRoom_join(vex_WebSocketRoom room, vex_WebSocket ws, vex_AsyncFn_String_to_Maybe_WebSocketClose on_message) {
   vex_F_ws_join *J = vex_frame_new(sizeof *J, vex_ws_join_step, vex_ws_join_cancel);
@@ -11045,14 +11052,14 @@ __attribute__((unused)) static vex_Frame *vex_WebSocketRoom_join(vex_WebSocketRo
 static void vex_ws_open_release(struct vex_WsOpen *o) {
   if (!vex_drop(o)) return;
   if (o->origins.items && vex_drop(o->origins.items)) {
-    for (int64_t i = 0; i < o->origins.length; i++) vex_release_text(((const char **)o->origins.items)[i]);
+    for (int64_t i = 0; i < o->origins.length; i++) vex_apart_release_text(((const char **)o->origins.items)[i]);
     vex_free(o->origins.items);
   }
   vex_release_env(o->handler.env);
   vex_free(o);
 }
 /* An answer to a request that cannot become a WebSocket: the connection goes on. */
-static void vex_ws_refuse(vex_Conn *c, int code, const char *text) {
+__attribute__((cold)) static void vex_ws_refuse(vex_Conn *c, int code, const char *text) {
   vex_Map h = vex_http_map_new(4);
   vex_http_map_add(&h, vex_http_text("content-type", 12), vex_http_text("text/plain; charset=utf-8", 25));
   if (code == 426) {
@@ -11068,7 +11075,7 @@ static const char *vex_ws_header(vex_Map h, const char *name) {
   return value ? value : "";
 }
 /* The handshake's answer, in c->out: a 101 and its socket, or why not. */
-static void vex_ws_upgrade(vex_Conn *c, vex_HttpResponse response) {
+__attribute__((cold)) static void vex_ws_upgrade(vex_Conn *c, vex_HttpResponse response) {
   struct vex_WsOpen *o = response->open;
   vex_HttpRequest r = c->asked;
   if (!r || c->minor < 1 || strcmp(vex_http_method_names[r->method], "GET") != 0
@@ -11114,7 +11121,7 @@ static void vex_ws_stopping(vex_WebSocket ws) {
 }
 /* The connection ends, or is cancelled, its handler with it: the socket's other users see
    it lost. */
-static void vex_ws_end(vex_WebSocket ws) {
+__attribute__((cold)) static void vex_ws_end(vex_WebSocket ws) {
   ws->running = 0;
   ws->pump = 0;
   ws->parked = 0;
@@ -11171,7 +11178,7 @@ static void vex_ws_open_drop(vex_F_ws_open *F) {
   vex_dial_drop(&F->dial);
   if (F->fd >= 0) close(F->fd);
   F->fd = -1;
-  if (F->url) vex_release_text(F->url);
+  if (F->url) vex_apart_release_text(F->url);
   F->url = 0;
   vex_release_env(F->env);
   F->env = 0;
@@ -11179,12 +11186,12 @@ static void vex_ws_open_drop(vex_F_ws_open *F) {
   free(F->answer.in);
   F->out = F->answer.in = 0;
 }
-static int vex_ws_open_failed(vex_F_ws_open *F, VexError e) {
+__attribute__((cold)) static int vex_ws_open_failed(vex_F_ws_open *F, VexError e) {
   F->error = e;
   vex_ws_open_drop(F);
   return VEX_DONE;
 }
-static int vex_ws_open_late(vex_F_ws_open *F) {
+__attribute__((cold)) static int vex_ws_open_late(vex_F_ws_open *F) {
   char text[96];
   snprintf(text, sizeof text, "The WebSocket was not open within %lld millisecond%s.", (long long)F->limit, F->limit == 1 ? "" : "s");
   return vex_ws_open_failed(F, (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) });
@@ -11220,7 +11227,7 @@ static int vex_ws_open_answer(vex_F_ws_open *F, size_t head, int code) {
   return ok;
 }
 /* States: 1 connecting, 2 sending the request, 3 reading the answer, 4 the socket's pump. */
-static int vex_ws_open_step(vex_Frame *f) {
+__attribute__((cold)) static int vex_ws_open_step(vex_Frame *f) {
   vex_F_ws_open *F = (vex_F_ws_open *)f;
   int kind = 0;
   switch (F->frame.state) {
@@ -11230,7 +11237,7 @@ static int vex_ws_open_step(vex_Frame *f) {
     if (strncasecmp(F->url, "ws://", 5) == 0) {
       const char *url = vex_concat(2, "http://", F->url + 5);
       ok = vex_http_url(url, &host, &authority, &port, &target);
-      vex_release_text(url);
+      vex_apart_release_text(url);
     }
     if (!ok) return vex_ws_open_failed(F, vex_http_error(VEX_KIND_InvalidWebSocketUrlError));
     unsigned char random[16];
@@ -11243,11 +11250,11 @@ static int vex_ws_open_step(vex_Frame *f) {
     F->out = malloc(F->out_len);
     if (!F->out) vex_out_of_memory();
     memcpy(F->out, out, F->out_len);
-    vex_release_text(out);
+    vex_apart_release_text(out);
     vex_dial_start(&F->dial, host, port, F->until);
-    vex_release_text(host);
-    vex_release_text(authority);
-    vex_release_text(target);
+    vex_apart_release_text(host);
+    vex_apart_release_text(authority);
+    vex_apart_release_text(target);
     F->frame.state = 1;
   }
   /* fallthrough */
@@ -11311,7 +11318,7 @@ static const vex_FrameKind vex_ws_open_kind = { vex_ws_open_step, vex_ws_open_ca
 /* Borrows the URL and the handler. The limit covers connecting and the handshake. */
 __attribute__((unused)) static vex_Frame *vex_ws_open(const char *url, int64_t max, int64_t ping, int64_t within, vex_Frame *(*handler)(void *, vex_WebSocket), void *env, size_t at, size_t size, void (*drop)(void *)) {
   vex_F_ws_open *F = vex_frame_of(sizeof *F, &vex_ws_open_kind);
-  F->url = vex_share(url);
+  F->url = vex_apart_share(url);
   F->max = max;
   F->ping = ping;
   F->limit = within;
@@ -11942,6 +11949,16 @@ and parts_of (e : expr) : expr list =
   | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Nothing_value | Text _ | Var _ | Empty_set _ | Lambda _ | Match _
   | Static_of (_, _, None) | Variant (_, _, None) -> []
 
+(* Whether statements hold a return again, which goes around their function like a loop. *)
+let rec runs_again (ss : stmt list) =
+  List.exists (function Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> goes_again e) ss
+
+and goes_again (e : expr) =
+  match e.desc with
+  | Again _ -> true
+  | Match (s, arms) -> goes_again s || List.exists (fun (a : arm) -> match a.body with Value v -> goes_again v | Block (ss, _) -> runs_again ss) arms
+  | _ -> List.exists goes_again (parts_of e)
+
 (* Marks the last uses inside e, [after] being the paths read after it. *)
 let rec mark_expr (after : Paths.t) (e : expr) =
   let rec starts p q = match (p, q) with [], _ -> true | x :: p, y :: q -> x = y && starts p q | _ -> false in
@@ -11992,6 +12009,1166 @@ and mark_stmts after ss =
        ss after)
 
 let used_last (e : expr) = List.memq e (Hashtbl.find_all last_uses e.pos)
+
+(* The event loop, in the two forms generate chooses from: a program that never has a second
+   task needs neither the lists of tasks nor what tells which one goes on. *)
+let one_task_runtime =
+  {|/* The event loop of a program with one task: it spawns none, opens no channel, and serves
+   nothing (see several in generate). There is never another task to run meanwhile, so what
+   its frame waits for is all there is to wait for: poll(2) is asked for that descriptor
+   and the signal pipe, until the time. */
+static struct { int fd; short events; int64_t until; } vex_waited; /* fd is -1 with only a time */
+static int vex_late = 0;
+/* The frame waits for fd, for a time, or for both, whichever comes first: its step gives
+   back what these give. */
+__attribute__((noinline)) static int vex_wait_fd_until(int fd, short events, int64_t time) {
+  vex_waited.fd = fd;
+  vex_waited.events = events;
+  vex_waited.until = time;
+  return VEX_WAIT;
+}
+__attribute__((noinline)) static int vex_wait_fd(int fd, short events) { return vex_wait_fd_until(fd, events, INT64_MAX); }
+static int vex_wait_until(int64_t time) { return vex_wait_fd_until(-1, 0, time); }
+/* Whether the time came first, rather than what the frame waited for; read once. */
+static int vex_took_too_long(void) {
+  int late = vex_late;
+  vex_late = 0;
+  return late;
+}
+static int vex_stop_now(void) { return vex_stop != 0; }
+static void vex_wait(void) {
+  struct pollfd p[2] = { { vex_waited.fd, vex_waited.events, 0 }, { vex_wake[0], POLLIN, 0 } };
+  int64_t until = vex_waited.until, now = until == INT64_MAX ? 0 : vex_now();
+  /* Only a time, which came already, like a sleep of 0: nothing to ask the kernel. */
+  if (vex_waited.fd < 0 && until <= now) return;
+  for (;;) {
+    /* In milliseconds, rounded up, so the wait never ends before the time. */
+    int64_t left = until > now ? (until - now + 999) / 1000 : 0;
+    int n = poll(p, 2, until == INT64_MAX ? -1 : left > INT32_MAX ? INT32_MAX : (int)left);
+    if (vex_stop || (n > 0 && p[0].revents)) return;
+    if (until == INT64_MAX) continue;
+    now = vex_now();
+    if (now < until) continue;
+    vex_late = vex_waited.fd >= 0;
+    return;
+  }
+}
+/* Runs the task until it ended, or the program is stopped. */
+static void vex_loop(vex_Frame **frame) {
+  while (!vex_stop_now() && vex_frames_run(frame) == VEX_WAIT) vex_wait();
+}
+|}
+
+let several_tasks_runtime =
+  {|/* Tasks and the event loop. One thread runs every task, so reference counts need no locks.
+   While the frame of a task must wait, the loop runs the other tasks; with none ready, it
+   waits for the first descriptor or time it needs (see Waiting). */
+struct vex_Task {
+  vex_Frame *frame;         /* the frame to run next, or, once it ended, its first one */
+  vex_Task *next, *prev;    /* in the one list it is in, that of its place */
+  vex_Task *parent;         /* the task that spawned it: it awaits it, or cancels it when cancelled */
+  vex_Task *children, *after, *before; /* the tasks it spawned, not freed yet, the last one first */
+  union { int fd; vex_Chan *chan; vex_Task *task; } on; /* what it waits for at its place */
+  uint32_t timer_at;        /* twice its place in vex_timers, from 1, and 1 more in vex_yields, or 0 */
+  /* Bytes rather than bits: each is written without reading the others first. */
+  unsigned char place;      /* where it is: VEX_READY, VEX_TO_READ, ... */
+  unsigned char woken;      /* the place it had on a channel, once taken off it to go on, and not cancelled meanwhile */
+  unsigned char timed_out;  /* woken by its time, not by what it waited for */
+  unsigned char life;       /* VEX_AWAITED, VEX_DETACHED or VEX_ENDED */
+};
+/* The places of a task: running, sleeping or in no list; ready to run; waiting on a
+   descriptor, to read, to write, or for either; on a channel, to receive or to send; for a
+   task it spawned to end. */
+enum { VEX_NOWHERE, VEX_READY, VEX_TO_READ, VEX_TO_WRITE, VEX_TO_READ_OR_WRITE, VEX_TO_RECEIVE, VEX_TO_SEND, VEX_TO_JOIN };
+/* A frame awaits it, or none does and the one that spawned it is told once it ended; its
+   first frame ended, so its result can be taken. */
+enum { VEX_AWAITED, VEX_DETACHED, VEX_ENDED };
+static struct { vex_Task *first, *last; } vex_ready;
+static vex_Task *vex_running = 0;
+static void vex_list_add(vex_Task **first, vex_Task **last, vex_Task *t) {
+  t->next = 0;
+  t->prev = *last;
+  if (*last) (*last)->next = t;
+  else *first = t;
+  *last = t;
+}
+static void vex_list_remove(vex_Task **first, vex_Task **last, vex_Task *t) {
+  if (t->prev) t->prev->next = t->next;
+  else *first = t->next;
+  if (t->next) t->next->prev = t->prev;
+  else *last = t->prev;
+}
+/* The running task waits for fd, for a time, or for both, whichever comes first: its step
+   gives back what these give. */
+static void vex_timer_add(vex_Task *t, int64_t until);
+static void vex_fd_add(vex_Task *t, int fd, short events);
+__attribute__((noinline)) static int vex_wait_fd_until(int fd, short events, int64_t time) {
+  vex_fd_add(vex_running, fd, events);
+  vex_timer_add(vex_running, time);
+  return VEX_WAIT;
+}
+__attribute__((noinline)) static int vex_wait_fd(int fd, short events) { return vex_wait_fd_until(fd, events, INT64_MAX); }
+static int vex_wait_until(int64_t time) {
+  vex_timer_add(vex_running, time);
+  return VEX_WAIT;
+}
+/* Whether the running task was woken by its time rather than by what it waited for; read
+   once, by the frame that waited. */
+__attribute__((unused)) static int vex_took_too_long(void) {
+  int late = vex_running->timed_out;
+  vex_running->timed_out = 0;
+  return late;
+}
+static void vex_ready_push(vex_Task *t) {
+  t->place = VEX_READY;
+  vex_list_add(&vex_ready.first, &vex_ready.last, t);
+}
+/* Waiting. A waiting task is in up to two places, never in a list of every waiting task,
+   so a round of the loop costs what woke, not what waits:
+   - in vex_timers, a heap ordered by time, then by when it started waiting: one waiting
+     for a descriptor with no limit is there too, with INT64_MAX. One whose time is over
+     already, like with a limit of 0, only lets the others go first, so it is in a heap
+     apart, vex_yields: it goes on once no task is ready, whatever time that takes, or it
+     would do so sooner or later on a slow machine than on a fast one;
+   - with a descriptor, in that descriptor's list of tasks waiting to read, to write, or
+     for either (vex_fds, indexed by the descriptor); with a channel, in the channel's.
+   The kernel is told which descriptors have tasks waiting, and for what, once per wait,
+   by the back end chosen while compiling the C: epoll(7) on Linux, kqueue(2) on macOS and
+   the BSDs, both one-shot, so a descriptor stops being watched once it woke its tasks.
+   Elsewhere, or with VEX_USE_POLL defined, poll(2) is given every descriptor with tasks
+   waiting, at each round. A descriptor the back end refuses (a regular file or /dev/null
+   on Linux, /dev/null on macOS) is given to poll(2) the same way, with the back end's own
+   descriptor among them, while tasks wait on it.
+   Whichever comes first, the descriptor or the time, wakes the task, and the other is
+   cleared: a task woken by its time has timed_out set and no longer waits on its
+   descriptor, nor on its channel. Nothing is allocated for a wait, so nothing is freed
+   twice. The tasks woken in a round go on in the order they started waiting, those whose
+   limit on a channel is over last.
+   A signal stopping the program writes to vex_wake, which the back end always watches. */
+#define VEX_IN 1
+#define VEX_OUT 2
+typedef struct { vex_Task *in, *in_last, *out, *out_last, *both, *both_last; int armed, added, polled; size_t polled_at; } vex_FdWaits;
+static struct { vex_FdWaits *items; int size; } vex_fds;
+static int vex_fd_waiting = 0;
+static struct { int *items; size_t length, size; } vex_polled;
+/* Each with its task's time and when it started waiting, counted in waits: the task holds
+   neither, and ordering reads no task. */
+typedef struct { int64_t until; uint64_t since; vex_Task *task; } vex_Timer;
+typedef struct { vex_Timer *items; size_t length, size; } vex_Timers;
+static vex_Timers vex_timers, vex_yields; /* in vex_yields, the time is counted in vex_looks */
+static int64_t vex_looks = 0; /* how many times the loop looked while tasks were ready */
+static struct { struct { vex_Task *task; uint64_t order; } *items; size_t length, size; } vex_woken;
+static struct pollfd *vex_pollfds = 0;
+static size_t vex_pollfds_size = 0;
+static uint64_t vex_waits = 0;
+static int vex_io = -1, vex_io_opened = 0;
+/* Grows an array of malloc(3) to hold at least n items (the loop's own, not Vex values). */
+static void *vex_grow(void *items, size_t *size, size_t n, size_t item) {
+  if (n <= *size) return items;
+  size_t more = *size ? *size : 16;
+  while (more < n) more *= 2;
+  items = realloc(items, more * item);
+  if (!items) vex_out_of_memory();
+  *size = more;
+  return items;
+}
+static int vex_timer_before(const vex_Timer *a, const vex_Timer *b) {
+  return a->until < b->until || (a->until == b->until && a->since < b->since);
+}
+/* Written once for both heaps, and compiled once for each: a switch between two tasks adds
+   a time and removes it, so a heap known only while running would show. */
+#define VEX_FOR_EACH_HEAP static inline __attribute__((always_inline))
+VEX_FOR_EACH_HEAP void vex_timer_put(vex_Timers *h, size_t i, vex_Timer t) {
+  h->items[i] = t;
+  t.task->timer_at = (uint32_t)i * 2 + (h == &vex_yields);
+}
+VEX_FOR_EACH_HEAP void vex_timer_up(vex_Timers *h, size_t i) {
+  vex_Timer t = h->items[i];
+  while (i > 1 && vex_timer_before(&t, &h->items[i / 2])) {
+    vex_timer_put(h, i, h->items[i / 2]);
+    i /= 2;
+  }
+  vex_timer_put(h, i, t);
+}
+VEX_FOR_EACH_HEAP void vex_timer_down(vex_Timers *h, size_t i) {
+  vex_Timer t = h->items[i];
+  for (;;) {
+    size_t c = 2 * i;
+    if (c > h->length) break;
+    if (c < h->length && vex_timer_before(&h->items[c + 1], &h->items[c])) c++;
+    if (!vex_timer_before(&h->items[c], &t)) break;
+    vex_timer_put(h, i, h->items[c]);
+    i = c;
+  }
+  vex_timer_put(h, i, t);
+}
+VEX_FOR_EACH_HEAP void vex_timer_in(vex_Timers *h, vex_Task *t, int64_t until) {
+  /* A place has 31 bits: so many tasks would need hundreds of gigabytes. */
+  if (h->length >= UINT32_MAX / 2 - 1) vex_out_of_memory();
+  h->items = vex_grow(h->items, &h->size, h->length + 2, sizeof *h->items);
+  h->items[++h->length] = (vex_Timer){ until, vex_waits++, t };
+  t->timed_out = 0;
+  vex_timer_up(h, h->length);
+}
+/* Gives when it started waiting. */
+VEX_FOR_EACH_HEAP uint64_t vex_timer_out(vex_Timers *h, vex_Task *t) {
+  size_t i = t->timer_at / 2;
+  uint64_t since = h->items[i].since;
+  t->timer_at = 0;
+  vex_Timer last = h->items[h->length--];
+  if (i > h->length) return since;
+  vex_timer_put(h, i, last);
+  vex_timer_up(h, i);
+  vex_timer_down(h, last.task->timer_at / 2);
+  return since;
+}
+__attribute__((noinline)) static void vex_yield_add(vex_Task *t) { vex_timer_in(&vex_yields, t, vex_looks); }
+__attribute__((noinline)) static uint64_t vex_yield_remove(vex_Task *t) { return vex_timer_out(&vex_yields, t); }
+static void vex_timer_add(vex_Task *t, int64_t until) {
+  if (until <= vex_clock) vex_yield_add(t);
+  else vex_timer_in(&vex_timers, t, until);
+}
+static uint64_t vex_timer_remove(vex_Task *t) {
+  if (!t->timer_at) return 0;
+  return t->timer_at & 1 ? vex_yield_remove(t) : vex_timer_out(&vex_timers, t);
+}
+/* The back end: opened at the first wait on a descriptor. vex_io stays -1 when there is
+   none, or it could not be opened: every descriptor is then given to poll(2). */
+__attribute__((cold)) static void vex_io_open(void) {
+  if (vex_io_opened) return;
+  vex_io_opened = 1;
+#if defined(VEX_EPOLL)
+  vex_io = epoll_create1(EPOLL_CLOEXEC);
+  struct epoll_event e = { .events = EPOLLIN, .data.fd = vex_wake[0] };
+  if (vex_io >= 0 && vex_wake[0] >= 0 && epoll_ctl(vex_io, EPOLL_CTL_ADD, vex_wake[0], &e) < 0) {
+    close(vex_io);
+    vex_io = -1;
+  }
+#elif defined(VEX_KQUEUE)
+  vex_io = kqueue();
+  if (vex_io >= 0) fcntl(vex_io, F_SETFD, FD_CLOEXEC);
+  struct kevent e;
+  EV_SET(&e, vex_wake[0], EVFILT_READ, EV_ADD, 0, 0, 0);
+  if (vex_io >= 0 && vex_wake[0] >= 0 && kevent(vex_io, &e, 1, 0, 0, 0) < 0) {
+    close(vex_io);
+    vex_io = -1;
+  }
+#endif
+}
+/* Tells the back end what fd is watched for (VEX_IN, VEX_OUT, both or nothing) from now
+   on: -1 when it refuses the descriptor. */
+static int vex_io_watch(int fd, vex_FdWaits *w, int want) {
+  vex_io_open();
+  if (want == w->armed) return 0;
+  if (vex_io < 0) return -1;
+#if defined(VEX_EPOLL)
+  if (!want) {
+    epoll_ctl(vex_io, EPOLL_CTL_DEL, fd, 0);
+    w->added = w->armed = 0;
+    return 0;
+  }
+  struct epoll_event e = { .events = EPOLLONESHOT | (want & VEX_IN ? EPOLLIN : 0) | (want & VEX_OUT ? EPOLLOUT : 0), .data.fd = fd };
+  int op = w->added ? EPOLL_CTL_MOD : EPOLL_CTL_ADD;
+  /* The descriptor may have been closed and opened again since: the kernel then forgot
+     it, or still knows it. */
+  if (epoll_ctl(vex_io, op, fd, &e) < 0) {
+    if (errno == ENOENT) op = EPOLL_CTL_ADD;
+    else if (errno == EEXIST) op = EPOLL_CTL_MOD;
+    else return -1;
+    if (epoll_ctl(vex_io, op, fd, &e) < 0) return -1;
+  }
+  w->added = 1;
+  w->armed = want;
+  return 0;
+#elif defined(VEX_KQUEUE)
+  static const short filters[2] = { EVFILT_READ, EVFILT_WRITE };
+  for (int i = 0; i < 2; i++) {
+    int bit = i ? VEX_OUT : VEX_IN;
+    struct kevent e;
+    if ((want & bit) && !(w->armed & bit)) {
+      EV_SET(&e, fd, filters[i], EV_ADD | EV_ONESHOT, 0, 0, 0);
+      if (kevent(vex_io, &e, 1, 0, 0, 0) < 0) return -1;
+      w->armed |= bit;
+    } else if (!(want & bit) && (w->armed & bit)) {
+      EV_SET(&e, fd, filters[i], EV_DELETE, 0, 0, 0);
+      kevent(vex_io, &e, 1, 0, 0, 0);
+      w->armed &= ~bit;
+    }
+  }
+  return 0;
+#else
+  (void)fd;
+  (void)w;
+  (void)want;
+  return -1;
+#endif
+}
+/* Once the tasks waiting on fd changed: the back end, or poll(2), watches it for them. */
+static void vex_fd_update(int fd) {
+  vex_FdWaits *w = &vex_fds.items[fd];
+  int want = (w->in || w->both ? VEX_IN : 0) | (w->out || w->both ? VEX_OUT : 0);
+  if (!w->polled && vex_io_watch(fd, w, want) < 0) w->polled = 1;
+  if (!w->polled) return;
+  if (want && !w->polled_at) {
+    vex_polled.items = vex_grow(vex_polled.items, &vex_polled.size, vex_polled.length + 1, sizeof *vex_polled.items);
+    vex_polled.items[vex_polled.length++] = fd;
+    w->polled_at = vex_polled.length;
+  } else if (!want && w->polled_at) {
+    int moved = vex_polled.items[--vex_polled.length];
+    vex_polled.items[w->polled_at - 1] = moved;
+    vex_fds.items[moved].polled_at = w->polled_at;
+    w->polled_at = 0;
+    w->polled = 0;
+    vex_io_watch(fd, w, 0);
+  }
+}
+static vex_Task **vex_fd_list(vex_FdWaits *w, vex_Task *t, vex_Task ***last) {
+  *last = t->place == VEX_TO_READ ? &w->in_last : t->place == VEX_TO_WRITE ? &w->out_last : &w->both_last;
+  return t->place == VEX_TO_READ ? &w->in : t->place == VEX_TO_WRITE ? &w->out : &w->both;
+}
+static void vex_fd_add(vex_Task *t, int fd, short events) {
+  if (fd >= vex_fds.size) {
+    size_t size = (size_t)vex_fds.size;
+    vex_fds.items = vex_grow(vex_fds.items, &size, (size_t)fd + 1, sizeof *vex_fds.items);
+    memset(vex_fds.items + vex_fds.size, 0, (size - (size_t)vex_fds.size) * sizeof *vex_fds.items);
+    vex_fds.size = (int)size;
+  }
+  t->place = !(events & POLLOUT) ? VEX_TO_READ : !(events & POLLIN) ? VEX_TO_WRITE : VEX_TO_READ_OR_WRITE;
+  t->on.fd = fd;
+  vex_Task **last, **first = vex_fd_list(&vex_fds.items[fd], t, &last);
+  vex_list_add(first, last, t);
+  vex_fd_waiting++;
+  vex_fd_update(fd);
+}
+static void vex_fd_remove(vex_Task *t) {
+  vex_Task **last, **first = vex_fd_list(&vex_fds.items[t->on.fd], t, &last);
+  vex_list_remove(first, last, t);
+  t->place = VEX_NOWHERE;
+  vex_fd_waiting--;
+}
+/* A task that stopped waiting goes on in this round, by order: when it started waiting. */
+static void vex_woke(vex_Task *t, uint64_t order) {
+  vex_woken.items = vex_grow(vex_woken.items, &vex_woken.size, vex_woken.length + 1, sizeof *vex_woken.items);
+  vex_woken.items[vex_woken.length].task = t;
+  vex_woken.items[vex_woken.length++].order = order;
+}
+/* fd is ready, for reading or writing: the tasks waiting on it for that go on. */
+static void vex_fd_woke(int fd, int in, int out) {
+  if (fd < 0 || fd >= vex_fds.size) return;
+  vex_FdWaits *w = &vex_fds.items[fd];
+  while (in && w->in) {
+    vex_Task *t = w->in;
+    vex_fd_remove(t);
+    vex_woke(t, vex_timer_remove(t));
+  }
+  while (out && w->out) {
+    vex_Task *t = w->out;
+    vex_fd_remove(t);
+    vex_woke(t, vex_timer_remove(t));
+  }
+  while ((in || out) && w->both) {
+    vex_Task *t = w->both;
+    vex_fd_remove(t);
+    vex_woke(t, vex_timer_remove(t));
+  }
+  vex_fd_update(fd);
+}
+/* A task leaves its place, and vex_timers: gives when it started waiting. One taken off a
+   channel is woken, to take what came there. */
+static void vex_chan_leave(vex_Task *t);
+static uint64_t vex_task_leave(vex_Task *t) {
+  int place = t->place, fd = t->on.fd;
+  if (place == VEX_READY) vex_list_remove(&vex_ready.first, &vex_ready.last, t);
+  else if (place >= VEX_TO_READ && place <= VEX_TO_READ_OR_WRITE) {
+    vex_fd_remove(t);
+    vex_fd_update(fd);
+  } else if (place == VEX_TO_RECEIVE || place == VEX_TO_SEND) vex_chan_leave(t);
+  t->place = VEX_NOWHERE;
+  return vex_timer_remove(t);
+}
+/* What a waiting task waits for came: it goes on, after the tasks ready before it. */
+static void vex_go_on(vex_Task *t) {
+  vex_task_leave(t);
+  vex_ready_push(t);
+}
+/* The first task in vex_timers, or vex_yields, whose time came: it goes on, and no longer waits for its
+   descriptor, its channel or its task. Those whose limit on a channel is over go on last. */
+static void vex_timer_over(vex_Task *t) {
+  int place = t->place;
+  uint64_t since = vex_task_leave(t);
+  t->timed_out = place != VEX_NOWHERE;
+  vex_woke(t, since | (place == VEX_TO_RECEIVE || place == VEX_TO_SEND ? UINT64_C(1) << 63 : 0));
+}
+/* Reads what the back end says is ready, waiting at most timeout milliseconds (-1: until
+   something is). */
+static void vex_io_events(int timeout) {
+#if defined(VEX_EPOLL)
+  struct epoll_event events[256];
+  int n;
+  while ((n = epoll_wait(vex_io, events, 256, timeout)) < 0)
+    if (errno != EINTR || vex_stop || vex_signal) return;
+  for (int i = 0; i < n; i++) {
+    int fd = events[i].data.fd;
+    if (fd == vex_wake[0] || fd < 0 || fd >= vex_fds.size) continue;
+    uint32_t e = events[i].events;
+    /* One-shot: the descriptor is no longer watched, until vex_fd_update asks again. */
+    vex_fds.items[fd].armed = 0;
+    vex_fd_woke(fd, (e & (EPOLLIN | EPOLLERR | EPOLLHUP)) != 0, (e & (EPOLLOUT | EPOLLERR | EPOLLHUP)) != 0);
+  }
+#elif defined(VEX_KQUEUE)
+  struct kevent events[256];
+  struct timespec limit = { timeout / 1000, (long)(timeout % 1000) * 1000000 };
+  int n;
+  while ((n = kevent(vex_io, 0, 0, events, 256, timeout < 0 ? 0 : &limit)) < 0)
+    if (errno != EINTR || vex_stop || vex_signal) return;
+  for (int i = 0; i < n; i++) {
+    int fd = (int)events[i].ident;
+    if (fd == vex_wake[0] || fd < 0 || fd >= vex_fds.size) continue;
+    int bit = events[i].filter == EVFILT_WRITE ? VEX_OUT : VEX_IN;
+    vex_fds.items[fd].armed &= ~bit;
+    vex_fd_woke(fd, bit == VEX_IN, bit == VEX_OUT);
+  }
+#else
+  (void)timeout;
+#endif
+}
+/* Waits at most timeout milliseconds for a descriptor some task waits on, or the signal
+   pipe, and wakes the tasks waiting on those that are ready. */
+static void vex_io_wait(int timeout) {
+  vex_io_open();
+  if (vex_io >= 0 && !vex_polled.length) {
+    vex_io_events(timeout);
+    return;
+  }
+  /* poll(2): each descriptor the back end refused, then the back end's own descriptor,
+     or the signal pipe when there is no back end. */
+  size_t n = vex_polled.length;
+  vex_pollfds = vex_grow(vex_pollfds, &vex_pollfds_size, n + 1, sizeof *vex_pollfds);
+  for (size_t i = 0; i < n; i++) {
+    vex_FdWaits *w = &vex_fds.items[vex_polled.items[i]];
+    vex_pollfds[i] = (struct pollfd){ vex_polled.items[i], (short)((w->in || w->both ? POLLIN : 0) | (w->out || w->both ? POLLOUT : 0)), 0 };
+  }
+  vex_pollfds[n] = (struct pollfd){ vex_io >= 0 ? vex_io : vex_wake[0], POLLIN, 0 };
+  while (poll(vex_pollfds, (nfds_t)n + 1, timeout) < 0)
+    if (errno != EINTR || vex_stop || vex_signal) return;
+  for (size_t i = 0; i < n; i++) {
+    short r = vex_pollfds[i].revents;
+    if (r) vex_fd_woke(vex_pollfds[i].fd, (r & ~POLLOUT) != 0, (r & ~POLLIN) != 0);
+  }
+  if (vex_io >= 0 && vex_pollfds[n].revents) vex_io_events(0);
+}
+/* The tasks woken in this round go to the ready queue, in the order they started
+   waiting, those whose limit on a channel is over last. */
+static int vex_woken_order(const void *a, const void *b) {
+  uint64_t x = ((const __typeof__(*vex_woken.items) *)a)->order, y = ((const __typeof__(*vex_woken.items) *)b)->order;
+  return x < y ? -1 : x > y;
+}
+static void vex_woken_go(void) {
+  /* Times of the same length come in that order already. */
+  for (size_t i = 1; i < vex_woken.length; i++)
+    if (vex_woken.items[i].order < vex_woken.items[i - 1].order) {
+      qsort(vex_woken.items, vex_woken.length, sizeof *vex_woken.items, vex_woken_order);
+      break;
+    }
+  for (size_t i = 0; i < vex_woken.length; i++) vex_ready_push(vex_woken.items[i].task);
+  vex_woken.length = 0;
+}
+/* Once every task ended: what the loop kept is given back. */
+static void vex_io_end(void) {
+  if (vex_io >= 0) close(vex_io);
+  vex_io = -1;
+  vex_io_opened = 0;
+  free(vex_fds.items);
+  free(vex_polled.items);
+  free(vex_timers.items);
+  free(vex_yields.items);
+  free(vex_woken.items);
+  free(vex_pollfds);
+  memset(&vex_fds, 0, sizeof vex_fds);
+  memset(&vex_polled, 0, sizeof vex_polled);
+  memset(&vex_timers, 0, sizeof vex_timers);
+  memset(&vex_yields, 0, sizeof vex_yields);
+  memset(&vex_woken, 0, sizeof vex_woken);
+  vex_pollfds = 0;
+  vex_pollfds_size = 0;
+}
+/* spawn: a new task running frame, after the tasks ready before it. It is on the heap,
+   like its frame, and freed with it by the await that takes its result. The running task
+   owns it until then: cancelled, it cancels it first. */
+__attribute__((unused)) static vex_Task *vex_spawn(vex_Frame *frame) {
+  vex_Task *t = vex_alloc(sizeof *t), *next = vex_running->children;
+  /* Each on its own, as they are read right after: faster than clearing the whole first. */
+  t->frame = frame;
+  t->parent = vex_running;
+  t->children = 0;
+  t->after = next;
+  t->before = 0;
+  t->timer_at = 0;
+  t->woken = 0;
+  t->timed_out = 0;
+  t->life = VEX_AWAITED;
+  if (next) next->before = t;
+  vex_running->children = t;
+  vex_ready_push(t);
+  return t;
+}
+static void vex_task_free(vex_Task *t) {
+  if (t->before) t->before->after = t->after;
+  else t->parent->children = t->after;
+  if (t->after) t->after->before = t->before;
+  vex_free(t);
+}
+/* await of a task: the running one, which spawned it, waits in no list, and t wakes it when
+   it ends (vex_task_end); with a limit, its time wakes it too. */
+__attribute__((unused)) static int vex_task_ended(const vex_Task *t) { return t->life == VEX_ENDED; }
+__attribute__((unused)) static int vex_join_task(vex_Task *t) {
+  vex_running->place = VEX_TO_JOIN;
+  vex_running->on.task = t;
+  return VEX_WAIT;
+}
+__attribute__((unused)) static int vex_join_until(vex_Task *t, int64_t time) {
+  vex_timer_add(vex_running, time);
+  return vex_join_task(t);
+}
+/* A task ended: the one awaiting it goes on, unless its time already woke it. */
+static void vex_task_end(vex_Task *t) {
+  vex_Task *p = t->parent;
+  if (t->life == VEX_DETACHED) {
+    p->frame->kind->child_ended(p->frame, t);
+    return;
+  }
+  t->life = VEX_ENDED;
+  if (p && p->place == VEX_TO_JOIN && p->on.task == t) {
+    vex_timer_remove(p);
+    vex_ready_push(p);
+  }
+}
+/* A signal came while servers stopped by one serve: each stops accepting, and the
+   program stops once the last one ended. The byte the handler wrote is read, so the loop
+   does not wake for it again. Not inlined: vex_stop_now is asked at each await, and this
+   would make it slower. */
+__attribute__((cold)) static void vex_signal_take(void) {
+  vex_signal_taken = 1;
+  char bytes[16];
+  while (vex_wake[0] >= 0 && read(vex_wake[0], bytes, sizeof bytes) > 0) {}
+  if (vex_signal_drain) vex_signal_drain();
+  if (vex_draining <= 0) vex_stop = vex_signal;
+}
+/* Whether the program is stopped, a signal for servers taken first. */
+static int vex_stop_now(void) {
+  if (vex_signal && !vex_signal_taken) vex_signal_take();
+  return vex_stop != 0;
+}
+/* A server stopped by a signal ended: once it was the last one, after a signal, the
+   program stops. */
+__attribute__((unused)) static void vex_drained(void) {
+  vex_draining--;
+  if (vex_draining <= 0 && vex_signal_taken) vex_stop = vex_signal;
+}
+/* Runs a task until it waits or ends. */
+static void vex_task_run(vex_Task *t) {
+  vex_running = t;
+  int step = vex_frames_run(&t->frame);
+  vex_running = 0;
+  if (step == VEX_DONE) vex_task_end(t);
+}
+/* Channels. A channel keeps the values sent and not received yet, in the order sent, up
+   to its capacity, each in the block a Maybe points to, so receive gives it as it is. Its
+   receiving end (Channel<T>, a vex_ChanEnd) is a counted block of its own, held only by
+   the variables of tasks: once the last one is released, the values waiting are freed,
+   and a value sent after that is freed at once, the channel still counting it as
+   waiting, so a sender to a full channel waits as it would have. The channel itself is
+   counted by its receiving end and by each Sender (a vex_Chan *).
+   A task waiting to receive, or to send to a full channel, is parked on the channel,
+   outside the loop's lists, and the task that sends, or makes room, wakes the first one.
+   Each such wait has a limit (within =): a parked task is also in vex_timers, and the
+   loop wakes it once its limit is over, with timed_out set;
+   its frame then gives a TimeoutError, unless what it waited for came meanwhile, which
+   wins (see vex_loop). */
+struct vex_Chan {
+  void **items;  /* a ring of size slots, from first; 0 once the receiving end is gone */
+  int64_t size, first, length, capacity;
+  int open;      /* whether its receiving end is still held */
+  void (*drop)(void *);  /* releases a value's block */
+  vex_Task *receivers, *receivers_last, *senders, *senders_last;
+};
+struct vex_ChanEnd { vex_Chan *chan; };
+__attribute__((unused)) static vex_ChanEnd *vex_chan_new(int64_t capacity, void (*drop)(void *)) {
+  vex_Chan *c = vex_alloc(sizeof *c);
+  memset(c, 0, sizeof *c);
+  c->capacity = capacity;
+  c->open = 1;
+  c->drop = drop;
+  vex_ChanEnd *e = vex_alloc(sizeof *e);
+  e->chan = c;
+  return e;
+}
+/* A Sender is released: the channel is freed with its last user, its values already freed
+   with its receiving end. */
+static void vex_chan_release(vex_Chan *c) {
+  if (vex_drop(c)) vex_free(c);
+}
+__attribute__((unused)) static vex_Chan *vex_chan_share(vex_Chan *c) {
+  vex_retain(c);
+  return c;
+}
+/* The receiving end is released: once no task holds it, the values waiting are freed. */
+static void vex_chan_end_release(vex_ChanEnd *e) {
+  if (!vex_drop(e)) return;
+  vex_Chan *c = e->chan;
+  vex_free(e);
+  void **items = c->items;
+  int64_t first = c->first, size = c->size, length = c->length;
+  c->open = 0;
+  c->items = 0;
+  c->size = 0;
+  c->first = 0;
+  for (int64_t i = 0; i < length; i++) c->drop(items[(first + i) % size]);
+  if (items) vex_free(items);
+  vex_chan_release(c);
+}
+__attribute__((unused)) static vex_ChanEnd *vex_chan_end_share(vex_ChanEnd *e) {
+  vex_retain(e);
+  return e;
+}
+/* channel.sender(): borrows the receiving end. */
+__attribute__((unused)) static vex_Chan *vex_chan_sender(vex_ChanEnd *e) {
+  vex_retain(e->chan);
+  return e->chan;
+}
+/* The running task parks on c, to receive or to send, until its limit. */
+static int vex_chan_park(vex_Chan *c, int receiving, int64_t until) {
+  vex_Task *t = vex_running;
+  t->place = receiving ? VEX_TO_RECEIVE : VEX_TO_SEND;
+  t->on.chan = c;
+  t->woken = 0;
+  if (receiving) vex_list_add(&c->receivers, &c->receivers_last, t);
+  else vex_list_add(&c->senders, &c->senders_last, t);
+  vex_timer_add(t, until);
+  return VEX_WAIT;
+}
+static void vex_chan_leave(vex_Task *t) {
+  vex_Chan *c = t->on.chan;
+  if (t->place == VEX_TO_RECEIVE) vex_list_remove(&c->receivers, &c->receivers_last, t);
+  else vex_list_remove(&c->senders, &c->senders_last, t);
+  t->woken = t->place;
+}
+/* A task woken for what came on c is cancelled before it could run: the next one waiting
+   goes on in its place, or it would wait although a value, or room, is there. */
+static void vex_chan_hand_over(vex_Chan *c, vex_Task *t) {
+  if (!t->woken) return;
+  vex_Task *next = t->woken == VEX_TO_RECEIVE ? (c->length > 0 ? c->receivers : 0) : (c->length < c->capacity ? c->senders : 0);
+  t->woken = 0;
+  if (next) vex_go_on(next);
+}
+/* A TimeoutError, saying what did not happen within the limit, in milliseconds. */
+__attribute__((cold)) static VexError vex_timeout_error(int receiving, int64_t milliseconds) {
+  char text[160];
+  snprintf(text, sizeof text, receiving ? "Nothing was received within %lld millisecond%s." : "The channel stayed full for %lld millisecond%s, so the value was not sent.",
+           (long long)milliseconds, milliseconds == 1 ? "" : "s");
+  return (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) };
+}
+/* await task(within =): the task did not end in time, so it was cancelled. */
+__attribute__((cold)) static VexError vex_task_timeout(int64_t milliseconds) {
+  char text[160];
+  snprintf(text, sizeof text, "The task did not end within %lld millisecond%s, so it was cancelled.", (long long)milliseconds, milliseconds == 1 ? "" : "s");
+  return (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) };
+}
+/* sender.send(value =, within =): a frame holding the channel and the value's block, both
+   its own, until the limit; once it is over, the value is freed, not sent, and the frame
+   gives a TimeoutError. */
+typedef struct { vex_Frame frame; int ok; VexError error; vex_Chan *chan; void *value; vex_Task *task; int64_t limit, until; } vex_F_send;
+static int vex_send_step(vex_Frame *f) {
+  vex_F_send *F = (vex_F_send *)f;
+  vex_Chan *c = F->chan;
+  int late = vex_running->timed_out;
+  vex_running->timed_out = 0;
+  if (c->length >= c->capacity) {
+    if (late) {
+      F->task = 0;
+      c->drop(F->value);
+      F->value = 0;
+      F->chan = 0;
+      vex_chan_release(c);
+      F->ok = 0;
+      F->error = vex_timeout_error(0, F->limit);
+      return VEX_DONE;
+    }
+    F->task = vex_running;
+    if (!F->until) F->until = vex_sleep_until(F->limit);
+    return vex_chan_park(c, 0, F->until);
+  }
+  if (c->open) {
+    if (c->length == c->size) {
+      /* The ring grows twice as large, up to the capacity. */
+      int64_t size = c->size ? c->size * 2 : 4;
+      if (size > c->capacity) size = c->capacity;
+      void **items = vex_alloc((size_t)size * sizeof *items);
+      for (int64_t i = 0; i < c->length; i++) items[i] = c->items[(c->first + i) % c->size];
+      if (c->items) vex_free(c->items);
+      c->items = items;
+      c->size = size;
+      c->first = 0;
+    }
+    c->items[(c->first + c->length) % c->size] = F->value;
+  } else c->drop(F->value);
+  c->length++;
+  F->value = 0;
+  if (c->receivers) vex_go_on(c->receivers);
+  F->chan = 0;
+  F->task = 0;
+  vex_chan_release(c);
+  F->ok = 1;
+  return VEX_DONE;
+}
+static void vex_send_cancel(vex_Frame *f) {
+  vex_F_send *F = (vex_F_send *)f;
+  if (F->chan && F->task) vex_chan_hand_over(F->chan, F->task);
+  if (F->value) F->chan->drop(F->value);
+  if (F->chan) vex_chan_release(F->chan);
+  if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
+}
+/* The limit starts when the send is awaited: its first step runs at once, and reads the
+   clock only if it has to wait. */
+__attribute__((unused)) static vex_Frame *vex_chan_send(vex_Chan *c, void *value, int64_t within) {
+  vex_F_send *F = vex_frame_new(sizeof *F, vex_send_step, vex_send_cancel);
+  F->chan = c;
+  F->value = value;
+  F->limit = within;
+  return &F->frame;
+}
+/* The awaiting frame takes the send's result, and frees its frame: whether it was sent,
+   or its TimeoutError. */
+__attribute__((unused)) static int vex_chan_sent(vex_Frame *f, VexError *error) {
+  vex_F_send *F = (vex_F_send *)f;
+  int ok = F->ok;
+  *error = F->error;
+  vex_free(F);
+  return ok;
+}
+/* channel.receive(within =): the next value's block, or 0 and a TimeoutError once the
+   limit is over with nothing received. */
+typedef struct { vex_Frame frame; void *result; VexError error; vex_ChanEnd *end; void (*drop)(void *); vex_Task *task; int64_t limit, until; } vex_F_receive;
+static int vex_receive_step(vex_Frame *f) {
+  vex_F_receive *F = (vex_F_receive *)f;
+  vex_Chan *c = F->end->chan;
+  int late = vex_running->timed_out;
+  vex_running->timed_out = 0;
+  if (c->length > 0) {
+    F->result = c->items[c->first];
+    c->first = (c->first + 1) % c->size;
+    c->length--;
+    if (c->senders) vex_go_on(c->senders);
+  } else if (late) {
+    F->result = 0;
+    F->error = vex_timeout_error(1, F->limit);
+  } else {
+    F->task = vex_running;
+    if (!F->until) F->until = vex_sleep_until(F->limit);
+    return vex_chan_park(c, 1, F->until);
+  }
+  F->task = 0;
+  vex_chan_end_release(F->end);
+  F->end = 0;
+  return VEX_DONE;
+}
+static void vex_receive_cancel(vex_Frame *f) {
+  vex_F_receive *F = (vex_F_receive *)f;
+  if (F->end) {
+    if (F->task) vex_chan_hand_over(F->end->chan, F->task);
+    vex_chan_end_release(F->end);
+  }
+  if (F->result) F->drop(F->result);
+  if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
+}
+__attribute__((unused)) static vex_Frame *vex_chan_receive(vex_ChanEnd *e, void (*drop)(void *), int64_t within) {
+  vex_F_receive *F = vex_frame_new(sizeof *F, vex_receive_step, vex_receive_cancel);
+  F->end = e;
+  F->drop = drop;
+  F->limit = within;
+  return &F->frame;
+}
+/* The awaiting frame takes the value's block, or 0 and the TimeoutError, and frees the
+   receive's frame. */
+__attribute__((unused)) static void *vex_chan_received(vex_Frame *f, VexError *error) {
+  vex_F_receive *F = (vex_F_receive *)f;
+  void *b = F->result;
+  *error = F->error;
+  vex_free(F);
+  return b;
+}
+/* A task cancelled, because the program stops, or while it goes on: it leaves its place,
+   then its frames release what they hold (see vex_frames_cancel). The tasks it spawned and has
+   not awaited are cancelled and freed before it, and before them those they spawned: in a
+   loop, not on the C stack, whatever their depth, and without looking at any other task.
+   One woken for what came on a channel hands it over (see vex_chan_hand_over); one that
+   still waited there was given nothing. */
+__attribute__((cold)) static void vex_cancel_task(vex_Task *t) {
+  for (vex_Task *s = t;;) {
+    while (s->children) s = s->children;
+    unsigned char given = s->place == VEX_READY ? s->woken : 0;
+    vex_task_leave(s);
+    s->woken = given;
+    vex_frames_cancel(s->frame);
+    s->frame = 0;
+    if (s == t) return;
+    vex_Task *parent = s->parent;
+    vex_task_free(s);
+    s = parent;
+  }
+}
+/* Tasks can stay ready for ever, like two that send each other values, so the loop also
+   looks at the times and the descriptors the others wait for while some are ready, once
+   VEX_LOOK_EVERY microseconds passed since the last look. Tasks woken then go after those
+   ready already, so each gets its turn, and a program quicker than that runs them as if
+   the loop only looked once none is ready. Those in vex_yields still wait for that, but
+   VEX_YIELD_MOST looks at most: counted so, a small program does the same on a machine
+   busy with others.
+   Running a task can take 10 nanoseconds, and reading the clock 25, so the loop goes by the
+   last time read, vex_clock: a task reads it whenever it starts to wait with a limit. Once
+   vex_sight tasks ran and none did, the loop reads it: 128 at most, and fewer when they
+   take long. */
+#define VEX_LOOK_EVERY 1000
+#define VEX_YIELD_MOST 10
+static int64_t vex_look = 0, vex_seen = 0;
+static int vex_sight = 1;
+__attribute__((noinline)) static int vex_look_due(void) {
+  if (vex_clock == vex_seen) {
+    int64_t took = vex_now() - vex_seen;
+    if (took > 100) vex_sight = 1;
+    else if (took < 20 && vex_sight < 128) vex_sight *= 2;
+  }
+  vex_seen = vex_clock;
+  return vex_clock >= vex_look;
+}
+/* Runs the tasks until none is left, or the program is stopped. */
+static void vex_loop(void) {
+  vex_look = vex_now() + VEX_LOOK_EVERY;
+  for (int runs = 0;;) {
+    while (vex_ready.first && !vex_stop_now()) {
+      vex_Task *t = vex_ready.first;
+      vex_ready.first = t->next;
+      if (t->next) t->next->prev = 0;
+      else vex_ready.last = 0;
+      t->place = VEX_NOWHERE;
+      vex_task_run(t);
+      if (++runs < vex_sight && vex_clock < vex_look) continue;
+      runs = 0;
+      if (vex_look_due()) break;
+    }
+    if (vex_stop) return;
+    int busy = vex_ready.first != 0;
+    vex_looks += busy;
+    /* No task can run, nor will. */
+    if (!busy && !vex_timers.length && !vex_yields.length) {
+      vex_io_end();
+      return;
+    }
+    /* In milliseconds, rounded up, so the wait never ends before the first time. */
+    int timeout = 0;
+    int64_t now = vex_now();
+    if (!busy && !vex_yields.length) {
+      int64_t until = vex_timers.items[1].until;
+      int64_t left = until > now ? (until - now + 999) / 1000 : 0;
+      timeout = until == INT64_MAX ? -1 : left > INT32_MAX ? INT32_MAX : (int)left;
+    }
+    /* Only times to look at, and nothing to wait for: nothing to ask the kernel. */
+    if (timeout != 0 || vex_fd_waiting) {
+      vex_io_wait(timeout);
+      now = vex_now();
+    }
+    while (vex_timers.length && vex_timers.items[1].until <= now) vex_timer_over(vex_timers.items[1].task);
+    while (vex_yields.length && (!busy || vex_yields.items[1].until + VEX_YIELD_MOST <= vex_looks)) vex_timer_over(vex_yields.items[1].task);
+    vex_woken_go();
+    if (vex_stop_now()) return;
+    vex_look = now + VEX_LOOK_EVERY;
+  }
+}
+|}
+
+(* ---------- Only the C that is used ----------
+
+   The runtime has everything a program can ask for, and a small program asks for little. A
+   C compiler drops what is not used, but only once it has read it, and without optimizing
+   (vexc --quick) not even then. So the C written is cut into its pieces, a function, a
+   type, a variable, a macro, each with the comment above it, and those that main needs,
+   directly or not, are kept, in the same order.
+
+   A piece is known by the names it declares, and needs every name it holds, wherever it is:
+   too much is kept rather than too little. Names in comments and texts do not count. For
+   this to work, the runtime follows a few rules, which a C compiler checks at once, since a
+   missing piece does not compile:
+   - no name is built by a macro (with ##): a macro writing a function is given its name,
+     first, like VEX_QUANTITY(vex_Duration_of, ...);
+   - outside functions, #if ... #endif is always kept whole, so it only holds what every
+     program can have, like the headers. *)
+
+(* The end of the C token at i, which is not a space: a comment, a text or a character, a
+   name or a number, or one character. *)
+let c_token_end (c : string) i =
+  let n = String.length c in
+  let rec after_name i = if i < n && (match String.unsafe_get c i with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | _ -> false) then after_name (i + 1) else i in
+  let rec after_quote q i = if i >= n then n else if c.[i] = '\\' then after_quote q (i + 2) else if c.[i] = q then i + 1 else after_quote q (i + 1) in
+  let rec after_comment i = if i + 1 >= n then n else if c.[i] = '*' && c.[i + 1] = '/' then i + 2 else after_comment (i + 1) in
+  match c.[i] with
+  | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> after_name i
+  | ('"' | '\'') as q -> after_quote q (i + 1)
+  | '/' when i + 1 < n && c.[i + 1] = '*' -> after_comment (i + 2)
+  | _ -> i + 1
+
+let is_c_name c i = match c.[i] with 'a' .. 'z' | 'A' .. 'Z' | '_' -> true | _ -> false
+
+(* Every name c holds between two places. *)
+let each_c_name (c : string) from until f =
+  let rec go i =
+    if i < until then
+      if c.[i] = ' ' || c.[i] = '\n' then go (i + 1)
+      else begin
+        let e = c_token_end c i in
+        if is_c_name c i then f (String.sub c i (e - i));
+        go e
+      end
+  in
+  go from
+
+(* Cuts c into pieces: [piece from until always names] is told where each one is, whether it
+   is always kept, and the names it declares. *)
+let each_c_piece (c : string) piece =
+  let n = String.length c in
+  let rec skip_spaces i = if i < n && (c.[i] = ' ' || c.[i] = '\n') then skip_spaces (i + 1) else i in
+  let rec skip i = let i = skip_spaces i in if i + 1 < n && c.[i] = '/' && c.[i + 1] = '*' then skip (c_token_end c i) else i in
+  let word i = if i < n && is_c_name c i then String.sub c i (c_token_end c i - i) else "" in
+  (* The end of a line that starts with #: of several when they end with a backslash, or when
+     a comment goes on. *)
+  let rec line_end i =
+    if i >= n then n
+    else
+      match c.[i] with
+      | '\n' -> i + 1
+      | '\\' -> line_end (i + 2)
+      | ' ' -> line_end (i + 1)
+      | _ -> line_end (c_token_end c i)
+  in
+  (* A piece ending at i takes the rest of its line when it is only a comment. *)
+  let rec rest_of_line i =
+    if i >= n then n
+    else
+      match c.[i] with
+      | ' ' -> rest_of_line (i + 1)
+      | '\n' -> i + 1
+      | '/' when i + 1 < n && c.[i + 1] = '*' -> rest_of_line (c_token_end c i)
+      | _ -> i
+  in
+  (* The end of the #if whose next line is at i. *)
+  let rec endif depth i =
+    let e = line_end i in
+    match if i < n && c.[i] = '#' then word (i + 1) else "" with
+    | "if" | "ifdef" | "ifndef" -> endif (depth + 1) e
+    | "endif" -> if depth = 0 then e else endif (depth - 1) e
+    | _ -> if e >= n then n else endif depth e
+  in
+  (* A declaration, from its first token at i. Its names are those right before one of
+     = , ; [ ( or the { of a struct, outside any parentheses and braces; the name of a
+     pointer to a function, after its star; and between the braces of an enum, each one
+     before , = or }. *)
+  let declaration start i =
+    let names = ref [] in
+    let enum = ref false and body = ref false and value = ref false in
+    let rec go i ~braces ~parens ~last ~last_end =
+      let i = skip i in
+      if i >= n then n
+      else begin
+        let e = c_token_end c i in
+        let next = go e ~last:i ~last_end:e in
+        let declares () =
+          if (not !value) && last >= 0 && is_c_name c last then begin
+            let name = String.sub c last (last_end - last) in
+            if name <> "__attribute__" then names := name :: !names
+          end
+        in
+        let outside = braces = 0 && parens = 0 in
+        let listed = !enum && braces = 1 && parens = 0 in
+        match c.[i] with
+        | '(' ->
+            if outside then begin
+              let j = skip e in
+              if j < n && c.[j] = '*' then names := word (skip (j + 1)) :: !names else declares ()
+            end;
+            next ~braces ~parens:(parens + 1)
+        | ')' -> next ~braces ~parens:(parens - 1)
+        | '{' ->
+            if outside then begin
+              body := last >= 0 && c.[last] = ')' && not !value;
+              if not !body then declares ()
+            end;
+            next ~braces:(braces + 1) ~parens
+        | '}' ->
+            if listed then (declares (); value := false);
+            if braces = 1 && parens = 0 && !body then e else next ~braces:(braces - 1) ~parens
+        | ('=' | ',' | ';' | '[') as mark when outside || listed ->
+            declares ();
+            if mark = '=' then value := true else if mark = ',' then value := false;
+            if mark = ';' && outside then e else next ~braces ~parens
+        | _ ->
+            if outside && word i = "enum" then enum := true;
+            next ~braces ~parens
+      end
+    in
+    let until = rest_of_line (go i ~braces:0 ~parens:0 ~last:(-1) ~last_end:(-1)) in
+    piece start until false !names;
+    until
+  in
+  (* A macro writing a function, whose name comes first: its call ends with its ")". *)
+  let macro_call start i =
+    let rec close depth i =
+      let i = skip i in
+      let e = c_token_end c i in
+      match c.[i] with '(' -> close (depth + 1) e | ')' -> if depth = 1 then e else close (depth - 1) e | _ -> close depth e
+    in
+    let until = rest_of_line (close 0 (c_token_end c i)) in
+    piece start until false [ word (skip (c_token_end c i + 1)) ];
+    until
+  in
+  let rec go start =
+    let i = skip start in
+    if i >= n then piece start n true []
+    else
+      go
+        (if c.[i] = '#' then begin
+           let e = line_end i in
+           match word (i + 1) with
+           | "define" ->
+               piece start e false [ word (skip (i + 8)) ];
+               e
+           | "if" | "ifdef" | "ifndef" ->
+               let e = endif 0 e in
+               piece start e true [];
+               e
+           | _ ->
+               piece start e true [];
+               e
+         end
+         else
+           let first = word i in
+           let e = i + String.length first in
+           if first <> "" && String.uppercase_ascii first = first && e < n && c.[e] = '(' then macro_call start i else declaration start i)
+  in
+  go 0
+
+let only_used (c : string) : string =
+  let pieces = ref [] and count = ref 0 in
+  let declared : (string, int) Hashtbl.t = Hashtbl.create 1024 in
+  let wanted = Queue.create () in
+  each_c_piece c (fun from until always names ->
+      if always then Queue.add !count wanted;
+      List.iter (fun name -> Hashtbl.add declared name !count) names;
+      pieces := (from, until) :: !pieces;
+      incr count);
+  let pieces = Array.of_list (List.rev !pieces) in
+  let kept = Array.make (Array.length pieces) false in
+  let want name =
+    match Hashtbl.find_all declared name with
+    | [] -> ()
+    | l ->
+        List.iter (fun p -> Queue.add p wanted) l;
+        (* Asked once: the next time, there is nothing left to do. *)
+        List.iter (fun _ -> Hashtbl.remove declared name) l
+  in
+  want "main";
+  while not (Queue.is_empty wanted) do
+    let p = Queue.pop wanted in
+    if not kept.(p) then begin
+      kept.(p) <- true;
+      let from, until = pieces.(p) in
+      each_c_name c from until want
+    end
+  done;
+  let out = Buffer.create (String.length c / 2) in
+  Array.iteri (fun p (from, until) -> if kept.(p) then Buffer.add_substring out c from (until - from)) pieces;
+  Buffer.contents out
+
+(* ---------- What a frame holds ----------
+
+   An async function is left at many places: each await, where the program may be stopped,
+   each try, each return. Its frame holds other values at each, and writing their releases
+   there would make C that grows with the places times the values: most of the C of a long
+   function. So the values a frame can hold are numbered, its places too, and one C
+   function, vex_R_<name>(F, place), releases what a place holds, looked up in a table with
+   a bit for each value. Its places are 0, its start, then each resume point, by the number
+   the frame's state has there, and the ways out, which take numbers between them. *)
+module Held_values = Map.Make (struct
+  type t = int list
+
+  let compare = List.compare Int.compare
+end)
+
+type frame_held = {
+  releaser : string;  (* the C function: vex_R_<name> *)
+  numbers : (string, int) Hashtbl.t;  (* the number of each value, known by its C name *)
+  mutable values : (int * int * string) list;  (* each with how deep its block is, its number and the C code releasing it *)
+  mutable known : int Held_values.t;  (* a place holding exactly these values *)
+  mutable places : (int * int list) list;  (* what each place holds, the last one first *)
+  mutable extras : (int * string) list;  (* what the C code of a resume point holds besides, as its releases *)
+  mutable at_start : int list;  (* the parameters, which is also what a round of return again holds *)
+  mutable fails : bool;  (* whether a try leaves it *)
+}
+
+let no_held releaser =
+  { releaser; numbers = Hashtbl.create 16; values = []; known = Held_values.empty; places = []; extras = []; at_start = []; fails = false }
+
+let held_number held depth name release =
+  match Hashtbl.find_opt held.numbers name with
+  | Some n -> n
+  | None ->
+      let n = Hashtbl.length held.numbers in
+      Hashtbl.add held.numbers name n;
+      held.values <- (depth, n, release ()) :: held.values;
+      n
+
+let new_place held place values =
+  if not (Held_values.mem values held.known) then held.known <- Held_values.add values place held.known;
+  held.places <- (place, values) :: held.places
+
+(* The C function releasing what a frame holds at a place. Values are released in the order
+   a plain function releases them: those of the innermost block first, and in a block, the
+   oldest first. Two blocks as deep as each other never hold values at the same time. *)
+let held_releaser held frame_t =
+  if held.values = [] then ""
+  else begin
+    let values = List.sort (fun (d, n, _) (e, m, _) -> if d <> e then compare e d else compare n m) held.values in
+    let count = List.length values in
+    let bit_of = Array.make count 0 in
+    List.iteri (fun bit (_, n, _) -> bit_of.(n) <- bit) values;
+    let words = (count + 63) / 64 in
+    let row (_, numbers) =
+      let row = Array.make words 0L in
+      List.iter
+        (fun n ->
+          let bit = bit_of.(n) in
+          row.(bit / 64) <- Int64.logor row.(bit / 64) (Int64.shift_left 1L (bit mod 64)))
+        numbers;
+      let hex = String.concat ", " (Array.to_list (Array.map (sprintf "0x%Lx") row)) in
+      if words = 1 then hex else "{ " ^ hex ^ " }"
+    in
+    let rows = List.map row (List.sort (fun (a, _) (b, _) -> compare a b) held.places) in
+    let bits = if count <= 8 then 8 else if count <= 16 then 16 else if count <= 32 then 32 else 64 in
+    let tests =
+      List.mapi
+        (fun bit (_, _, code) ->
+          sprintf "  if (%s & UINT%d_C(0x%Lx)) %s\n"
+            (if words = 1 then "held" else sprintf "held[%d]" (bit / 64))
+            bits
+            (Int64.shift_left 1L (bit mod 64))
+            (String.trim code))
+        values
+    in
+    sprintf "\n/* What the frame holds at each of its places, a bit each, is released. */\nstatic void %s(%s *F, int place) {\n  static const uint%d_t places[]%s = { %s };\n  const uint%d_t %s = places[place];\n%s}\n"
+      held.releaser frame_t bits
+      (if words = 1 then "" else sprintf "[%d]" words)
+      (String.concat ", " rows) bits
+      (if words = 1 then "held" else "*held")
+      (String.concat "" tests)
+  end
 
 let generate (prog : program) (c : checked) : string =
   let unions = c.u in
@@ -12202,6 +13379,26 @@ let generate (prog : program) (c : checked) : string =
     | _ -> sprintf "(%s).f_%s" base f
   in
   let made = Hashtbl.create 8 in
+  (* Whether what is written now runs at most once in each call of an async function: what
+     it shares and releases is then done by calls (vex_apart_...), which cost nothing next
+     to starting the function, rather than written in place each time: such a function
+     holds little else, so gcc compiles it far sooner. Not in a loop, nor in a function that
+     goes around with return again, nor in what is written in another C function. *)
+  let apart = ref false in
+  let not_apart write =
+    let was = !apart in
+    apart := false;
+    let code = write () in
+    apart := was;
+    code
+  in
+  (* A C function written the first time its name is asked for. *)
+  let once name write =
+    if not (Hashtbl.mem made name) then begin
+      Hashtbl.add made name ();
+      not_apart write
+    end
+  in
   (* An expression comparing two C values of type t. *)
   let rec eq t a b =
     let t = sub t in
@@ -12229,8 +13426,7 @@ let generate (prog : program) (c : checked) : string =
   and helper kind t =
     let t = sub t in
     let name = sprintf "vex_%s_%s" kind (mangle t) in
-    if not (Hashtbl.mem made name) then begin
-      Hashtbl.add made name ();
+    once name (fun () ->
       need t;
       let ct = c_type t in
       let sig_ =
@@ -12346,8 +13542,7 @@ let generate (prog : program) (c : checked) : string =
               (concat [ "VEX_TEXT(\"Maybe.Some(value = \")"; show i (sprintf "*(%s *)a.value" (c_type i)); "VEX_TEXT(\")\")" ])
         | _ -> assert false
       in
-      bprintf bodies "\n%s {\n%s}\n" sig_ body
-    end;
+      bprintf bodies "\n%s {\n%s}\n" sig_ body);
     name
   in
   (* Values are counted. Every expression gives a value its writer owns: a variable read is
@@ -12434,40 +13629,51 @@ let generate (prog : program) (c : checked) : string =
     in
     List.exists reaches (parts (sub t))
   in
+  let called name ret arg =
+    if not !apart then name
+    else begin
+      let twin = "vex_apart_" ^ String.sub name 4 (String.length name - 4) in
+      if not (List.mem name [ "vex_share"; "vex_release_text" ]) then once twin (fun () ->
+        bprintf prototypes "static %s %s(%s a);\n" ret twin arg;
+        bprintf bodies "\n__attribute__((noinline)) static %s %s(%s a) { %s%s(a); }\n" ret twin arg (if ret = "void" then "" else "return ") name);
+      twin
+    end
+  in
   (* x, a C expression, given to one more owner. *)
   let rec share t x =
+    let shared name = let ct = c_type (sub t) in sprintf "%s(%s)" (called name ct ct) x in
     match sub t with
-    | T_string | T_symbol | T_path | T_file | T_directory -> sprintf "vex_share(%s)" x
+    | T_string | T_symbol | T_path | T_file | T_directory -> shared "vex_share"
     | T_async t -> share t x
     | T_task _ -> x
-    | T_channel _ -> sprintf "vex_chan_end_share(%s)" x
-    | T_sender _ -> sprintf "vex_chan_share(%s)" x
+    | T_channel _ -> shared "vex_chan_end_share"
+    | T_sender _ -> shared "vex_chan_share"
     | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room -> sprintf "vex_http_share(%s)" x
     | T_func _ ->
         let f = fresh () in
         sprintf "({ __auto_type %s = %s; %s.env = vex_share_env(%s.env); %s; })" f x f f f
-    | t when counted t -> sprintf "%s(%s)" (memory_fn "share" t) x
+    | t when counted t -> shared (memory_fn "share" t)
     | _ -> x
   (* A statement: one owner of x, a C expression, is done with it. *)
   and release t x =
+    let released name = sprintf "%s(%s); " (called name "void" (c_type (sub t))) x in
     match sub t with
-    | T_string | T_symbol | T_path | T_file | T_directory -> sprintf "vex_release_text(%s); " x
+    | T_string | T_symbol | T_path | T_file | T_directory -> released "vex_release_text"
     | T_async t -> release t x
     | T_task _ -> ""
-    | T_channel _ -> sprintf "vex_chan_end_release(%s); " x
-    | T_sender _ -> sprintf "vex_chan_release(%s); " x
+    | T_channel _ -> released "vex_chan_end_release"
+    | T_sender _ -> released "vex_chan_release"
     | T_http_request -> sprintf "vex_http_request_release(%s); " x
     | T_http_response -> sprintf "vex_http_response_release(%s); " x
     | T_stop -> sprintf "vex_http_stop_release(%s); " x
     | T_web_socket -> sprintf "vex_ws_release(%s); " x
     | T_web_socket_room -> sprintf "vex_ws_room_release(%s); " x
     | T_func _ -> sprintf "vex_release_env((%s).env); " x
-    | t when counted t -> sprintf "%s(%s); " (memory_fn "release" t) x
+    | t when counted t -> released (memory_fn "release" t)
     | _ -> ""
   and memory_fn kind t =
     let name = sprintf "vex_%s_%s" kind (mangle t) in
-    if not (Hashtbl.mem made name) then begin
-      Hashtbl.add made name ();
+    once name (fun () ->
       need t;
       let ct = c_type t in
       let sig_ =
@@ -12556,13 +13762,18 @@ let generate (prog : program) (c : checked) : string =
                            (String.concat "" (List.map (fun (f, ft) -> release ft ("p->f_" ^ f)) fs))))
                 (error_fields ())
             in
-            release_block "payload" ((if cases = [] then "" else sprintf "  switch (a.kind) {\n%s  }\n" (String.concat "" cases)) ^ "  vex_free(a.payload);\n")
+            let block =
+              release_block "payload" ((if cases = [] then "" else sprintf "  switch (a.kind) {\n%s  }\n" (String.concat "" cases)) ^ "  vex_free(a.payload);\n")
+            in
+            (* Apart, and most errors hold nothing: every Result is released, few hold an error. *)
+            let held = "vex_payload_" ^ mangle t in
+            bprintf bodies "\n__attribute__((cold, noinline)) static void %s(%s a) {\n%s}\n" held ct block;
+            sprintf "  if (a.payload) %s(a);\n" held
         | "share", _ ->
             String.concat "" (List.map (fun (f, ft) -> sprintf "  a.%s = %s;\n" f (share ft ("a." ^ f))) (fields ())) ^ "  return a;\n"
         | _ -> String.concat "" (List.map (fun (f, ft) -> "  " ^ release ft ("a." ^ f) ^ "\n") (fields ()))
       in
-      bprintf bodies "\n%s {\n%s}\n" sig_ body
-    end;
+      bprintf bodies "\n%s {\n%s}\n" sig_ body);
     name
   in
   (* Whether a value of this type can be handed over by the variable holding it: a list, a
@@ -12591,8 +13802,7 @@ let generate (prog : program) (c : checked) : string =
   let rec hand_over t place = if handed_over t then sprintf "%s(&%s)" (hand_over_fn (sub t)) place else share t place
   and hand_over_fn t =
     let name = "vex_take_" ^ mangle t in
-    if not (Hashtbl.mem made name) then begin
-      Hashtbl.add made name ();
+    once name (fun () ->
       need t;
       let ct = c_type t in
       bprintf prototypes "static %s %s(%s *a);\n" ct name ct;
@@ -12607,8 +13817,7 @@ let generate (prog : program) (c : checked) : string =
         | T_user (n, args) -> String.concat "" (List.map (fun (f, ft) -> field ("f_" ^ f) ft) (fields_of_t unions n args))
         | _ -> assert false
       in
-      bprintf bodies "\nstatic %s %s(%s *a) {\n  %s r = *a;\n%s  return r;\n}\n" ct name ct ct body
-    end;
+      bprintf bodies "\nstatic %s %s(%s *a) {\n  %s r = *a;\n%s  return r;\n}\n" ct name ct ct body);
     name
   in
   (* JSON: for each type, a C function reading it from a vex_Json, giving 1, or 0 with the
@@ -12619,8 +13828,7 @@ let generate (prog : program) (c : checked) : string =
     | T_string | T_integer | T_float | T_decimal | T_boolean -> "vex_json_read_" ^ mangle t
     | _ ->
         let name = "vex_json_read_" ^ mangle t in
-        if not (Hashtbl.mem made name) then begin
-          Hashtbl.add made name ();
+        once name (fun () ->
           need t;
           let ct = c_type t in
           let sig_ = sprintf "static int %s(const vex_Json *j, const vex_JsonPath *p, %s *out, VexError *err)" name ct in
@@ -12683,8 +13891,7 @@ let generate (prog : program) (c : checked) : string =
                     ct (List.length fs) reads missing undo
             | _ -> assert false
           in
-          bprintf bodies "\n%s {\n%s}\n" sig_ body
-        end;
+          bprintf bodies "\n%s {\n%s}\n" sig_ body);
         name
   and json_writer t =
     let t = sub t in
@@ -12692,8 +13899,7 @@ let generate (prog : program) (c : checked) : string =
     | T_string | T_integer | T_float | T_decimal | T_boolean -> "vex_json_write_" ^ mangle t
     | _ ->
         let name = "vex_json_write_" ^ mangle t in
-        if not (Hashtbl.mem made name) then begin
-          Hashtbl.add made name ();
+        once name (fun () ->
           need t;
           let ct = c_type t in
           let sig_ = sprintf "static void %s(vex_JsonOut *o, %s a)" name ct in
@@ -12725,8 +13931,7 @@ let generate (prog : program) (c : checked) : string =
                         fs))
             | _ -> assert false
           in
-          bprintf bodies "\n%s {\n%s}\n" sig_ body
-        end;
+          bprintf bodies "\n%s {\n%s}\n" sig_ body);
         name
   in
   (* The values owned by each block being written, innermost first. *)
@@ -12738,6 +13943,7 @@ let generate (prog : program) (c : checked) : string =
   (* A new block of n items of type t, each a share of the item at from, a C pointer. *)
   let copied t n from =
     let b = fresh () and i = fresh () in
+    not_apart @@ fun () ->
     sprintf "({ %s *%s = vex_alloc(%s * sizeof(%s)); for (int64_t %s = 0; %s < %s; %s++) %s[%s] = %s; %s; })" (c_type t) b n
       (c_type t) i i n i b i (share t (sprintf "((%s *)%s)[%s]" (c_type t) from i)) b
   in
@@ -12746,7 +13952,7 @@ let generate (prog : program) (c : checked) : string =
   let own_map m k v =
     let i = fresh () in
     let part t field =
-      if counted t then sprintf "((%s *)%s.%s)[%s] = %s; " (c_type t) m field i (share t (sprintf "((%s *)%s.%s)[%s]" (c_type t) m field i))
+      if counted t then not_apart @@ fun () -> sprintf "((%s *)%s.%s)[%s] = %s; " (c_type t) m field i (share t (sprintf "((%s *)%s.%s)[%s]" (c_type t) m field i))
       else ""
     in
     let body = part k "keys" ^ (match v with Some v -> part v "values" | None -> "") in
@@ -12769,17 +13975,14 @@ let generate (prog : program) (c : checked) : string =
      [replaced] gives the C value of an await (or a match) already written before its
      statement, by pause_point. *)
   let frame : (string * string) list ref option ref = ref None in
-  let var_names : (string * string) list ref = ref [] in
+  let var_names = ref Names.empty in
   let points = ref 0 in
-  (* What the frame holds at each of its resume points, as the C code releasing it when the
-     program is stopped there (see vex_cancel_frame); [cancel_start], what it holds at its
-     start, its parameters, which is also what a round of return again holds. *)
-  let cancels : (int * string) list ref = ref [] in
-  let cancel_start = ref "" in
+  (* What the frame being written holds at each of its places: see frame_held. *)
+  let held = ref (no_held "") in
   (* Each spawn of a built-in call gets a small async function of its own: vex_spawned_<n>. *)
   let spawned = ref 0 in
   let replaced : (expr * string) list ref = ref [] in
-  let var_c x = match List.assoc_opt x !var_names with Some c -> c | None -> "v_" ^ x in
+  let var_c x = match Names.find_opt x !var_names with Some c -> c | None -> "v_" ^ x in
   let frame_field ctype base =
     let fields = Option.get !frame in
     let rec pick k =
@@ -12796,7 +13999,7 @@ let generate (prog : program) (c : checked) : string =
     | None -> sprintf "%s v_%s = %s; (void)v_%s; " ctype x value x
     | Some _ ->
         let c = frame_field ctype ("v_" ^ x) in
-        var_names := (x, c) :: !var_names;
+        var_names := Names.add x c !var_names;
         sprintf "%s = %s; " c value
   in
   (* An arm's variables are its own. *)
@@ -12806,28 +14009,46 @@ let generate (prog : program) (c : checked) : string =
     var_names := saved;
     code
   in
-  (* Leaving the function with v: a C return, or in an async function, its result, before
-     going back to the task. *)
-  let leave v = match !frame with None -> sprintf "return %s; " v | Some _ -> sprintf "F->base.result = %s; return VEX_DONE; " v in
-  let release_var (x, t) = release t (match List.assoc_opt x !c_names with Some c -> c | None -> var_c x) in
+  let released_name x = match List.assoc_opt x !c_names with Some c -> c | None -> var_c x in
+  let release_var (x, t) = release t (released_name x) in
   let exit_releases () = String.concat "" (List.concat_map (fun s -> List.rev_map release_var !s) !scopes) in
+  (* The same in an async function, as the numbers of the values its frame holds. *)
+  let held_now () =
+    let depth = List.length !scopes in
+    List.concat (List.mapi (fun i s -> List.rev_map (fun (x, t) -> held_number !held (depth - i) (released_name x) (fun () -> release_var (x, t))) !s) !scopes)
+  in
   (* A new resume point, where the frame holds what the function would release leaving
      now, and [extra]. *)
   let resume_point ?(extra = "") () =
     incr points;
-    cancels := (!points, exit_releases () ^ extra) :: !cancels;
+    new_place !held !points (held_now ());
+    if extra <> "" then !held.extras <- (!points, extra) :: !held.extras;
     !points
+  in
+  (* The place holding what the frame holds now: one that is known already, or a new one. *)
+  let leaving_place () =
+    let now = held_now () in
+    match Held_values.find_opt now !held.known with
+    | Some place -> place
+    | None ->
+        incr points;
+        new_place !held !points now;
+        !points
+  in
+  (* The releases of an async function's return: written there when they are few. *)
+  let frame_releases () =
+    match held_now () with
+    | [] | [ _ ] | [ _; _ ] -> exit_releases ()
+    | _ -> sprintf "%s(F, %d); " !held.releaser (leaving_place ())
   in
   (* What frees the block of a value of a channel carrying t, the block a Maybe points to. *)
   let opens_socket receiver m = m = "open" && ty_of receiver = websocket_request && not (Hashtbl.mem c.methods_tbl ("WebSocketRequest", m)) in
   let chan_drop t =
     let name = sprintf "vex_chan_drop_%s" (mangle t) in
-    if not (Hashtbl.mem made name) then begin
-      Hashtbl.add made name ();
+    once name (fun () ->
       let rel = release (T_maybe t) (sprintf "((%s){ b })" (c_type (T_maybe t))) in
       bprintf prototypes "static void %s(void *b);\n" name;
-      bprintf bodies "\nstatic void %s(void *b) {\n  %s\n}\n" name rel
-    end;
+      bprintf bodies "\nstatic void %s(void *b) {\n  %s\n}\n" name rel);
     name
   in
   (* Whether e, a variable or a field of one, hands its value over: this is its last use, and
@@ -12907,7 +14128,7 @@ let generate (prog : program) (c : checked) : string =
             let r = fresh () in
             sprintf "({ %sconst char *%s = vex_concat(%d, %s); %s%s; })" (String.concat "" decls) r (List.length parts)
               (String.concat ", " args)
-              (String.concat "" (List.filter_map (Option.map (sprintf "vex_release_text(%s); ")) temps))
+              (String.concat "" (List.filter_map (Option.map (release T_string)) temps))
               r
         | _ ->
             sprintf "vex_concat(%d, %s)" (List.length parts)
@@ -13223,14 +14444,12 @@ let generate (prog : program) (c : checked) : string =
         let handler = T_func (true, [ ("socket", T_web_socket) ], t) in
         need handler;
         let name = "vex_ws_open_" ^ mangle t in
-        if not (Hashtbl.mem made name) then begin
-          Hashtbl.add made name ();
+        once name (fun () ->
           let view = async_view t and drop = chan_drop t in
           bprintf bodies
             "\nstatic vex_Frame *%s(%s r, vex_Duration within, %s h) {\n  return vex_ws_open(r.f_url, vex_FileSize_total(r.f_max_message_size), vex_Duration_total(r.f_ping_every), vex_Duration_total(within), h.fn, h.env, __builtin_offsetof(%s, result), sizeof(%s), %s);\n}\n"
             name (c_type websocket_request) (c_type handler) view (c_type t) drop;
-          bprintf prototypes "static vex_Frame *%s(%s r, vex_Duration within, %s h);\n" name (c_type websocket_request) (c_type handler)
-        end;
+          bprintf prototypes "static vex_Frame *%s(%s r, vex_Duration within, %s h);\n" name (c_type websocket_request) (c_type handler));
         let r = fresh () in
         gen_call ~borrow:true ~after:(release websocket_request r) ret name
           [ (sprintf "%s %s = %s; " (c_type websocket_request) r (gen ret receiver), r) ]
@@ -13295,8 +14514,15 @@ let generate (prog : program) (c : checked) : string =
         let tmp = fresh () in
         (* The Result is owned: its value moves out. *)
         let value = tmp ^ ".value" in
-        sprintf "({ %s %s = %s; if (!%s.ok) { %s%s} %s; })"
-          (c_type it) tmp (gen ret inner) tmp (exit_releases ()) (leave (sprintf "(%s){ .ok = 0, .error = %s.error }" (c_type ret) tmp)) value
+        let failed =
+          match !frame with
+          | None -> sprintf "%sreturn (%s){ .ok = 0, .error = %s.error }; " (exit_releases ()) (c_type ret) tmp
+          (* Each try of an async function leaves by the same way out, at the end of its step. *)
+          | Some _ ->
+              !held.fails <- true;
+              sprintf "vex_error = %s.error; vex_place = %d; goto vex_failed; " tmp (leaving_place ())
+        in
+        sprintf "({ %s %s = %s; if (!%s.ok) { %s} %s; })" (c_type it) tmp (gen ret inner) tmp failed value
     | Match _ -> gen_match ret e
   (* A match is a value, "({ ... })"; with [into], a C block storing its value there
      instead, since an async function cannot resume inside a value (see pause_point). *)
@@ -13440,9 +14666,10 @@ let generate (prog : program) (c : checked) : string =
           (* Its own function: the blocks being written around it are not its own, nor is the
              frame of an async function around it. *)
           let outer = (!scopes, !frame, !var_names, !c_names, !replaced) in
+          not_apart @@ fun () ->
           scopes := [];
           frame := None;
-          var_names := [];
+          var_names := Names.empty;
           c_names := [];
           replaced := [];
           let body = gen_stmts ~owned:given ret l.l_body in
@@ -13604,6 +14831,7 @@ let generate (prog : program) (c : checked) : string =
         let et = T_entry (k, v) in
         need et;
         let items = fresh () and i = fresh () in
+        not_apart @@ fun () ->
         sprintf
           "({ %s%s *%s = vex_alloc(%s.length * sizeof(%s)); for (int64_t %s = 0; %s < %s.length; %s++) %s[%s] = (%s){ %s, %s }; %s; })"
           pre (c_type et) items mv (c_type et) i i mv i items i (c_type et)
@@ -13612,6 +14840,7 @@ let generate (prog : program) (c : checked) : string =
         |> fun code -> need (T_list et); code
     | _ -> assert false
   and gen_list_method ret e receiver m args =
+    not_apart @@ fun () ->
     let lt = ty_of receiver in
     let item = match lt with T_list t -> t | _ -> assert false in
     let it = c_type item in
@@ -13748,6 +14977,8 @@ let generate (prog : program) (c : checked) : string =
           let t = List.assoc a.arg_name params in
           match a.value.desc with
           | Var x when borrow && counted t -> (a.arg_name, var_c x, "", "")
+          (* A text written in the code is never freed. *)
+          | Text ([] | [ Lit _ ]) when borrow -> (a.arg_name, gen ret a.value, "", "")
           | _ ->
               let tmp = fresh () in
               ( a.arg_name,
@@ -13841,7 +15072,8 @@ let generate (prog : program) (c : checked) : string =
           let l = type_leaves unions t in
           let test = String.concat " || " (List.map (fun l -> sprintf "%s.type == %d" s (type_id l)) l) in
           (* The narrowed variable hides the union's: the union is still released under the
-             name of a copy. In an arm narrowing it again, the copy is already there. *)
+             name of a copy, or in an async function by its own field, which nothing hides. In
+             an arm narrowing it again, that name is already there. *)
           let narrow, renamed =
             match scrutinee.desc with
             | Var x when t <> st && List.mem_assoc x !c_names -> (declare (c_type t) x (as_type t), [])
@@ -13852,9 +15084,7 @@ let generate (prog : program) (c : checked) : string =
                     let keep = fresh () in
                     ( sprintf "%s %s = %s; (void)%s; %s" (c_type st) keep union keep (declare (c_type t) x (as_type t)),
                       [ (x, keep) ] )
-                | Some _ ->
-                    let keep = frame_field (c_type st) (fresh ()) in
-                    (sprintf "%s = %s; %s" keep union (declare (c_type t) x (as_type t)), [ (x, keep) ]))
+                | Some _ -> (declare (c_type t) x (as_type t), [ (x, union) ]))
             | _ -> ("", [])
           in
           let outer = !c_names in
@@ -13880,12 +15110,10 @@ let generate (prog : program) (c : checked) : string =
   and gen_block ?(indent = false) ret r owned stmts =
     let cur = ref owned in
     scopes := cur :: !scopes;
-    let names = Array.of_list (List.map (fun s -> names_in_stmts [] [ s ]) stmts) in
-    let n = Array.length names in
-    let used_after i (x, _) =
-      let rec go j = j < n && (List.mem x names.(j) || go (j + 1)) in
-      go (i + 1)
-    in
+    (* The last statement using each name. *)
+    let last = Hashtbl.create 16 in
+    List.iteri (fun i s -> List.iter (fun x -> Hashtbl.replace last x i) (names_in_stmts [] [ s ])) stmts;
+    let used_after i (x, _) = match Hashtbl.find_opt last x with Some j -> j > i | None -> false in
     let line code = if indent then "  " ^ code ^ "\n" else code in
     let dead_now i =
       let dead, keep = List.partition (fun x -> not (used_after i x)) !cur in
@@ -13925,7 +15153,7 @@ let generate (prog : program) (c : checked) : string =
           | None -> sprintf "%s v_%s = %s; " (c_type (ty_of e)) name value
           | Some _ ->
               let c = frame_field (c_type (ty_of e)) ("v_" ^ name) in
-              var_names := (name, c) :: !var_names;
+              var_names := Names.add name c !var_names;
               sprintf "%s = %s; " c value
         in
         if counted (ty_of e) then (let cur = List.hd !scopes in cur := (name, ty_of e) :: !cur);
@@ -13956,13 +15184,13 @@ let generate (prog : program) (c : checked) : string =
           | None -> ""
           | Some _ ->
               incr points;
-              cancels := (!points, !cancel_start) :: !cancels;
+              new_place !held !points !held.at_start;
               sprintf "if (vex_stop) { F->base.frame.state = %d; return VEX_STOP; } " !points
         in
         sprintf "{ %s%s%s%sgoto vex_again; } " decls releases assigns stop
     | Return (_, e) when !frame <> None ->
         let v = gen ret e in
-        sprintf "{ F->base.result = %s; %sreturn VEX_DONE; } " v (exit_releases ())
+        sprintf "{ F->base.result = %s; %sreturn VEX_DONE; } " v (frame_releases ())
     | Return (_, e) ->
         let v = gen ret e in
         let releases = exit_releases () in
@@ -14319,34 +15547,38 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
      (a variable, its type, its C value) its field; and <name>_step, which runs its body
      from where it paused. [owned]: the variables it must release. *)
   and async_function ?(prelude = "") name params ret inputs owned body =
+    let was_apart = !apart in
+    apart := not (runs_again body);
     let saved = (!frame, !var_names, !points, !again_used, !scopes, !c_names, !replaced) in
-    let saved_cancels = (!cancels, !cancel_start) in
+    let saved_held = !held in
     frame := Some (ref []);
-    var_names := [];
+    var_names := Names.empty;
     points := 0;
-    cancels := [];
     again_used := false;
     scopes := [];
     c_names := [];
     replaced := [];
     let view = async_view ret in
     (* vex_m_Rocket_launch's frame is vex_F_m_Rocket_launch. *)
-    let frame_t = "vex_F_" ^ if String.starts_with ~prefix:"vex_" name then String.sub name 4 (String.length name - 4) else name in
+    let short = if String.starts_with ~prefix:"vex_" name then String.sub name 4 (String.length name - 4) else name in
+    let frame_t = "vex_F_" ^ short in
+    let mine = no_held ("vex_R_" ^ short) in
+    held := mine;
     let fill =
       String.concat ""
         (List.map
            (fun (x, t, from) ->
              let f = frame_field (c_type t) ("v_" ^ x) in
-             var_names := (x, f) :: !var_names;
+             var_names := Names.add x f !var_names;
              sprintf "  %s = %s;\n" f from)
            inputs)
     in
-    cancel_start := String.concat "" (List.map release_var owned);
-    let start = !cancel_start in
+    mine.at_start <- List.rev_map (fun (x, t) -> held_number mine 1 (released_name x) (fun () -> release_var (x, t))) owned;
+    new_place mine 0 mine.at_start;
     let code = gen_stmts ~owned ret body in
-    let fields = !(Option.get !frame) and again = !again_used and points_held = List.rev !cancels in
-    cancels := fst saved_cancels;
-    cancel_start := snd saved_cancels;
+    apart := was_apart;
+    let fields = !(Option.get !frame) and again = !again_used in
+    held := saved_held;
     let fr, vn, pt, ag, sc, cn, rp = saved in
     frame := fr;
     var_names := vn;
@@ -14361,16 +15593,28 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
     bprintf prototypes "static vex_Frame *%s(%s);\nstatic int %s_step(vex_Frame *vex_frame);\nstatic void %s_cancel(vex_Frame *vex_frame);\n" name params name name;
     bprintf bodies "\nstatic vex_Frame *%s(%s) {\n%s  %s *F = vex_frame_new(sizeof *F, %s_step, %s_cancel);\n%s  return &F->base.frame;\n}\n"
       name params prelude frame_t name name fill;
-    (* What the frame holds where it stopped: its parameters at the start, its result once
-       it ended, and at each resume point what pause_point found alive there. *)
-    let case (n, code) = if code = "" then "" else sprintf "  case %d: %sbreak;\n" n code in
-    let cases =
-      case (-1, release ret "F->base.result") ^ case (0, start) ^ String.concat "" (List.map case points_held)
+    let releases place = if mine.values = [] then "" else sprintf "  %s(F, %s);\n" mine.releaser place in
+    Buffer.add_string bodies (held_releaser mine frame_t);
+    (* Stopped: its result once it ended, or what it holds at its place, and what its loop
+       holds there (see gen_list_loop). *)
+    let extras =
+      if mine.extras = [] then ""
+      else
+        sprintf "  switch (F->base.frame.state) {\n%s  }\n"
+          (String.concat "" (List.rev_map (fun (n, code) -> sprintf "  case %d: %sbreak;\n" n code) mine.extras))
     in
-    bprintf bodies "\nstatic void %s_cancel(vex_Frame *vex_frame) {\n  %s *F = (%s *)vex_frame;\n  (void)F;\n  switch (F->base.frame.state) {\n%s  }\n}\n"
-      name frame_t frame_t cases;
-    bprintf bodies "\nstatic int %s_step(vex_Frame *vex_frame) {\n  %s *F = (%s *)vex_frame;\n  switch (F->base.frame.state) {\n  case 0:;\n%s%s  }\n  abort();\n}\n"
-      name frame_t frame_t (if again then "  vex_again:;\n" else "") code
+    bprintf bodies
+      "\n__attribute__((cold)) static void %s_cancel(vex_Frame *vex_frame) {\n  %s *F = (%s *)vex_frame;\n  if (F->base.frame.state == -1) { %sreturn; }\n%s%s}\n"
+      name frame_t frame_t (release ret "F->base.result") (releases "F->base.frame.state") extras;
+    let ways_out, failed =
+      if not mine.fails then ("", "")
+      else
+        ( "  VexError vex_error;\n  int vex_place;\n",
+          sprintf "vex_failed:\n  F->base.result = (%s){ .ok = 0, .error = vex_error };\n%s  return VEX_DONE;\n" (c_type ret)
+            (if mine.values = [] then "  (void)vex_place;\n" else releases "vex_place") )
+    in
+    bprintf bodies "\nstatic int %s_step(vex_Frame *vex_frame) {\n  %s *F = (%s *)vex_frame;\n%s  switch (F->base.frame.state) {\n  case 0:;\n%s%s  }\n  abort();\n%s}\n"
+      name frame_t frame_t ways_out (if again then "  vex_again:;\n" else "") code failed
   in
   let signature ?cname_override f =
     let (_, param_tys, ret), cname, receiver =
@@ -14477,26 +15721,6 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
         (Hashtbl.find unions.sigs_of n))
     prog.contracts;
   async_function "vex_main" "void" T_exit_code [] [] (lowered prog.main);
-  let main_body =
-    "  /* The top level is the first task: the loop runs until every task ended. */\n\
-    \  vex_Task top = { .frame = vex_main() };\n\
-    \  vex_ready_push(&top);\n\
-    \  vex_loop();\n\
-    \  /* Stopped by a signal: every task is cancelled with the top level, which owns them. */\n\
-    \  if (vex_stop) {\n\
-    \    vex_cancel_task(&top);\n\
-    \    vex_stopped();\n\
-    \  }\n\
-    \  /* Every task left waits, and none can go on. */\n\
-    \  if (!vex_task_ended(&top)) {\n\
-    \    fputs(\"vex: every task waits, and none can go on.\\n\", stderr);\n\
-    \    vex_cancel_task(&top);\n\
-    \    return 1;\n\
-    \  }\n\
-    \  int code = ((vex_A_ExitCode *)top.frame)->result;\n\
-    \  vex_free(top.frame);\n\
-    \  return code;\n"
-  in
   (* Each instance of generic code asked for so far, and those they ask for in turn. *)
   while not (Queue.is_empty pending_instances) do
     let f, s, name = Queue.pop pending_instances in
@@ -14516,7 +15740,52 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
   (* message() owns its error: it gets its own share. *)
   List.iter (fun d -> bprintf bodies "  case VEX_KIND_%s: return vex_m_%s_message(vex_share_Error(e));\n" d.tdname d.tdname) declared_errors;
   bprintf bodies "  }\n  return VEX_TEXT(\"An error occurred.\");\n}\n";
-  String.concat ""
+  (* The names the program's own C holds, to leave out the large parts of the runtime at
+     once; only_used then takes what is needed of the others. *)
+  let named = Hashtbl.create 1024 in
+  let code = Buffer.contents bodies in
+  each_c_name code 0 (String.length code) (fun name -> Hashtbl.replace named name ());
+  let uses prefixes = Hashtbl.fold (fun name () found -> found || List.exists (fun prefix -> String.starts_with ~prefix name) prefixes) named false in
+  (* The runtime's own tests ask for all of it (see tests/run.sh). *)
+  let whole = Sys.getenv_opt "VEX_WHOLE_RUNTIME" <> None in
+  (* Whether the program can have more than one task at once: only spawn and servers start
+     others, and only a channel waits for another one. *)
+  let several = whole || sockets || uses [ "vex_spawn"; "vex_chan_"; "vex_HttpServer_" ] in
+  let main_body =
+    if several then
+      "  /* The top level is the first task: the loop runs until every task ended. */\n\
+      \  vex_Task top = { .frame = vex_main() };\n\
+      \  vex_ready_push(&top);\n\
+      \  vex_loop();\n\
+      \  /* Stopped by a signal: every task is cancelled with the top level, which owns them. */\n\
+      \  if (vex_stop) {\n\
+      \    vex_cancel_task(&top);\n\
+      \    vex_stopped();\n\
+      \  }\n\
+      \  /* Every task left waits, and none can go on. */\n\
+      \  if (!vex_task_ended(&top)) {\n\
+      \    fputs(\"vex: every task waits, and none can go on.\\n\", stderr);\n\
+      \    vex_cancel_task(&top);\n\
+      \    return 1;\n\
+      \  }\n\
+      \  int code = ((vex_A_ExitCode *)top.frame)->result;\n\
+      \  vex_free(top.frame);\n\
+      \  return code;\n"
+    else
+      "  /* The top level is the only task: the loop runs until it ended. */\n\
+      \  vex_Frame *top = vex_main();\n\
+      \  vex_loop(&top);\n\
+      \  /* Stopped by a signal. */\n\
+      \  if (vex_stop) {\n\
+      \    vex_frames_cancel(top);\n\
+      \    vex_stopped();\n\
+      \  }\n\
+      \  int code = ((vex_A_ExitCode *)top)->result;\n\
+      \  vex_free(top);\n\
+      \  return code;\n"
+  in
+  (if whole then Fun.id else only_used)
+  @@ String.concat ""
     [
       "#include <errno.h>\n#include <math.h>\n#include <poll.h>\n#include <signal.h>\n#include <stdarg.h>\n";
       "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n";
@@ -14575,6 +15844,9 @@ static int vex_nested_later(const void *p, void (*release)(const void *), const 
 static void vex_nested_end(void);
 static const char *vex_share(const char *p);
 static void vex_release_text(const char *p);
+static void vex_apart_retain(const void *p);
+static const char *vex_apart_share(const char *p);
+static void vex_apart_release_text(const char *p);
 
 /* A test: its name, and its function with the values that function uses: run, or start
    when it is async. */
@@ -15560,14 +16832,14 @@ static const char *vex_FileSize_to_text(vex_FileSize size) {
 }
 /* A number and its unit known only while running (written ones are checked while
    compiling): the same steps as quantity_error in vexc --run. */
-#define VEX_QUANTITY(Name) \
-  static Result_##Name##_Error vex_##Name##_of(int64_t value, vex_E_##Name##Unit unit) { \
-    if (value < 0) return (Result_##Name##_Error){ .ok = 0, .error = { VEX_KIND_Negative##Name##Error, 0, 0 } }; \
-    if (value > INT64_MAX / vex_##Name##_units[unit.tag]) return (Result_##Name##_Error){ .ok = 0, .error = { VEX_KIND_OverflowError, 0, 0 } }; \
-    return (Result_##Name##_Error){ .ok = 1, .value = { value, unit } }; \
+#define VEX_QUANTITY(function, Made, Unit, units, negative) \
+  static Made function(int64_t value, Unit unit) { \
+    if (value < 0) return (Made){ .ok = 0, .error = { negative, 0, 0 } }; \
+    if (value > INT64_MAX / units[unit.tag]) return (Made){ .ok = 0, .error = { VEX_KIND_OverflowError, 0, 0 } }; \
+    return (Made){ .ok = 1, .value = { value, unit } }; \
   }
-VEX_QUANTITY(Duration)
-VEX_QUANTITY(FileSize)
+VEX_QUANTITY(vex_Duration_of, Result_Duration_Error, vex_E_DurationUnit, vex_Duration_units, VEX_KIND_NegativeDurationError)
+VEX_QUANTITY(vex_FileSize_of, Result_FileSize_Error, vex_E_FileSizeUnit, vex_FileSize_units, VEX_KIND_NegativeFileSizeError)
 static int64_t vex_Duration_to_milliseconds(vex_Duration a) { return vex_Duration_total(a); }
 static int vex_Duration_equals(vex_Duration a, vex_Duration b) { return vex_Duration_total(a) == vex_Duration_total(b); }
 static int vex_Duration_is_less_than(vex_Duration a, vex_Duration b) { return vex_Duration_total(a) < vex_Duration_total(b); }
@@ -16140,7 +17412,7 @@ static Result_Decimal_Error vex_Float_to_decimal(double f, int64_t scale, vex_E_
   return vex_decimal_ok(r, (int)scale);
 }
 
-static void vex_out_of_memory(void) {
+__attribute__((noreturn, cold)) static void vex_out_of_memory(void) {
   fputs("vex: out of memory\n", stderr);
   abort();
 }
@@ -16174,7 +17446,7 @@ static const char *vex_float_to_text(double f) {
 /* Every value on the heap is allocated here, behind a header holding its counter: the
    number of things using it. An empty list still gets a valid pointer. */
 static int64_t vex_live = 0, vex_live_peak = 0;
-static void *vex_alloc(size_t size) {
+__attribute__((noinline)) static void *vex_alloc(size_t size) {
   vex_Head *h = malloc(sizeof *h + (size ? size : 1));
   if (!h) vex_out_of_memory();
   h->refs = 1;
@@ -16184,12 +17456,13 @@ static void *vex_alloc(size_t size) {
   return h + 1;
 }
 /* The header of a value. A value without one is a bug in vexc: stop at once. */
+__attribute__((noreturn, cold)) static void vex_not_counted(void) {
+  fputs("vex: a value without a counter was counted\n", stderr);
+  abort();
+}
 static vex_Head *vex_head(const void *p) {
   vex_Head *h = (vex_Head *)p - 1;
-  if (h->check != VEX_CHECK) {
-    fputs("vex: a value without a counter was counted\n", stderr);
-    abort();
-  }
+  if (h->check != VEX_CHECK) vex_not_counted();
   return h;
 }
 /* One more user. A text written in the code is never freed, so it is never counted. */
@@ -16265,6 +17538,12 @@ static const char *vex_share(const char *p) {
 static void vex_release_text(const char *p) {
   if (vex_drop(p)) vex_free(p);
 }
+/* The same, called rather than written in place: for code that runs at most once in each
+   call of an async function, or for each message of a server, next to which a call costs
+   nothing, while each copy takes gcc a while to compile. See apart, in generate. */
+__attribute__((noinline)) static void vex_apart_retain(const void *p) { vex_retain(p); }
+__attribute__((noinline)) static const char *vex_apart_share(const char *p) { return vex_share(p); }
+__attribute__((noinline)) static void vex_apart_release_text(const char *p) { vex_release_text(p); }
 /* Nested values: releasing a block releases what it holds, like a list its items, which may
    hold more, a million deep for a value built by a loop. Each level would go deeper on the
    stack, so past VEX_NESTED_MAX levels a block is left in vex_laters, and the first
@@ -16314,549 +17593,22 @@ static void vex_release_env(void *env) {
   vex_free(env);
   vex_nested_end();
 }
-/* Tasks and the event loop. One thread runs every task, so reference counts need no locks.
-   A task runs its frames one after the other (see vex_task_run): a frame awaiting a call
-   gives the call's frame, which runs until it ended, then its caller goes on. A frame
-   that must wait gives VEX_WAIT, and the loop runs the other tasks meanwhile; with none
-   ready, it waits for the first descriptor or time it needs (see Waiting). */
-struct vex_Task {
-  vex_Frame *frame;         /* the frame to run next, or, once it ended, its first one */
-  vex_Task *next, *prev;    /* in the one list it is in, that of its place */
-  vex_Task *parent;         /* the task that spawned it: it awaits it, or cancels it when cancelled */
-  vex_Task *children, *after, *before; /* the tasks it spawned, not freed yet, the last one first */
-  union { int fd; vex_Chan *chan; vex_Task *task; } on; /* what it waits for at its place */
-  uint32_t timer_at;        /* twice its place in vex_timers, from 1, and 1 more in vex_yields, or 0 */
-  /* Bytes rather than bits: each is written without reading the others first. */
-  unsigned char place;      /* where it is: VEX_READY, VEX_TO_READ, ... */
-  unsigned char woken;      /* the place it had on a channel, once taken off it to go on, and not cancelled meanwhile */
-  unsigned char timed_out;  /* woken by its time, not by what it waited for */
-  unsigned char life;       /* VEX_AWAITED, VEX_DETACHED or VEX_ENDED */
-};
-/* The places of a task: running, sleeping or in no list; ready to run; waiting on a
-   descriptor, to read, to write, or for either; on a channel, to receive or to send; for a
-   task it spawned to end. */
-enum { VEX_NOWHERE, VEX_READY, VEX_TO_READ, VEX_TO_WRITE, VEX_TO_READ_OR_WRITE, VEX_TO_RECEIVE, VEX_TO_SEND, VEX_TO_JOIN };
-/* A frame awaits it, or none does and the one that spawned it is told once it ended; its
-   first frame ended, so its result can be taken. */
-enum { VEX_AWAITED, VEX_DETACHED, VEX_ENDED };
-static struct { vex_Task *first, *last; } vex_ready;
-static vex_Task *vex_running = 0;
-static void vex_list_add(vex_Task **first, vex_Task **last, vex_Task *t) {
-  t->next = 0;
-  t->prev = *last;
-  if (*last) (*last)->next = t;
-  else *first = t;
-  *last = t;
-}
-static void vex_list_remove(vex_Task **first, vex_Task **last, vex_Task *t) {
-  if (t->prev) t->prev->next = t->next;
-  else *first = t->next;
-  if (t->next) t->next->prev = t->prev;
-  else *last = t->prev;
-}
+/* Frames. A task runs its frames one after the other: a frame awaiting a call gives the
+   call's frame, which runs until it ended, then its caller goes on. A frame that must wait
+   gives VEX_WAIT, and the loop runs it again once what it waits for came. */
 static void *vex_frame_of(size_t size, const vex_FrameKind *kind) {
   vex_Frame *f = vex_alloc(size);
   memset(f, 0, size);
   f->kind = kind;
   return f;
 }
-/* Microseconds on a clock that never goes back. The last time read stays in vex_clock (see
-   vex_look_due). */
-static int64_t vex_clock = 0;
-static int64_t vex_now(void) {
-  struct timespec t;
-  clock_gettime(CLOCK_MONOTONIC, &t);
-  return vex_clock = (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
-}
-/* When a sleep of that many milliseconds, starting now, is over: never sooner, since the
-   clock is read rounded down, so one more microsecond is waited (none for a sleep of 0,
-   which only gives the other tasks a turn). A Duration too long for the clock waits as
-   long as the clock can count. */
-__attribute__((unused)) static int64_t vex_sleep_until(int64_t milliseconds) {
-  int64_t until, now = vex_now();
-  if (milliseconds == 0) return now;
-  if (__builtin_mul_overflow(milliseconds, (int64_t)1000, &until) || __builtin_add_overflow(until, now + 1, &until)) return INT64_MAX;
-  return until;
-}
-/* Whether fd is ready, without waiting: an error or a hang-up counts, so the call sees it. */
-static int vex_fd_ready(int fd, short events) {
-  struct pollfd p = { fd, events, 0 };
-  return poll(&p, 1, 0) != 0;
-}
-/* The running task waits for fd, for a time, or for both, whichever comes first: its step
-   gives back what these give. */
-static void vex_timer_add(vex_Task *t, int64_t until);
-static void vex_fd_add(vex_Task *t, int fd, short events);
-static int vex_wait_fd_until(int fd, short events, int64_t time) {
-  vex_fd_add(vex_running, fd, events);
-  vex_timer_add(vex_running, time);
-  return VEX_WAIT;
-}
-static int vex_wait_fd(int fd, short events) { return vex_wait_fd_until(fd, events, INT64_MAX); }
-static int vex_wait_until(int64_t time) {
-  vex_timer_add(vex_running, time);
-  return VEX_WAIT;
-}
-/* Whether the running task was woken by its time rather than by what it waited for; read
-   once, by the frame that waited. */
-__attribute__((unused)) static int vex_took_too_long(void) {
-  int late = vex_running->timed_out;
-  vex_running->timed_out = 0;
-  return late;
-}
-static void vex_ready_push(vex_Task *t) {
-  t->place = VEX_READY;
-  vex_list_add(&vex_ready.first, &vex_ready.last, t);
-}
-/* Waiting. A waiting task is in up to two places, never in a list of every waiting task,
-   so a round of the loop costs what woke, not what waits:
-   - in vex_timers, a heap ordered by time, then by when it started waiting: one waiting
-     for a descriptor with no limit is there too, with INT64_MAX. One whose time is over
-     already, like with a limit of 0, only lets the others go first, so it is in a heap
-     apart, vex_yields: it goes on once no task is ready, whatever time that takes, or it
-     would do so sooner or later on a slow machine than on a fast one;
-   - with a descriptor, in that descriptor's list of tasks waiting to read, to write, or
-     for either (vex_fds, indexed by the descriptor); with a channel, in the channel's.
-   The kernel is told which descriptors have tasks waiting, and for what, once per wait,
-   by the back end chosen while compiling the C: epoll(7) on Linux, kqueue(2) on macOS and
-   the BSDs, both one-shot, so a descriptor stops being watched once it woke its tasks.
-   Elsewhere, or with VEX_USE_POLL defined, poll(2) is given every descriptor with tasks
-   waiting, at each round. A descriptor the back end refuses (a regular file or /dev/null
-   on Linux, /dev/null on macOS) is given to poll(2) the same way, with the back end's own
-   descriptor among them, while tasks wait on it.
-   Whichever comes first, the descriptor or the time, wakes the task, and the other is
-   cleared: a task woken by its time has timed_out set and no longer waits on its
-   descriptor, nor on its channel. Nothing is allocated for a wait, so nothing is freed
-   twice. The tasks woken in a round go on in the order they started waiting, those whose
-   limit on a channel is over last.
-   A signal stopping the program writes to vex_wake, which the back end always watches. */
-static int vex_wake[2] = { -1, -1 };
-#define VEX_IN 1
-#define VEX_OUT 2
-typedef struct { vex_Task *in, *in_last, *out, *out_last, *both, *both_last; int armed, added, polled; size_t polled_at; } vex_FdWaits;
-static struct { vex_FdWaits *items; int size; } vex_fds;
-static int vex_fd_waiting = 0;
-static struct { int *items; size_t length, size; } vex_polled;
-/* Each with its task's time and when it started waiting, counted in waits: the task holds
-   neither, and ordering reads no task. */
-typedef struct { int64_t until; uint64_t since; vex_Task *task; } vex_Timer;
-typedef struct { vex_Timer *items; size_t length, size; } vex_Timers;
-static vex_Timers vex_timers, vex_yields; /* in vex_yields, the time is counted in vex_looks */
-static int64_t vex_looks = 0; /* how many times the loop looked while tasks were ready */
-static struct { struct { vex_Task *task; uint64_t order; } *items; size_t length, size; } vex_woken;
-static struct pollfd *vex_pollfds = 0;
-static size_t vex_pollfds_size = 0;
-static uint64_t vex_waits = 0;
-static int vex_io = -1, vex_io_opened = 0;
-/* Grows an array of malloc(3) to hold at least n items (the loop's own, not Vex values). */
-static void *vex_grow(void *items, size_t *size, size_t n, size_t item) {
-  if (n <= *size) return items;
-  size_t more = *size ? *size : 16;
-  while (more < n) more *= 2;
-  items = realloc(items, more * item);
-  if (!items) vex_out_of_memory();
-  *size = more;
-  return items;
-}
-static int vex_timer_before(const vex_Timer *a, const vex_Timer *b) {
-  return a->until < b->until || (a->until == b->until && a->since < b->since);
-}
-/* Written once for both heaps, and compiled once for each: a switch between two tasks adds
-   a time and removes it, so a heap known only while running would show. */
-#define VEX_FOR_EACH_HEAP static inline __attribute__((always_inline))
-VEX_FOR_EACH_HEAP void vex_timer_put(vex_Timers *h, size_t i, vex_Timer t) {
-  h->items[i] = t;
-  t.task->timer_at = (uint32_t)i * 2 + (h == &vex_yields);
-}
-VEX_FOR_EACH_HEAP void vex_timer_up(vex_Timers *h, size_t i) {
-  vex_Timer t = h->items[i];
-  while (i > 1 && vex_timer_before(&t, &h->items[i / 2])) {
-    vex_timer_put(h, i, h->items[i / 2]);
-    i /= 2;
-  }
-  vex_timer_put(h, i, t);
-}
-VEX_FOR_EACH_HEAP void vex_timer_down(vex_Timers *h, size_t i) {
-  vex_Timer t = h->items[i];
-  for (;;) {
-    size_t c = 2 * i;
-    if (c > h->length) break;
-    if (c < h->length && vex_timer_before(&h->items[c + 1], &h->items[c])) c++;
-    if (!vex_timer_before(&h->items[c], &t)) break;
-    vex_timer_put(h, i, h->items[c]);
-    i = c;
-  }
-  vex_timer_put(h, i, t);
-}
-VEX_FOR_EACH_HEAP void vex_timer_in(vex_Timers *h, vex_Task *t, int64_t until) {
-  /* A place has 31 bits: so many tasks would need hundreds of gigabytes. */
-  if (h->length >= UINT32_MAX / 2 - 1) vex_out_of_memory();
-  h->items = vex_grow(h->items, &h->size, h->length + 2, sizeof *h->items);
-  h->items[++h->length] = (vex_Timer){ until, vex_waits++, t };
-  t->timed_out = 0;
-  vex_timer_up(h, h->length);
-}
-/* Gives when it started waiting. */
-VEX_FOR_EACH_HEAP uint64_t vex_timer_out(vex_Timers *h, vex_Task *t) {
-  size_t i = t->timer_at / 2;
-  uint64_t since = h->items[i].since;
-  t->timer_at = 0;
-  vex_Timer last = h->items[h->length--];
-  if (i > h->length) return since;
-  vex_timer_put(h, i, last);
-  vex_timer_up(h, i);
-  vex_timer_down(h, last.task->timer_at / 2);
-  return since;
-}
-__attribute__((noinline)) static void vex_yield_add(vex_Task *t) { vex_timer_in(&vex_yields, t, vex_looks); }
-__attribute__((noinline)) static uint64_t vex_yield_remove(vex_Task *t) { return vex_timer_out(&vex_yields, t); }
-static void vex_timer_add(vex_Task *t, int64_t until) {
-  if (until <= vex_clock) vex_yield_add(t);
-  else vex_timer_in(&vex_timers, t, until);
-}
-static uint64_t vex_timer_remove(vex_Task *t) {
-  if (!t->timer_at) return 0;
-  return t->timer_at & 1 ? vex_yield_remove(t) : vex_timer_out(&vex_timers, t);
-}
-/* The back end: opened at the first wait on a descriptor. vex_io stays -1 when there is
-   none, or it could not be opened: every descriptor is then given to poll(2). */
-static void vex_io_open(void) {
-  if (vex_io_opened) return;
-  vex_io_opened = 1;
-#if defined(VEX_EPOLL)
-  vex_io = epoll_create1(EPOLL_CLOEXEC);
-  struct epoll_event e = { .events = EPOLLIN, .data.fd = vex_wake[0] };
-  if (vex_io >= 0 && vex_wake[0] >= 0 && epoll_ctl(vex_io, EPOLL_CTL_ADD, vex_wake[0], &e) < 0) {
-    close(vex_io);
-    vex_io = -1;
-  }
-#elif defined(VEX_KQUEUE)
-  vex_io = kqueue();
-  if (vex_io >= 0) fcntl(vex_io, F_SETFD, FD_CLOEXEC);
-  struct kevent e;
-  EV_SET(&e, vex_wake[0], EVFILT_READ, EV_ADD, 0, 0, 0);
-  if (vex_io >= 0 && vex_wake[0] >= 0 && kevent(vex_io, &e, 1, 0, 0, 0) < 0) {
-    close(vex_io);
-    vex_io = -1;
-  }
-#endif
-}
-/* Tells the back end what fd is watched for (VEX_IN, VEX_OUT, both or nothing) from now
-   on: -1 when it refuses the descriptor. */
-static int vex_io_watch(int fd, vex_FdWaits *w, int want) {
-  vex_io_open();
-  if (want == w->armed) return 0;
-  if (vex_io < 0) return -1;
-#if defined(VEX_EPOLL)
-  if (!want) {
-    epoll_ctl(vex_io, EPOLL_CTL_DEL, fd, 0);
-    w->added = w->armed = 0;
-    return 0;
-  }
-  struct epoll_event e = { .events = EPOLLONESHOT | (want & VEX_IN ? EPOLLIN : 0) | (want & VEX_OUT ? EPOLLOUT : 0), .data.fd = fd };
-  int op = w->added ? EPOLL_CTL_MOD : EPOLL_CTL_ADD;
-  /* The descriptor may have been closed and opened again since: the kernel then forgot
-     it, or still knows it. */
-  if (epoll_ctl(vex_io, op, fd, &e) < 0) {
-    if (errno == ENOENT) op = EPOLL_CTL_ADD;
-    else if (errno == EEXIST) op = EPOLL_CTL_MOD;
-    else return -1;
-    if (epoll_ctl(vex_io, op, fd, &e) < 0) return -1;
-  }
-  w->added = 1;
-  w->armed = want;
-  return 0;
-#elif defined(VEX_KQUEUE)
-  static const short filters[2] = { EVFILT_READ, EVFILT_WRITE };
-  for (int i = 0; i < 2; i++) {
-    int bit = i ? VEX_OUT : VEX_IN;
-    struct kevent e;
-    if ((want & bit) && !(w->armed & bit)) {
-      EV_SET(&e, fd, filters[i], EV_ADD | EV_ONESHOT, 0, 0, 0);
-      if (kevent(vex_io, &e, 1, 0, 0, 0) < 0) return -1;
-      w->armed |= bit;
-    } else if (!(want & bit) && (w->armed & bit)) {
-      EV_SET(&e, fd, filters[i], EV_DELETE, 0, 0, 0);
-      kevent(vex_io, &e, 1, 0, 0, 0);
-      w->armed &= ~bit;
-    }
-  }
-  return 0;
-#else
-  (void)fd;
-  (void)w;
-  (void)want;
-  return -1;
-#endif
-}
-/* Once the tasks waiting on fd changed: the back end, or poll(2), watches it for them. */
-static void vex_fd_update(int fd) {
-  vex_FdWaits *w = &vex_fds.items[fd];
-  int want = (w->in || w->both ? VEX_IN : 0) | (w->out || w->both ? VEX_OUT : 0);
-  if (!w->polled && vex_io_watch(fd, w, want) < 0) w->polled = 1;
-  if (!w->polled) return;
-  if (want && !w->polled_at) {
-    vex_polled.items = vex_grow(vex_polled.items, &vex_polled.size, vex_polled.length + 1, sizeof *vex_polled.items);
-    vex_polled.items[vex_polled.length++] = fd;
-    w->polled_at = vex_polled.length;
-  } else if (!want && w->polled_at) {
-    int moved = vex_polled.items[--vex_polled.length];
-    vex_polled.items[w->polled_at - 1] = moved;
-    vex_fds.items[moved].polled_at = w->polled_at;
-    w->polled_at = 0;
-    w->polled = 0;
-    vex_io_watch(fd, w, 0);
-  }
-}
-static vex_Task **vex_fd_list(vex_FdWaits *w, vex_Task *t, vex_Task ***last) {
-  *last = t->place == VEX_TO_READ ? &w->in_last : t->place == VEX_TO_WRITE ? &w->out_last : &w->both_last;
-  return t->place == VEX_TO_READ ? &w->in : t->place == VEX_TO_WRITE ? &w->out : &w->both;
-}
-static void vex_fd_add(vex_Task *t, int fd, short events) {
-  if (fd >= vex_fds.size) {
-    size_t size = (size_t)vex_fds.size;
-    vex_fds.items = vex_grow(vex_fds.items, &size, (size_t)fd + 1, sizeof *vex_fds.items);
-    memset(vex_fds.items + vex_fds.size, 0, (size - (size_t)vex_fds.size) * sizeof *vex_fds.items);
-    vex_fds.size = (int)size;
-  }
-  t->place = !(events & POLLOUT) ? VEX_TO_READ : !(events & POLLIN) ? VEX_TO_WRITE : VEX_TO_READ_OR_WRITE;
-  t->on.fd = fd;
-  vex_Task **last, **first = vex_fd_list(&vex_fds.items[fd], t, &last);
-  vex_list_add(first, last, t);
-  vex_fd_waiting++;
-  vex_fd_update(fd);
-}
-static void vex_fd_remove(vex_Task *t) {
-  vex_Task **last, **first = vex_fd_list(&vex_fds.items[t->on.fd], t, &last);
-  vex_list_remove(first, last, t);
-  t->place = VEX_NOWHERE;
-  vex_fd_waiting--;
-}
-/* A task that stopped waiting goes on in this round, by order: when it started waiting. */
-static void vex_woke(vex_Task *t, uint64_t order) {
-  vex_woken.items = vex_grow(vex_woken.items, &vex_woken.size, vex_woken.length + 1, sizeof *vex_woken.items);
-  vex_woken.items[vex_woken.length].task = t;
-  vex_woken.items[vex_woken.length++].order = order;
-}
-/* fd is ready, for reading or writing: the tasks waiting on it for that go on. */
-static void vex_fd_woke(int fd, int in, int out) {
-  if (fd < 0 || fd >= vex_fds.size) return;
-  vex_FdWaits *w = &vex_fds.items[fd];
-  while (in && w->in) {
-    vex_Task *t = w->in;
-    vex_fd_remove(t);
-    vex_woke(t, vex_timer_remove(t));
-  }
-  while (out && w->out) {
-    vex_Task *t = w->out;
-    vex_fd_remove(t);
-    vex_woke(t, vex_timer_remove(t));
-  }
-  while ((in || out) && w->both) {
-    vex_Task *t = w->both;
-    vex_fd_remove(t);
-    vex_woke(t, vex_timer_remove(t));
-  }
-  vex_fd_update(fd);
-}
-/* A task leaves its place, and vex_timers: gives when it started waiting. One taken off a
-   channel is woken, to take what came there. */
-static void vex_chan_leave(vex_Task *t);
-static uint64_t vex_task_leave(vex_Task *t) {
-  int place = t->place, fd = t->on.fd;
-  if (place == VEX_READY) vex_list_remove(&vex_ready.first, &vex_ready.last, t);
-  else if (place >= VEX_TO_READ && place <= VEX_TO_READ_OR_WRITE) {
-    vex_fd_remove(t);
-    vex_fd_update(fd);
-  } else if (place == VEX_TO_RECEIVE || place == VEX_TO_SEND) vex_chan_leave(t);
-  t->place = VEX_NOWHERE;
-  return vex_timer_remove(t);
-}
-/* What a waiting task waits for came: it goes on, after the tasks ready before it. */
-static void vex_go_on(vex_Task *t) {
-  vex_task_leave(t);
-  vex_ready_push(t);
-}
-/* The first task in vex_timers, or vex_yields, whose time came: it goes on, and no longer waits for its
-   descriptor, its channel or its task. Those whose limit on a channel is over go on last. */
-static void vex_timer_over(vex_Task *t) {
-  int place = t->place;
-  uint64_t since = vex_task_leave(t);
-  t->timed_out = place != VEX_NOWHERE;
-  vex_woke(t, since | (place == VEX_TO_RECEIVE || place == VEX_TO_SEND ? UINT64_C(1) << 63 : 0));
-}
-/* Reads what the back end says is ready, waiting at most timeout milliseconds (-1: until
-   something is). */
-static void vex_io_events(int timeout) {
-#if defined(VEX_EPOLL)
-  struct epoll_event events[256];
-  int n;
-  while ((n = epoll_wait(vex_io, events, 256, timeout)) < 0)
-    if (errno != EINTR || vex_stop || vex_signal) return;
-  for (int i = 0; i < n; i++) {
-    int fd = events[i].data.fd;
-    if (fd == vex_wake[0] || fd < 0 || fd >= vex_fds.size) continue;
-    uint32_t e = events[i].events;
-    /* One-shot: the descriptor is no longer watched, until vex_fd_update asks again. */
-    vex_fds.items[fd].armed = 0;
-    vex_fd_woke(fd, (e & (EPOLLIN | EPOLLERR | EPOLLHUP)) != 0, (e & (EPOLLOUT | EPOLLERR | EPOLLHUP)) != 0);
-  }
-#elif defined(VEX_KQUEUE)
-  struct kevent events[256];
-  struct timespec limit = { timeout / 1000, (long)(timeout % 1000) * 1000000 };
-  int n;
-  while ((n = kevent(vex_io, 0, 0, events, 256, timeout < 0 ? 0 : &limit)) < 0)
-    if (errno != EINTR || vex_stop || vex_signal) return;
-  for (int i = 0; i < n; i++) {
-    int fd = (int)events[i].ident;
-    if (fd == vex_wake[0] || fd < 0 || fd >= vex_fds.size) continue;
-    int bit = events[i].filter == EVFILT_WRITE ? VEX_OUT : VEX_IN;
-    vex_fds.items[fd].armed &= ~bit;
-    vex_fd_woke(fd, bit == VEX_IN, bit == VEX_OUT);
-  }
-#else
-  (void)timeout;
-#endif
-}
-/* Waits at most timeout milliseconds for a descriptor some task waits on, or the signal
-   pipe, and wakes the tasks waiting on those that are ready. */
-static void vex_io_wait(int timeout) {
-  vex_io_open();
-  if (vex_io >= 0 && !vex_polled.length) {
-    vex_io_events(timeout);
-    return;
-  }
-  /* poll(2): each descriptor the back end refused, then the back end's own descriptor,
-     or the signal pipe when there is no back end. */
-  size_t n = vex_polled.length;
-  vex_pollfds = vex_grow(vex_pollfds, &vex_pollfds_size, n + 1, sizeof *vex_pollfds);
-  for (size_t i = 0; i < n; i++) {
-    vex_FdWaits *w = &vex_fds.items[vex_polled.items[i]];
-    vex_pollfds[i] = (struct pollfd){ vex_polled.items[i], (short)((w->in || w->both ? POLLIN : 0) | (w->out || w->both ? POLLOUT : 0)), 0 };
-  }
-  vex_pollfds[n] = (struct pollfd){ vex_io >= 0 ? vex_io : vex_wake[0], POLLIN, 0 };
-  while (poll(vex_pollfds, (nfds_t)n + 1, timeout) < 0)
-    if (errno != EINTR || vex_stop || vex_signal) return;
-  for (size_t i = 0; i < n; i++) {
-    short r = vex_pollfds[i].revents;
-    if (r) vex_fd_woke(vex_pollfds[i].fd, (r & ~POLLOUT) != 0, (r & ~POLLIN) != 0);
-  }
-  if (vex_io >= 0 && vex_pollfds[n].revents) vex_io_events(0);
-}
-/* The tasks woken in this round go to the ready queue, in the order they started
-   waiting, those whose limit on a channel is over last. */
-static int vex_woken_order(const void *a, const void *b) {
-  uint64_t x = ((const __typeof__(*vex_woken.items) *)a)->order, y = ((const __typeof__(*vex_woken.items) *)b)->order;
-  return x < y ? -1 : x > y;
-}
-static void vex_woken_go(void) {
-  /* Times of the same length come in that order already. */
-  for (size_t i = 1; i < vex_woken.length; i++)
-    if (vex_woken.items[i].order < vex_woken.items[i - 1].order) {
-      qsort(vex_woken.items, vex_woken.length, sizeof *vex_woken.items, vex_woken_order);
-      break;
-    }
-  for (size_t i = 0; i < vex_woken.length; i++) vex_ready_push(vex_woken.items[i].task);
-  vex_woken.length = 0;
-}
-/* Once every task ended: what the loop kept is given back. */
-static void vex_io_end(void) {
-  if (vex_io >= 0) close(vex_io);
-  vex_io = -1;
-  vex_io_opened = 0;
-  free(vex_fds.items);
-  free(vex_polled.items);
-  free(vex_timers.items);
-  free(vex_yields.items);
-  free(vex_woken.items);
-  free(vex_pollfds);
-  memset(&vex_fds, 0, sizeof vex_fds);
-  memset(&vex_polled, 0, sizeof vex_polled);
-  memset(&vex_timers, 0, sizeof vex_timers);
-  memset(&vex_yields, 0, sizeof vex_yields);
-  memset(&vex_woken, 0, sizeof vex_woken);
-  vex_pollfds = 0;
-  vex_pollfds_size = 0;
-}
-/* spawn: a new task running frame, after the tasks ready before it. It is on the heap,
-   like its frame, and freed with it by the await that takes its result. The running task
-   owns it until then: cancelled, it cancels it first. */
-__attribute__((unused)) static vex_Task *vex_spawn(vex_Frame *frame) {
-  vex_Task *t = vex_alloc(sizeof *t), *next = vex_running->children;
-  /* Each on its own, as they are read right after: faster than clearing the whole first. */
-  t->frame = frame;
-  t->parent = vex_running;
-  t->children = 0;
-  t->after = next;
-  t->before = 0;
-  t->timer_at = 0;
-  t->woken = 0;
-  t->timed_out = 0;
-  t->life = VEX_AWAITED;
-  if (next) next->before = t;
-  vex_running->children = t;
-  vex_ready_push(t);
-  return t;
-}
-static void vex_task_free(vex_Task *t) {
-  if (t->before) t->before->after = t->after;
-  else t->parent->children = t->after;
-  if (t->after) t->after->before = t->before;
-  vex_free(t);
-}
-/* await of a task: the running one, which spawned it, waits in no list, and t wakes it when
-   it ends (vex_task_end); with a limit, its time wakes it too. */
-__attribute__((unused)) static int vex_task_ended(const vex_Task *t) { return t->life == VEX_ENDED; }
-__attribute__((unused)) static int vex_join_task(vex_Task *t) {
-  vex_running->place = VEX_TO_JOIN;
-  vex_running->on.task = t;
-  return VEX_WAIT;
-}
-__attribute__((unused)) static int vex_join_until(vex_Task *t, int64_t time) {
-  vex_timer_add(vex_running, time);
-  return vex_join_task(t);
-}
-/* A task ended: the one awaiting it goes on, unless its time already woke it. */
-static void vex_task_end(vex_Task *t) {
-  vex_Task *p = t->parent;
-  if (t->life == VEX_DETACHED) {
-    p->frame->kind->child_ended(p->frame, t);
-    return;
-  }
-  t->life = VEX_ENDED;
-  if (p && p->place == VEX_TO_JOIN && p->on.task == t) {
-    vex_timer_remove(p);
-    vex_ready_push(p);
-  }
-}
-/* A signal came while servers stopped by one serve: each stops accepting, and the
-   program stops once the last one ended. The byte the handler wrote is read, so the loop
-   does not wake for it again. Not inlined: vex_stop_now is asked at each await, and this
-   would make it slower. */
-__attribute__((noinline)) static void vex_signal_take(void) {
-  vex_signal_taken = 1;
-  char bytes[16];
-  while (vex_wake[0] >= 0 && read(vex_wake[0], bytes, sizeof bytes) > 0) {}
-  if (vex_signal_drain) vex_signal_drain();
-  if (vex_draining <= 0) vex_stop = vex_signal;
-}
-/* Whether the program is stopped, a signal for servers taken first. */
-static int vex_stop_now(void) {
-  if (vex_signal && !vex_signal_taken) vex_signal_take();
-  return vex_stop != 0;
-}
-/* A server stopped by a signal ended: once it was the last one, after a signal, the
-   program stops. */
-__attribute__((unused)) static void vex_drained(void) {
-  vex_draining--;
-  if (vex_draining <= 0 && vex_signal_taken) vex_stop = vex_signal;
-}
-/* Runs a task until it waits or ends: its frames run in a loop, not on the C stack, so
-   async calls can nest as deep as memory allows. */
-static void vex_task_run(vex_Task *t) {
-  vex_Frame *f = t->frame;
+static int vex_stop_now(void);
+/* Runs a task's frames, from the one it stopped in, until one waits or the first one ended
+   (VEX_DONE): in a loop, not on the C stack, so async calls can nest as deep as memory
+   allows. */
+static int vex_frames_run(vex_Frame **frame) {
+  vex_Frame *f = *frame;
   int step;
-  vex_running = t;
   for (;;) {
     step = f->kind->step(f);
     if (step == VEX_CALL) {
@@ -16874,239 +17626,49 @@ static void vex_task_run(vex_Task *t) {
       f = f->caller;
     } else break;
   }
-  vex_running = 0;
-  t->frame = f;
-  if (step == VEX_DONE) vex_task_end(t);
+  *frame = f;
+  return step;
 }
-/* Channels. A channel keeps the values sent and not received yet, in the order sent, up
-   to its capacity, each in the block a Maybe points to, so receive gives it as it is. Its
-   receiving end (Channel<T>, a vex_ChanEnd) is a counted block of its own, held only by
-   the variables of tasks: once the last one is released, the values waiting are freed,
-   and a value sent after that is freed at once, the channel still counting it as
-   waiting, so a sender to a full channel waits as it would have. The channel itself is
-   counted by its receiving end and by each Sender (a vex_Chan *).
-   A task waiting to receive, or to send to a full channel, is parked on the channel,
-   outside the loop's lists, and the task that sends, or makes room, wakes the first one.
-   Each such wait has a limit (within =): a parked task is also in vex_timers, and the
-   loop wakes it once its limit is over, with timed_out set;
-   its frame then gives a TimeoutError, unless what it waited for came meanwhile, which
-   wins (see vex_loop). */
-struct vex_Chan {
-  void **items;  /* a ring of size slots, from first; 0 once the receiving end is gone */
-  int64_t size, first, length, capacity;
-  int open;      /* whether its receiving end is still held */
-  void (*drop)(void *);  /* releases a value's block */
-  vex_Task *receivers, *receivers_last, *senders, *senders_last;
-};
-struct vex_ChanEnd { vex_Chan *chan; };
-__attribute__((unused)) static vex_ChanEnd *vex_chan_new(int64_t capacity, void (*drop)(void *)) {
-  vex_Chan *c = vex_alloc(sizeof *c);
-  memset(c, 0, sizeof *c);
-  c->capacity = capacity;
-  c->open = 1;
-  c->drop = drop;
-  vex_ChanEnd *e = vex_alloc(sizeof *e);
-  e->chan = c;
-  return e;
-}
-/* A Sender is released: the channel is freed with its last user, its values already freed
-   with its receiving end. */
-static void vex_chan_release(vex_Chan *c) {
-  if (vex_drop(c)) vex_free(c);
-}
-__attribute__((unused)) static vex_Chan *vex_chan_share(vex_Chan *c) {
-  vex_retain(c);
-  return c;
-}
-/* The receiving end is released: once no task holds it, the values waiting are freed. */
-static void vex_chan_end_release(vex_ChanEnd *e) {
-  if (!vex_drop(e)) return;
-  vex_Chan *c = e->chan;
-  vex_free(e);
-  void **items = c->items;
-  int64_t first = c->first, size = c->size, length = c->length;
-  c->open = 0;
-  c->items = 0;
-  c->size = 0;
-  c->first = 0;
-  for (int64_t i = 0; i < length; i++) c->drop(items[(first + i) % size]);
-  if (items) vex_free(items);
-  vex_chan_release(c);
-}
-__attribute__((unused)) static vex_ChanEnd *vex_chan_end_share(vex_ChanEnd *e) {
-  vex_retain(e);
-  return e;
-}
-/* channel.sender(): borrows the receiving end. */
-__attribute__((unused)) static vex_Chan *vex_chan_sender(vex_ChanEnd *e) {
-  vex_retain(e->chan);
-  return e->chan;
-}
-/* The running task parks on c, to receive or to send, until its limit. */
-static int vex_chan_park(vex_Chan *c, int receiving, int64_t until) {
-  vex_Task *t = vex_running;
-  t->place = receiving ? VEX_TO_RECEIVE : VEX_TO_SEND;
-  t->on.chan = c;
-  t->woken = 0;
-  if (receiving) vex_list_add(&c->receivers, &c->receivers_last, t);
-  else vex_list_add(&c->senders, &c->senders_last, t);
-  vex_timer_add(t, until);
-  return VEX_WAIT;
-}
-static void vex_chan_leave(vex_Task *t) {
-  vex_Chan *c = t->on.chan;
-  if (t->place == VEX_TO_RECEIVE) vex_list_remove(&c->receivers, &c->receivers_last, t);
-  else vex_list_remove(&c->senders, &c->senders_last, t);
-  t->woken = t->place;
-}
-/* A task woken for what came on c is cancelled before it could run: the next one waiting
-   goes on in its place, or it would wait although a value, or room, is there. */
-static void vex_chan_hand_over(vex_Chan *c, vex_Task *t) {
-  if (!t->woken) return;
-  vex_Task *next = t->woken == VEX_TO_RECEIVE ? (c->length > 0 ? c->receivers : 0) : (c->length < c->capacity ? c->senders : 0);
-  t->woken = 0;
-  if (next) vex_go_on(next);
-}
-/* A TimeoutError, saying what did not happen within the limit, in milliseconds. */
-static VexError vex_timeout_error(int receiving, int64_t milliseconds) {
-  char text[160];
-  snprintf(text, sizeof text, receiving ? "Nothing was received within %lld millisecond%s." : "The channel stayed full for %lld millisecond%s, so the value was not sent.",
-           (long long)milliseconds, milliseconds == 1 ? "" : "s");
-  return (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) };
-}
-/* await task(within =): the task did not end in time, so it was cancelled. */
-__attribute__((unused)) static VexError vex_task_timeout(int64_t milliseconds) {
-  char text[160];
-  snprintf(text, sizeof text, "The task did not end within %lld millisecond%s, so it was cancelled.", (long long)milliseconds, milliseconds == 1 ? "" : "s");
-  return (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) };
-}
-/* sender.send(value =, within =): a frame holding the channel and the value's block, both
-   its own, until the limit; once it is over, the value is freed, not sent, and the frame
-   gives a TimeoutError. */
-typedef struct { vex_Frame frame; int ok; VexError error; vex_Chan *chan; void *value; vex_Task *task; int64_t limit, until; } vex_F_send;
-static int vex_send_step(vex_Frame *f) {
-  vex_F_send *F = (vex_F_send *)f;
-  vex_Chan *c = F->chan;
-  int late = vex_running->timed_out;
-  vex_running->timed_out = 0;
-  if (c->length >= c->capacity) {
-    if (late) {
-      F->task = 0;
-      c->drop(F->value);
-      F->value = 0;
-      F->chan = 0;
-      vex_chan_release(c);
-      F->ok = 0;
-      F->error = vex_timeout_error(0, F->limit);
-      return VEX_DONE;
-    }
-    F->task = vex_running;
-    if (!F->until) F->until = vex_sleep_until(F->limit);
-    return vex_chan_park(c, 0, F->until);
+/* A task is cancelled: each of its frames, from the one it stopped in to its first,
+   releases what it holds where it stopped (its cancel, by its state) and is freed. */
+static void vex_frames_cancel(vex_Frame *f) {
+  for (vex_Frame *caller; f; f = caller) {
+    caller = f->caller;
+    f->kind->cancel(f);
+    vex_free(f);
   }
-  if (c->open) {
-    if (c->length == c->size) {
-      /* The ring grows twice as large, up to the capacity. */
-      int64_t size = c->size ? c->size * 2 : 4;
-      if (size > c->capacity) size = c->capacity;
-      void **items = vex_alloc((size_t)size * sizeof *items);
-      for (int64_t i = 0; i < c->length; i++) items[i] = c->items[(c->first + i) % c->size];
-      if (c->items) vex_free(c->items);
-      c->items = items;
-      c->size = size;
-      c->first = 0;
-    }
-    c->items[(c->first + c->length) % c->size] = F->value;
-  } else c->drop(F->value);
-  c->length++;
-  F->value = 0;
-  if (c->receivers) vex_go_on(c->receivers);
-  F->chan = 0;
-  F->task = 0;
-  vex_chan_release(c);
-  F->ok = 1;
-  return VEX_DONE;
 }
-static void vex_send_cancel(vex_Frame *f) {
-  vex_F_send *F = (vex_F_send *)f;
-  if (F->chan && F->task) vex_chan_hand_over(F->chan, F->task);
-  if (F->value) F->chan->drop(F->value);
-  if (F->chan) vex_chan_release(F->chan);
-  if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
+/* Microseconds on a clock that never goes back. The last time read stays in vex_clock (see
+   vex_look_due). */
+static int64_t vex_clock = 0;
+__attribute__((noinline)) static int64_t vex_now(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return vex_clock = (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
 }
-/* The limit starts when the send is awaited: its first step runs at once, and reads the
-   clock only if it has to wait. */
-__attribute__((unused)) static vex_Frame *vex_chan_send(vex_Chan *c, void *value, int64_t within) {
-  vex_F_send *F = vex_frame_new(sizeof *F, vex_send_step, vex_send_cancel);
-  F->chan = c;
-  F->value = value;
-  F->limit = within;
-  return &F->frame;
+/* When a sleep of that many milliseconds, starting now, is over: never sooner, since the
+   clock is read rounded down, so one more microsecond is waited (none for a sleep of 0,
+   which only gives the other tasks a turn). A Duration too long for the clock waits as
+   long as the clock can count. */
+static int64_t vex_sleep_until(int64_t milliseconds) {
+  int64_t until, now = vex_now();
+  if (milliseconds == 0) return now;
+  if (__builtin_mul_overflow(milliseconds, (int64_t)1000, &until) || __builtin_add_overflow(until, now + 1, &until)) return INT64_MAX;
+  return until;
 }
-/* The awaiting frame takes the send's result, and frees its frame: whether it was sent,
-   or its TimeoutError. */
-__attribute__((unused)) static int vex_chan_sent(vex_Frame *f, VexError *error) {
-  vex_F_send *F = (vex_F_send *)f;
-  int ok = F->ok;
-  *error = F->error;
-  vex_free(F);
-  return ok;
+/* Whether fd is ready, without waiting: an error or a hang-up counts, so the call sees it. */
+__attribute__((noinline)) static int vex_fd_ready(int fd, short events) {
+  struct pollfd p = { fd, events, 0 };
+  return poll(&p, 1, 0) != 0;
 }
-/* channel.receive(within =): the next value's block, or 0 and a TimeoutError once the
-   limit is over with nothing received. */
-typedef struct { vex_Frame frame; void *result; VexError error; vex_ChanEnd *end; void (*drop)(void *); vex_Task *task; int64_t limit, until; } vex_F_receive;
-static int vex_receive_step(vex_Frame *f) {
-  vex_F_receive *F = (vex_F_receive *)f;
-  vex_Chan *c = F->end->chan;
-  int late = vex_running->timed_out;
-  vex_running->timed_out = 0;
-  if (c->length > 0) {
-    F->result = c->items[c->first];
-    c->first = (c->first + 1) % c->size;
-    c->length--;
-    if (c->senders) vex_go_on(c->senders);
-  } else if (late) {
-    F->result = 0;
-    F->error = vex_timeout_error(1, F->limit);
-  } else {
-    F->task = vex_running;
-    if (!F->until) F->until = vex_sleep_until(F->limit);
-    return vex_chan_park(c, 1, F->until);
-  }
-  F->task = 0;
-  vex_chan_end_release(F->end);
-  F->end = 0;
-  return VEX_DONE;
-}
-static void vex_receive_cancel(vex_Frame *f) {
-  vex_F_receive *F = (vex_F_receive *)f;
-  if (F->end) {
-    if (F->task) vex_chan_hand_over(F->end->chan, F->task);
-    vex_chan_end_release(F->end);
-  }
-  if (F->result) F->drop(F->result);
-  if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
-}
-__attribute__((unused)) static vex_Frame *vex_chan_receive(vex_ChanEnd *e, void (*drop)(void *), int64_t within) {
-  vex_F_receive *F = vex_frame_new(sizeof *F, vex_receive_step, vex_receive_cancel);
-  F->end = e;
-  F->drop = drop;
-  F->limit = within;
-  return &F->frame;
-}
-/* The awaiting frame takes the value's block, or 0 and the TimeoutError, and frees the
-   receive's frame. */
-__attribute__((unused)) static void *vex_chan_received(vex_Frame *f, VexError *error) {
-  vex_F_receive *F = (vex_F_receive *)f;
-  void *b = F->result;
-  *error = F->error;
-  vex_free(F);
-  return b;
-}
-/* With VEX_LEAKS set to a file, the program writes there how many values it left alive,
+/* A signal stopping the program writes to this pipe, which the loop always watches. */
+static int vex_wake[2] = { -1, -1 };
+|};
+      (if several then several_tasks_runtime else one_task_runtime);
+      {|/* With VEX_LEAKS set to a file, the program writes there how many values it left alive,
    then the most it held at once. */
 static const char *vex_leaks_file = 0;
-static void vex_leaks_report(void) {
+__attribute__((cold)) static void vex_leaks_report(void) {
   FILE *f = fopen(vex_leaks_file, "w");
   if (!f) return;
   fprintf(f, "%lld\n%lld\n", (long long)vex_live, (long long)vex_live_peak);
@@ -17126,7 +17688,7 @@ static void vex_leaks_start(void) {
    started, like SIGHUP under nohup or SIGINT for a job started with &, stays ignored. */
 static const int vex_stop_signals[3] = { SIGINT, SIGTERM, SIGHUP };
 static int vex_caught[3] = { 0, 0, 0 };
-static void vex_on_signal(int sig) {
+__attribute__((cold)) static void vex_on_signal(int sig) {
   int saved = errno;
   struct sigaction d;
   memset(&d, 0, sizeof d);
@@ -17192,7 +17754,7 @@ static char vex_fault_stack[65536];
 static uintptr_t vex_stack_low = 0, vex_stack_high = 0;
 static const int vex_fault_signals[2] = { SIGSEGV, SIGBUS };
 static struct sigaction vex_fault_before[2];
-static void vex_on_fault(int sig, siginfo_t *info, void *context) {
+__attribute__((cold)) static void vex_on_fault(int sig, siginfo_t *info, void *context) {
   (void)context;
   uintptr_t at = (uintptr_t)info->si_addr;
   /* On Linux, a signal sent by kill(1) has a code of 0 or less, and no address. */
@@ -17226,34 +17788,9 @@ static void vex_stack_start(void) {
   sigemptyset(&a.sa_mask);
   for (int i = 0; i < 2; i++) sigaction(vex_fault_signals[i], &a, &vex_fault_before[i]);
 }
-/* A task cancelled, because the program stops, or while it goes on: it leaves its place,
-   then each of its frames, from the one it stopped in to its first, releases what it holds
-   where it stopped (its cancel, by its state) and is freed. The tasks it spawned and has
-   not awaited are cancelled and freed before it, and before them those they spawned: in a
-   loop, not on the C stack, whatever their depth, and without looking at any other task.
-   One woken for what came on a channel hands it over (see vex_chan_hand_over); one that
-   still waited there was given nothing. */
-static void vex_cancel_task(vex_Task *t) {
-  for (vex_Task *s = t;;) {
-    while (s->children) s = s->children;
-    unsigned char given = s->place == VEX_READY ? s->woken : 0;
-    vex_task_leave(s);
-    s->woken = given;
-    for (vex_Frame *f = s->frame, *caller; f; f = caller) {
-      caller = f->caller;
-      f->kind->cancel(f);
-      vex_free(f);
-    }
-    s->frame = 0;
-    if (s == t) return;
-    vex_Task *parent = s->parent;
-    vex_task_free(s);
-    s = parent;
-  }
-}
 /* The program was stopped: what is left was freed, so it ends by the signal itself, as
    shells expect (130 for SIGINT, 143 for SIGTERM, 129 for SIGHUP). */
-static void vex_stopped(void) {
+__attribute__((cold)) static void vex_stopped(void) {
   if (vex_leaks_file && *vex_leaks_file) vex_leaks_report();
   sigset_t set;
   sigemptyset(&set);
@@ -17263,74 +17800,6 @@ static void vex_stopped(void) {
   raise((int)vex_stop);
   _exit(128 + (int)vex_stop);
 }
-/* Tasks can stay ready for ever, like two that send each other values, so the loop also
-   looks at the times and the descriptors the others wait for while some are ready, once
-   VEX_LOOK_EVERY microseconds passed since the last look. Tasks woken then go after those
-   ready already, so each gets its turn, and a program quicker than that runs them as if
-   the loop only looked once none is ready. Those in vex_yields still wait for that, but
-   VEX_YIELD_MOST looks at most: counted so, a small program does the same on a machine
-   busy with others.
-   Running a task can take 10 nanoseconds, and reading the clock 25, so the loop goes by the
-   last time read, vex_clock: a task reads it whenever it starts to wait with a limit. Once
-   vex_sight tasks ran and none did, the loop reads it: 128 at most, and fewer when they
-   take long. */
-#define VEX_LOOK_EVERY 1000
-#define VEX_YIELD_MOST 10
-static int64_t vex_look = 0, vex_seen = 0;
-static int vex_sight = 1;
-__attribute__((noinline)) static int vex_look_due(void) {
-  if (vex_clock == vex_seen) {
-    int64_t took = vex_now() - vex_seen;
-    if (took > 100) vex_sight = 1;
-    else if (took < 20 && vex_sight < 128) vex_sight *= 2;
-  }
-  vex_seen = vex_clock;
-  return vex_clock >= vex_look;
-}
-/* Runs the tasks until none is left, or the program is stopped. */
-static void vex_loop(void) {
-  vex_look = vex_now() + VEX_LOOK_EVERY;
-  for (int runs = 0;;) {
-    while (vex_ready.first && !vex_stop_now()) {
-      vex_Task *t = vex_ready.first;
-      vex_ready.first = t->next;
-      if (t->next) t->next->prev = 0;
-      else vex_ready.last = 0;
-      t->place = VEX_NOWHERE;
-      vex_task_run(t);
-      if (++runs < vex_sight && vex_clock < vex_look) continue;
-      runs = 0;
-      if (vex_look_due()) break;
-    }
-    if (vex_stop) return;
-    int busy = vex_ready.first != 0;
-    vex_looks += busy;
-    /* No task can run, nor will. */
-    if (!busy && !vex_timers.length && !vex_yields.length) {
-      vex_io_end();
-      return;
-    }
-    /* In milliseconds, rounded up, so the wait never ends before the first time. */
-    int timeout = 0;
-    int64_t now = vex_now();
-    if (!busy && !vex_yields.length) {
-      int64_t until = vex_timers.items[1].until;
-      int64_t left = until > now ? (until - now + 999) / 1000 : 0;
-      timeout = until == INT64_MAX ? -1 : left > INT32_MAX ? INT32_MAX : (int)left;
-    }
-    /* Only times to look at, and nothing to wait for: nothing to ask the kernel. */
-    if (timeout != 0 || vex_fd_waiting) {
-      vex_io_wait(timeout);
-      now = vex_now();
-    }
-    while (vex_timers.length && vex_timers.items[1].until <= now) vex_timer_over(vex_timers.items[1].task);
-    while (vex_yields.length && (!busy || vex_yields.items[1].until + VEX_YIELD_MOST <= vex_looks)) vex_timer_over(vex_yields.items[1].task);
-    vex_woken_go();
-    if (vex_stop_now()) return;
-    vex_look = now + VEX_LOOK_EVERY;
-  }
-}
-
 static const char *vex_join(int64_t length, const char **items, const char *separator) {
   size_t total = 1, gap = strlen(separator);
   for (int64_t i = 0; i < length; i++) total += strlen(items[i]) + (i ? gap : 0);
@@ -17359,8 +17828,8 @@ static Result_Nothing_Error vex_assert_fail(const char *message) { return vex_as
 static Result_Nothing_Error vex_assert_false(int value) {
   return vex_assertion(!value, VEX_TEXT("Expected Boolean.False, but got Boolean.True."));
 }
-#define VEX_ASSERT_EQUAL(Name, CType, Same, Text) \
-  static Result_Nothing_Error vex_assert_equal_##Name(CType actual, CType expected) { \
+#define VEX_ASSERT_EQUAL(function, CType, Same, Text) \
+  static Result_Nothing_Error function(CType actual, CType expected) { \
     if (Same) return vex_assertion(1, 0); \
     const char *e = Text(expected), *a = Text(actual); \
     const char *message = vex_concat(5, "Expected ", e, ", but got ", a, "."); \
@@ -17368,14 +17837,14 @@ static Result_Nothing_Error vex_assert_false(int value) {
     vex_release_text(a); \
     return vex_assertion(0, message); \
   }
-VEX_ASSERT_EQUAL(Integer, int64_t, actual == expected, vex_integer_to_text)
-VEX_ASSERT_EQUAL(Float, double, actual == expected, vex_float_to_text)
-VEX_ASSERT_EQUAL(String, const char *, strcmp(actual, expected) == 0, vex_quoted)
-VEX_ASSERT_EQUAL(Boolean, int, (!actual) == (!expected), vex_boolean_text)
-VEX_ASSERT_EQUAL(Decimal, vex_Decimal, vex_decimal_compare(actual, expected) == 0, vex_Decimal_to_string)
+VEX_ASSERT_EQUAL(vex_assert_equal_Integer, int64_t, actual == expected, vex_integer_to_text)
+VEX_ASSERT_EQUAL(vex_assert_equal_Float, double, actual == expected, vex_float_to_text)
+VEX_ASSERT_EQUAL(vex_assert_equal_String, const char *, strcmp(actual, expected) == 0, vex_quoted)
+VEX_ASSERT_EQUAL(vex_assert_equal_Boolean, int, (!actual) == (!expected), vex_boolean_text)
+VEX_ASSERT_EQUAL(vex_assert_equal_Decimal, vex_Decimal, vex_decimal_compare(actual, expected) == 0, vex_Decimal_to_string)
 static const char *vex_symbol_text(const char *r) { return vex_concat(3, "Symbol(value = \"", r, "\")"); }
-VEX_ASSERT_EQUAL(Symbol, const char *, strcmp(actual, expected) == 0, vex_symbol_text)
-VEX_ASSERT_EQUAL(Bytes, vex_Bytes, vex_Bytes_equals(actual, expected), vex_bytes_text)
+VEX_ASSERT_EQUAL(vex_assert_equal_Symbol, const char *, strcmp(actual, expected) == 0, vex_symbol_text)
+VEX_ASSERT_EQUAL(vex_assert_equal_Bytes, vex_Bytes, vex_Bytes_equals(actual, expected), vex_bytes_text)
 
 /* Test.run: runs each test in order, prints one line for it, then a summary. The exit
    code is 0 when every test passed, 1 otherwise, or when the output failed. */
@@ -17396,31 +17865,13 @@ static const char *vex_concat(int count, ...) {
 
 |};
       (* The symbol table is large: only programs that cut texts get it. *)
-      (let code = Buffer.contents bodies ^ main_body in
-       let uses name =
-         let n = String.length name and m = String.length code in
-         let rec at i = i + n <= m && (String.sub code i n = name || at (i + 1)) in
-         at 0
-       in
-       if List.exists uses [ "vex_String_length"; "vex_String_split"; "vex_String_to_symbols"; "vex_Symbol_codes"; "vex_Symbol_from_codes" ]
-       then symbol_runtime ()
+      (if uses [ "vex_String_length"; "vex_String_split"; "vex_String_to_symbols"; "vex_Symbol_codes"; "vex_Symbol_from_codes" ] then symbol_runtime ()
        else "");
-      (* The HTTP server and client: only in programs that use them. *)
-      (let code = Buffer.contents bodies ^ main_body in
-       let uses name =
-         let n = String.length name and m = String.length code in
-         let rec at i = i + n <= m && (String.sub code i n = name || at (i + 1)) in
-         at 0
-       in
-       if List.exists uses [ "vex_http_"; "vex_HttpServer_"; "vex_HttpRequest_"; "vex_HttpResponse_"; "vex_HttpStatus_"; "vex_Stop_" ] || sockets
-       then http_runtime ()
+      (* The HTTP server and client, then WebSockets, after what they build on. *)
+      (if sockets || uses [ "vex_http_"; "vex_HttpServer_"; "vex_HttpRequest_"; "vex_HttpResponse_"; "vex_HttpStatus_"; "vex_Stop_" ] then http_runtime ()
        else "");
-      (* WebSockets, after what they build on. *)
       (if sockets then websocket_runtime ~text:(type_id "WebSocketText") ~bytes:(type_id "WebSocketBytes") else "");
-      (let code = Buffer.contents bodies ^ main_body in
-       let n = String.length code in
-       let rec at i = i + 9 <= n && (String.sub code i 9 = "vex_json_" || String.sub code i 9 = "vex_out_d" || at (i + 1)) in
-       if at 0 then json_runtime () else "");
+      (if uses [ "vex_json_"; "vex_out_d" ] then json_runtime () else "");
       Buffer.contents prototypes;
       Buffer.contents bodies;
       "\nint main(void) {\n  /* A closed pipe must become Result.Error, not kill the program. */\n";
@@ -22805,6 +23256,45 @@ let lsp () =
   in
   serve ()
 
+(* How the C compiler is called: -O2, or with --quick, for a program tried soon after each
+   change, what compiles much sooner while calls go as deep as with -O2. That leaves out
+   -O0 and -Og: they give each call two or three times as much of the stack, and a function
+   ending with a call to another one, which with -O2 jumps to it, would fill the stack.
+   -O1 does as -O2, once told to jump too. The passes of gcc left out each take 3 % of the
+   time or more, and make programs little faster. clang has none of them and refuses the
+   options, so cc is asked first, which takes a millisecond. *)
+let cc_level ~quick =
+  if not quick then "-O2"
+  else begin
+    let passes = "-fno-tree-dominator-opts -fno-tree-pta -fno-tree-loop-optimize -fno-tree-ch -fno-dse -fno-forward-propagate -fno-tree-bit-ccp" in
+    let known = Sys.command (sprintf "cc %s --version >/dev/null 2>&1" passes) = 0 in
+    "-O1 -foptimize-sibling-calls" ^ if known then " " ^ passes else ""
+  end
+
+(* vexc main.vex: writes main.c next to it, then the program main. *)
+let compile_file file ~quick =
+  try
+    let c_code = compile file in
+    let base = Filename.remove_extension file in
+    let c_file = base ^ ".c" in
+    let oc = open_out_bin c_file in
+    output_string oc c_code;
+    close_out oc;
+    let more = match Sys.getenv_opt "VEX_CFLAGS" with Some f when f <> "" -> f ^ " " | _ -> "" in
+    (* -pthread: before glibc 2.34, the threads looking names up are in a library apart.
+       -pipe: the assembler starts while the C is still being compiled. *)
+    exit (Sys.command (sprintf "cc -std=gnu11 %s -pipe -pthread %s-o %s %s -lm" (cc_level ~quick) more (Filename.quote base) (Filename.quote c_file)))
+  with
+  | Compile_error (pos, msg) ->
+      print_errors file [ (pos, msg) ];
+      exit 1
+  | Compile_errors found ->
+      print_errors file found;
+      exit 1
+  | Sys_error msg ->
+      prerr_endline msg;
+      exit 1
+
 let main () =
   match Sys.argv with
   | [| _; "--lsp" |] -> lsp ()
@@ -22812,28 +23302,10 @@ let main () =
   | [| _; "--run"; file |] -> run_file file
   | [| _; "--todos"; file |] -> list_todos file ~fail_if_any:false
   | [| _; "--todos"; "--fail"; file |] | [| _; "--fail"; "--todos"; file |] -> list_todos file ~fail_if_any:true
-  | [| _; file |] -> (
-      try
-        let c_code = compile file in
-        let base = Filename.remove_extension file in
-        let c_file = base ^ ".c" in
-        let oc = open_out_bin c_file in
-        output_string oc c_code;
-        close_out oc;
-        (* -pthread: before glibc 2.34, the threads looking names up are in a library apart. *)
-        exit (Sys.command (sprintf "cc -std=gnu11 -O2 -pthread %s-o %s %s -lm" (match Sys.getenv_opt "VEX_CFLAGS" with Some f when f <> "" -> f ^ " " | _ -> "") (Filename.quote base) (Filename.quote c_file)))
-      with
-      | Compile_error (pos, msg) ->
-          print_errors file [ (pos, msg) ];
-          exit 1
-      | Compile_errors found ->
-          print_errors file found;
-          exit 1
-      | Sys_error msg ->
-          prerr_endline msg;
-          exit 1)
+  | [| _; "--quick"; file |] -> compile_file file ~quick:true
+  | [| _; file |] -> compile_file file ~quick:false
   | _ ->
-      prerr_endline "usage: vexc <file.vex>\n       vexc --format <file.vex>\n       vexc --run <file.vex>\n       vexc --todos [--fail] <file.vex>\n       vexc --lsp";
+      prerr_endline "usage: vexc [--quick] <file.vex>\n       vexc --format <file.vex>\n       vexc --run <file.vex>\n       vexc --todos [--fail] <file.vex>\n       vexc --lsp";
       exit 2
 
 (* In the browser, the playground calls check_source instead. *)
