@@ -1,0 +1,102 @@
+== compiled ==
+overwritten by a new file, with the same permissions and owner
+overwrite: ok
+  folder/notes.txt, 640, of 1234:4321, a new file: [64 times 16 bytes]
+empty: ok
+  folder/notes.txt, 640, of 1234:4321, a new file:
+a text too long: the old one stays
+overwrite: The file system failed.
+  folder/notes.txt, 644, of 0:0, the same file: the old text
+through a link
+overwrite: ok
+  folder/notes.txt, 644, of 0:0, a new file: [64 times 16 bytes]
+  still a link: yes
+  other/shared.txt, 644, of 0:0, a new file: [64 times 16 bytes]
+with two names, both lead to the new text
+overwrite: ok
+  folder/notes.txt, 644, of 0:0, the same file: [64 times 16 bytes]
+  other/same.txt, 644, of 0:0, the same file: [64 times 16 bytes]
+with two names, a text too long: the old one stays
+overwrite: The file system failed.
+  folder/notes.txt, 644, of 0:0, the same file: the old text
+empty: ok
+  folder/notes.txt, 644, of 0:0, the same file:
+in a folder where no file can be made
+overwrite: The file system failed.
+  folder/notes.txt, 666, of 0:0, the same file: the old text
+overwrite: ok
+  folder/notes.txt, 666, of 0:0, the same file: [64 times 16 bytes]
+a file of someone else, who allows it
+overwrite: ok
+  folder/notes.txt, 666, of 0:0, the same file: [64 times 16 bytes]
+a file of someone else, who does not
+overwrite: Access was denied: the program is not allowed to do this, or the disk is read-only.
+  folder/notes.txt, 644, of 0:0, the same file: the old text
+while the program has a writer open on it
+lines over: ok, then ok, then ok
+  folder/notes.txt, 644, of 0:0, the same file: [64 times 16 bytes]after\n
+while it has one, a text too long
+lines over: ok, then The file system failed., then ok
+  folder/notes.txt, 644, of 0:0, the same file: the old text, before\nafter\n
+a line of which a part fits, then a short one
+lines: ok, then The file system failed., then ok
+  folder/notes.txt, 644, of 0:0, the same file: [400 dots]before\nafter\n
+a text added, of which a part fits, then a short one
+append: The file system failed., then ok
+  folder/notes.txt, 644, of 0:0, the same file: [500 dots]short
+no disk to fill
+append: The disk is full., then The disk is full.
+overwrite: The disk is full.
+overwrite: ok
+== vexc --run ==
+overwritten by a new file, with the same permissions and owner
+overwrite: ok
+  folder/notes.txt, 640, of 1234:4321, a new file: [64 times 16 bytes]
+empty: ok
+  folder/notes.txt, 640, of 1234:4321, a new file:
+a text too long: the old one stays
+overwrite: The file system failed.
+  folder/notes.txt, 644, of 0:0, the same file: the old text
+through a link
+overwrite: ok
+  folder/notes.txt, 644, of 0:0, a new file: [64 times 16 bytes]
+  still a link: yes
+  other/shared.txt, 644, of 0:0, a new file: [64 times 16 bytes]
+with two names, both lead to the new text
+overwrite: ok
+  folder/notes.txt, 644, of 0:0, the same file: [64 times 16 bytes]
+  other/same.txt, 644, of 0:0, the same file: [64 times 16 bytes]
+with two names, a text too long: the old one stays
+overwrite: The file system failed.
+  folder/notes.txt, 644, of 0:0, the same file: the old text
+empty: ok
+  folder/notes.txt, 644, of 0:0, the same file:
+in a folder where no file can be made
+overwrite: The file system failed.
+  folder/notes.txt, 666, of 0:0, the same file: the old text
+overwrite: ok
+  folder/notes.txt, 666, of 0:0, the same file: [64 times 16 bytes]
+a file of someone else, who allows it
+overwrite: ok
+  folder/notes.txt, 666, of 0:0, the same file: [64 times 16 bytes]
+a file of someone else, who does not
+overwrite: Access was denied: the program is not allowed to do this, or the disk is read-only.
+  folder/notes.txt, 644, of 0:0, the same file: the old text
+while the program has a writer open on it
+lines over: ok, then ok, then ok
+  folder/notes.txt, 644, of 0:0, the same file: [64 times 16 bytes]after\n
+while it has one, a text too long
+lines over: ok, then The file system failed., then ok
+  folder/notes.txt, 644, of 0:0, the same file: the old text, before\nafter\n
+a line of which a part fits, then a short one
+lines: ok, then The file system failed., then ok
+  folder/notes.txt, 644, of 0:0, the same file: [400 dots]before\nafter\n
+a text added, of which a part fits, then a short one
+append: The file system failed., then ok
+  folder/notes.txt, 644, of 0:0, the same file: [500 dots]short
+no disk to fill
+append: The disk is full., then The disk is full.
+overwrite: The disk is full.
+overwrite: ok
+exit 0
+values alive at the end: 

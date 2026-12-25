@@ -1,5 +1,7 @@
 platform console
 
+from vex import Boolean
+from vex import Channel
 from vex import Duration
 from vex import DurationUnit
 from vex import FileSize
@@ -7,13 +9,16 @@ from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
+from vex import Integer
 from vex import List
 from vex import Maybe
 from vex import Nothing
 from vex import Result
+from vex import Sender
 from vex import ServeError
 from vex import Stop
 from vex import String
+from vex import Task
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketRoom
@@ -22,10 +27,20 @@ type Site {
     room: WebSocketRoom
 }
 
-// Each text said is given to everyone.
+// Each text said is given to everyone, but "me": the one who says it gets it back alone.
 async function (site: Site) talk(socket: WebSocket): WebSocketClose {
     return match await site.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
-        await site.room.broadcast(text = text, except = List<WebSocket>())
+        match text.equals(value = "me") {
+            Boolean.True -> match await socket.send(text = text, within = Duration(value = 20, unit = DurationUnit.Seconds)) {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
+            Boolean.False -> {
+                await site.room.broadcast(text = text, except = List<WebSocket>())
+
+                yield Nothing
+            }
+        }
 
         return Maybe.None
     }) {
@@ -34,12 +49,106 @@ async function (site: Site) talk(socket: WebSocket): WebSocketClose {
     }
 }
 
+// A room where each text said is given to one person only, each in turn, and to the first who
+// came.
+type Asides {
+    room: WebSocketRoom
+    arrivals: Sender<WebSocket>
+    texts: Sender<String>
+}
+
+async function (asides: Asides) listen(socket: WebSocket): WebSocketClose {
+    match await asides.arrivals.send(value = socket, within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    return match await asides.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+        match await asides.texts.send(value = text, within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        return Maybe.None
+    }) {
+        Result.Ok(close: WebSocketClose) -> close
+        Result.Error -> WebSocketClose(code = 1000, reason = "")
+    }
+}
+
+// Once 12 more are there: for each of them, the 11 others.
+async function (asides: Asides) greet(arrivals: Channel<WebSocket>, first: List<WebSocket>, came: List<WebSocket>, others: List<List<WebSocket>>): List<List<WebSocket>> {
+    return match others.length().equals(value = 12) {
+        Boolean.True -> others
+        Boolean.False -> match await arrivals.receive(within = Duration(value = 60, unit = DurationUnit.Seconds)) {
+            Result.Ok(socket: WebSocket) -> {
+                variable next_came: List<WebSocket> = match first.is_empty() {
+                    Boolean.True -> came
+                    Boolean.False -> came.append(value = socket)
+                }
+
+                variable next_others: List<List<WebSocket>> = match first.is_empty() {
+                    Boolean.True -> others
+                    Boolean.False -> others.map(with = function (list: List<WebSocket>): List<WebSocket> { return list.append(value = socket) }).append(value = came)
+                }
+
+                return again await asides.greet(arrivals = arrivals, first = first.append(value = socket), came = next_came, others = next_others)
+            }
+            Result.Error -> List<List<WebSocket>>()
+        }
+    }
+}
+
+async function (asides: Asides) whisper(texts: Channel<String>, others: List<List<WebSocket>>, at: Integer): Integer {
+    return match await texts.receive(within = Duration(value = 60, unit = DurationUnit.Seconds)) {
+        Result.Ok(text: String) -> {
+            variable except: List<WebSocket> = match others.get(index = at) {
+                Maybe.Some(list: List<WebSocket>) -> list
+                Maybe.None -> List<WebSocket>()
+            }
+
+            await asides.room.broadcast(text = text, except = except)
+
+            variable next: Integer = match at.equals(value = 11) {
+                Boolean.True -> 0
+                Boolean.False -> match at.plus(value = 1) {
+                    Result.Ok(more: Integer) -> more
+                    Result.Error -> 0
+                }
+            }
+
+            return again await asides.whisper(texts = texts, others = others, at = next)
+        }
+        Result.Error -> at
+    }
+}
+
+async function (asides: Asides) talk(arrivals: Channel<WebSocket>, texts: Channel<String>): Integer {
+    variable others: List<List<WebSocket>> = await asides.greet(arrivals = arrivals, first = List<WebSocket>(), came = List<WebSocket>(), others = List<List<WebSocket>>())
+
+    return await asides.whisper(texts = texts, others = others, at = 0)
+}
+
 variable site: Site = Site(room = WebSocketRoom(capacity = 100))
+variable arrivals: Channel<WebSocket> = Channel<WebSocket>(capacity = 1)
+variable texts: Channel<String> = Channel<String>(capacity = 1)
+variable asides: Asides = Asides(room = WebSocketRoom(capacity = 100), arrivals = arrivals.sender(), texts = texts.sender())
+variable talking: Task<Integer> = spawn asides.talk(arrivals = arrivals, texts = texts)
 variable server: HttpServer = HttpServer(port = 18131, max_connections = 100, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 30, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 2, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose { return await site.talk(socket = socket) })
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+        return match request.path().equals(value = "/asides") {
+            Boolean.True -> await asides.listen(socket = socket)
+            Boolean.False -> await site.talk(socket = socket)
+        }
+    })
 })
+
+match await talking(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
 
 return match served {
     Result.Ok -> 0

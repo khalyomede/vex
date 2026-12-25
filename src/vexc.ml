@@ -4276,17 +4276,17 @@ and infer_desc ctx env e : ty =
       check_args ctx env e.pos "WebSocketRequest" [ ("url", T_string); ("max_message_size", T_file_size); ("ping_every", T_duration) ] args;
       check_socket_settings args;
       websocket_request
-  (* The WebSockets that hear each other: how many messages may wait for each one. *)
+  (* The WebSockets that hear each other: how many texts may wait in all. *)
   | Call ("WebSocketRoom", args) -> (
       check_args ctx env e.pos "WebSocketRoom" [ ("capacity", T_integer) ] args;
       match args with
       | [ { value = { desc = Int n; _ }; _ } ] when n >= 1L -> T_web_socket_room
       | [ { value = { desc = Int n; _ }; _ } ] ->
-          fail e.pos (sprintf "A room lets at least 1 message wait for each WebSocket in it, so its capacity cannot be %Ld." n)
+          fail e.pos (sprintf "A room lets at least 1 text wait for the WebSockets that read slowly, so its capacity cannot be %Ld." n)
       | [ a ] ->
           fail a.value.pos
             "A room's capacity is a number written in the code, like WebSocketRoom(capacity = 64):\n\
-             it says how many messages can wait for a WebSocket that reads slowly, before it is cut."
+             it says how many texts can wait in the room for the WebSockets that read slowly."
       | _ -> assert false)
   | Call ("WebSocket", _) ->
       fail e.pos "A WebSocket is not made, it is given to a handler: HttpResponse.websocket(...) opens one on a server, and WebSocketRequest(...).open(...) one to a server."
@@ -6514,12 +6514,11 @@ and web_socket = {
   mutable w_rest : string;  (* what came and was not looked at yet, from w_rest_at *)
   mutable w_rest_at : int;
   mutable w_ready : value option;
-  w_frames : ws_out Queue.t;  (* the frames that wait to be written, the first one from w_at *)
-  mutable w_at : int;
-  mutable w_queued : int;
-  mutable w_written : int;
-  mutable w_ping_end : int;
-  mutable w_pong : string option;
+  w_frames : ws_out Queue.t;  (* the frames that wait to be written, after those of w_first *)
+  mutable w_first : ws_out list;  (* a ping and a pong, after the frame being written when there is one *)
+  mutable w_at : int;  (* how much of the first one is written *)
+  mutable w_sends : int;  (* how many messages of sends were ever put there, and written *)
+  mutable w_sent : int;
   mutable w_pinged : bool;
   mutable w_heard : float;
   mutable w_close_sent : bool;
@@ -6528,17 +6527,30 @@ and web_socket = {
   mutable w_broken : bool;
   mutable w_close_by : float;
   mutable w_why : (string * string) option;
-  mutable w_waiting : int;  (* how many messages of rooms wait in w_frames *)
+  mutable w_behind : room_behind list;  (* the rooms whose texts wait in w_frames *)
   mutable w_told : int;  (* the last broadcast that reached it, or left it out *)
 }
 
 (* A frame to write: its head, ending with the mask of a client's, and its payload as it is,
    the same text for each socket of a room. *)
-and ws_out = { f_head : string; f_data : string; f_room : bool }
+and ws_out = { f_head : string; f_data : string; f_kind : ws_kind }
+and ws_kind = Plain | Own  (* the message of a send *) | Said of room_said
 
-(* A WebSocketRoom: a member for each join, in the order they came. *)
-and room = { room_capacity : int; mutable members : room_member list }
-and room_member = { m_socket : web_socket }
+(* A WebSocketRoom: the socket of each join, in the order they came; the texts that wait for a
+   socket at least, held of them, the oldest first; and the sockets they wait for. *)
+and room = {
+  room_capacity : int;
+  mutable members : web_socket By_order.t;
+  mutable held : int;
+  mutable texts : room_said By_order.t;
+  mutable behind : web_socket By_order.t;
+}
+
+(* A text that waits, and how many frames hold it, with the broadcast sending it. *)
+and room_said = { s_room : room; s_place : float; mutable s_users : int }
+
+(* A socket that texts of a room wait for: how many, and its place in behind. *)
+and room_behind = { b_room : room; b_place : float; mutable b_texts : int }
 
 (* servers: what wakes each server serving until it, when it is full. *)
 and stop = { mutable fired : bool; on_signal : bool; mutable servers : (unit -> unit) ref list }
@@ -10011,21 +10023,37 @@ let websocket_runtime ~text ~bytes =
    it, so a fast client fills the kernel's buffers, not the memory. It answers pings and
    closes, and pings a side silent for ping_every, which is lost once silent for as long again.
    What is to be written waits in frames, in order, each frame sharing its payload with
-   whatever else uses it. A send puts its frame there once none waits and its turn came
-   (senders wait in gate, in order), writes what the kernel takes, and waits in flush until
-   the pump wrote the rest. A ping or a close goes after the frames that wait, never inside
-   one; a pong waits for none to be left, the last ping's only, and a ping is not added while
-   another waits, so a side that sends without reading does not make frames grow.
+   whatever else uses it. A send puts its frame after them, writes what the kernel takes, and
+   waits in flush until the pump wrote the rest: one waits there at a time, the other senders
+   wait for their turn in gate, in order. A close goes after the frames that wait too. A ping
+   or a pong goes before them, right after the one being written, never inside it, so a side
+   that reads slowly is not taken for lost; one of each waits at most, the pong for the last
+   ping, so a side that sends without reading does not make frames grow.
    why is set once, with its message: after it, receive gives a message that still waits,
    then this error, and send gives it at once.
    compression (permessage-deflate) and every other extension are never accepted. */
 struct vex_WsOpen { vex_List_String origins; int64_t max, ping; vex_AsyncFn_WebSocket_to_WebSocketClose handler; };
 typedef struct { vex_Frame frame; vex_T_WebSocketClose result; } vex_ws_A;
 /* A frame to write: its head, then its payload as it is, a counted block (or 0) freed once
-   nothing else uses it: a text sent to a room is there once, whoever it waits for. A
-   client's head ends with the mask, given to the payload as it is written. room is 1 for a
-   message of a room. */
-typedef struct { const void *data; size_t length; unsigned char head[14], head_length, room; } vex_WsFrame;
+   nothing else uses it. A client's head ends with the mask, given to the payload as it is
+   written. The data of VEX_WS_ROOM is what holds its text, a vex_WsSaid; VEX_WS_OWN is the
+   message of a send. */
+enum { VEX_WS_PLAIN, VEX_WS_OWN, VEX_WS_ROOM };
+typedef struct { const void *data; size_t length; unsigned char head[14], head_length, kind; } vex_WsFrame;
+/* A room (see Rooms): its joins, the texts that wait for a socket at least, held of them,
+   the oldest first, and the sockets they wait for. */
+struct vex_WsRoomCell {
+  int64_t capacity, held;
+  struct vex_F_ws_join *first, *last;
+  struct vex_WsSaid *oldest, *newest;
+  struct vex_WsBehind *behind, *behind_last;
+};
+/* A text of a room, there once whoever it waits for: users counts the frames holding it, and
+   the broadcast sending it. It holds its room. */
+typedef struct vex_WsSaid { vex_WebSocketRoom room; const char *text; int64_t users; struct vex_WsSaid *before, *after; } vex_WsSaid;
+/* A socket that texts of a room wait for, and how many: in the list of its room, and in the
+   one of its socket (next), which may wait for texts of other rooms. */
+typedef struct vex_WsBehind { vex_WebSocket ws; vex_WebSocketRoom room; int64_t texts; struct vex_WsBehind *before, *after, *next; } vex_WsBehind;
 struct vex_WsCell {
   vex_Chan gate;   /* receivers: the tasks in receive; senders: those whose turn to send is to come */
   vex_Chan flush;  /* senders: the tasks whose message is being written */
@@ -10051,23 +10079,23 @@ struct vex_WsCell {
   const char *text;
   vex_Bytes bytes;
   /* writing: the frames that wait, in a ring of frames_size (a power of 2) from
-     frames_first, out_at bytes of the first one being written; then, in all the bytes that
-     were ever put there, how many, how many were written, and where the last ping ends */
+     frames_first, out_at bytes of the first one being written; and how many messages of
+     sends were ever put there, and how many were written */
   vex_WsFrame *frames;
   int64_t frames_first, frames_length, frames_size;
   size_t out_at;
-  int64_t queued, written, ping_end;
-  int pong, pong_len, pinged;
-  unsigned char pong_data[125];
+  int64_t sends, sent;
+  int pinged;
   int64_t heard;   /* when something last came from the other side */
   /* closing */
   int close_sent, close_got, failing, shut, broken, going_away;
   int64_t close_by;
   int why;
   const char *why_text;
-  /* rooms (see Rooms): how many of their messages wait in frames; and the last broadcast
-     that reached the socket, or left it out */
-  int64_t waiting, told;
+  /* rooms (see Rooms): those whose texts wait in frames, and the last broadcast that
+     reached the socket, or left it out */
+  vex_WsBehind *behind;
+  int64_t told;
 };
 /* How long the other side has to answer a close, in milliseconds. */
 #define VEX_WS_CLOSE_LIMIT 5000
@@ -10134,11 +10162,55 @@ static int vex_ws_key_ok(const char *key) {
 
 /* The frame at a place among those that wait. */
 static vex_WsFrame *vex_ws_frame_at(vex_WebSocket ws, int64_t i) { return &ws->frames[(ws->frames_first + i) & (ws->frames_size - 1)]; }
+static void vex_ws_room_release(vex_WebSocketRoom room);
+/* A frame less needs the text: it leaves the room with the last one. */
+static void vex_ws_said_drop(vex_WsSaid *said) {
+  if (--said->users) return;
+  vex_WebSocketRoom room = said->room;
+  if (said->before) said->before->after = said->after;
+  else room->oldest = said->after;
+  if (said->after) said->after->before = said->before;
+  else room->newest = said->before;
+  room->held--;
+  vex_release_text(said->text);
+  vex_free(said);
+  vex_ws_room_release(room);
+}
+/* The text waits for the socket, whose frame holds it. */
+static void vex_ws_said_wait(vex_WebSocket ws, vex_WsSaid *said) {
+  vex_WebSocketRoom room = said->room;
+  vex_WsBehind *b = ws->behind;
+  while (b && b->room != room) b = b->next;
+  if (!b) {
+    b = vex_alloc(sizeof *b);
+    *b = (vex_WsBehind){ ws, room, 0, room->behind_last, 0, ws->behind };
+    if (b->before) b->before->after = b;
+    else room->behind = b;
+    room->behind_last = ws->behind = b;
+  }
+  b->texts++;
+  said->users++;
+}
+/* It waits for it no more. */
+static void vex_ws_said_end(vex_WebSocket ws, vex_WsSaid *said) {
+  vex_WebSocketRoom room = said->room;
+  vex_WsBehind **at = &ws->behind, *b;
+  while ((b = *at)->room != room) at = &b->next;
+  if (!--b->texts) {
+    *at = b->next;
+    if (b->before) b->before->after = b->after;
+    else room->behind = b->after;
+    if (b->after) b->after->before = b->before;
+    else room->behind_last = b->before;
+    vex_free(b);
+  }
+  vex_ws_said_drop(said);
+}
 /* The first frame is written, or never will be. */
 static void vex_ws_frame_end(vex_WebSocket ws) {
   vex_WsFrame *f = vex_ws_frame_at(ws, 0);
-  if (f->data && vex_drop(f->data)) vex_free(f->data);
-  ws->waiting -= f->room;
+  if (f->kind == VEX_WS_ROOM) vex_ws_said_end(ws, (vex_WsSaid *)f->data);
+  else if (f->data && vex_drop(f->data)) vex_free(f->data);
   ws->frames_first = (ws->frames_first + 1) & (ws->frames_size - 1);
   ws->frames_length--;
 }
@@ -10191,9 +10263,9 @@ static void vex_ws_poke(vex_WebSocket ws) {
     vex_ready_push(ws->pump);
   } else if (ws->pump && ws->pump != vex_running) vex_wait_cut(ws->pump);
 }
-/* The first task waiting to send gets its turn, once no frame waits. */
+/* The first task waiting to send gets its turn, once no message of another one waits. */
 static void vex_ws_next_sender(vex_WebSocket ws) {
-  if (ws->turn || ws->frames_length || !ws->gate.senders) return;
+  if (ws->turn || ws->sent != ws->sends || !ws->gate.senders) return;
   ws->turn = ws->gate.senders;
   vex_go_on(ws->turn);
 }
@@ -10215,24 +10287,26 @@ static void vex_ws_finish(vex_WebSocket ws, int kind, const char *text) {
   while (ws->gate.senders) vex_go_on(ws->gate.senders);
 }
 static VexError vex_ws_error(vex_WebSocket ws) { return (VexError){ ws->why, 0, (void *)vex_share(ws->why_text) }; }
+/* What still waits is dropped at once: nothing more is written. */
 static void vex_ws_lost(vex_WebSocket ws, const char *how) {
   vex_ws_finish(ws, VEX_KIND_ConnectionLostError, vex_concat(3, "The connection was lost: ", how, "."));
   ws->broken = 1;
+  vex_ws_frames_drop(ws);
 }
 
-/* Writing. A frame goes after those that wait. It takes over data, a counted block, or 0. */
-static void vex_ws_frame(vex_WebSocket ws, int opcode, const void *data, size_t n, int room) {
-  if (ws->frames_length == ws->frames_size) {
-    int64_t size = ws->frames_size ? ws->frames_size * 2 : 2;
-    vex_WsFrame *frames = malloc((size_t)size * sizeof *frames);
-    if (!frames) vex_out_of_memory();
-    for (int64_t i = 0; i < ws->frames_length; i++) frames[i] = *vex_ws_frame_at(ws, i);
-    free(ws->frames);
-    ws->frames = frames;
-    ws->frames_first = 0;
-    ws->frames_size = size;
-  }
-  vex_WsFrame *f = vex_ws_frame_at(ws, ws->frames_length++);
+/* Writing. Room for one more frame. */
+static void vex_ws_frames_room(vex_WebSocket ws) {
+  if (ws->frames_length < ws->frames_size) return;
+  int64_t size = ws->frames_size ? ws->frames_size * 2 : 2;
+  vex_WsFrame *frames = malloc((size_t)size * sizeof *frames);
+  if (!frames) vex_out_of_memory();
+  for (int64_t i = 0; i < ws->frames_length; i++) frames[i] = *vex_ws_frame_at(ws, i);
+  free(ws->frames);
+  ws->frames = frames;
+  ws->frames_first = 0;
+  ws->frames_size = size;
+}
+static void vex_ws_frame_fill(vex_WebSocket ws, vex_WsFrame *f, int opcode, const void *data, size_t n, int kind) {
   unsigned char *head = f->head, masked = ws->client ? 0x80 : 0;
   int k = 0;
   head[k++] = (unsigned char)(0x80 | opcode);
@@ -10252,15 +10326,33 @@ static void vex_ws_frame(vex_WebSocket ws, int opcode, const void *data, size_t 
   f->head_length = (unsigned char)k;
   f->data = data;
   f->length = n;
-  f->room = (unsigned char)room;
-  ws->waiting += room;
-  ws->queued += (int64_t)((size_t)k + n);
+  f->kind = (unsigned char)kind;
 }
-/* A pong or a close, with a payload of its own. */
-static void vex_ws_control(vex_WebSocket ws, int opcode, const unsigned char *data, size_t n) {
-  void *copy = n ? vex_alloc(n) : 0;
-  if (n) memcpy(copy, data, n);
-  vex_ws_frame(ws, opcode, copy, n, 0);
+/* A frame goes after those that wait. It takes over data, a counted block, or 0. */
+static void vex_ws_frame(vex_WebSocket ws, int opcode, const void *data, size_t n, int kind) {
+  vex_ws_frames_room(ws);
+  vex_ws_frame_fill(ws, vex_ws_frame_at(ws, ws->frames_length++), opcode, data, n, kind);
+}
+/* A ping, a pong or a close has a payload of its own. */
+static void *vex_ws_control(const unsigned char *data, size_t n) {
+  return n ? memcpy(vex_alloc(n), data, n) : 0;
+}
+/* A ping or a pong goes right after the frame being written, before all others, but takes
+   the place of the last one like it, when that one still waits there. */
+static void vex_ws_urgent(vex_WebSocket ws, int opcode, const unsigned char *data, size_t n) {
+  int64_t at = ws->out_at > 0;
+  for (int64_t i = at; i < at + 2 && i < ws->frames_length; i++) {
+    vex_WsFrame *f = vex_ws_frame_at(ws, i);
+    if ((f->head[0] & 15) != opcode) continue;
+    if (f->data) vex_free(f->data);
+    vex_ws_frame_fill(ws, f, opcode, vex_ws_control(data, n), n, VEX_WS_PLAIN);
+    return;
+  }
+  vex_ws_frames_room(ws);
+  ws->frames_first = (ws->frames_first - 1) & (ws->frames_size - 1);
+  ws->frames_length++;
+  if (at) *vex_ws_frame_at(ws, 0) = *vex_ws_frame_at(ws, 1);
+  vex_ws_frame_fill(ws, vex_ws_frame_at(ws, at), opcode, vex_ws_control(data, n), n, VEX_WS_PLAIN);
 }
 /* n more bytes to write, with those before them when they follow them. */
 static void vex_ws_part(struct iovec *parts, int *count, const char *p, size_t n) {
@@ -10286,7 +10378,7 @@ static ssize_t vex_ws_write(vex_WebSocket ws) {
     } else at -= f->head_length;
     size_t left = f->length - at, k = left;
     if (!left) continue;
-    const char *data = (const char *)f->data + at;
+    const char *data = (f->kind == VEX_WS_ROOM ? ((const vex_WsSaid *)f->data)->text : (const char *)f->data) + at;
     if (ws->client || left <= 1024) {
       char *to = buffer + used;
       if (k > sizeof buffer - used) k = sizeof buffer - used;
@@ -10314,38 +10406,32 @@ static ssize_t vex_ws_write(vex_WebSocket ws) {
    the connection is over. */
 static int vex_ws_flush(vex_WebSocket ws) {
   if (ws->fd < 0 || ws->broken) return -1;
-  for (;;) {
-    while (ws->frames_length) {
-      ssize_t n = vex_ws_write(ws);
-      if (n > 0) {
-        ws->written += n;
-        ws->out_at += (size_t)n;
-        while (ws->frames_length) {
-          vex_WsFrame *f = vex_ws_frame_at(ws, 0);
-          size_t whole = f->head_length + f->length;
-          if (ws->out_at < whole) break;
-          ws->out_at -= whole;
-          vex_ws_frame_end(ws);
-        }
-      } else if (n < 0 && errno == EINTR) continue;
-      else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-        /* With a room's messages after it, a send looks at whether its own was written: some
-           frame may always wait. */
-        if (ws->waiting)
+  while (ws->frames_length) {
+    ssize_t n = vex_ws_write(ws);
+    if (n > 0) {
+      ws->out_at += (size_t)n;
+      while (ws->frames_length) {
+        vex_WsFrame *f = vex_ws_frame_at(ws, 0);
+        size_t whole = f->head_length + f->length;
+        if (ws->out_at < whole) break;
+        ws->out_at -= whole;
+        if (f->kind == VEX_WS_OWN) {
+          ws->sent++;
           while (ws->flush.senders) vex_go_on(ws->flush.senders);
-        return 0;
-      } else {
-        vex_ws_lost(ws, "the other side hung up without closing the WebSocket");
-        return -1;
+        }
+        vex_ws_frame_end(ws);
       }
+    } else if (n < 0 && errno == EINTR) continue;
+    else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+      vex_ws_next_sender(ws);
+      return 0;
+    } else {
+      vex_ws_lost(ws, "the other side hung up without closing the WebSocket");
+      return -1;
     }
-    /* A few places are kept for the next frames. */
-    if (ws->frames_size > 4) vex_ws_frames_drop(ws);
-    while (ws->flush.senders) vex_go_on(ws->flush.senders);
-    if (!ws->pong || ws->close_sent) break;
-    ws->pong = 0;
-    vex_ws_control(ws, 10, ws->pong_data, (size_t)ws->pong_len);
   }
+  /* A few places are kept for the next frames. */
+  if (ws->frames_size > 4) vex_ws_frames_drop(ws);
   vex_ws_next_sender(ws);
   return 1;
 }
@@ -10364,7 +10450,8 @@ static void vex_ws_send_close(vex_WebSocket ws, int64_t code, const char *reason
   memcpy(data + 2, reason, n);
   ws->close_sent = 1;
   ws->close_by = vex_sleep_until(VEX_WS_CLOSE_LIMIT);
-  vex_ws_control(ws, 8, data, code ? n + 2 : 0);
+  n = code ? n + 2 : 0;
+  vex_ws_frame(ws, 8, vex_ws_control(data, n), n, VEX_WS_PLAIN);
 }
 static const char *vex_ws_close_text(const char *who, int64_t code, const char *reason) {
   char number[48];
@@ -10396,9 +10483,7 @@ static void vex_ws_framed(vex_WebSocket ws) {
   ws->head_len = 0;
   ws->in_payload = 0;
   if (opcode == 9) {
-    ws->pong = 1;
-    ws->pong_len = ws->control_len;
-    memcpy(ws->pong_data, ws->control, (size_t)ws->control_len);
+    if (!ws->close_sent) vex_ws_urgent(ws, 10, ws->control, (size_t)ws->control_len);
   } else if (opcode == 8) {
     int code = 0;
     const char *reason = 0;
@@ -10612,10 +10697,7 @@ static int vex_ws_run(vex_WebSocket ws) {
           break;
         }
         ws->pinged = 1;
-        if (ws->ping_end <= ws->written) {
-          vex_ws_frame(ws, 9, 0, 0, 0);
-          ws->ping_end = ws->queued;
-        }
+        vex_ws_urgent(ws, 9, 0, 0);
         continue;
       }
     }
@@ -10688,8 +10770,8 @@ __attribute__((unused)) static vex_Frame *vex_WebSocket_receive(vex_WebSocket ws
   F->until = vex_sleep_until(within);
   return &F->frame;
 }
-/* socket.send(text =, within =) and send_bytes(bytes =, within =): one frame holding the
-   message until it goes after those that wait, then where in all that was written its end is. */
+/* socket.send(text =, within =) and send_bytes(bytes =, within =): the message, until its
+   turn comes and a frame takes it, then its number among those of the sends, in mark. */
 typedef struct { vex_Frame frame; Result_Nothing_Error result; vex_WebSocket ws; vex_Task *task; const char *text; vex_Bytes bytes; int64_t mark, limit, until; } vex_F_ws_send;
 static void vex_ws_send_drop(vex_F_ws_send *F) {
   if (F->text) vex_release_text(F->text);
@@ -10702,15 +10784,17 @@ static int vex_ws_send_step(vex_Frame *f) {
   vex_WebSocket ws = F->ws;
   int late = vex_took_too_long(), mine = ws->turn == vex_running;
   if (mine) ws->turn = 0;
-  if (!F->mark && !ws->why && (mine || (!ws->frames_length && !ws->turn && !ws->gate.senders))) {
-    if (F->text) vex_ws_frame(ws, 1, F->text, strlen(F->text), 0);
-    else vex_ws_frame(ws, 2, F->bytes.items, (size_t)F->bytes.length, 0);
+  if (!F->mark && !ws->why && (mine || (ws->sent == ws->sends && !ws->turn && !ws->gate.senders))) {
+    int writing = ws->frames_length > 0;
+    if (F->text) vex_ws_frame(ws, 1, F->text, strlen(F->text), VEX_WS_OWN);
+    else vex_ws_frame(ws, 2, F->bytes.items, (size_t)F->bytes.length, VEX_WS_OWN);
     F->text = 0;
     memset(&F->bytes, 0, sizeof F->bytes);
-    F->mark = ws->queued;
-    if (vex_ws_flush(ws) != 1) vex_ws_poke(ws);
+    F->mark = ++ws->sends;
+    /* The pump writes it when others wait already. */
+    if (!writing && vex_ws_flush(ws) != 1) vex_ws_poke(ws);
   }
-  if (F->mark && ws->written >= F->mark) F->result = (Result_Nothing_Error){ 1, 0, { 0, 0, 0 } };
+  if (F->mark && ws->sent >= F->mark) F->result = (Result_Nothing_Error){ 1, 0, { 0, 0, 0 } };
   else if (F->mark ? ws->fd < 0 || ws->broken : ws->why) F->result = (Result_Nothing_Error){ 0, 0, vex_ws_error(ws) };
   else if (late) {
     char text[160];
@@ -10772,12 +10856,12 @@ __attribute__((unused)) static int vex_WebSocket_close(vex_WebSocket ws, int64_t
 /* Rooms. WebSocketRoom(capacity =) is a counted block, with the frame of each room.join: a
    join holds the room and its socket until it ends, so the room's list holds nothing. join
    receives for its socket, with no limit, and gives each text to on_message, until it says
-   how to close, or the socket closes. A broadcast waits for nobody: it puts a frame after
-   those that wait for each socket and writes what the kernel takes, and the pump writes the
-   rest. The frames share the text, which is freed once the last socket that needs it wrote
-   it, or was cut. A socket with capacity messages of rooms not written yet reads too slowly:
-   it is cut. */
-struct vex_WsRoomCell { int64_t capacity; struct vex_F_ws_join *first, *last; };
+   how to close, or the socket closes. A broadcast waits for nobody: it writes to each socket
+   what the kernel takes, or puts a frame after those that wait, which the pump writes. The
+   frames share the text (vex_WsSaid), freed once the last socket that needs it wrote it, or
+   was cut. A room holds at most capacity texts so: when one more has to wait, the sockets
+   still waiting for the oldest read too slowly, and are cut, even those that left the room,
+   whose frames are written before they close. */
 typedef struct vex_F_ws_join {
   vex_Frame frame;
   Result_WebSocketClose_Error result;
@@ -10795,32 +10879,78 @@ __attribute__((unused)) static vex_WebSocketRoom vex_ws_room_new(int64_t capacit
   room->capacity = capacity;
   return room;
 }
-__attribute__((unused)) static void vex_ws_room_release(vex_WebSocketRoom room) {
+static void vex_ws_room_release(vex_WebSocketRoom room) {
   if (vex_drop(room)) vex_free(room);
+}
+/* Whether that text of a room waits for the socket, which its texts wait for: they are
+   written in order, so the first one tells, for the oldest. */
+static int vex_ws_waits_for_oldest(vex_WebSocket ws, vex_WebSocketRoom room) {
+  for (int64_t i = 0; i < ws->frames_length; i++) {
+    vex_WsFrame *f = vex_ws_frame_at(ws, i);
+    if (f->kind == VEX_WS_ROOM && ((const vex_WsSaid *)f->data)->room == room) return f->data == room->oldest;
+  }
+  return 0;
+}
+/* A text that has to wait, held until the broadcast ends. In a full room, the sockets that
+   the oldest one waits for are written to, then cut when it still does. */
+static vex_WsSaid *vex_ws_said_new(vex_WebSocketRoom room, const char *text) {
+  if (room->held >= room->capacity) {
+    const vex_WsSaid *oldest = room->oldest;
+    for (vex_WsBehind *b = room->behind, *after; b && room->oldest == oldest; b = after) {
+      vex_WebSocket ws = b->ws;
+      after = b->after;
+      if (!vex_ws_waits_for_oldest(ws, room)) continue;
+      int flushed = vex_ws_flush(ws);
+      if (!flushed && room->oldest == oldest && vex_ws_waits_for_oldest(ws, room)) {
+        char how[128];
+        int64_t n = 0;
+        for (b = ws->behind; b; b = b->next) n += b->texts;
+        snprintf(how, sizeof how, "the other side reads too slowly, and %lld message%s waiting for it", (long long)n, n == 1 ? " was" : "s were");
+        vex_ws_lost(ws, how);
+      }
+      if (ws->broken) vex_ws_poke(ws);
+    }
+  }
+  vex_WsSaid *said = vex_alloc(sizeof *said);
+  *said = (vex_WsSaid){ vex_http_share(room), vex_share(text), 1, room->newest, 0 };
+  if (said->before) said->before->after = said;
+  else room->oldest = said;
+  room->newest = said;
+  room->held++;
+  return said;
 }
 /* A socket in the room twice, or left out, is told apart by the number of its last broadcast. */
 __attribute__((unused)) static int vex_WebSocketRoom_broadcast(vex_WebSocketRoom room, const char *text, vex_List_WebSocket except) {
   int64_t told = ++vex_ws_told;
   size_t n = strlen(text);
+  vex_WsSaid *said = 0;  /* once it has to wait for someone */
   for (int64_t i = 0; i < except.length; i++) ((vex_WebSocket *)except.items)[i]->told = told;
   for (vex_F_ws_join *J = room->first; J; J = J->after) {
     vex_WebSocket ws = J->ws;
     if (ws->told == told || ws->why || ws->fd < 0) continue;
     ws->told = told;
-    if (ws->waiting >= room->capacity) vex_ws_flush(ws);
-    if (!ws->broken && ws->waiting >= room->capacity) {
-      char how[128];
-      snprintf(how, sizeof how, "the other side reads too slowly, and %lld message%s waiting for it", (long long)ws->waiting, ws->waiting == 1 ? " was" : "s were");
-      vex_ws_lost(ws, how);
+    /* The kernel may take what waits by now: nobody is cut for a text that has not to. */
+    if (ws->frames_length && !said && room->held >= room->capacity && vex_ws_flush(ws) < 0) vex_ws_poke(ws);
+    if (ws->broken) continue;
+    if (!ws->frames_length) {
+      vex_ws_frame(ws, 1, vex_share(text), n, VEX_WS_PLAIN);
+      int flushed = vex_ws_flush(ws);
+      if (flushed != 1) vex_ws_poke(ws);
+      if (flushed) continue;
+      /* The rest of it waits, the only frame there. */
+      if (!said) said = vex_ws_said_new(room, text);
+      vex_WsFrame *f = vex_ws_frame_at(ws, 0);
+      vex_release_text(f->data);
+      f->data = said;
+      f->kind = VEX_WS_ROOM;
+    } else {
+      if (!said) said = vex_ws_said_new(room, text);
+      if (ws->broken) continue;
+      vex_ws_frame(ws, 1, said, n, VEX_WS_ROOM);
     }
-    if (ws->broken) {
-      vex_ws_poke(ws);
-      continue;
-    }
-    int writing = ws->frames_length > 0;
-    vex_ws_frame(ws, 1, vex_share(text), n, 1);
-    if (!writing && vex_ws_flush(ws) != 1) vex_ws_poke(ws);
+    vex_ws_said_wait(ws, said);
   }
+  if (said) vex_ws_said_drop(said);
   return 0;
 }
 /* The socket is no longer in the room, and the frame holds nothing but its result. */
@@ -12379,7 +12509,7 @@ let generate (prog : program) (c : checked) : string =
         | _, T_line -> "  vex_release_text(a.text);\n  vex_release_lines(a.source);\n"
         (* The file is closed once its writer is no longer used. *)
         | "share", T_file_writer -> "  vex_retain(a.handle);\n  return a;\n"
-        | _, T_file_writer -> "  if (vex_drop(a.handle)) {\n    close(*a.handle);\n    vex_free(a.handle);\n  }\n"
+        | _, T_file_writer -> "  if (vex_drop(a.handle)) vex_writer_end(a.handle);\n"
         | "share", (T_input_reader | T_input_line) -> "  vex_retain(a.node);\n  return a;\n"
         | _, (T_input_reader | T_input_line) -> "  vex_release_input(a.node);\n"
         | _, T_bytes -> "  if (vex_drop(a.items)) vex_free(a.items);\n"
@@ -12394,7 +12524,8 @@ let generate (prog : program) (c : checked) : string =
             let each = part k "keys" ^ (match v with Some v -> part v "values" | None -> "") in
             release_block "keys"
               ((if each = "" then "" else sprintf "  for (int64_t i = 0; i < a.length; i++) { %s}\n" each)
-              ^ "  vex_free(a.keys);\n  vex_free(a.values);\n  vex_free(a.slots);\n")
+              (* The values of a set, which take no room, can be those of another one. *)
+              ^ "  vex_free(a.keys);\n" ^ (if v = None then "  if (vex_drop(a.values)) vex_free(a.values);\n" else "  vex_free(a.values);\n") ^ "  vex_free(a.slots);\n")
         | "share", T_list _ -> "  if (a.items) vex_retain(a.items);\n  return a;\n"
         | _, T_list i ->
             release_block "items"
@@ -13413,7 +13544,11 @@ let generate (prog : program) (c : checked) : string =
     | "is_empty" -> sprintf "({ %s%s.length == 0; })" pre sv
     | "has" -> sprintf "({ %svex_map_find(%s, &%s, %s) >= 0; })" pre sv arg fns
     | "without" -> built (sprintf "vex_map_without(%s, &%s, sizeof(%s), 0, %s, %s)" sv arg ct hash equals)
-    | "union" -> built (sprintf "vex_set_union(%s, %s, %s)" sv arg fns)
+    | "union" ->
+        (* The set itself when the other one adds nothing: one more user. *)
+        let mp = fresh () in
+        let own = match own_map mp t None with "" -> "" | own -> sprintf " else { %s}" own in
+        sprintf "({ vex_Map %s = vex_set_union(%s, %s, %s); if (%s.keys == %s.keys) vex_retain(%s.keys);%s %s; })" mp sv arg fns mp sv mp own mp
     | "intersection" -> built (sprintf "vex_set_keep(%s, %s, 1, %s)" sv arg fns)
     | "difference" -> built (sprintf "vex_set_keep(%s, %s, 0, %s)" sv arg fns)
     | "values" ->
@@ -14386,7 +14521,7 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
       "#include <errno.h>\n#include <math.h>\n#include <poll.h>\n#include <signal.h>\n#include <stdarg.h>\n";
       "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n";
       "#include <unistd.h>\n#include <fcntl.h>\n#include <dirent.h>\n#include <sys/stat.h>\n#include <time.h>\n";
-      "#ifdef __APPLE__\n#include <sys/random.h>\n#endif\n#ifdef __linux__\n#include <sys/syscall.h>\n#endif\n";
+      "#ifdef __APPLE__\n#include <sys/random.h>\n#include <sys/acl.h>\n#endif\n#ifdef __linux__\n#include <sys/syscall.h>\n#include <sys/xattr.h>\n#endif\n";
       (* The event loop's back end (see Waiting in the runtime). *)
       "#if defined(__linux__) && !defined(VEX_USE_POLL)\n#include <sys/epoll.h>\n#define VEX_EPOLL 1\n";
       "#elif (defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)) && !defined(VEX_USE_POLL)\n";
@@ -14403,7 +14538,7 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
       "typedef struct { vex_LineSource *source; int64_t offset; } vex_LineReader;\n";
       "typedef struct { const char *text; vex_LineSource *source; int64_t offset; } vex_Line;\n";
       "static void vex_release_lines(vex_LineSource *source);\n";
-      "typedef struct { int *handle; } vex_FileWriter;\n";
+      "typedef struct { struct vex_Writer *handle; } vex_FileWriter;\n";
       "typedef struct vex_InputNode vex_InputNode;\n";
       "typedef struct { vex_InputNode *node; } vex_InputReader;\n";
       "typedef struct { vex_InputNode *node; } vex_InputLine;\n";
@@ -14805,17 +14940,161 @@ static Result_Nothing_Error vex_File_create(const char *path, const char *conten
 /* How many times the program changed what a file holds or where a path leads. Adding at
    the end of a file does not count: what was read of it before is still there. */
 static int64_t vex_files_changed = 0;
-/* Writes to a file that exists: overwrite empties it first, append writes after its end. */
-static Result_Nothing_Error vex_file_write(const char *path, int flags, const char *content) {
+/* A file that exists, opened to be written, or -1 with the error. */
+static int vex_file_open_write(const char *path, int flags, VexError *e) {
   int fd = vex_fs_open(path, O_WRONLY | flags, 0);
-  if (fd < 0) return vex_fs_result(errno == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(errno, VEX_KIND_FileNotFoundError));
-  return vex_fs_result(vex_close_written(fd, vex_write_all(fd, (const unsigned char *)content, strlen(content))));
+  if (fd < 0) *e = errno == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(errno, VEX_KIND_FileNotFoundError);
+  return fd;
 }
+/* Adds data at the end of a file opened with O_APPEND: all of it, or nothing. When only a
+   part fits on the disk, it is taken back, unless another program wrote after it since. */
+static VexError vex_write_end(int fd, const unsigned char *data, size_t length) {
+  size_t written = 0;
+  off_t from = 0, upto = -1;  /* the part written, once one is */
+  while (written < length) {
+    ssize_t n = write(fd, data + written, length - written);
+    if (n >= 0) {
+      written += (size_t)n;
+      if (written == length) break;
+      off_t end = lseek(fd, 0, SEEK_CUR);
+      if (upto < 0 || end - n != upto) from = end - n;
+      upto = end;
+    } else if (errno != EINTR) {
+      int code = errno;
+      struct stat st;
+      if (upto > 0 && fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == upto && ftruncate(fd, from) != 0) {}
+      return vex_fs_error(code, VEX_KIND_UnknownFileSystemError);
+    }
+  }
+  return vex_fs_kind(0);
+}
+static Result_Nothing_Error vex_File_append(const char *path, const char *content) {
+  VexError e;
+  int fd = vex_file_open_write(path, O_APPEND, &e);
+  if (fd < 0) return vex_fs_result(e);
+  return vex_fs_result(vex_close_written(fd, vex_write_end(fd, (const unsigned char *)content, strlen(content))));
+}
+/* The writers the program has open (see FileWriter). */
+struct vex_Writer { int fd; struct vex_Writer *before, *after; };
+static struct vex_Writer *vex_writers = 0;
+static int vex_has_writer(const struct stat *file) {
+  struct stat st;
+  for (struct vex_Writer *w = vex_writers; w; w = w->after)
+    if (fstat(w->fd, &st) == 0 && st.st_ino == file->st_ino && st.st_dev == file->st_dev) return 1;
+  return 0;
+}
+/* Whether more than the file's permissions says who may use it: a new file would not. */
+static int vex_has_acl(int fd) {
+#if defined(__linux__)
+  return fgetxattr(fd, "system.posix_acl_access", 0, 0) > 0;
+#elif defined(__APPLE__)
+  acl_t acl = acl_get_fd(fd);
+  if (acl) acl_free(acl);
+  return acl != 0;
+#else
+  (void)fd;
+  return 0;
+#endif
+}
+/* Replaces a file by a new one, made next to it, which takes its name once it is whole: the
+   name leads to one text or the other, whatever happens. The new file has the same owner and
+   permissions; through a link, the file it leads to is replaced. Gives 0 where the system
+   does not let it, and 1 otherwise, with the error when there is one: nothing is left of
+   the new file then. */
+static int vex_write_aside(const char *path, const struct stat *was, const char *content, size_t length, VexError *e) {
+  char *target = realpath(path, 0);
+  if (!target) return 0;
+  size_t folder = (size_t)(strrchr(target, '/') - target) + 1;
+  char *name = malloc(folder + 48);
+  if (!name) vex_out_of_memory();
+  memcpy(name, target, folder);
+  int fd = -1, done = 0;
+  for (int i = 0; fd < 0 && i < 100; i++) {
+    snprintf(name + folder, 48, ".vex-%ld-%d.tmp", (long)getpid(), i);
+    fd = vex_fs_open(name, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd < 0 && errno != EEXIST) break;
+  }
+  if (fd < 0) {
+    int code = errno;
+    *e = vex_fs_error(code, VEX_KIND_UnknownFileSystemError);
+    done = code != EACCES && code != EPERM && code != EROFS && code != ENAMETOOLONG && code != EEXIST;
+  } else {
+    struct stat is;
+    *e = vex_write_all(fd, (const unsigned char *)content, length);
+    int same = !e->kind && fstat(fd, &is) == 0
+      && ((is.st_uid == was->st_uid && is.st_gid == was->st_gid) || fchown(fd, was->st_uid, was->st_gid) == 0)
+      && fchmod(fd, was->st_mode & 07777) == 0;
+    *e = vex_close_written(fd, *e);
+    done = e->kind || (same && rename(name, target) == 0);
+    if (e->kind || !done) unlink(name);
+  }
+  free(name);
+  free(target);
+  return done;
+}
+static VexError vex_write_at(int fd, const char *data, size_t length, off_t at) {
+  if (length && lseek(fd, at, SEEK_SET) < 0) return vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
+  return vex_write_all(fd, (const unsigned char *)data, length);
+}
+/* Writes over a file, and puts the old text back when that fails. What goes past its end is
+   written first: a full disk refuses that part, before the old text is touched. What the new
+   text covers of the old one is kept in memory meanwhile, when the file may be read. */
+static VexError vex_write_over(const char *path, int fd, const struct stat *was, const char *content, size_t length) {
+  if (!S_ISREG(was->st_mode)) return vex_write_all(fd, (const unsigned char *)content, length);
+  size_t old = (size_t)was->st_size, covered = length < old ? length : old, kept = 0;
+  VexError e = vex_fs_kind(0);
+  char *text = 0;
+  int in = covered ? vex_fs_open(path, O_RDONLY, 0) : -1;
+  if (covered && in < 0 && errno != EACCES && errno != EPERM) return vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
+  if (in >= 0) {
+    text = malloc(covered);
+    if (!text) vex_out_of_memory();
+    while (kept < covered) {
+      ssize_t n = read(in, text + kept, covered - kept);
+      if (n > 0) kept += (size_t)n;
+      else if (n == 0 || errno != EINTR) break;
+    }
+    if (kept < covered) e = vex_fs_kind(VEX_KIND_UnknownFileSystemError);
+    close(in);
+  }
+  if (!e.kind) {
+    e = vex_write_at(fd, content + covered, length - covered, was->st_size);
+    if (!e.kind) e = vex_write_at(fd, content, covered, 0);
+    if (!e.kind && length < old && ftruncate(fd, (off_t)length) != 0) e = vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
+    if (e.kind) {
+      vex_write_at(fd, text, kept, 0);
+      if (ftruncate(fd, was->st_size) != 0) {}
+    }
+  }
+  free(text);
+  return e;
+}
+/* A new file takes the place of the old one. One with several names, with a writer of the
+   program open on it, or with permissions that the new one would lose is written over: the
+   names and the writer still lead to the same file. */
 static Result_Nothing_Error vex_File_overwrite(const char *path, const char *content) {
+  VexError e;
+  struct stat was;
+  size_t length = strlen(content);
   vex_files_changed++;
-  return vex_file_write(path, O_TRUNC, content);
+  int fd = vex_file_open_write(path, 0, &e);
+  if (fd < 0) return vex_fs_result(e);
+  if (fstat(fd, &was) != 0) return vex_fs_result(vex_close_written(fd, vex_fs_error(errno, VEX_KIND_UnknownFileSystemError)));
+  int done = 0;
+  if (S_ISREG(was.st_mode) && was.st_nlink == 1 && !vex_has_acl(fd) && !vex_has_writer(&was)) {
+    /* A second Ctrl-C ends the program at once: it waits, so nothing is left next to the file. */
+    sigset_t stops, before;
+    sigemptyset(&stops);
+    sigaddset(&stops, SIGINT);
+    sigaddset(&stops, SIGTERM);
+    sigaddset(&stops, SIGHUP);
+    sigprocmask(SIG_BLOCK, &stops, &before);
+    done = vex_write_aside(path, &was, content, length, &e);
+    sigprocmask(SIG_SETMASK, &before, 0);
+  }
+  if (!done) e = vex_write_over(path, fd, &was, content, length);
+  return vex_fs_result(vex_close_written(fd, e));
 }
-static Result_Nothing_Error vex_File_append(const char *path, const char *content) { return vex_file_write(path, O_APPEND, content); }
 static int vex_File_exists(const char *path) {
   struct stat st;
   return stat(path, &st) == 0 && !S_ISDIR(st.st_mode);
@@ -15227,14 +15506,22 @@ static vex_InputReader vex_InputLine_next(vex_InputLine a) {
 }
 /* A writer adds lines at the end of a file that exists. */
 static Result_FileWriter_Error vex_File_writer(const char *path) {
-  int fd = vex_fs_open(path, O_WRONLY | O_APPEND, 0);
-  if (fd < 0) {
-    VexError e = errno == EISDIR ? vex_fs_kind(VEX_KIND_NotAFileError) : vex_fs_error(errno, VEX_KIND_FileNotFoundError);
-    return (Result_FileWriter_Error){ 0, { 0 }, e };
-  }
-  int *handle = vex_alloc(sizeof *handle);
-  *handle = fd;
-  return (Result_FileWriter_Error){ 1, { handle }, vex_fs_kind(0) };
+  VexError e;
+  int fd = vex_file_open_write(path, O_APPEND, &e);
+  if (fd < 0) return (Result_FileWriter_Error){ 0, { 0 }, e };
+  struct vex_Writer *w = vex_alloc(sizeof *w);
+  *w = (struct vex_Writer){ fd, 0, vex_writers };
+  if (vex_writers) vex_writers->before = w;
+  vex_writers = w;
+  return (Result_FileWriter_Error){ 1, { w }, vex_fs_kind(0) };
+}
+/* Nothing uses the writer any more. */
+__attribute__((unused)) static void vex_writer_end(struct vex_Writer *w) {
+  if (w->before) w->before->after = w->after;
+  else vex_writers = w->after;
+  if (w->after) w->after->before = w->before;
+  close(w->fd);
+  vex_free(w);
 }
 /* The line and its "\n", in one write. */
 static Result_Nothing_Error vex_FileWriter_append_line(vex_FileWriter w, const char *line) {
@@ -15243,7 +15530,7 @@ static Result_Nothing_Error vex_FileWriter_append_line(vex_FileWriter w, const c
   if (!data) vex_out_of_memory();
   memcpy(data, line, length);
   data[length] = '\n';
-  VexError e = vex_write_all(*w.handle, data, length + 1);
+  VexError e = vex_write_end(w.handle->fd, data, length + 1);
   free(data);
   return vex_fs_result(e);
 }
@@ -15552,9 +15839,20 @@ static uint64_t vex_map_free_slot(const vex_Map *m, const void *key, vex_key_has
   while (m->slots[s]) s = (s + 1) & (uint64_t)(m->capacity - 1);
   return s;
 }
-/* The place of key in the map, or -1, with the slot it would take in *slot. */
-static int64_t vex_map_look(vex_Map m, const void *key, size_t ks, vex_key_hash hash, vex_key_equals equals, uint64_t *slot) {
-  for (uint64_t i = hash(key) & (uint64_t)(m.capacity - 1);; i = (i + 1) & (uint64_t)(m.capacity - 1)) {
+/* New slots for the keys of a map, where each is given its place. */
+static uint32_t *vex_map_index(vex_Map m, int64_t capacity, size_t ks, vex_key_hash hash) {
+  vex_map_slots(&m, capacity);
+  uint32_t *slots = m.slots;
+  for (int64_t i = 0; i < m.length; i++) {
+    uint64_t s = hash((const char *)m.keys + i * ks) & (uint64_t)(capacity - 1);
+    while (slots[s]) s = (s + 1) & (uint64_t)(capacity - 1);
+    slots[s] = (uint32_t)(i + 1);
+  }
+  return slots;
+}
+/* The place of key, whose hash is known, in the map, or -1, with the slot it would take in *slot. */
+static int64_t vex_map_seek(vex_Map m, const void *key, size_t ks, uint64_t hash, vex_key_equals equals, uint64_t *slot) {
+  for (uint64_t i = hash & (uint64_t)(m.capacity - 1);; i = (i + 1) & (uint64_t)(m.capacity - 1)) {
     int64_t s = m.slots[i];
     if (s == 0) {
       *slot = i;
@@ -15562,6 +15860,9 @@ static int64_t vex_map_look(vex_Map m, const void *key, size_t ks, vex_key_hash 
     }
     if (equals((const char *)m.keys + (s - 1) * ks, key)) return s - 1;
   }
+}
+static int64_t vex_map_look(vex_Map m, const void *key, size_t ks, vex_key_hash hash, vex_key_equals equals, uint64_t *slot) {
+  return vex_map_seek(m, key, ks, hash(key), equals, slot);
 }
 /* The place of key in the map, or -1. */
 static int64_t vex_map_find(vex_Map m, const void *key, size_t ks, vex_key_hash hash, vex_key_equals equals) {
@@ -15608,27 +15909,66 @@ __attribute__((unused)) static void vex_map_add(vex_Map *m, const void *key, con
   }
   /* Twice as many slots, where each key is given its place again. */
   vex_free(m->slots);
-  vex_map_slots(m, 2 * m->capacity);
-  for (int64_t i = 0; i < m->length; i++)
-    m->slots[vex_map_free_slot(m, (const char *)m->keys + i * ks, hash)] = (uint32_t)(i + 1);
+  m->capacity *= 2;
+  m->slots = vex_map_index(*m, m->capacity, ks, hash);
 }
-/* Sets are maps whose values take no room. Both sets' values, in order, without duplicates:
-   those of the first set, then those that it does not have. Never inlined: small sets are
-   measurably faster so. */
+/* Sets are maps whose values take no room: one block of them does for many sets. Both sets'
+   values, in order, without duplicates: those of a, then those that it does not have. When
+   there are none, a itself, that the caller then shares. The slots are never more than the
+   values need: how many are new is guessed from a few of them, spread over b, and the slots
+   are made again after a wrong guess. Never inlined: small sets are measurably faster so. */
 __attribute__((noinline)) static vex_Map vex_set_union(vex_Map a, vex_Map b, size_t ks, vex_key_hash hash, vex_key_equals equals) {
-  int64_t most = a.length + b.length;
-  uint64_t slot;
-  vex_Map r = vex_map_start(most, ks, 0);
-  memcpy(r.keys, a.keys, a.length * ks);
-  while (r.length < a.length) {
-    slot = vex_map_free_slot(&r, (const char *)r.keys + r.length * ks, hash);
-    r.slots[slot] = (uint32_t)++r.length;
+  const char *keys = b.keys;
+  uint64_t slot, hashes[32];
+  int64_t places[33], looked = 2, step = b.length - 1, added = 0, i = 0, n = 0;
+  if (b.length < 2) looked = b.length;
+  else if (b.length >= 32) {
+    looked = b.length < 512 ? b.length / 16 : 32;
+    step /= looked - 1;
   }
-  for (int64_t i = 0; i < b.length; i++) {
-    const char *key = (const char *)b.keys + i * ks;
-    if (vex_map_look(r, key, ks, hash, equals, &slot) >= 0) continue;
+  for (; n < looked; n++) {
+    places[n] = n * step;
+    const char *key = keys + places[n] * ks;
+    hashes[n] = hash(key);
+    added += vex_map_seek(a, key, ks, hashes[n], equals, &slot) < 0;
+  }
+  places[n] = b.length;
+  n = 0;
+  if (!added) {
+    for (; i < b.length; i++)
+      if (i == places[n]) n++;
+      else if (vex_map_look(a, keys + i * ks, ks, hash, equals, &slot) < 0) break;
+    if (i == b.length) return a;
+  }
+  int64_t most = a.length + b.length - i, likely = a.length + (added == looked ? b.length : b.length * added / looked), capacity = a.capacity;
+  if (most >= UINT32_MAX) vex_out_of_memory();
+  while (capacity < 2 * likely) capacity *= 2;
+  vex_Map r = { a.length, vex_alloc((size_t)most * ks), a.values, 0, capacity };
+  vex_retain(r.values);
+  vex_head(r.keys)->room = (uint32_t)most;
+  memcpy(r.keys, a.keys, (size_t)a.length * ks);
+  if (capacity > a.capacity) r.slots = vex_map_index(r, capacity, ks, hash);
+  else {
+    r.slots = vex_alloc((size_t)capacity * sizeof *r.slots);
+    memcpy(r.slots, a.slots, (size_t)capacity * sizeof *r.slots);
+  }
+  for (; i < b.length; i++) {
+    const char *key = keys + i * ks;
+    if (vex_map_seek(r, key, ks, i == places[n] ? hashes[n++] : hash(key), equals, &slot) >= 0) continue;
     memcpy((char *)r.keys + r.length * ks, key, ks);
-    r.slots[slot] = (uint32_t)++r.length;
+    r.length++;
+    if (r.capacity >= 2 * r.length) r.slots[slot] = (uint32_t)r.length;
+    else {
+      vex_free(r.slots);
+      r.capacity *= 2;
+      r.slots = vex_map_index(r, r.capacity, ks, hash);
+    }
+  }
+  for (capacity = a.capacity; capacity < 2 * r.length;) capacity *= 2;
+  if (capacity < r.capacity) {
+    vex_free(r.slots);
+    r.capacity = capacity;
+    r.slots = vex_map_index(r, capacity, ks, hash);
   }
   r.keys = vex_fit(r.keys, r.length, most, ks);
   return r;
@@ -17500,7 +17840,117 @@ let load (main_path : string) : program =
    or 32 in the browser: past the largest one, that one, which nothing reaches either. *)
 let count_of (n : int64) = Int64.to_int (max (Int64.of_int min_int) (min n (Int64.of_int max_int)))
 
-(* Files and folders for vexc --run, through OCaml's Sys and channels, giving the same
+(* Writes that much of a text at the current place of a file. *)
+let rec write_part fd text at length =
+  if length > 0 then
+    match Unix.single_write_substring fd text at length with
+    | n -> write_part fd text (at + n) (length - n)
+    | exception Unix.Unix_error (Unix.EINTR, _, _) -> write_part fd text at length
+
+let closing fd f = Fun.protect ~finally:(fun () -> try Unix.close fd with Unix.Unix_error _ -> ()) f
+
+(* Replaces the text of a file that exists, never losing it: the new text goes whole to a file
+   next to it, which then takes its name, so a full disk or a stop in the middle leaves the
+   file as it was. The new file has the same owner and permissions; through a link, the file
+   it leads to is replaced, not the link.
+   Where that cannot be, the text is written over the old one, which is put back if that
+   fails: a folder where no file can be made, an owner that cannot be given, a file with
+   several names (hard links) or mounted on its own, or one that must stay the same (over).
+   synced: on the disk before it takes the name, so a power cut leaves one text or the other.
+   A Unix_error when it cannot be written. The same as vex_File_overwrite in the C runtime,
+   for vexc --format and vexc --run. *)
+let replace_file ?(synced = false) ?(over = fun _ -> false) path (text : string) =
+  let length = String.length text in
+  (* Opened first: a file that may not be written is refused, even in a folder that may be. *)
+  let fd = Unix.openfile path [ Unix.O_WRONLY; Unix.O_CLOEXEC ] 0 in
+  closing fd @@ fun () ->
+  (* What goes past the end of the old text is written first: a full disk refuses that part,
+     before the old text is touched. What the new text covers of it is kept meanwhile, when the
+     file may be read. *)
+  let write_over (was : Unix.stats) =
+    let covered = min length was.st_size in
+    let kept =
+      if covered = 0 then ""
+      else
+        match Unix.openfile path [ Unix.O_RDONLY; Unix.O_CLOEXEC ] 0 with
+        | exception Unix.Unix_error ((Unix.EACCES | Unix.EPERM), _, _) -> ""
+        | from -> (
+            closing from @@ fun () ->
+            let b = Bytes.create covered in
+            let rec fill at =
+              if at < covered then
+                match Unix.read from b at (covered - at) with
+                | 0 -> raise (Unix.Unix_error (Unix.EIO, "read", path))
+                | n -> fill (at + n)
+                | exception Unix.Unix_error (Unix.EINTR, _, _) -> fill at
+            in
+            fill 0;
+            Bytes.unsafe_to_string b)
+    in
+    let put s at n place =
+      ignore (Unix.lseek fd place Unix.SEEK_SET);
+      write_part fd s at n
+    in
+    try
+      put text covered (length - covered) was.st_size;
+      put text 0 covered 0;
+      if length < was.st_size then Unix.ftruncate fd length
+    with Unix.Unix_error _ as failed ->
+      (try
+         put kept 0 (String.length kept) 0;
+         Unix.ftruncate fd was.st_size
+       with Unix.Unix_error _ -> ());
+      raise failed
+  in
+  let write_aside target (was : Unix.stats) =
+    let rec create k =
+      let name = Filename.concat (Filename.dirname target) (sprintf ".vex-%d-%d.tmp" (Unix.getpid ()) k) in
+      match Unix.openfile name [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_EXCL; Unix.O_CLOEXEC ] 0o600 with
+      | fd -> Some (name, fd)
+      | exception Unix.Unix_error (Unix.EEXIST, _, _) when k < 100 -> create (k + 1)
+      | exception Unix.Unix_error ((Unix.EEXIST | Unix.EACCES | Unix.EPERM | Unix.EROFS | Unix.ENAMETOOLONG), _, _) -> None
+    in
+    match create 0 with
+    | None -> false
+    | Some (name, fd) -> (
+        let unlink () = try Unix.unlink name with Unix.Unix_error _ -> () in
+        let given () =
+          let is = Unix.fstat fd in
+          if (is.st_uid, is.st_gid) <> (was.st_uid, was.st_gid) then Unix.fchown fd was.st_uid was.st_gid;
+          Unix.fchmod fd was.st_perm
+        in
+        let worked f = match f () with () -> true | exception Unix.Unix_error _ -> false in
+        try
+          let same =
+            try
+              write_part fd text 0 length;
+              let same = worked given in
+              if synced then Unix.fsync fd;
+              same
+            with e -> (try Unix.close fd with Unix.Unix_error _ -> ()); raise e
+          in
+          (* Some disks report a failed write only then. *)
+          Unix.close fd;
+          let done_ = same && worked (fun () -> Unix.rename name target) in
+          if not done_ then unlink ();
+          done_
+        with e -> unlink (); raise e)
+  in
+  let was = Unix.fstat fd in
+  if was.st_kind <> Unix.S_REG then write_part fd text 0 length
+  else begin
+    let done_ =
+      was.st_nlink = 1 && (not (over was))
+      &&
+      (* Ctrl-C waits for the file to be done, so nothing is left next to it. *)
+      let held = Unix.sigprocmask Unix.SIG_BLOCK [ Sys.sigint; Sys.sigterm; Sys.sighup ] in
+      Fun.protect ~finally:(fun () -> ignore (Unix.sigprocmask Unix.SIG_SETMASK held)) @@ fun () ->
+      match Unix.realpath path with target -> write_aside target was | exception Unix.Unix_error _ -> false
+    in
+    if not done_ then write_over was
+  end
+
+(* Files and folders for vexc --run, through OCaml's Sys, Unix and channels, giving the same
    errors as the C runtime. Each is checked first where OCaml's message would not tell
    them apart. In the playground, js_of_ocaml keeps them in memory. *)
 let fs_has text part =
@@ -17523,6 +17973,14 @@ let fs_error ~not_found message =
    finds those that nothing used when it started, which is enough in the first case; the
    second one needs them all, so Gc.full_major, three times as long. *)
 let fs_writers = ref 0
+module Descriptors = Set.Make (struct type t = Unix.file_descr let compare = compare end)
+let fs_written = ref Descriptors.empty  (* those of the writers open *)
+
+(* The garbage collector may close a writer at any time, also in the middle of this. *)
+let rec fs_written_change change fd =
+  let was = !fs_written in
+  let is = change fd was in
+  if !fs_written == was then fs_written := is else fs_written_change change fd
 let fs_writers_spare = 128
 let fs_writers_most = ref fs_writers_spare
 
@@ -17532,12 +17990,15 @@ let fs_close_unused_writers collect =
 
 (* Runs what opens a file or a folder. *)
 let fs_opening f =
-  try f ()
-  with Sys_error m when !fs_writers > 0 && fs_has (String.lowercase_ascii m) "too many open files" ->
-    fs_close_unused_writers Gc.full_major;
-    f ()
+  let again () = fs_close_unused_writers Gc.full_major; f () in
+  try f () with
+  | Sys_error m when !fs_writers > 0 && fs_has (String.lowercase_ascii m) "too many open files" -> again ()
+  | Unix.Unix_error ((Unix.EMFILE | Unix.ENFILE), _, _) when !fs_writers > 0 -> again ()
 
-let fs_try ~not_found f = try Ok (fs_opening f) with Sys_error m -> Error (fs_error ~not_found m)
+let fs_try ~not_found f =
+  try Ok (fs_opening f) with
+  | Sys_error m -> Error (fs_error ~not_found m)
+  | Unix.Unix_error (e, _, _) -> Error (fs_error ~not_found (Unix.error_message e))
 let fs_is_directory p = try Sys.is_directory p with Sys_error _ -> false
 
 let fs_read p =
@@ -17547,8 +18008,8 @@ let fs_read p =
         let ic = open_in_bin p in
         Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () -> In_channel.input_all ic))
 
-let fs_output p flags content =
-  let oc = open_out_gen (Open_wronly :: Open_binary :: flags) 0o666 p in
+let fs_output p flag content =
+  let oc = open_out_gen [ Open_wronly; Open_binary; Open_creat; flag ] 0o666 p in
   Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () -> output_string oc content; close_out oc)
 
 (* Never a file that exists. *)
@@ -17556,13 +18017,52 @@ let fs_create p content =
   if Sys.file_exists p then Error (if fs_is_directory p then "NotAFileError" else "FileAlreadyExistsError")
     (* Checked first, since the playground's memory would make the folder. *)
   else if not (fs_is_directory (Filename.dirname p)) then Error "ParentDirectoryNotFoundError"
-  else fs_try ~not_found:"ParentDirectoryNotFoundError" (fun () -> fs_output p [ Open_creat; Open_excl ] content)
+  else fs_try ~not_found:"ParentDirectoryNotFoundError" (fun () -> fs_output p Open_excl content)
 
-(* Only a file that exists. *)
-let fs_write p flags content =
+(* Changes a file, only one that exists. *)
+let fs_change p f =
   if fs_is_directory p then Error "NotAFileError"
   else if not (Sys.file_exists p) then Error "FileNotFoundError"
-  else fs_try ~not_found:"FileNotFoundError" (fun () -> fs_output p flags content)
+  else fs_try ~not_found:"FileNotFoundError" f
+
+(* A writer of the program open on the file still leads to it afterwards. *)
+let fs_overwrite p content =
+  let has_writer (file : Unix.stats) =
+    Descriptors.exists
+      (fun fd -> match Unix.fstat fd with st -> (st.st_dev, st.st_ino) = (file.st_dev, file.st_ino) | exception Unix.Unix_error _ -> false)
+      !fs_written
+  in
+  fs_change p (fun () ->
+      try replace_file ~over:has_writer p content
+      (* The playground's files, in memory: there is one text, and no disk to be full. *)
+      with Failure _ -> fs_output p Open_trunc content)
+
+(* Adds a text at the end of a file opened with O_APPEND, without a buffer: all of it, or
+   nothing. When only a part fits on the disk, it is taken back, unless another program wrote
+   after it since: from and upto are where the part written is. *)
+let fs_add fd text =
+  let length = String.length text in
+  let rec add at from upto =
+    if at < length then
+      match Unix.single_write_substring fd text at (length - at) with
+      | n when at + n = length -> ()
+      | n ->
+          let ends = try Unix.lseek fd 0 Unix.SEEK_CUR with Unix.Unix_error _ -> 0 in
+          add (at + n) (if ends - n = upto then from else ends - n) ends
+      | exception Unix.Unix_error (Unix.EINTR, _, _) -> add at from upto
+      | exception (Unix.Unix_error _ as failed) ->
+          (try
+             let is = Unix.fstat fd in
+             if upto > 0 && is.st_kind = Unix.S_REG && is.st_size = upto then Unix.ftruncate fd from
+           with Unix.Unix_error _ -> ());
+          raise failed
+  in
+  add 0 0 (-1)
+
+let fs_append p content =
+  fs_change p (fun () ->
+      let fd = Unix.openfile p [ Unix.O_WRONLY; Unix.O_APPEND; Unix.O_CLOEXEC ] 0 in
+      closing fd (fun () -> fs_add fd content))
 
 let fs_copy p q =
   match fs_read p with
@@ -17622,16 +18122,18 @@ let fs_writer p =
     if !fs_writers >= !fs_writers_most then fs_close_unused_writers Gc.major;
     fs_try ~not_found:"FileNotFoundError" (fun () ->
         let oc = open_out_gen [ Open_wronly; Open_append; Open_binary ] 0o666 p in
+        let fd = Unix.descr_of_out_channel oc in
         incr fs_writers;
-        Gc.finalise (fun oc -> decr fs_writers; close_out_noerr oc) oc;
+        fs_written_change Descriptors.add fd;
+        Gc.finalise (fun oc -> decr fs_writers; fs_written_change Descriptors.remove fd; close_out_noerr oc) oc;
         oc)
   end
 
 let fs_append_line oc line =
   fs_try ~not_found:"FileNotFoundError" (fun () ->
-      output_string oc line;
-      output_char oc '\n';
-      flush oc)
+      fs_add (Unix.descr_of_out_channel oc) (line ^ "\n");
+      (* Used until here: not closed before by the garbage collector. *)
+      ignore (Sys.opaque_identity oc))
 
 (* A file there is not a folder. *)
 let fs_directory_error p m =
@@ -18584,9 +19086,9 @@ let ws_new ~client ~max ~ping stop =
   let place () = { items = Queue.create (); capacity = 1L; receivers = By_order.empty; senders = By_order.empty } in
   { w_fd = None; w_client = client; w_max = count_of (Stdlib.max 1L max); w_ping = Stdlib.max 1L ping; w_stop = stop; w_gate = place (); w_flush = place ();
     w_poked = false; w_turn = None; w_taker = None; w_handled = false; w_head = Buffer.create 14; w_in_payload = false; w_left = 0; w_mask_at = 0;
-    w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_rest_at = 0; w_ready = None; w_frames = Queue.create (); w_at = 0; w_queued = 0; w_written = 0; w_ping_end = 0;
-    w_pong = None; w_pinged = false; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None;
-    w_waiting = 0; w_told = 0 }
+    w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_rest_at = 0; w_ready = None; w_frames = Queue.create (); w_first = []; w_at = 0; w_sends = 0; w_sent = 0;
+    w_pinged = false; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None;
+    w_behind = []; w_told = 0 }
 
 let ws_later time ms = time +. (Int64.to_float ms /. 1000.)
 
@@ -18595,7 +19097,7 @@ let ws_held = function Some (_, gone) -> not (gone ()) | None -> false
 let ws_mine holder p = match (holder, p) with Some (q, _), Some p -> q == p | _ -> false
 
 let ws_next_sender ws =
-  if (not (ws_held ws.w_turn)) && Queue.is_empty ws.w_frames then
+  if (not (ws_held ws.w_turn)) && ws.w_sent = ws.w_sends then
     match By_order.min_binding_opt ws.w_gate.senders with
     | Some (_, p) -> ws.w_turn <- Some (p, p.gone); p.go_on ()
     | None -> ws.w_turn <- None
@@ -18613,13 +19115,60 @@ let ws_finish ws kind text =
     wake_all ws.w_gate.senders
   end
 
+(* The places of what a room holds, in the order it came. *)
+let room_places = ref 0.
+let room_place () = room_places := !room_places +. 1.; !room_places
+
+let said_drop said =
+  said.s_users <- said.s_users - 1;
+  if said.s_users = 0 then begin
+    said.s_room.texts <- By_order.remove said.s_place said.s_room.texts;
+    said.s_room.held <- said.s_room.held - 1
+  end
+
+let said_wait ws said =
+  let b =
+    match List.find_opt (fun b -> b.b_room == said.s_room) ws.w_behind with
+    | Some b -> b
+    | None ->
+        let b = { b_room = said.s_room; b_place = room_place (); b_texts = 0 } in
+        b.b_room.behind <- By_order.add b.b_place ws b.b_room.behind;
+        ws.w_behind <- b :: ws.w_behind;
+        b
+  in
+  b.b_texts <- b.b_texts + 1;
+  said.s_users <- said.s_users + 1
+
+let said_end ws said =
+  let b = List.find (fun b -> b.b_room == said.s_room) ws.w_behind in
+  b.b_texts <- b.b_texts - 1;
+  if b.b_texts = 0 then begin
+    b.b_room.behind <- By_order.remove b.b_place b.b_room.behind;
+    ws.w_behind <- List.filter (fun other -> other != b) ws.w_behind
+  end;
+  said_drop said
+
+(* A frame is written, or never will be. *)
+let ws_frame_end ws f = match f.f_kind with Said said -> said_end ws said | Plain | Own -> ()
+
+let ws_writing ws = ws.w_first <> [] || not (Queue.is_empty ws.w_frames)
+
+let ws_frames_drop ws =
+  List.iter (ws_frame_end ws) ws.w_first;
+  Queue.iter (ws_frame_end ws) ws.w_frames;
+  ws.w_first <- [];
+  Queue.clear ws.w_frames;
+  ws.w_at <- 0
+
+(* What still waits is dropped at once: nothing more is written. *)
 let ws_lost ws how =
   ws_finish ws "ConnectionLostError" (sprintf "The connection was lost: %s." how);
-  ws.w_broken <- true
+  ws.w_broken <- true;
+  ws_frames_drop ws
 
 let ws_hung_up = "the other side hung up without closing the WebSocket"
 
-let ws_frame ?(room = false) ws opcode data =
+let ws_frame_of ws opcode data kind =
   let n = String.length data and b = Buffer.create 14 in
   let masked = if ws.w_client then 0x80 else 0 in
   Buffer.add_uint8 b (0x80 lor opcode);
@@ -18627,10 +19176,23 @@ let ws_frame ?(room = false) ws opcode data =
   else if n < 65536 then (Buffer.add_uint8 b (masked lor 126); Buffer.add_uint16_be b n)
   else (Buffer.add_uint8 b (masked lor 127); Buffer.add_int64_be b (Int64.of_int n));
   if ws.w_client then Buffer.add_string b (!random_source 4);
-  let head = Buffer.contents b in
-  Queue.push { f_head = head; f_data = data; f_room = room } ws.w_frames;
-  if room then ws.w_waiting <- ws.w_waiting + 1;
-  ws.w_queued <- ws.w_queued + String.length head + n
+  { f_head = Buffer.contents b; f_data = data; f_kind = kind }
+
+(* A frame goes after those that wait. *)
+let ws_frame ?(kind = Plain) ws opcode data = Queue.push (ws_frame_of ws opcode data kind) ws.w_frames
+
+(* A ping or a pong goes right after the frame being written, before all others, but takes the
+   place of the last one like it, when that one still waits there. *)
+let ws_urgent ws opcode data =
+  let writing, waiting =
+    match ws.w_first with
+    | _ when ws.w_at = 0 -> ([], ws.w_first)
+    | f :: rest -> ([ f ], rest)
+    | [] -> ([ Queue.pop ws.w_frames ], [])
+  in
+  let frame = ws_frame_of ws opcode data Plain in
+  let like f = Char.code f.f_head.[0] land 15 = opcode in
+  ws.w_first <- (writing @ if List.exists like waiting then List.map (fun f -> if like f then frame else f) waiting else frame :: waiting)
 
 (* What one write gives the system: the most that Unix.write takes at once. *)
 let ws_buffer = lazy (Bytes.create 65536)
@@ -18655,17 +19217,21 @@ let ws_write ws fd =
         gather (used + k) 0 rest
     | _ -> used
   in
-  Unix.single_write fd b 0 (gather 0 ws.w_at (Queue.to_seq ws.w_frames))
+  Unix.single_write fd b 0 (gather 0 ws.w_at (Seq.append (List.to_seq ws.w_first) (Queue.to_seq ws.w_frames)))
 
 (* That many bytes more are written: the frames that end there no longer wait. *)
 let rec ws_wrote ws n =
   ws.w_at <- ws.w_at + n;
-  ws.w_written <- ws.w_written + n;
-  match Queue.peek_opt ws.w_frames with
+  match (match ws.w_first with f :: _ -> Some f | [] -> Queue.peek_opt ws.w_frames) with
   | Some f when ws.w_at >= String.length f.f_head + String.length f.f_data ->
-      ignore (Queue.pop ws.w_frames);
-      if f.f_room then ws.w_waiting <- ws.w_waiting - 1;
+      (match ws.w_first with _ :: rest -> ws.w_first <- rest | [] -> ignore (Queue.pop ws.w_frames));
       ws.w_at <- ws.w_at - String.length f.f_head - String.length f.f_data;
+      (match f.f_kind with
+       | Own ->
+           ws.w_sent <- ws.w_sent + 1;
+           wake_all ws.w_flush.senders
+       | Plain | Said _ -> ());
+      ws_frame_end ws f;
       ws_wrote ws 0
   | _ -> ()
 
@@ -18674,28 +19240,19 @@ let rec ws_flush ws =
   match ws.w_fd with
   | None -> `Over
   | Some _ when ws.w_broken -> `Over
-  | Some fd when not (Queue.is_empty ws.w_frames) -> (
+  | Some fd when ws_writing ws -> (
       match ws_write ws fd with
       | k -> ws_wrote ws k; ws_flush ws
       | exception Unix.Unix_error (Unix.EINTR, _, _) -> ws_flush ws
       | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK), _, _) ->
-          (* With a room's messages after it, a send looks at whether its own was written:
-             some frame may always wait. *)
-          if ws.w_waiting > 0 then wake_all ws.w_flush.senders;
+          ws_next_sender ws;
           `Full
       | exception Unix.Unix_error _ ->
           ws_lost ws ws_hung_up;
           `Over)
-  | Some _ -> (
-      wake_all ws.w_flush.senders;
-      match ws.w_pong with
-      | Some data when not ws.w_close_sent ->
-          ws.w_pong <- None;
-          ws_frame ws 10 data;
-          ws_flush ws
-      | _ ->
-          ws_next_sender ws;
-          `Empty)
+  | Some _ ->
+      ws_next_sender ws;
+      `Empty
 
 let ws_cut_reason reason =
   if String.length reason <= close_reason_max then reason
@@ -18733,7 +19290,7 @@ let ws_framed ws =
   Buffer.clear ws.w_head;
   ws.w_in_payload <- false;
   match first land 15 with
-  | 9 -> ws.w_pong <- Some (Buffer.contents ws.w_control)
+  | 9 -> if not ws.w_close_sent then ws_urgent ws 10 (Buffer.contents ws.w_control)
   | 8 -> (
       let data = Buffer.contents ws.w_control in
       let n = String.length data in
@@ -18838,9 +19395,7 @@ let ws_hang_up ws =
        (try Unix.close fd with Unix.Unix_error _ -> ())
    | None -> ());
   ws.w_fd <- None;
-  Queue.clear ws.w_frames;
-  ws.w_waiting <- 0;
-  ws.w_at <- 0;
+  ws_frames_drop ws;
   wake_all ws.w_flush.senders
 
 (* The connection ends, or was cancelled: the socket's other users see it lost. *)
@@ -18901,10 +19456,7 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
               end
               else begin
                 ws.w_pinged <- true;
-                if ws.w_ping_end <= ws.w_written then begin
-                  ws_frame ws 9 "";
-                  ws.w_ping_end <- ws.w_queued
-                end;
+                ws_urgent ws 9 "";
                 go reads
               end
             else begin
@@ -18967,12 +19519,14 @@ let ws_send ws opcode data ms =
   let rec go (p, late) =
     let mine = ws_mine ws.w_turn p in
     if mine then ws.w_turn <- None;
-    if !mark = 0 && ws.w_why = None && (mine || (Queue.is_empty ws.w_frames && (not (ws_held ws.w_turn)) && By_order.is_empty ws.w_gate.senders)) then begin
-      ws_frame ws opcode data;
-      mark := ws.w_queued;
-      if ws_flush ws <> `Empty then ws.w_poked <- true
+    if !mark = 0 && ws.w_why = None && (mine || (ws.w_sent = ws.w_sends && (not (ws_held ws.w_turn)) && By_order.is_empty ws.w_gate.senders)) then begin
+      let writing = ws_writing ws in
+      ws_frame ~kind:Own ws opcode data;
+      ws.w_sends <- ws.w_sends + 1;
+      mark := ws.w_sends;
+      if (not writing) && ws_flush ws <> `Empty then ws.w_poked <- true
     end;
-    if !mark > 0 && ws.w_written >= !mark then V_ok V_nothing
+    if !mark > 0 && ws.w_sent >= !mark then V_ok V_nothing
     else if if !mark > 0 then ws.w_fd = None || ws.w_broken else ws.w_why <> None then ws_error ws
     else if late then begin
       let s = if ms = 1L then "" else "s" in
@@ -18987,32 +19541,81 @@ let ws_send ws opcode data ms =
 (* Rooms: see the C runtime's. *)
 let room_told = ref 0
 
+(* Whether the oldest text of a room waits for the socket: the first of the room's tells. *)
+let waits_for_oldest ws room =
+  let of_room f = match f.f_kind with Said said when said.s_room == room -> Some said.s_place | _ -> None in
+  match Seq.find_map of_room (Seq.append (List.to_seq ws.w_first) (Queue.to_seq ws.w_frames)) with
+  | Some place -> fst (By_order.min_binding room.texts) = place
+  | None -> false
+
+(* A text that has to wait. In a full room, the sockets that the oldest one waits for are
+   written to, then cut when it still does. *)
+let said_new room =
+  if room.held >= room.room_capacity then begin
+    let behind = List.filter (fun (_, ws) -> waits_for_oldest ws room) (By_order.bindings room.behind) in
+    let flush (_, ws) =
+      if waits_for_oldest ws room && ws_flush ws = `Full && waits_for_oldest ws room then begin
+        let n = List.fold_left (fun n b -> n + b.b_texts) 0 ws.w_behind in
+        ws_lost ws (sprintf "the other side reads too slowly, and %d message%s waiting for it" n (if n = 1 then " was" else "s were"))
+      end;
+      if ws.w_broken then ws.w_poked <- true
+    in
+    List.iter flush behind
+  end;
+  let said = { s_room = room; s_place = room_place (); s_users = 1 } in
+  room.texts <- By_order.add said.s_place said room.texts;
+  room.held <- room.held + 1;
+  said
+
 let room_broadcast room text except =
   incr room_told;
   List.iter (fun ws -> ws.w_told <- !room_told) except;
-  List.iter
-    (fun { m_socket = ws } ->
+  let made = ref None in  (* once it has to wait for someone *)
+  let said () =
+    match !made with
+    | Some said -> said
+    | None ->
+        let said = said_new room in
+        made := Some said;
+        said
+  in
+  let tell ws =
+    (* The kernel may take what waits by now: nobody is cut for a text that has not to. *)
+    if ws_writing ws && Option.is_none !made && room.held >= room.room_capacity && ws_flush ws = `Over then ws.w_poked <- true;
+    if ws.w_broken then ()
+    else if ws_writing ws then begin
+      let said = said () in
+      if not ws.w_broken then begin
+        ws_frame ~kind:(Said said) ws 1 text;
+        said_wait ws said
+      end
+    end
+    else begin
+      ws_frame ws 1 text;
+      match ws_flush ws with
+      | `Empty -> ()
+      | `Over -> ws.w_poked <- true
+      | `Full ->
+          ws.w_poked <- true;
+          (* The rest of it waits, the only frame there. *)
+          let said = said () in
+          Queue.push { (Queue.pop ws.w_frames) with f_kind = Said said } ws.w_frames;
+          said_wait ws said
+    end
+  in
+  By_order.iter
+    (fun _ ws ->
       if ws.w_told <> !room_told && ws.w_why = None && ws.w_fd <> None then begin
         ws.w_told <- !room_told;
-        if ws.w_waiting >= room.room_capacity then ignore (ws_flush ws);
-        if ws.w_broken then ws.w_poked <- true
-        else if ws.w_waiting >= room.room_capacity then begin
-          let n = ws.w_waiting in
-          ws_lost ws (sprintf "the other side reads too slowly, and %d message%s waiting for it" n (if n = 1 then " was" else "s were"));
-          ws.w_poked <- true
-        end
-        else begin
-          let writing = not (Queue.is_empty ws.w_frames) in
-          ws_frame ~room:true ws 1 text;
-          if (not writing) && ws_flush ws <> `Empty then ws.w_poked <- true
-        end
+        tell ws
       end)
-    room.members
+    room.members;
+  Option.iter said_drop !made
 
 let room_join room ws (on_message : string -> value) =
-  let member = { m_socket = ws } in
-  room.members <- room.members @ [ member ];
-  Fun.protect ~finally:(fun () -> room.members <- List.filter (fun m -> m != member) room.members) @@ fun () ->
+  let place = room_place () in
+  room.members <- By_order.add place ws room.members;
+  Fun.protect ~finally:(fun () -> room.members <- By_order.remove place room.members) @@ fun () ->
   let rec go () =
     match ws_receive ~limit:infinity ws 0L with
     | V_ok (V_record ("WebSocketText", [ (_, V_string text) ])) -> (
@@ -20321,7 +20924,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | Call ("Stop", []) -> V_stop { fired = false; on_signal = false; servers = [] }
     | Call ("WebSocketRoom", args) -> (
         match lookup (args_of env args) "capacity" with
-        | V_int n -> V_web_socket_room { room_capacity = count_of n; members = [] }
+        | V_int n -> V_web_socket_room { room_capacity = count_of n; members = By_order.empty; held = 0; texts = By_order.empty; behind = By_order.empty }
         | _ -> failwith "WebSocketRoom")
     | Static (n, m, args) -> ( match Hashtbl.find_opt c.statics (n, m) with Some (f, _, _) -> run f (args_of env args) | None -> static env n m args)
     | Call (name, args) when is_upper name.[0] -> (
@@ -20835,8 +21438,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | Error name -> error name)
     | V_file p, "bytes" -> ( match fs_read p with Ok s -> V_ok (V_bytes s) | Error name -> error name)
     | V_file p, "create" -> done_ (fs_create p (text "content"))
-    | V_file p, "overwrite" -> done_ (fs_write p [ Open_trunc ] (text "content"))
-    | V_file p, "append" -> done_ (fs_write p [ Open_append ] (text "content"))
+    | V_file p, "overwrite" -> done_ (fs_overwrite p (text "content"))
+    | V_file p, "append" -> done_ (fs_append p (text "content"))
     | V_file p, "exists" -> V_bool (Sys.file_exists p && not (fs_is_directory p))
     | V_file p, "copy" -> ( match lookup av "to" with V_file q -> done_ (fs_copy p q) | _ -> failwith m)
     | V_file p, "move" -> ( match lookup av "to" with V_file q -> done_ (fs_move p q) | _ -> failwith m)
@@ -21557,70 +22160,6 @@ let run_file (main_path : string) =
           Unix.kill (Unix.getpid ()) Sys.sigabrt;
           exit 134)
 
-(* Replaces the text of a source file, never losing it: the new text goes whole to a file
-   next to it, which then takes its name, so a full disk or a stop in the middle leaves the
-   file as it was. The new file has the same owner and permissions; through a link, the file
-   it leads to is replaced, not the link.
-   Where that cannot be, the text is written over the old one, which is put back if that
-   fails: a folder where no file can be made, an owner that cannot be given, a file with
-   several names (hard links) or mounted on its own. A Sys_error when it cannot be written. *)
-let replace_file path ~(old : string) (text : string) =
-  let failed e = raise (Sys_error (sprintf "%s: %s" path (Unix.error_message e))) in
-  let write fd s =
-    let rec go at = if at < String.length s then go (at + Unix.write_substring fd s at (String.length s - at)) in
-    go 0
-  in
-  (* Opened first: a file that may not be written is refused, even in a folder that may be. *)
-  match Unix.openfile path [ Unix.O_WRONLY; Unix.O_CLOEXEC ] 0 with
-  | exception Unix.Unix_error (e, _, _) -> failed e
-  | fd -> (
-      Fun.protect ~finally:(fun () -> try Unix.close fd with Unix.Unix_error _ -> ()) @@ fun () ->
-      let over () =
-        let put s =
-          ignore (Unix.lseek fd 0 Unix.SEEK_SET);
-          write fd s;
-          Unix.ftruncate fd (String.length s)
-        in
-        try put text with Unix.Unix_error _ as e -> (try put old with Unix.Unix_error _ -> ()); raise e
-      in
-      let aside target (was : Unix.stats) =
-        let rec create k =
-          let name = Filename.concat (Filename.dirname target) (sprintf ".vexc-%d-%d.tmp" (Unix.getpid ()) k) in
-          match Unix.openfile name [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_EXCL; Unix.O_CLOEXEC ] 0o600 with
-          | fd -> Some (name, fd)
-          | exception Unix.Unix_error (Unix.EEXIST, _, _) when k < 100 -> create (k + 1)
-          | exception Unix.Unix_error ((Unix.EACCES | Unix.EPERM | Unix.EROFS | Unix.ENAMETOOLONG), _, _) -> None
-        in
-        match create 0 with
-        | None -> false
-        | Some (name, fd) -> (
-            try
-              (match
-                 write fd text;
-                 let is = Unix.fstat fd in
-                 if (is.st_uid, is.st_gid) <> (was.st_uid, was.st_gid) then Unix.fchown fd was.st_uid was.st_gid;
-                 Unix.fchmod fd was.st_perm;
-                 (* On the disk before it takes the name: a power cut leaves one text or the other. *)
-                 Unix.fsync fd
-               with
-               | () -> Unix.close fd
-               | exception e -> (try Unix.close fd with Unix.Unix_error _ -> ()); raise e);
-              Unix.rename name target;
-              true
-            with e -> (
-              (try Unix.unlink name with Unix.Unix_error _ -> ());
-              match e with
-              | Unix.Unix_error ((Unix.EACCES | Unix.EPERM | Unix.EBUSY | Unix.EXDEV), _, _) -> false
-              | e -> raise e))
-      in
-      (* Ctrl-C waits for the file to be done, so nothing is left next to it. *)
-      let held = Unix.sigprocmask Unix.SIG_BLOCK [ Sys.sigint; Sys.sigterm; Sys.sighup ] in
-      Fun.protect ~finally:(fun () -> ignore (Unix.sigprocmask Unix.SIG_SETMASK held)) @@ fun () ->
-      try
-        let was = Unix.fstat fd in
-        if not (was.st_kind = Unix.S_REG && was.st_nlink = 1 && aside (Unix.realpath path) was) then over ()
-      with Unix.Unix_error (e, _, _) -> failed e)
-
 (* vexc --format main.vex: rewrites the program and the files it imports in their one
    layout. Each file must read as Vex, but not compile yet. *)
 let format_files (main_path : string) =
@@ -21633,7 +22172,9 @@ let format_files (main_path : string) =
         (fun path ->
           let src = read_file path in
           let out = formatted path src in
-          if out <> src then replace_file path ~old:src out;
+          (if out <> src then
+             try replace_file ~synced:true path out
+             with Unix.Unix_error (e, _, _) -> raise (Sys_error (sprintf "%s: %s" path (Unix.error_message e))));
           out <> src)
         !loaded_files
     in

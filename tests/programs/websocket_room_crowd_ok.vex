@@ -1,0 +1,107 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import WebSocket
+from vex import WebSocketClose
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketRequest
+from vex import WebSocketRoom
+
+// Joining a room, and leaving it, takes the same time however many are in it: one socket
+// joins 40,000 times, then closes, which ends all of them.
+// ends within 10000 ms
+type Crowd {
+    numbers: List<Integer>
+    limit: Duration
+}
+
+// As many people as asked for, added to those there.
+function (crowd: Crowd) grown(size: Integer): Crowd {
+    return match crowd.numbers.length().equals(value = size) {
+        Boolean.True -> crowd
+        Boolean.False -> {
+            return again Crowd(numbers = crowd.numbers.append(value = crowd.numbers.length()), limit = crowd.limit).grown(size = size)
+        }
+    }
+}
+
+// The room gets a text once all are there, then the socket is closed by the server.
+async function (crowd: Crowd) attend(room: WebSocketRoom, socket: WebSocket): WebSocketClose {
+    variable joining: List<Task<Result<WebSocketClose, WebSocketError>>> = crowd.numbers.map(with = function (person: Integer): Task<Result<WebSocketClose, WebSocketError>> {
+        return spawn room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> { return Maybe.None })
+    })
+
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    match await socket.send(text = "all there", within = crowd.limit) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    variable left: List<Result<WebSocketClose, WebSocketError>> = await joining.all()
+    variable count: Integer = left.length()
+
+    return WebSocketClose(code = 4000, reason = "${count} left")
+}
+
+async function (crowd: Crowd) visit(): String {
+    return match await WebSocketRequest(url = "ws://127.0.0.1:18133/", max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = crowd.limit).open(within = crowd.limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
+        return Result.Ok(value = await crowd.attend(room = WebSocketRoom(capacity = 4), socket = socket))
+    }) {
+        Result.Ok(left: Result<WebSocketClose, WebSocketError>) -> match left {
+            Result.Ok(close: WebSocketClose) -> close.reason
+            Result.Error(error: WebSocketError) -> error.message()
+        }
+        Result.Error(error: WebSocketConnectError) -> error.message()
+    }
+}
+
+variable limit: Duration = Duration(value = 20, unit = DurationUnit.Seconds)
+variable crowd: Crowd = Crowd(numbers = List<Integer>(), limit = limit).grown(size = 40000)
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18133, max_connections = 10, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+
+// The server closes the socket at its first text.
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = limit, handler = async function (socket: WebSocket): WebSocketClose {
+        return match await socket.receive(within = limit) {
+            Result.Ok -> WebSocketClose(code = 4000, reason = "enough")
+            Result.Error -> WebSocketClose(code = 4001, reason = "")
+        }
+    })
+})
+
+await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+variable visited: String = await crowd.visit()
+
+await stop.now()
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match await Output.log(message = visited) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

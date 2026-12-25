@@ -1,0 +1,58 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import Set
+from vex import String
+
+// A union that adds nothing is the first set itself: both then go on on their own.
+type Collector {
+    names: Set<String>
+    numbers: Set<Integer>
+}
+
+function (collector: Collector) digit(number: Integer): Integer {
+    return match number.remainder(value = 10) {
+        Result.Ok(rest: Integer) -> rest
+        Result.Error -> 0
+    }
+}
+
+// Ten numbers and their names, taken again and again.
+function (collector: Collector) collect(left: Integer): Collector {
+    return match left.minus(value = 1) {
+        Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
+            Boolean.True -> collector
+            Boolean.False -> {
+                variable number: Integer = collector.digit(number = left)
+                variable names: Set<String> = collector.names.union(value = Set<String>().with(value = "number ${number}"))
+
+                return again Collector(names = names, numbers = collector.numbers.union(value = Set<Integer>().with(value = number))).collect(left = next)
+            }
+        }
+        Result.Error -> collector
+    }
+}
+
+variable collected: Collector = Collector(names = Set<String>(), numbers = Set<Integer>()).collect(left = 20000)
+variable names: Set<String> = collected.names
+variable same: Set<String> = names.union(value = names.without(value = "number 3"))
+variable more: Set<String> = same.with(value = "more")
+variable fewer: Set<String> = same.without(value = "number 9")
+variable again_all: Set<String> = fewer.union(value = names)
+variable nothing: Set<String> = Set<String>().union(value = Set<String>())
+variable equal: Boolean = same.equals(value = names)
+variable names_shown: String = names.values().join(separator = ", ")
+variable same_shown: String = same.values().join(separator = ", ")
+variable more_shown: String = more.values().join(separator = ", ")
+variable fewer_shown: String = fewer.values().join(separator = ", ")
+variable again_shown: String = again_all.values().join(separator = ", ")
+variable nothing_count: Integer = nothing.length()
+variable numbers_count: Integer = collected.numbers.length()
+
+return match await Output.log(message = "names: ${names_shown}; same: ${same_shown} (${equal}); more: ${more_shown}; fewer: ${fewer_shown}; all again: ${again_shown}; numbers: ${numbers_count}, nothing: ${nothing_count}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

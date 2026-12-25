@@ -1,19 +1,29 @@
 a server: 3000 frames, up to 40 waiting, 0 wrong, all released: yes
+more than 100 pongs, each in its place: yes
 values alive after: 0
 a client: 3000 frames, up to 40 waiting, 0 wrong, all released: yes
+more than 100 pongs, each in its place: yes
+values alive after: 0
+rooms: 0 wrong; full, cut, cut after they left, closed, heard, often enough: yes
 values alive after: 0
 == compiled ==
+the pong and the message of their own came to those behind: yes, yes
 1500 messages heard by the four who read, 0 wrong
 the server held little: yes
 1000 messages of many sizes heard by the four who read, 0 wrong
 the one who never read was cut, a part of the messages sent: yes
+2400 messages to one person each, all heard by the one who says them, 0 wrong, some of the others cut: yes
+the server held little: yes
 the server ended by signal 15, exit 0
 the server left 0 values alive
 == vexc --run ==
+the pong and the message of their own came to those behind: yes, yes
 1500 messages heard by the four who read, 0 wrong
 the server held little: yes
 1000 messages of many sizes heard by the four who read, 0 wrong
 the one who never read was cut, a part of the messages sent: yes
+2400 messages to one person each, all heard by the one who says them, 0 wrong, some of the others cut: yes
+the server held little: yes
 the server ended by signal 15, exit 0
 exit 0
 values alive at the end: 

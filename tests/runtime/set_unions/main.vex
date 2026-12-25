@@ -1,0 +1,13 @@
+platform console
+
+from vex import Boolean
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>().with(value = "new")
+variable both: Set<String> = tags.union(value = tags).with(value = "sale")
+
+return match both.length().equals(value = 2) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

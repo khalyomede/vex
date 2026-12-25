@@ -1,4 +1,4 @@
 websocket_room_capacity_computed.vex:7:57
 A room's capacity is a number written in the code, like WebSocketRoom(capacity = 64):
-it says how many messages can wait for a WebSocket that reads slowly, before it is cut.
+it says how many texts can wait in the room for the WebSockets that read slowly.
 (does not compile)

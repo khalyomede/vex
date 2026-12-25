@@ -1,0 +1,97 @@
+platform console
+
+from vex import Boolean
+from vex import File
+from vex import FileOpenError
+from vex import FileWriteError
+from vex import FileWriter
+from vex import Input
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Path
+from vex import Result
+from vex import String
+
+type Notes {
+    file: File
+    long: String
+}
+
+function (notes: Notes) told(result: Result<Nothing, FileWriteError>): String {
+    return match result {
+        Result.Ok -> "ok"
+        Result.Error(error: FileWriteError) -> error.message()
+    }
+}
+
+// A long text, then a short one.
+async function (notes: Notes) append(): String {
+    variable first: Result<Nothing, FileWriteError> = await notes.file.append(content = notes.long)
+    variable second: Result<Nothing, FileWriteError> = await notes.file.append(content = "short")
+    variable told: String = notes.told(result = first)
+    variable then_told: String = notes.told(result = second)
+
+    return "${told}, then ${then_told}"
+}
+
+// A line, then the file is overwritten while its writer is open, then two lines.
+async function (notes: Notes) lines(writer: FileWriter, over: Boolean): String {
+    variable first: Result<Nothing, FileWriteError> = await writer.append_line(line = "before")
+
+    variable second: Result<Nothing, FileWriteError> = match over {
+        Boolean.True -> await notes.file.overwrite(content = notes.long)
+        Boolean.False -> await writer.append_line(line = notes.long)
+    }
+
+    variable third: Result<Nothing, FileWriteError> = await writer.append_line(line = "after")
+    variable told: String = notes.told(result = first)
+    variable then_told: String = notes.told(result = second)
+    variable last_told: String = notes.told(result = third)
+
+    return "${told}, then ${then_told}, then ${last_told}"
+}
+
+async function (notes: Notes) write(over: Boolean): String {
+    return match await notes.file.writer() {
+        Result.Ok(writer: FileWriter) -> await notes.lines(writer = writer, over = over)
+        Result.Error(error: FileOpenError) -> error.message()
+    }
+}
+
+async function (notes: Notes) overwrite(content: String): String {
+    variable result: Result<Nothing, FileWriteError> = await notes.file.overwrite(content = content)
+
+    return notes.told(result = result)
+}
+
+async function (notes: Notes) change(how: String): String {
+    return match how.equals(value = "overwrite") {
+        Boolean.True -> await notes.overwrite(content = notes.long)
+        Boolean.False -> match how.equals(value = "empty") {
+            Boolean.True -> await notes.overwrite(content = "")
+            Boolean.False -> match how.equals(value = "append") {
+                Boolean.True -> await notes.append()
+                Boolean.False -> await notes.write(over = how.equals(value = "lines over"))
+            }
+        }
+    }
+}
+
+variable how: String = match await Input.line() {
+    Result.Ok(line: Maybe<String>) -> match line {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> ""
+    }
+    Result.Error -> ""
+}
+
+variable long: String = [1, 2, 3, 4, 5, 6].aggregate(start = "0123456789abcde ", with = function (time: Integer, total: String): String { return "${total}${total}" })
+variable notes: Notes = Notes(file = File(path = Path(value = "folder/notes.txt")), long = long)
+variable changed: String = await notes.change(how = how)
+
+return match await Output.log(message = "${how}: ${changed}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

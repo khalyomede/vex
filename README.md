@@ -1772,7 +1772,7 @@ socket.onopen = () => socket.send("hello")
 - **At most one message waits** for [receive](#receive-websocket). Until it is received, nothing more is read, so the other side is slowed down instead of filling the memory.
 - **A socket closes once**. After that, `receive` and `send` give the error saying why, in a [WebSocketError](#websocket-errors), each time they are called. A message that came before the other side left is still received first. The handler is not stopped by a close: it goes on until it returns.
 - **The close it returns is sent** when the socket is still open, and changes nothing otherwise. [close](#close-websocket) closes it earlier, from any task.
-- **Pings are automatic**: when nothing came for `ping_every`, the server asks the other side whether it is still there, which browsers answer by themselves. After as long again without anything, the connection is lost. The other side's pings are answered too.
+- **Pings are automatic**: when nothing came for `ping_every`, the server asks the other side whether it is still there, which browsers answer by themselves. After as long again without anything, the connection is lost. The other side's pings are answered too. A ping and an answer go before the messages still waiting, right after the one on its way, so someone slow to read is not taken for someone who left.
 - **A send that takes longer than `within` cuts the connection**, since half a message may be on its way: it gives a `TimeoutError`, and what comes after it a `ConnectionLostError`. A `receive` that gives up changes nothing.
 - **Stopping the server** closes each WebSocket with the code 1001, so a `receive` gives an error right away. The handlers have until the server's `stop_timeout` to return, and are then cancelled.
 - **The server refuses a request itself**, whatever the handler answered with `HttpResponse.websocket`: 426 when it does not ask for a WebSocket, 400 when its key is not valid, and 403 when its origin is not in the list.
@@ -1946,10 +1946,10 @@ function (chat: Chat) answer(request: HttpRequest): HttpResponse {
 - **[join](#join-websocketroom) lasts as long as the socket is in the room**, so what comes before it happens when someone arrives, and what comes after it when they left. Nothing is to be removed by hand.
 - **`on_message` gets each text the socket sends**, one after the other. It gives `Maybe.None` to go on, or a [WebSocketClose](#websocketclose) to end the visit, which `join` then gives.
 - **[broadcast](#broadcast-websocketroom) sends a text to every socket in the room**, but those of `except`. The room knows who is in it, so nobody is to be tracked: `except = [socket]` leaves out the person the handler is for, and `List<WebSocket>()` nobody.
-- **To write to the person the handler is for**, use their socket's [send](#send-websocket). A room holds sockets, not names, so writing to someone else takes a program that keeps each name with its socket.
+- **To write to the person the handler is for**, use their socket's [send](#send-websocket). The message comes after the texts broadcast before it, and before those broadcast later. A room holds sockets, not names, so writing to someone else takes a program that keeps each name with its socket.
 - **A broadcast gives Nothing**, since nobody knows yet who will get the text: someone whose connection just died looks connected until a ping goes unanswered. What goes wrong with a person ends their own `join`, once, which is the place to log it.
-- **Nobody waits for someone slow**: a text that a socket cannot take yet waits for it, up to `capacity` of them. One more, and that socket is cut: its own `join` gives a `ConnectionLostError`, and the others hear everything.
-- **A text is kept once**, however many sockets it waits for, and freed when the last of them took it or was cut. A large text said to a thousand slow people takes hardly more memory than said to one.
+- **Nobody waits for someone slow**: a text that a socket cannot take yet waits for it. At most `capacity` texts wait in a room, whoever they wait for. When one more has to, the sockets still waiting for the oldest one are cut first: their own `join` gives a `ConnectionLostError`, and the others hear everything.
+- **A text is kept once**, however many sockets it waits for, and freed when the last of them took it or was cut. A large text said to a thousand slow people takes hardly more memory than said to one, and a room never holds more than `capacity` texts, even when `except` makes each of them wait for different people.
 - **Everyone who left is told apart**: `join` gives the [WebSocketError](#websocket-errors) saying why, whether they closed the page, lost their connection, or were cut.
 - **Texts only, for now**: bytes close the socket, with the code 1003. Sending any type comes with [unions in JSON](#roadmap), in 0.4.
 - **A socket is in one room at a time**: in two, each text it sends goes to one of them only.
@@ -7318,7 +7318,16 @@ variable created: Result<Nothing, FileCreateError> = await File(path = Path(valu
 
 ##### overwrite (File)
 
-Replaces the text of a file that exists. It fails with a `FileNotFoundError` when there is no file: use [create](#create-file) for that.
+Replaces the text of a file that exists. It fails with a `FileNotFoundError` when there is no file: use [create](#create-file) for that. When it fails, the file still holds its old text.
+
+The text goes to a new file next to the old one, which then takes its name. So the file holds either text, whole, even when the program is stopped in the middle:
+
+- The disk needs room for both texts at once.
+- The new file has the permissions and the owner of the old one. Through a link, the file it leads to is replaced, not the link.
+- Another program that has the file open goes on with the old text, until it opens the file again.
+- A program killed in the middle can leave a file with a name like `.vex-1234-0.tmp` in the folder. It can be deleted.
+
+Sometimes the file must stay the same one, or a new one cannot be made: when a [FileWriter](#filewriter) of the program is open on it, when it has several names (hard links) or access rules beyond its permissions (ACL), or when the program may not add files to the folder, or give them the same owner. The text is then written over the old one, which is put back if that fails, and a program killed in the middle leaves a part of the text. `vexc --run` cannot see access rules: the new file loses them.
 
 <!-- skip -->
 ```typescript
@@ -7341,7 +7350,7 @@ variable saved: Result<Nothing, FileWriteError> = await File(path = Path(value =
 
 ##### append (File)
 
-Adds the text at the end of a file that exists. It fails with a `FileNotFoundError` when there is no file: [create](#create-file) it first.
+Adds the text at the end of a file that exists. It fails with a `FileNotFoundError` when there is no file: [create](#create-file) it first. All of the text is added or none of it: when only a part fits on the disk, that part is taken back, unless another program added something after it.
 
 <!-- skip -->
 ```typescript
@@ -7492,7 +7501,7 @@ variable reader: LineReader = File(path = Path(value = "access.log")).lines()
 
 ##### writer (File)
 
-Opens a file that exists to add lines at its end, a line at a time: see [FileWriter](#filewriter). It fails with a `FileNotFoundError` when there is no file: [create](#create-file) it first. The file stays open until the writer's last use, then it is closed.
+Opens a file that exists to add lines at its end, a line at a time: see [FileWriter](#filewriter). It fails with a `FileNotFoundError` when there is no file: [create](#create-file) it first. The file stays open until the writer's last use, then it is closed. When the program [overwrites](#overwrite-file) the file meanwhile, the next lines come after the new text.
 
 <!-- skip -->
 ```typescript
@@ -7786,7 +7795,7 @@ A FileWriter adds lines at the end of a file, from [writer (File)](#writer-file)
 
 ##### append_line (FileWriter)
 
-Adds the text and a `\n` at the end of the file.
+Adds the text and a `\n` at the end of the file. All of the line is added or none of it, like with [append](#append-file): on a full disk, a line that failed leaves nothing, and the next ones can still be added.
 
 <!-- skip -->
 ```typescript
@@ -8706,7 +8715,7 @@ variable sent: Result<Boolean, WebSocketConnectError> = await request.open(withi
 
 #### WebSocketRoom
 
-The [WebSockets](#websockets) that hear each other: see [Rooms](#rooms). `WebSocketRoom(capacity =)` makes an empty one. The capacity is how many texts can wait for a socket that reads slowly, a number written in the code, at least 1. A room goes anywhere, like in a field, in an anonymous function or to a spawned task: it is always the same room.
+The [WebSockets](#websockets) that hear each other: see [Rooms](#rooms). `WebSocketRoom(capacity =)` makes an empty one. The capacity is how many texts can wait in the room for the sockets that read slowly, all of them together: a number written in the code, at least 1. A room goes anywhere, like in a field, in an anonymous function or to a spawned task: it is always the same room.
 
 ```typescript
 from vex import WebSocketRoom
@@ -8730,7 +8739,7 @@ async function (room: WebSocketRoom) join(socket: WebSocket, on_message: async f
 
 ##### broadcast (WebSocketRoom)
 
-Sends a text to every socket in the room, but those of `except`: `List<WebSocket>()` leaves out nobody. It waits for no one, and does nothing in an empty room. A socket with `capacity` texts still waiting is cut instead.
+Sends a text to every socket in the room, but those of `except`: `List<WebSocket>()` leaves out nobody. It waits for no one, and does nothing in an empty room. A socket that cannot take the text yet gets it later. When `capacity` texts wait already, the sockets still waiting for the oldest one are cut first.
 
 <!-- skip -->
 ```typescript

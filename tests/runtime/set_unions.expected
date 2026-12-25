@@ -1,0 +1,4 @@
+6000 unions: 0 wrong, 0 with more slots than needed
+nothing new: the first set given back 517 times, a new one 0 times
+exit 0
+values alive at the end: 0
