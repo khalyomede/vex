@@ -646,6 +646,7 @@ Every value has a type, and the compiler checks that each value is used as its t
   - [HTTP server](#http-server)
   - [HTTP requests and responses](#http-requests-and-responses)
   - [WebSockets](#websockets)
+    - [Rooms](#rooms)
 - [Custom types](#custom-types)
 - [Functions in fields](#functions-in-fields)
 - [Check at instantiation (new)](#check-at-instantiation-new)
@@ -1756,9 +1757,10 @@ socket.onopen = () => socket.send("hello")
 - **A send that takes longer than `within` cuts the connection**, since half a message may be on its way: it gives a `TimeoutError`, and what comes after it a `ConnectionLostError`. A `receive` that gives up changes nothing.
 - **Stopping the server** closes each WebSocket with the code 1001, so a `receive` gives an error right away. The handlers have until the server's `stop_timeout` to return, and are then cancelled.
 - **The server refuses a request itself**, whatever the handler answered with `HttpResponse.websocket`: 426 when it does not ask for a WebSocket, 400 when its key is not valid, and 403 when its origin is not in the list.
+- **To send to everyone connected**, like in a chat, use a [room](#rooms).
 - **What is not there**: messages are not compressed (the permessage-deflate extension is never agreed on), no subprotocol is chosen, and `wss://` is done by a proxy in front, like HTTPS.
 
-Two tasks can share a socket, one receiving and one sending. A whole program doing so is [a live chat](#a-live-chat). Here, a page gets a line each second, while the handler waits for it to leave:
+Two tasks can share a socket, one receiving and one sending. A whole program doing so is [examples/chat.vex](examples/chat.vex), a chat written with tasks and channels. Here, a page gets a line each second, while the handler waits for it to leave:
 
 ```typescript
 from vex import Clock
@@ -1863,6 +1865,75 @@ variable greeted: Result<Result<String, WebSocketError>, WebSocketConnectError> 
 - **Two errors, two places**: a `WebSocketConnectError` when no socket was opened, and what the handler makes of a `WebSocketError` after that. See [WebSocket errors](#websocket-errors).
 - **Plain `ws://` only**: `wss://` comes with HTTPS. The client sends no `Origin`, asks for no extension and no subprotocol, and does not follow a redirection.
 - The playground has no network: `open` stops the program with a message saying so.
+
+###### Rooms
+
+A socket reaches one person: `socket.send` answers the one who wrote. A `WebSocketRoom` holds the sockets that hear each other. It is made once, outside the handler, and each socket joins it:
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import List
+from vex import Maybe
+from vex import Result
+from vex import String
+from vex import WebSocket
+from vex import WebSocketClose
+from vex import WebSocketError
+from vex import WebSocketRoom
+
+type Chat {
+  room: WebSocketRoom
+}
+
+async function (chat: Chat) talk(name: String, socket: WebSocket): WebSocketClose {
+  await chat.room.broadcast(text = "${name} joined", except = List<WebSocket>())
+
+  // Until they leave.
+  variable left: Result<WebSocketClose, WebSocketError> = await chat.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+    await chat.room.broadcast(text = "${name}: ${text}", except = [socket])
+
+    return Maybe.None
+  })
+
+  await chat.room.broadcast(text = "${name} left", except = List<WebSocket>())
+
+  return match left {
+    Result.Ok(close: WebSocketClose) -> close
+    Result.Error -> WebSocketClose(code = 1000, reason = "")
+  }
+}
+
+// Once, for everyone.
+variable chat: Chat = Chat(room = WebSocketRoom(capacity = 64))
+
+function (chat: Chat) answer(request: HttpRequest): HttpResponse {
+  variable name: String = match request.query().get(key = "name") {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "Someone"
+  }
+
+  return HttpResponse.websocket(origins = ["http://localhost:8080"], max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+    return await chat.talk(name = name, socket = socket)
+  })
+}
+```
+
+- **[join](#join-websocketroom) lasts as long as the socket is in the room**, so what comes before it happens when someone arrives, and what comes after it when they left. Nothing is to be removed by hand.
+- **`on_message` gets each text the socket sends**, one after the other. It gives `Maybe.None` to go on, or a [WebSocketClose](#websocketclose) to end the visit, which `join` then gives.
+- **[broadcast](#broadcast-websocketroom) sends a text to every socket in the room**, but those of `except`. The room knows who is in it, so nobody is to be tracked: `except = [socket]` leaves out the person the handler is for, and `List<WebSocket>()` nobody.
+- **To write to the person the handler is for**, use their socket's [send](#send-websocket). A room holds sockets, not names, so writing to someone else takes a program that keeps each name with its socket.
+- **A broadcast gives Nothing**, since nobody knows yet who will get the text: someone whose connection just died looks connected until a ping goes unanswered. What goes wrong with a person ends their own `join`, once, which is the place to log it.
+- **Nobody waits for someone slow**: a text that a socket cannot take yet waits for it, up to `capacity` of them. One more, and that socket is cut: its own `join` gives a `ConnectionLostError`, and the others hear everything.
+- **Everyone who left is told apart**: `join` gives the [WebSocketError](#websocket-errors) saying why, whether they closed the page, lost their connection, or were cut.
+- **Texts only, for now**: bytes close the socket, with the code 1003. Sending any type comes with [unions in JSON](#roadmap), in 0.4.
+- **A socket is in one room at a time**: in two, each text it sends goes to one of them only.
+
+[Back to WebSockets](#websockets)
 
 [Back to Types](#types)
 
@@ -3257,8 +3328,8 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 | Error | When | Message, like |
 |---|---|---|
 | `WebSocketClosedError` | The WebSocket was closed by the other side, by the program, or by the server stopping. | `The other side closed the WebSocket with the code 1001.` |
-| `ConnectionLostError` | The connection ended without a close, did not answer a ping, or was cut after a send that took too long. | `The connection was lost: the other side hung up without closing the WebSocket.` |
-| `WebSocketProtocolError` | The other side sent what the protocol does not allow, or a message larger than `max_message_size`. It is told so, with the code 1002, 1007 or 1009. | `The other side sent a message larger than 65536 bytes.` |
+| `ConnectionLostError` | The connection ended without a close, did not answer a ping, or was cut after a send that took too long, or in a [room](#rooms), for reading too slowly. | `The connection was lost: the other side hung up without closing the WebSocket.` |
+| `WebSocketProtocolError` | The other side sent what the protocol does not allow, a message larger than `max_message_size`, or bytes in a [room](#rooms). It is told so, with the code 1002, 1003, 1007 or 1009. | `The other side sent a message larger than 65536 bytes.` |
 | `TimeoutError` | No message came within `within`, or the other side did not take one in that time. | `Nothing was received within 5000 milliseconds.` |
 
 [open](#open-websocketrequest) gives a `WebSocketConnectError` when it opened no socket:
@@ -3668,19 +3739,14 @@ return match served {
 
 #### A live chat
 
-A chat room in the browser, in one program: it gives the page, and opens a [WebSocket](#websockets) for each person. The first text someone sends is their name, the next ones are messages.
+This example shows how to create a super simple real time public chat room, with a [WebSocketRoom](#rooms). Each time you browse [http://localhost](http://localhost), this represents a new participant.
 
-- **One task owns the room**: the members are the parameter of its loop, `listen`, so no two tasks ever change them. The others send it a `RoomEvent` on a [channel](#channels).
-- **Each person has two tasks** sharing their WebSocket: `read` shows them the room's lines, `write` gives the room what they type.
-- **Each person has a channel of 64 lines**: someone too slow to read them misses lines, and nobody waits for them.
-- **A name is held by one person at a time**: the room answers on a channel sent with the question.
+Any participant is asked their name to join the room. Every other participant that already joined the room will see a message showing who joined the room. Any participant will see who left the room (when the client's tab is closed).
 
 ```typescript
 platform console
 
 from vex import Boolean
-from vex import Channel
-from vex import ConnectionLostError
 from vex import Duration
 from vex import DurationUnit
 from vex import FileSize
@@ -3689,302 +3755,154 @@ from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
-from vex import Map
+from vex import List
 from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import Result
-from vex import Sender
 from vex import ServeError
 from vex import Stop
 from vex import String
-from vex import Task
-from vex import TimeoutError
 from vex import WebSocket
-from vex import WebSocketBytes
 from vex import WebSocketClose
-from vex import WebSocketClosedError
 from vex import WebSocketError
-from vex import WebSocketMessage
-from vex import WebSocketProtocolError
-from vex import WebSocketText
+from vex import WebSocketRoom
 
-// Someone who wants to come in: the room answers whether their name was free.
-type Join {
-  name: String
-  lines: Sender<String>
-  reply: Sender<Boolean>
-}
+variable server: HttpServer = HttpServer(
+  port = 80,
+  max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
+  header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
+  stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds)
+)
 
-type Say {
-  name: String
-  text: String
-}
+variable general_room: WebSocketRoom = WebSocketRoom(capacity = 64)
 
-type Leave {
-  name: String
-}
-
-union RoomEvent {
-  Join
-  Say
-  Leave
-}
-
-type Room {
-  title: String
-}
-
-// Gives a line to every member, then the members back. One whose channel is full misses the line, instead of holding up the room.
-async function (room: Room) tell(members: Map<String, Sender<String>>, line: String): Map<String, Sender<String>> {
-  return await members.values().aggregate(start = members, with = async function (lines: Sender<String>, told: Map<String, Sender<String>>): Map<String, Sender<String>> {
-    match await lines.send(value = line, within = Duration(value = 0, unit = DurationUnit.Seconds)) {
-      Result.Ok -> Nothing
-      Result.Error -> Nothing
-    }
-
-    return told
-  })
-}
-
-// Lets someone in, unless their name is taken, or they could not be answered.
-async function (room: Room) welcome(join: Join, members: Map<String, Sender<String>>): Map<String, Sender<String>> {
-  variable free: Boolean = members.has(key = join.name).not()
-
-  return match await join.reply.send(value = free, within = Duration(value = 0, unit = DurationUnit.Seconds)) {
-    Result.Ok -> match free {
-      Boolean.True -> await room.tell(members = members.with(key = join.name, value = join.lines), line = "${join.name} joined ${room.title}")
-      Boolean.False -> members
-    }
-    Result.Error -> members
-  }
-}
-
-// Owns the members: one event at a time, for as long as the server runs.
-async function (room: Room) listen(events: Channel<RoomEvent>, members: Map<String, Sender<String>>): Result<Nothing, TimeoutError> {
-  variable next: Map<String, Sender<String>> = match await events.receive(within = Duration(value = 1, unit = DurationUnit.Hours)) {
-    Result.Ok(event: RoomEvent) -> match event {
-      Join -> await room.welcome(join = event, members = members)
-      Say -> await room.tell(members = members, line = "${event.name}: ${event.text}")
-      Leave -> await room.tell(members = members.without(key = event.name), line = "${event.name} left")
-    }
-    Result.Error -> members
-  }
-
-  return again await room.listen(events = events, members = next)
-}
-
-type Person {
-  name: String
-  room: Sender<RoomEvent>
-}
-
-// Asks the room to come in.
-async function (person: Person) enter(lines: Sender<String>): Result<Boolean, TimeoutError> {
-  variable answers: Channel<Boolean> = Channel<Boolean>(capacity = 1)
-
-  try await person.room.send(value = Join(name = person.name, lines = lines, reply = answers.sender()), within = Duration(value = 5, unit = DurationUnit.Seconds))
-
-  return await answers.receive(within = Duration(value = 5, unit = DurationUnit.Seconds))
-}
-
-// Shows the room's lines in the person's page.
-async function (person: Person) read(socket: WebSocket, lines: Channel<String>): Result<Nothing, WebSocketError> {
-  variable shown: Result<Nothing, WebSocketError> = match await lines.receive(within = Duration(value = 1, unit = DurationUnit.Hours)) {
-    Result.Ok(line: String) -> await socket.send(text = line, within = Duration(value = 10, unit = DurationUnit.Seconds))
-    Result.Error -> Result.Ok
-  }
-
-  try shown
-
-  return again await person.read(socket = socket, lines = lines)
-}
-
-// Gives the room what the person writes, until they leave.
-async function (person: Person) write(socket: WebSocket): Result<Nothing, WebSocketError> {
-  variable message: WebSocketMessage = try await socket.receive(within = Duration(value = 1, unit = DurationUnit.Hours))
-
-  variable text: String = match message {
-    WebSocketText -> message.text
-    WebSocketBytes -> "(not a text)"
-  }
-
-  match await person.room.send(value = Say(name = person.name, text = text), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
-    Result.Ok -> Nothing
-    Result.Error -> try await socket.send(text = "The room is busy: your message was not sent.", within = Duration(value = 10, unit = DurationUnit.Seconds))
-  }
-
-  return again await person.write(socket = socket)
-}
-
-// Tells the room that the person left, until it knows: their name would stay taken. Gives back how their page is closed.
-async function (person: Person) leave(close: WebSocketClose): WebSocketClose {
-  return match await person.room.send(value = Leave(name = person.name), within = Duration(value = 5, unit = DurationUnit.Seconds)) {
-    Result.Ok -> close
-    Result.Error -> {
-      return again await person.leave(close = close)
-    }
-  }
-}
-
-// Two tasks share the socket: one reads the room's lines, the other writes to the room.
-async function (person: Person) chat(socket: WebSocket): WebSocketClose {
-  variable lines: Channel<String> = Channel<String>(capacity = 64)
-
-  variable entered: Boolean = match await person.enter(lines = lines.sender()) {
-    Result.Ok(free: Boolean) -> free
-    Result.Error -> Boolean.False
-  }
-
-  return match entered {
-    Boolean.False -> WebSocketClose(code = 4000, reason = "This name is taken.")
-    Boolean.True -> {
-      variable reading: Task<Result<Nothing, WebSocketError>> = spawn person.read(socket = socket, lines = lines)
-
-      variable reason: String = match await person.write(socket = socket) {
-        Result.Ok -> ""
-        Result.Error(error: WebSocketError) -> match error {
-          TimeoutError -> "You wrote nothing for an hour."
-          WebSocketClosedError
-          ConnectionLostError
-          WebSocketProtocolError -> ""
+variable served: Result<Nothing, ServeError> = await server.serve(
+  until = Stop.on_signal(),
+  handler = async function (request: HttpRequest): HttpResponse {
+    return match request.path().equals(value = "/chat") {
+      Boolean.True -> {
+        variable name: String = match request.query().get(key = "name") {
+          Maybe.Some(value: String) -> value
+          Maybe.None -> "Unknown"
         }
-      }
 
-      // The page is gone: the task sending to it is cancelled.
-      match await reading(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
-        Result.Ok -> Nothing
-        Result.Error -> Nothing
-      }
+        yield HttpResponse.websocket(
+          origins = ["http://localhost"],
+          max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes),
+          ping_every = Duration(value = 30, unit = DurationUnit.Seconds),
+          handler = async function (socket: WebSocket): WebSocketClose {
+            await general_room.broadcast(text = "${name}: joined.", except = List<WebSocket>())
 
-      yield await person.leave(close = WebSocketClose(code = 1000, reason = reason))
+            return match await general_room.join(
+              socket = socket,
+              on_message = async function (text: String): Maybe<WebSocketClose> {
+                await general_room.broadcast(text = "${name}: ${text}", except = List<WebSocket>())
+
+                return Maybe.None
+              }
+            ) {
+              Result.Ok(value: WebSocketClose) -> value
+              Result.Error(value: WebSocketError) -> {
+                variable error: String = value.message()
+
+                await general_room.broadcast(
+                  text = "${name} left the chat (reason: ${error}).",
+                  except = List<WebSocket>()
+                )
+
+                yield WebSocketClose(code = 4000, reason = value.message())
+              }
+            }
+          }
+        )
+      }
+      Boolean.False -> HttpResponse.html(
+        status = HttpStatus.Ok,
+        content = """
+            <!DOCTYPE html>
+            <meta charset="utf-8" />
+            <title>Vex chat</title>
+            <head>
+              <meta charset="UTF-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+              <title>Vex - Real Time Chat</title>
+            </head>
+            <body>
+              <ul id="lines"></ul>
+              <form id="form">
+                <input id="text" placeholder="Your name" autocomplete="off" maxlength="500" required autofocus>
+                <button>Send</button>
+              </form>
+            </body>
+            <script>
+              const text = document.getElementById("text")
+              let socket = null
+
+              const show = line => {
+                const item = document.createElement("li")
+                item.textContent = line
+                document.getElementById("lines").append(item)
+              }
+
+              const join = name => {
+                socket = new WebSocket("ws://" + location.host + "/chat?name=" + encodeURIComponent(name))
+                socket.onopen = () => text.placeholder = "Your message"
+                socket.onmessage = event => show(event.data)
+
+                socket.onclose = event => {
+                  show(event.reason || "Disconnected.")
+                  text.placeholder = "Your name"
+                  socket = null
+                }
+              }
+
+              // The first text is a name, the next ones are messages.
+              document.getElementById("form").onsubmit = event => {
+                event.preventDefault()
+                if (socket === null) {
+                  join(text.value)
+                }
+                else if (socket.readyState === WebSocket.OPEN) {
+                  socket.send(text.value)
+                }
+
+                text.value = ""
+              }
+            </script>
+          """
+      )
     }
   }
-}
-
-type Site {
-  page: String
-  room: Sender<RoomEvent>
-}
-
-function (site: Site) answer(request: HttpRequest): HttpResponse {
-  return match request.path().equals(value = "/chat") {
-    Boolean.True -> {
-      variable name: String = match request.query().get(key = "name") {
-        Maybe.Some(value: String) -> value
-        Maybe.None -> ""
-      }
-
-      variable person: Person = Person(name = name, room = site.room)
-
-      yield match name.is_empty() {
-        Boolean.True -> HttpResponse.text(status = HttpStatus.BadRequest, content = "A name is needed.")
-        Boolean.False -> HttpResponse.websocket(origins = ["http://localhost:8080"], max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
-          return await person.chat(socket = socket)
-        })
-      }
-    }
-    Boolean.False -> match request.path().equals(value = "/") {
-      Boolean.True -> HttpResponse.html(status = HttpStatus.Ok, content = site.page)
-      Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, content = "Nothing here.")
-    }
-  }
-}
-
-variable page: String = """
-  <!doctype html>
-  <meta charset="utf-8">
-  <title>Vex chat</title>
-  <ul id="lines"></ul>
-  <form id="form">
-    <input id="text" placeholder="Your name" autocomplete="off" maxlength="500" required autofocus>
-    <button>Send</button>
-  </form>
-  <script>
-    const text = document.getElementById("text")
-    let socket = null
-
-    const show = line => {
-      const item = document.createElement("li")
-      item.textContent = line
-      document.getElementById("lines").append(item)
-    }
-
-    const join = name => {
-      socket = new WebSocket("ws://" + location.host + "/chat?name=" + encodeURIComponent(name))
-      socket.onopen = () => text.placeholder = "Your message"
-      socket.onmessage = event => show(event.data)
-      socket.onclose = event => {
-        show(event.reason || "Disconnected.")
-        text.placeholder = "Your name"
-        socket = null
-      }
-    }
-
-    // The first text is a name, the next ones are messages.
-    document.getElementById("form").onsubmit = event => {
-      event.preventDefault()
-      if (socket === null) join(text.value)
-      else if (socket.readyState === WebSocket.OPEN) socket.send(text.value)
-      text.value = ""
-    }
-  </script>
-  """
-
-variable events: Channel<RoomEvent> = Channel<RoomEvent>(capacity = 64)
-variable site: Site = Site(page = page, room = events.sender())
-variable listening: Task<Result<Nothing, TimeoutError>> = spawn Room(title = "the lobby").listen(events = events, members = Map<String, Sender<String>>())
-variable server: HttpServer = HttpServer(port = 8080, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
-
-// The chat works as well when this line cannot be written.
-match await Output.log(message = "Starting the chat on http://localhost:8080") {
-  Result.Ok -> Nothing
-  Result.Error -> Nothing
-}
-
-// Runs until Ctrl-C.
-variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
-  return site.answer(request = request)
-})
-
-// The server could not start: the room closes too.
-match await listening(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
-  Result.Ok -> Nothing
-  Result.Error -> Nothing
-}
+)
 
 return match served {
   Result.Ok -> 0
-  Result.Error(error: ServeError) -> {
-    variable why: String = error.message()
-
-    match await Output.log(message = why) {
-      Result.Ok -> Nothing
-      Result.Error -> Nothing
-    }
-
-    yield 1
+  Result.Error(value: ServeError) -> match await Output.log(message = value.message()) {
+    Result.Ok
+    Result.Error -> 1
   }
 }
 ```
 
-Save it as `chat.vex` (it is also in [examples/chat.vex](examples/chat.vex)), run it, then open http://localhost:8080 in two tabs:
+Save it as `main.vex` (it is also in [examples/real-time-chat/main.vex](examples/real-time-chat/main.vex)), run it, then open http://localhost in two tabs, and join as ada, then as bob:
 
 <!-- skip -->
 ```bash
-vexc --run chat.vex
+vexc --run main.vex
 ```
+
+Once bob wrote a message and closed his tab, ada sees:
 
 ```text
-ada joined the lobby
-bob joined the lobby
+bob: joined.
 bob: hi ada ✨
-bob left
+bob left the chat (reason: The other side closed the WebSocket with the code 1001.).
 ```
 
-With Docker Compose, publish the port: `docker compose run --rm --publish 8080:8080 ocaml --run examples/chat.vex`.
+With Docker Compose, publish the port: `docker compose run --rm --service-ports ocaml --run examples/real-time-chat/main.vex`.
 
-To put it on another address, change `origins`, which names the site whose pages may connect. Behind a proxy doing HTTPS, also change `ws://` to `wss://` in the page.
+To put it on another address or port, also change `origins`, which names the site whose pages may connect: `http://localhost:8080` for the port 8080. On Linux, the port 80 may need administrator rights. Behind a proxy doing HTTPS, also change `ws://` to `wss://` in the page.
 
 [Back to Examples](#examples)
 
@@ -4034,6 +3952,7 @@ The functions of every built-in type.
 - [WebSocketMessage](#websocketmessage)
 - [WebSocketClose](#websocketclose)
 - [WebSocketRequest](#websocketrequest)
+- [WebSocketRoom](#websocketroom)
 - [Stop](#stop)
 - [JSON](#json)
 
@@ -8720,6 +8639,43 @@ variable sent: Result<Boolean, WebSocketConnectError> = await request.open(withi
 
 [Back to API](#api)
 
+#### WebSocketRoom
+
+The [WebSockets](#websockets) that hear each other: see [Rooms](#rooms). `WebSocketRoom(capacity =)` makes an empty one. The capacity is how many texts can wait for a socket that reads slowly, a number written in the code, at least 1. A room goes anywhere, like in a field, in an anonymous function or to a spawned task: it is always the same room.
+
+```typescript
+from vex import WebSocketRoom
+
+variable room: WebSocketRoom = WebSocketRoom(capacity = 64)
+```
+
+- [join (WebSocketRoom)](#join-websocketroom)
+- [broadcast (WebSocketRoom)](#broadcast-websocketroom)
+
+##### join (WebSocketRoom)
+
+Puts the socket in the room until it closes, and gives each text it sends to `on_message`. When that gives a [WebSocketClose](#websocketclose), the socket leaves the room, and `join` gives it, for the handler to return. Fails with a [WebSocketError](#websocket-errors) saying why the socket closed, like when the person left. The parameter of `on_message` is always named `text`.
+
+<!-- skip -->
+```typescript
+async function (room: WebSocketRoom) join(socket: WebSocket, on_message: async function (text: String): Maybe<WebSocketClose>): Result<WebSocketClose, WebSocketError>
+```
+
+[Back to WebSocketRoom](#websocketroom)
+
+##### broadcast (WebSocketRoom)
+
+Sends a text to every socket in the room, but those of `except`: `List<WebSocket>()` leaves out nobody. It waits for no one, and does nothing in an empty room. A socket with `capacity` texts still waiting is cut instead.
+
+<!-- skip -->
+```typescript
+async function (room: WebSocketRoom) broadcast(text: String, except: List<WebSocket>): Nothing
+```
+
+[Back to WebSocketRoom](#websocketroom)
+
+[Back to API](#api)
+
 #### Stop
 
 A Stop says when an [HTTP server](#http-server) stops. `Stop()` makes one that a program fires with [now](#now-stop), like a test does.
@@ -8932,7 +8888,9 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Headers on a WebSocket client**: `with_header` on a `WebSocketRequest`, like on an `HttpRequest`, to send an origin, a cookie or a token, for a server that asks for one before opening the WebSocket.
   - [ ] **Indented JSON**: `book.to_json(compact = Boolean.True, indent_size = 2)`, once default values exist, so `to_json()` stays compact.
   - [ ] **JSON Lines**: reading one value per line, in constant memory, from a [LineReader](#linereader) or an [InputReader](#inputreader).
-  - [ ] **Unions in JSON**: to discuss how a value says its type, like `{"Circle": {...}}` or a `"type"` key.
+  - [ ] **Unions in JSON**: reading and writing a union of types, like any other type. To discuss: how a value says its type, like `{"Circle": {...}}` or a `"type"` key.
+    - a `WebSocketRoom<Message>` then sends everyone values of any type, like a union of messages, where the `WebSocketRoom` of 0.3 sends only texts;
+    - to discuss: a type for what browsers send, apart from the one the room sends, so no browser can pass its message off as one of the server's, and what happens to a message that cannot be read.
   - [ ] **A `Json` value** for data whose shape is not known in advance, a union of `Json.Object`, `Json.List`, `Json.Text`, `Json.Number`, `Json.Boolean` and `Json.Null`, matched like any union.
   - [ ] **Fakes in tests**: replacing what a program does outside of itself, for one test, without changing the code it tests, like `Test(name = ..., run = ...).with(fakes = [File.fake()])`. All of them are written the same way.
     - `File`: files kept in memory, so a test writes nothing on the disk, then checks what was written;
