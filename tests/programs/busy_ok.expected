@@ -1,0 +1,6 @@
+a sleep: one player was stopped, the other was stopped, its limit was over: true
+a channel with nothing: one player was stopped, the other was stopped, its limit was over: true
+a full channel: one player was stopped, the other was stopped, its limit was over: true
+a task: one player was stopped, the other was stopped, its limit was over: true
+a limit of 0: one player was stopped, the other was stopped, its limit was over: true
+exit 0

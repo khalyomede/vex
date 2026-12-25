@@ -1,0 +1,126 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import Sender
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+// Tasks that can always go on do not keep the others from the network: a server answers a
+// request while two players pass each other a ball, until the answer is there. The ball
+// counts its passes: a game nothing stops ends too, and says so.
+union GameError {
+    HttpError
+    OutputError
+    OverflowError
+    ServeError
+    TimeoutError
+}
+
+type Table {
+    url: String
+}
+
+// 0 is the referee's whistle, passed on to the other player.
+async function (table: Table) play(inbox: Channel<Integer>, other: Sender<Integer>, passes: Integer): Result<String, GameError> {
+    variable ball: Integer = try await inbox.receive(within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+    variable end: String = match ball.is_greater_than(value = passes) {
+        Boolean.True -> "ended before"
+        Boolean.False -> match ball.equals(value = 0) {
+            Boolean.True -> "was stopped"
+            Boolean.False -> ""
+        }
+    }
+
+    return match end.is_empty() {
+        Boolean.True -> {
+            try await other.send(value = try ball.plus(value = 1), within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+            return again await table.play(inbox = inbox, other = other, passes = passes)
+        }
+        Boolean.False -> {
+            try await other.send(value = 0, within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+            yield Result.Ok(value = end)
+        }
+    }
+}
+
+async function (table: Table) serve(stop: Stop): Result<Nothing, ServeError> {
+    variable server: HttpServer = HttpServer(port = 18143, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+
+    return await server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+        await Clock.sleep(duration = Duration(value = 5, unit = DurationUnit.Milliseconds))
+
+        return HttpResponse.text(status = HttpStatus.Ok, content = request.path())
+    })
+}
+
+// Asks the server, then blows the whistle.
+async function (table: Table) ask(whistle: Sender<Integer>): Result<Integer, GameError> {
+    // The server starts.
+    await Clock.sleep(duration = Duration(value = 5, unit = DurationUnit.Milliseconds))
+
+    variable response: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = table.url, body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+    try await whistle.send(value = 0, within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+    variable answer: HttpResponse = try response
+
+    return Result.Ok(value = answer.status().code())
+}
+
+async function (table: Table) game(): Result<Nothing, GameError> {
+    variable left: Channel<Integer> = Channel<Integer>(capacity = 2)
+    variable right: Channel<Integer> = Channel<Integer>(capacity = 2)
+    variable to_left: Sender<Integer> = left.sender()
+    variable to_right: Sender<Integer> = right.sender()
+
+    try await to_right.send(value = 1, within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+    variable stop: Stop = Stop()
+    variable serving: Task<Result<Nothing, ServeError>> = spawn table.serve(stop = stop)
+    variable asking: Task<Result<Integer, GameError>> = spawn table.ask(whistle = to_left)
+    variable playing: Task<Result<String, GameError>> = spawn table.play(inbox = right, other = to_left, passes = 100000000)
+    variable left_end: Result<String, GameError> = await table.play(inbox = left, other = to_right, passes = 5000000)
+    variable right_end: Result<String, GameError> = await playing
+    variable asked: Result<Integer, GameError> = await asking
+
+    await stop.now()
+
+    variable served: Result<Nothing, ServeError> = await serving
+    variable one: String = try left_end
+    variable two: String = try right_end
+    variable code: Integer = try asked
+
+    try served
+
+    return await Output.log(message = "one player ${one}, the other ${two}, the server answered ${code}")
+}
+
+return match await Table(url = "http://127.0.0.1:18143/").game() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

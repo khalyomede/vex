@@ -32,7 +32,10 @@
 #                                  program named wait_... gets it through a pipe, a line at
 #                                  a time with a pause before each, so it waits for each line;
 #                                  a program named sleep_... with a comment "// sleeps at
-#                                  least 100 ms" fails when a run of it ends sooner; one
+#                                  least 100 ms" fails when a run of it ends sooner, and one
+#                                  with a comment "// ends within 10000 ms" when it ends
+#                                  later: about ten times what it needs, so a slow machine
+#                                  passes, and work that grows too fast does not; one
 #                                  with a comment "// stopped by SIGINT after 300 ms" is sent
 #                                  that signal (or several: "SIGINT SIGINT") then, its input
 #                                  kept open, so it would otherwise never end
@@ -263,18 +266,25 @@ for file in "$root"/tests/programs/*.vex; do
   [ -f "${file%.vex}.input" ] && cp "${file%.vex}.input" "$work/p_$name/"
   check "$name" "${file%.vex}.expected" "$work/p_$name" "$name.vex"
   # A sleep_ program says in a comment how long it sleeps at least, like "// sleeps at
-  # least 100 ms": compiled and with vexc --run, it must not end sooner.
+  # least 100 ms": compiled and with vexc --run, it must not end sooner. With "// ends
+  # within 10000 ms", it must not end later.
   least=$(sed -n 's|^// sleeps at least \([0-9]*\) ms$|\1|p' "$file")
-  if [ -n "$least" ] && selected "$name" && [ $update -eq 0 ]; then
+  most=$(sed -n 's|^// ends within \([0-9]*\) ms$|\1|p' "$file")
+  if [ -n "$least$most" ] && selected "$name" && [ $update -eq 0 ]; then
     for how in compiled run; do
+      if [ $how = compiled ]; then set -- "./$name"; else set -- vexc --run "$name.vex"; fi
       start=$(date +%s%N)
-      if [ $how = compiled ]; then (cd "$work/p_$name" && "./$name" >/dev/null 2>&1 </dev/null)
-      else (cd "$work/p_$name" && vexc --run "$name.vex" >/dev/null 2>&1 </dev/null); fi
+      if stopping "$work/p_$name" "$name.vex"; then (stopped "$work/p_$name" "$name.vex" "$@" >/dev/null)
+      else (cd "$work/p_$name" && "$@" >/dev/null 2>&1 </dev/null); fi
       took=$(( ($(date +%s%N) - start) / 1000000 ))
-      if [ "$took" -lt "$least" ]; then
+      if [ "$took" -lt "${least:-0}" ]; then
         failed=$((failed + 1))
         failures="$failures $name"
         echo "FAIL  $name ($how): ended after $took ms, before the $least ms it sleeps"
+      elif [ "$took" -gt "${most:-$took}" ]; then
+        failed=$((failed + 1))
+        failures="$failures $name"
+        echo "FAIL  $name ($how): ended after $took ms, more than the $most ms it may take"
       fi
     done
   fi

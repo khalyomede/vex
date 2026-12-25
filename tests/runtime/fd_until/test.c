@@ -47,7 +47,7 @@ static void no_cancel(vex_Frame *f) { (void)f; }
 static vex_Task tasks[8 + 2 * MANY];
 static int count = 0;
 static void start(vex_Frame *f) {
-  tasks[count] = (vex_Task){ .frame = f, .fd = -1, .until = -1 };
+  tasks[count] = (vex_Task){ .frame = f };
   vex_ready_push(&tasks[count++]);
 }
 static void reader(const char *name, int fd, int64_t limit) {
@@ -89,7 +89,7 @@ int main(void) {
   vex_loop();
   int ended = 1;
   for (int i = 0; i < count; i++) {
-    if (!tasks[i].ended) ended = 0;
+    if (!vex_task_ended(&tasks[i])) ended = 0;
     vex_free(tasks[i].frame);
   }
   printf("of %d readers on descriptors of their own: %d read, %d gave up\n", MANY, many_read, many_late);

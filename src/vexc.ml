@@ -119,7 +119,7 @@
    value holds its own channel's queue, and freeing the receiving end frees what waits in
    it. A Sender is a value like any other. When every task waits and none can go on, the
    program says so and ends with 1. The same in C (vex_Chan, vex_timers, vex_loop),
-   vexc --run and the playground (chan, timed, run_tasks).
+   vexc --run and the playground (chan, times, run_tasks).
    Stopping: a program that runs until it is stopped is a return again await loop. Ctrl-C
    (SIGINT), SIGTERM or SIGHUP stops every task at its next await, or its next round of
    return again in an async function, the top level included; no arm runs for it and
@@ -6391,7 +6391,14 @@ and input_state =
   | Ended
   | Failed of string  (* the error's name *)
 
-type task_cell = { mutable task_result : value option; mutable task_cancel : unit -> unit }
+(* Tasks by a number that only grows, like when each started waiting: adding one, taking the
+   first one or any other out costs little, however many there are. A float counts to 2^53,
+   also in the browser, where an int has 32 bits. *)
+module By_order = Map.Make (Float)
+
+(* A spawned task: what it gave, once it ended, what cancels it, and what it calls as it
+   ends, for the task awaiting it to go on. *)
+type task_cell = { mutable task_result : value option; mutable task_cancel : unit -> unit; task_ended : (unit -> unit) ref }
 
 (* A channel, in vexc --run and the playground: the values sent and not received yet, and
    the tasks waiting on it, to receive or to send while it is full, each parked with what
@@ -6399,13 +6406,20 @@ type task_cell = { mutable task_result : value option; mutable task_cancel : uni
 and chan = {
   items : value Queue.t;
   capacity : int64;
-  mutable receivers : parked list;
-  mutable senders : parked list;
+  mutable receivers : parked By_order.t;
+  mutable senders : parked By_order.t;
 }
 
 (* A task waiting on a channel, to receive or to send, until a time on Unix.gettimeofday. *)
-and parked = { mutable resume : unit -> unit; mutable timed_out : bool; on : chan; until : float; gone : unit -> bool  (* its task was cancelled *);
-  receives : bool option  (* on a channel, whether to receive or to send; None on a WebSocket, which gives turns itself *) }
+and parked = {
+  on : chan;
+  receiving : bool;
+  handed : bool;  (* what comes, a value or room, goes to the next one waiting when this one is cancelled before it takes it: not on a WebSocket, which gives turns itself *)
+  until : float;
+  gone : unit -> bool;  (* its task was cancelled *)
+  mutable go_on : unit -> unit;  (* what it waits for came: it leaves the channel, and is ready *)
+  mutable timed_out : bool;  (* its limit was over first *)
+}
 
 (* HTTP, in vexc --run: a request (the method as its variant's name, the URL of one built to
    send), a response, and a Stop, which servers look at while they wait. *)
@@ -7663,7 +7677,7 @@ static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_D
        gives it, without running anything: calling an async function starts it;
      - vex_<name>_step(frame), its body inside "switch (F->base.frame.state) { case 0: ... }",
        where a variable x is F->v_x. A statement awaiting a call starts with
-       VEX_AWAIT(n, vex_<callee>(...)), which gives the call's frame back to the task and
+       VEX_AWAIT(n, vex_<callee>(...)), which gives the call's frame to the task to run and
        is also "case n:", where the step resumes once the call ended; the statement then
        takes its result with VEX_TAKE. A return stores the result and gives VEX_DONE.
        Output.log, Input.line and InputReader.next resume at VEX_WAIT_FD or VEX_WAIT_INPUT,
@@ -7685,8 +7699,8 @@ static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_D
    vex_chan_receive), awaited like a call; a task waiting on a channel is parked on it.
    Stopping (vex_stop, set by a signal): vex_task_run stops a task at its next await, and
    return again at its next round (VEX_STOP); vex_loop then runs nothing more, and
-   vex_cancel_task goes through the top level's frames, each one cancelling the tasks it
-   spawned and has not awaited, then calling vex_<name>_cancel, which releases what the
+   vex_cancel_task cancels the tasks the top level spawned and has not awaited, then goes
+   through its frames, calling for each one vex_<name>_cancel, which releases what the
    frame holds at the state it stopped in: its parameters at 0, its result once it ended
    (-1), and at each resume point what the function would release leaving there
    (resume_point records it, from the variables alive in its blocks).
@@ -7708,18 +7722,27 @@ let vex_head_decls =
 (* Async functions as state machines, before any struct: see the header. *)
 let frame_decls =
   {|
-/* An async function's frame: the C function running it from where it paused (step), that
-   place (state, 0 at the start, -1 once it ended), the frame awaiting it (caller), the
-   frame it awaits (callee), and the C function releasing what it holds at that place when
-   the program is stopped (cancel). Each async function's frame type starts with it, then
-   its result. */
+/* An async function's frame: what its function is (kind), the frame awaiting it (caller),
+   and the place it paused at (state, 0 at the start, -1 once it ended). Each async
+   function's frame type starts with it, then its result. A kind is written once per
+   function: the C function running a frame from where it paused (step), and the one
+   releasing what it holds at that place when its task is cancelled (cancel). */
 typedef struct vex_Frame vex_Frame;
-struct vex_Frame { int (*step)(vex_Frame *); int state; vex_Frame *caller; vex_Frame *callee; void (*cancel)(vex_Frame *); };
+typedef struct vex_Task vex_Task;
+typedef struct {
+  int (*step)(vex_Frame *);
+  void (*cancel)(vex_Frame *);
+  void (*child_ended)(vex_Frame *, vex_Task *); /* for a frame of the runtime that spawns tasks nothing awaits */
+} vex_FrameKind;
+struct vex_Frame { const vex_FrameKind *kind; vex_Frame *caller; int state; };
+/* The frame a step starts, from its VEX_CALL until it runs; then the one that just ended,
+   while its caller takes its result: nothing else runs in between. */
+static vex_Frame *vex_callee = 0;
 typedef struct { vex_Frame frame; int result; } vex_A_ExitCode;
-/* What a step gives back: the function ended, it awaits its callee, it waits for the
-   event loop (an input or output to be ready, a time), or for a task it spawned to end;
+/* What a step gives back: the function ended, it awaits vex_callee, or its task waits, for
+   an input or output to be ready, a time, a channel, or a task it spawned to end;
    VEX_STOP: the program was stopped where it is (see vex_stop). */
-enum { VEX_DONE, VEX_CALL, VEX_WAIT, VEX_JOIN, VEX_STOP };
+enum { VEX_DONE, VEX_CALL, VEX_WAIT, VEX_STOP };
 /* The signal stopping the program (SIGINT, SIGTERM or SIGHUP), 0 until one came. */
 static volatile sig_atomic_t vex_stop = 0;
 /* While servers stopped by a signal (Stop.on_signal()) serve, vex_draining counts them, and
@@ -7731,8 +7754,8 @@ static void (*vex_signal_drain)(void) = 0;
 /* Inside a step, F is the frame. VEX_AWAIT(n, call) starts call, gives its frame to the
    task to run, and resumes at n once it ended; VEX_TAKE(A) then takes its result out and
    frees its frame. VEX_WAIT_FD and VEX_WAIT_INPUT resume at n once ready. */
-#define VEX_AWAIT(n, call) do { F->base.frame.state = n; F->base.frame.callee = (call); return VEX_CALL; case n:; } while (0)
-#define VEX_TAKE(A) ({ A *vex_done = (A *)F->base.frame.callee; __typeof__(vex_done->result) vex_r = vex_done->result; F->base.frame.callee = 0; vex_free(vex_done); vex_r; })
+#define VEX_AWAIT(n, call) do { F->base.frame.state = n; vex_callee = (call); return VEX_CALL; case n:; } while (0)
+#define VEX_TAKE(A) ({ A *vex_done = (A *)vex_callee; __typeof__(vex_done->result) vex_r = vex_done->result; vex_free(vex_done); vex_r; })
 #define VEX_WAIT_FD(n, fd, events) do { F->base.frame.state = n; case n: if (!vex_fd_ready(fd, events)) return vex_wait_fd(fd, events); } while (0)
 /* VEX_WAIT_FD_UNTIL: the same, or until a time on vex_now(), whichever comes first; late
    is then 1 when the time came first, and fd is no longer waited on. */
@@ -7743,21 +7766,22 @@ static void (*vex_signal_drain)(void) = 0;
 #define VEX_SLEEP(n, until) do { F->base.frame.state = n; return vex_wait_until(until); case n:; } while (0)
 /* await of a task the function spawned: resumes at n once the task ended, and
    VEX_TASK_TAKE(A, task) takes its result out, freeing its frame and the task. A list of
-   tasks resumes once each one ended. */
-#define VEX_AWAIT_TASK(n, task) do { F->base.frame.state = n; case n: if (!vex_task_ended(task)) return VEX_JOIN; } while (0)
-/* The same with a limit, a time on vex_now(): late is then 1 when the time came first,
-   and the task no longer wakes this one. */
-#define VEX_AWAIT_TASK_WITHIN(n, task, until, late) do { F->base.frame.state = n; (late) = 0; case n: if (vex_task_ended(task)) vex_running->joining = 0; else if (vex_running->joining && vex_now() >= (until)) { (late) = 1; vex_running->joining = 0; (task)->joiner = 0; } else { vex_running->joining = 1; return vex_wait_until(until); } } while (0)
-#define VEX_AWAIT_TASKS(n, list) do { F->base.frame.state = n; case n: for (int64_t vex_i = 0; vex_i < (list).length; vex_i++) if (!vex_task_ended(((vex_Task **)(list).items)[vex_i])) return VEX_JOIN; } while (0)
+   tasks resumes once each one ended, going on from the first that had not (i). */
+#define VEX_AWAIT_TASK(n, task) do { F->base.frame.state = n; case n: if (!vex_task_ended(task)) return vex_join_task(task); } while (0)
+/* The same with a limit, a time on vex_now(): late is then 1 when the time came first. */
+#define VEX_AWAIT_TASK_WITHIN(n, task, until, late) do { F->base.frame.state = n; case n: (late) = vex_took_too_long(); if (vex_task_ended(task)) (late) = 0; else if (!(late)) return vex_join_until(task, until); } while (0)
+#define VEX_AWAIT_TASKS(n, list, i) do { F->base.frame.state = n; (i) = 0; case n: for (; (i) < (list).length; (i)++) if (!vex_task_ended(((vex_Task **)(list).items)[i])) return vex_join_task(((vex_Task **)(list).items)[i]); } while (0)
 #define VEX_TASK_TAKE(A, task) ({ vex_Task *vex_t = (task); A *vex_done = (A *)vex_t->frame; __typeof__(vex_done->result) vex_r = vex_done->result; vex_free(vex_done); vex_task_free(vex_t); vex_r; })
-typedef struct vex_Task vex_Task;
 /* A channel, and its receiving end: see Channels in the runtime. */
 typedef struct vex_Chan vex_Chan;
 typedef struct vex_ChanEnd vex_ChanEnd;
 static vex_Task *vex_spawn(vex_Frame *frame);
-static int vex_task_ended(vex_Task *t);
+static int vex_task_ended(const vex_Task *t);
+static int vex_join_task(vex_Task *t);
+static int vex_join_until(vex_Task *t, int64_t time);
 static void vex_task_free(vex_Task *t);
-static void *vex_frame_new(size_t size, int (*step)(vex_Frame *), void (*cancel)(vex_Frame *));
+static void *vex_frame_of(size_t size, const vex_FrameKind *kind);
+#define vex_frame_new(size, step, cancel) ({ static const vex_FrameKind vex_kind = { step, cancel, 0 }; vex_frame_of(size, &vex_kind); })
 static int vex_fd_ready(int fd, short events);
 static int vex_wait_fd(int fd, short events);
 static int vex_wait_fd_until(int fd, short events, int64_t time);
@@ -7801,8 +7825,8 @@ let http_runtime () =
    frame of the runtime (vex_Conn). That task reads a request, its head within
    header_timeout and its body within header_timeout again, then starts the handler's frame
    and awaits it, writes the response, and reads the next request on the same connection,
-   until the client closes it or asks to. It ends by freeing itself (on_end), since no Vex
-   code awaits it. Answers the server gives without the handler: 400 to a request it cannot
+   until the client closes it or asks to. The server's frame frees it once it ended
+   (vex_conn_ended), since no Vex code awaits it. Answers the server gives without the handler: 400 to a request it cannot
    read, 408 to one too slow, 413 to a body over max_body_size, 431 to a head over 16 KB, 501
    to a method or a transfer coding it does not know, 505 to another version than HTTP/1.x.
    stop.now() wakes each server serving until it: it stops accepting, closes the
@@ -7828,6 +7852,7 @@ static struct {
   int (*run)(struct vex_WsCell *);
   void (*stopping)(struct vex_WsCell *);
   void (*end)(struct vex_WsCell *);
+  void (*handled)(struct vex_WsCell *, vex_Task *);
 } vex_ws_hooks;
 struct vex_StopCell { int fired; int on_signal; vex_Serve *servers; };
 /* The handler's frame, once it ended: its result is the response. */
@@ -8249,16 +8274,7 @@ static void vex_http_stop_release(vex_Stop s) {
 }
 /* A task waiting on a descriptor or a time goes on now, as if it came. */
 static void vex_wait_cut(vex_Task *t) {
-  if (t->fd < 0 && !t->timer_at) return;
-  if (t->fd >= 0) {
-    int fd = t->fd;
-    vex_fd_remove(t);
-    vex_fd_update(fd);
-  }
-  vex_timer_remove(t);
-  t->fd = -1;
-  t->until = -1;
-  vex_ready_push(t);
+  if (t->timer_at) vex_go_on(t);
 }
 
 /* The server. */
@@ -8377,9 +8393,10 @@ static void vex_serve_end(vex_Serve *S) {
   vex_release_env(S->handler.env);
   S->handler.env = 0;
 }
-static void vex_conn_ended(vex_Task *t);
 static int vex_conn_step(vex_Frame *f);
 static void vex_conn_cancel(vex_Frame *f);
+static void vex_conn_ws_handled(vex_Frame *f, vex_Task *t) { vex_ws_hooks.handled(((vex_Conn *)f)->ws, t); }
+static const vex_FrameKind vex_conn_kind = { vex_conn_step, vex_conn_cancel, vex_conn_ws_handled };
 static void vex_conn_start(vex_Serve *S, int fd) {
   int one = 1;
   vex_http_nonblocking(fd);
@@ -8387,7 +8404,7 @@ static void vex_conn_start(vex_Serve *S, int fd) {
 #ifdef SO_NOSIGPIPE
   setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
 #endif
-  vex_Conn *c = vex_frame_new(sizeof *c, vex_conn_step, vex_conn_cancel);
+  vex_Conn *c = vex_frame_of(sizeof *c, &vex_conn_kind);
   c->server = S;
   c->fd = fd;
   c->after = S->conns;
@@ -8395,7 +8412,7 @@ static void vex_conn_start(vex_Serve *S, int fd) {
   S->conns = c;
   S->count++;
   c->task = vex_spawn(&c->frame);
-  c->task->on_end = vex_conn_ended;
+  c->task->life = VEX_DETACHED;
 }
 /* It listens as soon as serve is called, so a test can spawn it then send it requests at
    once. Each connection's task is owned by this frame: a stopped program cancels them with it. */
@@ -8451,8 +8468,10 @@ static int vex_serve_step(vex_Frame *f) {
   return VEX_DONE;
 }
 static void vex_serve_cancel(vex_Frame *f) { vex_serve_end((vex_Serve *)f); }
+static void vex_conn_ended(vex_Frame *f, vex_Task *t);
+static const vex_FrameKind vex_serve_kind = { vex_serve_step, vex_serve_cancel, vex_conn_ended };
 __attribute__((unused)) static vex_Frame *vex_HttpServer_serve(vex_HttpServer settings, vex_Stop stop, vex_AsyncFn_HttpRequest_to_HttpResponse handler) {
-  vex_Serve *S = vex_frame_new(sizeof *S, vex_serve_step, vex_serve_cancel);
+  vex_Serve *S = vex_frame_of(sizeof *S, &vex_serve_kind);
   S->settings = settings;
   S->stop = vex_http_share(stop);
   S->handler = handler;
@@ -8517,11 +8536,10 @@ static void vex_conn_free(vex_Conn *c) {
   if (c->after) c->after->before = c->before;
   S->count--;
 }
-/* Its frame and task are freed once it ended; the server waits for its last one. */
-static void vex_conn_ended(vex_Task *t) {
-  vex_Conn *c = (vex_Conn *)t->frame;
-  vex_Serve *S = c->server;
-  vex_free(c);
+/* A connection's task ended: its frame and itself are freed; the server waits for its last one. */
+static void vex_conn_ended(vex_Frame *f, vex_Task *t) {
+  vex_Serve *S = (vex_Serve *)f;
+  vex_free(t->frame);
   vex_task_free(t);
   if (S->stopping && S->count == 0) vex_wait_cut(S->task);
 }
@@ -8866,14 +8884,13 @@ reading_body:
     int upgrades = vex_http_header_of(&c->headers, "upgrade") != 0;
     vex_HttpRequest request = vex_conn_request(c);
     if (upgrades) c->asked = vex_http_share(request);
-    c->frame.callee = S->handler.fn(S->handler.env, request);
+    vex_callee = S->handler.fn(S->handler.env, request);
     vex_http_request_release(request);
   }
   return VEX_CALL;
 handled: {
-  vex_HttpResponse response = ((vex_http_A *)c->frame.callee)->result;
-  vex_free(c->frame.callee);
-  c->frame.callee = 0;
+  vex_HttpResponse response = ((vex_http_A *)vex_callee)->result;
+  vex_free(vex_callee);
   vex_http_pairs_drop(&c->headers);
   c->closing = !c->keep || S->stopping;
   if (response->open) vex_ws_hooks.upgrade(c, response);
@@ -9370,21 +9387,17 @@ static void vex_ws_poke(vex_WebSocket ws) {
     vex_ready_push(ws->pump);
   } else if (ws->pump && ws->pump != vex_running) vex_wait_cut(ws->pump);
 }
-static void vex_ws_wake(vex_Chan *c, vex_Task *t) {
-  vex_chan_wake(c, t);
-  vex_ready_push(t);
-}
 /* The first task waiting to send gets its turn, once out is empty. */
 static void vex_ws_next_sender(vex_WebSocket ws) {
   if (ws->turn || ws->out_len || !ws->gate.senders) return;
   ws->turn = ws->gate.senders;
-  vex_ws_wake(&ws->gate, ws->turn);
+  vex_go_on(ws->turn);
 }
 /* The first task waiting to receive takes the message that waits. */
 static void vex_ws_next_receiver(vex_WebSocket ws) {
   if (ws->taker || !ws->ready || !ws->gate.receivers) return;
   ws->taker = ws->gate.receivers;
-  vex_ws_wake(&ws->gate, ws->taker);
+  vex_go_on(ws->taker);
 }
 /* The socket gives and takes nothing more; the first reason wins. Owns text. */
 static void vex_ws_finish(vex_WebSocket ws, int kind, const char *text) {
@@ -9394,8 +9407,8 @@ static void vex_ws_finish(vex_WebSocket ws, int kind, const char *text) {
   }
   ws->why = kind;
   ws->why_text = text;
-  while (ws->gate.receivers) vex_ws_wake(&ws->gate, ws->gate.receivers);
-  while (ws->gate.senders) vex_ws_wake(&ws->gate, ws->gate.senders);
+  while (ws->gate.receivers) vex_go_on(ws->gate.receivers);
+  while (ws->gate.senders) vex_go_on(ws->gate.senders);
 }
 static VexError vex_ws_error(vex_WebSocket ws) { return (VexError){ ws->why, 0, (void *)vex_share(ws->why_text) }; }
 static void vex_ws_lost(vex_WebSocket ws, const char *how) {
@@ -9463,7 +9476,7 @@ static int vex_ws_flush(vex_WebSocket ws) {
         /* With a room's messages after it, a send looks at whether its own was written: out
            may not be empty for long. */
         if (ws->marks_length)
-          while (ws->flush.senders) vex_ws_wake(&ws->flush, ws->flush.senders);
+          while (ws->flush.senders) vex_go_on(ws->flush.senders);
         return 0;
       } else {
         vex_ws_lost(ws, "the other side hung up without closing the WebSocket");
@@ -9481,7 +9494,7 @@ static int vex_ws_flush(vex_WebSocket ws) {
       ws->marks = 0;
       ws->marks_first = ws->marks_length = ws->marks_size = 0;
     }
-    while (ws->flush.senders) vex_ws_wake(&ws->flush, ws->flush.senders);
+    while (ws->flush.senders) vex_go_on(ws->flush.senders);
     if (!ws->pong || ws->close_sent) break;
     ws->pong = 0;
     vex_ws_frame(ws, 10, ws->pong_data, (size_t)ws->pong_len);
@@ -9663,11 +9676,10 @@ static void vex_ws_hang_up(vex_WebSocket ws, int abort) {
   }
   close(ws->fd);
   ws->fd = -1;
-  while (ws->flush.senders) vex_ws_wake(&ws->flush, ws->flush.senders);
+  while (ws->flush.senders) vex_go_on(ws->flush.senders);
 }
 /* The handler ended: it says how to close. */
-static void vex_ws_handled(vex_Task *t) {
-  vex_WebSocket ws = t->of;
+static void vex_ws_handled(vex_WebSocket ws, vex_Task *t) {
   vex_T_WebSocketClose how = ((vex_ws_A *)t->frame)->result;
   vex_free(t->frame);
   vex_task_free(t);
@@ -9680,6 +9692,7 @@ static void vex_ws_start(vex_WebSocket ws, vex_Frame *handler) {
   ws->started = 1;
   ws->heard = vex_now();
   ws->running = vex_spawn(handler);
+  ws->running->life = VEX_DETACHED;
 }
 /* The pump's step, from the connection's own: what it waits for, or VEX_DONE once the
    descriptor is closed and the handler ended. */
@@ -9690,8 +9703,6 @@ static int vex_ws_run(vex_WebSocket ws) {
   ws->pump = vex_running;
   if (!ws->started) {
     vex_ws_start(ws, ws->handler.fn(ws->handler.env, ws));
-    ws->running->on_end = vex_ws_handled;
-    ws->running->of = ws;
   }
   if (ws->going_away) vex_ws_shut(ws, "The server is stopping, so it", 1001, "");
   for (int reads = 0; ws->fd >= 0;) {
@@ -9716,7 +9727,7 @@ static int vex_ws_run(vex_WebSocket ws) {
         vex_ws_hang_up(ws, 1);
         break;
       }
-    } else if (ws->ready) until = -1;
+    } else if (ws->ready) until = INT64_MAX;
     else {
       until = ws->pinged ? vex_ws_after(silent, ws->ping) : silent;
     }
@@ -9757,15 +9768,11 @@ static int vex_ws_run(vex_WebSocket ws) {
     short events = (short)((reading ? POLLIN : 0) | (empty ? 0 : POLLOUT));
     if (events) return vex_wait_fd_until(ws->fd, events, until);
     ws->parked = 1;
-    vex_running->fd = -1;
-    vex_running->until = -1;
-    return VEX_JOIN;
+    return VEX_WAIT;
   }
   if (!ws->running) return VEX_DONE;
   ws->parked = 1;
-  vex_running->fd = -1;
-  vex_running->until = -1;
-  return VEX_JOIN;
+  return VEX_WAIT;
 }
 
 /* socket.receive(within =). */
@@ -9807,7 +9814,6 @@ static void vex_ws_receive_cancel(vex_Frame *f) {
   vex_F_ws_receive *F = (vex_F_ws_receive *)f;
   vex_WebSocket ws = F->ws;
   if (ws) {
-    if (F->task && F->task->parked == &ws->gate) vex_chan_wake(&ws->gate, F->task);
     if (F->task && ws->taker == F->task) {
       ws->taker = 0;
       vex_ws_next_receiver(ws);
@@ -9877,7 +9883,6 @@ static void vex_ws_send_cancel(vex_Frame *f) {
     if (!F->result.ok) vex_release_text(F->result.error.payload);
     return;
   }
-  if (F->task && F->task->parked) vex_chan_wake(F->task->parked, F->task);
   if (F->task && ws->turn == F->task) {
     ws->turn = 0;
     vex_ws_next_sender(ws);
@@ -10007,9 +10012,8 @@ static int vex_ws_join_step(vex_Frame *f) {
     break;
   /* The next message, or why there is none. */
   case 1: {
-    Result_WebSocketMessage_Error got = ((vex_F_ws_receive *)J->frame.callee)->result;
-    vex_free(J->frame.callee);
-    J->frame.callee = 0;
+    Result_WebSocketMessage_Error got = ((vex_F_ws_receive *)vex_callee)->result;
+    vex_free(vex_callee);
     if (!got.ok) {
       J->result = (Result_WebSocketClose_Error){ .ok = 0, .error = got.error };
       vex_ws_leave(J);
@@ -10027,15 +10031,14 @@ static int vex_ws_join_step(vex_Frame *f) {
     const char *text = ((vex_T_WebSocketText *)got.value.value)->f_text;
     vex_free(got.value.value);
     J->frame.state = 2;
-    J->frame.callee = J->on_message.fn(J->on_message.env, text);
+    vex_callee = J->on_message.fn(J->on_message.env, text);
     vex_release_text(text);
     return VEX_CALL;
   }
   /* What on_message said: how to close, or to go on. */
   case 2: {
-    vex_T_WebSocketClose *how = ((vex_ws_message_A *)J->frame.callee)->result.value;
-    vex_free(J->frame.callee);
-    J->frame.callee = 0;
+    vex_T_WebSocketClose *how = ((vex_ws_message_A *)vex_callee)->result.value;
+    vex_free(vex_callee);
     if (how) {
       J->result = (Result_WebSocketClose_Error){ .ok = 1, .value = *how };
       if (vex_drop(how)) vex_free(how);
@@ -10050,7 +10053,7 @@ static int vex_ws_join_step(vex_Frame *f) {
   R->ws = vex_http_share(J->ws);
   R->until = INT64_MAX;
   J->frame.state = 1;
-  J->frame.callee = &R->frame;
+  vex_callee = &R->frame;
   return VEX_CALL;
 }
 static void vex_ws_join_cancel(vex_Frame *f) {
@@ -10160,6 +10163,7 @@ static vex_HttpResponse vex_http_response_websocket(vex_List_String origins, vex
   vex_ws_hooks.run = vex_ws_run;
   vex_ws_hooks.stopping = vex_ws_stopping;
   vex_ws_hooks.end = vex_ws_end;
+  vex_ws_hooks.handled = vex_ws_handled;
   vex_HttpResponse r = vex_http_response_new(vex_http_status_of(426), 0, vex_http_bytes("", 0));
   struct vex_WsOpen *o = vex_alloc(sizeof *o);
   o->origins = origins;
@@ -10215,8 +10219,8 @@ static int vex_ws_open_late(vex_F_ws_open *F) {
   return vex_ws_open_failed(F, (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) });
 }
 /* The handler ended: its value, then a normal close, unless the socket is closed already. */
-static void vex_ws_open_handled(vex_Task *t) {
-  vex_F_ws_open *F = t->of;
+static void vex_ws_open_handled(vex_Frame *f, vex_Task *t) {
+  vex_F_ws_open *F = (vex_F_ws_open *)f;
   F->result = vex_alloc(F->size);
   memcpy(F->result, (char *)t->frame + F->at, F->size);
   vex_free(t->frame);
@@ -10335,8 +10339,6 @@ static int vex_ws_open_step(vex_Frame *f) {
     free(F->in);
     F->out = F->in = 0;
     vex_ws_start(F->ws, F->handler(F->env, F->ws));
-    F->ws->running->on_end = vex_ws_open_handled;
-    F->ws->running->of = F;
     F->frame.state = 4;
   }
   /* fallthrough */
@@ -10354,9 +10356,10 @@ static void vex_ws_open_cancel(vex_Frame *f) {
   if (F->result) F->drop(F->result);
   if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
 }
+static const vex_FrameKind vex_ws_open_kind = { vex_ws_open_step, vex_ws_open_cancel, vex_ws_open_handled };
 /* Borrows the URL and the handler. The limit covers connecting and the handshake. */
 __attribute__((unused)) static vex_Frame *vex_ws_open(const char *url, int64_t max, int64_t ping, int64_t within, vex_Frame *(*handler)(void *, vex_WebSocket), void *env, size_t at, size_t size, void (*drop)(void *)) {
-  vex_F_ws_open *F = vex_frame_new(sizeof *F, vex_ws_open_step, vex_ws_open_cancel);
+  vex_F_ws_open *F = vex_frame_of(sizeof *F, &vex_ws_open_kind);
   F->url = vex_share(url);
   F->max = max;
   F->ping = ping;
@@ -13108,7 +13111,7 @@ let generate (prog : program) (c : checked) : string =
     | Some (a, { desc = Method ({ desc = Var x; ty = Some (T_list (T_task t)); _ }, "all", []); _ }) ->
         (* Each task's result, in the list's order; the list itself is released like any. *)
         let n = point () in
-        let l = var_c x in
+        let l = var_c x and i = frame_field "int64_t" (fresh ()) in
         let rt = sub t in
         need (T_list rt);
         replaced :=
@@ -13117,7 +13120,7 @@ let generate (prog : program) (c : checked) : string =
               "({ %s *vex_a = vex_alloc(%s.length * sizeof(%s)); for (int64_t vex_i = 0; vex_i < %s.length; vex_i++) vex_a[vex_i] = VEX_TASK_TAKE(%s, ((vex_Task **)%s.items)[vex_i]); (%s){ %s.length, vex_a }; })"
               (c_type rt) l (c_type rt) l (async_view rt) l (c_type (T_list rt)) l )
           :: !replaced;
-        sprintf "VEX_AWAIT_TASKS(%d, %s);\n  " n l
+        sprintf "VEX_AWAIT_TASKS(%d, %s, %s);\n  " n l i
     (* A channel's frames give a value's block, or a TimeoutError, made into the Result. *)
     | Some (a, ({ desc = Method (r, (("receive" | "send" | "open") as m), _); _ } as call))
       when opens_socket r m || (match sub (ty_of r) with T_channel _ | T_sender _ -> true | _ -> false) ->
@@ -13128,11 +13131,11 @@ let generate (prog : program) (c : checked) : string =
         let rc = c_type rt in
         let take =
           if m = "send" then
-            sprintf "({ VexError vex_e; int vex_ok = vex_chan_sent(F->base.frame.callee, &vex_e); F->base.frame.callee = 0; (%s){ .ok = vex_ok, .value = 0, .error = vex_e }; })" rc
+            sprintf "({ VexError vex_e; int vex_ok = vex_chan_sent(vex_callee, &vex_e); (%s){ .ok = vex_ok, .value = 0, .error = vex_e }; })" rc
           else
             let t = match rt with T_result (t, _) -> t | _ -> assert false in
             sprintf
-              "({ VexError vex_e; void *vex_b = %s(F->base.frame.callee, &vex_e); F->base.frame.callee = 0; %s vex_r; if (vex_b) { vex_r = (%s){ .ok = 1, .value = *(%s *)vex_b }; vex_free(vex_b); } else vex_r = (%s){ .ok = 0, .error = vex_e }; vex_r; })"
+              "({ VexError vex_e; void *vex_b = %s(vex_callee, &vex_e); %s vex_r; if (vex_b) { vex_r = (%s){ .ok = 1, .value = *(%s *)vex_b }; vex_free(vex_b); } else vex_r = (%s){ .ok = 0, .error = vex_e }; vex_r; })"
               (if m = "open" then "vex_ws_opened" else "vex_chan_received") rc rc (c_type t) rc
         in
         replaced := (a, take) :: !replaced;
@@ -13522,7 +13525,7 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
   async_function "vex_main" "void" T_exit_code [] [] (lowered prog.main);
   let main_body =
     "  /* The top level is the first task: the loop runs until every task ended. */\n\
-    \  vex_Task top = { .frame = vex_main(), .fd = -1, .until = -1 };\n\
+    \  vex_Task top = { .frame = vex_main() };\n\
     \  vex_ready_push(&top);\n\
     \  vex_loop();\n\
     \  /* Stopped by a signal: every task is cancelled with the top level, which owns them. */\n\
@@ -13531,7 +13534,7 @@ static int vex_test_run_step(vex_Frame *vex_frame) {
     \    vex_stopped();\n\
     \  }\n\
     \  /* Every task left waits, and none can go on. */\n\
-    \  if (!top.ended) {\n\
+    \  if (!vex_task_ended(&top)) {\n\
     \    fputs(\"vex: every task waits, and none can go on.\\n\", stderr);\n\
     \    vex_cancel_task(&top);\n\
     \    return 1;\n\
@@ -15017,43 +15020,53 @@ static void vex_release_env(void *env) {
    that must wait gives VEX_WAIT, and the loop runs the other tasks meanwhile; with none
    ready, it waits for the first descriptor or time it needs (see Waiting). */
 struct vex_Task {
-  vex_Frame *frame; /* the frame to run next, or, once it ended, its first one */
-  vex_Task *next;   /* in the ready queue */
-  int fd;           /* what it waits for: fd ready for events (POLLIN or POLLOUT), or -1, */
-  short events;     /* (or both: either wakes it) */
-  int64_t until;    /* and a time on vex_now(), in microseconds, or -1: the first one wins */
-  int ended;        /* whether its first frame ended, so its result can be taken */
-  vex_Task *joiner; /* the task awaiting it, to wake once it ended */
-  vex_Frame *owner; /* the frame that spawned it, which awaits it before it ends */
-  void (*on_end)(vex_Task *); /* or what frees it once it ended, when no frame awaits it, */
-  void *of;                   /* and what that is about, like a WebSocket's handler's socket */
-  vex_Task *before, *after; /* among every spawned task not freed yet (vex_spawned) */
-  struct vex_Chan *parked;  /* the channel it waits on, to receive or to send, or 0 */
-  int woken;                 /* taken off its channel to go on, and not cancelled meanwhile */
-  vex_Task *chan_next;      /* among the tasks waiting on that channel */
-  int receiving;            /* whether it waits there to receive, or to send */
-  int timed_out;            /* woken by its time, not by its fd or its channel */
-  vex_Task *fd_before, *fd_after; /* among the tasks waiting on the same fd, for the same events */
-  size_t timer_at;          /* its place in vex_timers, from 1, or 0 */
-  uint64_t since;           /* when it started waiting, counted in waits */
-  int joining;              /* it awaits a task with a limit, waiting for its time too */
+  vex_Frame *frame;         /* the frame to run next, or, once it ended, its first one */
+  vex_Task *next, *prev;    /* in the one list it is in, that of its place */
+  vex_Task *parent;         /* the task that spawned it: it awaits it, or cancels it when cancelled */
+  vex_Task *children, *after, *before; /* the tasks it spawned, not freed yet, the last one first */
+  union { int fd; vex_Chan *chan; vex_Task *task; } on; /* what it waits for at its place */
+  uint32_t timer_at;        /* twice its place in vex_timers, from 1, and 1 more in vex_yields, or 0 */
+  /* Bytes rather than bits: each is written without reading the others first. */
+  unsigned char place;      /* where it is: VEX_READY, VEX_TO_READ, ... */
+  unsigned char woken;      /* the place it had on a channel, once taken off it to go on, and not cancelled meanwhile */
+  unsigned char timed_out;  /* woken by its time, not by what it waited for */
+  unsigned char life;       /* VEX_AWAITED, VEX_DETACHED or VEX_ENDED */
 };
+/* The places of a task: running, sleeping or in no list; ready to run; waiting on a
+   descriptor, to read, to write, or for either; on a channel, to receive or to send; for a
+   task it spawned to end. */
+enum { VEX_NOWHERE, VEX_READY, VEX_TO_READ, VEX_TO_WRITE, VEX_TO_READ_OR_WRITE, VEX_TO_RECEIVE, VEX_TO_SEND, VEX_TO_JOIN };
+/* A frame awaits it, or none does and the one that spawned it is told once it ended; its
+   first frame ended, so its result can be taken. */
+enum { VEX_AWAITED, VEX_DETACHED, VEX_ENDED };
 static struct { vex_Task *first, *last; } vex_ready;
 static vex_Task *vex_running = 0;
-static vex_Frame *vex_running_frame = 0;
-static vex_Task *vex_spawned = 0;
-static void *vex_frame_new(size_t size, int (*step)(vex_Frame *), void (*cancel)(vex_Frame *)) {
+static void vex_list_add(vex_Task **first, vex_Task **last, vex_Task *t) {
+  t->next = 0;
+  t->prev = *last;
+  if (*last) (*last)->next = t;
+  else *first = t;
+  *last = t;
+}
+static void vex_list_remove(vex_Task **first, vex_Task **last, vex_Task *t) {
+  if (t->prev) t->prev->next = t->next;
+  else *first = t->next;
+  if (t->next) t->next->prev = t->prev;
+  else *last = t->prev;
+}
+static void *vex_frame_of(size_t size, const vex_FrameKind *kind) {
   vex_Frame *f = vex_alloc(size);
   memset(f, 0, size);
-  f->step = step;
-  f->cancel = cancel;
+  f->kind = kind;
   return f;
 }
-/* Microseconds on a clock that never goes back. */
+/* Microseconds on a clock that never goes back. The last time read stays in vex_clock (see
+   vex_look_due). */
+static int64_t vex_clock = 0;
 static int64_t vex_now(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
-  return (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+  return vex_clock = (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
 }
 /* When a sleep of that many milliseconds, starting now, is over: never sooner, since the
    clock is read rounded down, so one more microsecond is waited (none for a sleep of 0,
@@ -15072,21 +15085,16 @@ static int vex_fd_ready(int fd, short events) {
 }
 /* The running task waits for fd, for a time, or for both, whichever comes first: its step
    gives back what these give. */
-static int vex_wait_fd(int fd, short events) {
-  vex_running->fd = fd;
-  vex_running->events = events;
-  vex_running->until = -1;
+static void vex_timer_add(vex_Task *t, int64_t until);
+static void vex_fd_add(vex_Task *t, int fd, short events);
+static int vex_wait_fd_until(int fd, short events, int64_t time) {
+  vex_fd_add(vex_running, fd, events);
+  vex_timer_add(vex_running, time);
   return VEX_WAIT;
 }
+static int vex_wait_fd(int fd, short events) { return vex_wait_fd_until(fd, events, INT64_MAX); }
 static int vex_wait_until(int64_t time) {
-  vex_running->fd = -1;
-  vex_running->until = time;
-  return VEX_WAIT;
-}
-__attribute__((unused)) static int vex_wait_fd_until(int fd, short events, int64_t time) {
-  vex_running->fd = fd;
-  vex_running->events = events;
-  vex_running->until = time;
+  vex_timer_add(vex_running, time);
   return VEX_WAIT;
 }
 /* Whether the running task was woken by its time rather than by what it waited for; read
@@ -15097,16 +15105,18 @@ __attribute__((unused)) static int vex_took_too_long(void) {
   return late;
 }
 static void vex_ready_push(vex_Task *t) {
-  t->next = 0;
-  if (vex_ready.last) vex_ready.last->next = t;
-  else vex_ready.first = t;
-  vex_ready.last = t;
+  t->place = VEX_READY;
+  vex_list_add(&vex_ready.first, &vex_ready.last, t);
 }
 /* Waiting. A waiting task is in up to two places, never in a list of every waiting task,
    so a round of the loop costs what woke, not what waits:
-   - with a time, in vex_timers, a heap ordered by time, then by when it started waiting;
+   - in vex_timers, a heap ordered by time, then by when it started waiting: one waiting
+     for a descriptor with no limit is there too, with INT64_MAX. One whose time is over
+     already, like with a limit of 0, only lets the others go first, so it is in a heap
+     apart, vex_yields: it goes on once no task is ready, whatever time that takes, or it
+     would do so sooner or later on a slow machine than on a fast one;
    - with a descriptor, in that descriptor's list of tasks waiting to read, to write, or
-     for either (vex_fds, indexed by the descriptor).
+     for either (vex_fds, indexed by the descriptor); with a channel, in the channel's.
    The kernel is told which descriptors have tasks waiting, and for what, once per wait,
    by the back end chosen while compiling the C: epoll(7) on Linux, kqueue(2) on macOS and
    the BSDs, both one-shot, so a descriptor stops being watched once it woke its tasks.
@@ -15127,9 +15137,12 @@ typedef struct { vex_Task *in, *in_last, *out, *out_last, *both, *both_last; int
 static struct { vex_FdWaits *items; int size; } vex_fds;
 static int vex_fd_waiting = 0;
 static struct { int *items; size_t length, size; } vex_polled;
-/* Each with its task's time and when it started waiting, so ordering reads no task. */
+/* Each with its task's time and when it started waiting, counted in waits: the task holds
+   neither, and ordering reads no task. */
 typedef struct { int64_t until; uint64_t since; vex_Task *task; } vex_Timer;
-static struct { vex_Timer *items; size_t length, size; } vex_timers;
+typedef struct { vex_Timer *items; size_t length, size; } vex_Timers;
+static vex_Timers vex_timers, vex_yields; /* in vex_yields, the time is counted in vex_looks */
+static int64_t vex_looks = 0; /* how many times the loop looked while tasks were ready */
 static struct { struct { vex_Task *task; uint64_t order; } *items; size_t length, size; } vex_woken;
 static struct pollfd *vex_pollfds = 0;
 static size_t vex_pollfds_size = 0;
@@ -15148,44 +15161,62 @@ static void *vex_grow(void *items, size_t *size, size_t n, size_t item) {
 static int vex_timer_before(const vex_Timer *a, const vex_Timer *b) {
   return a->until < b->until || (a->until == b->until && a->since < b->since);
 }
-static void vex_timer_put(size_t i, vex_Timer t) {
-  vex_timers.items[i] = t;
-  t.task->timer_at = i;
+/* Written once for both heaps, and compiled once for each: a switch between two tasks adds
+   a time and removes it, so a heap known only while running would show. */
+#define VEX_FOR_EACH_HEAP static inline __attribute__((always_inline))
+VEX_FOR_EACH_HEAP void vex_timer_put(vex_Timers *h, size_t i, vex_Timer t) {
+  h->items[i] = t;
+  t.task->timer_at = (uint32_t)i * 2 + (h == &vex_yields);
 }
-static void vex_timer_up(size_t i) {
-  vex_Timer t = vex_timers.items[i];
-  while (i > 1 && vex_timer_before(&t, &vex_timers.items[i / 2])) {
-    vex_timer_put(i, vex_timers.items[i / 2]);
+VEX_FOR_EACH_HEAP void vex_timer_up(vex_Timers *h, size_t i) {
+  vex_Timer t = h->items[i];
+  while (i > 1 && vex_timer_before(&t, &h->items[i / 2])) {
+    vex_timer_put(h, i, h->items[i / 2]);
     i /= 2;
   }
-  vex_timer_put(i, t);
+  vex_timer_put(h, i, t);
 }
-static void vex_timer_down(size_t i) {
-  vex_Timer t = vex_timers.items[i];
+VEX_FOR_EACH_HEAP void vex_timer_down(vex_Timers *h, size_t i) {
+  vex_Timer t = h->items[i];
   for (;;) {
     size_t c = 2 * i;
-    if (c > vex_timers.length) break;
-    if (c < vex_timers.length && vex_timer_before(&vex_timers.items[c + 1], &vex_timers.items[c])) c++;
-    if (!vex_timer_before(&vex_timers.items[c], &t)) break;
-    vex_timer_put(i, vex_timers.items[c]);
+    if (c > h->length) break;
+    if (c < h->length && vex_timer_before(&h->items[c + 1], &h->items[c])) c++;
+    if (!vex_timer_before(&h->items[c], &t)) break;
+    vex_timer_put(h, i, h->items[c]);
     i = c;
   }
-  vex_timer_put(i, t);
+  vex_timer_put(h, i, t);
 }
-static void vex_timer_add(vex_Task *t) {
-  vex_timers.items = vex_grow(vex_timers.items, &vex_timers.size, vex_timers.length + 2, sizeof *vex_timers.items);
-  vex_timers.items[++vex_timers.length] = (vex_Timer){ t->until, t->since, t };
-  vex_timer_up(vex_timers.length);
+VEX_FOR_EACH_HEAP void vex_timer_in(vex_Timers *h, vex_Task *t, int64_t until) {
+  /* A place has 31 bits: so many tasks would need hundreds of gigabytes. */
+  if (h->length >= UINT32_MAX / 2 - 1) vex_out_of_memory();
+  h->items = vex_grow(h->items, &h->size, h->length + 2, sizeof *h->items);
+  h->items[++h->length] = (vex_Timer){ until, vex_waits++, t };
+  t->timed_out = 0;
+  vex_timer_up(h, h->length);
 }
-static void vex_timer_remove(vex_Task *t) {
-  size_t i = t->timer_at;
-  if (!i) return;
+/* Gives when it started waiting. */
+VEX_FOR_EACH_HEAP uint64_t vex_timer_out(vex_Timers *h, vex_Task *t) {
+  size_t i = t->timer_at / 2;
+  uint64_t since = h->items[i].since;
   t->timer_at = 0;
-  vex_Timer last = vex_timers.items[vex_timers.length--];
-  if (i > vex_timers.length) return;
-  vex_timer_put(i, last);
-  vex_timer_up(i);
-  vex_timer_down(last.task->timer_at);
+  vex_Timer last = h->items[h->length--];
+  if (i > h->length) return since;
+  vex_timer_put(h, i, last);
+  vex_timer_up(h, i);
+  vex_timer_down(h, last.task->timer_at / 2);
+  return since;
+}
+__attribute__((noinline)) static void vex_yield_add(vex_Task *t) { vex_timer_in(&vex_yields, t, vex_looks); }
+__attribute__((noinline)) static uint64_t vex_yield_remove(vex_Task *t) { return vex_timer_out(&vex_yields, t); }
+static void vex_timer_add(vex_Task *t, int64_t until) {
+  if (until <= vex_clock) vex_yield_add(t);
+  else vex_timer_in(&vex_timers, t, until);
+}
+static uint64_t vex_timer_remove(vex_Task *t) {
+  if (!t->timer_at) return 0;
+  return t->timer_at & 1 ? vex_yield_remove(t) : vex_timer_out(&vex_timers, t);
 }
 /* The back end: opened at the first wait on a descriptor. vex_io stays -1 when there is
    none, or it could not be opened: every descriptor is then given to poll(2). */
@@ -15278,47 +15309,34 @@ static void vex_fd_update(int fd) {
   }
 }
 static vex_Task **vex_fd_list(vex_FdWaits *w, vex_Task *t, vex_Task ***last) {
-  int in = t->events & POLLIN, out = t->events & POLLOUT;
-  *last = in && out ? &w->both_last : in ? &w->in_last : &w->out_last;
-  return in && out ? &w->both : in ? &w->in : &w->out;
+  *last = t->place == VEX_TO_READ ? &w->in_last : t->place == VEX_TO_WRITE ? &w->out_last : &w->both_last;
+  return t->place == VEX_TO_READ ? &w->in : t->place == VEX_TO_WRITE ? &w->out : &w->both;
 }
-static void vex_fd_add(vex_Task *t) {
-  int fd = t->fd;
+static void vex_fd_add(vex_Task *t, int fd, short events) {
   if (fd >= vex_fds.size) {
     size_t size = (size_t)vex_fds.size;
     vex_fds.items = vex_grow(vex_fds.items, &size, (size_t)fd + 1, sizeof *vex_fds.items);
     memset(vex_fds.items + vex_fds.size, 0, (size - (size_t)vex_fds.size) * sizeof *vex_fds.items);
     vex_fds.size = (int)size;
   }
-  vex_FdWaits *w = &vex_fds.items[fd];
-  vex_Task **last, **first = vex_fd_list(w, t, &last);
-  t->fd_after = 0;
-  t->fd_before = *last;
-  if (*last) (*last)->fd_after = t;
-  else *first = t;
-  *last = t;
+  t->place = !(events & POLLOUT) ? VEX_TO_READ : !(events & POLLIN) ? VEX_TO_WRITE : VEX_TO_READ_OR_WRITE;
+  t->on.fd = fd;
+  vex_Task **last, **first = vex_fd_list(&vex_fds.items[fd], t, &last);
+  vex_list_add(first, last, t);
   vex_fd_waiting++;
   vex_fd_update(fd);
 }
 static void vex_fd_remove(vex_Task *t) {
-  vex_FdWaits *w = &vex_fds.items[t->fd];
-  vex_Task **last, **first = vex_fd_list(w, t, &last);
-  if (t->fd_before) t->fd_before->fd_after = t->fd_after;
-  else *first = t->fd_after;
-  if (t->fd_after) t->fd_after->fd_before = t->fd_before;
-  else *last = t->fd_before;
-  t->fd_before = t->fd_after = 0;
+  vex_Task **last, **first = vex_fd_list(&vex_fds.items[t->on.fd], t, &last);
+  vex_list_remove(first, last, t);
+  t->place = VEX_NOWHERE;
   vex_fd_waiting--;
 }
-/* A task stops waiting, and goes on in this round; after_the_rest for a limit on a
-   channel. */
-static void vex_woke(vex_Task *t, int after_the_rest) {
-  vex_timer_remove(t);
-  t->fd = -1;
-  t->until = -1;
+/* A task that stopped waiting goes on in this round, by order: when it started waiting. */
+static void vex_woke(vex_Task *t, uint64_t order) {
   vex_woken.items = vex_grow(vex_woken.items, &vex_woken.size, vex_woken.length + 1, sizeof *vex_woken.items);
   vex_woken.items[vex_woken.length].task = t;
-  vex_woken.items[vex_woken.length++].order = t->since | (after_the_rest ? UINT64_C(1) << 63 : 0);
+  vex_woken.items[vex_woken.length++].order = order;
 }
 /* fd is ready, for reading or writing: the tasks waiting on it for that go on. */
 static void vex_fd_woke(int fd, int in, int out) {
@@ -15327,45 +15345,45 @@ static void vex_fd_woke(int fd, int in, int out) {
   while (in && w->in) {
     vex_Task *t = w->in;
     vex_fd_remove(t);
-    vex_woke(t, 0);
+    vex_woke(t, vex_timer_remove(t));
   }
   while (out && w->out) {
     vex_Task *t = w->out;
     vex_fd_remove(t);
-    vex_woke(t, 0);
+    vex_woke(t, vex_timer_remove(t));
   }
   while ((in || out) && w->both) {
     vex_Task *t = w->both;
     vex_fd_remove(t);
-    vex_woke(t, 0);
+    vex_woke(t, vex_timer_remove(t));
   }
   vex_fd_update(fd);
 }
-/* A task starts waiting, for what its step said. */
-static void vex_wait_start(vex_Task *t) {
-  t->since = vex_waits++;
-  t->timed_out = 0;
-  if (t->until >= 0) vex_timer_add(t);
-  if (t->fd >= 0) vex_fd_add(t);
-}
-static void vex_chan_wake(struct vex_Chan *c, vex_Task *t);
-/* The first task in vex_timers, whose time came: it goes on, and no longer waits for its
-   descriptor or its channel. */
-static void vex_timer_over(vex_Task *t) {
-  vex_timer_remove(t);
-  if (t->parked) {
-    vex_chan_wake(t->parked, t);
-    t->timed_out = 1;
-    vex_woke(t, 1);
-    return;
-  }
-  if (t->fd >= 0) {
-    int fd = t->fd;
+/* A task leaves its place, and vex_timers: gives when it started waiting. One taken off a
+   channel is woken, to take what came there. */
+static void vex_chan_leave(vex_Task *t);
+static uint64_t vex_task_leave(vex_Task *t) {
+  int place = t->place, fd = t->on.fd;
+  if (place == VEX_READY) vex_list_remove(&vex_ready.first, &vex_ready.last, t);
+  else if (place >= VEX_TO_READ && place <= VEX_TO_READ_OR_WRITE) {
     vex_fd_remove(t);
     vex_fd_update(fd);
-    t->timed_out = 1;
-  }
-  vex_woke(t, 0);
+  } else if (place == VEX_TO_RECEIVE || place == VEX_TO_SEND) vex_chan_leave(t);
+  t->place = VEX_NOWHERE;
+  return vex_timer_remove(t);
+}
+/* What a waiting task waits for came: it goes on, after the tasks ready before it. */
+static void vex_go_on(vex_Task *t) {
+  vex_task_leave(t);
+  vex_ready_push(t);
+}
+/* The first task in vex_timers, or vex_yields, whose time came: it goes on, and no longer waits for its
+   descriptor, its channel or its task. Those whose limit on a channel is over go on last. */
+static void vex_timer_over(vex_Task *t) {
+  int place = t->place;
+  uint64_t since = vex_task_leave(t);
+  t->timed_out = place != VEX_NOWHERE;
+  vex_woke(t, since | (place == VEX_TO_RECEIVE || place == VEX_TO_SEND ? UINT64_C(1) << 63 : 0));
 }
 /* Reads what the back end says is ready, waiting at most timeout milliseconds (-1: until
    something is). */
@@ -15449,50 +15467,73 @@ static void vex_io_end(void) {
   free(vex_fds.items);
   free(vex_polled.items);
   free(vex_timers.items);
+  free(vex_yields.items);
   free(vex_woken.items);
   free(vex_pollfds);
   memset(&vex_fds, 0, sizeof vex_fds);
   memset(&vex_polled, 0, sizeof vex_polled);
   memset(&vex_timers, 0, sizeof vex_timers);
+  memset(&vex_yields, 0, sizeof vex_yields);
   memset(&vex_woken, 0, sizeof vex_woken);
   vex_pollfds = 0;
   vex_pollfds_size = 0;
 }
 /* spawn: a new task running frame, after the tasks ready before it. It is on the heap,
-   like its frame, and freed with it by the await that takes its result. The frame
-   spawning it owns it until then: a stopped program cancels it with that frame. */
+   like its frame, and freed with it by the await that takes its result. The running task
+   owns it until then: cancelled, it cancels it first. */
 __attribute__((unused)) static vex_Task *vex_spawn(vex_Frame *frame) {
-  vex_Task *t = vex_alloc(sizeof *t);
-  memset(t, 0, sizeof *t);
+  vex_Task *t = vex_alloc(sizeof *t), *next = vex_running->children;
+  /* Each on its own, as they are read right after: faster than clearing the whole first. */
   t->frame = frame;
-  t->fd = -1;
-  t->until = -1;
-  t->owner = vex_running_frame;
-  t->after = vex_spawned;
-  if (vex_spawned) vex_spawned->before = t;
-  vex_spawned = t;
+  t->parent = vex_running;
+  t->children = 0;
+  t->after = next;
+  t->before = 0;
+  t->timer_at = 0;
+  t->woken = 0;
+  t->timed_out = 0;
+  t->life = VEX_AWAITED;
+  if (next) next->before = t;
+  vex_running->children = t;
   vex_ready_push(t);
   return t;
 }
 static void vex_task_free(vex_Task *t) {
   if (t->before) t->before->after = t->after;
-  else vex_spawned = t->after;
+  else t->parent->children = t->after;
   if (t->after) t->after->before = t->before;
   vex_free(t);
 }
-/* Whether t ended; if not, the running task waits for it, outside the loop's lists, and
-   t wakes it when it ends. */
-__attribute__((unused)) static int vex_task_ended(vex_Task *t) {
-  if (t->ended) return 1;
-  t->joiner = vex_running;
-  return 0;
+/* await of a task: the running one, which spawned it, waits in no list, and t wakes it when
+   it ends (vex_task_end); with a limit, its time wakes it too. */
+__attribute__((unused)) static int vex_task_ended(const vex_Task *t) { return t->life == VEX_ENDED; }
+__attribute__((unused)) static int vex_join_task(vex_Task *t) {
+  vex_running->place = VEX_TO_JOIN;
+  vex_running->on.task = t;
+  return VEX_WAIT;
 }
-/* Runs a task until it waits or ends: its frames run in a loop, not on the C stack, so
-   async calls can nest as deep as memory allows. */
+__attribute__((unused)) static int vex_join_until(vex_Task *t, int64_t time) {
+  vex_timer_add(vex_running, time);
+  return vex_join_task(t);
+}
+/* A task ended: the one awaiting it goes on, unless its time already woke it. */
+static void vex_task_end(vex_Task *t) {
+  vex_Task *p = t->parent;
+  if (t->life == VEX_DETACHED) {
+    p->frame->kind->child_ended(p->frame, t);
+    return;
+  }
+  t->life = VEX_ENDED;
+  if (p && p->place == VEX_TO_JOIN && p->on.task == t) {
+    vex_timer_remove(p);
+    vex_ready_push(p);
+  }
+}
 /* A signal came while servers stopped by one serve: each stops accepting, and the
    program stops once the last one ended. The byte the handler wrote is read, so the loop
-   does not wake for it again. */
-static void vex_signal_take(void) {
+   does not wake for it again. Not inlined: vex_stop_now is asked at each await, and this
+   would make it slower. */
+__attribute__((noinline)) static void vex_signal_take(void) {
   vex_signal_taken = 1;
   char bytes[16];
   while (vex_wake[0] >= 0 && read(vex_wake[0], bytes, sizeof bytes) > 0) {}
@@ -15510,42 +15551,32 @@ __attribute__((unused)) static void vex_drained(void) {
   vex_draining--;
   if (vex_draining <= 0 && vex_signal_taken) vex_stop = vex_signal;
 }
+/* Runs a task until it waits or ends: its frames run in a loop, not on the C stack, so
+   async calls can nest as deep as memory allows. */
 static void vex_task_run(vex_Task *t) {
   vex_Frame *f = t->frame;
   int step;
   vex_running = t;
   for (;;) {
-    vex_running_frame = f;
-    step = f->step(f);
+    step = f->kind->step(f);
     if (step == VEX_CALL) {
-      f->callee->caller = f;
-      f = f->callee;
+      vex_callee->caller = f;
+      f = vex_callee;
       /* Each await is a place where a stopped program stops: the call is cancelled
          before it starts. */
-      if (vex_stop_now()) { step = VEX_STOP; break; }
+      if (vex_stop_now()) break;
     } else if (step == VEX_DONE) {
       f->state = -1;
       if (!f->caller) break;
       /* Or with its result, before its caller takes it. */
       if (vex_stop_now()) { step = VEX_STOP; break; }
+      vex_callee = f;
       f = f->caller;
     } else break;
   }
   vex_running = 0;
-  vex_running_frame = 0;
   t->frame = f;
-  if (step == VEX_WAIT) vex_wait_start(t);
-  else if (step == VEX_DONE && t->on_end) t->on_end(t);
-  else if (step == VEX_DONE) {
-    t->ended = 1;
-    if (t->joiner && !t->joiner->joining) vex_ready_push(t->joiner);
-    /* One awaiting it with a limit goes on now, unless its time already woke it. */
-    else if (t->joiner && t->joiner->timer_at) {
-      vex_timer_remove(t->joiner);
-      t->joiner->until = -1;
-      vex_ready_push(t->joiner);
-    }
-  }
+  if (step == VEX_DONE) vex_task_end(t);
 }
 /* Channels. A channel keeps the values sent and not received yet, in the order sent, up
    to its capacity, each in the block a Maybe points to, so receive gives it as it is. Its
@@ -15611,56 +15642,30 @@ __attribute__((unused)) static vex_Chan *vex_chan_sender(vex_ChanEnd *e) {
   vex_retain(e->chan);
   return e->chan;
 }
-static void vex_park(vex_Task **first, vex_Task **last, vex_Task *t) {
-  t->chan_next = 0;
-  if (*last) (*last)->chan_next = t;
-  else *first = t;
-  *last = t;
-}
-static void vex_unpark(vex_Task **first, vex_Task **last, vex_Task *t) {
-  vex_Task *before = 0;
-  for (vex_Task *s = *first; s; before = s, s = s->chan_next)
-    if (s == t) {
-      if (before) before->chan_next = t->chan_next;
-      else *first = t->chan_next;
-      if (*last == t) *last = before;
-      t->chan_next = 0;
-      return;
-    }
-}
 /* The running task parks on c, to receive or to send, until its limit. */
 static int vex_chan_park(vex_Chan *c, int receiving, int64_t until) {
   vex_Task *t = vex_running;
-  t->parked = c;
+  t->place = receiving ? VEX_TO_RECEIVE : VEX_TO_SEND;
+  t->on.chan = c;
   t->woken = 0;
-  t->receiving = receiving;
-  if (receiving) vex_park(&c->receivers, &c->receivers_last, t);
-  else vex_park(&c->senders, &c->senders_last, t);
-  t->fd = -1;
-  t->until = until;
-  t->since = vex_waits++;
-  vex_timer_add(t);
-  return VEX_JOIN;
+  if (receiving) vex_list_add(&c->receivers, &c->receivers_last, t);
+  else vex_list_add(&c->senders, &c->senders_last, t);
+  vex_timer_add(t, until);
+  return VEX_WAIT;
 }
-/* The task parked on c, to receive or to send, goes on: what it waits for came, or its
-   limit is over. */
-static void vex_chan_wake(vex_Chan *c, vex_Task *t) {
-  if (t->receiving) vex_unpark(&c->receivers, &c->receivers_last, t);
-  else vex_unpark(&c->senders, &c->senders_last, t);
-  vex_timer_remove(t);
-  t->until = -1;
-  t->parked = 0;
-  t->woken = 1;
+static void vex_chan_leave(vex_Task *t) {
+  vex_Chan *c = t->on.chan;
+  if (t->place == VEX_TO_RECEIVE) vex_list_remove(&c->receivers, &c->receivers_last, t);
+  else vex_list_remove(&c->senders, &c->senders_last, t);
+  t->woken = t->place;
 }
 /* A task woken for what came on c is cancelled before it could run: the next one waiting
    goes on in its place, or it would wait although a value, or room, is there. */
 static void vex_chan_hand_over(vex_Chan *c, vex_Task *t) {
   if (!t->woken) return;
+  vex_Task *next = t->woken == VEX_TO_RECEIVE ? (c->length > 0 ? c->receivers : 0) : (c->length < c->capacity ? c->senders : 0);
   t->woken = 0;
-  vex_Task *next = t->receiving ? (c->length > 0 ? c->receivers : 0) : (c->length < c->capacity ? c->senders : 0);
-  if (!next) return;
-  vex_chan_wake(c, next);
-  vex_ready_push(next);
+  if (next) vex_go_on(next);
 }
 /* A TimeoutError, saying what did not happen within the limit, in milliseconds. */
 static VexError vex_timeout_error(int receiving, int64_t milliseconds) {
@@ -15696,6 +15701,7 @@ static int vex_send_step(vex_Frame *f) {
       return VEX_DONE;
     }
     F->task = vex_running;
+    if (!F->until) F->until = vex_sleep_until(F->limit);
     return vex_chan_park(c, 0, F->until);
   }
   if (c->open) {
@@ -15714,11 +15720,7 @@ static int vex_send_step(vex_Frame *f) {
   } else c->drop(F->value);
   c->length++;
   F->value = 0;
-  if (c->receivers) {
-    vex_Task *t = c->receivers;
-    vex_chan_wake(c, t);
-    vex_ready_push(t);
-  }
+  if (c->receivers) vex_go_on(c->receivers);
   F->chan = 0;
   F->task = 0;
   vex_chan_release(c);
@@ -15732,13 +15734,13 @@ static void vex_send_cancel(vex_Frame *f) {
   if (F->chan) vex_chan_release(F->chan);
   if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
 }
-/* The limit starts when the send is awaited. */
+/* The limit starts when the send is awaited: its first step runs at once, and reads the
+   clock only if it has to wait. */
 __attribute__((unused)) static vex_Frame *vex_chan_send(vex_Chan *c, void *value, int64_t within) {
   vex_F_send *F = vex_frame_new(sizeof *F, vex_send_step, vex_send_cancel);
   F->chan = c;
   F->value = value;
   F->limit = within;
-  F->until = vex_sleep_until(within);
   return &F->frame;
 }
 /* The awaiting frame takes the send's result, and frees its frame: whether it was sent,
@@ -15762,16 +15764,13 @@ static int vex_receive_step(vex_Frame *f) {
     F->result = c->items[c->first];
     c->first = (c->first + 1) % c->size;
     c->length--;
-    if (c->senders) {
-      vex_Task *t = c->senders;
-      vex_chan_wake(c, t);
-      vex_ready_push(t);
-    }
+    if (c->senders) vex_go_on(c->senders);
   } else if (late) {
     F->result = 0;
     F->error = vex_timeout_error(1, F->limit);
   } else {
     F->task = vex_running;
+    if (!F->until) F->until = vex_sleep_until(F->limit);
     return vex_chan_park(c, 1, F->until);
   }
   F->task = 0;
@@ -15793,7 +15792,6 @@ __attribute__((unused)) static vex_Frame *vex_chan_receive(vex_ChanEnd *e, void 
   F->end = e;
   F->drop = drop;
   F->limit = within;
-  F->until = vex_sleep_until(within);
   return &F->frame;
 }
 /* The awaiting frame takes the value's block, or 0 and the TimeoutError, and frees the
@@ -15928,61 +15926,30 @@ static void vex_stack_start(void) {
   sigemptyset(&a.sa_mask);
   for (int i = 0; i < 2; i++) sigaction(vex_fault_signals[i], &a, &vex_fault_before[i]);
 }
-/* A stopped task: each of its frames, from the one it stopped in to its first, releases
-   what it holds where it stopped (its cancel, by its state), the tasks it spawned and has
-   not awaited first, then is freed. */
-static void vex_cancel_task(vex_Task *t);
-static void vex_cancel_frame(vex_Frame *f) {
-  for (vex_Task *s = vex_spawned; s;) {
-    if (s->owner == f) {
-      vex_cancel_task(s);
-      vex_task_free(s);
-      s = vex_spawned;
-    } else s = s->after;
-  }
-  f->cancel(f);
-  vex_free(f);
-}
-/* A task cancelled while the program goes on leaves every place it waits in first: a
-   descriptor's list, vex_timers, a channel, the tasks woken in this round and the ready
-   queue; a task it awaits no longer wakes it. */
-static void vex_task_unwait(vex_Task *t) {
-  if (t->parked) {
-    vex_chan_wake(t->parked, t);
-    t->woken = 0;
-  }
-  if (t->fd >= 0 && t->fd < vex_fds.size) {
-    vex_FdWaits *w = &vex_fds.items[t->fd];
-    if (t->fd_before || t->fd_after || w->in == t || w->out == t || w->both == t) {
-      int fd = t->fd;
-      vex_fd_remove(t);
-      vex_fd_update(fd);
-    }
-  }
-  vex_timer_remove(t);
-  t->fd = -1;
-  t->until = -1;
-  size_t kept = 0;
-  for (size_t i = 0; i < vex_woken.length; i++)
-    if (vex_woken.items[i].task != t) vex_woken.items[kept++] = vex_woken.items[i];
-  vex_woken.length = kept;
-  for (vex_Task **p = &vex_ready.first, *before = 0; *p; before = *p, p = &(*p)->next)
-    if (*p == t) {
-      *p = t->next;
-      if (vex_ready.last == t) vex_ready.last = before;
-      t->next = 0;
-      break;
-    }
-  for (vex_Task *s = vex_spawned; s; s = s->after)
-    if (s->joiner == t) s->joiner = 0;
-}
+/* A task cancelled, because the program stops, or while it goes on: it leaves its place,
+   then each of its frames, from the one it stopped in to its first, releases what it holds
+   where it stopped (its cancel, by its state) and is freed. The tasks it spawned and has
+   not awaited are cancelled and freed before it, and before them those they spawned: in a
+   loop, not on the C stack, whatever their depth, and without looking at any other task.
+   One woken for what came on a channel hands it over (see vex_chan_hand_over); one that
+   still waited there was given nothing. */
 static void vex_cancel_task(vex_Task *t) {
-  vex_task_unwait(t);
-  for (vex_Frame *f = t->frame, *caller; f; f = caller) {
-    caller = f->caller;
-    vex_cancel_frame(f);
+  for (vex_Task *s = t;;) {
+    while (s->children) s = s->children;
+    unsigned char given = s->place == VEX_READY ? s->woken : 0;
+    vex_task_leave(s);
+    s->woken = given;
+    for (vex_Frame *f = s->frame, *caller; f; f = caller) {
+      caller = f->caller;
+      f->kind->cancel(f);
+      vex_free(f);
+    }
+    s->frame = 0;
+    if (s == t) return;
+    vex_Task *parent = s->parent;
+    vex_task_free(s);
+    s = parent;
   }
-  t->frame = 0;
 }
 /* The program was stopped: what is left was freed, so it ends by the signal itself, as
    shells expect (130 for SIGINT, 143 for SIGTERM, 129 for SIGHUP). */
@@ -15996,34 +15963,71 @@ static void vex_stopped(void) {
   raise((int)vex_stop);
   _exit(128 + (int)vex_stop);
 }
+/* Tasks can stay ready for ever, like two that send each other values, so the loop also
+   looks at the times and the descriptors the others wait for while some are ready, once
+   VEX_LOOK_EVERY microseconds passed since the last look. Tasks woken then go after those
+   ready already, so each gets its turn, and a program quicker than that runs them as if
+   the loop only looked once none is ready. Those in vex_yields still wait for that, but
+   VEX_YIELD_MOST looks at most: counted so, a small program does the same on a machine
+   busy with others.
+   Running a task can take 10 nanoseconds, and reading the clock 25, so the loop goes by the
+   last time read, vex_clock: a task reads it whenever it starts to wait with a limit. Once
+   vex_sight tasks ran and none did, the loop reads it: 128 at most, and fewer when they
+   take long. */
+#define VEX_LOOK_EVERY 1000
+#define VEX_YIELD_MOST 10
+static int64_t vex_look = 0, vex_seen = 0;
+static int vex_sight = 1;
+__attribute__((noinline)) static int vex_look_due(void) {
+  if (vex_clock == vex_seen) {
+    int64_t took = vex_now() - vex_seen;
+    if (took > 100) vex_sight = 1;
+    else if (took < 20 && vex_sight < 128) vex_sight *= 2;
+  }
+  vex_seen = vex_clock;
+  return vex_clock >= vex_look;
+}
 /* Runs the tasks until none is left, or the program is stopped. */
 static void vex_loop(void) {
-  for (;;) {
+  vex_look = vex_now() + VEX_LOOK_EVERY;
+  for (int runs = 0;;) {
     while (vex_ready.first && !vex_stop_now()) {
       vex_Task *t = vex_ready.first;
       vex_ready.first = t->next;
-      if (!vex_ready.first) vex_ready.last = 0;
+      if (t->next) t->next->prev = 0;
+      else vex_ready.last = 0;
+      t->place = VEX_NOWHERE;
       vex_task_run(t);
+      if (++runs < vex_sight && vex_clock < vex_look) continue;
+      runs = 0;
+      if (vex_look_due()) break;
     }
     if (vex_stop) return;
+    int busy = vex_ready.first != 0;
+    vex_looks += busy;
     /* No task can run, nor will. */
-    if (!vex_fd_waiting && !vex_timers.length) {
+    if (!busy && !vex_timers.length && !vex_yields.length) {
       vex_io_end();
       return;
     }
     /* In milliseconds, rounded up, so the wait never ends before the first time. */
-    int timeout = -1;
-    if (vex_timers.length) {
-      int64_t now = vex_now(), until = vex_timers.items[1].until;
-      int64_t left = until > now ? (until - now + 999) / 1000 : 0;
-      timeout = left > INT32_MAX ? INT32_MAX : (int)left;
-    }
-    /* Only times to wait for, the first one already there: nothing to ask the kernel. */
-    if (timeout != 0 || vex_fd_waiting) vex_io_wait(timeout);
-    if (vex_stop_now()) return;
+    int timeout = 0;
     int64_t now = vex_now();
+    if (!busy && !vex_yields.length) {
+      int64_t until = vex_timers.items[1].until;
+      int64_t left = until > now ? (until - now + 999) / 1000 : 0;
+      timeout = until == INT64_MAX ? -1 : left > INT32_MAX ? INT32_MAX : (int)left;
+    }
+    /* Only times to look at, and nothing to wait for: nothing to ask the kernel. */
+    if (timeout != 0 || vex_fd_waiting) {
+      vex_io_wait(timeout);
+      now = vex_now();
+    }
     while (vex_timers.length && vex_timers.items[1].until <= now) vex_timer_over(vex_timers.items[1].task);
+    while (vex_yields.length && (!busy || vex_yields.items[1].until + VEX_YIELD_MOST <= vex_looks)) vex_timer_over(vex_yields.items[1].task);
     vex_woken_go();
+    if (vex_stop_now()) return;
+    vex_look = now + VEX_LOOK_EVERY;
   }
 }
 
@@ -16681,39 +16685,46 @@ let fs_delete_directory p =
 (* ---------- Tasks, for vexc --run and the playground ----------
 
    Like a compiled program, a program run by vexc --run is made of tasks on one thread, its
-   top level the first one. A task that must wait performs Wait, with what it waits for,
-   unless it is already there (wait_ready): the scheduler keeps the rest of the task, an
-   OCaml 5 continuation, and runs the other tasks meanwhile. Once none can go on,
-   run_tasks gives what they wait for: vexc --run then waits for the first of them with
-   select(2), and the playground gives the page back until one is there. spawn starts a
-   task with start_task, after computing the call's operands in the task spawning it; an
-   await of a task that has not ended waits for Joined, which run_tasks alone looks at. *)
+   top level the first one, run in the same order as by vex_loop in the C runtime.
+   A task that must wait performs Wait, with what it waits for: the scheduler keeps the
+   rest of the task, an OCaml 5 continuation, and runs the other tasks meanwhile. Waking a
+   task costs what it waits for, never what the others do: the one that sends to a channel,
+   or that ends, wakes the one waiting for that; those with a limit are ordered by time; and
+   what only the system knows, like whether a socket can be read, is asked once for all of
+   them (came), when no task is ready, or every millisecond when some always are. With none
+   ready, vexc --run waits in select(2), and the playground gives the page back until one
+   can go on. spawn starts a task with start_task, after computing the call's operands in
+   the task spawning it. *)
 type wait =
   | Input_line  (* a line of the console's input, or its end *)
   | Output  (* the console's output can be written *)
   | Time of float  (* a time, in seconds on Unix.gettimeofday *)
-  | Turn  (* the playground's page gets a turn, every few milliseconds *)
-  | Joined of task_cell  (* a spawned task to end: run_tasks sees it, never vexc --run or the page *)
-  | Joined_until of task_cell * float  (* the same, or a time, whichever first *)
-  | Parked of parked  (* on a channel, which resumes it: run_tasks never sees it *)
+  | Turn  (* the playground's page gets a turn: nothing else runs before this task goes on *)
+  | Event of (unit -> unit) ref * float  (* what calls the function put there, like a spawned task as it ends, or a time, whichever first *)
+  | Parked of parked  (* on a channel *)
   (* a socket ready to read, or to write, or a time, or a Stop that fired, whichever first *)
   | Socket of Unix.file_descr * bool * float * stop option
   | Wired of web_socket * bool * bool * float  (* a WebSocket's descriptor to read, to write, or neither, a time, or a poke *)
-  | Drained_until of int ref * float  (* a server's connections all ended, or a time, whichever first: run_tasks sees it, never vexc --run *)
 
 type _ Effect.t += Wait : wait -> unit Effect.t
 
 let ready_tasks : (unit -> unit) Queue.t = Queue.create ()
 
+(* A task waiting: for what, until when (infinity: no limit), since when, counted in waits,
+   and the rest of it. yields: its limit was over already, at that look (looks), or none. *)
+type waiter = { task : task_ctl; what : wait; limit : float; yields : float option; since : float; rest : unit -> unit }
+
 (* A task, to cancel it while the program goes on, like a server cancels the requests
    still answered once its stop_timeout is over: gone, it is never resumed, it leaves the
-   channel it is parked on, and the tasks it spawned are cancelled with it. cleanup then
+   places it waits in, and the tasks it spawned are cancelled with it. cleanup then
    ends what it holds outside the program, like a client's WebSocket, and unwind its stack:
    while a task waits, it raises Task_cancelled where it does. *)
-type task_ctl = {
+and task_ctl = {
+  id : float;
   mutable gone : bool;
-  mutable parked_at : parked option;
-  mutable children : task_ctl list;
+  mutable waits : waiter option;
+  mutable parked_at : parked option;  (* the channel it waits on, or was woken on and did not go on yet *)
+  mutable children : task_ctl By_order.t;  (* those it spawned that have not ended *)
   parent : task_ctl option;
   mutable cleanup : unit -> unit;
   mutable unwind : unit -> unit;
@@ -16724,21 +16735,70 @@ type task_ctl = {
    does on the way must not wait, nor close again what cleanup closed. *)
 exception Task_cancelled
 
-let root_ctl = { gone = false; parked_at = None; children = []; parent = None; cleanup = ignore; unwind = ignore }
+let task_of parent id =
+  { id; gone = false; waits = None; parked_at = None; children = By_order.empty; parent; cleanup = ignore; unwind = ignore }
+
+let root_ctl = task_of None 0.
 
 (* The task running. *)
 let current_ctl = ref root_ctl
 
-(* What cancels a task spawned by the running one. *)
-let new_ctl () = { gone = false; parked_at = None; children = []; parent = Some !current_ctl; cleanup = ignore; unwind = ignore }
+(* Numbers for the tasks, and for their waits. *)
+let counted = ref 0.
 
-(* In the order they started waiting, with their task. *)
-let waiting_tasks : (wait * task_ctl * (unit -> unit)) list ref = ref []
+let next_number () =
+  counted := !counted +. 1.;
+  !counted
+
+(* What cancels a task spawned by the running one. *)
+let new_ctl () = task_of (Some !current_ctl) (next_number ())
+
+(* The tasks waiting, in up to two places: those with a limit, ordered by it, then by when
+   they started waiting; and those waiting for what only the system, or the page, knows.
+   Those whose limit is over already, like one of 0, only let the others go first: they are
+   apart, in yielding, until no task is ready, like in the C runtime's vex_yields. *)
+module Times = Set.Make (struct
+  type t = waiter
+
+  let compare a b = match Float.compare a.limit b.limit with 0 -> Float.compare a.since b.since | c -> c
+end)
+
+let times = ref Times.empty
+let yielding : waiter By_order.t ref = ref By_order.empty
+
+(* How many times the loop looked while tasks were ready. *)
+let looks = ref 0.
+let watched : waiter By_order.t ref = ref By_order.empty
+
+(* The playground: the rest of the task that gives the page a turn, run first after it. *)
+let paused : (unit -> unit) option ref = ref None
+
+(* Which of those watched can go on, asked once for all of them, waiting at most that many
+   seconds for one, or with no limit below 0. The page never waits. *)
+let came : (float -> waiter By_order.t -> waiter list) ref = ref (fun _ _ -> [])
+
+(* The last time read: whether a limit is over goes by it, and the loop reads it less
+   (run_tasks). *)
+let clock = ref 0.
+
+let now () =
+  clock := Unix.gettimeofday ();
+  !clock
+
+let limit_end (ms : int64) = now () +. (Int64.to_float ms /. 1000.)
 
 (* Whether what a task would wait for is already there, without waiting. *)
 let wait_ready : (wait -> bool) ref = ref (fun _ -> true)
 
 let wait_for w = if not (!wait_ready w) then Effect.perform (Wait w)
+
+(* Several tasks may wait for the next line: once it came, the first takes it, and the
+   others wait for the next one. *)
+let rec wait_for_line () =
+  if not (!wait_ready Input_line) then begin
+    Effect.perform (Wait Input_line);
+    wait_for_line ()
+  end
 
 (* The signal stopping vexc --run (2 for SIGINT, 15 for SIGTERM, 1 for SIGHUP), 0 until one
    came. Like a compiled program, each task then stops at its next await, or its next round
@@ -16769,26 +16829,58 @@ let stop_point () =
   take_signal ();
   if !stop_signal <> 0 then raise Task_cancelled
 
+(* A waiting task leaves every place it waits in. *)
+let leave w =
+  w.task.waits <- None;
+  if Option.is_some w.yields then yielding := By_order.remove w.since !yielding
+  else if w.limit < infinity then times := Times.remove w !times;
+  match w.what with
+  | Input_line | Output | Socket _ | Wired _ -> watched := By_order.remove w.since !watched
+  | Parked p ->
+      if p.receiving then p.on.receivers <- By_order.remove w.since p.on.receivers else p.on.senders <- By_order.remove w.since p.on.senders
+  | Event (event, _) -> event := ignore
+  | Time _ | Turn -> ()
+
+(* What a waiting task waits for came: it goes on, after the tasks ready before it. *)
+let wake w =
+  leave w;
+  Queue.push w.rest ready_tasks
+
+(* A task starts waiting. *)
+let start_waiting task what rest =
+  let limit =
+    match what with
+    | Time t | Event (_, t) | Socket (_, _, t, _) | Wired (_, _, _, t) -> t
+    | Parked p -> p.until
+    | Input_line | Output | Turn -> infinity
+  in
+  let yields = if limit <= !clock then Some !looks else None in
+  let w = { task; what; limit; yields; since = next_number (); rest } in
+  task.waits <- Some w;
+  if Option.is_some yields then yielding := By_order.add w.since w !yielding
+  else if limit < infinity then times := Times.add w !times;
+  match what with
+  | Input_line | Output | Socket _ | Wired _ -> watched := By_order.add w.since w !watched
+  | Parked p ->
+      task.parked_at <- Some p;
+      p.go_on <- (fun () -> wake w);
+      if p.receiving then p.on.receivers <- By_order.add w.since p p.on.receivers else p.on.senders <- By_order.add w.since p p.on.senders
+  | Event (event, _) -> event := fun () -> wake w
+  | Turn -> paused := Some (fun () -> leave w; rest ())
+  | Time _ -> ()
+
 (* A new task, run once the tasks before it waited or ended. An exception leaving it
    leaves run_tasks too, except Task_cancelled. *)
 let start_task ?ctl (f : unit -> unit) =
   let parent = !current_ctl in
   let ctl = match ctl with Some c -> c | None -> new_ctl () in
-  parent.children <- ctl :: parent.children;
-  let ended () = parent.children <- List.filter (fun c -> c != ctl) parent.children in
+  parent.children <- By_order.add ctl.id ctl parent.children;
+  let ended () = parent.children <- By_order.remove ctl.id parent.children in
   let resume go () =
     if not ctl.gone then begin
       current_ctl := ctl;
       go ()
     end
-  in
-  (* The rest of the task, k, runs once: as it goes on, or as it is cancelled. *)
-  let suspended (k : (unit, unit) Effect.Deep.continuation) =
-    ctl.unwind <- (fun () -> Effect.Deep.discontinue k Task_cancelled);
-    resume (fun () ->
-        ctl.parked_at <- None;
-        ctl.unwind <- ignore;
-        Effect.Deep.continue k ())
   in
   Queue.push
     (resume (fun () ->
@@ -16799,55 +16891,49 @@ let start_task ?ctl (f : unit -> unit) =
              effc =
                (fun (type a) (e : a Effect.t) ->
                  match e with
-                 | Wait (Parked p) ->
+                 | Wait what ->
+                     (* The rest of the task, k, runs once: as it goes on, or as it is cancelled. *)
                      Some
                        (fun (k : (a, unit) Effect.Deep.continuation) ->
-                         ctl.parked_at <- Some p;
-                         p.resume <- suspended k)
-                 | Wait w ->
-                     Some (fun (k : (a, unit) Effect.Deep.continuation) -> waiting_tasks := !waiting_tasks @ [ (w, ctl, suspended k) ])
+                         ctl.unwind <- (fun () -> Effect.Deep.discontinue k Task_cancelled);
+                         start_waiting ctl what
+                           (resume (fun () ->
+                                ctl.parked_at <- None;
+                                ctl.unwind <- ignore;
+                                Effect.Deep.continue k ())))
                  | _ -> None);
            }))
     ready_tasks
 
+(* The first task waiting to receive, or to send, goes on. *)
+let wake_first waiting = match By_order.min_binding_opt waiting with Some (_, p) -> p.go_on () | None -> ()
 
-(* Every task parked on a channel, in the order they started waiting: run_tasks wakes each
-   one once its limit is over, with timed_out set. *)
-let timed : parked list ref = ref []
+let wake_all waiting = By_order.iter (fun _ p -> p.go_on ()) waiting
 
-(* A task leaves the channel it is parked on. *)
-let unpark (p : parked) =
-  p.on.receivers <- List.filter (fun q -> q != p) p.on.receivers;
-  p.on.senders <- List.filter (fun q -> q != p) p.on.senders;
-  timed := List.filter (fun q -> q != p) !timed
-
-(* A parked task goes on: what it waits for came, or its limit is over. *)
-let wake (p : parked) =
-  unpark p;
-  Queue.push p.resume ready_tasks
-
-(* Cancels a task and those it spawned: none is resumed again, and each leaves the channel
-   it is parked on. Its stack, when it started, is unwound last: the finally of http_serve
-   puts back the cleanup there was before it. *)
+(* Cancels a task and those it spawned, the last one first: none is resumed again, and each
+   leaves the places it waits in. Its stack, when it started, is unwound last: the finally of
+   http_serve puts back the cleanup there was before it. *)
 let rec cancel_task ctl =
   ctl.gone <- true;
-  (match ctl.parked_at with
-  | Some p ->
-      let ch = p.on in
-      let waits = List.memq p ch.receivers || List.memq p ch.senders in
-      unpark p;
-      ctl.parked_at <- None;
-      (* Woken for what came on the channel, but cancelled before it could run: the next
-         one waiting goes on in its place, or it would wait although a value, or room, is
-         there. *)
-      if not waits then (
-        match (p.receives, ch.receivers, ch.senders) with
-        | Some true, next :: _, _ when not (Queue.is_empty ch.items) -> wake next
-        | Some false, _, next :: _ when Int64.of_int (Queue.length ch.items) < ch.capacity -> wake next
-        | _ -> ())
-  | None -> ());
-  (match ctl.parent with Some parent -> parent.children <- List.filter (fun c -> c != ctl) parent.children | None -> ());
-  List.iter cancel_task ctl.children;
+  let parked = ctl.parked_at in
+  ctl.parked_at <- None;
+  (match (ctl.waits, parked) with
+  | Some w, _ -> leave w
+  (* Woken for what came on the channel, but cancelled before it could run: the next one
+     waiting goes on in its place, or it would wait although a value, or room, is there. *)
+  | None, Some { handed = true; receiving = true; on; _ } when not (Queue.is_empty on.items) -> wake_first on.receivers
+  | None, Some { handed = true; receiving = false; on; _ } when Int64.of_int (Queue.length on.items) < on.capacity -> wake_first on.senders
+  | None, _ -> ());
+  (match ctl.parent with Some parent -> parent.children <- By_order.remove ctl.id parent.children | None -> ());
+  let rec cancel_children () =
+    match By_order.max_binding_opt ctl.children with
+    | Some (id, child) ->
+        ctl.children <- By_order.remove id ctl.children;
+        cancel_task child;
+        cancel_children ()
+    | None -> ()
+  in
+  cancel_children ();
   ctl.cleanup ();
   ctl.unwind ()
 
@@ -16855,17 +16941,20 @@ let rec cancel_task ctl =
    playground JavaScript frees them. *)
 let clear_tasks () =
   Queue.clear ready_tasks;
-  waiting_tasks := [];
-  timed := []
+  times := Times.empty;
+  yielding := By_order.empty;
+  watched := By_order.empty;
+  paused := None;
+  root_ctl.children <- By_order.empty;
+  current_ctl := root_ctl
 
 (* The running task waits on ch, until a time, and is woken by a task that sends or makes
-   room, or by its limit: whether its limit is over. *)
-let park (ch : chan) ~receiving until =
-  let p = { resume = ignore; timed_out = false; on = ch; until; gone = (fun () -> false); receives = Some receiving } in
-  if receiving then ch.receivers <- ch.receivers @ [ p ] else ch.senders <- ch.senders @ [ p ];
-  timed := !timed @ [ p ];
+   room, or by its limit: where it waited, with whether its limit is over. *)
+let park (ch : chan) ~receiving ~handed until =
+  let ctl = !current_ctl in
+  let p = { on = ch; receiving; handed; until; gone = (fun () -> ctl.gone); go_on = ignore; timed_out = false } in
   Effect.perform (Wait (Parked p));
-  p.timed_out
+  p
 
 (* A TimeoutError, saying what did not happen within the limit, like a compiled program. *)
 let timeout_error ~receiving (ms : int64) =
@@ -16876,75 +16965,118 @@ let timeout_error ~receiving (ms : int64) =
          if receiving then sprintf "Nothing was received within %Ld millisecond%s." ms s
          else sprintf "The channel stayed full for %Ld millisecond%s, so the value was not sent." ms s ))
 
-let limit_end (ms : int64) = Unix.gettimeofday () +. (Int64.to_float ms /. 1000.)
-
 (* sender.send(value =, within =): waits while the channel is full, up to the limit, then
    puts the value in it, and wakes the first task waiting to receive. Once the limit is
-   over, the value is not sent. *)
+   over, the value is not sent. The clock is only read, for until, if the task waits. *)
 let chan_send (ch : chan) (v : value) (ms : int64) =
-  let until = limit_end ms in
-  let rec go late =
-    if Int64.of_int (Queue.length ch.items) >= ch.capacity then
-      if late then timeout_error ~receiving:false ms else go (park ch ~receiving:false until)
-    else begin
+  let rec go until late =
+    if Int64.of_int (Queue.length ch.items) < ch.capacity then begin
       Queue.push v ch.items;
-      (match ch.receivers with p :: _ -> wake p | [] -> ());
+      wake_first ch.receivers;
       V_ok V_nothing
     end
-  in
-  go false
+    else if late then timeout_error ~receiving:false ms
+    else wait (if until = 0. then limit_end ms else until)
+  and wait until = go until (park ch ~receiving:false ~handed:true until).timed_out in
+  go 0. false
 
 (* channel.receive(within =): the next value, waiting for one up to the limit, and wakes
    the first task waiting to send. A value there when the limit is over still wins. *)
 let chan_receive (ch : chan) (ms : int64) =
-  let until = limit_end ms in
-  let rec go late =
+  let rec go until late =
     match Queue.take_opt ch.items with
     | Some v ->
-        (match ch.senders with p :: _ -> wake p | [] -> ());
+        wake_first ch.senders;
         V_ok v
-    | None -> if late then timeout_error ~receiving:true ms else go (park ch ~receiving:true until)
-  in
-  go false
+    | None -> if late then timeout_error ~receiving:true ms else wait (if until = 0. then limit_end ms else until)
+  and wait until = go until (park ch ~receiving:true ~handed:true until).timed_out in
+  go 0. false
 
-(* Runs the tasks until each one ended or waits: gives what they wait for, nothing once
-   they all ended. A task waiting for Turn goes on at the next call, after the page's turn. *)
-let run_tasks () =
-  let turns, others = List.partition (fun (w, _, _) -> w = Turn) !waiting_tasks in
-  waiting_tasks := others;
-  List.iter (fun (_, _, k) -> Queue.push k ready_tasks) turns;
-  let ready = function
-    | Joined c -> c.task_result <> None
-    | Joined_until (c, t) -> c.task_result <> None || Unix.gettimeofday () >= t
-    | Drained_until (n, t) -> !n = 0 || Unix.gettimeofday () >= t
-    | Turn -> false
-    | w -> !wait_ready w
+(* What the tasks came to: none can go on, nor will, since they ended, or wait for each
+   other; or, in the playground, which never blocks: the page gets a turn; or the first time
+   one waits for, infinity when they only wait for the page. *)
+type pause = Over | Page_turn | Until of float
+
+(* While tasks are ready, one after the other, the loop still looks at what the others wait
+   for once this many seconds passed since it last did, and yielding ones wait for that many
+   looks at most, like in the C runtime. It goes by the last time a task read, and reads it
+   when none did for eight of them. *)
+let look_every = 0.001
+let yield_most = 10.
+let runs_unread = 8
+
+(* The playground: when the page gets its next turn. *)
+let turn_ends = ref infinity
+
+(* Looks once at what every task waits for: those that can go on are ready, in the order
+   they started waiting, those whose limit on a channel is over last. *)
+let look timeout =
+  let busy = not (Queue.is_empty ready_tasks) in
+  if busy then looks := !looks +. 1.;
+  let woken = if timeout = 0. && By_order.is_empty !watched then [] else !came timeout !watched in
+  List.iter leave woken;
+  let time = now () in
+  let over w =
+    leave w;
+    match w.what with Parked p -> p.timed_out <- true | _ -> ()
   in
-  let rec go () =
+  let rec limits woken =
+    match Times.min_elt_opt !times with Some w when w.limit <= time -> over w; limits (w :: woken) | _ -> yields woken
+  and yields woken =
+    match By_order.min_binding_opt !yielding with
+    | Some (_, ({ yields = Some at; _ } as w)) when (not busy) || at +. yield_most <= !looks -> over w; yields (w :: woken)
+    | _ -> woken
+  in
+  let last w = match w.what with Parked _ -> 1 | _ -> 0 in
+  match limits woken with
+  | [ w ] -> Queue.push w.rest ready_tasks
+  | woken ->
+      List.sort (fun a b -> match Int.compare (last a) (last b) with 0 -> Float.compare a.since b.since | c -> c) woken
+      |> List.iter (fun w -> Queue.push w.rest ready_tasks)
+
+(* Runs the tasks until none can go on. blocking: when all of them wait, waits with them. *)
+let run_tasks ~blocking : pause =
+  let next_look = ref (now () +. look_every) in
+  let rec go seen runs =
     take_signal ();
-    if !stop_signal <> 0 then (clear_tasks (); []) else
-    let over, still = List.partition (fun (w, _, _) -> ready w) (List.filter (fun (_, ctl, _) -> not ctl.gone) !waiting_tasks) in
-    waiting_tasks := still;
-    List.iter (fun (_, _, k) -> Queue.push k ready_tasks) over;
-    if Queue.is_empty ready_tasks then begin
-      (* The tasks parked on a channel whose limit is over, in the order they started waiting. *)
-      let now = Unix.gettimeofday () in
-      match List.filter (fun p -> p.until <= now) !timed with
-      | [] ->
-          List.filter_map
-            (function Joined _ -> None | Drained_until (_, t) | Joined_until (_, t) -> Some (Time t) | w -> Some w)
-            (List.map (fun (w, _, _) -> w) !waiting_tasks)
-          @ List.filter_map (fun p -> if p.until < infinity then Some (Time p.until) else None) !timed
-      | over ->
-          List.iter (fun p -> wake p; p.timed_out <- true) over;
-          go ()
-    end
-    else begin
-      (Queue.pop ready_tasks) ();
-      go ()
-    end
+    if !stop_signal <> 0 then (clear_tasks (); Over)
+    else if Option.is_some !paused then Page_turn
+    else
+      match Queue.take_opt ready_tasks with
+      | Some task ->
+          task ();
+          let unread = !clock = seen in
+          if unread && runs < runs_unread then go seen (runs + 1)
+          else begin
+            let time = if unread then now () else !clock in
+            if time >= !turn_ends then Page_turn
+            else begin
+              if time >= !next_look then begin
+                look 0.;
+                next_look := !clock +. look_every
+              end;
+              go !clock 1
+            end
+          end
+      | None -> (
+          match Times.min_elt_opt !times with
+          | None when By_order.is_empty !watched && By_order.is_empty !yielding -> Over
+          | first ->
+              let limit = match first with Some w -> w.limit | None -> infinity in
+              let at_once = (not blocking) || not (By_order.is_empty !yielding) in
+              look (if at_once then 0. else if limit = infinity then -1. else max 0. (limit -. now ()));
+              if Queue.is_empty ready_tasks && not blocking then Until limit
+              else begin
+                next_look := !clock +. look_every;
+                go !clock 1
+              end)
   in
-  go ()
+  match !paused with
+  | Some rest ->
+      paused := None;
+      rest ();
+      go !clock 1
+  | None -> go !clock 1
 
 (* vexc --run's console input, read with Unix.read into a buffer of its own rather than an
    in_channel's, so select(2) tells whether the next line can be read. *)
@@ -16968,44 +17100,57 @@ let fd_ready ?(write = false) fd =
   | r, w, _ -> r <> [] || w <> []
   | exception Unix.Unix_error _ -> true
 
+let fired = function Some (s : stop) -> s.fired | None -> false
+
 let native_ready = function
   | Input_line ->
       let rec go () = stdin_has_line () || (fd_ready Unix.stdin && (stdin_fill (); go ())) in
       go ()
   | Output -> fd_ready ~write:true Unix.stdout
-  | Time t -> Unix.gettimeofday () >= t
-  | Turn -> true
-  | Joined c -> c.task_result <> None
-  | Joined_until (c, t) -> c.task_result <> None || Unix.gettimeofday () >= t
-  | Drained_until (n, t) -> !n = 0 || Unix.gettimeofday () >= t
-  | Socket (fd, write, until, stop) ->
-      (match stop with Some s -> s.fired | None -> false) || Unix.gettimeofday () >= until || fd_ready ~write fd
-  | Wired (ws, reading, writing, until) -> (
-      ws.w_poked
-      || (match ws.w_stop with Some s -> s.fired && ws.w_why = None | None -> false)
-      || (match ws.w_taker with Some (_, gone) -> gone () | None -> false)
-      || (match ws.w_turn with Some (_, gone) -> gone () | None -> false)
-      || Unix.gettimeofday () >= until
-      || match ws.w_fd with Some fd -> (reading && fd_ready fd) || (writing && fd_ready ~write:true fd) | None -> false)
-  | Parked _ -> false
-
-(* Waits until one of the waits is over. *)
-let native_block waits =
-  let sockets write =
-    List.filter_map
-      (function
-        | Socket (fd, w, _, _) when w = write -> Some fd
-        | Wired (ws, reading, writing, _) when if write then writing else reading -> ws.w_fd
-        | _ -> None)
-      waits
-  in
-  let reads = (if List.mem Input_line waits then [ Unix.stdin ] else []) @ sockets false in
-  let writes = (if List.mem Output waits then [ Unix.stdout ] else []) @ sockets true in
-  let times = List.filter_map (function Time t -> Some t | (Socket (_, _, t, _) | Wired (_, _, _, t)) when t < infinity -> Some t | _ -> None) waits in
-  let timeout = match times with [] -> -1.0 | t :: rest -> max 0.0 (List.fold_left min t rest -. Unix.gettimeofday ()) in
-  try ignore (Unix.select reads writes [] timeout) with Unix.Unix_error (Unix.EINTR, _, _) -> ()
+  | Socket (fd, write, until, stop) -> fired stop || Unix.gettimeofday () >= until || fd_ready ~write fd
+  | Time _ | Turn | Event _ | Parked _ | Wired _ -> false
 
 let () = wait_ready := native_ready
+
+(* Asks select(2) once for every descriptor the tasks wait on. *)
+let native_came timeout (watched : waiter By_order.t) : waiter list =
+  let gone = function Some (_, gone) -> gone () | None -> false in
+  (* What the system has no part in. *)
+  let already w =
+    match w.what with
+    | Input_line -> stdin_has_line ()
+    | Socket (_, _, _, stop) -> fired stop
+    | Wired (ws, _, _, _) -> ws.w_poked || (fired ws.w_stop && ws.w_why = None) || gone ws.w_taker || gone ws.w_turn
+    | _ -> false
+  in
+  (* The descriptors a task waits to read, then to write. *)
+  let descriptors w =
+    match w.what with
+    | Input_line -> ([ Unix.stdin ], [])
+    | Output -> ([], [ Unix.stdout ])
+    | Socket (fd, write, _, _) -> if write then ([], [ fd ]) else ([ fd ], [])
+    | Wired ({ w_fd = Some fd; _ }, reading, writing, _) -> ((if reading then [ fd ] else []), if writing then [ fd ] else [])
+    | _ -> ([], [])
+  in
+  let now, others = List.partition already (List.map snd (By_order.bindings watched)) in
+  let asked = List.map (fun w -> (w, descriptors w)) others in
+  let reads = List.concat_map (fun (_, (r, _)) -> r) asked and writes = List.concat_map (fun (_, (_, w)) -> w) asked in
+  (* A day at most: some systems refuse much longer, and the loop then only looks again. *)
+  let timeout = if now <> [] then 0. else if timeout < 0. then -1. else min timeout 86400. in
+  let can =
+    match Unix.select reads writes [] timeout with
+    | [], [], _ -> fun _ -> false
+    | r, w, _ ->
+        let set l = let t = Hashtbl.create 16 in List.iter (fun fd -> Hashtbl.replace t fd ()) l; t in
+        let r = set r and w = set w in
+        fun (reads, writes) -> List.exists (Hashtbl.mem r) reads || List.exists (Hashtbl.mem w) writes
+    | exception Unix.Unix_error (Unix.EINTR, _, _) -> fun _ -> false
+    (* One of them cannot be asked about: each is, on its own, and that one counts as ready. *)
+    | exception Unix.Unix_error _ -> fun (reads, writes) -> List.exists (fd_ready ~write:false) reads || List.exists (fd_ready ~write:true) writes
+  in
+  now @ List.filter_map (fun (w, d) -> if can d && (w.what <> Input_line || native_ready Input_line) then Some w else None) asked
+
+let () = came := native_came
 
 (* vexc --run's console output. A line is written at once with write(2), like by the C
    runtime's vex_output_log, not through stdout's buffer: a failure is then the result of
@@ -17020,7 +17165,7 @@ let write_output line =
       | n -> go (at + n)
       | exception Unix.Unix_error (Unix.EINTR, _, _) -> go at
       | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK), _, _) ->
-          native_block [ Output ];
+          (try ignore (Unix.select [] [ Unix.stdout ] [] (-1.)) with Unix.Unix_error (Unix.EINTR, _, _) -> ());
           go at
   in
   go 0
@@ -17306,7 +17451,7 @@ let http_parse_head head max_body =
                                 expect && minor >= 1 && (chunked || length > 0) ) ))))
   | _ -> Error 400
 
-let ms_later ms = Unix.gettimeofday () +. (Int64.to_float ms /. 1000.)
+let ms_later = limit_end
 
 let http_would_block = function Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR -> true | _ -> false
 
@@ -17372,7 +17517,7 @@ let ws_key_ok key =
   && String.index ws_digits key.[21] land 15 = 0
 
 let ws_new ~client ~max ~ping stop =
-  let place () = { items = Queue.create (); capacity = 1L; receivers = []; senders = [] } in
+  let place () = { items = Queue.create (); capacity = 1L; receivers = By_order.empty; senders = By_order.empty } in
   { w_fd = None; w_client = client; w_max = Int64.to_int (Stdlib.max 1L max); w_ping = Stdlib.max 1L ping; w_stop = stop; w_gate = place (); w_flush = place ();
     w_poked = false; w_turn = None; w_taker = None; w_handled = false; w_head = Buffer.create 14; w_in_payload = false; w_left = 0; w_mask_at = 0;
     w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_ready = None; w_out = ""; w_at = 0; w_queued = 0; w_written = 0;
@@ -17387,21 +17532,21 @@ let ws_mine holder p = match (holder, p) with Some (q, _), Some p -> q == p | _ 
 
 let ws_next_sender ws =
   if (not (ws_held ws.w_turn)) && ws.w_out = "" then
-    match ws.w_gate.senders with
-    | p :: _ -> ws.w_turn <- Some (p, p.gone); wake p
-    | [] -> ws.w_turn <- None
+    match By_order.min_binding_opt ws.w_gate.senders with
+    | Some (_, p) -> ws.w_turn <- Some (p, p.gone); p.go_on ()
+    | None -> ws.w_turn <- None
 
 let ws_next_receiver ws =
   if (not (ws_held ws.w_taker)) && ws.w_ready <> None then
-    match ws.w_gate.receivers with
-    | p :: _ -> ws.w_taker <- Some (p, p.gone); wake p
-    | [] -> ws.w_taker <- None
+    match By_order.min_binding_opt ws.w_gate.receivers with
+    | Some (_, p) -> ws.w_taker <- Some (p, p.gone); p.go_on ()
+    | None -> ws.w_taker <- None
 
 let ws_finish ws kind text =
   if ws.w_why = None then begin
     ws.w_why <- Some (kind, text);
-    List.iter wake ws.w_gate.receivers;
-    List.iter wake ws.w_gate.senders
+    wake_all ws.w_gate.receivers;
+    wake_all ws.w_gate.senders
   end
 
 let ws_lost ws how =
@@ -17444,7 +17589,7 @@ let rec ws_flush ws =
         | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK), _, _) ->
             (* With a room's messages after it, a send looks at whether its own was written:
                out may not be empty for long. *)
-            if not (Queue.is_empty ws.w_marks) then List.iter wake ws.w_flush.senders;
+            if not (Queue.is_empty ws.w_marks) then wake_all ws.w_flush.senders;
             `Full
         | exception Unix.Unix_error _ ->
             ws_lost ws ws_hung_up;
@@ -17452,7 +17597,7 @@ let rec ws_flush ws =
       else begin
         ws.w_out <- "";
         ws.w_at <- 0;
-        List.iter wake ws.w_flush.senders;
+        wake_all ws.w_flush.senders;
         match ws.w_pong with
         | Some data when not ws.w_close_sent ->
             ws.w_pong <- None;
@@ -17602,7 +17747,7 @@ let ws_hang_up ws =
        (try Unix.close fd with Unix.Unix_error _ -> ())
    | None -> ());
   ws.w_fd <- None;
-  List.iter wake ws.w_flush.senders
+  wake_all ws.w_flush.senders
 
 (* The connection ends, or was cancelled: the socket's other users see it lost. *)
 let ws_end ws =
@@ -17700,11 +17845,7 @@ let ws_error ws = match ws.w_why with Some (kind, text) -> V_error (V_message_er
 
 (* The running task waits in one of the socket's places: where it waited, and whether its limit is over. *)
 let ws_park place ~receiving until =
-  let ctl = !current_ctl in
-  let p = { resume = ignore; timed_out = false; on = place; until; gone = (fun () -> ctl.gone); receives = None } in
-  if receiving then place.receivers <- place.receivers @ [ p ] else place.senders <- place.senders @ [ p ];
-  timed := !timed @ [ p ];
-  Effect.perform (Wait (Parked p));
+  let p = park place ~receiving ~handed:false until in
   (Some p, p.timed_out)
 
 let ws_receive ?limit ws ms =
@@ -17731,7 +17872,7 @@ let ws_send ws opcode data ms =
   let rec go (p, late) =
     let mine = ws_mine ws.w_turn p in
     if mine then ws.w_turn <- None;
-    if !mark = 0 && ws.w_why = None && (mine || (ws.w_out = "" && (not (ws_held ws.w_turn)) && ws.w_gate.senders = [])) then begin
+    if !mark = 0 && ws.w_why = None && (mine || (ws.w_out = "" && (not (ws_held ws.w_turn)) && By_order.is_empty ws.w_gate.senders)) then begin
       ws_frame ws opcode data;
       mark := ws.w_queued;
       if ws_flush ws <> `Empty then ws.w_poked <- true
@@ -18000,7 +18141,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
   match listening with
   | Error name -> Error name
   | Ok fd ->
-      let count = ref 0 in
+      let count = ref 0 and none_left = ref ignore and turns = ref 0 in
       (* Each connection's task, to cancel those left once stop_timeout is over. *)
       let conns : ((unit -> unit) ref * task_ctl) list ref = ref [] in
       if stop.on_signal then begin
@@ -18028,7 +18169,9 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
           before ());
       Fun.protect ~finally:(fun () -> ctl.cleanup <- before; over ()) @@ fun () ->
       while not stop.fired do
-        wait_for (Socket (fd, false, infinity, Some stop));
+        (* Connections that keep coming still give the other tasks a turn. *)
+        incr turns;
+        if !turns land 63 = 0 then Effect.perform (Wait (Socket (fd, false, infinity, Some stop))) else wait_for (Socket (fd, false, infinity, Some stop));
         if not stop.fired then
           match Unix.accept ~cloexec:true fd with
           | c, _ ->
@@ -18048,6 +18191,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
                       ~finally:(fun () ->
                         !ended ();
                         decr count;
+                        if !count = 0 then !none_left ();
                         conns := List.filter (fun (_, x) -> x != ctl) !conns)
                       (fun () -> http_conn settings stop handler c ended))
               end
@@ -18056,7 +18200,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
       done;
       deaf ();
       (* The requests being answered have until stop_timeout, then those left are cancelled. *)
-      if !count > 0 then Effect.perform (Wait (Drained_until (count, Unix.gettimeofday () +. (Int64.to_float stop_ms /. 1000.))));
+      if !count > 0 then Effect.perform (Wait (Event (none_left, ms_later stop_ms)));
       List.iter
         (fun (ended, ctl) ->
           cancel_task ctl;
@@ -18658,7 +18802,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | Box (inner, _) | Widen (inner, _) -> eval env inner
     | Field (inner, f) -> field (eval env inner) f
     | Static_of (_, "", Some [ { value = { desc = Int n; _ }; _ } ]) ->
-        V_channel { items = Queue.create (); capacity = n; receivers = []; senders = [] }
+        V_channel { items = Queue.create (); capacity = n; receivers = By_order.empty; senders = By_order.empty }
     | Static_of (te, m, args) ->
         let f, _, _ = Hashtbl.find c.statics (te.tname, m) in
         run f (args_of env (Option.value ~default:[] args))
@@ -18675,8 +18819,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
             let ms = total_of limit in
             let until = limit_end ms in
             (* Always through the scheduler, like a compiled program: with a limit of 0, the
-               task still starts, and those cancelled do not pile up in ready_tasks. *)
-            if c.task_result = None then Effect.perform (Wait (Joined_until (c, until)));
+               task still starts. *)
+            if c.task_result = None then Effect.perform (Wait (Event (c.task_ended, until)));
             (match c.task_result with
             | Some r -> V_ok r
             | None ->
@@ -18725,7 +18869,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
               Method (r, f, args a)
           | d -> d
         in
-        let cell = { task_result = None; task_cancel = ignore } and env = !frozen in
+        let cell = { task_result = None; task_cancel = ignore; task_ended = ref ignore } and env = !frozen in
         let ctl = new_ctl () in
         cell.task_cancel <- (fun () -> cancel_task ctl);
         (* A server's port is taken already: it is given back when its task is cancelled
@@ -18733,7 +18877,10 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         (match List.assoc_opt "spawn listening" env with
         | Some (V_ok (V_socket fd)) -> ctl.cleanup <- (fun () -> Unix.close fd)
         | _ -> ());
-        start_task ~ctl (fun () -> ctl.cleanup <- ignore; cell.task_result <- Some (eval env { call with desc }));
+        start_task ~ctl (fun () ->
+            ctl.cleanup <- ignore;
+            cell.task_result <- Some (eval env { call with desc });
+            !(cell.task_ended) ());
         V_task cell
     (* Only the value of a return, run by block. *)
     | Again _ -> failwith "again outside a return"
@@ -18794,7 +18941,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         match a.body with Value b -> eval env b | Block (stmts, _) -> block env stmts)
   and joined = function
     | V_task c ->
-        if c.task_result = None then Effect.perform (Wait (Joined c));
+        if c.task_result = None then Effect.perform (Wait (Event (c.task_ended, infinity)));
         Option.get c.task_result
     | _ -> failwith "await of a task"
   and args_of env args = List.map (fun a -> (a.arg_name, eval env a.value)) args
@@ -19029,7 +19176,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | V_string s -> ( match print s with () -> V_ok V_nothing | exception Unix.Unix_error (e, _, _) -> error (output_error e))
         | _ -> failwith "Output.log")
     | "Input", "line", [] -> (
-        wait_for Input_line;
+        wait_for_line ();
         match read_input_line () with
         | Ok None -> V_ok V_none
         | Ok (Some line) -> V_ok (V_some (V_string line))
@@ -19038,7 +19185,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     (* Always through the scheduler, so even a sleep of 0 gives the other tasks a turn. *)
     | "Clock", "sleep", [ a ] ->
         let ms = total_of (eval env a.value) in
-        Effect.perform (Wait (Time (Unix.gettimeofday () +. (Int64.to_float ms /. 1000.))));
+        Effect.perform (Wait (Time (limit_end ms)));
         V_nothing
     | ("Symbol" | "Bytes" | "Path"), _, [ a ] -> (
         let items = match eval env a.value with V_list items -> items | _ -> failwith m in
@@ -19170,7 +19317,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_file p, "writer" -> ( match fs_writer p with Ok oc -> V_ok (V_file_writer oc) | Error name -> error name)
     | V_file_writer oc, "append_line" -> done_ (fs_append_line oc (text "line"))
     | V_input_reader node, "next" -> (
-        if node.state = Unread then wait_for Input_line;
+        if node.state = Unread then wait_for_line ();
         if node.state = Unread then
           node.state <-
             (match read_input_line () with
@@ -19381,8 +19528,7 @@ let interpret (prog : program) (c : checked) ~(print : string -> unit) : int =
   Sys.set_signal Sys.sigpipe Sys.Signal_ignore;
   hold_standard_files ();
   let code = start_program prog c ~print in
-  let rec go () = match run_tasks () with [] -> () | waits -> native_block waits; go () in
-  go ();
+  ignore (run_tasks ~blocking:true);
   (* Stopped: it ends by the signal itself, as shells expect. *)
   if !stop_signal <> 0 then begin
     let s, number = List.find (fun (_, n) -> n = !stop_signal) signals in
@@ -19940,7 +20086,7 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
 
 (* The playground's Run button. The program runs as tasks, like with vexc --run, but the
    page is never blocked: run_step runs them until they all wait or ended, or until they
-   ran for a few milliseconds, then gives the page back with what to do next. *)
+   ran for 30 milliseconds, then gives the page back with what to do next. *)
 type run_session = {
   out : Buffer.t;  (* printed since the page last took it *)
   lines : string Queue.t;  (* lines of input the page gave, not read yet *)
@@ -19951,8 +20097,9 @@ type run_session = {
 type run_step =
   | Finished of int  (* the exit code *)
   | Stopped of string  (* why it stopped *)
-  | Needs_input  (* waits for a line, or the end of the input *)
-  | Resume_in of float  (* seconds after which run_step goes on *)
+  (* It goes on with run_step, after that many seconds, or, for infinity, once a line of
+     input or its end is given; input: a task waits for that. *)
+  | Goes_on of { input : bool; after : float }
 
 let run_start (name : string) (src : string) : (run_session, (pos * string) list) result =
   match check_source ~layout:false name src with
@@ -19963,25 +20110,13 @@ let run_start (name : string) (src : string) : (run_session, (pos * string) list
       let session = { out = Buffer.create 256; lines = Queue.create (); input_ended = false; code = ref None } in
       let print line = Buffer.add_string session.out line; Buffer.add_char session.out '\n' in
       input_source := (fun () -> if Queue.is_empty session.lines then None else Some (Queue.pop session.lines));
-      wait_ready :=
-        (function
-          | Input_line -> session.input_ended || not (Queue.is_empty session.lines)
-          | Output -> true
-          | Time t -> Unix.gettimeofday () >= t
-          | Turn -> false
-          | Joined c -> c.task_result <> None
-          | Joined_until (c, t) -> c.task_result <> None || Unix.gettimeofday () >= t
-          | Drained_until (n, t) -> !n = 0 || Unix.gettimeofday () >= t
-          (* The playground stops a program before it waits on the network. *)
-          | Socket _ | Wired _ | Parked _ -> false);
-      (* A task computing for long gives the page a turn every 30 milliseconds. *)
-      let turn_start = ref (Unix.gettimeofday ()) in
-      on_steps :=
-        (fun () ->
-          if Unix.gettimeofday () -. !turn_start > 0.03 then begin
-            Effect.perform (Wait Turn);
-            turn_start := Unix.gettimeofday ()
-          end);
+      let has_line () = session.input_ended || not (Queue.is_empty session.lines) in
+      (* The playground stops a program before it waits on the network. *)
+      wait_ready := (function Input_line -> has_line () | Output -> true | _ -> false);
+      came := (fun _ watched -> if has_line () then List.map snd (By_order.bindings watched) else []);
+      (* A task computing for long gives the page a turn too: it then goes on before any
+         other, as if it had not stopped. *)
+      on_steps := (fun () -> if Unix.gettimeofday () >= !turn_ends then Effect.perform (Wait Turn));
       session.code <- start_program main c ~print;
       Ok session
 
@@ -19996,16 +20131,13 @@ let run_input session line =
   match line with Some l -> Queue.push l session.lines | None -> session.input_ended <- true
 
 let run_step session : run_step =
-  match run_tasks () with
-  | [] -> ( match !(session.code) with Some n -> Finished n
+  turn_ends := Unix.gettimeofday () +. 0.03;
+  let goes_on after = Goes_on { input = not (By_order.is_empty !watched); after } in
+  match run_tasks ~blocking:false with
+  | Over -> ( match !(session.code) with Some n -> Finished n
       | None -> Stopped "Every task waits, and none can go on.")
-  | waits ->
-      if List.mem Turn waits then Resume_in 0.0
-      else if List.mem Input_line waits then Needs_input
-      else (
-        match List.filter_map (function Time t -> Some t | _ -> None) waits with
-        | t :: rest -> Resume_in (max 0.0 (List.fold_left min t rest -. Unix.gettimeofday ()))
-        | [] -> Resume_in 0.0)
+  | Page_turn -> goes_on 0.0
+  | Until limit -> goes_on (max 0.0 (limit -. Unix.gettimeofday ()))
   | exception No_network ->
       clear_tasks ();
       Stopped no_network_message

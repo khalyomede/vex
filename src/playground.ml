@@ -63,8 +63,13 @@ let run (code : Js.js_string Js.t) page =
       let id = !current_run in
       let running () = !current_run = id in
       let call name args = ignore (Js.Unsafe.meth_call page name args) in
+      (* Whether the page was asked for a line, and how many steps ran: only the last one
+         says when the next one does, a line given meanwhile having started another. *)
+      let asked = ref false and steps = ref 0 in
       let rec step () =
         if running () then begin
+          incr steps;
+          let this = !steps in
           let result = Vexc.run_step session in
           let text = Vexc.run_output session in
           if text <> "" then call "output" [| Js.Unsafe.inject (Js.string text) |];
@@ -75,12 +80,18 @@ let run (code : Js.js_string Js.t) page =
           | Vexc.Stopped reason ->
               incr current_run;
               call "finish" [| Js.Unsafe.inject (Js.Unsafe.obj [| field "stopped" (Js.string reason) |]) |]
-          | Vexc.Needs_input -> call "input" [||]
-          | Vexc.Resume_in seconds -> later seconds step
+          | Vexc.Goes_on { input; after } ->
+              if input && not !asked then begin
+                asked := true;
+                call "input" [||]
+              end;
+              (* setTimeout counts to 24 days. *)
+              if after < infinity then later (min after 86400.) (fun () -> if !steps = this then step ())
         end
       in
       let give line () =
         if running () then begin
+          asked := false;
           Vexc.run_input session line;
           step ()
         end

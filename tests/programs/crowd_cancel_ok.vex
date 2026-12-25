@@ -1,0 +1,100 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+
+// Cancelling a crowd takes time for each task cancelled, however many others wait: 200
+// rows of 200 people, who sleep, wait to send to one full channel, or each await a task of their own.
+// ends within 10000 ms
+enumerable Wait {
+    Sleeping
+    Sending
+    Awaiting
+}
+
+type Crowd {
+    numbers: List<Integer>
+}
+
+// As many people as asked for, added to those there.
+function (crowd: Crowd) grown(size: Integer): Crowd {
+    return match crowd.numbers.length().equals(value = size) {
+        Boolean.True -> crowd
+        Boolean.False -> {
+            return again Crowd(numbers = crowd.numbers.append(value = crowd.numbers.length())).grown(size = size)
+        }
+    }
+}
+
+async function (crowd: Crowd) nap(person: Integer): Integer {
+    await Clock.sleep(duration = Duration(value = 60, unit = DurationUnit.Seconds))
+
+    return person
+}
+
+async function (crowd: Crowd) stay(wait: Wait, person: Integer, full: Sender<Integer>): Integer {
+    return match wait {
+        Wait.Sleeping -> await crowd.nap(person = person)
+        Wait.Sending -> match await full.send(value = person, within = Duration(value = 60, unit = DurationUnit.Seconds)) {
+            Result.Ok -> person
+            Result.Error -> 0
+        }
+        Wait.Awaiting -> {
+            variable napping: Task<Integer> = spawn crowd.nap(person = person)
+
+            yield await napping
+        }
+    }
+}
+
+async function (crowd: Crowd) row(wait: Wait, full: Sender<Integer>): List<Integer> {
+    variable staying: List<Task<Integer>> = crowd.numbers.map(with = function (person: Integer): Task<Integer> {
+        return spawn crowd.stay(wait = wait, person = person, full = full)
+    })
+
+    return await staying.all()
+}
+
+async function (crowd: Crowd) rows(wait: Wait): List<List<Integer>> {
+    variable full: Channel<Integer> = Channel<Integer>(capacity = 1)
+    variable to_full: Sender<Integer> = full.sender()
+
+    variable staying: List<Task<List<Integer>>> = crowd.numbers.map(with = function (row: Integer): Task<List<Integer>> {
+        return spawn crowd.row(wait = wait, full = to_full)
+    })
+
+    return await staying.all()
+}
+
+async function (crowd: Crowd) leaves(name: String, wait: Wait): Result<Nothing, OutputError> {
+    variable staying: Task<List<List<Integer>>> = spawn crowd.rows(wait = wait)
+
+    return match await staying(within = Duration(value = 300, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> await Output.log(message = "${name}: nobody left")
+        Result.Error -> await Output.log(message = "${name}: everybody left")
+    }
+}
+
+async function (crowd: Crowd) all(): Result<Nothing, OutputError> {
+    try await crowd.leaves(name = "sleeping", wait = Wait.Sleeping)
+    try await crowd.leaves(name = "sending", wait = Wait.Sending)
+
+    return await crowd.leaves(name = "awaiting", wait = Wait.Awaiting)
+}
+
+return match await Crowd(numbers = List<Integer>()).grown(size = 200).all() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

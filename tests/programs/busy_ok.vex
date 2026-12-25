@@ -1,0 +1,142 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+// Tasks that can always go on do not keep the others from what they wait for. Two players
+// pass each other a ball, so one of them can always go on, until a referee stops them,
+// once a wait of its own is over. The ball counts its passes: a game the referee cannot
+// stop ends too, after far more of them than the wait takes, and says so.
+enumerable Wait {
+    Sleeping
+    Receiving
+    Sending
+    Awaiting
+}
+
+union GameError {
+    OutputError
+    OverflowError
+    TimeoutError
+}
+
+type Table {
+    limit: Duration
+}
+
+// 0 is the referee's whistle, passed on to the other player.
+async function (table: Table) play(inbox: Channel<Integer>, other: Sender<Integer>, passes: Integer): Result<String, GameError> {
+    variable ball: Integer = try await inbox.receive(within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+    variable end: String = match ball.is_greater_than(value = passes) {
+        Boolean.True -> "ended before"
+        Boolean.False -> match ball.equals(value = 0) {
+            Boolean.True -> "was stopped"
+            Boolean.False -> ""
+        }
+    }
+
+    return match end.is_empty() {
+        Boolean.True -> {
+            try await other.send(value = try ball.plus(value = 1), within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+            return again await table.play(inbox = inbox, other = other, passes = passes)
+        }
+        Boolean.False -> {
+            try await other.send(value = 0, within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+            yield Result.Ok(value = end)
+        }
+    }
+}
+
+async function (table: Table) nap(duration: Duration): Boolean {
+    await Clock.sleep(duration = duration)
+
+    return Boolean.True
+}
+
+// Whether what the referee waits for ended by its limit.
+async function (table: Table) waits(wait: Wait): Result<Boolean, TimeoutError> {
+    variable silent: Channel<Integer> = Channel<Integer>(capacity = 1)
+    variable full: Sender<Integer> = silent.sender()
+
+    return match wait {
+        Wait.Sleeping -> Result.Ok(value = await table.nap(duration = table.limit))
+        Wait.Receiving -> match await silent.receive(within = table.limit) {
+            Result.Ok -> Result.Ok(value = Boolean.False)
+            Result.Error -> Result.Ok(value = Boolean.True)
+        }
+        Wait.Sending -> {
+            try await full.send(value = 1, within = table.limit)
+
+            yield match await full.send(value = 2, within = table.limit) {
+                Result.Ok -> Result.Ok(value = Boolean.False)
+                Result.Error -> Result.Ok(value = Boolean.True)
+            }
+        }
+        Wait.Awaiting -> {
+            variable long: Task<Boolean> = spawn table.nap(duration = Duration(value = 60, unit = DurationUnit.Seconds))
+
+            yield match await long(within = table.limit) {
+                Result.Ok -> Result.Ok(value = Boolean.False)
+                Result.Error -> Result.Ok(value = Boolean.True)
+            }
+        }
+    }
+}
+
+async function (table: Table) referee(wait: Wait, whistle: Sender<Integer>): Result<Boolean, TimeoutError> {
+    variable over: Boolean = try await table.waits(wait = wait)
+
+    try await whistle.send(value = 0, within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+    return Result.Ok(value = over)
+}
+
+async function (table: Table) game(name: String, wait: Wait): Result<Nothing, GameError> {
+    variable left: Channel<Integer> = Channel<Integer>(capacity = 2)
+    variable right: Channel<Integer> = Channel<Integer>(capacity = 2)
+    variable to_left: Sender<Integer> = left.sender()
+    variable to_right: Sender<Integer> = right.sender()
+
+    try await to_right.send(value = 1, within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+    variable refereeing: Task<Result<Boolean, TimeoutError>> = spawn table.referee(wait = wait, whistle = to_left)
+    variable playing: Task<Result<String, GameError>> = spawn table.play(inbox = right, other = to_left, passes = 100000000)
+    variable left_end: Result<String, GameError> = await table.play(inbox = left, other = to_right, passes = 5000000)
+    variable right_end: Result<String, GameError> = await playing
+    variable refereed: Result<Boolean, TimeoutError> = await refereeing
+    variable one: String = try left_end
+    variable two: String = try right_end
+    variable over: Boolean = try refereed
+
+    return await Output.log(message = "${name}: one player ${one}, the other ${two}, its limit was over: ${over}")
+}
+
+async function (table: Table) games(): Result<Nothing, GameError> {
+    try await table.game(name = "a sleep", wait = Wait.Sleeping)
+    try await table.game(name = "a channel with nothing", wait = Wait.Receiving)
+    try await table.game(name = "a full channel", wait = Wait.Sending)
+    try await table.game(name = "a task", wait = Wait.Awaiting)
+
+    return await Table(limit = Duration(value = 0, unit = DurationUnit.Milliseconds)).game(name = "a limit of 0", wait = Wait.Receiving)
+}
+
+return match await Table(limit = Duration(value = 10, unit = DurationUnit.Milliseconds)).games() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
