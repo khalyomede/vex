@@ -1,0 +1,3 @@
+result_ok_colon.vex:12:22
+Named arguments use '=', because ':' means "has type". Write: Result.Ok(value = ...)
+(does not compile)

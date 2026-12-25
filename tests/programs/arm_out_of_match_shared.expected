@@ -1,0 +1,3 @@
+arm_out_of_match_shared.vex:7:1
+An arm goes between the braces of a 'match', after the value it looks at. Write: match value { Boolean.True -> ... }
+(does not compile)

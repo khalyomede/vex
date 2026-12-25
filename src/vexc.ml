@@ -875,6 +875,44 @@ let parse (toks : (token * pos) array) : program =
     { desc; pos; range; ty = None }
   in
   let values = List.map (fun a -> a.value) in
+  (* Where errors say an arm is out of its match: whether what is read is the value of a
+     match, and whether the steps read are the body of a function given in that value. *)
+  let in_matched = ref false and in_given = ref false in
+  (* Reads steps with both set for them, then as they were. *)
+  let within ~given read =
+    let matched = !in_matched and before = !in_given in
+    in_matched := false;
+    in_given := given;
+    let x = read () in
+    in_matched := matched;
+    in_given := before;
+    x
+  in
+  (* The end of the arm's head starting at the token i, when an arrow follows it, or another
+     head sharing its arm on the next line: Result.Ok(value: Integer) -> *)
+  let rec arm_at i =
+    let tok k = if k < Array.length toks then fst toks.(k) else Eof in
+    match tok i with
+    | Ident name when is_upper name.[0] ->
+        let j = match (tok (i + 1), tok (i + 2)) with Sym ".", Ident _ -> i + 3 | _ -> i + 1 in
+        let rec closed k depth =
+          match tok k with
+          | Eof -> None
+          | Sym "(" -> closed (k + 1) (depth + 1)
+          | Sym ")" -> if depth = 1 then Some (k + 1) else closed (k + 1) (depth - 1)
+          | _ -> closed (k + 1) depth
+        in
+        let after =
+          match (tok j, tok (j + 1), tok (j + 2)) with
+          | Sym "(", Ident _, (Sym ":" | Sym ")") -> closed j 0
+          | _ -> Some j
+        in
+        (match after with
+         | Some k when tok k = Sym "->" -> Some j
+         | Some k when k < Array.length toks && (snd toks.(k)).line > (snd toks.(k - 1)).line && arm_at k <> None -> Some j
+         | _ -> None)
+    | _ -> None
+  in
   let describe = function
     | Ident s -> sprintf "the name '%s'" s
     | Text_lit _ -> "a text"
@@ -957,7 +995,10 @@ let parse (toks : (token * pos) array) : program =
     | Ident "try" -> before (fun e -> Try e)
     | Ident "match" ->
         advance ();
+        let matched = !in_matched in
+        in_matched := true;
         let scrutinee = expr () in
+        in_matched := matched;
         expect_sym "{";
         let arms = ref [] in
         while peek () <> Sym "}" do arms := List.rev_append (arms_sharing ()) !arms done;
@@ -991,7 +1032,7 @@ let parse (toks : (token * pos) array) : program =
     let l_ret = type_expr () in
     expect_sym "{";
     let body = ref [] in
-    while peek () <> Sym "}" && peek () <> Eof do body := stmt () :: !body done;
+    within ~given:!in_matched (fun () -> while peek () <> Sym "}" && peek () <> Eof do body := stmt () :: !body done);
     let l_end = here () in
     expect_sym "}";
     {
@@ -1131,6 +1172,8 @@ let parse (toks : (token * pos) array) : program =
                  | Ident "value", Sym "=" -> advance (); advance ()
                  | Ident _, Sym "=" when not holds_value -> advance (); advance ()
                  | _ when not holds_value -> ()
+                 | Ident _, Sym ":" ->
+                     fail (here ()) (sprintf "Named arguments use '=', because ':' means \"has type\". Write: %s.%s(value = ...)" name member)
                  | Ident a, Sym "=" ->
                      fail (here ()) (sprintf "%s.%s holds its value under the name \"value\", not \"%s\". Write: %s.%s(value = ...)" name member a name member)
                  | _ -> fail (here ()) (sprintf "The value of %s.%s is named, like every argument. Write: %s.%s(value = ...)" name member name member));
@@ -1250,7 +1293,7 @@ let parse (toks : (token * pos) array) : program =
     | Sym "{" ->
         advance ();
         let stmts = ref [] in
-        while peek () <> Sym "}" && peek () <> Eof do stmts := stmt () :: !stmts done;
+        within ~given:false (fun () -> while peek () <> Sym "}" && peek () <> Eof do stmts := stmt () :: !stmts done);
         let close = here () in
         expect_sym "}";
         Block (List.rev !stmts, close)
@@ -1311,7 +1354,19 @@ let parse (toks : (token * pos) array) : program =
          | _ -> ());
         Yield (pos, expr ())
     | Ident "from" -> fail pos "Imports must come before any other code."
-    | _ -> Expr_stmt (expr ())
+    | _ ->
+        (match arm_at !p with
+         | Some last ->
+             let head = String.concat "" (List.init (last - !p) (fun k -> match fst toks.(!p + k) with Ident s | Sym s -> s | _ -> "")) in
+             fail (up_to pos (snd toks.(last - 1)))
+               (if !in_given then
+                  sprintf
+                    "An arm goes between the braces of its 'match', and these are the braces of a function: they hold the steps it runs when it is called.\n\
+                     Close the function and the call it is given to, then open the braces of the match: match ...(... { steps }) { %s -> ... }"
+                    head
+                else sprintf "An arm goes between the braces of a 'match', after the value it looks at. Write: match value { %s -> ... }" head)
+         | None -> ());
+        Expr_stmt (expr ())
   in
   (* <T, Item>: type parameters, after a type's or a function's name. *)
   let type_params () =

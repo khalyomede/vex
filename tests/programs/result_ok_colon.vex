@@ -1,0 +1,15 @@
+platform console
+
+from vex import Integer
+from vex import Result
+from vex import String
+
+type Counter {
+    count: Integer
+}
+
+function (counter: Counter) read(): Result<Integer, String> {
+    return Result.Ok(value: counter.count)
+}
+
+return 0

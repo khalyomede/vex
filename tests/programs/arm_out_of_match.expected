@@ -1,0 +1,3 @@
+arm_out_of_match.vex:12:5
+An arm goes between the braces of a 'match', after the value it looks at. Write: match value { Result.Ok -> ... }
+(does not compile)

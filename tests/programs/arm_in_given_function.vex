@@ -1,0 +1,22 @@
+platform console
+
+from vex import Maybe
+from vex import Result
+from vex import String
+from vex import WebSocket
+from vex import WebSocketClose
+from vex import WebSocketError
+from vex import WebSocketRoom
+
+type Site {
+    room: WebSocketRoom
+}
+
+async function (site: Site) chat(socket: WebSocket): WebSocketClose {
+    return match await site.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
+        Result.Ok(value: WebSocketClose) -> value
+        Result.Error(value: WebSocketError) -> WebSocketClose(code = 4000, reason = value.message())
+    })
+}
+
+return 0

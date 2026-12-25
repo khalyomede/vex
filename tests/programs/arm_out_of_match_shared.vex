@@ -1,0 +1,10 @@
+platform console
+
+from vex import Boolean
+
+variable ready: Boolean = Boolean.True
+
+Boolean.True
+Boolean.False -> 0
+
+return 0

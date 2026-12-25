@@ -1,0 +1,16 @@
+platform console
+
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+type Counter {
+    count: Integer
+}
+
+function (counter: Counter) next(): Integer {
+    Result.Ok(value: Integer) -> value
+    Result.Error(error: OverflowError) -> 0
+}
+
+return Counter(count = 1).next()

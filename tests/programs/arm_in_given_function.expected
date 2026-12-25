@@ -1,0 +1,4 @@
+arm_in_given_function.vex:17:9
+An arm goes between the braces of its 'match', and these are the braces of a function: they hold the steps it runs when it is called.
+Close the function and the call it is given to, then open the braces of the match: match ...(... { steps }) { Result.Ok -> ... }
+(does not compile)
