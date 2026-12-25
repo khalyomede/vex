@@ -1,0 +1,6 @@
+platform console
+module app
+
+from vex import Float
+
+return 0

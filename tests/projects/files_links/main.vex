@@ -1,0 +1,61 @@
+platform console
+
+from vex import Boolean
+from vex import Directory
+from vex import File
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Result
+from vex import String
+
+type Listing {
+    folder: Directory
+}
+
+async function (listing: Listing) show(recursive: Boolean): Result<Nothing, OutputError> {
+    variable shown: String = match await listing.folder.files(recursive = recursive) {
+        Result.Ok(files: List<File>) -> files.map(with = function (file: File): String {
+            return file.path().to_string()
+        }).join(separator = ", ")
+        Result.Error -> "cannot be read"
+    }
+
+    return await Output.log(message = shown)
+}
+
+async function (listing: Listing) check(name: String): Result<Nothing, OutputError> {
+    variable there: String = match name.to_path() {
+        Result.Ok(path: Path) -> match await File(path = path).exists() {
+            Boolean.True -> "exists"
+            Boolean.False -> "leads nowhere"
+        }
+        Result.Error -> "is not a path"
+    }
+
+    return await Output.log(message = "${name} ${there}")
+}
+
+async function (listing: Listing) run(): Result<Nothing, OutputError> {
+    // Neither the links to folders, nor what they lead to
+    try await listing.show(recursive = Boolean.False)
+    try await listing.show(recursive = Boolean.True)
+
+    // A folder named by a link to it
+    try await Listing(folder = Directory(path = Path(value = "shortcut"))).show(recursive = Boolean.True)
+    try await Listing(folder = Directory(path = Path(value = "data/inner/back"))).show(recursive = Boolean.False)
+
+    // A link to a file, and links that lead nowhere
+    try await listing.check(name = "data/linked.txt")
+    try await listing.check(name = "data/broken.txt")
+    try await listing.check(name = "data/itself.txt")
+
+    return Result.Ok
+}
+
+return match await Listing(folder = Directory(path = Path(value = "data"))).run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

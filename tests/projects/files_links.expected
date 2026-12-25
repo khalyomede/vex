@@ -1,0 +1,8 @@
+data/broken.txt, data/itself.txt, data/linked.txt, data/one.txt
+data/broken.txt, data/inner/two.txt, data/itself.txt, data/linked.txt, data/one.txt
+shortcut/broken.txt, shortcut/inner/two.txt, shortcut/itself.txt, shortcut/linked.txt, shortcut/one.txt
+data/inner/back/broken.txt, data/inner/back/itself.txt, data/inner/back/linked.txt, data/inner/back/one.txt
+data/linked.txt exists
+data/broken.txt leads nowhere
+data/itself.txt leads nowhere
+exit 0

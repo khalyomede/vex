@@ -1,0 +1,8 @@
+data/loop .
+data/up ..
+data/inner/back ../../data
+data/elsewhere ../outside
+data/linked.txt ../outside/far.txt
+data/broken.txt missing.txt
+data/itself.txt itself.txt
+shortcut data

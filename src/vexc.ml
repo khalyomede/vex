@@ -341,6 +341,322 @@ let unknown_names : string list ref = ref []
 let broken_functions : (string * string) list ref = ref []
 let unless_broken n m = if List.mem (n, m) !broken_functions then raise Already_reported
 
+(* ---------- Symbols ----------
+
+   A symbol is one character as people see it: "é", "😇" or "🇫🇷", even when it is made of
+   several Unicode code points. Texts are cut into symbols by Unicode's extended grapheme
+   clusters (UAX #29). The C runtime's vex_symbol_end follows the same steps. *)
+
+(* Unicode 16.0.0, from tools/symbol_table.py: 1481 ranges of "start length value". *)
+let symbol_table =
+  "0 9 3 a 0 2 b 1 3 d 0 1 e 11 3 7f 20 3 a9 0 10 ad 0 3 ae 0 10 300 6f 64 483 6 64 591 2c 64 \
+   5bf 0 64 5c1 1 64 5c4 1 64 5c7 0 64 600 5 7 610 a 64 61c 0 3 64b 14 64 670 0 64 6d6 6 64 6dd 0 7 \
+   6df 5 64 6e7 1 64 6ea 3 64 70f 0 7 711 0 64 730 1a 64 7a6 a 64 7eb 8 64 7fd 0 64 816 3 64 \
+   81b 8 64 825 2 64 829 4 64 859 2 64 890 1 7 897 8 64 8ca 17 64 8e2 0 7 8e3 1f 64 903 0 8 \
+   915 24 40 93a 0 64 93b 0 8 93c 0 64 93e 2 8 941 7 64 949 3 8 94d 0 24 94e 1 8 951 6 64 958 7 40 \
+   962 1 64 978 7 40 981 0 64 982 1 8 995 13 40 9aa 6 40 9b2 0 40 9b6 3 40 9bc 0 64 9be 0 64 9bf 1 8 \
+   9c1 3 64 9c7 1 8 9cb 1 8 9cd 0 24 9d7 0 64 9dc 1 40 9df 0 40 9e2 1 64 9f0 1 40 9fe 0 64 a01 1 64 \
+   a03 0 8 a3c 0 64 a3e 2 8 a41 1 64 a47 1 64 a4b 2 64 a51 0 64 a70 1 64 a75 0 64 a81 1 64 a83 0 8 \
+   a95 13 40 aaa 6 40 ab2 1 40 ab5 4 40 abc 0 64 abe 2 8 ac1 4 64 ac7 1 64 ac9 0 8 acb 1 8 acd 0 24 \
+   ae2 1 64 af9 0 40 afa 5 64 b01 0 64 b02 1 8 b15 13 40 b2a 6 40 b32 1 40 b35 4 40 b3c 0 64 \
+   b3e 1 64 b40 0 8 b41 3 64 b47 1 8 b4b 1 8 b4d 0 24 b55 2 64 b5c 1 40 b5f 0 40 b62 1 64 b71 0 40 \
+   b82 0 64 bbe 0 64 bbf 0 8 bc0 0 64 bc1 1 8 bc6 2 8 bca 2 8 bcd 0 64 bd7 0 64 c00 0 64 c01 2 8 \
+   c04 0 64 c15 13 40 c2a f 40 c3c 0 64 c3e 2 64 c41 3 8 c46 2 64 c4a 2 64 c4d 0 24 c55 1 64 \
+   c58 2 40 c62 1 64 c81 0 64 c82 1 8 cbc 0 64 cbe 0 8 cbf 1 64 cc1 0 8 cc2 0 64 cc3 1 8 cc6 2 64 \
+   cca 3 64 cd5 1 64 ce2 1 64 cf3 0 8 d00 1 64 d02 1 8 d15 25 40 d3b 1 64 d3e 0 64 d3f 1 8 d41 3 64 \
+   d46 2 8 d4a 2 8 d4d 0 24 d4e 0 7 d57 0 64 d62 1 64 d81 0 64 d82 1 8 dca 0 64 dcf 0 64 dd0 1 8 \
+   dd2 2 64 dd6 0 64 dd8 6 8 ddf 0 64 df2 1 8 e31 0 64 e33 0 8 e34 6 64 e47 7 64 eb1 0 64 eb3 0 8 \
+   eb4 8 64 ec8 6 64 f18 1 64 f35 0 64 f37 0 64 f39 0 64 f3e 1 8 f71 d 64 f7f 0 8 f80 4 64 f86 1 64 \
+   f8d a 64 f99 23 64 fc6 0 64 102d 3 64 1031 0 8 1032 5 64 1039 1 64 103b 1 8 103d 1 64 1056 1 8 \
+   1058 1 64 105e 2 64 1071 3 64 1082 0 64 1084 0 8 1085 1 64 108d 0 64 109d 0 64 1100 5f 9 \
+   1160 47 a 11a8 57 b 135d 2 64 1712 3 64 1732 2 64 1752 1 64 1772 1 64 17b4 1 64 17b6 0 8 \
+   17b7 6 64 17be 7 8 17c6 0 64 17c7 1 8 17c9 a 64 17dd 0 64 180b 2 64 180e 0 3 180f 0 64 1885 1 64 \
+   18a9 0 64 1920 2 64 1923 3 8 1927 1 64 1929 2 8 1930 1 8 1932 0 64 1933 5 8 1939 2 64 1a17 1 64 \
+   1a19 1 8 1a1b 0 64 1a55 0 8 1a56 0 64 1a57 0 8 1a58 6 64 1a60 0 64 1a62 0 64 1a65 7 64 1a6d 5 8 \
+   1a73 9 64 1a7f 0 64 1ab0 1e 64 1b00 3 64 1b04 0 8 1b34 9 64 1b3e 3 8 1b42 2 64 1b6b 8 64 \
+   1b80 1 64 1b82 0 8 1ba1 0 8 1ba2 3 64 1ba6 1 8 1ba8 5 64 1be6 0 64 1be7 0 8 1be8 1 64 1bea 2 8 \
+   1bed 0 64 1bee 0 8 1bef 4 64 1c24 7 8 1c2c 7 64 1c34 1 8 1c36 1 64 1cd0 2 64 1cd4 c 64 1ce1 0 8 \
+   1ce2 6 64 1ced 0 64 1cf4 0 64 1cf7 0 8 1cf8 1 64 1dc0 3f 64 200b 0 3 200c 0 4 200d 0 65 200e 1 3 \
+   2028 6 3 203c 0 10 2049 0 10 2060 f 3 20d0 20 64 2122 0 10 2139 0 10 2194 5 10 21a9 1 10 \
+   231a 1 10 2328 0 10 2388 0 10 23cf 0 10 23e9 a 10 23f8 2 10 24c2 0 10 25aa 1 10 25b6 0 10 \
+   25c0 0 10 25fb 3 10 2600 5 10 2607 b 10 2614 71 10 2690 75 10 2708 a 10 2714 0 10 2716 0 10 \
+   271d 0 10 2721 0 10 2728 0 10 2733 1 10 2744 0 10 2747 0 10 274c 0 10 274e 0 10 2753 2 10 \
+   2757 0 10 2763 4 10 2795 2 10 27a1 0 10 27b0 0 10 27bf 0 10 2934 1 10 2b05 2 10 2b1b 1 10 \
+   2b50 0 10 2b55 0 10 2cef 2 64 2d7f 0 64 2de0 1f 64 302a 5 64 3030 0 10 303d 0 10 3099 1 64 \
+   3297 0 10 3299 0 10 a66f 3 64 a674 9 64 a69e 1 64 a6f0 1 64 a802 0 64 a806 0 64 a80b 0 64 \
+   a823 1 8 a825 1 64 a827 0 8 a82c 0 64 a880 1 8 a8b4 f 8 a8c4 1 64 a8e0 11 64 a8ff 0 64 a926 7 64 \
+   a947 a 64 a952 0 8 a953 0 64 a960 1c 9 a980 2 64 a983 0 8 a9b3 0 64 a9b4 1 8 a9b6 3 64 a9ba 1 8 \
+   a9bc 1 64 a9be 1 8 a9c0 0 64 a9e5 0 64 aa29 5 64 aa2f 1 8 aa31 1 64 aa33 1 8 aa35 1 64 aa43 0 64 \
+   aa4c 0 64 aa4d 0 8 aa7c 0 64 aab0 0 64 aab2 2 64 aab7 1 64 aabe 1 64 aac1 0 64 aaeb 0 8 aaec 1 64 \
+   aaee 1 8 aaf5 0 8 aaf6 0 64 abe3 1 8 abe5 0 64 abe6 1 8 abe8 0 64 abe9 1 8 abec 0 8 abed 0 64 \
+   ac00 0 c ac01 1a d ac1c 0 c ac1d 1a d ac38 0 c ac39 1a d ac54 0 c ac55 1a d ac70 0 c ac71 1a d \
+   ac8c 0 c ac8d 1a d aca8 0 c aca9 1a d acc4 0 c acc5 1a d ace0 0 c ace1 1a d acfc 0 c acfd 1a d \
+   ad18 0 c ad19 1a d ad34 0 c ad35 1a d ad50 0 c ad51 1a d ad6c 0 c ad6d 1a d ad88 0 c ad89 1a d \
+   ada4 0 c ada5 1a d adc0 0 c adc1 1a d addc 0 c addd 1a d adf8 0 c adf9 1a d ae14 0 c ae15 1a d \
+   ae30 0 c ae31 1a d ae4c 0 c ae4d 1a d ae68 0 c ae69 1a d ae84 0 c ae85 1a d aea0 0 c aea1 1a d \
+   aebc 0 c aebd 1a d aed8 0 c aed9 1a d aef4 0 c aef5 1a d af10 0 c af11 1a d af2c 0 c af2d 1a d \
+   af48 0 c af49 1a d af64 0 c af65 1a d af80 0 c af81 1a d af9c 0 c af9d 1a d afb8 0 c afb9 1a d \
+   afd4 0 c afd5 1a d aff0 0 c aff1 1a d b00c 0 c b00d 1a d b028 0 c b029 1a d b044 0 c b045 1a d \
+   b060 0 c b061 1a d b07c 0 c b07d 1a d b098 0 c b099 1a d b0b4 0 c b0b5 1a d b0d0 0 c b0d1 1a d \
+   b0ec 0 c b0ed 1a d b108 0 c b109 1a d b124 0 c b125 1a d b140 0 c b141 1a d b15c 0 c b15d 1a d \
+   b178 0 c b179 1a d b194 0 c b195 1a d b1b0 0 c b1b1 1a d b1cc 0 c b1cd 1a d b1e8 0 c b1e9 1a d \
+   b204 0 c b205 1a d b220 0 c b221 1a d b23c 0 c b23d 1a d b258 0 c b259 1a d b274 0 c b275 1a d \
+   b290 0 c b291 1a d b2ac 0 c b2ad 1a d b2c8 0 c b2c9 1a d b2e4 0 c b2e5 1a d b300 0 c b301 1a d \
+   b31c 0 c b31d 1a d b338 0 c b339 1a d b354 0 c b355 1a d b370 0 c b371 1a d b38c 0 c b38d 1a d \
+   b3a8 0 c b3a9 1a d b3c4 0 c b3c5 1a d b3e0 0 c b3e1 1a d b3fc 0 c b3fd 1a d b418 0 c b419 1a d \
+   b434 0 c b435 1a d b450 0 c b451 1a d b46c 0 c b46d 1a d b488 0 c b489 1a d b4a4 0 c b4a5 1a d \
+   b4c0 0 c b4c1 1a d b4dc 0 c b4dd 1a d b4f8 0 c b4f9 1a d b514 0 c b515 1a d b530 0 c b531 1a d \
+   b54c 0 c b54d 1a d b568 0 c b569 1a d b584 0 c b585 1a d b5a0 0 c b5a1 1a d b5bc 0 c b5bd 1a d \
+   b5d8 0 c b5d9 1a d b5f4 0 c b5f5 1a d b610 0 c b611 1a d b62c 0 c b62d 1a d b648 0 c b649 1a d \
+   b664 0 c b665 1a d b680 0 c b681 1a d b69c 0 c b69d 1a d b6b8 0 c b6b9 1a d b6d4 0 c b6d5 1a d \
+   b6f0 0 c b6f1 1a d b70c 0 c b70d 1a d b728 0 c b729 1a d b744 0 c b745 1a d b760 0 c b761 1a d \
+   b77c 0 c b77d 1a d b798 0 c b799 1a d b7b4 0 c b7b5 1a d b7d0 0 c b7d1 1a d b7ec 0 c b7ed 1a d \
+   b808 0 c b809 1a d b824 0 c b825 1a d b840 0 c b841 1a d b85c 0 c b85d 1a d b878 0 c b879 1a d \
+   b894 0 c b895 1a d b8b0 0 c b8b1 1a d b8cc 0 c b8cd 1a d b8e8 0 c b8e9 1a d b904 0 c b905 1a d \
+   b920 0 c b921 1a d b93c 0 c b93d 1a d b958 0 c b959 1a d b974 0 c b975 1a d b990 0 c b991 1a d \
+   b9ac 0 c b9ad 1a d b9c8 0 c b9c9 1a d b9e4 0 c b9e5 1a d ba00 0 c ba01 1a d ba1c 0 c ba1d 1a d \
+   ba38 0 c ba39 1a d ba54 0 c ba55 1a d ba70 0 c ba71 1a d ba8c 0 c ba8d 1a d baa8 0 c baa9 1a d \
+   bac4 0 c bac5 1a d bae0 0 c bae1 1a d bafc 0 c bafd 1a d bb18 0 c bb19 1a d bb34 0 c bb35 1a d \
+   bb50 0 c bb51 1a d bb6c 0 c bb6d 1a d bb88 0 c bb89 1a d bba4 0 c bba5 1a d bbc0 0 c bbc1 1a d \
+   bbdc 0 c bbdd 1a d bbf8 0 c bbf9 1a d bc14 0 c bc15 1a d bc30 0 c bc31 1a d bc4c 0 c bc4d 1a d \
+   bc68 0 c bc69 1a d bc84 0 c bc85 1a d bca0 0 c bca1 1a d bcbc 0 c bcbd 1a d bcd8 0 c bcd9 1a d \
+   bcf4 0 c bcf5 1a d bd10 0 c bd11 1a d bd2c 0 c bd2d 1a d bd48 0 c bd49 1a d bd64 0 c bd65 1a d \
+   bd80 0 c bd81 1a d bd9c 0 c bd9d 1a d bdb8 0 c bdb9 1a d bdd4 0 c bdd5 1a d bdf0 0 c bdf1 1a d \
+   be0c 0 c be0d 1a d be28 0 c be29 1a d be44 0 c be45 1a d be60 0 c be61 1a d be7c 0 c be7d 1a d \
+   be98 0 c be99 1a d beb4 0 c beb5 1a d bed0 0 c bed1 1a d beec 0 c beed 1a d bf08 0 c bf09 1a d \
+   bf24 0 c bf25 1a d bf40 0 c bf41 1a d bf5c 0 c bf5d 1a d bf78 0 c bf79 1a d bf94 0 c bf95 1a d \
+   bfb0 0 c bfb1 1a d bfcc 0 c bfcd 1a d bfe8 0 c bfe9 1a d c004 0 c c005 1a d c020 0 c c021 1a d \
+   c03c 0 c c03d 1a d c058 0 c c059 1a d c074 0 c c075 1a d c090 0 c c091 1a d c0ac 0 c c0ad 1a d \
+   c0c8 0 c c0c9 1a d c0e4 0 c c0e5 1a d c100 0 c c101 1a d c11c 0 c c11d 1a d c138 0 c c139 1a d \
+   c154 0 c c155 1a d c170 0 c c171 1a d c18c 0 c c18d 1a d c1a8 0 c c1a9 1a d c1c4 0 c c1c5 1a d \
+   c1e0 0 c c1e1 1a d c1fc 0 c c1fd 1a d c218 0 c c219 1a d c234 0 c c235 1a d c250 0 c c251 1a d \
+   c26c 0 c c26d 1a d c288 0 c c289 1a d c2a4 0 c c2a5 1a d c2c0 0 c c2c1 1a d c2dc 0 c c2dd 1a d \
+   c2f8 0 c c2f9 1a d c314 0 c c315 1a d c330 0 c c331 1a d c34c 0 c c34d 1a d c368 0 c c369 1a d \
+   c384 0 c c385 1a d c3a0 0 c c3a1 1a d c3bc 0 c c3bd 1a d c3d8 0 c c3d9 1a d c3f4 0 c c3f5 1a d \
+   c410 0 c c411 1a d c42c 0 c c42d 1a d c448 0 c c449 1a d c464 0 c c465 1a d c480 0 c c481 1a d \
+   c49c 0 c c49d 1a d c4b8 0 c c4b9 1a d c4d4 0 c c4d5 1a d c4f0 0 c c4f1 1a d c50c 0 c c50d 1a d \
+   c528 0 c c529 1a d c544 0 c c545 1a d c560 0 c c561 1a d c57c 0 c c57d 1a d c598 0 c c599 1a d \
+   c5b4 0 c c5b5 1a d c5d0 0 c c5d1 1a d c5ec 0 c c5ed 1a d c608 0 c c609 1a d c624 0 c c625 1a d \
+   c640 0 c c641 1a d c65c 0 c c65d 1a d c678 0 c c679 1a d c694 0 c c695 1a d c6b0 0 c c6b1 1a d \
+   c6cc 0 c c6cd 1a d c6e8 0 c c6e9 1a d c704 0 c c705 1a d c720 0 c c721 1a d c73c 0 c c73d 1a d \
+   c758 0 c c759 1a d c774 0 c c775 1a d c790 0 c c791 1a d c7ac 0 c c7ad 1a d c7c8 0 c c7c9 1a d \
+   c7e4 0 c c7e5 1a d c800 0 c c801 1a d c81c 0 c c81d 1a d c838 0 c c839 1a d c854 0 c c855 1a d \
+   c870 0 c c871 1a d c88c 0 c c88d 1a d c8a8 0 c c8a9 1a d c8c4 0 c c8c5 1a d c8e0 0 c c8e1 1a d \
+   c8fc 0 c c8fd 1a d c918 0 c c919 1a d c934 0 c c935 1a d c950 0 c c951 1a d c96c 0 c c96d 1a d \
+   c988 0 c c989 1a d c9a4 0 c c9a5 1a d c9c0 0 c c9c1 1a d c9dc 0 c c9dd 1a d c9f8 0 c c9f9 1a d \
+   ca14 0 c ca15 1a d ca30 0 c ca31 1a d ca4c 0 c ca4d 1a d ca68 0 c ca69 1a d ca84 0 c ca85 1a d \
+   caa0 0 c caa1 1a d cabc 0 c cabd 1a d cad8 0 c cad9 1a d caf4 0 c caf5 1a d cb10 0 c cb11 1a d \
+   cb2c 0 c cb2d 1a d cb48 0 c cb49 1a d cb64 0 c cb65 1a d cb80 0 c cb81 1a d cb9c 0 c cb9d 1a d \
+   cbb8 0 c cbb9 1a d cbd4 0 c cbd5 1a d cbf0 0 c cbf1 1a d cc0c 0 c cc0d 1a d cc28 0 c cc29 1a d \
+   cc44 0 c cc45 1a d cc60 0 c cc61 1a d cc7c 0 c cc7d 1a d cc98 0 c cc99 1a d ccb4 0 c ccb5 1a d \
+   ccd0 0 c ccd1 1a d ccec 0 c cced 1a d cd08 0 c cd09 1a d cd24 0 c cd25 1a d cd40 0 c cd41 1a d \
+   cd5c 0 c cd5d 1a d cd78 0 c cd79 1a d cd94 0 c cd95 1a d cdb0 0 c cdb1 1a d cdcc 0 c cdcd 1a d \
+   cde8 0 c cde9 1a d ce04 0 c ce05 1a d ce20 0 c ce21 1a d ce3c 0 c ce3d 1a d ce58 0 c ce59 1a d \
+   ce74 0 c ce75 1a d ce90 0 c ce91 1a d ceac 0 c cead 1a d cec8 0 c cec9 1a d cee4 0 c cee5 1a d \
+   cf00 0 c cf01 1a d cf1c 0 c cf1d 1a d cf38 0 c cf39 1a d cf54 0 c cf55 1a d cf70 0 c cf71 1a d \
+   cf8c 0 c cf8d 1a d cfa8 0 c cfa9 1a d cfc4 0 c cfc5 1a d cfe0 0 c cfe1 1a d cffc 0 c cffd 1a d \
+   d018 0 c d019 1a d d034 0 c d035 1a d d050 0 c d051 1a d d06c 0 c d06d 1a d d088 0 c d089 1a d \
+   d0a4 0 c d0a5 1a d d0c0 0 c d0c1 1a d d0dc 0 c d0dd 1a d d0f8 0 c d0f9 1a d d114 0 c d115 1a d \
+   d130 0 c d131 1a d d14c 0 c d14d 1a d d168 0 c d169 1a d d184 0 c d185 1a d d1a0 0 c d1a1 1a d \
+   d1bc 0 c d1bd 1a d d1d8 0 c d1d9 1a d d1f4 0 c d1f5 1a d d210 0 c d211 1a d d22c 0 c d22d 1a d \
+   d248 0 c d249 1a d d264 0 c d265 1a d d280 0 c d281 1a d d29c 0 c d29d 1a d d2b8 0 c d2b9 1a d \
+   d2d4 0 c d2d5 1a d d2f0 0 c d2f1 1a d d30c 0 c d30d 1a d d328 0 c d329 1a d d344 0 c d345 1a d \
+   d360 0 c d361 1a d d37c 0 c d37d 1a d d398 0 c d399 1a d d3b4 0 c d3b5 1a d d3d0 0 c d3d1 1a d \
+   d3ec 0 c d3ed 1a d d408 0 c d409 1a d d424 0 c d425 1a d d440 0 c d441 1a d d45c 0 c d45d 1a d \
+   d478 0 c d479 1a d d494 0 c d495 1a d d4b0 0 c d4b1 1a d d4cc 0 c d4cd 1a d d4e8 0 c d4e9 1a d \
+   d504 0 c d505 1a d d520 0 c d521 1a d d53c 0 c d53d 1a d d558 0 c d559 1a d d574 0 c d575 1a d \
+   d590 0 c d591 1a d d5ac 0 c d5ad 1a d d5c8 0 c d5c9 1a d d5e4 0 c d5e5 1a d d600 0 c d601 1a d \
+   d61c 0 c d61d 1a d d638 0 c d639 1a d d654 0 c d655 1a d d670 0 c d671 1a d d68c 0 c d68d 1a d \
+   d6a8 0 c d6a9 1a d d6c4 0 c d6c5 1a d d6e0 0 c d6e1 1a d d6fc 0 c d6fd 1a d d718 0 c d719 1a d \
+   d734 0 c d735 1a d d750 0 c d751 1a d d76c 0 c d76d 1a d d788 0 c d789 1a d d7b0 16 a d7cb 30 b \
+   fb1e 0 64 fe00 f 64 fe20 f 64 feff 0 3 ff9e 1 64 fff0 b 3 101fd 0 64 102e0 0 64 10376 4 64 \
+   10a01 2 64 10a05 1 64 10a0c 3 64 10a38 2 64 10a3f 0 64 10ae5 1 64 10d24 3 64 10d69 4 64 \
+   10eab 1 64 10efc 3 64 10f46 a 64 10f82 3 64 11000 0 8 11001 0 64 11002 0 8 11038 e 64 11070 0 64 \
+   11073 1 64 1107f 2 64 11082 0 8 110b0 2 8 110b3 3 64 110b7 1 8 110b9 1 64 110bd 0 7 110c2 0 64 \
+   110cd 0 7 11100 2 64 11127 4 64 1112c 0 8 1112d 7 64 11145 1 8 11173 0 64 11180 1 64 11182 0 8 \
+   111b3 2 8 111b6 8 64 111bf 0 8 111c0 0 64 111c2 1 7 111c9 3 64 111ce 0 8 111cf 0 64 1122c 2 8 \
+   1122f 2 64 11232 1 8 11234 3 64 1123e 0 64 11241 0 64 112df 0 64 112e0 2 8 112e3 7 64 11300 1 64 \
+   11302 1 8 1133b 1 64 1133e 0 64 1133f 0 8 11340 0 64 11341 3 8 11347 1 8 1134b 1 8 1134d 0 64 \
+   11357 0 64 11362 1 8 11366 6 64 11370 4 64 113b8 0 64 113b9 1 8 113bb 5 64 113c2 0 64 113c5 0 64 \
+   113c7 2 64 113ca 0 8 113cc 1 8 113ce 2 64 113d1 0 7 113d2 0 64 113e1 1 64 11435 2 8 11438 7 64 \
+   11440 1 8 11442 2 64 11445 0 8 11446 0 64 1145e 0 64 114b0 0 64 114b1 1 8 114b3 5 64 114b9 0 8 \
+   114ba 0 64 114bb 1 8 114bd 0 64 114be 0 8 114bf 1 64 114c1 0 8 114c2 1 64 115af 0 64 115b0 1 8 \
+   115b2 3 64 115b8 3 8 115bc 1 64 115be 0 8 115bf 1 64 115dc 1 64 11630 2 8 11633 7 64 1163b 1 8 \
+   1163d 0 64 1163e 0 8 1163f 1 64 116ab 0 64 116ac 0 8 116ad 0 64 116ae 1 8 116b0 7 64 1171d 0 64 \
+   1171e 0 8 1171f 0 64 11722 3 64 11726 0 8 11727 4 64 1182c 2 8 1182f 8 64 11838 0 8 11839 1 64 \
+   11930 0 64 11931 4 8 11937 1 8 1193b 3 64 1193f 0 7 11940 0 8 11941 0 7 11942 0 8 11943 0 64 \
+   119d1 2 8 119d4 3 64 119da 1 64 119dc 3 8 119e0 0 64 119e4 0 8 11a01 9 64 11a33 5 64 11a39 0 8 \
+   11a3a 0 7 11a3b 3 64 11a47 0 64 11a51 5 64 11a57 1 8 11a59 2 64 11a84 5 7 11a8a c 64 11a97 0 8 \
+   11a98 1 64 11c2f 0 8 11c30 6 64 11c38 5 64 11c3e 0 8 11c3f 0 64 11c92 15 64 11ca9 0 8 11caa 6 64 \
+   11cb1 0 8 11cb2 1 64 11cb4 0 8 11cb5 1 64 11d31 5 64 11d3a 0 64 11d3c 1 64 11d3f 6 64 11d46 0 7 \
+   11d47 0 64 11d8a 4 8 11d90 1 64 11d93 1 8 11d95 0 64 11d96 0 8 11d97 0 64 11ef3 1 64 11ef5 1 8 \
+   11f00 1 64 11f02 0 7 11f03 0 8 11f34 1 8 11f36 4 64 11f3e 1 8 11f40 2 64 11f5a 0 64 13430 f 3 \
+   13440 0 64 13447 e 64 1611e b 64 1612a 2 8 1612d 2 64 16af0 4 64 16b30 6 64 16d63 0 a 16d67 3 a \
+   16f4f 0 64 16f51 36 8 16f8f 3 64 16fe4 0 64 16ff0 1 64 1bc9d 1 64 1bca0 3 3 1cf00 2d 64 \
+   1cf30 16 64 1d165 4 64 1d16d 5 64 1d173 7 3 1d17b 7 64 1d185 6 64 1d1aa 3 64 1d242 2 64 \
+   1da00 36 64 1da3b 31 64 1da75 0 64 1da84 0 64 1da9b 4 64 1daa1 e 64 1e000 6 64 1e008 10 64 \
+   1e01b 6 64 1e023 1 64 1e026 4 64 1e08f 0 64 1e130 6 64 1e2ae 0 64 1e2ec 3 64 1e4ec 3 64 \
+   1e5ee 1 64 1e8d0 6 64 1e944 6 64 1f000 ff 10 1f10d 2 10 1f12f 0 10 1f16c 5 10 1f17e 1 10 \
+   1f18e 0 10 1f191 9 10 1f1ad 38 10 1f1e6 19 6 1f201 e 10 1f21a 0 10 1f22f 0 10 1f232 8 10 \
+   1f23c 3 10 1f249 1b1 10 1f3fb 4 64 1f400 13d 10 1f546 109 10 1f680 7f 10 1f774 b 10 1f7d5 2a 10 \
+   1f80c 3 10 1f848 7 10 1f85a 5 10 1f888 7 10 1f8ae 51 10 1f90c 2e 10 1f93c 9 10 1f947 1b8 10 \
+   1fc00 3fd 10 e0000 1f 3 e0020 5f 64 e0080 7f 3 e0100 ef 64 e01f0 e0f 3"
+
+(* The table, read once: start, end and value of each range, in order. *)
+let grapheme_ranges =
+  lazy
+    (let parts = Array.of_list (List.filter (fun s -> s <> "") (String.split_on_char ' ' symbol_table)) in
+     Array.init
+       (Array.length parts / 3)
+       (fun i ->
+         let hex k = int_of_string ("0x" ^ parts.((3 * i) + k)) in
+         (hex 0, hex 0 + hex 1, hex 2)))
+
+let grapheme_value c =
+  let table = Lazy.force grapheme_ranges in
+  let rec find lo hi =
+    if lo > hi then 0
+    else
+      let mid = (lo + hi) / 2 in
+      let a, b, v = table.(mid) in
+      if c < a then find lo (mid - 1) else if c > b then find (mid + 1) hi else v
+  in
+  find 0 (Array.length table - 1)
+
+(* The code point starting at byte i, and where the next one starts. A byte that does
+   not start a valid UTF-8 sequence counts as one code point. *)
+let utf8_decode s i =
+  let n = String.length s in
+  let b = Char.code s.[i] in
+  let cont k = i + k < n && Char.code s.[i + k] land 0xC0 = 0x80 in
+  let low k = Char.code s.[i + k] land 0x3F in
+  if b < 0x80 then (b, i + 1)
+  else if b land 0xE0 = 0xC0 && cont 1 then (((b land 0x1F) lsl 6) lor low 1, i + 2)
+  else if b land 0xF0 = 0xE0 && cont 1 && cont 2 then (((b land 0x0F) lsl 12) lor (low 1 lsl 6) lor low 2, i + 3)
+  else if b land 0xF8 = 0xF0 && cont 1 && cont 2 && cont 3 then
+    (((b land 0x07) lsl 18) lor (low 1 lsl 12) lor (low 2 lsl 6) lor low 3, i + 4)
+  else (0xFFFD, i + 1)
+
+let utf8_encode c =
+  let b = Buffer.create 4 in
+  let add x = Buffer.add_char b (Char.chr x) in
+  if c < 0x80 then add c
+  else if c < 0x800 then (add (0xC0 lor (c lsr 6)); add (0x80 lor (c land 0x3F)))
+  else if c < 0x10000 then (add (0xE0 lor (c lsr 12)); add (0x80 lor ((c lsr 6) land 0x3F)); add (0x80 lor (c land 0x3F)))
+  else begin
+    add (0xF0 lor (c lsr 18));
+    add (0x80 lor ((c lsr 12) land 0x3F));
+    add (0x80 lor ((c lsr 6) land 0x3F));
+    add (0x80 lor (c land 0x3F))
+  end;
+  Buffer.contents b
+
+(* Grapheme_Cluster_Break values, in the table's low 4 bits. *)
+let gb_cr = 1 and gb_lf = 2 and gb_control = 3 and gb_extend = 4 and gb_zwj = 5 and gb_ri = 6
+and gb_prepend = 7 and gb_spacing = 8 and gb_l = 9 and gb_v = 10 and gb_t = 11 and gb_lv = 12 and gb_lvt = 13
+
+(* Where the symbol starting at byte i ends. What came before a symbol never changes where
+   it ends, so each symbol is read on its own. *)
+let symbol_end s i =
+  let n = String.length s in
+  (* Most texts: a visible ASCII character before another ASCII one, or at the end. *)
+  if s.[i] >= ' ' && s.[i] < '\127' && (i + 1 = n || s.[i + 1] < '\128') then i + 1
+  else
+  (* Regional indicators so far, and the sequences rules GB11 and GB9c look for. *)
+  let ri = ref 0 and pictographic = ref false and after_zwj = ref false in
+  let consonant = ref false and linker = ref false in
+  let update v =
+    let gb = v land 15 and incb = v land 96 in
+    ri := if gb = gb_ri then !ri + 1 else 0;
+    if v land 16 <> 0 then (pictographic := true; after_zwj := false)
+    else if !pictographic && gb = gb_extend then ()
+    else if !pictographic && gb = gb_zwj then (pictographic := false; after_zwj := true)
+    else (pictographic := false; after_zwj := false);
+    if incb = 64 then (consonant := true; linker := false)
+    else if !consonant && incb = 32 then linker := true
+    else if !consonant && incb = 96 then ()
+    else (consonant := false; linker := false)
+  in
+  let breaks p v =
+    let a = p land 15 and b = v land 15 in
+    if a = gb_cr && b = gb_lf then false
+    else if a = gb_control || a = gb_cr || a = gb_lf then true
+    else if b = gb_control || b = gb_cr || b = gb_lf then true
+    else if a = gb_l && (b = gb_l || b = gb_v || b = gb_lv || b = gb_lvt) then false
+    else if (a = gb_lv || a = gb_v) && (b = gb_v || b = gb_t) then false
+    else if (a = gb_lvt || a = gb_t) && b = gb_t then false
+    else if b = gb_extend || b = gb_zwj || b = gb_spacing || a = gb_prepend then false
+    else if v land 96 = 64 && !consonant && !linker then false
+    else if a = gb_zwj && !after_zwj && v land 16 <> 0 then false
+    else if a = gb_ri && b = gb_ri && !ri mod 2 = 1 then false
+    else true
+  in
+  let c, j = utf8_decode s i in
+  let prev = ref (grapheme_value c) in
+  update !prev;
+  let rec go j =
+    if j >= n then j
+    else
+      let c, k = utf8_decode s j in
+      let v = grapheme_value c in
+      if breaks !prev v then j
+      else begin
+        update v;
+        prev := v;
+        go k
+      end
+  in
+  go j
+
+(* The symbols of a text, each as its own text. *)
+let symbols_of s =
+  let n = String.length s in
+  let rec go i acc = if i >= n then List.rev acc else let j = symbol_end s i in go j (String.sub s i (j - i) :: acc) in
+  go 0 []
+
+(* How many there are. *)
+let symbol_count s =
+  let n = String.length s in
+  let rec go i count = if i >= n then count else go (symbol_end s i) (count + 1) in
+  go 0 0
+
+(* The code points of a text. *)
+let codes_of s =
+  let n = String.length s in
+  let rec go i acc = if i >= n then List.rev acc else let c, j = utf8_decode s i in go j (c :: acc) in
+  go 0 []
+
+(* The symbol made of these code points: each one is a character, never 0, and together
+   they make exactly one symbol. *)
+let symbol_of_codes codes =
+  if codes = [] || List.exists (fun c -> c <= 0 || c > 0x10FFFF || (c >= 0xD800 && c <= 0xDFFF)) codes then None
+  else
+    let s = String.concat "" (List.map utf8_encode codes) in
+    if symbol_end s 0 = String.length s then Some s else None
+
+(* The error about the character at byte i, which no Vex code has there: where the character
+   starts and ends, and what is said. It is named as the reader sees it, so an accent apart
+   from its letter, "e" then U+0301, is shown with it; or by its number when nothing shows. *)
+let unexpected_character (src : string) i =
+  let c, after = utf8_decode src i in
+  let within = List.exists (fun (first, last) -> c >= first && c <= last) in
+  let gb = grapheme_value c land 15 in
+  if within [ (0xA0, 0xA0); (0x1680, 0x1680); (0x2000, 0x200A); (0x202F, 0x202F); (0x205F, 0x205F); (0x2800, 0x2800); (0x3000, 0x3000) ] then
+    (i, after, sprintf "Unexpected character U+%04X: it looks like a space, but it is another character. Write a space instead." c)
+  else if
+    gb = gb_control || gb = gb_cr || gb = gb_lf
+    || within
+         [ (0x034F, 0x034F); (0x115F, 0x1160); (0x17B4, 0x17B5); (0x180B, 0x180F); (0x200B, 0x200F); (0x3164, 0x3164);
+           (0xFE00, 0xFE0F); (0xFFA0, 0xFFA0); (0xE0000, 0xE0FFF) ]
+  then (i, after, sprintf "Unexpected character U+%04X, which does not show. Remove it." c)
+  else
+    let joins = gb = gb_extend || gb = gb_spacing in
+    let start = if joins && i > 0 && src.[i - 1] > ' ' && src.[i - 1] < '\127' then i - 1 else i in
+    if joins && start = i then (i, after, sprintf "Unexpected character U+%04X, which does not show on its own. Remove it." c)
+    else
+      let stop = symbol_end src start in
+      (start, stop, sprintf "Unexpected character '%s'." (String.sub src start (stop - start)))
+
 (* ---------- Lexer ---------- *)
 
 (* ${name} or ${name.field.field}. The checker records the type holding each field. The
@@ -691,7 +1007,9 @@ let lex (file : string) (src : string) : (token * pos) array =
       while !i < n && (is_letter src.[!i] || is_digit src.[!i]) do incr i done;
       push (Ident (String.sub src start (!i - start))) start !i
     end
-    else fail (pos_at !i) (sprintf "Unexpected character '%c'." c)
+    else
+      let start, stop, message = unexpected_character src !i in
+      fail (span start stop) message
   done;
   push Eof n n;
   Array.of_list (List.rev !tokens)
@@ -862,6 +1180,7 @@ let parse (toks : (token * pos) array) : program =
   let p = ref 0 in
   let peek () = fst toks.(!p) in
   let peek2 () = if !p + 1 < Array.length toks then fst toks.(!p + 1) else Eof in
+  let peek3 () = if !p + 2 < Array.length toks then fst toks.(!p + 2) else Eof in
   let here () = snd toks.(!p) in
   let advance () = if peek () <> Eof then incr p in
   (* From the start of [first] to the end of the last token read. *)
@@ -1617,9 +1936,11 @@ let parse (toks : (token * pos) array) : program =
         fail (here ()) (sprintf "The field \"%s\" needs a type. Write: %s: Type" fname fname);
       advance ();
       fields := (fname, fpos, type_expr ()) :: !fields;
-      (* first_name: String json "firstName": the field's key in JSON. *)
+      (* first_name: String json "firstName": the field's key in JSON. With json: String, it is
+         the next field, named json. *)
       (if peek () = Ident "json" then
          match peek2 () with
+         | Sym ":" when (match peek3 () with Text_lit _ -> false | _ -> true) -> ()
          | Text_lit parts ->
              advance ();
              let kpos = here () in
@@ -2114,34 +2435,40 @@ type unions = {
 
 let params_of u n = Option.value ~default:[] (Hashtbl.find_opt u.params_of n)
 
+(* A type with f applied to each type written in it: Map<K, V> gives Map<f K, f V>. What
+   looks for type parameters goes through it, and it lists every type, with no last case for
+   the rest: OCaml asks for a type added later here, so its parameters cannot be missed. *)
+let map_inside (f : ty -> ty) = function
+  | T_user (n, a) -> T_user (n, List.map f a)
+  | T_result (a, b) -> let a = f a in T_result (a, f b)
+  | T_async a -> T_async (f a)
+  | T_task a -> T_task (f a)
+  | T_channel a -> T_channel (f a)
+  | T_sender a -> T_sender (f a)
+  | T_list a -> T_list (f a)
+  | T_set a -> T_set (f a)
+  | T_maybe a -> T_maybe (f a)
+  | T_map (a, b) -> let a = f a in T_map (a, f b)
+  | T_entry (a, b) -> let a = f a in T_entry (a, f b)
+  | T_func (x, ps, r) -> let ps = List.map (fun (n, t) -> (n, f t)) ps in T_func (x, ps, f r)
+  | ( T_integer | T_float | T_decimal | T_symbol | T_bytes | T_path | T_file | T_directory | T_file_size | T_duration
+    | T_line_reader | T_line | T_file_writer | T_input_reader | T_input_line | T_http_server | T_http_request | T_http_response
+    | T_stop | T_web_socket | T_web_socket_room | T_string | T_boolean | T_nothing | T_exit_code | T_error _ | T_union _
+    | T_oneof _ | T_enum _ | T_param _ | T_test | T_contract _ ) as t -> t
+
+(* The types written in a type, in order: K, then V, in Map<K, V>. *)
+let types_inside t =
+  let found = ref [] in
+  ignore (map_inside (fun a -> found := a :: !found; a) t);
+  List.rev !found
+
 (* A type with its type parameters replaced: List<T> with T = Book is List<Book>. *)
 let rec subst (s : (string * ty) list) t =
   if s = [] then t
-  else
-    match t with
-    | T_param p -> ( match List.assoc_opt p s with Some t' -> t' | None -> t)
-    | T_user (n, a) -> T_user (n, List.map (subst s) a)
-    | T_result (a, b) -> T_result (subst s a, subst s b)
-    | T_async a -> T_async (subst s a)
-    | T_task a -> T_task (subst s a)
-    | T_channel a -> T_channel (subst s a)
-    | T_sender a -> T_sender (subst s a)
-    | T_list a -> T_list (subst s a)
-    | T_set a -> T_set (subst s a)
-    | T_maybe a -> T_maybe (subst s a)
-    | T_map (a, b) -> T_map (subst s a, subst s b)
-    | T_entry (a, b) -> T_entry (subst s a, subst s b)
-    | T_func (x, ps, r) -> T_func (x, List.map (fun (n, t) -> (n, subst s t)) ps, subst s r)
-    | t -> t
+  else match t with T_param p -> Option.value ~default:t (List.assoc_opt p s) | t -> map_inside (subst s) t
 
 (* Whether a type still names the type parameter p. *)
-let rec mentions p = function
-  | T_param q -> p = q
-  | T_user (_, a) -> List.exists (mentions p) a
-  | T_result (a, b) | T_map (a, b) | T_entry (a, b) -> mentions p a || mentions p b
-  | T_async a | T_task a | T_channel a | T_sender a | T_list a | T_set a | T_maybe a -> mentions p a
-  | T_func (_, ps, r) -> List.exists (fun (_, t) -> mentions p t) ps || mentions p r
-  | _ -> false
+let rec mentions p = function T_param q -> p = q | t -> List.exists (mentions p) (types_inside t)
 
 (* The type arguments of Page<Book>, by parameter: [T = Book]. *)
 let bind u n args =
@@ -2535,299 +2862,6 @@ let decimal_of_text (s : string) : (int64 * int, string) result =
           Error
             "This number has too many digits for a Decimal: without the dot, its digits must fit in 64 bits,\n\
              from -9223372036854775808 to 9223372036854775807."
-
-(* ---------- Symbols ----------
-
-   A symbol is one character as people see it: "é", "😇" or "🇫🇷", even when it is made of
-   several Unicode code points. Texts are cut into symbols by Unicode's extended grapheme
-   clusters (UAX #29). The C runtime's vex_symbol_end follows the same steps. *)
-
-(* Unicode 16.0.0, from tools/symbol_table.py: 1481 ranges of "start length value". *)
-let symbol_table =
-  "0 9 3 a 0 2 b 1 3 d 0 1 e 11 3 7f 20 3 a9 0 10 ad 0 3 ae 0 10 300 6f 64 483 6 64 591 2c 64 \
-   5bf 0 64 5c1 1 64 5c4 1 64 5c7 0 64 600 5 7 610 a 64 61c 0 3 64b 14 64 670 0 64 6d6 6 64 6dd 0 7 \
-   6df 5 64 6e7 1 64 6ea 3 64 70f 0 7 711 0 64 730 1a 64 7a6 a 64 7eb 8 64 7fd 0 64 816 3 64 \
-   81b 8 64 825 2 64 829 4 64 859 2 64 890 1 7 897 8 64 8ca 17 64 8e2 0 7 8e3 1f 64 903 0 8 \
-   915 24 40 93a 0 64 93b 0 8 93c 0 64 93e 2 8 941 7 64 949 3 8 94d 0 24 94e 1 8 951 6 64 958 7 40 \
-   962 1 64 978 7 40 981 0 64 982 1 8 995 13 40 9aa 6 40 9b2 0 40 9b6 3 40 9bc 0 64 9be 0 64 9bf 1 8 \
-   9c1 3 64 9c7 1 8 9cb 1 8 9cd 0 24 9d7 0 64 9dc 1 40 9df 0 40 9e2 1 64 9f0 1 40 9fe 0 64 a01 1 64 \
-   a03 0 8 a3c 0 64 a3e 2 8 a41 1 64 a47 1 64 a4b 2 64 a51 0 64 a70 1 64 a75 0 64 a81 1 64 a83 0 8 \
-   a95 13 40 aaa 6 40 ab2 1 40 ab5 4 40 abc 0 64 abe 2 8 ac1 4 64 ac7 1 64 ac9 0 8 acb 1 8 acd 0 24 \
-   ae2 1 64 af9 0 40 afa 5 64 b01 0 64 b02 1 8 b15 13 40 b2a 6 40 b32 1 40 b35 4 40 b3c 0 64 \
-   b3e 1 64 b40 0 8 b41 3 64 b47 1 8 b4b 1 8 b4d 0 24 b55 2 64 b5c 1 40 b5f 0 40 b62 1 64 b71 0 40 \
-   b82 0 64 bbe 0 64 bbf 0 8 bc0 0 64 bc1 1 8 bc6 2 8 bca 2 8 bcd 0 64 bd7 0 64 c00 0 64 c01 2 8 \
-   c04 0 64 c15 13 40 c2a f 40 c3c 0 64 c3e 2 64 c41 3 8 c46 2 64 c4a 2 64 c4d 0 24 c55 1 64 \
-   c58 2 40 c62 1 64 c81 0 64 c82 1 8 cbc 0 64 cbe 0 8 cbf 1 64 cc1 0 8 cc2 0 64 cc3 1 8 cc6 2 64 \
-   cca 3 64 cd5 1 64 ce2 1 64 cf3 0 8 d00 1 64 d02 1 8 d15 25 40 d3b 1 64 d3e 0 64 d3f 1 8 d41 3 64 \
-   d46 2 8 d4a 2 8 d4d 0 24 d4e 0 7 d57 0 64 d62 1 64 d81 0 64 d82 1 8 dca 0 64 dcf 0 64 dd0 1 8 \
-   dd2 2 64 dd6 0 64 dd8 6 8 ddf 0 64 df2 1 8 e31 0 64 e33 0 8 e34 6 64 e47 7 64 eb1 0 64 eb3 0 8 \
-   eb4 8 64 ec8 6 64 f18 1 64 f35 0 64 f37 0 64 f39 0 64 f3e 1 8 f71 d 64 f7f 0 8 f80 4 64 f86 1 64 \
-   f8d a 64 f99 23 64 fc6 0 64 102d 3 64 1031 0 8 1032 5 64 1039 1 64 103b 1 8 103d 1 64 1056 1 8 \
-   1058 1 64 105e 2 64 1071 3 64 1082 0 64 1084 0 8 1085 1 64 108d 0 64 109d 0 64 1100 5f 9 \
-   1160 47 a 11a8 57 b 135d 2 64 1712 3 64 1732 2 64 1752 1 64 1772 1 64 17b4 1 64 17b6 0 8 \
-   17b7 6 64 17be 7 8 17c6 0 64 17c7 1 8 17c9 a 64 17dd 0 64 180b 2 64 180e 0 3 180f 0 64 1885 1 64 \
-   18a9 0 64 1920 2 64 1923 3 8 1927 1 64 1929 2 8 1930 1 8 1932 0 64 1933 5 8 1939 2 64 1a17 1 64 \
-   1a19 1 8 1a1b 0 64 1a55 0 8 1a56 0 64 1a57 0 8 1a58 6 64 1a60 0 64 1a62 0 64 1a65 7 64 1a6d 5 8 \
-   1a73 9 64 1a7f 0 64 1ab0 1e 64 1b00 3 64 1b04 0 8 1b34 9 64 1b3e 3 8 1b42 2 64 1b6b 8 64 \
-   1b80 1 64 1b82 0 8 1ba1 0 8 1ba2 3 64 1ba6 1 8 1ba8 5 64 1be6 0 64 1be7 0 8 1be8 1 64 1bea 2 8 \
-   1bed 0 64 1bee 0 8 1bef 4 64 1c24 7 8 1c2c 7 64 1c34 1 8 1c36 1 64 1cd0 2 64 1cd4 c 64 1ce1 0 8 \
-   1ce2 6 64 1ced 0 64 1cf4 0 64 1cf7 0 8 1cf8 1 64 1dc0 3f 64 200b 0 3 200c 0 4 200d 0 65 200e 1 3 \
-   2028 6 3 203c 0 10 2049 0 10 2060 f 3 20d0 20 64 2122 0 10 2139 0 10 2194 5 10 21a9 1 10 \
-   231a 1 10 2328 0 10 2388 0 10 23cf 0 10 23e9 a 10 23f8 2 10 24c2 0 10 25aa 1 10 25b6 0 10 \
-   25c0 0 10 25fb 3 10 2600 5 10 2607 b 10 2614 71 10 2690 75 10 2708 a 10 2714 0 10 2716 0 10 \
-   271d 0 10 2721 0 10 2728 0 10 2733 1 10 2744 0 10 2747 0 10 274c 0 10 274e 0 10 2753 2 10 \
-   2757 0 10 2763 4 10 2795 2 10 27a1 0 10 27b0 0 10 27bf 0 10 2934 1 10 2b05 2 10 2b1b 1 10 \
-   2b50 0 10 2b55 0 10 2cef 2 64 2d7f 0 64 2de0 1f 64 302a 5 64 3030 0 10 303d 0 10 3099 1 64 \
-   3297 0 10 3299 0 10 a66f 3 64 a674 9 64 a69e 1 64 a6f0 1 64 a802 0 64 a806 0 64 a80b 0 64 \
-   a823 1 8 a825 1 64 a827 0 8 a82c 0 64 a880 1 8 a8b4 f 8 a8c4 1 64 a8e0 11 64 a8ff 0 64 a926 7 64 \
-   a947 a 64 a952 0 8 a953 0 64 a960 1c 9 a980 2 64 a983 0 8 a9b3 0 64 a9b4 1 8 a9b6 3 64 a9ba 1 8 \
-   a9bc 1 64 a9be 1 8 a9c0 0 64 a9e5 0 64 aa29 5 64 aa2f 1 8 aa31 1 64 aa33 1 8 aa35 1 64 aa43 0 64 \
-   aa4c 0 64 aa4d 0 8 aa7c 0 64 aab0 0 64 aab2 2 64 aab7 1 64 aabe 1 64 aac1 0 64 aaeb 0 8 aaec 1 64 \
-   aaee 1 8 aaf5 0 8 aaf6 0 64 abe3 1 8 abe5 0 64 abe6 1 8 abe8 0 64 abe9 1 8 abec 0 8 abed 0 64 \
-   ac00 0 c ac01 1a d ac1c 0 c ac1d 1a d ac38 0 c ac39 1a d ac54 0 c ac55 1a d ac70 0 c ac71 1a d \
-   ac8c 0 c ac8d 1a d aca8 0 c aca9 1a d acc4 0 c acc5 1a d ace0 0 c ace1 1a d acfc 0 c acfd 1a d \
-   ad18 0 c ad19 1a d ad34 0 c ad35 1a d ad50 0 c ad51 1a d ad6c 0 c ad6d 1a d ad88 0 c ad89 1a d \
-   ada4 0 c ada5 1a d adc0 0 c adc1 1a d addc 0 c addd 1a d adf8 0 c adf9 1a d ae14 0 c ae15 1a d \
-   ae30 0 c ae31 1a d ae4c 0 c ae4d 1a d ae68 0 c ae69 1a d ae84 0 c ae85 1a d aea0 0 c aea1 1a d \
-   aebc 0 c aebd 1a d aed8 0 c aed9 1a d aef4 0 c aef5 1a d af10 0 c af11 1a d af2c 0 c af2d 1a d \
-   af48 0 c af49 1a d af64 0 c af65 1a d af80 0 c af81 1a d af9c 0 c af9d 1a d afb8 0 c afb9 1a d \
-   afd4 0 c afd5 1a d aff0 0 c aff1 1a d b00c 0 c b00d 1a d b028 0 c b029 1a d b044 0 c b045 1a d \
-   b060 0 c b061 1a d b07c 0 c b07d 1a d b098 0 c b099 1a d b0b4 0 c b0b5 1a d b0d0 0 c b0d1 1a d \
-   b0ec 0 c b0ed 1a d b108 0 c b109 1a d b124 0 c b125 1a d b140 0 c b141 1a d b15c 0 c b15d 1a d \
-   b178 0 c b179 1a d b194 0 c b195 1a d b1b0 0 c b1b1 1a d b1cc 0 c b1cd 1a d b1e8 0 c b1e9 1a d \
-   b204 0 c b205 1a d b220 0 c b221 1a d b23c 0 c b23d 1a d b258 0 c b259 1a d b274 0 c b275 1a d \
-   b290 0 c b291 1a d b2ac 0 c b2ad 1a d b2c8 0 c b2c9 1a d b2e4 0 c b2e5 1a d b300 0 c b301 1a d \
-   b31c 0 c b31d 1a d b338 0 c b339 1a d b354 0 c b355 1a d b370 0 c b371 1a d b38c 0 c b38d 1a d \
-   b3a8 0 c b3a9 1a d b3c4 0 c b3c5 1a d b3e0 0 c b3e1 1a d b3fc 0 c b3fd 1a d b418 0 c b419 1a d \
-   b434 0 c b435 1a d b450 0 c b451 1a d b46c 0 c b46d 1a d b488 0 c b489 1a d b4a4 0 c b4a5 1a d \
-   b4c0 0 c b4c1 1a d b4dc 0 c b4dd 1a d b4f8 0 c b4f9 1a d b514 0 c b515 1a d b530 0 c b531 1a d \
-   b54c 0 c b54d 1a d b568 0 c b569 1a d b584 0 c b585 1a d b5a0 0 c b5a1 1a d b5bc 0 c b5bd 1a d \
-   b5d8 0 c b5d9 1a d b5f4 0 c b5f5 1a d b610 0 c b611 1a d b62c 0 c b62d 1a d b648 0 c b649 1a d \
-   b664 0 c b665 1a d b680 0 c b681 1a d b69c 0 c b69d 1a d b6b8 0 c b6b9 1a d b6d4 0 c b6d5 1a d \
-   b6f0 0 c b6f1 1a d b70c 0 c b70d 1a d b728 0 c b729 1a d b744 0 c b745 1a d b760 0 c b761 1a d \
-   b77c 0 c b77d 1a d b798 0 c b799 1a d b7b4 0 c b7b5 1a d b7d0 0 c b7d1 1a d b7ec 0 c b7ed 1a d \
-   b808 0 c b809 1a d b824 0 c b825 1a d b840 0 c b841 1a d b85c 0 c b85d 1a d b878 0 c b879 1a d \
-   b894 0 c b895 1a d b8b0 0 c b8b1 1a d b8cc 0 c b8cd 1a d b8e8 0 c b8e9 1a d b904 0 c b905 1a d \
-   b920 0 c b921 1a d b93c 0 c b93d 1a d b958 0 c b959 1a d b974 0 c b975 1a d b990 0 c b991 1a d \
-   b9ac 0 c b9ad 1a d b9c8 0 c b9c9 1a d b9e4 0 c b9e5 1a d ba00 0 c ba01 1a d ba1c 0 c ba1d 1a d \
-   ba38 0 c ba39 1a d ba54 0 c ba55 1a d ba70 0 c ba71 1a d ba8c 0 c ba8d 1a d baa8 0 c baa9 1a d \
-   bac4 0 c bac5 1a d bae0 0 c bae1 1a d bafc 0 c bafd 1a d bb18 0 c bb19 1a d bb34 0 c bb35 1a d \
-   bb50 0 c bb51 1a d bb6c 0 c bb6d 1a d bb88 0 c bb89 1a d bba4 0 c bba5 1a d bbc0 0 c bbc1 1a d \
-   bbdc 0 c bbdd 1a d bbf8 0 c bbf9 1a d bc14 0 c bc15 1a d bc30 0 c bc31 1a d bc4c 0 c bc4d 1a d \
-   bc68 0 c bc69 1a d bc84 0 c bc85 1a d bca0 0 c bca1 1a d bcbc 0 c bcbd 1a d bcd8 0 c bcd9 1a d \
-   bcf4 0 c bcf5 1a d bd10 0 c bd11 1a d bd2c 0 c bd2d 1a d bd48 0 c bd49 1a d bd64 0 c bd65 1a d \
-   bd80 0 c bd81 1a d bd9c 0 c bd9d 1a d bdb8 0 c bdb9 1a d bdd4 0 c bdd5 1a d bdf0 0 c bdf1 1a d \
-   be0c 0 c be0d 1a d be28 0 c be29 1a d be44 0 c be45 1a d be60 0 c be61 1a d be7c 0 c be7d 1a d \
-   be98 0 c be99 1a d beb4 0 c beb5 1a d bed0 0 c bed1 1a d beec 0 c beed 1a d bf08 0 c bf09 1a d \
-   bf24 0 c bf25 1a d bf40 0 c bf41 1a d bf5c 0 c bf5d 1a d bf78 0 c bf79 1a d bf94 0 c bf95 1a d \
-   bfb0 0 c bfb1 1a d bfcc 0 c bfcd 1a d bfe8 0 c bfe9 1a d c004 0 c c005 1a d c020 0 c c021 1a d \
-   c03c 0 c c03d 1a d c058 0 c c059 1a d c074 0 c c075 1a d c090 0 c c091 1a d c0ac 0 c c0ad 1a d \
-   c0c8 0 c c0c9 1a d c0e4 0 c c0e5 1a d c100 0 c c101 1a d c11c 0 c c11d 1a d c138 0 c c139 1a d \
-   c154 0 c c155 1a d c170 0 c c171 1a d c18c 0 c c18d 1a d c1a8 0 c c1a9 1a d c1c4 0 c c1c5 1a d \
-   c1e0 0 c c1e1 1a d c1fc 0 c c1fd 1a d c218 0 c c219 1a d c234 0 c c235 1a d c250 0 c c251 1a d \
-   c26c 0 c c26d 1a d c288 0 c c289 1a d c2a4 0 c c2a5 1a d c2c0 0 c c2c1 1a d c2dc 0 c c2dd 1a d \
-   c2f8 0 c c2f9 1a d c314 0 c c315 1a d c330 0 c c331 1a d c34c 0 c c34d 1a d c368 0 c c369 1a d \
-   c384 0 c c385 1a d c3a0 0 c c3a1 1a d c3bc 0 c c3bd 1a d c3d8 0 c c3d9 1a d c3f4 0 c c3f5 1a d \
-   c410 0 c c411 1a d c42c 0 c c42d 1a d c448 0 c c449 1a d c464 0 c c465 1a d c480 0 c c481 1a d \
-   c49c 0 c c49d 1a d c4b8 0 c c4b9 1a d c4d4 0 c c4d5 1a d c4f0 0 c c4f1 1a d c50c 0 c c50d 1a d \
-   c528 0 c c529 1a d c544 0 c c545 1a d c560 0 c c561 1a d c57c 0 c c57d 1a d c598 0 c c599 1a d \
-   c5b4 0 c c5b5 1a d c5d0 0 c c5d1 1a d c5ec 0 c c5ed 1a d c608 0 c c609 1a d c624 0 c c625 1a d \
-   c640 0 c c641 1a d c65c 0 c c65d 1a d c678 0 c c679 1a d c694 0 c c695 1a d c6b0 0 c c6b1 1a d \
-   c6cc 0 c c6cd 1a d c6e8 0 c c6e9 1a d c704 0 c c705 1a d c720 0 c c721 1a d c73c 0 c c73d 1a d \
-   c758 0 c c759 1a d c774 0 c c775 1a d c790 0 c c791 1a d c7ac 0 c c7ad 1a d c7c8 0 c c7c9 1a d \
-   c7e4 0 c c7e5 1a d c800 0 c c801 1a d c81c 0 c c81d 1a d c838 0 c c839 1a d c854 0 c c855 1a d \
-   c870 0 c c871 1a d c88c 0 c c88d 1a d c8a8 0 c c8a9 1a d c8c4 0 c c8c5 1a d c8e0 0 c c8e1 1a d \
-   c8fc 0 c c8fd 1a d c918 0 c c919 1a d c934 0 c c935 1a d c950 0 c c951 1a d c96c 0 c c96d 1a d \
-   c988 0 c c989 1a d c9a4 0 c c9a5 1a d c9c0 0 c c9c1 1a d c9dc 0 c c9dd 1a d c9f8 0 c c9f9 1a d \
-   ca14 0 c ca15 1a d ca30 0 c ca31 1a d ca4c 0 c ca4d 1a d ca68 0 c ca69 1a d ca84 0 c ca85 1a d \
-   caa0 0 c caa1 1a d cabc 0 c cabd 1a d cad8 0 c cad9 1a d caf4 0 c caf5 1a d cb10 0 c cb11 1a d \
-   cb2c 0 c cb2d 1a d cb48 0 c cb49 1a d cb64 0 c cb65 1a d cb80 0 c cb81 1a d cb9c 0 c cb9d 1a d \
-   cbb8 0 c cbb9 1a d cbd4 0 c cbd5 1a d cbf0 0 c cbf1 1a d cc0c 0 c cc0d 1a d cc28 0 c cc29 1a d \
-   cc44 0 c cc45 1a d cc60 0 c cc61 1a d cc7c 0 c cc7d 1a d cc98 0 c cc99 1a d ccb4 0 c ccb5 1a d \
-   ccd0 0 c ccd1 1a d ccec 0 c cced 1a d cd08 0 c cd09 1a d cd24 0 c cd25 1a d cd40 0 c cd41 1a d \
-   cd5c 0 c cd5d 1a d cd78 0 c cd79 1a d cd94 0 c cd95 1a d cdb0 0 c cdb1 1a d cdcc 0 c cdcd 1a d \
-   cde8 0 c cde9 1a d ce04 0 c ce05 1a d ce20 0 c ce21 1a d ce3c 0 c ce3d 1a d ce58 0 c ce59 1a d \
-   ce74 0 c ce75 1a d ce90 0 c ce91 1a d ceac 0 c cead 1a d cec8 0 c cec9 1a d cee4 0 c cee5 1a d \
-   cf00 0 c cf01 1a d cf1c 0 c cf1d 1a d cf38 0 c cf39 1a d cf54 0 c cf55 1a d cf70 0 c cf71 1a d \
-   cf8c 0 c cf8d 1a d cfa8 0 c cfa9 1a d cfc4 0 c cfc5 1a d cfe0 0 c cfe1 1a d cffc 0 c cffd 1a d \
-   d018 0 c d019 1a d d034 0 c d035 1a d d050 0 c d051 1a d d06c 0 c d06d 1a d d088 0 c d089 1a d \
-   d0a4 0 c d0a5 1a d d0c0 0 c d0c1 1a d d0dc 0 c d0dd 1a d d0f8 0 c d0f9 1a d d114 0 c d115 1a d \
-   d130 0 c d131 1a d d14c 0 c d14d 1a d d168 0 c d169 1a d d184 0 c d185 1a d d1a0 0 c d1a1 1a d \
-   d1bc 0 c d1bd 1a d d1d8 0 c d1d9 1a d d1f4 0 c d1f5 1a d d210 0 c d211 1a d d22c 0 c d22d 1a d \
-   d248 0 c d249 1a d d264 0 c d265 1a d d280 0 c d281 1a d d29c 0 c d29d 1a d d2b8 0 c d2b9 1a d \
-   d2d4 0 c d2d5 1a d d2f0 0 c d2f1 1a d d30c 0 c d30d 1a d d328 0 c d329 1a d d344 0 c d345 1a d \
-   d360 0 c d361 1a d d37c 0 c d37d 1a d d398 0 c d399 1a d d3b4 0 c d3b5 1a d d3d0 0 c d3d1 1a d \
-   d3ec 0 c d3ed 1a d d408 0 c d409 1a d d424 0 c d425 1a d d440 0 c d441 1a d d45c 0 c d45d 1a d \
-   d478 0 c d479 1a d d494 0 c d495 1a d d4b0 0 c d4b1 1a d d4cc 0 c d4cd 1a d d4e8 0 c d4e9 1a d \
-   d504 0 c d505 1a d d520 0 c d521 1a d d53c 0 c d53d 1a d d558 0 c d559 1a d d574 0 c d575 1a d \
-   d590 0 c d591 1a d d5ac 0 c d5ad 1a d d5c8 0 c d5c9 1a d d5e4 0 c d5e5 1a d d600 0 c d601 1a d \
-   d61c 0 c d61d 1a d d638 0 c d639 1a d d654 0 c d655 1a d d670 0 c d671 1a d d68c 0 c d68d 1a d \
-   d6a8 0 c d6a9 1a d d6c4 0 c d6c5 1a d d6e0 0 c d6e1 1a d d6fc 0 c d6fd 1a d d718 0 c d719 1a d \
-   d734 0 c d735 1a d d750 0 c d751 1a d d76c 0 c d76d 1a d d788 0 c d789 1a d d7b0 16 a d7cb 30 b \
-   fb1e 0 64 fe00 f 64 fe20 f 64 feff 0 3 ff9e 1 64 fff0 b 3 101fd 0 64 102e0 0 64 10376 4 64 \
-   10a01 2 64 10a05 1 64 10a0c 3 64 10a38 2 64 10a3f 0 64 10ae5 1 64 10d24 3 64 10d69 4 64 \
-   10eab 1 64 10efc 3 64 10f46 a 64 10f82 3 64 11000 0 8 11001 0 64 11002 0 8 11038 e 64 11070 0 64 \
-   11073 1 64 1107f 2 64 11082 0 8 110b0 2 8 110b3 3 64 110b7 1 8 110b9 1 64 110bd 0 7 110c2 0 64 \
-   110cd 0 7 11100 2 64 11127 4 64 1112c 0 8 1112d 7 64 11145 1 8 11173 0 64 11180 1 64 11182 0 8 \
-   111b3 2 8 111b6 8 64 111bf 0 8 111c0 0 64 111c2 1 7 111c9 3 64 111ce 0 8 111cf 0 64 1122c 2 8 \
-   1122f 2 64 11232 1 8 11234 3 64 1123e 0 64 11241 0 64 112df 0 64 112e0 2 8 112e3 7 64 11300 1 64 \
-   11302 1 8 1133b 1 64 1133e 0 64 1133f 0 8 11340 0 64 11341 3 8 11347 1 8 1134b 1 8 1134d 0 64 \
-   11357 0 64 11362 1 8 11366 6 64 11370 4 64 113b8 0 64 113b9 1 8 113bb 5 64 113c2 0 64 113c5 0 64 \
-   113c7 2 64 113ca 0 8 113cc 1 8 113ce 2 64 113d1 0 7 113d2 0 64 113e1 1 64 11435 2 8 11438 7 64 \
-   11440 1 8 11442 2 64 11445 0 8 11446 0 64 1145e 0 64 114b0 0 64 114b1 1 8 114b3 5 64 114b9 0 8 \
-   114ba 0 64 114bb 1 8 114bd 0 64 114be 0 8 114bf 1 64 114c1 0 8 114c2 1 64 115af 0 64 115b0 1 8 \
-   115b2 3 64 115b8 3 8 115bc 1 64 115be 0 8 115bf 1 64 115dc 1 64 11630 2 8 11633 7 64 1163b 1 8 \
-   1163d 0 64 1163e 0 8 1163f 1 64 116ab 0 64 116ac 0 8 116ad 0 64 116ae 1 8 116b0 7 64 1171d 0 64 \
-   1171e 0 8 1171f 0 64 11722 3 64 11726 0 8 11727 4 64 1182c 2 8 1182f 8 64 11838 0 8 11839 1 64 \
-   11930 0 64 11931 4 8 11937 1 8 1193b 3 64 1193f 0 7 11940 0 8 11941 0 7 11942 0 8 11943 0 64 \
-   119d1 2 8 119d4 3 64 119da 1 64 119dc 3 8 119e0 0 64 119e4 0 8 11a01 9 64 11a33 5 64 11a39 0 8 \
-   11a3a 0 7 11a3b 3 64 11a47 0 64 11a51 5 64 11a57 1 8 11a59 2 64 11a84 5 7 11a8a c 64 11a97 0 8 \
-   11a98 1 64 11c2f 0 8 11c30 6 64 11c38 5 64 11c3e 0 8 11c3f 0 64 11c92 15 64 11ca9 0 8 11caa 6 64 \
-   11cb1 0 8 11cb2 1 64 11cb4 0 8 11cb5 1 64 11d31 5 64 11d3a 0 64 11d3c 1 64 11d3f 6 64 11d46 0 7 \
-   11d47 0 64 11d8a 4 8 11d90 1 64 11d93 1 8 11d95 0 64 11d96 0 8 11d97 0 64 11ef3 1 64 11ef5 1 8 \
-   11f00 1 64 11f02 0 7 11f03 0 8 11f34 1 8 11f36 4 64 11f3e 1 8 11f40 2 64 11f5a 0 64 13430 f 3 \
-   13440 0 64 13447 e 64 1611e b 64 1612a 2 8 1612d 2 64 16af0 4 64 16b30 6 64 16d63 0 a 16d67 3 a \
-   16f4f 0 64 16f51 36 8 16f8f 3 64 16fe4 0 64 16ff0 1 64 1bc9d 1 64 1bca0 3 3 1cf00 2d 64 \
-   1cf30 16 64 1d165 4 64 1d16d 5 64 1d173 7 3 1d17b 7 64 1d185 6 64 1d1aa 3 64 1d242 2 64 \
-   1da00 36 64 1da3b 31 64 1da75 0 64 1da84 0 64 1da9b 4 64 1daa1 e 64 1e000 6 64 1e008 10 64 \
-   1e01b 6 64 1e023 1 64 1e026 4 64 1e08f 0 64 1e130 6 64 1e2ae 0 64 1e2ec 3 64 1e4ec 3 64 \
-   1e5ee 1 64 1e8d0 6 64 1e944 6 64 1f000 ff 10 1f10d 2 10 1f12f 0 10 1f16c 5 10 1f17e 1 10 \
-   1f18e 0 10 1f191 9 10 1f1ad 38 10 1f1e6 19 6 1f201 e 10 1f21a 0 10 1f22f 0 10 1f232 8 10 \
-   1f23c 3 10 1f249 1b1 10 1f3fb 4 64 1f400 13d 10 1f546 109 10 1f680 7f 10 1f774 b 10 1f7d5 2a 10 \
-   1f80c 3 10 1f848 7 10 1f85a 5 10 1f888 7 10 1f8ae 51 10 1f90c 2e 10 1f93c 9 10 1f947 1b8 10 \
-   1fc00 3fd 10 e0000 1f 3 e0020 5f 64 e0080 7f 3 e0100 ef 64 e01f0 e0f 3"
-
-(* The table, read once: start, end and value of each range, in order. *)
-let grapheme_ranges =
-  lazy
-    (let parts = Array.of_list (List.filter (fun s -> s <> "") (String.split_on_char ' ' symbol_table)) in
-     Array.init
-       (Array.length parts / 3)
-       (fun i ->
-         let hex k = int_of_string ("0x" ^ parts.((3 * i) + k)) in
-         (hex 0, hex 0 + hex 1, hex 2)))
-
-let grapheme_value c =
-  let table = Lazy.force grapheme_ranges in
-  let rec find lo hi =
-    if lo > hi then 0
-    else
-      let mid = (lo + hi) / 2 in
-      let a, b, v = table.(mid) in
-      if c < a then find lo (mid - 1) else if c > b then find (mid + 1) hi else v
-  in
-  find 0 (Array.length table - 1)
-
-(* The code point starting at byte i, and where the next one starts. A byte that does
-   not start a valid UTF-8 sequence counts as one code point. *)
-let utf8_decode s i =
-  let n = String.length s in
-  let b = Char.code s.[i] in
-  let cont k = i + k < n && Char.code s.[i + k] land 0xC0 = 0x80 in
-  let low k = Char.code s.[i + k] land 0x3F in
-  if b < 0x80 then (b, i + 1)
-  else if b land 0xE0 = 0xC0 && cont 1 then (((b land 0x1F) lsl 6) lor low 1, i + 2)
-  else if b land 0xF0 = 0xE0 && cont 1 && cont 2 then (((b land 0x0F) lsl 12) lor (low 1 lsl 6) lor low 2, i + 3)
-  else if b land 0xF8 = 0xF0 && cont 1 && cont 2 && cont 3 then
-    (((b land 0x07) lsl 18) lor (low 1 lsl 12) lor (low 2 lsl 6) lor low 3, i + 4)
-  else (0xFFFD, i + 1)
-
-let utf8_encode c =
-  let b = Buffer.create 4 in
-  let add x = Buffer.add_char b (Char.chr x) in
-  if c < 0x80 then add c
-  else if c < 0x800 then (add (0xC0 lor (c lsr 6)); add (0x80 lor (c land 0x3F)))
-  else if c < 0x10000 then (add (0xE0 lor (c lsr 12)); add (0x80 lor ((c lsr 6) land 0x3F)); add (0x80 lor (c land 0x3F)))
-  else begin
-    add (0xF0 lor (c lsr 18));
-    add (0x80 lor ((c lsr 12) land 0x3F));
-    add (0x80 lor ((c lsr 6) land 0x3F));
-    add (0x80 lor (c land 0x3F))
-  end;
-  Buffer.contents b
-
-(* Grapheme_Cluster_Break values, in the table's low 4 bits. *)
-let gb_cr = 1 and gb_lf = 2 and gb_control = 3 and gb_extend = 4 and gb_zwj = 5 and gb_ri = 6
-and gb_prepend = 7 and gb_spacing = 8 and gb_l = 9 and gb_v = 10 and gb_t = 11 and gb_lv = 12 and gb_lvt = 13
-
-(* Where the symbol starting at byte i ends. What came before a symbol never changes where
-   it ends, so each symbol is read on its own. *)
-let symbol_end s i =
-  let n = String.length s in
-  (* Most texts: a visible ASCII character before another ASCII one, or at the end. *)
-  if s.[i] >= ' ' && s.[i] < '\127' && (i + 1 = n || s.[i + 1] < '\128') then i + 1
-  else
-  (* Regional indicators so far, and the sequences rules GB11 and GB9c look for. *)
-  let ri = ref 0 and pictographic = ref false and after_zwj = ref false in
-  let consonant = ref false and linker = ref false in
-  let update v =
-    let gb = v land 15 and incb = v land 96 in
-    ri := if gb = gb_ri then !ri + 1 else 0;
-    if v land 16 <> 0 then (pictographic := true; after_zwj := false)
-    else if !pictographic && gb = gb_extend then ()
-    else if !pictographic && gb = gb_zwj then (pictographic := false; after_zwj := true)
-    else (pictographic := false; after_zwj := false);
-    if incb = 64 then (consonant := true; linker := false)
-    else if !consonant && incb = 32 then linker := true
-    else if !consonant && incb = 96 then ()
-    else (consonant := false; linker := false)
-  in
-  let breaks p v =
-    let a = p land 15 and b = v land 15 in
-    if a = gb_cr && b = gb_lf then false
-    else if a = gb_control || a = gb_cr || a = gb_lf then true
-    else if b = gb_control || b = gb_cr || b = gb_lf then true
-    else if a = gb_l && (b = gb_l || b = gb_v || b = gb_lv || b = gb_lvt) then false
-    else if (a = gb_lv || a = gb_v) && (b = gb_v || b = gb_t) then false
-    else if (a = gb_lvt || a = gb_t) && b = gb_t then false
-    else if b = gb_extend || b = gb_zwj || b = gb_spacing || a = gb_prepend then false
-    else if v land 96 = 64 && !consonant && !linker then false
-    else if a = gb_zwj && !after_zwj && v land 16 <> 0 then false
-    else if a = gb_ri && b = gb_ri && !ri mod 2 = 1 then false
-    else true
-  in
-  let c, j = utf8_decode s i in
-  let prev = ref (grapheme_value c) in
-  update !prev;
-  let rec go j =
-    if j >= n then j
-    else
-      let c, k = utf8_decode s j in
-      let v = grapheme_value c in
-      if breaks !prev v then j
-      else begin
-        update v;
-        prev := v;
-        go k
-      end
-  in
-  go j
-
-(* The symbols of a text, each as its own text. *)
-let symbols_of s =
-  let n = String.length s in
-  let rec go i acc = if i >= n then List.rev acc else let j = symbol_end s i in go j (String.sub s i (j - i) :: acc) in
-  go 0 []
-
-(* How many there are. *)
-let symbol_count s =
-  let n = String.length s in
-  let rec go i count = if i >= n then count else go (symbol_end s i) (count + 1) in
-  go 0 0
-
-(* The code points of a text. *)
-let codes_of s =
-  let n = String.length s in
-  let rec go i acc = if i >= n then List.rev acc else let c, j = utf8_decode s i in go j (c :: acc) in
-  go 0 []
-
-(* The symbol made of these code points: each one is a character, never 0, and together
-   they make exactly one symbol. *)
-let symbol_of_codes codes =
-  if codes = [] || List.exists (fun c -> c <= 0 || c > 0x10FFFF || (c >= 0xD800 && c <= 0xDFFF)) codes then None
-  else
-    let s = String.concat "" (List.map utf8_encode codes) in
-    if symbol_end s 0 = String.length s then Some s else None
 
 (* Built-in types a project can add functions to, in a file named after the type:
    Integer.vex holds function (number: Integer) is_even(): Boolean { ... }. *)
@@ -3898,16 +3932,16 @@ let call_targs : (expr * (string * ty) list) list ref = ref []
 (* Matches a type written with parameters against a known one, adding what each
    parameter stands for: List<T> against List<Book> gives T = Book. *)
 let rec unify (ps : string list) sol pt at =
+  let pairs sol = List.fold_left2 (unify ps) sol in
   match (pt, at) with
   | T_param p, _ when List.mem p ps -> if List.mem_assoc p sol then sol else (p, at) :: sol
-  | T_list a, T_list b | T_set a, T_set b | T_maybe a, T_maybe b | T_async a, T_async b -> unify ps sol a b
-  | T_result (a, b), T_result (c, d) | T_map (a, b), T_map (c, d) | T_entry (a, b), T_entry (c, d) ->
-      unify ps (unify ps sol a c) b d
-  | T_user (n, xs), T_user (m, ys) when n = m && List.length xs = List.length ys ->
-      List.fold_left2 (unify ps) sol xs ys
+  (* The names of a function's parameters, and async, are checked with the argument. *)
   | T_func (_, xs, r), T_func (_, ys, r') when List.length xs = List.length ys ->
-      unify ps (List.fold_left2 (fun sol (_, a) (_, b) -> unify ps sol a b) sol xs ys) r r'
-  | _ -> sol
+      unify ps (pairs sol (List.map snd xs) (List.map snd ys)) r r'
+  | _ ->
+      (* The same type, whatever is written in it. *)
+      let bare = map_inside (fun _ -> T_nothing) in
+      if bare pt = bare at then pairs sol (types_inside pt) (types_inside at) else sol
 
 (* The type parameters of a function: those of its type, then its own. *)
 let func_type_params (u : unions) (f : func) =
@@ -6004,11 +6038,16 @@ let rec check_tasks (body : stmt list) =
            variable pages: List<Task<...>> = [spawn ..., spawn ...], then await pages.all()."
     | Await
         {
-          desc = Var x | Method ({ desc = Var x; _ }, "all", []) | Method ({ desc = Var x; ty = Some (T_task _); _ }, "within", _);
+          desc =
+            ( Var x
+            | Method ({ desc = Var x; _ }, "all", [])
+            | Method ({ desc = Var x; ty = Some (T_task _); _ }, "within", _) ) as awaits;
           ty = Some (T_task _ | T_async (T_list _) | T_async (T_result _));
           _;
         }
       when List.mem_assoc x pending || List.mem x !awaited ->
+        (* The limit of await page(within = ...) is computed while the task still runs. *)
+        let pending = match awaits with Method (_, _, limit) -> args pending limit | _ -> pending in
         if not (List.mem_assoc x pending) then
           fail e.pos
             (sprintf "\"%s\" was already awaited: a task gives its result once. Keep the result in a variable to use it again." x);
@@ -14490,22 +14529,48 @@ static void vex_paths_add(vex_paths *l, const char *p) {
   l->items[l->length++] = p;
 }
 static int vex_path_order(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
-/* The files of a folder, and with recursive those of the folders inside it. */
+/* The files of a folder, and with recursive those of the folders inside it. Each folder is
+   read whole, then closed, before those found in it: one is open at a time, however deep
+   they are. A link to a file is a file, and so is one that leads nowhere; a link to a
+   folder is left out and never entered, so one to a folder around it is no endless loop.
+   readdir says what most entries are, so the system is asked only when it does not, about
+   what a link leads to, about a path so long that it may not open, and about the first
+   entry of each folder: this fails when the folder can be read but not entered. */
 static VexError vex_directory_list(const char *path, int recursive, vex_paths *out) {
-  DIR *d = opendir(path);
-  if (!d) return vex_directory_error(path, errno);
+  vex_paths folders = { 0, 0, 0 };
   VexError e = vex_fs_kind(0);
-  struct dirent *entry;
-  while ((entry = readdir(d))) {
-    if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
-    const char *child = vex_path_join(path, entry->d_name);
-    if (vex_is_directory(child)) {
-      if (recursive) e = vex_directory_list(child, 1, out);
-      vex_release_text(child);
-      if (e.kind) break;
-    } else vex_paths_add(out, child);
+  vex_paths_add(&folders, vex_share(path));
+  while (folders.length && !e.kind) {
+    const char *folder = folders.items[--folders.length];
+    DIR *d = opendir(folder);
+    if (!d) e = vex_directory_error(folder, errno);
+    int entered = 0;
+    while (d && !e.kind) {
+      errno = 0;
+      struct dirent *entry = readdir(d);
+      if (!entry) {
+        if (errno) e = vex_fs_error(errno, VEX_KIND_DirectoryNotFoundError);
+        break;
+      }
+      if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
+      const char *child = vex_path_join(folder, entry->d_name);
+      int kind = entry->d_type;
+      if (kind == DT_UNKNOWN || !entered || strlen(child) >= 1024) {
+        struct stat st;
+        if (lstat(child, &st) == 0) kind = S_ISDIR(st.st_mode) ? DT_DIR : S_ISLNK(st.st_mode) ? DT_LNK : DT_REG;
+        else if (errno == ENOENT) kind = DT_REG;
+        else e = vex_fs_error(errno, VEX_KIND_DirectoryNotFoundError);
+        entered = 1;
+      }
+      if (!e.kind && kind == DT_DIR && recursive) vex_paths_add(&folders, child);
+      else if (e.kind || kind == DT_DIR || (kind == DT_LNK && vex_is_directory(child))) vex_release_text(child);
+      else vex_paths_add(out, child);
+    }
+    if (d) closedir(d);
+    vex_release_text(folder);
   }
-  closedir(d);
+  while (folders.length) vex_release_text(folders.items[--folders.length]);
+  free(folders.items);
   return e;
 }
 static Result_List_File_Error vex_Directory_files(const char *path, int recursive) {
@@ -16801,6 +16866,9 @@ let loaded_files : string list ref = ref []
 
 let load (main_path : string) : program =
   loaded_files := [];
+  (* The editor server loads programs again and again: nothing is left of the last one. *)
+  Hashtbl.reset extension_imports;
+  Hashtbl.reset extension_module;
   unused_names := [];
   unknown_names := [];
   let parse_file path = loaded_files := !loaded_files @ [ path ]; parse (lex path (read_file path)) in
@@ -16939,6 +17007,10 @@ let load (main_path : string) : program =
    a task pauses where it would wait, as an OCaml 5 effect (see Tasks above).
    tests/run.sh compares both for every test program. *)
 
+(* An Integer of the program that counts something, as an int of OCaml, which has 63 bits,
+   or 32 in the browser: past the largest one, that one, which nothing reaches either. *)
+let count_of (n : int64) = Int64.to_int (max (Int64.of_int min_int) (min n (Int64.of_int max_int)))
+
 (* Files and folders for vexc --run, through OCaml's Sys and channels, giving the same
    errors as the C runtime. Each is checked first where OCaml's message would not tell
    them apart. In the playground, js_of_ocaml keeps them in memory. *)
@@ -17047,18 +17119,39 @@ let fs_append_line oc line =
 let fs_directory_error p m =
   if Sys.file_exists p && not (fs_is_directory p) then "NotADirectoryError" else fs_error ~not_found:"DirectoryNotFoundError" m
 
-(* The files of a folder, sorted by path; with recursive, those of the folders inside it. *)
+(* What an entry of a folder is, a link not followed, except to know whether it leads to a
+   folder: one that leads nowhere is a file. A Unix_error when the system cannot tell. *)
+let fs_entry p =
+  match (Unix.lstat p).Unix.st_kind with
+  | Unix.S_DIR -> `Folder
+  | Unix.S_LNK -> if fs_is_directory p then `Link_to_folder else `File
+  | Unix.S_REG | Unix.S_CHR | Unix.S_BLK | Unix.S_FIFO | Unix.S_SOCK -> `File
+  | exception Unix.Unix_error (Unix.ENOENT, _, _) -> `File
+  (* The playground's files, in memory, have no links. *)
+  | exception Failure _ -> if fs_is_directory p then `Folder else `File
+
+(* The files of a folder, sorted by path; with recursive, those of the folders inside it,
+   found like in the C runtime. A link to a folder is left out and never entered. *)
 let fs_files p recursive =
-  let rec list p =
-    let names = Array.to_list (Sys.readdir p) in
-    List.concat_map
-      (fun name ->
-        let c = if p = "/" then "/" ^ name else p ^ "/" ^ name in
-        if fs_is_directory c then if recursive then list c else [] else [ c ])
-      names
+  let rec list folders files =
+    match folders with
+    | [] -> Ok (List.sort compare files)
+    | p :: rest -> (
+        match
+          Array.fold_left
+            (fun (folders, files) name ->
+              let c = if p = "/" then "/" ^ name else p ^ "/" ^ name in
+              match fs_entry c with
+              | `Folder -> ((if recursive then c :: folders else folders), files)
+              | `Link_to_folder -> (folders, files)
+              | `File -> (folders, c :: files))
+            (rest, files) (Sys.readdir p)
+        with
+        | folders, files -> list folders files
+        | exception Sys_error m -> Error (fs_directory_error p m)
+        | exception Unix.Unix_error (e, _, _) -> Error (fs_error ~not_found:"DirectoryNotFoundError" (Unix.error_message e)))
   in
-  if Sys.file_exists p && not (fs_is_directory p) then Error "NotADirectoryError"
-  else try Ok (List.sort compare (list p)) with Sys_error m -> Error (fs_directory_error p m)
+  if Sys.file_exists p && not (fs_is_directory p) then Error "NotADirectoryError" else list [ p ] []
 
 let fs_make_directory p =
   if Sys.file_exists p then Error (if fs_is_directory p then "DirectoryAlreadyExistsError" else "NotADirectoryError")
@@ -17866,6 +17959,25 @@ let random_source : (int -> string) ref =
       let ic = open_in_bin "/dev/urandom" in
       Fun.protect ~finally:(fun () -> close_in ic) (fun () -> really_input_string ic n))
 
+(* Their room is taken first, so a length no machine can hold says so at once, like in a
+   compiled program. *)
+let random_bytes (length : int64) =
+  if length > Int64.of_int Sys.max_string_length then raise Out_of_memory;
+  let n = Int64.to_int length and part = 65536 in
+  if n <= part then !random_source n
+  else begin
+    let b = Bytes.create n in
+    let rec fill at =
+      if at < n then begin
+        let k = min part (n - at) in
+        Bytes.blit_string (!random_source k) 0 b at k;
+        fill (at + k)
+      end
+    in
+    fill 0;
+    Bytes.unsafe_to_string b
+  end
+
 (* ---------- WebSockets, for vexc --run ----------
 
    The same as the C runtime's (see WebSockets there): the connection's task is the socket's
@@ -17922,7 +18034,7 @@ let ws_key_ok key =
 
 let ws_new ~client ~max ~ping stop =
   let place () = { items = Queue.create (); capacity = 1L; receivers = By_order.empty; senders = By_order.empty } in
-  { w_fd = None; w_client = client; w_max = Int64.to_int (Stdlib.max 1L max); w_ping = Stdlib.max 1L ping; w_stop = stop; w_gate = place (); w_flush = place ();
+  { w_fd = None; w_client = client; w_max = count_of (Stdlib.max 1L max); w_ping = Stdlib.max 1L ping; w_stop = stop; w_gate = place (); w_flush = place ();
     w_poked = false; w_turn = None; w_taker = None; w_handled = false; w_head = Buffer.create 14; w_in_payload = false; w_left = 0; w_mask_at = 0;
     w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_ready = None; w_out = ""; w_at = 0; w_queued = 0; w_written = 0;
     w_pong = None; w_pinged = false; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None;
@@ -18111,7 +18223,7 @@ let ws_feed ws data =
             | None when have < 2 + extra + if masked then 4 else 0 -> ()
             | None ->
                 let head = Buffer.contents ws.w_head in
-                let length = if extra = 0 then len else if extra = 2 then String.get_uint16_be head 2 else Int64.to_int (String.get_int64_be head 2) in
+                let length = if extra = 0 then len else if extra = 2 then String.get_uint16_be head 2 else count_of (String.get_int64_be head 2) in
                 if (extra = 2 && length < 126) || (extra = 8 && (length < 65536 || String.get_int64_be head 2 < 0L)) then
                   ws_fail ws 1002 "sent a frame whose length is not written as it must be"
                 else if opcode < 8 && length > ws.w_max - Buffer.length ws.w_data then
@@ -18461,7 +18573,7 @@ let http_conn (_, max_body, header_ms, _) (stop : stop) (handler : http_request 
                             drop need;
                             decode ())
             in
-            let limit = (if h.h_chunked then Int64.to_int max_body + 4096 else h.h_length) + 16384 in
+            let limit = min (if h.h_chunked then count_of max_body else h.h_length) (max_int - 20480) + 20480 in
             let rec read_body () =
               match decode () with
               | `Done used -> `Done used
@@ -18969,7 +19081,7 @@ let http_body fd until ~chunked ~size ~max rest =
 (* request.send(within =, max_body_size =): connects, writes the request, reads the response. *)
 let http_send (r : http_request) (ms : int64) (max_body : int64) =
   if not !http_network then raise No_network;
-  let until = ms_later ms and max = Int64.to_int (min max_body (Int64.of_int max_int)) in
+  let until = ms_later ms and max = count_of max_body in
   let ( let* ) = Result.bind in
   let answer =
     let* host, authority, port, target = Option.to_result ~none:"InvalidUrlError" (http_url (Option.value ~default:"" r.r_url)) in
@@ -19383,7 +19495,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | Call ("Stop", []) -> V_stop { fired = false; on_signal = false }
     | Call ("WebSocketRoom", args) -> (
         match lookup (args_of env args) "capacity" with
-        | V_int n -> V_web_socket_room { room_capacity = Int64.to_int n; members = [] }
+        | V_int n -> V_web_socket_room { room_capacity = count_of n; members = [] }
         | _ -> failwith "WebSocketRoom")
     | Static (n, m, args) -> ( match Hashtbl.find_opt c.statics (n, m) with Some (f, _, _) -> run f (args_of env args) | None -> static env n m args)
     | Call (name, args) when is_upper name.[0] -> (
@@ -19833,7 +19945,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "Random", "bytes", [ a ] -> (
         match eval env a.value with
         | V_int n when n < 0L -> error "NegativeLengthError"
-        | V_int n -> V_ok (V_bytes (!random_source (Int64.to_int n)))
+        | V_int n -> V_ok (V_bytes (random_bytes n))
         | _ -> failwith "Random.bytes")
     | "Random", "pick", [ a ] -> (
         match eval env a.value with
@@ -20611,11 +20723,82 @@ let run_file (main_path : string) =
       | code -> exit code
       | exception Stack_overflow ->
           prerr_endline "The program called itself too deeply, and stopped.";
-          exit 2)
+          exit 2
+      (* Like a compiled program. *)
+      | exception Out_of_memory ->
+          prerr_endline "vex: out of memory";
+          Unix.kill (Unix.getpid ()) Sys.sigabrt;
+          exit 134)
+
+(* Replaces the text of a source file, never losing it: the new text goes whole to a file
+   next to it, which then takes its name, so a full disk or a stop in the middle leaves the
+   file as it was. The new file has the same owner and permissions; through a link, the file
+   it leads to is replaced, not the link.
+   Where that cannot be, the text is written over the old one, which is put back if that
+   fails: a folder where no file can be made, an owner that cannot be given, a file with
+   several names (hard links) or mounted on its own. A Sys_error when it cannot be written. *)
+let replace_file path ~(old : string) (text : string) =
+  let failed e = raise (Sys_error (sprintf "%s: %s" path (Unix.error_message e))) in
+  let write fd s =
+    let rec go at = if at < String.length s then go (at + Unix.write_substring fd s at (String.length s - at)) in
+    go 0
+  in
+  (* Opened first: a file that may not be written is refused, even in a folder that may be. *)
+  match Unix.openfile path [ Unix.O_WRONLY; Unix.O_CLOEXEC ] 0 with
+  | exception Unix.Unix_error (e, _, _) -> failed e
+  | fd -> (
+      Fun.protect ~finally:(fun () -> try Unix.close fd with Unix.Unix_error _ -> ()) @@ fun () ->
+      let over () =
+        let put s =
+          ignore (Unix.lseek fd 0 Unix.SEEK_SET);
+          write fd s;
+          Unix.ftruncate fd (String.length s)
+        in
+        try put text with Unix.Unix_error _ as e -> (try put old with Unix.Unix_error _ -> ()); raise e
+      in
+      let aside target (was : Unix.stats) =
+        let rec create k =
+          let name = Filename.concat (Filename.dirname target) (sprintf ".vexc-%d-%d.tmp" (Unix.getpid ()) k) in
+          match Unix.openfile name [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_EXCL; Unix.O_CLOEXEC ] 0o600 with
+          | fd -> Some (name, fd)
+          | exception Unix.Unix_error (Unix.EEXIST, _, _) when k < 100 -> create (k + 1)
+          | exception Unix.Unix_error ((Unix.EACCES | Unix.EPERM | Unix.EROFS | Unix.ENAMETOOLONG), _, _) -> None
+        in
+        match create 0 with
+        | None -> false
+        | Some (name, fd) -> (
+            try
+              (match
+                 write fd text;
+                 let is = Unix.fstat fd in
+                 if (is.st_uid, is.st_gid) <> (was.st_uid, was.st_gid) then Unix.fchown fd was.st_uid was.st_gid;
+                 Unix.fchmod fd was.st_perm;
+                 (* On the disk before it takes the name: a power cut leaves one text or the other. *)
+                 Unix.fsync fd
+               with
+               | () -> Unix.close fd
+               | exception e -> (try Unix.close fd with Unix.Unix_error _ -> ()); raise e);
+              Unix.rename name target;
+              true
+            with e -> (
+              (try Unix.unlink name with Unix.Unix_error _ -> ());
+              match e with
+              | Unix.Unix_error ((Unix.EACCES | Unix.EPERM | Unix.EBUSY | Unix.EXDEV), _, _) -> false
+              | e -> raise e))
+      in
+      (* Ctrl-C waits for the file to be done, so nothing is left next to it. *)
+      let held = Unix.sigprocmask Unix.SIG_BLOCK [ Sys.sigint; Sys.sigterm; Sys.sighup ] in
+      Fun.protect ~finally:(fun () -> ignore (Unix.sigprocmask Unix.SIG_SETMASK held)) @@ fun () ->
+      try
+        let was = Unix.fstat fd in
+        if not (was.st_kind = Unix.S_REG && was.st_nlink = 1 && aside (Unix.realpath path) was) then over ()
+      with Unix.Unix_error (e, _, _) -> failed e)
 
 (* vexc --format main.vex: rewrites the program and the files it imports in their one
    layout. Each file must read as Vex, but not compile yet. *)
 let format_files (main_path : string) =
+  (* A file past the largest size allowed is an error, instead of a signal ending vexc. *)
+  Sys.set_signal Sys.sigxfsz Sys.Signal_ignore;
   try
     ignore (load main_path);
     let changed =
@@ -20623,13 +20806,8 @@ let format_files (main_path : string) =
         (fun path ->
           let src = read_file path in
           let out = formatted path src in
-          if out <> src then begin
-            let oc = open_out_bin path in
-            output_string oc out;
-            close_out oc;
-            true
-          end
-          else false)
+          if out <> src then replace_file path ~old:src out;
+          out <> src)
         !loaded_files
     in
     (match changed with
@@ -20749,7 +20927,11 @@ let run_step session : run_step =
   | exception e ->
       clear_tasks ();
       if stack_ran_out e then Stopped "The program called itself too deeply, and stopped."
-      else Stopped ("The playground failed to run this program: " ^ Printexc.to_string e)
+      else
+        Stopped
+          (match e with
+           | Out_of_memory -> "The program ran out of memory, and stopped."
+           | e -> "The playground failed to run this program: " ^ Printexc.to_string e)
 
 (* Stop: its tasks are dropped. *)
 let run_stop () = clear_tasks ()
@@ -20887,6 +21069,20 @@ let json_parse (s : string) : json =
   in
   value ()
 
+(* What the editor gets is always UTF-8, as JSON must be: a byte that is not, like one of a
+   file's name, is written as U+FFFD, the character that stands for one that cannot be read. *)
+let as_utf8 s =
+  if String.is_valid_utf_8 s then s
+  else begin
+    let b = Buffer.create (String.length s + 8) and i = ref 0 in
+    while !i < String.length s do
+      let d = String.get_utf_8_uchar s !i in
+      Buffer.add_utf_8_uchar b (Uchar.utf_decode_uchar d);
+      i := !i + Uchar.utf_decode_length d
+    done;
+    Buffer.contents b
+  end
+
 let rec json_text = function
   | J_null -> "null"
   | J_bool b -> if b then "true" else "false"
@@ -20903,7 +21099,7 @@ let rec json_text = function
           | '\t' -> Buffer.add_string b "\\t"
           | c when Char.code c < 0x20 -> Buffer.add_string b (sprintf "\\u%04x" (Char.code c))
           | c -> Buffer.add_char b c)
-        s;
+        (as_utf8 s);
       Buffer.add_char b '"';
       Buffer.contents b
   | J_arr l -> "[" ^ String.concat "," (List.map json_text l) ^ "]"
@@ -21017,7 +21213,9 @@ let line_after prefix (src : string) =
     (String.split_on_char '\n' src)
 
 (* The programs a file is checked through: itself when it is a program without a module,
-   or every program of its project, found in the project's folder and those below it. *)
+   or every program of its project, found in the project's folder and those below it, not
+   through links to folders, like files(recursive = Boolean.True). What cannot be read is
+   left out. *)
 let programs_for (path : string) (src : string) =
   match line_after "module " src with
   | None -> if line_after "platform " src <> None then [ path ] else []
@@ -21035,12 +21233,15 @@ let programs_for (path : string) (src : string) =
               (fun e ->
                 let p = Filename.concat dir e in
                 if e <> "" && e.[0] <> '.' && e <> "node_modules" then
-                  if Sys.is_directory p then scan p
-                  else if Filename.check_suffix e ".vex" then
-                    match read_file p with
-                    | src when line_after "platform " src <> None && line_after "module " src <> None -> found := p :: !found
-                    | _ -> ()
-                    | exception Sys_error _ -> ())
+                  match fs_entry p with
+                  | `Folder -> scan p
+                  | `File when Filename.check_suffix e ".vex" -> (
+                      match read_file p with
+                      | src when line_after "platform " src <> None && line_after "module " src <> None -> found := p :: !found
+                      | _ -> ()
+                      | exception Sys_error _ -> ())
+                  | `File | `Link_to_folder -> ()
+                  | exception Unix.Unix_error _ -> ())
               entries
       in
       scan !root;

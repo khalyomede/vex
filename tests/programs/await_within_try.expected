@@ -1,0 +1,4 @@
+await_within_try.vex:33:31
+This try could leave the function before the task "page" is awaited, and its result would be lost.
+Match the error by hand here instead, or await it before.
+(does not compile)

@@ -1,0 +1,7 @@
+platform console
+
+from vex import Integer
+
+variable thé: Integer = 1
+
+return 0

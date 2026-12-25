@@ -1,0 +1,68 @@
+platform console
+
+from vex import Channel
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import TimeoutError
+
+type Post {}
+
+// T is found from the channel or the sender given, whatever they are inside of.
+async function (post: Post) give<T>(to: Sender<T>, value: T): Result<Nothing, TimeoutError> {
+    return await to.send(value = value, within = Duration(value = 1, unit = DurationUnit.Seconds))
+}
+
+async function (post: Post) take<T>(from_channel: Channel<T>, otherwise: T): T {
+    return match await from_channel.receive(within = Duration(value = 1, unit = DurationUnit.Seconds)) {
+        Result.Ok(value: T) -> value
+        Result.Error -> otherwise
+    }
+}
+
+function (post: Post) senders<T>(channel: Channel<T>): List<Sender<T>> {
+    return [channel.sender(), channel.sender()]
+}
+
+function (post: Post) count<T>(senders: List<Sender<T>>): Integer {
+    return senders.length()
+}
+
+function (post: Post) only<T>(to: Sender<T>): Integer {
+    return 4
+}
+
+async function (post: Post) run(): Result<Nothing, OutputError> {
+    variable numbers: Channel<Integer> = Channel<Integer>(capacity = 1)
+    variable texts: Channel<List<String>> = Channel<List<String>>(capacity = 1)
+    variable four: Integer = post.only(to = numbers.sender())
+    variable two: Integer = post.count(senders = post.senders(channel = texts))
+
+    match await post.give(to = numbers.sender(), value = 7) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    match await post.give(to = texts.sender(), value = ["a", "b"]) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    variable number: Integer = await post.take(from_channel = numbers, otherwise = 0)
+    variable words: List<String> = await post.take(from_channel = texts, otherwise = ["none"])
+    variable text: String = words.join(separator = " ")
+
+    return await Output.log(message = "${four} ${two} ${number} ${text}")
+}
+
+return match await Post().run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

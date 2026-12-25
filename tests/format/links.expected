@@ -1,0 +1,50 @@
+Formatted main.vex
+Formatted Name.vex
+exit 0
+== ./Name.vex
+module app
+
+from vex import String
+
+type Name {
+    value: String
+}
+== ./first.vex
+platform console
+module app
+
+from app import Name
+
+variable name: Name = Name(value = "Ada")
+
+return 0
+== ./main.vex
+platform console
+module app
+
+from app import Name
+
+variable name: Name = Name(value = "Ada")
+
+return 0
+== ./shared/Name.vex
+module app
+
+from vex import String
+
+type Name {
+    value: String
+}
+== ./shared/main.vex
+platform console
+module app
+
+from app import Name
+
+variable name: Name = Name(value = "Ada")
+
+return 0
+== ./Name.vex is a link to shared/Name.vex
+== ./first.vex is a link to shared/main.vex
+== ./main.vex is a link to first.vex
+== can be executed: ./shared/main.vex

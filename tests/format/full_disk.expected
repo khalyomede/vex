@@ -1,0 +1,33 @@
+main.vex: File too large
+exit 1
+== ./Name.vex
+module app
+from vex import String
+type Name {
+  value: String
+}
+== ./main.vex
+platform console
+module app
+from app import Name
+variable name_0: Name = Name(value="Ada")
+variable name_1: Name = Name(value="Ada")
+variable name_2: Name = Name(value="Ada")
+variable name_3: Name = Name(value="Ada")
+variable name_4: Name = Name(value="Ada")
+variable name_5: Name = Name(value="Ada")
+variable name_6: Name = Name(value="Ada")
+variable name_7: Name = Name(value="Ada")
+variable name_8: Name = Name(value="Ada")
+variable name_9: Name = Name(value="Ada")
+variable name_10: Name = Name(value="Ada")
+variable name_11: Name = Name(value="Ada")
+variable name_12: Name = Name(value="Ada")
+variable name_13: Name = Name(value="Ada")
+variable name_14: Name = Name(value="Ada")
+variable name_15: Name = Name(value="Ada")
+variable name_16: Name = Name(value="Ada")
+variable name_17: Name = Name(value="Ada")
+variable name_18: Name = Name(value="Ada")
+variable name_19: Name = Name(value="Ada")
+return 0

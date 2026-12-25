@@ -1,0 +1,22 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Nothing
+from vex import Output
+from vex import Random
+from vex import Result
+
+match await Output.log(message = "before") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+// No machine holds this many bytes: like the compiled program, it says so and stops.
+return match Random.bytes(length = 9000000000000000000) {
+    Result.Ok(bytes: Bytes) -> match bytes.is_empty() {
+        Boolean.True -> 1
+        Boolean.False -> 2
+    }
+    Result.Error -> 3
+}

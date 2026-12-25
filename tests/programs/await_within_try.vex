@@ -1,0 +1,46 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Nothing
+from vex import OverflowError
+from vex import Result
+from vex import Task
+
+type P {}
+
+function (p: P) limit(count: Integer): Result<Duration, OverflowError> {
+    variable x: Integer = try count.plus(value = 1)
+
+    return match x.equals(value = 0) {
+        Boolean.True -> Result.Ok(value = Duration(value = 1, unit = DurationUnit.Seconds))
+        Boolean.False -> Result.Ok(value = Duration(value = 2, unit = DurationUnit.Seconds))
+    }
+}
+
+async function (p: P) nap(): Integer {
+    await Clock.sleep(duration = Duration(value = 5, unit = DurationUnit.Milliseconds))
+
+    return 3
+}
+
+async function (p: P) run(): Result<Nothing, OverflowError> {
+    variable page: Task<Integer> = spawn p.nap()
+
+    match await page(within = try p.limit(count = 9223372036854775807)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    return Result.Ok
+}
+
+variable p: P = P()
+
+return match await p.run() {
+    Result.Ok -> 0
+    Result.Error -> 5
+}

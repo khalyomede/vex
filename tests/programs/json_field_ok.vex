@@ -1,0 +1,59 @@
+platform console
+
+from vex import Integer
+from vex import JsonError
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+// A field can be named json, wherever it is, with or without a key in JSON.
+type First {
+    json: String
+    name: String
+}
+
+type Last {
+    name: String
+    json: String
+}
+
+type Keyed {
+    name: String json "title"
+    json: Integer json "payload"
+    size: Integer
+}
+
+type Before {
+    json: Integer json "Json"
+    name: String
+}
+
+type Report {}
+
+async function (report: Report) run(): Result<Nothing, OutputError> {
+    variable first: First = First(json = "a", name = "b")
+    variable last: Last = Last(name = "c", json = "d")
+    variable keyed: Keyed = Keyed(name = "e", json = 1, size = 2)
+    variable before: Before = Before(json = 3, name = "f")
+
+    try await Output.log(message = "${first.json} ${last.json} ${keyed.json} ${before.json}")
+    try await Output.log(message = first.to_json())
+    try await Output.log(message = last.to_json())
+    try await Output.log(message = keyed.to_json())
+    try await Output.log(message = before.to_json())
+
+    variable written: String = keyed.to_json()
+    variable read: Result<Keyed, JsonError> = written.parse_json<Keyed>()
+
+    return await Output.log(message = match read {
+        Result.Ok(found: Keyed) -> "${found.name} ${found.json} ${found.size}"
+        Result.Error(error: JsonError) -> error.message()
+    })
+}
+
+return match await Report().run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -488,6 +488,8 @@ While you try a program, the layout can wait: `vexc --run` and the playground's 
 vexc --format main.vex
 ```
 
+A file is replaced only once its new text is whole on the disk, so a full disk does not lose it. It keeps its owner and permissions, and through a link, the file it leads to is rewritten. When that cannot be done, like in a folder where you cannot make files, or for a file with several names (hard links), the new text is written over the old one instead.
+
 <!-- skip -->
 ```
 main.vex:4:1
@@ -1074,6 +1076,8 @@ variable invoices: Directory = Directory(path = Path(value = "invoices"))
 variable files: Result<List<File>, DirectoryReadError> = await invoices.files(recursive = Boolean.False)
 ```
 
+Links to other folders are not followed: see [files](#files-directory).
+
 [Back to Types](#types)
 
 ##### Console output
@@ -1227,7 +1231,7 @@ No task can be forgotten, and so no error can be lost either. The compiler check
 
 - **a task is awaited where it was spawned**: it lives only in the variables of the function that spawned it, so it cannot be returned, put in a field or in another list, given to a function, or used in an anonymous function;
 - **it is awaited once, on every path**: a task left unawaited when a `return` leaves, or awaited in only some arms of a `match`, does not compile, and neither does a second `await` of it;
-- **no `try` runs between a `spawn` and its `await`**, since leaving early would lose the task's result: match the error by hand there, or await the task first;
+- **no `try` runs between a `spawn` and its `await`**, since leaving early would lose the task's result: match the error by hand there, or await the task first. The limit of the `await` itself, `await task(within = ...)`, is no exception;
 - **a list of tasks is awaited all at once**, with `await tasks.all()`, never one item at a time.
 
 Any async call can be spawned, your own functions and the built-in ones like [`Clock.sleep`](#sleep-clock) or [`File.content`](#content-file). A task never runs on another core: tasks spread over the CPU's cores are planned for a later version.
@@ -6664,7 +6668,7 @@ variable heads: Boolean = Random.boolean()
 
 ##### bytes (Random)
 
-Gives `length` random [bytes](#bytes), for tokens and keys. It fails with a `NegativeLengthError` when `length` is below 0.
+Gives `length` random [bytes](#bytes), for tokens and keys. It fails with a `NegativeLengthError` when `length` is below 0. A `length` larger than the machine's memory stops the program with `vex: out of memory`.
 
 <!-- skip -->
 ```typescript
@@ -7525,6 +7529,13 @@ function (directory: Directory) path(): Path
 ##### files (Directory)
 
 Gives the files of the folder, sorted by path, not its folders. With `recursive = Boolean.True`, the files of the folders inside it come too, at any depth. Each file's path starts with the folder's: the files of `invoices` are like `invoices/2026.csv`.
+
+What happens with links (`ln -s`):
+
+- The folder itself can be a link to a folder: its files are given.
+- A link to a file is a file of the folder.
+- A link to a folder is left out, and `recursive = Boolean.True` does not enter it: a link to a folder that holds it would never end.
+- A link that leads nowhere is given like a file. [exists](#exists-file) gives `Boolean.False` for it.
 
 <!-- skip -->
 ```typescript

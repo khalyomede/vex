@@ -1,0 +1,5 @@
+platform console
+module app
+from app import Name
+variable name: Name = Name(value="Ada")
+return 0

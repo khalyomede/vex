@@ -1,0 +1,39 @@
+9223372036854775807:
+nothing there
+no byte there
+too many digits
+too many digits
+too many digits
+too many digits
+4611686018427387904:
+nothing there
+no byte there
+too many digits
+too many digits
+too many digits
+too many digits
+9007199254740993:
+nothing there
+no byte there
+too many digits
+too many digits
+too many digits
+too many digits
+4294967296:
+nothing there
+no byte there
+too many digits
+too many digits
+too many digits
+too many digits
+-9223372036854775808:
+nothing there
+no byte there
+too many digits
+too many digits
+too many digits
+too many digits
+The length is negative: a length counts something, from 0.
+200001
+received 5
+exit 0

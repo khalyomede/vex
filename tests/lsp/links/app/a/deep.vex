@@ -1,0 +1,8 @@
+platform console
+module app.a
+
+from app import Point
+
+variable point: Point = Point(y = 1)
+
+return 0

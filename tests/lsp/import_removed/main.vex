@@ -1,0 +1,14 @@
+platform console
+module app
+
+from vex import Boolean
+
+from app import Counter
+from app.geography import Integer
+
+variable counter: Counter = Counter(value = 3)
+
+return match counter.is_even().and(value = 4.is_valid_longitude()) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

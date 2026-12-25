@@ -1,0 +1,5 @@
+module app
+from vex import String
+type Name {
+  value: String
+}

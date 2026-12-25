@@ -45,7 +45,11 @@
 #                                  see, then what the chat printed until it was stopped
 #   tests/todos/name/main.vex      a program whose todos are listed with vexc --todos --fail
 #   tests/format/name/main.vex     a program rewritten by vexc --format: what it prints, then
-#                                  each file of the folder as it is afterwards
+#                                  each file of the folder as it is afterwards, which are
+#                                  links or can be executed, and any other file left there; a
+#                                  program named full_... is rewritten where a file takes 512
+#                                  bytes at most, so writing a longer one fails, like on a
+#                                  full disk
 #   tests/run/name/main.vex        a program tried with vexc --run only: what it prints and
 #                                  its exit code, or the compiler's message
 #   tests/output/name/main.vex     a program whose output fails: its exit code, compiled then
@@ -59,6 +63,10 @@
 #   tests/lsp/name/session.jsonl   messages sent to vexc --lsp, one per line, ROOT standing
 #                                  for the test's folder: what the server sends back, one
 #                                  message per line
+#
+# A test that is a folder may need links: its file links.txt has one per line, like
+# "data/loop ." for a link data/loop to the folder holding it. They are made in the copy
+# the test runs in, so tools that follow links never meet them in the repository.
 
 root=$(pwd)
 update=0
@@ -93,6 +101,15 @@ selected() {
     case "$1" in *"$f"*) return 0 ;; esac
   done
   return 1
+}
+
+# copied <folder>/ <copy>: copies a test's folder, and makes the links it asks for.
+copied() {
+  mkdir "$2" && cp -R "$1". "$2/"
+  if [ -f "$2/links.txt" ]; then
+    while read -r link target; do ln -s "$target" "$2/$link"; done < "$2/links.txt"
+    rm "$2/links.txt"
+  fi
 }
 
 # input <folder> <file>: what the program reads as its input, the same for both runs:
@@ -173,8 +190,18 @@ todos() {
 
 # formats <folder> <file>: what vexc --format prints, its exit code, then every file.
 formats() {
-  (cd "$1" && vexc --format "$2" 2>&1; echo "exit $?")
+  (
+    case "$1" in */f_full_*) ulimit -f 1 ;; esac
+    cd "$1" && vexc --format "$2" 2>&1
+    echo "exit $?"
+  )
   (cd "$1" && find . -name "*.vex" | sort | while read -r f; do echo "== $f"; cat "$f"; done)
+  (
+    cd "$1" || exit
+    find . -type l | sort | while read -r f; do echo "== $f is a link to $(readlink "$f")"; done
+    find . -name "*.vex" -type f -perm -100 | sort | sed 's/^/== can be executed: /'
+    find . -type f ! -name "*.vex" | sort | sed 's/^/== left: /'
+  )
 }
 
 # interpreted <folder> <file>: what vexc --run prints, and its exit code. The rounds of a
@@ -292,26 +319,26 @@ done
 
 for dir in "$root"/tests/projects/*/; do
   name=$(basename "$dir")
-  mkdir "$work/m_$name" && cp -R "$dir". "$work/m_$name/"
+  copied "$dir" "$work/m_$name"
   check "project $name" "$root/tests/projects/$name.expected" "$work/m_$name" main.vex
 done
 
 for dir in "$root"/tests/todos/*/; do
   name=$(basename "$dir")
-  mkdir "$work/t_$name" && cp -R "$dir". "$work/t_$name/"
+  copied "$dir" "$work/t_$name"
   check "todos $name" "$root/tests/todos/$name.expected" "$work/t_$name" main.vex todos
 done
 
 for dir in "$root"/tests/format/*/; do
   name=$(basename "$dir")
-  mkdir "$work/f_$name" && cp -R "$dir". "$work/f_$name/"
+  copied "$dir" "$work/f_$name"
   check "format $name" "$root/tests/format/$name.expected" "$work/f_$name" main.vex formats
 done
 
 # Programs tried with vexc --run only, like one that is not formatted yet.
 for dir in "$root"/tests/run/*/; do
   name=$(basename "$dir")
-  mkdir "$work/r_$name" && cp -R "$dir". "$work/r_$name/"
+  copied "$dir" "$work/r_$name"
   check "run only $name" "$root/tests/run/$name.expected" "$work/r_$name" main.vex interpreted
 done
 
@@ -354,7 +381,7 @@ failing_outputs() {
 # Programs whose output fails.
 for dir in "$root"/tests/output/*/; do
   name=$(basename "$dir")
-  mkdir "$work/o_$name" && cp -R "$dir". "$work/o_$name/"
+  copied "$dir" "$work/o_$name"
   check "output $name" "$root/tests/output/$name.expected" "$work/o_$name" main.vex failing_outputs
 done
 
@@ -370,14 +397,14 @@ runtime() {
 # The C runtime, tried from C, like a wait no Vex program asks for yet.
 for dir in "$root"/tests/runtime/*/; do
   name=$(basename "$dir")
-  mkdir "$work/c_$name" && cp -R "$dir". "$work/c_$name/"
+  copied "$dir" "$work/c_$name"
   check "runtime $name" "$root/tests/runtime/$name.expected" "$work/c_$name" test.c runtime
 done
 
 # The language server, given messages as an editor sends them.
 for dir in "$root"/tests/lsp/*/; do
   name=$(basename "$dir")
-  mkdir "$work/l_$name" && cp -R "$dir". "$work/l_$name/"
+  copied "$dir" "$work/l_$name"
   check "lsp $name" "$root/tests/lsp/$name.expected" "$work/l_$name" session.jsonl lsp
 done
 

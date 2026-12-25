@@ -1,0 +1,7 @@
+app/a/up ..
+app/b/up ..
+app/loop .
+app/old missing
+app/gone.vex missing.vex
+app/elsewhere ../outside
+app/linked.vex ../outside/linked.vex

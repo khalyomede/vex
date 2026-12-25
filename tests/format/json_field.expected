@@ -1,0 +1,23 @@
+Formatted main.vex
+exit 0
+== ./main.vex
+platform console
+
+from vex import Integer
+from vex import String
+
+type Holder {
+    name: String
+    json: String
+    size: Integer json "bytes"
+}
+
+type Keyed {
+    json: Integer json "payload"
+    name: String
+}
+
+variable holder: Holder = Holder(name = "a", json = "b", size = 1)
+variable keyed: Keyed = Keyed(json = 2, name = "c")
+
+return 0

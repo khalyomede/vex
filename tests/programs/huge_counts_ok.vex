@@ -1,0 +1,126 @@
+platform console
+
+from vex import Bytes
+from vex import Channel
+from vex import Decimal
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import NegativeLengthError
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Random
+from vex import Result
+from vex import Rounding
+from vex import String
+
+// Sizes, places and counts far past what any machine holds, up to the largest Integer.
+type Huge {
+    count: Integer
+}
+
+function (huge: Huge) place(): String {
+    variable numbers: List<Integer> = [1, 2]
+
+    return match numbers.get(index = huge.count) {
+        Maybe.Some -> "found"
+        Maybe.None -> "nothing there"
+    }
+}
+
+function (huge: Huge) byte(): String {
+    variable bytes: Bytes = Bytes(value = [1, 2])
+
+    return match bytes.get(index = huge.count) {
+        Maybe.Some -> "found"
+        Maybe.None -> "no byte there"
+    }
+}
+
+function (huge: Huge) rounded(): String {
+    variable price: Decimal = Decimal(value = 2.50)
+
+    return match price.round(scale = huge.count, rounding = Rounding.HalfUp) {
+        Result.Ok(value: Decimal) -> value.to_string()
+        Result.Error -> "too many digits"
+    }
+}
+
+function (huge: Huge) divided(): String {
+    variable price: Decimal = Decimal(value = 2.50)
+
+    return match price.divided_by(value = Decimal(value = 3), scale = huge.count, rounding = Rounding.HalfUp) {
+        Result.Ok(value: Decimal) -> value.to_string()
+        Result.Error -> "too many digits"
+    }
+}
+
+function (huge: Huge) read(): String {
+    return match 2.5.to_decimal(scale = huge.count, rounding = Rounding.HalfUp) {
+        Result.Ok(value: Decimal) -> value.to_string()
+        Result.Error -> "too many digits"
+    }
+}
+
+function (huge: Huge) drawn(): String {
+    return match Random.decimal(minimum = Decimal(value = 1), maximum = Decimal(value = 2), scale = huge.count) {
+        Result.Ok(value: Decimal) -> value.to_string()
+        Result.Error -> "too many digits"
+    }
+}
+
+async function (huge: Huge) run(): Result<Nothing, OutputError> {
+    try await Output.log(message = "${huge.count}:")
+    try await Output.log(message = huge.place())
+    try await Output.log(message = huge.byte())
+    try await Output.log(message = huge.rounded())
+    try await Output.log(message = huge.divided())
+    try await Output.log(message = huge.read())
+
+    return await Output.log(message = huge.drawn())
+}
+
+function (huge: Huge) length(): String {
+    return match Random.bytes(length = huge.count) {
+        Result.Ok(bytes: Bytes) -> bytes.length().to_string()
+        Result.Error(error: NegativeLengthError) -> error.message()
+    }
+}
+
+async function (huge: Huge) channel(): String {
+    variable numbers: Channel<Integer> = Channel<Integer>(capacity = 9223372036854775807)
+    variable second: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
+
+    match await numbers.sender().send(value = 5, within = second) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    return match await numbers.receive(within = second) {
+        Result.Ok(number: Integer) -> "received ${number}"
+        Result.Error -> "nothing received"
+    }
+}
+
+async function (huge: Huge) all(): Result<Nothing, OutputError> {
+    // Past 64 bits minus the sign, 63, 53 and 32 bits
+    try await Huge(count = 9223372036854775807).run()
+    try await Huge(count = 4611686018427387904).run()
+    try await Huge(count = 9007199254740993).run()
+    try await Huge(count = 4294967296).run()
+    try await Huge(count = -9223372036854775808).run()
+    try await Output.log(message = Huge(count = -9223372036854775808).length())
+
+    // More than the system gives at once
+    try await Output.log(message = Huge(count = 200001).length())
+
+    return await Output.log(message = await huge.channel())
+}
+
+return match await Huge(count = 0).all() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
