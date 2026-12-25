@@ -9,13 +9,18 @@ from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
+from vex import List
+from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import Result
 from vex import ServeError
 from vex import Stop
+from vex import String
 from vex import WebSocket
 from vex import WebSocketClose
+from vex import WebSocketError
+from vex import WebSocketRoom
 
 variable server: HttpServer = HttpServer(
     port = 80,
@@ -24,21 +29,48 @@ variable server: HttpServer = HttpServer(
     stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds)
 )
 
+variable general_room: WebSocketRoom = WebSocketRoom(capacity = 64)
+
 variable served: Result<Nothing, ServeError> = await server.serve(
     until = Stop.on_signal(),
     handler = async function (request: HttpRequest): HttpResponse {
         return match request.path().equals(value = "/chat") {
-            Boolean.True -> HttpResponse.websocket(
-                origins = ["http://localhost"],
-                max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes),
-                ping_every = Duration(value = 30, unit = DurationUnit.Seconds),
-                handler = async function (socket: WebSocket): WebSocketClose {
-                    return match await Output.log(message = "Web socket connection succeeded") {
-                        Result.Ok -> WebSocketClose(code = 1000, reason = "")
-                        Result.Error -> WebSocketClose(code = 4000, reason = "Unable to log")
-                    }
+            Boolean.True -> {
+                variable name: String = match request.query().get(key = "name") {
+                    Maybe.Some(value: String) -> value
+                    Maybe.None -> "Unknown"
                 }
-            )
+
+                yield HttpResponse.websocket(
+                    origins = ["http://localhost"],
+                    max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes),
+                    ping_every = Duration(value = 30, unit = DurationUnit.Seconds),
+                    handler = async function (socket: WebSocket): WebSocketClose {
+                        await general_room.broadcast(text = "${name}: joined.", except = List<WebSocket>())
+
+                        return match await general_room.join(
+                            socket = socket,
+                            on_message = async function (text: String): Maybe<WebSocketClose> {
+                                await general_room.broadcast(text = "${name}: ${text}", except = List<WebSocket>())
+
+                                return Maybe.None
+                            }
+                        ) {
+                            Result.Ok(value: WebSocketClose) -> value
+                            Result.Error(value: WebSocketError) -> {
+                                variable error: String = value.message()
+
+                                await general_room.broadcast(
+                                    text = "${name} left the chat (reason: ${error}).",
+                                    except = List<WebSocket>()
+                                )
+
+                                yield WebSocketClose(code = 4000, reason = value.message())
+                            }
+                        }
+                    }
+                )
+            }
             Boolean.False -> HttpResponse.html(
                 status = HttpStatus.Ok,
                 content = """
