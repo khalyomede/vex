@@ -1,0 +1,3 @@
+t_self_hold_entry.vex:6:6
+The type "Node" holds itself (Node -> Entry<Integer, Node> -> Node), so it could never be built.
+(does not compile)

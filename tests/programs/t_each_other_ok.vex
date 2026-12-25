@@ -1,0 +1,53 @@
+platform console
+
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Person {
+    name: String
+    houses: List<House>
+    rooms: Map<String, House>
+    boxes: List<Box<Person>>
+    best: Maybe<Entry<Integer, House>>
+    last: Maybe<Result<House, OverflowError>>
+}
+
+type House {
+    owner: Person
+}
+
+type Box<T> {
+    value: T
+}
+
+type Step {
+    number: Integer
+    next: function (step: Step): Step
+    check: function (box: Box<Step>): Result<Step, OverflowError>
+}
+
+variable nobody: Person = Person(name = "nobody", houses = List<House>(), rooms = Map<String, House>(), boxes = List<Box<Person>>(), best = Maybe.None, last = Maybe.None)
+variable house: House = House(owner = nobody)
+variable owner: Person = Person(name = "Ada", houses = [house], rooms = ["hall": house], boxes = [Box(value = nobody)], best = Maybe.Some(value = Entry(key = 1, value = house)), last = Maybe.Some(value = Result.Ok(value = house)))
+variable step: Step = Step(number = 1, next = function (step: Step): Step { return step }, check = function (box: Box<Step>): Result<Step, OverflowError> { return Result.Ok(value = box.value) })
+variable text: String = "${owner.name} ${step.number}"
+variable count: Integer = owner.houses.length()
+
+variable number: Integer = match step.check(box = Box(value = step.next(step = step))) {
+    Result.Ok(found: Step) -> found.number
+    Result.Error -> 0
+}
+
+variable line: String = "${text} ${count} ${number}"
+
+return match await Output.log(message = line) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

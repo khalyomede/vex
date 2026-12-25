@@ -1,0 +1,113 @@
+platform console
+
+// Each type has four fields of the one before, so there are 4^13 ways to the first one.
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import String
+
+type L0 {
+    value: Integer
+}
+
+type L1 {
+    first: List<L0>
+    second: List<L0>
+    third: List<L0>
+    fourth: List<L0>
+}
+
+type L2 {
+    first: List<L1>
+    second: List<L1>
+    third: List<L1>
+    fourth: List<L1>
+}
+
+type L3 {
+    first: List<L2>
+    second: List<L2>
+    third: List<L2>
+    fourth: List<L2>
+}
+
+type L4 {
+    first: List<L3>
+    second: List<L3>
+    third: List<L3>
+    fourth: List<L3>
+}
+
+type L5 {
+    first: List<L4>
+    second: List<L4>
+    third: List<L4>
+    fourth: List<L4>
+}
+
+type L6 {
+    first: List<L5>
+    second: List<L5>
+    third: List<L5>
+    fourth: List<L5>
+}
+
+type L7 {
+    first: List<L6>
+    second: List<L6>
+    third: List<L6>
+    fourth: List<L6>
+}
+
+type L8 {
+    first: List<L7>
+    second: List<L7>
+    third: List<L7>
+    fourth: List<L7>
+}
+
+type L9 {
+    first: List<L8>
+    second: List<L8>
+    third: List<L8>
+    fourth: List<L8>
+}
+
+type L10 {
+    first: List<L9>
+    second: List<L9>
+    third: List<L9>
+    fourth: List<L9>
+}
+
+type L11 {
+    first: List<L10>
+    second: List<L10>
+    third: List<L10>
+    fourth: List<L10>
+}
+
+type L12 {
+    first: List<L11>
+    second: List<L11>
+    third: List<L11>
+    fourth: List<L11>
+}
+
+type L13 {
+    first: List<L12>
+    second: List<L12>
+    third: List<L12>
+    fourth: List<L12>
+}
+
+variable top: L13 = L13(first = List<L12>(), second = List<L12>(), third = List<L12>(), fourth = List<L12>())
+variable text: String = top.to_json()
+
+return match top.equals(value = top) {
+    Boolean.True -> match text.is_empty() {
+        Boolean.True -> 1
+        Boolean.False -> 0
+    }
+    Boolean.False -> 2
+}

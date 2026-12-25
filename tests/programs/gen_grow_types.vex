@@ -1,0 +1,27 @@
+platform console
+
+from vex import List
+from vex import Maybe
+
+type Left<T> {
+    value: T
+    right: Maybe<Right<List<T>>>
+}
+
+type Right<U> {
+    value: U
+    left: Maybe<Left<U>>
+}
+
+type Pair<A, B> {
+    first: A
+    second: B
+    other: Maybe<Pair<B, List<A>>>
+}
+
+type Step<T> {
+    value: T
+    next: function (value: T): Maybe<Step<Step<T>>>
+}
+
+return 0

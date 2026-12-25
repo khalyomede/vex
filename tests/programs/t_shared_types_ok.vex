@@ -1,0 +1,101 @@
+platform console
+
+// Each type has four fields of the one before, so there are 4^13 ways to the first one.
+from vex import Integer
+
+type L0 {
+    value: Integer
+}
+
+type L1 {
+    first: L0
+    second: L0
+    third: L0
+    fourth: L0
+}
+
+type L2 {
+    first: L1
+    second: L1
+    third: L1
+    fourth: L1
+}
+
+type L3 {
+    first: L2
+    second: L2
+    third: L2
+    fourth: L2
+}
+
+type L4 {
+    first: L3
+    second: L3
+    third: L3
+    fourth: L3
+}
+
+type L5 {
+    first: L4
+    second: L4
+    third: L4
+    fourth: L4
+}
+
+type L6 {
+    first: L5
+    second: L5
+    third: L5
+    fourth: L5
+}
+
+type L7 {
+    first: L6
+    second: L6
+    third: L6
+    fourth: L6
+}
+
+type L8 {
+    first: L7
+    second: L7
+    third: L7
+    fourth: L7
+}
+
+type L9 {
+    first: L8
+    second: L8
+    third: L8
+    fourth: L8
+}
+
+type L10 {
+    first: L9
+    second: L9
+    third: L9
+    fourth: L9
+}
+
+type L11 {
+    first: L10
+    second: L10
+    third: L10
+    fourth: L10
+}
+
+type L12 {
+    first: L11
+    second: L11
+    third: L11
+    fourth: L11
+}
+
+type L13 {
+    first: L12
+    second: L12
+    third: L12
+    fourth: L12
+}
+
+return 0

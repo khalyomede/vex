@@ -1,0 +1,20 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+type F {
+    act: function (): Integer
+}
+
+type Box<T> {
+    value: T
+}
+
+variable f: F = F(act = function (): Integer { return 1 })
+variable a: Box<Box<F>> = Box(value = Box(value = f))
+
+return match a.equals(value = a) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

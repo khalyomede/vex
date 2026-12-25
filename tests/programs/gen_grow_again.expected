@@ -1,0 +1,3 @@
+gen_grow_again.vex:11:41
+'again' runs the function "dig" again, as a loop, so it can only call that function itself, on a value of the same type and with the same types.
+(does not compile)

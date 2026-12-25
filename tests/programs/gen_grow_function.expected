@@ -1,0 +1,10 @@
+gen_grow_function.vex:10:25
+The function "P.dig" calls itself with a larger type each time (P.dig<T> -> P.other<List<T>> -> P.dig<List<List<T>>>), so there would be no end of functions to compile.
+Keep the same type each time: call P.other<T> here, not P.other<List<T>>.
+
+gen_grow_function.vex:17:25
+The function "P.other" calls itself with a larger type each time (P.other<T> -> P.dig<List<T>> -> P.other<List<List<T>>>), so there would be no end of functions to compile.
+Keep the same type each time: call P.dig<T> here, not P.dig<List<T>>.
+
+2 errors.
+(does not compile)

@@ -1,0 +1,20 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+
+type Stack<T> {
+    items: List<T>
+}
+
+function (stack: Stack<T>) depth(left: Integer): Integer {
+    variable outer: Stack<Stack<T>> = Stack(items = [stack])
+
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> outer.depth(left = 0)
+    }
+}
+
+return 0

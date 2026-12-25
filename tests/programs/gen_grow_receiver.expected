@@ -1,0 +1,4 @@
+gen_grow_receiver.vex:16:26
+The function "Stack.depth" calls itself with a larger type each time (Stack<T>.depth -> Stack<Stack<T>>.depth), so there would be no end of functions to compile.
+Keep the same type each time: call Stack<T>.depth here, not Stack<Stack<T>>.depth.
+(does not compile)

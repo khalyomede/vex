@@ -1,0 +1,14 @@
+gen_grow_types.vex:8:18
+The type "Left" holds itself with a larger type each time (Left<T> -> Right<List<T>> -> Left<List<T>>), so there would be no end of types to compile.
+Keep the same type each time: write Right<T>, not Right<List<T>>.
+
+gen_grow_types.vex:19:18
+The type "Pair" holds itself with a larger type each time (Pair<A, B> -> Pair<B, List<A>> -> Pair<List<A>, List<B>>), so there would be no end of types to compile.
+Keep the same type each time: write Pair<B, A>, not Pair<B, List<A>>.
+
+gen_grow_types.vex:24:38
+The type "Step" holds itself with a larger type each time (Step<T> -> Step<Step<T>>), so there would be no end of types to compile.
+Keep the same type each time: write Step<T>, not Step<Step<T>>.
+
+3 errors.
+(does not compile)

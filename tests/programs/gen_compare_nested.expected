@@ -1,0 +1,3 @@
+gen_compare_nested.vex:17:14
+Box<Box<F>> cannot be compared, because it can hold a function, which cannot be compared.
+(does not compile)

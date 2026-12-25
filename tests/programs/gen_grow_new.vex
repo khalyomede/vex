@@ -1,0 +1,22 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+type Box<T> {
+    value: T
+    size: Integer
+}
+
+function Box<T>.new(value: T, left: Integer): Box<T> {
+    return Box { value = value, size = Box.size_of(value = value, left = left) }
+}
+
+function Box<T>.size_of(value: T, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 1
+        Boolean.False -> Box(value = [value], left = 0).size
+    }
+}
+
+return 0

@@ -1,0 +1,14 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Maybe
+
+type Nested<T> {
+    value: T
+    deeper: Maybe<Nested<List<T>>>
+}
+
+variable n: Nested<Integer> = Nested(value = 1, deeper = Maybe.None)
+
+return n.to_json().to_bytes().length()

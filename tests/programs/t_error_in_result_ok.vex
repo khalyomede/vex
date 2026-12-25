@@ -1,0 +1,31 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import Result
+from vex import String
+
+type BadNodeError implements Error {
+    node: Node
+}
+
+function (error: BadNodeError) message(): String {
+    return "bad"
+}
+
+type Node {
+    number: Integer
+    checked: Result<Integer, BadNodeError>
+}
+
+variable good: Node = Node(number = 1, checked = Result.Ok(value = 1))
+variable bad: Node = Node(number = 2, checked = Result.Error(value = BadNodeError(node = good)))
+
+return match bad.checked {
+    Result.Ok -> 1
+    Result.Error(error: BadNodeError) -> match error.node.number.equals(value = 1) {
+        Boolean.True -> 0
+        Boolean.False -> 2
+    }
+}

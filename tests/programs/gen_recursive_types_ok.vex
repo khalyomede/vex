@@ -1,0 +1,59 @@
+platform console
+
+from vex import Boolean
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Maybe
+
+type Tree<T> {
+    value: T
+    children: List<Tree<T>>
+}
+
+type Pair<A, B> {
+    first: A
+    second: B
+    swapped: Maybe<Pair<B, A>>
+}
+
+type Left<T> {
+    value: T
+    right: Maybe<Right<List<T>>>
+}
+
+type Right<T> {
+    value: T
+    left: Maybe<Left<Integer>>
+}
+
+type Box<T> {
+    value: T
+}
+
+type Node {
+    number: Integer
+    next: Maybe<Node>
+    boxes: List<Box<Node>>
+    entry: Entry<Integer, Maybe<Node>>
+}
+
+variable tree: Tree<Integer> = Tree(value = 1, children = [Tree(value = 2, children = List<Tree<Integer>>())])
+variable pair: Pair<Integer, Boolean> = Pair(first = 1, second = Boolean.True, swapped = Maybe.Some(value = Pair(first = Boolean.False, second = 2, swapped = Maybe.None)))
+variable left: Left<Integer> = Left(value = 1, right = Maybe.Some(value = Right(value = [1], left = Maybe.None)))
+variable node: Node = Node(number = 1, next = Maybe.None, boxes = List<Box<Node>>(), entry = Entry(key = 1, value = Maybe.None))
+variable outer: Node = Node(number = 2, next = Maybe.Some(value = node), boxes = [Box(value = node)], entry = Entry(key = 2, value = Maybe.Some(value = node)))
+variable box: Box<Box<Box<Integer>>> = Box(value = Box(value = Box(value = 3)))
+
+variable same: List<Boolean> = [
+    tree.equals(value = tree),
+    pair.equals(value = pair),
+    left.equals(value = left),
+    outer.equals(value = outer),
+    box.equals(value = box)
+]
+
+return match same.find(with = function (item: Boolean): Boolean { return item.equals(value = Boolean.False) }) {
+    Maybe.Some -> 1
+    Maybe.None -> 0
+}

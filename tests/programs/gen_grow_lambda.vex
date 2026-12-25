@@ -1,0 +1,11 @@
+platform console
+
+from vex import Integer
+
+type P {}
+
+function (p: P) dig<T>(value: T): Integer {
+    return [1, 2].map(with = function (item: Integer): Integer { return p.dig(value = [value]) }).length()
+}
+
+return 0

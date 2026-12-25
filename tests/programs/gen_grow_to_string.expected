@@ -1,0 +1,4 @@
+gen_grow_to_string.vex:13:15
+The function "Box.to_string" calls itself with a larger type each time (Box<T>.to_string -> Box<List<T>>.to_string), so there would be no end of functions to compile.
+Keep the same type each time: call Box<T>.to_string here, not Box<List<T>>.to_string.
+(does not compile)

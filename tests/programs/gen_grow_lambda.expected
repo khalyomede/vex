@@ -1,0 +1,4 @@
+gen_grow_lambda.vex:8:73
+The function "P.dig" calls itself with a larger type each time (P.dig<T> -> P.dig<List<T>>), so there would be no end of functions to compile.
+Keep the same type each time: call P.dig<T> here, not P.dig<List<T>>.
+(does not compile)

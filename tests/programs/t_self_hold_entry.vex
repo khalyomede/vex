@@ -1,0 +1,14 @@
+platform console
+
+from vex import Entry
+from vex import Integer
+
+type Node {
+    next: Entry<Integer, Node>
+}
+
+function (node: Node) deeper(): Integer {
+    return node.next.key
+}
+
+return 0

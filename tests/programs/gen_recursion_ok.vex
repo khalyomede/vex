@@ -1,0 +1,70 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+
+type P {}
+
+type Pair<A, B> {
+    first: A
+    second: B
+}
+
+type Tree<T> {
+    value: T
+    children: List<Tree<T>>
+}
+
+function (tree: Tree<T>) size(): Integer {
+    return tree.children.aggregate(start = 1, with = function (child: Tree<T>, total: Integer): Integer { return child.size() })
+}
+
+function (pair: Pair<A, B>) turn(left: Integer): Integer {
+    variable swapped: Pair<B, A> = Pair(first = pair.second, second = pair.first)
+
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> swapped.turn(left = 0)
+    }
+}
+
+function (p: P) same<T>(value: T, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> { return again p.same(value = value, left = 0) }
+    }
+}
+
+function (p: P) list<T>(values: List<T>, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> p.item(value = values, left = 0)
+    }
+}
+
+function (p: P) item<T>(value: T, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> p.list(values = [1], left = 0)
+    }
+}
+
+variable p: P = P()
+variable tree: Tree<Integer> = Tree(value = 1, children = [Tree(value = 2, children = List<Tree<Integer>>())])
+variable pair: Pair<Integer, Boolean> = Pair(first = 1, second = Boolean.True)
+
+variable results: List<Integer> = [
+    pair.turn(left = 1),
+    p.same(value = "a", left = 1),
+    p.list(values = ["a"], left = 1),
+    p.item(value = 2, left = 1)
+]
+
+return match results.equals(value = [0, 0, 0, 0]) {
+    Boolean.True -> match tree.size().equals(value = 1) {
+        Boolean.True -> 0
+        Boolean.False -> 1
+    }
+    Boolean.False -> 2
+}

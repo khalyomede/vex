@@ -1,0 +1,15 @@
+platform console
+
+type Box<T> {
+    value: T
+}
+
+type Node {
+    next: Box<Node>
+}
+
+function (node: Node) deeper(): Node {
+    return node.next.value
+}
+
+return 0

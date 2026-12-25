@@ -1,0 +1,3 @@
+t_self_hold_swap.vex:3:6
+The type "Pair" holds itself (Pair<A, B> -> Pair<B, A> -> Pair<A, B>), so it could never be built.
+(does not compile)

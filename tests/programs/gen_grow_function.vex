@@ -1,0 +1,27 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+type P {}
+
+function (p: P) dig<T>(value: T, left: Integer): Integer {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> p.other(value = [value], left = 0)
+        Boolean.False -> 7
+    }
+}
+
+function (p: P) other<T>(value: T, left: Integer): Integer {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> p.dig(value = [value], left = 0)
+        Boolean.False -> 8
+    }
+}
+
+variable p: P = P()
+
+return match p.dig(value = 1, left = 1).equals(value = 8) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

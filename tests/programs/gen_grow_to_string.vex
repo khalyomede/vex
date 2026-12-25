@@ -1,0 +1,16 @@
+platform console
+
+from vex import List
+from vex import String
+
+type Box<T> {
+    value: T
+}
+
+function (box: Box<T>) to_string(): String {
+    variable inner: Box<List<T>> = Box(value = [box.value])
+
+    return "${inner}"
+}
+
+return 0

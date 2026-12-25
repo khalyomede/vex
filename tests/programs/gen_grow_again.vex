@@ -1,0 +1,15 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+type P {}
+
+function (p: P) dig<T>(value: T, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 7
+        Boolean.False -> { return again p.dig(value = [value], left = 0) }
+    }
+}
+
+return 0

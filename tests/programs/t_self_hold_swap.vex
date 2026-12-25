@@ -1,0 +1,9 @@
+platform console
+
+type Pair<A, B> {
+    first: A
+    second: B
+    other: Pair<B, A>
+}
+
+return 0

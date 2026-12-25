@@ -1,0 +1,4 @@
+gen_grow_new.vex:18:26
+The function "Box.size_of" calls itself with a larger type each time (Box<T>.size_of -> Box<List<T>>.new -> Box<List<T>>.size_of), so there would be no end of functions to compile.
+Keep the same type each time: call Box<T>.new here, not Box<List<T>>.new.
+(does not compile)

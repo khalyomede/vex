@@ -1,0 +1,10 @@
+platform console
+
+from vex import OverflowError
+from vex import Result
+
+type Node {
+    next: Result<Node, OverflowError>
+}
+
+return 0

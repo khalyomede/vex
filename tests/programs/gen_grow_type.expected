@@ -1,0 +1,4 @@
+gen_grow_type.vex:9:19
+The type "Nested" holds itself with a larger type each time (Nested<T> -> Nested<List<T>>), so there would be no end of types to compile.
+Keep the same type each time: write Nested<T>, not Nested<List<T>>.
+(does not compile)
