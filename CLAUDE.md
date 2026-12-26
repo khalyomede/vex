@@ -1,0 +1,75 @@
+# Vex
+
+A type-safe programming language. `vexc`, its compiler, is written in OCaml and compiles programs to C. It also runs them directly (`vexc --run`), which is what the playground does in a browser.
+
+## Before proposing or changing something
+
+- Read the matching section of `DECISIONS.md` before proposing a name, an API or a rule. It says what was decided, why, and what was refused. Do not bring back something refused without a new reason.
+- The main principle is "no hidden rules": nothing is dropped, converted or chosen without the code saying so.
+- `README.md` is the documentation, and says how Vex works today. Its roadmap says what comes next.
+- Try a Vex sample with the compiler before showing it.
+
+## After a change
+
+- **A decision**: add it to the matching section of `DECISIONS.md`, with its date, its reason, and what was refused. When it replaces another one, rewrite that one instead of adding a second.
+- **Something users will notice**: add it to `CHANGELOG.md`, under `## [Unreleased]` at the top (create it when it is missing), in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. New and improved points go under "Added". "Changed" and "Removed" hold what people must adapt in their programs.
+- **A finished roadmap item**: remove it from the roadmap, and describe it in its own section of the README.
+- **The compiler, its runtime or an example**: rebuild the playground, once the tests pass.
+
+## Commands
+
+Run them from the root of the repository. The compiler and its tests run in Docker.
+
+Every test. It builds the compiler from `src` first, so the image does not need to be rebuilt:
+
+```bash
+docker compose run --rm --entrypoint sh ocaml tests/run.sh
+```
+
+Only the tests whose name has "maybe" or "list". `--no-asan` is faster, but does not see a value used after it was freed:
+
+```bash
+docker compose run --rm --entrypoint sh ocaml tests/run.sh --no-asan maybe list
+```
+
+After changing what programs or messages say on purpose, `--update` rewrites the `.expected` files. Review them with `git diff`:
+
+```bash
+docker compose run --rm --entrypoint sh ocaml tests/run.sh --update
+```
+
+Rebuild the image, so that `docker compose run --rm ocaml main.vex` uses the current compiler:
+
+```bash
+docker compose build --no-cache ocaml
+```
+
+Rebuild the playground, `docs/playground/vexc.js`:
+
+```bash
+docker compose run --rm playground
+```
+
+After changing a file of `examples`, rewrite the playground's list of examples too:
+
+```bash
+sh docs/playground/examples.sh
+```
+
+## Where things are
+
+- `src/vexc.ml`: the compiler, the interpreter of `--run`, the formatter and the language server.
+- `src/runtime`: the C runtime, a file for each subject. `src/build.ml` puts it inside `vexc`.
+- `src/playground.ml`: what the playground's page calls.
+- `tests`: the start of `tests/run.sh` explains each folder, and what the names of tests mean, like `loop_...`.
+- `examples`: programs shown in the README and the playground.
+- `editors/vscode`: the VS Code extension.
+
+## Rules
+
+- A program does the same compiled, with `--run` and in the playground: a change in one is made in the others, with a test.
+- Compiled programs free everything they allocate. The tests check it.
+- `.vex` files are indented with 4 spaces, as `vexc --format` writes them. The samples of the README have 2 spaces on purpose.
+- The samples of the README compile. `<!-- skip -->` before a sample leaves it out, and `<!-- error -->` marks one that must not compile.
+- The documentation and the messages are in simple English, with short sentences.
+- `main.vex` at the root is a file to try things: never commit it.
