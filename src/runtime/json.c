@@ -55,15 +55,16 @@ static const char *vex_out_done(vex_JsonOut *o) {
   return t;
 }
 
-static void vex_json_write_Integer(vex_JsonOut *o, int64_t a) {
+/* These three are never inlined, as vex_Decimal_to_string. */
+__attribute__((noinline)) static void vex_json_write_Integer(vex_JsonOut *o, int64_t a) {
   char digits[20], *end = digits + sizeof digits, *from = vex_digits(end, a);
   vex_out_add(o, from, (size_t)(end - from));
 }
 /* The fewest digits that read back as the same Float, from 15, and a dot: 2.0, 0.1, 1e+300. */
-static void vex_json_write_Float(vex_JsonOut *o, double a) {
+__attribute__((noinline)) static void vex_json_write_Float(vex_JsonOut *o, double a) {
   char s[40];
   double size = fabs(a), read;
-  int places = vex_float_places(size);
+  int places = vex_float_places(size, 1e-4);
   if (places >= 0) {
     /* When its 15 digits, a whole number, divided by the same power of ten are a again, they
        are what snprintf would write: no other number of 15 digits reads back as a. */
@@ -83,10 +84,9 @@ static void vex_json_write_Float(vex_JsonOut *o, double a) {
   vex_float_dot(s);
   vex_out_str(o, s);
 }
-static void vex_json_write_Decimal(vex_JsonOut *o, vex_Decimal a) {
-  const char *s = vex_Decimal_to_string(a);
-  vex_out_str(o, s);
-  vex_release_text(s);
+__attribute__((noinline)) static void vex_json_write_Decimal(vex_JsonOut *o, vex_Decimal a) {
+  char digits[21], *end = digits + sizeof digits, *from = vex_decimal_digits(end, a);
+  vex_out_add(o, from, (size_t)(end - from));
 }
 static void vex_json_write_Boolean(vex_JsonOut *o, int a) { vex_out_str(o, a ? "true" : "false"); }
 static void vex_json_write_String(vex_JsonOut *o, const char *a) { vex_out_quoted(o, a); }
@@ -442,21 +442,19 @@ static int vex_json_read_Float(vex_JsonIn *in, void *out, const vex_JsonType *t)
 /* The digits as written, so no rounding: 2.50 is 250 with a scale of 2, 1.5e2 is 150. */
 static int vex_json_read_Decimal(vex_JsonIn *in, void *out, const vex_JsonType *t) {
   (void)t;
-  const char *from = in->at, *c = from;
-  int whole;
+  const char *from = in->at, *first = from + (*from == '-'), *c;
+  int negative = first > from, whole, fits = 1;
+  uint64_t limit = (uint64_t)INT64_MAX + (uint64_t)negative, m = 0;
+  int64_t scale = 0;
   if (!vex_json_at_number(in)) return vex_json_wrong(in, "a number");
-  if (!vex_json_number(in, &whole)) return 0;
-  int negative = *c == '-';
-  if (negative) c++;
-  uint64_t limit = negative ? (uint64_t)INT64_MAX + 1 : (uint64_t)INT64_MAX, m = 0;
-  int64_t scale = 0, fraction = 0;
-  int big = 0;
-  for (; c < in->at && *c != 'e' && *c != 'E'; c++) {
-    if (*c == '.') { fraction = 1; continue; }
-    if (m > (limit - (uint64_t)(*c - '0')) / 10) big = 1;
-    else m = m * 10 + (uint64_t)(*c - '0');
-    if (fraction) scale++;
-  }
+  c = vex_digits_read(first, &m, &scale, &fits);
+  /* An exponent, or what is not JSON: digits are missing, or follow a first 0. Those are no
+     part of the number, which is 0, and what is read after it refuses them. */
+  if (!c || *c == 'e' || *c == 'E' || (*first == '0' && first[1] >= '0' && first[1] <= '9')) {
+    if (!vex_json_number(in, &whole)) return 0;
+    if (whole) m = 0, scale = 0, fits = 1, c = in->at;
+  } else in->at = c;
+  int big = !fits || m > limit;
   if (c < in->at) {
     c++;
     int down = *c == '-';

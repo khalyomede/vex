@@ -9,6 +9,8 @@ static void *vex_grow(void *items, size_t *size, size_t n, size_t least, size_t 
 static const char *vex_error_message(VexError e);
 static const char *vex_integer_to_text(int64_t n);
 static const char *vex_float_to_text(double f);
+static char *vex_decimal_digits(char *end, vex_Decimal a);
+static inline int vex_float_fifteen(double size, double least, uint64_t *digits);
 static const char *vex_concat(int count, ...);
 static const char *vex_join(int64_t length, const char **items, const char *separator);
 static void *vex_alloc(size_t size);

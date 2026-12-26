@@ -1,0 +1,99 @@
+platform console
+
+from vex import Decimal
+from vex import Float
+from vex import Input
+from vex import InputError
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Rounding
+from vex import String
+
+union RunError {
+    InputError
+    OutputError
+}
+
+type Kept {
+    value: Float
+    scale: Integer
+}
+
+// Each line of the input read as a Decimal, by to_decimal then from JSON, and as an Integer. Each
+// is written again, so a digit or a scale that changed shows. Then the line read as a Float, made
+// a Decimal in several ways.
+function (line: String) from_text(): String {
+    return match line.to_decimal() {
+        Result.Ok(value: Decimal) -> "${value}"
+        Result.Error -> "no Decimal"
+    }
+}
+
+function (line: String) from_json(): String {
+    return match "[${line}]".parse_json<List<Decimal>>() {
+        Result.Ok(values: List<Decimal>) -> values.to_json()
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+function (line: String) as_integer(): String {
+    return match line.to_integer() {
+        Result.Ok(value: Integer) -> value.to_string()
+        Result.Error -> "no Integer"
+    }
+}
+
+function (kept: Kept) rounded(rounding: Rounding): String {
+    return match kept.value.to_decimal(scale = kept.scale, rounding = rounding) {
+        Result.Ok(decimal: Decimal) -> decimal.to_string()
+        Result.Error -> "too large"
+    }
+}
+
+function (line: String) from_float(): String {
+    return match line.to_float() {
+        Result.Ok(value: Float) -> {
+            variable cents: Kept = Kept(value = value, scale = 2)
+
+            yield [
+                Kept(value = value, scale = 0).rounded(rounding = Rounding.HalfEven),
+                cents.rounded(rounding = Rounding.HalfEven),
+                cents.rounded(rounding = Rounding.HalfUp),
+                cents.rounded(rounding = Rounding.Up),
+                cents.rounded(rounding = Rounding.Down),
+                cents.rounded(rounding = Rounding.Ceiling),
+                cents.rounded(rounding = Rounding.Floor),
+                Kept(value = value, scale = 9).rounded(rounding = Rounding.HalfEven),
+                Kept(value = value, scale = 18).rounded(rounding = Rounding.HalfEven)
+            ].join(separator = " ")
+        }
+        Result.Error -> "no Float"
+    }
+}
+
+async function (label: String) run(): Result<Nothing, RunError> {
+    return match try await Input.line() {
+        Maybe.Some(line: String) -> {
+            variable text: String = line.from_text()
+            variable json: String = line.from_json()
+            variable integer: String = line.as_integer()
+            variable float: String = line.from_float()
+
+            try await Output.log(message = "${line}: ${text}, ${json}, ${integer}, ${float}")
+
+            return again await label.run()
+        }
+        Maybe.None -> Result.Ok
+    }
+}
+
+return match await "first".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

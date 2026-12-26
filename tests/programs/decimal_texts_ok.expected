@@ -1,0 +1,78 @@
+0: 0, [0], 0, 0 0.00 0.00 0.00 0.00 0.00 0.00 0.000000000 0.000000000000000000
+-0: 0, [0], 0, 0 0.00 0.00 0.00 0.00 0.00 0.00 0.000000000 0.000000000000000000
+0.0: 0.0, [0.0], no Integer, 0 0.00 0.00 0.00 0.00 0.00 0.00 0.000000000 0.000000000000000000
+-0.00: 0.00, [0.00], no Integer, 0 0.00 0.00 0.00 0.00 0.00 0.00 0.000000000 0.000000000000000000
+2.50: 2.50, [2.50], no Integer, 2 2.50 2.50 2.50 2.50 2.50 2.50 2.500000000 2.500000000000000000
+0.05: 0.05, [0.05], no Integer, 0 0.05 0.05 0.05 0.05 0.05 0.05 0.050000000 0.050000000000000000
+-0.05: -0.05, [-0.05], no Integer, 0 -0.05 -0.05 -0.05 -0.05 -0.05 -0.05 -0.050000000 -0.050000000000000000
+0.000000000000000001: 0.000000000000000001, [0.000000000000000001], no Integer, 0 0.00 0.00 0.01 0.00 0.01 0.00 0.000000000 0.000000000000000001
+-1234.56: -1234.56, [-1234.56], no Integer, -1235 -1234.56 -1234.56 -1234.56 -1234.56 -1234.56 -1234.56 -1234.560000000 too large
+1000000.00: 1000000.00, [1000000.00], no Integer, 1000000 1000000.00 1000000.00 1000000.00 1000000.00 1000000.00 1000000.00 1000000.000000000 too large
+007.50: 7.50, The text is not JSON: expected "," or "]" at line 1, column 3., no Integer, 8 7.50 7.50 7.50 7.50 7.50 7.50 7.500000000 7.500000000000000000
+-00.5: -0.5, The text is not JSON: expected "," or "]" at line 1, column 4., no Integer, 0 -0.50 -0.50 -0.50 -0.50 -0.50 -0.50 -0.500000000 -0.500000000000000000
+000000000000000000000000000001.50: 1.50, The text is not JSON: expected "," or "]" at line 1, column 3., no Integer, 2 1.50 1.50 1.50 1.50 1.50 1.50 1.500000000 1.500000000000000000
+0.0000000000000000001: no Decimal, The number 0.0000000000000000001 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, 0 0.00 0.00 0.01 0.00 0.01 0.00 0.000000000 0.000000000000000000
+1.0000000000000000000: no Decimal, The number 1.0000000000000000000 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, 1 1.00 1.00 1.00 1.00 1.00 1.00 1.000000000 1.000000000000000000
+9223372036854775807: 9223372036854775807, [9223372036854775807], 9223372036854775807, too large too large too large too large too large too large too large too large too large
+9223372036854775808: no Decimal, The number 9223372036854775808 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, too large too large too large too large too large too large too large too large too large
+-9223372036854775808: -9223372036854775808, [-9223372036854775808], -9223372036854775808, too large too large too large too large too large too large too large too large too large
+-9223372036854775809: no Decimal, The number -9223372036854775809 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, too large too large too large too large too large too large too large too large too large
+92233720368547758.07: 92233720368547758.07, [92233720368547758.07], no Integer, 92233720368547800 too large too large too large too large too large too large too large too large
+92233720368547758.08: no Decimal, The number 92233720368547758.08 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, 92233720368547800 too large too large too large too large too large too large too large too large
+-9.223372036854775808: -9.223372036854775808, [-9.223372036854775808], no Integer, -9 -9.22 -9.22 -9.23 -9.22 -9.22 -9.23 -9.223372037 too large
+-9.223372036854775809: no Decimal, The number -9.223372036854775809 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, -9 -9.22 -9.22 -9.23 -9.22 -9.22 -9.23 -9.223372037 too large
+9999999999999999999: no Decimal, The number 9999999999999999999 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, too large too large too large too large too large too large too large too large too large
+10000000000000000000: no Decimal, The number 10000000000000000000 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, too large too large too large too large too large too large too large too large too large
+18446744073709551616: no Decimal, The number 18446744073709551616 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, too large too large too large too large too large too large too large too large too large
+18446744073709551621: no Decimal, The number 18446744073709551621 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, too large too large too large too large too large too large too large too large too large
+0000000000009223372036854775807: 9223372036854775807, The text is not JSON: expected "," or "]" at line 1, column 3., 9223372036854775807, too large too large too large too large too large too large too large too large too large
+01.: no Decimal, The text is not JSON: expected "," or "]" at line 1, column 3., no Integer, no Float
+01.5e3: no Decimal, The text is not JSON: expected "," or "]" at line 1, column 3., no Integer, no Float
+01: 1, The text is not JSON: expected "," or "]" at line 1, column 3., 1, 1 1.00 1.00 1.00 1.00 1.00 1.00 1.000000000 1.000000000000000000
+1.: no Decimal, The text is not JSON: expected a digit at line 1, column 4., no Integer, no Float
+.5: no Decimal, The text is not JSON: expected a value at line 1, column 2., no Integer, no Float
+.: no Decimal, The text is not JSON: expected a value at line 1, column 2., no Integer, no Float
+-: no Decimal, The text is not JSON: expected a digit at line 1, column 3., no Integer, no Float
+--1: no Decimal, The text is not JSON: expected a digit at line 1, column 3., no Integer, no Float
++1: no Decimal, The text is not JSON: expected a value at line 1, column 2., no Integer, no Float
+1-: no Decimal, The text is not JSON: expected "," or "]" at line 1, column 3., no Integer, no Float
+1.2.3: no Decimal, The text is not JSON: expected "," or "]" at line 1, column 5., no Integer, no Float
+1.5e2: no Decimal, [150], no Integer, no Float
+1.5e-2: no Decimal, [0.015], no Integer, no Float
+-1.5E+2: no Decimal, [-150], no Integer, no Float
+0e99999: no Decimal, [0], no Integer, no Float
+1e18: no Decimal, [1000000000000000000], no Integer, no Float
+1e19: no Decimal, The number 1e19 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, no Float
+1e-18: no Decimal, [0.000000000000000001], no Integer, no Float
+1e-19: no Decimal, The number 1e-19 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, no Float
+1e: no Decimal, The text is not JSON: expected a digit at line 1, column 4., no Integer, no Float
+0x10: no Decimal, The text is not JSON: expected "," or "]" at line 1, column 3., no Integer, no Float
+1,5: no Decimal, [1,5], no Integer, no Float
+2.675: 2.675, [2.675], no Integer, 3 2.68 2.68 2.68 2.67 2.68 2.67 2.675000000 2.675000000000000000
+2.665: 2.665, [2.665], no Integer, 3 2.66 2.67 2.67 2.66 2.67 2.66 2.665000000 2.665000000000000000
+0.125: 0.125, [0.125], no Integer, 0 0.12 0.13 0.13 0.12 0.13 0.12 0.125000000 0.125000000000000000
+0.135: 0.135, [0.135], no Integer, 0 0.14 0.14 0.14 0.13 0.14 0.13 0.135000000 0.135000000000000000
+-0.125: -0.125, [-0.125], no Integer, 0 -0.12 -0.13 -0.13 -0.12 -0.12 -0.13 -0.125000000 -0.125000000000000000
+-0.135: -0.135, [-0.135], no Integer, 0 -0.14 -0.14 -0.14 -0.13 -0.13 -0.14 -0.135000000 -0.135000000000000000
+0.005: 0.005, [0.005], no Integer, 0 0.00 0.01 0.01 0.00 0.01 0.00 0.005000000 0.005000000000000000
+0.004999999999999999: 0.004999999999999999, [0.004999999999999999], no Integer, 0 0.00 0.01 0.01 0.00 0.01 0.00 0.005000000 0.005000000000000000
+0.0049999999999999999: no Decimal, The number 0.0049999999999999999 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, 0 0.00 0.01 0.01 0.00 0.01 0.00 0.005000000 0.005000000000000000
+0.00001234: 0.00001234, [0.00001234], no Integer, 0 0.00 0.00 0.01 0.00 0.01 0.00 0.000012340 0.000012340000000000
+0.000000012345678901234: no Decimal, The number 0.000000012345678901234 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, 0 0.00 0.00 0.01 0.00 0.01 0.00 0.000000012 0.000000012345678901
+0.000000000000000000000000000001: no Decimal, The number 0.000000000000000000000000000001 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, 0 0.00 0.00 0.01 0.00 0.01 0.00 0.000000000 0.000000000000000000
+-0.000000000000000000000000000001: no Decimal, The number -0.000000000000000000000000000001 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, 0 0.00 0.00 -0.01 0.00 0.00 -0.01 0.000000000 0.000000000000000000
+0.30000000000000004: 0.30000000000000004, [0.30000000000000004], no Integer, 0 0.30 0.30 0.30 0.30 0.30 0.30 0.300000000 0.300000000000000000
+9.99999999999999: 9.99999999999999, [9.99999999999999], no Integer, 10 10.00 10.00 10.00 9.99 10.00 9.99 10.000000000 too large
+9.999999999999999: 9.999999999999999, [9.999999999999999], no Integer, 10 10.00 10.00 10.00 10.00 10.00 10.00 10.000000000 too large
+99999999999999.95: 99999999999999.95, [99999999999999.95], no Integer, 100000000000000 100000000000000.00 100000000000000.00 100000000000000.00 100000000000000.00 100000000000000.00 100000000000000.00 too large too large
+999999999999999.9: 999999999999999.9, [999999999999999.9], no Integer, 1000000000000000 1000000000000000.00 1000000000000000.00 1000000000000000.00 1000000000000000.00 1000000000000000.00 1000000000000000.00 too large too large
+1000000000000000: 1000000000000000, [1000000000000000], 1000000000000000, 1000000000000000 1000000000000000.00 1000000000000000.00 1000000000000000.00 1000000000000000.00 1000000000000000.00 1000000000000000.00 too large too large
+92233720368547.75: 92233720368547.75, [92233720368547.75], no Integer, 92233720368548 92233720368547.80 92233720368547.80 92233720368547.80 92233720368547.80 92233720368547.80 92233720368547.80 too large too large
+92233720368547.7: 92233720368547.7, [92233720368547.7], no Integer, 92233720368548 92233720368547.70 92233720368547.70 92233720368547.70 92233720368547.70 92233720368547.70 92233720368547.70 too large too large
+92233720368547758: 92233720368547758, [92233720368547758], 92233720368547758, 92233720368547800 too large too large too large too large too large too large too large too large
+9223372036854774784: 9223372036854774784, [9223372036854774784], 9223372036854774784, 9223372036854770000 too large too large too large too large too large too large too large too large
+9223372036.85477: 9223372036.85477, [9223372036.85477], no Integer, 9223372037 9223372036.85 9223372036.85 9223372036.86 9223372036.85 9223372036.86 9223372036.85 9223372036.854770000 too large
+9223372036.85478: 9223372036.85478, [9223372036.85478], no Integer, 9223372037 9223372036.85 9223372036.85 9223372036.86 9223372036.85 9223372036.86 9223372036.85 too large too large
+-9223372036.85478: -9223372036.85478, [-9223372036.85478], no Integer, -9223372037 -9223372036.85 -9223372036.85 -9223372036.86 -9223372036.85 -9223372036.85 -9223372036.86 too large too large
+100000000000000000000000: no Decimal, The number 100000000000000000000000 at $[0] does not fit in a Decimal (at most 18 digits after the dot)., no Integer, too large too large too large too large too large too large too large too large too large
+exit 0

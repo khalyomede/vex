@@ -5,24 +5,54 @@
 
 static int vex_Symbol_equals(const char *a, const char *b) { return strcmp(a, b) == 0; }
 static double vex_Integer_to_float(int64_t a) { return (double)a; }
-/* A number written the way Vex writes one: -12, or 2.5 when decimals are allowed. */
-static int vex_number_text(const char *s, int decimals) {
+/* A number written the way Vex writes one: -12, or 2.5. */
+static int vex_number_text(const char *s) {
   const char *p = s + (*s == '-');
   const char *q = p;
   while (*q >= '0' && *q <= '9') q++;
   if (q == p) return 0;
   if (*q == '\0') return 1;
-  if (!decimals || *q != '.') return 0;
+  if (*q != '.') return 0;
   const char *r = ++q;
   while (*r >= '0' && *r <= '9') r++;
   return r > q && *r == '\0';
 }
+/* Reads the digits at p, and those after a dot if there is one, as one whole number: how many
+   follow the dot, and where they end, or 0 when there is none, or none after the dot. 64 bits
+   hold any 19 digits, the first zeros aside: with more of them, digits is wrong and fits is 0. */
+static inline const char *vex_digits_read(const char *p, uint64_t *digits, int64_t *places, int *fits) {
+  const char *first = p;
+  uint64_t n = 0;
+  while (*p >= '0' && *p <= '9') n = n * 10 + (uint64_t)(*p++ - '0');
+  if (p == first) return 0;
+  int64_t count = p - first;
+  *places = 0;
+  if (*p == '.') {
+    const char *fraction = ++p;
+    while (*p >= '0' && *p <= '9') n = n * 10 + (uint64_t)(*p++ - '0');
+    if (p == fraction) return 0;
+    *places = p - fraction;
+    count += *places;
+  }
+  if (count > 19) for (; *first == '0' || *first == '.'; first++) count -= *first == '0';
+  *digits = n;
+  *fits = count <= 19;
+  return p;
+}
+/* Reads all of s as digits / 10^places, as it is written: -12, or 2.50. 0 when it is no number,
+   or when an Integer cannot hold its digits. */
+static inline int vex_text_digits(const char *s, int64_t *digits, int64_t *places) {
+  int negative = *s == '-', fits;
+  uint64_t size;
+  const char *end = vex_digits_read(s + negative, &size, places, &fits);
+  if (!end || *end || !fits || size > (uint64_t)INT64_MAX + (uint64_t)negative) return 0;
+  *digits = (int64_t)(negative ? 0 - size : size);
+  return 1;
+}
 static Result_Integer_Error vex_String_to_integer(const char *a) {
-  if (!vex_number_text(a, 0)) return vex_integer_error(VEX_KIND_ConversionError);
-  errno = 0;
-  long long n = strtoll(a, 0, 10);
-  if (errno == ERANGE) return vex_integer_error(VEX_KIND_ConversionError);
-  return (Result_Integer_Error){ 1, (int64_t)n, { 0, 0, 0 } };
+  int64_t n, places;
+  if (!vex_text_digits(a, &n, &places) || places) return vex_integer_error(VEX_KIND_ConversionError);
+  return (Result_Integer_Error){ 1, n, { 0, 0, 0 } };
 }
 /* 10^0 to 10^22: a Float holds each of them exactly, and no higher power of ten. */
 static const double vex_tens[23] = {
@@ -98,7 +128,7 @@ static const char *vex_float_read(const char *s, double *out) {
 }
 static Result_Float_Error vex_String_to_float(const char *a) {
   double x = NAN;
-  if (vex_number_text(a, 1)) vex_float_read(a, &x);
+  if (vex_number_text(a)) vex_float_read(a, &x);
   Result_Float_Error r = vex_float_result(x);
   if (!r.ok) r.error.kind = VEX_KIND_ConversionError;
   return r;
