@@ -1,5 +1,4 @@
-/* The functions of the runtime used by files that come before their own, and Test, which
-   assertions.c and test_run.c are for.
+/* The functions of the runtime used by files that come before their own.
    Needs: the types of values.h and async.h, and those of the program. */
 #include "check/program.h"
 
@@ -33,7 +32,3 @@ static void vex_release_text(const char *p);
 static void vex_apart_retain(const void *p);
 static const char *vex_apart_share(const char *p);
 static void vex_apart_release_text(const char *p);
-
-/* A test: its name, and its function with the values that function uses: run, or start
-   when it is async. */
-typedef struct { const char *name; Result_Nothing_Error (*run)(void *); void *env; vex_Frame *(*start)(void *); } vex_Test;

@@ -102,6 +102,7 @@ typedef struct { vex_Frame *(*fn)(void *, vex_WebSocket); void *env; } vex_Async
 typedef struct { vex_Frame *(*fn)(void *, const char *); void *env; } vex_AsyncFn_String_to_Maybe_WebSocketClose;
 
 /* Tests, then the top level of the program. */
+typedef struct { const char *name; Result_Nothing_Error (*run)(void *); void *env; vex_Frame *(*start)(void *); } vex_Test;
 LIST(Test);
 typedef struct { vex_Frame frame; Result_Nothing_Error result; } vex_A_Result_Nothing_Error;
 typedef struct { vex_A_ExitCode base; vex_List_Test tests; int64_t i, passed, failed; int output_ok; Result_Nothing_Error r; const char *line; } vex_F_test_run;

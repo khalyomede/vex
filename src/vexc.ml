@@ -9360,7 +9360,7 @@ let c_float f =
   let s = sprintf "%.17g" f in
   if String.exists (fun c -> c = '.' || c = 'e') s then s else s ^ ".0"
 
-(* ---------- Naming every try and await, before writing C ----------
+(* ---------- Naming every way out and await, before writing C ----------
 
    A try can leave a function in the middle of a statement, like an argument in
    Book(title = title, price = try text.to_float()). To free what is alive when it leaves,
@@ -9368,6 +9368,10 @@ let c_float f =
    every try is the whole value of its own statement: `variable 3 = try ...`,
    `return try ...`, `yield try ...` or `try ...` alone. When it leaves, the only values
    alive are then variables.
+
+   A return in an arm of a match leaves the same way, so a match holding one is the whole
+   value of its statement too: in label.join(a = label.said(), b = match ... { ... }), a and
+   b get a name, and a is released when an arm of b returns.
 
    An await is rewritten the same way, since an async function can pause there: it is the
    whole value of its statement (`variable 3 = await ...`, `return await ...`,
@@ -9377,13 +9381,22 @@ let c_float f =
 
    A value that runs code and comes before the try in the same statement, like an earlier
    argument calling a function, gets a name too, so it still runs first. A match whose arms
-   hold a try gets a name as a whole; its arms are rewritten the same way, each on its own.
+   hold one gets a name as a whole; its arms are rewritten the same way, each on its own.
    Anonymous functions are their own functions: their bodies are rewritten apart.
 
    The new variables are named with numbers, which no Vex name can be. *)
 
-(* Whether e holds a try or an await outside any anonymous function, or an await. *)
-let has_try = holds (fun e -> match e.desc with Try _ | Await _ -> true | _ -> false)
+(* Whether the function can leave or pause while it works e out: e holds a try, an await or
+   a return, outside any anonymous function. *)
+let can_leave =
+  holds (fun e ->
+    match e.desc with
+    | Try _ | Await _ -> true
+    | Match (_, arms) ->
+        List.exists (fun (a : arm) -> match a.body with Block ss -> List.exists (function Return _ -> true | _ -> false) ss | Value _ -> false) arms
+    | _ -> false)
+
+(* Whether e holds an await, outside any anonymous function. *)
 let has_await = holds (fun e -> match e.desc with Await _ -> true | _ -> false)
 
 (* Whether evaluating e may run code: a call of any kind, or a match. *)
@@ -9407,14 +9420,14 @@ and lower_stmt names s =
   let pre, e = lower_top names (value_of s) in
   pre @ [ with_value s e ]
 
-(* The whole value of a statement, where a try or an await may stay. *)
+(* The whole value of a statement, where a try, an await or a match may stay. *)
 and lower_top names e =
   match e.desc with
   | Try inner ->
       let pre, inner = lower_await names inner in
       (* try match { ... try ... }: the match is named first. try await stays. *)
       let pre, inner =
-        if (match inner.desc with Await _ -> false | _ -> has_try inner) then
+        if (match inner.desc with Await _ -> false | _ -> can_leave inner) then
           let pre2, v = name_value names inner in
           (pre @ pre2, v)
         else (pre, inner)
@@ -9435,9 +9448,9 @@ and lower_await names e =
   | _ -> lower names e
 
 (* A value inside a statement: the statements to run first, and what is left of it, which
-   holds no try outside the arms of a match. *)
+   holds none outside the arms of a match. *)
 and lower names e =
-  if not (has_try e) then ([], lower_lambdas names e)
+  if not (can_leave e) then ([], lower_lambdas names e)
   else
     match e.desc with
     | Try _ ->
@@ -9460,17 +9473,17 @@ and lower_parts names e =
   (pre, with_parts e parts)
 
 (* Values evaluated in written order, like the arguments of a call. Those before the last
-   one holding a try are named when they run code, so they still run first; the one
-   holding the try is named when a try is left in it, inside the arms of a match. *)
+   one that can leave are named when they run code, so they still run first; that one is
+   named when it still can, in the arms of a match. *)
 and lower_operands names es =
-  let last = List.fold_left max (-1) (List.mapi (fun i e -> if has_try e then i else -1) es) in
+  let last = List.fold_left max (-1) (List.mapi (fun i e -> if can_leave e then i else -1) es) in
   let lowered =
     List.mapi
       (fun i e ->
         if i > last || (i < last && not (runs_code e)) then ([], lower_lambdas names e)
         else
           let pre, e = lower names e in
-          if if i < last then runs_code e else has_try e then
+          if if i < last then runs_code e else can_leave e then
             let pre2, v = name_value names e in
             (pre @ pre2, v)
           else (pre, e))
@@ -9481,7 +9494,7 @@ and lower_operands names es =
 and lower_arm names (a : arm) =
   let body =
     match a.body with
-    | Value e when has_try e -> Block (lower_stmt names (Yield e))
+    | Value e when can_leave e -> Block (lower_stmt names (Yield e))
     | Value e -> Value (lower_lambdas names e)
     | Block ss -> Block (lower_stmts names ss)
   in
@@ -9497,9 +9510,10 @@ and lower_lambdas names e =
       { e with desc = Match (x, List.map (map_arm (lower_lambdas names)) arms) }
   | _ -> ( match parts e with [] -> e | parts -> with_parts e (List.map (lower_lambdas names) parts))
 
-(* Whether every try and await of a rewritten body is the whole value of its statement. *)
+(* Whether every try, await and match that returns, in a rewritten body, is the whole value
+   of its statement. *)
 let rec tries_on_top stmts =
-  let plain e = not (has_try e) in
+  let plain e = not (can_leave e) in
   let awaited e = match e.desc with Await _ -> List.for_all plain (parts e) | _ -> plain e in
   List.for_all
     (fun s ->
@@ -9513,7 +9527,7 @@ let rec tries_on_top stmts =
 (* A body, rewritten. *)
 let lowered names body =
   let body = lower_stmts names body in
-  if not (tries_on_top body) then failwith "vexc: a try or an await was left inside a statement";
+  if not (tries_on_top body) then failwith "vexc: a way out was left inside a statement";
   body
 
 (* ---------- Last uses, before writing C ----------
@@ -9957,7 +9971,7 @@ type output = {
   bodies : Buffer.t;  (* and the functions *)
   mutable temporaries : int;  (* the C variables named so far: see fresh_name *)
   mutable spawned : int;  (* the functions made for a spawn of a built-in call: vex_spawned_<n> *)
-  names : int ref;  (* the variables named so far for a try or an await: see name_value *)
+  names : int ref;  (* the variables named so far for a way out or an await: see name_value *)
   generic : (string, stmt list) Hashtbl.t;  (* the bodies of generic functions, rewritten once for all their instances: see body_of *)
   written : (string, unit) Hashtbl.t;  (* the types and functions written once: see first_time *)
   later : ty Queue.t;  (* the types waiting for the one being written: see need *)
@@ -10078,6 +10092,12 @@ and define out t =
       bprintf out.structs "__attribute__((unused)) static const int64_t vex_%s_units[] = { 0%s };\n" n
         (String.concat "" (List.map (fun (_, u) -> sprintf ", %LdLL" u) (List.assoc n quantities)));
       bprintf out.structs "__attribute__((unused)) static int64_t vex_%s_total(%s a) { return a.f_value * vex_%s_units[a.f_unit.tag]; }\n" n (c_type t) n
+  (* A test: its name, and its function with the values that function uses: run, or start when
+     it is async. *)
+  | T_test when first_time out (c_type t) ->
+      define out (T_result (T_nothing, T_error "AssertionError"));
+      bprintf out.structs
+        "typedef struct { const char *name; Result_Nothing_Error (*run)(void *); void *env; vex_Frame *(*start)(void *); } %s;\n" (c_type t)
   (* An enumerable: the variant's tag, its place from 1. *)
   | T_enum _ when first_time out ("enum " ^ mangle t) ->
       bprintf out.structs "typedef struct { int tag; } %s;\n" (c_type t)
@@ -12257,7 +12277,7 @@ and test_runner out =
 
 (* ---------- The whole program ---------- *)
 
-(* The steps of a function, every try and await named. *)
+(* The steps of a function, every way out and await named. *)
 let body_of out (f : func) =
   if f.type_params = [] then lowered out.names f.steps
   else

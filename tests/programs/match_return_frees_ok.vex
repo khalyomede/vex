@@ -1,0 +1,190 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Label {
+    text: String
+}
+
+type EmptyLabelError implements Error {
+    text: String
+}
+
+function (error: EmptyLabelError) message(): String {
+    return "Nothing after ${error.text}"
+}
+
+type Circle {
+    name: String
+}
+
+type Square {
+    name: String
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+function (label: Label) twice(): String {
+    return "${label.text}${label.text}"
+}
+
+function (label: Label) join(first: String, second: String): String {
+    return "${first}${second}"
+}
+
+function (label: Label) checked(): Result<String, EmptyLabelError> {
+    return match label.text.is_empty() {
+        Boolean.True -> Result.Error(value = EmptyLabelError(text = label.twice()))
+        Boolean.False -> Result.Ok(value = label.twice())
+    }
+}
+
+// The first argument is made when an arm of the second one returns.
+function (label: Label) as_argument(): String {
+    return label.join(first = label.twice(), second = match label.text.is_empty() {
+        Boolean.True -> "empty"
+        Boolean.False -> {
+            return "argument"
+        }
+    })
+}
+
+function (label: Label) as_receiver(): Boolean {
+    return label.twice().equals(value = match label.text.is_empty() {
+        Boolean.True -> ""
+        Boolean.False -> {
+            return Boolean.False
+        }
+    })
+}
+
+function (label: Label) as_item(): Integer {
+    variable all: List<String> = [label.twice(), match label.text.is_empty() {
+        Boolean.True -> "empty"
+        Boolean.False -> {
+            return 100
+        }
+    }, label.twice()]
+
+    return all.length()
+}
+
+// What an arm names is freed when a match inside it returns.
+function (label: Label) as_arm(): Integer {
+    return match label.checked() {
+        Result.Ok(text: String) -> match text.is_empty() {
+            Boolean.True -> 1
+            Boolean.False -> {
+                return text.length()
+            }
+        }
+        Result.Error(error: EmptyLabelError) -> match error.text.is_empty() {
+            Boolean.True -> {
+                return 0
+            }
+            Boolean.False -> 2
+        }
+    }
+}
+
+function (label: Label) as_type(shape: Shape): String {
+    return label.join(first = label.twice(), second = match shape {
+        Circle -> {
+            return shape.name
+        }
+        Square -> shape.name
+    })
+}
+
+// Each round leaves the statement half done.
+function (label: Label) rounds(left: Integer): String {
+    return label.join(first = label.twice(), second = match left.equals(value = 0) {
+        Boolean.True -> "done"
+        Boolean.False -> {
+            return again label.rounds(left = match left.minus(value = 1) {
+                Result.Ok(value: Integer) -> value
+                Result.Error -> 0
+            })
+        }
+    })
+}
+
+async function (label: Label) waiting(): Result<String, OutputError> {
+    variable text: String = label.join(first = label.twice(), second = match label.text.is_empty() {
+        Boolean.True -> "empty"
+        Boolean.False -> {
+            try await Output.log(message = label.twice())
+
+            return Result.Ok(value = label.twice())
+        }
+    })
+
+    return Result.Ok(value = text)
+}
+
+function (label: Label) shown(waited: Result<String, OutputError>): String {
+    return match waited {
+        Result.Ok(text: String) -> text
+        Result.Error(error: OutputError) -> error.message()
+    }
+}
+
+variable full: Label = Label(text = "ab")
+variable empty: Label = Label(text = "")
+
+variable sizes: List<Integer> = [full, empty].map(with = function (label: Label): Integer {
+    return label.join(first = label.twice(), second = match label.text.is_empty() {
+        Boolean.True -> "lambda"
+        Boolean.False -> {
+            return 7
+        }
+    }).length()
+})
+
+variable arguments: List<String> = [full.as_argument(), empty.as_argument()]
+variable receivers: List<Boolean> = [full.as_receiver(), empty.as_receiver()]
+variable items: List<Integer> = [full.as_item(), empty.as_item()]
+variable arms: List<Integer> = [full.as_arm(), empty.as_arm()]
+variable types: List<String> = [full.as_type(shape = Circle(name = "circle")), full.as_type(shape = Square(name = "square"))]
+variable rounds: String = full.rounds(left = 5)
+variable full_waited: Result<String, OutputError> = await full.waiting()
+variable empty_waited: Result<String, OutputError> = await empty.waiting()
+variable waited: List<String> = [full.shown(waited = full_waited), full.shown(waited = empty_waited)]
+
+variable all: List<Boolean> = [
+    arguments.equals(value = ["argument", "empty"]),
+    receivers.equals(value = [Boolean.False, Boolean.True]),
+    items.equals(value = [100, 3]),
+    arms.equals(value = [4, 0]),
+    types.equals(value = ["circle", "ababsquare"]),
+    rounds.equals(value = "ababdone"),
+    waited.equals(value = ["abab", "empty"]),
+    sizes.equals(value = [7, 6])
+]
+
+variable wrong: List<Boolean> = all.filter(with = function (right: Boolean): Boolean {
+    return right.equals(value = Boolean.False)
+})
+
+// The program itself is a function: it leaves from the middle of a statement too.
+variable last: String = full.join(first = full.twice(), second = match wrong.is_empty() {
+    Boolean.True -> {
+        return 0
+    }
+    Boolean.False -> "wrong"
+})
+
+return match last.is_empty() {
+    Boolean.True -> 1
+    Boolean.False -> 2
+}

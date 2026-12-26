@@ -1,7 +1,7 @@
 /* Test.run: an async function running each test in turn, written after the program's types and
    before its functions, in programs that run tests. Its frame, vex_F_test_run, and what it
    releases are written by generate (see test_runner).
-   Needs: output.c, number_texts.c, concat.c, frames.c, and declared.h, which has Test. */
+   Needs: output.c, number_texts.c, concat.c and frames.c. */
 #include "json.c"
 
 

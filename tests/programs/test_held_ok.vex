@@ -1,0 +1,72 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Result
+from vex import String
+from vex import Test
+
+type Suite {
+    name: String
+    first: Test
+}
+
+function (suite: Suite) named(name: String): Test {
+    return Test(name = "${suite.name} ${name}", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = name.length(), expected = 5)
+    })
+}
+
+async function (suite: Suite) waiting(): Test {
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    return Test(name = suite.name, run = async function (): Result<Nothing, AssertionError> {
+        await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+        return Assert.equal(actual = 1, expected = 1)
+    })
+}
+
+variable suite: Suite = Suite(name = "suite", first = Test(name = "field", run = function (): Result<Nothing, AssertionError> {
+    return Assert.equal(actual = 1, expected = 1)
+}))
+
+variable waited: Test = await suite.waiting()
+variable named: Test = suite.named(name = "named")
+variable maybe: Maybe<Test> = [waited, named].first()
+
+variable tests: List<Test> = match maybe {
+    Maybe.Some(test: Test) -> [test, suite.first, named]
+    Maybe.None -> List<Test>()
+}
+
+// The tests before it are made when an arm of a name returns.
+async function (suite: Suite) leaving(more: Boolean): Integer {
+    variable all: List<Test> = [suite.named(name = "one"), Test(name = match more {
+        Boolean.True -> "two"
+        Boolean.False -> {
+            return 0
+        }
+    }, run = function (): Result<Nothing, AssertionError> {
+        return Assert.fail(message = "never run")
+    })]
+
+    return all.length()
+}
+
+variable left: Integer = await suite.leaving(more = Boolean.False)
+variable kept: Integer = await suite.leaving(more = Boolean.True)
+
+variable counted: Test = Test(name = "counted", run = function (): Result<Nothing, AssertionError> {
+    return Assert.equal(actual = [left, kept], expected = [0, 2])
+})
+
+return await Test.run(tests = tests.append(value = counted))
