@@ -33,6 +33,14 @@
 #include <sys/event.h>
 #define VEX_KQUEUE 1
 #endif
+/* In front of a function with digits on its stack: once they are on the stack of a function of
+   the program, clang no longer jumps to the one that function ends with calling, and calls a
+   million deep fill the stack. gcc still jumps, and is faster when it inlines. */
+#ifdef __clang__
+#define VEX_CLANG_APART __attribute__((noinline))
+#else
+#define VEX_CLANG_APART
+#endif
 #include <sys/socket.h>
 #include <sys/resource.h>
 #include <netinet/in.h>

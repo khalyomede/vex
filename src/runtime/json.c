@@ -55,13 +55,12 @@ static const char *vex_out_done(vex_JsonOut *o) {
   return t;
 }
 
-/* These three are never inlined, as vex_Decimal_to_string. */
-__attribute__((noinline)) static void vex_json_write_Integer(vex_JsonOut *o, int64_t a) {
+VEX_CLANG_APART static void vex_json_write_Integer(vex_JsonOut *o, int64_t a) {
   char digits[20], *end = digits + sizeof digits, *from = vex_digits(end, a);
   vex_out_add(o, from, (size_t)(end - from));
 }
 /* The fewest digits that read back as the same Float, from 15, and a dot: 2.0, 0.1, 1e+300. */
-__attribute__((noinline)) static void vex_json_write_Float(vex_JsonOut *o, double a) {
+VEX_CLANG_APART static void vex_json_write_Float(vex_JsonOut *o, double a) {
   char s[40];
   double size = fabs(a), read;
   int places = vex_float_places(size, 1e-4);
@@ -84,7 +83,7 @@ __attribute__((noinline)) static void vex_json_write_Float(vex_JsonOut *o, doubl
   vex_float_dot(s);
   vex_out_str(o, s);
 }
-__attribute__((noinline)) static void vex_json_write_Decimal(vex_JsonOut *o, vex_Decimal a) {
+VEX_CLANG_APART static void vex_json_write_Decimal(vex_JsonOut *o, vex_Decimal a) {
   char digits[21], *end = digits + sizeof digits, *from = vex_decimal_digits(end, a);
   vex_out_add(o, from, (size_t)(end - from));
 }

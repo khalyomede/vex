@@ -76,10 +76,8 @@ static Result_Decimal_Error vex_Decimal_divided_by(vex_Decimal a, vex_Decimal b,
 static Result_Decimal_Error vex_Decimal_round(vex_Decimal a, int64_t scale, vex_E_Rounding rounding) {
   return vex_decimal_divide(a, (vex_Decimal){ 1, 0 }, scale, rounding.tag);
 }
-/* Written with its scale: 2.50 reads "2.50", and 0.05 keeps its 0. Never inlined: with its
-   digits on the stack of a function of the program, clang no longer jumps to the one that
-   function ends with calling, and calls a million deep fill the stack. */
-__attribute__((noinline)) static const char *vex_Decimal_to_string(vex_Decimal a) {
+/* Written with its scale: 2.50 reads "2.50", and 0.05 keeps its 0. */
+VEX_CLANG_APART static const char *vex_Decimal_to_string(vex_Decimal a) {
   char digits[21], *end = digits + sizeof digits, *from = vex_decimal_digits(end, a);
   return vex_string_part(from, (size_t)(end - from));
 }

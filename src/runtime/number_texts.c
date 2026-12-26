@@ -11,8 +11,7 @@ static char *vex_digits(char *end, int64_t n) {
   if (n < 0) *--end = '-';
   return end;
 }
-/* Never inlined, as vex_Decimal_to_string. */
-__attribute__((noinline)) static const char *vex_integer_to_text(int64_t n) {
+VEX_CLANG_APART static const char *vex_integer_to_text(int64_t n) {
   char digits[20], *end = digits + sizeof digits, *from = vex_digits(end, n);
   return vex_string_part(from, (size_t)(end - from));
 }
@@ -89,9 +88,8 @@ static inline int vex_float_fifteen(double size, double least, uint64_t *digits)
   return places;
 }
 /* 15 significant digits. The compiler formats
-   Floats the same way when it runs a constructor at compile time. Never inlined, as
-   vex_Decimal_to_string. */
-__attribute__((noinline)) static const char *vex_float_to_text(double f) {
+   Floats the same way when it runs a constructor at compile time. */
+VEX_CLANG_APART static const char *vex_float_to_text(double f) {
   uint64_t digits;
   int places = vex_float_fifteen(fabs(f), 1e-4, &digits);
   if (places >= 0 && digits < 1000000000000000) {
