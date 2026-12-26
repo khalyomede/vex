@@ -68,6 +68,8 @@
 #   tests/runtime/name/test.c      the C runtime itself: test.c includes the main.c vexc
 #                                  writes for the folder's main.vex, and prints what it
 #                                  checks; then its exit code, and the values left alive
+#   tests/compilers/name/main.vex  a program built by the C compilers that the variable CC asks
+#                                  for: one with options, some that do not exist, and none
 #   src/runtime                    the files the C runtime is made of, which the C compiler
 #                                  must read without a warning ("runtime files")
 #   tests/lsp/name/session.jsonl   messages sent to vexc --lsp, one per line, ROOT standing
@@ -378,6 +380,33 @@ if [ $update -eq 0 ]; then
     check "quick $name" "$root/tests/programs/$name.expected" "$work/q_$name" "$name.vex" quick
   done
 fi
+
+# asked <folder> <file>: which C compiler vexc calls for each CC, what it says when there is
+# no such program, and what the program built gives. "through" stands for a compiler given
+# its options, like ccache: it says its name, then runs the command after it.
+asked() {
+  cd "$1" || return
+  printf '#!/bin/sh\necho "called through $1"\nshift\nexec "$@"\n' > through && chmod +x through
+  mkdir empty && ln -s "$(command -v vexc)" empty/vexc
+  for how in "" --quick; do
+    for CC in unset "" "./through it cc" "WITH=1 cc" no_such_compiler "./no_such_compiler cc" "$1"; do
+      echo "== CC is \"$CC\"${how:+, with $how}"
+      rm -f "${2%.vex}"
+      if [ "$CC" = unset ]; then (unset CC; vexc $how "$2" 2>&1); else CC=$CC vexc $how "$2" 2>&1; fi
+      echo "vexc: exit $?"
+      if [ -x "${2%.vex}" ]; then "./${2%.vex}" 2>&1; echo "exit $?"; fi
+    done
+    echo "== no cc${how:+, with $how}"
+    PATH="$1/empty" CC="" vexc $how "$2" 2>&1
+    echo "vexc: exit $?"
+  done | sed "s|$1|FOLDER|g"
+}
+
+for dir in "$root"/tests/compilers/*/; do
+  name=$(basename "$dir")
+  copied "$dir" "$work/n_$name"
+  check "compilers $name" "$root/tests/compilers/$name.expected" "$work/n_$name" main.vex asked
+done
 
 for dir in "$root"/tests/projects/*/; do
   name=$(basename "$dir")

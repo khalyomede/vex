@@ -485,6 +485,14 @@ Leave `--quick` out for the program you give to others, or keep running.
 > [!NOTE]
 > These times were measured with GCC, the C compiler of most Linux systems and of the Docker image. With Clang, the one of macOS, `--quick` saves less: about a fifth of the time.
 
+`vexc` calls the C compiler named `cc`. The variable `CC` names another one, with its options if it needs some, like `CC="ccache gcc"`:
+
+```bash
+CC=clang vexc main.vex
+```
+
+A program does the same whichever compiles it: every test of Vex passes with GCC and with Clang. Measured on Linux, on an ARM processor, Clang compiles the larger programs in about two thirds of the time GCC takes, and they run a little faster. With `--quick`, GCC is the faster one.
+
 > [!NOTE]
 > When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are. A mistyped name comes with the closest one that exists, like `Output has no function "lgo". Did you mean 'log'?`
 

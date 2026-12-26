@@ -1,0 +1,50 @@
+== CC is "unset"
+vexc: exit 0
+exit 7
+== CC is ""
+vexc: exit 0
+exit 7
+== CC is "./through it cc"
+called through it
+vexc: exit 0
+exit 7
+== CC is "WITH=1 cc"
+vexc: exit 0
+exit 7
+== CC is "no_such_compiler"
+The variable CC asks for the C compiler "no_such_compiler", and there is no such program. Give CC one that is installed, or unset it to use cc.
+vexc: exit 1
+== CC is "./no_such_compiler cc"
+The variable CC asks for the C compiler "./no_such_compiler", and there is no such program. Give CC one that is installed, or unset it to use cc.
+vexc: exit 1
+== CC is "FOLDER"
+The variable CC asks for the C compiler "FOLDER", and there is no such program. Give CC one that is installed, or unset it to use cc.
+vexc: exit 1
+== no cc
+vexc needs a C compiler to build programs, and there is none named cc here. Install one, or give the name of yours: CC=clang vexc main.vex
+vexc: exit 1
+== CC is "unset", with --quick
+vexc: exit 0
+exit 7
+== CC is "", with --quick
+vexc: exit 0
+exit 7
+== CC is "./through it cc", with --quick
+called through it
+vexc: exit 0
+exit 7
+== CC is "WITH=1 cc", with --quick
+vexc: exit 0
+exit 7
+== CC is "no_such_compiler", with --quick
+The variable CC asks for the C compiler "no_such_compiler", and there is no such program. Give CC one that is installed, or unset it to use cc.
+vexc: exit 1
+== CC is "./no_such_compiler cc", with --quick
+The variable CC asks for the C compiler "./no_such_compiler", and there is no such program. Give CC one that is installed, or unset it to use cc.
+vexc: exit 1
+== CC is "FOLDER", with --quick
+The variable CC asks for the C compiler "FOLDER", and there is no such program. Give CC one that is installed, or unset it to use cc.
+vexc: exit 1
+== no cc, with --quick
+vexc needs a C compiler to build programs, and there is none named cc here. Install one, or give the name of yours: CC=clang vexc main.vex
+vexc: exit 1

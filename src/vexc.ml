@@ -16988,18 +16988,47 @@ let lsp () =
   in
   serve ()
 
+(* The C compiler that builds programs: cc, or what the variable CC asks for, with its
+   options when it has some, like CC="ccache gcc" for make. One that does not exist is told
+   here, since the shell that runs it would only say that its name was not found. *)
+let c_compiler () =
+  let runs file = Sys.file_exists file && (not (Sys.is_directory file)) && match Unix.access file [ X_OK ] with () -> true | exception Unix.Unix_error _ -> false in
+  let exists name =
+    if String.contains name '/' then runs name
+    else
+      let folders = String.split_on_char ':' (Option.value ~default:"/usr/local/bin:/usr/bin:/bin" (Sys.getenv_opt "PATH")) in
+      List.exists (fun folder -> runs (Filename.concat (if folder = "" then "." else folder) name)) folders
+  in
+  match Option.map String.trim (Sys.getenv_opt "CC") with
+  | None | Some "" ->
+      if exists "cc" then Ok "cc"
+      else
+        Error
+          "vexc needs a C compiler to build programs, and there is none named cc here. Install one, or give the name of yours: CC=clang vexc main.vex"
+  | Some asked -> (
+      let words = List.filter (fun word -> word <> "") (String.split_on_char ' ' (String.map (function '\t' | '\n' -> ' ' | c -> c) asked)) in
+      (* The shell reads what is written for it: a variable set for the compiler, quotes. *)
+      let for_the_shell word = String.exists (fun c -> String.contains "='\"\\$`~*?;&|<>()" c) word in
+      match words with
+      | name :: _ when not (for_the_shell name || exists name) ->
+          Error
+            (sprintf
+               "The variable CC asks for the C compiler \"%s\", and there is no such program. Give CC one that is installed, or unset it to use cc."
+               name)
+      | _ -> Ok asked)
+
 (* How the C compiler is called: -O2, or with --quick, for a program tried soon after each
    change, what compiles much sooner while calls go as deep as with -O2. That leaves out
    -O0 and -Og: they give each call two or three times as much of the stack, and a function
    ending with a call to another one, which with -O2 jumps to it, would fill the stack.
    -O1 does as -O2, once told to jump too. The passes of gcc left out each take 3 % of the
    time or more, and make programs little faster. clang has none of them and refuses the
-   options, so cc is asked first, which takes a millisecond. *)
-let cc_level ~quick =
+   options, so the compiler is asked first, which takes a millisecond. *)
+let cc_level cc ~quick =
   if not quick then "-O2"
   else begin
     let passes = "-fno-tree-dominator-opts -fno-tree-pta -fno-tree-loop-optimize -fno-tree-ch -fno-dse -fno-forward-propagate -fno-tree-bit-ccp" in
-    let known = Sys.command (sprintf "cc %s --version >/dev/null 2>&1" passes) = 0 in
+    let known = Sys.command (sprintf "%s %s --version >/dev/null 2>&1" cc passes) = 0 in
     "-O1 -foptimize-sibling-calls" ^ if known then " " ^ passes else ""
   end
 
@@ -17013,9 +17042,14 @@ let compile_file file ~quick =
     output_string oc c_code;
     close_out oc;
     let more = match Sys.getenv_opt "VEX_CFLAGS" with Some f when f <> "" -> f ^ " " | _ -> "" in
-    (* -pthread: before glibc 2.34, the threads looking names up are in a library apart.
-       -pipe: the assembler starts while the C is still being compiled. *)
-    exit (Sys.command (sprintf "cc -std=gnu11 %s -pipe -pthread %s-o %s %s -lm" (cc_level ~quick) more (Filename.quote base) (Filename.quote c_file)))
+    match c_compiler () with
+    | Error why ->
+        prerr_endline why;
+        exit 1
+    | Ok cc ->
+        (* -pthread: before glibc 2.34, the threads looking names up are in a library apart.
+           -pipe: the assembler starts while the C is still being compiled. *)
+        exit (Sys.command (sprintf "%s -std=gnu11 %s -pipe -pthread %s-o %s %s -lm" cc (cc_level cc ~quick) more (Filename.quote base) (Filename.quote c_file)))
   with
   | Compile_error (pos, msg) ->
       print_errors file [ (pos, msg) ];
