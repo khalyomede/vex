@@ -1,0 +1,36 @@
+in two halves:
+  there: 0, then: 0
+  there: 0
+  there: 1
+  a line of 300000 bytes, 300000 right
+  there: 1
+  "next"
+  there: 0
+not a text, an empty line, and one with its \r:
+  error: The text read is not UTF-8.
+  "after"
+  ""
+  a line of 70001 bytes, 70000 right, then \r
+no end of the line at the end:
+  a line of 150000 bytes, 150000 right
+  the end
+  the end
+a buffer's length, more or less a byte:
+  a line of 65535 bytes, 65535 right
+  a line of 65536 bytes, 65536 right
+  a line of 65537 bytes, 65537 right
+  the end
+a few bytes at a time:
+  a line of 1000000 bytes, 1000000 right
+  "next"
+  in time: yes
+  the end
+failing in the middle of the second line:
+  "one"
+  error: Reading the input failed.
+  a line of 200000 bytes, 200000 right
+  "three"
+  the end
+ends there: 0
+exit 0
+values alive at the end: 0

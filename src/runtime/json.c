@@ -1,28 +1,22 @@
-/* JSON, in programs that read or write some: a text is first read whole into a tree on the C
-   heap (vex_Json), then into the program's type by a function vexc writes for that type,
-   which says where a value does not fit: $.books[2].title. vexc --run reads JSON the same
-   way, with the same messages (json_parse_text).
+/* JSON, in programs that read or write some. A text is read once, from its start to its end,
+   straight into the program's types: a table that vexc writes for each type says how, and a
+   value that does not fit is an error saying where it is: $.books[2].title. vexc --run reads
+   JSON into a tree first (json_parse_text), and gives the same values and the same messages.
    Needs: texts.c, numbers.c, number_texts.c, decimal_division.c, maps.c (keys given twice),
-   concat.c, memory.c, out_of_memory.c. */
+   memory.c, out_of_memory.c. */
 #include "websocket_client.c"
 
 
-enum { VEX_JSON_NULL, VEX_JSON_FALSE, VEX_JSON_TRUE, VEX_JSON_NUMBER, VEX_JSON_TEXT, VEX_JSON_LIST, VEX_JSON_OBJECT };
-/* A value read from a JSON text: a number keeps its digits as written. */
-typedef struct vex_Json {
-  int kind;
-  char *text;
-  int64_t length;
-  struct vex_Json *items;
-  char **keys;
-} vex_Json;
-/* Where a value is: the key or the place in its list, then where that is. */
-typedef struct vex_JsonPath { const struct vex_JsonPath *up; const char *key; int64_t index; } vex_JsonPath;
-/* A text being written, on the C heap, growing as needed. */
+/* A text being written, in the block it will keep, which grows as needed. */
 typedef struct { char *s; size_t n, cap; } vex_JsonOut;
 
+__attribute__((noinline)) static void vex_out_grow(vex_JsonOut *o, size_t least) {
+  if (!o->cap) o->cap = 240;
+  while (o->cap < least) o->cap *= 2;
+  o->s = o->s ? vex_resize(o->s, o->cap) : vex_alloc(o->cap);
+}
 static void vex_out_add(vex_JsonOut *o, const char *p, size_t n) {
-  if (o->n + n + 1 > o->cap) o->s = vex_grow(o->s, &o->cap, o->n + n + 1, 64, 1);
+  if (o->n + n + 1 > o->cap) vex_out_grow(o, o->n + n + 1);
   memcpy(o->s + o->n, p, n);
   o->n += n;
   o->s[o->n] = '\0';
@@ -52,10 +46,12 @@ static void vex_out_quoted(vex_JsonOut *o, const char *s) {
   }
   vex_out_add(o, "\"", 1);
 }
-/* The text written, as a Vex text. */
+/* The text written, as a Vex text, without the room left: a long one is cut where it is, and a
+   short one goes to a new block, which is faster. */
 static const char *vex_out_done(vex_JsonOut *o) {
+  if (o->n > 1024) return vex_resize(o->s, o->n + 1);
   const char *t = vex_string_part(o->s ? o->s : "", o->n);
-  free(o->s);
+  if (o->s) vex_free(o->s);
   return t;
 }
 
@@ -81,300 +77,374 @@ static void vex_json_write_Decimal(vex_JsonOut *o, vex_Decimal a) {
 static void vex_json_write_Boolean(vex_JsonOut *o, int a) { vex_out_str(o, a ? "true" : "false"); }
 static void vex_json_write_String(vex_JsonOut *o, const char *a) { vex_out_quoted(o, a); }
 
-static void vex_json_free(vex_Json *j) {
-  for (int64_t i = 0; i < j->length; i++) {
-    vex_json_free(&j->items[i]);
-    if (j->keys) free(j->keys[i]);
-  }
-  free(j->items);
-  free(j->keys);
-  free(j->text);
-}
-
-/* Reading: where the text is, and the first problem met. */
-typedef struct { const char *s; size_t at; const char *problem; size_t problem_at; } vex_JsonIn;
+/* Reading. A type is read by the function its table names, which goes past the value and gives
+   1, or 0 when it could not, holding nothing then. */
+typedef struct vex_JsonIn vex_JsonIn;
+typedef struct vex_JsonType vex_JsonType;
+typedef struct { const char *key; size_t length, place; const vex_JsonType *type; } vex_JsonField;
+struct vex_JsonType {
+  int (*read)(vex_JsonIn *in, void *out, const vex_JsonType *t);
+  void (*release)(void *value, const vex_JsonType *t); /* 0 when it holds nothing on the heap */
+  size_t size;                  /* of a value, in bytes */
+  const vex_JsonType *of;       /* the value of a Maybe or of a Map, the items of a list */
+  int64_t count;                /* how many fields or variants it has */
+  const vex_JsonField *fields;  /* in the order they are declared */
+  const char *const *variants;  /* the same: a variant's tag is its place, from 1 */
+  const char *name;             /* of an enumerable */
+};
+/* Where a value is in the list or the object that holds it: its place, or its key, right
+   after the quote that opens it in the text. */
+typedef struct { const char *key; int64_t index; } vex_JsonStep;
+/* A text being read. Two things can go wrong. The text can stop being JSON: this is the error,
+   whatever else was found, and nothing is read any more. Or a value does not fit its type:
+   the rest is then only checked, and what holds the value adds where it is, from the inside
+   out. An object with a key twice comes before anything wrong inside it, so it replaces
+   what was found there. */
+struct vex_JsonIn {
+  const char *at, *end;         /* where reading is, and the 0 that ends the text */
+  const char *problem, *problem_at;
+  int depth;                    /* how many lists and objects are open */
+  int kind;                     /* the error of a value that does not fit, or 0 */
+  int64_t steps_length;
+  vex_JsonStep *steps;          /* where it is, from the inside: VEX_JSON_DEPTH at most */
+  vex_JsonOut message;          /* what to say before where it is */
+  const char *after;            /* and after */
+  const vex_JsonType *type;     /* the enumerable that does not have the variant */
+  const char **others;          /* the keys that are no field's, in the objects being read */
+  size_t others_length, others_room;
+  char *plain;                  /* the last key or variant that was written with escapes, without */
+  size_t plain_room;
+};
 #define VEX_JSON_DEPTH 512
-static int vex_json_fail(vex_JsonIn *in, size_t at, const char *problem) {
-  in->problem = problem;
-  in->problem_at = at;
+/* Only the first problem counts. Reading goes to the end, where nothing more is found. */
+__attribute__((cold, noinline)) static int vex_json_fail(vex_JsonIn *in, const char *at, const char *problem) {
+  if (!in->problem) {
+    in->problem = problem;
+    in->problem_at = at;
+  }
+  in->at = in->end;
   return 0;
 }
-static void vex_json_space(vex_JsonIn *in) {
-  while (in->s[in->at] == ' ' || in->s[in->at] == '\t' || in->s[in->at] == '\n' || in->s[in->at] == '\r') in->at++;
+static inline void vex_json_space(vex_JsonIn *in) {
+  const char *p = in->at;
+  while ((unsigned char)*p <= ' ' && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++;
+  in->at = p;
 }
-static int vex_json_hex(const char *p, unsigned *v) {
+static int vex_json_hex(const char *p, uint32_t *v) {
   *v = 0;
   for (int i = 0; i < 4; i++) {
     int d = vex_hex_digit((unsigned char)p[i]);
     if (d < 0) return 0;
-    *v = *v * 16 + (unsigned)d;
+    *v = *v * 16 + (uint32_t)d;
   }
   return 1;
 }
-/* A text in quotes, at its opening quote: its characters, unescaped, on the C heap. */
-static int vex_json_text(vex_JsonIn *in, char **out) {
-  const char *s = in->s;
-  size_t i = in->at + 1, n = 0, end = i;
-  /* Unescaped, a text is never longer than as written. */
-  while (s[end] && s[end] != '"') end += s[end] == '\\' && s[end + 1] ? 2 : 1;
-  char *t = vex_malloc(end - i + 1);
+/* The code point of the escape at p, which goes past it: 0, or why it is not one. */
+static const char *vex_json_escape(const char **p, uint32_t *point) {
+  const char *s = *p;
+  uint32_t low;
+  *p += 2;
+  switch (s[1]) {
+    case '"': case '\\': case '/': *point = (unsigned char)s[1]; return 0;
+    case 'b': *point = '\b'; return 0;
+    case 'f': *point = '\f'; return 0;
+    case 'n': *point = '\n'; return 0;
+    case 'r': *point = '\r'; return 0;
+    case 't': *point = '\t'; return 0;
+    case 'u': break;
+    default: return "this is not an escape: they are \\\", \\\\, \\/, \\b, \\f, \\n, \\r, \\t and \\u";
+  }
+  if (!vex_json_hex(s + 2, point)) return "\\u needs four hexadecimal digits";
+  if (*point == 0) return "a text cannot hold \\u0000";
+  if (*point >= 0xDC00 && *point <= 0xDFFF) return "a low surrogate must follow a high one";
+  *p += 4;
+  if (*point < 0xD800 || *point > 0xDBFF) return 0;
+  if (s[6] != '\\' || s[7] != 'u' || !vex_json_hex(s + 8, &low) || low < 0xDC00 || low > 0xDFFF)
+    return "a high surrogate must be followed by a low one";
+  *point = 0x10000 + ((*point - 0xD800) << 10) + (low - 0xDC00);
+  *p += 6;
+  return 0;
+}
+/* A text in quotes: its characters as written, and how many bytes they take without escapes,
+   always fewer when there are some. */
+typedef struct { const char *from; size_t written, length; } vex_JsonText;
+/* Goes past a text, at the quote that opens it. */
+static int vex_json_text(vex_JsonIn *in, vex_JsonText *t) {
+  const uint64_t ones = 0x0101010101010101ULL;
+  const char *p = in->at + 1;
+  size_t less = 0;
+  t->from = p;
   for (;;) {
-    unsigned char c = (unsigned char)s[i];
-    if (c == '\0') { free(t); return vex_json_fail(in, i, "a text is not closed"); }
-    if (c == '"') break;
-    if (c < 0x20) { free(t); return vex_json_fail(in, i, "a control character in a text must be escaped"); }
-    if (c != '\\') { t[n++] = (char)c; i++; continue; }
-    size_t at = i;
-    char e = s[i + 1];
-    const char *simple = strchr("\"\\/bfnrt", e);
-    if (e && simple) {
-      t[n++] = "\"\\/\b\f\n\r\t"[simple - "\"\\/bfnrt"];
-      i += 2;
-      continue;
+    /* Eight characters at once, as long as none of them is a quote, a backslash or a control
+       character, then one by one. */
+    while (in->end - p >= 8) {
+      uint64_t eight;
+      memcpy(&eight, p, 8);
+      uint64_t quote = eight ^ ones * '"', backslash = eight ^ ones * '\\';
+      if ((((eight - ones * 0x20) & ~eight) | ((quote - ones) & ~quote) | ((backslash - ones) & ~backslash)) & ones * 0x80) break;
+      p += 8;
     }
-    if (e != 'u') { free(t); return vex_json_fail(in, at, "this is not an escape: they are \\\", \\\\, \\/, \\b, \\f, \\n, \\r, \\t and \\u"); }
-    unsigned u, low;
-    if (!vex_json_hex(s + i + 2, &u)) { free(t); return vex_json_fail(in, at, "\\u needs four hexadecimal digits"); }
-    i += 6;
-    if (u == 0) { free(t); return vex_json_fail(in, at, "a text cannot hold \\u0000"); }
-    if (u >= 0xDC00 && u <= 0xDFFF) { free(t); return vex_json_fail(in, at, "a low surrogate must follow a high one"); }
-    if (u >= 0xD800 && u <= 0xDBFF) {
-      if (s[i] != '\\' || s[i + 1] != 'u' || !vex_json_hex(s + i + 2, &low) || low < 0xDC00 || low > 0xDFFF) {
-        free(t);
-        return vex_json_fail(in, at, "a high surrogate must be followed by a low one");
-      }
-      u = 0x10000 + ((u - 0xD800) << 10) + (low - 0xDC00);
-      i += 6;
-    }
-    n = (size_t)(vex_utf8_put(t + n, u) - t);
+    while ((unsigned char)*p >= 0x20 && *p != '"' && *p != '\\') p++;
+    if (*p == '"') break;
+    if (p == in->end) return vex_json_fail(in, p, "a text is not closed");
+    if (*p != '\\') return vex_json_fail(in, p, "a control character in a text must be escaped");
+    const char *escape = p;
+    uint32_t c;
+    const char *problem = vex_json_escape(&p, &c);
+    if (problem) return vex_json_fail(in, escape, problem);
+    less += (size_t)(p - escape) - (c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4);
   }
-  t[n] = '\0';
-  in->at = i + 1;
-  *out = t;
+  t->written = (size_t)(p - t->from);
+  t->length = t->written - less;
+  in->at = p + 1;
   return 1;
 }
-static int vex_json_digits(vex_JsonIn *in) {
-  if (in->s[in->at] < '0' || in->s[in->at] > '9') return vex_json_fail(in, in->at, "expected a digit");
-  while (in->s[in->at] >= '0' && in->s[in->at] <= '9') in->at++;
-  return 1;
+/* Writes the characters of a text without its escapes, then a 0. */
+static void vex_json_unescape(vex_JsonText t, char *to) {
+  const char *p = t.from, *end = p + t.written;
+  while (t.written != t.length && p < end) {
+    const char *escape = memchr(p, '\\', (size_t)(end - p));
+    if (!escape) break;
+    memcpy(to, p, (size_t)(escape - p));
+    to += escape - p;
+    p = escape;
+    uint32_t c;
+    vex_json_escape(&p, &c);
+    to = vex_utf8_put(to, c);
+  }
+  memcpy(to, p, (size_t)(end - p));
+  to[end - p] = '\0';
 }
-static int vex_json_value(vex_JsonIn *in, vex_Json *out, int depth) {
-  const char *s = in->s;
-  size_t start = in->at;
-  char c = s[start];
-  memset(out, 0, sizeof *out);
-  if (c == '"') {
-    out->kind = VEX_JSON_TEXT;
-    return vex_json_text(in, &out->text);
+static const char *vex_json_string(vex_JsonText t) {
+  char *s = vex_alloc(t.length + 1);
+  vex_json_unescape(t, s);
+  return s;
+}
+/* The characters of a key or of a variant, only until the next one: from the text itself when
+   nothing is escaped there. */
+static const char *vex_json_plain(vex_JsonIn *in, vex_JsonText t) {
+  if (t.written == t.length) return t.from;
+  in->plain = vex_grow(in->plain, &in->plain_room, t.length + 1, 64, 1);
+  vex_json_unescape(t, in->plain);
+  return in->plain;
+}
+/* Where the digits at p end: at least one is expected. */
+static const char *vex_json_digits(vex_JsonIn *in, const char *p) {
+  if (*p < '0' || *p > '9') {
+    vex_json_fail(in, p, "expected a digit");
+    return in->end;
   }
-  if (c == '-' || (c >= '0' && c <= '9')) {
-    if (c == '-') in->at++;
-    if (s[in->at] == '0') in->at++;
-    else if (!vex_json_digits(in)) return 0;
-    if (s[in->at] == '.') { in->at++; if (!vex_json_digits(in)) return 0; }
-    if (s[in->at] == 'e' || s[in->at] == 'E') {
-      in->at++;
-      if (s[in->at] == '+' || s[in->at] == '-') in->at++;
-      if (!vex_json_digits(in)) return 0;
-    }
-    out->kind = VEX_JSON_NUMBER;
-    out->text = vex_malloc(in->at - start + 1);
-    memcpy(out->text, s + start, in->at - start);
-    out->text[in->at - start] = '\0';
-    return 1;
+  while (*p >= '0' && *p <= '9') p++;
+  return p;
+}
+/* Goes past a number, at its sign or its first digit: whether it is only that, digits. */
+static int vex_json_number(vex_JsonIn *in, int *whole) {
+  const char *p = in->at;
+  *whole = 1;
+  if (*p == '-') p++;
+  p = *p == '0' ? p + 1 : vex_json_digits(in, p);
+  if (*p == '.') {
+    *whole = 0;
+    p = vex_json_digits(in, p + 1);
   }
-  if (strncmp(s + start, "true", 4) == 0) { out->kind = VEX_JSON_TRUE; in->at += 4; return 1; }
-  if (strncmp(s + start, "false", 5) == 0) { out->kind = VEX_JSON_FALSE; in->at += 5; return 1; }
-  if (strncmp(s + start, "null", 4) == 0) { out->kind = VEX_JSON_NULL; in->at += 4; return 1; }
-  if (c != '[' && c != '{') return vex_json_fail(in, start, "expected a value");
-  if (depth >= VEX_JSON_DEPTH) return vex_json_fail(in, start, "the values are nested more than 512 deep");
-  int object = c == '{';
-  char close = object ? '}' : ']';
-  out->kind = object ? VEX_JSON_OBJECT : VEX_JSON_LIST;
+  if (*p == 'e' || *p == 'E') {
+    *whole = 0;
+    p++;
+    p = vex_json_digits(in, *p == '+' || *p == '-' ? p + 1 : p);
+  }
+  in->at = p;
+  return !in->problem;
+}
+/* Goes in a list or an object, at what opens it: whether it holds something. */
+__attribute__((noinline)) static int vex_json_open(vex_JsonIn *in, char close) {
+  if (in->depth == VEX_JSON_DEPTH) return vex_json_fail(in, in->at, "the values are nested more than 512 deep");
   in->at++;
   vex_json_space(in);
-  if (s[in->at] == close) { in->at++; return 1; }
-  int64_t room = 0;
-  for (;;) {
-    if (out->length == room) {
-      room = room ? 2 * room : 4;
-      out->items = vex_realloc(out->items, room * sizeof(vex_Json));
-      if (object) out->keys = vex_realloc(out->keys, room * sizeof(char *));
-    }
-    /* Counted before it is read, so a value read in part is freed with the rest. */
-    int64_t k = out->length++;
-    memset(&out->items[k], 0, sizeof(vex_Json));
-    if (object) {
-      out->keys[k] = 0;
-      if (s[in->at] != '"') return vex_json_fail(in, in->at, "expected a key in quotes");
-      if (!vex_json_text(in, &out->keys[k])) return 0;
-      vex_json_space(in);
-      if (s[in->at] != ':') return vex_json_fail(in, in->at, "expected \":\"");
-      in->at++;
-      vex_json_space(in);
-    }
-    if (!vex_json_value(in, &out->items[k], depth + 1)) return 0;
-    vex_json_space(in);
-    if (s[in->at] == close) { in->at++; return 1; }
-    if (s[in->at] != ',') return vex_json_fail(in, in->at, object ? "expected \",\" or \"}\"" : "expected \",\" or \"]\"");
+  if (*in->at == close) {
     in->at++;
-    vex_json_space(in);
-  }
-}
-__attribute__((cold)) static VexError vex_json_error(int kind, const char *message) { return (VexError){ kind, 0, (void *)message }; }
-/* The whole text, as one value: a JsonSyntaxError says where it stops being JSON. */
-static int vex_json_parse(const char *text, vex_Json *out, VexError *err) {
-  vex_JsonIn in = { text, 0, 0, 0 };
-  vex_json_space(&in);
-  int ok = vex_json_value(&in, out, 0);
-  if (ok) {
-    vex_json_space(&in);
-    if (text[in.at]) ok = vex_json_fail(&in, in.at, "expected the end of the text");
-  }
-  if (ok) return 1;
-  vex_json_free(out);
-  int64_t line = 1, column = 1;
-  for (size_t i = 0; i < in.problem_at; i++) {
-    if (text[i] == '\n') { line++; column = 1; }
-    else if (((unsigned char)text[i] & 0xC0) != 0x80) column++;
-  }
-  char where[64];
-  snprintf(where, sizeof where, " at line %lld, column %lld.", (long long)line, (long long)column);
-  *err = vex_json_error(VEX_KIND_JsonSyntaxError, vex_concat(3, "The text is not JSON: ", in.problem, where));
-  return 0;
-}
-
-/* $.books[2].title: a key like a name after a dot, any other in brackets and quotes. */
-static void vex_json_where_add(vex_JsonOut *o, const vex_JsonPath *p) {
-  if (!p->up) { vex_out_add(o, "$", 1); return; }
-  vex_json_where_add(o, p->up);
-  if (!p->key) {
-    char s[32];
-    snprintf(s, sizeof s, "[%lld]", (long long)p->index);
-    vex_out_str(o, s);
-    return;
-  }
-  const char *k = p->key;
-  int plain = (*k >= 'a' && *k <= 'z') || (*k >= 'A' && *k <= 'Z') || *k == '_';
-  for (const char *c = k; *c && plain; c++)
-    plain = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '_';
-  if (plain) { vex_out_add(o, ".", 1); vex_out_str(o, k); }
-  else { vex_out_add(o, "[", 1); vex_out_quoted(o, k); vex_out_add(o, "]", 1); }
-}
-/* An error whose message is made of parts, with where in the text after "at ". */
-static VexError vex_json_fault(int kind, const vex_JsonPath *p, const char *before, const char *quoted, const char *middle, const char *after) {
-  vex_JsonOut o = { 0, 0, 0 };
-  vex_out_str(&o, before);
-  if (quoted) vex_out_quoted(&o, quoted);
-  vex_out_str(&o, middle);
-  vex_json_where_add(&o, p);
-  vex_out_str(&o, after);
-  return vex_json_error(kind, vex_out_done(&o));
-}
-static const char *vex_json_found(const vex_Json *j) {
-  switch (j->kind) {
-    case VEX_JSON_NULL: return ", found null.";
-    case VEX_JSON_FALSE: case VEX_JSON_TRUE: return ", found a boolean.";
-    case VEX_JSON_NUMBER: return ", found a number.";
-    case VEX_JSON_TEXT: return ", found a text.";
-    case VEX_JSON_LIST: return ", found a list.";
-    default: return ", found an object.";
-  }
-}
-static int vex_json_wrong(const vex_Json *j, const vex_JsonPath *p, const char *expected, VexError *err) {
-  const char *before = vex_concat(3, "Expected ", expected, " at ");
-  *err = vex_json_fault(VEX_KIND_JsonTypeError, p, before, 0, "", vex_json_found(j));
-  vex_release_text(before);
-  return 0;
-}
-static int vex_json_number_error(const vex_Json *j, const vex_JsonPath *p, const char *why, VexError *err) {
-  const char *before = vex_concat(3, "The number ", j->text, " at ");
-  *err = vex_json_fault(VEX_KIND_JsonNumberError, p, before, 0, "", why);
-  vex_release_text(before);
-  return 0;
-}
-static int vex_json_missing(const vex_JsonPath *p, const char *key, VexError *err) {
-  *err = vex_json_fault(VEX_KIND_JsonMissingFieldError, p, "The field ", key, " is missing at ", ".");
-  return 0;
-}
-static int vex_json_not_variant(const vex_Json *j, const vex_JsonPath *p, const char *variants, VexError *err) {
-  *err = vex_json_fault(VEX_KIND_JsonVariantError, p, "The text ", j->text, " at ", variants);
-  return 0;
-}
-/* The first key of an object that comes again, or 0. */
-static const char *vex_json_repeated(const vex_Json *j) {
-  if (j->length < 2) return 0;
-  vex_Map m = vex_map_build(j->length, j->keys, j->keys, sizeof(char *), 0, vex_hash_String, vex_key_equals_String);
-  const char *repeated = 0;
-  for (int64_t i = 0; i < j->length && !repeated; i++) {
-    int64_t at = vex_map_find(m, &j->keys[i], sizeof(char *), vex_hash_String, vex_key_equals_String);
-    if (((char **)m.keys)[at] != j->keys[i]) repeated = j->keys[i];
-  }
-  vex_free(m.keys);
-  vex_free(m.values);
-  vex_free(m.slots);
-  return repeated;
-}
-/* An object, with each key once. */
-static int vex_json_object(const vex_Json *j, const vex_JsonPath *p, VexError *err) {
-  if (j->kind != VEX_JSON_OBJECT) return vex_json_wrong(j, p, "an object", err);
-  const char *repeated = vex_json_repeated(j);
-  if (repeated) {
-    *err = vex_json_fault(VEX_KIND_JsonDuplicateKeyError, p, "The key ", repeated, " is there twice at ", ".");
     return 0;
   }
+  in->depth++;
   return 1;
+}
+/* After something it holds: whether another one comes. If not, reading is past its end. */
+static inline int vex_json_next(vex_JsonIn *in, char close) {
+  vex_json_space(in);
+  if (*in->at == ',') {
+    in->at++;
+    vex_json_space(in);
+    return 1;
+  }
+  if (*in->at != close) return vex_json_fail(in, in->at, close == '}' ? "expected \",\" or \"}\"" : "expected \",\" or \"]\"");
+  in->at++;
+  in->depth--;
+  return 0;
+}
+/* Goes past a key and its colon. */
+static int vex_json_key(vex_JsonIn *in, vex_JsonText *key) {
+  if (*in->at != '"') return vex_json_fail(in, in->at, "expected a key in quotes");
+  if (!vex_json_text(in, key)) return 0;
+  vex_json_space(in);
+  if (*in->at != ':') return vex_json_fail(in, in->at, "expected \":\"");
+  in->at++;
+  vex_json_space(in);
+  return 1;
+}
+/* Goes past any value, which is only checked. */
+static int vex_json_skip(vex_JsonIn *in) {
+  static const char *const words[] = { "true", "false", "null" };
+  vex_JsonText text;
+  int whole;
+  char c = *in->at;
+  if (c == '"') return vex_json_text(in, &text);
+  if (c == '-' || (c >= '0' && c <= '9')) return vex_json_number(in, &whole);
+  if (c == '[' || c == '{') {
+    char close = c == '[' ? ']' : '}';
+    for (int more = vex_json_open(in, close); more; more = vex_json_next(in, close))
+      if (c == '[' || vex_json_key(in, &text)) vex_json_skip(in);
+    return !in->problem;
+  }
+  for (int i = 0; i < 3; i++) {
+    size_t n = strlen(words[i]);
+    if (strncmp(in->at, words[i], n) == 0) {
+      in->at += n;
+      return 1;
+    }
+  }
+  return vex_json_fail(in, in->at, "expected a value");
 }
 
-static int vex_json_read_String(const vex_Json *j, const vex_JsonPath *p, const char **out, VexError *err) {
-  if (j->kind != VEX_JSON_TEXT) return vex_json_wrong(j, p, "a text", err);
-  *out = vex_string_part(j->text, strlen(j->text));
+/* A value does not fit its type: the message starts with before. */
+__attribute__((cold)) static void vex_json_fault(vex_JsonIn *in, int kind, const char *before, const char *after) {
+  in->kind = kind;
+  in->steps_length = 0;
+  in->message.n = 0;
+  in->after = after;
+  vex_out_str(&in->message, before);
+}
+/* It is in a list or an object, there. */
+__attribute__((cold)) static void vex_json_inside(vex_JsonIn *in, const char *key, int64_t index) {
+  if (in->problem) return;
+  if (!in->steps) in->steps = vex_malloc(VEX_JSON_DEPTH * sizeof *in->steps);
+  in->steps[in->steps_length++] = (vex_JsonStep){ key, index };
+}
+/* Another value than the one expected, at its start: goes past it. */
+__attribute__((cold, noinline)) static int vex_json_wrong(vex_JsonIn *in, const char *expected) {
+  const char *found = ", found a number.";
+  switch (*in->at) {
+    case 'n': found = ", found null."; break;
+    case 't': case 'f': found = ", found a boolean."; break;
+    case '"': found = ", found a text."; break;
+    case '[': found = ", found a list."; break;
+    case '{': found = ", found an object."; break;
+  }
+  if (!vex_json_skip(in)) return 0;
+  vex_json_fault(in, VEX_KIND_JsonTypeError, "Expected ", found);
+  vex_out_str(&in->message, expected);
+  vex_out_str(&in->message, " at ");
+  return 0;
+}
+/* The number from there to where reading is does not fit. */
+__attribute__((cold)) static int vex_json_number_error(vex_JsonIn *in, const char *from, const char *why) {
+  vex_json_fault(in, VEX_KIND_JsonNumberError, "The number ", why);
+  vex_out_add(&in->message, from, (size_t)(in->at - from));
+  vex_out_str(&in->message, " at ");
+  return 0;
+}
+__attribute__((cold)) static void vex_json_twice(vex_JsonIn *in, const char *key) {
+  vex_json_fault(in, VEX_KIND_JsonDuplicateKeyError, "The key ", ".");
+  vex_out_quoted(&in->message, key);
+  vex_out_str(&in->message, " is there twice at ");
+}
+/* A key of the text, from right after the quote that opens it. */
+__attribute__((cold)) static const char *vex_json_key_text(const vex_JsonIn *in, const char *from) {
+  vex_JsonIn again = { .at = from - 1, .end = in->end };
+  vex_JsonText t;
+  vex_json_text(&again, &t);
+  return vex_json_string(t);
+}
+
+static int vex_json_read_String(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  (void)t;
+  vex_JsonText text;
+  if (*in->at != '"') return vex_json_wrong(in, "a text");
+  if (!vex_json_text(in, &text)) return 0;
+  *(const char **)out = vex_json_string(text);
   return 1;
 }
-static int vex_json_read_Boolean(const vex_Json *j, const vex_JsonPath *p, int *out, VexError *err) {
-  if (j->kind != VEX_JSON_TRUE && j->kind != VEX_JSON_FALSE) return vex_json_wrong(j, p, "a boolean", err);
-  *out = j->kind == VEX_JSON_TRUE;
-  return 1;
+static void vex_json_release_String(void *value, const vex_JsonType *t) {
+  (void)t;
+  vex_release_text(*(const char **)value);
 }
+static int vex_json_read_Boolean(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  (void)t;
+  char c = *in->at;
+  if (c != 't' && c != 'f') return vex_json_wrong(in, "a boolean");
+  *(int *)out = c == 't';
+  return vex_json_skip(in);
+}
+static inline int vex_json_at_number(const vex_JsonIn *in) { return *in->at == '-' || (*in->at >= '0' && *in->at <= '9'); }
 /* Only digits, as written: 2 is an Integer, 2.0 and 2e3 are not. */
-static int vex_json_read_Integer(const vex_Json *j, const vex_JsonPath *p, int64_t *out, VexError *err) {
-  if (j->kind != VEX_JSON_NUMBER) return vex_json_wrong(j, p, "a number", err);
-  if (strpbrk(j->text, ".eE")) return vex_json_number_error(j, p, " is not an Integer: it has a fraction or an exponent.", err);
-  errno = 0;
-  long long n = strtoll(j->text, 0, 10);
-  if (errno == ERANGE)
-    return vex_json_number_error(j, p, " does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).", err);
-  *out = n;
+static int vex_json_read_Integer(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  (void)t;
+  const char *from = in->at, *first = from + (*from == '-'), *p = first;
+  int whole, large = 0;
+  if (!vex_json_at_number(in)) return vex_json_wrong(in, "a number");
+  /* Counted below 0, where there is room for one more. */
+  int64_t n = 0;
+  for (; *p >= '0' && *p <= '9'; p++) {
+    large |= __builtin_mul_overflow(n, 10, &n);
+    large |= __builtin_sub_overflow(n, *p - '0', &n);
+  }
+  in->at = p;
+  /* No digit, digits after a first 0, or more than digits. */
+  if (p == first || (*first == '0' && p > first + 1) || *p == '.' || *p == 'e' || *p == 'E') {
+    in->at = from;
+    if (!vex_json_number(in, &whole)) return 0;
+    if (!whole) return vex_json_number_error(in, from, " is not an Integer: it has a fraction or an exponent.");
+    n = large = 0;
+  }
+  if (*from != '-') large |= __builtin_sub_overflow(0, n, &n);
+  if (large) return vex_json_number_error(in, from, " does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).");
+  *(int64_t *)out = n;
   return 1;
 }
-static int vex_json_read_Float(const vex_Json *j, const vex_JsonPath *p, double *out, VexError *err) {
-  if (j->kind != VEX_JSON_NUMBER) return vex_json_wrong(j, p, "a number", err);
-  Result_Float_Error f = vex_float_result(strtod(j->text, 0));
-  if (!f.ok) return vex_json_number_error(j, p, " is too large for a Float.", err);
-  *out = f.value;
+static int vex_json_read_Float(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  (void)t;
+  const char *from = in->at;
+  int whole;
+  if (!vex_json_at_number(in)) return vex_json_wrong(in, "a number");
+  if (!vex_json_number(in, &whole)) return 0;
+  /* What follows a number in JSON never goes on with it. */
+  Result_Float_Error f = vex_float_result(strtod(from, 0));
+  if (!f.ok) return vex_json_number_error(in, from, " is too large for a Float.");
+  *(double *)out = f.value;
   return 1;
 }
 /* The digits as written, so no rounding: 2.50 is 250 with a scale of 2, 1.5e2 is 150. */
-static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_Decimal *out, VexError *err) {
-  if (j->kind != VEX_JSON_NUMBER) return vex_json_wrong(j, p, "a number", err);
-  const char *c = j->text;
+static int vex_json_read_Decimal(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  (void)t;
+  const char *from = in->at, *c = from;
+  int whole;
+  if (!vex_json_at_number(in)) return vex_json_wrong(in, "a number");
+  if (!vex_json_number(in, &whole)) return 0;
   int negative = *c == '-';
   if (negative) c++;
   uint64_t limit = negative ? (uint64_t)INT64_MAX + 1 : (uint64_t)INT64_MAX, m = 0;
   int64_t scale = 0, fraction = 0;
   int big = 0;
-  for (; *c && *c != 'e' && *c != 'E'; c++) {
+  for (; c < in->at && *c != 'e' && *c != 'E'; c++) {
     if (*c == '.') { fraction = 1; continue; }
     if (m > (limit - (uint64_t)(*c - '0')) / 10) big = 1;
     else m = m * 10 + (uint64_t)(*c - '0');
     if (fraction) scale++;
   }
-  if (*c) {
+  if (c < in->at) {
     c++;
     int down = *c == '-';
     if (*c == '+' || *c == '-') c++;
     int64_t e = 0;
-    for (; *c; c++) if (e < 100000) e = e * 10 + (*c - '0');
+    for (; c < in->at; c++) if (e < 100000) e = e * 10 + (*c - '0');
     scale += down ? e : -e;
   }
   for (; scale < 0 && !big && m; scale++) {
@@ -382,8 +452,376 @@ static int vex_json_read_Decimal(const vex_Json *j, const vex_JsonPath *p, vex_D
     else m *= 10;
   }
   if (scale < 0) scale = 0;
-  if (big || scale > 18) return vex_json_number_error(j, p, " does not fit in a Decimal (at most 18 digits after the dot).", err);
-  out->digits = negative ? (int64_t)(0 - m) : (int64_t)m;
-  out->scale = (int)scale;
+  if (big || scale > 18) return vex_json_number_error(in, from, " does not fit in a Decimal (at most 18 digits after the dot).");
+  *(vex_Decimal *)out = (vex_Decimal){ negative ? (int64_t)(0 - m) : (int64_t)m, (int)scale };
   return 1;
+}
+static const vex_JsonType vex_json_of_String = { .read = vex_json_read_String, .release = vex_json_release_String, .size = sizeof(const char *) };
+static const vex_JsonType vex_json_of_Boolean = { .read = vex_json_read_Boolean, .size = sizeof(int) };
+static const vex_JsonType vex_json_of_Integer = { .read = vex_json_read_Integer, .size = sizeof(int64_t) };
+static const vex_JsonType vex_json_of_Float = { .read = vex_json_read_Float, .size = sizeof(double) };
+static const vex_JsonType vex_json_of_Decimal = { .read = vex_json_read_Decimal, .size = sizeof(vex_Decimal) };
+
+/* The types below have their own C type in each program, of the same layout: they are read and
+   written there with memcpy, which any type allows. */
+static int vex_json_read_variant(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  vex_JsonText text;
+  if (*in->at != '"') return vex_json_wrong(in, "a text");
+  if (!vex_json_text(in, &text)) return 0;
+  const char *name = vex_json_plain(in, text);
+  for (int tag = 1; tag <= t->count; tag++) {
+    const char *variant = t->variants[tag - 1];
+    if (strncmp(variant, name, text.length) != 0 || variant[text.length]) continue;
+    memcpy(out, &tag, sizeof tag);
+    return 1;
+  }
+  const char *written = vex_json_string(text);
+  vex_json_fault(in, VEX_KIND_JsonVariantError, "The text ", " is not a variant of ");
+  vex_out_quoted(&in->message, written);
+  vex_out_str(&in->message, " at ");
+  in->type = t;
+  vex_release_text(written);
+  return 0;
+}
+static int vex_json_read_maybe(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  void *value = 0;
+  if (*in->at == 'n') {
+    if (!vex_json_skip(in)) return 0;
+  } else {
+    value = vex_alloc(t->of->size);
+    if (!t->of->read(in, value, t->of)) {
+      vex_free(value);
+      return 0;
+    }
+  }
+  memcpy(out, &value, sizeof value);
+  return 1;
+}
+static void vex_json_release_maybe(void *maybe, const vex_JsonType *t) {
+  void *value;
+  memcpy(&value, maybe, sizeof value);
+  if (!value) return;
+  if (t->of->release) t->of->release(value, t->of);
+  vex_free(value);
+}
+typedef struct { int64_t length; void *items; } vex_JsonList;
+static void vex_json_release_items(char *items, int64_t length, const vex_JsonType *of) {
+  for (int64_t i = 0; of->release && i < length; i++) of->release(items + (size_t)i * of->size, of);
+}
+static void vex_json_release_list(void *list, const vex_JsonType *t) {
+  vex_JsonList l;
+  memcpy(&l, list, sizeof l);
+  vex_json_release_items(l.items, l.length, t->of);
+  vex_free(l.items);
+}
+/* How many items there are is only known at the end: a few are read on the stack, then copied
+   to a block made for them; more go to a block that doubles, and is cut at the end. */
+#define VEX_JSON_FEW 256
+static int vex_json_read_list(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  if (*in->at != '[') return vex_json_wrong(in, "a list");
+  const vex_JsonType *of = t->of;
+  __attribute__((aligned(16))) char few[VEX_JSON_FEW];
+  char *items = few;
+  int64_t length = 0, room = (int64_t)(sizeof few / of->size);
+  int ok = 1;
+  for (int more = vex_json_open(in, ']'); more; more = vex_json_next(in, ']')) {
+    if (!ok) {
+      vex_json_skip(in);
+      continue;
+    }
+    if (length == room) {
+      room = length ? 2 * length : 1;
+      if (items != few) items = vex_resize(items, (size_t)room * of->size);
+      else {
+        items = vex_alloc((size_t)room * of->size);
+        memcpy(items, few, (size_t)length * of->size);
+      }
+    }
+    ok = of->read(in, items + (size_t)length * of->size, of);
+    if (ok) length++;
+    else vex_json_inside(in, 0, length);
+  }
+  if (!ok || in->problem) {
+    vex_json_release_items(items, length, of);
+    if (items != few) vex_free(items);
+    return 0;
+  }
+  vex_JsonList l = { length, items };
+  size_t size = (size_t)length * of->size;
+  if (items == few) {
+    l.items = vex_alloc(size);
+    memcpy(l.items, few, size);
+  } else if (length < room) l.items = vex_resize(items, size);
+  memcpy(out, &l, sizeof l);
+  return 1;
+}
+
+/* Gives n keys their slots in a map, up to the first one that comes again: its place, or -1. */
+static int64_t vex_json_index(vex_Map *m, int64_t n, vex_key_hash hash, vex_key_equals equals) {
+  if (n >= UINT32_MAX) vex_out_of_memory();
+  int64_t capacity = 1;
+  uint64_t slot;
+  while (capacity < 2 * n) capacity *= 2;
+  vex_map_slots(m, capacity);
+  for (m->length = 0; m->length < n; m->length++) {
+    if (vex_map_look(*m, (const char **)m->keys + m->length, sizeof(char *), hash, equals, &slot) >= 0) return m->length;
+    m->slots[slot] = (uint32_t)(m->length + 1);
+  }
+  return -1;
+}
+static void vex_json_release_map(void *map, const vex_JsonType *t) {
+  vex_Map m = *(vex_Map *)map;
+  vex_json_release_items(m.keys, m.length, &vex_json_of_String);
+  vex_json_release_items(m.values, m.length, t->of);
+  vex_free(m.keys);
+  vex_free(m.values);
+  vex_free(m.slots);
+}
+/* The keys are given their slots at the end, all at once: after a value that does not fit, the
+   others are still read, since one of them twice is what is wrong first. */
+static int vex_json_read_map(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  if (*in->at != '{') return vex_json_wrong(in, "an object");
+  const vex_JsonType *of = t->of;
+  const char **keys = vex_alloc(0);
+  char *values = vex_alloc(0);
+  int64_t length = 0, read = 0, again;
+  int ok = 1;
+  for (int more = vex_json_open(in, '}'); more; more = vex_json_next(in, '}')) {
+    vex_JsonText key;
+    if (!vex_json_key(in, &key)) break;
+    keys = vex_room(keys, length, sizeof *keys);
+    keys[length++] = vex_json_string(key);
+    if (!ok) {
+      vex_json_skip(in);
+      continue;
+    }
+    values = vex_room(values, read, of->size);
+    ok = of->read(in, values + (size_t)read * of->size, of);
+    if (ok) read++;
+    else vex_json_inside(in, key.from, 0);
+  }
+  vex_Map m = { 0, keys, values, 0, 0 };
+  if (in->problem) ok = 0;
+  else if ((again = vex_json_index(&m, length, vex_hash_String, vex_key_equals_String)) >= 0) {
+    vex_json_twice(in, keys[again]);
+    ok = 0;
+  }
+  if (!ok) {
+    vex_json_release_items((char *)keys, length, &vex_json_of_String);
+    vex_json_release_items(values, read, of);
+    vex_free(keys);
+    vex_free(values);
+    if (m.slots) vex_free(m.slots);
+    return 0;
+  }
+  m.keys = vex_resize(keys, (size_t)length * sizeof *keys);
+  m.values = vex_resize(values, (size_t)length * of->size);
+  vex_head(m.keys)->room = vex_head(m.values)->room = 0;
+  *(vex_Map *)out = m;
+  return 1;
+}
+
+/* The keys of an object that are no field's are left where they are in the text, but none may
+   come twice. They are hashed and compared by their characters, so "a" and "\u0061" are the
+   same: a key ends at its first quote, since the others are escaped. */
+static uint64_t vex_json_key_hash(const void *key) {
+  vex_Sip s = vex_sip;
+  uint64_t word = 0;
+  int bits = 0;
+  for (const char *p = *(const char *const *)key; *p != '"';) {
+    char bytes[4], *end = bytes;
+    uint32_t c;
+    if (*p != '\\') *end++ = *p++;
+    else {
+      vex_json_escape(&p, &c);
+      end = vex_utf8_put(end, c);
+    }
+    for (const char *b = bytes; b < end; b++) {
+      word |= (uint64_t)(unsigned char)*b << bits;
+      bits += 8;
+      if (bits < 64) continue;
+      vex_sip_add(&s, word);
+      word = 0;
+      bits = 0;
+    }
+  }
+  vex_sip_add(&s, word);
+  return vex_sip_end(&s);
+}
+/* The next character of a key, escaped or not. */
+static uint32_t vex_json_point(const char **p) {
+  unsigned char c = (unsigned char)**p;
+  uint32_t point;
+  if (c == '\\') {
+    vex_json_escape(p, &point);
+    return point;
+  }
+  int more = c < 0x80 ? 0 : c < 0xE0 ? 1 : c < 0xF0 ? 2 : 3;
+  point = more ? c & (0x3Fu >> more) : c;
+  for ((*p)++; more; more--) point = point << 6 | ((unsigned char)*(*p)++ & 0x3F);
+  return point;
+}
+static int vex_json_key_equals(const void *a, const void *b) {
+  const char *p = *(const char *const *)a, *q = *(const char *const *)b;
+  for (;;) {
+    if (*p != '\\' && *q != '\\') {
+      if (*p != *q) return 0;
+      if (*p == '"') return 1;
+      p++;
+      q++;
+    } else if (*p == '"' || *q == '"' || vex_json_point(&p) != vex_json_point(&q)) return 0;
+  }
+}
+/* The first of an object's other keys that comes again, or 0: a few are compared with one
+   another. Forgets them. */
+static const char *vex_json_other_twice(vex_JsonIn *in, size_t from) {
+  const char **keys = in->others + from;
+  int64_t n = (int64_t)(in->others_length - from), again = -1;
+  in->others_length = from;
+  if (n > 8) {
+    vex_Map m = { 0, keys, 0, 0, 0 };
+    again = vex_json_index(&m, n, vex_json_key_hash, vex_json_key_equals);
+    vex_free(m.slots);
+  } else {
+    for (int64_t i = 1; i < n && again < 0; i++)
+      for (int64_t k = 0; k < i; k++)
+        if (vex_json_key_equals(&keys[i], &keys[k])) again = i;
+  }
+  return again < 0 ? 0 : keys[again];
+}
+static void vex_json_release_object(void *value, const vex_JsonType *t) {
+  for (int64_t i = 0; i < t->count; i++) {
+    const vex_JsonField *f = &t->fields[i];
+    if (f->type->release) f->type->release((char *)value + f->place, f->type);
+  }
+}
+/* An object, into a declared type. */
+static int vex_json_read_object(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  if (*in->at != '{') return vex_json_wrong(in, "an object");
+  enum { MISSING, SEEN, READ };
+  char state[t->count + 1];
+  const char *again = 0, *other;
+  size_t others = in->others_length;
+  int64_t next = 0;
+  int ok = 1;
+  memset(state, MISSING, sizeof state);
+  memset(out, 0, t->size);
+  for (int more = vex_json_open(in, '}'); more; more = vex_json_next(in, '}')) {
+    vex_JsonText key;
+    if (!vex_json_key(in, &key)) break;
+    const char *name = vex_json_plain(in, key);
+    const vex_JsonField *f = 0;
+    /* Keys often come in the order of the fields: the one after the last is looked at first. */
+    for (int64_t left = t->count; left && !f; left--) {
+      if (t->fields[next].length == key.length && memcmp(t->fields[next].key, name, key.length) == 0) f = &t->fields[next];
+      if (++next == t->count) next = 0;
+    }
+    if (!f) {
+      in->others = vex_grow(in->others, &in->others_room, in->others_length + 1, 16, sizeof *in->others);
+      in->others[in->others_length++] = key.from;
+    } else if (state[f - t->fields]) {
+      if (!again) again = key.from;
+      ok = 0;
+    } else {
+      state[f - t->fields] = SEEN;
+      if (ok) {
+        ok = f->type->read(in, (char *)out + f->place, f->type);
+        if (ok) state[f - t->fields] = READ;
+        else vex_json_inside(in, key.from, 0);
+        continue;
+      }
+    }
+    vex_json_skip(in);
+  }
+  if (in->others_length > others && (other = vex_json_other_twice(in, others)) && (!again || other < again)) again = other;
+  if (in->problem) ok = 0;
+  else if (again) {
+    const char *key = vex_json_key_text(in, again);
+    vex_json_twice(in, key);
+    vex_release_text(key);
+    ok = 0;
+  }
+  for (int64_t i = 0; i < t->count && ok; i++) {
+    if (state[i] || t->fields[i].type->read == vex_json_read_maybe) continue;
+    vex_json_fault(in, VEX_KIND_JsonMissingFieldError, "The field ", ".");
+    vex_out_quoted(&in->message, t->fields[i].key);
+    vex_out_str(&in->message, " is missing at ");
+    ok = 0;
+  }
+  if (ok) return 1;
+  for (int64_t i = 0; i < t->count; i++) {
+    const vex_JsonField *f = &t->fields[i];
+    if (state[i] == READ && f->type->release) f->type->release((char *)out + f->place, f->type);
+  }
+  return 0;
+}
+
+/* $.books[2].title: a key like a name after a dot, any other in brackets and quotes. */
+__attribute__((cold)) static void vex_json_where(vex_JsonIn *in) {
+  vex_JsonOut *o = &in->message;
+  vex_out_add(o, "$", 1);
+  while (in->steps_length) {
+    vex_JsonStep step = in->steps[--in->steps_length];
+    if (!step.key) {
+      vex_out_add(o, "[", 1);
+      vex_json_write_Integer(o, step.index);
+      vex_out_add(o, "]", 1);
+      continue;
+    }
+    const char *k = vex_json_key_text(in, step.key);
+    int plain = (*k >= 'a' && *k <= 'z') || (*k >= 'A' && *k <= 'Z') || *k == '_';
+    for (const char *c = k; *c && plain; c++)
+      plain = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '_';
+    if (plain) { vex_out_add(o, ".", 1); vex_out_str(o, k); }
+    else { vex_out_add(o, "[", 1); vex_out_quoted(o, k); vex_out_add(o, "]", 1); }
+    vex_release_text(k);
+  }
+}
+/* The error: where the text stops being JSON, or which value does not fit. */
+__attribute__((cold, noinline)) static VexError vex_json_error(vex_JsonIn *in, const char *text) {
+  vex_JsonOut *o = &in->message;
+  if (in->problem) {
+    int64_t line = 1, column = 1;
+    for (const char *c = text; c < in->problem_at; c++) {
+      if (*c == '\n') { line++; column = 1; }
+      else if (((unsigned char)*c & 0xC0) != 0x80) column++;
+    }
+    o->n = 0;
+    vex_out_str(o, "The text is not JSON: ");
+    vex_out_str(o, in->problem);
+    vex_out_str(o, " at line ");
+    vex_json_write_Integer(o, line);
+    vex_out_str(o, ", column ");
+    vex_json_write_Integer(o, column);
+    vex_out_str(o, ".");
+    return (VexError){ VEX_KIND_JsonSyntaxError, 0, (void *)vex_out_done(o) };
+  }
+  vex_json_where(in);
+  vex_out_str(o, in->after);
+  if (in->kind == VEX_KIND_JsonVariantError) {
+    vex_out_str(o, in->type->name);
+    for (int64_t i = 0; i < in->type->count; i++) {
+      vex_out_str(o, i ? ", " : ": ");
+      vex_out_str(o, in->type->variants[i]);
+    }
+    vex_out_str(o, ".");
+  }
+  return (VexError){ in->kind, 0, (void *)vex_out_done(o) };
+}
+/* Reads the whole text into out, a value of type t: 1, or 0 with the error. */
+static int vex_json_parse(const char *text, void *out, const vex_JsonType *t, VexError *err) {
+  vex_JsonIn in = { .at = text, .end = text + strlen(text) };
+  vex_json_space(&in);
+  int ok = t->read(&in, out, t);
+  vex_json_space(&in);
+  if (in.at != in.end) vex_json_fail(&in, in.at, "expected the end of the text");
+  if (ok && in.problem) {
+    if (t->release) t->release(out, t);
+    ok = 0;
+  }
+  if (!ok) *err = vex_json_error(&in, text);
+  free(in.steps);
+  free(in.others);
+  free(in.plain);
+  return ok;
 }

@@ -1,0 +1,6 @@
+the first text: "vex: out of memory", exit 134
+a list that grows: "vex: out of memory", exit 134
+the buffer of the input: "vex: out of memory", exit 134
+a long line: "vex: out of memory", exit 134
+exit 0
+values alive at the end: 0

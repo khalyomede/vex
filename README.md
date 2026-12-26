@@ -3668,6 +3668,11 @@ Each block counts what uses it, and is freed after the last statement using it. 
 
 You cannot choose where a value lives: there is no list of a fixed size kept out of these blocks, and no way to refuse them in a part of the program. When every byte must be under your control, like in a device with very little memory, a language made for it, like Zig or Odin, is a better choice.
 
+When the system has no memory left to give, the program stops: it writes `vex: out of memory` on its error output, and ends with the exit code `134`. This is not an error you can `match`, since almost any statement could then fail. What the program wrote before stays, and what it held in memory is not saved on the disk.
+
+- Some systems, like most Linux ones, promise more memory than they have. When they run out, they may kill the program themselves, and it writes nothing.
+- With [`vexc --run`](#run-a-program), it is the same message and exit code. When the interpreter has no memory for its own work, the message is its own instead, and starts with `Fatal error`.
+
 [Back to Documentation](#documentation)
 
 ### Examples
@@ -6785,7 +6790,7 @@ variable heads: Boolean = Random.boolean()
 
 ##### bytes (Random)
 
-Gives `length` random [bytes](#bytes), for tokens and keys. It fails with a `NegativeLengthError` when `length` is below 0. A `length` larger than the machine's memory stops the program with `vex: out of memory`.
+Gives `length` random [bytes](#bytes), for tokens and keys. It fails with a `NegativeLengthError` when `length` is below 0. A `length` larger than the machine's memory stops the program with `vex: out of memory`: see [Where values live](#where-values-live).
 
 <!-- skip -->
 ```typescript
@@ -9135,7 +9140,6 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
   - [ ] **Less memory, and faster programs**: what was measured and is left to do, the largest gain first.
     - [ ] **A `Maybe` without a block of its own**: each `Maybe.Some` takes memory, even for an `Integer`, and most are read at once and freed. Without it, reading a list with `get` is about 10 times faster. A type holding itself, like a `Node` with a `Maybe<Node>`, still needs the block.
     - [ ] **More functions in place**: `without`, `filter`, `map`, and `union`, `intersection` and `difference` on sets always make a new list, map or set, even when nothing else uses the first one. A text growing in a loop is copied each time too.
-    - [ ] **JSON read straight into your types**: `parse_json` first reads the whole text into a tree, then makes your values from it, so both are in memory at once.
     - [ ] **Functions with very many `try`**: each `try` of a function that is not async writes the releases of all its variables again, so the time the C compiler takes grows faster than the function. One with 800 variables and 400 `try` takes 5 seconds.
     - to discuss: short texts kept in the variable itself, up to 15 bytes, without memory of their own. Every built-in reading a text would change, and texts of all sizes would be a little slower to read;
     - to discuss: a `${...}` written straight into the output, a file or a response, without making the text first. Making it takes about a tenth of the time of writing it, so there is little to win, except for very large texts;

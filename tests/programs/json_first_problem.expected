@@ -1,0 +1,42 @@
+{"name":"a","part":{"id":1,"color":null},"parts":[{"id":2,"color":"Red"}],"named":{"x":{"id":3,"color":null}},"the size":4,"note":null}
+{"name":"","part":{"id":1,"color":"Blue"},"parts":[],"named":{},"the size":4,"note":"b"}
+The text is not JSON: expected "," or "}" at line 1, column 63.
+The text is not JSON: expected "," or "]" at line 1, column 39.
+The text is not JSON: expected "," or "}" at line 1, column 49.
+The key "name" is there twice at $.
+The key "name" is there twice at $.
+Expected a text at $.name, found a number.
+The key "id" is there twice at $.part.
+The key "name" is there twice at $.
+The text "Green" at $.part.color is not a variant of Color: Red, Blue.
+The field "id" is missing at $.part.
+The key "x" is there twice at $.part.
+The key "other" is there twice at $.
+The key "other" is there twice at $.
+The key "name" is there twice at $.
+The field "part" is missing at $.
+Expected an object at $.part, found a number.
+The text "red" at $.parts[1].color is not a variant of Color: Red, Blue.
+The field "id" is missing at $.parts[1].
+The key "x" is there twice at $.named.
+Expected a number at $.named.y.id, found a boolean.
+Expected a number at $.named["é\""].id, found a list.
+The key "x" is there twice at $.named.
+The number 9223372036854775808 at $["the size"] does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).
+The key "size" is there twice at $.
+Expected a text at $.name, found a number.
+The key "b" is there twice at $.
+The key "d" is there twice at $.
+The key "name" is there twice at $.
+The field "name" is missing at $.
+The field "part" is missing at $.
+The field "part" is missing at $.
+The field "id" is missing at $.part.
+The field "the size" is missing at $.
+Expected a text at $.name, found null.
+Expected an object at $, found a list.
+Expected an object at $, found a text.
+Expected an object at $, found null.
+The text is not JSON: expected the end of the text at line 1, column 12.
+The text is not JSON: expected the end of the text at line 1, column 13.
+exit 0

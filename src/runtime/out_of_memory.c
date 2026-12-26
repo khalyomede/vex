@@ -4,9 +4,12 @@
 #include "decimal_division.c"
 
 
+/* Not abort(3): the system could then save the whole memory in a file, with what the program
+   held in it. 134 is what a shell gives for one. Nothing here asks for memory. */
 __attribute__((noreturn, cold)) static void vex_out_of_memory(void) {
-  fputs("vex: out of memory\n", stderr);
-  abort();
+  static const char message[] = "vex: out of memory\n";
+  if (write(STDERR_FILENO, message, sizeof message - 1) < 0) {}
+  _exit(134);
 }
 /* malloc(3) and realloc(3), which never give 0. */
 static inline void *vex_malloc(size_t size) {

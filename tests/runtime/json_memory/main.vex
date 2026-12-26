@@ -1,0 +1,28 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Result
+from vex import String
+
+type Node {
+    id: Integer
+    name: Maybe<String>
+    next: Maybe<Node>
+    numbers: Maybe<List<Integer>>
+    nodes: Maybe<List<Node>>
+    named: Maybe<Map<String, Integer>>
+}
+
+variable texts: List<String> = ["one", "two"]
+
+return match texts.to_json().parse_json<Node>() {
+    Result.Ok(node: Node) -> match node.to_json().is_empty() {
+        Boolean.True -> 1
+        Boolean.False -> 0
+    }
+    Result.Error -> 2
+}

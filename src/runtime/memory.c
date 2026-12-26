@@ -14,6 +14,13 @@ __attribute__((noinline)) static void *vex_alloc(size_t size) {
   if (++vex_live > vex_live_peak) vex_live_peak = vex_live;
   return h + 1;
 }
+/* A block of malloc(3), whose first bytes were left for the header, becomes a value with one
+   user: until then nobody counts it, like a line whose end has not come yet. */
+__attribute__((unused)) static void *vex_counted(vex_Head *h) {
+  *h = (vex_Head){ 1, VEX_CHECK, 0 };
+  if (++vex_live > vex_live_peak) vex_live_peak = vex_live;
+  return h + 1;
+}
 /* The header of a value. A value without one is a bug in vexc: stop at once. */
 __attribute__((noreturn, cold)) static void vex_not_counted(void) {
   fputs("vex: a value without a counter was counted\n", stderr);

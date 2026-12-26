@@ -1,0 +1,7 @@
+listed: 2000 files, in order: yes, held once: yes, no room left: yes
+listed: 3000 files, in order: yes, held once: yes, no room left: yes
+listed/none: 0 files, in order: yes, held once: yes, no room left: yes
+listed/0.txt: not read, 0 bytes held
+listed/missing: not read, 0 bytes held
+exit 0
+values alive at the end: 0

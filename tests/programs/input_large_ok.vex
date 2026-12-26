@@ -1,0 +1,48 @@
+platform console
+
+from vex import Input
+from vex import InputError
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+union CountError {
+    InputError
+    OutputError
+    OverflowError
+}
+
+type Count {
+    lines: Integer
+    letters: Integer
+}
+
+// A line of 32 MB, then many short ones: the time to read them is in proportion to what
+// they hold, compiled and with vexc --run.
+// ends within 4000 ms
+async function (count: Count) read(): Result<Nothing, CountError> {
+    return match try await Input.line() {
+        Maybe.Some(line: String) -> {
+            variable lines: Integer = try count.lines.plus(value = 1)
+            variable letters: Integer = try count.letters.plus(value = line.length())
+
+            return again await Count(lines = lines, letters = letters).read()
+        }
+        Maybe.None -> {
+            variable lines: Integer = count.lines
+            variable letters: Integer = count.letters
+
+            yield await Output.log(message = "${lines} lines of ${letters} letters")
+        }
+    }
+}
+
+return match await Count(lines = 0, letters = 0).read() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

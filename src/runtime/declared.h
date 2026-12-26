@@ -14,6 +14,7 @@ static const char *vex_concat(int count, ...);
 static const char *vex_join(int64_t length, const char **items, const char *separator);
 static void *vex_alloc(size_t size);
 static void *vex_resize(void *p, size_t size);
+static void *vex_counted(vex_Head *h);
 static vex_Head *vex_head(const void *p);
 static void vex_release_Error(VexError a);
 static void *vex_share_env(void *env);

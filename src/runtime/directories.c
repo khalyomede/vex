@@ -8,10 +8,14 @@ static VexError vex_directory_error(const char *path, int code) {
   if (stat(path, &st) == 0 && !S_ISDIR(st.st_mode)) return vex_error_of(VEX_KIND_NotADirectoryError);
   return vex_fs_error(code, VEX_KIND_DirectoryNotFoundError);
 }
-typedef struct { const char **items; size_t length, capacity; } vex_paths;
-static void vex_paths_add(vex_paths *l, const char *p) {
-  l->items = vex_grow(l->items, &l->capacity, l->length + 1, 16, sizeof *l->items);
-  l->items[l->length++] = p;
+/* One more path in a list with one user, which owns the path. */
+static void vex_paths_add(vex_List_File *l, const char *path) {
+  const char **items = l->items = vex_room(l->items, l->length, sizeof *items);
+  items[l->length++] = path;
+}
+static void vex_paths_release(vex_List_File l) {
+  for (int64_t i = 0; i < l.length; i++) vex_release_text(((const char **)l.items)[i]);
+  vex_free(l.items);
 }
 static int vex_path_order(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
 /* The files of a folder, and with recursive those of the folders inside it. Each folder is
@@ -21,12 +25,12 @@ static int vex_path_order(const void *a, const void *b) { return strcmp(*(const 
    readdir says what most entries are, so the system is asked only when it does not, about
    what a link leads to, about a path so long that it may not open, and about the first
    entry of each folder: this fails when the folder can be read but not entered. */
-static VexError vex_directory_list(const char *path, int recursive, vex_paths *out) {
-  vex_paths folders = { 0, 0, 0 };
+static VexError vex_directory_list(const char *path, int recursive, vex_List_File *out) {
+  vex_List_File folders = { 0, vex_alloc(0) };
   VexError e = vex_error_of(0);
   vex_paths_add(&folders, vex_share(path));
   while (folders.length && !e.kind) {
-    const char *folder = folders.items[--folders.length];
+    const char *folder = ((const char **)folders.items)[--folders.length];
     DIR *d = opendir(folder);
     if (!d) e = vex_directory_error(folder, errno);
     int entered = 0;
@@ -54,23 +58,22 @@ static VexError vex_directory_list(const char *path, int recursive, vex_paths *o
     if (d) closedir(d);
     vex_release_text(folder);
   }
-  while (folders.length) vex_release_text(folders.items[--folders.length]);
-  free(folders.items);
+  vex_paths_release(folders);
   return e;
 }
 static Result_List_File_Error vex_Directory_files(const char *path, int recursive) {
-  vex_paths l = { 0, 0, 0 };
+  /* The paths are gathered where the list keeps them, and the room left at the end is given
+     back: a list of files holds nothing it does not use. */
+  vex_List_File l = { 0, vex_alloc(0) };
   VexError e = vex_directory_list(path, recursive, &l);
   if (e.kind) {
-    for (size_t i = 0; i < l.length; i++) vex_release_text(l.items[i]);
-    free(l.items);
+    vex_paths_release(l);
     return (Result_List_File_Error){ 0, { 0, 0 }, e };
   }
-  if (l.length) qsort(l.items, l.length, sizeof *l.items, vex_path_order);
-  const char **items = vex_alloc(l.length * sizeof *items);
-  if (l.length) memcpy(items, l.items, l.length * sizeof *items);
-  free(l.items);
-  return (Result_List_File_Error){ 1, { (int64_t)l.length, items }, vex_error_of(0) };
+  l.items = vex_resize(l.items, (size_t)l.length * sizeof(const char *));
+  vex_head(l.items)->room = 0;
+  qsort(l.items, (size_t)l.length, sizeof(const char *), vex_path_order);
+  return (Result_List_File_Error){ 1, l, vex_error_of(0) };
 }
 /* Makes one folder: a folder already there is a DirectoryAlreadyExistsError. */
 static VexError vex_make_directory(const char *path) {

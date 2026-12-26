@@ -17,6 +17,8 @@
 # compiler on purpose, run with --update and review the changes to the .expected files
 # with git diff.
 #
+# A program that a signal ends has the shell's word for it, like "Aborted", in what it prints.
+#
 # A few programs are then compiled with vexc --quick too ("quick <name>"), and must print
 # and free the same: see near the end of this file.
 #
@@ -31,8 +33,10 @@
 # and its report fails the test too.
 #
 #   tests/programs/name.vex        a program in one file, given tests/programs/name.input as
-#                                  its input when there is one (a project: main.input); a
-#                                  program named wait_... gets it through a pipe, a line at
+#                                  its input when there is one (a project: main.input), or
+#                                  what tests/programs/name.awk writes, for an input too
+#                                  long to be kept here; a program named wait_... gets it
+#                                  through a pipe, a line at
 #                                  a time with a pause before each, so it waits for each line;
 #                                  a program named sleep_... with a comment "// sleeps at
 #                                  least 100 ms" fails when a run of it ends sooner, and one
@@ -141,6 +145,7 @@ input() {
 
 # feed <folder> <file>: gives the program's input on stdout, slowly for a wait_ program.
 feed() {
+  if [ -f "$1/${2%.vex}.awk" ]; then awk -f "$1/${2%.vex}.awk"; return; fi
   case "$2" in
     wait_*) while IFS= read -r line; do sleep 0.05; printf '%s\n' "$line"; done < "$(input "$1" "$2")" ;;
     *) cat "$(input "$1" "$2")" ;;
@@ -200,7 +205,7 @@ result() {
     stopped "$1" "$2" env VEX_LEAKS="$work/alive" "./${2%.vex}"
   elif [ -x "$binary" ]; then
     rm -f "$work/alive"
-    (few_files "$1" "$2"; cd "$1" && feed "$1" "$2" | VEX_LEAKS="$work/alive" "./${2%.vex}" 2>&1; echo "exit $?")
+    (few_files "$1" "$2"; cd "$1" && feed "$1" "$2" | VEX_LEAKS="$work/alive" "./${2%.vex}" 2>&1; echo "exit $?") 2>&1
   else
     echo "$out"
     echo "(does not compile)"
@@ -247,7 +252,7 @@ interpreted() {
       few_files "$1" "$2"
       cd "$1" && feed "$1" "$2" | vexc --run "$2" 2>&1
       echo "exit $?"
-    )
+    ) 2>&1
   fi
 }
 
@@ -336,7 +341,9 @@ check() {
 for file in "$root"/tests/programs/*.vex; do
   name=$(basename "$file" .vex)
   mkdir "$work/p_$name" && cp "$file" "$work/p_$name/"
-  [ -f "${file%.vex}.input" ] && cp "${file%.vex}.input" "$work/p_$name/"
+  for given in input awk; do
+    if [ -f "${file%.vex}.$given" ]; then cp "${file%.vex}.$given" "$work/p_$name/"; fi
+  done
   check "$name" "${file%.vex}.expected" "$work/p_$name" "$name.vex"
   # A sleep_ program says in a comment how long it sleeps at least, like "// sleeps at
   # least 100 ms": compiled and with vexc --run, it must not end sooner. With "// ends
@@ -344,11 +351,12 @@ for file in "$root"/tests/programs/*.vex; do
   least=$(sed -n 's|^// sleeps at least \([0-9]*\) ms$|\1|p' "$file")
   most=$(sed -n 's|^// ends within \([0-9]*\) ms$|\1|p' "$file")
   if [ -n "$least$most" ] && selected "$name" && [ $update -eq 0 ]; then
+    feed "$work/p_$name" "$name.vex" > "$work/fed"
     for how in compiled run; do
       if [ $how = compiled ]; then set -- "./$name"; else set -- vexc --run "$name.vex"; fi
       start=$(date +%s%N)
       if stopping "$work/p_$name" "$name.vex"; then (stopped "$work/p_$name" "$name.vex" "$@" >/dev/null)
-      else (cd "$work/p_$name" && "$@" >/dev/null 2>&1 </dev/null); fi
+      else (cd "$work/p_$name" && "$@" >/dev/null 2>&1 <"$work/fed"); fi
       took=$(( ($(date +%s%N) - start) / 1000000 ))
       if [ "$took" -lt "${least:-0}" ]; then
         failed=$((failed + 1))

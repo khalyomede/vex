@@ -1,0 +1,22 @@
+lists left out: read
+objects left out: read
+a text left out: read
+lists in lists left out: read
+keys left out: read
+keys left out, one there twice: The key "9" is there twice at $.
+long keys left out: read
+escaped keys left out, one there twice: The key "a7" is there twice at $.
+wrong first: Expected a number at $.id, found a boolean.
+wrong before an object: Expected a list at $.nodes, found a number.
+wrong last: Expected a number at $.numbers[499991], found null.
+not JSON at the end: The text is not JSON: expected "," or "]" at line 1, column 1000003.
+wrong at the deepest: Expected an object at $.next.next.next.next.next.next.next.next.next.next.n...
+wrong at the deepest, a key there twice around it: The key "id" is there twice at $.
+a key there twice at each depth: The key "k" is there twice at $.
+too deep: The text is not JSON: the values are nested more than 512 deep at line 1, c...
+numbers: read
+a text: read
+a map, a key there twice: The key "0" is there twice at $.named.
+written: 6888891 bytes, held once: yes, no room left: yes
+exit 0
+values alive at the end: 0

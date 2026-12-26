@@ -24,7 +24,7 @@ static void integer(int64_t n) {
     if (!wrong_integers++) printf("%s is written %s, and %s in JSON\n", expected, text, out.s);
   }
   vex_release_text(text);
-  free(out.s);
+  vex_free(out.s);
 }
 
 /* One letter at a time, as JSON asks. */
@@ -48,7 +48,7 @@ static void quote(const char *s) {
   vex_out_quoted(&out, s);
   quotes++;
   if (strcmp(out.s, expected) && !wrong_quotes++) printf("written %s, not %s\n", out.s, expected);
-  free(out.s);
+  vex_free(out.s);
 }
 
 /* Whether the bytes are UTF-8 without a 0, from the length of each letter and its number. */

@@ -81,9 +81,10 @@
    request.json<Book>() and response.json<Book>() the body of an HttpRequest or an
    HttpResponse the same way, when its content type says it is JSON (Result<Book,
    JsonBodyError>), and
-   value.to_json() writes one, without spaces. The compiler writes a reader and a writer for
-   each type from its fields (json_reader, json_writer; json_read and json_write for vexc
-   --run): String, Integer, Float, Decimal (its digits as written), Boolean, enumerables
+   value.to_json() writes one, without spaces. For each type, the compiler writes a table that
+   tells the runtime how to read it, straight from the text (json_reader, json.c), and a
+   function that writes it (json_writer); vexc --run has json_parse_text, json_read and
+   json_write: String, Integer, Float, Decimal (its digits as written), Boolean, enumerables
    (their variant's name), List, Maybe (null or missing), Map<String, T> and declared types
    (an object; first_name: String json "firstName" gives another key). Unknown keys are
    left out; any other type is refused while compiling (json_refusal). Each JsonError says
@@ -8275,8 +8276,10 @@ let builtin_method rv m av =
 
 (* ---------- JSON for running code ----------
 
-   The same reading and writing as the C runtime's (src/runtime/json.c), step by step, so both
-   give the same values and the same messages. *)
+   The same values and the same messages as the C runtime's (src/runtime/json.c), which reads a
+   text once, straight into the program's types. This one reads it into a tree first, then
+   makes the value from it: whether the whole text is JSON comes before anything else, and a
+   key there twice before what the object holds. *)
 
 type jvalue =
   | Jv_null
@@ -10098,79 +10101,48 @@ let chan_drop out t =
 
 (* ---------- Reading and writing JSON ---------- *)
 
-(* JSON: for each type, a C function reading it from a vex_Json, giving 1, or 0 with the
-   error, after releasing what it had read; and one writing it. *)
+(* Reading JSON: for each type, a table that says how, for the runtime to read it (see
+   vex_JsonType in json.c); its C name. *)
 let rec json_reader out t =
-  match t with
-  | T_string | T_integer | T_float | T_decimal | T_boolean -> "vex_json_read_" ^ mangle t
-  | _ ->
-      let name = "vex_json_read_" ^ mangle t in
-      once out name (fun () ->
-        need out t;
-        let ct = c_type t in
-        let sig_ = sprintf "static int %s(const vex_Json *j, const vex_JsonPath *p, %s *out, VexError *err)" name ct in
-        bprintf out.prototypes "%s;\n" sig_;
-        let body =
-          match t with
-          | T_enum n ->
-              let variants = variants_of out.u n in
-              sprintf "  if (j->kind != VEX_JSON_TEXT) return vex_json_wrong(j, p, \"a text\", err);\n%s  return vex_json_not_variant(j, p, %s, err);\n"
-                (String.concat ""
-                   (List.map
-                      (fun v -> sprintf "  if (strcmp(j->text, %s) == 0) { *out = (%s){ %d }; return 1; }\n" (c_literal v) ct (variant_tag out.u n v))
-                      variants))
-                (c_literal (sprintf " is not a variant of %s: %s." n (String.concat ", " variants)))
-          | T_maybe i ->
-              let it = c_type i in
-              sprintf
-                "  if (j->kind == VEX_JSON_NULL) { out->value = 0; return 1; }\n  %s v;\n  if (!%s(j, p, &v, err)) return 0;\n  %s *b = vex_alloc(sizeof(%s));\n  *b = v;\n  out->value = b;\n  return 1;\n"
-                it (json_reader out i) it it
-          | T_list i ->
-              let it = c_type i in
-              sprintf
-                "  if (j->kind != VEX_JSON_LIST) return vex_json_wrong(j, p, \"a list\", err);\n  %s *items = vex_alloc(j->length * sizeof(%s));\n  for (int64_t i = 0; i < j->length; i++) {\n    vex_JsonPath at = { p, 0, i };\n    if (!%s(&j->items[i], &at, &items[i], err)) {\n      for (int64_t k = 0; k < i; k++) { %s}\n      vex_free(items);\n      return 0;\n    }\n  }\n  *out = (%s){ j->length, items };\n  return 1;\n"
-                it it (json_reader out i) (releasing out i "items[k]") ct
-          | T_map (_, v) ->
-              let vt = c_type v in
-              (* Each key is once in the object, so the map keeps every key and value read. *)
-              sprintf
-                "  if (!vex_json_object(j, p, err)) return 0;\n  const char **keys = vex_alloc(j->length * sizeof(char *));\n  %s *values = vex_alloc(j->length * sizeof(%s));\n  for (int64_t i = 0; i < j->length; i++) {\n    vex_JsonPath at = { p, j->keys[i], -1 };\n    if (!%s(&j->items[i], &at, &values[i], err)) {\n      for (int64_t k = 0; k < i; k++) { vex_release_text(keys[k]); %s}\n      vex_free(keys);\n      vex_free(values);\n      return 0;\n    }\n    size_t n = strlen(j->keys[i]);\n    char *key = vex_alloc(n + 1);\n    memcpy(key, j->keys[i], n + 1);\n    keys[i] = key;\n  }\n  *out = vex_map_build(j->length, keys, values, sizeof(char *), sizeof(%s), vex_hash_String, vex_key_equals_String);\n  vex_free(keys);\n  vex_free(values);\n  return 1;\n"
-                vt vt (json_reader out v) (releasing out v "values[k]") vt
-          | T_user (n, args) ->
-              let fs = List.mapi (fun i (f, ft) -> (i, f, ft, json_key out.u n f)) (fields_of_t out.u n args) in
-              if fs = [] then sprintf "  if (!vex_json_object(j, p, err)) return 0;\n  memset(out, 0, sizeof *out);\n  return 1;\n"
-              else
-                let reads =
-                  String.concat ""
-                    (List.map
-                       (fun (i, f, ft, key) ->
-                         sprintf "    %sif (strcmp(j->keys[i], %s) == 0) { if (!%s(&j->items[i], &at, &r.f_%s, err)) goto fail; has[%d] = 1; }\n"
-                           (if i = 0 then "" else "else ") (c_literal key) (json_reader out ft) f i)
-                       fs)
-                in
-                let missing =
-                  String.concat ""
-                    (List.filter_map
-                       (fun (i, _, ft, key) ->
-                         match ft with
-                         | T_maybe _ -> None
-                         | _ -> Some (sprintf "  if (!has[%d]) { vex_json_missing(p, %s, err); goto fail; }\n" i (c_literal key)))
-                       fs)
-                in
-                let undo =
-                  String.concat ""
-                    (List.filter_map
-                       (fun (i, f, ft, _) -> if counted out ft then Some (sprintf "  if (has[%d]) { %s}\n" i (releasing out ft ("r.f_" ^ f))) else None)
-                       fs)
-                in
-                sprintf
-                  "  if (!vex_json_object(j, p, err)) return 0;\n  %s r;\n  memset(&r, 0, sizeof r);\n  int has[%d] = { 0 };\n  for (int64_t i = 0; i < j->length; i++) {\n    vex_JsonPath at = { p, j->keys[i], -1 };\n%s  }\n%s  *out = r;\n  return 1;\nfail:\n%s  return 0;\n"
-                  ct (List.length fs) reads missing undo
-          | _ -> assert false
-        in
-        bprintf out.bodies "\n%s {\n%s}\n" sig_ body);
-      name
-and json_writer out t =
+  let name = "vex_json_of_" ^ mangle t in
+  (match t with
+   | T_string | T_integer | T_float | T_decimal | T_boolean -> ()  (* the runtime's own *)
+   | _ ->
+       once out name (fun () ->
+         need out t;
+         (* A type can hold values of itself. *)
+         bprintf out.prototypes "static const vex_JsonType %s;\n" name;
+         let table kind size values =
+           let released = if counted out t then sprintf " .release = vex_json_release_%s," kind else "" in
+           bprintf out.bodies "\nstatic const vex_JsonType %s = { .read = vex_json_read_%s,%s .size = sizeof(%s)%s };\n" name kind released size values
+         in
+         let holds kind i = table kind (c_type t) (sprintf ", .of = &%s" (json_reader out i)) in
+         match t with
+         | T_enum n ->
+             let variants = variants_of out.u n in
+             let names = "vex_json_variants_" ^ mangle t in
+             bprintf out.bodies "\nstatic const char *const %s[] = { %s };" names (String.concat ", " (List.map c_literal variants));
+             table "variant" (c_type t) (sprintf ", .count = %d, .variants = %s, .name = %s" (List.length variants) names (c_literal n))
+         | T_maybe i -> holds "maybe" i
+         | T_list i -> holds "list" i
+         | T_map (_, v) -> holds "map" v
+         | T_user (n, args) -> (
+             match fields_of_t out.u n args with
+             | [] -> table "object" (c_type t) ""
+             | fields ->
+                 let field (f, ft) =
+                   let key = json_key out.u n f in
+                   sprintf "\n  { %s, %d, __builtin_offsetof(%s, f_%s), &%s }," (c_literal key) (String.length key) (c_type t) f (json_reader out ft)
+                 in
+                 let written = String.concat "" (List.map field fields) in
+                 let names = "vex_json_fields_" ^ mangle t in
+                 bprintf out.bodies "\nstatic const vex_JsonField %s[] = {%s\n};" names written;
+                 table "object" (c_type t) (sprintf ", .count = %d, .fields = %s" (List.length fields) names))
+         | _ -> assert false));
+  name
+
+(* Writing JSON: for each type, a C function. *)
+let rec json_writer out t =
   match t with
   | T_string | T_integer | T_float | T_decimal | T_boolean -> "vex_json_write_" ^ mangle t
   | _ ->
@@ -10897,20 +10869,17 @@ and gen_method fn e receiver m args =
   | T_string, "parse_json", [] ->
       let rt = ty_of fn e in
       let t = match rt with T_result (t, _) -> t | _ -> assert false in
-      let x = fresh fn and r = fresh fn and j = fresh fn and er = fresh fn and root = fresh fn and v = fresh fn in
-      sprintf
-        "({ const char *%s = %s; %s %s; vex_Json %s; VexError %s; if (!vex_json_parse(%s, &%s, &%s)) %s = (%s){ .ok = 0, .error = %s }; else { vex_JsonPath %s = { 0, 0, -1 }; %s %s; if (%s(&%s, &%s, &%s, &%s)) %s = (%s){ .ok = 1, .value = %s }; else %s = (%s){ .ok = 0, .error = %s }; vex_json_free(&%s); } vex_release_text(%s); %s; })"
-        x (gen fn receiver) (c_type rt) r j er x j er r (c_type rt) er root (c_type t) v (json_reader fn.out t) j root v er r (c_type rt) v r
-        (c_type rt) er j x r
+      let x = fresh fn and r = fresh fn in
+      sprintf "({ const char *%s = %s; %s %s = { 0 }; %s.ok = vex_json_parse(%s, &%s.value, &%s, &%s.error); vex_release_text(%s); %s; })" x (gen fn receiver)
+        (c_type rt) r r x r (json_reader fn.out t) r x r
   (* request.json<Book>(): the body as a text, then read like parse_json. *)
   | ((T_http_request | T_http_response) as ht), "json", [] ->
       let rt = ty_of fn e in
       let t = match rt with T_result (t, _) -> t | _ -> assert false in
-      let q = fresh fn and x = fresh fn and r = fresh fn and j = fresh fn and er = fresh fn and root = fresh fn and v = fresh fn in
+      let q = fresh fn and x = fresh fn and r = fresh fn in
       sprintf
-        "({ %s %s = %s; %s %s; vex_Json %s; VexError %s; const char *%s = vex_http_json_text(%s->headers, %s->body, &%s); %sif (!%s) %s = (%s){ .ok = 0, .error = %s }; else { if (!vex_json_parse(%s, &%s, &%s)) %s = (%s){ .ok = 0, .error = %s }; else { vex_JsonPath %s = { 0, 0, -1 }; %s %s; if (%s(&%s, &%s, &%s, &%s)) %s = (%s){ .ok = 1, .value = %s }; else %s = (%s){ .ok = 0, .error = %s }; vex_json_free(&%s); } vex_release_text(%s); } %s; })"
-        (c_type ht) q (gen fn receiver) (c_type rt) r j er x q q er (release fn ht q) x r (c_type rt) er x j er r (c_type rt) er root (c_type t) v
-        (json_reader fn.out t) j root v er r (c_type rt) v r (c_type rt) er j x r
+        "({ %s %s = %s; %s %s = { 0 }; const char *%s = vex_http_json_text(%s->headers, %s->body, &%s.error); %sif (%s) { %s.ok = vex_json_parse(%s, &%s.value, &%s, &%s.error); vex_release_text(%s); } %s; })"
+        (c_type ht) q (gen fn receiver) (c_type rt) r x q q r (release fn ht q) x r x r (json_reader fn.out t) r x r
   | ((T_enum _ | T_user _ | T_oneof _ | T_list _ | T_map _ | T_entry _ | T_set _) as t), "equals", [ a ] ->
       let x = fresh fn and y = fresh fn and r = fresh fn in
       sprintf "({ %s %s = %s; %s %s = %s; int %s = %s; %s%s%s; })" (c_type t) x (gen fn receiver) (c_type t) y (gen fn a.value) r
@@ -12737,20 +12706,54 @@ let run_tasks ~blocking : pause =
   | None -> go !clock 1
 
 (* vexc --run's console input, read with Unix.read into a buffer of its own rather than an
-   in_channel's, so select(2) tells whether the next line can be read. *)
-let stdin_data = Buffer.create 4096
+   in_channel's, so select(2) tells whether the next line can be read. A line that does not
+   fit in the buffer waits in pieces, joined once its end came: each byte is copied a few
+   times at most, however long the input and its lines are. *)
+let stdin_part = 65536
+let stdin_data = lazy (Bytes.create stdin_part)
+let stdin_from = ref 0  (* what was read and not used yet: from there... *)
+let stdin_until = ref 0  (* ... to there *)
+let stdin_searched = ref 0  (* there is no "\n" before it *)
+let stdin_pieces = ref []  (* the start of the line, the last piece first *)
 let stdin_ended = ref false
 let stdin_failed = ref false
 
+(* Called when no whole line is left. *)
 let stdin_fill () =
-  let chunk = Bytes.create 65536 in
-  match Unix.read Unix.stdin chunk 0 65536 with
+  let data = Lazy.force stdin_data in
+  let length = !stdin_until - !stdin_from in
+  if stdin_part - length < 4096 then begin
+    stdin_pieces := Bytes.sub_string data !stdin_from length :: !stdin_pieces;
+    stdin_until := 0
+  end
+  else begin
+    if !stdin_from > 0 then Bytes.blit data !stdin_from data 0 length;
+    stdin_until := length
+  end;
+  stdin_from := 0;
+  stdin_searched := !stdin_until;
+  match Unix.read Unix.stdin data !stdin_until (stdin_part - !stdin_until) with
   | 0 -> stdin_ended := true
-  | n -> Buffer.add_subbytes stdin_data chunk 0 n
+  | n -> stdin_until := !stdin_until + n
   | exception Unix.Unix_error (Unix.EINTR, _, _) -> ()
   | exception Unix.Unix_error _ -> stdin_failed := true
 
-let stdin_has_line () = !stdin_ended || !stdin_failed || String.contains (Buffer.contents stdin_data) '\n'
+(* Where the next line ends, when its end came: only what was not looked at yet is. *)
+let stdin_line_end () =
+  let data = Lazy.force stdin_data in
+  while !stdin_searched < !stdin_until && Bytes.get data !stdin_searched <> '\n' do incr stdin_searched done;
+  if !stdin_searched < !stdin_until then Some !stdin_searched else None
+
+let stdin_has_line () = !stdin_ended || !stdin_failed || stdin_line_end () <> None
+
+(* The next line, up to a place in the buffer. *)
+let stdin_take until =
+  let last = Bytes.sub_string (Lazy.force stdin_data) !stdin_from (until - !stdin_from) in
+  let line = if !stdin_pieces = [] then last else String.concat "" (List.rev (last :: !stdin_pieces)) in
+  stdin_pieces := [];
+  stdin_from := min (until + 1) !stdin_until;
+  stdin_searched := !stdin_from;
+  line
 
 (* Whether fd can be read (or written) without waiting; a failure counts, so the call sees it. *)
 let fd_ready ?(write = false) fd =
@@ -14572,15 +14575,9 @@ let ws_open url ~max ~ping ms (handler : web_socket -> unit) =
 let input_source : (unit -> string option) ref =
   ref (fun () ->
       while not (stdin_has_line ()) do stdin_fill () done;
-      let data = Buffer.contents stdin_data in
-      match String.index_opt data '\n' with
-      | Some i ->
-          Buffer.clear stdin_data;
-          Buffer.add_string stdin_data (String.sub data (i + 1) (String.length data - i - 1));
-          Some (String.sub data 0 i)
-      | None when data <> "" ->
-          Buffer.clear stdin_data;
-          Some data
+      match stdin_line_end () with
+      | Some i -> Some (stdin_take i)
+      | None when !stdin_pieces <> [] || !stdin_until > !stdin_from -> Some (stdin_take !stdin_until)
       | None when !stdin_failed ->
           stdin_failed := false;
           raise (Sys_error "the input failed")
@@ -15858,11 +15855,11 @@ let run_file (main_path : string) =
       | exception Stack_overflow ->
           prerr_endline "The program called itself too deeply, and stopped.";
           exit 2
-      (* Like a compiled program. *)
+      (* Like a compiled program, and like it without asking for memory. *)
       | exception Out_of_memory ->
-          prerr_endline "vex: out of memory";
-          Unix.kill (Unix.getpid ()) Sys.sigabrt;
-          exit 134)
+          let message = "vex: out of memory\n" in
+          (try ignore (Unix.write_substring Unix.stderr message 0 (String.length message)) with Unix.Unix_error _ -> ());
+          Unix._exit 134)
 
 (* vexc --format main.vex: rewrites the program and the files it imports in their one
    layout. Each file must read as Vex, but not compile yet. *)
