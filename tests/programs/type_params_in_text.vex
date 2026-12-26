@@ -1,0 +1,50 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+// A text calls to_string itself: nothing says what a type parameter of its own would be.
+type Money {
+    cents: Integer
+}
+
+function (money: Money) to_string<T>(): String {
+    return "${money.cents} cents"
+}
+
+type Bag {
+    money: Money
+}
+
+type Box<T> {
+    value: T
+}
+
+function (box: Box<T>) to_string<U>(): String {
+    return "a box"
+}
+
+enumerable Level {
+    Low
+    High
+}
+
+function (level: Level) to_string<T>(): String {
+    return "a level"
+}
+
+variable money: Money = Money(cents = 5)
+variable bag: Bag = Bag(money = money)
+variable box: Box<Integer> = Box(value = 5)
+variable level: Level = Level.Low
+variable first: String = "${money}"
+variable second: String = "${bag.money}"
+variable third: String = "${box}"
+variable fourth: String = "${level}"
+
+return match await Output.log(message = first) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

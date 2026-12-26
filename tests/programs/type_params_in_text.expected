@@ -1,0 +1,18 @@
+type_params_in_text.vex:42:29
+"money" is a Money, whose to_string() cannot write it inside "${...}". It must be:
+function (money: Money) to_string(): String { ... }
+
+type_params_in_text.vex:43:30
+"bag.money" is a Money, whose to_string() cannot write it inside "${...}". It must be:
+function (money: Money) to_string(): String { ... }
+
+type_params_in_text.vex:44:29
+"box" is a Box, whose to_string() cannot write it inside "${...}". It must be:
+function (box: Box<T>) to_string(): String { ... }
+
+type_params_in_text.vex:45:30
+"level" is a Level, whose to_string() cannot write it inside "${...}". It must be:
+function (level: Level) to_string(): String { ... }
+
+4 errors.
+(does not compile)

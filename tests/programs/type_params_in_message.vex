@@ -1,0 +1,36 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+// Called on a union of errors, message is the one of the error the value really is.
+type LowError implements Error {
+    value: Integer
+}
+
+function (error: LowError) message<T>(): String {
+    return "too low"
+}
+
+type HighError implements Error {
+    value: Integer
+}
+
+function (error: HighError) message(): String {
+    return "too high"
+}
+
+union LevelError {
+    LowError
+    HighError
+}
+
+variable error: LevelError = LowError(value = 1)
+
+return match await Output.log(message = error.message()) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

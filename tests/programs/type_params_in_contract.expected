@@ -1,0 +1,14 @@
+type_params_in_contract.vex:21:21
+Cat implements Namer, so name cannot have type parameters of its own: a call through Namer does not say what T is. Write:
+function (cat: Cat) name(): String { ... }
+
+type_params_in_contract.vex:29:29
+Page implements Loader, so load cannot have type parameters of its own: a call through Loader does not say what T and U are. Write:
+async function (page: Page) load(times: Integer): String { ... }
+
+type_params_in_contract.vex:38:25
+Level implements Namer, so name cannot have type parameters of its own: a call through Namer does not say what T is. Write:
+function (level: Level) name(): String { ... }
+
+3 errors.
+(does not compile)

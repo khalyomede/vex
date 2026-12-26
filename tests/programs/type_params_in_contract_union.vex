@@ -1,0 +1,39 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+// The same through a union that implements the contract.
+contract Namer {
+    name(): String
+}
+
+type Cat implements Namer {
+    age: Integer
+}
+
+function (cat: Cat) name<T>(): String {
+    return "Tom"
+}
+
+type Dog implements Namer {
+    age: Integer
+}
+
+function (dog: Dog) name(): String {
+    return "Rex"
+}
+
+union Pet implements Namer {
+    Cat
+    Dog
+}
+
+variable pet: Pet = Cat(age = 3)
+
+return match await Output.log(message = pet.name()) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

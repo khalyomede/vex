@@ -1,0 +1,9 @@
+== vexc --format ==
+Already formatted.
+== vexc ==
+== vexc --run ==
+20000 keys, 20000 values
+== vexc --lsp ==
+/main.vex","diagnostics":[]
+/main.vex","diagnostics":[]
+"result":[]

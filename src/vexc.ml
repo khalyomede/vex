@@ -238,6 +238,20 @@ exception Compile_error of pos * string
 
 let fail pos msg = raise (Compile_error (pos, msg))
 
+(* By a text. Unlike with Hashtbl, whose hash is known, whoever chooses the texts, like the
+   client of a server, cannot make it slow. *)
+module Names = Map.Make (String)
+
+module Name_set = Set.Make (String)
+
+(* Gives each name of [pairs] what it has there, like List.assoc_opt. Past a few, they go in a
+   table first: a program may have a call, or a type, with thousands of them. *)
+let found_in (pairs : (string * 'a) list) : string -> 'a option =
+  if List.compare_length_with pairs 16 <= 0 then fun name -> List.assoc_opt name pairs
+  else
+    let table = List.fold_left (fun table (name, x) -> if Names.mem name table then table else Names.add name x table) Names.empty pairs in
+    fun name -> Names.find_opt name table
+
 (* How many letters to add, remove, replace or swap with the next one to turn [a] into [b],
    whatever their case. *)
 let typing_distance a b =
@@ -292,7 +306,7 @@ let errors : (pos * string) list ref = ref []
    same place says nothing new, wherever it ends. The shortest is kept. *)
 let sorted_errors (found : (pos * string) list) =
   let start ((p : pos), m) = (p.file, p.line, p.col, m) in
-  let rec once = function
+  let[@tail_mod_cons] rec once = function
     | a :: b :: rest when start a = start b -> once (a :: rest)
     | a :: rest -> a :: once rest
     | [] -> []
@@ -2603,6 +2617,9 @@ type unions = {
   (* each contract's functions, resolved: name -> (async, parameters, result) *)
   sigs_of : (string, (string * (bool * (string * ty) list * ty)) list) Hashtbl.t;
   params_of : (string, string list) Hashtbl.t;  (* a generic type's type parameters *)
+  (* Made once asked for: the tags of an enumerable (see variant_tags), what a union holds (see held_by). *)
+  tags_of : (string, (string, int) Hashtbl.t) Hashtbl.t;
+  held_of : (string, Name_set.t) Hashtbl.t;
 }
 
 let params_of u n = Option.value ~default:[] (Hashtbl.find_opt u.params_of n)
@@ -2647,7 +2664,9 @@ let bind u n args =
   let ps = params_of u n in
   if List.length ps = List.length args then List.combine ps args else []
 
-let fields_of_t u n args = List.map (fun (f, t) -> (f, subst (bind u n args) t)) (Hashtbl.find u.fields_of n)
+let fields_of_t u n args =
+  let fields = Hashtbl.find u.fields_of n in
+  match bind u n args with [] -> fields | bound -> List.map (fun (f, t) -> (f, subst bound t)) fields
 
 (* The declared type a value belongs to, if any. Built-in errors have no declaration. *)
 let declared u = function
@@ -2711,12 +2730,25 @@ let leaves (u : unions) = function
   | T_union n | T_oneof n -> Hashtbl.find u.leaves_of n
   | _ -> []
 
+(* The same as a set, to look for some in a union of any size. *)
+let held_by (u : unions) = function
+  | T_error n -> Name_set.singleton n
+  | T_union n | T_oneof n -> (
+      match Hashtbl.find_opt u.held_of n with
+      | Some held -> held
+      | None ->
+          let held = Name_set.of_list (Hashtbl.find u.leaves_of n) in
+          Hashtbl.add u.held_of n held;
+          held)
+  | _ -> Name_set.empty
+
 (* The types a pattern of a match on types stands for: a type, or every type of a union. *)
 let type_leaves (u : unions) = function
   | T_user (n, []) | T_enum n -> [ n ]
   | t -> leaves u t
 
 let subset a b = List.for_all (fun x -> List.mem x b) a
+let all_in (held : Name_set.t) names = List.for_all (fun x -> Name_set.mem x held) names
 let minus a b = List.filter (fun x -> not (List.mem x b)) a
 
 (* "AppError (OutputError, OverflowError)": a union shown with what it is declared with. *)
@@ -2754,7 +2786,7 @@ let rec subtype u a b =
   a = b
   ||
   match (a, b) with
-  | _ when is_error a && is_error b -> subset (leaves u a) (leaves u b)
+  | _ when is_error a && is_error b -> all_in (held_by u b) (leaves u a)
   | T_result (v1, e1), T_result (v2, e2) -> subtype u v1 v2 && subtype u e1 e2
   (* Lists never change, so a list of narrower values is a list of wider ones. *)
   | T_list a, T_list b -> subtype u a b
@@ -3268,12 +3300,12 @@ let field_type_of (u : unions) (t : type_expr) : ty =
   match t.tfunc with
   | None -> resolve u t
   | Some (is_async, params, ret) ->
-      let seen = ref [] in
+      let seen = ref Name_set.empty in
       let params =
         List.map
           (fun (n, ppos, te) ->
-            if List.mem n !seen then fail ppos (sprintf "The parameter \"%s\" is declared twice." n);
-            seen := n :: !seen;
+            if Name_set.mem n !seen then fail ppos (sprintf "The parameter \"%s\" is declared twice." n);
+            seen := Name_set.add n !seen;
             (n, resolve u te))
           params
       in
@@ -3328,6 +3360,8 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
       contracts = Hashtbl.create 8;
       sigs_of = Hashtbl.create 8;
       params_of = Hashtbl.create 8;
+      tags_of = Hashtbl.create 8;
+      held_of = Hashtbl.create 8;
     }
   in
   (* Each name after implements is a contract, listed once. *)
@@ -3462,7 +3496,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
           List.mem m.tname builtin_types || Hashtbl.mem u.types m.tname || Hashtbl.mem u.decls m.tname
           || Hashtbl.mem u.enums m.tname
         in
-        let seen = ref [] and acc = ref [] and kinds = ref [] in
+        let seen = ref Name_set.empty and acc = ref [] and held = ref Name_set.empty and kinds = ref [] in
         List.iter
           (fun (m : type_expr) ->
             (* No member is a type at all: these were meant as variants. *)
@@ -3471,9 +3505,9 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
                 (did_you_mean m.tname (type_names u)
                    (sprintf "%s is not a type. A union joins existing types.\nTo declare your own variants, write: enumerable %s {\n%s}"
                       m.tname d.uname (String.concat "" (List.map (fun (m : type_expr) -> "    " ^ m.tname ^ "\n") d.members))));
-            if List.mem m.tname !seen then
+            if Name_set.mem m.tname !seen then
               fail m.tpos (sprintf "%s is listed twice in the union \"%s\"." m.tname name);
-            seen := m.tname :: !seen;
+            seen := Name_set.add m.tname !seen;
             let is_error_member, l =
               if Hashtbl.mem u.decls m.tname && m.targs = [] then begin
                 let l = flatten (name :: path) m.tname in
@@ -3498,7 +3532,13 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
                    (sprintf "%s is an error, but %s is not: a union joins errors, or other types, but not both." err value)
              | _ -> ());
             kinds := (is_error_member, m.tname) :: !kinds;
-            List.iter (fun x -> if not (List.mem x !acc) then acc := x :: !acc) l)
+            List.iter
+              (fun x ->
+                if not (Name_set.mem x !held) then begin
+                  held := Name_set.add x !held;
+                  acc := x :: !acc
+                end)
+              l)
           d.members;
         let l = List.rev !acc in
         if List.length d.members < 2 then
@@ -3540,12 +3580,12 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   (* Variants: capitalized, each once, at least two. *)
   List.iter
     (fun d ->
-      let seen = ref [] in
+      let seen = ref Name_set.empty in
       List.iter
         (fun (v, vpos) ->
           if not (is_pascal v) then fail vpos (pascal_message "Variants" Fun.id v);
-          if List.mem v !seen then fail vpos (sprintf "The variant \"%s\" is declared twice in %s." v d.uname);
-          seen := v :: !seen;
+          if Name_set.mem v !seen then fail vpos (sprintf "The variant \"%s\" is declared twice in %s." v d.uname);
+          seen := Name_set.add v !seen;
           let is_type = List.mem v builtin_types || Hashtbl.mem u.types v || Hashtbl.mem u.decls v in
           if is_type then
             fail vpos
@@ -3655,13 +3695,13 @@ let check_types (u : unions) (types : type_decl list) : unit =
   List.iter
     (fun d ->
       recover () @@ fun () ->
-      let seen = ref [] in
+      let seen = ref Name_set.empty in
       let fields =
         List.map
           (fun (f, fpos, te) ->
             check_lowercase fpos "Field" f;
-            if List.mem f !seen then fail fpos (sprintf "The field \"%s\" is declared twice." f);
-            seen := f :: !seen;
+            if Name_set.mem f !seen then fail fpos (sprintf "The field \"%s\" is declared twice." f);
+            seen := Name_set.add f !seen;
             (f, with_type_params (List.map fst d.tparams_decl) (fun () -> field_type_of u te)))
           d.fields
       in
@@ -3676,15 +3716,15 @@ let check_types (u : unions) (types : type_decl list) : unit =
           if key = f then
             fail kpos (sprintf "The field \"%s\" already has the JSON key \"%s\", its own name: remove json \"%s\"." f key key))
         d.json_keys;
-      let taken = ref [] in
+      let taken = ref Names.empty and key_of = found_in (List.map (fun (f, key, kpos) -> (f, (key, kpos))) d.json_keys) in
       List.iter
         (fun (f, fpos, _) ->
-          let key, kpos = match List.find_opt (fun (g, _, _) -> g = f) d.json_keys with Some (_, k, p) -> (k, p) | None -> (f, fpos) in
-          (match List.assoc_opt key !taken with
+          let key, kpos = Option.value ~default:(f, fpos) (key_of f) in
+          (match Names.find_opt key !taken with
            | Some other ->
                fail kpos (sprintf "The fields \"%s\" and \"%s\" of %s have the same JSON key, \"%s\". Give each its own." other f d.tdname key)
            | None -> ());
-          taken := (key, f) :: !taken)
+          taken := Names.add key f !taken)
         d.fields)
     types;
   stop_on_errors ();
@@ -3736,25 +3776,25 @@ let check_contracts (u : unions) (contracts : contract_decl list) : unit =
   List.iter
     (fun c ->
       recover () @@ fun () ->
-      let seen = ref [] in
+      let seen = ref Name_set.empty in
       let sigs =
         List.map
           (fun sg ->
             check_lowercase sg.s_pos "Function" sg.s_name;
-            if List.mem sg.s_name !seen then
+            if Name_set.mem sg.s_name !seen then
               fail sg.s_pos (sprintf "The contract %s lists \"%s\" twice." c.cname sg.s_name);
-            seen := sg.s_name :: !seen;
+            seen := Name_set.add sg.s_name !seen;
             if sg.s_name = "new" then
               fail sg.s_pos "A contract promises functions of values. new builds a value, so it cannot be in a contract.";
             if sg.s_name = "equals" then
               fail sg.s_pos "Every type already compares its values with equals, so a contract cannot promise it.";
-            let pseen = ref [] in
+            let pseen = ref Name_set.empty in
             let params =
               List.map
                 (fun (n, ppos, te) ->
                   check_lowercase ppos "Parameter" n;
-                  if List.mem n !pseen then fail ppos (sprintf "The parameter \"%s\" is declared twice." n);
-                  pseen := n :: !pseen;
+                  if Name_set.mem n !pseen then fail ppos (sprintf "The parameter \"%s\" is declared twice." n);
+                  pseen := Name_set.add n !pseen;
                   (n, field_type_of u te))
                 sg.s_params
             in
@@ -3813,9 +3853,17 @@ let not_comparable u t =
 (* The variants of an enumerable, in order: a variant's tag is its place, from 1. *)
 let variants_of u n = List.map fst (Hashtbl.find u.enums n).variants
 
-let variant_tag u n v =
-  let rec go i = function [] -> assert false | x :: rest -> if x = v then i else go (i + 1) rest in
-  go 1 (variants_of u n)
+let variant_tags u n =
+  match Hashtbl.find_opt u.tags_of n with
+  | Some tags -> tags
+  | None ->
+      let tags = Hashtbl.create 16 in
+      List.iteri (fun i v -> Hashtbl.replace tags v (i + 1)) (variants_of u n);
+      Hashtbl.add u.tags_of n tags;
+      tags
+
+let variant_tag u n v = Hashtbl.find (variant_tags u n) v
+let has_variant u n v = Hashtbl.mem (variant_tags u n) v
 
 let field_type u pos t f =
   match t with
@@ -3839,9 +3887,9 @@ let field_type u pos t f =
   | _ ->
   match declared u t with
   | Some n -> (
-      let fields = match t with T_user (_, args) -> fields_of_t u n args | _ -> Hashtbl.find u.fields_of n in
+      let fields = Hashtbl.find u.fields_of n in
       match List.assoc_opt f fields with
-      | Some ft -> ft
+      | Some ft -> ( match t with T_user (_, args) -> subst (bind u n args) ft | _ -> ft)
       | None ->
           fail pos
             (if fields = [] then sprintf "%s has no fields." n
@@ -3939,6 +3987,27 @@ let value_functions ctx t =
   in
   declared_ones @ built_in @ compared @ json
 
+(* The names of the variables usable at one place of the program, with their types. A name
+   added again hides the first one: the variable matched, inside an arm that names its type.
+   Finding one takes about as long in a program of a thousand variables as in one of ten. *)
+module Scope = struct
+  type t = { found : (int * ty) Names.t; count : int }  (* each name's place, from the first one added, and its type *)
+
+  let empty = { found = Names.empty; count = 0 }
+  let add name ty scope = { found = Names.add name (scope.count, ty) scope.found; count = scope.count + 1 }
+  let with_all names scope = List.fold_left (fun scope (name, ty) -> add name ty scope) scope names
+  let has name scope = Names.mem name scope.found
+  let find name scope = Option.map snd (Names.find_opt name scope.found)
+  let names scope = List.map fst (Names.bindings scope.found)
+
+  (* Those of [names] that are in the scope, with their types, each once, the latest added first. *)
+  let among names scope =
+    Name_set.of_list names |> Name_set.elements
+    |> List.filter_map (fun name -> Option.map (fun (place, ty) -> (place, (name, ty))) (Names.find_opt name scope.found))
+    |> List.sort (fun (a, _) (b, _) -> Int.compare b a)
+    |> List.map snd
+end
+
 (* A mistyped keyword before a value, like retrun 0, reads as a variable. *)
 let unknown_variable u env pos name =
   unknown_names := name :: !unknown_names;
@@ -3952,7 +4021,7 @@ let unknown_variable u env pos name =
   else
     fail pos
       (did_you_mean name
-         ([ "return"; "yield"; "await"; "match"; "spawn" ] @ List.map fst env)
+         ([ "return"; "yield"; "await"; "match"; "spawn" ] @ Scope.names env)
          (sprintf "There is no variable named \"%s\"." name))
 
 let never_awaited pos =
@@ -4161,7 +4230,7 @@ let as_written (args : arg list) (values : (string * Typed.expr) list) : Typed.a
 
 (* The checker proper: from an expression of the parser's tree, the typed one. infer finds
    its type, and check is told the one it must have. *)
-let rec infer (ctx : ctx) (env : (string * ty) list) (e : expr) : Typed.expr =
+let rec infer (ctx : ctx) (env : Scope.t) (e : expr) : Typed.expr =
   let desc, t = infer_desc ctx env e in
   (* A value holding a channel's receiving end, like [inbox] or Maybe.Some(value = inbox). *)
   if channel_inside t then fail e.pos channel_refusal;
@@ -4174,7 +4243,7 @@ and infer_value ctx env (e : expr) : Typed.expr =
 
 (* What is inside "${...}", a variable or a field of one. *)
 and shown_value ctx env (it : interp) : Typed.expr =
-  let start = match List.assoc_opt it.var env with Some t -> t | None -> unknown_variable ctx.unions env it.ipos it.var in
+  let start = match Scope.find it.var env with Some t -> t | None -> unknown_variable ctx.unions env it.ipos it.var in
   let x =
     List.fold_left
       (fun (x : Typed.expr) f -> typed it.ipos (field_type ctx.unions it.ipos x.ty f) (Typed.Field (x, f)))
@@ -4209,15 +4278,17 @@ and shown_value ctx env (it : interp) : Typed.expr =
        match declared ctx.unions t with
        | Some n -> (
            match Hashtbl.find_opt ctx.methods_tbl (n, "to_string") with
-           | Some ({ params = []; ret = T_string; _ } as f) when not f.decl.is_async -> (
+           (* Nothing written says what a type parameter of its own would be. *)
+           | Some ({ params = []; ret = T_string; _ } as f) when (not f.decl.is_async) && f.decl.tparams = [] -> (
                match t with
-               | T_user (_, (_ :: _ as args)) when f.decl.tparams = [] -> note_generic_use ctx f.decl (List.combine f.type_params args) it.ipos
+               | T_user (_, (_ :: _ as args)) -> note_generic_use ctx f.decl (List.combine f.type_params args) it.ipos
                | _ -> ())
            | Some _ ->
+               let receiver = show_ty (T_user (n, List.map (fun p -> T_param p) (params_of ctx.unions n))) in
                fail it.ipos
                  (sprintf "\"%s\" is %s, whose to_string() cannot write it inside \"${...}\". It must be:\n\
                            function (%s: %s) to_string(): String { ... }"
-                    shown (with_article n) (snake_of n) n)
+                    shown (with_article n) (snake_of n) receiver)
            | None ->
                fail it.ipos
                  (sprintf "\"%s\" is %s, which has no to_string(), so it cannot go inside \"${...}\".\n\
@@ -4259,7 +4330,7 @@ and infer_desc ctx env e : Typed.desc * ty =
          match printed {\n    Result.Ok -> Nothing\n    Result.Error -> Nothing\n}"
   | Text parts -> (Typed.Text (List.map (function Lit s -> Typed.Lit s | Interp it -> Typed.Shown (shown_value ctx env it)) parts), T_string)
   | Var name -> (
-      match List.assoc_opt name env with
+      match Scope.find name env with
       | Some (T_func (_, params, _) as t) ->
           fail e.pos
             (sprintf "\"%s\" is a function: call it, %s(%s), or give it to a parameter or field of type %s." name name
@@ -4562,19 +4633,19 @@ and infer_desc ctx env e : Typed.desc * ty =
             (sprintf "\"%s\" holds a function, which is only called, never read: %s.%s(%s)" f target f
                (String.concat ", " (List.map (fun (n, _) -> n ^ " = ...") params)))
       | ft -> (Typed.Field (x, f), ft))
-  | Call (name, args) when (match List.assoc_opt name env with Some (T_func _) -> true | _ -> false) -> (
-      match List.assoc name env with
+  | Call (name, args) when (match Scope.find name env with Some (T_func _) -> true | _ -> false) -> (
+      match Option.get (Scope.find name env) with
       | T_func (is_async, params, ret) as t ->
           let args = check_args ctx env e.pos name params args in
           (Typed.Call_variable (name, t, args), if is_async then T_async ret else ret)
       | _ -> assert false)
   | Call (name, _) ->
-      if List.mem_assoc name env then fail e.pos (sprintf "\"%s\" is a variable, not a function." name)
+      if Scope.has name env then fail e.pos (sprintf "\"%s\" is a variable, not a function." name)
       else
-        let functions = List.filter_map (fun (n, t) -> match t with T_func _ -> Some n | _ -> None) env in
+        let functions = List.filter (fun n -> match Scope.find n env with Some (T_func _) -> true | _ -> false) (Scope.names env) in
         fail e.pos (did_you_mean name functions (sprintf "There is no function named \"%s\"." name))
   | Variant (n, v, None) when Hashtbl.mem ctx.unions.enums n ->
-      if not (List.mem v (variants_of ctx.unions n)) then no_variant ctx.unions e.pos n v;
+      if not (has_variant ctx.unions n v) then no_variant ctx.unions e.pos n v;
       (Typed.Variant (n, v, None), T_enum n)
   | Static (n, m, args) when Hashtbl.mem ctx.statics (n, m) ->
       let f = Hashtbl.find ctx.statics (n, m) in
@@ -4634,7 +4705,7 @@ and infer_desc ctx env e : Typed.desc * ty =
            did_you_mean m (functions_of ctx.statics n)
              (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m n m))
   | Static (n, v, _) when Hashtbl.mem ctx.unions.enums n ->
-      if not (List.mem v (variants_of ctx.unions n)) then no_variant ctx.unions e.pos n v;
+      if not (has_variant ctx.unions n v) then no_variant ctx.unions e.pos n v;
       fail e.pos
         (sprintf "%s.%s holds no value: the variants of an enumerable are only names. Write: %s.%s\n\
                   To give each case its own values, declare a type for each one and join them with a union."
@@ -5069,23 +5140,23 @@ and infer_desc ctx env e : Typed.desc * ty =
            | None -> "'await' cannot be used here.");
       match inner.desc with
       (* A task, or a list of tasks all at once: what the tasks give. *)
-      | Var x when (match List.assoc_opt x env with Some (T_task _) -> true | _ -> false) -> (
-          match List.assoc x env with
+      | Var x when (match Scope.find x env with Some (T_task _) -> true | _ -> false) -> (
+          match Option.get (Scope.find x env) with
           | T_task t as tt -> (Typed.Await (Task (typed inner.pos tt (Typed.Var x))), t)
           | _ -> assert false)
       (* A task with a limit: what it gives, or a TimeoutError once the limit is over, the
          task then cancelled. It is written like a call: task(within = ...). *)
       | (Call (x, args) | Method ({ desc = Var x; _ }, "within", args))
-        when (match List.assoc_opt x env with Some (T_task _) -> true | _ -> false) -> (
-          match List.assoc x env with
+        when (match Scope.find x env with Some (T_task _) -> true | _ -> false) -> (
+          match Option.get (Scope.find x env) with
           | T_task t as tt ->
               let limit = check ctx env ((named_args inner.pos (x ^ "(...)") [ "within" ] args) "within") T_duration in
               (Typed.Await (Task_within (typed inner.pos tt (Typed.Var x), limit)), T_result (t, T_error "TimeoutError"))
           | _ -> assert false)
-      | Method ({ desc = Var x; pos; _ }, m, args) when (match List.assoc_opt x env with Some (T_list (T_task _)) -> true | _ -> false) -> (
+      | Method ({ desc = Var x; pos; _ }, m, args) when (match Scope.find x env with Some (T_list (T_task _)) -> true | _ -> false) -> (
           if m <> "all" || args <> [] then
             fail inner.pos (sprintf "A list of tasks can only be awaited all at once, with await %s.all()." x);
-          match List.assoc x env with
+          match Option.get (Scope.find x env) with
           | T_list (T_task t) as lt -> (Typed.Await (All_tasks (typed pos lt (Typed.Var x))), T_list t)
           | _ -> assert false)
       | _ -> (
@@ -5251,8 +5322,8 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
              (resolve ctx.unions l.l_ret) l.l_async;
            let f, _, _ = callback ctx env e (List.map snd params) in
            given f.desc
-       | Var n when (match List.assoc_opt n env with Some (T_func _) -> true | _ -> false) -> (
-           match List.assoc n env with
+       | Var n when (match Scope.find n env with Some (T_func _) -> true | _ -> false) -> (
+           match Option.get (Scope.find n env) with
            | T_func (a, ps, r) ->
                compare ps r a;
                given (Typed.Var n)
@@ -5300,7 +5371,7 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
       let t = x.ty and u = ctx.unions in
       match (t, expected) with
       (* The value keeps its own type inside, so a match finds it again. *)
-      | _, T_oneof n when t <> expected && type_leaves u t <> [] && subset (type_leaves u t) (leaves u expected) ->
+      | _, T_oneof n when t <> expected && type_leaves u t <> [] && all_in (held_by u expected) (type_leaves u t) ->
           given (Typed.Widened (x, n))
       (* The value keeps its own type inside, so its functions are found when called. *)
       | _, T_contract c when implements u t c -> given (Typed.Boxed (x, c))
@@ -5324,7 +5395,7 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
             (sprintf "Expected %s, but this is %s. Only a single value is given as its contract.\nGive this one the type %s where it is made."
                (show_ty expected) (show_ty t) (show_ty expected))
       | (T_list a, T_list (T_oneof n) | T_maybe a, T_maybe (T_oneof n))
-        when type_leaves u a <> [] && subset (type_leaves u a) (leaves u (T_oneof n)) ->
+        when type_leaves u a <> [] && all_in (held_by u (T_oneof n)) (type_leaves u a) ->
           fail e.pos
             (sprintf "Expected %s, but this is %s. Only a single value is given as its union.\nGive this one the type %s where it is made."
                (show_ty expected) (show_ty t) (show_ty expected))
@@ -5371,9 +5442,9 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
 (* Arms of a discriminated union (Result, Boolean). [variants] gives each variant the
    type its binding gets. Returns each arm with that type. *)
 and variant_arms match_pos enum (variants : (string * ty) list) arms : (arm * ty) list =
-  let names = List.map fst variants in
+  let names = List.map fst variants and type_of = found_in variants in
   let use = String.concat " and " (List.map (fun v -> enum ^ "." ^ v) names) in
-  let seen = ref [] in
+  let seen = ref Name_set.empty in
   let typed =
     List.map
       (fun a ->
@@ -5388,7 +5459,7 @@ and variant_arms match_pos enum (variants : (string * ty) list) arms : (arm * ty
               fail a.arm_pos
                 (sprintf "This is %s, so it is matched with %s, not %s.%s." (with_article enum) use other variant);
             let t =
-              match List.assoc_opt variant variants with
+              match type_of variant with
               | Some t -> t
               | None ->
                   fail a.arm_pos
@@ -5396,9 +5467,9 @@ and variant_arms match_pos enum (variants : (string * ty) list) arms : (arm * ty
                        (sprintf "'%s.%s' does not exist. Use %s." enum variant
                           (String.concat " or " (List.map (fun v -> enum ^ "." ^ v) names))))
             in
-            if List.mem variant !seen then
+            if Name_set.mem variant !seen then
               fail a.arm_pos (sprintf "'%s.%s' is matched twice." enum variant);
-            seen := variant :: !seen;
+            seen := Name_set.add variant !seen;
             if a.binding <> None && t = T_nothing then
               fail a.arm_pos
                 (sprintf "%s.%s carries nothing here, so there is nothing to bind. Write: %s.%s ->" enum
@@ -5408,7 +5479,7 @@ and variant_arms match_pos enum (variants : (string * ty) list) arms : (arm * ty
   in
   List.iter
     (fun v ->
-      if not (List.mem v !seen) then
+      if not (Name_set.mem v !seen) then
         fail match_pos (sprintf "This match is not exhaustive: %s.%s is missing." enum v))
     names;
   typed
@@ -5419,7 +5490,9 @@ and error_arms ctx match_pos arms st : (arm * ty) list =
   let u = ctx.unions in
   let errors = is_error st in
   let all = leaves u st in
-  let covered = ref [] in
+  let covered = ref Name_set.empty in
+  let is_covered x = Name_set.mem x !covered in
+  let left names = List.filter (fun x -> not (is_covered x)) names in
   let typed =
     List.map
       (fun a ->
@@ -5436,30 +5509,30 @@ and error_arms ctx match_pos arms st : (arm * ty) list =
             if n = "Error" && errors then
               fail a.arm_pos
                 (sprintf "A match on errors names each one, so a new error is never missed: Error cannot stand for the rest.\nStill to match here: %s."
-                   (String.concat ", " (name_errors u st (minus all !covered))));
+                   (String.concat ", " (name_errors u st (left all))));
             let t = resolve u { tname = n; targs = []; tpos = a.arm_pos; tfunc = None } in
             if errors && not (is_error t) then
               fail a.arm_pos (sprintf "%s is not an error type, so it cannot match an error." n);
             if (not errors) && type_leaves u t = [] then
               fail a.arm_pos (sprintf "%s can never be here, because this value is %s." n (show_full u st));
             let l = type_leaves u t in
-            if not (subset l all) then
+            if not (all_in (held_by u st) l) then
               fail a.arm_pos
                 (sprintf "%s can never be here, because this value is %s." n (show_full u st));
-            if subset l !covered then
+            if all_in !covered l then
               fail a.arm_pos (sprintf "This arm never runs: %s is already matched above." n);
             (* A union whose members were partly matched above would stand for the rest. *)
-            (match List.filter (fun x -> List.mem x !covered) l with
+            (match List.filter is_covered l with
              | [] -> ()
              | matched ->
                  fail a.arm_pos
                    (sprintf "%s holds %s, already matched above, so here it would stand for the rest.\nName each one left instead: %s."
-                      n (and_list matched) (String.concat ", " (minus l !covered))));
-            covered := !covered @ minus l !covered;
+                      n (and_list matched) (String.concat ", " (left l))));
+            covered := List.fold_left (fun covered x -> Name_set.add x covered) !covered l;
             (a, t))
       arms
   in
-  (match minus all !covered with
+  (match left all with
    | [] -> ()
    | [ m ] -> fail match_pos (sprintf "This match is not exhaustive: %s is missing." m)
    | ms when List.length ms <= 3 ->
@@ -5546,12 +5619,14 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
      color is an Rgb. *)
   let narrowed (a, t) =
     match (scrutinee.desc, a.pattern) with
-    | Var x, P_type _ when t <> st && type_leaves ctx.unions t <> [] && subset (type_leaves ctx.unions t) (leaves ctx.unions st) ->
-        Some (x, t)
+    | Var x, P_type _ when t <> st -> (
+        match type_leaves ctx.unions t with
+        | _ :: _ as l when all_in (held_by ctx.unions st) l -> Some (x, t)
+        | _ -> None)
     | _ -> None
   in
   let arm_env (a, t) =
-    let env = match narrowed (a, t) with Some n -> n :: env | None -> env in
+    let env = match narrowed (a, t) with Some (x, t) -> Scope.add x t env | None -> env in
     match (a.binding, a.pattern) with
     | None, _ -> env
     (* The variable matched is already the arm's type, so a second name for the same value
@@ -5580,10 +5655,10 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
                fail te.tpos
                  (sprintf "\"%s\" is %s here, not %s. Write: %s(%s: %s) ->" b (show_ty t) (show_ty written) shown b
                     (show_ty t)));
-        if List.mem_assoc b env then
+        if Scope.has b env then
           fail bpos
             (sprintf "\"%s\" already exists. Names cannot be reused, so pick another one." b);
-        (b, t) :: env
+        Scope.add b t env
   in
   (* An arm naming a value it never uses leaves the name out. An expression can be checked
      several times: the name is listed once. *)
@@ -5718,9 +5793,10 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
    | _ -> ());
   (* A value that takes its type from where it goes: [] or [:]. *)
   let needs_expected (x : expr) = match x.desc with List_lit [] | Map_lit [] -> true | _ -> false in
+  let type_of = found_in params in
   List.iter
     (fun a ->
-      match List.assoc_opt a.arg_name params with
+      match type_of a.arg_name with
       | Some pt when unsolved pt && not (needs_expected a.value) ->
           let at =
             match a.value.desc with
@@ -5937,7 +6013,7 @@ and callback ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
         List.map
           (fun (n, ppos, te) ->
             check_lowercase ppos "Parameter" n;
-            if List.mem_assoc n env then
+            if Scope.has n env then
               fail ppos (sprintf "\"%s\" already exists. Names cannot be reused, so pick another one." n);
             (n, ppos, resolve u te))
           l.l_params
@@ -5958,16 +6034,10 @@ and callback ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
           body = l.l_body; fend = l.l_end }
       in
       let inner = { ctx with current = Some pseudo; ret_ty = ret; returned = []; async_ok = l.l_async } in
-      let l_body = check_stmts inner (List.rev_map (fun (n, _, t) -> (n, t)) params @ env) l.l_body l.l_end in
-      let used = names_in_stmts [] l.l_body in
-      (* Inside an arm naming a type, the variable matched is there twice: the arm's comes
-         first and hides the union's, so only it is captured. *)
-      let l_captures =
-        List.rev
-          (List.fold_left
-             (fun captured (n, t) -> if List.mem n used && not (List.mem_assoc n captured) then (n, t) :: captured else captured)
-             [] env)
-      in
+      let l_body = check_stmts inner (Scope.with_all (List.map (fun (n, _, t) -> (n, t)) params) env) l.l_body l.l_end in
+      (* Inside an arm naming a type, the variable matched has the arm's type: it hides the
+         union's, so only it is captured. *)
+      let l_captures = Scope.among (names_in_stmts [] l.l_body) env in
       List.iter
         (fun (n, t) ->
           if has_task t then
@@ -5982,20 +6052,20 @@ and callback ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
       let l_params = List.map (fun (n, _, t) -> (n, t)) params in
       let t = T_func (l.l_async, l_params, ret) in
       (typed f.pos t (Typed.Lambda { l_async = l.l_async; l_params; l_ret = ret; l_body; l_captures }), ret, l.l_async)
-  | Var n when List.mem_assoc n env ->
+  | Var n when Scope.has n env ->
       fail f.pos (sprintf "\"%s\" is a variable, not a function." n)
   | _ ->
       fail f.pos "Expected a function without a name, like with = function (item: Type): Type { ... }"
 
 and check_args ctx env pos callee (params : (string * ty) list) (args : arg list) : Typed.arg list =
-  let given = ref [] in
+  let given = ref Name_set.empty and type_of = found_in params in
   let checked =
     List.map
       (fun (a : arg) : Typed.arg ->
-        if List.mem a.arg_name !given then
+        if Name_set.mem a.arg_name !given then
           fail a.arg_pos (sprintf "The argument \"%s\" is given twice." a.arg_name);
-        given := a.arg_name :: !given;
-        match List.assoc_opt a.arg_name params with
+        given := Name_set.add a.arg_name !given;
+        match type_of a.arg_name with
         | None ->
             fail a.arg_pos
               (if params = [] then sprintf "\"%s\" takes no arguments." callee
@@ -6008,17 +6078,17 @@ and check_args ctx env pos callee (params : (string * ty) list) (args : arg list
   in
   List.iter
     (fun (n, _) ->
-      if not (List.mem n !given) then
+      if not (Name_set.mem n !given) then
         fail pos (sprintf "The call to \"%s\" is missing the argument \"%s\"." callee n))
     params;
   checked
 
 (* One statement that is not the last of its block, and the scope after it. *)
-and check_stmt ctx env (st : stmt) : Typed.stmt * (string * ty) list =
+and check_stmt ctx env (st : stmt) : Typed.stmt * Scope.t =
   match st with
   | Variable (_, name, npos, te, e) ->
       check_lowercase npos "Variable" name;
-      if List.mem_assoc name env then
+      if Scope.has name env then
         fail npos
           (sprintf "\"%s\" already exists. Values are immutable and names cannot be reused, so pick another one."
              name);
@@ -6030,7 +6100,7 @@ and check_stmt ctx env (st : stmt) : Typed.stmt * (string * ty) list =
       (match (t, e.desc) with
        | T_nothing, Match _ -> fail npos (sprintf "This match gives Nothing, so \"%s\" would hold no value. Let the match stand alone: match ... { ... }" name)
        | _ -> ());
-      (Typed.Variable (name, npos, check ctx env e t), (name, t) :: env)
+      (Typed.Variable (name, npos, check ctx env e t), Scope.add name t env)
   (* A match that stands alone: its arms do something, or Nothing, and give no value. *)
   | Expr_stmt ({ desc = Match _; _ } as e) -> (Typed.Expr_stmt (check ctx env e T_nothing), env)
   | Expr_stmt { desc = Nothing_value; pos; _ } -> fail pos "Nothing does nothing here. Remove it."
@@ -6069,19 +6139,20 @@ and no_hidden_loop ctx (e : Typed.expr) =
 
 (* The body of a function or of the program: it must end with return. *)
 and check_stmts ctx env (stmts : stmt list) (end_pos : pos) : Typed.stmt list =
-  match stmts with
-  | [] ->
-      fail end_pos
-        (match ctx.current with
-         | Some f -> sprintf "%s must end with a return." (String.capitalize_ascii (fn_label f))
-         | None ->
-             "The console platform requires the program to end with: return <exit code from 0 to 255>.")
-  | [ (Return _ as st) ] -> recover [] (fun () -> [ check_return ctx env st ])
-  | (Return _ as st) :: (_ :: _ as dead) -> unreachable_after st dead
-  | Yield (p, _) :: _ ->
-      fail p
-        "'yield' can only end a block arm, to give the arm its value. To leave the function, use return."
-  | st :: rest -> fst (followed ctx env st rest (fun env -> (check_stmts ctx env rest end_pos, None)))
+  let steps, env, end_ = steps_before ctx env stmts in
+  steps
+    (match end_ with
+     | [ (Return _ as st) ] -> recover [] (fun () -> [ check_return ctx env st ])
+     | (Return _ as st) :: (_ :: _ as dead) -> unreachable_after st dead
+     | Yield (p, _) :: _ ->
+         fail p
+           "'yield' can only end a block arm, to give the arm its value. To leave the function, use return."
+     | _ ->
+         fail end_pos
+           (match ctx.current with
+            | Some f -> sprintf "%s must end with a return." (String.capitalize_ascii (fn_label f))
+            | None ->
+                "The console platform requires the program to end with: return <exit code from 0 to 255>."))
 
 and check_return ctx env = function
   | Return (p, e) ->
@@ -6090,35 +6161,52 @@ and check_return ctx env = function
       Typed.Return (p, x)
   | _ -> assert false
 
-(* A statement, then those after it, [rest], checked by [check_rest]. A variable that may
-   hold an error, or no value, is read by one of them: stored and never read, a Result
-   would hide its error. When its own statement has an error, that one comes first. When a
-   statement after it reads a variable that does not exist, it may be this one, mistyped.
-   Gives all these statements, and what check_rest says of the type they give. *)
-and followed ctx env st rest check_rest : Typed.stmt list * ty option =
-  let before = List.length !errors in
-  let checked, env = checked_stmt ctx env st in
-  let right = List.length !errors = before and unknown = !unknown_names in
-  let after, gives = check_rest env in
-  (match st with
-   | Variable (_, name, npos, _, _) when right && !unknown_names == unknown -> (
-       match List.assoc_opt name env with
-       | Some t when to_handle t && not (List.mem name (names_in_stmts [] rest)) ->
-           let unread = (npos, never_read ctx name t) in
-           if not (List.mem unread !unused_names) then unused_names := unread :: !unused_names
-       | _ -> ())
-   | _ -> ());
-  (checked @ after, gives)
+(* The statements of a block before its return or its yield, one after the other: a block may
+   have any number of them. Gives the names after them, what is left from its return or its
+   yield, and what to give that part to once it is checked too, to get the whole block.
+
+   A variable that may hold an error, or no value, is read by a statement after it: stored and
+   never read, a Result would hide its error. When its own statement has an error, that one
+   comes first. When a statement after it reads a variable that does not exist, it may be this
+   one, mistyped. So this waits for the whole block. *)
+and steps_before ctx env stmts : (Typed.stmt list -> Typed.stmt list) * Scope.t * stmt list =
+  let rec go env checked stored = function
+    | ((Variable _ | Expr_stmt _) as st) :: rest ->
+        let before = !errors in
+        let step, env = checked_stmt ctx env st in
+        let stored =
+          match st with
+          | Variable (_, name, npos, _, _) when !errors == before -> (
+              match Scope.find name env with
+              | Some t when to_handle t -> (name, npos, t, !unknown_names, rest) :: stored
+              | _ -> stored)
+          | _ -> stored
+        in
+        go env (List.rev_append step checked) stored rest
+    | end_ -> (env, checked, stored, end_)
+  in
+  let env, checked, stored, end_ = go env [] [] stmts in
+  let whole last =
+    List.iter
+      (fun (name, npos, t, unknown, rest) ->
+        (* It is often read soon after, so the statements are looked at one by one. *)
+        if !unknown_names == unknown && not (List.exists (fun st -> List.mem name (names_in_stmts [] [ st ])) rest) then
+          let unread = (npos, never_read ctx name t) in
+          if not (List.mem unread !unused_names) then unused_names := unread :: !unused_names)
+      stored;
+    List.rev_append checked last
+  in
+  (whole, env, end_)
 
 (* A statement, then the names after it. When it has an error, the error is listed and the
    statements after it are still checked: a variable it declares keeps its declared type,
    or, when that type is wrong too, its uses are not reported again. *)
-and checked_stmt ctx env (st : stmt) : Typed.stmt list * (string * ty) list =
+and checked_stmt ctx env (st : stmt) : Typed.stmt list * Scope.t =
   let after_failure () =
     match st with
-    | Variable (_, name, _, te, _) when not (List.mem_assoc name env) -> (
+    | Variable (_, name, _, te, _) when not (Scope.has name env) -> (
         match allowing_task (fun () -> allowing_channel (fun () -> resolve ctx.unions te)) with
-        | t -> (name, t) :: env
+        | t -> Scope.add name t env
         | exception (Compile_error _ | Already_reported) ->
             failed_names := name :: !failed_names;
             env)
@@ -6133,16 +6221,16 @@ and checked_stmt ctx env (st : stmt) : Typed.stmt list * (string * ty) list =
 (* The block of an arm: it ends with yield, giving the arm its value, or with return,
    leaving the function (then it gives no value: None). Its names stay inside it. *)
 and check_block ctx env ~unused (stmts : stmt list) (close : pos) (expected : ty option) : Typed.stmt list * ty option =
-  match stmts with
-  | [] ->
-      fail close
-        "This arm block must end with 'yield <value>' to give the arm its value, or with 'return' to leave the function."
+  let steps, env, end_ = steps_before ctx env stmts in
+  match end_ with
   | [ Yield (_, e) ] ->
       let x = check_given ctx env ~unused e expected in
-      ([ Typed.Yield x ], Some x.ty)
-  | [ (Return _ as st) ] -> ([ check_return ctx env st ], None)
+      (steps [ Typed.Yield x ], Some x.ty)
+  | [ (Return _ as st) ] -> let last = check_return ctx env st in (steps [ last ], None)
   | ((Yield _ | Return _) as st) :: (_ :: _ as dead) -> unreachable_after st dead
-  | st :: rest -> followed ctx env st rest (fun env -> check_block ctx env ~unused rest close expected)
+  | _ ->
+      fail close
+        "This arm block must end with 'yield <value>' to give the arm its value, or with 'return' to leave the function."
 
 (* Tasks: each task a function spawns is awaited there, once, on every path, and no try
    runs between its spawn and its await, since leaving early would lose its result. A
@@ -6326,13 +6414,13 @@ and check_program (prog : program) : checked =
   in
   let signature f : Typed.func =
     check_lowercase f.fpos "Function" f.fname;
-    let seen = ref (match f.owner with Receiver (r, _, _) -> [ r ] | _ -> []) in
+    let seen = ref (match f.owner with Receiver (r, _, _) -> Name_set.singleton r | _ -> Name_set.empty) in
     let params =
       List.map
         (fun (n, ppos, te) ->
           check_lowercase ppos "Parameter" n;
-          if List.mem n !seen then fail ppos (sprintf "The parameter \"%s\" is declared twice." n);
-          seen := n :: !seen;
+          if Name_set.mem n !seen then fail ppos (sprintf "The parameter \"%s\" is declared twice." n);
+          seen := Name_set.add n !seen;
           (* A parameter can be a channel's receiving end, like a variable. *)
           (n, if te.tfunc = None then allowing_channel (fun () -> field_type_of unions te) else field_type_of unions te))
         f.params
@@ -6486,19 +6574,26 @@ and check_program (prog : program) : checked =
         broken_functions := (owner, f.fname) :: !broken_functions
       end)
     prog.funcs;
+  (* A contract's function, or an error's message, is called for whatever type the value
+     has: nothing written there says what a type parameter of its own would be. *)
+  let no_own_params (f : func) through write =
+    match List.map fst f.tparams with
+    | [] -> ""
+    | ps ->
+        sprintf "%s cannot have type parameters of its own: a call through %s does not say what %s %s. Write:\n%s { ... }" f.fname
+          through (and_list ps) (if List.length ps = 1 then "is" else "are") write
+  in
   (* implement Error: the type must say what went wrong, as a text. *)
   List.iter
     (fun d ->
       if is_error_decl d && not (List.mem (d.tdname, "message") !broken_functions) then
         recover () @@ fun () ->
+        let write = sprintf "function (error: %s) message(): String" d.tdname in
         match Hashtbl.find_opt methods_tbl (d.tdname, "message") with
-        | Some { decl; params = []; ret = T_string; _ } when not decl.is_async -> ()
-        | _ ->
-            fail d.tdpos
-              (sprintf
-                 "%s implements Error, so it needs a function that describes it:\n\
-                  function (error: %s) message(): String { ... }"
-                 d.tdname d.tdname))
+        | Some { decl; params = []; ret = T_string; _ } when not decl.is_async ->
+            if decl.tparams <> [] then
+              fail decl.fpos (sprintf "%s implements Error, so %s" d.tdname (no_own_params decl "a union of errors" write))
+        | _ -> fail d.tdpos (sprintf "%s implements Error, so it needs a function that describes it:\n%s { ... }" d.tdname write))
     prog.types;
   (* Every other contract: the type has each function it promises, with the same
      parameters, in the same order, and the same result. A result may be narrower when
@@ -6526,6 +6621,8 @@ and check_program (prog : program) : checked =
                 | Some { decl = f; params = given; ret = fret; _ } ->
                     (* subtype only widens errors, which all share one representation. *)
                     let fits = subtype unions fret ret in
+                    if f.is_async = is_async && given = params && fits && f.tparams <> [] then
+                      fail f.fpos (sprintf "%s implements %s, so %s" name c (no_own_params f c write));
                     if f.is_async <> is_async || given <> params || not fits then
                       fail f.fpos
                         (sprintf "%s implements %s, which promises:\n%s\nbut this function is:\n%sfunction (%s: %s) %s"
@@ -6557,9 +6654,9 @@ and check_program (prog : program) : checked =
     (fun (f : Typed.func) ->
       f.steps <-
         (with_type_params f.type_params @@ fun () ->
-         checked_steps (Some f.decl) f.ret (Some f.of_type) (List.rev f.params @ Option.to_list f.on) f.decl.body f.decl.fend))
+         checked_steps (Some f.decl) f.ret (Some f.of_type) (Scope.with_all (Option.to_list f.on @ f.params) Scope.empty) f.decl.body f.decl.fend))
     funcs;
-  let main = checked_steps None T_exit_code None [] prog.main prog.main_end in
+  let main = checked_steps None T_exit_code None Scope.empty prog.main prog.main_end in
   check_growth !generic_uses
     (sprintf "The function \"%s\" calls itself with a larger type each time (%s), so there would be no end of functions to compile.")
     (sprintf "Keep the same type each time: call %s here, not %s.");
@@ -6766,7 +6863,8 @@ let names_used (p : program) : (string * pos) list =
 (* A file may use what it declares, what it imports, and the built-ins. [owner] tells
    which file of the project declares a name. *)
 let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
-  let seen = ref [] in
+  (* The names imported, each with the modules it comes from. *)
+  let seen = Hashtbl.create 16 in
   (* An import already reported is not reported again as never used. *)
   let wrong = ref [] in
   List.iter
@@ -6785,25 +6883,28 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
         fail ipos
           (sprintf "from app import %s gives the built-in %s with the functions of %s.vex, so it replaces from vex import %s.\n\
                     Keep only: from app import %s" name name name name name);
-      if List.mem (m, name) !seen || ((not extension) && List.exists (fun (_, n') -> n' = name) !seen) then
+      let already = Hashtbl.find_all seen name in
+      if List.mem m already || ((not extension) && already <> []) then
         fail ipos (sprintf "'%s' is imported twice." name);
-      seen := (m, name) :: !seen);
+      Hashtbl.add seen name m);
       if List.length !errors > before then wrong := ipos :: !wrong)
     p.imports;
   let mine =
     declared_names p
     @ List.filter (fun n -> Filename.basename p.file = n ^ ".vex" && p.platform = "") (List.map fst extensible)
   in
-  let imported = List.map (fun (_, n, _) -> n) p.imports in
   let used = names_used p in
-  (* A name that is not imported is reported once, where the file first uses it. *)
-  let missing = ref [] in
+  (* The names the file may use, then those it lacks: a name that is not imported is reported
+     once, where the file first uses it. *)
+  let known = Hashtbl.create 64 in
+  List.iter (fun (_, n, _) -> Hashtbl.replace known n ()) p.imports;
+  List.iter (fun n -> Hashtbl.replace known n ()) mine;
   List.iter
     (fun (n, pos) ->
       recover () @@ fun () ->
-      if List.mem n imported || List.mem n mine || List.mem n !missing then ()
+      if Hashtbl.mem known n then ()
       else begin
-      missing := n :: !missing;
+      Hashtbl.replace known n ();
       if n = "Output" then fail pos "'Output' is not imported. Add: from vex import Output"
       else if List.mem n importable then
         fail pos (sprintf "%s is a built-in, and a file imports every built-in it names.\nImport it: from vex import %s" n n)
@@ -6821,11 +6922,13 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
         | None -> ()
       end)
     (List.sort (fun (_, (a : pos)) (_, (b : pos)) -> compare (a.line, a.col) (b.line, b.col)) used);
+  let named = Hashtbl.create 64 in
+  List.iter (fun (n, _) -> Hashtbl.replace named n ()) used;
   List.iter
     (fun (m, n, ipos) ->
       (* Functions added to a built-in are called on values, which may never name the type. *)
       let extension = m <> "vex" && List.mem_assoc n extensible in
-      if (not extension) && (not (List.memq ipos !wrong)) && not (List.exists (fun (u, _) -> u = n) used) then
+      if (not extension) && (not (List.memq ipos !wrong)) && not (Hashtbl.mem named n) then
         unused_names := (ipos, sprintf "%s is imported but never used. Remove this import." n) :: !unused_names)
     p.imports
 
@@ -6879,7 +6982,18 @@ let load (main_path : string) : program =
   let path_of m name = if folder_of m = "." then name ^ ".vex" else Filename.concat (folder_of m) (name ^ ".vex") in
   let files = Hashtbl.create 8 in
   let order = ref [] in
+  (* What each folder holds, read once however many files come from it. *)
+  let folders = Hashtbl.create 8 in
+  let files_in folder =
+    match Hashtbl.find_opt folders folder with
+    | Some held -> held
+    | None ->
+        let held = if Sys.file_exists folder then Name_set.of_list (Array.to_list (Sys.readdir folder)) else Name_set.empty in
+        Hashtbl.add folders folder held;
+        held
+  in
   let rec visit (p : program) =
+    let declared = Name_set.of_list (declared_names p) in
     List.iter
       (fun (m, name, ipos) ->
         if m <> "vex" then begin
@@ -6893,20 +7007,17 @@ let load (main_path : string) : program =
                  (sprintf "This project is %s, so it imports from %s (or a folder of it, like %s.name) or from vex, not from %s."
                     project project project m)
            | Some _ -> ());
-          if List.mem name (declared_names p) then
+          if Name_set.mem name declared then
             fail ipos (sprintf "%s is declared in this file, so it needs no import." name);
           if not (Hashtbl.mem files (m, name)) then begin
             (* Exactly this name: a file system that ignores case must not find longitude.vex. *)
-            let folder = folder_of m in
-            let exists = Sys.file_exists folder && Array.mem (name ^ ".vex") (Sys.readdir folder) in
-            if not exists then
+            let held = files_in (folder_of m) in
+            if not (Name_set.mem (name ^ ".vex") held) then
               fail ipos
                 (did_you_mean name
-                   (if Sys.file_exists folder then
-                      List.filter_map
-                        (fun f -> if Filename.check_suffix f ".vex" && is_upper f.[0] then Some (Filename.chop_suffix f ".vex") else None)
-                        (Array.to_list (Sys.readdir folder))
-                    else [])
+                   (List.filter_map
+                      (fun f -> if Filename.check_suffix f ".vex" && is_upper f.[0] then Some (Filename.chop_suffix f ".vex") else None)
+                      (Name_set.elements held))
                    (sprintf "There is no file %s, so %s cannot be imported from %s." (path_of m name) name m));
             let q = parse_file (path_of m name) in
             if q.platform <> "" then
@@ -6981,6 +7092,8 @@ let load (main_path : string) : program =
      line, one level further.
    - ( and [ hold their items on one line, or one per line when a line break follows
      the opener; the closer is then alone on its line.
+   - < and >, which only ever hold types, keep them on one line: Map<String, Integer>.
+     Only a comment between two types puts them one per line, like the items of ( and [.
    - A { ... } block with a line break inside is written over several lines, with no
      blank line after { or before }.
    - Four spaces per level; at most one blank line in a row; none at the top of the file.
@@ -7067,7 +7180,8 @@ let format_source (src : string) : string =
       then b.nl <- 0
   done;
   (* Groups: each bracket's tokens at its own level, then the brackets inside. *)
-  let closer_of = function "(" -> ")" | "[" -> "]" | "{" -> "}" | _ -> "" in
+  let closer_of = function "(" -> ")" | "[" -> "]" | "{" -> "}" | "<" -> ">" | _ -> "" in
+  let closers = [ ")"; "]"; "}"; ">" ] in
   (* Blank lines between the statements of a block, or of the file: statements of one
      kind (variable, try, other calls) on one line each stay together; a blank line
      comes between kinds, around a statement over several lines, before return and
@@ -7098,7 +7212,8 @@ let format_source (src : string) : string =
         | "type" | "union" | "enumerable" | "contract" | "function" | "async" -> "declaration"
         | _ -> "call"
     in
-    let rec walk = function
+    (* Statement after statement, without using the stack: a file may have any number. *)
+    let[@tail_mod_cons] rec walk = function
       | (first, k, comments) :: ((next_first, _, _) :: _ as rest) ->
           let multi = ref false in
           for i = k to next_first - 1 do
@@ -7168,7 +7283,10 @@ let format_source (src : string) : string =
           | last :: rest when is (at last) "," -> (at last).gone <- true; List.rev rest
           | _ -> level
         in
-        let broken = (match level with first :: _ -> (at first).nl > 0 | [] -> false) || List.exists (fun k -> comment (at k)) level in
+        let broken =
+          (opener <> "<" && match level with first :: _ -> (at first).nl > 0 | [] -> false)
+          || List.exists (fun k -> comment (at k)) level
+        in
         if level = [] then (at j).nl <- 0
         else if broken then begin
           let prev = ref None in
@@ -7236,7 +7354,7 @@ let format_source (src : string) : string =
       (fun line blank ->
         let indent =
           match (line, !stack) with
-          | first :: _, top :: _ when first.fkind = F_sym && List.mem first.ftext [ ")"; "]"; "}" ] -> top
+          | first :: _, top :: _ when first.fkind = F_sym && List.mem first.ftext closers -> top
           | _, top :: _ -> top + indent_size
           | _, [] -> 0
         in
@@ -7246,7 +7364,7 @@ let format_source (src : string) : string =
           (fun t ->
             if t.fkind = F_sym then
               if closer_of t.ftext <> "" then stack := indent :: !stack
-              else if List.mem t.ftext [ ")"; "]"; "}" ] then (match !stack with _ :: r -> stack := r | [] -> ()))
+              else if List.mem t.ftext closers then (match !stack with _ :: r -> stack := r | [] -> ()))
           line;
         let b = Buffer.create 80 in
         Buffer.add_string b (String.make indent ' ');
@@ -7315,7 +7433,7 @@ let meaning (file : string) (src : string) : string list =
   let saved = !todos in
   let toks = Array.to_list (Array.map (fun (t, _) -> key t) (lex file src)) in
   todos := saved;
-  let rec drop = function
+  let[@tail_mod_cons] rec drop = function
     | "s ," :: (("s )" | "s ]") :: _ as rest) -> drop rest
     | x :: rest -> x :: drop rest
     | [] -> []
@@ -7385,10 +7503,6 @@ and input_state =
    first one or any other out costs little, however many there are. A float counts to 2^53,
    also in the browser, where an int has 32 bits. *)
 module By_order = Map.Make (Float)
-
-(* By a text. Unlike with Hashtbl, whose hash is known, whoever chooses the texts, like the
-   client of a server, cannot make it slow. *)
-module Names = Map.Make (String)
 
 (* A spawned task: what it gave, once it ended, what cancels it, and what it calls as it
    ends, for the task awaiting it to go on. *)
@@ -8932,30 +9046,27 @@ let rec mark_expr (after : Paths.t) (e : expr) : expr =
           let arm (a : arm) = { a with body = (match a.body with Value e -> Value (mark_expr after e) | Block ss -> Block (mark_stmts after ss)) } in
           { e with desc = Match (x, List.map arm arms) }
       | _ ->
-          (* For each part, what the ones on its left and on its right read, added up along
-             the way: a list written in the code may have thousands of items. *)
-          let rec mark left parts =
-            match parts with
-            | [] -> []
-            | (x, right) :: rest ->
-                let marked = mark_expr (Paths.union left right) x in
-                marked :: (if rest = [] then [] else mark (Paths.union left (paths_of x)) rest)
+          (* What each part reads counts as read after the others. It is taken out of what they
+             all read, unless another one reads it too: a list written in the code may have
+             thousands of items, and adding up the others for each would take too long. *)
+          let parts = List.map (fun x -> (x, paths_of x)) (parts e) in
+          let all, twice =
+            List.fold_left
+              (fun (all, twice) (_, read) -> (Paths.union all read, Paths.union twice (Paths.inter all read)))
+              (after, Paths.empty) parts
           in
-          let _, parts =
-            List.fold_right
-              (fun x (right, parts) -> ((if parts = [] then paths_of x else Paths.union right (paths_of x)), (x, right) :: parts))
-              (parts e) (Paths.empty, [])
-          in
-          with_parts e (mark after parts))
+          let others read = Paths.fold (fun p all -> if Paths.mem p twice then all else Paths.remove p all) read all in
+          with_parts e (List.map (fun (x, read) -> mark_expr (others read) x) parts))
 
-(* The statements of a block. A return leaves the function: nothing is read after it. *)
+(* The statements of a block, from the last one. A return leaves the function: nothing is
+   read after it. *)
 and mark_stmts after ss : stmt list =
-  let mark s (after, marked) =
+  let mark (after, marked) s =
     let e = value_of s in
     let after = match s with Return _ -> Paths.empty | _ -> after in
     (Paths.union after (paths_of e), with_value s (mark_expr after e) :: marked)
   in
-  snd (List.fold_right mark ss (after, []))
+  snd (List.fold_left mark (after, []) (List.rev ss))
 
 (* ---------- The C runtime ----------
 
@@ -10277,7 +10388,7 @@ let params_for fn (c : call) =
 let method_for out t m =
   let f = Hashtbl.find out.c.methods_tbl (Option.get (declared out.u t), m) in
   match t with
-  | T_user (_, args) when args <> [] && f.decl.tparams = [] -> instance_of out f (List.combine f.type_params args)
+  | T_user (_, args) when args <> [] -> instance_of out f (List.combine f.type_params args)
   | _ -> plain_name f
 
 (* ---------- Values ----------
@@ -10546,9 +10657,9 @@ and gen_record fn e name args =
      type comes from its name, and its type arguments from the expression. *)
   let rt = match ty_of fn e with T_user (n, _) as t when n = name -> t | _ -> named_type fn.out name in
   let fields = match rt with T_user (n, a) -> fields_of_t fn.out.u n a | _ -> Hashtbl.find fn.out.u.fields_of name in
-  let temps = List.map (fun a -> (a.arg_name, fresh fn, a.value)) args in
+  let temps = List.map (fun a -> (a.arg_name, fresh fn, a.value)) args and type_of = found_in fields in
   let decls =
-    List.map (fun (n, tmp, v) -> sprintf "%s %s = %s; " (c_type (List.assoc n fields)) tmp (gen fn v)) temps
+    List.map (fun (n, tmp, v) -> sprintf "%s %s = %s; " (c_type (Option.get (type_of n))) tmp (gen fn v)) temps
   in
   let init =
     match temps with
@@ -10570,31 +10681,27 @@ and gen_record fn e name args =
    With [borrow], the function only borrows its texts: a variable is passed as it is, and
    any other text is released after the call, with [after]. *)
 and gen_call fn ?(borrow = false) ?(after = "") cname first (params : (string * ty) list) args =
+  let type_of = found_in params in
   let temps =
     List.map
       (fun a ->
-        let t = List.assoc a.arg_name params in
+        let t = Option.get (type_of a.arg_name) in
         match a.value.desc with
-        | Var x when borrow && counted fn.out t -> (a.arg_name, var_c fn x, "", "")
+        | Var x when borrow && counted fn.out t -> (a.arg_name, (var_c fn x, "", ""))
         (* A text written in the code is never freed. *)
-        | Text ([] | [ Lit _ ]) when borrow -> (a.arg_name, gen fn a.value, "", "")
+        | Text ([] | [ Lit _ ]) when borrow -> (a.arg_name, (gen fn a.value, "", ""))
         | _ ->
             let tmp = fresh fn in
             ( a.arg_name,
-              tmp,
-              sprintf "%s %s = %s; " (c_type t) tmp (gen fn a.value),
-              if borrow then release fn t tmp else "" ))
+              ( tmp,
+                sprintf "%s %s = %s; " (c_type t) tmp (gen fn a.value),
+                if borrow then release fn t tmp else "" ) ))
       args
   in
-  let passed =
-    List.map
-      (fun (pn, _) ->
-        let _, tmp, _, _ = List.find (fun (n, _, _, _) -> n = pn) temps in
-        tmp)
-      params
-  in
-  let decls = String.concat "" (List.map (fun (_, _, d, _) -> d) temps) in
-  let releases = after ^ String.concat "" (List.map (fun (_, _, _, r) -> r) temps) in
+  let temp_of = found_in temps in
+  let passed = List.map (fun (pn, _) -> let tmp, _, _ = Option.get (temp_of pn) in tmp) params in
+  let decls = String.concat "" (List.map (fun (_, (_, d, _)) -> d) temps) in
+  let releases = after ^ String.concat "" (List.map (fun (_, (_, _, r)) -> r) temps) in
   let call = sprintf "%s(%s)" cname (String.concat ", " (List.map snd first @ passed)) in
   if releases = "" then sprintf "({ %s%s%s; })" (String.concat "" (List.map fst first)) decls call
   else
@@ -15017,7 +15124,9 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   and args_of env args = List.map (fun a -> (a.arg_name, eval env a.value)) args
   and record name given =
     match Hashtbl.find_opt u.fields_of name with
-    | Some fields -> V_record (name, List.map (fun (f, _) -> (f, lookup given f)) fields)
+    | Some fields ->
+        let value_of = found_in given in
+        V_record (name, List.map (fun (f, _) -> (f, match value_of f with Some v -> v | None -> lookup given f)) fields)
     | None when List.mem name error_types -> V_builtin_error name
     | None -> V_record (name, given)
   and block env = function
@@ -15715,47 +15824,51 @@ let format_files (main_path : string) =
       prerr_endline msg;
       exit 1
 
+(* What f gives, or the errors to show in the page, which never gets an exception. *)
+let for_page (f : unit -> 'a) : ('a, (pos * string) list) result =
+  match f () with
+  | x -> Ok x
+  | exception Compile_error (pos, msg) -> Error [ (pos, msg) ]
+  | exception Compile_errors found -> Error found
+  | exception Stack_overflow -> Error [ (no_pos, "This program is nested too deeply for the compiler.") ]
+  | exception e -> Error [ (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e) ]
+
 (* The playground checks one file in the browser, where there is no folder to import
    from and no C compiler: it gives the generated C, or the first error. The Run button
    checks with ~layout:false, like vexc --run. *)
 let check_source ?(layout = true) (name : string) (src : string) : (string, (pos * string) list) result =
-  try
-    todos := [];
-    errors := [];
-    unused_names := [];
-    let main = parse (lex name src) in
-    if main.platform = "" then
-      fail main.platform_pos "The playground checks a program, so the file starts with: platform console";
-    List.iter
-      (fun (m, _, ipos) ->
-        if m <> "vex" then
-          fail ipos (sprintf "The playground checks one file, so it only imports from vex, not from %s." m))
-      main.imports;
-    let owner = Hashtbl.create 16 in
-    List.iter (fun n -> Hashtbl.replace owner n main) (declared_names main);
-    check_file_names main owner;
-    if !errors <> [] then stop_on_errors_and_unused ();
-    let main = with_websockets main in
-    let code =
-      recover None (fun () ->
-          let c = check main in
-          evaluate_constructors c;
-          Some (generate c))
-    in
-    if layout then
-      recover () (fun () ->
-          let out = formatted name src in
-          if out <> src then begin
-            let line, expected = first_difference src out in
-            not_formatted name src line expected "press Format to rewrite it"
-          end);
-    stop_on_errors_and_unused ();
-    Ok (Option.get code)
-  with
-  | Compile_error (pos, msg) -> Error [ (pos, msg) ]
-  | Compile_errors found -> Error found
-  | Stack_overflow -> Error [ (no_pos, "This program is nested too deeply for the compiler.") ]
-  | e -> Error [ (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e) ]
+  for_page @@ fun () ->
+  todos := [];
+  errors := [];
+  unused_names := [];
+  let main = parse (lex name src) in
+  if main.platform = "" then
+    fail main.platform_pos "The playground checks a program, so the file starts with: platform console";
+  List.iter
+    (fun (m, _, ipos) ->
+      if m <> "vex" then
+        fail ipos (sprintf "The playground checks one file, so it only imports from vex, not from %s." m))
+    main.imports;
+  let owner = Hashtbl.create 16 in
+  List.iter (fun n -> Hashtbl.replace owner n main) (declared_names main);
+  check_file_names main owner;
+  if !errors <> [] then stop_on_errors_and_unused ();
+  let main = with_websockets main in
+  let code =
+    recover None (fun () ->
+        let c = check main in
+        evaluate_constructors c;
+        Some (generate c))
+  in
+  if layout then
+    recover () (fun () ->
+        let out = formatted name src in
+        if out <> src then begin
+          let line, expected = first_difference src out in
+          not_formatted name src line expected "press Format to rewrite it"
+        end);
+  stop_on_errors_and_unused ();
+  Option.get code
 
 (* The playground's Run button. The program runs as tasks, like with vexc --run, but the
    page is never blocked: run_step runs them until they all wait or ended, or until they
@@ -15828,7 +15941,7 @@ let run_stop () = clear_tasks ()
 
 (* The playground's Format button: the program in its one layout, when it reads as Vex. *)
 let format_playground (name : string) (src : string) : (string, (pos * string) list) result =
-  try Ok (parsed_and_formatted name src) with Compile_error (pos, msg) -> Error [ (pos, msg) ]
+  for_page (fun () -> parsed_and_formatted name src)
 
 (* vexc --todos [--fail] main.vex: lists the todos of the program and of the files it
    imports. With --fail, exits with 1 while any is left. *)

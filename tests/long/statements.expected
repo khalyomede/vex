@@ -1,0 +1,9 @@
+== vexc --format ==
+Already formatted.
+== vexc ==
+== vexc --run ==
+10007
+== vexc --lsp ==
+/main.vex","diagnostics":[]
+/main.vex","diagnostics":[]
+"result":[]

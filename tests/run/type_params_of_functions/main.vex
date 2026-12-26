@@ -1,0 +1,71 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+// Refused with vexc --run too: a text, a contract and a union of errors call these functions.
+contract Namer {
+    name(): String
+}
+
+type Cat implements Namer {
+    age: Integer
+}
+
+function (cat: Cat) name<T>(): String {
+    return "Tom"
+}
+
+type Dog implements Namer {
+    age: Integer
+}
+
+function (dog: Dog) name(): String {
+    return "Rex"
+}
+
+union Pet implements Namer {
+    Cat
+    Dog
+}
+
+type LowError implements Error {
+    value: Integer
+}
+
+function (error: LowError) message<T>(): String {
+    return "too low"
+}
+
+type HighError implements Error {
+    value: Integer
+}
+
+function (error: HighError) message(): String {
+    return "too high"
+}
+
+union LevelError {
+    LowError
+    HighError
+}
+
+type Money {
+    cents: Integer
+}
+
+function (money: Money) to_string<T>(): String {
+    return "${money.cents} cents"
+}
+
+variable pet: Pet = Cat(age = 3)
+variable error: LevelError = LowError(value = 1)
+variable money: Money = Money(cents = 5)
+
+return match await Output.log(message = "${money}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

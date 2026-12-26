@@ -1,0 +1,49 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Output
+from vex import Result
+from vex import String
+
+type Pair<A, B> {
+    first: A
+    second: B
+}
+
+// The types between < and > stay on one line, in a list, a call or parameters written one
+// per line.
+function (name: String) sizes(
+    ages: Map<String, Integer>,
+    pairs: List<Pair<String, Map<String, Integer>>>,
+    read: function (key: String, ages: Map<String, Integer>): Integer
+): String {
+    variable first: Integer = ages.length()
+    variable second: Integer = pairs.length()
+    variable third: Integer = read(key = name, ages = ages)
+
+    return "${first} ${second} ${third}"
+}
+
+variable shelves: List<Map<String, Integer>> = [
+    Map<String, Integer>(),
+    Map<String, Integer>()
+]
+
+variable text: String = "a".sizes(
+    ages = Map<String, Integer>(),
+    pairs = [
+        Pair(first = "b", second = Map<String, Integer>())
+    ],
+    read = function (key: String, ages: Map<String, Integer>): Integer {
+        return ages.length()
+    }
+)
+
+variable count: Integer = shelves.length()
+
+return match await Output.log(message = "${count} ${text}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

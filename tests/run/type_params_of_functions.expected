@@ -1,0 +1,14 @@
+main.vex:18:21
+Cat implements Namer, so name cannot have type parameters of its own: a call through Namer does not say what T is. Write:
+function (cat: Cat) name(): String { ... }
+
+main.vex:39:28
+LowError implements Error, so message cannot have type parameters of its own: a call through a union of errors does not say what T is. Write:
+function (error: LowError) message(): String { ... }
+
+main.vex:68:44
+"money" is a Money, whose to_string() cannot write it inside "${...}". It must be:
+function (money: Money) to_string(): String { ... }
+
+3 errors.
+exit 1

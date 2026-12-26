@@ -1,0 +1,4 @@
+== vexc --lsp ==
+/main.vex","diagnostics":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"severity":1,"source":"vex","message":"This program is nested too deeply for the compiler."}]
+/main.vex","diagnostics":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"severity":1,"source":"vex","message":"This program is nested too deeply for the compiler."}]
+"result":[]

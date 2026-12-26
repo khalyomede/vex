@@ -527,6 +527,7 @@ The layout, in short:
 - Four spaces per level, never tabs, and at most one blank line in a row. The examples of this documentation use two spaces, to stay compact.
 - The imports come right after the `platform` or `module` line and a blank line: those from `vex`, sorted, then those from your project, sorted, each group followed by a blank line.
 - Arguments and list items are all on one line, or one per line, when the line breaks right after `(` or `[`. The closing bracket then takes its own line, and the last item has no comma after it.
+- The types between `<` and `>` are all on one line, like `Map<String, Integer>`, even when the arguments or items around them are one per line. Only a comment between them puts them one per line.
 - A chain of calls can put each `.call(...)` on its own line, one level further.
 - Statements of one kind, each on one line, stay together, without blank lines: `variable` lines, `try` lines, or other calls. A blank line separates two kinds, and surrounds a statement written over several lines, like a `match`.
 - `return` and `yield` have a blank line before them, unless they are the first line of their block.

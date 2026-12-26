@@ -73,6 +73,13 @@
 #                                  is sent 1500 times to a server that may use 32 MB of
 #                                  memory at most, twice what it needs, and each message is
 #                                  shown once, with how many times in a row it came
+#   tests/long/name.awk            writes a long program, too long to be kept here, which is
+#                                  not deeply nested: what vexc --format, vexc (without the C
+#                                  compiler), vexc --run and vexc --lsp say of it, each with
+#                                  a stack of 128 KB, so its length must not count, and
+#                                  within 10 seconds, about ten times what they need, so work
+#                                  that grows too fast fails. One named nested_... is deeply
+#                                  nested, and only given to vexc --lsp, which says so
 #
 # A test that is a folder may need links: its file links.txt has one per line, like
 # "data/loop ." for a link data/loop to the folder holding it. They are made in the copy
@@ -282,7 +289,7 @@ compare() {
   fi
 }
 
-# check <name> <expected file> <folder> <file> [<how>]: how is result, quick, todos or formats.
+# check <name> <expected file> <folder> <file> [<how>]: how is result, quick, todos, formats...
 check() {
   selected "$1" || return 0
   rm -f "$work/alive"
@@ -459,6 +466,46 @@ for dir in "$root"/tests/lsp/*/; do
   name=$(basename "$dir")
   copied "$dir" "$work/l_$name"
   check "lsp $name" "$root/tests/lsp/$name.expected" "$work/l_$name" session.jsonl lsp
+done
+
+# long <folder> <file>: what the compiler says of the program program.awk writes, in each way
+# to use it, with a small stack and little time (exit 124: too slow).
+long() {
+  (
+    cd "$1" && awk -f program.awk > "$2" || exit
+    # 16384 words: OCaml 5 has its own limit, the one of ulimit -s does not count.
+    export OCAMLRUNPARAM=l=16k
+    PATH="$work/no_cc:$PATH"
+    case "$1" in
+      */g_nested_*) ;;
+      *)
+        for how in --format "" --run; do
+          echo "== vexc${how:+ $how} =="
+          timeout 10 vexc $how "$2" 2>&1 | cut -c 1-200 | head -5
+        done ;;
+    esac
+    echo "== vexc --lsp =="
+    text=$(sed 's/\\/\\\\/g; s/"/\\"/g' "$2" | awk '{ printf "%s\\n", $0 }')
+    file="\"uri\":\"file://$1/$2\""
+    # send <method> <params>: a message with an id, which only the requests need.
+    send() {
+      body="{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$1\",\"params\":$2}"
+      printf 'Content-Length: %d\r\n\r\n%s' "${#body}" "$body"
+    }
+    {
+      send textDocument/didOpen "{\"textDocument\":{$file,\"languageId\":\"vex\",\"version\":1,\"text\":\"$text\"}}"
+      send textDocument/didChange "{\"textDocument\":{$file,\"version\":2},\"contentChanges\":[{\"text\":\"$text\"}]}"
+      send textDocument/formatting "{\"textDocument\":{$file},\"options\":{\"tabSize\":4,\"insertSpaces\":true}}"
+    } | timeout 10 vexc --lsp | grep -o "/$2\",\"diagnostics.*\]\|\"result.*\]"
+  )
+}
+
+# Long programs, written by a script.
+mkdir "$work/no_cc" && printf '#!/bin/sh\n' > "$work/no_cc/cc" && chmod +x "$work/no_cc/cc"
+for file in "$root"/tests/long/*.awk; do
+  name=$(basename "$file" .awk)
+  mkdir "$work/g_$name" && cp "$file" "$work/g_$name/program.awk"
+  check "long $name" "${file%.awk}.expected" "$work/g_$name" main.vex long
 done
 
 mkdir "$work/examples" && cp "$root"/examples/*.vex "$work/examples/"

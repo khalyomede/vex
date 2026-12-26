@@ -1,0 +1,9 @@
+== vexc --format ==
+Already formatted.
+== vexc ==
+== vexc --run ==
+20000 numbers, 20000 points
+== vexc --lsp ==
+/main.vex","diagnostics":[]
+/main.vex","diagnostics":[]
+"result":[]

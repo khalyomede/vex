@@ -93,8 +93,7 @@ function Shelf.new(rows: Map<String, List<Book>>, best: Maybe<List<Book>>, entri
 
 variable empty: Library = Library(
     books = List<Book>(),
-    prices = Map<String,
-    Integer>(),
+    prices = Map<String, Integer>(),
     tags = Set<String>(),
     first = Entry(key = "empty", value = List<Integer>()),
     count = Result.Ok(value = 0),
@@ -128,8 +127,7 @@ variable none: List<Book> = List<Book>()
 
 variable checked: Result<Library, TooManyError> = Library(
     books = none,
-    prices = Map<String,
-    Integer>(),
+    prices = Map<String, Integer>(),
     tags = Set<String>(),
     first = Entry(key = "none", value = List<Integer>()),
     count = Result.Ok(value = 11),

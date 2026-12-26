@@ -1,0 +1,86 @@
+Formatted main.vex
+exit 0
+== ./main.vex
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Map
+from vex import Result
+from vex import String
+
+type Page<A, B> {
+    first: Map<String, A>
+    second: List<B>
+}
+
+function Page<A, B>.empty(): Page<A, B> {
+    return Page { first = Map<String, A>(), second = List<B>() }
+}
+
+type Shelf {
+    name: String
+    books: Map<String, Integer>
+    pick: function (name: String, limits: Map<String, Integer>): Boolean
+}
+
+function (shelf: Shelf) check(
+    limits: Map<String, Integer>,
+    pages: Page<String, List<Map<String, Integer>>>,
+    each: List<function (a: Integer, b: Integer): Boolean>
+): Map<String, List<Integer>> {
+    variable shelves: List<Map<String, Integer>> = [
+        Map<String, Integer>(),
+        Map<String, Integer>()
+    ]
+
+    return Map<String, List<Integer>>()
+}
+
+variable shelf: Shelf = Shelf(
+    name = "a",
+    books = Map<String, Integer>(),
+    pick = function (name: String, limits: Map<String, Integer>): Boolean {
+        return Boolean.True
+    }
+)
+
+variable pages: List<Page<String, Integer>> = [
+    Page<String, Integer>.empty(),
+    Page<String, Integer>.empty()
+]
+
+variable funcs: Map<String, List<function (a: Integer, b: Integer): Boolean>> = Map<String, List<function (
+    a: Integer,
+    b: Integer
+): Boolean>>()
+
+variable read: Result<Map<String, Integer>, JsonError> = "{}".parse_json<Map<String, Integer>>()
+
+variable noted: List<Map<String, Integer>> = [
+    Map<
+        String,
+        // how many
+        Integer
+    >(),
+    Map<
+        // the name
+        String,
+        Integer
+    >(),
+    Map<
+        String,
+        Integer
+        // last
+    >()
+]
+
+variable alone: Map<
+    String,
+    // how many
+    Integer
+> = Map<String, Integer>()
+
+return 0

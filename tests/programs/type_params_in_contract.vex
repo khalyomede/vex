@@ -1,0 +1,50 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+// A call through a contract does not say what a type parameter of the function would be.
+contract Namer {
+    name(): String
+}
+
+contract Loader {
+    async load(times: Integer): String
+}
+
+type Cat implements Namer {
+    age: Integer
+}
+
+function (cat: Cat) name<T>(): String {
+    return "Tom"
+}
+
+type Page implements Loader {
+    size: Integer
+}
+
+async function (page: Page) load<T, U>(times: Integer): String {
+    return "a page"
+}
+
+enumerable Level implements Namer {
+    Low
+    High
+}
+
+function (level: Level) name<T>(): String {
+    return "a level"
+}
+
+variable cat: Namer = Cat(age = 3)
+variable level: Namer = Level.Low
+variable page: Loader = Page(size = 1)
+variable text: String = await page.load(times = 2)
+
+return match await Output.log(message = text) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
