@@ -1,0 +1,96 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Symbol
+
+// A type parameter of a function's own, in no parameter and not in the result: no call could
+// tell what it stands for. It is said once, where it is declared, and not at the calls.
+type Label {
+    text: String
+}
+
+function Label.new<U>(text: String): Label {
+    variable items: List<U> = List<U>()
+
+    return match items.is_empty() {
+        Boolean.True -> Label { text = text }
+        Boolean.False -> Label { text = "" }
+    }
+}
+
+function (label: Label) count<T>(): Integer {
+    return label.text.length()
+}
+
+function Label.first<A, B>(value: A): A {
+    return value
+}
+
+function (label: Label) both<A, B>(): Integer {
+    return label.count()
+}
+
+async function (label: Label) load<T>(size: Integer): Integer {
+    return size
+}
+
+type Page<T> {
+    items: List<T>
+}
+
+function Page<T>.new<U>(items: List<T>): Page<T> {
+    return Page { items = items }
+}
+
+function (page: Page<T>) size<U>(): Integer {
+    return page.items.length()
+}
+
+enumerable Level {
+    Low
+    High
+}
+
+function (level: Level) rank<T>(): Integer {
+    return 1
+}
+
+function (number: Integer) twice<T>(): Integer {
+    return number
+}
+
+function Integer.zero<T>(): Integer {
+    return 0
+}
+
+function Symbol.star<T>(): Symbol {
+    return Symbol(value = "*")
+}
+
+// Not the one a text calls: it takes a parameter.
+function (page: Page<T>) to_string<U>(prefix: String): String {
+    return prefix
+}
+
+variable label: Label = Label(text = "a")
+variable first: Integer = label.count()
+variable second: Integer = Label.first(value = 1)
+variable third: Integer = label.both()
+variable fourth: Integer = await label.load(size = 1)
+variable page: Page<Integer> = Page(items = [1])
+variable fifth: Integer = page.size()
+variable sixth: Integer = Level.Low.rank()
+variable seventh: Integer = 1.twice()
+variable eighth: Integer = Integer.zero()
+variable ninth: Symbol = Symbol.star()
+variable tenth: String = "${page}"
+
+return match await Output.log(message = tenth) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

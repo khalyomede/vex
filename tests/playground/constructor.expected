@@ -1,0 +1,15 @@
+== check ==
+25:1 This file is not formatted: press Format to rewrite it.
+This line would read:
+variable level: Level = Level(value = 7)
+25:29 Level(...) always fails with these values, with LowError:
+7 is never right
+left: todos 0, errors 0, unused names 0
+== run ==
+25:29 Level(...) always fails with these values, with LowError:
+7 is never right
+left: todos 0, errors 0, unused names 0
+== run again ==
+25:29 Level(...) always fails with these values, with LowError:
+7 is never right
+left: todos 0, errors 0, unused names 0

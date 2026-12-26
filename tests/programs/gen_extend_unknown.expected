@@ -1,9 +1,9 @@
+gen_extend_unknown.vex:19:20
+U appears in no parameter of Label.new(), so no call can tell what it stands for.
+Use it in a parameter, or remove it.
+
 gen_extend_unknown.vex:23:28
 The compiler cannot tell what T stands for in this call to Integer.none_of. Give the value its type where it goes, like:
-variable name: Type<...> = ...
-
-gen_extend_unknown.vex:24:25
-The compiler cannot tell what U stands for in this call to Label. Give the value its type where it goes, like:
 variable name: Type<...> = ...
 
 gen_extend_unknown.vex:25:35

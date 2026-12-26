@@ -1,0 +1,22 @@
+receiver_of_generic.vex:29:28
+"pair" is a Pair, which has no to_string(), so it cannot go inside "${...}".
+To choose how it reads, write:
+function (pair: Pair<First, Second>) to_string(): String { ... }
+
+receiver_of_generic.vex:30:43
+Pair has no function "swap". Add one: function (pair: Pair<First, Second>) swap(...): Type { ... }
+
+receiver_of_generic.vex:31:29
+"box" is a Box, whose to_string() cannot write it inside "${...}". It must be:
+function (box: Box<T>) to_string(): String { ... }
+
+receiver_of_generic.vex:32:29
+"money" is a Money, which has no to_string(), so it cannot go inside "${...}".
+To choose how it reads, write:
+function (money: Money) to_string(): String { ... }
+
+receiver_of_generic.vex:33:24
+Money has no function "double". Add one: function (money: Money) double(...): Type { ... }
+
+5 errors.
+(does not compile)

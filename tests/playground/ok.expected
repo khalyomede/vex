@@ -1,0 +1,15 @@
+== check ==
+its C
+left: todos 1, errors 0, unused names 0
+== run ==
+one, level 7
+two, level 7
+nobody, level 7
+exit 0
+left: todos 1, errors 0, unused names 0
+== run again ==
+one, level 7
+two, level 7
+nobody, level 7
+exit 0
+left: todos 1, errors 0, unused names 0

@@ -1,0 +1,5 @@
+{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"documentFormattingProvider":true},"serverInfo":{"name":"vexc"}}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[{"range":{"start":{"line":11,"character":30},"end":{"line":11,"character":34}},"severity":1,"source":"vex","message":"Item appears in no parameter of count(), nor in its result, so no call can tell what it stands for.\nUse it in a parameter or in the result, or remove it."}]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[{"range":{"start":{"line":15,"character":34},"end":{"line":15,"character":38}},"severity":1,"source":"vex","message":"A text calls to_string for \"${label}\", so to_string cannot have type parameters of its own: a text does not say what Item and Other are. Write:\nfunction (label: Label) to_string(): String { ... }"}]}}
+{"jsonrpc":"2.0","id":9,"result":null}

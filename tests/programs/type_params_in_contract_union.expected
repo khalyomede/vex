@@ -1,4 +1,4 @@
-type_params_in_contract_union.vex:17:21
+type_params_in_contract_union.vex:17:26
 Cat implements Namer, so name cannot have type parameters of its own: a call through Namer does not say what T is. Write:
 function (cat: Cat) name(): String { ... }
 (does not compile)

@@ -1,0 +1,50 @@
+type_params_nowhere.vex:17:20
+U appears in no parameter of Label.new(), so no call can tell what it stands for.
+Use it in a parameter, or remove it.
+
+type_params_nowhere.vex:26:31
+T appears in no parameter of count(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+
+type_params_nowhere.vex:30:25
+B appears in no parameter of Label.first(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+
+type_params_nowhere.vex:34:30
+A and B appear in no parameter of both(), nor in its result, so no call can tell what they stand for.
+Use them in a parameter or in the result, or remove them.
+
+type_params_nowhere.vex:38:36
+T appears in no parameter of load(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter, or remove it.
+
+type_params_nowhere.vex:46:22
+U appears in no parameter of Page.new(), so no call can tell what it stands for.
+Use it in a parameter, or remove it.
+
+type_params_nowhere.vex:50:31
+U appears in no parameter of size(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+
+type_params_nowhere.vex:59:30
+T appears in no parameter of rank(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+
+type_params_nowhere.vex:63:34
+T appears in no parameter of twice(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+
+type_params_nowhere.vex:67:23
+T appears in no parameter of Integer.zero(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+
+type_params_nowhere.vex:71:22
+T appears in no parameter of Symbol.star(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+
+type_params_nowhere.vex:76:36
+U appears in no parameter of to_string(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+
+12 errors.
+(does not compile)

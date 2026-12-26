@@ -1,0 +1,63 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Error
+from vex import Input
+from vex import InputError
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+// Reads lines, waits, and has a value the compiler checks by running its new.
+type LowError implements Error {
+    value: Integer
+}
+
+function (error: LowError) message(): String {
+    return "${error.value} is too low"
+}
+
+type Level {
+    value: Integer
+}
+
+function Level.new(value: Integer): Result<Level, LowError> {
+    return match value.is_less_than(value = 0) {
+        Boolean.True -> Result.Error(value = LowError(value = value))
+        Boolean.False -> Result.Ok(value = Level { value = value })
+    }
+}
+
+union StepError {
+    InputError
+    OutputError
+}
+
+// @todo Read all the lines
+async function (level: Level) greet(): Result<Nothing, StepError> {
+    variable name: String = match try await Input.line() {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "nobody"
+    }
+
+    await Clock.sleep(duration = Duration(value = 5, unit = DurationUnit.Milliseconds))
+
+    return await Output.log(message = "${name}, level ${level.value}")
+}
+
+variable level: Level = Level(value = 7)
+variable first: Result<Nothing, StepError> = await level.greet()
+variable second: Result<Nothing, StepError> = await level.greet()
+variable third: Result<Nothing, StepError> = await level.greet()
+
+return match [first, second, third].length().equals(value = 3) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

@@ -1,0 +1,10 @@
+platform console
+
+from vex import Output
+from vex import Result
+
+// Only Check says that a program is not formatted: Run runs it, like vexc --run.
+return match await   Output.log(message = "It runs.") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

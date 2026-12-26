@@ -73,6 +73,10 @@
 #                                  is sent 1500 times to a server that may use 32 MB of
 #                                  memory at most, twice what it needs, and each message is
 #                                  shown once, with how many times in a row it came
+#   tests/playground/name.vex      a program given to the playground's Check and Run, without
+#                                  a browser: page.ml calls them as the page does, and shows
+#                                  their errors, what the program prints, and what each
+#                                  leaves behind for the next one
 #   tests/long/name.awk            writes a long program, too long to be kept here, which is
 #                                  not deeply nested: what vexc --format, vexc (without the C
 #                                  compiler), vexc --run and vexc --lsp say of it, each with
@@ -466,6 +470,24 @@ for dir in "$root"/tests/lsp/*/; do
   name=$(basename "$dir")
   copied "$dir" "$work/l_$name"
   check "lsp $name" "$root/tests/lsp/$name.expected" "$work/l_$name" session.jsonl lsp
+done
+
+# page <folder> <file>: what the playground's Check and Run give for the program. The
+# compiler is built without its last line, which starts vexc when it is not in a browser.
+page() {
+  if [ ! -x "$work/page/page" ]; then
+    mkdir "$work/page" && cp "$root/tests/playground/page.ml" "$work/page/" \
+      && ocaml "$root/src/build.ml" --runtime "$work/page/runtime.ml" \
+      && grep -v '^let () = match Sys.backend_type' "$root/src/vexc.ml" > "$work/page/vexc.ml" \
+      && (cd "$work/page" && ocamlc -I +unix unix.cma runtime.ml vexc.ml page.ml -o page 2>&1)
+  fi
+  (cd "$1" && "$work/page/page" "$2" 2>&1)
+}
+
+for file in "$root"/tests/playground/*.vex; do
+  name=$(basename "$file" .vex)
+  mkdir "$work/w_$name" && cp "$file" "$work/w_$name/"
+  check "playground $name" "${file%.vex}.expected" "$work/w_$name" "$name.vex" page
 done
 
 # long <folder> <file>: what the compiler says of the program program.awk writes, in each way

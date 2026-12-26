@@ -1,0 +1,25 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+// @todo Say it better
+type Label {
+    text: String
+}
+
+function (label: Label) count<T>(): Integer {
+    return label.text.length()
+}
+
+variable label: Label = Label(text = "a")
+variable size: Integer = label.count()
+variable wrong: Integer = "a"
+
+return match await Output.log(message = "${label}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

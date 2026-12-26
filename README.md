@@ -3051,6 +3051,8 @@ variable discount: Integer = is_member.choose(yes = 5, no = 0)
 variable report: Report = Report(title = "Books", items = ["Dune", "Emma"])
 ```
 
+A type parameter of a function's own appears in one of its parameters or in its result (for `new`, in one of its parameters), since each call finds there what it stands for: one that appears in neither is refused where it is written.
+
 Inside generic code, a `T` can be stored, passed and given back, but it has no functions, cannot go inside `${...}` and cannot be compared, since it stands for any type.
 
 > [!NOTE]

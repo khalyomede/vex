@@ -4040,6 +4040,9 @@ let snake_of name =
     name;
   Buffer.contents b
 
+(* The receiver of a function of the type n, to suggest one: "box: Box<T>". *)
+let receiver_of u n = sprintf "%s: %s" (snake_of n) (show_ty (T_user (n, List.map (fun p -> T_param p) (params_of u n))))
+
 (* "next_year" -> "NextYearError", to suggest a union name. *)
 let union_name_for fname =
   String.concat "" (List.map String.capitalize_ascii (String.split_on_char '_' fname)) ^ "Error"
@@ -4278,23 +4281,22 @@ and shown_value ctx env (it : interp) : Typed.expr =
        match declared ctx.unions t with
        | Some n -> (
            match Hashtbl.find_opt ctx.methods_tbl (n, "to_string") with
-           (* Nothing written says what a type parameter of its own would be. *)
-           | Some ({ params = []; ret = T_string; _ } as f) when (not f.decl.is_async) && f.decl.tparams = [] -> (
+           | Some ({ params = []; ret = T_string; _ } as f) when not f.decl.is_async -> (
                match t with
                | T_user (_, (_ :: _ as args)) -> note_generic_use ctx f.decl (List.combine f.type_params args) it.ipos
                | _ -> ())
            | Some _ ->
-               let receiver = show_ty (T_user (n, List.map (fun p -> T_param p) (params_of ctx.unions n))) in
                fail it.ipos
                  (sprintf "\"%s\" is %s, whose to_string() cannot write it inside \"${...}\". It must be:\n\
-                           function (%s: %s) to_string(): String { ... }"
-                    shown (with_article n) (snake_of n) receiver)
+                           function (%s) to_string(): String { ... }"
+                    shown (with_article n) (receiver_of ctx.unions n))
            | None ->
+               unless_broken n "to_string";
                fail it.ipos
                  (sprintf "\"%s\" is %s, which has no to_string(), so it cannot go inside \"${...}\".\n\
                            To choose how it reads, write:\n\
-                           function (%s: %s) to_string(): String { ... }"
-                    shown (with_article n) (snake_of n) n))
+                           function (%s) to_string(): String { ... }"
+                    shown (with_article n) (receiver_of ctx.unions n)))
        | None ->
            fail it.ipos
              (sprintf "Only values with a to_string() function can go inside \"${...}\", but \"%s\" is %s."
@@ -4888,6 +4890,7 @@ and infer_desc ctx env e : Typed.desc * ty =
            sprintf "%s is a function of Bytes values, so it is called on a value: bytes.%s(...)." m m
          else did_you_mean m [ "from_integers" ] (sprintf "Bytes has no function \"%s\". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105])." m))
   | Static ("Symbol", m, _) ->
+      unless_broken "Symbol" m;
       fail e.pos
         (if List.exists (fun (t, name, _, _) -> t = T_symbol && name = m) methods then
            sprintf "%s is a function of Symbol values, so it is called on a value: symbol.%s(...)." m m
@@ -4896,7 +4899,8 @@ and infer_desc ctx env e : Typed.desc * ty =
       fail e.pos
         (sprintf "%s is a contract, so its functions are called on a value: give a %s as a parameter, then call value.%s(...)."
            target target m)
-  | Static (target, _, _) -> 
+  | Static (target, m, _) ->
+      unless_broken target m;
       fail e.pos (did_you_mean target (static_names ctx.unions) (sprintf "'%s' is not imported or does not exist." target))
   (* text.parse_json<Book>(): the text read as JSON into the type written, and
      request.json<Book>() or response.json<Book>(), the body read the same way, once its
@@ -5053,7 +5057,7 @@ and infer_desc ctx env e : Typed.desc * ty =
               unless_broken n m;
               fail e.pos
                 (did_you_mean m (value_functions ctx t)
-                   (sprintf "%s has no function \"%s\". Add one: function (%s: %s) %s(...): Type { ... }" n m (snake_of n) n m)))
+                   (sprintf "%s has no function \"%s\". Add one: function (%s) %s(...): Type { ... }" n m (receiver_of ctx.unions n) m)))
       | None when (match extended_name t with Some n -> Hashtbl.mem ctx.methods_tbl (n, m) | None -> false) ->
           let n = Option.get (extended_name t) in
           let f = Hashtbl.find ctx.methods_tbl (n, m) in
@@ -5108,7 +5112,7 @@ and infer_desc ctx env e : Typed.desc * ty =
                (String.concat ", " (List.map show available))
                (match extended_name t with
                 | Some n ->
-                    sprintf "\nTo add one, write in %s.vex: function (%s: %s) %s(...): Type { ... }" n (snake_of n) n m
+                    sprintf "\nTo add one, write in %s.vex: function (%s) %s(...): Type { ... }" n (receiver_of ctx.unions n) m
                 | None -> "")))
   | Variant ("Boolean", v, payload) ->
       if v <> "True" && v <> "False" then
@@ -6474,10 +6478,59 @@ and check_program (prog : program) : checked =
                        (match f.owner with Receiver (_, _, rty) -> rty.tname | Constructor (n, _) -> n | Free -> "")))
       f.tparams
   in
+  (* How the type n writes a function of its values, like the ones a contract promises. *)
+  let written n m (is_async, params, ret) =
+    sprintf "%sfunction (%s) %s" (if is_async then "async " else "") (receiver_of unions n) (show_sig m (false, params, ret))
+  and error_message n = sprintf "function (error: %s) message(): String" n in
+  (* Each call finds what a function's own type parameters stand for, from its arguments or
+     from where its result goes: one that is in neither can never be found. *)
+  let check_own_params (f : Typed.func) =
+    let own = f.decl.tparams and n = f.of_type and m = f.decl.fname and is_async = f.decl.is_async in
+    match List.filter (fun (p, _) -> not (List.exists (mentions p) (f.ret :: List.map snd f.params))) own with
+    | [] -> ()
+    | (_, ppos) :: _ as lost -> (
+        let names ps = and_list (List.map fst ps) and one_or ps one several = if List.length ps = 1 then one else several in
+        (* A contract's function, an error's message and the to_string of a text are called
+           where nothing names them: they have one form, without type parameters. *)
+        let one_form why caller write =
+          fail (snd (List.hd own))
+            (sprintf "%s, so %s cannot have type parameters of its own: %s does not say what %s %s. Write:\n%s { ... }" why m caller (names own)
+               (one_or own "is" "are") write)
+        in
+        let implemented =
+          match (Hashtbl.find_opt unions.types n, Hashtbl.find_opt unions.enums n) with
+          | _ when f.on = None -> []
+          | Some d, _ -> d.implements
+          | None, Some d -> d.uimplements
+          | None, None -> []
+        in
+        let promised (c, _) =
+          let through what write = Some (sprintf "%s implements %s" n c, "a call through " ^ what, write) in
+          if c = "Error" then if m = "message" then through "a union of errors" (error_message n) else None
+          else Option.bind (List.assoc_opt m (Hashtbl.find unions.sigs_of c)) (fun s -> through c (written n m s))
+        in
+        match List.find_map promised implemented with
+        | Some (why, caller, write) -> one_form why caller write
+        | None when f.on <> None && m = "to_string" && (is_async, f.params, f.ret) = (false, [], T_string) ->
+            one_form (sprintf "A text calls to_string for \"${%s}\"" (snake_of n)) "a text" (written n m (false, [], T_string))
+        | None ->
+            let it = one_or lost "it" "them" in
+            let nowhere, where =
+              if m = "new" then (sprintf "in no parameter of %s.new()" n, "in a parameter")
+              else
+                ( sprintf "in no parameter of %s(), nor in its result" (if f.on = None then n ^ "." ^ m else m),
+                  (* What await gives does not take its type from where it goes. *)
+                  if is_async then "in a parameter" else "in a parameter or in the result" )
+            in
+            fail ppos
+              (sprintf "%s %s, so no call can tell what %s for.\nUse %s %s, or remove %s." (names lost)
+                 (one_or lost "appears " "appear " ^ nowhere) (one_or lost "it stands" "they stand") it where it))
+  in
   (* A function whose signature is wrong is listed once: its body is not checked, and
      calling it is not reported again. *)
   let funcs = ref [] in
   let declare tbl key (f : Typed.func) =
+    check_own_params f;
     Hashtbl.add tbl key f;
     funcs := f :: !funcs
   in
@@ -6574,26 +6627,16 @@ and check_program (prog : program) : checked =
         broken_functions := (owner, f.fname) :: !broken_functions
       end)
     prog.funcs;
-  (* A contract's function, or an error's message, is called for whatever type the value
-     has: nothing written there says what a type parameter of its own would be. *)
-  let no_own_params (f : func) through write =
-    match List.map fst f.tparams with
-    | [] -> ""
-    | ps ->
-        sprintf "%s cannot have type parameters of its own: a call through %s does not say what %s %s. Write:\n%s { ... }" f.fname
-          through (and_list ps) (if List.length ps = 1 then "is" else "are") write
-  in
   (* implement Error: the type must say what went wrong, as a text. *)
   List.iter
     (fun d ->
       if is_error_decl d && not (List.mem (d.tdname, "message") !broken_functions) then
         recover () @@ fun () ->
-        let write = sprintf "function (error: %s) message(): String" d.tdname in
         match Hashtbl.find_opt methods_tbl (d.tdname, "message") with
-        | Some { decl; params = []; ret = T_string; _ } when not decl.is_async ->
-            if decl.tparams <> [] then
-              fail decl.fpos (sprintf "%s implements Error, so %s" d.tdname (no_own_params decl "a union of errors" write))
-        | _ -> fail d.tdpos (sprintf "%s implements Error, so it needs a function that describes it:\n%s { ... }" d.tdname write))
+        | Some { decl; params = []; ret = T_string; _ } when not decl.is_async -> ()
+        | _ ->
+            fail d.tdpos
+              (sprintf "%s implements Error, so it needs a function that describes it:\n%s { ... }" d.tdname (error_message d.tdname)))
     prog.types;
   (* Every other contract: the type has each function it promises, with the same
      parameters, in the same order, and the same result. A result may be narrower when
@@ -6611,24 +6654,17 @@ and check_program (prog : program) : checked =
               (fun (m, ((is_async, params, ret) as promised)) ->
                 if not (List.mem (name, m) !broken_functions) then
                 recover () @@ fun () ->
-                let receiver = snake_of name in
-                let write = sprintf "%sfunction (%s: %s) %s" (if is_async then "async " else "") receiver name
-                    (show_sig m (false, params, ret)) in
                 match Hashtbl.find_opt methods_tbl (name, m) with
                 | None ->
                     fail ipos
-                      (sprintf "%s implements %s, so it needs the function \"%s\":\n%s { ... }" name c m write)
+                      (sprintf "%s implements %s, so it needs the function \"%s\":\n%s { ... }" name c m (written name m promised))
                 | Some { decl = f; params = given; ret = fret; _ } ->
                     (* subtype only widens errors, which all share one representation. *)
                     let fits = subtype unions fret ret in
-                    if f.is_async = is_async && given = params && fits && f.tparams <> [] then
-                      fail f.fpos (sprintf "%s implements %s, so %s" name c (no_own_params f c write));
                     if f.is_async <> is_async || given <> params || not fits then
                       fail f.fpos
-                        (sprintf "%s implements %s, which promises:\n%s\nbut this function is:\n%sfunction (%s: %s) %s"
-                           name c (show_sig m promised)
-                           (if f.is_async then "async " else "") receiver name
-                           (show_sig m (false, given, fret))
+                        (sprintf "%s implements %s, which promises:\n%s\nbut this function is:\n%s"
+                           name c (show_sig m promised) (written name m (f.is_async, given, fret))
                          |> fun msg -> if f.is_async <> is_async then
                              msg ^ (if is_async then "\nThe contract's function is async, so this one must be too." else "\nThe contract's function is not async, so this one cannot be.")
                            else msg))
@@ -15870,11 +15906,10 @@ let for_page (f : unit -> 'a) : ('a, (pos * string) list) result =
   | exception Stack_overflow -> Error [ (no_pos, "This program is nested too deeply for the compiler.") ]
   | exception e -> Error [ (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e) ]
 
-(* The playground checks one file in the browser, where there is no folder to import
-   from and no C compiler: it gives the generated C, or the first error. The Run button
-   checks with ~layout:false, like vexc --run. *)
-let check_source ?(layout = true) (name : string) (src : string) : (string, (pos * string) list) result =
-  for_page @@ fun () ->
+(* The page's program, read and checked: None when it has errors, then listed in [errors]
+   for the caller to stop on. The playground checks one file in the browser, where there is
+   no folder to import from. *)
+let checked_page (name : string) (src : string) : checked option =
   todos := [];
   errors := [];
   unused_names := [];
@@ -15890,26 +15925,28 @@ let check_source ?(layout = true) (name : string) (src : string) : (string, (pos
   List.iter (fun n -> Hashtbl.replace owner n main) (declared_names main);
   check_file_names main owner;
   if !errors <> [] then stop_on_errors_and_unused ();
-  let main = with_websockets main in
-  let code =
-    recover None (fun () ->
-        let c = check main in
-        evaluate_constructors c;
-        Some (generate c))
-  in
-  if layout then
-    recover () (fun () ->
-        let out = formatted name src in
-        if out <> src then begin
-          let line, expected = first_difference src out in
-          not_formatted name src line expected "press Format to rewrite it"
-        end);
+  recover None (fun () ->
+      let c = check (with_websockets main) in
+      evaluate_constructors c;
+      Some c)
+
+(* What the page shows of a program: its C, since the browser has no C compiler, or its errors. *)
+let check_source (name : string) (src : string) : (string, (pos * string) list) result =
+  for_page @@ fun () ->
+  let code = Option.map generate (checked_page name src) in
+  recover () (fun () ->
+      let out = formatted name src in
+      if out <> src then begin
+        let line, expected = first_difference src out in
+        not_formatted name src line expected "press Format to rewrite it"
+      end);
   stop_on_errors_and_unused ();
   Option.get code
 
 (* The playground's Run button. The program runs as tasks, like with vexc --run, but the
    page is never blocked: run_step runs them until they all wait or ended, or until they
-   ran for 30 milliseconds, then gives the page back with what to do next. *)
+   ran for 30 milliseconds, then gives the page back with what to do next. The layout is
+   not checked, like with vexc --run. *)
 type run_session = {
   out : Buffer.t;  (* printed since the page last took it *)
   lines : string Queue.t;  (* lines of input the page gave, not read yet *)
@@ -15925,11 +15962,15 @@ type run_step =
   | Goes_on of { input : bool; after : float }
 
 let run_start (name : string) (src : string) : (run_session, (pos * string) list) result =
-  match check_source ~layout:false name src with
+  let checked =
+    for_page @@ fun () ->
+    let c = checked_page name src in
+    stop_on_errors_and_unused ();
+    Option.get c
+  in
+  match checked with
   | Error e -> Error e
-  | Ok _ ->
-      let main = with_websockets (parse (lex name src)) in
-      let c = check main in
+  | Ok c ->
       let session = { out = Buffer.create 256; lines = Queue.create (); input_ended = false; code = ref None } in
       let print line = Buffer.add_string session.out line; Buffer.add_char session.out '\n' in
       input_source := (fun () -> if Queue.is_empty session.lines then None else Some (Queue.pop session.lines));

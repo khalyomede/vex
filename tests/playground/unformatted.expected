@@ -1,0 +1,13 @@
+== check ==
+7:1 This file is not formatted: press Format to rewrite it.
+This line would read:
+return match await Output.log(message = "It runs.") {
+left: todos 0, errors 0, unused names 0
+== run ==
+It runs.
+exit 0
+left: todos 0, errors 0, unused names 0
+== run again ==
+It runs.
+exit 0
+left: todos 0, errors 0, unused names 0

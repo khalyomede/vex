@@ -1,0 +1,128 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import Sender
+from vex import String
+
+// Each place where a type parameter of a function's own is found: anywhere in a parameter,
+// or in the result, taken from where it goes.
+type Label {
+    text: String
+}
+
+type Box<T> {
+    value: T
+}
+
+function Label.new<T>(text: String, items: List<T>): Label {
+    variable size: Integer = items.length()
+
+    return Label { text = "${text} ${size}" }
+}
+
+function (label: Label) in_list<T>(items: List<T>): Integer {
+    return items.length()
+}
+
+function (label: Label) in_map<T>(items: Map<String, T>): Integer {
+    return items.length()
+}
+
+function (label: Label) in_entry<T>(entry: Entry<String, T>): String {
+    return entry.key
+}
+
+function (label: Label) in_maybe<T>(item: Maybe<T>): String {
+    return match item {
+        Maybe.Some -> "some"
+        Maybe.None -> "none"
+    }
+}
+
+function (label: Label) in_result<T>(item: Result<T, OverflowError>): String {
+    return match item {
+        Result.Ok -> "ok"
+        Result.Error -> "error"
+    }
+}
+
+function (label: Label) in_function<T>(test: function (item: T): Boolean): String {
+    return "taken"
+}
+
+function (label: Label) from_function<T>(make: function (): T): Box<T> {
+    return Box(value = make())
+}
+
+function (label: Label) from_async_function<T>(make: async function (): T): String {
+    return "given"
+}
+
+function (label: Label) in_type<T>(box: Box<List<T>>): Integer {
+    return box.value.length()
+}
+
+function (label: Label) in_sender<T>(sender: Sender<T>): String {
+    return "sender"
+}
+
+function (label: Label) to_list<T>(): List<T> {
+    return List<T>()
+}
+
+function (label: Label) to_maybe<T>(): Maybe<T> {
+    return Maybe.None
+}
+
+function (label: Label) to_result<T>(): Result<List<T>, OverflowError> {
+    return Result.Ok(value = List<T>())
+}
+
+function Label.to_box<T>(): Box<List<T>> {
+    return Box(value = List<T>())
+}
+
+variable label: Label = Label(text = "label", items = [1, 2])
+variable list: Integer = label.in_list(items = ["a", "b"])
+variable map: Integer = label.in_map(items = ["a": 1])
+variable entry: String = label.in_entry(entry = Entry(key = "key", value = 1))
+variable maybe: String = label.in_maybe(item = Maybe.Some(value = 1))
+variable result: String = label.in_result(item = 1.plus(value = 2))
+variable test: String = label.in_function(test = function (item: Integer): Boolean { return Boolean.True })
+variable made: Box<Integer> = label.from_function(make = function (): Integer { return 7 })
+variable later: String = label.from_async_function(make = async function (): Integer { return 7 })
+variable held: Integer = label.in_type(box = Box(value = [1, 2, 3]))
+variable channel: Channel<Integer> = Channel<Integer>(capacity = 1)
+variable sender: String = label.in_sender(sender = channel.sender())
+variable numbers: List<Integer> = label.to_list()
+variable texts: List<String> = label.to_list()
+variable none: Maybe<Integer> = label.to_maybe()
+variable listed: Result<List<Integer>, OverflowError> = label.to_result()
+variable box: Box<List<String>> = Label.to_box()
+
+variable absent: String = match none {
+    Maybe.Some(value: Integer) -> value.to_string()
+    Maybe.None -> "none"
+}
+
+variable size: Integer = match listed {
+    Result.Ok(items: List<Integer>) -> items.length()
+    Result.Error -> 1
+}
+
+variable empty: List<Integer> = [numbers.length(), texts.length(), box.value.length()]
+variable zeros: String = empty.map(with = function (length: Integer): String { return length.to_string() }).join(separator = "")
+
+return match await Output.log(message = "${label.text}, ${list} ${map} ${entry} ${maybe} ${result} ${test}, ${made.value} ${later} ${held} ${sender}, ${absent} ${size} ${zeros}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,38 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+// The function to write names the type parameters of the type, or it would not compile.
+type Pair<First, Second> {
+    first: First
+    second: Second
+}
+
+type Box<T> {
+    value: T
+}
+
+function (box: Box<T>) to_string(prefix: String): String {
+    return prefix
+}
+
+type Money {
+    cents: Integer
+}
+
+variable pair: Pair<Integer, String> = Pair(first = 1, second = "a")
+variable box: Box<Integer> = Box(value = 1)
+variable money: Money = Money(cents = 5)
+variable none: String = "${pair}"
+variable swapped: Pair<String, Integer> = pair.swap()
+variable wrong: String = "${box}"
+variable plain: String = "${money}"
+variable more: Money = money.double()
+
+return match await Output.log(message = none) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

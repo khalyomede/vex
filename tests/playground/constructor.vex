@@ -1,0 +1,27 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import Result
+from vex import String
+
+// Refused by the new the compiler runs. The program is not formatted: only Check says it.
+type LowError implements Error {
+    value: Integer
+}
+
+function (error: LowError) message(): String {
+    return "${error.value} is never right"
+}
+
+type Level {
+    value: Integer
+}
+
+function Level.new(value: Integer): Result<Level, LowError> {
+    return Result.Error(value = LowError(value = value))
+}
+
+variable level: Level   =   Level(value = 7)
+
+return 0

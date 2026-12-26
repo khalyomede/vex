@@ -1,0 +1,27 @@
+== check ==
+4:17 List is imported but never used. Remove this import.
+14:31 T appears in no parameter of count(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+20:27 Expected Integer, but this is String.
+22:44 "label" is a Label, which has no to_string(), so it cannot go inside "${...}".
+To choose how it reads, write:
+function (label: Label) to_string(): String { ... }
+left: todos 1, errors 0, unused names 0
+== run ==
+4:17 List is imported but never used. Remove this import.
+14:31 T appears in no parameter of count(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+20:27 Expected Integer, but this is String.
+22:44 "label" is a Label, which has no to_string(), so it cannot go inside "${...}".
+To choose how it reads, write:
+function (label: Label) to_string(): String { ... }
+left: todos 1, errors 0, unused names 0
+== run again ==
+4:17 List is imported but never used. Remove this import.
+14:31 T appears in no parameter of count(), nor in its result, so no call can tell what it stands for.
+Use it in a parameter or in the result, or remove it.
+20:27 Expected Integer, but this is String.
+22:44 "label" is a Label, which has no to_string(), so it cannot go inside "${...}".
+To choose how it reads, write:
+function (label: Label) to_string(): String { ... }
+left: todos 1, errors 0, unused names 0
