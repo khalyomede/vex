@@ -6728,13 +6728,20 @@ and check_block ctx env ~unused (stmts : stmt list) (close : pos) (expected : ty
    runs between its spawn and its await, since leaving early would lose its result. A
    spawn is the whole value of a variable, an item of a list that is, or what the function
    given to map returns, for a list of tasks; a task is used only by its await (see infer).
-   The body is walked in the order it runs, with the tasks not awaited yet. Anonymous
-   functions are their own functions, walked apart. *)
+   The body is walked in the order it runs, with the tasks not awaited yet: those a list has
+   started, while its next items are worked out, have no name yet, "". Anonymous functions
+   are their own functions, walked apart. *)
 let rec check_tasks (body : Typed.stmt list) =
   let task_ty (e : Typed.expr) = match e.ty with T_task _ | T_list (T_task _) -> true | _ -> false in
   let awaited = ref [] in
   let quoted names = String.concat ", " (List.map (fun (n, _) -> "\"" ^ n ^ "\"") names) in
   let plural l one many = if List.length l = 1 then one else many in
+  let named = List.filter (fun (n, _) -> n <> "") in
+  let started l =
+    sprintf "once the %s, and %s would be lost"
+      (plural l "task before it in this list has started" "tasks before it in this list have started")
+      (plural l "its result" "their results")
+  in
   let spawn_place pos =
     fail pos
       "spawn starts a task that must be awaited in this function, so it is the whole value of a variable:\n\
@@ -6751,7 +6758,9 @@ let rec check_tasks (body : Typed.stmt list) =
         Some (if task_ty e then p @ [ (name, npos) ] else p)
     | Typed.Expr_stmt e | Typed.Yield e -> Some (expr pending e)
     | Typed.Return (p, e) ->
-        let left = expr pending e in
+        let all = expr pending e in
+        let left = named all in
+        if all <> [] && left = [] then fail p (sprintf "This return leaves %s.\nPut the match in a variable above the list." (started all));
         if left <> [] then
           fail p
             (sprintf "This return leaves before the %s %s %s awaited, and %s result would be lost. Await %s first."
@@ -6763,7 +6772,7 @@ let rec check_tasks (body : Typed.stmt list) =
     match e.desc with
     | Typed.Spawn call -> expr pending call
     | Typed.List_lit items when task_ty e ->
-        List.fold_left (fun p (i : Typed.expr) -> match i.desc with Typed.Spawn call -> expr p call | _ -> spawn_place i.pos) pending items
+        named (List.fold_left (fun p (i : Typed.expr) -> match i.desc with Typed.Spawn call -> ("", i.pos) :: expr p call | _ -> spawn_place i.pos) pending items)
     | Typed.Method (r, "map", [ { value = { desc = Typed.Lambda l; _ }; _ } ]) when task_ty e ->
         let p = expr pending r in
         spawning l.l_body;
@@ -6791,13 +6800,19 @@ let rec check_tasks (body : Typed.stmt list) =
         awaited := x :: !awaited;
         List.remove_assoc x pending
     | Typed.Try inner ->
-        let p = expr pending inner in
+        let all = expr pending inner in
+        let p = named all in
+        if all <> [] && p = [] then
+          fail e.pos
+            (sprintf "This try could leave the function %s.\n\
+                      Put what it gives in a variable above the list, or match the error by hand here instead."
+               (started all));
         if p <> [] then
           fail e.pos
             (sprintf "This try could leave the function before the %s %s %s awaited, and %s result would be lost.\n\
                       Match the error by hand here instead, or await %s before."
                (plural p "task" "tasks") (quoted p) (plural p "is" "are") (plural p "its" "their") (plural p "it" "them"));
-        p
+        all
     | Typed.Match (s, arms) -> (
         let p = expr pending s in
         let outs =

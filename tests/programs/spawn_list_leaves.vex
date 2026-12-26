@@ -1,0 +1,61 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Label {
+    text: String
+}
+
+async function (label: Label) load(item: Integer): Integer {
+    return item
+}
+
+// The first task has started when this try may leave.
+async function (label: Label) tried(): Result<Integer, OverflowError> {
+    variable all: List<Task<Integer>> = [spawn label.load(item = 1), spawn label.load(item = try 1.plus(value = 1))]
+    variable got: List<Integer> = await all.all()
+
+    return Result.Ok(value = got.length())
+}
+
+async function (label: Label) tried_in_arm(): Result<Integer, OverflowError> {
+    variable all: List<Task<Integer>> = [spawn label.load(item = 1), spawn label.load(item = 2), spawn label.load(item = match label.text.is_empty() {
+        Boolean.True -> 1
+        Boolean.False -> try 1.plus(value = 1)
+    })]
+
+    variable got: List<Integer> = await all.all()
+
+    return Result.Ok(value = got.length())
+}
+
+async function (label: Label) returned(): Integer {
+    variable all: List<Task<Integer>> = [spawn label.load(item = 1), spawn label.load(item = match label.text.is_empty() {
+        Boolean.True -> 2
+        Boolean.False -> {
+            return 5
+        }
+    })]
+
+    variable got: List<Integer> = await all.all()
+
+    return got.length()
+}
+
+// A task with a name is told first.
+async function (label: Label) named(): Result<Integer, OverflowError> {
+    variable one: Task<Integer> = spawn label.load(item = 9)
+    variable all: List<Task<Integer>> = [spawn label.load(item = 1), spawn label.load(item = try 1.plus(value = 1))]
+    variable got: List<Integer> = await all.all()
+    variable last: Integer = await one
+
+    return 1.plus(value = last)
+}
+
+return 0

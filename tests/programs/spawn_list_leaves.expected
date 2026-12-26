@@ -1,0 +1,18 @@
+spawn_list_leaves.vex:21:94
+This try could leave the function once the task before it in this list has started, and its result would be lost.
+Put what it gives in a variable above the list, or match the error by hand here instead.
+
+spawn_list_leaves.vex:30:26
+This try could leave the function once the tasks before it in this list have started, and their results would be lost.
+Put what it gives in a variable above the list, or match the error by hand here instead.
+
+spawn_list_leaves.vex:42:13
+This return leaves once the task before it in this list has started, and its result would be lost.
+Put the match in a variable above the list.
+
+spawn_list_leaves.vex:54:94
+This try could leave the function before the task "one" is awaited, and its result would be lost.
+Match the error by hand here instead, or await it before.
+
+4 errors.
+(does not compile)

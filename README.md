@@ -1279,7 +1279,7 @@ No task can be forgotten, and so no error can be lost either. The compiler check
 
 - **a task is awaited where it was spawned**: it lives only in the variables of the function that spawned it, so it cannot be returned, put in a field or in another list, given to a function, or used in an anonymous function;
 - **it is awaited once, on every path**: a task left unawaited when a `return` leaves, or awaited in only some arms of a `match`, does not compile, and neither does a second `await` of it;
-- **no `try` runs between a `spawn` and its `await`**, since leaving early would lose the task's result: match the error by hand there, or await the task first. The limit of the `await` itself, `await task(within = ...)`, is no exception;
+- **no `try` runs between a `spawn` and its `await`**, since leaving early would lose the task's result: match the error by hand there, or await the task first. The limit of the `await` itself, `await task(within = ...)`, is no exception, nor is a list of `spawn`, from its second item on;
 - **a list of tasks is awaited all at once**, with `await tasks.all()`, never one item at a time.
 
 Any async call can be spawned, your own functions and the built-in ones like [`Clock.sleep`](#sleep-clock) or [`File.content`](#content-file), but not a `match`: put it in an async function, and spawn that one. A task never runs on another core: tasks spread over the CPU's cores are planned for a later version.

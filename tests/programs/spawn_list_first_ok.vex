@@ -1,0 +1,56 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Label {
+    text: String
+}
+
+async function (label: Label) load(item: Integer): Integer {
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    return item
+}
+
+// No task has started when the first item is worked out: it may leave.
+async function (label: Label) go(more: Integer): Result<List<Integer>, OverflowError> {
+    variable all: List<Task<Integer>> = [spawn label.load(item = try more.plus(value = match label.text.is_empty() {
+        Boolean.True -> 2
+        Boolean.False -> {
+            return Result.Ok(value = [50])
+        }
+    })), spawn label.load(item = await label.load(item = 3)), spawn label.load(item = match more.plus(value = 1) {
+        Result.Ok(value: Integer) -> value
+        Result.Error -> 0
+    })]
+
+    return Result.Ok(value = await all.all())
+}
+
+async function (label: Label) shown(more: Integer): List<Integer> {
+    variable all: Result<List<Integer>, OverflowError> = await label.go(more = more)
+
+    return match all {
+        Result.Ok(items: List<Integer>) -> items
+        Result.Error -> [0]
+    }
+}
+
+variable all: List<Integer> = await Label(text = "").shown(more = 1)
+variable failed: List<Integer> = await Label(text = "").shown(more = 9223372036854775807)
+variable left: List<Integer> = await Label(text = "c").shown(more = 1)
+variable right: Boolean = [all, failed, left].equals(value = [[3, 3, 2], [0], [50]])
+
+return match right {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}
