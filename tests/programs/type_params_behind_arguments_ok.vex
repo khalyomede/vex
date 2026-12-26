@@ -1,0 +1,140 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Task
+
+// Behind await, try, spawn or again, the arguments of a call say first what its type parameters
+// are, and where its value goes says the others. An argument that needs its type too, like
+// Maybe.None or another generic call, then takes it from there.
+type Label {
+    text: String
+}
+
+type Circle {
+    radius: Integer
+}
+
+type Square {
+    side: Integer
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+contract Named {
+    name(): String
+}
+
+type Dog implements Named {
+    age: Integer
+}
+
+function (dog: Dog) name(): String {
+    return "dog"
+}
+
+type LoadError implements Error {
+    code: Integer
+}
+
+function (error: LoadError) message(): String {
+    return "gone"
+}
+
+function (label: Label) none<T>(): List<T> {
+    return List<T>()
+}
+
+async function (label: Label) load<T>(): List<T> {
+    return List<T>()
+}
+
+async function (label: Label) keep<T>(items: List<T>, last: Maybe<T>): Result<List<T>, LoadError> {
+    return match last {
+        Maybe.Some(value: T) -> Result.Ok(value = items.append(value = value))
+        Maybe.None -> Result.Ok(value = items)
+    }
+}
+
+async function (label: Label) first<T>(items: List<T>, other: T): T {
+    return match items.first() {
+        Maybe.Some(value: T) -> value
+        Maybe.None -> other
+    }
+}
+
+async function (label: Label) failing<T>(items: List<T>): Result<T, LoadError> {
+    return Result.Error(value = LoadError(code = items.length()))
+}
+
+function (label: Label) show(shape: Shape): String {
+    return match shape {
+        Circle -> "circle ${shape.radius}"
+        Square -> "square ${shape.side}"
+    }
+}
+
+async function (label: Label) shape(): Result<Shape, LoadError> {
+    return await label.failing(items = List<Shape>())
+}
+
+async function (label: Label) run(): Result<String, LoadError> {
+    variable nothing: List<Integer> = try await label.keep(items = label.none(), last = Maybe.None)
+    variable one: List<Integer> = try await label.keep(items = List<Integer>(), last = Maybe.Some(value = 1))
+    variable two: List<Integer> = try await label.keep(items = await label.load(), last = Maybe.Some(value = 2))
+    variable nested: List<Integer> = try await label.keep(items = try await label.keep(items = try await label.keep(items = label.none(), last = Maybe.None), last = Maybe.None), last = Maybe.Some(value = 3))
+
+    variable chosen: List<Integer> = try await label.keep(items = [1, 2], last = match nested.is_empty() {
+        Boolean.True -> Maybe.None
+        Boolean.False -> nested.first()
+    })
+
+    variable matched: List<Integer> = try await label.keep(last = match nested.is_empty() {
+        Boolean.True -> Maybe.None
+        Boolean.False -> Maybe.Some(value = 4)
+    }, items = match nested.is_empty() {
+        Boolean.True -> List<Integer>()
+        Boolean.False -> label.none()
+    })
+
+    variable task: Task<Result<List<String>, LoadError>> = spawn label.keep(items = label.none(), last = Maybe.None)
+    variable texts: Result<List<String>, LoadError> = await task
+    variable kept: List<String> = try texts
+
+    // Here T is Circle, which the arguments say: the value goes in a Shape then.
+    variable circles: List<Circle> = [Circle(radius = 1)]
+    variable shape: Shape = await label.first(items = circles, other = Circle(radius = 2))
+    variable named: Named = await label.first(items = List<Dog>(), other = Dog(age = 3))
+
+    // Here T is Shape: only the place says it.
+    variable missing: String = match await label.shape() {
+        Result.Ok(value: Shape) -> label.show(shape = value)
+        Result.Error(error: LoadError) -> error.message()
+    }
+
+    variable described: String = label.show(shape = shape)
+    variable called: String = named.name()
+    variable sizes: List<Integer> = [nothing.length(), one.length(), two.length(), nested.length(), chosen.length(), matched.length(), kept.length()]
+    variable shown: String = sizes.map(with = function (size: Integer): String { return size.to_string() }).join(separator = " ")
+
+    return Result.Ok(value = "${shown}, ${described}, ${called}, ${missing}")
+}
+
+variable shown: String = match await Label(text = "a").run() {
+    Result.Ok(value: String) -> value
+    Result.Error(error: LoadError) -> error.message()
+}
+
+return match await Output.log(message = shown) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

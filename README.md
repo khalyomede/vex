@@ -2990,7 +2990,7 @@ variable first: String = match titles.first() {
 }
 ```
 
-The compiler works out what each type parameter stands for, from the arguments, or from where the value goes: in `variable titles: Page<String> = Page.empty()`, `T` is `String`. When nothing tells it, write the types after the name: `Page<String>.empty()`.
+The compiler works out what each type parameter stands for, from the arguments, or from where the value goes: in `variable titles: Page<String> = Page.empty()`, `T` is `String`. A call behind `await`, `try` or `spawn` finds it there too: in `variable titles: Page<String> = try await Page.load()`, `T` is `String`. When nothing tells it, write the types after the name: `Page<String>.empty()`.
 
 > [!NOTE]
 > Nothing is guessed: if `T` cannot be worked out, the program does not compile and the message says where to write it.

@@ -1,0 +1,24 @@
+function_of_generic_type.vex:18:31
+new builds a Pair from nothing, so it has no receiver. Write: function Pair<First, Second>.new(...): ...
+
+function_of_generic_type.vex:22:25
+new builds a Money from nothing, so it has no receiver. Write: function Money.new(...): ...
+
+function_of_generic_type.vex:26:40
+Pair has no function "make". To add one, write:
+function Pair<First, Second>.make(...): Type { ... }
+
+function_of_generic_type.vex:27:41
+Pair<Integer, String> has no function "make". To add one, write:
+function Pair<First, Second>.make(...): Type { ... }
+
+function_of_generic_type.vex:28:55
+Pair<Integer, List<String>> has no function "load". To add one, write:
+function Pair<First, Second>.load(...): Type { ... }
+
+function_of_generic_type.vex:29:25
+Money has no function "make". To add one, write:
+function Money.make(...): Type { ... }
+
+6 errors.
+(does not compile)

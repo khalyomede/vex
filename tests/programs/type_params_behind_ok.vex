@@ -1,0 +1,234 @@
+platform console
+
+from vex import Boolean
+from vex import Entry
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Task
+
+// A call behind await, try, spawn or again takes its type parameters from where its value
+// goes, like a call alone does.
+type Label {
+    text: String
+}
+
+type LoadError implements Error {
+    text: String
+}
+
+function (error: LoadError) message(): String {
+    return error.text
+}
+
+type Page<T> {
+    items: List<T>
+    size: Integer
+}
+
+function Page<T>.new(size: Integer): Result<Page<T>, LoadError> {
+    return match size.is_less_than(value = 0) {
+        Boolean.True -> Result.Error(value = LoadError(text = "a page has no negative size"))
+        Boolean.False -> Result.Ok(value = Page { items = List<T>(), size = size })
+    }
+}
+
+async function Page<T>.load(size: Integer): Page<T> {
+    return Page { items = List<T>(), size = size }
+}
+
+async function (page: Page<T>) emptied<U>(): Page<U> {
+    return await Page.load(size = page.size)
+}
+
+type Pair<A, B> {
+    first: A
+    second: B
+}
+
+type Report {
+    numbers: List<Integer>
+    texts: Maybe<List<String>>
+}
+
+function (label: Label) try_none<T>(): Result<List<T>, LoadError> {
+    return Result.Ok(value = List<T>())
+}
+
+async function (label: Label) load<T>(): List<T> {
+    return List<T>()
+}
+
+async function (label: Label) try_load<T>(): Result<List<T>, LoadError> {
+    return Result.Ok(value = List<T>())
+}
+
+async function (label: Label) fail_with<T>(text: String): Result<T, LoadError> {
+    return Result.Error(value = LoadError(text = "${label.text} ${text}"))
+}
+
+async function (label: Label) pair<A, B>(first: A): Result<Pair<A, List<B>>, LoadError> {
+    return Result.Ok(value = Pair(first = first, second = List<B>()))
+}
+
+async function (count: Integer) nothing_yet<T>(): Map<String, T> {
+    return Map<String, T>()
+}
+
+// The function itself, whose T is only in its result.
+async function (label: Label) wait<T>(rounds: String): List<T> {
+    return match rounds.length().is_greater_than(value = 3) {
+        Boolean.True -> List<T>()
+        Boolean.False -> {
+            return again await label.wait(rounds = "${rounds}.")
+        }
+    }
+}
+
+function (label: Label) turn<T>(rounds: String): Maybe<T> {
+    return match rounds.length().is_greater_than(value = 3) {
+        Boolean.True -> Maybe.None
+        Boolean.False -> {
+            return again label.turn(rounds = "${rounds}.")
+        }
+    }
+}
+
+function (label: Label) size(items: List<Integer>): Integer {
+    return items.length()
+}
+
+async function (label: Label) returned(): List<String> {
+    return await label.load()
+}
+
+async function (label: Label) returned_result(): Result<List<String>, LoadError> {
+    return await label.try_load()
+}
+
+// In a variable, an argument, the value of a Result, a Maybe or an Entry, a list, a map, a field.
+async function (label: Label) held(): Result<Report, LoadError> {
+    variable plain: List<Integer> = await label.load()
+    variable tried: List<Integer> = try label.try_none()
+    variable both: List<Integer> = try await label.try_load()
+    variable kept: Result<List<Integer>, LoadError> = await label.try_load()
+    variable result: Result<List<Integer>, LoadError> = Result.Ok(value = await label.load())
+    variable maybe: Maybe<List<Integer>> = Maybe.Some(value = try label.try_none())
+    variable entry: Entry<String, List<Integer>> = Entry(key = "a", value = try await label.try_load())
+    variable lists: List<List<Integer>> = [plain, tried, both, await label.load(), try label.try_none(), try await label.try_load()]
+    variable map: Map<String, List<Integer>> = ["a": await label.load(), "b": try label.try_none()]
+
+    variable sizes: List<Integer> = [
+        label.size(items = await label.load()),
+        label.size(items = try label.try_none()),
+        label.size(items = try await label.try_load()),
+        label.size(items = try kept),
+        label.size(items = try result),
+        lists.length(),
+        map.length(),
+        entry.value.length()
+    ]
+
+    return match maybe {
+        Maybe.Some(items: List<Integer>) -> Result.Ok(value = Report(numbers = sizes.append(value = items.length()), texts = Maybe.Some(value = await label.load())))
+        Maybe.None -> Result.Ok(value = Report(numbers = try await label.try_load(), texts = Maybe.None))
+    }
+}
+
+// In the arms of a match, given at once or with yield. A try that fails still leaves there.
+async function (label: Label) chosen(is_long: Boolean): Result<List<Integer>, LoadError> {
+    variable items: List<Integer> = match is_long {
+        Boolean.True -> await label.load()
+        Boolean.False -> {
+            variable text: String = try await label.fail_with(text = "stopped")
+
+            yield try await label.fail_with(text = text)
+        }
+    }
+
+    return Result.Ok(value = items)
+}
+
+// Tasks: one, those of a list, and those a function given to map spawns.
+async function (label: Label) spawned(): Integer {
+    variable one: Task<List<Integer>> = spawn label.load()
+    variable two: List<Task<List<String>>> = [spawn label.load(), spawn label.returned()]
+    variable many: List<Task<List<Integer>>> = [1, 2, 3].map(with = function (item: Integer): Task<List<Integer>> { return spawn label.load() })
+    variable first: List<Integer> = await one
+    variable texts: List<List<String>> = await two.all()
+    variable numbers: List<List<Integer>> = await many.all()
+
+    return numbers.append(value = first).append(value = [texts.length()]).length()
+}
+
+// Functions of generic types and of built-in ones, a new, and one parameter found in the
+// argument while the other is in the result.
+async function (label: Label) others(wanted: Integer): Result<String, LoadError> {
+    variable page: Page<String> = await Page.load(size = 4)
+    variable named: Page<Integer> = await Page<Integer>.load(size = 5)
+    variable emptied: Page<Boolean> = await page.emptied()
+    variable made: Page<Integer> = try Page(size = wanted)
+    variable counts: Map<String, Boolean> = await 3.nothing_yet()
+    variable pair: Pair<Integer, List<String>> = try await label.pair(first = 7)
+    variable direct: List<String> = await Label(text = "b").load()
+    variable waited: List<Integer> = await label.wait(rounds = "")
+    variable turned: Maybe<Integer> = label.turn(rounds = "")
+
+    variable shown: String = match turned {
+        Maybe.Some -> "some"
+        Maybe.None -> "none"
+    }
+
+    variable sizes: List<Integer> = [page.size, named.size, emptied.size, made.size, pair.first, counts.length(), direct.length(), waited.length()]
+    variable numbers: String = sizes.map(with = function (number: Integer): String { return number.to_string() }).join(separator = " ")
+
+    return Result.Ok(value = "${shown} ${numbers}")
+}
+
+// In anonymous functions too.
+async function (label: Label) anonymous(): Result<List<Integer>, LoadError> {
+    variable loaded: List<List<Integer>> = await [1, 2].map(with = async function (item: Integer): List<Integer> {
+        variable items: List<Integer> = await label.load()
+
+        return items.append(value = item)
+    })
+
+    variable twice: List<List<Integer>> = await loaded.map(with = async function (items: List<Integer>): List<Integer> { return await label.load() })
+
+    return Result.Ok(value = [loaded.length(), twice.length()])
+}
+
+async function (label: Label) run(): Result<String, LoadError> {
+    variable report: Report = try await label.held()
+    variable chosen: List<Integer> = try await label.chosen(is_long = Boolean.True)
+
+    variable stopped: String = match await label.chosen(is_long = Boolean.False) {
+        Result.Ok -> "not stopped"
+        Result.Error(error: LoadError) -> error.message()
+    }
+
+    variable texts: List<String> = await label.returned()
+    variable result: List<String> = try await label.returned_result()
+    variable spawned: Integer = await label.spawned()
+    variable others: String = try await label.others(wanted = 6)
+    variable anonymous: List<Integer> = try await label.anonymous()
+    variable numbers: List<Integer> = report.numbers.append(value = chosen.length()).append(value = texts.length()).append(value = result.length()).append(value = spawned).append(value = anonymous.length())
+    variable shown: String = numbers.map(with = function (number: Integer): String { return number.to_string() }).join(separator = " ")
+
+    return Result.Ok(value = "${shown}, ${stopped}, ${others}")
+}
+
+variable shown: String = match await Label(text = "a").run() {
+    Result.Ok(value: String) -> value
+    Result.Error(error: LoadError) -> error.message()
+}
+
+return match await Output.log(message = shown) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

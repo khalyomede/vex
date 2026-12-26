@@ -1,0 +1,57 @@
+type_params_behind_wrong.vex:81:45
+The compiler cannot tell what T stands for in this call to label.try_load. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+type_params_behind_wrong.vex:86:37
+The compiler cannot tell what T stands for in this call to label.try_none. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+type_params_behind_wrong.vex:91:36
+The compiler cannot tell what T stands for in this call to label.load. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+type_params_behind_wrong.vex:92:37
+The compiler cannot tell what T stands for in this call to label.load. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+type_params_behind_wrong.vex:93:45
+The compiler cannot tell what T stands for in this call to label.load. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+type_params_behind_wrong.vex:100:37
+Expected List<Integer>, but this is List<String>.
+
+type_params_behind_wrong.vex:101:36
+Expected Maybe<Shape>, but this is Maybe<Circle>. Only a single value is given as its union.
+Give this one the type Maybe<Shape> where it is made.
+
+type_params_behind_wrong.vex:102:64
+There is no variable named "nowhere".
+
+type_params_behind_wrong.vex:103:101
+Expected Integer, but this is String.
+
+type_params_behind_wrong.vex:110:49
+This call is async and is never awaited, so it never runs. Write: try await ...
+
+type_params_behind_wrong.vex:111:47
+Only an async call can be awaited, but this is List<Integer>.
+
+type_params_behind_wrong.vex:112:48
+spawn starts an async call as a task, which goes on while this function does, but this is List<Integer>.
+Call it directly, without spawn.
+
+type_params_behind_wrong.vex:113:40
+Only a Result can be tried, but this is Page<Integer>.
+Every argument is written in the code, so the compiler already checked this value: it cannot fail. Remove 'try'.
+
+type_params_behind_wrong.vex:120:35
+This 'try' can pass on LoadError, but the function "other_error" can only fail with OverflowError.
+Handle this error with 'match', or declare a union that holds both and return Result<..., OtherErrorError>:
+union OtherErrorError {
+    OverflowError
+    LoadError
+}
+
+14 errors.
+(does not compile)

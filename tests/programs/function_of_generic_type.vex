@@ -1,0 +1,31 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import String
+
+// A function to write names the type parameters its type was declared with, or it would not
+// compile.
+type Pair<First, Second> {
+    first: First
+    second: Second
+}
+
+type Money {
+    cents: Integer
+}
+
+function (couple: Pair<A, B>) new(first: A): Pair<A, B> {
+    return couple
+}
+
+function (money: Money) new(cents: Integer): Money {
+    return money
+}
+
+variable made: Pair<Integer, String> = Pair.make(first = 1)
+variable named: Pair<Integer, String> = Pair<Integer, String>.make(first = 1)
+variable awaited: Pair<Integer, List<String>> = await Pair<Integer, List<String>>.load()
+variable money: Money = Money.make(cents = made.first)
+
+return 0

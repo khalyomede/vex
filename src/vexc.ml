@@ -4041,8 +4041,11 @@ let snake_of name =
     name;
   Buffer.contents b
 
+(* The type n as its functions name it, with the type parameters it declares: "Box<T>". *)
+let with_params u n = show_ty (T_user (n, List.map (fun p -> T_param p) (params_of u n)))
+
 (* The receiver of a function of the type n, to suggest one: "box: Box<T>". *)
-let receiver_of u n = sprintf "%s: %s" (snake_of n) (show_ty (T_user (n, List.map (fun p -> T_param p) (params_of u n))))
+let receiver_of u n = sprintf "%s: %s" (snake_of n) (with_params u n)
 
 (* "next_year" -> "NextYearError", to suggest a union name. *)
 let union_name_for fname =
@@ -4147,9 +4150,22 @@ let distinct_keys (entries : Typed.expr list) =
       | None -> Hashtbl.add seen id key.pos)
     entries
 
-(* While a value is checked against a type, a generic call can take its type arguments
-   from it: in variable page: Page<Book> = Page.empty(), T is Book. *)
-let expected_hint : (expr * ty) option ref = ref None
+(* Where the value being checked goes, so the type it must have there. A generic call can take
+   its type parameters from it: in variable page: Page<Book> = Page.empty(), T is Book. *)
+type place = {
+  placed : expr;
+  wants : ty;
+  first : bool;  (* whether it says what a type parameter is before the arguments do, or after them *)
+}
+
+let place : place option ref = ref None
+
+(* The value e is what await, try, spawn or again makes of a call: the place of e says what
+   the call must give, from what e must be. The arguments of the call are asked first. *)
+let place_call (e : expr) (call : expr) wants =
+  match !place with
+  | Some p when p.placed == e -> Option.iter (fun t -> place := Some { placed = call; wants = t; first = false }) (wants p.wants)
+  | _ -> ()
 
 (* Matches a type written with parameters against a known one, adding what each
    parameter stands for: List<T> against List<Book> gives T = Book. *)
@@ -4598,8 +4614,8 @@ and infer_desc ctx env e : Typed.desc * ty =
               let run_now = List.for_all (fun a -> is_literal a.value) args in
               (* The place it goes to is then a Page<Book>, not a Result, and says what T is. *)
               let known =
-                match (!expected_hint, f.ret) with
-                | Some (h, expected), T_result (v, _) when run_now && h == e -> unify f.type_params [] v expected
+                match (!place, f.ret) with
+                | Some p, T_result (v, _) when run_now && p.placed == e && p.first -> unify f.type_params [] v p.wants
                 | _ -> []
               in
               let call, ret = call_function ctx env e f name ~known args in
@@ -4688,8 +4704,7 @@ and infer_desc ctx env e : Typed.desc * ty =
           unless_broken te.tname m;
           fail e.pos
             (did_you_mean m (functions_of ctx.statics te.tname)
-               (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" shown m
-                  (match te.targs with [] -> te.tname | _ -> sprintf "%s<%s>" te.tname (String.concat ", " (List.map (fun _ -> "T") te.targs))) m))
+               (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" shown m (with_params u te.tname) m))
       | (T_list _ | T_map _ | T_set _) when m = "empty" ->
           fail e.pos (sprintf "An empty %s is written with what it will hold: %s()" (String.lowercase_ascii te.tname) shown)
       | T_list _ | T_map _ | T_set _ ->
@@ -4706,7 +4721,7 @@ and infer_desc ctx env e : Typed.desc * ty =
            sprintf "%s is a function of %s values, so it is called on a value: value.%s(...)." m n m
          else
            did_you_mean m (functions_of ctx.statics n)
-             (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m n m))
+             (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m (with_params ctx.unions n) m))
   | Static (n, v, _) when Hashtbl.mem ctx.unions.enums n ->
       if not (has_variant ctx.unions n v) then no_variant ctx.unions e.pos n v;
       fail e.pos
@@ -4929,7 +4944,12 @@ and infer_desc ctx env e : Typed.desc * ty =
       fail e.pos
         (did_you_mean m [ "parse_json"; "json" ] @@ sprintf "%s takes no type written after its name: only parse_json<Type>() and json<Type>() do. The types of other functions come from their arguments, or from where the value goes." m)
   | Method (receiver, m, args) -> (
+      let before = !place in
       let value = infer ctx env receiver in
+      (* The arguments of the receiver had places of their own. *)
+      (match before with
+       | Some p when p.placed == e && !place != before -> place := Some { p with first = false }
+       | _ -> ());
       (match value.ty with
        | T_async _ -> fail receiver.pos "This call is async and is never awaited, so it never runs. Write: (await ...).function(...)"
        | _ -> ());
@@ -5165,11 +5185,13 @@ and infer_desc ctx env e : Typed.desc * ty =
           | T_list (T_task t) as lt -> (Typed.Await (All_tasks (typed pos lt (Typed.Var x))), T_list t)
           | _ -> assert false)
       | _ -> (
+          place_call e inner Option.some;
           let call = infer ctx env inner in
           match call.ty with
           | T_async t -> (Typed.Await (Async_call call), t)
           | t -> fail inner.pos (sprintf "Only an async call can be awaited, but this is %s." (show_ty t))))
   | Spawn inner -> (
+      place_call e inner (function T_task t -> Some t | _ -> None);
       let call = infer ctx env inner in
       match call.ty with
       | T_async t -> (Typed.Spawn call, T_task t)
@@ -5195,6 +5217,7 @@ and infer_desc ctx env e : Typed.desc * ty =
                  (String.capitalize_ascii (fn_label f)))
         | _ -> inner
       in
+      place_call e inner Option.some;
       let next = infer ctx env inner in
       if not (calls_itself f (match next.desc with Typed.Await (Async_call call) -> call | _ -> next)) then
         fail call.pos
@@ -5219,6 +5242,8 @@ and infer_desc ctx env e : Typed.desc * ty =
               (sprintf "'try' can only be used in a function that returns a Result, but %s returns %s."
                  (fn_label f) (show_ty t))
       in
+      (* A Result of that value. Its error, not known here, has no type parameter to find. *)
+      place_call e inner (fun t -> Some (T_result (t, T_nothing)));
       let tried = infer ctx env inner in
       match tried.ty with
       | T_result (v, err) ->
@@ -5371,7 +5396,7 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
   | List_lit items, T_list t -> given (Typed.List_lit (List.map (fun item -> check ctx env item t) items))
   | List_lit [], t -> fail e.pos (sprintf "Expected %s, but this is an empty list." (show_full ctx.unions t))
   | _ -> (
-      expected_hint := Some (e, expected);
+      place := Some { placed = e; wants = expected; first = true };
       let x = infer ctx env e in
       let t = x.ty and u = ctx.unions in
       match (t, expected) with
@@ -5793,28 +5818,53 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
     Typed.arg list * (string * ty) list * ty =
   let sol = ref known in
   let unsolved t = List.exists (fun p -> (not (List.mem_assoc p !sol)) && mentions p t) tparams in
-  (match !expected_hint with
-   | Some (h, x) when h == e && unsolved ret -> sol := unify tparams !sol ret x
-   | _ -> ());
+  let goes_to = match !place with Some p when p.placed == e && unsolved ret -> Some p | _ -> None in
   (* A value that takes its type from where it goes: [] or [:]. *)
   let needs_expected (x : expr) = match x.desc with List_lit [] | Map_lit [] -> true | _ -> false in
   let type_of = found_in params in
-  List.iter
-    (fun a ->
-      match type_of a.arg_name with
-      | Some pt when unsolved pt && not (needs_expected a.value) ->
-          let at =
-            match a.value.desc with
-            | Lambda l ->
-                T_func
-                  ( l.l_async,
-                    List.map (fun (n, _, te) -> (n, resolve ctx.unions te)) l.l_params,
-                    resolve ctx.unions l.l_ret )
-            | _ -> (infer_value ctx env a.value).ty
-          in
-          sol := unify tparams !sol pt at
-      | _ -> ())
-    args;
+  let ask_args () =
+    List.iter
+      (fun a ->
+        match type_of a.arg_name with
+        | Some pt when unsolved pt && not (needs_expected a.value) ->
+            let at =
+              match a.value.desc with
+              | Lambda l ->
+                  T_func
+                    ( l.l_async,
+                      List.map (fun (n, _, te) -> (n, resolve ctx.unions te)) l.l_params,
+                      resolve ctx.unions l.l_ret )
+              | _ -> (infer_value ctx env a.value).ty
+            in
+            sol := unify tparams !sol pt at
+        | _ -> ())
+      args
+  in
+  (match goes_to with
+   | None -> ask_args ()
+   | Some { wants; first = true; _ } ->
+       sol := unify tparams !sol ret wants;
+       ask_args ()
+   | Some { wants; first = false; _ } ->
+       let listed = !errors and to_run = !(ctx.pending) and uses = !(ctx.generic_uses) in
+       let failed =
+         match ask_args () with
+         | () -> None
+         | exception ((Compile_error _ | Compile_errors _ | Already_reported) as failed) -> Some failed
+       in
+       if Option.is_none failed && !errors == listed then sol := unify tparams !sol ret wants
+       else
+         (* An argument may itself take its type from where it goes, like Maybe.None or another
+            generic call: the place says it, then the arguments are asked again. *)
+         let found = unify tparams known ret wants in
+         if found == known then Option.iter raise failed
+         else begin
+           errors := listed;
+           ctx.pending := to_run;
+           ctx.generic_uses := uses;
+           sol := found;
+           ask_args ()
+         end);
   (match List.find_opt (fun p -> not (List.mem_assoc p !sol)) tparams with
    | Some p ->
        fail e.pos
@@ -6445,7 +6495,7 @@ and check_program (prog : program) : checked =
   in
   let check_type_params f =
     let tps n = params_of unions n in
-    let shape n = sprintf "%s<%s>" n (String.concat ", " (tps n)) in
+    let shape = with_params unions in
     (match f.owner with
      | Receiver (rname, _, rty) when tps rty.tname <> [] ->
          if List.length rty.targs <> List.length (tps rty.tname) then
@@ -6518,10 +6568,7 @@ and check_program (prog : program) : checked =
             let it = one_or lost "it" "them" in
             let nowhere, where =
               if m = "new" then (sprintf "in no parameter of %s.new()" n, "in a parameter")
-              else
-                ( sprintf "in no parameter of %s(), nor in its result" (if f.on = None then n ^ "." ^ m else m),
-                  (* What await gives does not take its type from where it goes. *)
-                  if is_async then "in a parameter" else "in a parameter or in the result" )
+              else (sprintf "in no parameter of %s(), nor in its result" (if f.on = None then n ^ "." ^ m else m), "in a parameter or in the result")
             in
             fail ppos
               (sprintf "%s %s, so no call can tell what %s for.\nUse %s %s, or remove %s." (names lost)
@@ -6549,7 +6596,7 @@ and check_program (prog : program) : checked =
           fail f.fpos
             (sprintf
                "new builds a %s from nothing, so it has no receiver. Write: function %s.new(...): ..."
-               rty.tname rty.tname)
+               rty.tname (with_params unions rty.tname))
       | Receiver (rname, rpos, rty) ->
           check_lowercase rpos "Receiver" rname;
           let n = declared_type rty.tpos rty in

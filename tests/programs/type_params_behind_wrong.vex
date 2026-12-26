@@ -1,0 +1,125 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+
+// Behind await, try or spawn, a call says what is wrong like it does alone: when nothing says
+// what a type parameter is, when an argument says something else, and when the call is not
+// one that can be awaited, tried or spawned.
+type Label {
+    text: String
+}
+
+type LoadError implements Error {
+    code: Integer
+}
+
+function (error: LoadError) message(): String {
+    return "gone"
+}
+
+type Page<T> {
+    items: List<T>
+}
+
+function Page<T>.new(size: Integer): Result<Page<T>, LoadError> {
+    return match size.is_less_than(value = 0) {
+        Boolean.True -> Result.Error(value = LoadError(code = size))
+        Boolean.False -> Result.Ok(value = Page { items = List<T>() })
+    }
+}
+
+type Circle {
+    radius: Integer
+}
+
+type Square {
+    side: Integer
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+function (label: Label) none<T>(): List<T> {
+    return List<T>()
+}
+
+function (label: Label) try_none<T>(): Result<List<T>, LoadError> {
+    return Result.Ok(value = List<T>())
+}
+
+async function (label: Label) load<T>(): List<T> {
+    return List<T>()
+}
+
+async function (label: Label) try_load<T>(): Result<List<T>, LoadError> {
+    return Result.Ok(value = List<T>())
+}
+
+async function (label: Label) keep<T>(items: List<T>, last: Maybe<T>): List<T> {
+    return match last {
+        Maybe.Some(value: T) -> items.append(value = value)
+        Maybe.None -> items
+    }
+}
+
+async function (label: Label) some<T>(item: T): Maybe<T> {
+    return Maybe.Some(value = item)
+}
+
+// Nothing before these calls says what T is.
+async function (label: Label) unknown(): Result<Integer, LoadError> {
+    variable matched: Integer = match await label.try_load() {
+        Result.Ok(value: List<Integer>) -> value.length()
+        Result.Error -> 0
+    }
+
+    variable alone: Integer = match label.try_none() {
+        Result.Ok(value: List<Integer>) -> value.length()
+        Result.Error -> 0
+    }
+
+    variable size: Integer = await label.load().length()
+    variable other: Integer = await label.load()
+    variable started: List<Integer> = spawn label.load()
+
+    return Result.Ok(value = matched)
+}
+
+// An argument says it, and is right or wrong as before.
+async function (label: Label) told(): Integer {
+    variable texts: List<Integer> = await label.keep(items = ["a"], last = Maybe.None)
+    variable shape: Maybe<Shape> = await label.some(item = Circle(radius = 1))
+    variable missing: List<Integer> = await label.keep(items = nowhere, last = Maybe.None)
+    variable last: List<Integer> = await label.keep(items = label.none(), last = Maybe.Some(value = "a"))
+
+    return texts.length()
+}
+
+// These calls are not what they are used as.
+async function (label: Label) misused(): Result<Integer, LoadError> {
+    variable never_awaited: List<Integer> = try label.try_load()
+    variable not_async: List<Integer> = await label.none()
+    variable task: Task<List<Integer>> = spawn label.none()
+    variable page: Page<Integer> = try Page(size = 1)
+
+    return Result.Ok(value = never_awaited.length())
+}
+
+// The error passed on is still checked.
+function (label: Label) other_error(): Result<List<Integer>, OverflowError> {
+    variable all: List<Integer> = try label.try_none()
+
+    return Result.Ok(value = all)
+}
+
+return 0
