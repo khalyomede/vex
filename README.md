@@ -1274,7 +1274,7 @@ No task can be forgotten, and so no error can be lost either. The compiler check
 - **no `try` runs between a `spawn` and its `await`**, since leaving early would lose the task's result: match the error by hand there, or await the task first. The limit of the `await` itself, `await task(within = ...)`, is no exception;
 - **a list of tasks is awaited all at once**, with `await tasks.all()`, never one item at a time.
 
-Any async call can be spawned, your own functions and the built-in ones like [`Clock.sleep`](#sleep-clock) or [`File.content`](#content-file). A task never runs on another core: tasks spread over the CPU's cores are planned for a later version.
+Any async call can be spawned, your own functions and the built-in ones like [`Clock.sleep`](#sleep-clock) or [`File.content`](#content-file), but not a `match`: put it in an async function, and spawn that one. A task never runs on another core: tasks spread over the CPU's cores are planned for a later version.
 
 A task can be given a limit: `await task(within = ...)` gives what the task gave, or a `TimeoutError` once the limit is over. The task is then cancelled the way Ctrl-C stops a program: where it waits, or gives the others a turn, freeing what it holds and the tasks it spawned. It never goes on with its result thrown away, since an error it gave later would vanish.
 
@@ -2354,6 +2354,28 @@ variable greeted: Result<Nothing, OutputError> = await ada.greet()
 
 > [!NOTE]
 > [try](#error-bubbling-try) passes an error on to the caller, instead of handling it with `match`.
+
+An `await` before a `match` is the same as an `await` in each of its arms, so every arm gives an async call:
+
+```typescript
+from vex import Boolean
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+variable name: String = "Ada"
+variable greeted: Result<Nothing, OutputError> = await match name.is_empty() {
+  Boolean.True -> Output.log(message = "Hello, whoever you are")
+  Boolean.False -> Output.log(message = "Hello ${name}")
+}
+
+return match greeted {
+  Result.Ok -> 0
+  Result.Error -> 1
+}
+```
 
 To run several async calls at once, start each one as a [task](#tasks).
 

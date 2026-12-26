@@ -1,0 +1,24 @@
+await_match_wrong.vex:23:25
+This last step calls the function "loop" again, so the function is a loop. Say so: make the arm a block that leaves with again, like:
+... -> { return again await ... }
+
+await_match_wrong.vex:31:21
+Only an async call can be awaited, but this is String.
+The await before the match waits for what each arm gives. Write it only in the arms that need it: ... -> await ...
+
+await_match_wrong.vex:38:15
+Only an async call can be awaited, but this is String.
+The await before the match waits for what each arm gives. Write it only in the arms that need it: ... -> await ...
+
+await_match_wrong.vex:43:21
+Expected Integer, but this is String.
+
+await_match_wrong.vex:44:22
+Expected Integer, but this is String.
+
+await_match_wrong.vex:49:22
+Only an async call can be awaited, and Nothing is not one.
+The await before the match waits for what each arm gives. Write it only in the arms that need it: ... -> await ...
+
+6 errors.
+(does not compile)

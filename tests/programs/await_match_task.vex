@@ -1,0 +1,24 @@
+platform console
+
+from vex import Boolean
+from vex import String
+from vex import Task
+
+// A task awaited in some arms only.
+type Label {
+    text: String
+}
+
+async function (label: Label) load(): String {
+    return label.text
+}
+
+variable label: Label = Label(text = "abc")
+variable task: Task<String> = spawn label.load()
+
+variable got: String = await match label.text.is_empty() {
+    Boolean.True -> task
+    Boolean.False -> label.load()
+}
+
+return 0

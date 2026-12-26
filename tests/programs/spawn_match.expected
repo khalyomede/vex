@@ -1,0 +1,13 @@
+spawn_match.vex:19:36
+spawn starts an async call as a task, but this is a match. Put the match in an async function, where each arm
+awaits its call, and start that one: variable page: Task<...> = spawn ...
+
+spawn_match.vex:26:63
+spawn starts an async call as a task, but this is a match. Put the match in an async function, where each arm
+awaits its call, and start that one: variable page: Task<...> = spawn ...
+
+spawn_match.vex:32:18
+spawn starts an async call as a task, but this is a match. Start the call of each arm instead: ... -> spawn ...
+
+3 errors.
+(does not compile)

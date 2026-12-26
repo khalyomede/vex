@@ -1,0 +1,277 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import DivisionByZeroError
+from vex import Duration
+from vex import DurationUnit
+from vex import File
+from vex import FileContentError
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Path
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+// await match ... { ... } waits for what each arm gives, like an await in each arm.
+type Label {
+    text: String
+}
+
+type Circle {
+    name: String
+}
+
+type Square {
+    name: String
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+union ReadError {
+    OverflowError
+    DivisionByZeroError
+}
+
+async function (label: Label) load(): String {
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    return "loaded ${label.text}"
+}
+
+async function (label: Label) read(more: Integer): Result<Integer, OverflowError> {
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    return label.text.length().plus(value = more)
+}
+
+async function (label: Label) divide(by: Integer): Result<Integer, DivisionByZeroError> {
+    return 7.remainder(value = by)
+}
+
+async function (label: Label) none<T>(): List<T> {
+    return List<T>()
+}
+
+async function (label: Label) circle(): Circle {
+    return Circle(name = "circle ${label.text}")
+}
+
+async function (label: Label) square(): Square {
+    return Square(name = "square ${label.text}")
+}
+
+async function (circle: Circle) load(): String {
+    return "a ${circle.name}"
+}
+
+async function (square: Square) load(): String {
+    return "a ${square.name}"
+}
+
+// Matches one inside the other, blocks, and what a block makes before its yield.
+async function (label: Label) nested(deep: Boolean): String {
+    variable suffix: String = "of ${label.text}"
+
+    return await match label.text.is_empty() {
+        Boolean.True -> Label(text = "nothing").load()
+        Boolean.False -> match deep {
+            Boolean.True -> {
+                variable longer: String = "${label.text} deep ${suffix}"
+
+                yield match longer.is_empty() {
+                    Boolean.True -> label.load()
+                    Boolean.False -> Label(text = longer).load()
+                }
+            }
+            Boolean.False -> label.load()
+        }
+    }
+}
+
+// An arm can leave the function, by a return or by a try.
+async function (label: Label) total(more: Integer): Result<Integer, OverflowError> {
+    variable shown: String = "${label.text} ${more}"
+
+    variable read: Integer = try await match label.text.is_empty() {
+        Boolean.True -> {
+            return Result.Ok(value = 0)
+        }
+        Boolean.False -> {
+            variable next: Integer = try more.plus(value = 1)
+
+            yield Label(text = shown).read(more = next)
+        }
+    }
+
+    return read.plus(value = 100)
+}
+
+// And it can start the next round of a loop.
+async function (label: Label) rounds(left: Integer, done: Integer): Result<Integer, OverflowError> {
+    variable next: Integer = try left.minus(value = 1)
+    variable more: Integer = try done.plus(value = 1)
+
+    return await match left.equals(value = 0) {
+        Boolean.True -> label.read(more = done)
+        Boolean.False -> {
+            return again await label.rounds(left = next, done = more)
+        }
+    }
+}
+
+// Inside an arm naming a type, the value has it.
+async function (label: Label) shown(shape: Shape): String {
+    return await match shape {
+        Circle -> shape.load()
+        Square -> shape.load()
+    }
+}
+
+// An anonymous function awaits one too, and an arm calls the function it is given.
+async function (label: Label) each(with: async function (text: String): String): List<String> {
+    return await [label.text, ""].map(with = async function (text: String): String {
+        return await match text.is_empty() {
+            Boolean.True -> Label(text = "no ${label.text}").load()
+            Boolean.False -> with(text = text)
+        }
+    })
+}
+
+function (label: Label) number(result: Result<Integer, OverflowError>): String {
+    return match result {
+        Result.Ok(value: Integer) -> value.to_string()
+        Result.Error(error: OverflowError) -> error.message()
+    }
+}
+
+async function (label: Label) say(line: String): Integer {
+    variable said: Result<Nothing, OutputError> = await Output.log(message = line)
+
+    return match said {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+}
+
+variable label: Label = Label(text = "abc")
+variable empty: Label = Label(text = "")
+variable deep: String = await label.nested(deep = Boolean.True)
+variable flat: String = await label.nested(deep = Boolean.False)
+variable nothing: String = await empty.nested(deep = Boolean.True)
+variable nested: Integer = await label.say(line = "${deep}, ${flat}, ${nothing}")
+variable read: Result<Integer, OverflowError> = await label.total(more = 5)
+variable left: Result<Integer, OverflowError> = await empty.total(more = 5)
+variable failed: Result<Integer, OverflowError> = await label.total(more = 9223372036854775807)
+variable read_text: String = label.number(result = read)
+variable left_text: String = label.number(result = left)
+variable failed_text: String = label.number(result = failed)
+variable totals: Integer = await label.say(line = "${read_text}, ${left_text}, ${failed_text}")
+variable looped: Result<Integer, OverflowError> = await label.rounds(left = 1000, done = 0)
+variable looped_text: String = label.number(result = looped)
+variable rounds: Integer = await label.say(line = looped_text)
+
+// The arms give types of one union, and errors of one union.
+variable shape: Shape = await match label.text.is_empty() {
+    Boolean.True -> label.circle()
+    Boolean.False -> label.square()
+}
+
+variable shown: String = await label.shown(shape = shape)
+variable shapes: Integer = await label.say(line = shown)
+
+variable either: Result<Integer, ReadError> = await match label.text.is_empty() {
+    Boolean.True -> label.read(more = 1)
+    Boolean.False -> label.divide(by = 0)
+}
+
+variable error_text: String = match either {
+    Result.Ok -> "read"
+    Result.Error(error: ReadError) -> error.message()
+}
+
+variable errors: Integer = await label.say(line = error_text)
+
+variable texts: List<String> = await label.each(with = async function (text: String): String {
+    return await match text.is_empty() {
+        Boolean.True -> label.load()
+        Boolean.False -> Label(text = "given ${text}").load()
+    }
+})
+
+variable joined: String = texts.join(separator = ", ")
+variable given: Integer = await label.say(line = joined)
+
+// As an argument, a value matched, and with a type only the place knows.
+variable length: Result<Integer, OverflowError> = await Label(text = await match label.text.is_empty() {
+    Boolean.True -> label.load()
+    Boolean.False -> Label(text = "argument").load()
+}).read(more = 0)
+
+variable length_text: String = label.number(result = length)
+variable argument: Integer = await label.say(line = length_text)
+
+variable none: List<Integer> = await match label.text.is_empty() {
+    Boolean.True -> label.none()
+    Boolean.False -> label.none()
+}
+
+variable matched: String = match await match none.is_empty() {
+    Boolean.True -> label.read(more = 0)
+    Boolean.False -> label.read(more = 1)
+} {
+    Result.Ok(value: Integer) -> value.to_string()
+    Result.Error -> "failed"
+}
+
+variable values: Integer = await label.say(line = matched)
+
+// Built-in functions wait too, in a match that stands alone and in others.
+await match label.text.is_empty() {
+    Boolean.True -> Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+    Boolean.False -> Clock.sleep(duration = Duration(value = 2, unit = DurationUnit.Milliseconds))
+}
+
+variable file: Result<String, FileContentError> = await match label.text.is_empty() {
+    Boolean.True -> File(path = Path(value = "one.txt")).content()
+    Boolean.False -> File(path = Path(value = "two.txt")).content()
+}
+
+variable logged: Result<Nothing, OutputError> = await match file {
+    Result.Ok(content: String) -> Output.log(message = content)
+    Result.Error(error: FileContentError) -> Output.log(message = error.message())
+}
+
+// And tasks, which each arm awaits.
+variable task: Task<String> = spawn label.load()
+
+variable awaited: Result<String, TimeoutError> = await match label.text.is_empty() {
+    Boolean.True -> task(within = Duration(value = 5, unit = DurationUnit.Seconds))
+    Boolean.False -> task(within = Duration(value = 10, unit = DurationUnit.Seconds))
+}
+
+variable awaited_text: String = match awaited {
+    Result.Ok(value: String) -> "the task ${value}"
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+variable tasks: Integer = await label.say(line = awaited_text)
+variable codes: List<Integer> = [nested, totals, rounds, shapes, errors, given, argument, values, tasks]
+variable said: Boolean = codes.equals(value = [0, 0, 0, 0, 0, 0, 0, 0, 0])
+
+return match logged {
+    Result.Ok -> match said {
+        Boolean.True -> 0
+        Boolean.False -> 1
+    }
+    Result.Error -> 1
+}

@@ -4027,6 +4027,19 @@ let rec returned_matches (e : expr) =
            arms
   | _ -> []
 
+(* await match ... { ... } waits for what each arm gives: it is the same match, with an await
+   in each arm. One written there starts before its call, and one put there, where it does. *)
+let awaiting_arms (matched : expr) =
+  let awaited e = { e with desc = Await e } in
+  let arm (a : arm) =
+    { a with
+      body =
+        (match a.body with
+         | Value e -> Value (awaited e)
+         | Block (ss, close) -> Block (List.map (function Yield (p, e) -> Yield (p, awaited e) | s -> s) ss, close)) }
+  in
+  match matched.desc with Match (x, arms) -> { matched with desc = Match (x, List.map arm arms) } | _ -> matched
+
 (* The expressions of the parser's tree, each one its own, however alike two are. *)
 module Exprs = Hashtbl.Make (struct
   type t = expr
@@ -4200,12 +4213,16 @@ let rec written_value (e : expr) =
   | Text [ Lit text ] -> Option.value ~default:"value" (quoted text)
   | _ -> "value"
 
+(* How to start as one task what the arms of a match call. *)
+let match_in_a_function =
+  "Put the match in an async function, where each arm\n\
+   awaits its call, and start that one: variable page: Task<...> = spawn ..."
+
 (* An async call giving [t] where a task, or a list of tasks, is [expected]. *)
 let never_spawned ctx (call : expr) t expected =
   fail call.pos
     (if ctx.no_spawn then
-       "This call is async, and no task can start in an arm of a match. Put the match in an async function, where each arm\n\
-        awaits its call, and start that one: variable page: Task<...> = spawn ..."
+       "This call is async, and no task can start in an arm of a match. " ^ match_in_a_function
      else
        match expected with
        | T_task _ -> "This call is async and is never started, so it never runs. Add 'spawn' before it, to start it as a task."
@@ -5445,7 +5462,12 @@ and infer_desc ctx env e : Typed.desc * ty =
                | Some (c, _) -> sprintf "%s. Declare it: %s(...)\n%s promises it, so declare it there too: async %s(...)" can_only start c f.fname
                | None -> sprintf "%s. Declare it: %s(...)" can_only start)
            | None -> "'await' cannot be used here.");
+      let of_match = "The await before the match waits for what each arm gives. Write it only in the arms that need it: ... -> await ..." in
       match inner.desc with
+      | Match _ ->
+          let each = infer ctx env (awaiting_arms inner) in
+          (each.desc, each.ty)
+      | Nothing_value when e.pos = inner.pos -> fail e.pos ("Only an async call can be awaited, and Nothing is not one.\n" ^ of_match)
       (* A task, or a list of tasks all at once: what the tasks give. *)
       | Var x when (match Scope.find x env with Some (T_task _) -> true | _ -> false) -> (
           match Option.get (Scope.find x env) with
@@ -5471,12 +5493,22 @@ and infer_desc ctx env e : Typed.desc * ty =
           let call = infer ctx env inner in
           match call.ty with
           | T_async t -> (Typed.Await (Async_call call), t)
-          | t -> fail inner.pos (sprintf "Only an async call can be awaited, but this is %s." (show_ty t))))
+          | t ->
+              fail inner.pos
+                (sprintf "Only an async call can be awaited, but this is %s.%s" (show_ty t)
+                   (if e.pos = inner.pos then "\n" ^ of_match else ""))))
   | Spawn inner -> (
       (* Where no task goes, the call is still told what it would give without spawn. *)
       place_call e inner (function T_task t | t -> Some t);
       let call = infer ctx env inner in
       match call.ty with
+      | T_async _ when (match inner.desc with Match _ -> true | _ -> false) ->
+          fail inner.pos
+            ("spawn starts an async call as a task, but this is a match. "
+             ^ match ctx.ret_ty with
+               (* What the function given to map returns: a spawn in each arm (see check_tasks). *)
+               | T_task _ -> "Start the call of each arm instead: ... -> spawn ..."
+               | _ -> match_in_a_function)
       | T_async t -> (Typed.Spawn call, T_task t)
       | t ->
           fail inner.pos
@@ -5675,6 +5707,7 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
   | Variant (enum, variant, _), _ when enum = "Result" ->
       fail e.pos (sprintf "'%s.%s' is not a variant of Result." enum variant)
   | Match (scrutinee, arms), _ -> given (check_match ctx env e scrutinee arms (Some expected)).desc
+  | Await ({ desc = Match _; _ } as matched), _ when ctx.async_ok -> given (check ctx env (awaiting_arms matched) expected).desc
   | List_lit [], T_list _ -> fail e.pos (sprintf "An empty list is written with what it will hold: %s()" (show_ty expected))
   | List_lit items, T_list t -> given (Typed.List_lit (List.map (fun item -> check ctx env item t) items))
   | List_lit [], t -> fail e.pos (sprintf "Expected %s, but this is an empty list." (show_full ctx.unions t))

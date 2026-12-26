@@ -1,0 +1,38 @@
+platform console
+
+from vex import Boolean
+from vex import List
+from vex import String
+from vex import Task
+
+// A task runs one call: no match is spawned as a whole, whatever its arms do.
+type Label {
+    text: String
+}
+
+async function (label: Label) load(): String {
+    return label.text
+}
+
+variable label: Label = Label(text = "abc")
+
+variable one: Task<String> = spawn match label.text.is_empty() {
+    Boolean.True -> label.load()
+    Boolean.False -> {
+        return 1
+    }
+}
+
+variable two: List<Task<String>> = [spawn label.load(), spawn match label.text.is_empty() {
+    Boolean.True -> label.load()
+    Boolean.False -> label.load()
+}]
+
+variable three: List<Task<String>> = [label].map(with = function (item: Label): Task<String> {
+    return spawn match item.text.is_empty() {
+        Boolean.True -> item.load()
+        Boolean.False -> item.load()
+    }
+})
+
+return 0

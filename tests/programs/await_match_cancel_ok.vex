@@ -1,0 +1,59 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+// A task cancelled where an arm of await match waits: what the arm and the function hold is freed.
+type Label {
+    text: String
+}
+
+async function (label: Label) slow(): String {
+    variable said: String = "slow ${label.text}"
+
+    await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Seconds))
+
+    return said
+}
+
+async function (label: Label) load(): String {
+    variable kept: String = "kept ${label.text}"
+
+    variable got: String = await match label.text.is_empty() {
+        Boolean.True -> label.slow()
+        Boolean.False -> {
+            variable other: String = "other ${kept}"
+
+            yield match other.is_empty() {
+                Boolean.True -> label.slow()
+                Boolean.False -> Label(text = other).slow()
+            }
+        }
+    }
+
+    return "${kept} ${got}"
+}
+
+variable loading: Task<String> = spawn Label(text = "abc").load()
+variable loaded: Result<String, TimeoutError> = await loading(within = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+variable shown: String = match loaded {
+    Result.Ok(text: String) -> text
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+variable said: Result<Nothing, OutputError> = await Output.log(message = shown)
+
+return match said {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

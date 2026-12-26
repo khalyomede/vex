@@ -1,0 +1,3 @@
+await_match_task.vex:19:24
+The task "task" is awaited in some arms of this match and not in others. Await it in each arm, or after the match.
+(does not compile)

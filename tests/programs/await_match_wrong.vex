@@ -1,0 +1,52 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Nothing
+from vex import String
+
+// Each arm of a match awaited as a whole gives an async call, and the messages say where the
+// await goes otherwise.
+type Label {
+    text: String
+}
+
+async function (label: Label) load(): String {
+    return label.text
+}
+
+async function (label: Label) loop(left: Boolean): String {
+    return await match left {
+        Boolean.True -> label.loop(left = Boolean.False)
+        Boolean.False -> label.load()
+    }
+}
+
+variable label: Label = Label(text = "abc")
+
+variable one: String = await match label.text.is_empty() {
+    Boolean.True -> "none"
+    Boolean.False -> label.load()
+}
+
+variable two: String = await match label.text.is_empty() {
+    Boolean.True -> label.load()
+    Boolean.False -> {
+        yield await label.load()
+    }
+}
+
+variable three: Integer = await match label.text.is_empty() {
+    Boolean.True -> label.load()
+    Boolean.False -> label.load()
+}
+
+await match label.text.is_empty() {
+    Boolean.True -> Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Seconds))
+    Boolean.False -> Nothing
+}
+
+return 0
