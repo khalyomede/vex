@@ -3,6 +3,8 @@
 
 CodeMirror.defineSimpleMode("vex", {
   start: [
+    // Only the @todo that vexc --todos lists: it starts its comment, which is alone on its line.
+    { regex: /(\s*\/\/\s*)(@todo)(?= \s*\S)(.*)/, sol: true, token: ["comment", "comment.todo", "comment"] },
     { regex: /\/\/.*/, token: "comment" },
     { regex: /"""/, token: "string", next: "multiline" },
     { regex: /"/, token: "string", next: "string" },

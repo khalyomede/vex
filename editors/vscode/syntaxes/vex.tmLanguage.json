@@ -51,8 +51,24 @@
   ],
   "repository": {
     "comment": {
-      "name": "comment.line.double-slash.vex",
-      "match": "//.*$"
+      "patterns": [
+        {
+          "comment": "// @todo Handle refunds: only the @todo that vexc --todos lists, not another one after it",
+          "match": "^\\s*(//\\s*(@todo)(?= \\s*\\S).*)$",
+          "captures": {
+            "1": {
+              "name": "comment.line.double-slash.vex"
+            },
+            "2": {
+              "name": "keyword.codetag.notation.vex"
+            }
+          }
+        },
+        {
+          "name": "comment.line.double-slash.vex",
+          "match": "//.*$"
+        }
+      ]
     },
     "string": {
       "name": "string.quoted.double.vex",

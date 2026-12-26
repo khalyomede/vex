@@ -151,6 +151,7 @@ main {
 .cm-s-vex .cm-string { color: #a5e3a1; }
 .cm-s-vex .cm-number { color: #f5b971; }
 .cm-s-vex .cm-comment { color: #5f7191; font-style: italic; }
+.cm-s-vex .cm-todo { color: var(--star); }
 .cm-s-vex .cm-operator { color: var(--muted); }
 .error-line { background: rgba(255, 138, 138, 0.1); }
 .error-mark { text-decoration: underline wavy var(--error); text-underline-offset: 3px; }

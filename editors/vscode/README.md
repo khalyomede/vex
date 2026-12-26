@@ -2,7 +2,7 @@
 
 [Vex](../../README.md) in VS Code, the programming language for humans who like to sleep at night:
 
-- **Highlighting**: keywords, types, union variants like `Result.Ok`, functions, named arguments, numbers, comments, and the `${...}` inside texts. It also comments lines with the usual shortcut, and closes brackets and quotes.
+- **Highlighting**: keywords, types, union variants like `Result.Ok`, functions, named arguments, numbers, comments, the `@todo` of a comment that `vexc --todos` lists, and the `${...}` inside texts. It also comments lines with the usual shortcut, and closes brackets and quotes.
 - **Every error as you type**: the compiler checks each file as it is, saved or not, and lists every error in the Problems panel, underlined in the code. A file that belongs to a project is checked through the programs that import it, so a change in one file shows the errors it causes in the others.
 - **Formatting**: "Format Document" puts a file in Vex's one layout, and every `.vex` file is formatted when saved. To turn that off, set `"[vex]": { "editor.formatOnSave": false }` in your settings.
 
