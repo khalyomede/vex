@@ -1,0 +1,38 @@
+~ -> The text is not JSON: expected a value at line 1, column 1. 400, the same
+~[] -> The text is not JSON: expected a value at line 1, column 1. 400, the same
+[~] -> The text is not JSON: expected a value at line 1, column 2. 400, the same
+[]~ -> The text is not JSON: expected the end of the text at line 1, column 3. 400, the same
+[]|~| -> The text is not JSON: expected the end of the text at line 2, column 1. 400, the same
+[{~}] -> The text is not JSON: expected a key in quotes at line 1, column 3. 400, the same
+[{~"a": 1}] -> The text is not JSON: expected a key in quotes at line 1, column 3. 400, the same
+[{"a~": 1}] -> The text is not JSON: a control character in a text must be escaped at line 1, column 5. 400, the same
+[{"a"~: 1}] -> The text is not JSON: expected ":" at line 1, column 6. 400, the same
+[{"a":~ 1}] -> The text is not JSON: expected a value at line 1, column 7. 400, the same
+[{"a": ~1}] -> The text is not JSON: expected a value at line 1, column 8. 400, the same
+[{"a": 1~}] -> The text is not JSON: expected "," or "}" at line 1, column 9. 400, the same
+[{"a": 1~2}] -> The text is not JSON: expected "," or "}" at line 1, column 9. 400, the same
+[{"a": -~}] -> The text is not JSON: expected a digit at line 1, column 9. 400, the same
+[{"a": 1.~}] -> The text is not JSON: expected a digit at line 1, column 10. 400, the same
+[{"a": 1e~}] -> The text is not JSON: expected a digit at line 1, column 10. 400, the same
+[{"a": 1}~] -> The text is not JSON: expected "," or "]" at line 1, column 10. 400, the same
+[{"a": 1},~] -> The text is not JSON: expected a value at line 1, column 11. 400, the same
+[{"a": t~}] -> The text is not JSON: expected a value at line 1, column 8. 400, the same
+[{"a": "x~"}] -> The text is not JSON: a control character in a text must be escaped at line 1, column 10. 400, the same
+[{"a": "a longer text~, of over eight letters"}] -> The text is not JSON: a control character in a text must be escaped at line 1, column 22. 400, the same
+[{"a": "\~"}] -> The text is not JSON: this is not an escape: they are \", \\, \/, \b, \f, \n, \r, \t and \u at line 1, column 9. 400, the same
+[{"a": "\u00~"}] -> The text is not JSON: \u needs four hexadecimal digits at line 1, column 9. 400, the same
+[{"a": "\ud83d~"}] -> The text is not JSON: a high surrogate must be followed by a low one at line 1, column 9. 400, the same
+[{"a": true}, ~] -> The text is not JSON: expected a value at line 1, column 15. 400, the same
+[|  {"é": 1},|  {"é€": 1~}|] -> The text is not JSON: expected "," or "}" at line 3, column 11. 400, the same
+[] -> [] 200, the same
+[{"a": 1, "b": 0.5}]| -> [{"a":1.0,"b":0.5}] 200, the same
+[{"a": 1}, {"b": tr -> The text is not JSON: expected a value at line 1, column 18. 400, the same
+[{"a": 1}, {"b -> The text is not JSON: a text is not closed at line 1, column 15. 400, the same
+[{"a": 1}, {"b\ -> The text is not JSON: this is not an escape: they are \", \\, \/, \b, \f, \n, \r, \t and \u at line 1, column 15. 400, the same
+[{"a": 1}, {"b\u00 -> The text is not JSON: \u needs four hexadecimal digits at line 1, column 15. 400, the same
+[{"a": 0x12 -> The text is not JSON: expected "," or "}" at line 1, column 9. 400, the same
+[{"a": 0123 -> The text is not JSON: expected "," or "}" at line 1, column 9. 400, the same
+[{"a": 12 -> The text is not JSON: expected "," or "}" at line 1, column 10. 400, the same
+[{"a": - -> The text is not JSON: expected a digit at line 1, column 9. 400, the same
+12 -> Expected a list at $, found a number. 400, the same
+exit 0

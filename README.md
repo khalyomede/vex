@@ -3434,6 +3434,8 @@ Reading a line of the console's input, with [Input.line](#line-input) or [next (
 
 The end of the input is not an error: it is `Maybe.None`.
 
+When the input fails, the whole lines read before come first, then the error. The next read asks the system again: a folder fails each time, but another input may go on. The start of a line that came before the failure is not lost: the next read goes on with it, up to its `\n`, or to the end of the input.
+
 [Back to Error handling](#error-handling)
 
 #### JsonError

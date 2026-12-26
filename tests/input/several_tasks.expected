@@ -1,0 +1,24 @@
+== compiled, socket ==
+first: one
+first: Reading the input failed.
+second: two starts
+second: the end
+exit 0
+values alive at the end: 0
+== compiled, terminal ==
+first: one
+first: Reading the input failed.
+second: Reading the input failed.
+exit 0
+values alive at the end: 0
+== run, socket ==
+first: one
+first: Reading the input failed.
+second: two starts
+second: the end
+exit 0
+== run, terminal ==
+first: one
+first: Reading the input failed.
+second: Reading the input failed.
+exit 0

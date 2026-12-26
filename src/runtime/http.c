@@ -313,23 +313,33 @@ static int vex_http_json_type(const char *t) {
   vex_apart_release_text(main);
   return json;
 }
-/* The body of request.json<Book>() as a text to parse, or 0 and the error. A byte 0 is
-   given as a 1, another control character JSON refuses, so the syntax error says where. */
-__attribute__((unused)) static const char *vex_http_json_text(vex_Map headers, vex_Bytes body, VexError *err) {
+/* Whether bytes are UTF-8, where a 0 is a character like another: looked at a part at a time,
+   in a copy where each 0 is a 1. A part ends before the start of a character, which is at most
+   three bytes back in UTF-8. */
+__attribute__((noinline)) static int vex_http_utf8_and_zeros(vex_Bytes b) {
+  unsigned char part[4096];
+  int64_t n;
+  for (const unsigned char *p = b.items, *end = p + b.length; p < end; p += n) {
+    n = end - p;
+    if (n > (int64_t)sizeof part) {
+      n = sizeof part;
+      for (int back = 0; back < 3 && (p[n] & 0xC0) == 0x80; back++) n--;
+    }
+    for (int64_t i = 0; i < n; i++) part[i] = p[i] ? p[i] : 1;
+    if (!vex_utf8(part, n)) return 0;
+  }
+  return 1;
+}
+/* Whether the body of request.json<Book>() can be read as JSON, with vex_json_parse_body: it
+   is said to be, and it is UTF-8. A byte 0 is left for the syntax error, which says where. */
+__attribute__((unused)) static int vex_http_json_ok(vex_Map headers, vex_Bytes body, VexError *err) {
   const char *type = vex_http_map_of(headers, "content-type");
   if (!type || !vex_http_json_type(type)) {
     const char *why = type ? vex_concat(4, vex_json_type_wrong, "\"", type, "\".") : vex_concat(1, vex_json_type_missing);
     *err = (VexError){ VEX_KIND_JsonContentTypeError, 0, (void *)why };
     return 0;
   }
-  Result_String_Error r;
-  if (body.length && memchr(body.items, 0, (size_t)body.length)) {
-    unsigned char *copy = vex_malloc((size_t)body.length);
-    for (int64_t i = 0; i < body.length; i++) copy[i] = body.items[i] ? body.items[i] : 1;
-    r = vex_Bytes_to_string((vex_Bytes){ body.length, copy });
-    free(copy);
-  } else r = vex_Bytes_to_string(body);
-  if (r.ok) return r.value;
+  if (vex_utf8(body.items, body.length) || vex_http_utf8_and_zeros(body)) return 1;
   *err = (VexError){ VEX_KIND_JsonNotUtf8Error, 0, 0 };
   return 0;
 }

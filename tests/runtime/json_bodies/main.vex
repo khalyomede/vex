@@ -1,0 +1,47 @@
+platform console
+
+from vex import Decimal
+from vex import Float
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import Integer
+from vex import JsonBodyError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+enumerable Kind {
+    Small
+    Large
+}
+
+type Node {
+    id: Integer
+    ratio: Float
+    price: Maybe<Decimal>
+    name: Maybe<String>
+    kind: Maybe<Kind>
+    ratios: Maybe<List<Float>>
+    named: Maybe<Map<String, Integer>>
+    next: Maybe<Node>
+}
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost/", body = "{}".to_bytes())
+
+variable said: String = match request.json<Node>() {
+    Result.Ok(node: Node) -> node.to_json()
+    Result.Error(error: JsonBodyError) -> error.message()
+}
+
+variable ratio: String = match "2.5".parse_json<Float>() {
+    Result.Ok(value: Float) -> value.to_json()
+    Result.Error -> "none"
+}
+
+return match await Output.log(message = "${said} ${ratio}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

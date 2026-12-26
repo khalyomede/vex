@@ -1,0 +1,81 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Input
+from vex import InputError
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+union ReadError {
+    OutputError
+    OverflowError
+}
+
+type Reading {
+    failures: Integer
+    failing: Boolean
+}
+
+function (line: String) shown(): String {
+    variable length: Integer = line.length()
+
+    return match length.is_greater_than(value = 100) {
+        Boolean.True -> "a line of ${length}"
+        Boolean.False -> line
+    }
+}
+
+// Reads until the end of the input, or its third failure. A terminal goes on failing until
+// its other side is opened again: this is one failure.
+async function (reading: Reading) go_on(): Result<Nothing, ReadError> {
+    return match await Input.line() {
+        Result.Ok(line: Maybe<String>) -> match line {
+            Maybe.Some(value: String) -> {
+                variable shown: String = value.shown()
+
+                try await Output.log(message = "line: ${shown}")
+
+                return again await Reading(failures = reading.failures, failing = Boolean.False).go_on()
+            }
+            Maybe.None -> {
+                try await Output.log(message = "the end")
+
+                yield Result.Ok
+            }
+        }
+        Result.Error(error: InputError) -> match reading.failing {
+            Boolean.True -> {
+                await Clock.sleep(duration = Duration(value = 5, unit = DurationUnit.Milliseconds))
+
+                return again await reading.go_on()
+            }
+            Boolean.False -> {
+                variable message: String = error.message()
+                variable failures: Integer = try reading.failures.plus(value = 1)
+
+                try await Output.log(message = "error: ${message}")
+
+                yield match failures.equals(value = 3) {
+                    Boolean.True -> Result.Ok
+                    Boolean.False -> {
+                        return again await Reading(failures = failures, failing = Boolean.True).go_on()
+                    }
+                }
+            }
+        }
+    }
+}
+
+return match await Reading(failures = 0, failing = Boolean.False).go_on() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

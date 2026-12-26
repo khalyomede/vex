@@ -66,6 +66,10 @@
 #                                  closed, when a file grows too large, and when it starts
 #                                  with its output, then its input and stderr too, closed;
 #                                  then its notes.txt, when it writes one
+#   tests/input/name/main.vex      a program whose input fails in the middle of a line, as
+#                                  tests/input/failing.c makes it: a socket, then a terminal,
+#                                  whose other side is closed. What it prints and its exit
+#                                  code, compiled then with vexc --run
 #   tests/runtime/name/test.c      the C runtime itself: test.c includes the main.c vexc
 #                                  writes for the folder's main.vex, and prints what it
 #                                  checks; then its exit code, and the values left alive
@@ -446,6 +450,30 @@ for dir in "$root"/tests/output/*/; do
   name=$(basename "$dir")
   copied "$dir" "$work/o_$name"
   check "output $name" "$root/tests/output/$name.expected" "$work/o_$name" main.vex failing_outputs
+done
+
+# failing_inputs <folder> <file>: what the program prints and its exit code for each input
+# that fails, compiled then with vexc --run: both must print the same. One that never ends
+# is stopped after 20 seconds (exit 124).
+failing_inputs() {
+  if [ ! -x "$work/failing" ]; then cc -O1 -o "$work/failing" "$root/tests/input/failing.c" 2>&1; fi
+  (cd "$1" && vexc "$2" 2>&1)
+  for how in compiled run; do
+    if [ $how = compiled ]; then set -- "$1" "$2" "./${2%.vex}"; else set -- "$1" "$2" "vexc --run $2"; fi
+    for input in socket terminal; do
+      echo "== $how, $input =="
+      rm -f "$work/alive"
+      (cd "$1" && VEX_LEAKS="$work/alive" timeout -k 1 20 "$work/failing" $input $3 2>&1; echo "exit $?")
+      [ $how = compiled ] && echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
+    done
+  done
+}
+
+# Programs whose input fails.
+for dir in "$root"/tests/input/*/; do
+  name=$(basename "$dir")
+  copied "$dir" "$work/i_$name"
+  check "input $name" "$root/tests/input/$name.expected" "$work/i_$name" main.vex failing_inputs
 done
 
 # runtime <folder> <file>: test.c built with the runtime vexc wrote for main.vex, what it

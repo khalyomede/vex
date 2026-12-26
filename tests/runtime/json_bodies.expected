@@ -1,0 +1,13 @@
+{"id":-120,"ratio":0.25,"price":12.50,"name":"a é😀 \\ é€😀","kind":"Small","ratios":[0.0,0.0,1.5,100.0,3.0],"named":{"a b":1,"\n":2},"next":{"id":0,"ratio":0.125,"price":null,"name":null,"kind":null,"ratios":null,"named":null,"next":null}}
+cut at each place: 1655 bodies read, 0 wrong
+a byte 0 at each place, then right before the end: 3300 bodies read, 0 wrong
+not UTF-8 at each place, with a byte 0: 1650 bodies read, 0 wrong
+numbers, cut at each place: 445 bodies read, 0 wrong
+long, with letters of several bytes and a byte 0: 1260 bodies read, 0 wrong
+with its head: read, 0.0 times its length held
+in two parts: read, 0.0 times its length held
+in chunks: read, 0.0 times its length held
+of the program: read, 0.0 times its length held
+of the program, shared: read, 1.0 times its length held
+exit 0
+values alive at the end: 0

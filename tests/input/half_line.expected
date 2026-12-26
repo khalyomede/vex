@@ -1,0 +1,32 @@
+== compiled, socket ==
+line: one
+error: Reading the input failed.
+line: two starts
+the end
+exit 0
+values alive at the end: 0
+== compiled, terminal ==
+line: one
+error: Reading the input failed.
+line: two starts, and ends
+line: three
+error: Reading the input failed.
+line: a line of 200000
+error: Reading the input failed.
+exit 0
+values alive at the end: 0
+== run, socket ==
+line: one
+error: Reading the input failed.
+line: two starts
+the end
+exit 0
+== run, terminal ==
+line: one
+error: Reading the input failed.
+line: two starts, and ends
+line: three
+error: Reading the input failed.
+line: a line of 200000
+error: Reading the input failed.
+exit 0

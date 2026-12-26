@@ -1,0 +1,178 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import Float
+from vex import HttpError
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import InvalidHeaderError
+from vex import JsonBodyError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+
+union TryError {
+    OutputError
+    OverflowError
+}
+
+// Bodies read as JSON, some holding a byte 0, which no String holds: the error says where it
+// is. Others end in the middle of something. ~ stands for the byte 0, and | for a new line.
+function (text: String) body(): Bytes {
+    variable codes: List<Integer> = text.to_bytes().to_integers().map(with = function (code: Integer): Integer {
+        return match code.equals(value = 126) {
+            Boolean.True -> 0
+            Boolean.False -> match code.equals(value = 124) {
+                Boolean.True -> 10
+                Boolean.False -> code
+            }
+        }
+    })
+
+    return match Bytes.from_integers(integers = codes) {
+        Result.Ok(bytes: Bytes) -> bytes
+        Result.Error -> text.to_bytes()
+    }
+}
+
+type Trying {
+    texts: List<String>
+}
+
+function (trying: Trying) told(read: Result<List<Map<String, Float>>, JsonBodyError>): String {
+    return match read {
+        Result.Ok(value: List<Map<String, Float>>) -> value.to_json()
+        Result.Error(error: JsonBodyError) -> error.message()
+    }
+}
+
+function (text: String) request(): Result<HttpRequest, InvalidHeaderError> {
+    return HttpRequest(method = HttpMethod.Post, url = "http://localhost:18102/", body = text.body()).with_header(name = HttpHeader.ContentType, value = "application/json")
+}
+
+// What the request gives, then the server's answer to it, which has the same body: both must
+// say the same.
+async function (trying: Trying) try_one(text: String): String {
+    return match text.request() {
+        Result.Ok(request: HttpRequest) -> {
+            variable built: String = trying.told(read = request.json<List<Map<String, Float>>>())
+
+            variable answered: String = match await request.send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
+                Result.Ok(response: HttpResponse) -> {
+                    variable code: Integer = response.status().code()
+                    variable received: String = trying.told(read = response.json<List<Map<String, Float>>>())
+
+                    variable same: String = match received.equals(value = built) {
+                        Boolean.True -> "the same"
+                        Boolean.False -> received
+                    }
+
+                    yield "${code}, ${same}"
+                }
+                Result.Error(error: HttpError) -> error.message()
+            }
+
+            yield "${text} -> ${built} ${answered}"
+        }
+        Result.Error(error: InvalidHeaderError) -> error.message()
+    }
+}
+
+async function (trying: Trying) try_all(index: Integer): Result<Nothing, TryError> {
+    return match trying.texts.get(index = index) {
+        Maybe.Some(text: String) -> {
+            try await Output.log(message = await trying.try_one(text = text))
+
+            return again await trying.try_all(index = try index.plus(value = 1))
+        }
+        Maybe.None -> Result.Ok
+    }
+}
+
+variable texts: List<String> = """
+    ~
+    ~[]
+    [~]
+    []~
+    []|~|
+    [{~}]
+    [{~"a": 1}]
+    [{"a~": 1}]
+    [{"a"~: 1}]
+    [{"a":~ 1}]
+    [{"a": ~1}]
+    [{"a": 1~}]
+    [{"a": 1~2}]
+    [{"a": -~}]
+    [{"a": 1.~}]
+    [{"a": 1e~}]
+    [{"a": 1}~]
+    [{"a": 1},~]
+    [{"a": t~}]
+    [{"a": "x~"}]
+    [{"a": "a longer text~, of over eight letters"}]
+    [{"a": "\~"}]
+    [{"a": "\u00~"}]
+    [{"a": "\ud83d~"}]
+    [{"a": true}, ~]
+    [|  {"é": 1},|  {"é€": 1~}|]
+    []
+    [{"a": 1, "b": 0.5}]|
+    [{"a": 1}, {"b": tr
+    [{"a": 1}, {"b
+    [{"a": 1}, {"b\
+    [{"a": 1}, {"b\u00
+    [{"a": 0x12
+    [{"a": 0123
+    [{"a": 12
+    [{"a": -
+    12
+    """.split(separator = """
+
+
+    """)
+
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18102, max_connections = 10, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    variable status: HttpStatus = match request.json<List<Map<String, Float>>>() {
+        Result.Ok -> HttpStatus.Ok
+        Result.Error -> HttpStatus.BadRequest
+    }
+
+    return HttpResponse.bytes(status = status, content = request.body(), content_type = "application/json")
+})
+
+variable tried: Result<Nothing, TryError> = await Trying(texts = texts).try_all(index = 0)
+
+await stop.now()
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match tried {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -12,7 +12,7 @@
 #define VEX_BODY_AT_ONCE (1 << 18)
 typedef struct {
   vex_Bytes bytes;      /* what was read of it, items being 0 before it starts and once it is taken */
-  size_t room, most;    /* how many bytes its block holds, and will hold at most */
+  size_t room, most;    /* how many bytes its block holds, and will hold at most, and one more */
   uint64_t max;         /* the size of the largest body */
   uint64_t left;        /* how many bytes come before the next chunk, or the end */
   uint64_t around;      /* in a request: how many bytes came that are not the body's, nor needed to cut it */
@@ -25,9 +25,9 @@ static void vex_body_drop(vex_Body *B) {
   if (B->bytes.items) vex_http_bytes_release(B->bytes);
   memset(B, 0, sizeof *B);
 }
-/* The body's block, made for size bytes. */
+/* The body's block, made for size bytes, and the 0 that will follow them. */
 static void vex_body_resize(vex_Body *B, size_t size) {
-  B->bytes.items = vex_resize(B->bytes.items, size);
+  B->bytes.items = vex_resize(B->bytes.items, size + 1);
   B->room = size;
 }
 /* How many of the bytes left can go in the body's block, which grows when it is full. */
@@ -130,7 +130,7 @@ static int vex_body_start(vex_Body *B, const char **from, const char *e) {
   B->most = B->chunked ? B->max : B->left;
   B->at = B->chunked ? VEX_AT_SIZE : VEX_AT_DATA_CR;
   B->room = room < B->most ? room : B->most;
-  B->bytes = (vex_Bytes){ 0, vex_alloc(B->room) };
+  B->bytes = (vex_Bytes){ 0, vex_alloc(B->room + 1) };
   return vex_body_take(B, from, e);
 }
 /* Reads more of the body, right into its block; with chunks, what follows the end of this
@@ -155,10 +155,15 @@ static int vex_body_more(vex_Body *B, int fd, char *after, size_t size, const ch
   *end = after + ((size_t)n - k);
   return vex_body_take(B, rest, *end);
 }
-/* The whole body, given to the program. */
+/* The whole body, given to the program. A 0 follows it, so request.json<Book>() reads it where
+   it is: the room of its block, 0 for any other Bytes, says so (but over 4 GB, where it does
+   not fit). */
 static vex_Bytes vex_body_give(vex_Body *B) {
-  if (B->room > (size_t)B->bytes.length) vex_body_resize(B, (size_t)B->bytes.length);
+  size_t length = (size_t)B->bytes.length;
+  if (B->room > length) vex_body_resize(B, length);
   vex_Bytes bytes = B->bytes;
+  bytes.items[length] = 0;
+  if (length < UINT32_MAX) vex_head(bytes.items)->room = (uint32_t)length + 1;
   memset(B, 0, sizeof *B);
   return bytes;
 }

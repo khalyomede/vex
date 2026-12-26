@@ -101,7 +101,7 @@ typedef struct { const char *key; int64_t index; } vex_JsonStep;
    out. An object with a key twice comes before anything wrong inside it, so it replaces
    what was found there. */
 struct vex_JsonIn {
-  const char *at, *end;         /* where reading is, and the 0 that ends the text */
+  const char *at, *end;         /* where reading is, and the 0 after the text: a body may hold others */
   const char *problem, *problem_at;
   int depth;                    /* how many lists and objects are open */
   int kind;                     /* the error of a value that does not fit, or 0 */
@@ -808,9 +808,9 @@ __attribute__((cold, noinline)) static VexError vex_json_error(vex_JsonIn *in, c
   }
   return (VexError){ in->kind, 0, (void *)vex_out_done(o) };
 }
-/* Reads the whole text into out, a value of type t: 1, or 0 with the error. */
-static int vex_json_parse(const char *text, void *out, const vex_JsonType *t, VexError *err) {
-  vex_JsonIn in = { .at = text, .end = text + strlen(text) };
+/* Reads a whole text, which a 0 follows, into out, a value of type t: 1, or 0 with the error. */
+static int vex_json_whole(const char *text, size_t length, void *out, const vex_JsonType *t, VexError *err) {
+  vex_JsonIn in = { .at = text, .end = text + length };
   vex_json_space(&in);
   int ok = t->read(&in, out, t);
   vex_json_space(&in);
@@ -823,5 +823,26 @@ static int vex_json_parse(const char *text, void *out, const vex_JsonType *t, Ve
   free(in.steps);
   free(in.others);
   free(in.plain);
+  return ok;
+}
+/* text.parse_json<Book>() */
+__attribute__((unused)) static int vex_json_parse(const char *text, void *out, const vex_JsonType *t, VexError *err) {
+  return vex_json_whole(text, strlen(text), out, t, err);
+}
+/* request.json<Book>(), once vex_http_json_ok said that the body is UTF-8; alone is whether
+   nothing else uses the request. A body that came from the network is read where it is, since
+   a 0 follows it (see vex_body_give). One that the program made has none: its block grows by
+   one byte when nothing else uses it either, and it is read in a copy otherwise. */
+__attribute__((unused)) static int vex_json_parse_body(vex_Bytes *body, int alone, void *out, const vex_JsonType *t, VexError *err) {
+  size_t length = (size_t)body->length;
+  const char *copy = 0;
+  if (vex_head(body->items)->room <= length) {
+    if (alone && vex_only_user(body->items)) {
+      body->items = vex_resize(body->items, length + 1);
+      body->items[length] = 0;
+    } else copy = vex_string_part((const char *)body->items, length);
+  }
+  int ok = vex_json_whole(copy ? copy : (const char *)body->items, length, out, t, err);
+  if (copy) vex_release_text(copy);
   return ok;
 }

@@ -10919,14 +10919,14 @@ and gen_method fn e receiver m args =
       let x = fresh fn and r = fresh fn in
       sprintf "({ const char *%s = %s; %s %s = { 0 }; %s.ok = vex_json_parse(%s, &%s.value, &%s, &%s.error); vex_release_text(%s); %s; })" x (gen fn receiver)
         (c_type rt) r r x r (json_reader fn.out t) r x r
-  (* request.json<Book>(): the body as a text, then read like parse_json. *)
+  (* request.json<Book>(): the body, read where it is like parse_json reads a text. *)
   | ((T_http_request | T_http_response) as ht), "json", [] ->
       let rt = ty_of fn e in
       let t = match rt with T_result (t, _) -> t | _ -> assert false in
-      let q = fresh fn and x = fresh fn and r = fresh fn in
+      let q = fresh fn and r = fresh fn in
       sprintf
-        "({ %s %s = %s; %s %s = { 0 }; const char *%s = vex_http_json_text(%s->headers, %s->body, &%s.error); %sif (%s) { %s.ok = vex_json_parse(%s, &%s.value, &%s, &%s.error); vex_release_text(%s); } %s; })"
-        (c_type ht) q (gen fn receiver) (c_type rt) r x q q r (release fn ht q) x r x r (json_reader fn.out t) r x r
+        "({ %s %s = %s; %s %s = { 0 }; if (vex_http_json_ok(%s->headers, %s->body, &%s.error)) %s.ok = vex_json_parse_body(&%s->body, vex_only_user(%s), &%s.value, &%s, &%s.error); %s%s; })"
+        (c_type ht) q (gen fn receiver) (c_type rt) r q q r r q q r (json_reader fn.out t) r (release fn ht q) r
   | ((T_enum _ | T_user _ | T_oneof _ | T_list _ | T_map _ | T_entry _ | T_set _) as t), "equals", [ a ] ->
       let x = fresh fn and y = fresh fn and r = fresh fn in
       sprintf "({ %s %s = %s; %s %s = %s; int %s = %s; %s%s%s; })" (c_type t) x (gen fn receiver) (c_type t) y (gen fn a.value) r
@@ -14624,10 +14624,12 @@ let input_source : (unit -> string option) ref =
       while not (stdin_has_line ()) do stdin_fill () done;
       match stdin_line_end () with
       | Some i -> Some (stdin_take i)
-      | None when !stdin_pieces <> [] || !stdin_until > !stdin_from -> Some (stdin_take !stdin_until)
+      (* The lines read before a failure come first, then the failure, once. The start of a
+         line stays for the next read: what comes later may go on with it. *)
       | None when !stdin_failed ->
           stdin_failed := false;
           raise (Sys_error "the input failed")
+      | None when !stdin_pieces <> [] || !stdin_until > !stdin_from -> Some (stdin_take !stdin_until)
       | None -> None)
 
 (* The next line, or the name of its error. *)
@@ -15159,10 +15161,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | Some t when not (http_json_type t) -> wrong_type (sprintf "%s\"%s\"." json_type_wrong t)
         | Some _ -> (
             build (String.length body);
-            (* A byte 0 as a 1, like the C runtime, so the syntax error says where. *)
-            match http_utf8 (String.map (fun c -> if c = '\000' then '\001' else c) body) with
-            | None -> error "JsonNotUtf8Error"
-            | Some s -> read_json e s))
+            (* A byte 0 is left for the syntax error, which says where it is. *)
+            if String.is_valid_utf_8 body then read_json e body else error "JsonNotUtf8Error"))
     | Method (recv, m, args) -> (
         let rv = eval env recv in
         let av = args_of env args in

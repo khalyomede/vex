@@ -1,0 +1,54 @@
+platform console
+
+from vex import Input
+from vex import InputError
+from vex import InputLine
+from vex import InputReader
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Reading {
+    name: String
+    reader: InputReader
+}
+
+// Each task reads until the end of the input, or a failure, which only one of them gets.
+async function (reading: Reading) go_on(): Result<Nothing, OutputError> {
+    variable name: String = reading.name
+
+    return match await reading.reader.next() {
+        Result.Ok(line: Maybe<InputLine>) -> match line {
+            Maybe.Some(value: InputLine) -> {
+                variable text: String = value.text()
+
+                try await Output.log(message = "${name}: ${text}")
+
+                return again await Reading(name = name, reader = value.next()).go_on()
+            }
+            Maybe.None -> await Output.log(message = "${name}: the end")
+        }
+        Result.Error(error: InputError) -> {
+            variable message: String = error.message()
+
+            yield await Output.log(message = "${name}: ${message}")
+        }
+    }
+}
+
+variable first: Task<Result<Nothing, OutputError>> = spawn Reading(name = "first", reader = Input.lines()).go_on()
+variable second: Task<Result<Nothing, OutputError>> = spawn Reading(name = "second", reader = Input.lines()).go_on()
+variable first_ended: Result<Nothing, OutputError> = await first
+variable second_ended: Result<Nothing, OutputError> = await second
+
+return match first_ended {
+    Result.Ok -> match second_ended {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 1
+}
