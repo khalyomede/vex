@@ -24,7 +24,7 @@ static void vex_out_add(vex_JsonOut *o, const char *p, size_t n) {
 static void vex_out_str(vex_JsonOut *o, const char *s) { vex_out_add(o, s, strlen(s)); }
 /* A text in quotes, with ", \ and the control characters escaped. What needs no escape is
    copied a run at a time. */
-static void vex_out_quoted(vex_JsonOut *o, const char *s) {
+VEX_CLANG_APART static void vex_out_quoted(vex_JsonOut *o, const char *s) {
   const unsigned char *c = (const unsigned char *)s, *run = c;
   vex_out_add(o, "\"", 1);
   for (;;) {

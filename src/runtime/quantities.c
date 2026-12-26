@@ -6,7 +6,7 @@
 /* A size: the exact number of bytes, and as people read it, by powers of 1000. The same
    steps as file_size_text in vexc --run. */
 static int64_t vex_FileSize_byte_count(vex_FileSize a) { return vex_FileSize_total(a); }
-static const char *vex_FileSize_to_text(vex_FileSize size) {
+VEX_CLANG_APART static const char *vex_FileSize_to_text(vex_FileSize size) {
   int64_t a = vex_FileSize_total(size);
   char text[64];
   if (a < 1000) snprintf(text, sizeof text, a == 1 ? "1 byte" : "%lld bytes", (long long)a);
