@@ -1,0 +1,44 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+// A function of another name gives the JSON of any type that keeps the contract.
+contract Writable {
+    as_json(): String
+}
+
+type Label implements Writable {
+    text: String
+}
+
+function (label: Label) as_json(): String {
+    return label.to_json()
+}
+
+type Price implements Writable {
+    value: Integer
+    currency: String
+}
+
+function (price: Price) as_json(): String {
+    return price.to_json()
+}
+
+variable items: List<Writable> = [Label(text = "a"), Price(value = 3, currency = "EUR")]
+
+variable texts: List<String> = items.map(with = function (item: Writable): String {
+    return item.as_json()
+})
+
+variable said: Result<Nothing, OutputError> = await Output.log(message = texts.join(separator = " "))
+
+return match said {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

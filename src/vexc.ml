@@ -3350,6 +3350,10 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
   | n when n <> "" && not (is_upper n.[0]) ->
       let near = match closest_names n (type_names u) with [] -> [ String.capitalize_ascii n ] | near -> near in
       fail t.tpos (sprintf "Types are capitalized. Did you mean %s?" (String.concat " or " (List.map (sprintf "'%s'") near)))
+  | n when List.mem n importable && static_functions n <> [] ->
+      fail t.tpos
+        (sprintf "%s is a name for functions, not a type. Call one of its functions, like %s.%s(...)." n n
+           (List.hd (static_functions n)))
   | n when String.length n > 5 && String.sub n (String.length n - 5) 5 = "Error" ->
       fail t.tpos
         (did_you_mean n (type_names u) (sprintf "Unknown type '%s'. To group errors, declare:\nunion %s {\n    OutputError\n    OverflowError\n}" n n))
@@ -3877,6 +3881,10 @@ let check_contracts (u : unions) (contracts : contract_decl list) : unit =
               fail sg.s_pos "A contract promises functions of values. new builds a value, so it cannot be in a contract.";
             if sg.s_name = "equals" then
               fail sg.s_pos "Every type already compares its values with equals, so a contract cannot promise it.";
+            if sg.s_name = "to_json" then
+              fail sg.s_pos
+                "Every type with a JSON form already has to_json, so a contract cannot promise it.\n\
+                 Promise a function with another name, like as_json(): String, which each type writes: return label.to_json()";
             let pseen = ref Name_set.empty in
             let params =
               List.map
@@ -4160,6 +4168,7 @@ let how_made u n =
   | "InputLine" -> "An InputReader gives them: reader.next()."
   | "WebSocket" -> "It is given to the handler of HttpResponse.websocket(...) or of WebSocketRequest(...).open(...)."
   | "Error" -> "It is a contract, which error types implement." ^ error
+  | "Nothing" -> "It is no value: a function with nothing to give returns Result<Nothing, ...>, and succeeds with Result.Ok."
   | "File" | "Directory" | "FileSize" | "Duration" | "HttpServer" | "HttpRequest" | "WebSocketRoom" -> sprintf "Build one with %s(...)." n
   | _ when Hashtbl.mem u.types n -> sprintf "Build one with %s(...)." n
   | _ when Hashtbl.mem u.enums n -> sprintf "Write one of its variants, like %s.%s." n (List.hd (variants_of u n))
@@ -4863,8 +4872,7 @@ and infer_desc ctx env e : Typed.desc * ty =
             (sprintf "%s is a contract, so it has no values of its own. Build a value of a type that implements it: type Name implements %s { ... }"
                name name)
       | None ->
-          if List.mem name builtin_types then
-            fail e.pos (sprintf "%s has no constructor: its values are written directly." name)
+          if exists u name then fail e.pos (String.trim (sprintf "There is no %s(...). %s" name (how_made u name)))
           else fail e.pos (did_you_mean name (type_names ctx.unions) (sprintf "There is no type named %s." name))
       | Some _ -> (
           unless_broken name "new";

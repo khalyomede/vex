@@ -2834,7 +2834,7 @@ contract Shape {
 }
 ```
 
-A type keeps the promise by writing `implements Shape` and declaring each of these functions, with the same parameters and the same result. If one is missing or different, the program does not compile, and the compiler shows the function to write.
+A type keeps the promise by writing `implements Shape` and declaring each of these functions, with the same parameters and the same result. If one is missing or different, the program does not compile, and the compiler shows the function to write. A contract cannot promise `equals` nor `to_json`, which types already have.
 
 ```typescript
 from vex import Integer

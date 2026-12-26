@@ -1,0 +1,13 @@
+contract_to_json.vex:9:5
+Every type with a JSON form already has to_json, so a contract cannot promise it.
+Promise a function with another name, like as_json(): String, which each type writes: return label.to_json()
+
+contract_to_json.vex:13:11
+Every type with a JSON form already has to_json, so a contract cannot promise it.
+Promise a function with another name, like as_json(): String, which each type writes: return label.to_json()
+
+contract_to_json.vex:17:5
+Every type already compares its values with equals, so a contract cannot promise it.
+
+3 errors.
+(does not compile)

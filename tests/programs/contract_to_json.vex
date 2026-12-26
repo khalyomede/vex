@@ -1,0 +1,20 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import String
+
+// to_json is built in, like equals: no type can write it, so no contract promises it.
+contract Writable {
+    to_json(): String
+}
+
+contract Written {
+    async to_json(indent: Integer): String
+}
+
+contract Compared {
+    equals(value: String): Boolean
+}
+
+return 0

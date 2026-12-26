@@ -1,0 +1,28 @@
+platform console
+
+from vex import Clock
+from vex import Input
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Random
+from vex import String
+
+// Names for functions, which are no types.
+type Page {
+    text: String
+}
+
+function (page: Page) size(random: Random): Integer {
+    return page.text.length()
+}
+
+function (page: Page) shown(): Output {
+    return page.text
+}
+
+variable clock: Clock = Clock()
+variable typed: List<Input> = List<Input>()
+variable size: Integer = Clock()
+
+return 0

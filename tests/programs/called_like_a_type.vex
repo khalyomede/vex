@@ -1,0 +1,72 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import DurationUnit
+from vex import FileWriter
+from vex import Float
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import InputLine
+from vex import InputReader
+from vex import Integer
+from vex import Line
+from vex import LineReader
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import Sender
+from vex import Set
+from vex import String
+from vex import Task
+from vex import WebSocketMessage
+
+// Types whose values are not built by calling them: each message says how one is made.
+type Label {
+    text: String
+}
+
+enumerable Kind {
+    Small
+    Large
+}
+
+type Circle {
+    radius: Float
+}
+
+union Shape {
+    Circle
+    Label
+}
+
+variable integer: Integer = Integer(value = 1)
+variable float: Float = Float(value = 1.5)
+variable text: String = String(value = "a")
+variable yes: Boolean = Boolean(value = 1)
+variable nothing: Nothing = Nothing()
+variable maybe: Maybe<Integer> = Maybe(value = 1)
+variable result: Result<Integer, OverflowError> = Result(value = 1)
+variable list: List<Integer> = List(value = 1)
+variable set: Set<Integer> = Set(value = 1)
+variable task: Task<Integer> = Task(value = 1)
+variable numbers: Channel<Integer> = Channel(capacity = 3)
+variable sender: Sender<Integer> = Sender()
+variable lines: LineReader = LineReader()
+variable line: Line = Line()
+variable writer: FileWriter = FileWriter()
+variable typed: InputReader = InputReader()
+variable typed_line: InputLine = InputLine()
+variable status: HttpStatus = HttpStatus(code = 200)
+variable unit: DurationUnit = DurationUnit(value = 1)
+variable response: HttpResponse = HttpResponse()
+variable message: WebSocketMessage = WebSocketMessage()
+variable overflow: OverflowError = OverflowError()
+variable output: OutputError = OutputError()
+variable kind: Kind = Kind(value = 1)
+variable shape: Shape = Shape(radius = 1.0)
+
+return 0
