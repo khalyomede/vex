@@ -94,7 +94,7 @@ static const char *vex_Decimal_to_string(vex_Decimal a) {
 }
 static double vex_Decimal_to_float(vex_Decimal a) {
   double f;
-  if (vex_float_exact(vex_magnitude(a.digits), -a.scale, &f)) return a.digits < 0 ? -f : f;
+  if (vex_float_nearest(vex_magnitude(a.digits), -a.scale, &f)) return a.digits < 0 ? -f : f;
   const char *s = vex_Decimal_to_string(a);
   f = strtod(s, 0);
   vex_release_text(s);

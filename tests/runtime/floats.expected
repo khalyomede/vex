@@ -1,8 +1,8 @@
-350031 numbers read, 0 wrong
-57247 Decimals to Floats, 0 wrong
-341672 Floats written, 0 wrong
+743197 numbers read, 0 wrong
+417005 Decimals to Floats, 0 wrong
+443659 Floats written, 0 wrong
 100000 usual numbers: strtod called 0 times, snprintf 0
-100000 sums: snprintf called for less than 1 in 100: yes
+100000 results of calculations: strtod called 0 times, snprintf 0
 0 wrong
 exit 0
 values alive at the end: 0

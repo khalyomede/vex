@@ -62,23 +62,23 @@ static void vex_json_write_Integer(vex_JsonOut *o, int64_t a) {
 /* The fewest digits that read back as the same Float, from 15, and a dot: 2.0, 0.1, 1e+300. */
 static void vex_json_write_Float(vex_JsonOut *o, double a) {
   char s[40];
-  double size = fabs(a), back;
-  int least = 15, places = vex_float_places(size);
+  double size = fabs(a), read;
+  int places = vex_float_places(size);
   if (places >= 0) {
     /* When its 15 digits, a whole number, divided by the same power of ten are a again, they
        are what snprintf would write: no other number of 15 digits reads back as a. */
     uint64_t digits = (uint64_t)(size * vex_tens[places] + 0.5);
-    if ((double)digits / vex_tens[places] == size) {
-      char *end = s + sizeof s, *from = vex_float_digits(end, digits, places, signbit(a));
-      vex_out_add(o, from, (size_t)(end - from));
-      return;
-    }
-    least = 16;
+    int back = (double)digits / vex_tens[places] == size;
+    /* If not, 16 digits may do, and 17 always do. */
+    while (!back) back = vex_float_rounded(size, ++places, &digits);
+    char *end = s + sizeof s, *from = vex_float_digits(end, digits, places, signbit(a));
+    vex_out_add(o, from, (size_t)(end - from));
+    return;
   }
   /* 17 digits always read back as the same Float. */
-  for (int digits = least;; digits++) {
+  for (int digits = 15;; digits++) {
     snprintf(s, sizeof s, "%.*g", digits, a);
-    if (digits == 17 || (vex_float_read(s, &back) && back == a)) break;
+    if (digits == 17 || (vex_float_read(s, &read) && read == a)) break;
   }
   vex_float_dot(s);
   vex_out_str(o, s);

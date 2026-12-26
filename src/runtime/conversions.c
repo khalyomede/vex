@@ -29,30 +29,61 @@ static const double vex_tens[23] = {
   1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20,
   1e21, 1e22
 };
-/* The Float nearest to digits * 10^e, when one operation gives it: a Float holds both numbers
-   exactly, so their product or quotient is rounded once, as strtod does. If not, 0, like on a
-   machine that computes with more bits than a Float has, which would round twice. */
-static inline int vex_float_exact(uint64_t digits, int e, double *out) {
-  if (sizeof(double_t) != sizeof(double) || digits > (uint64_t)1 << 53 || e < -22 || e > 22) return 0;
-  *out = e < 0 ? (double)digits / vex_tens[-e] : (double)digits * vex_tens[e];
+/* A Float from 2^-1022, without its sign, is exactly m / 2^shift: gives m, which has 53 bits. */
+static inline uint64_t vex_float_parts(double x, int *shift) {
+  uint64_t bits, first = (uint64_t)1 << 52;
+  memcpy(&bits, &x, sizeof bits);
+  *shift = 1075 - (int)(bits >> 52);
+  return (bits & (first - 1)) | first;
+}
+/* The Float nearest to digits / 10^places, when a Float cannot hold digits: above 2^53, with
+   places up to 22. Dividing Floats rounds twice, digits then the quotient x, so x is less than
+   one step and a half away, a step being from a Float to the next one: the nearest is x, or the
+   one before or after. Whole numbers tell which. x is m / 2^a and 10^places is ten / 2^b, and a
+   step is 1 / 2^a, so the exact quotient is left / ten steps after x, where left is
+   digits * 2^(a + b) - m * ten. These two have up to 106 bits, but left is between -2 * ten and
+   2 * ten, so 64 bits that wrap around give it exactly. */
+static double vex_float_divided(uint64_t digits, int places) {
+  double x = (double)digits / vex_tens[places];
+  int a, b;
+  uint64_t m = vex_float_parts(x, &a), ten = vex_float_parts(vex_tens[places], &b), bits;
+  int64_t left = (int64_t)((digits << (a + b)) - m * ten), odd = (int64_t)(m & 1);
+  /* Before a power of two, steps are half as long. */
+  if (left < 0 && m == (uint64_t)1 << 52) left *= 2;
+  /* More than half a step away, or exactly half when x is the odd one. */
+  int after = left * 2 + odd > (int64_t)ten, before = left * -2 + odd > (int64_t)ten;
+  memcpy(&bits, &x, sizeof bits);
+  bits += (uint64_t)(after - before);
+  memcpy(&x, &bits, sizeof x);
+  return x;
+}
+/* The Float nearest to digits * 10^e, the one strtod gives, or 0 when only strtod can tell, like
+   on a machine that computes with more bits than a Float has. Up to 2^53, a Float holds both
+   numbers exactly, so their product or quotient is rounded once. */
+static inline int vex_float_nearest(uint64_t digits, int64_t e, double *out) {
+  if (sizeof(double_t) != sizeof(double) || e < -22 || e > 22) return 0;
+  if (digits <= (uint64_t)1 << 53) *out = e < 0 ? (double)digits / vex_tens[-e] : (double)digits * vex_tens[e];
+  else if (e <= 0) *out = vex_float_divided(digits, (int)-e);
+  else return 0;
   return 1;
 }
 /* Reads the number at s, like 12, -2.50 or 1e-7, and gives where it ends, or 0 when there is
    none. Always the Float strtod gives, about four times sooner for a usual number. */
 static const char *vex_float_read(const char *s, double *out) {
   const char *p = s + (*s == '-'), *first = p;
-  uint64_t digits = 0;
+  uint64_t digits = 0; /* right when there are 19 of them at most, the first zeros aside */
   int64_t e = 0;
   while (*p >= '0' && *p <= '9') digits = digits * 10 + (uint64_t)(*p++ - '0');
   if (p == first) return 0;
+  int64_t count = p - first;
   if (*p == '.') {
     const char *fraction = ++p;
     while (*p >= '0' && *p <= '9') digits = digits * 10 + (uint64_t)(*p++ - '0');
     if (p == fraction) return 0;
     e = fraction - p;
-    first++;
+    count -= e;
   }
-  int fits = p - first <= 19; /* 64 bits hold any 19 digits */
+  if (count > 19) for (; *first == '0' || *first == '.'; first++) count -= *first == '0';
   if (*p == 'e' || *p == 'E') {
     int down = *++p == '-', n = 0;
     if (*p == '-' || *p == '+') p++;
@@ -61,7 +92,7 @@ static const char *vex_float_read(const char *s, double *out) {
     if (p == from) return 0;
     e += down ? -n : n;
   }
-  if (!fits || !vex_float_exact(digits, (int)e, out)) *out = strtod(s, 0);
+  if (count > 19 || !vex_float_nearest(digits, e, out)) *out = strtod(s, 0);
   else if (*s == '-') *out = -*out;
   return p;
 }

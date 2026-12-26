@@ -73,6 +73,33 @@ static void decimal(int64_t digits, int scale) {
   vex_release_text(text);
 }
 
+/* digits / 10^places, read as a text and as a Decimal. */
+static void quotient(uint64_t digits, int places) {
+  char text[32];
+  sprintf(text, "%llue-%d", (unsigned long long)digits, places);
+  read_text(text);
+  if (digits <= INT64_MAX && places <= 18) decimal((int64_t)digits, places);
+}
+/* More digits than a Float holds, where the nearest one is hardest to tell. */
+static void long_digits(void) {
+  for (int i = 0; i < 20000; i++) {
+    /* Exactly half way between two Floats, an odd number of 54 bits over 2^k, then next to it:
+       over 2^k is times 5^k over 10^k. */
+    uint64_t odd = (uint64_t)1 << 53 | next() >> 11 | 1, five = 1;
+    for (int k = 0; k <= 4; k++, five *= 5) for (int j = -1; j <= 1; j++) quotient(odd * five + (uint64_t)j, k);
+    odd <<= upto(11);
+    for (int j = -1; j <= 1; j++) quotient(odd + (uint64_t)j, 0);
+  }
+  /* Around the powers of two, where the Float before is twice as close as the one after. */
+  uint64_t five = 1;
+  for (int places = 0; places <= 22; places++, five *= 5) {
+    for (uint64_t power = five; power < (uint64_t)1 << 63; power *= 2) {
+      if (power <= (uint64_t)1 << 54) continue;
+      for (int i = -80; i <= 80; i++) quotient(power + (uint64_t)((int64_t)(power >> 50) * i / 128), places);
+    }
+  }
+}
+
 static int writes, wrong_writes;
 /* Float.to_string: 15 digits, whether they read back or not. */
 static void to_text(double a) {
@@ -149,6 +176,7 @@ int main(void) {
     sprintf(text + n, ".%s1", upto(2) ? "" : "00000000");
     read_text(text);
   }
+  long_digits();
   printf("%d numbers read, %d wrong\n", reads, wrong_reads);
 
   for (int scale = 0; scale <= 18; scale++) {
@@ -180,6 +208,16 @@ int main(void) {
     write_float((double)digits / vex_tens[upto(23)] * (upto(2) ? 1 : -1));
     write_float(from_bits(next()));
   }
+  /* 15 to 17 digits then exactly a half: a number over 2^k has k digits after the dot, the last
+     one a 5. The even one of the two texts is written. */
+  for (int k = 1; k <= 20; k++) for (int digits = 16; digits <= 18; digits++) {
+    if (digits < k) continue;
+    double end = vex_tens[digits - k] * (double)(1 << k);
+    for (int i = 0; i < 2000; i++) {
+      double odd = (double)((next() >> 11 | 1) % (uint64_t)end | 1);
+      if (odd < 9007199254740992.0) write_float(odd / (double)(1 << k));
+    }
+  }
   printf("%d Floats written, %d wrong\n", writes, wrong_writes);
 
   /* Prices, places on a map, shares: read, written and read again. */
@@ -199,14 +237,19 @@ int main(void) {
     wrong_decimals += !same(vex_Decimal_to_float(price), (double)price.digits / 100);
   }
   printf("100000 usual numbers: strtod called %ld times, snprintf %ld\n", strtod_calls, snprintf_calls);
-  /* A sum has a few more digits: 0.1 and 0.2 give 0.30000000000000004, which to_string writes
-     0.3. How many are too close to a half to tell depends on how the machine multiplies. */
-  snprintf_calls = 0;
+  /* What a calculation gives has 16 or 17 digits most often: 0.1 and 0.2 give
+     0.30000000000000004, which to_string writes 0.3, and 1 / 4001 starts with zeros. */
+  strtod_calls = snprintf_calls = 0;
   for (int i = 0; i < 100000; i++) {
-    double sum = upto(100000) / 100.0 + 0.1 + 0.2;
-    vex_release_text(vex_float_to_text(sum));
+    double x = upto(2) ? upto(100000) / 100.0 + 0.1 + 0.2 : (1 + upto(1000)) / (double)(1 + upto(10000));
+    vex_release_text(vex_float_to_text(x));
+    out.n = 0;
+    vex_json_write_Float(&out, x);
+    read_text(out.s);
+    vex_Decimal share = { (int64_t)(next() >> 1), 1 + upto(18) };
+    vex_Decimal_to_float(share);
   }
-  printf("100000 sums: snprintf called for less than 1 in 100: %s\n", snprintf_calls < 1000 ? "yes" : "no");
+  printf("100000 results of calculations: strtod called %ld times, snprintf %ld\n", strtod_calls, snprintf_calls);
   printf("%d wrong\n", wrong_reads + wrong_decimals + wrong_writes);
   vex_free(out.s);
   return 0;
