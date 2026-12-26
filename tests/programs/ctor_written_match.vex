@@ -1,0 +1,52 @@
+platform console
+
+from vex import Boolean
+from vex import Entry
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import String
+
+type NegativePriceError implements Error {}
+
+function (error: NegativePriceError) message(): String {
+    return "A price is never negative."
+}
+
+type Price {
+    book: Entry<String, Integer>
+}
+
+function Price.new(book: Entry<String, Integer>): Result<Price, NegativePriceError> {
+    return match book.value.is_less_than(value = 0) {
+        Boolean.True -> Result.Error(value = NegativePriceError())
+        Boolean.False -> Result.Ok(value = Price { book = book })
+    }
+}
+
+// An error can be matched on its types, but this is not a Result either.
+type LostError implements Error {
+    prices: List<Price>
+}
+
+function (error: LostError) message(): String {
+    return "lost"
+}
+
+function LostError.new(prices: List<Price>): Result<LostError, NegativePriceError> {
+    return match prices.is_empty() {
+        Boolean.True -> Result.Ok(value = LostError { prices = prices })
+        Boolean.False -> Result.Error(value = NegativePriceError())
+    }
+}
+
+variable lost: String = match LostError(prices = List<Price>()) {
+    Result.Ok -> "ok"
+    Result.Error -> "refused"
+}
+
+return match Price(book = Entry(key = "Dune", value = 12)) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

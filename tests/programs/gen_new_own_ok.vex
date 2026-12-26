@@ -1,0 +1,83 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Output
+from vex import Result
+from vex import String
+
+type TooManyError implements Error {
+    text: String
+}
+
+// An error's new can have its own type parameters too.
+function TooManyError.new<V>(values: List<V>): TooManyError {
+    variable count: Integer = values.length()
+
+    return TooManyError { text = "${count} are too many" }
+}
+
+function (error: TooManyError) message(): String {
+    return error.text
+}
+
+type Label {
+    text: String
+}
+
+function Label.new<U>(text: String, other: U): Label {
+    return Label { text = text.join_copies(of = [other, other]) }
+}
+
+function (text: String) join_copies<U>(of: List<U>): String {
+    variable count: Integer = of.length()
+
+    return "${text} ${count}"
+}
+
+type Box<T> {
+    value: T
+    size: Integer
+}
+
+// T is the type's, and U its own.
+function Box<T>.new<U>(value: T, others: List<U>): Result<Box<T>, TooManyError> {
+    return match others.length().is_greater_than(value = 2) {
+        Boolean.True -> Result.Error(value = TooManyError(values = others))
+        Boolean.False -> Result.Ok(value = Box { value = value, size = others.length() })
+    }
+}
+
+function (box: Box<T>) again_with<U>(others: List<U>): Result<Box<T>, TooManyError> {
+    return Box(value = box.value, others = others)
+}
+
+function Label.of_box<T>(value: T): Label {
+    return Label(text = "boxed", other = Map<String, T>())
+}
+
+variable label: Label = Label(text = "a", other = 2)
+variable boxed: Label = Label.of_box(value = 1)
+
+// Run by the compiler, so these are not Results.
+variable box: Box<String> = Box(value = "b", others = [1, 2])
+variable empty: Box<List<String>> = Box(value = List<String>(), others = List<Boolean>())
+variable many: List<String> = ["x", "y", "z"]
+
+variable refused: String = match Box(value = 1, others = many) {
+    Result.Ok -> "ok"
+    Result.Error(error: TooManyError) -> error.message()
+}
+
+variable kept: String = match box.again_with(others = [empty]) {
+    Result.Ok(value: Box<String>) -> value.size.to_string()
+    Result.Error -> "refused"
+}
+
+return match await Output.log(message = "${label.text}, ${boxed.text}, ${box.size} ${empty.size}, ${refused}, ${kept}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

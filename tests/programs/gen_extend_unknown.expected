@@ -1,0 +1,19 @@
+gen_extend_unknown.vex:23:28
+The compiler cannot tell what T stands for in this call to Integer.none_of. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+gen_extend_unknown.vex:24:25
+The compiler cannot tell what U stands for in this call to Label. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+gen_extend_unknown.vex:25:35
+The call to "Integer.copies" is missing the argument "of".
+
+gen_extend_unknown.vex:26:47
+Expected Integer, but this is String.
+
+gen_extend_unknown.vex:27:42
+"Integer.copies" has no argument named "value". Its arguments are: of.
+
+5 errors.
+(does not compile)

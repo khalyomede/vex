@@ -1,0 +1,108 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+type CodeError implements Error {
+    code: Integer
+}
+
+function (error: CodeError) message(): String {
+    return "code ${error.code}"
+}
+
+// Every code is the same error: the fields are not compared.
+function (error: CodeError) equals(value: CodeError): Boolean {
+    return Boolean.True
+}
+
+type PathError implements Error {
+    path: String
+    line: Integer
+}
+
+function (error: PathError) message(): String {
+    return "${error.path}:${error.line}"
+}
+
+// The parameter has another name, and the line does not count.
+function (error: PathError) equals(other: PathError): Boolean {
+    return error.path.equals(value = other.path)
+}
+
+type RangeError implements Error {
+    minimum: Integer
+    maximum: Integer
+}
+
+function (error: RangeError) message(): String {
+    return "range"
+}
+
+// Compared with something else than a RangeError, and giving something else than a Boolean.
+function (error: RangeError) equals(minimum: Integer, maximum: Integer): String {
+    return match error.minimum.equals(value = minimum).and(value = error.maximum.equals(value = maximum)) {
+        Boolean.True -> "same range"
+        Boolean.False -> "other range"
+    }
+}
+
+type OwnError implements Error {
+    text: String
+}
+
+function (error: OwnError) message(): String {
+    return error.text
+}
+
+async function (error: OwnError) equals<T>(other: T, texts: List<String>): Maybe<T> {
+    return match texts.length().equals(value = 1) {
+        Boolean.True -> Maybe.Some(value = other)
+        Boolean.False -> Maybe.None
+    }
+}
+
+// new, run by the compiler, calls it too.
+type Pair {
+    size: Integer
+}
+
+function Pair.new(left: PathError, right: PathError): Result<Pair, PathError> {
+    return match left.equals(other = right) {
+        Boolean.True -> Result.Ok(value = Pair { size = 2 })
+        Boolean.False -> Result.Error(value = right)
+    }
+}
+
+variable codes: Boolean = CodeError(code = 1).equals(value = CodeError(code = 2))
+variable first: PathError = PathError(path = "a.vex", line = 1)
+variable second: PathError = PathError(path = "a.vex", line = 2)
+variable third: PathError = PathError(path = "b.vex", line = 1)
+variable lines: Boolean = first.equals(other = second)
+variable paths: Boolean = first.equals(other = third)
+variable range: String = RangeError(minimum = 1, maximum = 2).equals(minimum = 1, maximum = 3)
+
+variable own: String = match await OwnError(text = "own").equals(other = "given", texts = ["a"]) {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "none"
+}
+
+variable pair: Pair = Pair(left = PathError(path = "a.vex", line = 1), right = PathError(path = "a.vex", line = 2))
+
+// Inside a list, each is compared by calling it.
+variable errors: List<PathError> = [first, second, third]
+
+variable alike: Integer = errors.filter(with = function (error: PathError): Boolean {
+    return error.equals(other = first)
+}).length()
+
+return match await Output.log(message = "${codes} ${lines} ${paths}, ${range}, ${own}, ${pair.size}, ${alike}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

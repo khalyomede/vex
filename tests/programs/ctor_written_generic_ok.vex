@@ -1,0 +1,73 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Output
+from vex import Result
+from vex import String
+
+type TooManyError implements Error {}
+
+function (error: TooManyError) message(): String {
+    return "too many"
+}
+
+type Circle {
+    radius: Integer
+}
+
+type Square {
+    side: Integer
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+type Page<T> {
+    items: List<T>
+    limits: Map<String, Integer>
+}
+
+function Page<T>.new(items: List<T>, limits: Map<String, Integer>): Result<Page<T>, TooManyError> {
+    return match items.length().is_greater_than(value = 2) {
+        Boolean.True -> Result.Error(value = TooManyError())
+        Boolean.False -> Result.Ok(value = Page { items = items, limits = limits })
+    }
+}
+
+// In generic code, T can be anything: new gives the same answer for every T.
+function Page<T>.empty(): Page<T> {
+    return Page(items = List<T>(), limits = Map<String, Integer>())
+}
+
+// Only the place the value goes to says what T is.
+type Cache<T> {
+    limits: Map<String, Integer>
+    kept: List<T>
+}
+
+function Cache<T>.new(limits: Map<String, Integer>): Result<Cache<T>, TooManyError> {
+    return Result.Ok(value = Cache { limits = limits, kept = List<T>() })
+}
+
+function (cache: Cache<T>) keep(value: T): Cache<T> {
+    return Cache { limits = cache.limits, kept = cache.kept.append(value = value) }
+}
+
+variable none: Page<String> = Page.empty()
+variable books: Page<String> = Page(items = ["Dune"], limits = Map<String, Integer>())
+variable shapes: Page<Shape> = Page(items = [Circle(radius = 1), Square(side = 2)], limits = Map<String, Integer>())
+variable cache: Cache<String> = Cache(limits = Map<String, Integer>())
+variable kept: Integer = cache.keep(value = "a").keep(value = "b").kept.length()
+variable lengths: List<String> = [none.items.length().to_string(), books.items.length().to_string(), shapes.items.length().to_string(), kept.to_string()]
+variable shown: String = lengths.join(separator = " ")
+
+return match await Output.log(message = shown) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

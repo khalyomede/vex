@@ -2079,6 +2079,53 @@ Inside `new`, the value is built with its fields, written with braces: `Longitud
 > [!NOTE]
 > When every argument is written directly in the code, like `Longitude(value = 200.0)`, the compiler runs `new` itself: a wrong value does not compile, and a good one gives the value directly, without a Result.
 
+These values are written directly in the code:
+
+- a number, a Boolean, a variant of an enumerable, and a text without `${...}`;
+- an empty list, map or set, like `List<String>()`;
+- a list, a map, an `Entry`, a `Maybe`, a `Result` or a value of a type, like `Book(title = "Dune")`, when all that it holds is written directly in the code too.
+
+A variable, a function, and what a function gives are not. Neither is a `Test`, [which holds one](#testing).
+
+```typescript
+from vex import Boolean
+from vex import Entry
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import String
+
+type Library {
+  books: List<String>
+  shelf: Entry<String, Integer>
+}
+
+type FullShelfError implements Error {
+  size: Integer
+}
+
+function (error: FullShelfError) message(): String {
+  return "The shelf holds ${error.size} books."
+}
+
+function Library.new(books: List<String>, shelf: Entry<String, Integer>): Result<Library, FullShelfError> {
+  return match books.length().is_greater_than(value = shelf.value) {
+    Boolean.True -> Result.Error(value = FullShelfError(size = shelf.value))
+    Boolean.False -> Result.Ok(value = Library { books = books, shelf = shelf })
+  }
+}
+
+// Checked while compiling: a Library, not a Result, so there is nothing to match or try.
+variable empty: Library = Library(books = List<String>(), shelf = Entry(key = "A", value = 10))
+
+// Known only when the program runs: a Result.
+variable books: List<String> = ["Dune"]
+variable filled: Result<Library, FullShelfError> = Library(books = books, shelf = Entry(key = "A", value = 10))
+```
+
+Where a Result is needed, like in a function that returns one, put the value in it: `Result.Ok(value = Library(...))`.
+
 A `new` that the compiler runs must give the same answer each time, and quickly. If it uses [Random](#random), takes too long, or builds more than 64 MB of texts and lists, the call does not compile, and the message says which. Put a value in a variable first: `new` then runs with the program, and gives a Result.
 
 ```typescript
@@ -2251,6 +2298,8 @@ variable greeting: String = "Hello"
 // "Hello!"
 variable shouted: String = greeting.shout()
 ```
+
+They can have [type parameters](#generics) of their own, like any function.
 
 In a project, they go in a file named after the type, like `String.vex`: see [Modules and imports](#modules-and-imports).
 
@@ -2964,6 +3013,39 @@ function (page: Page<T>) map<U>(change: function (item: T): U): Page<U> {
 
 variable words: Page<String> = Page(items = ["a", "bb"], number = 1)
 variable lengths: Page<Integer> = words.map(change = function (item: String): Integer { return item.length() })
+```
+
+So can the [functions on built-in types](#functions-on-built-in-types), and [new](#check-at-instantiation-new):
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import String
+
+function (condition: Boolean) choose<T>(yes: T, no: T): T {
+  return match condition {
+    Boolean.True -> yes
+    Boolean.False -> no
+  }
+}
+
+type Report {
+  title: String
+  lines: Integer
+}
+
+function Report.new<Item>(title: String, items: List<Item>): Report {
+  return Report { title = title, lines = items.length() }
+}
+
+variable is_member: Boolean = Boolean.True
+
+// 5: T is Integer
+variable discount: Integer = is_member.choose(yes = 5, no = 0)
+
+// Item is String
+variable report: Report = Report(title = "Books", items = ["Dune", "Emma"])
 ```
 
 Inside generic code, a `T` can be stored, passed and given back, but it has no functions, cannot go inside `${...}` and cannot be compared, since it stands for any type.

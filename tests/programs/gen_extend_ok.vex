@@ -1,0 +1,104 @@
+platform console
+
+from vex import Boolean
+from vex import Decimal
+from vex import Float
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Symbol
+
+type Labelled<T> {
+    label: String
+    value: T
+}
+
+type Page<T> {
+    items: List<T>
+}
+
+function (count: Integer) copies<T>(of: T): List<T> {
+    return count.more_copies(of = of, made = List<T>())
+}
+
+function (count: Integer) more_copies<T>(of: T, made: List<T>): List<T> {
+    return match made.length().is_less_than(value = count) {
+        Boolean.True -> {
+            return again count.more_copies(of = of, made = made.append(value = of))
+        }
+        Boolean.False -> made
+    }
+}
+
+function (count: Integer) first_ones<U>(make: function (index: Integer): U): List<U> {
+    return count.copies(of = 0).map(with = function (item: Integer): U {
+        return make(index = item)
+    })
+}
+
+// Found from where the value goes.
+function (count: Integer) none<T>(): Map<String, T> {
+    return Map<String, T>()
+}
+
+function (number: Float) labelled<T>(value: T): Labelled<T> {
+    return Labelled(label = number.to_string(), value = value)
+}
+
+function (price: Decimal) labelled<T>(value: T): Labelled<T> {
+    return Labelled(label = price.to_string(), value = value)
+}
+
+function (symbol: Symbol) labelled<T>(value: T): Labelled<T> {
+    return Labelled(label = symbol.to_string(), value = value)
+}
+
+function (text: String) labelled<T>(value: T): Labelled<T> {
+    return Labelled(label = text, value = value)
+}
+
+function (condition: Boolean) choose<T>(yes: T, no: T): T {
+    return match condition {
+        Boolean.True -> yes
+        Boolean.False -> no
+    }
+}
+
+// Generic code calling them, its own T being another one.
+function (page: Page<T>) twice(): Page<List<T>> {
+    return Page(items = 2.copies(of = page.items))
+}
+
+variable words: List<String> = 3.copies(of = "a")
+variable pages: Page<List<String>> = Page(items = words).twice()
+
+variable numbers: List<String> = 2.first_ones(make = function (index: Integer): String {
+    return "<${index}>"
+})
+
+variable none: Map<String, Boolean> = 3.none()
+variable float: Labelled<Integer> = 1.5.labelled(value = 1)
+variable decimal: Labelled<List<Integer>> = Decimal(value = 2.50).labelled(value = [1, 2])
+variable symbol: Labelled<String> = Symbol(value = "é").labelled(value = "accent")
+variable name: String = "Ada"
+variable text: Labelled<Labelled<String>> = name.labelled(value = name.labelled(value = name))
+variable chosen: String = none.is_empty().choose(yes = "empty", no = "full")
+variable count: Integer = decimal.value.length()
+variable first: Integer = pages.items.length()
+
+variable shown: List<String> = [
+    words.join(separator = ""),
+    first.to_string(),
+    numbers.join(separator = ""),
+    "${float.label} ${decimal.label} ${count} ${symbol.label} ${symbol.value}",
+    text.value.label,
+    chosen
+]
+
+return match await Output.log(message = shown.join(separator = ", ")) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

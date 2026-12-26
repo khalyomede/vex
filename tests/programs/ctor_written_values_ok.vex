@@ -1,0 +1,147 @@
+platform console
+
+from vex import Boolean
+from vex import Entry
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import Set
+from vex import String
+
+type Book {
+    title: String
+}
+
+type TooManyError implements Error {
+    count: Integer
+}
+
+function (error: TooManyError) message(): String {
+    return "${error.count} is too many."
+}
+
+// Empty lists, maps and sets, entries and Results are values written in the code: the
+// compiler runs new, and gives the value itself, not a Result.
+type Library {
+    books: List<Book>
+    prices: Map<String, Integer>
+    tags: Set<String>
+    first: Entry<String, List<Integer>>
+    count: Result<Integer, TooManyError>
+    saved: Result<Nothing, TooManyError>
+    size: Integer
+}
+
+function Library.new(books: List<Book>, prices: Map<String, Integer>, tags: Set<String>, first: Entry<String, List<Integer>>, count: Result<Integer, TooManyError>, saved: Result<Nothing, TooManyError>): Result<Library, TooManyError> {
+    variable known: Integer = match count {
+        Result.Ok(value: Integer) -> value
+        Result.Error(error: TooManyError) -> error.count
+    }
+
+    variable all: List<Integer> = [books.length(), prices.length(), tags.length(), first.value.length(), known]
+
+    variable size: Integer = all.aggregate(start = 0, with = function (item: Integer, total: Integer): Integer {
+        return match total.plus(value = item) {
+            Result.Ok(value: Integer) -> value
+            Result.Error -> 0
+        }
+    })
+
+    return match size.is_greater_than(value = 10) {
+        Boolean.True -> Result.Error(value = TooManyError(count = size))
+        Boolean.False -> Result.Ok(value = Library {
+            books = books,
+            prices = prices,
+            tags = tags,
+            first = first,
+            count = count,
+            saved = saved,
+            size = size
+        })
+    }
+}
+
+function (library: Library) to_string(): String {
+    variable saved: String = match library.saved {
+        Result.Ok -> "saved"
+        Result.Error(error: TooManyError) -> error.message()
+    }
+
+    variable size: Integer = library.size
+    variable key: String = library.first.key
+
+    return "${key} ${size} ${saved}"
+}
+
+type Shelf {
+    rows: Map<String, List<Book>>
+    best: Maybe<List<Book>>
+    entries: List<Entry<String, Integer>>
+}
+
+function Shelf.new(rows: Map<String, List<Book>>, best: Maybe<List<Book>>, entries: List<Entry<String, Integer>>): Result<Shelf, TooManyError> {
+    return match entries.to_map() {
+        Result.Ok -> Result.Ok(value = Shelf { rows = rows, best = best, entries = entries })
+        Result.Error -> Result.Error(value = TooManyError(count = entries.length()))
+    }
+}
+
+variable empty: Library = Library(
+    books = List<Book>(),
+    prices = Map<String,
+    Integer>(),
+    tags = Set<String>(),
+    first = Entry(key = "empty", value = List<Integer>()),
+    count = Result.Ok(value = 0),
+    saved = Result.Ok
+)
+
+variable full: Library = Library(
+    books = [Book(title = "Dune")],
+    prices = ["Dune": 12],
+    tags = Set<String>(),
+    first = Entry(value = [1, 2], key = "full"),
+    count = Result.Error(value = TooManyError(count = 5)),
+    saved = Result.Error(value = TooManyError(count = 11))
+)
+
+variable shelf: Shelf = Shelf(
+    rows = ["top": List<Book>()],
+    best = Maybe.Some(value = List<Book>()),
+    entries = [Entry(key = "a", value = 1), Entry(key = "b", value = 2)]
+)
+
+variable rows: Integer = shelf.rows.length()
+
+variable last: Integer = match shelf.entries.last() {
+    Maybe.Some(value: Entry<String, Integer>) -> value.value
+    Maybe.None -> 0
+}
+
+// Known only when the program runs: a Result.
+variable none: List<Book> = List<Book>()
+
+variable checked: Result<Library, TooManyError> = Library(
+    books = none,
+    prices = Map<String,
+    Integer>(),
+    tags = Set<String>(),
+    first = Entry(key = "none", value = List<Integer>()),
+    count = Result.Ok(value = 11),
+    saved = Result.Ok
+)
+
+variable refused: String = match checked {
+    Result.Ok -> "ok"
+    Result.Error(error: TooManyError) -> error.message()
+}
+
+return match await Output.log(message = "${empty}, ${full}, ${rows} ${last}, ${refused}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

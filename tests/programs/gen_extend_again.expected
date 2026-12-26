@@ -1,0 +1,8 @@
+gen_extend_again.vex:7:12
+This last step calls the function "last" again, so the function is a loop. Say so with again: return again ...
+
+gen_extend_again.vex:11:18
+'again' runs the function "swapped" again, as a loop, so it can only call that function itself, on a value of the same type and with the same types.
+
+2 errors.
+(does not compile)

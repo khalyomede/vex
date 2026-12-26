@@ -1,0 +1,14 @@
+platform console
+
+from vex import Integer
+
+// The last step calls it again with the same types, so it says so; with other types, it cannot.
+function (count: Integer) last<T>(value: T): T {
+    return count.last(value = value)
+}
+
+function (count: Integer) swapped<A, B>(left: A, right: B): Integer {
+    return again count.swapped(left = right, right = left)
+}
+
+return 0

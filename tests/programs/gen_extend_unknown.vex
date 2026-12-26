@@ -1,0 +1,29 @@
+platform console
+
+from vex import Integer
+from vex import List
+
+type Label {
+    size: Integer
+}
+
+function (count: Integer) none_of<T>(): List<T> {
+    return List<T>()
+}
+
+function (count: Integer) copies<T>(of: T): List<T> {
+    return [of, of]
+}
+
+// Nothing says what the list holds, nor what U is.
+function Label.new<U>(size: Integer): Label {
+    return Label { size = size }
+}
+
+variable length: Integer = 3.none_of().length()
+variable label: Label = Label(size = 1)
+variable missing: List<Integer> = 3.copies()
+variable other: List<Integer> = 3.copies(of = "a")
+variable wrong: List<Integer> = 3.copies(value = 1)
+
+return 0

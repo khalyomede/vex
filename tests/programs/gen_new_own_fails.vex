@@ -1,0 +1,32 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import String
+
+type TooManyError implements Error {
+    count: Integer
+}
+
+function (error: TooManyError) message(): String {
+    return "${error.count} are too many."
+}
+
+type Label {
+    text: String
+}
+
+function Label.new<U>(text: String, others: List<U>): Result<Label, TooManyError> {
+    return match others.is_empty() {
+        Boolean.True -> Result.Ok(value = Label { text = text })
+        Boolean.False -> Result.Error(value = TooManyError(count = others.length()))
+    }
+}
+
+variable label: Label = Label(text = "a", others = List<Integer>())
+variable refused: Label = Label(text = "a", others = [1, 2])
+
+return 0

@@ -1,0 +1,42 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Task
+
+async function (count: Integer) later<T>(value: T): List<T> {
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    return match count.is_greater_than(value = 1) {
+        Boolean.True -> [value, value]
+        Boolean.False -> [value]
+    }
+}
+
+async function (text: String) logged<T>(value: T): Result<T, OutputError> {
+    try await Output.log(message = text)
+
+    return Result.Ok(value = value)
+}
+
+variable texts: Task<List<String>> = spawn 2.later(value = "a")
+variable numbers: List<Integer> = await 1.later(value = 7)
+variable both: List<String> = await texts
+variable count: Integer = numbers.length()
+variable joined: String = both.join(separator = "")
+
+return match await joined.logged(value = count) {
+    Result.Ok(value: Integer) -> match value.equals(value = 1) {
+        Boolean.True -> 0
+        Boolean.False -> 2
+    }
+    Result.Error -> 1
+}

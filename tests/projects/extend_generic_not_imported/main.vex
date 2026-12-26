@@ -1,0 +1,16 @@
+platform console
+module app
+
+from vex import Boolean
+from vex import List
+from vex import String
+
+from app import Row
+
+variable row: Row = Row.of(text = "a")
+variable words: List<String> = 3.copies(of = "x")
+
+return match row.items.equals(value = words) {
+    Boolean.True -> 1
+    Boolean.False -> 0
+}

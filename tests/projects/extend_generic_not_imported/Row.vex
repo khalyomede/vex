@@ -1,0 +1,14 @@
+module app
+
+from vex import List
+from vex import String
+
+from app import Integer
+
+type Row {
+    items: List<String>
+}
+
+function Row.of(text: String): Row {
+    return Row(items = 2.copies(of = text))
+}

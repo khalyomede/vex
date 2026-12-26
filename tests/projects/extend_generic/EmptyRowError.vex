@@ -1,0 +1,10 @@
+module app
+
+from vex import Error
+from vex import String
+
+type EmptyRowError implements Error {}
+
+function (error: EmptyRowError) message(): String {
+    return "a row has at least one item"
+}

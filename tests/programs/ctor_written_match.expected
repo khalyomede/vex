@@ -1,0 +1,10 @@
+ctor_written_match.vex:44:31
+This is LostError, not a Result, so Result.Ok and Result.Error cannot match it.
+Every argument is written in the code, so the compiler already checked this value: it cannot fail. Use it without 'match', like: variable lost_error: LostError = LostError(...)
+
+ctor_written_match.vex:49:14
+This is Price, not a Result, so Result.Ok and Result.Error cannot match it.
+Every argument is written in the code, so the compiler already checked this value: it cannot fail. Use it without 'match', like: variable price: Price = Price(...)
+
+2 errors.
+(does not compile)

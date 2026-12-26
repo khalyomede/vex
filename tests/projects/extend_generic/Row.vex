@@ -1,0 +1,25 @@
+module app
+
+from vex import Boolean
+from vex import List
+from vex import Result
+
+from app import EmptyRowError
+from app import Integer
+
+type Row<T> {
+    items: List<T>
+    width: Integer
+}
+
+// U is known only by the call: the row keeps how many there were.
+function Row<T>.new<U>(items: List<T>, others: List<U>): Result<Row<T>, EmptyRowError> {
+    return match items.is_empty() {
+        Boolean.True -> Result.Error(value = EmptyRowError())
+        Boolean.False -> Result.Ok(value = Row { items = items, width = others.length() })
+    }
+}
+
+function (row: Row<T>) repeated(): Row<List<T>> {
+    return Row { items = 2.copies(of = row.items), width = row.width }
+}

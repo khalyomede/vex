@@ -1,0 +1,44 @@
+platform console
+
+from vex import Boolean
+from vex import Entry
+from vex import Error
+from vex import Integer
+from vex import Result
+from vex import String
+
+type NegativePriceError implements Error {}
+
+function (error: NegativePriceError) message(): String {
+    return "A price is never negative."
+}
+
+type Price {
+    book: Entry<String, Integer>
+}
+
+function Price.new(book: Entry<String, Integer>): Result<Price, NegativePriceError> {
+    return match book.value.is_less_than(value = 0) {
+        Boolean.True -> Result.Error(value = NegativePriceError())
+        Boolean.False -> Result.Ok(value = Price { book = book })
+    }
+}
+
+type Shop {
+    price: Price
+}
+
+// Neither is a Result: each says what to write instead.
+function Shop.tried(): Result<Shop, NegativePriceError> {
+    variable price: Price = try Price(book = Entry(key = "Dune", value = 12))
+
+    return Result.Ok(value = Shop(price = price))
+}
+
+function Shop.price(): Result<Price, NegativePriceError> {
+    return Price(book = Entry(key = "Dune", value = 12))
+}
+
+variable price: Result<Price, NegativePriceError> = Price(book = Entry(key = "Dune", value = 12))
+
+return 0

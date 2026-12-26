@@ -129,9 +129,10 @@
    second signal ends it at once; one ignored when the program started stays ignored.
    Generics: type Page<T> { ... }, with functions written once for every instance,
    (page: Page<T>) and function Page<T>.empty(), and functions with their own type
-   parameters, map<U>(...). Type arguments come from the arguments or the expected type,
-   or are written: Page<Book>.empty(). A T has no functions and cannot be compared until
-   constraints exist. Only types are generic. The C code has one copy per instance.
+   parameters, map<U>(...), also on built-in types and for new. Type arguments come from
+   the arguments or the expected type, or are written: Page<Book>.empty(). A T has no
+   functions and cannot be compared until constraints exist. Only types are generic. The C
+   code has one copy per instance.
    Built-in errors: OverflowError, DivisionByZeroError, DivisionError (both),
    AssertionError, ConversionError, DuplicateValueError, DuplicateKeyError, EmptyRangeError,
    NegativeLengthError, NegativeDurationError, TimeoutError (its message says the limit),
@@ -3852,22 +3853,29 @@ let field_type u pos t f =
 let is_result = function T_result _ -> true | _ -> false
 
 (* A value written in the code: a constructor given only these is checked at compile time.
-   Some can change later, like a Stop or a WebSocketRoom, but every run makes the same new
-   one, and new, which is not async, can call none of their functions: it always answers
-   the same. *)
+   What holds others, like a list, an Entry or a Result, is one when they all are. Some can
+   change later, like a Stop or a WebSocketRoom, but every run makes the same new one, and
+   new, which is not async, can call none of their functions: it always answers the same. *)
 let rec is_literal (e : expr) =
   match e.desc with
-  | Int _ | Float _ | Variant ("Boolean", _, None) -> true
+  | Int _ | Float _ | Empty_set _ -> true
   | Text parts -> List.for_all (function Lit _ -> true | Interp _ -> false) parts
   | List_lit items -> List.for_all is_literal items
   | Map_lit entries -> List.for_all (fun (_, key, value) -> is_literal key && is_literal value) entries
-  | Variant ("Maybe", "Some", Some p) -> is_literal p
-  | Variant ("Maybe", "None", None) -> true
-  | Variant (n, _, None) when n <> "Result" -> true
-  (* A value of a declared type, built from literals: Size(width = 1) or Size { width = 1 }. *)
-  | (Call (n, args) | Construct (n, args)) when is_upper n.[0] && not (List.mem n [ "Test"; "Entry" ]) ->
+  | Variant (_, _, held) -> Option.fold ~none:true ~some:is_literal held
+  (* A value of a type, built from literals: Size(width = 1) or Size { width = 1 }. A Test
+     holds a function. *)
+  | (Call (n, args) | Construct (n, args)) when is_upper n.[0] && n <> "Test" ->
       List.for_all (fun a -> is_literal a.value) args
   | _ -> false
+
+(* The call of a new that could fail, but gives its value without a Result, since the
+   compiler runs it: what to say where a Result is expected. *)
+let checked_already (e : Typed.expr) =
+  match e.desc with
+  | Typed.New call when is_result call.callee.ret && not (is_result e.ty) ->
+      Some (call.callee.of_type, "Every argument is written in the code, so the compiler already checked this value: it cannot fail.")
+  | _ -> None
 
 (* The matches whose value is the value of e: e itself, and those its arms give. *)
 let rec returned_matches (e : expr) =
@@ -4107,8 +4115,7 @@ let note_generic_use ctx (f : func) (targs : (string * ty) list) at =
   match ctx.within with
   | Some caller when func_type_params ctx.unions caller <> [] ->
       let g_of = generic f in
-      (* A new with type parameters of its own has none found for them: calls refuse them. *)
-      let g_args = List.map (fun p -> Option.value ~default:(T_param p) (List.assoc_opt p targs)) g_of.g_params in
+      let g_args = List.map (fun p -> List.assoc p targs) g_of.g_params in
       ctx.generic_uses := { g_in = generic caller; g_of; g_args; g_at = at } :: !(ctx.generic_uses)
   | _ -> ()
 
@@ -4512,10 +4519,17 @@ and infer_desc ctx env e : Typed.desc * ty =
                         "Inside %s.new, %s(...) would call new again, forever. Build the value with its fields: %s { ... }"
                         name name name)
                | _ -> ());
-              let call, ret = call_function ctx env e f name ~type_params:(List.map fst f.decl.owner_params) args in
               (* With literals only, the compiler runs new itself: it either fails to compile
                  or proves the value valid, so the call gives the value, not a Result. *)
-              if List.for_all (fun a -> is_literal a.value) args then begin
+              let run_now = List.for_all (fun a -> is_literal a.value) args in
+              (* The place it goes to is then a Page<Book>, not a Result, and says what T is. *)
+              let known =
+                match (!expected_hint, f.ret) with
+                | Some (h, expected), T_result (v, _) when run_now && h == e -> unify f.type_params [] v expected
+                | _ -> []
+              in
+              let call, ret = call_function ctx env e f name ~known args in
+              if run_now then begin
                 ctx.pending := (e.pos, call) :: !(ctx.pending);
                 (Typed.New call, match ret with T_result (v, _) -> v | _ -> ret)
               end
@@ -4973,8 +4987,8 @@ and infer_desc ctx env e : Typed.desc * ty =
           let n = Option.get (extended_name t) in
           let f = Hashtbl.find ctx.methods_tbl (n, m) in
           check_extension_visible e.pos f.decl m;
-          let args = check_args ctx env e.pos (target ^ "." ^ m) f.params args in
-          (Typed.Call { callee = f; targs = []; receiver = Some value; args }, if f.decl.is_async then T_async f.ret else f.ret)
+          let call, ret = call_function ctx env e f (target ^ "." ^ m) args in
+          (Typed.Call { call with receiver = Some value }, ret)
       | None ->
       let available = List.filter (fun (rt, _, _, _) -> rt = t) methods in
       match List.find_opt (fun (_, name, _, _) -> name = m) available with
@@ -5162,7 +5176,9 @@ and infer_desc ctx env e : Typed.desc * ty =
           (Typed.Try tried, v)
       | T_async _ ->
           fail inner.pos "This call is async and is never awaited, so it never runs. Write: try await ..."
-      | t -> fail inner.pos (sprintf "Only a Result can be tried, but this is %s." (show_ty t)))
+      | t ->
+          let checked = match checked_already tried with Some (_, why) -> "\n" ^ why ^ " Remove 'try'." | None -> "" in
+          fail inner.pos (sprintf "Only a Result can be tried, but this is %s.%s" (show_ty t) checked))
   | Match (scrutinee, arms) ->
       let x = check_match ctx env e scrutinee arms None in
       (x.desc, x.ty)
@@ -5179,11 +5195,11 @@ and from_fields ctx env (e : expr) name args : Typed.desc * ty =
       let args, _, t = generic_call ctx env e None name ps [] fields (T_user (name, List.map (fun p -> T_param p) ps)) args in
       (Typed.Record (name, args), t)
 
-(* A call of a function of the program, and the type it gives. [type_params]: those to find,
-   the ones [known] already having their types. *)
-and call_function ctx env (e : expr) (f : Typed.func) ?(type_params = f.type_params) ?(known = []) callee args : Typed.call * ty =
+(* A call of a function of the program, and the type it gives. Its type parameters are to
+   be found, those [known] already having their types. *)
+and call_function ctx env (e : expr) (f : Typed.func) ?(known = []) callee args : Typed.call * ty =
   let args, targs, ret =
-    match type_params with
+    match f.type_params with
     | [] -> (check_args ctx env e.pos callee f.params args, [], f.ret)
     | ps -> generic_call ctx env e (Some f.decl) callee ps known f.params f.ret args
   in
@@ -5334,6 +5350,11 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
           fail e.pos
             (sprintf "Expected Float, but this is an Integer. Numbers are never converted: write %s.0"
                (match e.desc with Int n -> Int64.to_string n | _ -> ""))
+      | _, T_result (v, _) when subtype u t v && checked_already x <> None ->
+          let n, why = Option.get (checked_already x) in
+          fail e.pos
+            (sprintf "Expected %s, but this is %s.\n%s Write the type %s, and use it without 'match' or 'try'.\nWhere a Result is needed, write: Result.Ok(value = %s(...))"
+               (show_full u expected) (show_full u t) why (show_full u t) n)
       | _, T_result (v, _)
         when subtype u t v && (match e.desc with Call (n, _) -> is_upper n.[0] && not (List.mem n [ "Symbol"; "Bytes"; "Decimal" ]) | _ -> false) ->
           fail e.pos
@@ -5504,6 +5525,12 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
         t
     | t -> t
   in
+  (match checked_already value with
+   | Some (n, why) when List.exists (fun a -> match a.pattern with P_variant ("Result", _) -> true | _ -> false) arms ->
+       fail scrutinee.pos
+         (sprintf "This is %s, not a Result, so Result.Ok and Result.Error cannot match it.\n%s Use it without 'match', like: variable %s: %s = %s(...)"
+            (show_ty st) why (snake_of n) (show_ty st) n)
+   | _ -> ());
   let arms_with_types =
     match st with
     | T_result (ok_ty, err_ty) -> variant_arms e.pos "Result" [ ("Ok", ok_ty); ("Error", err_ty) ] arms
@@ -14795,9 +14822,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | Call { callee; receiver = Some x; args; _ } ->
         let v = eval env x in
         let av = args_of env args in
-        (* Compared field by field, even when an error's type declares its own equals, which the
-           compiled program calls. *)
-        if callee.decl.fname = "equals" then V_bool (same v (lookup av "value")) else run_on callee v av
+        run_on callee v av
     | New ({ callee; args; _ } as call) -> (
         if checking && List.memq call left.refused then raise Already_reported;
         let v = run callee (args_of env args) in

@@ -1,0 +1,15 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+function (count: Integer) nested<T>(value: T): Integer {
+    return match count.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> 0.nested(value = [value])
+    }
+}
+
+variable depth: Integer = 3.nested(value = "a")
+
+return 0

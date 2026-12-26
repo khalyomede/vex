@@ -1,0 +1,17 @@
+module app
+
+from vex import Boolean
+from vex import List
+
+function (count: Integer) copies<T>(of: T): List<T> {
+    return count.more_copies(of = of, made = List<T>())
+}
+
+function (count: Integer) more_copies<T>(of: T, made: List<T>): List<T> {
+    return match made.length().is_less_than(value = count) {
+        Boolean.True -> {
+            return again count.more_copies(of = of, made = made.append(value = of))
+        }
+        Boolean.False -> made
+    }
+}

@@ -1,0 +1,28 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import List
+from vex import Result
+from vex import String
+
+type EmptyLibraryError implements Error {}
+
+function (error: EmptyLibraryError) message(): String {
+    return "A library has at least one book."
+}
+
+type Library {
+    books: List<String>
+}
+
+function Library.new(books: List<String>): Result<Library, EmptyLibraryError> {
+    return match books.is_empty() {
+        Boolean.True -> Result.Error(value = EmptyLibraryError())
+        Boolean.False -> Result.Ok(value = Library { books = books })
+    }
+}
+
+variable library: Library = Library(books = List<String>())
+
+return 0

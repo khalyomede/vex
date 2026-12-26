@@ -1,0 +1,4 @@
+ctor_empty_list_fails.vex:26:29
+Library(...) always fails with these values, with EmptyLibraryError:
+A library has at least one book.
+(does not compile)
