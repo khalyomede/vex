@@ -481,7 +481,7 @@ Leave `--quick` out for the program you give to others, or keep running.
 `vexc --run main.vex` compiles and run your program at once. This is useful for quick iteration on your program. Every time you edit your program, you need to re-run this command.
 
 > [!NOTE]
-> A "watch" mode is planned such as editing a file will recompile and run your program automatically.
+> A "watch" mode is planned, `vex watch`, to run your program again each time you edit one of its files. See the [roadmap](#roadmap).
 
 #### Format a program
 
@@ -9136,7 +9136,13 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - to discuss: a `${...}` written straight into the output, a file or a response, without making the text first. Making it takes about a tenth of the time of writing it, so there is little to win, except for very large texts;
     - to discuss: instructions working on 16 bytes at once, or more (SIMD), to check texts, read JSON and search in a text. Checking texts already works on 8 bytes at once, in plain C, which is most of the gain. They would need code for each kind of processor.
 - **1.0**
-  - [ ] **The `vex` command**: `vex run`, `vex build --os linux`, `vex todo` and `vex format` (replacing `vexc --todos` and `vexc --format`), and a standard project layout.
+  - [ ] **The `vex` command**, and a standard project layout. It replaces `vexc`:
+    - `vex build` compiles quickly, like `vexc --quick`, and says at the end that `--production` makes a faster program;
+    - `vex build --production` takes longer to make the program as fast as it can be, for the one you give to others or keep running. The checks and the messages are the same in both, only the speed differs;
+    - `vex build --os linux` compiles for a given system;
+    - `vex run` runs a program without making an executable, like `vexc --run`;
+    - `vex watch` runs it again each time one of its files changes, those it imports too. It stops a server and frees its port before starting the new one, and when the new code does not compile, it shows the errors and keeps the old one running;
+    - `vex todo` and `vex format` replace `vexc --todos` and `vexc --format`.
   - [ ] **The rest of the language server**: the type and the documentation of a value or a function on hover, going to a definition, and completion, with setups for other editors, like Neovim, Zed and Helix.
     - the documentation of your own code is the comment above it, written with `//` like any other, without its `// @todo` lines;
     - the documentation of a built-in is the one of this README, so it is written once.
