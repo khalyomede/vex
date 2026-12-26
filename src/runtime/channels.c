@@ -1,6 +1,6 @@
 /* Channel and Sender.
    Needs: tasks.c, waiting.c, clock.c, memory.c. */
-#include "spawn.c"
+#include "turns.c"
 
 /* Channels. A channel keeps the values sent and not received yet, in the order sent, up
    to its capacity, each in the block a Maybe points to, so receive gives it as it is. Its

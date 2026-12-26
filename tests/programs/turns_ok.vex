@@ -1,0 +1,164 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+// A loop whose awaits never have to wait still gives the other tasks a turn, once its task
+// went 128 rounds without waiting. Counted in rounds, not in time, so these lines always
+// come in this order. The loops written to go on for ever end too, after far more rounds
+// than the waits beside them take, and say so.
+// ends within 10000 ms
+union RunError {
+    OutputError
+    OverflowError
+    TimeoutError
+}
+
+type Runner {
+    name: String
+}
+
+function (rounds: Integer) is_hundredth(): Boolean {
+    return match rounds.remainder(value = 100) {
+        Result.Ok(left: Integer) -> left.equals(value = 0)
+        Result.Error -> Boolean.False
+    }
+}
+
+// Says each hundredth round, which never waits either.
+async function (runner: Runner) run(rounds: Integer, most: Integer): Result<Nothing, RunError> {
+    variable next: Integer = try rounds.plus(value = 1)
+
+    match next.is_hundredth() {
+        Boolean.True -> try await Output.log(message = "${runner.name}: round ${next}")
+        Boolean.False -> Nothing
+    }
+
+    return match next.equals(value = most) {
+        Boolean.True -> Result.Ok
+        Boolean.False -> {
+            return again await runner.run(rounds = next, most = most)
+        }
+    }
+}
+
+// Two such loops alternate.
+async function (runner: Runner) alternate(): Result<Nothing, RunError> {
+    variable other: Task<Result<Nothing, RunError>> = spawn Runner(name = "second").run(rounds = 0, most = 400)
+    variable first: Result<Nothing, RunError> = await Runner(name = "first").run(rounds = 0, most = 400)
+    variable second: Result<Nothing, RunError> = await other
+
+    try first
+
+    return second
+}
+
+async function (runner: Runner) steps(left: Integer): Result<Integer, RunError> {
+    return match left.equals(value = 0) {
+        Boolean.True -> Result.Ok(value = left)
+        Boolean.False -> {
+            return again await runner.steps(left = try left.minus(value = 1))
+        }
+    }
+}
+
+// The rounds of a loop inside another one count with its own: 41 for each lap.
+async function (runner: Runner) laps(lap: Integer): Result<Nothing, RunError> {
+    variable left: Integer = try await runner.steps(left = 40)
+
+    try await Output.log(message = "${runner.name}: lap ${lap}, ${left} left")
+
+    return match lap.equals(value = 4) {
+        Boolean.True -> Result.Ok
+        Boolean.False -> {
+            return again await runner.laps(lap = try lap.plus(value = 1))
+        }
+    }
+}
+
+async function (runner: Runner) inside(): Result<Nothing, RunError> {
+    variable other: Task<Result<Nothing, RunError>> = spawn Runner(name = "beside").run(rounds = 0, most = 200)
+    variable laps: Result<Nothing, RunError> = await runner.laps(lap = 1)
+    variable beside: Result<Nothing, RunError> = await other
+
+    try laps
+
+    return beside
+}
+
+// Waits after 100 rounds, then goes 100 more.
+async function (runner: Runner) pause(inbox: Channel<String>): Result<Nothing, RunError> {
+    try await runner.run(rounds = 0, most = 100)
+
+    variable word: String = try await inbox.receive(within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+    return await Runner(name = "${runner.name}, once told to ${word}").run(rounds = 0, most = 100)
+}
+
+async function (runner: Runner) wake(sleeper: Sender<String>): Result<Nothing, RunError> {
+    try await sleeper.send(value = "go", within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+    return await runner.run(rounds = 0, most = 300)
+}
+
+// A task that waited has all its rounds again.
+async function (runner: Runner) waited(): Result<Nothing, RunError> {
+    variable words: Channel<String> = Channel<String>(capacity = 1)
+    variable waking: Task<Result<Nothing, RunError>> = spawn Runner(name = "waker").wake(sleeper = words.sender())
+    variable paused: Result<Nothing, RunError> = await runner.pause(inbox = words)
+    variable woken: Result<Nothing, RunError> = await waking
+
+    try paused
+
+    return woken
+}
+
+// Each round holds a text of its own, freed when it is cancelled at its turn.
+async function (runner: Runner) spin(note: String, left: Integer): Result<String, OverflowError> {
+    return match left.equals(value = 0) {
+        Boolean.True -> Result.Ok(value = note)
+        Boolean.False -> {
+            return again await runner.spin(note = "${runner.name} ${left}", left = try left.minus(value = 1))
+        }
+    }
+}
+
+// A sleep, then a limit, end on time beside a loop.
+async function (runner: Runner) limits(): Result<Nothing, RunError> {
+    variable spinning: Task<Result<String, OverflowError>> = spawn runner.spin(note = "", left = 20000000)
+
+    await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Milliseconds))
+
+    variable ended: String = match await spinning(within = Duration(value = 10, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> "ended before"
+        Result.Error -> "was cut by its limit"
+    }
+
+    return await Output.log(message = "${runner.name} ${ended}")
+}
+
+async function (runner: Runner) everything(): Result<Nothing, RunError> {
+    try await runner.alternate()
+    try await Runner(name = "loops").inside()
+    try await Runner(name = "sleeper").waited()
+
+    return await Runner(name = "the loop").limits()
+}
+
+return match await Runner(name = "").everything() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

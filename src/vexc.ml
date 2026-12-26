@@ -8644,7 +8644,8 @@ let rec json_write (u : unions) ~(count : int -> unit) (b : Buffer.t) (t : ty) (
    sender.send and channel.receive start a frame of the runtime (vex_chan_send,
    vex_chan_receive), awaited like a call; a task waiting on a channel is parked on it.
    Stopping (vex_stop, set by a signal): vex_frames_run stops a task at its next await, and
-   return again at its next round (VEX_STOP); vex_loop then runs nothing more, and
+   return again at its next round (VEX_STOP), where a task that went many rounds without
+   waiting also gives the others a turn (turns.c); vex_loop then runs nothing more, and
    vex_cancel_task cancels the tasks the top level spawned and has not awaited, then goes
    through its frames, calling for each one vex_<name>_cancel, which releases what the
    frame holds at the state it stopped in: its parameters at 0, its result once it ended
@@ -9086,8 +9087,10 @@ let runtime_before_loop =
 
 (* The event loop, in the two forms generate chooses from: a program that never has a second
    task needs neither the lists of tasks nor what tells which one goes on, so it gets
-   Runtime.one_task instead. *)
-let several_tasks_runtime = String.concat "" Runtime.[ tasks; waiting; spawn; channels; loop ]
+   Runtime.one_task instead. gives_turns: it has loops that give the others a turn. *)
+let several_tasks_runtime ~gives_turns =
+  String.concat "" Runtime.[ tasks; waiting; spawn; (if gives_turns then turns else ""); channels; loop ]
+
 let runtime_after_loop = String.concat "" Runtime.[ process; join; assertions; concat ]
 
 (* Only in programs that use them, as is Runtime.symbols and Runtime.json. *)
@@ -9425,7 +9428,22 @@ type output = {
   written : (string, unit) Hashtbl.t;  (* the types and functions written once: see first_time *)
   later : ty Queue.t;  (* the types waiting for the one being written: see need *)
   instances : (func * (string * ty) list * string) Queue.t;  (* generic functions to write: what each type parameter stands for, and the C name *)
+  has_tasks : bool Lazy.t;  (* whether the program can have more than one task at once: see starts_task *)
 }
+
+(* Whether the program imports WebSockets: the types they give and take are only there then. *)
+let imports_sockets (u : unions) = Hashtbl.mem u.types "WebSocketClose"
+
+(* Whether e starts another task, or an anonymous function in it does: only spawn and a
+   server do, and opening a WebSocket, which has_tasks knows by its import. *)
+let rec starts_task (e : expr) =
+  holds
+    (fun e ->
+      match e.desc with
+      | Spawn _ | Method ({ ty = T_http_server; _ }, "serve", _) -> true
+      | Lambda l -> List.exists (fun s -> starts_task (value_of s)) l.l_body
+      | _ -> false)
+    e
 
 let new_output (c : checked) =
   let prog = c.prog in
@@ -9447,6 +9465,10 @@ let new_output (c : checked) =
     written = Hashtbl.create 64;
     later = Queue.create ();
     instances = Queue.create ();
+    has_tasks =
+      lazy
+        (let start = List.exists (fun s -> starts_task (value_of s)) in
+         imports_sockets c.u || start c.main || List.exists (fun (f : func) -> start f.steps) c.funcs);
   }
 
 (* Whether this name is asked for the first time: what it names is then to be written. *)
@@ -9576,9 +9598,6 @@ let async_view out t =
 
 let output_result = T_result (T_nothing, T_union "OutputError")
 
-(* Whether the program imports WebSockets: the types they give and take are only there then. *)
-let has_sockets out = Hashtbl.mem out.u.types "WebSocketClose"
-
 (* The types the runtime names, then the declared ones that are not generic. *)
 let common_types out =
   (* The runtime declares it itself. *)
@@ -9604,7 +9623,7 @@ let common_types out =
       T_result (T_http_request, T_error "InvalidHeaderError");
       T_result (T_string, T_error "NotUtf8TextError");
     ];
-  let sockets = has_sockets out in
+  let sockets = imports_sockets out.u in
   List.iter (fun (t, _, _, r) -> if (t <> T_web_socket && t <> T_web_socket_room) || sockets then need out r) methods;
   if sockets then List.iter (need out) [ websocket_handler; room_on_message; T_list T_web_socket ];
   List.iter (fun d -> if d.tparams_decl = [] then need out (named_type out d.tdname)) out.c.prog.types
@@ -11426,8 +11445,9 @@ and gen_again fn call =
   let decls = String.concat "" (List.map (fun (_, tmp, t, v) -> sprintf "%s %s = %s; " t tmp (gen fn v)) temps) in
   let releases = exit_releases fn in
   let assigns = String.concat "" (List.map (fun (n, tmp, _, _) -> sprintf "%s = %s; " (var_c fn n) tmp) temps) in
-  (* In an async function, each round is a place where a stopped program stops,
-     holding only the next round's parameters. *)
+  (* In an async function, each round is a place where a stopped program stops, and where a
+     task that did not wait for many rounds gives the others a turn (see turns.c), holding
+     only the next round's parameters: it goes on at 0, the start of the function. *)
   let stop =
     match fn.frame with
     | None -> ""
@@ -11435,6 +11455,7 @@ and gen_again fn call =
         let point = next_point frame in
         new_place frame point frame.at_start;
         sprintf "if (vex_stop) { F->base.frame.state = %d; return VEX_STOP; } " point
+        ^ if Lazy.force fn.out.has_tasks then "if (!--vex_rounds_left) { F->base.frame.state = 0; return vex_give_turn(); } " else ""
   in
   sprintf "{ %s%s%s%sgoto vex_again; } " decls releases assigns stop
 
@@ -11833,10 +11854,10 @@ let with_runtime out =
   each_c_name code 0 (String.length code) (fun name -> Hashtbl.replace named name ());
   let uses prefixes = Hashtbl.fold (fun name () found -> found || List.exists (fun prefix -> String.starts_with ~prefix name) prefixes) named false in
   (* The runtime's own tests ask for all of it (see tests/run.sh). *)
-  let whole = Sys.getenv_opt "VEX_WHOLE_RUNTIME" <> None and sockets = has_sockets out in
-  (* Whether the program can have more than one task at once: only spawn and servers start
-     others, and only a channel waits for another one. *)
-  let several = whole || sockets || uses [ "vex_spawn"; "vex_chan_"; "vex_HttpServer_" ] in
+  let whole = Sys.getenv_opt "VEX_WHOLE_RUNTIME" <> None and sockets = imports_sockets out.u in
+  (* Only a program with other tasks needs the loop that runs them, and one with channels,
+     where a task alone would wait for another. *)
+  let several = whole || Lazy.force out.has_tasks || uses [ "vex_chan_" ] in
   (if whole then Fun.id else only_used)
   @@ String.concat ""
     [
@@ -11851,7 +11872,7 @@ let with_runtime out =
       output_error_kind ();
       "\n";
       runtime_before_loop;
-      (if several then several_tasks_runtime else Runtime.one_task);
+      (if several then several_tasks_runtime ~gives_turns:(uses [ "vex_give_turn" ]) else Runtime.one_task);
       runtime_after_loop;
       "\n";
       (* The symbol table is large: only programs that cut texts get it. *)
@@ -12278,6 +12299,7 @@ type wait =
   | Output  (* the console's output can be written *)
   | Time of float  (* a time, in seconds on Unix.gettimeofday *)
   | Turn  (* the playground's page gets a turn: nothing else runs before this task goes on *)
+  | Others  (* the tasks that are ready go first *)
   | Event of (unit -> unit) ref * float  (* what calls the function put there, like a spawned task as it ends, or a time, whichever first *)
   | Parked of parked  (* on a channel *)
   (* a socket ready to read, or to write, or a time, or a Stop that fired, whichever first *)
@@ -12370,11 +12392,21 @@ let wait_ready : (wait -> bool) ref = ref (fun _ -> true)
 
 let wait_for w = if not (!wait_ready w) then Effect.perform (Wait w)
 
-(* The tasks that are ready go first, then the running one goes on. *)
-let let_others_go () =
-  let go_on = ref ignore in
-  Queue.push (fun () -> !go_on ()) ready_tasks;
-  Effect.perform (Wait (Event (go_on, infinity)))
+(* The rounds of return again that the running task went through, in its async functions,
+   since it last went on. A loop may never have to wait, so once there are turn_every of
+   them, the task lets those that are ready go first: like in a compiled program (see
+   turns.c), and counted the same way, so that both give the same. With no other task ready,
+   nor waiting for a time or for the system, nobody would take the turn. *)
+let turn_every = 128
+let rounds = ref 0
+
+let round_ended () =
+  incr rounds;
+  if !rounds = turn_every then begin
+    rounds := 0;
+    if not (Queue.is_empty ready_tasks && Times.is_empty !times && By_order.is_empty !yielding && By_order.is_empty !watched) then
+      Effect.perform (Wait Others)
+  end
 
 (* Several tasks may wait for the next line: once it came, the first takes it, and the
    others wait for the next one. *)
@@ -12427,7 +12459,7 @@ let leave w =
   | Parked p ->
       if p.receiving then p.on.receivers <- By_order.remove w.since p.on.receivers else p.on.senders <- By_order.remove w.since p.on.senders
   | Event (event, _) -> event := ignore
-  | Time _ | Turn -> ()
+  | Time _ | Turn | Others -> ()
 
 (* What a waiting task waits for came: it goes on, after the tasks ready before it. *)
 let wake w =
@@ -12440,7 +12472,7 @@ let start_waiting task what rest =
     match what with
     | Time t | Event (_, t) | Socket (_, _, t, _) | Wired (_, _, _, t) -> t
     | Parked p -> p.until
-    | Input_line | Output | Turn -> infinity
+    | Input_line | Output | Turn | Others -> infinity
   in
   let yields = if limit <= !clock then Some !looks else None in
   let w = { task; what; limit; yields; since = next_number (); rest } in
@@ -12455,6 +12487,7 @@ let start_waiting task what rest =
       if p.receiving then p.on.receivers <- By_order.add w.since p p.on.receivers else p.on.senders <- By_order.add w.since p p.on.senders
   | Event (event, _) -> event := fun () -> wake w
   | Turn -> paused := Some (fun () -> leave w; rest ())
+  | Others -> wake w
   | Time _ -> ()
 
 (* A new task, run once the tasks before it waited or ended. An exception leaving it
@@ -12632,6 +12665,7 @@ let run_tasks ~blocking : pause =
     else
       match Queue.take_opt ready_tasks with
       | Some task ->
+          rounds := 0;
           task ();
           let unread = !clock = seen in
           if unread && runs < runs_unread then go seen (runs + 1)
@@ -12696,7 +12730,7 @@ let native_ready = function
       go ()
   | Output -> fd_ready ~write:true Unix.stdout
   | Socket (fd, write, until, stop) -> fired stop || Unix.gettimeofday () >= until || fd_ready ~write fd
-  | Time _ | Turn | Event _ | Parked _ | Wired _ -> false
+  | Time _ | Turn | Others | Event _ | Parked _ | Wired _ -> false
 
 let () = wait_ready := native_ready
 
@@ -13863,7 +13897,7 @@ let http_conn (_, _, max_body, header_ms, _) (stop : stop) (handler : http_reque
      on: after 16 reads, writes or requests without a wait, like in the C runtime. *)
   let busy = ref 0 in
   let long () = incr busy; !busy > 16 in
-  let turn () = busy := 0; let_others_go () in
+  let turn () = busy := 0; Effect.perform (Wait Others) in
   (* Gives whether the time is over, and nothing came. *)
   let wait ?stop write until =
     busy := 0;
@@ -14025,8 +14059,10 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
   | Error name -> Error name
   | Ok fd ->
       let count = ref 0 and none_left = ref ignore and turns = ref 0 in
-      (* Each connection's task, to cancel those left once stop_timeout is over. *)
-      let conns : ((unit -> unit) ref * task_ctl) list ref = ref [] in
+      (* Each connection's task, by its number, to cancel those left once stop_timeout is
+         over, the last one first. *)
+      let conns : ((unit -> unit) ref * task_ctl) By_order.t ref = ref By_order.empty in
+      let each_conn f = Seq.iter (fun (_, (ended, ctl)) -> f ended ctl) (By_order.to_rev_seq !conns) in
       if stop.on_signal then begin
         incr draining;
         signal_stops := stop :: !signal_stops
@@ -14081,8 +14117,8 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
       ctl.cleanup <-
         (fun () ->
           deaf ();
-          List.iter (fun (ended, _) -> !ended ()) !conns;
-          conns := [];
+          each_conn (fun ended _ -> !ended ());
+          conns := By_order.empty;
           before ());
       Fun.protect ~finally:(fun () -> ctl.cleanup <- before; over ()) @@ fun () ->
       while not stop.fired do
@@ -14102,7 +14138,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
               let ended = ref ignore in
               (* Once: the number of a closed descriptor may already be another's. *)
               (ended := fun () -> ended := ignore; try Unix.close c with Unix.Unix_error _ -> ());
-              conns := (ended, ctl) :: !conns;
+              conns := By_order.add ctl.id (ended, ctl) !conns;
               let place = ref 0. in
               let close () = cancel_task ctl; !ended () in
               let idle = function
@@ -14121,7 +14157,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
                       decr count;
                       if !count = 0 then !none_left ();
                       !wake ();
-                      conns := List.filter (fun (_, x) -> x != ctl) !conns)
+                      conns := By_order.remove ctl.id !conns)
                     (fun () -> http_conn settings stop handler c ended ~idle))
           | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR | Unix.ECONNABORTED), _, _) -> ()
           | exception Unix.Unix_error ((Unix.EMFILE | Unix.ENFILE), _, _) -> find_descriptor ()
@@ -14130,12 +14166,10 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
       deaf ();
       (* The requests being answered have until stop_timeout, then those left are cancelled. *)
       if !count > 0 then Effect.perform (Wait (Event (none_left, ms_later stop_ms)));
-      List.iter
-        (fun (ended, ctl) ->
+      each_conn (fun ended ctl ->
           cancel_task ctl;
-          !ended ())
-        !conns;
-      conns := [];
+          !ended ());
+      conns := By_order.empty;
       Ok ()
 
 (* The status of an answer whose code is from 200 to 599: a code HttpStatus does not have is
@@ -15149,7 +15183,10 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | v -> v
     | exception Again_round (rv, av) ->
         left.calls <- calls;
-        if f.decl.is_async then stop_point ();
+        if f.decl.is_async then begin
+          stop_point ();
+          round_ended ()
+        end;
         run f (match (rv, f.on) with Some v, Some (r, _) -> (r, v) :: av | _ -> av)
   and run_body body env =
     let calls = left.calls in

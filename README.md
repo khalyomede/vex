@@ -1171,7 +1171,9 @@ variable read: Result<Book, JsonError> = text.parse_json<Book>()
 
 A task is async work that runs alongside the rest of the program. `spawn`, written before an async call, starts the call as a task and goes on right away, without waiting for it. Later, `await` on the task gives what the call gave.
 
-Everything runs on one thread, so the tasks take turns: each time a task waits at an `await`, for the output, for input, or for [`Clock.sleep`](#sleep-clock), another one goes on. A long computation with no `await` in it makes the other tasks wait until it is done.
+Everything runs on one thread, so the tasks take turns: each time a task waits at an `await`, for the output, for input, or for [`Clock.sleep`](#sleep-clock), another one goes on.
+
+A loop written with [`return again await`](#repeating) may never have to wait, when what it awaits is there each time, like room in a channel. So once a task went 128 rounds without waiting, it gives the others a turn, and goes on after those that are ready. The rounds of all its loops count, one inside the other or one after the other, until it waits. They are counted in rounds, not in time, so the tasks take the same turns each time the program runs. Any other work that does not wait, like a long computation with no `await` in it, or a `map` over a long list, makes the other tasks wait until it is done.
 
 ```typescript
 from vex import Clock
@@ -1259,7 +1261,7 @@ No task can be forgotten, and so no error can be lost either. The compiler check
 
 Any async call can be spawned, your own functions and the built-in ones like [`Clock.sleep`](#sleep-clock) or [`File.content`](#content-file). A task never runs on another core: tasks spread over the CPU's cores are planned for a later version.
 
-A task can be given a limit: `await task(within = ...)` gives what the task gave, or a `TimeoutError` once the limit is over. The task is then cancelled the way Ctrl-C stops a program: where it waits, freeing what it holds and the tasks it spawned. It never goes on with its result thrown away, since an error it gave later would vanish.
+A task can be given a limit: `await task(within = ...)` gives what the task gave, or a `TimeoutError` once the limit is over. The task is then cancelled the way Ctrl-C stops a program: where it waits, or gives the others a turn, freeing what it holds and the tasks it spawned. It never goes on with its result thrown away, since an error it gave later would vanish.
 
 ```typescript
 from vex import Clock
@@ -2603,7 +2605,7 @@ Every loop shows in the code:
 
 - `again` only follows `return`, and calls the function it is written in, on any value of its type: the receiver can be the loop's state, like `return again next.settle()`.
 - A last step that calls the function itself without `again` does not compile. In a match, the arm becomes a block that leaves with `return again`.
-- In an async function, the next round is awaited like any async call: `return again await server.serve()`. A program that runs until Ctrl-C is such a loop: see [Tasks](#tasks).
+- In an async function, the next round is awaited like any async call: `return again await server.serve()`. A program that runs until Ctrl-C is such a loop. One that never has to wait still gives the other tasks a turn, every 128 rounds: see [Tasks](#tasks).
 - Each round frees what it made before the next one starts, except what it passes on, so a loop running for months uses as much memory as on its first round.
 
 > [!WARNING]
@@ -7008,7 +7010,7 @@ return match await 3.countdown() {
 }
 ```
 
-- **At least the duration**: a task sleeping 500 milliseconds goes on after 500 milliseconds or a little more, never sooner, once the tasks running then have waited in turn.
+- **At least the duration**: a task sleeping 500 milliseconds goes on after 500 milliseconds or a little more, never sooner, once the tasks running then have waited, or given the others [a turn](#tasks).
 - **It cannot fail**, so it gives `Nothing`, without a Result or `try`.
 - **A sleep of 0** waits for nothing, but still lets the other tasks go first.
 - **In the playground**, the page stays responsive while a program sleeps, and Stop ends it.

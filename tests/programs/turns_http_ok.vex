@@ -1,0 +1,96 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+
+// A loop that never has to wait does not keep a server from answering: ten requests, one
+// after the other, are answered while it goes round. It ends too, after far more rounds
+// than they take, and says so.
+// ends within 20000 ms
+union RunError {
+    HttpError
+    OutputError
+    OverflowError
+    ServeError
+}
+
+type Runner {
+    url: String
+}
+
+async function (runner: Runner) spin(note: String, left: Integer): Result<String, OverflowError> {
+    return match left.equals(value = 0) {
+        Boolean.True -> Result.Ok(value = note)
+        Boolean.False -> {
+            return again await runner.spin(note = "${runner.url} ${left}", left = try left.minus(value = 1))
+        }
+    }
+}
+
+async function (runner: Runner) ask(answered: Integer): Result<Integer, RunError> {
+    variable response: HttpResponse = try await HttpRequest(method = HttpMethod.Get, url = runner.url, body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+    variable next: Integer = try answered.plus(value = 1)
+
+    return match response.status().code().equals(value = 200) {
+        Boolean.True -> match next.equals(value = 10) {
+            Boolean.True -> Result.Ok(value = next)
+            Boolean.False -> {
+                return again await runner.ask(answered = next)
+            }
+        }
+        Boolean.False -> Result.Ok(value = answered)
+    }
+}
+
+async function (runner: Runner) everything(): Result<Nothing, RunError> {
+    variable server: HttpServer = HttpServer(port = 18145, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+    variable stop: Stop = Stop()
+
+    // It listens at once, then accepts whenever it has a turn.
+    variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+        return HttpResponse.text(status = HttpStatus.Ok, content = request.path())
+    })
+
+    variable spinning: Task<Result<String, OverflowError>> = spawn runner.spin(note = "", left = 50000000)
+    variable asked: Result<Integer, RunError> = await runner.ask(answered = 0)
+
+    await stop.now()
+
+    variable served: Result<Nothing, ServeError> = await serving
+
+    variable ended: String = match await spinning(within = Duration(value = 0, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> "ended before"
+        Result.Error -> "was still going round"
+    }
+
+    variable answers: Integer = try asked
+
+    try served
+
+    return await Output.log(message = "${answers} answers, the loop ${ended}")
+}
+
+return match await Runner(url = "http://127.0.0.1:18145/").everything() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

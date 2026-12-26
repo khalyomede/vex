@@ -1,0 +1,66 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+
+// stopped by SIGINT after 300 ms
+type Runner {
+    name: String
+}
+
+// Goes on for seconds, without ever having to wait.
+async function (runner: Runner) spin(note: String, left: Integer): Result<String, OverflowError> {
+    return match left.equals(value = 0) {
+        Boolean.True -> Result.Ok(value = note)
+        Boolean.False -> {
+            return again await runner.spin(note = "${runner.name} ${left}", left = try left.minus(value = 1))
+        }
+    }
+}
+
+variable runner: Runner = Runner(name = "loop")
+variable server: HttpServer = HttpServer(port = 18144, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+variable started: Result<Nothing, OutputError> = await Output.log(message = "started")
+
+// The signal tells the server to stop, which its task only learns if the loop beside it
+// gives it a turn: the program then stops, in the middle of the loop.
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+    return HttpResponse.text(status = HttpStatus.Ok, content = request.path())
+})
+
+variable ended: Result<String, OverflowError> = await runner.spin(note = "", left = 50000000)
+
+match ended {
+    Result.Ok -> match await Output.log(message = "the loop ended before") {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+    Result.Error -> Nothing
+}
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match started {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

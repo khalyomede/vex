@@ -11,6 +11,9 @@
      would do so sooner or later on a slow machine than on a fast one;
    - with a descriptor, in that descriptor's list of tasks waiting to read, to write, or
      for either (vex_fds, indexed by the descriptor); with a channel, in the channel's.
+     A descriptor's list goes round: vex_fds only keeps its last task, whose next one is
+     the first, since most descriptors have one task waiting, or none, and a server with
+     ten thousand connections has as many of them.
    The kernel is told which descriptors have tasks waiting, and for what, once per wait,
    by the back end chosen while compiling the C: epoll(7) on Linux, kqueue(2) on macOS and
    the BSDs, both one-shot, so a descriptor stops being watched once it woke its tasks.
@@ -26,7 +29,11 @@
    A signal stopping the program writes to vex_wake, which the back end always watches. */
 #define VEX_IN 1
 #define VEX_OUT 2
-typedef struct { vex_Task *in, *in_last, *out, *out_last, *both, *both_last; int armed, added, polled; size_t polled_at; } vex_FdWaits;
+typedef struct {
+  vex_Task *in, *out, *both;           /* the last task waiting to read, to write, or for either */
+  uint32_t polled_at;                  /* its place in vex_polled, from 1, or 0 */
+  unsigned char armed, added, polled;  /* what the back end watches it for, whether it knows it, and whether poll(2) watches it instead */
+} vex_FdWaits;
 static struct { vex_FdWaits *items; int size; } vex_fds;
 static int vex_fd_waiting = 0;
 static struct { int *items; size_t length, size; } vex_polled;
@@ -181,7 +188,7 @@ static void vex_fd_update(int fd) {
   if (want && !w->polled_at) {
     vex_polled.items = vex_grow(vex_polled.items, &vex_polled.size, vex_polled.length + 1, 16, sizeof *vex_polled.items);
     vex_polled.items[vex_polled.length++] = fd;
-    w->polled_at = vex_polled.length;
+    w->polled_at = (uint32_t)vex_polled.length;
   } else if (!want && w->polled_at) {
     int moved = vex_polled.items[--vex_polled.length];
     vex_polled.items[w->polled_at - 1] = moved;
@@ -191,8 +198,9 @@ static void vex_fd_update(int fd) {
     vex_io_watch(fd, w, 0);
   }
 }
-static vex_Task **vex_fd_list(vex_FdWaits *w, vex_Task *t, vex_Task ***last) {
-  *last = t->place == VEX_TO_READ ? &w->in_last : t->place == VEX_TO_WRITE ? &w->out_last : &w->both_last;
+/* The last task of the list t waits in. */
+static vex_Task **vex_fd_list(vex_Task *t) {
+  vex_FdWaits *w = &vex_fds.items[t->on.fd];
   return t->place == VEX_TO_READ ? &w->in : t->place == VEX_TO_WRITE ? &w->out : &w->both;
 }
 static void vex_fd_add(vex_Task *t, int fd, short events) {
@@ -204,14 +212,19 @@ static void vex_fd_add(vex_Task *t, int fd, short events) {
   }
   t->place = !(events & POLLOUT) ? VEX_TO_READ : !(events & POLLIN) ? VEX_TO_WRITE : VEX_TO_READ_OR_WRITE;
   t->on.fd = fd;
-  vex_Task **last, **first = vex_fd_list(&vex_fds.items[fd], t, &last);
-  vex_list_add(first, last, t);
+  vex_Task **last = vex_fd_list(t);
+  t->prev = *last ? *last : t;
+  t->next = *last ? (*last)->next : t;
+  t->prev->next = t->next->prev = t;
+  *last = t;
   vex_fd_waiting++;
   vex_fd_update(fd);
 }
 static void vex_fd_remove(vex_Task *t) {
-  vex_Task **last, **first = vex_fd_list(&vex_fds.items[t->on.fd], t, &last);
-  vex_list_remove(first, last, t);
+  vex_Task **last = vex_fd_list(t);
+  t->prev->next = t->next;
+  t->next->prev = t->prev;
+  if (*last == t) *last = t->prev == t ? 0 : t->prev;
   t->place = VEX_NOWHERE;
   vex_fd_waiting--;
 }
@@ -226,17 +239,17 @@ static void vex_fd_woke(int fd, int in, int out) {
   if (fd < 0 || fd >= vex_fds.size) return;
   vex_FdWaits *w = &vex_fds.items[fd];
   while (in && w->in) {
-    vex_Task *t = w->in;
+    vex_Task *t = w->in->next;
     vex_fd_remove(t);
     vex_woke(t, vex_timer_remove(t));
   }
   while (out && w->out) {
-    vex_Task *t = w->out;
+    vex_Task *t = w->out->next;
     vex_fd_remove(t);
     vex_woke(t, vex_timer_remove(t));
   }
   while ((in || out) && w->both) {
-    vex_Task *t = w->both;
+    vex_Task *t = w->both->next;
     vex_fd_remove(t);
     vex_woke(t, vex_timer_remove(t));
   }

@@ -1,0 +1,21 @@
+first: round 100
+second: round 100
+first: round 200
+second: round 200
+first: round 300
+second: round 300
+first: round 400
+second: round 400
+loops: lap 1, 0 left
+loops: lap 2, 0 left
+loops: lap 3, 0 left
+beside: round 100
+loops: lap 4, 0 left
+beside: round 200
+sleeper: round 100
+waker: round 100
+sleeper, once told to go: round 100
+waker: round 200
+waker: round 300
+the loop was cut by its limit
+exit 0
