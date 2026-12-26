@@ -11,7 +11,7 @@ trim_trailing_whitespace = true
 [*.{md,yml}]
 indent_size = 2
 
-[*.ml]
+[*.{ml,c,h}]
 indent_size = 2
 
 [tests/**]

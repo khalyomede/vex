@@ -231,10 +231,10 @@ xcode-select --install
 Then, from this folder:
 
 ```bash
-ocamlopt -I +unix unix.cmxa src/vexc.ml -o vexc
+ocaml src/build.ml
 ```
 
-Move `vexc` to a folder of your `PATH`, like `/usr/local/bin`, to use it from anywhere. After pulling a newer Vex, build it again.
+It writes `vexc` in this folder, one executable that needs no other file beside it. Move it to a folder of your `PATH`, like `/usr/local/bin`, to use it from anywhere. After pulling a newer Vex, build it again.
 
 #### Installation on Debian/Ubuntu
 
@@ -247,10 +247,10 @@ sudo apt install ocaml gcc
 Then, from this folder:
 
 ```bash
-ocamlopt -I +unix unix.cmxa src/vexc.ml -o vexc
+ocaml src/build.ml
 ```
 
-Move `vexc` to a folder of your `PATH`, like `/usr/local/bin`, to use it from anywhere. After pulling a newer Vex, build it again.
+It writes `vexc` in this folder, one executable that needs no other file beside it. Move it to a folder of your `PATH`, like `/usr/local/bin`, to use it from anywhere. After pulling a newer Vex, build it again.
 
 #### Installation on Windows WSL2
 

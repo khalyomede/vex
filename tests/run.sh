@@ -65,6 +65,8 @@
 #   tests/runtime/name/test.c      the C runtime itself: test.c includes the main.c vexc
 #                                  writes for the folder's main.vex, and prints what it
 #                                  checks; then its exit code, and the values left alive
+#   src/runtime                    the files the C runtime is made of, which the C compiler
+#                                  must read without a warning ("runtime files")
 #   tests/lsp/name/session.jsonl   messages sent to vexc --lsp, one per line, ROOT standing
 #                                  for the test's folder: what the server sends back, one
 #                                  message per line; in a folder named loop_..., each change
@@ -96,8 +98,8 @@ fi
 work=$(mktemp -d)
 
 # The compiler is built from the source, so the tests never run an outdated image.
-mkdir "$work/compiler" && cp "$root/src/vexc.ml" "$work/compiler/"
-if ! (cd "$work/compiler" && ocamlopt -I +unix unix.cmxa vexc.ml -o vexc 2>&1); then
+mkdir "$work/compiler"
+if ! ocaml "$root/src/build.ml" "$work/compiler/vexc" 2>&1; then
   echo "The compiler does not build."
   exit 2
 fi
@@ -443,6 +445,14 @@ for dir in "$root"/tests/runtime/*/; do
   copied "$dir" "$work/c_$name"
   check "runtime $name" "$root/tests/runtime/$name.expected" "$work/c_$name" test.c runtime
 done
+
+# runtime_files <folder> <file>: what the C compiler says of the runtime's files, only read.
+# Each includes the one before it, so the last one reads them all; there are two last ones,
+# for the two forms of the event loop.
+runtime_files() {
+  (cd "$1" && cc @compile_flags.txt -fsyntax-only "$2" main_one_task.c 2>&1; echo "exit $?")
+}
+check "runtime files" "$root/tests/runtime/files.expected" "$root/src/runtime" main_several_tasks.c runtime_files
 
 # The language server, given messages as an editor sends them.
 for dir in "$root"/tests/lsp/*/; do

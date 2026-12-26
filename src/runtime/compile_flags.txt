@@ -1,0 +1,4 @@
+-std=gnu11
+-Wall
+-Wno-unused-function
+-Wno-undefined-internal

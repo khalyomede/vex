@@ -1,1 +1,2 @@
 *.vex text eol=lf
+src/runtime/** text eol=lf
