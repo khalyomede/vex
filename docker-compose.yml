@@ -1,12 +1,12 @@
 # docker-compose.yml
 services:
-  # OCaml 5.5, from forky, the next Debian (14): Debian 13 has 5.3.
+  # vexc, built from src, with what runs its tests: see tests/run.sh. It needs OCaml 5.5, which
+  # Debian has from forky, its next version (14).
   ocaml:
     build:
       context: .
       dockerfile_inline: |
-        ARG DEBIAN=forky
-        FROM debian:$${DEBIAN}-slim
+        FROM debian:forky-slim
         RUN apt-get update \
          && apt-get install -y --no-install-recommends ocaml gcc libc6-dev \
          && rm -rf /var/lib/apt/lists/*
@@ -18,14 +18,6 @@ services:
       - .:/work
     ports:
       - 80:80
-  # The same with Debian 13's OCaml 5.3, the oldest supported, to run the tests: see tests/run.sh
-  ocaml-5.3:
-    extends: ocaml
-    build:
-      args:
-        DEBIAN: 13
-    ports: !reset []
-
   # Image conversions, like the logo: docker compose run --rm ffmpeg -i in.jpeg out.png
   ffmpeg:
     build:

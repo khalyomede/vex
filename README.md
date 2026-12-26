@@ -208,7 +208,7 @@ git clone https://github.com/khalyomede/vex.git
 cd vex
 ```
 
-Building `vexc` needs OCaml 5.3 or newer. Homebrew has it (5.5), and so do Debian 13 (5.3) and Ubuntu 26.04 (5.4); Ubuntu 24.04 and Debian 12 have only OCaml 4, so on them use [opam](https://ocaml.org/install), or [Docker Compose](#installation-using-docker-compose). `ocamlopt -version` says which one you have.
+Building `vexc` needs OCaml 5.5 or newer: `ocamlopt -version` says which one you have. Homebrew has it. Debian 13 (5.3) and Ubuntu 26.04 (5.4) have an older one, so on them use [opam](https://ocaml.org/install), or [Docker Compose](#installation-using-docker-compose).
 
 - [Installation on macOS](#installation-on-macos)
 - [Installation on Debian/Ubuntu](#installation-on-debianubuntu)
@@ -238,10 +238,25 @@ It writes `vexc` in this folder, one executable that needs no other file beside 
 
 #### Installation on Debian/Ubuntu
 
-On Debian 13, Ubuntu 26.04 or newer, run this command to install OCaml and a C compiler:
+The OCaml that Debian 13 and Ubuntu 26.04 install is too old, so it comes from opam, OCaml's package manager. To install neither, use [Docker Compose](#installation-using-docker-compose).
+
+Run this command to install opam, a C compiler, and what opam builds OCaml with:
 
 ```bash
-sudo apt install ocaml gcc
+sudo apt install opam build-essential bubblewrap unzip
+```
+
+Then run these commands to install OCaml 5.5, which takes a few minutes:
+
+```bash
+opam init --bare
+opam switch create 5.5.2
+```
+
+Run this command for this terminal to use it:
+
+```bash
+eval $(opam env)
 ```
 
 Then, from this folder:
@@ -260,7 +275,7 @@ On Windows, Vex runs in WSL2. Install it with Ubuntu, from PowerShell:
 wsl --install
 ```
 
-Then, in the Ubuntu terminal, check that it is Ubuntu 26.04 or newer with `lsb_release -r`, and follow the [installation on Debian/Ubuntu](#installation-on-debianubuntu).
+Then, in the Ubuntu terminal, follow the [installation on Debian/Ubuntu](#installation-on-debianubuntu).
 
 ### Installation using Docker Compose
 

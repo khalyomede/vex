@@ -253,32 +253,15 @@ let found_in (pairs : (string * 'a) list) : string -> 'a option =
     let table = List.fold_left (fun table (name, x) -> if Names.mem name table then table else Names.add name x table) Names.empty pairs in
     fun name -> Names.find_opt name table
 
-(* How many letters to add, remove, replace or swap with the next one to turn [a] into [b],
-   whatever their case. *)
-let typing_distance a b =
-  let a = String.lowercase_ascii a and b = String.lowercase_ascii b in
-  let la = String.length a and lb = String.length b in
-  let d = Array.init (la + 1) (fun i -> Array.init (lb + 1) (fun j -> if i = 0 then j else if j = 0 then i else 0)) in
-  for i = 1 to la do
-    for j = 1 to lb do
-      let replaced = d.(i - 1).(j - 1) + if a.[i - 1] = b.[j - 1] then 0 else 1 in
-      d.(i).(j) <- min replaced (1 + min d.(i - 1).(j) d.(i).(j - 1));
-      if i > 1 && j > 1 && a.[i - 1] = b.[j - 2] && a.[i - 2] = b.[j - 1] then
-        d.(i).(j) <- min d.(i).(j) (1 + d.(i - 2).(j - 2))
-    done
-  done;
-  d.(la).(lb)
-
 (* The names closest to a mistyped one, several when they are as close: none when more than
    a third of its letters differ, as it is then likely another name, or when the name is one
-   of them, as the mistake is then elsewhere. *)
+   of them, as the mistake is then elsewhere. What differs is the letters to add, remove,
+   replace or swap with the next one, whatever their case. *)
 let closest_names name names =
+  let most = String.length name / 3 and typed = String.lowercase_ascii name in
+  let distance n = String.edit_distance ~limit:(most + 1) typed (String.lowercase_ascii n) in
   let near =
-    if List.mem name names then []
-    else
-      List.filter
-        (fun (d, _) -> d <= String.length name / 3)
-        (List.map (fun n -> (typing_distance name n, n)) (List.sort_uniq compare names))
+    if List.mem name names then [] else List.filter (fun (d, _) -> d <= most) (List.map (fun n -> (distance n, n)) (List.sort_uniq compare names))
   in
   let best = List.fold_left (fun m (d, _) -> min m d) max_int near in
   List.filter_map (fun (d, n) -> if d = best then Some n else None) near
@@ -12359,17 +12342,14 @@ let replace_file ?(synced = false) ?(over = fun _ -> false) path (text : string)
 (* Files and folders for vexc --run, through OCaml's Sys, Unix and channels, giving the same
    errors as the C runtime. Each is checked first where OCaml's message would not tell
    them apart. In the playground, js_of_ocaml keeps them in memory. *)
-let fs_has text part =
-  let n = String.length text and k = String.length part in
-  let rec go i = i + k <= n && (String.sub text i k = part || go (i + 1)) in
-  go 0
+let fs_says message part = String.includes ~affix:part (String.lowercase_ascii message)
 
 (* The error for OCaml's message about a failed call: not_found for a path that leads nowhere. *)
 let fs_error ~not_found message =
-  let m = String.lowercase_ascii message in
-  if fs_has m "no such file" || fs_has m "not a directory" then not_found
-  else if fs_has m "permission denied" || fs_has m "not permitted" || fs_has m "read-only" then "AccessDeniedError"
-  else if fs_has m "no space" || fs_has m "quota" then "DiskFullError"
+  let says = fs_says message in
+  if says "no such file" || says "not a directory" then not_found
+  else if says "permission denied" || says "not permitted" || says "read-only" then "AccessDeniedError"
+  else if says "no space" || says "quota" then "DiskFullError"
   else "UnknownFileSystemError"
 
 (* A compiled program closes a file's writer as soon as nothing uses it any more. Here, only
@@ -12398,7 +12378,7 @@ let fs_close_unused_writers collect =
 let fs_opening f =
   let again () = fs_close_unused_writers Gc.full_major; f () in
   try f () with
-  | Sys_error m when !fs_writers > 0 && fs_has (String.lowercase_ascii m) "too many open files" -> again ()
+  | Sys_error m when !fs_writers > 0 && fs_says m "too many open files" -> again ()
   | Unix.Unix_error ((Unix.EMFILE | Unix.ENFILE), _, _) when !fs_writers > 0 -> again ()
 
 let fs_try ~not_found f =
@@ -12491,7 +12471,7 @@ let fs_move p q =
       match fs_copy p q with Ok () -> fs_try ~not_found:"FileNotFoundError" (fun () -> Sys.remove p) | Error e -> Error e
     in
     try Ok (Sys.rename p q) with
-    | Sys_error m when fs_has (String.lowercase_ascii m) "cross-device" -> copy_then_delete ()
+    | Sys_error m when fs_says m "cross-device" -> copy_then_delete ()
     | Sys_error m -> Error (fs_error ~not_found:"ParentDirectoryNotFoundError" m)
     (* The playground's files, in memory, cannot be renamed. *)
     | Failure _ -> copy_then_delete ()
@@ -12602,7 +12582,7 @@ let fs_delete_directory p =
   else if not (Sys.file_exists p) then Error "DirectoryNotFoundError"
   else
     try if Sys.readdir p <> [||] then Error "DirectoryNotEmptyError" else Ok (Sys.rmdir p)
-    with Sys_error m -> Error (if fs_has (String.lowercase_ascii m) "not empty" then "DirectoryNotEmptyError" else fs_directory_error p m)
+    with Sys_error m -> Error (if fs_says m "not empty" then "DirectoryNotEmptyError" else fs_directory_error p m)
 
 (* ---------- Tasks, for vexc --run and the playground ----------
 
@@ -13177,7 +13157,7 @@ let output_error = function
   | Unix.ENETUNREACH -> "NetworkUnreachableError"
   | Unix.EPERM | Unix.EACCES -> "PermissionDeniedError"
   | Unix.ENOBUFS -> "SystemBuffersFullError"
-  | e when fs_has (String.lowercase_ascii (Unix.error_message e)) "quota" -> "QuotaExceededError"
+  | e when fs_says (Unix.error_message e) "quota" -> "QuotaExceededError"
   | _ -> "UnknownOutputError"
 
 (* ---------- HTTP, for vexc --run ----------
@@ -13219,10 +13199,8 @@ let http_decode s plus =
   in
   if go 0 then http_utf8 (Buffer.contents b) else None
 
-let http_index_from s i p =
-  let n = String.length s in
-  let rec go i = if i >= n then n else if p s.[i] then i else go (i + 1) in
-  go i
+(* Where the first character of s that p wants is, from i: at the end when there is none. *)
+let http_index_from s i p = Option.value ~default:(String.length s) (String.find_first_index p ~start:i s)
 
 (* The path and the query of a request's target: None when one does not decode, or a key
    of the query comes twice. *)
@@ -13314,16 +13292,16 @@ let http_status_reason v = List.find_map (fun (v', _, r) -> if v = v' then Some 
 
 let http_token_char c = http_header_name_valid (String.make 1 c)
 
+(* Where a line of a head ends: at its CRLF. *)
+let http_line_end = String.find_first ~sub:"\r\n"
+
 (* Header lines, each ending with CRLF, into names and values: None for a line that is not
    one. The values of a header given again are joined with ", ". *)
 let http_header_lines block =
   let rec go seen acc i =
     if i >= String.length block then Some (List.rev_map (fun (name, values) -> (name, String.concat ", " (List.rev !values))) acc)
     else
-      match
-        let rec eol j = if j + 1 >= String.length block then None else if block.[j] = '\r' && block.[j + 1] = '\n' then Some j else eol (j + 1) in
-        eol i
-      with
+      match http_line_end ~start:i block with
       | None -> None
       | Some j -> (
           let line = String.sub block i (j - i) in
@@ -13357,12 +13335,6 @@ let http_header_lines block =
 
 let http_has_token list token =
   List.exists (fun t -> String.lowercase_ascii (String.trim t) = token) (String.split_on_char ',' list)
-
-let http_find s sub from =
-  let n = String.length s and k = String.length sub in
-  let rec same i j = j = k || (s.[i + j] = sub.[j] && same i (j + 1)) in
-  let rec go i = if i + k > n then None else if same i 0 then Some i else go (i + 1) in
-  go from
 
 let http_head_max = 16384
 
@@ -13405,7 +13377,7 @@ type http_head = { h_method : string; h_is_head : bool; h_path : string; h_query
 
 (* The request's head, without its empty line: the head, or the status to answer. *)
 let http_parse_head head max_body =
-  let eol = Option.get (http_find head "\r\n" 0) in
+  let eol = Option.get (http_line_end head) in
   let line = String.sub head 0 eol in
   match String.split_on_char ' ' line with
   | [ meth; target; version ] when meth <> "" && target <> "" -> (
@@ -14736,7 +14708,7 @@ let http_write_until fd out until =
 
 (* The code of the status line a head starts with, or 0 when it is not one of HTTP/1.x. *)
 let http_answer_code head =
-  let line = String.sub head 0 (Option.get (http_find head "\r\n" 0)) in
+  let line = String.sub head 0 (Option.get (http_line_end head)) in
   let digit c = c >= '0' && c <= '9' in
   if
     String.length line >= 12
@@ -14786,7 +14758,7 @@ let http_answer fd until ~max ~upgrade =
   read 0 0
 
 let http_answer_headers head =
-  let from = Option.get (http_find head "\r\n" 0) + 2 in
+  let from = Option.get (http_line_end head) + 2 in
   let block = String.sub head from (String.length head - 2 - from) in
   if String.fold_left (fun n c -> if c = '\n' then n + 1 else n) 0 block > http_answer_lines_max then None else http_header_lines block
 

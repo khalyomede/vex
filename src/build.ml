@@ -10,12 +10,17 @@
    of the file that comes before it in a program's C, for editors and C compilers (see
    src/runtime/check): Runtime leaves out all that, up to the first empty line. *)
 
-let ( / ) = Filename.concat
-let source = Filename.dirname Sys.argv.(0)
-
 let stop why =
   prerr_endline why;
   exit 2
+
+(* Said here, before anything an older OCaml lacks. *)
+let () =
+  if Scanf.sscanf Sys.ocaml_version "%d.%d" (fun major minor -> (major, minor)) < (5, 5) then
+    stop ("Building vexc needs OCaml 5.5 or newer, and this is OCaml " ^ Sys.ocaml_version ^ ". The README says how to install it.")
+
+let ( / ) = Filename.concat
+let source = Filename.dirname Sys.argv.(0)
 
 let read path = In_channel.with_open_bin path In_channel.input_all
 let write path text = Out_channel.with_open_bin path (fun file -> output_string file text)
