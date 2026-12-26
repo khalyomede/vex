@@ -36,9 +36,10 @@ static int vex_wait_length(int64_t until, int64_t now) {
 /* The error of a limit that is over: "Nothing was received within 2 milliseconds." is what,
    the limit, then the end of the sentence. */
 __attribute__((cold)) static VexError vex_timeout_error(const char *what, int64_t milliseconds, const char *end) {
-  char text[160];
-  snprintf(text, sizeof text, "%s %lld millisecond%s%s", what, (long long)milliseconds, milliseconds == 1 ? "" : "s", end);
-  return (VexError){ VEX_KIND_TimeoutError, 0, (void *)vex_concat(1, text) };
+  char limit[21], *last = limit + sizeof limit - 1;
+  *last = '\0';
+  const char *text = vex_concat(5, what, " ", vex_digits(last, milliseconds), milliseconds == 1 ? " millisecond" : " milliseconds", end);
+  return (VexError){ VEX_KIND_TimeoutError, 0, (void *)text };
 }
 /* Whether fd is ready, without waiting: an error or a hang-up counts, so the call sees it. */
 __attribute__((noinline)) static int vex_fd_ready(int fd, short events) {

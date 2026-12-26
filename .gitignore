@@ -2,3 +2,5 @@
 examples/**
 !examples/**/
 !examples/**/*.vex
+# The compiler, written here by ocaml src/build.ml.
+/vexc
