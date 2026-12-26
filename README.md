@@ -9193,6 +9193,12 @@ Where Vex is going, version by version. Nothing here is frozen: items can move a
     - to discuss: short texts kept in the variable itself, up to 15 bytes, without memory of their own. Every built-in reading a text would change, and texts of all sizes would be a little slower to read;
     - to discuss: a `${...}` written straight into the output, a file or a response, without making the text first. Making it takes about a tenth of the time of writing it, so there is little to win, except for very large texts;
     - to discuss: instructions working on 16 bytes at once, or more (SIMD), to check texts, read JSON and search in a text. Checking texts already works on 8 bytes at once, in plain C, which is most of the gain. They would need code for each kind of processor.
+- **0.5**
+  - [ ] **Filtering tests**: `--filter` runs only the tests whose name contains a text, like `vexc --run --filter "Greenwich" geography/Longitude_test.vex`, to work on one without waiting for the others.
+    - the summary says how many tests were left out, like `1 passed, 0 failed, 1 left out`, so a filtered run is never taken for a full one;
+    - a filter that matches no test fails, so a mistyped one does not look like a success;
+    - to discuss: whether a compiled test takes it too, like `./geography/Longitude_test --filter "Greenwich"`, and whether capital letters count;
+    - to discuss: one command for every test of a project, like `vex test --filter "Greenwich"`, with the `vex` command of 1.0. Today, each test file is run on its own.
 - **1.0**
   - [ ] **The `vex` command**, and a standard project layout. It replaces `vexc`:
     - `vex build` compiles quickly, like `vexc --quick`, and says at the end that `--production` makes a faster program;
