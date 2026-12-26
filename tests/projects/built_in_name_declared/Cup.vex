@@ -1,0 +1,12 @@
+module app
+
+from vex import Integer
+from app import Random
+
+type Cup {
+    dice: Integer
+}
+
+function (cup: Cup) random(): Random {
+    return Random(size = cup.dice)
+}

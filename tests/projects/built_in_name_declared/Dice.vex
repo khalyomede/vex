@@ -1,0 +1,12 @@
+module app
+
+from vex import Integer
+from app import Cup
+
+type Dice {
+    sides: Integer
+}
+
+function (dice: Dice) rolled(): Integer {
+    return Random.integer(minimum = Cup(dice = 1).dice, maximum = dice.sides)
+}

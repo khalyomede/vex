@@ -1,0 +1,9 @@
+Dice.vex:11:12
+Random is declared in Random.vex. Import it: from app import Random
+
+main.vex:5:17
+Random is declared in Random.vex, and a name stands for one thing in a project, so the built-in Random cannot be imported too.
+Remove this import, or give yours another name.
+
+2 errors.
+(does not compile)

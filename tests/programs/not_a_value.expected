@@ -1,0 +1,56 @@
+not_a_value.vex:3:17
+Duration is imported but never used. Remove this import.
+
+not_a_value.vex:5:17
+FileWriter is imported but never used. Remove this import.
+
+not_a_value.vex:7:17
+Output is imported but never used. Remove this import.
+
+not_a_value.vex:27:55
+T is a type, not a value.
+
+not_a_value.vex:29:29
+Integer is a type, not a value. An Integer is written directly, like 12, or read from a text: text.to_integer().
+
+not_a_value.vex:30:25
+Label is a type, not a value. Build one with Label(...).
+
+not_a_value.vex:31:25
+Color is a type, not a value. Write one of its variants, like Color.Red.
+
+not_a_value.vex:32:28
+Output is a name for functions, not a value. Call one of its functions, like Output.log(...).
+
+not_a_value.vex:33:29
+'Integer.maximum' does not exist: Integer has functions, called with (...), but holds no values.
+
+not_a_value.vex:34:25
+'Integer.Maximum' does not exist: Integer is not an enumerable, so it has no variants. An Integer is written directly, like 12, or read from a text: text.to_integer().
+
+not_a_value.vex:35:25
+'Label.Large' does not exist: Label is not an enumerable, so it has no variants. Build one with Label(...).
+
+not_a_value.vex:36:25
+text is a field of Label values, so it is read on a value: label.text
+
+not_a_value.vex:37:26
+size is a function of Label values, so it is called on a value: label.size(...).
+
+not_a_value.vex:38:25
+Label.empty is a function: call it with (...).
+
+not_a_value.vex:39:28
+Random.integer is a function: call it with (...).
+
+not_a_value.vex:40:26
+Duration is a type, not a value. Build one with Duration(...).
+
+not_a_value.vex:41:28
+FileWriter is a type, not a value. A file gives one: file.writer().
+
+not_a_value.vex:42:29
+'Integr' is not imported or does not exist. Did you mean 'Integer'?
+
+18 errors.
+(does not compile)

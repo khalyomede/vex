@@ -1,0 +1,8 @@
+built_in_function_again.vex:8:31
+HttpStatus already has a built-in function named "code", so it cannot be declared again. Choose another name.
+
+built_in_function_again.vex:10:44
+WebSocketRequest already has a built-in function named "open", so it cannot be declared again. Choose another name.
+
+2 errors.
+(does not compile)

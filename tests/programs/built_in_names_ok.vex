@@ -1,0 +1,52 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpStatus
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+from vex import WebSocketClose
+from vex import WebSocketRequest
+
+// Names a program can use though something built in has them, or a type like it.
+type Random { size: Integer }
+
+function Random.integer(minimum: Integer, maximum: Integer): Integer { return 7 }
+
+enumerable Clock {
+    Day
+    Night
+}
+
+function WebSocketClose.normal(): WebSocketClose { return WebSocketClose(code = 1000, reason = "normal") }
+
+function (close: WebSocketClose) to_string(): String { return "${close.code} ${close.reason}" }
+
+function (request: WebSocketRequest) is_local(): Boolean { return request.url.starts_with(value = "ws://localhost") }
+
+function (status: HttpStatus) is_fine(): Boolean { return status.code().is_less_than(value = 400) }
+
+function HttpStatus.code(): Integer { return 12 }
+
+function (clock: Clock) name(): String { return match clock {
+    Clock.Day -> "day"
+    Clock.Night -> "night"
+} }
+
+variable size: Integer = Random(size = 3).size
+variable seven: Integer = Random.integer(minimum = 1, maximum = 2)
+variable day: String = Clock.Day.name()
+variable close: WebSocketClose = WebSocketClose.normal()
+variable local: Boolean = WebSocketRequest(url = "ws://localhost:80", max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 1, unit = DurationUnit.Seconds)).is_local()
+variable fine: Boolean = HttpStatus.NotFound.is_fine()
+variable twelve: Integer = HttpStatus.code()
+
+return match await Output.log(message = "${size} ${seven} ${day}, ${close}, ${local} ${fine} ${twelve}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

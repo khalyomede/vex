@@ -1,0 +1,8 @@
+platform console
+
+from vex import Integer
+from vex import WebSocketClose
+
+// The new that this message writes must not be refused in turn.
+function new(code: Integer): WebSocketClose { return WebSocketClose(code = 1000, reason = "") }
+return 0

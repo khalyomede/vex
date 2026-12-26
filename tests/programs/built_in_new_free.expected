@@ -1,0 +1,5 @@
+built_in_new_free.vex:7:10
+Every function belongs to a type. new builds a value of a type, so write this type before it:
+function Type.new(code: Integer): Type { ... }
+and call it Type(...).
+(does not compile)

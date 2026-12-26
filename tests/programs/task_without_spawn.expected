@@ -1,0 +1,37 @@
+task_without_spawn.vex:24:31
+This call is async and is never started, so it never runs. Add 'spawn' before it, to start it as a task.
+
+task_without_spawn.vex:25:35
+This call is async and is never started, so it never runs. Add 'spawn' before it, to start it as a task.
+
+task_without_spawn.vex:26:38
+This call is async and is never started, so it never runs. Add 'spawn' before it, to start it as a task.
+
+task_without_spawn.vex:27:40
+This call is async and is never started, so it never runs. Add 'spawn' before it, to start it as a task.
+
+task_without_spawn.vex:28:39
+This call is async and gives one value, so it is one task of the list. Write: [spawn label.load()]
+
+task_without_spawn.vex:29:41
+This call is async and is never started, so it never runs. A list of tasks starts each one: [spawn ..., spawn ...]
+
+task_without_spawn.vex:32:21
+This call is async and is never started, so it never runs. Add 'spawn' before it, to start it as a task.
+
+task_without_spawn.vex:37:21
+This call is async, and no task can start in an arm of a match. Put the match in an async function, where each arm
+awaits its call, and start that one: variable page: Task<...> = spawn ...
+
+task_without_spawn.vex:39:42
+This call is async and is never started, so it never runs. Add 'spawn' before it, to start it as a task.
+
+task_without_spawn.vex:41:15
+This call is async, and no task can start in an arm of a match. Put the match in an async function, where each arm
+awaits its call, and start that one: variable page: Task<...> = spawn ...
+
+task_without_spawn.vex:45:27
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+
+11 errors.
+(does not compile)

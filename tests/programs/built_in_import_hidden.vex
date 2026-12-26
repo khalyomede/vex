@@ -1,0 +1,13 @@
+platform console
+
+from vex import Random
+from vex import Integer
+from vex import Boolean
+
+// Random is no type, so a program can declare one with this name, but not import both.
+type Random { size: Integer }
+variable random: Random = Random(size = 3)
+return match random.size.equals(value = 3) {
+Boolean.True -> 0
+Boolean.False -> 1
+}

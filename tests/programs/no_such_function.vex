@@ -1,0 +1,72 @@
+platform console
+
+from vex import Channel
+from vex import Decimal
+from vex import Entry
+from vex import Error
+from vex import Float
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import OutputError
+from vex import OverflowError
+from vex import Sender
+from vex import Set
+from vex import String
+from vex import Task
+
+// Each name exists, and has no such function: the message says so, and what to write.
+type LoadError implements Error { code: Integer }
+
+function (error: LoadError) message(): String { return "The code is ${error.code}." }
+
+type Label { text: String }
+
+type Circle { radius: Integer }
+
+type Square { side: Integer }
+
+union Shape {
+    Circle
+    Square
+}
+
+union SiteError {
+    LoadError
+    OverflowError
+}
+
+contract Loud { shout(): String }
+
+function Integer.zero(): Integer { return 0 }
+
+function (label: Label) first<T>(item: T): T { return T.made() }
+
+variable parsed: Integer = Integer.parse(value = "1")
+variable near: Integer = Integer.zeros()
+variable value: String = Integer.to_string(value = 1)
+variable new_integer: Integer = Integer.new(value = 1)
+variable float: Float = Float.parse(value = "1.5")
+variable decimal: Decimal = Decimal.new(value = 2.5)
+variable read: Decimal = Decimal.parse(value = "2.5")
+variable text: String = String.of(value = 1)
+variable list: List<Integer> = List.of(value = 1)
+variable size: Integer = List.length(value = [1])
+variable map: Map<String, Integer> = Map.new()
+variable set: Set<Integer> = Set.of(value = 1)
+variable entry: Entry<String, Integer> = Entry.of(key = "a", value = 1)
+variable task: Task<Integer> = Task.run()
+variable channel: Channel<Integer> = Channel.new(capacity = 1)
+variable sender: Sender<Integer> = Sender.new()
+variable output_error: OutputError = OutputError.made()
+variable described: String = OutputError.message()
+variable overflow: OverflowError = OverflowError.new()
+variable shape: Shape = Shape.made()
+variable circle: Shape = Shape.Circle(radius = 1)
+variable site: SiteError = SiteError.LoadError(code = 1)
+variable site_overflow: SiteError = SiteError.OverflowError
+variable shouted: String = Loud.shout()
+variable error: LoadError = Error.new(code = 1)
+variable missing: Integer = Integr.parse(value = "1")
+
+return 0

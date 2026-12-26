@@ -1,0 +1,97 @@
+no_such_function.vex:43:55
+T can be any type, so it has no functions of its own.
+
+no_such_function.vex:45:28
+Integer has no function "parse". An Integer is written directly, like 12, or read from a text: text.to_integer().
+To add it, write:
+function Integer.parse(...): Type { ... }
+
+no_such_function.vex:46:26
+Integer has no function "zeros". Did you mean 'zero'? An Integer is written directly, like 12, or read from a text: text.to_integer().
+To add it, write:
+function Integer.zeros(...): Type { ... }
+
+no_such_function.vex:47:26
+to_string is a function of Integer values, so it is called on a value: integer.to_string(...).
+
+no_such_function.vex:48:33
+Integer values are written directly, so Integer has no new.
+
+no_such_function.vex:49:25
+Float has no function "parse". A Float is written directly, like 2.5, or read from a text: text.to_float().
+To add it, write:
+function Float.parse(...): Type { ... }
+
+no_such_function.vex:50:29
+Decimal is built with Decimal(value = 2.50), so it has no new.
+
+no_such_function.vex:51:26
+Decimal has no function "parse". A Decimal is built with Decimal(value = 2.50), or read from a text: text.to_decimal().
+To add it, write:
+function Decimal.parse(...): Type { ... }
+
+no_such_function.vex:52:25
+String has no function "of". A String is written directly, like "Ada".
+To add it, write:
+function String.of(...): Type { ... }
+
+no_such_function.vex:53:32
+List has no function "of". A list is written with its items, like [1, 2], or List<Integer>() when it is empty.
+
+no_such_function.vex:54:26
+length is a function of List values, so it is called on a value: list.length(...).
+
+no_such_function.vex:55:38
+Map has no function "new". A map is written with its keys and values, like ["apple": 1.20], or Map<String, Float>() when it is empty.
+
+no_such_function.vex:56:30
+Set has no function "of". A set is made from a list, like [1, 2].to_set(), or written Set<Integer>() when it is empty.
+
+no_such_function.vex:57:42
+Entry has no function "of". An entry is made with Entry(key = ..., value = ...).
+
+no_such_function.vex:58:32
+Task has no function "run". A task is started by spawn: variable page: Task<...> = spawn ...
+
+no_such_function.vex:59:38
+Channel has no function "new". A channel is made with the type of its values, like Channel<String>(capacity = 64).
+
+no_such_function.vex:60:36
+Sender has no function "new". A sender comes from its channel: channel.sender().
+
+no_such_function.vex:61:38
+OutputError is a union, so it has no functions of its own. Only built-in functions give its errors.
+To fail with an error of yours, declare one: type NotFoundError implements Error { ... }
+
+no_such_function.vex:62:30
+message is a function of OutputError values, so it is called on a value: output_error.message(...).
+
+no_such_function.vex:63:36
+OverflowError has no function "new". Only built-in functions give an OverflowError.
+To fail with an error of yours, declare one: type NotFoundError implements Error { ... }
+
+no_such_function.vex:64:25
+Shape is a union, so it has no functions of its own. Its values are those of its types, like Circle(...).
+
+no_such_function.vex:65:26
+Shape is a union, and the values of its types are written without it. Build one with Circle(...).
+
+no_such_function.vex:66:28
+SiteError is a union, and the values of its types are written without it. Build one with LoadError(...).
+
+no_such_function.vex:67:37
+SiteError is a union, and the values of its types are written without it. Only built-in functions give an OverflowError.
+To fail with an error of yours, declare one: type NotFoundError implements Error { ... }
+
+no_such_function.vex:68:28
+Loud is a contract, so its functions are called on a value: give a Loud as a parameter, then call value.shout(...).
+
+no_such_function.vex:69:29
+Error has no function "new". It is a contract, which error types implement.
+To fail with an error of yours, declare one: type NotFoundError implements Error { ... }
+
+no_such_function.vex:70:29
+'Integr' is not imported or does not exist. Did you mean 'Integer'?
+
+27 errors.
+(does not compile)

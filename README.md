@@ -2094,6 +2094,8 @@ variable checked: Result<Longitude, OutOfBoundError> = Longitude(value = typed)
 
 Inside `new`, the value is built with its fields, written with braces: `Longitude { value = value }`. Only the file of the type can do this, so no one can skip the check.
 
+A built-in type, like `Integer` or [WebSocketClose](#websocketclose), cannot be given a `new`: how its values are built never changes.
+
 > [!NOTE]
 > When every argument is written directly in the code, like `Longitude(value = 200.0)`, the compiler runs `new` itself: a wrong value does not compile, and a good one gives the value directly, without a Result.
 

@@ -1,0 +1,44 @@
+platform console
+
+from vex import Duration
+from vex import Error
+from vex import FileWriter
+from vex import Integer
+from vex import Output
+from vex import Random
+from vex import String
+
+// A type's name, or one with something that is no variant, where a value is expected.
+type LoadError implements Error { code: Integer }
+
+function (error: LoadError) message(): String { return "The code is ${error.code}." }
+
+type Label { text: String }
+
+enumerable Color {
+    Red
+    Blue
+}
+
+function Label.empty(): Label { return Label(text = "") }
+
+function (label: Label) size(): Integer { return label.text.length() }
+
+function (label: Label) first<T>(item: T): T { return T }
+
+variable integer: Integer = Integer
+variable label: Label = Label
+variable color: Color = Color
+variable logged: Integer = Output
+variable maximum: Integer = Integer.maximum
+variable big: Integer = Integer.Maximum
+variable large: Label = Label.Large
+variable text: String = Label.text
+variable size: Integer = Label.size
+variable empty: Label = Label.empty
+variable random: Integer = Random.integer
+variable wait: Integer = Duration
+variable writer: Integer = FileWriter
+variable missing: Integer = Integr
+
+return 0

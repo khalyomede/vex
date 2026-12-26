@@ -1,0 +1,47 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import String
+from vex import Task
+
+// An async call where a task goes is spawned, not awaited.
+type LoadError implements Error { code: Integer }
+
+function (error: LoadError) message(): String { return "The code is ${error.code}." }
+
+type Label { text: String }
+
+async function (label: Label) load(): Integer { return label.text.length() }
+
+async function (label: Label) same<T>(item: T): T { return item }
+
+async function (label: Label) none<T>(): List<T> { return List<T>() }
+
+variable label: Label = Label(text = "a")
+variable one: Task<Integer> = label.load()
+variable generic: Task<Integer> = label.same(item = 1)
+variable list: Task<List<Integer>> = label.none()
+variable items: List<Task<Integer>> = [label.load(), spawn label.load(), label.same(item = 1)]
+variable alone: List<Task<Integer>> = label.load()
+variable several: List<Task<Integer>> = label.none()
+
+variable mapped: List<Task<Integer>> = [1, 2].map(with = function (number: Integer): Task<Integer> { return match number.equals(value = 1) {
+    Boolean.True -> label.load()
+    Boolean.False -> spawn label.same(item = number)
+} })
+
+variable matched: Task<Integer> = match label.text.is_empty() {
+    Boolean.True -> label.load()
+    Boolean.False -> {
+        variable inside: Task<Integer> = label.load()
+
+        yield label.same(item = 1)
+    }
+}
+
+variable value: Integer = label.load()
+
+return 0

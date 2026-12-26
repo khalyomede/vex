@@ -1,0 +1,25 @@
+platform console
+
+from vex import Bytes
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketRequest
+from vex import WebSocketText
+
+// How these are built is not the program's to change: a new for WebSocketClose would never be
+// called, and one for WebSocketText would not see the messages a socket receives.
+function WebSocketClose.new(code: Integer, reason: String): WebSocketClose { return WebSocketClose { code = 4000, reason = "mine" } }
+
+function WebSocketText.new(text: String): Result<WebSocketText, OverflowError> { return Result.Ok(value = WebSocketText { text = text }) }
+
+function WebSocketBytes.new(bytes: Bytes): WebSocketBytes { return WebSocketBytes { bytes = bytes } }
+
+function WebSocketRequest.new(url: String): WebSocketRequest { return WebSocketRequest.made(url = url) }
+
+function (close: WebSocketClose) new(): WebSocketClose { return close }
+
+return 0

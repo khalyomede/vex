@@ -1,0 +1,12 @@
+platform console
+
+from vex import HttpStatus
+from vex import Integer
+from vex import WebSocketRequest
+
+// A function of the program named like a built-in one: only one of the two would ever run.
+function (status: HttpStatus) code(): Integer { return 7 }
+
+async function (request: WebSocketRequest) open(): Integer { return 7 }
+
+return 0

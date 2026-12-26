@@ -1,0 +1,26 @@
+braces_fields.vex:14:28
+Circle { ... } is missing the field "radius".
+
+braces_fields.vex:15:37
+Circle has no field "size". Its fields are: radius.
+
+braces_fields.vex:16:34
+Circle has no field "radios". Did you mean 'radius'? Its fields are: radius.
+
+braces_fields.vex:17:47
+The field "radius" is given twice.
+
+braces_fields.vex:18:32
+Empty has no fields.
+
+braces_fields.vex:19:32
+Page { ... } is missing the field "number".
+
+braces_fields.vex:20:34
+WebSocketClose { ... } is missing the field "code".
+
+braces_fields.vex:21:34
+"Circle" has no argument named "size". Its arguments are: radius.
+
+8 errors.
+(does not compile)

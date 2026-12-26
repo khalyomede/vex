@@ -1,0 +1,87 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import String
+from vex import Task
+
+// T never stands for a task: no function is given one, nor can make one.
+type LoadError implements Error { code: Integer }
+
+function (error: LoadError) message(): String { return "The code is ${error.code}." }
+
+type Label { text: String }
+
+type Box<T> { item: T }
+
+function (label: Label) fails<T>(): Result<T, LoadError> { return Result.Error(value = LoadError(code = 1)) }
+
+async function (label: Label) load_fails<T>(): Result<T, LoadError> { return Result.Error(value = LoadError(code = 1)) }
+
+function (label: Label) none<T>(): List<T> { return List<T>() }
+
+function (label: Label) never<T>(): T { return again label.never() }
+
+function (label: Label) opened<T>(box: Box<T>): T { return box.item }
+
+async function (label: Label) load(): Integer { return 1 }
+
+async function (label: Label) one(): Result<Integer, LoadError> {
+    variable task: Task<Integer> = try label.fails()
+    variable got: Integer = await task
+
+    return Result.Ok(value = got)
+}
+
+async function (label: Label) awaited(): Result<Integer, LoadError> {
+    variable task: Task<Integer> = try await label.load_fails()
+    variable got: Integer = await task
+
+    return Result.Ok(value = got)
+}
+
+async function (label: Label) list(): Result<Integer, LoadError> {
+    variable tasks: List<Task<Integer>> = try label.fails()
+    variable all: List<Integer> = await tasks.all()
+
+    return Result.Ok(value = all.length())
+}
+
+async function (label: Label) boxed(): Result<Integer, LoadError> {
+    variable task: Task<Integer> = label.opened(box = try label.fails())
+    variable got: Integer = await task
+
+    return Result.Ok(value = got)
+}
+
+async function (label: Label) arm(): Result<Integer, LoadError> {
+    variable task: Task<Integer> = match label.text.is_empty() {
+        Boolean.True -> try label.fails()
+        Boolean.False -> label.never()
+    }
+
+    variable got: Integer = await task
+
+    return Result.Ok(value = got)
+}
+
+async function (label: Label) mapped(): Integer {
+    variable tasks: List<Task<Integer>> = [1].map(with = function (number: Integer): Task<Integer> { return label.never() })
+    variable all: List<Integer> = await tasks.all()
+
+    return all.length()
+}
+
+async function (label: Label) spawned(): Integer {
+    variable first: Task<Integer> = spawn label.load()
+    variable tasks: List<Task<Integer>> = label.none()
+    variable all: List<Integer> = await tasks.all()
+    variable got: Integer = await first
+
+    return got
+}
+
+return 0
