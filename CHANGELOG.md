@@ -1,0 +1,77 @@
+# Changelog
+
+All notable changes to Vex are written in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Vex follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html): before 1.0, a version like 0.3 can break programs written for the one before.
+
+## [0.3.0] - 2026-12-27
+
+With 0.2, a Vex program could compute and print. With 0.3, it can be a real service: it reads and writes files, speaks JSON, runs many tasks at once, serves HTTP and WebSockets, and frees its memory as it goes.
+
+This version breaks programs written for 0.2: see "Changed" and "Removed". The compiler points at each place, and most messages say what to write.
+
+Times are the best of five runs, on Linux in Docker, on an ARM processor, with GCC.
+
+### Added
+
+- **Memory freed as the program goes**, by reference counting: no garbage collector, no pause, and nothing to write in the code. Lists, maps and sets grow in place when nothing else uses them. Adding 20,000 items to a list one by one takes 0.3 ms and 1.2 MB, instead of 219 ms and 1,535 MB. Adding 5,000 entries to a map takes 0.3 ms and 3.2 MB, instead of 46 ms and 669 MB.
+- **Loops of any length**: `return again` runs a function that calls itself as a loop, in constant memory.
+- **Files and folders**: `Path`, `File` and `Directory`, with one union of errors per function. `LineReader` and `FileWriter` read and write a large file line by line.
+- **Console input**: `Input.line()` and `Input.lines()`.
+- **JSON**: `text.parse_json<Book>()` and `book.to_json()` read and write JSON straight from your types. An error says where, like `$.books[2].title`. Unions have no JSON form yet. On a Mac, two functions that keep calling each other and read a type with `parse_json` each time can stop too early: use `return again` in one function instead.
+- **Tasks**: `spawn` starts one, `await` gives its result, and a program that could lose one does not compile. All tasks share one thread, so a long computation with no `await` keeps the others waiting.
+- **Channels**: `Channel<T>` and `Sender<T>` send values between tasks.
+- **Time limits**: `within = ...` limits how long a program waits, and gives a `TimeoutError`.
+- **Stopping cleanly**: Ctrl-C, SIGTERM and SIGHUP stop every task, and free everything.
+- **An HTTP server**: `HttpServer`, with limits on connections, body sizes and times. When it stops, it lets the requests in progress finish. No client can block it with the way it writes a request. It speaks plain HTTP: put a proxy such as nginx or Caddy in front for HTTPS.
+- **An HTTP client**: `HttpRequest(...).send(...)`, for plain HTTP addresses.
+- **WebSockets**, for servers and for clients (`ws://`), and `WebSocketRoom` to send a text to everyone. A room holds a fixed number of texts, so one slow reader cannot fill the memory.
+- **New built-in types**: `Bytes` for raw data, `Duration` and `FileSize`, always with their unit.
+- **New built-in functions**: `Clock.sleep` and `Random.bytes`.
+- **Numbers with underscores**, like `1_000_000`.
+- **A `match` can stand alone**, with `Nothing` in the arms that have nothing to do.
+- **More places for type parameters**: `new`, and your functions on built-in types, can have their own.
+- **A language server**, `vexc --lsp`. The VS Code extension uses it to show errors as you type, and to format.
+- **Every error at once**, with "Did you mean ...?" for a mistyped name. A file that does not read as Vex still stops at its first syntax error.
+- **`vexc --quick`**, to compile sooner while you work: a small program takes 49 ms, instead of 67 ms without it. 0.2 took 31 ms.
+- **`CC` chooses the C compiler**, like `CC=clang vexc main.vex`.
+- **Faster random numbers**: a million take 19 ms, instead of 208 ms.
+- **The playground** runs tasks, takes input, and has a Stop button.
+
+### Changed
+
+- `add`, `subtract`, `multiply` and `divide` are now `plus`, `minus`, `multiplied_by` and `divided_by`, on `Integer`, `Float` and `Decimal`.
+- Empty lists, maps and sets say what they will hold: `List<String>()`, `Map<String, Integer>()` and `Set<String>()`, instead of `[]`, `[:]` and `Set<String>.empty()`.
+- A stored `Result` or `Maybe` must be read, for example with a `match`.
+- A value that an arm names must be used: write `Result.Error -> 0` when the error is not needed, instead of `Result.Error(error: DivisionError) -> 0`.
+- An arm that names a type of a union no longer names its value: write `Rgb -> color.red`, with the value in the variable `color`, instead of `Rgb(rgb: Rgb) -> rgb.red`.
+- A function whose last step calls itself says so: `return again rocket.countdown(...)`, instead of `return rocket.countdown(...)`.
+- A constructor given an `Entry(...)`, an empty set or a `Result.Ok(...)` written in the code gives its value, not a `Result`: remove the `match` or the `try` around it.
+- The names of types have no `_`: `BookA`, instead of `Book_a`.
+- The names of the new built-in types, like `File`, `Path`, `Line`, `Task` or `Stop`, can no longer be used for your own types.
+- Building `vexc` needs OCaml 5.5 or newer, and the command is now `ocaml src/build.ml`. With Docker Compose, run `docker compose build --no-cache ocaml`.
+
+### Removed
+
+- `value_or`, `or_error` and `equals` on a `Maybe`: read it with a `match`.
+
+### Fixed
+
+- A type that holds itself through a generic one, like `next: Box<Node>`, gets a clear message, instead of an error in the generated C.
+- A generic type that holds itself with a larger type each time no longer makes the compiler run without end: it gets a clear message.
+- Two types that point to each other through a list, like a `Person` with houses and a `House` with an owner, compile.
+- A `new` that calls `unique()` on values written in the code is no longer refused with "takes too long".
+- A function without a name can use a variable whose type was narrowed by the arm it is in.
+- A `to_string` with a type parameter of its own gets a clear message, instead of an error in the generated C.
+- A compiled program that calls itself too deeply says so and ends with 2, instead of a segmentation fault.
+- `vexc --run` calls the `equals` that the type of an error declares, instead of crashing.
+- `Output.log` gives an error with `vexc --run` when the output cannot be written, like on a full disk, instead of crashing.
+- `vexc --format` writes a new file, then renames it, so a full disk loses nothing.
+- Messages show an unexpected character such as `é` whole.
+
+### Security
+
+- Maps and sets use SipHash with a random key, so nobody can choose keys that slow a program down.
+- A compiled program without memory left ends with 134 and no longer by a signal, so the system saves no file of what it held in memory.
+
+[0.3.0]: https://github.com/khalyomede/vex/compare/0.2.0...0.3.0

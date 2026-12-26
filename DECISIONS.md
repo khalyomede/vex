@@ -1,0 +1,246 @@
+# Decisions
+
+What was decided for Vex, and why. The [README](README.md) says how Vex works, and its [roadmap](README.md#roadmap) says what comes next: this file keeps the reasons, so a question that was settled is not opened again by accident.
+
+- The date is the day of the decision. When a decision replaced an older one, only the last is kept, with what it replaced.
+- "Refused" means tried or discussed, then left out. Bring one back only with a new reason.
+- State of this file: 2026-12-26, just before 0.3.
+
+## Summary
+
+- [Principles](#principles)
+- [Types and functions](#types-and-functions)
+- [Files of a project](#files-of-a-project)
+- [Enumerables, unions, contracts and generics](#enumerables-unions-contracts-and-generics)
+- [Results, Maybes and match](#results-maybes-and-match)
+- [Loops](#loops)
+- [Values](#values)
+- [Formatting and comments](#formatting-and-comments)
+- [Files and folders](#files-and-folders)
+- [JSON](#json)
+- [Tasks, stopping, channels and limits](#tasks-stopping-channels-and-limits)
+- [HTTP](#http)
+- [WebSockets](#websockets)
+- [Memory](#memory)
+- [Compiler and generated C](#compiler-and-generated-c)
+- [Tests, documentation and distribution](#tests-documentation-and-distribution)
+- [Agreed for later](#agreed-for-later)
+- [Still open](#still-open)
+
+## Principles
+
+- **No hidden rules** (2026-12-15). Nothing is dropped, overwritten, rounded, swapped or converted without the code saying so. Most decisions below follow from this one.
+- **Values never change** (from the start). A function that "changes" a value gives a new one. It is also why reference counting is enough to free memory, and why parallel code will be safe.
+- **No error may vanish**. A function that can fail gives a `Result`, and the code has to read it, also when it comes from a task.
+- **One way to write each thing**: one layout, one kind of loop, one signature per function.
+- **Bad values are caught early**: a value written in the code is checked while compiling. One known only while running gives a `Result`.
+- **The name stays Vex** (2026-12-14), with `.vex` files and the domain vex-lang.dev. A rename to Sera was tried, and undone the same day.
+
+## Types and functions
+
+- **Every function belongs to a type** (2026-12-13). Free functions are refused. Functions without a name are values, for `map`, `filter` or `Test`. The README advises against types that hold everything, like `Utils` or `Manager`.
+- **Arguments are always named**, also in `Result.Ok(value = x)` and `Maybe.Some(value = x)` (2026-12-18).
+- **Names**: `snake_case` for values, functions and fields (2026-12-13), `PascalCase` with no `_` for types (2026-12-19).
+- **`new` checks a value**. When all its arguments are written in the code, the compiler runs it, and the call gives the plain value instead of a `Result`. Since 2026-12-25, `List<T>()`, `Map<K, V>()`, `Set<T>()`, `Entry(...)`, `Result.Ok(...)` and `Result.Error(...)` count as written in the code too.
+- **`T { ... }` is only allowed in the file of `T`** (2026-12-12), so no other file can go around `new`.
+- **`equals` is built in**, compares deeply, and a type cannot replace it (2026-12-12). Errors are the exception: their type may declare one.
+- **Functions on built-in types** (2026-12-15) can only add names, never replace a built-in one. `List`, `Map`, `Set`, `Maybe` and `Result` do not take any yet.
+- **Functions in fields and parameters** (2026-12-15): only a function without a name can be given, so there is no "function stored in a variable". Contracts cover that need.
+- **What a program declares is never ignored** (2026-12-26): declaring `new`, or a function, that a built-in type already has is refused, instead of compiling and never being called.
+
+Refused:
+
+- **Overloading by the type of an argument**, like `Integer.add(value: Float)` (2026-12-13): it hides a conversion. Write `to_float()`.
+- **Giving a function parameter straight to a list**, like `prices.map(with = discount)` (2026-12-15): it hides where `discount` comes from. Write the function around it.
+
+## Files of a project
+
+- **A file starts with `platform console` or `module app`** (2026-12-12).
+- **A module file holds one thing**, named like the file: a type with its functions, an enumerable, a union or a contract. Folders are parts of the module: `geography/Longitude.vex` is `module app.geography`.
+- **Every name is imported**, built-in ones too, and an import never used does not compile. The top of a file is the exact list of what it depends on.
+- **A test sits next to what it tests**, like `Longitude_test.vex`. Refused: a `tests/` folder, where it is harder to see what is tested.
+- **Functions on a built-in type** go in a file named after it, like `Integer.vex`, and a file only sees them through `from app import Integer`.
+
+## Enumerables, unions, contracts and generics
+
+- **Enumerable or union** (2026-12-18): the variants of an enumerable are only names, and a union joins types that already exist. Replaced: variants holding values.
+- **One variant or type per line**. `|` and `,` are refused (2026-12-18).
+- **A union joins errors or other types, never both** (2026-12-18). It has no functions of its own, but can keep a contract when each of its types does.
+- **An arm that names a type never names its value** (2026-12-22): `Rgb -> color.red`, never `Rgb(rgb: Rgb) -> ...`, which gave a second name to the same value. A value that is not in a variable gets one first. `Result.Ok(x: T)` and `Maybe.Some(x: T)` name the value inside, so they stay.
+- **Contracts** (2026-12-15): the keyword is `implements`, the match must be exact, and a contract cannot promise `new`, `equals` nor `to_json`. The word is "contract", not "interface".
+- **A `List<Square>` is not a `List<Shape>`**: only single values are converted.
+- **No match on the real type of a contract's value** (2026-12-18): use a union for that.
+- **Generics** (2026-12-17): what `T` stands for is found from the arguments, or from the type written where the value goes. Only types are generic, not enumerables, unions nor errors.
+- **A type parameter that no call could give is refused where it is written** (2026-12-26).
+
+## Results, Maybes and match
+
+- **`Error` is only a contract, never a type** (2026-12-18). `Result<_, Error>` is refused, a match on errors has no `Error ->` to catch all the others, and a test returns `AssertionError` or a union. Adding an error to a union then shows every place that has to handle it.
+- **A stored `Result` or `Maybe` must be read** (2026-12-24), also inside a list, a map or a set. A `match` can stand alone, and an arm with nothing to do gives `Nothing`.
+- **A `Maybe` is only read with `match`** (2026-12-24). `value_or`, `or_error` and `equals` are gone.
+- **A value that an arm names must be used** (2026-12-23): otherwise, write `Result.Error ->`.
+- **`Assert.equal` and `equals` still compare lists and types that hold a `Maybe`.**
+
+Refused:
+
+- **An `ignore` keyword** (2026-12-24). Writing the chat example with the strict rule showed real bugs that `ignore` would have hidden: a lost message that nobody was told about, and a name left taken.
+
+## Loops
+
+- **`return again` is the only loop besides the functions of lists** (2026-12-19). It calls the same function, on any value of the same type, and runs in constant memory. A last step calling its own function without `again` does not compile.
+- **`again` only comes right after `return`**, so it is always the last step, just by the way it is written.
+- **`await` stays written**: `return again await server.tick()`.
+- **A loop that never waits gives the others a turn every 128 rounds** (2026-12-25). Counted in rounds and not in time, so a program does the same thing at each run. A long computation with no `await` still keeps the others waiting.
+
+## Values
+
+- **Texts**: `${...}` takes any value whose type has `to_string()`. There is no automatic text for the others (2026-12-15).
+- **Texts over several lines** (2026-12-18): the closing `"""` is alone on its line, and its place sets the margin removed from every line.
+- **`Symbol` is one character as people see it** (2026-12-15), so `"été🇫🇷".length()` is 4. First named `Rune`, renamed since "Symbol" speaks to more people.
+- **`Decimal`** (2026-12-15): 64 bits, up to 18 digits after the dot, made from a number written in the code or with `to_decimal`. `Rounding` is always written, with no default. `Decimal`, `Integer` and `Float` never mix without a conversion. Refused: 128-bit decimals written by hand.
+- **`plus`, `minus`, `multiplied_by`, `divided_by`** (2026-12-23) replaced `add`, `subtract`, `multiply` and `divide`: `price.add(...)` could look like it changed `price`.
+- **Empty lists, maps and sets say what they will hold** (2026-12-20): `List<Book>()`, `Map<K, V>()`, `Set<T>()`. Replaced: `[]`, `[:]` and `.empty()`.
+- **A `Map` keeps the order of its entries**. Its keys are `Integer`, `String`, `Symbol`, `Boolean`, `Decimal` or enumerables for now (2026-12-15).
+- **Repeats are never dropped in silence** (2026-12-15): `to_set()` and `to_map()` give a `Result`, and `unique()` drops them on purpose.
+- **No tuples**: `Entry` has named fields, like everything else (2026-12-15).
+- **`Random` is always secure** (2026-12-18), with no quick variant and no seed. A range written backwards is an error, never swapped.
+- **A number with a unit is a type with `value` and `unit`** (2026-12-22): `Duration(value = 10, unit = DurationUnit.Seconds)`, `FileSize(value = 2, unit = FileSizeUnit.MegaBytes)`. Replaced: a function for each unit, like `Duration.seconds(...)`. Every new quantity follows this, and no built-in takes a bare `Integer` for one.
+- **A `Duration` is never negative**, and a megabyte is 1,000,000 bytes.
+
+## Formatting and comments
+
+- **A program that is not formatted does not compile** (2026-12-18). `vexc --format` writes the one layout. This check comes last, so real mistakes are shown first.
+- **The layout**: 4 spaces, LF, UTF-8 without BOM, at most one blank line, and a blank line between statements of different kinds.
+- **The samples of the README have 2 spaces on purpose**, to stay compact.
+- **`// @todo ...` is a note, not a placeholder** (2026-12-15). Lookalikes such as `TODO` or `FIXME` do not compile, so that `vexc --todos` never misses one.
+
+## Files and folders
+
+- **Writing says what it does** (2026-12-20): `create` fails when the file exists, `append` when it does not, and `copy` and `move` never overwrite.
+- **One union of errors per function**, like `FileReadError` or `FileCopyError`, so a match only names what can happen.
+- **All or nothing** (2026-12-25): `overwrite` writes a new file, then renames it. `append` and `append_line` take back a part that was written. A `create` that fails leaves no file.
+- **Only `\n` ends a line**, and a `\r` is kept (2026-12-20).
+- **`Directory.delete` only deletes an empty folder**, and links to folders are not followed (2026-12-25).
+- **Making a `Path` checks its form**, never the disk.
+- **The playground has a folder in memory**, emptied at each run.
+
+## JSON
+
+- **`text.parse_json<Book>()` and `book.to_json()`** (2026-12-20). Refused: `to_json<Book>()` for reading, the same name for two opposite things.
+- **Another key is written on the field**: `first_name: String json "firstName"`. One that nothing would use is refused (2026-12-26).
+- **A key with no field is ignored, a missing field is an error**, unless the field is a `Maybe`. The same key twice is an error.
+- **`request.json<T>()` and `response.json<T>()` look at the content type first**, and never at the status (2026-12-22).
+
+## Tasks, stopping, channels and limits
+
+**Tasks** (2026-12-20 and 2026-12-21)
+
+- One thread and an event loop. Async functions become state machines in C, for about 1 KB per connection instead of 16 KB with a stack each.
+- A `Task` only lives in the function that spawned it, and is awaited there, with no `try` nor `return` in between. This is how no error is lost.
+- `await tasks.all()` gives what each task gave, failed or not. Refused: stopping at the first error.
+- A list of tasks is made with `spawn` inside the function given to `map`. Refused: a `spawn_each` function.
+
+**Stopping** (2026-12-21)
+
+- Ctrl-C, SIGTERM and SIGHUP cancel every task at its next `await`, free everything, then the program ends by that same signal (130, 143 or 129), as shells expect. Nothing is printed.
+- A second signal ends the program at once. A signal ignored at the start, like with `nohup`, stays ignored.
+
+**Channels** (2026-12-21)
+
+- Always bounded: the capacity is a number written in the code, at least 1.
+- Two ends: `Channel<T>` receives, and stays in variables and parameters. `Sender<T>` goes anywhere. A channel can then never hold itself, which would leak in a server.
+- State shared by several tasks is owned by one task, which receives messages. Refused: a shared cell.
+- A program whose tasks all wait for each other says so, and ends with 1.
+
+**Limits** (2026-12-21)
+
+- `within =` is on what waits, and is required until default values exist. It gives a `TimeoutError`. Refused: a general function around any call.
+- `await task(within = ...)` cancels the task when the time is over. It never goes on with its result lost.
+- When a value and the limit come at the same moment, the value wins.
+
+## HTTP
+
+**Server** (2026-12-21)
+
+- The handler gives an `HttpResponse`, never a `Result`, so every error gets an answer.
+- Routing is a `match` in the handler. A router may come later.
+- Every setting is written. The server listens on every address, and HTTPS is done by a proxy in front.
+- A query with the same key twice is answered 400, instead of keeping the last one.
+- `until` says what stops the server: `Stop.on_signal()` for signals, or a `Stop()` that a program fires with `await stop.now()`, like in a test. Requests in progress get up to `stop_timeout`, then are cancelled.
+- `Stop.on_signal()` stays as it is, for Ctrl-C, SIGTERM and SIGHUP, with no plan to change it (2026-12-26). Refused:
+  - `Signal.stop()`: it looks like SIGSTOP, a signal that pauses a program and cannot be caught, and reads like stopping something now;
+  - a list of signals in `until`: a program could no longer stop its own server, like a test does, and a signal forgotten in the list would cut the requests in progress.
+- A full server makes new connections wait, and closes the one that is idle for the longest time first (2026-12-25). Refused: answering 503, since a short peak then only makes people wait. An open WebSocket is never closed for that. A limit per address belongs to the proxy.
+
+**Requests and responses**
+
+- `HttpStatus`, `HttpMethod` and `HttpHeader` are enumerables. `with_header` refuses the headers that the server writes itself (2026-12-22).
+- Every response takes `content =`: `HttpResponse.text`, `html`, `json` and `bytes` (2026-12-22).
+- The client is built in, so a test can call the server it starts. It is plain HTTP until 0.4.
+- `send` requires `max_body_size` (2026-12-25), so that no server can fill the memory of its client.
+
+## WebSockets
+
+- **`receive` gives a union**, `WebSocketText` or `WebSocketBytes` (2026-12-21).
+- **`origins` is a required list**, with exact values and no `"*"`.
+- **The handler returns the `WebSocketClose` to send**, and its code is checked while compiling.
+- **Pings are automatic**, and `ping_every` is always written.
+- **A send past its limit cuts the connection**, since half of a message may have left.
+- **No compression and no subprotocols** for now.
+
+**Rooms** (2026-12-24 and 2026-12-25)
+
+- `WebSocketRoom` came from the chat example: sockets, channels and tasks were too much code for a common need.
+- `broadcast` gives `Nothing` and waits for nobody. A failure is seen in one place, the `join` of the person who lost the connection. Refused: a `Result` listing who missed a message.
+- `capacity` is how many texts wait in the whole room. When it is full, those still waiting for the oldest text are cut, so one slow reader cannot fill the memory.
+- Refused for now: sending to one person by name, until people using rooms ask for it. To answer first: what happens when two people join with the same name.
+
+## Memory
+
+- **Reference counting** (2026-12-19). Values never change, so none can point back to itself, and counting frees everything at once, with no pause. Refused: the Boehm garbage collector, even for a while, and the garbage collector once planned for 1.0.
+- **A function owns its parameters**, and a value is handed over at its last use. This is what lets a list grow in place.
+- **Every test program must free everything**, checked under AddressSanitizer at each run of the tests.
+- **Without memory left, the program says so and ends with 134** (2026-12-25), without the crash file that a signal would leave, since it could hold secrets.
+- **Maps and sets use SipHash with a random key** (2026-12-25), so nobody can choose keys that slow a server down. The order of the entries never depends on it.
+
+Measured, and not worth it for now: short texts kept in the variable, writing `${...}` straight into the output, and SIMD.
+
+## Compiler and generated C
+
+- **Vex compiles to C** (2026-12-25 and 2026-12-26). Refused after measuring:
+  - OCaml: 5 million additions into a list took 214 to 322 ms and 190 MB, against 6 ms and 43 MB in C;
+  - LLVM's format: it would save 8 to 9 % of Clang's time at most, and lose portability and a runtime that people can read.
+- **`vexc` is one executable, with no file beside it** (2026-12-26). The C runtime is in `src/runtime`, and `src/build.ml` puts it inside `vexc`.
+- **`CC` chooses the C compiler** (2026-12-26). Every test passes with GCC and with Clang.
+- **`--quick` is `-O1` with fewer passes, not `-O0`** (2026-12-25). At `-O0`, each call takes 2 to 3 times more stack, so a program could stop only in quick mode. Both modes must behave the same.
+- **`vexc --run`, compiled programs and the playground give the same output and exit code.** One interpreter runs programs and checks constructors (2026-12-25).
+- **`vexc --run` waits with `select`**, so it holds about 1,000 connections (2026-12-21). It is for trying programs. Compiled ones use epoll or kqueue.
+- **The language server is the compiler** (2026-12-19), with `vexc --lsp`, never a second implementation.
+- **Only OCaml 5.5 and newer** (2026-12-25). Vex 1.0 will come ready built, so only the project itself builds the source.
+
+## Tests, documentation and distribution
+
+- **The tests live in the repository**, in `tests/`, and each program runs compiled and with `--run`.
+- **The README is the documentation**, and its samples compile. `<!-- skip -->` leaves one out, and `<!-- error -->` marks one that must fail.
+- **The roadmap only lists what is left** (2026-12-24). What a finished feature does belongs to its own section.
+- **No ready-built compiler in the repository or on tags** before 1.0 (2026-12-18).
+- **Windows goes through WSL** (2026-12-18): the generated C needs signals, `poll` and `getentropy`.
+
+## Agreed for later
+
+The details are in the [roadmap](README.md#roadmap). These are the choices already made:
+
+- **Capabilities** (0.4, 2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.
+- **Fakes in tests** (0.4): `Test(...).with(fakes = [File.fake()])`, the same form for all of them.
+- **Profiler, then debugger** (0.4, 2026-12-25): the profiler on compiled programs, since true memory needs them, and the debugger on `--run`, since stepping needs the interpreter.
+- **The `vex` command** (1.0, 2026-12-26): `vex build` is quick, and says that `--production` makes a faster program. Forgetting it costs speed, never safety.
+- **The `javascript` platform** waits for 2.0 (2026-12-14).
+- **No proofs** (2026-12-23): generated tests in 0.4 and mutation tests in 1.1 instead.
+
+## Still open
+
+Most open questions are marked "to discuss" in the roadmap. These are not written there:
+
+- Before 1.0: whether a constructor called with written values keeps giving the plain value rather than a `Result`.
+- Before 1.0: whether the check value in front of each block of memory stays in every program, or only in the tests. It catches mistakes of the compiler, and takes 8 bytes with the room left in the block.
+- Whether tests should fail when they do something for real that is not faked. For now, they do not.
