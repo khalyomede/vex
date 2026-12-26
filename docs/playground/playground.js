@@ -6,7 +6,8 @@ CodeMirror.defineSimpleMode("vex", {
     // Only the @todo that vexc --todos lists: it starts its comment, which is alone on its line.
     { regex: /(\s*\/\/\s*)(@todo)(?= \s*\S)(.*)/, sol: true, token: ["comment", "comment.todo", "comment"] },
     { regex: /\/\/.*/, token: "comment" },
-    { regex: /"""/, token: "string", next: "multiline" },
+    // Closed on its own line, which vexc refuses, it colors nothing below it.
+    { regex: /"""(?!.*""")/, token: "string", next: "multiline" },
     { regex: /"/, token: "string", next: "string" },
     { regex: /\b(?:platform|module|from|import)\b/, token: "keyword" },
     { regex: /\b(type|enumerable|union|contract)(\s+)([A-Z][A-Za-z0-9]*)/, token: ["keyword", null, "def"] },
@@ -19,14 +20,17 @@ CodeMirror.defineSimpleMode("vex", {
     { regex: /\b[a-z_][a-z0-9_]*\b/, token: "variable-3" },
   ],
   string: [
+    // A text ends on its line: one still being written colors nothing below it.
+    { regex: /(?:)/, sol: true, next: "start" },
     { regex: /\$\{[^}]*\}/, token: "variable-2" },
-    { regex: /(?:[^"\\$]|\\.|\$(?!\{))+/, token: "string" },
+    { regex: /(?:[^"$]|\$(?!\{))+/, token: "string" },
     { regex: /"/, token: "string", next: "start" },
   ],
   multiline: [
+    // Only the """ that starts its line ends the text: any other is part of it.
+    { regex: / *"""/, sol: true, token: "string", next: "start" },
     { regex: /\$\{[^}]*\}/, token: "variable-2" },
-    { regex: /"""/, token: "string", next: "start" },
-    { regex: /(?:[^"$]|"(?!"")|\$(?!\{))+/, token: "string" },
+    { regex: /(?:[^$]|\$(?!\{))+/, token: "string" },
   ],
   meta: { lineComment: "//" },
 });
@@ -103,7 +107,7 @@ function showOneError(error) {
     // Underline the word the error points at.
     const text = editor.getLine(line) || "";
     const start = Math.max(0, error.col - 1);
-    const word = text.slice(start).match(/^"(?:[^"\\]|\\.)*"?|^[\w.]+|^./);
+    const word = text.slice(start).match(/^"[^"]*"?|^[\w.]+|^./);
     const end = start + (word ? word[0].length : 1);
     const mark = editor.markText({ line, ch: start }, { line, ch: end }, { className: "error-mark" });
     marks.push(() => mark.clear());
