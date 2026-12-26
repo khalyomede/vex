@@ -2,8 +2,8 @@
    straight into the program's types: a table that vexc writes for each type says how, and a
    value that does not fit is an error saying where it is: $.books[2].title. vexc --run reads
    JSON into a tree first (json_parse_text), and gives the same values and the same messages.
-   Needs: texts.c, numbers.c, number_texts.c, decimal_division.c, maps.c (keys given twice),
-   memory.c, out_of_memory.c. */
+   Needs: texts.c, numbers.c, conversions.c, number_texts.c, decimal_division.c, maps.c (keys
+   given twice), memory.c, out_of_memory.c. */
 #include "websocket_client.c"
 
 
@@ -59,12 +59,26 @@ static void vex_json_write_Integer(vex_JsonOut *o, int64_t a) {
   char digits[20], *end = digits + sizeof digits, *from = vex_digits(end, a);
   vex_out_add(o, from, (size_t)(end - from));
 }
-/* The fewest digits that read back as the same Float, and a dot: 2.0, 0.1, 1e+300. */
+/* The fewest digits that read back as the same Float, from 15, and a dot: 2.0, 0.1, 1e+300. */
 static void vex_json_write_Float(vex_JsonOut *o, double a) {
   char s[40];
-  for (int digits = 15; digits <= 17; digits++) {
+  double size = fabs(a), back;
+  int least = 15, places = vex_float_places(size);
+  if (places >= 0) {
+    /* When its 15 digits, a whole number, divided by the same power of ten are a again, they
+       are what snprintf would write: no other number of 15 digits reads back as a. */
+    uint64_t digits = (uint64_t)(size * vex_tens[places] + 0.5);
+    if ((double)digits / vex_tens[places] == size) {
+      char *end = s + sizeof s, *from = vex_float_digits(end, digits, places, signbit(a));
+      vex_out_add(o, from, (size_t)(end - from));
+      return;
+    }
+    least = 16;
+  }
+  /* 17 digits always read back as the same Float. */
+  for (int digits = least;; digits++) {
     snprintf(s, sizeof s, "%.*g", digits, a);
-    if (strtod(s, 0) == a) break;
+    if (digits == 17 || (vex_float_read(s, &back) && back == a)) break;
   }
   vex_float_dot(s);
   vex_out_str(o, s);
@@ -411,12 +425,16 @@ static int vex_json_read_Integer(vex_JsonIn *in, void *out, const vex_JsonType *
 }
 static int vex_json_read_Float(vex_JsonIn *in, void *out, const vex_JsonType *t) {
   (void)t;
-  const char *from = in->at;
+  const char *from = in->at, *first = from + (*from == '-'), *end;
+  double x = 0;
   int whole;
   if (!vex_json_at_number(in)) return vex_json_wrong(in, "a number");
-  if (!vex_json_number(in, &whole)) return 0;
-  /* What follows a number in JSON never goes on with it. */
-  Result_Float_Error f = vex_float_result(strtod(from, 0));
+  end = vex_float_read(from, &x);
+  /* Digits are missing, or follow a first 0: this is not JSON, and stops where it is wrong. */
+  if (!end || (*first == '0' && first[1] >= '0' && first[1] <= '9')) {
+    if (!vex_json_number(in, &whole)) return 0;
+  } else in->at = end;
+  Result_Float_Error f = vex_float_result(x);
   if (!f.ok) return vex_json_number_error(in, from, " is too large for a Float.");
   *(double *)out = f.value;
   return 1;

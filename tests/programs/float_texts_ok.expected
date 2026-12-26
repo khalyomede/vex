@@ -1,0 +1,62 @@
+0: 0.0, [0.0], 0.0, 0.0
+-0: 0.0, [0.0], 0.0, 0.0
+0.0: 0.0, [0.0], 0.0, 0.0
+-0.0: 0.0, [0.0], 0.0, 0.0
+1: 1.0, [1.0], 1.0, 1.0
+-179.123456: -179.123456, [-179.123456], -179.123456, -179.123456
+0.000123: 0.000123, [0.000123], 0.000123, 0.000123
+0.00001: 1e-05, [1e-05], 1e-05, 1e-05
+100000: 100000.0, [100000.0], 100000.0, 100000.0
+1.500000: 1.5, [1.5], 1.5, 1.5
+007.50: 7.5, The text is not JSON: expected "," or "]" at line 1, column 3., 7.5, 7.5
+-00.5: -0.5, The text is not JSON: expected "," or "]" at line 1, column 4., -0.5, -0.5
+123456789012345: 123456789012345.0, [123456789012345.0], 123456789012345.0, 123456789012345.0
+999999999999999: 999999999999999.0, [999999999999999.0], 999999999999999.0, 999999999999999.0
+999999999999999.9: 999999999999999.9, [999999999999999.9], 999999999999999.9, 1e+15
+1000000000000000: 1e+15, [1e+15], 1e+15, 1e+15
+1234567890123456: 1234567890123456.0, [1234567890123456.0], 1234567890123456.0, 1.23456789012346e+15
+9007199254740992: 9007199254740992.0, [9007199254740992.0], 9007199254740992.0, 9.00719925474099e+15
+9007199254740993: 9007199254740992.0, [9007199254740992.0], 9007199254740992.0, 9.00719925474099e+15
+9007199254740995: 9007199254740996.0, [9007199254740996.0], 9007199254740996.0, 9.007199254741e+15
+0.123456789012345: 0.123456789012345, [0.123456789012345], 0.123456789012345, 0.123456789012345
+0.1234567890123456: 0.1234567890123456, [0.1234567890123456], 0.1234567890123456, 0.123456789012346
+0.30000000000000004: 0.30000000000000004, [0.30000000000000004], 0.30000000000000004, 0.3
+9223372036854775807: 9.223372036854776e+18, [9.223372036854776e+18], 9.223372036854776e+18, 9.22337203685478e+18
+-9223372036854775808: -9.223372036854776e+18, [-9.223372036854776e+18], -9.223372036854776e+18, -9.22337203685478e+18
+18446744073709551616: 1.8446744073709552e+19, [1.8446744073709552e+19], no Decimal, 1.84467440737096e+19
+0.0000000000000000000000000123: 1.23e-26, [1.23e-26], no Decimal, 1.23e-26
+1e3: no number, [1000.0], no Decimal, no number
+1E-7: no number, [1e-07], no Decimal, no number
+2.5e22: no number, [2.5e+22], no Decimal, no number
+-2.5e+22: no number, [-2.5e+22], no Decimal, no number
+1e23: no number, [1e+23], no Decimal, no number
+1e-23: no number, [1e-23], no Decimal, no number
+4.9e-324: no number, [4.94065645841247e-324], no Decimal, no number
+1e-400: no number, [0.0], no Decimal, no number
+1.7976931348623157e308: no number, [1.7976931348623157e+308], no Decimal, no number
+1e309: no number, The number 1e309 at $[0] is too large for a Float., no Decimal, no number
+-1e99999999999999999999: no number, The number -1e99999999999999999999 at $[0] is too large for a Float., no Decimal, no number
+01: 1.0, The text is not JSON: expected "," or "]" at line 1, column 3., 1.0, 1.0
+-01e400: no number, The text is not JSON: expected "," or "]" at line 1, column 4., no Decimal, no number
+1.: no number, The text is not JSON: expected a digit at line 1, column 4., no Decimal, no number
+1.e5: no number, The text is not JSON: expected a digit at line 1, column 4., no Decimal, no number
+.5: no number, The text is not JSON: expected a value at line 1, column 2., no Decimal, no number
+-: no number, The text is not JSON: expected a digit at line 1, column 3., no Decimal, no number
+--1: no number, The text is not JSON: expected a digit at line 1, column 3., no Decimal, no number
+1e: no number, The text is not JSON: expected a digit at line 1, column 4., no Decimal, no number
+1e+: no number, The text is not JSON: expected a digit at line 1, column 5., no Decimal, no number
++1: no number, The text is not JSON: expected a value at line 1, column 2., no Decimal, no number
+0x10: no number, The text is not JSON: expected "," or "]" at line 1, column 3., no Decimal, no number
+1..2: no number, The text is not JSON: expected a digit at line 1, column 4., no Decimal, no number
+1.5.5: no number, The text is not JSON: expected "," or "]" at line 1, column 5., no Decimal, no number
+1e5e5: no number, The text is not JSON: expected "," or "]" at line 1, column 5., no Decimal, no number
+1 2: no number, The text is not JSON: expected "," or "]" at line 1, column 4., no Decimal, no number
+nan: no number, The text is not JSON: expected a value at line 1, column 2., no Decimal, no number
+0.9999999999999999: 0.9999999999999999, [0.9999999999999999], 0.9999999999999999, 1.0
+999.9999999999999: 999.9999999999999, [999.9999999999999], 999.9999999999999, 1000.0
+99999999999999.95: 99999999999999.95, [99999999999999.95], 99999999999999.95, 100000000000000.0
+2.000000000000005: 2.000000000000005, [2.000000000000005], 2.000000000000005, 2.0
+0.0001: 0.0001, [0.0001], 0.0001, 0.0001
+0.00009999999999999999: 9.999999999999999e-05, [9.999999999999999e-05], no Decimal, 0.0001
+1.00000000000000049: 1.0000000000000004, [1.0000000000000004], 1.0000000000000004, 1.0
+exit 0
