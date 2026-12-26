@@ -10,8 +10,8 @@ cd "$work"
 # two things the playground never reaches. Functions of unix are missing: they serve the
 # network, which it does not have, vexc --run's console, while its input comes from the
 # page, and replacing a file by a new one, while its files are in memory. And integers of
-# more than 32 bits are truncated: they are in the SHA-1 that opens a WebSocket. A new
-# warning about anything else deserves a look.
+# more than 32 bits are truncated: they are in the SHA-1 that opens a WebSocket, and in the
+# size of an HTTP body (100000000000000000). A new warning about anything else deserves a look.
 ocamlfind ocamlc -package js_of_ocaml,unix -linkpkg runtime.ml vexc.ml playground.ml -o playground.byte
 js_of_ocaml --opt 3 --effects=cps playground.byte -o /work/docs/playground/vexc.js
 echo "Built docs/playground/vexc.js ($(wc -c < /work/docs/playground/vexc.js) bytes)."
