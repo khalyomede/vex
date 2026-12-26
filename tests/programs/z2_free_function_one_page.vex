@@ -1,0 +1,14 @@
+platform console
+
+from vex import Integer
+from vex import List
+
+type Page<T> {
+    items: List<T>
+}
+
+function load(page: Page<Integer>, value: Integer): Integer {
+    return value
+}
+
+return 0

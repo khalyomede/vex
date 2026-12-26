@@ -1,0 +1,8 @@
+advice_union_name.vex:27:30
+This 'try' can pass on OverflowError, but the function "load" can only fail with LoadError.
+Handle this error with 'match', or declare a union that holds both and return Result<..., SiteLoadError>:
+union SiteLoadError {
+    LoadError
+    OverflowError
+}
+(does not compile)

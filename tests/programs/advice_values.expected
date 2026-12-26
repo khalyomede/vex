@@ -1,0 +1,59 @@
+advice_values.vex:46:32
+"animal" is an Animal, which does not promise to_string(), so it cannot go inside "${...}".
+To promise it, add to the contract: to_string(): String
+
+advice_values.vex:48:12
+WebSocketMessage is a union, so it has no functions of its own: match it on its types first.
+
+advice_values.vex:56:25
+"text" is a field, not a function. Write it without (): label.same().text
+
+advice_values.vex:57:48
+Expected Named, but this is WebSocketClose, which does not implement it.
+WebSocketClose is built in, so it cannot promise it: hold it in a type of yours that implements Named.
+
+advice_values.vex:58:56
+Expected Named, but this is HttpStatus, which does not implement it.
+HttpStatus is built in, so it cannot promise it: hold it in a type of yours that implements Named.
+
+advice_values.vex:59:47
+Expected Named, but this is Page, which does not implement it.
+A generic type cannot implement a contract yet: hold it in a type of yours that implements Named.
+
+advice_values.vex:60:43
+Expected Named, but this is Dog, which does not implement it.
+To promise it, write: type Dog implements Animal, Named { ... }
+
+advice_values.vex:61:25
+Animal is a contract, so its functions are called on a value: give an Animal as a parameter, then call value.age(...).
+
+advice_values.vex:62:29
+Label has no function "toText". Add one: function (label: Label) to_text(...): Type { ... }
+
+advice_values.vex:63:30
+Match has no function "length". Add one: function (value: Match) length(...): Type { ... }
+
+advice_values.vex:64:34
+Label has no function "spawn". Add one: function (label: Label) name(...): Type { ... }
+
+advice_values.vex:65:24
+Expected Symbol, but this is a String of 2 characters. To cut a text into symbols, write: "ab".to_symbols()
+
+advice_values.vex:66:24
+Expected Symbol, but this is a String. Texts are never converted: write Symbol(value = "a")
+
+advice_values.vex:67:39
+Symbol(value = ...) takes one character, but "ab" holds 2: a, b.
+To cut a text into symbols, write: "ab".to_symbols()
+
+advice_values.vex:68:31
+Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too: Duration(value = ..., unit = DurationUnit.Seconds)
+
+advice_values.vex:69:31
+Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too: Duration(value = 3, unit = DurationUnit.Seconds)
+
+advice_values.vex:70:32
+Expected FileSize, but this is an Integer. A number alone does not say its unit, so write it too: FileSize(value = 9223372036854775807, unit = FileSizeUnit.Bytes)
+
+17 errors.
+(does not compile)

@@ -1,0 +1,24 @@
+platform console
+
+from vex import Integer
+from vex import String
+from vex import WebSocketClose
+
+contract Named {
+    name(): String
+}
+
+type Square implements Named {
+    size: Integer
+}
+
+function (square: Square) name(): String {
+    return "a"
+}
+
+union Shape implements Named {
+    Square
+    WebSocketClose
+}
+
+return 0

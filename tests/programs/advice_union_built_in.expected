@@ -1,0 +1,4 @@
+advice_union_built_in.vex:19:24
+Shape implements Named, so each of its types must too, but WebSocketClose does not.
+WebSocketClose is built in, so it cannot promise it: hold it in a type of yours that implements Named.
+(does not compile)

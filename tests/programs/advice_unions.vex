@@ -1,0 +1,35 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+contract Named {
+    name(): String
+}
+
+contract Sized {
+    length(): Integer
+}
+
+type Circle implements Sized {
+    size: Integer
+}
+
+function (circle: Circle) length(): Integer {
+    return 1
+}
+
+type Square implements Named {
+    size: Integer
+}
+
+function (square: Square) name(): String {
+    return "a"
+}
+
+union Shape implements Named {
+    Circle
+    Square
+}
+
+return 0

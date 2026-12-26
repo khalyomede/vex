@@ -1,0 +1,34 @@
+advice_new.vex:37:27
+Integer values are written directly, so Integer has no new.
+
+advice_new.vex:41:27
+Decimal is built with Decimal(value = 2.50), so it has no new.
+
+advice_new.vex:45:25
+An enumerable is built from its variants, like Color.Red, so it has no new.
+
+advice_new.vex:49:31
+An enumerable is built from its variants, like HttpStatus.Ok, so it has no new.
+
+advice_new.vex:53:18
+Functions can only be added to declared types, enumerables, Integer, Float, Decimal, Symbol, String and Boolean, and List is not one of them.
+
+advice_new.vex:57:18
+Shape is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.
+To call the same function on each of its types, make them implement a contract, then: union Shape implements Contract { ... }
+
+advice_new.vex:61:18
+Named is a contract, so its functions are written by each type that implements it:
+function (value: SomeType) name(...): Type { ... }
+
+advice_new.vex:66:25
+new builds a Label from nothing, so it has no receiver. Write: function Label.new(...): ...
+
+advice_new.vex:70:29
+new builds a Pair from nothing, so it has no receiver. Write: function Pair<A, B>.new(...): ...
+
+advice_new.vex:78:10
+Functions can only be added to declared types, enumerables, Integer, Float, Decimal, Symbol, String and Boolean, and List is not one of them.
+
+10 errors.
+(does not compile)

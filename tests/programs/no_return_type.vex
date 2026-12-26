@@ -1,0 +1,13 @@
+platform console
+
+from vex import String
+
+type Label {
+    text: String
+}
+
+async function (label: Label) load<T>(item: T) {
+    return item
+}
+
+return 0

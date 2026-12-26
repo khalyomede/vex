@@ -76,7 +76,7 @@ async function (label: Label) some<T>(item: T): Maybe<T> {
     return Maybe.Some(value = item)
 }
 
-// Nothing before these calls says what T is.
+// Nothing before these calls says what T is. The last two are wrong whatever it is.
 async function (label: Label) unknown(): Result<Integer, LoadError> {
     variable matched: Integer = match await label.try_load() {
         Result.Ok(value: List<Integer>) -> value.length()

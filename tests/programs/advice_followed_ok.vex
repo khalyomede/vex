@@ -1,0 +1,166 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Symbol
+
+// What the messages of the advice_... programs say to write, written: each one compiles.
+contract Named {
+    name(): String
+}
+
+contract Sized {
+    async length(): Integer
+}
+
+type LoadError implements Error {
+    code: Integer
+}
+
+function (error: LoadError) message(): String {
+    return "gone"
+}
+
+type Circle implements Sized, Named {
+    size: Integer
+}
+
+async function (circle: Circle) length(): Integer {
+    return circle.size
+}
+
+function (circle: Circle) name(): String {
+    return "circle"
+}
+
+type Square implements Named {
+    size: Integer
+}
+
+function (square: Square) name(): String {
+    return "square"
+}
+
+union Shape implements Named {
+    Circle
+    Square
+}
+
+type Label {
+    text: String
+}
+
+function Label.new(text: String): Label {
+    return Label { text = text }
+}
+
+function (label: Label) same(): Label {
+    return label
+}
+
+function (label: Label) to_text(): String {
+    return label.text
+}
+
+async function (label: Label) load(): List<Integer> {
+    return [4, 5]
+}
+
+function (label: Label) read(): Result<Integer, OverflowError> {
+    return 7.plus(value = 1)
+}
+
+function (label: Label) code(value: Integer): Result<Integer, LoadError> {
+    return match value.is_less_than(value = 0) {
+        Boolean.True -> Result.Error(value = LoadError(code = value))
+        Boolean.False -> Result.Ok(value = value)
+    }
+}
+
+union LabelLoadError {
+    LoadError
+    OverflowError
+}
+
+function (label: Label) both(): Result<Integer, LabelLoadError> {
+    variable read: Integer = try label.read()
+
+    return Result.Ok(value = try label.code(value = read))
+}
+
+type Pair<A, B> {
+    first: A
+    second: B
+}
+
+function (pair: Pair<A, B>) both(): String {
+    return "both"
+}
+
+function Pair<A, B>.make_one(first: A, second: B): Pair<A, B> {
+    return Pair(first = first, second = second)
+}
+
+async function (pair: Pair<A, B>) load<K>(key: K): List<K> {
+    return [key]
+}
+
+type Match {
+    size: Integer
+}
+
+function (value: Match) length(): Integer {
+    return value.size
+}
+
+type Lines {
+    lines: List<String>
+}
+
+function (lines: Lines) total(items: List<Integer>): Integer {
+    return items.length()
+}
+
+async function (label: Label) show(text: String): Boolean {
+    return match await Output.log(message = text) {
+        Result.Ok -> Boolean.True
+        Result.Error -> Boolean.False
+    }
+}
+
+variable label: Label = Label(text = "a")
+variable items: List<Integer> = await label.load()
+variable length: Integer = items.length()
+variable pair: Pair<Integer, String> = Pair(first = 1, second = "b")
+variable made: Pair<Integer, String> = Pair<Integer, String>.make_one(first = 1, second = "b")
+variable both: String = made.both()
+variable loaded: List<Symbol> = await pair.load(key = Symbol(value = "a"))
+variable symbols: List<Symbol> = "ab".to_symbols()
+variable circle: Integer = await Circle(size = 6).length()
+variable shape: Shape = Square(size = 2)
+variable name: String = shape.name()
+variable text: String = label.same().text
+variable written: String = label.to_text()
+variable match_length: Integer = Match(size = 3).length()
+variable total: Integer = Lines(lines = ["a"]).total(items = items)
+
+variable read: Integer = match label.both() {
+    Result.Ok(value: Integer) -> value
+    Result.Error -> 0
+}
+
+variable first: Integer = loaded.length()
+variable second: Integer = symbols.length()
+variable shown: Boolean = await label.show(text = "${length} ${both} ${first} ${second} ${circle} ${name} ${text} ${written}")
+variable shown_too: Boolean = await label.show(text = "${match_length} ${total} ${read}")
+
+return match shown.and(value = shown_too) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

@@ -1,0 +1,61 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import String
+
+// Each call is checked once, however deep it is: read again at each level, forty levels
+// would take years.
+type Label {
+    text: String
+}
+
+type LoadError implements Error {
+    code: Integer
+}
+
+function (error: LoadError) message(): String {
+    return "gone"
+}
+
+async function (label: Label) load<T>(item: T): T {
+    return item
+}
+
+async function (label: Label) try_load<T>(item: T): Result<T, LoadError> {
+    return Result.Ok(value = item)
+}
+
+function (label: Label) more<T>(items: List<T>, item: T): List<T> {
+    return items.append(value = item)
+}
+
+async function (label: Label) failing(): Result<Integer, LoadError> {
+    return Result.Ok(value = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = try await label.try_load(item = 1)))))))))))))))))))))))))))))))))))))))))
+}
+
+variable label: Label = Label(text = "a")
+variable awaited: Integer = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = await label.load(item = 2))))))))))))))))))))))))))))))))))))))))
+variable lists: List<Integer> = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = await label.load(item = label.more(items = [3], item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4)), item = 4))
+variable tried: Result<Integer, LoadError> = await label.failing()
+
+match await Output.log(message = "${awaited}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable length: Integer = lists.length()
+
+match await Output.log(message = "${length}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match tried {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

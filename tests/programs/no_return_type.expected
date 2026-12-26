@@ -1,0 +1,3 @@
+no_return_type.vex:9:48
+The function "load" needs a return type. Write: async function (label: Label) load<T>(...): Type {
+(does not compile)

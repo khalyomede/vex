@@ -1,0 +1,14 @@
+platform console
+
+from vex import List
+
+type Page<T> {
+    items: List<T>
+}
+
+// The function keeps the type parameters that its receiver does not name.
+async function load<T, K>(page: Page<T>, key: K): List<T> {
+    return page.items
+}
+
+return 0

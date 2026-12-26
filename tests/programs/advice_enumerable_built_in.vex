@@ -1,0 +1,15 @@
+platform console
+
+from vex import Integer
+
+type Other {
+    size: Integer
+}
+
+// No union can hold an Integer, so none is suggested.
+enumerable Kind {
+    Integer
+    Other
+}
+
+return 0

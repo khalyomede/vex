@@ -1,0 +1,7 @@
+advice_enumerable_type.vex:11:5
+Red is a type, so it cannot be a variant here. To join existing types, write: union Color {
+    Red
+    Blue
+}
+Each one must be a type, so declare Blue too, like: type Blue { ... }
+(does not compile)

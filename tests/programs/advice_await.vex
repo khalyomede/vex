@@ -1,0 +1,82 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Result
+from vex import String
+
+type Label {
+    text: String
+}
+
+type Shelf {
+    label: Label
+}
+
+contract Named {
+    name(): Integer
+}
+
+type LoadError implements Error {
+    code: Integer
+}
+
+function (error: LoadError) message(): String {
+    variable size: Integer = await Label(text = "a").size(more = 1)
+
+    return "gone"
+}
+
+type Book implements Named {
+    size: Integer
+}
+
+function (book: Book) name(): Integer {
+    return await Label(text = "a").size(more = 1)
+}
+
+function Book.new(text: String): Book {
+    return Book { size = await Label(text = text).size(more = 1) }
+}
+
+function (book: Book) load<T>(item: T): Integer {
+    return await Label(text = "a").size(more = 1)
+}
+
+function Shelf.load(): Integer {
+    return await Label(text = "a").size(more = 1)
+}
+
+async function (label: Label) size(more: Integer): Integer {
+    return more
+}
+
+async function (label: Label) load(): List<Integer> {
+    return [1]
+}
+
+async function (label: Label) text_of(): String {
+    return "[1]"
+}
+
+async function (label: Label) kept<T>(item: T): List<T> {
+    return [item]
+}
+
+async function (label: Label) shelf(): Shelf {
+    return Shelf(label = label)
+}
+
+// Await covers a whole chain, so what a call gives goes in a variable first.
+variable label: Label = Label(text = "a")
+variable shelf: Shelf = Shelf(label = label)
+variable length: Integer = label.load().length()
+variable awaited: Integer = await label.load().length()
+variable json: Result<List<Integer>, JsonError> = label.text_of().parse_json<List<Integer>>()
+variable kept: Integer = shelf.label.kept(item = "a").length()
+variable field: Label = label.shelf().label
+variable value: Integer = label.size(more = 1).minus(value = 1)
+
+return 0

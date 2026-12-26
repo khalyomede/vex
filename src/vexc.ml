@@ -1127,6 +1127,28 @@ type program = {
 let keywords =
   [ "platform"; "module"; "from"; "import"; "return"; "variable"; "function"; "async"; "await"; "spawn"; "again"; "try"; "match"; "yield"; "union"; "enumerable"; "type"; "implements"; "contract" ]
 
+(* A type, the parameters of a function and the way it starts, as they are written: messages
+   that give code to write show them whole, so that what they say compiles. *)
+let rec written_type (t : type_expr) =
+  match t.tfunc with
+  | Some (a, params, ret) -> sprintf "%sfunction (%s): %s" (if a then "async " else "") (written_params params) (written_type ret)
+  | None -> if t.targs = [] then t.tname else sprintf "%s<%s>" t.tname (String.concat ", " (List.map written_type t.targs))
+
+and written_params params = String.concat ", " (List.map (fun (n, _, t) -> sprintf "%s: %s" n (written_type t)) params)
+
+(* "async function (page: Page<T>) load<K>", or "function Page<T>.empty". *)
+let written_start is_async owner owner_params fname tparams =
+  let between = function [] -> "" | ps -> sprintf "<%s>" (String.concat ", " (List.map fst ps)) in
+  sprintf "%sfunction %s%s%s" (if is_async then "async " else "")
+    (match owner with
+     | Receiver (n, _, t) -> sprintf "(%s: %s) " n (written_type t)
+     | Constructor (n, _) -> n ^ between owner_params ^ "."
+     | Free -> "")
+    fname (between tparams)
+
+(* Whether a built-in type can be given functions. The checker, which knows them, sets it. *)
+let takes_functions : (string -> bool) ref = ref (fun _ -> true)
+
 let stmt_pos = function
   | Variable (p, _, _, _, _) | Return (p, _) | Yield (p, _) -> p
   | Expr_stmt e -> e.pos
@@ -1308,7 +1330,8 @@ let parse (toks : (token * pos) array) : program =
     expect_sym "(";
     let params = params_until_close () in
     if peek () <> Sym ":" then
-      fail (here ()) "An anonymous function needs a return type. Write: function (...): Type { ... }";
+      fail (here ())
+        (sprintf "An anonymous function needs a return type. Write: %sfunction (...): Type { ... }" (if is_async then "async " else ""));
     advance ();
     let l_ret = type_expr () in
     expect_sym "{";
@@ -1590,7 +1613,7 @@ let parse (toks : (token * pos) array) : program =
             (sprintf
                "The variable \"%s\" has no value. Variables are immutable, so it can never receive one later.\n\
                 Give it a value at declaration: variable %s: %s = ..."
-               name name t.tname);
+               name name (written_type t));
         advance ();
         Variable (pos, name, npos, t, expr ())
     | Ident "return" ->
@@ -1697,42 +1720,61 @@ let parse (toks : (token * pos) array) : program =
     params := List.rev !params;
     if peek () <> Sym ":" then
       fail (here ())
-        (sprintf "The function \"%s\" needs a return type. Write: function %s(...): Type {" fname fname);
+        (sprintf "The function \"%s\" needs a return type. Write: %s(...): Type {" fname
+           (written_start is_async owner !owner_params fname tparams));
     advance ();
     let ret = type_expr () in
     (* Every function belongs to a type: what it works on comes first, as its receiver. *)
     if owner = Free then begin
-      let rec show (t : type_expr) =
-        match t.tfunc with
-        | Some (a, params, ret) ->
-            sprintf "%sfunction (%s): %s" (if a then "async " else "")
-              (String.concat ", " (List.map (fun (n, _, p) -> n ^ ": " ^ show p) params))
-              (show ret)
-        | None ->
-            if t.targs = [] then t.tname else sprintf "%s<%s>" t.tname (String.concat ", " (List.map show t.targs))
+      let own = List.map fst tparams in
+      let declared_as keyword n =
+        List.exists (fun i -> fst toks.(i) = Ident keyword && fst toks.(i + 1) = Ident n) (List.init (Array.length toks - 1) Fun.id)
       in
-      let param (n, _, t) = sprintf "%s: %s" n (show t) in
-      let async = if is_async then "async " else "" in
+      (* Why a function cannot be one of this type, or None when it can. *)
+      let refusal (t : type_expr) =
+        let names = List.map (fun (a : type_expr) -> a.tname) t.targs in
+        if t.tfunc <> None then Some "A function has no functions of its own."
+        else if List.mem t.tname own then Some (sprintf "%s can be any type, so it has no functions of its own." t.tname)
+        else if not (!takes_functions t.tname) then
+          Some (sprintf "%s cannot have functions of your own yet: hold the value in a type of yours." t.tname)
+        else if declared_as "union" t.tname then Some (sprintf "%s is a union, so it has no functions of its own." t.tname)
+        else if declared_as "contract" t.tname then
+          Some (sprintf "%s is a contract, so its functions are written by each type that implements it." t.tname)
+        else if List.exists (fun n -> not (List.mem n own)) names || List.length (List.sort_uniq compare names) < List.length names then
+          Some (sprintf "A function of %s works for every %s, not only for %s." t.tname t.tname (written_type t))
+        else None
+      in
+      (* The type parameters left to the function, once its type has taken its own. *)
+      let left (t : type_expr) = List.filter (fun (p, _) -> not (List.exists (fun (a : type_expr) -> a.tname = p) t.targs)) tparams in
+      let write ?(ret = written_type ret) start params = sprintf "%s(%s): %s { ... }" start (written_params params) ret in
+      let params = List.rev !params in
       fail fpos
-        (match List.rev !params with
-         | [] ->
-             sprintf
-               "Every function belongs to a type. Give \"%s\" a receiver, the value it works on:\n\
-                %sfunction (value: Type) %s(): %s { ... }"
-               fname async fname (show ret)
-         | ((p, _, t) as first) :: rest ->
-             let builtin = List.mem t.tname [ "List"; "Maybe"; "Result"; "Nothing" ] in
-             let extensible = List.mem t.tname extensible_names in
-             sprintf
-               "Every function belongs to a type. Make %s the receiver of \"%s\":\n\
-                %sfunction (%s) %s(%s): %s { ... }\n\
-                and call it %s.%s(...).%s"
-               p fname async (param first) fname (String.concat ", " (List.map param rest)) (show ret) p fname
-               (if builtin then
-                  sprintf "\n%s cannot have functions of your own yet: hold the value in a type of yours." t.tname
-                else if extensible then
-                  sprintf "\nIn a module, the functions of %s go in their own file: %s.vex." t.tname t.tname
-                else ""))
+        ("Every function belongs to a type. "
+        ^
+        match params with
+        | _ when fname = "new" ->
+            let made = match (ret.tname, ret.targs) with "Result", [ t; _ ] -> t | _ -> ret in
+            let start n args own = written_start false (Constructor (n, fpos)) (List.map (fun (a : type_expr) -> (a.tname, a.tpos)) args) fname own in
+            let written, n =
+              if refusal made <> None || List.mem made.tname extensible_names || declared_as "enumerable" made.tname then
+                (write ~ret:"Type" (start "Type" [] tparams) params, "Type")
+              else (write (start made.tname made.targs (left made)) params, made.tname)
+            in
+            sprintf "new builds a value of a type, so write this type before it:\n%s\nand call it %s(...)." written n
+        | (p, ppos, t) :: rest when refusal t = None ->
+            sprintf "Make %s the receiver of \"%s\":\n%s\nand call it %s.%s(...).%s" p fname
+              (write (written_start is_async (Receiver (p, ppos, t)) [] fname (left t)) rest)
+              p fname
+              (if List.mem t.tname extensible_names then
+                 sprintf "\nIn a module, the functions of %s go in their own file: %s.vex." t.tname t.tname
+               else "")
+        | _ ->
+            let taken n = List.exists (fun (p, _, _) -> p = n) params in
+            let receiver = if taken "value" then if taken "owner" then "receiver" else "owner" else "value" in
+            let its_type = { tname = "Type"; targs = []; tpos = fpos; tfunc = None } in
+            sprintf "Give \"%s\" a receiver, the value it works on:\n%s%s" fname
+              (write (written_start is_async (Receiver (receiver, fpos, its_type)) [] fname tparams) params)
+              (match params with (_, _, t) :: _ -> "\n" ^ Option.value ~default:"" (refusal t) | [] -> ""))
     end;
     expect_sym "{";
     let body = ref [] in
@@ -1933,7 +1975,7 @@ let parse (toks : (token * pos) array) : program =
       expect_sym "(";
       let s_params = params_until_close () in
       if peek () <> Sym ":" then
-        fail (here ()) (sprintf "The function \"%s\" needs a return type. Write: %s(...): Type" s_name s_name);
+        fail (here ()) (sprintf "The function \"%s\" needs a return type. Write: %s%s(...): Type" s_name (if s_async then "async " else "") s_name);
       advance ();
       if peek () = Sym "{" then fail (here ()) "A contract only lists functions: their bodies go in the types that implement it.";
       let s_ret = type_expr () in
@@ -2568,6 +2610,13 @@ let builtin_types =
 let importable =
   [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ error_types @ List.map fst builtin_unions
+
+(* These are declared like a program's own types, so it can add functions to them. *)
+let () =
+  let declared =
+    [ "Rounding"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest" ]
+  in
+  takes_functions := fun n -> List.mem n extensible_names || List.mem n declared || not (List.mem n builtin_types || List.mem n importable)
 
 (* What WebSockets add to the program importing them, like types it would declare itself:
    a message is a text or bytes, a server's handler ends with a WebSocketClose, and a
@@ -3292,7 +3341,7 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
       fail t.tpos (sprintf "Types are capitalized. Did you mean %s?" (String.concat " or " (List.map (sprintf "'%s'") near)))
   | n when String.length n > 5 && String.sub n (String.length n - 5) 5 = "Error" ->
       fail t.tpos
-        (did_you_mean n (type_names u) (sprintf "Unknown type '%s'. To group errors, declare: union %s { ... | ... }" n n))
+        (did_you_mean n (type_names u) (sprintf "Unknown type '%s'. To group errors, declare:\nunion %s {\n    OutputError\n    OverflowError\n}" n n))
   | n -> fail t.tpos (did_you_mean n (type_names u) (sprintf "Unknown type '%s'." n))
 
 (* A field's type, which may be a function: its parameters are named like any
@@ -3349,6 +3398,16 @@ let check_lowercase pos what name =
         (sprintf "%s names are written in snake_case: lowercase words joined by '_'. Write \"%s\"."
            what (to_snake name))
 
+(* How the type n, declared [at], promises the contract c too, besides those it keeps. A
+   built-in one is not the program's to change. *)
+let to_promise kind n at kept c =
+  if at == no_pos then sprintf "%s is built in, so it cannot promise it: hold it in a type of yours that implements %s." n c
+  else sprintf "To promise it, write: %s %s implements %s { ... }" kind n (String.concat ", " (List.map fst kept @ [ c ]))
+
+(* Names one per line, each once, like the members of a union. *)
+let listed_once names =
+  String.concat "" (List.rev_map (sprintf "    %s\n") (List.fold_left (fun l n -> if List.mem n l then l else n :: l) [] names))
+
 let check_unions (decls : union_decl list) (types : type_decl list) (contracts : contract_decl list) : unions =
   let u =
     {
@@ -3382,7 +3441,8 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
              else
                did_you_mean i
                  ("Error" :: Hashtbl.fold (fun n _ l -> n :: l) u.contracts [])
-                 (sprintf "There is no contract named %s. Declare it: contract %s { ... }" i i)))
+                 (if is_pascal i then sprintf "There is no contract named %s. Declare it: contract %s { ... }" i i
+                  else sprintf "There is no contract named %s. %s" i (pascal_message "Contracts" Fun.id i))))
       implements
   in
   (* Contracts first, so a type can say which ones it implements. *)
@@ -3504,8 +3564,9 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
             if not (List.exists known d.members) then
               fail m.tpos
                 (did_you_mean m.tname (type_names u)
-                   (sprintf "%s is not a type. A union joins existing types.\nTo declare your own variants, write: enumerable %s {\n%s}"
-                      m.tname d.uname (String.concat "" (List.map (fun (m : type_expr) -> "    " ^ m.tname ^ "\n") d.members))));
+                   (sprintf "%s is not a type. A union joins existing types.\nTo declare your own variants, write: enumerable %s {\n%s%s}"
+                      m.tname d.uname (listed_once (List.map (fun (m : type_expr) -> m.tname) d.members))
+                      (if List.for_all (fun (o : type_expr) -> o.tname = m.tname) d.members then "    ...\n" else "")));
             if Name_set.mem m.tname !seen then
               fail m.tpos (sprintf "%s is listed twice in the union \"%s\"." m.tname name);
             seen := Name_set.add m.tname !seen;
@@ -3566,15 +3627,17 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
             (fun (c, ipos) ->
               List.iter
                 (fun leaf ->
-                  let keeps, kind =
+                  let kept, kind, at =
                     match Hashtbl.find_opt u.types leaf with
-                    | Some t -> (List.mem_assoc c t.implements, "type")
-                    | None -> (List.mem_assoc c (Hashtbl.find u.enums leaf).uimplements, "enumerable")
+                    | Some t -> (t.implements, "type", t.tdpos)
+                    | None -> (
+                        let e = Hashtbl.find u.enums leaf in
+                        (e.uimplements, "enumerable", e.upos))
                   in
-                  if not keeps then
+                  if not (List.mem_assoc c kept) then
                     fail ipos
-                      (sprintf "%s implements %s, so each of its types must too, but %s does not.\n\
-                                To promise it, write: %s %s implements %s { ... }" d.uname c leaf kind leaf c))
+                      (sprintf "%s implements %s, so each of its types must too, but %s does not.\n%s" d.uname c leaf
+                         (to_promise kind leaf at kept c)))
                 (Hashtbl.find u.leaves_of d.uname))
             promises)
     decls;
@@ -3587,12 +3650,26 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
           if not (is_pascal v) then fail vpos (pascal_message "Variants" Fun.id v);
           if Name_set.mem v !seen then fail vpos (sprintf "The variant \"%s\" is declared twice in %s." v d.uname);
           seen := Name_set.add v !seen;
-          let is_type = List.mem v builtin_types || Hashtbl.mem u.types v || Hashtbl.mem u.decls v in
-          if is_type then
+          let is_type v = List.mem v builtin_types || Hashtbl.mem u.types v || Hashtbl.mem u.decls v in
+          if is_type v then begin
+            let names = List.sort_uniq compare (List.map fst d.variants) in
+            (* A union holds declared types, enumerables, errors and other unions. *)
+            let joins v =
+              v <> d.uname
+              && (List.mem v error_types || Hashtbl.mem u.enums v || Hashtbl.mem u.decls v
+                 || match Hashtbl.find_opt u.types v with Some t -> t.tparams_decl = [] | None -> false)
+            in
+            let others = List.filter (fun v -> not (is_type v || Hashtbl.mem u.enums v)) names in
             fail vpos
-              (sprintf "%s is a type, so it cannot be a variant here. To join existing types, write: union %s {\n%s}" v
-                 d.uname
-                 (String.concat "" (List.map (fun (v, _) -> "    " ^ v ^ "\n") d.variants))))
+              (sprintf "%s is a type, so it cannot be a variant here. %s" v
+                 (if List.length names < 2 || not (List.for_all (fun v -> joins v || List.mem v others) names) then "Choose another name for this variant."
+                  else
+                    sprintf "To join existing types, write: union %s {\n%s}%s" d.uname (listed_once (List.map fst d.variants))
+                      (match others with
+                       | [] -> ""
+                       | first :: _ ->
+                           sprintf "\nEach one must be a type, so declare %s too, like: type %s { ... }" (and_list others) first)))
+          end)
         d.variants;
       if List.length d.variants < 2 then
         fail d.upos
@@ -3939,6 +4016,22 @@ let rec returned_matches (e : expr) =
            arms
   | _ -> []
 
+(* The expressions of the parser's tree, each one its own, however alike two are. *)
+module Exprs = Hashtbl.Make (struct
+  type t = expr
+
+  let equal = ( == )
+  let hash (e : expr) = Hashtbl.hash ((e.pos.line * 1000) + e.pos.col)
+end)
+
+(* An argument read alone, to find what a type parameter stands for: see ask. *)
+type asked = {
+  read : Typed.expr;
+  mistakes : (pos * string) list;  (* those listed while reading it, each once *)
+  constructs : (pos * Typed.call) list;  (* what it adds to pending *)
+  calls_generic : generic_use list;  (* what it adds to generic_uses *)
+}
+
 type ctx = {
   unions : unions;
   methods_tbl : (string * string, Typed.func) Hashtbl.t;  (* (type, name): functions of values *)
@@ -3949,6 +4042,7 @@ type ctx = {
   current : func option;  (* None at the top level *)
   within : func option;  (* the function with a name the code is in, also inside an anonymous one *)
   generic_uses : generic_use list ref;  (* the calls of generic functions in generic functions *)
+  asked : asked Exprs.t;  (* the arguments of generic calls already read alone, in the function being checked *)
   ret_ty : ty;  (* expected return type; T_exit_code at the top level *)
   returned : expr list;  (* the matches whose value the return being checked gives: its own, and those its arms give *)
   async_ok : bool;  (* await is allowed: async functions and the console top level *)
@@ -4028,6 +4122,24 @@ let unknown_variable u env pos name =
 let never_awaited pos =
   fail pos "This call is async and is never awaited, so it never runs. Add 'await' before it."
 
+(* A text as it is written between two quotes, when it can be. *)
+let quoted text = if String.exists (fun c -> c = '"' || c = '\n') text then None else Some (sprintf "\"%s\"" text)
+
+(* A value as it is written, to use it in code to write: "label.load()", "site.read(...)". *)
+let rec written_value (e : expr) =
+  let given args = if args = [] then "()" else "(...)" in
+  match e.desc with
+  | Var x -> x
+  | Field (x, f) -> sprintf "%s.%s" (written_value x) f
+  | Method (x, m, args) -> sprintf "%s.%s%s" (written_value x) m (given args)
+  | Method_of (x, m, targs, args) ->
+      sprintf "%s.%s<%s>%s" (written_value x) m (String.concat ", " (List.map written_type targs)) (given args)
+  | Call (n, args) -> n ^ given args
+  | Static (n, m, args) -> sprintf "%s.%s%s" n m (given args)
+  | Static_of (t, m, Some args) -> sprintf "%s.%s%s" (written_type t) m (given args)
+  | Text [ Lit text ] -> Option.value ~default:"value" (quoted text)
+  | _ -> "value"
+
 (* "OutOfBoundError" -> "out_of_bound_error", to suggest a receiver name. *)
 let snake_of name =
   let b = Buffer.create (String.length name + 4) in
@@ -4039,7 +4151,8 @@ let snake_of name =
       end
       else Buffer.add_char b ch)
     name;
-  Buffer.contents b
+  let snake = Buffer.contents b in
+  if List.mem snake keywords then "value" else snake
 
 (* The type n as its functions name it, with the type parameters it declares: "Box<T>". *)
 let with_params u n = show_ty (T_user (n, List.map (fun p -> T_param p) (params_of u n)))
@@ -4047,9 +4160,44 @@ let with_params u n = show_ty (T_user (n, List.map (fun p -> T_param p) (params_
 (* The receiver of a function of the type n, to suggest one: "box: Box<T>". *)
 let receiver_of u n = sprintf "%s: %s" (snake_of n) (with_params u n)
 
-(* "next_year" -> "NextYearError", to suggest a union name. *)
-let union_name_for fname =
-  String.concat "" (List.map String.capitalize_ascii (String.split_on_char '_' fname)) ^ "Error"
+(* "next_year" -> "NextYearError", to suggest a union name that nothing has yet. *)
+let union_name_for (u : unions) (f : func) =
+  let name = String.concat "" (List.map String.capitalize_ascii (String.split_on_char '_' (if f.fname = "anonymous" then "total" else f.fname))) in
+  let owner = match f.owner with Receiver (_, _, t) -> t.tname | Constructor (n, _) -> n | Free -> "Any" in
+  let taken n =
+    List.mem n builtin_types || Hashtbl.mem u.types n || Hashtbl.mem u.decls n || Hashtbl.mem u.enums n || Hashtbl.mem u.contracts n
+  in
+  let rec free = function [ n ] -> n | n :: rest -> if taken n then free rest else n | [] -> assert false in
+  free [ name ^ "Error"; owner ^ name ^ "Error"; "Any" ^ owner ^ name ^ "Error" ]
+
+(* A function named as asked, or as names are written when it is not: "toText" -> "to_text".
+   A keyword names nothing. *)
+let function_name m =
+  let m = if is_snake m then m else to_snake m in
+  if List.mem m keywords then "name" else m
+
+(* Why values of the type n are never built with new, or None when they can be. *)
+let no_new u n =
+  if n = "Decimal" then Some "Decimal is built with Decimal(value = 2.50), so it has no new."
+  else if n = "Symbol" then Some "Symbol is built with Symbol(value = \"é\"), so it has no new."
+  else if List.mem_assoc n extensible then Some (sprintf "%s values are written directly, so %s has no new." n n)
+  else if Hashtbl.mem u.enums n then
+    Some (sprintf "An enumerable is built from its variants, like %s.%s, so it has no new." n (List.hd (variants_of u n)))
+  else None
+
+let through_its_type n = sprintf "new is called through the type's name: %s(...)." n
+
+(* An async call whose value is used at once. An await before it would wait for the whole
+   chain, so the value goes in a variable first, under a name nothing has yet. *)
+let await_first env (call : expr) given =
+  let name =
+    match given with T_list _ -> "items" | T_user (n, _) | T_error n | T_enum n | T_oneof n | T_contract n -> snake_of n | _ -> "value"
+  in
+  let free n = Scope.find n env = None in
+  let name = match List.find_opt free [ name; "value"; "loaded" ] with Some n -> n | None -> name in
+  fail call.pos
+    (sprintf "This call is async and is never awaited, so it never runs. Keep what it gives in a variable first:\nvariable %s: %s = await %s"
+       name (show_ty given) (written_value call))
 
 (* Every name an expression or statements use, in nested functions too. *)
 let rec names_in_expr acc (e : expr) =
@@ -4181,6 +4329,20 @@ let rec unify (ps : string list) sol pt at =
       let bare = map_inside (fun _ -> T_nothing) in
       if bare pt = bare at then pairs sol (types_inside pt) (types_inside at) else sol
 
+(* What the place would say of a call giving [ret] once a mistake is mended: a try, a match, an
+   await or a spawn forgotten, or one too many. A Result<List<T>, LoadError> given where a
+   List<Integer> is expected gives T = Integer, as it does behind the try it needs. *)
+let rec once_mended ps sol ret wants =
+  match (ret, wants) with
+  | _, T_task w -> once_mended ps sol ret w
+  (* None of these goes inside another type, so none is what a type parameter stands for. *)
+  | _, T_exit_code -> sol
+  | _ when has_channel wants -> sol
+  | T_param p, _ when List.mem p ps -> unify ps sol ret wants
+  | T_result (r, _), T_result (w, _) | T_maybe r, T_maybe w -> once_mended ps sol r w
+  | T_result (r, _), w | r, T_result (w, _) | T_maybe r, w | r, T_maybe w -> once_mended ps sol r w
+  | _ -> unify ps sol ret wants
+
 (* The type parameters of a function: those of its type, then its own. *)
 let func_type_params (u : unions) (f : func) =
   (match f.owner with
@@ -4282,8 +4444,8 @@ and shown_value ctx env (it : interp) : Typed.expr =
        | Some (false, [], T_string) -> ()
        | _ ->
            fail it.ipos
-             (sprintf "\"%s\" is a %s, which does not promise to_string(), so it cannot go inside \"${...}\".\n\
-                       To promise it, add to the contract: to_string(): String" shown c))
+             (sprintf "\"%s\" is %s, which does not promise to_string(), so it cannot go inside \"${...}\".\n\
+                       To promise it, add to the contract: to_string(): String" shown (with_article c)))
    | T_bytes ->
        fail it.ipos
          (sprintf "\"%s\" is Bytes, which may not be a text, so it cannot go inside \"${...}\".\n\
@@ -4397,8 +4559,8 @@ and infer_desc ctx env e : Typed.desc * ty =
           | symbols ->
               fail v.pos
                 (sprintf "Symbol(value = ...) takes one character, but \"%s\" holds %d: %s.\n\
-                          To cut a text into symbols, write: \"%s\".to_symbols()"
-                   text (List.length symbols) (String.concat ", " symbols) text))
+                          To cut a text into symbols, write: %s.to_symbols()"
+                   text (List.length symbols) (String.concat ", " symbols) (Option.value ~default:"text" (quoted text))))
       | Text [] -> fail v.pos "Symbol(value = \"\") holds no character. A symbol is one character, like Symbol(value = \"é\")."
       | _ ->
           let shown = match v.desc with Var x -> x | _ -> "text" in
@@ -4644,6 +4806,10 @@ and infer_desc ctx env e : Typed.desc * ty =
              name name name name name);
       from_fields ctx env e name args
   | Field (inner, f) -> (
+      let infer_value ctx env (e : expr) =
+        let x = infer ctx env e in
+        match x.ty with T_async t -> await_first env e t | _ -> x
+      in
       let x = infer_value ctx env inner in
       match field_type ctx.unions e.pos x.ty f with
       | T_func (_, params, _) ->
@@ -4700,11 +4866,16 @@ and infer_desc ctx env e : Typed.desc * ty =
               let known = List.combine (List.map fst f.decl.owner_params) targs in
               let call, ret = call_function ctx env e f (shown ^ "." ^ m) ~known args in
               (Typed.Call call, ret))
+      | T_user _ when m = "new" -> fail e.pos (through_its_type te.tname)
       | T_user _ | T_enum _ ->
           unless_broken te.tname m;
           fail e.pos
-            (did_you_mean m (functions_of ctx.statics te.tname)
-               (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" shown m (with_params u te.tname) m))
+            (if Hashtbl.mem ctx.methods_tbl (te.tname, m) then
+               sprintf "%s is a function of %s values, so it is called on a value: value.%s(...)." m shown m
+             else
+               did_you_mean m (functions_of ctx.statics te.tname)
+                 (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" shown m (with_params u te.tname)
+                    (function_name m)))
       | (T_list _ | T_map _ | T_set _) when m = "empty" ->
           fail e.pos (sprintf "An empty %s is written with what it will hold: %s()" (String.lowercase_ascii te.tname) shown)
       | T_list _ | T_map _ | T_set _ ->
@@ -4713,7 +4884,8 @@ and infer_desc ctx env e : Typed.desc * ty =
                (String.lowercase_ascii te.tname) shown)
       | _ -> fail e.pos (sprintf "%s has no function \"%s\" written this way." shown m))
   | Static (n, "new", _) when Hashtbl.mem ctx.unions.types n ->
-      fail e.pos (sprintf "new is called through the type's name: %s(...)." n)
+      fail e.pos (through_its_type n)
+  | Static (n, "new", _) when Hashtbl.mem ctx.unions.enums n -> fail e.pos (Option.get (no_new ctx.unions n))
   | Static (n, m, _) when (Hashtbl.mem ctx.unions.types n || Hashtbl.mem ctx.unions.enums n) && not (is_upper m.[0]) ->
       unless_broken n m;
       fail e.pos
@@ -4721,7 +4893,7 @@ and infer_desc ctx env e : Typed.desc * ty =
            sprintf "%s is a function of %s values, so it is called on a value: value.%s(...)." m n m
          else
            did_you_mean m (functions_of ctx.statics n)
-             (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m (with_params ctx.unions n) m))
+             (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m (with_params ctx.unions n) (function_name m)))
   | Static (n, v, _) when Hashtbl.mem ctx.unions.enums n ->
       if not (has_variant ctx.unions n v) then no_variant ctx.unions e.pos n v;
       fail e.pos
@@ -4913,8 +5085,8 @@ and infer_desc ctx env e : Typed.desc * ty =
          else did_you_mean m [ "from_codes" ] (sprintf "Symbol has no function \"%s\". Available: Symbol.from_codes(codes = <List<Integer>>), or Symbol(value = \"é\")." m))
   | Static (target, m, _) when Hashtbl.mem ctx.unions.contracts target ->
       fail e.pos
-        (sprintf "%s is a contract, so its functions are called on a value: give a %s as a parameter, then call value.%s(...)."
-           target target m)
+        (sprintf "%s is a contract, so its functions are called on a value: give %s as a parameter, then call value.%s(...)."
+           target (with_article target) m)
   | Static (target, m, _) ->
       unless_broken target m;
       fail e.pos (did_you_mean target (static_names ctx.unions) (sprintf "'%s' is not imported or does not exist." target))
@@ -4927,7 +5099,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       let read = infer ctx env receiver in
       (match (read.ty, m) with
        | T_string, "parse_json" | (T_http_request | T_http_response), "json" -> ()
-       | T_async _, _ -> fail receiver.pos "This call is async and is never awaited, so it never runs. Write: (await ...).function(...)"
+       | T_async t, _ -> await_first env receiver t
        | (T_http_request | T_http_response as t), _ ->
            fail e.pos (sprintf "parse_json reads a String, but this is %s. To read its body, write: json<Book>()" (with_article (show_ty t)))
        | T_string, _ -> fail e.pos "json reads the body of an HttpRequest or an HttpResponse. To read a String, write: text.parse_json<Book>()"
@@ -4951,7 +5123,7 @@ and infer_desc ctx env e : Typed.desc * ty =
        | Some p when p.placed == e && !place != before -> place := Some { p with first = false }
        | _ -> ());
       (match value.ty with
-       | T_async _ -> fail receiver.pos "This call is async and is never awaited, so it never runs. Write: (await ...).function(...)"
+       | T_async t -> await_first env receiver t
        | _ -> ());
       let target = match receiver.desc with Var v -> v | _ -> show_ty value.ty in
       (* A union that keeps a contract has its functions: the value is given as the
@@ -5073,12 +5245,13 @@ and infer_desc ctx env e : Typed.desc * ty =
           | Some (T_func (is_async, params, ret) as ft) ->
               let args = check_args ctx env e.pos (target ^ "." ^ m) params args in
               (Typed.Call_field (value, m, ft, args), if is_async then T_async ret else ret)
-          | Some _ -> fail e.pos (sprintf "\"%s\" is a field, not a function. Write it without (): %s.%s" m target m)
+          | Some _ -> fail e.pos (sprintf "\"%s\" is a field, not a function. Write it without (): %s.%s" m (written_value receiver) m)
+          | None when m = "new" -> fail e.pos (Option.value ~default:(through_its_type n) (no_new ctx.unions n))
           | None ->
               unless_broken n m;
               fail e.pos
                 (did_you_mean m (value_functions ctx t)
-                   (sprintf "%s has no function \"%s\". Add one: function (%s) %s(...): Type { ... }" n m (receiver_of ctx.unions n) m)))
+                   (sprintf "%s has no function \"%s\". Add one: function (%s) %s(...): Type { ... }" n m (receiver_of ctx.unions n) (function_name m))))
       | None when (match extended_name t with Some n -> Hashtbl.mem ctx.methods_tbl (n, m) | None -> false) ->
           let n = Option.get (extended_name t) in
           let f = Hashtbl.find ctx.methods_tbl (n, m) in
@@ -5107,8 +5280,9 @@ and infer_desc ctx env e : Typed.desc * ty =
               let promised = List.concat_map (fun (c, _) -> Hashtbl.find ctx.unions.sigs_of c) (Hashtbl.find ctx.unions.decls n).uimplements in
               fail e.pos
                 (if promised = [] then
-                   sprintf "%s is a union, so it has no functions of its own: match it on its types first.\n\
-                            To call the same function on each of its types, make them implement a contract, then: union %s implements Contract { ... }" n n
+                   sprintf "%s is a union, so it has no functions of its own: match it on its types first.%s" n
+                     (if (Hashtbl.find ctx.unions.decls n).upos == no_pos then ""
+                      else sprintf "\nTo call the same function on each of its types, make them implement a contract, then: union %s implements Contract { ... }" n)
                  else
                    did_you_mean m (List.map fst promised @ value_functions ctx t)
                      (sprintf "%s is a union, so its functions are those of its contracts: %s.\n\
@@ -5132,8 +5306,9 @@ and infer_desc ctx env e : Typed.desc * ty =
                m
                (String.concat ", " (List.map show available))
                (match extended_name t with
+                | Some n when m = "new" -> "\n" ^ Option.get (no_new ctx.unions n)
                 | Some n ->
-                    sprintf "\nTo add one, write in %s.vex: function (%s) %s(...): Type { ... }" n (receiver_of ctx.unions n) m
+                    sprintf "\nTo add one, write in %s.vex: function (%s) %s(...): Type { ... }" n (receiver_of ctx.unions n) (function_name m)
                 | None -> "")))
   | Variant ("Boolean", v, payload) ->
       if v <> "True" && v <> "False" then
@@ -5159,9 +5334,32 @@ and infer_desc ctx env e : Typed.desc * ty =
       if not ctx.async_ok then
         fail e.pos
           (match ctx.current with
-           | Some f ->
-               sprintf "'await' can only be used inside an async function. Declare it: async function %s(...)"
-                 (if f.fname = "anonymous" then "" else f.fname)
+           | Some { fname = "new"; owner = Constructor (n, _); _ } ->
+               sprintf "'await' can only be used inside an async function, and new cannot be one: it must be able to run at compile time.\n\
+                        Await before calling %s(...), and give it the value." n
+           | Some f -> (
+               let start = if f.fname = "anonymous" then "async function " else written_start true f.owner f.owner_params f.fname f.tparams in
+               let can_only = "'await' can only be used inside an async function" in
+               let u = ctx.unions in
+               let promises =
+                 match f.owner with
+                 | Receiver (_, _, { tname; _ }) -> (
+                     match (Hashtbl.find_opt u.types tname, Hashtbl.find_opt u.enums tname) with
+                     | Some d, _ -> d.implements
+                     | None, Some d -> d.uimplements
+                     | None, None -> [])
+                 | _ -> []
+               in
+               let promised (c, _) =
+                 match List.assoc_opt f.fname (Option.value ~default:[] (Hashtbl.find_opt u.sigs_of c)) with
+                 | Some (false, _, _) -> true
+                 | _ -> c = "Error" && f.fname = "message"
+               in
+               match List.find_opt promised promises with
+               | Some ("Error", _) ->
+                   can_only ^ ", and the message() of an error cannot be one.\nAwait before making the error, and keep the value in a field."
+               | Some (c, _) -> sprintf "%s. Declare it: %s(...)\n%s promises it, so declare it there too: async %s(...)" can_only start c f.fname
+               | None -> sprintf "%s. Declare it: %s(...)" can_only start)
            | None -> "'await' cannot be used here.");
       match inner.desc with
       (* A task, or a list of tasks all at once: what the tasks give. *)
@@ -5191,7 +5389,8 @@ and infer_desc ctx env e : Typed.desc * ty =
           | T_async t -> (Typed.Await (Async_call call), t)
           | t -> fail inner.pos (sprintf "Only an async call can be awaited, but this is %s." (show_ty t))))
   | Spawn inner -> (
-      place_call e inner (function T_task t -> Some t | _ -> None);
+      (* Where no task goes, the call is still told what it would give without spawn. *)
+      place_call e inner (function T_task t | t -> Some t);
       let call = infer ctx env inner in
       match call.ty with
       | T_async t -> (Typed.Spawn call, T_task t)
@@ -5265,7 +5464,7 @@ and infer_desc ctx env e : Typed.desc * ty =
               | T_union n, _ when not (List.mem_assoc n builtin_unions) ->
                   sprintf "Add %s to the union %s, or handle this error with 'match'." (and_list missing) n
               | _, _ ->
-                  let name = union_name_for (if f.fname = "anonymous" then "total" else f.fname) in
+                  let name = union_name_for u f in
                   sprintf "Handle this error with 'match', or declare a union that holds both and return Result<..., %s>:\nunion %s {\n%s}"
                     name name
                     (String.concat "" (List.map (fun m -> "    " ^ m ^ "\n") (show_ty caller_err :: missing)))
@@ -5409,17 +5608,21 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
       | T_async _, _ -> never_awaited e.pos
       | (T_user (n, _) | T_error n), T_contract c when Hashtbl.mem u.types n ->
           fail e.pos
-            (sprintf "Expected %s, but this is %s, which does not implement it.\nTo promise it, write: type %s implements %s { ... }"
-               c n n (String.concat ", " (List.map fst (Hashtbl.find u.types n).implements @ [ c ])))
+            (sprintf "Expected %s, but this is %s, which does not implement it.\n%s" c n
+               (let d = Hashtbl.find u.types n in
+                if d.tparams_decl <> [] then sprintf "A generic type cannot implement a contract yet: hold it in a type of yours that implements %s." c
+                else to_promise "type" n d.tdpos d.implements c))
       | T_enum n, T_contract c when Hashtbl.mem u.enums n ->
           fail e.pos
-            (sprintf "Expected %s, but this is %s, which does not implement it.\nTo promise it, write: enumerable %s implements %s { ... }"
-               c n n (String.concat ", " (List.map fst (Hashtbl.find u.enums n).uimplements @ [ c ])))
+            (sprintf "Expected %s, but this is %s, which does not implement it.\n%s" c n
+               (let d = Hashtbl.find u.enums n in
+                to_promise "enumerable" n d.upos d.uimplements c))
       | T_oneof n, T_contract c ->
           fail e.pos
-            (sprintf "Expected %s, but this is %s, which does not implement it.\nTo promise it, write: union %s implements %s { ... }\n\
-                      Each of its types must implement %s too."
-               c n n (String.concat ", " (List.map fst (Hashtbl.find u.decls n).uimplements @ [ c ])) c)
+            (sprintf "Expected %s, but this is %s, which does not implement it.\n%s" c n
+               (let d = Hashtbl.find u.decls n in
+                to_promise "union" n d.upos d.uimplements c
+                ^ if d.upos == no_pos then "" else sprintf "\nEach of its types must implement %s too." c))
       | (T_list a, T_list (T_contract c) | T_maybe a, T_maybe (T_contract c)) when implements u a c ->
           fail e.pos
             (sprintf "Expected %s, but this is %s. Only a single value is given as its contract.\nGive this one the type %s where it is made."
@@ -5434,8 +5637,13 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
             "The console platform requires the program to return an exit code: a number from 0 to 255, written directly."
       | T_string, T_symbol when (match e.desc with Text [ Lit _ ] -> true | _ -> false) ->
           fail e.pos
-            (sprintf "Expected Symbol, but this is a String. Texts are never converted: write Symbol(value = %s)"
-               (match e.desc with Text [ Lit l ] -> "\"" ^ l ^ "\"" | _ -> ""))
+            (let text = match e.desc with Text [ Lit l ] -> l | _ -> "" in
+             let written = quoted text in
+             match symbols_of text with
+             | [ _ ] -> sprintf "Expected Symbol, but this is a String. Texts are never converted: write Symbol(value = %s)" (Option.value ~default:"..." written)
+             | symbols ->
+                 sprintf "Expected Symbol, but this is a String of %d characters. To cut a text into symbols, write: %s.to_symbols()" (List.length symbols)
+                   (Option.value ~default:"text" written))
       | (T_integer | T_float), T_decimal when (match e.desc with Int _ | Float _ -> true | _ -> false) ->
           fail e.pos
             (sprintf "Expected Decimal, but this is %s. Numbers are never converted: write Decimal(value = %s)"
@@ -5445,7 +5653,8 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
           fail e.pos
             (sprintf "Expected %s, but this is an Integer. A number alone does not say its unit, so write it too: %s" (show_ty expected)
                (match e.desc with
-                | Int n -> quantity_example (show_ty expected) n
+                | Int n when quantity_error (show_ty expected) n (if expected = T_duration then "Seconds" else "Bytes") = None ->
+                    quantity_example (show_ty expected) n
                 | _ -> sprintf "%s(value = ..., unit = %sUnit.%s)" (show_ty expected) (show_ty expected) (if expected = T_duration then "Seconds" else "Bytes")))
       | T_integer, T_float when (match e.desc with Int _ -> true | _ -> false) ->
           fail e.pos
@@ -5810,10 +6019,53 @@ and comparable u pos t =
   | Some what ->
       fail pos (sprintf "%s cannot be compared, because it can hold %s, which cannot be compared." (show_ty t) (with_article what))
 
+(* An argument of a generic call read alone, to find what a type parameter stands for: its
+   type. Each is read once, though the call it is in may be read alone, then checked: reading
+   it again would take twice as long at each level of calls inside each other. Its errors are
+   listed each time, and what it leaves for later, constructors to run and uses of generic
+   code, only once it is given: see give. *)
+and ask ctx env (x : expr) : ty =
+  let asked =
+    match Exprs.find_opt ctx.asked x with
+    | Some asked ->
+        errors := asked.mistakes @ !errors;
+        asked
+    | None ->
+        let listed = !errors and pending = !(ctx.pending) and uses = !(ctx.generic_uses) in
+        let put_back () =
+          ctx.pending := pending;
+          ctx.generic_uses := uses
+        in
+        let read = try infer_value ctx env x with failed -> put_back (); raise failed in
+        (* These lists only grow, from their start. *)
+        let rec added before l = match l with x :: rest when l != before -> x :: added before rest | _ -> [] in
+        let asked =
+          { read; mistakes = List.sort_uniq compare (added listed !errors); constructs = added pending !(ctx.pending);
+            calls_generic = added uses !(ctx.generic_uses) }
+        in
+        put_back ();
+        Exprs.add ctx.asked x asked;
+        asked
+  in
+  asked.read.ty
+
+(* An argument of a generic call, checked against the type found for it. Already read alone
+   as that very type, it is right as it is. *)
+and give ctx env (x : expr) (t : ty) : Typed.expr =
+  match Exprs.find_opt ctx.asked x with
+  | Some asked when asked.mistakes = [] && asked.read.ty = t ->
+      ctx.pending := asked.constructs @ !(ctx.pending);
+      ctx.generic_uses := asked.calls_generic @ !(ctx.generic_uses);
+      (* As check does, which a function called on what this call gives relies on: see Method. *)
+      place := Some { placed = x; wants = t; first = true };
+      asked.read
+  | _ -> check ctx env x t
+
 (* A call to generic code: finds each type parameter from the expected type and the
    arguments, then checks the arguments against what the parameters stand for. [f] is the
    function called, None when only the fields of a type are given. Gives the arguments, what
-   each type parameter stands for, and what the call gives. *)
+   each type parameter stands for, and what the call gives: when that cannot go where the
+   call is, whatever they stand for, the caller of this says so, as for any other call. *)
 and generic_call ctx env (e : expr) (f : func option) callee (tparams : string list) known (params : (string * ty) list) ret (args : arg list) :
     Typed.arg list * (string * ty) list * ty =
   let sol = ref known in
@@ -5834,7 +6086,7 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
                     ( l.l_async,
                       List.map (fun (n, _, te) -> (n, resolve ctx.unions te)) l.l_params,
                       resolve ctx.unions l.l_ret )
-              | _ -> (infer_value ctx env a.value).ty
+              | _ -> ask ctx env a.value
             in
             sol := unify tparams !sol pt at
         | _ -> ())
@@ -5842,38 +6094,57 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
   in
   (match goes_to with
    | None -> ask_args ()
-   | Some { wants; first = true; _ } ->
-       sol := unify tparams !sol ret wants;
-       ask_args ()
-   | Some { wants; first = false; _ } ->
-       let listed = !errors and to_run = !(ctx.pending) and uses = !(ctx.generic_uses) in
-       let failed =
-         match ask_args () with
-         | () -> None
-         | exception ((Compile_error _ | Compile_errors _ | Already_reported) as failed) -> Some failed
-       in
-       if Option.is_none failed && !errors == listed then sol := unify tparams !sol ret wants
-       else
-         (* An argument may itself take its type from where it goes, like Maybe.None or another
-            generic call: the place says it, then the arguments are asked again. *)
-         let found = unify tparams known ret wants in
-         if found == known then Option.iter raise failed
+   | Some { wants; first; _ } ->
+       if first then sol := unify tparams !sol ret wants;
+       if not (unsolved ret) then ask_args ()
+       else begin
+         let before = !sol and listed = !errors in
+         let failed =
+           match ask_args () with
+           | () -> None
+           | exception ((Compile_error _ | Compile_errors _ | Already_reported) as failed) -> Some failed
+         in
+         if Option.is_none failed && !errors == listed then sol := unify tparams !sol ret wants
          else begin
-           errors := listed;
-           ctx.pending := to_run;
-           ctx.generic_uses := uses;
-           sol := found;
-           ask_args ()
-         end);
-  (match List.find_opt (fun p -> not (List.mem_assoc p !sol)) tparams with
-   | Some p ->
-       fail e.pos
-         (sprintf "The compiler cannot tell what %s stands for in this call to %s. Give the value its type where it goes, like:\n\
-                   variable name: Type<...> = ..." p callee)
-   | None -> ());
-  let args = check_args ctx env e.pos callee (List.map (fun (n, t) -> (n, subst !sol t)) params) args in
-  Option.iter (fun f -> note_generic_use ctx f !sol e.pos) f;
-  (args, !sol, subst !sol ret)
+           (* An argument may itself take its type from where it goes, like Maybe.None or another
+              generic call: the place says it, then the arguments are asked again. *)
+           let found = unify tparams before ret wants in
+           let found = if found == before && Option.is_some failed then once_mended tparams before ret wants else found in
+           if found == before then Option.iter raise failed
+           else begin
+             errors := listed;
+             sol := found;
+             ask_args ()
+           end
+         end;
+         if unsolved ret then sol := once_mended tparams !sol ret wants
+       end);
+  match List.filter (fun p -> not (List.mem_assoc p !sol)) tparams with
+  | [] ->
+      let args = check_args ~give ctx env e.pos callee (List.map (fun (n, t) -> (n, subst !sol t)) params) args in
+      Option.iter (fun f -> note_generic_use ctx f !sol e.pos) f;
+      (args, !sol, subst !sol ret)
+  | p :: _ as left ->
+      (* Either nothing says what p stands for, or what should have cannot: an argument that is
+         missing or of another type, or the place, when the call gives something else. An error
+         says so, with "..." for each type parameter not found: List<...>. *)
+      let shown = List.map (fun p -> (p, T_param "...")) left @ !sol in
+      let checked () =
+        let give ctx env (x : expr) t =
+          if needs_expected x && mentions "..." t then typed x.pos t Typed.Nothing_value else check ctx env x t
+        in
+        check_args ~give ctx env e.pos callee (List.map (fun (n, t) -> (n, subst shown t)) params) args
+      in
+      let should_say (n, t) =
+        unsolved t && match List.find_opt (fun a -> a.arg_name = n) args with Some a -> not (needs_expected a.value) | None -> true
+      in
+      if Option.is_some goes_to && unsolved ret then (checked (), shown, subst shown ret)
+      else begin
+        if List.exists should_say params then ignore (checked ());
+        fail e.pos
+          (sprintf "The compiler cannot tell what %s stands for in this call to %s. Give the value its type where it goes, like:\n\
+                    variable name: Type<...> = ..." p callee)
+      end
 
 and no_variant u pos n v =
   fail pos
@@ -6112,7 +6383,7 @@ and callback ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
   | _ ->
       fail f.pos "Expected a function without a name, like with = function (item: Type): Type { ... }"
 
-and check_args ctx env pos callee (params : (string * ty) list) (args : arg list) : Typed.arg list =
+and check_args ?(give = check) ctx env pos callee (params : (string * ty) list) (args : arg list) : Typed.arg list =
   let given = ref Name_set.empty and type_of = found_in params in
   let checked =
     List.map
@@ -6128,7 +6399,7 @@ and check_args ctx env pos callee (params : (string * ty) list) (args : arg list
                  did_you_mean a.arg_name (List.map fst params)
                    (sprintf "\"%s\" has no argument named \"%s\". Its arguments are: %s." callee a.arg_name
                       (String.concat ", " (List.map fst params))))
-        | Some t -> { arg_name = a.arg_name; value = check ctx env a.value t })
+        | Some t -> { arg_name = a.arg_name; value = give ctx env a.value t })
       args
   in
   List.iter
@@ -6449,6 +6720,9 @@ and check_program (prog : program) : checked =
   let methods_tbl : (string * string, Typed.func) Hashtbl.t = Hashtbl.create 16
   and ctors : (string, Typed.func) Hashtbl.t = Hashtbl.create 8
   and statics : (string * string, Typed.func) Hashtbl.t = Hashtbl.create 8 in
+  let only_declared n =
+    sprintf "Functions can only be added to declared types, enumerables, %s, and %s is not one of them." (and_list extensible_names) n
+  in
   let declared_type pos (te : type_expr) =
     match declared unions (resolve unions te) with
     | Some n -> n
@@ -6458,14 +6732,13 @@ and check_program (prog : program) : checked =
           (match resolve unions te with
            | T_contract c ->
                sprintf "%s is a contract, so its functions are written by each type that implements it:\nfunction (value: SomeType) name(...): Type { ... }" c
-           | T_union _ ->
-               sprintf "%s is a union, so it has no functions of its own. Functions can be added to declared types and enumerables." te.tname
-           | T_oneof _ ->
+           | T_oneof n when (Hashtbl.find unions.decls n).upos != no_pos ->
                sprintf "%s is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.\n\
                         To call the same function on each of its types, make them implement a contract, then: union %s implements Contract { ... }" te.tname te.tname
+           | T_union _ | T_oneof _ ->
+               sprintf "%s is a union, so it has no functions of its own. Functions can be added to declared types and enumerables." te.tname
            | _ ->
-               sprintf "Functions can only be added to declared types, enumerables, %s, and %s is not one of them."
-                 (and_list extensible_names) te.tname)
+               only_declared te.tname)
   in
   let signature f : Typed.func =
     check_lowercase f.fpos "Function" f.fname;
@@ -6512,6 +6785,9 @@ and check_program (prog : program) : checked =
              if List.mem a.tname !seen then fail a.tpos (sprintf "The type parameter \"%s\" is named twice." a.tname);
              seen := a.tname :: !seen)
            rty.targs
+     | (Receiver (_, _, { tname = n; targs = []; tpos; _ }) | Constructor (n, tpos))
+       when List.mem n [ "List"; "Map"; "Entry"; "Set"; "Maybe"; "Result"; "Task"; "Channel"; "Sender" ] ->
+         fail tpos (only_declared n)
      | Constructor (n, tpos) when tps n <> [] && f.owner_params = [] ->
          fail tpos (sprintf "%s takes type parameters, so its functions name them: function %s.%s(...)" n (shape n) f.fname)
      | Constructor (n, tpos) when f.owner_params <> [] && List.length f.owner_params <> List.length (tps n) ->
@@ -6593,10 +6869,11 @@ and check_program (prog : program) : checked =
       (* The parser refuses a function without a receiver. *)
       | Free -> assert false
       | Receiver (_, _, rty) when f.fname = "new" ->
+          let n = declared_type rty.tpos rty in
           fail f.fpos
-            (sprintf
-               "new builds a %s from nothing, so it has no receiver. Write: function %s.new(...): ..."
-               rty.tname (with_params unions rty.tname))
+            (match no_new unions n with
+             | Some why -> why
+             | None -> sprintf "new builds %s from nothing, so it has no receiver. Write: function %s.new(...): ..." (with_article n) (with_params unions n))
       | Receiver (rname, rpos, rty) ->
           check_lowercase rpos "Receiver" rname;
           let n = declared_type rty.tpos rty in
@@ -6650,14 +6927,7 @@ and check_program (prog : program) : checked =
       | Constructor (n, tpos) ->
           let owner_targs = List.map (fun (p, ppos) -> { tname = p; targs = []; tpos = ppos; tfunc = None }) f.owner_params in
           ignore (declared_type tpos { tname = n; targs = owner_targs; tpos; tfunc = None });
-          if n = "Decimal" then fail tpos "Decimal is built with Decimal(value = 2.50), so it has no new.";
-          if n = "Symbol" then fail tpos "Symbol is built with Symbol(value = \"é\"), so it has no new.";
-          if List.mem_assoc n extensible then
-            fail tpos (sprintf "%s values are written directly, so %s has no new." n n);
-          if Hashtbl.mem unions.enums n then
-            fail tpos
-              (sprintf "An enumerable is built from its variants, like %s.%s, so it has no new." n
-                 (List.hd (variants_of unions n)));
+          Option.iter (fail tpos) (no_new unions n);
           if Hashtbl.mem ctors n then fail f.fpos (sprintf "%s.new is declared twice." n);
           if f.is_async then
             fail f.fpos
@@ -6723,7 +6993,8 @@ and check_program (prog : program) : checked =
   (* The steps of a function, or of the program when it is None. *)
   let checked_steps f ret owner env steps close =
     let ctx =
-      { unions; methods_tbl; ctors; statics; self_type = owner; pending; current = f; within = f; generic_uses; ret_ty = ret; returned = [];
+      { unions; methods_tbl; ctors; statics; self_type = owner; pending; current = f; within = f; generic_uses;
+        asked = Exprs.create 8; ret_ty = ret; returned = [];
         async_ok = (match f with Some f -> f.is_async | None -> true); has_output }
     in
     failed_names := [];

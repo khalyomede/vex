@@ -10,13 +10,11 @@ type_params_behind_wrong.vex:91:36
 The compiler cannot tell what T stands for in this call to label.load. Give the value its type where it goes, like:
 variable name: Type<...> = ...
 
-type_params_behind_wrong.vex:92:37
-The compiler cannot tell what T stands for in this call to label.load. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+type_params_behind_wrong.vex:92:31
+Expected Integer, but this is List<...>.
 
-type_params_behind_wrong.vex:93:45
-The compiler cannot tell what T stands for in this call to label.load. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+type_params_behind_wrong.vex:93:39
+Expected List<Integer>, but this is Task<List<Integer>>.
 
 type_params_behind_wrong.vex:100:37
 Expected List<Integer>, but this is List<String>.

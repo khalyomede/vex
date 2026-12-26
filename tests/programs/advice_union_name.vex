@@ -1,0 +1,30 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Site {
+    url: String
+}
+
+type LoadError implements Error {
+    code: Integer
+}
+
+function (error: LoadError) message(): String {
+    return "gone"
+}
+
+function (site: Site) read(): Result<Integer, OverflowError> {
+    return Result.Ok(value = 1)
+}
+
+// Its union cannot be named LoadError.
+function (site: Site) load(): Result<Integer, LoadError> {
+    return Result.Ok(value = try site.read())
+}
+
+return 0

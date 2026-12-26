@@ -1,0 +1,7 @@
+advice_union_alone.vex:5:5
+Red is not a type. A union joins existing types.
+To declare your own variants, write: enumerable Color {
+    Red
+    ...
+}
+(does not compile)

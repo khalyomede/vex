@@ -1,0 +1,11 @@
+platform console
+
+from vex import Integer
+from vex import List
+
+// A list has no functions of your own, so it cannot be the receiver.
+function total(items: List<Integer>): Integer {
+    return items.length()
+}
+
+return 0

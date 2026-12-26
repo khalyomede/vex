@@ -1,0 +1,15 @@
+platform console
+
+from vex import Integer
+
+type Red {
+    size: Integer
+}
+
+// Joining types needs each one to be a type, and Blue is not one yet.
+enumerable Color {
+    Red
+    Blue
+}
+
+return 0

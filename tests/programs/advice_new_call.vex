@@ -1,0 +1,33 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+type Label {
+    text: String
+}
+
+type Pair<A, B> {
+    first: A
+    second: B
+}
+
+function (pair: Pair<A, B>) both(): Integer {
+    return 2
+}
+
+enumerable Color {
+    Red
+    Blue
+}
+
+variable label: Label = Label(text = "a")
+variable other_label: Label = label.new(text = "a")
+variable count: Integer = 3.new()
+variable color: Color = Color.new()
+variable other_color: Color = color.new()
+variable pair: Pair<Integer, String> = Pair<Integer, String>.new(first = 1, second = "b")
+variable both: Integer = Pair<Integer, String>.both()
+variable made: Integer = Pair<Integer, String>.makeOne()
+
+return 0

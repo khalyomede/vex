@@ -1,0 +1,5 @@
+z2_free_function_generic.vex:10:16
+Every function belongs to a type. Make page the receiver of "load":
+async function (page: Page<T>) load<K>(key: K): List<T> { ... }
+and call it page.load(...).
+(does not compile)

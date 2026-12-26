@@ -1,0 +1,82 @@
+platform console
+
+from vex import Decimal
+from vex import HttpStatus
+from vex import Integer
+from vex import List
+from vex import String
+
+type Label {
+    text: String
+}
+
+type Pair<A, B> {
+    first: A
+    second: B
+}
+
+type Match {
+    size: Integer
+}
+
+enumerable Color {
+    Red
+    Blue
+}
+
+union Shape {
+    Label
+    Match
+}
+
+contract Named {
+    name(): String
+}
+
+// These types have no new, whichever way it is asked for.
+function (value: Integer) new(): Integer {
+    return value
+}
+
+function (value: Decimal) new(): Decimal {
+    return value
+}
+
+function (color: Color) new(): Color {
+    return color
+}
+
+function (status: HttpStatus) new(): HttpStatus {
+    return status
+}
+
+function (items: List<Integer>) new(): Integer {
+    return 1
+}
+
+function (shape: Shape) new(): Integer {
+    return 1
+}
+
+function (named: Named) new(): Integer {
+    return 1
+}
+
+// These have one, written without a receiver.
+function (label: Label) new(): Label {
+    return label
+}
+
+function (pair: Pair<A, B>) new(): Pair<A, B> {
+    return pair
+}
+
+function (error: Integer) later(): Integer {
+    return 1
+}
+
+function List<T>.made(): Integer {
+    return 1
+}
+
+return 0

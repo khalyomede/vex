@@ -1,0 +1,22 @@
+platform console
+
+from vex import Integer
+
+type Circle {
+    size: Integer
+}
+
+type Square {
+    size: Integer
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+function area(shape: Shape): Integer {
+    return 1
+}
+
+return 0

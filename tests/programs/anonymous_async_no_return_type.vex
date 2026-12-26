@@ -1,0 +1,10 @@
+platform console
+
+from vex import Integer
+from vex import List
+
+variable numbers: List<Integer> = await [1].map(with = async function (item: Integer) {
+    return item
+})
+
+return 0

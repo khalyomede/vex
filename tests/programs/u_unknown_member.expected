@@ -1,3 +1,7 @@
 u_unknown_member.vex:7:5
-Unknown type 'NetworkError'. Did you mean 'NetworkDownError'? To group errors, declare: union NetworkError { ... | ... }
+Unknown type 'NetworkError'. Did you mean 'NetworkDownError'? To group errors, declare:
+union NetworkError {
+    OutputError
+    OverflowError
+}
 (does not compile)

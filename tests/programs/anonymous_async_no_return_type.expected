@@ -1,0 +1,3 @@
+anonymous_async_no_return_type.vex:6:87
+An anonymous function needs a return type. Write: async function (...): Type { ... }
+(does not compile)

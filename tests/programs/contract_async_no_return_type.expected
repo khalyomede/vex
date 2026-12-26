@@ -1,0 +1,3 @@
+contract_async_no_return_type.vex:7:1
+The function "log" needs a return type. Write: async log(...): Type
+(does not compile)

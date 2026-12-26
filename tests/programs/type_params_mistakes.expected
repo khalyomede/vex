@@ -1,0 +1,76 @@
+type_params_mistakes.vex:49:43
+Expected List<Integer>, but this is Result<List<Integer>, LoadError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+
+type_params_mistakes.vex:50:49
+Expected List<Integer>, but this is Result<List<Integer>, LoadError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+
+type_params_mistakes.vex:51:47
+Only a Result can be tried, but this is List<Integer>.
+
+type_params_mistakes.vex:52:47
+Only a Result can be tried, but this is List<Integer>.
+
+type_params_mistakes.vex:53:38
+Expected List<Integer>, but this is Task<List<Integer>>.
+
+type_params_mistakes.vex:54:59
+Expected Result<List<Integer>, LoadError>, but this is List<Integer>.
+
+type_params_mistakes.vex:62:32
+Expected Integer, but this is List<...>.
+
+type_params_mistakes.vex:63:38
+Expected Integer, but this is List<...>.
+
+type_params_mistakes.vex:64:44
+Expected Map<Integer, String>, but this is List<...>.
+
+type_params_mistakes.vex:65:35
+Expected Integer, but this is List<...>.
+
+type_params_mistakes.vex:72:33
+The call to "label.count" is missing the argument "items".
+
+type_params_mistakes.vex:73:56
+Expected List<...>, but this is Integer.
+
+type_params_mistakes.vex:74:46
+"label.count" has no argument named "item". Did you mean 'items'? Its arguments are: items.
+
+type_params_mistakes.vex:75:53
+There is no variable named "nowhere".
+
+type_params_mistakes.vex:82:33
+The compiler cannot tell what T stands for in this call to label.count. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+type_params_mistakes.vex:83:58
+The compiler cannot tell what T stands for in this call to label.none. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+type_params_mistakes.vex:84:30
+The compiler cannot tell what T stands for in this call to label.none. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+type_params_mistakes.vex:85:48
+The compiler cannot tell what T stands for in this call to label.none. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+type_params_mistakes.vex:87:37
+The compiler cannot tell what T stands for in this call to label.try_none. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+
+type_params_mistakes.vex:97:49
+Expected Integer, but this is List<T>.
+
+type_params_mistakes.vex:98:29
+Expected List<T>, but this is Result<List<T>, LoadError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+
+type_params_mistakes.vex:99:25
+Expected T, but this is List<...>.
+
+22 errors.
+(does not compile)

@@ -1,0 +1,10 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import String
+
+variable prices: Map<String, List<Integer>>
+
+return 0

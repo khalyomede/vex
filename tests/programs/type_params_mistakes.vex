@@ -1,0 +1,104 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Result
+from vex import String
+
+type Label {
+    text: String
+}
+
+type LoadError implements Error {
+    code: Integer
+}
+
+function (error: LoadError) message(): String {
+    return "gone"
+}
+
+function (label: Label) none<T>(): List<T> {
+    return List<T>()
+}
+
+function (label: Label) try_none<T>(): Result<List<T>, LoadError> {
+    return Result.Ok(value = List<T>())
+}
+
+async function (label: Label) load<T>(): List<T> {
+    return List<T>()
+}
+
+async function (label: Label) try_load<T>(): Result<List<T>, LoadError> {
+    return Result.Ok(value = List<T>())
+}
+
+function (label: Label) count<T>(items: List<T>): Integer {
+    return items.length()
+}
+
+function (label: Label) same<T>(item: T): T {
+    return item
+}
+
+// What is wrong is said like for a function without type parameters. The place says what T is
+// once the mistake is mended.
+async function (label: Label) forgotten(): Result<Integer, LoadError> {
+    variable never_tried: List<Integer> = label.try_none()
+    variable never_tried_later: List<Integer> = await label.try_load()
+    variable tried_twice: List<Integer> = try label.none()
+    variable tried_later: List<Integer> = try await label.load()
+    variable a_task: List<Integer> = spawn label.load()
+    variable a_result: Result<List<Integer>, LoadError> = label.none()
+
+    return Result.Ok(value = never_tried.length())
+}
+
+// Here nothing says what T is, even once mended, so the type shows "..." in its place: never
+// a type that is not true.
+async function (label: Label) wrong(): Result<Integer, LoadError> {
+    variable a_list: Integer = label.none()
+    variable a_later_list: Integer = await label.load()
+    variable a_map: Map<Integer, String> = label.none()
+    variable a_failure: Integer = try label.try_none()
+
+    return Result.Ok(value = a_list)
+}
+
+// An argument that should say what T is, and does not.
+function (label: Label) arguments(): Integer {
+    variable missing: Integer = label.count()
+    variable not_a_list: Integer = label.count(items = 3)
+    variable misnamed: Integer = label.count(item = [3])
+    variable unknown: Integer = label.count(items = nowhere)
+
+    return missing
+}
+
+// Nothing is wrong here but what is not said: the first five say it as they always did.
+function (label: Label) unsaid(): Integer {
+    variable counted: Integer = label.count(items = [])
+    variable counted_none: Integer = label.count(items = label.none())
+    variable held: Integer = label.none().length()
+    variable same: Integer = label.same(item = label.none()).length()
+
+    variable tried: Integer = match label.try_none() {
+        Result.Ok -> 1
+        Result.Error -> 2
+    }
+
+    return counted
+}
+
+// A type parameter of this function is one type like any other.
+function (label: Label) own<T>(item: T): Integer {
+    variable items: Integer = label.same(item = [item])
+    variable one: List<T> = label.try_none()
+    variable other: T = label.none()
+
+    return items
+}
+
+return 0

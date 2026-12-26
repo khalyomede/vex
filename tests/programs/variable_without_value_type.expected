@@ -1,0 +1,4 @@
+variable_without_value_type.vex:8:10
+The variable "prices" has no value. Variables are immutable, so it can never receive one later.
+Give it a value at declaration: variable prices: Map<String, List<Integer>> = ...
+(does not compile)

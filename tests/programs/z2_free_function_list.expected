@@ -1,0 +1,5 @@
+z2_free_function_list.vex:7:10
+Every function belongs to a type. Give "total" a receiver, the value it works on:
+function (value: Type) total(items: List<Integer>): Integer { ... }
+List cannot have functions of your own yet: hold the value in a type of yours.
+(does not compile)

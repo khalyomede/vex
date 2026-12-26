@@ -1,0 +1,4 @@
+advice_unions.vex:30:24
+Shape implements Named, so each of its types must too, but Circle does not.
+To promise it, write: type Circle implements Sized, Named { ... }
+(does not compile)

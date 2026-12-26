@@ -1,0 +1,8 @@
+platform console
+
+// An enumerable needs two variants too, so the one suggested has room for more.
+union Color {
+    Red
+}
+
+return 0

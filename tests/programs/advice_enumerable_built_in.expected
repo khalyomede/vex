@@ -1,0 +1,3 @@
+advice_enumerable_built_in.vex:11:5
+Integer is a type, so it cannot be a variant here. Choose another name for this variant.
+(does not compile)

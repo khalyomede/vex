@@ -1,0 +1,72 @@
+platform console
+
+from vex import Duration
+from vex import FileSize
+from vex import HttpStatus
+from vex import Integer
+from vex import List
+from vex import String
+from vex import Symbol
+from vex import WebSocketClose
+from vex import WebSocketMessage
+
+contract Named {
+    name(): String
+}
+
+contract Animal {
+    age(): Integer
+}
+
+type Label {
+    text: String
+}
+
+type Dog implements Animal {
+    size: Integer
+}
+
+function (dog: Dog) age(): Integer {
+    return 1
+}
+
+type Page<T> {
+    items: List<T>
+}
+
+function (label: Label) same(): Label {
+    return label
+}
+
+function (label: Label) take(item: Named): Integer {
+    return 1
+}
+
+function (label: Label) read(message: WebSocketMessage, animal: Animal): Integer {
+    variable text: String = "${animal}"
+
+    return message.size()
+}
+
+type Match {
+    size: Integer
+}
+
+variable label: Label = Label(text = "a")
+variable text: String = label.same().text()
+variable built_in: Integer = label.take(item = WebSocketClose(code = 1000, reason = "a"))
+variable built_in_variant: Integer = label.take(item = HttpStatus.Ok)
+variable generic: Integer = label.take(item = Page(items = [1]))
+variable dog: Integer = label.take(item = Dog(size = 1))
+variable age: Integer = Animal.age()
+variable written: Integer = label.toText()
+variable reserved: Integer = Match(size = 1).length()
+variable reserved_too: Integer = label.spawn(size = 1)
+variable two: Symbol = "ab"
+variable one: Symbol = "a"
+variable cut: Symbol = Symbol(value = "ab")
+variable negative: Duration = -3
+variable positive: Duration = 3
+variable too_large: FileSize = 9223372036854775807
+
+return 0
