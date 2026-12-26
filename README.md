@@ -9001,7 +9001,7 @@ Each type has one JSON form, the same for reading and writing:
 
 What reading and writing do, so nothing is hidden:
 
-- **A field's key is its name**: `title` is `"title"`. To use another key, write it after the field's type: `first_name: String json "firstName"`. It is the key for both reading and writing, and two fields never share one.
+- **A field's key is its name**: `title` is `"title"`. To use another key, write it after the field's type: `first_name: String json "firstName"`. It is the key for both reading and writing, and two fields never share one. A type that has no JSON form, like one with a function in a field, takes none: nothing would use it.
 - **A missing field** is an error, a `JsonMissingFieldError`, unless the field is a `Maybe`: then a missing field and `null` both give `Maybe.None`.
 - **A key with no field is left out**: it is read, so it must be JSON, then ignored. A service that adds a field to what it sends does not break the program.
 - **A key is once per object**: an object read into a type or a `Map` with the same key twice gives a `JsonDuplicateKeyError`, instead of keeping one of the two values. The objects of keys left out are not checked.

@@ -1,0 +1,60 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import String
+
+// Its other field is a function: no value of this type is ever written in JSON.
+type Button {
+    label: String json "button_label"
+    press: function (count: Integer): Integer
+}
+
+// Each key is told, and the reason may be in a type further down.
+type Cover {
+    title: String
+    image: Bytes
+}
+
+type Shelf {
+    first_name: String json "firstName"
+    last_name: String json "lastName"
+    covers: List<Cover>
+}
+
+type Circle {
+    radius: Integer
+}
+
+type Square {
+    side: Integer
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+type Drawing {
+    main_shape: Shape json "mainShape"
+}
+
+// Whatever T stands for.
+type Listener<T> {
+    last_value: T json "lastValue"
+    call: function (value: T): Boolean
+}
+
+type Sizes {
+    by_number: Map<Integer, String> json "byNumber"
+}
+
+type Deep<T> {
+    in_two: Maybe<Maybe<T>> json "inTwo"
+}
+
+return 0

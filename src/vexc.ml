@@ -2721,8 +2721,9 @@ let json_key (u : unions) n f =
 
 (* Why a type has no JSON form, or None when it has one: String, Integer, Float, Decimal,
    Boolean, enumerables (their variant's name), List, Maybe (null), Map<String, ...>
-   (an object), and declared types made of them (an object of their fields). *)
-let json_refusal (u : unions) (top : ty) : string option =
+   (an object), and declared types made of them (an object of their fields). With [any], a
+   type parameter may stand for a type that has one: what is told is true of every type. *)
+let json_refusal ?(any = false) (u : unions) (top : ty) : string option =
   (* The type with no JSON form, where it is, and why when its name does not say it. *)
   let says subject whole detail =
     match (subject, detail) with
@@ -2737,6 +2738,7 @@ let json_refusal (u : unions) (top : ty) : string option =
   let rec go subject whole t =
     match t with
     | T_string | T_integer | T_float | T_decimal | T_boolean | T_enum _ -> None
+    | T_param _ when any -> None
     | T_list i -> go subject whole i
     | T_maybe (T_maybe _) ->
         says subject whole "in JSON, null would be both Maybe.None and Maybe.Some(value = Maybe.None), so a Maybe cannot hold a Maybe"
@@ -3862,7 +3864,21 @@ let check_types (u : unions) (types : type_decl list) : unit =
     | T_result (v, _) | T_entry (_, v) -> holds (t :: path) v
     | _ -> ()
   in
-  List.iter (fun d -> holds [] (if is_error_decl d then T_error d.tdname else T_user (d.tdname, own d))) types
+  List.iter (fun d -> holds [] (if is_error_decl d then T_error d.tdname else T_user (d.tdname, own d))) types;
+  (* The keys given with json "..." in a type that has no JSON form: nothing would use them. *)
+  List.iter
+    (fun d ->
+      recover () @@ fun () ->
+      match d.json_keys with
+      | [] -> ()
+      | (_, _, kpos) :: _ ->
+          Option.iter
+            (fun why ->
+              fail kpos
+                (sprintf "%s\nIts fields are never written in JSON, so remove %s." why
+                   (String.concat ", " (List.map (fun (_, key, _) -> sprintf "json \"%s\"" key) d.json_keys))))
+            (json_refusal ~any:true u (T_user (d.tdname, own d))))
+    types
 
 (* Resolves the functions each contract promises. *)
 let check_contracts (u : unions) (contracts : contract_decl list) : unit =
