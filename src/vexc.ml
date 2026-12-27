@@ -8128,7 +8128,7 @@ and web_socket = {
   mutable w_at : int;  (* how much of the first one is written *)
   mutable w_sends : int;  (* how many messages of sends were ever put there, and written *)
   mutable w_sent : int;
-  mutable w_pinged : bool;
+  mutable w_pinged : float option;  (* when a ping was sent, with nothing heard since *)
   mutable w_heard : float;
   mutable w_close_sent : bool;
   mutable w_close_got : bool;
@@ -13757,7 +13757,7 @@ let ws_new ~client ~max ~ping stop =
   { w_fd = None; w_client = client; w_max = count_of (Stdlib.max 1L max); w_ping = Stdlib.max 1L ping; w_stop = stop; w_gate = place (); w_flush = place ();
     w_poked = false; w_turn = None; w_taker = None; w_handled = false; w_head = Buffer.create 14; w_in_payload = false; w_left = 0; w_mask_at = 0;
     w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_rest_at = 0; w_ready = None; w_frames = Queue.create (); w_first = []; w_at = 0; w_sends = 0; w_sent = 0;
-    w_pinged = false; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None;
+    w_pinged = None; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None;
     w_behind = []; w_told = 0 }
 
 let ws_later time ms = time +. (Int64.to_float ms /. 1000.)
@@ -14107,7 +14107,15 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
         let now = Unix.gettimeofday () in
         let reading = ws.w_ready = None && not ws.w_close_got in
         let silent = ws_later ws.w_heard ws.w_ping in
-        let until = if ws.w_close_sent then ws.w_close_by else if ws.w_ready <> None then infinity else if ws.w_pinged then ws_later silent ws.w_ping else silent in
+        let until =
+          if ws.w_close_sent then ws.w_close_by
+          else if ws.w_ready <> None then infinity
+          else
+            match ws.w_pinged with
+            (* From when the ping was sent: a program busy meanwhile sends it late. *)
+            | Some sent -> ws_later sent ws.w_ping
+            | None -> silent
+        in
         if ws.w_close_sent && now >= until then begin
           ws.w_broken <- true;
           ws_hang_up ws
@@ -14120,12 +14128,12 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
           let full = flushed = `Full in
           let idle () =
             if reading && (not ws.w_close_sent) && now >= until then
-              if ws.w_pinged then begin
+              if ws.w_pinged <> None then begin
                 ws_lost ws (sprintf "the other side did not answer a ping within %Ld millisecond%s" ws.w_ping (if ws.w_ping = 1L then "" else "s"));
                 ws_hang_up ws
               end
               else begin
-                ws.w_pinged <- true;
+                ws.w_pinged <- Some now;
                 ws_urgent ws 9 "";
                 go reads
               end
@@ -14143,7 +14151,7 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
                 ws_hang_up ws
             | k ->
                 ws.w_heard <- now;
-                ws.w_pinged <- false;
+                ws.w_pinged <- None;
                 if not ws.w_failing then ws_feed ws (Bytes.sub_string chunk 0 k) 0;
                 go (reads + 1)
             | exception Unix.Unix_error (e, _, _) when http_would_block e -> idle ()
@@ -14174,7 +14182,7 @@ let ws_receive ?limit ws ms =
     | Some m when mine || not (ws_held ws.w_taker) ->
         ws.w_ready <- None;
         ws.w_heard <- Unix.gettimeofday ();
-        ws.w_pinged <- false;
+        ws.w_pinged <- None;
         ws.w_poked <- true;
         V_ok m
     | _ when ws.w_why <> None -> ws_error ws

@@ -245,6 +245,22 @@ static void client(pid_t server) {
   while (show(fd, "no pong")) {}
   printf("lost in time: %s\n", now() - from >= 0.95 && now() - from < 3 ? "yes" : "no");
   close(fd);
+  /* A server kept busy for longer than two pings sends its ping late: the other side still
+     has all its time to answer. The signals stop it for as long on any machine. */
+  fd = open_socket("/ping");
+  show(fd, "pinged");
+  send_frame(fd, 0x8a, "", 0);
+  usleep(50000);
+  kill(server, SIGSTOP);
+  usleep(600000);
+  kill(server, SIGCONT);
+  show(fd, "pinged late");
+  send_frame(fd, 0x8a, "", 0);
+  send_text(fd, "alive");
+  show(fd, "alive after a late ping");
+  send_frame(fd, 0x88, "\003\350", 2);
+  while (show(fd, "late, then closed")) {}
+  close(fd);
 
   /* A client that does not read. */
   fd = open_socket("/flood");

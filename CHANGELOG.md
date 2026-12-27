@@ -4,6 +4,12 @@ All notable changes to Vex are written in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Vex follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html): before 1.0, a version like 0.3 can break programs written for the one before.
 
+## [Unreleased]
+
+### Fixed
+
+- A WebSocket no longer loses someone who still answers, after a computation longer than `ping_every` kept the program busy. The ping was sent late, and the connection cut without waiting for the answer. The other side now has `ping_every` to answer, counted from the ping.
+
 ## [0.3.0] - 2026-12-27
 
 With 0.2, a Vex program could compute and print. With 0.3, it can be a real service: it reads and writes files, speaks JSON, runs many tasks at once, serves HTTP and WebSockets, and frees its memory as it goes.
@@ -74,4 +80,5 @@ Times are the best of five runs, on Linux in Docker, on an ARM processor, with G
 - Maps and sets use SipHash with a random key, so nobody can choose keys that slow a program down.
 - A compiled program without memory left ends with 134 and no longer by a signal, so the system saves no file of what it held in memory.
 
+[Unreleased]: https://github.com/khalyomede/vex/compare/0.3.0...HEAD
 [0.3.0]: https://github.com/khalyomede/vex/compare/0.2.0...0.3.0

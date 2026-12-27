@@ -95,6 +95,11 @@ alive after pongs: 81 "alive"
 no pong: 89 ""
 no pong: reset
 lost in time: yes
+pinged: 89 ""
+pinged late: 89 ""
+alive after a late ping: 81 "alive"
+late, then closed: close 1000 ""
+late, then closed: closed
 room: 81 "room: hi"
 kicked: close 4001 "kicked"
 kicked, then: closed
@@ -127,6 +132,7 @@ the server ended by signal 15, exit 0
 /echo The connection was lost: the other side hung up without closing the WebSocket.
 /wait The connection was lost: the other side hung up without closing the WebSocket.
 /ping The connection was lost: the other side did not answer a ping within 200 milliseconds.
+/ping The other side closed the WebSocket with the code 1000.
 /flood The message was not sent within 300 milliseconds, so the connection was cut.
 /room The program closed the WebSocket with the code 4001 and the reason "kicked".
 300 times /room The other side closed the WebSocket with the code 1000.
@@ -229,6 +235,11 @@ alive after pongs: 81 "alive"
 no pong: 89 ""
 no pong: reset
 lost in time: yes
+pinged: 89 ""
+pinged late: 89 ""
+alive after a late ping: 81 "alive"
+late, then closed: close 1000 ""
+late, then closed: closed
 room: 81 "room: hi"
 kicked: close 4001 "kicked"
 kicked, then: closed
@@ -261,6 +272,7 @@ the server ended by signal 15, exit 0
 /echo The connection was lost: the other side hung up without closing the WebSocket.
 /wait The connection was lost: the other side hung up without closing the WebSocket.
 /ping The connection was lost: the other side did not answer a ping within 200 milliseconds.
+/ping The other side closed the WebSocket with the code 1000.
 /flood The message was not sent within 300 milliseconds, so the connection was cut.
 /room The program closed the WebSocket with the code 4001 and the reason "kicked".
 300 times /room The other side closed the WebSocket with the code 1000.

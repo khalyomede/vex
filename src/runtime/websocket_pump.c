@@ -190,7 +190,8 @@ static int vex_ws_run(vex_WebSocket ws) {
       }
     } else if (ws->ready) until = INT64_MAX;
     else {
-      until = ws->pinged ? vex_after(silent, ws->ping) : silent;
+      /* From when the ping was sent: a program busy meanwhile sends it late. */
+      until = ws->pinged ? vex_after(ws->pinged, ws->ping) : silent;
     }
     if (reading) {
       if (ws->rest_len) {
@@ -223,7 +224,7 @@ static int vex_ws_run(vex_WebSocket ws) {
           vex_ws_hang_up(ws, 1);
           break;
         }
-        ws->pinged = 1;
+        ws->pinged = now;
         vex_ws_urgent(ws, 9, 0, 0);
         continue;
       }

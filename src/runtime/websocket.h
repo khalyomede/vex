@@ -78,7 +78,7 @@ struct vex_WsCell {
   int64_t frames_first, frames_length, frames_size;
   size_t out_at;
   int64_t sends, sent;
-  int pinged;
+  int64_t pinged;  /* when a ping was sent, with nothing heard since, or 0 */
   int64_t heard;   /* when something last came from the other side */
   /* closing */
   int close_sent, close_got, failing, shut, broken, going_away;
