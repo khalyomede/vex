@@ -4,7 +4,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 
 - The date is the day of the decision. When a decision replaced an older one, only the last is kept, with what it replaced.
 - "Refused" means tried or discussed, then left out. Bring one back only with a new reason.
-- State of this file: 2026-12-26, just before 0.3.
+- State of this file: 2026-12-27, just after 0.3.
 
 ## Summary
 
@@ -207,9 +207,10 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 
 ## Compiler and generated C
 
-- **Vex compiles to C** (2026-12-25 and 2026-12-26). Refused after measuring:
+- **Vex compiles to C** (2026-12-25 to 2026-12-27). Refused after measuring:
   - OCaml: 5 million additions into a list took 214 to 322 ms and 190 MB, against 6 ms and 43 MB in C;
-  - LLVM's format: it would save 8 to 9 % of Clang's time at most, and lose portability and a runtime that people can read.
+  - LLVM's format: it would save 8 to 9 % of Clang's time at most, and lose portability and a runtime that people can read;
+  - C++: the same programs, made valid C++ and built with Clang on a Mac, took 6 to 30 % longer to build (14 to 26 ms), for the same size and memory, and ran no faster. C++ also refuses some of the jumps that async functions resume with. Its `shared_ptr` is twice as large as a pointer, and its destructors run at the end of a block, not at the last use of a value. Not measured: GCC, and a runtime rewritten in C++ style.
 - **`vexc` is one executable, with no file beside it** (2026-12-26). The C runtime is in `src/runtime`, and `src/build.ml` puts it inside `vexc`.
 - **`CC` chooses the C compiler** (2026-12-26). Every test passes with GCC and with Clang.
 - **`--quick` is `-O1` with fewer passes, not `-O0`** (2026-12-25). At `-O0`, each call takes 2 to 3 times more stack, so a program could stop only in quick mode. Both modes must behave the same.
