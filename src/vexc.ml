@@ -59,8 +59,12 @@
    A repeat is never dropped silently: to_set() and to_map() give a Result, and
    list.unique() drops repeats on purpose.
    Bytes, raw data: Bytes(value = [104, 105]) (numbers written in the code, from 0 to 255),
-   text.to_bytes() (UTF-8) or Bytes.from_integers (a Result), with length, is_empty, get,
-   append, equals, to_integers, to_hex and to_string (UTF-8, a Result). Not in "${...}".
+   text.to_bytes() (UTF-8), Bytes.from_integers or Bytes.from_hex (a Result), with length,
+   is_empty, get, append, equals, to_integers, to_hex and to_string (UTF-8, a Result). For
+   protocols and file formats, integer_at reads a number on 2, 4 or 8 bytes, as an
+   IntegerFormat and a ByteOrder say, and number.to_bytes writes one (a ConversionError when it
+   does not fit); slice takes a part and position_of finds one (Maybe.None when it is not all
+   there), and xor needs two of the same length (DifferentLengthsError). Not in "${...}".
    Path, File and Directory: Path(value = "src/main.vex") (checked while compiling), or
    text.to_path(), parts.to_path() and Path.from_parts (a Result, InvalidPathError), with
    join, equals and to_string. File(path =) and Directory(path =) take a Path and never
@@ -161,10 +165,10 @@
    code has one copy per instance.
    Built-in errors: OverflowError, DivisionByZeroError, DivisionError (both),
    AssertionError, ConversionError, DuplicateValueError, DuplicateKeyError, EmptyRangeError,
-   NegativeLengthError, NegativeDurationError, TimeoutError (its message says the limit),
-   RandomDecimalError (EmptyRangeError or OverflowError), DurationError
-   (NegativeDurationError or OverflowError), FileSizeError (NegativeFileSizeError or
-   OverflowError), InvalidDateError, InvalidTimeError, NegativePeriodError, PeriodError and
+   NegativeLengthError, DifferentLengthsError, NegativeDurationError, TimeoutError (its
+   message says the limit), RandomDecimalError (EmptyRangeError or OverflowError),
+   DurationError (NegativeDurationError or OverflowError), FileSizeError
+   (NegativeFileSizeError or OverflowError), InvalidDateError, InvalidTimeError, NegativePeriodError, PeriodError and
    LocalTimeError (both above), InvalidCertificateError, TlsError (CertificateError,
    TlsProtocolError, ConnectionLostError, ConnectionBusyError or TimeoutError),
    TcpConnectError, TcpError, and OutputError: a built-in
@@ -2514,7 +2518,7 @@ let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
-  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "NegativeFileSizeError" :: "TimeoutError"
+  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "DifferentLengthsError" :: "NegativeDurationError" :: "NegativeFileSizeError" :: "TimeoutError"
   :: "InvalidDateError" :: "InvalidTimeError" :: "NegativePeriodError" :: List.map fst output_errors
   @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst json_body_errors @ List.map fst http_errors
   @ List.map fst websocket_errors @ List.map fst websocket_connect_errors @ List.map fst tls_errors @ [ fst connection_busy ]
@@ -2529,13 +2533,14 @@ let builtin_messages =
     ("DuplicateKeyError", "Two entries have the same key.");
     ("EmptyRangeError", "The range holds no value: its minimum is above its maximum, or no value with that many digits after the dot lies between them.");
     ("NegativeLengthError", "The length is negative: a length counts something, from 0.");
+    ("DifferentLengthsError", "The lengths are different: both must have as many bytes.");
     ("NegativeDurationError", "The duration is negative: a duration counts time, from 0.");
     ("NegativeFileSizeError", "The size is negative: a size counts bytes, from 0.");
     ("TimeoutError", "The wait took longer than its limit.");
     ("InvalidDateError", "The date does not exist: its month has no such day, or its year is not from 1 to 9999.");
     ("InvalidTimeError", "The time does not exist: a time goes from 00:00:00 to 23:59:59.999999.");
     ("NegativePeriodError", "The period is negative: a period counts days, weeks, months or years, from 0.");
-    ("ConversionError", "The value cannot be converted: a text that is not a number, a date, a time or a timezone, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
+    ("ConversionError", "The value cannot be converted: a text that is not a number, a date, a time, a timezone or hexadecimal digits, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
     ("DestinationUnavailableError", "The output has no destination.");
@@ -2914,6 +2919,11 @@ let duration_text (total : int64) =
 
 let quantity_text name value unit = (if name = "Duration" then duration_text else file_size_text) (quantity_total name value unit)
 
+(* How a number is written in bytes: on how many, and whether it can be negative. A number on
+   8 bytes is always signed, like an Integer, and one on a single byte has no order. *)
+let integer_formats = [ ("Unsigned16", (2, false)); ("Signed16", (2, true)); ("Unsigned32", (4, false)); ("Signed32", (4, true)); ("Signed64", (8, true)) ]
+let byte_orders = [ "BigEndian"; "LittleEndian" ]
+
 (* Built-in unions, available everywhere like the built-in errors. *)
 let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
@@ -2942,17 +2952,17 @@ let date_names =
   [ "Date"; "Time"; "DateTime"; "Period"; "Instant"; "Month"; "Weekday"; "PeriodUnit"; "Timezone"; "MissingDayError"; "SkippedTimeError"; "RepeatedTimeError" ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
 let () =
   let declared =
-    [ "Rounding"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Tcp" ]
+    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Tcp" ]
     @ List.filter (fun n -> n <> "Instant") date_names
   in
   built_in_type := (fun n -> List.mem n builtin_types || List.mem n importable);
@@ -3345,6 +3355,16 @@ let methods =
     (T_bytes, "length", [], T_integer);
     (T_bytes, "is_empty", [], T_boolean);
     (T_bytes, "get", [ ("index", T_integer) ], T_maybe T_integer);
+    (* A number on several bytes, and a part: Maybe.None unless they are all there. *)
+    (T_bytes, "integer_at", [ ("index", T_integer); ("format", T_enum "IntegerFormat"); ("order", T_enum "ByteOrder") ], T_maybe T_integer);
+    (T_bytes, "slice", [ ("start", T_integer); ("length", T_integer) ], T_maybe T_bytes);
+    (* Where the value is first, from start, counted from the first byte. *)
+    (T_bytes, "position_of", [ ("value", T_bytes); ("start", T_integer) ], T_maybe T_integer);
+    (T_bytes, "xor", [ ("value", T_bytes) ], T_result (T_bytes, T_error "DifferentLengthsError"));
+    ( T_integer,
+      "to_bytes",
+      [ ("format", T_enum "IntegerFormat"); ("order", T_enum "ByteOrder") ],
+      T_result (T_bytes, T_error "ConversionError") );
     (* The bytes of the value, after these ones. *)
     (T_bytes, "append", [ ("value", T_bytes) ], T_bytes);
     (T_bytes, "equals", [ ("value", T_bytes) ], T_boolean);
@@ -3521,7 +3541,7 @@ let static_functions = function
   | "Test" -> [ "run" ]
   | "Assert" -> [ "true"; "false"; "equal"; "fail" ]
   | "Path" -> [ "from_parts" ]
-  | "Bytes" -> [ "from_integers" ]
+  | "Bytes" -> [ "from_integers"; "from_hex" ]
   | "Symbol" -> [ "from_codes" ]
   | "Tls" -> [ "system"; "trusting" ]
   | _ -> []
@@ -4181,12 +4201,12 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
       variants = List.map (fun v -> (v, no_pos)) rounding_variants;
       uimplements = [];
     };
-  (* The units of quantities, and HttpMethod, HttpStatus and HttpHeader for the HTTP
-     server and client. *)
+  (* The units of quantities, how a number is written in bytes, and HttpMethod, HttpStatus and
+     HttpHeader for the HTTP server and client. *)
   List.iter
     (fun (n, vs) -> Hashtbl.add u.enums n { uname = n; upos = no_pos; members = []; variants = List.map (fun v -> (v, no_pos)) vs; uimplements = [] })
     (List.map (fun (n, units) -> (n ^ "Unit", List.map fst units)) quantities
-    @ [ ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers);
+    @ [ ("IntegerFormat", List.map fst integer_formats); ("ByteOrder", byte_orders); ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers);
         ("Month", months); ("Weekday", weekdays); ("PeriodUnit", period_units); ("Timezone", List.map (fun z -> z.z_variant) (Lazy.force timezones)) ]);
   u
 
@@ -5774,6 +5794,9 @@ and infer_desc ctx env e : Typed.desc * ty =
      from 0 to 255. *)
   | Static ("Bytes", "from_integers", args) ->
       built_in1 ctx env e "Bytes" "from_integers" ("integers", T_list T_integer) args (T_result (T_bytes, T_error "ConversionError"))
+  (* What to_hex writes, in capitals too: a ConversionError for anything else. *)
+  | Static ("Bytes", "from_hex", args) ->
+      built_in1 ctx env e "Bytes" "from_hex" ("text", T_string) args (T_result (T_bytes, T_error "ConversionError"))
   (* A path from its parts: ["tests", "a.txt"] is tests/a.txt. *)
   | Static ("Path", "from_parts", args) ->
       built_in1 ctx env e "Path" "from_parts" ("parts", T_list T_string) args (T_result (T_path, T_error "InvalidPathError"))
@@ -5799,7 +5822,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       fail e.pos
         (if List.exists (fun (t, name, _, _) -> t = T_bytes && name = m) methods then
            sprintf "%s is a function of Bytes values, so it is called on a value: bytes.%s(...)." m m
-         else did_you_mean m (static_functions "Bytes") (sprintf "Bytes has no function \"%s\". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105])." m))
+         else did_you_mean m (static_functions "Bytes") (sprintf "Bytes has no function \"%s\". Available: Bytes.from_integers(integers = <List<Integer>>), Bytes.from_hex(text = <String>), or Bytes(value = [104, 105])." m))
   | Static ("Symbol", m, _) ->
       unless_broken "Symbol" m;
       fail e.pos
@@ -8807,12 +8830,18 @@ and room_behind = { b_room : room; b_place : float; mutable b_texts : int }
 (* servers: what wakes each server serving until it, when it is full. *)
 and stop = { mutable fired : bool; on_signal : bool; mutable servers : (unit -> unit) ref list }
 
+(* Bytes: the first h_length of a block. append adds the new ones after them, where nothing is
+   written yet, and in a longer block otherwise, so adding many small parts copies each byte a
+   few times at most. The bytes of a value never change, although several share the block. *)
+and held = { h_block : block; h_length : int }
+and block = { b_data : Bytes.t; mutable b_used : int }
+
 and value =
   | V_int of int64
   | V_float of float
   | V_decimal of int64 * int  (* digits and scale: 2.50 is (250, 2) *)
   | V_symbol of string  (* its UTF-8 text *)
-  | V_bytes of string  (* the bytes themselves *)
+  | V_bytes of held
   | V_path of string
   | V_file of string  (* its path *)
   | V_directory of string  (* its path *)
@@ -9320,21 +9349,83 @@ let decimal_text (d, s) =
     let cut = String.length digits - s in
     (if d < 0L then "-" else "") ^ String.sub digits 0 cut ^ "." ^ String.sub digits cut s
 
+(* Bytes: see held. A text gives its own, never written again since the block is full. *)
+let v_bytes s =
+  let length = String.length s in
+  V_bytes { h_block = { b_data = Bytes.unsafe_of_string s; b_used = length }; h_length = length }
+
+let held_byte h i = Char.code (Bytes.get h.h_block.b_data i)
+let held_part h start length = Bytes.sub_string h.h_block.b_data start length
+
+(* All of them. A full block is never written again, so it is given as it is. *)
+let held_text h = if h.h_length = Bytes.length h.h_block.b_data then Bytes.unsafe_to_string h.h_block.b_data else held_part h 0 h.h_length
+
+let held_equal a b = a.h_length = b.h_length && String.equal (held_text a) (held_text b)
+
+let held_append a b =
+  if b.h_length = 0 then a
+  else begin
+    let length = a.h_length + b.h_length in
+    let block =
+      if a.h_block.b_used = a.h_length && Bytes.length a.h_block.b_data >= length then a.h_block
+      else begin
+        let data = Bytes.create (max length (a.h_length + (a.h_length / 2) + 4)) in
+        Bytes.blit a.h_block.b_data 0 data 0 a.h_length;
+        { b_data = data; b_used = a.h_length }
+      end
+    in
+    Bytes.blit b.h_block.b_data 0 block.b_data a.h_length b.h_length;
+    block.b_used <- length;
+    { h_block = block; h_length = length }
+  end
+
 (* Bytes from numbers, each from 0 to 255, or a ConversionError. *)
 let bytes_of_integers a n =
   let wrong = ref false in
   let byte i = match Items.get a n i with V_int n when n >= 0L && n <= 255L -> Char.chr (Int64.to_int n) | _ -> wrong := true; '\000' in
   let bytes = String.init n byte in
-  if !wrong then V_error (V_builtin_error "ConversionError") else V_ok (V_bytes bytes)
+  if !wrong then V_error (V_builtin_error "ConversionError") else V_ok (v_bytes bytes)
+
+(* The bytes that a text writes with two hexadecimal digits each, in lowercase or in capitals,
+   or a ConversionError when it holds anything else. *)
+let bytes_of_hex text =
+  let digit i = match text.[i] with '0' .. '9' as c -> Char.code c - 48 | 'a' .. 'f' as c -> Char.code c - 87 | 'A' .. 'F' as c -> Char.code c - 55 | _ -> raise Exit in
+  match if String.length text land 1 = 1 then raise Exit else String.init (String.length text / 2) (fun i -> Char.chr ((digit (2 * i) lsl 4) lor digit ((2 * i) + 1))) with
+  | bytes -> V_ok (v_bytes bytes)
+  | exception Exit -> V_error (V_builtin_error "ConversionError")
+
+(* The number on several bytes from the place i, as an IntegerFormat and a ByteOrder say, or
+   none when they are not all there. *)
+let integer_in h i format order =
+  let size, signed = List.assoc format integer_formats in
+  if i < 0L || i > Int64.of_int (h.h_length - size) then None
+  else begin
+    let from = Int64.to_int i and n = ref 0L in
+    for k = 0 to size - 1 do
+      n := Int64.logor (Int64.shift_left !n 8) (Int64.of_int (held_byte h (from + if order = "BigEndian" then k else size - 1 - k)))
+    done;
+    let unused = 64 - (8 * size) in
+    Some (if signed then Int64.shift_right (Int64.shift_left !n unused) unused else !n)
+  end
+
+(* A number written that way, or none when it does not fit. *)
+let bytes_of_integer n format order =
+  let size, signed = List.assoc format integer_formats in
+  let unused = 64 - (8 * size) in
+  let back = if signed then Int64.shift_right else Int64.shift_right_logical in
+  if back (Int64.shift_left n unused) unused <> n then None
+  else
+    let byte k = Char.chr (Int64.to_int (Int64.logand (Int64.shift_right n (8 * if order = "BigEndian" then size - 1 - k else k)) 0xFFL)) in
+    Some (String.init size byte)
 
 (* Bytes as Vex writes them: Bytes(value = [104, 105]). *)
 let bytes_text b =
   "Bytes(value = [" ^ String.concat ", " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ "])"
 
-(* Finds a text inside others: gives where it is first, from the byte [i], or -1. No byte is
-   read again after a partial match (Knuth, Morris and Pratt), so a text that repeats itself
-   takes no longer: borders.(k) is how many of the text's first k bytes also end them. *)
-let finder sub =
+(* Finding a text, or bytes, inside others. No byte is read again after a partial match (Knuth,
+   Morris and Pratt), so what repeats itself takes no longer: borders.(k) is how many of the
+   first k bytes to find also end them. *)
+let borders_of sub =
   let m = String.length sub in
   let borders = Array.make (m + 1) (-1) in
   let k = ref (-1) in
@@ -9343,6 +9434,11 @@ let finder sub =
     incr k;
     borders.(i + 1) <- !k
   done;
+  borders
+
+(* Gives where a text is first in others, from the byte [i], or -1. *)
+let finder sub =
+  let m = String.length sub and borders = borders_of sub in
   fun text i ->
     let n = String.length text in
     let rec go i k =
@@ -9352,6 +9448,17 @@ let finder sub =
       else go i borders.(k)
     in
     go i 0
+
+(* The same in bytes. *)
+let held_find h sub i =
+  let m = String.length sub and borders = borders_of sub and data = h.h_block.b_data in
+  let rec go i k =
+    if k = m then i - m
+    else if i >= h.h_length then -1
+    else if k < 0 || Bytes.get data i = sub.[k] then go (i + 1) (k + 1)
+    else go i borders.(k)
+  in
+  go i 0
 
 (* The value a name has: a variable among those around it, a field, or an argument. *)
 let rec lookup env name =
@@ -9366,6 +9473,7 @@ let decimal_arg av n = match lookup av n with V_decimal (d, s) -> (d, s) | _ -> 
 let bool_arg av n = match lookup av n with V_bool v -> v | _ -> wrong_value n
 let text_arg av n = match lookup av n with V_string v -> v | _ -> wrong_value n
 let bytes_arg av n = match lookup av n with V_bytes v -> v | _ -> wrong_value n
+let enum_arg av n = match lookup av n with V_enum (_, v) -> v | _ -> wrong_value n
 
 let overflow = V_error (V_builtin_error "OverflowError")
 let integer_result = function Some n -> V_ok (V_int n) | None -> overflow
@@ -9375,7 +9483,7 @@ let decimal_result = function Ok (d, s) -> V_ok (V_decimal (d, s)) | Error er ->
    computes them. *)
 let builtin_method rv m av =
   let decimal = function Some (d, s) -> V_ok (V_decimal (d, s)) | None -> overflow in
-  let rounding () = match lookup av "rounding" with V_enum (_, v) -> v | _ -> wrong_value "rounding" in
+  let rounding () = enum_arg av "rounding" in
   let scale () = match int_arg av "scale" with n when n >= 0L && n <= 18L -> Int64.to_int n | _ -> -1 in
   match (rv, m) with
   | V_int a, "plus" -> integer_result (checked_add a (int_arg av "value"))
@@ -9454,7 +9562,7 @@ let builtin_method rv m av =
               go 0))
   | V_string a, "to_string" -> V_string a
   | V_string a, "to_symbols" -> list_of (fun r -> V_symbol r) (symbols_of a)
-  | V_string a, "to_bytes" -> V_bytes a
+  | V_string a, "to_bytes" -> v_bytes a
   | V_string a, "to_integer" -> (
       match if number_text false a then Int64.of_string_opt a else None with
       | Some n -> V_ok (V_int n)
@@ -9520,18 +9628,37 @@ let builtin_method rv m av =
   | V_symbol a, "equals" -> V_bool (match lookup av "value" with V_symbol b -> String.equal a b | _ -> wrong_value "value")
   | V_symbol a, "to_string" -> V_string a
   | V_symbol a, "codes" -> list_of (fun c -> V_int (Int64.of_int c)) (codes_of a)
-  | V_bytes a, "length" -> V_int (Int64.of_int (String.length a))
-  | V_bytes a, "is_empty" -> V_bool (a = "")
+  | V_int a, "to_bytes" -> (
+      match bytes_of_integer a (enum_arg av "format") (enum_arg av "order") with
+      | Some bytes -> V_ok (v_bytes bytes)
+      | None -> V_error (V_builtin_error "ConversionError"))
+  | V_bytes a, "length" -> V_int (Int64.of_int a.h_length)
+  | V_bytes a, "is_empty" -> V_bool (a.h_length = 0)
   | V_bytes a, "get" ->
       let i = int_arg av "index" in
-      if i >= 0L && i < Int64.of_int (String.length a) then V_some (V_int (Int64.of_int (Char.code a.[Int64.to_int i]))) else V_none
-  | V_bytes a, "append" -> V_bytes (a ^ bytes_arg av "value")
-  | V_bytes a, "equals" -> V_bool (String.equal a (bytes_arg av "value"))
-  | V_bytes a, "to_integers" -> list_from (String.length a) (fun i -> V_int (Int64.of_int (Char.code a.[i])))
+      if i >= 0L && i < Int64.of_int a.h_length then V_some (V_int (Int64.of_int (held_byte a (Int64.to_int i)))) else V_none
+  | V_bytes a, "integer_at" -> (
+      match integer_in a (int_arg av "index") (enum_arg av "format") (enum_arg av "order") with Some n -> V_some (V_int n) | None -> V_none)
+  | V_bytes a, "slice" ->
+      let start = int_arg av "start" and length = int_arg av "length" in
+      if start < 0L || length < 0L || start > Int64.sub (Int64.of_int a.h_length) length then V_none
+      else V_some (v_bytes (held_part a (Int64.to_int start) (Int64.to_int length)))
+  | V_bytes a, "position_of" -> (
+      let b = bytes_arg av "value" and start = int_arg av "start" in
+      if start < 0L || start > Int64.of_int (a.h_length - b.h_length) then V_none
+      else match held_find a (held_text b) (Int64.to_int start) with -1 -> V_none | i -> V_some (V_int (Int64.of_int i)))
+  | V_bytes a, "xor" ->
+      let b = bytes_arg av "value" in
+      if a.h_length <> b.h_length then V_error (V_builtin_error "DifferentLengthsError")
+      else V_ok (v_bytes (String.init a.h_length (fun i -> Char.chr (held_byte a i lxor held_byte b i))))
+  | V_bytes a, "append" -> V_bytes (held_append a (bytes_arg av "value"))
+  | V_bytes a, "equals" -> V_bool (held_equal a (bytes_arg av "value"))
+  | V_bytes a, "to_integers" -> list_from a.h_length (fun i -> V_int (Int64.of_int (held_byte a i)))
   | V_bytes a, "to_hex" ->
-      let digit i = let b = Char.code a.[i / 2] in "0123456789abcdef".[if i mod 2 = 0 then b lsr 4 else b land 15] in
-      V_string (String.init (2 * String.length a) digit)
+      let digit i = let b = held_byte a (i / 2) in "0123456789abcdef".[if i mod 2 = 0 then b lsr 4 else b land 15] in
+      V_string (String.init (2 * a.h_length) digit)
   | V_bytes a, "to_string" ->
+      let a = held_text a in
       if String.is_valid_utf_8 a && not (String.contains a '\000') then V_ok (V_string a)
       else V_error (V_builtin_error "ConversionError")
   | V_path a, "join" -> (
@@ -9993,12 +10120,13 @@ let rec json_write (u : unions) ~(count : int -> unit) (b : Buffer.t) (t : ty) (
    Memory: every value on the heap (a text, a list's items, a map's arrays, a declared
    error's fields) comes from vex_alloc, behind a vex_Head holding its counter. A text
    written in the code is a static VEX_TEXT, whose counter says it is never freed. A
-   variable holding a list, a map or a set hands it over at its last use rather than
+   variable holding a list, a map, a set or bytes hands it over at its last use rather than
    sharing it (see Last uses), so append and with can change in place a value that nothing
    else uses. *)
 
-(* A C string literal. *)
-let c_literal (s : string) : string =
+(* A C string literal. Those of a text are UTF-8 and stay as they are, and bytes over 127 are
+   escaped: clang warns of a literal that is not UTF-8. *)
+let c_literal_of ~bytes (s : string) : string =
   let b = Buffer.create (String.length s + 2) in
   Buffer.add_char b '"';
   String.iter
@@ -10008,11 +10136,12 @@ let c_literal (s : string) : string =
       | '\n' -> Buffer.add_string b "\\n"
       | '\t' -> Buffer.add_string b "\\t"
       | '?' -> Buffer.add_string b "\\?"
-      | c when Char.code c < 32 -> Buffer.add_string b (sprintf "\\%03o" (Char.code c))
+      | c when Char.code c < 32 || (bytes && Char.code c > 127) -> Buffer.add_string b (sprintf "\\%03o" (Char.code c))
       | c -> Buffer.add_char b c)
     s;
   Buffer.add_char b '"';
   Buffer.contents b
+let c_literal = c_literal_of ~bytes:false
 
 (* The tables of the HTTP server and client, for C: the names of the methods and of the
    headers, the codes and the texts of the statuses, by tag, and two messages. *)
@@ -10983,6 +11112,8 @@ let common_types out =
       output_result;
       T_result (T_integer, T_error "OverflowError");
       T_enum "Rounding";
+      T_enum "IntegerFormat";
+      T_enum "ByteOrder";
       T_list T_string;
       T_result (T_symbol, T_error "ConversionError");
       T_result (T_bytes, T_error "ConversionError");
@@ -11293,7 +11424,7 @@ and share_fn out t =
      | T_maybe _ | T_oneof _ | T_contract _ -> "  if (a.value) vex_retain(a.value);\n"
      | T_list _ -> "  if (a.items) vex_retain(a.items);\n"
      | T_map _ | T_set _ -> "  if (a.keys) vex_retain(a.keys);\n"
-     | T_bytes -> "  vex_retain(a.items);\n"
+     | T_bytes -> "  if (a.items) vex_retain(a.items);\n"
      | T_line_reader -> "  vex_retain(a.source);\n"
      | T_line -> "  a.text = vex_share(a.text);\n  vex_retain(a.source);\n"
      | T_file_writer -> "  vex_retain(a.handle);\n"
@@ -11372,7 +11503,7 @@ and release_fn out t =
         let held = "vex_payload_" ^ mangle t in
         bprintf out.bodies "\n__attribute__((cold, noinline)) static void %s(%s a) {\n%s}\n" held ct block;
         sprintf "  if (a.payload) %s(a);\n" held
-    | T_bytes -> "  if (vex_drop(a.items)) vex_free(a.items);\n"
+    | T_bytes -> "  if (a.items && vex_drop(a.items)) vex_free(a.items);\n"
     | T_line_reader -> "  vex_release_lines(a.source);\n"
     | T_line -> "  vex_release_text(a.text);\n  vex_release_lines(a.source);\n"
     (* The file is closed once its writer is no longer used. *)
@@ -11397,7 +11528,7 @@ and release_block out t block contents =
   end
 
 (* Whether a value of this type can be handed over by the variable holding it: a list, a
-   map or a set, or what holds one. The others are shared, which costs as little. *)
+   map, a set or bytes, or what holds one. The others are shared, which costs as little. *)
 let handed_over out t =
   let rec holds seen t =
     let name = mangle t in
@@ -11405,7 +11536,7 @@ let handed_over out t =
     &&
     let holds = holds (name :: seen) in
     match t with
-    | T_list _ | T_map _ | T_set _ -> true
+    | T_list _ | T_map _ | T_set _ | T_bytes -> true
     | T_maybe i -> holds i
     | T_result (v, _) -> holds v
     | T_entry (k, v) -> holds k || holds v
@@ -11415,7 +11546,7 @@ let handed_over out t =
   holds [] t
 
 (* The value of a variable, or of a field of one, given by its C place: the reader owns it.
-   A list, a map, a set or a Maybe leaves its place empty, which releasing does nothing
+   A list, a map, a set, bytes or a Maybe leaves its place empty, which releasing does nothing
    to, so the variable can still be released on every way out of the function. A record
    hands over each of its fields, and shares the others. *)
 let rec handing_over ?(apart = false) out t place =
@@ -11430,7 +11561,7 @@ and hand_over_fn out t =
     let field f ft = if counted out ft then sprintf "  r.%s = %s;\n" f (handing_over out ft ("a->" ^ f)) else "" in
     let body =
       match t with
-      | T_list _ -> "  a->items = 0;\n"
+      | T_list _ | T_bytes -> "  a->items = 0;\n"
       | T_map _ | T_set _ -> "  a->keys = 0;\n"
       | T_maybe _ -> "  a->value = 0;\n"
       | T_result (v, e) -> sprintf "  if (r.ok) r.value = %s;\n  else r.error = %s;\n" (handing_over out v "a->value") (sharing out e "a->error")
@@ -11790,7 +11921,7 @@ and gen_value fn (e : expr) =
   | Decimal_lit (d, s) ->
       sprintf "((vex_Decimal){ %s, %d })" (if d = Int64.min_int then "INT64_MIN" else sprintf "INT64_C(%Ld)" d) s
   | Symbol_lit r -> c_string r
-  | Bytes_lit b -> sprintf "vex_bytes_of(%d, %s)" (String.length b) (c_literal b)
+  | Bytes_lit b -> sprintf "vex_bytes_of(%d, %s)" (String.length b) (c_literal_of ~bytes:true b)
   | Text parts -> gen_text fn parts
   | Var name ->
       let t = ty_of fn e in
@@ -12168,6 +12299,9 @@ and gen_static fn e n m args =
       let l = fresh fn and r = fresh fn in
       sprintf "({ vex_List_Integer %s = %s; __auto_type %s = vex_Bytes_from_integers(%s); %s%s; })" l (gen fn a.value) r l
         (release fn (T_list T_integer) l) r
+  | "Bytes", "from_hex", [ a ] ->
+      let text = fresh fn and r = fresh fn in
+      sprintf "({ const char *%s = %s; __auto_type %s = vex_Bytes_from_hex(%s); %s%s; })" text (gen fn a.value) r text (release fn T_string text) r
   | "Test", "run", [ a ] ->
       test_runner fn.out;
       sprintf "vex_test_run(%s)" (gen fn a.value)
@@ -12268,6 +12402,10 @@ and gen_method fn e receiver m args =
   | T_list _, m, args -> gen_list_method fn e receiver m args
   | T_map (k, v), m, args -> gen_map_method fn receiver k v m args
   | T_set t, m, args -> gen_set_method fn receiver t m args
+  (* Bytes nothing else uses grow in place, so append is given theirs, and lent the value. *)
+  | T_bytes, "append", [ a ] ->
+      let x = fresh fn and y = fresh fn and r = fresh fn in
+      sprintf "({ vex_Bytes %s = %s; vex_Bytes %s = %s; vex_Bytes %s = vex_Bytes_append(%s, %s); %s%s; })" x (gen fn receiver) y (gen fn a.value) r x y (release fn T_bytes y) r
   | T_enum "HttpStatus", "code", [] -> sprintf "vex_HttpStatus_code(%s)" (gen fn receiver)
   | t, "message", [] when is_error t ->
       let x = fresh fn and r = fresh fn in
@@ -15001,7 +15139,7 @@ let ws_framed ws =
       ws.w_message <- 0;
       Buffer.reset ws.w_data;
       if ws.w_why = None then begin
-        (if not text then ws.w_ready <- Some (V_record ("WebSocketBytes", [ ("bytes", V_bytes data) ]))
+        (if not text then ws.w_ready <- Some (V_record ("WebSocketBytes", [ ("bytes", v_bytes data) ]))
          else
            match http_utf8 data with
            | Some t -> ws.w_ready <- Some (V_record ("WebSocketText", [ ("text", V_string t) ]))
@@ -16672,7 +16810,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   let join separator texts = build_text separator texts; String.concat separator texts in
   (* What a value holds, in items, or in groups of 4 characters. *)
   let size = function
-    | V_string s | V_symbol s | V_bytes s | V_path s -> (String.length s / 4) + 1
+    | V_string s | V_symbol s | V_path s -> (String.length s / 4) + 1
+    | V_bytes h -> (h.h_length / 4) + 1
     | (V_list _ | V_map _ | V_set _) as v -> count_items v
     | V_http_request { r_body = s; _ } | V_http_response { s_body = s; _ } -> (String.length s / 4) + 1
     | _ -> 0
@@ -16681,12 +16820,15 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   let count_call m rv av =
     count_given av;
     match (rv, m) with
-    | _, ("is_empty" | "first" | "starts_with" | "ends_with") | (V_bytes _ | V_list _ | V_map _ | V_set _), ("get" | "length" | "last" | "has") | (V_string _ | V_symbol _ | V_path _), "to_string" | V_string _, "to_bytes" -> ()
+    | _, ("is_empty" | "first" | "starts_with" | "ends_with") | (V_bytes _ | V_list _ | V_map _ | V_set _), ("get" | "length" | "last" | "has") | V_bytes _, ("integer_at" | "slice") | (V_string _ | V_symbol _ | V_path _), "to_string" | V_string _, "to_bytes" -> ()
     (* A text read symbol by symbol, then given as a list, each item with its own text. *)
     | V_string s, "length" -> read (2 * String.length s)
-    | V_string s, ("to_symbols" | "split") | V_symbol s, "codes" | V_bytes s, "to_integers" ->
+    | V_string s, ("to_symbols" | "split") | V_symbol s, "codes" ->
         read (2 * String.length s);
         build ~each:64 (String.length s)
+    | V_bytes h, "to_integers" ->
+        read (2 * h.h_length);
+        build ~each:64 h.h_length
     | V_map _, "entries" -> read (size rv); build ~each:144 (size rv)
     (* What it already has is shared, but for a few arrays: see Items. *)
     | (V_list _ | V_map _ | V_set _), ("append" | "with") -> read (min 32 (size rv))
@@ -16696,7 +16838,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   let count_result m v =
     match (m, match v with V_ok v -> v | v -> v) with
     | ("to_string" | "to_bytes" | "text" | "body"), _ -> ()
-    | _, (V_string s | V_bytes s | V_path s) -> build (String.length s)
+    | _, (V_string s | V_path s) -> build (String.length s)
+    | _, V_bytes h | "slice", V_some (V_bytes h) -> build h.h_length
     | ("append" | "with"), v -> build ~each:24 (min 32 (size v))
     | _, ((V_list _ | V_set _) as v) -> build ~each:8 (size v)
     | _, (V_map _ as v) -> build ~each:16 (size v)
@@ -16725,9 +16868,12 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     if checking then read 1;
     match (a, b) with
     | V_int x, V_int y -> Int64.equal x y
-    | (V_string x, V_string y | V_symbol x, V_symbol y | V_bytes x, V_bytes y | V_path x, V_path y) ->
+    | (V_string x, V_string y | V_symbol x, V_symbol y | V_path x, V_path y) ->
         if checking then read (String.length x / 32);
         String.equal x y
+    | V_bytes x, V_bytes y ->
+        if checking then read (x.h_length / 32);
+        held_equal x y
     | V_enum (x, v), V_enum (y, w) -> String.equal v w && String.equal x y
     | V_decimal (da, sa), V_decimal (db, sb) -> decimal_compare (da, sa) (db, sb) = 0
     | V_float x, V_float y -> x = y
@@ -16913,7 +17059,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | T_decimal, V_decimal (d, s) -> decimal_text (d, s)
     | T_string, V_string s -> join "" [ "\""; s; "\"" ]
     | T_symbol, V_symbol s -> "Symbol(value = \"" ^ s ^ "\")"
-    | T_bytes, V_bytes b -> bytes_text b
+    | T_bytes, V_bytes b -> bytes_text (held_text b)
     | T_boolean, V_bool b -> if b then "Boolean.True" else "Boolean.False"
     | T_nothing, _ -> "Nothing"
     | _, V_quantity (n, value, unit) -> sprintf "%s(value = %Ld, unit = %sUnit.%s)" n value n unit
@@ -16967,7 +17113,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | Float f -> V_float f
     | Decimal_lit (d, s) -> V_decimal (d, s)
     | Symbol_lit s -> V_symbol s
-    | Bytes_lit b -> V_bytes b
+    | Bytes_lit b -> v_bytes b
     | Text parts ->
         let text = function
           | Lit s -> s
@@ -17175,7 +17321,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
               build ~each:64 (String.length url);
               read (if names > 10_000 then max_int else names * names)
             end;
-            V_http_request (http_request_new m url body tls)
+            V_http_request (http_request_new m url (held_text body) tls)
         | _ -> failwith "HttpRequest")
     | "Stop" -> V_stop { fired = false; on_signal = false; servers = [] }
     | "WebSocketRoom" -> (
@@ -17328,7 +17474,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | "path" -> V_string r.r_path
         | "query" -> pairs r.r_query
         | "headers" -> pairs r.r_headers
-        | "body" -> V_bytes r.r_body
+        | "body" -> v_bytes r.r_body
         | "text" -> ( match http_utf8 r.r_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
         | "with_header" -> (
             match (arg "name", arg "value") with
@@ -17345,7 +17491,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         match m with
         | "status" -> V_enum ("HttpStatus", r.s_status)
         | "headers" -> map_of (List.map (fun (k, v) -> (V_string k, V_string v)) r.s_headers)
-        | "body" -> V_bytes r.s_body
+        | "body" -> v_bytes r.s_body
         | "text" -> ( match http_utf8 r.s_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
         | "with_header" -> (
             match (arg "name", arg "value") with
@@ -17360,7 +17506,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         match m with
         | "receive" -> ws_receive ws (within ())
         | "send" -> ( match arg "text" with V_string t -> ws_send ws 1 t (within ()) | _ -> failwith "send")
-        | "send_bytes" -> ( match arg "bytes" with V_bytes b -> ws_send ws 2 b (within ()) | _ -> failwith "send_bytes")
+        | "send_bytes" -> ( match arg "bytes" with V_bytes b -> ws_send ws 2 (held_text b) (within ()) | _ -> failwith "send_bytes")
         | "close" -> (
             match (arg "code", arg "reason") with
             | V_int code, V_string reason ->
@@ -17384,8 +17530,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_tcp_connection c -> (
         let within = total_of (arg "within") in
         match m with
-        | "send" -> ( match arg "bytes" with V_bytes b -> given (fun () -> V_nothing) (tcp_send c b within) | _ -> failwith "send")
-        | "receive" -> given (function Some b -> V_some (V_bytes b) | None -> V_none) (tcp_receive c `Some within)
+        | "send" -> ( match arg "bytes" with V_bytes b -> given (fun () -> V_nothing) (tcp_send c (held_text b) within) | _ -> failwith "send")
+        | "receive" -> given (function Some b -> V_some (v_bytes b) | None -> V_none) (tcp_receive c `Some within)
         | "receive_exactly" | "receive_until" ->
             let what =
               match (m, List.map snd (List.filter (fun (n, _) -> n = "length" || n = "byte") av)) with
@@ -17393,7 +17539,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
               | _, [ V_int byte ] -> `Until (byte, total_of (arg "max_size"))
               | _ -> failwith m
             in
-            given (fun b -> V_bytes (Option.get b)) (tcp_receive c what within)
+            given (fun b -> v_bytes (Option.get b)) (tcp_receive c what within)
         | "secure" -> ( match arg "tls" with V_tls trust -> given (fun c -> V_tcp_connection c) (tcp_secure c trust within) | _ -> failwith "secure")
         | _ -> failwith ("TcpConnection." ^ m))
     | V_stop s when m = "now" ->
@@ -17435,7 +17581,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | _ -> (
             match (lookup av "content", lookup av "content_type") with
             | V_bytes b, V_string t ->
-                V_http_response { s_status = status; s_broken = not (http_content_type_valid t); s_headers = [ ("content-type", t) ]; s_body = b; s_open = None }
+                V_http_response { s_status = status; s_broken = not (http_content_type_valid t); s_headers = [ ("content-type", t) ]; s_body = held_text b; s_open = None }
             | _ -> failwith "bytes"))
     | "Output", "log", [ a ] -> (
         wait_for Output;
@@ -17465,6 +17611,13 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         let within = total_of (eval env a.value) in
         Effect.perform (Wait (Time (limit_end within)));
         V_nothing
+    | "Bytes", "from_hex", [ a ] -> (
+        match eval env a.value with
+        | V_string s ->
+            read (String.length s);
+            build (String.length s / 2);
+            bytes_of_hex s
+        | _ -> failwith "Bytes.from_hex")
     | ("Symbol" | "Bytes" | "Path"), _, [ a ] -> (
         let items, count = match eval env a.value with V_list (items, n) -> (items, n) | _ -> failwith m in
         read count;
@@ -17507,7 +17660,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "Random", "bytes", [ a ] -> (
         match eval env a.value with
         | V_int n when n < 0L -> error "NegativeLengthError"
-        | V_int n -> V_ok (V_bytes (random_bytes n))
+        | V_int n -> V_ok (v_bytes (random_bytes n))
         | _ -> failwith "Random.bytes")
     | "Random", "pick", [ a ] -> (
         match eval env a.value with
@@ -17569,7 +17722,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | Ok s when String.is_valid_utf_8 s && not (String.contains s '\000') -> V_ok (V_string s)
         | Ok _ -> error "NotUtf8TextError"
         | Error name -> error name)
-    | V_file p, "bytes" -> ( match fs_read p with Ok s -> V_ok (V_bytes s) | Error name -> error name)
+    | V_file p, "bytes" -> ( match fs_read p with Ok s -> V_ok (v_bytes s) | Error name -> error name)
     | V_file p, "create" -> done_ (fs_create p (text "content"))
     | V_file p, "overwrite" -> done_ (fs_overwrite p (text "content"))
     | V_file p, "append" -> done_ (fs_append p (text "content"))

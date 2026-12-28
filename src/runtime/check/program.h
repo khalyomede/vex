@@ -31,6 +31,7 @@ enum {
   VEX_KIND_NegativePeriodError, VEX_KIND_MissingDayError, VEX_KIND_SkippedTimeError,
   VEX_KIND_RepeatedTimeError, VEX_KIND_InvalidCertificateError, VEX_KIND_CertificateError,
   VEX_KIND_TlsProtocolError, VEX_KIND_RedirectError, VEX_KIND_ConnectionBusyError,
+  VEX_KIND_DifferentLengthsError,
 };
 static int vex_output_error_kind(int code) { return code; }
 static const char *vex_error_message(VexError e) { return e.payload; }
@@ -64,6 +65,8 @@ RESULT(Maybe_String, vex_Maybe_String);
 RESULT(Maybe_Line, vex_Maybe_Line);
 RESULT(Maybe_InputLine, vex_Maybe_InputLine);
 TAG(Rounding);
+TAG(IntegerFormat);
+TAG(ByteOrder);
 
 /* Quantities (see quantities in vexc.ml): their units are counted from 1. */
 #define QUANTITY(Name) \

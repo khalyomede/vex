@@ -1,0 +1,128 @@
+platform console
+
+from vex import Bytes
+from vex import DifferentLengthsError
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Search {
+    text: String
+    part: String
+    start: Integer
+}
+
+type Mask {
+    bytes: Bytes
+}
+
+type Part {
+    start: Integer
+    length: Integer
+}
+
+type Digits {
+    text: String
+}
+
+function (search: Search) shown(): String {
+    return match search.text.to_bytes().position_of(value = search.part.to_bytes(), start = search.start) {
+        Maybe.Some(position: Integer) -> "${position}"
+        Maybe.None -> "none"
+    }
+}
+
+function (part: Part) of(bytes: Bytes): String {
+    return match bytes.slice(start = part.start, length = part.length) {
+        Maybe.Some(some: Bytes) -> some.to_hex()
+        Maybe.None -> "none"
+    }
+}
+
+function (mask: Mask) on(bytes: Bytes): String {
+    return match bytes.xor(value = mask.bytes) {
+        Result.Ok(masked: Bytes) -> masked.to_hex()
+        Result.Error(error: DifferentLengthsError) -> error.message()
+    }
+}
+
+function (digits: Digits) read(): String {
+    return match Bytes.from_hex(text = digits.text) {
+        Result.Ok(bytes: Bytes) -> bytes.to_hex()
+        Result.Error -> "no"
+    }
+}
+
+variable five: Bytes = Bytes(value = [1, 2, 3, 4, 5])
+
+// All there, or none of it. The largest numbers must not wrap around.
+variable parts: String = [
+    Part(start = 0, length = 5),
+    Part(start = 1, length = 3),
+    Part(start = 4, length = 1),
+    Part(start = 5, length = 0),
+    Part(start = 0, length = 0),
+    Part(start = 0, length = 6),
+    Part(start = 5, length = 1),
+    Part(start = 6, length = 0),
+    Part(start = -1, length = 1),
+    Part(start = 2, length = -1),
+    Part(start = 9223372036854775807, length = 9223372036854775807),
+    Part(start = 1, length = 9223372036854775807)
+].map(with = function (part: Part): String {
+    return part.of(bytes = five)
+}).join(separator = ", ")
+
+// The last ones start again after a partial match, also with more than 32 bytes to find.
+variable searches: String = [
+    Search(text = "title.pages.", part = ".", start = 0),
+    Search(text = "title.pages.", part = ".", start = 5),
+    Search(text = "title.pages.", part = ".", start = 6),
+    Search(text = "title.pages.", part = ".", start = 12),
+    Search(text = "title.pages.", part = "", start = 12),
+    Search(text = "title.pages.", part = "", start = 13),
+    Search(text = "title.pages.", part = "", start = -1),
+    Search(text = "title.pages.", part = "title.pages.", start = 0),
+    Search(text = "title.pages.", part = "title.pages.!", start = 0),
+    Search(text = "title.pages.", part = "s.", start = 9223372036854775807),
+    Search(text = "", part = "", start = 0),
+    Search(text = "", part = "a", start = 0),
+    Search(text = "aaab", part = "aab", start = 0),
+    Search(text = "abababac", part = "ababac", start = 0),
+    Search(text = "aabaabaaab", part = "aabaaab", start = 0),
+    Search(text = "aabaabaaab", part = "aabaaab", start = 4),
+    Search(text = "abcabcabcabcabcabcabcabcabcabcabcabcabd", part = "abcabcabcabcabcabcabcabcabcabcabcabd", start = 0)
+].map(with = function (search: Search): String {
+    return search.shown()
+}).join(separator = ", ")
+
+// The masked "Hello" of RFC 6455, then its text again.
+variable mask: Mask = Mask(bytes = Bytes(value = [55, 250, 33, 61, 55]))
+
+variable masks: String = [
+    mask.on(bytes = "Hello".to_bytes()),
+    mask.on(bytes = Bytes(value = [127, 159, 77, 81, 88])),
+    Mask(bytes = Bytes(value = [])).on(bytes = Bytes(value = [])),
+    mask.on(bytes = "Hell".to_bytes())
+].join(separator = ", ")
+
+// The base 16 of "foobar", as RFC 4648 writes it, then what is no hexadecimal text.
+variable texts: String = ["666F6F626172", "666f6F626172", "", "00", "f", "0x10", "00 10", "0g", "g0", "é", "-1"].map(with = function (text: String): String {
+    return Digits(text = text).read()
+}).join(separator = ", ")
+
+variable printed: Result<Nothing, OutputError> = await Output.log(message = """
+    ${parts}
+    ${searches}
+    ${masks}
+    ${texts}
+    """)
+
+return match printed {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

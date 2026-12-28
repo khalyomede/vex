@@ -16,6 +16,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 - [Loops](#loops)
 - [Values](#values)
 - [Dates and times](#dates-and-times)
+- [Bytes](#bytes)
 - [Formatting and comments](#formatting-and-comments)
 - [Files and folders](#files-and-folders)
 - [JSON](#json)
@@ -132,6 +133,22 @@ All of 2026-12-28. How they work is in the [README](README.md#dates-and-times), 
 - **7 days do not equal 1 week**: two periods are equal when they are written the same. A month has no number of days to compare.
 - **A text that is no date gives a `JsonTypeError`**, which says the form it must have. Refused: an error of its own, which would ask one more arm of every match on a `JsonError`.
 - **A limit is told in milliseconds, or in microseconds when it is not a whole number of them**, so its message is always exact.
+
+## Bytes
+
+All of 2026-12-28. [Their spec](spec/0005-bytes-functions.md) has the rules.
+
+- **One `integer_at` with a `format`**, an enumerable of the five sizes, and writing a number uses the same one. Refused: a function for each size, like `unsigned_32_at`, ten in all for the same rules.
+- **The order of the bytes is always written**: networks and files do not use the same one, so neither can be a default.
+- **A number becomes bytes with `number.to_bytes(...)`**, like `text.to_bytes()` and `number.to_month()`. Refused: `Bytes.from_integer`, one letter away from `Bytes.from_integers`, which makes one byte of each number.
+- **A number that does not fit is a `ConversionError`**, like in `Bytes.from_integers`. Refused: an `OverflowError`, which says that a number is too large, and -1 in an unsigned format is not.
+- **What is not there is a `Maybe`, a mistake is a `Result`.** `integer_at`, `slice` and `position_of` give `Maybe.None`, like `get`. `xor` on two lengths gives a `DifferentLengthsError`: nothing is missing, and `Maybe.None` would not say why.
+- **`position_of` looks for `Bytes`**, one or several in a row, so it finds a line break of two bytes too. Refused: a number, which needs a rule for 300. It stays next to `receive_until`, which only works on a connection: a message of PostgreSQL already received holds names that end with a 0.
+- **`slice` takes a `start` and a `length`**, like `receive_exactly`, with nothing to guess. Refused: the position where it stops, which saves a `minus` after `position_of`, but leaves out the byte at this position, which has to be learned.
+- **`Bytes.from_hex` reads capitals too**: `FF` and `ff` are the same digits, and many standards write the first. Anything else is refused, also a space or a `0x`.
+- **`xor` is public**, since the client of any database that proves a password needs it. Refused: keeping it inside `vexc`.
+- **`append` grows in place**, like for a list, also with `vexc --run`: a connection read until its end took 2.6 s for 50 MB. Refused: a `slice` that shares the memory, since a small part would keep a large message alive.
+- **No floats yet** on 4 and 8 bytes: PostgreSQL sends its numbers as texts. They can come with a real use.
 
 ## Formatting and comments
 

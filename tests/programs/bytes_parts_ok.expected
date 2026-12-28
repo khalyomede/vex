@@ -1,0 +1,5 @@
+0102030405, 020304, 05, , , none, none, none, none, none, none, none
+5, 5, 11, none, 12, none, none, 0, none, none, 0, none, 1, 2, 3, none, 3
+7f9f4d5158, 48656c6c6f, , The lengths are different: both must have as many bytes.
+666f6f626172, 666f6f626172, , 00, no, no, no, no, no, no, no
+exit 0

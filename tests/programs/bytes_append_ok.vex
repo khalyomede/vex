@@ -1,0 +1,115 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Integer
+from vex import JsonBodyError
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+// Bytes that nothing else uses grow in place, and the others must never change.
+// ends within 8000 ms
+type Received {
+    parts: Integer
+    bytes: Bytes
+}
+
+type Book {
+    pages: Integer
+}
+
+union ShowError {
+    JsonBodyError
+    OutputError
+    OverflowError
+}
+
+// A million small parts, in a field: 20 seconds when each one copied all the others.
+function (received: Received) all(part: Bytes): Result<Bytes, OverflowError> {
+    return match received.parts.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable left: Integer = try received.parts.minus(value = 1)
+
+            return again Received(parts = left, bytes = received.bytes.append(value = part)).all(part = part)
+        }
+        Boolean.False -> Result.Ok(value = received.bytes)
+    }
+}
+
+// The same in an async function, as a connection read until its end.
+async function (received: Received) wait(before: Bytes, part: Bytes): Result<Bytes, OverflowError> {
+    variable paused: Nothing = await Clock.sleep(duration = Duration(value = 0, unit = DurationUnit.Seconds))
+
+    variable came: Maybe<Bytes> = match before.length().is_less_than(value = received.parts) {
+        Boolean.True -> Maybe.Some(value = part)
+        Boolean.False -> Maybe.None
+    }
+
+    return match came {
+        Maybe.Some(bytes: Bytes) -> {
+            return again await received.wait(before = before.append(value = bytes), part = part)
+        }
+        Maybe.None -> Result.Ok(value = before)
+    }
+}
+
+async function (received: Received) show(): Result<Nothing, ShowError> {
+    // Two values from the same one, which stays as it was, before and after it grew.
+    variable start: Bytes = Bytes(value = [1]).append(value = Bytes(value = [2]))
+    variable left: Bytes = start.append(value = Bytes(value = [3]))
+    variable right: Bytes = start.append(value = Bytes(value = [4, 5]))
+    variable twice: Bytes = right.append(value = right)
+    variable longer: Bytes = twice.append(value = left).append(value = Bytes(value = []))
+
+    variable shown: String = [start, left, right, twice, longer].map(with = function (bytes: Bytes): String {
+        return bytes.to_hex()
+    }).join(separator = ", ")
+
+    // Those kept in a list, a part taken before, and an item that grew.
+    variable kept: List<Bytes> = [longer, longer.append(value = start)]
+
+    variable lengths: String = kept.append(value = left).map(with = function (bytes: Bytes): String {
+        return bytes.append(value = bytes).length().to_string()
+    }).join(separator = ", ")
+
+    variable unchanged: String = kept.map(with = function (bytes: Bytes): String {
+        return bytes.length().to_string()
+    }).join(separator = ", ")
+
+    // The JSON of a body is read right where it is.
+    variable opening: String = """
+        {"pages":4
+        """
+
+    variable body: Bytes = opening.to_bytes().append(value = "12".to_bytes()).append(value = "}".to_bytes())
+    variable response: Book = try HttpResponse.bytes(status = HttpStatus.Ok, content = body, content_type = "application/json").json<Book>()
+    variable many: Bytes = try received.all(part = Bytes(value = [7, 8, 9]))
+    variable count: Integer = many.length()
+    variable waited: Bytes = try await received.wait(before = Bytes(value = []), part = Bytes(value = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]))
+    variable waited_count: Integer = waited.length()
+
+    return await Output.log(message = """
+        ${shown}
+        ${lengths}, still ${unchanged}
+        ${response.pages} pages
+        ${count} and ${waited_count} bytes
+        """)
+}
+
+variable printed: Result<Nothing, ShowError> = await Received(parts = 1000000, bytes = Bytes(value = [])).show()
+
+return match printed {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

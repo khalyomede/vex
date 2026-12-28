@@ -1,0 +1,84 @@
+platform console
+
+from vex import Boolean
+from vex import ByteOrder
+from vex import Bytes
+from vex import ConversionError
+from vex import Integer
+from vex import IntegerFormat
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+// Bytes are another kind of value than texts in a browser, also when they grow in place.
+type Message {
+    bytes: Bytes
+}
+
+union ReadError {
+    ConversionError
+    OutputError
+    OverflowError
+}
+
+function (message: Message) grown(left: Integer): Result<Bytes, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable next: Integer = try left.minus(value = 1)
+
+            return again Message(bytes = message.bytes.append(value = Bytes(value = [200, 0]))).grown(left = next)
+        }
+        Boolean.False -> Result.Ok(value = message.bytes)
+    }
+}
+
+function (message: Message) number(index: Integer): String {
+    return match message.bytes.integer_at(index = index, format = IntegerFormat.Signed16, order = ByteOrder.LittleEndian) {
+        Maybe.Some(number: Integer) -> "${number}"
+        Maybe.None -> "none"
+    }
+}
+
+function (message: Message) end(): String {
+    return match message.bytes.position_of(value = Bytes(value = [0, 255]), start = 3) {
+        Maybe.Some(position: Integer) -> "${position}"
+        Maybe.None -> "none"
+    }
+}
+
+function (message: Message) part(): String {
+    return match message.bytes.slice(start = 1, length = 3) {
+        Maybe.Some(part: Bytes) -> part.to_hex()
+        Maybe.None -> "none"
+    }
+}
+
+async function (message: Message) show(): Result<Nothing, ReadError> {
+    variable many: Bytes = try message.grown(left = 100000)
+    variable read: Message = Message(bytes = many.append(value = Bytes(value = [255])))
+    variable length: Integer = many.length()
+    variable number: String = read.number(index = 1)
+    variable last: String = read.number(index = 200001)
+    variable end: String = read.end()
+    variable part: String = read.part()
+    variable written: Bytes = try -2.to_bytes(format = IntegerFormat.Signed64, order = ByteOrder.BigEndian)
+    variable read_again: Bytes = try Bytes.from_hex(text = written.to_hex())
+    variable same: Boolean = read_again.equals(value = written)
+    variable original: String = message.bytes.to_hex()
+
+    return await Output.log(message = """
+        ${length} bytes, ${number}, ${last}, ${end}, ${part}
+        ${same}, ${original}
+        """)
+}
+
+variable shown: Result<Nothing, ReadError> = await Message(bytes = Bytes(value = [128])).show()
+
+return match shown {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

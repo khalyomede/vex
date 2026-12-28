@@ -1,0 +1,41 @@
+platform console
+
+from vex import Boolean
+from vex import ByteOrder
+from vex import Bytes
+from vex import Error
+from vex import Integer
+from vex import IntegerFormat
+from vex import Maybe
+from vex import Result
+from vex import String
+
+type MagicError implements Error {
+    found: Integer
+}
+
+function (error: MagicError) message(): String {
+    return "${error.found} does not start a ZIP file"
+}
+
+// Checked while compiling, since its bytes are written in the code.
+type Archive {
+    content: Bytes
+}
+
+function Archive.new(content: Bytes): Result<Archive, MagicError> {
+    variable found: Integer = match content.integer_at(index = 0, format = IntegerFormat.Unsigned32, order = ByteOrder.LittleEndian) {
+        Maybe.Some(number: Integer) -> number
+        Maybe.None -> 0
+    }
+
+    return match found.equals(value = 67324752) {
+        Boolean.True -> Result.Ok(value = Archive { content = content.append(value = Bytes(value = [0])) })
+        Boolean.False -> Result.Error(value = MagicError(found = found))
+    }
+}
+
+variable good: Archive = Archive(content = Bytes(value = [80, 75, 3, 4]))
+variable bad: Archive = Archive(content = Bytes(value = [4, 3, 75, 80]))
+
+return 0

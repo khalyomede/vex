@@ -159,8 +159,8 @@ static int vex_body_more(vex_Body *B, vex_Wire *wire, char *after, size_t size, 
   return vex_body_take(B, rest, *end);
 }
 /* The whole body, given to the program. A 0 follows it, so request.json<Book>() reads it where
-   it is: the room of its block, 0 for any other Bytes, says so (but over 4 GB, where it does
-   not fit). */
+   it is: the room of its block, 0 unless a 0 follows the bytes, says so (but over 4 GB, where
+   it does not fit). */
 static vex_Bytes vex_body_give(vex_Body *B) {
   size_t length = (size_t)B->bytes.length;
   if (B->room > length) vex_body_resize(B, length);

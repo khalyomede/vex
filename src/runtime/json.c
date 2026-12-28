@@ -887,8 +887,9 @@ __attribute__((unused)) static int vex_json_parse(const char *text, void *out, c
 }
 /* request.json<Book>(), once vex_http_json_ok said that the body is UTF-8; alone is whether
    nothing else uses the request. A body that came from the network is read where it is, since
-   a 0 follows it (see vex_body_give). One that the program made has none: its block grows by
-   one byte when nothing else uses it either, and it is read in a copy otherwise. */
+   a 0 follows it (see vex_body_give), and so is one that append made. The others have none:
+   their block grows by one byte when nothing else uses it either, and they are read in a copy
+   otherwise. */
 __attribute__((unused)) static int vex_json_parse_body(vex_Bytes *body, int alone, void *out, const vex_JsonType *t, VexError *err) {
   size_t length = (size_t)body->length;
   const char *copy = 0;

@@ -1,0 +1,14 @@
+Unsigned16, big endian: 0000 is 0, 0001 is 1, 0102 is 258, 8000 is 32768, ffff is 65535, -1 does not fit, 65536 does not fit
+Signed16, big endian: 8000 is -32768, fffe is -2, 0000 is 0, 0102 is 258, 7fff is 32767, -32769 does not fit, 32768 does not fit
+Unsigned32, big endian: 00000000 is 0, 01020304 is 16909060, 80000000 is 2147483648, ffffffff is 4294967295, -1 does not fit, 4294967296 does not fit
+Signed32, big endian: 80000000 is -2147483648, fffffffe is -2, 01020304 is 16909060, 7fffffff is 2147483647, -2147483649 does not fit, 2147483648 does not fit
+Signed64, big endian: 8000000000000000 is -9223372036854775808, fffffffffffffffe is -2, 0102030405060708 is 72623859790382856, 7fffffffffffffff is 9223372036854775807
+Unsigned16, little endian: 0000 is 0, 0100 is 1, 0201 is 258, 0080 is 32768, ffff is 65535, -1 does not fit, 65536 does not fit
+Signed16, little endian: 0080 is -32768, feff is -2, 0000 is 0, 0201 is 258, ff7f is 32767, -32769 does not fit, 32768 does not fit
+Unsigned32, little endian: 00000000 is 0, 04030201 is 16909060, 00000080 is 2147483648, ffffffff is 4294967295, -1 does not fit, 4294967296 does not fit
+Signed32, little endian: 00000080 is -2147483648, feffffff is -2, 04030201 is 16909060, ffffff7f is 2147483647, -2147483649 does not fit, 2147483648 does not fit
+Signed64, little endian: 0000000000000080 is -9223372036854775808, feffffffffffffff is -2, 0807060504030201 is 72623859790382856, ffffffffffffff7f is 9223372036854775807
+PostgreSQL: 8, 80877103, 1234, 5679
+a ZIP, then a WAV: 67324752, 44100
+all there or nothing: nothing, nothing, nothing, nothing, nothing, 34440615471, nothing, nothing
+exit 0

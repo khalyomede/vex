@@ -4,7 +4,7 @@ byte by byte: <one|>, <two|>, The connection ended before the byte 10 came. The 
 it ends in the middle: The connection ended after 3 of the 7 bytes. <abc>, then the end. The connection ended after 0 of the 1 bytes.
 too late: Nothing was received within 150 milliseconds. Only 0 of the 7 bytes came within 150 milliseconds. The byte 0 did not come within 150 milliseconds. Nothing was received within 0 milliseconds. sent, <ab>
 too large: The byte 10 is not in the first 4 bytes. The byte 33 is not in the first 1 byte. <+OK.|>
-wrong numbers: The length is negative: a length counts something, from 0. The value cannot be converted: a text that is not a number, a date, a time or a timezone, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. <+OK>
+wrong numbers: The length is negative: a length counts something, from 0. The value cannot be converted: a text that is not a number, a date, a time, a timezone or hexadecimal digits, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. <+OK>
 reset: <ab>, sent, <c>, then: The connection was lost: the other side ended it. The connection was lost: the other side ended it.
 3 MB each way: sent, the same came back
 two tasks receive: Another task already receives on this connection. Another task already receives on this connection. Another task sends or receives on this connection, so TLS cannot start. sent, <hello>, <, you>

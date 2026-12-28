@@ -1,0 +1,119 @@
+platform console
+
+from vex import ByteOrder
+from vex import Bytes
+from vex import Integer
+from vex import IntegerFormat
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Case {
+    title: String
+    format: IntegerFormat
+    numbers: List<Integer>
+}
+
+type Place {
+    bytes: Bytes
+    format: IntegerFormat
+    order: ByteOrder
+}
+
+function (place: Place) read(index: Integer): String {
+    return match place.bytes.integer_at(index = index, format = place.format, order = place.order) {
+        Maybe.Some(number: Integer) -> "${number}"
+        Maybe.None -> "nothing"
+    }
+}
+
+// A number written, then read again between two other bytes.
+function (case: Case) both(number: Integer, order: ByteOrder): String {
+    return match number.to_bytes(format = case.format, order = order) {
+        Result.Ok(bytes: Bytes) -> {
+            variable hex: String = bytes.to_hex()
+            variable around: Bytes = Bytes(value = [170]).append(value = bytes).append(value = Bytes(value = [187]))
+            variable read: String = Place(bytes = around, format = case.format, order = order).read(index = 1)
+
+            yield "${hex} is ${read}"
+        }
+        Result.Error -> "${number} does not fit"
+    }
+}
+
+function (case: Case) all(order: ByteOrder): String {
+    return case.numbers.map(with = function (number: Integer): String {
+        return case.both(number = number, order = order)
+    }).join(separator = ", ")
+}
+
+// The smallest and the largest, then one more than each.
+variable cases: List<Case> = [
+    Case(title = "Unsigned16", format = IntegerFormat.Unsigned16, numbers = [0, 1, 258, 32768, 65535, -1, 65536]),
+    Case(title = "Signed16", format = IntegerFormat.Signed16, numbers = [-32768, -2, 0, 258, 32767, -32769, 32768]),
+    Case(title = "Unsigned32", format = IntegerFormat.Unsigned32, numbers = [0, 16909060, 2147483648, 4294967295, -1, 4294967296]),
+    Case(title = "Signed32", format = IntegerFormat.Signed32, numbers = [-2147483648, -2, 16909060, 2147483647, -2147483649, 2147483648]),
+    Case(title = "Signed64", format = IntegerFormat.Signed64, numbers = [-9223372036854775808, -2, 72623859790382856, 9223372036854775807])
+]
+
+// The SSLRequest of PostgreSQL's documentation: its length, 8, then 80877103, which is 1234
+// and 5679 on 2 bytes each.
+variable request: Bytes = Bytes(value = [0, 0, 0, 8, 4, 210, 22, 47])
+variable large: Place = Place(bytes = request, format = IntegerFormat.Signed32, order = ByteOrder.BigEndian)
+variable small: Place = Place(bytes = request, format = IntegerFormat.Unsigned16, order = ByteOrder.BigEndian)
+variable postgresql: String = [large.read(index = 0), large.read(index = 4), small.read(index = 4), small.read(index = 6)].join(separator = ", ")
+
+// How a ZIP file starts, and the 44100 of a WAV file, both in little endian.
+variable zip: Place = Place(bytes = Bytes(value = [80, 75, 3, 4]), format = IntegerFormat.Unsigned32, order = ByteOrder.LittleEndian)
+variable wav: Place = Place(bytes = Bytes(value = [68, 172, 0, 0]), format = IntegerFormat.Unsigned32, order = ByteOrder.LittleEndian)
+variable files: String = [zip.read(index = 0), wav.read(index = 0)].join(separator = ", ")
+
+// Only when all of its bytes are there.
+variable whole: Place = Place(bytes = request, format = IntegerFormat.Signed64, order = ByteOrder.BigEndian)
+variable none: Place = Place(bytes = Bytes(value = []), format = IntegerFormat.Unsigned16, order = ByteOrder.BigEndian)
+
+variable places: String = [
+    large.read(index = 5),
+    large.read(index = 8),
+    large.read(index = -1),
+    large.read(index = 9223372036854775807),
+    small.read(index = 7),
+    whole.read(index = 0),
+    whole.read(index = 1),
+    none.read(index = 0)
+].join(separator = ", ")
+
+variable big: List<String> = cases.map(with = function (case: Case): String {
+    variable shown: String = case.all(order = ByteOrder.BigEndian)
+
+    return "${case.title}, big endian: ${shown}"
+})
+
+variable little: List<String> = cases.map(with = function (case: Case): String {
+    variable shown: String = case.all(order = ByteOrder.LittleEndian)
+
+    return "${case.title}, little endian: ${shown}"
+})
+
+variable line_break: String = """
+
+
+    """
+
+variable tables: String = [big.join(separator = line_break), little.join(separator = line_break)].join(separator = line_break)
+
+variable printed: Result<Nothing, OutputError> = await Output.log(message = """
+    ${tables}
+    PostgreSQL: ${postgresql}
+    a ZIP, then a WAV: ${files}
+    all there or nothing: ${places}
+    """)
+
+return match printed {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

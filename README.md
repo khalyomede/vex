@@ -3615,6 +3615,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `DuplicateKeyError` | A list of entries made into a [Map](#map) holds a key twice. |
 | `EmptyRangeError` | A [Random](#random) range holds no value: its minimum is above its maximum, or no value with the digits asked lies between them. |
 | `NegativeLengthError` | A length is below 0, like in [Random.bytes](#bytes-random). |
+| `DifferentLengthsError` | Two [Bytes](#bytes) must have the same length, and do not: see [xor](#xor-bytes). |
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
 | `NegativeDurationError` | A [Duration](#duration) is made from a number below 0, [minus](#minus-duration) takes away a longer one, or [duration_since](#duration_since-instant) is given a later instant. |
 | `DurationError` | Either a `NegativeDurationError` or an `OverflowError`, from a [Duration](#duration) made from a number known only while the program runs. |
@@ -3629,7 +3630,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `SkippedTimeError` | The clocks jump over this time. It holds `clock_change`, the [Instant](#instant) when they do. |
 | `RepeatedTimeError` | The clocks show this time twice. It holds both instants, `first` and `second`. |
 | `TimeoutError` | A wait on a [channel](#timeouts), on a [task](#tasks), on a [WebSocket](#websockets), or for a [request sent](#send-httprequest), lasted longer than its limit, `within`. Its message says how long. |
-| `ConversionError` | A value cannot be converted: a text that is not a number, a date, a time or a timezone, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
+| `ConversionError` | A value cannot be converted: a text that is not a number, a date, a time, a timezone or hexadecimal digits, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
 | `FileNotFoundError`, ... | A file or a folder cannot be read, written or found: see [File and folder errors](#file-and-folder-errors). |
@@ -4462,6 +4463,8 @@ The functions of every built-in type.
 - [String](#string)
 - [Symbol](#symbol)
 - [Bytes](#bytes)
+- [IntegerFormat](#integerformat)
+- [ByteOrder](#byteorder)
 - [List](#list)
 - [Map](#map)
 - [Set](#set)
@@ -4651,6 +4654,7 @@ An Integer is a whole number. Arithmetic can fail: a result too large for an Int
 - [to_string (Integer)](#to_string-integer)
 - [to_float (Integer)](#to_float-integer)
 - [to_decimal (Integer)](#to_decimal-integer)
+- [to_bytes (Integer)](#to_bytes-integer)
 
 ##### plus (Integer)
 
@@ -4908,6 +4912,33 @@ variable quantity: Integer = 3
 // 3
 variable amount: Decimal = quantity.to_decimal()
 ```
+
+[Back to Integer](#integer)
+
+##### to_bytes (Integer)
+
+Writes the number on 2, 4 or 8 bytes, as an [IntegerFormat](#integerformat) and a [ByteOrder](#byteorder) say. It fails with a `ConversionError` when the number does not fit, like 70,000 on 2 bytes, or -1 in an unsigned format. [integer_at](#integer_at-bytes) reads it again.
+
+<!-- skip -->
+```typescript
+function (number: Integer) to_bytes(format: IntegerFormat, order: ByteOrder): Result<Bytes, ConversionError>
+```
+
+```typescript
+from vex import ByteOrder
+from vex import Bytes
+from vex import ConversionError
+from vex import Integer
+from vex import IntegerFormat
+from vex import Result
+
+variable length: Integer = 256
+
+// Result.Ok(value = Bytes(value = [0, 0, 1, 0]))
+variable written: Result<Bytes, ConversionError> = length.to_bytes(format = IntegerFormat.Unsigned32, order = ByteOrder.BigEndian)
+```
+
+For one byte, use [Bytes.from_integers](#from_integers-bytes).
 
 [Back to Integer](#integer)
 
@@ -5913,7 +5944,7 @@ variable text: String = flag.to_string()
 
 Bytes are raw data, like the content of a file, an image or the body of an HTTP request: a sequence of bytes, each a number from 0 to 255. They never change: `append` gives new bytes.
 
-They are written `Bytes(value = [104, 105])`, with numbers written directly in the code. The compiler checks each one: `Bytes(value = [256])` does not compile. To make bytes from a value, use [to_bytes](#to_bytes-string) on a String, or [Bytes.from_integers](#from_integers-bytes).
+They are written `Bytes(value = [104, 105])`, with numbers written directly in the code. The compiler checks each one: `Bytes(value = [256])` does not compile. To make bytes from a value, use [to_bytes](#to_bytes-string) on a String or [on an Integer](#to_bytes-integer), [Bytes.from_integers](#from_integers-bytes) or [Bytes.from_hex](#from_hex-bytes).
 
 ```typescript
 from vex import Bytes
@@ -5923,11 +5954,34 @@ variable greeting: Bytes = Bytes(value = [104, 105])
 
 Bytes may not be a text, so they do not go inside `"${...}"`: write them with [to_hex](#to_hex-bytes), or read them as a text with [to_string](#to_string-bytes), which can fail. They cannot be the keys of a Map or the values of a Set yet.
 
+The messages of a protocol mix numbers, texts and lengths in the same bytes. Here, a message starts with a letter, then says its length on 4 bytes, like those of PostgreSQL:
+
+```typescript
+from vex import ByteOrder
+from vex import Bytes
+from vex import Integer
+from vex import IntegerFormat
+from vex import Maybe
+
+variable message: Bytes = Bytes(value = [82, 0, 0, 0, 8, 0, 0, 0, 0])
+
+// Maybe.Some(value = 8)
+variable length: Maybe<Integer> = message.integer_at(index = 1, format = IntegerFormat.Unsigned32, order = ByteOrder.BigEndian)
+
+// Maybe.Some, with the 4 bytes that follow
+variable content: Maybe<Bytes> = message.slice(start = 5, length = 4)
+```
+
 - [from_integers (Bytes)](#from_integers-bytes)
+- [from_hex (Bytes)](#from_hex-bytes)
 - [length (Bytes)](#length-bytes)
 - [is_empty (Bytes)](#is_empty-bytes)
 - [get (Bytes)](#get-bytes)
+- [integer_at (Bytes)](#integer_at-bytes)
+- [slice (Bytes)](#slice-bytes)
+- [position_of (Bytes)](#position_of-bytes)
 - [append (Bytes)](#append-bytes)
+- [xor (Bytes)](#xor-bytes)
 - [equals (Bytes)](#equals-bytes)
 - [to_integers (Bytes)](#to_integers-bytes)
 - [to_hex (Bytes)](#to_hex-bytes)
@@ -5949,6 +6003,26 @@ from vex import Result
 
 // Result.Ok(value = Bytes(value = [104, 105]))
 variable greeting: Result<Bytes, ConversionError> = Bytes.from_integers(integers = [104, 105])
+```
+
+[Back to Bytes](#bytes)
+
+##### from_hex (Bytes)
+
+Reads what [to_hex](#to_hex-bytes) writes, called on the type itself: two hexadecimal digits for each byte, in lowercase or in capitals. An empty text gives no bytes. It fails with a `ConversionError` when the text holds anything else, like a space or `0x`, or an odd number of digits.
+
+<!-- skip -->
+```typescript
+function Bytes.from_hex(text: String): Result<Bytes, ConversionError>
+```
+
+```typescript
+from vex import Bytes
+from vex import ConversionError
+from vex import Result
+
+// Result.Ok(value = Bytes(value = [0, 16, 255]))
+variable key: Result<Bytes, ConversionError> = Bytes.from_hex(text = "0010ff")
 ```
 
 [Back to Bytes](#bytes)
@@ -6012,9 +6086,87 @@ variable second: Maybe<Integer> = greeting.get(index = 1)
 
 [Back to Bytes](#bytes)
 
+##### integer_at (Bytes)
+
+Reads a number written on 2, 4 or 8 bytes, as an [IntegerFormat](#integerformat) and a [ByteOrder](#byteorder) say. `index` is the position of its first byte, counted from 0. It gives `Maybe.None` when its bytes are not all there. [get](#get-bytes) reads a single byte.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) integer_at(index: Integer, format: IntegerFormat, order: ByteOrder): Maybe<Integer>
+```
+
+```typescript
+from vex import ByteOrder
+from vex import Bytes
+from vex import Integer
+from vex import IntegerFormat
+from vex import Maybe
+
+variable message: Bytes = Bytes(value = [82, 0, 0, 0, 8])
+
+// Maybe.Some(value = 8)
+variable length: Maybe<Integer> = message.integer_at(index = 1, format = IntegerFormat.Unsigned32, order = ByteOrder.BigEndian)
+
+// Maybe.None: only 3 bytes are left
+variable cut: Maybe<Integer> = message.integer_at(index = 2, format = IntegerFormat.Unsigned32, order = ByteOrder.BigEndian)
+```
+
+[Back to Bytes](#bytes)
+
+##### slice (Bytes)
+
+Gives a part: `length` bytes from the position `start`, counted from 0. It gives `Maybe.None` when they are not all there, never a shorter part, and when `start` or `length` is below 0. A `length` of 0 gives no bytes.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) slice(start: Integer, length: Integer): Maybe<Bytes>
+```
+
+```typescript
+from vex import Bytes
+from vex import Maybe
+
+variable message: Bytes = Bytes(value = [82, 0, 0, 0, 8])
+
+// Maybe.Some(value = Bytes(value = [0, 0, 0, 8]))
+variable length: Maybe<Bytes> = message.slice(start = 1, length = 4)
+
+// Maybe.None: there are 5 bytes
+variable cut: Maybe<Bytes> = message.slice(start = 1, length = 5)
+```
+
+[Back to Bytes](#bytes)
+
+##### position_of (Bytes)
+
+Finds one byte, or several in a row, from the position `start`. The position it gives is counted from the first byte of all, not from `start`. It gives `Maybe.None` when they are not found, and when `start` is below 0 or past the end. Empty bytes are found at `start`.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) position_of(value: Bytes, start: Integer): Maybe<Integer>
+```
+
+```typescript
+from vex import Bytes
+from vex import Integer
+from vex import Maybe
+
+// Two names, which end with a 0
+variable names: Bytes = Bytes(value = [105, 100, 0, 97, 103, 101, 0])
+variable zero: Bytes = Bytes(value = [0])
+
+// Maybe.Some(value = 2)
+variable first: Maybe<Integer> = names.position_of(value = zero, start = 0)
+
+// Maybe.Some(value = 6)
+variable second: Maybe<Integer> = names.position_of(value = zero, start = 3)
+```
+
+[Back to Bytes](#bytes)
+
 ##### append (Bytes)
 
-Gives new bytes: these ones, then the bytes of the value.
+Gives new bytes: these ones, then the bytes of the value. When nothing else uses these ones, they grow in place, so bytes can be put together from many small parts.
 
 <!-- skip -->
 ```typescript
@@ -6029,6 +6181,32 @@ variable greeting: Bytes = Bytes(value = [104, 105])
 // Bytes(value = [104, 105, 33])
 variable shout: Bytes = greeting.append(value = Bytes(value = [33]))
 ```
+
+[Back to Bytes](#bytes)
+
+##### xor (Bytes)
+
+Combines each byte with the one at the same position in the value: a bit is 1 when only one of the two is. Doing it twice with the same value gives the first bytes again. Protocols use it to mask data or to prove a password. It fails with a `DifferentLengthsError` when the two do not have the same length.
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) xor(value: Bytes): Result<Bytes, DifferentLengthsError>
+```
+
+```typescript
+from vex import Bytes
+from vex import DifferentLengthsError
+from vex import Result
+
+variable data: Bytes = Bytes(value = [1, 2])
+variable mask: Bytes = Bytes(value = [255, 2])
+
+// Result.Ok(value = Bytes(value = [254, 0]))
+variable masked: Result<Bytes, DifferentLengthsError> = data.xor(value = mask)
+```
+
+> [!WARNING]
+> `xor` alone does not encrypt anything safely.
 
 [Back to Bytes](#bytes)
 
@@ -6118,6 +6296,33 @@ variable broken: Result<String, ConversionError> = Bytes(value = [195]).to_strin
 ```
 
 [Back to Bytes](#bytes)
+
+[Back to API](#api)
+
+#### IntegerFormat
+
+An [enumerable](#enumerables) of the ways to write an Integer in [Bytes](#bytes), for [to_bytes](#to_bytes-integer) and [integer_at](#integer_at-bytes). A signed format holds numbers below 0 too.
+
+| Format | Bytes | From | To |
+|---|---|---|---|
+| `IntegerFormat.Unsigned16` | 2 | 0 | 65,535 |
+| `IntegerFormat.Signed16` | 2 | -32,768 | 32,767 |
+| `IntegerFormat.Unsigned32` | 4 | 0 | 4,294,967,295 |
+| `IntegerFormat.Signed32` | 4 | -2,147,483,648 | 2,147,483,647 |
+| `IntegerFormat.Signed64` | 8 | the smallest Integer | the largest Integer |
+
+There is no unsigned format on 8 bytes, since half of its numbers would not fit in an Integer.
+
+[Back to API](#api)
+
+#### ByteOrder
+
+An [enumerable](#enumerables) of the orders in which the bytes of a number are written. The documentation of a protocol or of a file format says which one it uses. Vex never chooses one for you.
+
+| Order | First byte | 258 on 2 bytes |
+|---|---|---|
+| `ByteOrder.BigEndian` | The one that counts most, as we write numbers. Most network protocols use it. | `1, 2` |
+| `ByteOrder.LittleEndian` | The one that counts least. Many file formats use it, like ZIP and WAV. | `2, 1` |
 
 [Back to API](#api)
 
@@ -10665,67 +10870,66 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
-2. [ ] [SHA-256](spec/0006-sha-256.md)
-3. [ ] [HMAC](spec/0007-hmac.md)
-4. [ ] [Base64](spec/0008-base64.md)
-5. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
-6. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
-7. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
-8. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-9. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-10. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-11. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-12. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-13. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-14. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-15. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [SHA-256](spec/0006-sha-256.md)
+2. [ ] [HMAC](spec/0007-hmac.md)
+3. [ ] [Base64](spec/0008-base64.md)
+4. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
+5. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
+6. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+7. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+8. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+9. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+10. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+11. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+12. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+13. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+14. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-16. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-17. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-18. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-19. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-20. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-21. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-22. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-23. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-24. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-25. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-26. [ ] [Indented JSON](spec/0028-indented-json.md)
-27. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-28. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-29. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-30. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-31. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-32. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-33. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-34. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-35. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-36. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-37. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-38. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-39. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-40. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-41. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-42. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-43. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-44. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-45. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-46. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-47. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-48. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-49. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-50. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-51. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
-52. [ ] [JSON Lines](spec/0055-json-lines.md)
-53. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-54. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-55. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-56. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-57. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-58. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-59. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+15. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+16. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+17. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+18. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+19. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+20. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+21. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+22. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+23. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+24. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+25. [ ] [Indented JSON](spec/0028-indented-json.md)
+26. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+27. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+28. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+29. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+30. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+31. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+32. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+33. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+34. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+35. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+36. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+37. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+38. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+39. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+40. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+41. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+42. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+43. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+44. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+45. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+46. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+47. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+48. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+49. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+50. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
+51. [ ] [JSON Lines](spec/0055-json-lines.md)
+52. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+53. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+54. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+55. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+56. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+57. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+58. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
 
 [Back to summary](#summary)
