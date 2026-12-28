@@ -1,0 +1,8 @@
+stopwatch_not_compared.vex:15:34
+Race cannot be compared, because it can hold a Stopwatch, which cannot be compared.
+
+stopwatch_not_compared.vex:19:72
+Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, Instant, lists, maps, sets, Maybe, declared types or enumerable values, not Stopwatch.
+
+2 errors.
+(does not compile)

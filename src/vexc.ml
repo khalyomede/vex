@@ -99,9 +99,12 @@
    Result with a DurationError (NegativeDurationError or OverflowError) or a FileSizeError
    (NegativeFileSizeError or OverflowError): its microseconds, or bytes, fit in 64 bits. A
    Duration has to_microseconds, equals, is_less_than and is_greater_than, comparing lengths
-   whatever their units; a FileSize has byte_count and to_text. await Clock.sleep(duration =)
+   whatever their units, and plus and minus, which give the smaller of both units; a FileSize
+   has byte_count. Both have to_string, so they go in "${...}". await Clock.sleep(duration =)
    waits at least that long, through the event loop (a timer of vex_loop, the scheduler of
    vexc --run, setTimeout in the playground), so the other tasks go on; it gives Nothing.
+   Clock.stopwatch() gives a Stopwatch, whose elapsed() is the Duration since then, on the
+   clock of the sleeps, which never goes back.
    Dates and times (see there): Clock.now() gives an Instant, a point in time in
    microseconds, whose to_date_time(timezone =) gives a DateTime, a Date and a Time as clocks
    show them there; to_instant(timezone =) goes back, with a LocalTimeError for a time the
@@ -2033,6 +2036,7 @@ type ty =
   | T_file_size  (* a number of a FileSizeUnit, never negative *)
   | T_duration  (* a length of time, never negative: a number of a DurationUnit *)
   | T_instant  (* a point in time, the same everywhere: microseconds since 1970 in UTC *)
+  | T_stopwatch  (* when it started: microseconds on a clock that never goes back *)
   | T_line_reader  (* where the next line of a file starts: its path and a byte offset *)
   | T_line  (* a line of a file, and the reader of the lines after it *)
   | T_file_writer  (* a file open to add lines at its end, closed after its last use *)
@@ -2264,6 +2268,7 @@ let rec show_ty = function
   | T_file_size -> "FileSize"
   | T_duration -> "Duration"
   | T_instant -> "Instant"
+  | T_stopwatch -> "Stopwatch"
   | T_line_reader -> "LineReader"
   | T_line -> "Line"
   | T_file_writer -> "FileWriter"
@@ -2830,7 +2835,7 @@ let instants_of_local variant (local : int64) =
 let quantities =
   [
     ("Duration", [ ("Microseconds", 1L); ("Milliseconds", 1000L); ("Seconds", 1_000_000L); ("Minutes", 60_000_000L); ("Hours", 3_600_000_000L) ]);
-    (* By powers of 1000, like FileSize's to_text. *)
+    (* By powers of 1000, like FileSize's to_string. *)
     ( "FileSize",
       [ ("Bytes", 1L); ("KiloBytes", 1000L); ("MegaBytes", 1_000_000L); ("GigaBytes", 1_000_000_000L); ("TeraBytes", 1_000_000_000_000L) ] );
   ]
@@ -2860,6 +2865,20 @@ let file_size_text (n : int64) =
     in
     pick 1000L [ "KB"; "MB"; "GB"; "TB"; "PB"; "EB" ]
 
+(* A length of time, in microseconds, from the largest unit it has to the smallest, so
+   nothing is dropped: "1 min 30 s", "2 h 0 min 5 s". *)
+let duration_text (total : int64) =
+  let rec parts left = function
+    | [] -> []
+    | _ when left = 0L -> []
+    | (name, unit) :: smaller -> (Int64.div left unit, name) :: parts (Int64.rem left unit) smaller
+  in
+  let rec from_largest = function (0L, _) :: rest -> from_largest rest | parts -> parts in
+  let units = List.rev (List.map2 (fun name (_, unit) -> (name, unit)) [ "µs"; "ms"; "s"; "min"; "h" ] (List.assoc "Duration" quantities)) in
+  if total = 0L then "0 s" else String.concat " " (List.map (fun (n, name) -> sprintf "%Ld %s" n name) (from_largest (parts total units)))
+
+let quantity_text name value unit = (if name = "Duration" then duration_text else file_size_text) (quantity_total name value unit)
+
 (* Built-in unions, available everywhere like the built-in errors. *)
 let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
@@ -2883,11 +2902,11 @@ let date_names =
   [ "Date"; "Time"; "DateTime"; "Period"; "Instant"; "Month"; "Weekday"; "PeriodUnit"; "Timezone"; "MissingDayError"; "SkippedTimeError"; "RepeatedTimeError" ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
@@ -3022,7 +3041,7 @@ let map_inside (f : ty -> ty) = function
   | T_entry (a, b) -> let a = f a in T_entry (a, f b)
   | T_func (x, ps, r) -> let ps = List.map (fun (n, t) -> (n, f t)) ps in T_func (x, ps, f r)
   | ( T_integer | T_float | T_decimal | T_symbol | T_bytes | T_path | T_file | T_directory | T_file_size | T_duration | T_instant
-    | T_line_reader | T_line | T_file_writer | T_input_reader | T_input_line | T_http_server | T_http_request | T_http_response
+    | T_stopwatch | T_line_reader | T_line | T_file_writer | T_input_reader | T_input_line | T_http_server | T_http_request | T_http_response
     | T_stop | T_web_socket | T_web_socket_room | T_string | T_boolean | T_nothing | T_exit_code | T_error _ | T_union _
     | T_oneof _ | T_enum _ | T_param _ | T_test | T_contract _ ) as t -> t
 
@@ -3322,12 +3341,19 @@ let methods =
     (* The exact number of bytes, and the size as people read it, by powers of 1000:
        "1.5 KB". *)
     (T_file_size, "byte_count", [], T_integer);
-    (T_file_size, "to_text", [], T_string);
+    (T_file_size, "to_string", [], T_string);
     (* Durations are compared by their lengths, whatever their units. *)
     (T_duration, "to_microseconds", [], T_integer);
     (T_duration, "equals", [ ("value", T_duration) ], T_boolean);
     (T_duration, "is_less_than", [ ("value", T_duration) ], T_boolean);
     (T_duration, "is_greater_than", [ ("value", T_duration) ], T_boolean);
+    (* In the smaller of both units, so nothing is dropped. *)
+    (T_duration, "plus", [ ("value", T_duration) ], T_result (T_duration, T_error "OverflowError"));
+    (T_duration, "minus", [ ("value", T_duration) ], T_result (T_duration, T_error "NegativeDurationError"));
+    (* The whole length, not rounded: "1 min 30 s". *)
+    (T_duration, "to_string", [], T_string);
+    (* Since Clock.stopwatch() made it. *)
+    (T_stopwatch, "elapsed", [], T_duration);
     (* Dates and times. An Instant is a point in time; a Date, a Time and a DateTime are what
        a calendar and a clock show somewhere, so the timezone is always given between them.
        A limit of the calendar is an OverflowError: years go from 1 to 9999. *)
@@ -3426,7 +3452,7 @@ let methods =
 let static_functions = function
   | "Output" -> [ "log" ]
   | "Input" -> [ "line"; "lines" ]
-  | "Clock" -> [ "now"; "sleep" ]
+  | "Clock" -> [ "now"; "sleep"; "stopwatch" ]
   | "HttpResponse" -> [ "text"; "html"; "json"; "bytes"; "websocket" ]
   | "Stop" -> [ "on_signal" ]
   | "Random" -> [ "integer"; "decimal"; "boolean"; "bytes"; "pick"; "shuffle" ]
@@ -3665,6 +3691,7 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
   | "FileSize" -> arity 0; T_file_size
   | "Duration" -> arity 0; T_duration
   | "Instant" -> arity 0; T_instant
+  | "Stopwatch" -> arity 0; T_stopwatch
   | "LineReader" -> arity 0; T_line_reader
   | "Line" -> arity 0; T_line
   | "FileWriter" -> arity 0; T_file_writer
@@ -4565,6 +4592,7 @@ let how_made u n =
   | "Path" -> "A Path is built with Path(value = \"src/main.vex\")."
   | "Boolean" -> "Write Boolean.True or Boolean.False."
   | "Instant" -> "The clock gives one: Clock.now(). A text too: \"2026-12-28T09:30:00Z\".to_instant()."
+  | "Stopwatch" -> "The clock starts one: Clock.stopwatch()."
   | "Maybe" -> "Write Maybe.Some(value = ...) or Maybe.None."
   | "Result" -> "Write Result.Ok(value = ...) or Result.Error(value = ...)."
   | "List" -> "A list is written with its items, like [1, 2], or List<Integer>() when it is empty."
@@ -4962,7 +4990,7 @@ and shown_value ctx env (it : interp) : Typed.expr =
   in
   let shown = String.concat "." (it.var :: it.fields) in
   (match x.ty with
-   | T_integer | T_string | T_float | T_decimal | T_symbol | T_boolean | T_path | T_instant -> ()
+   | T_integer | T_string | T_float | T_decimal | T_symbol | T_boolean | T_path | T_instant | T_duration | T_file_size -> ()
    | T_user _ when List.exists (fun (r, name, _, _) -> r = x.ty && name = "to_string") methods -> ()
    | T_file | T_directory ->
        fail it.ipos
@@ -5210,6 +5238,7 @@ and infer_desc ctx env e : Typed.desc * ty =
             | "Time" -> "Time(hour = 9, minute = 30, second = 0, microsecond = 0)"
             | _ -> "Period(value = 1, unit = PeriodUnit.Months)"))
   | Call ("Instant", _) -> fail e.pos ("An Instant is not made from numbers. " ^ how_made ctx.unions "Instant")
+  | Call ("Stopwatch", _) -> fail e.pos ("A Stopwatch is not made with values. " ^ how_made ctx.unions "Stopwatch")
   (* An HTTP server's settings. A port written in the code is checked here; one
      known only while running is checked when the server starts. *)
   | Call ("HttpServer", args) ->
@@ -5485,12 +5514,14 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Static ("Clock", "sleep", args) -> built_in ctx env e "Clock" "sleep" [ ("duration", T_duration) ] args (T_async T_nothing)
   (* The time the computer's clock says, which never fails and waits for nothing. *)
   | Static ("Clock", "now", args) -> built_in ctx env e "Clock" "now" [] args T_instant
-  | Static ("Clock", m, _) -> fail e.pos (did_you_mean m (static_functions "Clock") (sprintf "Clock has no function \"%s\". Available: Clock.now(), Clock.sleep(duration = <Duration>)." m))
-  | Static ("Instant", m, _) ->
+  (* Started now, on the clock of the sleeps, which never goes back. *)
+  | Static ("Clock", "stopwatch", args) -> built_in ctx env e "Clock" "stopwatch" [] args T_stopwatch
+  | Static ("Clock", m, _) -> fail e.pos (did_you_mean m (static_functions "Clock") (sprintf "Clock has no function \"%s\". Available: Clock.now(), Clock.sleep(duration = <Duration>), Clock.stopwatch()." m))
+  | Static ((("Instant" | "Stopwatch") as n), m, _) ->
       fail e.pos
-        (if List.exists (fun (t, name, _, _) -> t = T_instant && name = m) methods then
-           sprintf "%s is a function of Instant values, so it is called on a value: instant.%s(...)." m m
-         else sprintf "Instant has no function \"%s\". %s" m (how_made ctx.unions "Instant"))
+        (if List.exists (fun (t, name, _, _) -> show_ty t = n && name = m) methods then
+           sprintf "%s is a function of %s values, so it is called on a value: %s.%s(...)." m n (snake_of n) m
+         else sprintf "%s has no function \"%s\". %s" n m (how_made ctx.unions n))
   (* A handler's answer: a text, a page, a value written as JSON, or bytes of a type it names. *)
   | Static ("HttpResponse", (("text" | "html") as m), args) ->
       built_in ctx env e "HttpResponse" m [ ("status", T_enum "HttpStatus"); ("content", T_string) ] args T_http_response
@@ -8535,7 +8566,7 @@ and chan = {
   mutable senders : parked By_order.t;
 }
 
-(* A task waiting on a channel, to receive or to send, until a time on Unix.gettimeofday. *)
+(* A task waiting on a channel, to receive or to send, until a time on steady_time. *)
 and parked = {
   on : chan;
   receiving : bool;
@@ -8629,6 +8660,7 @@ and value =
   | V_directory of string  (* its path *)
   | V_quantity of string * int64 * string  (* a Duration or a FileSize: its type, its number and its unit *)
   | V_instant of int64  (* its microseconds since 1970 *)
+  | V_stopwatch of int64  (* when it started: see steady_now *)
   | V_line_reader of string * int64  (* a path, and where the next line starts *)
   | V_line of string * string * int64  (* its text, then the reader of the lines after it *)
   | V_file_writer of out_channel
@@ -9348,7 +9380,15 @@ let builtin_method rv m av =
   | V_path a, "to_string" -> V_string a
   | (V_file a | V_directory a), "path" -> V_path a
   | V_quantity (n, value, unit), ("byte_count" | "to_microseconds") -> V_int (quantity_total n value unit)
-  | V_quantity (n, value, unit), "to_text" -> V_string (file_size_text (quantity_total n value unit))
+  | V_quantity (n, value, unit), "to_string" -> V_string (quantity_text n value unit)
+  | V_quantity (n, _, unit), ("plus" | "minus") -> (
+      let value = lookup av "value" in
+      let units = List.assoc n quantities in
+      let smaller = match value with V_quantity (_, _, other) when List.assoc other units < List.assoc unit units -> other | _ -> unit in
+      match (if m = "plus" then checked_add else checked_sub) (total_of rv) (total_of value) with
+      | Some total when total >= 0L -> V_ok (V_quantity (n, Int64.div total (List.assoc smaller units), smaller))
+      | Some _ -> V_error (V_builtin_error "NegativeDurationError")
+      | None -> overflow)
   | V_quantity _, "is_less_than" -> V_bool (total_of rv < total_of (lookup av "value"))
   | V_quantity _, "is_greater_than" -> V_bool (total_of rv > total_of (lookup av "value"))
   | V_file p, "lines" -> V_line_reader (p, 0L)
@@ -9841,6 +9881,7 @@ and mangle = function
   | T_file_size -> "FileSize"
   | T_duration -> "Duration"
   | T_instant -> "Instant"
+  | T_stopwatch -> "Stopwatch"
   | T_line_reader -> "LineReader"
   | T_line -> "Line"
   | T_file_writer -> "FileWriter"
@@ -9875,7 +9916,7 @@ and mangle = function
   | T_set t -> "Set_" ^ mangle t
 
 let rec c_type = function
-  | T_integer | T_instant -> "int64_t"
+  | T_integer | T_instant | T_stopwatch -> "int64_t"
   | T_float -> "double"
   | T_decimal -> "vex_Decimal"
   | T_bytes -> "vex_Bytes"
@@ -11636,7 +11677,7 @@ and gen_text fn parts =
         | T_float -> sprintf "vex_float_to_text(%s)" value
         | T_decimal -> sprintf "vex_Decimal_to_string(%s)" value
         | T_boolean -> sprintf "vex_Boolean_to_string(%s)" value
-        | T_instant -> sprintf "vex_Instant_to_string(%s)" value
+        | T_instant | T_duration | T_file_size -> sprintf "vex_%s_to_string(%s)" (mangle x.ty) value
         | T_contract c -> sprintf "vex_c_%s_to_string(%s)" c (share fn (T_contract c) value)
         | T_oneof n ->
             let c, _ =
@@ -11653,7 +11694,7 @@ and gen_text fn parts =
   in
   (* A part converted to text is new: released once joined. *)
   let converted = function
-    | Shown { ty = T_integer | T_float | T_decimal | T_boolean | T_instant | T_contract _ | T_oneof _; _ } -> true
+    | Shown { ty = T_integer | T_float | T_decimal | T_boolean | T_instant | T_duration | T_file_size | T_contract _ | T_oneof _; _ } -> true
     | Shown x -> declared fn.out.u (sub fn x.ty) <> None
     | Lit _ -> false
   in
@@ -11906,6 +11947,7 @@ and gen_static fn e n m args =
   (* Clock.sleep waited at its statement's pause point (see pause_point). *)
   | "Clock", "sleep", [ _ ] -> "0"
   | "Clock", "now", [] -> "vex_instant_now()"
+  | "Clock", "stopwatch", [] -> "vex_now()"
   | "Input", "lines", [] -> "vex_input_lines()"
   | "Random", "bytes", [ a ] -> sprintf "vex_random_bytes(%s)" (gen fn a.value)
   | "Random", "pick", [ a ] ->
@@ -13456,7 +13498,7 @@ let fs_delete_directory p =
 type wait =
   | Input_line  (* a line of the console's input, or its end *)
   | Output  (* the console's output can be written *)
-  | Time of float  (* a time, in seconds on Unix.gettimeofday *)
+  | Time of float  (* a time, in seconds on steady_time *)
   | Turn  (* the playground's page gets a turn: nothing else runs before this task goes on *)
   | Others  (* the tasks that are ready go first *)
   | Event of (unit -> unit) ref * float  (* what calls the function put there, like a spawned task as it ends, or a time, whichever first *)
@@ -13536,12 +13578,22 @@ let paused : (unit -> unit) option ref = ref None
    seconds for one, or with no limit below 0. The page never waits. *)
 let came : (float -> waiter By_order.t -> waiter list) ref = ref (fun _ _ -> [])
 
+(* A clock that never goes back, unlike the computer's, which can be corrected at any time:
+   whole microseconds since some moment. OCaml has none, so it is in clock.c, and in clock.js
+   for the playground. *)
+external steady_clock : unit -> (float[@unboxed]) = "vexc_steady_clock_byte" "vexc_steady_clock" [@@noalloc]
+
+let steady_now () = Int64.of_float (steady_clock ())
+
+(* The same in seconds: every sleep and every limit goes by it. *)
+let steady_time () = steady_clock () /. 1e6
+
 (* The last time read: whether a limit is over goes by it, and the loop reads it less
    (run_tasks). *)
 let clock = ref 0.
 
 let now () =
-  clock := Unix.gettimeofday ();
+  clock := steady_time ();
   !clock
 
 (* Limits are in microseconds, like a Duration's total. *)
@@ -13928,7 +13980,7 @@ let native_ready = function
       let rec go () = stdin_has_line () || (fd_ready Unix.stdin && (stdin_fill (); go ())) in
       go ()
   | Output -> fd_ready ~write:true Unix.stdout
-  | Socket (fd, write, until, stop) -> fired stop || Unix.gettimeofday () >= until || fd_ready ~write fd
+  | Socket (fd, write, until, stop) -> fired stop || steady_time () >= until || fd_ready ~write fd
   | Time _ | Turn | Others | Event _ | Parked _ | Wired _ -> false
 
 let () = wait_ready := native_ready
@@ -14549,7 +14601,7 @@ let ws_cut_reason reason =
 let ws_send_close ws code reason =
   if not ws.w_close_sent then begin
     ws.w_close_sent <- true;
-    ws.w_close_by <- Unix.gettimeofday () +. 5.;
+    ws.w_close_by <- steady_time () +. 5.;
     ws_frame ws 8 (if code = 0 then "" else sprintf "%c%c%s" (Char.chr (code lsr 8)) (Char.chr (code land 255)) (ws_cut_reason reason))
   end
 
@@ -14696,7 +14748,7 @@ let ws_end ws =
 let ws_pump ws fd rest (handler : unit -> int * string) =
   ws.w_fd <- Some fd;
   ws.w_rest <- rest;
-  ws.w_heard <- Unix.gettimeofday ();
+  ws.w_heard <- steady_time ();
   start_task (fun () ->
       let code, reason = handler () in
       ws_shut ws "The program" code reason;
@@ -14720,7 +14772,7 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
           shut := true;
           try Unix.shutdown fd Unix.SHUTDOWN_SEND with Unix.Unix_error _ -> ()
         end;
-        let now = Unix.gettimeofday () in
+        let now = steady_time () in
         let reading = ws.w_ready = None && not ws.w_close_got in
         let silent = ws_later ws.w_heard ws.w_ping in
         let until =
@@ -14797,7 +14849,7 @@ let ws_receive ?limit ws within =
     match ws.w_ready with
     | Some m when mine || not (ws_held ws.w_taker) ->
         ws.w_ready <- None;
-        ws.w_heard <- Unix.gettimeofday ();
+        ws.w_heard <- steady_time ();
         ws.w_pinged <- None;
         ws.w_poked <- true;
         V_ok m
@@ -14939,7 +14991,7 @@ let http_read_until fd until into at room =
     match Unix.read fd into at room with
     | n -> Ok n
     | exception Unix.Unix_error (e, _, _) when http_would_block e ->
-        if Unix.gettimeofday () >= until then Error "TimeoutError"
+        if steady_time () >= until then Error "TimeoutError"
         else begin
           wait_for (Socket (fd, false, until, None));
           read ()
@@ -15048,7 +15100,7 @@ let http_body fd until ~request ~chunked ~size ~max came i n =
       | (`Bad | `Large) as wrong -> wrong
       | `More when reads = 16 ->
           (* The other tasks go on meanwhile, also when more always came. *)
-          if Unix.gettimeofday () >= until then `Late
+          if steady_time () >= until then `Late
           else begin
             Effect.perform (Wait (Socket (fd, false, until, None)));
             go 0 from n (`More, i)
@@ -15099,7 +15151,7 @@ let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_re
   let wait ?stop write until =
     busy := 0;
     wait_for (Socket (fd, write, until, stop));
-    Unix.gettimeofday () >= until && not (fd_ready ~write fd)
+    steady_time () >= until && not (fd_ready ~write fd)
   in
   (* Gives whether everything was written. *)
   let write s =
@@ -15129,7 +15181,7 @@ let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_re
         match Unix.read fd !data 0 (Bytes.length !data) with
         | 0 -> ()
         | _ when not (long ()) -> linger ()
-        | _ -> if Unix.gettimeofday () < until then (turn (); linger ())
+        | _ -> if steady_time () < until then (turn (); linger ())
         | exception Unix.Unix_error (e, _, _) when http_would_block e -> if not (wait false until) then linger ()
         | exception Unix.Unix_error _ -> ()
       in
@@ -15151,7 +15203,7 @@ let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_re
           if !len > http_head_max then `Refuse 431
           else if late || (stop.fired && !len = 0) then if !len = 0 then `Close else `Refuse 408
           else if long () then
-            if Unix.gettimeofday () >= until then head true
+            if steady_time () >= until then head true
             else begin
               turn ();
               head false
@@ -15272,7 +15324,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
       stop.servers <- wake :: stop.servers;
       let rec make_room () =
         match By_order.min_binding_opt !idles with
-        | Some (place, (since, c, close)) when since +. http_idle_least <= Unix.gettimeofday () -> (
+        | Some (place, (since, c, close)) when since +. http_idle_least <= steady_time () -> (
             idles := By_order.remove place !idles;
             match Unix.recv c (Bytes.create 1) 0 1 [ Unix.MSG_PEEK ] with
             | 1 -> make_room ()
@@ -15358,7 +15410,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
                     (fun () -> http_conn settings stop handler c ended ~idle))
           | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR | Unix.ECONNABORTED), _, _) -> ()
           | exception Unix.Unix_error ((Unix.EMFILE | Unix.ENFILE), _, _) -> find_descriptor ()
-          | exception Unix.Unix_error _ -> Effect.perform (Wait (Time (Unix.gettimeofday () +. 0.1)))
+          | exception Unix.Unix_error _ -> Effect.perform (Wait (Time (steady_time () +. 0.1)))
       done;
       deaf ();
       (* The requests being answered have until stop_timeout, then those left are cancelled. *)
@@ -15462,7 +15514,7 @@ let http_name host until =
         | 0 -> ended (); read lookup
         | n -> Buffer.add_subbytes lookup.said chunk 0 n; read lookup
         | exception Unix.Unix_error (e, _, _) when http_would_block e ->
-            if Unix.gettimeofday () >= until then None
+            if steady_time () >= until then None
             else begin
               wait_for (Socket (lookup.answers, false, until, None));
               read lookup
@@ -15477,7 +15529,7 @@ let http_name host until =
         | lookup -> Hashtbl.replace http_lookups host lookup; Some lookup
         | exception Unix.Unix_error _ ->
             (* It tries again a little later, like a server that cannot accept. *)
-            let now = Unix.gettimeofday () in
+            let now = steady_time () in
             if now >= until then None
             else begin
               Effect.perform (Wait (Time (min until (now +. 0.02))));
@@ -15540,13 +15592,13 @@ let http_dial host port until =
         Ok fd
     | [], [] when waited = [] -> Error "ConnectionRefusedError"
     | [], _ when late -> Error "TimeoutError"
-    | [], address :: left when idle || Unix.gettimeofday () >= next_at ->
+    | [], address :: left when idle || steady_time () >= next_at ->
         let started = start address in
-        go left ~next_at:(if started then Unix.gettimeofday () +. http_dial_soon else 0.) ~late:false
+        go left ~next_at:(if started then steady_time () +. http_dial_soon else 0.) ~late:false
     | [], _ ->
-        let soon = if left <> [] then next_at else if List.length waited > 1 then Unix.gettimeofday () +. http_dial_soon else until in
+        let soon = if left <> [] then next_at else if List.length waited > 1 then steady_time () +. http_dial_soon else until in
         wait_for (Socket (List.hd waited, true, min until soon, None));
-        go left ~next_at ~late:(Unix.gettimeofday () >= until)
+        go left ~next_at ~late:(steady_time () >= until)
   in
   match (match http_addresses host [ Unix.AI_NUMERICHOST ] with [] -> http_name host until | found -> Some found) with
   | None -> Error "TimeoutError"
@@ -15566,7 +15618,7 @@ let http_write_until fd out until =
       | exception Unix.Unix_error _ -> Ok ()
   (* The other tasks go on meanwhile, also when the server always takes more at once. *)
   and turn off =
-    if Unix.gettimeofday () >= until then Error "TimeoutError"
+    if steady_time () >= until then Error "TimeoutError"
     else begin
       Effect.perform (Wait (Socket (fd, true, until, None)));
       write off 0
@@ -16143,6 +16195,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
               | V_bool b -> if b then "true" else "false"
               | V_string s | V_symbol s | V_path s -> s
               | V_instant n -> instant_text n
+              | V_quantity (n, value, unit) -> quantity_text n value unit
               | v -> ( match call_method (type_name v) "to_string" v [] with V_string s -> s | _ -> failwith "to_string"))
         in
         V_string (join "" (List.map text parts))
@@ -16449,6 +16502,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_int _ | V_float _ | V_decimal _ | V_bool _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_line _ | V_input_line _ -> builtin_method rv m av
     | (V_list _ | V_map _ | V_set _ | V_quantity _ | V_instant _) when m = "equals" -> V_bool (same rv (arg "value"))
     | V_quantity _ | V_instant _ -> builtin_method rv m av
+    | V_stopwatch start -> V_quantity ("Duration", Int64.sub (steady_now ()) start, "Microseconds")
     | V_list (items, n) -> list_method e recv items n m av
     | V_map { entries; placed; _ } -> map_method rv entries placed m av
     | V_set { values; placed; _ } -> set_method rv values placed m av
@@ -16590,6 +16644,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "Input", "lines", [] -> V_input_reader { state = Unread }
     (* The time of the computer, in whole microseconds. *)
     | "Clock", "now", [] -> V_instant (Int64.of_float (Unix.gettimeofday () *. 1e6))
+    | "Clock", "stopwatch", [] -> V_stopwatch (steady_now ())
     (* Always through the scheduler, so even a sleep of 0 gives the other tasks a turn. *)
     | "Clock", "sleep", [ a ] ->
         let within = total_of (eval env a.value) in
@@ -17143,7 +17198,7 @@ let run_start (name : string) (src : string) : (run_session, (pos * string) list
       came := (fun _ watched -> if has_line () then List.map snd (By_order.bindings watched) else []);
       (* A task computing for long gives the page a turn too: it then goes on before any
          other, as if it had not stopped. *)
-      on_steps := (fun () -> if Unix.gettimeofday () >= !turn_ends then Effect.perform (Wait Turn));
+      on_steps := (fun () -> if steady_time () >= !turn_ends then Effect.perform (Wait Turn));
       session.code <- start_program c ~print;
       Ok session
 
@@ -17158,13 +17213,13 @@ let run_input session line =
   match line with Some l -> Queue.push l session.lines | None -> session.input_ended <- true
 
 let run_step session : run_step =
-  turn_ends := Unix.gettimeofday () +. 0.03;
+  turn_ends := steady_time () +. 0.03;
   let goes_on after = Goes_on { input = not (By_order.is_empty !watched); after } in
   match run_tasks ~blocking:false with
   | Over -> ( match !(session.code) with Some n -> Finished n
       | None -> Stopped "Every task waits, and none can go on.")
   | Page_turn -> goes_on 0.0
-  | Until limit -> goes_on (max 0.0 (limit -. Unix.gettimeofday ()))
+  | Until limit -> goes_on (max 0.0 (limit -. steady_time ()))
   | exception No_network ->
       clear_tasks ();
       Stopped no_network_message

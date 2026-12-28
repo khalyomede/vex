@@ -1,0 +1,180 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Duration
+from vex import DurationUnit
+from vex import Error
+from vex import List
+from vex import NegativeDurationError
+from vex import Nothing
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Test
+
+type LongPauseError implements Error {
+    pause: Duration
+}
+
+function (error: LongPauseError) message(): String {
+    return "${error.pause} is too long"
+}
+
+// Its new is run while compiling, on durations written in the code.
+type Pauses {
+    total: Duration
+}
+
+function Pauses.new(first: Duration, second: Duration): Result<Pauses, LongPauseError> {
+    return match first.plus(value = second) {
+        Result.Ok(total: Duration) -> Result.Ok(value = Pauses { total = total })
+        Result.Error -> Result.Error(value = LongPauseError(pause = first))
+    }
+}
+
+type Lengths {
+    first: Duration
+    second: Duration
+}
+
+// The number and the unit of each result, which equals does not compare.
+function (lengths: Lengths) plus(): String {
+    return match lengths.first.plus(value = lengths.second) {
+        Result.Ok(length: Duration) -> "${length.value}, or ${length}"
+        Result.Error(error: OverflowError) -> error.message()
+    }
+}
+
+function (lengths: Lengths) minus(): String {
+    return match lengths.first.minus(value = lengths.second) {
+        Result.Ok(length: Duration) -> "${length.value}, or ${length}"
+        Result.Error(error: NegativeDurationError) -> error.message()
+    }
+}
+
+variable largest: Duration = Duration(value = 9223372036854775807, unit = DurationUnit.Microseconds)
+variable most_hours: Duration = Duration(value = 2562047788, unit = DurationUnit.Hours)
+variable none: Duration = Duration(value = 0, unit = DurationUnit.Hours)
+
+variable tests: List<Test> = [
+    Test(name = "one of each unit with microseconds", run = function (): Result<Nothing, AssertionError> {
+        variable one: Duration = Duration(value = 1, unit = DurationUnit.Microseconds)
+
+        variable sums: List<String> = [
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Microseconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Milliseconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Seconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Minutes)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Hours)).plus()
+        ]
+
+        return Assert.equal(actual = sums, expected = ["2, or 2 µs", "1001, or 1 ms 1 µs", "1000001, or 1 s 0 ms 1 µs", "60000001, or 1 min 0 s 0 ms 1 µs", "3600000001, or 1 h 0 min 0 s 0 ms 1 µs"])
+    }),
+    Test(name = "one of each unit with milliseconds", run = function (): Result<Nothing, AssertionError> {
+        variable one: Duration = Duration(value = 1, unit = DurationUnit.Milliseconds)
+
+        variable sums: List<String> = [
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Microseconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Milliseconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Seconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Minutes)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Hours)).plus()
+        ]
+
+        return Assert.equal(actual = sums, expected = ["1001, or 1 ms 1 µs", "2, or 2 ms", "1001, or 1 s 1 ms", "60001, or 1 min 0 s 1 ms", "3600001, or 1 h 0 min 0 s 1 ms"])
+    }),
+    Test(name = "one of each unit with seconds", run = function (): Result<Nothing, AssertionError> {
+        variable one: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
+
+        variable sums: List<String> = [
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Microseconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Milliseconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Seconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Minutes)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Hours)).plus()
+        ]
+
+        return Assert.equal(actual = sums, expected = ["1000001, or 1 s 0 ms 1 µs", "1001, or 1 s 1 ms", "2, or 2 s", "61, or 1 min 1 s", "3601, or 1 h 0 min 1 s"])
+    }),
+    Test(name = "one of each unit with minutes", run = function (): Result<Nothing, AssertionError> {
+        variable one: Duration = Duration(value = 1, unit = DurationUnit.Minutes)
+
+        variable sums: List<String> = [
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Microseconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Milliseconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Seconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Minutes)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Hours)).plus()
+        ]
+
+        return Assert.equal(actual = sums, expected = ["60000001, or 1 min 0 s 0 ms 1 µs", "60001, or 1 min 0 s 1 ms", "61, or 1 min 1 s", "2, or 2 min", "61, or 1 h 1 min"])
+    }),
+    Test(name = "one of each unit with hours", run = function (): Result<Nothing, AssertionError> {
+        variable one: Duration = Duration(value = 1, unit = DurationUnit.Hours)
+
+        variable sums: List<String> = [
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Microseconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Milliseconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Seconds)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Minutes)).plus(),
+            Lengths(first = one, second = Duration(value = 1, unit = DurationUnit.Hours)).plus()
+        ]
+
+        return Assert.equal(actual = sums, expected = ["3600000001, or 1 h 0 min 0 s 0 ms 1 µs", "3600001, or 1 h 0 min 0 s 1 ms", "3601, or 1 h 0 min 1 s", "61, or 1 h 1 min", "2, or 2 h"])
+    }),
+    Test(name = "a shorter one taken away", run = function (): Result<Nothing, AssertionError> {
+        variable differences: List<String> = [
+            Lengths(first = Duration(value = 2, unit = DurationUnit.Hours), second = Duration(value = 1, unit = DurationUnit.Hours)).minus(),
+            Lengths(first = Duration(value = 2, unit = DurationUnit.Hours), second = Duration(value = 30, unit = DurationUnit.Minutes)).minus(),
+            Lengths(first = Duration(value = 90, unit = DurationUnit.Seconds), second = Duration(value = 1, unit = DurationUnit.Minutes)).minus(),
+            Lengths(first = Duration(value = 1, unit = DurationUnit.Milliseconds), second = Duration(value = 1, unit = DurationUnit.Microseconds)).minus(),
+            Lengths(first = Duration(value = 1, unit = DurationUnit.Minutes), second = Duration(value = 60, unit = DurationUnit.Seconds)).minus(),
+            Lengths(first = largest, second = largest).minus()
+        ]
+
+        return Assert.equal(actual = differences, expected = ["1, or 1 h", "90, or 1 h 30 min", "30, or 30 s", "999, or 999 µs", "0, or 0 s", "0, or 0 s"])
+    }),
+    Test(name = "a longer one taken away", run = function (): Result<Nothing, AssertionError> {
+        variable differences: List<String> = [
+            Lengths(first = Duration(value = 1, unit = DurationUnit.Seconds), second = Duration(value = 1000001, unit = DurationUnit.Microseconds)).minus(),
+            Lengths(first = none, second = largest).minus()
+        ]
+
+        variable message: String = "The duration is negative: a duration counts time, from 0."
+
+        return Assert.equal(actual = differences, expected = [message, message])
+    }),
+    Test(name = "nothing added or taken away", run = function (): Result<Nothing, AssertionError> {
+        variable same: List<String> = [
+            Lengths(first = largest, second = none).plus(),
+            Lengths(first = none, second = largest).plus(),
+            Lengths(first = largest, second = none).minus(),
+            Lengths(first = most_hours, second = none).plus()
+        ]
+
+        variable text: String = "9223372036854775807, or 2562047788 h 0 min 54 s 775 ms 807 µs"
+
+        return Assert.equal(actual = same, expected = [text, text, text, "2562047788, or 2562047788 h"])
+    }),
+    Test(name = "too long", run = function (): Result<Nothing, AssertionError> {
+        variable sums: List<String> = [
+            Lengths(first = largest, second = Duration(value = 1, unit = DurationUnit.Microseconds)).plus(),
+            Lengths(first = largest, second = largest).plus(),
+            Lengths(first = most_hours, second = Duration(value = 1, unit = DurationUnit.Hours)).plus(),
+            Lengths(first = most_hours, second = Duration(value = 54, unit = DurationUnit.Seconds)).plus(),
+            Lengths(first = most_hours, second = Duration(value = 55, unit = DurationUnit.Seconds)).plus()
+        ]
+
+        variable message: String = "The result is too large for its type."
+
+        return Assert.equal(actual = sums, expected = [message, message, message, "9223372036854, or 2562047788 h 0 min 54 s", message])
+    }),
+    Test(name = "added by a new, while compiling", run = function (): Result<Nothing, AssertionError> {
+        variable pauses: Pauses = Pauses(first = Duration(value = 1, unit = DurationUnit.Minutes), second = Duration(value = 30, unit = DurationUnit.Seconds))
+
+        return Assert.equal(actual = pauses.total, expected = Duration(value = 90, unit = DurationUnit.Seconds))
+    })
+]
+
+return await Test.run(tests = tests)

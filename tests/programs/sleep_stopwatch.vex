@@ -1,0 +1,69 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import List
+from vex import Output
+from vex import Result
+from vex import Stopwatch
+from vex import String
+from vex import Task
+
+// sleeps at least 105 ms
+type Step {
+    name: String
+    least: Duration
+    since: Stopwatch
+}
+
+// A stopwatch inside a value, read twice: it goes on.
+async function (step: Step) measured(): String {
+    await Clock.sleep(duration = step.least)
+
+    variable first: Duration = step.since.elapsed()
+
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    return match first.is_less_than(value = step.least) {
+        Boolean.True -> "${step.name} took ${first}, less than ${step.least}"
+        Boolean.False -> match step.since.elapsed().is_greater_than(value = first) {
+            Boolean.True -> "${step.name} is right"
+            Boolean.False -> "${step.name} stopped after ${first}"
+        }
+    }
+}
+
+variable all: Stopwatch = Clock.stopwatch()
+
+variable steps: List<Step> = [
+    Step(name = "short", least = Duration(value = 700, unit = DurationUnit.Microseconds), since = Clock.stopwatch()),
+    Step(name = "none", least = Duration(value = 0, unit = DurationUnit.Seconds), since = all),
+    Step(name = "long", least = Duration(value = 100, unit = DurationUnit.Milliseconds), since = all)
+]
+
+variable tasks: List<Task<String>> = steps.map(with = function (step: Step): Task<String> {
+    return spawn step.measured()
+})
+
+variable texts: List<String> = await tasks.all()
+variable lines: String = texts.join(separator = ", ")
+
+await Clock.sleep(duration = Duration(value = 4, unit = DurationUnit.Milliseconds))
+
+// The one that started first counts everything, and nothing here takes a minute.
+variable took: Duration = all.elapsed()
+
+variable total: String = match took.is_less_than(value = Duration(value = 105, unit = DurationUnit.Milliseconds)) {
+    Boolean.True -> "too short: ${took}"
+    Boolean.False -> match took.is_less_than(value = Duration(value = 1, unit = DurationUnit.Minutes)) {
+        Boolean.True -> "the total is right"
+        Boolean.False -> "too long: ${took}"
+    }
+}
+
+return match await Output.log(message = "${lines}, ${total}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

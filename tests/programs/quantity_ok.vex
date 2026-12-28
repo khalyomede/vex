@@ -57,7 +57,7 @@ function (unit: FileSizeUnit) symbol(): String {
 // A number, or a unit, known only while running.
 function (value: Integer) describe(unit: FileSizeUnit): String {
     return match FileSize(value = value, unit = unit) {
-        Result.Ok(size: FileSize) -> size.to_text()
+        Result.Ok(size: FileSize) -> size.to_string()
         Result.Error(error: FileSizeError) -> match error {
             NegativeFileSizeError -> error.message()
             OverflowError -> "too large"
@@ -87,7 +87,7 @@ variable tests: List<Test> = [
     Test(name = "the value and the unit are kept", run = function (): Result<Nothing, AssertionError> {
         variable upload: Upload = Upload(name = "photo", largest = FileSize(value = 1500, unit = FileSizeUnit.KiloBytes))
         variable value: Integer = upload.largest.value
-        variable text: String = upload.largest.to_text()
+        variable text: String = upload.largest.to_string()
         variable symbol: String = upload.largest.unit.symbol()
 
         return Assert.equal(actual = "${value} ${symbol} is ${text}", expected = "1500 KB is 1.5 MB")

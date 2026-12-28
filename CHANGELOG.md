@@ -12,16 +12,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Days, weeks, months and years**: `date.plus(value = Period(value = 1, unit = PeriodUnit.Months))`. One month after 31 January is an error holding both 28 February and 1 March, and a time that the clocks jump over, or show twice, is one too. Vex never chooses for you.
 - **Dates and times as texts**, in ISO 8601: in `"${...}"`, in JSON, and with `to_date()`, `to_time()`, `to_date_time()` and `to_instant()`.
 - **`DurationUnit.Microseconds`**, for a pause or a limit shorter than a millisecond.
+- **Durations added and taken away**: `pause.plus(value = ...)` and `pause.minus(value = ...)`.
+- **Durations and file sizes inside `"${...}"`**: `1 min 30 s`, `1.5 MB`.
+- **`Clock.stopwatch()`**, to measure how long something takes. The time does not depend on the clock of the computer, which can be corrected at any time.
 
 ### Changed
 
 - **`duration.to_microseconds()` replaces `to_milliseconds()`**, which would now drop digits. Divide it by 1,000 to get milliseconds.
+- **`size.to_string()` replaces `size.to_text()`** on a `FileSize`. The text is the same.
 - **The longest `Duration` is 292,000 years**, instead of 292 million.
-- **New built-in names**: `Date`, `Time`, `DateTime`, `Instant`, `Period`, `PeriodUnit`, `Month`, `Weekday`, `Timezone`, and their errors. A type of yours with one of these names needs another one.
+- **New built-in names**: `Date`, `Time`, `DateTime`, `Instant`, `Period`, `PeriodUnit`, `Month`, `Weekday`, `Timezone`, `Stopwatch`, and the errors of dates and times. A type of yours with one of these names needs another one.
 - **`Integer` and `String` have new functions**: `to_month`, `to_date`, `to_time`, `to_date_time`, `to_instant` and `to_timezone`. A function of yours with one of these names needs another one.
 
 ### Fixed
 
+- With `vexc --run` and in the playground, sleeps and limits no longer follow the clock of the computer. When it was corrected, they could end too soon or too late. Compiled programs were already right.
 - A WebSocket no longer loses someone who still answers, after a computation longer than `ping_every` kept the program busy. The ping was sent late, and the connection cut without waiting for the answer. The other side now has `ping_every` to answer, counted from the ping.
 
 ## [0.3.0] - 2026-12-27

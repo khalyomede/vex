@@ -1,0 +1,11 @@
+== check ==
+its C
+left: todos 0, errors 0, unused names 0
+== run ==
+at least 20 ms, then 2 h 0 min 0 s 20 ms
+exit 0
+left: todos 0, errors 0, unused names 0
+== run again ==
+at least 20 ms, then 2 h 0 min 0 s 20 ms
+exit 0
+left: todos 0, errors 0, unused names 0

@@ -24,6 +24,8 @@ static int64_t vex_sleep_until(int64_t microseconds) {
   int64_t now = vex_now();
   return microseconds == 0 ? now : vex_after(now + 1, microseconds);
 }
+/* A Stopwatch is the time it started, on the same clock. */
+static vex_Duration vex_Stopwatch_elapsed(int64_t started) { return (vex_Duration){ vex_now() - started, { 1 } }; }
 /* What poll(2) is given to wait until a time: milliseconds, rounded up, so it never ends
    before, or -1 when there is no time to wait for, INT64_MAX. */
 static int vex_wait_length(int64_t until, int64_t now) {

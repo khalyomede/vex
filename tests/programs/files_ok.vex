@@ -73,7 +73,7 @@ async function (label: String) show_size(result: Result<FileSize, FileReadError>
     variable outcome: String = match result {
         Result.Ok(size: FileSize) -> {
             variable count: Integer = size.byte_count()
-            variable text: String = size.to_text()
+            variable text: String = size.to_string()
 
             yield "${count} bytes, shown as ${text}"
         }

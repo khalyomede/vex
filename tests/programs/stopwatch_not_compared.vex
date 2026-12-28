@@ -1,0 +1,21 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Clock
+from vex import Nothing
+from vex import Result
+from vex import Stopwatch
+
+type Race {
+    stopwatch: Stopwatch
+}
+
+function (race: Race) same(other: Race): Result<Nothing, AssertionError> {
+    return Assert.equal(actual = race, expected = other)
+}
+
+variable stopwatch: Stopwatch = Clock.stopwatch()
+variable same: Result<Nothing, AssertionError> = Assert.equal(actual = stopwatch, expected = stopwatch)
+
+return 0

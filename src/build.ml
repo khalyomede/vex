@@ -10,7 +10,8 @@
    of the file that comes before it in a program's C, for editors and C compilers (see
    src/runtime/check): Runtime leaves out all that, up to the first empty line.
 
-   Runtime.timezone_clocks is src/timezones.txt, the clocks of each timezone (see tools/timezones.py). *)
+   Runtime.timezone_clocks is src/timezones.txt, the clocks of each timezone (see tools/timezones.py).
+   src/clock.c is no part of the programs: it is C that vexc itself calls. *)
 
 let stop why =
   prerr_endline why;
@@ -47,11 +48,14 @@ let build vexc =
   write (work / "runtime.ml") (runtime ());
   (* Compiled there, so nothing else is left in src; its errors still name the file itself. *)
   write (work / "vexc.ml") (Printf.sprintf "# 1 %S\n%s" (source / "vexc.ml") (read (source / "vexc.ml")));
-  let arguments = [ "-I"; "+unix"; "-I"; work; "unix.cmxa"; work / "runtime.ml"; work / "vexc.ml"; "-o"; vexc ] in
-  let code = Sys.command (Filename.quote_command "ocamlopt" arguments) in
+  let ocamlopt arguments = Sys.command (Filename.quote_command "ocamlopt" arguments) = 0 in
+  let built =
+    ocamlopt [ "-c"; source / "clock.c"; "-o"; work / "clock.o" ]
+    && ocamlopt [ "-I"; "+unix"; "-I"; work; "unix.cmxa"; work / "clock.o"; work / "runtime.ml"; work / "vexc.ml"; "-o"; vexc ]
+  in
   Array.iter (fun file -> Sys.remove (work / file)) (Sys.readdir work);
   Sys.rmdir work;
-  if code <> 0 then stop "vexc was not built."
+  if not built then stop "vexc was not built."
 
 let () =
   match List.tl (Array.to_list Sys.argv) with

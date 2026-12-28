@@ -1019,11 +1019,39 @@ A `Duration` is a length of time: a number, and its unit, microseconds, millisec
 from vex import Boolean
 from vex import Duration
 from vex import DurationUnit
+from vex import OverflowError
+from vex import Result
+from vex import String
 
 variable pause: Duration = Duration(value = 90, unit = DurationUnit.Seconds)
 
 // Boolean.True
 variable is_long: Boolean = pause.is_greater_than(value = Duration(value = 1, unit = DurationUnit.Minutes))
+
+// 120 seconds
+variable longer: Result<Duration, OverflowError> = pause.plus(value = Duration(value = 30, unit = DurationUnit.Seconds))
+
+// "Next try in 1 min 30 s"
+variable text: String = "Next try in ${pause}"
+```
+
+To measure how long something takes, start a [Stopwatch](#stopwatch):
+
+```typescript
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Stopwatch
+from vex import String
+
+variable stopwatch: Stopwatch = Clock.stopwatch()
+
+await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+variable took: Duration = stopwatch.elapsed()
+
+// Like "Done in 20 ms 153 µs"
+variable done: String = "Done in ${took}"
 ```
 
 [Back to Types](#types)
@@ -3467,7 +3495,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `EmptyRangeError` | A [Random](#random) range holds no value: its minimum is above its maximum, or no value with the digits asked lies between them. |
 | `NegativeLengthError` | A length is below 0, like in [Random.bytes](#bytes-random). |
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
-| `NegativeDurationError` | A [Duration](#duration) is made from a number below 0, or [duration_since](#duration_since-instant) is given a later instant. |
+| `NegativeDurationError` | A [Duration](#duration) is made from a number below 0, [minus](#minus-duration) takes away a longer one, or [duration_since](#duration_since-instant) is given a later instant. |
 | `DurationError` | Either a `NegativeDurationError` or an `OverflowError`, from a [Duration](#duration) made from a number known only while the program runs. |
 | `NegativeFileSizeError` | A [FileSize](#filesize) is made from a number below 0. |
 | `FileSizeError` | Either a `NegativeFileSizeError` or an `OverflowError`, from a [FileSize](#filesize) made from a number known only while the program runs. |
@@ -4272,6 +4300,7 @@ The functions of every built-in type.
 - [Duration](#duration)
 - [DurationUnit](#durationunit)
 - [Clock](#clock)
+- [Stopwatch](#stopwatch)
 - [Instant](#instant)
 - [DateTime](#datetime)
 - [Date](#date)
@@ -7073,13 +7102,17 @@ variable seconds: Integer = pause.value
 ```
 
 - **Compared like numbers**: with [equals](#equals-duration), [is_less_than](#is_less_than-duration) and [is_greater_than](#is_greater_than-duration), whatever their units: `Duration(value = 1, unit = DurationUnit.Minutes)` equals `Duration(value = 60, unit = DurationUnit.Seconds)`.
-- **Not inside `"${...}"` yet**: write [to_microseconds](#to_microseconds-duration) instead. Adding durations, and writing one as a text, are planned: see the [Roadmap](#roadmap).
+- **Added and taken away**: with [plus](#plus-duration) and [minus](#minus-duration), in the smaller of the two units, so nothing is lost.
+- **Inside `"${...}"`**: `1 min 30 s`, as [to_string](#to_string-duration) writes it.
 - **No unit for days**: on the day the clocks change, a day has 23 or 25 hours. Days, weeks, months and years are a [Period](#period).
 
 - [to_microseconds (Duration)](#to_microseconds-duration)
 - [equals (Duration)](#equals-duration)
 - [is_less_than (Duration)](#is_less_than-duration)
 - [is_greater_than (Duration)](#is_greater_than-duration)
+- [plus (Duration)](#plus-duration)
+- [minus (Duration)](#minus-duration)
+- [to_string (Duration)](#to_string-duration)
 
 ##### to_microseconds (Duration)
 
@@ -7161,6 +7194,77 @@ variable slow: Boolean = Duration(value = 2, unit = DurationUnit.Seconds).is_gre
 
 [Back to Duration](#duration)
 
+##### plus (Duration)
+
+Adds a duration. The result has the smaller of the two units, so nothing is lost. It fails with an `OverflowError` over 292,000 years.
+
+<!-- skip -->
+```typescript
+function (duration: Duration) plus(value: Duration): Result<Duration, OverflowError>
+```
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import OverflowError
+from vex import Result
+
+variable meeting: Duration = Duration(value = 1, unit = DurationUnit.Hours)
+
+// Result.Ok(value = Duration(value = 90, unit = DurationUnit.Minutes))
+variable longer: Result<Duration, OverflowError> = meeting.plus(value = Duration(value = 30, unit = DurationUnit.Minutes))
+```
+
+> [!TIP]
+> To double a duration, add it to itself: `pause.plus(value = pause)`.
+
+[Back to Duration](#duration)
+
+##### minus (Duration)
+
+Takes a duration away. The result has the smaller of the two units, so nothing is lost. A duration is never negative: it fails with a `NegativeDurationError` when `value` is longer.
+
+<!-- skip -->
+```typescript
+function (duration: Duration) minus(value: Duration): Result<Duration, NegativeDurationError>
+```
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import NegativeDurationError
+from vex import Result
+
+variable limit: Duration = Duration(value = 2, unit = DurationUnit.Seconds)
+
+// Result.Ok(value = Duration(value = 1750, unit = DurationUnit.Milliseconds))
+variable left: Result<Duration, NegativeDurationError> = limit.minus(value = Duration(value = 250, unit = DurationUnit.Milliseconds))
+```
+
+[Back to Duration](#duration)
+
+##### to_string (Duration)
+
+Gives the duration as people read it: `250 ms`, `1 min 30 s`, `2 h 0 min 5 s`. It goes from the largest unit there is to the smallest, and nothing is rounded. A duration of 0 is `0 s`. Inside `"${...}"`, it is called for you.
+
+The text tells the length, and not how it was written: `Duration(value = 90, unit = DurationUnit.Seconds)` gives `1 min 30 s`. For a number of one unit, use [to_microseconds](#to_microseconds-duration).
+
+<!-- skip -->
+```typescript
+function (duration: Duration) to_string(): String
+```
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import String
+
+// "1 s 500 ms"
+variable text: String = Duration(value = 1500, unit = DurationUnit.Milliseconds).to_string()
+```
+
+[Back to Duration](#duration)
+
 [Back to API](#api)
 
 #### DurationUnit
@@ -7171,7 +7275,7 @@ An enumerable of the units of a [Duration](#duration): `DurationUnit.Microsecond
 
 #### Clock
 
-Clock gives the program the time. [now](#now-clock) says what time it is, and [sleep](#sleep-clock) pauses the task that calls it for a [Duration](#duration), and the other tasks go on meanwhile, so the program never blocks.
+Clock gives the program the time. [now](#now-clock) says what time it is. [stopwatch](#stopwatch-clock) measures how long something takes. [sleep](#sleep-clock) pauses the task that calls it for a [Duration](#duration), and the other tasks go on meanwhile, so the program never blocks.
 
 ```typescript
 platform console
@@ -7207,17 +7311,25 @@ return match await 3.countdown() {
 }
 ```
 
-- **At least the duration**: a task sleeping 500 milliseconds goes on after 500 milliseconds or a little more, never sooner, once the tasks running then have waited, or given the others [a turn](#tasks).
-- **It cannot fail**, so it gives `Nothing`, without a Result or `try`.
-- **A sleep of 0** waits for nothing, but still lets the other tasks go first.
-- **In the playground**, the page stays responsive while a program sleeps, and Stop ends it.
+A task sleeping 500 milliseconds goes on after 500 milliseconds or a little more, never sooner, once the tasks running then have waited, or given the others [a turn](#tasks).
+
+Clock's functions cannot fail, so none of them gives a Result or needs `try`.
+
+> [!NOTE]
+> A sleep of **0** waits for nothing, but still lets the other tasks go first.
+
+> [!NOTE]
+> In the playground, the page stays responsive while a program sleeps, and Stop ends it.
 
 - [now (Clock)](#now-clock)
 - [sleep (Clock)](#sleep-clock)
+- [stopwatch (Clock)](#stopwatch-clock)
 
 ##### now (Clock)
 
 Gives the [Instant](#instant) the clock of the computer shows, in microseconds. This clock can be corrected at any time, even backwards: two calls can give the same instant, or an earlier one. Like [Random](#random), it changes at each run, so a `new` checked while compiling cannot use it.
+
+To measure how long something takes, use a [stopwatch](#stopwatch-clock) instead: it does not follow this clock, so a correction changes nothing.
 
 <!-- skip -->
 ```typescript
@@ -7255,6 +7367,67 @@ await Clock.sleep(duration = Duration(value = 250, unit = DurationUnit.Milliseco
 ```
 
 [Back to Clock](#clock)
+
+##### stopwatch (Clock)
+
+Starts a [Stopwatch](#stopwatch), which tells how long ago it started. Like [now](#now-clock), it changes at each run, so a `new` checked while compiling cannot use it.
+
+<!-- skip -->
+```typescript
+function Clock.stopwatch(): Stopwatch
+```
+
+```typescript
+from vex import Clock
+from vex import Stopwatch
+
+variable stopwatch: Stopwatch = Clock.stopwatch()
+```
+
+[Back to Clock](#clock)
+
+[Back to API](#api)
+
+#### Stopwatch
+
+A Stopwatch measures how long something takes. [Clock.stopwatch](#stopwatch-clock) makes one, already started, and [elapsed](#elapsed-stopwatch) reads it.
+
+A Stopwatch never goes back, as it does not follow the clock of the computer, which can be corrected at any time, even backwards. So it is right where two calls to [Clock.now](#now-clock) can be wrong.
+
+Each call to `stopwatch.elapsed()` gives the time since the stopwatch started.
+
+> [!NOTE]
+> A Stopwatch cannot be compared, has no text and no JSON form: its `elapsed()` has a text.
+
+> [!WARNING]
+> While the computer is **suspended**, a stopwatch goes on with macOS, and not with Linux.
+
+- [elapsed (Stopwatch)](#elapsed-stopwatch)
+
+##### elapsed (Stopwatch)
+
+Gives the [Duration](#duration) since the stopwatch started, in microseconds.
+
+<!-- skip -->
+```typescript
+function (stopwatch: Stopwatch) elapsed(): Duration
+```
+
+```typescript
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Stopwatch
+
+variable stopwatch: Stopwatch = Clock.stopwatch()
+
+await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+// At least 20 milliseconds
+variable took: Duration = stopwatch.elapsed()
+```
+
+[Back to Stopwatch](#stopwatch)
 
 [Back to API](#api)
 
@@ -7340,7 +7513,7 @@ variable start: Result<Instant, OverflowError> = Clock.now().minus(value = Durat
 
 ##### duration_since (Instant)
 
-Gives the [Duration](#duration) from `value` to this instant, in microseconds. It fails with a `NegativeDurationError` when `value` is later.
+Gives the [Duration](#duration) from `value` to this instant, in microseconds. It fails with a `NegativeDurationError` when `value` is later. To measure how long something takes, use a [Stopwatch](#stopwatch), which a correction of the clock does not change.
 
 <!-- skip -->
 ```typescript
@@ -8774,7 +8947,7 @@ variable quota: Result<FileSize, FileSizeError> = FileSize(value = megabytes, un
 ```
 
 - [byte_count (FileSize)](#byte_count-filesize)
-- [to_text (FileSize)](#to_text-filesize)
+- [to_string (FileSize)](#to_string-filesize)
 
 ##### byte_count (FileSize)
 
@@ -8787,13 +8960,13 @@ function (size: FileSize) byte_count(): Integer
 
 [Back to FileSize](#filesize)
 
-##### to_text (FileSize)
+##### to_string (FileSize)
 
-Gives the size as people read it, by powers of 1000, like macOS does: `512 bytes`, `1 KB` (1000 bytes), `1.5 MB`, up to `EB`. It is rounded to one digit after the dot, half up, and a size that rounds to 1000 of a unit is written with the next one: `1 MB` rather than `1000 KB`.
+Gives the size as people read it, by powers of 1000, like macOS does: `512 bytes`, `1 KB` (1000 bytes), `1.5 MB`, up to `EB`. It is rounded to one digit after the dot, half up, and a size that rounds to 1000 of a unit is written with the next one: `1 MB` rather than `1000 KB`. Inside `"${...}"`, it is called for you. For the exact size, use [byte_count](#byte_count-filesize).
 
 <!-- skip -->
 ```typescript
-function (size: FileSize) to_text(): String
+function (size: FileSize) to_string(): String
 ```
 
 ```typescript
@@ -8805,7 +8978,7 @@ from vex import String
 
 // "1.2 MB" for 1234567 bytes
 variable shown: String = match await File(path = Path(value = "video.mp4")).size() {
-  Result.Ok(size: FileSize) -> size.to_text()
+  Result.Ok(size: FileSize) -> size.to_string()
   Result.Error -> "unknown size"
 }
 ```
@@ -10051,70 +10224,69 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [The rest of `Clock` and `Duration`](spec/0002-clock-and-duration.md): adding durations, showing one, and measuring how long something takes
-2. [ ] [TLS](spec/0003-tls.md): safe connections, for the types that use the network
-3. [ ] [`https://` and `wss://` in the clients](spec/0018-http-client-tls.md)
-4. [ ] [`Tcp` client](spec/0004-tcp.md): connections sending and receiving `Bytes`, with TLS
-5. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
-6. [ ] [SHA-256](spec/0006-sha-256.md)
-7. [ ] [HMAC](spec/0007-hmac.md)
-8. [ ] [Base64](spec/0008-base64.md)
-9. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
-10. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
-11. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
-12. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-13. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-14. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-15. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-16. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-17. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-18. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+1. [ ] [TLS](spec/0003-tls.md): safe connections, for the types that use the network
+2. [ ] [`https://` and `wss://` in the clients](spec/0018-http-client-tls.md)
+3. [ ] [`Tcp` client](spec/0004-tcp.md): connections sending and receiving `Bytes`, with TLS
+4. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
+5. [ ] [SHA-256](spec/0006-sha-256.md)
+6. [ ] [HMAC](spec/0007-hmac.md)
+7. [ ] [Base64](spec/0008-base64.md)
+8. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
+9. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
+10. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+11. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+12. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+13. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+14. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+15. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+16. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+17. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
 
 ### Later
 
-19. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-20. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-21. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-22. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-23. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-24. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-25. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-26. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-27. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-28. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-29. [ ] [Indented JSON](spec/0028-indented-json.md)
-30. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-31. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-32. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-33. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-34. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-35. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-36. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-37. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-38. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-39. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-40. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-41. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-42. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-43. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-44. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-45. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-46. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-47. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-48. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-49. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-50. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-51. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-52. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-53. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-54. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
-55. [ ] [JSON Lines](spec/0055-json-lines.md)
-56. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-57. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-58. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-59. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-60. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-61. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-62. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+18. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+19. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+20. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+21. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+22. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+23. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+24. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+25. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+26. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+27. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+28. [ ] [Indented JSON](spec/0028-indented-json.md)
+29. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+30. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+31. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+32. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+33. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+34. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+35. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+36. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+37. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+38. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+39. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+40. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+41. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+42. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+43. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+44. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+45. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+46. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+47. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+48. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+49. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+50. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+51. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+52. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+53. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
+54. [ ] [JSON Lines](spec/0055-json-lines.md)
+55. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+56. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+57. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+58. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+59. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+60. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+61. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
 
 [Back to summary](#summary)

@@ -42,7 +42,7 @@ async function (log: Log) write(rounds: Integer): Result<Nothing, LogError> {
 
             variable content: String = try await file.content()
             variable size: FileSize = try await file.size()
-            variable shown: String = size.to_text()
+            variable shown: String = size.to_string()
             variable path: Path = file.path()
 
             return again await log.write(rounds = next)

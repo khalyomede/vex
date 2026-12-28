@@ -107,6 +107,10 @@ Refused:
 - **`Random` is always secure** (2026-12-18), with no quick variant and no seed. A range written backwards is an error, never swapped.
 - **A number with a unit is a type with `value` and `unit`** (2026-12-22): `Duration(value = 10, unit = DurationUnit.Seconds)`, `FileSize(value = 2, unit = FileSizeUnit.MegaBytes)`. Replaced: a function for each unit, like `Duration.seconds(...)`. Every new quantity follows this, and no built-in takes a bare `Integer` for one.
 - **A `Duration` is never negative**, and a megabyte is 1,000,000 bytes.
+- **`plus` and `minus` on a `Duration` give the smaller of the two units** (2026-12-28), so nothing is lost: 1 hour plus 30 minutes is 90 minutes. Refused: always microseconds, which would make `value` hard to read for nothing.
+- **No `multiplied_by` on a `Duration`** (2026-12-28), to keep it small: a pause that doubles is `pause.plus(value = pause)`, and nothing else needed it. It can come with a real use.
+- **The text of a `Duration` or a `FileSize` is `to_string()`** (2026-12-28), like every other type, so both go in `"${...}"`. A `Duration` is exact, `1 min 30 s`, and a `FileSize` is rounded, `1.5 MB`: this text is for people, and `byte_count()` gives the exact number. Replaced: `to_text()`, a second name to say that a size is rounded.
+- **`Stopwatch` measures, `Clock.now()` tells the time** (2026-12-28). The clock of the computer can be corrected, even backwards, so the time between two `Clock.now()` can be wrong. A stopwatch uses a clock that never goes back, and `vexc --run` too, from a small C file, since OCaml has none. It has no `stop`: `elapsed()` is a value that does not change once read.
 
 ## Dates and times
 

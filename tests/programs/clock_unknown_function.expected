@@ -1,3 +1,3 @@
 clock_unknown_function.vex:9:27
-Clock has no function "today". Available: Clock.now(), Clock.sleep(duration = <Duration>).
+Clock has no function "today". Available: Clock.now(), Clock.sleep(duration = <Duration>), Clock.stopwatch().
 (does not compile)

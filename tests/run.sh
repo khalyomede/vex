@@ -539,7 +539,8 @@ page() {
     mkdir "$work/page" && cp "$root/tests/playground/page.ml" "$work/page/" \
       && ocaml "$root/src/build.ml" --runtime "$work/page/runtime.ml" \
       && grep -v '^let () = match Sys.backend_type' "$root/src/vexc.ml" > "$work/page/vexc.ml" \
-      && (cd "$work/page" && ocamlc -I +unix unix.cma runtime.ml vexc.ml page.ml -o page 2>&1)
+      && cp "$root/src/clock.c" "$work/page/" \
+      && (cd "$work/page" && ocamlc -custom -I +unix unix.cma clock.c runtime.ml vexc.ml page.ml -o page 2>&1)
   fi
   (cd "$1" && "$work/page/page" "$2" 2>&1)
 }

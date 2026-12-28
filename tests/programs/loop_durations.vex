@@ -1,0 +1,66 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import Stopwatch
+from vex import String
+
+// Each round adds a length, takes it away, writes both, and reads the stopwatch.
+type Sum {
+    total: Duration
+    step: Duration
+    stopwatch: Stopwatch
+    last: Duration
+}
+
+function (sum: Sum) comes_back(next: Duration): Boolean {
+    return match next.minus(value = sum.step) {
+        Result.Ok(before: Duration) -> before.to_string().equals(value = "${sum.total}")
+        Result.Error -> Boolean.False
+    }
+}
+
+function (sum: Sum) after(rounds: Integer): String {
+    variable now: Duration = sum.stopwatch.elapsed()
+
+    return match rounds.minus(value = 1) {
+        Result.Error -> "too many rounds"
+        Result.Ok(left: Integer) -> match now.is_less_than(value = sum.last) {
+            Boolean.True -> "the stopwatch went back from ${sum.last} to ${now}"
+            Boolean.False -> match left.is_less_than(value = 0) {
+                Boolean.True -> "${sum.total}"
+                Boolean.False -> match sum.total.plus(value = sum.step) {
+                    Result.Error -> "too long"
+                    Result.Ok(next: Duration) -> match sum.comes_back(next = next) {
+                        Boolean.False -> "${next} is wrong"
+                        Boolean.True -> {
+                            return again Sum {
+                                total = next,
+                                step = sum.step,
+                                stopwatch = sum.stopwatch,
+                                last = now,
+                            }.after(rounds = left)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+variable sum: Sum = Sum {
+    total = Duration(value = 0, unit = DurationUnit.Hours),
+    step = Duration(value = 1001001, unit = DurationUnit.Microseconds),
+    stopwatch = Clock.stopwatch(),
+    last = Duration(value = 0, unit = DurationUnit.Seconds),
+}
+
+return match await Output.log(message = sum.after(rounds = 100000)) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

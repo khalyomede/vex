@@ -61,6 +61,7 @@ sh docs/playground/examples.sh
 
 - `src/vexc.ml`: the compiler, the interpreter of `--run`, the formatter and the language server.
 - `src/runtime`: the C runtime, a file for each subject. `src/build.ml` puts it inside `vexc`.
+- `src/clock.c`: the C that `vexc` itself calls, for a clock OCaml does not have. `src/clock.js` is the same for the playground.
 - `src/timezones.txt`: the clocks of each timezone, made by `tools/timezones.py`, which says how.
 - `src/playground.ml`: what the playground's page calls.
 - `tools/checks`: scripts that run every test in 8 parts at once (`verify.sh`), run the programs of the tests on a Mac (`mac.py`), and compare the C written by two versions of `vexc` (`c_of.sh`). The start of each says how to use it.

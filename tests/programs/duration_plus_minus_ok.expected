@@ -1,0 +1,12 @@
+✓ one of each unit with microseconds
+✓ one of each unit with milliseconds
+✓ one of each unit with seconds
+✓ one of each unit with minutes
+✓ one of each unit with hours
+✓ a shorter one taken away
+✓ a longer one taken away
+✓ nothing added or taken away
+✓ too long
+✓ added by a new, while compiling
+10 passed, 0 failed
+exit 0

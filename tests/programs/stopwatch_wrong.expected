@@ -1,0 +1,36 @@
+stopwatch_wrong.vex:15:28
+A Stopwatch is not made with values. The clock starts one: Clock.stopwatch().
+
+stopwatch_wrong.vex:16:31
+Stopwatch has no function "start". The clock starts one: Clock.stopwatch().
+
+stopwatch_wrong.vex:17:27
+elapsed is a function of Stopwatch values, so it is called on a value: stopwatch.elapsed(...).
+
+stopwatch_wrong.vex:18:30
+A Stopwatch has no function "stop". It has: elapsed().
+
+stopwatch_wrong.vex:19:29
+Only values with a to_string() function can go inside "${...}", but "stopwatch" is Stopwatch.
+
+stopwatch_wrong.vex:20:25
+Stopwatch has no JSON form.
+JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+stopwatch_wrong.vex:21:29
+Expected Instant, but this is Stopwatch.
+
+stopwatch_wrong.vex:24:30
+A FileSize has no function "to_text". It has: byte_count(), to_string().
+
+stopwatch_wrong.vex:25:25
+A Duration has no function "to_text". It has: to_microseconds(), equals(value = <Duration>), is_less_than(value = <Duration>), is_greater_than(value = <Duration>), plus(value = <Duration>), minus(value = <Duration>), to_string().
+
+stopwatch_wrong.vex:26:28
+A Duration has no function "multiplied_by". It has: to_microseconds(), equals(value = <Duration>), is_less_than(value = <Duration>), is_greater_than(value = <Duration>), plus(value = <Duration>), minus(value = <Duration>), to_string().
+
+stopwatch_wrong.vex:27:48
+Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too: Duration(value = 5, unit = DurationUnit.Seconds)
+
+11 errors.
+(does not compile)

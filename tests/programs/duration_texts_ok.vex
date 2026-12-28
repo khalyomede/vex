@@ -1,0 +1,81 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import List
+from vex import Nothing
+from vex import Result
+from vex import String
+from vex import Test
+
+type Download {
+    size: FileSize
+    pause: Duration
+}
+
+variable tests: List<Test> = [
+    Test(name = "nothing is dropped", run = function (): Result<Nothing, AssertionError> {
+        variable texts: List<String> = [
+            Duration(value = 0, unit = DurationUnit.Hours).to_string(),
+            Duration(value = 1, unit = DurationUnit.Microseconds).to_string(),
+            Duration(value = 999, unit = DurationUnit.Microseconds).to_string(),
+            Duration(value = 1000, unit = DurationUnit.Microseconds).to_string(),
+            Duration(value = 1500, unit = DurationUnit.Microseconds).to_string(),
+            Duration(value = 250, unit = DurationUnit.Milliseconds).to_string(),
+            Duration(value = 1000, unit = DurationUnit.Milliseconds).to_string(),
+            Duration(value = 61000, unit = DurationUnit.Milliseconds).to_string(),
+            Duration(value = 59, unit = DurationUnit.Seconds).to_string(),
+            Duration(value = 90, unit = DurationUnit.Seconds).to_string(),
+            Duration(value = 3600, unit = DurationUnit.Seconds).to_string(),
+            Duration(value = 7205, unit = DurationUnit.Seconds).to_string(),
+            Duration(value = 60, unit = DurationUnit.Minutes).to_string(),
+            Duration(value = 125, unit = DurationUnit.Minutes).to_string(),
+            Duration(value = 25, unit = DurationUnit.Hours).to_string(),
+            Duration(value = 3600000001, unit = DurationUnit.Microseconds).to_string(),
+            Duration(value = 86399999999, unit = DurationUnit.Microseconds).to_string(),
+            Duration(value = 9223372036854775807, unit = DurationUnit.Microseconds).to_string()
+        ]
+
+        variable expected: List<String> = [
+            "0 s",
+            "1 µs",
+            "999 µs",
+            "1 ms",
+            "1 ms 500 µs",
+            "250 ms",
+            "1 s",
+            "1 min 1 s",
+            "59 s",
+            "1 min 30 s",
+            "1 h",
+            "2 h 0 min 5 s",
+            "1 h",
+            "2 h 5 min",
+            "25 h",
+            "1 h 0 min 0 s 0 ms 1 µs",
+            "23 h 59 min 59 s 999 ms 999 µs",
+            "2562047788 h 0 min 54 s 775 ms 807 µs"
+        ]
+
+        return Assert.equal(actual = texts, expected = expected)
+    }),
+    Test(name = "inside a text", run = function (): Result<Nothing, AssertionError> {
+        variable pause: Duration = Duration(value = 1500, unit = DurationUnit.Milliseconds)
+        variable size: FileSize = FileSize(value = 1550, unit = FileSizeUnit.KiloBytes)
+        variable download: Download = Download(size = size, pause = pause)
+
+        return Assert.equal(actual = "${download.size}, then ${download.pause}, ${pause} and ${size}", expected = "1.6 MB, then 1 s 500 ms, 1 s 500 ms and 1.6 MB")
+    }),
+    Test(name = "alone in a text", run = function (): Result<Nothing, AssertionError> {
+        variable pause: Duration = Duration(value = 2, unit = DurationUnit.Hours)
+        variable size: FileSize = FileSize(value = 1, unit = FileSizeUnit.Bytes)
+
+        return Assert.equal(actual = ["${pause}", "${size}"], expected = ["2 h", "1 byte"])
+    })
+]
+
+return await Test.run(tests = tests)

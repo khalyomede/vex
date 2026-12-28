@@ -1,0 +1,29 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import Instant
+from vex import Stopwatch
+from vex import String
+
+variable size: FileSize = FileSize(value = 1, unit = FileSizeUnit.Bytes)
+variable pause: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
+variable stopwatch: Stopwatch = Clock.stopwatch()
+variable made: Stopwatch = Stopwatch()
+variable started: Stopwatch = Stopwatch.start()
+variable read: Duration = Stopwatch.elapsed()
+variable stopped: Duration = stopwatch.stop()
+variable shown: String = "${stopwatch}"
+variable json: String = stopwatch.to_json()
+variable instant: Instant = Clock.stopwatch()
+
+// The names of other languages, or of an earlier Vex.
+variable size_text: String = size.to_text()
+variable text: String = pause.to_text()
+variable twice: Duration = pause.multiplied_by(value = 2)
+variable longer: Duration = pause.plus(value = 5)
+
+return 0

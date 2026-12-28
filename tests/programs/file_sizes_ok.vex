@@ -52,7 +52,7 @@ async function (count: Integer) measure(): Result<Nothing, SizeError> {
     try await file.delete()
 
     variable exact: Integer = size.byte_count()
-    variable text: String = size.to_text()
+    variable text: String = size.to_string()
 
     return await Output.log(message = "${exact}: ${text}")
 }
