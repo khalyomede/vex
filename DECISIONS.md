@@ -260,6 +260,7 @@ The details are in the [specs](spec/README.md). These are the choices already ma
 - **Fakes in tests**: `Test(...).with(fakes = [File.fake()])`, the same form for all of them.
 - **Profiler, then debugger** (2026-12-25): the profiler on compiled programs, since true memory needs them, and the debugger on `--run`, since stepping needs the interpreter.
 - **The `vex` command**: `vex build` makes the fastest program, and `--quick` compiles sooner (2026-12-28). Forgetting `--quick` only makes the author wait. Replaced: a quick `vex build` with `--production` (2026-12-26), where a forgotten option gave a slower program to users.
+- **A REPL is not as strict as a program** (2026-12-28), in [its spec](spec/0063-repl-code-tester.md): a name can be declared twice, what is not used is not an error, and an expression alone shows its value. People try things there, one line at a time. In a program, all three stay errors.
 - **The `javascript` platform** comes later (2026-12-14).
 - **No proofs** (2026-12-23): generated tests and mutation tests instead.
 
