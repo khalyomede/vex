@@ -4,7 +4,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 
 - The date is the day of the decision. When a decision replaced an older one, only the last is kept, with what it replaced.
 - "Refused" means tried or discussed, then left out. Bring one back only with a new reason.
-- State of this file: 2026-12-27, just after 0.3.
+- State of this file: 2026-12-28, just after 0.3.
 
 ## Summary
 
@@ -176,7 +176,7 @@ Refused:
 
 - `HttpStatus`, `HttpMethod` and `HttpHeader` are enumerables. `with_header` refuses the headers that the server writes itself (2026-12-22).
 - Every response takes `content =`: `HttpResponse.text`, `html`, `json` and `bytes` (2026-12-22).
-- The client is built in, so a test can call the server it starts. It is plain HTTP until 0.4.
+- The client is built in, so a test can call the server it starts. It is plain HTTP for now.
 - `send` requires `max_body_size` (2026-12-25), so that no server can fill the memory of its client.
 
 ## WebSockets
@@ -223,24 +223,29 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 
 - **The tests live in the repository**, in `tests/`, and each program runs compiled and with `--run`.
 - **The README is the documentation**, and its samples compile. `<!-- skip -->` leaves one out, and `<!-- error -->` marks one that must fail.
-- **The roadmap only lists what is left** (2026-12-24). What a finished feature does belongs to its own section.
+- **The roadmap only lists what is left** (2026-12-24), one short line for each item (2026-12-28). What a finished feature does belongs to its own section.
+- **Each item of the roadmap has a spec**, in [spec](spec/README.md) (2026-12-28), like `spec/0004-tcp.md`. It is reviewed before any code is written. Its number never changes, even when the roadmap does.
+- **Two versions in the roadmap, 0.4 and later** (2026-12-28). Replaced: a list for each of 0.5, 1.0, 1.1 and 2.0.
 - **No ready-built compiler in the repository or on tags** before 1.0 (2026-12-18).
 - **Windows goes through WSL** (2026-12-18): the generated C needs signals, `poll` and `getentropy`.
 
 ## Agreed for later
 
-The details are in the [roadmap](README.md#roadmap). These are the choices already made:
+The details are in the [specs](spec/README.md). These are the choices already made:
 
-- **Capabilities** (0.4, 2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.
-- **Fakes in tests** (0.4): `Test(...).with(fakes = [File.fake()])`, the same form for all of them.
-- **Profiler, then debugger** (0.4, 2026-12-25): the profiler on compiled programs, since true memory needs them, and the debugger on `--run`, since stepping needs the interpreter.
-- **The `vex` command** (1.0, 2026-12-26): `vex build` is quick, and says that `--production` makes a faster program. Forgetting it costs speed, never safety.
-- **The `javascript` platform** waits for 2.0 (2026-12-14).
-- **No proofs** (2026-12-23): generated tests in 0.4 and mutation tests in 1.1 instead.
+- **Databases** (0.4, 2026-12-28): `Tcp` comes first, as a client only, with TLS under it. Then `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs PBKDF2 and an XOR on `Bytes`, so both are added. Replaced: one `Sql` type with a `SqlDriver`.
+- **`https://` and `wss://` in the clients** (0.4, 2026-12-28), right after TLS.
+- **`Secret`** (0.4, 2026-12-28) comes before `PostgreSql`: a password that starts as a `String` could only change by breaking programs.
+- **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.
+- **Fakes in tests**: `Test(...).with(fakes = [File.fake()])`, the same form for all of them.
+- **Profiler, then debugger** (2026-12-25): the profiler on compiled programs, since true memory needs them, and the debugger on `--run`, since stepping needs the interpreter.
+- **The `vex` command**: `vex build` makes the fastest program, and `--quick` compiles sooner (2026-12-28). Forgetting `--quick` only makes the author wait. Replaced: a quick `vex build` with `--production` (2026-12-26), where a forgotten option gave a slower program to users.
+- **The `javascript` platform** comes later (2026-12-14).
+- **No proofs** (2026-12-23): generated tests and mutation tests instead.
 
 ## Still open
 
-Most open questions are marked "to discuss" in the roadmap. These are not written there:
+Most open questions are at the end of each [spec](spec/README.md). These are not written there:
 
 - Before 1.0: whether a constructor called with written values keeps giving the plain value rather than a `Result`.
 - Before 1.0: whether the check value in front of each block of memory stays in every program, or only in the tests. It catches mistakes of the compiler, and takes 8 bytes with the room left in the block.

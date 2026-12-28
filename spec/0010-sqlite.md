@@ -1,0 +1,75 @@
+# 0010: `Sqlite`
+
+- **Version**: 0.4
+- **Status**: to review
+- **Needs**: [0001](0001-dates-and-times.md), [0057](0057-unnamed-unions.md) for transactions, and the types of [0009](0009-postgresql.md)
+
+## Why
+
+SQLite is a database in one file, with no server to run. It suits a tool, a small site, and tests. It needs no `Tcp`, so it can be built before `PostgreSql`, or at the same time.
+
+## What it looks like
+
+```typescript
+type Note {
+  text: String
+}
+
+type Notebook {
+  database: Sqlite
+}
+
+async function (notebook: Notebook) all(): Result<List<Note>, SqliteError> {
+  return await notebook.database.query(
+    sql = "select text from notes",
+    values = List<SqlValue>(),
+    within = Duration(value = 1, unit = DurationUnit.Seconds)
+  )
+}
+
+variable opened: Result<Sqlite, SqliteOpenError> = await Sqlite.open(path = Path(value = "notes.db"))
+```
+
+## API
+
+<!-- skip -->
+```typescript
+async function Sqlite.create(path: Path): Result<Sqlite, SqliteOpenError>
+async function Sqlite.open(path: Path): Result<Sqlite, SqliteOpenError>
+function Sqlite.in_memory(): Sqlite
+
+async function (database: Sqlite) query<T>(sql: String, values: List<SqlValue>, within: Duration): Result<List<T>, SqliteError>
+async function (database: Sqlite) execute(sql: String, values: List<SqlValue>, within: Duration): Result<Integer, SqliteError>
+```
+
+Transactions are written like those of `PostgreSql`.
+
+## Rules
+
+- **The same rules as `PostgreSql`** for the query, the values, the columns and the errors.
+- **`create` fails when the file exists, and `open` when it does not**, like the functions of [File](../README.md#file). SQLite alone makes a new empty database when a name is misspelled.
+- **`in_memory()` writes nothing on the disk**, and disappears after its last use.
+- **Foreign keys are checked.** SQLite does not check them unless it is asked to, which surprises many people.
+- **A text in a column of numbers** is allowed by SQLite. Reading it into an `Integer` is an error, like any value that does not fit.
+- **The file closes after its last use**, like a `FileWriter`.
+- **Other tasks go on during a query.** SQLite has no way to wait without blocking, so its work goes to a thread apart. The runtime already does so to look up the names of hosts.
+
+## Errors
+
+`SqliteOpenError` holds the errors of files that apply, and `NotADatabaseError`. `SqliteError` is `SqlUniqueError`, `SqlQueryError`, `SqlRowError`, `SqliteBusyError` when another program holds the file for longer than `within`, and `DiskFullError`.
+
+## How it is built
+
+- With the C library of SQLite, for compiled programs and for `vexc --run`, like OpenSSL in [0003](0003-tls.md).
+- In the playground, `query` stops the program with a message at first.
+
+## Tests
+
+- Each type of value there and back, a full disk, a file that is not a database, and two programs on the same file.
+- A long query, with another task that must go on meanwhile.
+
+## Questions
+
+1. **The library of the system, or SQLite inside `vexc`?** Its whole source is one C file. Inside, every program has the same version, with nothing to install, but it is large, and compiling it takes much longer than a usual program. Suggestion: the library of the system.
+2. **How are dates stored?** SQLite has no type for them. Suggestion: as ISO texts, which its own functions read.
+3. **Before or after `PostgreSql`?** Suggestion: before. `query<T>`, `SqlValue` and the errors are the same, and can be settled without any network.

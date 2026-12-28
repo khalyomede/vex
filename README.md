@@ -1999,7 +1999,7 @@ function (chat: Chat) answer(request: HttpRequest): HttpResponse {
 - **Nobody waits for someone slow**: a text that a socket cannot take yet waits for it. At most `capacity` texts wait in a room, whoever they wait for. When one more has to, the sockets still waiting for the oldest one are cut first: their own `join` gives a `ConnectionLostError`, and the others hear everything.
 - **A text is kept once**, however many sockets it waits for, and freed when the last of them took it or was cut. A large text said to a thousand slow people takes hardly more memory than said to one, and a room never holds more than `capacity` texts, even when `except` makes each of them wait for different people.
 - **Everyone who left is told apart**: `join` gives the [WebSocketError](#websocket-errors) saying why, whether they closed the page, lost their connection, or were cut.
-- **Texts only, for now**: bytes close the socket, with the code 1003. Sending any type comes with [unions in JSON](#roadmap), in 0.4.
+- **Texts only, for now**: bytes close the socket, with the code 1003. Sending any type comes later, with [unions in JSON](#roadmap).
 - **A socket is in one room at a time**: in two, each text it sends goes to one of them only.
 
 [Back to WebSockets](#websockets)
@@ -3713,7 +3713,7 @@ variable start: Integer = match path.first() {
 Each block counts what uses it, and is freed after the last statement using it. Since values never change, two variables can share the same block safely. There is no garbage collector, so a program never pauses to look for unused values.
 
 > [!TIP]
-> To go through a large list, use its functions, like [aggregate](#aggregate-list), rather than [get](#get-list) in a loop: `get` gives a `Maybe`, so each item read takes a block, while `aggregate` takes none to read them. A `Maybe` without a block of its own is planned for 0.4: see the [Roadmap](#roadmap).
+> To go through a large list, use its functions, like [aggregate](#aggregate-list), rather than [get](#get-list) in a loop: `get` gives a `Maybe`, so each item read takes a block, while `aggregate` takes none to read them. A `Maybe` without a block of its own is planned: see the [Roadmap](#roadmap).
 
 You cannot choose where a value lives: there is no list of a fixed size kept out of these blocks, and no way to refuse them in a part of the program. When every byte must be under your control, like in a device with very little memory, a language made for it, like Zig or Odin, is a better choice.
 
@@ -8727,7 +8727,7 @@ variable code: Integer = HttpStatus.NotFound.code()
 
 An enumerable of the headers a program can give with [with_header](#with_header-httprequest): `Accept` (`accept`), `AcceptLanguage` (`accept-language`), `AccessControlAllowCredentials` (`access-control-allow-credentials`), `AccessControlAllowHeaders` (`access-control-allow-headers`), `AccessControlAllowMethods` (`access-control-allow-methods`), `AccessControlAllowOrigin` (`access-control-allow-origin`), `AccessControlExposeHeaders` (`access-control-expose-headers`), `AccessControlMaxAge` (`access-control-max-age`), `Allow` (`allow`), `Authorization` (`authorization`), `CacheControl` (`cache-control`), `ContentDisposition` (`content-disposition`), `ContentEncoding` (`content-encoding`), `ContentLanguage` (`content-language`), `ContentSecurityPolicy` (`content-security-policy`), `ContentType` (`content-type`), `Cookie` (`cookie`), `ETag` (`etag`), `Expires` (`expires`), `IfMatch` (`if-match`), `IfModifiedSince` (`if-modified-since`), `IfNoneMatch` (`if-none-match`), `LastModified` (`last-modified`), `Link` (`link`), `Location` (`location`), `Origin` (`origin`), `Referer` (`referer`), `ReferrerPolicy` (`referrer-policy`), `RetryAfter` (`retry-after`), `SetCookie` (`set-cookie`), `StrictTransportSecurity` (`strict-transport-security`), `UserAgent` (`user-agent`), `Vary` (`vary`), `WwwAuthenticate` (`www-authenticate`), `XContentTypeOptions` (`x-content-type-options`) and `XFrameOptions` (`x-frame-options`).
 
-Those that the server or the client writes itself, like `content-length` and `connection`, are not there. Headers with another name come in 0.4.
+Those that the server or the client writes itself, like `content-length` and `connection`, are not there. Headers with another name come later.
 
 [Back to API](#api)
 
@@ -9087,149 +9087,74 @@ variable text: String = tea.to_json()
 
 ## Roadmap
 
-Where Vex is going, version by version. Nothing here is frozen: items can move as the design evolves.
+Where Vex is going. Nothing here is frozen: items can move as the design evolves. Each one links to its [spec](spec/README.md), with the details and what is still to decide.
 
-- **0.4**
-  - [ ] **Capabilities**: securing a program's side effects, like reading and writing files, or HTTP requests in and out.
-    - the compiler finds what a program does, from the built-ins it uses;
-    - a program says what it may do, like `platform console allow(file_reader = "./invoices", http = "api.stripe.com")`;
-    - both are checked against each other while compiling, and while running for paths and addresses the program builds: a folder that is not allowed gives an error the program handles, like a `FileWriteError`;
-    - the permissions are written in the program, never given to the command, so the same code always compiles the same way, and a review shows when they change;
-    - a side effect that is not allowed does not compile, and the error says what to add:
+### 0.4
 
-    ```text
-    main.vex:12:48
-    error: capability_missing
-    message: The function "log" of "FileLogger" writes files, but the program does not allow it. Add allow(file_writer = "./logs") after "platform console", with the folder it may write to, or remove the write.
-    ```
+1. [ ] [Dates and times](spec/0001-dates-and-times.md): `Date`, `Time`, `Instant`, `Clock.now()` and a `Timezone` enumerable
+2. [ ] [The rest of `Clock` and `Duration`](spec/0002-clock-and-duration.md): adding durations, showing one, and measuring how long something takes
+3. [ ] [TLS](spec/0003-tls.md): safe connections, for the types that use the network
+4. [ ] [`https://` and `wss://` in the clients](spec/0018-http-client-tls.md)
+5. [ ] [`Tcp` client](spec/0004-tcp.md): connections sending and receiving `Bytes`, with TLS
+6. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
+7. [ ] [SHA-256](spec/0006-sha-256.md)
+8. [ ] [HMAC](spec/0007-hmac.md)
+9. [ ] [Base64](spec/0008-base64.md)
+10. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
+11. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
+12. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+13. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+14. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+15. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+16. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+17. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+18. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+19. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
 
-    - each function's side effects are shown, with nothing to write in the code: the editor says it above the function, like "reads files, calls HTTP", and `vexc --capabilities` lists them, to review a program.
-  - [ ] **Constraints on type parameters**: saying what a `T` must allow, like being compared or implementing a contract, so generic code can call its functions.
-  - [ ] **Imports first**: an import after the first line of code does not compile, and the formatter moves it up with the others.
-  - [ ] **Finding files**: `Directory(path = Path(value = "...")).find_files(pattern = ...)`, with a pattern written like a query for full type safety, like `RegularExpression.start_with(...).and(...)`, instead of a text the compiler cannot check.
-  - [ ] **The type of a file**: `File(path = Path(value = "...")).type()` gives a `Mime`, like `application/json`, also knowing that `application/scim+json` is JSON. To discuss: finding it from the file's first bytes, from its extension, or both.
-  - [ ] **Writing `Bytes` to a file**: saving raw data, like a photo sent to an HTTP server, or an image downloaded with an `HttpRequest`. Reading them exists already, with [bytes](#bytes-file).
-  - [ ] **An HTTP client with TLS** (OpenSSL), for HTTPS addresses.
-  - [ ] **HTTP streaming**: sending and receiving a body piece by piece, in constant memory, where 0.3 holds each body whole. To discuss: how it is written.
-    - a response sent in pieces, for a large download, or for events sent to a browser over time;
-    - a request's body read in pieces, for a large upload, and a response's body in the client;
-    - files read and written in pieces of `Bytes`, so a large file goes from the disk to the network, or back, without being held in memory.
-  - [ ] **Dates and times**: `Date`, `Time` and `Instant`, with the current time given by the `Clock` built-in, which tests can fake. `Duration` and `Clock.sleep` come in 0.3, with the network; adding durations, and writing one as a text, come here.
-  - [ ] **Any comparable value as a Map key or a Set value**, like a type of yours, perhaps through a contract.
-  - [ ] **Unused variables**: a variable that is never read does not compile, whatever it holds, like one holding a [Result](#errors-result) or a [Maybe](#absent-values-maybe) already, and the editor grays it out, like it does for an import, or for the value an arm names, like `Result.Error(error: DivisionError) -> 0.0`.
-  - [ ] **Line breaks in texts**: a text has no `\n`, so a line break is written only with a multi-line text. To discuss: a function adding one, like `text.with_line_break()`, or escapes in texts, like `\n` and `\t`.
-  - [ ] **Default values**: for the fields of a type and the parameters of a function, so an argument can be left out when its value is the usual one. To discuss: how a default stays visible, with "no hidden rules". The built-ins' arguments too, like the `within` of a channel's `receive` and `send`, always written in 0.3.
-  - [ ] **A limit on reading the console**: `Input.line(within = ...)` and `reader.next(within = ...)`, giving up with a `TimeoutError` like a channel's [timeouts](#timeouts).
-  - [ ] **A limit on awaiting a list of tasks**: `await tasks.all(within = ...)`, one limit for the whole list, like `await task(within = ...)` for one task. To discuss: whether the results that came in time are kept, or the whole list gives a `TimeoutError`.
-  - [ ] **Custom headers**: `with_header` with a name that is not in [HttpHeader](#httpheader), like `X-Request-Id`. To discuss: how it is written, like `HttpHeader.Custom(name = ...)`.
-  - [ ] **Headers on a WebSocket client**: `with_header` on a `WebSocketRequest`, like on an `HttpRequest`, to send an origin, a cookie or a token, for a server that asks for one before opening the WebSocket.
-  - [ ] **Indented JSON**: `book.to_json(compact = Boolean.True, indent_size = 2)`, once default values exist, so `to_json()` stays compact.
-  - [ ] **JSON Lines**: reading one value per line, in constant memory, from a [LineReader](#linereader) or an [InputReader](#inputreader).
-  - [ ] **Unions in JSON**: reading and writing a union of types, like any other type. To discuss: how a value says its type, like `{"Circle": {...}}` or a `"type"` key.
-    - a `WebSocketRoom<Message>` then sends everyone values of any type, like a union of messages, where the `WebSocketRoom` of 0.3 sends only texts;
-    - to discuss: a type for what browsers send, apart from the one the room sends, so no browser can pass its message off as one of the server's, and what happens to a message that cannot be read.
-  - [ ] **A `Json` value** for data whose shape is not known in advance, a union of `Json.Object`, `Json.List`, `Json.Text`, `Json.Number`, `Json.Boolean` and `Json.Null`, matched like any union.
-  - [ ] **Fakes in tests**: replacing what a program does outside of itself, for one test, without changing the code it tests, like `Test(name = ..., run = ...).with(fakes = [File.fake()])`. All of them are written the same way.
-    - `File`: files kept in memory, so a test writes nothing on the disk, then checks what was written;
-    - `Random`, to fix the values, and `Clock`, to fix the current time;
-    - the console's [Input](#input), to give a test the lines it reads, and `Output`, to check what was written;
-    - HTTP requests, to give a test the responses it receives.
-    - to discuss: how a test checks what happened, like `Assert.written(path = ..., content = ...)`, and whether a side effect that is not faked fails the test.
-    - to discuss: a seed, so a test or a simulation draws the same values at every run. Only where it is asked for, like in tests, since the secure source has no seed on purpose: a program's tokens and keys must never be guessable.
-  - [ ] **Generated tests**: a test that states a rule, like "the opposite of a longitude is still on the globe", and that the compiler runs on many values it makes up, instead of on a few written by hand.
-    - the values are valid ones, built from the type of the function's parameters, through `new`;
-    - the extremes are always tried, like the smallest and largest `Integer`, or an empty list, and every value is tried when there are few, like a `Boolean` or an enumerable;
-    - a failure shows the simplest value that breaks the rule, and a seed to run the same values again;
-    - they run with the other tests, never while compiling, so builds stay fast.
-    - to discuss: how it is written, like `Test.for_all(name = ..., run = function (longitude: Longitude) ...)`, and how many values are tried.
-  - [ ] **New built-in types**:
-    - [ ] **`Secret<T>`**: a value that must not leak, like a password or a token. It cannot go in a `${...}`, in `Output.log` or in `to_json()`, unless the code asks for the value inside, like `token.reveal()`, which is easy to find in a review.
-    - [ ] **`Tcp`**: connections sending and receiving `Bytes`, to speak protocols Vex does not have. To discuss: how it is written, and whether both the client and the server come first.
-    - [ ] **`Sql`**: running queries on a database, with values always sent apart from the query, so none can change its meaning. To discuss: which databases come first, and whether the `SqlDriver` is an enumerable or a union.
-    - [ ] **`SqlQuery`**: building queries the compiler checks, from a `Schema` describing the tables, so a column that does not exist, or compared with the wrong type, does not compile. To discuss: how a `Schema` is written, and how it is checked against the real database.
-  - [ ] **Every syntax error at once**: a file that does not read as Vex still stops at its first syntax error.
-  - [ ] **Named errors**: every message of the compiler gets the same shape, with a name that never changes, to search for it or link to its explanation, and that the editor shows too:
+### Later
 
-    ```text
-    main.vex:41:8
-    error: match_with_return_only
-    message: No arm gives this match a value: they all use return, which leaves the function.
-    ```
-
-  - [ ] **A linter**: the compiler also suggests improvements to code that is correct, in the same shape, with `lint:` instead of `error:`. A long item, made of many small rules. It waits for named errors.
-
-    ```text
-    main.vex:45:21
-    lint: superfluous_variable
-    message: The variable "path" is used only once. Write its value where it is used.
-    ```
-
-    - the first rule: a variable used only once, written where it is used instead;
-    - to discuss: when such a variable is worth keeping, like when its name explains the value, or when moving the value would change the order of an `await`;
-    - to discuss: whether a suggestion stops the program from compiling, or only shows with a command, like `vexc --lint`, and in the editor;
-    - to discuss: whether a rule can be turned off, for a project or for one line.
-  - [ ] **`--usage`**: after a program ends, how long it ran, in microseconds, and the most memory it held at once. Only with `vexc --run` for now: `vexc --run --usage main.vex`.
-  - [ ] **A profiler**: `vexc --profile main.vex` builds a program that measures itself: once it ends, it says how many times each line ran, how long it took, the memory it asked for, and the most it held at once. A program built without it is not slower, nor larger.
-
-    ```text
-    line            calls      time    allocated   most at once
-    main.vex:14    20,000    3.1 ms       1.2 MB         640 KB
-    main.vex:22         1    0.4 ms        96 KB          96 KB
-    ```
-
-  - [ ] **Running a program step by step**: a debugger for `vexc --run`, that editors drive with their usual buttons, through the Debug Adapter Protocol. It comes after the profiler.
-    - stopping at a line, then going to the next one, or into the function it calls;
-    - at each step, each variable with its value and the memory it takes, and the total. These sizes are those of the compiled program, worked out and not measured, since `vexc --run` holds values in its own way;
-    - the program's time stops with it, so a limit like `within` does not pass while you read your variables;
-    - to discuss: how it is started without an editor, and what the other tasks do while one is stopped.
-  - [ ] **Unnamed unions**: a union of errors written where it is used, without declaring it, like the errors of a function given to another one. To think about first: it may serve elsewhere.
-  - [ ] **`File(...).aggregate_lines(start =, with =)`**: a function run on each line, like `aggregate` on a list, without writing the loop. Waits for unnamed unions, for its errors: those of reading and those of the function.
-  - [ ] **Deleting what a folder holds**: like `Directory.delete(only_if_empty = Boolean.False)`, and whether `File.delete` takes the same argument. To discuss: the names, and which value is the safe default, with default values above.
-  - [ ] **Freeing a value in the middle of a statement**: right at its last use, not when the statement ends. Lists, maps and sets already hand their memory over to `append` and `with`; the rest still waits for the end of the statement.
-  - [ ] **Less memory, and faster programs**: what was measured and is left to do, the largest gain first.
-    - [ ] **A `Maybe` without a block of its own**: each `Maybe.Some` takes memory, even for an `Integer`, and most are read at once and freed. Without it, reading a list with `get` is about 10 times faster. A type holding itself, like a `Node` with a `Maybe<Node>`, still needs the block.
-    - [ ] **More functions in place**: `without`, `filter`, `map`, and `union`, `intersection` and `difference` on sets always make a new list, map or set, even when nothing else uses the first one. A text growing in a loop is copied each time too.
-    - [ ] **Functions with very many `try`**: each `try` of a function that is not async writes the releases of all its variables again, so the time the C compiler takes grows faster than the function. One with 800 variables and 400 `try` takes 5 seconds.
-    - to discuss: short texts kept in the variable itself, up to 15 bytes, without memory of their own. Every built-in reading a text would change, and texts of all sizes would be a little slower to read;
-    - to discuss: a `${...}` written straight into the output, a file or a response, without making the text first. Making it takes about a tenth of the time of writing it, so there is little to win, except for very large texts;
-    - to discuss: instructions working on 16 bytes at once, or more (SIMD), to check texts, read JSON and search in a text. Checking texts already works on 8 bytes at once, in plain C, which is most of the gain. They would need code for each kind of processor.
-- **0.5**
-  - [ ] **Filtering tests**: `--filter` runs only the tests whose name contains a text, like `vexc --run --filter "Greenwich" geography/Longitude_test.vex`, to work on one without waiting for the others.
-    - the summary says how many tests were left out, like `1 passed, 0 failed, 1 left out`, so a filtered run is never taken for a full one;
-    - a filter that matches no test fails, so a mistyped one does not look like a success;
-    - to discuss: whether a compiled test takes it too, like `./geography/Longitude_test --filter "Greenwich"`, and whether capital letters count;
-    - to discuss: one command for every test of a project, like `vex test --filter "Greenwich"`, with the `vex` command of 1.0. Today, each test file is run on its own.
-- **1.0**
-  - [ ] **The `vex` command**, and a standard project layout. It replaces `vexc`:
-    - `vex build` compiles quickly, like `vexc --quick`, and says at the end that `--production` makes a faster program;
-    - `vex build --production` takes longer to make the program as fast as it can be, for the one you give to others or keep running. The checks and the messages are the same in both, only the speed differs;
-    - `vex build --os linux` compiles for a given system;
-    - `vex run` runs a program without making an executable, like `vexc --run`;
-    - `vex watch` runs it again each time one of its files changes, those it imports too. It stops a server and frees its port before starting the new one, and when the new code does not compile, it shows the errors and keeps the old one running;
-    - `vex todo` and `vex format` replace `vexc --todos` and `vexc --format`.
-  - [ ] **The rest of the language server**: the type and the documentation of a value or a function on hover, going to a definition, and completion, with setups for other editors, like Neovim, Zed and Helix.
-    - the documentation of your own code is the comment above it, written with `//` like any other, without its `// @todo` lines;
-    - the documentation of a built-in is the one of this README, so it is written once.
-  - [ ] **Breaking change detection**: a command that compares the public types and functions between two commits, and says whether the new version breaks the code using it.
-  - [ ] **Parallelism**, safe since values never change: tasks spread over the CPU's cores, where 0.3 runs them all on one thread.
-  - [ ] **`parse_json` in functions that call each other, on a Mac**: two functions that call each other as their last step, up to a million times, reach their end on Linux. On a Mac, they stop before with `The program called itself too deeply, and stopped.` when they read a type, a list or a `Maybe` with `parse_json` at each call. Reading an `Integer` or a `Map` is fine, and so is a function that calls itself with `return again`. The cause is still to be found, in the C code that Vex writes. "Loops between functions", further down, would solve it for every program.
-  - [ ] **Caching the precompiled runtime**: the C code behind the built-ins, compiled once and reused by the next builds, so only the program's own code is compiled again and builds stay fast as Vex grows. To discuss: where the cache lives, and how to keep programs as fast as today, since the C compiler optimizes the runtime and the program together.
-- **1.1**
-  - [ ] **Mutation tests**: the compiler changes the program in small ways, like `is_greater_than` into `is_less_than`, runs its tests again, and lists the changes that no test noticed: the code whose tests check too little.
-  - [ ] **Simulated concurrency**: tests that run tasks with a fake clock and in many different orders, so a timeout of 30 seconds is tested at once, and a bug that depends on the order of the tasks is found, then run again from its seed. Builds on the fakes for `Clock` and `Random` of 0.4.
-- **2.0**
-  - [ ] **The `javascript` platform**: compiling Vex to JavaScript, to run in browsers and on Node.js, with built-ins suited to the browser, like the page and network requests.
-- **?** (to discuss, no version yet)
-  - [ ] **Knowing when `vexc` is outdated**: `vexc --version` says which version it is, and compares it with the latest tag of the Vex repository on GitHub:
-    - `vexc --outdated` says when a newer version is out;
-    - `vexc --run` says it too, before running the program (and `vex run`, once the `vex` command replaces it);
-    - nothing else checks: compiling, formatting and the language server never call the network, so they stay fast, work offline, and do not tell GitHub when they run.
-  - [ ] **Packages**: using code from other projects, without a central registry to host. Ideas to discuss:
-    - a package comes from GitHub, or from any address that gives a folder;
-    - versions follow [semantic versioning](https://semver.org), always;
-    - an app freezes the exact version of everything it uses, a package can accept a range of versions;
-    - a `vex outdated` command lists the newer versions available.
-  - [ ] **Modules with one level only**: every file of a project starts with `module app`, with no folders like `app.geography`. Since a name is already declared once per project, folders only sort files, and type names become the only way to tell things apart.
-  - [ ] **Loops between functions**: functions that call each other as their last step, like `is_even` calling `is_odd` and back, running in constant memory like `again` does for a function calling itself. C has no portable way to do it, so it would cost something: a trampoline slows every call, clang's `musttail` leaves other C compilers out, and merging the functions into one makes the C code much harder to follow.
+20. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+21. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+22. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+23. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+24. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+25. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+26. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+27. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+28. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+29. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+30. [ ] [Indented JSON](spec/0028-indented-json.md)
+31. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+32. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+33. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+34. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+35. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+36. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+37. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+38. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+39. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+40. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+41. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+42. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+43. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+44. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+45. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+46. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+47. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+48. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+49. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+50. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+51. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+52. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+53. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+54. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+55. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
+56. [ ] [JSON Lines](spec/0055-json-lines.md)
+57. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+58. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+59. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+60. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+61. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+62. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
 
 [Back to summary](#summary)

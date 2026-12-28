@@ -6,14 +6,15 @@ A type-safe programming language. `vexc`, its compiler, is written in OCaml and 
 
 - Read the matching section of `DECISIONS.md` before proposing a name, an API or a rule. It says what was decided, why, and what was refused. Do not bring back something refused without a new reason.
 - The main principle is "no hidden rules": nothing is dropped, converted or chosen without the code saying so.
-- `README.md` is the documentation, and says how Vex works today. Its roadmap says what comes next.
+- `README.md` is the documentation, and says how Vex works today. Its roadmap says what comes next, one line for each item.
+- `spec` has a file for each item of the roadmap. Read it before working on the item: the work starts once its status is `accepted`.
 - Try a Vex sample with the compiler before showing it.
 
 ## After a change
 
 - **A decision**: add it to the matching section of `DECISIONS.md`, with its date, its reason, and what was refused. When it replaces another one, rewrite that one instead of adding a second.
 - **Something users will notice**: add it to `CHANGELOG.md`, under `## [Unreleased]` at the top (create it when it is missing), in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. New and improved points go under "Added". "Changed" and "Removed" hold what people must adapt in their programs.
-- **A finished roadmap item**: remove it from the roadmap, and describe it in its own section of the README.
+- **A finished roadmap item**: remove it from the roadmap, describe it in its own section of the README, and set the status of its spec to `done`.
 - **The compiler, its runtime or an example**: rebuild the playground, once the tests pass.
 
 ## Commands
@@ -64,6 +65,7 @@ sh docs/playground/examples.sh
 - `tests`: the start of `tests/run.sh` explains each folder, and what the names of tests mean, like `loop_...`.
 - `examples`: programs shown in the README and the playground.
 - `editors/vscode`: the VS Code extension.
+- `spec`: what each item of the roadmap will do, and its open questions.
 
 ## Rules
 
