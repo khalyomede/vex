@@ -54,7 +54,7 @@ function (client: Client) serve_result(served: Result<Nothing, ServeError>): Str
 async function (client: Client) run(): Result<Nothing, OutputError> {
     variable second: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
 
-    // Not a plain HTTP address.
+    // Not an address of the web.
     try await client.get(url = "ftp://127.0.0.1/books", within = second)
     try await client.get(url = "127.0.0.1:18083", within = second)
 

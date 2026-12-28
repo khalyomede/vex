@@ -28,4 +28,7 @@ typedef struct vex_HttpRes *vex_HttpResponse;
 typedef struct vex_StopCell *vex_Stop;
 typedef struct vex_WsCell *vex_WebSocket;
 typedef struct vex_WsRoomCell *vex_WebSocketRoom;
+/* Which certificates a connection trusts: those given, in a block that says how to free them,
+   or those of the computer, without one. So a program can hold a Tls without OpenSSL. */
+struct vex_TlsTrust { void (*end)(struct vex_TlsTrust *); struct ssl_ctx_st *given; };
 typedef struct { struct vex_TlsTrust *trust; } vex_Tls;

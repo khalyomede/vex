@@ -15,7 +15,7 @@ from vex import Tls
 from vex import TlsError
 from vex import TlsProtocolError
 
-// Which certificates a program trusts. Nothing opens a connection with them yet.
+// Which certificates a program trusts. No connection is opened with them here.
 type Database {
     name: String
     tls: Maybe<Tls>

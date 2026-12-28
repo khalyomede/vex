@@ -77,7 +77,7 @@ __attribute__((unused)) static int vex_WebSocketRoom_broadcast(vex_WebSocketRoom
   for (int64_t i = 0; i < except.length; i++) ((vex_WebSocket *)except.items)[i]->told = told;
   for (vex_F_ws_join *J = room->first; J; J = J->after) {
     vex_WebSocket ws = J->ws;
-    if (ws->told == told || ws->why || ws->fd < 0) continue;
+    if (ws->told == told || ws->why || ws->wire.fd < 0) continue;
     ws->told = told;
     /* The kernel may take what waits by now: nobody is cut for a text that has not to. */
     if (ws->frames_length && !said && room->held >= room->capacity && vex_ws_flush(ws) < 0) vex_ws_poke(ws);

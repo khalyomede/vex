@@ -1,5 +1,5 @@
-/* TLS on the C runtime, which no Vex program opens by itself yet: a task for each case of
-   server.c, all at the same time, in the order of the file cases. Each one secures its
+/* TLS on the C runtime, under what HttpRequest and WebSocketRequest do: a task for each case
+   of server.c, all at the same time, in the order of the file cases. Each one secures its
    connection, sends its bytes, then reads until the end. run.ml does the same on the tasks of
    vexc --run, and both must print the same. The runtime is the one vexc wrote for main.vex.
 
@@ -63,7 +63,7 @@ static int over(Client *F, const char *how) {
 }
 static vex_Tls trusted_by(const char *file) {
   static char text[8192];
-  if (strcmp(file, "computer") == 0) return vex_Tls_system();
+  if (strcmp(file, "computer") == 0) return (vex_Tls){ 0 };
   FILE *f = fopen(file, "r");
   text[f ? fread(text, 1, sizeof text - 1, f) : 0] = 0;
   if (f) fclose(f);
@@ -109,7 +109,7 @@ static int client_step(vex_Frame *f) {
   vex_Tls tls = trusted_by(F->trusted);
   int started = vex_tls_secure(&F->link, tls, F->fd, F->host, &error);
   /* The connection keeps what it needs of it. */
-  if (vex_drop(tls.trust)) vex_tls_trust_end(tls.trust);
+  if (tls.trust && vex_drop(tls.trust)) tls.trust->end(tls.trust);
   if (!started) return refused(F, error);
   f->state = 1;
 securing:

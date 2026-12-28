@@ -55,7 +55,7 @@ __attribute__((cold)) static void vex_ws_upgrade(vex_Conn *c, vex_HttpResponse r
 }
 /* The answer was written: the descriptor, and what was read after the request, are the socket's. */
 static void vex_ws_take(vex_Conn *c) {
-  c->ws->fd = c->fd;
+  c->ws->wire = vex_wire_of(c->fd);
   c->fd = -1;
   if (c->len) vex_ws_keep_rest(c->ws, c->in + c->at, c->len);
   free(c->in);
@@ -74,7 +74,7 @@ __attribute__((cold)) static void vex_ws_end(vex_WebSocket ws) {
   ws->running = 0;
   ws->pump = 0;
   ws->parked = 0;
-  if (ws->fd >= 0) {
+  if (ws->wire.fd >= 0) {
     vex_ws_lost(ws, "the server stopped");
     vex_ws_hang_up(ws, 0);
   }

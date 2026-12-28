@@ -132,10 +132,9 @@ static void vex_ws_keep_rest(vex_WebSocket ws, const char *p, size_t n) {
 static void vex_ws_hang_up(vex_WebSocket ws, int abort) {
   if (abort) {
     struct linger none = { 1, 0 };
-    setsockopt(ws->fd, SOL_SOCKET, SO_LINGER, &none, sizeof none);
+    setsockopt(ws->wire.fd, SOL_SOCKET, SO_LINGER, &none, sizeof none);
   }
-  close(ws->fd);
-  ws->fd = -1;
+  vex_wire_close(&ws->wire);
   vex_ws_frames_drop(ws);
   while (ws->flush.senders) vex_go_on(ws->flush.senders);
 }
@@ -166,7 +165,7 @@ static int vex_ws_run(vex_WebSocket ws) {
     vex_ws_start(ws, ws->handler.fn(ws->handler.env, ws));
   }
   if (ws->going_away) vex_ws_shut(ws, "The server is stopping, so it", 1001, "");
-  for (int reads = 0; ws->fd >= 0;) {
+  for (int reads = 0; ws->wire.fd >= 0;) {
     int empty = vex_ws_flush(ws);
     if (empty < 0) {
       vex_ws_hang_up(ws, 1);
@@ -178,7 +177,7 @@ static int vex_ws_run(vex_WebSocket ws) {
     }
     if (empty && ws->failing && !ws->shut) {
       ws->shut = 1;
-      shutdown(ws->fd, SHUT_WR);
+      vex_wire_shut(&ws->wire);
     }
     int64_t now = vex_now(), silent = vex_after(ws->heard, ws->ping), until;
     int reading = !ws->ready && !ws->close_got;
@@ -202,7 +201,8 @@ static int vex_ws_run(vex_WebSocket ws) {
         if (!ws->rest_len) vex_ws_keep_rest(ws, 0, 0);
         continue;
       }
-      ssize_t n = reads++ < 16 ? read(ws->fd, chunk, sizeof chunk) : -1;
+      /* As much as TLS sends at once, so nothing it holds is left when the task waits. */
+      ssize_t n = reads++ < 16 ? vex_wire_read(&ws->wire, chunk, sizeof chunk) : -1;
       if (n > 0) {
         ws->heard = now;
         ws->pinged = 0;
@@ -229,8 +229,8 @@ static int vex_ws_run(vex_WebSocket ws) {
         continue;
       }
     }
-    short events = (short)((reading ? POLLIN : 0) | (empty ? 0 : POLLOUT));
-    if (events) return vex_wait_fd_until(ws->fd, events, until);
+    short events = (short)((reading ? ws->wire.to_read : 0) | (empty ? 0 : ws->wire.to_write));
+    if (events) return vex_wait_fd_until(ws->wire.fd, events, until);
     ws->parked = 1;
     return VEX_WAIT;
   }

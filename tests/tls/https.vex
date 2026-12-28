@@ -1,0 +1,343 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import File
+from vex import FileContentError
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import InvalidCertificateError
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Random
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import Tls
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketText
+
+type Site {
+    limit: Duration
+    largest: FileSize
+}
+
+// Behind the server that speaks TLS: see server.c.
+async function (site: Site) answer(request: HttpRequest): HttpResponse {
+    match request.path().equals(value = "/slow") {
+        Boolean.True -> await Clock.sleep(duration = Duration(value = 300, unit = DurationUnit.Milliseconds))
+        Boolean.False -> Nothing
+    }
+
+    return match request.query().get(key = "to") {
+        Maybe.Some(to: String) -> {
+            variable moved: HttpResponse = HttpResponse.text(status = HttpStatus.TemporaryRedirect, content = "elsewhere")
+
+            yield match moved.with_header(name = HttpHeader.Location, value = to) {
+                Result.Ok(response: HttpResponse) -> response
+                Result.Error -> moved
+            }
+        }
+        Maybe.None -> match request.path().equals(value = "/chat") {
+            Boolean.True -> site.chat()
+            Boolean.False -> HttpResponse.bytes(status = HttpStatus.Ok, content = request.body(), content_type = "application/octet-stream")
+        }
+    }
+}
+
+// Gives back the first message, then says how many like it came before a text.
+function (site: Site) chat(): HttpResponse {
+    return HttpResponse.websocket(origins = List<String>(), max_message_size = site.largest, ping_every = Duration(value = 1, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+        return match await site.talk(socket = socket) {
+            Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
+            Result.Error -> WebSocketClose(code = 1000, reason = "")
+        }
+    })
+}
+
+async function (site: Site) talk(socket: WebSocket): Result<Nothing, WebSocketError> {
+    variable first: WebSocketMessage = try await socket.receive(within = site.limit)
+
+    return match first {
+        WebSocketText -> await socket.send(text = "you said ${first.text}", within = site.limit)
+        WebSocketBytes -> {
+            try await socket.send_bytes(bytes = first.bytes, within = site.limit)
+
+            yield await site.count(socket = socket, like = first.bytes, came = 1)
+        }
+    }
+}
+
+async function (site: Site) count(socket: WebSocket, like: Bytes, came: Integer): Result<Nothing, WebSocketError> {
+    variable message: WebSocketMessage = try await socket.receive(within = site.limit)
+
+    return match message {
+        WebSocketText -> await socket.send(text = "${came} times the same", within = site.limit)
+        WebSocketBytes -> {
+            variable now: Integer = match message.bytes.equals(value = like) {
+                Boolean.True -> site.next(number = came)
+                Boolean.False -> -1000000
+            }
+
+            return again await site.count(socket = socket, like = like, came = now)
+        }
+    }
+}
+
+function (site: Site) next(number: Integer): Integer {
+    return match number.plus(value = 1) {
+        Result.Ok(value: Integer) -> value
+        Result.Error -> number
+    }
+}
+
+function (site: Site) get(url: String): HttpRequest {
+    return HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = []))
+}
+
+function (site: Site) post(url: String, body: Bytes): HttpRequest {
+    return HttpRequest(method = HttpMethod.Post, url = url, body = body)
+}
+
+async function (site: Site) show(name: String, request: HttpRequest): Result<Nothing, OutputError> {
+    return await site.show_within(name = name, request = request, limit = site.limit, largest = site.largest)
+}
+
+async function (site: Site) show_within(name: String, request: HttpRequest, limit: Duration, largest: FileSize): Result<Nothing, OutputError> {
+    variable sent: Bytes = request.body()
+
+    variable shown: String = match await request.send(within = limit, max_body_size = largest) {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+            variable size: Integer = response.body().length()
+
+            variable said: String = match response.text() {
+                Result.Ok(text: String) -> text
+                Result.Error -> "bytes"
+            }
+
+            variable back: String = match response.body().equals(value = sent) {
+                Boolean.True -> "what was sent"
+                Boolean.False -> said
+            }
+
+            yield "${code}, ${size} bytes, ${back}"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${shown}")
+}
+
+// Given up before it ended: everything it holds is freed.
+async function (site: Site) give_up(name: String, request: HttpRequest): Result<Nothing, OutputError> {
+    variable asking: Task<Result<HttpResponse, HttpError>> = spawn request.send(within = site.limit, max_body_size = site.largest)
+
+    variable shown: String = match await asking(within = Duration(value = 150, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> "it ended"
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${shown}")
+}
+
+async function (site: Site) requests(own: Tls): Result<Nothing, OutputError> {
+    variable small: Bytes = "hello".to_bytes()
+
+    variable large: Bytes = match Random.bytes(length = 5000000) {
+        Result.Ok(bytes: Bytes) -> bytes
+        Result.Error -> small
+    }
+
+    try await site.show(name = "https", request = site.post(url = "https://localhost:18251/", body = small))
+    try await site.show(name = "in capitals", request = site.post(url = "HTTPS://LOCALHOST:18251", body = small))
+    try await site.show(name = "by its address", request = site.post(url = "https://127.0.0.1:18251/", body = small))
+    try await site.show(name = "5 MB each way", request = site.post(url = "https://localhost:18251/", body = large))
+    try await site.show(name = "5 MB, to one that stops reading for a while", request = site.post(url = "https://localhost:18252/", body = large))
+    try await site.show_within(name = "a body over the limit", request = site.post(url = "https://localhost:18251/", body = large), limit = site.limit, largest = FileSize(value = 4, unit = FileSizeUnit.MegaBytes))
+
+    // Which certificates are trusted.
+    try await site.show(name = "the computer does not trust it", request = site.post(url = "https://localhost:18253/", body = small))
+    try await site.show(name = "the program trusts it", request = HttpRequest(method = HttpMethod.Post, url = "https://localhost:18253/", body = small, tls = own))
+    try await site.show(name = "the program only trusts it", request = HttpRequest(method = HttpMethod.Post, url = "https://localhost:18251/", body = small, tls = own))
+    try await site.show(name = "the computer, written", request = HttpRequest(method = HttpMethod.Post, url = "https://localhost:18251/", body = small, tls = Tls.system()))
+    try await site.show(name = "trusted, but plain", request = HttpRequest(method = HttpMethod.Post, url = "http://localhost:18260/", body = small, tls = own))
+
+    // Connections that are not safe.
+    try await site.show(name = "HTTP instead", request = site.get(url = "https://localhost:18254/"))
+    try await site.show_within(name = "nothing instead", request = site.get(url = "https://localhost:18255/"), limit = Duration(value = 200, unit = DurationUnit.Milliseconds), largest = site.largest)
+    try await site.show(name = "nobody there", request = site.get(url = "https://localhost:18249/"))
+    try await site.show(name = "until the end", request = site.get(url = "https://localhost:18256/"))
+    try await site.show(name = "until it is cut", request = site.get(url = "https://localhost:18257/"))
+    try await site.show(name = "cut before the body", request = site.get(url = "https://localhost:18258/"))
+    try await site.show(name = "cut in the body", request = site.get(url = "https://localhost:18259/"))
+    try await site.show(name = "no answer", request = site.get(url = "https://localhost:18261/"))
+    try await site.give_up(name = "given up before it is safe", request = site.get(url = "https://localhost:18255/"))
+    try await site.give_up(name = "given up before the answer", request = site.get(url = "https://localhost:18251/slow"))
+    try await site.give_up(name = "given up in the body", request = site.post(url = "https://localhost:18252/", body = large))
+
+    // Redirects, with the same certificates.
+    try await site.show(name = "http, then https", request = site.post(url = "http://localhost:18260/?to=https://localhost:18251/", body = small).with_redirects(maximum = 1))
+    try await site.show(name = "https, then https", request = site.post(url = "https://localhost:18251/?to=/", body = small).with_redirects(maximum = 1))
+    try await site.show(name = "https, then http", request = site.post(url = "https://localhost:18251/?to=http://localhost:18260/", body = small).with_redirects(maximum = 1))
+    try await site.show(name = "https, then not trusted", request = site.post(url = "https://localhost:18251/?to=https://localhost:18253/", body = small).with_redirects(maximum = 1))
+
+    return await site.show(name = "both trusted by the program", request = HttpRequest(method = HttpMethod.Post, url = "https://localhost:18253/?to=/", body = small, tls = own).with_redirects(maximum = 1))
+}
+
+// Sends bytes that must come back, then the same ones many times without waiting for anything.
+async function (site: Site) chatting(socket: WebSocket, bytes: Bytes, times: Integer): Result<String, WebSocketError> {
+    try await socket.send_bytes(bytes = bytes, within = site.limit)
+
+    variable first: WebSocketMessage = try await socket.receive(within = site.limit)
+
+    variable same: String = match first {
+        WebSocketText -> "a text"
+        WebSocketBytes -> match first.bytes.equals(value = bytes) {
+            Boolean.True -> "the same came back"
+            Boolean.False -> "something else came back"
+        }
+    }
+
+    try await site.send_all(socket = socket, bytes = bytes, left = times)
+    try await socket.send(text = "how many?", within = site.limit)
+
+    variable last: WebSocketMessage = try await socket.receive(within = site.limit)
+
+    return Result.Ok(value = match last {
+        WebSocketText -> "${same}, then ${last.text}"
+        WebSocketBytes -> "${same}, then bytes"
+    })
+}
+
+async function (site: Site) send_all(socket: WebSocket, bytes: Bytes, left: Integer): Result<Nothing, WebSocketError> {
+    return match left.equals(value = 0) {
+        Boolean.True -> Result.Ok
+        Boolean.False -> {
+            try await socket.send_bytes(bytes = bytes, within = site.limit)
+
+            variable fewer: Integer = match left.minus(value = 1) {
+                Result.Ok(value: Integer) -> value
+                Result.Error -> 0
+            }
+
+            return again await site.send_all(socket = socket, bytes = bytes, left = fewer)
+        }
+    }
+}
+
+async function (site: Site) open(name: String, request: WebSocketRequest, length: Integer, times: Integer): Result<Nothing, OutputError> {
+    variable bytes: Bytes = match Random.bytes(length = length) {
+        Result.Ok(value: Bytes) -> value
+        Result.Error -> Bytes(value = [])
+    }
+
+    variable talked: Result<Result<String, WebSocketError>, WebSocketConnectError> = await request.open(within = Duration(value = 500, unit = DurationUnit.Milliseconds), handler = async function (socket: WebSocket): Result<String, WebSocketError> {
+        return await site.chatting(socket = socket, bytes = bytes, times = times)
+    })
+
+    variable shown: String = match talked {
+        Result.Ok(ended: Result<String, WebSocketError>) -> match ended {
+            Result.Ok(said: String) -> said
+            Result.Error(error: WebSocketError) -> error.message()
+        }
+        Result.Error(error: WebSocketConnectError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${shown}")
+}
+
+function (site: Site) socket(url: String): WebSocketRequest {
+    return WebSocketRequest(url = url, max_message_size = site.largest, ping_every = Duration(value = 1, unit = DurationUnit.Seconds))
+}
+
+async function (site: Site) give_up_socket(name: String, request: WebSocketRequest): Result<Nothing, OutputError> {
+    variable talking: Task<Result<String, WebSocketConnectError>> = spawn request.open(within = site.limit, handler = async function (socket: WebSocket): String {
+        return match await socket.receive(within = site.limit) {
+            Result.Ok -> "a message"
+            Result.Error(error: WebSocketError) -> error.message()
+        }
+    })
+
+    variable shown: String = match await talking(within = Duration(value = 150, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> "it ended"
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${shown}")
+}
+
+async function (site: Site) sockets(own: Tls): Result<Nothing, OutputError> {
+    try await site.open(name = "wss", request = site.socket(url = "wss://localhost:18251/chat"), length = 20, times = 3)
+    try await site.open(name = "wss, 2 MB", request = site.socket(url = "WSS://localhost:18251/chat"), length = 2000000, times = 3)
+    try await site.open(name = "wss, to one that stops reading for a while", request = site.socket(url = "wss://localhost:18252/chat"), length = 5000, times = 1500)
+    try await site.open(name = "wss, the computer does not trust it", request = site.socket(url = "wss://localhost:18253/chat"), length = 20, times = 1)
+    try await site.open(name = "wss, the program trusts it", request = WebSocketRequest(url = "wss://localhost:18253/chat", max_message_size = site.largest, ping_every = site.limit, tls = own), length = 20, times = 1)
+    try await site.open(name = "wss, HTTP instead", request = site.socket(url = "wss://localhost:18254/chat"), length = 20, times = 1)
+    try await site.open(name = "wss, nothing instead", request = site.socket(url = "wss://localhost:18255/chat"), length = 20, times = 1)
+    try await site.open(name = "wss, not a socket", request = site.socket(url = "wss://localhost:18256/chat"), length = 20, times = 1)
+    try await site.open(name = "wss, cut in its answer", request = site.socket(url = "wss://localhost:18258/chat"), length = 20, times = 1)
+    try await site.open(name = "wss, no answer", request = site.socket(url = "wss://localhost:18261/chat"), length = 20, times = 1)
+    try await site.open(name = "ws, to one that speaks TLS", request = site.socket(url = "ws://localhost:18251/chat"), length = 20, times = 1)
+    try await site.give_up_socket(name = "wss, given up before it is safe", request = site.socket(url = "wss://localhost:18255/chat"))
+    try await site.give_up_socket(name = "wss, given up once open", request = site.socket(url = "wss://localhost:18251/chat"))
+
+    return await site.open(name = "https is not wss", request = site.socket(url = "https://localhost:18251/chat"), length = 20, times = 1)
+}
+
+variable site: Site = Site(limit = Duration(value = 20, unit = DurationUnit.Seconds), largest = FileSize(value = 10, unit = FileSizeUnit.MegaBytes))
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18260, max_connections = 1000, max_body_size = site.largest, header_timeout = site.limit, stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return await site.answer(request = request)
+})
+
+variable text: String = match await File(path = Path(value = "web.pem")).content() {
+    Result.Ok(value: String) -> value
+    Result.Error(error: FileContentError) -> error.message()
+}
+
+variable said: Result<Nothing, OutputError> = match Tls.trusting(certificates = text) {
+    Result.Ok(own: Tls) -> match await site.requests(own = own) {
+        Result.Ok -> await site.sockets(own = own)
+        Result.Error(error: OutputError) -> Result.Error(value = error)
+    }
+    Result.Error(error: InvalidCertificateError) -> await Output.log(message = error.message())
+}
+
+await stop.now()
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match said {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

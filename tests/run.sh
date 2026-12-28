@@ -89,10 +89,10 @@
 #                                  within 10 seconds, about ten times what they need, so work
 #                                  that grows too fast fails. One named nested_... is deeply
 #                                  nested, and only given to vexc --lsp, which says so
-#   tests/tls                      connections made safe by TLS, which no program opens by
-#                                  itself yet: a server that plays each case, asked from C on
-#                                  the runtime vexc writes, then from OCaml on the tasks of
-#                                  vexc --run, which must print the same (see tls)
+#   tests/tls                      connections made safe by TLS: a server that plays each case,
+#                                  asked from C on the runtime vexc writes, then from OCaml on
+#                                  the tasks of vexc --run, which must print the same, then by
+#                                  the program https.vex, compiled and run (see tls)
 #   README.md                      its samples, which must compile ("readme samples"): see
 #                                  samples, near the end of this file
 #
@@ -510,7 +510,7 @@ done
 # prints, its exit code, and how many values it left alive. With VEX_WHOLE_RUNTIME, vexc
 # writes all of the runtime, not only what main.vex uses.
 runtime() {
-  (cd "$1" && VEX_WHOLE_RUNTIME=1 vexc main.vex >/dev/null 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o test "$2" -lm 2>&1 | grep error)
+  (cd "$1" && VEX_WHOLE_RUNTIME=1 vexc main.vex >/dev/null 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o test "$2" -lssl -lcrypto -lm 2>&1 | grep error)
   rm -f "$work/alive"
   (cd "$1" && VEX_LEAKS="$work/alive" ./test 2>&1; echo "exit $?")
   echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
@@ -571,16 +571,18 @@ done
 
 # tls <folder> <file>: connections made safe, on the C runtime then on the tasks of vexc
 # --run, which must say the same: server.c plays each case, with certificates it makes. The
-# computer trusts its authority, then nobody. Then what vexc says when OpenSSL is missing, and
-# which programs need it.
+# computer trusts its authority, then nobody. https.vex asks it with https:// and wss://, for
+# the plain server it runs itself. Then what vexc says when OpenSSL is missing, and which
+# programs need it: those that open a connection or read certificates, not a server.
 tls() {
   cd "$1" || return
   (VEX_WHOLE_RUNTIME=1 vexc "$2" 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o compiled compiled.c -pthread -lssl -lcrypto -lm 2>&1 | grep error) &
+  (vexc https.vex 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o https https.c -pthread -lssl -lcrypto -lm 2>&1 | grep error) &
   cc -Wall -Werror -o server server.c -lssl -lcrypto 2>&1 &
   with_vexc run.ml run &
   wait
   mkdir asked && cd asked || return
-  timeout 60 ../server &
+  timeout 100 ../server &
   server=$!
   tries=0
   while [ ! -f cases ] && [ $tries -lt 200 ]; do sleep 0.05; tries=$((tries + 1)); done
@@ -592,6 +594,13 @@ tls() {
     echo "exit $?"
     [ $how = compiled ] && echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
   done
+  echo "== https.vex =="
+  VEX_LEAKS="$work/alive" timeout 30 ../https > compiled.txt 2>&1
+  echo "exit $?" >> compiled.txt
+  cat compiled.txt
+  echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
+  echo "== https.vex, with vexc --run: what it says that is not the same =="
+  { timeout 30 vexc --run ../https.vex 2>&1; echo "exit $?"; } | diff compiled.txt -
   grep "^trusted by the computer" cases > one && mv one cases
   for how in compiled run; do
     echo "== $how, on a computer that trusts nobody =="
@@ -605,7 +614,8 @@ tls() {
   if [ -e main ]; then echo "there is a program"; fi
   echo "== which programs need it =="
   printf 'platform console\n\nreturn 0\n' > none.vex
-  for name in main none; do
+  cp "$root/examples/real-time-chat/main.vex" server_only.vex
+  for name in main https none server_only; do
     vexc $name.vex 2>&1
     if grep -q "libssl" $name; then echo "$name.vex: yes"; else echo "$name.vex: no"; fi
   done

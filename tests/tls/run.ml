@@ -1,5 +1,5 @@
-(* TLS on the tasks of vexc --run, which no Vex program opens by itself yet: what compiled.c
-   does on the C runtime, for the same cases of server.c, and it must print the same. Built by
+(* TLS on the tasks of vexc --run, under what HttpRequest and WebSocketRequest do: what
+   compiled.c does on the C runtime, for the same cases of server.c, and it must print the same. Built by
    tests/run.sh with src/vexc.ml. *)
 
 let byte_at i = Char.chr (((i * 7) + (i / 251)) land 255)

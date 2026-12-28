@@ -65,11 +65,12 @@ static vex_Bytes made(int way, const char *bytes, size_t n) {
   int took = vex_body_start(&body, &from, end), ends[2];
   if (way == IN_PARTS && first < n) {
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends) < 0) exit(2);
+    vex_Wire wire = vex_wire_of(ends[1]);
     for (size_t sent = first; took == VEX_BODY_MORE;) {
       size_t k = n - sent < 50000 ? n - sent : 50000;
       if (write(ends[0], bytes + sent, k) != (ssize_t)k) exit(2);
       for (sent += k; took == VEX_BODY_MORE && (size_t)body.bytes.length < sent;)
-        took = vex_body_more(&body, ends[1], after, sizeof after, &rest, &end);
+        took = vex_body_more(&body, &wire, after, sizeof after, &rest, &end);
     }
     close(ends[0]);
     close(ends[1]);

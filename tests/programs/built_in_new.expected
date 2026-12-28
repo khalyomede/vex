@@ -11,7 +11,7 @@ WebSocketBytes is built in: WebSocketBytes(bytes = ...) builds it from its field
 Give this function another name, like function WebSocketBytes.made(...), or hold the value in a type of yours, which can have its own new.
 
 built_in_new.vex:21:10
-WebSocketRequest is built in: WebSocketRequest(url = ..., max_message_size = ..., ping_every = ...) builds it from its fields, and a program cannot change how.
+WebSocketRequest is built in: WebSocketRequest(url = ..., max_message_size = ..., ping_every = ..., tls = ...) builds it from its fields, and a program cannot change how.
 Give this function another name, like function WebSocketRequest.made(...), or hold the value in a type of yours, which can have its own new.
 
 built_in_new.vex:23:34

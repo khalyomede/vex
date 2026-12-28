@@ -201,8 +201,15 @@ All of 2026-12-28. How they work is in the [README](README.md#dates-and-times), 
 
 - `HttpStatus`, `HttpMethod` and `HttpHeader` are enumerables. `with_header` refuses the headers that the server writes itself (2026-12-22).
 - Every response takes `content =`: `HttpResponse.text`, `html`, `json` and `bytes` (2026-12-22).
-- The client is built in, so a test can call the server it starts. It is plain HTTP for now.
+- The client is built in, so a test can call the server it starts.
 - `send` requires `max_body_size` (2026-12-25), so that no server can fill the memory of its client.
+
+**Redirects** (2026-12-28)
+
+- They are not followed, unless the request says so: `request.with_redirects(maximum = 5)`. `maximum` is a number written in the code, like `max_connections`, so a review sees it.
+- The name follows `with_header`: it gives another request. Refused: `follow_redirects`, which reads like an action, and an argument of `send` or a setting that every request would have to write.
+- What the program wrote is never dropped, changed or sent elsewhere in silence. A 303 makes a `GET`, as the standard says. The rest is a `RedirectError`: a 301 or a 302 on a `POST`, which clients read in two ways, `https` to `http`, and a header `authorization` or `cookie` for another server. Refused: dropping these headers in silence, as most clients do.
+- A `WebSocketRequest` never follows one.
 
 ## WebSockets
 
@@ -212,6 +219,7 @@ All of 2026-12-28. How they work is in the [README](README.md#dates-and-times), 
 - **Pings are automatic**, and `ping_every` is always written.
 - **A send past its limit cuts the connection**, since half of a message may have left.
 - **No compression and no subprotocols** for now.
+- **`wss://` works like `https://`** (2026-12-28): see [TLS](#tls).
 
 **Rooms** (2026-12-24 and 2026-12-25)
 
@@ -226,7 +234,10 @@ All of 2026-12-28. How it works is in the [README](README.md#tls), and what it d
 
 - **OpenSSL 3, shared with the system.** A program gets its security fixes without being built again, and needs it where it runs. Refused: OpenSSL inside the program, which would keep an old one.
 - **Building `vexc` needs OpenSSL**, where it only needed OCaml. Refused: no TLS in `vexc --run`, against the rule that it does the same as a compiled program.
-- **Only programs that can use TLS are linked with it.** When it is missing, `vexc` says what to install.
+- **Only programs that can use TLS are linked with it**: those that send a request, open a WebSocket to a server or read certificates. A URL is only known while running, so `http://` counts too. A program that is only a server does not need it. When it is missing, `vexc` says what to install.
+- **`tls` may be left out of `HttpRequest` and `WebSocketRequest`**, and is then `Tls.system()`. It is what people expect without looking, and it is the safe choice. These two are the first with a default value: it becomes an ordinary one with [the spec of default values](spec/0013-default-values.md). Refused: waiting for it, and writing `tls = Tls.system()` in every request.
+- **The errors of TLS are in `HttpError` and `WebSocketConnectError`**, one by one. A limit that ends during TLS gives the `TimeoutError` of the request, since `within` covers everything.
+- **A connection that is cut is a `ConnectionLostError`**, also for a body that lasts until the end of the connection. With plain HTTP nobody can tell, so this end is taken for the end of the body.
 - **`Tls.system()` and `Tls.trusting(certificates = ...)`**: a program only says which certificates it trusts.
 - **Nothing turns the check of the certificate off.** Trusting the certificate of one server is enough to reach it, even when an authority that is not in the text signed it. Refused: an option for tests, which ends in real programs.
 - **`Tls.trusting` refuses what it cannot read**: a block that is no certificate, like a private key, and a first line that is not alone on its line. OpenSSL leaves out both in silence.
@@ -279,7 +290,6 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 The details are in the [specs](spec/README.md). These are the choices already made:
 
 - **Databases** (0.4, 2026-12-28): `Tcp` comes first, as a client only, with TLS under it. Then `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs PBKDF2 and an XOR on `Bytes`, so both are added. Replaced: one `Sql` type with a `SqlDriver`.
-- **`https://` and `wss://` in the clients** (0.4, 2026-12-28), now that TLS is there.
 - **`Secret`** (0.4, 2026-12-28) comes before `PostgreSql`: a password that starts as a `String` could only change by breaking programs.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.
 - **Fakes in tests**: `Test(...).with(fakes = [File.fake()])`, the same form for all of them.

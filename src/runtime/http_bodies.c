@@ -38,8 +38,9 @@ static size_t vex_body_room(vex_Body *B) {
   return room < B->left ? room : (size_t)B->left;
 }
 /* What reading the body came to: more is to come, now or later, it is whole, it is not
-   valid, it is over the limit, or the connection ended before it. */
-enum { VEX_BODY_MORE, VEX_BODY_LATER, VEX_BODY_WHOLE, VEX_BODY_BAD, VEX_BODY_LARGE, VEX_BODY_CUT };
+   valid, it is over the limit, the connection ended before it, or TLS says that it was cut,
+   which is never the end of a body. */
+enum { VEX_BODY_MORE, VEX_BODY_LATER, VEX_BODY_WHOLE, VEX_BODY_BAD, VEX_BODY_LARGE, VEX_BODY_CUT, VEX_BODY_LOST };
 /* What surrounds the chunks of a chunked body: a line with the size of the chunk in
    hexadecimal, its bytes, then an empty line. The last chunk has a size of 0, and other
    headers may follow it, the trailers, until an empty line: they are of no use here, so
@@ -136,7 +137,7 @@ static int vex_body_start(vex_Body *B, const char **from, const char *e) {
 /* Reads more of the body, right into its block; with chunks, what follows the end of this
    one is read apart, at the same time, in after. What came after the body, if anything, is
    there from *rest to *end. */
-static int vex_body_more(vex_Body *B, int fd, char *after, size_t size, const char **rest, const char **end) {
+static int vex_body_more(vex_Body *B, vex_Wire *wire, char *after, size_t size, const char **rest, const char **end) {
   int inside = B->left && B->at == VEX_AT_DATA_CR;
   size_t k = inside ? vex_body_room(B) : 0;
   if (k > VEX_BODY_AT_ONCE) k = VEX_BODY_AT_ONCE;
@@ -146,8 +147,10 @@ static int vex_body_more(vex_Body *B, int fd, char *after, size_t size, const ch
   m.msg_iov = inside ? to : to + 1;
   m.msg_iovlen = 1 + (inside && B->chunked && k == B->left);
   *rest = *end = after;
-  ssize_t n = recvmsg(fd, &m, 0);
+  /* TLS fills one place at a time. */
+  ssize_t n = wire->link ? vex_wire_read(wire, m.msg_iov->iov_base, m.msg_iov->iov_len) : recvmsg(wire->fd, &m, 0);
   if (n < 0 && vex_try_later()) return VEX_BODY_LATER;
+  if (n < 0 && wire->link) return VEX_BODY_LOST;
   if (n <= 0) return B->to_end ? VEX_BODY_WHOLE : VEX_BODY_CUT;
   if (k > (size_t)n) k = (size_t)n;
   B->bytes.length += (int64_t)k;

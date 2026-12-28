@@ -63,11 +63,11 @@ static void vex_ws_frames_drop(vex_WebSocket ws) {
   free(ws->frames);
   ws->frames = 0;
   ws->frames_first = ws->frames_size = 0;
-  ws->out_at = 0;
+  ws->out_at = ws->tied = 0;
 }
 __attribute__((noinline)) static void vex_ws_release(vex_WebSocket ws) {
   if (!vex_drop(ws)) return;
-  if (ws->fd >= 0) close(ws->fd);
+  vex_wire_close(&ws->wire);
   if (ws->text) vex_apart_release_text(ws->text);
   if (ws->bytes.items) vex_http_bytes_release(ws->bytes);
   if (ws->why_text) vex_apart_release_text(ws->why_text);
@@ -80,7 +80,7 @@ __attribute__((noinline)) static void vex_ws_release(vex_WebSocket ws) {
 static vex_WebSocket vex_ws_new(int64_t max, int64_t ping, vex_AsyncFn_WebSocket_to_WebSocketClose handler) {
   struct vex_WsCell *ws = vex_alloc(sizeof *ws);
   memset(ws, 0, sizeof *ws);
-  ws->fd = -1;
+  ws->wire = vex_wire_of(-1);
   ws->max = max < 1 ? 1 : max;
   ws->ping = ping < 1 ? 1 : ping;
   ws->handler = handler;
@@ -174,10 +174,14 @@ static void vex_ws_frame(vex_WebSocket ws, int opcode, const void *data, size_t 
 static void *vex_ws_control(const unsigned char *data, size_t n) {
   return n ? memcpy(vex_alloc(n), data, n) : 0;
 }
-/* A ping or a pong goes right after the frame being written, before all others, but takes
-   the place of the last one like it, when that one still waits there. */
+/* A ping or a pong goes right after the frame being written, or those that TLS holds, before
+   all others, but takes the place of the last one like it, when that one still waits there. */
 static void vex_ws_urgent(vex_WebSocket ws, int opcode, const unsigned char *data, size_t n) {
-  int64_t at = ws->out_at > 0;
+  int64_t at = 0;
+  for (size_t taken = ws->out_at + ws->tied; taken > 0 && at < ws->frames_length; at++) {
+    size_t whole = vex_ws_frame_at(ws, at)->head_length + vex_ws_frame_at(ws, at)->length;
+    taken = taken > whole ? taken - whole : 0;
+  }
   for (int64_t i = at; i < at + 2 && i < ws->frames_length; i++) {
     vex_WsFrame *f = vex_ws_frame_at(ws, i);
     if ((f->head[0] & 15) != opcode) continue;
@@ -188,7 +192,7 @@ static void vex_ws_urgent(vex_WebSocket ws, int opcode, const unsigned char *dat
   vex_ws_frames_room(ws);
   ws->frames_first = (ws->frames_first - 1) & (ws->frames_size - 1);
   ws->frames_length++;
-  if (at) *vex_ws_frame_at(ws, 0) = *vex_ws_frame_at(ws, 1);
+  for (int64_t i = 0; i < at; i++) *vex_ws_frame_at(ws, i) = *vex_ws_frame_at(ws, i + 1);
   vex_ws_frame_fill(ws, vex_ws_frame_at(ws, at), opcode, vex_ws_control(data, n), n, VEX_WS_PLAIN);
 }
 /* n more bytes to write, with those before them when they follow them. */
@@ -229,17 +233,22 @@ static ssize_t vex_ws_write(vex_WebSocket ws) {
     vex_ws_part(parts, &count, data, k);
     if (k < left) break;
   }
-  if (count == 1) return send(ws->fd, parts[0].iov_base, parts[0].iov_len, 0);
+  /* With TLS, only a client's: all in the buffer, so in one part. */
+  if (count == 1) {
+    ssize_t n = vex_wire_write(&ws->wire, parts[0].iov_base, parts[0].iov_len);
+    ws->tied = ws->wire.link && n < 0 ? parts[0].iov_len : 0;
+    return n;
+  }
   struct msghdr m;
   memset(&m, 0, sizeof m);
   m.msg_iov = parts;
   m.msg_iovlen = count;
-  return sendmsg(ws->fd, &m, 0);
+  return sendmsg(ws->wire.fd, &m, 0);
 }
 /* Writes what the kernel takes: 1 once no frame is left, 0 when the kernel is full, -1 when
    the connection is over. */
 static int vex_ws_flush(vex_WebSocket ws) {
-  if (ws->fd < 0 || ws->broken) return -1;
+  if (ws->wire.fd < 0 || ws->broken) return -1;
   while (ws->frames_length) {
     ssize_t n = vex_ws_write(ws);
     if (n > 0) {
@@ -299,6 +308,6 @@ __attribute__((cold)) static void vex_ws_shut(vex_WebSocket ws, const char *who,
   if (ws->why) return;
   vex_ws_finish(ws, VEX_KIND_WebSocketClosedError, vex_ws_close_text(who, code, reason));
   vex_ws_drop_ready(ws);
-  if (ws->fd >= 0) vex_ws_send_close(ws, code, reason);
+  if (ws->wire.fd >= 0) vex_ws_send_close(ws, code, reason);
   vex_ws_poke(ws);
 }

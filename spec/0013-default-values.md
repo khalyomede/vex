@@ -54,6 +54,8 @@ A default is a value that the call does not show. Three things keep it visible:
 | `tasks.all` | `within` | no limit, as today |
 | `to_json` | `compact`, `indent_size` | compact, as today |
 
+`HttpRequest` and `WebSocketRequest` have one already: `tls` is `Tls.system()` when it is left out, since [0018](0018-http-client-tls.md). The checker adds it on its own (`system_tls` in `src/vexc.ml`), until this spec replaces it with an ordinary default.
+
 These three only add an argument, so no program changes. The arguments that are required today, on channels, on `HttpServer` and on the clients, are the second question.
 
 ## Compiled, `--run` and the playground

@@ -1,0 +1,57 @@
+all of it: 200 GET /all q=1 body= content-type=text/plain accept=text/html cookie=none
+//127.0.0.1:18097/other: 200 GET /other q= body= content-type=text/plain accept=text/html cookie=none
+/: 200 GET / q= body= content-type=text/plain accept=text/html cookie=none
+/top?q=1: 200 GET /top q=1 body= content-type=text/plain accept=text/html cookie=none
+near: 200 GET /shop/books/near q= body= content-type=text/plain accept=text/html cookie=none
+near/: 200 GET /shop/books/near/ q= body= content-type=text/plain accept=text/html cookie=none
+./near: 200 GET /shop/books/near q= body= content-type=text/plain accept=text/html cookie=none
+?q=1: 200 GET /shop/books/list q=1 body= content-type=text/plain accept=text/html cookie=none
+near#there: 200 GET /shop/books/near q= body= content-type=text/plain accept=text/html cookie=none
+.: 200 GET /shop/books/ q= body= content-type=text/plain accept=text/html cookie=none
+..: 200 GET /shop/ q= body= content-type=text/plain accept=text/html cookie=none
+../near: 200 GET /shop/near q= body= content-type=text/plain accept=text/html cookie=none
+../../near: 200 GET /near q= body= content-type=text/plain accept=text/html cookie=none
+../../../near: 200 GET /near q= body= content-type=text/plain accept=text/html cookie=none
+/a/./b/../c/..: 200 GET /a/ q= body= content-type=text/plain accept=text/html cookie=none
+..near/...: 200 GET /shop/books/..near/... q= body= content-type=text/plain accept=text/html cookie=none
+near?q=a/../b: 200 GET /shop/books/near q=a/../b body= content-type=text/plain accept=text/html cookie=none
+http://127.0.0.1:18097: 200 GET / q= body= content-type=text/plain accept=text/html cookie=none
+http://127.0.0.1:18097/a/../b: 200 GET /a/../b q= body= content-type=text/plain accept=text/html cookie=none
+mailto:ada@example.com: The server redirects to something that is not the URL of a web page.
+http://: The server redirects to something that is not the URL of a web page.
+not asked for: 302 a page that nobody reads
+301: 200 GET /to q= body= content-type=text/plain accept=text/html cookie=none
+302: 200 GET /to q= body= content-type=text/plain accept=text/html cookie=none
+303: 200 GET /to q= body= content-type=none accept=text/html cookie=none
+307: 200 GET /to q= body= content-type=text/plain accept=text/html cookie=none
+308: 200 GET /to q= body= content-type=text/plain accept=text/html cookie=none
+301: 200 
+302: 200 
+303: 200 
+307: 200 
+308: 200 
+301: The server redirects a POST request with the status 301, which does not say whether to send it again or to make it a GET.
+302: The server redirects a POST request with the status 302, which does not say whether to send it again or to make it a GET.
+303: 200 GET /to q= body= content-type=none accept=text/html cookie=none
+307: 200 POST /to q= body=hello content-type=text/plain accept=text/html cookie=none
+308: 200 POST /to q= body=hello content-type=text/plain accept=text/html cookie=none
+301: The server redirects a PUT request with the status 301, which does not say whether to send it again or to make it a GET.
+302: The server redirects a PUT request with the status 302, which does not say whether to send it again or to make it a GET.
+303: 200 GET /to q= body= content-type=none accept=text/html cookie=none
+307: 200 PUT /to q= body=hello content-type=text/plain accept=text/html cookie=none
+308: 200 PUT /to q= body=hello content-type=text/plain accept=text/html cookie=none
+300: 300 a page that nobody reads
+200: 200 a page that nobody reads
+303, then 307: 200 GET /to q= body= content-type=none accept=text/html cookie=none
+2 of 2: 200 GET /to q= body= content-type=text/plain accept=text/html cookie=none
+2 of 1: The server redirects more than 1 time.
+in circles: The server redirects more than 5 times.
+the last one said wins: 200 GET /to q= body= content-type=text/plain accept=text/html cookie=none
+nowhere: The server redirects without saying where: its answer has no location header.
+a cookie, the same server: 200 GET /to q= body= content-type=text/plain accept=text/html cookie=a=1
+no cookie, another host: 200 GET /to q= body= content-type=text/plain accept=text/html cookie=none
+a cookie, another host: The server redirects to http://localhost:18097, and the header cookie of the request is only for http://127.0.0.1:18097.
+a password, another host: The server redirects to http://localhost:18097, and the header authorization of the request is only for http://127.0.0.1:18097.
+a cookie, another port: The server redirects to http://127.0.0.1:18098, and the header cookie of the request is only for http://127.0.0.1:18097.
+nobody there: The connection was refused: no server listens at this address.
+exit 0

@@ -226,7 +226,7 @@ static vex_WebSocket small_socket(int client, int *other) {
   fcntl(pair[0], F_SETFL, O_NONBLOCK);
   fcntl(pair[1], F_SETFL, O_NONBLOCK);
   vex_WebSocket ws = vex_ws_new(1000, 1000, (vex_AsyncFn_WebSocket_to_WebSocketClose){ 0 });
-  ws->fd = pair[0];
+  ws->wire = vex_wire_of(pair[0]);
   ws->client = client;
   *other = pair[1];
   return ws;

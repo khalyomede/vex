@@ -524,7 +524,8 @@ static int vex_conn_head(vex_Conn *c, size_t end) {
 static int vex_conn_body(vex_Conn *c) {
   char after[VEX_HTTP_HEAD_MAX];
   const char *rest, *end;
-  int took = vex_body_more(&c->body, c->fd, after, sizeof after, &rest, &end);
+  vex_Wire wire = vex_wire_of(c->fd);
+  int took = vex_body_more(&c->body, &wire, after, sizeof after, &rest, &end);
   if (took == VEX_BODY_WHOLE && rest < end) {
     c->at = 0;
     c->len = (size_t)(end - rest);
@@ -538,6 +539,8 @@ static vex_HttpRequest vex_conn_request(vex_Conn *c) {
   struct vex_HttpReq *r = vex_alloc(sizeof *r);
   r->method = c->method;
   r->url = 0;
+  r->tls.trust = 0;
+  r->redirects = 0;
   r->path = c->path;
   r->query = c->query;
   r->headers = c->headers;

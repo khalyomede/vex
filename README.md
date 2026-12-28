@@ -495,7 +495,7 @@ CC=clang vexc main.vex
 
 A program does the same whichever compiles it: every test of Vex passes with GCC and with Clang. Measured on Linux, on an ARM processor, Clang compiles the larger programs in about two thirds of the time GCC takes, and they run a little faster. With `--quick`, GCC is the faster one.
 
-A program that uses [Tls](#tls) also needs OpenSSL 3, and `vexc` says so when the C compiler does not find it:
+A program needs OpenSSL 3 too when it sends an [HttpRequest](#send-httprequest), opens a [WebSocketRequest](#open-websocketrequest) or reads certificates with [Tls.trusting](#trusting-tls). This is also true for `http://` and `ws://`, since a URL is only known when the program runs. A program that is only a [server](#http-server) does not need it. `vexc` says so when the C compiler does not find it:
 
 | | To compile | Where it runs |
 | --- | --- | --- |
@@ -1796,7 +1796,9 @@ await stop.now()
 variable served: Result<Nothing, ServeError> = await serving
 ```
 
-- **A plain HTTP client**: the URL is written like `http://localhost:8080/books?page=2`, and HTTPS comes later. Each request opens a connection of its own, closed after the response.
+- **`http://` and `https://`**: the URL is written like `https://example.com/books?page=2`. Each request opens a connection of its own, closed after the response.
+- **With `https://`, the server proves who it is** with a certificate, which is always checked. The request trusts those that the computer trusts, or those of its `tls`: see [TLS](#tls).
+- **A redirect is a response like another one**: `send` gives it, and your program reads where it leads in its header `location`. To follow redirects, the request says so: see [with_redirects](#with_redirects-httprequest).
 - **`within` covers it all**, from connecting to the last byte of the response, and gives a `TimeoutError` after. The other failures make an [HttpError](#http-errors).
 - **A host's name** is looked up by the system, while the other tasks go on. An address like `127.0.0.1` needs no lookup. Requests looking for the same name at the same time share one lookup, and at most 64 names are looked up at once, the others waiting for their turn. Nothing is kept for the next requests: how long a name stays known is up to the system.
 - **A host can have many addresses**, like `localhost`, which is often `::1` and `127.0.0.1`. They are tried in the order the system gives: the next one when an address refuses, or when it did not answer within 250 milliseconds. The slow ones are still waited for, up to 8 at a time, and the first to answer gets the request, which is sent once. The error is a `ConnectionRefusedError` when all of them refuse.
@@ -2093,7 +2095,8 @@ variable greeted: Result<Result<String, WebSocketError>, WebSocketConnectError> 
 - **The socket lives as long as its handler**: once the handler returned, the socket is closed with the code 1000, unless it is closed already, so none is left open by mistake. Both sides use a [WebSocket](#websocket) the same way.
 - **`within` covers connecting**, until the server accepted. The waits on the socket have their own limits.
 - **Two errors, two places**: a `WebSocketConnectError` when no socket was opened, and what the handler makes of a `WebSocketError` after that. See [WebSocket errors](#websocket-errors).
-- **Plain `ws://` only**: `wss://` comes with HTTPS. The client sends no `Origin`, asks for no extension and no subprotocol, and does not follow a redirection.
+- **`ws://` and `wss://`**: the second one is safe, like `https://`. The certificate of the server is always checked, against those that the computer trusts, or those of the request's `tls`: see [TLS](#tls).
+- **What is not there**: the client sends no `Origin`, asks for no extension and no subprotocol, and does not follow a redirect.
 - The playground has no network: `open` stops the program with a message saying so.
 
 ###### Rooms
@@ -2170,16 +2173,26 @@ function (chat: Chat) answer(request: HttpRequest): HttpResponse {
 
 ##### TLS
 
-TLS makes a connection safe: nobody between a program and a server can read or change what they say, and the server proves who it is with a certificate. A `Tls` says which certificates a program trusts. See its functions in [Tls](#tls-1).
+TLS makes a connection safe: nobody between a program and a server can read or change what they say, and the server proves who it is with a certificate. An [HttpRequest](#httprequest) uses it for `https://`, and a [WebSocketRequest](#websocketrequest) for `wss://`:
 
 ```typescript
+from vex import Bytes
+from vex import HttpMethod
+from vex import HttpRequest
+
+variable books: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com/books", body = Bytes(value = []))
+```
+
+This request trusts the certificates that the computer trusts, like a browser does. To trust others, for a server of your own, give it a `Tls`. See its functions in [Tls](#tls-1).
+
+```typescript
+from vex import Bytes
+from vex import HttpMethod
+from vex import HttpRequest
 from vex import InvalidCertificateError
 from vex import Result
 from vex import String
 from vex import Tls
-
-// Those the computer trusts, like a browser does.
-variable tls: Tls = Tls.system()
 
 variable certificate: String = """
   -----BEGIN CERTIFICATE-----
@@ -2187,19 +2200,21 @@ variable certificate: String = """
   -----END CERTIFICATE-----
   """
 
-// Only this one, for a server of your own, or a hosted database that gives one.
-variable ours: Result<Tls, InvalidCertificateError> = Tls.trusting(certificates = certificate)
+// Trusts only this one, and not those of the computer.
+variable ours: Result<HttpRequest, InvalidCertificateError> = match Tls.trusting(certificates = certificate) {
+  Result.Ok(tls: Tls) -> Result.Ok(value = HttpRequest(method = HttpMethod.Get, url = "https://localhost:8443/books", body = Bytes(value = []), tls = tls))
+  Result.Error(error: InvalidCertificateError) -> Result.Error(value = error)
+}
 ```
 
-> [!IMPORTANT]
-> No function opens a connection with a `Tls` yet. The first ones are `https://` in [HttpRequest](#httprequest) and the `Tcp` client: see the [roadmap](#roadmap). They will all follow the rules below.
-
+- **`tls` may be left out**, and is then `Tls.system()`. It is the only argument of these two that may be.
 - **The certificate is always checked**: who signed it, its dates, and the name of the host. Nothing turns this off. To reach a server that signed its own certificate, trust this certificate.
 - **TLS 1.2 and 1.3 only.** The older versions are not safe.
 - **The hosts of a certificate are those of its list** (`subjectAltName`), like in a browser. Its common name is not looked at.
 - **A connection that is cut is an error**, never taken for the end of what the server says.
 - **A certificate that its authority took back** before its last day is still trusted: Vex does not ask for the lists of these.
-- **OpenSSL 3 does the work.** A program that uses `Tls` needs it where it is compiled, and where it runs: it follows the updates of the computer. The other programs do not need it.
+- **OpenSSL 3 does the work.** A program that opens a connection, or reads certificates, needs it where it is compiled, and where it runs: it follows the updates of the computer. The other programs do not need it: see [Compile a program](#compile-a-program).
+- **A server speaks plain HTTP**: a proxy in front of it, like nginx or Caddy, does HTTPS.
 - The playground has no network: `Tls.trusting` stops the program with a message saying so.
 
 [Back to Types](#types)
@@ -3725,12 +3740,16 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 | `PortInUseError` | `ServeError` | Another program listens on the port. | `The port is already used by another program.` |
 | `PortPermissionError` | `ServeError` | The program may not listen on the port, like one below 1024. | `The program is not allowed to listen on this port: on most systems, ports below 1024 need special rights.` |
 | `AddressError` | `ServeError` | The port, known only while running, is not from 1 to 65535, or the address cannot be used. | `The server cannot listen there: the port is not from 1 to 65535, or the address cannot be used.` |
-| `InvalidUrlError` | `HttpError` | The URL is not a plain HTTP address. | `The URL is not valid: a plain HTTP address is written like http://localhost:8080/books (https comes later).` |
+| `InvalidUrlError` | `HttpError` | The URL does not start with `http://` or `https://`, or is not written as it must be. | `The URL is not valid: it is written like https://example.com/books, or http://localhost:8080/books.` |
 | `HostNotFoundError` | `HttpError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | `HttpError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
 | `ConnectionResetError` | `HttpError` | The server closed the connection before any response. | `The connection was reset.` |
+| `CertificateError` | `HttpError` | With `https://`, the certificate of the server is not trusted, is out of date, or is for another host. | `The certificate of example.com is out of date.` |
+| `TlsProtocolError` | `HttpError` | With `https://`, the server only speaks a version of TLS older than 1.2, or does not speak TLS at all. | `The server does not speak TLS on this connection.` |
+| `ConnectionLostError` | `HttpError` | With `https://`, the connection was cut before the end of the response. | `The connection was lost: it was cut without a word.` |
 | `InvalidResponseError` | `HttpError` | The server's response is not HTTP/1.x, stops before its end, has a status that is not from 100 to 599, or has more than 64 KB of headers or 256 of them. | `The server's answer is not valid HTTP.` |
 | `ResponseTooLargeError` | `HttpError` | The response's body is larger than `max_body_size`. | `The server's answer has a body larger than 1000000 bytes.` |
+| `RedirectError` | `HttpError` | A redirect cannot be followed: see [with_redirects](#with_redirects-httprequest). | `The server redirects more than 5 times.` |
 | `TimeoutError` | `HttpError` | No whole response came within `within`. | `No response came within 5000 milliseconds.` |
 | `InvalidHeaderError` | | A header's value holds a line break or another control character. | `The header is not valid: its value holds a line break or another control character.` |
 
@@ -3751,10 +3770,13 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 
 | Error | When | Message, like |
 |---|---|---|
-| `InvalidWebSocketUrlError` | The URL is not a plain WebSocket address. | `The URL is not valid: a plain WebSocket address is written like ws://localhost:8080/chat (wss comes later).` |
+| `InvalidWebSocketUrlError` | The URL does not start with `ws://` or `wss://`, or is not written as it must be. | `The URL is not valid: it is written like wss://example.com/chat, or ws://localhost:8080/chat.` |
 | `HostNotFoundError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
 | `ConnectionResetError` | The server closed the connection before any answer. | `The connection was reset.` |
+| `CertificateError` | With `wss://`, the certificate of the server is not trusted, is out of date, or is for another host. | `The certificate of example.com is out of date.` |
+| `TlsProtocolError` | With `wss://`, the server only speaks a version of TLS older than 1.2, or does not speak TLS at all. | `The server does not speak TLS on this connection.` |
+| `ConnectionLostError` | With `wss://`, the connection was cut before the end of the answer. | `The connection was lost: it was cut without a word.` |
 | `InvalidResponseError` | The server's answer is not HTTP/1.x, stops before its end, or has more than 16 KB of headers or 256 of them. | `The server's answer is not valid HTTP.` |
 | `WebSocketRefusedError` | The server answered, but did not open the WebSocket. | `The server did not open a WebSocket: it answered with the status 403.` |
 | `TimeoutError` | The server did not accept within `within`. | `The WebSocket was not open within 5000 milliseconds.` |
@@ -3765,7 +3787,7 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 
 [Tls.trusting](#trusting-tls) gives an `InvalidCertificateError`, whose message says what is wrong in the text, like `The certificate number 2 is cut or damaged.`
 
-A `TlsError` says why a connection cannot be made safe with [TLS](#tls). No function gives one yet: the first ones come with `https://` and the `Tcp` client.
+A `TlsError` says why a connection cannot be made safe with [TLS](#tls). [send (HttpRequest)](#send-httprequest) and [open (WebSocketRequest)](#open-websocketrequest) have these errors among theirs, in `HttpError` and `WebSocketConnectError`. No function gives a `TlsError` itself yet: the first one is the `Tcp` client, in the [roadmap](#roadmap).
 
 | Error | When | Message, like |
 |---|---|---|
@@ -9447,7 +9469,7 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
 
 #### HttpRequest
 
-An HttpRequest is a request a server got, given to its handler, or one to [send](#send-httprequest), made with `HttpRequest(method =, url =, body =)`. For one made that way, `path()` and `query()` read its URL, which is checked when it is sent.
+An HttpRequest is a request a server got, given to its handler, or one to [send](#send-httprequest), made with `HttpRequest(method =, url =, body =)`. For one made that way, `path()` and `query()` read its URL, which is checked when it is sent. A fourth argument, `tls`, says which certificates it trusts with `https://`. It may be left out, and is then `Tls.system()`: see [TLS](#tls).
 
 ```typescript
 from vex import HttpMethod
@@ -9464,6 +9486,7 @@ variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "htt
 - [text (HttpRequest)](#text-httprequest)
 - [json (HttpRequest)](#json-httprequest)
 - [with_header (HttpRequest)](#with_header-httprequest)
+- [with_redirects (HttpRequest)](#with_redirects-httprequest)
 - [send (HttpRequest)](#send-httprequest)
 
 ##### method (HttpRequest)
@@ -9624,6 +9647,57 @@ variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http
 // Result.Ok, with the header accept: application/json.
 variable asking: Result<HttpRequest, InvalidHeaderError> = request.with_header(name = HttpHeader.Accept, value = "application/json")
 ```
+
+[Back to HttpRequest](#httprequest)
+
+##### with_redirects (HttpRequest)
+
+Gives the request, which now follows the redirects of the server when it is [sent](#send-httprequest): at most `maximum`, one after the other. Without it, a redirect is the response, with a status like `HttpStatus.Found`, and its header `location` says where it leads.
+
+`maximum` is a number written in the code, from 1.
+
+<!-- skip -->
+```typescript
+function (request: HttpRequest) with_redirects(maximum: Integer): HttpRequest
+```
+
+```typescript
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import Result
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://example.com/books", body = Bytes(value = []))
+
+// The response of the last server, or a RedirectError after more than 5 redirects.
+variable answer: Result<HttpResponse, HttpError> = await request.with_redirects(maximum = 5).send(
+  within = Duration(value = 5, unit = DurationUnit.Seconds),
+  max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
+)
+```
+
+What is sent next depends on the status:
+
+| Status | What is sent |
+|---|---|
+| 301, 302 | The same request, when it is a `GET` or a `HEAD`. |
+| 303 | A `GET`, without the body, nor the headers that describe it, like `content-type`. A `HEAD` stays a `HEAD`. |
+| 307, 308 | The same request, with its body. |
+
+`within` covers the whole way, and the certificates trusted stay the same.
+
+Following never changes in silence what you wrote, nor sends it where you did not ask. When it would, `send` gives a `RedirectError`, whose message says why:
+
+- **a 301 or a 302 for another method**, like a `POST`: some clients send it again, others make it a `GET`;
+- **from `https://` to `http://`**;
+- **to another server, with a header `authorization` or `cookie`**: they are for the first one only. Another server is another host, another port, or `https://` instead of `http://`;
+- **a redirect that does not say where it leads**, or leads to something that is not the URL of a web page.
 
 [Back to HttpRequest](#httprequest)
 
@@ -10025,7 +10099,7 @@ variable full: WebSocketClose = WebSocketClose(code = 4001, reason = "The room i
 
 #### WebSocketRequest
 
-Where a client opens a [WebSocket](#websockets), and the settings of that socket: `max_message_size`, a [FileSize](#filesize), for the messages it receives, and `ping_every`, how long the server may stay silent before it is asked whether it is still there. Both are checked when compiling, once written in the code; the URL is checked by [open](#open-websocketrequest).
+Where a client opens a [WebSocket](#websockets), and the settings of that socket: `max_message_size`, a [FileSize](#filesize), for the messages it receives, and `ping_every`, how long the server may stay silent before it is asked whether it is still there. Both are checked when compiling, once written in the code; the URL is checked by [open](#open-websocketrequest). A fourth field, `tls`, says which certificates it trusts with `wss://`. It may be left out, and is then `Tls.system()`: see [TLS](#tls).
 
 ```typescript
 from vex import Duration
@@ -10346,68 +10420,67 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`https://` and `wss://` in the clients](spec/0018-http-client-tls.md)
-2. [ ] [`Tcp` client](spec/0004-tcp.md): connections sending and receiving `Bytes`, with TLS
-3. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
-4. [ ] [SHA-256](spec/0006-sha-256.md)
-5. [ ] [HMAC](spec/0007-hmac.md)
-6. [ ] [Base64](spec/0008-base64.md)
-7. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
-8. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
-9. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
-10. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-11. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-12. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-13. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-14. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-15. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-16. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+1. [ ] [`Tcp` client](spec/0004-tcp.md): connections sending and receiving `Bytes`, with TLS
+2. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
+3. [ ] [SHA-256](spec/0006-sha-256.md)
+4. [ ] [HMAC](spec/0007-hmac.md)
+5. [ ] [Base64](spec/0008-base64.md)
+6. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
+7. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
+8. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+9. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+10. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+11. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+12. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+13. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+14. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+15. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
 
 ### Later
 
-17. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-18. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-19. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-20. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-21. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-22. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-23. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-24. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-25. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-26. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-27. [ ] [Indented JSON](spec/0028-indented-json.md)
-28. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-29. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-30. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-31. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-32. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-33. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-34. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-35. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-36. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-37. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-38. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-39. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-40. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-41. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-42. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-43. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-44. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-45. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-46. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-47. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-48. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-49. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-50. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-51. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-52. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
-53. [ ] [JSON Lines](spec/0055-json-lines.md)
-54. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-55. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-56. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-57. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-58. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-59. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-60. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+16. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+17. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+18. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+19. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+20. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+21. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+22. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+23. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+24. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+25. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+26. [ ] [Indented JSON](spec/0028-indented-json.md)
+27. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+28. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+29. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+30. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+31. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+32. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+33. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+34. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+35. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+36. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+37. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+38. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+39. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+40. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+41. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+42. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+43. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+44. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+45. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+46. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+47. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+48. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+49. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+50. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+51. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
+52. [ ] [JSON Lines](spec/0055-json-lines.md)
+53. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+54. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+55. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+56. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+57. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+58. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+59. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
 
 [Back to summary](#summary)

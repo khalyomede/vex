@@ -5,7 +5,7 @@
 #include "tls_tasks.c"
 
 
-/* HTTP: a server and a plain client, on the event loop, only in programs that use them.
+/* HTTP: a server and a client, on the event loop, only in programs that use them.
    A request (vex_HttpRequest), a response (vex_HttpResponse) and a Stop are counted blocks,
    shared and released like texts; an HttpServer is only its settings, by value.
    server.serve(until =, handler =) is a frame of the runtime (vex_Serve): it listens, then
@@ -29,7 +29,9 @@
 #define vex_http_share(p) ({ __typeof__(p) vex_hp = (p); vex_apart_retain(vex_hp); vex_hp; })
 typedef struct vex_Serve vex_Serve;
 typedef struct vex_Conn vex_Conn;
-struct vex_HttpReq { int method; const char *url; const char *path; vex_Map query, headers; vex_Bytes body; };
+/* tls and redirects are of use to one that is sent: which certificates it trusts, and how many
+   redirects it follows at most. */
+struct vex_HttpReq { int method; const char *url; const char *path; vex_Map query, headers; vex_Bytes body; vex_Tls tls; int64_t redirects; };
 struct vex_WsOpen;
 struct vex_WsCell;
 /* broken: a content type that is not a header's value, answered with a 500. */
@@ -45,6 +47,32 @@ static struct {
   void (*end)(struct vex_WsCell *);
   void (*handled)(struct vex_WsCell *, vex_Task *);
 } vex_ws_hooks;
+/* A connection: its descriptor, and TLS on it for a client that asked for it (link). What TLS
+   does is in vex_tls_hooks, set once it is asked for, so a program with only a server has
+   none of it, and does not need OpenSSL. What reading and writing wait for is not always what
+   they say: with TLS, reading may have something to send first. */
+struct ssl_st;
+typedef struct { int fd; short to_read, to_write; struct ssl_st *link; } vex_Wire;
+static struct {
+  ssize_t (*read)(vex_Wire *, void *, size_t);
+  ssize_t (*write)(vex_Wire *, const void *, size_t);
+  void (*shut)(struct ssl_st *);
+  void (*end)(struct ssl_st *);
+} vex_tls_hooks;
+static vex_Wire vex_wire_of(int fd) { return (vex_Wire){ fd, POLLIN, POLLOUT, 0 }; }
+/* What read(2) and send(2) give, their errno included. */
+static ssize_t vex_wire_read(vex_Wire *w, void *into, size_t room) { return w->link ? vex_tls_hooks.read(w, into, room) : read(w->fd, into, room); }
+static ssize_t vex_wire_write(vex_Wire *w, const void *from, size_t length) { return w->link ? vex_tls_hooks.write(w, from, length) : send(w->fd, from, length, 0); }
+/* Nothing more is sent, and what comes is still read. */
+static void vex_wire_shut(vex_Wire *w) {
+  if (w->link) vex_tls_hooks.shut(w->link);
+  shutdown(w->fd, SHUT_WR);
+}
+static void vex_wire_close(vex_Wire *w) {
+  if (w->link) vex_tls_hooks.end(w->link);
+  if (w->fd >= 0) close(w->fd);
+  *w = vex_wire_of(-1);
+}
 struct vex_StopCell { int fired; int on_signal; vex_Serve *servers; };
 /* The handler's frame, once it ended: its result is the response. */
 typedef struct { vex_Frame frame; vex_HttpResponse result; } vex_http_A;
@@ -208,12 +236,20 @@ static int vex_http_target(const char *t, size_t n, const char **path, vex_Map *
   *query = pairs;
   return 1;
 }
-/* A plain HTTP URL: http://host[:port][/target], host a name, an IPv4 address or [an IPv6
-   one]. Gives its host (without brackets), its port and its target ("/" when it has none),
-   all owned; 0 when it is not one. */
-static int vex_http_url(const char *url, const char **host, const char **authority, int *port, const char **target) {
-  if (strncasecmp(url, "http://", 7) != 0) return 0;
-  const char *a = url + 7, *e = a;
+/* The address of a URL, http://host[:port][/target] or https://..., host being a name, an IPv4
+   address or [an IPv6 one]: whether it is https, its host (without brackets), its host and
+   port as written, its port and its target ("/" when it has none). Its texts are owned; 0
+   when it is not one. */
+typedef struct { int secure, port; const char *host, *authority, *target; } vex_Address;
+static void vex_address_release(vex_Address a) {
+  vex_apart_release_text(a.host);
+  vex_apart_release_text(a.authority);
+  vex_apart_release_text(a.target);
+}
+static int vex_http_url(const char *url, vex_Address *to) {
+  int secure = strncasecmp(url, "https://", 8) == 0;
+  if (!secure && strncasecmp(url, "http://", 7) != 0) return 0;
+  const char *a = url + 7 + secure, *e = a;
   for (const char *c = url; *c; c++)
     if ((unsigned char)*c <= 32 || (unsigned char)*c >= 127) return 0;
   while (*e && *e != '/' && *e != '?' && *e != '#') e++;
@@ -230,7 +266,7 @@ static int vex_http_url(const char *url, const char **host, const char **authori
     he = colon ? colon : e;
   }
   if (he == h) return 0;
-  long p = 80;
+  long p = secure ? 443 : 80;
   if (colon) {
     if (colon + 1 == e) return 0;
     p = 0;
@@ -244,15 +280,13 @@ static int vex_http_url(const char *url, const char **host, const char **authori
   size_t tn = strlen(t);
   const char *hash = strchr(t, '#');
   if (hash) tn = (size_t)(hash - t);
-  *host = vex_string_part(h, (size_t)(he - h));
-  *authority = vex_string_part(a, (size_t)(e - a));
-  *port = (int)p;
-  if (tn == 0) *target = VEX_TEXT("/");
+  *to = (vex_Address){ secure, (int)p, vex_string_part(h, (size_t)(he - h)), vex_string_part(a, (size_t)(e - a)), 0 };
+  if (tn == 0) to->target = VEX_TEXT("/");
   else if (*t == '?') {
     const char *rest = vex_string_part(t, tn);
-    *target = vex_concat(2, "/", rest);
+    to->target = vex_concat(2, "/", rest);
     vex_apart_release_text(rest);
-  } else *target = vex_string_part(t, tn);
+  } else to->target = vex_string_part(t, tn);
   return 1;
 }
 
@@ -264,26 +298,26 @@ __attribute__((noinline)) static void vex_http_request_release(vex_HttpRequest r
   vex_http_map_release(r->query);
   vex_http_map_release(r->headers);
   vex_http_bytes_release(r->body);
+  if (r->tls.trust && vex_drop(r->tls.trust)) r->tls.trust->end(r->tls.trust);
   vex_free(r);
 }
-/* HttpRequest(method =, url =, body =): its path and query read from its URL when it is
+/* HttpRequest(method =, url =, body =, tls =): its path and query read from its URL when it is
    one; its URL is checked when it is sent. */
-static vex_HttpRequest vex_http_request_new(vex_E_HttpMethod method, const char *url, vex_Bytes body) {
+static vex_HttpRequest vex_http_request_new(vex_E_HttpMethod method, const char *url, vex_Bytes body, vex_Tls tls) {
   struct vex_HttpReq *r = vex_alloc(sizeof *r);
   r->method = method.tag;
   r->url = url;
   r->body = body;
   r->headers = vex_http_map_new(0);
-  const char *host, *authority, *target;
-  int port;
-  if (vex_http_url(url, &host, &authority, &port, &target)) {
-    if (!vex_http_target(target, strlen(target), &r->path, &r->query)) {
+  r->tls = tls;
+  r->redirects = 0;
+  vex_Address to;
+  if (vex_http_url(url, &to)) {
+    if (!vex_http_target(to.target, strlen(to.target), &r->path, &r->query)) {
       r->path = VEX_TEXT("");
       r->query = vex_http_map_new(0);
     }
-    vex_apart_release_text(host);
-    vex_apart_release_text(authority);
-    vex_apart_release_text(target);
+    vex_address_release(to);
   } else {
     r->path = VEX_TEXT("");
     r->query = vex_http_map_new(0);
@@ -344,18 +378,27 @@ __attribute__((unused)) static int vex_http_json_ok(vex_Map headers, vex_Bytes b
   return 0;
 }
 __attribute__((unused)) static Result_String_Error vex_HttpRequest_text(vex_HttpRequest r) { return vex_http_body_text(r->body); }
+/* The same request with other headers, which it takes over. */
+static struct vex_HttpReq *vex_http_request_like(vex_HttpRequest r, vex_Map headers) {
+  struct vex_HttpReq *n = vex_alloc(sizeof *n);
+  *n = *r;
+  if (n->url) vex_apart_retain(n->url);
+  vex_apart_retain(n->path);
+  vex_http_map_share(n->query);
+  n->headers = headers;
+  vex_apart_retain(n->body.items);
+  if (n->tls.trust) vex_apart_retain(n->tls.trust);
+  return n;
+}
 __attribute__((unused)) static Result_HttpRequest_Error vex_HttpRequest_with_header(vex_HttpRequest r, vex_E_HttpHeader name, const char *value) {
   const char *lower = vex_http_header_name(name, value);
   if (!lower) return (Result_HttpRequest_Error){ 0, 0, (VexError){ VEX_KIND_InvalidHeaderError, 0, 0 } };
-  struct vex_HttpReq *n = vex_alloc(sizeof *n);
-  n->method = r->method;
-  n->url = r->url ? vex_apart_share(r->url) : 0;
-  n->path = vex_apart_share(r->path);
-  n->query = vex_http_map_share(r->query);
-  n->headers = vex_http_map_set(r->headers, lower, vex_apart_share(value));
-  vex_apart_retain(r->body.items);
-  n->body = r->body;
-  return (Result_HttpRequest_Error){ 1, n, (VexError){ 0, 0, 0 } };
+  return (Result_HttpRequest_Error){ 1, vex_http_request_like(r, vex_http_map_set(r->headers, lower, vex_apart_share(value))), (VexError){ 0, 0, 0 } };
+}
+__attribute__((unused)) static vex_HttpRequest vex_HttpRequest_with_redirects(vex_HttpRequest r, int64_t maximum) {
+  struct vex_HttpReq *n = vex_http_request_like(r, vex_http_map_share(r->headers));
+  n->redirects = maximum;
+  return n;
 }
 
 /* Responses. */

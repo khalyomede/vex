@@ -1,0 +1,244 @@
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+
+type Site {
+    base: String
+    statuses: Map<String, HttpStatus>
+}
+
+function (site: Site) header(request: HttpRequest, name: String): String {
+    return match request.headers().get(key = name) {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "none"
+    }
+}
+
+function (site: Site) asked(request: HttpRequest, name: String): String {
+    return match request.query().get(key = name) {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> ""
+    }
+}
+
+// What it was asked.
+function (site: Site) page(request: HttpRequest): HttpResponse {
+    variable method: String = match request.method() {
+        HttpMethod.Get -> "GET"
+        HttpMethod.Post -> "POST"
+        HttpMethod.Put -> "PUT"
+        HttpMethod.Head -> "HEAD"
+        HttpMethod.Patch -> "PATCH"
+        HttpMethod.Delete -> "DELETE"
+        HttpMethod.Options -> "OPTIONS"
+    }
+
+    variable body: String = match request.text() {
+        Result.Ok(text: String) -> text
+        Result.Error -> "?"
+    }
+
+    variable path: String = request.path()
+    variable kind: String = site.header(request = request, name = "content-type")
+    variable accept: String = site.header(request = request, name = "accept")
+    variable cookie: String = site.header(request = request, name = "cookie")
+    variable q: String = site.asked(request = request, name = "q")
+
+    return HttpResponse.text(status = HttpStatus.Ok, content = "${method} ${path} q=${q} body=${body} content-type=${kind} accept=${accept} cookie=${cookie}")
+}
+
+// Redirects to what "to" says, with the status that "status" says, or shows the page.
+function (site: Site) answer(request: HttpRequest): HttpResponse {
+    variable status: String = site.asked(request = request, name = "status")
+
+    return match site.statuses.get(key = status) {
+        Maybe.Some(value: HttpStatus) -> {
+            variable moved: HttpResponse = HttpResponse.text(status = value, content = "a page that nobody reads")
+
+            yield match request.query().get(key = "to") {
+                Maybe.Some(to: String) -> match moved.with_header(name = HttpHeader.Location, value = to) {
+                    Result.Ok(response: HttpResponse) -> response
+                    Result.Error -> moved
+                }
+                Maybe.None -> moved
+            }
+        }
+        Maybe.None -> site.page(request = request)
+    }
+}
+
+function (site: Site) with(request: HttpRequest, name: HttpHeader, value: String): HttpRequest {
+    return match request.with_header(name = name, value = value) {
+        Result.Ok(changed: HttpRequest) -> changed
+        Result.Error -> request
+    }
+}
+
+function (site: Site) request(method: HttpMethod, target: String, text: String): HttpRequest {
+    variable request: HttpRequest = HttpRequest(method = method, url = "${site.base}${target}", body = text.to_bytes())
+    variable typed: HttpRequest = site.with(request = request, name = HttpHeader.ContentType, value = "text/plain")
+
+    return site.with(request = typed, name = HttpHeader.Accept, value = "text/html")
+}
+
+async function (site: Site) show(name: String, request: HttpRequest): Result<Nothing, OutputError> {
+    variable answer: Result<HttpResponse, HttpError> = await request.send(within = Duration(value = 20, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes))
+
+    variable said: String = match answer {
+        Result.Ok(response: HttpResponse) -> {
+            variable text: String = match response.text() {
+                Result.Ok(value: String) -> value
+                Result.Error -> "?"
+            }
+
+            variable code: Integer = response.status().code()
+
+            yield "${code} ${text}"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+// Where a location leads, from /shop/books/list?q=start.
+async function (site: Site) follow(location: String, written: String): Result<Nothing, OutputError> {
+    return await site.show(name = location, request = site.request(method = HttpMethod.Get, target = "/shop/books/list?q=start&status=307&to=${written}", text = "").with_redirects(maximum = 1))
+}
+
+async function (site: Site) run(): Result<Nothing, OutputError> {
+    // Where a location leads: the examples of RFC 3986, 5.4, among others.
+    try await site.follow(location = "all of it", written = "http://127.0.0.1:18097/all?q=1")
+    try await site.follow(location = "//127.0.0.1:18097/other", written = "//127.0.0.1:18097/other")
+    try await site.follow(location = "/", written = "/")
+    try await site.follow(location = "/top?q=1", written = "/top?q=1")
+    try await site.follow(location = "near", written = "near")
+    try await site.follow(location = "near/", written = "near/")
+    try await site.follow(location = "./near", written = "./near")
+    try await site.follow(location = "?q=1", written = "?q=1")
+    try await site.follow(location = "near#there", written = "near%23there")
+    try await site.follow(location = ".", written = ".")
+    try await site.follow(location = "..", written = "..")
+    try await site.follow(location = "../near", written = "../near")
+    try await site.follow(location = "../../near", written = "../../near")
+    try await site.follow(location = "../../../near", written = "../../../near")
+    try await site.follow(location = "/a/./b/../c/..", written = "/a/./b/../c/..")
+    try await site.follow(location = "..near/...", written = "..near/...")
+    try await site.follow(location = "near?q=a/../b", written = "near?q=a/../b")
+    try await site.follow(location = "http://127.0.0.1:18097", written = "http://127.0.0.1:18097")
+    try await site.follow(location = "http://127.0.0.1:18097/a/../b", written = "http://127.0.0.1:18097/a/../b")
+    try await site.follow(location = "mailto:ada@example.com", written = "mailto:ada@example.com")
+    try await site.follow(location = "http://", written = "http://")
+
+    // Not followed when nobody asked for it.
+    variable get: HttpRequest = site.request(method = HttpMethod.Get, target = "/from?status=302&to=/to", text = "")
+
+    try await site.show(name = "not asked for", request = get)
+
+    // What is sent again, for each status.
+    variable statuses: List<String> = ["301", "302", "303", "307", "308"]
+
+    try await site.each(statuses = statuses, at = 0, method = HttpMethod.Get, text = "")
+    try await site.each(statuses = statuses, at = 0, method = HttpMethod.Head, text = "")
+    try await site.each(statuses = statuses, at = 0, method = HttpMethod.Post, text = "hello")
+    try await site.each(statuses = statuses, at = 0, method = HttpMethod.Put, text = "hello")
+
+    // Other statuses are answers.
+    try await site.show(name = "300", request = site.request(method = HttpMethod.Get, target = "/from?status=300&to=/to", text = "").with_redirects(maximum = 5))
+    try await site.show(name = "200", request = site.request(method = HttpMethod.Get, target = "/from?status=200&to=/to", text = "").with_redirects(maximum = 5))
+
+    // A GET made from a POST stays one.
+    try await site.show(name = "303, then 307", request = site.request(method = HttpMethod.Post, target = "/from?status=303&to=/then?status=307%26to=/to", text = "hello").with_redirects(maximum = 5))
+
+    // How many.
+    try await site.show(name = "2 of 2", request = site.request(method = HttpMethod.Get, target = "/from?status=302&to=/then?status=302%26to=/to", text = "").with_redirects(maximum = 2))
+    try await site.show(name = "2 of 1", request = site.request(method = HttpMethod.Get, target = "/from?status=302&to=/then?status=302%26to=/to", text = "").with_redirects(maximum = 1))
+    try await site.show(name = "in circles", request = site.request(method = HttpMethod.Get, target = "/from?status=302&to=", text = "").with_redirects(maximum = 5))
+    try await site.show(name = "the last one said wins", request = get.with_redirects(maximum = 5).with_redirects(maximum = 1))
+    try await site.show(name = "nowhere", request = site.request(method = HttpMethod.Get, target = "/from?status=302", text = "").with_redirects(maximum = 5))
+
+    // The headers that say who asks are only for the server they are written for.
+    variable known: HttpRequest = site.with(request = get.with_redirects(maximum = 5), name = HttpHeader.Cookie, value = "a=1")
+
+    try await site.show(name = "a cookie, the same server", request = known)
+
+    variable away: HttpRequest = site.request(method = HttpMethod.Get, target = "/from?status=302&to=http://localhost:18097/to", text = "").with_redirects(maximum = 5)
+
+    try await site.show(name = "no cookie, another host", request = away)
+    try await site.show(name = "a cookie, another host", request = site.with(request = away, name = HttpHeader.Cookie, value = "a=1"))
+    try await site.show(name = "a password, another host", request = site.with(request = away, name = HttpHeader.Authorization, value = "Bearer abc"))
+    try await site.show(name = "a cookie, another port", request = site.with(request = site.request(method = HttpMethod.Get, target = "/from?status=302&to=http://127.0.0.1:18098/to", text = ""), name = HttpHeader.Cookie, value = "a=1").with_redirects(maximum = 5))
+
+    return await site.show(name = "nobody there", request = site.request(method = HttpMethod.Get, target = "/from?status=302&to=http://127.0.0.1:18098/to", text = "").with_redirects(maximum = 5))
+}
+
+async function (site: Site) each(statuses: List<String>, at: Integer, method: HttpMethod, text: String): Result<Nothing, OutputError> {
+    return match statuses.get(index = at) {
+        Maybe.Some(status: String) -> {
+            variable request: HttpRequest = site.request(method = method, target = "/from?status=${status}&to=/to", text = text)
+
+            try await site.show(name = status, request = request.with_redirects(maximum = 1))
+
+            variable next: Integer = match at.plus(value = 1) {
+                Result.Ok(value: Integer) -> value
+                Result.Error -> 0
+            }
+
+            return again await site.each(statuses = statuses, at = next, method = method, text = text)
+        }
+        Maybe.None -> Result.Ok
+    }
+}
+
+variable site: Site = Site(base = "http://127.0.0.1:18097", statuses = [
+    "200": HttpStatus.Ok,
+    "300": HttpStatus.MultipleChoices,
+    "301": HttpStatus.MovedPermanently,
+    "302": HttpStatus.Found,
+    "303": HttpStatus.SeeOther,
+    "307": HttpStatus.TemporaryRedirect,
+    "308": HttpStatus.PermanentRedirect
+])
+
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = 18097, max_connections = 1000, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return site.answer(request = request)
+})
+
+match await site.run() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+await stop.now()
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0

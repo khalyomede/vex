@@ -87,7 +87,7 @@ static int vex_ws_send_step(vex_Frame *f) {
     if (!writing && vex_ws_flush(ws) != 1) vex_ws_poke(ws);
   }
   if (F->mark && ws->sent >= F->mark) F->result = (Result_Nothing_Error){ 1, 0, { 0, 0, 0 } };
-  else if (F->mark ? ws->fd < 0 || ws->broken : ws->why) F->result = (Result_Nothing_Error){ 0, 0, vex_ws_error(ws) };
+  else if (F->mark ? ws->wire.fd < 0 || ws->broken : ws->why) F->result = (Result_Nothing_Error){ 0, 0, vex_ws_error(ws) };
   else if (late) {
     char how[96];
     snprintf(how, sizeof how, "a message was not sent within %s", vex_limit_text(F->limit).text);

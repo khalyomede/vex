@@ -107,9 +107,11 @@
    clock of the sleeps, which never goes back.
    Tls, which certificates a safe connection trusts: Tls.system(), those of the computer, or
    Tls.trusting(certificates =), those of a text in the PEM form (a Result,
-   InvalidCertificateError). Nothing opens such a connection yet: tls_secure, here and in
-   src/runtime/tls_tasks.c, is what the HTTP client and Tcp will call. OpenSSL does the work,
-   and only programs that use Tls are linked with it.
+   InvalidCertificateError). HttpRequest(method =, url =, body =, tls =) uses it for https://,
+   and WebSocketRequest for wss://: their tls may be left out, and is then Tls.system() (see
+   system_tls). Both go through tls_secure, here and in src/runtime/tls_tasks.c. OpenSSL does
+   the work, and only programs that send a request, open a WebSocketRequest or read
+   certificates are linked with it (see with_runtime).
    Dates and times (see there): Clock.now() gives an Instant, a point in time in
    microseconds, whose to_date_time(timezone =) gives a DateTime, a Date and a Time as clocks
    show them there; to_instant(timezone =) goes back, with a LocalTimeError for a time the
@@ -2386,8 +2388,10 @@ let json_body_errors =
 
 (* The errors of the HTTP server and client, with their messages. A connection reset is
    ConnectionResetError, shared with the output, and a client's limit a TimeoutError. A
-   ResponseTooLargeError carries its message, with the limit. *)
+   ResponseTooLargeError carries its message, with the limit, and a RedirectError why a
+   redirect was not followed. *)
 let response_too_large = ("ResponseTooLargeError", "The server's answer has a body larger than the limit.")
+let redirect_error = ("RedirectError", "The server redirects, and this cannot be followed.")
 let http_errors =
   [
     ("PortInUseError", "The port is already used by another program.");
@@ -2395,11 +2399,12 @@ let http_errors =
     ("AddressError", "The server cannot listen there: the port is not from 1 to 65535, or the address cannot be used.");
     ( "InvalidHeaderError",
       "The header is not valid: its value holds a line break or another control character." );
-    ("InvalidUrlError", "The URL is not valid: a plain HTTP address is written like http://localhost:8080/books (https comes later).");
+    ("InvalidUrlError", "The URL is not valid: it is written like https://example.com/books, or http://localhost:8080/books.");
     ("HostNotFoundError", "The host was not found.");
     ("ConnectionRefusedError", "The connection was refused: no server listens at this address.");
     ("InvalidResponseError", "The server's answer is not valid HTTP.");
     response_too_large;
+    redirect_error;
   ]
 
 (* A header's name: letters, digits and the characters HTTP allows in a token. *)
@@ -2446,7 +2451,7 @@ let websocket_errors =
 let websocket_refused = ("WebSocketRefusedError", "The server did not open a WebSocket.")
 let websocket_connect_errors =
   [
-    ("InvalidWebSocketUrlError", "The URL is not valid: a plain WebSocket address is written like ws://localhost:8080/chat (wss comes later).");
+    ("InvalidWebSocketUrlError", "The URL is not valid: it is written like wss://example.com/chat, or ws://localhost:8080/chat.");
     websocket_refused;
   ]
 
@@ -2491,7 +2496,7 @@ let close_code_valid n = (n >= 1000L && n <= 1003L) || (n >= 1007L && n <= 1014L
 let close_reason_max = 123
 
 (* The built-in errors whose message is carried by each value. *)
-let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ List.map fst tls_errors @ [ fst websocket_refused; fst response_too_large ]
+let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ List.map fst tls_errors @ [ fst websocket_refused; fst response_too_large; fst redirect_error ]
 
 (* Built-in errors that hold no other error. *)
 let error_types =
@@ -2908,10 +2913,12 @@ let builtin_unions =
     ("JsonBodyError", List.map fst (json_errors @ json_body_errors));
     ("ServeError", [ "PortInUseError"; "PortPermissionError"; "AddressError" ]);
     ( "HttpError",
-      [ "InvalidUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "InvalidResponseError"; "ResponseTooLargeError"; "TimeoutError" ] );
+      [ "InvalidUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "ConnectionLostError"; "CertificateError"; "TlsProtocolError";
+        "InvalidResponseError"; "ResponseTooLargeError"; "RedirectError"; "TimeoutError" ] );
     ("WebSocketError", List.map fst websocket_errors @ [ "TimeoutError" ]);
     ( "WebSocketConnectError",
-      [ "InvalidWebSocketUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "InvalidResponseError"; "WebSocketRefusedError"; "TimeoutError" ] );
+      [ "InvalidWebSocketUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "ConnectionLostError"; "CertificateError"; "TlsProtocolError";
+        "InvalidResponseError"; "WebSocketRefusedError"; "TimeoutError" ] );
     ("TlsError", [ "CertificateError"; "TlsProtocolError"; "ConnectionLostError"; "TimeoutError" ]) ]
   @ file_unions
 
@@ -2948,7 +2955,7 @@ let websocket_types : type_decl list =
       ("WebSocketText", [ field "String" "text" ]);
       ("WebSocketBytes", [ field "Bytes" "bytes" ]);
       ("WebSocketClose", [ field "Integer" "code"; field "String" "reason" ]);
-      ("WebSocketRequest", [ field "String" "url"; field "FileSize" "max_message_size"; field "Duration" "ping_every" ]);
+      ("WebSocketRequest", [ field "String" "url"; field "FileSize" "max_message_size"; field "Duration" "ping_every"; field "Tls" "tls" ]);
     ]
 
 let websocket_message : union_decl =
@@ -3436,7 +3443,9 @@ let methods =
     (T_http_request, "body", [], T_bytes);
     (T_http_request, "text", [], T_result (T_string, T_error "NotUtf8TextError"));
     (T_http_request, "with_header", [ ("name", T_enum "HttpHeader"); ("value", T_string) ], T_result (T_http_request, T_error "InvalidHeaderError"));
-    (* Sent to the server of its URL, a plain HTTP one, waiting at most for the limit, and
+    (* The same request, which follows the redirects of the servers, up to so many. *)
+    (T_http_request, "with_redirects", [ ("maximum", T_integer) ], T_http_request);
+    (* Sent to the server of its URL, http or https, waiting at most for the limit, and
        reading a body of at most max_body_size. *)
     (T_http_request, "send", [ ("within", T_duration); ("max_body_size", T_file_size) ], T_async (T_result (T_http_response, T_union "HttpError")));
     (T_http_response, "status", [], T_enum "HttpStatus");
@@ -4974,6 +4983,18 @@ let check_socket_settings args =
       | _ -> ())
     args
 
+let check_redirects args =
+  List.iter
+    (fun a ->
+      match a.value.desc with
+      | Int n when n >= 1L -> ()
+      | Int n -> fail a.value.pos (sprintf "A request that follows redirects follows at least 1, so maximum cannot be %Ld.\nWithout with_redirects, it follows none." n)
+      | _ ->
+          fail a.value.pos
+            "maximum is a number written in the code, like with_redirects(maximum = 5):\n\
+             it says how many redirects are followed, one after the other, before giving up.")
+    args
+
 let quantity_example n value =
   sprintf "%s(value = %Ld, unit = %sUnit.%s)" n value n (if n = "Duration" then "Seconds" else "Bytes")
 
@@ -4981,6 +5002,10 @@ let quantity_example n value =
 let in_braces (e : expr) = match e.desc with Construct _ -> true | _ -> false
 
 let typed pos ty desc : Typed.expr = { desc; ty; pos; last_use = false }
+
+(* What an HttpRequest or a WebSocketRequest trusts when it does not say it: the certificates
+   that the computer trusts. *)
+let system_tls pos = [ ("tls", typed pos T_tls (Typed.Static ("Tls", "system", []))) ]
 
 (* The arguments of a call as they are written, from what each one is. They may be checked in
    another order. *)
@@ -5283,9 +5308,10 @@ and infer_desc ctx env e : Typed.desc * ty =
         args;
       (Typed.Make ("HttpServer", settings), T_http_server)
   (* A request to send: its URL is read when it is sent, which gives an InvalidUrlError for
-     one that is not a plain HTTP address. *)
+     one that is not an address of the web. *)
   | Call ("HttpRequest", args) ->
-      (Typed.Make ("HttpRequest", check_args ctx env e.pos "HttpRequest" [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes) ] args), T_http_request)
+      let params = [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes); ("tls", T_tls) ] in
+      (Typed.Make ("HttpRequest", check_args ~default:(system_tls e.pos) ctx env e.pos "HttpRequest" params args), T_http_request)
   | Call ("Stop", args) ->
       (Typed.Make ("Stop", check_args ctx env e.pos "Stop" [] args), T_stop)
   (* How a WebSocket's handler ends: a code and a reason for the other side. *)
@@ -5295,7 +5321,8 @@ and infer_desc ctx env e : Typed.desc * ty =
       (Typed.Record ("WebSocketClose", fields), T_user ("WebSocketClose", []))
   (* A client's side: where, and the socket's settings. *)
   | (Call ("WebSocketRequest", args) | Construct ("WebSocketRequest", args)) when Hashtbl.mem ctx.unions.types "WebSocketRequest" ->
-      let fields = check_args ~braces:(in_braces e) ctx env e.pos "WebSocketRequest" [ ("url", T_string); ("max_message_size", T_file_size); ("ping_every", T_duration) ] args in
+      let params = [ ("url", T_string); ("max_message_size", T_file_size); ("ping_every", T_duration); ("tls", T_tls) ] in
+      let fields = check_args ~braces:(in_braces e) ~default:(system_tls e.pos) ctx env e.pos "WebSocketRequest" params args in
       check_socket_settings args;
       (Typed.Record ("WebSocketRequest", fields), websocket_request)
   (* The WebSockets that hear each other: how many texts may wait in all. *)
@@ -5629,7 +5656,7 @@ and infer_desc ctx env e : Typed.desc * ty =
            match n with
            | "Stop" -> did_you_mean m (static_functions "Stop") (sprintf "Stop has no function \"%s\". Available: Stop.on_signal(), or Stop() for a test to call stop.now()." m)
            | "HttpServer" -> sprintf "HttpServer has no function \"%s\". Make one with HttpServer(port =, max_connections =, max_body_size =, header_timeout =, stop_timeout =)." m
-           | _ -> sprintf "HttpRequest has no function \"%s\". Make one with HttpRequest(method =, url =, body =)." m)
+           | _ -> sprintf "HttpRequest has no function \"%s\". Make one with HttpRequest(method =, url =, body =), and tls = for the certificates it trusts." m)
   (* Random: the system's secure source. Each call gives a new value, so none is known
      while compiling. *)
   | Static ("Random", "integer", args) ->
@@ -5903,6 +5930,7 @@ and infer_desc ctx env e : Typed.desc * ty =
               | _ -> ())
             args;
           if t = T_web_socket && m = "close" then check_close_args args;
+          if t = T_http_request && m = "with_redirects" then check_redirects args;
           on_value (given, result)
       | None when available = [] -> (
           match t with
@@ -7074,7 +7102,8 @@ and callback ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
   | _ ->
       fail f.pos "Expected a function without a name, like with = function (item: Type): Type { ... }"
 
-and check_args ?(give = check) ?(braces = false) ctx env pos callee (params : (string * ty) list) (args : arg list) : Typed.arg list =
+(* default holds the values of the arguments that may be left out. *)
+and check_args ?(give = check) ?(braces = false) ?(default = []) ctx env pos callee (params : (string * ty) list) (args : arg list) : Typed.arg list =
   let given = ref Name_set.empty and type_of = found_in params in
   let names () = String.concat ", " (List.map fst params) in
   let checked =
@@ -7096,12 +7125,12 @@ and check_args ?(give = check) ?(braces = false) ctx env pos callee (params : (s
   in
   List.iter
     (fun (n, _) ->
-      if not (Name_set.mem n !given) then
+      if not (Name_set.mem n !given || List.mem_assoc n default) then
         fail pos
           (if braces then sprintf "%s { ... } is missing the field \"%s\"." callee n
            else sprintf "The call to \"%s\" is missing the argument \"%s\"." callee n))
     params;
-  checked
+  checked @ List.filter_map (fun (n, value) -> if Name_set.mem n !given then None else Some ({ arg_name = n; value } : Typed.arg)) default
 
 (* One statement that is not the last of its block, and the scope after it. *)
 and check_stmt ctx env (st : stmt) : Typed.stmt * Scope.t =
@@ -8610,9 +8639,19 @@ and parked = {
   mutable timed_out : bool;  (* its limit was over first *)
 }
 
-(* HTTP, in vexc --run: a request (the method as its variant's name, the URL of one built to
-   send), a response, and a Stop, which servers look at while they wait. *)
-and http_request = { r_method : string; r_url : string option; r_path : string; r_query : (string * string) list; r_headers : (string * string) list; r_body : string }
+(* HTTP, in vexc --run: a request (the method as its variant's name; one built to send has a
+   URL, the certificates it trusts, or None for those of the computer, and how many redirects
+   it follows), a response, and a Stop, which servers look at while they wait. *)
+and http_request = {
+  r_method : string;
+  r_url : string option;
+  r_path : string;
+  r_query : (string * string) list;
+  r_headers : (string * string) list;
+  r_body : string;
+  r_tls : tls_trust option;
+  r_redirects : int64;
+}
 and http_response = { s_status : string; s_broken : bool; s_headers : (string * string) list; s_body : string; s_open : ws_open option }
 
 (* A response taking the connection over for a WebSocket: its settings, and what runs its handler. *)
@@ -8621,6 +8660,10 @@ and ws_open = { o_origins : string list; o_max : int64; o_ping : int64; o_handle
 (* A WebSocket: see WebSockets below, and the C runtime's vex_WsCell. *)
 and web_socket = {
   mutable w_fd : Unix.file_descr option;
+  mutable w_link : tls_link option;  (* TLS on it, for a client of wss:// *)
+  mutable w_reads_out : bool;  (* TLS has something to send before it reads, or the other way round *)
+  mutable w_writes_in : bool;
+  mutable w_tied : int;  (* how many bytes TLS was given and did not send: it wants the same ones again *)
   w_client : bool;
   w_max : int;
   w_ping : int64;
@@ -11039,7 +11082,7 @@ let rec counted out t =
   | T_string | T_symbol | T_path | T_file | T_directory -> true
   (* They hold texts, or an open file. *)
   | T_line_reader | T_line | T_file_writer -> true
-  (* The certificates given, or none for those of the computer: see tls_tasks.c there. *)
+  (* The certificates given, or 0 for those of the computer: see values.h there. *)
   | T_tls -> true
   (* A line read from the console, kept until no reader or line uses it. *)
   | T_input_reader | T_input_line -> true
@@ -11162,7 +11205,7 @@ and share_fn out t =
      | T_line_reader -> "  vex_retain(a.source);\n"
      | T_line -> "  a.text = vex_share(a.text);\n  vex_retain(a.source);\n"
      | T_file_writer -> "  vex_retain(a.handle);\n"
-     | T_tls -> "  vex_retain(a.trust);\n"
+     | T_tls -> "  if (a.trust) vex_retain(a.trust);\n"
      | T_input_reader | T_input_line -> "  vex_retain(a.node);\n"
      | T_test -> "  a.name = vex_share(a.name);\n  a.env = vex_share_env(a.env);\n"
      | T_result (v, e) -> sprintf "  if (a.ok) a.value = %s;\n  else a.error = %s;\n" (sharing out v "a.value") (sharing out e "a.error")
@@ -11241,7 +11284,7 @@ and release_fn out t =
     | T_line -> "  vex_release_text(a.text);\n  vex_release_lines(a.source);\n"
     (* The file is closed once its writer is no longer used. *)
     | T_file_writer -> "  if (vex_drop(a.handle)) vex_writer_end(a.handle);\n"
-    | T_tls -> "  if (vex_drop(a.trust)) vex_tls_trust_end(a.trust);\n"
+    | T_tls -> "  if (a.trust && vex_drop(a.trust)) a.trust->end(a.trust);\n"
     | T_input_reader | T_input_line -> "  vex_release_input(a.node);\n"
     | T_test -> "  vex_release_text(a.name);\n  vex_release_env(a.env);\n"
     | T_result (v, e) -> sprintf "  if (a.ok) { %s}\n  else { %s}\n" (releasing out v "a.value") (releasing out e "a.error")
@@ -11896,7 +11939,7 @@ and gen_make fn e name args =
   | "HttpServer", args ->
       gen_call fn "vex_http_server" [] [ ("port", T_integer); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
   | "HttpRequest", args ->
-      gen_call fn "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes) ] args
+      gen_call fn "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes); ("tls", T_tls) ] args
   | "Stop", [] -> "vex_http_stop_new(0)"
   | "WebSocketRoom", [ { value = { desc = Int n; _ }; _ } ] -> sprintf "vex_ws_room_new(%LdLL)" n
   | _ -> assert false
@@ -11993,7 +12036,7 @@ and gen_static fn e n m args =
   | "Clock", "sleep", [ _ ] -> "0"
   | "Clock", "now", [] -> "vex_instant_now()"
   | "Clock", "stopwatch", [] -> "vex_now()"
-  | "Tls", "system", [] -> "vex_Tls_system()"
+  | "Tls", "system", [] -> "((vex_Tls){ 0 })"
   | "Input", "lines", [] -> "vex_input_lines()"
   | "Random", "bytes", [ a ] -> sprintf "vex_random_bytes(%s)" (gen fn a.value)
   | "Random", "pick", [ a ] ->
@@ -12147,7 +12190,7 @@ and gen_method fn e receiver m args =
       once fn.out name (fun () ->
         let view = async_view fn.out t and drop = chan_drop fn.out t in
         bprintf fn.out.bodies
-          "\nstatic vex_Frame *%s(%s r, vex_Duration within, %s h) {\n  return vex_ws_open(r.f_url, vex_FileSize_total(r.f_max_message_size), vex_Duration_total(r.f_ping_every), vex_Duration_total(within), h.fn, h.env, __builtin_offsetof(%s, result), sizeof(%s), %s);\n}\n"
+          "\nstatic vex_Frame *%s(%s r, vex_Duration within, %s h) {\n  return vex_ws_open(r.f_url, r.f_tls, vex_FileSize_total(r.f_max_message_size), vex_Duration_total(r.f_ping_every), vex_Duration_total(within), h.fn, h.env, __builtin_offsetof(%s, result), sizeof(%s), %s);\n}\n"
           name (c_type websocket_request) (c_type handler) view (c_type t) drop;
         bprintf fn.out.prototypes "static vex_Frame *%s(%s r, vex_Duration within, %s h);\n" name (c_type websocket_request) (c_type handler));
       let r = fresh fn in
@@ -13108,6 +13151,8 @@ let with_runtime out =
   (* Only a program with other tasks needs the loop that runs them, and one with channels,
      where a task alone would wait for another. *)
   let several = whole || Lazy.force out.has_tasks || uses [ "vex_chan_" ] in
+  let http = sockets || uses [ "vex_http_"; "vex_HttpServer_"; "vex_HttpRequest_"; "vex_HttpResponse_"; "vex_HttpStatus_"; "vex_Stop_" ] in
+  let whole_http = whole && http in
   (if whole then Fun.id else only_used)
   @@ String.concat ""
     [
@@ -13132,9 +13177,10 @@ let with_runtime out =
       (if uses [ "vex_String_length"; "vex_String_split"; "vex_String_to_symbols"; "vex_Symbol_codes"; "vex_Symbol_from_codes" ] then
          symbol_table_c () ^ Runtime.symbols
        else "");
-      (if uses [ "vex_tls_"; "vex_Tls_" ] then tls_runtime else "");
+      (* Only programs that open a connection to a server, or read certificates, need OpenSSL. *)
+      (if whole_http || uses [ "vex_tls_"; "vex_Tls_"; "vex_HttpRequest_send"; "vex_ws_open" ] then tls_runtime else "");
       (* The HTTP server and client, then WebSockets, after what they build on. *)
-      (if sockets || uses [ "vex_http_"; "vex_HttpServer_"; "vex_HttpRequest_"; "vex_HttpResponse_"; "vex_HttpStatus_"; "vex_Stop_" ] then
+      (if http then
          http_tables () ^ http_runtime
        else "");
       (if sockets then
@@ -14052,7 +14098,9 @@ let native_came timeout (watched : waiter By_order.t) : waiter list =
     | Input_line -> ([ Unix.stdin ], [])
     | Output -> ([], [ Unix.stdout ])
     | Socket (fd, write, _, _) -> if write then ([], [ fd ]) else ([ fd ], [])
-    | Wired ({ w_fd = Some fd; _ }, reading, writing, _) -> ((if reading then [ fd ] else []), if writing then [ fd ] else [])
+    | Wired (({ w_fd = Some fd; _ } as ws), reading, writing, _) ->
+        let either a b = if a || b then [ fd ] else [] in
+        (either (reading && not ws.w_reads_out) (writing && ws.w_writes_in), either (writing && not ws.w_writes_in) (reading && ws.w_reads_out))
     | _ -> ([], [])
   in
   let now, others = List.partition already (List.map snd (By_order.bindings watched)) in
@@ -14147,6 +14195,9 @@ external tls_shake : tls_link -> int = "vexc_tls_shake"
 external tls_read : tls_link -> Bytes.t -> int -> int -> int = "vexc_tls_read"
 external tls_write : tls_link -> string -> int -> int -> int = "vexc_tls_write"
 
+(* Says that nothing more is sent: what comes is still read. *)
+external tls_shut : tls_link -> unit = "vexc_tls_shut"
+
 (* Says that the connection ends, and frees it: once, before its descriptor is closed. *)
 external tls_end : tls_link -> unit = "vexc_tls_end"
 
@@ -14204,21 +14255,30 @@ let rec tls_read_until link fd until into at room =
       | `Done | `Ended -> Ok (Some 0))
   | n -> Ok (Some n)
 
+let tls_ended = "The connection was lost: the other side ended it."
+
 (* Sends a whole text on a safe connection, up to a time: whether it all left, or why the
-   connection was lost. *)
+   connection was lost. The other tasks go on after 16 writes, also when the other side always
+   takes more at once. *)
 let tls_write_until link fd until text =
-  let rec go at =
+  let rec go at writes =
     if at = String.length text then Ok true
+    else if writes = 16 then
+      if steady_time () >= until then Ok false
+      else begin
+        Effect.perform (Wait Others);
+        go at 0
+      end
     else
       match tls_write link text at (String.length text - at) with
       | 0 -> (
           match tls_step (tls_said ()) with
-          | `Wait write -> if tls_wait fd ~write until then go at else Ok false
+          | `Wait write -> if tls_wait fd ~write until then go at 0 else Ok false
           | `Failed (_, why) -> Error why
-          | `Done | `Ended -> Error "The connection was lost: the other side ended it.")
-      | n -> go (at + n)
+          | `Done | `Ended -> Error tls_ended)
+      | n -> go (at + n) (writes + 1)
   in
-  go 0
+  go 0 0
 
 (* ---------- HTTP, for vexc --run ----------
 
@@ -14281,14 +14341,18 @@ let http_target t =
       in
       go Names.empty [] parts
 
-(* A plain HTTP URL: its host, its authority (host and port as written), its port and its
-   target. *)
+(* An address of the web: whether it is https, its host, its authority (host and port as
+   written), its port and its target. *)
+type http_address = { a_secure : bool; a_host : string; a_authority : string; a_port : int; a_target : string }
+
 let http_url url =
-  let n = String.length url in
-  if n < 7 || String.lowercase_ascii (String.sub url 0 7) <> "http://" || String.exists (fun c -> Char.code c <= 32 || Char.code c >= 127) url then None
+  let starts prefix = String.starts_with ~prefix (String.lowercase_ascii url) in
+  let secure = starts "https://" in
+  if (not (secure || starts "http://")) || String.exists (fun c -> Char.code c <= 32 || Char.code c >= 127) url then None
   else
-    let e = http_index_from url 7 (fun c -> c = '/' || c = '?' || c = '#') in
-    let a = String.sub url 7 (e - 7) in
+    let from = if secure then 8 else 7 in
+    let e = http_index_from url from (fun c -> c = '/' || c = '?' || c = '#') in
+    let a = String.sub url from (e - from) in
     if a = "" || String.contains a '@' then None
     else
       let host_port =
@@ -14306,7 +14370,7 @@ let http_url url =
           | None -> Some (a, None)
       in
       let port_of = function
-        | None -> Some 80
+        | None -> Some (if secure then 443 else 80)
         | Some "" -> None
         | Some p when String.for_all (fun c -> c >= '0' && c <= '9') p && String.length p <= 5 ->
             let v = int_of_string p in
@@ -14321,16 +14385,16 @@ let http_url url =
               let h = http_index_from url e (fun c -> c = '#') in
               let t = String.sub url e (h - e) in
               let target = if t = "" then "/" else if t.[0] = '?' then "/" ^ t else t in
-              Some (host, a, port, target))
+              Some { a_secure = secure; a_host = host; a_authority = a; a_port = port; a_target = target })
       | _ -> None
 
-let http_request_new meth url body =
+let http_request_new meth url body tls =
   let path, query =
     match http_url url with
-    | Some (_, _, _, target) -> ( match http_target target with Some (p, q) -> (p, q) | None -> ("", []))
+    | Some address -> Option.value ~default:("", []) (http_target address.a_target)
     | None -> ("", [])
   in
-  { r_method = meth; r_url = Some url; r_path = path; r_query = query; r_headers = []; r_body = body }
+  { r_method = meth; r_url = Some url; r_path = path; r_query = query; r_headers = []; r_body = body; r_tls = tls; r_redirects = 0L }
 
 (* with_header: the header's name, or None when the value cannot be sent. *)
 let http_header_name variant value = if http_header_value_valid value then List.assoc_opt variant http_headers else None
@@ -14561,7 +14625,7 @@ let ws_key_ok key =
 
 let ws_new ~client ~max ~ping stop =
   let place () = { items = Queue.create (); capacity = 1L; receivers = By_order.empty; senders = By_order.empty } in
-  { w_fd = None; w_client = client; w_max = count_of (Stdlib.max 1L max); w_ping = Stdlib.max 1L ping; w_stop = stop; w_gate = place (); w_flush = place ();
+  { w_fd = None; w_link = None; w_reads_out = false; w_writes_in = false; w_tied = 0; w_client = client; w_max = count_of (Stdlib.max 1L max); w_ping = Stdlib.max 1L ping; w_stop = stop; w_gate = place (); w_flush = place ();
     w_poked = false; w_turn = None; w_taker = None; w_handled = false; w_head = Buffer.create 14; w_in_payload = false; w_left = 0; w_mask_at = 0;
     w_message = 0; w_data = Buffer.create 16; w_control = Buffer.create 16; w_rest = ""; w_rest_at = 0; w_ready = None; w_frames = Queue.create (); w_first = []; w_at = 0; w_sends = 0; w_sent = 0;
     w_pinged = None; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None;
@@ -14635,7 +14699,8 @@ let ws_frames_drop ws =
   Queue.iter (ws_frame_end ws) ws.w_frames;
   ws.w_first <- [];
   Queue.clear ws.w_frames;
-  ws.w_at <- 0
+  ws.w_at <- 0;
+  ws.w_tied <- 0
 
 (* What still waits is dropped at once: nothing more is written. *)
 let ws_lost ws how =
@@ -14658,21 +14723,31 @@ let ws_frame_of ws opcode data kind =
 (* A frame goes after those that wait. *)
 let ws_frame ?(kind = Plain) ws opcode data = Queue.push (ws_frame_of ws opcode data kind) ws.w_frames
 
-(* A ping or a pong goes right after the frame being written, before all others, but takes the
-   place of the last one like it, when that one still waits there. *)
+(* A ping or a pong goes right after the frame being written, or those that TLS holds, before
+   all others, but takes the place of the last one like it, when that one still waits there. *)
 let ws_urgent ws opcode data =
-  let writing, waiting =
-    match ws.w_first with
-    | _ when ws.w_at = 0 -> ([], ws.w_first)
-    | f :: rest -> ([ f ], rest)
-    | [] -> ([ Queue.pop ws.w_frames ], [])
+  let rec part taken first =
+    if taken <= 0 then ([], first)
+    else
+      match (match first with f :: rest -> Some (f, rest) | [] -> Option.map (fun f -> (f, [])) (Queue.take_opt ws.w_frames)) with
+      | None -> ([], [])
+      | Some (f, rest) ->
+          let writing, waiting = part (taken - String.length f.f_head - String.length f.f_data) rest in
+          (f :: writing, waiting)
   in
+  let writing, waiting = part (ws.w_at + ws.w_tied) ws.w_first in
   let frame = ws_frame_of ws opcode data Plain in
   let like f = Char.code f.f_head.[0] land 15 = opcode in
   ws.w_first <- (writing @ if List.exists like waiting then List.map (fun f -> if like f then frame else f) waiting else frame :: waiting)
 
 (* What one write gives the system: the most that Unix.write takes at once. *)
 let ws_buffer = lazy (Bytes.create 65536)
+
+(* What a step of TLS that did nothing says, as the system would for a connection without it. *)
+let ws_tls_said usual =
+  match tls_step (tls_said ()) with
+  | `Wait write -> (write <> usual, Unix.EAGAIN)
+  | `Done | `Ended | `Failed _ -> (false, Unix.EPIPE)
 
 (* Gives the system the frames that wait, as many as fit in the buffer, a client's masked. *)
 let ws_write ws fd =
@@ -14694,7 +14769,33 @@ let ws_write ws fd =
         gather (used + k) 0 rest
     | _ -> used
   in
-  Unix.single_write fd b 0 (gather 0 ws.w_at (Seq.append (List.to_seq ws.w_first) (Queue.to_seq ws.w_frames)))
+  let length = gather 0 ws.w_at (Seq.append (List.to_seq ws.w_first) (Queue.to_seq ws.w_frames)) in
+  match ws.w_link with
+  | None -> Unix.single_write fd b 0 length
+  | Some link ->
+      let sent = tls_write link (Bytes.unsafe_to_string b) 0 length in
+      ws.w_writes_in <- false;
+      ws.w_tied <- (if sent = 0 then length else 0);
+      if sent > 0 then sent
+      else begin
+        let other_way, why = ws_tls_said true in
+        ws.w_writes_in <- other_way;
+        raise (Unix.Unix_error (why, "write", ""))
+      end
+
+(* What came, like Unix.read: 0 once the other side ended. *)
+let ws_read ws fd into =
+  match ws.w_link with
+  | None -> Unix.read fd into 0 (Bytes.length into)
+  | Some link -> (
+      ws.w_reads_out <- false;
+      match tls_read link into 0 (Bytes.length into) with
+      | 0 when tls_step (tls_said ()) = `Ended -> 0
+      | 0 ->
+          let other_way, why = ws_tls_said false in
+          ws.w_reads_out <- other_way;
+          raise (Unix.Unix_error (why, "read", ""))
+      | n -> n)
 
 (* That many bytes more are written: the frames that end there no longer wait. *)
 let rec ws_wrote ws n =
@@ -14869,9 +14970,11 @@ let ws_hang_up ws =
   (match ws.w_fd with
    | Some fd ->
        (if ws.w_broken then try Unix.setsockopt_optint fd Unix.SO_LINGER (Some 0) with Unix.Unix_error _ -> ());
+       Option.iter tls_end ws.w_link;
        (try Unix.close fd with Unix.Unix_error _ -> ())
    | None -> ());
   ws.w_fd <- None;
+  ws.w_link <- None;
   ws_frames_drop ws;
   wake_all ws.w_flush.senders
 
@@ -14884,8 +14987,9 @@ let ws_end ws =
   end
 
 (* The pump: until the descriptor is closed and the handler ended. *)
-let ws_pump ws fd rest (handler : unit -> int * string) =
+let ws_pump ?link ws fd rest (handler : unit -> int * string) =
   ws.w_fd <- Some fd;
+  ws.w_link <- link;
   ws.w_rest <- rest;
   ws.w_heard <- steady_time ();
   start_task (fun () ->
@@ -14909,6 +15013,7 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
     | (`Empty | `Full) as flushed ->
         if flushed = `Empty && ws.w_failing && not !shut then begin
           shut := true;
+          Option.iter tls_shut ws.w_link;
           try Unix.shutdown fd Unix.SHUTDOWN_SEND with Unix.Unix_error _ -> ()
         end;
         let now = steady_time () in
@@ -14951,7 +15056,7 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
           in
           if not reading || reads >= 16 then idle ()
           else
-            match Unix.read fd chunk 0 16384 with
+            match ws_read ws fd chunk with
             | 0 ->
                 ws_lost ws ws_hung_up;
                 ws.w_broken <- false;
@@ -15124,20 +15229,27 @@ let ws_upgrade (o : ws_open) ~minor meth headers =
   else if origin <> "" && not (List.mem origin o.o_origins) then Error ("Forbidden", [], "This origin is not one of those the WebSocket allows.")
   else Ok (ws_accept (get "sec-websocket-key"))
 
-(* What reading gives, up to a time: how many bytes, 0 once the connection ended. *)
-let http_read_until fd until into at room =
+(* What reading gives, up to a time: how many bytes, 0 once the connection ended. With TLS,
+   which is link, only the other side says that it ends: a connection that was cut is lost. *)
+let http_read_until ?link fd until into at room =
   let rec read () =
     match Unix.read fd into at room with
     | n -> Ok n
     | exception Unix.Unix_error (e, _, _) when http_would_block e ->
-        if steady_time () >= until then Error "TimeoutError"
+        if steady_time () >= until then Error `Late
         else begin
           wait_for (Socket (fd, false, until, None));
           read ()
         end
     | exception Unix.Unix_error _ -> Ok 0
   in
-  read ()
+  match link with
+  | None -> read ()
+  | Some link -> (
+      match tls_read_until link fd until into at room with
+      | Ok (Some n) -> Ok n
+      | Ok None -> Error `Late
+      | Error why -> Error (`Lost why))
 
 (* A body, a request's or an answer's, as it is read: see the C runtime's vex_Body. *)
 type http_cut = At_size | At_digits | At_rest | At_line_end | At_data_cr | At_data_lf | At_trailer | At_end
@@ -15218,7 +15330,7 @@ let rec http_body_take b from i n =
    i to n, which came with its head: its chunks, or as many bytes as size, or all until the
    connection ends. Once whole, it comes with the bytes that follow it: where they are, and
    from where to where. *)
-let http_body fd until ~request ~chunked ~size ~max came i n =
+let http_body ?link fd until ~request ~chunked ~size ~max came i n =
   if (match size with Some n -> n > max | None -> false) then `Large
   else begin
     let to_end = size = None && not chunked in
@@ -15241,14 +15353,15 @@ let http_body fd until ~request ~chunked ~size ~max came i n =
           (* The other tasks go on meanwhile, also when more always came. *)
           if steady_time () >= until then `Late
           else begin
-            Effect.perform (Wait (Socket (fd, false, until, None)));
+            (* What TLS holds already does not show on the descriptor. *)
+            Effect.perform (Wait (if link = None then Socket (fd, false, until, None) else Others));
             go 0 from n (`More, i)
           end
       | `More -> (
           let room = if chunked then 65536 else http_body_room b in
           let into = if chunked then Lazy.force chunk else b.b_bytes in
-          match http_read_until fd until into (if chunked then 0 else b.b_length) room with
-          | Error _ -> `Late
+          match http_read_until ?link fd until into (if chunked then 0 else b.b_length) room with
+          | Error ((`Late | `Lost _) as wrong) -> wrong
           | Ok 0 -> if to_end then whole from n n else `Cut
           | Ok n when chunked -> go (reads + 1) into n (http_body_take b into 0 n)
           | Ok k ->
@@ -15366,7 +15479,7 @@ let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_re
             drop end_;
             let size = if h.h_chunked then None else Some h.h_length in
             match http_body fd (limit_end header_limit) ~request:true ~chunked:h.h_chunked ~size ~max:(count_of max_body) !data !at (!at + !len) with
-            | `Cut -> close ()
+            | `Cut | `Lost _ -> close ()
             | `Bad -> refuse 400
             | `Large -> refuse 413
             | `Late -> refuse 408
@@ -15380,7 +15493,7 @@ let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_re
                   Bytes.blit from i !data 0 !len
                 end;
                 let request =
-                  { r_method = h.h_method; r_url = None; r_path = h.h_path; r_query = h.h_query; r_headers = h.h_headers; r_body = body }
+                  { r_method = h.h_method; r_url = None; r_path = h.h_path; r_query = h.h_query; r_headers = h.h_headers; r_body = body; r_tls = None; r_redirects = 0L }
                 in
                 let response = handler request in
                 let closing = (not h.h_keep) || stop.fired in
@@ -15744,9 +15857,13 @@ let http_dial host port until =
   | Some [] -> Error "HostNotFoundError"
   | Some addresses -> Fun.protect ~finally:(fun () -> List.iter http_close !trying) (fun () -> go addresses ~next_at:0. ~late:false)
 
+(* Why a client got no answer: an error with its usual message, or with its own. *)
+let http_lost why = `Message ("ConnectionLostError", why)
+let http_unread = function `Late -> `Named "TimeoutError" | `Lost why -> http_lost why
+
 (* Writes a whole request, up to a time. A server that closed the connection may have
-   answered already, so that is not an error here. *)
-let http_write_until fd out until =
+   answered already, so that is not an error here, but with TLS nothing is read after that. *)
+let http_write_until ?link fd out until =
   let rec write off writes =
     if off >= String.length out then Ok ()
     else
@@ -15757,13 +15874,19 @@ let http_write_until fd out until =
       | exception Unix.Unix_error _ -> Ok ()
   (* The other tasks go on meanwhile, also when the server always takes more at once. *)
   and turn off =
-    if steady_time () >= until then Error "TimeoutError"
+    if steady_time () >= until then Error (`Named "TimeoutError")
     else begin
       Effect.perform (Wait (Socket (fd, true, until, None)));
       write off 0
     end
   in
-  write 0 0
+  match link with
+  | None -> write 0 0
+  | Some link -> (
+      match tls_write_until link fd until out with
+      | Ok true -> Ok ()
+      | Ok false -> Error (`Named "TimeoutError")
+      | Error why -> Error (http_lost why))
 
 (* The code of the status line a head starts with, or 0 when it is not one of HTTP/1.x. *)
 let http_answer_code head =
@@ -15786,7 +15909,7 @@ let http_answer_lines_max = 256
 (* The head of an answer, up to its empty line, with its code and what came after it, or the
    name of the error. Interim answers (1xx) before it are skipped, and count in its size.
    upgrade: a 101 was asked for. *)
-let http_answer fd until ~max ~upgrade =
+let http_answer ?link fd until ~max ~upgrade =
   let data = Buffer.create 4096 and chunk = Bytes.create 4096 in
   let rec ends i =
     if i > Buffer.length data then None
@@ -15799,20 +15922,20 @@ let http_answer fd until ~max ~upgrade =
         let head = Buffer.sub data 0 e and rest = Buffer.sub data e (Buffer.length data - e) in
         match http_answer_code head with
         | code when code >= 200 || (code = 101 && upgrade) -> Ok (code, head, rest)
-        | code when code < 100 || code = 101 -> Error "InvalidResponseError"
+        | code when code < 100 || code = 101 -> Error (`Named "InvalidResponseError")
         | _ ->
             Buffer.clear data;
             Buffer.add_string data rest;
             read (skipped + e) 0)
     | None when skipped + Buffer.length data < max -> (
         let seen = Buffer.length data in
-        match http_read_until fd until chunk 0 4096 with
-        | Error e -> Error e
-        | Ok 0 -> Error (if skipped + seen = 0 then "ConnectionResetError" else "InvalidResponseError")
+        match http_read_until ?link fd until chunk 0 4096 with
+        | Error why -> Error (http_unread why)
+        | Ok 0 -> Error (`Named (if skipped + seen = 0 then "ConnectionResetError" else "InvalidResponseError"))
         | Ok n ->
             Buffer.add_subbytes data chunk 0 n;
             read skipped seen)
-    | _ -> Error "InvalidResponseError"
+    | _ -> Error (`Named "InvalidResponseError")
   in
   read 0 0
 
@@ -15821,74 +15944,175 @@ let http_answer_headers head =
   let block = String.sub head from (String.length head - 2 - from) in
   if String.fold_left (fun n c -> if c = '\n' then n + 1 else n) 0 block > http_answer_lines_max then None else http_header_lines block
 
-(* request.send(within =, max_body_size =): connects, writes the request, reads the response. *)
+(* A path without its "." and "..", like vex_http_no_dots in the C runtime. *)
+let http_no_dots path =
+  if path = "" then ""
+  else
+    let rec go kept = function
+      | [] -> kept
+      | [ ("." | "..") as last ] -> "" :: (if last = ".." && kept <> [] then List.tl kept else kept)
+      | "." :: rest -> go kept rest
+      | ".." :: rest -> go (if kept = [] then [] else List.tl kept) rest
+      | part :: rest -> go (part :: kept) rest
+    in
+    String.concat "" (List.rev_map (fun part -> "/" ^ part) (go [] (List.tl (String.split_on_char '/' path))))
+
+(* The URL that a location header says, read from the URL that gave it (RFC 3986, 5.2): a whole
+   one, or only its end, like "/books". What follows a "#" is not for servers. *)
+let http_located from location =
+  let cut s i p = let j = http_index_from s i p in (String.sub s 0 j, String.sub s j (String.length s - j)) in
+  let location = fst (cut location 0 (fun c -> c = '#')) and from = fst (cut from 0 (fun c -> c = '#')) in
+  let starts prefix = String.starts_with ~prefix location in
+  let colon = http_index_from location 0 (fun c -> String.contains ":/?#" c) in
+  if colon < String.length location && location.[colon] = ':' then location
+  else
+    let scheme = http_index_from from 0 (fun c -> c = ':') + 1 in
+    let host, _ = cut from (scheme + 2) (fun c -> c = '/' || c = '?') in
+    let path, _ = cut from (String.length host) (fun c -> c = '?') in
+    let url =
+      if location = "" then from
+      else if starts "?" then path ^ location
+      else if starts "//" then String.sub from 0 scheme ^ location
+      else if starts "/" then host ^ location
+      else
+        match String.rindex_opt path '/' with
+        | Some i when i >= String.length host -> String.sub path 0 (i + 1) ^ location
+        | _ -> host ^ "/" ^ location
+    in
+    let host, rest = cut url (scheme + 2) (fun c -> c = '/' || c = '?') in
+    let path, query = cut rest 0 (fun c -> c = '?') in
+    host ^ http_no_dots path ^ query
+
+(* Where a redirect with this code leads, from the address a request was sent to, or the message
+   of a RedirectError. What the program wrote is never dropped nor sent where it was not meant
+   to go: a redirect that would need it is an error, which says so. *)
+let http_redirect (r : http_request) ~from ~address ~meth ~followed code headers =
+  let web a = (if a.a_secure then "https://" else "http://") ^ a.a_authority in
+  if followed = r.r_redirects then
+    Error (sprintf "The server redirects more than %Ld time%s." followed (if followed = 1L then "" else "s"))
+  else
+    match List.assoc_opt "location" headers with
+    | None -> Error "The server redirects without saying where: its answer has no location header."
+    | Some location -> (
+        let url = http_located from location in
+        match http_url url with
+        | None -> Error "The server redirects to something that is not the URL of a web page."
+        | Some _ when (code = 301 || code = 302) && meth <> "GET" && meth <> "HEAD" ->
+            Error (sprintf "The server redirects a %s request with the status %d, which does not say whether to send it again or to make it a GET." meth code)
+        | Some there when address.a_secure && not there.a_secure ->
+            Error (sprintf "The server redirects from https to http, which is not safe: to %s." (web there))
+        | Some there -> (
+            let same = there.a_secure = address.a_secure && there.a_port = address.a_port && String.lowercase_ascii there.a_host = String.lowercase_ascii address.a_host in
+            match List.find_opt (fun name -> List.mem_assoc name r.r_headers) [ "authorization"; "cookie" ] with
+            | Some own when not same ->
+                Error (sprintf "The server redirects to %s, and the header %s of the request is only for %s." (web there) own (web address))
+            | _ -> Ok (url, there)))
+
+(* request.send(within =, max_body_size =): connects, writes the request, reads the response,
+   then does the same where it is redirected to, when the request says so. bare: it was turned
+   into a GET, without its body nor the headers that say what it is. *)
 let http_send (r : http_request) (within : int64) (max_body : int64) =
   if not !http_network then raise No_network;
   let until = limit_end within in
   let ( let* ) = Result.bind in
-  let answer =
-    let* host, authority, port, target = Option.to_result ~none:"InvalidUrlError" (http_url (Option.value ~default:"" r.r_url)) in
-    let* fd = http_dial host port until in
-    Fun.protect ~finally:(fun () -> http_close fd) @@ fun () ->
-    let meth = List.assoc r.r_method http_methods in
+  let named name result = Option.to_result ~none:(`Named name) result in
+  let rec ask url address ~bare ~followed =
+    let meth = if bare then "GET" else List.assoc r.r_method http_methods in
     let is_head = meth = "HEAD" in
-    let b = Buffer.create 256 in
-    bprintf b "%s %s HTTP/1.1\r\n" meth target;
-    if not (List.mem_assoc "host" r.r_headers) then bprintf b "host: %s\r\n" authority;
-    List.iter (fun (k, v) -> bprintf b "%s: %s\r\n" k v) r.r_headers;
-    if r.r_body <> "" || (meth <> "GET" && not is_head) then bprintf b "content-length: %d\r\n" (String.length r.r_body);
-    Buffer.add_string b "connection: close\r\n\r\n";
-    Buffer.add_string b r.r_body;
-    let* () = http_write_until fd (Buffer.contents b) until in
-    let* code, head, rest = http_answer fd until ~max:http_answer_head_max ~upgrade:false in
-    let* headers = Option.to_result ~none:"InvalidResponseError" (http_answer_headers head) in
-    let read ~chunked size =
-      match http_body fd until ~request:false ~chunked ~size ~max:(count_of max_body) (Bytes.unsafe_of_string rest) 0 (String.length rest) with
-      | `Whole (body, _, _, _) -> Ok body
-      | `Large -> Error "ResponseTooLargeError"
-      | `Late -> Error "TimeoutError"
-      | `Bad | `Cut -> Error "InvalidResponseError"
-    in
-    let* body =
-      if is_head || code = 204 || code = 304 then Ok ""
+    let headers = if bare then List.filter (fun (k, _) -> not (String.starts_with ~prefix:"content-" k)) r.r_headers else r.r_headers in
+    let sent = if bare then "" else r.r_body in
+    let* answered =
+      let* fd = Result.map_error (fun name -> `Named name) (http_dial address.a_host address.a_port until) in
+      Fun.protect ~finally:(fun () -> http_close fd) @@ fun () ->
+      let* link =
+        if not address.a_secure then Ok None
+        else
+          match tls_secure r.r_tls fd address.a_host ~within until with
+          | Ok link -> Ok (Some link)
+          | Error ("TimeoutError", _) -> Error (`Named "TimeoutError")
+          | Error why -> Error (`Message why)
+      in
+      Fun.protect ~finally:(fun () -> Option.iter tls_end link) @@ fun () ->
+      let b = Buffer.create 256 in
+      bprintf b "%s %s HTTP/1.1\r\n" meth address.a_target;
+      if not (List.mem_assoc "host" headers) then bprintf b "host: %s\r\n" address.a_authority;
+      List.iter (fun (k, v) -> bprintf b "%s: %s\r\n" k v) headers;
+      if sent <> "" || (meth <> "GET" && not is_head) then bprintf b "content-length: %d\r\n" (String.length sent);
+      Buffer.add_string b "connection: close\r\n\r\n";
+      Buffer.add_string b sent;
+      let* () = http_write_until ?link fd (Buffer.contents b) until in
+      let* code, head, rest = http_answer ?link fd until ~max:http_answer_head_max ~upgrade:false in
+      let* headers = named "InvalidResponseError" (http_answer_headers head) in
+      let read ~chunked size =
+        match http_body ?link fd until ~request:false ~chunked ~size ~max:(count_of max_body) (Bytes.unsafe_of_string rest) 0 (String.length rest) with
+        | `Whole (body, _, _, _) -> Ok body
+        | `Large -> Error (`Named "ResponseTooLargeError")
+        | (`Late | `Lost _) as why -> Error (http_unread why)
+        | `Bad | `Cut -> Error (`Named "InvalidResponseError")
+      in
+      if r.r_redirects > 0L && List.mem code [ 301; 302; 303; 307; 308 ] then
+        match http_redirect r ~from:url ~address ~meth ~followed code headers with
+        | Ok (url, address) -> Ok (`Redirect (url, address, bare || (code = 303 && not is_head)))
+        | Error why -> Error (`Message ("RedirectError", why))
       else
-        match (List.assoc_opt "transfer-encoding" headers, List.assoc_opt "content-length" headers) with
-        | Some te, _ when String.lowercase_ascii te = "chunked" -> read ~chunked:true None
-        | _, Some length -> ( match http_body_size length with None -> Error "InvalidResponseError" | size -> read ~chunked:false size)
-        | _ -> read ~chunked:false None
+        let* body =
+          if is_head || code = 204 || code = 304 then Ok ""
+          else
+            match (List.assoc_opt "transfer-encoding" headers, List.assoc_opt "content-length" headers) with
+            | Some te, _ when String.lowercase_ascii te = "chunked" -> read ~chunked:true None
+            | _, Some length -> ( match http_body_size length with None -> Error (`Named "InvalidResponseError") | size -> read ~chunked:false size)
+            | _ -> read ~chunked:false None
+        in
+        Ok (`Response { s_status = http_status_like code; s_broken = false; s_headers = headers; s_body = body; s_open = None })
     in
-    Ok { s_status = http_status_like code; s_broken = false; s_headers = headers; s_body = body; s_open = None }
+    match answered with
+    | `Response response -> Ok response
+    | `Redirect (url, address, bare) -> ask url address ~bare ~followed:(Int64.add followed 1L)
+  in
+  let answer =
+    let url = Option.value ~default:"" r.r_url in
+    let* address = named "InvalidUrlError" (http_url url) in
+    ask url address ~bare:false ~followed:0L
   in
   match answer with
-  | Ok response -> Ok response
-  | Error ("TimeoutError" as name) -> Error (`Message (name, sprintf "No response came within %s." (limit_text within)))
-  | Error ("ResponseTooLargeError" as name) ->
+  | Error (`Named ("TimeoutError" as name)) -> Error (`Message (name, sprintf "No response came within %s." (limit_text within)))
+  | Error (`Named ("ResponseTooLargeError" as name)) ->
       Error (`Message (name, sprintf "The server's answer has a body larger than %Ld byte%s." max_body (if max_body = 1L then "" else "s")))
-  | Error name -> Error (`Named name)
+  | answer -> answer
 
 (* A WebSocketRequest's open(within =, handler =): connects, asks for the socket, then is its
    pump until it is closed and the handler ended. Ok, or the error. *)
-let ws_open url ~max ~ping within (handler : web_socket -> unit) =
+let ws_open url tls ~max ~ping within (handler : web_socket -> unit) =
   if not !http_network then raise No_network;
   let until = limit_end within in
   let ( let* ) = Result.bind in
-  let named result = Result.map_error (fun name -> `Named name) result in
   let refused why = Error (`Message ("WebSocketRefusedError", "The server did not open a WebSocket: " ^ why)) in
-  let plain =
-    if String.length url >= 5 && String.lowercase_ascii (String.sub url 0 5) = "ws://" then http_url ("http://" ^ String.sub url 5 (String.length url - 5)) else None
+  (* ws is to http what wss is to https. *)
+  let address =
+    let starts prefix = String.starts_with ~prefix (String.lowercase_ascii url) in
+    if starts "ws://" || starts "wss://" then http_url ("http" ^ String.sub url 2 (String.length url - 2)) else None
   in
   let ctl = !current_ctl in
   let opened =
-    let* host, authority, port, target = Option.to_result ~none:(`Named "InvalidWebSocketUrlError") plain in
-    let* fd = named (http_dial host port until) in
+    let* address = Option.to_result ~none:(`Named "InvalidWebSocketUrlError") address in
+    let* fd = Result.map_error (fun name -> `Named name) (http_dial address.a_host address.a_port until) in
     ctl.cleanup <- (fun () -> http_close fd);
     let key = ws_base64 (!random_source 16) in
     let ask =
-      sprintf "GET %s HTTP/1.1\r\nhost: %s\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: %s\r\n\r\n" target authority key
+      sprintf "GET %s HTTP/1.1\r\nhost: %s\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: %s\r\n\r\n" address.a_target address.a_authority key
+    in
+    let secured =
+      if not address.a_secure then Ok None
+      else
+        match tls_secure tls fd address.a_host ~within until with
+        | Ok link -> ctl.cleanup <- (fun () -> tls_end link; http_close fd); Ok (Some link)
+        | Error ("TimeoutError", _) -> Error (`Named "TimeoutError")
+        | Error why -> Error (`Message why)
     in
     let answered =
-      let* () = named (http_write_until fd ask until) in
-      let* code, head, rest = named (http_answer fd until ~max:16384 ~upgrade:true) in
+      let* link = secured in
+      let* () = http_write_until ?link fd ask until in
+      let* code, head, rest = http_answer ?link fd until ~max:16384 ~upgrade:true in
       if code <> 101 then refused (sprintf "it answered with the status %d." code)
       else
         match http_answer_headers head with
@@ -15899,21 +16123,24 @@ let ws_open url ~max ~ping within (handler : web_socket -> unit) =
                && get "sec-websocket-accept" = ws_accept key
                && (not (List.mem_assoc "sec-websocket-extensions" headers))
                && not (List.mem_assoc "sec-websocket-protocol" headers) ->
-            Ok rest
+            Ok (fd, link, rest)
         | _ -> refused "its answer does not fit what was asked."
     in
     ctl.cleanup <- ignore;
-    if Result.is_error answered then http_close fd;
-    Result.map (fun rest -> (fd, rest)) answered
+    if Result.is_error answered then begin
+      Result.iter (Option.iter tls_end) secured;
+      http_close fd
+    end;
+    answered
   in
   match opened with
   | Error (`Named "TimeoutError") ->
       Error (`Message ("TimeoutError", sprintf "The WebSocket was not open within %s." (limit_text within)))
   | Error e -> Error e
-  | Ok (fd, rest) ->
+  | Ok (fd, link, rest) ->
       let ws = ws_new ~client:true ~max ~ping None in
       ctl.cleanup <- (fun () -> ws_end ws);
-      ws_pump ws fd rest (fun () ->
+      ws_pump ?link ws fd rest (fun () ->
           handler ws;
           (1000, ""));
       ctl.cleanup <- ignore;
@@ -16522,15 +16749,15 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | V_int port, V_int connections, body, header, stop -> V_http_server (port, connections, total_of body, total_of header, total_of stop)
         | _ -> failwith "HttpServer")
     | "HttpRequest" -> (
-        match (arg "method", arg "url", arg "body") with
-        | V_enum (_, m), V_string url, V_bytes body ->
+        match (arg "method", arg "url", arg "body", arg "tls") with
+        | V_enum (_, m), V_string url, V_bytes body, V_tls tls ->
             (* Each name of its query is looked for among those before it. *)
             if checking then begin
               let names = String.fold_left (fun n c -> if c = '&' then n + 1 else n) 0 url in
               build ~each:64 (String.length url);
               read (if names > 10_000 then max_int else names * names)
             end;
-            V_http_request (http_request_new m url body)
+            V_http_request (http_request_new m url body tls)
         | _ -> failwith "HttpRequest")
     | "Stop" -> V_stop { fired = false; on_signal = false; servers = [] }
     | "WebSocketRoom" -> (
@@ -16618,10 +16845,10 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | (V_record _ | V_enum _) when m = "equals" -> V_bool (same rv (arg "value"))
     | V_record ("WebSocketRequest", _) when m = "open" -> (
         let result = ref V_nothing in
-        match field rv "url" with
-        | V_string url -> (
+        match (field rv "url", field rv "tls") with
+        | V_string url, V_tls tls -> (
             let max = total_of (field rv "max_message_size") and ping = total_of (field rv "ping_every") in
-            match ws_open url ~max ~ping (total_of (arg "within")) (fun ws -> result := apply (arg "handler") [ V_web_socket ws ]) with
+            match ws_open url tls ~max ~ping (total_of (arg "within")) (fun ws -> result := apply (arg "handler") [ V_web_socket ws ]) with
             | Ok () -> V_ok !result
             | Error (`Named name) -> error name
             | Error (`Message (kind, text)) -> V_error (V_message_error (kind, text)))
@@ -16682,6 +16909,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
                 | Some l -> V_ok (V_http_request { r with r_headers = http_set_header r.r_headers l v })
                 | None -> error "InvalidHeaderError")
             | _ -> failwith "with_header")
+        | "with_redirects" -> ( match arg "maximum" with V_int n -> V_http_request { r with r_redirects = n } | _ -> failwith "with_redirects")
         | "send" -> (
             match http_send r (total_of (arg "within")) (total_of (arg "max_body_size")) with
             | Ok resp -> V_ok (V_http_response resp)

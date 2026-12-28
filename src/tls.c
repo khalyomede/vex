@@ -79,6 +79,11 @@ value vexc_tls_read(value link, value into, value at, value room) {
 value vexc_tls_write(value link, value from, value at, value length) {
   return Val_long(vex_tls_write(LINK(link), String_val(from) + Long_val(at), Long_val(length), &said));
 }
+/* link -> unit: nothing more is sent. */
+value vexc_tls_shut(value link) {
+  vex_tls_shut(LINK(link));
+  return Val_unit;
+}
 /* link -> unit: once, before its descriptor is closed. */
 value vexc_tls_end(value link) {
   vex_tls_end(LINK(link));

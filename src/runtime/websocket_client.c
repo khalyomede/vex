@@ -14,12 +14,14 @@ typedef struct {
   VexError error;
   void (*drop)(void *);
   const char *url;
+  vex_Tls tls;
+  vex_Address to;
   int64_t max, ping, limit, until;
   vex_Frame *(*handler)(void *, vex_WebSocket);
   void *env;
   size_t at, size;     /* where the handler's frame holds its value */
   vex_Dial dial;
-  int fd;
+  vex_Wire wire;
   char accept[29];
   char *out;
   size_t out_len, out_at;
@@ -31,10 +33,13 @@ static void vex_ws_open_drop(vex_F_ws_open *F) {
   if (F->ws) vex_ws_end(F->ws);
   F->ws = 0;
   vex_dial_drop(&F->dial);
-  if (F->fd >= 0) close(F->fd);
-  F->fd = -1;
+  vex_wire_close(&F->wire);
   if (F->url) vex_apart_release_text(F->url);
   F->url = 0;
+  if (F->to.host) vex_address_release(F->to);
+  F->to.host = 0;
+  if (F->tls.trust && vex_drop(F->tls.trust)) F->tls.trust->end(F->tls.trust);
+  F->tls.trust = 0;
   vex_release_env(F->env);
   F->env = 0;
   free(F->out);
@@ -79,17 +84,19 @@ static int vex_ws_open_answer(vex_F_ws_open *F, size_t head, int code) {
   if (!ok) vex_ws_open_failed(F, (VexError){ VEX_KIND_WebSocketRefusedError, 0, (void *)vex_concat(1, "The server did not open a WebSocket: its answer does not fit what was asked.") });
   return ok;
 }
-/* States: 1 connecting, 2 sending the request, 3 reading the answer, 4 the socket's pump. */
+/* States: 1 connecting, 5 making the connection safe, 2 sending the request, 3 reading the
+   answer, 4 the socket's pump. */
 __attribute__((cold)) static int vex_ws_open_step(vex_Frame *f) {
   vex_F_ws_open *F = (vex_F_ws_open *)f;
+  VexError error;
   int kind = 0;
   switch (F->frame.state) {
   case 0: {
-    const char *host, *authority, *target;
-    int port, ok = 0;
-    if (strncasecmp(F->url, "ws://", 5) == 0) {
-      const char *url = vex_concat(2, "http://", F->url + 5);
-      ok = vex_http_url(url, &host, &authority, &port, &target);
+    int ok = 0;
+    if (strncasecmp(F->url, "ws://", 5) == 0 || strncasecmp(F->url, "wss://", 6) == 0) {
+      /* ws is to http what wss is to https. */
+      const char *url = vex_concat(2, "http", F->url + 2);
+      ok = vex_http_url(url, &F->to);
       vex_apart_release_text(url);
     }
     if (!ok) return vex_ws_open_failed(F, vex_error_of(VEX_KIND_InvalidWebSocketUrlError));
@@ -98,30 +105,37 @@ __attribute__((cold)) static int vex_ws_open_step(vex_Frame *f) {
     vex_random_fill(random, 16);
     vex_ws_base64(random, 16, key);
     vex_ws_accept(key, F->accept);
-    const char *out = vex_concat(7, "GET ", target, " HTTP/1.1\r\nhost: ", authority, "\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: ", key, "\r\n\r\n");
+    const char *out = vex_concat(7, "GET ", F->to.target, " HTTP/1.1\r\nhost: ", F->to.authority, "\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: ", key, "\r\n\r\n");
     F->out_len = strlen(out);
     F->out = vex_malloc(F->out_len);
     memcpy(F->out, out, F->out_len);
     vex_apart_release_text(out);
-    vex_dial_start(&F->dial, host, port, F->until);
-    vex_apart_release_text(host);
-    vex_apart_release_text(authority);
-    vex_apart_release_text(target);
+    vex_dial_start(&F->dial, F->to.host, F->to.port, F->until);
     F->frame.state = 1;
   }
   /* fallthrough */
   case 1:
-    if (vex_dial_step(&F->dial, &F->fd, &kind) == VEX_WAIT) return VEX_WAIT;
+    if (vex_dial_step(&F->dial, &F->wire.fd, &kind) == VEX_WAIT) return VEX_WAIT;
     if (kind == VEX_KIND_TimeoutError) return vex_ws_open_late(F);
     if (kind) return vex_ws_open_failed(F, vex_error_of(kind));
+    F->frame.state = 5;
+  /* fallthrough */
+  case 5:
+    if (F->to.secure) {
+      if (vex_wire_secure(&F->wire, F->tls, F->to.host, F->limit, F->until, &error) == VEX_WAIT) return VEX_WAIT;
+      /* The limit is the one of the whole opening. */
+      if (error.kind == VEX_KIND_TimeoutError) return vex_apart_release_text(error.payload), vex_ws_open_late(F);
+      if (error.kind) return vex_ws_open_failed(F, error);
+    }
     F->frame.state = 2;
   /* fallthrough */
   case 2:
     if (vex_took_too_long()) return vex_ws_open_late(F);
     while (F->out_at < F->out_len) {
-      ssize_t n = send(F->fd, F->out + F->out_at, F->out_len - F->out_at, 0);
+      ssize_t n = vex_wire_write(&F->wire, F->out + F->out_at, F->out_len - F->out_at);
       if (n > 0) F->out_at += (size_t)n;
-      else if (n < 0 && vex_try_later()) return vex_wait_fd_until(F->fd, POLLOUT, F->until);
+      else if (n < 0 && vex_try_later()) return vex_wait_fd_until(F->wire.fd, F->wire.to_write, F->until);
+      else if (n < 0 && F->wire.link) return vex_ws_open_failed(F, vex_client_error(VEX_KIND_ConnectionLostError));
       else break;
     }
     F->frame.state = 3;
@@ -129,17 +143,17 @@ __attribute__((cold)) static int vex_ws_open_step(vex_Frame *f) {
   case 3: {
     int late = vex_took_too_long(), code;
     /* As much as a server reads of a request's headers. */
-    size_t head = vex_answer_read(&F->answer, F->fd, VEX_HTTP_HEAD_MAX, 1, &code, &kind);
-    if (kind) return vex_ws_open_failed(F, vex_error_of(kind));
+    size_t head = vex_answer_read(&F->answer, &F->wire, VEX_HTTP_HEAD_MAX, 1, &code, &kind);
+    if (kind) return vex_ws_open_failed(F, vex_client_error(kind));
     if (!head && late) return vex_ws_open_late(F);
-    if (!head) return vex_wait_fd_until(F->fd, POLLIN, F->until);
+    if (!head) return vex_wait_fd_until(F->wire.fd, F->wire.to_read, F->until);
     if (!vex_ws_open_answer(F, head, code)) return VEX_DONE;
     vex_AsyncFn_WebSocket_to_WebSocketClose none;
     memset(&none, 0, sizeof none);
     F->ws = vex_ws_new(F->max, F->ping, none);
     F->ws->client = 1;
-    F->ws->fd = F->fd;
-    F->fd = -1;
+    F->ws->wire = F->wire;
+    F->wire = vex_wire_of(-1);
     vex_ws_keep_rest(F->ws, F->answer.in + head, F->answer.len - head);
     free(F->out);
     free(F->answer.in);
@@ -163,10 +177,13 @@ static void vex_ws_open_cancel(vex_Frame *f) {
   if (F->error.payload && vex_drop(F->error.payload)) vex_free(F->error.payload);
 }
 static const vex_FrameKind vex_ws_open_kind = { vex_ws_open_step, vex_ws_open_cancel, vex_ws_open_handled };
-/* Borrows the URL and the handler. The limit covers connecting and the handshake. */
-__attribute__((unused)) static vex_Frame *vex_ws_open(const char *url, int64_t max, int64_t ping, int64_t within, vex_Frame *(*handler)(void *, vex_WebSocket), void *env, size_t at, size_t size, void (*drop)(void *)) {
+/* Borrows the URL, the certificates and the handler. The limit covers connecting and the
+   handshakes. */
+__attribute__((unused)) static vex_Frame *vex_ws_open(const char *url, vex_Tls tls, int64_t max, int64_t ping, int64_t within, vex_Frame *(*handler)(void *, vex_WebSocket), void *env, size_t at, size_t size, void (*drop)(void *)) {
   vex_F_ws_open *F = vex_frame_of(sizeof *F, &vex_ws_open_kind);
   F->url = vex_apart_share(url);
+  if (tls.trust) vex_apart_retain(tls.trust);
+  F->tls = tls;
   F->max = max;
   F->ping = ping;
   F->limit = within;
@@ -176,7 +193,7 @@ __attribute__((unused)) static vex_Frame *vex_ws_open(const char *url, int64_t m
   F->at = at;
   F->size = size;
   F->drop = drop;
-  F->fd = -1;
+  F->wire = vex_wire_of(-1);
   return &F->frame;
 }
 /* The awaiting frame takes the handler's value, or 0 and why no socket was open. */

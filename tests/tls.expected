@@ -72,6 +72,51 @@ cut after the answer: sent 4, read 8, 0 wrong, then The connection was lost: it 
 asks for a certificate: sent 4, read 0, 0 wrong, then The connection was lost: tlsv13 alert certificate required.
 the silent one held nobody back: yes
 exit 0
+== https.vex ==
+https: 200, 5 bytes, what was sent
+in capitals: 200, 5 bytes, what was sent
+by its address: 200, 5 bytes, what was sent
+5 MB each way: 200, 5000000 bytes, what was sent
+5 MB, to one that stops reading for a while: 200, 5000000 bytes, what was sent
+a body over the limit: The server's answer has a body larger than 4000000 bytes.
+the computer does not trust it: The certificate of localhost is not trusted: none of those trusted signed it.
+the program trusts it: 200, 5 bytes, what was sent
+the program only trusts it: The certificate of localhost is not trusted: none of those trusted signed it.
+the computer, written: 200, 5 bytes, what was sent
+trusted, but plain: 200, 5 bytes, what was sent
+HTTP instead: The server does not speak TLS on this connection.
+nothing instead: No response came within 200 milliseconds.
+nobody there: The connection was refused: no server listens at this address.
+until the end: 200, 9 bytes, all of it
+until it is cut: The connection was lost: it was cut without a word.
+cut before the body: The connection was lost: it was cut without a word.
+cut in the body: The connection was lost: it was cut without a word.
+no answer: The connection was reset.
+given up before it is safe: The task did not end within 150 milliseconds, so it was cancelled.
+given up before the answer: The task did not end within 150 milliseconds, so it was cancelled.
+given up in the body: The task did not end within 150 milliseconds, so it was cancelled.
+http, then https: 200, 5 bytes, what was sent
+https, then https: 200, 5 bytes, what was sent
+https, then http: The server redirects from https to http, which is not safe: to http://localhost:18260.
+https, then not trusted: The certificate of localhost is not trusted: none of those trusted signed it.
+both trusted by the program: 200, 5 bytes, what was sent
+wss: the same came back, then 4 times the same
+wss, 2 MB: the same came back, then 4 times the same
+wss, to one that stops reading for a while: the same came back, then 1501 times the same
+wss, the computer does not trust it: The certificate of localhost is not trusted: none of those trusted signed it.
+wss, the program trusts it: the same came back, then 2 times the same
+wss, HTTP instead: The server does not speak TLS on this connection.
+wss, nothing instead: The WebSocket was not open within 500 milliseconds.
+wss, not a socket: The server did not open a WebSocket: it answered with the status 200.
+wss, cut in its answer: The connection was lost: it was cut without a word.
+wss, no answer: The connection was reset.
+ws, to one that speaks TLS: The connection was reset.
+wss, given up before it is safe: The task did not end within 150 milliseconds, so it was cancelled.
+wss, given up once open: The task did not end within 150 milliseconds, so it was cancelled.
+https is not wss: The URL is not valid: it is written like wss://example.com/chat, or ws://localhost:8080/chat.
+exit 0
+values alive at the end: 0
+== https.vex, with vexc --run: what it says that is not the same ==
 == compiled, on a computer that trusts nobody ==
 trusted by the computer: CertificateError: The certificate of db.example.com is not trusted: none of those trusted signed it. This computer has none: on Linux, the package ca-certificates gives them.
 the silent one held nobody back: yes
@@ -83,4 +128,6 @@ This program can use TLS, which needs OpenSSL 3, and the C compiler does not fin
 vexc: exit 1
 == which programs need it ==
 main.vex: yes
+https.vex: yes
 none.vex: no
+server_only.vex: no

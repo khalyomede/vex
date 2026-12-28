@@ -50,7 +50,8 @@ typedef struct vex_WsBehind { vex_WebSocket ws; vex_WebSocketRoom room; int64_t 
 struct vex_WsCell {
   vex_Chan gate;   /* receivers: the tasks in receive; senders: those whose turn to send is to come */
   vex_Chan flush;  /* senders: the tasks whose message is being written */
-  int fd, client;
+  vex_Wire wire;   /* its descriptor is -1 once closed */
+  int client;
   vex_Task *pump;
   int parked;      /* whether the pump waits for vex_ws_poke only */
   int started;
@@ -77,6 +78,7 @@ struct vex_WsCell {
   vex_WsFrame *frames;
   int64_t frames_first, frames_length, frames_size;
   size_t out_at;
+  size_t tied;     /* how many bytes after those TLS holds, and must be given again: they do not change */
   int64_t sends, sent;
   int64_t pinged;  /* when a ping was sent, with nothing heard since, or 0 */
   int64_t heard;   /* when something last came from the other side */

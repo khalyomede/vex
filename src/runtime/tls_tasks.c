@@ -4,24 +4,18 @@
 #include "tls.c"
 
 
-/* What a Tls trusts: some certificates, or those of the computer when it holds none. Any
-   number of connections share it. */
-struct vex_TlsTrust { SSL_CTX *given; };
-static vex_Tls vex_Tls_trusts(SSL_CTX *given) {
-  struct vex_TlsTrust *trust = vex_alloc(sizeof *trust);
-  trust->given = given;
-  return (vex_Tls){ trust };
-}
-static vex_Tls vex_Tls_system(void) { return vex_Tls_trusts(0); }
-static Result_Tls_Error vex_Tls_trusting(const char *certificates) {
-  SSL_CTX *given = vex_tls_trusting(certificates);
-  if (given) return (Result_Tls_Error){ 1, vex_Tls_trusts(given), vex_error_of(0) };
-  return (Result_Tls_Error){ 0, { 0 }, { VEX_KIND_InvalidCertificateError, 0, (void *)vex_concat(1, vex_tls_why) } };
-}
-/* Nothing uses it any more, but the connections it secured: each one keeps what it needs. */
+/* Nothing uses a Tls any more, but the connections it secured: each one keeps what it needs. */
 static void vex_tls_trust_end(struct vex_TlsTrust *trust) {
   SSL_CTX_free(trust->given);
   vex_free(trust);
+}
+/* Tls.trusting(certificates =): any number of connections share what it gives. */
+static Result_Tls_Error vex_Tls_trusting(const char *certificates) {
+  SSL_CTX *given = vex_tls_trusting(certificates);
+  if (!given) return (Result_Tls_Error){ 0, { 0 }, { VEX_KIND_InvalidCertificateError, 0, (void *)vex_concat(1, vex_tls_why) } };
+  struct vex_TlsTrust *trust = vex_alloc(sizeof *trust);
+  *trust = (struct vex_TlsTrust){ vex_tls_trust_end, given };
+  return (Result_Tls_Error){ 1, { trust }, vex_error_of(0) };
 }
 
 /* A connection that is not secured: why, as an error of TlsError. */
@@ -32,7 +26,7 @@ static VexError vex_tls_error(int what) {
 /* Starts TLS on the connection fd to host: whether it did, with it in *link, or why not in
    *error. */
 static int vex_tls_secure(SSL **link, vex_Tls tls, int fd, const char *host, VexError *error) {
-  int what = vex_tls_start(link, tls.trust->given ? tls.trust->given : vex_tls_computer(), fd, host);
+  int what = vex_tls_start(link, tls.trust ? tls.trust->given : vex_tls_computer(), fd, host);
   if (what != VEX_TLS_DONE) *error = vex_tls_error(what);
   return what == VEX_TLS_DONE;
 }

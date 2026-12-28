@@ -1,7 +1,14 @@
 platform console
 
+from vex import InvalidCertificateError
+from vex import Output
+from vex import Result
 from vex import Tls
 
-variable tls: Tls = Tls.system()
-
-return 0
+return match Tls.trusting(certificates = "none") {
+    Result.Ok -> 1
+    Result.Error(error: InvalidCertificateError) -> match await Output.log(message = error.message()) {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+}

@@ -6,7 +6,10 @@
      <name> <port> <the host asked for> <the file trusted> <the limit, in ms> <bytes sent>
 
    The clients are compiled.c, on the C runtime, and run.ml, on the tasks of vexc --run. Both
-   must say the same: see tls in tests/run.sh. */
+   must say the same: see tls in tests/run.sh.
+
+   The cases with a port of their own are not in that file: https.vex asks them, a program
+   whose own server, a plain one, is behind those that pass on what they are told. */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <netinet/tcp.h>
@@ -20,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 
 #define DAY 86400
@@ -37,6 +41,10 @@ typedef struct {
   int plain_first;             /* a byte each way before TLS, like a database */
   int cut;                     /* the end is not said */
   void (*instead)(int fd);     /* what is done instead of TLS */
+  int port;                    /* its own, or 0 for the next one */
+  int passes;                  /* the port of the plain server it is in front of */
+  int pause;                   /* for how long, in ms, it stops reading once it passed 100 KB on */
+  const char *answer;          /* what it says to a request, whatever it is */
 } Case;
 
 static void ends_at_once(int fd) { (void)fd; }
@@ -110,6 +118,17 @@ static const Case cases[] = {
   { "cut in the middle of the start", "db.example.com", "authority.pem", 20000, 4, .instead = stops_in_the_middle },
   { "cut after the answer", "db.example.com", "authority.pem", 20000, 4, GOOD, .cut = 1 },
   { "asks for a certificate", "db.example.com", "authority.pem", 20000, 4, GOOD, .asks = 1 },
+#define WEB "localhost", "authority.pem", 0, 0, .hosts = "DNS:localhost,IP:127.0.0.1", .common_name = "localhost", .from = -1, .until = 30
+  { "in front of a server", WEB, .port = 18251, .passes = 18260 },
+  { "in front of a server, and slow", WEB, .port = 18252, .passes = 18260, .pause = 1300 },
+  { "in front of a server, with its own certificate", WEB, .trusted = "web.pem", .port = 18253, .passes = 18260, .own = 1 },
+  { "HTTP instead of HTTPS", WEB, .port = 18254, .instead = speaks_http },
+  { "nothing instead of HTTPS", WEB, .port = 18255, .instead = says_nothing },
+  { "an answer until the end", WEB, .port = 18256, .answer = "HTTP/1.1 200 OK\r\n\r\nall of it" },
+  { "an answer until it is cut", WEB, .port = 18257, .answer = "HTTP/1.1 200 OK\r\n\r\nhalf of", .cut = 1 },
+  { "an answer cut before its body", WEB, .port = 18258, .answer = "HTTP/1.1 200 OK\r\nconte", .cut = 1 },
+  { "an answer cut in its body", WEB, .port = 18259, .answer = "HTTP/1.1 200 OK\r\ncontent-length: 10\r\n\r\nhalf", .cut = 1 },
+  { "no answer", WEB, .port = 18261, .answer = "" },
 };
 #define CASES ((int)(sizeof cases / sizeof *cases))
 #define PORT 18200
@@ -176,6 +195,43 @@ static int trickling(int fd) {
   }
   exit(0);
 }
+static long now(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+/* In front of a plain server: what the client says goes there, and what it answers comes back,
+   until one of them ends. */
+static void pass_on(const Case *c, SSL *s, int fd) {
+  struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((uint16_t)c->passes), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+  int to = socket(AF_INET, SOCK_STREAM, 0);
+  long until = 0;
+  char bytes[16384];
+  size_t n, passed = 0;
+  if (connect(to, (struct sockaddr *)&a, sizeof a) != 0) return;
+  struct pollfd both[2] = { { to, POLLIN, 0 }, { fd, POLLIN, 0 } };
+  for (;;) {
+    if (c->pause && !until && passed > 100000) until = now() + c->pause;
+    long left = until > now() ? until - now() : 0;
+    int held = SSL_pending(s) > 0;
+    both[0].revents = both[1].revents = 0;
+    poll(both, left ? 1 : 2, left ? (int)left : held ? 0 : -1);
+    if (both[0].revents) {
+      ssize_t k = read(to, bytes, sizeof bytes);
+      if (k <= 0 || !SSL_write_ex(s, bytes, (size_t)k, &n)) break;
+    }
+    if (!left && (held || both[1].revents)) {
+      if (!SSL_read_ex(s, bytes, sizeof bytes, &n)) break;
+      for (size_t at = 0; at < n;) {
+        ssize_t k = send(to, bytes + at, n - at, MSG_NOSIGNAL);
+        if (k <= 0) break;
+        at += (size_t)k;
+      }
+      passed += n;
+    }
+  }
+  close(to);
+}
 static void serve(const Case *c, SSL_CTX *context, int fd) {
   if (c->instead) {
     c->instead(fd);
@@ -186,7 +242,13 @@ static void serve(const Case *c, SSL_CTX *context, int fd) {
   if (c->trickle) fd = trickling(fd);
   SSL *s = SSL_new(context);
   SSL_set_fd(s, fd);
-  if (SSL_accept(s) == 1) {
+  if (SSL_accept(s) == 1 && (c->passes || c->answer)) {
+    char in[4096];
+    size_t n;
+    if (c->passes) pass_on(c, s, fd);
+    else if (SSL_read_ex(s, in, sizeof in, &n) && c->answer[0]) SSL_write_ex(s, c->answer, strlen(c->answer), &n);
+    if (!c->cut) SSL_shutdown(s);
+  } else if (SSL_is_init_finished(s)) {
     size_t size = (size_t)c->size, at = 0, n;
     unsigned char *in = malloc(size), *out = malloc(size * 2);
     while (at < size && SSL_read_ex(s, in + at, size - at, &n)) at += n;
@@ -225,11 +287,14 @@ int main(void) {
       X509_free(x);
     }
     int fd = socket(AF_INET, SOCK_STREAM, 0), one = 1;
-    struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((uint16_t)(PORT + i)), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+    int port = c->port ? c->port : PORT + i;
+    struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((uint16_t)port), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
     setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    /* The client cannot send much more than what it passed on. */
+    if (c->pause) setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &(int){ 16384 }, sizeof(int));
     must(bind(fd, (struct sockaddr *)&a, sizeof a) == 0 && listen(fd, 200) == 0, "listening");
     listening[i] = (struct pollfd){ fd, POLLIN, 0 };
-    fprintf(f, "%s|%d|%s|%s|%d|%d|\n", c->name, PORT + i, c->host[0] == '-' ? "" : c->host, c->trusted, c->limit, c->size);
+    if (!c->port) fprintf(f, "%s|%d|%s|%s|%d|%d|\n", c->name, port, c->host[0] == '-' ? "" : c->host, c->trusted, c->limit, c->size);
   }
   must(fclose(f) == 0 && rename("cases.new", "cases") == 0, "the file cases");
   for (;;) {

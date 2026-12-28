@@ -252,6 +252,12 @@ static size_t vex_tls_write(SSL *s, const void *from, size_t length, int *what) 
   if (!gave) *what = vex_tls_met(s, gave);
   return gave ? n : 0;
 }
+/* Says to the other side that nothing more is sent: what it sends is still read. */
+static void vex_tls_shut(SSL *s) {
+  ERR_clear_error();
+  SSL_shutdown(s);
+  ERR_clear_error();
+}
 /* Says to the other side that the connection ends, if it can be sent at once, and frees what
    TLS holds: closing fd is left to who opened it. */
 static void vex_tls_end(SSL *s) {
