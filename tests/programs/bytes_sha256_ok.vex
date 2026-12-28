@@ -1,0 +1,76 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Lengths {
+    last: Integer
+}
+
+type Letters {
+    count: Integer
+}
+
+// The SHA-256 of 0 bytes, of 1 byte, and so on, one after the other: where the length and the
+// last bytes need one more block, at 56, 64 and 120, is among them.
+function (lengths: Lengths) all(length: Integer, data: Bytes, digests: Bytes): Result<Bytes, OverflowError> {
+    return match length.is_greater_than(value = lengths.last) {
+        Boolean.True -> Result.Ok(value = digests)
+        Boolean.False -> {
+            variable next: Integer = try length.plus(value = 1)
+
+            return again lengths.all(length = next, data = data.append(value = Bytes(value = [200])), digests = digests.append(value = data.to_sha256()))
+        }
+    }
+}
+
+// The bytes grow in place, in a block that has room for more: only their own are read.
+function (letters: Letters) grown(bytes: Bytes): Bytes {
+    return match bytes.length().is_less_than(value = letters.count) {
+        Boolean.True -> {
+            return again letters.grown(bytes = bytes.append(value = "aaaaaaaaaa".to_bytes()))
+        }
+        Boolean.False -> bytes
+    }
+}
+
+// The published examples: no byte, 3 bytes, then 56 and 112, which end in one more block.
+variable examples: String = [
+    "",
+    "abc",
+    "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+    "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"
+].map(with = function (text: String): String {
+    return text.to_bytes().to_sha256().to_hex()
+}).join(separator = ", ")
+
+// The last one: "a", a million times.
+variable million: Bytes = Letters(count = 1000000).grown(bytes = Bytes(value = []))
+variable count: Integer = million.length()
+variable letters: String = million.to_sha256().to_hex()
+
+variable digests: Bytes = match Lengths(last = 130).all(length = 0, data = Bytes(value = []), digests = Bytes(value = [])) {
+    Result.Ok(bytes: Bytes) -> bytes
+    Result.Error -> Bytes(value = [])
+}
+
+variable size: Integer = digests.length()
+variable lengths: String = digests.to_sha256().to_hex()
+
+variable printed: Result<Nothing, OutputError> = await Output.log(message = """
+    ${examples}
+    ${count} letters: ${letters}
+    ${size} bytes of digests: ${lengths}
+    """)
+
+return match printed {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

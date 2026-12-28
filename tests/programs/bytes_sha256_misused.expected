@@ -1,0 +1,9 @@
+bytes_sha256_misused.vex:7:29
+A String has no function "to_sha256". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), to_path(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
+To add one, write in String.vex: function (string: String) to_sha256(...): Type { ... }
+
+bytes_sha256_misused.vex:8:27
+Expected String, but this is Bytes.
+
+2 errors.
+(does not compile)

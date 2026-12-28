@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Numbers in `Bytes`**: `bytes.integer_at(...)` reads a number written on 2, 4 or 8 bytes, and `number.to_bytes(...)` writes one. The format and the order of the bytes are always said, like `IntegerFormat.Unsigned32` and `ByteOrder.BigEndian`.
 - **Parts of `Bytes`**: `slice` takes one, `position_of` finds one byte or several in a row, `xor` combines two values, and `Bytes.from_hex` reads what `to_hex` writes.
 - **`Bytes` put together from many parts**: `append` adds to them in place when nothing else uses them, instead of copying them each time. On a Mac, 800 parts of 64 KB take 6 ms instead of 2.6 s, and 100,000 parts of 10 bytes take 0.7 ms instead of 0.76 s. They grow in place with `--run` and in the playground too.
+- **SHA-256**: `bytes.to_sha256()` gives the 32 bytes that stand for any data, to see whether it changed. It needs no OpenSSL, and also works in the playground. On a Mac, 64 MB take 0.14 s.
 - **Redirects**, for a request that asks for them: `request.with_redirects(maximum = 5)`. When following one would change your request, or send a password or a cookie to another server, you get a `RedirectError` that says so.
 
 ### Changed

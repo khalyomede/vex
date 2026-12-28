@@ -64,7 +64,8 @@
    protocols and file formats, integer_at reads a number on 2, 4 or 8 bytes, as an
    IntegerFormat and a ByteOrder say, and number.to_bytes writes one (a ConversionError when it
    does not fit); slice takes a part and position_of finds one (Maybe.None when it is not all
-   there), and xor needs two of the same length (DifferentLengthsError). Not in "${...}".
+   there), and xor needs two of the same length (DifferentLengthsError). to_sha256 gives the 32
+   bytes that stand for any. Not in "${...}".
    Path, File and Directory: Path(value = "src/main.vex") (checked while compiling), or
    text.to_path(), parts.to_path() and Path.from_parts (a Result, InvalidPathError), with
    join, equals and to_string. File(path =) and Directory(path =) take a Path and never
@@ -3371,6 +3372,8 @@ let methods =
     (T_bytes, "to_integers", [], T_list T_integer);
     (* Two lowercase digits a byte: [104, 105] is "6869". *)
     (T_bytes, "to_hex", [], T_string);
+    (* 32 bytes that stand for these ones. *)
+    (T_bytes, "to_sha256", [], T_bytes);
     (* Read as UTF-8: a ConversionError when they are not, or when one byte is 0, which no
        text holds. Since it can fail, Bytes never go inside "${...}". *)
     (T_bytes, "to_string", [], T_result (T_string, T_error "ConversionError"));
@@ -9394,6 +9397,66 @@ let bytes_of_hex text =
   | bytes -> V_ok (v_bytes bytes)
   | exception Exit -> V_error (V_builtin_error "ConversionError")
 
+(* SHA-256, as in the C runtime (see src/runtime/sha256.c). An int has 63 bits on a computer and
+   32 in a browser, so it counts with Int32, which is the same in both. *)
+let sha256_constants =
+  [|
+     0x428a2f98l; 0x71374491l; 0xb5c0fbcfl; 0xe9b5dba5l; 0x3956c25bl; 0x59f111f1l;
+     0x923f82a4l; 0xab1c5ed5l; 0xd807aa98l; 0x12835b01l; 0x243185bel; 0x550c7dc3l;
+     0x72be5d74l; 0x80deb1fel; 0x9bdc06a7l; 0xc19bf174l; 0xe49b69c1l; 0xefbe4786l;
+     0x0fc19dc6l; 0x240ca1ccl; 0x2de92c6fl; 0x4a7484aal; 0x5cb0a9dcl; 0x76f988dal;
+     0x983e5152l; 0xa831c66dl; 0xb00327c8l; 0xbf597fc7l; 0xc6e00bf3l; 0xd5a79147l;
+     0x06ca6351l; 0x14292967l; 0x27b70a85l; 0x2e1b2138l; 0x4d2c6dfcl; 0x53380d13l;
+     0x650a7354l; 0x766a0abbl; 0x81c2c92el; 0x92722c85l; 0xa2bfe8a1l; 0xa81a664bl;
+     0xc24b8b70l; 0xc76c51a3l; 0xd192e819l; 0xd6990624l; 0xf40e3585l; 0x106aa070l;
+     0x19a4c116l; 0x1e376c08l; 0x2748774cl; 0x34b0bcb5l; 0x391c0cb3l; 0x4ed8aa4al;
+     0x5b9cca4fl; 0x682e6ff3l; 0x748f82eel; 0x78a5636fl; 0x84c87814l; 0x8cc70208l;
+     0x90befffal; 0xa4506cebl; 0xbef9a3f7l; 0xc67178f2l;
+  |]
+
+let turned x bits = Int32.logor (Int32.shift_right_logical x bits) (Int32.shift_left x (32 - bits))
+
+(* Mixes whole blocks of 64 bytes, the first ones of data, into the state. *)
+let sha256_blocks state data blocks =
+  let ( + ) = Int32.add and ( ^ ) = Int32.logxor and ( & ) = Int32.logand in
+  let w = Bytes.create 256 in
+  for block = 0 to blocks - 1 do
+    for i = 0 to 15 do
+      Bytes.set_int32_ne w (4 * i) (Bytes.get_int32_be data (Int.add (64 * block) (4 * i)))
+    done;
+    for i = 16 to 63 do
+      let x = Bytes.get_int32_ne w (4 * (i - 15)) and y = Bytes.get_int32_ne w (4 * (i - 2)) in
+      Bytes.set_int32_ne w (4 * i)
+        (Bytes.get_int32_ne w (4 * (i - 16))
+        + (turned x 7 ^ turned x 18 ^ Int32.shift_right_logical x 3)
+        + Bytes.get_int32_ne w (4 * (i - 7))
+        + (turned y 17 ^ turned y 19 ^ Int32.shift_right_logical y 10))
+    done;
+    let a = ref state.(0) and b = ref state.(1) and c = ref state.(2) and d = ref state.(3) in
+    let e = ref state.(4) and f = ref state.(5) and g = ref state.(6) and h = ref state.(7) in
+    for i = 0 to 63 do
+      let s = !h + (turned !e 6 ^ turned !e 11 ^ turned !e 25) + ((!e & !f) ^ (Int32.lognot !e & !g)) + sha256_constants.(i) + Bytes.get_int32_ne w (4 * i) in
+      let t = (turned !a 2 ^ turned !a 13 ^ turned !a 22) + ((!a & !b) ^ (!a & !c) ^ (!b & !c)) in
+      h := !g; g := !f; f := !e; e := !d + s; d := !c; c := !b; b := !a; a := s + t
+    done;
+    List.iteri (fun i v -> state.(i) <- state.(i) + v) [ !a; !b; !c; !d; !e; !f; !g; !h ]
+  done
+
+(* The 32 bytes of the first length bytes of data. *)
+let sha256 data length =
+  let state = [| 0x6a09e667l; 0xbb67ae85l; 0x3c6ef372l; 0xa54ff53al; 0x510e527fl; 0x9b05688cl; 0x1f83d9abl; 0x5be0cd19l |] in
+  sha256_blocks state data (length / 64);
+  let rest = length mod 64 in
+  let size = if rest < 56 then 64 else 128 in
+  let last = Bytes.make size '\000' in
+  Bytes.blit data (length - rest) last 0 rest;
+  Bytes.set last rest '\x80';
+  Bytes.set_int64_be last (size - 8) (Int64.mul (Int64.of_int length) 8L);
+  sha256_blocks state last (size / 64);
+  let out = Bytes.create 32 in
+  Array.iteri (fun i v -> Bytes.set_int32_be out (4 * i) v) state;
+  Bytes.unsafe_to_string out
+
 (* The number on several bytes from the place i, as an IntegerFormat and a ByteOrder say, or
    none when they are not all there. *)
 let integer_in h i format order =
@@ -9657,6 +9720,7 @@ let builtin_method rv m av =
   | V_bytes a, "to_hex" ->
       let digit i = let b = held_byte a (i / 2) in "0123456789abcdef".[if i mod 2 = 0 then b lsr 4 else b land 15] in
       V_string (String.init (2 * a.h_length) digit)
+  | V_bytes a, "to_sha256" -> v_bytes (sha256 a.h_block.b_data a.h_length)
   | V_bytes a, "to_string" ->
       let a = held_text a in
       if String.is_valid_utf_8 a && not (String.contains a '\000') then V_ok (V_string a)
@@ -10567,7 +10631,7 @@ and mark_stmts after ss : stmt list =
 let runtime_before_loop =
   String.concat ""
     Runtime.[
-      declared; output; numbers; texts; bytes; paths; files; directories; lines; input; writers; quantities; conversions;
+      declared; output; numbers; texts; bytes; sha256; paths; files; directories; lines; input; writers; quantities; conversions;
       decimals; random; decimal_sums; maps; decimal_division; out_of_memory; number_texts; memory; frames; clock; dates; timezones;
     ]
 
@@ -16829,6 +16893,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_bytes h, "to_integers" ->
         read (2 * h.h_length);
         build ~each:64 h.h_length
+    | V_bytes h, "to_sha256" -> read h.h_length
     | V_map _, "entries" -> read (size rv); build ~each:144 (size rv)
     (* What it already has is shared, but for a few arrays: see Items. *)
     | (V_list _ | V_map _ | V_set _), ("append" | "with") -> read (min 32 (size rv))

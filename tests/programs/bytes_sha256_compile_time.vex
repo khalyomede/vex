@@ -1,0 +1,34 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Result
+from vex import String
+
+type ChangedError implements Error {
+    digest: String
+}
+
+function (error: ChangedError) message(): String {
+    return "The SHA-256 is ${error.digest}"
+}
+
+// Checked while compiling, since its text and its digest are written in the code.
+type Pinned {
+    text: String
+    digest: String
+}
+
+function Pinned.new(text: String, digest: String): Result<Pinned, ChangedError> {
+    variable found: String = text.to_bytes().to_sha256().to_hex()
+
+    return match found.equals(value = digest) {
+        Boolean.True -> Result.Ok(value = Pinned { text = text, digest = digest })
+        Boolean.False -> Result.Error(value = ChangedError(digest = found))
+    }
+}
+
+variable same: Pinned = Pinned(text = "abc", digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+variable changed: Pinned = Pinned(text = "abd", digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+
+return 0

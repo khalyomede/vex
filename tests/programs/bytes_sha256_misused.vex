@@ -1,0 +1,10 @@
+platform console
+
+from vex import Bytes
+from vex import String
+
+// A text says how it becomes bytes first, and the 32 bytes are not a text.
+variable from_text: Bytes = "abc".to_sha256()
+variable digest: String = "abc".to_bytes().to_sha256()
+
+return 0

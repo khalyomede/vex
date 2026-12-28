@@ -149,6 +149,7 @@ All of 2026-12-28. [Their spec](spec/0005-bytes-functions.md) has the rules.
 - **`xor` is public**, since the client of any database that proves a password needs it. Refused: keeping it inside `vexc`.
 - **`append` grows in place**, like for a list, also with `vexc --run`: a connection read until its end took 2.6 s for 50 MB. Refused: a `slice` that shares the memory, since a small part would keep a large message alive.
 - **No floats yet** on 4 and 8 bytes: PostgreSQL sends its numbers as texts. They can come with a real use.
+- **SHA-256 is `bytes.to_sha256()`**, and only on `Bytes`, in [its spec](spec/0006-sha-256.md): a text says how it becomes bytes first. It is written in the runtime, so it needs no OpenSSL. Refused for now: SHA-512, until something needs it. Refused: SHA-1 and MD5, which are broken.
 
 ## Formatting and comments
 
@@ -327,6 +328,7 @@ The details are in the [specs](spec/README.md). These are the choices already ma
 - **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it. Next are `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs PBKDF2 and an XOR on `Bytes`, so both are added. Replaced: one `Sql` type with a `SqlDriver`.
 - **`Secret`** (0.4, 2026-12-28) comes before `PostgreSql`: a password that starts as a `String` could only change by breaking programs.
 - **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4, after `PostgreSql`, which decides how `vexc` holds a type written in Vex. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
+- **Storing passwords** (2026-12-28) is an item of its own, in [its spec](spec/0066-storing-passwords.md): it needs a function that is slow on purpose, like Argon2id. Refused: SHA-256 for this, which is made to be fast.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.
 - **Fakes in tests**: `Test(...).with(fakes = [File.fake()])`, the same form for all of them.
 - **Profiler, then debugger** (2026-12-25): the profiler on compiled programs, since true memory needs them, and the debugger on `--run`, since stepping needs the interpreter.
