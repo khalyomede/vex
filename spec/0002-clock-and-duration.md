@@ -6,7 +6,7 @@
 
 ## What exists already
 
-Since 0.3: `Duration(value =, unit =)` with [`DurationUnit`](../README.md#durationunit), its comparisons and `to_milliseconds()`, and `Clock.sleep(duration =)`. This spec only holds what is missing.
+Since 0.3: `Duration(value =, unit =)` with [`DurationUnit`](../README.md#durationunit), its comparisons and `to_milliseconds()`, and `Clock.sleep(duration =)`. [0001](0001-dates-and-times.md) adds `DurationUnit.Microseconds`, and replaces `to_milliseconds()` by `to_microseconds()`. This spec only holds what is missing.
 
 ## Why
 
@@ -46,7 +46,7 @@ function (stopwatch: Stopwatch) elapsed(): Duration
 ## Rules
 
 - **A `Duration` is still never negative**: taking a longer one away gives a `NegativeDurationError`.
-- **`to_text()` drops nothing**: `250 ms`, `1 min 30 s`, `2 h 0 min 5 s`. It is not rounded, unlike `FileSize.to_text()`.
+- **`to_text()` drops nothing**: `1 ms 500 µs`, `250 ms`, `1 min 30 s`, `2 h 0 min 5 s`. It is not rounded, unlike `FileSize.to_text()`.
 - **A `Stopwatch` does not follow the clock of the computer**, which can be corrected at any time, even backwards. Measuring with two `Clock.now()` can then be wrong, and the README will say so.
 - **No unit for days.** On the day the clocks change, a day is 23 or 25 hours. Days belong to dates.
 

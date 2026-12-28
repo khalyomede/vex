@@ -71,7 +71,7 @@ async function (database: PostgreSql) execute(sql: String, values: List<SqlValue
 
 `query` reads rows into a type of yours. `execute` gives how many rows changed.
 
-`SqlValue` is what a query accepts as a value. `String`, `Integer`, `Float`, `Decimal`, `Boolean`, `Bytes`, `Date`, `Time` and `Instant` keep this contract, so `[book.title, book.pages]` needs no conversion. A type of yours can keep it too, like an `Isbn`.
+`SqlValue` is what a query accepts as a value. `String`, `Integer`, `Float`, `Decimal`, `Boolean`, `Bytes`, `Date`, `Time`, `DateTime` and `Instant` keep this contract, so `[book.title, book.pages]` needs no conversion. A type of yours can keep it too, like an `Isbn`.
 
 ## Rules
 

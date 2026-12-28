@@ -9091,7 +9091,7 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [Dates and times](spec/0001-dates-and-times.md): `Date`, `Time`, `Instant`, `Clock.now()` and a `Timezone` enumerable
+1. [ ] [Dates and times](spec/0001-dates-and-times.md): `Date`, `Time`, `DateTime`, `Instant`, `Clock.now()` and a `Timezone` enumerable
 2. [ ] [The rest of `Clock` and `Duration`](spec/0002-clock-and-duration.md): adding durations, showing one, and measuring how long something takes
 3. [ ] [TLS](spec/0003-tls.md): safe connections, for the types that use the network
 4. [ ] [`https://` and `wss://` in the clients](spec/0018-http-client-tls.md)
