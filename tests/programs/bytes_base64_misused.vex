@@ -1,0 +1,24 @@
+platform console
+
+from vex import Base64Format
+from vex import Bytes
+from vex import ConversionError
+from vex import Result
+from vex import String
+
+variable data: Bytes = "abc".to_bytes()
+
+// The form is always said, and is one of the two.
+variable no_format: String = data.to_base64()
+variable text_format: String = data.to_base64(format = "url")
+variable unknown: String = data.to_base64(format = Base64Format.Mime)
+
+// A text says how it becomes bytes first, and reading one can fail.
+variable from_text: String = "abc".to_base64(format = Base64Format.Standard)
+variable not_handled: Bytes = "YWJj".parse_base64(format = Base64Format.Standard)
+
+// The names people may try first.
+variable on_type: Result<Bytes, ConversionError> = Bytes.from_base64(text = "YWJj")
+variable argument: Bytes = "YWJj".to_bytes(format = Base64Format.Standard)
+
+return 0

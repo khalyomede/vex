@@ -25,6 +25,7 @@ variable position: Maybe<Integer> = message.position_of(value = 0, start = 0)
 // The names people may try first.
 variable from_one: Result<Bytes, ConversionError> = Bytes.from_integer(value = 256, format = IntegerFormat.Unsigned16, order = ByteOrder.BigEndian)
 variable from_text: Result<Bytes, ConversionError> = "00ff".from_hex()
+variable from_hex: Result<Bytes, ConversionError> = Bytes.from_hex(text = "00ff")
 variable on_type: Maybe<Bytes> = Bytes.slice(start = 0, length = 1)
 
 return 0

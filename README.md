@@ -3630,7 +3630,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `SkippedTimeError` | The clocks jump over this time. It holds `clock_change`, the [Instant](#instant) when they do. |
 | `RepeatedTimeError` | The clocks show this time twice. It holds both instants, `first` and `second`. |
 | `TimeoutError` | A wait on a [channel](#timeouts), on a [task](#tasks), on a [WebSocket](#websockets), or for a [request sent](#send-httprequest), lasted longer than its limit, `within`. Its message says how long. |
-| `ConversionError` | A value cannot be converted: a text that is not a number, a date, a time, a timezone or hexadecimal digits, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
+| `ConversionError` | A value cannot be converted: a text that is not a number, a date, a time, a timezone, hexadecimal digits or base64, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
 | `FileNotFoundError`, ... | A file or a folder cannot be read, written or found: see [File and folder errors](#file-and-folder-errors). |
@@ -4465,6 +4465,7 @@ The functions of every built-in type.
 - [Bytes](#bytes)
 - [IntegerFormat](#integerformat)
 - [ByteOrder](#byteorder)
+- [Base64Format](#base64format)
 - [List](#list)
 - [Map](#map)
 - [Set](#set)
@@ -5551,6 +5552,8 @@ A String is a piece of text. It counts in [symbols](#symbol), characters as peop
 - [to_decimal (String)](#to_decimal-string)
 - [to_symbols (String)](#to_symbols-string)
 - [to_bytes (String)](#to_bytes-string)
+- [parse_hex (String)](#parse_hex-string)
+- [parse_base64 (String)](#parse_base64-string)
 
 ##### length (String)
 
@@ -5831,6 +5834,75 @@ variable bytes: Bytes = word.to_bytes()
 
 [Back to String](#string)
 
+##### parse_hex (String)
+
+Reads what [to_hex](#to_hex-bytes) writes: two hexadecimal digits for each byte, in lowercase or in capitals. An empty text gives no bytes. It fails with a `ConversionError` when the text holds anything else, like a space or `0x`, or an odd number of digits.
+
+<!-- skip -->
+```typescript
+function (text: String) parse_hex(): Result<Bytes, ConversionError>
+```
+
+```typescript
+from vex import Bytes
+from vex import ConversionError
+from vex import Result
+
+// Result.Ok(value = Bytes(value = [0, 16, 255]))
+variable key: Result<Bytes, ConversionError> = "0010ff".parse_hex()
+```
+
+[Back to String](#string)
+
+##### parse_base64 (String)
+
+Reads what [to_base64](#to_base64-bytes) writes, in the form that a [Base64Format](#base64format) says. An empty text gives no bytes. It fails with a `ConversionError` when the text is not exactly what `to_base64` writes: a space, a line break, a missing `=` or a digit of the other form is never skipped.
+
+<!-- skip -->
+```typescript
+function (text: String) parse_base64(format: Base64Format): Result<Bytes, ConversionError>
+```
+
+```typescript
+from vex import Base64Format
+from vex import Bytes
+from vex import ConversionError
+from vex import Result
+
+// Result.Ok, with the bytes of "abc"
+variable decoded: Result<Bytes, ConversionError> = "YWJj".parse_base64(format = Base64Format.Standard)
+```
+
+Emails and certificates write base64 on several lines. Remove the line breaks first:
+
+```typescript
+from vex import Base64Format
+from vex import Bytes
+from vex import ConversionError
+from vex import Result
+from vex import String
+
+variable lines: String = """
+  Zm9v
+  YmFy
+  """
+
+// Two blank lines make a text with only a line break
+variable line_break: String = """
+
+
+  """
+variable one_line: String = lines.split(separator = line_break).join(separator = "")
+
+// Result.Ok, with the bytes of "foobar"
+variable decoded: Result<Bytes, ConversionError> = one_line.parse_base64(format = Base64Format.Standard)
+```
+
+> [!NOTE]
+> Emails, and files made on Windows, end each line with two characters, 13 and 10. Removing only the 10 leaves the 13, and reading then fails.
+
+[Back to String](#string)
+
 [Back to API](#api)
 
 #### Symbol
@@ -5944,7 +6016,7 @@ variable text: String = flag.to_string()
 
 Bytes are raw data, like the content of a file, an image or the body of an HTTP request: a sequence of bytes, each a number from 0 to 255. They never change: `append` gives new bytes.
 
-They are written `Bytes(value = [104, 105])`, with numbers written directly in the code. The compiler checks each one: `Bytes(value = [256])` does not compile. To make bytes from a value, use [to_bytes](#to_bytes-string) on a String or [on an Integer](#to_bytes-integer), [Bytes.from_integers](#from_integers-bytes) or [Bytes.from_hex](#from_hex-bytes).
+They are written `Bytes(value = [104, 105])`, with numbers written directly in the code. The compiler checks each one: `Bytes(value = [256])` does not compile. To make bytes from a value, use [to_bytes](#to_bytes-string) on a String or [on an Integer](#to_bytes-integer), or [Bytes.from_integers](#from_integers-bytes). To read bytes written as a text, use [parse_hex](#parse_hex-string) or [parse_base64](#parse_base64-string).
 
 ```typescript
 from vex import Bytes
@@ -5952,7 +6024,7 @@ from vex import Bytes
 variable greeting: Bytes = Bytes(value = [104, 105])
 ```
 
-Bytes may not be a text, so they do not go inside `"${...}"`: write them with [to_hex](#to_hex-bytes), or read them as a text with [to_string](#to_string-bytes), which can fail. They cannot be the keys of a Map or the values of a Set yet.
+Bytes may not be a text, so they do not go inside `"${...}"`: write them with [to_hex](#to_hex-bytes) or [to_base64](#to_base64-bytes), or read them as a text with [to_string](#to_string-bytes), which can fail. They cannot be the keys of a Map or the values of a Set yet.
 
 The messages of a protocol mix numbers, texts and lengths in the same bytes. Here, a message starts with a letter, then says its length on 4 bytes, like those of PostgreSQL:
 
@@ -5973,7 +6045,6 @@ variable content: Maybe<Bytes> = message.slice(start = 5, length = 4)
 ```
 
 - [from_integers (Bytes)](#from_integers-bytes)
-- [from_hex (Bytes)](#from_hex-bytes)
 - [length (Bytes)](#length-bytes)
 - [is_empty (Bytes)](#is_empty-bytes)
 - [get (Bytes)](#get-bytes)
@@ -5985,6 +6056,7 @@ variable content: Maybe<Bytes> = message.slice(start = 5, length = 4)
 - [equals (Bytes)](#equals-bytes)
 - [to_integers (Bytes)](#to_integers-bytes)
 - [to_hex (Bytes)](#to_hex-bytes)
+- [to_base64 (Bytes)](#to_base64-bytes)
 - [to_sha256 (Bytes)](#to_sha256-bytes)
 - [to_hmac_sha256 (Bytes)](#to_hmac_sha256-bytes)
 - [to_string (Bytes)](#to_string-bytes)
@@ -6005,26 +6077,6 @@ from vex import Result
 
 // Result.Ok(value = Bytes(value = [104, 105]))
 variable greeting: Result<Bytes, ConversionError> = Bytes.from_integers(integers = [104, 105])
-```
-
-[Back to Bytes](#bytes)
-
-##### from_hex (Bytes)
-
-Reads what [to_hex](#to_hex-bytes) writes, called on the type itself: two hexadecimal digits for each byte, in lowercase or in capitals. An empty text gives no bytes. It fails with a `ConversionError` when the text holds anything else, like a space or `0x`, or an odd number of digits.
-
-<!-- skip -->
-```typescript
-function Bytes.from_hex(text: String): Result<Bytes, ConversionError>
-```
-
-```typescript
-from vex import Bytes
-from vex import ConversionError
-from vex import Result
-
-// Result.Ok(value = Bytes(value = [0, 16, 255]))
-variable key: Result<Bytes, ConversionError> = Bytes.from_hex(text = "0010ff")
 ```
 
 [Back to Bytes](#bytes)
@@ -6256,7 +6308,7 @@ variable numbers: List<Integer> = "hi".to_bytes().to_integers()
 
 ##### to_hex (Bytes)
 
-Writes each byte as two hexadecimal digits, in lowercase.
+Writes each byte as two hexadecimal digits, in lowercase. [parse_hex](#parse_hex-string) reads them.
 
 <!-- skip -->
 ```typescript
@@ -6272,6 +6324,34 @@ variable data: Bytes = Bytes(value = [0, 16, 255])
 // "0010ff"
 variable hex: String = data.to_hex()
 ```
+
+[Back to Bytes](#bytes)
+
+##### to_base64 (Bytes)
+
+Writes the bytes in base64, to put them where only a text goes, like a header, a JSON value or a URL. It takes 4 characters for 3 bytes, where [to_hex](#to_hex-bytes) takes 6. The [Base64Format](#base64format) says which form, and [parse_base64](#parse_base64-string) reads it. For a text, say how it becomes bytes first, with [to_bytes](#to_bytes-string).
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) to_base64(format: Base64Format): String
+```
+
+```typescript
+from vex import Base64Format
+from vex import Bytes
+from vex import String
+
+variable data: Bytes = Bytes(value = [251, 255])
+
+// "+/8="
+variable standard: String = data.to_base64(format = Base64Format.Standard)
+
+// "-_8"
+variable url: String = data.to_base64(format = Base64Format.Url)
+```
+
+> [!WARNING]
+> Base64 hides nothing: anyone can read it back. It does not protect a password.
 
 [Back to Bytes](#bytes)
 
@@ -6331,7 +6411,7 @@ type Webhook {
 }
 
 function (webhook: Webhook) is_genuine(): Result<Boolean, ConversionError> {
-  variable received: Bytes = try Bytes.from_hex(text = webhook.signature)
+  variable received: Bytes = try webhook.signature.parse_hex()
 
   return Result.Ok(value = webhook.body.to_hmac_sha256(key = webhook.key).equals(value = received))
 }
@@ -6394,6 +6474,17 @@ An [enumerable](#enumerables) of the orders in which the bytes of a number are w
 |---|---|---|
 | `ByteOrder.BigEndian` | The one that counts most, as we write numbers. Most network protocols use it. | `1, 2` |
 | `ByteOrder.LittleEndian` | The one that counts least. Many file formats use it, like ZIP and WAV. | `2, 1` |
+
+[Back to API](#api)
+
+#### Base64Format
+
+An [enumerable](#enumerables) of the two forms of base64, for [to_base64](#to_base64-bytes) and [parse_base64](#parse_base64-string). Vex never chooses one for you: many texts are the same in both, so a wrong one can stay unseen for a long time.
+
+| Form | Digits | At the end | Used by |
+|---|---|---|---|
+| `Base64Format.Standard` | Letters, numbers, `+` and `/` | `=`, until the length is a multiple of 4 | Emails, certificates and most headers |
+| `Base64Format.Url` | Letters, numbers, `-` and `_` | Nothing: a text that ends with `=` is refused | URLs, and tokens like JWT |
 
 [Back to API](#api)
 
@@ -10941,66 +11032,65 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [Base64](spec/0008-base64.md)
-2. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
-3. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
-4. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
-5. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-6. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-7. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-8. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-9. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-10. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-11. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-12. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-13. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
+2. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
+3. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+4. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+5. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+6. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+7. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+8. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+9. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+10. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+11. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+12. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-14. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-15. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-16. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-17. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-18. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-19. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-20. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-21. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-22. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-23. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-24. [ ] [Indented JSON](spec/0028-indented-json.md)
-25. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-26. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-27. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-28. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-29. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-30. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-31. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-32. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-33. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-34. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-35. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-36. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-37. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-38. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-39. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-40. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-41. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-42. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-43. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-44. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-45. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-46. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-47. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-48. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-49. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
-50. [ ] [JSON Lines](spec/0055-json-lines.md)
-51. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-52. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-53. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-54. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-55. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-56. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-57. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-58. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+13. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+14. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+15. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+16. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+17. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+18. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+19. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+20. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+21. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+22. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+23. [ ] [Indented JSON](spec/0028-indented-json.md)
+24. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+25. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+26. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+27. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+28. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+29. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+30. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+31. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+32. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+33. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+34. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+35. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+36. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+37. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+38. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+39. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+40. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+41. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+42. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+43. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+44. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+45. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+46. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+47. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+48. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
+49. [ ] [JSON Lines](spec/0055-json-lines.md)
+50. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+51. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+52. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+53. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+54. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+55. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+56. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+57. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
 
 [Back to summary](#summary)

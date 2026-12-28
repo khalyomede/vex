@@ -55,7 +55,7 @@ function (webhook: Webhook) is_genuine(): Boolean {
 }
 
 function (text: String) to_signature(): Result<Bytes, ConversionError> {
-    return Bytes.from_hex(text = text)
+    return text.parse_hex()
 }
 
 // The published examples of RFC 4231, without the one that is cut to 16 bytes.

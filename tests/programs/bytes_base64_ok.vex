@@ -1,0 +1,195 @@
+platform console
+
+from vex import Base64Format
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Form {
+    format: Base64Format
+}
+
+type Letters {
+    count: Integer
+}
+
+function (form: Form) read(text: String): String {
+    return match text.parse_base64(format = form.format) {
+        Result.Ok(bytes: Bytes) -> match bytes.is_empty() {
+            Boolean.True -> "empty"
+            Boolean.False -> bytes.to_hex()
+        }
+        Result.Error -> "no"
+    }
+}
+
+// What is written must be read back as the same bytes.
+function (form: Form) written(bytes: Bytes): String {
+    variable text: String = bytes.to_base64(format = form.format)
+
+    return match text.parse_base64(format = form.format) {
+        Result.Ok(read: Bytes) -> match read.equals(value = bytes) {
+            Boolean.True -> text
+            Boolean.False -> "other bytes"
+        }
+        Result.Error -> "not read"
+    }
+}
+
+// The start of the source: no byte, 1 byte, and so on until all of them.
+function (form: Form) all(source: Bytes, length: Integer, texts: List<String>): Result<List<String>, OverflowError> {
+    return match source.slice(start = 0, length = length) {
+        Maybe.Some(part: Bytes) -> {
+            variable next: Integer = try length.plus(value = 1)
+            variable text: String = form.written(bytes = part)
+
+            return again form.all(source = source, length = next, texts = texts.append(value = text))
+        }
+        Maybe.None -> Result.Ok(value = texts)
+    }
+}
+
+function (form: Form) digest(source: Bytes): String {
+    return match form.all(source = source, length = 0, texts = List<String>()) {
+        Result.Ok(texts: List<String>) -> texts.join(separator = " ").to_bytes().to_sha256().to_hex()
+        Result.Error -> "too long"
+    }
+}
+
+function (letters: Letters) grown(bytes: Bytes): Bytes {
+    return match bytes.length().is_less_than(value = letters.count) {
+        Boolean.True -> {
+            return again letters.grown(bytes = bytes.append(value = "abcdefghij".to_bytes()))
+        }
+        Boolean.False -> bytes
+    }
+}
+
+variable standard: Form = Form(format = Base64Format.Standard)
+variable url: Form = Form(format = Base64Format.Url)
+
+// The published examples of RFC 4648, then the two digits that are not the same in both forms,
+// and the 64 digits in order.
+variable examples: List<Bytes> = [
+    "".to_bytes(),
+    "f".to_bytes(),
+    "fo".to_bytes(),
+    "foo".to_bytes(),
+    "foob".to_bytes(),
+    "fooba".to_bytes(),
+    "foobar".to_bytes(),
+    Bytes(value = [251, 255, 254]),
+    Bytes(value = [0, 0, 0, 0]),
+    Bytes(value = [255]),
+    Bytes(value = [0, 16, 131, 16, 81, 135, 32, 146, 139, 48, 211, 143, 65, 20, 147, 81, 85, 151, 97, 150, 155, 113, 215, 159, 130, 24, 163, 146, 89, 167, 162, 154, 171, 178, 219, 175, 195, 28, 179, 211, 93, 183, 227, 158, 187, 243, 223, 191])
+]
+
+variable standard_examples: String = examples.map(with = function (bytes: Bytes): String {
+    return Form(format = Base64Format.Standard).written(bytes = bytes)
+}).join(separator = ", ")
+
+variable url_examples: String = examples.map(with = function (bytes: Bytes): String {
+    return Form(format = Base64Format.Url).written(bytes = bytes)
+}).join(separator = ", ")
+
+// 128 bytes that look like random ones.
+variable first_half: Bytes = "a".to_bytes().to_sha256().append(value = "b".to_bytes().to_sha256())
+variable second_half: Bytes = "c".to_bytes().to_sha256().append(value = "d".to_bytes().to_sha256())
+variable source: Bytes = first_half.append(value = second_half)
+variable standard_digest: String = standard.digest(source = source)
+variable url_digest: String = url.digest(source = source)
+
+// Spaces, a missing =, one too many, one in the middle, the other form, bits that are not 0.
+variable standard_texts: String = [
+    "YWJj",
+    "YQ==",
+    "YWE=",
+    "+/+/",
+    "",
+    " YWJj",
+    "YWJj ",
+    "YW Jj",
+    "YWI",
+    "YQ=",
+    "YQ",
+    "Y",
+    "YQ===",
+    "YWJj=",
+    "YWJj====",
+    "YQ==YQ==",
+    "Y=Jj",
+    "=",
+    "==",
+    "====",
+    "Y===",
+    "-_-_",
+    "YR==",
+    "YWF=",
+    "YWJé",
+    "é"
+].map(with = function (text: String): String {
+    return Form(format = Base64Format.Standard).read(text = text)
+}).join(separator = " ")
+
+variable url_texts: String = [
+    "YWJj",
+    "YQ",
+    "YWE",
+    "-_-_",
+    "",
+    "YQ==",
+    "YWE=",
+    "YWJj ",
+    "Y",
+    "YWJjY",
+    "+/+/",
+    "YR",
+    "YWF",
+    "YWJé",
+    "é"
+].map(with = function (text: String): String {
+    return Form(format = Base64Format.Url).read(text = text)
+}).join(separator = " ")
+
+// Base64 on several lines is refused, until its line breaks are removed.
+variable lines: String = """
+    Zm9v
+    YmFy
+    """
+
+variable line_break: String = """
+
+
+    """
+
+variable broken: String = standard.read(text = lines)
+variable joined: String = standard.read(text = lines.split(separator = line_break).join(separator = ""))
+
+// They grow in place, in a block that has room for more: only their own bytes are written.
+variable grown: Bytes = Letters(count = 100000).grown(bytes = Bytes(value = [33]))
+variable count: Integer = grown.length()
+variable grown_digest: String = standard.written(bytes = grown).to_bytes().to_sha256().to_hex()
+
+variable printed: Result<Nothing, OutputError> = await Output.log(message = """
+    ${standard_examples}
+    ${url_examples}
+    ${standard_digest}
+    ${url_digest}
+    ${standard_texts}
+    ${url_texts}
+    ${broken}, ${joined}
+    ${count} bytes: ${grown_digest}
+    """)
+
+return match printed {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

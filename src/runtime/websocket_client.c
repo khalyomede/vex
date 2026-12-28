@@ -103,7 +103,7 @@ __attribute__((cold)) static int vex_ws_open_step(vex_Frame *f) {
     unsigned char random[16];
     char key[29];
     vex_random_fill(random, 16);
-    vex_ws_base64(random, 16, key);
+    vex_base64_write(random, 16, 1, key);
     vex_ws_accept(key, F->accept);
     const char *out = vex_concat(7, "GET ", F->to.target, " HTTP/1.1\r\nhost: ", F->to.authority, "\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: ", key, "\r\n\r\n");
     F->out_len = strlen(out);

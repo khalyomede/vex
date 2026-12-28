@@ -51,7 +51,7 @@ function (mask: Mask) on(bytes: Bytes): String {
 }
 
 function (digits: Digits) read(): String {
-    return match Bytes.from_hex(text = digits.text) {
+    return match digits.text.parse_hex() {
         Result.Ok(bytes: Bytes) -> bytes.to_hex()
         Result.Error -> "no"
     }

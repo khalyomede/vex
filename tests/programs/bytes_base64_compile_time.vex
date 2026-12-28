@@ -1,0 +1,23 @@
+platform console
+
+from vex import Base64Format
+from vex import Bytes
+from vex import ConversionError
+from vex import Result
+from vex import String
+
+// Checked while compiling, since its text is written in the code.
+type Certificate {
+    content: Bytes
+}
+
+function Certificate.new(text: String): Result<Certificate, ConversionError> {
+    variable content: Bytes = try text.parse_base64(format = Base64Format.Standard)
+
+    return Result.Ok(value = Certificate { content = content })
+}
+
+variable right: Certificate = Certificate(text = "+/+/")
+variable wrong: Certificate = Certificate(text = "-_-_")
+
+return 0

@@ -143,7 +143,7 @@ static const char *vex_Bytes_to_hex(vex_Bytes a) {
 }
 /* The bytes that a text writes with two hexadecimal digits each, in lowercase or in capitals,
    or a ConversionError when it holds anything else. */
-static Result_Bytes_Error vex_Bytes_from_hex(const char *a) {
+static Result_Bytes_Error vex_String_parse_hex(const char *a) {
   size_t digits = strlen(a);
   unsigned char *items = vex_alloc(digits / 2);
   int wrong = digits % 2;

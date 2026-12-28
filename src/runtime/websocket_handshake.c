@@ -1,5 +1,5 @@
 /* WebSockets: the key a client sends, and what answers it.
-   Needs: system.h alone. */
+   Needs: base64.c. */
 #include "websocket.h"
 
 
@@ -35,30 +35,16 @@ static void vex_ws_sha1(const unsigned char *data, size_t n, unsigned char out[2
   }
   for (int i = 0; i < 20; i++) out[i] = (unsigned char)(h[i / 4] >> (24 - 8 * (i % 4)));
 }
-static const char vex_ws_digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-static void vex_ws_base64(const unsigned char *p, size_t n, char *out) {
-  size_t k = 0;
-  for (size_t i = 0; i < n; i += 3) {
-    uint32_t v = (uint32_t)p[i] << 16 | (i + 1 < n ? (uint32_t)p[i + 1] << 8 : 0) | (i + 2 < n ? p[i + 2] : 0);
-    out[k++] = vex_ws_digits[v >> 18];
-    out[k++] = vex_ws_digits[v >> 12 & 63];
-    out[k++] = i + 1 < n ? vex_ws_digits[v >> 6 & 63] : '=';
-    out[k++] = i + 2 < n ? vex_ws_digits[v & 63] : '=';
-  }
-  out[k] = 0;
-}
 /* What answers this key. */
 static void vex_ws_accept(const char *key, char out[29]) {
   char joined[64];
   unsigned char hash[20];
   snprintf(joined, sizeof joined, "%.24s258EAFA5-E914-47DA-95CA-C5AB0DC85B11", key);
   vex_ws_sha1((const unsigned char *)joined, strlen(joined), hash);
-  vex_ws_base64(hash, 20, out);
+  vex_base64_write(hash, 20, 1, out);
 }
-/* A key is 16 bytes in base64: 22 digits, the last one with its 4 low bits at 0, then "==". */
+/* A key is 16 bytes in base64. */
 static int vex_ws_key_ok(const char *key) {
-  if (strlen(key) != 24 || key[22] != '=' || key[23] != '=') return 0;
-  for (int i = 0; i < 22; i++)
-    if (!strchr(vex_ws_digits, key[i])) return 0;
-  return ((strchr(vex_ws_digits, key[21]) - vex_ws_digits) & 15) == 0;
+  unsigned char bytes[20];
+  return strlen(key) == 24 && vex_base64_read(key, 24, 1, bytes) == 16;
 }

@@ -13,11 +13,11 @@ The result is too large for its type.
 0001-01-02T00:00:00Z is 0001-01-02T00:00:00, 0001-01-02T00:00:00Z
 0001-01-02T00:00:00Z is 0001-01-01T08:03:52, 0001-01-02T00:00:00Z
 0001-01-02T00:00:00Z is 0001-01-02T15:13:42, 0001-01-02T00:00:00Z
-The value cannot be converted: a text that is not a number, a date, a time, a timezone or hexadecimal digits, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
+The value cannot be converted: a text that is not a number, a date, a time, a timezone, hexadecimal digits or base64, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
 9999-12-30T23:59:59.999999Z is 9999-12-30T23:59:59.999999, 9999-12-30T23:59:59.999999Z
 9999-12-30T23:59:59.999999Z is 9999-12-31T13:59:59.999999, 9999-12-30T23:59:59.999999Z
 9999-12-30T23:59:59.999999Z is 9999-12-30T12:59:59.999999, 9999-12-30T23:59:59.999999Z
-The value cannot be converted: a text that is not a number, a date, a time, a timezone or hexadecimal digits, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
+The value cannot be converted: a text that is not a number, a date, a time, a timezone, hexadecimal digits or base64, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.
 The result is too large for its type.
 9999-12-30T10:00:00Z
 The result is too large for its type.

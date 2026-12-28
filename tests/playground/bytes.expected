@@ -4,10 +4,12 @@ left: todos 0, errors 0, unused names 0
 == run ==
 200001 bytes, 200, none, 200000, c800c8
 true, 80
+266668 characters, true
 exit 0
 left: todos 0, errors 0, unused names 0
 == run again ==
 200001 bytes, 200, none, 200000, c800c8
 true, 80
+266668 characters, true
 exit 0
 left: todos 0, errors 0, unused names 0

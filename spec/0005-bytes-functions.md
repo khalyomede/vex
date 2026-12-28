@@ -30,7 +30,7 @@ variable first_zero: Maybe<Integer> = message.position_of(value = Bytes(value = 
 variable written: Result<Bytes, ConversionError> = 256.to_bytes(format = IntegerFormat.Unsigned32, order = ByteOrder.BigEndian)
 
 // Result.Ok(value = Bytes(value = [0, 16, 255]))
-variable key: Result<Bytes, ConversionError> = Bytes.from_hex(text = "0010ff")
+variable key: Result<Bytes, ConversionError> = "0010ff".parse_hex()
 ```
 
 ## API
@@ -51,7 +51,7 @@ enumerable ByteOrder {
 }
 
 function (number: Integer) to_bytes(format: IntegerFormat, order: ByteOrder): Result<Bytes, ConversionError>
-function Bytes.from_hex(text: String): Result<Bytes, ConversionError>
+function (text: String) parse_hex(): Result<Bytes, ConversionError>
 
 function (bytes: Bytes) integer_at(index: Integer, format: IntegerFormat, order: ByteOrder): Maybe<Integer>
 function (bytes: Bytes) slice(start: Integer, length: Integer): Maybe<Bytes>
@@ -69,7 +69,7 @@ function (bytes: Bytes) xor(value: Bytes): Result<Bytes, DifferentLengthsError>
 - **`slice` never gives less than asked.** A length of 0 gives no bytes, also right at the end.
 - **`position_of` finds one byte or several in a row**, like the 0 that ends a name, or the two bytes of a line break. It starts looking at `start`, but the position it gives is counted from the first byte, so it can go straight to `slice`. Bytes that are empty are found at `start`, as an empty text is by `contains`.
 - **`xor` needs two values of the same length**, and gives a `DifferentLengthsError` otherwise.
-- **`from_hex` reads what `to_hex` writes, in lowercase or in capitals.** An odd number of digits, a space, a `0x` or any other character is a `ConversionError`. An empty text gives no bytes.
+- **`parse_hex` reads what `to_hex` writes, in lowercase or in capitals.** An odd number of digits, a space, a `0x` or any other character is a `ConversionError`. An empty text gives no bytes.
 
 ## Errors
 
@@ -77,7 +77,7 @@ Only `DifferentLengthsError` is new. `ConversionError` is what `Bytes.from_integ
 
 ## What programs must adapt
 
-`IntegerFormat`, `ByteOrder` and `DifferentLengthsError` become built-in names, and `Integer` has a new function, `to_bytes`. A type or a function of a program with one of these names needs another one. `Bytes` takes no functions of the program, so its new ones break nothing.
+`IntegerFormat`, `ByteOrder` and `DifferentLengthsError` become built-in names. `Integer` has a new function, `to_bytes`, and `String` has one too, `parse_hex`. A type or a function of a program with one of these names needs another one. `Bytes` takes no functions of the program, so its new ones break nothing.
 
 ## Speed
 

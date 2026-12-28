@@ -59,8 +59,9 @@
    A repeat is never dropped silently: to_set() and to_map() give a Result, and
    list.unique() drops repeats on purpose.
    Bytes, raw data: Bytes(value = [104, 105]) (numbers written in the code, from 0 to 255),
-   text.to_bytes() (UTF-8), Bytes.from_integers or Bytes.from_hex (a Result), with length,
-   is_empty, get, append, equals, to_integers, to_hex and to_string (UTF-8, a Result). For
+   text.to_bytes() (UTF-8), Bytes.from_integers, text.parse_hex() or text.parse_base64(format =)
+   (a Result), with length, is_empty, get, append, equals, to_integers, to_hex, to_base64
+   (format =), where a Base64Format says which form, and to_string (UTF-8, a Result). For
    protocols and file formats, integer_at reads a number on 2, 4 or 8 bytes, as an
    IntegerFormat and a ByteOrder say, and number.to_bytes writes one (a ConversionError when it
    does not fit); slice takes a part and position_of finds one (Maybe.None when it is not all
@@ -2542,7 +2543,7 @@ let builtin_messages =
     ("InvalidDateError", "The date does not exist: its month has no such day, or its year is not from 1 to 9999.");
     ("InvalidTimeError", "The time does not exist: a time goes from 00:00:00 to 23:59:59.999999.");
     ("NegativePeriodError", "The period is negative: a period counts days, weeks, months or years, from 0.");
-    ("ConversionError", "The value cannot be converted: a text that is not a number, a date, a time, a timezone or hexadecimal digits, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
+    ("ConversionError", "The value cannot be converted: a text that is not a number, a date, a time, a timezone, hexadecimal digits or base64, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
     ("DestinationUnavailableError", "The output has no destination.");
@@ -2926,6 +2927,13 @@ let quantity_text name value unit = (if name = "Duration" then duration_text els
 let integer_formats = [ ("Unsigned16", (2, false)); ("Signed16", (2, true)); ("Unsigned32", (4, false)); ("Signed32", (4, true)); ("Signed64", (8, true)) ]
 let byte_orders = [ "BigEndian"; "LittleEndian" ]
 
+(* The 64 digits of each form of base64. Standard also ends with =, to have groups of four. *)
+let base64_formats =
+  [
+    ("Standard", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/");
+    ("Url", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_");
+  ]
+
 (* Built-in unions, available everywhere like the built-in errors. *)
 let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
@@ -2954,17 +2962,17 @@ let date_names =
   [ "Date"; "Time"; "DateTime"; "Period"; "Instant"; "Month"; "Weekday"; "PeriodUnit"; "Timezone"; "MissingDayError"; "SkippedTimeError"; "RepeatedTimeError" ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
 let () =
   let declared =
-    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Tcp" ]
+    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Tcp" ]
     @ List.filter (fun n -> n <> "Instant") date_names
   in
   built_in_type := (fun n -> List.mem n builtin_types || List.mem n importable);
@@ -3354,6 +3362,9 @@ let methods =
     (T_symbol, "codes", [], T_list T_integer);
     (* Bytes are raw data, each byte from 0 to 255. A text gives its UTF-8 bytes. *)
     (T_string, "to_bytes", [], T_bytes);
+    (* What to_hex and to_base64 write: a ConversionError for anything else. *)
+    (T_string, "parse_hex", [], T_result (T_bytes, T_error "ConversionError"));
+    (T_string, "parse_base64", [ ("format", T_enum "Base64Format") ], T_result (T_bytes, T_error "ConversionError"));
     (T_bytes, "length", [], T_integer);
     (T_bytes, "is_empty", [], T_boolean);
     (T_bytes, "get", [ ("index", T_integer) ], T_maybe T_integer);
@@ -3373,6 +3384,8 @@ let methods =
     (T_bytes, "to_integers", [], T_list T_integer);
     (* Two lowercase digits a byte: [104, 105] is "6869". *)
     (T_bytes, "to_hex", [], T_string);
+    (* Four digits for each three bytes. *)
+    (T_bytes, "to_base64", [ ("format", T_enum "Base64Format") ], T_string);
     (* 32 bytes that stand for these ones. *)
     (T_bytes, "to_sha256", [], T_bytes);
     (* The same, but only someone who knows the key can make them. *)
@@ -3547,7 +3560,7 @@ let static_functions = function
   | "Test" -> [ "run" ]
   | "Assert" -> [ "true"; "false"; "equal"; "fail" ]
   | "Path" -> [ "from_parts" ]
-  | "Bytes" -> [ "from_integers"; "from_hex" ]
+  | "Bytes" -> [ "from_integers" ]
   | "Symbol" -> [ "from_codes" ]
   | "Tls" -> [ "system"; "trusting" ]
   | _ -> []
@@ -4212,7 +4225,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   List.iter
     (fun (n, vs) -> Hashtbl.add u.enums n { uname = n; upos = no_pos; members = []; variants = List.map (fun v -> (v, no_pos)) vs; uimplements = [] })
     (List.map (fun (n, units) -> (n ^ "Unit", List.map fst units)) quantities
-    @ [ ("IntegerFormat", List.map fst integer_formats); ("ByteOrder", byte_orders); ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers);
+    @ [ ("IntegerFormat", List.map fst integer_formats); ("ByteOrder", byte_orders); ("Base64Format", List.map fst base64_formats); ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers);
         ("Month", months); ("Weekday", weekdays); ("PeriodUnit", period_units); ("Timezone", List.map (fun z -> z.z_variant) (Lazy.force timezones)) ]);
   u
 
@@ -5800,9 +5813,6 @@ and infer_desc ctx env e : Typed.desc * ty =
      from 0 to 255. *)
   | Static ("Bytes", "from_integers", args) ->
       built_in1 ctx env e "Bytes" "from_integers" ("integers", T_list T_integer) args (T_result (T_bytes, T_error "ConversionError"))
-  (* What to_hex writes, in capitals too: a ConversionError for anything else. *)
-  | Static ("Bytes", "from_hex", args) ->
-      built_in1 ctx env e "Bytes" "from_hex" ("text", T_string) args (T_result (T_bytes, T_error "ConversionError"))
   (* A path from its parts: ["tests", "a.txt"] is tests/a.txt. *)
   | Static ("Path", "from_parts", args) ->
       built_in1 ctx env e "Path" "from_parts" ("parts", T_list T_string) args (T_result (T_path, T_error "InvalidPathError"))
@@ -5828,7 +5838,8 @@ and infer_desc ctx env e : Typed.desc * ty =
       fail e.pos
         (if List.exists (fun (t, name, _, _) -> t = T_bytes && name = m) methods then
            sprintf "%s is a function of Bytes values, so it is called on a value: bytes.%s(...)." m m
-         else did_you_mean m (static_functions "Bytes") (sprintf "Bytes has no function \"%s\". Available: Bytes.from_integers(integers = <List<Integer>>), Bytes.from_hex(text = <String>), or Bytes(value = [104, 105])." m))
+         else did_you_mean m (static_functions "Bytes") (sprintf "Bytes has no function \"%s\". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).\n\
+                            To read a text, write: text.to_bytes(), text.parse_hex() or text.parse_base64(format = <Base64Format>)." m))
   | Static ("Symbol", m, _) ->
       unless_broken "Symbol" m;
       fail e.pos
@@ -9413,6 +9424,50 @@ let bytes_of_hex text =
   | bytes -> V_ok (v_bytes bytes)
   | exception Exit -> V_error (V_builtin_error "ConversionError")
 
+(* Base64, as in the C runtime (see src/runtime/base64.c). *)
+let base64_of format bytes =
+  let digits = List.assoc format base64_formats and length = String.length bytes in
+  let text = Buffer.create ((length + 2) / 3 * 4) in
+  let byte i = if i < length then Char.code bytes.[i] else 0 in
+  for group = 0 to ((length + 2) / 3) - 1 do
+    let i = 3 * group in
+    let v = (byte i lsl 16) lor (byte (i + 1) lsl 8) lor byte (i + 2) in
+    let digit shift = Buffer.add_char text digits.[(v lsr shift) land 63] in
+    let digit_of i shift = if i < length then digit shift else if format = "Standard" then Buffer.add_char text '=' in
+    digit 18;
+    digit 12;
+    digit_of (i + 1) 6;
+    digit_of (i + 2) 0
+  done;
+  Buffer.contents text
+
+(* The bytes that a text writes this way, or none when it holds anything else. *)
+let base64_read format text =
+  let worth = Array.make 256 64 in
+  String.iteri (fun i c -> worth.(Char.code c) <- i) (List.assoc format base64_formats);
+  let digit i = match worth.(Char.code text.[i]) with 64 -> raise Exit | n -> n in
+  let rec without_end most length = if most > 0 && length > 0 && text.[length - 1] = '=' then without_end (most - 1) (length - 1) else length in
+  let read () =
+    let length = String.length text in
+    if format = "Standard" && length land 3 <> 0 then raise Exit;
+    let digits = if format = "Standard" then without_end 2 length else length in
+    let rest = digits land 3 in
+    if rest = 1 then raise Exit;
+    let count = (digits / 4 * 3) + max 0 (rest - 1) in
+    let bytes = Bytes.create count in
+    for group = 0 to ((digits + 3) / 4) - 1 do
+      let digit k = let i = (4 * group) + k in if i < digits then digit i else 0 in
+      let v = (digit 0 lsl 18) lor (digit 1 lsl 12) lor (digit 2 lsl 6) lor digit 3 in
+      for k = 0 to 2 do
+        let i = (3 * group) + k and byte = (v lsr (16 - (8 * k))) land 255 in
+        (* Bits that no byte takes are always 0, or two texts would give the same bytes. *)
+        if i < count then Bytes.set bytes i (Char.chr byte) else if byte <> 0 then raise Exit
+      done
+    done;
+    Bytes.unsafe_to_string bytes
+  in
+  match read () with bytes -> Some bytes | exception Exit -> None
+
 (* SHA-256, as in the C runtime (see src/runtime/sha256.c). An int has 63 bits on a computer and
    32 in a browser, so it counts with Int32, which is the same in both. *)
 let sha256_constants =
@@ -9659,6 +9714,9 @@ let builtin_method rv m av =
   | V_string a, "to_string" -> V_string a
   | V_string a, "to_symbols" -> list_of (fun r -> V_symbol r) (symbols_of a)
   | V_string a, "to_bytes" -> v_bytes a
+  | V_string a, "parse_hex" -> bytes_of_hex a
+  | V_string a, "parse_base64" -> (
+      match base64_read (enum_arg av "format") a with Some bytes -> V_ok (v_bytes bytes) | None -> V_error (V_builtin_error "ConversionError"))
   | V_string a, "to_integer" -> (
       match if number_text false a then Int64.of_string_opt a else None with
       | Some n -> V_ok (V_int n)
@@ -9753,6 +9811,7 @@ let builtin_method rv m av =
   | V_bytes a, "to_hex" ->
       let digit i = let b = held_byte a (i / 2) in "0123456789abcdef".[if i mod 2 = 0 then b lsr 4 else b land 15] in
       V_string (String.init (2 * a.h_length) digit)
+  | V_bytes a, "to_base64" -> V_string (base64_of (enum_arg av "format") (held_text a))
   | V_bytes a, "to_sha256" -> v_bytes (Bytes.unsafe_to_string (sha256 a.h_block.b_data a.h_length))
   | V_bytes a, "to_hmac_sha256" -> v_bytes (Bytes.unsafe_to_string (hmac_sha256 ~key:(bytes_arg av "key") a.h_block.b_data a.h_length))
   | V_bytes a, "to_string" ->
@@ -10665,7 +10724,7 @@ and mark_stmts after ss : stmt list =
 let runtime_before_loop =
   String.concat ""
     Runtime.[
-      declared; output; numbers; texts; bytes; sha256; paths; files; directories; lines; input; writers; quantities; conversions;
+      declared; output; numbers; texts; bytes; sha256; base64; paths; files; directories; lines; input; writers; quantities; conversions;
       decimals; random; decimal_sums; maps; decimal_division; out_of_memory; number_texts; memory; frames; clock; dates; timezones;
     ]
 
@@ -11212,6 +11271,7 @@ let common_types out =
       T_enum "Rounding";
       T_enum "IntegerFormat";
       T_enum "ByteOrder";
+      T_enum "Base64Format";
       T_list T_string;
       T_result (T_symbol, T_error "ConversionError");
       T_result (T_bytes, T_error "ConversionError");
@@ -12397,9 +12457,6 @@ and gen_static fn e n m args =
       let l = fresh fn and r = fresh fn in
       sprintf "({ vex_List_Integer %s = %s; __auto_type %s = vex_Bytes_from_integers(%s); %s%s; })" l (gen fn a.value) r l
         (release fn (T_list T_integer) l) r
-  | "Bytes", "from_hex", [ a ] ->
-      let text = fresh fn and r = fresh fn in
-      sprintf "({ const char *%s = %s; __auto_type %s = vex_Bytes_from_hex(%s); %s%s; })" text (gen fn a.value) r text (release fn T_string text) r
   | "Test", "run", [ a ] ->
       test_runner fn.out;
       sprintf "vex_test_run(%s)" (gen fn a.value)
@@ -14949,25 +15006,10 @@ let ws_sha1 text =
   done;
   String.init 20 (fun i -> Char.chr ((h.(i / 4) lsr (24 - (8 * (i mod 4)))) land 255))
 
-let ws_digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+let ws_accept key = base64_of "Standard" (ws_sha1 (key ^ "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
 
-let ws_base64 s =
-  let n = String.length s in
-  let at i = if i < n then Char.code s.[i] else 0 in
-  String.concat ""
-    (List.init ((n + 2) / 3) (fun j ->
-         let i = j * 3 in
-         let v = (at i lsl 16) lor (at (i + 1) lsl 8) lor at (i + 2) in
-         let d k = String.make 1 ws_digits.[(v lsr k) land 63] in
-         d 18 ^ d 12 ^ (if i + 1 < n then d 6 else "=") ^ if i + 2 < n then d 0 else "="))
-
-let ws_accept key = ws_base64 (ws_sha1 (key ^ "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
-
-let ws_key_ok key =
-  String.length key = 24
-  && String.sub key 22 2 = "=="
-  && String.for_all (String.contains ws_digits) (String.sub key 0 22)
-  && String.index ws_digits key.[21] land 15 = 0
+(* A key is 16 bytes in base64. *)
+let ws_key_ok key = String.length key = 24 && match base64_read "Standard" key with Some bytes -> String.length bytes = 16 | None -> false
 
 let ws_new ~client ~max ~ping stop =
   let place () = { items = Queue.create (); capacity = 1L; receivers = By_order.empty; senders = By_order.empty } in
@@ -16443,7 +16485,7 @@ let ws_open url tls ~max ~ping within (handler : web_socket -> unit) =
     let* address = Option.to_result ~none:(`Named "InvalidWebSocketUrlError") address in
     let* fd = Result.map_error (fun name -> `Named name) (http_dial address.a_host address.a_port until) in
     ctl.cleanup <- (fun () -> http_close fd);
-    let key = ws_base64 (!random_source 16) in
+    let key = base64_of "Standard" (!random_source 16) in
     let ask =
       sprintf "GET %s HTTP/1.1\r\nhost: %s\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: %s\r\n\r\n" address.a_target address.a_authority key
     in
@@ -16927,7 +16969,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_bytes h, "to_integers" ->
         read (2 * h.h_length);
         build ~each:64 h.h_length
-    | V_bytes h, "to_sha256" -> read h.h_length
+    | V_string s, ("parse_hex" | "parse_base64") -> read (String.length s)
+    | V_bytes h, ("to_sha256" | "to_base64") -> read h.h_length
     | V_bytes h, "to_hmac_sha256" -> read (h.h_length + (bytes_arg av "key").h_length)
     | V_map _, "entries" -> read (size rv); build ~each:144 (size rv)
     (* What it already has is shared, but for a few arrays: see Items. *)
@@ -17711,13 +17754,6 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         let within = total_of (eval env a.value) in
         Effect.perform (Wait (Time (limit_end within)));
         V_nothing
-    | "Bytes", "from_hex", [ a ] -> (
-        match eval env a.value with
-        | V_string s ->
-            read (String.length s);
-            build (String.length s / 2);
-            bytes_of_hex s
-        | _ -> failwith "Bytes.from_hex")
     | ("Symbol" | "Bytes" | "Path"), _, [ a ] -> (
         let items, count = match eval env a.value with V_list (items, n) -> (items, n) | _ -> failwith m in
         read count;

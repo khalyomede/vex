@@ -67,6 +67,7 @@ RESULT(Maybe_InputLine, vex_Maybe_InputLine);
 TAG(Rounding);
 TAG(IntegerFormat);
 TAG(ByteOrder);
+TAG(Base64Format);
 
 /* Quantities (see quantities in vexc.ml): their units are counted from 1. */
 #define QUANTITY(Name) \

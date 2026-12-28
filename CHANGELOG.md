@@ -19,10 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`Tls`**, to trust other certificates: `HttpRequest(..., tls = tls)`, with `Tls.trusting(certificates = ...)` for yours. `tls` may be left out, and is then `Tls.system()`, those of the computer.
 - **`Tcp`**, to speak any protocol: `Tcp(host = "localhost", port = 6379).connect(within = ...)` gives a `TcpConnection` that sends and receives `Bytes`. It can wait for a number of bytes, or up to a byte like the end of a line, and `secure` starts TLS, also in the middle of a connection. It closes after its last use.
 - **Numbers in `Bytes`**: `bytes.integer_at(...)` reads a number written on 2, 4 or 8 bytes, and `number.to_bytes(...)` writes one. The format and the order of the bytes are always said, like `IntegerFormat.Unsigned32` and `ByteOrder.BigEndian`.
-- **Parts of `Bytes`**: `slice` takes one, `position_of` finds one byte or several in a row, `xor` combines two values, and `Bytes.from_hex` reads what `to_hex` writes.
+- **Parts of `Bytes`**: `slice` takes one, `position_of` finds one byte or several in a row, `xor` combines two values, and `text.parse_hex()` reads what `to_hex` writes.
 - **`Bytes` put together from many parts**: `append` adds to them in place when nothing else uses them, instead of copying them each time. On a Mac, 800 parts of 64 KB take 6 ms instead of 2.6 s, and 100,000 parts of 10 bytes take 0.7 ms instead of 0.76 s. They grow in place with `--run` and in the playground too.
 - **SHA-256**: `bytes.to_sha256()` gives the 32 bytes that stand for any data, to see whether it changed. It needs no OpenSSL, and also works in the playground. On a Mac, 64 MB take 0.14 s.
 - **Signatures**: `bytes.to_hmac_sha256(key = ...)` signs a message with a secret key, to check a webhook for example. `equals` on two `Bytes` now always reads them to the end, so its time does not help anyone to guess a signature.
+- **Base64**: `bytes.to_base64(format = ...)` writes any bytes as a text, and `text.parse_base64(format = ...)` reads it. The form is always said: `Base64Format.Standard`, or `Base64Format.Url` for URLs and tokens. Reading skips nothing: a space or a line break is an error. On a Mac, 64 MB take 20 ms each way.
 - **Redirects**, for a request that asks for them: `request.with_redirects(maximum = 5)`. When following one would change your request, or send a password or a cookie to another server, you get a `RedirectError` that says so.
 
 ### Changed
@@ -30,10 +31,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`duration.to_microseconds()` replaces `to_milliseconds()`**, which would now drop digits. Divide it by 1,000 to get milliseconds.
 - **`size.to_string()` replaces `size.to_text()`** on a `FileSize`. The text is the same.
 - **The longest `Duration` is 292,000 years**, instead of 292 million.
-- **New built-in names**: `Date`, `Time`, `DateTime`, `Instant`, `Period`, `PeriodUnit`, `Month`, `Weekday`, `Timezone`, `Stopwatch`, `Tls`, `Tcp`, `TcpConnection`, `TcpConnectError`, `TcpError`, `ConnectionBusyError`, `RedirectError`, `IntegerFormat`, `ByteOrder`, `DifferentLengthsError`, and the errors of dates and times and of TLS. A type of yours with one of these names needs another one.
+- **New built-in names**: `Date`, `Time`, `DateTime`, `Instant`, `Period`, `PeriodUnit`, `Month`, `Weekday`, `Timezone`, `Stopwatch`, `Tls`, `Tcp`, `TcpConnection`, `TcpConnectError`, `TcpError`, `ConnectionBusyError`, `RedirectError`, `IntegerFormat`, `ByteOrder`, `Base64Format`, `DifferentLengthsError`, and the errors of dates and times and of TLS. A type of yours with one of these names needs another one.
 - **Building `vexc` needs OpenSSL 3**: `libssl-dev` on Debian and Ubuntu, `openssl@3` with Homebrew on a Mac. A program needs it too when it sends an `HttpRequest`, opens a `WebSocketRequest`, connects a `Tcp` or calls `Tls.trusting`, also where it runs. A program that is only a server does not.
 - **`HttpError` and `WebSocketConnectError` have more errors**: `CertificateError`, `TlsProtocolError` and `ConnectionLostError`, and `RedirectError` for `HttpError`. A `match` with an arm for each error needs the new ones.
-- **`Integer` and `String` have new functions**: `to_month` and `to_bytes` for `Integer`, `to_date`, `to_time`, `to_date_time`, `to_instant` and `to_timezone` for `String`. A function of yours with one of these names needs another one.
+- **`Integer` and `String` have new functions**: `to_month` and `to_bytes` for `Integer`, `to_date`, `to_time`, `to_date_time`, `to_instant`, `to_timezone`, `parse_hex` and `parse_base64` for `String`. A function of yours with one of these names needs another one.
 
 ### Fixed
 
