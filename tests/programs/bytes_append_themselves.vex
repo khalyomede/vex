@@ -1,0 +1,36 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+type Doubled {
+    length: Integer
+}
+
+// The same bytes on both sides, in a loop: the C compiler has nothing to warn about.
+function (doubled: Doubled) reached_from(bytes: Bytes): Bytes {
+    return match bytes.length().is_less_than(value = doubled.length) {
+        Boolean.True -> {
+            return again doubled.reached_from(bytes = bytes.append(value = bytes))
+        }
+        Boolean.False -> bytes
+    }
+}
+
+// Twice the same length: the C compiler then makes a function for this one only.
+variable first: Bytes = Doubled(length = 16).reached_from(bytes = Bytes(value = [1, 2, 3]))
+variable second: Bytes = Doubled(length = 16).reached_from(bytes = Bytes(value = [1, 2, 3]))
+variable hex: String = first.to_hex()
+variable same: Boolean = first.equals(value = second)
+variable printed: Result<Nothing, OutputError> = await Output.log(message = "${hex}, ${same}")
+
+return match printed {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

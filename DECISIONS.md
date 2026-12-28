@@ -150,6 +150,10 @@ All of 2026-12-28. [Their spec](spec/0005-bytes-functions.md) has the rules.
 - **`append` grows in place**, like for a list, also with `vexc --run`: a connection read until its end took 2.6 s for 50 MB. Refused: a `slice` that shares the memory, since a small part would keep a large message alive.
 - **No floats yet** on 4 and 8 bytes: PostgreSQL sends its numbers as texts. They can come with a real use.
 - **SHA-256 is `bytes.to_sha256()`**, and only on `Bytes`, in [its spec](spec/0006-sha-256.md): a text says how it becomes bytes first. It is written in the runtime, so it needs no OpenSSL. Refused for now: SHA-512, until something needs it. Refused: SHA-1 and MD5, which are broken.
+- **HMAC is `bytes.to_hmac_sha256(key = ...)`**, in [its spec](spec/0007-hmac.md).
+- **`equals` on `Bytes` always reads them to the end**, so its time does not tell where two signatures differ. The compiler cannot know which `Bytes` are a signature, once they went through a field or a function, and 32 bytes take as long as before. Replaced: `has_hmac_sha256`, a function to remember. Refused: a check that lasts a minimum time, which makes each one slower and still shows what is longer.
+- **`equals` on a `String` still stops at the first difference**: texts are compared everywhere, and rarely secret. The README says to compare signatures as `Bytes`.
+- **PBKDF2 stays inside `vexc`**, for the client of PostgreSQL only, and is written with it. Public, it would be the only function for passwords, and `rounds = 1` would compile. Made well, it blocks the other tasks: 600,000 rounds take 175 ms on a Mac. It can become public later, but taking it back would break programs.
 
 ## Formatting and comments
 
@@ -325,7 +329,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 
 The details are in the [specs](spec/README.md). These are the choices already made:
 
-- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it. Next are `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs PBKDF2 and an XOR on `Bytes`, so both are added. Replaced: one `Sql` type with a `SqlDriver`.
+- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it. Next are `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
 - **`Secret`** (0.4, 2026-12-28) comes before `PostgreSql`: a password that starts as a `String` could only change by breaking programs.
 - **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4, after `PostgreSql`, which decides how `vexc` holds a type written in Vex. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
 - **Storing passwords** (2026-12-28) is an item of its own, in [its spec](spec/0066-storing-passwords.md): it needs a function that is slow on purpose, like Argon2id. Refused: SHA-256 for this, which is made to be fast.

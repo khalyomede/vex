@@ -1,0 +1,10 @@
+platform console
+
+from vex import Bytes
+
+// A key is always given, and it is bytes: a text says how it becomes some first.
+variable no_key: Bytes = "abc".to_bytes().to_hmac_sha256()
+variable text_key: Bytes = "abc".to_bytes().to_hmac_sha256(key = "Jefe")
+variable from_text: Bytes = "abc".to_hmac_sha256(key = "Jefe".to_bytes())
+
+return 0

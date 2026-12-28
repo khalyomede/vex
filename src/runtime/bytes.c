@@ -113,8 +113,19 @@ static Result_Bytes_Error vex_Bytes_xor(vex_Bytes a, vex_Bytes b) {
   for (int64_t i = 0; i < a.length; i++) items[i] = a.items[i] ^ b.items[i];
   return (Result_Bytes_Error){ 1, { a.length, items }, (VexError){ 0, 0, 0 } };
 }
+/* It reads them to the end, also when the first byte differs. memcmp stops there, and the time it
+   takes then helps to guess a signature, byte after byte. */
 static int vex_Bytes_equals(vex_Bytes a, vex_Bytes b) {
-  return a.length == b.length && memcmp(a.items, b.items, (size_t)a.length) == 0;
+  uint64_t different = 0, x, y;
+  int64_t i = 0;
+  if (a.length != b.length) return 0;
+  for (; i + 8 <= a.length; i += 8) {
+    memcpy(&x, a.items + i, 8);
+    memcpy(&y, b.items + i, 8);
+    different |= x ^ y;
+  }
+  for (; i < a.length; i++) different |= a.items[i] ^ b.items[i];
+  return different == 0;
 }
 static vex_List_Integer vex_Bytes_to_integers(vex_Bytes a) {
   int64_t *items = vex_alloc((size_t)a.length * sizeof *items);

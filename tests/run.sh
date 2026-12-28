@@ -206,9 +206,10 @@ stopped() {
 
 # result <folder> <file> [<option>]: compiles the file inside the folder, with the option of
 # vexc when there is one, and prints the compiler's message, or the program's output and
-# exit code.
+# exit code. A warning of the C compiler comes first: nobody should see one.
 result() {
   out=$(cd "$1" && vexc $3 "$2" 2>&1)
+  echo "$out" | grep ' warning: '
   binary="$1/${2%.vex}"
   if [ -x "$binary" ] && stopping "$1" "$2"; then
     rm -f "$work/alive"

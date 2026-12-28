@@ -114,6 +114,8 @@ async function (database: PostgreSql) transaction<T, E>(within: Duration, run: a
 ## How it is built
 
 - **Written in Vex**, on `Tcp`, and put inside `vexc` like the C runtime is. The same code then runs compiled and with `--run`. It would be the first built-in type written in Vex, so how `vexc` holds it is part of this work.
+- **PBKDF2 comes with it**, inside `vexc` and not public: see [0007](0007-hmac.md), whose code already keeps a mixed key apart. The 4,096 rounds that PostgreSQL asks for by default take 1.2 ms on a Mac.
+- **The rounds have a limit.** The server chooses how many, and PBKDF2 blocks the other tasks: a false server could ask for billions of them. The limit is to choose, and past it the connection fails.
 - **The versions of PostgreSQL that its team still supports**, with version 3 of its protocol.
 - **The playground has no network**: a query stops the program with a message.
 

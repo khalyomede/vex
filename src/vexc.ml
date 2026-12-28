@@ -65,7 +65,8 @@
    IntegerFormat and a ByteOrder say, and number.to_bytes writes one (a ConversionError when it
    does not fit); slice takes a part and position_of finds one (Maybe.None when it is not all
    there), and xor needs two of the same length (DifferentLengthsError). to_sha256 gives the 32
-   bytes that stand for any. Not in "${...}".
+   bytes that stand for any, and to_hmac_sha256 those that only someone with the key can make.
+   equals always reads to the end, so its time says nothing. Not in "${...}".
    Path, File and Directory: Path(value = "src/main.vex") (checked while compiling), or
    text.to_path(), parts.to_path() and Path.from_parts (a Result, InvalidPathError), with
    join, equals and to_string. File(path =) and Directory(path =) take a Path and never
@@ -3374,6 +3375,8 @@ let methods =
     (T_bytes, "to_hex", [], T_string);
     (* 32 bytes that stand for these ones. *)
     (T_bytes, "to_sha256", [], T_bytes);
+    (* The same, but only someone who knows the key can make them. *)
+    (T_bytes, "to_hmac_sha256", [ ("key", T_bytes) ], T_bytes);
     (* Read as UTF-8: a ConversionError when they are not, or when one byte is 0, which no
        text holds. Since it can fail, Bytes never go inside "${...}". *)
     (T_bytes, "to_string", [], T_result (T_string, T_error "ConversionError"));
@@ -9363,7 +9366,20 @@ let held_part h start length = Bytes.sub_string h.h_block.b_data start length
 (* All of them. A full block is never written again, so it is given as it is. *)
 let held_text h = if h.h_length = Bytes.length h.h_block.b_data then Bytes.unsafe_to_string h.h_block.b_data else held_part h 0 h.h_length
 
-let held_equal a b = a.h_length = b.h_length && String.equal (held_text a) (held_text b)
+(* It reads them to the end, also when the first byte differs, as vex_Bytes_equals does and for the
+   same reason. *)
+let held_equal a b =
+  a.h_length = b.h_length
+  && begin
+       let x = a.h_block.b_data and y = b.h_block.b_data and different = ref 0l and rest = a.h_length land 3 in
+       for i = 0 to (a.h_length / 4) - 1 do
+         different := Int32.logor !different (Int32.logxor (Bytes.get_int32_ne x (4 * i)) (Bytes.get_int32_ne y (4 * i)))
+       done;
+       for i = a.h_length - rest to a.h_length - 1 do
+         different := Int32.logor !different (Int32.of_int (held_byte a i lxor held_byte b i))
+       done;
+       Int32.equal !different 0l
+     end
 
 let held_append a b =
   if b.h_length = 0 then a
@@ -9442,20 +9458,37 @@ let sha256_blocks state data blocks =
     List.iteri (fun i v -> state.(i) <- state.(i) + v) [ !a; !b; !c; !d; !e; !f; !g; !h ]
   done
 
-(* The 32 bytes of the first length bytes of data. *)
-let sha256 data length =
-  let state = [| 0x6a09e667l; 0xbb67ae85l; 0x3c6ef372l; 0xa54ff53al; 0x510e527fl; 0x9b05688cl; 0x1f83d9abl; 0x5be0cd19l |] in
+let sha256_start () = [| 0x6a09e667l; 0xbb67ae85l; 0x3c6ef372l; 0xa54ff53al; 0x510e527fl; 0x9b05688cl; 0x1f83d9abl; 0x5be0cd19l |]
+
+(* Mixes the first length bytes of data, after the whole blocks that the state already holds:
+   before is how many bytes these have. *)
+let sha256_end state ~before data length =
   sha256_blocks state data (length / 64);
   let rest = length mod 64 in
   let size = if rest < 56 then 64 else 128 in
   let last = Bytes.make size '\000' in
   Bytes.blit data (length - rest) last 0 rest;
   Bytes.set last rest '\x80';
-  Bytes.set_int64_be last (size - 8) (Int64.mul (Int64.of_int length) 8L);
+  Bytes.set_int64_be last (size - 8) (Int64.mul (Int64.of_int (before + length)) 8L);
   sha256_blocks state last (size / 64);
   let out = Bytes.create 32 in
   Array.iteri (fun i v -> Bytes.set_int32_be out (4 * i) v) state;
-  Bytes.unsafe_to_string out
+  out
+
+(* The 32 bytes of the first length bytes of data. *)
+let sha256 data length = sha256_end (sha256_start ()) ~before:0 data length
+
+(* Their HMAC: see src/runtime/sha256.c. *)
+let hmac_sha256 ~key data length =
+  let block = Bytes.make 64 '\000' in
+  if key.h_length > 64 then Bytes.blit (sha256 key.h_block.b_data key.h_length) 0 block 0 32
+  else Bytes.blit key.h_block.b_data 0 block 0 key.h_length;
+  let mixed_with n =
+    let state = sha256_start () in
+    sha256_blocks state (Bytes.map (fun c -> Char.chr (Char.code c lxor n)) block) 1;
+    state
+  in
+  sha256_end (mixed_with 0x5c) ~before:64 (sha256_end (mixed_with 0x36) ~before:64 data length) 32
 
 (* The number on several bytes from the place i, as an IntegerFormat and a ByteOrder say, or
    none when they are not all there. *)
@@ -9720,7 +9753,8 @@ let builtin_method rv m av =
   | V_bytes a, "to_hex" ->
       let digit i = let b = held_byte a (i / 2) in "0123456789abcdef".[if i mod 2 = 0 then b lsr 4 else b land 15] in
       V_string (String.init (2 * a.h_length) digit)
-  | V_bytes a, "to_sha256" -> v_bytes (sha256 a.h_block.b_data a.h_length)
+  | V_bytes a, "to_sha256" -> v_bytes (Bytes.unsafe_to_string (sha256 a.h_block.b_data a.h_length))
+  | V_bytes a, "to_hmac_sha256" -> v_bytes (Bytes.unsafe_to_string (hmac_sha256 ~key:(bytes_arg av "key") a.h_block.b_data a.h_length))
   | V_bytes a, "to_string" ->
       let a = held_text a in
       if String.is_valid_utf_8 a && not (String.contains a '\000') then V_ok (V_string a)
@@ -16894,6 +16928,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         read (2 * h.h_length);
         build ~each:64 h.h_length
     | V_bytes h, "to_sha256" -> read h.h_length
+    | V_bytes h, "to_hmac_sha256" -> read (h.h_length + (bytes_arg av "key").h_length)
     | V_map _, "entries" -> read (size rv); build ~each:144 (size rv)
     (* What it already has is shared, but for a few arrays: see Items. *)
     | (V_list _ | V_map _ | V_set _), ("append" | "with") -> read (min 32 (size rv))

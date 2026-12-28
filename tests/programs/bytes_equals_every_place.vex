@@ -1,0 +1,98 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+
+type Zeros {
+    last: Integer
+}
+
+type Found {
+    compared: Integer
+    mistakes: Integer
+}
+
+function (zeros: Zeros) of(length: Integer, filled: Bytes): Bytes {
+    return match filled.length().is_less_than(value = length) {
+        Boolean.True -> {
+            return again zeros.of(length = length, filled = filled.append(value = Bytes(value = [0])))
+        }
+        Boolean.False -> filled
+    }
+}
+
+function (found: Found) with_answer(right: Boolean): Result<Found, OverflowError> {
+    variable compared: Integer = try found.compared.plus(value = 1)
+
+    variable mistakes: Integer = match right {
+        Boolean.True -> found.mistakes
+        Boolean.False -> try found.mistakes.plus(value = 1)
+    }
+
+    return Result.Ok(value = Found(compared = compared, mistakes = mistakes))
+}
+
+// Zeros, and zeros but for one byte: 8 bytes are compared at once, then those left one by one.
+function (zeros: Zeros) one_place(length: Integer, place: Integer, byte: Bytes, found: Found): Result<Found, OverflowError> {
+    return match place.is_less_than(value = length) {
+        Boolean.False -> Result.Ok(value = found)
+        Boolean.True -> {
+            variable none: Bytes = Bytes(value = [])
+            variable all: Bytes = zeros.of(length = length, filled = none)
+            variable changed: Bytes = zeros.of(length = length, filled = zeros.of(length = place, filled = none).append(value = byte))
+            variable next: Integer = try place.plus(value = 1)
+
+            variable different: Boolean = match changed.equals(value = all) {
+                Boolean.True -> Boolean.False
+                Boolean.False -> Boolean.True
+            }
+
+            variable more: Found = try found.with_answer(right = different)
+
+            return again zeros.one_place(length = length, place = next, byte = byte, found = more)
+        }
+    }
+}
+
+function (zeros: Zeros) every_length(length: Integer, found: Found): Result<Found, OverflowError> {
+    return match length.is_greater_than(value = zeros.last) {
+        Boolean.True -> Result.Ok(value = found)
+        Boolean.False -> {
+            variable none: Bytes = Bytes(value = [])
+            variable next: Integer = try length.plus(value = 1)
+
+            // The bytes of longer follow those of all in the same block: they are not compared.
+            variable all: Bytes = zeros.of(length = length, filled = none)
+            variable longer: Bytes = all.append(value = Bytes(value = [7]))
+            variable same: Found = try found.with_answer(right = all.equals(value = zeros.of(length = length, filled = none)))
+
+            variable shorter: Found = try same.with_answer(right = match all.equals(value = longer) {
+                Boolean.True -> Boolean.False
+                Boolean.False -> Boolean.True
+            })
+
+            variable low: Found = try zeros.one_place(length = length, place = 0, byte = Bytes(value = [1]), found = shorter)
+            variable high: Found = try zeros.one_place(length = length, place = 0, byte = Bytes(value = [128]), found = low)
+
+            return again zeros.every_length(length = next, found = high)
+        }
+    }
+}
+
+variable found: Found = match Zeros(last = 40).every_length(length = 0, found = Found(compared = 0, mistakes = 0)) {
+    Result.Ok(found: Found) -> found
+    Result.Error -> Found(compared = 0, mistakes = 1)
+}
+
+variable printed: Result<Nothing, OutputError> = await Output.log(message = "${found.compared} compared, ${found.mistakes} mistakes")
+
+return match printed {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

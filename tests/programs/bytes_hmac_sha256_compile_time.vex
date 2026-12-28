@@ -1,0 +1,34 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Result
+from vex import String
+
+type ForgedError implements Error {
+    signature: String
+}
+
+function (error: ForgedError) message(): String {
+    return "The signature is ${error.signature}"
+}
+
+// Checked while compiling, since all of it is written in the code.
+type Signed {
+    text: String
+    signature: String
+}
+
+function Signed.new(text: String, signature: String): Result<Signed, ForgedError> {
+    variable found: String = text.to_bytes().to_hmac_sha256(key = "Jefe".to_bytes()).to_hex()
+
+    return match found.equals(value = signature) {
+        Boolean.True -> Result.Ok(value = Signed { text = text, signature = signature })
+        Boolean.False -> Result.Error(value = ForgedError(signature = found))
+    }
+}
+
+variable genuine: Signed = Signed(text = "what do ya want for nothing?", signature = "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843")
+variable forged: Signed = Signed(text = "what do ya want for something?", signature = "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843")
+
+return 0

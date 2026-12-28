@@ -1,4 +1,4 @@
-/* SHA-256: 32 bytes that stand for any data.
+/* SHA-256: 32 bytes that stand for any data, and the HMAC made with it, which needs a key too.
    Needs: memory.c. */
 #include "bytes.c"
 
@@ -36,11 +36,16 @@ static void vex_sha256_blocks(uint32_t state[8], const unsigned char *p, size_t 
     state[4] += e; state[5] += f; state[6] += g; state[7] += h;
   }
 }
-static void vex_sha256(const unsigned char *data, size_t length, unsigned char out[32]) {
-  uint32_t state[8] = {
+static void vex_sha256_start(uint32_t state[8]) {
+  static const uint32_t start[8] = {
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
   };
+  memcpy(state, start, sizeof start);
+}
+/* Mixes the end of the data, after the whole blocks that the state already holds: before is how
+   many bytes these have. */
+static void vex_sha256_end(uint32_t state[8], size_t before, const unsigned char *data, size_t length, unsigned char out[32]) {
   /* What is left after the whole blocks, a bit at 1, zeros, then how many bits there were on
      the last 8 bytes: one more block, or two when they do not fit in it. */
   unsigned char last[128] = { 0 };
@@ -48,12 +53,39 @@ static void vex_sha256(const unsigned char *data, size_t length, unsigned char o
   vex_sha256_blocks(state, data, length / 64);
   memcpy(last, data + (length - rest), rest);
   last[rest] = 0x80;
-  for (int i = 0; i < 8; i++) last[size - 1 - i] = (unsigned char)((uint64_t)length * 8 >> 8 * i);
+  for (int i = 0; i < 8; i++) last[size - 1 - i] = (unsigned char)((uint64_t)(before + length) * 8 >> 8 * i);
   vex_sha256_blocks(state, last, size / 64);
   for (int i = 0; i < 32; i++) out[i] = (unsigned char)(state[i / 4] >> (24 - 8 * (i % 4)));
+}
+static void vex_sha256(const unsigned char *data, size_t length, unsigned char out[32]) {
+  uint32_t state[8];
+  vex_sha256_start(state);
+  vex_sha256_end(state, 0, data, length, out);
 }
 static vex_Bytes vex_Bytes_to_sha256(vex_Bytes a) {
   unsigned char *items = vex_alloc(32);
   vex_sha256(a.items, (size_t)a.length, items);
+  return (vex_Bytes){ 32, items };
+}
+/* HMAC, as RFC 2104 describes it: the SHA-256 of a block made with the key and of the data, then
+   the one of another block made with the key and of these 32 bytes. These two states only hold
+   the key, so many HMACs with the same one can start from copies of them. */
+static void vex_hmac_sha256_key(const unsigned char *key, size_t length, uint32_t inner[8], uint32_t outer[8]) {
+  unsigned char block[64] = { 0 };
+  if (length > 64) vex_sha256(key, length, block);
+  else memcpy(block, key, length);
+  for (int i = 0; i < 64; i++) block[i] ^= 0x36;
+  vex_sha256_start(inner);
+  vex_sha256_blocks(inner, block, 1);
+  for (int i = 0; i < 64; i++) block[i] ^= 0x36 ^ 0x5c;
+  vex_sha256_start(outer);
+  vex_sha256_blocks(outer, block, 1);
+}
+static vex_Bytes vex_Bytes_to_hmac_sha256(vex_Bytes a, vex_Bytes key) {
+  uint32_t inner[8], outer[8];
+  unsigned char *items = vex_alloc(32);
+  vex_hmac_sha256_key(key.items, (size_t)key.length, inner, outer);
+  vex_sha256_end(inner, 64, a.items, (size_t)a.length, items);
+  vex_sha256_end(outer, 64, items, 32, items);
   return (vex_Bytes){ 32, items };
 }

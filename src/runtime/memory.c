@@ -67,8 +67,9 @@ __attribute__((unused)) static void *vex_room(void *p, int64_t length, size_t si
   h->room = room > UINT32_MAX ? 0 : (uint32_t)room;
   return h + 1;
 }
-/* The block p, with only one user, made for size bytes. */
-static void *vex_resize(void *p, size_t size) {
+/* The block p, with only one user, made for size bytes. Not inlined, like vex_free: gcc would
+   otherwise warn about a value that was given away, not seeing that nothing uses it after. */
+__attribute__((noinline)) static void *vex_resize(void *p, size_t size) {
   vex_Head *h = vex_realloc(vex_head(p), sizeof *h + (size ? size : 1));
   return h + 1;
 }

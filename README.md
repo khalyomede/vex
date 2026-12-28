@@ -5986,6 +5986,7 @@ variable content: Maybe<Bytes> = message.slice(start = 5, length = 4)
 - [to_integers (Bytes)](#to_integers-bytes)
 - [to_hex (Bytes)](#to_hex-bytes)
 - [to_sha256 (Bytes)](#to_sha256-bytes)
+- [to_hmac_sha256 (Bytes)](#to_hmac_sha256-bytes)
 - [to_string (Bytes)](#to_string-bytes)
 
 ##### from_integers (Bytes)
@@ -6230,6 +6231,8 @@ variable greeting: Bytes = Bytes(value = [104, 105])
 variable same: Boolean = greeting.equals(value = "hi".to_bytes())
 ```
 
+It always reads the bytes to the end, even when the first one differs. So the time it takes does not help anyone to guess a secret, like the signature of [to_hmac_sha256](#to_hmac_sha256-bytes).
+
 [Back to Bytes](#bytes)
 
 ##### to_integers (Bytes)
@@ -6290,6 +6293,52 @@ variable digest: String = "abc".to_bytes().to_sha256().to_hex()
 
 > [!WARNING]
 > Do not store passwords this way. SHA-256 is made to be fast, so whoever gets the 32 bytes can try billions of passwords. A function made for passwords is planned: see the [Roadmap](#roadmap).
+
+[Back to Bytes](#bytes)
+
+##### to_hmac_sha256 (Bytes)
+
+Signs the bytes with a secret key: it gives 32 bytes that only someone who knows the key can make. So they prove who sent a message, and that nobody changed it. This is an HMAC, made with [SHA-256](#to_sha256-bytes).
+
+<!-- skip -->
+```typescript
+function (bytes: Bytes) to_hmac_sha256(key: Bytes): Bytes
+```
+
+```typescript
+from vex import Bytes
+from vex import String
+
+variable message: Bytes = "what do ya want for nothing?".to_bytes()
+
+// "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+variable signature: String = message.to_hmac_sha256(key = "Jefe".to_bytes()).to_hex()
+```
+
+To check a message, sign it again with the same key, and compare the two signatures. Many services sign their webhooks this way:
+
+```typescript
+from vex import Boolean
+from vex import Bytes
+from vex import ConversionError
+from vex import Result
+from vex import String
+
+type Webhook {
+  key: Bytes
+  body: Bytes
+  signature: String
+}
+
+function (webhook: Webhook) is_genuine(): Result<Boolean, ConversionError> {
+  variable received: Bytes = try Bytes.from_hex(text = webhook.signature)
+
+  return Result.Ok(value = webhook.body.to_hmac_sha256(key = webhook.key).equals(value = received))
+}
+```
+
+> [!WARNING]
+> Compare the signatures as `Bytes`, like above, and not as texts. [equals on a String](#equals-string) stops at the first difference. Someone who measures the time it takes can guess a signature, symbol after symbol.
 
 [Back to Bytes](#bytes)
 
@@ -10892,67 +10941,66 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [HMAC](spec/0007-hmac.md)
-2. [ ] [Base64](spec/0008-base64.md)
-3. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
-4. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
-5. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
-6. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-7. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-8. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-9. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-10. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-11. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-12. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-13. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-14. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [Base64](spec/0008-base64.md)
+2. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
+3. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
+4. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+5. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+6. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+7. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+8. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+9. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+10. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+11. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+12. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+13. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-15. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-16. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-17. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-18. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-19. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-20. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-21. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-22. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-23. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-24. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-25. [ ] [Indented JSON](spec/0028-indented-json.md)
-26. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-27. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-28. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-29. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-30. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-31. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-32. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-33. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-34. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-35. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-36. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-37. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-38. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-39. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-40. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-41. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-42. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-43. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-44. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-45. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-46. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-47. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-48. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-49. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-50. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
-51. [ ] [JSON Lines](spec/0055-json-lines.md)
-52. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-53. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-54. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-55. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-56. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-57. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-58. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-59. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+14. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+15. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+16. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+17. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+18. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+19. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+20. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+21. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+22. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+23. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+24. [ ] [Indented JSON](spec/0028-indented-json.md)
+25. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+26. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+27. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+28. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+29. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+30. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+31. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+32. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+33. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+34. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+35. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+36. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+37. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+38. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+39. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+40. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+41. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+42. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+43. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+44. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+45. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+46. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+47. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+48. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+49. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
+50. [ ] [JSON Lines](spec/0055-json-lines.md)
+51. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+52. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+53. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+54. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+55. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+56. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+57. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+58. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
 
 [Back to summary](#summary)

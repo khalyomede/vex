@@ -27,5 +27,5 @@ function (secret: Secret<T>) reveal(): T
 
 ## Questions
 
-1. **Comparing two secrets** should always take the same time, as in [0007](0007-hmac.md). Suggestion: `equals` does it here.
+1. **Comparing two secrets** should always take the same time, as `equals` does on `Bytes`: see [0007](0007-hmac.md). Suggestion: `equals` does it here too, also for a `Secret<String>`.
 2. **Is the memory wiped** when a secret is freed? Suggestion: yes, it is one line of C.
