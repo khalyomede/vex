@@ -1,0 +1,50 @@
+platform console
+
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Result
+from vex import String
+from vex import Tcp
+from vex import TcpConnection
+from vex import TcpError
+
+type Client {
+    limit: Duration
+}
+
+// Numbers that can never work, written in the code.
+async function (client: Client) numbers(connection: TcpConnection): Result<Bytes, TcpError> {
+    variable first: Bytes = try await connection.receive_exactly(length = -1, within = client.limit)
+    variable second: Bytes = try await connection.receive_until(byte = 256, within = client.limit, max_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes))
+    variable third: Bytes = try await connection.receive_until(byte = 10, within = client.limit, max_size = FileSize(value = 0, unit = FileSizeUnit.KiloBytes))
+
+    return Result.Ok(value = first.append(value = second).append(value = third))
+}
+
+// Each limit is asked for, and a text is not bytes.
+async function (client: Client) limits(connection: TcpConnection): Result<Nothing, TcpError> {
+    variable some: Maybe<Bytes> = try await connection.receive()
+
+    return await connection.send(bytes = "hello", within = client.limit)
+}
+
+// Without await, and with a name that does not exist.
+function (client: Client) asks(connection: TcpConnection): Integer {
+    variable sent: Result<Nothing, TcpError> = connection.send(bytes = "hello".to_bytes(), within = client.limit)
+    variable closed: Nothing = connection.close()
+
+    return 0
+}
+
+variable client: Client = Client(limit = Duration(value = 5, unit = DurationUnit.Seconds))
+variable made: TcpConnection = TcpConnection(host = "localhost", port = 6379)
+variable tcp: Tcp = Tcp(host = "localhost", port = 6379)
+variable same: String = tcp.host
+
+return 0

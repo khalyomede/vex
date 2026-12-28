@@ -23,6 +23,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 - [HTTP](#http)
 - [WebSockets](#websockets)
 - [TLS](#tls)
+- [Tcp](#tcp)
 - [Memory](#memory)
 - [Compiler and generated C](#compiler-and-generated-c)
 - [Tests, documentation and distribution](#tests-documentation-and-distribution)
@@ -234,7 +235,7 @@ All of 2026-12-28. How it works is in the [README](README.md#tls), and what it d
 
 - **OpenSSL 3, shared with the system.** A program gets its security fixes without being built again, and needs it where it runs. Refused: OpenSSL inside the program, which would keep an old one.
 - **Building `vexc` needs OpenSSL**, where it only needed OCaml. Refused: no TLS in `vexc --run`, against the rule that it does the same as a compiled program.
-- **Only programs that can use TLS are linked with it**: those that send a request, open a WebSocket to a server or read certificates. A URL is only known while running, so `http://` counts too. A program that is only a server does not need it. When it is missing, `vexc` says what to install.
+- **Only programs that can use TLS are linked with it**: those that send a request, open a WebSocket to a server, connect a `Tcp` or read certificates. A URL is only known while running, so `http://` counts too. A program that is only a server does not need it. When it is missing, `vexc` says what to install.
 - **`tls` may be left out of `HttpRequest` and `WebSocketRequest`**, and is then `Tls.system()`. It is what people expect without looking, and it is the safe choice. These two are the first with a default value: it becomes an ordinary one with [the spec of default values](spec/0013-default-values.md). Refused: waiting for it, and writing `tls = Tls.system()` in every request.
 - **The errors of TLS are in `HttpError` and `WebSocketConnectError`**, one by one. A limit that ends during TLS gives the `TimeoutError` of the request, since `within` covers everything.
 - **A connection that is cut is a `ConnectionLostError`**, also for a body that lasts until the end of the connection. With plain HTTP nobody can tell, so this end is taken for the end of the body.
@@ -244,6 +245,23 @@ All of 2026-12-28. How it works is in the [README](README.md#tls), and what it d
 - **The common name of a certificate is not looked at**, like in browsers: only its list of hosts. Refused: taking the name when there is no list, as OpenSSL does. The error says that the list is missing.
 - **The settings of the computer cannot loosen these rules**: what its `openssl.cnf` may change is set again, like the oldest version, or taking a connection that is cut for one that ended.
 - **`Tls.trusting` stops the program in the playground**, like `send`. Refused: reading certificates without OpenSSL there, a second reader for something of no use without a network.
+
+## Tcp
+
+All of 2026-12-28. How it works is in the [README](README.md#tcp), and [its spec](spec/0004-tcp.md) has the rules.
+
+- **A client only.** `Tcp(host =, port =)` says where, and `connect` gives a `TcpConnection`. Refused for now: a server, and UDP, which no database needs.
+- **Three ways to receive**: `receive` gives what came, `receive_exactly` a number of bytes, and `receive_until` everything up to a byte. The third one is there because each protocol with lines would write it again, and its `max_size` is required so that no server can fill the memory.
+- **`receive_until` gives the byte it waited for too**, so nothing is dropped in silence.
+- **A second task that receives gets a `ConnectionBusyError` at once.** Refused: waiting for its turn, since each task would then get a part of the answers with no way to know which.
+- **Tasks that send take turns**, since what each one sends is whole.
+- **What came is never lost**: after an error or a limit, it stays for the next call.
+- **A `send` past its limit, or cancelled in the middle, cuts the connection**, like with a WebSocket. A part may have left, and nobody knows which.
+- **`secure` gives another connection**, and the first one then only gives errors. When TLS does not start, the connection is closed. Refused: changing the connection in place, where a program that forgets to look at the error goes on in plain text.
+- **What came before TLS and was not received is refused**: somebody on the way could have added it.
+- **No `close`**: a connection closes after its last use, like a `FileWriter`. `vexc --run` counts no references, so it closes one a little later.
+- **The new errors are `TcpConnectError`, `TcpError` and `ConnectionBusyError` only.** The others were there: a negative `length` is a `NegativeLengthError`, and a `byte` over 255 a `ConversionError`, like in `Bytes.from_integers`. Written in the code, both do not compile.
+- **A port written in the code is checked while compiling**, like the one of an `HttpServer`.
 
 ## Memory
 
@@ -289,7 +307,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 
 The details are in the [specs](spec/README.md). These are the choices already made:
 
-- **Databases** (0.4, 2026-12-28): `Tcp` comes first, as a client only, with TLS under it. Then `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs PBKDF2 and an XOR on `Bytes`, so both are added. Replaced: one `Sql` type with a `SqlDriver`.
+- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it. Next are `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs PBKDF2 and an XOR on `Bytes`, so both are added. Replaced: one `Sql` type with a `SqlDriver`.
 - **`Secret`** (0.4, 2026-12-28) comes before `PostgreSql`: a password that starts as a `String` could only change by breaking programs.
 - **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4, after `PostgreSql`, which decides how `vexc` holds a type written in Vex. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.

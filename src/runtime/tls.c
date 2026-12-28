@@ -130,6 +130,8 @@ static SSL_CTX *vex_tls_trusting(const char *text) {
   return 0;
 }
 
+/* What came in plain text, when TLS starts: see vex_tls_start. */
+#define VEX_TLS_EARLY "Something came from the server before TLS started, so it cannot be trusted."
 /* Prepares TLS on the connection fd, already open, to a host whose name, or address in
    numbers, its certificate must have: VEX_TLS_DONE, with it in *link, or why not. What came
    before is refused: someone in the middle could have written it, to have it read later as if
@@ -145,7 +147,7 @@ static int vex_tls_start(SSL **link, SSL_CTX *trusted, int fd, const char *host)
   memcpy(name, host, length);
   name[length] = 0;
   ssize_t n = recv(fd, &early, 1, MSG_PEEK | MSG_DONTWAIT);
-  if (n > 0) return vex_tls_failed(VEX_TLS_UNSPOKEN, "Something came from the server before TLS started, so it cannot be trusted.");
+  if (n > 0) return vex_tls_failed(VEX_TLS_UNSPOKEN, VEX_TLS_EARLY);
   if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) return vex_tls_failed(VEX_TLS_LOST, "The connection ended before TLS was ready.");
   ERR_clear_error();
   SSL *s = trusted ? SSL_new(trusted) : 0;

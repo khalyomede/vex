@@ -92,7 +92,10 @@
 #   tests/tls                      connections made safe by TLS: a server that plays each case,
 #                                  asked from C on the runtime vexc writes, then from OCaml on
 #                                  the tasks of vexc --run, which must print the same, then by
-#                                  the program https.vex, compiled and run (see tls)
+#                                  the programs https.vex and tcp.vex, compiled and run (see
+#                                  tls)
+#   tests/tcp                      connections of a Tcp to a server that plays each case, by the
+#                                  program main.vex, compiled and run (see tcp)
 #   README.md                      its samples, which must compile ("readme samples"): see
 #                                  samples, near the end of this file
 #
@@ -569,15 +572,33 @@ for file in "$root"/tests/playground/*.vex; do
   check "playground $name" "${file%.vex}.expected" "$work/w_$name" "$name.vex" page
 done
 
+# both_ways <name>: runs ../<name>, already compiled, then ../<name>.vex with vexc --run, and
+# prints what the second one says that is not the same.
+both_ways() {
+  echo "== $1.vex =="
+  rm -f "$work/alive"
+  VEX_LEAKS="$work/alive" timeout 30 ../$1 > compiled.txt 2>&1
+  echo "exit $?" >> compiled.txt
+  cat compiled.txt
+  echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
+  # What a server wrote for the first one.
+  rm -f ended heard
+  echo "== $1.vex, with vexc --run: what it says that is not the same =="
+  { timeout 30 vexc --run ../$1.vex 2>&1; echo "exit $?"; } | diff compiled.txt -
+}
+
 # tls <folder> <file>: connections made safe, on the C runtime then on the tasks of vexc
 # --run, which must say the same: server.c plays each case, with certificates it makes. The
 # computer trusts its authority, then nobody. https.vex asks it with https:// and wss://, for
-# the plain server it runs itself. Then what vexc says when OpenSSL is missing, and which
-# programs need it: those that open a connection or read certificates, not a server.
+# the plain server it runs itself, and tcp.vex over a connection that starts in plain text.
+# Then what vexc says when OpenSSL is missing, and which programs need it: those that open a
+# connection or read certificates, not a server.
 tls() {
   cd "$1" || return
   (VEX_WHOLE_RUNTIME=1 vexc "$2" 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o compiled compiled.c -pthread -lssl -lcrypto -lm 2>&1 | grep error) &
-  (vexc https.vex 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o https https.c -pthread -lssl -lcrypto -lm 2>&1 | grep error) &
+  for name in https tcp; do
+    (vexc $name.vex 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o $name $name.c -pthread -lssl -lcrypto -lm 2>&1 | grep error) &
+  done
   cc -Wall -Werror -o server server.c -lssl -lcrypto 2>&1 &
   with_vexc run.ml run &
   wait
@@ -594,13 +615,8 @@ tls() {
     echo "exit $?"
     [ $how = compiled ] && echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
   done
-  echo "== https.vex =="
-  VEX_LEAKS="$work/alive" timeout 30 ../https > compiled.txt 2>&1
-  echo "exit $?" >> compiled.txt
-  cat compiled.txt
-  echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
-  echo "== https.vex, with vexc --run: what it says that is not the same =="
-  { timeout 30 vexc --run ../https.vex 2>&1; echo "exit $?"; } | diff compiled.txt -
+  both_ways https
+  both_ways tcp
   grep "^trusted by the computer" cases > one && mv one cases
   for how in compiled run; do
     echo "== $how, on a computer that trusts nobody =="
@@ -615,13 +631,31 @@ tls() {
   echo "== which programs need it =="
   printf 'platform console\n\nreturn 0\n' > none.vex
   cp "$root/examples/real-time-chat/main.vex" server_only.vex
-  for name in main https none server_only; do
+  for name in main https tcp none server_only; do
     vexc $name.vex 2>&1
     if grep -q "libssl" $name; then echo "$name.vex: yes"; else echo "$name.vex: no"; fi
   done
 }
 copied "$root/tests/tls/" "$work/tls"
 check "tls" "$root/tests/tls.expected" "$work/tls" main.vex tls
+
+# tcp <folder> <file>: connections to server.c, which plays each case, like one that says
+# nothing, reads late or ends in the middle.
+tcp() {
+  cd "$1" || return
+  cc -Wall -Werror -o server server.c 2>&1 &
+  vexc "$2" 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o main main.c -pthread -lssl -lcrypto -lm 2>&1 | grep error
+  wait
+  mkdir asked && cd asked || return
+  timeout 100 ../server &
+  server=$!
+  tries=0
+  while [ ! -f ready ] && [ $tries -lt 200 ]; do sleep 0.05; tries=$((tries + 1)); done
+  both_ways main
+  kill "$server"
+}
+copied "$root/tests/tcp/" "$work/tcp"
+check "tcp" "$root/tests/tcp.expected" "$work/tcp" main.vex tcp
 
 # long <folder> <file>: what the compiler says of the program program.awk writes, in each way
 # to use it, with a small stack and little time (exit 124: too slow).

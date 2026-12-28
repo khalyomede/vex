@@ -1,0 +1,26 @@
+== main.vex ==
+in one part: <+OK.|>, <>, <five!>, <and the rest>, then the end, the end
+byte by byte: <one|>, <two|>, The connection ended before the byte 10 came. The connection ended after 4 of the 9 bytes. <last>, the end
+it ends in the middle: The connection ended after 3 of the 7 bytes. <abc>, then the end. The connection ended after 0 of the 1 bytes.
+too late: Nothing was received within 150 milliseconds. Only 0 of the 7 bytes came within 150 milliseconds. The byte 0 did not come within 150 milliseconds. Nothing was received within 0 milliseconds. sent, <ab>
+too large: The byte 10 is not in the first 4 bytes. The byte 33 is not in the first 1 byte. <+OK.|>
+wrong numbers: The length is negative: a length counts something, from 0. The value cannot be converted: a text that is not a number, a date, a time or a timezone, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. <+OK>
+reset: <ab>, sent, <c>, then: The connection was lost: the other side ended it. The connection was lost: the other side ended it.
+3 MB each way: sent, the same came back
+two tasks receive: Another task already receives on this connection. Another task already receives on this connection. Another task sends or receives on this connection, so TLS cannot start. sent, <hello>, <, you>
+several tasks send: The task did not end within 50 milliseconds, so it was cancelled. sent, sent, sent, sent, <10485760 a, 10485760 b, 10485760 c|>
+to one that reads later: The bytes were not sent within 150 milliseconds, so the connection was cut. The connection was lost: some bytes were not sent within 150 milliseconds. The connection was lost: some bytes were not sent within 150 milliseconds. The connection was lost: some bytes were not sent within 150 milliseconds.
+given up while it sends: The task did not end within 150 milliseconds, so it was cancelled. The connection was lost: a task was cancelled while it was sending. The connection was lost: a task was cancelled while it was sending.
+given up while it receives: The task did not end within 150 milliseconds, so it was cancelled. sent, <hello>
+it never stops: another task went on. The byte 10 did not come within 150 milliseconds.
+closed after its last use: sent, the other side saw it
+one way: <bye>, then the end, sent, the other side saw it, the end
+1500 connections: each one was answered
+nobody there: The connection was refused: no server listens at this address.
+nobody answers: The connection was not open within 150 milliseconds.
+no host: The host was not found.
+not a port: 65536 is not a port: a port is from 1 to 65535.
+by its name: <abc>
+exit 0
+values alive at the end: 0
+== main.vex, with vexc --run: what it says that is not the same ==

@@ -30,7 +30,7 @@ enum {
   VEX_KIND_WebSocketRefusedError, VEX_KIND_InvalidDateError, VEX_KIND_InvalidTimeError,
   VEX_KIND_NegativePeriodError, VEX_KIND_MissingDayError, VEX_KIND_SkippedTimeError,
   VEX_KIND_RepeatedTimeError, VEX_KIND_InvalidCertificateError, VEX_KIND_CertificateError,
-  VEX_KIND_TlsProtocolError, VEX_KIND_RedirectError,
+  VEX_KIND_TlsProtocolError, VEX_KIND_RedirectError, VEX_KIND_ConnectionBusyError,
 };
 static int vex_output_error_kind(int code) { return code; }
 static const char *vex_error_message(VexError e) { return e.payload; }
@@ -113,6 +113,12 @@ static const char *const vex_http_header_names[] = { 0, "accept" };
 static const char vex_json_type_missing[] = "", vex_json_type_wrong[] = "";
 static const int vex_http_codes[] = { 0, 200 };
 static const char *const vex_http_reasons[] = { 0, "OK" };
+
+/* Tcp. */
+typedef struct { const char *f_host; int64_t f_port; } vex_T_Tcp;
+RESULT(TcpConnection, vex_TcpConnection);
+MAYBE(Bytes);
+RESULT(Maybe_Bytes, vex_Maybe_Bytes);
 
 /* WebSockets. */
 #define VEX_WS_TEXT 1

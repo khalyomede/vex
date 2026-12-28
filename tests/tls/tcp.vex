@@ -1,0 +1,213 @@
+platform console
+
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Random
+from vex import Result
+from vex import String
+from vex import Task
+from vex import Tcp
+from vex import TcpConnectError
+from vex import TcpConnection
+from vex import TcpError
+from vex import TimeoutError
+from vex import Tls
+from vex import TlsError
+
+union TalkError {
+    TcpConnectError
+    TcpError
+    TlsError
+}
+
+type Opened {
+    connection: TcpConnection
+    answer: String
+}
+
+type Client {
+    limit: Duration
+    short: Duration
+}
+
+function (client: Client) shown(result: Result<Bytes, TcpError>): String {
+    return match result {
+        Result.Ok(bytes: Bytes) -> bytes.to_hex()
+        Result.Error(error: TcpError) -> error.message()
+    }
+}
+
+function (client: Client) came(result: Result<Maybe<Bytes>, TcpError>): String {
+    return match result {
+        Result.Ok(bytes: Maybe<Bytes>) -> match bytes {
+            Maybe.Some(value: Bytes) -> value.to_hex()
+            Maybe.None -> "the end"
+        }
+        Result.Error(error: TcpError) -> error.message()
+    }
+}
+
+// Asks in plain text for TLS, like to a database: the server answers "S".
+async function (client: Client) open(host: String, port: Integer): Result<Opened, TalkError> {
+    variable connection: TcpConnection = try await Tcp(host = host, port = port).connect(within = client.limit)
+
+    try await connection.send(bytes = "?".to_bytes(), within = client.limit)
+
+    // The rest of what came, if anything did, stays in the connection.
+    variable answer: Bytes = try await connection.receive_exactly(length = 1, within = client.limit)
+
+    return Result.Ok(value = Opened(connection = connection, answer = answer.to_hex()))
+}
+
+// Two bytes come back for each one sent, then the server ends the connection.
+async function (client: Client) talk(connection: TcpConnection): String {
+    match await connection.send(bytes = "hello".to_bytes(), within = client.limit) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    variable first: String = client.shown(result = await connection.receive_until(byte = 154, within = client.limit, max_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes)))
+    variable second: String = client.shown(result = await connection.receive_exactly(length = 8, within = client.limit))
+    variable end: String = client.came(result = await connection.receive(within = client.limit))
+
+    return "${first}, ${second}, ${end}"
+}
+
+async function (client: Client) secured(host: String, port: Integer, tls: Tls): Result<String, TalkError> {
+    variable plain: Opened = try await client.open(host = host, port = port)
+    variable connection: TcpConnection = try await plain.connection.secure(tls = tls, within = client.limit)
+    variable said: String = await client.talk(connection = connection)
+
+    return Result.Ok(value = "it answered ${plain.answer}, ${said}")
+}
+
+// The first connection gives an error for each call, whether TLS started or not.
+async function (client: Client) the_first_one(port: Integer): Result<String, TalkError> {
+    variable plain: Opened = try await client.open(host = "localhost", port = port)
+    variable started: Result<TcpConnection, TlsError> = await plain.connection.secure(tls = Tls.system(), within = client.limit)
+    variable sent: String = client.none(result = await plain.connection.send(bytes = "hello".to_bytes(), within = client.limit))
+    variable came: String = client.came(result = await plain.connection.receive(within = client.limit))
+
+    variable later: String = match await plain.connection.secure(tls = Tls.system(), within = client.limit) {
+        Result.Ok -> "TLS started"
+        Result.Error(error: TlsError) -> error.message()
+    }
+
+    variable said: String = match started {
+        Result.Ok(connection: TcpConnection) -> await client.talk(connection = connection)
+        Result.Error(error: TlsError) -> error.message()
+    }
+
+    return Result.Ok(value = "${sent} ${came} ${later} ${said}")
+}
+
+function (client: Client) none(result: Result<Nothing, TcpError>): String {
+    return match result {
+        Result.Ok -> "sent"
+        Result.Error(error: TcpError) -> error.message()
+    }
+}
+
+async function (client: Client) twice(): Result<String, TalkError> {
+    variable plain: Opened = try await client.open(host = "localhost", port = 18262)
+    variable connection: TcpConnection = try await plain.connection.secure(tls = Tls.system(), within = client.limit)
+
+    variable second: String = match await connection.secure(tls = Tls.system(), within = client.limit) {
+        Result.Ok -> "TLS started"
+        Result.Error(error: TlsError) -> error.message()
+    }
+
+    variable after: String = client.came(result = await connection.receive(within = client.limit))
+
+    return Result.Ok(value = "${second} ${after}")
+}
+
+// The server waits for something else than TLS, and says nothing.
+async function (client: Client) nothing_instead(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await Tcp(host = "localhost", port = 18255).connect(within = client.limit)
+
+    variable said: String = match await connection.secure(tls = Tls.system(), within = client.short) {
+        Result.Ok -> "TLS started"
+        Result.Error(error: TlsError) -> error.message()
+    }
+
+    variable after: String = client.came(result = await connection.receive(within = client.limit))
+
+    return Result.Ok(value = "${said} ${after}")
+}
+
+async function (client: Client) given_up(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await Tcp(host = "localhost", port = 18255).connect(within = client.limit)
+    variable securing: Task<Result<TcpConnection, TlsError>> = spawn connection.secure(tls = Tls.system(), within = client.limit)
+
+    variable said: String = match await securing(within = client.short) {
+        Result.Ok -> "it ended"
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    variable after: String = client.came(result = await connection.receive(within = client.limit))
+
+    return Result.Ok(value = "${said} ${after}")
+}
+
+async function (client: Client) large(): Result<String, TalkError> {
+    variable plain: Opened = try await client.open(host = "localhost", port = 18266)
+    variable connection: TcpConnection = try await plain.connection.secure(tls = Tls.system(), within = client.limit)
+
+    variable bytes: Bytes = match Random.bytes(length = 3000000) {
+        Result.Ok(value: Bytes) -> value
+        Result.Error -> Bytes(value = [])
+    }
+
+    variable receiving: Task<Result<Bytes, TcpError>> = spawn connection.receive_exactly(length = 6000000, within = client.limit)
+    variable sent: String = client.none(result = await connection.send(bytes = bytes, within = client.limit))
+
+    variable came: Integer = match await receiving {
+        Result.Ok(value: Bytes) -> value.length()
+        Result.Error -> 0
+    }
+
+    variable end: String = client.came(result = await connection.receive(within = client.limit))
+
+    return Result.Ok(value = "${sent}, ${came} bytes came, ${end}")
+}
+
+async function (client: Client) show(name: String, result: Result<String, TalkError>): Result<Nothing, OutputError> {
+    variable shown: String = match result {
+        Result.Ok(text: String) -> text
+        Result.Error(error: TalkError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${shown}")
+}
+
+async function (client: Client) all(): Result<Nothing, OutputError> {
+    try await client.show(name = "plain text, then TLS", result = await client.secured(host = "localhost", port = 18262, tls = Tls.system()))
+    try await client.show(name = "by its address", result = await client.secured(host = "127.0.0.1", port = 18262, tls = Tls.system()))
+    try await client.show(name = "something before TLS", result = await client.secured(host = "localhost", port = 18263, tls = Tls.system()))
+    try await client.show(name = "not trusted", result = await client.secured(host = "localhost", port = 18264, tls = Tls.system()))
+    try await client.show(name = "HTTP instead", result = await client.secured(host = "localhost", port = 18254, tls = Tls.system()))
+    try await client.show(name = "cut", result = await client.secured(host = "localhost", port = 18265, tls = Tls.system()))
+    try await client.show(name = "the first one, once TLS started", result = await client.the_first_one(port = 18262))
+    try await client.show(name = "the first one, when it did not", result = await client.the_first_one(port = 18264))
+    try await client.show(name = "twice", result = await client.twice())
+    try await client.show(name = "nothing instead", result = await client.nothing_instead())
+    try await client.show(name = "given up", result = await client.given_up())
+
+    return await client.show(name = "3 MB, then 6 MB back", result = await client.large())
+}
+
+variable client: Client = Client(limit = Duration(value = 20, unit = DurationUnit.Seconds), short = Duration(value = 150, unit = DurationUnit.Milliseconds))
+
+return match await client.all() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

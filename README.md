@@ -495,7 +495,7 @@ CC=clang vexc main.vex
 
 A program does the same whichever compiles it: every test of Vex passes with GCC and with Clang. Measured on Linux, on an ARM processor, Clang compiles the larger programs in about two thirds of the time GCC takes, and they run a little faster. With `--quick`, GCC is the faster one.
 
-A program needs OpenSSL 3 too when it sends an [HttpRequest](#send-httprequest), opens a [WebSocketRequest](#open-websocketrequest) or reads certificates with [Tls.trusting](#trusting-tls). This is also true for `http://` and `ws://`, since a URL is only known when the program runs. A program that is only a [server](#http-server) does not need it. `vexc` says so when the C compiler does not find it:
+A program needs OpenSSL 3 too when it sends an [HttpRequest](#send-httprequest), opens a [WebSocketRequest](#open-websocketrequest), connects a [Tcp](#connect-tcp) or reads certificates with [Tls.trusting](#trusting-tls). This is also true for `http://` and `ws://`, since a URL is only known when the program runs, and for a `Tcp` that stays in plain text. A program that is only a [server](#http-server) does not need it. `vexc` says so when the C compiler does not find it:
 
 | | To compile | Where it runs |
 | --- | --- | --- |
@@ -710,6 +710,7 @@ Every value has a type, and the compiler checks that each value is used as its t
   - [WebSockets](#websockets)
     - [Rooms](#rooms)
   - [TLS](#tls)
+  - [Tcp](#tcp)
 - [Custom types](#custom-types)
 - [Functions in fields](#functions-in-fields)
 - [Check at instantiation (new)](#check-at-instantiation-new)
@@ -2173,7 +2174,7 @@ function (chat: Chat) answer(request: HttpRequest): HttpResponse {
 
 ##### TLS
 
-TLS makes a connection safe: nobody between a program and a server can read or change what they say, and the server proves who it is with a certificate. An [HttpRequest](#httprequest) uses it for `https://`, and a [WebSocketRequest](#websocketrequest) for `wss://`:
+TLS makes a connection safe: nobody between a program and a server can read or change what they say, and the server proves who it is with a certificate. An [HttpRequest](#httprequest) uses it for `https://`, a [WebSocketRequest](#websocketrequest) for `wss://`, and a [TcpConnection](#tcpconnection) with [secure](#secure-tcpconnection):
 
 ```typescript
 from vex import Bytes
@@ -2207,7 +2208,7 @@ variable ours: Result<HttpRequest, InvalidCertificateError> = match Tls.trusting
 }
 ```
 
-- **`tls` may be left out**, and is then `Tls.system()`. It is the only argument of these two that may be.
+- **`tls` may be left out** of an `HttpRequest` and a `WebSocketRequest`, and is then `Tls.system()`. It is the only argument of these two that may be.
 - **The certificate is always checked**: who signed it, its dates, and the name of the host. Nothing turns this off. To reach a server that signed its own certificate, trust this certificate.
 - **TLS 1.2 and 1.3 only.** The older versions are not safe.
 - **The hosts of a certificate are those of its list** (`subjectAltName`), like in a browser. Its common name is not looked at.
@@ -2216,6 +2217,61 @@ variable ours: Result<HttpRequest, InvalidCertificateError> = match Tls.trusting
 - **OpenSSL 3 does the work.** A program that opens a connection, or reads certificates, needs it where it is compiled, and where it runs: it follows the updates of the computer. The other programs do not need it: see [Compile a program](#compile-a-program).
 - **A server speaks plain HTTP**: a proxy in front of it, like nginx or Caddy, does HTTPS.
 - The playground has no network: `Tls.trusting` stops the program with a message saying so.
+
+[Back to Types](#types)
+
+##### Tcp
+
+A `Tcp` is a place to connect to, a host and a port, to speak a protocol that Vex does not have, like the one of Redis or of a mail server. `connect` gives a `TcpConnection`, which sends and receives [Bytes](#bytes). See its functions in [TcpConnection](#tcpconnection).
+
+This asks a Redis server whether it is there:
+
+```typescript
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import Result
+from vex import String
+from vex import Tcp
+from vex import TcpConnectError
+from vex import TcpConnection
+from vex import TcpError
+
+union PingError {
+  TcpConnectError
+  TcpError
+}
+
+type Ping {
+  host: String
+}
+
+async function (ping: Ping) run(): Result<Bytes, PingError> {
+  variable limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
+  variable connection: TcpConnection = try await Tcp(host = ping.host, port = 6379).connect(within = limit)
+
+  // PING, then the end of the line
+  try await connection.send(bytes = Bytes(value = [80, 73, 78, 71, 13, 10]), within = limit)
+
+  // +PONG, then the end of the line, which is the byte 10
+  return await connection.receive_until(byte = 10, within = limit, max_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes))
+}
+
+variable answer: Result<Bytes, PingError> = await Ping(host = "localhost").run()
+```
+
+- **TCP carries bytes, not messages**: what was sent at once can come in two parts, and two parts can come as one. [receive](#receive-tcpconnection) gives what came, [receive_exactly](#receive_exactly-tcpconnection) waits for a number of bytes, and [receive_until](#receive_until-tcpconnection) for a byte, like the one that ends a line.
+- **Every call has a limit**, `within`, and gives a `TimeoutError` past it.
+- **What was not given stays for the next call**: what came after the bytes asked for, and also what came before an error. So a `receive_exactly` that ran out of time can be asked again.
+- **One task receives at a time.** While it waits, a second one gets a `ConnectionBusyError` at once. A task can send while another receives.
+- **Tasks that send take turns**, in the order they asked, so what each one sends arrives whole.
+- **A `send` past its limit cuts the connection**, since a part may have left. So does cancelling a task in the middle of one.
+- **The connection closes after its last use**, like a [FileWriter](#filewriter): there is nothing to close by hand. With `vexc --run`, it can close a little later, once nothing in its block can use it.
+- **For TLS, call [secure](#secure-tcpconnection)**, right after `connect` or later, when the protocol starts in plain text.
+- **A client only**: a program cannot listen with it. For HTTP and WebSockets, see [HTTP server](#http-server).
+- The playground has no network: `connect` stops the program with a message saying so.
 
 [Back to Types](#types)
 
@@ -3335,6 +3391,8 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
   - [JsonError](#jsonerror)
   - [HTTP errors](#http-errors)
   - [WebSocket errors](#websocket-errors)
+  - [Tcp errors](#tcp-errors)
+  - [TLS errors](#tls-errors)
 
 #### Absent values (Maybe)
 
@@ -3586,6 +3644,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `WebSocketConnectError` | A [WebSocketRequest](#websocketrequest) opened no WebSocket: see [WebSocket errors](#websocket-errors). |
 | `InvalidCertificateError` | A text given to [Tls.trusting](#trusting-tls) does not hold certificates, or holds something else: see [TLS errors](#tls-errors). |
 | `TlsError` | A connection cannot be made safe: see [TLS errors](#tls-errors). |
+| `TcpConnectError`, `TcpError` | A [Tcp](#tcp) could not connect, or its connection could not send or receive: see [Tcp errors](#tcp-errors). |
 
 Every error has a `message()`.
 
@@ -3783,11 +3842,35 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 
 [Back to Error handling](#error-handling)
 
+#### Tcp errors
+
+[connect](#connect-tcp) gives a `TcpConnectError` when it opened no connection:
+
+| Error | When | Message, like |
+|---|---|---|
+| `AddressError` | The port, known only while running, is not from 1 to 65535. | `65536 is not a port: a port is from 1 to 65535.` |
+| `HostNotFoundError` | No address has this name. | `The host was not found.` |
+| `ConnectionRefusedError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
+| `TimeoutError` | The connection was not open within `within`. | `The connection was not open within 5000 milliseconds.` |
+
+The functions of a [TcpConnection](#tcpconnection) that send and receive give a `TcpError`:
+
+| Error | When | Message, like |
+|---|---|---|
+| `ConnectionLostError` | The connection was cut, or it ended before the bytes that [receive_exactly](#receive_exactly-tcpconnection) or [receive_until](#receive_until-tcpconnection) waits for. Also given by the first connection, once [secure](#secure-tcpconnection) was called on it. | `The connection ended after 3 of the 8 bytes.` |
+| `TimeoutError` | It took longer than `within`. | `Only 3 of the 8 bytes came within 5000 milliseconds.` |
+| `ConnectionBusyError` | Another task receives already. | `Another task already receives on this connection.` |
+| `ResponseTooLargeError` | The byte of `receive_until` is not in the first `max_size` bytes. | `The byte 10 is not in the first 1000 bytes.` |
+| `NegativeLengthError` | The `length` of `receive_exactly`, known only while running, is negative. | `The length is negative: a length counts something, from 0.` |
+| `ConversionError` | The `byte` of `receive_until`, known only while running, is not from 0 to 255. | `The value cannot be converted: ...` |
+
+[Back to Error handling](#error-handling)
+
 #### TLS errors
 
 [Tls.trusting](#trusting-tls) gives an `InvalidCertificateError`, whose message says what is wrong in the text, like `The certificate number 2 is cut or damaged.`
 
-A `TlsError` says why a connection cannot be made safe with [TLS](#tls). [send (HttpRequest)](#send-httprequest) and [open (WebSocketRequest)](#open-websocketrequest) have these errors among theirs, in `HttpError` and `WebSocketConnectError`. No function gives a `TlsError` itself yet: the first one is the `Tcp` client, in the [roadmap](#roadmap).
+A `TlsError` says why a connection cannot be made safe with [TLS](#tls). [send (HttpRequest)](#send-httprequest) and [open (WebSocketRequest)](#open-websocketrequest) have these errors among theirs, in `HttpError` and `WebSocketConnectError`. [secure (TcpConnection)](#secure-tcpconnection) gives a `TlsError`.
 
 | Error | When | Message, like |
 |---|---|---|
@@ -3795,6 +3878,7 @@ A `TlsError` says why a connection cannot be made safe with [TLS](#tls). [send (
 | `TlsProtocolError` | The server only speaks a version of TLS older than 1.2, or does not speak TLS at all. | `The server does not speak TLS on this connection.` |
 | `ConnectionLostError` | The connection ended before it was safe. | `The connection ended before TLS was ready.` |
 | `TimeoutError` | It took longer than its limit. | `TLS was not ready within 5000 milliseconds.` |
+| `ConnectionBusyError` | Another task sends or receives on the connection. | `Another task sends or receives on this connection, so TLS cannot start.` |
 
 [Back to Error handling](#error-handling)
 
@@ -4424,6 +4508,8 @@ The functions of every built-in type.
 - [WebSocketRoom](#websocketroom)
 - [Stop](#stop)
 - [Tls](#tls-1)
+- [Tcp](#tcp-1)
+- [TcpConnection](#tcpconnection)
 - [JSON](#json)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
@@ -10278,6 +10364,165 @@ variable tls: Result<Tls, InvalidCertificateError> = Tls.trusting(certificates =
 
 [Back to API](#api)
 
+#### Tcp
+
+A place to connect to: `Tcp(host =, port =)`. The host is a name or an address, and the port goes from 1 to 65535, checked while compiling when it is written in the code. It only says where: nothing is opened before [connect](#connect-tcp). See [Tcp](#tcp).
+
+- [connect (Tcp)](#connect-tcp)
+
+##### connect (Tcp)
+
+Opens a connection. When the host has several addresses, they are tried one after the other. Fails with a [TcpConnectError](#tcp-errors).
+
+<!-- skip -->
+```typescript
+async function (tcp: Tcp) connect(within: Duration): Result<TcpConnection, TcpConnectError>
+```
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import Result
+from vex import Tcp
+from vex import TcpConnectError
+from vex import TcpConnection
+
+variable opened: Result<TcpConnection, TcpConnectError> = await Tcp(host = "localhost", port = 6379).connect(within = Duration(value = 5, unit = DurationUnit.Seconds))
+```
+
+[Back to Tcp](#tcp-1)
+
+[Back to API](#api)
+
+#### TcpConnection
+
+An open connection, given by [connect](#connect-tcp). It can go anywhere, like in a field or to a spawned task, and closes after its last use. See [Tcp](#tcp).
+
+- [send (TcpConnection)](#send-tcpconnection)
+- [receive (TcpConnection)](#receive-tcpconnection)
+- [receive_exactly (TcpConnection)](#receive_exactly-tcpconnection)
+- [receive_until (TcpConnection)](#receive_until-tcpconnection)
+- [secure (TcpConnection)](#secure-tcpconnection)
+
+> [!NOTE]
+> A TcpConnection cannot be compared, and has no text and no JSON form.
+
+##### send (TcpConnection)
+
+Sends the bytes, and ends once the system took them all: the other side may not have read them yet. When several tasks send, each one waits for its turn. Fails with a [TcpError](#tcp-errors). Past `within`, the connection is cut.
+
+<!-- skip -->
+```typescript
+async function (connection: TcpConnection) send(bytes: Bytes, within: Duration): Result<Nothing, TcpError>
+```
+
+[Back to TcpConnection](#tcpconnection)
+
+##### receive (TcpConnection)
+
+Gives what came, as soon as something did: at least one byte, and at most 64 KB. Gives `Maybe.None` once the other side ended the connection. Fails with a [TcpError](#tcp-errors).
+
+<!-- skip -->
+```typescript
+async function (connection: TcpConnection) receive(within: Duration): Result<Maybe<Bytes>, TcpError>
+```
+
+This reads everything until the end:
+
+```typescript
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import Maybe
+from vex import Result
+from vex import TcpConnection
+from vex import TcpError
+
+type Reader {
+  connection: TcpConnection
+}
+
+async function (reader: Reader) all(before: Bytes): Result<Bytes, TcpError> {
+  variable came: Maybe<Bytes> = try await reader.connection.receive(within = Duration(value = 5, unit = DurationUnit.Seconds))
+
+  return match came {
+    Maybe.Some(bytes: Bytes) -> {
+      return again await reader.all(before = before.append(value = bytes))
+    }
+    Maybe.None -> Result.Ok(value = before)
+  }
+}
+```
+
+[Back to TcpConnection](#tcpconnection)
+
+##### receive_exactly (TcpConnection)
+
+Waits for `length` bytes, and gives them. What comes after them stays for the next call. Fails with a [TcpError](#tcp-errors), and what came stays for the next call too.
+
+<!-- skip -->
+```typescript
+async function (connection: TcpConnection) receive_exactly(length: Integer, within: Duration): Result<Bytes, TcpError>
+```
+
+[Back to TcpConnection](#tcpconnection)
+
+##### receive_until (TcpConnection)
+
+Waits for a byte, from 0 to 255, and gives everything up to it, this byte included. `10` ends a line, for example. What comes after it stays for the next call. Fails with a [TcpError](#tcp-errors), and what came stays for the next call too. When the byte is not in the first `max_size` bytes, it is a `ResponseTooLargeError`, so a server cannot fill the memory.
+
+<!-- skip -->
+```typescript
+async function (connection: TcpConnection) receive_until(byte: Integer, within: Duration, max_size: FileSize): Result<Bytes, TcpError>
+```
+
+[Back to TcpConnection](#tcpconnection)
+
+##### secure (TcpConnection)
+
+Starts [TLS](#tls), and gives the connection to use from there. The certificate must be for the `host` of the [Tcp](#tcp-1). Fails with a [TlsError](#tls-errors).
+
+<!-- skip -->
+```typescript
+async function (connection: TcpConnection) secure(tls: Tls, within: Duration): Result<TcpConnection, TlsError>
+```
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import Result
+from vex import Tcp
+from vex import TcpConnectError
+from vex import TcpConnection
+from vex import Tls
+from vex import TlsError
+
+union OpenError {
+  TcpConnectError
+  TlsError
+}
+
+type Mail {
+  server: Tcp
+}
+
+async function (mail: Mail) open(): Result<TcpConnection, OpenError> {
+  variable limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
+  variable plain: TcpConnection = try await mail.server.connect(within = limit)
+
+  return Result.Ok(value = try await plain.secure(tls = Tls.system(), within = limit))
+}
+```
+
+- **The first connection cannot be used any more**: each call on it gives an error.
+- **When TLS does not start, the connection is closed**, so nothing goes on in plain text by mistake.
+- **Bytes that came before TLS and were not received are refused**: anybody on the way could have added them.
+- **While another task sends or receives**, it gives a `ConnectionBusyError`, and the connection stays as it was.
+
+[Back to TcpConnection](#tcpconnection)
+
+[Back to API](#api)
+
 #### JSON
 
 A JSON text is read into your own types, and a value is written back as JSON, with nothing in between: `text.parse_json<Book>()` reads, `book.to_json()` writes. The body of an HTTP request or response is read the same way, with [`request.json<Book>()`](#json-httprequest) and [`response.json<Book>()`](#json-httpresponse). The compiler writes the reading and the writing of each type itself, from its fields, so a type that JSON cannot hold does not compile, and reading never guesses.
@@ -10420,68 +10665,67 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`Tcp` client](spec/0004-tcp.md): connections sending and receiving `Bytes`, with TLS
-2. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
-3. [ ] [SHA-256](spec/0006-sha-256.md)
-4. [ ] [HMAC](spec/0007-hmac.md)
-5. [ ] [Base64](spec/0008-base64.md)
-6. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
-7. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
-8. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
-9. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-10. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-11. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-12. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-13. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-14. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-15. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-16. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
+2. [ ] [SHA-256](spec/0006-sha-256.md)
+3. [ ] [HMAC](spec/0007-hmac.md)
+4. [ ] [Base64](spec/0008-base64.md)
+5. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
+6. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
+7. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+8. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+9. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+10. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+11. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+12. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+13. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+14. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+15. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-17. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-18. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-19. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-20. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-21. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-22. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-23. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-24. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-25. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-26. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-27. [ ] [Indented JSON](spec/0028-indented-json.md)
-28. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-29. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-30. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-31. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-32. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-33. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-34. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-35. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-36. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-37. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-38. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-39. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-40. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-41. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-42. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-43. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-44. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-45. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-46. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-47. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-48. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-49. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-50. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-51. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-52. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
-53. [ ] [JSON Lines](spec/0055-json-lines.md)
-54. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-55. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-56. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-57. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-58. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-59. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-60. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+16. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+17. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+18. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+19. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+20. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+21. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+22. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+23. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+24. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+25. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+26. [ ] [Indented JSON](spec/0028-indented-json.md)
+27. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+28. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+29. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+30. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+31. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+32. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+33. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+34. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+35. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+36. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+37. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+38. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+39. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+40. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+41. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+42. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+43. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+44. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+45. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+46. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+47. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+48. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+49. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+50. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+51. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
+52. [ ] [JSON Lines](spec/0055-json-lines.md)
+53. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+54. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+55. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+56. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+57. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+58. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+59. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
 
 [Back to summary](#summary)

@@ -1,0 +1,26 @@
+tcp_misused.vex:23:75
+length is how many bytes to wait for, so it cannot be -1.
+
+tcp_misused.vex:24:72
+256 is not a byte: a byte is from 0 to 255.
+
+tcp_misused.vex:25:109
+max_size is how many bytes can come up to the one that is waited for, itself included, so it cannot be 0.
+
+tcp_misused.vex:32:45
+The call to "connection.receive" is missing the argument "within".
+
+tcp_misused.vex:34:42
+Expected Bytes, but this is String.
+
+tcp_misused.vex:39:48
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+
+tcp_misused.vex:40:32
+A TcpConnection has no function "close". It has: send(bytes = <Bytes>, within = <Duration>), receive(within = <Duration>), receive_exactly(length = <Integer>, within = <Duration>), receive_until(byte = <Integer>, within = <Duration>, max_size = <FileSize>), secure(tls = <Tls>, within = <Duration>).
+
+tcp_misused.vex:46:32
+A TcpConnection is not made with values. A Tcp opens one: Tcp(host = "localhost", port = 6379).connect(within = ...).
+
+8 errors.
+(does not compile)

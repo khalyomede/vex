@@ -38,7 +38,7 @@ typedef struct {
   int newest, oldest;          /* the versions spoken, or 0 for the usual ones */
   int asks;                    /* the client must have a certificate too */
   int trickle;                 /* a byte in each packet */
-  int plain_first;             /* a byte each way before TLS, like a database */
+  int plain_first;             /* a byte each way before TLS, like a database; 2: and more with it */
   int cut;                     /* the end is not said */
   void (*instead)(int fd);     /* what is done instead of TLS */
   int port;                    /* its own, or 0 for the next one */
@@ -129,6 +129,12 @@ static const Case cases[] = {
   { "an answer cut before its body", WEB, .port = 18258, .answer = "HTTP/1.1 200 OK\r\nconte", .cut = 1 },
   { "an answer cut in its body", WEB, .port = 18259, .answer = "HTTP/1.1 200 OK\r\ncontent-length: 10\r\n\r\nhalf", .cut = 1 },
   { "no answer", WEB, .port = 18261, .answer = "" },
+  /* For tcp.vex: a byte in plain text, then TLS, and what it says back. */
+  { "plain text, then TLS", WEB, .port = 18262, .size = 5, .plain_first = 1 },
+  { "plain text, then more of it", WEB, .port = 18263, .size = 5, .plain_first = 2 },
+  { "plain text, then somebody else", WEB, .trusted = "other.pem", .port = 18264, .size = 5, .plain_first = 1, .own = 1 },
+  { "plain text, then TLS until it is cut", WEB, .port = 18265, .answer = "half of", .plain_first = 1, .cut = 1 },
+  { "3 MB each way, after plain text", WEB, .port = 18266, .size = 3000000, .plain_first = 1 },
 };
 #define CASES ((int)(sizeof cases / sizeof *cases))
 #define PORT 18200
@@ -238,7 +244,7 @@ static void serve(const Case *c, SSL_CTX *context, int fd) {
     return;
   }
   char byte;
-  if (c->plain_first && (read(fd, &byte, 1) != 1 || write(fd, "S", 1) != 1)) return;
+  if (c->plain_first && (read(fd, &byte, 1) != 1 || write(fd, "S, then more", c->plain_first == 2 ? 12 : 1) < 0)) return;
   if (c->trickle) fd = trickling(fd);
   SSL *s = SSL_new(context);
   SSL_set_fd(s, fd);

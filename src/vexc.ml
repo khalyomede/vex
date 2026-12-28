@@ -110,8 +110,14 @@
    InvalidCertificateError). HttpRequest(method =, url =, body =, tls =) uses it for https://,
    and WebSocketRequest for wss://: their tls may be left out, and is then Tls.system() (see
    system_tls). Both go through tls_secure, here and in src/runtime/tls_tasks.c. OpenSSL does
-   the work, and only programs that send a request, open a WebSocketRequest or read
-   certificates are linked with it (see with_runtime).
+   the work, and only programs that send a request, open a WebSocketRequest, connect a Tcp or
+   read certificates are linked with it (see with_runtime).
+   Tcp(host =, port =).connect(within =) gives a TcpConnection, to speak any protocol in bytes:
+   send, receive (what came, or Maybe.None once the other side ended), receive_exactly(length =)
+   and receive_until(byte =, max_size =), each with its limit and a TcpError. One task receives
+   at a time, a second one gets a ConnectionBusyError, and those that send take turns.
+   secure(tls =, within =) starts TLS and gives the connection to use from there. It is closed
+   after its last use (see src/runtime/tcp.c).
    Dates and times (see there): Clock.now() gives an Instant, a point in time in
    microseconds, whose to_date_time(timezone =) gives a DateTime, a Date and a Time as clocks
    show them there; to_instant(timezone =) goes back, with a LocalTimeError for a time the
@@ -160,7 +166,8 @@
    (NegativeDurationError or OverflowError), FileSizeError (NegativeFileSizeError or
    OverflowError), InvalidDateError, InvalidTimeError, NegativePeriodError, PeriodError and
    LocalTimeError (both above), InvalidCertificateError, TlsError (CertificateError,
-   TlsProtocolError, ConnectionLostError or TimeoutError), and OutputError: a built-in
+   TlsProtocolError, ConnectionLostError, ConnectionBusyError or TimeoutError),
+   TcpConnectError, TcpError, and OutputError: a built-in
    union of DiskFullError, BrokenPipeError and the other output errors. The errors of
    files and folders (file_errors), like FileNotFoundError, and their unions (file_unions).
    Projects: the program (platform console, module app) imports its other files with
@@ -2057,6 +2064,7 @@ type ty =
   | T_web_socket  (* a WebSocket's connection, given to its handler: receive, send, close *)
   | T_web_socket_room  (* the WebSockets that hear each other: join, broadcast *)
   | T_tls  (* which certificates a safe connection trusts: Tls.system(), Tls.trusting(certificates = ...) *)
+  | T_tcp_connection  (* a connection of Tcp(...).connect(...), closed after its last use: send, receive, secure *)
   | T_string
   | T_boolean
   | T_nothing
@@ -2290,6 +2298,7 @@ let rec show_ty = function
   | T_web_socket -> "WebSocket"
   | T_web_socket_room -> "WebSocketRoom"
   | T_tls -> "Tls"
+  | T_tcp_connection -> "TcpConnection"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -2389,7 +2398,8 @@ let json_body_errors =
 (* The errors of the HTTP server and client, with their messages. A connection reset is
    ConnectionResetError, shared with the output, and a client's limit a TimeoutError. A
    ResponseTooLargeError carries its message, with the limit, and a RedirectError why a
-   redirect was not followed. *)
+   redirect was not followed. An AddressError carries one only for a Tcp, which does not
+   listen. *)
 let response_too_large = ("ResponseTooLargeError", "The server's answer has a body larger than the limit.")
 let redirect_error = ("RedirectError", "The server redirects, and this cannot be followed.")
 let http_errors =
@@ -2464,6 +2474,9 @@ let tls_errors =
     ("TlsProtocolError", "The server does not speak TLS as it should.");
   ]
 
+(* Why a TcpConnection does nothing for a task: another one uses it. *)
+let connection_busy = ("ConnectionBusyError", "Another task uses this connection.")
+
 (* An origin, as a browser writes it in the Origin header: http or https, a host in
    lowercase, a port unless it is the usual one, and nothing after; or "null", from a page
    with no site, like a file. *)
@@ -2496,7 +2509,7 @@ let close_code_valid n = (n >= 1000L && n <= 1003L) || (n >= 1007L && n <= 1014L
 let close_reason_max = 123
 
 (* The built-in errors whose message is carried by each value. *)
-let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ List.map fst tls_errors @ [ fst websocket_refused; fst response_too_large; fst redirect_error ]
+let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ List.map fst tls_errors @ [ fst websocket_refused; fst response_too_large; fst redirect_error; fst connection_busy; "AddressError" ]
 
 (* Built-in errors that hold no other error. *)
 let error_types =
@@ -2504,7 +2517,7 @@ let error_types =
   :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "NegativeFileSizeError" :: "TimeoutError"
   :: "InvalidDateError" :: "InvalidTimeError" :: "NegativePeriodError" :: List.map fst output_errors
   @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst json_body_errors @ List.map fst http_errors
-  @ List.map fst websocket_errors @ List.map fst websocket_connect_errors @ List.map fst tls_errors
+  @ List.map fst websocket_errors @ List.map fst websocket_connect_errors @ List.map fst tls_errors @ [ fst connection_busy ]
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
 let builtin_messages =
@@ -2540,7 +2553,7 @@ let builtin_messages =
     ("SystemBuffersFullError", "The system has no buffer space left.");
     ("UnknownOutputError", "Writing to the output failed.");
   ]
-  @ file_errors @ input_errors @ json_errors @ json_body_errors @ http_errors @ websocket_errors @ websocket_connect_errors @ tls_errors
+  @ file_errors @ input_errors @ json_errors @ json_body_errors @ http_errors @ websocket_errors @ websocket_connect_errors @ tls_errors @ [ connection_busy ]
 
 (* The errors each function of files and folders can give, one union per function. *)
 let file_unions =
@@ -2919,7 +2932,9 @@ let builtin_unions =
     ( "WebSocketConnectError",
       [ "InvalidWebSocketUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "ConnectionLostError"; "CertificateError"; "TlsProtocolError";
         "InvalidResponseError"; "WebSocketRefusedError"; "TimeoutError" ] );
-    ("TlsError", [ "CertificateError"; "TlsProtocolError"; "ConnectionLostError"; "TimeoutError" ]) ]
+    ("TlsError", [ "CertificateError"; "TlsProtocolError"; "ConnectionLostError"; "ConnectionBusyError"; "TimeoutError" ]);
+    ("TcpConnectError", [ "AddressError"; "HostNotFoundError"; "ConnectionRefusedError"; "TimeoutError" ]);
+    ("TcpError", [ "ConnectionLostError"; "ConnectionBusyError"; "ResponseTooLargeError"; "NegativeLengthError"; "ConversionError"; "TimeoutError" ]) ]
   @ file_unions
 
 (* The names of dates and times: see Dates and times. *)
@@ -2927,17 +2942,17 @@ let date_names =
   [ "Date"; "Time"; "DateTime"; "Period"; "Instant"; "Month"; "Weekday"; "PeriodUnit"; "Timezone"; "MissingDayError"; "SkippedTimeError"; "RepeatedTimeError" ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
 let () =
   let declared =
-    [ "Rounding"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest" ]
+    [ "Rounding"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Tcp" ]
     @ List.filter (fun n -> n <> "Instant") date_names
   in
   built_in_type := (fun n -> List.mem n builtin_types || List.mem n importable);
@@ -2967,7 +2982,12 @@ let websocket_message : union_decl =
     uimplements = [];
   }
 
-let uses_websockets imports = List.exists (fun (m, n, _) -> m = "vex" && String.starts_with ~prefix:"WebSocket" n) imports
+(* The same for a Tcp, where to connect. *)
+let tcp_types : type_decl list =
+  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Integer" "port" ]; json_keys = [] } ]
+
+(* Whether a program imports one of the built-in names starting like this. *)
+let imports_some prefix imports = List.exists (fun (m, n, _) -> m = "vex" && String.starts_with ~prefix n) imports
 
 (* What dates and times add to every program, like types it would declare itself: a text gives
    a date without importing any of their names. The C of those not used is left out. Dates,
@@ -3012,10 +3032,11 @@ let date_messages : func list =
     ]
 
 (* A checked program with the types built in like declared ones: those of dates and times,
-   and those of WebSockets when it imports them. *)
+   and those of WebSockets and of Tcp when it imports them. *)
 let with_built_in_types (p : program) =
   let p = { p with types = p.types @ date_types; funcs = p.funcs @ date_messages } in
-  if uses_websockets p.imports then { p with unions = p.unions @ [ websocket_message ]; types = p.types @ websocket_types } else p
+  let p = if imports_some "Tcp" p.imports then { p with types = p.types @ tcp_types } else p in
+  if imports_some "WebSocket" p.imports then { p with unions = p.unions @ [ websocket_message ]; types = p.types @ websocket_types } else p
 
 let t_date = T_user ("Date", [])
 let t_time = T_user ("Time", [])
@@ -3023,6 +3044,8 @@ let t_date_time = T_user ("DateTime", [])
 let t_period = T_user ("Period", [])
 
 let websocket_request = T_user ("WebSocketRequest", [])
+
+let tcp_client = T_user ("Tcp", [])
 
 let websocket_handler = T_func (true, [ ("socket", T_web_socket) ], T_user ("WebSocketClose", []))
 
@@ -3067,7 +3090,7 @@ let map_inside (f : ty -> ty) = function
   | T_func (x, ps, r) -> let ps = List.map (fun (n, t) -> (n, f t)) ps in T_func (x, ps, f r)
   | ( T_integer | T_float | T_decimal | T_symbol | T_bytes | T_path | T_file | T_directory | T_file_size | T_duration | T_instant
     | T_stopwatch | T_line_reader | T_line | T_file_writer | T_input_reader | T_input_line | T_http_server | T_http_request | T_http_response
-    | T_stop | T_web_socket | T_web_socket_room | T_tls | T_string | T_boolean | T_nothing | T_exit_code | T_error _ | T_union _
+    | T_stop | T_web_socket | T_web_socket_room | T_tls | T_tcp_connection | T_string | T_boolean | T_nothing | T_exit_code | T_error _ | T_union _
     | T_oneof _ | T_enum _ | T_param _ | T_test | T_contract _ ) as t -> t
 
 (* The types written in a type, in order: K, then V, in Map<K, V>. *)
@@ -3473,6 +3496,18 @@ let methods =
       [ ("socket", T_web_socket); ("on_message", room_on_message) ],
       T_async (T_result (T_user ("WebSocketClose", []), T_union "WebSocketError")) );
     (T_web_socket_room, "broadcast", [ ("text", T_string); ("except", T_list T_web_socket) ], T_async T_nothing);
+    (* A connection, shared by the tasks that use it: one receives at a time, and those that
+       send take turns. A send that did not leave in time cuts it. What came and was not given
+       stays for the next call. secure gives the connection to use once TLS started. *)
+    (tcp_client, "connect", [ ("within", T_duration) ], T_async (T_result (T_tcp_connection, T_union "TcpConnectError")));
+    (T_tcp_connection, "send", [ ("bytes", T_bytes); ("within", T_duration) ], T_async (T_result (T_nothing, T_union "TcpError")));
+    (T_tcp_connection, "receive", [ ("within", T_duration) ], T_async (T_result (T_maybe T_bytes, T_union "TcpError")));
+    (T_tcp_connection, "receive_exactly", [ ("length", T_integer); ("within", T_duration) ], T_async (T_result (T_bytes, T_union "TcpError")));
+    ( T_tcp_connection,
+      "receive_until",
+      [ ("byte", T_integer); ("within", T_duration); ("max_size", T_file_size) ],
+      T_async (T_result (T_bytes, T_union "TcpError")) );
+    (T_tcp_connection, "secure", [ ("tls", T_tls); ("within", T_duration) ], T_async (T_result (T_tcp_connection, T_union "TlsError")));
   ]
 
 (* The functions called on the name of a built-in type, or of a built-in like Output. *)
@@ -3732,6 +3767,7 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
   | "WebSocket" -> arity 0; T_web_socket
   | "WebSocketRoom" -> arity 0; T_web_socket_room
   | "Tls" -> arity 0; T_tls
+  | "TcpConnection" -> arity 0; T_tcp_connection
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -4623,6 +4659,7 @@ let how_made u n =
   | "Instant" -> "The clock gives one: Clock.now(). A text too: \"2026-12-28T09:30:00Z\".to_instant()."
   | "Stopwatch" -> "The clock starts one: Clock.stopwatch()."
   | "Tls" -> "Tls.system() trusts the certificates that the computer trusts, and Tls.trusting(certificates = ...) only those of a text."
+  | "TcpConnection" -> "A Tcp opens one: Tcp(host = \"localhost\", port = 6379).connect(within = ...)."
   | "Maybe" -> "Write Maybe.Some(value = ...) or Maybe.None."
   | "Result" -> "Write Result.Ok(value = ...) or Result.Error(value = ...)."
   | "List" -> "A list is written with its items, like [1, 2], or List<Integer>() when it is empty."
@@ -4995,6 +5032,27 @@ let check_redirects args =
              it says how many redirects are followed, one after the other, before giving up.")
     args
 
+(* A port written in the code. One known only while running is checked when it is used. *)
+let check_port args =
+  List.iter
+    (fun a ->
+      match (a.arg_name, a.value.desc) with
+      | "port", Int n when n < 1L || n > 65535L -> fail a.value.pos (sprintf "%Ld is not a port: a port is from 1 to 65535." n)
+      | _ -> ())
+    args
+
+(* What a TcpConnection waits for, when it is written in the code. *)
+let check_received args =
+  List.iter
+    (fun a ->
+      match (a.arg_name, a.value.desc) with
+      | "length", Int n when n < 0L -> fail a.value.pos (sprintf "length is how many bytes to wait for, so it cannot be %Ld." n)
+      | "byte", Int n when n < 0L || n > 255L -> fail a.value.pos (sprintf "%Ld is not a byte: a byte is from 0 to 255." n)
+      | "max_size", Call ("FileSize", q) when List.exists (fun a -> a.arg_name = "value" && a.value.desc = Int 0L) q ->
+          fail a.value.pos "max_size is how many bytes can come up to the one that is waited for, itself included, so it cannot be 0."
+      | _ -> ())
+    args
+
 let quantity_example n value =
   sprintf "%s(value = %Ld, unit = %sUnit.%s)" n value n (if n = "Duration" then "Seconds" else "Bytes")
 
@@ -5286,6 +5344,12 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Call ("Instant", _) -> fail e.pos ("An Instant is not made from numbers. " ^ how_made ctx.unions "Instant")
   | Call ("Stopwatch", _) -> fail e.pos ("A Stopwatch is not made with values. " ^ how_made ctx.unions "Stopwatch")
   | Call ("Tls", _) -> fail e.pos ("A Tls says which certificates are trusted. " ^ how_made ctx.unions "Tls")
+  | Call ("TcpConnection", _) -> fail e.pos ("A TcpConnection is not made with values. " ^ how_made ctx.unions "TcpConnection")
+  (* Where to connect. *)
+  | (Call ("Tcp", args) | Construct ("Tcp", args)) when Hashtbl.mem ctx.unions.types "Tcp" ->
+      let fields = check_args ~braces:(in_braces e) ctx env e.pos "Tcp" [ ("host", T_string); ("port", T_integer) ] args in
+      check_port args;
+      (Typed.Record ("Tcp", fields), tcp_client)
   (* An HTTP server's settings. A port written in the code is checked here; one
      known only while running is checked when the server starts. *)
   | Call ("HttpServer", args) ->
@@ -5294,10 +5358,10 @@ and infer_desc ctx env e : Typed.desc * ty =
           [ ("port", T_integer); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
           args
       in
+      check_port args;
       List.iter
         (fun a ->
           match (a.arg_name, a.value.desc) with
-          | "port", Int n when n < 1L || n > 65535L -> fail a.value.pos (sprintf "%Ld is not a port: a port is from 1 to 65535." n)
           | "max_connections", Int n when n >= 1L -> ()
           | "max_connections", Int n -> fail a.value.pos (sprintf "A server holds at least 1 connection, so max_connections cannot be %Ld." n)
           | "max_connections", _ ->
@@ -5931,6 +5995,7 @@ and infer_desc ctx env e : Typed.desc * ty =
             args;
           if t = T_web_socket && m = "close" then check_close_args args;
           if t = T_http_request && m = "with_redirects" then check_redirects args;
+          if t = T_tcp_connection then check_received args;
           on_value (given, result)
       | None when available = [] -> (
           match t with
@@ -8701,6 +8766,23 @@ and web_socket = {
   mutable w_told : int;  (* the last broadcast that reached it, or left it out *)
 }
 
+(* A TcpConnection: see tcp.c in the C runtime. *)
+and tcp_connection = {
+  t_host : string;  (* whom it was opened to, for the certificate *)
+  mutable t_open : (Unix.file_descr * tls_link option) option;  (* None once TLS took it over, or closed it *)
+  mutable t_in : Bytes.t;  (* what came and was not given yet: t_length bytes from t_first *)
+  mutable t_first : int;
+  mutable t_length : int;
+  mutable t_receiving : bool;
+  mutable t_sending : bool;  (* a task sends, or was given its turn to *)
+  mutable t_ended : bool;  (* the other side said that nothing more comes *)
+  mutable t_over : bool;  (* nothing more is read *)
+  mutable t_why : string option;  (* why it was lost: nothing more is sent *)
+  mutable t_turn : parked option;  (* the task given its turn to send, until it goes on *)
+  t_gate : chan;  (* the tasks waiting to send *)
+  mutable t_users : int;  (* the calls that use it now *)
+}
+
 (* A frame to write: its head, ending with the mask of a client's, and its payload as it is,
    the same text for each socket of a room. *)
 and ws_out = { f_head : string; f_data : string; f_kind : ws_kind }
@@ -8772,6 +8854,7 @@ and value =
   | V_web_socket of web_socket
   | V_web_socket_room of room
   | V_tls of tls_trust option  (* the certificates trusted, or None for those of the computer *)
+  | V_tcp_connection of tcp_connection
   | V_socket of Unix.file_descr  (* a server already listening, spawned: see Spawn *)
 
 (* Where the keys of a map or a set are: none while there are few, or before the first
@@ -9971,6 +10054,7 @@ and mangle = function
   | T_web_socket -> "WebSocket"
   | T_web_socket_room -> "WebSocketRoom"
   | T_tls -> "Tls"
+  | T_tcp_connection -> "TcpConnection"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -10015,6 +10099,7 @@ let rec c_type = function
   | T_web_socket -> "vex_WebSocket"
   | T_web_socket_room -> "vex_WebSocketRoom"
   | T_tls -> "vex_Tls"
+  | T_tcp_connection -> "vex_TcpConnection"
   | T_boolean | T_nothing | T_exit_code -> "int"
   | T_error _ | T_union _ -> "VexError"
   | T_result _ as t -> mangle t
@@ -10375,6 +10460,8 @@ let websocket_runtime =
   String.concat ""
     Runtime.[ websocket; websocket_handshake; websocket_frames; websocket_pump; websocket_calls; websocket_rooms; websocket_server; websocket_client ]
 
+let tcp_runtime = Runtime.tcp
+
 (* ---------- Only the C that is used ----------
 
    The runtime has everything a program can ask for, and a small program asks for little. A
@@ -10710,8 +10797,12 @@ type output = {
 (* Whether the program imports WebSockets: the types they give and take are only there then. *)
 let imports_sockets (u : unions) = Hashtbl.mem u.types "WebSocketClose"
 
+(* The same for Tcp. *)
+let imports_tcp (u : unions) = Hashtbl.mem u.types "Tcp"
+
 (* Whether e starts another task, or an anonymous function in it does: only spawn and a
-   server do, and opening a WebSocket, which has_tasks knows by its import. *)
+   server do, and opening a WebSocket, which has_tasks knows by its import. It knows Tcp the
+   same way: tasks that send wait for their turn like on a channel. *)
 let rec starts_task (e : expr) =
   holds
     (fun e ->
@@ -10744,7 +10835,7 @@ let new_output (c : checked) =
     has_tasks =
       lazy
         (let start = List.exists (fun s -> starts_task (value_of s)) in
-         imports_sockets c.u || start c.main || List.exists (fun (f : func) -> start f.steps) c.funcs);
+         imports_sockets c.u || imports_tcp c.u || start c.main || List.exists (fun (f : func) -> start f.steps) c.funcs);
   }
 
 (* Whether this name is asked for the first time: what it names is then to be written. *)
@@ -10914,8 +11005,9 @@ let common_types out =
       (* The same for TLS. *)
       T_result (T_tls, T_error "InvalidCertificateError");
     ];
-  let sockets = imports_sockets out.u in
-  List.iter (fun (t, _, _, r) -> if (t <> T_web_socket && t <> T_web_socket_room) || sockets then need out r) methods;
+  let sockets = imports_sockets out.u and tcp = imports_tcp out.u in
+  let there t = if t = T_web_socket || t = T_web_socket_room then sockets else if t = tcp_client || t = T_tcp_connection then tcp else true in
+  List.iter (fun (t, _, _, r) -> if there t then need out r) methods;
   if sockets then List.iter (need out) [ websocket_handler; room_on_message; T_list T_web_socket ];
   List.iter (fun d -> if d.tparams_decl = [] then need out (named_type out d.tdname)) out.c.prog.types
 
@@ -11087,7 +11179,7 @@ let rec counted out t =
   (* A line read from the console, kept until no reader or line uses it. *)
   | T_input_reader | T_input_line -> true
   (* Requests, responses and stops are blocks of the runtime (see http.c there). *)
-  | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room -> true
+  | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room | T_tcp_connection -> true
   (* Bytes are in a block of their own, counted even when empty. *)
   | T_bytes -> true
   | T_async t -> counted out t
@@ -11183,7 +11275,7 @@ let rec sharing ?(apart = false) out t x =
   | T_task _ -> x
   | T_channel _ -> shared "vex_chan_end_share"
   | T_sender _ -> shared "vex_chan_share"
-  | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room -> sprintf "vex_http_share(%s)" x
+  | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room | T_tcp_connection -> sprintf "vex_http_share(%s)" x
   | T_func _ ->
       let f = fresh_name out in
       sprintf "({ __auto_type %s = %s; %s.env = vex_share_env(%s.env); %s; })" f x f f f
@@ -11229,6 +11321,7 @@ let rec releasing ?(apart = false) out t x =
   | T_stop -> sprintf "vex_http_stop_release(%s); " x
   | T_web_socket -> sprintf "vex_ws_release(%s); " x
   | T_web_socket_room -> sprintf "vex_ws_room_release(%s); " x
+  | T_tcp_connection -> sprintf "vex_tcp_release(%s); " x
   | T_func _ -> sprintf "vex_release_env((%s).env); " x
   | t when counted out t -> released (release_fn out t)
   | _ -> ""
@@ -12748,6 +12841,8 @@ and frame_call fn (call : expr) =
       match (ty_of fn receiver, m) with
       | T_channel _, "receive" | T_sender _, "send" | T_http_server, "serve" | T_http_request, "send" | T_web_socket_room, "join" -> true
       | T_web_socket, m -> m <> "close"
+      | T_tcp_connection, _ -> true
+      | t, "connect" -> t = tcp_client
       | _, m -> m = "open")
   | _ -> false
 
@@ -13151,7 +13246,8 @@ let with_runtime out =
   (* Only a program with other tasks needs the loop that runs them, and one with channels,
      where a task alone would wait for another. *)
   let several = whole || Lazy.force out.has_tasks || uses [ "vex_chan_" ] in
-  let http = sockets || uses [ "vex_http_"; "vex_HttpServer_"; "vex_HttpRequest_"; "vex_HttpResponse_"; "vex_HttpStatus_"; "vex_Stop_" ] in
+  let tcp = uses [ "vex_Tcp_"; "vex_TcpConnection_"; "vex_tcp_" ] in
+  let http = sockets || tcp || uses [ "vex_http_"; "vex_HttpServer_"; "vex_HttpRequest_"; "vex_HttpResponse_"; "vex_HttpStatus_"; "vex_Stop_" ] in
   let whole_http = whole && http in
   (if whole then Fun.id else only_used)
   @@ String.concat ""
@@ -13178,11 +13274,12 @@ let with_runtime out =
          symbol_table_c () ^ Runtime.symbols
        else "");
       (* Only programs that open a connection to a server, or read certificates, need OpenSSL. *)
-      (if whole_http || uses [ "vex_tls_"; "vex_Tls_"; "vex_HttpRequest_send"; "vex_ws_open" ] then tls_runtime else "");
+      (if whole_http || tcp || uses [ "vex_tls_"; "vex_Tls_"; "vex_HttpRequest_send"; "vex_ws_open" ] then tls_runtime else "");
       (* The HTTP server and client, then WebSockets, after what they build on. *)
       (if http then
          http_tables () ^ http_runtime
        else "");
+      (if tcp then tcp_runtime else "");
       (if sockets then
          sprintf "\n#define VEX_WS_TEXT %d\n#define VEX_WS_BYTES %d\n" (type_id out "WebSocketText") (type_id out "WebSocketBytes")
          ^ websocket_runtime
@@ -13885,9 +13982,12 @@ let clear_tasks () =
 
 (* The running task waits on ch, until a time, and is woken by a task that sends or makes
    room, or by its limit: where it waited, with whether its limit is over. *)
-let park (ch : chan) ~receiving ~handed until =
+let place_on (ch : chan) ~receiving ~handed until =
   let ctl = !current_ctl in
-  let p = { on = ch; receiving; handed; until; gone = (fun () -> ctl.gone); go_on = ignore; timed_out = false } in
+  { on = ch; receiving; handed; until; gone = (fun () -> ctl.gone); go_on = ignore; timed_out = false }
+
+let park ch ~receiving ~handed until =
+  let p = place_on ch ~receiving ~handed until in
   Effect.perform (Wait (Parked p));
   p
 
@@ -13968,6 +14068,11 @@ let look timeout =
       List.sort (fun a b -> match Int.compare (last a) (last b) with 0 -> Float.compare a.since b.since | c -> c) woken
       |> List.iter (fun w -> Queue.push w.rest ready_tasks)
 
+(* Called before vexc --run waits with no task ready, for so many seconds, or with no limit
+   below 0: how many it may wait instead (see tcp_unused). It is told once a task ran. *)
+let before_waiting : (float -> float) ref = ref Fun.id
+let tasks_ran = ref false
+
 (* Runs the tasks until none can go on. blocking: when all of them wait, waits with them. *)
 let run_tasks ~blocking : pause =
   let next_look = ref (now () +. look_every) in
@@ -13979,6 +14084,7 @@ let run_tasks ~blocking : pause =
       match Queue.take_opt ready_tasks with
       | Some task ->
           rounds := 0;
+          tasks_ran := true;
           task ();
           let unread = !clock = seen in
           if unread && runs < runs_unread then go seen (runs + 1)
@@ -13999,7 +14105,7 @@ let run_tasks ~blocking : pause =
           | first ->
               let limit = match first with Some w -> w.limit | None -> infinity in
               let at_once = (not blocking) || not (By_order.is_empty !yielding) in
-              look (if at_once then 0. else if limit = infinity then -1. else max 0. (limit -. now ()));
+              look (if at_once then 0. else !before_waiting (if limit = infinity then -1. else max 0. (limit -. now ())));
               if Queue.is_empty ready_tasks && not blocking then Until limit
               else begin
                 next_look := !clock +. look_every;
@@ -14184,7 +14290,7 @@ let http_network = ref true
 exception No_network
 
 let no_network_message =
-  "The playground has no network: a server cannot listen, a request cannot be sent, and there is no TLS. Run this program with vexc on your computer."
+  "The playground has no network: a server cannot listen, a request cannot be sent, a connection cannot be opened, and there is no TLS. Run this program with vexc on your computer."
 
 external tls_system : unit -> tls_trust = "vexc_tls_system"
 external tls_read_certificates : string -> tls_trust option = "vexc_tls_trusting"
@@ -14256,6 +14362,10 @@ let rec tls_read_until link fd until into at room =
   | n -> Ok (Some n)
 
 let tls_ended = "The connection was lost: the other side ended it."
+
+(* What came in plain text, when TLS starts: VEX_TLS_EARLY in tls.c, for the bytes that a
+   TcpConnection keeps. *)
+let tls_early = "Something came from the server before TLS started, so it cannot be trusted."
 
 (* Sends a whole text on a safe connection, up to a time: whether it all left, or why the
    connection was lost. The other tasks go on after 16 writes, also when the other side always
@@ -16146,6 +16256,314 @@ let ws_open url tls ~max ~ping within (handler : web_socket -> unit) =
       ctl.cleanup <- ignore;
       Ok ()
 
+(* ---------- Tcp, for vexc --run ----------
+
+   The same connections as the C runtime's, with the same rules and the same messages: see
+   tcp.c there. *)
+
+(* A compiled program closes a connection once nothing uses it, and the other side sees it.
+   Here, only the garbage collector knows, and it runs when memory is needed. So it is made to
+   look for them before the program waits, unless a call uses each of them: once after some
+   task ran, and seldom enough to take a twentieth of the time at most. It is made to as well
+   once tcp_spare were opened since the last time, since a program has about a thousand
+   descriptors. The connections still open are kept here, without what holds them, so they
+   end as they should when the program does. *)
+module Connections = Map.Make (struct type t = Unix.file_descr let compare = compare end)
+let tcp_opened : tls_link option Connections.t ref = ref Connections.empty
+
+(* The garbage collector may close one at any time, also in the middle of this. *)
+let rec tcp_opened_change change =
+  let was = !tcp_opened in
+  let is = change was in
+  if !tcp_opened == was then tcp_opened := is else tcp_opened_change change
+
+let tcp_used = ref 0  (* how many a call uses *)
+let tcp_spare = 128
+let tcp_most = ref tcp_spare
+let tcp_look_at = ref 0.
+
+let tcp_look () =
+  let start = steady_time () in
+  Gc.full_major ();
+  let time = steady_time () in
+  tcp_look_at := time +. (20. *. (time -. start));
+  tcp_most := Connections.cardinal !tcp_opened + tcp_spare
+
+let tcp_unused limit =
+  if (not !tasks_ran) || Connections.cardinal !tcp_opened <= !tcp_used then limit
+  else
+    let soon = !tcp_look_at -. steady_time () in
+    if soon > 0. then if limit < 0. then soon else min limit soon
+    else begin
+      tcp_look ();
+      tasks_ran := false;
+      limit
+    end
+
+let () = before_waiting := tcp_unused
+
+let tcp_close c =
+  match c.t_open with
+  | None -> ()
+  | Some (fd, link) ->
+      c.t_open <- None;
+      tcp_opened_change (Connections.remove fd);
+      Option.iter tls_end link;
+      http_close fd
+
+(* Once the program ended. *)
+let tcp_close_all () =
+  Connections.iter (fun fd link -> Option.iter tls_end link; http_close fd) !tcp_opened;
+  tcp_opened := Connections.empty
+
+let tcp_new host fd link =
+  let c =
+    { t_host = host; t_open = Some (fd, link); t_in = Bytes.empty; t_first = 0; t_length = 0; t_receiving = false; t_sending = false; t_ended = false; t_over = false;
+      t_why = None; t_turn = None; t_gate = { items = Queue.create (); capacity = 1L; receivers = By_order.empty; senders = By_order.empty }; t_users = 0 }
+  in
+  tcp_opened_change (Connections.add fd link);
+  Gc.finalise tcp_close c;
+  c
+
+(* Runs a call of a connection, which stays open meanwhile. *)
+let tcp_using c call =
+  if c.t_users = 0 then incr tcp_used;
+  c.t_users <- c.t_users + 1;
+  Fun.protect call ~finally:(fun () ->
+      c.t_users <- c.t_users - 1;
+      if c.t_users = 0 then decr tcp_used)
+
+(* Nothing more is sent. The first reason wins. *)
+let tcp_lost c why = if c.t_why = None then c.t_why <- Some why
+
+(* The same, and nothing more is read. The tasks that wait for the connection go on. *)
+let tcp_cut c why =
+  tcp_lost c why;
+  c.t_over <- true;
+  Option.iter (fun (fd, _) -> try Unix.shutdown fd Unix.SHUTDOWN_ALL with Unix.Unix_error _ -> ()) c.t_open
+
+let tcp_reason = function Unix.ECONNRESET | Unix.EPIPE -> tls_ended | _ -> "The connection was lost."
+let tcp_gone c = Error (`Message ("ConnectionLostError", Option.get c.t_why))
+let tcp_late what within ending = Error (`Message ("TimeoutError", sprintf "%s within %s%s" what (limit_text within) ending))
+
+(* Waits for the connection, up to a time: whether that time came. The other tasks always get a
+   turn, also when it came before. *)
+let tcp_wait fd ~write until =
+  Effect.perform (Wait (Socket (fd, write, until, None)));
+  steady_time () >= until
+
+(* Tcp.connect(within =). *)
+let tcp_connect host port within =
+  if not !http_network then raise No_network;
+  let until = limit_end within in
+  if port < 1L || port > 65535L then Error (`Message ("AddressError", sprintf "%Ld is not a port: a port is from 1 to 65535." port))
+  else if host = "" then Error (`Named "HostNotFoundError")
+  else begin
+    if Connections.cardinal !tcp_opened >= !tcp_most then tcp_look ();
+    match http_dial host (Int64.to_int port) until with
+    | Ok fd ->
+        (try Unix.setsockopt fd Unix.TCP_NODELAY true with Unix.Unix_error _ -> ());
+        Ok (tcp_new host fd None)
+    | Error "TimeoutError" -> tcp_late "The connection was not open" within "."
+    | Error name -> Error (`Named name)
+  end
+
+(* The first task waiting to send gets its turn. *)
+let tcp_next_sender c =
+  c.t_turn <- Option.map snd (By_order.min_binding_opt c.t_gate.senders);
+  c.t_sending <- Option.is_some c.t_turn;
+  Option.iter (fun p -> p.go_on ()) c.t_turn
+
+(* connection.send(bytes =, within =). *)
+let tcp_send c bytes within =
+  tcp_using c @@ fun () ->
+  let until = limit_end within and length = String.length bytes in
+  let place = ref None and mine = ref false and held = ref false and sent = ref 0 in
+  let given_turn () = match (c.t_turn, !place) with Some p, Some q -> p == q | _ -> false in
+  let late () =
+    (* A part may have left, so nothing can follow it. *)
+    tcp_cut c (sprintf "The connection was lost: some bytes were not sent within %s." (limit_text within));
+    tcp_late "The bytes were not sent" within ", so the connection was cut."
+  in
+  let lost why ~over =
+    tcp_lost c why;
+    if over then c.t_over <- true;
+    tcp_gone c
+  in
+  let rec turn over =
+    if (not !mine) && ((not c.t_sending) || given_turn ()) then begin
+      c.t_turn <- None;
+      c.t_sending <- true;
+      mine := true
+    end;
+    match c.t_open with
+    | _ when c.t_why <> None -> tcp_gone c
+    | _ when !mine -> write (Option.get c.t_open) 0 over
+    | _ when over -> late ()
+    | _ ->
+        let p = place_on c.t_gate ~receiving:false ~handed:false until in
+        place := Some p;
+        Effect.perform (Wait (Parked p));
+        turn p.timed_out
+  and write ((fd, link) as wire) writes over =
+    let wait write = if over then late () else after (tcp_wait fd ~write until) in
+    if !sent = length then Ok ()
+    else if writes = 16 then if steady_time () >= until then late () else after (tcp_wait fd ~write:true until)
+    else
+      match link with
+      | None -> (
+          match Unix.single_write_substring fd bytes !sent (length - !sent) with
+          | n -> sent := !sent + n; write wire (writes + 1) over
+          | exception Unix.Unix_error (e, _, _) when http_would_block e -> wait true
+          (* What came before is still there to read. *)
+          | exception Unix.Unix_error (e, _, _) -> lost (tcp_reason e) ~over:false)
+      | Some link -> (
+          match tls_write link bytes !sent (length - !sent) with
+          | 0 -> (
+              held := true;
+              match tls_step (tls_said ()) with
+              | `Wait write -> wait write
+              | `Failed (_, why) -> lost why ~over:true
+              | `Done | `Ended -> lost tls_ended ~over:true)
+          | n -> held := false; sent := !sent + n; write wire (writes + 1) over)
+  (* It may have been cut while the task waited. *)
+  and after over = if c.t_why <> None then tcp_gone c else write (Option.get c.t_open) 0 over in
+  let leave () = if !mine || given_turn () then tcp_next_sender c in
+  match turn false with
+  | result -> leave (); result
+  | exception e ->
+      if !held || (!sent > 0 && !sent < length) then tcp_cut c "The connection was lost: a task was cancelled while it was sending.";
+      leave ();
+      raise e
+
+(* Reads what came after the bytes kept: how many, 0 once the other side ended. *)
+let tcp_read c (fd, link) =
+  let at = c.t_first + c.t_length in
+  let room = Bytes.length c.t_in - at in
+  match link with
+  | None -> (
+      match Unix.read fd c.t_in at room with
+      | n -> `Came n
+      | exception Unix.Unix_error (e, _, _) -> if http_would_block e then `Wait false else `Lost (tcp_reason e))
+  | Some link -> (
+      match tls_read link c.t_in at room with
+      | 0 -> ( match tls_step (tls_said ()) with `Wait write -> `Wait write | `Failed (_, why) -> `Lost why | `Done | `Ended -> `Came 0)
+      | n -> `Came n)
+
+let tcp_room c more =
+  if c.t_first > 0 then Bytes.blit c.t_in c.t_first c.t_in 0 c.t_length;
+  c.t_first <- 0;
+  let room = Bytes.length c.t_in in
+  if room - c.t_length < more then begin
+    let larger = Bytes.create (max (c.t_length + more) (2 * room)) in
+    Bytes.blit c.t_in 0 larger 0 c.t_length;
+    c.t_in <- larger
+  end
+
+(* connection.receive(within =), receive_exactly(length =, within =) and receive_until(byte =,
+   within =, max_size =): the bytes, or None once the other side ended, which is an error for the
+   last two. *)
+let tcp_receive c what within =
+  let until = limit_end within in
+  let message kind text = Error (`Message (kind, text)) in
+  let seen = ref 0 in
+  (* How many of the bytes kept to give. *)
+  let enough () =
+    match what with
+    | `Some -> if c.t_length = 0 then None else Some (min c.t_length 65536)
+    | `Exactly n -> if Int64.of_int c.t_length < n then None else Some (Int64.to_int n)
+    | `Until (byte, max) ->
+        let most = min c.t_length (count_of max) and byte = Char.chr (Int64.to_int byte) in
+        let rec find i = if i >= most then None else if Bytes.get c.t_in (c.t_first + i) = byte then Some (i + 1) else find (i + 1) in
+        let found = find !seen in
+        seen := most;
+        found
+  in
+  let late () =
+    match what with
+    | `Some -> tcp_late "Nothing was received" within "."
+    | `Exactly n -> tcp_late (sprintf "Only %d of the %Ld bytes came" c.t_length n) within "."
+    | `Until (byte, _) -> tcp_late (sprintf "The byte %Ld did not come" byte) within "."
+  in
+  let rec go reads over =
+    match (enough (), what) with
+    | Some n, _ ->
+        let given = Bytes.sub_string c.t_in c.t_first n in
+        c.t_first <- c.t_first + n;
+        c.t_length <- c.t_length - n;
+        if c.t_length = 0 then begin
+          c.t_first <- 0;
+          c.t_in <- Bytes.empty
+        end;
+        Ok (Some given)
+    | None, `Until (byte, max) when Int64.of_int c.t_length >= max ->
+        message "ResponseTooLargeError" (sprintf "The byte %Ld is not in the first %Ld byte%s." byte max (if max = 1L then "" else "s"))
+    | None, _ when c.t_over -> (
+        match what with
+        | _ when not c.t_ended -> tcp_gone c
+        | `Some -> Ok None
+        | `Exactly n -> message "ConnectionLostError" (sprintf "The connection ended after %d of the %Ld bytes." c.t_length n)
+        | `Until (byte, _) -> message "ConnectionLostError" (sprintf "The connection ended before the byte %Ld came." byte))
+    | None, _ -> (
+        let ((fd, link) as wire) = Option.get c.t_open in
+        (* What TLS holds already would not wake the task: it has 16 KB at most, which the
+           next reads take. *)
+        if reads >= 16 && (link = None || reads >= 32) then if steady_time () >= until then late () else pause fd ~write:false
+        else begin
+          tcp_room c (if what = `Some then 65536 else 16384);
+          match tcp_read c wire with
+          | `Came n when n > 0 ->
+              c.t_length <- c.t_length + n;
+              go (reads + 1) over
+          | `Wait write -> if over then late () else pause fd ~write
+          | (`Came _ | `Lost _) as ended ->
+              (match ended with `Lost why -> tcp_lost c why | `Came _ -> ());
+              c.t_ended <- c.t_why = None;
+              c.t_over <- true;
+              go reads over
+        end)
+  and pause fd ~write =
+    if c.t_length = 0 then c.t_in <- Bytes.empty;
+    go 0 (tcp_wait fd ~write until)
+  in
+  match what with
+  | `Exactly n when n < 0L -> Error (`Named "NegativeLengthError")
+  | `Until (byte, _) when byte < 0L || byte > 255L -> Error (`Named "ConversionError")
+  | _ when c.t_receiving -> message "ConnectionBusyError" "Another task already receives on this connection."
+  | _ ->
+      c.t_receiving <- true;
+      tcp_using c @@ fun () -> Fun.protect ~finally:(fun () -> c.t_receiving <- false) (fun () -> go 0 false)
+
+(* connection.secure(tls =, within =): the descriptor goes to the connection it gives. *)
+let tcp_secure c trust within =
+  let until = limit_end within in
+  let message kind text = Error (`Message (kind, text)) in
+  if c.t_why <> None then tcp_gone c
+  else if c.t_receiving || c.t_sending then message "ConnectionBusyError" "Another task sends or receives on this connection, so TLS cannot start."
+  else begin
+    let fd, link = Option.get c.t_open and early = c.t_length > 0 in
+    c.t_open <- None;
+    tcp_opened_change (Connections.remove fd);
+    c.t_in <- Bytes.empty;
+    c.t_first <- 0;
+    c.t_length <- 0;
+    c.t_ended <- false;
+    tcp_cut c "TLS started on this connection: use the one that secure gives.";
+    let failed () =
+      Option.iter tls_end link;
+      http_close fd;
+      c.t_why <- Some "TLS did not start on this connection, so it was closed."
+    in
+    match
+      if link <> None then Error ("TlsProtocolError", "This connection uses TLS already.")
+      else if early then Error ("TlsProtocolError", tls_early)
+      else tls_secure trust fd c.t_host ~within until
+    with
+    | Ok link -> Ok (tcp_new c.t_host fd (Some link))
+    | Error (kind, text) -> failed (); message kind text
+    | exception e -> failed (); raise e
+  end
+
 (* The console's input, a line at a time, without its "\n": None once it ended. vexc --run
    reads stdin; the playground asks the page. *)
 let input_source : (unit -> string option) ref =
@@ -16838,6 +17256,12 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     match fn with
     | V_lambda (l, cenv) -> run_body l.l_body (List.map2 (fun (n, _) v -> (n, v)) l.l_params inputs @ cenv)
     | _ -> failwith "not a function"
+  (* What a call to a server gave: a value, or an error with its usual message, or its own. *)
+  and given : 'a. ('a -> value) -> ('a, [ `Named of string | `Message of string * string ]) result -> value =
+    fun value -> function
+      | Ok v -> V_ok (value v)
+      | Error (`Named name) -> error name
+      | Error (`Message (kind, text)) -> V_error (V_message_error (kind, text))
   (* A built-in function of a value. *)
   and method_of (e : expr) (recv : expr) rv m av =
     let arg n = lookup av n in
@@ -16853,6 +17277,10 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
             | Error (`Named name) -> error name
             | Error (`Message (kind, text)) -> V_error (V_message_error (kind, text)))
         | _ -> failwith "open")
+    | V_record ("Tcp", _) when m = "connect" -> (
+        match (field rv "host", field rv "port") with
+        | V_string host, V_int port -> given (fun c -> V_tcp_connection c) (tcp_connect host port (total_of (arg "within")))
+        | _ -> failwith "connect")
     | V_enum ("HttpStatus", v) when m = "code" -> V_int (Int64.of_int (http_status_code v))
     (* The message of an error whose type declares it. *)
     | V_record (n, _) | V_enum (n, _) -> call_method n m rv av
@@ -16911,10 +17339,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
             | _ -> failwith "with_header")
         | "with_redirects" -> ( match arg "maximum" with V_int n -> V_http_request { r with r_redirects = n } | _ -> failwith "with_redirects")
         | "send" -> (
-            match http_send r (total_of (arg "within")) (total_of (arg "max_body_size")) with
-            | Ok resp -> V_ok (V_http_response resp)
-            | Error (`Named name) -> error name
-            | Error (`Message (kind, text)) -> V_error (V_message_error (kind, text)))
+            given (fun resp -> V_http_response resp) (http_send r (total_of (arg "within")) (total_of (arg "max_body_size"))))
         | _ -> failwith ("HttpRequest." ^ m))
     | V_http_response r -> (
         match m with
@@ -16956,6 +17381,21 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
                 V_nothing
             | _ -> failwith "broadcast")
         | _ -> failwith ("WebSocketRoom." ^ m))
+    | V_tcp_connection c -> (
+        let within = total_of (arg "within") in
+        match m with
+        | "send" -> ( match arg "bytes" with V_bytes b -> given (fun () -> V_nothing) (tcp_send c b within) | _ -> failwith "send")
+        | "receive" -> given (function Some b -> V_some (V_bytes b) | None -> V_none) (tcp_receive c `Some within)
+        | "receive_exactly" | "receive_until" ->
+            let what =
+              match (m, List.map snd (List.filter (fun (n, _) -> n = "length" || n = "byte") av)) with
+              | "receive_exactly", [ V_int length ] -> `Exactly length
+              | _, [ V_int byte ] -> `Until (byte, total_of (arg "max_size"))
+              | _ -> failwith m
+            in
+            given (fun b -> V_bytes (Option.get b)) (tcp_receive c what within)
+        | "secure" -> ( match arg "tls" with V_tls trust -> given (fun c -> V_tcp_connection c) (tcp_secure c trust within) | _ -> failwith "secure")
+        | _ -> failwith ("TcpConnection." ^ m))
     | V_stop s when m = "now" ->
         fire s;
         V_nothing
@@ -17370,6 +17810,7 @@ let interpret (c : checked) ~(print : string -> unit) : int =
   let code = start_program c ~print in
   ignore (run_tasks ~blocking:true);
   Hashtbl.iter (fun _ lookup -> http_lookup_end lookup) http_lookups;
+  tcp_close_all ();
   (* Stopped: it ends by the signal itself, as shells expect. *)
   if !stop_signal <> 0 then begin
     let s, number = List.find (fun (_, n) -> n = !stop_signal) signals in

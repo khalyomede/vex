@@ -1,0 +1,485 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import File
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Random
+from vex import Result
+from vex import String
+from vex import Task
+from vex import Tcp
+from vex import TcpConnectError
+from vex import TcpConnection
+from vex import TcpError
+from vex import TimeoutError
+from vex import Tls
+from vex import TlsError
+
+union TalkError {
+    TcpConnectError
+    TcpError
+}
+
+type Client {
+    limit: Duration
+    short: Duration
+    line_break: String
+}
+
+async function (client: Client) open(port: Integer): Result<TcpConnection, TcpConnectError> {
+    return await Tcp(host = "127.0.0.1", port = port).connect(within = client.limit)
+}
+
+function (client: Client) shown(bytes: Bytes): String {
+    variable length: Integer = bytes.length()
+
+    return match length.is_greater_than(value = 40) {
+        Boolean.True -> "${length} bytes"
+        Boolean.False -> match bytes.to_string() {
+            Result.Ok(text: String) -> client.on_one_line(text = text)
+            Result.Error -> bytes.to_hex()
+        }
+    }
+}
+
+function (client: Client) on_one_line(text: String): String {
+    variable lines: String = text.split(separator = client.line_break).join(separator = "|")
+
+    return "<${lines}>"
+}
+
+function (client: Client) got(result: Result<Bytes, TcpError>): String {
+    return match result {
+        Result.Ok(bytes: Bytes) -> client.shown(bytes = bytes)
+        Result.Error(error: TcpError) -> error.message()
+    }
+}
+
+function (client: Client) came(result: Result<Maybe<Bytes>, TcpError>): String {
+    return match result {
+        Result.Ok(bytes: Maybe<Bytes>) -> match bytes {
+            Maybe.Some(value: Bytes) -> client.shown(bytes = value)
+            Maybe.None -> "the end"
+        }
+        Result.Error(error: TcpError) -> error.message()
+    }
+}
+
+function (client: Client) sent(result: Result<Nothing, TcpError>): String {
+    return match result {
+        Result.Ok -> "sent"
+        Result.Error(error: TcpError) -> error.message()
+    }
+}
+
+async function (client: Client) some(connection: TcpConnection): String {
+    return client.came(result = await connection.receive(within = client.limit))
+}
+
+async function (client: Client) exactly(connection: TcpConnection, length: Integer): String {
+    return client.got(result = await connection.receive_exactly(length = length, within = client.limit))
+}
+
+async function (client: Client) line(connection: TcpConnection): String {
+    return client.got(result = await connection.receive_until(byte = 10, within = client.limit, max_size = FileSize(value = 512, unit = FileSizeUnit.Bytes)))
+}
+
+async function (client: Client) say(connection: TcpConnection, text: String): String {
+    return client.sent(result = await connection.send(bytes = text.to_bytes(), within = client.limit))
+}
+
+// Everything until the other side ends, in one text.
+async function (client: Client) rest(connection: TcpConnection, before: Bytes): String {
+    return match await connection.receive(within = client.limit) {
+        Result.Ok(bytes: Maybe<Bytes>) -> match bytes {
+            Maybe.Some(value: Bytes) -> {
+                variable all: Bytes = before.append(value = value)
+
+                return again await client.rest(connection = connection, before = all)
+            }
+            Maybe.None -> {
+                variable shown: String = client.shown(bytes = before)
+
+                yield "${shown}, then the end"
+            }
+        }
+        Result.Error(error: TcpError) -> {
+            variable shown: String = client.shown(bytes = before)
+            variable why: String = error.message()
+
+            yield "${shown}, then: ${why}"
+        }
+    }
+}
+
+async function (client: Client) one_part(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18300)
+    variable first: String = await client.line(connection = connection)
+    variable nothing: String = await client.exactly(connection = connection, length = 0)
+    variable second: String = await client.exactly(connection = connection, length = 5)
+    variable third: String = await client.rest(connection = connection, before = Bytes(value = []))
+    variable after: String = await client.some(connection = connection)
+
+    return Result.Ok(value = "${first}, ${nothing}, ${second}, ${third}, ${after}")
+}
+
+async function (client: Client) byte_by_byte(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18301)
+    variable first: String = await client.line(connection = connection)
+    variable second: String = await client.line(connection = connection)
+    variable third: String = await client.line(connection = connection)
+    variable last: String = await client.exactly(connection = connection, length = 9)
+    variable left: String = await client.exactly(connection = connection, length = 4)
+    variable end: String = await client.some(connection = connection)
+
+    return Result.Ok(value = "${first}, ${second}, ${third} ${last} ${left}, ${end}")
+}
+
+// What came before an error is still there.
+async function (client: Client) in_the_middle(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18303)
+    variable first: String = await client.exactly(connection = connection, length = 7)
+    variable end: String = await client.rest(connection = connection, before = Bytes(value = []))
+    variable after: String = await client.exactly(connection = connection, length = 1)
+
+    return Result.Ok(value = "${first} ${end}. ${after}")
+}
+
+async function (client: Client) too_late(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18303)
+    variable talking: TcpConnection = try await client.open(port = 18302)
+    variable none: String = client.came(result = await talking.receive(within = client.short))
+    variable all: String = client.got(result = await talking.receive_exactly(length = 7, within = client.short))
+    variable until: String = client.got(result = await talking.receive_until(byte = 0, within = client.short, max_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes)))
+    variable at_once: String = client.came(result = await talking.receive(within = Duration(value = 0, unit = DurationUnit.Seconds)))
+    variable still: String = await client.say(connection = talking, text = "hello")
+    variable part: String = await client.exactly(connection = connection, length = 2)
+
+    return Result.Ok(value = "${none} ${all} ${until} ${at_once} ${still}, ${part}")
+}
+
+async function (client: Client) too_large(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18300)
+    variable first: String = client.got(result = await connection.receive_until(byte = 10, within = client.limit, max_size = FileSize(value = 4, unit = FileSizeUnit.Bytes)))
+    variable second: String = client.got(result = await connection.receive_until(byte = 33, within = client.limit, max_size = FileSize(value = 1, unit = FileSizeUnit.Bytes)))
+    variable third: String = client.got(result = await connection.receive_until(byte = 10, within = client.limit, max_size = FileSize(value = 5, unit = FileSizeUnit.Bytes)))
+
+    return Result.Ok(value = "${first} ${second} ${third}")
+}
+
+// Numbers known only while running.
+async function (client: Client) wrong_numbers(length: Integer, byte: Integer): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18300)
+    variable first: String = await client.exactly(connection = connection, length = length)
+    variable second: String = client.got(result = await connection.receive_until(byte = byte, within = client.limit, max_size = FileSize(value = 4, unit = FileSizeUnit.Bytes)))
+    variable third: String = await client.exactly(connection = connection, length = 3)
+
+    return Result.Ok(value = "${first} ${second} ${third}")
+}
+
+async function (client: Client) reset(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18304)
+    variable before: String = await client.exactly(connection = connection, length = 2)
+    variable asked: String = await client.say(connection = connection, text = "x")
+
+    await Clock.sleep(duration = client.short)
+
+    variable end: String = await client.rest(connection = connection, before = Bytes(value = []))
+    variable after: String = await client.say(connection = connection, text = "x")
+
+    return Result.Ok(value = "${before}, ${asked}, ${end} ${after}")
+}
+
+// Sent and received at the same time: neither side could keep it all.
+async function (client: Client) large(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18305)
+
+    variable bytes: Bytes = match Random.bytes(length = 3000000) {
+        Result.Ok(value: Bytes) -> value
+        Result.Error -> Bytes(value = [])
+    }
+
+    variable sending: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = bytes, within = client.limit)
+    variable back: Result<Bytes, TcpError> = await connection.receive_exactly(length = 3000000, within = client.limit)
+    variable first: String = client.sent(result = await sending)
+
+    variable same: String = match back {
+        Result.Ok(value: Bytes) -> match value.equals(value = bytes) {
+            Boolean.True -> "the same came back"
+            Boolean.False -> "something else came back"
+        }
+        Result.Error(error: TcpError) -> error.message()
+    }
+
+    return Result.Ok(value = "${first}, ${same}")
+}
+
+// The second task gets an error at once, and the first one what comes.
+async function (client: Client) two_receive(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18305)
+    variable first: Task<Result<Bytes, TcpError>> = spawn connection.receive_exactly(length = 5, within = client.limit)
+
+    await Clock.sleep(duration = client.short)
+
+    variable second: String = await client.some(connection = connection)
+    variable third: String = await client.line(connection = connection)
+
+    variable secured: String = match await connection.secure(tls = Tls.system(), within = client.limit) {
+        Result.Ok -> "TLS started"
+        Result.Error(error: TlsError) -> error.message()
+    }
+
+    variable asked: String = await client.say(connection = connection, text = "hello, you")
+    variable came: String = client.got(result = await first)
+    variable rest: String = await client.exactly(connection = connection, length = 5)
+
+    return Result.Ok(value = "${second} ${third} ${secured} ${asked}, ${came}, ${rest}")
+}
+
+function (client: Client) many(byte: Integer): Bytes {
+    variable ten: List<Integer> = [byte, byte, byte, byte, byte, byte, byte, byte, byte, byte]
+
+    variable some: Bytes = match Bytes.from_integers(integers = ten) {
+        Result.Ok(bytes: Bytes) -> bytes
+        Result.Error -> Bytes(value = [])
+    }
+
+    return client.doubled(bytes = some, times = 20)
+}
+
+function (client: Client) doubled(bytes: Bytes, times: Integer): Bytes {
+    return match times.equals(value = 0) {
+        Boolean.True -> bytes
+        Boolean.False -> {
+            variable fewer: Integer = match times.minus(value = 1) {
+                Result.Ok(value: Integer) -> value
+                Result.Error -> 0
+            }
+
+            return again client.doubled(bytes = bytes.append(value = bytes), times = fewer)
+        }
+    }
+}
+
+// What each task sends arrives whole, in the order they asked.
+async function (client: Client) several_send(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18307)
+    variable sending: List<Task<Result<Nothing, TcpError>>> = [spawn connection.send(bytes = client.many(byte = 97), within = client.limit), spawn connection.send(bytes = client.many(byte = 98), within = client.limit), spawn connection.send(bytes = client.many(byte = 99), within = client.limit)]
+
+    // This one gives up before its turn: nothing of it leaves, and the others go on.
+    variable gone: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = client.many(byte = 100), within = client.limit)
+    variable last: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = ".".to_bytes(), within = client.limit)
+
+    variable cancelled: String = match await gone(within = Duration(value = 50, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> "it ended"
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    variable all: List<Result<Nothing, TcpError>> = await sending.all()
+
+    variable each: String = all.map(with = function (item: Result<Nothing, TcpError>): String {
+        return client.sent(result = item)
+    }).join(separator = ", ")
+
+    variable said: String = client.sent(result = await last)
+    variable counted: String = await client.line(connection = connection)
+
+    return Result.Ok(value = "${cancelled} ${each}, ${said}, ${counted}")
+}
+
+// The limit is over in the middle: the connection is cut, for the others too.
+async function (client: Client) slow_reader(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18306)
+    variable receiving: Task<Result<Maybe<Bytes>, TcpError>> = spawn connection.receive(within = client.limit)
+    variable first: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = client.many(byte = 97), within = client.short)
+    variable second: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = "b".to_bytes(), within = client.limit)
+    variable a: String = client.sent(result = await first)
+    variable b: String = client.sent(result = await second)
+    variable c: String = client.came(result = await receiving)
+    variable d: String = await client.say(connection = connection, text = "more")
+
+    return Result.Ok(value = "${a} ${b} ${c} ${d}")
+}
+
+async function (client: Client) cancelled_send(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18306)
+    variable sending: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = client.many(byte = 97), within = client.limit)
+
+    variable given_up: String = match await sending(within = client.short) {
+        Result.Ok -> "it ended"
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    variable after: String = await client.say(connection = connection, text = "more")
+    variable came: String = await client.some(connection = connection)
+
+    return Result.Ok(value = "${given_up} ${after} ${came}")
+}
+
+// Given up, it receives no more: another task can.
+async function (client: Client) cancelled_receive(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18305)
+    variable receiving: Task<Result<Maybe<Bytes>, TcpError>> = spawn connection.receive(within = client.limit)
+
+    variable given_up: String = match await receiving(within = client.short) {
+        Result.Ok -> "it ended"
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    variable asked: String = await client.say(connection = connection, text = "hello")
+    variable came: String = await client.exactly(connection = connection, length = 5)
+
+    return Result.Ok(value = "${given_up} ${asked}, ${came}")
+}
+
+// The other side always has more: the other tasks still go on, and the limit counts.
+async function (client: Client) endless(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18310)
+    variable large: FileSize = FileSize(value = 100, unit = FileSizeUnit.GigaBytes)
+    variable receiving: Task<Result<Bytes, TcpError>> = spawn connection.receive_until(byte = 10, within = client.short, max_size = large)
+
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    variable other: String = "another task went on"
+    variable end: String = client.got(result = await receiving)
+
+    return Result.Ok(value = "${other}. ${end}")
+}
+
+async function (client: Client) waits_for(path: Path, times: Integer): String {
+    return match await File(path = path).exists() {
+        Boolean.True -> "the other side saw it"
+        Boolean.False -> match times.equals(value = 0) {
+            Boolean.True -> "the other side saw nothing"
+            Boolean.False -> {
+                await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+                variable fewer: Integer = match times.minus(value = 1) {
+                    Result.Ok(value: Integer) -> value
+                    Result.Error -> 0
+                }
+
+                return again await client.waits_for(path = path, times = fewer)
+            }
+        }
+    }
+}
+
+async function (client: Client) used_once(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18308)
+
+    return Result.Ok(value = await client.say(connection = connection, text = "hello"))
+}
+
+// Nothing uses it any more, so it is closed while the program goes on.
+async function (client: Client) closed(): Result<String, TalkError> {
+    variable said: String = try await client.used_once()
+    variable seen: String = await client.waits_for(path = Path(value = "ended"), times = 250)
+
+    return Result.Ok(value = "${said}, ${seen}")
+}
+
+async function (client: Client) one_way(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18309)
+    variable end: String = await client.rest(connection = connection, before = Bytes(value = []))
+    variable said: String = await client.say(connection = connection, text = "still")
+    variable heard: String = await client.waits_for(path = Path(value = "heard"), times = 250)
+    variable after: String = await client.some(connection = connection)
+
+    return Result.Ok(value = "${end}, ${said}, ${heard}, ${after}")
+}
+
+async function (client: Client) nowhere(host: String, port: Integer, limit: Duration): Result<String, TalkError> {
+    variable connection: TcpConnection = try await Tcp(host = host, port = port).connect(within = limit)
+
+    return Result.Ok(value = await client.some(connection = connection))
+}
+
+// Many, one after the other: each one is closed in time.
+async function (client: Client) many_times(left: Integer): Result<String, TalkError> {
+    return match left.equals(value = 0) {
+        Boolean.True -> Result.Ok(value = "each one was answered")
+        Boolean.False -> {
+            variable said: String = try await client.asks_echo()
+
+            yield match said.equals(value = "<hello>") {
+                Boolean.False -> Result.Ok(value = said)
+                Boolean.True -> {
+                    variable fewer: Integer = match left.minus(value = 1) {
+                        Result.Ok(value: Integer) -> value
+                        Result.Error -> 0
+                    }
+
+                    return again await client.many_times(left = fewer)
+                }
+            }
+        }
+    }
+}
+
+async function (client: Client) asks_echo(): Result<String, TalkError> {
+    variable connection: TcpConnection = try await client.open(port = 18305)
+
+    try await connection.send(bytes = "hello".to_bytes(), within = client.limit)
+
+    return Result.Ok(value = await client.exactly(connection = connection, length = 5))
+}
+
+async function (client: Client) show(name: String, result: Result<String, TalkError>): Result<Nothing, OutputError> {
+    variable shown: String = match result {
+        Result.Ok(text: String) -> text
+        Result.Error(error: TalkError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${shown}")
+}
+
+async function (client: Client) all(): Result<Nothing, OutputError> {
+    try await client.show(name = "in one part", result = await client.one_part())
+    try await client.show(name = "byte by byte", result = await client.byte_by_byte())
+    try await client.show(name = "it ends in the middle", result = await client.in_the_middle())
+    try await client.show(name = "too late", result = await client.too_late())
+    try await client.show(name = "too large", result = await client.too_large())
+    try await client.show(name = "wrong numbers", result = await client.wrong_numbers(length = -1, byte = 256))
+    try await client.show(name = "reset", result = await client.reset())
+    try await client.show(name = "3 MB each way", result = await client.large())
+    try await client.show(name = "two tasks receive", result = await client.two_receive())
+    try await client.show(name = "several tasks send", result = await client.several_send())
+    try await client.show(name = "to one that reads later", result = await client.slow_reader())
+    try await client.show(name = "given up while it sends", result = await client.cancelled_send())
+    try await client.show(name = "given up while it receives", result = await client.cancelled_receive())
+    try await client.show(name = "it never stops", result = await client.endless())
+    try await client.show(name = "closed after its last use", result = await client.closed())
+    try await client.show(name = "one way", result = await client.one_way())
+    try await client.show(name = "1500 connections", result = await client.many_times(left = 1500))
+    try await client.show(name = "nobody there", result = await client.nowhere(host = "127.0.0.1", port = 18349, limit = client.limit))
+    try await client.show(name = "nobody answers", result = await client.nowhere(host = "127.0.0.1", port = 18350, limit = client.short))
+    try await client.show(name = "no host", result = await client.nowhere(host = "", port = 18300, limit = client.limit))
+    try await client.show(name = "not a port", result = await client.nowhere(host = "127.0.0.1", port = 65536, limit = client.limit))
+
+    return await client.show(name = "by its name", result = await client.nowhere(host = "localhost", port = 18303, limit = client.limit))
+}
+
+variable line_break: String = match Bytes(value = [10]).to_string() {
+    Result.Ok(text: String) -> text
+    Result.Error -> "?"
+}
+
+variable client: Client = Client(limit = Duration(value = 20, unit = DurationUnit.Seconds), short = Duration(value = 150, unit = DurationUnit.Milliseconds), line_break = line_break)
+
+return match await client.all() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,6 +1,7 @@
 platform console
 
 from vex import CertificateError
+from vex import ConnectionBusyError
 from vex import ConnectionLostError
 from vex import InvalidCertificateError
 from vex import List
@@ -44,6 +45,7 @@ function (database: Database) advice(error: TlsError): String {
         TlsProtocolError -> "Check the port."
         ConnectionLostError -> "Try again."
         TimeoutError -> "Wait longer."
+        ConnectionBusyError -> "Start TLS before anything else."
     }
 }
 

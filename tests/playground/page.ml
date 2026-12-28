@@ -32,6 +32,8 @@ let run source =
       go ()
 
 let () =
+  (* A page has no network: see src/playground.ml. *)
+  Vexc.http_network := false;
   let source = In_channel.with_open_bin Sys.argv.(1) In_channel.input_all in
   print_endline "== check ==";
   (match Vexc.check_source "main.vex" source with

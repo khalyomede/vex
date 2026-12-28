@@ -117,6 +117,22 @@ https is not wss: The URL is not valid: it is written like wss://example.com/cha
 exit 0
 values alive at the end: 0
 == https.vex, with vexc --run: what it says that is not the same ==
+== tcp.vex ==
+plain text, then TLS: it answered 53, 6897659a, The connection ended after 6 of the 8 bytes., 6c936c936f90
+by its address: it answered 53, 6897659a, The connection ended after 6 of the 8 bytes., 6c936c936f90
+something before TLS: Something came from the server before TLS started, so it cannot be trusted.
+not trusted: The certificate of localhost is not trusted: none of those trusted signed it.
+HTTP instead: Something came from the server before TLS started, so it cannot be trusted.
+cut: it answered 53, The connection was lost: it was cut without a word., The connection was lost: it was cut without a word., 68616c66206f66
+the first one, once TLS started: TLS started on this connection: use the one that secure gives. TLS started on this connection: use the one that secure gives. TLS started on this connection: use the one that secure gives. 6897659a, The connection ended after 6 of the 8 bytes., 6c936c936f90
+the first one, when it did not: TLS did not start on this connection, so it was closed. TLS did not start on this connection, so it was closed. TLS did not start on this connection, so it was closed. The certificate of localhost is not trusted: none of those trusted signed it.
+twice: This connection uses TLS already. TLS did not start on this connection, so it was closed.
+nothing instead: TLS was not ready within 150 milliseconds. TLS did not start on this connection, so it was closed.
+given up: The task did not end within 150 milliseconds, so it was cancelled. TLS did not start on this connection, so it was closed.
+3 MB, then 6 MB back: sent, 6000000 bytes came, the end
+exit 0
+values alive at the end: 0
+== tcp.vex, with vexc --run: what it says that is not the same ==
 == compiled, on a computer that trusts nobody ==
 trusted by the computer: CertificateError: The certificate of db.example.com is not trusted: none of those trusted signed it. This computer has none: on Linux, the package ca-certificates gives them.
 the silent one held nobody back: yes
@@ -129,5 +145,6 @@ vexc: exit 1
 == which programs need it ==
 main.vex: yes
 https.vex: yes
+tcp.vex: yes
 none.vex: no
 server_only.vex: no
