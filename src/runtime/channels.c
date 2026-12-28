@@ -92,8 +92,8 @@ static void vex_chan_hand_over(vex_Chan *c, vex_Task *t) {
   if (next) vex_go_on(next);
 }
 /* await task(within =): the task did not end in time, so it was cancelled. */
-__attribute__((cold)) static VexError vex_task_timeout(int64_t milliseconds) {
-  return vex_timeout_error("The task did not end within", milliseconds, ", so it was cancelled.");
+__attribute__((cold)) static VexError vex_task_timeout(int64_t microseconds) {
+  return vex_timeout_error("The task did not end within", microseconds, ", so it was cancelled.");
 }
 /* sender.send(value =, within =): a frame holding the channel and the value's block, both
    its own, until the limit; once it is over, the value is freed, not sent, and the frame

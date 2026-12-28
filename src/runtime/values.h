@@ -22,7 +22,7 @@ typedef struct { vex_InputNode *node; } vex_InputReader;
 typedef struct { vex_InputNode *node; } vex_InputLine;
 static void vex_release_input(vex_InputNode *node);
 typedef struct { int64_t length; void *keys; void *values; uint32_t *slots; int64_t capacity; } vex_Map;
-typedef struct { int64_t port, connections, max_body, header_ms, stop_ms; } vex_HttpServer;
+typedef struct { int64_t port, connections, max_body, header_limit, stop_limit; } vex_HttpServer;
 typedef struct vex_HttpReq *vex_HttpRequest;
 typedef struct vex_HttpRes *vex_HttpResponse;
 typedef struct vex_StopCell *vex_Stop;

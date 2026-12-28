@@ -27,7 +27,9 @@ enum {
   VEX_KIND_PortInUseError, VEX_KIND_PortPermissionError, VEX_KIND_ResponseTooLargeError,
   VEX_KIND_TimeoutError, VEX_KIND_UnknownFileSystemError, VEX_KIND_UnknownInputError,
   VEX_KIND_WebSocketClosedError, VEX_KIND_WebSocketProtocolError,
-  VEX_KIND_WebSocketRefusedError,
+  VEX_KIND_WebSocketRefusedError, VEX_KIND_InvalidDateError, VEX_KIND_InvalidTimeError,
+  VEX_KIND_NegativePeriodError, VEX_KIND_MissingDayError, VEX_KIND_SkippedTimeError,
+  VEX_KIND_RepeatedTimeError,
 };
 static int vex_output_error_kind(int code) { return code; }
 static const char *vex_error_message(VexError e) { return e.payload; }
@@ -70,6 +72,29 @@ TAG(Rounding);
   static int64_t vex_##Name##_total(vex_##Name a) { return a.f_value; }
 QUANTITY(Duration)
 QUANTITY(FileSize)
+
+/* Dates and times: see date_types and timezones_c. */
+TAG(Month);
+TAG(Weekday);
+TAG(PeriodUnit);
+TAG(Timezone);
+typedef struct { int64_t f_year; vex_E_Month f_month; int64_t f_day; } vex_T_Date;
+typedef struct { int64_t f_hour, f_minute, f_second, f_microsecond; } vex_T_Time;
+typedef struct { vex_T_Date f_date; vex_T_Time f_time; } vex_T_DateTime;
+typedef struct { int64_t f_value; vex_E_PeriodUnit f_unit; } vex_T_Period;
+typedef struct { vex_T_Date f_last_of_month, f_first_of_next_month; } vex_P_MissingDayError;
+typedef struct { int64_t f_clock_change; } vex_P_SkippedTimeError;
+typedef struct { int64_t f_first, f_second; } vex_P_RepeatedTimeError;
+RESULT(Month, vex_E_Month);
+RESULT(Timezone, vex_E_Timezone);
+RESULT(Date, vex_T_Date);
+RESULT(Time, vex_T_Time);
+RESULT(DateTime, vex_T_DateTime);
+RESULT(Period, vex_T_Period);
+RESULT(Instant, int64_t);
+#define VEX_ZONE_CHANGES 1
+typedef struct { int tag; const char *name, *clocks; } vex_Zone;
+static const vex_Zone vex_zones[] = { { 1, "UTC", "0;;" } };
 
 /* The table of the symbols: see symbol_table_c. */
 static const uint32_t vex_grapheme_ranges[2][3] = { { 0, 9, 3 }, { 10, 10, 2 } };

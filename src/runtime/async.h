@@ -75,4 +75,4 @@ static int vex_wait_fd_until(int fd, short events, int64_t time);
 static int vex_took_too_long(void);
 static int vex_input_ready(void);
 static int vex_wait_until(int64_t time);
-static int64_t vex_sleep_until(int64_t milliseconds);
+static int64_t vex_sleep_until(int64_t microseconds);

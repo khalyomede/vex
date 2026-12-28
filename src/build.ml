@@ -8,7 +8,9 @@
    no file beside it: they become the texts of an OCaml module, Runtime, where Runtime.maps
    is src/runtime/maps.c. Each file starts with a comment for who reads it, and the #include
    of the file that comes before it in a program's C, for editors and C compilers (see
-   src/runtime/check): Runtime leaves out all that, up to the first empty line. *)
+   src/runtime/check): Runtime leaves out all that, up to the first empty line.
+
+   Runtime.timezone_clocks is src/timezones.txt, the clocks of each timezone (see tools/timezones.py). *)
 
 let stop why =
   prerr_endline why;
@@ -36,8 +38,9 @@ let runtime () =
   let folder = source / "runtime" in
   let is_c file = Filename.check_suffix file ".c" || Filename.check_suffix file ".h" in
   let files = List.filter is_c (List.sort compare (Array.to_list (Sys.readdir folder))) in
-  let text file = Printf.sprintf "let %s = %S\n" (Filename.remove_extension file) (after_head file (read (folder / file)) 0) in
-  String.concat "" (List.map text files)
+  let text name contents = Printf.sprintf "let %s = %S\n" name contents in
+  String.concat "" (List.map (fun file -> text (Filename.remove_extension file) (after_head file (read (folder / file)) 0)) files)
+  ^ text "timezone_clocks" (read (source / "timezones.txt"))
 
 let build vexc =
   let work = Filename.temp_dir "vexc" "" in

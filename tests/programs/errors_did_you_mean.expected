@@ -68,7 +68,7 @@ errors_did_you_mean.vex:86:23
 Person has no function "greting". Did you mean 'greeting'? Add one: function (person: Person) greting(...): Type { ... }
 
 errors_did_you_mean.vex:87:24
-A String has no function "lenght". Did you mean 'length'? It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), to_path().
+A String has no function "lenght". Did you mean 'length'? It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), to_path(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
 To add one, write in String.vex: function (string: String) lenght(...): Type { ... }
 
 errors_did_you_mean.vex:88:24

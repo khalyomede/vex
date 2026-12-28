@@ -1,0 +1,8 @@
+date_keys.vex:10:20
+The values of a Set are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Date.
+
+date_keys.vex:11:21
+The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Date.
+
+2 errors.
+(does not compile)

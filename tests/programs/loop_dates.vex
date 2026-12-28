@@ -1,0 +1,82 @@
+platform console
+
+from vex import Boolean
+from vex import Date
+from vex import Integer
+from vex import Month
+from vex import Output
+from vex import Period
+from vex import PeriodError
+from vex import PeriodUnit
+from vex import Result
+from vex import String
+from vex import Weekday
+
+// Every day from 1600 to 2400: written, read again, then the day before the next one. Each
+// weekday follows the one before.
+function (weekday: Weekday) following(): Weekday {
+    return match weekday {
+        Weekday.Monday -> Weekday.Tuesday
+        Weekday.Tuesday -> Weekday.Wednesday
+        Weekday.Wednesday -> Weekday.Thursday
+        Weekday.Thursday -> Weekday.Friday
+        Weekday.Friday -> Weekday.Saturday
+        Weekday.Saturday -> Weekday.Sunday
+        Weekday.Sunday -> Weekday.Monday
+    }
+}
+
+type Walk {
+    day: Date
+    weekday: Weekday
+}
+
+function (walk: Walk) is_right(): Boolean {
+    return match walk.day.to_string().to_date() {
+        Result.Ok(read: Date) -> match read.equals(value = walk.day) {
+            Boolean.True -> walk.day.weekday().equals(value = walk.weekday)
+            Boolean.False -> Boolean.False
+        }
+        Result.Error -> Boolean.False
+    }
+}
+
+function (walk: Walk) comes_back(next: Date): Boolean {
+    return match next.minus(value = Period(value = 1, unit = PeriodUnit.Days)) {
+        Result.Ok(before: Date) -> before.equals(value = walk.day)
+        Result.Error -> Boolean.False
+    }
+}
+
+function (walk: Walk) days_until(last: Date, days: Integer): String {
+    return match walk.is_right() {
+        Boolean.False -> "${walk.day} is wrong"
+        Boolean.True -> match walk.day.equals(value = last) {
+            Boolean.True -> "${days} days until ${last}"
+            Boolean.False -> match walk.day.plus(value = Period(value = 1, unit = PeriodUnit.Days)) {
+                Result.Ok(next: Date) -> match walk.comes_back(next = next) {
+                    Boolean.False -> "The day before ${next} is wrong"
+                    Boolean.True -> match days.plus(value = 1) {
+                        Result.Ok(more: Integer) -> {
+                            return again Walk { day = next, weekday = walk.weekday.following() }.days_until(last = last, days = more)
+                        }
+                        Result.Error -> "too many days"
+                    }
+                }
+                Result.Error(error: PeriodError) -> error.message()
+            }
+        }
+    }
+}
+
+variable walk: Walk = Walk {
+    day = Date(year = 1600, month = Month.January, day = 1),
+    weekday = Weekday.Saturday,
+}
+
+variable text: String = walk.days_until(last = Date(year = 2400, month = Month.December, day = 31), days = 0)
+
+return match await Output.log(message = text) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

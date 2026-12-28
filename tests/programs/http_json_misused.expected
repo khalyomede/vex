@@ -21,7 +21,7 @@ json reads the body of an HttpRequest or an HttpResponse, but this is an Integer
 
 http_json_misused.vex:27:63
 Photo has no JSON form: the field "image" of Photo is a Bytes.
-JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
 
 http_json_misused.vex:28:47
 Expected Result<Integer, JsonError>, but this is Result<Integer, JsonBodyError>.

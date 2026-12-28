@@ -220,14 +220,14 @@ __attribute__((cold)) static int vex_serve_step(vex_Frame *f) {
       if (errno == EAGAIN || errno == EWOULDBLOCK) return vex_wait_fd(S->fd, POLLIN);
       /* Out of descriptors, it is full too, but others than its connections may give some
          back. After another failure, it also tries again a little later, not at once. */
-      if (errno != EMFILE && errno != ENFILE) return vex_wait_until(vex_sleep_until(100));
-      if (!vex_serve_room(S)) return vex_serve_hold(S, vex_sleep_until(100));
+      if (errno != EMFILE && errno != ENFILE) return vex_wait_until(vex_sleep_until(100000));
+      if (!vex_serve_room(S)) return vex_serve_hold(S, vex_sleep_until(100000));
     }
     vex_serve_unlist(S);
     close(S->fd);
     S->fd = -1;
     S->stopping = 1;
-    S->deadline = vex_sleep_until(S->settings.stop_ms);
+    S->deadline = vex_sleep_until(S->settings.stop_limit);
     for (vex_Conn *c = S->conns; c; c = c->after)
       if (c->idle) vex_wait_cut(c->task);
       else if (c->ws) vex_ws_hooks.stopping(c->ws);
@@ -567,7 +567,7 @@ __attribute__((cold)) static int vex_conn_step(vex_Frame *f) {
   default: break;
   }
 next_request:
-  c->until = vex_sleep_until(S->settings.header_ms);
+  c->until = vex_sleep_until(S->settings.header_limit);
   c->since = vex_clock;
   c->frame.state = 1;
   if (++c->busy > VEX_CONN_BUSY) return vex_conn_yield(c);
@@ -612,7 +612,7 @@ reading_head:
     goto write;
   }
   vex_conn_drop_front(c, end);
-  c->until = vex_sleep_until(S->settings.header_ms);
+  c->until = vex_sleep_until(S->settings.header_limit);
   c->frame.state = 2;
   {
     const char *came = c->in + c->at, *from = came;
@@ -661,14 +661,14 @@ handled: {
 write:
   c->out_at = 0;
   c->frame.state = 4;
-  c->until = vex_sleep_until(S->settings.header_ms);
+  c->until = vex_sleep_until(S->settings.header_limit);
 writing:
   if (vex_took_too_long()) goto close;
   while (c->out_at < c->out_len) {
     ssize_t n = send(c->fd, c->out + c->out_at, c->out_len - c->out_at, 0);
     if (n > 0) {
       c->out_at += (size_t)n;
-      c->until = vex_sleep_until(S->settings.header_ms);
+      c->until = vex_sleep_until(S->settings.header_limit);
       if (c->out_at < c->out_len && ++c->busy > VEX_CONN_BUSY) return vex_conn_yield(c);
       continue;
     }
@@ -692,7 +692,7 @@ writing:
   /* What the client still sends is read and dropped for a moment, so closing does not
      reset the connection before it read the answer. */
   shutdown(c->fd, SHUT_WR);
-  c->until = vex_sleep_until(1000);
+  c->until = vex_sleep_until(1000000);
   c->frame.state = 5;
 lingering:
   for (;;) {

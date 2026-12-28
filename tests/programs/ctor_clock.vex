@@ -1,0 +1,39 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Error
+from vex import Instant
+from vex import Result
+from vex import String
+
+// The clock says something else each time, so a new reading it is not run while compiling.
+type EmptyNameError implements Error {
+    name: String
+}
+
+function (error: EmptyNameError) message(): String {
+    return "The name is empty."
+}
+
+type Order {
+    name: String
+    made: Instant
+}
+
+function Order.new(name: String): Result<Order, EmptyNameError> {
+    return match name.is_empty() {
+        Boolean.True -> Result.Error(value = EmptyNameError(name = name))
+        Boolean.False -> Result.Ok(value = Order { name = name, made = Clock.now() })
+    }
+}
+
+variable tea: Order = Order(name = "tea")
+
+// Known only when the program runs: the clock is read then.
+variable name: String = "coffee"
+
+return match Order(name = name) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

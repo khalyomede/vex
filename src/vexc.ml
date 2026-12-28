@@ -97,11 +97,20 @@
    value and unit are read like fields. Like a constructor's new, one written in the code is
    checked while compiling and gives the value itself; one known only while running gives a
    Result with a DurationError (NegativeDurationError or OverflowError) or a FileSizeError
-   (NegativeFileSizeError or OverflowError): its milliseconds, or bytes, fit in 64 bits. A
-   Duration has to_milliseconds, equals, is_less_than and is_greater_than, comparing lengths
+   (NegativeFileSizeError or OverflowError): its microseconds, or bytes, fit in 64 bits. A
+   Duration has to_microseconds, equals, is_less_than and is_greater_than, comparing lengths
    whatever their units; a FileSize has byte_count and to_text. await Clock.sleep(duration =)
    waits at least that long, through the event loop (a timer of vex_loop, the scheduler of
    vexc --run, setTimeout in the playground), so the other tasks go on; it gives Nothing.
+   Dates and times (see there): Clock.now() gives an Instant, a point in time in
+   microseconds, whose to_date_time(timezone =) gives a DateTime, a Date and a Time as clocks
+   show them there; to_instant(timezone =) goes back, with a LocalTimeError for a time the
+   clocks jump over (SkippedTimeError) or show twice (RepeatedTimeError). A Date moves by a
+   Period of days, weeks, months or years, with a PeriodError when the month has no such day
+   (MissingDayError) or the year is not from 1 to 9999. Date(...), Time(...) and Period(...)
+   are checked like quantities. Their texts, in "${...}", to_string, to_date and the others,
+   and in JSON, are ISO 8601. Timezone is an enumerable of the places of the IANA database,
+   from src/timezones.txt, and a program holds the clocks of those it names.
    Tasks: variable page: Task<Result<Page, FetchError>> = spawn site.fetch(url = ...) starts
    any async call as a task, which takes turns with the others at each await, on the one
    thread, and await page gives what the call gave. A task lives only in the variables of
@@ -139,7 +148,8 @@
    NegativeLengthError, NegativeDurationError, TimeoutError (its message says the limit),
    RandomDecimalError (EmptyRangeError or OverflowError), DurationError
    (NegativeDurationError or OverflowError), FileSizeError (NegativeFileSizeError or
-   OverflowError), and OutputError: a built-in
+   OverflowError), InvalidDateError, InvalidTimeError, NegativePeriodError, PeriodError and
+   LocalTimeError (both above), and OutputError: a built-in
    union of DiskFullError, BrokenPipeError and the other output errors. The errors of
    files and folders (file_errors), like FileNotFoundError, and their unions (file_unions).
    Projects: the program (platform console, module app) imports its other files with
@@ -2022,6 +2032,7 @@ type ty =
   | T_directory  (* a folder, named by its path, held as the path's text: Directory(path = ...) *)
   | T_file_size  (* a number of a FileSizeUnit, never negative *)
   | T_duration  (* a length of time, never negative: a number of a DurationUnit *)
+  | T_instant  (* a point in time, the same everywhere: microseconds since 1970 in UTC *)
   | T_line_reader  (* where the next line of a file starts: its path and a byte offset *)
   | T_line  (* a line of a file, and the reader of the lines after it *)
   | T_file_writer  (* a file open to add lines at its end, closed after its last use *)
@@ -2252,6 +2263,7 @@ let rec show_ty = function
   | T_directory -> "Directory"
   | T_file_size -> "FileSize"
   | T_duration -> "Duration"
+  | T_instant -> "Instant"
   | T_line_reader -> "LineReader"
   | T_line -> "Line"
   | T_file_writer -> "FileWriter"
@@ -2462,7 +2474,8 @@ let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
-  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "NegativeFileSizeError" :: "TimeoutError" :: List.map fst output_errors
+  :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "NegativeFileSizeError" :: "TimeoutError"
+  :: "InvalidDateError" :: "InvalidTimeError" :: "NegativePeriodError" :: List.map fst output_errors
   @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst json_body_errors @ List.map fst http_errors
   @ List.map fst websocket_errors @ List.map fst websocket_connect_errors
 
@@ -2479,7 +2492,10 @@ let builtin_messages =
     ("NegativeDurationError", "The duration is negative: a duration counts time, from 0.");
     ("NegativeFileSizeError", "The size is negative: a size counts bytes, from 0.");
     ("TimeoutError", "The wait took longer than its limit.");
-    ("ConversionError", "The value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
+    ("InvalidDateError", "The date does not exist: its month has no such day, or its year is not from 1 to 9999.");
+    ("InvalidTimeError", "The time does not exist: a time goes from 00:00:00 to 23:59:59.999999.");
+    ("NegativePeriodError", "The period is negative: a period counts days, weeks, months or years, from 0.");
+    ("ConversionError", "The value cannot be converted: a text that is not a number, a date, a time or a timezone, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
     ("DestinationUnavailableError", "The output has no destination.");
@@ -2537,11 +2553,283 @@ let path_of_parts parts = if parts <> [] && List.for_all path_part_valid parts t
 
 let path_join base part = if not (path_part_valid part) then None else Some (if base = "/" then "/" ^ part else base ^ "/" ^ part)
 
+(* ---------- Dates and times ----------
+
+   The usual calendar, for every year from 1 to 9999, like ISO 8601: also before 1582, when
+   it was not in use yet. A day is a number, 0 for 1 January 1970, and a time is in
+   microseconds. There are no leap seconds. The C runtime takes the same steps: see
+   src/runtime/dates.c and timezones.c. *)
+
+let months = [ "January"; "February"; "March"; "April"; "May"; "June"; "July"; "August"; "September"; "October"; "November"; "December" ]
+let weekdays = [ "Monday"; "Tuesday"; "Wednesday"; "Thursday"; "Friday"; "Saturday"; "Sunday" ]
+let period_units = [ "Days"; "Weeks"; "Months"; "Years" ]
+
+let days_in_month year month =
+  match month with
+  | 2 -> if year mod 4 = 0 && (year mod 100 <> 0 || year mod 400 = 0) then 29 else 28
+  | 4 | 6 | 9 | 11 -> 30
+  | _ -> 31
+
+(* Years are counted from 1 March here, so the day added every four years is their last one.
+   719468 is the number of days from 1 March of the year 0 to 1 January 1970. *)
+let day_number (year, month, day) =
+  let y = if month <= 2 then year - 1 else year in
+  let since_march = (month + 9) mod 12 in
+  (365 * y) + (y / 4) - (y / 100) + (y / 400) + (((153 * since_march) + 2) / 5) + day - 1 - 719468
+
+let date_of_day n =
+  let n = n + 719468 in
+  let era = n / 146097 and day = n mod 146097 in
+  let y = (day - (day / 1460) + (day / 36524) - (day / 146096)) / 365 in
+  let day = day - ((365 * y) + (y / 4) - (y / 100)) in
+  let since_march = ((5 * day) + 2) / 153 in
+  let month = if since_march < 10 then since_march + 3 else since_march - 9 in
+  ((400 * era) + y + (if month <= 2 then 1 else 0), month, day - (((153 * since_march) + 2) / 5) + 1)
+
+let first_day = day_number (1, 1, 1)
+let last_day = day_number (9999, 12, 31)
+
+(* From 0, Monday. *)
+let weekday_of n = (n + 719470) mod 7
+
+(* The date a period after another one, or before it when [sign] is -1. A month with no such
+   day gives its last day and the first one of the next month. *)
+let date_plus ~sign (year, month, day) (value : int64) unit =
+  (* That many days are more than there are, so the date is then too far, whatever the unit. *)
+  let n = sign * Int64.to_int (min value 4_000_000L) in
+  let to_day n = if n < first_day || n > last_day then `Too_far else `Date (date_of_day n) in
+  match unit with
+  | "Days" -> to_day (day_number (year, month, day) + n)
+  | "Weeks" -> to_day (day_number (year, month, day) + (7 * n))
+  | _ ->
+      let all = (12 * year) + month - 1 + if unit = "Years" then 12 * n else n in
+      if all < 12 || all >= 12 * 10000 then `Too_far
+      else
+        let year = all / 12 and month = (all mod 12) + 1 in
+        let last = days_in_month year month in
+        if day <= last then `Date (year, month, day) else `Missing ((year, month, last), (year, month + 1, 1))
+
+let day_length = 86_400_000_000L
+
+(* The microseconds since 1970 of a date and a time, as if the clocks showed UTC. *)
+let clock_number date (hour, minute, second, microsecond) =
+  let seconds = Int64.of_int ((3600 * hour) + (60 * minute) + second) in
+  Int64.add (Int64.mul (Int64.of_int (day_number date)) day_length) (Int64.add (Int64.mul seconds 1_000_000L) (Int64.of_int microsecond))
+
+(* Rounded down, also below 0. *)
+let floor_div a b = if a < 0L then Int64.sub (Int64.div (Int64.add a 1L) b) 1L else Int64.div a b
+
+let of_clock_number n =
+  let day = floor_div n day_length in
+  let left = Int64.sub n (Int64.mul day day_length) in
+  let second = Int64.to_int (Int64.div left 1_000_000L) and microsecond = Int64.to_int (Int64.rem left 1_000_000L) in
+  (date_of_day (Int64.to_int day), (second / 3600, second / 60 mod 60, second mod 60, microsecond))
+
+(* An instant stops one day before both ends of the calendar, so its date is one in every
+   timezone. *)
+let first_instant = clock_number (1, 1, 2) (0, 0, 0, 0)
+let last_instant = clock_number (9999, 12, 30) (23, 59, 59, 999_999)
+let instant_valid n = n >= first_instant && n <= last_instant
+
+(* ISO 8601 texts. *)
+let date_text (year, month, day) = sprintf "%04d-%02d-%02d" year month day
+
+let time_text (hour, minute, second, microsecond) =
+  sprintf "%02d:%02d:%02d%s" hour minute second (if microsecond = 0 then "" else sprintf ".%06d" microsecond)
+
+let date_time_text (date, time) = date_text date ^ "T" ^ time_text time
+let instant_text n = date_time_text (of_clock_number n) ^ "Z"
+
+(* The number that [n] digits of a text make, or -1 when they are not all digits. *)
+let digits_at text at n =
+  let rec go i number =
+    if i = n then number
+    else match text.[at + i] with '0' .. '9' as c -> go (i + 1) ((10 * number) + Char.code c - 48) | _ -> -1
+  in
+  go 0 0
+
+let read_date text =
+  if String.length text <> 10 || text.[4] <> '-' || text.[7] <> '-' then None
+  else
+    let year = digits_at text 0 4 and month = digits_at text 5 2 and day = digits_at text 8 2 in
+    if year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= days_in_month year month then Some (year, month, day) else None
+
+(* 09:30:00, then maybe a dot and one to six digits: more would be dropped. *)
+let read_time text =
+  let n = String.length text in
+  if n < 8 || n = 9 || n > 15 || text.[2] <> ':' || text.[5] <> ':' || (n > 8 && text.[8] <> '.') then None
+  else
+    let hour = digits_at text 0 2 and minute = digits_at text 3 2 and second = digits_at text 6 2 in
+    let microsecond = if n = 8 then 0 else digits_at (text ^ String.make (15 - n) '0') 9 6 in
+    if hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59 && microsecond >= 0 then
+      Some (hour, minute, second, microsecond)
+    else None
+
+let read_date_time text =
+  let n = String.length text in
+  if n < 19 || text.[10] <> 'T' then None
+  else match (read_date (String.sub text 0 10), read_time (String.sub text 11 (n - 11))) with Some d, Some t -> Some (d, t) | _ -> None
+
+(* A date and a time, then Z or how far from UTC they are: +01:00. *)
+let read_instant text =
+  let n = String.length text in
+  let at length ~minutes =
+    match read_date_time (String.sub text 0 length) with
+    | None -> None
+    | Some (d, t) ->
+        let instant = Int64.sub (clock_number d t) (Int64.mul (Int64.of_int minutes) 60_000_000L) in
+        if instant_valid instant then Some instant else None
+  in
+  if n > 0 && text.[n - 1] = 'Z' then at (n - 1) ~minutes:0
+  else if n > 6 && (text.[n - 6] = '+' || text.[n - 6] = '-') && text.[n - 3] = ':' then
+    let hours = digits_at text (n - 5) 2 and minutes = digits_at text (n - 2) 2 in
+    if hours < 0 || hours > 23 || minutes < 0 || minutes > 59 then None
+    else at (n - 6) ~minutes:((if text.[n - 6] = '-' then -1 else 1) * ((60 * hours) + minutes))
+  else None
+
+(* A place of the IANA database, or UTC: the variant of Timezone, Europe/Paris, and what its
+   clocks did, as src/timezones.txt writes it (see tools/timezones.py). *)
+type timezone = { z_variant : string; z_name : string; z_clocks : string }
+
+let timezones : timezone list Lazy.t =
+  lazy
+    (List.tl (String.split_on_char '\n' (String.trim Runtime.timezone_clocks))
+    |> List.concat_map (fun line ->
+           let end_ = String.index line ';' in
+           let z_clocks = String.sub line (end_ + 1) (String.length line - end_ - 1) in
+           List.map
+             (fun z_name ->
+               let z_variant =
+                 if z_name = "UTC" then "Utc"
+                 else String.concat "" (String.split_on_char '/' z_name |> List.concat_map (String.split_on_char '_') |> List.concat_map (String.split_on_char '-'))
+               in
+               { z_variant; z_name; z_clocks })
+             (String.split_on_char ' ' (String.sub line 0 end_)))
+    |> List.sort (fun a b -> compare a.z_name b.z_name))
+
+(* What the clocks of a timezone did, in seconds: the distance from UTC before any change,
+   each change with the distance from then on, and the two changes of every year after them
+   when there are some: the usual distance, the summer one, then when each starts. *)
+type year_day = { y_month : int; y_week : int; y_weekday : int; y_after : int }
+
+type clocks = {
+  c_first : int;
+  c_at : int64 array;
+  c_distance : int array;
+  c_yearly : (int * int * year_day * year_day) option;
+}
+
+let read_clocks text =
+  let numbers s = List.map int_of_string (String.split_on_char ',' s) in
+  match String.split_on_char ';' text with
+  | [ distances; changes; yearly ] ->
+      let distances = Array.of_list (numbers distances) in
+      let at = ref (-5364662400L) and number = ref 0L and found = ref [] in
+      String.iter
+        (fun c ->
+          match c with
+          | '0' .. '9' -> number := Int64.add (Int64.mul !number 36L) (Int64.of_int (Char.code c - 48))
+          | 'a' .. 'z' -> number := Int64.add (Int64.mul !number 36L) (Int64.of_int (Char.code c - 87))
+          | c ->
+              at := Int64.add !at !number;
+              number := 0L;
+              found := (!at, distances.(Char.code c - 65)) :: !found)
+        changes;
+      let found = Array.of_list (List.rev !found) in
+      {
+        c_first = distances.(0);
+        c_at = Array.map fst found;
+        c_distance = Array.map snd found;
+        c_yearly =
+          (if yearly = "" then None
+           else
+             match numbers yearly with
+             | [ usual; summer; m; w; d; a; m'; w'; d'; a' ] ->
+                 Some
+                   ( distances.(usual), distances.(summer), { y_month = m; y_week = w; y_weekday = d; y_after = a },
+                     { y_month = m'; y_week = w'; y_weekday = d'; y_after = a' } )
+             | _ -> failwith "timezones.txt")
+      }
+  | _ -> failwith "timezones.txt"
+
+(* The clocks of a timezone, read once. *)
+let clocks_of : string -> clocks =
+  let read = Hashtbl.create 4 in
+  fun variant ->
+    match Hashtbl.find_opt read variant with
+    | Some clocks -> clocks
+    | None ->
+        let clocks = read_clocks (List.find (fun z -> z.z_variant = variant) (Lazy.force timezones)).z_clocks in
+        Hashtbl.add read variant clocks;
+        clocks
+
+(* The seconds since 1970 of a day like the last Sunday of March, on the clocks there. *)
+let year_day_at year { y_month = month; y_week = week; y_weekday = weekday; y_after = after } =
+  let first = day_number (year, month, 1) in
+  (* 0 is Sunday here. *)
+  let day = 1 + ((weekday - ((weekday_of first + 1) mod 7) + 7) mod 7) + (7 * (week - 1)) in
+  let day = if day > days_in_month year month then day - 7 else day in
+  Int64.add (Int64.mul (Int64.of_int (first + day - 1)) 86400L) (Int64.of_int after)
+
+(* The time around [at], in seconds, when the clocks did not change: from when, until when,
+   and how far from UTC they are. *)
+let clocks_at clocks (at : int64) =
+  let n = Array.length clocks.c_at in
+  (* How many changes there are up to then. *)
+  let rec passed low high =
+    if low = high then low else let middle = (low + high) / 2 in if clocks.c_at.(middle) <= at then passed (middle + 1) high else passed low middle
+  in
+  let k = passed 0 n in
+  let from, distance = if k = 0 then (Int64.min_int, clocks.c_first) else (clocks.c_at.(k - 1), clocks.c_distance.(k - 1)) in
+  if k < n then (from, clocks.c_at.(k), distance)
+  else
+    match clocks.c_yearly with
+    | None -> (from, Int64.max_int, distance)
+    | Some (usual, summer, starts, ends) ->
+        let (year, _, _), _ = of_clock_number (Int64.mul at 1_000_000L) in
+        let changes year =
+          let start = (Int64.sub (year_day_at year starts) (Int64.of_int usual), summer) and end_ = (Int64.sub (year_day_at year ends) (Int64.of_int summer), usual) in
+          if fst start < fst end_ then [ start; end_ ] else [ end_; start ]
+        in
+        List.fold_left
+          (fun (from, until, distance) (change, after) ->
+            if change <= from then (from, until, distance)
+            else if change <= at then (change, until, after)
+            else (from, min until change, distance))
+          (from, Int64.max_int, distance)
+          (List.concat_map changes [ year - 1; year; year + 1 ])
+
+(* What the clocks of a timezone show at an instant, as a clock number. *)
+let local_of_instant variant instant =
+  let _, _, distance = clocks_at (clocks_of variant) (floor_div instant 1_000_000L) in
+  Int64.add instant (Int64.mul (Int64.of_int distance) 1_000_000L)
+
+(* The instants when the clocks of a timezone show this, one in general. They show it twice
+   when they went back, and never when they jumped over it: then, when they did. *)
+let instants_of_local variant (local : int64) =
+  let clocks = clocks_of variant in
+  let second = floor_div local 1_000_000L in
+  let part = Int64.sub local (Int64.mul second 1_000_000L) in
+  let micros seconds = Int64.mul seconds 1_000_000L in
+  (* Clocks are less than a day from UTC. *)
+  let rec go at found jump =
+    let from, until, distance = clocks_at clocks at in
+    let shown = Int64.sub second (Int64.of_int distance) in
+    let found = if shown >= from && shown < until then Int64.add (micros shown) part :: found else found in
+    let jump = if shown < from && jump = None then Some from else jump in
+    if until > Int64.add second 86400L then (List.rev found, jump) else go until found jump
+  in
+  match go (Int64.sub second 86400L) [] None with
+  | [ instant ], _ -> if instant_valid instant then `Instant instant else `Too_far
+  | first :: second :: _, _ -> `Repeated (first, second)
+  | [], Some jump -> `Skipped (micros jump)
+  | [], None -> `Too_far
+
 (* A number and its unit: each unit, with how many of the smallest one it holds. The
    total, in the smallest unit, is never below 0 and fits in 64 bits. *)
 let quantities =
   [
-    ("Duration", [ ("Milliseconds", 1L); ("Seconds", 1000L); ("Minutes", 60_000L); ("Hours", 3_600_000L) ]);
+    ("Duration", [ ("Microseconds", 1L); ("Milliseconds", 1000L); ("Seconds", 1_000_000L); ("Minutes", 60_000_000L); ("Hours", 3_600_000_000L) ]);
     (* By powers of 1000, like FileSize's to_text. *)
     ( "FileSize",
       [ ("Bytes", 1L); ("KiloBytes", 1000L); ("MegaBytes", 1_000_000L); ("GigaBytes", 1_000_000_000L); ("TeraBytes", 1_000_000_000_000L) ] );
@@ -2577,6 +2865,8 @@ let builtin_unions =
   [ ("OutputError", List.map fst output_errors); ("DivisionError", [ "DivisionByZeroError"; "OverflowError" ]);
     ("RandomDecimalError", [ "EmptyRangeError"; "OverflowError" ]);
     ("DurationError", [ "NegativeDurationError"; "OverflowError" ]);
+    ("PeriodError", [ "MissingDayError"; "OverflowError" ]);
+    ("LocalTimeError", [ "SkippedTimeError"; "RepeatedTimeError"; "OverflowError" ]);
     ("FileSizeError", [ "NegativeFileSizeError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]);
     ("JsonError", List.map fst json_errors);
     ("JsonBodyError", List.map fst (json_errors @ json_body_errors));
@@ -2588,27 +2878,33 @@ let builtin_unions =
       [ "InvalidWebSocketUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "InvalidResponseError"; "WebSocketRefusedError"; "TimeoutError" ] ) ]
   @ file_unions
 
+(* The names of dates and times: see Dates and times. *)
+let date_names =
+  [ "Date"; "Time"; "DateTime"; "Period"; "Instant"; "Month"; "Weekday"; "PeriodUnit"; "Timezone"; "MissingDayError"; "SkippedTimeError"; "RepeatedTimeError" ]
+
 let builtin_types =
   [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
-  @ error_types @ List.map fst builtin_unions
+  @ date_names @ error_types @ List.map fst builtin_unions
 
 let importable =
   [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
-  @ error_types @ List.map fst builtin_unions
+  @ date_names @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
 let () =
   let declared =
     [ "Rounding"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest" ]
+    @ List.filter (fun n -> n <> "Instant") date_names
   in
   built_in_type := (fun n -> List.mem n builtin_types || List.mem n importable);
   takes_functions := fun n -> List.mem n extensible_names || List.mem n declared || not (!built_in_type n)
+
+let field t n = (n, no_pos, { tname = t; targs = []; tpos = no_pos; tfunc = None })
 
 (* What WebSockets add to the program importing them, like types it would declare itself:
    a message is a text or bytes, a server's handler ends with a WebSocketClose, and a
    client starts with a WebSocketRequest. *)
 let websocket_types : type_decl list =
-  let field t n = (n, no_pos, { tname = t; targs = []; tpos = no_pos; tfunc = None }) in
   List.map
     (fun (n, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields; json_keys = [] })
     [
@@ -2629,9 +2925,58 @@ let websocket_message : union_decl =
 
 let uses_websockets imports = List.exists (fun (m, n, _) -> m = "vex" && String.starts_with ~prefix:"WebSocket" n) imports
 
-(* A checked program's types and unions, with those of WebSockets when it imports them. *)
-let with_websockets (p : program) =
+(* What dates and times add to every program, like types it would declare itself: a text gives
+   a date without importing any of their names. The C of those not used is left out. Dates,
+   times and periods are checked when they are made (see infer_desc). *)
+let date_types : type_decl list =
+  List.map
+    (fun (n, implements, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements; fields; json_keys = [] })
+    [
+      ("Date", [], [ field "Integer" "year"; field "Month" "month"; field "Integer" "day" ]);
+      ("Time", [], [ field "Integer" "hour"; field "Integer" "minute"; field "Integer" "second"; field "Integer" "microsecond" ]);
+      ("DateTime", [], [ field "Date" "date"; field "Time" "time" ]);
+      ("Period", [], [ field "Integer" "value"; field "PeriodUnit" "unit" ]);
+      ("MissingDayError", [ ("Error", no_pos) ], [ field "Date" "last_of_month"; field "Date" "first_of_next_month" ]);
+      ("SkippedTimeError", [ ("Error", no_pos) ], [ field "Instant" "clock_change" ]);
+      ("RepeatedTimeError", [ ("Error", no_pos) ], [ field "Instant" "first"; field "Instant" "second" ]);
+    ]
+
+let is_date_type n = List.exists (fun d -> d.tdname = n) date_types
+
+(* The message() of those that are errors: a text, with fields of the error inside. *)
+let date_messages : func list =
+  let named tname = { tname; targs = []; tpos = no_pos; tfunc = None } in
+  List.map
+    (fun (n, parts) ->
+      let text = Text (List.map (function `Text t -> Lit t | `Field f -> Interp { var = "error"; fields = [ f ]; ipos = no_pos }) parts) in
+      {
+        owner = Receiver ("error", no_pos, named n);
+        owner_params = [];
+        tparams = [];
+        fname = "message";
+        fpos = no_pos;
+        is_async = false;
+        params = [];
+        ret = named "String";
+        body = [ Return (no_pos, { desc = text; pos = no_pos; range = no_pos }) ];
+        fend = no_pos;
+      })
+    [
+      ("MissingDayError", [ `Text "The month has no such day: it ends on "; `Field "last_of_month"; `Text ", and the next one starts on "; `Field "first_of_next_month"; `Text "." ]);
+      ("SkippedTimeError", [ `Text "The clocks jump over this time: they change at "; `Field "clock_change"; `Text "." ]);
+      ("RepeatedTimeError", [ `Text "The clocks show this time twice: at "; `Field "first"; `Text ", then at "; `Field "second"; `Text "." ]);
+    ]
+
+(* A checked program with the types built in like declared ones: those of dates and times,
+   and those of WebSockets when it imports them. *)
+let with_built_in_types (p : program) =
+  let p = { p with types = p.types @ date_types; funcs = p.funcs @ date_messages } in
   if uses_websockets p.imports then { p with unions = p.unions @ [ websocket_message ]; types = p.types @ websocket_types } else p
+
+let t_date = T_user ("Date", [])
+let t_time = T_user ("Time", [])
+let t_date_time = T_user ("DateTime", [])
+let t_period = T_user ("Period", [])
 
 let websocket_request = T_user ("WebSocketRequest", [])
 
@@ -2676,7 +3021,7 @@ let map_inside (f : ty -> ty) = function
   | T_map (a, b) -> let a = f a in T_map (a, f b)
   | T_entry (a, b) -> let a = f a in T_entry (a, f b)
   | T_func (x, ps, r) -> let ps = List.map (fun (n, t) -> (n, f t)) ps in T_func (x, ps, f r)
-  | ( T_integer | T_float | T_decimal | T_symbol | T_bytes | T_path | T_file | T_directory | T_file_size | T_duration
+  | ( T_integer | T_float | T_decimal | T_symbol | T_bytes | T_path | T_file | T_directory | T_file_size | T_duration | T_instant
     | T_line_reader | T_line | T_file_writer | T_input_reader | T_input_line | T_http_server | T_http_request | T_http_response
     | T_stop | T_web_socket | T_web_socket_room | T_string | T_boolean | T_nothing | T_exit_code | T_error _ | T_union _
     | T_oneof _ | T_enum _ | T_param _ | T_test | T_contract _ ) as t -> t
@@ -2719,6 +3064,9 @@ let json_key (u : unions) n f =
   | Some d -> ( match List.find_opt (fun (g, _, _) -> g = f) d.json_keys with Some (_, k, _) -> k | None -> f)
   | None -> f
 
+(* The types written as an ISO 8601 text: "2026-12-28", "09:30:00"... *)
+let is_iso t = t = t_date || t = t_time || t = t_date_time || t = T_instant
+
 (* Why a type has no JSON form, or None when it has one: String, Integer, Float, Decimal,
    Boolean, enumerables (their variant's name), List, Maybe (null), Map<String, ...>
    (an object), and declared types made of them (an object of their fields). With [any], a
@@ -2738,6 +3086,10 @@ let json_refusal ?(any = false) (u : unions) (top : ty) : string option =
   let rec go subject whole t =
     match t with
     | T_string | T_integer | T_float | T_decimal | T_boolean | T_enum _ -> None
+    (* Their ISO texts. A Period is a number and its unit, like a Duration. *)
+    | T_instant -> None
+    | T_user _ when is_iso t -> None
+    | T_user _ when t = t_period -> says subject whole ""
     | T_param _ when any -> None
     | T_list i -> go subject whole i
     | T_maybe (T_maybe _) ->
@@ -2761,7 +3113,7 @@ let json_refusal ?(any = false) (u : unions) (top : ty) : string option =
 
 (* What a type with no JSON form is told: what JSON holds. *)
 let json_hint =
-  "JSON holds String, Integer, Float, Decimal, Boolean, enumerables, List, Maybe, Map<String, ...>, and types made of them."
+  "JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them."
 
 let leaves (u : unions) = function
   | T_error n -> [ n ]
@@ -2972,10 +3324,45 @@ let methods =
     (T_file_size, "byte_count", [], T_integer);
     (T_file_size, "to_text", [], T_string);
     (* Durations are compared by their lengths, whatever their units. *)
-    (T_duration, "to_milliseconds", [], T_integer);
+    (T_duration, "to_microseconds", [], T_integer);
     (T_duration, "equals", [ ("value", T_duration) ], T_boolean);
     (T_duration, "is_less_than", [ ("value", T_duration) ], T_boolean);
     (T_duration, "is_greater_than", [ ("value", T_duration) ], T_boolean);
+    (* Dates and times. An Instant is a point in time; a Date, a Time and a DateTime are what
+       a calendar and a clock show somewhere, so the timezone is always given between them.
+       A limit of the calendar is an OverflowError: years go from 1 to 9999. *)
+    (T_instant, "to_date_time", [ ("timezone", T_enum "Timezone") ], t_date_time);
+    (T_instant, "plus", [ ("value", T_duration) ], T_result (T_instant, T_error "OverflowError"));
+    (T_instant, "minus", [ ("value", T_duration) ], T_result (T_instant, T_error "OverflowError"));
+    (T_instant, "duration_since", [ ("value", T_instant) ], T_result (T_duration, T_error "NegativeDurationError"));
+    (T_instant, "equals", [ ("value", T_instant) ], T_boolean);
+    (T_instant, "is_before", [ ("value", T_instant) ], T_boolean);
+    (T_instant, "is_after", [ ("value", T_instant) ], T_boolean);
+    (T_instant, "to_string", [], T_string);
+    (* When the clocks change, a time can come twice, or not at all. *)
+    (t_date_time, "to_instant", [ ("timezone", T_enum "Timezone") ], T_result (T_instant, T_union "LocalTimeError"));
+    (t_date_time, "to_string", [], T_string);
+    (t_date, "weekday", [], T_enum "Weekday");
+    (* One month after 31 January is no date: a MissingDayError holds the two around it. *)
+    (t_date, "plus", [ ("value", t_period) ], T_result (t_date, T_union "PeriodError"));
+    (t_date, "minus", [ ("value", t_period) ], T_result (t_date, T_union "PeriodError"));
+    (t_date, "is_before", [ ("value", t_date) ], T_boolean);
+    (t_date, "is_after", [ ("value", t_date) ], T_boolean);
+    (t_date, "to_string", [], T_string);
+    (t_time, "is_before", [ ("value", t_time) ], T_boolean);
+    (t_time, "is_after", [ ("value", t_time) ], T_boolean);
+    (t_time, "to_string", [], T_string);
+    (T_enum "Month", "to_number", [], T_integer);
+    (T_integer, "to_month", [], T_result (T_enum "Month", T_error "ConversionError"));
+    (* As the IANA database writes it: Europe/Paris. *)
+    (T_enum "Timezone", "name", [], T_string);
+    (* ISO 8601: "2026-12-28", "09:30:00.250000", and with both, "2026-12-28T09:30:00", which
+       is an instant once followed by Z or by an offset like +01:00. *)
+    (T_string, "to_date", [], T_result (t_date, T_error "ConversionError"));
+    (T_string, "to_time", [], T_result (t_time, T_error "ConversionError"));
+    (T_string, "to_date_time", [], T_result (t_date_time, T_error "ConversionError"));
+    (T_string, "to_instant", [], T_result (T_instant, T_error "ConversionError"));
+    (T_string, "to_timezone", [], T_result (T_enum "Timezone", T_error "ConversionError"));
     (* Line by line, in constant memory: a reader holds only where the next line starts, so
        it never changes. Only "\n" ends a line; a "\r" stays in its text. *)
     (T_file, "lines", [], T_line_reader);
@@ -3039,7 +3426,7 @@ let methods =
 let static_functions = function
   | "Output" -> [ "log" ]
   | "Input" -> [ "line"; "lines" ]
-  | "Clock" -> [ "sleep" ]
+  | "Clock" -> [ "now"; "sleep" ]
   | "HttpResponse" -> [ "text"; "html"; "json"; "bytes"; "websocket" ]
   | "Stop" -> [ "on_signal" ]
   | "Random" -> [ "integer"; "decimal"; "boolean"; "bytes"; "pick"; "shuffle" ]
@@ -3277,6 +3664,7 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
   | "Directory" -> arity 0; T_directory
   | "FileSize" -> arity 0; T_file_size
   | "Duration" -> arity 0; T_duration
+  | "Instant" -> arity 0; T_instant
   | "LineReader" -> arity 0; T_line_reader
   | "Line" -> arity 0; T_line
   | "FileWriter" -> arity 0; T_file_writer
@@ -3706,7 +4094,8 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   List.iter
     (fun (n, vs) -> Hashtbl.add u.enums n { uname = n; upos = no_pos; members = []; variants = List.map (fun v -> (v, no_pos)) vs; uimplements = [] })
     (List.map (fun (n, units) -> (n ^ "Unit", List.map fst units)) quantities
-    @ [ ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers) ]);
+    @ [ ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers);
+        ("Month", months); ("Weekday", weekdays); ("PeriodUnit", period_units); ("Timezone", List.map (fun z -> z.z_variant) (Lazy.force timezones)) ]);
   u
 
 (* Generic code: a declared type, or a function, with its type parameters. *)
@@ -3944,7 +4333,7 @@ let not_comparable u t =
   let seen = Hashtbl.create 8 in
   let rec go t =
     match t with
-    | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean | T_nothing | T_duration -> None
+    | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean | T_nothing | T_duration | T_instant -> None
     | T_func _ -> Some "function"
     | T_list i | T_maybe i | T_map (_, i) | T_entry (_, i) -> go i
     | T_set _ -> None
@@ -4114,6 +4503,13 @@ let never_read ctx name t =
   | t when fails t -> sprintf "\"%s\" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it." name
   | _ -> sprintf "\"%s\" is never read. Use it, or remove this variable." name
 
+(* The built-in functions of a value's type, as they are called: plus(value = <Period>). *)
+let shown_functions t =
+  let show (_, name, params, _) =
+    sprintf "%s(%s)" name (String.concat ", " (List.map (fun (p, pt) -> sprintf "%s = <%s>" p (show_ty pt)) params))
+  in
+  String.concat ", " (List.filter_map (fun ((rt, _, _, _) as m) -> if rt = t then Some (show m) else None) methods)
+
 (* Every function a value of type t can call, for the hint of an unknown one. *)
 let value_functions ctx t =
   let declared_ones =
@@ -4168,6 +4564,7 @@ let how_made u n =
   | "Bytes" -> "Bytes are built with Bytes(value = [104, 105])."
   | "Path" -> "A Path is built with Path(value = \"src/main.vex\")."
   | "Boolean" -> "Write Boolean.True or Boolean.False."
+  | "Instant" -> "The clock gives one: Clock.now(). A text too: \"2026-12-28T09:30:00Z\".to_instant()."
   | "Maybe" -> "Write Maybe.Some(value = ...) or Maybe.None."
   | "Result" -> "Write Result.Ok(value = ...) or Result.Error(value = ...)."
   | "List" -> "A list is written with its items, like [1, 2], or List<Integer>() when it is empty."
@@ -4565,7 +4962,8 @@ and shown_value ctx env (it : interp) : Typed.expr =
   in
   let shown = String.concat "." (it.var :: it.fields) in
   (match x.ty with
-   | T_integer | T_string | T_float | T_decimal | T_symbol | T_boolean | T_path -> ()
+   | T_integer | T_string | T_float | T_decimal | T_symbol | T_boolean | T_path | T_instant -> ()
+   | T_user _ when List.exists (fun (r, name, _, _) -> r = x.ty && name = "to_string") methods -> ()
    | T_file | T_directory ->
        fail it.ipos
          (sprintf "\"%s\" is a %s, which cannot go inside \"${...}\" itself. Its path can: put it in a variable first,\n\
@@ -4773,12 +5171,45 @@ and infer_desc ctx env e : Typed.desc * ty =
                 (sprintf "%s is too %s, which holds up to %Ld %s." written
                    (if n = "Duration" then "long for a Duration" else "large for a FileSize")
                    Int64.max_int
-                   (if n = "Duration" then "milliseconds (about 292 million years)" else "bytes (about 9 million terabytes)"))
+                   (if n = "Duration" then "microseconds (about 292,000 years)" else "bytes (about 9 million terabytes)"))
           | Some _ ->
               fail e.pos (sprintf "%s is negative: a %s, from 0." written (if n = "Duration" then "duration counts time" else "size counts bytes")))
       | _ -> (made, T_result (t, T_union (n ^ "Error"))))
   | Construct ((("Duration" | "FileSize") as n), _) ->
       fail e.pos (sprintf "%s checks its values, so build it with %s(...), like %s." n n (quantity_example n 10L))
+  (* A date, a time or a period: the same. *)
+  | Call ((("Date" | "Time" | "Period") as n), args) -> (
+      let t = T_user (n, []) in
+      let given = check_args ctx env e.pos n (Hashtbl.find ctx.unions.fields_of n) args in
+      let written = List.filter_map (fun a -> match a.value.desc with Int v -> Some (a.arg_name, v) | Variant (_, v, None) -> Some (a.arg_name, Int64.of_int (variant_tag ctx.unions (match a.arg_name with "month" -> "Month" | _ -> "PeriodUnit") v)) | _ -> None) args in
+      if List.length written < List.length args then
+        (Typed.Make (n, given), T_result (t, T_error (match n with "Date" -> "InvalidDateError" | "Time" -> "InvalidTimeError" | _ -> "NegativePeriodError")))
+      else
+        let field f = List.assoc f written in
+        let at f = (List.find (fun a -> a.arg_name = f) args).value.pos in
+        let within f least most why = if field f < least || field f > most then fail (at f) (sprintf "%Ld is not %s." (field f) why) in
+        (match n with
+         | "Date" ->
+             within "year" 1L 9999L "a year of a Date, which goes from 1 to 9999";
+             let year = Int64.to_int (field "year") and month = Int64.to_int (field "month") in
+             let last = days_in_month year month in
+             if field "day" < 1L || field "day" > Int64.of_int last then
+               fail (at "day") (sprintf "%s %d has no day %Ld: its days go from 1 to %d." (List.nth months (month - 1)) year (field "day") last)
+         | "Time" ->
+             within "hour" 0L 23L "an hour, which goes from 0 to 23";
+             within "minute" 0L 59L "a minute, which goes from 0 to 59";
+             within "second" 0L 59L "a second, which goes from 0 to 59";
+             within "microsecond" 0L 999_999L "a microsecond of a Time, which goes from 0 to 999999"
+         | _ -> if field "value" < 0L then fail (at "value") (sprintf "%Ld is negative: a period counts days, weeks, months or years, from 0." (field "value")));
+        (Typed.Record (n, given), t))
+  | Construct ((("Date" | "Time" | "Period") as n), _) ->
+      fail e.pos
+        (sprintf "%s checks its values, so build it with %s(...), like %s." n n
+           (match n with
+            | "Date" -> "Date(year = 2026, month = Month.December, day = 28)"
+            | "Time" -> "Time(hour = 9, minute = 30, second = 0, microsecond = 0)"
+            | _ -> "Period(value = 1, unit = PeriodUnit.Months)"))
+  | Call ("Instant", _) -> fail e.pos ("An Instant is not made from numbers. " ^ how_made ctx.unions "Instant")
   (* An HTTP server's settings. A port written in the code is checked here; one
      known only while running is checked when the server starts. *)
   | Call ("HttpServer", args) ->
@@ -5019,11 +5450,16 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Static (n, m, _) when (Hashtbl.mem ctx.unions.types n || Hashtbl.mem ctx.unions.enums n) && not (is_upper m.[0]) ->
       unless_broken n m;
       fail e.pos
-        (if Hashtbl.mem ctx.methods_tbl (n, m) then
+        (if Hashtbl.mem ctx.methods_tbl (n, m) || List.exists (fun (t, name, _, _) -> show_ty t = n && name = m) methods then
            sprintf "%s is a function of %s values, so it is called on a value: value.%s(...)." m n m
          else
            did_you_mean m (functions_of ctx.statics n)
-             (sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m (with_params ctx.unions n) (function_name m)))
+             (if not (is_date_type n) then
+                sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m (with_params ctx.unions n) (function_name m)
+              else if List.mem n [ "Date"; "Time"; "DateTime" ] then
+                sprintf "%s has no function \"%s\". The date and the time of now are not the same everywhere, so they are asked for a timezone:\n\
+                         Clock.now().to_date_time(timezone = Timezone.EuropeParis)" n m
+              else sprintf "%s has no function \"%s\"." n m))
   | Static (n, v, _) when Hashtbl.mem ctx.unions.enums n ->
       if not (has_variant ctx.unions n v) then no_variant ctx.unions e.pos n v;
       fail e.pos
@@ -5047,7 +5483,14 @@ and infer_desc ctx env e : Typed.desc * ty =
          else sprintf "%s has no function \"%s\". Make one with its value and its unit: %s." n m (quantity_example n 10L))
   (* Waits for a duration, while the other tasks go on. It cannot fail. *)
   | Static ("Clock", "sleep", args) -> built_in ctx env e "Clock" "sleep" [ ("duration", T_duration) ] args (T_async T_nothing)
-  | Static ("Clock", m, _) -> fail e.pos (did_you_mean m (static_functions "Clock") (sprintf "Clock has no function \"%s\". Available: Clock.sleep(duration = <Duration>)." m))
+  (* The time the computer's clock says, which never fails and waits for nothing. *)
+  | Static ("Clock", "now", args) -> built_in ctx env e "Clock" "now" [] args T_instant
+  | Static ("Clock", m, _) -> fail e.pos (did_you_mean m (static_functions "Clock") (sprintf "Clock has no function \"%s\". Available: Clock.now(), Clock.sleep(duration = <Duration>)." m))
+  | Static ("Instant", m, _) ->
+      fail e.pos
+        (if List.exists (fun (t, name, _, _) -> t = T_instant && name = m) methods then
+           sprintf "%s is a function of Instant values, so it is called on a value: instant.%s(...)." m m
+         else sprintf "Instant has no function \"%s\". %s" m (how_made ctx.unions "Instant"))
   (* A handler's answer: a text, a page, a value written as JSON, or bytes of a type it names. *)
   | Static ("HttpResponse", (("text" | "html") as m), args) ->
       built_in ctx env e "HttpResponse" m [ ("status", T_enum "HttpStatus"); ("content", T_string) ] args T_http_response
@@ -5162,12 +5605,12 @@ and infer_desc ctx env e : Typed.desc * ty =
       let actual = infer ctx env (arg "actual") in
       let t = actual.ty in
       (match t with
-       | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean | T_duration -> ()
+       | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean | T_duration | T_instant -> ()
        | T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> comparable ctx.unions (arg "actual").pos t
        | T_async _ -> never_awaited (arg "actual").pos
        | t ->
            fail (arg "actual").pos
-             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, lists, maps, sets, Maybe, declared types or enumerable values, not %s." (show_ty t)));
+             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, Instant, lists, maps, sets, Maybe, declared types or enumerable values, not %s." (show_ty t)));
       let expected = check ctx env (arg "expected") t in
       (Typed.Static ("Assert", "equal", as_written args [ ("actual", actual); ("expected", expected) ]), T_result (T_nothing, T_error "AssertionError"))
   | Static ("Assert", m, _) ->
@@ -5335,8 +5778,8 @@ and infer_desc ctx env e : Typed.desc * ty =
           (* Every error describes itself: built-in ones with a built-in text. *)
           let (_ : string -> expr) = named_args e.pos (target ^ ".message") [] args in
           on_value ([], T_string)
-      (* A built-in enumerable's own functions, like status.code(). *)
-      | T_enum _ when List.exists (fun (r, name, _, _) -> r = t && name = m) methods ->
+      (* The functions built in for these types, like status.code() or date.weekday(). *)
+      | T_enum _ | T_user _ when List.exists (fun (r, name, _, _) -> r = t && name = m) methods ->
           let _, _, params, ret = List.find (fun (r, name, _, _) -> r = t && name = m) methods in
           on_value (check_args ctx env e.pos (target ^ "." ^ m) params args, ret)
       (* Opens a WebSocket, given to a handler, whose result open gives. *)
@@ -5376,7 +5819,9 @@ and infer_desc ctx env e : Typed.desc * ty =
               unless_broken n m;
               fail e.pos
                 (did_you_mean m (value_functions ctx t)
-                   (sprintf "%s has no function \"%s\". Add one: function (%s) %s(...): Type { ... }" n m (receiver_of ctx.unions n) (function_name m))))
+                   (if is_date_type n then
+                      sprintf "%s has no function \"%s\". It has: %s, equals(value = <%s>)." (String.capitalize_ascii (with_article n)) m (shown_functions t) n
+                    else sprintf "%s has no function \"%s\". Add one: function (%s) %s(...): Type { ... }" n m (receiver_of ctx.unions n) (function_name m))))
       | None when (match extended_name t with Some n -> Hashtbl.mem ctx.methods_tbl (n, m) | None -> false) ->
           let n = Option.get (extended_name t) in
           let f = Hashtbl.find ctx.methods_tbl (n, m) in
@@ -5420,16 +5865,12 @@ and infer_desc ctx env e : Typed.desc * ty =
           | _ -> fail e.pos (sprintf "A value of type %s has no functions." (show_ty t)))
       | None ->
           (match extended_name t with Some n -> unless_broken n m | None -> ());
-          let show (_, name, params, _) =
-            sprintf "%s(%s)" name
-              (String.concat ", " (List.map (fun (p, pt) -> sprintf "%s = <%s>" p (show_ty pt)) params))
-          in
           fail e.pos
             (did_you_mean m (value_functions ctx t)
             @@ sprintf "%s has no function \"%s\". It has: %s.%s"
                (String.capitalize_ascii (with_article (show_ty t)))
                m
-               (String.concat ", " (List.map show available))
+               (shown_functions t)
                (match extended_name t with
                 | Some n when m = "new" -> "\n" ^ Option.get (no_new ctx.unions n)
                 | Some n ->
@@ -5798,6 +6239,15 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
                 | Int n when quantity_error (show_ty expected) n (if expected = T_duration then "Seconds" else "Bytes") = None ->
                     quantity_example (show_ty expected) n
                 | _ -> sprintf "%s(value = ..., unit = %sUnit.%s)" (show_ty expected) (show_ty expected) (if expected = T_duration then "Seconds" else "Bytes")))
+      | T_integer, T_enum "Month" ->
+          fail e.pos
+            (match e.desc with
+             | Int n when n >= 1L && n <= 12L -> sprintf "Expected Month, but this is an Integer. Write the month: Month.%s" (List.nth months (Int64.to_int n - 1))
+             | _ -> "Expected Month, but this is an Integer. number.to_month() gives the month, or an error when the number is not from 1 to 12.")
+      | T_string, _ when is_iso expected || expected = T_enum "Timezone" ->
+          let read = match expected with T_user ("DateTime", _) -> "to_date_time" | t -> "to_" ^ String.lowercase_ascii (show_ty t) in
+          fail e.pos
+            (sprintf "Expected %s, but this is a String. Texts are never converted: text.%s() reads one, or gives an error." (show_ty expected) read)
       | T_integer, T_float when (match e.desc with Int _ -> true | _ -> false) ->
           fail e.pos
             (sprintf "Expected Float, but this is an Integer. Numbers are never converted: write %s.0"
@@ -6328,7 +6778,9 @@ and nothing_named : 'a. ctx -> pos -> string -> string -> called:bool -> 'a =
 and no_variant u pos n v =
   fail pos
     (did_you_mean v (variants_of u n)
-       (sprintf "'%s.%s' does not exist. The variants of %s are: %s." n v n (String.concat ", " (variants_of u n))))
+       (if n = "Timezone" then
+          sprintf "'Timezone.%s' does not exist. A timezone is a place of the IANA database, without / _ and -, like Timezone.EuropeParis, or Timezone.Utc." v
+        else sprintf "'%s.%s' does not exist. The variants of %s are: %s." n v n (String.concat ", " (variants_of u n))))
 
 (* The arguments of a call must be exactly [names]; gives each name its value. *)
 and named_args pos callee names (args : arg list) : string -> expr =
@@ -6927,6 +7379,8 @@ and check_program (prog : program) : checked =
   in
   let declared_type pos (te : type_expr) =
     match declared unions (resolve unions te) with
+    (* Declared by vexc, for every program: they take no functions, like Duration. *)
+    | Some n when pos <> no_pos && is_date_type n -> fail pos (only_declared n)
     | Some n -> n
     | None when te.targs = [] && List.mem_assoc te.tname extensible -> te.tname
     | None ->
@@ -7633,7 +8087,7 @@ let load (main_path : string) : program =
   (* Every mistake in the imports of every file, before checking what the names mean. Those
      never used wait for the errors of the program, in [unused_names]. *)
   if !errors <> [] then stop_on_errors_and_unused ();
-  with_websockets
+  with_built_in_types
   {
     main with
     imports = List.concat_map (fun (p : program) -> List.filter (fun (m, _, _) -> m = "vex") p.imports) all;
@@ -8174,6 +8628,7 @@ and value =
   | V_file of string  (* its path *)
   | V_directory of string  (* its path *)
   | V_quantity of string * int64 * string  (* a Duration or a FileSize: its type, its number and its unit *)
+  | V_instant of int64  (* its microseconds since 1970 *)
   | V_line_reader of string * int64  (* a path, and where the next line starts *)
   | V_line of string * string * int64  (* its text, then the reader of the lines after it *)
   | V_file_writer of out_channel
@@ -8202,7 +8657,7 @@ and value =
   | V_task of task_cell  (* a spawned task: what it gave, once it ended *)
   | V_channel of chan  (* a channel's receiving end *)
   | V_sender of chan
-  | V_http_server of int64 * int64 * int64 * int64 * int64  (* port, most connections, largest body, header and stop limits in milliseconds *)
+  | V_http_server of int64 * int64 * int64 * int64 * int64  (* port, most connections, largest body, header and stop limits in microseconds *)
   | V_http_request of http_request
   | V_http_response of http_response
   | V_stop of stop
@@ -8229,8 +8684,62 @@ let make_quantity name args ~checked =
     | None -> V_ok (V_quantity (name, value, unit))
     | Some error -> V_error (V_builtin_error error)
 
-(* The milliseconds of a Duration, or the bytes of a FileSize. *)
+(* The microseconds of a Duration, or the bytes of a FileSize. *)
 let total_of = function V_quantity (n, value, unit) -> quantity_total n value unit | _ -> failwith "a quantity"
+
+(* Dates and times as values, and what they hold. *)
+let number_field fields f = match List.assoc f fields with V_int n -> Int64.to_int n | _ -> failwith f
+let rec place_of v = function [] -> failwith v | w :: rest -> if v = w then 0 else 1 + place_of v rest
+let v_number n = V_int (Int64.of_int n)
+let v_month month = V_enum ("Month", List.nth months (month - 1))
+let v_date (year, month, day) = V_record ("Date", [ ("year", v_number year); ("month", v_month month); ("day", v_number day) ])
+
+let v_time (hour, minute, second, microsecond) =
+  V_record ("Time", [ ("hour", v_number hour); ("minute", v_number minute); ("second", v_number second); ("microsecond", v_number microsecond) ])
+
+let v_date_time (date, time) = V_record ("DateTime", [ ("date", v_date date); ("time", v_time time) ])
+
+let date_of = function
+  | V_record ("Date", fs) ->
+      let month = match List.assoc "month" fs with V_enum (_, m) -> 1 + place_of m months | _ -> failwith "month" in
+      (number_field fs "year", month, number_field fs "day")
+  | _ -> failwith "a Date"
+
+let time_of = function
+  | V_record ("Time", fs) -> (number_field fs "hour", number_field fs "minute", number_field fs "second", number_field fs "microsecond")
+  | _ -> failwith "a Time"
+
+let date_time_of = function V_record ("DateTime", fs) -> (date_of (List.assoc "date" fs), time_of (List.assoc "time" fs)) | _ -> failwith "a DateTime"
+
+(* The text of a date, a time, both or an instant, or None for any other value. *)
+let iso_text = function
+  | V_record ("Date", _) as v -> Some (date_text (date_of v))
+  | V_record ("Time", _) as v -> Some (time_text (time_of v))
+  | V_record ("DateTime", _) as v -> Some (date_time_text (date_time_of v))
+  | V_instant n -> Some (instant_text n)
+  | _ -> None
+
+(* The value of one of these types that a text is, if it is one. *)
+let read_iso name text =
+  match name with
+  | "Date" -> Option.map v_date (read_date text)
+  | "Time" -> Option.map v_time (read_time text)
+  | "DateTime" -> Option.map v_date_time (read_date_time text)
+  | _ -> Option.map (fun n -> V_instant n) (read_instant text)
+
+(* Date(...), Time(...) or Period(...) with numbers known only while running. *)
+let make_checked name fields =
+  let within f least most = match List.assoc f fields with V_int n -> n >= Int64.of_int least && n <= Int64.of_int most | _ -> failwith f in
+  let valid, error =
+    match name with
+    | "Date" ->
+        ( within "year" 1 9999 && within "day" 1 31
+          && (let year, month, day = date_of (V_record ("Date", fields)) in day <= days_in_month year month),
+          "InvalidDateError" )
+    | "Time" -> (within "hour" 0 23 && within "minute" 0 59 && within "second" 0 59 && within "microsecond" 0 999_999, "InvalidTimeError")
+    | _ -> ((match List.assoc "value" fields with V_int n -> n >= 0L | _ -> failwith "value"), "NegativePeriodError")
+  in
+  if valid then V_ok (V_record (name, fields)) else V_error (V_builtin_error error)
 
 (* ---------- Lists, maps and sets of running code ----------
 
@@ -8766,6 +9275,55 @@ let builtin_method rv m av =
       match decimal_of_text a with
       | Ok (d, s) -> V_ok (V_decimal (d, s))
       | Error _ -> V_error (V_builtin_error "ConversionError"))
+  | V_string a, (("to_date" | "to_time" | "to_date_time" | "to_instant") as m) -> (
+      match read_iso (match m with "to_date" -> "Date" | "to_time" -> "Time" | "to_date_time" -> "DateTime" | _ -> "Instant") a with
+      | Some v -> V_ok v
+      | None -> V_error (V_builtin_error "ConversionError"))
+  | V_string a, "to_timezone" -> (
+      match List.find_opt (fun z -> z.z_name = a) (Lazy.force timezones) with
+      | Some z -> V_ok (V_enum ("Timezone", z.z_variant))
+      | None -> V_error (V_builtin_error "ConversionError"))
+  | V_int a, "to_month" -> if a >= 1L && a <= 12L then V_ok (v_month (Int64.to_int a)) else V_error (V_builtin_error "ConversionError")
+  | V_enum ("Month", v), "to_number" -> v_number (1 + place_of v months)
+  | V_enum ("Timezone", v), "name" -> V_string (List.find (fun z -> z.z_variant = v) (Lazy.force timezones)).z_name
+  | (V_instant _ | V_record _), "to_string" when iso_text rv <> None -> V_string (Option.get (iso_text rv))
+  | V_instant a, "to_date_time" ->
+      let timezone = match lookup av "timezone" with V_enum (_, z) -> z | _ -> wrong_value "timezone" in
+      v_date_time (of_clock_number (local_of_instant timezone a))
+  | V_instant a, ("plus" | "minus") -> (
+      let length = total_of (lookup av "value") in
+      match (if m = "plus" then checked_add else checked_sub) a length with
+      | Some n when instant_valid n -> V_ok (V_instant n)
+      | _ -> overflow)
+  | V_instant a, ("duration_since" | "is_before" | "is_after") -> (
+      let b = match lookup av "value" with V_instant b -> b | _ -> wrong_value "value" in
+      match m with
+      | "is_before" -> V_bool (a < b)
+      | "is_after" -> V_bool (a > b)
+      | _ -> if a < b then V_error (V_builtin_error "NegativeDurationError") else V_ok (V_quantity ("Duration", Int64.sub a b, "Microseconds")))
+  | V_record ("DateTime", _), "to_instant" -> (
+      let timezone = match lookup av "timezone" with V_enum (_, z) -> z | _ -> wrong_value "timezone" in
+      let date, time = date_time_of rv in
+      match instants_of_local timezone (clock_number date time) with
+      | `Instant n -> V_ok (V_instant n)
+      | `Too_far -> overflow
+      | `Skipped n -> V_error (V_record ("SkippedTimeError", [ ("clock_change", V_instant n) ]))
+      | `Repeated (a, b) -> V_error (V_record ("RepeatedTimeError", [ ("first", V_instant a); ("second", V_instant b) ])))
+  | V_record ("Date", _), "weekday" -> V_enum ("Weekday", List.nth weekdays (weekday_of (day_number (date_of rv))))
+  | V_record ("Date", _), ("plus" | "minus") -> (
+      let value, unit =
+        match lookup av "value" with
+        | V_record (_, fs) -> ( match (List.assoc "value" fs, List.assoc "unit" fs) with V_int n, V_enum (_, u) -> (n, u) | _ -> wrong_value "value")
+        | _ -> wrong_value "value"
+      in
+      match date_plus ~sign:(if m = "plus" then 1 else -1) (date_of rv) value unit with
+      | `Date d -> V_ok (v_date d)
+      | `Too_far -> overflow
+      | `Missing (last, first) -> V_error (V_record ("MissingDayError", [ ("last_of_month", v_date last); ("first_of_next_month", v_date first) ])))
+  | V_record ("Date", _), "is_before" -> V_bool (compare (date_of rv) (date_of (lookup av "value")) < 0)
+  | V_record ("Date", _), "is_after" -> V_bool (compare (date_of rv) (date_of (lookup av "value")) > 0)
+  | V_record ("Time", _), "is_before" -> V_bool (compare (time_of rv) (time_of (lookup av "value")) < 0)
+  | V_record ("Time", _), "is_after" -> V_bool (compare (time_of rv) (time_of (lookup av "value")) > 0)
   | V_string a, "to_path" -> if path_valid a then V_ok (V_path a) else V_error (V_builtin_error "InvalidPathError")
   | V_symbol a, "equals" -> V_bool (match lookup av "value" with V_symbol b -> String.equal a b | _ -> wrong_value "value")
   | V_symbol a, "to_string" -> V_string a
@@ -8789,7 +9347,7 @@ let builtin_method rv m av =
   | V_path a, "equals" -> V_bool (match lookup av "value" with V_path b -> String.equal a b | _ -> wrong_value "value")
   | V_path a, "to_string" -> V_string a
   | (V_file a | V_directory a), "path" -> V_path a
-  | V_quantity (n, value, unit), ("byte_count" | "to_milliseconds") -> V_int (quantity_total n value unit)
+  | V_quantity (n, value, unit), ("byte_count" | "to_microseconds") -> V_int (quantity_total n value unit)
   | V_quantity (n, value, unit), "to_text" -> V_string (file_size_text (quantity_total n value unit))
   | V_quantity _, "is_less_than" -> V_bool (total_of rv < total_of (lookup av "value"))
   | V_quantity _, "is_greater_than" -> V_bool (total_of rv > total_of (lookup av "value"))
@@ -9015,6 +9573,10 @@ let json_wrong j path expected =
 
 let json_number_error t path why = raise (Json_wrong ("JsonNumberError", sprintf "The number %s at %s%s" t (json_where path) why))
 
+(* What a text read into a Date, a Time, a DateTime or an Instant must be. *)
+let json_iso_forms =
+  [ ("Date", "a date like 2026-12-28"); ("Time", "a time like 09:30:00"); ("DateTime", "a date and a time like 2026-12-28T09:30:00"); ("Instant", "an instant like 2026-12-28T09:30:00Z") ]
+
 (* An object's entries, with each key once. *)
 let json_entries j path =
   match j with
@@ -9096,6 +9658,15 @@ let rec json_read (u : unions) ~(count : int -> unit) (t : ty) (j : jvalue) (pat
              ( "JsonVariantError",
                sprintf "The text %s at %s is not a variant of %s: %s." (json_quote s) (json_where path) n (String.concat ", " variants) ))
   | T_enum _, _ -> json_wrong j path "a text"
+  | _ when is_iso t -> (
+      let name = show_ty t in
+      let form = List.assoc name json_iso_forms in
+      match j with
+      | Jv_text s -> (
+          match read_iso name s with
+          | Some v -> v
+          | None -> raise (Json_wrong ("JsonTypeError", sprintf "The text %s at %s is not %s." (json_quote s) (json_where path) form)))
+      | _ -> json_wrong j path form)
   | T_maybe _, Jv_null -> V_none
   | T_maybe i, _ -> V_some (json_read u i j path)
   | T_list i, Jv_list items ->
@@ -9146,6 +9717,7 @@ let rec json_write (u : unions) ~(count : int -> unit) (b : Buffer.t) (t : ty) (
   | T_decimal, V_decimal (d, s) -> add (decimal_text (d, s))
   | T_boolean, V_bool x -> add (if x then "true" else "false")
   | T_enum _, V_enum (_, x) -> quoted x
+  | _ when is_iso t -> quoted (Option.get (iso_text v))
   | T_maybe _, V_none -> add "null"
   | T_maybe i, V_some x -> write i x
   | T_list i, V_list (a, n) ->
@@ -9268,6 +9840,7 @@ and mangle = function
   | T_directory -> "Directory"
   | T_file_size -> "FileSize"
   | T_duration -> "Duration"
+  | T_instant -> "Instant"
   | T_line_reader -> "LineReader"
   | T_line -> "Line"
   | T_file_writer -> "FileWriter"
@@ -9302,7 +9875,7 @@ and mangle = function
   | T_set t -> "Set_" ^ mangle t
 
 let rec c_type = function
-  | T_integer -> "int64_t"
+  | T_integer | T_instant -> "int64_t"
   | T_float -> "double"
   | T_decimal -> "vex_Decimal"
   | T_bytes -> "vex_Bytes"
@@ -9661,7 +10234,7 @@ let runtime_before_loop =
   String.concat ""
     Runtime.[
       declared; output; numbers; texts; bytes; paths; files; directories; lines; input; writers; quantities; conversions;
-      decimals; random; decimal_sums; maps; decimal_division; out_of_memory; number_texts; memory; frames; clock;
+      decimals; random; decimal_sums; maps; decimal_division; out_of_memory; number_texts; memory; frames; clock; dates; timezones;
     ]
 
 (* The event loop, in the two forms generate chooses from: a program that never has a second
@@ -9776,7 +10349,8 @@ let each_c_piece (c : string) piece =
         let declares () =
           if (not !value) && last >= 0 && is_c_name c last then begin
             let name = String.sub c last (last_end - last) in
-            if name <> "__attribute__" then names := name :: !names
+            (* struct and enum are no names: a type without one is named after its braces. *)
+            if not (List.mem name [ "__attribute__"; "struct"; "enum"; "union" ]) then names := name :: !names
           end
         in
         let outside = braces = 0 && parens = 0 in
@@ -10056,6 +10630,9 @@ let first_time out name =
   if first then Hashtbl.add out.written name ();
   first
 
+(* What out.written says of a timezone the program names: see timezones_c. *)
+let timezone_used variant = "timezone " ^ variant
+
 (* A C variable no other has the name of. *)
 let fresh_name out =
   out.temporaries <- out.temporaries + 1;
@@ -10199,6 +10776,10 @@ let common_types out =
       T_result (T_maybe T_string, T_union "InputError");
       T_result (T_duration, T_union "DurationError");
       T_result (T_file_size, T_union "FileSizeError");
+      (* Dates and times known only while running: Date(...) then gives a Result. *)
+      T_result (t_date, T_error "InvalidDateError");
+      T_result (t_time, T_error "InvalidTimeError");
+      T_result (t_period, T_error "NegativePeriodError");
       (* What the HTTP runtime uses, in every program: it is only there when it is used. *)
       T_enum "HttpMethod";
       T_enum "HttpStatus";
@@ -10219,6 +10800,7 @@ let common_types out =
 let rec eq out t a b =
   match t with
   | T_integer | T_float -> sprintf "(%s == %s)" a b
+  | T_instant -> sprintf "vex_Instant_equals(%s, %s)" a b
   | T_duration -> sprintf "vex_Duration_equals(%s, %s)" a b
   | T_decimal -> sprintf "(vex_decimal_compare(%s, %s) == 0)" a b
   | T_string | T_symbol -> sprintf "(strcmp(%s, %s) == 0)" a b
@@ -10281,6 +10863,7 @@ let rec show out t x =
   | T_bytes -> sprintf "vex_bytes_text(%s)" x
   | T_boolean -> sprintf "vex_boolean_text(%s)" x
   | T_nothing -> "VEX_TEXT(\"Nothing\")"
+  | t when is_iso t -> sprintf "vex_%s_to_string(%s)" (mangle t) x
   | t -> sprintf "%s(%s)" (show_fn out t) x
 
 (* The C function giving a value of type t as Vex would write it. *)
@@ -10314,7 +10897,7 @@ and show_fn out t =
             (leaves out.u (T_oneof n))
         in
         sprintf "  switch (a.type) {\n%s  }\n  return VEX_TEXT(\"\");\n" (String.concat "" cases)
-    | T_duration | T_file_size ->
+    | T_duration | T_file_size | T_user ("Period", []) ->
         let n = mangle t in
         sprintf "  return %s;\n"
           (concat
@@ -10653,6 +11236,7 @@ let rec json_reader out t =
   let name = "vex_json_of_" ^ mangle t in
   (match t with
    | T_string | T_integer | T_float | T_decimal | T_boolean -> ()  (* the runtime's own *)
+   | _ when is_iso t -> ()
    | _ ->
        once out name (fun () ->
          need out t;
@@ -10691,6 +11275,7 @@ let rec json_reader out t =
 let rec json_writer out t =
   match t with
   | T_string | T_integer | T_float | T_decimal | T_boolean -> "vex_json_write_" ^ mangle t
+  | _ when is_iso t -> "vex_json_write_" ^ mangle t
   | _ ->
       let name = "vex_json_write_" ^ mangle t in
       once out name (fun () ->
@@ -10959,10 +11544,11 @@ let params_for fn (c : call) =
 
 (* The function of a value's type, which may be generic: to_string, called by ${}. *)
 let method_for out t m =
-  let f = Hashtbl.find out.c.methods_tbl (Option.get (declared out.u t), m) in
-  match t with
-  | T_user (_, args) when args <> [] -> instance_of out f (List.combine f.type_params args)
-  | _ -> plain_name f
+  match (Hashtbl.find_opt out.c.methods_tbl (Option.get (declared out.u t), m), t) with
+  | Some f, T_user (_, args) when args <> [] -> instance_of out f (List.combine f.type_params args)
+  | Some f, _ -> plain_name f
+  (* Built in: date.to_string(). *)
+  | None, _ -> sprintf "vex_%s_%s" (mangle t) m
 
 (* ---------- Values ----------
 
@@ -11024,7 +11610,9 @@ and gen_value fn (e : expr) =
       gen_call fn (sprintf "vex_c_%s_%s" n m) [ first ] (params_of_function t) args
   | Static (n, m, args) -> gen_static fn e n m args
   | Method (receiver, m, args) -> gen_method fn e receiver m args
-  | Variant (n, v, payload) -> gen_variant fn e n v payload
+  | Variant (n, v, payload) ->
+      if n = "Timezone" then ignore (first_time fn.out (timezone_used v));
+      gen_variant fn e n v payload
   | Widened (inner, n) -> gen_widened fn inner n
   | Boxed (inner, n) -> gen_as_contract fn inner n
   | Match (scrutinee, arms) -> gen_match fn e scrutinee arms
@@ -11048,6 +11636,7 @@ and gen_text fn parts =
         | T_float -> sprintf "vex_float_to_text(%s)" value
         | T_decimal -> sprintf "vex_Decimal_to_string(%s)" value
         | T_boolean -> sprintf "vex_Boolean_to_string(%s)" value
+        | T_instant -> sprintf "vex_Instant_to_string(%s)" value
         | T_contract c -> sprintf "vex_c_%s_to_string(%s)" c (share fn (T_contract c) value)
         | T_oneof n ->
             let c, _ =
@@ -11064,7 +11653,7 @@ and gen_text fn parts =
   in
   (* A part converted to text is new: released once joined. *)
   let converted = function
-    | Shown { ty = T_integer | T_float | T_decimal | T_boolean | T_contract _ | T_oneof _; _ } -> true
+    | Shown { ty = T_integer | T_float | T_decimal | T_boolean | T_instant | T_contract _ | T_oneof _; _ } -> true
     | Shown x -> declared fn.out.u (sub fn x.ty) <> None
     | Lit _ -> false
   in
@@ -11215,6 +11804,8 @@ and gen_make fn e name args =
       let arg f = (List.find (fun a -> a.arg_name = f) args).value in
       if is_result (ty_of fn e) then gen_call fn (sprintf "vex_%s_of" n) [] [ ("value", T_integer); ("unit", T_enum (n ^ "Unit")) ] args
       else sprintf "((vex_%s){ %s, %s })" n (gen fn (arg "value")) (gen fn (arg "unit"))
+  (* Those written in the code are records: see infer_desc. *)
+  | (("Date" | "Time" | "Period") as n), args -> gen_call fn (sprintf "vex_%s_of" n) [] (Hashtbl.find fn.out.u.fields_of n) args
   (* HTTP values: their arguments in written order, given to the runtime, which keeps them. *)
   | "HttpServer", args ->
       gen_call fn "vex_http_server" [] [ ("port", T_integer); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
@@ -11314,6 +11905,7 @@ and gen_static fn e n m args =
   | "Input", "line", [] -> "vex_input_line()"
   (* Clock.sleep waited at its statement's pause point (see pause_point). *)
   | "Clock", "sleep", [ _ ] -> "0"
+  | "Clock", "now", [] -> "vex_instant_now()"
   | "Input", "lines", [] -> "vex_input_lines()"
   | "Random", "bytes", [ a ] -> sprintf "vex_random_bytes(%s)" (gen fn a.value)
   | "Random", "pick", [ a ] ->
@@ -11352,7 +11944,7 @@ and gen_static fn e n m args =
   | "Test", "run", [ a ] ->
       test_runner fn.out;
       sprintf "vex_test_run(%s)" (gen fn a.value)
-  | "Assert", "equal", args when (match ty_of fn (List.hd args).value with T_duration | T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
+  | "Assert", "equal", args when (match ty_of fn (List.hd args).value with T_duration | T_instant | T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
       let t = ty_of fn (List.hd args).value in
       (* The arguments in written order; the message shows the expected value first. *)
       let temps = List.map (fun a -> (a.arg_name, fresh fn)) args in
@@ -12396,6 +12988,22 @@ let write_messages out =
     out.c.prog.types;
   bprintf out.bodies "  }\n  return VEX_TEXT(\"An error occurred.\");\n}\n"
 
+(* What the clocks of the timezones did, for C: see src/runtime/timezones.c. A program holds
+   those it names, 2 KB each at most, or [all] of them when it may read one from a text, about
+   140 KB. *)
+let timezones_c out ~all =
+  let every = List.mapi (fun i z -> (i + 1, z)) (Lazy.force timezones) in
+  let zones =
+    match List.filter (fun (_, z) -> all || Hashtbl.mem out.written (timezone_used z.z_variant)) every with
+    (* Functions that take a timezone, never given one: an empty table would not compile. *)
+    | [] -> [ List.hd every ]
+    | named -> named
+  in
+  let most = List.fold_left (fun most (_, z) -> max most (Array.length (read_clocks z.z_clocks).c_at)) 1 zones in
+  sprintf "\n/* Each timezone: its tag, its name, and what its clocks did. The most changes one has. */\n#define VEX_ZONE_CHANGES %d\ntypedef struct { int tag; const char *name, *clocks; } vex_Zone;\nstatic const vex_Zone vex_zones[] = {\n%s};\n"
+    most
+    (String.concat "" (List.map (fun (i, z) -> sprintf "  { %d, %s, %s },\n" i (c_literal z.z_name) (c_literal z.z_clocks)) zones))
+
 (* The C of the program: its own, and what it needs of the runtime. *)
 let with_runtime out =
   (* The names the program's own C holds, to leave out the large parts of the runtime at
@@ -12422,6 +13030,9 @@ let with_runtime out =
       "\n";
       output_error_kind ();
       "\n";
+      (if whole || uses [ "vex_Instant_to_date_time"; "vex_DateTime_to_instant"; "vex_Timezone_name"; "vex_String_to_timezone" ] then
+         timezones_c out ~all:(whole || uses [ "vex_String_to_timezone"; "vex_json_of_Timezone" ])
+       else "");
       runtime_before_loop;
       (if several then several_tasks_runtime ~gives_turns:(uses [ "vex_give_turn" ]) else Runtime.one_task);
       runtime_after_loop;
@@ -12933,7 +13544,14 @@ let now () =
   clock := Unix.gettimeofday ();
   !clock
 
-let limit_end (ms : int64) = now () +. (Int64.to_float ms /. 1000.)
+(* Limits are in microseconds, like a Duration's total. *)
+let limit_end (within : int64) = now () +. (Int64.to_float within /. 1e6)
+
+(* A limit in the texts of errors, like vex_limit_text in the C runtime: "2 milliseconds", or
+   "1500 microseconds" when it is not a whole number of them. *)
+let limit_text (within : int64) =
+  let n, unit = if Int64.rem within 1000L = 0L then (Int64.div within 1000L, "millisecond") else (within, "microsecond") in
+  sprintf "%Ld %s%s" n unit (if n = 1L then "" else "s")
 
 (* Whether what a task would wait for is already there, without waiting. *)
 let wait_ready : (wait -> bool) ref = ref (fun _ -> true)
@@ -13126,38 +13744,37 @@ let park (ch : chan) ~receiving ~handed until =
   p
 
 (* A TimeoutError, saying what did not happen within the limit, like a compiled program. *)
-let timeout_error ~receiving (ms : int64) =
-  let s = if ms = 1L then "" else "s" in
+let timeout_error ~receiving (within : int64) =
   V_error
     (V_message_error
        ( "TimeoutError",
-         if receiving then sprintf "Nothing was received within %Ld millisecond%s." ms s
-         else sprintf "The channel stayed full for %Ld millisecond%s, so the value was not sent." ms s ))
+         if receiving then sprintf "Nothing was received within %s." (limit_text within)
+         else sprintf "The channel stayed full for %s, so the value was not sent." (limit_text within) ))
 
 (* sender.send(value =, within =): waits while the channel is full, up to the limit, then
    puts the value in it, and wakes the first task waiting to receive. Once the limit is
    over, the value is not sent. The clock is only read, for until, if the task waits. *)
-let chan_send (ch : chan) (v : value) (ms : int64) =
+let chan_send (ch : chan) (v : value) (within : int64) =
   let rec go until late =
     if Int64.of_int (Queue.length ch.items) < ch.capacity then begin
       Queue.push v ch.items;
       wake_first ch.receivers;
       V_ok V_nothing
     end
-    else if late then timeout_error ~receiving:false ms
-    else wait (if until = 0. then limit_end ms else until)
+    else if late then timeout_error ~receiving:false within
+    else wait (if until = 0. then limit_end within else until)
   and wait until = go until (park ch ~receiving:false ~handed:true until).timed_out in
   go 0. false
 
 (* channel.receive(within =): the next value, waiting for one up to the limit, and wakes
    the first task waiting to send. A value there when the limit is over still wins. *)
-let chan_receive (ch : chan) (ms : int64) =
+let chan_receive (ch : chan) (within : int64) =
   let rec go until late =
     match Queue.take_opt ch.items with
     | Some v ->
         wake_first ch.senders;
         V_ok v
-    | None -> if late then timeout_error ~receiving:true ms else wait (if until = 0. then limit_end ms else until)
+    | None -> if late then timeout_error ~receiving:true within else wait (if until = 0. then limit_end within else until)
   and wait until = go until (park ch ~receiving:true ~handed:true until).timed_out in
   go 0. false
 
@@ -13668,7 +14285,6 @@ let http_parse_head head max_body =
                                 expect && minor >= 1 && (chunked || length > 0) ) ))))
   | _ -> Error 400
 
-let ms_later = limit_end
 
 let http_would_block = function Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR -> true | _ -> false
 
@@ -13760,7 +14376,7 @@ let ws_new ~client ~max ~ping stop =
     w_pinged = None; w_heard = 0.0; w_close_sent = false; w_close_got = false; w_failing = false; w_broken = false; w_close_by = infinity; w_why = None;
     w_behind = []; w_told = 0 }
 
-let ws_later time ms = time +. (Int64.to_float ms /. 1000.)
+let ws_later time within = time +. (Int64.to_float within /. 1e6)
 
 (* The task woken to take its turn; one cancelled meanwhile gives it up. *)
 let ws_held = function Some (_, gone) -> not (gone ()) | None -> false
@@ -14129,7 +14745,7 @@ let ws_pump ws fd rest (handler : unit -> int * string) =
           let idle () =
             if reading && (not ws.w_close_sent) && now >= until then
               if ws.w_pinged <> None then begin
-                ws_lost ws (sprintf "the other side did not answer a ping within %Ld millisecond%s" ws.w_ping (if ws.w_ping = 1L then "" else "s"));
+                ws_lost ws (sprintf "the other side did not answer a ping within %s" (limit_text ws.w_ping));
                 ws_hang_up ws
               end
               else begin
@@ -14173,8 +14789,8 @@ let ws_park place ~receiving until =
   let p = park place ~receiving ~handed:false until in
   (Some p, p.timed_out)
 
-let ws_receive ?limit ws ms =
-  let until = Option.value ~default:(limit_end ms) limit in
+let ws_receive ?limit ws within =
+  let until = Option.value ~default:(limit_end within) limit in
   let rec go (p, late) =
     let mine = ws_mine ws.w_taker p in
     if mine then ws.w_taker <- None;
@@ -14186,13 +14802,13 @@ let ws_receive ?limit ws ms =
         ws.w_poked <- true;
         V_ok m
     | _ when ws.w_why <> None -> ws_error ws
-    | _ when late -> timeout_error ~receiving:true ms
+    | _ when late -> timeout_error ~receiving:true within
     | _ -> go (ws_park ws.w_gate ~receiving:true until)
   in
   go (None, false)
 
-let ws_send ws opcode data ms =
-  let until = limit_end ms in
+let ws_send ws opcode data within =
+  let until = limit_end within in
   let mark = ref 0 in
   let rec go (p, late) =
     let mine = ws_mine ws.w_turn p in
@@ -14207,10 +14823,9 @@ let ws_send ws opcode data ms =
     if !mark > 0 && ws.w_sent >= !mark then V_ok V_nothing
     else if if !mark > 0 then ws.w_fd = None || ws.w_broken else ws.w_why <> None then ws_error ws
     else if late then begin
-      let s = if ms = 1L then "" else "s" in
-      ws_lost ws (sprintf "a message was not sent within %Ld millisecond%s" ms s);
+      ws_lost ws ("a message was not sent within " ^ limit_text within);
       ws.w_poked <- true;
-      V_error (V_message_error ("TimeoutError", sprintf "The message was not sent within %Ld millisecond%s, so the connection was cut." ms s))
+      V_error (V_message_error ("TimeoutError", sprintf "The message was not sent within %s, so the connection was cut." (limit_text within)))
     end
     else go (ws_park (if !mark > 0 then ws.w_flush else ws.w_gate) ~receiving:false until)
   in
@@ -14456,7 +15071,7 @@ let http_body fd until ~request ~chunked ~size ~max came i n =
 (* One connection's task: requests one after the other, each given to the handler. ended
    closes it when the task is cancelled. idle is told since when it waits for its client to
    send a request, then that it no longer does. *)
-let http_conn (_, _, max_body, header_ms, _) (stop : stop) (handler : http_request -> http_response) fd (ended : (unit -> unit) ref) ~idle =
+let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_request -> http_response) fd (ended : (unit -> unit) ref) ~idle =
   (* What was read and not used yet: len bytes from at, the first seen ones not ending a head. *)
   let data = ref (Bytes.create 4096) and at = ref 0 and len = ref 0 and seen = ref 0 in
   let data_max = http_head_max + 1024 in
@@ -14494,13 +15109,13 @@ let http_conn (_, _, max_body, header_ms, _) (stop : stop) (handler : http_reque
       else
         match Unix.single_write_substring fd s off (n - off) with
         | k ->
-            let until = ms_later header_ms in
+            let until = limit_end header_limit in
             if off + k < n && long () then turn ();
             go (off + k) until
         | exception Unix.Unix_error (e, _, _) when http_would_block e -> (not (wait true until)) && go off until
         | exception Unix.Unix_error _ -> false
     in
-    go 0 (ms_later header_ms)
+    go 0 (limit_end header_limit)
   in
   let close () = !ended () in
   (* An answer of the server itself, then what the client still sends is dropped for a moment. *)
@@ -14509,7 +15124,7 @@ let http_conn (_, _, max_body, header_ms, _) (stop : stop) (handler : http_reque
     let reason = http_status_reason status in
     if write (http_response_text status [ ("content-type", "text/plain; charset=utf-8") ] reason ~closing:true ~is_head:false) then begin
       (try Unix.shutdown fd Unix.SHUTDOWN_SEND with Unix.Unix_error _ -> ());
-      let until = ms_later 1000L in
+      let until = limit_end 1_000_000L in
       let rec linger () =
         match Unix.read fd !data 0 (Bytes.length !data) with
         | 0 -> ()
@@ -14523,7 +15138,7 @@ let http_conn (_, _, max_body, header_ms, _) (stop : stop) (handler : http_reque
     close ()
   in
   let rec next_request () =
-    let until = ms_later header_ms in
+    let until = limit_end header_limit in
     let since = !clock in
     if long () then turn ();
     let rec head late =
@@ -14559,7 +15174,7 @@ let http_conn (_, _, max_body, header_ms, _) (stop : stop) (handler : http_reque
             if go_on then ignore (try Unix.single_write_substring fd "HTTP/1.1 100 Continue\r\n\r\n" 0 25 with Unix.Unix_error _ -> 0);
             drop end_;
             let size = if h.h_chunked then None else Some h.h_length in
-            match http_body fd (ms_later header_ms) ~request:true ~chunked:h.h_chunked ~size ~max:(count_of max_body) !data !at (!at + !len) with
+            match http_body fd (limit_end header_limit) ~request:true ~chunked:h.h_chunked ~size ~max:(count_of max_body) !data !at (!at + !len) with
             | `Cut -> close ()
             | `Bad -> refuse 400
             | `Large -> refuse 413
@@ -14649,7 +15264,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
         incr draining;
         signal_stops := stop :: !signal_stops
       end;
-      let _, most, _, _, stop_ms = settings in
+      let _, most, _, _, stop_limit = settings in
       (* Full, like in the C runtime: those waiting for their client to send a request, the
          longest first, with since when, and what closes each; and what wakes the server. *)
       let idles : (float * Unix.file_descr * (unit -> unit)) By_order.t ref = ref By_order.empty in
@@ -14669,7 +15284,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
         Effect.perform (Wait (Event (wake, until)))
       in
       (* Out of descriptors: others than the connections may give some back. *)
-      let find_descriptor () = if not (make_room ()) then hold (ms_later 100L) in
+      let find_descriptor () = if not (make_room ()) then hold (limit_end 100_000L) in
       (* select(2) only watches descriptors below 1024: a connection accepted past that waits
          for a lower one. *)
       let rec lowered c =
@@ -14747,7 +15362,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
       done;
       deaf ();
       (* The requests being answered have until stop_timeout, then those left are cancelled. *)
-      if !count > 0 then Effect.perform (Wait (Event (none_left, ms_later stop_ms)));
+      if !count > 0 then Effect.perform (Wait (Event (none_left, limit_end stop_limit)));
       each_conn (fun ended ctl ->
           cancel_task ctl;
           !ended ());
@@ -15016,9 +15631,9 @@ let http_answer_headers head =
   if String.fold_left (fun n c -> if c = '\n' then n + 1 else n) 0 block > http_answer_lines_max then None else http_header_lines block
 
 (* request.send(within =, max_body_size =): connects, writes the request, reads the response. *)
-let http_send (r : http_request) (ms : int64) (max_body : int64) =
+let http_send (r : http_request) (within : int64) (max_body : int64) =
   if not !http_network then raise No_network;
-  let until = ms_later ms in
+  let until = limit_end within in
   let ( let* ) = Result.bind in
   let answer =
     let* host, authority, port, target = Option.to_result ~none:"InvalidUrlError" (http_url (Option.value ~default:"" r.r_url)) in
@@ -15055,16 +15670,16 @@ let http_send (r : http_request) (ms : int64) (max_body : int64) =
   in
   match answer with
   | Ok response -> Ok response
-  | Error ("TimeoutError" as name) -> Error (`Message (name, sprintf "No response came within %Ld millisecond%s." ms (if ms = 1L then "" else "s")))
+  | Error ("TimeoutError" as name) -> Error (`Message (name, sprintf "No response came within %s." (limit_text within)))
   | Error ("ResponseTooLargeError" as name) ->
       Error (`Message (name, sprintf "The server's answer has a body larger than %Ld byte%s." max_body (if max_body = 1L then "" else "s")))
   | Error name -> Error (`Named name)
 
 (* A WebSocketRequest's open(within =, handler =): connects, asks for the socket, then is its
    pump until it is closed and the handler ended. Ok, or the error. *)
-let ws_open url ~max ~ping ms (handler : web_socket -> unit) =
+let ws_open url ~max ~ping within (handler : web_socket -> unit) =
   if not !http_network then raise No_network;
-  let until = ms_later ms in
+  let until = limit_end within in
   let ( let* ) = Result.bind in
   let named result = Result.map_error (fun name -> `Named name) result in
   let refused why = Error (`Message ("WebSocketRefusedError", "The server did not open a WebSocket: " ^ why)) in
@@ -15102,7 +15717,7 @@ let ws_open url ~max ~ping ms (handler : web_socket -> unit) =
   in
   match opened with
   | Error (`Named "TimeoutError") ->
-      Error (`Message ("TimeoutError", sprintf "The WebSocket was not open within %Ld millisecond%s." ms (if ms = 1L then "" else "s")))
+      Error (`Message ("TimeoutError", sprintf "The WebSocket was not open within %s." (limit_text within)))
   | Error e -> Error e
   | Ok (fd, rest) ->
       let ws = ws_new ~client:true ~max ~ping None in
@@ -15300,6 +15915,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         let found p = match Items.get values placed p with V_unused -> true | x -> find b x >= 0 in
         count_items a = count_items b && Items.all_from 0 placed found
     | V_quantity _, V_quantity _ -> total_of a = total_of b
+    | V_instant x, V_instant y -> Int64.equal x y
     | (V_some _ | V_none), (V_some _ | V_none) -> false
     (* The values of a union, of two of its types. *)
     | (V_record _ | V_enum _), (V_record _ | V_enum _) -> false
@@ -15466,6 +16082,9 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | T_nothing, _ -> "Nothing"
     | _, V_quantity (n, value, unit) -> sprintf "%s(value = %Ld, unit = %sUnit.%s)" n value n unit
     | _, V_enum (n, x) -> n ^ "." ^ x
+    (* A date or a time as its text, and a Period like a Duration. *)
+    | _ when is_iso t -> Option.get (iso_text v)
+    | T_user ("Period", _), V_record (_, fs) -> sprintf "Period(value = %s, unit = %s)" (show T_integer (lookup fs "value")) (show (T_enum "PeriodUnit") (lookup fs "unit"))
     | T_oneof _, V_record (n, _) | T_contract _, V_record (n, _) -> show (T_user (n, [])) v
     | T_user (n, args), V_record (_, fs) ->
         let shown = List.map (fun (f, ft) -> f ^ " = " ^ show ft (lookup fs f)) (fields_of_t u n args) in
@@ -15523,6 +16142,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
               | V_decimal (d, s) -> decimal_text (d, s)
               | V_bool b -> if b then "true" else "false"
               | V_string s | V_symbol s | V_path s -> s
+              | V_instant n -> instant_text n
               | v -> ( match call_method (type_name v) "to_string" v [] with V_string s -> s | _ -> failwith "to_string"))
         in
         V_string (join "" (List.map text parts))
@@ -15579,8 +16199,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         stop_point ();
         match (eval env x, eval env limit) with
         | V_task c, limit ->
-            let ms = total_of limit in
-            let until = limit_end ms in
+            let within = total_of limit in
+            let until = limit_end within in
             (* Always through the scheduler, like a compiled program: with a limit of 0, the
                task still starts. *)
             if c.task_result = None then Effect.perform (Wait (Event (c.task_ended, until)));
@@ -15588,8 +16208,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
             | Some r -> V_ok r
             | None ->
                 c.task_cancel ();
-                let s = if ms = 1L then "" else "s" in
-                V_error (V_message_error ("TimeoutError", sprintf "The task did not end within %Ld millisecond%s, so it was cancelled." ms s)))
+                V_error (V_message_error ("TimeoutError", sprintf "The task did not end within %s, so it was cancelled." (limit_text within))))
         | _ -> failwith "await within")
     | Await (All_tasks x) -> (
         stop_point ();
@@ -15705,6 +16324,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "File" -> ( match arg "path" with V_path p -> V_file p | _ -> failwith "File")
     | "Directory" -> ( match arg "path" with V_path p -> V_directory p | _ -> failwith "Directory")
     | "Duration" | "FileSize" -> make_quantity name av ~checked:(not (is_result e.ty))
+    | "Date" | "Time" | "Period" -> make_checked name (List.map (fun (f, _) -> (f, arg f)) (Hashtbl.find u.fields_of name))
     | "HttpServer" -> (
         match (arg "port", arg "max_connections", arg "max_body_size", arg "header_timeout", arg "stop_timeout") with
         | V_int port, V_int connections, body, header, stop -> V_http_server (port, connections, total_of body, total_of header, total_of stop)
@@ -15784,7 +16404,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   and call_method n m rv av =
     match Hashtbl.find_opt c.methods_tbl (n, m) with
     | Some f -> run_on f rv av
-    | None -> failwith (sprintf "%s has no function %s" n m)
+    (* Built in for a type like the declared ones: date.weekday(). *)
+    | None -> builtin_method rv m av
   and message_of = function
     | V_builtin_error n -> List.assoc n builtin_messages
     | V_message_error (_, m) -> m
@@ -15826,8 +16447,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     let arg n = lookup av n in
     match rv with
     | V_int _ | V_float _ | V_decimal _ | V_bool _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_line _ | V_input_line _ -> builtin_method rv m av
-    | (V_list _ | V_map _ | V_set _ | V_quantity _) when m = "equals" -> V_bool (same rv (arg "value"))
-    | V_quantity _ -> builtin_method rv m av
+    | (V_list _ | V_map _ | V_set _ | V_quantity _ | V_instant _) when m = "equals" -> V_bool (same rv (arg "value"))
+    | V_quantity _ | V_instant _ -> builtin_method rv m av
     | V_list (items, n) -> list_method e recv items n m av
     | V_map { entries; placed; _ } -> map_method rv entries placed m av
     | V_set { values; placed; _ } -> set_method rv values placed m av
@@ -15837,8 +16458,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_channel ch when m = "sender" -> V_sender ch
     | V_channel ch when m = "receive" -> chan_receive ch (total_of (arg "within"))
     | V_sender ch when m = "send" ->
-        let ms = total_of (arg "within") in
-        chan_send ch (arg "value") ms
+        let within = total_of (arg "within") in
+        chan_send ch (arg "value") within
     | V_http_server (port, _, _, _, _) when m = "serve" -> (
         let stop = match arg "until" with V_stop s -> s | _ -> failwith "serve" in
         let handler = arg "handler" in
@@ -15922,7 +16543,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   and static env n m args =
     match (n, m, args) with
     | "Stop", "on_signal", [] -> V_stop { fired = false; on_signal = true; servers = [] }
-    | "Random", _, _ when checking -> stop (Changing ("Random." ^ m))
+    | ("Random" | "Clock"), _, _ when checking -> stop (Changing (n ^ "." ^ m))
     | "HttpResponse", "websocket", args -> (
         let av = args_of env args in
         let handler = lookup av "handler" in
@@ -15967,10 +16588,12 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | Ok (Some line) -> V_ok (V_some (V_string line))
         | Error name -> error name)
     | "Input", "lines", [] -> V_input_reader { state = Unread }
+    (* The time of the computer, in whole microseconds. *)
+    | "Clock", "now", [] -> V_instant (Int64.of_float (Unix.gettimeofday () *. 1e6))
     (* Always through the scheduler, so even a sleep of 0 gives the other tasks a turn. *)
     | "Clock", "sleep", [ a ] ->
-        let ms = total_of (eval env a.value) in
-        Effect.perform (Wait (Time (limit_end ms)));
+        let within = total_of (eval env a.value) in
+        Effect.perform (Wait (Time (limit_end within)));
         V_nothing
     | ("Symbol" | "Bytes" | "Path"), _, [ a ] -> (
         let items, count = match eval env a.value with V_list (items, n) -> (items, n) | _ -> failwith m in
@@ -16466,7 +17089,7 @@ let checked_page (name : string) (src : string) : checked option =
   check_file_names main owner;
   if !errors <> [] then stop_on_errors_and_unused ();
   recover None (fun () ->
-      let c = check (with_websockets main) in
+      let c = check (with_built_in_types main) in
       evaluate_constructors c;
       Some c)
 

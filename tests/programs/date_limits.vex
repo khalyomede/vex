@@ -1,0 +1,151 @@
+platform console
+
+from vex import ConversionError
+from vex import Date
+from vex import DateTime
+from vex import Duration
+from vex import DurationUnit
+from vex import Instant
+from vex import Integer
+from vex import List
+from vex import LocalTimeError
+from vex import Maybe
+from vex import Month
+from vex import NegativePeriodError
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Period
+from vex import PeriodError
+from vex import PeriodUnit
+from vex import Result
+from vex import String
+from vex import Timezone
+
+// The first and the last date, and the first and the last instant, in the timezones the
+// farthest from UTC.
+type Day {
+    date: Date
+}
+
+function (day: Day) moved(days: Integer): String {
+    return match Period(value = days, unit = PeriodUnit.Days) {
+        Result.Ok(period: Period) -> match day.date.plus(value = period) {
+            Result.Ok(date: Date) -> date.to_string()
+            Result.Error(error: PeriodError) -> error.message()
+        }
+        Result.Error(error: NegativePeriodError) -> error.message()
+    }
+}
+
+function (day: Day) moved_back(period: Period): String {
+    return match day.date.minus(value = period) {
+        Result.Ok(date: Date) -> date.to_string()
+        Result.Error(error: PeriodError) -> error.message()
+    }
+}
+
+function (text: String) shown(timezone: Timezone): String {
+    return match text.to_instant() {
+        Result.Ok(instant: Instant) -> {
+            variable local: DateTime = instant.to_date_time(timezone = timezone)
+
+            return match local.to_instant(timezone = timezone) {
+                Result.Ok(back: Instant) -> "${instant} is ${local}, ${back}"
+                Result.Error(error: LocalTimeError) -> error.message()
+            }
+        }
+        Result.Error(error: ConversionError) -> error.message()
+    }
+}
+
+function (text: String) as_instant(timezone: Timezone): String {
+    return match text.to_date_time() {
+        Result.Ok(local: DateTime) -> match local.to_instant(timezone = timezone) {
+            Result.Ok(instant: Instant) -> instant.to_string()
+            Result.Error(error: LocalTimeError) -> error.message()
+        }
+        Result.Error(error: ConversionError) -> error.message()
+    }
+}
+
+function (text: String) later(duration: Duration): String {
+    return match text.to_instant() {
+        Result.Ok(instant: Instant) -> match instant.plus(value = duration) {
+            Result.Ok(moved: Instant) -> moved.to_string()
+            Result.Error(error: OverflowError) -> error.message()
+        }
+        Result.Error(error: ConversionError) -> error.message()
+    }
+}
+
+function (text: String) earlier(duration: Duration): String {
+    return match text.to_instant() {
+        Result.Ok(instant: Instant) -> match instant.minus(value = duration) {
+            Result.Ok(moved: Instant) -> moved.to_string()
+            Result.Error(error: OverflowError) -> error.message()
+        }
+        Result.Error(error: ConversionError) -> error.message()
+    }
+}
+
+type Printed {
+    lines: List<String>
+}
+
+async function (printed: Printed) print(index: Integer): Result<Nothing, OutputError> {
+    return match printed.lines.get(index = index) {
+        Maybe.Some(value: String) -> {
+            try await Output.log(message = value)
+
+            return match index.plus(value = 1) {
+                Result.Ok(next: Integer) -> {
+                    return again await printed.print(index = next)
+                }
+                Result.Error -> Result.Ok
+            }
+        }
+        Maybe.None -> Result.Ok
+    }
+}
+
+variable first: Day = Day(date = Date(year = 1, month = Month.January, day = 1))
+variable last: Day = Day(date = Date(year = 9999, month = Month.December, day = 31))
+variable one: Duration = Duration(value = 1, unit = DurationUnit.Microseconds)
+
+variable lines: List<String> = [
+    first.moved(days = 0),
+    first.moved(days = 3652058),
+    first.moved(days = 3652059),
+    first.moved(days = 9223372036854775807),
+    first.moved(days = -1),
+    first.moved_back(period = Period(value = 1, unit = PeriodUnit.Days)),
+    first.moved_back(period = Period(value = 1, unit = PeriodUnit.Months)),
+    last.moved(days = 1),
+    last.moved_back(period = Period(value = 9998, unit = PeriodUnit.Years)),
+    last.moved_back(period = Period(value = 9999, unit = PeriodUnit.Years)),
+    last.moved_back(period = Period(value = 119987, unit = PeriodUnit.Months)),
+    last.moved_back(period = Period(value = 9223372036854775807, unit = PeriodUnit.Weeks)),
+    "0001-01-02T00:00:00Z".shown(timezone = Timezone.Utc),
+    "0001-01-02T00:00:00Z".shown(timezone = Timezone.AsiaManila),
+    "0001-01-02T00:00:00Z".shown(timezone = Timezone.AmericaMetlakatla),
+    "0001-01-01T23:59:59.999999Z".shown(timezone = Timezone.Utc),
+    "9999-12-30T23:59:59.999999Z".shown(timezone = Timezone.Utc),
+    "9999-12-30T23:59:59.999999Z".shown(timezone = Timezone.PacificKiritimati),
+    "9999-12-30T23:59:59.999999Z".shown(timezone = Timezone.PacificPagoPago),
+    "9999-12-31T00:00:00Z".shown(timezone = Timezone.Utc),
+    "9999-12-31T00:00:00".as_instant(timezone = Timezone.Utc),
+    "9999-12-31T00:00:00".as_instant(timezone = Timezone.PacificKiritimati),
+    "0001-01-01T00:00:00".as_instant(timezone = Timezone.EuropeParis),
+    "0001-01-02T00:00:00Z".earlier(duration = one),
+    "0001-01-02T00:00:00Z".later(duration = one),
+    "9999-12-30T23:59:59.999999Z".later(duration = one),
+    "9999-12-30T23:59:59.999999Z".later(duration = Duration(value = 9223372036854775807, unit = DurationUnit.Microseconds)),
+    "9999-12-30T23:59:59.999999Z".earlier(duration = Duration(value = 9223372036854775807, unit = DurationUnit.Microseconds))
+]
+
+return match await Printed { lines = lines }.print(index = 0) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

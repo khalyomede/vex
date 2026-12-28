@@ -1,0 +1,14 @@
+✓ the parts of a date
+✓ before, after and equal
+✓ months and numbers
+✓ numbers known while running
+✓ an instant moved by a duration
+✓ dates inside other values
+✗ what a wrong one looks like: Expected 2026-12-27, but got 2026-12-28.
+✗ a wrong time: Expected 09:30:00, but got 21:00:00.250000.
+✗ a wrong period: Expected Period(value = 1, unit = PeriodUnit.Months), but got Period(value = 30, unit = PeriodUnit.Days).
+✗ a wrong date and time: Expected 2026-12-27T09:30:00, but got 2026-12-27T21:00:00.250000.
+✗ a wrong timezone: Expected Timezone.Utc, but got Timezone.EuropeParis.
+✗ a wrong booking: Expected [Booking { name = "Ana", day = 2026-12-27, at = 21:00:00.250000, stay = Period(value = 2, unit = PeriodUnit.Weeks) }], but got List<Booking>().
+6 passed, 6 failed
+exit 1

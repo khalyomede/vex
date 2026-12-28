@@ -1,0 +1,14 @@
+date_functions.vex:15:17
+Functions can only be added to declared types, enumerables, Integer, Float, Decimal, Symbol, String and Boolean, and Date is not one of them.
+
+date_functions.vex:19:20
+Functions can only be added to declared types, enumerables, Integer, Float, Decimal, Symbol, String and Boolean, and Instant is not one of them.
+
+date_functions.vex:23:10
+Functions can only be added to declared types, enumerables, Integer, Float, Decimal, Symbol, String and Boolean, and Period is not one of them.
+
+date_functions.vex:27:25
+Month already has a built-in function named "to_number", so it cannot be declared again. Choose another name.
+
+4 errors.
+(does not compile)

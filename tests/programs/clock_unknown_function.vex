@@ -3,9 +3,9 @@ platform console
 from vex import Clock
 from vex import Duration
 from vex import DurationUnit
-from vex import Integer
+from vex import Instant
 
 variable pause: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
-variable now: Integer = Clock.now()
+variable today: Instant = Clock.today()
 
 return 0

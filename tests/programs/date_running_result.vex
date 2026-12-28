@@ -1,0 +1,23 @@
+platform console
+
+from vex import Date
+from vex import Integer
+from vex import Month
+from vex import Period
+from vex import PeriodUnit
+from vex import Time
+
+// With a number known only while running, Date gives a Result.
+function (year: Integer) christmas(): Date {
+    return Date(year = year, month = Month.December, day = 25)
+}
+
+function (hour: Integer) sharp(): Time {
+    return Time(hour = hour, minute = 0, second = 0, microsecond = 0)
+}
+
+function (count: Integer) weeks(): Period {
+    return Period(value = count, unit = PeriodUnit.Weeks)
+}
+
+return 0

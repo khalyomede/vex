@@ -1,0 +1,35 @@
+platform console
+
+from vex import Boolean
+from vex import Date
+from vex import Instant
+from vex import Integer
+from vex import Month
+from vex import Period
+from vex import PeriodUnit
+from vex import String
+from vex import Weekday
+
+// The types of dates and times take no functions of the program, like Duration. The
+// enumerables do, but not one they have already.
+function (date: Date) is_weekend(): Boolean {
+    return Boolean.True
+}
+
+function (instant: Instant) is_past(): Boolean {
+    return Boolean.True
+}
+
+function Period.week(): Period {
+    return Period(value = 1, unit = PeriodUnit.Weeks)
+}
+
+function (month: Month) to_number(): Integer {
+    return 1
+}
+
+function (weekday: Weekday) short(): String {
+    return "Mon"
+}
+
+return 0

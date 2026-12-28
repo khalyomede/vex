@@ -1,0 +1,21 @@
+platform console
+
+from vex import Boolean
+from vex import DateTime
+from vex import Instant
+from vex import Timezone
+
+// Functions of timezones, in a program that names none, or reads none from a text.
+type Place {
+    timezone: Timezone
+}
+
+function (place: Place) clocks(instant: Instant): DateTime {
+    return instant.to_date_time(timezone = place.timezone)
+}
+
+function (place: Place) is_same(other: Place): Boolean {
+    return place.timezone.equals(value = other.timezone)
+}
+
+return 0

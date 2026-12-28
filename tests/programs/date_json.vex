@@ -1,0 +1,144 @@
+platform console
+
+from vex import Date
+from vex import DateTime
+from vex import Instant
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Time
+from vex import Timezone
+
+// Dates and times in JSON are their ISO texts.
+type Meeting {
+    name: String
+    day: Date
+    at: Time
+    starts: Instant
+    shown: DateTime
+    room: Maybe<Date>
+    others: List<Instant>
+    birthdays: Map<String, Date>
+}
+
+function (text: String) meeting(): String {
+    return match text.parse_json<Meeting>() {
+        Result.Ok(meeting: Meeting) -> meeting.to_json()
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+function (text: String) day(): String {
+    return match text.parse_json<List<Date>>() {
+        Result.Ok(days: List<Date>) -> days.to_json()
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+function (text: String) time(): String {
+    return match text.parse_json<Time>() {
+        Result.Ok(time: Time) -> time.to_json()
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+function (text: String) both(): String {
+    return match text.parse_json<DateTime>() {
+        Result.Ok(both: DateTime) -> both.to_json()
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+function (text: String) instant(): String {
+    return match text.parse_json<Instant>() {
+        Result.Ok(instant: Instant) -> instant.to_json()
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+function (text: String) place(): String {
+    return match text.parse_json<Timezone>() {
+        Result.Ok(timezone: Timezone) -> timezone.to_json()
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+type Printed {
+    lines: List<String>
+}
+
+async function (printed: Printed) print(index: Integer): Result<Nothing, OutputError> {
+    return match printed.lines.get(index = index) {
+        Maybe.Some(value: String) -> {
+            try await Output.log(message = value)
+
+            return match index.plus(value = 1) {
+                Result.Ok(next: Integer) -> {
+                    return again await printed.print(index = next)
+                }
+                Result.Error -> Result.Ok
+            }
+        }
+        Maybe.None -> Result.Ok
+    }
+}
+
+variable meeting: String = """
+    {"name":"a","day":"2026-12-28","at":"09:30:00.5","starts":"2026-12-28T09:30:00+01:00","shown":"2026-12-28T09:30:00","room":"2026-01-01","others":["2026-01-01T00:00:00Z"],"birthdays":{"Ana":"2000-02-29"}}
+    """
+
+variable lines: List<String> = [
+    meeting.meeting(),
+    """
+        {"name":"a","day":"2026-02-30"}
+        """.meeting(),
+    """
+        ["2026-12-28","2026-12-29"]
+        """.day(),
+    """
+        ["2026-12-28","tomorrow"]
+        """.day(),
+    """
+        ["2026-12-28",20261228]
+        """.day(),
+    "[null]".day(),
+    """
+        ["2026\u002d12-28"]
+        """.day(),
+    """
+        ["a \"quoted\" day"]
+        """.day(),
+    """
+        "24:00:00"
+        """.time(),
+    "{}".time(),
+    """
+        "2026-12-28"
+        """.both(),
+    "true".both(),
+    """
+        "2026-12-28T09:30:00"
+        """.instant(),
+    """
+        "2026-12-28T09:30:00.000001-10:00"
+        """.instant(),
+    "12".instant(),
+    """
+        "EuropeParis"
+        """.place(),
+    """
+        "Utc"
+        """.place()
+]
+
+return match await Printed { lines = lines }.print(index = 0) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

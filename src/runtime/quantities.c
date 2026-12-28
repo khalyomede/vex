@@ -1,4 +1,4 @@
-/* Duration and FileSize: a number and its unit. Their types, and what one is in milliseconds
+/* Duration and FileSize: a number and its unit. Their types, and what one is in microseconds
    or in bytes (vex_Duration_total), are written by generate, from quantities.
    Needs: concat.c. */
 #include "writers.c"
@@ -34,7 +34,7 @@ VEX_CLANG_APART static const char *vex_FileSize_to_text(vex_FileSize size) {
   }
 VEX_QUANTITY(vex_Duration_of, Result_Duration_Error, vex_E_DurationUnit, vex_Duration_units, VEX_KIND_NegativeDurationError)
 VEX_QUANTITY(vex_FileSize_of, Result_FileSize_Error, vex_E_FileSizeUnit, vex_FileSize_units, VEX_KIND_NegativeFileSizeError)
-static int64_t vex_Duration_to_milliseconds(vex_Duration a) { return vex_Duration_total(a); }
+static int64_t vex_Duration_to_microseconds(vex_Duration a) { return vex_Duration_total(a); }
 static int vex_Duration_equals(vex_Duration a, vex_Duration b) { return vex_Duration_total(a) == vex_Duration_total(b); }
 static int vex_Duration_is_less_than(vex_Duration a, vex_Duration b) { return vex_Duration_total(a) < vex_Duration_total(b); }
 static int vex_Duration_is_greater_than(vex_Duration a, vex_Duration b) { return vex_Duration_total(a) > vex_Duration_total(b); }

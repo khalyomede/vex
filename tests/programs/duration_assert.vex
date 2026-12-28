@@ -32,15 +32,16 @@ function (minutes: Integer) to_pause(): String {
 }
 
 variable tests: List<Test> = [
-    Test(name = "each unit in milliseconds", run = function (): Result<Nothing, AssertionError> {
+    Test(name = "each unit in microseconds", run = function (): Result<Nothing, AssertionError> {
         variable all: List<Integer> = [
-            Duration(value = 500, unit = DurationUnit.Milliseconds).to_milliseconds(),
-            Duration(value = 10, unit = DurationUnit.Seconds).to_milliseconds(),
-            Duration(value = 2, unit = DurationUnit.Minutes).to_milliseconds(),
-            Duration(value = 1, unit = DurationUnit.Hours).to_milliseconds()
+            Duration(value = 250, unit = DurationUnit.Microseconds).to_microseconds(),
+            Duration(value = 500, unit = DurationUnit.Milliseconds).to_microseconds(),
+            Duration(value = 10, unit = DurationUnit.Seconds).to_microseconds(),
+            Duration(value = 2, unit = DurationUnit.Minutes).to_microseconds(),
+            Duration(value = 1, unit = DurationUnit.Hours).to_microseconds()
         ]
 
-        return Assert.equal(actual = all, expected = [500, 10000, 120000, 3600000])
+        return Assert.equal(actual = all, expected = [250, 500000, 10000000, 120000000, 3600000000])
     }),
     Test(name = "the same length in other units", run = function (): Result<Nothing, AssertionError> {
         return Assert.equal(actual = Duration(value = 1, unit = DurationUnit.Minutes), expected = Duration(value = 60, unit = DurationUnit.Seconds))
@@ -65,9 +66,9 @@ variable tests: List<Test> = [
         return Assert.equal(actual = texts, expected = ["3 minutes", "negative", "too long"])
     }),
     Test(name = "the largest Duration", run = function (): Result<Nothing, AssertionError> {
-        variable longest: Duration = Duration(value = 9223372036854775807, unit = DurationUnit.Milliseconds)
+        variable longest: Duration = Duration(value = 9223372036854775807, unit = DurationUnit.Microseconds)
 
-        return Assert.equal(actual = longest.to_milliseconds(), expected = 9223372036854775807)
+        return Assert.equal(actual = longest.to_microseconds(), expected = 9223372036854775807)
     }),
     Test(name = "in a type", run = function (): Result<Nothing, AssertionError> {
         variable retry: Retry = Retry(name = "upload", pause = Duration(value = 2, unit = DurationUnit.Seconds))

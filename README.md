@@ -681,6 +681,9 @@ Every value has a type, and the compiler checks that each value is used as its t
   - [Random values](#random-values)
   - [Durations](#durations)
   - [Pauses](#pauses)
+  - [Dates and times](#dates-and-times)
+    - [Days, months and years](#days-months-and-years)
+    - [When the clocks change](#when-the-clocks-change)
   - [Paths](#paths)
   - [Files](#files)
   - [Lines of a file](#lines-of-a-file)
@@ -1010,7 +1013,7 @@ variable winner: Maybe<String> = Random.pick(list = ["Ada", "Grace", "Linus"])
 
 ##### Durations
 
-A `Duration` is a length of time: a number, and its unit, milliseconds, seconds, minutes or hours. It is never negative: `Duration(value = -5, unit = DurationUnit.Seconds)` does not compile. See its functions in [Duration](#duration).
+A `Duration` is a length of time: a number, and its unit, microseconds, milliseconds, seconds, minutes or hours. It is never negative: `Duration(value = -5, unit = DurationUnit.Seconds)` does not compile. See its functions in [Duration](#duration).
 
 ```typescript
 from vex import Boolean
@@ -1027,7 +1030,7 @@ variable is_long: Boolean = pause.is_greater_than(value = Duration(value = 1, un
 
 ##### Pauses
 
-`Clock` gives the program the time. For now, it only waits: `Clock.sleep` pauses for a [Duration](#durations), while the other [tasks](#tasks) go on. It cannot fail, so there is no Result to handle. See [Clock](#clock).
+`Clock.sleep` pauses for a [Duration](#durations), while the other [tasks](#tasks) go on. It cannot fail, so there is no Result to handle. See [Clock](#clock).
 
 ```typescript
 from vex import Clock
@@ -1036,6 +1039,125 @@ from vex import DurationUnit
 
 await Clock.sleep(duration = Duration(value = 250, unit = DurationUnit.Milliseconds))
 ```
+
+[Back to Types](#types)
+
+##### Dates and times
+
+An `Instant` is a point in time, the same everywhere. A `Date`, a `Time` and a `DateTime` are what a calendar and a clock show in one place. A `Timezone` goes from one to the other, and it is always written: no function uses the one of the computer without saying so.
+
+```typescript
+from vex import Clock
+from vex import ConversionError
+from vex import Date
+from vex import DateTime
+from vex import Instant
+from vex import Month
+from vex import Result
+from vex import Timezone
+from vex import Weekday
+
+variable now: Instant = Clock.now()
+
+// What a calendar and a clock show in Paris, at this instant
+variable in_paris: DateTime = now.to_date_time(timezone = Timezone.EuropeParis)
+variable today: Date = in_paris.date
+
+// 2026-12-28 is a Monday
+variable release: Date = Date(year = 2026, month = Month.December, day = 28)
+variable weekday: Weekday = release.weekday()
+
+// A date typed by someone can be wrong.
+variable birthday: Result<Date, ConversionError> = "1990-02-30".to_date()
+```
+
+Which one to use:
+
+| Type | For | Its text |
+|---|---|---|
+| [Instant](#instant) | When something happened or will happen: a log, a payment, the end of a session. | `2026-12-28T09:30:00Z` |
+| [Date](#date) | A day with no hour: a birthday, the date of an invoice. | `2026-12-28` |
+| [Time](#time) | An hour of any day: when a shop opens. | `09:30:00` |
+| [DateTime](#datetime) | A date and a time on the clocks of one place: an appointment. | `2026-12-28T09:30:00` |
+
+- **Checked**: a Date, a Time or a [Period](#period) written in the code is checked while compiling, so 30 February does not compile. One made from numbers known only while the program runs gives a [Result](#results).
+- **Their texts are ISO 8601**, both ways. They go inside `"${...}"`, and they are what [JSON](#json) holds.
+- **The smallest step is the microsecond.** Microseconds are in the text only when there are some, always with six digits: `09:30:00.250000`. Reading takes one to six digits. More is an error, since they would be dropped.
+- **Years go from 1 to 9999.**
+
+[Back to Types](#types)
+
+###### Days, months and years
+
+A `Period` is a number of days, weeks, months or years, to add to a [Date](#date) or to take away. A month has no fixed length, so a Period is not a [Duration](#durations).
+
+One month after 31 December is 31 January. But one month after 31 January is not a date. Vex does not choose between the end of February and 1 March: the error, a `MissingDayError`, holds both, and the program takes one.
+
+```typescript
+from vex import Date
+from vex import MissingDayError
+from vex import Month
+from vex import OverflowError
+from vex import Period
+from vex import PeriodError
+from vex import PeriodUnit
+from vex import Result
+
+variable signed: Date = Date(year = 2026, month = Month.January, day = 31)
+
+// 2026-02-28
+variable due: Date = match signed.plus(value = Period(value = 1, unit = PeriodUnit.Months)) {
+  Result.Ok(date: Date) -> date
+  Result.Error(error: PeriodError) -> match error {
+    // Or error.first_of_next_month, 2026-03-01
+    MissingDayError -> error.last_of_month
+    OverflowError -> signed
+  }
+}
+```
+
+It is the same one year after 29 February. Days and weeks always give a date that exists.
+
+> [!TIP]
+> For something that comes back every month, count from the first date: 31 January plus 1 month, then 31 January plus 2 months. Counting from the last result loses the 31: one month after 28 February is 28 March.
+
+[Back to Types](#types)
+
+###### When the clocks change
+
+In Paris, on 29 March 2026, the clocks go from 2:00 to 3:00, so 2:30 does not exist that night. On 25 October, they go back, and 2:30 comes twice. Vex says so instead of choosing: [to_instant](#to_instant-datetime) gives a `LocalTimeError`.
+
+```typescript
+from vex import Date
+from vex import DateTime
+from vex import Instant
+from vex import LocalTimeError
+from vex import Month
+from vex import OverflowError
+from vex import RepeatedTimeError
+from vex import Result
+from vex import SkippedTimeError
+from vex import String
+from vex import Time
+from vex import Timezone
+
+variable opening: DateTime = DateTime(
+  date = Date(year = 2026, month = Month.October, day = 25),
+  time = Time(hour = 2, minute = 30, second = 0, microsecond = 0)
+)
+
+// It is 2026-10-25T00:30:00Z, the first of the two.
+variable shown: String = match opening.to_instant(timezone = Timezone.EuropeParis) {
+  Result.Ok(instant: Instant) -> "It is ${instant}."
+  Result.Error(error: LocalTimeError) -> match error {
+    SkippedTimeError -> "It does not exist: the clocks change at ${error.clock_change}."
+    RepeatedTimeError -> "It is ${error.first}, the first of the two."
+    OverflowError -> "It is too far."
+  }
+}
+```
+
+The rules of each timezone, past and future, come with `vexc`. So a program gives the same answer on every computer, in a container with no timezones, and in the playground. A program only holds those of the timezones it names, 2 KB each at most. One that reads a timezone from a text, with [to_timezone](#to_timezone-string) or from JSON, holds all of them, about 140 KB.
 
 [Back to Types](#types)
 
@@ -2184,7 +2306,7 @@ Without any value to give, like `Coin()`, there is nothing to put in a variable:
 
 #### Equality
 
-`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, your own types, enumerables and unions, and compares everything inside them.
+`equals(value =)` compares two values of the same type. It works on numbers, texts, Booleans, lists, dates and times, your own types, enumerables and unions, and compares everything inside them.
 
 ```typescript
 from vex import Boolean
@@ -3345,12 +3467,20 @@ variable message: String = match tea.take_from(stock = 2) {
 | `EmptyRangeError` | A [Random](#random) range holds no value: its minimum is above its maximum, or no value with the digits asked lies between them. |
 | `NegativeLengthError` | A length is below 0, like in [Random.bytes](#bytes-random). |
 | `RandomDecimalError` | Either an `EmptyRangeError` or an `OverflowError`, from [Random.decimal](#decimal-random). |
-| `NegativeDurationError` | A [Duration](#duration) is made from a number below 0. |
+| `NegativeDurationError` | A [Duration](#duration) is made from a number below 0, or [duration_since](#duration_since-instant) is given a later instant. |
 | `DurationError` | Either a `NegativeDurationError` or an `OverflowError`, from a [Duration](#duration) made from a number known only while the program runs. |
 | `NegativeFileSizeError` | A [FileSize](#filesize) is made from a number below 0. |
 | `FileSizeError` | Either a `NegativeFileSizeError` or an `OverflowError`, from a [FileSize](#filesize) made from a number known only while the program runs. |
+| `InvalidDateError` | A [Date](#date) is made from numbers that are no date: 30 February, or a year not from 1 to 9999. |
+| `InvalidTimeError` | A [Time](#time) is made from an hour, a minute, a second or a microsecond out of its range. |
+| `NegativePeriodError` | A [Period](#period) is made from a number below 0. |
+| `PeriodError` | Either a `MissingDayError` or an `OverflowError`, from a [Date](#date) moved by a Period. |
+| `MissingDayError` | The month has no such day, like 31 February. It holds two dates: `last_of_month` and `first_of_next_month`. |
+| `LocalTimeError` | Either a `SkippedTimeError`, a `RepeatedTimeError` or an `OverflowError`, from [to_instant](#to_instant-datetime). |
+| `SkippedTimeError` | The clocks jump over this time. It holds `clock_change`, the [Instant](#instant) when they do. |
+| `RepeatedTimeError` | The clocks show this time twice. It holds both instants, `first` and `second`. |
 | `TimeoutError` | A wait on a [channel](#timeouts), on a [task](#tasks), on a [WebSocket](#websockets), or for a [request sent](#send-httprequest), lasted longer than its limit, `within`. Its message says how long. |
-| `ConversionError` | A value cannot be converted: a text that is not a number, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
+| `ConversionError` | A value cannot be converted: a text that is not a number, a date, a time or a timezone, a number that does not fit, codes that do not make one symbol, or bytes that are not a text. |
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
 | `FileNotFoundError`, ... | A file or a folder cannot be read, written or found: see [File and folder errors](#file-and-folder-errors). |
@@ -3494,6 +3624,7 @@ Reading JSON with [parse_json](#parse_json-string) gives a `JsonError`, a union 
 | `JsonSyntaxError` | The text is not JSON, or its values are nested more than 512 deep. | `The text is not JSON: expected "," or "]" at line 1, column 6.` |
 | `JsonMissingFieldError` | A field that is not a `Maybe` is missing. | `The field "title" is missing at $[0].` |
 | `JsonTypeError` | A value is not of the type expected, like a text for an `Integer`, or `null` for a field that is not a `Maybe`. | `Expected a text at $.title, found a number.` |
+| `JsonTypeError` | A text is not a date, a time, or both, as its type asks. | `The text "2026-02-30" at $.born is not a date like 2026-12-28.` |
 | `JsonNumberError` | A number does not fit its type: a fraction for an `Integer`, a number out of its range, or more than 18 digits after the dot for a `Decimal`. | `The number 1.5 at $.year is not an Integer: it has a fraction or an exponent.` |
 | `JsonVariantError` | A text is not a variant of its enumerable. | `The text "Gone" at $.status is not a variant of Status: Draft, Published.` |
 | `JsonDuplicateKeyError` | An object read into a type or a `Map` has the same key twice. | `The key "title" is there twice at $.` |
@@ -3672,7 +3803,7 @@ You never allocate or free memory yourself: the compiler chooses where each valu
 
 These values take no memory of their own. They are held in the variable, the field or the list item they are given to:
 
-- `Integer`, `Float`, `Decimal`, `Boolean`, `Duration` and `FileSize`;
+- `Integer`, `Float`, `Decimal`, `Boolean`, `Duration`, `FileSize`, and the types of [dates and times](#dates-and-times);
 - [enumerables](#enumerables);
 - your own [types](#custom-types), which are their fields side by side, and a [Result](#errors-result). A text or a list in a field still has its own block;
 - texts written in the code, which are part of the program itself.
@@ -4141,6 +4272,15 @@ The functions of every built-in type.
 - [Duration](#duration)
 - [DurationUnit](#durationunit)
 - [Clock](#clock)
+- [Instant](#instant)
+- [DateTime](#datetime)
+- [Date](#date)
+- [Time](#time)
+- [Period](#period)
+- [PeriodUnit](#periodunit)
+- [Month](#month)
+- [Weekday](#weekday)
+- [Timezone](#timezone)
 - [Channel](#channel)
 - [Sender](#sender)
 - [Path](#path)
@@ -6903,7 +7043,7 @@ variable order: List<String> = Random.shuffle(list = ["Ada", "Grace", "Linus"])
 
 #### Duration
 
-A Duration is a length of time, like the pause between two tries: a number, `value`, of a [DurationUnit](#durationunit), `unit`. It is never negative, and holds up to about 292 million years.
+A Duration is a length of time, like the pause between two tries: a number, `value`, of a [DurationUnit](#durationunit), `unit`. It is never negative, and holds up to about 292,000 years.
 
 Like a type that [checks its values](#check-at-instantiation-new), a Duration written in the code is checked while compiling, so it gives the Duration directly: `Duration(value = -5, unit = DurationUnit.Seconds)` does not compile. One whose number or unit is known only while the program runs gives a [Result](#result), with a `DurationError`: a `NegativeDurationError` below 0, or an `OverflowError` for a length too long.
 
@@ -6933,20 +7073,21 @@ variable seconds: Integer = pause.value
 ```
 
 - **Compared like numbers**: with [equals](#equals-duration), [is_less_than](#is_less_than-duration) and [is_greater_than](#is_greater_than-duration), whatever their units: `Duration(value = 1, unit = DurationUnit.Minutes)` equals `Duration(value = 60, unit = DurationUnit.Seconds)`.
-- **Not inside `"${...}"` yet**: write [to_milliseconds](#to_milliseconds-duration) instead. Adding durations, and writing one as a text, come with dates and times.
+- **Not inside `"${...}"` yet**: write [to_microseconds](#to_microseconds-duration) instead. Adding durations, and writing one as a text, are planned: see the [Roadmap](#roadmap).
+- **No unit for days**: on the day the clocks change, a day has 23 or 25 hours. Days, weeks, months and years are a [Period](#period).
 
-- [to_milliseconds (Duration)](#to_milliseconds-duration)
+- [to_microseconds (Duration)](#to_microseconds-duration)
 - [equals (Duration)](#equals-duration)
 - [is_less_than (Duration)](#is_less_than-duration)
 - [is_greater_than (Duration)](#is_greater_than-duration)
 
-##### to_milliseconds (Duration)
+##### to_microseconds (Duration)
 
-Gives the number of milliseconds.
+Gives the number of microseconds, the smallest unit, so nothing is ever dropped.
 
 <!-- skip -->
 ```typescript
-function (duration: Duration) to_milliseconds(): Integer
+function (duration: Duration) to_microseconds(): Integer
 ```
 
 ```typescript
@@ -6954,8 +7095,8 @@ from vex import Duration
 from vex import DurationUnit
 from vex import Integer
 
-// 90000
-variable milliseconds: Integer = Duration(value = 90, unit = DurationUnit.Seconds).to_milliseconds()
+// 90000000
+variable microseconds: Integer = Duration(value = 90, unit = DurationUnit.Seconds).to_microseconds()
 ```
 
 [Back to Duration](#duration)
@@ -7024,13 +7165,13 @@ variable slow: Boolean = Duration(value = 2, unit = DurationUnit.Seconds).is_gre
 
 #### DurationUnit
 
-An enumerable of the units of a [Duration](#duration): `DurationUnit.Milliseconds`, `Seconds`, `Minutes` and `Hours`.
+An enumerable of the units of a [Duration](#duration): `DurationUnit.Microseconds`, `Milliseconds`, `Seconds`, `Minutes` and `Hours`.
 
 [Back to API](#api)
 
 #### Clock
 
-Clock gives the program the time. For now, it waits: [sleep](#sleep-clock) pauses the task that calls it for a [Duration](#duration), and the other tasks go on meanwhile, so the program never blocks.
+Clock gives the program the time. [now](#now-clock) says what time it is, and [sleep](#sleep-clock) pauses the task that calls it for a [Duration](#duration), and the other tasks go on meanwhile, so the program never blocks.
 
 ```typescript
 platform console
@@ -7071,7 +7212,30 @@ return match await 3.countdown() {
 - **A sleep of 0** waits for nothing, but still lets the other tasks go first.
 - **In the playground**, the page stays responsive while a program sleeps, and Stop ends it.
 
+- [now (Clock)](#now-clock)
 - [sleep (Clock)](#sleep-clock)
+
+##### now (Clock)
+
+Gives the [Instant](#instant) the clock of the computer shows, in microseconds. This clock can be corrected at any time, even backwards: two calls can give the same instant, or an earlier one. Like [Random](#random), it changes at each run, so a `new` checked while compiling cannot use it.
+
+<!-- skip -->
+```typescript
+function Clock.now(): Instant
+```
+
+```typescript
+from vex import Clock
+from vex import Instant
+from vex import String
+
+variable now: Instant = Clock.now()
+
+// Like 2026-12-28T09:30:00.123456Z
+variable text: String = now.to_string()
+```
+
+[Back to Clock](#clock)
 
 ##### sleep (Clock)
 
@@ -7091,6 +7255,801 @@ await Clock.sleep(duration = Duration(value = 250, unit = DurationUnit.Milliseco
 ```
 
 [Back to Clock](#clock)
+
+[Back to API](#api)
+
+#### Instant
+
+An Instant is a point in time, the same everywhere. [Clock.now](#now-clock) gives one, a text too with [to_instant](#to_instant-string), and so does a [DateTime](#datetime) with its timezone. It goes from 0001-01-02 to 9999-12-30, one day less than a [Date](#date) at each end, so what it shows is a date in every timezone. See [Dates and times](#dates-and-times).
+
+- [to_date_time (Instant)](#to_date_time-instant)
+- [plus (Instant)](#plus-instant)
+- [minus (Instant)](#minus-instant)
+- [duration_since (Instant)](#duration_since-instant)
+- [is_before (Instant)](#is_before-instant)
+- [is_after (Instant)](#is_after-instant)
+- [equals (Instant)](#equals-instant)
+- [to_string (Instant)](#to_string-instant)
+- [to_instant (String)](#to_instant-string)
+
+##### to_date_time (Instant)
+
+Gives what a calendar and a clock show in a [Timezone](#timezone), at this instant.
+
+<!-- skip -->
+```typescript
+function (instant: Instant) to_date_time(timezone: Timezone): DateTime
+```
+
+```typescript
+from vex import Clock
+from vex import DateTime
+from vex import Timezone
+
+// What clocks show in New York now
+variable shown: DateTime = Clock.now().to_date_time(timezone = Timezone.AmericaNewYork)
+```
+
+[Back to Instant](#instant)
+
+##### plus (Instant)
+
+Gives the instant a [Duration](#duration) later. It fails with an `OverflowError` after the year 9999.
+
+<!-- skip -->
+```typescript
+function (instant: Instant) plus(value: Duration): Result<Instant, OverflowError>
+```
+
+```typescript
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Instant
+from vex import OverflowError
+from vex import Result
+
+// In half an hour
+variable session_end: Result<Instant, OverflowError> = Clock.now().plus(value = Duration(value = 30, unit = DurationUnit.Minutes))
+```
+
+[Back to Instant](#instant)
+
+##### minus (Instant)
+
+Gives the instant a [Duration](#duration) earlier. It fails with an `OverflowError` before the year 1.
+
+<!-- skip -->
+```typescript
+function (instant: Instant) minus(value: Duration): Result<Instant, OverflowError>
+```
+
+```typescript
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Instant
+from vex import OverflowError
+from vex import Result
+
+// An hour ago
+variable start: Result<Instant, OverflowError> = Clock.now().minus(value = Duration(value = 1, unit = DurationUnit.Hours))
+```
+
+[Back to Instant](#instant)
+
+##### duration_since (Instant)
+
+Gives the [Duration](#duration) from `value` to this instant, in microseconds. It fails with a `NegativeDurationError` when `value` is later.
+
+<!-- skip -->
+```typescript
+function (instant: Instant) duration_since(value: Instant): Result<Duration, NegativeDurationError>
+```
+
+```typescript
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Instant
+from vex import NegativeDurationError
+from vex import Result
+
+variable start: Instant = Clock.now()
+
+await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+// A little more than 20 milliseconds, unless the clock was corrected meanwhile
+variable elapsed: Result<Duration, NegativeDurationError> = Clock.now().duration_since(value = start)
+```
+
+[Back to Instant](#instant)
+
+##### is_before (Instant)
+
+Tells whether the instant is earlier than `value`.
+
+<!-- skip -->
+```typescript
+function (instant: Instant) is_before(value: Instant): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Clock
+from vex import Instant
+
+type Session {
+  end: Instant
+}
+
+function (session: Session) is_open(): Boolean {
+  return Clock.now().is_before(value = session.end)
+}
+```
+
+[Back to Instant](#instant)
+
+##### is_after (Instant)
+
+Tells whether the instant is later than `value`.
+
+<!-- skip -->
+```typescript
+function (instant: Instant) is_after(value: Instant): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Clock
+from vex import Instant
+
+type Session {
+  end: Instant
+}
+
+function (session: Session) is_over(): Boolean {
+  return Clock.now().is_after(value = session.end)
+}
+```
+
+[Back to Instant](#instant)
+
+##### equals (Instant)
+
+Tells whether both are the same instant.
+
+<!-- skip -->
+```typescript
+function (instant: Instant) equals(value: Instant): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Clock
+from vex import Instant
+
+variable now: Instant = Clock.now()
+
+// Boolean.True
+variable same: Boolean = now.equals(value = now)
+```
+
+[Back to Instant](#instant)
+
+##### to_string (Instant)
+
+Gives the ISO 8601 text, with a `Z`: it is the time of UTC. Inside `"${...}"`, it is called for you.
+
+<!-- skip -->
+```typescript
+function (instant: Instant) to_string(): String
+```
+
+```typescript
+from vex import Clock
+from vex import String
+
+// Like 2026-12-28T09:30:00.123456Z
+variable text: String = Clock.now().to_string()
+```
+
+[Back to Instant](#instant)
+
+##### to_instant (String)
+
+Reads an ISO 8601 text that ends with `Z`, or says how far it is from UTC, like `+01:00`. With neither, it is a `ConversionError`: it could be anywhere.
+
+<!-- skip -->
+```typescript
+function (text: String) to_instant(): Result<Instant, ConversionError>
+```
+
+```typescript
+from vex import ConversionError
+from vex import Instant
+from vex import Result
+
+// Both are the same instant.
+variable utc: Result<Instant, ConversionError> = "2026-12-28T09:30:00Z".to_instant()
+variable paris: Result<Instant, ConversionError> = "2026-12-28T10:30:00+01:00".to_instant()
+
+// Result.Error(value = ConversionError())
+variable nowhere: Result<Instant, ConversionError> = "2026-12-28T09:30:00".to_instant()
+```
+
+[Back to Instant](#instant)
+
+[Back to API](#api)
+
+#### DateTime
+
+A DateTime is a [Date](#date) and a [Time](#time), with no timezone: what a calendar and a clock show in one place. It is not a point in time until [to_instant](#to_instant-datetime) says where.
+
+<!-- skip -->
+```typescript
+type DateTime {
+  date: Date
+  time: Time
+}
+```
+
+```typescript
+from vex import Date
+from vex import DateTime
+from vex import Integer
+from vex import Month
+from vex import Time
+
+variable appointment: DateTime = DateTime(
+  date = Date(year = 2026, month = Month.December, day = 28),
+  time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
+)
+
+// 9
+variable hour: Integer = appointment.time.hour
+```
+
+It has no `is_before`: on the night when 2:30 comes twice, it could be wrong. Compare the instants.
+
+
+- [to_instant (DateTime)](#to_instant-datetime)
+- [to_string (DateTime)](#to_string-datetime)
+- [to_date_time (String)](#to_date_time-string)
+
+##### to_instant (DateTime)
+
+Gives the [Instant](#instant) when clocks show this in a [Timezone](#timezone). It fails with a `LocalTimeError` when they never do, or do it twice: see [When the clocks change](#when-the-clocks-change).
+
+<!-- skip -->
+```typescript
+function (date_time: DateTime) to_instant(timezone: Timezone): Result<Instant, LocalTimeError>
+```
+
+```typescript
+from vex import Date
+from vex import DateTime
+from vex import Instant
+from vex import LocalTimeError
+from vex import Month
+from vex import Result
+from vex import Time
+from vex import Timezone
+
+variable noon: DateTime = DateTime(
+  date = Date(year = 2026, month = Month.July, day = 14),
+  time = Time(hour = 12, minute = 0, second = 0, microsecond = 0)
+)
+
+// 2026-07-14T10:00:00Z
+variable in_paris: Result<Instant, LocalTimeError> = noon.to_instant(timezone = Timezone.EuropeParis)
+```
+
+[Back to DateTime](#datetime)
+
+##### to_string (DateTime)
+
+Gives the ISO 8601 text. Inside `"${...}"`, it is called for you.
+
+<!-- skip -->
+```typescript
+function (date_time: DateTime) to_string(): String
+```
+
+```typescript
+from vex import Clock
+from vex import String
+from vex import Timezone
+
+// Like 2026-12-28T10:30:00.123456
+variable text: String = Clock.now().to_date_time(timezone = Timezone.EuropeParis).to_string()
+```
+
+[Back to DateTime](#datetime)
+
+##### to_date_time (String)
+
+Reads an ISO 8601 text with no timezone. Any other text is a `ConversionError`, also one that ends with `Z`: it is an [Instant](#instant).
+
+<!-- skip -->
+```typescript
+function (text: String) to_date_time(): Result<DateTime, ConversionError>
+```
+
+```typescript
+from vex import ConversionError
+from vex import DateTime
+from vex import Result
+
+variable appointment: Result<DateTime, ConversionError> = "2026-12-28T09:30:00".to_date_time()
+```
+
+[Back to DateTime](#datetime)
+
+[Back to API](#api)
+
+#### Date
+
+A Date is a day of the calendar, with no hour and no timezone. The year goes from 1 to 9999, the month is a [Month](#month), and the day is a number.
+
+Like a type that [checks its values](#check-at-instantiation-new), a Date written in the code is checked while compiling, so it gives the Date directly: 30 February does not compile. One with a number known only while the program runs gives a [Result](#result), with an `InvalidDateError`.
+
+<!-- skip -->
+```typescript
+type Date {
+  year: Integer
+  month: Month
+  day: Integer
+}
+```
+
+```typescript
+from vex import Date
+from vex import Integer
+from vex import InvalidDateError
+from vex import Month
+from vex import Result
+
+variable release: Date = Date(year = 2026, month = Month.December, day = 28)
+
+// Known only while the program runs: the result can be an error.
+variable year: Integer = 2027
+variable leap_day: Result<Date, InvalidDateError> = Date(year = year, month = Month.February, day = 29)
+
+// 28
+variable day: Integer = release.day
+```
+
+Dates are compared with `equals`, [is_before](#is_before-date) and [is_after](#is_after-date).
+
+
+- [weekday (Date)](#weekday-date)
+- [plus (Date)](#plus-date)
+- [minus (Date)](#minus-date)
+- [is_before (Date)](#is_before-date)
+- [is_after (Date)](#is_after-date)
+- [to_string (Date)](#to_string-date)
+- [to_date (String)](#to_date-string)
+
+##### weekday (Date)
+
+Gives the day of the week.
+
+<!-- skip -->
+```typescript
+function (date: Date) weekday(): Weekday
+```
+
+```typescript
+from vex import Date
+from vex import Month
+from vex import Weekday
+
+// Weekday.Monday
+variable weekday: Weekday = Date(year = 2026, month = Month.December, day = 28).weekday()
+```
+
+[Back to Date](#date)
+
+##### plus (Date)
+
+Gives the date a [Period](#period) later. It fails with a `PeriodError`: a `MissingDayError` when the month has no such day, or an `OverflowError` after the year 9999. See [Days, months and years](#days-months-and-years).
+
+<!-- skip -->
+```typescript
+function (date: Date) plus(value: Period): Result<Date, PeriodError>
+```
+
+```typescript
+from vex import Date
+from vex import Month
+from vex import Period
+from vex import PeriodError
+from vex import PeriodUnit
+from vex import Result
+
+variable sent: Date = Date(year = 2026, month = Month.December, day = 28)
+
+// 2027-01-11
+variable due: Result<Date, PeriodError> = sent.plus(value = Period(value = 2, unit = PeriodUnit.Weeks))
+```
+
+[Back to Date](#date)
+
+##### minus (Date)
+
+Gives the date a [Period](#period) earlier. It fails like [plus](#plus-date), with an `OverflowError` before the year 1.
+
+<!-- skip -->
+```typescript
+function (date: Date) minus(value: Period): Result<Date, PeriodError>
+```
+
+```typescript
+from vex import Date
+from vex import Month
+from vex import Period
+from vex import PeriodError
+from vex import PeriodUnit
+from vex import Result
+
+variable due: Date = Date(year = 2027, month = Month.January, day = 1)
+
+// 2026-12-31
+variable day_before: Result<Date, PeriodError> = due.minus(value = Period(value = 1, unit = PeriodUnit.Days))
+```
+
+[Back to Date](#date)
+
+##### is_before (Date)
+
+Tells whether the date is earlier than `value`.
+
+<!-- skip -->
+```typescript
+function (date: Date) is_before(value: Date): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Date
+from vex import Month
+
+variable release: Date = Date(year = 2026, month = Month.December, day = 28)
+
+// Boolean.True
+variable is_old: Boolean = release.is_before(value = Date(year = 2027, month = Month.January, day = 1))
+```
+
+[Back to Date](#date)
+
+##### is_after (Date)
+
+Tells whether the date is later than `value`.
+
+<!-- skip -->
+```typescript
+function (date: Date) is_after(value: Date): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Date
+from vex import Month
+
+variable release: Date = Date(year = 2026, month = Month.December, day = 28)
+
+// Boolean.False
+variable is_recent: Boolean = release.is_after(value = Date(year = 2027, month = Month.January, day = 1))
+```
+
+[Back to Date](#date)
+
+##### to_string (Date)
+
+Gives the ISO 8601 text. Inside `"${...}"`, it is called for you.
+
+<!-- skip -->
+```typescript
+function (date: Date) to_string(): String
+```
+
+```typescript
+from vex import Date
+from vex import Month
+from vex import String
+
+// 2026-12-28
+variable text: String = Date(year = 2026, month = Month.December, day = 28).to_string()
+```
+
+[Back to Date](#date)
+
+##### to_date (String)
+
+Reads an ISO 8601 text: four digits for the year, two for the month and the day. Any other text is a `ConversionError`, and so is a date that does not exist.
+
+<!-- skip -->
+```typescript
+function (text: String) to_date(): Result<Date, ConversionError>
+```
+
+```typescript
+from vex import ConversionError
+from vex import Date
+from vex import Result
+
+variable birthday: Result<Date, ConversionError> = "1990-02-28".to_date()
+
+// Result.Error(value = ConversionError())
+variable missing: Result<Date, ConversionError> = "1990-02-30".to_date()
+```
+
+[Back to Date](#date)
+
+[Back to API](#api)
+
+#### Time
+
+A Time is what a clock shows, with no date and no timezone: an hour from 0 to 23, a minute and a second from 0 to 59, and a microsecond from 0 to 999,999. Leap seconds are not there, like in most systems: `23:59:60` is refused.
+
+A Time written in the code is checked while compiling, like a [Date](#date). One with a number known only while the program runs gives a [Result](#result), with an `InvalidTimeError`.
+
+<!-- skip -->
+```typescript
+type Time {
+  hour: Integer
+  minute: Integer
+  second: Integer
+  microsecond: Integer
+}
+```
+
+```typescript
+from vex import Integer
+from vex import Time
+
+variable opening: Time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
+
+// 30
+variable minute: Integer = opening.minute
+```
+
+Times are compared with `equals`, [is_before](#is_before-time) and [is_after](#is_after-time).
+
+
+- [is_before (Time)](#is_before-time)
+- [is_after (Time)](#is_after-time)
+- [to_string (Time)](#to_string-time)
+- [to_time (String)](#to_time-string)
+
+##### is_before (Time)
+
+Tells whether the time is earlier in the day than `value`.
+
+<!-- skip -->
+```typescript
+function (time: Time) is_before(value: Time): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Time
+
+variable opening: Time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
+
+// Boolean.True
+variable in_the_morning: Boolean = opening.is_before(value = Time(hour = 12, minute = 0, second = 0, microsecond = 0))
+```
+
+[Back to Time](#time)
+
+##### is_after (Time)
+
+Tells whether the time is later in the day than `value`.
+
+<!-- skip -->
+```typescript
+function (time: Time) is_after(value: Time): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Time
+
+variable closing: Time = Time(hour = 19, minute = 0, second = 0, microsecond = 0)
+
+// Boolean.True
+variable in_the_afternoon: Boolean = closing.is_after(value = Time(hour = 12, minute = 0, second = 0, microsecond = 0))
+```
+
+[Back to Time](#time)
+
+##### to_string (Time)
+
+Gives the ISO 8601 text, with microseconds only when there are some. Inside `"${...}"`, it is called for you.
+
+<!-- skip -->
+```typescript
+function (time: Time) to_string(): String
+```
+
+```typescript
+from vex import String
+from vex import Time
+
+// 09:30:00
+variable text: String = Time(hour = 9, minute = 30, second = 0, microsecond = 0).to_string()
+```
+
+[Back to Time](#time)
+
+##### to_time (String)
+
+Reads an ISO 8601 text, with its seconds, and one to six digits after them or none. Any other text is a `ConversionError`.
+
+<!-- skip -->
+```typescript
+function (text: String) to_time(): Result<Time, ConversionError>
+```
+
+```typescript
+from vex import ConversionError
+from vex import Result
+from vex import Time
+
+variable opening: Result<Time, ConversionError> = "09:30:00".to_time()
+
+// 09:30:00.250000
+variable precise: Result<Time, ConversionError> = "09:30:00.25".to_time()
+```
+
+[Back to Time](#time)
+
+[Back to API](#api)
+
+#### Period
+
+A Period is a number of days, weeks, months or years, to move a [Date](#date) with [plus](#plus-date) and [minus](#minus-date). It is never negative: `Period(value = -1, unit = PeriodUnit.Days)` does not compile. One with a number known only while the program runs gives a [Result](#result), with a `NegativePeriodError`.
+
+<!-- skip -->
+```typescript
+type Period {
+  value: Integer
+  unit: PeriodUnit
+}
+```
+
+```typescript
+from vex import Integer
+from vex import NegativePeriodError
+from vex import Period
+from vex import PeriodUnit
+from vex import Result
+
+variable trial: Period = Period(value = 14, unit = PeriodUnit.Days)
+
+// Known only while the program runs: the result can be an error.
+variable months: Integer = 3
+variable engagement: Result<Period, NegativePeriodError> = Period(value = months, unit = PeriodUnit.Months)
+```
+
+Two periods are equal when they have the same number and the same unit: 7 days do not equal 1 week, and a month has no number of days to compare.
+
+
+[Back to API](#api)
+
+#### PeriodUnit
+
+An enumerable of the units of a [Period](#period): `PeriodUnit.Days`, `Weeks`, `Months` and `Years`.
+
+[Back to API](#api)
+
+#### Month
+
+An enumerable of the months, from `Month.January` to `Month.December`, so a wrong one does not compile.
+
+- [to_number (Month)](#to_number-month)
+- [to_month (Integer)](#to_month-integer)
+
+##### to_number (Month)
+
+Gives the number of the month, from 1 to 12.
+
+<!-- skip -->
+```typescript
+function (month: Month) to_number(): Integer
+```
+
+```typescript
+from vex import Integer
+from vex import Month
+
+// 12
+variable number: Integer = Month.December.to_number()
+```
+
+[Back to Month](#month)
+
+##### to_month (Integer)
+
+Gives the month of a number, or a `ConversionError` when it is not from 1 to 12.
+
+<!-- skip -->
+```typescript
+function (number: Integer) to_month(): Result<Month, ConversionError>
+```
+
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import Month
+from vex import Result
+
+variable typed: Integer = 12
+
+// Result.Ok(value = Month.December)
+variable month: Result<Month, ConversionError> = typed.to_month()
+```
+
+[Back to Month](#month)
+
+[Back to API](#api)
+
+#### Weekday
+
+An enumerable of the days of the week, from `Weekday.Monday` to `Weekday.Sunday`. A [Date](#date) gives its own with [weekday](#weekday-date).
+
+[Back to API](#api)
+
+#### Timezone
+
+An enumerable of the places of the [IANA database](https://www.iana.org/time-zones), which says what their clocks did since the 19th century, and the rules they follow now. A variant is the name of the place without `/`, `_` and `-`: `Europe/Paris` is `Timezone.EuropeParis`, and `America/New_York` is `Timezone.AmericaNewYork`.
+
+- **`Timezone.Utc` is the only one that is not a place.** Names like `Etc/GMT+1`, `EST` and `Japan` are left out.
+- **The rules can change**, when a country decides so. They come with `vexc`, from version 2026f of the database: a newer `vexc` brings the new ones, once the program is compiled again.
+
+- [name (Timezone)](#name-timezone)
+- [to_timezone (String)](#to_timezone-string)
+
+##### name (Timezone)
+
+Gives the name in the IANA database, to show it or to give it to another program.
+
+<!-- skip -->
+```typescript
+function (timezone: Timezone) name(): String
+```
+
+```typescript
+from vex import String
+from vex import Timezone
+
+// America/New_York
+variable name: String = Timezone.AmericaNewYork.name()
+```
+
+[Back to Timezone](#timezone)
+
+##### to_timezone (String)
+
+Reads a name of the IANA database, written exactly the same way. Any other text is a `ConversionError`.
+
+<!-- skip -->
+```typescript
+function (text: String) to_timezone(): Result<Timezone, ConversionError>
+```
+
+```typescript
+from vex import ConversionError
+from vex import Result
+from vex import Timezone
+
+// Result.Ok(value = Timezone.EuropeParis)
+variable timezone: Result<Timezone, ConversionError> = "Europe/Paris".to_timezone()
+```
+
+[Back to Timezone](#timezone)
 
 [Back to API](#api)
 
@@ -8993,6 +9952,7 @@ Each type has one JSON form, the same for reading and writing:
 | `Float` | Any number. It is written with the fewest digits that read back as the same Float, always with a dot or an exponent. | `4.5`, `2.0`, `1e+300` |
 | `Decimal` | Any number, read from its digits as written, so nothing is rounded: `9.90` keeps its two digits after the dot, and `1.5e2` is `150`. At most 18 digits after the dot. | `9.90` |
 | `Boolean` | `true` or `false`. | `true` |
+| [Date](#date), [Time](#time), [DateTime](#datetime), [Instant](#instant) | Their ISO 8601 text. | `"2026-12-28"` |
 | An [enumerable](#enumerables) | The name of its variant, as a text. | `"Published"` |
 | `List<T>` | A list. | `["sf", "classic"]` |
 | `Maybe<T>` | `null` for `Maybe.None`, otherwise its value. | `null` |
@@ -9009,7 +9969,7 @@ What reading and writing do, so nothing is hidden:
 - **512 levels at most**: values nested deeper are a `JsonSyntaxError`, so no text can exhaust the program's stack.
 - **Written without spaces**: `to_json()` writes no spaces and no line breaks.
 
-Unions of types have no JSON form yet, and neither do `Map`s whose keys are not texts, a `Maybe` holding a `Maybe`, `Bytes`, `Symbol`, files, functions and errors. A type parameter has none either: JSON needs the type itself, so generic code cannot read or write its `T`. The compiler says which field is the reason, like:
+Unions of types have no JSON form yet, and neither do `Map`s whose keys are not texts, a `Maybe` holding a `Maybe`, `Bytes`, `Symbol`, `Duration`, `FileSize`, `Period`, files, functions and errors. A type parameter has none either: JSON needs the type itself, so generic code cannot read or write its `T`. The compiler says which field is the reason, like:
 
 <!-- skip -->
 ```
@@ -9091,70 +10051,69 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [Dates and times](spec/0001-dates-and-times.md): `Date`, `Time`, `DateTime`, `Instant`, `Clock.now()` and a `Timezone` enumerable
-2. [ ] [The rest of `Clock` and `Duration`](spec/0002-clock-and-duration.md): adding durations, showing one, and measuring how long something takes
-3. [ ] [TLS](spec/0003-tls.md): safe connections, for the types that use the network
-4. [ ] [`https://` and `wss://` in the clients](spec/0018-http-client-tls.md)
-5. [ ] [`Tcp` client](spec/0004-tcp.md): connections sending and receiving `Bytes`, with TLS
-6. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
-7. [ ] [SHA-256](spec/0006-sha-256.md)
-8. [ ] [HMAC](spec/0007-hmac.md)
-9. [ ] [Base64](spec/0008-base64.md)
-10. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
-11. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
-12. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
-13. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-14. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-15. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-16. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-17. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-18. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-19. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+1. [ ] [The rest of `Clock` and `Duration`](spec/0002-clock-and-duration.md): adding durations, showing one, and measuring how long something takes
+2. [ ] [TLS](spec/0003-tls.md): safe connections, for the types that use the network
+3. [ ] [`https://` and `wss://` in the clients](spec/0018-http-client-tls.md)
+4. [ ] [`Tcp` client](spec/0004-tcp.md): connections sending and receiving `Bytes`, with TLS
+5. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
+6. [ ] [SHA-256](spec/0006-sha-256.md)
+7. [ ] [HMAC](spec/0007-hmac.md)
+8. [ ] [Base64](spec/0008-base64.md)
+9. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
+10. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
+11. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+12. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+13. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+14. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+15. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+16. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+17. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+18. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
 
 ### Later
 
-20. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-21. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-22. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-23. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-24. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-25. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-26. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-27. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-28. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-29. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-30. [ ] [Indented JSON](spec/0028-indented-json.md)
-31. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-32. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-33. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-34. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-35. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-36. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-37. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-38. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-39. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-40. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-41. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-42. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-43. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-44. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-45. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-46. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-47. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-48. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-49. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-50. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-51. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-52. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-53. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-54. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-55. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
-56. [ ] [JSON Lines](spec/0055-json-lines.md)
-57. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-58. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-59. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-60. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-61. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-62. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+19. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+20. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+21. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+22. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+23. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+24. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+25. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+26. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+27. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+28. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+29. [ ] [Indented JSON](spec/0028-indented-json.md)
+30. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+31. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+32. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+33. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+34. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+35. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+36. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+37. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+38. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+39. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+40. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+41. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+42. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+43. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+44. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+45. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+46. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+47. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+48. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+49. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+50. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+51. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+52. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+53. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+54. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
+55. [ ] [JSON Lines](spec/0055-json-lines.md)
+56. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+57. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+58. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+59. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+60. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+61. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
 
 [Back to summary](#summary)

@@ -90,7 +90,7 @@ static int vex_ws_send_step(vex_Frame *f) {
   else if (F->mark ? ws->fd < 0 || ws->broken : ws->why) F->result = (Result_Nothing_Error){ 0, 0, vex_ws_error(ws) };
   else if (late) {
     char how[96];
-    snprintf(how, sizeof how, "a message was not sent within %lld millisecond%s", (long long)F->limit, F->limit == 1 ? "" : "s");
+    snprintf(how, sizeof how, "a message was not sent within %s", vex_limit_text(F->limit).text);
     vex_ws_lost(ws, how);
     vex_ws_poke(ws);
     F->result = (Result_Nothing_Error){ 0, 0, vex_timeout_error("The message was not sent within", F->limit, ", so the connection was cut.") };

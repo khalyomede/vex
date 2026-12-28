@@ -1,0 +1,18 @@
+{"name":"a","day":"2026-12-28","at":"09:30:00.500000","starts":"2026-12-28T08:30:00Z","shown":"2026-12-28T09:30:00","room":"2026-01-01","others":["2026-01-01T00:00:00Z"],"birthdays":{"Ana":"2000-02-29"}}
+The text "2026-02-30" at $.day is not a date like 2026-12-28.
+["2026-12-28","2026-12-29"]
+The text "tomorrow" at $[1] is not a date like 2026-12-28.
+Expected a date like 2026-12-28 at $[1], found a number.
+Expected a date like 2026-12-28 at $[0], found null.
+["2026-12-28"]
+The text "a \"quoted\" day" at $[0] is not a date like 2026-12-28.
+The text "24:00:00" at $ is not a time like 09:30:00.
+Expected a time like 09:30:00 at $, found an object.
+The text "2026-12-28" at $ is not a date and a time like 2026-12-28T09:30:00.
+Expected a date and a time like 2026-12-28T09:30:00 at $, found a boolean.
+The text "2026-12-28T09:30:00" at $ is not an instant like 2026-12-28T09:30:00Z.
+"2026-12-28T19:30:00.000001Z"
+Expected an instant like 2026-12-28T09:30:00Z at $, found a number.
+"EuropeParis"
+"Utc"
+exit 0

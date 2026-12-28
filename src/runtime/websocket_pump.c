@@ -219,7 +219,7 @@ static int vex_ws_run(vex_WebSocket ws) {
       if (!ws->close_sent && now >= until) {
         if (ws->pinged) {
           char how[96];
-          snprintf(how, sizeof how, "the other side did not answer a ping within %lld millisecond%s", (long long)ws->ping, ws->ping == 1 ? "" : "s");
+          snprintf(how, sizeof how, "the other side did not answer a ping within %s", vex_limit_text(ws->ping).text);
           vex_ws_lost(ws, how);
           vex_ws_hang_up(ws, 1);
           break;

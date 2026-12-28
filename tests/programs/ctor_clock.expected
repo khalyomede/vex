@@ -1,0 +1,4 @@
+ctor_clock.vex:31:23
+Order(...) could not be checked at compile time: Order.new uses Clock.now, whose result changes at each run.
+Put a value in a variable first to check it when the program runs.
+(does not compile)

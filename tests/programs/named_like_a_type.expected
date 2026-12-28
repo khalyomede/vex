@@ -5,13 +5,13 @@ named_like_a_type.vex:20:32
 Output is a name for functions, not a type. Call one of its functions, like Output.log(...).
 
 named_like_a_type.vex:24:17
-Clock is a name for functions, not a type. Call one of its functions, like Clock.sleep(...).
+Clock is a name for functions, not a type. Call one of its functions, like Clock.now(...).
 
 named_like_a_type.vex:25:22
 Input is a name for functions, not a type. Call one of its functions, like Input.line(...).
 
 named_like_a_type.vex:26:26
-There is no Clock(...). Call one of its functions, like Clock.sleep(...).
+There is no Clock(...). Call one of its functions, like Clock.now(...).
 
 5 errors.
 (does not compile)

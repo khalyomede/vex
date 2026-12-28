@@ -1,0 +1,204 @@
+platform console
+
+from vex import Date
+from vex import DateTime
+from vex import Instant
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Time
+from vex import Timezone
+
+// Texts read as dates and times, then written again.
+function (text: String) date(): String {
+    return match text.to_date() {
+        Result.Ok(date: Date) -> "${text} -> ${date}"
+        Result.Error -> "${text} is not a date"
+    }
+}
+
+function (text: String) time(): String {
+    return match text.to_time() {
+        Result.Ok(time: Time) -> "${text} -> ${time}"
+        Result.Error -> "${text} is not a time"
+    }
+}
+
+function (text: String) date_time(): String {
+    return match text.to_date_time() {
+        Result.Ok(date_time: DateTime) -> "${text} -> ${date_time}"
+        Result.Error -> "${text} is not a date and a time"
+    }
+}
+
+function (text: String) instant(): String {
+    return match text.to_instant() {
+        Result.Ok(instant: Instant) -> "${text} -> ${instant}"
+        Result.Error -> "${text} is not an instant"
+    }
+}
+
+function (text: String) timezone(): String {
+    return match text.to_timezone() {
+        Result.Ok(timezone: Timezone) -> {
+            variable name: String = timezone.name()
+
+            return "${text} -> ${name}"
+        }
+        Result.Error -> "${text} is not a timezone"
+    }
+}
+
+type Printed {
+    lines: List<String>
+}
+
+async function (printed: Printed) print(index: Integer): Result<Nothing, OutputError> {
+    return match printed.lines.get(index = index) {
+        Maybe.Some(value: String) -> {
+            try await Output.log(message = value)
+
+            return match index.plus(value = 1) {
+                Result.Ok(next: Integer) -> {
+                    return again await printed.print(index = next)
+                }
+                Result.Error -> Result.Ok
+            }
+        }
+        Maybe.None -> Result.Ok
+    }
+}
+
+variable dates: List<String> = [
+    "2026-12-28",
+    "0001-01-01",
+    "9999-12-31",
+    "2028-02-29",
+    "2000-02-29",
+    "1900-02-29",
+    "2026-02-29",
+    "2026-04-31",
+    "2026-13-01",
+    "2026-00-10",
+    "2026-01-00",
+    "0000-01-01",
+    "10000-01-01",
+    "-2026-01-01",
+    "+2026-01-01",
+    "2026-1-1",
+    "2026/01/01",
+    "20260101",
+    "2026-01-01 ",
+    " 2026-01-01",
+    "2026-01-0x",
+    "2026-01-01T00:00:00",
+    "2026-W01-1",
+    ""
+]
+
+variable times: List<String> = [
+    "09:30:00",
+    "00:00:00",
+    "23:59:59.999999",
+    "09:30:00.1",
+    "09:30:00.12",
+    "09:30:00.123",
+    "09:30:00.1234",
+    "09:30:00.12345",
+    "09:30:00.123456",
+    "09:30:00.1234567",
+    "09:30:00.000000",
+    "09:30:00.",
+    "09:30:00,5",
+    "09:30:00.+1",
+    "09:30:00. 1",
+    "24:00:00",
+    "09:60:00",
+    "23:59:60",
+    "9:30:00",
+    "09:30",
+    "093000",
+    "09-30-00",
+    "-1:30:00",
+    ""
+]
+
+variable date_times: List<String> = [
+    "2026-12-28T09:30:00",
+    "2026-12-28T09:30:00.5",
+    "2026-12-28 09:30:00",
+    "2026-12-28t09:30:00",
+    "2026-12-28T",
+    "2026-12-28",
+    "2026-02-30T09:30:00",
+    "2026-12-28T09:30:00Z",
+    "2026-12-28T25:30:00",
+    ""
+]
+
+variable instants: List<String> = [
+    "2026-12-28T09:30:00Z",
+    "2026-12-28T09:30:00.25Z",
+    "2026-12-28T09:30:00+01:00",
+    "2026-12-28T00:30:00.000001+05:45",
+    "2026-12-28T23:30:00-03:30",
+    "2026-12-28T09:30:00-00:00",
+    "2026-12-28T09:30:00+23:59",
+    "2026-12-28T09:30:00+24:00",
+    "2026-12-28T09:30:00+01:60",
+    "2026-12-28T09:30:00+0100",
+    "2026-12-28T09:30:00+01",
+    "2026-12-28T09:30:00 01:00",
+    "2026-12-28T09:30:00z",
+    "2026-12-28T09:30:00",
+    "2026-12-28Z",
+    "Z",
+    "+01:00",
+    ""
+]
+
+variable timezones: List<String> = [
+    "Europe/Paris",
+    "America/Argentina/Buenos_Aires",
+    "America/Port-au-Prince",
+    "UTC",
+    "europe/paris",
+    "Europe/Paris ",
+    "Etc/UTC",
+    "CET",
+    ""
+]
+
+variable read: List<List<String>> = [
+    dates.map(with = function (text: String): String {
+        return text.date()
+    }),
+    times.map(with = function (text: String): String {
+        return text.time()
+    }),
+    date_times.map(with = function (text: String): String {
+        return text.date_time()
+    }),
+    instants.map(with = function (text: String): String {
+        return text.instant()
+    }),
+    timezones.map(with = function (text: String): String {
+        return text.timezone()
+    })
+]
+
+variable texts: List<String> = read.map(with = function (lines: List<String>): String {
+    return lines.join(separator = "|")
+})
+
+variable lines: List<String> = texts.join(separator = "|").split(separator = "|")
+
+return match await Printed { lines = lines }.print(index = 0) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,35 @@
+platform console
+
+from vex import ConversionError
+from vex import Date
+from vex import Instant
+from vex import Month
+from vex import Output
+from vex import Period
+from vex import PeriodError
+from vex import PeriodUnit
+from vex import Result
+from vex import String
+from vex import Timezone
+
+// Dates in the page, where the integers of the compiler have 32 bits.
+function (text: String) clocks(timezone: Timezone): String {
+    return match text.to_instant() {
+        Result.Ok(instant: Instant) -> instant.to_date_time(timezone = timezone).to_string()
+        Result.Error(error: ConversionError) -> error.message()
+    }
+}
+
+variable release: Date = Date(year = 2026, month = Month.December, day = 28)
+variable paris: String = "9999-07-01T12:00:00.123456Z".clocks(timezone = Timezone.EuropeParis)
+variable name: String = Timezone.AmericaPortauPrince.name()
+
+variable next: String = match release.plus(value = Period(value = 5, unit = PeriodUnit.Days)) {
+    Result.Ok(date: Date) -> date.to_string()
+    Result.Error(error: PeriodError) -> error.message()
+}
+
+return match await Output.log(message = "${release} ${next} ${paris} ${name}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

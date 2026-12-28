@@ -1,0 +1,8 @@
+date_match_timezone.vex:10:12
+This match is not exhaustive: Timezone.AfricaAbidjan is missing.
+
+date_match_timezone.vex:16:18
+LocalTimeError is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.
+
+2 errors.
+(does not compile)

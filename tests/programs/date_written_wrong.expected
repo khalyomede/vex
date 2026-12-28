@@ -1,0 +1,103 @@
+date_written_wrong.vex:17:75
+February 2026 has no day 29: its days go from 1 to 28.
+
+date_written_wrong.vex:18:69
+April 2026 has no day 31: its days go from 1 to 30.
+
+date_written_wrong.vex:19:68
+April 2026 has no day 0: its days go from 1 to 30.
+
+date_written_wrong.vex:20:40
+0 is not a year of a Date, which goes from 1 to 9999.
+
+date_written_wrong.vex:21:34
+10000 is not a year of a Date, which goes from 1 to 9999.
+
+date_written_wrong.vex:22:51
+Expected Month, but this is an Integer. Write the month: Month.April
+
+date_written_wrong.vex:23:53
+Expected Month, but this is an Integer. number.to_month() gives the month, or an error when the number is not from 1 to 12.
+
+date_written_wrong.vex:24:26
+The call to "Date" is missing the argument "day".
+
+date_written_wrong.vex:25:71
+"Date" has no argument named "hour". Its arguments are: year, month, day.
+
+date_written_wrong.vex:26:25
+Date checks its values, so build it with Date(...), like Date(year = 2026, month = Month.December, day = 28).
+
+date_written_wrong.vex:27:39
+24 is not an hour, which goes from 0 to 23.
+
+date_written_wrong.vex:28:50
+60 is not a minute, which goes from 0 to 59.
+
+date_written_wrong.vex:29:61
+60 is not a second, which goes from 0 to 59.
+
+date_written_wrong.vex:30:79
+1000000 is not a microsecond of a Time, which goes from 0 to 999999.
+
+date_written_wrong.vex:31:24
+The call to "Time" is missing the argument "second".
+
+date_written_wrong.vex:32:44
+-1 is negative: a period counts days, weeks, months or years, from 0.
+
+date_written_wrong.vex:33:51
+'PeriodUnit.Hours' does not exist. The variants of PeriodUnit are: Days, Weeks, Months, Years.
+
+date_written_wrong.vex:34:29
+An Instant is not made from numbers. The clock gives one: Clock.now(). A text too: "2026-12-28T09:30:00Z".to_instant().
+
+date_written_wrong.vex:35:23
+Expected Date, but this is a String. Texts are never converted: text.to_date() reads one, or gives an error.
+
+date_written_wrong.vex:36:25
+Expected DateTime, but this is a String. Texts are never converted: text.to_date_time() reads one, or gives an error.
+
+date_written_wrong.vex:37:36
+Expected Timezone, but this is a String. Texts are never converted: text.to_timezone() reads one, or gives an error.
+
+date_written_wrong.vex:38:28
+'Timezone.Paris' does not exist. A timezone is a place of the IANA database, without / _ and -, like Timezone.EuropeParis, or Timezone.Utc.
+
+date_written_wrong.vex:39:30
+'Timezone.EuropeRome2' does not exist. Did you mean 'EuropeRome'? A timezone is a place of the IANA database, without / _ and -, like Timezone.EuropeParis, or Timezone.Utc.
+
+date_written_wrong.vex:40:43
+Expected Period, but this is Duration.
+
+date_written_wrong.vex:41:24
+Expected Date, but this is Result<Date, PeriodError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+
+date_written_wrong.vex:42:24
+Date has no function "today". The date and the time of now are not the same everywhere, so they are asked for a timezone:
+Clock.now().to_date_time(timezone = Timezone.EuropeParis)
+
+date_written_wrong.vex:43:25
+Period has no function "week".
+
+date_written_wrong.vex:44:23
+A Date has no function "next". It has: weekday(), plus(value = <Period>), minus(value = <Period>), is_before(value = <Date>), is_after(value = <Date>), to_string(), equals(value = <Date>).
+
+date_written_wrong.vex:45:25
+Timezone has no function "city". Add one: function (timezone: Timezone) city(...): Type { ... }
+
+date_written_wrong.vex:46:24
+A Date has no function "add". It has: weekday(), plus(value = <Period>), minus(value = <Period>), is_before(value = <Date>), is_after(value = <Date>), to_string(), equals(value = <Date>).
+
+date_written_wrong.vex:47:25
+Instant has no function "now". The clock gives one: Clock.now(). A text too: "2026-12-28T09:30:00Z".to_instant().
+
+date_written_wrong.vex:48:28
+Expected DateTime, but this is Instant.
+
+date_written_wrong.vex:49:26
+Expected Date, but this is Month.
+
+33 errors.
+(does not compile)

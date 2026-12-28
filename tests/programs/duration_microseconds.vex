@@ -1,0 +1,58 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Instant
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+// Waits and limits shorter than a millisecond, measured with the clock.
+type Nap {
+    length: Duration
+}
+
+async function (nap: Nap) sleep(): String {
+    variable start: Instant = Clock.now()
+
+    await Clock.sleep(duration = nap.length)
+
+    return match Clock.now().duration_since(value = start) {
+        Result.Ok(slept: Duration) -> match slept.is_less_than(value = nap.length) {
+            Boolean.True -> "too short"
+            Boolean.False -> "slept enough"
+        }
+        Result.Error -> "the clock was changed"
+    }
+}
+
+function (nap: Nap) told(result: Result<String, TimeoutError>): String {
+    return match result {
+        Result.Ok(value: String) -> value
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+}
+
+async function (nap: Nap) limited(within: Duration): String {
+    variable task: Task<String> = spawn nap.sleep()
+    variable result: Result<String, TimeoutError> = await task(within = within)
+
+    return nap.told(result = result)
+}
+
+variable short: Nap = Nap(length = Duration(value = 700, unit = DurationUnit.Microseconds))
+variable long: Nap = Nap(length = Duration(value = 5, unit = DurationUnit.Seconds))
+variable slept: String = await short.sleep()
+variable cut: String = await long.limited(within = Duration(value = 1500, unit = DurationUnit.Microseconds))
+variable cut_whole: String = await long.limited(within = Duration(value = 2000, unit = DurationUnit.Microseconds))
+variable cut_one: String = await long.limited(within = Duration(value = 1, unit = DurationUnit.Microseconds))
+variable ended: String = await short.limited(within = Duration(value = 5, unit = DurationUnit.Seconds))
+
+return match await Output.log(message = "${slept} / ${cut} / ${cut_whole} / ${cut_one} / ${ended}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

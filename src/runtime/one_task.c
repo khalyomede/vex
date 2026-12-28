@@ -1,7 +1,7 @@
 /* The event loop of a program that never has a second task. Any other gets, instead of this
    file, tasks.c, waiting.c, spawn.c, channels.c and loop.c.
    Needs: frames.c, clock.c. */
-#include "clock.c"
+#include "timezones.c"
 
 /* The event loop of a program with one task: it spawns none, opens no channel, and serves
    nothing (see several in generate). There is never another task to run meanwhile, so what

@@ -1,4 +1,4 @@
-✓ each unit in milliseconds
+✓ each unit in microseconds
 ✓ the same length in other units
 ✓ compared
 ✓ from numbers known while running

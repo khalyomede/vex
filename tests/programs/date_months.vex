@@ -1,0 +1,60 @@
+platform console
+
+from vex import Boolean
+from vex import Date
+from vex import Integer
+from vex import MissingDayError
+from vex import Month
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Period
+from vex import PeriodError
+from vex import PeriodUnit
+from vex import Result
+from vex import String
+
+// One month and one year after each day of a leap year, and before it.
+type Year {
+    day: Date
+}
+
+function (year: Year) shown(result: Result<Date, PeriodError>): String {
+    return match result {
+        Result.Ok(date: Date) -> date.to_string()
+        Result.Error(error: PeriodError) -> match error {
+            MissingDayError -> "(${error.last_of_month} or ${error.first_of_next_month})"
+            OverflowError -> "too far"
+        }
+    }
+}
+
+async function (year: Year) print(left: Integer): Result<Nothing, OutputError> {
+    variable month: Period = Period(value = 1, unit = PeriodUnit.Months)
+    variable twelve_months: Period = Period(value = 1, unit = PeriodUnit.Years)
+    variable next_month: String = year.shown(result = year.day.plus(value = month))
+    variable next_year: String = year.shown(result = year.day.plus(value = twelve_months))
+    variable last_month: String = year.shown(result = year.day.minus(value = month))
+    variable last_year: String = year.shown(result = year.day.minus(value = twelve_months))
+
+    try await Output.log(message = "${year.day}: ${next_month} ${next_year} ${last_month} ${last_year}")
+
+    return match left.minus(value = 1) {
+        Result.Ok(rest: Integer) -> match year.day.plus(value = Period(value = 1, unit = PeriodUnit.Days)) {
+            Result.Ok(next: Date) -> match rest.equals(value = 0) {
+                Boolean.True -> Result.Ok
+                Boolean.False -> {
+                    return again await Year { day = next }.print(left = rest)
+                }
+            }
+            Result.Error -> Result.Ok
+        }
+        Result.Error -> Result.Ok
+    }
+}
+
+return match await Year { day = Date(year = 2028, month = Month.January, day = 1) }.print(left = 366) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

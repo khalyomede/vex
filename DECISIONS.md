@@ -15,6 +15,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 - [Results, Maybes and match](#results-maybes-and-match)
 - [Loops](#loops)
 - [Values](#values)
+- [Dates and times](#dates-and-times)
 - [Formatting and comments](#formatting-and-comments)
 - [Files and folders](#files-and-folders)
 - [JSON](#json)
@@ -106,6 +107,25 @@ Refused:
 - **`Random` is always secure** (2026-12-18), with no quick variant and no seed. A range written backwards is an error, never swapped.
 - **A number with a unit is a type with `value` and `unit`** (2026-12-22): `Duration(value = 10, unit = DurationUnit.Seconds)`, `FileSize(value = 2, unit = FileSizeUnit.MegaBytes)`. Replaced: a function for each unit, like `Duration.seconds(...)`. Every new quantity follows this, and no built-in takes a bare `Integer` for one.
 - **A `Duration` is never negative**, and a megabyte is 1,000,000 bytes.
+
+## Dates and times
+
+All of 2026-12-28. How they work is in the [README](README.md#dates-and-times), and what they do not do yet at the end of [their spec](spec/0001-dates-and-times.md).
+
+- **`Date`, `Time`, `DateTime` and `Instant` are four types.** Refused: only `DateTime`. A birthday would need an hour that nobody gave, and midnight does not exist every day in every timezone.
+- **Microseconds are the smallest step**, also in a `Duration`. Refused: milliseconds, which would drop digits read from PostgreSQL, and nanoseconds, which only reach the year 2262 in 64 bits. So `to_microseconds()` replaces `to_milliseconds()`.
+- **A month is a `Month`, a day is a number**: `Month.December`. A wrong month does not compile, and only the day and the year are left to check. Refused: a number, as in the ISO form. `to_number()` and `to_month()` go from one to the other.
+- **One month after 31 January is an error that holds both dates**, the end of February and 1 March, and the program takes one. Refused: choosing one in silence, and a `rolling_add` that always does. People would use it everywhere without thinking about it.
+- **`is_before` and `is_after`**, which read better for time than the `is_less_than` and `is_greater_than` of numbers.
+- **`Timezone` only has places, and `Timezone.Utc`.** Refused: names like `Etc/GMT+1` and `Etc/GMT-1`, which would become the same one without their sign.
+- **Years go from 1 to 9999**, so the year always has four digits in a text.
+- **A variant of `Timezone` is the IANA name without `/`, `_` and `-`, and nothing else changes**: `America/Port-au-Prince` is `Timezone.AmericaPortauPrince`. Refused: fixing the capitals of some, since the rule would no longer be enough to find a name.
+- **The rules of the timezones come with `vexc`**, in `src/timezones.txt`, made by `tools/timezones.py` from the IANA database. Refused: the files of the computer, which many containers do not have, and which differ from one computer to another.
+- **A program only holds the timezones it names**, 2 KB each at most, or all of them, 140 KB, when it reads one from a text. Refused: always all of them, twice the size of a small program.
+- **The types of dates and times take no functions of the program**, like `Duration` and unlike `String`. Allowing it later breaks nothing, and refusing it later would.
+- **7 days do not equal 1 week**: two periods are equal when they are written the same. A month has no number of days to compare.
+- **A text that is no date gives a `JsonTypeError`**, which says the form it must have. Refused: an error of its own, which would ask one more arm of every match on a `JsonError`.
+- **A limit is told in milliseconds, or in microseconds when it is not a whole number of them**, so its message is always exact.
 
 ## Formatting and comments
 
@@ -233,14 +253,6 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 
 The details are in the [specs](spec/README.md). These are the choices already made:
 
-- **Dates and times** (0.4, 2026-12-28), in [their spec](spec/0001-dates-and-times.md):
-  - **`Date`, `Time`, `DateTime` and `Instant` are four types.** Refused: only `DateTime`. A birthday would need an hour that nobody gave, and midnight does not exist every day in every timezone.
-  - **Microseconds are the smallest step**, also in a `Duration`. Refused: milliseconds, which would drop digits read from PostgreSQL, and nanoseconds, which only reach the year 2262 in 64 bits. So `to_microseconds()` replaces `to_milliseconds()`.
-  - **A month is a `Month`, a day is a number**: `Month.December`. A wrong month does not compile, and only the day and the year are left to check. Refused: a number, as in the ISO form. `to_number()` and `to_month()` go from one to the other.
-  - **One month after 31 January is an error that holds both dates**, the end of February and 1 March, and the program takes one. Refused: choosing one in silence, and a `rolling_add` that always does. People would use it everywhere without thinking about it.
-  - **`is_before` and `is_after`**, which read better for time than the `is_less_than` and `is_greater_than` of numbers.
-  - **`Timezone` only has places, and `Timezone.Utc`.** Refused: names like `Etc/GMT+1` and `Etc/GMT-1`, which would become the same one without their sign.
-  - **Years go from 1 to 9999**, so the year always has four digits in a text.
 - **Databases** (0.4, 2026-12-28): `Tcp` comes first, as a client only, with TLS under it. Then `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs PBKDF2 and an XOR on `Bytes`, so both are added. Replaced: one `Sql` type with a `SqlDriver`.
 - **`https://` and `wss://` in the clients** (0.4, 2026-12-28), right after TLS.
 - **`Secret`** (0.4, 2026-12-28) comes before `PostgreSql`: a password that starts as a `String` could only change by breaking programs.

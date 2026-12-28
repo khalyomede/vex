@@ -1,0 +1,67 @@
+platform console
+
+from vex import Boolean
+from vex import Input
+from vex import InputError
+from vex import InputLine
+from vex import InputReader
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Timezone
+
+// The input has the name of every place of the IANA database, and UTC: each one is a
+// timezone, written the same way, and no two are the same timezone.
+type Reading {
+    reader: InputReader
+    found: List<String>
+}
+
+union ReadingError {
+    InputError
+    OutputError
+}
+
+function (name: String) known(): Boolean {
+    return match name.to_timezone() {
+        Result.Ok(timezone: Timezone) -> timezone.name().equals(value = name)
+        Result.Error -> Boolean.False
+    }
+}
+
+function (reading: Reading) with_name(name: String, rest: InputReader): Reading {
+    return match name.known() {
+        Boolean.True -> Reading { reader = rest, found = reading.found.append(value = name) }
+        Boolean.False -> Reading { reader = rest, found = reading.found }
+    }
+}
+
+async function (reading: Reading) finish(): Result<Nothing, ReadingError> {
+    return match try await reading.reader.next() {
+        Maybe.Some(value: InputLine) -> {
+            variable name: String = value.text()
+
+            return again await reading.with_name(name = name, rest = value.next()).finish()
+        }
+        Maybe.None -> {
+            variable names: Integer = reading.found.length()
+            variable different: Integer = reading.found.unique().length()
+
+            try await Output.log(message = "${names} timezones, ${different} different ones")
+
+            yield Result.Ok
+        }
+    }
+}
+
+variable none: List<String> = List<String>()
+
+return match await Reading { reader = Input.lines(), found = none }.finish() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

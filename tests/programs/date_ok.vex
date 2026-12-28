@@ -1,0 +1,222 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Boolean
+from vex import Clock
+from vex import ConversionError
+from vex import Date
+from vex import DateTime
+from vex import Duration
+from vex import DurationUnit
+from vex import Error
+from vex import Instant
+from vex import Integer
+from vex import InvalidDateError
+from vex import InvalidTimeError
+from vex import List
+from vex import Maybe
+from vex import Month
+from vex import Nothing
+from vex import Period
+from vex import PeriodUnit
+from vex import Result
+from vex import String
+from vex import Test
+from vex import Time
+from vex import Timezone
+from vex import Weekday
+
+// The functions of dates and times, on values written in the code and made while running.
+type Booking {
+    name: String
+    day: Date
+    at: Time
+    stay: Period
+}
+
+type PastError implements Error {
+    day: Date
+}
+
+function (error: PastError) message(): String {
+    return "${error.day} is before the hotel opened"
+}
+
+// Its new is run while compiling, on dates written in the code.
+type Night {
+    day: Date
+}
+
+function Night.new(day: Date): Result<Night, PastError> {
+    return match day.is_before(value = Date(year = 2020, month = Month.May, day = 1)) {
+        Boolean.True -> Result.Error(value = PastError(day = day))
+        Boolean.False -> Result.Ok(value = Night { day = day })
+    }
+}
+
+function (month: Month) short(): String {
+    return match month {
+        Month.January -> "Jan"
+        Month.February -> "Feb"
+        Month.December -> "Dec"
+        Month.March -> "March"
+        Month.April -> "April"
+        Month.May -> "May"
+        Month.June -> "June"
+        Month.July -> "July"
+        Month.August -> "August"
+        Month.September -> "September"
+        Month.October -> "October"
+        Month.November -> "November"
+    }
+}
+
+function (number: Integer) month(): String {
+    return match number.to_month() {
+        Result.Ok(month: Month) -> month.short()
+        Result.Error -> "${number} is not a month"
+    }
+}
+
+function (day: Integer) in_april(): String {
+    return match Date(year = 2026, month = Month.April, day = day) {
+        Result.Ok(date: Date) -> date.to_string()
+        Result.Error(error: InvalidDateError) -> error.message()
+    }
+}
+
+function (hour: Integer) at_half(): String {
+    return match Time(hour = hour, minute = 30, second = 0, microsecond = 5) {
+        Result.Ok(time: Time) -> time.to_string()
+        Result.Error(error: InvalidTimeError) -> error.message()
+    }
+}
+
+type Moment {
+    at: Instant
+}
+
+function (moment: Moment) since(start: Instant): String {
+    return match moment.at.duration_since(value = start) {
+        Result.Ok(duration: Duration) -> {
+            variable microseconds: Integer = duration.to_microseconds()
+
+            yield "${microseconds} microseconds"
+        }
+        Result.Error -> "it was before"
+    }
+}
+
+function (text: String) month_of(): String {
+    return match text.to_date() {
+        Result.Ok(date: Date) -> date.month.short()
+        Result.Error(error: ConversionError) -> error.message()
+    }
+}
+
+variable release: Date = Date(year = 2026, month = Month.December, day = 28)
+variable eve: Date = Date(year = 2026, month = Month.December, day = 27)
+variable morning: Time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
+variable evening: Time = Time(hour = 21, minute = 0, second = 0, microsecond = 250000)
+
+variable tests: List<Test> = [
+    Test(name = "the parts of a date", run = function (): Result<Nothing, AssertionError> {
+        variable number: Integer = release.month.to_number()
+        variable year: Integer = release.year
+
+        try Assert.equal(expected = Weekday.Monday, actual = release.weekday())
+        try Assert.equal(expected = "2026-12-28", actual = "${year}-${number}-${release.day}")
+
+        return Assert.equal(expected = "2026-12-28", actual = "${release}")
+    }),
+    Test(name = "before, after and equal", run = function (): Result<Nothing, AssertionError> {
+        variable dates: List<Boolean> = [
+            eve.is_before(value = release),
+            eve.is_after(value = release),
+            release.is_before(value = release),
+            release.is_after(value = release),
+            release.equals(value = release)
+        ]
+
+        variable times: List<Boolean> = [
+            morning.is_before(value = evening),
+            morning.is_after(value = evening),
+            morning.is_before(value = morning),
+            morning.is_after(value = morning),
+            morning.equals(value = morning)
+        ]
+
+        try Assert.equal(expected = [Boolean.True, Boolean.False, Boolean.False, Boolean.False, Boolean.True], actual = dates)
+
+        return Assert.equal(expected = dates, actual = times)
+    }),
+    Test(name = "months and numbers", run = function (): Result<Nothing, AssertionError> {
+        variable months: List<String> = [0.month(), 1.month(), 7.month(), 12.month(), 13.month(), "2026-02-03".month_of()]
+
+        return Assert.equal(expected = ["0 is not a month", "Jan", "July", "Dec", "13 is not a month", "Feb"], actual = months)
+    }),
+    Test(name = "numbers known while running", run = function (): Result<Nothing, AssertionError> {
+        try Assert.equal(expected = "2026-04-30", actual = 30.in_april())
+        try Assert.equal(expected = "The date does not exist: its month has no such day, or its year is not from 1 to 9999.", actual = 31.in_april())
+        try Assert.equal(expected = "23:30:00.000005", actual = 23.at_half())
+
+        return Assert.false(value = 24.at_half().equals(value = "24:30:00.000005"))
+    }),
+    Test(name = "an instant moved by a duration", run = function (): Result<Nothing, AssertionError> {
+        variable now: Instant = Clock.now()
+
+        variable later: Instant = match now.plus(value = Duration(value = 90, unit = DurationUnit.Minutes)) {
+            Result.Ok(instant: Instant) -> instant
+            Result.Error -> now
+        }
+
+        variable back: Instant = match later.minus(value = Duration(value = 5400, unit = DurationUnit.Seconds)) {
+            Result.Ok(instant: Instant) -> instant
+            Result.Error -> later
+        }
+
+        try Assert.equal(expected = now, actual = back)
+        try Assert.equal(expected = "5400000000 microseconds", actual = Moment(at = later).since(start = now))
+        try Assert.equal(expected = "0 microseconds", actual = Moment(at = now).since(start = now))
+        try Assert.equal(expected = "it was before", actual = Moment(at = now).since(start = later))
+        try Assert.true(value = later.is_after(value = now))
+
+        return Assert.true(value = now.is_before(value = later))
+    }),
+    Test(name = "dates inside other values", run = function (): Result<Nothing, AssertionError> {
+        variable days: List<Date> = [release, eve, release]
+        variable booking: Booking = Booking(name = "Ana", day = eve, at = evening, stay = Period(value = 2, unit = PeriodUnit.Weeks))
+        variable same: Booking = Booking(name = "Ana", day = eve, at = evening, stay = Period(value = 2, unit = PeriodUnit.Weeks))
+        variable first: Maybe<Date> = days.first()
+        variable night: Night = Night(day = Date(year = 2026, month = Month.December, day = 28))
+
+        try Assert.equal(expected = [release, eve, release], actual = days)
+        try Assert.equal(expected = Maybe.Some(value = release), actual = first)
+        try Assert.equal(expected = release, actual = night.day)
+
+        return Assert.equal(expected = same, actual = booking)
+    }),
+    Test(name = "what a wrong one looks like", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = eve, actual = release)
+    }),
+    Test(name = "a wrong time", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = morning, actual = evening)
+    }),
+    Test(name = "a wrong period", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = Period(value = 1, unit = PeriodUnit.Months), actual = Period(value = 30, unit = PeriodUnit.Days))
+    }),
+    Test(name = "a wrong date and time", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = DateTime(date = eve, time = morning), actual = DateTime(date = eve, time = evening))
+    }),
+    Test(name = "a wrong timezone", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = Timezone.Utc, actual = Timezone.EuropeParis)
+    }),
+    Test(name = "a wrong booking", run = function (): Result<Nothing, AssertionError> {
+        variable booking: Booking = Booking(name = "Ana", day = eve, at = evening, stay = Period(value = 2, unit = PeriodUnit.Weeks))
+
+        return Assert.equal(expected = [booking], actual = List<Booking>())
+    })
+]
+
+return await Test.run(tests = tests)

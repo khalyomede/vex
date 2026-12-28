@@ -53,7 +53,7 @@ called_like_a_type.vex:63:31
 There is no HttpStatus(...). Write one of its variants, like HttpStatus.Ok.
 
 called_like_a_type.vex:64:31
-There is no DurationUnit(...). Write one of its variants, like DurationUnit.Milliseconds.
+There is no DurationUnit(...). Write one of its variants, like DurationUnit.Microseconds.
 
 called_like_a_type.vex:65:35
 There is no HttpResponse(...). Call one of its functions, like HttpResponse.text(...).

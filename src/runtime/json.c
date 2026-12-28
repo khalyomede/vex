@@ -89,6 +89,16 @@ VEX_CLANG_APART static void vex_json_write_Decimal(vex_JsonOut *o, vex_Decimal a
 }
 static void vex_json_write_Boolean(vex_JsonOut *o, int a) { vex_out_str(o, a ? "true" : "false"); }
 static void vex_json_write_String(vex_JsonOut *o, const char *a) { vex_out_quoted(o, a); }
+/* Dates and times are their ISO texts, in quotes. */
+static void vex_out_iso(vex_JsonOut *o, char *s, char *end) {
+  s[0] = '"';
+  *end = '"';
+  vex_out_add(o, s, (size_t)(end + 1 - s));
+}
+static void vex_json_write_Date(vex_JsonOut *o, vex_T_Date a) { char s[VEX_ISO_LENGTH + 2]; vex_out_iso(o, s, vex_put_date(s + 1, a)); }
+static void vex_json_write_Time(vex_JsonOut *o, vex_T_Time a) { char s[VEX_ISO_LENGTH + 2]; vex_out_iso(o, s, vex_put_time(s + 1, a)); }
+static void vex_json_write_DateTime(vex_JsonOut *o, vex_T_DateTime a) { char s[VEX_ISO_LENGTH + 2]; vex_out_iso(o, s, vex_put_date_time(s + 1, a)); }
+static void vex_json_write_Instant(vex_JsonOut *o, int64_t a) { char s[VEX_ISO_LENGTH + 2]; vex_out_iso(o, s, vex_put_instant(s + 1, a)); }
 
 /* Reading. A type is read by the function its table names, which goes past the value and gives
    1, or 0 when it could not, holding nothing then. */
@@ -103,7 +113,7 @@ struct vex_JsonType {
   int64_t count;                /* how many fields or variants it has */
   const vex_JsonField *fields;  /* in the order they are declared */
   const char *const *variants;  /* the same: a variant's tag is its place, from 1 */
-  const char *name;             /* of an enumerable */
+  const char *name;             /* of an enumerable, or what an ISO text must be */
 };
 /* Where a value is in the list or the object that holds it: its place, or its key, right
    after the quote that opens it in the text. */
@@ -122,7 +132,7 @@ struct vex_JsonIn {
   vex_JsonStep *steps;          /* where it is, from the inside: VEX_JSON_DEPTH at most */
   vex_JsonOut message;          /* what to say before where it is */
   const char *after;            /* and after */
-  const vex_JsonType *type;     /* the enumerable that does not have the variant */
+  const vex_JsonType *type;     /* what a text is not: a variant of an enumerable, or a date */
   const char **others;          /* the keys that are no field's, in the objects being read */
   size_t others_length, others_room;
   char *plain;                  /* the last key or variant that was written with escapes, without */
@@ -330,6 +340,7 @@ static int vex_json_skip(vex_JsonIn *in) {
 /* A value does not fit its type: the message starts with before. */
 __attribute__((cold)) static void vex_json_fault(vex_JsonIn *in, int kind, const char *before, const char *after) {
   in->kind = kind;
+  in->type = 0;
   in->steps_length = 0;
   in->message.n = 0;
   in->after = after;
@@ -498,6 +509,36 @@ static int vex_json_read_variant(vex_JsonIn *in, void *out, const vex_JsonType *
   vex_release_text(written);
   return 0;
 }
+/* A text that must be in an ISO form, into out by get: a date, a time, both or an instant. The
+   name of the table says which. */
+static int vex_json_iso(vex_JsonIn *in, const vex_JsonType *t, vex_JsonText *text) {
+  if (*in->at != '"') return vex_json_wrong(in, t->name);
+  return vex_json_text(in, text);
+}
+__attribute__((cold)) static int vex_json_not_iso(vex_JsonIn *in, const vex_JsonType *t, vex_JsonText text) {
+  const char *written = vex_json_string(text);
+  vex_json_fault(in, VEX_KIND_JsonTypeError, "The text ", " is not ");
+  vex_out_quoted(&in->message, written);
+  vex_out_str(&in->message, " at ");
+  in->type = t;
+  vex_release_text(written);
+  return 0;
+}
+/* The table's name is given whole, and first, as only_used asks. */
+#define VEX_JSON_ISO(table, read_name, Type, get, form) \
+  static int read_name(vex_JsonIn *in, void *out, const vex_JsonType *t) { \
+    vex_JsonText text; \
+    Type a; \
+    if (!vex_json_iso(in, t, &text)) return 0; \
+    if (!get(vex_json_plain(in, text), text.length, &a)) return vex_json_not_iso(in, t, text); \
+    memcpy(out, &a, sizeof a); \
+    return 1; \
+  } \
+  static const vex_JsonType table = { .read = read_name, .size = sizeof(Type), .name = form };
+VEX_JSON_ISO(vex_json_of_Date, vex_json_read_Date, vex_T_Date, vex_get_date, "a date like 2026-12-28")
+VEX_JSON_ISO(vex_json_of_Time, vex_json_read_Time, vex_T_Time, vex_get_time, "a time like 09:30:00")
+VEX_JSON_ISO(vex_json_of_DateTime, vex_json_read_DateTime, vex_T_DateTime, vex_get_date_time, "a date and a time like 2026-12-28T09:30:00")
+VEX_JSON_ISO(vex_json_of_Instant, vex_json_read_Instant, int64_t, vex_get_instant, "an instant like 2026-12-28T09:30:00Z")
 static int vex_json_read_maybe(vex_JsonIn *in, void *out, const vex_JsonType *t) {
   void *value = 0;
   if (*in->at == 'n') {
@@ -813,7 +854,7 @@ __attribute__((cold, noinline)) static VexError vex_json_error(vex_JsonIn *in, c
   }
   vex_json_where(in);
   vex_out_str(o, in->after);
-  if (in->kind == VEX_KIND_JsonVariantError) {
+  if (in->type) {
     vex_out_str(o, in->type->name);
     for (int64_t i = 0; i < in->type->count; i++) {
       vex_out_str(o, i ? ", " : ": ");

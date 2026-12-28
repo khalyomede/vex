@@ -90,5 +90,5 @@ struct vex_WsCell {
   vex_WsBehind *behind;
   int64_t told;
 };
-/* How long the other side has to answer a close, in milliseconds. */
-#define VEX_WS_CLOSE_LIMIT 5000
+/* How long the other side has to answer a close, in microseconds. */
+#define VEX_WS_CLOSE_LIMIT 5000000

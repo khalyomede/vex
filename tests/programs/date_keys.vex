@@ -1,0 +1,13 @@
+platform console
+
+from vex import Date
+from vex import Map
+from vex import Month
+from vex import Set
+from vex import String
+
+variable release: Date = Date(year = 2026, month = Month.December, day = 28)
+variable days: Set<Date> = Set<Date>()
+variable names: Map<Date, String> = Map<Date, String>()
+
+return 0

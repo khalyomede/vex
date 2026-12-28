@@ -1,0 +1,46 @@
+Paris, summer starts, then ends
+2026-03-29T01:59:59.999999
+2026-03-29T03:00:00
+2026-03-29T00:59:59.999999Z
+never: the clocks change at 2026-03-29T01:00:00Z
+never: the clocks change at 2026-03-29T01:00:00Z
+2026-03-29T01:00:00Z
+2026-10-24T23:59:59.999999Z
+twice: 2026-10-25T00:00:00Z and 2026-10-25T01:00:00Z
+twice: 2026-10-25T00:59:59.999999Z and 2026-10-25T01:59:59.999999Z
+2026-10-25T02:00:00Z
+New York, before its rule of 2007, then after
+2006-03-20T07:00:00
+2007-03-20T08:00:00
+Sydney, in the south: summer starts in October
+never: the clocks change at 2026-10-03T16:00:00Z
+twice: 2026-04-04T15:30:00Z and 2026-04-04T16:30:00Z
+2026-01-01T11:00:00
+2026-07-01T10:00:00
+Lord Howe: half an hour
+never: the clocks change at 2026-10-03T15:30:00Z
+twice: 2026-04-04T14:45:00Z and 2026-04-04T15:15:00Z
+Moscow, without summer time since 2011, and one hour less since 2014
+2010-07-01T04:00:00
+2012-01-01T04:00:00
+2026-07-01T03:00:00
+twice: 2014-10-25T21:30:00Z and 2014-10-25T22:30:00Z
+Samoa, which had no 30 December 2011
+never: the clocks change at 2011-12-30T10:00:00Z
+2011-12-30T09:59:59Z
+2011-12-30T10:00:00Z
+Grand Turk, without winter time from 2015 to 2018
+2015-01-01T07:00:00
+2017-01-01T08:00:00
+2026-01-01T07:00:00
+Dublin, and Casablanca, whose clocks go back in Ramadan
+2026-07-01T13:00:00
+2026-03-01T12:00:00
+2026-06-01T13:00:00
+Paris in 1900, by the sun, and in the year 5000, by the last known rule
+1900-01-01T00:09:21
+5000-07-01T02:00:00
+5000-12-01T01:00:00
+UTC, where they never change
+2026-03-29T02:30:00Z
+exit 0

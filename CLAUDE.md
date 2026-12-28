@@ -61,6 +61,7 @@ sh docs/playground/examples.sh
 
 - `src/vexc.ml`: the compiler, the interpreter of `--run`, the formatter and the language server.
 - `src/runtime`: the C runtime, a file for each subject. `src/build.ml` puts it inside `vexc`.
+- `src/timezones.txt`: the clocks of each timezone, made by `tools/timezones.py`, which says how.
 - `src/playground.ml`: what the playground's page calls.
 - `tests`: the start of `tests/run.sh` explains each folder, and what the names of tests mean, like `loop_...`.
 - `examples`: programs shown in the README and the playground.

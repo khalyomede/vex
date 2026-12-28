@@ -1,7 +1,7 @@
 # 0001: Dates and times
 
 - **Version**: 0.4
-- **Status**: accepted
+- **Status**: done
 - **Needs**: nothing
 
 ## Why

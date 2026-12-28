@@ -1,0 +1,11 @@
+== check ==
+its C
+left: todos 0, errors 0, unused names 0
+== run ==
+2026-12-28 2027-01-02 9999-07-01T14:00:00.123456 America/Port-au-Prince
+exit 0
+left: todos 0, errors 0, unused names 0
+== run again ==
+2026-12-28 2027-01-02 9999-07-01T14:00:00.123456 America/Port-au-Prince
+exit 0
+left: todos 0, errors 0, unused names 0

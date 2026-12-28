@@ -6,12 +6,12 @@
 
 ## What exists already
 
-Since 0.3: `Duration(value =, unit =)` with [`DurationUnit`](../README.md#durationunit), its comparisons and `to_milliseconds()`, and `Clock.sleep(duration =)`. [0001](0001-dates-and-times.md) adds `DurationUnit.Microseconds`, and replaces `to_milliseconds()` by `to_microseconds()`. This spec only holds what is missing.
+`Duration(value =, unit =)` with [`DurationUnit`](../README.md#durationunit), its comparisons and `to_microseconds()`, `Clock.sleep(duration =)`, and `Clock.now()` since [0001](0001-dates-and-times.md). This spec only holds what is missing.
 
 ## Why
 
 - Two durations cannot be added.
-- A duration cannot be shown, except as a number of milliseconds.
+- A duration cannot be shown, except as a number of microseconds.
 - A program cannot measure how long something took.
 
 ## What it looks like
