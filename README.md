@@ -10115,5 +10115,6 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 59. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
 60. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
 61. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+62. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
 
 [Back to summary](#summary)
