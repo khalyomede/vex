@@ -11,5 +11,6 @@ docker run --rm -v "$R":/work:ro -v "$O":/b -v "$T":/t:ro -w /work --entrypoint 
   mkdir /tmp/x && cp src/vexc.ml /tmp/x/ && m=""
   if [ -f src/build.ml ]; then ocaml src/build.ml --runtime /tmp/x/runtime.ml && m=runtime.ml; fi
   c=""; if [ -f src/clock.c ]; then cp src/clock.c /tmp/x/ && c=clock.c; fi
+  if [ -f src/tls.c ]; then c="$c /work/src/tls.c -cclib -lssl -cclib -lcrypto"; fi
   cd /tmp/x && ocamlopt -w +a-4-9-40-41-42-44-45-70 -I +unix unix.cmxa $c $m vexc.ml -o /b/vexc && cd /work &&
   sh /t/write_c.sh /b/vexc /tmp/c && tar -C /tmp/c -cf /b/c.tar .' && tar -C "$O/c" -xf "$O/c.tar" && rm "$O/c.tar"

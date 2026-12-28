@@ -1,0 +1,245 @@
+platform console
+
+from vex import CertificateError
+from vex import ConnectionLostError
+from vex import InvalidCertificateError
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import TimeoutError
+from vex import Tls
+from vex import TlsError
+from vex import TlsProtocolError
+
+// Which certificates a program trusts. Nothing opens a connection with them yet.
+type Database {
+    name: String
+    tls: Maybe<Tls>
+}
+
+function (database: Database) describe(): String {
+    variable how: String = match database.tls {
+        Maybe.Some -> "with TLS"
+        Maybe.None -> "in plain text"
+    }
+
+    return "${database.name}, ${how}"
+}
+
+function (certificates: String) read(): String {
+    return match Tls.trusting(certificates = certificates) {
+        Result.Ok -> "trusted"
+        Result.Error(error: InvalidCertificateError) -> error.message()
+    }
+}
+
+// The errors of a connection, for who writes a function that opens one.
+function (database: Database) advice(error: TlsError): String {
+    return match error {
+        CertificateError -> "Check who the server is."
+        TlsProtocolError -> "Check the port."
+        ConnectionLostError -> "Try again."
+        TimeoutError -> "Wait longer."
+    }
+}
+
+async function (database: Database) secured(tls: Tls): Result<String, OutputError> {
+    try await Output.log(message = "a task has it")
+
+    variable secured: Database = Database(name = database.name, tls = Maybe.Some(value = tls))
+
+    return Result.Ok(value = secured.describe())
+}
+
+variable one: String = """
+    -----BEGIN CERTIFICATE-----
+    MIIBpzCCAU2gAwIBAgIUWdUd9Lal8vtoxcu7yHt5dHgCwgUwCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPb25lLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA9vbmUuZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATH82zOBsE1mXvQIwuekmR4tS8VRO70ezAxc8cS
+    L00WvVuuWyD+/qQ8uhsKV8WlEAfQRJTjKHjKLkcm04wsfY9Po28wbTAdBgNVHQ4E
+    FgQU09SkDkrELkFrCHrmybfAq6lodhMwHwYDVR0jBBgwFoAU09SkDkrELkFrCHrm
+    ybfAq6lodhMwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg9vbmUuZXhhbXBs
+    ZS5jb20wCgYIKoZIzj0EAwIDSAAwRQIgfrwPqY56FgYp2zsvhVlie0cb99SfqBaU
+    GNQp9kx2g2QCIQDyY06Icz1zGit2vcUXVboHWVAS3abSIGrJZrK1gnRBwA==
+    -----END CERTIFICATE-----
+    """
+
+variable several: String = """
+    The first one:
+    -----BEGIN CERTIFICATE-----
+    MIIBpzCCAU2gAwIBAgIUWdUd9Lal8vtoxcu7yHt5dHgCwgUwCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPb25lLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA9vbmUuZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATH82zOBsE1mXvQIwuekmR4tS8VRO70ezAxc8cS
+    L00WvVuuWyD+/qQ8uhsKV8WlEAfQRJTjKHjKLkcm04wsfY9Po28wbTAdBgNVHQ4E
+    FgQU09SkDkrELkFrCHrmybfAq6lodhMwHwYDVR0jBBgwFoAU09SkDkrELkFrCHrm
+    ybfAq6lodhMwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg9vbmUuZXhhbXBs
+    ZS5jb20wCgYIKoZIzj0EAwIDSAAwRQIgfrwPqY56FgYp2zsvhVlie0cb99SfqBaU
+    GNQp9kx2g2QCIQDyY06Icz1zGit2vcUXVboHWVAS3abSIGrJZrK1gnRBwA==
+    -----END CERTIFICATE-----
+
+    The second one, then the first one again:
+    -----BEGIN CERTIFICATE-----
+    MIIBpjCCAU2gAwIBAgIUEMdROv48C3RNHb1WAr9Uqwv1Mu0wCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPdHdvLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA90d28uZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATN8KZMw1CIduxzK2F3fvnf9k6ciB9HVeAw3+WZ
+    k9pjTkiN1GQtdi91hyLkdwKejkn44bV/a69k57DW186hNfyMo28wbTAdBgNVHQ4E
+    FgQU2nmx6jroUIHC0MZEP9a/sRh+wXIwHwYDVR0jBBgwFoAU2nmx6jroUIHC0MZE
+    P9a/sRh+wXIwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg90d28uZXhhbXBs
+    ZS5jb20wCgYIKoZIzj0EAwIDRwAwRAIgCXnmH9dD+axu8oRu9Q8Wb4pZ9eGgPgsy
+    M24h+I+UCyQCIHy/ROj/lmCUwMhIDb2tD4jaeHWYBPf6YuoEHIK1KM7X
+    -----END CERTIFICATE-----
+    -----BEGIN CERTIFICATE-----
+    MIIBpzCCAU2gAwIBAgIUWdUd9Lal8vtoxcu7yHt5dHgCwgUwCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPb25lLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA9vbmUuZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATH82zOBsE1mXvQIwuekmR4tS8VRO70ezAxc8cS
+    L00WvVuuWyD+/qQ8uhsKV8WlEAfQRJTjKHjKLkcm04wsfY9Po28wbTAdBgNVHQ4E
+    FgQU09SkDkrELkFrCHrmybfAq6lodhMwHwYDVR0jBBgwFoAU09SkDkrELkFrCHrm
+    ybfAq6lodhMwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg9vbmUuZXhhbXBs
+    ZS5jb20wCgYIKoZIzj0EAwIDSAAwRQIgfrwPqY56FgYp2zsvhVlie0cb99SfqBaU
+    GNQp9kx2g2QCIQDyY06Icz1zGit2vcUXVboHWVAS3abSIGrJZrK1gnRBwA==
+    -----END CERTIFICATE-----
+    """
+
+variable cut: String = """
+    -----BEGIN CERTIFICATE-----
+    MIIBpzCCAU2gAwIBAgIUWdUd9Lal8vtoxcu7yHt5dHgCwgUwCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPb25lLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA9vbmUuZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATH82zOBsE1mXvQIwuekmR4tS8VRO70ezAxc8cS
+    L00WvVuuWyD+
+    """
+
+variable second_is_damaged: String = """
+    -----BEGIN CERTIFICATE-----
+    MIIBpzCCAU2gAwIBAgIUWdUd9Lal8vtoxcu7yHt5dHgCwgUwCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPb25lLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA9vbmUuZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATH82zOBsE1mXvQIwuekmR4tS8VRO70ezAxc8cS
+    L00WvVuuWyD+/qQ8uhsKV8WlEAfQRJTjKHjKLkcm04wsfY9Po28wbTAdBgNVHQ4E
+    FgQU09SkDkrELkFrCHrmybfAq6lodhMwHwYDVR0jBBgwFoAU09SkDkrELkFrCHrm
+    ybfAq6lodhMwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg9vbmUuZXhhbXBs
+    ZS5jb20wCgYIKoZIzj0EAwIDSAAwRQIgfrwPqY56FgYp2zsvhVlie0cb99SfqBaU
+    GNQp9kx2g2QCIQDyY06Icz1zGit2vcUXVboHWVAS3abSIGrJZrK1gnRBwA==
+    -----END CERTIFICATE-----
+    -----BEGIN CERTIFICATE-----
+    MIIBpjCCAU2gAwIBAgIUEMdROv48C3RNHb1WAr9Uqwv1Mu0wCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPdHdvLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA90d28uZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBB!NCAATN8KZMw1CIduxzK2F3fvnf9k6ciB9HVeAw3+WZ
+    k9pjTkiN1GQtdi91hyLkdwKejkn44bV/a69k57DW186hNfyMo28wbTAdBgNVHQ4E
+    FgQU2nmx6jroUIHC0MZEP9a/sRh+wXIwHwYDVR0jBBgwFoAU2nmx6jroUIHC0MZE
+    P9a/sRh+wXIwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg90d28uZXhhbXBs
+    ZS5jb20wCgYIKoZIzj0EAwIDRwAwRAIgCXnmH9dD+axu8oRu9Q8Wb4pZ9eGgPgsy
+    M24h+I+UCyQCIHy/ROj/lmCUwMhIDb2tD4jaeHWYBPf6YuoEHIK1KM7X
+    -----END CERTIFICATE-----
+    """
+
+variable not_one: String = """
+    -----BEGIN CERTIFICATE-----
+    AAAA
+    -----END CERTIFICATE-----
+    """
+
+variable with_a_key: String = """
+    -----BEGIN CERTIFICATE-----
+    MIIBpzCCAU2gAwIBAgIUWdUd9Lal8vtoxcu7yHt5dHgCwgUwCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPb25lLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA9vbmUuZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATH82zOBsE1mXvQIwuekmR4tS8VRO70ezAxc8cS
+    L00WvVuuWyD+/qQ8uhsKV8WlEAfQRJTjKHjKLkcm04wsfY9Po28wbTAdBgNVHQ4E
+    FgQU09SkDkrELkFrCHrmybfAq6lodhMwHwYDVR0jBBgwFoAU09SkDkrELkFrCHrm
+    ybfAq6lodhMwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg9vbmUuZXhhbXBs
+    ZS5jb20wCgYIKoZIzj0EAwIDSAAwRQIgfrwPqY56FgYp2zsvhVlie0cb99SfqBaU
+    GNQp9kx2g2QCIQDyY06Icz1zGit2vcUXVboHWVAS3abSIGrJZrK1gnRBwA==
+    -----END CERTIFICATE-----
+    -----BEGIN PRIVATE KEY-----
+    AAAA
+    -----END PRIVATE KEY-----
+    """
+
+variable not_alone_on_its_line: String = """
+    -----BEGIN CERTIFICATE-----
+    MIIBpzCCAU2gAwIBAgIUWdUd9Lal8vtoxcu7yHt5dHgCwgUwCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPb25lLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA9vbmUuZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATH82zOBsE1mXvQIwuekmR4tS8VRO70ezAxc8cS
+    L00WvVuuWyD+/qQ8uhsKV8WlEAfQRJTjKHjKLkcm04wsfY9Po28wbTAdBgNVHQ4E
+    FgQU09SkDkrELkFrCHrmybfAq6lodhMwHwYDVR0jBBgwFoAU09SkDkrELkFrCHrm
+    ybfAq6lodhMwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg9vbmUuZXhhbXBs
+    ZS5jb20wCgYIKoZIzj0EAwIDSAAwRQIgfrwPqY56FgYp2zsvhVlie0cb99SfqBaU
+    GNQp9kx2g2QCIQDyY06Icz1zGit2vcUXVboHWVAS3abSIGrJZrK1gnRBwA==
+    -----END CERTIFICATE-----
+      -----BEGIN CERTIFICATE-----
+    MIIBpjCCAU2gAwIBAgIUEMdROv48C3RNHb1WAr9Uqwv1Mu0wCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPdHdvLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA90d28uZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATN8KZMw1CIduxzK2F3fvnf9k6ciB9HVeAw3+WZ
+    k9pjTkiN1GQtdi91hyLkdwKejkn44bV/a69k57DW186hNfyMo28wbTAdBgNVHQ4E
+    FgQU2nmx6jroUIHC0MZEP9a/sRh+wXIwHwYDVR0jBBgwFoAU2nmx6jroUIHC0MZE
+    P9a/sRh+wXIwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg90d28uZXhhbXBs
+    ZS5jb20wCgYIKoZIzj0EAwIDRwAwRAIgCXnmH9dD+axu8oRu9Q8Wb4pZ9eGgPgsy
+    M24h+I+UCyQCIHy/ROj/lmCUwMhIDb2tD4jaeHWYBPf6YuoEHIK1KM7X
+    -----END CERTIFICATE-----
+    """
+
+variable texts: List<String> = [
+    one,
+    several,
+    "",
+    "one.example.com",
+    "-----BEGIN CERTIFICATE-----",
+    cut,
+    second_is_damaged,
+    not_one,
+    with_a_key,
+    not_alone_on_its_line
+]
+
+variable said: String = texts.map(with = function (text: String): String {
+    return text.read()
+}).join(separator = " | ")
+
+match await Output.log(message = said) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable system: Tls = Tls.system()
+
+variable databases: List<Database> = [
+    Database(name = "books", tls = Maybe.Some(value = system)),
+    Database(name = "visits", tls = Maybe.None),
+    Database(name = "bills", tls = Maybe.Some(value = system))
+]
+
+variable described: String = databases.map(with = function (database: Database): String {
+    return database.describe()
+}).join(separator = " | ")
+
+match await Output.log(message = described) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable orders: Database = Database(name = "orders", tls = Maybe.None)
+
+variable last: String = match Tls.trusting(certificates = one) {
+    Result.Ok(ours: Tls) -> match await orders.secured(tls = ours) {
+        Result.Ok(text: String) -> text
+        Result.Error -> "not printed"
+    }
+    Result.Error(error: InvalidCertificateError) -> error.message()
+}
+
+return match await Output.log(message = last) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

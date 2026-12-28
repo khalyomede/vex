@@ -1,0 +1,27 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import InvalidCertificateError
+from vex import Map
+from vex import Nothing
+from vex import Result
+from vex import Stopwatch
+from vex import String
+from vex import Tls
+
+variable tls: Tls = Tls.system()
+variable made: Tls = Tls()
+variable from_file: Tls = Tls.trusting(path = "ours.pem")
+variable unknown: Tls = Tls.sytem()
+variable insecure: Tls = Tls.trusting_everything()
+variable forgotten: Tls = Tls.trusting(certificates = "")
+variable number: Result<Tls, InvalidCertificateError> = Tls.trusting(certificates = 12)
+variable shown: String = "${tls}"
+variable json: String = tls.to_json()
+variable same: Result<Nothing, AssertionError> = Assert.equal(actual = tls, expected = tls)
+variable names: Map<Tls, String> = Map<Tls, String>()
+variable stopwatch: Stopwatch = Tls.system()
+variable read: Tls = tls.system()
+
+return 0

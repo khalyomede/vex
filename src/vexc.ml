@@ -105,6 +105,11 @@
    vexc --run, setTimeout in the playground), so the other tasks go on; it gives Nothing.
    Clock.stopwatch() gives a Stopwatch, whose elapsed() is the Duration since then, on the
    clock of the sleeps, which never goes back.
+   Tls, which certificates a safe connection trusts: Tls.system(), those of the computer, or
+   Tls.trusting(certificates =), those of a text in the PEM form (a Result,
+   InvalidCertificateError). Nothing opens such a connection yet: tls_secure, here and in
+   src/runtime/tls_tasks.c, is what the HTTP client and Tcp will call. OpenSSL does the work,
+   and only programs that use Tls are linked with it.
    Dates and times (see there): Clock.now() gives an Instant, a point in time in
    microseconds, whose to_date_time(timezone =) gives a DateTime, a Date and a Time as clocks
    show them there; to_instant(timezone =) goes back, with a LocalTimeError for a time the
@@ -152,7 +157,8 @@
    RandomDecimalError (EmptyRangeError or OverflowError), DurationError
    (NegativeDurationError or OverflowError), FileSizeError (NegativeFileSizeError or
    OverflowError), InvalidDateError, InvalidTimeError, NegativePeriodError, PeriodError and
-   LocalTimeError (both above), and OutputError: a built-in
+   LocalTimeError (both above), InvalidCertificateError, TlsError (CertificateError,
+   TlsProtocolError, ConnectionLostError or TimeoutError), and OutputError: a built-in
    union of DiskFullError, BrokenPipeError and the other output errors. The errors of
    files and folders (file_errors), like FileNotFoundError, and their unions (file_unions).
    Projects: the program (platform console, module app) imports its other files with
@@ -2048,6 +2054,7 @@ type ty =
   | T_stop  (* what stops a server: a signal, or a test calling stop.now() *)
   | T_web_socket  (* a WebSocket's connection, given to its handler: receive, send, close *)
   | T_web_socket_room  (* the WebSockets that hear each other: join, broadcast *)
+  | T_tls  (* which certificates a safe connection trusts: Tls.system(), Tls.trusting(certificates = ...) *)
   | T_string
   | T_boolean
   | T_nothing
@@ -2280,6 +2287,7 @@ let rec show_ty = function
   | T_stop -> "Stop"
   | T_web_socket -> "WebSocket"
   | T_web_socket_room -> "WebSocketRoom"
+  | T_tls -> "Tls"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -2442,6 +2450,15 @@ let websocket_connect_errors =
     websocket_refused;
   ]
 
+(* Why certificates cannot be trusted, then why a connection is not safe, each value carrying
+   its message. *)
+let tls_errors =
+  [
+    ("InvalidCertificateError", "The certificates are not valid.");
+    ("CertificateError", "The certificate of the server is not trusted.");
+    ("TlsProtocolError", "The server does not speak TLS as it should.");
+  ]
+
 (* An origin, as a browser writes it in the Origin header: http or https, a host in
    lowercase, a port unless it is the usual one, and nothing after; or "null", from a page
    with no site, like a file. *)
@@ -2474,7 +2491,7 @@ let close_code_valid n = (n >= 1000L && n <= 1003L) || (n >= 1007L && n <= 1014L
 let close_reason_max = 123
 
 (* The built-in errors whose message is carried by each value. *)
-let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ [ fst websocket_refused; fst response_too_large ]
+let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ List.map fst tls_errors @ [ fst websocket_refused; fst response_too_large ]
 
 (* Built-in errors that hold no other error. *)
 let error_types =
@@ -2482,7 +2499,7 @@ let error_types =
   :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "NegativeDurationError" :: "NegativeFileSizeError" :: "TimeoutError"
   :: "InvalidDateError" :: "InvalidTimeError" :: "NegativePeriodError" :: List.map fst output_errors
   @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst json_body_errors @ List.map fst http_errors
-  @ List.map fst websocket_errors @ List.map fst websocket_connect_errors
+  @ List.map fst websocket_errors @ List.map fst websocket_connect_errors @ List.map fst tls_errors
 
 (* What message() says for each built-in error. An AssertionError carries its own. *)
 let builtin_messages =
@@ -2518,7 +2535,7 @@ let builtin_messages =
     ("SystemBuffersFullError", "The system has no buffer space left.");
     ("UnknownOutputError", "Writing to the output failed.");
   ]
-  @ file_errors @ input_errors @ json_errors @ json_body_errors @ http_errors @ websocket_errors @ websocket_connect_errors
+  @ file_errors @ input_errors @ json_errors @ json_body_errors @ http_errors @ websocket_errors @ websocket_connect_errors @ tls_errors
 
 (* The errors each function of files and folders can give, one union per function. *)
 let file_unions =
@@ -2894,7 +2911,8 @@ let builtin_unions =
       [ "InvalidUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "InvalidResponseError"; "ResponseTooLargeError"; "TimeoutError" ] );
     ("WebSocketError", List.map fst websocket_errors @ [ "TimeoutError" ]);
     ( "WebSocketConnectError",
-      [ "InvalidWebSocketUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "InvalidResponseError"; "WebSocketRefusedError"; "TimeoutError" ] ) ]
+      [ "InvalidWebSocketUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "InvalidResponseError"; "WebSocketRefusedError"; "TimeoutError" ] );
+    ("TlsError", [ "CertificateError"; "TlsProtocolError"; "ConnectionLostError"; "TimeoutError" ]) ]
   @ file_unions
 
 (* The names of dates and times: see Dates and times. *)
@@ -2902,11 +2920,11 @@ let date_names =
   [ "Date"; "Time"; "DateTime"; "Period"; "Instant"; "Month"; "Weekday"; "PeriodUnit"; "Timezone"; "MissingDayError"; "SkippedTimeError"; "RepeatedTimeError" ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
@@ -3042,7 +3060,7 @@ let map_inside (f : ty -> ty) = function
   | T_func (x, ps, r) -> let ps = List.map (fun (n, t) -> (n, f t)) ps in T_func (x, ps, f r)
   | ( T_integer | T_float | T_decimal | T_symbol | T_bytes | T_path | T_file | T_directory | T_file_size | T_duration | T_instant
     | T_stopwatch | T_line_reader | T_line | T_file_writer | T_input_reader | T_input_line | T_http_server | T_http_request | T_http_response
-    | T_stop | T_web_socket | T_web_socket_room | T_string | T_boolean | T_nothing | T_exit_code | T_error _ | T_union _
+    | T_stop | T_web_socket | T_web_socket_room | T_tls | T_string | T_boolean | T_nothing | T_exit_code | T_error _ | T_union _
     | T_oneof _ | T_enum _ | T_param _ | T_test | T_contract _ ) as t -> t
 
 (* The types written in a type, in order: K, then V, in Map<K, V>. *)
@@ -3461,6 +3479,7 @@ let static_functions = function
   | "Path" -> [ "from_parts" ]
   | "Bytes" -> [ "from_integers" ]
   | "Symbol" -> [ "from_codes" ]
+  | "Tls" -> [ "system"; "trusting" ]
   | _ -> []
 
 (* The functions of the values of a built-in type, by its name. *)
@@ -3703,6 +3722,7 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
   | "Stop" -> arity 0; T_stop
   | "WebSocket" -> arity 0; T_web_socket
   | "WebSocketRoom" -> arity 0; T_web_socket_room
+  | "Tls" -> arity 0; T_tls
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -4593,6 +4613,7 @@ let how_made u n =
   | "Boolean" -> "Write Boolean.True or Boolean.False."
   | "Instant" -> "The clock gives one: Clock.now(). A text too: \"2026-12-28T09:30:00Z\".to_instant()."
   | "Stopwatch" -> "The clock starts one: Clock.stopwatch()."
+  | "Tls" -> "Tls.system() trusts the certificates that the computer trusts, and Tls.trusting(certificates = ...) only those of a text."
   | "Maybe" -> "Write Maybe.Some(value = ...) or Maybe.None."
   | "Result" -> "Write Result.Ok(value = ...) or Result.Error(value = ...)."
   | "List" -> "A list is written with its items, like [1, 2], or List<Integer>() when it is empty."
@@ -5239,6 +5260,7 @@ and infer_desc ctx env e : Typed.desc * ty =
             | _ -> "Period(value = 1, unit = PeriodUnit.Months)"))
   | Call ("Instant", _) -> fail e.pos ("An Instant is not made from numbers. " ^ how_made ctx.unions "Instant")
   | Call ("Stopwatch", _) -> fail e.pos ("A Stopwatch is not made with values. " ^ how_made ctx.unions "Stopwatch")
+  | Call ("Tls", _) -> fail e.pos ("A Tls says which certificates are trusted. " ^ how_made ctx.unions "Tls")
   (* An HTTP server's settings. A port written in the code is checked here; one
      known only while running is checked when the server starts. *)
   | Call ("HttpServer", args) ->
@@ -5522,6 +5544,13 @@ and infer_desc ctx env e : Typed.desc * ty =
         (if List.exists (fun (t, name, _, _) -> show_ty t = n && name = m) methods then
            sprintf "%s is a function of %s values, so it is called on a value: %s.%s(...)." m n (snake_of n) m
          else sprintf "%s has no function \"%s\". %s" n m (how_made ctx.unions n))
+  (* Which certificates are trusted: those of the computer, or only those of a text. It is read
+     while running, like what a file holds, so it always gives a Result. *)
+  | Static ("Tls", "system", args) -> built_in ctx env e "Tls" "system" [] args T_tls
+  | Static ("Tls", "trusting", args) ->
+      built_in1 ctx env e "Tls" "trusting" ("certificates", T_string) args (T_result (T_tls, T_error "InvalidCertificateError"))
+  | Static ("Tls", m, _) ->
+      fail e.pos (did_you_mean m (static_functions "Tls") (sprintf "Tls has no function \"%s\". Available: Tls.system(), Tls.trusting(certificates = <String>)." m))
   (* A handler's answer: a text, a page, a value written as JSON, or bytes of a type it names. *)
   | Static ("HttpResponse", (("text" | "html") as m), args) ->
       built_in ctx env e "HttpResponse" m [ ("status", T_enum "HttpStatus"); ("content", T_string) ] args T_http_response
@@ -8539,6 +8568,10 @@ open Typed
 
    What the interpreter works on (see Running Vex code). *)
 
+(* The certificates that TLS trusts, and a safe connection: blocks of src/tls.c. *)
+type tls_trust
+type tls_link
+
 type input_node = { mutable state : input_state }
 
 and input_state =
@@ -8695,6 +8728,7 @@ and value =
   | V_stop of stop
   | V_web_socket of web_socket
   | V_web_socket_room of room
+  | V_tls of tls_trust option  (* the certificates trusted, or None for those of the computer *)
   | V_socket of Unix.file_descr  (* a server already listening, spawned: see Spawn *)
 
 (* Where the keys of a map or a set are: none while there are few, or before the first
@@ -9893,6 +9927,7 @@ and mangle = function
   | T_stop -> "Stop"
   | T_web_socket -> "WebSocket"
   | T_web_socket_room -> "WebSocketRoom"
+  | T_tls -> "Tls"
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -9936,6 +9971,7 @@ let rec c_type = function
   | T_stop -> "vex_Stop"
   | T_web_socket -> "vex_WebSocket"
   | T_web_socket_room -> "vex_WebSocketRoom"
+  | T_tls -> "vex_Tls"
   | T_boolean | T_nothing | T_exit_code -> "int"
   | T_error _ | T_union _ -> "VexError"
   | T_result _ as t -> mangle t
@@ -10285,6 +10321,9 @@ let several_tasks_runtime ~gives_turns =
   String.concat "" Runtime.[ tasks; waiting; spawn; (if gives_turns then turns else ""); channels; loop ]
 
 let runtime_after_loop = String.concat "" Runtime.[ process; join; assertions; concat ]
+
+(* Only in programs that can use TLS, since its C asks for OpenSSL: see needs_openssl. *)
+let tls_runtime = Runtime.tls ^ Runtime.tls_tasks
 
 (* Only in programs that use them, as is Runtime.symbols and Runtime.json. *)
 let http_runtime = String.concat "" Runtime.[ http; http_bodies; http_server; host_lookup; connecting; http_client ]
@@ -10829,6 +10868,8 @@ let common_types out =
       T_result (T_http_response, T_union "HttpError");
       T_result (T_http_request, T_error "InvalidHeaderError");
       T_result (T_string, T_error "NotUtf8TextError");
+      (* The same for TLS. *)
+      T_result (T_tls, T_error "InvalidCertificateError");
     ];
   let sockets = imports_sockets out.u in
   List.iter (fun (t, _, _, r) -> if (t <> T_web_socket && t <> T_web_socket_room) || sockets then need out r) methods;
@@ -10998,6 +11039,8 @@ let rec counted out t =
   | T_string | T_symbol | T_path | T_file | T_directory -> true
   (* They hold texts, or an open file. *)
   | T_line_reader | T_line | T_file_writer -> true
+  (* The certificates given, or none for those of the computer: see tls_tasks.c there. *)
+  | T_tls -> true
   (* A line read from the console, kept until no reader or line uses it. *)
   | T_input_reader | T_input_line -> true
   (* Requests, responses and stops are blocks of the runtime (see http.c there). *)
@@ -11119,6 +11162,7 @@ and share_fn out t =
      | T_line_reader -> "  vex_retain(a.source);\n"
      | T_line -> "  a.text = vex_share(a.text);\n  vex_retain(a.source);\n"
      | T_file_writer -> "  vex_retain(a.handle);\n"
+     | T_tls -> "  vex_retain(a.trust);\n"
      | T_input_reader | T_input_line -> "  vex_retain(a.node);\n"
      | T_test -> "  a.name = vex_share(a.name);\n  a.env = vex_share_env(a.env);\n"
      | T_result (v, e) -> sprintf "  if (a.ok) a.value = %s;\n  else a.error = %s;\n" (sharing out v "a.value") (sharing out e "a.error")
@@ -11197,6 +11241,7 @@ and release_fn out t =
     | T_line -> "  vex_release_text(a.text);\n  vex_release_lines(a.source);\n"
     (* The file is closed once its writer is no longer used. *)
     | T_file_writer -> "  if (vex_drop(a.handle)) vex_writer_end(a.handle);\n"
+    | T_tls -> "  if (vex_drop(a.trust)) vex_tls_trust_end(a.trust);\n"
     | T_input_reader | T_input_line -> "  vex_release_input(a.node);\n"
     | T_test -> "  vex_release_text(a.name);\n  vex_release_env(a.env);\n"
     | T_result (v, e) -> sprintf "  if (a.ok) { %s}\n  else { %s}\n" (releasing out v "a.value") (releasing out e "a.error")
@@ -11948,6 +11993,7 @@ and gen_static fn e n m args =
   | "Clock", "sleep", [ _ ] -> "0"
   | "Clock", "now", [] -> "vex_instant_now()"
   | "Clock", "stopwatch", [] -> "vex_now()"
+  | "Tls", "system", [] -> "vex_Tls_system()"
   | "Input", "lines", [] -> "vex_input_lines()"
   | "Random", "bytes", [ a ] -> sprintf "vex_random_bytes(%s)" (gen fn a.value)
   | "Random", "pick", [ a ] ->
@@ -11975,6 +12021,9 @@ and gen_static fn e n m args =
       let l = fresh fn and r = fresh fn in
       sprintf "({ vex_List_Integer %s = %s; __auto_type %s = vex_Symbol_from_codes(%s); %s%s; })" l (gen fn a.value) r l
         (release fn (T_list T_integer) l) r
+  | "Tls", "trusting", [ a ] ->
+      let text = fresh fn and r = fresh fn in
+      sprintf "({ const char *%s = %s; __auto_type %s = vex_Tls_trusting(%s); %s%s; })" text (gen fn a.value) r text (release fn T_string text) r
   | "Path", "from_parts", [ a ] ->
       let l = fresh fn and r = fresh fn in
       sprintf "({ vex_List_String %s = %s; __auto_type %s = vex_path_from_parts(%s.length, (const char **)%s.items); %s%s; })" l
@@ -13083,6 +13132,7 @@ let with_runtime out =
       (if uses [ "vex_String_length"; "vex_String_split"; "vex_String_to_symbols"; "vex_Symbol_codes"; "vex_Symbol_from_codes" ] then
          symbol_table_c () ^ Runtime.symbols
        else "");
+      (if uses [ "vex_tls_"; "vex_Tls_" ] then tls_runtime else "");
       (* The HTTP server and client, then WebSockets, after what they build on. *)
       (if sockets || uses [ "vex_http_"; "vex_HttpServer_"; "vex_HttpRequest_"; "vex_HttpResponse_"; "vex_HttpStatus_"; "vex_Stop_" ] then
          http_tables () ^ http_runtime
@@ -14074,6 +14124,102 @@ let output_error = function
   | e when fs_says (Unix.error_message e) "quota" -> "QuotaExceededError"
   | _ -> "UnknownOutputError"
 
+(* ---------- TLS, for vexc --run ----------
+
+   The same file of C as in compiled programs, src/runtime/tls.c, called through src/tls.c: it
+   decides who is trusted and what each error says. Only the waiting is written here, on the
+   tasks of vexc --run. The playground has no network, so no TLS either: what needs it stops
+   the program with No_network. *)
+
+let http_network = ref true
+
+exception No_network
+
+let no_network_message =
+  "The playground has no network: a server cannot listen, a request cannot be sent, and there is no TLS. Run this program with vexc on your computer."
+
+external tls_system : unit -> tls_trust = "vexc_tls_system"
+external tls_read_certificates : string -> tls_trust option = "vexc_tls_trusting"
+external tls_why : unit -> string = "vexc_tls_why"
+external tls_start : tls_trust -> Unix.file_descr -> string -> tls_link = "vexc_tls_start"
+external tls_said : unit -> int = "vexc_tls_said"
+external tls_shake : tls_link -> int = "vexc_tls_shake"
+external tls_read : tls_link -> Bytes.t -> int -> int -> int = "vexc_tls_read"
+external tls_write : tls_link -> string -> int -> int -> int = "vexc_tls_write"
+
+(* Says that the connection ends, and frees it: once, before its descriptor is closed. *)
+external tls_end : tls_link -> unit = "vexc_tls_end"
+
+(* Only the certificates of a text in the PEM form, or why they cannot be read. *)
+let tls_trusting certificates =
+  if not !http_network then raise No_network;
+  match tls_read_certificates certificates with Some trust -> Ok trust | None -> Error (tls_why ())
+
+(* What a step says, as numbered by the first enum of tls.c. An error is its name, then its
+   message. *)
+let tls_step = function
+  | 0 -> `Done
+  | 1 -> `Wait false
+  | 2 -> `Wait true
+  | 3 -> `Ended
+  | 5 -> `Failed ("CertificateError", tls_why ())
+  | 6 -> `Failed ("TlsProtocolError", tls_why ())
+  | _ -> `Failed ("ConnectionLostError", tls_why ())
+
+(* Waits until the connection can be read, or written, up to a time: whether it came first. *)
+let tls_wait fd ~write until =
+  steady_time () < until
+  && begin
+       wait_for (Socket (fd, write, until, None));
+       true
+     end
+
+(* Starts TLS on a connection that is open, to a host whose name its certificate must have, up
+   to a time: the connection to read and write from there, or why it is not safe. within is
+   what the time was made from, for the message. *)
+let tls_secure trust fd host ~within until =
+  let link = tls_start (match trust with Some trust -> trust | None -> tls_system ()) fd host in
+  let rec go step =
+    match tls_step step with
+    | `Done -> Ok link
+    | `Wait write ->
+        if tls_wait fd ~write until then go (tls_shake link)
+        else Error ("TimeoutError", sprintf "TLS was not ready within %s." (limit_text within))
+    | `Ended -> Error ("ConnectionLostError", "The connection ended before TLS was ready.")
+    | `Failed why -> Error why
+  in
+  match go (match tls_said () with 0 -> tls_shake link | failed -> failed) with
+  | Ok _ as secured -> secured
+  | Error _ as failed -> tls_end link; failed
+  | exception e -> tls_end link; raise e
+
+(* What comes on a safe connection, up to a time: how many bytes, 0 once the other side said
+   that it ends, None when the time came first, or why it was lost. *)
+let rec tls_read_until link fd until into at room =
+  match tls_read link into at room with
+  | 0 -> (
+      match tls_step (tls_said ()) with
+      | `Wait write -> if tls_wait fd ~write until then tls_read_until link fd until into at room else Ok None
+      | `Failed (_, why) -> Error why
+      | `Done | `Ended -> Ok (Some 0))
+  | n -> Ok (Some n)
+
+(* Sends a whole text on a safe connection, up to a time: whether it all left, or why the
+   connection was lost. *)
+let tls_write_until link fd until text =
+  let rec go at =
+    if at = String.length text then Ok true
+    else
+      match tls_write link text at (String.length text - at) with
+      | 0 -> (
+          match tls_step (tls_said ()) with
+          | `Wait write -> if tls_wait fd ~write until then go at else Ok false
+          | `Failed (_, why) -> Error why
+          | `Done | `Ended -> Error "The connection was lost: the other side ended it.")
+      | n -> go (at + n)
+  in
+  go 0
+
 (* ---------- HTTP, for vexc --run ----------
 
    The same server and client as the C runtime's (see http.c there), on OCaml's sockets: a
@@ -14081,13 +14227,6 @@ let output_error = function
    descriptors below 1024, so a server here takes about a thousand connections at once, and
    is full past that. The playground has no network: there, serving or
    sending stops the program with No_network. *)
-let http_network = ref true
-
-exception No_network
-
-let no_network_message =
-  "The playground has no network, so a server cannot listen and a request cannot be sent here. Run this program with vexc on your computer."
-
 let http_utf8 s = if String.is_valid_utf_8 s && not (String.contains s '\000') then Some s else None
 
 let http_hex c =
@@ -16645,6 +16784,14 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     (* The time of the computer, in whole microseconds. *)
     | "Clock", "now", [] -> V_instant (Int64.of_float (Unix.gettimeofday () *. 1e6))
     | "Clock", "stopwatch", [] -> V_stopwatch (steady_now ())
+    | "Tls", "system", [] -> V_tls None
+    | "Tls", "trusting", [ a ] -> (
+        match eval env a.value with
+        | V_string certificates -> (
+            match tls_trusting certificates with
+            | Ok trust -> V_ok (V_tls (Some trust))
+            | Error why -> V_error (V_message_error ("InvalidCertificateError", why)))
+        | _ -> failwith "Tls.trusting")
     (* Always through the scheduler, so even a sleep of 0 gives the other tasks a turn. *)
     | "Clock", "sleep", [ a ] ->
         let within = total_of (eval env a.value) in
@@ -17777,6 +17924,30 @@ let cc_level cc ~quick =
     "-O1 -foptimize-sibling-calls" ^ if known then " " ^ passes else ""
   end
 
+(* Whether a program's C includes OpenSSL, so it is built with it: only one that can use TLS
+   does. A text of the program never holds this line, since its line breaks are written "\\n". *)
+let needs_openssl c_code =
+  let line = "\n#include <openssl/ssl.h>\n" in
+  let rec from i =
+    match String.index_from_opt c_code i '\n' with
+    | None -> false
+    | Some i -> (i + String.length line <= String.length c_code && String.sub c_code i (String.length line) = line) || from (i + 1)
+  in
+  from 0
+
+(* What the C compiler is told to find OpenSSL 3, before the program's file then after it. On a
+   Mac, Homebrew keeps it apart from what compilers read by themselves. The compiler is asked
+   first whether it finds it, which takes a few milliseconds: its own errors would not say
+   what to install. *)
+let openssl_flags cc more =
+  let folder = List.find_opt (fun f -> Sys.file_exists (f ^ "/include/openssl/ssl.h")) [ "/opt/homebrew/opt/openssl@3"; "/usr/local/opt/openssl@3" ] in
+  let before = match folder with Some f -> sprintf "-I%s/include -L%s/lib " f f | None -> "" in
+  let asked = "printf '#include <openssl/opensslv.h>\\n#if OPENSSL_VERSION_MAJOR < 3\\n#error\\n#endif\\n'" in
+  if Sys.command (sprintf "%s | %s %s%s-E -x c - >/dev/null 2>&1" asked cc more before) = 0 then Ok (before, " -lssl -lcrypto")
+  else
+    Error
+      "This program can use TLS, which needs OpenSSL 3, and the C compiler does not find it. Install it: the package libssl-dev on Debian and Ubuntu, openssl@3 with Homebrew on a Mac."
+
 (* vexc main.vex: writes main.c next to it, then the program main. *)
 let compile_file file ~quick =
   try
@@ -17787,14 +17958,15 @@ let compile_file file ~quick =
     output_string oc c_code;
     close_out oc;
     let more = match Sys.getenv_opt "VEX_CFLAGS" with Some f when f <> "" -> f ^ " " | _ -> "" in
-    match c_compiler () with
+    let found = Result.bind (c_compiler ()) (fun cc -> Result.map (fun flags -> (cc, flags)) (if needs_openssl c_code then openssl_flags cc more else Ok ("", ""))) in
+    match found with
     | Error why ->
         prerr_endline why;
         exit 1
-    | Ok cc ->
+    | Ok (cc, (before, libraries)) ->
         (* -pthread: before glibc 2.34, the threads looking names up are in a library apart.
            -pipe: the assembler starts while the C is still being compiled. *)
-        exit (Sys.command (sprintf "%s -std=gnu11 %s -pipe -pthread %s-o %s %s -lm" cc (cc_level cc ~quick) more (Filename.quote base) (Filename.quote c_file)))
+        exit (Sys.command (sprintf "%s -std=gnu11 %s -pipe -pthread %s%s-o %s %s%s -lm" cc (cc_level cc ~quick) more before (Filename.quote base) (Filename.quote c_file) libraries))
   with
   | Compile_error (pos, msg) ->
       print_errors file [ (pos, msg) ];

@@ -22,6 +22,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 - [Tasks, stopping, channels and limits](#tasks-stopping-channels-and-limits)
 - [HTTP](#http)
 - [WebSockets](#websockets)
+- [TLS](#tls)
 - [Memory](#memory)
 - [Compiler and generated C](#compiler-and-generated-c)
 - [Tests, documentation and distribution](#tests-documentation-and-distribution)
@@ -219,6 +220,20 @@ All of 2026-12-28. How they work is in the [README](README.md#dates-and-times), 
 - `capacity` is how many texts wait in the whole room. When it is full, those still waiting for the oldest text are cut, so one slow reader cannot fill the memory.
 - Refused for now: sending to one person by name, until people using rooms ask for it. To answer first: what happens when two people join with the same name.
 
+## TLS
+
+All of 2026-12-28. How it works is in the [README](README.md#tls), and what it does not do yet at the end of [its spec](spec/0003-tls.md).
+
+- **OpenSSL 3, shared with the system.** A program gets its security fixes without being built again, and needs it where it runs. Refused: OpenSSL inside the program, which would keep an old one.
+- **Building `vexc` needs OpenSSL**, where it only needed OCaml. Refused: no TLS in `vexc --run`, against the rule that it does the same as a compiled program.
+- **Only programs that can use TLS are linked with it.** When it is missing, `vexc` says what to install.
+- **`Tls.system()` and `Tls.trusting(certificates = ...)`**: a program only says which certificates it trusts.
+- **Nothing turns the check of the certificate off.** Trusting the certificate of one server is enough to reach it, even when an authority that is not in the text signed it. Refused: an option for tests, which ends in real programs.
+- **`Tls.trusting` refuses what it cannot read**: a block that is no certificate, like a private key, and a first line that is not alone on its line. OpenSSL leaves out both in silence.
+- **The common name of a certificate is not looked at**, like in browsers: only its list of hosts. Refused: taking the name when there is no list, as OpenSSL does. The error says that the list is missing.
+- **The settings of the computer cannot loosen these rules**: what its `openssl.cnf` may change is set again, like the oldest version, or taking a connection that is cut for one that ended.
+- **`Tls.trusting` stops the program in the playground**, like `send`. Refused: reading certificates without OpenSSL there, a second reader for something of no use without a network.
+
 ## Memory
 
 - **Reference counting** (2026-12-19). Values never change, so none can point back to itself, and counting frees everything at once, with no pause. Refused: the Boehm garbage collector, even for a while, and the garbage collector once planned for 1.0.
@@ -235,7 +250,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
   - OCaml: 5 million additions into a list took 214 to 322 ms and 190 MB, against 6 ms and 43 MB in C;
   - LLVM's format: it would save 8 to 9 % of Clang's time at most, and lose portability and a runtime that people can read;
   - C++: the same programs, made valid C++ and built with Clang on a Mac, took 6 to 30 % longer to build (14 to 26 ms), for the same size and memory, and ran no faster. C++ also refuses some of the jumps that async functions resume with. Its `shared_ptr` is twice as large as a pointer, and its destructors run at the end of a block, not at the last use of a value. Not measured: GCC, and a runtime rewritten in C++ style.
-- **`vexc` is one executable, with no file beside it** (2026-12-26). The C runtime is in `src/runtime`, and `src/build.ml` puts it inside `vexc`.
+- **`vexc` is one executable, with no file beside it** (2026-12-26). The C runtime is in `src/runtime`, and `src/build.ml` puts it inside `vexc`. It uses the OpenSSL of the system: see [TLS](#tls).
 - **`CC` chooses the C compiler** (2026-12-26). Every test passes with GCC and with Clang.
 - **`--quick` is `-O1` with fewer passes, not `-O0`** (2026-12-25). At `-O0`, each call takes 2 to 3 times more stack, so a program could stop only in quick mode. Both modes must behave the same.
 - **To compile sooner, `vexc` writes less C** (2026-12-25): the time of GCC follows the size of the program it makes. Refused after measuring:
@@ -264,7 +279,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 The details are in the [specs](spec/README.md). These are the choices already made:
 
 - **Databases** (0.4, 2026-12-28): `Tcp` comes first, as a client only, with TLS under it. Then `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs PBKDF2 and an XOR on `Bytes`, so both are added. Replaced: one `Sql` type with a `SqlDriver`.
-- **`https://` and `wss://` in the clients** (0.4, 2026-12-28), right after TLS.
+- **`https://` and `wss://` in the clients** (0.4, 2026-12-28), now that TLS is there.
 - **`Secret`** (0.4, 2026-12-28) comes before `PostgreSql`: a password that starts as a `String` could only change by breaking programs.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.
 - **Fakes in tests**: `Test(...).with(fakes = [File.fake()])`, the same form for all of them.

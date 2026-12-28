@@ -1,0 +1,57 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Tls
+
+type Keeper {
+    certificates: String
+    tls: Tls
+}
+
+// Each round reads the certificates again: what the last one held is gone.
+function (keeper: Keeper) rounds(left: Integer): Result<String, OverflowError> {
+    return match left.equals(value = 0) {
+        Boolean.True -> Result.Ok(value = "read each time")
+        Boolean.False -> {
+            variable next: Integer = try left.minus(value = 1)
+
+            variable tls: Tls = match Tls.trusting(certificates = keeper.certificates) {
+                Result.Ok(ours: Tls) -> ours
+                Result.Error -> Tls.system()
+            }
+
+            return again Keeper(certificates = keeper.certificates, tls = tls).rounds(left = next)
+        }
+    }
+}
+
+variable one: String = """
+    -----BEGIN CERTIFICATE-----
+    MIIBpzCCAU2gAwIBAgIUWdUd9Lal8vtoxcu7yHt5dHgCwgUwCgYIKoZIzj0EAwIw
+    GjEYMBYGA1UEAwwPb25lLmV4YW1wbGUuY29tMCAXDTI2MTIyODEzMzkzNFoYDzIx
+    MjYxMjA0MTMzOTM0WjAaMRgwFgYDVQQDDA9vbmUuZXhhbXBsZS5jb20wWTATBgcq
+    hkjOPQIBBggqhkjOPQMBBwNCAATH82zOBsE1mXvQIwuekmR4tS8VRO70ezAxc8cS
+    L00WvVuuWyD+/qQ8uhsKV8WlEAfQRJTjKHjKLkcm04wsfY9Po28wbTAdBgNVHQ4E
+    FgQU09SkDkrELkFrCHrmybfAq6lodhMwHwYDVR0jBBgwFoAU09SkDkrELkFrCHrm
+    ybfAq6lodhMwDwYDVR0TAQH/BAUwAwEB/zAaBgNVHREEEzARgg9vbmUuZXhhbXBs
+    ZS5jb20wCgYIKoZIzj0EAwIDSAAwRQIgfrwPqY56FgYp2zsvhVlie0cb99SfqBaU
+    GNQp9kx2g2QCIQDyY06Icz1zGit2vcUXVboHWVAS3abSIGrJZrK1gnRBwA==
+    -----END CERTIFICATE-----
+    """
+
+variable keeper: Keeper = Keeper(certificates = one, tls = Tls.system())
+
+variable said: String = match keeper.rounds(left = 5000) {
+    Result.Ok(text: String) -> text
+    Result.Error(error: OverflowError) -> error.message()
+}
+
+return match await Output.log(message = said) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

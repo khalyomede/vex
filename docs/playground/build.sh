@@ -7,12 +7,13 @@ cp src/vexc.ml src/playground.ml src/clock.js "$work/"
 ocaml src/build.ml --runtime "$work/runtime.ml"
 cd "$work"
 # --effects=cps: a task pauses at an await with an OCaml 5 effect. js_of_ocaml warns about
-# two things the playground never reaches. Functions of unix are missing: they serve the
-# network, which it does not have, vexc --run's console, while its input comes from the
-# page, and replacing a file by a new one, while its files are in memory. And integers of
+# two things the playground never reaches. Functions of unix are missing, and those of
+# src/tls.c: they serve the network, which it does not have, vexc --run's console, while its
+# input comes from the page, and replacing a file by a new one, while its files are in
+# memory. And integers of
 # more than 32 bits are truncated: they are in the SHA-1 that opens a WebSocket, and in the
 # size of an HTTP body (100000000000000000). A new warning about anything else deserves a look.
-# -no-check-prims: ocamlc does not know the clock, which is in clock.js.
+# -no-check-prims: ocamlc does not know the clock, which is in clock.js, nor TLS.
 ocamlfind ocamlc -no-check-prims -package js_of_ocaml,unix -linkpkg runtime.ml vexc.ml playground.ml -o playground.byte
 js_of_ocaml --opt 3 --effects=cps clock.js playground.byte -o /work/docs/playground/vexc.js
 echo "Built docs/playground/vexc.js ($(wc -c < /work/docs/playground/vexc.js) bytes)."

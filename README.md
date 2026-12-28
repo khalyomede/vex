@@ -210,16 +210,18 @@ cd vex
 
 Building `vexc` needs OCaml 5.5 or newer: `ocamlopt -version` says which one you have. Homebrew has it. Debian 13 (5.3) and Ubuntu 26.04 (5.4) have an older one, so on them use [opam](https://ocaml.org/install), or [Docker Compose](#installation-using-docker-compose).
 
+It also needs OpenSSL 3, for [TLS](#tls), and so does the computer where `vexc` runs.
+
 - [Installation on macOS](#installation-on-macos)
 - [Installation on Debian/Ubuntu](#installation-on-debianubuntu)
 - [Installation on Windows WSL2](#installation-on-windows-wsl2)
 
 #### Installation on macOS
 
-Run this command to install OCaml using Homebrew:
+Run this command to install OCaml and OpenSSL using Homebrew:
 
 ```bash
-brew install ocaml
+brew install ocaml openssl@3
 ```
 
 Run this command to install the Xcode Command Line Tools, which bring the C compiler:
@@ -240,10 +242,10 @@ It writes `vexc` in this folder, one executable that needs no other file beside 
 
 The OCaml that Debian 13 and Ubuntu 26.04 install is too old, so it comes from opam, OCaml's package manager. To install neither, use [Docker Compose](#installation-using-docker-compose).
 
-Run this command to install opam, a C compiler, and what opam builds OCaml with:
+Run this command to install opam, a C compiler, OpenSSL, and what opam builds OCaml with:
 
 ```bash
-sudo apt install opam build-essential bubblewrap unzip
+sudo apt install opam build-essential bubblewrap unzip libssl-dev
 ```
 
 Then run these commands to install OCaml 5.5, which takes a few minutes:
@@ -493,6 +495,15 @@ CC=clang vexc main.vex
 
 A program does the same whichever compiles it: every test of Vex passes with GCC and with Clang. Measured on Linux, on an ARM processor, Clang compiles the larger programs in about two thirds of the time GCC takes, and they run a little faster. With `--quick`, GCC is the faster one.
 
+A program that uses [Tls](#tls) also needs OpenSSL 3, and `vexc` says so when the C compiler does not find it:
+
+| | To compile | Where it runs |
+| --- | --- | --- |
+| Debian and Ubuntu | `libssl-dev` | `libssl3t64`, or `libssl3` before Debian 13 and Ubuntu 24.04 |
+| Mac, with Homebrew | `openssl@3` | `openssl@3` |
+
+On Linux, `ca-certificates` holds the certificates that `Tls.system()` trusts.
+
 > [!NOTE]
 > When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are. A mistyped name comes with the closest one that exists, like `Output has no function "lgo". Did you mean 'log'?`
 
@@ -698,6 +709,7 @@ Every value has a type, and the compiler checks that each value is used as its t
   - [HTTP requests and responses](#http-requests-and-responses)
   - [WebSockets](#websockets)
     - [Rooms](#rooms)
+  - [TLS](#tls)
 - [Custom types](#custom-types)
 - [Functions in fields](#functions-in-fields)
 - [Check at instantiation (new)](#check-at-instantiation-new)
@@ -2156,6 +2168,42 @@ function (chat: Chat) answer(request: HttpRequest): HttpResponse {
 
 [Back to Types](#types)
 
+##### TLS
+
+TLS makes a connection safe: nobody between a program and a server can read or change what they say, and the server proves who it is with a certificate. A `Tls` says which certificates a program trusts. See its functions in [Tls](#tls-1).
+
+```typescript
+from vex import InvalidCertificateError
+from vex import Result
+from vex import String
+from vex import Tls
+
+// Those the computer trusts, like a browser does.
+variable tls: Tls = Tls.system()
+
+variable certificate: String = """
+  -----BEGIN CERTIFICATE-----
+  MIIBpzCCAU2gAwIBAgIUWdUd9Lal8vtoxcu7yHt5dHgCwgUwCgYIKoZIzj0EAwIw...
+  -----END CERTIFICATE-----
+  """
+
+// Only this one, for a server of your own, or a hosted database that gives one.
+variable ours: Result<Tls, InvalidCertificateError> = Tls.trusting(certificates = certificate)
+```
+
+> [!IMPORTANT]
+> No function opens a connection with a `Tls` yet. The first ones are `https://` in [HttpRequest](#httprequest) and the `Tcp` client: see the [roadmap](#roadmap). They will all follow the rules below.
+
+- **The certificate is always checked**: who signed it, its dates, and the name of the host. Nothing turns this off. To reach a server that signed its own certificate, trust this certificate.
+- **TLS 1.2 and 1.3 only.** The older versions are not safe.
+- **The hosts of a certificate are those of its list** (`subjectAltName`), like in a browser. Its common name is not looked at.
+- **A connection that is cut is an error**, never taken for the end of what the server says.
+- **A certificate that its authority took back** before its last day is still trusted: Vex does not ask for the lists of these.
+- **OpenSSL 3 does the work.** A program that uses `Tls` needs it where it is compiled, and where it runs: it follows the updates of the computer. The other programs do not need it.
+- The playground has no network: `Tls.trusting` stops the program with a message saying so.
+
+[Back to Types](#types)
+
 #### Custom types
 
 A type gives a name to a concept of your program, made of fields. Its name is written in `PascalCase`: capitalized words joined together, with only letters and digits and no `_`, like `ShoppingCart`. The same goes for contracts, unions, enumerables, their variants and type parameters.
@@ -3521,6 +3569,8 @@ variable message: String = match tea.take_from(stock = 2) {
 | `InvalidHeaderError` | A header given with [with_header](#with_header-httprequest) cannot be sent: see [HTTP errors](#http-errors). |
 | `WebSocketError` | A [WebSocket](#websockets) closed, or a wait on it lasted too long: see [WebSocket errors](#websocket-errors). |
 | `WebSocketConnectError` | A [WebSocketRequest](#websocketrequest) opened no WebSocket: see [WebSocket errors](#websocket-errors). |
+| `InvalidCertificateError` | A text given to [Tls.trusting](#trusting-tls) does not hold certificates, or holds something else: see [TLS errors](#tls-errors). |
+| `TlsError` | A connection cannot be made safe: see [TLS errors](#tls-errors). |
 
 Every error has a `message()`.
 
@@ -3708,6 +3758,21 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 | `InvalidResponseError` | The server's answer is not HTTP/1.x, stops before its end, or has more than 16 KB of headers or 256 of them. | `The server's answer is not valid HTTP.` |
 | `WebSocketRefusedError` | The server answered, but did not open the WebSocket. | `The server did not open a WebSocket: it answered with the status 403.` |
 | `TimeoutError` | The server did not accept within `within`. | `The WebSocket was not open within 5000 milliseconds.` |
+
+[Back to Error handling](#error-handling)
+
+#### TLS errors
+
+[Tls.trusting](#trusting-tls) gives an `InvalidCertificateError`, whose message says what is wrong in the text, like `The certificate number 2 is cut or damaged.`
+
+A `TlsError` says why a connection cannot be made safe with [TLS](#tls). No function gives one yet: the first ones come with `https://` and the `Tcp` client.
+
+| Error | When | Message, like |
+|---|---|---|
+| `CertificateError` | The certificate of the server is not trusted, is out of date, or is for another host. | `The certificate of db.example.com is out of date.` |
+| `TlsProtocolError` | The server only speaks a version of TLS older than 1.2, or does not speak TLS at all. | `The server does not speak TLS on this connection.` |
+| `ConnectionLostError` | The connection ended before it was safe. | `The connection ended before TLS was ready.` |
+| `TimeoutError` | It took longer than its limit. | `TLS was not ready within 5000 milliseconds.` |
 
 [Back to Error handling](#error-handling)
 
@@ -4336,6 +4401,7 @@ The functions of every built-in type.
 - [WebSocketRequest](#websocketrequest)
 - [WebSocketRoom](#websocketroom)
 - [Stop](#stop)
+- [Tls](#tls-1)
 - [JSON](#json)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
@@ -10082,6 +10148,62 @@ async function (stop: Stop) now(): Nothing
 
 [Back to API](#api)
 
+#### Tls
+
+Which certificates a program trusts, to open a safe connection: see [TLS](#tls). A `Tls` goes anywhere, like in a field or to a spawned task, and any number of connections can share it.
+
+- [system (Tls)](#system-tls)
+- [trusting (Tls)](#trusting-tls)
+
+> [!NOTE]
+> A Tls cannot be compared, and has no text and no JSON form.
+
+##### system (Tls)
+
+Trusts the certificates that the computer trusts, where OpenSSL finds them. They are read once, at the first connection.
+
+<!-- skip -->
+```typescript
+function Tls.system(): Tls
+```
+
+```typescript
+from vex import Tls
+
+variable tls: Tls = Tls.system()
+```
+
+- **On Linux**, the package `ca-certificates` gives them. Many small containers do not have it.
+- **On a Mac**, they come with the OpenSSL of Homebrew.
+- The variables `SSL_CERT_FILE` and `SSL_CERT_DIR` say where to find others, as for every program that uses OpenSSL.
+
+[Back to Tls](#tls-1)
+
+##### trusting (Tls)
+
+Trusts only the certificates of a text, and not those of the computer. The text is in the PEM form, the usual one, with one certificate or more. Fails with an `InvalidCertificateError` when the text has no certificate, when one of them is damaged, or when it holds something else, like a private key.
+
+<!-- skip -->
+```typescript
+function Tls.trusting(certificates: String): Result<Tls, InvalidCertificateError>
+```
+
+```typescript
+from vex import InvalidCertificateError
+from vex import Result
+from vex import Tls
+
+// Result.Error: "There is no certificate in the text: one starts with -----BEGIN CERTIFICATE-----."
+variable tls: Result<Tls, InvalidCertificateError> = Tls.trusting(certificates = "db.example.com")
+```
+
+- **Each certificate is trusted for itself**, whoever signed it: that of an authority, for every server it signs, or that of one server.
+- **What is written between the certificates is left out**: files often have comments there.
+
+[Back to Tls](#tls-1)
+
+[Back to API](#api)
+
 #### JSON
 
 A JSON text is read into your own types, and a value is written back as JSON, with nothing in between: `text.parse_json<Book>()` reads, `book.to_json()` writes. The body of an HTTP request or response is read the same way, with [`request.json<Book>()`](#json-httprequest) and [`response.json<Book>()`](#json-httpresponse). The compiler writes the reading and the writing of each type itself, from its fields, so a type that JSON cannot hold does not compile, and reading never guesses.
@@ -10224,69 +10346,68 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [TLS](spec/0003-tls.md): safe connections, for the types that use the network
-2. [ ] [`https://` and `wss://` in the clients](spec/0018-http-client-tls.md)
-3. [ ] [`Tcp` client](spec/0004-tcp.md): connections sending and receiving `Bytes`, with TLS
-4. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
-5. [ ] [SHA-256](spec/0006-sha-256.md)
-6. [ ] [HMAC](spec/0007-hmac.md)
-7. [ ] [Base64](spec/0008-base64.md)
-8. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
-9. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
-10. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
-11. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-12. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-13. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-14. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-15. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-16. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-17. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+1. [ ] [`https://` and `wss://` in the clients](spec/0018-http-client-tls.md)
+2. [ ] [`Tcp` client](spec/0004-tcp.md): connections sending and receiving `Bytes`, with TLS
+3. [ ] [More functions on `Bytes`](spec/0005-bytes-functions.md): reading and writing numbers on 2, 4 and 8 bytes, and taking a part
+4. [ ] [SHA-256](spec/0006-sha-256.md)
+5. [ ] [HMAC](spec/0007-hmac.md)
+6. [ ] [Base64](spec/0008-base64.md)
+7. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
+8. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
+9. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+10. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+11. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+12. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+13. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+14. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+15. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+16. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
 
 ### Later
 
-18. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-19. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-20. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-21. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-22. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-23. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-24. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-25. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-26. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-27. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-28. [ ] [Indented JSON](spec/0028-indented-json.md)
-29. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-30. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-31. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-32. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-33. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-34. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-35. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-36. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-37. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-38. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-39. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-40. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-41. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-42. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-43. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-44. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-45. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-46. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-47. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-48. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-49. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-50. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-51. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-52. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-53. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
-54. [ ] [JSON Lines](spec/0055-json-lines.md)
-55. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-56. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-57. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-58. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-59. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-60. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-61. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+17. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+18. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+19. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+20. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+21. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+22. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+23. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+24. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+25. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+26. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+27. [ ] [Indented JSON](spec/0028-indented-json.md)
+28. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+29. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+30. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+31. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+32. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+33. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+34. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+35. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+36. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+37. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+38. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+39. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+40. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+41. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+42. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+43. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+44. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+45. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+46. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+47. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+48. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+49. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+50. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+51. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+52. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
+53. [ ] [JSON Lines](spec/0055-json-lines.md)
+54. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+55. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+56. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+57. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+58. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+59. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+60. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
 
 [Back to summary](#summary)

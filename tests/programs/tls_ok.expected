@@ -1,0 +1,5 @@
+trusted | trusted | There is no certificate in the text: one starts with -----BEGIN CERTIFICATE-----. | There is no certificate in the text: one starts with -----BEGIN CERTIFICATE-----. | The certificate number 1 is cut or damaged. | The certificate number 1 is cut or damaged. | The certificate number 2 is cut or damaged. | The certificate number 1 is cut or damaged. | Only certificates go there, and the text also has a block named PRIVATE KEY. | A certificate starts with -----BEGIN CERTIFICATE-----, alone on its line, and one of the text does not.
+books, with TLS | visits, in plain text | bills, with TLS
+a task has it
+orders, with TLS
+exit 0

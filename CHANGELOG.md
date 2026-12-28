@@ -15,13 +15,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Durations added and taken away**: `pause.plus(value = ...)` and `pause.minus(value = ...)`.
 - **Durations and file sizes inside `"${...}"`**: `1 min 30 s`, `1.5 MB`.
 - **`Clock.stopwatch()`**, to measure how long something takes. The time does not depend on the clock of the computer, which can be corrected at any time.
+- **`Tls`**, which certificates a program trusts: `Tls.system()` for those of the computer, `Tls.trusting(certificates = ...)` for yours. It prepares the safe connections to come: no function opens one yet.
 
 ### Changed
 
 - **`duration.to_microseconds()` replaces `to_milliseconds()`**, which would now drop digits. Divide it by 1,000 to get milliseconds.
 - **`size.to_string()` replaces `size.to_text()`** on a `FileSize`. The text is the same.
 - **The longest `Duration` is 292,000 years**, instead of 292 million.
-- **New built-in names**: `Date`, `Time`, `DateTime`, `Instant`, `Period`, `PeriodUnit`, `Month`, `Weekday`, `Timezone`, `Stopwatch`, and the errors of dates and times. A type of yours with one of these names needs another one.
+- **New built-in names**: `Date`, `Time`, `DateTime`, `Instant`, `Period`, `PeriodUnit`, `Month`, `Weekday`, `Timezone`, `Stopwatch`, `Tls`, and the errors of dates and times and of TLS. A type of yours with one of these names needs another one.
+- **Building `vexc` needs OpenSSL 3**: `libssl-dev` on Debian and Ubuntu, `openssl@3` with Homebrew on a Mac. A program needs it too, but only when it uses `Tls`.
 - **`Integer` and `String` have new functions**: `to_month`, `to_date`, `to_time`, `to_date_time`, `to_instant` and `to_timezone`. A function of yours with one of these names needs another one.
 
 ### Fixed

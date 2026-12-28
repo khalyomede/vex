@@ -89,6 +89,10 @@
 #                                  within 10 seconds, about ten times what they need, so work
 #                                  that grows too fast fails. One named nested_... is deeply
 #                                  nested, and only given to vexc --lsp, which says so
+#   tests/tls                      connections made safe by TLS, which no program opens by
+#                                  itself yet: a server that plays each case, asked from C on
+#                                  the runtime vexc writes, then from OCaml on the tasks of
+#                                  vexc --run, which must print the same (see tls)
 #   README.md                      its samples, which must compile ("readme samples"): see
 #                                  samples, near the end of this file
 #
@@ -534,15 +538,27 @@ for dir in "$root"/tests/lsp/*/; do
   check "lsp $name" "$root/tests/lsp/$name.expected" "$work/l_$name" session.jsonl lsp
 done
 
-# page <folder> <file>: what the playground's Check and Run give for the program. The
-# compiler is built without its last line, which starts vexc when it is not in a browser.
+# vexc_module: vexc as a module, in $work/module, for the tests that call its functions. It is
+# built once, without its last line, which starts vexc when it is not in a browser.
+vexc_module() {
+  [ -f "$work/module/vexc.cmo" ] && return
+  mkdir "$work/module" \
+    && ocaml "$root/src/build.ml" --runtime "$work/module/runtime.ml" \
+    && grep -v '^let () = match Sys.backend_type' "$root/src/vexc.ml" > "$work/module/vexc.ml" \
+    && (cd "$work/module" && ocamlc -c "$root/src/clock.c" && ocamlc -c "$root/src/tls.c" && ocamlc -I +unix -c runtime.ml vexc.ml 2>&1)
+}
+
+# with_vexc <file.ml> <program>: builds a program that calls vexc.
+with_vexc() {
+  vexc_module
+  ocamlc -custom -I +unix -I "$work/module" unix.cma "$work/module/clock.o" "$work/module/tls.o" \
+    runtime.cmo vexc.cmo "$1" -cclib -lssl -cclib -lcrypto -o "$2" 2>&1
+}
+
+# page <folder> <file>: what the playground's Check and Run give for the program.
 page() {
   if [ ! -x "$work/page/page" ]; then
-    mkdir "$work/page" && cp "$root/tests/playground/page.ml" "$work/page/" \
-      && ocaml "$root/src/build.ml" --runtime "$work/page/runtime.ml" \
-      && grep -v '^let () = match Sys.backend_type' "$root/src/vexc.ml" > "$work/page/vexc.ml" \
-      && cp "$root/src/clock.c" "$work/page/" \
-      && (cd "$work/page" && ocamlc -custom -I +unix unix.cma clock.c runtime.ml vexc.ml page.ml -o page 2>&1)
+    mkdir "$work/page" && cp "$root/tests/playground/page.ml" "$work/page/" && with_vexc "$work/page/page.ml" "$work/page/page"
   fi
   (cd "$1" && "$work/page/page" "$2" 2>&1)
 }
@@ -552,6 +568,50 @@ for file in "$root"/tests/playground/*.vex; do
   mkdir "$work/w_$name" && cp "$file" "$work/w_$name/"
   check "playground $name" "${file%.vex}.expected" "$work/w_$name" "$name.vex" page
 done
+
+# tls <folder> <file>: connections made safe, on the C runtime then on the tasks of vexc
+# --run, which must say the same: server.c plays each case, with certificates it makes. The
+# computer trusts its authority, then nobody. Then what vexc says when OpenSSL is missing, and
+# which programs need it.
+tls() {
+  cd "$1" || return
+  (VEX_WHOLE_RUNTIME=1 vexc "$2" 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o compiled compiled.c -pthread -lssl -lcrypto -lm 2>&1 | grep error) &
+  cc -Wall -Werror -o server server.c -lssl -lcrypto 2>&1 &
+  with_vexc run.ml run &
+  wait
+  mkdir asked && cd asked || return
+  timeout 60 ../server &
+  server=$!
+  tries=0
+  while [ ! -f cases ] && [ $tries -lt 200 ]; do sleep 0.05; tries=$((tries + 1)); done
+  export SSL_CERT_FILE="$PWD/authority.pem" SSL_CERT_DIR=/nowhere
+  for how in compiled run; do
+    echo "== $how =="
+    if [ $how = compiled ]; then set -- 6; else set --; fi
+    VEX_LEAKS="$work/alive" timeout 30 ../$how "$@" 2>&1
+    echo "exit $?"
+    [ $how = compiled ] && echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
+  done
+  grep "^trusted by the computer" cases > one && mv one cases
+  for how in compiled run; do
+    echo "== $how, on a computer that trusts nobody =="
+    SSL_CERT_FILE=/nowhere timeout 30 ../$how 2>&1
+  done
+  kill "$server"
+  cd ..
+  echo "== without OpenSSL =="
+  rm main && CC="cc -nostdinc" vexc main.vex 2>&1
+  echo "vexc: exit $?"
+  if [ -e main ]; then echo "there is a program"; fi
+  echo "== which programs need it =="
+  printf 'platform console\n\nreturn 0\n' > none.vex
+  for name in main none; do
+    vexc $name.vex 2>&1
+    if grep -q "libssl" $name; then echo "$name.vex: yes"; else echo "$name.vex: no"; fi
+  done
+}
+copied "$root/tests/tls/" "$work/tls"
+check "tls" "$root/tests/tls.expected" "$work/tls" main.vex tls
 
 # long <folder> <file>: what the compiler says of the program program.awk writes, in each way
 # to use it, with a small stack and little time (exit 124: too slow).

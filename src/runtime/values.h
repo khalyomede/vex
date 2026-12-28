@@ -1,7 +1,7 @@
 /* The C form of Vex's values, but those that depend on the program, like Result<T, E> and
    List<T>, whose types generate writes (see c_type): the header in front of every value on
    the heap (see memory.c), the texts written in the code, which carry one too, errors,
-   decimals, bytes, maps, and what files, the console, HTTP and WebSockets give.
+   decimals, bytes, maps, and what files, the console, HTTP, WebSockets and TLS give.
    Needs: system.h. */
 #include "system.h"
 
@@ -28,3 +28,4 @@ typedef struct vex_HttpRes *vex_HttpResponse;
 typedef struct vex_StopCell *vex_Stop;
 typedef struct vex_WsCell *vex_WebSocket;
 typedef struct vex_WsRoomCell *vex_WebSocketRoom;
+typedef struct { struct vex_TlsTrust *trust; } vex_Tls;

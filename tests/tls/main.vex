@@ -1,0 +1,7 @@
+platform console
+
+from vex import Tls
+
+variable tls: Tls = Tls.system()
+
+return 0

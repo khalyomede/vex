@@ -29,7 +29,8 @@ enum {
   VEX_KIND_WebSocketClosedError, VEX_KIND_WebSocketProtocolError,
   VEX_KIND_WebSocketRefusedError, VEX_KIND_InvalidDateError, VEX_KIND_InvalidTimeError,
   VEX_KIND_NegativePeriodError, VEX_KIND_MissingDayError, VEX_KIND_SkippedTimeError,
-  VEX_KIND_RepeatedTimeError,
+  VEX_KIND_RepeatedTimeError, VEX_KIND_InvalidCertificateError, VEX_KIND_CertificateError,
+  VEX_KIND_TlsProtocolError,
 };
 static int vex_output_error_kind(int code) { return code; }
 static const char *vex_error_message(VexError e) { return e.payload; }
@@ -49,6 +50,7 @@ RESULT(Symbol, const char *);
 RESULT(Bytes, vex_Bytes);
 RESULT(Path, const char *);
 RESULT(FileWriter, vex_FileWriter);
+RESULT(Tls, vex_Tls);
 LIST(String);
 LIST(Symbol);
 LIST(Integer);

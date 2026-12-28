@@ -1,4 +1,4 @@
-(* Builds vexc, the Vex compiler, with nothing more than OCaml. From the repository's folder:
+(* Builds vexc, the Vex compiler, with OCaml and OpenSSL. From the repository's folder:
 
      ocaml src/build.ml                          writes vexc in this folder
      ocaml src/build.ml /usr/local/bin/vexc      writes it there instead
@@ -11,7 +11,7 @@
    src/runtime/check): Runtime leaves out all that, up to the first empty line.
 
    Runtime.timezone_clocks is src/timezones.txt, the clocks of each timezone (see tools/timezones.py).
-   src/clock.c is no part of the programs: it is C that vexc itself calls. *)
+   src/clock.c and src/tls.c are no part of the programs: they are C that vexc itself calls. *)
 
 let stop why =
   prerr_endline why;
@@ -43,15 +43,39 @@ let runtime () =
   String.concat "" (List.map (fun file -> text (Filename.remove_extension file) (after_head file (read (folder / file)) 0)) files)
   ^ text "timezone_clocks" (read (source / "timezones.txt"))
 
+(* What finds OpenSSL: on a Mac, Homebrew keeps it apart from what C compilers read by
+   themselves. *)
+let openssl_headers, openssl_libraries =
+  match List.find_opt (fun folder -> Sys.file_exists (folder / "include/openssl/ssl.h")) [ "/opt/homebrew/opt/openssl@3"; "/usr/local/opt/openssl@3" ] with
+  | Some folder -> ([ "-ccopt"; "-I" ^ folder / "include" ], [ "-ccopt"; "-L" ^ folder / "lib" ])
+  | None -> ([], [])
+
+(* Said here, instead of by the errors of the C compiler. *)
+let check_openssl work =
+  let probe = work / "probe.c" in
+  write probe "#include <openssl/opensslv.h>\n#if OPENSSL_VERSION_MAJOR < 3\n#error\n#endif\n";
+  let ask = Filename.quote_command "ocamlopt" ~stdout:Filename.null ~stderr:Filename.null (openssl_headers @ [ "-c"; probe; "-o"; work / "probe.o" ]) in
+  let found = Sys.command ask = 0 in
+  Array.iter (fun file -> Sys.remove (work / file)) (Sys.readdir work);
+  if not found then begin
+    Sys.rmdir work;
+    stop
+      "Building vexc needs OpenSSL 3, for TLS, and the C compiler does not find it. Install it: the package libssl-dev on Debian and Ubuntu, openssl@3 with Homebrew on a Mac."
+  end
+
 let build vexc =
   let work = Filename.temp_dir "vexc" "" in
+  check_openssl work;
   write (work / "runtime.ml") (runtime ());
   (* Compiled there, so nothing else is left in src; its errors still name the file itself. *)
   write (work / "vexc.ml") (Printf.sprintf "# 1 %S\n%s" (source / "vexc.ml") (read (source / "vexc.ml")));
   let ocamlopt arguments = Sys.command (Filename.quote_command "ocamlopt" arguments) = 0 in
   let built =
     ocamlopt [ "-c"; source / "clock.c"; "-o"; work / "clock.o" ]
-    && ocamlopt [ "-I"; "+unix"; "-I"; work; "unix.cmxa"; work / "clock.o"; work / "runtime.ml"; work / "vexc.ml"; "-o"; vexc ]
+    && ocamlopt (openssl_headers @ [ "-c"; source / "tls.c"; "-o"; work / "tls.o" ])
+    && ocamlopt
+         (openssl_libraries
+         @ [ "-I"; "+unix"; "-I"; work; "unix.cmxa"; work / "clock.o"; work / "tls.o"; work / "runtime.ml"; work / "vexc.ml"; "-cclib"; "-lssl"; "-cclib"; "-lcrypto"; "-o"; vexc ])
   in
   Array.iter (fun file -> Sys.remove (work / file)) (Sys.readdir work);
   Sys.rmdir work;
