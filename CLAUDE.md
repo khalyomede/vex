@@ -63,6 +63,7 @@ sh docs/playground/examples.sh
 - `src/runtime`: the C runtime, a file for each subject. `src/build.ml` puts it inside `vexc`.
 - `src/timezones.txt`: the clocks of each timezone, made by `tools/timezones.py`, which says how.
 - `src/playground.ml`: what the playground's page calls.
+- `tools/checks`: scripts that run every test in 8 parts at once (`verify.sh`), run the programs of the tests on a Mac (`mac.py`), and compare the C written by two versions of `vexc` (`c_of.sh`). The start of each says how to use it.
 - `tests`: the start of `tests/run.sh` explains each folder, and what the names of tests mean, like `loop_...`.
 - `examples`: programs shown in the README and the playground.
 - `editors/vscode`: the VS Code extension.

@@ -234,6 +234,12 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 - **`vexc` is one executable, with no file beside it** (2026-12-26). The C runtime is in `src/runtime`, and `src/build.ml` puts it inside `vexc`.
 - **`CC` chooses the C compiler** (2026-12-26). Every test passes with GCC and with Clang.
 - **`--quick` is `-O1` with fewer passes, not `-O0`** (2026-12-25). At `-O0`, each call takes 2 to 3 times more stack, so a program could stop only in quick mode. Both modes must behave the same.
+- **To compile sooner, `vexc` writes less C** (2026-12-25): the time of GCC follows the size of the program it makes. Refused after measuring:
+  - `-fno-inline-functions`: 25 % less time, but programs up to 40 % slower;
+  - leaving out some passes of `-O2`: 20 % less time, but channels about 10 % slower, and larger small programs;
+  - `-flto` in parallel: it needs `make`, and is slower without it;
+  - `-fno-tree-sra` in `--quick`: each call takes twice as much stack;
+  - the C of one program split in several files.
 - **`vexc --run`, compiled programs and the playground give the same output and exit code.** One interpreter runs programs and checks constructors (2026-12-25).
 - **`vexc --run` waits with `select`**, so it holds about 1,000 connections (2026-12-21). It is for trying programs. Compiled ones use epoll or kqueue.
 - **The language server is the compiler** (2026-12-19), with `vexc --lsp`, never a second implementation.
