@@ -291,6 +291,7 @@ The details are in the [specs](spec/README.md). These are the choices already ma
 
 - **Databases** (0.4, 2026-12-28): `Tcp` comes first, as a client only, with TLS under it. Then `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs PBKDF2 and an XOR on `Bytes`, so both are added. Replaced: one `Sql` type with a `SqlDriver`.
 - **`Secret`** (0.4, 2026-12-28) comes before `PostgreSql`: a password that starts as a `String` could only change by breaking programs.
+- **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4, after `PostgreSql`, which decides how `vexc` holds a type written in Vex. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.
 - **Fakes in tests**: `Test(...).with(fakes = [File.fake()])`, the same form for all of them.
 - **Profiler, then debugger** (2026-12-25): the profiler on compiled programs, since true memory needs them, and the debugger on `--run`, since stepping needs the interpreter.
