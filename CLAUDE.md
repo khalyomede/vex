@@ -75,6 +75,6 @@ sh docs/playground/examples.sh
 - A program does the same compiled, with `--run` and in the playground: a change in one is made in the others, with a test.
 - Compiled programs free everything they allocate. The tests check it.
 - `.vex` files are indented with 4 spaces, as `vexc --format` writes them. The samples of the README have 2 spaces on purpose.
-- The samples of the README compile. `<!-- skip -->` before a sample leaves it out, and `<!-- error -->` marks one that must not compile.
+- The samples of the README compile, and the test `readme` checks them. `<!-- skip -->` before a sample leaves it out, and `<!-- error -->` marks one that must not compile. A sample may store a `Result` it never reads, to stay short.
 - The documentation and the messages are in simple English, with short sentences.
 - `main.vex` at the root is a file to try things: never commit it.

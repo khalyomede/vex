@@ -89,6 +89,8 @@
 #                                  within 10 seconds, about ten times what they need, so work
 #                                  that grows too fast fails. One named nested_... is deeply
 #                                  nested, and only given to vexc --lsp, which says so
+#   README.md                      its samples, which must compile ("readme samples"): see
+#                                  samples, near the end of this file
 #
 # A test that is a folder may need links: its file links.txt has one per line, like
 # "data/loop ." for a link data/loop to the folder holding it. They are made in the copy
@@ -590,6 +592,69 @@ for file in "$root"/tests/long/*.awk; do
   mkdir "$work/g_$name" && cp "$file" "$work/g_$name/program.awk"
   check "long $name" "${file%.awk}.expected" "$work/g_$name" main.vex long
 done
+
+# samples <folder> <file>: the samples of the README that are wrong, each with its line there
+# and what vexc says. One after "<!-- skip -->" is left out, and one after "<!-- error -->"
+# must not compile. Each is a program of its own, given the start and the end it leaves out,
+# and formatted, since the README has 2 spaces on purpose. Many only show a call, and store
+# what it gives without reading it: this is the one mistake a sample may have.
+samples() {
+  cd "$1" || return
+  PATH="$work/no_cc:$PATH"
+  awk '
+    !inside && /^```typescript$/ {
+      inside = 1; code = ""; starts = 0; ends = 0; module = 0
+      kind = before == "<!-- error -->" ? "error" : "sample"
+      skipped = before == "<!-- skip -->"
+      file = kind "_" NR ".vex"
+      next
+    }
+    inside && /^```$/ {
+      inside = 0
+      if (!skipped) {
+        if (!starts) print "platform console\n" > file
+        print code > file
+        if (!ends && !module) print "return 0" > file
+        close(file)
+      }
+    }
+    inside {
+      if (/^platform /) starts = 1
+      if (/^module /) starts = module = 1
+      if (/^return /) ends = 1
+      code = code $0 "\n"
+    }
+    { before = $0 }
+  ' "$2"
+  tried=0
+  for file in sample_*.vex error_*.vex; do
+    [ -f "$file" ] || continue
+    tried=$((tried + 1))
+    line=${file#*_}
+    vexc --format "$file" > /dev/null 2>&1
+    said=$(vexc "$file" 2>&1)
+    code=$?
+    # Each error is its place, then its message, and an empty line before the next one.
+    if [ $code -eq 1 ]; then
+      said=$(printf '%s\n' "$said" | awk '
+        BEGIN { RS = ""; FS = "\n"; ORS = "\n\n" }
+        $2 ~ /^"[^"]*" is never read, so / || /^[0-9]+ errors\.$/ { next }
+        { print }')
+      if [ -z "$said" ]; then code=0; fi
+    fi
+    case "$file" in
+      sample_*) wanted=0 wrong="does not compile" ;;
+      *) wanted=1 wrong="must not compile" ;;
+    esac
+    if [ $code -ne $wanted ]; then
+      echo "== README.md:${line%.vex} $wrong (exit $code)"
+      if [ -n "$said" ]; then echo "$said"; fi
+    fi
+  done
+  if [ $tried -eq 0 ]; then echo "The README has no sample."; else echo "Every sample was tried."; fi
+}
+mkdir "$work/readme" && cp "$root/README.md" "$work/readme/"
+check "readme samples" "$root/tests/readme.expected" "$work/readme" README.md samples
 
 mkdir "$work/examples" && cp "$root"/examples/*.vex "$work/examples/"
 for name in main booleans functions lists longitude yield contracts; do

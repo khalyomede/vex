@@ -252,7 +252,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 ## Tests, documentation and distribution
 
 - **The tests live in the repository**, in `tests/`, and each program runs compiled and with `--run`.
-- **The README is the documentation**, and its samples compile. `<!-- skip -->` leaves one out, and `<!-- error -->` marks one that must fail.
+- **The README is the documentation**, and its samples compile: a test tries each of them (2026-12-28). `<!-- skip -->` leaves one out, and `<!-- error -->` marks one that must fail. A sample may store a `Result` or a `Maybe` it never reads, the one mistake the test lets pass: handling it each time would hide what the sample shows.
 - **The roadmap only lists what is left** (2026-12-24), one short line for each item (2026-12-28). What a finished feature does belongs to its own section.
 - **Each item of the roadmap has a spec**, in [spec](spec/README.md) (2026-12-28), like `spec/0004-tcp.md`. It is reviewed before any code is written. Its number never changes, even when the roadmap does.
 - **Two versions in the roadmap, 0.4 and later** (2026-12-28). Replaced: a list for each of 0.5, 1.0, 1.1 and 2.0.
