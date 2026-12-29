@@ -23,6 +23,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 
 type App {
     name: String
@@ -49,7 +50,7 @@ async function (app: App) answer(request: HttpRequest): HttpResponse {
 }
 
 type Client {
-    base: String
+    base: Url
 }
 
 // The status and the text that came back, or why nothing did.
@@ -69,29 +70,29 @@ function (client: Client) describe(answer: Result<HttpResponse, HttpError>): Str
     }
 }
 
-async function (client: Client) get(path: String): Result<Nothing, OutputError> {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+async function (client: Client) get(url: Url): Result<Nothing, OutputError> {
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 
     return await Output.log(message = client.describe(answer = answer))
 }
 
-async function (client: Client) post(path: String, text: String): Result<Nothing, OutputError> {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Post, url = "${client.base}${path}", body = text.to_bytes()).send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+async function (client: Client) post(url: Url, text: String): Result<Nothing, OutputError> {
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Post, url = url, body = text.to_bytes()).send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 
     return await Output.log(message = client.describe(answer = answer))
 }
 
 async function (client: Client) run(): Result<Nothing, OutputError> {
-    try await client.get(path = "/hello?name=ada")
-    try await client.get(path = "/hello")
-    try await client.get(path = "/caf%C3%A9")
-    try await client.post(path = "/echo", text = "ping")
+    try await client.get(url = client.base.with_path(segments = ["hello"]).with_query(values = ["name": "ada"]))
+    try await client.get(url = client.base.with_path(segments = ["hello"]))
+    try await client.get(url = client.base.with_path(segments = ["café"]))
+    try await client.post(url = client.base.with_path(segments = ["echo"]), text = "ping")
 
     // Over max_body_size: the server answers 413 itself.
-    try await client.post(path = "/echo", text = "a body longer than sixteen bytes")
+    try await client.post(url = client.base.with_path(segments = ["echo"]), text = "a body longer than sixteen bytes")
 
     // A key given twice in the query: 400, before the handler.
-    return await client.get(path = "/hello?name=ada&name=bob")
+    return await client.get(url = Url(value = "http://127.0.0.1:18080/hello?name=ada&name=bob"))
 }
 
 variable app: App = App(name = "vex")
@@ -102,7 +103,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return await app.answer(request = request)
 })
 
-match await Client(base = "http://127.0.0.1:18080").run() {
+match await Client(base = Url(value = "http://127.0.0.1:18080")).run() {
     Result.Ok -> Nothing
     Result.Error -> Nothing
 }

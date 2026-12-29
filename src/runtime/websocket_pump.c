@@ -26,7 +26,7 @@ static void vex_ws_framed(vex_WebSocket ws) {
     if (ws->control_len >= 2) {
       code = ws->control[0] << 8 | ws->control[1];
       if (!vex_ws_code_ok(code)) return vex_ws_fail(ws, 1002, "sent a close with a code that is not one");
-      reason = vex_http_utf8((const char *)ws->control + 2, (size_t)ws->control_len - 2);
+      reason = vex_utf8_text((const char *)ws->control + 2, (size_t)ws->control_len - 2);
       if (!reason) return vex_ws_fail(ws, 1007, "sent a close whose reason is not a text");
     }
     ws->close_got = 1;
@@ -39,7 +39,7 @@ static void vex_ws_framed(vex_WebSocket ws) {
     if (ws->why) {
       /* This side closed it: what still comes is dropped. */
     } else if (text) {
-      ws->text = vex_http_utf8(ws->msg ? ws->msg : "", ws->msg_len);
+      ws->text = vex_utf8_text(ws->msg ? ws->msg : "", ws->msg_len);
       if (!ws->text)
         return vex_ws_fail(ws, 1007, ws->msg_len && memchr(ws->msg, 0, ws->msg_len) ? "sent a text holding the byte 0, which no String holds" : "sent a text that is not valid UTF-8");
       ws->ready = VEX_WS_TEXT;

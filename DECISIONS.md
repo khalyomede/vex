@@ -267,10 +267,25 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 - What the program wrote is never dropped, changed or sent elsewhere in silence. A 303 makes a `GET`, as the standard says. The rest is a `RedirectError`: a 301 or a 302 on a `POST`, which clients read in two ways, `https` to `http`, and a header `authorization` or `cookie` for another server. Refused: dropping these headers in silence, as most clients do.
 - A `WebSocketRequest` never follows one.
 
+**URLs** (2026-12-29)
+
+How they work is in the [README](README.md#urls), and why in [their spec](spec/0070-url.md).
+
+- **`Url` is one type**, for the URL of a request, of a WebSocket and of `origins`, with its scheme as an enumerable, `UrlScheme`. It is checked once, where the text comes in. Refused: a `String`, where a value can change the request, and two types, `HttpUrl` and `WebSocketUrl`, with the same functions.
+- **`with_path`, `with_query` and `from_parts` write the values**, and a text with a value inside does not compile, like for [SQL queries](#sql-queries). Refused: a function that only encodes a text, which can be forgotten.
+- **The wrong scheme does not compile when the URL is written in the request**, and is a `UrlSchemeError` otherwise. A request that a server received gives this error too when it is sent, since it has no URL.
+- **`with_path` and `with_query` replace.** Adding to them would be another function, once it is needed.
+- **A segment `.` or `..` is written `%2E` or `%2E%2E`.** Many servers read it as `..` all the same, and the README says so. Refused: an error for these two, which would make `with_path` give a `Result` for everyone.
+- **The host has ASCII letters only.** Changing `été.com` to its form in `xn--` needs large tables, and lets a name look like another one. The message says which form to write.
+- **No user name and no password**, as before: URLs end in logs.
+- **Bytes that are no text are refused**, like `%FF`. Otherwise reading a path would give a `Result` each time.
+- **`query()` gives a `DuplicateKeyError`** when a name comes twice. `query()` of an `HttpRequest` cannot fail, since a server answers 400 to such a request before the handler. For a request that the program makes, it gives an empty map then, and the README says so.
+- **It is not the type of a column in a database**, for now, like [`Port`](#tcp).
+
 ## WebSockets
 
 - **`receive` gives a union**, `WebSocketText` or `WebSocketBytes` (2026-12-21).
-- **`origins` is a required list**, with exact values and no `"*"`.
+- **`origins` is a required list of [`Url`](#http)**, with no `"*"`. An origin is compared by its scheme, its host and its port, which is what an origin is (2026-12-29). A path is refused when the origin is written in the list, and not looked at otherwise, since an `HttpResponse` cannot fail. Replaced: texts compared exactly. Refused: the origin `null`, which any site can make its page send.
 - **The handler returns the `WebSocketClose` to send**, and its code is checked while compiling.
 - **Pings are automatic**, and `ping_every` is always written.
 - **A send past its limit cuts the connection**, since half of a message may have left.
@@ -438,7 +453,6 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 The details are in the [specs](spec/README.md). These are the choices already made:
 
 - **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it, then [`PostgreSqlConnection`](#postgresql). [`Sqlite`](#sqlite) came last, a type of its own. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
-- **`Url`** (0.4, 2026-12-29), the next item, in [its spec](spec/0070-url.md): one type for the URL of a request, of a WebSocket and of `origins`, with its scheme as an enumerable. Its functions encode the values, which can change a request today. The wrong scheme does not compile when it is written in the request, and is a `UrlSchemeError` otherwise. Refused: two types, `HttpUrl` and `WebSocketUrl`, with the same functions; a function that only encodes a text, which can be forgotten; and the origin `null`, which any site can make its page send.
 - **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
 - **Storing passwords** (2026-12-28) is an item of its own, in [its spec](spec/0066-storing-passwords.md): it needs a function that is slow on purpose, like Argon2id. Refused: SHA-256 for this, which is made to be fast, and making bcrypt texts (2026-12-29), since bcrypt uses little memory and most versions ignore what comes after 72 bytes. Checking the bcrypt texts of a site that moves to Vex can come later, if someone needs it.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.

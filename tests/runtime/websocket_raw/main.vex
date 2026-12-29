@@ -11,6 +11,7 @@ from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
 from vex import Integer
+from vex import List
 from vex import Nothing
 from vex import Output
 from vex import Port
@@ -20,6 +21,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -29,6 +31,22 @@ from vex import WebSocketText
 
 type Site {
     path: String
+}
+
+// Compared by their scheme, their host in any case, and their port, written or not. The path
+// and the query of the last two are not looked at: a browser never sends one. No page has a
+// ws:// address.
+function (site: Site) origins(): List<Url> {
+    variable socket: Url = Url(value = "ws://ws.example.com")
+
+    return [
+        socket,
+        Url(value = "https://chat.example.com"),
+        Url(value = "HTTP://Local.example.com:80"),
+        Url(value = "https://example.com:8443"),
+        Url(value = "https://socket.example.com").with_path(segments = ["books"]),
+        Url(value = "https://query.example.com").with_query(values = ["a": "b"])
+    ]
 }
 
 // Each message back, until the socket gives an error.
@@ -182,7 +200,7 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
         Boolean.False -> Duration(value = 30, unit = DurationUnit.Seconds)
     }
 
-    return HttpResponse.websocket(origins = ["https://chat.example.com"], max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = ping_every, handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(origins = site.origins(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = ping_every, handler = async function (socket: WebSocket): WebSocketClose {
         return await site.answer(socket = socket)
     })
 })

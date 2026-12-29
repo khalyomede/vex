@@ -12,22 +12,35 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import Integer
+from vex import InvalidUrlError
 from vex import List
+from vex import Map
+from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
 from vex import OverflowError
+from vex import Port
 from vex import Result
 from vex import String
 from vex import Task
 from vex import TimeoutError
+from vex import Url
+from vex import UrlScheme
 
 type Visitor {
     limit: Duration
 }
 
 async function (visitor: Visitor) get(host: String, within: Duration): String {
-    return match await HttpRequest(method = HttpMethod.Get, url = "http://${host}:18102/", body = Bytes(value = [])).send(within = within, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
+    return match Url.from_parts(scheme = UrlScheme.Http, host = host, port = Maybe.Some(value = Port(value = 18102)), path = List<String>(), query = Map<String, String>()) {
+        Result.Ok(url: Url) -> await visitor.ask(url = url, within = within)
+        Result.Error(error: InvalidUrlError) -> error.message()
+    }
+}
+
+async function (visitor: Visitor) ask(url: Url, within: Duration): String {
+    return match await HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).send(within = within, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
         Result.Ok(response: HttpResponse) -> {
             variable code: Integer = response.status().code()
 

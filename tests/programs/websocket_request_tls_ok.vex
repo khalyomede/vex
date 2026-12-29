@@ -9,6 +9,7 @@ from vex import Output
 from vex import Result
 from vex import String
 from vex import Tls
+from vex import Url
 from vex import WebSocketRequest
 
 function (request: WebSocketRequest) described(): String {
@@ -17,8 +18,8 @@ function (request: WebSocketRequest) described(): String {
 
 variable size: FileSize = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
 variable often: Duration = Duration(value = 30, unit = DurationUnit.Seconds)
-variable usual: WebSocketRequest = WebSocketRequest(url = "wss://example.com/chat", max_message_size = size, ping_every = often)
-variable written: WebSocketRequest = WebSocketRequest { url = "wss://example.com/room", max_message_size = size, ping_every = often }
+variable usual: WebSocketRequest = WebSocketRequest(url = Url(value = "wss://example.com/chat"), max_message_size = size, ping_every = often)
+variable written: WebSocketRequest = WebSocketRequest { url = Url(value = "wss://example.com/room"), max_message_size = size, ping_every = often }
 variable same: WebSocketRequest = WebSocketRequest(tls = usual.tls, url = usual.url, max_message_size = size, ping_every = often)
 variable tls: Tls = written.tls
 variable last: WebSocketRequest = WebSocketRequest(url = same.url, max_message_size = size, ping_every = often, tls = tls)

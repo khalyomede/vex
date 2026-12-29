@@ -11,6 +11,7 @@ from vex import Output
 from vex import OverflowError
 from vex import Result
 from vex import String
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketConnectError
@@ -38,7 +39,7 @@ async function (visitor: Visitor) talk(socket: WebSocket): Result<Nothing, WebSo
 }
 
 async function (visitor: Visitor) visit(number: Integer): Result<Nothing, OverflowError> {
-    variable opened: Result<String, WebSocketConnectError> = await WebSocketRequest(url = "ws://127.0.0.1:18094/${number}?a=b#c", max_message_size = FileSize(value = 100, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = Duration(value = 300, unit = DurationUnit.Milliseconds), handler = async function (socket: WebSocket): String {
+    variable opened: Result<String, WebSocketConnectError> = await WebSocketRequest(url = Url(value = "ws://127.0.0.1:18094/?a=b#c").with_path(segments = ["${number}"]), max_message_size = FileSize(value = 100, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = Duration(value = 300, unit = DurationUnit.Milliseconds), handler = async function (socket: WebSocket): String {
         return match await visitor.talk(socket = socket) {
             Result.Ok -> "ended"
             Result.Error(error: WebSocketError) -> error.message()

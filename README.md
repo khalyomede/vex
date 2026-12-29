@@ -726,6 +726,7 @@ Every value has a type, and the compiler checks that each value is used as its t
   - [Channels](#channels)
     - [Timeouts](#timeouts)
   - [HTTP server](#http-server)
+  - [URLs](#urls)
   - [HTTP requests and responses](#http-requests-and-responses)
   - [WebSockets](#websockets)
     - [Rooms](#rooms)
@@ -2439,6 +2440,7 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 from vex import Task
+from vex import Url
 
 variable stop: Stop = Stop()
 variable server: HttpServer = HttpServer(port = Port(value = 18080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
@@ -2448,7 +2450,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
 })
 
 // Result.Ok, a response with the status HttpStatus.Ok and the text "pong".
-variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:18080/ping", body = Bytes(value = [])).send(
+variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:18080/ping"), body = Bytes(value = [])).send(
   within = Duration(value = 5, unit = DurationUnit.Seconds),
   max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
 )
@@ -2459,7 +2461,7 @@ await stop.now()
 variable served: Result<Nothing, ServeError> = await serving
 ```
 
-- **`http://` and `https://`**: the URL is written like `https://example.com/books?page=2`. Each request opens a connection of its own, closed after the response.
+- **`http://` and `https://`**: the [Url](#urls) starts with one of them. Each request opens a connection of its own, closed after the response.
 - **With `https://`, the server proves who it is** with a certificate, which is always checked. The request trusts those that the computer trusts, or those of its `tls`: see [TLS](#tls).
 - **A redirect is a response like another one**: `send` gives it, and your program reads where it leads in its header `location`. To follow redirects, the request says so: see [with_redirects](#with_redirects-httprequest).
 - **`within` covers it all**, from connecting to the last byte of the response, and gives a `TimeoutError` after. The other failures make an [HttpError](#http-errors).
@@ -2468,6 +2470,61 @@ variable served: Result<Nothing, ServeError> = await serving
 - **What `send` skips**: the interim answers a server may write before its response, with a status from 100 to 199, like 103 Early Hints.
 - **The headers have a limit**, so a server cannot fill the memory with them: 64 KB with the interim answers, and 256 headers. Over it, the response is an `InvalidResponseError`.
 - **`max_body_size` is the largest body it accepts**, a [FileSize](#filesize), so a server cannot fill the memory with it either. A body of exactly this size is accepted. A larger one gives a `ResponseTooLargeError`, and the connection is closed: before any of the body is read when the server says its size, as soon as it goes over otherwise. A response without a body, like the one to a `HEAD` request, is never too large, whatever size the server says.
+
+[Back to Types](#types)
+
+##### URLs
+
+A [Url](#url) says where a request goes. An [HttpRequest](#httprequest), a [WebSocketRequest](#websocketrequest) and the `origins` of a [WebSocket](#websockets) take one.
+
+One written in the code is checked while compiling, so it gives the `Url` directly. The values of your program are given apart, to functions that write them the way a URL needs:
+
+```typescript
+from vex import Url
+
+variable library: Url = Url(value = "https://example.com/books")
+
+// https://example.com/books?title=Dune%26author%3DHerbert
+variable search: Url = library.with_query(values = ["title": "Dune&author=Herbert"])
+
+// https://example.com/books/Dune%20Messiah
+variable book: Url = library.with_path(segments = ["books", "Dune Messiah"])
+```
+
+So a value always stays one value. This title holds a `&`, and the server reads it whole, instead of a parameter `author` that the program never wrote.
+
+A URL that comes from a file or from a user gives a [Result](#results). When only its host does, the URL is made from its parts:
+
+```typescript
+from vex import InvalidUrlError
+from vex import Map
+from vex import Maybe
+from vex import Port
+from vex import Result
+from vex import String
+from vex import Url
+from vex import UrlScheme
+
+function (text: String) read_url(): Result<Url, InvalidUrlError> {
+  return Url(value = text)
+}
+
+// For "db.example.com": https://db.example.com:8443/status
+function (host: String) status_page(): Result<Url, InvalidUrlError> {
+  return Url.from_parts(scheme = UrlScheme.Https, host = host, port = Maybe.Some(value = Port(value = 8443)), path = ["status"], query = Map<String, String>())
+}
+```
+
+- **A value never goes inside the text**: `Url(value = "https://example.com/${id}")` does not compile, since the value could change where the request goes, or what it asks. The message says which function to use.
+- **A String is never converted**: `url = "https://example.com"` does not compile, and the message says to write `url = Url(value = "https://example.com")`.
+- **It starts with `http://`, `https://`, `ws://` or `wss://`.** An `HttpRequest` takes the first two, and a `WebSocketRequest` the last two. The wrong one does not compile when the URL is written in the request. With another URL, [send](#send-httprequest) and [open](#open-websocketrequest) give a `UrlSchemeError`, and nothing is sent.
+- **What you wrote is never changed.** Only the values given to the functions are written another way.
+- **A space or a letter with an accent** is written with `%` in the text of a URL, like `%20` for a space. The functions do it for you.
+- **The host** has letters from a to z, digits, `-`, `.` and `_`, or is an address, like `127.0.0.1` or `[::1]`. A name with other letters also has a form without them, which starts with `xn--`: write this one.
+- **No user name and no password**: URLs are often written in logs. Send them in a header, with `HttpHeader.Authorization`.
+- **Two URLs are equal when their texts are.** `https://example.com` and `https://example.com:443` lead to the same place, but are not equal.
+- **`..` can still lead to the folder above.** `with_path` writes it `%2E%2E`, but many servers read that as `..` too. Check a segment that comes from a user when this matters.
+- **In JSON, it is a text**, checked when it is read. In a database, it is not the type of a column: write its `to_string()`.
 
 [Back to Types](#types)
 
@@ -2533,8 +2590,9 @@ from vex import Integer
 from vex import Maybe
 from vex import Result
 from vex import String
+from vex import Url
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books?page=2", body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books?page=2"), body = Bytes(value = []))
 
 // "/books"
 variable path: String = request.path()
@@ -2591,6 +2649,7 @@ from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -2620,7 +2679,7 @@ variable echo: Echo = Echo(limit = Duration(value = 5, unit = DurationUnit.Secon
 variable server: HttpServer = HttpServer(port = Port(value = 8080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
-  return HttpResponse.websocket(origins = ["https://example.com", "http://localhost:3000"], max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+  return HttpResponse.websocket(origins = [Url(value = "https://example.com"), Url(value = "http://localhost:3000")], max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
     return match await echo.answer(socket = socket) {
       Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
       Result.Error -> WebSocketClose(code = 1000, reason = "")
@@ -2643,7 +2702,9 @@ socket.onmessage = event => console.log(event.data)
 socket.onopen = () => socket.send("hello")
 ```
 
-- **`origins` lists the sites whose pages may connect**, compared exactly with the `Origin` header a browser sends: any site's page can try to open a WebSocket to your server, with its visitor's cookies, and no other rule of the browser stops it. An origin written in the code is checked when compiling. There is no `"*"`, and an empty list refuses every page. A request without an `Origin` comes from a program, not a page, and is let in.
+- **`origins` lists the sites whose pages may connect**, each one a [Url](#urls): any site's page can try to open a WebSocket to your server, with its visitor's cookies, and no other rule of the browser stops it. An empty list refuses every page, and there is no `"*"`. A request without an `Origin` comes from a program, not a page, and is let in.
+- **An origin is a scheme, a host and a port**, compared with the header `Origin` that a browser sends. `https://example.com` and `https://example.com:443` are the same one. An origin written in the list is checked when compiling: it starts with `http://` or `https://`, and has no path. In a URL known only while running, a path is not looked at, and a `ws://` never matches.
+- **A page with no site cannot connect**, like a file opened in a browser. Its origin is `null`, which any site can make its own page send.
 - **A message is a [WebSocketMessage](#websocketmessage)**, a union of `WebSocketText` and `WebSocketBytes`, so a `match` covers both. One larger than `max_message_size`, a [FileSize](#filesize), closes the socket, before any memory is taken for it.
 - **At most one message waits** for [receive](#receive-websocket). Until it is received, nothing more is read, so the other side is slowed down instead of filling the memory.
 - **A socket closes once**. After that, `receive` and `send` give the error saying why, in a [WebSocketError](#websocket-errors), each time they are called. A message that came before the other side left is still received first. The handler is not stopped by a close: it goes on until it returns.
@@ -2669,6 +2730,7 @@ from vex import Nothing
 from vex import Result
 from vex import String
 from vex import Task
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketError
@@ -2695,7 +2757,7 @@ async function (ticker: Ticker) listen(socket: WebSocket): Result<Nothing, WebSo
 
 variable ticker: Ticker = Ticker(line = "tick")
 
-variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+variable response: HttpResponse = HttpResponse.websocket(origins = [Url(value = "https://example.com")], max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
   variable ticking: Task<Result<Nothing, WebSocketError>> = spawn ticker.tick(socket = socket)
 
   // Until the page leaves, or says nothing for an hour.
@@ -2726,6 +2788,7 @@ from vex import FileSize
 from vex import FileSizeUnit
 from vex import Result
 from vex import String
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketConnectError
@@ -2751,7 +2814,7 @@ async function (visitor: Visitor) greet(socket: WebSocket): Result<String, WebSo
 }
 
 variable visitor: Visitor = Visitor(name = "ada")
-variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/", max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+variable request: WebSocketRequest = WebSocketRequest(url = Url(value = "ws://localhost:8080/"), max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 
 // From the echo server above: Result.Ok, holding a Result.Ok with "ada".
 variable greeted: Result<Result<String, WebSocketError>, WebSocketConnectError> = await request.open(within = Duration(value = 5, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): Result<String, WebSocketError> {
@@ -2781,6 +2844,7 @@ from vex import List
 from vex import Maybe
 from vex import Result
 from vex import String
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketError
@@ -2817,7 +2881,7 @@ function (chat: Chat) answer(request: HttpRequest): HttpResponse {
     Maybe.None -> "Someone"
   }
 
-  return HttpResponse.websocket(origins = ["http://localhost:8080"], max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+  return HttpResponse.websocket(origins = [Url(value = "http://localhost:8080")], max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
     return await chat.talk(name = name, socket = socket)
   })
 }
@@ -2846,8 +2910,9 @@ TLS makes a connection safe: nobody between a program and a server can read or c
 from vex import Bytes
 from vex import HttpMethod
 from vex import HttpRequest
+from vex import Url
 
-variable books: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com/books", body = Bytes(value = []))
+variable books: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com/books"), body = Bytes(value = []))
 ```
 
 This request trusts the certificates that the computer trusts, like a browser does. To trust others, for a server of your own, give it a `Tls`. See its functions in [Tls](#tls-1).
@@ -2860,6 +2925,7 @@ from vex import InvalidCertificateError
 from vex import Result
 from vex import String
 from vex import Tls
+from vex import Url
 
 variable certificate: String = """
   -----BEGIN CERTIFICATE-----
@@ -2869,7 +2935,7 @@ variable certificate: String = """
 
 // Trusts only this one, and not those of the computer.
 variable ours: Result<HttpRequest, InvalidCertificateError> = match Tls.trusting(certificates = certificate) {
-  Result.Ok(tls: Tls) -> Result.Ok(value = HttpRequest(method = HttpMethod.Get, url = "https://localhost:8443/books", body = Bytes(value = []), tls = tls))
+  Result.Ok(tls: Tls) -> Result.Ok(value = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://localhost:8443/books"), body = Bytes(value = []), tls = tls))
   Result.Error(error: InvalidCertificateError) -> Result.Error(value = error)
 }
 ```
@@ -4413,7 +4479,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `DivisionByZeroError` | A number is divided by zero. |
 | `DivisionError` | Either of the two above, from `divided_by`. |
 | `DuplicateValueError` | A list made into a [Set](#set) holds a value twice: see [unique](#unique-list). |
-| `DuplicateKeyError` | A list of entries made into a [Map](#map) holds a key twice. |
+| `DuplicateKeyError` | A list of entries made into a [Map](#map) holds a key twice, or the [query](#query-url) of a [Url](#url) does. |
 | `EmptyRangeError` | A [Random](#random) range holds no value: its minimum is above its maximum, or no value with the digits asked lies between them. |
 | `NegativeLengthError` | A length is below 0, like in [Random.bytes](#bytes-random). |
 | `DifferentLengthsError` | Two [Bytes](#bytes) must have the same length, and do not: see [xor](#xor-bytes). |
@@ -4423,6 +4489,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `NegativeFileSizeError` | A [FileSize](#filesize) is made from a number below 0. |
 | `FileSizeError` | Either a `NegativeFileSizeError` or an `OverflowError`, from a [FileSize](#filesize) made from a number known only while the program runs. |
 | `InvalidPortError` | A [Port](#port) is made from a number that is not from 1 to 65535. |
+| `InvalidUrlError` | A [Url](#url) is made from a text that is not one, or from a host that is not one. |
 | `InvalidDateError` | A [Date](#date) is made from numbers that are no date: 30 February, or a year not from 1 to 9999. |
 | `InvalidTimeError` | A [Time](#time) is made from an hour, a minute, a second or a microsecond out of its range. |
 | `NegativePeriodError` | A [Period](#period) is made from a number below 0. |
@@ -4580,6 +4647,7 @@ Reading JSON with [parse_json](#parse_json-string) gives a `JsonError`, a union 
 | `JsonMissingFieldError` | A field that is not a `Maybe` is missing. | `The field "title" is missing at $[0].` |
 | `JsonTypeError` | A value is not of the type expected, like a text for an `Integer`, or `null` for a field that is not a `Maybe`. | `Expected a text at $.title, found a number.` |
 | `JsonTypeError` | A text is not a date, a time, or both, as its type asks. | `The text "2026-02-30" at $.born is not a date like 2026-12-28.` |
+| `JsonTypeError` | A text is not a URL, as its type asks. | `The text "localhost" at $.home is not a URL like https://example.com/books.` |
 | `JsonNumberError` | A number does not fit its type: a fraction for an `Integer`, a number out of its range, like 0 for a [Port](#port), or more than 18 digits after the dot for a `Decimal`. | `The number 1.5 at $.year is not an Integer: it has a fraction or an exponent.` |
 | `JsonVariantError` | A text is not a variant of its enumerable. | `The text "Gone" at $.status is not a variant of Status: Draft, Published.` |
 | `JsonDuplicateKeyError` | An object read into a type or a `Map` has the same key twice. | `The key "title" is there twice at $.` |
@@ -4602,7 +4670,7 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 | `PortInUseError` | `ServeError` | Another program listens on the port. | `The port is already used by another program.` |
 | `PortPermissionError` | `ServeError` | The program may not listen on the port, like one below 1024. | `The program is not allowed to listen on this port: on most systems, ports below 1024 need special rights.` |
 | `AddressError` | `ServeError` | The address cannot be used. | `The server cannot listen there: the address cannot be used.` |
-| `InvalidUrlError` | `HttpError` | The URL does not start with `http://` or `https://`, or is not written as it must be. | `The URL is not valid: it is written like https://example.com/books, or http://localhost:8080/books.` |
+| `UrlSchemeError` | `HttpError` | The URL starts with `ws://` or `wss://`. Or the request is one that a server received, which has no URL to send it to. | `An HttpRequest takes a URL that starts with http:// or https://, and this one starts with ws://.` |
 | `HostNotFoundError` | `HttpError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | `HttpError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
 | `ConnectionResetError` | `HttpError` | The server closed the connection before any response. | `The connection was reset.` |
@@ -4632,7 +4700,7 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 
 | Error | When | Message, like |
 |---|---|---|
-| `InvalidWebSocketUrlError` | The URL does not start with `ws://` or `wss://`, or is not written as it must be. | `The URL is not valid: it is written like wss://example.com/chat, or ws://localhost:8080/chat.` |
+| `UrlSchemeError` | The URL starts with `http://` or `https://`. | `A WebSocketRequest takes a URL that starts with ws:// or wss://, and this one starts with https://.` |
 | `HostNotFoundError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
 | `ConnectionResetError` | The server closed the connection before any answer. | `The connection was reset.` |
@@ -5199,6 +5267,7 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 from vex import String
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketError
@@ -5225,7 +5294,7 @@ variable served: Result<Nothing, ServeError> = await server.serve(
         }
 
         yield HttpResponse.websocket(
-          origins = ["http://localhost"],
+          origins = [Url(value = "http://localhost")],
           max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes),
           ping_every = Duration(value = 30, unit = DurationUnit.Seconds),
           handler = async function (socket: WebSocket): WebSocketClose {
@@ -5339,7 +5408,7 @@ bob left the chat (reason: The other side closed the WebSocket with the code 100
 
 With Docker Compose, publish the port: `docker compose run --rm --service-ports ocaml --run examples/real-time-chat/main.vex`.
 
-To put it on another address or port, also change `origins`, which names the site whose pages may connect: `http://localhost:8080` for the port 8080. On Linux, the port 80 may need administrator rights. Behind a proxy doing HTTPS, also change `ws://` to `wss://` in the page.
+To put it on another address or port, also change `origins`, which names the site whose pages may connect: `Url(value = "http://localhost:8080")` for the port 8080. On Linux, the port 80 may need administrator rights. Behind a proxy doing HTTPS, also change `ws://` to `wss://` in the page.
 
 [Back to Examples](#examples)
 
@@ -5407,6 +5476,8 @@ The functions of every built-in type.
 - [Stop](#stop)
 - [Tls](#tls-1)
 - [Port](#port)
+- [Url](#url)
+- [UrlScheme](#urlscheme)
 - [Tcp](#tcp-1)
 - [TcpConnection](#tcpconnection)
 - [JSON](#json)
@@ -6563,10 +6634,10 @@ function (text: String) starts_with(value: String): Boolean
 from vex import Boolean
 from vex import String
 
-variable url: String = "https://example.com"
+variable title: String = "Dune Messiah"
 
 // Boolean.True
-variable is_secure: Boolean = url.starts_with(value = "https://")
+variable is_dune: Boolean = title.starts_with(value = "Dune")
 ```
 
 [Back to String](#string)
@@ -10910,13 +10981,14 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
 
 #### HttpRequest
 
-An HttpRequest is a request a server got, given to its handler, or one to [send](#send-httprequest), made with `HttpRequest(method =, url =, body =)`. For one made that way, `path()` and `query()` read its URL, which is checked when it is sent. A fourth argument, `tls`, says which certificates it trusts with `https://`. It may be left out, and is then `Tls.system()`: see [TLS](#tls).
+An HttpRequest is a request a server got, given to its handler, or one to [send](#send-httprequest), made with `HttpRequest(method =, url =, body =)`. The URL is a [Url](#url) that starts with `http://` or `https://`, and `path()` and `query()` read it. A fourth argument, `tls`, says which certificates it trusts with `https://`. It may be left out, and is then `Tls.system()`: see [TLS](#tls).
 
 ```typescript
 from vex import HttpMethod
 from vex import HttpRequest
+from vex import Url
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost:8080/books?page=2", body = "Dune".to_bytes())
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost:8080/books?page=2"), body = "Dune".to_bytes())
 ```
 
 - [method (HttpRequest)](#method-httprequest)
@@ -10955,8 +11027,9 @@ from vex import Bytes
 from vex import HttpMethod
 from vex import HttpRequest
 from vex import String
+from vex import Url
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books?page=2", body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books?page=2"), body = Bytes(value = []))
 
 // "/books"
 variable path: String = request.path()
@@ -10966,7 +11039,7 @@ variable path: String = request.path()
 
 ##### query (HttpRequest)
 
-Gives the query's keys and values, decoded, with `+` as a space. A key given twice is answered with a 400 by the server, before the handler, so each key has one value.
+Gives the query's keys and values, decoded, with `+` as a space. A key given twice is answered with a 400 by the server, before the handler, so each key has one value. For a request that your program makes, a name that comes twice gives an empty map here: [query (Url)](#query-url) tells it as an error.
 
 <!-- skip -->
 ```typescript
@@ -10979,8 +11052,9 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import Maybe
 from vex import String
+from vex import Url
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books?page=2", body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books?page=2"), body = Bytes(value = []))
 
 // "2"
 variable page: String = match request.query().get(key = "page") {
@@ -11082,8 +11156,9 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import InvalidHeaderError
 from vex import Result
+from vex import Url
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books", body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books"), body = Bytes(value = []))
 
 // Result.Ok, with the header accept: application/json.
 variable asking: Result<HttpRequest, InvalidHeaderError> = request.with_header(name = HttpHeader.Accept, value = "application/json")
@@ -11113,8 +11188,9 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import Result
+from vex import Url
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://example.com/books", body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://example.com/books"), body = Bytes(value = []))
 
 // The response of the last server, or a RedirectError after more than 5 redirects.
 variable answer: Result<HttpResponse, HttpError> = await request.with_redirects(maximum = 5).send(
@@ -11162,9 +11238,10 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import Result
+from vex import Url
 
 // A ConnectionRefusedError, when nothing listens on port 8080.
-variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books", body = Bytes(value = [])).send(
+variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books"), body = Bytes(value = [])).send(
   within = Duration(value = 5, unit = DurationUnit.Seconds),
   max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
 )
@@ -11273,13 +11350,13 @@ variable response: HttpResponse = HttpResponse.bytes(status = HttpStatus.Ok, con
 
 ##### websocket (HttpResponse, static)
 
-Makes a response that opens a [WebSocket](#websockets), once the request asked for one from an origin of the list. `handler` gets the [socket](#websocket), and ends with the [WebSocketClose](#websocketclose) to send. `origins` lists the sites whose pages may connect, `max_message_size` is the [size](#filesize) of the largest message received, and a side silent for `ping_every` is asked whether it is still there. An origin, a `max_message_size` of 0 or a `ping_every` of 0 written in the code are checked when compiling.
+Makes a response that opens a [WebSocket](#websockets), once the request asked for one from an origin of the list. `handler` gets the [socket](#websocket), and ends with the [WebSocketClose](#websocketclose) to send. `origins` lists the sites whose pages may connect, each one a [Url](#url), `max_message_size` is the [size](#filesize) of the largest message received, and a side silent for `ping_every` is asked whether it is still there. An origin, a `max_message_size` of 0 or a `ping_every` of 0 written in the code are checked when compiling.
 
 Its [status](#status-httpresponse) is `HttpStatus.UpgradeRequired`, what a request that asks for no WebSocket gets. A header given with [with_header](#with_header-httpresponse), like `set-cookie`, is sent when the WebSocket opens.
 
 <!-- skip -->
 ```typescript
-function HttpResponse.websocket(origins: List<String>, max_message_size: FileSize, ping_every: Duration, handler: async function (socket: WebSocket): WebSocketClose): HttpResponse
+function HttpResponse.websocket(origins: List<Url>, max_message_size: FileSize, ping_every: Duration, handler: async function (socket: WebSocket): WebSocketClose): HttpResponse
 ```
 
 ```typescript
@@ -11290,11 +11367,12 @@ from vex import FileSizeUnit
 from vex import HttpResponse
 from vex import Nothing
 from vex import Result
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 
 // Says hello, then closes, even when the hello could not be sent.
-variable response: HttpResponse = HttpResponse.websocket(origins = ["https://example.com"], max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+variable response: HttpResponse = HttpResponse.websocket(origins = [Url(value = "https://example.com")], max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
   match await socket.send(text = "hello", within = Duration(value = 5, unit = DurationUnit.Seconds)) {
     Result.Ok -> Nothing
     Result.Error -> Nothing
@@ -11540,16 +11618,17 @@ variable full: WebSocketClose = WebSocketClose(code = 4001, reason = "The room i
 
 #### WebSocketRequest
 
-Where a client opens a [WebSocket](#websockets), and the settings of that socket: `max_message_size`, a [FileSize](#filesize), for the messages it receives, and `ping_every`, how long the server may stay silent before it is asked whether it is still there. Both are checked when compiling, once written in the code; the URL is checked by [open](#open-websocketrequest). A fourth field, `tls`, says which certificates it trusts with `wss://`. It may be left out, and is then `Tls.system()`: see [TLS](#tls).
+Where a client opens a [WebSocket](#websockets), a [Url](#url) that starts with `ws://` or `wss://`, and the settings of that socket: `max_message_size`, a [FileSize](#filesize), for the messages it receives, and `ping_every`, how long the server may stay silent before it is asked whether it is still there. Both are checked when compiling, once written in the code. A fourth field, `tls`, says which certificates it trusts with `wss://`. It may be left out, and is then `Tls.system()`: see [TLS](#tls).
 
 ```typescript
 from vex import Duration
 from vex import DurationUnit
 from vex import FileSize
 from vex import FileSizeUnit
+from vex import Url
 from vex import WebSocketRequest
 
-variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/chat", max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+variable request: WebSocketRequest = WebSocketRequest(url = Url(value = "ws://localhost:8080/chat"), max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 ```
 
 - [open (WebSocketRequest)](#open-websocketrequest)
@@ -11570,11 +11649,12 @@ from vex import DurationUnit
 from vex import FileSize
 from vex import FileSizeUnit
 from vex import Result
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketConnectError
 from vex import WebSocketRequest
 
-variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/chat", max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+variable request: WebSocketRequest = WebSocketRequest(url = Url(value = "ws://localhost:8080/chat"), max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 
 // Whether the text was sent, or a ConnectionRefusedError when nothing listens on port 8080.
 variable sent: Result<Boolean, WebSocketConnectError> = await request.open(within = Duration(value = 5, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): Boolean {
@@ -11784,6 +11864,287 @@ variable address: String = "http://localhost:${port}"
 
 [Back to API](#api)
 
+#### Url
+
+Where a request goes, or the site of a page: see [URLs](#urls). An [HttpRequest](#httprequest), a [WebSocketRequest](#websocketrequest) and [HttpResponse.websocket](#websocket-httpresponse-static) take one.
+
+<!-- skip -->
+```typescript
+type Url {
+  value: String
+}
+```
+
+Like a type that [checks its values](#check-at-instantiation-new), a Url written in the code is checked while compiling, so it gives the Url directly: `Url(value = "example.com")` does not compile, since it does not say `https://`. One with a text known only while running gives a Result, with an `InvalidUrlError` when it is not a URL.
+
+```typescript
+from vex import InvalidUrlError
+from vex import Result
+from vex import String
+from vex import Url
+
+variable books: Url = Url(value = "https://example.com/books?page=2")
+
+function (text: String) read_url(): Result<Url, InvalidUrlError> {
+  return Url(value = text)
+}
+```
+
+- [from_parts (Url, static)](#from_parts-url-static)
+- [scheme (Url)](#scheme-url)
+- [host (Url)](#host-url)
+- [port (Url)](#port-url)
+- [path (Url)](#path-url)
+- [query (Url)](#query-url)
+- [with_port (Url)](#with_port-url)
+- [with_path (Url)](#with_path-url)
+- [with_query (Url)](#with_query-url)
+- [to_string (Url)](#to_string-url)
+
+##### from_parts (Url, static)
+
+Makes a URL from its parts, for one whose host is only known while running. Fails with an `InvalidUrlError` when the host is not one: a host that holds a `/`, a `?`, a `#`, a `@` or a `:` never changes the rest of the URL. An IPv6 address is written without its brackets, like `::1`.
+
+With `Maybe.None`, the URL says no port. An empty `path` or an empty `query` writes nothing, and the other values are written like by [with_path](#with_path-url) and [with_query](#with_query-url).
+
+<!-- skip -->
+```typescript
+function Url.from_parts(scheme: UrlScheme, host: String, port: Maybe<Port>, path: List<String>, query: Map<String, String>): Result<Url, InvalidUrlError>
+```
+
+```typescript
+from vex import InvalidUrlError
+from vex import Maybe
+from vex import Result
+from vex import String
+from vex import Url
+from vex import UrlScheme
+
+// For "example.com": https://example.com/books?page=2
+function (host: String) second_page(): Result<Url, InvalidUrlError> {
+  return Url.from_parts(scheme = UrlScheme.Https, host = host, port = Maybe.None, path = ["books"], query = ["page": "2"])
+}
+```
+
+[Back to Url](#url)
+
+##### scheme (Url)
+
+Gives how the URL starts, a [UrlScheme](#urlscheme).
+
+<!-- skip -->
+```typescript
+function (url: Url) scheme(): UrlScheme
+```
+
+```typescript
+from vex import Url
+from vex import UrlScheme
+
+// UrlScheme.Https
+variable scheme: UrlScheme = Url(value = "https://example.com/books").scheme()
+```
+
+[Back to Url](#url)
+
+##### host (Url)
+
+Gives the name or the address of the server, as it is written. An IPv6 address comes without its brackets.
+
+<!-- skip -->
+```typescript
+function (url: Url) host(): String
+```
+
+```typescript
+from vex import String
+from vex import Url
+
+// "example.com"
+variable host: String = Url(value = "https://example.com:8443/books").host()
+
+// "::1"
+variable address: String = Url(value = "http://[::1]:8080").host()
+```
+
+[Back to Url](#url)
+
+##### port (Url)
+
+Gives the [Port](#port) of the URL. When it says none, it is the one that every client uses then: 80 for `http://` and `ws://`, 443 for `https://` and `wss://`.
+
+<!-- skip -->
+```typescript
+function (url: Url) port(): Port
+```
+
+```typescript
+from vex import Port
+from vex import Url
+
+// 443
+variable port: Port = Url(value = "https://example.com/books").port()
+```
+
+[Back to Url](#url)
+
+##### path (Url)
+
+Gives the path, with what `%` stands for: `%20` is a space. A URL with no path gives `/`. Like for an [HttpRequest](#path-httprequest), a `/` inside a segment, written `%2F`, then looks like any other.
+
+<!-- skip -->
+```typescript
+function (url: Url) path(): String
+```
+
+```typescript
+from vex import String
+from vex import Url
+
+// "/books/Dune Messiah"
+variable path: String = Url(value = "https://example.com/books/Dune%20Messiah?page=2").path()
+```
+
+[Back to Url](#url)
+
+##### query (Url)
+
+Gives the parameters after the `?`, with what `%` stands for. A `+` is a space there. A parameter without a `=` has an empty text. Fails with a `DuplicateKeyError` when a name comes twice, since a [Map](#map) holds it once.
+
+<!-- skip -->
+```typescript
+function (url: Url) query(): Result<Map<String, String>, DuplicateKeyError>
+```
+
+```typescript
+from vex import DuplicateKeyError
+from vex import Map
+from vex import Result
+from vex import String
+from vex import Url
+
+// Result.Ok, with ["title": "Dune Messiah", "page": "2"]
+variable query: Result<Map<String, String>, DuplicateKeyError> = Url(value = "https://example.com/books?title=Dune%20Messiah&page=2").query()
+```
+
+[Back to Url](#url)
+
+##### with_port (Url)
+
+Gives the same URL with this [Port](#port), always written, also when it is 80 or 443.
+
+<!-- skip -->
+```typescript
+function (url: Url) with_port(port: Port): Url
+```
+
+```typescript
+from vex import Port
+from vex import Url
+
+// https://example.com:8443/books
+variable books: Url = Url(value = "https://example.com/books").with_port(port = Port(value = 8443))
+```
+
+[Back to Url](#url)
+
+##### with_path (Url)
+
+Gives the same URL with another path, which replaces the first one. Each segment is one value: its spaces, its accents and its `/` are written with `%`. An empty list gives no path, and an empty text at the end of the list gives a path that ends with `/`.
+
+<!-- skip -->
+```typescript
+function (url: Url) with_path(segments: List<String>): Url
+```
+
+```typescript
+from vex import Url
+
+// https://example.com/books/AC%2FDC
+variable book: Url = Url(value = "https://example.com").with_path(segments = ["books", "AC/DC"])
+
+// https://example.com/books/
+variable books: Url = Url(value = "https://example.com").with_path(segments = ["books", ""])
+```
+
+[Back to Url](#url)
+
+##### with_query (Url)
+
+Gives the same URL with other parameters, which replace the first ones. The names and the values are written with `%`, so a `&` or a `=` stays inside its value. An empty map leaves no parameter.
+
+<!-- skip -->
+```typescript
+function (url: Url) with_query(values: Map<String, String>): Url
+```
+
+```typescript
+from vex import Url
+
+// https://example.com/books?title=Dune%20Messiah&page=2
+variable search: Url = Url(value = "https://example.com/books").with_query(values = ["title": "Dune Messiah", "page": "2"])
+```
+
+[Back to Url](#url)
+
+##### to_string (Url)
+
+Gives the text of the URL, as it was written. Inside `"${...}"`, it is called for you.
+
+<!-- skip -->
+```typescript
+function (url: Url) to_string(): String
+```
+
+```typescript
+from vex import String
+from vex import Url
+
+variable books: Url = Url(value = "https://example.com/books")
+
+// Read https://example.com/books
+variable line: String = "Read ${books}"
+```
+
+[Back to Url](#url)
+
+[Back to API](#api)
+
+#### UrlScheme
+
+How a [Url](#url) starts.
+
+<!-- skip -->
+```typescript
+enumerable UrlScheme {
+  Http
+  Https
+  Ws
+  Wss
+}
+```
+
+```typescript
+from vex import Boolean
+from vex import Url
+from vex import UrlScheme
+
+// Whether nobody on the way can read what is sent.
+function (scheme: UrlScheme) is_safe(): Boolean {
+  return match scheme {
+    UrlScheme.Https
+    UrlScheme.Wss -> Boolean.True
+    UrlScheme.Http
+    UrlScheme.Ws -> Boolean.False
+  }
+}
+
+// Boolean.True
+variable safe: Boolean = Url(value = "https://example.com").scheme().is_safe()
+```
+
+[Back to API](#api)
+
 #### Tcp
 
 A place to connect to: `Tcp(host =, port =)`. The host is a name or an address, and the port is a [Port](#port). It only says where: nothing is opened before [connect](#connect-tcp). See [Tcp](#tcp).
@@ -11985,6 +12346,7 @@ Each type has one JSON form, the same for reading and writing:
 | `String` | A text. | `"Dune"` |
 | `Integer` | A number without a fraction or an exponent, from -9223372036854775808 to 9223372036854775807. | `1965` |
 | [Port](#port) | A number from 1 to 65535. | `8080` |
+| [Url](#url) | Its text. | `"https://example.com/books"` |
 | `Float` | Any number. It is written with the fewest digits that read back as the same Float, always with a dot or an exponent. | `4.5`, `2.0`, `1e+300` |
 | `Decimal` | Any number, read from its digits as written, so nothing is rounded: `9.90` keeps its two digits after the dot, and `1.5e2` is `150`. At most 18 digits after the dot. | `9.90` |
 | `Boolean` | `true` or `false`. | `true` |
@@ -13185,62 +13547,61 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`Url`](spec/0070-url.md): a URL checked once, whose values cannot change the request
-2. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-3. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-4. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-5. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-6. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-7. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-8. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-9. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+2. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+3. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+4. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+5. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+6. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+7. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+8. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-10. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-11. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-12. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-13. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-14. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-15. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-16. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-17. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-18. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-19. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-20. [ ] [Indented JSON](spec/0028-indented-json.md)
-21. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-22. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-23. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-24. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-25. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-26. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-27. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-28. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-29. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-30. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-31. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-32. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-33. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-34. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-35. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-36. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-37. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-38. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-39. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-40. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-41. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-42. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-43. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-44. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-45. [ ] [JSON Lines](spec/0055-json-lines.md)
-46. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-47. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-48. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-49. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-50. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-51. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-52. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-53. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-54. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+9. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+10. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+11. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+12. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+13. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+14. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+15. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+16. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+17. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+18. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+19. [ ] [Indented JSON](spec/0028-indented-json.md)
+20. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+21. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+22. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+23. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+24. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+25. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+26. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+27. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+28. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+29. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+30. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+31. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+32. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+33. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+34. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+35. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+36. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+37. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+38. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+39. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+40. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+41. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+42. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+43. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+44. [ ] [JSON Lines](spec/0055-json-lines.md)
+45. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+46. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+47. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+48. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+49. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+50. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+51. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+52. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+53. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

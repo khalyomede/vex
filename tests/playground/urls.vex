@@ -1,0 +1,74 @@
+platform console
+
+from vex import Bytes
+from vex import DuplicateKeyError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import InvalidUrlError
+from vex import JsonError
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Port
+from vex import Result
+from vex import String
+from vex import Url
+from vex import UrlScheme
+
+// Checked, read and changed in a browser too, where integers have 32 bits and texts are not
+// bytes. A request reads its URL there, but sends nothing.
+function (text: String) checked(): String {
+    return match Url(value = text) {
+        Result.Ok(url: Url) -> {
+            variable path: String = url.path()
+            variable host: String = url.host()
+            variable port: Port = url.port()
+
+            yield "${host} ${port} ${path}"
+        }
+        Result.Error(error: InvalidUrlError) -> error.message()
+    }
+}
+
+variable books: Url = Url(value = "https://example.com/books?q=caf%C3%A9+cr%C3%A8me#top")
+variable made: Url = books.with_path(segments = ["été", "a/b", "日本語 🎉"]).with_query(values = ["q": "a&b=c", "€": "100%"])
+
+variable query: String = match made.query() {
+    Result.Ok(values: Map<String, String>) -> values.to_json()
+    Result.Error(error: DuplicateKeyError) -> error.message()
+}
+
+variable parts: String = match Url.from_parts(scheme = UrlScheme.Wss, host = "::1", port = Maybe.Some(value = Port(value = 65535)), path = ["chat"], query = Map<String, String>()) {
+    Result.Ok(url: Url) -> url.to_json()
+    Result.Error(error: InvalidUrlError) -> error.message()
+}
+
+variable read: String = match """
+    "https://example.com/été"
+    """.parse_json<Url>() {
+    Result.Ok(url: Url) -> "${url}"
+    Result.Error(error: JsonError) -> error.message()
+}
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = books, body = Bytes(value = []))
+
+variable asked: String = match request.query().get(key = "q") {
+    Maybe.Some(value: String) -> value
+    Maybe.None -> "nothing"
+}
+
+variable checked: String = ["http://[2001:db8::1]:8080/caf%C3%A9", "https://example.com:65536", "ftp://example.com", "https://été.com", "HTTPS://Example.com"].map(with = function (text: String): String {
+    return text.checked()
+}).join(separator = " | ")
+
+return match await Output.log(message = """
+    ${made}
+    ${query}
+    ${parts}
+    ${read}
+    ${asked}
+    ${checked}
+    """) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

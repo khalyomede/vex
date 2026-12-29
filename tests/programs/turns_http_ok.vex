@@ -23,6 +23,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 
 // A loop that never has to wait does not keep a server from answering: ten requests, one
 // after the other, are answered while it goes round. It ends too, after far more rounds
@@ -36,7 +37,7 @@ union RunError {
 }
 
 type Runner {
-    url: String
+    url: Url
 }
 
 async function (runner: Runner) spin(note: String, left: Integer): Result<String, OverflowError> {
@@ -94,7 +95,7 @@ async function (runner: Runner) everything(): Result<Nothing, RunError> {
     return await Output.log(message = "${answers} answers, the loop ${ended}")
 }
 
-return match await Runner(url = "http://127.0.0.1:18145/").everything() {
+return match await Runner(url = Url(value = "http://127.0.0.1:18145/")).everything() {
     Result.Ok -> 0
     Result.Error -> 1
 }

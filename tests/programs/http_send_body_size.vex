@@ -10,9 +10,10 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import Result
+from vex import Url
 
 // The size of the largest body accepted is always given.
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/", body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/"), body = Bytes(value = []))
 variable missing: Result<HttpResponse, HttpError> = await request.send(within = Duration(value = 5, unit = DurationUnit.Seconds))
 variable number: Result<HttpResponse, HttpError> = await request.send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = 1000)
 variable negative: Result<HttpResponse, HttpError> = await request.send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = -1, unit = FileSizeUnit.Bytes))

@@ -96,6 +96,7 @@ static void vex_out_iso(vex_JsonOut *o, char *s, char *end) {
   vex_out_add(o, s, (size_t)(end + 1 - s));
 }
 static void vex_json_write_Port(vex_JsonOut *o, vex_T_Port a) { vex_json_write_Integer(o, a.f_value); }
+static void vex_json_write_Url(vex_JsonOut *o, vex_T_Url a) { vex_out_quoted(o, a.f_value); }
 static void vex_json_write_Date(vex_JsonOut *o, vex_T_Date a) { char s[VEX_ISO_LENGTH + 2]; vex_out_iso(o, s, vex_put_date(s + 1, a)); }
 static void vex_json_write_Time(vex_JsonOut *o, vex_T_Time a) { char s[VEX_ISO_LENGTH + 2]; vex_out_iso(o, s, vex_put_time(s + 1, a)); }
 static void vex_json_write_DateTime(vex_JsonOut *o, vex_T_DateTime a) { char s[VEX_ISO_LENGTH + 2]; vex_out_iso(o, s, vex_put_date_time(s + 1, a)); }
@@ -519,8 +520,8 @@ static int vex_json_read_variant(vex_JsonIn *in, void *out, const vex_JsonType *
   vex_release_text(written);
   return 0;
 }
-/* A text that must be in an ISO form, into out by get: a date, a time, both or an instant. The
-   name of the table says which. */
+/* A text that must have a form: an ISO one, into out by get, for a date, a time, both or an
+   instant, or the one of a URL. The name of the table says which. */
 static int vex_json_iso(vex_JsonIn *in, const vex_JsonType *t, vex_JsonText *text) {
   if (*in->at != '"') return vex_json_wrong(in, t->name);
   return vex_json_text(in, text);
@@ -549,6 +550,16 @@ VEX_JSON_ISO(vex_json_of_Date, vex_json_read_Date, vex_T_Date, vex_get_date, "a 
 VEX_JSON_ISO(vex_json_of_Time, vex_json_read_Time, vex_T_Time, vex_get_time, "a time like 09:30:00")
 VEX_JSON_ISO(vex_json_of_DateTime, vex_json_read_DateTime, vex_T_DateTime, vex_get_date_time, "a date and a time like 2026-12-28T09:30:00")
 VEX_JSON_ISO(vex_json_of_Instant, vex_json_read_Instant, int64_t, vex_get_instant, "an instant like 2026-12-28T09:30:00Z")
+static int vex_json_read_Url(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  vex_JsonText text;
+  if (!vex_json_iso(in, t, &text)) return 0;
+  Result_Url_Error url = vex_Url_of(vex_json_string(text));
+  if (!url.ok) return vex_json_not_iso(in, t, text);
+  *(vex_T_Url *)out = url.value;
+  return 1;
+}
+/* A Url is released as its text, which is all it holds. */
+static const vex_JsonType vex_json_of_Url = { .read = vex_json_read_Url, .release = vex_json_release_String, .size = sizeof(vex_T_Url), .name = "a URL like https://example.com/books" };
 static int vex_json_read_maybe(vex_JsonIn *in, void *out, const vex_JsonType *t) {
   void *value = 0;
   if (*in->at == 'n') {

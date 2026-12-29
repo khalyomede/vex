@@ -1,0 +1,153 @@
+platform console
+
+from vex import Bytes
+from vex import CertificateError
+from vex import ConnectionLostError
+from vex import ConnectionRefusedError
+from vex import ConnectionResetError
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HostNotFoundError
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import InvalidResponseError
+from vex import NotUtf8TextError
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Port
+from vex import RedirectError
+from vex import ResponseTooLargeError
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import TlsProtocolError
+from vex import Url
+from vex import UrlSchemeError
+from vex import WebSocket
+from vex import WebSocketConnectError
+from vex import WebSocketRefusedError
+from vex import WebSocketRequest
+
+// Each scheme given to an HttpRequest, then to a WebSocketRequest: the one that it does not
+// take is an error, and nothing is sent. Nothing listens there, so the others are refused.
+type Visitor {
+    limit: Duration
+}
+
+async function (visitor: Visitor) get(request: HttpRequest): String {
+    return match await request.send(within = visitor.limit, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes)) {
+        Result.Ok -> "answered"
+        Result.Error(error: HttpError) -> match error {
+            UrlSchemeError -> {
+                variable why: String = error.message()
+
+                yield "UrlSchemeError: ${why}"
+            }
+            HostNotFoundError -> "not found"
+            ConnectionRefusedError -> "refused"
+            ConnectionResetError -> "reset"
+            ConnectionLostError -> "lost"
+            CertificateError -> "certificate"
+            TlsProtocolError -> "TLS"
+            InvalidResponseError -> "not HTTP"
+            ResponseTooLargeError -> "too large"
+            RedirectError -> "a redirect"
+            TimeoutError -> "too late"
+        }
+    }
+}
+
+async function (visitor: Visitor) open(url: Url): String {
+    return match await WebSocketRequest(url = url, max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = visitor.limit).open(within = visitor.limit, handler = async function (socket: WebSocket): String {
+        await socket.close(code = 1000, reason = "bye")
+
+        return "open"
+    }) {
+        Result.Ok(said: String) -> said
+        Result.Error(error: WebSocketConnectError) -> match error {
+            UrlSchemeError -> {
+                variable why: String = error.message()
+
+                yield "UrlSchemeError: ${why}"
+            }
+            HostNotFoundError -> "not found"
+            ConnectionRefusedError -> "refused"
+            ConnectionResetError -> "reset"
+            ConnectionLostError -> "lost"
+            CertificateError -> "certificate"
+            TlsProtocolError -> "TLS"
+            InvalidResponseError -> "not HTTP"
+            WebSocketRefusedError -> "not a WebSocket"
+            TimeoutError -> "too late"
+        }
+    }
+}
+
+async function (visitor: Visitor) visit(url: Url): Result<Nothing, OutputError> {
+    variable got: String = await visitor.get(request = HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])))
+    variable opened: String = await visitor.open(url = url)
+
+    return await Output.log(message = """
+        ${url}
+          HttpRequest: ${got}
+          WebSocketRequest: ${opened}
+        """)
+}
+
+async function (visitor: Visitor) run(): Result<Nothing, OutputError> {
+    try await visitor.visit(url = Url(value = "http://127.0.0.1:18147/"))
+    try await visitor.visit(url = Url(value = "https://127.0.0.1:18147/"))
+    try await visitor.visit(url = Url(value = "ws://127.0.0.1:18147/"))
+    try await visitor.visit(url = Url(value = "wss://127.0.0.1:18147/"))
+
+    return await visitor.visit(url = Url(value = "WSS://127.0.0.1:18147/"))
+}
+
+// A request that a server received says no URL to send it to, whoever sent it.
+async function (visitor: Visitor) relay(): String {
+    variable stop: Stop = Stop()
+    variable server: HttpServer = HttpServer(port = Port(value = 18148), max_connections = 10, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = visitor.limit, stop_timeout = visitor.limit)
+
+    variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+        return HttpResponse.text(status = HttpStatus.Ok, content = await visitor.get(request = request))
+    })
+
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18148/books"), body = Bytes(value = [])).send(within = visitor.limit, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes))
+
+    await stop.now()
+
+    variable said: String = match answer {
+        Result.Ok(response: HttpResponse) -> match response.text() {
+            Result.Ok(text: String) -> text
+            Result.Error(error: NotUtf8TextError) -> error.message()
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+
+    return match await serving {
+        Result.Ok -> said
+        Result.Error(error: ServeError) -> error.message()
+    }
+}
+
+variable visitor: Visitor = Visitor(limit = Duration(value = 5, unit = DurationUnit.Seconds))
+variable visited: Result<Nothing, OutputError> = await visitor.run()
+variable relayed: Result<Nothing, OutputError> = await Output.log(message = await visitor.relay())
+
+return match visited {
+    Result.Ok -> match relayed {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 1
+}

@@ -7,7 +7,7 @@
 static void vex_ws_open_release(struct vex_WsOpen *o) {
   if (!vex_drop(o)) return;
   if (o->origins.items && vex_drop(o->origins.items)) {
-    for (int64_t i = 0; i < o->origins.length; i++) vex_apart_release_text(((const char **)o->origins.items)[i]);
+    for (int64_t i = 0; i < o->origins.length; i++) vex_apart_release_text(((vex_T_Url *)o->origins.items)[i].f_value);
     vex_free(o->origins.items);
   }
   vex_release_env(o->handler.env);
@@ -17,16 +17,28 @@ static void vex_ws_open_release(struct vex_WsOpen *o) {
 __attribute__((cold)) static void vex_ws_refuse(vex_Conn *c, int code, const char *text) {
   vex_Map h = vex_http_headers(VEX_HTTP_PLAIN);
   if (code == 426) {
-    vex_http_map_add(&h, VEX_TEXT("upgrade"), VEX_TEXT("websocket"));
-    vex_http_map_add(&h, VEX_TEXT("connection"), VEX_TEXT("upgrade"));
-    vex_http_map_add(&h, VEX_TEXT("sec-websocket-version"), VEX_TEXT("13"));
+    vex_text_map_add(&h, VEX_TEXT("upgrade"), VEX_TEXT("websocket"));
+    vex_text_map_add(&h, VEX_TEXT("connection"), VEX_TEXT("upgrade"));
+    vex_text_map_add(&h, VEX_TEXT("sec-websocket-version"), VEX_TEXT("13"));
   }
   vex_conn_write(c, vex_http_status_of(code), h, text, strlen(text));
-  vex_http_map_release(h);
+  vex_text_map_release(h);
 }
 static const char *vex_ws_header(vex_Map h, const char *name) {
-  const char *value = vex_http_map_of(h, name);
+  const char *value = vex_text_map_of(h, name);
   return value ? value : "";
+}
+/* Whether a page of this origin may connect: one of the list has its scheme, its host and its
+   port. A browser writes nothing after them, and "null" for a page with no site. */
+static int vex_ws_origin_ok(vex_List_Url origins, const char *origin) {
+  vex_UrlParts page, p;
+  if (!vex_url_parts(origin, &page) || page.scheme > 2 || *page.path) return 0;
+  size_t n = (size_t)(page.host_end - page.host);
+  for (int64_t i = 0; i < origins.length; i++) {
+    if (!vex_url_parts(((vex_T_Url *)origins.items)[i].f_value, &p)) continue;
+    if (p.scheme == page.scheme && p.port == page.port && (size_t)(p.host_end - p.host) == n && strncasecmp(p.host, page.host, n) == 0) return 1;
+  }
+  return 0;
 }
 /* The handshake's answer, in c->out: a 101 and its socket, or why not. */
 __attribute__((cold)) static void vex_ws_upgrade(vex_Conn *c, vex_HttpResponse response) {
@@ -39,9 +51,7 @@ __attribute__((cold)) static void vex_ws_upgrade(vex_Conn *c, vex_HttpResponse r
   const char *key = vex_ws_header(r->headers, "sec-websocket-key"), *origin = vex_ws_header(r->headers, "origin");
   if (!vex_ws_key_ok(key)) return vex_ws_refuse(c, 400, "The sec-websocket-key header must be 16 bytes in base64.");
   /* Only browsers send it, and any site can make them. */
-  int allowed = !*origin;
-  for (int64_t i = 0; i < o->origins.length && !allowed; i++) allowed = strcmp(((const char **)o->origins.items)[i], origin) == 0;
-  if (!allowed) return vex_ws_refuse(c, 403, "This origin is not one of those the WebSocket allows.");
+  if (*origin && !vex_ws_origin_ok(o->origins, origin)) return vex_ws_refuse(c, 403, "This origin is not one of those the WebSocket allows.");
   char accept[29];
   vex_ws_accept(key, accept);
   c->out_len = 0;
@@ -80,7 +90,7 @@ __attribute__((cold)) static void vex_ws_end(vex_WebSocket ws) {
   }
   vex_ws_release(ws);
 }
-static vex_HttpResponse vex_http_response_websocket(vex_List_String origins, vex_FileSize max, vex_Duration ping, vex_AsyncFn_WebSocket_to_WebSocketClose handler) {
+static vex_HttpResponse vex_http_response_websocket(vex_List_Url origins, vex_FileSize max, vex_Duration ping, vex_AsyncFn_WebSocket_to_WebSocketClose handler) {
   vex_ws_hooks.release = vex_ws_open_release;
   vex_ws_hooks.upgrade = vex_ws_upgrade;
   vex_ws_hooks.take = vex_ws_take;

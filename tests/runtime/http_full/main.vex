@@ -16,6 +16,7 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 from vex import String
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 
@@ -31,7 +32,7 @@ async function (site: Site) answer(): HttpResponse {
     }
 
     return match site.path.equals(value = "/socket") {
-        Boolean.True -> HttpResponse.websocket(origins = ["https://example.com"], max_message_size = FileSize(value = 100, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+        Boolean.True -> HttpResponse.websocket(origins = [Url(value = "https://example.com")], max_message_size = FileSize(value = 100, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
             match await socket.receive(within = Duration(value = 30, unit = DurationUnit.Seconds)) {
                 Result.Ok -> Nothing
                 Result.Error -> Nothing

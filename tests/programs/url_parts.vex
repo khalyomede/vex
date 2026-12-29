@@ -1,0 +1,111 @@
+platform console
+
+from vex import DuplicateKeyError
+from vex import Entry
+from vex import List
+from vex import Map
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Port
+from vex import Result
+from vex import String
+from vex import Url
+from vex import UrlScheme
+
+// What each function of a Url gives, and what with_path, with_query and with_port write.
+type Reader {}
+
+function (reader: Reader) query(url: Url): String {
+    return match url.query() {
+        Result.Ok(values: Map<String, String>) -> values.entries().map(with = function (entry: Entry<String, String>): String {
+            return "[${entry.key}]=[${entry.value}]"
+        }).join(separator = " ")
+        Result.Error(error: DuplicateKeyError) -> error.message()
+    }
+}
+
+function (reader: Reader) scheme(url: Url): String {
+    return match url.scheme() {
+        UrlScheme.Http -> "http"
+        UrlScheme.Https -> "https"
+        UrlScheme.Ws -> "ws"
+        UrlScheme.Wss -> "wss"
+    }
+}
+
+function (reader: Reader) describe(url: Url): String {
+    variable scheme: String = reader.scheme(url = url)
+    variable host: String = url.host()
+    variable port: Port = url.port()
+    variable path: String = url.path()
+    variable query: String = reader.query(url = url)
+
+    return """
+        ${url}
+          ${scheme} | ${host} | ${port} | ${path} | ${query}
+        """
+}
+
+async function (reader: Reader) show(url: Url): Result<Nothing, OutputError> {
+    return await Output.log(message = reader.describe(url = url))
+}
+
+async function (reader: Reader) show_all(): Result<Nothing, OutputError> {
+    // The usual port of each scheme, and one that is written.
+    try await reader.show(url = Url(value = "http://example.com"))
+    try await reader.show(url = Url(value = "https://example.com/"))
+    try await reader.show(url = Url(value = "ws://localhost:8080/chat"))
+    try await reader.show(url = Url(value = "wss://example.com:443/chat?room=1"))
+    try await reader.show(url = Url(value = "HTTPS://Example.COM/Books"))
+
+    // Addresses, of both kinds.
+    try await reader.show(url = Url(value = "http://127.0.0.1:18080/books"))
+    try await reader.show(url = Url(value = "http://[::1]:8080/books"))
+    try await reader.show(url = Url(value = "http://[2001:db8::ff00:42:8329]"))
+    try await reader.show(url = Url(value = "http://[::ffff:192.168.0.1]/"))
+
+    // What is decoded: a + is a space in a query, and only there.
+    try await reader.show(url = Url(value = "https://example.com/my%20books/caf%C3%A9+th%c3%a9?q=a+b%2Bc&name=%C3%A9t%C3%A9&empty=&alone&&x=1=2"))
+    try await reader.show(url = Url(value = "https://example.com/a%2Fb?c%26d=e%3Df#part?not=query"))
+    try await reader.show(url = Url(value = "https://example.com?page=2#top"))
+    try await reader.show(url = Url(value = "https://example.com#top"))
+    try await reader.show(url = Url(value = "https://example.com/?"))
+
+    // A name that is there twice.
+    try await reader.show(url = Url(value = "https://example.com/books?page=1&page=2"))
+    try await reader.show(url = Url(value = "https://example.com/books?a%62=1&ab=2"))
+
+    variable site: Url = Url(value = "https://example.com/old?a=1#end")
+
+    // What a value holds never becomes another part of the URL.
+    try await reader.show(url = site.with_path(segments = ["books", "a/b?c#d&e=f%g+h i", "été", "€", "🎉"]))
+    try await reader.show(url = site.with_path(segments = [".", "..", "...", ".git", "a..b"]))
+    try await reader.show(url = site.with_path(segments = List<String>()))
+    try await reader.show(url = site.with_path(segments = ["books", ""]))
+    try await reader.show(url = site.with_path(segments = ["", "", "evil.com"]))
+
+    try await reader.show(url = site.with_query(values = [
+        "q": "a&b=c d+e#f/g?h%i",
+        "a name & more": "été",
+        "empty": "",
+        "": "no name"
+    ]))
+
+    try await reader.show(url = site.with_query(values = Map<String, String>()))
+    try await reader.show(url = Url(value = "https://example.com").with_query(values = ["page": "2"]))
+    try await reader.show(url = site.with_path(segments = ["books"]).with_query(values = ["page": "2"]).with_port(port = Port(value = 8443)))
+
+    // The port that is there already is replaced, and written also when it is the usual one.
+    try await reader.show(url = Url(value = "http://[::1]:8080/a").with_port(port = Port(value = 80)))
+    try await reader.show(url = Url(value = "http://[::1]?a=1").with_port(port = Port(value = 81)))
+    try await reader.show(url = Url(value = "ws://localhost:1").with_port(port = Port(value = 65535)))
+
+    // Characters that need no change.
+    return await reader.show(url = site.with_path(segments = ["AZaz09-._~", "!'()*,;:@$"]))
+}
+
+return match await Reader().show_all() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

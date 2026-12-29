@@ -182,7 +182,8 @@
    NegativeLengthError, DifferentLengthsError, NegativeDurationError, TimeoutError (its
    message says the limit), RandomDecimalError (EmptyRangeError or OverflowError),
    DurationError (NegativeDurationError or OverflowError), FileSizeError
-   (NegativeFileSizeError or OverflowError), InvalidDateError, InvalidTimeError, NegativePeriodError, InvalidPortError, PeriodError and
+   (NegativeFileSizeError or OverflowError), InvalidDateError, InvalidTimeError, NegativePeriodError, InvalidPortError,
+   InvalidUrlError, PeriodError and
    LocalTimeError (both above), InvalidCertificateError, TlsError (CertificateError,
    TlsProtocolError, ConnectionLostError, ConnectionBusyError or TimeoutError),
    TcpConnectError, TcpError, and OutputError: a built-in
@@ -2365,6 +2366,7 @@ let rec show_ty = function
 
 let with_article s =
   match s.[0] with
+  | 'U' when String.starts_with ~prefix:"Url" s -> "a " ^ s
   | 'A' | 'E' | 'I' | 'O' | 'U' -> "an " ^ s
   | 'H' when String.starts_with ~prefix:"Http" s -> "an " ^ s
   | _ -> "a " ^ s
@@ -2438,9 +2440,10 @@ let json_body_errors =
 
 (* The errors of the HTTP server and client, with their messages. A connection reset is
    ConnectionResetError, shared with the output, and a client's limit a TimeoutError. A
-   ResponseTooLargeError carries its message, with the limit, and a RedirectError why a
-   redirect was not followed. *)
+   ResponseTooLargeError carries its message, with the limit, a RedirectError why a redirect
+   was not followed, and a UrlSchemeError how the URL starts. *)
 let response_too_large = ("ResponseTooLargeError", "The server's answer has a body larger than the limit.")
+let url_scheme = ("UrlSchemeError", "The URL does not start as this request takes it.")
 let redirect_error = ("RedirectError", "The server redirects, and this cannot be followed.")
 let http_errors =
   [
@@ -2449,7 +2452,7 @@ let http_errors =
     ("AddressError", "The server cannot listen there: the address cannot be used.");
     ( "InvalidHeaderError",
       "The header is not valid: its value holds a line break or another control character." );
-    ("InvalidUrlError", "The URL is not valid: it is written like https://example.com/books, or http://localhost:8080/books.");
+    url_scheme;
     ("HostNotFoundError", "The host was not found.");
     ("ConnectionRefusedError", "The connection was refused: no server listens at this address.");
     ("InvalidResponseError", "The server's answer is not valid HTTP.");
@@ -2499,11 +2502,7 @@ let websocket_errors =
 (* Why a WebSocketRequest opened no socket, besides what an HTTP request can meet. A refusal
    carries its message, with the status the server answered. *)
 let websocket_refused = ("WebSocketRefusedError", "The server did not open a WebSocket.")
-let websocket_connect_errors =
-  [
-    ("InvalidWebSocketUrlError", "The URL is not valid: it is written like wss://example.com/chat, or ws://localhost:8080/chat.");
-    websocket_refused;
-  ]
+let websocket_connect_errors = [ websocket_refused ]
 
 (* Why certificates cannot be trusted, then why a connection is not safe, each value carrying
    its message. *)
@@ -2517,29 +2516,218 @@ let tls_errors =
 (* Why a TcpConnection does nothing for a task: another one uses it. *)
 let connection_busy = ("ConnectionBusyError", "Another task uses this connection.")
 
-(* An origin, as a browser writes it in the Origin header: http or https, a host in
-   lowercase, a port unless it is the usual one, and nothing after; or "null", from a page
-   with no site, like a file. *)
-let origin_refusal o =
-  let after p = if String.starts_with ~prefix:p o then Some (String.sub o (String.length p) (String.length o - String.length p)) else None in
-  let like = "An origin is the start of a site's address, as browsers send it, like \"https://example.com\" or \"http://localhost:8080\"" in
-  let host usual h =
-    if h = "" || String.exists (fun c -> Char.code c <= 32 || Char.code c >= 127 || String.contains "/?#*@,\\" c) h then
-      Some (sprintf "%s: no path, no \"/\" at its end and no \"*\"." like)
-    else if String.lowercase_ascii h <> h then Some (sprintf "%s: in lowercase." like)
-    else if String.ends_with ~suffix:usual h then Some (sprintf "Browsers leave out the usual port, so \"%s\" would never match: write it without \"%s\"." o usual)
-    else None
+(* ---------- URLs ----------
+
+   The same reading as the C runtime's (see url.c there): of the URLs written in the code, which
+   are checked while compiling, and of all of them with vexc --run. *)
+
+(* A text of these bytes, when they are UTF-8 without a 0, as every Vex text is. *)
+let utf8_text s = if String.is_valid_utf_8 s && not (String.contains s '\000') then Some s else None
+
+let hex_digit c =
+  match c with '0' .. '9' -> Char.code c - 48 | 'a' .. 'f' -> Char.code c - 87 | 'A' .. 'F' -> Char.code c - 55 | _ -> -1
+
+(* A part of a URL decoded: %XX, and + as a space in a query; None when it is not valid, or not UTF-8. *)
+let url_decode s plus =
+  let n = String.length s and b = Buffer.create (String.length s) in
+  let rec go i =
+    if i >= n then true
+    else
+      match s.[i] with
+      | '%' ->
+          if i + 2 >= n then false
+          else
+            let h = hex_digit s.[i + 1] and l = hex_digit s.[i + 2] in
+            if h < 0 || l < 0 then false
+            else (
+              Buffer.add_char b (Char.chr ((h * 16) + l));
+              go (i + 3))
+      | '+' when plus -> Buffer.add_char b ' '; go (i + 1)
+      | c -> Buffer.add_char b c; go (i + 1)
   in
-  if o = "null" then None
-  else if o = "*" then
-    Some
-      "No \"*\" stands for every origin, since any site could then open this WebSocket as its visitors, with their cookies.\n\
-       Write the origins of your pages, like \"https://example.com\"."
+  if go 0 then utf8_text (Buffer.contents b) else None
+
+(* Where the first character of s that p wants is, from i: at the end when there is none. *)
+let index_from s i p = Option.value ~default:(String.length s) (String.find_first_index p ~start:i s)
+
+(* The variants of UrlScheme, and how each one is written. *)
+let url_schemes = [ ("Http", "http"); ("Https", "https"); ("Ws", "ws"); ("Wss", "wss") ]
+
+(* The parts of a URL. Its host is without the brackets of an IPv6 address, and what comes
+   before its path has them. The other parts are where each one starts in the text: its path
+   after its host and port, its query at its "?", its fragment at its "#". *)
+type url_parts = { p_scheme : string; p_host : string; p_host_end : int; p_port : int; p_authority : int; p_path : int; p_query : int; p_fragment : int }
+
+let is_digit c = c >= '0' && c <= '9'
+
+(* The name of a computer: letters, digits, "-", "." and "_". *)
+let is_host_name s = s <> "" && String.for_all (function 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '.' | '_' -> true | _ -> false) s
+
+(* Four numbers from 0 to 255, with a dot between them. *)
+let is_ipv4 s =
+  match String.split_on_char '.' s with
+  | [ _; _; _; _ ] as numbers -> List.for_all (fun n -> n <> "" && String.length n <= 3 && String.for_all is_digit n && int_of_string n <= 255) numbers
+  | _ -> false
+
+(* An IPv6 address: eight groups of up to four hexadecimal digits, where "::" stands once for
+   groups of zeros, and an IPv4 address may stand for the last two. *)
+let is_ipv6 s =
+  let groups ~last side =
+    let rec go n = function
+      | [] -> Some n
+      | [ g ] when last && String.contains g '.' -> if is_ipv4 g then Some (n + 2) else None
+      | g :: rest -> if g <> "" && String.length g <= 4 && String.for_all (fun c -> hex_digit c >= 0) g then go (n + 1) rest else None
+    in
+    if side = "" then Some 0 else go 0 (String.split_on_char ':' side)
+  in
+  let n = String.length s in
+  let rec zeros i = if i + 1 >= n then None else if s.[i] = ':' && s.[i + 1] = ':' then Some i else zeros (i + 1) in
+  match zeros 0 with
+  | None -> groups ~last:true s = Some 8
+  | Some i -> (
+      match (groups ~last:false (String.sub s 0 i), groups ~last:true (String.sub s (i + 2) (n - i - 2))) with
+      | Some before, Some after -> before + after < 8
+      | _ -> false)
+
+(* The parts of a URL, or why it is not one, for who wrote it. The %XX after its host are not
+   read. *)
+let url_parts url : (url_parts, string) result =
+  let ( let* ) = Result.bind in
+  let n = String.length url in
+  let colon = index_from url 0 (fun c -> c = ':') in
+  let* scheme =
+    match List.find_opt (fun (_, s) -> s = String.lowercase_ascii (String.sub url 0 colon)) url_schemes with
+    | Some (scheme, _) when colon + 2 < n && String.sub url colon 3 = "://" -> Ok scheme
+    | Some (_, s) when colon + 3 <= n && String.sub url colon 3 = "://" -> Error (sprintf "This URL has no host, like example.com in \"%s://example.com\"." s)
+    | _ -> Error "A URL starts with http://, https://, ws:// or wss://, like \"https://example.com/books\"."
+  in
+  let from = colon + 3 in
+  let path = index_from url from (fun c -> c = '/' || c = '?' || c = '#') in
+  let between i j = String.sub url i (j - i) in
+  let authority = between from path in
+  let* () = if String.contains authority '@' then Error "A URL has no user name and no password in Vex: URLs are often written in logs.\nSend them in a header: request.with_header(name = HttpHeader.Authorization, value = ...)" else Ok () in
+  let* host, after =
+    if authority <> "" && authority.[0] = '[' then
+      match String.index_opt authority ']' with
+      | Some j when is_ipv6 (String.sub authority 1 (j - 1)) -> Ok (String.sub authority 1 (j - 1), from + j + 1)
+      | _ -> Error "Between [ and ], a URL has an IPv6 address, like \"http://[::1]:8080\"."
+    else
+      let j = index_from url from (fun c -> String.contains ":/?#" c) in
+      let host = between from j in
+      if host = "" then Error "This URL has no host, like example.com in \"https://example.com/books\"."
+      else if is_host_name host then Ok (host, j)
+      else
+        Error
+          (sprintf "%s: a host has letters from a to z, digits, \"-\", \".\" and \"_\".%s"
+             (if String.exists (fun c -> Char.code c < 32) host then "This URL has no valid host" else sprintf "\"%s\" is not a host" host)
+             (if String.exists (fun c -> Char.code c >= 128) host then "\nA name with other letters also has a form without them, which starts with \"xn--\": write this one." else ""))
+  in
+  let* port =
+    if after = path then Ok (if scheme = "Https" || scheme = "Wss" then 443 else 80)
+    else
+      let digits = between (after + 1) path in
+      let read = if digits <> "" && String.for_all is_digit digits then String.fold_left (fun n c -> if n > 65535 then n else (n * 10) + Char.code c - 48) 0 digits else 0 in
+      if url.[after] = ':' && read >= 1 && read <= 65535 then Ok read
+      else Error "After its host, a URL may have \":\" and a port from 1 to 65535, like \"http://localhost:8080\"."
+  in
+  let* () =
+    let i = index_from url path (fun c -> Char.code c <= 32 || Char.code c >= 127) in
+    if i = n then Ok ()
+    else
+      let found =
+        match url.[i] with
+        | ' ' -> "space"
+        | c when Char.code c < 128 -> "line break, no tab and no other control character"
+        | _ -> sprintf "\"%s\"" (String.sub url i (Uchar.utf_decode_length (String.get_utf_8_uchar url i)))
+      in
+      Error
+        (sprintf "A URL has no %s: such characters are written with \"%%\", like %%20 for a space.\n\
+                  with_path and with_query write them for you: Url(value = \"https://example.com\").with_path(segments = [\"my books\"])" found)
+  in
+  let query = index_from url path (fun c -> c = '?' || c = '#') in
+  let fragment = index_from url query (fun c -> c = '#') in
+  Ok { p_scheme = scheme; p_host = host; p_host_end = after; p_port = port; p_authority = from; p_path = path; p_query = query; p_fragment = fragment }
+
+(* The same for a Url, whose %XX make a text. *)
+let url_read url =
+  Result.bind (url_parts url) @@ fun p ->
+  let after = String.sub url p.p_path (String.length url - p.p_path) in
+  if url_decode after false <> None then Ok p
   else
-    match (after "http://", after "https://") with
-    | Some h, _ -> host ":80" h
-    | _, Some h -> host ":443" h
-    | None, None -> Some (sprintf "%s: it starts with http:// or https://, and never ws://." like)
+    let n = String.length after in
+    let rec broken i =
+      let i = index_from after i (fun c -> c = '%') in
+      i < n && (i + 2 >= n || hex_digit after.[i + 1] < 0 || hex_digit after.[i + 2] < 0 || broken (i + 1))
+    in
+    Error
+      (if broken 0 then "In a URL, \"%\" comes before two hexadecimal digits, like %20 for a space. A \"%\" itself is written %25."
+       else "What is written with \"%\" in this URL is not a text in UTF-8.")
+
+(* The path of a URL, decoded. *)
+let url_path url p = if p.p_path = p.p_query then "/" else Option.value ~default:"" (url_decode (String.sub url p.p_path (p.p_query - p.p_path)) false)
+
+(* The names and the values of a query, which is empty or starts with "?": None when a name
+   comes twice, or one does not decode. *)
+let url_query text =
+  let parts = if text = "" then [] else String.split_on_char '&' (String.sub text 1 (String.length text - 1)) in
+  let rec go seen acc = function
+    | [] -> Some (List.rev acc)
+    | "" :: rest -> go seen acc rest
+    | part :: rest -> (
+        let k, v =
+          match String.index_opt part '=' with
+          | Some j -> (String.sub part 0 j, String.sub part (j + 1) (String.length part - j - 1))
+          | None -> (part, "")
+        in
+        match (url_decode k true, url_decode v true) with
+        | Some k, Some v when not (Names.mem k seen) -> go (Names.add k () seen) ((k, v) :: acc) rest
+        | _ -> None)
+  in
+  go Names.empty [] parts
+
+(* A text written in a part of a URL, where every character that could mean something else is
+   written %XX, as in RFC 3986. "." and "..", alone between two "/", would be the folder itself
+   and the one above. *)
+let url_encode text =
+  let dots = text = "." || text = ".." in
+  let b = Buffer.create (String.length text) in
+  String.iter
+    (function
+      | ('a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '_' | '~') as c -> Buffer.add_char b c
+      | '.' when not dots -> Buffer.add_char b '.'
+      | c -> bprintf b "%%%02X" (Char.code c))
+    text;
+  Buffer.contents b
+
+let url_path_of segments = String.concat "" (List.map (fun s -> "/" ^ url_encode s) segments)
+let url_query_of = function [] -> "" | values -> "?" ^ String.concat "&" (List.map (fun (k, v) -> url_encode k ^ "=" ^ url_encode v) values)
+
+(* What each kind of request takes, for its UrlSchemeError and for the compiler. *)
+let request_schemes = [ ("HttpRequest", ("An HttpRequest takes a URL that starts with http:// or https://", [ "Http"; "Https" ])); ("WebSocketRequest", ("A WebSocketRequest takes a URL that starts with ws:// or wss://", [ "Ws"; "Wss" ])) ]
+
+(* The message for a URL that this request does not take, or None. *)
+let url_scheme_wrong request p =
+  let takes, schemes = List.assoc request request_schemes in
+  if List.mem p.p_scheme schemes then None else Some (sprintf "%s, and this one starts with %s://." takes (List.assoc p.p_scheme url_schemes))
+
+(* Why a URL written in the code is not an origin: a browser sends the start of a page's
+   address, and "null" for a page with no site, like a file. *)
+let origin_refusal url =
+  if String.contains url '*' then
+    Some
+      "No \"*\" stands for several origins, since any site could then open this WebSocket as its visitors, with their cookies.\n\
+       Write each origin of your pages, like Url(value = \"https://example.com\")."
+  else if url = "null" then Some "\"null\" is the origin of every page with no site, so it says nothing about who asks. Write the origins of your pages, like Url(value = \"https://example.com\")."
+  else
+    match url_read url with
+    | Error _ -> None  (* told where the Url is made *)
+    | Ok p when p.p_scheme = "Ws" || p.p_scheme = "Wss" ->
+        Some "An origin is the start of a page's address, so it starts with http:// or https://, also when the page opens a WebSocket with ws:// or wss://."
+    | Ok p when p.p_path < String.length url ->
+        Some (sprintf "An origin has nothing after its host and its port: write Url(value = \"%s\")." (String.sub url 0 p.p_path))
+    | Ok _ -> None
+
+(* ---------- WebSockets and built-in errors ---------- *)
 
 (* The codes a program may close a WebSocket with: those of RFC 6455 and its registry that
    are sent, and 3000 to 4999, for libraries and programs. *)
@@ -2549,13 +2737,13 @@ let close_code_valid n = (n >= 1000L && n <= 1003L) || (n >= 1007L && n <= 1014L
 let close_reason_max = 123
 
 (* The built-in errors whose message is carried by each value. *)
-let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ List.map fst tls_errors @ [ fst websocket_refused; fst response_too_large; fst redirect_error; fst connection_busy; "InvalidResponseError" ]
+let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ List.map fst tls_errors @ [ fst websocket_refused; fst response_too_large; fst redirect_error; fst url_scheme; fst connection_busy; "InvalidResponseError" ]
 
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
   :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "DifferentLengthsError" :: "NegativeDurationError" :: "NegativeFileSizeError" :: "TimeoutError"
-  :: "InvalidDateError" :: "InvalidTimeError" :: "NegativePeriodError" :: "InvalidPortError" :: List.map fst output_errors
+  :: "InvalidDateError" :: "InvalidTimeError" :: "NegativePeriodError" :: "InvalidPortError" :: "InvalidUrlError" :: List.map fst output_errors
   @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst json_body_errors @ List.map fst http_errors
   @ List.map fst websocket_errors @ List.map fst websocket_connect_errors @ List.map fst tls_errors @ [ fst connection_busy ]
 
@@ -2577,6 +2765,7 @@ let builtin_messages =
     ("InvalidTimeError", "The time does not exist: a time goes from 00:00:00 to 23:59:59.999999.");
     ("NegativePeriodError", "The period is negative: a period counts days, weeks, months or years, from 0.");
     ("InvalidPortError", "The number is not a port: a port is from 1 to 65535.");
+    ("InvalidUrlError", "The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat.");
     ("ConversionError", "The value cannot be converted: a text that is not a number, a date, a time, a timezone, hexadecimal digits or base64, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
@@ -2984,11 +3173,11 @@ let builtin_unions =
     ("JsonBodyError", List.map fst (json_errors @ json_body_errors));
     ("ServeError", [ "PortInUseError"; "PortPermissionError"; "AddressError" ]);
     ( "HttpError",
-      [ "InvalidUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "ConnectionLostError"; "CertificateError"; "TlsProtocolError";
+      [ "UrlSchemeError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "ConnectionLostError"; "CertificateError"; "TlsProtocolError";
         "InvalidResponseError"; "ResponseTooLargeError"; "RedirectError"; "TimeoutError" ] );
     ("WebSocketError", List.map fst websocket_errors @ [ "TimeoutError" ]);
     ( "WebSocketConnectError",
-      [ "InvalidWebSocketUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "ConnectionLostError"; "CertificateError"; "TlsProtocolError";
+      [ "UrlSchemeError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "ConnectionLostError"; "CertificateError"; "TlsProtocolError";
         "InvalidResponseError"; "WebSocketRefusedError"; "TimeoutError" ] );
     ("TlsError", [ "CertificateError"; "TlsProtocolError"; "ConnectionLostError"; "ConnectionBusyError"; "TimeoutError" ]);
     ("TcpConnectError", [ "HostNotFoundError"; "ConnectionRefusedError"; "TimeoutError" ]);
@@ -3007,17 +3196,17 @@ let sql_types =
     "Sqlite"; "SqliteTransaction"; "SqliteQueryError"; "SqliteExecuteError"; "SqliteTransactionError"; "SqliteBusyError" ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Url"; "UrlScheme"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
   @ date_names @ sql_types @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Url"; "UrlScheme"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
   @ date_names @ sql_types @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
 let () =
   let declared =
-    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Port"; "Tcp"; "SqlDirection" ]
+    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Port"; "Url"; "UrlScheme"; "Tcp"; "SqlDirection" ]
     @ List.filter (fun n -> n <> "Instant") date_names
   in
   built_in_type := (fun n -> List.mem n builtin_types || List.mem n importable);
@@ -3035,7 +3224,7 @@ let websocket_types : type_decl list =
       ("WebSocketText", [ field "String" "text" ]);
       ("WebSocketBytes", [ field "Bytes" "bytes" ]);
       ("WebSocketClose", [ field "Integer" "code"; field "String" "reason" ]);
-      ("WebSocketRequest", [ field "String" "url"; field "FileSize" "max_message_size"; field "Duration" "ping_every"; field "Tls" "tls" ]);
+      ("WebSocketRequest", [ field "Url" "url"; field "FileSize" "max_message_size"; field "Duration" "ping_every"; field "Tls" "tls" ]);
     ]
 
 let websocket_message : union_decl =
@@ -3071,12 +3260,15 @@ let date_types : type_decl list =
       ("RepeatedTimeError", [ ("Error", no_pos) ], [ field "Instant" "first"; field "Instant" "second" ]);
     ]
 
-(* A port, from 1 to 65535: every program has it too, and it is checked when it is made. *)
-let port_types : type_decl list =
-  [ { tdname = "Port"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "Integer" "value" ]; json_keys = []; sql_names = [] } ]
+(* A port, from 1 to 65535, and a URL: every program has them too, and they are checked when
+   they are made. *)
+let address_types : type_decl list =
+  List.map
+    (fun (n, value) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field value "value" ]; json_keys = []; sql_names = [] })
+    [ ("Port", "Integer"); ("Url", "String") ]
 
 (* Whether every program has this type, declared by vexc: it takes no functions. *)
-let is_given_type n = List.exists (fun d -> d.tdname = n) (date_types @ port_types)
+let is_given_type n = List.exists (fun d -> d.tdname = n) (date_types @ address_types)
 
 (* The message() of those that are errors: a text, with fields of the error inside. *)
 let date_messages : func list =
@@ -3162,7 +3354,7 @@ let with_library library (p : program) =
 (* Whether what is declared there is built in, and not the program's own. *)
 let built_in_pos (pos : pos) = pos == no_pos || in_library pos
 
-(* A checked program with the types built in like declared ones: those of dates and times, Port,
+(* A checked program with the types built in like declared ones: those of dates and times, Port, Url,
    and those of WebSockets, of Tcp, of SQL queries and of databases when it imports them. *)
 let with_built_in_types (p : program) =
   let uses database = List.exists (fun (m, n, _) -> m = "vex" && List.mem n sql_types && database_of n = database) p.imports in
@@ -3172,7 +3364,7 @@ let with_built_in_types (p : program) =
   let p = if database then with_library connection_library p else p in
   let p = if postgresql then with_library postgresql_library p else p in
   let p = if sqlite then with_library sqlite_library p else p in
-  let p = { p with types = p.types @ date_types @ port_types; funcs = p.funcs @ date_messages } in
+  let p = { p with types = p.types @ date_types @ address_types; funcs = p.funcs @ date_messages } in
   let p = if postgresql || imports_some "Tcp" p.imports then { p with types = p.types @ tcp_types } else p in
   if imports_some "WebSocket" p.imports then { p with unions = p.unions @ [ websocket_message ]; types = p.types @ websocket_types } else p
 
@@ -3181,6 +3373,7 @@ let t_time = T_user ("Time", [])
 let t_date_time = T_user ("DateTime", [])
 let t_period = T_user ("Period", [])
 let t_port = T_user ("Port", [])
+let t_url = T_user ("Url", [])
 
 let websocket_request = T_user ("WebSocketRequest", [])
 
@@ -3305,8 +3498,8 @@ let json_refusal ?(any = false) (u : unions) (top : ty) : string option =
     | T_instant -> None
     | T_user _ when is_iso t -> None
     | T_user _ when t = t_period -> says subject whole ""
-    (* Its number. *)
-    | T_user _ when t = t_port -> None
+    (* Its number, and its text. *)
+    | T_user _ when t = t_port || t = t_url -> None
     | T_user (n, _) when is_library_type n -> says subject whole ""
     | T_param _ when any -> None
     | T_list i -> go subject whole i
@@ -3607,6 +3800,15 @@ let methods =
     (t_time, "is_after", [ ("value", t_time) ], T_boolean);
     (t_time, "to_string", [], T_string);
     (t_port, "to_string", [], T_string);
+    (t_url, "scheme", [], T_enum "UrlScheme");
+    (t_url, "host", [], T_string);
+    (t_url, "port", [], t_port);
+    (t_url, "path", [], T_string);
+    (t_url, "query", [], T_result (T_map (T_string, T_string), T_error "DuplicateKeyError"));
+    (t_url, "with_port", [ ("port", t_port) ], t_url);
+    (t_url, "with_path", [ ("segments", T_list T_string) ], t_url);
+    (t_url, "with_query", [ ("values", T_map (T_string, T_string)) ], t_url);
+    (t_url, "to_string", [], T_string);
     (T_enum "Month", "to_number", [], T_integer);
     (T_integer, "to_month", [], T_result (T_enum "Month", T_error "ConversionError"));
     (* As the IANA database writes it: Europe/Paris. *)
@@ -3744,7 +3946,7 @@ let static_functions = function
   | "Random" -> [ "integer"; "decimal"; "boolean"; "bytes"; "pick"; "shuffle" ]
   | "Test" -> [ "run" ]
   | "Assert" -> [ "true"; "false"; "equal"; "fail" ]
-  | "Path" -> [ "from_parts" ]
+  | "Path" | "Url" -> [ "from_parts" ]
   | "Bytes" -> [ "from_integers" ]
   | "Symbol" -> [ "from_codes" ]
   | "Tls" -> [ "system"; "trusting" ]
@@ -4484,7 +4686,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   List.iter
     (fun (n, vs) -> Hashtbl.add u.enums n { uname = n; upos = no_pos; uparams = []; members = []; variants = List.map (fun v -> (v, no_pos)) vs; uimplements = [] })
     (List.map (fun (n, units) -> (n ^ "Unit", List.map fst units)) quantities
-    @ [ ("IntegerFormat", List.map fst integer_formats); ("ByteOrder", byte_orders); ("Base64Format", List.map fst base64_formats); ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers);
+    @ [ ("IntegerFormat", List.map fst integer_formats); ("ByteOrder", byte_orders); ("Base64Format", List.map fst base64_formats); ("UrlScheme", List.map fst url_schemes); ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers);
         ("Month", months); ("Weekday", weekdays); ("PeriodUnit", period_units); ("Timezone", List.map (fun z -> z.z_variant) (Lazy.force timezones)) ]);
   u
 
@@ -5182,6 +5384,7 @@ let how_made u n =
   | "Boolean" -> "Write Boolean.True or Boolean.False."
   | "Instant" -> "The clock gives one: Clock.now(). A text too: \"2026-12-28T09:30:00Z\".to_instant()."
   | "Stopwatch" -> "The clock starts one: Clock.stopwatch()."
+  | "Url" -> "Build one with its text, Url(value = \"https://example.com/books\"), or with its parts, Url.from_parts(...)."
   | "Tls" -> "Tls.system() trusts the certificates that the computer trusts, and Tls.trusting(certificates = ...) only those of a text."
   | "TcpConnection" -> "A Tcp opens one: Tcp(host = \"localhost\", port = Port(value = 6379)).connect(within = ...)."
   | "Maybe" -> "Write Maybe.Some(value = ...) or Maybe.None."
@@ -5611,6 +5814,27 @@ let check_redirects args =
              it says how many redirects are followed, one after the other, before giving up.")
     args
 
+(* The Url that is written there, with the place of its text: Url(value = "..."). *)
+let written_url (e : expr) =
+  match e.desc with
+  | Call ("Url", [ { value = { desc = Text [ Lit url ]; pos }; _ } ]) -> Some (url, pos)
+  | _ -> None
+
+(* The URL of a request written in the code starts as this request takes it. *)
+let check_url_scheme request args =
+  List.iter
+    (fun a ->
+      match if a.arg_name = "url" then written_url a.value else None with
+      | Some (url, pos) -> Option.iter (fail pos) (Option.bind (Result.to_option (url_read url)) (url_scheme_wrong request))
+      | None -> ())
+    args
+
+(* A text with a value inside it is not a URL that can be trusted. *)
+let url_with_values =
+  "The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.\n\
+   Give the value apart, so that it stays one: Url(value = \"https://example.com\").with_path(segments = [\"books\", id]), or with_query(values = ...).\n\
+   When a value is the host, write Url.from_parts(...)."
+
 (* What the number of a port can be. *)
 let port_wrong n = sprintf "%Ld is not a port: a port is from 1 to 65535." n
 let is_port n = n >= 1L && n <= 65535L
@@ -5927,6 +6151,18 @@ and infer_desc ctx env e : Typed.desc * ty =
             | "Time" -> "Time(hour = 9, minute = 30, second = 0, microsecond = 0)"
             | "Port" -> "Port(value = 8080)"
             | _ -> "Period(value = 1, unit = PeriodUnit.Months)"))
+  (* A URL: the same, and one written in the code has no value inside. *)
+  | Call ("Url", args) -> (
+      let given = check_args ctx env e.pos "Url" [ ("value", T_string) ] args in
+      match args with
+      | [ { value = { desc = Text parts; pos }; _ } ] -> (
+          match parts with
+          | [] | [ Lit _ ] ->
+              Result.iter_error (fail pos) (url_read (match parts with [ Lit text ] -> text | _ -> ""));
+              (Typed.Record ("Url", given), t_url)
+          | _ -> fail pos url_with_values)
+      | _ -> (Typed.Make ("Url", given), T_result (t_url, T_error "InvalidUrlError")))
+  | Construct ("Url", _) -> fail e.pos "Url checks its values, so build it with Url(...), like Url(value = \"https://example.com/books\")."
   (* A built-in error with its own message, only in src/library. *)
   | Call (n, args) when in_library e.pos && List.mem n message_errors ->
       (Typed.Make (n, check_args ctx env e.pos n [ ("message", T_string) ] args), T_error n)
@@ -5957,11 +6193,12 @@ and infer_desc ctx env e : Typed.desc * ty =
           | _ -> ())
         args;
       (Typed.Make ("HttpServer", settings), T_http_server)
-  (* A request to send: its URL is read when it is sent, which gives an InvalidUrlError for
-     one that is not an address of the web. *)
+  (* A request to send: how its URL starts is checked when it is sent, unless it is written there. *)
   | Call ("HttpRequest", args) ->
-      let params = [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes); ("tls", T_tls) ] in
-      (Typed.Make ("HttpRequest", check_args ~default:(system_tls e.pos) ctx env e.pos "HttpRequest" params args), T_http_request)
+      let params = [ ("method", T_enum "HttpMethod"); ("url", t_url); ("body", T_bytes); ("tls", T_tls) ] in
+      let given = check_args ~default:(system_tls e.pos) ctx env e.pos "HttpRequest" params args in
+      check_url_scheme "HttpRequest" args;
+      (Typed.Make ("HttpRequest", given), T_http_request)
   | Call ("SqliteFile", args) when in_library e.pos ->
       (Typed.Make ("SqliteFile", check_args ctx env e.pos "SqliteFile" [] args), T_sqlite "SqliteFile")
   | Call ("Stop", args) ->
@@ -5973,8 +6210,9 @@ and infer_desc ctx env e : Typed.desc * ty =
       (Typed.Record ("WebSocketClose", fields), T_user ("WebSocketClose", []))
   (* A client's side: where, and the socket's settings. *)
   | (Call ("WebSocketRequest", args) | Construct ("WebSocketRequest", args)) when Hashtbl.mem ctx.unions.types "WebSocketRequest" ->
-      let params = [ ("url", T_string); ("max_message_size", T_file_size); ("ping_every", T_duration); ("tls", T_tls) ] in
+      let params = [ ("url", t_url); ("max_message_size", T_file_size); ("ping_every", T_duration); ("tls", T_tls) ] in
       let fields = check_args ~braces:(in_braces e) ~default:(system_tls e.pos) ctx env e.pos "WebSocketRequest" params args in
+      check_url_scheme "WebSocketRequest" args;
       check_socket_settings args;
       (Typed.Record ("WebSocketRequest", fields), websocket_request)
   (* The WebSockets that hear each other: how many texts may wait in all. *)
@@ -6187,6 +6425,12 @@ and infer_desc ctx env e : Typed.desc * ty =
       | _ -> fail e.pos (sprintf "%s has no function \"%s\" written this way." shown m))
   | Static (n, "new", _) when Hashtbl.mem ctx.unions.types n ->
       fail e.pos (through_its_type n)
+  (* A URL whose host is known only while running: the host may be none, so it is a Result. *)
+  | Static ("Url", "from_parts", args) ->
+      built_in ctx env e "Url" "from_parts"
+        [ ("scheme", T_enum "UrlScheme"); ("host", T_string); ("port", T_maybe t_port); ("path", T_list T_string); ("query", T_map (T_string, T_string)) ]
+        args
+        (T_result (t_url, T_error "InvalidUrlError"))
   | Static (n, "new", _) when Hashtbl.mem ctx.unions.enums n -> fail e.pos (Option.get (no_new ctx.unions n))
   | Static (n, m, _) when (Hashtbl.mem ctx.unions.types n || Hashtbl.mem ctx.unions.enums n) && not (is_upper m.[0]) ->
       unless_broken n m;
@@ -6201,6 +6445,7 @@ and infer_desc ctx env e : Typed.desc * ty =
               else if List.mem n [ "Date"; "Time"; "DateTime" ] then
                 sprintf "%s has no function \"%s\". The date and the time of now are not the same everywhere, so they are asked for a timezone:\n\
                          Clock.now().to_date_time(timezone = Timezone.EuropeParis)" n m
+              else if n = "Url" then sprintf "Url has no function \"%s\". %s" m (how_made ctx.unions "Url")
               else if n = "Port" then sprintf "Port has no function \"%s\". Make one with its number: Port(value = 8080)." m
               else sprintf "%s has no function \"%s\"." n m))
   | Static (n, v, _) when Hashtbl.mem ctx.unions.enums n ->
@@ -6272,25 +6517,25 @@ and infer_desc ctx env e : Typed.desc * ty =
         fail e.pos
           "HttpResponse.websocket(...) takes a handler, an async function given the WebSocket, which ends with a WebSocketClose.\n\
            Import them: from vex import WebSocket, then from vex import WebSocketClose";
-      let made =
-        built_in ctx env e "HttpResponse" "websocket"
-          [ ("origins", T_list T_string); ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ]
-          args T_http_response
-      in
-      check_socket_settings args;
       List.iter
         (fun a ->
           match (a.arg_name, a.value.desc) with
           | "origins", List_lit items ->
               List.iter
                 (fun (i : expr) ->
-                  match i.desc with
-                  | Text ([] | [ Lit _ ]) -> (
-                      match origin_refusal (match i.desc with Text [ Lit t ] -> t | _ -> "") with Some why -> fail i.pos why | None -> ())
+                  match (written_url i, i.desc) with
+                  | Some (url, pos), _ -> Option.iter (fail pos) (origin_refusal url)
+                  | None, Text [ Lit (("*" | "null") as text) ] -> Option.iter (fail i.pos) (origin_refusal text)
                   | _ -> ())
                 items
           | _ -> ())
         args;
+      let made =
+        built_in ctx env e "HttpResponse" "websocket"
+          [ ("origins", T_list t_url); ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ]
+          args T_http_response
+      in
+      check_socket_settings args;
       made
   | Static ("WebSocket", m, _) ->
       fail e.pos
@@ -7292,6 +7537,14 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
              | Int n when not (is_port n) -> port_wrong n
              | Int n -> sprintf "Expected Port, but this is an Integer. Numbers are never converted: write Port(value = %Ld)" n
              | _ -> sprintf "Expected Port, but this is an Integer. Port(value = %s) checks it, and gives an error when it is not from 1 to 65535." (written_value e))
+      | T_string, _ when expected = t_url ->
+          fail e.pos
+            (match e.desc with
+             | Text ([] | [ Lit _ ]) ->
+                 sprintf "Expected Url, but this is a String. Texts are never converted: write Url(value = %s)"
+                   (Option.value ~default:"..." (quoted (match e.desc with Text [ Lit text ] -> text | _ -> "")))
+             | Text _ -> "Expected Url, but this is a String.\n" ^ url_with_values
+             | _ -> sprintf "Expected Url, but this is a String. Url(value = %s) checks it, and gives an error when it is not a URL." (written_value e))
       | T_integer, T_enum "Month" ->
           fail e.pos
             (match e.desc with
@@ -9904,6 +10157,22 @@ let v_port n = V_record ("Port", [ ("value", V_int n) ])
 (* The number of a port. *)
 let port_of = function V_record ("Port", [ (_, V_int n) ]) -> n | _ -> failwith "a Port"
 
+let v_url text = V_record ("Url", [ ("value", V_string text) ])
+
+(* The text of a URL. *)
+let url_of = function V_record ("Url", [ (_, V_string text) ]) -> text | _ -> failwith "a Url"
+
+(* Url(value = ...) with a text known only while running. *)
+let make_url text = if Result.is_ok (url_read text) then V_ok (v_url text) else V_error (V_builtin_error "InvalidUrlError")
+
+(* Url.from_parts(...). *)
+let url_from_parts scheme host port path query =
+  if is_host_name host || is_ipv6 host then
+    let host = if is_host_name host then host else "[" ^ host ^ "]" in
+    let port = match port with Some n -> sprintf ":%Ld" n | None -> "" in
+    V_ok (v_url (List.assoc scheme url_schemes ^ "://" ^ host ^ port ^ url_path_of path ^ url_query_of query))
+  else V_error (V_builtin_error "InvalidUrlError")
+
 (* Date(...), Time(...), Period(...) or Port(...) with numbers known only while running. *)
 let make_checked name fields =
   let within f least most = match List.assoc f fields with V_int n -> n >= Int64.of_int least && n <= Int64.of_int most | _ -> failwith f in
@@ -10126,6 +10395,15 @@ let each_entry f = function
           end)
         entries (2 * placed)
   | _ -> failwith "a map"
+
+(* The texts of a list, and the texts of a map with their keys. *)
+let texts_of = function
+  | V_list (items, n) -> List.map (function V_string s -> s | _ -> failwith "a text") (Items.to_list items n)
+  | _ -> failwith "a list"
+let text_pairs_of map =
+  let pairs = ref [] in
+  each_entry (fun k v -> match (k, v) with V_string k, V_string v -> pairs := (k, v) :: !pairs | _ -> failwith "a text") map;
+  List.rev !pairs
 
 (* Calls f with each value of a set, in order. *)
 let each_value f = function
@@ -10703,6 +10981,24 @@ let builtin_method rv m av =
   | V_int a, "to_month" -> if a >= 1L && a <= 12L then V_ok (v_month (Int64.to_int a)) else V_error (V_builtin_error "ConversionError")
   | V_enum ("Month", v), "to_number" -> v_number (1 + place_of v months)
   | V_enum ("Timezone", v), "name" -> V_string (List.find (fun z -> z.z_variant = v) (Lazy.force timezones)).z_name
+  | V_record ("Url", _), _ -> (
+      let url = url_of rv in
+      let p = match url_parts url with Ok p -> p | Error _ -> failwith "a Url" in
+      let start n = String.sub url 0 n and rest n = String.sub url n (String.length url - n) in
+      match m with
+      | "scheme" -> V_enum ("UrlScheme", p.p_scheme)
+      | "host" -> V_string p.p_host
+      | "port" -> v_port (Int64.of_int p.p_port)
+      | "path" -> V_string (url_path url p)
+      | "query" -> (
+          match url_query (String.sub url p.p_query (p.p_fragment - p.p_query)) with
+          | Some values -> V_ok (map_of (List.map (fun (k, v) -> (V_string k, V_string v)) values))
+          | None -> V_error (V_builtin_error "DuplicateKeyError"))
+      | "with_port" -> v_url (sprintf "%s:%Ld%s" (start p.p_host_end) (port_of (List.assoc "port" av)) (rest p.p_path))
+      | "with_path" -> v_url (start p.p_path ^ url_path_of (texts_of (List.assoc "segments" av)) ^ rest p.p_query)
+      | "with_query" -> v_url (start p.p_query ^ url_query_of (text_pairs_of (List.assoc "values" av)) ^ rest p.p_fragment)
+      | "to_string" -> V_string url
+      | _ -> failwith ("Url." ^ m))
   | V_record ("Port", _), "to_string" -> V_string (Int64.to_string (port_of rv))
   | (V_instant _ | V_record _), "to_string" when iso_text rv <> None -> V_string (Option.get (iso_text rv))
   | V_instant a, "to_date_time" ->
@@ -11029,6 +11325,8 @@ let json_number_error t path why = raise (Json_wrong ("JsonNumberError", sprintf
 let json_iso_forms =
   [ ("Date", "a date like 2026-12-28"); ("Time", "a time like 09:30:00"); ("DateTime", "a date and a time like 2026-12-28T09:30:00"); ("Instant", "an instant like 2026-12-28T09:30:00Z") ]
 
+let json_url_form = "a URL like https://example.com/books"
+
 (* An object's entries, with each key once. *)
 let json_entries j path =
   match j with
@@ -11130,6 +11428,11 @@ let rec json_read (u : unions) ~(count : int -> unit) (t : ty) (j : jvalue) (pat
       | V_int n, _ when is_port n -> v_port n
       | _, Jv_number s -> json_number_error s path " is not a port: a port is from 1 to 65535."
       | _ -> json_wrong j path "a number")
+  | _ when t = t_url -> (
+      match j with
+      | Jv_text s when Result.is_ok (url_read s) -> v_url s
+      | Jv_text s -> raise (Json_wrong ("JsonTypeError", sprintf "The text %s at %s is not %s." (json_quote s) (json_where path) json_url_form))
+      | _ -> json_wrong j path json_url_form)
   | T_map (_, v), _ ->
       map_of (in_order (fun (k, x) -> (V_string k, json_read u v x (Json_key k :: path))) (json_entries j path))
   | T_user (n, args), _ ->
@@ -11176,6 +11479,7 @@ let rec json_write (u : unions) ~(count : int -> unit) (b : Buffer.t) (t : ty) (
   | T_enum _, V_enum (_, x) -> quoted x
   | _ when is_iso t -> quoted (Option.get (iso_text v))
   | _ when t = t_port -> add (Int64.to_string (port_of v))
+  | _ when t = t_url -> quoted (url_of v)
   | T_maybe _, V_none -> add "null"
   | T_maybe i, V_some x -> write i x
   | T_list i, V_list (a, n) ->
@@ -11706,7 +12010,7 @@ let runtime_before_loop =
   String.concat ""
     Runtime.[
       declared; output; numbers; texts; bytes; sha256; base64; paths; files; directories; lines; input; writers; quantities; conversions;
-      decimals; random; decimal_sums; maps; decimal_division; out_of_memory; number_texts; memory; frames; clock; dates; port; timezones;
+      decimals; random; decimal_sums; maps; decimal_division; out_of_memory; number_texts; memory; frames; clock; dates; port; url; timezones;
     ]
 
 (* The event loop, in the two forms generate chooses from: a program that never has a second
@@ -12286,6 +12590,10 @@ let common_types out =
       T_result (t_time, T_error "InvalidTimeError");
       T_result (t_period, T_error "NegativePeriodError");
       T_result (t_port, T_error "InvalidPortError");
+      T_result (t_url, T_error "InvalidUrlError");
+      T_enum "UrlScheme";
+      T_maybe t_port;
+      T_result (T_map (T_string, T_string), T_error "DuplicateKeyError");
       (* What the HTTP runtime uses, in every program: it is only there when it is used. *)
       T_enum "HttpMethod";
       T_enum "HttpStatus";
@@ -12302,7 +12610,7 @@ let common_types out =
   List.iter (fun (t, _, _, r) -> if there t then need out r) methods;
   let of_library = function T_sql_pool | T_sql_place -> imports_postgresql out.u | T_sqlite _ | T_path -> imports_sqlite out.u | _ -> imports_postgresql out.u in
   List.iter (fun (t, _, _, r) -> if of_library t then need out r) library_methods;
-  if sockets then List.iter (need out) [ websocket_handler; room_on_message; T_list T_web_socket ];
+  if sockets then List.iter (need out) [ T_list t_url; websocket_handler; room_on_message; T_list T_web_socket ];
   List.iter (fun d -> if d.tparams_decl = [] then need out (named_type out d.tdname)) out.c.prog.types
 
 (* ---------- Comparing values and showing them ---------- *)
@@ -12831,7 +13139,7 @@ let rec json_reader out t =
   let name = "vex_json_of_" ^ mangle t in
   (match t with
    | T_string | T_integer | T_float | T_decimal | T_boolean -> ()  (* the runtime's own *)
-   | _ when is_iso t || t = t_port -> ()
+   | _ when is_iso t || t = t_port || t = t_url -> ()
    | _ ->
        once out name (fun () ->
          need out t;
@@ -12870,7 +13178,7 @@ let rec json_reader out t =
 let rec json_writer out t =
   match t with
   | T_string | T_integer | T_float | T_decimal | T_boolean -> "vex_json_write_" ^ mangle t
-  | _ when is_iso t || t = t_port -> "vex_json_write_" ^ mangle t
+  | _ when is_iso t || t = t_port || t = t_url -> "vex_json_write_" ^ mangle t
   | _ ->
       let name = "vex_json_write_" ^ mangle t in
       once out name (fun () ->
@@ -13242,6 +13550,8 @@ and gen_text fn parts =
             let v = fresh fn in
             sprintf "({ %s %s = %s; vex_c_%s_to_string((vex_C_%s){ %s.type, %s.value }); })" (c_type t) v
               (share fn t value) c c v v
+        (* The text it holds. *)
+        | t when t = t_url -> value ^ ".f_value"
         | t when declared fn.out.u (sub fn t) <> None ->
             sprintf "%s(%s)" (method_for fn.out (sub fn t) "to_string") (share fn (sub fn t) value)
         | _ -> value)
@@ -13249,7 +13559,7 @@ and gen_text fn parts =
   (* A part converted to text is new: released once joined. *)
   let converted = function
     | Shown { ty = T_integer | T_float | T_decimal | T_boolean | T_instant | T_duration | T_file_size | T_contract _ | T_oneof _; _ } -> true
-    | Shown x -> declared fn.out.u (sub fn x.ty) <> None
+    | Shown x -> x.ty <> t_url && declared fn.out.u (sub fn x.ty) <> None
     | Lit _ -> false
   in
   match parts with
@@ -13406,12 +13716,12 @@ and gen_make fn e name args =
       if is_result (ty_of fn e) then gen_call fn (sprintf "vex_%s_of" n) [] [ ("value", T_integer); ("unit", T_enum (n ^ "Unit")) ] args
       else sprintf "((vex_%s){ %s, %s })" n (gen fn (arg "value")) (gen fn (arg "unit"))
   (* Those written in the code are records: see infer_desc. *)
-  | (("Date" | "Time" | "Period" | "Port") as n), args -> gen_call fn (sprintf "vex_%s_of" n) [] (Hashtbl.find fn.out.u.fields_of n) args
+  | (("Date" | "Time" | "Period" | "Port" | "Url") as n), args -> gen_call fn (sprintf "vex_%s_of" n) [] (Hashtbl.find fn.out.u.fields_of n) args
   (* HTTP values: their arguments in written order, given to the runtime, which keeps them. *)
   | "HttpServer", args ->
       gen_call fn "vex_http_server" [] [ ("port", t_port); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
   | "HttpRequest", args ->
-      gen_call fn "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes); ("tls", T_tls) ] args
+      gen_call fn "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", t_url); ("body", T_bytes); ("tls", T_tls) ] args
   | "Stop", [] -> "vex_http_stop_new(0)"
   | "SqliteFile", [] -> "vex_sqlite_in_memory()"
   | "WebSocketRoom", [ { value = { desc = Int n; _ }; _ } ] -> sprintf "vex_ws_room_new(%LdLL)" n
@@ -13547,6 +13857,10 @@ and gen_static fn e n m args =
       let l = fresh fn and r = fresh fn in
       sprintf "({ vex_List_String %s = %s; __auto_type %s = vex_path_from_parts(%s.length, (const char **)%s.items); %s%s; })" l
         (gen fn a.value) r l l (release fn (T_list T_string) l) r
+  | "Url", "from_parts", args ->
+      gen_call fn ~borrow:true "vex_Url_from_parts" []
+        [ ("scheme", T_enum "UrlScheme"); ("host", T_string); ("port", T_maybe t_port); ("path", T_list T_string); ("query", T_map (T_string, T_string)) ]
+        args
   | "Bytes", "from_integers", [ a ] ->
       let l = fresh fn and r = fresh fn in
       sprintf "({ vex_List_Integer %s = %s; __auto_type %s = vex_Bytes_from_integers(%s); %s%s; })" l (gen fn a.value) r l
@@ -13593,7 +13907,7 @@ and gen_static fn e n m args =
   | "HttpResponse", "bytes", args ->
       gen_call fn "vex_http_response_bytes" [] [ ("status", T_enum "HttpStatus"); ("content", T_bytes); ("content_type", T_string) ] args
   | "HttpResponse", "websocket", args ->
-      gen_call fn "vex_http_response_websocket" [] [ ("origins", T_list T_string); ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ] args
+      gen_call fn "vex_http_response_websocket" [] [ ("origins", T_list t_url); ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ] args
   | "HttpResponse", "json", args ->
       (* The status, then the value, written as JSON like to_json(). *)
       let status = List.find (fun a -> a.arg_name = "status") args and value = List.find (fun a -> a.arg_name = "content") args in
@@ -13674,7 +13988,7 @@ and gen_method fn e receiver m args =
       once fn.out name (fun () ->
         let view = async_view fn.out t and drop = chan_drop fn.out t in
         bprintf fn.out.bodies
-          "\nstatic vex_Frame *%s(%s r, vex_Duration within, %s h) {\n  return vex_ws_open(r.f_url, r.f_tls, vex_FileSize_total(r.f_max_message_size), vex_Duration_total(r.f_ping_every), vex_Duration_total(within), h.fn, h.env, __builtin_offsetof(%s, result), sizeof(%s), %s);\n}\n"
+          "\nstatic vex_Frame *%s(%s r, vex_Duration within, %s h) {\n  return vex_ws_open(r.f_url.f_value, r.f_tls, vex_FileSize_total(r.f_max_message_size), vex_Duration_total(r.f_ping_every), vex_Duration_total(within), h.fn, h.env, __builtin_offsetof(%s, result), sizeof(%s), %s);\n}\n"
           name (c_type websocket_request) (c_type handler) view (c_type t) drop;
         bprintf fn.out.prototypes "static vex_Frame *%s(%s r, vex_Duration within, %s h);\n" name (c_type websocket_request) (c_type handler));
       let r = fresh fn in
@@ -15794,113 +16108,38 @@ let tls_write_until link fd until text =
    descriptors below 1024, so a server here takes about a thousand connections at once, and
    is full past that. The playground has no network: there, serving or
    sending stops the program with No_network. *)
-let http_utf8 s = if String.is_valid_utf_8 s && not (String.contains s '\000') then Some s else None
-
-let http_hex c =
-  match c with '0' .. '9' -> Char.code c - 48 | 'a' .. 'f' -> Char.code c - 87 | 'A' .. 'F' -> Char.code c - 55 | _ -> -1
-
-(* A part of a URL decoded: %XX, and + as a space in a query; None when it is not valid, or not UTF-8. *)
-let http_decode s plus =
-  let n = String.length s and b = Buffer.create (String.length s) in
-  let rec go i =
-    if i >= n then true
-    else
-      match s.[i] with
-      | '%' ->
-          if i + 2 >= n then false
-          else
-            let h = http_hex s.[i + 1] and l = http_hex s.[i + 2] in
-            if h < 0 || l < 0 then false
-            else (
-              Buffer.add_char b (Char.chr ((h * 16) + l));
-              go (i + 3))
-      | '+' when plus -> Buffer.add_char b ' '; go (i + 1)
-      | c -> Buffer.add_char b c; go (i + 1)
-  in
-  if go 0 then http_utf8 (Buffer.contents b) else None
-
-(* Where the first character of s that p wants is, from i: at the end when there is none. *)
-let http_index_from s i p = Option.value ~default:(String.length s) (String.find_first_index p ~start:i s)
-
 (* The path and the query of a request's target: None when one does not decode, or a key
    of the query comes twice. *)
 let http_target t =
-  let n = String.length t in
-  let q = http_index_from t 0 (fun c -> c = '?' || c = '#') in
-  match http_decode (String.sub t 0 q) false with
-  | None -> None
-  | Some path ->
-      let e = http_index_from t q (fun c -> c = '#') in
-      let i = if q < n && t.[q] = '?' then q + 1 else e in
-      let parts = if i >= e then [] else String.split_on_char '&' (String.sub t i (e - i)) in
-      let rec go seen acc = function
-        | [] -> Some (path, List.rev acc)
-        | "" :: rest -> go seen acc rest
-        | part :: rest -> (
-            let k, v =
-              match String.index_opt part '=' with
-              | Some j -> (String.sub part 0 j, String.sub part (j + 1) (String.length part - j - 1))
-              | None -> (part, "")
-            in
-            match (http_decode k true, http_decode v true) with
-            | Some k, Some v when not (Names.mem k seen) -> go (Names.add k () seen) ((k, v) :: acc) rest
-            | _ -> None)
-      in
-      go Names.empty [] parts
+  let q = index_from t 0 (fun c -> c = '?' || c = '#') in
+  let e = index_from t q (fun c -> c = '#') in
+  match (url_decode (String.sub t 0 q) false, url_query (String.sub t q (e - q))) with
+  | Some path, Some query -> Some (path, query)
+  | _ -> None
 
-(* An address of the web: whether it is https, its host, its authority (host and port as
-   written), its port and its target. *)
-type http_address = { a_secure : bool; a_host : string; a_authority : string; a_port : int; a_target : string }
+(* Where a URL leads: its parts, whether it is safe, its host, its host and port as written, its
+   port and its target. What follows a "#" is not for servers. *)
+type http_address = { a_parts : url_parts; a_secure : bool; a_host : string; a_authority : string; a_port : int; a_target : string }
 
-let http_url url =
-  let starts prefix = String.starts_with ~prefix (String.lowercase_ascii url) in
-  let secure = starts "https://" in
-  if (not (secure || starts "http://")) || String.exists (fun c -> Char.code c <= 32 || Char.code c >= 127) url then None
-  else
-    let from = if secure then 8 else 7 in
-    let e = http_index_from url from (fun c -> c = '/' || c = '?' || c = '#') in
-    let a = String.sub url from (e - from) in
-    if a = "" || String.contains a '@' then None
-    else
-      let host_port =
-        if a.[0] = '[' then
-          match String.index_opt a ']' with
-          | None -> None
-          | Some j ->
-              let rest = String.sub a (j + 1) (String.length a - j - 1) in
-              if rest = "" then Some (String.sub a 1 (j - 1), None)
-              else if rest.[0] = ':' then Some (String.sub a 1 (j - 1), Some (String.sub rest 1 (String.length rest - 1)))
-              else None
-        else
-          match String.index_opt a ':' with
-          | Some j -> Some (String.sub a 0 j, Some (String.sub a (j + 1) (String.length a - j - 1)))
-          | None -> Some (a, None)
-      in
-      let port_of = function
-        | None -> Some (if secure then 443 else 80)
-        | Some "" -> None
-        | Some p when String.for_all (fun c -> c >= '0' && c <= '9') p && String.length p <= 5 ->
-            let v = int_of_string p in
-            if v >= 1 && v <= 65535 then Some v else None
-        | Some _ -> None
-      in
-      match host_port with
-      | Some (host, p) when host <> "" -> (
-          match port_of p with
-          | None -> None
-          | Some port ->
-              let h = http_index_from url e (fun c -> c = '#') in
-              let t = String.sub url e (h - e) in
-              let target = if t = "" then "/" else if t.[0] = '?' then "/" ^ t else t in
-              Some { a_secure = secure; a_host = host; a_authority = a; a_port = port; a_target = target })
-      | _ -> None
+let address_of url =
+  match url_parts url with
+  | Error _ -> None
+  | Ok p ->
+      let target = String.sub url p.p_path (p.p_fragment - p.p_path) in
+      Some
+        { a_parts = p; a_secure = p.p_scheme = "Https" || p.p_scheme = "Wss"; a_host = p.p_host; a_authority = String.sub url p.p_authority (p.p_path - p.p_authority);
+          a_port = p.p_port; a_target = (if p.p_path = p.p_query then "/" ^ target else target) }
+
+(* The address of a request to send, or the message of its UrlSchemeError. *)
+let request_address request url =
+  let address = Option.get (address_of url) in
+  match url_scheme_wrong request address.a_parts with
+  | Some why -> Error (`Message (fst url_scheme, why))
+  | None -> Ok address
 
 let http_request_new meth url body tls =
-  let path, query =
-    match http_url url with
-    | Some address -> Option.value ~default:("", []) (http_target address.a_target)
-    | None -> ("", [])
-  in
+  let p = match url_parts url with Ok p -> p | Error _ -> failwith "a Url" in
+  let path = url_path url p and query = Option.value ~default:[] (url_query (String.sub url p.p_query (p.p_fragment - p.p_query))) in
   { r_method = meth; r_url = Some url; r_path = path; r_query = query; r_headers = []; r_body = body; r_tls = tls; r_redirects = 0L }
 
 (* with_header: the header's name, or None when the value cannot be sent. *)
@@ -15943,7 +16182,7 @@ let http_header_lines block =
               let value = trim (String.sub line (c + 1) (String.length line - c - 1)) in
               if (not (String.for_all http_token_char name)) || not (http_header_value_valid value) then None
               else (
-                match http_utf8 value with
+                match utf8_text value with
                 | None -> None
                 | Some value -> (
                     let name = String.lowercase_ascii name in
@@ -16109,6 +16348,19 @@ let ws_sha1 text =
     List.iteri (fun i v -> h.(i) <- (h.(i) + v) land 0xFFFFFFFF) [ !a; !b; !c; !d; !e ]
   done;
   String.init 20 (fun i -> Char.chr ((h.(i / 4) lsr (24 - (8 * (i mod 4)))) land 255))
+
+(* Whether a page of this origin may connect: one of the list has its scheme, its host and its
+   port. A browser writes nothing after them, and "null" for a page with no site. *)
+let ws_origin_ok origins origin =
+  match url_parts origin with
+  | Ok page when (page.p_scheme = "Http" || page.p_scheme = "Https") && page.p_path = String.length origin ->
+      List.exists
+        (fun o ->
+          match url_parts o with
+          | Ok p -> p.p_scheme = page.p_scheme && p.p_port = page.p_port && String.lowercase_ascii p.p_host = String.lowercase_ascii page.p_host
+          | Error _ -> false)
+        origins
+  | _ -> false
 
 let ws_accept key = base64_of "Standard" (ws_sha1 (key ^ "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
 
@@ -16375,7 +16627,7 @@ let ws_framed ws =
         let code = String.get_uint16_be data 0 in
         if not (close_code_valid (Int64.of_int code)) then ws_fail ws 1002 "sent a close with a code that is not one"
         else
-          match http_utf8 (String.sub data 2 (n - 2)) with
+          match utf8_text (String.sub data 2 (n - 2)) with
           | None -> ws_fail ws 1007 "sent a close whose reason is not a text"
           | Some reason -> closed code reason)
   | opcode when opcode < 8 && first land 0x80 <> 0 ->
@@ -16385,7 +16637,7 @@ let ws_framed ws =
       if ws.w_why = None then begin
         (if not text then ws.w_ready <- Some (V_record ("WebSocketBytes", [ ("bytes", v_bytes data) ]))
          else
-           match http_utf8 data with
+           match utf8_text data with
            | Some t -> ws.w_ready <- Some (V_record ("WebSocketText", [ ("text", V_string t) ]))
            | None ->
                ws_fail ws 1007 (if String.contains data '\000' then "sent a text holding the byte 0, which no String holds" else "sent a text that is not valid UTF-8"));
@@ -16718,7 +16970,7 @@ let ws_upgrade (o : ws_open) ~minor meth headers =
     Error ("UpgradeRequired", again, "Only a WebSocket answers here.")
   else if get "sec-websocket-version" <> "13" then Error ("UpgradeRequired", again, "Only version 13 of WebSocket is known.")
   else if not (ws_key_ok (get "sec-websocket-key")) then Error ("BadRequest", [], "The sec-websocket-key header must be 16 bytes in base64.")
-  else if origin <> "" && not (List.mem origin o.o_origins) then Error ("Forbidden", [], "This origin is not one of those the WebSocket allows.")
+  else if origin <> "" && not (ws_origin_ok o.o_origins origin) then Error ("Forbidden", [], "This origin is not one of those the WebSocket allows.")
   else Ok (ws_accept (get "sec-websocket-key"))
 
 (* What reading gives, up to a time: how many bytes, 0 once the connection ended. With TLS,
@@ -16792,11 +17044,11 @@ let rec http_body_take b from i n =
       match b.b_at with
       | At_data_cr -> if c = '\r' then go_on At_data_lf else `Bad
       | At_data_lf -> if c = '\n' then go_on At_size else `Bad
-      | (At_size | At_digits) when http_hex c >= 0 ->
+      | (At_size | At_digits) when hex_digit c >= 0 ->
           (* A size that does not fit is over any limit. *)
           if b.b_left lsr 57 > 0 then `Large
           else begin
-            b.b_left <- (b.b_left * 16) + http_hex c;
+            b.b_left <- (b.b_left * 16) + hex_digit c;
             go_on At_digits ~around:(b.b_left = 0)
           end
       | At_size -> `Bad
@@ -17450,13 +17702,13 @@ let http_no_dots path =
 (* The URL that a location header says, read from the URL that gave it (RFC 3986, 5.2): a whole
    one, or only its end, like "/books". What follows a "#" is not for servers. *)
 let http_located from location =
-  let cut s i p = let j = http_index_from s i p in (String.sub s 0 j, String.sub s j (String.length s - j)) in
+  let cut s i p = let j = index_from s i p in (String.sub s 0 j, String.sub s j (String.length s - j)) in
   let location = fst (cut location 0 (fun c -> c = '#')) and from = fst (cut from 0 (fun c -> c = '#')) in
   let starts prefix = String.starts_with ~prefix location in
-  let colon = http_index_from location 0 (fun c -> String.contains ":/?#" c) in
+  let colon = index_from location 0 (fun c -> String.contains ":/?#" c) in
   if colon < String.length location && location.[colon] = ':' then location
   else
-    let scheme = http_index_from from 0 (fun c -> c = ':') + 1 in
+    let scheme = index_from from 0 (fun c -> c = ':') + 1 in
     let host, _ = cut from (scheme + 2) (fun c -> c = '/' || c = '?') in
     let path, _ = cut from (String.length host) (fun c -> c = '?') in
     let url =
@@ -17485,7 +17737,7 @@ let http_redirect (r : http_request) ~from ~address ~meth ~followed code headers
     | None -> Error "The server redirects without saying where: its answer has no location header."
     | Some location -> (
         let url = http_located from location in
-        match http_url url with
+        match Option.bind (address_of url) (fun a -> if url_scheme_wrong "HttpRequest" a.a_parts = None then Some a else None) with
         | None -> Error "The server redirects to something that is not the URL of a web page."
         | Some _ when (code = 301 || code = 302) && meth <> "GET" && meth <> "HEAD" ->
             Error (sprintf "The server redirects a %s request with the status %d, which does not say whether to send it again or to make it a GET." meth code)
@@ -17560,8 +17812,11 @@ let http_send (r : http_request) (within : int64) (max_body : int64) =
     | `Redirect (url, address, bare) -> ask url address ~bare ~followed:(Int64.add followed 1L)
   in
   let answer =
-    let url = Option.value ~default:"" r.r_url in
-    let* address = named "InvalidUrlError" (http_url url) in
+    let* url =
+      Option.to_result r.r_url
+        ~none:(`Message (fst url_scheme, fst (List.assoc "HttpRequest" request_schemes) ^ ", and this one was received by a server: it has none."))
+    in
+    let* address = request_address "HttpRequest" url in
     ask url address ~bare:false ~followed:0L
   in
   match answer with
@@ -17577,14 +17832,9 @@ let ws_open url tls ~max ~ping within (handler : web_socket -> unit) =
   let until = limit_end within in
   let ( let* ) = Result.bind in
   let refused why = Error (`Message ("WebSocketRefusedError", "The server did not open a WebSocket: " ^ why)) in
-  (* ws is to http what wss is to https. *)
-  let address =
-    let starts prefix = String.starts_with ~prefix (String.lowercase_ascii url) in
-    if starts "ws://" || starts "wss://" then http_url ("http" ^ String.sub url 2 (String.length url - 2)) else None
-  in
   let ctl = !current_ctl in
   let opened =
-    let* address = Option.to_result ~none:(`Named "InvalidWebSocketUrlError") address in
+    let* address = request_address "WebSocketRequest" url in
     let* fd = Result.map_error (fun name -> `Named name) (http_dial address.a_host address.a_port until) in
     ctl.cleanup <- (fun () -> http_close fd);
     let key = base64_of "Standard" (!random_source 16) in
@@ -18751,6 +19001,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "File" -> ( match arg "path" with V_path p -> V_file p | _ -> failwith "File")
     | "Directory" -> ( match arg "path" with V_path p -> V_directory p | _ -> failwith "Directory")
     | "Duration" | "FileSize" -> make_quantity name av ~checked:(not (is_result e.ty))
+    | "Url" -> read (size (arg "value")); make_url (text_arg av "value")
     | "Date" | "Time" | "Period" | "Port" -> make_checked name (List.map (fun (f, _) -> (f, arg f)) (Hashtbl.find u.fields_of name))
     | "HttpServer" -> (
         match (arg "port", arg "max_connections", arg "max_body_size", arg "header_timeout", arg "stop_timeout") with
@@ -18758,7 +19009,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | _ -> failwith "HttpServer")
     | "HttpRequest" -> (
         match (arg "method", arg "url", arg "body", arg "tls") with
-        | V_enum (_, m), V_string url, V_bytes body, V_tls tls ->
+        | V_enum (_, m), url, V_bytes body, V_tls tls ->
+            let url = url_of url in
             (* Each name of its query is looked for among those before it. *)
             if checking then begin
               let names = String.fold_left (fun n c -> if c = '&' then n + 1 else n) 0 url in
@@ -18863,7 +19115,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_record ("WebSocketRequest", _) when m = "open" -> (
         let result = ref V_nothing in
         match (field rv "url", field rv "tls") with
-        | V_string url, V_tls tls -> (
+        | url, V_tls tls -> (
+            let url = url_of url in
             let max = total_of (field rv "max_message_size") and ping = total_of (field rv "ping_every") in
             match ws_open url tls ~max ~ping (total_of (arg "within")) (fun ws -> result := apply (arg "handler") [ V_web_socket ws ]) with
             | Ok () -> V_ok !result
@@ -18875,6 +19128,12 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | V_string host, port -> given (fun c -> V_tcp_connection c) (tcp_connect host (port_of port) (total_of (arg "within")))
         | _ -> failwith "connect")
     | V_enum ("HttpStatus", v) when m = "code" -> V_int (Int64.of_int (http_status_code v))
+    | V_record ("Url", _) when checking ->
+        read (size (V_string (url_of rv)));
+        count_given av;
+        let v = builtin_method rv m av in
+        (match v with V_record ("Url", _) -> build (String.length (url_of v)) | _ -> count_result m v);
+        v
     (* The message of an error whose type declares it. *)
     | V_record (n, _) | V_enum (n, _) -> call_method n m rv av
     | _ when not checking -> built_in e recv rv m av
@@ -18927,7 +19186,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | "query" -> pairs r.r_query
         | "headers" -> pairs r.r_headers
         | "body" -> v_bytes r.r_body
-        | "text" -> ( match http_utf8 r.r_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
+        | "text" -> ( match utf8_text r.r_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
         | "with_header" -> (
             match (arg "name", arg "value") with
             | V_enum (_, n), V_string v -> (
@@ -18944,7 +19203,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | "status" -> V_enum ("HttpStatus", r.s_status)
         | "headers" -> map_of (List.map (fun (k, v) -> (V_string k, V_string v)) r.s_headers)
         | "body" -> v_bytes r.s_body
-        | "text" -> ( match http_utf8 r.s_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
+        | "text" -> ( match utf8_text r.s_body with Some t -> V_ok (V_string t) | None -> error "NotUtf8TextError")
         | "with_header" -> (
             match (arg "name", arg "value") with
             | V_enum (_, n), V_string v -> (
@@ -19072,7 +19331,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         in
         match (lookup av "origins", lookup av "max_message_size", lookup av "ping_every") with
         | V_list (origins, n), max, ping ->
-            let origins = List.map (function V_string o -> o | _ -> failwith "origins") (Items.to_list origins n) in
+            let origins = List.map url_of (Items.to_list origins n) in
             V_http_response
               { s_status = "UpgradeRequired"; s_broken = false; s_headers = []; s_body = "";
                 s_open = Some { o_origins = origins; o_max = total_of max; o_ping = total_of ping; o_handler = run } }
@@ -19106,6 +19365,12 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | Error name -> error name)
     | "Input", "lines", [] -> V_input_reader { state = Unread }
     (* The time of the computer, in whole microseconds. *)
+    | "Url", "from_parts", args -> (
+        let av = args_of env args in
+        count_given av;
+        let port = match lookup av "port" with V_some port -> Some (port_of port) | _ -> None in
+        let made = url_from_parts (enum_arg av "scheme") (text_arg av "host") port (texts_of (lookup av "path")) (text_pairs_of (lookup av "query")) in
+        match made with V_ok url -> build (String.length (url_of url)); made | _ -> made)
     | "Clock", "now", [] -> V_instant (Int64.of_float (Unix.gettimeofday () *. 1e6))
     | "Clock", "stopwatch", [] -> V_stopwatch (steady_now ())
     | "Tls", "system", [] -> V_tls None

@@ -99,7 +99,7 @@ static int vex_answer_headers(const char *head, size_t end, vex_Map *out) {
   for (const char *k = p; k < e; k = (const char *)memchr(k, '\n', (size_t)(e - k)) + 1)
     if (++lines > VEX_ANSWER_LINES_MAX) return 0;
   if (!vex_http_header_lines(p, e, out)) return 1;
-  vex_http_map_release(*out);
+  vex_text_map_release(*out);
   return 0;
 }
 
@@ -186,7 +186,7 @@ static void vex_fetch_end(vex_Fetch *F) {
   vex_dial_drop(&F->dial);
   vex_fetch_leave(F);
   vex_fetch_forget(F);
-  vex_http_map_release(F->headers);
+  vex_text_map_release(F->headers);
   memset(&F->headers, 0, sizeof F->headers);
   vex_body_drop(&F->body);
 }
@@ -216,7 +216,7 @@ static int vex_fetch_head(vex_Fetch *F, size_t end, int code) {
   if (!vex_answer_headers(F->answer.in, end, &headers)) return VEX_BODY_BAD;
   F->headers = headers;
   F->status = vex_http_status_like(code);
-  const char *te = vex_http_map_of(headers, "transfer-encoding"), *cl = vex_http_map_of(headers, "content-length");
+  const char *te = vex_text_map_of(headers, "transfer-encoding"), *cl = vex_text_map_of(headers, "content-length");
   vex_Body *B = &F->body;
   if (F->is_head || code == 204 || code == 304) B->left = 0;
   else if (te && strcasecmp(te, "chunked") == 0) B->chunked = 1;
@@ -256,9 +256,8 @@ static int vex_fetch_send(vex_Fetch *F) {
   F->sent = n > 0 ? F->sent + (size_t)n : all;
   return F->sent == all;
 }
-/* Prepares asking F->url, and starts connecting: 0 when it is not a URL. */
-static int vex_fetch_ask(vex_Fetch *F) {
-  if (!vex_http_url(F->url, &F->to)) return 0;
+/* Prepares asking F->url, which F->to is the address of, and starts connecting. */
+static void vex_fetch_ask(vex_Fetch *F) {
   /* The request asks the server to close the connection once it answered. */
   struct vex_HttpReq *r = F->request;
   const char *method = vex_http_method_names[r->method];
@@ -268,7 +267,7 @@ static int vex_fetch_ask(vex_Fetch *F) {
   FILE *w = open_memstream(&F->out, &F->out_len);
   if (!w) vex_out_of_memory();
   fprintf(w, "%s %s HTTP/1.1\r\n", method, F->to.target);
-  if (!vex_http_map_of(r->headers, "host")) fprintf(w, "host: %s\r\n", F->to.authority);
+  if (!vex_text_map_of(r->headers, "host")) fprintf(w, "host: %s\r\n", F->to.authority);
   for (int64_t i = 0; i < r->headers.length; i++) {
     const char *name = ((const char **)r->headers.keys)[i];
     /* Those that say what the body is. */
@@ -279,7 +278,6 @@ static int vex_fetch_ask(vex_Fetch *F) {
   if (fclose(w) != 0) vex_out_of_memory();
   F->sent = 0;
   vex_dial_start(&F->dial, F->to.host, F->to.port, F->until);
-  return 1;
 }
 /* The answer, whose head ends at end, is a redirect to follow: where it leads is asked next, or
    why it is not is in *error. What the program wrote is never dropped nor sent where it was
@@ -291,23 +289,23 @@ __attribute__((cold)) static int vex_fetch_redirect(vex_Fetch *F, size_t end, in
   vex_Map h;
   vex_Address to = { 0 };
   if (!vex_answer_headers(F->answer.in, end, &h)) return *error = vex_error_of(VEX_KIND_InvalidResponseError), 0;
-  where = vex_http_map_of(h, "location");
+  where = vex_text_map_of(h, "location");
   if (F->followed == r->redirects) {
     snprintf(text, sizeof text, "The server redirects more than %lld time%s.", (long long)r->redirects, r->redirects == 1 ? "" : "s");
     why = vex_concat(1, text);
   } else if (!where) why = vex_concat(1, "The server redirects without saying where: its answer has no location header.");
-  else if (url = vex_http_located(F->url, where), !vex_http_url(url, &to)) why = vex_concat(1, "The server redirects to something that is not the URL of a web page.");
+  else if (url = vex_http_located(F->url, where), !vex_address_of(url, &to) || to.scheme > 2) why = vex_concat(1, "The server redirects to something that is not the URL of a web page.");
   else if ((code == 301 || code == 302) && strcmp(method, "GET") != 0 && !F->is_head) {
     snprintf(text, sizeof text, "%d", code);
     why = vex_concat(5, "The server redirects a ", method, " request with the status ", text, ", which does not say whether to send it again or to make it a GET.");
   } else if (F->to.secure && !to.secure) why = vex_concat(3, "The server redirects from https to http, which is not safe: to http://", to.authority, ".");
   else if (to.secure != F->to.secure || to.port != F->to.port || strcasecmp(to.host, F->to.host) != 0) {
-    const char *own = vex_http_map_of(r->headers, "authorization") ? "authorization" : vex_http_map_of(r->headers, "cookie") ? "cookie" : 0;
+    const char *own = vex_text_map_of(r->headers, "authorization") ? "authorization" : vex_text_map_of(r->headers, "cookie") ? "cookie" : 0;
     if (own) why = vex_concat(9, "The server redirects to ", to.secure ? "https://" : "http://", to.authority, ", and the header ", own, " of the request is only for ", F->to.secure ? "https://" : "http://", F->to.authority, ".");
   }
-  vex_http_map_release(h);
-  if (to.host) vex_address_release(to);
+  vex_text_map_release(h);
   if (why) {
+    if (to.host) vex_address_release(to);
     if (url) vex_apart_release_text(url);
     *error = (VexError){ VEX_KIND_RedirectError, 0, (void *)why };
     return 0;
@@ -315,6 +313,7 @@ __attribute__((cold)) static int vex_fetch_redirect(vex_Fetch *F, size_t end, in
   if (code == 303 && !F->is_head) F->bare = 1;
   vex_fetch_leave(F);
   F->url = url;
+  F->to = to;
   F->followed++;
   return 1;
 }
@@ -335,9 +334,13 @@ __attribute__((cold)) static int vex_fetch_step(vex_Frame *f) {
   case 5: goto securing;
   default: break;
   }
-  F->url = F->request->url ? vex_apart_share(F->request->url) : vex_concat(1, "");
+  /* One that a server received has no URL. */
+  if (!F->request->url) return vex_fetch_failed(F, (VexError){ VEX_KIND_UrlSchemeError, 0, (void *)vex_concat(1, "An HttpRequest takes a URL that starts with http:// or https://, and this one was received by a server: it has none.") });
+  F->url = vex_apart_share(F->request->url);
+  vex_address_of(F->url, &F->to);
+  if (F->to.scheme > 2) return vex_fetch_failed(F, vex_url_scheme_error("An HttpRequest takes a URL that starts with http:// or https://", F->to.scheme));
 asking:
-  if (!vex_fetch_ask(F)) return vex_fetch_failed(F, vex_error_of(VEX_KIND_InvalidUrlError));
+  vex_fetch_ask(F);
   F->frame.state = 1;
 connecting:
   if (vex_dial_step(&F->dial, &F->wire.fd, &kind) == VEX_WAIT) return VEX_WAIT;

@@ -18,6 +18,7 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 from vex import String
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketError
@@ -44,7 +45,7 @@ variable served: Result<Nothing, ServeError> = await server.serve(
                 }
 
                 yield HttpResponse.websocket(
-                    origins = ["http://localhost"],
+                    origins = [Url(value = "http://localhost")],
                     max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes),
                     ping_every = Duration(value = 30, unit = DurationUnit.Seconds),
                     handler = async function (socket: WebSocket): WebSocketClose {

@@ -1,0 +1,156 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Boolean
+from vex import Bytes
+from vex import Error
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Secret
+from vex import String
+from vex import Url
+from vex import UrlScheme
+
+// A Url where other values go: compared, in a type, in JSON, in a map, hidden in a Secret, and
+// checked by the constructor of another type.
+type Settings {
+    home: Url
+    mirrors: List<Url>
+    logo: Maybe<Url>
+    by_name: Map<String, Url>
+}
+
+type NoSiteError implements Error {
+    host: String
+}
+
+function (error: NoSiteError) message(): String {
+    return "${error.host} is not our site."
+}
+
+// A page of the site only.
+type Page {
+    url: Url
+}
+
+function Page.new(url: Url): Result<Page, NoSiteError> {
+    return match url.host().equals(value = "example.com") {
+        Boolean.True -> Result.Ok(value = Page { url = url.with_query(values = ["from": "page"]) })
+        Boolean.False -> Result.Error(value = NoSiteError(host = url.host()))
+    }
+}
+
+function (text: String) settings(): String {
+    return match text.parse_json<Settings>() {
+        Result.Ok(settings: Settings) -> settings.to_json()
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+function (text: String) url(): String {
+    return match text.parse_json<Url>() {
+        Result.Ok(url: Url) -> {
+            variable json: String = url.to_json()
+
+            yield "${url} ${json}"
+        }
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+type Printed {
+    lines: List<String>
+}
+
+async function (printed: Printed) print(index: Integer): Result<Nothing, OutputError> {
+    return match printed.lines.get(index = index) {
+        Maybe.Some(value: String) -> {
+            try await Output.log(message = value)
+
+            return match index.plus(value = 1) {
+                Result.Ok(next: Integer) -> {
+                    return again await printed.print(index = next)
+                }
+                Result.Error -> Result.Ok
+            }
+        }
+        Maybe.None -> Result.Ok
+    }
+}
+
+variable books: Url = Url(value = "https://example.com/books?page=2")
+variable made: Url = Url(value = "https://example.com").with_path(segments = ["books"]).with_query(values = ["page": "2"])
+variable same: Boolean = books.equals(value = made)
+
+// Two texts that lead to the same place are two URLs.
+variable upper: Boolean = books.equals(value = Url(value = "https://EXAMPLE.com/books?page=2"))
+variable slash: Boolean = Url(value = "https://example.com").equals(value = Url(value = "https://example.com/"))
+variable secret: Secret<Url> = Secret(value = Url(value = "https://example.com/reset?token=abc"))
+variable token: Url = secret.reveal()
+
+// Checked while compiling, then while running.
+variable page: Page = Page(url = Url(value = "https://example.com/a?b=c"))
+
+variable pages: List<String> = [books, made, Url(value = "http://localhost")].map(with = function (url: Url): String {
+    return match Page(url = url) {
+        Result.Ok(found: Page) -> "${found.url}"
+        Result.Error(error: NoSiteError) -> error.message()
+    }
+})
+
+variable shown: String = pages.join(separator = " ")
+variable scheme: Boolean = books.scheme().equals(value = UrlScheme.Https)
+
+variable asserted: String = match Assert.equal(actual = books, expected = Url(value = "https://example.com/")) {
+    Result.Ok -> "equal"
+    Result.Error(error: AssertionError) -> error.message()
+}
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com?a=1&b=%C3%A9"), body = Bytes(value = []))
+
+return match await Printed(lines = [
+    "${books} ${same} ${upper} ${slash} ${scheme}",
+    "${token} ${page.url} ${books.value}",
+    "${books}",
+    shown,
+    asserted,
+    """
+        {"home":"https://example.com/caf%C3%A9","mirrors":["http://localhost:8080","ws://a"],"logo":null,"by_name":{"a":"http://[::1]/?q=%22"}}
+        """.settings(),
+    """
+        {"home":"https:\/\/example.com\/caf","mirrors":[],"by_name":{}}
+        """.settings(),
+    """
+        {"home":"https://example.com","mirrors":["http://localhost","localhost"],"by_name":{}}
+        """.settings(),
+    """
+        {"home":"https://example.com","mirrors":[],"logo":80,"by_name":{}}
+        """.settings(),
+    """
+        {"home":"https://example.com","mirrors":[],"by_name":{"a":"https://a b"}}
+        """.settings(),
+    """
+        {"mirrors":[],"by_name":{}}
+        """.settings(),
+    """
+        "https://example.com/été"
+        """.url(),
+    """
+        "https://example.com/%C3%A9t%C3%A9"
+        """.url(),
+    "null".url(),
+    "[]".url()
+]).print(index = 0) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

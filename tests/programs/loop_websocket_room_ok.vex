@@ -19,6 +19,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -71,7 +72,7 @@ async function (echo: Echo) come(left: Integer, texts: Integer): Boolean {
         Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
             Boolean.True -> Boolean.True
             Boolean.False -> {
-                variable came: Result<Result<Nothing, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = "ws://127.0.0.1:18124/", max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<Nothing, WebSocketError> {
+                variable came: Result<Result<Nothing, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = Url(value = "ws://127.0.0.1:18124/"), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<Nothing, WebSocketError> {
                     return await echo.say(socket = socket, left = texts)
                 })
 
@@ -101,7 +102,7 @@ variable stop: Stop = Stop()
 variable server: HttpServer = HttpServer(port = Port(value = 18124), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
         return match await site.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
             await site.room.broadcast(text = text, except = List<WebSocket>())
 

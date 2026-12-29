@@ -22,6 +22,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -132,13 +133,13 @@ async function (site: Site) share(socket: WebSocket): WebSocketClose {
 }
 
 type Guest {
-    url: String
+    url: Url
     big: String
     limit: Duration
 }
 
 function (guest: Guest) request(path: String): WebSocketRequest {
-    return WebSocketRequest(url = "${guest.url}${path}", max_message_size = FileSize(value = 4, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+    return WebSocketRequest(url = guest.url.with_path(segments = [path]), max_message_size = FileSize(value = 4, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 }
 
 // Whether the next message is this one.
@@ -249,7 +250,7 @@ variable server: HttpServer = HttpServer(port = Port(value = 18122), max_connect
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     variable path: String = request.path()
 
-    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
         return match path.equals(value = "/shared") {
             Boolean.True -> await shared.share(socket = socket)
             Boolean.False -> await crowd.talk(name = path, socket = socket)
@@ -257,10 +258,10 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     })
 })
 
-variable guest: Guest = Guest(url = "ws://127.0.0.1:18122", big = big, limit = limit)
+variable guest: Guest = Guest(url = Url(value = "ws://127.0.0.1:18122"), big = big, limit = limit)
 
 // Reads nothing, until it is cancelled.
-variable slow: Task<Result<Boolean, WebSocketConnectError>> = spawn guest.request(path = "/slow").open(within = limit, handler = async function (socket: WebSocket): Boolean {
+variable slow: Task<Result<Boolean, WebSocketConnectError>> = spawn guest.request(path = "slow").open(within = limit, handler = async function (socket: WebSocket): Boolean {
     await Clock.sleep(duration = Duration(value = 60, unit = DurationUnit.Seconds))
 
     return Boolean.True
@@ -269,7 +270,7 @@ variable slow: Task<Result<Boolean, WebSocketConnectError>> = spawn guest.reques
 await Clock.sleep(duration = Duration(value = 50, unit = DurationUnit.Milliseconds))
 
 // Who reads hears everything, whoever does not.
-variable fast: Result<Result<Integer, WebSocketError>, WebSocketConnectError> = await guest.request(path = "/fast").open(within = limit, handler = async function (socket: WebSocket): Result<Integer, WebSocketError> {
+variable fast: Result<Result<Integer, WebSocketError>, WebSocketConnectError> = await guest.request(path = "fast").open(within = limit, handler = async function (socket: WebSocket): Result<Integer, WebSocketError> {
     return await guest.ask(socket = socket, left = 30, heard = 0)
 })
 
@@ -284,7 +285,7 @@ match await slow(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
 }
 
 // Starts to read late.
-variable late: Result<Result<Integer, WebSocketError>, WebSocketConnectError> = await guest.request(path = "/shared").open(within = limit, handler = async function (socket: WebSocket): Result<Integer, WebSocketError> {
+variable late: Result<Result<Integer, WebSocketError>, WebSocketConnectError> = await guest.request(path = "shared").open(within = limit, handler = async function (socket: WebSocket): Result<Integer, WebSocketError> {
     await Clock.sleep(duration = Duration(value = 100, unit = DurationUnit.Milliseconds))
 
     variable own: Boolean = try await guest.hears(socket = socket, text = "own ${big}")
@@ -309,7 +310,7 @@ variable late_told: String = guest.told(result = late)
 // A room of clients: what is broadcast leaves from each one.
 variable mirror: WebSocketRoom = WebSocketRoom(capacity = 1)
 
-variable mirrored: Result<Result<WebSocketClose, WebSocketError>, WebSocketConnectError> = await guest.request(path = "/client").open(within = limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
+variable mirrored: Result<Result<WebSocketClose, WebSocketError>, WebSocketConnectError> = await guest.request(path = "client").open(within = limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
     variable joining: Task<Result<WebSocketClose, WebSocketError>> = spawn mirror.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
         return match text.equals(value = big) {
             Boolean.True -> Maybe.Some(value = WebSocketClose(code = 4003, reason = "heard back"))

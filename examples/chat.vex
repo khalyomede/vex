@@ -23,6 +23,7 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import TimeoutError
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -205,7 +206,7 @@ function (site: Site) answer(request: HttpRequest): HttpResponse {
 
             yield match name.is_empty() {
                 Boolean.True -> HttpResponse.text(status = HttpStatus.BadRequest, content = "A name is needed.")
-                Boolean.False -> HttpResponse.websocket(origins = ["http://localhost:8080"], max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+                Boolean.False -> HttpResponse.websocket(origins = [Url(value = "http://localhost:8080")], max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
                     return await person.chat(socket = socket)
                 })
             }

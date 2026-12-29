@@ -22,13 +22,14 @@ from vex import Result
 from vex import String
 from vex import Task
 from vex import TimeoutError
+from vex import Url
 
 type Visitor {
     limit: Duration
     largest: FileSize
 }
 
-async function (visitor: Visitor) get(url: String, within: Duration): Result<HttpResponse, HttpError> {
+async function (visitor: Visitor) get(url: Url, within: Duration): Result<HttpResponse, HttpError> {
     return await HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).send(within = within, max_body_size = visitor.largest)
 }
 
@@ -58,7 +59,7 @@ function (visitor: Visitor) describe(answer: Result<HttpResponse, HttpError>): S
 
 // Each answer of the server, one after the other.
 async function (visitor: Visitor) visit(number: Integer, last: Integer): Result<Nothing, OverflowError> {
-    variable answer: Result<HttpResponse, HttpError> = await visitor.get(url = "http://127.0.0.1:18096/${number}", within = visitor.limit)
+    variable answer: Result<HttpResponse, HttpError> = await visitor.get(url = Url(value = "http://127.0.0.1:18096").with_path(segments = ["${number}"]), within = visitor.limit)
     variable described: String = visitor.describe(answer = answer)
 
     match await Output.log(message = "${number} ${described}") {
@@ -78,9 +79,9 @@ async function (visitor: Visitor) visit(number: Integer, last: Integer): Result<
 
 // The body that came goes back to the server, which looks at each byte of it.
 async function (visitor: Visitor) give_back(path: String): Result<String, HttpError> {
-    variable large: HttpResponse = try await visitor.get(url = "http://127.0.0.1:18096/${path}", within = visitor.limit)
+    variable large: HttpResponse = try await visitor.get(url = Url(value = "http://127.0.0.1:18096").with_path(segments = [path]), within = visitor.limit)
     variable described: String = visitor.describe(answer = Result.Ok(value = large))
-    variable back: HttpResponse = try await HttpRequest(method = HttpMethod.Post, url = "http://127.0.0.1:18096/back", body = large.body()).send(within = visitor.limit, max_body_size = visitor.largest)
+    variable back: HttpResponse = try await HttpRequest(method = HttpMethod.Post, url = Url(value = "http://127.0.0.1:18096/back"), body = large.body()).send(within = visitor.limit, max_body_size = visitor.largest)
     variable same: String = visitor.describe(answer = Result.Ok(value = back))
 
     return Result.Ok(value = "${path} ${described}, then ${same}")
@@ -88,7 +89,7 @@ async function (visitor: Visitor) give_back(path: String): Result<String, HttpEr
 
 // The body a HEAD request would get, had it been another one, is larger than the limit.
 async function (visitor: Visitor) head(): Result<Nothing, OutputError> {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Head, url = "http://127.0.0.1:18096/head", body = Bytes(value = [])).send(within = visitor.limit, max_body_size = visitor.largest)
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Head, url = Url(value = "http://127.0.0.1:18096/head"), body = Bytes(value = [])).send(within = visitor.limit, max_body_size = visitor.largest)
     variable described: String = visitor.describe(answer = answer)
 
     return await Output.log(message = "HEAD ${described}")
@@ -132,7 +133,7 @@ async function (visitor: Visitor) tick_in_time(): String {
 // An answer that never ends, and never pauses: the other tasks go on, and the limit counts.
 async function (visitor: Visitor) endless(within: Duration): Result<Nothing, OutputError> {
     variable ticking: Task<String> = spawn visitor.tick_in_time()
-    variable answer: Result<HttpResponse, HttpError> = await visitor.get(url = "http://127.0.0.1:18096/endless", within = within)
+    variable answer: Result<HttpResponse, HttpError> = await visitor.get(url = Url(value = "http://127.0.0.1:18096/endless"), within = within)
     variable described: String = visitor.describe(answer = answer)
     variable ticked: String = await ticking
 
@@ -140,7 +141,7 @@ async function (visitor: Visitor) endless(within: Duration): Result<Nothing, Out
 }
 
 async function (visitor: Visitor) cancelled(path: String): Result<Nothing, OutputError> {
-    variable asking: Task<Result<HttpResponse, HttpError>> = spawn visitor.get(url = "http://127.0.0.1:18096/${path}", within = visitor.limit)
+    variable asking: Task<Result<HttpResponse, HttpError>> = spawn visitor.get(url = Url(value = "http://127.0.0.1:18096").with_path(segments = [path]), within = visitor.limit)
 
     variable said: String = match await asking(within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
         Result.Ok(result: Result<HttpResponse, HttpError>) -> match result {
@@ -156,7 +157,7 @@ async function (visitor: Visitor) cancelled(path: String): Result<Nothing, Outpu
 }
 
 async function (visitor: Visitor) by_name(port: Port, within: Duration): Result<Nothing, OutputError> {
-    variable answer: Result<HttpResponse, HttpError> = await visitor.get(url = "http://localhost:${port}/", within = within)
+    variable answer: Result<HttpResponse, HttpError> = await visitor.get(url = Url(value = "http://localhost/").with_port(port = port), within = within)
     variable described: String = visitor.describe(answer = answer)
 
     try await Output.log(message = "localhost:${port} ${described}")

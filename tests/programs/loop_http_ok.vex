@@ -22,9 +22,10 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 
 type Client {
-    base: String
+    base: Url
 }
 
 // Sends a request a round, each on its own connection, and adds up the sizes of the
@@ -32,7 +33,7 @@ type Client {
 async function (client: Client) ask(left: Integer, total: Integer): Result<Integer, OverflowError> {
     return match left.is_greater_than(value = 0) {
         Boolean.True -> {
-            variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Post, url = "${client.base}/echo?round=${left}", body = "round ${left}".to_bytes()).send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+            variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Post, url = client.base.with_path(segments = ["echo"]).with_query(values = ["round": "${left}"]), body = "round ${left}".to_bytes()).send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 
             variable size: Integer = match answer {
                 Result.Ok(response: HttpResponse) -> response.body().length()
@@ -63,7 +64,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     }
 })
 
-variable total: Result<Integer, OverflowError> = await Client(base = "http://127.0.0.1:18085").ask(left = 2000, total = 0)
+variable total: Result<Integer, OverflowError> = await Client(base = Url(value = "http://127.0.0.1:18085")).ask(left = 2000, total = 0)
 
 await stop.now()
 

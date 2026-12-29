@@ -1,0 +1,104 @@
+yes  https://example.com/books?page=2#top
+yes  http://localhost:8080
+yes  wss://example.com/chat
+yes  WS://example.com
+yes  http://a_b-c.d9:1
+yes  http://[::]
+yes  http://[1:2:3:4:5:6:7:8]:65535/
+yes  http://[1:2:3:4:5:6:7::]
+yes  http://[1:2:3:4:5:6:1.2.3.4]
+yes  http://example.com:080/
+yes  http://example.com/%41%7e
+yes  http://example.com/a[b]{c}|d'e
+yes  http://example.com/?a=http://b:c@d/
+no   
+no    
+no   example.com
+no   example.com/books
+no   //example.com/books
+no   /books
+no   ftp://example.com
+no   file:///books
+no   javascript:alert(1)
+no   http
+no   http:
+no   http:/example.com
+no   http://
+no   http:///books
+no   http://?a=1
+no   http://:80
+no    http://example.com
+no   http://example.com 
+no   http://example.com/my books
+no   http://example.com/été
+no   http://été.com
+no   http://example.com:
+no   http://example.com:/
+no   http://example.com:0
+no   http://example.com:65536
+no   http://example.com:99999999999999999999
+no   http://example.com:-1
+no   http://example.com:80a
+no   http://example.com:80:81
+no   http://user@example.com
+no   http://user:password@example.com/
+no   http://@example.com
+no   http://a.com\@b.com
+no   http://a.com\b
+no   http://a,b.com
+no   http://*.example.com
+no   http://exa%6Dple.com
+no   http://[::1
+no   http://::1
+no   http://[]
+no   http://[:]
+no   http://[1]
+no   http://[1:2:3:4:5:6:7]
+no   http://[1:2:3:4:5:6:7:8:9]
+no   http://[1:2:3:4:5:6:7:8::]
+no   http://[1::2::3]
+no   http://[:::1]
+no   http://[:1::2]
+no   http://[1::2:]
+no   http://[12345::]
+no   http://[g::1]
+no   http://[::1.2.3]
+no   http://[::1.2.3.256]
+no   http://[::1.2.3.4.5]
+no   http://[1.2.3.4::]
+no   http://[1:2:3:4:5:6:7:1.2.3.4]
+no   http://[fe80::1%25eth0]
+no   http://[::1]8080
+no   http://[example.com]
+no   http://example.com/%
+no   http://example.com/%4
+no   http://example.com/%4g
+no   http://example.com/%FF
+no   http://example.com/%00
+no   http://example.com/?a=%C3&b=%A9
+no   http://example.com/?%ED%A0%80=1
+no   http://example.com/#%zz
+no   http://example.com/a
+b
+host https://example.com
+host https://localhost
+host https://127.0.0.1
+host https://[::1]
+host https://[2001:db8::1]
+host https://[::ffff:1.2.3.4]
+none 
+none [::1]
+none example.com:8080
+none example.com/books
+none example.com?a
+none example.com#a
+none user@example.com
+none exam ple.com
+none été.com
+none a%2Fb
+none 1:2
+none *
+wss://example.com:8443/rooms/a%2Fb?name=Ada%20%26%20co
+http://[::1]:80/books
+The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat.
+exit 0

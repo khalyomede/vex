@@ -20,6 +20,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -107,7 +108,7 @@ async function (story: Story) listen(socket: WebSocket): WebSocketClose {
 }
 
 async function (story: Story) join(room: WebSocketRoom): String {
-    return match await WebSocketRequest(url = "ws://127.0.0.1:18132/", max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = story.limit).open(within = story.limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
+    return match await WebSocketRequest(url = Url(value = "ws://127.0.0.1:18132/"), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = story.limit).open(within = story.limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
         return await room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> { return Maybe.None })
     }) {
         Result.Ok(left: Result<WebSocketClose, WebSocketError>) -> match left {
@@ -126,7 +127,7 @@ variable stop: Stop = Stop()
 variable server: HttpServer = HttpServer(port = Port(value = 18132), max_connections = 10, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = limit, handler = async function (socket: WebSocket): WebSocketClose { return await story.listen(socket = socket) })
+    return HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = limit, handler = async function (socket: WebSocket): WebSocketClose { return await story.listen(socket = socket) })
 })
 
 variable ada: Task<String> = spawn story.join(room = room)

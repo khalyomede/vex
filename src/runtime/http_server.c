@@ -292,9 +292,9 @@ __attribute__((cold)) static void vex_http_signal_drain(void) {
 static void vex_conn_request_drop(vex_Conn *c) {
   if (c->path) vex_apart_release_text(c->path);
   c->path = 0;
-  if (c->query.keys) vex_http_map_release(c->query);
+  if (c->query.keys) vex_text_map_release(c->query);
   memset(&c->query, 0, sizeof c->query);
-  vex_http_map_release(c->headers);
+  vex_text_map_release(c->headers);
   memset(&c->headers, 0, sizeof c->headers);
   vex_body_drop(&c->body);
 }
@@ -410,7 +410,7 @@ __attribute__((cold)) static void vex_conn_refuse(vex_Conn *c, int code) {
   int status = vex_http_status_of(code);
   vex_Map h = vex_http_headers(VEX_HTTP_PLAIN);
   vex_conn_write(c, status, h, vex_http_reasons[status], strlen(vex_http_reasons[status]));
-  vex_http_map_release(h);
+  vex_text_map_release(h);
 }
 /* Where the head that starts at p ends, after its empty line: 0 when it is not all in these
    n bytes, all seen then, so none is looked at again when more come. */
@@ -422,7 +422,7 @@ static size_t vex_http_head_end(const char *p, size_t n, size_t *seen) {
 }
 /* Header lines from p to e, each ending with CRLF, into a new map: 0, or 400. */
 static int vex_http_header_lines(const char *p, const char *e, vex_Map *out) {
-  *out = vex_http_map_new(16);
+  *out = vex_text_map_new(16);
   while (p < e) {
     const char *eol = p;
     while (eol + 1 < e && !(eol[0] == '\r' && eol[1] == '\n')) eol++;
@@ -436,7 +436,7 @@ static int vex_http_header_lines(const char *p, const char *e, vex_Map *out) {
     while (v < ve && (*v == ' ' || *v == '\t')) v++;
     while (ve > v && (ve[-1] == ' ' || ve[-1] == '\t')) ve--;
     if (!vex_http_value_ok(v, (size_t)(ve - v))) return 400;
-    const char *value = vex_http_utf8(v, (size_t)(ve - v));
+    const char *value = vex_utf8_text(v, (size_t)(ve - v));
     if (!value) return 400;
     vex_http_header_add(out, vex_http_lower(p, (size_t)(colon - p)), value);
     p = eol + 2;
@@ -485,9 +485,9 @@ static int vex_conn_head(vex_Conn *c, size_t end) {
     if ((unsigned char)t[i] < 33 || (unsigned char)t[i] > 126) return 400;
   if (!vex_http_target(t, tn, &c->path, &c->query)) return 400;
   if (vex_http_header_lines(eol + 2, e, &c->headers)) return 400;
-  const char *host = vex_http_map_of(c->headers, "host");
+  const char *host = vex_text_map_of(c->headers, "host");
   if (minor >= 1 && (!host || strchr(host, ','))) return 400;
-  const char *te = vex_http_map_of(c->headers, "transfer-encoding"), *cl = vex_http_map_of(c->headers, "content-length");
+  const char *te = vex_text_map_of(c->headers, "transfer-encoding"), *cl = vex_text_map_of(c->headers, "content-length");
   int chunked = 0;
   int64_t length = 0;
   if (te) {
@@ -507,11 +507,11 @@ static int vex_conn_head(vex_Conn *c, size_t end) {
   c->body.max = (uint64_t)c->server->settings.max_body;
   c->body.chunked = chunked;
   c->body.left = (uint64_t)length;
-  const char *connection = vex_http_map_of(c->headers, "connection");
+  const char *connection = vex_text_map_of(c->headers, "connection");
   c->minor = minor;
   c->keep = minor >= 1 && !(connection && vex_http_has_token(connection, "close"));
   /* A client asking before it sends its body is told to go on. */
-  const char *expect = vex_http_map_of(c->headers, "expect");
+  const char *expect = vex_text_map_of(c->headers, "expect");
   if (expect && strcasecmp(expect, "100-continue") == 0 && minor >= 1 && (chunked || length > 0)) {
     static const char go_on[] = "HTTP/1.1 100 Continue\r\n\r\n";
     ssize_t w = send(c->fd, go_on, sizeof go_on - 1, 0);
@@ -639,7 +639,7 @@ reading_body:
   }
   c->frame.state = 3;
   {
-    int upgrades = vex_http_map_of(c->headers, "upgrade") != 0;
+    int upgrades = vex_text_map_of(c->headers, "upgrade") != 0;
     vex_HttpRequest request = vex_conn_request(c);
     if (upgrades) c->asked = vex_http_share(request);
     vex_callee = S->handler.fn(S->handler.env, request);
@@ -654,7 +654,7 @@ handled: {
   else if (response->broken) {
     vex_Map h = vex_http_headers(0);
     vex_conn_write(c, vex_http_status_of(500), h, "", 0);
-    vex_http_map_release(h);
+    vex_text_map_release(h);
   } else vex_conn_write(c, response->status, response->headers, (const char *)response->body.items, (size_t)response->body.length);
   vex_http_response_release(response);
   if (c->asked) vex_http_request_release(c->asked);

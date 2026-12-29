@@ -1,0 +1,21 @@
+== check ==
+its C
+left: todos 0, errors 0, unused names 0
+== run ==
+https://example.com/%C3%A9t%C3%A9/a%2Fb/%E6%97%A5%E6%9C%AC%E8%AA%9E%20%F0%9F%8E%89?q=a%26b%3Dc&%E2%82%AC=100%25#top
+{"q":"a&b=c","€":"100%"}
+"wss://[::1]:65535/chat"
+The text "https://example.com/été" at $ is not a URL like https://example.com/books.
+café crème
+2001:db8::1 8080 /café | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | Example.com 443 /
+exit 0
+left: todos 0, errors 0, unused names 0
+== run again ==
+https://example.com/%C3%A9t%C3%A9/a%2Fb/%E6%97%A5%E6%9C%AC%E8%AA%9E%20%F0%9F%8E%89?q=a%26b%3Dc&%E2%82%AC=100%25#top
+{"q":"a&b=c","€":"100%"}
+"wss://[::1]:65535/chat"
+The text "https://example.com/été" at $ is not a URL like https://example.com/books.
+café crème
+2001:db8::1 8080 /café | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | Example.com 443 /
+exit 0
+left: todos 0, errors 0, unused names 0

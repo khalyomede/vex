@@ -25,6 +25,7 @@ from vex import Stop
 from vex import String
 from vex import Symbol
 from vex import Task
+from vex import Url
 
 type Book {
     title: String
@@ -57,7 +58,7 @@ function (book: Book) as_json(request: HttpRequest): HttpResponse {
 }
 
 type Reader {
-    base: String
+    base: Url
 }
 
 function (reader: Reader) show(answer: Result<HttpResponse, HttpError>): String {
@@ -84,7 +85,7 @@ function (reader: Reader) show(answer: Result<HttpResponse, HttpError>): String 
 }
 
 async function (reader: Reader) run(): Result<Nothing, OutputError> {
-    variable get: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "${reader.base}/book", body = Bytes(value = []))
+    variable get: HttpRequest = HttpRequest(method = HttpMethod.Get, url = reader.base.with_path(segments = ["book"]), body = Bytes(value = []))
     variable named: Result<HttpRequest, InvalidHeaderError> = get.with_header(name = HttpHeader.UserAgent, value = "ada")
 
     try await Output.log(message = match named {
@@ -107,7 +108,7 @@ async function (reader: Reader) run(): Result<Nothing, OutputError> {
     })
 
     // A HEAD request: the same headers, no body.
-    variable head: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Head, url = "${reader.base}/book", body = Bytes(value = [])).send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+    variable head: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Head, url = reader.base.with_path(segments = ["book"]), body = Bytes(value = [])).send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 
     try await Output.log(message = reader.show(answer = head))
 
@@ -128,7 +129,7 @@ async function (reader: Reader) run(): Result<Nothing, OutputError> {
 }
 
 async function (reader: Reader) typed(kind: String): Result<Nothing, OutputError> {
-    variable get: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "${reader.base}/book", body = Bytes(value = []))
+    variable get: HttpRequest = HttpRequest(method = HttpMethod.Get, url = reader.base.with_path(segments = ["book"]), body = Bytes(value = []))
 
     return match get.with_header(name = HttpHeader.Accept, value = kind) {
         Result.Ok(request: HttpRequest) -> {
@@ -148,7 +149,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return await book.answer(request = request)
 })
 
-match await Reader(base = "http://localhost:18082").run() {
+match await Reader(base = Url(value = "http://localhost:18082")).run() {
     Result.Ok -> Nothing
     Result.Error -> Nothing
 }

@@ -19,6 +19,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -29,7 +30,7 @@ from vex import WebSocketRequest
 from vex import WebSocketText
 
 type Echo {
-    url: String
+    url: Url
     limit: Duration
 }
 
@@ -95,12 +96,12 @@ async function (echo: Echo) say(socket: WebSocket, left: Integer): Result<Nothin
     }
 }
 
-variable echo: Echo = Echo(url = "ws://127.0.0.1:18095/", limit = Duration(value = 5, unit = DurationUnit.Seconds))
+variable echo: Echo = Echo(url = Url(value = "ws://127.0.0.1:18095/"), limit = Duration(value = 5, unit = DurationUnit.Seconds))
 variable stop: Stop = Stop()
 variable server: HttpServer = HttpServer(port = Port(value = 18095), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 100000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 100000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
         return match await echo.answer(socket = socket) {
             Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
             Result.Error -> WebSocketClose(code = 1000, reason = "")

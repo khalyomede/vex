@@ -8,7 +8,59 @@ allowed origin: HTTP/1.1 101 Switching Protocols
   connection: Upgrade
   sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
 other origin: HTTP/1.1 403 Forbidden
-origin in another case: HTTP/1.1 403 Forbidden
+origin https://CHAT.example.com: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin https://chat.example.com:443: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin http://local.example.com: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin http://local.example.com:80: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin https://example.com:8443: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin "null": HTTP/1.1 403 Forbidden
+origin "": HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin "http://chat.example.com": HTTP/1.1 403 Forbidden
+origin "https://chat.example.com:8443": HTTP/1.1 403 Forbidden
+origin "https://chat.example.com.evil.com": HTTP/1.1 403 Forbidden
+origin "https://evil-chat.example.com": HTTP/1.1 403 Forbidden
+origin "https://chat.example.com/": HTTP/1.1 403 Forbidden
+origin "https://chat.example.com@evil.com": HTTP/1.1 403 Forbidden
+origin "https://chat.example.com https://evil.com": HTTP/1.1 403 Forbidden
+origin "https://local.example.com": HTTP/1.1 403 Forbidden
+origin "https://example.com": HTTP/1.1 403 Forbidden
+origin "https://example.com:08443": HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin "https://socket.example.com": HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin "https://socket.example.com/books": HTTP/1.1 403 Forbidden
+origin "https://query.example.com": HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin "https://query.example.com?a=b": HTTP/1.1 403 Forbidden
+origin "wss://chat.example.com": HTTP/1.1 403 Forbidden
+origin "http://ws.example.com": HTTP/1.1 403 Forbidden
+origin "ws://ws.example.com": HTTP/1.1 403 Forbidden
+origin "chat.example.com": HTTP/1.1 403 Forbidden
+origin "*": HTTP/1.1 403 Forbidden
 no upgrade: HTTP/1.1 426 Upgrade Required
   upgrade: websocket
   connection: upgrade
@@ -112,7 +164,7 @@ stopped, asleep, then: closed
 stopped within its limit: yes
 the server ended by signal 15, exit 0
 -- the server's log --
-3 times /echo The connection was lost: the other side hung up without closing the WebSocket.
+12 times /echo The connection was lost: the other side hung up without closing the WebSocket.
 /echo The other side closed the WebSocket with the code 1000 and the reason "done".
 /echo The other side closed the WebSocket without a code.
 /echo The other side closed the WebSocket with the code 4001 and the reason "bye!".
@@ -148,7 +200,59 @@ allowed origin: HTTP/1.1 101 Switching Protocols
   connection: Upgrade
   sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
 other origin: HTTP/1.1 403 Forbidden
-origin in another case: HTTP/1.1 403 Forbidden
+origin https://CHAT.example.com: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin https://chat.example.com:443: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin http://local.example.com: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin http://local.example.com:80: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin https://example.com:8443: HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin "null": HTTP/1.1 403 Forbidden
+origin "": HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin "http://chat.example.com": HTTP/1.1 403 Forbidden
+origin "https://chat.example.com:8443": HTTP/1.1 403 Forbidden
+origin "https://chat.example.com.evil.com": HTTP/1.1 403 Forbidden
+origin "https://evil-chat.example.com": HTTP/1.1 403 Forbidden
+origin "https://chat.example.com/": HTTP/1.1 403 Forbidden
+origin "https://chat.example.com@evil.com": HTTP/1.1 403 Forbidden
+origin "https://chat.example.com https://evil.com": HTTP/1.1 403 Forbidden
+origin "https://local.example.com": HTTP/1.1 403 Forbidden
+origin "https://example.com": HTTP/1.1 403 Forbidden
+origin "https://example.com:08443": HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin "https://socket.example.com": HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin "https://socket.example.com/books": HTTP/1.1 403 Forbidden
+origin "https://query.example.com": HTTP/1.1 101 Switching Protocols
+  upgrade: websocket
+  connection: Upgrade
+  sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+origin "https://query.example.com?a=b": HTTP/1.1 403 Forbidden
+origin "wss://chat.example.com": HTTP/1.1 403 Forbidden
+origin "http://ws.example.com": HTTP/1.1 403 Forbidden
+origin "ws://ws.example.com": HTTP/1.1 403 Forbidden
+origin "chat.example.com": HTTP/1.1 403 Forbidden
+origin "*": HTTP/1.1 403 Forbidden
 no upgrade: HTTP/1.1 426 Upgrade Required
   upgrade: websocket
   connection: upgrade
@@ -252,7 +356,7 @@ stopped, asleep, then: closed
 stopped within its limit: yes
 the server ended by signal 15, exit 0
 -- the server's log --
-3 times /echo The connection was lost: the other side hung up without closing the WebSocket.
+12 times /echo The connection was lost: the other side hung up without closing the WebSocket.
 /echo The other side closed the WebSocket with the code 1000 and the reason "done".
 /echo The other side closed the WebSocket without a code.
 /echo The other side closed the WebSocket with the code 4001 and the reason "bye!".

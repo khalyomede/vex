@@ -1,0 +1,17 @@
+http://127.0.0.1:18147/
+  HttpRequest: refused
+  WebSocketRequest: UrlSchemeError: A WebSocketRequest takes a URL that starts with ws:// or wss://, and this one starts with http://.
+https://127.0.0.1:18147/
+  HttpRequest: refused
+  WebSocketRequest: UrlSchemeError: A WebSocketRequest takes a URL that starts with ws:// or wss://, and this one starts with https://.
+ws://127.0.0.1:18147/
+  HttpRequest: UrlSchemeError: An HttpRequest takes a URL that starts with http:// or https://, and this one starts with ws://.
+  WebSocketRequest: refused
+wss://127.0.0.1:18147/
+  HttpRequest: UrlSchemeError: An HttpRequest takes a URL that starts with http:// or https://, and this one starts with wss://.
+  WebSocketRequest: refused
+WSS://127.0.0.1:18147/
+  HttpRequest: UrlSchemeError: An HttpRequest takes a URL that starts with http:// or https://, and this one starts with wss://.
+  WebSocketRequest: refused
+UrlSchemeError: An HttpRequest takes a URL that starts with http:// or https://, and this one was received by a server: it has none.
+exit 0

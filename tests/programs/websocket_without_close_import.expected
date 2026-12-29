@@ -1,3 +1,3 @@
-websocket_without_close_import.vex:11:243
+websocket_without_close_import.vex:12:256
 Expected async function (socket: WebSocket): WebSocketClose, but this function returns String.
 (does not compile)

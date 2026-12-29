@@ -22,13 +22,14 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 
 type Client {
-    base: String
+    base: Url
 }
 
 async function (client: Client) get(path: String): String {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "${client.base}${path}", body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = client.base.with_path(segments = [path]), body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 
     variable shown: String = match answer {
         Result.Ok(response: HttpResponse) -> {
@@ -39,7 +40,7 @@ async function (client: Client) get(path: String): String {
         Result.Error(error: HttpError) -> error.message()
     }
 
-    return "${path}: ${shown}"
+    return "/${path}: ${shown}"
 }
 
 function (client: Client) served(result: Result<Nothing, ServeError>): String {
@@ -65,9 +66,9 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return HttpResponse.text(status = HttpStatus.Ok, content = path)
 })
 
-variable client: Client = Client(base = "http://127.0.0.1:18086")
-variable slow: Task<String> = spawn client.get(path = "/slow")
-variable medium: Task<String> = spawn client.get(path = "/medium")
+variable client: Client = Client(base = Url(value = "http://127.0.0.1:18086"))
+variable slow: Task<String> = spawn client.get(path = "slow")
+variable medium: Task<String> = spawn client.get(path = "medium")
 
 // Both requests are being answered when the server is stopped.
 await Clock.sleep(duration = Duration(value = 50, unit = DurationUnit.Milliseconds))
@@ -75,7 +76,7 @@ await stop.now()
 await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
 
 // It no longer accepts.
-match await Output.log(message = await client.get(path = "/late")) {
+match await Output.log(message = await client.get(path = "late")) {
     Result.Ok -> Nothing
     Result.Error -> Nothing
 }

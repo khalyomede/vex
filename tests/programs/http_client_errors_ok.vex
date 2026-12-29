@@ -22,6 +22,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 
 type Client {
     name: String
@@ -39,7 +40,7 @@ function (client: Client) describe(answer: Result<HttpResponse, HttpError>): Str
     }
 }
 
-async function (client: Client) get(url: String, within: Duration): Result<Nothing, OutputError> {
+async function (client: Client) get(url: Url, within: Duration): Result<Nothing, OutputError> {
     variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).send(within = within, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 
     return await Output.log(message = client.describe(answer = answer))
@@ -55,18 +56,18 @@ function (client: Client) serve_result(served: Result<Nothing, ServeError>): Str
 async function (client: Client) run(): Result<Nothing, OutputError> {
     variable second: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
 
-    // Not an address of the web.
-    try await client.get(url = "ftp://127.0.0.1/books", within = second)
-    try await client.get(url = "127.0.0.1:18083", within = second)
+    // Not a URL that a request takes: nothing is sent.
+    try await client.get(url = Url(value = "ws://127.0.0.1:18083/books"), within = second)
+    try await client.get(url = Url(value = "WSS://127.0.0.1:18083"), within = second)
 
     // Nothing listens on this port.
-    try await client.get(url = "http://127.0.0.1:18099/", within = second)
+    try await client.get(url = Url(value = "http://127.0.0.1:18099/"), within = second)
 
     // The .invalid domain never exists.
-    try await client.get(url = "http://nothing.invalid/", within = second)
+    try await client.get(url = Url(value = "http://nothing.invalid/"), within = second)
 
     // The handler sleeps longer than the client waits.
-    try await client.get(url = "http://127.0.0.1:18083/slow", within = Duration(value = 100, unit = DurationUnit.Milliseconds))
+    try await client.get(url = Url(value = "http://127.0.0.1:18083/slow"), within = Duration(value = 100, unit = DurationUnit.Milliseconds))
 
     // A second server on the same port.
     variable other: HttpServer = HttpServer(port = Port(value = 18083), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = second, stop_timeout = second)

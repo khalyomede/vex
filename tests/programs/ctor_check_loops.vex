@@ -10,6 +10,7 @@ from vex import Output
 from vex import Result
 from vex import Stop
 from vex import String
+from vex import Url
 from vex import WebSocketRoom
 
 type OddError implements Error {
@@ -72,7 +73,7 @@ variable same: String = match Even(number = odd) {
     Result.Error(error: OddError) -> error.message()
 }
 
-variable chat: Chat = Chat(room = WebSocketRoom(capacity = 4), stop = Stop(), first = HttpRequest(method = HttpMethod.Get, url = "http://localhost/chat", body = Bytes(value = [])))
+variable chat: Chat = Chat(room = WebSocketRoom(capacity = 4), stop = Stop(), first = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost/chat"), body = Bytes(value = [])))
 variable path: String = chat.first.path()
 
 return match await Output.log(message = "${even.number} ${same} ${path}") {

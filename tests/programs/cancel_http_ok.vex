@@ -25,11 +25,12 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import TimeoutError
+from vex import Url
 
 // Requests and a server cancelled by the limit of await close what they opened: many
 // requests leave no connection behind, and the server's port can be taken again.
 type Site {
-    url: String
+    url: Url
 }
 
 async function (site: Site) answer(request: HttpRequest): HttpResponse {
@@ -52,13 +53,13 @@ async function (site: Site) serve(stop: Stop): Result<Nothing, ServeError> {
 }
 
 async function (site: Site) get(path: String): Result<HttpResponse, HttpError> {
-    return await HttpRequest(method = HttpMethod.Get, url = "${site.url}${path}", body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+    return await HttpRequest(method = HttpMethod.Get, url = site.url.with_path(segments = [path]), body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 }
 
 // How many requests ended, answered or not.
 async function (site: Site) crowd(people: List<Integer>): Integer {
     variable sending: List<Task<Result<HttpResponse, HttpError>>> = people.map(with = function (person: Integer): Task<Result<HttpResponse, HttpError>> {
-        return spawn site.get(path = "/slow")
+        return spawn site.get(path = "slow")
     })
 
     variable ended: List<Result<HttpResponse, HttpError>> = await sending.all()
@@ -89,7 +90,7 @@ async function (site: Site) give_up(people: List<Integer>, rounds: List<Integer>
 }
 
 async function (site: Site) show(): Result<Nothing, OutputError> {
-    return match await site.get(path = "/quick") {
+    return match await site.get(path = "quick") {
         Result.Ok(response: HttpResponse) -> {
             variable code: Integer = response.status().code()
 
@@ -109,7 +110,7 @@ async function (site: Site) end(served: Result<Result<Nothing, ServeError>, Time
     }
 }
 
-variable site: Site = Site(url = "http://127.0.0.1:18098")
+variable site: Site = Site(url = Url(value = "http://127.0.0.1:18098"))
 variable numbers: List<Integer> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
 variable first: Task<Result<Nothing, ServeError>> = spawn site.serve(stop = Stop())
 

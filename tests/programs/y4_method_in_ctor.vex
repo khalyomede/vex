@@ -21,7 +21,7 @@ function (scheme: HttpScheme) prefix(): String {
     }
 }
 
-type Url {
+type Link {
     text: String
 }
 
@@ -31,16 +31,16 @@ function (error: EmptyHostError) message(): String {
     return "The host is empty."
 }
 
-function Url.new(scheme: HttpScheme, host: String): Result<Url, EmptyHostError> {
+function Link.new(scheme: HttpScheme, host: String): Result<Link, EmptyHostError> {
     variable start: String = scheme.prefix()
 
     return match host.equals(value = "") {
         Boolean.True -> Result.Error(value = EmptyHostError {})
-        Boolean.False -> Result.Ok(value = Url { text = "${start}${host}" })
+        Boolean.False -> Result.Ok(value = Link { text = "${start}${host}" })
     }
 }
 
-variable home: Url = Url(scheme = HttpScheme.Https, host = "example.org")
-variable bad: Url = Url(scheme = HttpScheme.Http, host = "")
+variable home: Link = Link(scheme = HttpScheme.Https, host = "example.org")
+variable bad: Link = Link(scheme = HttpScheme.Http, host = "")
 
 return 0

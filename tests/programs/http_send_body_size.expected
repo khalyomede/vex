@@ -1,10 +1,10 @@
-http_send_body_size.vex:16:59
+http_send_body_size.vex:17:59
 The call to "request.send" is missing the argument "max_body_size".
 
-http_send_body_size.vex:17:146
+http_send_body_size.vex:18:146
 Expected FileSize, but this is an Integer. A number alone does not say its unit, so write it too: FileSize(value = 1000, unit = FileSizeUnit.Bytes)
 
-http_send_body_size.vex:18:148
+http_send_body_size.vex:19:148
 FileSize(value = -1, unit = FileSizeUnit.Bytes) is negative: a size counts bytes, from 0.
 
 3 errors.

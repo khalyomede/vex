@@ -18,7 +18,7 @@ enum {
   VEX_KIND_DivisionByZeroError, VEX_KIND_EmptyRangeError, VEX_KIND_FileAlreadyExistsError,
   VEX_KIND_FileNotFoundError, VEX_KIND_HostNotFoundError, VEX_KIND_InvalidHeaderError,
   VEX_KIND_InvalidPathError, VEX_KIND_InvalidResponseError, VEX_KIND_InvalidUrlError,
-  VEX_KIND_InvalidWebSocketUrlError, VEX_KIND_JsonContentTypeError,
+  VEX_KIND_UrlSchemeError, VEX_KIND_DuplicateKeyError, VEX_KIND_JsonContentTypeError,
   VEX_KIND_JsonDuplicateKeyError, VEX_KIND_JsonMissingFieldError, VEX_KIND_JsonNotUtf8Error,
   VEX_KIND_JsonNumberError, VEX_KIND_JsonSyntaxError, VEX_KIND_JsonTypeError,
   VEX_KIND_JsonVariantError, VEX_KIND_NegativeDurationError, VEX_KIND_NegativeFileSizeError,
@@ -84,11 +84,13 @@ TAG(Month);
 TAG(Weekday);
 TAG(PeriodUnit);
 TAG(Timezone);
+TAG(UrlScheme);
 typedef struct { int64_t f_year; vex_E_Month f_month; int64_t f_day; } vex_T_Date;
 typedef struct { int64_t f_hour, f_minute, f_second, f_microsecond; } vex_T_Time;
 typedef struct { vex_T_Date f_date; vex_T_Time f_time; } vex_T_DateTime;
 typedef struct { int64_t f_value; vex_E_PeriodUnit f_unit; } vex_T_Period;
 typedef struct { int64_t f_value; } vex_T_Port;
+typedef struct { const char *f_value; } vex_T_Url;
 typedef struct { vex_T_Date f_last_of_month, f_first_of_next_month; } vex_P_MissingDayError;
 typedef struct { int64_t f_clock_change; } vex_P_SkippedTimeError;
 typedef struct { int64_t f_first, f_second; } vex_P_RepeatedTimeError;
@@ -99,6 +101,10 @@ RESULT(Time, vex_T_Time);
 RESULT(DateTime, vex_T_DateTime);
 RESULT(Period, vex_T_Period);
 RESULT(Port, vex_T_Port);
+MAYBE(Port);
+RESULT(Url, vex_T_Url);
+LIST(Url);
+RESULT(Map_String_String, vex_Map);
 RESULT(Instant, int64_t);
 #define VEX_ZONE_CHANGES 1
 typedef struct { int tag; const char *name, *clocks; } vex_Zone;

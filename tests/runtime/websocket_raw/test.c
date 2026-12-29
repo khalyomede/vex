@@ -147,7 +147,42 @@ static void client(pid_t server) {
   close(ask("allowed origin", "GET /echo", UP KEY "Origin: https://chat.example.com\r\n"));
   usleep(50000);
   close(ask("other origin", "GET /echo", UP KEY "Origin: https://evil.example.com\r\n"));
-  close(ask("origin in another case", "GET /echo", UP KEY "Origin: https://CHAT.example.com\r\n"));
+  static const char *const allowed[] = {"https://CHAT.example.com", "https://chat.example.com:443", "http://local.example.com", "http://local.example.com:80", "https://example.com:8443"};
+  static const char *const others[] = {
+      "null",
+      "",
+      "http://chat.example.com",
+      "https://chat.example.com:8443",
+      "https://chat.example.com.evil.com",
+      "https://evil-chat.example.com",
+      "https://chat.example.com/",
+      "https://chat.example.com@evil.com",
+      "https://chat.example.com https://evil.com",
+      "https://local.example.com",
+      "https://example.com",
+      "https://example.com:08443",
+      "https://socket.example.com",
+      "https://socket.example.com/books",
+      "https://query.example.com",
+      "https://query.example.com?a=b",
+      "wss://chat.example.com",
+      "http://ws.example.com",
+      "ws://ws.example.com",
+      "chat.example.com",
+      "*",
+  };
+  char what[200], headers[400];
+  for (size_t i = 0; i < sizeof allowed / sizeof *allowed; i++) {
+    snprintf(what, sizeof what, "origin %s", allowed[i]);
+    snprintf(headers, sizeof headers, UP KEY "Origin: %s\r\n", allowed[i]);
+    close(ask(what, "GET /echo", headers));
+    usleep(50000);
+  }
+  for (size_t i = 0; i < sizeof others / sizeof *others; i++) {
+    snprintf(what, sizeof what, "origin \"%s\"", others[i]);
+    snprintf(headers, sizeof headers, UP KEY "Origin: %s\r\n", others[i]);
+    close(ask(what, "GET /echo", headers));
+  }
   close(ask("no upgrade", "GET /echo", ""));
   close(ask("no connection header", "GET /echo", "Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n" KEY));
   close(ask("post", "POST /echo", UP KEY));

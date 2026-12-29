@@ -1,0 +1,25 @@
+/books/Dune/end | [first]=[Dune] [last]=[end]
+/books/a b/end | [first]=[a b] [last]=[end]
+/books/a&first=b/end | [first]=[a&first=b] [last]=[end]
+/books/a=b/end | [first]=[a=b] [last]=[end]
+/books/a#b/end | [first]=[a#b] [last]=[end]
+/books/a/b/end | [first]=[a/b] [last]=[end]
+/books/a?b/end | [first]=[a?b] [last]=[end]
+/books/100%/end | [first]=[100%] [last]=[end]
+/books/%2F%20/end | [first]=[%2F%20] [last]=[end]
+/books/a+b/end | [first]=[a+b] [last]=[end]
+/books/été à Noël/end | [first]=[été à Noël] [last]=[end]
+/books/日本語/end | [first]=[日本語] [last]=[end]
+/books/🎉/end | [first]=[🎉] [last]=[end]
+/books/\r\n/end | [first]=[\r\n] [last]=[end]
+/books/two
+lines/end | [first]=[two
+lines] [last]=[end]
+/books/"quoted" <b>'/end | [first]=["quoted" <b>'] [last]=[end]
+/books/a;b,c|d^e`f{g}[h]/end | [first]=[a;b,c|d^e`f{g}[h]] [last]=[end]
+/books//end | [first]=[] [last]=[end]
+/ | 
+/ | [a]=[1]
+/a | [b]=[c]
+/été/a/b | [q]=[x&y]
+exit 0

@@ -20,6 +20,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketRoom
@@ -138,7 +139,7 @@ variable talking: Task<Integer> = spawn asides.talk(arrivals = arrivals, texts =
 variable server: HttpServer = HttpServer(port = Port(value = 18131), max_connections = 100, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 30, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 2, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
         return match request.path().equals(value = "/asides") {
             Boolean.True -> await asides.listen(socket = socket)
             Boolean.False -> await site.talk(socket = socket)

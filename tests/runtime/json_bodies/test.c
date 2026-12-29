@@ -124,7 +124,7 @@ static void check(const char *bytes, size_t n, const vex_JsonType *type) {
     if (way == SHARED) vex_http_bytes_release(body);
     vex_http_bytes_release(body);
   }
-  vex_http_map_release(headers);
+  vex_text_map_release(headers);
   vex_release_text(expected);
 }
 static void done(const char *what) {

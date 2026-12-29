@@ -113,7 +113,7 @@ wss, no answer: The connection was reset.
 ws, to one that speaks TLS: The connection was reset.
 wss, given up before it is safe: The task did not end within 150 milliseconds, so it was cancelled.
 wss, given up once open: The task did not end within 150 milliseconds, so it was cancelled.
-https is not wss: The URL is not valid: it is written like wss://example.com/chat, or ws://localhost:8080/chat.
+https is not wss: A WebSocketRequest takes a URL that starts with ws:// or wss://, and this one starts with https://.
 exit 0
 values alive at the end: 0
 == https.vex, with vexc --run: what it says that is not the same ==

@@ -1,5 +1,5 @@
-The URL is not valid: it is written like https://example.com/books, or http://localhost:8080/books.
-The URL is not valid: it is written like https://example.com/books, or http://localhost:8080/books.
+An HttpRequest takes a URL that starts with http:// or https://, and this one starts with ws://.
+An HttpRequest takes a URL that starts with http:// or https://, and this one starts with wss://.
 The connection was refused: no server listens at this address.
 The host was not found.
 No response came within 100 milliseconds.

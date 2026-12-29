@@ -1,0 +1,153 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import Entry
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import InvalidUrlError
+from vex import List
+from vex import Maybe
+from vex import NotUtf8TextError
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import Url
+from vex import UrlScheme
+
+// What a value holds reaches a server as it is, in a path and in a query, and never becomes
+// another part of the request: the server says back what it reads.
+type Site {
+    url: Url
+    limit: Duration
+}
+
+function (site: Site) describe(request: HttpRequest): String {
+    variable path: String = request.path()
+
+    variable query: String = request.query().entries().map(with = function (entry: Entry<String, String>): String {
+        return "[${entry.key}]=[${entry.value}]"
+    }).join(separator = " ")
+
+    return "${path} | ${query}"
+}
+
+async function (site: Site) ask(url: Url): String {
+    variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = []))
+
+    // The request that is made and the one that the server gets say the same.
+    variable mine: String = site.describe(request = request)
+
+    return match await request.send(within = site.limit, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes)) {
+        Result.Ok(response: HttpResponse) -> match response.text() {
+            Result.Ok(text: String) -> match text.equals(value = mine) {
+                Boolean.True -> text
+                Boolean.False -> "${text} instead of ${mine}"
+            }
+            Result.Error(error: NotUtf8TextError) -> error.message()
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+}
+
+async function (site: Site) each(values: List<String>, index: Integer): Result<Nothing, OutputError> {
+    return match values.get(index = index) {
+        Maybe.Some(value: String) -> {
+            variable url: Url = site.url.with_path(segments = ["books", value, "end"]).with_query(values = ["first": value, "last": "end"])
+            variable said: String = await site.ask(url = url)
+
+            try await Output.log(message = said)
+
+            return match index.plus(value = 1) {
+                Result.Ok(next: Integer) -> {
+                    return again await site.each(values = values, index = next)
+                }
+                Result.Error -> Result.Ok
+            }
+        }
+        Maybe.None -> Result.Ok
+    }
+}
+
+async function (site: Site) run(): Result<Nothing, OutputError> {
+    try await site.each(values = [
+        "Dune",
+        "a b",
+        "a&first=b",
+        "a=b",
+        "a#b",
+        "a/b",
+        "a?b",
+        "100%",
+        "%2F%20",
+        "a+b",
+        "été à Noël",
+        "日本語",
+        "🎉",
+        "\r\n",
+        """
+            two
+            lines
+            """,
+        """
+            "quoted" <b>'
+            """,
+        "a;b,c|d^e`f{g}[h]",
+        ""
+    ], index = 0)
+
+    // With no path, a server gets "/", and what follows a "#" is not sent.
+    variable bare: String = await site.ask(url = site.url)
+    variable only_query: String = await site.ask(url = site.url.with_query(values = ["a": "1"]))
+    variable fragment: String = await site.ask(url = Url(value = "http://127.0.0.1:18146/a?b=c#d?e=f"))
+
+    variable made: String = match Url.from_parts(scheme = UrlScheme.Http, host = "127.0.0.1", port = Maybe.Some(value = Port(value = 18146)), path = ["été", "a/b"], query = ["q": "x&y"]) {
+        Result.Ok(url: Url) -> await site.ask(url = url)
+        Result.Error(error: InvalidUrlError) -> error.message()
+    }
+
+    return await Output.log(message = """
+        ${bare}
+        ${only_query}
+        ${fragment}
+        ${made}
+        """)
+}
+
+variable stop: Stop = Stop()
+variable limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
+variable site: Site = Site(url = Url(value = "http://127.0.0.1:18146"), limit = limit)
+variable server: HttpServer = HttpServer(port = Port(value = 18146), max_connections = 10, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = limit, stop_timeout = limit)
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return HttpResponse.text(status = HttpStatus.Ok, content = site.describe(request = request))
+})
+
+variable said: Result<Nothing, OutputError> = await site.run()
+
+await stop.now()
+
+variable served: Result<Nothing, ServeError> = await serving
+
+return match served {
+    Result.Ok -> match said {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

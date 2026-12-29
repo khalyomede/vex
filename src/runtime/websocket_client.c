@@ -75,11 +75,11 @@ static int vex_ws_open_answer(vex_F_ws_open *F, size_t head, int code) {
   vex_Map h;
   int ok = vex_answer_headers(F->answer.in, head, &h);
   if (ok) {
-    const char *upgrade = vex_http_map_of(h, "upgrade"), *connection = vex_http_map_of(h, "connection"), *accept = vex_http_map_of(h, "sec-websocket-accept");
+    const char *upgrade = vex_text_map_of(h, "upgrade"), *connection = vex_text_map_of(h, "connection"), *accept = vex_text_map_of(h, "sec-websocket-accept");
     /* Nothing was asked for that an extension or a subprotocol could answer. */
     ok = upgrade && strcasecmp(upgrade, "websocket") == 0 && connection && vex_http_has_token(connection, "upgrade") && accept && strcmp(accept, F->accept) == 0
-      && !vex_http_map_of(h, "sec-websocket-extensions") && !vex_http_map_of(h, "sec-websocket-protocol");
-    vex_http_map_release(h);
+      && !vex_text_map_of(h, "sec-websocket-extensions") && !vex_text_map_of(h, "sec-websocket-protocol");
+    vex_text_map_release(h);
   }
   if (!ok) vex_ws_open_failed(F, (VexError){ VEX_KIND_WebSocketRefusedError, 0, (void *)vex_concat(1, "The server did not open a WebSocket: its answer does not fit what was asked.") });
   return ok;
@@ -92,14 +92,8 @@ __attribute__((cold)) static int vex_ws_open_step(vex_Frame *f) {
   int kind = 0;
   switch (F->frame.state) {
   case 0: {
-    int ok = 0;
-    if (strncasecmp(F->url, "ws://", 5) == 0 || strncasecmp(F->url, "wss://", 6) == 0) {
-      /* ws is to http what wss is to https. */
-      const char *url = vex_concat(2, "http", F->url + 2);
-      ok = vex_http_url(url, &F->to);
-      vex_apart_release_text(url);
-    }
-    if (!ok) return vex_ws_open_failed(F, vex_error_of(VEX_KIND_InvalidWebSocketUrlError));
+    vex_address_of(F->url, &F->to);
+    if (F->to.scheme < 3) return vex_ws_open_failed(F, vex_url_scheme_error("A WebSocketRequest takes a URL that starts with ws:// or wss://", F->to.scheme));
     unsigned char random[16];
     char key[29];
     vex_random_fill(random, 16);

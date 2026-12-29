@@ -1,3 +1,5 @@
-each once: 131074 parameters, last: two, path: /list
-one twice: 0 parameters, last: none, path: 
+each once, its URL: 131074 parameters, last: two, path: /list
+each once, its request: 131074 parameters, last: two, path: /list
+one twice, its URL: 1 parameters, last: Two entries have the same key., path: /list
+one twice, its request: 0 parameters, last: none, path: /list
 exit 0

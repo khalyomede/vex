@@ -1,4 +1,4 @@
-websocket_origin_star.vex:11:69
-No "*" stands for every origin, since any site could then open this WebSocket as its visitors, with their cookies.
-Write the origins of your pages, like "https://example.com".
+websocket_origin_star.vex:12:81
+No "*" stands for several origins, since any site could then open this WebSocket as its visitors, with their cookies.
+Write each origin of your pages, like Url(value = "https://example.com").
 (does not compile)

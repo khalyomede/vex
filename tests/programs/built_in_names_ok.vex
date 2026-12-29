@@ -10,6 +10,7 @@ from vex import Integer
 from vex import Output
 from vex import Result
 from vex import String
+from vex import Url
 from vex import WebSocketClose
 from vex import WebSocketRequest
 
@@ -27,7 +28,7 @@ function WebSocketClose.normal(): WebSocketClose { return WebSocketClose(code = 
 
 function (close: WebSocketClose) to_string(): String { return "${close.code} ${close.reason}" }
 
-function (request: WebSocketRequest) is_local(): Boolean { return request.url.starts_with(value = "ws://localhost") }
+function (request: WebSocketRequest) is_local(): Boolean { return request.url.host().equals(value = "localhost") }
 
 function (status: HttpStatus) is_fine(): Boolean { return status.code().is_less_than(value = 400) }
 
@@ -42,7 +43,7 @@ variable size: Integer = Random(size = 3).size
 variable seven: Integer = Random.integer(minimum = 1, maximum = 2)
 variable day: String = Clock.Day.name()
 variable close: WebSocketClose = WebSocketClose.normal()
-variable local: Boolean = WebSocketRequest(url = "ws://localhost:80", max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 1, unit = DurationUnit.Seconds)).is_local()
+variable local: Boolean = WebSocketRequest(url = Url(value = "ws://localhost:80"), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 1, unit = DurationUnit.Seconds)).is_local()
 variable fine: Boolean = HttpStatus.NotFound.is_fine()
 variable twelve: Integer = HttpStatus.code()
 

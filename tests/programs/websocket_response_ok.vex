@@ -15,11 +15,12 @@ from vex import Nothing
 from vex import Output
 from vex import Result
 from vex import String
+from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 
 // Not opened by any request, its handler never runs.
-variable response: HttpResponse = HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+variable response: HttpResponse = HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
     await socket.close(code = 4000, reason = "")
 
     return WebSocketClose(code = 1000, reason = "bye")
