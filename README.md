@@ -12798,18 +12798,18 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 ### 0.4
 
 1. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-2. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-3. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-4. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-5. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-6. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-7. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-8. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-9. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+2. [ ] [`Url`](spec/0070-url.md): a URL checked once, whose values cannot change the request
+3. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+4. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+5. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+6. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+7. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+8. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+9. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+10. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-10. [ ] [`HttpUrl` and `WebSocketUrl`](spec/0070-url.md): a URL checked once, whose values cannot change the request
 11. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
 12. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
 13. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
