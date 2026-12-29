@@ -31,7 +31,7 @@ To add it, write:
 function Decimal.parse(...): Type { ... }
 
 no_such_function.vex:52:25
-String has no function "of". A String is written directly, like "Ada".
+String has no function "of". Available: String.line_break(), String.carriage_return(), String.tab(). A String is written directly, like "Ada".
 To add it, write:
 function String.of(...): Type { ... }
 

@@ -1,0 +1,14 @@
+platform console
+
+from vex import Output
+from vex import Result
+from vex import String
+
+variable line_break: String = String.line_break()
+variable address: String = "10 Downing Street${line_break}London"
+variable codes: String = [String.line_break(), String.carriage_return(), String.tab()].join(separator = "").to_bytes().to_hex()
+
+return match await Output.log(message = [address, codes].join(separator = String.line_break())) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

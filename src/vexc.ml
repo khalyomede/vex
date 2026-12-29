@@ -45,8 +45,9 @@
      }
 
    Types: Integer (i64), Float (finite f64), Decimal (exact: 64-bit digits and a scale,
-   rounded only as Rounding says), String (counted in symbols), Symbol (one character as people
-   see it, by Unicode's grapheme clusters), Boolean, Nothing, Result<T, E>,
+   rounded only as Rounding says), String (counted in symbols, with String.line_break(),
+   String.carriage_return() and String.tab(), since a backslash is a plain character), Symbol
+   (one character as people see it, by Unicode's grapheme clusters), Boolean, Nothing, Result<T, E>,
    declared types with validated constructors (Longitude.new) and other functions on the
    type itself (Receipt.from_text, called on the type's name), error types and unions of them, and
    List<T>, with [ ... ] literals and functions given to map, filter and aggregate.
@@ -3976,6 +3977,10 @@ let library_methods =
     (T_integer, "decreased", [ ("by", T_integer) ], T_integer);
   ]
 
+(* The texts that String's own functions give, since a backslash is a plain character:
+   String.line_break() is the line break of a multi-line text, on every system. *)
+let string_constants = [ ("line_break", "\n"); ("carriage_return", "\r"); ("tab", "\t") ]
+
 (* The functions called on the name of a built-in type, or of a built-in like Output. *)
 let static_functions = function
   | "Output" -> [ "log" ]
@@ -3988,6 +3993,7 @@ let static_functions = function
   | "Assert" -> [ "true"; "false"; "equal"; "fail" ]
   | "Path" | "Url" -> [ "from_parts" ]
   | "Bytes" -> [ "from_integers" ]
+  | "String" -> List.map fst string_constants
   | "Symbol" -> [ "from_codes" ]
   | "Tls" -> [ "system"; "trusting" ]
   | "SqlQuery" | "SqlChange" -> [ "from_text" ]
@@ -6730,6 +6736,7 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Static ("Assert", m, _) ->
       fail e.pos
         (did_you_mean m (static_functions "Assert") (sprintf "Assert has no function \"%s\". Available: Assert.true(value =), Assert.false(value =), Assert.equal(actual =, expected =), Assert.fail(message =)." m))
+  | Static ("String", m, args) when List.mem_assoc m string_constants -> built_in ctx env e "String" m [] args T_string
   (* A symbol from its code points: 🇫🇷 is [127467, 127479]. *)
   | Static ("Symbol", "from_codes", args) ->
       built_in1 ctx env e "Symbol" "from_codes" ("codes", T_list T_integer) args (T_result (T_symbol, T_error "ConversionError"))
@@ -8275,8 +8282,9 @@ and nothing_named : 'a. ctx -> pos -> string -> string -> called:bool -> 'a =
        match no_new u n with
        | Some why when m = "new" -> why
        | _ ->
-           did_you_mean m (functions_of ctx.statics n)
-             (sprintf "%s has no function \"%s\". %s%s" n m how
+           let available = if n = "String" then "Available: String.line_break(), String.carriage_return(), String.tab(). " else "" in
+           did_you_mean m (functions_of ctx.statics n @ static_functions n)
+             (sprintf "%s has no function \"%s\". %s%s%s" n m available how
                 (if List.mem_assoc n extensible then sprintf "\nTo add it, write:\nfunction %s.%s(...): Type { ... }" n (function_name m) else ""))
      else if Hashtbl.mem ctx.statics (n, m) || List.mem m (static_functions n) then sprintf "%s.%s is a function: call it with (...)." n m
      else if List.mem_assoc m fields then sprintf "%s is a field of %s values, so it is read on a value: %s.%s" m n (snake_of n) m
@@ -9083,8 +9091,8 @@ and check_program (prog : program) : checked =
                  (sprintf "%s.%s is already declared in %s. A function is declared once in a project." n f.fname other.decl.fpos.file)
            | _ -> ());
           if Hashtbl.mem statics (n, f.fname) then fail f.fpos (sprintf "%s.%s is declared twice." n f.fname);
-          if n = "Symbol" && f.fname = "from_codes" then
-            fail f.fpos "Symbol already has a built-in function named \"from_codes\", so it cannot be declared again. Choose another name.";
+          if List.mem_assoc n extensible && List.mem f.fname (static_functions n) then
+            fail f.fpos (sprintf "%s already has a built-in function named \"%s\", so it cannot be declared again. Choose another name." n f.fname);
           declare statics (n, f.fname) { sig_ with of_type = n }
       | Constructor (n, tpos) ->
           let owner_targs = List.map (fun (p, ppos) -> { tname = p; targs = []; tpos = ppos; tfunc = None }) f.owner_params in
@@ -13999,6 +14007,7 @@ and gen_static fn e n m args =
   | "Clock", "now", [] -> "vex_instant_now()"
   | "Clock", "stopwatch", [] -> "vex_now()"
   | "Tls", "system", [] -> "((vex_Tls){ 0 })"
+  | "String", m, [] -> c_string (List.assoc m string_constants)
   | "Input", "lines", [] -> "vex_input_lines()"
   | "Random", "bytes", [ a ] -> sprintf "vex_random_bytes(%s)" (gen fn a.value)
   | "Random", "pick", [ a ] ->
@@ -19550,6 +19559,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "Clock", "now", [] -> V_instant (Int64.of_float (Unix.gettimeofday () *. 1e6))
     | "Clock", "stopwatch", [] -> V_stopwatch (steady_now ())
     | "Tls", "system", [] -> V_tls None
+    | "String", m, [] -> V_string (List.assoc m string_constants)
     | "Tls", "trusting", [ a ] -> (
         match eval env a.value with
         | V_string certificates -> (

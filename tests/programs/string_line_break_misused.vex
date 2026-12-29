@@ -1,0 +1,24 @@
+platform console
+
+from vex import Integer
+from vex import Map
+from vex import String
+
+function String.tab(): String {
+    return "    "
+}
+
+variable misspelled: String = String.line_brake()
+variable other_name: String = String.new_line()
+variable several: String = String.tab(count = 2)
+variable not_called: String = String.carriage_return
+variable number: Integer = String.line_break()
+variable on_a_value: String = "a".line_break()
+variable on_the_type: Integer = String.length()
+
+String.line_break()
+
+// Only values written here can be keys
+variable widths: Map<String, Integer> = [String.tab(): 4]
+
+return 0

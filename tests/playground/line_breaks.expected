@@ -1,0 +1,15 @@
+== check ==
+its C
+left: todos 0, errors 0, unused names 0
+== run ==
+10 Downing Street
+London
+0a0d09
+exit 0
+left: todos 0, errors 0, unused names 0
+== run again ==
+10 Downing Street
+London
+0a0d09
+exit 0
+left: todos 0, errors 0, unused names 0

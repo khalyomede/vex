@@ -114,6 +114,7 @@ Refused:
 
 - **Texts**: `${...}` takes any value whose type has `to_string()`. There is no automatic text for the others (2026-12-15).
 - **Texts over several lines** (2026-12-18): the closing `"""` is alone on its line, and its place sets the margin removed from every line.
+- **A backslash is a plain character**, so `"C:\notes"` holds no surprise. `String.line_break()`, `String.tab()` and `String.carriage_return()` give what cannot be written between quotes, or be seen there like a tab (2026-12-29), in [their spec](spec/0012-line-breaks.md). A line break is `\n` on every system. Refused: `text.with_line_break()`, a second way to write `"${text}${line_break}"`. They are calls like the others, not values written in the code: `Name(value = String.tab())` gives a `Result`, and `[String.tab(): 1]` does not compile.
 - **`Symbol` is one character as people see it** (2026-12-15), so `"été🇫🇷".length()` is 4. First named `Rune`, renamed since "Symbol" speaks to more people.
 - **`Decimal`** (2026-12-15): 64 bits, up to 18 digits after the dot, made from a number written in the code or with `to_decimal`. `Rounding` is always written, with no default. `Decimal`, `Integer` and `Float` never mix without a conversion. Refused: 128-bit decimals written by hand.
 - **`plus`, `minus`, `multiplied_by`, `divided_by`** (2026-12-23) replaced `add`, `subtract`, `multiply` and `divide`: `price.add(...)` could look like it changed `price`.

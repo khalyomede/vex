@@ -1,0 +1,102 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+type OneLineError implements Error {
+    text: String
+}
+
+function (error: OneLineError) message(): String {
+    return "This text has one line."
+}
+
+type Letter {
+    text: String
+}
+
+// Called by the compiler too, for a text written in the code
+function Letter.new(text: String): Result<Letter, OneLineError> {
+    return match text.contains(value = String.line_break()) {
+        Boolean.True -> Result.Ok(value = Letter { text = text })
+        Boolean.False -> Result.Error(value = OneLineError(text = text))
+    }
+}
+
+// A function of the project, next to the built-in ones
+function String.end_of_header(): String {
+    variable carriage_return: String = String.carriage_return()
+    variable line_break: String = String.line_break()
+
+    return "${carriage_return}${line_break}"
+}
+
+variable line_break: String = String.line_break()
+variable carriage_return: String = String.carriage_return()
+variable tab: String = String.tab()
+variable address: String = "10 Downing Street${line_break}London"
+variable line: String = "${address}${line_break}"
+
+variable same: Boolean = address.equals(value = """
+    10 Downing Street
+    London
+    """)
+
+variable one: Integer = line_break.length()
+variable end_of_header: String = String.end_of_header()
+
+// Two characters, that people see as one
+variable end_of_header_symbols: Integer = end_of_header.length()
+variable codes: String = "${line_break}${carriage_return}${tab}".to_bytes().to_hex()
+variable ending: String = line.to_bytes().to_hex()
+
+// The backslash is still a plain character
+variable plain: String = "\n\r\t"
+variable plain_length: Integer = plain.length()
+variable row: String = ["name", "pages"].join(separator = String.tab())
+variable cells: Integer = row.split(separator = String.tab()).length()
+
+variable headers: List<String> = ["host: vex-lang.dev", "accept: */*"].map(with = function (header: String): String {
+    variable end: String = String.end_of_header()
+
+    return "${header}${end}"
+})
+
+variable request: String = headers.join(separator = "").to_bytes().to_hex()
+
+variable letter: Letter = Letter(text = """
+    Dear Ada,
+    Hello
+    """)
+
+variable made: String = match Letter(text = String.line_break()) {
+    Result.Ok(blank: Letter) -> blank.text.to_bytes().to_hex()
+    Result.Error(error: OneLineError) -> error.message()
+}
+
+variable json: String = "${carriage_return}${line_break}${tab}".to_json()
+
+variable lines: List<String> = [
+    address,
+    "same as a multi-line text: ${same}",
+    "symbols: ${one}, ${end_of_header_symbols}, ${plain_length}",
+    codes,
+    ending,
+    plain,
+    row,
+    "cells: ${cells}",
+    request,
+    letter.text,
+    made,
+    json
+]
+
+return match await Output.log(message = lines.join(separator = String.line_break())) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

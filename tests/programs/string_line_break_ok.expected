@@ -1,0 +1,15 @@
+10 Downing Street
+London
+same as a multi-line text: true
+symbols: 1, 1, 6
+0a0d09
+313020446f776e696e67205374726565740a4c6f6e646f6e0a
+\n\r\t
+name	pages
+cells: 2
+686f73743a207665782d6c616e672e6465760d0a6163636570743a202a2f2a0d0a
+Dear Ada,
+Hello
+0a
+"\r\n\t"
+exit 0

@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **SQLite**: a `Sqlite` is a database in one file, with no server to run. `Sqlite.create(path = ...)` makes a file, `Sqlite.open(path = ...)` opens one, and `Sqlite.in_memory()` suits a test. It runs the same queries as a `PostgreSqlConnection`, with `query`, `execute`, `transaction` and `commit_all`. The other tasks go on during a query, and one that is late changes nothing.
 - **The name of a column**, on a field, when it is not the name of the field: `pages: Integer sql "page_count"`.
 - **A chain of calls in an argument** keeps its lines with `vexc --format`, when the arguments are one per line.
+- **`String.line_break()`**, `String.tab()` and `String.carriage_return()`, for a line break or a tab in any text: `lines.join(separator = String.line_break())`. A backslash is still a plain character, so `"C:\notes"` stays a path.
 - **Redirects**, for a request that asks for them: `request.with_redirects(maximum = 5)`. When following one would change your request, or send a password or a cookie to another server, you get a `RedirectError` that says so.
 
 ### Changed
