@@ -1,0 +1,24 @@
+platform console
+
+from vex import Integer
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+union Pages {
+    Leaf<Integer>
+    Leaf<Integer>
+}
+
+return 0

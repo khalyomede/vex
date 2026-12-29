@@ -1,0 +1,3 @@
+gen_union_member_types.vex:20:5
+'Leaf' takes 1 type argument, like Leaf<String>.
+(does not compile)

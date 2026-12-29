@@ -1,0 +1,3 @@
+gen_union_arm_types.vex:21:9
+An arm names a type alone, since the value matched already says what its type parameters are. Write: Leaf -> ...
+(does not compile)

@@ -1,0 +1,9 @@
+module app
+
+from app import Commit
+from app import Rollback
+
+union Outcome<Committed, RolledBack> {
+    Commit<Committed>
+    Rollback<RolledBack>
+}

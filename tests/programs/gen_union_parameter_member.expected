@@ -1,0 +1,4 @@
+gen_union_parameter_member.vex:4:5
+A is a type parameter, so it cannot be in a union itself: an arm would have no type to name.
+Hold it in a type, like type Found<A> { value: A }, and write Found<A> here.
+(does not compile)

@@ -1,0 +1,159 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Found<T> {
+    value: T
+    place: Integer
+}
+
+type Missing {}
+
+type Several<T> {
+    values: List<T>
+}
+
+union Search<T> {
+    Found<T>
+    Missing
+    Several<T>
+}
+
+type Desk {
+    names: List<String>
+}
+
+function (desk: Desk) search(start: String): Search<String> {
+    variable found: List<String> = desk.names.filter(with = function (name: String): Boolean { return name.starts_with(value = start) })
+
+    return match found.first() {
+        Maybe.None -> Missing()
+        Maybe.Some(name: String) -> match found.length().equals(value = 1) {
+            Boolean.True -> Found(value = name, place = 1)
+            Boolean.False -> Several(values = found)
+        }
+    }
+}
+
+// The arms wait, so what they match is kept through a pause.
+async function (desk: Desk) tell(search: Search<String>): String {
+    return match search {
+        Found -> {
+            await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+            yield "found ${search.value}"
+        }
+        Missing -> "missing"
+        Several -> {
+            await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+            yield search.values.join(separator = "+")
+        }
+    }
+}
+
+async function (desk: Desk) later(start: String): Search<String> {
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    return desk.search(start = start)
+}
+
+async function (desk: Desk) send(to: Sender<Search<String>>): Result<Nothing, TimeoutError> {
+    return await to.send(value = desk.search(start = "G"), within = Duration(value = 1, unit = DurationUnit.Seconds))
+}
+
+// Through a channel, then from a task.
+async function (desk: Desk) received(): String {
+    variable inbox: Channel<Search<String>> = Channel<Search<String>>(capacity = 1)
+    variable sent: Task<Result<Nothing, TimeoutError>> = spawn desk.send(to = inbox.sender())
+
+    variable first: String = match await inbox.receive(within = Duration(value = 1, unit = DurationUnit.Seconds)) {
+        Result.Ok(search: Search<String>) -> await desk.tell(search = search)
+        Result.Error -> "nothing came"
+    }
+
+    match await sent {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    variable task: Task<Search<String>> = spawn desk.later(start = "A")
+    variable second: String = await desk.tell(search = await task)
+
+    return "${first}, then ${second}"
+}
+
+// A loop whose value goes from one type of the union to another.
+type Walk {
+    left: Integer
+}
+
+function (walk: Walk) through(search: Search<Integer>): Search<Integer> {
+    return match walk.left.is_less_than(value = 1) {
+        Boolean.True -> search
+        Boolean.False -> {
+            variable next: Search<Integer> = match search {
+                Found -> Several(values = [search.value, walk.left])
+                Missing -> Found(value = walk.left, place = 0)
+                Several -> Missing()
+            }
+
+            yield match walk.left.minus(value = 1) {
+                Result.Ok(left: Integer) -> {
+                    return again Walk(left = left).through(search = next)
+                }
+                Result.Error -> next
+            }
+        }
+    }
+}
+
+function (walk: Walk) shown(search: Search<Integer>): String {
+    variable end: Search<Integer> = walk.through(search = search)
+
+    return match end {
+        Found -> "found ${end.value}"
+        Missing -> "missing"
+        Several -> {
+            variable count: Integer = end.values.length()
+
+            yield "several of ${count}"
+        }
+    }
+}
+
+variable desk: Desk = Desk(names = ["Ada", "Grace", "Alan"])
+
+match await Output.log(message = await desk.received()) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await Output.log(message = await desk.tell(search = desk.search(start = "Z"))) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable start: Search<Integer> = Found(value = 1, place = 1)
+variable walked: String = [0, 1, 2, 3].map(with = function (left: Integer): String { return Walk(left = left).shown(search = start) }).join(separator = ", ")
+
+match await Output.log(message = walked) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0

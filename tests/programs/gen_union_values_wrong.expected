@@ -1,0 +1,44 @@
+gen_union_values_wrong.vex:36:16
+'Tree' takes 1 type argument, like Tree<String>.
+
+gen_union_values_wrong.vex:37:15
+'Tree' takes 1 type argument, like Tree<String>.
+
+gen_union_values_wrong.vex:40:47
+Expected Integer, but this is String.
+
+gen_union_values_wrong.vex:41:37
+Expected Tree<Integer> (Leaf, Branch), but this is Leaf<String>.
+
+gen_union_values_wrong.vex:42:37
+Expected Tree<Integer> (Leaf, Branch), but this is Tree<String> (Leaf, Branch).
+
+gen_union_values_wrong.vex:43:43
+Expected List<Tree<Integer>>, but this is List<Leaf<Integer>>. Only a single value is given as its union.
+Give this one the type List<Tree<Integer>> where it is made.
+
+gen_union_values_wrong.vex:44:81
+Expected String, but this is Integer.
+
+gen_union_values_wrong.vex:47:28
+This match is not exhaustive: Branch is missing.
+
+gen_union_values_wrong.vex:53:5
+Page can never be here, because this value is Tree<String> (Leaf, Branch).
+
+gen_union_values_wrong.vex:57:26
+Tree<String> (Leaf, Branch) can be any of its types, so its fields are read by matching it first:
+match value {
+    Leaf -> value.value
+    ...
+}
+
+gen_union_values_wrong.vex:58:27
+Tree is a union, so it has no functions of its own: match it on its types first.
+
+gen_union_values_wrong.vex:59:25
+Tree<String> has no JSON form: unions have none yet.
+JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+12 errors.
+(does not compile)

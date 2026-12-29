@@ -1,0 +1,22 @@
+platform console
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+union Loop<T> {
+    Leaf<T>
+    Loop<T>
+}
+
+return 0

@@ -1,0 +1,28 @@
+platform console
+
+from vex import String
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+contract Shown {
+    shown(): String
+}
+
+union Drawn<T> implements Shown {
+    Leaf<T>
+    Branch<T>
+}
+
+return 0

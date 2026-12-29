@@ -1,0 +1,3 @@
+gen_union_unused_parameter.vex:17:15
+No type of the union "Bush" uses U, so it would mean nothing. Remove it, or use it, like SomeType<U>.
+(does not compile)

@@ -1,0 +1,26 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+// Twice the same generic type, once through another union.
+union Pages {
+    Tree<Integer>
+    Leaf<String>
+}
+
+return 0

@@ -1,0 +1,14 @@
+gen_union_nothing_wrong.vex:20:38
+"value" is Nothing in this Leaf<Nothing>, so there is no value to give. Leave it out.
+
+gen_union_nothing_wrong.vex:21:38
+"value" is Nothing in this Leaf<Nothing>, so there is no value to give. Leave it out.
+
+gen_union_nothing_wrong.vex:22:35
+The call to "Leaf" is missing the argument "value".
+
+gen_union_nothing_wrong.vex:24:26
+The field "value" of a Leaf<Nothing> is Nothing, so there is nothing to read.
+
+4 errors.
+(does not compile)

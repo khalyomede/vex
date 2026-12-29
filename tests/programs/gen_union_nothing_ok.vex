@@ -1,0 +1,73 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import String
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+type Commit<Committed> {
+    value: Committed
+}
+
+type Rollback<RolledBack> {
+    value: RolledBack
+}
+
+union Outcome<Committed, RolledBack> {
+    Commit<Committed>
+    Rollback<RolledBack>
+}
+
+type Keeper {}
+
+// In generic code, T may stand for Nothing: the value is still held and given.
+function (keeper: Keeper) wrap<T>(leaf: Leaf<T>): Tree<T> {
+    variable value: T = leaf.value
+
+    return Branch(left = Leaf(value = value), right = leaf)
+}
+
+function (keeper: Keeper) compared(actual: Outcome<Nothing, String>, expected: Outcome<Nothing, String>): String {
+    return match Assert.equal(actual = actual, expected = expected) {
+        Result.Ok -> "same"
+        Result.Error(error: AssertionError) -> error.message()
+    }
+}
+
+variable keeper: Keeper = Keeper()
+variable leaf: Leaf<Nothing> = Leaf()
+variable tree: Tree<Nothing> = keeper.wrap(leaf = leaf)
+
+variable shape: String = match tree {
+    Leaf -> "leaf"
+    Branch -> "branch"
+}
+
+variable reason: String = [shape, "again"].join(separator = " ")
+variable commit: Outcome<Nothing, String> = Commit()
+variable rollback: Outcome<Nothing, String> = Rollback(value = reason)
+variable differ: String = keeper.compared(actual = commit, expected = rollback)
+variable alike: String = keeper.compared(actual = commit, expected = commit)
+
+match await Output.log(message = "${shape} | ${differ} | ${alike}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0

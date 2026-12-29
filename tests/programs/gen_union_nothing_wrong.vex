@@ -1,0 +1,26 @@
+platform console
+
+from vex import Integer
+from vex import Nothing
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+variable given: Leaf<Nothing> = Leaf(value = 3)
+variable named: Leaf<Nothing> = Leaf(value = Nothing)
+variable missing: Leaf<Integer> = Leaf()
+variable empty: Leaf<Nothing> = Leaf()
+variable read: Integer = empty.value
+
+return 0

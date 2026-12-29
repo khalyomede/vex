@@ -1,0 +1,3 @@
+gen_union_errors.vex:6:7
+An error cannot be generic, so a union of errors takes no type parameters: declare Bad without them.
+(does not compile)

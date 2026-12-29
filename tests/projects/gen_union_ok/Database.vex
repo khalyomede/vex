@@ -1,0 +1,13 @@
+module app
+
+from vex import Integer
+
+from app import Outcome
+
+type Database {
+    deleted: Integer
+}
+
+function (database: Database) transaction<Committed, RolledBack>(with: function (rows: Integer): Outcome<Committed, RolledBack>): Outcome<Committed, RolledBack> {
+    return with(rows = database.deleted)
+}

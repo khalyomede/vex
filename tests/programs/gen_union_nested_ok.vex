@@ -1,0 +1,145 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import String
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+type EmptyGarden {
+    size: Integer
+}
+
+enumerable Season {
+    Summer
+    Winter
+}
+
+// A generic union, a type and an enumerable, in another generic union.
+union Garden<Plant> {
+    Tree<Plant>
+    EmptyGarden
+    Season
+}
+
+// A union with no type parameters holds a generic type, and a union, with their types.
+type Page<T> {
+    items: List<T>
+}
+
+union Shelf {
+    Page<String>
+    Tree<Integer>
+}
+
+// Its type parameters are not in the order of its types.
+type Pair<A, B> {
+    first: A
+    second: B
+}
+
+union Either<Left, Right> {
+    Pair<Right, Left>
+    Leaf<Left>
+}
+
+type Keeper {
+    name: String
+}
+
+function (keeper: Keeper) garden(garden: Garden<String>): String {
+    return match garden {
+        Tree -> keeper.tree(tree = garden)
+        EmptyGarden -> "empty ${garden.size}"
+        Season -> match garden {
+            Season.Summer -> "summer"
+            Season.Winter -> "winter"
+        }
+    }
+}
+
+// Each type of the inner union, on its own.
+function (keeper: Keeper) flat(garden: Garden<String>): String {
+    return match garden {
+        Leaf -> garden.value
+        Branch -> "${keeper.name}: a branch"
+        EmptyGarden -> "empty"
+        Season -> "a season"
+    }
+}
+
+function (keeper: Keeper) tree(tree: Tree<String>): String {
+    return match tree {
+        Leaf -> tree.value
+        Branch -> "a branch"
+    }
+}
+
+// A tree becomes a garden, whatever it holds.
+function (keeper: Keeper) planted<T>(tree: Tree<T>): Garden<T> {
+    return tree
+}
+
+function (keeper: Keeper) shelf(shelf: Shelf): String {
+    return match shelf {
+        Page -> shelf.items.join(separator = "+")
+        Leaf -> "${shelf.value}"
+        Branch -> "numbers"
+    }
+}
+
+function (keeper: Keeper) either<L, R>(either: Either<L, R>, other: R): R {
+    return match either {
+        Pair -> either.first
+        Leaf -> other
+    }
+}
+
+variable keeper: Keeper = Keeper(name = "Ada")
+variable oak: Tree<String> = Leaf(value = "oak of ${keeper.name}")
+variable gardens: List<Garden<String>> = [oak, Branch(left = oak, right = Leaf(value = "fir")), EmptyGarden(size = 3), Season.Winter, keeper.planted(tree = oak)]
+variable all: String = gardens.map(with = function (garden: Garden<String>): String { return keeper.garden(garden = garden) }).join(separator = ", ")
+variable flat: String = gardens.map(with = function (garden: Garden<String>): String { return keeper.flat(garden = garden) }).join(separator = ", ")
+variable numbers: Tree<Integer> = Leaf(value = 4)
+variable shelves: List<Shelf> = [Page(items = ["x", keeper.name]), numbers, Leaf(value = 5)]
+variable shelved: String = shelves.map(with = function (shelf: Shelf): String { return keeper.shelf(shelf = shelf) }).join(separator = ", ")
+variable pair: Either<Integer, String> = Pair(first = "first ${keeper.name}", second = 2)
+variable single: Either<Integer, String> = Leaf(value = 1)
+variable chosen: String = keeper.either(either = pair, other = "other")
+variable others: String = keeper.either(either = single, other = "other")
+variable branch: Garden<String> = Branch(left = oak, right = Leaf(value = "fir"))
+
+variable compared: String = match Assert.equal(actual = keeper.planted(tree = oak), expected = branch) {
+    Result.Ok -> "same"
+    Result.Error(error: AssertionError) -> error.message()
+}
+
+match await Output.log(message = """
+        ${all}
+        ${flat}
+        ${shelved}
+        ${chosen}, ${others}
+        ${compared}
+    """) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0

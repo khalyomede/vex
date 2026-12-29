@@ -1,0 +1,67 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import String
+
+type Found<T> {
+    value: T
+}
+
+type Several<T> {
+    values: List<T>
+}
+
+type Missing {}
+
+union Search<T> {
+    Found<T>
+    Several<T>
+    Missing
+}
+
+type Walk {
+    left: Integer
+}
+
+// Each round makes a value of another type of the union, with a text of its own.
+function (walk: Walk) through(search: Search<String>): Search<String> {
+    variable next: Search<String> = match search {
+        Found -> Several(values = [search.value, "${walk.left}"])
+        Several -> match search.values.first() {
+            Maybe.Some(value: String) -> Found(value = value)
+            Maybe.None -> Missing()
+        }
+        Missing -> Found(value = "${walk.left}")
+    }
+
+    return match walk.left.minus(value = 1) {
+        Result.Ok(left: Integer) -> match left.equals(value = 0) {
+            Boolean.True -> next
+            Boolean.False -> {
+                return again Walk(left = left).through(search = next)
+            }
+        }
+        Result.Error -> next
+    }
+}
+
+variable end: Search<String> = Walk(left = 100000).through(search = Missing())
+
+variable text: String = match end {
+    Found -> "found ${end.value}"
+    Several -> end.values.join(separator = "+")
+    Missing -> "missing"
+}
+
+match await Output.log(message = text) {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0

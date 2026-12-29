@@ -1,0 +1,8 @@
+platform console
+
+union Either<A, B> {
+    A
+    B
+}
+
+return 0

@@ -1,0 +1,104 @@
+platform console
+module app
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import Secret
+from vex import String
+
+from app import Commit
+from app import Database
+from app import Outcome
+from app import Rollback
+
+type LentError implements Error {
+    title: String
+}
+
+function (error: LentError) message(): String {
+    return "${error.title} is lent."
+}
+
+type LostError implements Error {
+    title: String
+}
+
+function (error: LostError) message(): String {
+    return "${error.title} is lost."
+}
+
+union RefusedError {
+    LentError
+    LostError
+}
+
+type Rgb {
+    red: Integer
+}
+
+type Named {
+    name: String
+}
+
+union Color {
+    Rgb
+    Named
+}
+
+type Library {
+    title: String
+}
+
+// One error, or one type, goes where a union of them is held by the generic one.
+function (library: Library) lend(deleted: Integer): Result<Color, RefusedError> {
+    variable outcome: Outcome<Color, RefusedError> = Database(deleted = deleted).transaction(
+        with = function (rows: Integer): Outcome<Color, RefusedError> {
+            return match rows.equals(value = 3) {
+                Boolean.True -> Commit(value = Named(name = "red ${library.title}"))
+                Boolean.False -> match rows.equals(value = 2) {
+                    Boolean.True -> Rollback(value = LentError(title = library.title))
+                    Boolean.False -> Rollback(value = LostError(title = library.title))
+                }
+            }
+        }
+    )
+
+    return match outcome {
+        Commit -> Result.Ok(value = outcome.value)
+        Rollback -> Result.Error(value = outcome.value)
+    }
+}
+
+function (library: Library) tell(deleted: Integer): String {
+    return match library.lend(deleted = deleted) {
+        Result.Ok(color: Color) -> match color {
+            Rgb -> "${color.red}"
+            Named -> color.name
+        }
+        Result.Error(error: RefusedError) -> error.message()
+    }
+}
+
+variable library: Library = Library(title = "Dune")
+variable told: String = [3, 2, 1].map(with = function (deleted: Integer): String { return library.tell(deleted = deleted) }).join(separator = " ")
+
+// A secret one is hidden whole, and its memory is wiped.
+variable secret: Secret<Outcome<String, Integer>> = Secret(value = Commit(value = library.tell(deleted = 3)))
+variable same: Boolean = secret.equals(value = Secret(value = Rollback(value = 3)))
+variable revealed: Outcome<String, Integer> = secret.reveal()
+
+variable shown: String = match revealed {
+    Commit -> revealed.value
+    Rollback -> "${revealed.value}"
+}
+
+match await Output.log(message = "${told} ${same} ${shown}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0

@@ -1,3 +1,3 @@
 gen_generic_enum.vex:2:12
-An enumerable takes no type parameters: only a type can be generic, like type Page<T> { ... }.
+An enumerable takes no type parameters: its variants are only names, so they hold no value. Only a type or a union can be generic, like type Page<T> { ... }.
 (does not compile)

@@ -1,0 +1,61 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import String
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+type Page<T> {
+    items: T
+}
+
+type Keeper {}
+
+function (keeper: Keeper) both<T>(left: Tree<T>, right: Tree<T>): Tree<T> {
+    return Branch(left = left, right = right)
+}
+
+variable words: Tree<String> = Leaf(value = "a")
+variable leaf: Leaf<String> = Leaf(value = "a")
+variable leaves: List<Leaf<Integer>> = [Leaf(value = 1)]
+
+// The number of types.
+variable none: Tree = words
+variable two: Tree<Integer, String> = words
+
+// A value of other types.
+variable number: Tree<Integer> = Leaf(value = "a")
+variable from_leaf: Tree<Integer> = leaf
+variable from_tree: Tree<Integer> = words
+variable from_list: List<Tree<Integer>> = leaves
+variable mixed: Tree<String> = Keeper().both(left = words, right = Leaf(value = 2))
+
+// Its arms, its fields and its functions.
+variable missing: String = match words {
+    Leaf -> words.value
+}
+
+variable never: String = match words {
+    Leaf -> words.value
+    Page -> "a page"
+    Branch -> "a branch"
+}
+
+variable field: String = words.value
+variable depth: Integer = words.depth()
+variable text: String = words.to_json()
+
+return 0

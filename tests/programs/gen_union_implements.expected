@@ -1,0 +1,3 @@
+gen_union_implements.vex:23:27
+A generic union cannot implement Shown yet: that comes with constraints on type parameters.
+(does not compile)

@@ -1,0 +1,22 @@
+platform console
+
+type Leaf<T> {
+    value: T
+}
+
+type Pair<T> {
+    first: T
+    second: T
+}
+
+// Each node holds a chain of pairs, then of pairs of pairs, without an end.
+type Node<T> {
+    next: Chain<Pair<T>>
+}
+
+union Chain<T> {
+    Leaf<T>
+    Node<T>
+}
+
+return 0

@@ -2,7 +2,7 @@
 
 - **Version**: 0.4
 - **Status**: to review
-- **Needs**: [0001](0001-dates-and-times.md), [0057](0057-unnamed-unions.md) for transactions, and the types of [0009](0009-postgresql.md)
+- **Needs**: [0001](0001-dates-and-times.md), [0068](0068-generic-unions.md) for transactions, and the types of [0009](0009-postgresql.md)
 
 ## Why
 
@@ -19,7 +19,7 @@ type Notebook {
   database: Sqlite
 }
 
-async function (notebook: Notebook) all(): Result<List<Note>, SqliteError> {
+async function (notebook: Notebook) all(): Result<List<Note>, SqliteQueryError> {
   return await notebook.database.query(
     sql = "select text from notes",
     values = List<SqlValue>(),
@@ -38,11 +38,11 @@ async function Sqlite.create(path: Path): Result<Sqlite, SqliteOpenError>
 async function Sqlite.open(path: Path): Result<Sqlite, SqliteOpenError>
 function Sqlite.in_memory(): Sqlite
 
-async function (database: Sqlite) query<T>(sql: String, values: List<SqlValue>, within: Duration): Result<List<T>, SqliteError>
-async function (database: Sqlite) execute(sql: String, values: List<SqlValue>, within: Duration): Result<Integer, SqliteError>
+async function (database: Sqlite) query<T>(sql: String, values: List<SqlValue>, within: Duration): Result<List<T>, SqliteQueryError>
+async function (database: Sqlite) execute(sql: String, values: List<SqlValue>, within: Duration): Result<Integer, SqliteExecuteError>
 ```
 
-Transactions are written like those of `PostgreSql`.
+Transactions are written like those of [`PostgreSql`](0009-postgresql.md#transactions), with a `SqliteTransaction` and the same `SqlTransactionOutcome`. `commit_all` is there too.
 
 ## Rules
 
@@ -56,7 +56,12 @@ Transactions are written like those of `PostgreSql`.
 
 ## Errors
 
-`SqliteOpenError` holds the errors of files that apply, and `NotADatabaseError`. `SqliteError` is `SqlUniqueError`, `SqlQueryError`, `SqlRowError`, `SqliteBusyError` when another program holds the file for longer than `within`, and `DiskFullError`.
+One union for each function, like `PostgreSql`:
+
+- `SqliteOpenError`, from `create` and `open`, holds the errors of files that apply, and `NotADatabaseError`.
+- `SqliteQueryError` is `SqlUniqueError`, `SqlQueryError`, `SqlRowError`, `SqliteBusyError` when another program holds the file for longer than `within`, and `DiskFullError`.
+- `SqliteExecuteError` is the same without `SqlRowError`.
+- `SqliteTransactionError` is the same as `SqliteQueryError`.
 
 ## How it is built
 

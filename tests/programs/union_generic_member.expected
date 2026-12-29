@@ -1,3 +1,0 @@
-union_generic_member.vex:15:5
-A union cannot hold a generic type like Page<String> yet.
-(does not compile)

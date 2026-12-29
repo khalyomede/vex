@@ -71,12 +71,21 @@ Refused:
 - **Enumerable or union** (2026-12-18): the variants of an enumerable are only names, and a union joins types that already exist. Replaced: variants holding values.
 - **One variant or type per line**. `|` and `,` are refused (2026-12-18).
 - **A union joins errors or other types, never both** (2026-12-18). It has no functions of its own, but can keep a contract when each of its types does.
+- **A union always has a name, and is declared in one place** (2026-12-29). An error added later then changes one declaration, not each signature that repeats the list. Refused, since only a function that takes another one could need them, and transactions do [without](#agreed-for-later). [Spec 0057](spec/0057-unnamed-unions.md), which asked for them, is aborted:
+  - `A | B` in a `Result`: each function that calls it repeats the list, in its arms and often in its own result;
+  - `union LendError extends PostgreSqlQueryError { ... }`: naming a union inside another one already does it. The word also misleads: elsewhere, a `Dog` that extends `Animal` is an `Animal`, and here it is the reverse;
+  - `<T, E includes SomeError>`: a new syntax, with nothing that needs it.
 - **An arm that names a type never names its value** (2026-12-22): `Rgb -> color.red`, never `Rgb(rgb: Rgb) -> ...`, which gave a second name to the same value. A value that is not in a variable gets one first. `Result.Ok(x: T)` and `Maybe.Some(x: T)` name the value inside, so they stay.
 - **Contracts** (2026-12-15): the keyword is `implements`, the match must be exact, and a contract cannot promise `new`, `equals` nor `to_json`. The word is "contract", not "interface".
 - **A `List<Square>` is not a `List<Shape>`**: only single values are converted.
 - **No match on the real type of a contract's value** (2026-12-18): use a union for that.
-- **Generics** (2026-12-17): what `T` stands for is found from the arguments, or from the type written where the value goes. Only types are generic, not enumerables, unions nor errors.
+- **Generics** (2026-12-17): what `T` stands for is found from the arguments, or from the type written where the value goes. Types and unions are generic, not enumerables nor errors.
 - **A type parameter that no call could give is refused where it is written** (2026-12-26).
+- **Generic unions** (2026-12-29), like `union Tree<T> { Leaf<T>  Branch<T> }`, came before the databases, whose transactions give one back. Transactions could do without them, with two functions `commit(value = ...)` and `rollback(value = ...)` on one type. But both ends would then give the same type, and a program could not match on how the transaction ended. Refused:
+  - a type parameter as a member, like `union Either<A, B> { A  B }`: an arm would have no type to name, and `A` and `B` could be the same one;
+  - `SqlCommit<Integer> ->` in an arm: the variable matched already says its types;
+  - the same generic type twice in a union, like `Page<Book>` and `Page<User>`: their arms would look the same, and `vexc --run` could not tell them apart.
+- **A field that is `Nothing` is left out** (2026-12-29): `SqlCommit()` makes an `SqlCommit<Nothing>`, like `Result.Ok` for a `Result<Nothing, ...>`. Refused: `SqlCommit(value = Nothing)`, a second way to write the same value.
 
 ## Results, Maybes and match
 
@@ -349,7 +358,15 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 
 The details are in the [specs](spec/README.md). These are the choices already made:
 
-- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it. Next are `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
+- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it. Next are `PostgreSql` and `Sqlite`, each a type of its own. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
+- **Transactions** (0.4, 2026-12-29): a function given to `transaction` ends with a `SqlCommit` or a `SqlRollback`, and each holds a value of the program. A built-in function knows nothing of the program, so `transaction` only fails with errors of the database: an error of the program goes through as the value of a `SqlRollback`, and the program gives it back after. Refused:
+  - a transaction that also fails with the errors of the program, which needed [unions with no name](#enumerables-unions-contracts-and-generics);
+  - a function whose `Result.Ok` always commits, as the only way: a refusal by the program is no error of the database, so what came before it would be kept;
+  - `begin()`, then `commit()` on the transaction: a forgotten `commit()` compiles, and `vexc --run` would undo later than a compiled program;
+  - an enumerable for the outcome: its variants hold no value, so nothing could come out of the transaction.
+- **`commit_all`** (0.4, 2026-12-29) is for transactions that only undo on an error of the database: `Result.Ok` commits. Its name says so, and `transaction` stays for the others.
+- **Values of a query** (0.4, 2026-12-29) keep the contract `SqlValue`, so a type of the program can be one. Refused: a union, which your own types could not join. `to_sql` gives a `Maybe<String>`, where `Maybe.None` is a `null`. Replaced: a type `SqlText`, which could not say it.
+- **The first query connects** (0.4, 2026-12-29). Refused: a step that connects, with a `Result` of its own, since a connection can be lost at any time and every query has to open it again anyway.
 - **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4, after `PostgreSql`, which decides how `vexc` holds a type written in Vex. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
 - **Storing passwords** (2026-12-28) is an item of its own, in [its spec](spec/0066-storing-passwords.md): it needs a function that is slow on purpose, like Argon2id. Refused: SHA-256 for this, which is made to be fast, and making bcrypt texts (2026-12-29), since bcrypt uses little memory and most versions ignore what comes after 72 bytes. Checking the bcrypt texts of a site that moves to Vex can come later, if someone needs it.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.

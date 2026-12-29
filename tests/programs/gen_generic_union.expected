@@ -1,3 +1,0 @@
-gen_generic_union.vex:8:7
-A union takes no type parameters: only a type can be generic, like type Page<T> { ... }.
-(does not compile)

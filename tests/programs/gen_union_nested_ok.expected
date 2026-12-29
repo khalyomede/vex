@@ -1,0 +1,6 @@
+    oak of Ada, a branch, empty 3, winter, oak of Ada
+    oak of Ada, Ada: a branch, empty, a season, oak of Ada
+    x+Ada, 4, 5
+    first Ada, other
+    Expected Branch { left = Leaf { value = "oak of Ada" }, right = Leaf { value = "fir" } }, but got Leaf { value = "oak of Ada" }.
+exit 0

@@ -1,0 +1,101 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Symbol
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+type Forest<T> {
+    trees: List<Tree<T>>
+    best: Maybe<Tree<T>>
+}
+
+type Reader {
+    separator: String
+}
+
+// Generic code that matches, builds and gives trees of anything.
+function (reader: Reader) values<T>(tree: Tree<T>): List<T> {
+    return match tree {
+        Leaf -> [tree.value]
+        Branch -> reader.values(tree = tree.right).aggregate(
+            start = reader.values(tree = tree.left),
+            with = function (item: T, total: List<T>): List<T> { return total.append(value = item) }
+        )
+    }
+}
+
+function (reader: Reader) mirror<T>(tree: Tree<T>): Tree<T> {
+    return match tree {
+        Leaf -> tree
+        Branch -> Branch(left = reader.mirror(tree = tree.right), right = reader.mirror(tree = tree.left))
+    }
+}
+
+function (reader: Reader) show(tree: Tree<String>): String {
+    return reader.values(tree = tree).join(separator = reader.separator)
+}
+
+function (leaf: Leaf<T>) twice(): Tree<T> {
+    return Branch(left = leaf, right = leaf)
+}
+
+variable reader: Reader = Reader(separator = "-")
+variable numbers: Tree<Integer> = Branch(left = Leaf(value = 1), right = Branch(left = Leaf(value = 2), right = Leaf(value = 3)))
+variable name: String = "b".to_symbols().map(with = function (symbol: Symbol): String { return "${symbol}${symbol}" }).join(separator = "")
+variable words: Tree<String> = Branch(left = Leaf(value = "a"), right = Branch(left = Leaf(value = name), right = Leaf(value = "c")))
+
+// The type parameter is found from the leaf given, as well as from the place.
+variable alone: List<Integer> = reader.values(tree = Leaf(value = 7))
+variable doubled: Tree<String> = Leaf(value = name).twice()
+variable forest: Forest<String> = Forest(trees = [words, Leaf(value = "d"), doubled], best = Maybe.Some(value = Leaf(value = name)))
+variable shown: String = forest.trees.map(with = function (tree: Tree<String>): String { return reader.show(tree = tree) }).join(separator = " ")
+
+variable best: String = match forest.best {
+    Maybe.Some(tree: Tree<String>) -> reader.show(tree = tree)
+    Maybe.None -> "none"
+}
+
+variable by_name: Map<String, Tree<Integer>> = ["one": Leaf(value = 1), "all": numbers]
+
+variable counted: Integer = match by_name.get(key = "all") {
+    Maybe.Some(tree: Tree<Integer>) -> reader.values(tree = tree).length()
+    Maybe.None -> 0
+}
+
+variable mirrored: Tree<String> = reader.mirror(tree = words)
+variable back: Boolean = reader.mirror(tree = mirrored).equals(value = words)
+variable same: Boolean = mirrored.equals(value = words)
+variable last: String = reader.show(tree = mirrored)
+
+variable first: String = match alone.first() {
+    Maybe.Some(value: Integer) -> "${value}"
+    Maybe.None -> "none"
+}
+
+match await Output.log(message = "${shown} | ${best} | ${counted} | ${last} | ${back} ${same} | ${first}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0

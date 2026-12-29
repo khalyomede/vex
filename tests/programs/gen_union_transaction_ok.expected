@@ -1,0 +1,7 @@
+(commit)
+(commit)
+3 books archived. clean
+(rollback)
+(rollback)
+3 books were copied, and 2 deleted. only 2
+exit 0

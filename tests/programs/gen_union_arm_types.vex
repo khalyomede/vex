@@ -1,0 +1,25 @@
+platform console
+
+from vex import Integer
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+variable tree: Tree<Integer> = Leaf(value = 1)
+variable number: Integer = match tree {
+    Leaf<Integer> -> tree.value
+    Branch -> 0
+}
+
+return 0

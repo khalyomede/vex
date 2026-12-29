@@ -2,7 +2,7 @@
 
 - **Version**: later
 - **Status**: outline
-- **Needs**: [0057](0057-unnamed-unions.md)
+- **Needs**: nothing
 
 ## Why
 
@@ -14,4 +14,4 @@ Reading a file line by line takes a type and a function that calls itself. It is
 
 ## Questions
 
-1. **Its errors** are those of reading, and those of the function given. Vex cannot write that union without a name, so 0057 comes first.
+1. **How does the function given fail?** Its errors are those of the program, so `aggregate_lines` cannot name them. Suggestion: as in a [transaction](0009-postgresql.md#transactions), it only fails with errors of reading, and an error of the program goes out as a value.

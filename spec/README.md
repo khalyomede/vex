@@ -7,7 +7,8 @@ One file for each item of the [roadmap](../README.md#roadmap): what it does, how
   - `outline`: the idea, and what is already known. Too short to start from;
   - `to review`: complete enough to be discussed;
   - `accepted`: every question has an answer, so the work can start;
-  - `done`: released. The [README](../README.md) now says how it works, and the file stays for its history.
+  - `done`: released. The [README](../README.md) now says how it works, and the file stays for its history;
+  - `aborted`: it will not be built. The file says why, and stays for its history.
 - **Questions** are at the end, each with a suggestion. Answer there, or change the text itself.
 - **An answered question** moves into the text of the spec. Its reason, and what was refused, go to [DECISIONS.md](../DECISIONS.md).
 - **The samples leave out their imports**, to stay short. A block with only signatures says what is new.

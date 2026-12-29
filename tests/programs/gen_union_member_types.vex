@@ -1,0 +1,24 @@
+platform console
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+type Empty {}
+
+union Shelf {
+    Leaf
+    Empty
+}
+
+return 0

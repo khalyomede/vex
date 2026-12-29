@@ -1,0 +1,25 @@
+platform console
+
+from vex import Boolean
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: Tree<T>
+    right: Tree<T>
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+type Keeper {}
+
+function (keeper: Keeper) same<T>(first: Tree<T>, second: Tree<T>): Boolean {
+    return first.equals(value = second)
+}
+
+return 0

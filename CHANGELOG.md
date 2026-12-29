@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Signatures**: `bytes.to_hmac_sha256(key = ...)` signs a message with a secret key, to check a webhook for example. `equals` on two `Bytes` now always reads them to the end, so its time does not help anyone to guess a signature.
 - **Base64**: `bytes.to_base64(format = ...)` writes any bytes as a text, and `text.parse_base64(format = ...)` reads it. The form is always said: `Base64Format.Standard`, or `Base64Format.Url` for URLs and tokens. Reading skips nothing: a space or a line break is an error. On a Mac, 64 MB take 20 ms each way.
 - **`Secret<T>`**, for a value that must not leak, like a password: `Secret(value = password)`. It does not go inside `"${...}"` or in JSON, and only `secret.reveal()` gives what it holds. Comparing two always reads them to the end, and a compiled program fills their memory with zeros after their last use.
+- **Generic unions**: a union can have type parameters, like `union Tree<T> { Leaf<T>  Branch<T> }`, and hold a generic type, like `Page<String>`. An arm names the type alone: `Leaf -> ...`. A value whose field is `Nothing` is made without it, like `Accepted()` for an `Accepted<Nothing>`.
 - **Redirects**, for a request that asks for them: `request.with_redirects(maximum = 5)`. When following one would change your request, or send a password or a cookie to another server, you get a `RedirectError` that says so.
 
 ### Changed
