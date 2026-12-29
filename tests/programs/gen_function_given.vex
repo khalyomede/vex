@@ -1,0 +1,34 @@
+platform console
+
+from vex import Integer
+from vex import Maybe
+from vex import String
+
+type Holder {
+    item: Integer
+}
+
+function (holder: Holder) first<Row>(to_row: function (value: Integer): Row): Maybe<Row> {
+    return Maybe.Some(value = to_row(value = holder.item))
+}
+
+function (holder: Holder) kept<Row>(row: Row): Maybe<Row> {
+    return Maybe.Some(value = row)
+}
+
+// Its parameter has another name, and a function is not a value that any type can be.
+function (holder: Holder) shown(to_name: function (number: Integer): String): String {
+    return match holder.first(to_row = to_name) {
+        Maybe.Some(name: String) -> name
+        Maybe.None -> "none"
+    }
+}
+
+function (holder: Holder) held(to_name: function (value: Integer): String): String {
+    return match holder.kept(row = to_name) {
+        Maybe.Some -> "there"
+        Maybe.None -> "none"
+    }
+}
+
+return 0

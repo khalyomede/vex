@@ -7697,6 +7697,8 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
                     ( l.l_async,
                       List.map (fun (n, _, te) -> (n, resolve ctx.unions te)) l.l_params,
                       resolve ctx.unions l.l_ret )
+              (* Read alone, a variable that holds a function is refused: see infer_desc. *)
+              | Var n when (match (pt, Scope.find n env) with T_func _, Some (T_func _) -> true | _ -> false) -> Option.get (Scope.find n env)
               | _ -> ask ctx env a.value
             in
             sol := unify ctx.unions tparams !sol pt at

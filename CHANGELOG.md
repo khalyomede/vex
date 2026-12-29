@@ -46,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A parameter that holds a function can be given to a generic function whose call is read at once, by a `match` or a `try`. This did not compile, and the call had to go in a variable first.
 - With `vexc --run` and in the playground, sleeps and limits no longer follow the clock of the computer. When it was corrected, they could end too soon or too late. Compiled programs were already right.
 - A WebSocket no longer loses someone who still answers, after a computation longer than `ping_every` kept the program busy. The ping was sent late, and the connection cut without waiting for the answer. The other side now has `ping_every` to answer, counted from the ping.
 

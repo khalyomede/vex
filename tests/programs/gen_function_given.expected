@@ -1,0 +1,8 @@
+gen_function_given.vex:21:40
+Expected function (value: Integer): String, but this function's parameters are (number): the names must be the same, in the same order.
+
+gen_function_given.vex:28:36
+"to_name" is a function: call it, to_name(value = ...), or give it to a parameter or field of type function (value: Integer): String.
+
+2 errors.
+(does not compile)

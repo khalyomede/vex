@@ -1,0 +1,102 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+// A parameter that holds a function goes to generic code, also where nothing says what the call gives.
+type Holder {
+    items: List<Integer>
+}
+
+function (holder: Holder) first<Row>(to_row: function (value: Integer): Row): Maybe<Row> {
+    return match holder.items.first() {
+        Maybe.Some(item: Integer) -> Maybe.Some(value = to_row(value = item))
+        Maybe.None -> Maybe.None
+    }
+}
+
+async function (holder: Holder) later<Row>(to_row: async function (value: Integer): Row): Maybe<Row> {
+    return match holder.items.first() {
+        Maybe.Some(item: Integer) -> Maybe.Some(value = await to_row(value = item))
+        Maybe.None -> Maybe.None
+    }
+}
+
+function (holder: Holder) read<Row>(to_row: function (value: Integer): Result<Row, OverflowError>): Result<Row, OverflowError> {
+    return match holder.items.first() {
+        Maybe.Some(item: Integer) -> to_row(value = item)
+        Maybe.None -> to_row(value = 0)
+    }
+}
+
+function (holder: Holder) matched<Row>(to_row: function (value: Integer): Row): String {
+    return match holder.first(to_row = to_row) {
+        Maybe.Some -> "there"
+        Maybe.None -> "none"
+    }
+}
+
+async function (holder: Holder) awaited<Row>(to_row: async function (value: Integer): Row): String {
+    return match await holder.later(to_row = to_row) {
+        Maybe.Some -> "there"
+        Maybe.None -> "none"
+    }
+}
+
+function (holder: Holder) tried<Row>(to_row: function (value: Integer): Result<Row, OverflowError>): Result<Boolean, OverflowError> {
+    variable row: Row = try holder.read(to_row = to_row)
+    variable rows: List<Row> = [row]
+
+    return Result.Ok(value = rows.length().equals(value = 1))
+}
+
+// The same with a type that is known, whose value is then read.
+function (holder: Holder) named(to_name: function (value: Integer): String): String {
+    return match holder.first(to_row = to_name) {
+        Maybe.Some(name: String) -> name
+        Maybe.None -> "none"
+    }
+}
+
+function (number: Integer) name(): String {
+    return "number ${number}"
+}
+
+variable full: Holder = Holder(items = [7])
+variable empty: Holder = Holder(items = List<Integer>())
+
+variable shown: String = full.matched(to_row = function (value: Integer): String {
+    return value.name()
+})
+
+variable nothing: String = empty.matched(to_row = function (value: Integer): Integer {
+    return value
+})
+
+variable waited: String = await full.awaited(to_row = async function (value: Integer): String {
+    return value.name()
+})
+
+variable known: String = full.named(to_name = function (value: Integer): String {
+    return value.name()
+})
+
+variable overflow: Result<Boolean, OverflowError> = full.tried(to_row = function (value: Integer): Result<Integer, OverflowError> {
+    return value.multiplied_by(value = 9223372036854775807)
+})
+
+variable tried: String = match overflow {
+    Result.Ok -> "read"
+    Result.Error(error: OverflowError) -> error.message()
+}
+
+return match await Output.log(message = "${shown}, ${nothing}, ${waited}, ${known}, ${tried}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
