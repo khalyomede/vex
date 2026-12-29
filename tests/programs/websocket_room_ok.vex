@@ -141,12 +141,18 @@ async function (site: Site) wander(socket: WebSocket): WebSocketClose {
     })
 
     variable stayed: String = match first {
-        Result.Ok -> "ended"
+        Result.Ok(result: Result<WebSocketClose, WebSocketError>) -> match result {
+            Result.Ok -> "ended"
+            Result.Error(error: WebSocketError) -> error.message()
+        }
         Result.Error -> "cancelled"
     }
 
     variable stayed_too: String = match second {
-        Result.Ok -> "ended"
+        Result.Ok(result: Result<WebSocketClose, WebSocketError>) -> match result {
+            Result.Ok -> "ended"
+            Result.Error(error: WebSocketError) -> error.message()
+        }
         Result.Error -> "cancelled"
     }
 
@@ -228,7 +234,10 @@ variable eve: Guest = Guest(name = "eve", limit = limit)
 
 variable met: Result<Result<Boolean, WebSocketError>, WebSocketConnectError> = await ada.request(path = "/chat?name=Ada").open(within = limit, handler = async function (socket: WebSocket): Result<Boolean, WebSocketError> {
     match await bob.meet(ada = ada, of_ada = socket) {
-        Result.Ok -> Nothing
+        Result.Ok(result: Result<Boolean, WebSocketError>) -> match result {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
         Result.Error -> Nothing
     }
 

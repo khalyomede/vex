@@ -54,12 +54,15 @@ async function (site: Site) get(path: String): Result<HttpResponse, HttpError> {
     return await HttpRequest(method = HttpMethod.Get, url = "${site.url}${path}", body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 }
 
-async function (site: Site) crowd(people: List<Integer>): List<Result<HttpResponse, HttpError>> {
+// How many requests ended, answered or not.
+async function (site: Site) crowd(people: List<Integer>): Integer {
     variable sending: List<Task<Result<HttpResponse, HttpError>>> = people.map(with = function (person: Integer): Task<Result<HttpResponse, HttpError>> {
         return spawn site.get(path = "/slow")
     })
 
-    return await sending.all()
+    variable ended: List<Result<HttpResponse, HttpError>> = await sending.all()
+
+    return ended.length()
 }
 
 // A crowd of requests cancelled before any answer, again and again.
@@ -67,7 +70,7 @@ async function (site: Site) give_up(people: List<Integer>, rounds: List<Integer>
     return match rounds.is_empty() {
         Boolean.True -> Result.Ok
         Boolean.False -> {
-            variable crowd: Task<List<Result<HttpResponse, HttpError>>> = spawn site.crowd(people = people)
+            variable crowd: Task<Integer> = spawn site.crowd(people = people)
 
             match await crowd(within = Duration(value = 15, unit = DurationUnit.Milliseconds)) {
                 Result.Ok -> Nothing

@@ -1,0 +1,127 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import Secret
+from vex import String
+
+type Shop {
+    name: String
+}
+
+function (shop: Shop) save(quantity: String): Result<Result<Integer, ConversionError>, OverflowError> {
+    return Result.Ok(value = quantity.to_integer())
+}
+
+function (shop: Shop) find(quantity: String): Maybe<Result<Integer, ConversionError>> {
+    return Maybe.Some(value = quantity.to_integer())
+}
+
+function (shop: Shop) first(): Result<Maybe<Integer>, OverflowError> {
+    return Result.Ok(value = List<Integer>().first())
+}
+
+function (shop: Shop) all(): Result<List<Result<Integer, ConversionError>>, OverflowError> {
+    return Result.Ok(value = ["x".to_integer()])
+}
+
+function (shop: Shop) ends(): Result<List<Maybe<Integer>>, OverflowError> {
+    return Result.Ok(value = [[1].first(), [1].last()])
+}
+
+function (shop: Shop) by_name(): Maybe<Map<String, Result<Integer, ConversionError>>> {
+    return Maybe.Some(value = ["x": "x".to_integer()])
+}
+
+function (shop: Shop) code(): Result<Secret<Result<Integer, ConversionError>>, OverflowError> {
+    return Result.Ok(value = Secret(value = "x".to_integer()))
+}
+
+variable shop: Shop = Shop(name = "Books")
+
+// It would say that the order is saved, though "x" is not a number.
+variable saved: String = match shop.save(quantity = "x") {
+    Result.Ok -> "The order is saved."
+    Result.Error(error: OverflowError) -> error.message()
+}
+
+variable found: String = match shop.find(quantity = "x") {
+    Maybe.Some -> "found"
+    Maybe.None -> "none"
+}
+
+variable first: String = match shop.first() {
+    Result.Ok -> "a first one"
+    Result.Error -> "none"
+}
+
+// Inside a list, a map and a secret too.
+variable all: String = match shop.all() {
+    Result.Ok -> "all"
+    Result.Error -> "none"
+}
+
+variable ends: String = match shop.ends() {
+    Result.Ok -> "ends"
+    Result.Error -> "none"
+}
+
+variable by_name: String = match shop.by_name() {
+    Maybe.Some -> "by name"
+    Maybe.None -> "none"
+}
+
+variable code: String = match shop.code() {
+    Result.Ok -> "a code"
+    Result.Error -> "none"
+}
+
+// Named, and never read.
+variable named: String = match shop.save(quantity = "x") {
+    Result.Ok(order: Result<Integer, ConversionError>) -> "The order is saved."
+    Result.Error -> "none"
+}
+
+variable named_first: String = match shop.first() {
+    Result.Ok(number: Maybe<Integer>) -> {
+        yield "a first one"
+    }
+    Result.Error -> "none"
+}
+
+variable named_all: String = match shop.all() {
+    Result.Ok(orders: List<Result<Integer, ConversionError>>) -> "all"
+    Result.Error -> "none"
+}
+
+// In a match that stands alone, in an arm shared by two patterns, and in an arm of an arm.
+match shop.save(quantity = "x") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match shop.save(quantity = "x") {
+    Result.Ok
+    Result.Error -> Nothing
+}
+
+match shop.name.is_empty() {
+    Boolean.True -> Nothing
+    Boolean.False -> match shop.save(quantity = "x") {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+}
+
+return match await Output.log(message = "${saved} ${found} ${first} ${all} ${ends} ${by_name} ${code} ${named} ${named_first} ${named_all}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

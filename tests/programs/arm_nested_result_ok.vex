@@ -1,0 +1,113 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import ConversionError
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import Secret
+from vex import String
+from vex import Task
+
+type Shop {
+    name: String
+}
+
+function (shop: Shop) save(quantity: String): Result<Result<Integer, ConversionError>, OverflowError> {
+    return Result.Ok(value = quantity.to_integer())
+}
+
+function (shop: Shop) code(text: String): Result<Secret<Result<Integer, ConversionError>>, OverflowError> {
+    return Result.Ok(value = Secret(value = text.to_integer()))
+}
+
+// What an arm holds is given as it is, to who can read it.
+function (shop: Shop) saved(quantity: String): Result<Integer, ConversionError> {
+    return match shop.save(quantity = quantity) {
+        Result.Ok(order: Result<Integer, ConversionError>) -> order
+        Result.Error -> Result.Ok(value = 0)
+    }
+}
+
+function (shop: Shop) told(quantity: String): String {
+    return match shop.save(quantity = quantity) {
+        Result.Ok(order: Result<Integer, ConversionError>) -> match order {
+            Result.Ok -> "${shop.name}: the order is saved."
+            Result.Error(error: ConversionError) -> error.message()
+        }
+        Result.Error(error: OverflowError) -> error.message()
+    }
+}
+
+function (shop: Shop) unlocked(text: String): String {
+    return match shop.code(text = text) {
+        Result.Ok(code: Secret<Result<Integer, ConversionError>>) -> match code.reveal() {
+            Result.Ok -> "unlocked"
+            Result.Error -> "not a code"
+        }
+        Result.Error -> "no code"
+    }
+}
+
+async function (shop: Shop) close(): Result<Nothing, OutputError> {
+    await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Seconds))
+
+    return await Output.log(message = "closed")
+}
+
+variable shop: Shop = Shop(name = "Books")
+variable good: String = shop.told(quantity = "12")
+variable bad: String = shop.told(quantity = "x")
+variable unlocked: String = shop.unlocked(text = "1234")
+variable locked: String = shop.unlocked(text = "x")
+
+variable number: Integer = match shop.saved(quantity = "7") {
+    Result.Ok(quantity: Integer) -> quantity
+    Result.Error -> 0
+}
+
+// One that failed, looked for in a list.
+variable orders: List<Result<Integer, ConversionError>> = ["1".to_integer(), "two".to_integer()]
+
+variable failed: String = match orders.find(with = function (order: Result<Integer, ConversionError>): Boolean {
+    return match order {
+        Result.Ok -> Boolean.False
+        Result.Error -> Boolean.True
+    }
+}) {
+    Maybe.Some(order: Result<Integer, ConversionError>) -> match order {
+        Result.Ok -> "saved"
+        Result.Error(error: ConversionError) -> error.message()
+    }
+    Maybe.None -> "all saved"
+}
+
+// A task cancelled: both errors are dropped, and the code says so.
+variable closing: Task<Result<Nothing, OutputError>> = spawn shop.close()
+
+match await closing(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
+    Result.Ok(closed: Result<Nothing, OutputError>) -> match closed {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+    Result.Error -> Nothing
+}
+
+// Nothing inside may fail or be absent: no name needed.
+variable plain: String = match "12".to_integer() {
+    Result.Ok -> "a number"
+    Result.Error -> "a text"
+}
+
+return match await Output.log(message = "${good} / ${bad} / ${unlocked} / ${locked} / ${number} / ${failed} / ${plain}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

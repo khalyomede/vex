@@ -114,7 +114,10 @@ variable waiting: Task<Result<String, WebSocketConnectError>> = spawn room.open(
 variable gone: Result<Result<String, WebSocketConnectError>, TimeoutError> = await waiting(within = Duration(value = 200, unit = DurationUnit.Milliseconds))
 
 match await Output.log(message = match gone {
-    Result.Ok -> "not cancelled"
+    Result.Ok(result: Result<String, WebSocketConnectError>) -> match result {
+        Result.Ok -> "not cancelled"
+        Result.Error(error: WebSocketConnectError) -> error.message()
+    }
     Result.Error(error: TimeoutError) -> error.message()
 }) {
     Result.Ok -> Nothing

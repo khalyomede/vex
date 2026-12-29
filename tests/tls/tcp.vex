@@ -149,7 +149,10 @@ async function (client: Client) given_up(): Result<String, TalkError> {
     variable securing: Task<Result<TcpConnection, TlsError>> = spawn connection.secure(tls = Tls.system(), within = client.limit)
 
     variable said: String = match await securing(within = client.short) {
-        Result.Ok -> "it ended"
+        Result.Ok(result: Result<TcpConnection, TlsError>) -> match result {
+            Result.Ok -> "it ended"
+            Result.Error(error: TlsError) -> error.message()
+        }
         Result.Error(error: TimeoutError) -> error.message()
     }
 

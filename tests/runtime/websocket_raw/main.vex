@@ -95,7 +95,10 @@ async function (site: Site) join(socket: WebSocket): Result<Nothing, WebSocketEr
     variable read: Result<Nothing, WebSocketError> = await site.relay(socket = socket, room = lines.sender())
 
     match await writing(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
-        Result.Ok -> Nothing
+        Result.Ok(result: Result<Nothing, WebSocketError>) -> match result {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
         Result.Error -> Nothing
     }
 

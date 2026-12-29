@@ -95,7 +95,10 @@ async function (label: String) run(): Result<Nothing, StepError> {
     }
 
     variable unread: String = match await File(path = Path(value = "missing.txt")).lines().next() {
-        Result.Ok -> "read"
+        Result.Ok(line: Maybe<Line>) -> match line {
+            Maybe.Some -> "read"
+            Maybe.None -> "empty"
+        }
         Result.Error(error: FileContentError) -> error.message()
     }
 

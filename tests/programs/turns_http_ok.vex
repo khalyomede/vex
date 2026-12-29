@@ -79,7 +79,10 @@ async function (runner: Runner) everything(): Result<Nothing, RunError> {
     variable served: Result<Nothing, ServeError> = await serving
 
     variable ended: String = match await spinning(within = Duration(value = 0, unit = DurationUnit.Milliseconds)) {
-        Result.Ok -> "ended before"
+        Result.Ok(result: Result<String, OverflowError>) -> match result {
+            Result.Ok -> "ended before"
+            Result.Error(error: OverflowError) -> error.message()
+        }
         Result.Error -> "was still going round"
     }
 

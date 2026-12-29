@@ -93,6 +93,7 @@ Refused:
 - **A stored `Result` or `Maybe` must be read** (2026-12-24), also inside a list, a map or a set. A `match` can stand alone, and an arm with nothing to do gives `Nothing`.
 - **A `Maybe` is only read with `match`** (2026-12-24). `value_or`, `or_error` and `equals` are gone.
 - **A value that an arm names must be used** (2026-12-23): otherwise, write `Result.Error ->`.
+- **An arm cannot hide a `Result` or a `Maybe`** (2026-12-29): when it holds one, also inside a list, a set, a map or a `Secret`, it names it and reads it, like a variable. Before, `Result.Ok ->` on a `Result<Result<Order, ConversionError>, OverflowError>` dropped the second error, and the message about a name never used said to remove the name. Cancelling a task that can fail takes a second `match`, which shows both errors that are dropped. Refused: leaving out lists, since arms and variables would then follow two rules. Not covered, like for variables: a `Result` in a field of a type.
 - **`Assert.equal` and `equals` still compare lists and types that hold a `Maybe`.**
 
 Refused:

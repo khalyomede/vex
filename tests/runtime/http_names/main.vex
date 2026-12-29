@@ -113,7 +113,10 @@ match await visitor.late() {
 variable cancelled: Task<Result<Nothing, OutputError>> = spawn visitor.show(host = "slow.test", within = visitor.limit)
 
 variable gave_up: String = match await cancelled(within = Duration(value = 50, unit = DurationUnit.Milliseconds)) {
-    Result.Ok -> "answered"
+    Result.Ok(result: Result<Nothing, OutputError>) -> match result {
+        Result.Ok -> "answered"
+        Result.Error(error: OutputError) -> error.message()
+    }
     Result.Error(error: TimeoutError) -> error.message()
 }
 

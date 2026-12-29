@@ -158,7 +158,10 @@ async function (site: Site) give_up(name: String, request: HttpRequest): Result<
     variable asking: Task<Result<HttpResponse, HttpError>> = spawn request.send(within = site.limit, max_body_size = site.largest)
 
     variable shown: String = match await asking(within = Duration(value = 150, unit = DurationUnit.Milliseconds)) {
-        Result.Ok -> "it ended"
+        Result.Ok(result: Result<HttpResponse, HttpError>) -> match result {
+            Result.Ok -> "it ended"
+            Result.Error(error: HttpError) -> error.message()
+        }
         Result.Error(error: TimeoutError) -> error.message()
     }
 
@@ -284,7 +287,10 @@ async function (site: Site) give_up_socket(name: String, request: WebSocketReque
     })
 
     variable shown: String = match await talking(within = Duration(value = 150, unit = DurationUnit.Milliseconds)) {
-        Result.Ok -> "it ended"
+        Result.Ok(result: Result<String, WebSocketConnectError>) -> match result {
+            Result.Ok -> "it ended"
+            Result.Error(error: WebSocketConnectError) -> error.message()
+        }
         Result.Error(error: TimeoutError) -> error.message()
     }
 

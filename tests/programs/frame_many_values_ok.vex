@@ -121,7 +121,10 @@ variable second: Result<Nothing, OutputError> = await shelf.show(count = 9223372
 variable slow: Task<Result<String, OverflowError>> = spawn shelf.read(count = 1, pause = Duration(value = 20, unit = DurationUnit.Seconds))
 
 variable late: String = match await slow(within = Duration(value = 5, unit = DurationUnit.Milliseconds)) {
-    Result.Ok -> "read"
+    Result.Ok(result: Result<String, OverflowError>) -> match result {
+        Result.Ok -> "read"
+        Result.Error(error: OverflowError) -> error.message()
+    }
     Result.Error(error: TimeoutError) -> error.message()
 }
 

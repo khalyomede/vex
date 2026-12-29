@@ -1,0 +1,54 @@
+arm_hidden_result.vex:52:5
+Result.Ok holds a Result here, so its error would be lost. Name it, and match it:
+Result.Ok(<name>: Result<Integer, ConversionError>) -> match <name> { ... }
+
+arm_hidden_result.vex:57:5
+Maybe.Some holds a Result here, so its error would be lost. Name it, and match it:
+Maybe.Some(<name>: Result<Integer, ConversionError>) -> match <name> { ... }
+
+arm_hidden_result.vex:62:5
+Result.Ok holds a Maybe here, so nothing handles its absence. Name it, and match it:
+Result.Ok(<name>: Maybe<Integer>) -> match <name> { ... }
+
+arm_hidden_result.vex:68:5
+Result.Ok holds a List<Result<Integer, ConversionError>> here, so the errors it holds would be lost. Name it, and look for one, for example with find:
+Result.Ok(<name>: List<Result<Integer, ConversionError>>) -> ...
+
+arm_hidden_result.vex:73:5
+Result.Ok holds a List<Maybe<Integer>> here, so nothing handles what may be absent in it. Name it, and read what it holds:
+Result.Ok(<name>: List<Maybe<Integer>>) -> ...
+
+arm_hidden_result.vex:78:5
+Maybe.Some holds a Map<String, Result<Integer, ConversionError>> here, so the errors it holds would be lost. Name it, and read what it holds:
+Maybe.Some(<name>: Map<String, Result<Integer, ConversionError>>) -> ...
+
+arm_hidden_result.vex:83:5
+Result.Ok holds a Secret<Result<Integer, ConversionError>> here, so the errors it holds would be lost. Name it, and read what it holds:
+Result.Ok(<name>: Secret<Result<Integer, ConversionError>>) -> match <name>.reveal() { ... }
+
+arm_hidden_result.vex:89:15
+"order" is never used in this arm, so its error would be lost. Match it:
+Result.Ok(order: Result<Integer, ConversionError>) -> match order { ... }
+
+arm_hidden_result.vex:94:15
+"number" is never used in this arm, so nothing handles its absence. Match it:
+Result.Ok(number: Maybe<Integer>) -> match number { ... }
+
+arm_hidden_result.vex:101:15
+"orders" is never used in this arm, so the errors it holds would be lost. Look for one, for example with find:
+Result.Ok(orders: List<Result<Integer, ConversionError>>) -> ...
+
+arm_hidden_result.vex:107:5
+Result.Ok holds a Result here, so its error would be lost. Name it, and match it:
+Result.Ok(<name>: Result<Integer, ConversionError>) -> match <name> { ... }
+
+arm_hidden_result.vex:112:5
+Result.Ok holds a Result here, so its error would be lost. Name it, and match it:
+Result.Ok(<name>: Result<Integer, ConversionError>) -> match <name> { ... }
+
+arm_hidden_result.vex:119:9
+Result.Ok holds a Result here, so its error would be lost. Name it, and match it:
+Result.Ok(<name>: Result<Integer, ConversionError>) -> match <name> { ... }
+
+13 errors.
+(does not compile)

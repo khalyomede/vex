@@ -142,7 +142,10 @@ async function (visitor: Visitor) cancelled(path: String): Result<Nothing, Outpu
     variable asking: Task<Result<HttpResponse, HttpError>> = spawn visitor.get(url = "http://127.0.0.1:18096/${path}", within = visitor.limit)
 
     variable said: String = match await asking(within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
-        Result.Ok -> "answered"
+        Result.Ok(result: Result<HttpResponse, HttpError>) -> match result {
+            Result.Ok -> "answered"
+            Result.Error(error: HttpError) -> error.message()
+        }
         Result.Error(error: TimeoutError) -> error.message()
     }
 

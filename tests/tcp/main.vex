@@ -283,7 +283,7 @@ async function (client: Client) several_send(): Result<String, TalkError> {
     variable last: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = ".".to_bytes(), within = client.limit)
 
     variable cancelled: String = match await gone(within = Duration(value = 50, unit = DurationUnit.Milliseconds)) {
-        Result.Ok -> "it ended"
+        Result.Ok(result: Result<Nothing, TcpError>) -> client.sent(result = result)
         Result.Error(error: TimeoutError) -> error.message()
     }
 
@@ -318,7 +318,7 @@ async function (client: Client) cancelled_send(): Result<String, TalkError> {
     variable sending: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = client.many(byte = 97), within = client.limit)
 
     variable given_up: String = match await sending(within = client.short) {
-        Result.Ok -> "it ended"
+        Result.Ok(result: Result<Nothing, TcpError>) -> client.sent(result = result)
         Result.Error(error: TimeoutError) -> error.message()
     }
 
@@ -334,7 +334,7 @@ async function (client: Client) cancelled_receive(): Result<String, TalkError> {
     variable receiving: Task<Result<Maybe<Bytes>, TcpError>> = spawn connection.receive(within = client.limit)
 
     variable given_up: String = match await receiving(within = client.short) {
-        Result.Ok -> "it ended"
+        Result.Ok(result: Result<Maybe<Bytes>, TcpError>) -> client.came(result = result)
         Result.Error(error: TimeoutError) -> error.message()
     }
 

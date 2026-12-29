@@ -175,7 +175,10 @@ async function (person: Person) chat(socket: WebSocket): WebSocketClose {
 
             // The page is gone: the task sending to it is cancelled.
             match await reading(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
-                Result.Ok -> Nothing
+                Result.Ok(ended: Result<Nothing, WebSocketError>) -> match ended {
+                    Result.Ok -> Nothing
+                    Result.Error -> Nothing
+                }
                 Result.Error -> Nothing
             }
 
@@ -271,7 +274,10 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
 
 // The server could not start: the room closes too.
 match await listening(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
-    Result.Ok -> Nothing
+    Result.Ok(ended: Result<Nothing, TimeoutError>) -> match ended {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
     Result.Error -> Nothing
 }
 

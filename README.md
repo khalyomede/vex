@@ -2082,7 +2082,10 @@ variable response: HttpResponse = HttpResponse.websocket(origins = ["https://exa
 
   // The task that sends is cancelled.
   match await ticking(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
-    Result.Ok -> Nothing
+    Result.Ok(ended: Result<Nothing, WebSocketError>) -> match ended {
+      Result.Ok -> Nothing
+      Result.Error -> Nothing
+    }
     Result.Error -> Nothing
   }
 
@@ -2775,7 +2778,7 @@ variable plan: String = match today {
 > [!NOTE]
 > When a possibility holds a value, like `Result.Ok`, the arm names it, with its type: `Result.Ok(total: Float) -> ...`. Such a possibility has an arm of its own. See [Errors (Result)](#errors-result).
 >
-> An arm that never uses the value leaves its name out, `Result.Ok -> ...`: naming it without using it does not compile, like an import never used.
+> An arm that never uses the value leaves its name out, `Result.Ok -> ...`: naming it without using it does not compile, like an import never used. When the value is itself a `Result` or a `Maybe`, the arm [names it and reads it](#errors-result).
 
 #### Match that stands alone
 
@@ -3649,6 +3652,34 @@ match await Output.log(message = "Starting") {
 ```
 
 A list, a set or a map of Results is read too: [map](#map-list) handles each one, and [find](#find-list) looks for one that failed.
+
+A Result can hold another one, like a [task awaited with a limit](#tasks): the task can be too long, or end with an error of its own. An arm then names what it holds, and matches it. With only `Result.Ok -> ...`, the second error would be lost, so it does not compile:
+
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Shop {
+  name: String
+}
+
+function (shop: Shop) save(quantity: String): Result<Result<Integer, ConversionError>, OverflowError> {
+  return Result.Ok(value = quantity.to_integer())
+}
+
+variable text: String = match Shop(name = "Books").save(quantity = "x") {
+  Result.Ok(saved: Result<Integer, ConversionError>) -> match saved {
+    Result.Ok -> "The order is saved."
+    Result.Error(error: ConversionError) -> error.message()
+  }
+  Result.Error(error: OverflowError) -> error.message()
+}
+```
+
+It is the same for a [Maybe](#absent-values-maybe) in an arm, and for a list, a set, a map or a [Secret](#secret) that holds Results or Maybes.
 
 [Back to Error handling](#error-handling)
 

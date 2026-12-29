@@ -359,7 +359,7 @@ let stop_on_errors () =
     raise (Compile_errors found)
   end
 
-(* The imports never used, the values an arm names and never uses, and the variables
+(* The imports never used, the values an arm names and never uses, and the variables and arms
    holding a Result or a Maybe that nothing reads. They say nothing about the rest of the program, so it is still checked, and they are reported with its
    errors. *)
 let unused_names : (pos * string) list ref = ref []
@@ -4729,14 +4729,15 @@ type ctx = {
   has_output : bool;
 }
 
+(* Whether a value of this type may be an error, or hold one. *)
+let rec fails = function
+  | T_result _ -> true
+  | T_list t | T_set t | T_maybe t | T_secret t -> fails t
+  | T_map (k, v) | T_entry (k, v) -> fails k || fails v
+  | _ -> false
+
 (* A variable whose type is to_handle, and that nothing reads. *)
 let never_read ctx name t =
-  let rec fails = function
-    | T_result _ -> true
-    | T_list t | T_set t | T_maybe t | T_secret t -> fails t
-    | T_map (k, v) | T_entry (k, v) -> fails k || fails v
-    | _ -> false
-  in
   match t with
   | T_result _ ->
       sprintf "\"%s\" is never read, so its error would be lost. %s\nAn arm with nothing to do gives Nothing: Result.Error -> Nothing" name
@@ -5006,6 +5007,37 @@ let rec to_handle = function
   | T_list t | T_set t | T_secret t -> to_handle t
   | T_map (k, v) | T_entry (k, v) -> to_handle k || to_handle v
   | _ -> false
+
+(* What an arm like Result.Ok holds, whose type is to_handle, when the arm does not name it, or
+   names it and never uses it: the arm would hide an error, or an absence. *)
+let unhandled_value name pattern t =
+  let lost =
+    match t with
+    | T_result _ -> "so its error would be lost"
+    | T_maybe _ -> "so nothing handles its absence"
+    | t when fails t -> "so the errors it holds would be lost"
+    | _ -> "so nothing handles what may be absent in it"
+  in
+  let handle =
+    match t with
+    | T_result _ | T_maybe _ -> "match it"
+    | T_list _ when fails t -> "look for one, for example with find"
+    | _ -> "read what it holds"
+  in
+  let rec body value = function
+    | T_secret t -> body (value ^ ".reveal()") t
+    | T_result _ | T_maybe _ -> sprintf "match %s { ... }" value
+    | _ -> "..."
+  in
+  let shown = Option.value ~default:"<name>" name in
+  sprintf "%s:\n%s(%s: %s) -> %s"
+    (match name with
+     | Some b -> sprintf "\"%s\" is never used in this arm, %s. %s" b lost (String.capitalize_ascii handle)
+     | None ->
+         sprintf "%s holds %s here, %s. Name it, and %s" pattern
+           (match t with T_result _ -> "a Result" | T_maybe _ -> "a Maybe" | t -> with_article (show_ty t))
+           lost handle)
+    pattern shown (show_ty t) (body shown t)
 
 (* How messages name a function: the function "greet", or this anonymous function. *)
 let fn_label (f : func) =
@@ -6840,14 +6872,17 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
             (sprintf "\"%s\" already exists. Names cannot be reused, so pick another one." b);
         Scope.add b t env
   in
-  (* An arm naming a value it never uses leaves the name out. An expression can be checked
-     several times: the name is listed once. *)
-  let check_used (a : arm) =
+  (* An arm naming a value it never uses leaves the name out, unless the value may be an error,
+     or absent: the arm names it and reads it, or it would hide that. An expression can be
+     checked several times: each mistake is listed once. *)
+  let check_used ((a : arm), t) =
+    let add mistake = if not (List.mem mistake !unused_names) then unused_names := mistake :: !unused_names in
     match (a.binding, a.pattern) with
     | Some (b, bpos, _), P_variant (n, v) ->
         let used = match a.body with Value e -> names_in_expr [] e | Block (stmts, _) -> names_in_stmts [] stmts in
-        let unused = (bpos, unused_value b (n ^ "." ^ v)) in
-        if not (List.mem b used || List.mem unused !unused_names) then unused_names := unused :: !unused_names
+        let pattern = n ^ "." ^ v in
+        if not (List.mem b used) then add (bpos, if to_handle t then unhandled_value (Some b) pattern t else unused_value b pattern)
+    | None, P_variant (n, v) when to_handle t -> add (a.arm_pos, unhandled_value None (n ^ "." ^ v) t)
     | _ -> ()
   in
   (* The values given by the arms of a match that stands alone, though nothing uses them. *)
@@ -6881,7 +6916,7 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
         (* An arm with an error is listed, and the next arms are still checked. *)
         let checked = recover None (fun () -> Some (checked_body at !found)) in
         (* With an error in the arm, like a name mistyped, the value may be meant to be used. *)
-        if checked <> None && List.length !errors = before then check_used (fst at);
+        if checked <> None && List.length !errors = before then check_used at;
         match checked with
         | None ->
             failed := true;

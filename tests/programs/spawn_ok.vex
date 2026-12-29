@@ -68,8 +68,11 @@ match results.find(with = function (result: Result<Nothing, OutputError>): Boole
         Result.Error -> Boolean.True
     }
 }) {
-    Maybe.Some -> {
-        return 3
+    Maybe.Some(failed: Result<Nothing, OutputError>) -> match failed {
+        Result.Ok -> Nothing
+        Result.Error -> {
+            return 3
+        }
     }
     Maybe.None -> Nothing
 }

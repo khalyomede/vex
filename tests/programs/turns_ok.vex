@@ -143,7 +143,10 @@ async function (runner: Runner) limits(): Result<Nothing, RunError> {
     await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Milliseconds))
 
     variable ended: String = match await spinning(within = Duration(value = 10, unit = DurationUnit.Milliseconds)) {
-        Result.Ok -> "ended before"
+        Result.Ok(result: Result<String, OverflowError>) -> match result {
+            Result.Ok -> "ended before"
+            Result.Error(error: OverflowError) -> error.message()
+        }
         Result.Error -> "was cut by its limit"
     }
 

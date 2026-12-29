@@ -275,7 +275,10 @@ variable fast: Result<Result<Integer, WebSocketError>, WebSocketConnectError> = 
 variable fast_told: String = guest.told(result = fast)
 
 match await slow(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
-    Result.Ok -> Nothing
+    Result.Ok(result: Result<Boolean, WebSocketConnectError>) -> match result {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
     Result.Error -> Nothing
 }
 
