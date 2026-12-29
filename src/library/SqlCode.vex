@@ -1,0 +1,19 @@
+module vex
+
+from vex import String
+
+// Not importable. A part of a query that is SQL itself.
+type SqlCode {
+    text: String
+}
+
+// A name between quotes, so it can be any text: a " inside is written twice.
+function SqlCode.quoted(name: String): String {
+    variable quote: String = """
+        "
+        """
+
+    variable inside: String = name.split(separator = quote).join(separator = "${quote}${quote}")
+
+    return "${quote}${inside}${quote}"
+}

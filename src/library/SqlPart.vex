@@ -1,0 +1,10 @@
+module vex
+
+from vex import SqlCode
+from vex import SqlParameter
+
+// Not importable. A query is made of these, and its values get their numbers at the end.
+union SqlPart {
+    SqlCode
+    SqlParameter
+}

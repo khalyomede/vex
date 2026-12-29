@@ -1,0 +1,123 @@
+sql_mistakes.vex:50:57
+The table of Book has no column "pagess". Did you mean 'pages'? Its columns are: id, title, subtitle, pages.
+
+sql_mistakes.vex:51:78
+Expected Integer, but this is String.
+
+sql_mistakes.vex:52:63
+Expected SqlCondition<Book>, but this is SqlCondition<Author>.
+
+sql_mistakes.vex:53:39
+Wrong has a field "titel", but Book has no such column. Did you mean 'title'? Its columns are: id, title, subtitle, pages.
+
+sql_mistakes.vex:54:43
+The field "title" is an Integer in WrongType, but a String in Book. A row takes the types of its table.
+
+sql_mistakes.vex:55:43
+The column of the field "pages" is named "size" in OtherName, but "page_count" in Book.
+
+sql_mistakes.vex:56:65
+Expected Integer, but this is a Maybe.
+
+sql_mistakes.vex:57:81
+Expected String, but this is a Maybe.
+
+sql_mistakes.vex:58:39
+delete() comes after a where, so that a forgotten one never empties a table.
+To delete every row, write it: delete_all()
+
+sql_mistakes.vex:59:39
+limit comes after an order_by: without an order, nobody knows which rows come first.
+
+sql_mistakes.vex:60:40
+Shelf cannot be a table: its field "books" is a List<Book>.
+A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+
+sql_mistakes.vex:61:40
+Empty has no fields, so a table of this type would have no columns.
+
+sql_mistakes.vex:62:42
+The fields of a type are the columns of a table, but this is an Integer.
+
+sql_mistakes.vex:63:39
+SqlQuery is not built from fields. A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = "...", values = [...]).
+
+sql_mistakes.vex:64:43
+SqlCondition is not built from fields. A column gives one, like books.pages.is_greater_than(value = 150).
+
+sql_mistakes.vex:65:39
+SqlQuery is not built from fields. A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = "...", values = [...]).
+
+sql_mistakes.vex:66:43
+contains looks inside a text, but this column holds an Integer.
+
+sql_mistakes.vex:67:32
+The database compares a column, row by row, so this is not a Boolean but a condition: books.pages.is(value = ...)
+
+sql_mistakes.vex:69:31
+A SqlQuery has no fields to read. sql() gives its text.
+
+sql_mistakes.vex:70:34
+"query" is a SqlQuery, which cannot go inside "${...}" itself. Its text can: put it in a variable first,
+variable sql: String = query.sql(), then write ${sql}.
+
+sql_mistakes.vex:71:34
+"books.pages" is a SqlColumn, which cannot go inside "${...}".
+
+sql_mistakes.vex:72:31
+SqlQuery<Book> has no JSON form.
+JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+sql_mistakes.vex:73:40
+where comes before select(), which ends the query.
+
+sql_mistakes.vex:74:32
+A SqlTable has no function "count". It has: delete_all(), insert(), order_by(), select(), where().
+
+sql_mistakes.vex:75:64
+"SqlTable" has no argument named "schema". Its arguments are: name.
+
+sql_mistakes.vex:76:52
+"books.select" takes no arguments.
+
+sql_mistakes.vex:77:40
+Author has a field "name", but Book has no such column. Its columns are: id, title, subtitle, pages.
+
+sql_mistakes.vex:78:79
+"books.insert" has no argument named "columns". Its arguments are: row.
+
+sql_mistakes.vex:79:32
+Expected Integer, but this is SqlQuery<...>.
+
+sql_mistakes.vex:80:42
+The fields of a type are the columns of a row, but this is an Integer.
+
+sql_mistakes.vex:81:101
+Expected SqlColumn<Book, String, String>, but this is SqlColumn<Author, String, String>.
+
+sql_mistakes.vex:82:122
+Expected Integer, but this is String.
+
+sql_mistakes.vex:83:40
+update() comes after a set, which says what changes.
+
+sql_mistakes.vex:84:31
+SqlQuery has no function "of". A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = "...", values = [...]).
+
+sql_mistakes.vex:85:40
+A SqlColumn has no function "field_to_parameter". It has: contains(), is(), is_between(), is_greater_than(), is_less_than(), is_not(), starts_with().
+
+sql_mistakes.vex:86:88
+'SqlDirection.Desc' does not exist. The variants of SqlDirection are: Ascending, Descending.
+
+sql_mistakes.vex:87:40
+set comes after a where, which says the rows to change.
+
+sql_mistakes.vex:88:64
+Expected SqlCondition<Book>, but this is SqlColumn<Book, Integer, Integer>.
+
+sql_mistakes.vex:89:64
+Expected SqlCondition<Book>, but this is Boolean.
+
+39 errors.
+(does not compile)

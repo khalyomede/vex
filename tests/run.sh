@@ -96,6 +96,8 @@
 #                                  tls)
 #   tests/tcp                      connections of a Tcp to a server that plays each case, by the
 #                                  program main.vex, compiled and run (see tcp)
+#   tests/sql                      not run here: tools/checks/sql.py runs the queries of
+#                                  tests/programs/sql_queries_ok.vex on a real PostgreSQL
 #   README.md                      its samples, which must compile ("readme samples"): see
 #                                  samples, near the end of this file
 #

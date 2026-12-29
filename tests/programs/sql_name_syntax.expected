@@ -1,0 +1,3 @@
+sql_name_syntax.vex:6:20
+sql gives the name of the field's column, written as a text: pages: Type sql "name"
+(does not compile)

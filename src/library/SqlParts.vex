@@ -1,0 +1,64 @@
+module vex
+
+from vex import Boolean
+from vex import List
+from vex import Maybe
+from vex import SqlCode
+from vex import SqlDirection
+from vex import SqlParameter
+from vex import SqlPart
+from vex import SqlText
+from vex import String
+
+// Not importable. The parts of a query, or of a condition, in order.
+type SqlParts {
+    parts: List<SqlPart>
+}
+
+function SqlParts.starting(code: String): SqlParts {
+    return SqlParts(parts = [SqlCode(text = code)])
+}
+
+function (before: SqlParts) with_code(text: String): SqlParts {
+    return SqlParts(parts = before.parts.append(value = SqlCode(text = text)))
+}
+
+function (before: SqlParts) with_parameter(value: SqlParameter): SqlParts {
+    return SqlParts(parts = before.parts.append(value = value))
+}
+
+function (before: SqlParts) with_parts(value: SqlParts): SqlParts {
+    return SqlParts(parts = value.parts.aggregate(start = before.parts, with = function (part: SqlPart, total: List<SqlPart>): List<SqlPart> {
+        return total.append(value = part)
+    }))
+}
+
+function (before: SqlParts) written(): SqlText {
+    return before.parts.aggregate(start = SqlText(text = "", values = List<Maybe<String>>()), with = function (part: SqlPart, total: SqlText): SqlText {
+        return total.with_part(part = part)
+    })
+}
+
+// The values of a row, separated by commas.
+function SqlParts.listed(values: List<SqlParameter>): SqlParts {
+    return values.aggregate(start = SqlParts(parts = List<SqlPart>()), with = function (value: SqlParameter, total: SqlParts): SqlParts {
+        return match total.parts.is_empty() {
+            Boolean.True -> total.with_parameter(value = value)
+            Boolean.False -> total.with_code(text = ", ").with_parameter(value = value)
+        }
+    })
+}
+
+// How one column puts rows in order. The rows where it is missing always come last, whatever
+// the direction: databases do not agree on it, so the query says it.
+function SqlParts.ordered(name: String, can_be_missing: Boolean, direction: SqlDirection): SqlParts {
+    variable way: String = match direction {
+        SqlDirection.Ascending -> "asc"
+        SqlDirection.Descending -> "desc"
+    }
+
+    return match can_be_missing {
+        Boolean.True -> SqlParts.starting(code = "${name} ${way} nulls last")
+        Boolean.False -> SqlParts.starting(code = "${name} ${way}")
+    }
+}

@@ -1,0 +1,7 @@
+module vex
+
+// The two ways to put rows in order.
+enumerable SqlDirection {
+    Ascending
+    Descending
+}

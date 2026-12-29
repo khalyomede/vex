@@ -1,0 +1,3 @@
+sql_name_twice.vex:7:41
+sql is written twice for the field "pages".
+(does not compile)

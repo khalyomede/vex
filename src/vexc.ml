@@ -130,6 +130,12 @@
    at a time, a second one gets a ConnectionBusyError, and those that send take turns.
    secure(tls =, within =) starts TLS and gives the connection to use from there. It is closed
    after its last use (see src/runtime/tcp.c).
+   SqlTable<Book>(name =), and the queries it starts, are the first types written in Vex, in
+   src/library (see Types written in Vex): where, order_by, limit, select, insert, set, update
+   and delete give a SqlQuery<Row> or a SqlChange<Table>, whose sql() is the text, the values
+   being apart. books.pages, the columns of a row and SqlQuery.from_text(sql =, values =) need
+   the fields of a type, or what is written in the code, so they are here (see Columns). A
+   field gives its column another name with sql "page_count". Nothing runs a query yet.
    Dates and times (see there): Clock.now() gives an Instant, a point in time in
    microseconds, whose to_date_time(timezone =) gives a DateTime, a Date and a Time as clocks
    show them there; to_instant(timezone =) goes back, with a LocalTimeError for a time the
@@ -1114,6 +1120,7 @@ type type_decl = {
   implements : (string * pos) list;  (* contracts: Error, or declared ones *)
   fields : (string * pos * type_expr) list;
   json_keys : (string * string * pos) list;  (* first_name: String json "firstName": field, key, where *)
+  sql_names : (string * string * pos) list;  (* pages: Integer sql "page_count": the same, for its column *)
 }
 
 (* One function a contract promises: async log(message: String): Result<Nothing, OutputError> *)
@@ -1946,7 +1953,7 @@ let parse (toks : (token * pos) array) : program =
     let tparams_decl = type_params () in
     let implements = implement_list () in
     expect_sym "{";
-    let fields = ref [] and json_keys = ref [] in
+    let fields = ref [] and json_keys = ref [] and sql_names = ref [] in
     while peek () <> Sym "}" do
       let fpos = here () in
       let fname = ident () in
@@ -1954,29 +1961,39 @@ let parse (toks : (token * pos) array) : program =
         fail (here ()) (sprintf "The field \"%s\" needs a type. Write: %s: Type" fname fname);
       advance ();
       fields := (fname, fpos, type_expr ()) :: !fields;
-      (* first_name: String json "firstName": the field's key in JSON. With json: String, it is
-         the next field, named json. *)
-      (if peek () = Ident "json" then
-         match peek2 () with
-         | Sym ":" when (match peek3 () with Text_lit _ -> false | _ -> true) -> ()
-         | Text_lit parts ->
-             advance ();
-             let kpos = here () in
-             advance ();
-             let key =
-               String.concat ""
-                 (List.map
-                    (function
-                      | Lit s -> s
-                      | Interp _ -> fail kpos "A JSON key is written as it is, without ${...}.")
-                    parts)
-             in
-             json_keys := (fname, key, kpos) :: !json_keys
-         | _ -> fail (here ()) (sprintf "json gives the field's key in JSON, written as a text: %s: Type json \"key\"" fname));
+      (* first_name: String json "firstName": the field's key in JSON, and sql "first_name", the
+         name of its column. With json: String, it is the next field, named json. *)
+      let rec other_names () =
+        match (peek (), peek2 ()) with
+        | Ident ("json" | "sql"), Sym ":" when (match peek3 () with Text_lit _ -> false | _ -> true) -> ()
+        | Ident (("json" | "sql") as word), Text_lit parts ->
+            let names = if word = "json" then json_keys else sql_names in
+            advance ();
+            let kpos = here () in
+            advance ();
+            let name =
+              String.concat ""
+                (List.map
+                   (function
+                     | Lit s -> s
+                     | Interp _ -> fail kpos (sprintf "%s is written as it is, without ${...}." (if word = "json" then "A JSON key" else "The name of a column")))
+                   parts)
+            in
+            if List.exists (fun (f, _, _) -> f = fname) !names then fail kpos (sprintf "%s is written twice for the field \"%s\"." word fname);
+            names := (fname, name, kpos) :: !names;
+            other_names ()
+        | Ident (("json" | "sql") as word), _ ->
+            fail (here ())
+              (sprintf "%s gives %s, written as a text: %s: Type %s \"%s\"" word
+                 (if word = "json" then "the field's key in JSON" else "the name of the field's column")
+                 fname word (if word = "json" then "key" else "name"))
+        | _ -> ()
+      in
+      other_names ();
       if peek () = Sym "," then fail (here ()) "Fields are written one per line, with no ','."
     done;
     expect_sym "}";
-    { tdname; tdpos; tparams_decl; implements; fields = List.rev !fields; json_keys = List.rev !json_keys }
+    { tdname; tdpos; tparams_decl; implements; fields = List.rev !fields; json_keys = List.rev !json_keys; sql_names = List.rev !sql_names }
   in
   (* contract Logger { async log(message: String): Result<Nothing, OutputError> }:
      one function per line, written like a function without its receiver and body. *)
@@ -2970,18 +2987,22 @@ let builtin_unions =
 let date_names =
   [ "Date"; "Time"; "DateTime"; "Period"; "Instant"; "Month"; "Weekday"; "PeriodUnit"; "Timezone"; "MissingDayError"; "SkippedTimeError"; "RepeatedTimeError" ]
 
+(* The names of the types written in Vex that a program can use: see Types written in Vex. *)
+let sql_types =
+  [ "SqlTable"; "SqlColumn"; "SqlCondition"; "SqlFilter"; "SqlOrder"; "SqlLimit"; "SqlUpdate"; "SqlQuery"; "SqlChange"; "SqlDirection"; "SqlValue" ]
+
 let builtin_types =
   [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
-  @ date_names @ error_types @ List.map fst builtin_unions
+  @ date_names @ sql_types @ error_types @ List.map fst builtin_unions
 
 let importable =
   [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
-  @ date_names @ error_types @ List.map fst builtin_unions
+  @ date_names @ sql_types @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
 let () =
   let declared =
-    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Tcp" ]
+    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Tcp"; "SqlDirection" ]
     @ List.filter (fun n -> n <> "Instant") date_names
   in
   built_in_type := (fun n -> List.mem n builtin_types || List.mem n importable);
@@ -2994,7 +3015,7 @@ let field t n = (n, no_pos, { tname = t; targs = []; tpos = no_pos; tfunc = None
    client starts with a WebSocketRequest. *)
 let websocket_types : type_decl list =
   List.map
-    (fun (n, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields; json_keys = [] })
+    (fun (n, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields; json_keys = []; sql_names = [] })
     [
       ("WebSocketText", [ field "String" "text" ]);
       ("WebSocketBytes", [ field "Bytes" "bytes" ]);
@@ -3014,7 +3035,7 @@ let websocket_message : union_decl =
 
 (* The same for a Tcp, where to connect. *)
 let tcp_types : type_decl list =
-  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Integer" "port" ]; json_keys = [] } ]
+  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Integer" "port" ]; json_keys = []; sql_names = [] } ]
 
 (* Whether a program imports one of the built-in names starting like this. *)
 let imports_some prefix imports = List.exists (fun (m, n, _) -> m = "vex" && String.starts_with ~prefix n) imports
@@ -3024,7 +3045,7 @@ let imports_some prefix imports = List.exists (fun (m, n, _) -> m = "vex" && Str
    times and periods are checked when they are made (see infer_desc). *)
 let date_types : type_decl list =
   List.map
-    (fun (n, implements, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements; fields; json_keys = [] })
+    (fun (n, implements, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements; fields; json_keys = []; sql_names = [] })
     [
       ("Date", [], [ field "Integer" "year"; field "Month" "month"; field "Integer" "day" ]);
       ("Time", [], [ field "Integer" "hour"; field "Integer" "minute"; field "Integer" "second"; field "Integer" "microsecond" ]);
@@ -3061,9 +3082,53 @@ let date_messages : func list =
       ("RepeatedTimeError", [ `Text "The clocks show this time twice: at "; `Field "first"; `Text ", then at "; `Field "second"; `Text "." ]);
     ]
 
+(* ---------- Types written in Vex ----------
+
+   Some built-in types are written in Vex themselves, in src/library, a file for each one.
+   A program that imports one of them is checked with all those files, as if they were its
+   own, so its C, --run and the playground need nothing more for them. What a program may not
+   do with these types is said where it would: make one from its fields, or read them (see
+   made_by_functions), give them functions, or name those that are not importable. *)
+
+(* The position of code written there: vexc has no other name for the file. *)
+let library_file name = "vex:" ^ name ^ ".vex"
+let in_library (pos : pos) = String.starts_with ~prefix:"vex:" pos.file
+
+(* The types that only the others use, like SqlPart, have a name a program is told nothing
+   about, and could want for itself: they get another one, that no program can declare, since
+   the name of a type has no _. *)
+let inner_name name = if List.mem_assoc name Runtime.library && not (List.mem name sql_types) then "Vex_" ^ name else name
+
+let library : program list Lazy.t =
+  lazy
+    (List.map
+       (fun (name, text) ->
+         parse (Array.map (fun (token, pos) -> ((match token with Ident n -> Ident (inner_name n) | t -> t), pos)) (lex (library_file name) text)))
+       Runtime.library)
+
+(* Whether n is one of these types, those that are not importable too. An enumerable and a
+   contract have nothing to hide: they are like those of the program. *)
+let is_library_type =
+  let names = List.filter (fun n -> n <> "SqlDirection" && n <> "SqlValue") (List.map (fun (n, _) -> inner_name n) Runtime.library) in
+  fun n -> List.mem n names
+
+let with_library (p : program) =
+  let all of_file = List.concat_map of_file (Lazy.force library) in
+  {
+    p with
+    unions = p.unions @ all (fun (f : program) -> f.unions);
+    types = p.types @ all (fun (f : program) -> f.types);
+    contracts = p.contracts @ all (fun (f : program) -> f.contracts);
+    funcs = p.funcs @ all (fun (f : program) -> f.funcs);
+  }
+
+(* Whether what is declared there is built in, and not the program's own. *)
+let built_in_pos (pos : pos) = pos == no_pos || in_library pos
+
 (* A checked program with the types built in like declared ones: those of dates and times,
-   and those of WebSockets and of Tcp when it imports them. *)
+   and those of WebSockets, of Tcp and of SQL queries when it imports them. *)
 let with_built_in_types (p : program) =
+  let p = if imports_some "Sql" p.imports then with_library p else p in
   let p = { p with types = p.types @ date_types; funcs = p.funcs @ date_messages } in
   let p = if imports_some "Tcp" p.imports then { p with types = p.types @ tcp_types } else p in
   if imports_some "WebSocket" p.imports then { p with unions = p.unions @ [ websocket_message ]; types = p.types @ websocket_types } else p
@@ -3196,6 +3261,7 @@ let json_refusal ?(any = false) (u : unions) (top : ty) : string option =
     | T_instant -> None
     | T_user _ when is_iso t -> None
     | T_user _ when t = t_period -> says subject whole ""
+    | T_user (n, _) when is_library_type n -> says subject whole ""
     | T_param _ when any -> None
     | T_list i -> go subject whole i
     | T_maybe (T_maybe _) ->
@@ -3592,6 +3658,7 @@ let static_functions = function
   | "Bytes" -> [ "from_integers" ]
   | "Symbol" -> [ "from_codes" ]
   | "Tls" -> [ "system"; "trusting" ]
+  | "SqlQuery" | "SqlChange" -> [ "from_text" ]
   | _ -> []
 
 (* The functions of the values of a built-in type, by its name. *)
@@ -3718,7 +3785,7 @@ let map_key ?(what = "The keys of a Map") pos t =
 
 (* Every type a file could name, for the hint of an unknown one. *)
 let type_names u =
-  let names t l = Hashtbl.fold (fun n _ l -> if n <> "" && is_upper n.[0] then n :: l else l) t l in
+  let names t l = Hashtbl.fold (fun n _ l -> if n <> "" && is_upper n.[0] && not (is_library_type n) then n :: l else l) t l in
   List.filter (fun n -> n <> "Async") builtin_types |> names u.types |> names u.enums |> names u.decls |> names u.contracts
 
 (* What can come before a dot: a type, or a built-in like Output. *)
@@ -3974,7 +4041,7 @@ let check_lowercase pos what name =
 (* How the type n, declared [at], promises the contract c too, besides those it keeps. A
    built-in one is not the program's to change. *)
 let to_promise kind n at kept c =
-  if at == no_pos then sprintf "%s is built in, so it cannot promise it: hold it in a type of yours that implements %s." n c
+  if built_in_pos at then sprintf "%s is built in, so it cannot promise it: hold it in a type of yours that implements %s." n c
   else sprintf "To promise it, write: %s %s implements %s { ... }" kind n (String.concat ", " (List.map fst kept @ [ c ]))
 
 (* Names one per line, each once, like the members of a union. *)
@@ -4032,7 +4099,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
     (fun c ->
       if not (is_pascal c.cname) then
         fail c.cpos (pascal_message "Contracts" (sprintf "contract %s") c.cname);
-      if List.mem c.cname builtin_types then
+      if List.mem c.cname builtin_types && not (built_in_pos c.cpos) then
         fail c.cpos (sprintf "'%s' is a built-in type, so a contract cannot use that name." c.cname);
       if Hashtbl.mem u.contracts c.cname then fail c.cpos (sprintf "The contract \"%s\" is declared twice." c.cname);
       if c.sigs = [] then
@@ -4043,8 +4110,8 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
     contracts;
   List.iter
     (fun d ->
-      if not (is_pascal d.tdname) then fail d.tdpos (pascal_message "Types" (sprintf "type %s") d.tdname);
-      if List.mem d.tdname builtin_types && d.tdpos != no_pos then
+      if not (is_pascal d.tdname || in_library d.tdpos) then fail d.tdpos (pascal_message "Types" (sprintf "type %s") d.tdname);
+      if List.mem d.tdname builtin_types && not (built_in_pos d.tdpos) then
         fail d.tdpos (sprintf "'%s' is a built-in type, so a type cannot use that name." d.tdname);
       if Hashtbl.mem u.types d.tdname then
         fail d.tdpos (sprintf "The type \"%s\" is declared twice." d.tdname);
@@ -4092,8 +4159,8 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   List.iter
     (fun d ->
       let kind = union_kind d and article = union_kind_article d in
-      if not (is_pascal d.uname) then fail d.upos (pascal_message "Types" (sprintf "%s %s" kind) d.uname);
-      if List.mem d.uname builtin_types && d.upos != no_pos then
+      if not (is_pascal d.uname || in_library d.upos) then fail d.upos (pascal_message "Types" (sprintf "%s %s" kind) d.uname);
+      if List.mem d.uname builtin_types && not (built_in_pos d.upos) then
         fail d.upos (sprintf "'%s' is a built-in type, so %s cannot use that name." d.uname article);
       if Hashtbl.mem u.decls d.uname || Hashtbl.mem u.enums d.uname then
         fail d.upos (sprintf "The name \"%s\" is declared twice." d.uname);
@@ -4123,8 +4190,10 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   let fresh_params ps =
     List.iter
       (fun (p, ppos) ->
-        if List.mem p builtin_types || List.mem p importable || Hashtbl.mem u.types p || Hashtbl.mem u.decls p
-           || Hashtbl.mem u.enums p || Hashtbl.mem u.contracts p
+        (* Those of the library, like Row, hide a type of the program with the same name. *)
+        if (not (in_library ppos))
+           && (List.mem p builtin_types || List.mem p importable || Hashtbl.mem u.types p || Hashtbl.mem u.decls p
+              || Hashtbl.mem u.enums p || Hashtbl.mem u.contracts p)
         then fail ppos (sprintf "%s is already a type, so it cannot name a type parameter. Choose another name, like T or Item." p))
       ps
   in
@@ -4402,6 +4471,137 @@ let check_growth (uses : generic_use list) problem fix =
            (fix (use.g_of.g_show (List.map kept use.g_args)) (use.g_of.g_show use.g_args))))
     (growing_uses uses)
 
+(* ---------- Columns ----------
+
+   A table is a type of the program, and each of its fields is a column: see SqlTable in
+   src/library. What needs to know the fields of a type cannot be written in Vex, so it is
+   here, and in the checker's sql_... functions: the columns of a table, those a query reads
+   into a row, and those an insert writes. Each then calls the functions of the library. *)
+
+(* The function of SqlParameter that writes a value of this type in a query, when a column can
+   hold one. *)
+let column_kind = function
+  | T_string -> Some "string"
+  | T_integer -> Some "integer"
+  | T_float -> Some "float"
+  | T_decimal -> Some "decimal"
+  | T_boolean -> Some "boolean"
+  | T_bytes -> Some "bytes"
+  | T_instant -> Some "instant"
+  | t when t = t_date -> Some "date"
+  | t when t = t_time -> Some "time"
+  | t when t = t_date_time -> Some "date_time"
+  | _ -> None
+
+(* With [any], a type parameter may stand for a type that a column can hold. *)
+let column_holds ?(any = false) t =
+  let one = function T_param _ -> any | t -> column_kind t <> None in
+  match t with T_maybe t -> one t | t -> one t
+
+let column_hint = "A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them."
+
+(* The name that sql "..." gives to the column of a field, if it gives one. *)
+let sql_name (u : unions) n f =
+  Option.bind (Hashtbl.find_opt u.types n) (fun d ->
+      List.find_map (fun (g, name, _) -> if g = f then Some name else None) d.sql_names)
+
+(* A name between quotes, like SqlCode.quoted in the library. *)
+let sql_quoted name = "\"" ^ String.concat "\"\"" (String.split_on_char '"' name) ^ "\""
+
+(* The fields of a type whose values are rows, or why it cannot be one. [what] is its part:
+   "a table", or "a row". *)
+let columns_of (u : unions) what t =
+  match t with
+  | T_param p -> Error (sprintf "%s stands for any type, and %s needs the type itself, to know its columns." p what)
+  | T_user (n, args) when not (is_library_type n || is_date_type n) -> (
+      match fields_of_t u n args with
+      | [] -> Error (sprintf "%s has no fields, so %s of this type would have no columns." (show_ty t) what)
+      | fields -> (
+          match List.find_opt (fun (_, ft) -> not (column_holds ft)) fields with
+          | Some (f, ft) -> Error (sprintf "%s cannot be %s: its field \"%s\" is %s.\n%s" (show_ty t) what f (with_article (show_ty ft)) column_hint)
+          | None -> Ok (n, fields)))
+  | _ -> Error (sprintf "The fields of a type are the columns of %s, but this is %s." what (with_article (show_ty t)))
+
+(* The columns that a query reads or writes for a row, each with its name in the table: the
+   fields of the row are some of those of the table, with the same types. *)
+let columns_between (u : unions) table row =
+  let ( let* ) = Result.bind in
+  let* t, columns = columns_of u "a table" table in
+  let* r, fields = columns_of u "a row" row in
+  let shown_table = show_ty table and shown_row = show_ty row in
+  List.fold_left
+    (fun found (f, ft) ->
+      let* found = found in
+      match List.assoc_opt f columns with
+      | None ->
+          Error
+            (did_you_mean f (List.map fst columns)
+               (sprintf "%s has a field \"%s\", but %s has no such column. Its columns are: %s." shown_row f shown_table (String.concat ", " (List.map fst columns))))
+      | Some ct when ct <> ft ->
+          Error (sprintf "The field \"%s\" is %s in %s, but %s in %s. A row takes the types of its table." f (with_article (show_ty ft)) shown_row (with_article (show_ty ct)) shown_table)
+      | Some _ ->
+          let name = Option.value ~default:f (sql_name u t f) in
+          let* () =
+            match sql_name u r f with
+            | Some other when other <> name ->
+                Error (sprintf "The column of the field \"%s\" is named \"%s\" in %s, but \"%s\" in %s." f other shown_row name shown_table)
+            | _ -> Ok ()
+          in
+          Ok ((f, ft, name) :: found))
+    (Ok []) fields
+  |> Result.map List.rev
+
+(* What is wrong with the $1, $2 of a query written as a text, given so many values. What is
+   inside quotes or a comment is not a value, like '$1'. *)
+let numbering_mistake text count =
+  let n = String.length text in
+  let at i = if i < n then text.[i] else '\000' in
+  let is_name c = is_letter c || is_digit c || Char.code c >= 128 in
+  let starts i word = i + String.length word <= n && String.sub text i (String.length word) = word in
+  (* After the next [word] from i, or at the end. *)
+  let rec after word i = if i >= n then n else if starts i word then i + String.length word else after word (i + 1) in
+  let rec after_escaped i = if i >= n then n else if text.[i] = '\\' then after_escaped (i + 2) else if text.[i] = '\'' then i + 1 else after_escaped (i + 1) in
+  let rec after_comment depth i =
+    if i >= n || depth = 0 then i
+    else if starts i "/*" then after_comment (depth + 1) (i + 2)
+    else if starts i "*/" then after_comment (depth - 1) (i + 2)
+    else after_comment depth (i + 1)
+  in
+  let rec digits i = if is_digit (at i) then digits (i + 1) else i in
+  let rec name i = if is_name (at i) then name (i + 1) else i in
+  let rec used found i =
+    if i >= n then found
+    else
+      match text.[i] with
+      | '\'' -> used found (after "'" (i + 1))
+      | '"' -> used found (after "\"" (i + 1))
+      | '-' when at (i + 1) = '-' -> used found (after "\n" i)
+      | '/' when at (i + 1) = '*' -> used found (after_comment 1 (i + 2))
+      | '$' when is_digit (at (i + 1)) ->
+          let stop = digits (i + 1) in
+          used (String.sub text (i + 1) (stop - i - 1) :: found) stop
+      (* A text of PostgreSQL between $$ and $$, or $name$ and $name$. *)
+      | '$' when at (name (i + 1)) = '$' ->
+          let tag = String.sub text i (name (i + 1) + 1 - i) in
+          used found (after tag (i + String.length tag))
+      (* A whole name, which can hold a $, or the E of a text with \ in it. *)
+      | c when is_name c ->
+          let rec whole i = if is_name (at i) || at i = '$' then whole (i + 1) else i in
+          let stop = whole i in
+          if stop = i + 1 && (c = 'E' || c = 'e') && at stop = '\'' then used found (after_escaped (stop + 1)) else used found stop
+      | _ -> used found (i + 1)
+  in
+  let found = List.rev (used [] 0) in
+  let is k = fun digits -> int_of_string_opt digits = Some k in
+  let values = match count with 0 -> "no values" | 1 -> "1 value" | n -> sprintf "%d values" n in
+  match List.find_opt (fun d -> match int_of_string_opt d with Some k -> k < 1 || k > count | None -> true) found with
+  | Some d when is 0 d -> Some "The first value of a query is $1, so there is no $0."
+  | Some d -> Some (sprintf "This query uses $%s, but it is given %s." d values)
+  | None ->
+      List.find_map
+        (fun k -> if List.exists (is k) found then None else Some (sprintf "This query is given %s, but it never uses $%d." values k))
+        (List.init count succ)
+
 (* Resolves every field, then refuses a type that holds itself: it could never be built. *)
 let check_types (u : unions) (types : type_decl list) (decls : union_decl list) : unit =
   List.iter
@@ -4437,7 +4637,30 @@ let check_types (u : unions) (types : type_decl list) (decls : union_decl list) 
                fail kpos (sprintf "The fields \"%s\" and \"%s\" of %s have the same JSON key, \"%s\". Give each its own." other f d.tdname key)
            | None -> ());
           taken := Names.add key f !taken)
-        d.fields)
+        d.fields;
+      (* sql "page_count": the same rules, and only a column has a name in SQL. *)
+      if d.sql_names <> [] && is_error_decl d then
+        (let _, _, kpos = List.hd d.sql_names in
+         fail kpos (sprintf "%s is an error, so it is not the row of a table: its fields have no column to name." d.tdname));
+      List.iter
+        (fun (f, name, kpos) ->
+          if name = f then
+            fail kpos (sprintf "The column of the field \"%s\" is already named \"%s\", like the field: remove sql \"%s\"." f name name);
+          if name = "" then fail kpos "A column always has a name, so it cannot be empty.";
+          let t = List.assoc f fields in
+          if not (column_holds ~any:true t) then
+            fail kpos (sprintf "The field \"%s\" is %s, which is never a column, so it has no name in SQL.\n%s" f (with_article (show_ty t)) column_hint))
+        d.sql_names;
+      let columns = ref Names.empty and column_of = found_in (List.map (fun (f, name, kpos) -> (f, (name, kpos))) d.sql_names) in
+      if d.sql_names <> [] then
+        List.iter
+          (fun (f, fpos, _) ->
+            let name, kpos = Option.value ~default:(f, fpos) (column_of f) in
+            (match Names.find_opt name !columns with
+             | Some other -> fail kpos (sprintf "The fields \"%s\" and \"%s\" of %s have the same column, \"%s\". Give each its own." other f d.tdname name)
+             | None -> ());
+            columns := Names.add name f !columns)
+          d.fields)
     types;
   stop_on_errors ();
   let own d = List.map (fun (p, _) -> T_param p) d.tparams_decl in
@@ -4625,6 +4848,21 @@ let field_type u pos t f =
   | (T_duration | T_file_size) when f = "unit" -> T_enum (show_ty t ^ "Unit")
   | T_duration | T_file_size -> 
       fail pos (did_you_mean f [ "value"; "unit" ] (sprintf "%s has no field \"%s\". Its fields are: value, unit." (show_ty t) f))
+  | T_user ("SqlTable", [ table ]) when not (in_library pos) -> (
+      match columns_of u "a table" table with
+      | Error why -> fail pos why
+      | Ok (_, columns) -> (
+          match List.assoc_opt f columns with
+          | Some (T_maybe held as ft) -> T_user ("SqlColumn", [ table; ft; held ])
+          | Some ft -> T_user ("SqlColumn", [ table; ft; ft ])
+          | None ->
+              fail pos
+                (did_you_mean f (List.map fst columns)
+                   (sprintf "The table of %s has no column \"%s\". Its columns are: %s." (show_ty table) f (String.concat ", " (List.map fst columns))))))
+  | T_user (n, _) when is_library_type n && not (in_library pos) ->
+      fail pos
+        (sprintf "%s has no fields to read.%s" (String.capitalize_ascii (with_article n))
+           (if n = "SqlQuery" || n = "SqlChange" then " sql() gives its text." else ""))
   | _ ->
   match declared u t with
   | Some n -> (
@@ -4758,7 +4996,7 @@ let value_functions ctx t =
   let declared_ones =
     match declared ctx.unions t with
     | Some n ->
-        let fields = Option.value ~default:[] (Hashtbl.find_opt ctx.unions.fields_of n) in
+        let fields = if is_library_type n then [] else Option.value ~default:[] (Hashtbl.find_opt ctx.unions.fields_of n) in
         functions_of ctx.methods_tbl n @ List.filter_map (fun (f, ft) -> match ft with T_func _ -> Some f | _ -> None) fields
     | None -> ( match extended_name t with Some n -> functions_of ctx.methods_tbl n | None -> [])
   in
@@ -4826,6 +5064,15 @@ let how_made u n =
   | "FileWriter" -> "A file gives one: file.writer()."
   | "InputReader" -> "The console gives one: Input.lines()."
   | "InputLine" -> "An InputReader gives them: reader.next()."
+  | "SqlTable" -> "A table is made with the type of its rows, like variable books: SqlTable<Book> = SqlTable(name = \"books\")."
+  | "SqlColumn" -> "A table gives its columns, like books.pages."
+  | "SqlCondition" -> "A column gives one, like books.pages.is_greater_than(value = 150)."
+  | "SqlFilter" -> "A table gives one: books.where(condition = ...)."
+  | "SqlOrder" -> "A table gives one: books.order_by(column = ..., direction = SqlDirection.Ascending)."
+  | "SqlLimit" -> "It comes after an order: books.order_by(...).limit(value = 10)."
+  | "SqlUpdate" -> "It comes after a condition: books.where(condition = ...).set(column = ..., value = ...)."
+  | "SqlQuery" -> "A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = \"...\", values = [...])."
+  | "SqlChange" -> "A table gives one, like books.insert(row = ...). To write it as a text: SqlChange.from_text(sql = \"...\", values = [...])."
   | "WebSocket" -> "It is given to the handler of HttpResponse.websocket(...) or of WebSocketRequest(...).open(...)."
   | "Error" -> "It is a contract, which error types implement." ^ error
   | "Nothing" -> "It is no value: a function with nothing to give returns Result<Nothing, ...>, and succeeds with Result.Ok."
@@ -4949,7 +5196,7 @@ let no_new u n =
    function declared. *)
 let no_own_new u n (f : func) =
   match (no_new u n, Hashtbl.find_opt u.types n) with
-  | None, Some d when d.tdpos == no_pos ->
+  | None, Some d when built_in_pos d.tdpos ->
       Some
         (sprintf "%s is built in: %s(%s) builds it from its fields, and a program cannot change how.\n\
                   Give this function another name, like %s(...), or hold the value in a type of yours, which can have its own new." n n
@@ -5309,6 +5556,11 @@ and shown_value ctx env (it : interp) : Typed.expr =
        fail it.ipos
          (sprintf "\"%s\" is a %s, so it cannot go inside \"${...}\": a secret in a text ends in a log by accident.\n\
                    When this text needs it, reveal it first: variable revealed: %s = %s.reveal()" shown (show_ty x.ty) (show_ty t) shown)
+   | T_user (("SqlQuery" | "SqlChange") as n, _) ->
+       fail it.ipos
+         (sprintf "\"%s\" is %s, which cannot go inside \"${...}\" itself. Its text can: put it in a variable first,\n\
+                   variable sql: String = %s.sql(), then write ${sql}." shown (with_article n) shown)
+   | T_user (n, _) when is_library_type n -> fail it.ipos (sprintf "\"%s\" is %s, which cannot go inside \"${...}\"." shown (with_article n))
    | T_oneof (n, _)
      when List.exists
             (fun (c, _) -> List.assoc_opt "to_string" (Hashtbl.find ctx.unions.sigs_of c) = Some (false, [], T_string))
@@ -5663,6 +5915,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       | None ->
           if exists u name then fail e.pos (String.trim (sprintf "There is no %s(...). %s" name (how_made u name)))
           else fail e.pos (did_you_mean name (type_names ctx.unions) (sprintf "There is no type named %s." name))
+      | Some _ when is_library_type name && not (in_library e.pos) -> sql_made ctx env e name args
       | Some _ -> (
           unless_broken name "new";
           match Hashtbl.find_opt ctx.ctors name with
@@ -5694,6 +5947,7 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Construct (name, args) ->
       let u = ctx.unions in
       if not (Hashtbl.mem u.types name) then fail e.pos (did_you_mean name (type_names ctx.unions) (sprintf "There is no type named %s." name));
+      if is_library_type name && not (in_library e.pos) then sql_made ctx env e name args else
       let home = (Hashtbl.find u.types name).tdpos.file in
       if Hashtbl.mem ctx.ctors name && ctx.self_type <> Some name && home <> e.pos.file && home <> "" then
         fail e.pos
@@ -5720,6 +5974,8 @@ and infer_desc ctx env e : Typed.desc * ty =
           fail e.pos
             (sprintf "\"%s\" holds a function, which is only called, never read: %s.%s(%s)" f target f
                (String.concat ", " (List.map (fun (n, _) -> n ^ " = ...") params)))
+      | T_user ("SqlColumn", _) as t when not (in_library e.pos || (match x.ty with T_user ("SqlTable", _) -> false | _ -> true)) ->
+          sql_column ctx e.pos x f t
       | ft -> (Typed.Field (x, f), ft))
   | Call (name, args) when (match Scope.find name env with Some (T_func _) -> true | _ -> false) -> (
       match Option.get (Scope.find name env) with
@@ -5735,6 +5991,10 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Variant (n, v, None) when Hashtbl.mem ctx.unions.enums n ->
       if not (has_variant ctx.unions n v) then no_variant ctx.unions e.pos n v;
       (Typed.Variant (n, v, None), T_enum n)
+  | Static ((("SqlQuery" | "SqlChange") as n), "from_text", args) when Hashtbl.mem ctx.statics (n, "from_text") -> sql_from_text ctx env e n None args
+  | Static_of ({ tname = ("SqlQuery" | "SqlChange") as n; _ } as te, "from_text", Some args) when Hashtbl.mem ctx.statics (n, "from_text") ->
+      let given = match resolve ctx.unions te with T_user (_, [ t ]) -> t | _ -> assert false in
+      sql_from_text ctx env e n (Some given) args
   | Static (n, m, args) when Hashtbl.mem ctx.statics (n, m) ->
       let f = Hashtbl.find ctx.statics (n, m) in
       if List.mem_assoc n extensible then check_extension_visible e.pos f.decl (n ^ "." ^ m);
@@ -5796,7 +6056,8 @@ and infer_desc ctx env e : Typed.desc * ty =
            sprintf "%s is a function of %s values, so it is called on a value: value.%s(...)." m n m
          else
            did_you_mean m (functions_of ctx.statics n)
-             (if not (is_date_type n) then
+             (if is_library_type n then sprintf "%s has no function \"%s\". %s" n m (how_made ctx.unions n)
+              else if not (is_date_type n) then
                 sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m (with_params ctx.unions n) (function_name m)
               else if List.mem n [ "Date"; "Time"; "DateTime" ] then
                 sprintf "%s has no function \"%s\". The date and the time of now are not the same everywhere, so they are asked for a timezone:\n\
@@ -6078,6 +6339,8 @@ and infer_desc ctx env e : Typed.desc * ty =
           fail e.pos "parse_json reads the text into a type, written after its name: text.parse_json<Book>()"
       | T_http_request when m = "json" -> fail e.pos "json reads the body into a type, written after its name: request.json<Book>()"
       | T_http_response when m = "json" -> fail e.pos "json reads the body into a type, written after its name: response.json<Book>()"
+      | T_user ("SqlColumn", _) when m = "equals" ->
+          fail e.pos (sprintf "The database compares a column, row by row, so this is not a Boolean but a condition: %s.is(value = ...)" (written_value receiver))
       | (T_enum _ | T_user _ | T_oneof _ | T_list _ | T_map _ | T_entry _ | T_set _ | T_secret _) when m = "equals" ->
           let other = check ctx env ((named_args e.pos (target ^ ".equals") [ "value" ] args) "value") t in
           comparable ctx.unions e.pos t;
@@ -6160,6 +6423,7 @@ and infer_desc ctx env e : Typed.desc * ty =
           in
           let handler = check ctx env handler (T_func (true, [ ("socket", T_web_socket) ], ret)) in
           on_value (as_written args [ ("within", limit); ("handler", handler) ], T_async (T_result (ret, T_union "WebSocketConnectError")))
+      | T_user (n, _) when is_library_type n && not (in_library e.pos) -> sql_method ctx env e target value m args
       | _ ->
       match declared ctx.unions t with
       | Some n when Hashtbl.mem ctx.methods_tbl (n, m) ->
@@ -6214,7 +6478,7 @@ and infer_desc ctx env e : Typed.desc * ty =
               fail e.pos
                 (if promised = [] then
                    sprintf "%s is a union, so it has no functions of its own: match it on its types first.%s" n
-                     (if (Hashtbl.find ctx.unions.decls n).upos == no_pos || params_of ctx.unions n <> [] then ""
+                     (if built_in_pos (Hashtbl.find ctx.unions.decls n).upos || params_of ctx.unions n <> [] then ""
                       else sprintf "\nTo call the same function on each of its types, make them implement a contract, then: union %s implements Contract { ... }" n)
                  else
                    did_you_mean m (List.map fst promised @ value_functions ctx t)
@@ -6439,6 +6703,198 @@ and from_fields ctx env (e : expr) name args : Typed.desc * ty =
       let args, _, t = generic_call ctx env e None name ps [] fields (T_user (name, List.map (fun p -> T_param p) ps)) args in
       (Typed.Record (name, args), t)
 
+(* The types of queries, as a program makes them: see Columns. Only a table is built from its
+   fields, so no text of the program is ever taken for a part of a query. *)
+and sql_made ctx env (e : expr) name args : Typed.desc * ty =
+  let u = ctx.unions in
+  if name <> "SqlTable" then fail e.pos (sprintf "%s is not built from fields. %s" name (how_made u name));
+  let made, t = from_fields ctx env e name args in
+  (match t with
+   | T_user (_, [ table ]) when not (mentions "..." table) -> Result.iter_error (fail e.pos) (columns_of u "a table" table)
+   | _ -> ());
+  (made, t)
+
+(* A function of the library, whose type parameters stand for [targs]. *)
+and library_call ctx pos type_ m targs (values : Typed.expr list) : Typed.expr =
+  let f = Hashtbl.find ctx.statics (inner_name type_, m) in
+  let targs = List.combine f.type_params targs in
+  note_generic_use ctx f.decl targs pos;
+  let args = List.map2 (fun (arg_name, _) value : Typed.arg -> { arg_name; value }) f.params values in
+  typed pos (subst targs f.ret) (Typed.Call { callee = f; targs; receiver = None; args })
+
+(* A value as a SqlParameter. *)
+and sql_parameter ctx (x : Typed.expr) : Typed.expr =
+  let made m targs values = library_call ctx x.pos "SqlParameter" m targs values in
+  match (column_kind x.ty, x.ty) with
+  | Some kind, _ -> made kind [] [ x ]
+  | None, T_maybe held -> made "maybe" [ held ] [ x; to_sql_parameter ctx x.pos held ]
+  | None, T_contract "SqlValue" -> made "own" [] [ x ]
+  | None, t when implements ctx.unions t "SqlValue" -> made "own" [] [ typed x.pos (T_contract "SqlValue") (Typed.Boxed (x, "SqlValue")) ]
+  | None, t ->
+      fail x.pos
+        (sprintf "A query cannot be given %s as a value.\nIt takes a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, a Maybe of one of them,\n\
+                  or a type of yours that implements SqlValue." (with_article (show_ty t)))
+
+(* The function making one from each value of a type. *)
+and to_sql_parameter ctx pos t : Typed.expr =
+  let parameter = sql_parameter ctx (typed pos t (Typed.Var "value")) in
+  let l_params = [ ("value", t) ] in
+  typed pos
+    (T_func (false, l_params, parameter.ty))
+    (Typed.Lambda { l_async = false; l_params; l_ret = parameter.ty; l_body = [ Typed.Return (pos, parameter) ]; l_captures = [] })
+
+(* books.pages: t is its type, as field_type gives it. *)
+and sql_column ctx pos (table : Typed.expr) f t : Typed.desc * ty =
+  match t with
+  | T_user (_, [ (T_user (n, _) as row); field; held ]) ->
+      let name = Option.value ~default:f (sql_name ctx.unions n f) in
+      let made =
+        library_call ctx pos "SqlColumns"
+          (if field = held then "always_there" else "maybe_missing")
+          [ row; held ]
+          [ table; typed pos T_string (Typed.Text [ Typed.Lit (sql_quoted name) ]); to_sql_parameter ctx pos held ]
+      in
+      (made.desc, made.ty)
+  | _ -> assert false
+
+(* The columns that a query gives for a row: its type says how they are named there. *)
+and sql_columns_read ctx (columns : (string * ty * string) list) row =
+  let named = match row with T_user (n, _) -> fun f -> Option.value ~default:f (sql_name ctx.unions n f) | _ -> Fun.id in
+  String.concat ", "
+    (List.map (fun (f, _, name) -> if name = named f then sql_quoted name else sprintf "%s as %s" (sql_quoted name) (sql_quoted (named f))) columns)
+
+(* The type of the rows that e gives, found from where it goes: e is a call of f, which has
+   them as its last type parameter. None when it cannot go there, which is said elsewhere. *)
+and sql_row ctx env (e : expr) (f : Typed.func) callee known : ty option =
+  (match !place with
+   | Some p when p.placed == e -> ()
+   | _ when known <> [] && List.length known = List.length f.type_params -> ()
+   | _ ->
+       fail e.pos
+         (sprintf "The columns to read are the fields of a type, which is found from where the query goes, and nothing says it here.\n\
+                   Put the query in a variable first: variable found: SqlQuery<...> = ..."));
+  let _, targs, _ = generic_call ctx env e (Some f.decl) callee f.type_params known [] f.ret [] in
+  match List.assoc (List.nth f.type_params (List.length f.type_params - 1)) targs with T_param "..." -> None | row -> Some row
+
+(* A function of a table, a query or one of the steps between them. *)
+and sql_method ctx env (e : expr) callee (value : Typed.expr) m args : Typed.desc * ty =
+  let u = ctx.unions in
+  let n, targs = match value.ty with T_user (n, targs) -> (n, targs) | _ -> assert false in
+  let callee = callee ^ "." ^ m in
+  let text s = typed e.pos T_string (Typed.Text [ Typed.Lit s ]) in
+  match Hashtbl.find_opt ctx.methods_tbl (n, m) with
+  | None ->
+      let functions = List.sort compare (functions_of ctx.methods_tbl n) in
+      fail e.pos
+        (match (n, m) with
+         | "SqlTable", "delete" ->
+             "delete() comes after a where, so that a forgotten one never empties a table.\nTo delete every row, write it: delete_all()"
+         | "SqlTable", ("set" | "update") -> sprintf "%s comes after a where, which says the rows to change." m
+         | ("SqlTable" | "SqlFilter"), "limit" -> "limit comes after an order_by: without an order, nobody knows which rows come first."
+         | ("SqlOrder" | "SqlLimit"), "where" -> "where comes before order_by."
+         | "SqlLimit", "order_by" -> "order_by comes before limit."
+         | "SqlFilter", "update" -> "update() comes after a set, which says what changes."
+         | "SqlQuery", ("where" | "order_by" | "limit") -> sprintf "%s comes before select(), which ends the query." m
+         | _ ->
+             did_you_mean m functions
+               (sprintf "%s has no function \"%s\". It has: %s." (String.capitalize_ascii (with_article n)) m
+                  (String.concat ", " (List.map (fun f -> f ^ "()") functions))))
+  | Some f -> (
+      let known = List.combine (List.filteri (fun i _ -> i < List.length targs) f.type_params) targs in
+      let call ?(ret = f.ret) found (args : Typed.arg list) : Typed.desc * ty =
+        note_generic_use ctx f.decl found e.pos;
+        (Typed.Call { callee = f; targs = found; receiver = Some value; args }, subst found ret)
+      in
+      let columns table row = match columns_between u table row with Ok columns -> columns | Error why -> fail e.pos why in
+      match (n, m, targs) with
+      | "SqlChange", "returning", [ T_nothing ] ->
+          fail e.pos
+            "This is a SqlChange<Nothing>, so the compiler does not know its table.\n\
+             Name the table in its type, like SqlChange<Book>, or write returning in the text of a query: SqlQuery.from_text(sql = \"...\", values = [...])"
+      | _, ("select" | "returning"), [ table ] -> (
+          let (_ : string -> expr) = named_args e.pos callee [] args in
+          match sql_row ctx env e f callee known with
+          | None -> (Typed.Nothing_value, subst [ (List.nth f.type_params 1, T_param "...") ] f.ret)
+          | Some row ->
+              let read = sql_columns_read ctx (columns table row) row in
+              call (known @ [ (List.nth f.type_params 1, row) ]) [ { arg_name = "columns"; value = text read } ])
+      | "SqlTable", "insert", [ table ] ->
+          let given, found, _ = generic_call ctx env e (Some f.decl) callee f.type_params known [ ("row", List.assoc "row" f.params) ] f.ret args in
+          let row = (List.hd given).value.ty in
+          let written = columns table row in
+          let whole = typed e.pos row (Typed.Var "row") in
+          let values = List.map (fun (field, t, _) -> sql_parameter ctx (typed e.pos t (Typed.Field (whole, field)))) written in
+          let to_values =
+            match List.assoc "to_values" f.params with
+            | T_func (_, _, l_ret) ->
+                let l_params = [ ("row", row) ] in
+                typed e.pos
+                  (T_func (false, l_params, l_ret))
+                  (Typed.Lambda { l_async = false; l_params; l_ret; l_body = [ Typed.Return (e.pos, typed e.pos l_ret (Typed.List_lit values)) ]; l_captures = [] })
+            | _ -> assert false
+          in
+          let names = String.concat ", " (List.map (fun (_, _, name) -> sql_quoted name) written) in
+          call found (given @ [ { Typed.arg_name = "columns"; value = text names }; { arg_name = "to_values"; value = to_values } ])
+      | "SqlColumn", ("contains" | "starts_with"), [ _; _; held ] when held <> T_string ->
+          fail e.pos (sprintf "%s looks inside a text, but this column holds %s." m (with_article (show_ty held)))
+      | _ ->
+          let made, ret = call_function ctx env e f callee ~known args in
+          (Typed.Call { made with receiver = Some value }, ret))
+
+(* SqlQuery.from_text(sql = "...", values = [...]): both are written in the code, so what a
+   query says never depends on a value. [given]: the type written after its name. *)
+and sql_from_text ctx env (e : expr) n given args : Typed.desc * ty =
+  let callee = n ^ ".from_text" and goes_to = !place in
+  let arg = named_args e.pos callee [ "sql"; "values" ] args in
+  let sql =
+    match (arg "sql").desc with
+    | Text parts when List.for_all (function Lit _ -> true | Interp _ -> false) parts ->
+        String.concat "" (List.map (function Lit s -> s | Interp _ -> "") parts)
+    | Text _ ->
+        fail (arg "sql").pos
+          "The text of a query has no ${...}: a value put there could change what the query does.\n\
+           Write $1 in its place, and give the value apart: values = [...]"
+    | _ -> fail (arg "sql").pos "The text of a query is written here, between quotes, so that it never depends on what the program is given."
+  in
+  if String.trim sql = "" then fail (arg "sql").pos "This query is empty.";
+  let values =
+    match (arg "values").desc with
+    | List_lit items ->
+        List.map
+          (fun (item : expr) ->
+            match item.desc with
+            (* Of any type: a null has none. *)
+            | Variant ("Maybe", "None", None) -> library_call ctx item.pos "SqlParameter" "missing" [] []
+            | _ -> sql_parameter ctx (infer_value ctx env item))
+          items
+    | _ -> fail (arg "values").pos "The values of a query are written here, between [ and ], for $1, $2 and the next ones in order. With no value, write: values = []"
+  in
+  Option.iter (fail (arg "sql").pos) (numbering_mistake sql (List.length values));
+  let f = Hashtbl.find ctx.statics (n, "from_text") in
+  let parameter = List.hd f.type_params in
+  let found =
+    (* The values had places of their own. *)
+    place := goes_to;
+    match (given, goes_to) with
+    | Some row, _ -> Some row
+    (* A text may change no table, or one that the program does not declare: it is then a
+       change of Nothing, as when nothing says which one. *)
+    | None, Some p when p.placed == e -> sql_row ctx env e f callee []
+    | None, _ -> if n = "SqlChange" then Some T_nothing else sql_row ctx env e f callee []
+  in
+  match found with
+  | None -> (Typed.Nothing_value, subst [ (parameter, T_param "...") ] f.ret)
+  | Some row ->
+      if n = "SqlQuery" then Result.iter_error (fail e.pos) (columns_of ctx.unions "a row" row)
+      else if row <> T_nothing then Result.iter_error (fail e.pos) (columns_of ctx.unions "a table" row);
+      let listed = List.assoc "values" f.params in
+      let values = typed (arg "values").pos listed (if values = [] then Typed.Empty else Typed.List_lit values) in
+      let sql = typed (arg "sql").pos T_string (Typed.Text [ Typed.Lit sql ]) in
+      let targs = [ (parameter, row) ] in
+      note_generic_use ctx f.decl targs e.pos;
+      ( Typed.Call { callee = f; targs; receiver = None; args = as_written args [ ("sql", sql); ("values", values) ] },
+        subst targs f.ret )
+
 (* A call of a function of the program, and the type it gives. Its type parameters are to
    be found, those [known] already having their types. *)
 and call_function ctx env (e : expr) (f : Typed.func) ?(known = []) callee args : Typed.call * ty =
@@ -6573,7 +7029,7 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
                 if d.uparams <> [] then sprintf "A generic union cannot implement a contract yet: hold it in a type of yours that implements %s." c
                 else
                 to_promise "union" n d.upos d.uimplements c
-                ^ if d.upos == no_pos then "" else sprintf "\nEach of its types must implement %s too." c))
+                ^ if built_in_pos d.upos then "" else sprintf "\nEach of its types must implement %s too." c))
       | (T_list a, T_list (T_contract c) | T_maybe a, T_maybe (T_contract c)) when implements u a c ->
           fail e.pos
             (sprintf "Expected %s, but this is %s. Only a single value is given as its contract.\nGive this one the type %s where it is made."
@@ -7780,7 +8236,7 @@ and check_program (prog : program) : checked =
   let declared_type pos (te : type_expr) =
     match declared unions (resolve unions te) with
     (* Declared by vexc, for every program: they take no functions, like Duration. *)
-    | Some n when pos <> no_pos && is_date_type n -> fail pos (only_declared n)
+    | Some n when not (built_in_pos pos) && (is_date_type n || is_library_type n) -> fail pos (only_declared n)
     | Some n -> n
     | None when te.targs = [] && List.mem_assoc te.tname extensible -> te.tname
     | None ->
@@ -7788,7 +8244,7 @@ and check_program (prog : program) : checked =
           (match resolve unions te with
            | T_contract c ->
                sprintf "%s is a contract, so its functions are written by each type that implements it:\nfunction (value: SomeType) name(...): Type { ... }" c
-           | T_oneof (n, []) when (Hashtbl.find unions.decls n).upos != no_pos ->
+           | T_oneof (n, []) when not (built_in_pos (Hashtbl.find unions.decls n).upos) ->
                sprintf "%s is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.\n\
                         To call the same function on each of its types, make them implement a contract, then: union %s implements Contract { ... }" te.tname te.tname
            | T_union _ | T_oneof _ ->
@@ -7818,23 +8274,25 @@ and check_program (prog : program) : checked =
   in
   (* The type parameters a function names: those of its type, written again, then its own. *)
   let fresh_param (p, ppos) =
-    if List.mem p builtin_types || List.mem p importable || Hashtbl.mem unions.types p || Hashtbl.mem unions.decls p
-       || Hashtbl.mem unions.enums p || Hashtbl.mem unions.contracts p
+    if (not (in_library ppos))
+       && (List.mem p builtin_types || List.mem p importable || Hashtbl.mem unions.types p || Hashtbl.mem unions.decls p
+          || Hashtbl.mem unions.enums p || Hashtbl.mem unions.contracts p)
     then fail ppos (sprintf "%s is already a type, so it cannot name a type parameter. Choose another name, like T or Item." p)
   in
   let check_type_params f =
     let tps n = params_of unions n in
     let shape = with_params unions in
     (match f.owner with
-     | Receiver (rname, _, rty) when tps rty.tname <> [] ->
+     | Receiver (rname, _, rty) when tps rty.tname <> [] && (in_library rty.tpos || not (is_library_type rty.tname)) ->
          if List.length rty.targs <> List.length (tps rty.tname) then
            fail rty.tpos (sprintf "%s takes %d type parameter(s). Write the receiver like (%s: %s)." rty.tname
                             (List.length (tps rty.tname)) rname (shape rty.tname));
          let seen = ref [] in
          List.iter
            (fun (a : type_expr) ->
-             if a.targs <> [] || Hashtbl.mem unions.types a.tname || Hashtbl.mem unions.enums a.tname
-                || List.mem a.tname builtin_types || List.mem a.tname importable then
+             if (not (in_library a.tpos))
+                && (a.targs <> [] || Hashtbl.mem unions.types a.tname || Hashtbl.mem unions.enums a.tname
+                   || List.mem a.tname builtin_types || List.mem a.tname importable) then
                fail a.tpos
                  (sprintf "A function of %s works for every %s, so its receiver names type parameters: (%s: %s)."
                     rty.tname rty.tname rname (shape rty.tname));
@@ -8322,7 +8780,9 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
       if Hashtbl.mem known n then ()
       else begin
       Hashtbl.replace known n ();
-      if n = "Output" && not (ours n) then fail pos "'Output' is not imported. Add: from vex import Output"
+      (* One that only the library uses. *)
+      if is_library_type n && not (List.mem n importable) then fail pos (sprintf "Unknown type '%s'." n)
+      else if n = "Output" && not (ours n) then fail pos "'Output' is not imported. Add: from vex import Output"
       else if List.mem n importable && not (ours n) then
         fail pos (sprintf "%s is a built-in, and a file imports every built-in it names.\nImport it: from vex import %s" n n)
       else

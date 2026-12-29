@@ -1,0 +1,11 @@
+module library
+
+from vex import Boolean
+from vex import Integer
+from vex import String
+
+type Book {
+    id: Integer
+    title: String json "Title" sql "book_title"
+    lent: Boolean
+}

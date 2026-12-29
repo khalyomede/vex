@@ -1,0 +1,3 @@
+sql_name_written.vex:6:24
+The name of a column is written as it is, without ${...}.
+(does not compile)

@@ -1,0 +1,121 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import SqlColumn
+from vex import SqlDirection
+from vex import SqlOrder
+from vex import SqlQuery
+from vex import SqlTable
+from vex import SqlValue
+from vex import String
+
+type Row {
+    id: Integer
+    name: Maybe<Integer> sql "the \name"
+}
+
+type Table {
+    row: Row
+}
+
+type Field {
+    value: Integer
+}
+
+type Value {
+    field: Field
+}
+
+type SqlPart {
+    text: String
+}
+
+type SqlParts<Row2> {
+    value: Row2
+}
+
+enumerable Genre implements SqlValue {
+    Novel
+    Poem
+}
+
+function (genre: Genre) to_sql(): String {
+    return match genre {
+        Genre.Novel -> "novel"
+        Genre.Poem -> "poem"
+    }
+}
+
+function (direction: SqlDirection) reversed(): SqlDirection {
+    return match direction {
+        SqlDirection.Ascending -> SqlDirection.Descending
+        SqlDirection.Descending -> SqlDirection.Ascending
+    }
+}
+
+type Versioned<Held> {
+    version: Integer
+    value: Held
+}
+
+type Repository<Held> {
+    table: SqlTable<Held>
+}
+
+function (repository: Repository<Held>) first_by<Kind, Compared>(column: SqlColumn<Held, Kind, Compared>, value: Kind): SqlOrder<Held> {
+    return repository.table.where(condition = column.is(value = value)).order_by(column = column, direction = SqlDirection.Ascending)
+}
+
+variable rows: SqlTable<Row> = SqlTable(name = "rows")
+
+variable quote: String = """
+    "
+    """
+
+variable versions: SqlTable<Versioned<String>> = SqlTable(name = "a${quote}b")
+variable repository: Repository<Row> = Repository(table = rows)
+variable found: SqlQuery<Row> = repository.first_by(column = rows.name, value = Maybe.Some(value = 3)).select()
+variable sorted: SqlQuery<Versioned<String>> = versions.where(condition = versions.value.is(value = "x")).order_by(column = versions.version, direction = SqlDirection.Ascending.reversed()).select()
+variable genre: Maybe<Genre> = Maybe.Some(value = Genre.Poem)
+variable typed: SqlQuery<Row> = SqlQuery.from_text(sql = "select '$4', $1, $tag$ $7 $tag$, a$8 /* $5 /* $6 */ */, E'\'$3' where genre = $2", values = [Genre.Novel, genre])
+
+variable expected: SqlQuery<Row> = SqlQuery.from_text(sql = """
+    select "id", "the \name" from "rows" where "the \name" = $1 order by "the \name" asc nulls last
+    """, values = [3])
+
+variable quoted: SqlQuery<Versioned<String>> = SqlQuery.from_text(sql = "x $1", values = ["x"])
+variable same: Result<Nothing, AssertionError> = Assert.equal(actual = found, expected = expected)
+variable other: Result<Nothing, AssertionError> = Assert.equal(actual = sorted, expected = quoted)
+variable third: Result<Nothing, AssertionError> = Assert.equal(actual = typed, expected = found)
+
+match same {
+    Result.Ok -> Nothing
+    Result.Error(error: AssertionError) -> match await Output.log(message = error.message()) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+}
+
+match other {
+    Result.Ok -> Nothing
+    Result.Error(error: AssertionError) -> match await Output.log(message = error.message()) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+}
+
+match third {
+    Result.Ok -> Nothing
+    Result.Error(error: AssertionError) -> match await Output.log(message = error.message()) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+}
+
+return 0

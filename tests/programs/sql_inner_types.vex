@@ -1,0 +1,13 @@
+platform console
+
+from vex import SqlPart
+from vex import SqlTabel
+from vex import SqlTable
+from vex import String
+
+type Holder {
+    table: SqlTable<Holder>
+    part: Vex_SqlPart
+}
+
+return 0

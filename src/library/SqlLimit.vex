@@ -1,0 +1,19 @@
+module vex
+
+from vex import SqlParts
+from vex import SqlQuery
+from vex import SqlText
+from vex import String
+
+// The first rows of a table, in an order.
+type SqlLimit<Table> {
+    table: String
+    parts: SqlParts
+}
+
+// The compiler gives the columns, from the fields of Row.
+function (limit: SqlLimit<Table>) select<Row>(columns: String): SqlQuery<Row> {
+    variable written: SqlText = SqlParts.starting(code = "select ${columns} from ${limit.table}").with_parts(value = limit.parts).written()
+
+    return SqlQuery(text = written.text, values = written.values)
+}

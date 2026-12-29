@@ -1,0 +1,16 @@
+module vex
+
+from vex import SqlParts
+
+// Which rows of a table a query reads or changes, like books.pages.is_greater_than(value = 150).
+type SqlCondition<Table> {
+    parts: SqlParts
+}
+
+function (condition: SqlCondition<Table>) and(value: SqlCondition<Table>): SqlCondition<Table> {
+    return SqlCondition(parts = SqlParts.starting(code = "(").with_parts(value = condition.parts).with_code(text = " and ").with_parts(value = value.parts).with_code(text = ")"))
+}
+
+function (condition: SqlCondition<Table>) or(value: SqlCondition<Table>): SqlCondition<Table> {
+    return SqlCondition(parts = SqlParts.starting(code = "(").with_parts(value = condition.parts).with_code(text = " or ").with_parts(value = value.parts).with_code(text = ")"))
+}

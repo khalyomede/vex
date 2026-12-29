@@ -1,0 +1,8 @@
+module vex
+
+from vex import String
+
+// What a query written as a text takes as a value, besides the built-in types.
+contract SqlValue {
+    to_sql(): String
+}

@@ -1,0 +1,55 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import SqlChange
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+type Author {
+    name: String
+}
+
+type Book {
+    id: Integer
+    title: String
+    subtitle: Maybe<String>
+    pages: Integer sql "page_count"
+}
+
+type Shelf {
+    books: List<Book>
+}
+
+type Wrong {
+    titel: String
+}
+
+type WrongType {
+    title: Integer
+}
+
+type OtherName {
+    pages: Integer sql "size"
+}
+
+type Empty {}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable name: String = "x"
+variable mistake_1: SqlQuery<Book> = SqlQuery.from_text(sql = "select * from ${name}", values = [])
+variable mistake_2: SqlQuery<Book> = SqlQuery.from_text(sql = name, values = [])
+variable mistake_3: SqlQuery<Book> = SqlQuery.from_text(sql = "select $1, $3", values = [1, 2])
+variable mistake_4: SqlQuery<Book> = SqlQuery.from_text(sql = "select $1", values = [1, 2])
+variable mistake_5: SqlQuery<Book> = SqlQuery.from_text(sql = "select $0", values = [])
+variable mistake_6: SqlQuery<Book> = SqlQuery.from_text(sql = "select $1", values = [books])
+variable mistake_7: SqlQuery<Shelf> = SqlQuery.from_text(sql = "select 1", values = [])
+variable mistake_8: SqlChange<Shelf> = SqlChange.from_text(sql = "create table x ()", values = [])
+variable change: SqlChange<Nothing> = SqlChange.from_text(sql = "create table x ()", values = [])
+variable mistake_9: SqlQuery<Book> = change.returning()
+variable mistake_10: SqlQuery<Book> = SqlQuery.from_text(sql = "select $1", values = query)
+
+return 0

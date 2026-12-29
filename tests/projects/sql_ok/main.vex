@@ -1,0 +1,21 @@
+platform console
+module library
+
+from vex import Output
+from vex import Result
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+from library import Book
+from library import Library
+from library import Row
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable query: SqlQuery<Row> = Library(books = books).titled(title = "Dune")
+variable sql: String = query.sql()
+
+return match await Output.log(message = sql) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

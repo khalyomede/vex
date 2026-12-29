@@ -1,0 +1,21 @@
+sql_functions_added.vex:18:12
+Held stands for any type, and a table needs the type itself, to know its columns.
+
+sql_functions_added.vex:22:12
+Held stands for any type, and a table needs the type itself, to know its columns.
+
+sql_functions_added.vex:25:18
+Functions can only be added to declared types, enumerables, Integer, Float, Decimal, Symbol, String and Boolean, and SqlQuery is not one of them.
+
+sql_functions_added.vex:29:18
+Functions can only be added to declared types, enumerables, Integer, Float, Decimal, Symbol, String and Boolean, and SqlTable is not one of them.
+
+sql_functions_added.vex:33:10
+Functions can only be added to declared types, enumerables, Integer, Float, Decimal, Symbol, String and Boolean, and SqlQuery is not one of them.
+
+sql_functions_added.vex:37:68
+SqlQuery<Book> has no JSON form.
+JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+6 errors.
+(does not compile)

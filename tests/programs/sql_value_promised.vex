@@ -1,0 +1,23 @@
+platform console
+
+from vex import SqlQuery
+from vex import SqlTable
+from vex import SqlValue
+from vex import String
+
+type Isbn implements SqlValue {
+    digits: String
+}
+
+type Issn {
+    digits: String
+}
+
+type Book {
+    isbn: Isbn
+}
+
+variable issn: SqlQuery<Issn> = SqlQuery.from_text(sql = "select $1 as digits", values = [Issn(digits = "1")])
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+return 0

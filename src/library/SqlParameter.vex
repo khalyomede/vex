@@ -1,0 +1,94 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Float
+from vex import Instant
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import SqlValue
+from vex import String
+from vex import Time
+
+// Not importable. A part of a query that is a value, sent apart from it: Maybe.None is a null.
+// The compiler calls the function of the type of each value, by its name.
+type SqlParameter {
+    value: Maybe<String>
+}
+
+function SqlParameter.string(value: String): SqlParameter {
+    return SqlParameter(value = Maybe.Some(value = value))
+}
+
+function SqlParameter.integer(value: Integer): SqlParameter {
+    return SqlParameter.string(value = value.to_string())
+}
+
+function SqlParameter.float(value: Float): SqlParameter {
+    return SqlParameter.string(value = value.to_string())
+}
+
+function SqlParameter.decimal(value: Decimal): SqlParameter {
+    return SqlParameter.string(value = value.to_string())
+}
+
+function SqlParameter.boolean(value: Boolean): SqlParameter {
+    return match value {
+        Boolean.True -> SqlParameter.string(value = "true")
+        Boolean.False -> SqlParameter.string(value = "false")
+    }
+}
+
+// The hexadecimal form of PostgreSQL.
+function SqlParameter.bytes(value: Bytes): SqlParameter {
+    variable digits: String = value.to_hex()
+
+    return SqlParameter.string(value = "\x${digits}")
+}
+
+function SqlParameter.date(value: Date): SqlParameter {
+    return SqlParameter.string(value = value.to_string())
+}
+
+function SqlParameter.time(value: Time): SqlParameter {
+    return SqlParameter.string(value = value.to_string())
+}
+
+function SqlParameter.date_time(value: DateTime): SqlParameter {
+    return SqlParameter.string(value = value.to_string())
+}
+
+function SqlParameter.instant(value: Instant): SqlParameter {
+    return SqlParameter.string(value = value.to_string())
+}
+
+// A value of a type of the program.
+function SqlParameter.own(value: SqlValue): SqlParameter {
+    return SqlParameter.string(value = value.to_sql())
+}
+
+function SqlParameter.missing(): SqlParameter {
+    return SqlParameter(value = Maybe.None)
+}
+
+function SqlParameter.maybe<Value>(value: Maybe<Value>, to_parameter: function (value: Value): SqlParameter): SqlParameter {
+    return match value {
+        Maybe.Some(held: Value) -> to_parameter(value = held)
+        Maybe.None -> SqlParameter.missing()
+    }
+}
+
+function SqlParameter.texts(parameters: List<SqlParameter>): List<Maybe<String>> {
+    return parameters.map(with = function (parameter: SqlParameter): Maybe<String> {
+        return parameter.value
+    })
+}
+
+// A text to find with like, where % and _ are plain characters: ! comes before each.
+function SqlParameter.plain(text: String): String {
+    return text.split(separator = "!").join(separator = "!!").split(separator = "%").join(separator = "!%").split(separator = "_").join(separator = "!_")
+}

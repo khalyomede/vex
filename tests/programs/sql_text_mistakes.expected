@@ -1,0 +1,38 @@
+sql_text_mistakes.vex:43:63
+The text of a query has no ${...}: a value put there could change what the query does.
+Write $1 in its place, and give the value apart: values = [...]
+
+sql_text_mistakes.vex:44:63
+The text of a query is written here, between quotes, so that it never depends on what the program is given.
+
+sql_text_mistakes.vex:45:63
+This query uses $3, but it is given 2 values.
+
+sql_text_mistakes.vex:46:63
+This query is given 2 values, but it never uses $2.
+
+sql_text_mistakes.vex:47:63
+The first value of a query is $1, so there is no $0.
+
+sql_text_mistakes.vex:48:86
+A query cannot be given a SqlTable<Book> as a value.
+It takes a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, a Maybe of one of them,
+or a type of yours that implements SqlValue.
+
+sql_text_mistakes.vex:49:39
+Shelf cannot be a row: its field "books" is a List<Book>.
+A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+
+sql_text_mistakes.vex:50:40
+Shelf cannot be a table: its field "books" is a List<Book>.
+A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+
+sql_text_mistakes.vex:52:38
+This is a SqlChange<Nothing>, so the compiler does not know its table.
+Name the table in its type, like SqlChange<Book>, or write returning in the text of a query: SqlQuery.from_text(sql = "...", values = [...])
+
+sql_text_mistakes.vex:53:86
+The values of a query are written here, between [ and ], for $1, $2 and the next ones in order. With no value, write: values = []
+
+10 errors.
+(does not compile)

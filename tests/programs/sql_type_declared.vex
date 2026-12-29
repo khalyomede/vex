@@ -1,0 +1,9 @@
+platform console
+
+from vex import String
+
+type SqlQuery {
+    text: String
+}
+
+return 0

@@ -1,0 +1,34 @@
+✓ the largest book
+✓ a whole table
+✓ a column with another name, given as the field
+✓ a column with another name, that the row names too
+✓ missing values last, ascending
+✓ missing values last, descending
+✓ is
+✓ is, on a column that can be missing
+✓ is missing
+✓ is not
+✓ is not, on a column that can be missing
+✓ is not missing
+✓ is less than
+✓ is between
+✓ contains
+✓ contains plain characters
+✓ starts with
+✓ and, or
+✓ several where
+✓ a value is never a part of the query
+✓ names that SQL uses, or with quotes
+✓ insert
+✓ insert, then read what the server made
+✓ update
+✓ update, then read the rows
+✓ delete
+✓ delete, then read the rows
+✓ delete all
+✓ every type, written
+✓ every type, compared
+✓ a text, with every kind of value
+✓ a text that changes rows
+32 passed, 0 failed
+exit 0

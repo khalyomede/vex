@@ -11,6 +11,7 @@
    src/runtime/check): Runtime leaves out all that, up to the first empty line.
 
    Runtime.timezone_clocks is src/timezones.txt, the clocks of each timezone (see tools/timezones.py).
+   Runtime.library has the types written in Vex, the files of src/library, each with its name.
    src/clock.c and src/tls.c are no part of the programs: they are C that vexc itself calls. *)
 
 let stop why =
@@ -35,6 +36,12 @@ let rec after_head path text from =
       if text.[i + 1] = '\n' then String.sub text (i + 2) (String.length text - i - 2) else after_head path text (i + 1)
   | _ -> stop (path ^ " has no empty line after its first comment.")
 
+let library () =
+  let folder = source / "library" in
+  let files = List.filter (fun file -> Filename.check_suffix file ".vex") (List.sort compare (Array.to_list (Sys.readdir folder))) in
+  Printf.sprintf "let library = [ %s ]\n"
+    (String.concat "; " (List.map (fun file -> Printf.sprintf "(%S, %S)" (Filename.remove_extension file) (read (folder / file))) files))
+
 let runtime () =
   let folder = source / "runtime" in
   let is_c file = Filename.check_suffix file ".c" || Filename.check_suffix file ".h" in
@@ -42,6 +49,7 @@ let runtime () =
   let text name contents = Printf.sprintf "let %s = %S\n" name contents in
   String.concat "" (List.map (fun file -> text (Filename.remove_extension file) (after_head file (read (folder / file)) 0)) files)
   ^ text "timezone_clocks" (read (source / "timezones.txt"))
+  ^ library ()
 
 (* What finds OpenSSL: on a Mac, Homebrew keeps it apart from what C compilers read by
    themselves. *)

@@ -1,0 +1,7 @@
+module library
+
+from vex import String
+
+type Row {
+    title: String
+}

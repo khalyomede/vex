@@ -1,0 +1,11 @@
+platform console
+from vex import Integer
+from vex import SqlTable
+from vex import String
+type Book {
+    sql:Integer
+    json :  String sql   "payload"
+    pages: Integer   sql   "page_count"   json "PageCount"
+}
+variable books: SqlTable<Book> = SqlTable(name="books")
+return 0

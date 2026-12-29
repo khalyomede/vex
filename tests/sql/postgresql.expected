@@ -1,0 +1,236 @@
+== the largest book
+select "id", "title" from "books" where "page_count" > $1 order by "page_count" desc limit $2
+id|title
+1|Dune
+
+== a whole table
+select "id", "title", "subtitle", "page_count", "price" from "books"
+id|title|subtitle|page_count|price
+1|Dune|null|612|12.50
+2|Notes|Draft|150|5.00
+3|Under 100%_!|Dreams|201|9.99
+4|1000 days|draft|90|10.50
+
+== a column with another name, given as the field
+select "page_count" as "pages", "title" from "books" order by "id" asc
+pages|title
+612|Dune
+150|Notes
+201|Under 100%_!
+90|1000 days
+
+== a column with another name, that the row names too
+select "page_count" from "books" order by "page_count" asc
+page_count
+90
+150
+201
+612
+
+== missing values last, ascending
+select "id", "title" from "books" order by "subtitle" asc nulls last, "id" desc
+id|title
+4|1000 days
+2|Notes
+3|Under 100%_!
+1|Dune
+
+== missing values last, descending
+select "id", "title" from "books" where "id" < $1 order by "subtitle" desc nulls last, "id" asc
+id|title
+3|Under 100%_!
+2|Notes
+4|1000 days
+1|Dune
+
+== is
+select "id", "title" from "books" where "title" = $1
+id|title
+1|Dune
+
+== is, on a column that can be missing
+select "id", "title" from "books" where "subtitle" = $1
+id|title
+2|Notes
+
+== is missing
+select "id", "title" from "books" where "subtitle" is null
+id|title
+1|Dune
+
+== is not
+select "id", "title" from "books" where "title" <> $1
+id|title
+2|Notes
+3|Under 100%_!
+4|1000 days
+
+== is not, on a column that can be missing
+select "id", "title" from "books" where "subtitle" is distinct from $1
+id|title
+1|Dune
+3|Under 100%_!
+4|1000 days
+
+== is not missing
+select "id", "title" from "books" where "subtitle" is not null
+id|title
+2|Notes
+3|Under 100%_!
+4|1000 days
+
+== is less than
+select "id", "title" from "books" where "page_count" < $1
+id|title
+2|Notes
+3|Under 100%_!
+4|1000 days
+
+== is between
+select "id", "title" from "books" where "page_count" between $1 and $2
+id|title
+1|Dune
+3|Under 100%_!
+
+== contains
+select "id", "title" from "books" where "title" like $1 escape '!'
+id|title
+1|Dune
+
+== contains plain characters
+select "id", "title" from "books" where "title" like $1 escape '!'
+id|title
+3|Under 100%_!
+
+== starts with
+select "id", "title" from "books" where "subtitle" like $1 escape '!'
+id|title
+2|Notes
+3|Under 100%_!
+
+== and, or
+select "id", "title" from "books" where ("page_count" > $1 and ("title" = $2 or "subtitle" is null))
+id|title
+1|Dune
+
+== several where
+select "id", "title" from "books" where ("id" = $1 or "id" = $2) and "page_count" between $3 and $4 and "price" < $5
+id|title
+2|Notes
+
+== a value is never a part of the query
+select "id", "title" from "books" where "title" = $1
+id|title
+
+== names that SQL uses, or with quotes
+select "group", "a' b" from "order" where "group" = $1 order by "a' b" asc nulls last
+group|a' b
+1|7
+1|null
+
+== insert
+insert into "books" ("title", "subtitle", "page_count", "price") values ($1, $2, $3, $4)
+INSERT 0 1
+then books:
+id|title|subtitle|page_count|price
+1|Dune|null|612|12.50
+2|Notes|Draft|150|5.00
+3|Under 100%_!|Dreams|201|9.99
+4|1000 days|draft|90|10.50
+5|Emma|null|474|8.00
+
+== insert, then read what the server made
+insert into "books" ("title", "subtitle", "page_count", "price") values ($1, $2, $3, $4) returning "id", "title"
+id|title
+5|Emma
+INSERT 0 1
+then books:
+id|title|subtitle|page_count|price
+1|Dune|null|612|12.50
+2|Notes|Draft|150|5.00
+3|Under 100%_!|Dreams|201|9.99
+4|1000 days|draft|90|10.50
+5|Emma|Draft|474|8.00
+
+== update
+update "books" set "page_count" = $1, "subtitle" = $2 where "title" = $3
+UPDATE 1
+then books:
+id|title|subtitle|page_count|price
+1|Dune|null|604|12.50
+2|Notes|Draft|150|5.00
+3|Under 100%_!|Dreams|201|9.99
+4|1000 days|draft|90|10.50
+
+== update, then read the rows
+update "books" set "subtitle" = $1 where "page_count" < $2 returning "page_count" as "pages", "title"
+pages|title
+150|Notes
+201|Under 100%_!
+90|1000 days
+UPDATE 3
+then books:
+id|title|subtitle|page_count|price
+1|Dune|null|612|12.50
+2|Notes|Short|150|5.00
+3|Under 100%_!|Short|201|9.99
+4|1000 days|Short|90|10.50
+
+== delete
+delete from "books" where "id" = $1
+DELETE 1
+then books:
+id|title|subtitle|page_count|price
+1|Dune|null|612|12.50
+3|Under 100%_!|Dreams|201|9.99
+4|1000 days|draft|90|10.50
+
+== delete, then read the rows
+delete from "books" where "id" = $1 returning "id", "title"
+id|title
+2|Notes
+DELETE 1
+then books:
+id|title|subtitle|page_count|price
+1|Dune|null|612|12.50
+3|Under 100%_!|Dreams|201|9.99
+4|1000 days|draft|90|10.50
+
+== delete all
+delete from "books"
+DELETE 4
+then books:
+id|title|subtitle|page_count|price
+
+== every type, written
+insert into "loans" ("id", "copy", "rate", "fee", "returned", "due", "opens", "printed", "lent_at") values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning "id"
+id
+2
+INSERT 0 1
+then books:
+id|title|subtitle|page_count|price
+1|Dune|null|612|12.50
+2|Notes|Draft|150|5.00
+3|Under 100%_!|Dreams|201|9.99
+4|1000 days|draft|90|10.50
+
+== every type, compared
+select "id" from "loans" where "copy" = $1 and "rate" > $2 and "fee" is distinct from $3 and "returned" = $4 and "due" between $5 and $6 and "opens" = $7 and "printed" = $8 and "lent_at" = $9
+id
+1
+
+== a text, with every kind of value
+select id, title from books where title in ($1, $2, $3) and $4::text is null and $5 = 0.5
+id|title
+1|Dune
+2|Notes
+
+== a text that changes rows
+update books set price = price * 2 where id = $1
+UPDATE 1
+then books:
+id|title|subtitle|page_count|price
+1|Dune|null|612|25.00
+2|Notes|Draft|150|5.00
+3|Under 100%_!|Dreams|201|9.99
+4|1000 days|draft|90|10.50

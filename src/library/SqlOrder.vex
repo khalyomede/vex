@@ -1,0 +1,35 @@
+module vex
+
+from vex import Integer
+from vex import SqlColumn
+from vex import SqlDirection
+from vex import SqlLimit
+from vex import SqlParameter
+from vex import SqlParts
+from vex import SqlQuery
+from vex import SqlText
+from vex import String
+
+// Rows of a table, in an order.
+type SqlOrder<Table> {
+    table: String
+    parts: SqlParts
+}
+
+// Puts in order the rows that the columns before it leave equal.
+function (order: SqlOrder<Table>) order_by<Field, Value>(column: SqlColumn<Table, Field, Value>, direction: SqlDirection): SqlOrder<Table> {
+    variable next: SqlParts = SqlParts.ordered(name = column.name, can_be_missing = column.can_be_missing, direction = direction)
+
+    return SqlOrder(table = order.table, parts = order.parts.with_code(text = ", ").with_parts(value = next))
+}
+
+function (order: SqlOrder<Table>) limit(value: Integer): SqlLimit<Table> {
+    return SqlLimit(table = order.table, parts = order.parts.with_code(text = " limit ").with_parameter(value = SqlParameter.integer(value = value)))
+}
+
+// The compiler gives the columns, from the fields of Row.
+function (order: SqlOrder<Table>) select<Row>(columns: String): SqlQuery<Row> {
+    variable written: SqlText = SqlParts.starting(code = "select ${columns} from ${order.table}").with_parts(value = order.parts).written()
+
+    return SqlQuery(text = written.text, values = written.values)
+}

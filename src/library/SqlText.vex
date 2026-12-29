@@ -1,0 +1,29 @@
+module vex
+
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import SqlCode
+from vex import SqlParameter
+from vex import SqlPart
+from vex import String
+
+// Not importable. A query being written: its text, and its values, from $1.
+type SqlText {
+    text: String
+    values: List<Maybe<String>>
+}
+
+function (written: SqlText) with_part(part: SqlPart): SqlText {
+    return match part {
+        SqlCode -> SqlText(text = "${written.text}${part.text}", values = written.values)
+        SqlParameter -> written.with_value(value = part.value)
+    }
+}
+
+function (written: SqlText) with_value(value: Maybe<String>): SqlText {
+    variable values: List<Maybe<String>> = written.values.append(value = value)
+    variable position: Integer = values.length()
+
+    return SqlText(text = "${written.text}$${position}", values = values)
+}

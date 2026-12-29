@@ -1,0 +1,24 @@
+platform console
+
+from vex import Integer
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import SqlDirection
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+type Book {
+    title: String
+    pages: Maybe<Integer> sql "page_count"
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable query: SqlQuery<Book> = books.where(condition = books.pages.is_between(minimum = 9007199254740992, maximum = 9007199254740993)).order_by(column = books.pages, direction = SqlDirection.Descending).select()
+variable sql: String = query.sql()
+
+return match await Output.log(message = sql) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

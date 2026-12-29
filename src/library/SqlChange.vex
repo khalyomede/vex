@@ -1,0 +1,27 @@
+module vex
+
+from vex import List
+from vex import Maybe
+from vex import SqlParameter
+from vex import SqlQuery
+from vex import String
+
+// A query that changes rows of a table, ready to be run.
+type SqlChange<Table> {
+    text: String
+    values: List<Maybe<String>>
+}
+
+// The compiler reads the text and the values, which are both written in the code.
+function SqlChange<Table>.from_text(sql: String, values: List<SqlParameter>): SqlChange<Table> {
+    return SqlChange(text = sql, values = SqlParameter.texts(parameters = values))
+}
+
+function (change: SqlChange<Table>) sql(): String {
+    return change.text
+}
+
+// Reads the rows changed. The compiler gives the columns, from the fields of Row.
+function (change: SqlChange<Table>) returning<Row>(columns: String): SqlQuery<Row> {
+    return SqlQuery(text = "${change.text} returning ${columns}", values = change.values)
+}

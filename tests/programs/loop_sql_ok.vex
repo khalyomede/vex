@@ -1,0 +1,43 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Maybe
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+type Book {
+    id: Integer
+    title: Maybe<String>
+}
+
+type Library {
+    books: SqlTable<Book>
+}
+
+// A new query in each round: the ones before are given back.
+function (library: Library) search(rounds: Integer, length: Integer): Result<Integer, OverflowError> {
+    return match rounds.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable left: Integer = try rounds.minus(value = 1)
+            variable query: SqlQuery<Book> = library.books.where(condition = library.books.id.is(value = rounds).or(value = library.books.title.is(value = Maybe.Some(value = "${rounds}")))).select()
+
+            return again library.search(rounds = left, length = try length.plus(value = query.sql().length()))
+        }
+        Boolean.False -> Result.Ok(value = length)
+    }
+}
+
+variable library: Library = Library(books = SqlTable(name = "books"))
+
+return match library.search(rounds = 20000, length = 0) {
+    Result.Ok(length: Integer) -> match await Output.log(message = "${length}") {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

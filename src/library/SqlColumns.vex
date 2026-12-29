@@ -1,0 +1,27 @@
+module vex
+
+from vex import Boolean
+from vex import Maybe
+from vex import SqlColumn
+from vex import SqlParameter
+from vex import SqlTable
+from vex import String
+
+// Not importable. The compiler makes books.pages with one of these: name is the one of the
+// column, between quotes already.
+type SqlColumns {}
+
+function SqlColumns.always_there<Table, Value>(table: SqlTable<Table>, name: String, to_parameter: function (value: Value): SqlParameter): SqlColumn<Table, Value, Value> {
+    return SqlColumn(name = name, can_be_missing = Boolean.False, field_to_parameter = to_parameter, value_to_parameter = to_parameter)
+}
+
+function SqlColumns.maybe_missing<Table, Value>(table: SqlTable<Table>, name: String, to_parameter: function (value: Value): SqlParameter): SqlColumn<Table, Maybe<Value>, Value> {
+    return SqlColumn(
+        name = name,
+        can_be_missing = Boolean.True,
+        field_to_parameter = function (value: Maybe<Value>): SqlParameter {
+            return SqlParameter.maybe(value = value, to_parameter = to_parameter)
+        },
+        value_to_parameter = to_parameter
+    )
+}

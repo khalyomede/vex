@@ -1,0 +1,39 @@
+platform console
+
+from vex import Integer
+from vex import JsonError
+from vex import Result
+from vex import SqlQuery
+from vex import SqlTable
+
+type Book {
+    id: Integer
+}
+
+type Shelf<Held> {
+    table: SqlTable<Held>
+}
+
+function (shelf: Shelf<Held>) all(): SqlQuery<Held> {
+    return shelf.table.select()
+}
+
+function (shelf: Shelf<Held>) again_from(): SqlTable<Held> {
+    return SqlTable(name = "books")
+}
+
+function (query: SqlQuery<Row>) run(): Integer {
+    return 1
+}
+
+function (table: SqlTable<Book>) count(): Integer {
+    return 1
+}
+
+function SqlQuery<Row>.new(): SqlQuery<Row> {
+    return SqlQuery { text = "drop table books" }
+}
+
+variable read: Result<SqlQuery<Book>, JsonError> = "{}".parse_json<SqlQuery<Book>>()
+
+return 0

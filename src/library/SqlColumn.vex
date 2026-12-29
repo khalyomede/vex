@@ -1,0 +1,68 @@
+module vex
+
+from vex import Boolean
+from vex import Maybe
+from vex import SqlCondition
+from vex import SqlParameter
+from vex import SqlParts
+from vex import String
+
+// A column of a table, like books.pages, which the compiler makes from the type of the table.
+// Field is the type of the field, and Value what it is compared with: they differ when the
+// column can be missing, like Maybe<String> and String.
+type SqlColumn<Table, Field, Value> {
+    name: String
+    can_be_missing: Boolean
+    field_to_parameter: function (value: Field): SqlParameter
+    value_to_parameter: function (value: Value): SqlParameter
+}
+
+// = null never matches in SQL, so a missing value is asked for with is null.
+function (column: SqlColumn<Table, Field, Value>) is(value: Field): SqlCondition<Table> {
+    variable parameter: SqlParameter = column.field_to_parameter(value = value)
+
+    return match parameter.value {
+        Maybe.Some -> SqlCondition(parts = SqlParts.starting(code = "${column.name} = ").with_parameter(value = parameter))
+        Maybe.None -> SqlCondition(parts = SqlParts.starting(code = "${column.name} is null"))
+    }
+}
+
+// <> leaves out the rows where the column is missing, and is distinct from keeps them.
+function (column: SqlColumn<Table, Field, Value>) is_not(value: Field): SqlCondition<Table> {
+    variable different: String = match column.can_be_missing {
+        Boolean.True -> "is distinct from"
+        Boolean.False -> "<>"
+    }
+
+    variable parameter: SqlParameter = column.field_to_parameter(value = value)
+
+    return match parameter.value {
+        Maybe.Some -> SqlCondition(parts = SqlParts.starting(code = "${column.name} ${different} ").with_parameter(value = parameter))
+        Maybe.None -> SqlCondition(parts = SqlParts.starting(code = "${column.name} is not null"))
+    }
+}
+
+function (column: SqlColumn<Table, Field, Value>) is_less_than(value: Value): SqlCondition<Table> {
+    return SqlCondition(parts = SqlParts.starting(code = "${column.name} < ").with_parameter(value = column.value_to_parameter(value = value)))
+}
+
+function (column: SqlColumn<Table, Field, Value>) is_greater_than(value: Value): SqlCondition<Table> {
+    return SqlCondition(parts = SqlParts.starting(code = "${column.name} > ").with_parameter(value = column.value_to_parameter(value = value)))
+}
+
+function (column: SqlColumn<Table, Field, Value>) is_between(minimum: Value, maximum: Value): SqlCondition<Table> {
+    return SqlCondition(parts = SqlParts.starting(code = "${column.name} between ").with_parameter(value = column.value_to_parameter(value = minimum)).with_code(text = " and ").with_parameter(value = column.value_to_parameter(value = maximum)))
+}
+
+// The compiler only allows these two on a column of texts.
+function (column: SqlColumn<Table, Field, Value>) contains(value: String): SqlCondition<Table> {
+    variable pattern: String = SqlParameter.plain(text = value)
+
+    return SqlCondition(parts = SqlParts.starting(code = "${column.name} like ").with_parameter(value = SqlParameter.string(value = "%${pattern}%")).with_code(text = " escape '!'"))
+}
+
+function (column: SqlColumn<Table, Field, Value>) starts_with(value: String): SqlCondition<Table> {
+    variable pattern: String = SqlParameter.plain(text = value)
+
+    return SqlCondition(parts = SqlParts.starting(code = "${column.name} like ").with_parameter(value = SqlParameter.string(value = "${pattern}%")).with_code(text = " escape '!'"))
+}

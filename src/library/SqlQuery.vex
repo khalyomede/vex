@@ -1,0 +1,21 @@
+module vex
+
+from vex import List
+from vex import Maybe
+from vex import SqlParameter
+from vex import String
+
+// A query that reads rows of the type Row, ready to be run.
+type SqlQuery<Row> {
+    text: String
+    values: List<Maybe<String>>
+}
+
+// The compiler reads the text and the values, which are both written in the code.
+function SqlQuery<Row>.from_text(sql: String, values: List<SqlParameter>): SqlQuery<Row> {
+    return SqlQuery(text = sql, values = SqlParameter.texts(parameters = values))
+}
+
+function (query: SqlQuery<Row>) sql(): String {
+    return query.text
+}

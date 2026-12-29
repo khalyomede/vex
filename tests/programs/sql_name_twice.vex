@@ -1,0 +1,10 @@
+platform console
+
+from vex import Integer
+
+type Book {
+    sql: Integer
+    pages: Integer sql "page_count" sql "pages"
+}
+
+return 0

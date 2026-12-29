@@ -1,0 +1,335 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Float
+from vex import Instant
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Month
+from vex import Nothing
+from vex import Result
+from vex import SqlChange
+from vex import SqlDirection
+from vex import SqlQuery
+from vex import SqlTable
+from vex import SqlValue
+from vex import String
+from vex import Test
+from vex import Time
+
+type Book {
+    id: Integer
+    title: String
+    subtitle: Maybe<String>
+    pages: Integer sql "page_count"
+    price: Decimal
+}
+
+type BookTitle {
+    id: Integer
+    title: String
+}
+
+type BookSize {
+    pages: Integer
+    title: String
+}
+
+type NamedSize {
+    pages: Integer sql "page_count"
+}
+
+type NewBook {
+    title: String
+    subtitle: Maybe<String>
+    pages: Integer
+    price: Decimal
+}
+
+type Loan {
+    id: Integer
+    copy: Bytes
+    rate: Float
+    fee: Maybe<Decimal>
+    returned: Boolean
+    due: Date
+    opens: Maybe<Time>
+    printed: DateTime
+    lent_at: Instant
+}
+
+type LoanNumber {
+    id: Integer
+}
+
+type Order {
+    group: Integer
+    quoted: Maybe<Integer> sql "a' b"
+}
+
+type Isbn implements SqlValue {
+    digits: String
+}
+
+function (isbn: Isbn) to_sql(): String {
+    return isbn.digits
+}
+
+enumerable Genre implements SqlValue {
+    Novel
+    Poem
+}
+
+function (genre: Genre) to_sql(): String {
+    return match genre {
+        Genre.Novel -> "novel"
+        Genre.Poem -> "poem"
+    }
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable loans: SqlTable<Loan> = SqlTable(name = "loans")
+variable orders: SqlTable<Order> = SqlTable(name = "order")
+
+variable lent_at: Instant = match "2026-12-28T09:30:00.25Z".to_instant() {
+    Result.Ok(instant: Instant) -> instant
+    Result.Error -> Clock.now()
+}
+
+variable copy: Bytes = Bytes(value = [0, 92, 255])
+variable due: Date = Date(year = 2027, month = Month.January, day = 31)
+variable opens: Time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
+variable printed: DateTime = DateTime(date = due, time = opens)
+
+variable tests: List<Test> = [
+    Test(name = "the largest book", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.pages.is_greater_than(value = 150)).order_by(column = books.pages, direction = SqlDirection.Descending).limit(value = 1).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "page_count" > $1 order by "page_count" desc limit $2
+            """, values = [150, 1]))
+    }),
+    Test(name = "a whole table", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<Book> = books.select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title", "subtitle", "page_count", "price" from "books"
+            """, values = []))
+    }),
+    Test(name = "a column with another name, given as the field", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookSize> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "page_count" as "pages", "title" from "books" order by "id" asc
+            """, values = []))
+    }),
+    Test(name = "a column with another name, that the row names too", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<NamedSize> = books.order_by(column = books.pages, direction = SqlDirection.Ascending).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "page_count" from "books" order by "page_count" asc
+            """, values = []))
+    }),
+    Test(name = "missing values last, ascending", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.order_by(column = books.subtitle, direction = SqlDirection.Ascending).order_by(column = books.id, direction = SqlDirection.Descending).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" order by "subtitle" asc nulls last, "id" desc
+            """, values = []))
+    }),
+    Test(name = "missing values last, descending", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.id.is_less_than(value = 100)).order_by(column = books.subtitle, direction = SqlDirection.Descending).order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "id" < $1 order by "subtitle" desc nulls last, "id" asc
+            """, values = [100]))
+    }),
+    Test(name = "is", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.title.is(value = "Dune")).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "title" = $1
+            """, values = ["Dune"]))
+    }),
+    Test(name = "is, on a column that can be missing", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.subtitle.is(value = Maybe.Some(value = "Draft"))).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "subtitle" = $1
+            """, values = ["Draft"]))
+    }),
+    Test(name = "is missing", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.subtitle.is(value = Maybe.None)).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "subtitle" is null
+            """, values = []))
+    }),
+    Test(name = "is not", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.title.is_not(value = "Dune")).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "title" <> $1
+            """, values = ["Dune"]))
+    }),
+    Test(name = "is not, on a column that can be missing", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.subtitle.is_not(value = Maybe.Some(value = "Draft"))).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "subtitle" is distinct from $1
+            """, values = ["Draft"]))
+    }),
+    Test(name = "is not missing", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.subtitle.is_not(value = Maybe.None)).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "subtitle" is not null
+            """, values = []))
+    }),
+    Test(name = "is less than", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.pages.is_less_than(value = 300)).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "page_count" < $1
+            """, values = [300]))
+    }),
+    Test(name = "is between", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.pages.is_between(minimum = 200, maximum = 612)).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "page_count" between $1 and $2
+            """, values = [200, 612]))
+    }),
+    Test(name = "contains", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.title.contains(value = "un")).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "title" like $1 escape '!'
+            """, values = ["%un%"]))
+    }),
+    Test(name = "contains plain characters", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.title.contains(value = "100%_!")).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "title" like $1 escape '!'
+            """, values = ["%100!%!_!!%"]))
+    }),
+    Test(name = "starts with", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.subtitle.starts_with(value = "Dr")).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "subtitle" like $1 escape '!'
+            """, values = ["Dr%"]))
+    }),
+    Test(name = "and, or", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.pages.is_greater_than(value = 200).and(value = books.title.is(value = "Dune").or(value = books.subtitle.is(value = Maybe.None)))).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where ("page_count" > $1 and ("title" = $2 or "subtitle" is null))
+            """, values = [200, "Dune"]))
+    }),
+    Test(name = "several where", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.id.is(value = 1).or(value = books.id.is(value = 2))).where(condition = books.pages.is_between(minimum = 1, maximum = 300)).where(condition = books.price.is_less_than(value = Decimal(value = 10.50))).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where ("id" = $1 or "id" = $2) and "page_count" between $3 and $4 and "price" < $5
+            """, values = [1, 2, 1, 300, Decimal(value = 10.50)]))
+    }),
+    Test(name = "a value is never a part of the query", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.title.is(value = "'; drop table books; --")).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id", "title" from "books" where "title" = $1
+            """, values = ["'; drop table books; --"]))
+    }),
+    Test(name = "names that SQL uses, or with quotes", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<Order> = orders.where(condition = orders.group.is(value = 1)).order_by(column = orders.quoted, direction = SqlDirection.Ascending).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "group", "a' b" from "order" where "group" = $1 order by "a' b" asc nulls last
+            """, values = [1]))
+    }),
+    Test(name = "insert", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlChange<Book> = books.insert(row = NewBook(title = "Emma", subtitle = Maybe.None, pages = 474, price = Decimal(value = 8.00)))
+
+        return Assert.equal(actual = query, expected = SqlChange.from_text(sql = """
+            insert into "books" ("title", "subtitle", "page_count", "price") values ($1, $2, $3, $4)
+            """, values = ["Emma", Maybe.None, 474, Decimal(value = 8.00)]))
+    }),
+    Test(name = "insert, then read what the server made", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.insert(row = NewBook(title = "Emma", subtitle = Maybe.Some(value = "Draft"), pages = 474, price = Decimal(value = 8.00))).returning()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            insert into "books" ("title", "subtitle", "page_count", "price") values ($1, $2, $3, $4) returning "id", "title"
+            """, values = ["Emma", "Draft", 474, "8.00"]))
+    }),
+    Test(name = "update", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlChange<Book> = books.where(condition = books.title.is(value = "Dune")).set(column = books.pages, value = 604).set(column = books.subtitle, value = Maybe.None).update()
+
+        return Assert.equal(actual = query, expected = SqlChange.from_text(sql = """
+            update "books" set "page_count" = $1, "subtitle" = $2 where "title" = $3
+            """, values = [604, Maybe.None, "Dune"]))
+    }),
+    Test(name = "update, then read the rows", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookSize> = books.where(condition = books.pages.is_less_than(value = 300)).set(column = books.subtitle, value = Maybe.Some(value = "Short")).update().returning()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            update "books" set "subtitle" = $1 where "page_count" < $2 returning "page_count" as "pages", "title"
+            """, values = ["Short", 300]))
+    }),
+    Test(name = "delete", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlChange<Book> = books.where(condition = books.id.is(value = 2)).delete()
+
+        return Assert.equal(actual = query, expected = SqlChange.from_text(sql = """
+            delete from "books" where "id" = $1
+            """, values = [2]))
+    }),
+    Test(name = "delete, then read the rows", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = books.where(condition = books.id.is(value = 2)).delete().returning()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            delete from "books" where "id" = $1 returning "id", "title"
+            """, values = [2]))
+    }),
+    Test(name = "delete all", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlChange<Book> = books.delete_all()
+
+        return Assert.equal(actual = query, expected = SqlChange.from_text(sql = """
+            delete from "books"
+            """, values = []))
+    }),
+    Test(name = "every type, written", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<LoanNumber> = loans.insert(row = Loan(id = 2, copy = copy, rate = 0.1, fee = Maybe.Some(value = Decimal(value = 2.50)), returned = Boolean.True, due = due, opens = Maybe.Some(value = opens), printed = printed, lent_at = lent_at)).returning()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            insert into "loans" ("id", "copy", "rate", "fee", "returned", "due", "opens", "printed", "lent_at") values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning "id"
+            """, values = ["2", "\x005cff", "0.1", "2.50", "true", "2027-01-31", "09:30:00", "2027-01-31T09:30:00", "2026-12-28T09:30:00.250000Z"]))
+    }),
+    Test(name = "every type, compared", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<LoanNumber> = loans.where(condition = loans.copy.is(value = copy)).where(condition = loans.rate.is_greater_than(value = -1.5)).where(condition = loans.fee.is_not(value = Maybe.Some(value = Decimal(value = 3.00)))).where(condition = loans.returned.is(value = Boolean.False)).where(condition = loans.due.is_between(minimum = due, maximum = due)).where(condition = loans.opens.is(value = Maybe.Some(value = opens))).where(condition = loans.printed.is(value = printed)).where(condition = loans.lent_at.is(value = lent_at)).select()
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = """
+            select "id" from "loans" where "copy" = $1 and "rate" > $2 and "fee" is distinct from $3 and "returned" = $4 and "due" between $5 and $6 and "opens" = $7 and "printed" = $8 and "lent_at" = $9
+            """, values = [copy, -1.5, Decimal(value = 3.00), Boolean.False, due, due, opens, printed, lent_at]))
+    }),
+    Test(name = "a text, with every kind of value", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlQuery<BookTitle> = SqlQuery.from_text(sql = "select id, title from books where title in ($1, $2, $3) and $4::text is null and $5 = 0.5", values = [Isbn(digits = "Dune"), Genre.Poem, Maybe.Some(value = Isbn(digits = "Notes")), Maybe.None, 0.5])
+
+        return Assert.equal(actual = query, expected = SqlQuery.from_text(sql = "select id, title from books where title in ($1, $2, $3) and $4::text is null and $5 = 0.5", values = ["Dune", "poem", "Notes", Maybe.None, "0.5"]))
+    }),
+    Test(name = "a text that changes rows", run = function (): Result<Nothing, AssertionError> {
+        variable query: SqlChange<Nothing> = SqlChange.from_text(sql = "update books set price = price * 2 where id = $1", values = [1])
+
+        return Assert.equal(actual = query, expected = SqlChange.from_text(sql = "update books set price = price * 2 where id = $1", values = ["1"]))
+    })
+]
+
+return await Test.run(tests = tests)

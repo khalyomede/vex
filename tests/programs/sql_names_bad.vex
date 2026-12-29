@@ -1,0 +1,40 @@
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import String
+
+type SameName {
+    id: Integer sql "id"
+}
+
+type Twice {
+    id: Integer sql "number"
+    number: Integer
+}
+
+type NoName {
+    id: Integer sql ""
+}
+
+type NotColumn {
+    ids: List<Integer> sql "numbers"
+}
+
+type BookError implements Error {
+    id: Integer sql "number"
+}
+
+function (error: BookError) message(): String {
+    return "No book"
+}
+
+type Fine<Held> {
+    id: Maybe<Held> sql "number"
+    title: Held json "Title" sql "book_title"
+    pages: Held sql "page_count" json "PageCount"
+}
+
+return 0

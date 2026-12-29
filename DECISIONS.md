@@ -26,6 +26,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 - [WebSockets](#websockets)
 - [TLS](#tls)
 - [Tcp](#tcp)
+- [SQL queries](#sql-queries)
 - [Memory](#memory)
 - [Compiler and generated C](#compiler-and-generated-c)
 - [Tests, documentation and distribution](#tests-documentation-and-distribution)
@@ -174,7 +175,7 @@ All of 2026-12-28. [Their spec](spec/0005-bytes-functions.md) has the rules.
 
 All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 
-- **`Secret<T>` comes before `PostgreSql`** (2026-12-28): a password that starts as a `String` could only change by breaking programs.
+- **`Secret<T>` comes before `PostgreSqlConnection`** (2026-12-28): a password that starts as a `String` could only change by breaking programs.
 - **`reveal()` is the only way to read it**, so a review finds each place with one search. Refused: `secret.value`, which looks like any field, and a text like `***` inside `"${...}"`, which compiles and writes a useless line instead of showing the mistake.
 - **It is a kind of type of its own in `vexc`**, not a type with a hidden field: a part of the compiler that does not know it refuses it, instead of showing what it holds.
 - **`equals` always reads both values to the end**, also for a `Secret<String>`, so its time does not tell where two secrets differ. It can tell a length, or which type of a union it is: hiding that would need a maximum size.
@@ -315,6 +316,22 @@ All of 2026-12-28. How it works is in the [README](README.md#tcp), and [its spec
 - **The new errors are `TcpConnectError`, `TcpError` and `ConnectionBusyError` only.** The others were there: a negative `length` is a `NegativeLengthError`, and a `byte` over 255 a `ConversionError`, like in `Bytes.from_integers`. Written in the code, both do not compile.
 - **A port written in the code is checked while compiling**, like the one of an `HttpServer`.
 
+## SQL queries
+
+- **Queries are built with functions, before any client of a database** (2026-12-29): a misspelled column, or a number compared with a text, does not compile. The text of each query was run on a real PostgreSQL first. Replaced: a text and a list of values given to `query`, as the only way.
+- **A type is the list of the columns**: `SqlTable<Book>`, then `books.pages`. Refused: `Column(name = "pages")`, which can name a column that does not exist, and columns listed by hand next to the type, which can differ from it.
+- **`select()` comes last and takes no column**: they are the fields of the row, found from where the query goes. Refused: `select(columns = [...])` first, which says the columns twice, and leaves the compiler with no way to know the type of the rows.
+- **A step only has the functions that make sense there**: `limit` needs an `order_by`, `delete` and `update` need a `where`, and `delete_all()` says what it does.
+- **`is` and `is_not`, on the column** (2026-12-29): `books.pages.is(value = 150)` is a condition, and not a `Boolean`. Refused: `equals`, which every type already has, and `where_column(name = ..., operator = SqlOperator.GreaterThan, value = ...)`, where nothing ties the value to the type of the column.
+- **`Maybe.None` is the `null`**, in a row, a condition and a change. `is` then writes `is null`, and `is_not` writes `is distinct from`, which keeps the rows where the value is missing. Replaced: a type `SqlNull`, a second way to say that a value is missing.
+- **Missing values always come last in an order**, and the query says it with `nulls last`. Refused: leaving it to the database, since PostgreSQL and SQLite do the reverse of each other.
+- **`sql "page_count"` on a field names its column**, like `json "..."`, and also its name in the rows. A row that gives another name than its table does not compile.
+- **`contains` and `starts_with` take plain characters**: a `%` in the value is a `%`. Refused: a function `like`, whose pattern hides what `%` and `_` do.
+- **A query can be a text** (2026-12-29), with `SqlQuery.from_text(sql = "...", values = [...])`: without it, a join would not be possible at all. The text and the list of values are written in the code, so the compiler counts them, and no value ever becomes a part of the text.
+- **Only the library makes a query from a text it was given.** `SqlQuery(...)` and `parse_json<SqlQuery<Book>>()` do not compile: each would be a door for SQL injection.
+- **A change says its table**, `SqlChange<Book>`, so `returning()` checks its columns. A text that changes no table of the program is a `SqlChange<Nothing>`. Replaced: `SqlChange` alone, for which `returning()` could check nothing.
+- **The contract `SqlValue` is for the values of a text**, so a type of the program can be one. Its `to_sql()` gives a `String`. Refused: a union, which your own types could not join, and a `Maybe<String>`, since a missing value is already a `Maybe.None`.
+
 ## Memory
 
 - **Reference counting** (2026-12-19). Values never change, so none can point back to itself, and counting frees everything at once, with no pause. Refused: the Boehm garbage collector, even for a while, and the garbage collector once planned for 1.0.
@@ -345,6 +362,8 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 - **The language server is the compiler** (2026-12-19), with `vexc --lsp`, never a second implementation.
 - **Only OCaml 5.5 and newer** (2026-12-25). Vex 1.0 will come ready built, so only the project itself builds the source.
 
+- **Built-in types can be written in Vex** (2026-12-29), in `src/library`, a file for each one. A program that imports one is checked with them, as if they were its own, so C, `--run` and the playground do the same with nothing more to write. The compiler only adds what needs the fields of a type. The types that only the library uses have a name with a `_`, which no program can declare: `SqlPart` stays free for yours. Refused: writing them in C and in OCaml, twice the work for each function.
+
 ## Tests, documentation and distribution
 
 - **The tests live in the repository**, in `tests/`, and each program runs compiled and with `--run`.
@@ -359,16 +378,16 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 
 The details are in the [specs](spec/README.md). These are the choices already made:
 
-- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it. Next are `PostgreSql` and `Sqlite`, each a type of its own. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
+- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it. Next are `PostgreSqlConnection` and `Sqlite`, each a type of its own. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
+- **`PostgreSqlConnection`** (0.4, 2026-12-29) is the type that runs the [queries](#sql-queries), and a variable or a field that holds one is named `connection`. Its name starts like those of its errors and its transaction, `PostgreSqlQueryError` and `PostgreSqlTransaction`. Replaced: `PostgreSql` and `database`, which did not say what the value is, then `PostgreDatabaseConnection`, longer and with no "Sql" in it.
 - **Transactions** (0.4, 2026-12-29): a function given to `transaction` ends with a `SqlCommit` or a `SqlRollback`, and each holds a value of the program. A built-in function knows nothing of the program, so `transaction` only fails with errors of the database: an error of the program goes through as the value of a `SqlRollback`, and the program gives it back after. Refused:
   - a transaction that also fails with the errors of the program, which needed [unions with no name](#enumerables-unions-contracts-and-generics);
   - a function whose `Result.Ok` always commits, as the only way: a refusal by the program is no error of the database, so what came before it would be kept;
   - `begin()`, then `commit()` on the transaction: a forgotten `commit()` compiles, and `vexc --run` would undo later than a compiled program;
   - an enumerable for the outcome: its variants hold no value, so nothing could come out of the transaction.
 - **`commit_all`** (0.4, 2026-12-29) is for transactions that only undo on an error of the database: `Result.Ok` commits. Its name says so, and `transaction` stays for the others.
-- **Values of a query** (0.4, 2026-12-29) keep the contract `SqlValue`, so a type of the program can be one. Refused: a union, which your own types could not join. `to_sql` gives a `Maybe<String>`, where `Maybe.None` is a `null`. Replaced: a type `SqlText`, which could not say it.
 - **The first query connects** (0.4, 2026-12-29). Refused: a step that connects, with a `Result` of its own, since a connection can be lost at any time and every query has to open it again anyway.
-- **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4, after `PostgreSql`, which decides how `vexc` holds a type written in Vex. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
+- **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
 - **Storing passwords** (2026-12-28) is an item of its own, in [its spec](spec/0066-storing-passwords.md): it needs a function that is slow on purpose, like Argon2id. Refused: SHA-256 for this, which is made to be fast, and making bcrypt texts (2026-12-29), since bcrypt uses little memory and most versions ignore what comes after 72 bytes. Checking the bcrypt texts of a site that moves to Vex can come later, if someone needs it.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.
 - **Fakes in tests**: `Test(...).with(fakes = [File.fake()])`, the same form for all of them.

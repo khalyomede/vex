@@ -1,0 +1,91 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import SqlChange
+from vex import SqlColumn
+from vex import SqlCondition
+from vex import SqlDirection
+from vex import SqlFilter
+from vex import SqlLimit
+from vex import SqlOrder
+from vex import SqlQuery
+from vex import SqlTable
+from vex import SqlUpdate
+from vex import String
+
+type Author {
+    name: String
+}
+
+type Book {
+    id: Integer
+    title: String
+    subtitle: Maybe<String>
+    pages: Integer sql "page_count"
+}
+
+type Shelf {
+    books: List<Book>
+}
+
+type Wrong {
+    titel: String
+}
+
+type WrongType {
+    title: Integer
+}
+
+type OtherName {
+    pages: Integer sql "size"
+}
+
+type Empty {}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable authors: SqlTable<Author> = SqlTable(name = "authors")
+variable mistake_1: SqlColumn<Book, Integer, Integer> = books.pagess
+variable mistake_2: SqlCondition<Book> = books.pages.is_greater_than(value = "150")
+variable mistake_3: SqlFilter<Book> = books.where(condition = authors.name.is(value = "Ada"))
+variable mistake_4: SqlQuery<Wrong> = books.select()
+variable mistake_5: SqlQuery<WrongType> = books.select()
+variable mistake_6: SqlQuery<OtherName> = books.select()
+variable mistake_7: SqlCondition<Book> = books.pages.is(value = Maybe.None)
+variable mistake_8: SqlCondition<Book> = books.subtitle.is_greater_than(value = Maybe.None)
+variable mistake_9: SqlChange<Book> = books.delete()
+variable mistake_10: SqlLimit<Book> = books.where(condition = books.id.is(value = 1)).limit(value = 1)
+variable mistake_11: SqlTable<Shelf> = SqlTable(name = "shelves")
+variable mistake_12: SqlTable<Empty> = SqlTable(name = "shelves")
+variable mistake_13: SqlTable<Integer> = SqlTable(name = "shelves")
+variable mistake_14: SqlQuery<Book> = SqlQuery(text = "drop table books", values = [])
+variable mistake_15: SqlCondition<Book> = SqlCondition(parts = [])
+variable mistake_16: SqlQuery<Book> = SqlQuery { text = "drop table books", values = [] }
+variable mistake_17: SqlCondition<Book> = books.pages.contains(value = "x")
+variable mistake_18: Boolean = books.pages.equals(value = 150)
+variable query: SqlQuery<Book> = books.select()
+variable mistake_19: String = query.text
+variable mistake_20: String = "${query}"
+variable mistake_21: String = "${books.pages}"
+variable mistake_22: String = query.to_json()
+variable mistake_23: SqlFilter<Book> = query.where(condition = books.id.is(value = 1))
+variable mistake_24: Integer = books.count()
+variable mistake_25: SqlTable<Book> = SqlTable(name = "books", schema = "x")
+variable mistake_26: SqlQuery<Book> = books.select(columns = "x")
+variable mistake_27: SqlChange<Book> = books.insert(row = Author(name = "x"))
+variable mistake_28: SqlChange<Book> = books.insert(row = Author(name = "x"), columns = "x")
+variable mistake_29: Integer = books.select()
+variable mistake_30: SqlQuery<Integer> = books.select()
+variable mistake_31: SqlFilter<Book> = books.where(condition = books.id.is(value = 1)).set(column = authors.name, value = "x")
+variable mistake_32: SqlFilter<Book> = books.where(condition = books.id.is(value = 1)).set(column = books.pages, value = "x")
+variable mistake_33: SqlFilter<Book> = books.where(condition = books.id.is(value = 1)).update()
+variable mistake_34: String = SqlQuery.of(x = 1)
+variable mistake_35: SqlFilter<Book> = books.pages.field_to_parameter(value = 3)
+variable mistake_36: SqlOrder<Book> = books.order_by(column = books.pages, direction = SqlDirection.Desc)
+variable mistake_37: SqlUpdate<Book> = books.set(column = books.pages, value = 3)
+variable mistake_38: SqlFilter<Book> = books.where(condition = books.pages)
+variable mistake_39: SqlFilter<Book> = books.where(condition = Boolean.True)
+
+return 0

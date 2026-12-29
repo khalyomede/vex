@@ -1,0 +1,23 @@
+module library
+
+from vex import Boolean
+from vex import SqlCondition
+from vex import SqlDirection
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+from library import Book
+from library import Row
+
+type Library {
+    books: SqlTable<Book>
+}
+
+function (library: Library) on_shelf(): SqlCondition<Book> {
+    return library.books.lent.is(value = Boolean.False)
+}
+
+function (library: Library) titled(title: String): SqlQuery<Row> {
+    return library.books.where(condition = library.on_shelf()).where(condition = library.books.title.contains(value = title)).order_by(column = library.books.title, direction = SqlDirection.Ascending).select()
+}

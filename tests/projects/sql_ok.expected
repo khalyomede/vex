@@ -1,0 +1,2 @@
+select "book_title" as "title" from "books" where "lent" = $1 and "book_title" like $2 escape '!' order by "book_title" asc
+exit 0

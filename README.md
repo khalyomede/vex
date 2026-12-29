@@ -703,6 +703,10 @@ Every value has a type, and the compiler checks that each value is used as its t
   - [Console output](#console-output)
   - [Console input](#console-input)
   - [JSON texts](#json-texts)
+  - [SQL queries](#sql-queries)
+    - [Conditions of a query](#conditions-of-a-query)
+    - [Changing rows](#changing-rows)
+    - [Queries written as a text](#queries-written-as-a-text)
   - [Tasks](#tasks)
   - [Channels](#channels)
     - [Timeouts](#timeouts)
@@ -1391,6 +1395,239 @@ variable read: Result<Book, JsonError> = text.parse_json<Book>()
 ```
 
 [Back to Types](#types)
+
+##### SQL queries
+
+A query for a database is built with functions, and the compiler checks it: a column that does not exist, or a number compared with a text, does not compile.
+
+> [!NOTE]
+> A program can build queries, but not run them yet: the connection to PostgreSQL is [the next step](#04). Until then, `sql()` shows the text of a query.
+
+A table is a type, and its fields are the columns. `books.pages` is then the column `pages` of the table:
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import SqlDirection
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+type Book {
+  id: Integer
+  title: String
+  subtitle: Maybe<String>
+  pages: Integer
+}
+
+type BookTitle {
+  id: Integer
+  title: String
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+variable largest: SqlQuery<BookTitle> = books
+  .where(condition = books.pages.is_greater_than(value = 150))
+  .order_by(column = books.pages, direction = SqlDirection.Descending)
+  .limit(value = 1)
+  .select()
+
+// select "id", "title" from "books" where "pages" > $1 order by "pages" desc limit $2
+variable sql: String = largest.sql()
+```
+
+- **The fields of the row are the columns read.** `select()` finds them from the type of the variable, here `BookTitle`, so they are not written a second time. `SqlQuery<Book>` reads the whole table.
+- **`select()` comes last**, unlike in SQL: the same start can also end as a [change](#changing-rows).
+- **The values travel apart from the query**, as `$1` and `$2`. A value can never become a part of the query, whatever it holds: this is what prevents SQL injection.
+- **`limit` only comes after `order_by`.** Without an order, nobody knows which rows come first.
+- **Every name is written between quotes**, so a table can be named `order`.
+
+When a column has another name than its field, write it after the type of the field, with `sql`:
+
+```typescript
+from vex import Integer
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+type Book {
+  title: String
+  pages: Integer sql "page_count"
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+// select "title", "page_count" from "books"
+variable every: SqlQuery<Book> = books.select()
+```
+
+A misspelled column does not compile:
+
+<!-- error -->
+```typescript
+from vex import Integer
+from vex import SqlCondition
+from vex import SqlTable
+
+type Book {
+  pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable long: SqlCondition<Book> = books.pagess.is_greater_than(value = 150)
+```
+
+> [!WARNING]
+> The compiler trusts the types you declare: it does not see the real database. When a column is renamed there, the query fails while running.
+
+See its functions in [SqlTable](#sqltable) and [SqlColumn](#sqlcolumn).
+
+[Back to Types](#types)
+
+###### Conditions of a query
+
+A column gives conditions, and `and` and `or` put them together. Each `where` keeps fewer rows than the one before:
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import SqlCondition
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+type Book {
+  title: String
+  subtitle: Maybe<String>
+  pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+variable short: SqlCondition<Book> = books.pages.is_less_than(value = 200)
+variable about_vex: SqlCondition<Book> = books.title.contains(value = "Vex").or(value = books.title.starts_with(value = "How to"))
+
+// ... where "pages" < $1 and ("title" like $2 escape '!' or "title" like $3 escape '!')
+variable found: SqlQuery<Book> = books.where(condition = short).where(condition = about_vex).select()
+
+// ... where "subtitle" is null
+variable alone: SqlQuery<Book> = books.where(condition = books.subtitle.is(value = Maybe.None)).select()
+```
+
+A column that can be missing is a `Maybe`, and a `null` is a `Maybe.None`:
+
+- **`is(value = Maybe.None)` finds the rows where it is missing.** It writes `is null`, since `= null` finds nothing in SQL.
+- **`is_not(value = Maybe.Some(value = "Draft"))` also finds the rows where it is missing.** It writes `is distinct from`, since `<> 'Draft'` leaves them out without saying so.
+- **In an order, missing values always come last**, whatever the direction. The query says so with `nulls last`, because databases do not agree.
+
+A query is a value, so a filter can be optional:
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import SqlFilter
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+type Book {
+  title: String
+  pages: Integer
+}
+
+type BookSearch {
+  books: SqlTable<Book>
+  minimum: Integer
+  title: Maybe<String>
+}
+
+function (search: BookSearch) to_query(): SqlQuery<Book> {
+  variable long_books: SqlFilter<Book> = search.books.where(condition = search.books.pages.is_greater_than(value = search.minimum))
+
+  return match search.title {
+    Maybe.Some(title: String) -> long_books.where(condition = search.books.title.is(value = title)).select()
+    Maybe.None -> long_books.select()
+  }
+}
+```
+
+[Back to SQL queries](#sql-queries)
+
+###### Changing rows
+
+`insert` takes a row, whose fields are the columns written. A column that is not in the row gets what the database gives it, like an `id`. `returning()` reads the rows changed, as `select()` does:
+
+```typescript
+from vex import Integer
+from vex import SqlChange
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+type Book {
+  id: Integer
+  title: String
+  pages: Integer
+}
+
+type NewBook {
+  title: String
+  pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+// insert into "books" ("title", "pages") values ($1, $2)
+variable added: SqlChange<Book> = books.insert(row = NewBook(title = "Dune", pages = 612))
+
+// The same, then: returning "id", "title", "pages"
+variable with_id: SqlQuery<Book> = added.returning()
+
+// update "books" set "pages" = $1 where "title" = $2
+variable corrected: SqlChange<Book> = books
+  .where(condition = books.title.is(value = "Dune"))
+  .set(column = books.pages, value = 604)
+  .update()
+
+// delete from "books" where "id" = $1
+variable removed: SqlChange<Book> = books.where(condition = books.id.is(value = 12)).delete()
+```
+
+`delete()` and `update()` only come after a `where`, so a forgotten one never changes a whole table. To delete every row, write it: `books.delete_all()`.
+
+[Back to SQL queries](#sql-queries)
+
+###### Queries written as a text
+
+Joins, groups and functions like `count` have no function yet. A query that needs them is written as a text, and gives the same `SqlQuery`:
+
+```typescript
+from vex import Integer
+from vex import SqlQuery
+from vex import String
+
+type AuthorCount {
+  author: String
+  books: Integer
+}
+
+variable authors: SqlQuery<AuthorCount> = SqlQuery.from_text(
+  sql = """
+    select author, count(*) as books
+    from books
+    where pages > $1
+    group by author
+    """,
+  values = [150]
+)
+```
+
+- **The text is written in the code**, with no `${...}` in it, so a value never becomes a part of the query. The values are written apart, in order.
+- **The compiler counts the values**, but it does not read the rest of the SQL: a mistake there fails while running.
+- **Values can be of different types**: those that a [column](#sqlcolumn) holds, a `Maybe` of them, and types of yours that implement [SqlValue](#sqlvalue).
+
+[Back to SQL queries](#sql-queries)
 
 ##### Tasks
 
@@ -2334,7 +2571,7 @@ variable dune: Book = Book(title = "Dune", price = 9.5)
 variable title: String = dune.title
 ```
 
-A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`.
+A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`. It is the same for the name of its column in a [query](#sql-queries): `pages: Integer sql "page_count"`.
 
 [Back to Types](#types)
 
@@ -4691,6 +4928,17 @@ The functions of every built-in type.
 - [Tcp](#tcp-1)
 - [TcpConnection](#tcpconnection)
 - [JSON](#json)
+- [SqlTable](#sqltable)
+- [SqlColumn](#sqlcolumn)
+- [SqlCondition](#sqlcondition)
+- [SqlFilter](#sqlfilter)
+- [SqlOrder](#sqlorder)
+- [SqlLimit](#sqllimit)
+- [SqlUpdate](#sqlupdate)
+- [SqlQuery](#sqlquery)
+- [SqlChange](#sqlchange)
+- [SqlDirection](#sqldirection)
+- [SqlValue](#sqlvalue)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
 
@@ -11272,6 +11520,660 @@ variable text: String = tea.to_json()
 
 [Back to summary](#summary)
 
+#### SqlTable
+
+A table of a database, whose columns are the fields of a type: `SqlTable<Book>`. See [SQL queries](#sql-queries).
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import SqlTable
+from vex import String
+
+type Book {
+  title: String
+  subtitle: Maybe<String>
+  pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+```
+
+`books.pages` is the [column](#sqlcolumn) of the field `pages`. A column holds a `String`, an `Integer`, a `Float`, a `Decimal`, a `Boolean`, `Bytes`, a `Date`, a `Time`, a `DateTime` or an `Instant`, or a `Maybe` of one of them when it can be missing.
+
+- [where (SqlTable)](#where-sqltable)
+- [order_by (SqlTable)](#order_by-sqltable)
+- [select (SqlTable)](#select-sqltable)
+- [insert (SqlTable)](#insert-sqltable)
+- [delete_all (SqlTable)](#delete_all-sqltable)
+
+##### where (SqlTable)
+
+Keeps the rows that match the [condition](#sqlcondition).
+
+<!-- skip -->
+```typescript
+function (table: SqlTable<Table>) where(condition: SqlCondition<Table>): SqlFilter<Table>
+```
+
+[Back to SqlTable](#sqltable)
+
+##### order_by (SqlTable)
+
+Puts the rows in the order of a column. Those where it is missing come last.
+
+<!-- skip -->
+```typescript
+function (table: SqlTable<Table>) order_by(column: SqlColumn<Table, Field, Value>, direction: SqlDirection): SqlOrder<Table>
+```
+
+[Back to SqlTable](#sqltable)
+
+##### select (SqlTable)
+
+Ends the query: it reads the columns that are the fields of `Row`. `Row` is found from where the query goes, and each of its fields must be a column of the table, with the same type.
+
+<!-- skip -->
+```typescript
+function (table: SqlTable<Table>) select<Row>(): SqlQuery<Row>
+```
+
+It takes no column: `variable titles: SqlQuery<BookTitle> = books.select()` reads those of `BookTitle`.
+
+[Back to SqlTable](#sqltable)
+
+##### insert (SqlTable)
+
+Adds a row. Its fields are the columns written: each one must be a column of the table, with the same type.
+
+<!-- skip -->
+```typescript
+function (table: SqlTable<Table>) insert<Row>(row: Row): SqlChange<Table>
+```
+
+A field that is a `Maybe.None` writes a `null`. A column that is not in the row gets what the database gives it.
+
+[Back to SqlTable](#sqltable)
+
+##### delete_all (SqlTable)
+
+Deletes every row. To delete some of them, start with a `where`: see [delete](#delete-sqlfilter).
+
+<!-- skip -->
+```typescript
+function (table: SqlTable<Table>) delete_all(): SqlChange<Table>
+```
+
+[Back to SqlTable](#sqltable)
+
+#### SqlColumn
+
+A column of a [table](#sqltable), like `books.pages`. Its functions give [conditions](#sqlcondition), and not a `Boolean`: the database compares the rows, not your program.
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import SqlColumn
+from vex import SqlCondition
+from vex import SqlTable
+from vex import String
+
+type Book {
+  title: String
+  subtitle: Maybe<String>
+  pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+variable title: SqlColumn<Book, String, String> = books.title
+
+// "title" = $1
+variable dune: SqlCondition<Book> = title.is(value = "Dune")
+
+// "subtitle" is distinct from $1
+variable ready: SqlCondition<Book> = books.subtitle.is_not(value = Maybe.Some(value = "Draft"))
+
+// "pages" between $1 and $2
+variable medium: SqlCondition<Book> = books.pages.is_between(minimum = 100, maximum = 300)
+```
+
+In `SqlColumn<Table, Field, Value>`, `Field` is the type of the field, and `Value` is what the column is compared with. They are the same, except when the column can be missing: `books.subtitle` is a `SqlColumn<Book, Maybe<String>, String>`.
+
+- [is (SqlColumn)](#is-sqlcolumn)
+- [is_not (SqlColumn)](#is_not-sqlcolumn)
+- [is_less_than (SqlColumn)](#is_less_than-sqlcolumn)
+- [is_greater_than (SqlColumn)](#is_greater_than-sqlcolumn)
+- [is_between (SqlColumn)](#is_between-sqlcolumn)
+- [contains (SqlColumn)](#contains-sqlcolumn)
+- [starts_with (SqlColumn)](#starts_with-sqlcolumn)
+
+##### is (SqlColumn)
+
+Finds the rows with this value.
+
+<!-- skip -->
+```typescript
+function (column: SqlColumn<Table, Field, Value>) is(value: Field): SqlCondition<Table>
+```
+
+With `Maybe.None`, it finds those where the column is missing: `"subtitle" is null`.
+
+[Back to SqlColumn](#sqlcolumn)
+
+##### is_not (SqlColumn)
+
+Finds the rows with another value, and those where the column is missing.
+
+<!-- skip -->
+```typescript
+function (column: SqlColumn<Table, Field, Value>) is_not(value: Field): SqlCondition<Table>
+```
+
+With `Maybe.None`, it finds those where the column is there: `"subtitle" is not null`.
+
+[Back to SqlColumn](#sqlcolumn)
+
+##### is_less_than (SqlColumn)
+
+Finds the rows with a smaller value. A row where the column is missing is not found.
+
+<!-- skip -->
+```typescript
+function (column: SqlColumn<Table, Field, Value>) is_less_than(value: Value): SqlCondition<Table>
+```
+
+[Back to SqlColumn](#sqlcolumn)
+
+##### is_greater_than (SqlColumn)
+
+Finds the rows with a larger value. A row where the column is missing is not found.
+
+<!-- skip -->
+```typescript
+function (column: SqlColumn<Table, Field, Value>) is_greater_than(value: Value): SqlCondition<Table>
+```
+
+[Back to SqlColumn](#sqlcolumn)
+
+##### is_between (SqlColumn)
+
+Finds the rows with a value between two others, both included. A row where the column is missing is not found.
+
+<!-- skip -->
+```typescript
+function (column: SqlColumn<Table, Field, Value>) is_between(minimum: Value, maximum: Value): SqlCondition<Table>
+```
+
+[Back to SqlColumn](#sqlcolumn)
+
+##### contains (SqlColumn)
+
+Finds the rows whose text has this one inside. Only for a column that holds a `String`.
+
+<!-- skip -->
+```typescript
+function (column: SqlColumn<Table, Field, Value>) contains(value: String): SqlCondition<Table>
+```
+
+It writes a `like`, where `%` and `_` usually stand for any text and any character. Here, those of the value are plain characters, so `contains(value = "100%")` finds `100%`.
+
+PostgreSQL does not find `Dune` when it looks for `dune`: uppercase and lowercase letters are different.
+
+[Back to SqlColumn](#sqlcolumn)
+
+##### starts_with (SqlColumn)
+
+Finds the rows whose text starts with this one. The rest is like [contains](#contains-sqlcolumn).
+
+<!-- skip -->
+```typescript
+function (column: SqlColumn<Table, Field, Value>) starts_with(value: String): SqlCondition<Table>
+```
+
+[Back to SqlColumn](#sqlcolumn)
+
+#### SqlCondition
+
+Which rows of a table a query reads or changes. A [column](#sqlcolumn) gives one.
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import SqlCondition
+from vex import SqlTable
+from vex import String
+
+type Book {
+  title: String
+  subtitle: Maybe<String>
+  pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+// ("pages" < $1 or "title" = $2)
+variable kept: SqlCondition<Book> = books.pages.is_less_than(value = 200).or(value = books.title.is(value = "Dune"))
+```
+
+A `SqlCondition<Book>` is only for a `SqlTable<Book>`: with another table, the program does not compile.
+
+- [and (SqlCondition)](#and-sqlcondition)
+- [or (SqlCondition)](#or-sqlcondition)
+
+##### and (SqlCondition)
+
+Finds the rows that match both conditions.
+
+<!-- skip -->
+```typescript
+function (condition: SqlCondition<Table>) and(value: SqlCondition<Table>): SqlCondition<Table>
+```
+
+[Back to SqlCondition](#sqlcondition)
+
+##### or (SqlCondition)
+
+Finds the rows that match one of the conditions, or both.
+
+<!-- skip -->
+```typescript
+function (condition: SqlCondition<Table>) or(value: SqlCondition<Table>): SqlCondition<Table>
+```
+
+Each `and` and `or` is written between parentheses, so they are read in the order of your code.
+
+[Back to SqlCondition](#sqlcondition)
+
+#### SqlFilter
+
+The rows of a table that a `where` keeps. A [table](#sqltable) gives one.
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import SqlChange
+from vex import SqlFilter
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+type Book {
+  title: String
+  subtitle: Maybe<String>
+  pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+variable long_books: SqlFilter<Book> = books.where(condition = books.pages.is_greater_than(value = 500))
+
+// select "title", "subtitle", "pages" from "books" where "pages" > $1
+variable read: SqlQuery<Book> = long_books.select()
+
+// delete from "books" where "pages" > $1
+variable removed: SqlChange<Book> = long_books.delete()
+```
+
+- [where (SqlFilter)](#where-sqlfilter)
+- [order_by (SqlFilter)](#order_by-sqlfilter)
+- [select (SqlFilter)](#select-sqlfilter)
+- [set (SqlFilter)](#set-sqlfilter)
+- [delete (SqlFilter)](#delete-sqlfilter)
+
+##### where (SqlFilter)
+
+Keeps the rows that also match this condition.
+
+<!-- skip -->
+```typescript
+function (filter: SqlFilter<Table>) where(condition: SqlCondition<Table>): SqlFilter<Table>
+```
+
+[Back to SqlFilter](#sqlfilter)
+
+##### order_by (SqlFilter)
+
+Puts the rows in the order of a column. Those where it is missing come last.
+
+<!-- skip -->
+```typescript
+function (filter: SqlFilter<Table>) order_by(column: SqlColumn<Table, Field, Value>, direction: SqlDirection): SqlOrder<Table>
+```
+
+[Back to SqlFilter](#sqlfilter)
+
+##### select (SqlFilter)
+
+Ends the query: it reads the columns that are the fields of `Row`. `Row` is found from where the query goes, and each of its fields must be a column of the table, with the same type.
+
+<!-- skip -->
+```typescript
+function (filter: SqlFilter<Table>) select<Row>(): SqlQuery<Row>
+```
+
+[Back to SqlFilter](#sqlfilter)
+
+##### set (SqlFilter)
+
+Says what changes in these rows: see [SqlUpdate](#sqlupdate).
+
+<!-- skip -->
+```typescript
+function (filter: SqlFilter<Table>) set(column: SqlColumn<Table, Field, Value>, value: Field): SqlUpdate<Table>
+```
+
+[Back to SqlFilter](#sqlfilter)
+
+##### delete (SqlFilter)
+
+Deletes these rows.
+
+<!-- skip -->
+```typescript
+function (filter: SqlFilter<Table>) delete(): SqlChange<Table>
+```
+
+[Back to SqlFilter](#sqlfilter)
+
+#### SqlOrder
+
+Rows of a table, in an order. `order_by` gives one.
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import SqlDirection
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+
+type Book {
+  title: String
+  subtitle: Maybe<String>
+  pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+// ... order by "pages" desc, "title" asc limit $1
+variable ten_longest: SqlQuery<Book> = books
+  .order_by(column = books.pages, direction = SqlDirection.Descending)
+  .order_by(column = books.title, direction = SqlDirection.Ascending)
+  .limit(value = 10)
+  .select()
+```
+
+- [order_by (SqlOrder)](#order_by-sqlorder)
+- [limit (SqlOrder)](#limit-sqlorder)
+- [select (SqlOrder)](#select-sqlorder)
+
+##### order_by (SqlOrder)
+
+Puts in order the rows that the columns before leave equal.
+
+<!-- skip -->
+```typescript
+function (order: SqlOrder<Table>) order_by(column: SqlColumn<Table, Field, Value>, direction: SqlDirection): SqlOrder<Table>
+```
+
+[Back to SqlOrder](#sqlorder)
+
+##### limit (SqlOrder)
+
+Keeps so many rows, from the first one.
+
+<!-- skip -->
+```typescript
+function (order: SqlOrder<Table>) limit(value: Integer): SqlLimit<Table>
+```
+
+The value is not checked by your program: PostgreSQL refuses a negative one.
+
+[Back to SqlOrder](#sqlorder)
+
+##### select (SqlOrder)
+
+Ends the query: it reads the columns that are the fields of `Row`. `Row` is found from where the query goes, and each of its fields must be a column of the table, with the same type.
+
+<!-- skip -->
+```typescript
+function (order: SqlOrder<Table>) select<Row>(): SqlQuery<Row>
+```
+
+[Back to SqlOrder](#sqlorder)
+
+#### SqlLimit
+
+The first rows of a table, in an order: `limit` gives one, on a [SqlOrder](#sqlorder).
+
+- [select (SqlLimit)](#select-sqllimit)
+
+##### select (SqlLimit)
+
+Ends the query: it reads the columns that are the fields of `Row`. `Row` is found from where the query goes, and each of its fields must be a column of the table, with the same type.
+
+<!-- skip -->
+```typescript
+function (limit: SqlLimit<Table>) select<Row>(): SqlQuery<Row>
+```
+
+[Back to SqlLimit](#sqllimit)
+
+#### SqlUpdate
+
+Rows of a table, and what changes in them. `set` gives one, on a [SqlFilter](#sqlfilter).
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import SqlChange
+from vex import SqlTable
+from vex import String
+
+type Book {
+  title: String
+  subtitle: Maybe<String>
+  pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+// update "books" set "pages" = $1, "subtitle" = $2 where "title" = $3
+variable corrected: SqlChange<Book> = books
+  .where(condition = books.title.is(value = "Dune"))
+  .set(column = books.pages, value = 604)
+  .set(column = books.subtitle, value = Maybe.None)
+  .update()
+```
+
+- [set (SqlUpdate)](#set-sqlupdate)
+- [update (SqlUpdate)](#update-sqlupdate)
+
+##### set (SqlUpdate)
+
+Changes another column. `Maybe.None` writes a `null`.
+
+<!-- skip -->
+```typescript
+function (update: SqlUpdate<Table>) set(column: SqlColumn<Table, Field, Value>, value: Field): SqlUpdate<Table>
+```
+
+[Back to SqlUpdate](#sqlupdate)
+
+##### update (SqlUpdate)
+
+Ends the change.
+
+<!-- skip -->
+```typescript
+function (update: SqlUpdate<Table>) update(): SqlChange<Table>
+```
+
+[Back to SqlUpdate](#sqlupdate)
+
+#### SqlQuery
+
+A query that reads rows, whose columns are the fields of `Row`. A `select()` gives one, a `returning()` too, or [a text](#queries-written-as-a-text).
+
+Two queries can be compared, so a test needs no database:
+
+```typescript
+from vex import Assert
+from vex import AssertionError
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Result
+from vex import SqlQuery
+from vex import SqlTable
+from vex import String
+from vex import Test
+
+type Book {
+  title: String
+  pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+
+variable tests: List<Test> = [
+  Test(name = "long books", run = function (): Result<Nothing, AssertionError> {
+    variable query: SqlQuery<Book> = books.where(condition = books.pages.is_greater_than(value = 500)).select()
+
+    return Assert.equal(actual = query, expected = SqlQuery.from_text(
+      sql = """
+        select "title", "pages" from "books" where "pages" > $1
+        """,
+      values = [500]
+    ))
+  })
+]
+
+return await Test.run(tests = tests)
+```
+
+- [sql (SqlQuery)](#sql-sqlquery)
+- [from_text (SqlQuery)](#from_text-sqlquery)
+
+##### sql (SqlQuery)
+
+Gives the text of the query, where `$1`, `$2` and the next ones stand for the values. The values are not in it, so it can go in a log.
+
+<!-- skip -->
+```typescript
+function (query: SqlQuery<Row>) sql(): String
+```
+
+[Back to SqlQuery](#sqlquery)
+
+##### from_text (SqlQuery)
+
+Makes a query from a text written in the code, with its values. See [Queries written as a text](#queries-written-as-a-text).
+
+<!-- skip -->
+```typescript
+function SqlQuery<Row>.from_text(sql: String, values: [...]): SqlQuery<Row>
+```
+
+The values are written between `[` and `]`, and can be of different types. With none, write `values = []`.
+
+[Back to SqlQuery](#sqlquery)
+
+#### SqlChange
+
+A query that changes rows of a table. [insert](#insert-sqltable), [update](#update-sqlupdate), [delete](#delete-sqlfilter) and [delete_all](#delete_all-sqltable) give one, or a text. A text that changes no table of your program is a `SqlChange<Nothing>`:
+
+```typescript
+from vex import Nothing
+from vex import SqlChange
+
+variable indexed: SqlChange<Nothing> = SqlChange.from_text(sql = "create index on books (pages)", values = [])
+```
+
+- [sql (SqlChange)](#sql-sqlchange)
+- [returning (SqlChange)](#returning-sqlchange)
+- [from_text (SqlChange)](#from_text-sqlchange)
+
+##### sql (SqlChange)
+
+Gives the text of the change, like [the one of a query](#sql-sqlquery).
+
+<!-- skip -->
+```typescript
+function (change: SqlChange<Table>) sql(): String
+```
+
+[Back to SqlChange](#sqlchange)
+
+##### returning (SqlChange)
+
+Reads the rows changed, once they are: the `id` that the database gave to a new row, for example. It finds the columns like [select](#select-sqltable).
+
+<!-- skip -->
+```typescript
+function (change: SqlChange<Table>) returning<Row>(): SqlQuery<Row>
+```
+
+[Back to SqlChange](#sqlchange)
+
+##### from_text (SqlChange)
+
+Makes a change from a text written in the code, with its values. See [Queries written as a text](#queries-written-as-a-text).
+
+<!-- skip -->
+```typescript
+function SqlChange<Table>.from_text(sql: String, values: [...]): SqlChange<Table>
+```
+
+[Back to SqlChange](#sqlchange)
+
+#### SqlDirection
+
+The two ways to put rows in order: `SqlDirection.Ascending`, from the smallest, and `SqlDirection.Descending`, from the largest. See [SqlOrder](#sqlorder).
+
+[Back to API](#api)
+
+#### SqlValue
+
+A contract, for a type of yours that is a value of a query [written as a text](#queries-written-as-a-text):
+
+<!-- skip -->
+```typescript
+contract SqlValue {
+  to_sql(): String
+}
+```
+
+`to_sql` gives the value as a text, which the database reads with the type of the column.
+
+```typescript
+from vex import SqlQuery
+from vex import SqlValue
+from vex import String
+
+type Isbn implements SqlValue {
+  digits: String
+}
+
+function (isbn: Isbn) to_sql(): String {
+  return isbn.digits
+}
+
+type BookTitle {
+  title: String
+}
+
+variable found: SqlQuery<BookTitle> = SqlQuery.from_text(
+  sql = "select title from books where isbn = $1",
+  values = [Isbn(digits = "9780441013593")]
+)
+```
+
+A type of yours cannot be the field of a table yet.
+
+[Back to API](#api)
+
 ## Follow us
 
 - [Discord](https://discord.gg/Sudcxunwp): Community discussion with the team
@@ -11283,7 +12185,7 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+1. [ ] [`PostgreSqlConnection`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
 2. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
 3. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
 4. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
@@ -11331,16 +12233,15 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 43. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
 44. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
 45. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-46. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
-47. [ ] [JSON Lines](spec/0055-json-lines.md)
-48. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-49. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-50. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-51. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-52. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-53. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-54. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-55. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-56. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+46. [ ] [JSON Lines](spec/0055-json-lines.md)
+47. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+48. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+49. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+50. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+51. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+52. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+53. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+54. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+55. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

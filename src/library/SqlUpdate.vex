@@ -1,0 +1,26 @@
+module vex
+
+from vex import SqlChange
+from vex import SqlColumn
+from vex import SqlParts
+from vex import SqlText
+from vex import String
+
+// Rows of a table, and what changes in them.
+type SqlUpdate<Table> {
+    table: String
+    changes: SqlParts
+    filter: SqlParts
+}
+
+function (update: SqlUpdate<Table>) set<Field, Value>(column: SqlColumn<Table, Field, Value>, value: Field): SqlUpdate<Table> {
+    variable change: SqlParts = SqlParts.starting(code = ", ${column.name} = ").with_parameter(value = column.field_to_parameter(value = value))
+
+    return SqlUpdate(table = update.table, changes = update.changes.with_parts(value = change), filter = update.filter)
+}
+
+function (update: SqlUpdate<Table>) update(): SqlChange<Table> {
+    variable written: SqlText = SqlParts.starting(code = "update ${update.table} set ").with_parts(value = update.changes).with_parts(value = update.filter).written()
+
+    return SqlChange(text = written.text, values = written.values)
+}

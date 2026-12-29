@@ -2,11 +2,11 @@
 
 - **Version**: 0.4
 - **Status**: to review
-- **Needs**: [0001](0001-dates-and-times.md), [0068](0068-generic-unions.md) for transactions, and the types of [0009](0009-postgresql.md)
+- **Needs**: [0001](0001-dates-and-times.md), [0068](0068-generic-unions.md) for transactions, [0054](0054-sql-queries.md) for the queries, and the types of [0009](0009-postgresql.md)
 
 ## Why
 
-SQLite is a database in one file, with no server to run. It suits a tool, a small site, and tests. It needs no `Tcp`, so it can be built before `PostgreSql`, or at the same time.
+SQLite is a database in one file, with no server to run. It suits a tool, a small site, and tests. It needs no `Tcp`, so it can be built before `PostgreSqlConnection`, or at the same time.
 
 ## What it looks like
 
@@ -17,12 +17,12 @@ type Note {
 
 type Notebook {
   database: Sqlite
+  notes: SqlTable<Note>
 }
 
 async function (notebook: Notebook) all(): Result<List<Note>, SqliteQueryError> {
   return await notebook.database.query(
-    sql = "select text from notes",
-    values = List<SqlValue>(),
+    query = notebook.notes.select(),
     within = Duration(value = 1, unit = DurationUnit.Seconds)
   )
 }
@@ -38,15 +38,16 @@ async function Sqlite.create(path: Path): Result<Sqlite, SqliteOpenError>
 async function Sqlite.open(path: Path): Result<Sqlite, SqliteOpenError>
 function Sqlite.in_memory(): Sqlite
 
-async function (database: Sqlite) query<T>(sql: String, values: List<SqlValue>, within: Duration): Result<List<T>, SqliteQueryError>
-async function (database: Sqlite) execute(sql: String, values: List<SqlValue>, within: Duration): Result<Integer, SqliteExecuteError>
+async function (database: Sqlite) query<T>(query: SqlQuery<T>, within: Duration): Result<List<T>, SqliteQueryError>
+async function (database: Sqlite) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, SqliteExecuteError>
 ```
 
-Transactions are written like those of [`PostgreSql`](0009-postgresql.md#transactions), with a `SqliteTransaction` and the same `SqlTransactionOutcome`. `commit_all` is there too.
+Transactions are written like those of [`PostgreSqlConnection`](0009-postgresql.md#transactions), with a `SqliteTransaction` and the same `SqlTransactionOutcome`. `commit_all` is there too.
 
 ## Rules
 
-- **The same rules as `PostgreSql`** for the query, the values, the columns and the errors.
+- **The same rules as `PostgreSqlConnection`** for the query, the values, the columns and the errors.
+- **The same [queries](0054-sql-queries.md)**, with the same text. Eight of them were tried with SQLite 3.54 on 2026-12-29, and one differs: its `like` ignores the case of the letters A to Z, so `contains(value = "un")` also finds `Under`. The connection sets `case_sensitive_like`, so a query finds the same rows in both databases.
 - **`create` fails when the file exists, and `open` when it does not**, like the functions of [File](../README.md#file). SQLite alone makes a new empty database when a name is misspelled.
 - **`in_memory()` writes nothing on the disk**, and disappears after its last use.
 - **Foreign keys are checked.** SQLite does not check them unless it is asked to, which surprises many people.
@@ -56,7 +57,7 @@ Transactions are written like those of [`PostgreSql`](0009-postgresql.md#transac
 
 ## Errors
 
-One union for each function, like `PostgreSql`:
+One union for each function, like `PostgreSqlConnection`:
 
 - `SqliteOpenError`, from `create` and `open`, holds the errors of files that apply, and `NotADatabaseError`.
 - `SqliteQueryError` is `SqlUniqueError`, `SqlQueryError`, `SqlRowError`, `SqliteBusyError` when another program holds the file for longer than `within`, and `DiskFullError`.
@@ -77,4 +78,4 @@ One union for each function, like `PostgreSql`:
 
 1. **The library of the system, or SQLite inside `vexc`?** Its whole source is one C file. Inside, every program has the same version, with nothing to install, but it is large, and compiling it takes much longer than a usual program. Suggestion: the library of the system.
 2. **How are dates stored?** SQLite has no type for them. Suggestion: as ISO texts, which its own functions read.
-3. **Before or after `PostgreSql`?** Suggestion: before. `query<T>`, `SqlValue` and the errors are the same, and can be settled without any network.
+3. **Before or after `PostgreSqlConnection`?** Suggestion: before. `query<T>` and the errors are the same, and can be settled without any network.
