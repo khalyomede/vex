@@ -19,6 +19,14 @@ Two functions: one gives a text to store, and the other checks a password agains
 - **The check always takes the same time**, as `equals` does on `Bytes`: see [HMAC](0007-hmac.md).
 - **The password is a [`Secret`](0034-secret.md).**
 
+## Refused already
+
+- **Making bcrypt texts.** It uses about 4 KiB of memory, so many passwords can be tried at the same time on special hardware. Most versions also ignore what comes after 72 bytes, without saying it. [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) keeps it for older systems that have neither Argon2 nor scrypt.
+
+## Not in this version
+
+- **Checking the bcrypt texts of an existing site** (`$2b$...`), which moves to Vex with its users. They cannot be converted without the passwords: each one is checked when its user logs in, then replaced by a new text. It can come with a real need, without breaking programs, since the text says its function. A password longer than 72 bytes then needs an answer that hides nothing.
+
 ## Questions
 
 1. **Which settings?** They have to be said somewhere: chosen by Vex and written in the README, or written in the code? "No hidden rules" speaks for the code, and most people do not know which numbers are safe.
