@@ -1,0 +1,70 @@
+One
+{"text":"a b","whole":-12,"part":4.5,"price":9.90,"box":true,"day":"2026-12-28","time":"14:30:15","start":"2026-12-28T14:30:15.500000","at":"2026-12-28T13:30:15Z","status":"Published","weekday":"Monday","port":8080,"site":"https://example.com/a?b=c"}
+{"text":"","whole":0,"part":1.0,"price":1,"box":false,"day":"0001-01-01","time":"14:30:00","start":"2026-12-28T14:30:00","at":"2026-12-28T11:30:15Z","status":"Draft","weekday":"Sunday","port":1,"site":"http://localhost"}
+The field "text" is missing.
+The field "text" is missing.
+The field "text" is there twice.
+The text "" of the field "whole" is not an Integer.
+The text "four" of the field "whole" is not an Integer.
+The text " 4" of the field "whole" is not an Integer.
+The text " 4" of the field "whole" is not an Integer.
+The text "9223372036854775808" of the field "whole" is not an Integer.
+The text "4,5" of the field "part" is not a Float.
+The text "1e3" of the field "price" is not a Decimal.
+The text "yes" of the field "box" is not a Boolean.
+The text "" of the field "box" is not a Boolean.
+The field "box" is there twice.
+The text "2026-02-30" of the field "day" is not a Date.
+The text "24:00" of the field "time" is not a Time.
+The text "14" of the field "time" is not a Time.
+The text "2026-12-28" of the field "start" is not a DateTime.
+The text "2026-12-28T14:30" of the field "at" is not an Instant.
+The text "draft" of the field "status" is not a variant of Status.
+The text "\"Draft\"" of the field "status" is not a variant of Status.
+The text "0" of the field "port" is not a Port.
+The text "example.com" of the field "site" is not a Url.
+Some
+{"text":"a b","whole":-12,"part":4.5,"price":9.90,"box":true,"day":"2026-12-28","time":"14:30:15","start":"2026-12-28T14:30:15.500000","at":"2026-12-28T13:30:15Z","status":"Published","port":8080,"site":"https://example.com/a?b=c"}
+{"text":null,"whole":null,"part":null,"price":null,"box":null,"day":null,"time":null,"start":null,"at":null,"status":null,"port":null,"site":null}
+{"text":null,"whole":null,"part":null,"price":null,"box":null,"day":null,"time":null,"start":null,"at":null,"status":null,"port":null,"site":null}
+{"text":null,"whole":null,"part":null,"price":null,"box":null,"day":null,"time":null,"start":null,"at":null,"status":null,"port":null,"site":null}
+{"text":" ","whole":null,"part":null,"price":null,"box":null,"day":null,"time":null,"start":null,"at":null,"status":null,"port":null,"site":null}
+{"text":null,"whole":null,"part":null,"price":null,"box":false,"day":null,"time":null,"start":null,"at":null,"status":null,"port":null,"site":null}
+{"text":null,"whole":null,"part":null,"price":null,"box":true,"day":null,"time":null,"start":null,"at":null,"status":null,"port":null,"site":null}
+The text "False" of the field "box" is not a Boolean.
+The field "whole" is there twice.
+The field "whole" is there twice.
+The text "x" of the field "whole" is not an Integer.
+The text "1430" of the field "time" is not a Time.
+The text "Closed" of the field "status" is not a variant of Status.
+Many
+{"text":["a b"],"whole":[-12],"price":[9.90],"day":["2026-12-28"],"status":["Published"],"site":["https://example.com/a?b=c"]}
+{"text":[],"whole":[],"price":[],"day":[],"status":[],"site":[]}
+{"text":["b","a","b"],"whole":[2,1],"price":[],"day":[],"status":[],"site":[]}
+{"text":["",""],"whole":[],"price":[],"day":[],"status":[],"site":[]}
+The text "" of the field "whole" is not an Integer.
+{"text":[],"whole":[],"price":[],"day":["2026-12-28","2026-12-29"],"status":["Draft","Published","Draft"],"site":[]}
+The text "Other" of the field "status" is not a variant of Status.
+{"text":[],"whole":[],"price":[1.50,1.5],"day":[],"status":[],"site":[]}
+Person
+{"fullName":"Ada","form":"contact","emails":["a@b.c","d@e.f"]}
+{"fullName":"Éloïse 🙂","form":"","emails":[]}
+The field "full-name" is missing.
+The field "full-name" is missing.
+{"fullName":"Ada=Lovelace","form":"=","emails":[]}
+{"fullName":"Ada","form":"contact","emails":[]}
+{"fullName":"a\r\nb\"c","form":"x","emails":[]}
+The body is not a form: a % is not followed by two hexadecimal digits.
+The body is not a form: a % is not followed by two hexadecimal digits.
+The body is not a form: a % is not followed by two hexadecimal digits.
+The body is not a form: a % is not followed by two hexadecimal digits.
+The field "full-name" is not a UTF-8 text.
+The field "full-name" is not a UTF-8 text.
+The field "other" is not a UTF-8 text.
+The name of a field is not a UTF-8 text.
+The field "a\"b\n" is not a UTF-8 text.
+Box
+{"value":1,"other":2}
+{"value":1,"other":null}
+The field "the value" is missing.
+exit 0

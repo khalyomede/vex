@@ -102,6 +102,11 @@
    (an object; first_name: String json "firstName" gives another key). Unknown keys are
    left out; any other type is refused while compiling (json_refusal). Each JsonError says
    where, like $.books[2].title, or the line and column of a JsonSyntaxError.
+   Forms: request.form<Upload>() reads the body of an HttpRequest into a type, a field at a
+   time (Result<Upload, FormError>), with the files it sends, each a FormFile. The library
+   cuts the body (FormBody, in src/library) and has a function for the type of each field
+   (FormValue), which the function made here calls (form_read). name: String form "full-name"
+   gives a field another name there, and any other type is refused (form_refusal).
    Random, from the system's secure source: integer and decimal (with scale =; a Result,
    EmptyRangeError for a range with no value), boolean, bytes (a Result,
    NegativeLengthError for a length below 0), pick (Maybe) and shuffle.
@@ -1123,6 +1128,7 @@ type type_decl = {
   fields : (string * pos * type_expr) list;
   json_keys : (string * string * pos) list;  (* first_name: String json "firstName": field, key, where *)
   sql_names : (string * string * pos) list;  (* pages: Integer sql "page_count": the same, for its column *)
+  form_names : (string * string * pos) list;  (* name: String form "full-name": the same, for a form *)
 }
 
 (* One function a contract promises: async log(message: String): Result<Nothing, OutputError> *)
@@ -1155,6 +1161,7 @@ type program = {
   funcs : func list;
   main : stmt list;
   main_end : pos;
+  reads_forms : bool;  (* it calls request.form<Upload>(): see with_built_in_types *)
 }
 
 let keywords =
@@ -1197,7 +1204,7 @@ let stmt_range = function
 (* ---------- Parser (recursive descent) ---------- *)
 
 let parse (toks : (token * pos) array) : program =
-  let p = ref 0 in
+  let p = ref 0 and reads_forms = ref false in
   let peek () = fst toks.(!p) in
   let peek2 () = if !p + 1 < Array.length toks then fst toks.(!p + 1) else Eof in
   let peek3 () = if !p + 2 < Array.length toks then fst toks.(!p + 2) else Eof in
@@ -1401,6 +1408,7 @@ let parse (toks : (token * pos) array) : program =
         expect_sym ">";
         expect_sym "(";
         let args = args () in
+        if member = "form" then reads_forms := true;
         chained args (Method_of (e, member, List.rev !targs, args))
       end
       else chained [] (Field (e, member))
@@ -1955,7 +1963,13 @@ let parse (toks : (token * pos) array) : program =
     let tparams_decl = type_params () in
     let implements = implement_list () in
     expect_sym "{";
-    let fields = ref [] and json_keys = ref [] and sql_names = ref [] in
+    let fields = ref [] and json_keys = ref [] and sql_names = ref [] and form_names = ref [] in
+    (* What each word gives, how it is named when it holds a ${...}, and what to write. *)
+    let named = function
+      | "json" -> (json_keys, "the field's key in JSON", "A JSON key", "key")
+      | "sql" -> (sql_names, "the name of the field's column", "The name of a column", "name")
+      | _ -> (form_names, "the name of the field in a form", "The name of a field in a form", "name")
+    in
     while peek () <> Sym "}" do
       let fpos = here () in
       let fname = ident () in
@@ -1963,39 +1977,42 @@ let parse (toks : (token * pos) array) : program =
         fail (here ()) (sprintf "The field \"%s\" needs a type. Write: %s: Type" fname fname);
       advance ();
       fields := (fname, fpos, type_expr ()) :: !fields;
-      (* first_name: String json "firstName": the field's key in JSON, and sql "first_name", the
-         name of its column. With json: String, it is the next field, named json. *)
+      (* first_name: String json "firstName": the field's key in JSON, sql "first_name", the
+         name of its column, and form "first-name", its name in a form. With json: String, it is
+         the next field, named json. *)
       let rec other_names () =
         match (peek (), peek2 ()) with
-        | Ident ("json" | "sql"), Sym ":" when (match peek3 () with Text_lit _ -> false | _ -> true) -> ()
-        | Ident (("json" | "sql") as word), Text_lit parts ->
-            let names = if word = "json" then json_keys else sql_names in
+        | Ident ("json" | "sql" | "form"), Sym ":" when (match peek3 () with Text_lit _ -> false | _ -> true) -> ()
+        | Ident (("json" | "sql" | "form") as word), Text_lit parts ->
+            let names, _, what, _ = named word in
             advance ();
             let kpos = here () in
             advance ();
             let name =
-              String.concat ""
-                (List.map
-                   (function
-                     | Lit s -> s
-                     | Interp _ -> fail kpos (sprintf "%s is written as it is, without ${...}." (if word = "json" then "A JSON key" else "The name of a column")))
-                   parts)
+              String.concat "" (List.map (function Lit s -> s | Interp _ -> fail kpos (sprintf "%s is written as it is, without ${...}." what)) parts)
             in
             if List.exists (fun (f, _, _) -> f = fname) !names then fail kpos (sprintf "%s is written twice for the field \"%s\"." word fname);
             names := (fname, name, kpos) :: !names;
             other_names ()
-        | Ident (("json" | "sql") as word), _ ->
-            fail (here ())
-              (sprintf "%s gives %s, written as a text: %s: Type %s \"%s\"" word
-                 (if word = "json" then "the field's key in JSON" else "the name of the field's column")
-                 fname word (if word = "json" then "key" else "name"))
+        | Ident (("json" | "sql" | "form") as word), _ ->
+            let _, gives, _, example = named word in
+            fail (here ()) (sprintf "%s gives %s, written as a text: %s: Type %s \"%s\"" word gives fname word example)
         | _ -> ()
       in
       other_names ();
       if peek () = Sym "," then fail (here ()) "Fields are written one per line, with no ','."
     done;
     expect_sym "}";
-    { tdname; tdpos; tparams_decl; implements; fields = List.rev !fields; json_keys = List.rev !json_keys; sql_names = List.rev !sql_names }
+    {
+      tdname;
+      tdpos;
+      tparams_decl;
+      implements;
+      fields = List.rev !fields;
+      json_keys = List.rev !json_keys;
+      sql_names = List.rev !sql_names;
+      form_names = List.rev !form_names;
+    }
   in
   (* contract Logger { async log(message: String): Result<Nothing, OutputError> }:
      one function per line, written like a function without its receiver and body. *)
@@ -2060,6 +2077,7 @@ let parse (toks : (token * pos) array) : program =
     funcs = List.rev !funcs;
     main = List.rev !main;
     main_end = here ();
+    reads_forms = !reads_forms;
   }
 
 (* ---------- The typed tree ----------
@@ -2528,8 +2546,8 @@ let utf8_text s = if String.is_valid_utf_8 s && not (String.contains s '\000') t
 let hex_digit c =
   match c with '0' .. '9' -> Char.code c - 48 | 'a' .. 'f' -> Char.code c - 87 | 'A' .. 'F' -> Char.code c - 55 | _ -> -1
 
-(* A part of a URL decoded: %XX, and + as a space in a query; None when it is not valid, or not UTF-8. *)
-let url_decode s plus =
+(* A part of a URL decoded: %XX, and + as a space in a query; None when it is not valid. *)
+let url_bytes s plus =
   let n = String.length s and b = Buffer.create (String.length s) in
   let rec go i =
     if i >= n then true
@@ -2546,7 +2564,10 @@ let url_decode s plus =
       | '+' when plus -> Buffer.add_char b ' '; go (i + 1)
       | c -> Buffer.add_char b c; go (i + 1)
   in
-  if go 0 then utf8_text (Buffer.contents b) else None
+  if go 0 then Some (Buffer.contents b) else None
+
+(* The same as a text: None when it is not UTF-8 too. *)
+let url_decode s plus = Option.bind (url_bytes s plus) utf8_text
 
 (* Where the first character of s that p wants is, from i: at the end when there is none. *)
 let index_from s i p = Option.value ~default:(String.length s) (String.find_first_index p ~start:i s)
@@ -3196,18 +3217,22 @@ let sql_types =
     "PostgreSqlTransaction"; "PostgreSqlTransactionError"; "SqlTransactionEndedError"; "SqlTransactionOutcome"; "SqlCommit"; "SqlRollback";
     "Sqlite"; "SqliteTransaction"; "SqliteQueryError"; "SqliteExecuteError"; "SqliteTransactionError"; "SqliteBusyError" ]
 
+(* The same for forms: a file sent by one, and why one cannot be read. *)
+let form_types =
+  [ "FormFile"; "FormError"; "FormContentTypeError"; "FormSyntaxError"; "FormNotUtf8Error"; "FormMissingFieldError"; "FormDuplicateFieldError"; "FormTypeError"; "FormValueError" ]
+
 let builtin_types =
   [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Url"; "UrlScheme"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
-  @ date_names @ sql_types @ error_types @ List.map fst builtin_unions
+  @ date_names @ sql_types @ form_types @ error_types @ List.map fst builtin_unions
 
 let importable =
   [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Url"; "UrlScheme"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
-  @ date_names @ sql_types @ error_types @ List.map fst builtin_unions
+  @ date_names @ sql_types @ form_types @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
 let () =
   let declared =
-    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Port"; "Url"; "UrlScheme"; "Tcp"; "SqlDirection" ]
+    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Port"; "Url"; "UrlScheme"; "Tcp"; "SqlDirection"; "FormFile" ]
     @ List.filter (fun n -> n <> "Instant") date_names
   in
   built_in_type := (fun n -> List.mem n builtin_types || List.mem n importable);
@@ -3220,7 +3245,7 @@ let field t n = (n, no_pos, { tname = t; targs = []; tpos = no_pos; tfunc = None
    client starts with a WebSocketRequest. *)
 let websocket_types : type_decl list =
   List.map
-    (fun (n, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields; json_keys = []; sql_names = [] })
+    (fun (n, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields; json_keys = []; sql_names = []; form_names = [] })
     [
       ("WebSocketText", [ field "String" "text" ]);
       ("WebSocketBytes", [ field "Bytes" "bytes" ]);
@@ -3240,7 +3265,7 @@ let websocket_message : union_decl =
 
 (* The same for a Tcp, where to connect. *)
 let tcp_types : type_decl list =
-  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Port" "port" ]; json_keys = []; sql_names = [] } ]
+  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Port" "port" ]; json_keys = []; sql_names = []; form_names = [] } ]
 
 (* Whether a program imports one of the built-in names starting like this. *)
 let imports_some prefix imports = List.exists (fun (m, n, _) -> m = "vex" && String.starts_with ~prefix n) imports
@@ -3250,7 +3275,7 @@ let imports_some prefix imports = List.exists (fun (m, n, _) -> m = "vex" && Str
    times and periods are checked when they are made (see infer_desc). *)
 let date_types : type_decl list =
   List.map
-    (fun (n, implements, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements; fields; json_keys = []; sql_names = [] })
+    (fun (n, implements, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements; fields; json_keys = []; sql_names = []; form_names = [] })
     [
       ("Date", [], [ field "Integer" "year"; field "Month" "month"; field "Integer" "day" ]);
       ("Time", [], [ field "Integer" "hour"; field "Integer" "minute"; field "Integer" "second"; field "Integer" "microsecond" ]);
@@ -3265,7 +3290,7 @@ let date_types : type_decl list =
    they are made. *)
 let address_types : type_decl list =
   List.map
-    (fun (n, value) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field value "value" ]; json_keys = []; sql_names = [] })
+    (fun (n, value) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field value "value" ]; json_keys = []; sql_names = []; form_names = [] })
     [ ("Port", "Integer"); ("Url", "String") ]
 
 (* Whether every program has this type, declared by vexc: it takes no functions. *)
@@ -3301,7 +3326,8 @@ let date_messages : func list =
    A program that imports one of them is checked with those files, as if they were its own,
    so its C, --run and the playground need nothing more for them. Those that connect to a
    database are left out of a program that only writes queries, and those of the other
-   database from one that uses one (see database_of). What a program may not
+   database from one that uses one (see part_of). Those of forms are for a program that reads
+   one, even when it names none of them. What a program may not
    do with these types is said where it would: make one from its fields, or read them (see
    made_by_functions), give them functions, or name those that are not importable. *)
 
@@ -3312,33 +3338,35 @@ let in_library (pos : pos) = String.starts_with ~prefix:"vex:" pos.file
 (* The types that only the others use, like SqlPart, have a name a program is told nothing
    about, and could want for itself: they get another one, that no program can declare, since
    the name of a type has no _. *)
-let inner_name name = if List.mem_assoc name Runtime.library && not (List.mem name sql_types) then "Vex_" ^ name else name
+let inner_name name = if List.mem_assoc name Runtime.library && not (List.mem name sql_types || List.mem name form_types) then "Vex_" ^ name else name
 
 (* How a transaction ends, with a value of the program, which makes them and reads them. *)
 let transaction_ends = [ "SqlTransactionOutcome"; "SqlCommit"; "SqlRollback" ]
 
-(* What needs each file: one database, both of them, or queries, which need none. *)
-let database_of name =
-  if String.starts_with ~prefix:"PostgreSql" name then `Postgresql
+(* What needs each file: forms, one database, both of them, or queries, which need none. *)
+let part_of name =
+  if String.starts_with ~prefix:"Form" name then `Forms
+  else if String.starts_with ~prefix:"PostgreSql" name then `Postgresql
   else if String.starts_with ~prefix:"Sqlite" name then `Sqlite
   else if String.ends_with ~suffix:"Error" name || List.mem name transaction_ends || name = "SqlDeadline" then `Both
   else `None
 
-let library_of database =
+let library_of part =
   let parsed (name, text) =
     parse (Array.map (fun (token, pos) -> ((match token with Ident n -> Ident (inner_name n) | t -> t), pos)) (lex (library_file name) text))
   in
-  lazy (List.map parsed (List.filter (fun (name, _) -> database_of name = database) Runtime.library))
+  lazy (List.map parsed (List.filter (fun (name, _) -> part_of name = part) Runtime.library))
 
 let query_library = library_of `None
 let connection_library = library_of `Both
 let postgresql_library = library_of `Postgresql
 let sqlite_library = library_of `Sqlite
+let form_library = library_of `Forms
 
 (* Whether n is one of these types, those that are not importable too. An enumerable, a
-   contract and an error have nothing to hide: they are like those of the program. *)
+   contract, an error and a FormFile have nothing to hide: they are like those of the program. *)
 let is_library_type =
-  let hides n = n <> "SqlDirection" && n <> "SqlValue" && not (String.ends_with ~suffix:"Error" n || List.mem n transaction_ends) in
+  let hides n = n <> "SqlDirection" && n <> "SqlValue" && n <> "FormFile" && not (String.ends_with ~suffix:"Error" n || List.mem n transaction_ends) in
   let names = List.filter hides (List.map (fun (n, _) -> inner_name n) Runtime.library) in
   fun n -> List.mem n names
 
@@ -3356,15 +3384,16 @@ let with_library library (p : program) =
 let built_in_pos (pos : pos) = pos == no_pos || in_library pos
 
 (* A checked program with the types built in like declared ones: those of dates and times, Port, Url,
-   and those of WebSockets, of Tcp, of SQL queries and of databases when it imports them. *)
+   and those of WebSockets, of Tcp, of SQL queries, of databases and of forms when it uses them. *)
 let with_built_in_types (p : program) =
-  let uses database = List.exists (fun (m, n, _) -> m = "vex" && List.mem n sql_types && database_of n = database) p.imports in
+  let uses part = List.exists (fun (m, n, _) -> m = "vex" && List.mem n sql_types && part_of n = part) p.imports in
   let postgresql = uses `Postgresql and sqlite = uses `Sqlite in
   let database = postgresql || sqlite || uses `Both in
   let p = if database || imports_some "Sql" p.imports then with_library query_library p else p in
   let p = if database then with_library connection_library p else p in
   let p = if postgresql then with_library postgresql_library p else p in
   let p = if sqlite then with_library sqlite_library p else p in
+  let p = if p.reads_forms || imports_some "Form" p.imports then with_library form_library p else p in
   let p = { p with types = p.types @ date_types @ address_types; funcs = p.funcs @ date_messages } in
   let p = if postgresql || imports_some "Tcp" p.imports then { p with types = p.types @ tcp_types } else p in
   if imports_some "WebSocket" p.imports then { p with unions = p.unions @ [ websocket_message ]; types = p.types @ websocket_types } else p
@@ -3938,6 +3967,10 @@ let library_methods =
     (T_sqlite "SqliteAnswer", "float", [ ("row", T_integer); ("column", T_integer) ], T_float);
     (T_sqlite "SqliteAnswer", "bytes", [ ("row", T_integer); ("column", T_integer) ], T_bytes);
     (T_bytes, "to_pbkdf2_sha256", [ ("salt", T_bytes); ("rounds", T_integer) ], T_bytes);
+    (* What a form holds: its letters from A to Z in lowercase, and a name or a text that was
+       written for a URL, with + for a space: Maybe.None when two digits do not follow a %. *)
+    (T_bytes, "to_lowercase", [], T_bytes);
+    (T_bytes, "from_url", [], T_maybe T_bytes);
     (* For places and lengths in bytes, which are never too large. *)
     (T_integer, "increased", [ ("by", T_integer) ], T_integer);
     (T_integer, "decreased", [ ("by", T_integer) ], T_integer);
@@ -4807,6 +4840,59 @@ let sql_name (u : unions) n f =
   Option.bind (Hashtbl.find_opt u.types n) (fun d ->
       List.find_map (fun (g, name, _) -> if g = f then Some name else None) d.sql_names)
 
+(* ---------- Forms ----------
+
+   request.form<Upload>() reads a form into a type of the program, field by field: see FormBody
+   in src/library, which cuts the body, and form_read in the checker, which calls the function
+   of FormValue for the type of each field. *)
+
+(* The function of FormValue that reads a value of this type, when a field of a form can be one. *)
+let form_kind = function
+  | T_string -> Some "string"
+  | T_integer -> Some "integer"
+  | T_float -> Some "float"
+  | T_decimal -> Some "decimal"
+  | T_boolean -> Some "boolean"
+  | T_instant -> Some "instant"
+  | T_enum _ -> Some "variant"
+  | T_user ("FormFile", []) -> Some "file"
+  | t when t = t_date -> Some "date"
+  | t when t = t_time -> Some "time"
+  | t when t = t_date_time -> Some "date_time"
+  | t when t = t_port -> Some "port"
+  | t when t = t_url -> Some "url"
+  | _ -> None
+
+let form_hint =
+  "A form holds String, FormFile, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, Port, Url, enumerables, and a Maybe or a List of one of them."
+
+(* Why no field of a form is read into this type, or None when one can be. With [any], a type
+   parameter may stand for a type that can. *)
+let form_refusal ?(any = false) t =
+  match t with
+  | T_list T_boolean -> Some "Browsers do not send a box that is not checked, so a List<Boolean> would lose it: give each box its own name, and its own Boolean."
+  | T_secret _ -> Some "The body of the request holds the text anyway: read a String, then write Secret(value = ...)."
+  | T_maybe (T_param p) | T_list (T_param p) | T_param p -> if any then None else Some (sprintf "%s stands for any type, and a form needs the type itself." p)
+  | T_maybe t | T_list t | t -> if form_kind t <> None then None else Some form_hint
+
+(* The fields of a type that a form is read into, or why it cannot be. *)
+let form_fields (u : unions) t =
+  match t with
+  | T_param p -> Error (sprintf "%s stands for any type, and a form needs the type itself, to know its fields." p)
+  | T_user (n, args) when not (is_library_type n || is_given_type n) -> (
+      match fields_of_t u n args with
+      | [] -> Error (sprintf "%s has no fields, so nothing of the form would be read." (show_ty t))
+      | fields -> (
+          match List.find_map (fun (f, ft) -> Option.map (fun why -> (f, ft, why)) (form_refusal ft)) fields with
+          | Some (f, ft, why) -> Error (sprintf "%s cannot be read from a form: its field \"%s\" is %s.\n%s" (show_ty t) f (with_article (show_ty ft)) why)
+          | None -> Ok (n, fields)))
+  | _ -> Error (sprintf "A form is read into a type of yours, with a field for each of its fields, but this is %s." (with_article (show_ty t)))
+
+(* The name of a field in a form: its own, unless its type gives another one with form "...". *)
+let form_name (u : unions) n f =
+  Option.value ~default:f
+    (Option.bind (Hashtbl.find_opt u.types n) (fun d -> List.find_map (fun (g, name, _) -> if g = f then Some name else None) d.form_names))
+
 (* A name between quotes, like SqlCode.quoted in the library. *)
 let sql_quoted name = "\"" ^ String.concat "\"\"" (String.split_on_char '"' name) ^ "\""
 
@@ -5003,6 +5089,30 @@ let check_types (u : unions) (types : type_decl list) (decls : union_decl list) 
              | Some other -> fail kpos (sprintf "The fields \"%s\" and \"%s\" of %s have the same column, \"%s\". Give each its own." other f d.tdname name)
              | None -> ());
             columns := Names.add name f !columns)
+          d.fields;
+      (* form "full-name": the same rules, for what a field of a form is read into. *)
+      if d.form_names <> [] && is_error_decl d then
+        (let _, _, kpos = List.hd d.form_names in
+         fail kpos (sprintf "%s is an error, so no form is read into it: its fields have no name there." d.tdname));
+      List.iter
+        (fun (f, name, kpos) ->
+          if name = f then
+            fail kpos (sprintf "The field \"%s\" is already named \"%s\" in a form, its own name: remove form \"%s\"." f name name);
+          if name = "" then fail kpos "Browsers do not send a field with no name, so it cannot be empty.";
+          let t = List.assoc f fields in
+          Option.iter
+            (fun why -> fail kpos (sprintf "The field \"%s\" is %s, which is never read from a form, so it has no name there.\n%s" f (with_article (show_ty t)) why))
+            (form_refusal ~any:true t))
+        d.form_names;
+      let sent = ref Names.empty and sent_as = found_in (List.map (fun (f, name, kpos) -> (f, (name, kpos))) d.form_names) in
+      if d.form_names <> [] then
+        List.iter
+          (fun (f, fpos, _) ->
+            let name, kpos = Option.value ~default:(f, fpos) (sent_as f) in
+            (match Names.find_opt name !sent with
+             | Some other -> fail kpos (sprintf "The fields \"%s\" and \"%s\" of %s have the same name in a form, \"%s\". Give each its own." other f d.tdname name)
+             | None -> ());
+            sent := Names.add name f !sent)
           d.fields)
     types;
   stop_on_errors ();
@@ -5348,7 +5458,7 @@ let value_functions ctx t =
   let compared = match t with T_enum _ | T_user _ | T_oneof _ -> [ "equals" ] | _ -> [] in
   let json =
     (if json_refusal ctx.unions t = None then [ "to_json" ] else [])
-    @ match t with T_string -> [ "parse_json" ] | T_http_request | T_http_response -> [ "json" ] | _ -> []
+    @ match t with T_string -> [ "parse_json" ] | T_http_request -> [ "json"; "form" ] | T_http_response -> [ "json" ] | _ -> []
   in
   declared_ones @ built_in @ compared @ json
 
@@ -6685,9 +6795,22 @@ and infer_desc ctx env e : Typed.desc * ty =
           (match json_refusal ctx.unions t with Some why -> fail te.tpos (why ^ "\n" ^ json_hint) | None -> ());
           (Typed.Method (read, m, []), T_result (t, T_union (if m = "json" then "JsonBodyError" else "JsonError")))
       | _ -> fail e.pos (sprintf "%s reads one type, written after its name: %s" m example))
+  (* request.form<Upload>(): the body read as a form, into the type written. *)
+  | Method_of (receiver, "form", targs, args) -> (
+      let read = infer ctx env receiver in
+      (match read.ty with
+       | T_http_request -> ()
+       | T_async t -> await_first env receiver t
+       | t -> fail e.pos (sprintf "form reads the body of an HttpRequest, but this is %s." (with_article (show_ty t))));
+      let (_ : string -> expr) = named_args e.pos "form" [] args in
+      match targs with
+      | [ te ] ->
+          let made = form_read ctx e.pos te.tpos read (resolve ctx.unions te) in
+          (made.desc, made.ty)
+      | _ -> fail e.pos "form reads one type, written after its name: request.form<Upload>()")
   | Method_of (_, m, _, _) ->
       fail e.pos
-        (did_you_mean m [ "parse_json"; "json" ] @@ sprintf "%s takes no type written after its name: only parse_json<Type>() and json<Type>() do. The types of other functions come from their arguments, or from where the value goes." m)
+        (did_you_mean m [ "parse_json"; "json"; "form" ] @@ sprintf "%s takes no type written after its name: only parse_json<Type>(), json<Type>() and form<Type>() do. The types of other functions come from their arguments, or from where the value goes." m)
   | Method (receiver, m, args) -> (
       let before = !place in
       let value = infer ctx env receiver in
@@ -6730,6 +6853,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       | T_string when m = "parse_json" ->
           fail e.pos "parse_json reads the text into a type, written after its name: text.parse_json<Book>()"
       | T_http_request when m = "json" -> fail e.pos "json reads the body into a type, written after its name: request.json<Book>()"
+      | T_http_request when m = "form" -> fail e.pos "form reads the body into a type, written after its name: request.form<Upload>()"
       | T_http_response when m = "json" -> fail e.pos "json reads the body into a type, written after its name: response.json<Book>()"
       | T_user ("SqlColumn", _) when m = "equals" ->
           fail e.pos (sprintf "The database compares a column, row by row, so this is not a Boolean but a condition: %s.is(value = ...)" (written_value receiver))
@@ -7224,6 +7348,48 @@ and row_reader ctx pos database row : Typed.expr * Typed.expr =
   ( typed pos (T_list (T_user (inner_name (database ^ "Column"), []))) (Typed.List_lit listed),
     typed pos (T_func (false, l_params, l_ret)) (Typed.Lambda { l_async = false; l_params; l_ret; l_body; l_captures = [] }) )
 
+(* request.form<Upload>(): the library reads the fields that have these names, then calls the
+   function made here, which reads each field of the type from them, one after the other. *)
+and form_read ctx pos type_pos (request : Typed.expr) made : Typed.expr =
+  let u = ctx.unions in
+  let n, fields = match form_fields u made with Ok found -> found | Error why -> fail type_pos why in
+  let text s = typed pos T_string (Typed.Text [ Typed.Lit s ]) and var n t = typed pos t (Typed.Var n) in
+  let boolean b = typed pos T_boolean (Typed.Variant ("Boolean", (if b then "True" else "False"), None)) in
+  let lambda l_params l_ret l_body = typed pos (T_func (false, l_params, l_ret)) (Typed.Lambda { l_async = false; l_params; l_ret; l_body; l_captures = [] }) in
+  let error = T_union "FormError" and body = ("body", T_user (inner_name "FormBody", [])) and part = ("part", T_user (inner_name "FormPart", [])) in
+  let given (n, t) = var n t in
+  (* The function that reads a part of the body into a value of this type. *)
+  let reader t =
+    let kind = Option.get (form_kind t) in
+    let read =
+      match t with
+      (* A variant is read like in JSON, where it is a text too. *)
+      | T_enum enum ->
+          let written = ("text", T_string) and l_ret = T_result (t, T_union "JsonError") in
+          let from_json = lambda [ written ] l_ret [ Typed.Return (pos, typed pos l_ret (Typed.Method (given written, "parse_json", []))) ] in
+          library_call ctx pos "FormValue" kind [ t ] [ given part; text enum; from_json ]
+      | _ -> library_call ctx pos "FormValue" kind [] (if kind = "file" then [ given body; given part ] else [ given part ])
+    in
+    lambda [ body; part ] (T_result (t, error)) [ Typed.Return (pos, typed pos (T_result (t, error)) read.desc) ]
+  in
+  let names = List.map (fun (f, _) -> text (form_name u n f)) fields in
+  let steps =
+    List.mapi
+      (fun i ((_, t), name) ->
+        let how, held = match t with T_maybe held -> ("maybe", held) | T_list held -> ("all", held) | T_boolean -> ("box", t) | t -> ("one", t) in
+        let found =
+          library_call ctx pos "FormBody" how
+            (if how = "box" then [] else [ held ])
+            ([ given body; name ] @ if how = "box" then [] else [ boolean (form_kind held = Some "file"); reader held ])
+        in
+        Typed.Variable (sprintf "field_%d" i, pos, typed pos t (Typed.Try found)))
+      (List.combine fields names)
+  in
+  let record = typed pos made (Typed.Record (n, List.mapi (fun i (f, t) -> { Typed.arg_name = f; value = var (sprintf "field_%d" i) t }) fields)) in
+  let l_ret = T_result (made, error) in
+  let make = lambda [ body ] l_ret (steps @ [ Typed.Return (pos, typed pos l_ret (Typed.Variant ("Result", "Ok", Some record))) ]) in
+  library_call ctx pos "FormBody" "into" [ made ] [ request; typed pos (T_list T_string) (Typed.List_lit names); make ]
+
 (* The type of the rows that e gives, found from where it goes: e is a call of f, which has
    them as its last type parameter. None when it cannot go there, which is said elsewhere. *)
 and sql_row ctx env (e : expr) (f : Typed.func) callee known : ty option =
@@ -7302,7 +7468,7 @@ and sql_method ctx env (e : expr) callee (value : Typed.expr) m args : Typed.des
           (match List.assoc (List.hd f.type_params) found with
            | T_param "..." -> (Typed.Nothing_value, T_async (subst found f.ret))
            | row ->
-               let columns, to_row = row_reader ctx e.pos (if database_of n = `Sqlite then "Sqlite" else "PostgreSql") row in
+               let columns, to_row = row_reader ctx e.pos (if part_of n = `Sqlite then "Sqlite" else "PostgreSql") row in
                call ~ret:(T_async f.ret) found (given @ [ { Typed.arg_name = "columns"; value = columns }; { arg_name = "to_row"; value = to_row } ]))
       | "SqlColumn", ("contains" | "starts_with"), [ _; _; held ] when held <> T_string ->
           fail e.pos (sprintf "%s looks inside a text, but this column holds %s." m (with_article (show_ty held)))
@@ -9441,6 +9607,7 @@ let load (main_path : string) : program =
     types = List.concat_map (fun (p : program) -> p.types) all;
     contracts = List.concat_map (fun (p : program) -> p.contracts) all;
     funcs = List.concat_map (fun (p : program) -> p.funcs) all;
+    reads_forms = List.exists (fun (p : program) -> p.reads_forms) all;
   }
 
 (* ---------- Formatting ---------- *)
@@ -11084,6 +11251,8 @@ let builtin_method rv m av =
       match found_in av "rounds" with
       | Some (V_int rounds) -> v_bytes (Bytes.unsafe_to_string (pbkdf2_sha256 ~password:a (Bytes.of_string (held_text (bytes_arg av "salt"))) (Int64.to_int rounds)))
       | _ -> failwith "rounds")
+  | V_bytes a, "to_lowercase" -> v_bytes (String.lowercase_ascii (held_text a))
+  | V_bytes a, "from_url" -> (match url_bytes (held_text a) true with Some b -> V_some (v_bytes b) | None -> V_none)
   | V_bytes a, "to_hmac_sha256" -> v_bytes (Bytes.unsafe_to_string (hmac_sha256 ~key:(bytes_arg av "key") a.h_block.b_data a.h_length))
   | V_bytes a, "to_string" ->
       let a = held_text a in

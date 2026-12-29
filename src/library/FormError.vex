@@ -1,0 +1,20 @@
+module vex
+
+from vex import FormContentTypeError
+from vex import FormDuplicateFieldError
+from vex import FormMissingFieldError
+from vex import FormNotUtf8Error
+from vex import FormSyntaxError
+from vex import FormTypeError
+from vex import FormValueError
+
+// Why a form is not read into a type.
+union FormError {
+    FormContentTypeError
+    FormSyntaxError
+    FormNotUtf8Error
+    FormMissingFieldError
+    FormDuplicateFieldError
+    FormTypeError
+    FormValueError
+}

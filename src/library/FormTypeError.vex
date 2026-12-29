@@ -1,0 +1,13 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// A file came for a text, or a text for a file.
+type FormTypeError implements Error {
+    reason: String
+}
+
+function (error: FormTypeError) message(): String {
+    return error.reason
+}

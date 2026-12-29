@@ -1,0 +1,355 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import FormError
+from vex import FormFile
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Url
+
+// Forms with files, as browsers and curl send them. Each line of a body ends with \r\n here.
+type Upload {
+    title: String
+    photo: FormFile
+}
+
+type Album {
+    title: Maybe<String>
+    cover: Maybe<FormFile>
+    photos: List<FormFile>
+}
+
+type Note {
+    text: String
+    pages: Maybe<Integer>
+    done: Boolean
+}
+
+function (file: FormFile) told(): String {
+    variable name: String = file.sent_name.to_json()
+
+    variable type_name: String = match file.sent_type {
+        Maybe.Some(type_name: String) -> type_name
+        Maybe.None -> "no type"
+    }
+
+    variable content: String = file.content.to_hex()
+
+    return "${name} (${type_name}): ${content}"
+}
+
+type Sent {
+    content_type: String
+    body: Bytes
+}
+
+// A body written on several lines, whose content type says the boundary.
+function Sent.text(content_type: String, text: String): Sent {
+    variable line_break: String = """
+
+
+        """
+
+    variable no_line: Bytes = Bytes(value = [])
+
+    variable lines: Bytes = text.split(separator = line_break).aggregate(
+        start = no_line,
+        with = function (line: String, all: Bytes): Bytes {
+            return all.append(value = line.to_bytes()).append(value = Bytes(value = [13, 10]))
+        }
+    )
+
+    return Sent(content_type = content_type, body = lines)
+}
+
+function (sent: Sent) request(): HttpRequest {
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = sent.body)
+
+    return match bare.with_header(name = HttpHeader.ContentType, value = sent.content_type) {
+        Result.Ok(request: HttpRequest) -> request
+        Result.Error -> bare
+    }
+}
+
+function (sent: Sent) upload(): String {
+    return match sent.request().form<Upload>() {
+        Result.Ok(upload: Upload) -> [upload.title, upload.photo.told()].join(separator = " | ")
+        Result.Error(error: FormError) -> error.message()
+    }
+}
+
+function (sent: Sent) album(): String {
+    variable album: Album = match sent.request().form<Album>() {
+        Result.Ok(album: Album) -> album
+        Result.Error(error: FormError) -> {
+            return error.message()
+        }
+    }
+
+    variable title: String = match album.title {
+        Maybe.Some(title: String) -> title
+        Maybe.None -> "no title"
+    }
+
+    variable cover: String = match album.cover {
+        Maybe.Some(cover: FormFile) -> cover.told()
+        Maybe.None -> "no cover"
+    }
+
+    variable photos: String = album.photos.map(with = function (photo: FormFile): String {
+        return photo.told()
+    }).join(separator = ", ")
+
+    return "${title} | ${cover} | [${photos}]"
+}
+
+function (sent: Sent) note(): String {
+    return match sent.request().form<Note>() {
+        Result.Ok(note: Note) -> note.to_json()
+        Result.Error(error: FormError) -> error.message()
+    }
+}
+
+variable chrome: Sent = Sent.text(content_type = "multipart/form-data; boundary=----WebKitFormBoundaryx3ZkPq1", text = """
+    ------WebKitFormBoundaryx3ZkPq1
+    Content-Disposition: form-data; name="title"
+
+    Dune
+    ------WebKitFormBoundaryx3ZkPq1
+    Content-Disposition: form-data; name="photo"; filename="photo.png"
+    Content-Type: image/png
+
+    PNG
+    ------WebKitFormBoundaryx3ZkPq1--
+    """)
+
+variable firefox: Sent = Sent.text(content_type = "multipart/form-data; boundary=----geckoformboundary7d3b", text = """
+    ------geckoformboundary7d3b
+    Content-Disposition: form-data; name="photo"; filename="été %22 🙂.png"
+    Content-Type: application/octet-stream
+
+
+    ------geckoformboundary7d3b
+    Content-Disposition: form-data; name="title"
+
+
+    ------geckoformboundary7d3b--
+    """)
+
+variable curl: Sent = Sent.text(content_type = "multipart/form-data; boundary=------------------------RhUFdZrNwddWFC0NTTaJzJ", text = """
+    --------------------------RhUFdZrNwddWFC0NTTaJzJ
+    Content-Disposition: form-data; name="title"
+
+    a
+
+    b
+    --------------------------RhUFdZrNwddWFC0NTTaJzJ
+    Content-Disposition: form-data; name="photo"; filename="../../etc/passwd"
+    Content-Type: text/plain
+
+    --------------------------RhUFdZrNwddWFC0NTTaJz
+    --------------------------RhUFdZrNwddWFC0NTTaJzJ--
+    """)
+
+// Other programs write it in other ways: names without quotes or in another case, spaces, other
+// parameters, a boundary between quotes, and what is not read, like filename*.
+variable others: Sent = Sent.text(content_type = """
+    Multipart/Form-Data ; charset=utf-8; Boundary="a b;c"
+    """, text = """
+    --a b;c
+    content-type:   text/html; charset=utf-8
+    CONTENT-DISPOSITION:Form-Data;name=photo ;  FileName="C:\dir\photo.png"; filename*=utf-8''other.png
+    Content-Transfer-Encoding: Binary
+    X-Other: 1
+
+    1
+    --a b;c
+    Content-Type: text/plain
+    Content-Disposition: form-data; name=title; other=";"
+
+    Dune
+    --a b;c--
+    """)
+
+variable no_type: Sent = Sent.text(content_type = "multipart/form-data; boundary=x", text = """
+    --x
+    Content-Disposition: form-data; name="photo"; filename="a;b=c.png"
+
+    1
+    --x
+    Content-Disposition: form-data; name="title"
+
+    a --x that does not start its line: --x
+    -x
+    --
+    --x--
+    """)
+
+variable text_for_file: Sent = Sent.text(content_type = "multipart/form-data; boundary=x", text = """
+    --x
+    Content-Disposition: form-data; name="title"
+
+    Dune
+    --x
+    Content-Disposition: form-data; name="photo"
+
+    photo.png
+    --x--
+    """)
+
+variable file_for_text: Sent = Sent.text(content_type = "multipart/form-data; boundary=x", text = """
+    --x
+    Content-Disposition: form-data; name="title"; filename=""
+    Content-Type: application/octet-stream
+
+
+    --x--
+    """)
+
+variable not_chosen: Sent = Sent.text(content_type = "multipart/form-data; boundary=x", text = """
+    --x
+    Content-Disposition: form-data; name="title"
+
+    Dune
+    --x
+    Content-Disposition: form-data; name="photo"; filename=""
+    Content-Type: application/octet-stream
+
+
+    --x--
+    """)
+
+variable album: Sent = Sent.text(content_type = "multipart/form-data; boundary=x", text = """
+    --x
+    Content-Disposition: form-data; name="photos"; filename="2.png"
+
+    2
+    --x
+    Content-Disposition: form-data; name="photos"; filename=""
+
+
+    --x
+    Content-Disposition: form-data; name="cover"; filename=""
+
+    c
+    --x
+    Content-Disposition: form-data; name="photos"; filename="empty.png"
+    Content-Type:
+
+
+    --x
+    Content-Disposition: form-data; name="title"
+
+
+    --x
+    Content-Disposition: form-data; name="unknown"; filename="big.png"
+
+    0
+    --x--
+    """)
+
+variable cover_twice: Sent = Sent.text(content_type = "multipart/form-data; boundary=x", text = """
+    --x
+    Content-Disposition: form-data; name="cover"; filename="1.png"
+
+    1
+    --x
+    Content-Disposition: form-data; name="cover"; filename="2.png"
+
+    2
+    --x--
+    """)
+
+variable list_of_text: Sent = Sent.text(content_type = "multipart/form-data; boundary=x", text = """
+    --x
+    Content-Disposition: form-data; name="photos"
+
+    1.png
+    --x--
+    """)
+
+variable cover_text: Sent = Sent.text(content_type = "multipart/form-data; boundary=x", text = """
+    --x
+    Content-Disposition: form-data; name="cover"
+
+
+    --x--
+    """)
+
+variable no_field: Sent = Sent.text(content_type = "multipart/form-data; boundary=x", text = "--x--")
+variable no_last_break: Sent = Sent(content_type = "multipart/form-data; boundary=x", body = "--x--".to_bytes())
+variable raw: Bytes = Bytes(value = [0, 13, 10, 255, 45, 45, 120, 13, 13, 10, 45, 45, 13, 10])
+
+variable zeros: Sent = Sent(
+    content_type = "multipart/form-data; boundary=x",
+    body = Sent.text(content_type = "", text = """
+        --x
+        Content-Disposition: form-data; name="cover"; filename="raw"
+
+        """).body.append(value = raw).append(value = Bytes(value = [13, 10])).append(value = "--x--".to_bytes())
+)
+
+variable note: Sent = Sent.text(content_type = "multipart/form-data; boundary=x", text = """
+    --x
+    Content-Disposition: form-data; name="text"
+
+    a
+    --x
+    Content-Disposition: form-data; name="pages"
+
+    12
+    --x
+    Content-Disposition: form-data; name="done"
+
+    on
+    --x--
+    """)
+
+// Without its enctype, a page only sends the name of a file.
+variable no_enctype: Sent = Sent(content_type = "application/x-www-form-urlencoded; charset=UTF-8", body = "title=Dune&photo=photo.png".to_bytes())
+variable no_enctype_empty: Sent = Sent(content_type = "APPLICATION/X-WWW-FORM-URLENCODED", body = "title=Dune&cover=".to_bytes())
+variable made: FormFile = FormFile(sent_name = "made.png", sent_type = Maybe.None, content = "1".to_bytes())
+
+variable lines: List<String> = [
+    chrome.upload(),
+    firefox.upload(),
+    curl.upload(),
+    others.upload(),
+    no_type.upload(),
+    text_for_file.upload(),
+    file_for_text.upload(),
+    file_for_text.album(),
+    not_chosen.upload(),
+    not_chosen.album(),
+    album.album(),
+    cover_twice.album(),
+    list_of_text.album(),
+    cover_text.album(),
+    no_field.upload(),
+    no_field.album(),
+    no_last_break.album(),
+    zeros.album(),
+    note.note(),
+    no_enctype.upload(),
+    no_enctype.note(),
+    no_enctype_empty.album(),
+    made.told()
+]
+
+variable line_break: String = """
+
+
+    """
+
+return match await Output.log(message = lines.join(separator = line_break)) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,50 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import String
+
+type Own {
+    name: String form "name"
+}
+
+type Nameless {
+    name: String form ""
+}
+
+type Same {
+    name: String form "title"
+    title: String
+}
+
+type Both {
+    name: String form "x"
+    title: String form "x"
+}
+
+type Never {
+    content: Bytes form "raw-content"
+}
+
+type Boxes {
+    boxes: List<Boolean> form "boxes[]"
+}
+
+type Wrong implements Error {
+    reason: String form "why"
+}
+
+function (wrong: Wrong) message(): String {
+    return wrong.reason
+}
+
+// Nothing is wrong here: a type parameter can stand for a type that a form holds.
+type Page<Value> {
+    value: Value form "the-value"
+    form: Integer json "number" sql "a_number" form "form-number"
+}
+
+return 0

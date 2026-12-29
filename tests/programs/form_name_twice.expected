@@ -1,0 +1,3 @@
+form_name_twice.vex:6:56
+form is written twice for the field "name".
+(does not compile)

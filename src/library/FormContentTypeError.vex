@@ -1,0 +1,13 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// The body is not said to be a form by its content type.
+type FormContentTypeError implements Error {
+    reason: String
+}
+
+function (error: FormContentTypeError) message(): String {
+    return error.reason
+}

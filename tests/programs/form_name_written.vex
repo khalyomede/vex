@@ -1,0 +1,9 @@
+platform console
+
+from vex import String
+
+type Person {
+    name: String form "${prefix}-name"
+}
+
+return 0

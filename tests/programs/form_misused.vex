@@ -1,0 +1,75 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import FormError
+from vex import FormFile
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import JsonBodyError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Result
+from vex import Secret
+from vex import String
+from vex import Url
+
+type Title {
+    title: String
+}
+
+type Boxes {
+    boxes: List<Boolean>
+}
+
+type Login {
+    password: Secret<String>
+}
+
+type Raw {
+    name: String
+    content: Bytes
+}
+
+type Deep {
+    title: Maybe<Title>
+}
+
+type Twice {
+    titles: Maybe<List<String>>
+}
+
+type Empty {}
+
+type Page<Value> {
+    value: Value
+}
+
+function (page: Page<Value>) read(request: HttpRequest): Result<Page<Value>, FormError> {
+    return request.form<Page<Value>>()
+}
+
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:18097/"), body = Bytes(value = []))
+variable response: HttpResponse = HttpResponse.text(status = HttpStatus.Ok, content = "1")
+variable no_type: Result<Title, FormError> = request.form()
+variable two_types: Result<Title, FormError> = request.form<Title, String>()
+variable argument: Result<Title, FormError> = request.form<Title>(value = 1)
+variable of_response: Result<Title, FormError> = response.form<Title>()
+variable of_text: Result<Title, FormError> = "title=Dune".form<Title>()
+variable no_type_of_yours: Result<String, FormError> = request.form<String>()
+variable a_map: Result<Map<String, String>, FormError> = request.form<Map<String, String>>()
+variable a_file: Result<FormFile, FormError> = request.form<FormFile>()
+variable boxes: Result<Boxes, FormError> = request.form<Boxes>()
+variable login: Result<Login, FormError> = request.form<Login>()
+variable raw: Result<Raw, FormError> = request.form<Raw>()
+variable deep: Result<Deep, FormError> = request.form<Deep>()
+variable twice: Result<Twice, FormError> = request.form<Twice>()
+variable empty: Result<Empty, FormError> = request.form<Empty>()
+variable page: Result<Page<Bytes>, FormError> = request.form<Page<Bytes>>()
+variable narrow: Result<Title, JsonBodyError> = request.form<Title>()
+variable misspelled: Result<Title, FormError> = request.from<Title>()
+
+return 0

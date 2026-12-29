@@ -56,9 +56,9 @@ static const char *vex_utf8_text(const char *s, size_t n) {
   Result_String_Error r = vex_Bytes_to_string((vex_Bytes){ (int64_t)n, (unsigned char *)s });
   return r.ok ? r.value : 0;
 }
-/* A part of a URL decoded: %XX, and + as a space in a query; 0 when it is not valid, or
-   not UTF-8. */
-static const char *vex_url_decode(const char *s, size_t n, int plus) {
+/* A part of a URL decoded: %XX, and + as a space in a query. It is to free, and 0 when it is
+   not valid. */
+static char *vex_url_bytes(const char *s, size_t n, int plus, size_t *length) {
   char *t = vex_malloc(n + 1);
   size_t k = 0;
   for (size_t i = 0; i < n; i++) {
@@ -70,8 +70,32 @@ static const char *vex_url_decode(const char *s, size_t n, int plus) {
       i += 2;
     } else t[k++] = plus && s[i] == '+' ? ' ' : s[i];
   }
+  *length = k;
+  return t;
+}
+/* The same as a text: 0 when it is not UTF-8 too. */
+static const char *vex_url_decode(const char *s, size_t n, int plus) {
+  size_t k;
+  char *t = vex_url_bytes(s, n, plus, &k);
+  if (!t) return 0;
   const char *r = vex_utf8_text(t, k);
   free(t);
+  return r;
+}
+/* What the library needs to read a form: see FormBody in src/library. */
+__attribute__((unused)) static vex_Maybe_Bytes vex_Bytes_from_url(vex_Bytes a) {
+  size_t k;
+  char *t = vex_url_bytes((const char *)a.items, (size_t)a.length, 1, &k);
+  if (!t) return (vex_Maybe_Bytes){ 0 };
+  vex_Bytes *value = vex_alloc(sizeof *value);
+  *value = vex_bytes_of((int64_t)k, t);
+  free(t);
+  return (vex_Maybe_Bytes){ value };
+}
+__attribute__((unused)) static vex_Bytes vex_Bytes_to_lowercase(vex_Bytes a) {
+  vex_Bytes r = vex_bytes_of(a.length, (const char *)a.items);
+  for (int64_t i = 0; i < r.length; i++)
+    if (r.items[i] >= 'A' && r.items[i] <= 'Z') r.items[i] += 'a' - 'A';
   return r;
 }
 /* The schemes, by the tag of their UrlScheme, and the port each one has without saying it. */

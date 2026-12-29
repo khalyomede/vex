@@ -1,0 +1,32 @@
+module vex
+
+from vex import Boolean
+from vex import Integer
+from vex import Maybe
+from vex import String
+
+// Not importable. A field of a form, as it came: its text, or the name and the type of its
+// file, whose content is in the body, from `start`.
+type FormPart {
+    name: String
+    text: String
+    file_name: Maybe<String>
+    file_type: Maybe<String>
+    start: Integer
+    length: Integer
+}
+
+function (part: FormPart) is_file(): Boolean {
+    return match part.file_name {
+        Maybe.Some -> Boolean.True
+        Maybe.None -> Boolean.False
+    }
+}
+
+// Browsers send a file that was not chosen with an empty name and no bytes.
+function (part: FormPart) is_not_chosen(): Boolean {
+    return match part.file_name {
+        Maybe.Some(name: String) -> name.is_empty().and(value = part.length.equals(value = 0))
+        Maybe.None -> Boolean.False
+    }
+}

@@ -285,7 +285,7 @@ How they work is in the [README](README.md#urls), and why in [their spec](spec/0
 
 **Forms** (2026-12-29)
 
-How they will work is in [their spec](spec/0071-forms-with-files.md).
+How they work is in the [README](README.md#forms), and why in [their spec](spec/0071-forms-with-files.md).
 
 - **`request.form<Upload>()` reads a form into a type**, like `json<Book>()`, with files or without. Refused: a value to ask, like `form.file(name = "photo")`, where a misspelled name is only seen while running, and a function for each kind of form, since a page changes from one to the other with one word.
 - **A field is a text, a file, a number, a date, an enumerable, a `Boolean`, a `Port` or a `Url`.** Refused: only texts and files, since every number would be read by hand.
@@ -293,6 +293,9 @@ How they will work is in [their spec](spec/0071-forms-with-files.md).
 - **A missing `Boolean` is `Boolean.False`**, since browsers do not send a box that is not checked. Refused: only `true` and `false`, like in JSON.
 - **The name of a file is `sent_name`**, given as the client wrote it. Refused: an error when it holds a `/`, which browsers send for a whole folder, and keeping only its last part, which changes a value in silence.
 - **Pages of other sites are refused by the whole server, not by `form`**: `body()` and `text()` have the same problem.
+- **What could be read in two ways is refused**, like a field that says its name twice, a line that continues the one before, or something after the last line. Another program in front of the server could read it the other way.
+- **A file left empty is a wrong field where the type has a text**, not a missing one: the page has a file there. For the same reason, an empty text is an error in a `Maybe<FormFile>`, where it shows a forgotten `enctype`.
+- **It is read by code written in Vex**, `FormBody` in `src/library`, so C, `--run` and the playground do the same. Refused: two readers, in C and in OCaml, like for JSON, since a form is easy to read wrong.
 - **Sending a form with a file is another item, for later.**
 
 **Origins of a server** (2026-12-29)

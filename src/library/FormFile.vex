@@ -1,0 +1,12 @@
+module vex
+
+from vex import Bytes
+from vex import Maybe
+from vex import String
+
+// A file sent by a form. Its name and its type are what the client wrote, and both can lie.
+type FormFile {
+    sent_name: String
+    sent_type: Maybe<String>
+    content: Bytes
+}

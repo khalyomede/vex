@@ -1,0 +1,189 @@
+module vex
+
+from vex import Boolean
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Float
+from vex import FormBody
+from vex import FormError
+from vex import FormFile
+from vex import FormHeader
+from vex import FormPart
+from vex import FormTypeError
+from vex import FormValueError
+from vex import Instant
+from vex import Integer
+from vex import JsonError
+from vex import Maybe
+from vex import Nothing
+from vex import Port
+from vex import Result
+from vex import String
+from vex import Time
+from vex import Url
+
+// Not importable. Reads a field of a form into a value. The compiler calls the function of the
+// type of each field, by its name.
+type FormValue {}
+
+function FormValue.wrong(part: FormPart, expected: String): FormValueError {
+    variable text: String = part.text.to_json()
+    variable name: String = part.name.to_json()
+
+    return FormValueError(reason = "The text ${text} of the field ${name} is not ${expected}.")
+}
+
+function FormValue.string(part: FormPart): Result<String, FormTypeError> {
+    variable name: String = part.name.to_json()
+
+    return match part.is_file() {
+        Boolean.True -> Result.Error(value = FormTypeError(reason = "The field ${name} is a file, not a text."))
+        Boolean.False -> Result.Ok(value = part.text)
+    }
+}
+
+// Without its enctype, a page sends the name of the file, as a text.
+function FormValue.file(body: FormBody, part: FormPart): Result<FormFile, FormTypeError> {
+    variable name: String = part.name.to_json()
+
+    return match part.file_name {
+        Maybe.Some(sent_name: String) -> Result.Ok(value = FormFile(
+            sent_name = sent_name,
+            sent_type = part.file_type,
+            content = FormHeader.part(content = body.content, start = part.start, end = part.start.increased(by = part.length))
+        ))
+        Maybe.None -> {
+            variable advice: String = match body.sends_files {
+                Boolean.True -> "."
+                Boolean.False -> """
+                    : the page needs enctype="multipart/form-data" on its form.
+                    """
+            }
+
+            return Result.Error(value = FormTypeError(reason = "The field ${name} is a text, not a file${advice}"))
+        }
+    }
+}
+
+function FormValue.integer(part: FormPart): Result<Integer, FormError> {
+    variable text: String = try FormValue.string(part = part)
+
+    return match text.to_integer() {
+        Result.Ok(value: Integer) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = FormValue.wrong(part = part, expected = "an Integer"))
+    }
+}
+
+function FormValue.float(part: FormPart): Result<Float, FormError> {
+    variable text: String = try FormValue.string(part = part)
+
+    return match text.to_float() {
+        Result.Ok(value: Float) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = FormValue.wrong(part = part, expected = "a Float"))
+    }
+}
+
+function FormValue.decimal(part: FormPart): Result<Decimal, FormError> {
+    variable text: String = try FormValue.string(part = part)
+
+    return match text.to_decimal() {
+        Result.Ok(value: Decimal) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = FormValue.wrong(part = part, expected = "a Decimal"))
+    }
+}
+
+// A checked box is "on", unless the page gives it another value.
+function FormValue.boolean(part: FormPart): Result<Boolean, FormError> {
+    variable text: String = try FormValue.string(part = part)
+
+    match text.equals(value = "on").or(value = text.equals(value = "true")) {
+        Boolean.False -> Nothing
+        Boolean.True -> {
+            return Result.Ok(value = Boolean.True)
+        }
+    }
+
+    return match text.equals(value = "false") {
+        Boolean.True -> Result.Ok(value = Boolean.False)
+        Boolean.False -> Result.Error(value = FormValue.wrong(part = part, expected = "a Boolean"))
+    }
+}
+
+function FormValue.date(part: FormPart): Result<Date, FormError> {
+    variable text: String = try FormValue.string(part = part)
+
+    return match text.to_date() {
+        Result.Ok(value: Date) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = FormValue.wrong(part = part, expected = "a Date"))
+    }
+}
+
+// Browsers leave out the seconds when they are 0: 14:30.
+function FormValue.time(part: FormPart): Result<Time, FormError> {
+    variable text: String = try FormValue.string(part = part)
+
+    return match text.to_time() {
+        Result.Ok(value: Time) -> Result.Ok(value = value)
+        Result.Error -> match "${text}:00".to_time() {
+            Result.Ok(value: Time) -> Result.Ok(value = value)
+            Result.Error -> Result.Error(value = FormValue.wrong(part = part, expected = "a Time"))
+        }
+    }
+}
+
+function FormValue.date_time(part: FormPart): Result<DateTime, FormError> {
+    variable text: String = try FormValue.string(part = part)
+
+    return match text.to_date_time() {
+        Result.Ok(value: DateTime) -> Result.Ok(value = value)
+        Result.Error -> match "${text}:00".to_date_time() {
+            Result.Ok(value: DateTime) -> Result.Ok(value = value)
+            Result.Error -> Result.Error(value = FormValue.wrong(part = part, expected = "a DateTime"))
+        }
+    }
+}
+
+function FormValue.instant(part: FormPart): Result<Instant, FormError> {
+    variable text: String = try FormValue.string(part = part)
+
+    return match text.to_instant() {
+        Result.Ok(value: Instant) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = FormValue.wrong(part = part, expected = "an Instant"))
+    }
+}
+
+function FormValue.port(part: FormPart): Result<Port, FormError> {
+    variable text: String = try FormValue.string(part = part)
+    variable wrong: FormValueError = FormValue.wrong(part = part, expected = "a Port")
+    variable number: Integer = match text.to_integer() {
+        Result.Ok(number: Integer) -> number
+        Result.Error -> {
+            return Result.Error(value = wrong)
+        }
+    }
+
+    return match Port(value = number) {
+        Result.Ok(value: Port) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = wrong)
+    }
+}
+
+function FormValue.url(part: FormPart): Result<Url, FormError> {
+    variable text: String = try FormValue.string(part = part)
+
+    return match Url(value = text) {
+        Result.Ok(value: Url) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = FormValue.wrong(part = part, expected = "a Url"))
+    }
+}
+
+// The compiler gives the function that reads the variant, written as in JSON.
+function FormValue.variant<Value>(part: FormPart, name: String, from_json: function (text: String): Result<Value, JsonError>): Result<Value, FormError> {
+    variable text: String = try FormValue.string(part = part)
+
+    return match from_json(text = text.to_json()) {
+        Result.Ok(value: Value) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = FormValue.wrong(part = part, expected = "a variant of ${name}"))
+    }
+}

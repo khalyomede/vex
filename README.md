@@ -728,6 +728,7 @@ Every value has a type, and the compiler checks that each value is used as its t
   - [HTTP server](#http-server)
   - [URLs](#urls)
   - [HTTP requests and responses](#http-requests-and-responses)
+  - [Forms](#forms)
   - [WebSockets](#websockets)
     - [Rooms](#rooms)
   - [TLS](#tls)
@@ -2405,6 +2406,7 @@ curl 'http://localhost:8080/hello?name=ada'
 - **Routing is a `match`**: `match` has no text patterns, so the handler compares `path()` with [equals](#equals-string).
 - **The handler never fails**: it gives an `HttpResponse`, not a `Result`, so each error it meets is answered, like with `HttpStatus.InternalServerError`.
 - **A JSON body** is read into your own type with [`request.json<Book>()`](#json-httprequest), only when its content type says it is JSON, and a value is answered as JSON with [HttpResponse.json](#json-httpresponse-static).
+- **A form** is read into your own type too, with the files it sends: see [Forms](#forms).
 - **Every setting is written**, until [default values](#roadmap) come in 0.4: the [port](#port); `max_connections`, how many connections it holds at once; `max_body_size`, a [FileSize](#filesize); `header_timeout`, how long a client may take to send its request; and `stop_timeout`, for stopping.
 - **The port is taken when `serve` is called**, even with `spawn`, so a request sent right after finds the server. `serve` gives a `ServeError` only when it cannot start: `PortInUseError`, `PortPermissionError` or `AddressError`.
 - **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 413 to a body over `max_body_size`; 431 to headers over 16 KB; 400 to a body in chunks where what surrounds them, like extensions and trailers, takes over 16 KB more than the body; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
@@ -2412,7 +2414,7 @@ curl 'http://localhost:8080/hello?name=ada'
 - **HTTP/1.1 basics**: a connection stays open for the next request, requests sent one after the other without waiting are answered in order, a body can come in chunks, and `Expect: 100-continue` is answered. A `HEAD` request gets the headers without the body, and HTTP/1.0 is answered then closed.
 - **What a response holds**: the server writes `content-length`, `date`, and `connection: close` when it closes, so they are not in [HttpHeader](#httpheader), and [with_header](#with_header-httpresponse) cannot give them. A 204, a 205 or a 304 has no body. A content type written in the code is checked when compiling; one known only while running that is not a valid content type gives a 500.
 - **Stopping**: `until` says what stops the server: `Stop.on_signal()` on Ctrl-C, SIGTERM or SIGHUP, or a [Stop()](#stop) with `await stop.now()`. The server then stops accepting, closes the connections waiting for a request, and lets the requests in progress finish for up to `stop_timeout`. Those still running then are cancelled, like Ctrl-C cancels a task, and their clients see the connection closed. With a `Stop()`, `serve` then gives `Result.Ok`; with `Stop.on_signal()`, the program stops by the signal, ending with 130, 143 or 129. A second Ctrl-C ends it at once.
-- **A full server makes new connections wait**, and refuses none. With `max_connections` of them, it closes the one that has waited longest for its client to send a request, for 100 milliseconds at least: HTTP allows it, and the client connects again for its next request. When all of them are busy, new ones wait until one ends. They wait in the system's queue, up to 4096 or what the system allows, and take no memory in the program. Past that, their clients try again by themselves, then give up. So the bodies of requests take `max_connections` times `max_body_size` at most.
+- **A full server makes new connections wait**, and refuses none. With `max_connections` of them, it closes the one that has waited longest for its client to send a request, for 100 milliseconds at least: HTTP allows it, and the client connects again for its next request. When all of them are busy, new ones wait until one ends. They wait in the system's queue, up to 4096 or what the system allows, and take no memory in the program. Past that, their clients try again by themselves, then give up. So the bodies of requests take `max_connections` times `max_body_size` at most. What is read from them takes memory too: see [Forms](#forms) for the files of a form.
 - **What keeps a place**: a request being answered, one that started to come, for up to `header_timeout`, and an open [WebSocket](#websockets), for as long as it is open. So a server with WebSockets needs a high `max_connections`, or new people wait until someone leaves. The limit is for the whole server: a limit for each address is set in the proxy in front.
 - **Open files**: each connection holds a file descriptor, so a Vex program raises its limit of open files to the most the system allows, when it starts. A server that has no more of them is full too, whatever its `max_connections`.
 - **Plain HTTP only**: HTTPS is done by a proxy in front, like nginx or Caddy.
@@ -2625,11 +2627,148 @@ variable summary: String = match answer {
 ```
 
 - **Making a response**: `HttpResponse.text`, `HttpResponse.html`, `HttpResponse.json` and `HttpResponse.bytes` each set the content type, and [HttpResponse.websocket](#websocket-httpresponse-static) opens a [WebSocket](#websockets).
-- **Reading a body** is the same on both: `body()` gives its [Bytes](#raw-bytes), `text()` a text, and `json<Book>()` a value of your own type. The last two give a [Result](#results), since the body may be something else.
-- **Saving a body in a file** is `create_from_bytes(bytes = request.body())`, see [create_from_bytes](#create_from_bytes-file), for a photo sent to a server or an image downloaded. The body is saved as it came: a form with a file (`multipart/form-data`) also holds what is around the file.
+- **Reading a body** is the same on both: `body()` gives its [Bytes](#raw-bytes), `text()` a text, and `json<Book>()` a value of your own type. The last two give a [Result](#results), since the body may be something else. A request also has `form<Upload>()`, for the [forms](#forms) of a page.
+- **Saving a body in a file** is `create_from_bytes(bytes = request.body())`, see [create_from_bytes](#create_from_bytes-file), for a photo sent to a server or an image downloaded. The body is saved as it came: a form with a file also holds what is around the file, so read it with [form](#forms) first.
 - **Headers** are read with `headers()`, a [Map](#maps) whose names are in lowercase. `with_header` changes nothing in place: it gives a new request or response, in a Result, since a value holding a line break is refused.
 - **A request to send has no content type** until you give it one: to send JSON, use `with_header` with `HttpHeader.ContentType` and `"application/json"`.
 - **A 404 or a 500 is still a response**: `send` gives it in `Result.Ok`, so check its `status()`, which is always one of [HttpStatus](#httpstatus). An [HttpError](#http-errors) means that no valid response came, or one with a body over `max_body_size`.
+
+[Back to Types](#types)
+
+##### Forms
+
+A page sends what its visitor wrote, and the files they chose, with a form:
+
+```html
+<form method="post" enctype="multipart/form-data">
+  <input name="title">
+  <input name="photo" type="file">
+  <button>Send</button>
+</form>
+```
+
+[form](#form-httprequest) reads it into a type of yours, which has a field for each of the fields you want. A file is a [FormFile](#formfile):
+
+```typescript
+from vex import File
+from vex import FormError
+from vex import FormFile
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import InvalidPathError
+from vex import Path
+from vex import Result
+from vex import String
+
+type Upload {
+  title: String
+  photo: FormFile
+}
+
+type Gallery {
+  folder: Path
+}
+
+async function (gallery: Gallery) add(request: HttpRequest): HttpResponse {
+  return match request.form<Upload>() {
+    Result.Ok(upload: Upload) -> await gallery.save(photo = upload.photo)
+    Result.Error(error: FormError) -> HttpResponse.text(status = HttpStatus.BadRequest, content = error.message())
+  }
+}
+
+// The program chooses the name of the file, here from its content.
+async function (gallery: Gallery) save(photo: FormFile): HttpResponse {
+  return match gallery.folder.join(part = photo.content.to_sha256().to_hex()) {
+    Result.Ok(path: Path) -> match await File(path = path).create_from_bytes(bytes = photo.content) {
+      Result.Ok -> HttpResponse.text(status = HttpStatus.Created, content = "Saved.")
+      Result.Error -> HttpResponse.text(status = HttpStatus.InternalServerError, content = "Not saved.")
+    }
+    Result.Error(error: InvalidPathError) -> HttpResponse.text(status = HttpStatus.InternalServerError, content = error.message())
+  }
+}
+```
+
+The type of a field says what it takes, and how many times:
+
+```typescript
+from vex import Boolean
+from vex import Date
+from vex import FormFile
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import String
+from vex import Time
+
+type Reservation {
+  name: String form "full-name"
+  guests: Integer
+  day: Date
+  time: Time
+  note: Maybe<String>
+  terms: Boolean
+  photos: List<FormFile>
+}
+```
+
+The same function reads a form without files, which browsers send another way: `full-name=Ada&guests=4`. Its page needs no `enctype`.
+
+| Type | In the form |
+|---|---|
+| `String` | Any text. |
+| [FormFile](#formfile) | A file. |
+| `Integer`, `Float`, `Decimal` | A number, like `12`, `4.5` or `9.90`. |
+| `Boolean` | A box: `on` or `true` for `Boolean.True`, `false` or nothing for `Boolean.False`. |
+| [Date](#date) | `2026-12-28` |
+| [Time](#time) | `14:30:15`, or `14:30` |
+| [DateTime](#datetime) | `2026-12-28T14:30:15`, or `2026-12-28T14:30` |
+| [Instant](#instant) | `2026-12-28T13:30:15Z` |
+| An [enumerable](#enumerables) | The name of its variant, like `Published`. |
+| [Port](#port), [Url](#url) | Their text. |
+
+Each of them can be in a `Maybe` or in a `List`, except a `Boolean` in a `List`. A type with any other field does not compile in `form<T>()`.
+
+- **The name in the form is the name of the field.** To use another one, write it after the type of the field: `name: String form "full-name"`.
+- **A missing field is an error**, unless it is a `Maybe`, a `List`, which is then empty, or a `Boolean`. The same name twice is an error too, unless it is a `List`, which keeps the order of the form. A field of the form with no field in your type is ignored.
+- **In a `Maybe`, a field left empty is `Maybe.None`**, since browsers send an empty text for it. Without a `Maybe`, a `String` holds this empty text, and it is an error for a number or a date.
+- **A box that is not checked sends nothing**, so a missing `Boolean` is `Boolean.False`. A name misspelled in the page is then always `Boolean.False`: check these names twice.
+- **A file that was not chosen is a missing one.** An empty file that has a name is a file.
+- **Nothing is changed in a text**: spaces around it stay, and browsers send `\r\n` for each line of a `<textarea>`.
+- **The name of a file can lie**, and its type too: they are what the client wrote, which is why they are called `sent_name` and `sent_type`. A client can send `../../etc/passwd`, so choose the name on your disk yourself, like in the sample. `folder.join(part = photo.sent_name)` refuses a `/`, but `"uploads/${photo.sent_name}".to_path()` can leave the folder.
+- **A page of any site can send a form to your server**, with the cookies of its visitor, as if they had sent it. `form` does not check it, nor do `body()` and `text()`. Until `HttpServer` refuses them by itself (see the [roadmap](#roadmap)), compare the header `origin` with the address of your site before you change something for a visitor.
+- **`max_body_size` is the limit of a whole form**, with all its files. The files read are copies, so a form can take twice its size in memory until the handler ends. A `List` of many short texts takes more, like with JSON.
+- **A password** is a `String` in the form: make a [Secret](#secret) of it, with `Secret(value = login.password)`.
+
+A request made by the program is read in the same way, so a test needs no server:
+
+```typescript
+from vex import FormError
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import Integer
+from vex import InvalidHeaderError
+from vex import Result
+from vex import String
+from vex import Url
+
+type Reservation {
+  name: String form "full-name"
+  guests: Integer
+}
+
+variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost:8080/"), body = "full-name=Ada&guests=four".to_bytes())
+
+// The text "four" of the field "guests" is not an Integer.
+variable said: String = match bare.with_header(name = HttpHeader.ContentType, value = "application/x-www-form-urlencoded") {
+  Result.Ok(request: HttpRequest) -> match request.form<Reservation>() {
+    Result.Ok(reservation: Reservation) -> reservation.name
+    Result.Error(error: FormError) -> error.message()
+  }
+  Result.Error(error: InvalidHeaderError) -> error.message()
+}
+```
 
 [Back to Types](#types)
 
@@ -3026,7 +3165,7 @@ variable dune: Book = Book(title = "Dune", price = 9.5)
 variable title: String = dune.title
 ```
 
-A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`. It is the same for the name of its column in a [query](#sql-queries): `pages: Integer sql "page_count"`.
+A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`. It is the same for the name of its column in a [query](#sql-queries), `pages: Integer sql "page_count"`, and for its name in a [form](#forms), `name: String form "full-name"`.
 
 [Back to Types](#types)
 
@@ -4227,6 +4366,7 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
   - [File and folder errors](#file-and-folder-errors)
   - [InputError](#inputerror)
   - [JsonError](#jsonerror)
+  - [Form errors](#form-errors)
   - [HTTP errors](#http-errors)
   - [WebSocket errors](#websocket-errors)
   - [Tcp errors](#tcp-errors)
@@ -4508,6 +4648,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `InputError` | Reading the console's input fails: see [InputError](#inputerror). |
 | `JsonError` | A text is not JSON, or does not fit the type it is read into: see [JsonError](#jsonerror). |
 | `JsonBodyError` | The body of an HTTP request or response cannot be read as JSON: see [JsonError](#jsonerror). |
+| `FormError` | The body of an HTTP request cannot be read as a form: see [Form errors](#form-errors). |
 | `ServeError` | An [HTTP server](#http-server) cannot start: see [HTTP errors](#http-errors). |
 | `HttpError` | A request [sent](#send-httprequest) got no response, or one too large: see [HTTP errors](#http-errors). |
 | `InvalidHeaderError` | A header given with [with_header](#with_header-httprequest) cannot be sent: see [HTTP errors](#http-errors). |
@@ -4659,6 +4800,22 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 |---|---|---|
 | `JsonContentTypeError` | The content type is missing, or does not say JSON. | `The body is not said to be JSON: its content type is "text/plain".` |
 | `JsonNotUtf8Error` | The body is not UTF-8. | `The body is not JSON: it is not UTF-8.` |
+
+[Back to Error handling](#error-handling)
+
+#### Form errors
+
+[form (HttpRequest)](#form-httprequest) gives a `FormError`, a union of the errors below. The first mistake found is the one given.
+
+| Error | When | Message, like |
+|---|---|---|
+| `FormContentTypeError` | The content type is missing, or is not the one of a form. | `The body is not said to be a form: its content type is "application/json".` |
+| `FormSyntaxError` | The body is not a valid form. | `The body is not a form: its last line is missing.` |
+| `FormNotUtf8Error` | A name or a text is not UTF-8, or holds a byte 0. | `The field "title" is not a UTF-8 text.` |
+| `FormMissingFieldError` | A field is missing, or its file was not chosen. | `The field "photo" is missing.` |
+| `FormDuplicateFieldError` | A name is there twice, for a field that is not a `List`. | `The field "title" is there twice.` |
+| `FormTypeError` | A file came for a text, or a text for a file. | `The field "photo" is a text, not a file: the page needs enctype="multipart/form-data" on its form.` |
+| `FormValueError` | A text is not a number, a date, a variant, or another value of the type. | `The text "four" of the field "guests" is not an Integer.` |
 
 [Back to Error handling](#error-handling)
 
@@ -5469,6 +5626,7 @@ The functions of every built-in type.
 - [HttpMethod](#httpmethod)
 - [HttpStatus](#httpstatus)
 - [HttpHeader](#httpheader)
+- [FormFile](#formfile)
 - [WebSocket](#websocket)
 - [WebSocketMessage](#websocketmessage)
 - [WebSocketClose](#websocketclose)
@@ -11118,6 +11276,7 @@ variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(
 - [body (HttpRequest)](#body-httprequest)
 - [text (HttpRequest)](#text-httprequest)
 - [json (HttpRequest)](#json-httprequest)
+- [form (HttpRequest)](#form-httprequest)
 - [with_header (HttpRequest)](#with_header-httprequest)
 - [with_redirects (HttpRequest)](#with_redirects-httprequest)
 - [send (HttpRequest)](#send-httprequest)
@@ -11252,6 +11411,47 @@ function (library: Library) add(request: HttpRequest): HttpResponse {
   return match request.json<Book>() {
     Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, content = book)
     Result.Error(error: JsonBodyError) -> HttpResponse.text(status = HttpStatus.BadRequest, content = error.message())
+  }
+}
+```
+
+[Back to HttpRequest](#httprequest)
+
+##### form (HttpRequest)
+
+Reads the body as a form into the type written after the function's name, with the files it sends: see [Forms](#forms). It fails with a [FormError](#form-errors).
+
+The body is only read when its content type is `multipart/form-data`, or `application/x-www-form-urlencoded` for a form without files. Any other, or none, is a `FormContentTypeError`.
+
+<!-- skip -->
+```typescript
+function (request: HttpRequest) form<T>(): Result<T, FormError>
+```
+
+```typescript
+from vex import FormError
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Integer
+from vex import Maybe
+from vex import Result
+from vex import String
+
+type Book {
+  title: String
+  year: Maybe<Integer>
+}
+
+type Library {
+  name: String
+}
+
+// Answers with the book it was sent, or says what is wrong with it.
+function (library: Library) add(request: HttpRequest): HttpResponse {
+  return match request.form<Book>() {
+    Result.Ok(book: Book) -> HttpResponse.json(status = HttpStatus.Created, content = book)
+    Result.Error(error: FormError) -> HttpResponse.text(status = HttpStatus.BadRequest, content = error.message())
   }
 }
 ```
@@ -11639,6 +11839,27 @@ variable code: Integer = HttpStatus.NotFound.code()
 An enumerable of the headers a program can give with [with_header](#with_header-httprequest): `Accept` (`accept`), `AcceptLanguage` (`accept-language`), `AccessControlAllowCredentials` (`access-control-allow-credentials`), `AccessControlAllowHeaders` (`access-control-allow-headers`), `AccessControlAllowMethods` (`access-control-allow-methods`), `AccessControlAllowOrigin` (`access-control-allow-origin`), `AccessControlExposeHeaders` (`access-control-expose-headers`), `AccessControlMaxAge` (`access-control-max-age`), `Allow` (`allow`), `Authorization` (`authorization`), `CacheControl` (`cache-control`), `ContentDisposition` (`content-disposition`), `ContentEncoding` (`content-encoding`), `ContentLanguage` (`content-language`), `ContentSecurityPolicy` (`content-security-policy`), `ContentType` (`content-type`), `Cookie` (`cookie`), `ETag` (`etag`), `Expires` (`expires`), `IfMatch` (`if-match`), `IfModifiedSince` (`if-modified-since`), `IfNoneMatch` (`if-none-match`), `LastModified` (`last-modified`), `Link` (`link`), `Location` (`location`), `Origin` (`origin`), `Referer` (`referer`), `ReferrerPolicy` (`referrer-policy`), `RetryAfter` (`retry-after`), `SetCookie` (`set-cookie`), `StrictTransportSecurity` (`strict-transport-security`), `UserAgent` (`user-agent`), `Vary` (`vary`), `WwwAuthenticate` (`www-authenticate`), `XContentTypeOptions` (`x-content-type-options`) and `XFrameOptions` (`x-frame-options`).
 
 Those that the server or the client writes itself, like `content-length` and `connection`, are not there. Headers with another name come later.
+
+[Back to API](#api)
+
+#### FormFile
+
+A file sent by a [form](#forms):
+
+- `sent_name`: its name, as the client wrote it. Browsers write a `"` in it as `%22`, and nothing tells it from a real `%22`, so it stays;
+- `sent_type`: the type the client says it has, like `image/png`, or `Maybe.None` when it says none;
+- `content`: its [Bytes](#raw-bytes).
+
+The name and the type can lie: do not use the name as a path, nor trust the type.
+
+A program can make one, to test a function that takes it:
+
+```typescript
+from vex import FormFile
+from vex import Maybe
+
+variable photo: FormFile = FormFile(sent_name = "photo.png", sent_type = Maybe.Some(value = "image/png"), content = "not a real photo".to_bytes())
+```
 
 [Back to API](#api)
 
@@ -13667,62 +13888,61 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [Forms with files](spec/0071-forms-with-files.md): reading a photo that a page sends to an `HttpServer`
-2. [ ] [`origins` on an `HttpServer`](spec/0072-http-server-origins.md): refusing what the pages of other sites send
-3. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-4. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-5. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-6. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-7. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-8. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-9. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [`origins` on an `HttpServer`](spec/0072-http-server-origins.md): refusing what the pages of other sites send
+2. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+3. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+4. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+5. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+6. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+7. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+8. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-10. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-11. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-12. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-13. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-14. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-15. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-16. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-17. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-18. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-19. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-20. [ ] [Indented JSON](spec/0028-indented-json.md)
-21. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-22. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-23. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-24. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-25. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-26. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-27. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-28. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-29. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-30. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-31. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-32. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-33. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-34. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-35. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-36. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-37. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-38. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-39. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-40. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-41. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-42. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-43. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-44. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-45. [ ] [JSON Lines](spec/0055-json-lines.md)
-46. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-47. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-48. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-49. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-50. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-51. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-52. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-53. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-54. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+9. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+10. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+11. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+12. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+13. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+14. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+15. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+16. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+17. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+18. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+19. [ ] [Indented JSON](spec/0028-indented-json.md)
+20. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+21. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+22. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+23. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+24. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+25. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+26. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+27. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+28. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+29. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+30. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+31. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+32. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+33. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+34. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+35. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+36. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+37. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+38. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+39. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+40. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+41. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+42. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+43. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+44. [ ] [JSON Lines](spec/0055-json-lines.md)
+45. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+46. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+47. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+48. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+49. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+50. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+51. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+52. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+53. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

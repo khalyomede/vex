@@ -1,0 +1,279 @@
+platform console
+
+from vex import Bytes
+from vex import FormContentTypeError
+from vex import FormDuplicateFieldError
+from vex import FormError
+from vex import FormFile
+from vex import FormMissingFieldError
+from vex import FormNotUtf8Error
+from vex import FormSyntaxError
+from vex import FormTypeError
+from vex import FormValueError
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Url
+
+// Bodies that are not forms, and forms cut at every byte.
+type Upload {
+    title: String
+    photo: FormFile
+}
+
+type Title {
+    title: String
+}
+
+type Joined {
+    parts: List<Bytes>
+    separator: Bytes
+}
+
+function (joined: Joined) bytes(): Bytes {
+    variable nothing: Bytes = Bytes(value = [])
+
+    variable all: Bytes = joined.parts.aggregate(start = nothing, with = function (part: Bytes, all: Bytes): Bytes {
+        return all.append(value = joined.separator).append(value = part)
+    })
+
+    variable length: Integer = match all.length().minus(value = joined.separator.length()) {
+        Result.Ok(length: Integer) -> length
+        Result.Error -> 0
+    }
+
+    return match all.slice(start = joined.separator.length(), length = length) {
+        Maybe.Some(bytes: Bytes) -> bytes
+        Maybe.None -> nothing
+    }
+}
+
+// A body where each | stands for a line break, \r\n, each ' for a ", and each ~ for the bytes given.
+type Written {
+    text: String
+    bytes: Bytes
+}
+
+function (written: Written) body(): Bytes {
+    variable quote: String = """
+        "
+        """
+
+    variable parts: List<Bytes> = written.text.split(separator = "'").join(separator = quote).split(separator = "~").map(with = function (part: String): Bytes {
+        variable lines: List<Bytes> = part.split(separator = "|").map(with = function (line: String): Bytes {
+            return line.to_bytes()
+        })
+
+        return Joined(parts = lines, separator = Bytes(value = [13, 10])).bytes()
+    })
+
+    return Joined(parts = parts, separator = written.bytes).bytes()
+}
+
+type Sent {
+    content_type: String
+    body: Bytes
+}
+
+function (sent: Sent) request(): HttpRequest {
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = sent.body)
+
+    return match bare.with_header(name = HttpHeader.ContentType, value = sent.content_type) {
+        Result.Ok(request: HttpRequest) -> request
+        Result.Error -> bare
+    }
+}
+
+function (sent: Sent) title(): String {
+    return match sent.request().form<Title>() {
+        Result.Ok(read: Title) -> read.title.to_json()
+        Result.Error(error: FormError) -> error.message()
+    }
+}
+
+// Each kind of error can be told from the others.
+function (sent: Sent) kind(): String {
+    return match sent.request().form<Upload>() {
+        Result.Ok(upload: Upload) -> upload.photo.sent_name
+        Result.Error(error: FormError) -> match error {
+            FormContentTypeError -> "content type"
+            FormSyntaxError -> "syntax"
+            FormNotUtf8Error -> "not UTF-8"
+            FormMissingFieldError -> "missing"
+            FormDuplicateFieldError -> "duplicate"
+            FormTypeError -> "type"
+            FormValueError -> "value"
+        }
+    }
+}
+
+// How many times each kind comes, when only the first bytes come: 0 of them, then 1...
+function (sent: Sent) cuts(length: Integer, found: Map<String, Integer>): Map<String, Integer> {
+    variable part: Bytes = match sent.body.slice(start = 0, length = length) {
+        Maybe.Some(part: Bytes) -> part
+        Maybe.None -> {
+            return found
+        }
+    }
+
+    variable kind: String = Sent(content_type = sent.content_type, body = part).kind()
+
+    variable before: Integer = match found.get(key = kind) {
+        Maybe.Some(before: Integer) -> before
+        Maybe.None -> 0
+    }
+
+    variable count: Integer = match before.plus(value = 1) {
+        Result.Ok(count: Integer) -> count
+        Result.Error -> before
+    }
+
+    variable next: Integer = match length.plus(value = 1) {
+        Result.Ok(next: Integer) -> next
+        Result.Error -> length
+    }
+
+    return again sent.cuts(length = next, found = found.with(key = kind, value = count))
+}
+
+variable long: String = "0123456789012345678901234567890123456789012345678901234567890123456789"
+variable bad: Bytes = Bytes(value = [255])
+variable zero: Bytes = Bytes(value = [0])
+variable line_feed: Bytes = Bytes(value = [10])
+
+// The same body, with content types that say it is a form and others that do not.
+variable title: Bytes = Written(text = "--x|Content-Disposition: form-data; name='title'||Dune|--x--|", bytes = zero).body()
+
+variable content_types: List<String> = [
+    "multipart/form-data; boundary=x",
+    "multipart/form-data; boundary='x'",
+    "multipart/form-data; boundary=x;",
+    "multipart/form-data; charset=UTF-8; boundary=x",
+    "text/plain",
+    "application/json; charset=utf-8",
+    "multipart/mixed; boundary=x",
+    "multipart/form-data2; boundary=x",
+    "multipart/form-data",
+    "multipart/form-data;",
+    "multipart/form-data; boundary=",
+    "multipart/form-data; boundary",
+    "multipart/form-data; boundary=''",
+    "multipart/form-data; boundary='x",
+    "multipart/form-data; boundary='x'y",
+    "multipart/form-data; boundary=x; boundary=y",
+    "multipart/form-data; boundary=y",
+    "multipart/form-data; boundary=X",
+    "multipart/form-data; boundary=${long}",
+    "multipart/form-data; boundary=${long}0",
+    "multipart/form-data; boundary='${long}0'",
+    "application/x-www-form-urlencoded"
+]
+
+// Bodies whose content type is right.
+variable bodies: List<String> = [
+    "",
+    "x",
+    "--",
+    "--x",
+    "--x-",
+    "--x--",
+    "--x--|",
+    "--x--||",
+    "--x-- ",
+    "--x--after",
+    "|--x--|",
+    "before|--x--|",
+    "--x |Content-Disposition: form-data; name='title'||Dune|--x--|",
+    "--xy|Content-Disposition: form-data; name='title'||Dune|--xy--|",
+    "--x|Content-Disposition: form-data; name='title'||Dune|--xy|--x--|",
+    "--x|Content-Disposition: form-data; name='title'||Dune",
+    "--x|Content-Disposition: form-data; name='title'||Dune|",
+    "--x|Content-Disposition: form-data; name='title'||Dune|--x",
+    "--x|Content-Disposition: form-data; name='title'||Dune|--x|",
+    "--x|Content-Disposition: form-data; name='title'||Dune|--x--|--x--|",
+    "--x|Content-Disposition: form-data; name='title'||Dune--x--|",
+    "--x|Content-Disposition: form-data; name='title'|",
+    "--x|Content-Disposition: form-data; name='title'||--x--|",
+    "--x|Content-Disposition: form-data; name='title'|||--x--|",
+    "--x|Content-Disposition: form-data; name='title'|Dune|--x--|",
+    "--x||Dune|--x--|",
+    "--x|||--x--|",
+    "--x|Content-Type: text/plain||Dune|--x--|",
+    "--x|Content-Disposition||Dune|--x--|",
+    "--x|Content-Disposition:||Dune|--x--|",
+    "--x|Content-Disposition: attachment; name='title'||Dune|--x--|",
+    "--x|Content-Disposition: form-data||Dune|--x--|",
+    "--x|Content-Disposition: form-data; filename='title'||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title' x||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title' ; x='1' ||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name=title||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='ti'tle'||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title'; name='title'||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title'; filename='1'; filename='2'||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title'|Content-Disposition: form-data; name='title'||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title'|content-type: a/b|Content-Type: a/b||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title'| continued: 1||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title'| continued||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title'|Content-Transfer-Encoding: base64||RHVuZQ==|--x--|",
+    "--x|Content-Disposition: form-data; name='title'|Content-Transfer-Encoding: 8bit||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title'||Dune|--x|Content-Disposition: form-data; name='title'||Emma|--x--|",
+    "--x|Content-Disposition: form-data; name=''||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='Title'||Dune|--x--|",
+    // Not a text.
+    "--x|Content-Disposition: form-data; name='title'||D~ne|--x--|",
+    "--x|Content-Disposition: form-data; name='other'||D~ne|--x--|",
+    "--x|Content-Disposition: form-data; name='t~itle'||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title'; filename='~'||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='title'; filename='1'|Content-Type: ~||Dune|--x--|",
+    "--x|Content-Disposition: form-data; name='other'; filename='1'||~|--x|Content-Disposition: form-data; name='title'||Dune|--x--|"
+]
+
+variable multipart: String = "multipart/form-data; boundary=x"
+
+variable form: Bytes = Written(
+    text = "--x|Content-Disposition: form-data; name='title'||Dune|--x|Content-Disposition: form-data; name='photo'; filename='a.png'|Content-Type: image/png||~|--x--|",
+    bytes = Bytes(value = [137, 80, 0, 13, 10, 45, 45, 13, 10])
+).body()
+
+variable no_type: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = title)
+
+variable quote: String = """
+    "
+    """
+
+variable lines: List<String> = [
+    match no_type.form<Title>() {
+        Result.Ok(read: Title) -> read.title
+        Result.Error(error: FormError) -> error.message()
+    },
+    content_types.map(with = function (content_type: String): String {
+        return Sent(content_type = content_type.split(separator = "'").join(separator = quote), body = title).title()
+    }).join(separator = " / "),
+    bodies.map(with = function (text: String): String {
+        return Sent(content_type = multipart, body = Written(text = text, bytes = bad).body()).title()
+    }).join(separator = " / "),
+    // A byte 0, then lines that end with \n alone.
+    Sent(content_type = multipart, body = Written(text = "--x|Content-Disposition: form-data; name='title'||D~ne|--x--|", bytes = zero).body()).title(),
+    Sent(content_type = multipart, body = Written(text = "--x~Content-Disposition: form-data; name='title'~~Dune~--x--~", bytes = line_feed).body()).title(),
+    Sent(content_type = multipart, body = Written(text = "--x|Content-Disposition: form-data; name='title'~~Dune~--x--~", bytes = line_feed).body()).title(),
+    Sent(content_type = multipart, body = form).cuts(length = 0, found = Map<String, Integer>()).to_json()
+]
+
+variable line_break: String = """
+
+
+    """
+
+return match await Output.log(message = lines.join(separator = line_break).split(separator = " / ").join(separator = line_break)) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

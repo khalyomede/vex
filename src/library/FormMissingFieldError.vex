@@ -1,0 +1,13 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// A field of the type is not in the form.
+type FormMissingFieldError implements Error {
+    reason: String
+}
+
+function (error: FormMissingFieldError) message(): String {
+    return error.reason
+}

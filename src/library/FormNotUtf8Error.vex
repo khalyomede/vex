@@ -1,0 +1,13 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// A name or a text of the form is not a text of Vex.
+type FormNotUtf8Error implements Error {
+    reason: String
+}
+
+function (error: FormNotUtf8Error) message(): String {
+    return error.reason
+}

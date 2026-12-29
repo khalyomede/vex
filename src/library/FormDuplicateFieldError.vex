@@ -1,0 +1,13 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// A field that is not a List is in the form twice.
+type FormDuplicateFieldError implements Error {
+    reason: String
+}
+
+function (error: FormDuplicateFieldError) message(): String {
+    return error.reason
+}

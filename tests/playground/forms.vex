@@ -1,0 +1,91 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import FormError
+from vex import FormFile
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Time
+from vex import Url
+
+// A page has no network, and reads the forms of the requests that the program made.
+type Upload {
+    title: String form "photo-title"
+    pages: Maybe<Integer>
+    time: Maybe<Time>
+    done: Boolean
+    photos: List<FormFile>
+}
+
+type Sent {
+    content_type: String
+    body: String
+}
+
+function (sent: Sent) told(): String {
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = sent.body.to_bytes())
+
+    variable request: HttpRequest = match bare.with_header(name = HttpHeader.ContentType, value = sent.content_type) {
+        Result.Ok(request: HttpRequest) -> request
+        Result.Error -> bare
+    }
+
+    return match request.form<Upload>() {
+        Result.Ok(upload: Upload) -> sent.shown(upload = upload)
+        Result.Error(error: FormError) -> error.message()
+    }
+}
+
+function (sent: Sent) shown(upload: Upload): String {
+    variable pages: String = upload.pages.to_json()
+    variable time: String = upload.time.to_json()
+
+    variable photos: String = upload.photos.map(with = function (photo: FormFile): String {
+        variable content: String = photo.content.to_hex()
+
+        return "${photo.sent_name} ${content}"
+    }).join(separator = ", ")
+
+    return "${upload.title}, ${pages}, ${time}, ${upload.done}, [${photos}]"
+}
+
+variable line_break: String = """
+
+
+    """
+
+variable form_break: String = match Bytes(value = [13, 10]).to_string() {
+    Result.Ok(form_break: String) -> form_break
+    Result.Error -> ""
+}
+
+variable text: String = """
+    --x
+    Content-Disposition: form-data; name="photo-title"
+
+    Été 🙂
+    --x
+    Content-Disposition: form-data; name="photos"; filename="é.png"
+
+    é
+    --x--
+    """
+
+variable lines: List<String> = [
+    Sent(content_type = "application/x-www-form-urlencoded", body = "photo-title=%C3%89t%C3%A9+%F0%9F%99%82&pages=9223372036854775807&time=14:30&done=on").told(),
+    Sent(content_type = "application/x-www-form-urlencoded", body = "photo-title=a&pages=x").told(),
+    Sent(content_type = "multipart/form-data; boundary=x", body = text.split(separator = line_break).join(separator = form_break)).told()
+]
+
+return match await Output.log(message = lines.join(separator = line_break)) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

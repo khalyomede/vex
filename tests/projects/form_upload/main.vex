@@ -1,0 +1,117 @@
+platform console
+module app
+
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import Url
+
+from app import Gallery
+
+// A form sent to a real server, then one larger than it takes.
+type Sent {
+    content_type: String
+    photo: Bytes
+}
+
+function (sent: Sent) request(): HttpRequest {
+    variable before: String = """
+        --x
+        Content-Disposition: form-data; name="photo-title"
+
+        Dune
+        --x
+        Content-Disposition: form-data; name="photo"; filename="dune.png"
+        Content-Type: image/png
+
+        """
+
+    variable line_break: String = """
+
+
+        """
+
+    variable lines: Bytes = before.split(separator = line_break).aggregate(start = Bytes(value = []), with = function (line: String, all: Bytes): Bytes {
+        return all.append(value = line.to_bytes()).append(value = Bytes(value = [13, 10]))
+    })
+
+    variable body: Bytes = lines.append(value = sent.photo).append(value = Bytes(value = [13, 10])).append(value = "--x--".to_bytes())
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://127.0.0.1:18104/photos"), body = body)
+
+    return match bare.with_header(name = HttpHeader.ContentType, value = sent.content_type) {
+        Result.Ok(request: HttpRequest) -> request
+        Result.Error -> bare
+    }
+}
+
+async function (sent: Sent) answer(): String {
+    return match await sent.request().send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
+        Result.Ok(response: HttpResponse) -> sent.told(response = response)
+        Result.Error(error: HttpError) -> error.message()
+    }
+}
+
+function (sent: Sent) told(response: HttpResponse): String {
+    variable code: Integer = response.status().code()
+
+    return match response.text() {
+        Result.Ok(text: String) -> "${code} ${text}"
+        Result.Error -> "${code}"
+    }
+}
+
+// 160 KB that are not a text.
+variable photo: Bytes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].aggregate(start = Bytes(value = [255, 0, 13, 10, 45]), with = function (time: Integer, total: Bytes): Bytes {
+    return total.append(value = total)
+})
+
+variable large: Bytes = [1, 2, 3].aggregate(start = photo, with = function (time: Integer, total: Bytes): Bytes {
+    return total.append(value = total)
+})
+
+variable gallery: Gallery = Gallery(name = "books")
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = Port(value = 18104), max_connections = 1000, max_body_size = FileSize(value = 200, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return gallery.add(request = request)
+})
+
+variable multipart: String = "multipart/form-data; boundary=x"
+
+variable answers: List<String> = [
+    photo.to_sha256().to_hex(),
+    await Sent(content_type = multipart, photo = photo).answer(),
+    await Sent(content_type = multipart, photo = large).answer(),
+    await Sent(content_type = "text/plain", photo = photo).answer()
+]
+
+await stop.now()
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match await Output.log(message = answers.join(separator = " / ")) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

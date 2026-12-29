@@ -1,0 +1,9 @@
+module app
+
+from vex import FormFile
+from vex import String
+
+type Upload {
+    title: String form "photo-title"
+    photo: FormFile
+}

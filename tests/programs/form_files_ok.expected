@@ -1,0 +1,28 @@
+Dune | "photo.png" (image/png): 504e47
+ | "été %22 🙂.png" (application/octet-stream): 
+a
+
+b | "../../etc/passwd" (text/plain): 2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d52685546645a724e776464574643304e5454614a7a
+Dune | "C:\\dir\\photo.png" (text/html; charset=utf-8): 31
+a --x that does not start its line: --x
+-x
+-- | "a;b=c.png" (no type): 31
+The field "photo" is a text, not a file.
+The field "title" is a file, not a text.
+The field "title" is a file, not a text.
+The field "photo" is missing.
+Dune | no cover | []
+no title | "" (no type): 63 | ["2.png" (no type): 32, "empty.png" (): ]
+The field "cover" is there twice.
+The field "photos" is a text, not a file.
+The field "cover" is a text, not a file.
+The field "title" is missing.
+no title | no cover | []
+no title | no cover | []
+no title | "raw" (no type): 000d0aff2d2d780d0d0a2d2d0d0a | []
+{"text":"a","pages":12,"done":true}
+The field "photo" is a text, not a file: the page needs enctype="multipart/form-data" on its form.
+The field "text" is missing.
+The field "cover" is a text, not a file: the page needs enctype="multipart/form-data" on its form.
+"made.png" (no type): 31
+exit 0

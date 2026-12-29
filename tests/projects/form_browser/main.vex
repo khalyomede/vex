@@ -1,0 +1,128 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import File
+from vex import FormError
+from vex import FormFile
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Path
+from vex import Result
+from vex import String
+from vex import Time
+from vex import Url
+
+// data/sent.form is the body that WebKit sent on 2026-12-29 for a page with every kind of field,
+// some left empty. Chromium sent the same one, but for the boundary, that each form has its own.
+enumerable Status {
+    Draft
+    Published
+}
+
+type Everything {
+    title: String
+    note: String
+    guests: Integer
+    price: Decimal
+    day: Date
+    time: Time
+    start: DateTime
+    terms: Boolean
+    news: Boolean
+    status: Status
+    empty_number: Maybe<Integer>
+    empty_text: Maybe<String>
+    tags: List<String>
+    photo: Maybe<FormFile>
+    photos: List<FormFile>
+    none: Maybe<FormFile>
+    quoted: Maybe<String> form "say %22hi%22"
+}
+
+type Page {
+    content_type: String
+    body: Bytes
+}
+
+function (page: Page) shown(file: FormFile): String {
+    variable name: String = file.sent_name.to_json()
+    variable hex: String = file.content.to_hex()
+
+    variable kind: String = match file.sent_type {
+        Maybe.Some(kind: String) -> kind
+        Maybe.None -> "none"
+    }
+
+    return "${name} ${kind} ${hex}"
+}
+
+function (page: Page) read(): String {
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = page.body)
+
+    variable request: HttpRequest = match bare.with_header(name = HttpHeader.ContentType, value = page.content_type) {
+        Result.Ok(request: HttpRequest) -> request
+        Result.Error -> bare
+    }
+
+    return match request.form<Everything>() {
+        Result.Ok(all: Everything) -> page.told(all = all)
+        Result.Error(error: FormError) -> error.message()
+    }
+}
+
+function (page: Page) told(all: Everything): String {
+    variable photo: String = match all.photo {
+        Maybe.Some(file: FormFile) -> page.shown(file = file)
+        Maybe.None -> "none"
+    }
+
+    variable none: String = match all.none {
+        Maybe.Some(file: FormFile) -> page.shown(file = file)
+        Maybe.None -> "none"
+    }
+
+    variable photos: String = all.photos.map(with = function (file: FormFile): String {
+        return page.shown(file = file)
+    }).join(separator = " + ")
+
+    variable title: String = all.title.to_json()
+    variable note: String = all.note.to_json()
+    variable status: String = all.status.to_json()
+    variable number: String = all.empty_number.to_json()
+    variable text: String = all.empty_text.to_json()
+    variable tags: String = all.tags.to_json()
+    variable quoted: String = all.quoted.to_json()
+
+    return [
+        title,
+        note,
+        "${all.guests} ${all.price} ${all.day} ${all.time} ${all.start} ${all.terms} ${all.news}",
+        status,
+        number,
+        text,
+        tags,
+        quoted,
+        photo,
+        photos,
+        none
+    ].join(separator = " / ")
+}
+
+variable body: Bytes = match await File(path = Path(value = "data/sent.form")).bytes() {
+    Result.Ok(body: Bytes) -> body
+    Result.Error -> Bytes(value = [])
+}
+
+return match await Output.log(message = Page(content_type = "multipart/form-data; boundary=----WebKitFormBoundaryttj6aHpTZPemOstY", body = body).read()) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

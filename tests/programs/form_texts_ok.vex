@@ -1,0 +1,244 @@
+platform console
+
+from vex import Boolean
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Float
+from vex import FormError
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import Instant
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Port
+from vex import Result
+from vex import String
+from vex import Time
+from vex import Url
+from vex import Weekday
+
+// Forms without files: each type a field can have, alone, in a Maybe and in a List.
+enumerable Status {
+    Draft
+    Published
+}
+
+type One {
+    text: String
+    whole: Integer
+    part: Float
+    price: Decimal
+    box: Boolean
+    day: Date
+    time: Time
+    start: DateTime
+    at: Instant
+    status: Status
+    weekday: Weekday
+    port: Port
+    site: Url
+}
+
+type Some {
+    text: Maybe<String>
+    whole: Maybe<Integer>
+    part: Maybe<Float>
+    price: Maybe<Decimal>
+    box: Maybe<Boolean>
+    day: Maybe<Date>
+    time: Maybe<Time>
+    start: Maybe<DateTime>
+    at: Maybe<Instant>
+    status: Maybe<Status>
+    port: Maybe<Port>
+    site: Maybe<Url>
+}
+
+type Many {
+    text: List<String>
+    whole: List<Integer>
+    price: List<Decimal>
+    day: List<Date>
+    status: List<Status>
+    site: List<Url>
+}
+
+// The names of the form are not always those of the fields.
+type Person {
+    name: String form "full-name" json "fullName"
+    form: String
+    emails: List<String> form "email[]"
+}
+
+type Box<Value> {
+    value: Value form "the value"
+    other: Maybe<Value>
+}
+
+type Sent {
+    body: String
+}
+
+function (sent: Sent) request(): HttpRequest {
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = sent.body.to_bytes())
+
+    return match bare.with_header(name = HttpHeader.ContentType, value = "application/x-www-form-urlencoded") {
+        Result.Ok(request: HttpRequest) -> request
+        Result.Error -> bare
+    }
+}
+
+function (sent: Sent) one(): String {
+    return match sent.request().form<One>() {
+        Result.Ok(one: One) -> one.to_json()
+        Result.Error(error: FormError) -> error.message()
+    }
+}
+
+function (sent: Sent) some(): String {
+    return match sent.request().form<Some>() {
+        Result.Ok(some: Some) -> some.to_json()
+        Result.Error(error: FormError) -> error.message()
+    }
+}
+
+function (sent: Sent) many(): String {
+    return match sent.request().form<Many>() {
+        Result.Ok(many: Many) -> many.to_json()
+        Result.Error(error: FormError) -> error.message()
+    }
+}
+
+function (sent: Sent) person(): String {
+    return match sent.request().form<Person>() {
+        Result.Ok(person: Person) -> person.to_json()
+        Result.Error(error: FormError) -> error.message()
+    }
+}
+
+function (sent: Sent) box(): String {
+    return match sent.request().form<Box<Integer>>() {
+        Result.Ok(box: Box<Integer>) -> box.to_json()
+        Result.Error(error: FormError) -> error.message()
+    }
+}
+
+variable line_break: String = """
+
+
+    """
+
+variable all: String = "text=a+b&whole=-12&part=4.5&price=9.90&box=on&day=2026-12-28&time=14:30:15&start=2026-12-28T14:30:15.5&at=2026-12-28T13:30:15Z&status=Published&weekday=Monday&port=8080&site=https://example.com/a?b%3Dc"
+
+variable ones: List<String> = [
+    all,
+    // The values that browsers write in another way: no seconds, and %3A for a colon.
+    "text=&whole=0&part=1&price=1&day=0001-01-01&time=14%3A30&start=2026-12-28T14%3A30&at=2026-12-28T13:30:15%2B02:00&status=Draft&weekday=Sunday&port=1&site=http://localhost",
+    // The first mistake, in the order of the type.
+    "",
+    "whole=1",
+    "text=a&text=b",
+    "text=a&whole=",
+    "text=a&whole=four",
+    "text=a&whole=+4",
+    "text=a&whole=%204",
+    "text=a&whole=9223372036854775808",
+    "text=a&whole=4&part=4,5",
+    "text=a&whole=4&part=4&price=1e3",
+    "text=a&whole=4&part=4&price=4&box=yes",
+    "text=a&whole=4&part=4&price=4&box=",
+    "text=a&whole=4&part=4&price=4&box=on&box=on",
+    "text=a&whole=4&part=4&price=4&day=2026-02-30",
+    "text=a&whole=4&part=4&price=4&day=2026-12-28&time=24:00",
+    "text=a&whole=4&part=4&price=4&day=2026-12-28&time=14",
+    "text=a&whole=4&part=4&price=4&day=2026-12-28&time=14:30&start=2026-12-28",
+    "text=a&whole=4&part=4&price=4&day=2026-12-28&time=14:30&start=2026-12-28T14:30&at=2026-12-28T14:30",
+    "text=a&whole=4&part=4&price=4&day=2026-12-28&time=14:30&start=2026-12-28T14:30&at=2026-12-28T14:30:00Z&status=draft",
+    "text=a&whole=4&part=4&price=4&day=2026-12-28&time=14:30&start=2026-12-28T14:30&at=2026-12-28T14:30:00Z&status=%22Draft%22&weekday=Monday",
+    "text=a&whole=4&part=4&price=4&day=2026-12-28&time=14:30&start=2026-12-28T14:30&at=2026-12-28T14:30:00Z&status=Draft&weekday=Monday&port=0",
+    "text=a&whole=4&part=4&price=4&day=2026-12-28&time=14:30&start=2026-12-28T14:30&at=2026-12-28T14:30:00Z&status=Draft&weekday=Monday&port=80&site=example.com"
+]
+
+variable somes: List<String> = [
+    all,
+    "",
+    // Every field is there, and left empty.
+    "text=&whole=&part=&price=&box=&day=&time=&start=&at=&status=&port=&site=",
+    "text&whole&part",
+    "text=+",
+    "box=false",
+    "box=true",
+    "box=False",
+    "whole=1&whole=2",
+    "whole=&whole=",
+    "whole=x",
+    "time=1430",
+    "status=Closed"
+]
+
+variable manys: List<String> = [
+    all,
+    "",
+    "text=b&other=1&text=a&whole=2&text=b&whole=1",
+    // An empty text is one, and is not a number.
+    "text=&text=",
+    "whole=1&whole=",
+    "day=2026-12-28&day=2026-12-29&status=Draft&status=Published&status=Draft",
+    "status=Draft&status=Other",
+    "price=1.50&price=1.5"
+]
+
+variable people: List<String> = [
+    "full-name=Ada&form=contact&email[]=a@b.c&email%5B%5D=d%40e.f",
+    "full%2Dname=%C3%89lo%C3%AFse+%F0%9F%99%82&form=",
+    "name=Ada&form=contact",
+    // A name is the same only when all of it is.
+    "full-Name=Ada&form=contact",
+    "full-name=Ada=Lovelace&form==",
+    "&&full-name=Ada&&&form=contact&",
+    // The lines of a text come as they were sent, and quotes too.
+    "full-name=a%0D%0Ab%22c&form=x",
+    "full-name=Ada%&form=x",
+    "full-name=Ada%4&form=x",
+    "full-name=Ada%4g&form=x",
+    "%zz=1&full-name=Ada&form=x",
+    "full-name=%FF&form=x",
+    "full-name=a%00b&form=x",
+    "other=%FF&full-name=Ada&form=x",
+    "%FF=1&full-name=Ada&form=x",
+    "a%22b%0A=%FF"
+]
+
+variable boxes: List<String> = ["the+value=1&other=2", "the%20value=1", "value=1"]
+
+variable lines: List<String> = [
+    "One",
+    ones.map(with = function (body: String): String {
+        return Sent(body = body).one()
+    }).join(separator = line_break),
+    "Some",
+    somes.map(with = function (body: String): String {
+        return Sent(body = body).some()
+    }).join(separator = line_break),
+    "Many",
+    manys.map(with = function (body: String): String {
+        return Sent(body = body).many()
+    }).join(separator = line_break),
+    "Person",
+    people.map(with = function (body: String): String {
+        return Sent(body = body).person()
+    }).join(separator = line_break),
+    "Box",
+    boxes.map(with = function (body: String): String {
+        return Sent(body = body).box()
+    }).join(separator = line_break)
+]
+
+return match await Output.log(message = lines.join(separator = line_break)) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

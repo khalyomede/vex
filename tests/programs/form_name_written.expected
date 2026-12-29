@@ -1,0 +1,3 @@
+form_name_written.vex:6:23
+The name of a field in a form is written as it is, without ${...}.
+(does not compile)

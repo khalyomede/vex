@@ -1,0 +1,13 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// A text of the form is not a value of the type of its field.
+type FormValueError implements Error {
+    reason: String
+}
+
+function (error: FormValueError) message(): String {
+    return error.reason
+}

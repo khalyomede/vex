@@ -1,0 +1,28 @@
+module app
+
+from vex import FormFile
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Result
+from vex import String
+
+from app import Upload
+
+// It reads a form, and names no error of forms.
+type Gallery {
+    name: String
+}
+
+function (gallery: Gallery) add(request: HttpRequest): HttpResponse {
+    return match request.form<Upload>() {
+        Result.Ok(upload: Upload) -> HttpResponse.text(status = HttpStatus.Created, content = gallery.shown(title = upload.title, photo = upload.photo))
+        Result.Error -> HttpResponse.text(status = HttpStatus.BadRequest, content = "not a form")
+    }
+}
+
+function (gallery: Gallery) shown(title: String, photo: FormFile): String {
+    variable bytes: String = photo.content.to_sha256().to_hex()
+
+    return "${gallery.name}: ${title}, ${photo.sent_name}, ${bytes}"
+}

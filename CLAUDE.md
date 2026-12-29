@@ -61,7 +61,7 @@ sh docs/playground/examples.sh
 
 - `src/vexc.ml`: the compiler, the interpreter of `--run`, the formatter and the language server.
 - `src/runtime`: the C runtime, a file for each subject. `src/build.ml` puts it inside `vexc`.
-- `src/library`: the built-in types written in Vex, a file for each one, which `src/build.ml` puts inside `vexc` too. The names a program can import are in `sql_types`, in `src/vexc.ml`.
+- `src/library`: the built-in types written in Vex, a file for each one, which `src/build.ml` puts inside `vexc` too. The names a program can import are in `sql_types` and `form_types`, in `src/vexc.ml`.
 - `src/clock.c`: the C that `vexc` itself calls, for a clock OCaml does not have. `src/clock.js` is the same for the playground.
 - `src/tls.c`: the same for TLS. It includes `src/runtime/tls.c`, which compiled programs hold too: change this one, and both do the same.
 - `src/sqlite.c`: the same for SQLite, with `src/runtime/sqlite.c`.

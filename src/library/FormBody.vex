@@ -1,0 +1,399 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import FormContentTypeError
+from vex import FormDuplicateFieldError
+from vex import FormError
+from vex import FormHeader
+from vex import FormMissingFieldError
+from vex import FormNotUtf8Error
+from vex import FormPart
+from vex import FormSyntaxError
+from vex import FormValue
+from vex import HttpRequest
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Result
+from vex import Set
+from vex import String
+
+// Not importable. The body of a request read as a form: the fields that the type has, in the
+// order they came. The compiler calls `into`, with the name of each field and a function that
+// reads them all, which calls `one`, `maybe`, `all` or `box` for each.
+type FormBody {
+    content: Bytes
+    parts: List<FormPart>
+    sends_files: Boolean
+}
+
+function FormBody.into<Made>(request: HttpRequest, names: List<String>, make: function (body: FormBody): Result<Made, FormError>): Result<Made, FormError> {
+    // Two fields never have the same name: the compiler checked it.
+    variable known: Set<String> = match names.to_set() {
+        Result.Ok(known: Set<String>) -> known
+        Result.Error -> Set<String>()
+    }
+    variable body: FormBody = try FormBody.of(request = request, names = known)
+
+    return make(body = body)
+}
+
+// The content type says how the form is written.
+function FormBody.of(request: HttpRequest, names: Set<String>): Result<FormBody, FormError> {
+    variable written: String = match request.headers().get(key = "content-type") {
+        Maybe.Some(written: String) -> written
+        Maybe.None -> {
+            return Result.Error(value = FormContentTypeError(reason = "The body is not said to be a form: it has no content type."))
+        }
+    }
+    variable content: Bytes = request.body()
+    variable line: Bytes = written.to_bytes()
+    variable kind: Bytes = FormHeader.kind(line = line)
+
+    match kind.equals(value = "application/x-www-form-urlencoded".to_bytes()) {
+        Boolean.False -> Nothing
+        Boolean.True -> {
+            variable parts: List<FormPart> = try FormBody.texts(content = content, names = names, start = 0, found = List<FormPart>())
+
+            return Result.Ok(value = FormBody(content = content, parts = parts, sends_files = Boolean.False))
+        }
+    }
+
+    match kind.equals(value = "multipart/form-data".to_bytes()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            variable reason: String = """
+                The body is not said to be a form: its content type is "${written}".
+                """
+
+            return Result.Error(value = FormContentTypeError(reason = reason))
+        }
+    }
+
+    variable boundary: Bytes = try FormBody.boundary(line = line)
+    variable opening: Bytes = "--".to_bytes().append(value = boundary)
+
+    match FormBody.has(content = content, value = opening, start = 0) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = FormHeader.wrong(why = "it does not start with its boundary"))
+        }
+    }
+
+    variable parts: List<FormPart> = try FormBody.parts(
+        content = content,
+        line = Bytes(value = [13, 10]).append(value = opening),
+        names = names,
+        start = opening.length(),
+        found = List<FormPart>()
+    )
+
+    return Result.Ok(value = FormBody(content = content, parts = parts, sends_files = Boolean.True))
+}
+
+// What the client chose to put between the fields.
+function FormBody.boundary(line: Bytes): Result<Bytes, FormSyntaxError> {
+    variable start: Integer = FormHeader.next(content = line, value = Bytes(value = [59]), start = 0)
+    variable boundary: Bytes = match try FormHeader.parameter(line = line, where = "its content type", name = "boundary", start = start, found = Maybe.None) {
+        Maybe.Some(boundary: Bytes) -> boundary
+        Maybe.None -> Bytes(value = [])
+    }
+
+    match boundary.is_empty() {
+        Boolean.False -> Nothing
+        Boolean.True -> {
+            return Result.Error(value = FormHeader.wrong(why = "its content type has no boundary"))
+        }
+    }
+
+    return match boundary.length().is_greater_than(value = 70) {
+        Boolean.True -> Result.Error(value = FormHeader.wrong(why = "its boundary has more than 70 characters"))
+        Boolean.False -> Result.Ok(value = boundary)
+    }
+}
+
+// Whether the content has the value there.
+function FormBody.has(content: Bytes, value: Bytes, start: Integer): Boolean {
+    return match content.slice(start = start, length = value.length()) {
+        Maybe.Some(there: Bytes) -> there.equals(value = value)
+        Maybe.None -> Boolean.False
+    }
+}
+
+function FormBody.text(content: Bytes, name: String): Result<String, FormNotUtf8Error> {
+    return match content.to_string() {
+        Result.Ok(text: String) -> Result.Ok(value = text)
+        Result.Error -> {
+            variable shown: String = name.to_json()
+
+            return Result.Error(value = FormNotUtf8Error(reason = "The field ${shown} is not a UTF-8 text."))
+        }
+    }
+}
+
+function FormBody.name(content: Bytes): Result<String, FormNotUtf8Error> {
+    return match content.to_string() {
+        Result.Ok(name: String) -> Result.Ok(value = name)
+        Result.Error -> Result.Error(value = FormNotUtf8Error(reason = "The name of a field is not a UTF-8 text."))
+    }
+}
+
+// A form with files, field by field. `start` follows a boundary: the form ends there when it is
+// followed by "--", and `line` is what ends the value of a field, the boundary and what is before.
+function FormBody.parts(content: Bytes, line: Bytes, names: Set<String>, start: Integer, found: List<FormPart>): Result<List<FormPart>, FormError> {
+    variable line_break: Bytes = Bytes(value = [13, 10])
+
+    match FormBody.has(content = content, value = "--".to_bytes(), start = start) {
+        Boolean.False -> Nothing
+        Boolean.True -> {
+            variable end: Integer = start.increased(by = 2)
+            variable left: Integer = content.length().decreased(by = end)
+            variable ends: Boolean = left.equals(value = 0).or(value = left.equals(value = 2).and(value = FormBody.has(content = content, value = line_break, start = end)))
+
+            return match ends {
+                Boolean.True -> Result.Ok(value = found)
+                Boolean.False -> Result.Error(value = FormHeader.wrong(why = "something follows its last line"))
+            }
+        }
+    }
+
+    match FormBody.has(content = content, value = line_break, start = start) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = FormBody.not_a_line(content = content, start = start))
+        }
+    }
+
+    variable missing: FormSyntaxError = FormHeader.wrong(why = "its last line is missing")
+    variable lines_end: Integer = match content.position_of(value = Bytes(value = [13, 10, 13, 10]), start = start) {
+        Maybe.Some(position: Integer) -> position
+        Maybe.None -> {
+            return Result.Error(value = missing)
+        }
+    }
+    variable value: Integer = lines_end.increased(by = 4)
+    variable end: Integer = match content.position_of(value = line, start = lines_end.increased(by = 2)) {
+        Maybe.Some(position: Integer) -> position
+        Maybe.None -> {
+            return Result.Error(value = missing)
+        }
+    }
+
+    match end.is_less_than(value = value) {
+        Boolean.False -> Nothing
+        Boolean.True -> {
+            return Result.Error(value = FormHeader.wrong(why = "a field has no value"))
+        }
+    }
+
+    variable read: Maybe<FormPart> = try FormBody.part(
+        content = content,
+        lines = FormHeader.part(content = content, start = start.increased(by = 2), end = lines_end),
+        names = names,
+        start = value,
+        end = end
+    )
+    variable all: List<FormPart> = match read {
+        Maybe.Some(part: FormPart) -> found.append(value = part)
+        Maybe.None -> found
+    }
+
+    return again FormBody.parts(content = content, line = line, names = names, start = end.increased(by = line.length()), found = all)
+}
+
+// Why what follows a boundary is neither a line break nor "--": the body can end there.
+function FormBody.not_a_line(content: Bytes, start: Integer): FormSyntaxError {
+    variable left: Integer = content.length().decreased(by = start)
+    variable starts_well: Boolean = match content.get(index = start) {
+        Maybe.Some(byte: Integer) -> byte.equals(value = 13).or(value = byte.equals(value = 45))
+        Maybe.None -> Boolean.True
+    }
+
+    return match left.is_less_than(value = 2).and(value = starts_well) {
+        Boolean.True -> FormHeader.wrong(why = "its last line is missing")
+        Boolean.False -> FormHeader.wrong(why = "a line with its boundary is not valid, or does not end with \r\n")
+    }
+}
+
+// One field, whose value goes from `start` to `end`: none when the type has no field with its
+// name, once it is checked too.
+function FormBody.part(content: Bytes, lines: Bytes, names: Set<String>, start: Integer, end: Integer): Result<Maybe<FormPart>, FormError> {
+    variable no_line: FormSyntaxError = FormHeader.wrong(why = "a field has no line Content-Disposition: form-data")
+    variable line: Bytes = match try FormHeader.line(lines = lines, name = "content-disposition", start = 0, found = Maybe.None) {
+        Maybe.Some(line: Bytes) -> line
+        Maybe.None -> {
+            return Result.Error(value = no_line)
+        }
+    }
+
+    match FormHeader.kind(line = line).equals(value = "form-data".to_bytes()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = no_line)
+        }
+    }
+
+    variable first: Integer = FormHeader.next(content = line, value = Bytes(value = [59]), start = 0)
+    variable name_bytes: Bytes = match try FormHeader.parameter(line = line, where = "a line Content-Disposition", name = "name", start = first, found = Maybe.None) {
+        Maybe.Some(name: Bytes) -> name
+        Maybe.None -> {
+            return Result.Error(value = FormHeader.wrong(why = "a field has no name"))
+        }
+    }
+    variable name: String = try FormBody.name(content = name_bytes)
+    variable shown: String = name.to_json()
+    variable file_name_bytes: Maybe<Bytes> = try FormHeader.parameter(line = line, where = "a line Content-Disposition", name = "filename", start = first, found = Maybe.None)
+    variable type_bytes: Maybe<Bytes> = try FormHeader.line(lines = lines, name = "content-type", start = 0, found = Maybe.None)
+    variable encoding: Bytes = match try FormHeader.line(lines = lines, name = "content-transfer-encoding", start = 0, found = Maybe.None) {
+        Maybe.Some(encoding: Bytes) -> encoding.to_lowercase()
+        Maybe.None -> "binary".to_bytes()
+    }
+    variable is_plain: Boolean = encoding.equals(value = "binary".to_bytes())
+        .or(value = encoding.equals(value = "8bit".to_bytes()))
+        .or(value = encoding.equals(value = "7bit".to_bytes()))
+
+    match is_plain {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = FormHeader.wrong(why = "the field ${shown} is encoded, as its line Content-Transfer-Encoding says"))
+        }
+    }
+
+    // A text is checked even when no field of the type has its name. It is one when it has no
+    // file name, whatever its type.
+    variable text: String = match file_name_bytes {
+        Maybe.Some -> ""
+        Maybe.None -> try FormBody.text(content = FormHeader.part(content = content, start = start, end = end), name = name)
+    }
+    variable file_name: Maybe<String> = try FormBody.of_file(content = file_name_bytes, what = "The name of the file", field = shown)
+    variable file_type: Maybe<String> = try FormBody.of_file(content = type_bytes, what = "The content type", field = shown)
+
+    return match names.has(value = name) {
+        Boolean.True -> Result.Ok(value = Maybe.Some(value = FormPart(name = name, text = text, file_name = file_name, file_type = file_type, start = start, length = end.decreased(by = start))))
+        Boolean.False -> Result.Ok(value = Maybe.None)
+    }
+}
+
+function FormBody.of_file(content: Maybe<Bytes>, what: String, field: String): Result<Maybe<String>, FormNotUtf8Error> {
+    return match content {
+        Maybe.None -> Result.Ok(value = Maybe.None)
+        Maybe.Some(written: Bytes) -> match written.to_string() {
+            Result.Ok(text: String) -> Result.Ok(value = Maybe.Some(value = text))
+            Result.Error -> Result.Error(value = FormNotUtf8Error(reason = "${what} of the field ${field} is not a UTF-8 text."))
+        }
+    }
+}
+
+// A form without files is written like the query of a URL: title=Dune&pages=412.
+function FormBody.texts(content: Bytes, names: Set<String>, start: Integer, found: List<FormPart>): Result<List<FormPart>, FormError> {
+    match start.is_less_than(value = content.length()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Ok(value = found)
+        }
+    }
+
+    variable end: Integer = FormHeader.next(content = content, value = Bytes(value = [38]), start = start)
+    variable written: Bytes = FormHeader.part(content = content, start = start, end = end)
+
+    match written.is_empty() {
+        Boolean.False -> Nothing
+        Boolean.True -> {
+            return again FormBody.texts(content = content, names = names, start = end.increased(by = 1), found = found)
+        }
+    }
+
+    variable equal: Integer = FormHeader.next(content = written, value = Bytes(value = [61]), start = 0)
+    variable name: String = try FormBody.name(content = try FormBody.from_url(content = FormHeader.part(content = written, start = 0, end = equal)))
+    variable value: Bytes = try FormBody.from_url(content = FormHeader.part(content = written, start = equal.increased(by = 1), end = written.length()))
+    variable text: String = try FormBody.text(content = value, name = name)
+    variable all: List<FormPart> = match names.has(value = name) {
+        Boolean.True -> found.append(value = FormPart(name = name, text = text, file_name = Maybe.None, file_type = Maybe.None, start = 0, length = 0))
+        Boolean.False -> found
+    }
+
+    return again FormBody.texts(content = content, names = names, start = end.increased(by = 1), found = all)
+}
+
+function FormBody.from_url(content: Bytes): Result<Bytes, FormSyntaxError> {
+    return match content.from_url() {
+        Maybe.Some(read: Bytes) -> Result.Ok(value = read)
+        Maybe.None -> Result.Error(value = FormHeader.wrong(why = "a % is not followed by two hexadecimal digits"))
+    }
+}
+
+// The fields with this name. A file that was not chosen is a missing one, where the type has a
+// file: elsewhere, it is the wrong kind of field.
+function (body: FormBody) named(name: String, takes_files: Boolean): List<FormPart> {
+    return body.parts.filter(with = function (part: FormPart): Boolean {
+        return part.name.equals(value = name).and(value = takes_files.and(value = part.is_not_chosen()).not())
+    })
+}
+
+// The only field with this name, if there is one.
+function (body: FormBody) only(name: String, takes_files: Boolean): Result<Maybe<FormPart>, FormDuplicateFieldError> {
+    variable parts: List<FormPart> = body.named(name = name, takes_files = takes_files)
+    variable shown: String = name.to_json()
+
+    return match parts.length().is_greater_than(value = 1) {
+        Boolean.True -> Result.Error(value = FormDuplicateFieldError(reason = "The field ${shown} is there twice."))
+        Boolean.False -> Result.Ok(value = parts.first())
+    }
+}
+
+function FormBody.one<Value>(body: FormBody, name: String, takes_files: Boolean, read: function (body: FormBody, part: FormPart): Result<Value, FormError>): Result<Value, FormError> {
+    variable found: Maybe<FormPart> = try body.only(name = name, takes_files = takes_files)
+    variable shown: String = name.to_json()
+
+    return match found {
+        Maybe.Some(part: FormPart) -> read(body = body, part = part)
+        Maybe.None -> Result.Error(value = FormMissingFieldError(reason = "The field ${shown} is missing."))
+    }
+}
+
+// Browsers send an empty text for a field left empty, whatever its type is.
+function FormBody.maybe<Value>(body: FormBody, name: String, takes_files: Boolean, read: function (body: FormBody, part: FormPart): Result<Value, FormError>): Result<Maybe<Value>, FormError> {
+    variable part: FormPart = match try body.only(name = name, takes_files = takes_files) {
+        Maybe.Some(part: FormPart) -> part
+        Maybe.None -> {
+            return Result.Ok(value = Maybe.None)
+        }
+    }
+
+    match part.text.is_empty().and(value = part.is_file().or(value = takes_files).not()) {
+        Boolean.False -> Nothing
+        Boolean.True -> {
+            return Result.Ok(value = Maybe.None)
+        }
+    }
+
+    variable value: Value = try read(body = body, part = part)
+
+    return Result.Ok(value = Maybe.Some(value = value))
+}
+
+function FormBody.all<Value>(body: FormBody, name: String, takes_files: Boolean, read: function (body: FormBody, part: FormPart): Result<Value, FormError>): Result<List<Value>, FormError> {
+    return FormBody.all_from(body = body, parts = body.named(name = name, takes_files = takes_files), index = 0, read = read, found = List<Value>())
+}
+
+function FormBody.all_from<Value>(body: FormBody, parts: List<FormPart>, index: Integer, read: function (body: FormBody, part: FormPart): Result<Value, FormError>, found: List<Value>): Result<List<Value>, FormError> {
+    variable part: FormPart = match parts.get(index = index) {
+        Maybe.Some(part: FormPart) -> part
+        Maybe.None -> {
+            return Result.Ok(value = found)
+        }
+    }
+    variable value: Value = try read(body = body, part = part)
+
+    return again FormBody.all_from(body = body, parts = parts, index = index.increased(by = 1), read = read, found = found.append(value = value))
+}
+
+// Browsers send nothing for a box that is not checked.
+function FormBody.box(body: FormBody, name: String): Result<Boolean, FormError> {
+    return match try body.only(name = name, takes_files = Boolean.False) {
+        Maybe.Some(part: FormPart) -> FormValue.boolean(part = part)
+        Maybe.None -> Result.Ok(value = Boolean.False)
+    }
+}

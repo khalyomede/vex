@@ -1,0 +1,182 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import FormSyntaxError
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import Result
+from vex import String
+
+// Not importable. The lines before the value of a field, like those of HTTP:
+// Content-Disposition: form-data; name="photo"; filename="photo.png"
+type FormHeader {}
+
+function FormHeader.wrong(why: String): FormSyntaxError {
+    return FormSyntaxError(reason = "The body is not a form: ${why}.")
+}
+
+// The bytes from `start` to `end`, none when they are not all there.
+function FormHeader.part(content: Bytes, start: Integer, end: Integer): Bytes {
+    return match content.slice(start = start, length = end.decreased(by = start)) {
+        Maybe.Some(part: Bytes) -> part
+        Maybe.None -> Bytes(value = [])
+    }
+}
+
+// Where the value is first, from `start`: at the end of the content when it is not there.
+function FormHeader.next(content: Bytes, value: Bytes, start: Integer): Integer {
+    return match content.position_of(value = value, start = start) {
+        Maybe.Some(position: Integer) -> position
+        Maybe.None -> content.length()
+    }
+}
+
+function FormHeader.is_blank(content: Bytes, index: Integer): Boolean {
+    return match content.get(index = index) {
+        Maybe.Some(byte: Integer) -> byte.equals(value = 32).or(value = byte.equals(value = 9))
+        Maybe.None -> Boolean.False
+    }
+}
+
+// The first place, from `start`, with no space nor tab.
+function FormHeader.after_blanks(content: Bytes, start: Integer): Integer {
+    return match FormHeader.is_blank(content = content, index = start) {
+        Boolean.True -> {
+            return again FormHeader.after_blanks(content = content, start = start.increased(by = 1))
+        }
+        Boolean.False -> start
+    }
+}
+
+function FormHeader.before_blanks(content: Bytes, end: Integer): Integer {
+    return match FormHeader.is_blank(content = content, index = end.decreased(by = 1)) {
+        Boolean.True -> {
+            return again FormHeader.before_blanks(content = content, end = end.decreased(by = 1))
+        }
+        Boolean.False -> end
+    }
+}
+
+// With no space nor tab around it.
+function FormHeader.trimmed(content: Bytes): Bytes {
+    return FormHeader.part(
+        content = content,
+        start = FormHeader.after_blanks(content = content, start = 0),
+        end = FormHeader.before_blanks(content = content, end = content.length())
+    )
+}
+
+// What the line with this name says: a line that is there twice could be read in two ways.
+function FormHeader.line(lines: Bytes, name: String, start: Integer, found: Maybe<Bytes>): Result<Maybe<Bytes>, FormSyntaxError> {
+    match start.is_less_than(value = lines.length()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Ok(value = found)
+        }
+    }
+
+    variable end: Integer = FormHeader.next(content = lines, value = Bytes(value = [13, 10]), start = start)
+    variable next: Integer = end.increased(by = 2)
+    variable line: Bytes = FormHeader.part(content = lines, start = start, end = end)
+    variable colon: Integer = FormHeader.next(content = line, value = Bytes(value = [58]), start = 0)
+
+    // One that starts with a space would continue the line before it, as emails do.
+    match colon.is_less_than(value = line.length()).and(value = FormHeader.is_blank(content = line, index = 0).not()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = FormHeader.wrong(why = "a line before the value of a field has no name"))
+        }
+    }
+
+    match FormHeader.part(content = line, start = 0, end = colon).to_lowercase().equals(value = name.to_bytes()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return again FormHeader.line(lines = lines, name = name, start = next, found = found)
+        }
+    }
+
+    match found {
+        Maybe.None -> Nothing
+        Maybe.Some -> {
+            return Result.Error(value = FormHeader.wrong(why = "a field has the line ${name} twice"))
+        }
+    }
+
+    variable said: Bytes = FormHeader.trimmed(content = FormHeader.part(content = line, start = colon.increased(by = 1), end = line.length()))
+
+    return again FormHeader.line(lines = lines, name = name, start = next, found = Maybe.Some(value = said))
+}
+
+// What is before the first ";", in lowercase: form-data; name="photo" is form-data.
+function FormHeader.kind(line: Bytes): Bytes {
+    return FormHeader.trimmed(
+        content = FormHeader.part(content = line, start = 0, end = FormHeader.next(content = line, value = Bytes(value = [59]), start = 0))
+    ).to_lowercase()
+}
+
+// The value of the parameter with this name, with or without quotes. No \ protects a ": browsers
+// write %22 for it, and a \ is one, like in C:\photo.png. `start` is at a ";", and `where` is
+// how an error names the line.
+function FormHeader.parameter(line: Bytes, where: String, name: String, start: Integer, found: Maybe<Bytes>): Result<Maybe<Bytes>, FormSyntaxError> {
+    variable begin: Integer = FormHeader.after_blanks(content = line, start = start.increased(by = 1))
+
+    match begin.is_less_than(value = line.length()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Ok(value = found)
+        }
+    }
+
+    variable equal: Integer = FormHeader.next(content = line, value = Bytes(value = [61]), start = begin)
+    variable value: Integer = equal.increased(by = 1)
+    variable is_quoted: Boolean = match line.get(index = value) {
+        Maybe.Some(byte: Integer) -> byte.equals(value = 34)
+        Maybe.None -> Boolean.False
+    }
+    variable first: Integer = match is_quoted {
+        Boolean.True -> value.increased(by = 1)
+        Boolean.False -> value
+    }
+    variable last: Integer = match is_quoted {
+        Boolean.True -> FormHeader.next(content = line, value = Bytes(value = [34]), start = first)
+        Boolean.False -> FormHeader.next(content = line, value = Bytes(value = [59]), start = first)
+    }
+    variable next: Integer = match is_quoted {
+        Boolean.True -> FormHeader.after_blanks(content = line, start = last.increased(by = 1))
+        Boolean.False -> last
+    }
+    // After the quotes, only another parameter comes, and quotes that never end leave no place for one.
+    variable is_whole: Boolean = match line.get(index = next) {
+        Maybe.Some(byte: Integer) -> byte.equals(value = 59)
+        Maybe.None -> next.equals(value = line.length())
+    }
+
+    match is_whole.and(value = equal.is_less_than(value = line.length())) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = FormHeader.wrong(why = "${where} is not valid"))
+        }
+    }
+
+    variable written: Bytes = FormHeader.part(content = line, start = first, end = last)
+    variable given: Bytes = match is_quoted {
+        Boolean.True -> written
+        Boolean.False -> FormHeader.trimmed(content = written)
+    }
+
+    match FormHeader.part(content = line, start = begin, end = equal).to_lowercase().equals(value = name.to_bytes()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return again FormHeader.parameter(line = line, where = where, name = name, start = next, found = found)
+        }
+    }
+
+    return match found {
+        Maybe.Some -> Result.Error(value = FormHeader.wrong(why = "${where} says its ${name} twice"))
+        Maybe.None -> {
+            return again FormHeader.parameter(line = line, where = where, name = name, start = next, found = Maybe.Some(value = given))
+        }
+    }
+}

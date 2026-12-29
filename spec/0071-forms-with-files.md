@@ -1,7 +1,7 @@
 # 0071: Forms with files
 
 - **Version**: 0.4, after [0011](0011-writing-bytes-to-files.md)
-- **Status**: accepted
+- **Status**: done
 - **Needs**: nothing. [0011](0011-writing-bytes-to-files.md) then saves the file
 
 ## Why
@@ -192,13 +192,23 @@ When `enctype` is forgotten in the page, only the name of the photo comes, as a 
 
 ## Compiled, `--run` and the playground
 
-All three do the same. The compiler writes the reading of each type from its fields, like for JSON. The playground has no network, but `form` also reads a request that the program made itself, like `json` does.
+All three do the same. The body is read by code written in Vex, in `src/library`: `FormBody` cuts it into fields, `FormHeader` reads the lines before each value, and `FormValue` has a function for each type. The compiler writes the function that calls them for each field, like for the rows of a query. The playground has no network, but `form` also reads a request that the program made itself, like `json` does.
+
+Settled while it was built (2026-12-29):
+
+- **What could be read in two ways is a `FormSyntaxError`**: a name, a file name or a boundary given twice, the same line twice before a value, a line that starts with a space, quotes that do not end, and a value that starts with the boundary.
+- **A name is read with or without quotes**, since some programs send `name=title`. A `\` in it is a character like another.
+- **`Content-Transfer-Encoding` may be `binary`, `8bit` or `7bit`**, which change nothing.
+- **The line break after the last line may be missing**, since some programs leave it out.
+- **A file that was not chosen is a wrong field where the type has a text**, and an empty text is one in a `Maybe<FormFile>`. Both are mistakes of the page, and a missing field would not say which one.
+- **A wrong text is written in the message as in JSON**, so a line break in it stays in the message as `\n`.
+- **A `List` of many short texts takes more than twice the body**: about 30 times for 1,000,000 empty ones, 6 MB that become 187 MB.
 
 ## Tests
 
 Requests made by the program, with their content type and their bytes, so no network is needed for most of them:
 
-- the forms of Chrome, Firefox, Safari and `curl`, with texts only, files only, and both;
+- the forms of Chrome, Firefox, Safari and `curl`, with texts only, files only, and both. The body that WebKit sent for a page with every kind of field is kept, and Chromium sent the same one. The one of Firefox is written by hand, from the standard: no Firefox was tried;
 - the same forms without files, sent the other way;
 - each type of field, alone, in a `Maybe` and in a `List`, with no value, an empty one, a wrong one, one and two;
 - a box checked, not checked, and with a `value`;

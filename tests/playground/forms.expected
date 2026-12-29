@@ -1,0 +1,15 @@
+== check ==
+its C
+left: todos 0, errors 0, unused names 0
+== run ==
+Été 🙂, 9223372036854775807, "14:30:00", true, []
+The text "x" of the field "pages" is not an Integer.
+Été 🙂, null, null, false, [é.png c3a9]
+exit 0
+left: todos 0, errors 0, unused names 0
+== run again ==
+Été 🙂, 9223372036854775807, "14:30:00", true, []
+The text "x" of the field "pages" is not an Integer.
+Été 🙂, null, null, false, [é.png c3a9]
+exit 0
+left: todos 0, errors 0, unused names 0
