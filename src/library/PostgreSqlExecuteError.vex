@@ -1,0 +1,28 @@
+module vex
+
+from vex import AddressError
+from vex import CertificateError
+from vex import ConnectionLostError
+from vex import ConnectionRefusedError
+from vex import HostNotFoundError
+from vex import InvalidResponseError
+from vex import SqlLoginError
+from vex import SqlQueryError
+from vex import SqlUniqueError
+from vex import TimeoutError
+from vex import TlsProtocolError
+
+// Why a change was not made, or may not have been.
+union PostgreSqlExecuteError {
+    AddressError
+    HostNotFoundError
+    ConnectionRefusedError
+    CertificateError
+    TlsProtocolError
+    InvalidResponseError
+    SqlLoginError
+    SqlUniqueError
+    SqlQueryError
+    ConnectionLostError
+    TimeoutError
+}

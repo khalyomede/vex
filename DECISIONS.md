@@ -27,6 +27,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 - [TLS](#tls)
 - [Tcp](#tcp)
 - [SQL queries](#sql-queries)
+- [PostgreSQL](#postgresql)
 - [Memory](#memory)
 - [Compiler and generated C](#compiler-and-generated-c)
 - [Tests, documentation and distribution](#tests-documentation-and-distribution)
@@ -332,6 +333,27 @@ All of 2026-12-28. How it works is in the [README](README.md#tcp), and [its spec
 - **A change says its table**, `SqlChange<Book>`, so `returning()` checks its columns. A text that changes no table of the program is a `SqlChange<Nothing>`. Replaced: `SqlChange` alone, for which `returning()` could check nothing.
 - **The contract `SqlValue` is for the values of a text**, so a type of the program can be one. Its `to_sql()` gives a `String`. Refused: a union, which your own types could not join, and a `Maybe<String>`, since a missing value is already a `Maybe.None`.
 
+## PostgreSQL
+
+All of 2026-12-29. [Its spec](spec/0009-postgresql.md) has the rules, and the transactions, which are [for later](#agreed-for-later).
+
+- **`PostgreSqlConnection`** is the type that runs the [queries](#sql-queries), and a variable or a field that holds one is named `connection`. Its name starts like those of its errors and its transaction, `PostgreSqlQueryError` and `PostgreSqlTransaction`. Replaced: `PostgreSql` and `database`, which did not say what the value is, then `PostgreDatabaseConnection`, longer and with no "Sql" in it.
+- **The first query connects**. Refused: a step that connects, with a `Result` of its own, since a connection can be lost at any time and every query has to open it again anyway.
+- **The type of a column goes into one type of Vex**, with nothing converted. `uuid`, `json`, `jsonb` and the enumerations of PostgreSQL are a `String`. Refused for now: arrays and intervals.
+- **What the errors of a database hold**: `SqlUniqueError` has its `constraint`, and `SqlQueryError` its `code`. Refused: the details of the server in the message, since they show the values, like an email address, and a message often ends in a log.
+- **A text of SQL cannot start a transaction nor change a setting**: the connections are shared, so the next query to use this one would run there. It does not compile. `set local` does, since it ends with its transaction.
+- **A connection closed by the server is replaced before a query, never after**. Refused: sending a query again when its answer never came, since it could make a change twice.
+- **`password = Maybe.None`** is a server that asks for none, which PostgreSQL does by default for the programs of the same computer. Refused: an empty text for it, and refusing such a server, which stops many people on their own computer and protects little.
+- **Two unions of errors**, `PostgreSqlQueryError` for `query` and `PostgreSqlExecuteError` for `execute`, so a match on a change has no arm for rows that it never reads.
+- **`max_connections` is written in the code**, like the one of an `HttpServer`, so a review sees how many connections a program can take from its server.
+- **The server is told the limit of each query**, with its setting `statement_timeout`. It stops the query by itself, also when the task was cancelled or the program is gone. Refused: asking the server to cancel it, which needs a second connection at the worst time, and somebody still there to ask.
+- **A connection is only kept when its state is known**: after an answer read to the end, outside a transaction, and with no setting that the server says changed on the way. Any other is closed.
+- **Only SCRAM-SHA-256 proves the password**, and the server must prove that it knows it too. Refused: MD5 and the password sent as it is, which a false server could use. The message says what to change.
+- **More than 1,000,000 rounds are refused.** The server chooses how many, and they block the other tasks: a false one could stop the program.
+- **The client asks how values are written** when it connects: dates in ISO, the time in UTC, every digit of a `Float`. A setting of the database then changes nothing. A text cannot change them either, but a function like `set_config` can: the documentation says so.
+- **It is written in Vex**, on `Tcp`, except what lends the connections to the tasks. Values never change in Vex, so this part is in C and in OCaml: `SqlPool` and `SqlPlace`, which programs do not see. A cancelled task then gives its place back by itself.
+- **A program that only writes queries is not checked with the client**: `vexc` reads those files when an import names a `PostgreSql...` type or an error of a database.
+
 ## Memory
 
 - **Reference counting** (2026-12-19). Values never change, so none can point back to itself, and counting frees everything at once, with no pause. Refused: the Boehm garbage collector, even for a while, and the garbage collector once planned for 1.0.
@@ -378,15 +400,15 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 
 The details are in the [specs](spec/README.md). These are the choices already made:
 
-- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it. Next are `PostgreSqlConnection` and `Sqlite`, each a type of its own. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
-- **`PostgreSqlConnection`** (0.4, 2026-12-29) is the type that runs the [queries](#sql-queries), and a variable or a field that holds one is named `connection`. Its name starts like those of its errors and its transaction, `PostgreSqlQueryError` and `PostgreSqlTransaction`. Replaced: `PostgreSql` and `database`, which did not say what the value is, then `PostgreDatabaseConnection`, longer and with no "Sql" in it.
+- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it, then [`PostgreSqlConnection`](#postgresql). Next are its transactions, and `Sqlite`, a type of its own. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
+- **The first error ends a transaction** (0.4, 2026-12-29), and a commit after it is an error. Refused: what PostgreSQL does alone, which is to undo everything without a word when it is asked to commit.
+- **The functions of a transaction give a `PostgreSqlTransactionError`** (0.4, 2026-12-29), so those of the connection never name a `SqlTransactionEndedError`, which they cannot give.
 - **Transactions** (0.4, 2026-12-29): a function given to `transaction` ends with a `SqlCommit` or a `SqlRollback`, and each holds a value of the program. A built-in function knows nothing of the program, so `transaction` only fails with errors of the database: an error of the program goes through as the value of a `SqlRollback`, and the program gives it back after. Refused:
   - a transaction that also fails with the errors of the program, which needed [unions with no name](#enumerables-unions-contracts-and-generics);
   - a function whose `Result.Ok` always commits, as the only way: a refusal by the program is no error of the database, so what came before it would be kept;
   - `begin()`, then `commit()` on the transaction: a forgotten `commit()` compiles, and `vexc --run` would undo later than a compiled program;
   - an enumerable for the outcome: its variants hold no value, so nothing could come out of the transaction.
 - **`commit_all`** (0.4, 2026-12-29) is for transactions that only undo on an error of the database: `Result.Ok` commits. Its name says so, and `transaction` stays for the others.
-- **The first query connects** (0.4, 2026-12-29). Refused: a step that connects, with a `Result` of its own, since a connection can be lost at any time and every query has to open it again anyway.
 - **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
 - **Storing passwords** (2026-12-28) is an item of its own, in [its spec](spec/0066-storing-passwords.md): it needs a function that is slow on purpose, like Argon2id. Refused: SHA-256 for this, which is made to be fast, and making bcrypt texts (2026-12-29), since bcrypt uses little memory and most versions ignore what comes after 72 bytes. Checking the bcrypt texts of a site that moves to Vex can come later, if someone needs it.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.

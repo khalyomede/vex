@@ -1,0 +1,32 @@
+platform console
+
+from vex import Nothing
+from vex import SqlChange
+
+// These do not compile: they would change the connection for the query that comes next.
+variable begin: SqlChange<Nothing> = SqlChange.from_text(sql = "begin", values = [])
+variable commit: SqlChange<Nothing> = SqlChange.from_text(sql = "Commit and chain", values = [])
+variable start: SqlChange<Nothing> = SqlChange.from_text(sql = "start transaction read only", values = [])
+variable prepare: SqlChange<Nothing> = SqlChange.from_text(sql = "prepare transaction 'a'", values = [])
+variable end: SqlChange<Nothing> = SqlChange.from_text(sql = "end;", values = [])
+variable rollback: SqlChange<Nothing> = SqlChange.from_text(sql = "rollback to savepoint a", values = [])
+variable abort: SqlChange<Nothing> = SqlChange.from_text(sql = "abort", values = [])
+variable savepoint: SqlChange<Nothing> = SqlChange.from_text(sql = "savepoint a", values = [])
+variable release: SqlChange<Nothing> = SqlChange.from_text(sql = "release a", values = [])
+variable set: SqlChange<Nothing> = SqlChange.from_text(sql = "set timezone = 'Europe/Paris'", values = [])
+variable reset: SqlChange<Nothing> = SqlChange.from_text(sql = "reset all", values = [])
+variable discard: SqlChange<Nothing> = SqlChange.from_text(sql = "discard all", values = [])
+
+variable commented: SqlChange<Nothing> = SqlChange.from_text(sql = """
+    /* a comment /* and one inside */ still in it */ -- then another
+
+    ; SET search_path = other
+    """, values = [])
+
+// These do.
+variable local: SqlChange<Nothing> = SqlChange.from_text(sql = "set local timezone = 'Europe/Paris'", values = [])
+variable plan: SqlChange<Nothing> = SqlChange.from_text(sql = "prepare plan as select 1", values = [])
+variable settle: SqlChange<Nothing> = SqlChange.from_text(sql = "settle", values = [])
+variable comment: SqlChange<Nothing> = SqlChange.from_text(sql = "/* begin */ create table a (id integer)", values = [])
+
+return 0

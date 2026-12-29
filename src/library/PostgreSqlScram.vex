@@ -1,0 +1,164 @@
+module vex
+
+from vex import Base64Format
+from vex import Boolean
+from vex import Bytes
+from vex import ConversionError
+from vex import DifferentLengthsError
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import NegativeLengthError
+from vex import Nothing
+from vex import PostgreSqlBytes
+from vex import Random
+from vex import Result
+from vex import Secret
+from vex import SqlLoginError
+from vex import String
+
+// Not importable. A password checked with SCRAM-SHA-256, as RFC 7677 describes it: neither
+// side sends it, and each one proves that it knows it. `answer` is what to send now, and
+// `signature` what the server must say at the end.
+type PostgreSqlScram {
+    password: Secret<String>
+    nonce: String
+    signature: String
+    is_proven: Boolean
+    answer: Bytes
+}
+
+function PostgreSqlScram.starting(password: Secret<String>): PostgreSqlScram {
+    variable nonce: String = match Random.bytes(length = 18) {
+        Result.Ok(bytes: Bytes) -> bytes.to_base64(format = Base64Format.Standard)
+        Result.Error -> ""
+    }
+    variable first: Bytes = "n,,n=,r=${nonce}".to_bytes()
+    variable content: Bytes = PostgreSqlBytes.text(value = "SCRAM-SHA-256").append(value = PostgreSqlBytes.sized(content = first))
+
+    return PostgreSqlScram(password = password, nonce = nonce, signature = "", is_proven = Boolean.False, answer = PostgreSqlBytes.message(kind = "p", content = content))
+}
+
+function PostgreSqlScram.unclear(): SqlLoginError {
+    return SqlLoginError(reason = "The database does not check the password as SCRAM-SHA-256 says.")
+}
+
+// What follows a name like "r=" in a text like "r=abc,s=def,i=4096".
+function PostgreSqlScram.part(said: String, name: String): Result<String, SqlLoginError> {
+    variable found: Maybe<String> = said.split(separator = ",").find(with = function (part: String): Boolean {
+        return part.starts_with(value = name)
+    })
+    variable part: Bytes = match found {
+        Maybe.Some(part: String) -> part.to_bytes()
+        Maybe.None -> {
+            return Result.Error(value = PostgreSqlScram.unclear())
+        }
+    }
+
+    return match part.slice(start = 2, length = part.length().decreased(by = 2)) {
+        Maybe.Some(value: Bytes) -> match value.to_string() {
+            Result.Ok(text: String) -> Result.Ok(value = text)
+            Result.Error -> Result.Error(value = PostgreSqlScram.unclear())
+        }
+        Maybe.None -> Result.Error(value = PostgreSqlScram.unclear())
+    }
+}
+
+function (scram: PostgreSqlScram) after(asked: Integer, said: Bytes): Result<PostgreSqlScram, SqlLoginError> {
+    variable text: String = match said.to_string() {
+        Result.Ok(text: String) -> text
+        Result.Error -> {
+            return Result.Error(value = PostgreSqlScram.unclear())
+        }
+    }
+
+    match asked.equals(value = 11) {
+        Boolean.True -> {
+            return scram.proven_with(said = text)
+        }
+        Boolean.False -> Nothing
+    }
+
+    match asked.equals(value = 12) {
+        Boolean.True -> {
+            return scram.ended_with(said = text)
+        }
+        Boolean.False -> Nothing
+    }
+
+    // A server that accepts the program without its own proof may not be the right one.
+    return match scram.is_proven {
+        Boolean.True -> Result.Ok(value = scram)
+        Boolean.False -> Result.Error(value = PostgreSqlScram.not_proven())
+    }
+}
+
+function PostgreSqlScram.not_proven(): SqlLoginError {
+    return SqlLoginError(reason = "The database did not prove that it knows the password, so it may not be the right one.")
+}
+
+// The server chose how many rounds make the password slow to guess. They block the other
+// tasks, so a false one could stop the program with a huge number.
+function (scram: PostgreSqlScram) proven_with(said: String): Result<PostgreSqlScram, SqlLoginError> {
+    variable nonce: String = try PostgreSqlScram.part(said = said, name = "r=")
+    variable salt_text: String = try PostgreSqlScram.part(said = said, name = "s=")
+    variable rounds_text: String = try PostgreSqlScram.part(said = said, name = "i=")
+    variable salt: Bytes = match salt_text.parse_base64(format = Base64Format.Standard) {
+        Result.Ok(salt: Bytes) -> salt
+        Result.Error -> {
+            return Result.Error(value = PostgreSqlScram.unclear())
+        }
+    }
+    variable rounds: Integer = match rounds_text.to_integer() {
+        Result.Ok(rounds: Integer) -> rounds
+        Result.Error -> {
+            return Result.Error(value = PostgreSqlScram.unclear())
+        }
+    }
+
+    match rounds.is_between(minimum = 1, maximum = 1000000) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = SqlLoginError(reason = "The database asks for ${rounds} rounds to check the password, and the most is 1000000."))
+        }
+    }
+
+    match nonce.starts_with(value = scram.nonce) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = PostgreSqlScram.unclear())
+        }
+    }
+
+    variable salted: Bytes = scram.password.reveal().to_bytes().to_pbkdf2_sha256(salt = salt, rounds = rounds)
+    variable end: String = "c=biws,r=${nonce}"
+    variable whole: Bytes = "n=,r=${scram.nonce},${said},${end}".to_bytes()
+    variable key: Bytes = "Client Key".to_bytes().to_hmac_sha256(key = salted)
+    variable signed: Bytes = whole.to_hmac_sha256(key = key.to_sha256())
+    variable proof: String = match key.xor(value = signed) {
+        Result.Ok(proof: Bytes) -> proof.to_base64(format = Base64Format.Standard)
+        Result.Error -> ""
+    }
+    variable expected: Bytes = whole.to_hmac_sha256(key = "Server Key".to_bytes().to_hmac_sha256(key = salted))
+
+    return Result.Ok(value = PostgreSqlScram(
+        password = scram.password,
+        nonce = scram.nonce,
+        signature = expected.to_base64(format = Base64Format.Standard),
+        is_proven = Boolean.False,
+        answer = PostgreSqlBytes.message(kind = "p", content = "${end},p=${proof}".to_bytes())
+    ))
+}
+
+function (scram: PostgreSqlScram) ended_with(said: String): Result<PostgreSqlScram, SqlLoginError> {
+    variable signature: String = try PostgreSqlScram.part(said = said, name = "v=")
+    variable is_right: Boolean = match scram.signature.is_empty() {
+        Boolean.True -> Boolean.False
+        Boolean.False -> signature.to_bytes().equals(value = scram.signature.to_bytes())
+    }
+
+    return match is_right {
+        Boolean.True -> Result.Ok(value = PostgreSqlScram(password = scram.password, nonce = scram.nonce, signature = scram.signature, is_proven = Boolean.True, answer = Bytes(value = [])))
+        Boolean.False -> Result.Error(value = PostgreSqlScram.not_proven())
+    }
+}

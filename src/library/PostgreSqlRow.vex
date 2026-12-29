@@ -1,0 +1,177 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import ConversionError
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Float
+from vex import Instant
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlBytes
+from vex import PostgreSqlColumn
+from vex import Result
+from vex import SqlRowError
+from vex import String
+from vex import Time
+
+// Not importable. The values of a row, as the server writes them, and the column of each field
+// of the type it is read into. The compiler calls the function of the type of each field, by
+// its name, with the place of this field.
+type PostgreSqlRow {
+    columns: List<PostgreSqlColumn>
+    cells: List<Maybe<Bytes>>
+}
+
+// Each value comes after its length, which is -1 for a null. How many there are comes first.
+// Those that are not whole are left out: a row with too few of them is not read.
+function PostgreSqlRow.cells_of(content: Bytes): List<Maybe<Bytes>> {
+    return PostgreSqlRow.cells_from(content = content, start = 2, found = List<Maybe<Bytes>>())
+}
+
+function PostgreSqlRow.cells_from(content: Bytes, start: Integer, found: List<Maybe<Bytes>>): List<Maybe<Bytes>> {
+    match start.is_less_than(value = content.length()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return found
+        }
+    }
+
+    variable length: Integer = PostgreSqlBytes.long_at(content = content, start = start)
+    variable value: Integer = start.increased(by = 4)
+
+    variable next: Integer = match length.is_less_than(value = 0) {
+        Boolean.True -> value
+        Boolean.False -> value.increased(by = length)
+    }
+    variable cell: Maybe<Bytes> = match length.is_less_than(value = 0) {
+        Boolean.True -> Maybe.None
+        Boolean.False -> match content.slice(start = value, length = length) {
+            Maybe.Some(cell: Bytes) -> Maybe.Some(value = cell)
+            Maybe.None -> {
+                return found
+            }
+        }
+    }
+
+    return again PostgreSqlRow.cells_from(content = content, start = next, found = found.append(value = cell))
+}
+
+function (row: PostgreSqlRow) cell(place: Integer): Maybe<Bytes> {
+    return match row.columns.get(index = place) {
+        Maybe.Some(column: PostgreSqlColumn) -> match row.cells.get(index = column.place) {
+            Maybe.Some(cell: Maybe<Bytes>) -> cell
+            Maybe.None -> Maybe.None
+        }
+        Maybe.None -> Maybe.None
+    }
+}
+
+function (row: PostgreSqlRow) wrong(place: Integer, why: String): SqlRowError {
+    return match row.columns.get(index = place) {
+        Maybe.Some(column: PostgreSqlColumn) -> SqlRowError(reason = "The column ${column.name} ${why}")
+        Maybe.None -> SqlRowError(reason = "A column ${why}")
+    }
+}
+
+// A value that the type of the field does not have. The message does not show it: it often
+// ends in a log.
+function (row: PostgreSqlRow) read<Value>(place: Integer, result: Result<Value, ConversionError>, unknown: String): Result<Value, SqlRowError> {
+    return match result {
+        Result.Ok(value: Value) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = row.wrong(place = place, why = "has a value that ${unknown}."))
+    }
+}
+
+function PostgreSqlRow.maybe<Value>(row: PostgreSqlRow, place: Integer, with: function (row: PostgreSqlRow, place: Integer): Result<Value, SqlRowError>): Result<Maybe<Value>, SqlRowError> {
+    match row.cell(place = place) {
+        Maybe.Some -> Nothing
+        Maybe.None -> {
+            return Result.Ok(value = Maybe.None)
+        }
+    }
+
+    variable value: Value = try with(row = row, place = place)
+
+    return Result.Ok(value = Maybe.Some(value = value))
+}
+
+function PostgreSqlRow.string(row: PostgreSqlRow, place: Integer): Result<String, SqlRowError> {
+    return match row.cell(place = place) {
+        Maybe.Some(cell: Bytes) -> row.read(place = place, result = cell.to_string(), unknown = "is not in UTF-8")
+        Maybe.None -> Result.Error(value = row.wrong(place = place, why = "is null in a row, and its field is not a Maybe."))
+    }
+}
+
+function PostgreSqlRow.integer(row: PostgreSqlRow, place: Integer): Result<Integer, SqlRowError> {
+    variable text: String = try PostgreSqlRow.string(row = row, place = place)
+
+    return row.read(place = place, result = text.to_integer(), unknown = "no Integer has")
+}
+
+// Written like in JSON, with an exponent when it is long: 1e+20.
+function PostgreSqlRow.float(row: PostgreSqlRow, place: Integer): Result<Float, SqlRowError> {
+    variable text: String = try PostgreSqlRow.string(row = row, place = place)
+
+    return match text.parse_json<Float>() {
+        Result.Ok(value: Float) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = row.wrong(place = place, why = "has a value that no Float has, like NaN or infinity."))
+    }
+}
+
+function PostgreSqlRow.decimal(row: PostgreSqlRow, place: Integer): Result<Decimal, SqlRowError> {
+    variable text: String = try PostgreSqlRow.string(row = row, place = place)
+
+    return row.read(place = place, result = text.to_decimal(), unknown = "no Decimal has, like NaN, or has too many digits")
+}
+
+function PostgreSqlRow.boolean(row: PostgreSqlRow, place: Integer): Result<Boolean, SqlRowError> {
+    variable text: String = try PostgreSqlRow.string(row = row, place = place)
+
+    return Result.Ok(value = text.equals(value = "t"))
+}
+
+// "\x68690a": the two first symbols say that the others are hexadecimal.
+function PostgreSqlRow.bytes(row: PostgreSqlRow, place: Integer): Result<Bytes, SqlRowError> {
+    variable text: String = try PostgreSqlRow.string(row = row, place = place)
+    variable written: Bytes = text.to_bytes()
+    variable digits: Bytes = match written.slice(start = 2, length = written.length().decreased(by = 2)) {
+        Maybe.Some(digits: Bytes) -> digits
+        Maybe.None -> Bytes(value = [])
+    }
+    variable hex: String = try row.read(place = place, result = digits.to_string(), unknown = "is not in hexadecimal")
+
+    return row.read(place = place, result = hex.parse_hex(), unknown = "is not in hexadecimal")
+}
+
+function PostgreSqlRow.date(row: PostgreSqlRow, place: Integer): Result<Date, SqlRowError> {
+    variable text: String = try PostgreSqlRow.string(row = row, place = place)
+
+    return row.read(place = place, result = text.to_date(), unknown = "no Date has, like infinity, or a year out of 1 to 9999")
+}
+
+function PostgreSqlRow.time(row: PostgreSqlRow, place: Integer): Result<Time, SqlRowError> {
+    variable text: String = try PostgreSqlRow.string(row = row, place = place)
+
+    return row.read(place = place, result = text.to_time(), unknown = "no Time has: 24:00")
+}
+
+// A space separates the date from the time, where ISO 8601 has a T.
+function PostgreSqlRow.date_time(row: PostgreSqlRow, place: Integer): Result<DateTime, SqlRowError> {
+    variable text: String = try PostgreSqlRow.string(row = row, place = place)
+    variable iso: String = text.split(separator = " ").join(separator = "T")
+
+    return row.read(place = place, result = iso.to_date_time(), unknown = "no DateTime has, like infinity, or a year out of 1 to 9999")
+}
+
+// The connection is in UTC, so it always ends with +00.
+function PostgreSqlRow.instant(row: PostgreSqlRow, place: Integer): Result<Instant, SqlRowError> {
+    variable text: String = try PostgreSqlRow.string(row = row, place = place)
+    variable iso: String = text.split(separator = " ").join(separator = "T").split(separator = "+00").join(separator = "Z")
+
+    return row.read(place = place, result = iso.to_instant(), unknown = "no Instant has, like infinity, or a year out of 1 to 9999")
+}

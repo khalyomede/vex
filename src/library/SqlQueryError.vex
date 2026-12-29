@@ -1,0 +1,14 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// The database refused a query. `code` is the one of its documentation, like 23503.
+type SqlQueryError implements Error {
+    code: String
+    reason: String
+}
+
+function (error: SqlQueryError) message(): String {
+    return error.reason
+}

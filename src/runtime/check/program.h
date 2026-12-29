@@ -123,6 +123,8 @@ typedef struct { const char *f_host; int64_t f_port; } vex_T_Tcp;
 RESULT(TcpConnection, vex_TcpConnection);
 MAYBE(Bytes);
 RESULT(Maybe_Bytes, vex_Maybe_Bytes);
+MAYBE(TcpConnection);
+RESULT(SqlPlace, vex_SqlPlace);
 
 /* WebSockets. */
 #define VEX_WS_TEXT 1

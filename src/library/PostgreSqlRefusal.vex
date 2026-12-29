@@ -1,0 +1,87 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import ConnectionLostError
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlBytes
+from vex import PostgreSqlExecuteError
+from vex import Set
+from vex import SqlQueryError
+from vex import SqlUniqueError
+from vex import String
+
+// Not importable. What the server says when it refuses. Its details are left out: they hold
+// values, like an email address, and a message often ends in a log.
+type PostgreSqlRefusal {
+    severity: String
+    code: String
+    reason: String
+    constraint: String
+}
+
+function (refusal: PostgreSqlRefusal) read(content: Bytes, start: Integer): PostgreSqlRefusal {
+    variable kind: Integer = match content.get(index = start) {
+        Maybe.Some(kind: Integer) -> kind
+        Maybe.None -> 0
+    }
+
+    match PostgreSqlBytes.text_at(content = content, start = start.increased(by = 1)) {
+        Maybe.Some(found: PostgreSqlBytes) -> {
+            return again refusal.with(kind = kind, text = found.text).read(content = content, start = found.next)
+        }
+        Maybe.None -> Nothing
+    }
+
+    return refusal
+}
+
+// The severity (V) is never translated, unlike the one that follows S.
+function (refusal: PostgreSqlRefusal) with(kind: Integer, text: String): PostgreSqlRefusal {
+    match kind.equals(value = 86) {
+        Boolean.True -> {
+            return PostgreSqlRefusal(severity = text, code = refusal.code, reason = refusal.reason, constraint = refusal.constraint)
+        }
+        Boolean.False -> Nothing
+    }
+
+    match kind.equals(value = 67) {
+        Boolean.True -> {
+            return PostgreSqlRefusal(severity = refusal.severity, code = text, reason = refusal.reason, constraint = refusal.constraint)
+        }
+        Boolean.False -> Nothing
+    }
+
+    match kind.equals(value = 77) {
+        Boolean.True -> {
+            return PostgreSqlRefusal(severity = refusal.severity, code = refusal.code, reason = text, constraint = refusal.constraint)
+        }
+        Boolean.False -> Nothing
+    }
+
+    return match kind.equals(value = 110) {
+        Boolean.True -> PostgreSqlRefusal(severity = refusal.severity, code = refusal.code, reason = refusal.reason, constraint = text)
+        Boolean.False -> refusal
+    }
+}
+
+// Whether the server ends the connection after saying it.
+function (refusal: PostgreSqlRefusal) is_the_end(): Boolean {
+    return Set<String>().with(value = "FATAL").with(value = "PANIC").has(value = refusal.severity)
+}
+
+function (refusal: PostgreSqlRefusal) to_error(): PostgreSqlExecuteError {
+    match refusal.is_the_end() {
+        Boolean.True -> {
+            return ConnectionLostError(message = "The connection was lost, since the database ended it: ${refusal.reason}.")
+        }
+        Boolean.False -> Nothing
+    }
+
+    return match refusal.code.equals(value = "23505") {
+        Boolean.True -> SqlUniqueError(constraint = refusal.constraint, reason = refusal.reason)
+        Boolean.False -> SqlQueryError(code = refusal.code, reason = refusal.reason)
+    }
+}

@@ -1,0 +1,31 @@
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import PostgreSqlConnection
+from vex import PostgreSqlExecuteError
+from vex import Result
+from vex import SqlChange
+
+variable connection: PostgreSqlConnection = PostgreSqlConnection(
+    host = "localhost",
+    port = 5432,
+    database = "library",
+    user = "librarian",
+    password = Maybe.None,
+    tls = Maybe.None,
+    max_connections = 1
+)
+
+variable change: SqlChange<Nothing> = SqlChange.from_text(sql = "create table books (title text)", values = [])
+
+return match await connection.execute(change = change, within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    Result.Ok -> 0
+    Result.Error(error: PostgreSqlExecuteError) -> match await Output.log(message = error.message()) {
+        Result.Ok -> 1
+        Result.Error -> 2
+    }
+}

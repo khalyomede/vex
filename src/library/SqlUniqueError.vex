@@ -1,0 +1,14 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// A row with the same key is already there. `constraint` is the name of the rule that says so.
+type SqlUniqueError implements Error {
+    constraint: String
+    reason: String
+}
+
+function (error: SqlUniqueError) message(): String {
+    return error.reason
+}

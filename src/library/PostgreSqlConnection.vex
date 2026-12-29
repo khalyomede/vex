@@ -1,0 +1,53 @@
+module vex
+
+from vex import Boolean
+from vex import Duration
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import PostgreSqlAnswer
+from vex import PostgreSqlClient
+from vex import PostgreSqlColumn
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlLimit
+from vex import PostgreSqlQueryError
+from vex import PostgreSqlRequest
+from vex import PostgreSqlRow
+from vex import Result
+from vex import Secret
+from vex import SqlChange
+from vex import SqlPool
+from vex import SqlQuery
+from vex import SqlRowError
+from vex import String
+from vex import Tls
+
+// A PostgreSQL database, and the connections to it that the queries share. The compiler
+// gives the pool, which is not a field for the program.
+type PostgreSqlConnection {
+    host: String
+    port: Integer
+    database: String
+    user: String
+    password: Maybe<Secret<String>>
+    tls: Maybe<Tls>
+    max_connections: Integer
+    pool: SqlPool
+}
+
+// The compiler gives the columns, from the fields of Row, and what makes a row from them.
+async function (connection: PostgreSqlConnection) query<Row>(query: SqlQuery<Row>, within: Duration, columns: List<PostgreSqlColumn>, to_row: function (cells: PostgreSqlRow): Result<Row, SqlRowError>): Result<List<Row>, PostgreSqlQueryError> {
+    variable client: PostgreSqlClient = PostgreSqlClient(connection = connection, limit = PostgreSqlLimit.starting(within = within))
+    variable answer: PostgreSqlAnswer = try await client.ask(request = PostgreSqlRequest(text = query.text, values = query.values, reads_rows = Boolean.True))
+    variable found: List<PostgreSqlColumn> = try answer.places(columns = columns)
+
+    return answer.made(columns = found, to_row = to_row, found = List<Row>())
+}
+
+// How many rows changed: 0 for a change that is not about rows, like create table.
+async function (connection: PostgreSqlConnection) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, PostgreSqlExecuteError> {
+    variable client: PostgreSqlClient = PostgreSqlClient(connection = connection, limit = PostgreSqlLimit.starting(within = within))
+    variable answer: PostgreSqlAnswer = try await client.ask(request = PostgreSqlRequest(text = change.text, values = change.values, reads_rows = Boolean.False))
+
+    return Result.Ok(value = answer.changed)
+}

@@ -28,8 +28,9 @@ function SqlParameter.integer(value: Integer): SqlParameter {
     return SqlParameter.string(value = value.to_string())
 }
 
+// As JSON writes it, with every digit: to_string keeps 15 of them.
 function SqlParameter.float(value: Float): SqlParameter {
-    return SqlParameter.string(value = value.to_string())
+    return SqlParameter.string(value = value.to_json())
 }
 
 function SqlParameter.decimal(value: Decimal): SqlParameter {

@@ -1,0 +1,44 @@
+platform console
+
+from vex import Integer
+from vex import List
+
+type Shelf {
+    count: Integer
+}
+
+function (shelf: Shelf) plus(other: Shelf): Shelf {
+    return other
+}
+
+variable shelf: Shelf = Shelf(count = 1)
+// The values are on the line of the call: so is the chain.
+variable together: Shelf = shelf.plus(other = shelf
+    .plus(other = shelf)
+    .plus(other = shelf))
+variable apart: Shelf = shelf.plus(
+        other = shelf
+      .plus(other = shelf)
+
+        .plus(other = shelf).plus(other = shelf)
+)
+variable deeper: Shelf = shelf.plus(
+    other = shelf.plus(
+        other = shelf
+            .plus(
+            other = shelf
+                .plus(other = shelf)
+            )
+            .plus(other = shelf)
+    )
+)
+variable listed: List<Shelf> = [
+    shelf
+      .plus(other = shelf),
+    shelf.plus(other =
+        shelf)
+]
+
+return shelf
+    .plus(other = apart)
+    .count

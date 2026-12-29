@@ -1,0 +1,161 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlBytes
+from vex import PostgreSqlConnection
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlLimit
+from vex import PostgreSqlMessage
+from vex import PostgreSqlReader
+from vex import PostgreSqlScram
+from vex import Result
+from vex import Secret
+from vex import Set
+from vex import SqlLoginError
+from vex import String
+from vex import TcpConnection
+from vex import TcpError
+
+// Not importable. A connection until the server accepts it. `proof` is there once the server
+// asked for the password, and says whether it proved that it knows it too.
+type PostgreSqlLogin {
+    reader: PostgreSqlReader
+    password: Maybe<Secret<String>>
+    proof: Maybe<PostgreSqlScram>
+}
+
+// The first message has no kind: the version of the protocol, 3.0, then each setting. They say
+// how the server writes values, so a setting of the database or of the user cannot change it.
+function PostgreSqlLogin.start(connection: PostgreSqlConnection): Bytes {
+    variable settings: Bytes = [
+        "user", connection.user,
+        "database", connection.database,
+        "client_encoding", "UTF8",
+        "DateStyle", "ISO",
+        "TimeZone", "UTC",
+        "bytea_output", "hex",
+        "extra_float_digits", "1",
+        "standard_conforming_strings", "on"
+    ].aggregate(start = PostgreSqlBytes.long(value = 196608), with = function (text: String, total: Bytes): Bytes {
+        return total.append(value = PostgreSqlBytes.text(value = text))
+    })
+    variable content: Bytes = settings.append(value = Bytes(value = [0]))
+
+    return PostgreSqlBytes.long(value = content.length().increased(by = 4)).append(value = content)
+}
+
+// Goes on until the server is ready for a query.
+async function (login: PostgreSqlLogin) finished(limit: PostgreSqlLimit): Result<TcpConnection, PostgreSqlExecuteError> {
+    variable next: Maybe<PostgreSqlMessage> = try login.reader.message()
+    variable message: PostgreSqlMessage = match next {
+        Maybe.Some(message: PostgreSqlMessage) -> message
+        Maybe.None -> {
+            variable filled: PostgreSqlReader = try await login.reader.filled(limit = limit)
+
+            return again await PostgreSqlLogin(reader = filled, password = login.password, proof = login.proof).finished(limit = limit)
+        }
+    }
+    variable after: PostgreSqlReader = login.reader.after(message = message)
+
+    match message.is(letters = "Z") {
+        Boolean.True -> {
+            return Result.Ok(value = login.reader.connection)
+        }
+        Boolean.False -> Nothing
+    }
+
+    match message.is(letters = "E") {
+        Boolean.True -> {
+            return Result.Error(value = SqlLoginError(reason = message.refusal().reason))
+        }
+        Boolean.False -> Nothing
+    }
+
+    // A setting (S), a number to cancel queries (K), a notice (N), a newer protocol (v).
+    match message.is(letters = "SKNv") {
+        Boolean.True -> {
+            return again await PostgreSqlLogin(reader = after, password = login.password, proof = login.proof).finished(limit = limit)
+        }
+        Boolean.False -> Nothing
+    }
+
+    match message.is(letters = "R") {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = PostgreSqlReader.invalid())
+        }
+    }
+
+    variable proof: Maybe<PostgreSqlScram> = try login.answer(content = message.content)
+    variable answer: Bytes = match proof {
+        Maybe.Some(scram: PostgreSqlScram) -> scram.answer
+        Maybe.None -> Bytes(value = [])
+    }
+
+    match await after.connection.send(bytes = answer, within = limit.left()) {
+        Result.Ok -> Nothing
+        Result.Error(error: TcpError) -> {
+            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+        }
+    }
+
+    return again await PostgreSqlLogin(reader = after, password = login.password, proof = proof).finished(limit = limit)
+}
+
+// What the server asks, on 4 bytes: nothing more (0), the password with SCRAM (10), its next
+// step (11) or its end (12).
+function (login: PostgreSqlLogin) answer(content: Bytes): Result<Maybe<PostgreSqlScram>, SqlLoginError> {
+    variable asked: Integer = PostgreSqlBytes.long_at(content = content, start = 0)
+    variable rest: Bytes = match content.slice(start = 4, length = content.length().decreased(by = 4)) {
+        Maybe.Some(rest: Bytes) -> rest
+        Maybe.None -> Bytes(value = [])
+    }
+
+    match asked.equals(value = 10) {
+        Boolean.True -> {
+            variable started: PostgreSqlScram = try login.started(ways = rest)
+
+            return Result.Ok(value = Maybe.Some(value = started))
+        }
+        Boolean.False -> Nothing
+    }
+
+    match Set<Integer>().with(value = 3).with(value = 5).has(value = asked) {
+        Boolean.True -> {
+            return Result.Error(value = SqlLoginError(reason = "The database asks for the password in an old way, which does not protect it. In its settings, use password_encryption = 'scram-sha-256' and give the password to the user again, then write scram-sha-256 for it in pg_hba.conf."))
+        }
+        Boolean.False -> Nothing
+    }
+
+    variable scram: PostgreSqlScram = match login.proof {
+        Maybe.Some(scram: PostgreSqlScram) -> scram
+        Maybe.None -> {
+            return match asked.equals(value = 0) {
+                Boolean.True -> Result.Ok(value = Maybe.None)
+                Boolean.False -> Result.Error(value = SqlLoginError(reason = "The database asks for something else than a password, which is not possible yet."))
+            }
+        }
+    }
+    variable next: PostgreSqlScram = try scram.after(asked = asked, said = rest)
+
+    return Result.Ok(value = Maybe.Some(value = next))
+}
+
+// The ways to check a password that the server has, each one ending with a 0.
+function (login: PostgreSqlLogin) started(ways: Bytes): Result<PostgreSqlScram, SqlLoginError> {
+    match ways.position_of(value = PostgreSqlBytes.text(value = "SCRAM-SHA-256"), start = 0) {
+        Maybe.Some -> Nothing
+        Maybe.None -> {
+            return Result.Error(value = SqlLoginError(reason = "The database does not check passwords with SCRAM-SHA-256, the only way that Vex has."))
+        }
+    }
+
+    return match login.password {
+        Maybe.Some(password: Secret<String>) -> Result.Ok(value = PostgreSqlScram.starting(password = password))
+        Maybe.None -> Result.Error(value = SqlLoginError(reason = "The database asks for a password, and this connection has none."))
+    }
+}

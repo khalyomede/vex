@@ -1,0 +1,9 @@
+== check ==
+its C
+left: todos 0, errors 0, unused names 0
+== run ==
+The playground has no network: a server cannot listen, a request cannot be sent, a connection cannot be opened, and there is no TLS. Run this program with vexc on your computer.
+left: todos 0, errors 0, unused names 0
+== run again ==
+The playground has no network: a server cannot listen, a request cannot be sent, a connection cannot be opened, and there is no TLS. Run this program with vexc on your computer.
+left: todos 0, errors 0, unused names 0

@@ -1,0 +1,89 @@
+module vex
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import PostgreSqlDescribed
+from vex import Result
+from vex import SqlRowError
+from vex import String
+
+// Not importable. The column that a field reads: the type of its values, whether one can be
+// missing, and its place in the rows, once it is known.
+type PostgreSqlColumn {
+    name: String
+    holds: String
+    can_be_missing: Boolean
+    place: Integer
+}
+
+// The compiler gives them, from the fields of the type of the rows.
+function PostgreSqlColumn.of(name: String, holds: String, can_be_missing: Boolean): PostgreSqlColumn {
+    return PostgreSqlColumn(name = name, holds = holds, can_be_missing = can_be_missing, place = 0)
+}
+
+function (column: PostgreSqlColumn) found_in(described: List<PostgreSqlDescribed>): Result<PostgreSqlColumn, SqlRowError> {
+    variable same: List<PostgreSqlDescribed> = described.filter(with = function (other: PostgreSqlDescribed): Boolean {
+        return other.name.equals(value = column.name)
+    })
+    variable count: Integer = same.length()
+    variable found: PostgreSqlDescribed = match same.first() {
+        Maybe.Some(found: PostgreSqlDescribed) -> found
+        Maybe.None -> {
+            return Result.Error(value = SqlRowError(reason = "The rows have no column ${column.name}, which the type they are read into has."))
+        }
+    }
+
+    return match count.equals(value = 1) {
+        Boolean.True -> column.at(found = found)
+        Boolean.False -> Result.Error(value = SqlRowError(reason = "The rows have ${count} columns ${column.name}, so nobody knows which one to read. Give each its own name in the query."))
+    }
+}
+
+function (column: PostgreSqlColumn) at(found: PostgreSqlDescribed): Result<PostgreSqlColumn, SqlRowError> {
+    variable type_name: String = found.type_name()
+
+    return match column.reads(found = found) {
+        Boolean.True -> Result.Ok(value = PostgreSqlColumn(name = column.name, holds = column.holds, can_be_missing = column.can_be_missing, place = found.place))
+        Boolean.False -> Result.Error(value = SqlRowError(reason = "The column ${column.name} is of the type ${type_name}, which cannot be read into the type ${column.holds}."))
+    }
+}
+
+// The types are given by their numbers, which never change. The enumerations of the database
+// have others, from 16384 and up, and are the only ones there whose values take 4 bytes.
+function (column: PostgreSqlColumn) reads(found: PostgreSqlDescribed): Boolean {
+    variable numbers: Map<String, List<Integer>> = [
+        "String": [18, 19, 25, 114, 1042, 1043, 2950, 3802],
+        "Integer": [20, 21, 23],
+        "Float": [700, 701],
+        "Decimal": [1700],
+        "Boolean": [16],
+        "Bytes": [17],
+        "Date": [1082],
+        "Time": [1083],
+        "DateTime": [1114],
+        "Instant": [1184]
+    ]
+    variable known: Boolean = match numbers.get(key = column.holds) {
+        Maybe.Some(read: List<Integer>) -> match read.find(with = function (number: Integer): Boolean {
+            return number.equals(value = found.number)
+        }) {
+            Maybe.Some -> Boolean.True
+            Maybe.None -> Boolean.False
+        }
+        Maybe.None -> Boolean.False
+    }
+
+    return match known {
+        Boolean.True -> Boolean.True
+        Boolean.False -> match column.holds.equals(value = "String") {
+            Boolean.True -> match found.size.equals(value = 4) {
+                Boolean.True -> found.number.is_greater_than(value = 16383)
+                Boolean.False -> Boolean.False
+            }
+            Boolean.False -> Boolean.False
+        }
+    }
+}

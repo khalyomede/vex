@@ -1,0 +1,13 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// The database did not accept the program: its user, its password, or how it asks for it.
+type SqlLoginError implements Error {
+    reason: String
+}
+
+function (error: SqlLoginError) message(): String {
+    return error.reason
+}

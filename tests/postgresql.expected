@@ -1,0 +1,62 @@
+== main.vex ==
+settings: user ada database settings client_encoding UTF8 DateStyle ISO TimeZone UTC bytea_output hex extra_float_digits 1 standard_conforming_strings on D E 
+scram: Qset statement_timeout = N; Pselect $1, $2 B2 'été' null D E 
+scram split: Qset statement_timeout = N; Pselect $1, $2 B2 'été' null D E 
+scram nonce: SqlLoginError: The database does not check the password as SCRAM-SHA-256 says.
+scram salt: SqlLoginError: The database does not check the password as SCRAM-SHA-256 says.
+scram rounds: SqlLoginError: The database asks for 1000001 rounds to check the password, and the most is 1000000.
+scram no rounds: SqlLoginError: The database asks for 0 rounds to check the password, and the most is 1000000.
+scram odd rounds: SqlLoginError: The database does not check the password as SCRAM-SHA-256 says.
+scram nothing: SqlLoginError: The database does not check the password as SCRAM-SHA-256 says.
+scram signature: SqlLoginError: The database did not prove that it knows the password, so it may not be the right one.
+scram refused: SqlLoginError: The database does not check the password as SCRAM-SHA-256 says.
+scram no proof: SqlLoginError: The database did not prove that it knows the password, so it may not be the right one.
+scram other ways: SqlLoginError: The database does not check passwords with SCRAM-SHA-256, the only way that Vex has.
+kerberos: SqlLoginError: The database asks for something else than a password, which is not possible yet.
+http: InvalidResponseError: What answers there is not a PostgreSQL server, or it does not keep to its protocol.
+huge: InvalidResponseError: What answers there is not a PostgreSQL server, or it does not keep to its protocol.
+short: InvalidResponseError: What answers there is not a PostgreSQL server, or it does not keep to its protocol.
+ends login: ConnectionLostError: The connection was lost: the database ended it.
+too many: SqlLoginError: sorry, too many clients already
+scram: SqlLoginError: The database asks for a password, and this connection has none.
+trust: Qset statement_timeout = N; Pselect $1, $2 B2 'été' null D E 
+silent login: TimeoutError: The connection to the database was not open within 100 milliseconds.
+trust: Qset statement_timeout = N; Pselect $1, $2 B2 'été' null D E 
+split: Qset statement_timeout = N; Pselect $1, $2 B2 'été' null D E 
+in between: Qset statement_timeout = N; Pselect $1, $2 B2 'été' null D E 
+refuses: SqlUniqueError of books_pkey: duplicate key
+two refusals: SqlQueryError 42601: the first
+stopped: SqlQueryError 57014: canceling statement due to user request
+ends: ConnectionLostError: The connection was lost: the database ended it.
+ends in a row: ConnectionLostError: The connection was lost: the database ended it.
+fatal: ConnectionLostError: The connection was lost, since the database ended it: terminating connection due to administrator command.
+copy: SqlQueryError 0A000: A copy between the program and the database is not possible yet.
+unknown message: InvalidResponseError: What answers there is not a PostgreSQL server, or it does not keep to its protocol.
+short row: InvalidResponseError: What answers there is not a PostgreSQL server, or it does not keep to its protocol.
+wrong length: InvalidResponseError: What answers there is not a PostgreSQL server, or it does not keep to its protocol.
+not utf8: SqlRowError: The column asked has a value that is not in UTF-8.
+silent answer: TimeoutError: The query did not end within 100 milliseconds, so it was cancelled.
+trust, a change: changed 3
+update, a change: changed 12
+split, a change: changed 3
+refuses, a change: SqlUniqueError of books_pkey: duplicate key
+ends, a change: ConnectionLostError: The connection was lost: the database ended it. The change may have been made.
+fatal, a change: ConnectionLostError: The connection was lost, since the database ended it: terminating connection due to administrator command. The change may have been made.
+silent answer, a change: TimeoutError: The change did not end within 100 milliseconds, so it was cancelled, but it may have been made.
+silent login, a change: TimeoutError: The connection to the database was not open within 100 milliseconds.
+trust, twice: the same connection
+scram, twice: the same connection
+closes later, twice: another connection
+transaction, twice: another connection
+in between, twice: another connection
+5 queries at once, 1 connections at most: used 1
+5 queries at once, 2 connections at most: used 2
+the one that waits: cancelled, the one that asks: cancelled, the last has its answer: true
+no place: TimeoutError: Every connection to the database stayed in use for 20500 microseconds. The other has its answer: true
+many: always the same connection
+TLS not accepted: TlsProtocolError: The database does not accept TLS, and this connection asks for it.
+TLS not understood: InvalidResponseError: What answers there is not a PostgreSQL server, or it does not keep to its protocol.
+TLS with more before it: TlsProtocolError: Something came from the server before TLS started, so it cannot be trusted.
+exit 0
+values alive at the end: 0
+== main.vex, with vexc --run: what it says that is not the same ==

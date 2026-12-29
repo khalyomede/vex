@@ -1,0 +1,43 @@
+== the largest book: [{"id":1,"title":"Dune"}]
+== a whole table: [{"id":1,"title":"Dune","subtitle":null,"pages":612,"price":12.50},{"id":2,"title":"Notes","subtitle":"Draft","pages":150,"price":5.00},{"id":3,"title":"Under 100%_!","subtitle":"Dreams","pages":201,"price":9.99},{"id":4,"title":"1000 days","subtitle":"draft","pages":90,"price":10.50}]
+== a column with another name, given as the field: [{"pages":612,"title":"Dune"},{"pages":150,"title":"Notes"},{"pages":201,"title":"Under 100%_!"},{"pages":90,"title":"1000 days"}]
+== a column with another name, that the row names too: [{"pages":90},{"pages":150},{"pages":201},{"pages":612}]
+== missing values last, ascending: [{"id":4,"title":"1000 days"},{"id":2,"title":"Notes"},{"id":3,"title":"Under 100%_!"},{"id":1,"title":"Dune"}]
+== missing values last, descending: [{"id":3,"title":"Under 100%_!"},{"id":2,"title":"Notes"},{"id":4,"title":"1000 days"},{"id":1,"title":"Dune"}]
+== is: [{"id":1,"title":"Dune"}]
+== is, on a column that can be missing: [{"id":2,"title":"Notes"}]
+== is missing: [{"id":1,"title":"Dune"}]
+== is not: [{"id":2,"title":"Notes"},{"id":3,"title":"Under 100%_!"},{"id":4,"title":"1000 days"}]
+== is not, on a column that can be missing: [{"id":1,"title":"Dune"},{"id":3,"title":"Under 100%_!"},{"id":4,"title":"1000 days"}]
+== is not missing: [{"id":2,"title":"Notes"},{"id":3,"title":"Under 100%_!"},{"id":4,"title":"1000 days"}]
+== is less than: [{"id":2,"title":"Notes"},{"id":3,"title":"Under 100%_!"},{"id":4,"title":"1000 days"}]
+== is between: [{"id":1,"title":"Dune"},{"id":3,"title":"Under 100%_!"}]
+== contains: [{"id":1,"title":"Dune"}]
+== contains plain characters: [{"id":3,"title":"Under 100%_!"}]
+== starts with: [{"id":2,"title":"Notes"},{"id":3,"title":"Under 100%_!"}]
+== and, or: [{"id":1,"title":"Dune"}]
+== several where: [{"id":2,"title":"Notes"}]
+== a value is never a part of the query: []
+== names that SQL uses, or with quotes: [{"group":1,"quoted":7},{"group":1,"quoted":null}]
+== insert: changed 1
+then books: [{"id":1,"title":"Dune","subtitle":null,"pages":612,"price":12.50},{"id":2,"title":"Notes","subtitle":"Draft","pages":150,"price":5.00},{"id":3,"title":"Under 100%_!","subtitle":"Dreams","pages":201,"price":9.99},{"id":4,"title":"1000 days","subtitle":"draft","pages":90,"price":10.50},{"id":5,"title":"Emma","subtitle":null,"pages":474,"price":8.00}]
+== insert, then read what the server made: [{"id":5,"title":"Emma"}]
+then books: [{"id":1,"title":"Dune","subtitle":null,"pages":612,"price":12.50},{"id":2,"title":"Notes","subtitle":"Draft","pages":150,"price":5.00},{"id":3,"title":"Under 100%_!","subtitle":"Dreams","pages":201,"price":9.99},{"id":4,"title":"1000 days","subtitle":"draft","pages":90,"price":10.50},{"id":5,"title":"Emma","subtitle":"Draft","pages":474,"price":8.00}]
+== update: changed 1
+then books: [{"id":1,"title":"Dune","subtitle":null,"pages":604,"price":12.50},{"id":2,"title":"Notes","subtitle":"Draft","pages":150,"price":5.00},{"id":3,"title":"Under 100%_!","subtitle":"Dreams","pages":201,"price":9.99},{"id":4,"title":"1000 days","subtitle":"draft","pages":90,"price":10.50}]
+== update, then read the rows: [{"pages":150,"title":"Notes"},{"pages":201,"title":"Under 100%_!"},{"pages":90,"title":"1000 days"}]
+then books: [{"id":1,"title":"Dune","subtitle":null,"pages":612,"price":12.50},{"id":2,"title":"Notes","subtitle":"Short","pages":150,"price":5.00},{"id":3,"title":"Under 100%_!","subtitle":"Short","pages":201,"price":9.99},{"id":4,"title":"1000 days","subtitle":"Short","pages":90,"price":10.50}]
+== delete: changed 1
+then books: [{"id":1,"title":"Dune","subtitle":null,"pages":612,"price":12.50},{"id":3,"title":"Under 100%_!","subtitle":"Dreams","pages":201,"price":9.99},{"id":4,"title":"1000 days","subtitle":"draft","pages":90,"price":10.50}]
+== delete, then read the rows: [{"id":2,"title":"Notes"}]
+then books: [{"id":1,"title":"Dune","subtitle":null,"pages":612,"price":12.50},{"id":3,"title":"Under 100%_!","subtitle":"Dreams","pages":201,"price":9.99},{"id":4,"title":"1000 days","subtitle":"draft","pages":90,"price":10.50}]
+== delete all: changed 4
+then books: []
+== every type, written: [{"id":2}]
+then books: [{"id":1,"title":"Dune","subtitle":null,"pages":612,"price":12.50},{"id":2,"title":"Notes","subtitle":"Draft","pages":150,"price":5.00},{"id":3,"title":"Under 100%_!","subtitle":"Dreams","pages":201,"price":9.99},{"id":4,"title":"1000 days","subtitle":"draft","pages":90,"price":10.50}]
+== every type, compared: [{"id":1}]
+== a text, with every kind of value: [{"id":1,"title":"Dune"},{"id":2,"title":"Notes"}]
+== a text that changes rows: changed 1
+then books: [{"id":1,"title":"Dune","subtitle":null,"pages":612,"price":25.00},{"id":2,"title":"Notes","subtitle":"Draft","pages":150,"price":5.00},{"id":3,"title":"Under 100%_!","subtitle":"Dreams","pages":201,"price":9.99},{"id":4,"title":"1000 days","subtitle":"draft","pages":90,"price":10.50}]
+exit 0
+alive 0

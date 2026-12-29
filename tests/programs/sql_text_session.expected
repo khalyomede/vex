@@ -1,0 +1,54 @@
+sql_text_session.vex:7:64
+A text cannot start or end a transaction, so it cannot start with "begin".
+Queries share a few connections: the next one to use this connection would run inside the transaction, or without it.
+
+sql_text_session.vex:8:65
+A text cannot start or end a transaction, so it cannot start with "commit".
+Queries share a few connections: the next one to use this connection would run inside the transaction, or without it.
+
+sql_text_session.vex:9:64
+A text cannot start or end a transaction, so it cannot start with "start transaction".
+Queries share a few connections: the next one to use this connection would run inside the transaction, or without it.
+
+sql_text_session.vex:10:66
+A text cannot start or end a transaction, so it cannot start with "prepare transaction".
+Queries share a few connections: the next one to use this connection would run inside the transaction, or without it.
+
+sql_text_session.vex:11:62
+A text cannot start or end a transaction, so it cannot start with "end".
+Queries share a few connections: the next one to use this connection would run inside the transaction, or without it.
+
+sql_text_session.vex:12:67
+A text cannot start or end a transaction, so it cannot start with "rollback".
+Queries share a few connections: the next one to use this connection would run inside the transaction, or without it.
+
+sql_text_session.vex:13:64
+A text cannot start or end a transaction, so it cannot start with "abort".
+Queries share a few connections: the next one to use this connection would run inside the transaction, or without it.
+
+sql_text_session.vex:14:68
+A text cannot start or end a transaction, so it cannot start with "savepoint".
+Queries share a few connections: the next one to use this connection would run inside the transaction, or without it.
+
+sql_text_session.vex:15:66
+A text cannot start or end a transaction, so it cannot start with "release".
+Queries share a few connections: the next one to use this connection would run inside the transaction, or without it.
+
+sql_text_session.vex:16:62
+A text cannot change a setting of its connection, so it cannot start with "set".
+Queries share a few connections: the setting would change for some of them, and not for the others.
+
+sql_text_session.vex:17:64
+A text cannot change a setting of its connection, so it cannot start with "reset".
+Queries share a few connections: the setting would change for some of them, and not for the others.
+
+sql_text_session.vex:18:66
+A text cannot change a setting of its connection, so it cannot start with "discard".
+Queries share a few connections: the setting would change for some of them, and not for the others.
+
+sql_text_session.vex:20:68
+A text cannot change a setting of its connection, so it cannot start with "set".
+Queries share a few connections: the setting would change for some of them, and not for the others.
+
+13 errors.
+(does not compile)

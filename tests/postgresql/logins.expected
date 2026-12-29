@@ -1,0 +1,17 @@
+right password: [{"word":"postgres in plain text"}]
+wrong password: SqlLoginError: password authentication failed for user "postgres"
+no password: SqlLoginError: The database asks for a password, and this connection has none.
+unknown user: SqlLoginError: password authentication failed for user "nobody"
+unknown database: SqlLoginError: database "nowhere" does not exist
+trust, no password: [{"word":"trusted in plain text"}]
+trust, a password: [{"word":"trusted in plain text"}]
+md5: SqlLoginError: The database asks for the password in an old way, which does not protect it. In its settings, use password_encryption = 'scram-sha-256' and give the password to the user again, then write scram-sha-256 for it in pg_hba.conf.
+password in plain text: SqlLoginError: The database asks for the password in an old way, which does not protect it. In its settings, use password_encryption = 'scram-sha-256' and give the password to the user again, then write scram-sha-256 for it in pg_hba.conf.
+TLS needed, not used: SqlLoginError: pg_hba.conf rejects connection for host "(an address)", user "safe", database "postgres", no encryption
+TLS: [{"word":"safe with TLS"}]
+TLS, unknown authority: CertificateError: The certificate of db is not trusted: none of those trusted signed it.
+TLS, another name: CertificateError: The certificate is for another host than other-name.
+nobody there: ConnectionRefusedError: The connection was refused: no server listens at this address.
+no such host: HostNotFoundError: The host was not found.
+exit 0
+alive 0

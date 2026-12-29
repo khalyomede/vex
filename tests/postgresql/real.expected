@@ -1,0 +1,92 @@
+create: changed 0
+create: changed 0
+insert: changed 1
+insert again: SqlUniqueError of everything_pkey: duplicate key value violates unique constraint "everything_pkey"
+insert with nulls: changed 1
+9223372036854775807 L'été 🚀 "quoted" $1
+on two lines 2147483647 12.50 true 005cff27 2028-02-29 09:30:15.123456 0044-03-15T12:00:00 2026-12-29T23:59:59.999999Z, the same Float: 0.30000000000000004
+[{"id":9223372036854775807,"name":"L'été 🚀 \"quoted\" $1\non two lines","count":2147483647,"ratio":0.30000000000000004,"price":12.50,"ready":true,"due":"2028-02-29","opens":"09:30:15.123456","printed":"0044-03-15T12:00:00","lent_at":"2026-12-29T23:59:59.999999Z"},{"id":1,"name":null,"count":null,"ratio":null,"price":null,"ready":null,"due":null,"opens":null,"printed":null,"lent_at":null}]
+null into Integer: SqlRowError: The column number is null in a row, and its field is not a Maybe.
+null into a Maybe: [{"word":null},{"word":"there"}]
+varchar: [{"word":"a"}]
+char: [{"word":"a  "}]
+uuid: [{"word":"6f1c1e5e-0000-4000-8000-000000000001"}]
+json: [{"word":"{\"a\" : 1}"}]
+jsonb: [{"word":"{\"a\": 1}"}]
+name: [{"word":"n"}]
+backslash: [{"word":"a\\"}]
+unknown: [{"word":"a text"}]
+array: SqlRowError: The column word is of the type text[], which cannot be read into the type String.
+array as a text: [{"word":"{a,b}"}]
+interval: SqlRowError: The column word is of the type interval, which cannot be read into the type String.
+inet: SqlRowError: The column word is of the type inet, which cannot be read into the type String.
+point: SqlRowError: The column word is of the type number 600 of the server, which cannot be read into the type String.
+smallint: [{"number":7}]
+numeric into Integer: SqlRowError: The column number is of the type numeric, which cannot be read into the type Integer.
+text into Integer: SqlRowError: The column number is of the type text, which cannot be read into the type Integer.
+numeric: [{"exact":0.10},{"exact":-12345678901234.5678},{"exact":0},{"exact":1000}]
+numeric NaN: SqlRowError: The column exact has a value that no Decimal has, like NaN, or has too many digits.
+numeric too long: SqlRowError: The column exact has a value that no Decimal has, like NaN, or has too many digits.
+double: [{"real":1e+20},{"real":1.5e-07},{"real":0.1},{"real":0.0},{"real":3.0},{"real":1.7976931348623157e+308},{"real":4.94065645841247e-324}]
+real: [{"real":0.1}]
+infinity: SqlRowError: The column real has a value that no Float has, like NaN or infinity.
+NaN: SqlRowError: The column real has a value that no Float has, like NaN or infinity.
+boolean: [{"truth":true},{"truth":false}]
+bytea: 005cff, 
+bytea null: null, 61
+date: [{"day":"0001-01-01"}]
+date infinity: SqlRowError: The column day has a value that no Date has, like infinity, or a year out of 1 to 9999.
+date BC: SqlRowError: The column day has a value that no Date has, like infinity, or a year out of 1 to 9999.
+date 10000: SqlRowError: The column day has a value that no Date has, like infinity, or a year out of 1 to 9999.
+timestamp into Date: SqlRowError: The column day is of the type timestamp, which cannot be read into the type Date.
+time: [{"hour":"23:59:59.500000"}]
+time 24:00: SqlRowError: The column hour has a value that no Time has: 24:00.
+timetz: SqlRowError: The column hour is of the type timetz, which cannot be read into the type Time.
+timestamp: [{"wall":"2026-12-29T10:00:00.000001"}]
+timestamp infinity: SqlRowError: The column wall has a value that no DateTime has, like infinity, or a year out of 1 to 9999.
+timestamptz: [{"moment":"2026-12-29T04:30:00Z"}]
+timestamptz infinity: SqlRowError: The column moment has a value that no Instant has, like infinity, or a year out of 1 to 9999.
+timestamptz null: [{"moment":null}]
+no such column: SqlRowError: The rows have no column word, which the type they are read into has.
+twice: SqlRowError: The rows have 2 columns word, so nobody knows which one to read. Give each its own name in the query.
+twice, not read: [{"word":"a"}]
+no row, wrong type: SqlRowError: The column word is of the type integer, which cannot be read into the type String.
+no row: []
+value: [{"word":"ab"}]
+syntax: SqlQueryError 42601: syntax error at or near "selec"
+no table: SqlQueryError 42P01: relation "nowhere" does not exist
+bad value: SqlQueryError 22P02: invalid input syntax for type integer: "abc"
+divided by zero: SqlQueryError 22012: division by zero
+several: SqlQueryError 42601: cannot insert multiple commands into a prepared statement
+copy: SqlQueryError 0A000: A copy between the program and the database is not possible yet.
+empty: SqlRowError: The rows have no column word, which the type they are read into has.
+enumeration: changed 0
+enumeration: [{"word":"sad"}]
+notice: changed 0
+do: changed 0
+no key: SqlQueryError 23502: null value in column "id" of relation "everything" violates not-null constraint
+select: changed 0
+copy in: SqlQueryError 0A000: A copy between the program and the database is not possible yet.
+hidden setting: changed 0
+date after it: [{"day":"2026-12-29"}]
+late: TimeoutError: The query did not end within 200 milliseconds, so it was cancelled.
+before the query ends: true
+not late: [{"word":"slow"}]
+connections still at work: [{"number":0}]
+all: [{"word":"a"}], [{"word":"b"}], [{"word":"c"}], [{"word":"d"}], [{"word":"e"}], [{"word":"f"}]
+connections open: [{"number":3}]
+g: The task did not end within 100 milliseconds, so it was cancelled.
+h: The task did not end within 100 milliseconds, so it was cancelled.
+i: The task did not end within 100 milliseconds, so it was cancelled.
+j: The task did not end within 100 milliseconds, so it was cancelled.
+after 4 cancelled tasks: [{"number":4}]
+connections still open: [{"number":1}]
+server closes: changed 0
+all: [{"word":"k"}], [{"word":"l"}], [{"word":"m"}]
+server closes this one: ConnectionLostError: The connection was lost, since the database ended it: terminating connection due to administrator command. The change may have been made.
+server closes this one: ConnectionLostError: The connection was lost, since the database ended it: terminating connection due to administrator command.
+after it: [{"word":"fine"}]
+no place: TimeoutError: Every connection to the database stayed in use for 100 milliseconds.
+all: [{"word":"n"}], [{"word":"o"}], [{"word":"p"}]
+exit 0
+alive 0

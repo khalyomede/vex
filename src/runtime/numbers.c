@@ -6,6 +6,9 @@
 static Result_Integer_Error vex_integer_error(int kind) {
   return (Result_Integer_Error){ 0, 0, (VexError){ kind, 0, 0 } };
 }
+/* Only for src/library, on places and lengths in bytes: they are never too large. */
+static int64_t vex_Integer_increased(int64_t a, int64_t by) { return (int64_t)((uint64_t)a + (uint64_t)by); }
+static int64_t vex_Integer_decreased(int64_t a, int64_t by) { return (int64_t)((uint64_t)a - (uint64_t)by); }
 static Result_Integer_Error vex_Integer_plus(int64_t a, int64_t b) {
   Result_Integer_Error r = { 1, 0, { 0, 0, 0 } };
   if (__builtin_add_overflow(a, b, &r.value)) return vex_integer_error(VEX_KIND_OverflowError);

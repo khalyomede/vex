@@ -96,6 +96,10 @@
 #                                  tls)
 #   tests/tcp                      connections of a Tcp to a server that plays each case, by the
 #                                  program main.vex, compiled and run (see tcp)
+#   tests/postgresql               queries to a server that plays each case, by the program
+#                                  main.vex, compiled and run (see postgresql). The other
+#                                  programs there need a real PostgreSQL, and are run by
+#                                  tools/checks/postgresql.py
 #   tests/sql                      not run here: tools/checks/sql.py runs the queries of
 #                                  tests/programs/sql_queries_ok.vex on a real PostgreSQL
 #   README.md                      its samples, which must compile ("readme samples"): see
@@ -659,6 +663,24 @@ tcp() {
 }
 copied "$root/tests/tcp/" "$work/tcp"
 check "tcp" "$root/tests/tcp.expected" "$work/tcp" main.vex tcp
+
+# postgresql <folder> <file>: queries to server.c, which speaks like PostgreSQL and plays a
+# case for each name of database, like a false proof or an answer cut at each byte.
+postgresql() {
+  cd "$1" || return
+  cc -Wall -Werror -o server server.c -lcrypto 2>&1 &
+  vexc "$2" 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o main main.c -pthread -lssl -lcrypto -lm 2>&1 | grep error
+  wait
+  mkdir asked && cd asked || return
+  timeout 100 ../server &
+  server=$!
+  tries=0
+  while [ ! -f ready ] && [ $tries -lt 200 ]; do sleep 0.05; tries=$((tries + 1)); done
+  both_ways main
+  kill "$server"
+}
+copied "$root/tests/postgresql/" "$work/postgresql"
+check "postgresql" "$root/tests/postgresql.expected" "$work/postgresql" main.vex postgresql
 
 # long <folder> <file>: what the compiler says of the program program.awk writes, in each way
 # to use it, with a small stack and little time (exit 124: too slow).

@@ -1,0 +1,220 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlBytes
+from vex import PostgreSqlColumn
+from vex import PostgreSqlDescribed
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlMessage
+from vex import PostgreSqlQueryError
+from vex import PostgreSqlReader
+from vex import PostgreSqlRefusal
+from vex import PostgreSqlRow
+from vex import Result
+from vex import Set
+from vex import SqlQueryError
+from vex import SqlRowError
+from vex import String
+
+// Not importable. What the server answered so far. It says that it is ready once for each
+// thing asked, and `waits` is how many times are left. Then `is_idle` tells whether it is
+// outside a transaction, as it should be. `is_changed` is a setting that changed on the way.
+type PostgreSqlAnswer {
+    columns: List<PostgreSqlDescribed>
+    rows: List<Bytes>
+    changed: Integer
+    refused: Maybe<PostgreSqlExecuteError>
+    waits: Integer
+    is_idle: Boolean
+    is_changed: Boolean
+}
+
+function PostgreSqlAnswer.waiting(times: Integer): PostgreSqlAnswer {
+    return PostgreSqlAnswer(columns = List<PostgreSqlDescribed>(), rows = List<Bytes>(), changed = 0, refused = Maybe.None, waits = times, is_idle = Boolean.False, is_changed = Boolean.False)
+}
+
+function (answer: PostgreSqlAnswer) with_message(message: PostgreSqlMessage): Result<PostgreSqlAnswer, PostgreSqlExecuteError> {
+    // A row (D), looked for first since there can be many.
+    match message.kind.equals(value = 68) {
+        Boolean.True -> {
+            return Result.Ok(value = PostgreSqlAnswer(
+                columns = answer.columns,
+                rows = answer.rows.append(value = message.content),
+                changed = answer.changed,
+                refused = answer.refused,
+                waits = answer.waits,
+                is_idle = answer.is_idle,
+                is_changed = answer.is_changed
+            ))
+        }
+        Boolean.False -> Nothing
+    }
+
+    match message.is(letters = "T") {
+        Boolean.True -> {
+            return Result.Ok(value = answer.described(columns = PostgreSqlDescribed.all_of(content = message.content)))
+        }
+        Boolean.False -> Nothing
+    }
+
+    match message.is(letters = "C") {
+        Boolean.True -> {
+            return Result.Ok(value = answer.completed(content = message.content))
+        }
+        Boolean.False -> Nothing
+    }
+
+    match message.is(letters = "Z") {
+        Boolean.True -> {
+            return Result.Ok(value = answer.ready(content = message.content))
+        }
+        Boolean.False -> Nothing
+    }
+
+    match message.is(letters = "E") {
+        Boolean.True -> {
+            variable refusal: PostgreSqlRefusal = message.refusal()
+
+            return match refusal.is_the_end() {
+                Boolean.True -> Result.Error(value = refusal.to_error())
+                Boolean.False -> Result.Ok(value = answer.with_refusal(error = refusal.to_error()))
+            }
+        }
+        Boolean.False -> Nothing
+    }
+
+    match message.is(letters = "GHW") {
+        Boolean.True -> {
+            return Result.Error(value = SqlQueryError(code = "0A000", reason = "A copy between the program and the database is not possible yet."))
+        }
+        Boolean.False -> Nothing
+    }
+
+    // A setting that changed, like how dates are written.
+    match message.is(letters = "S") {
+        Boolean.True -> {
+            return Result.Ok(value = PostgreSqlAnswer(
+                columns = answer.columns,
+                rows = answer.rows,
+                changed = answer.changed,
+                refused = answer.refused,
+                waits = answer.waits,
+                is_idle = answer.is_idle,
+                is_changed = Boolean.True
+            ))
+        }
+        Boolean.False -> Nothing
+    }
+
+    // The query was read (1) and given its values (2), it gives no rows (n), it is empty
+    // (I), a notice (N), a notification (A).
+    return match message.is(letters = "12nINA") {
+        Boolean.True -> Result.Ok(value = answer)
+        Boolean.False -> Result.Error(value = PostgreSqlReader.invalid())
+    }
+}
+
+function (answer: PostgreSqlAnswer) described(columns: List<PostgreSqlDescribed>): PostgreSqlAnswer {
+    return PostgreSqlAnswer(columns = columns, rows = answer.rows, changed = answer.changed, refused = answer.refused, waits = answer.waits, is_idle = answer.is_idle, is_changed = answer.is_changed)
+}
+
+// Whether the next query can use the connection: it is as the first one found it.
+function (answer: PostgreSqlAnswer) is_as_before(): Boolean {
+    return match answer.is_changed {
+        Boolean.True -> Boolean.False
+        Boolean.False -> answer.is_idle
+    }
+}
+
+// The first refusal is the reason of those that follow.
+function (answer: PostgreSqlAnswer) with_refusal(error: PostgreSqlExecuteError): PostgreSqlAnswer {
+    variable first: Maybe<PostgreSqlExecuteError> = match answer.refused {
+        Maybe.Some -> answer.refused
+        Maybe.None -> Maybe.Some(value = error)
+    }
+
+    return PostgreSqlAnswer(columns = answer.columns, rows = answer.rows, changed = answer.changed, refused = first, waits = answer.waits, is_idle = answer.is_idle, is_changed = answer.is_changed)
+}
+
+function (answer: PostgreSqlAnswer) ready(content: Bytes): PostgreSqlAnswer {
+    return PostgreSqlAnswer(
+        columns = answer.columns,
+        rows = answer.rows,
+        changed = answer.changed,
+        refused = answer.refused,
+        waits = answer.waits.decreased(by = 1),
+        is_idle = content.equals(value = "I".to_bytes()),
+        is_changed = answer.is_changed
+    )
+}
+
+// "INSERT 0 3" says that 3 rows changed. Others are not about rows, like "CREATE TABLE", or
+// count rows that did not change, like "SELECT 3".
+function (answer: PostgreSqlAnswer) completed(content: Bytes): PostgreSqlAnswer {
+    variable said: String = match PostgreSqlBytes.text_at(content = content, start = 0) {
+        Maybe.Some(found: PostgreSqlBytes) -> found.text
+        Maybe.None -> ""
+    }
+    variable words: List<String> = said.split(separator = " ")
+    variable first: String = match words.first() {
+        Maybe.Some(word: String) -> word
+        Maybe.None -> ""
+    }
+    variable last: String = match words.last() {
+        Maybe.Some(word: String) -> word
+        Maybe.None -> ""
+    }
+    variable changed: Integer = match Set<String>().with(value = "INSERT").with(value = "UPDATE").with(value = "DELETE").with(value = "MERGE").has(value = first) {
+        Boolean.True -> match last.to_integer() {
+            Result.Ok(count: Integer) -> count
+            Result.Error -> 0
+        }
+        Boolean.False -> 0
+    }
+
+    return PostgreSqlAnswer(columns = answer.columns, rows = answer.rows, changed = changed, refused = answer.refused, waits = answer.waits, is_idle = answer.is_idle, is_changed = answer.is_changed)
+}
+
+// Where the column of each field is in the rows, or why the rows do not fit.
+function (answer: PostgreSqlAnswer) places(columns: List<PostgreSqlColumn>): Result<List<PostgreSqlColumn>, SqlRowError> {
+    return answer.places_from(columns = columns, found = List<PostgreSqlColumn>())
+}
+
+function (answer: PostgreSqlAnswer) places_from(columns: List<PostgreSqlColumn>, found: List<PostgreSqlColumn>): Result<List<PostgreSqlColumn>, SqlRowError> {
+    variable column: PostgreSqlColumn = match columns.get(index = found.length()) {
+        Maybe.Some(column: PostgreSqlColumn) -> column
+        Maybe.None -> {
+            return Result.Ok(value = found)
+        }
+    }
+    variable place: PostgreSqlColumn = try column.found_in(described = answer.columns)
+
+    return again answer.places_from(columns = columns, found = found.append(value = place))
+}
+
+// The rows, made one after the other by the function that the compiler gives.
+function (answer: PostgreSqlAnswer) made<Row>(columns: List<PostgreSqlColumn>, to_row: function (cells: PostgreSqlRow): Result<Row, SqlRowError>, found: List<Row>): Result<List<Row>, PostgreSqlQueryError> {
+    variable content: Bytes = match answer.rows.get(index = found.length()) {
+        Maybe.Some(content: Bytes) -> content
+        Maybe.None -> {
+            return Result.Ok(value = found)
+        }
+    }
+    variable cells: List<Maybe<Bytes>> = PostgreSqlRow.cells_of(content = content)
+
+    match cells.length().equals(value = answer.columns.length()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = PostgreSqlReader.invalid())
+        }
+    }
+
+    variable row: Row = try to_row(cells = PostgreSqlRow(columns = columns, cells = cells))
+
+    return again answer.made(columns = columns, to_row = to_row, found = found.append(value = row))
+}

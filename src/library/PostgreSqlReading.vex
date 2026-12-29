@@ -1,0 +1,54 @@
+module vex
+
+from vex import Boolean
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlAnswer
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlLimit
+from vex import PostgreSqlMessage
+from vex import PostgreSqlReader
+from vex import Result
+
+// Not importable. An answer being read.
+type PostgreSqlReading {
+    reader: PostgreSqlReader
+    answer: PostgreSqlAnswer
+}
+
+async function (reading: PostgreSqlReading) finished(limit: PostgreSqlLimit): Result<PostgreSqlReading, PostgreSqlExecuteError> {
+    variable read: PostgreSqlReading = try reading.with_messages()
+
+    match read.answer.waits.equals(value = 0) {
+        Boolean.True -> {
+            return Result.Ok(value = read)
+        }
+        Boolean.False -> Nothing
+    }
+
+    variable filled: PostgreSqlReader = try await read.reader.filled(limit = limit)
+
+    return again await PostgreSqlReading(reader = filled, answer = read.answer).finished(limit = limit)
+}
+
+// Every message that is there.
+function (reading: PostgreSqlReading) with_messages(): Result<PostgreSqlReading, PostgreSqlExecuteError> {
+    match reading.answer.waits.equals(value = 0) {
+        Boolean.True -> {
+            return Result.Ok(value = reading)
+        }
+        Boolean.False -> Nothing
+    }
+
+    variable next: Maybe<PostgreSqlMessage> = try reading.reader.message()
+    variable message: PostgreSqlMessage = match next {
+        Maybe.Some(message: PostgreSqlMessage) -> message
+        Maybe.None -> {
+            return Result.Ok(value = reading)
+        }
+    }
+    variable after: PostgreSqlReader = reading.reader.after(message = message)
+    variable answer: PostgreSqlAnswer = try reading.answer.with_message(message = message)
+
+    return again PostgreSqlReading(reader = after, answer = answer).with_messages()
+}

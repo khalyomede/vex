@@ -1,0 +1,25 @@
+module vex
+
+from vex import AddressError
+from vex import CertificateError
+from vex import ConnectionRefusedError
+from vex import HostNotFoundError
+from vex import InvalidResponseError
+from vex import SqlLoginError
+from vex import SqlQueryError
+from vex import SqlUniqueError
+from vex import TlsProtocolError
+
+// Not importable. The errors that say all there is to know: for the two others, a
+// TimeoutError and a ConnectionLostError, it depends on what was being done.
+union PostgreSqlFailure {
+    AddressError
+    HostNotFoundError
+    ConnectionRefusedError
+    CertificateError
+    TlsProtocolError
+    InvalidResponseError
+    SqlLoginError
+    SqlUniqueError
+    SqlQueryError
+}

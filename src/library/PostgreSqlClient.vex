@@ -1,0 +1,235 @@
+module vex
+
+from vex import AddressError
+from vex import Boolean
+from vex import Bytes
+from vex import CertificateError
+from vex import ConnectionBusyError
+from vex import ConnectionLostError
+from vex import ConnectionRefusedError
+from vex import HostNotFoundError
+from vex import Integer
+from vex import InvalidResponseError
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlAnswer
+from vex import PostgreSqlBytes
+from vex import PostgreSqlConnection
+from vex import PostgreSqlDone
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlFailure
+from vex import PostgreSqlLimit
+from vex import PostgreSqlLogin
+from vex import PostgreSqlReader
+from vex import PostgreSqlReading
+from vex import PostgreSqlRequest
+from vex import Result
+from vex import SqlLoginError
+from vex import SqlPlace
+from vex import SqlQueryError
+from vex import SqlUniqueError
+from vex import String
+from vex import Tcp
+from vex import TcpConnection
+from vex import TcpError
+from vex import TimeoutError
+from vex import Tls
+from vex import TlsError
+from vex import TlsProtocolError
+
+// Not importable. What one query of a PostgreSqlConnection does, and how long it has.
+type PostgreSqlClient {
+    connection: PostgreSqlConnection
+    limit: PostgreSqlLimit
+}
+
+// The place is always left, whatever happens in between. When the task is cancelled, the
+// runtime does it.
+async function (client: PostgreSqlClient) ask(request: PostgreSqlRequest): Result<PostgreSqlAnswer, PostgreSqlExecuteError> {
+    variable place: SqlPlace = try await client.connection.pool.take(within = client.limit.within)
+    variable done: PostgreSqlDone = await client.ask_on(place = place, request = request)
+
+    place.leave(connection = done.kept, limit = done.limit)
+
+    return done.answer
+}
+
+async function (client: PostgreSqlClient) ask_on(place: SqlPlace, request: PostgreSqlRequest): PostgreSqlDone {
+    variable session: TcpConnection = match place.connection() {
+        Maybe.Some(kept: TcpConnection) -> kept
+        Maybe.None -> match await client.open() {
+            Result.Ok(opened: TcpConnection) -> opened
+            Result.Error(error: PostgreSqlExecuteError) -> {
+                return PostgreSqlDone.failed(error = client.not_open(error = error))
+            }
+        }
+    }
+    variable limit: Integer = client.limit.milliseconds()
+    variable known: Boolean = place.limit().equals(value = limit)
+    variable reading: PostgreSqlReading = match await client.answered(session = session, request = request, limit = limit, known = known) {
+        Result.Ok(reading: PostgreSqlReading) -> reading
+        Result.Error(error: PostgreSqlExecuteError) -> {
+            return PostgreSqlDone.failed(error = client.not_answered(error = error, request = request))
+        }
+    }
+    variable kept: Maybe<TcpConnection> = match reading.answer.is_as_before() {
+        Boolean.True -> Maybe.Some(value = session)
+        Boolean.False -> Maybe.None
+    }
+
+    return match reading.answer.refused {
+        Maybe.Some(error: PostgreSqlExecuteError) -> PostgreSqlDone(answer = Result.Error(value = client.not_answered(error = error, request = request)), kept = kept, limit = limit)
+        Maybe.None -> PostgreSqlDone(answer = Result.Ok(value = reading.answer), kept = kept, limit = limit)
+    }
+}
+
+// The server is told the limit too, when it is not the one it knows: it then stops the query
+// itself, even when the program is gone.
+async function (client: PostgreSqlClient) answered(session: TcpConnection, request: PostgreSqlRequest, limit: Integer, known: Boolean): Result<PostgreSqlReading, PostgreSqlExecuteError> {
+    variable told: Bytes = match known {
+        Boolean.True -> Bytes(value = [])
+        Boolean.False -> PostgreSqlBytes.message(kind = "Q", content = PostgreSqlBytes.text(value = "set statement_timeout = ${limit}"))
+    }
+    variable bytes: Bytes = told.append(value = request.to_bytes())
+    variable answers: Integer = match known {
+        Boolean.True -> 1
+        Boolean.False -> 2
+    }
+
+    match bytes.length().is_greater_than(value = 1000000000) {
+        Boolean.True -> {
+            return Result.Error(value = SqlQueryError(code = "54000", reason = "The query and its values take more than 1 GB, the most that PostgreSQL accepts."))
+        }
+        Boolean.False -> Nothing
+    }
+
+    match await session.send(bytes = bytes, within = client.limit.left()) {
+        Result.Ok -> Nothing
+        Result.Error(error: TcpError) -> {
+            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+        }
+    }
+
+    return await PostgreSqlReading(
+        reader = PostgreSqlReader(connection = session, bytes = Bytes(value = []), next = 0, most = 1100000000),
+        answer = PostgreSqlAnswer.waiting(times = answers)
+    ).finished(limit = client.limit)
+}
+
+async function (client: PostgreSqlClient) open(): Result<TcpConnection, PostgreSqlExecuteError> {
+    variable plain: TcpConnection = try await Tcp(host = client.connection.host, port = client.connection.port).connect(within = client.limit.left())
+    variable opened: TcpConnection = match client.connection.tls {
+        Maybe.Some(tls: Tls) -> try await client.secured(plain = plain, tls = tls)
+        Maybe.None -> plain
+    }
+
+    match await opened.send(bytes = PostgreSqlLogin.start(connection = client.connection), within = client.limit.left()) {
+        Result.Ok -> Nothing
+        Result.Error(error: TcpError) -> {
+            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+        }
+    }
+
+    return await PostgreSqlLogin(
+        reader = PostgreSqlReader(connection = opened, bytes = Bytes(value = []), next = 0, most = 30000),
+        password = client.connection.password,
+        proof = Maybe.None
+    ).finished(limit = client.limit)
+}
+
+// Asks for TLS: the server answers with one byte, S or N, before anything else.
+async function (client: PostgreSqlClient) secured(plain: TcpConnection, tls: Tls): Result<TcpConnection, PostgreSqlExecuteError> {
+    variable asked: Bytes = PostgreSqlBytes.long(value = 8).append(value = PostgreSqlBytes.long(value = 80877103))
+
+    match await plain.send(bytes = asked, within = client.limit.left()) {
+        Result.Ok -> Nothing
+        Result.Error(error: TcpError) -> {
+            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+        }
+    }
+
+    variable answer: Bytes = match await plain.receive_exactly(length = 1, within = client.limit.left()) {
+        Result.Ok(answer: Bytes) -> answer
+        Result.Error(error: TcpError) -> {
+            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+        }
+    }
+
+    match answer.equals(value = "N".to_bytes()) {
+        Boolean.True -> {
+            return Result.Error(value = TlsProtocolError(message = "The database does not accept TLS, and this connection asks for it."))
+        }
+        Boolean.False -> Nothing
+    }
+
+    match answer.equals(value = "S".to_bytes()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = PostgreSqlReader.invalid())
+        }
+    }
+
+    return match await plain.secure(tls = tls, within = client.limit.left()) {
+        Result.Ok(safe: TcpConnection) -> Result.Ok(value = safe)
+        Result.Error(error: TlsError) -> match error {
+            CertificateError -> Result.Error(value = error)
+            TlsProtocolError -> Result.Error(value = error)
+            ConnectionLostError -> Result.Error(value = error)
+            ConnectionBusyError -> Result.Error(value = ConnectionLostError(message = error.message()))
+            TimeoutError -> Result.Error(value = error)
+        }
+    }
+}
+
+function (client: PostgreSqlClient) not_open(error: PostgreSqlExecuteError): PostgreSqlExecuteError {
+    variable limit: String = client.limit.written()
+
+    return match error {
+        TimeoutError -> TimeoutError(message = "The connection to the database was not open within ${limit}.")
+        ConnectionLostError -> error
+        PostgreSqlFailure -> error
+    }
+}
+
+// Once a change left, nobody knows whether it was made. The server may be the one that says
+// that the time is over, a moment before the program looks.
+function (client: PostgreSqlClient) not_answered(error: PostgreSqlExecuteError, request: PostgreSqlRequest): PostgreSqlExecuteError {
+    variable limit: String = client.limit.written()
+    variable late: TimeoutError = match request.reads_rows {
+        Boolean.True -> TimeoutError(message = "The query did not end within ${limit}, so it was cancelled.")
+        Boolean.False -> TimeoutError(message = "The change did not end within ${limit}, so it was cancelled, but it may have been made.")
+    }
+
+    return match error {
+        TimeoutError -> late
+        ConnectionLostError -> match request.reads_rows {
+            Boolean.True -> error
+            Boolean.False -> {
+                variable why: String = error.message()
+
+                yield ConnectionLostError(message = "${why} The change may have been made.")
+            }
+        }
+        PostgreSqlFailure -> match client.was_stopped(error = error) {
+            Boolean.True -> late
+            Boolean.False -> error
+        }
+    }
+}
+
+function (client: PostgreSqlClient) was_stopped(error: PostgreSqlFailure): Boolean {
+    return match error {
+        SqlQueryError -> match error.code.equals(value = "57014") {
+            Boolean.True -> client.limit.is_over()
+            Boolean.False -> Boolean.False
+        }
+        AddressError -> Boolean.False
+        HostNotFoundError -> Boolean.False
+        ConnectionRefusedError -> Boolean.False
+        CertificateError -> Boolean.False
+        TlsProtocolError -> Boolean.False
+        InvalidResponseError -> Boolean.False
+        SqlLoginError -> Boolean.False
+        SqlUniqueError -> Boolean.False
+    }
+}

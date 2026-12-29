@@ -1,0 +1,582 @@
+platform console
+
+// Run on a real PostgreSQL by tools/checks/postgresql.py, not by tests/run.sh.
+from vex import AddressError
+from vex import Boolean
+from vex import Bytes
+from vex import CertificateError
+from vex import Clock
+from vex import ConnectionLostError
+from vex import ConnectionRefusedError
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Duration
+from vex import DurationUnit
+from vex import Float
+from vex import HostNotFoundError
+from vex import Instant
+from vex import Integer
+from vex import InvalidResponseError
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import PostgreSqlConnection
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlQueryError
+from vex import Result
+from vex import Secret
+from vex import SqlChange
+from vex import SqlLoginError
+from vex import SqlQuery
+from vex import SqlQueryError
+from vex import SqlRowError
+from vex import SqlTable
+from vex import SqlUniqueError
+from vex import Stopwatch
+from vex import String
+from vex import Task
+from vex import Time
+from vex import TimeoutError
+from vex import TlsProtocolError
+
+type Word {
+    word: String
+}
+
+type Number {
+    number: Integer
+}
+
+type Real {
+    real: Float
+}
+
+type Exact {
+    exact: Decimal
+}
+
+type Truth {
+    truth: Boolean
+}
+
+type Raw {
+    raw: Bytes
+}
+
+type Day {
+    day: Date
+}
+
+type Hour {
+    hour: Time
+}
+
+type Wall {
+    wall: DateTime
+}
+
+type Moment {
+    moment: Instant
+}
+
+type MaybeWord {
+    word: Maybe<String>
+}
+
+type MaybeMoment {
+    moment: Maybe<Instant>
+}
+
+type MaybeRaw {
+    raw: Maybe<Bytes>
+}
+
+type Everything {
+    id: Integer
+    name: String
+    count: Integer
+    ratio: Float
+    price: Decimal
+    ready: Boolean
+    content: Bytes
+    due: Date
+    opens: Time
+    printed: DateTime
+    lent_at: Instant
+}
+
+type Perhaps {
+    id: Integer
+    name: Maybe<String>
+    count: Maybe<Integer>
+    ratio: Maybe<Float>
+    price: Maybe<Decimal>
+    ready: Maybe<Boolean>
+    due: Maybe<Date>
+    opens: Maybe<Time>
+    printed: Maybe<DateTime>
+    lent_at: Maybe<Instant>
+}
+
+type Trial {
+    connection: PostgreSqlConnection
+    long: Duration
+}
+
+function (trial: Trial) shown(error: PostgreSqlQueryError): String {
+    variable said: String = error.message()
+
+    variable name: String = match error {
+        AddressError -> "AddressError"
+        HostNotFoundError -> "HostNotFoundError"
+        ConnectionRefusedError -> "ConnectionRefusedError"
+        CertificateError -> "CertificateError"
+        TlsProtocolError -> "TlsProtocolError"
+        InvalidResponseError -> "InvalidResponseError"
+        SqlLoginError -> "SqlLoginError"
+        SqlUniqueError -> "SqlUniqueError of ${error.constraint}"
+        SqlQueryError -> "SqlQueryError ${error.code}"
+        SqlRowError -> "SqlRowError"
+        ConnectionLostError -> "ConnectionLostError"
+        TimeoutError -> "TimeoutError"
+    }
+
+    return "${name}: ${said}"
+}
+
+function (trial: Trial) shown_change(error: PostgreSqlExecuteError): String {
+    variable said: String = error.message()
+
+    variable name: String = match error {
+        AddressError -> "AddressError"
+        HostNotFoundError -> "HostNotFoundError"
+        ConnectionRefusedError -> "ConnectionRefusedError"
+        CertificateError -> "CertificateError"
+        TlsProtocolError -> "TlsProtocolError"
+        InvalidResponseError -> "InvalidResponseError"
+        SqlLoginError -> "SqlLoginError"
+        SqlUniqueError -> "SqlUniqueError of ${error.constraint}"
+        SqlQueryError -> "SqlQueryError ${error.code}"
+        ConnectionLostError -> "ConnectionLostError"
+        TimeoutError -> "TimeoutError"
+    }
+
+    return "${name}: ${said}"
+}
+
+async function (trial: Trial) word(name: String, query: SqlQuery<Word>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Word>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) number(name: String, query: SqlQuery<Number>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Number>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) real(name: String, query: SqlQuery<Real>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Real>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) exact(name: String, query: SqlQuery<Exact>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Exact>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) truth(name: String, query: SqlQuery<Truth>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Truth>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) raw(name: String, query: SqlQuery<Raw>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Raw>) -> rows.map(with = function (row: Raw): String {
+            return row.raw.to_hex()
+        }).join(separator = ", ")
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) day(name: String, query: SqlQuery<Day>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Day>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) hour(name: String, query: SqlQuery<Hour>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Hour>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) wall(name: String, query: SqlQuery<Wall>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Wall>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) moment(name: String, query: SqlQuery<Moment>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Moment>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) maybe_word(name: String, query: SqlQuery<MaybeWord>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<MaybeWord>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) maybe_moment(name: String, query: SqlQuery<MaybeMoment>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<MaybeMoment>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) maybe_raw(name: String, query: SqlQuery<MaybeRaw>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<MaybeRaw>) -> rows.map(with = function (row: MaybeRaw): String {
+            return match row.raw {
+                Maybe.Some(raw: Bytes) -> raw.to_hex()
+                Maybe.None -> "null"
+            }
+        }).join(separator = ", ")
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) change<Table>(name: String, change: SqlChange<Table>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.execute(change = change, within = trial.long) {
+        Result.Ok(count: Integer) -> "changed ${count}"
+        Result.Error(error: PostgreSqlExecuteError) -> trial.shown_change(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) late(name: String, within: Duration): Result<Nothing, OutputError> {
+    variable said: String = match await trial.connection.query(query = SqlQuery<Word>.from_text(sql = "select 'slow' as word from pg_sleep(1)", values = []), within = within) {
+        Result.Ok(rows: List<Word>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) sleeper(name: String): String {
+    return match await trial.connection.query(query = SqlQuery<Word>.from_text(sql = "select $1 as word from pg_sleep(0.3)", values = [name]), within = trial.long) {
+        Result.Ok(rows: List<Word>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+}
+
+async function (trial: Trial) cancelled(name: String): Result<Nothing, OutputError> {
+    variable task: Task<String> = spawn trial.sleeper(name = name)
+
+    variable said: String = match await task(within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
+        Result.Ok(said: String) -> said
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) run(): Result<Nothing, OutputError> {
+    // Each type of column, there and back.
+    variable due: Date = match "2028-02-29".to_date() {
+        Result.Ok(date: Date) -> date
+        Result.Error -> {
+            return await Output.log(message = "wrong due")
+        }
+    }
+
+    variable opens: Time = match "09:30:15.123456".to_time() {
+        Result.Ok(time: Time) -> time
+        Result.Error -> {
+            return await Output.log(message = "wrong opens")
+        }
+    }
+
+    variable printed: DateTime = match "0044-03-15T12:00:00".to_date_time() {
+        Result.Ok(date_time: DateTime) -> date_time
+        Result.Error -> {
+            return await Output.log(message = "wrong printed")
+        }
+    }
+
+    variable lent_at: Instant = match "2026-12-29T23:59:59.999999Z".to_instant() {
+        Result.Ok(instant: Instant) -> instant
+        Result.Error -> {
+            return await Output.log(message = "wrong lent_at")
+        }
+    }
+
+    try await trial.change(name = "create", change = SqlChange<Nothing>.from_text(
+        sql = "create temporary table if not exists unused (id bigint)",
+        values = []
+    ))
+
+    try await trial.change(name = "create", change = SqlChange<Nothing>.from_text(
+        sql = "create table everything (id bigint primary key, name text, count integer, ratio double precision, price numeric, ready boolean, content bytea, due date, opens time, printed timestamp, lent_at timestamptz)",
+        values = []
+    ))
+
+    variable everything: SqlTable<Everything> = SqlTable(name = "everything")
+    variable perhaps: SqlTable<Perhaps> = SqlTable(name = "everything")
+
+    variable quoted: String = """
+        L'été 🚀 "quoted" $1
+        on two lines
+        """
+
+    variable full: Everything = Everything(
+        id = 9223372036854775807,
+        name = quoted,
+        count = 2147483647,
+        ratio = 0.30000000000000004,
+        price = Decimal(value = 12.50),
+        ready = Boolean.True,
+        content = Bytes(value = [0, 92, 255, 39]),
+        due = due,
+        opens = opens,
+        printed = printed,
+        lent_at = lent_at
+    )
+
+    try await trial.change(name = "insert", change = everything.insert(row = full))
+    try await trial.change(name = "insert again", change = everything.insert(row = full))
+
+    try await trial.change(name = "insert with nulls", change = perhaps.insert(row = Perhaps(
+        id = 1,
+        name = Maybe.None,
+        count = Maybe.None,
+        ratio = Maybe.None,
+        price = Maybe.None,
+        ready = Maybe.None,
+        due = Maybe.None,
+        opens = Maybe.None,
+        printed = Maybe.None,
+        lent_at = Maybe.None
+    )))
+
+    variable same_rows: SqlQuery<Everything> = everything.where(condition = everything.id.is_greater_than(value = 1)).select()
+
+    variable same: String = match await trial.connection.query(query = same_rows, within = trial.long) {
+        Result.Ok(rows: List<Everything>) -> rows.map(with = function (row: Everything): String {
+            variable content: String = row.content.to_hex()
+            variable ratio: String = row.ratio.to_json()
+
+            return "${row.id} ${row.name} ${row.count} ${row.price} ${row.ready} ${content} ${row.due} ${row.opens} ${row.printed} ${row.lent_at}, the same Float: ${ratio}"
+        }).join(separator = ", ")
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    try await Output.log(message = same)
+
+    variable both_rows: SqlQuery<Perhaps> = perhaps.select()
+
+    variable both: String = match await trial.connection.query(query = both_rows, within = trial.long) {
+        Result.Ok(rows: List<Perhaps>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+
+    try await Output.log(message = both)
+    try await trial.number(name = "null into Integer", query = SqlQuery.from_text(sql = "select null::integer as number", values = []))
+    try await trial.maybe_word(name = "null into a Maybe", query = SqlQuery.from_text(sql = "select null as word union all select 'there'", values = []))
+    try await trial.word(name = "varchar", query = SqlQuery.from_text(sql = "select 'a'::varchar(10) as word", values = []))
+    try await trial.word(name = "char", query = SqlQuery.from_text(sql = "select 'a'::char(3) as word", values = []))
+    try await trial.word(name = "uuid", query = SqlQuery.from_text(sql = "select '6f1c1e5e-0000-4000-8000-000000000001'::uuid as word", values = []))
+    try await trial.word(name = "json", query = SqlQuery.from_text(sql = "select json_build_object('a', 1) as word", values = []))
+    try await trial.word(name = "jsonb", query = SqlQuery.from_text(sql = "select jsonb_build_object('a', 1) as word", values = []))
+    try await trial.word(name = "name", query = SqlQuery.from_text(sql = "select 'n'::name as word", values = []))
+    try await trial.word(name = "backslash", query = SqlQuery.from_text(sql = "select $1 || chr(92) as word", values = ["a"]))
+    try await trial.word(name = "unknown", query = SqlQuery.from_text(sql = "select 'a text' as word", values = []))
+    try await trial.word(name = "array", query = SqlQuery.from_text(sql = "select array['a', 'b'] as word", values = []))
+    try await trial.word(name = "array as a text", query = SqlQuery.from_text(sql = "select array['a', 'b']::text as word", values = []))
+    try await trial.word(name = "interval", query = SqlQuery.from_text(sql = "select interval '1 day' as word", values = []))
+    try await trial.word(name = "inet", query = SqlQuery.from_text(sql = "select '127.0.0.1'::inet as word", values = []))
+    try await trial.word(name = "point", query = SqlQuery.from_text(sql = "select point '(1,2)' as word", values = []))
+    try await trial.number(name = "smallint", query = SqlQuery.from_text(sql = "select 7::smallint as number", values = []))
+    try await trial.number(name = "numeric into Integer", query = SqlQuery.from_text(sql = "select 7::numeric as number", values = []))
+    try await trial.number(name = "text into Integer", query = SqlQuery.from_text(sql = "select '7' as number", values = []))
+    try await trial.exact(name = "numeric", query = SqlQuery.from_text(sql = "select unnest(array[0.10, -12345678901234.5678, 0, 1e3]) as exact", values = []))
+    try await trial.exact(name = "numeric NaN", query = SqlQuery.from_text(sql = "select 'NaN'::numeric as exact", values = []))
+    try await trial.exact(name = "numeric too long", query = SqlQuery.from_text(sql = "select 1234567890123456789012345678901234567890.5::numeric as exact", values = []))
+    try await trial.real(name = "double", query = SqlQuery.from_text(sql = "select unnest(array[1e20, 1.5e-7, 0.1, -0.0, 3, 1.7976931348623157e308, 5e-324])::double precision as real", values = []))
+    try await trial.real(name = "real", query = SqlQuery.from_text(sql = "select 0.1::real as real", values = []))
+    try await trial.real(name = "infinity", query = SqlQuery.from_text(sql = "select 'infinity'::double precision as real", values = []))
+    try await trial.real(name = "NaN", query = SqlQuery.from_text(sql = "select 'NaN'::double precision as real", values = []))
+    try await trial.truth(name = "boolean", query = SqlQuery.from_text(sql = "select unnest(array[true, false]) as truth", values = []))
+    try await trial.raw(name = "bytea", query = SqlQuery.from_text(sql = "select unnest(array[decode('005cff', 'hex'), ''::bytea]) as raw", values = []))
+    try await trial.maybe_raw(name = "bytea null", query = SqlQuery.from_text(sql = "select unnest(array[null, 'a'::bytea]) as raw", values = []))
+    try await trial.day(name = "date", query = SqlQuery.from_text(sql = "select '0001-01-01'::date as day", values = []))
+    try await trial.day(name = "date infinity", query = SqlQuery.from_text(sql = "select 'infinity'::date as day", values = []))
+    try await trial.day(name = "date BC", query = SqlQuery.from_text(sql = "select '0044-03-15 BC'::date as day", values = []))
+    try await trial.day(name = "date 10000", query = SqlQuery.from_text(sql = "select '10000-01-01'::date as day", values = []))
+    try await trial.day(name = "timestamp into Date", query = SqlQuery.from_text(sql = "select now()::timestamp as day", values = []))
+    try await trial.hour(name = "time", query = SqlQuery.from_text(sql = "select '23:59:59.5'::time as hour", values = []))
+    try await trial.hour(name = "time 24:00", query = SqlQuery.from_text(sql = "select '24:00'::time as hour", values = []))
+    try await trial.hour(name = "timetz", query = SqlQuery.from_text(sql = "select '10:00+02'::timetz as hour", values = []))
+    try await trial.wall(name = "timestamp", query = SqlQuery.from_text(sql = "select '2026-12-29 10:00:00.000001'::timestamp as wall", values = []))
+    try await trial.wall(name = "timestamp infinity", query = SqlQuery.from_text(sql = "select '-infinity'::timestamp as wall", values = []))
+    try await trial.moment(name = "timestamptz", query = SqlQuery.from_text(sql = "select '2026-12-29 10:00:00+05:30'::timestamptz as moment", values = []))
+    try await trial.moment(name = "timestamptz infinity", query = SqlQuery.from_text(sql = "select 'infinity'::timestamptz as moment", values = []))
+    try await trial.maybe_moment(name = "timestamptz null", query = SqlQuery.from_text(sql = "select null::timestamptz as moment", values = []))
+    try await trial.word(name = "no such column", query = SqlQuery.from_text(sql = "select 'a' as other", values = []))
+    try await trial.word(name = "twice", query = SqlQuery.from_text(sql = "select 'a' as word, 'b' as word", values = []))
+    try await trial.word(name = "twice, not read", query = SqlQuery.from_text(sql = "select 'a' as word, 1 as other, 2 as other", values = []))
+    try await trial.word(name = "no row, wrong type", query = SqlQuery.from_text(sql = "select 1 as word where false", values = []))
+    try await trial.word(name = "no row", query = SqlQuery.from_text(sql = "select 'a' as word where false", values = []))
+    try await trial.word(name = "value", query = SqlQuery.from_text(sql = "select $1 || $2 as word", values = ["a", "b"]))
+    try await trial.number(name = "syntax", query = SqlQuery.from_text(sql = "selec 1 as number", values = []))
+    try await trial.number(name = "no table", query = SqlQuery.from_text(sql = "select number from nowhere", values = []))
+    try await trial.number(name = "bad value", query = SqlQuery.from_text(sql = "select $1::integer as number", values = ["abc"]))
+    try await trial.number(name = "divided by zero", query = SqlQuery.from_text(sql = "select 1 / (2 - x) as number from generate_series(1, 3) as x", values = []))
+    try await trial.number(name = "several", query = SqlQuery.from_text(sql = "select 1 as number; select 2 as number", values = []))
+    try await trial.word(name = "copy", query = SqlQuery.from_text(sql = "copy everything to stdout", values = []))
+    try await trial.word(name = "empty", query = SqlQuery.from_text(sql = "-- nothing", values = []))
+    try await trial.change(name = "enumeration", change = SqlChange<Nothing>.from_text(sql = "create type mood as enum ('happy', 'sad')", values = []))
+    try await trial.word(name = "enumeration", query = SqlQuery.from_text(sql = "select 'sad'::mood as word", values = []))
+    try await trial.change(name = "notice", change = SqlChange<Nothing>.from_text(sql = "drop table if exists nowhere", values = []))
+    try await trial.change(name = "do", change = SqlChange<Nothing>.from_text(sql = "do $$ begin raise notice 'hello'; end $$", values = []))
+    try await trial.change(name = "no key", change = SqlChange<Nothing>.from_text(sql = "insert into everything (id) values (null)", values = []))
+    try await trial.change(name = "select", change = SqlChange<Nothing>.from_text(sql = "select 1", values = []))
+    try await trial.change(name = "copy in", change = SqlChange<Nothing>.from_text(sql = "copy everything from stdin", values = []))
+
+    // A function changes a setting: its connection is not used again, so the next query is read right.
+    try await trial.change(name = "hidden setting", change = SqlChange<Nothing>.from_text(sql = "select set_config('DateStyle', 'German', false)", values = []))
+    try await trial.day(name = "date after it", query = SqlQuery.from_text(sql = "select '2026-12-29'::date as day", values = []))
+
+    // Limits. The first says so before the server could end.
+    variable started: Stopwatch = Clock.stopwatch()
+
+    try await trial.late(name = "late", within = Duration(value = 200, unit = DurationUnit.Milliseconds))
+
+    variable fast: Boolean = match started.elapsed().to_microseconds().is_less_than(value = 900000) {
+        Boolean.True -> Boolean.True
+        Boolean.False -> Boolean.False
+    }
+
+    try await Output.log(message = "before the query ends: ${fast}")
+    try await trial.late(name = "not late", within = trial.long)
+    try await trial.number(name = "connections still at work", query = SqlQuery.from_text(sql = "select count(*) as number from pg_stat_activity where state = 'active' and query like '%pg_sleep%' and pid <> pg_backend_pid()", values = []))
+
+    // Six queries at once share three connections, and wait for them.
+    variable tasks: List<Task<String>> = ["a", "b", "c", "d", "e", "f"].map(with = function (name: String): Task<String> {
+        return spawn trial.sleeper(name = name)
+    })
+
+    variable all_texts: List<String> = await tasks.all()
+    variable all: String = all_texts.join(separator = ", ")
+
+    try await Output.log(message = "all: ${all}")
+    try await trial.number(name = "connections open", query = SqlQuery.from_text(sql = "select count(*) as number from pg_stat_activity where usename = 'postgres' and backend_type = 'client backend'", values = []))
+
+    // Cancelled tasks give their places back, and the server stops their queries by itself.
+    try await trial.cancelled(name = "g")
+    try await trial.cancelled(name = "h")
+    try await trial.cancelled(name = "i")
+    try await trial.cancelled(name = "j")
+    try await trial.number(name = "after 4 cancelled tasks", query = SqlQuery.from_text(sql = "select 4 as number", values = []))
+
+    await Clock.sleep(duration = Duration(value = 1500, unit = DurationUnit.Milliseconds))
+
+    try await trial.number(name = "connections still open", query = SqlQuery.from_text(sql = "select count(*) as number from pg_stat_activity where usename = 'postgres' and backend_type = 'client backend'", values = []))
+
+    // A connection that the server closed while nobody used it is not given to a query.
+    try await trial.change(name = "server closes", change = SqlChange<Nothing>.from_text(sql = "select pg_terminate_backend(pid) from pg_stat_activity where usename = 'postgres' and backend_type = 'client backend' and pid <> pg_backend_pid()", values = []))
+
+    await Clock.sleep(duration = Duration(value = 100, unit = DurationUnit.Milliseconds))
+
+    variable others: List<Task<String>> = ["k", "l", "m"].map(with = function (name: String): Task<String> {
+        return spawn trial.sleeper(name = name)
+    })
+
+    variable again_all_texts: List<String> = await others.all()
+    variable again_all: String = again_all_texts.join(separator = ", ")
+
+    try await Output.log(message = "all: ${again_all}")
+    try await trial.change(name = "server closes this one", change = SqlChange<Nothing>.from_text(sql = "select pg_terminate_backend(pg_backend_pid())", values = []))
+    try await trial.word(name = "server closes this one", query = SqlQuery.from_text(sql = "select pg_terminate_backend(pg_backend_pid())::text as word", values = []))
+    try await trial.word(name = "after it", query = SqlQuery.from_text(sql = "select 'fine' as word", values = []))
+
+    // The pool is full: the queries that wait give up at their own limit.
+    variable long: List<Task<String>> = ["n", "o", "p"].map(with = function (name: String): Task<String> {
+        return spawn trial.sleeper(name = name)
+    })
+
+    await Clock.sleep(duration = Duration(value = 50, unit = DurationUnit.Milliseconds))
+
+    match await trial.late(name = "no place", within = Duration(value = 100, unit = DurationUnit.Milliseconds)) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    variable long_said_texts: List<String> = await long.all()
+    variable long_said: String = long_said_texts.join(separator = ", ")
+
+    try await Output.log(message = "all: ${long_said}")
+
+    return Result.Ok
+}
+
+variable trial: Trial = Trial(connection = PostgreSqlConnection(
+    host = "db",
+    port = 5432,
+    database = "postgres",
+    user = "postgres",
+    password = Maybe.Some(value = Secret(value = "secret")),
+    tls = Maybe.None,
+    max_connections = 3
+), long = Duration(value = 10, unit = DurationUnit.Seconds))
+
+return match await trial.run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

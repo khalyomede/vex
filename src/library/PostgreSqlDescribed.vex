@@ -1,0 +1,90 @@
+module vex
+
+from vex import Bytes
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import PostgreSqlBytes
+from vex import String
+
+// Not importable. A column of the rows that the server gives: its place, and its type, which
+// is a number, with the bytes a value takes in the server, or -1 when it depends.
+type PostgreSqlDescribed {
+    name: String
+    place: Integer
+    number: Integer
+    size: Integer
+}
+
+function PostgreSqlDescribed.all_of(content: Bytes): List<PostgreSqlDescribed> {
+    return PostgreSqlDescribed.those_from(content = content, start = 2, found = List<PostgreSqlDescribed>())
+}
+
+// After its name: the table and the column it comes from, on 6 bytes, its type on 4, the size
+// on 2, then what the type was given and how it is written, on 6.
+function PostgreSqlDescribed.those_from(content: Bytes, start: Integer, found: List<PostgreSqlDescribed>): List<PostgreSqlDescribed> {
+    return match PostgreSqlBytes.text_at(content = content, start = start) {
+        Maybe.Some(name: PostgreSqlBytes) -> {
+            variable described: PostgreSqlDescribed = PostgreSqlDescribed(
+                name = name.text,
+                place = found.length(),
+                number = PostgreSqlBytes.long_at(content = content, start = name.next.increased(by = 6)),
+                size = PostgreSqlBytes.short_at(content = content, start = name.next.increased(by = 10))
+            )
+
+            return again PostgreSqlDescribed.those_from(content = content, start = name.next.increased(by = 18), found = found.append(value = described))
+        }
+        Maybe.None -> found
+    }
+}
+
+// The name of the type, for a message.
+function (described: PostgreSqlDescribed) type_name(): String {
+    variable names: Map<Integer, String> = [
+        16: "boolean",
+        17: "bytea",
+        18: "char",
+        19: "name",
+        20: "bigint",
+        21: "smallint",
+        23: "integer",
+        25: "text",
+        26: "oid",
+        114: "json",
+        142: "xml",
+        650: "cidr",
+        700: "real",
+        701: "double precision",
+        790: "money",
+        869: "inet",
+        1000: "boolean[]",
+        1005: "smallint[]",
+        1007: "integer[]",
+        1009: "text[]",
+        1015: "varchar[]",
+        1016: "bigint[]",
+        1022: "double precision[]",
+        1042: "char",
+        1043: "varchar",
+        1082: "date",
+        1083: "time",
+        1114: "timestamp",
+        1184: "timestamptz",
+        1186: "interval",
+        1231: "numeric[]",
+        1266: "timetz",
+        1560: "bit",
+        1562: "varbit",
+        1700: "numeric",
+        2950: "uuid",
+        2951: "uuid[]",
+        3614: "tsvector",
+        3802: "jsonb"
+    ]
+
+    return match names.get(key = described.number) {
+        Maybe.Some(name: String) -> name
+        Maybe.None -> "number ${described.number} of the server"
+    }
+}

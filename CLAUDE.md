@@ -66,7 +66,7 @@ sh docs/playground/examples.sh
 - `src/tls.c`: the same for TLS. It includes `src/runtime/tls.c`, which compiled programs hold too: change this one, and both do the same.
 - `src/timezones.txt`: the clocks of each timezone, made by `tools/timezones.py`, which says how.
 - `src/playground.ml`: what the playground's page calls.
-- `tools/checks`: scripts that run every test in 8 parts at once (`verify.sh`), run the programs of the tests on a Mac (`mac.py`), compare the C written by two versions of `vexc` (`c_of.sh`), and run the queries of the tests on a real PostgreSQL (`sql.py`). The start of each says how to use it.
+- `tools/checks`: scripts that run every test in 8 parts at once (`verify.sh`), run the programs of the tests on a Mac (`mac.py`), compare the C written by two versions of `vexc` (`c_of.sh`), run the queries of the tests on a real PostgreSQL (`sql.py`), and run `PostgreSqlConnection` on real ones (`postgresql.py`). The start of each says how to use it.
 - `tests`: the start of `tests/run.sh` explains each folder, and what the names of tests mean, like `loop_...`.
 - `examples`: programs shown in the README and the playground.
 - `editors/vscode`: the VS Code extension.

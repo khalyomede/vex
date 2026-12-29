@@ -1,0 +1,33 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import Maybe
+from vex import PostgreSqlBytes
+from vex import PostgreSqlRefusal
+from vex import Result
+from vex import String
+
+// Not importable. A message of the server. Its kind is a letter: 68 is D.
+type PostgreSqlMessage {
+    kind: Integer
+    content: Bytes
+}
+
+// Whether the kind of the message is one of these letters.
+function (message: PostgreSqlMessage) is(letters: String): Boolean {
+    return match Bytes.from_integers(integers = [message.kind]) {
+        Result.Ok(kind: Bytes) -> match letters.to_bytes().position_of(value = kind, start = 0) {
+            Maybe.Some -> Boolean.True
+            Maybe.None -> Boolean.False
+        }
+        Result.Error -> Boolean.False
+    }
+}
+
+// Why the server refuses, from a message of the kind E: some texts, each after a letter that
+// says what it is.
+function (message: PostgreSqlMessage) refusal(): PostgreSqlRefusal {
+    return PostgreSqlRefusal(severity = "", code = "", reason = "", constraint = "").read(content = message.content, start = 0)
+}

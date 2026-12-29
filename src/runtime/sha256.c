@@ -1,4 +1,5 @@
-/* SHA-256: 32 bytes that stand for any data, and the HMAC made with it, which needs a key too.
+/* SHA-256: 32 bytes that stand for any data, the HMAC made with it, which needs a key too, and
+   the PBKDF2 made with this one, slow on purpose, for src/library.
    Needs: memory.c. */
 #include "bytes.c"
 
@@ -87,5 +88,24 @@ static vex_Bytes vex_Bytes_to_hmac_sha256(vex_Bytes a, vex_Bytes key) {
   vex_hmac_sha256_key(key.items, (size_t)key.length, inner, outer);
   vex_sha256_end(inner, 64, a.items, (size_t)a.length, items);
   vex_sha256_end(outer, 64, items, 32, items);
+  return (vex_Bytes){ 32, items };
+}
+/* PBKDF2, as RFC 8018 describes it, for its first 32 bytes: the HMAC of the salt and of the
+   number of this block, 1, then of what it gave, so many times, all combined. The key is a
+   password, mixed only once. Programs do not see it: it blocks the other tasks while it runs. */
+__attribute__((unused)) static vex_Bytes vex_Bytes_to_pbkdf2_sha256(vex_Bytes password, vex_Bytes salt, int64_t rounds) {
+  uint32_t inner[8], outer[8], state[8];
+  unsigned char last[32], *items = vex_alloc(32), *first = vex_alloc((size_t)salt.length + 4);
+  memcpy(first, salt.items, (size_t)salt.length);
+  memcpy(first + salt.length, "\0\0\0\1", 4);
+  vex_hmac_sha256_key(password.items, (size_t)password.length, inner, outer);
+  for (int64_t round = 0; round < rounds; round++) {
+    memcpy(state, inner, sizeof state);
+    vex_sha256_end(state, 64, round ? last : first, round ? 32 : (size_t)salt.length + 4, last);
+    memcpy(state, outer, sizeof state);
+    vex_sha256_end(state, 64, last, 32, last);
+    for (int i = 0; i < 32; i++) items[i] = round ? items[i] ^ last[i] : last[i];
+  }
+  vex_free(first);
   return (vex_Bytes){ 32, items };
 }

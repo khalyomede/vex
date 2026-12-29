@@ -1,0 +1,20 @@
+module vex
+
+from vex import Integer
+from vex import Maybe
+from vex import PostgreSqlAnswer
+from vex import PostgreSqlExecuteError
+from vex import Result
+from vex import TcpConnection
+
+// Not importable. What a query came to, and the connection to keep for the next ones, with
+// the limit that its server knows. Maybe.None when nobody knows what state it is in.
+type PostgreSqlDone {
+    answer: Result<PostgreSqlAnswer, PostgreSqlExecuteError>
+    kept: Maybe<TcpConnection>
+    limit: Integer
+}
+
+function PostgreSqlDone.failed(error: PostgreSqlExecuteError): PostgreSqlDone {
+    return PostgreSqlDone(answer = Result.Error(value = error), kept = Maybe.None, limit = 0)
+}

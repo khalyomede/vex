@@ -1,0 +1,49 @@
+postgresql_misused.vex:20:177
+A query needs a connection, so max_connections is at least 1, and cannot be 0.
+
+postgresql_misused.vex:21:180
+max_connections is a number written in the code, like max_connections = 10:
+it says how many connections the program opens at most, before its queries wait for one.
+
+postgresql_misused.vex:22:83
+70000 is not a port: a port is from 1 to 65535.
+
+postgresql_misused.vex:23:135
+Expected Maybe<Secret<String>>, but this is String.
+
+postgresql_misused.vex:24:42
+The call to "PostgreSqlConnection" is missing the argument "port".
+
+postgresql_misused.vex:25:176
+"PostgreSqlConnection" has no argument named "pool". Its arguments are: host, port, database, user, password, tls, max_connections.
+
+postgresql_misused.vex:27:25
+A PostgreSqlConnection has no fields to read.
+
+postgresql_misused.vex:28:28
+"good" is a PostgreSqlConnection, which cannot go inside "${...}".
+
+postgresql_misused.vex:29:25
+PostgreSqlConnection has no JSON form.
+JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+postgresql_misused.vex:30:26
+PostgreSqlConnection cannot be compared, because it can hold a Tls, which cannot be compared.
+
+postgresql_misused.vex:31:33
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+
+postgresql_misused.vex:32:36
+The call to "good.query" is missing the argument "within".
+
+postgresql_misused.vex:33:77
+"good.query" has no argument named "columns". Its arguments are: query, within.
+
+postgresql_misused.vex:34:62
+Expected SqlChange<...>, but this is SqlQuery<Word>.
+
+postgresql_misused.vex:35:30
+Expected Integer, but this is Result<List<Word>, PostgreSqlQueryError>.
+
+15 errors.
+(does not compile)

@@ -5,7 +5,7 @@ and compares what each one gives with tests/sql/postgresql.expected. From the ro
   python3 tools/checks/sql.py "$PWD"
 
 It needs Docker and the image of the tests, and starts a PostgreSQL of its own, stopped at the end. Another
-version: POSTGRES=postgres:18 in front of it. tests/sql/tables.sql makes the tables, and each query finds them
+version: POSTGRES=postgres:19 in front of it. tests/sql/tables.sql makes the tables, and each query finds them
 as this file leaves them.
 
 tests/run.sh already checks the text and the values of these queries. Here, each test of a copy of that program
@@ -13,7 +13,7 @@ is made to fail, so that its message shows both: they are then given to the serv
 import os, re, subprocess, sys, time
 
 root = sys.argv[1]
-image = os.environ.get("POSTGRES", "postgres:14")
+image = os.environ.get("POSTGRES", "postgres:15")
 name = "vex-sql-check-%d" % os.getpid()
 expected = root + "/tests/sql/postgresql.expected"
 

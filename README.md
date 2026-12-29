@@ -495,7 +495,7 @@ CC=clang vexc main.vex
 
 A program does the same whichever compiles it: every test of Vex passes with GCC and with Clang. Measured on Linux, on an ARM processor, Clang compiles the larger programs in about two thirds of the time GCC takes, and they run a little faster. With `--quick`, GCC is the faster one.
 
-A program needs OpenSSL 3 too when it sends an [HttpRequest](#send-httprequest), opens a [WebSocketRequest](#open-websocketrequest), connects a [Tcp](#connect-tcp) or reads certificates with [Tls.trusting](#trusting-tls). This is also true for `http://` and `ws://`, since a URL is only known when the program runs, and for a `Tcp` that stays in plain text. A program that is only a [server](#http-server) does not need it. `vexc` says so when the C compiler does not find it:
+A program needs OpenSSL 3 too when it sends an [HttpRequest](#send-httprequest), opens a [WebSocketRequest](#open-websocketrequest), connects a [Tcp](#connect-tcp), has a [PostgreSqlConnection](#postgresqlconnection) or reads certificates with [Tls.trusting](#trusting-tls). This is also true for `http://` and `ws://`, since a URL is only known when the program runs, and for a `Tcp` that stays in plain text. A program that is only a [server](#http-server) does not need it. `vexc` says so when the C compiler does not find it:
 
 | | To compile | Where it runs |
 | --- | --- | --- |
@@ -562,7 +562,7 @@ The layout, in short:
 - The imports come right after the `platform` or `module` line and a blank line: those from `vex`, sorted, then those from your project, sorted, each group followed by a blank line.
 - Arguments and list items are all on one line, or one per line, when the line breaks right after `(` or `[`. The closing bracket then takes its own line, and the last item has no comma after it.
 - The types between `<` and `>` are all on one line, like `Map<String, Integer>`, even when the arguments or items around them are one per line. Only a comment between them puts them one per line.
-- A chain of calls can put each `.call(...)` on its own line, one level further.
+- A chain of calls can put each `.call(...)` on its own line, one level further. In the arguments of a call, this needs one argument per line.
 - Statements of one kind, each on one line, stay together, without blank lines: `variable` lines, `try` lines, or other calls. A blank line separates two kinds, and surrounds a statement written over several lines, like a `match`.
 - `return` and `yield` have a blank line before them, unless they are the first line of their block.
 - Declarations, like types and functions, are separated by a blank line.
@@ -707,6 +707,10 @@ Every value has a type, and the compiler checks that each value is used as its t
     - [Conditions of a query](#conditions-of-a-query)
     - [Changing rows](#changing-rows)
     - [Queries written as a text](#queries-written-as-a-text)
+  - [PostgreSQL](#postgresql)
+    - [Types of the columns](#types-of-the-columns)
+    - [Logging in](#logging-in)
+    - [Shared connections](#shared-connections)
   - [Tasks](#tasks)
   - [Channels](#channels)
     - [Timeouts](#timeouts)
@@ -1400,8 +1404,7 @@ variable read: Result<Book, JsonError> = text.parse_json<Book>()
 
 A query for a database is built with functions, and the compiler checks it: a column that does not exist, or a number compared with a text, does not compile.
 
-> [!NOTE]
-> A program can build queries, but not run them yet: the connection to PostgreSQL is [the next step](#04). Until then, `sql()` shows the text of a query.
+A [PostgreSqlConnection](#postgresql) then runs it.
 
 A table is a type, and its fields are the columns. `books.pages` is then the column `pages` of the table:
 
@@ -1626,8 +1629,131 @@ variable authors: SqlQuery<AuthorCount> = SqlQuery.from_text(
 - **The text is written in the code**, with no `${...}` in it, so a value never becomes a part of the query. The values are written apart, in order.
 - **The compiler counts the values**, but it does not read the rest of the SQL: a mistake there fails while running.
 - **Values can be of different types**: those that a [column](#sqlcolumn) holds, a `Maybe` of them, and types of yours that implement [SqlValue](#sqlvalue).
+- **A text cannot start or end a transaction, nor change a setting**: it would do so for the next query too, since [connections are shared](#shared-connections). So a text that starts with `begin`, `start transaction`, `commit`, `end`, `rollback`, `abort`, `savepoint`, `release`, `prepare transaction`, `set`, `reset` or `discard` does not compile. `set local` does.
 
 [Back to SQL queries](#sql-queries)
+
+##### PostgreSQL
+
+A `PostgreSqlConnection` runs [queries](#sql-queries) on a PostgreSQL database. `query` reads rows into a type of yours, and `execute` makes a change, then gives how many rows changed. See its functions in [PostgreSqlConnection](#postgresqlconnection), and what can fail in [PostgreSQL errors](#postgresql-errors).
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import PostgreSqlConnection
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlQueryError
+from vex import Result
+from vex import Secret
+from vex import SqlDirection
+from vex import SqlTable
+from vex import String
+
+type Book {
+  title: String
+  pages: Integer
+}
+
+type Library {
+  connection: PostgreSqlConnection
+  books: SqlTable<Book>
+}
+
+async function (library: Library) long_books(minimum: Integer): Result<List<Book>, PostgreSqlQueryError> {
+  return await library.connection.query(
+    query = library.books
+      .where(condition = library.books.pages.is_greater_than(value = minimum))
+      .order_by(column = library.books.title, direction = SqlDirection.Ascending)
+      .select(),
+    within = Duration(value = 5, unit = DurationUnit.Seconds)
+  )
+}
+
+async function (library: Library) add(book: Book): Result<Integer, PostgreSqlExecuteError> {
+  return await library.connection.execute(
+    change = library.books.insert(row = book),
+    within = Duration(value = 5, unit = DurationUnit.Seconds)
+  )
+}
+
+variable library: Library = Library(
+  connection = PostgreSqlConnection(
+    host = "localhost",
+    port = 5432,
+    database = "library",
+    user = "librarian",
+    password = Maybe.Some(value = Secret(value = "secret")),
+    tls = Maybe.None,
+    max_connections = 10
+  ),
+  books = SqlTable(name = "books")
+)
+
+// Result.Ok(value = 1)
+variable added: Result<Integer, PostgreSqlExecuteError> = await library.add(book = Book(title = "Dune", pages = 612))
+variable long: Result<List<Book>, PostgreSqlQueryError> = await library.long_books(minimum = 500)
+```
+
+- **Making a `PostgreSqlConnection` connects to nothing.** The first query does, so there is no step to connect.
+- **Columns go to the fields of the same name**, or of the name that [sql "..."](#sqltable) gives to the field. A column with no field is ignored. A field with no column is an error, and so are two columns with the same name, as a join can give.
+- **A `null` needs a `Maybe`**: for another field, it is an error.
+- **The columns are checked before the rows**, so a query that finds nothing still shows a mistake in its type.
+- **`query` gives every row at once.** Use [limit](#limit-sqlorder) when there can be many.
+- **`within` is for everything**: the wait for a connection, opening it, and the answer. Past it, the server stops the query too.
+- **A query is never sent twice.** When the connection is lost, or `within` is over, before the answer to an `execute`, nobody knows whether the change was made. The message says that it may have been.
+- **With `returning()`, a row that does not fit its type** is an error, but the change is made.
+- PostgreSQL 15 to 19 are supported.
+- There are no transactions yet: they are [the next step](#04).
+- The playground has no network: a query stops the program with a message saying so.
+
+[Back to Types](#types)
+
+###### Types of the columns
+
+| Vex | PostgreSQL |
+|---|---|
+| `String` | `text`, `varchar`, `char`, `name`, `uuid`, `json`, `jsonb`, and its enumerations |
+| `Integer` | `smallint`, `integer`, `bigint` |
+| `Float` | `real`, `double precision` |
+| `Decimal` | `numeric` |
+| `Boolean` | `boolean` |
+| `Bytes` | `bytea` |
+| `Date` | `date` |
+| `Time` | `time` |
+| `DateTime` | `timestamp` |
+| `Instant` | `timestamptz` |
+
+- **Nothing is converted**: a `numeric` read into a `Float` is an error. A `count` is a `bigint`, so it goes into an `Integer`. An `avg`, and a `sum` of `bigint`, are `numeric`, so they go into a `Decimal`.
+- **A column of another type is an error**, like an array or an `interval`. In a [text](#queries-written-as-a-text), it can become a text: `tags::text as tags`.
+- **A value that Vex does not have is an error too**: the `infinity` of a date, the `NaN` of a number, the time `24:00`, or a `numeric` with too many digits for a `Decimal`.
+- **A `char(5)` comes with the spaces that PostgreSQL adds** to fill it.
+- **The connection is in UTC**: a `current_date` written in a text is the day in UTC.
+
+[Back to PostgreSQL](#postgresql)
+
+###### Logging in
+
+- **The password is a [Secret](#secrets)**, so it cannot end in a log. `password = Maybe.None` says that there is none.
+- **It never goes through the network**: the program and the server prove to each other that they know it, with SCRAM-SHA-256, the default of PostgreSQL since its version 14. The older ways are refused, with a message that says what to change on the server.
+- **A server that asks for no password is accepted.** PostgreSQL often works this way for the programs of the same computer.
+- **`tls = Maybe.None` is plain text**, and anyone on the way can read the queries and the rows. For a server on another computer, give a [Tls](#tls): `tls = Maybe.Some(value = Tls.system())`. A server that has no TLS is then an error: the program never goes on in plain text.
+
+[Back to PostgreSQL](#postgresql)
+
+###### Shared connections
+
+A `PostgreSqlConnection` keeps up to `max_connections` connections open, and shares them between the tasks. It is always the same one wherever it goes, in a field or in a task.
+
+- **When all are in use, a query waits for its turn**, in the order they asked, inside its `within`.
+- **`max_connections` is a number written in the code**, and is at least 1. A PostgreSQL server accepts 100 connections by default, for all its programs together.
+- **A connection that the server closed is not used again.** The program looks before each query, without a message to the server, and opens another one. So a server that starts again does not make the next queries fail.
+- **What belongs to one connection is not for shared ones**, like a temporary table: the next query may not find it. For the same reason, a function that changes a setting, like `set_config`, must only do it for its own query.
+- **A program between yours and the server**, like PgBouncer, was not tried.
+
+[Back to PostgreSQL](#postgresql)
 
 ##### Tasks
 
@@ -3776,6 +3902,7 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
   - [WebSocket errors](#websocket-errors)
   - [Tcp errors](#tcp-errors)
   - [TLS errors](#tls-errors)
+  - [PostgreSQL errors](#postgresql-errors)
 
 #### Absent values (Maybe)
 
@@ -4291,6 +4418,71 @@ A `TlsError` says why a connection cannot be made safe with [TLS](#tls). [send (
 | `ConnectionLostError` | The connection ended before it was safe. | `The connection ended before TLS was ready.` |
 | `TimeoutError` | It took longer than its limit. | `TLS was not ready within 5000 milliseconds.` |
 | `ConnectionBusyError` | Another task sends or receives on the connection. | `Another task sends or receives on this connection, so TLS cannot start.` |
+
+[Back to Error handling](#error-handling)
+
+#### PostgreSQL errors
+
+[execute](#execute-postgresqlconnection) gives a `PostgreSqlExecuteError`, which is one of these. [query](#query-postgresqlconnection) gives a `PostgreSqlQueryError`, which can be a `SqlRowError` too.
+
+| Error | When | Message, like |
+|---|---|---|
+| `AddressError`, `HostNotFoundError`, `ConnectionRefusedError` | It could not connect: see [Tcp errors](#tcp-errors). | `The host was not found.` |
+| `CertificateError`, `TlsProtocolError` | The connection could not be made safe: see [TLS errors](#tls-errors). | `The database does not accept TLS, and this connection asks for it.` |
+| `InvalidResponseError` | What answers is not a PostgreSQL server. | `What answers there is not a PostgreSQL server, or it does not keep to its protocol.` |
+| `SqlLoginError` | The server did not accept the program: the user, the password or the database is wrong, it checks the password in an older way, or it has no room left. | `password authentication failed for user "librarian"` |
+| `SqlUniqueError` | A row with the same key is already there. `constraint` is the name of the rule in the database, like `books_title_key`. | `duplicate key value violates unique constraint "books_title_key"` |
+| `SqlQueryError` | The server refused the query. `code` is [the one of PostgreSQL](https://www.postgresql.org/docs/current/errcodes-appendix.html), like `23503`. | `relation "bookz" does not exist` |
+| `SqlRowError` | The rows do not fit their type. | `The column price is of the type numeric, which cannot be read into the type Float.` |
+| `ConnectionLostError` | The connection was lost before the answer. | `The connection was lost: the database ended it.` |
+| `TimeoutError` | It took longer than `within`. | `The query did not end within 5000 milliseconds, so it was cancelled.` |
+
+`SqlUniqueError` is apart from the others because it is common, and a program often has something to do about it:
+
+```typescript
+from vex import AddressError
+from vex import Boolean
+from vex import CertificateError
+from vex import ConnectionLostError
+from vex import ConnectionRefusedError
+from vex import HostNotFoundError
+from vex import InvalidResponseError
+from vex import PostgreSqlExecuteError
+from vex import SqlLoginError
+from vex import SqlQueryError
+from vex import SqlUniqueError
+from vex import String
+from vex import TimeoutError
+from vex import TlsProtocolError
+
+type Refusal {
+  error: PostgreSqlExecuteError
+}
+
+function (refusal: Refusal) for_people(): String {
+  variable later: String = "The book was not added. Try again later."
+  variable error: PostgreSqlExecuteError = refusal.error
+
+  return match error {
+    SqlUniqueError -> match error.constraint.equals(value = "books_title_key") {
+      Boolean.True -> "This book is already there."
+      Boolean.False -> "Something like it is already there."
+    }
+    ConnectionLostError -> "The book may have been added. Look at the list first."
+    TimeoutError -> "The book may have been added. Look at the list first."
+    AddressError -> later
+    HostNotFoundError -> later
+    ConnectionRefusedError -> later
+    CertificateError -> later
+    TlsProtocolError -> later
+    InvalidResponseError -> later
+    SqlLoginError -> later
+    SqlQueryError -> later
+  }
+}
+```
+
+The messages are those of the server, without its details: PostgreSQL writes values there, like an email address, and a message often ends in a log. A few messages show a value themselves, like `invalid input syntax for type integer: "abc"`.
 
 [Back to Error handling](#error-handling)
 
@@ -4939,6 +5131,7 @@ The functions of every built-in type.
 - [SqlChange](#sqlchange)
 - [SqlDirection](#sqldirection)
 - [SqlValue](#sqlvalue)
+- [PostgreSqlConnection](#postgresqlconnection)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
 
@@ -12174,6 +12367,119 @@ A type of yours cannot be the field of a table yet.
 
 [Back to API](#api)
 
+#### PostgreSqlConnection
+
+A PostgreSQL database, and the connections to it that the tasks share. See [PostgreSQL](#postgresql).
+
+<!-- skip -->
+```typescript
+type PostgreSqlConnection {
+  host: String
+  port: Integer
+  database: String
+  user: String
+  password: Maybe<Secret<String>>
+  tls: Maybe<Tls>
+  max_connections: Integer
+}
+```
+
+- [query (PostgreSqlConnection)](#query-postgresqlconnection)
+- [execute (PostgreSqlConnection)](#execute-postgresqlconnection)
+
+> [!NOTE]
+> A PostgreSqlConnection cannot be compared, and has no text and no JSON form. Its fields cannot be read.
+
+##### query (PostgreSqlConnection)
+
+Runs a [query](#sqlquery), and gives its rows. The type of the rows is the one of the query.
+
+<!-- skip -->
+```typescript
+async function (connection: PostgreSqlConnection) query<Row>(query: SqlQuery<Row>, within: Duration): Result<List<Row>, PostgreSqlQueryError>
+```
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import PostgreSqlConnection
+from vex import PostgreSqlQueryError
+from vex import Result
+from vex import SqlQuery
+from vex import String
+
+type AuthorCount {
+  author: String
+  books: Integer
+}
+
+variable connection: PostgreSqlConnection = PostgreSqlConnection(
+  host = "localhost",
+  port = 5432,
+  database = "library",
+  user = "librarian",
+  password = Maybe.None,
+  tls = Maybe.None,
+  max_connections = 10
+)
+variable query: SqlQuery<AuthorCount> = SqlQuery.from_text(
+  sql = "select author, count(*) as books from books group by author",
+  values = []
+)
+
+variable authors: Result<List<AuthorCount>, PostgreSqlQueryError> = await connection.query(
+  query = query,
+  within = Duration(value = 5, unit = DurationUnit.Seconds)
+)
+```
+
+[Back to PostgreSqlConnection](#postgresqlconnection)
+
+##### execute (PostgreSqlConnection)
+
+Makes a [change](#sqlchange), and gives how many rows were inserted, updated or deleted. This is `0` for a change that is not about rows, like `create table`.
+
+<!-- skip -->
+```typescript
+async function (connection: PostgreSqlConnection) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, PostgreSqlExecuteError>
+```
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlConnection
+from vex import PostgreSqlExecuteError
+from vex import Result
+from vex import SqlChange
+
+variable connection: PostgreSqlConnection = PostgreSqlConnection(
+  host = "localhost",
+  port = 5432,
+  database = "library",
+  user = "librarian",
+  password = Maybe.None,
+  tls = Maybe.None,
+  max_connections = 10
+)
+variable change: SqlChange<Nothing> = SqlChange.from_text(sql = "create index on books (pages)", values = [])
+
+// Result.Ok(value = 0)
+variable changed: Result<Integer, PostgreSqlExecuteError> = await connection.execute(
+  change = change,
+  within = Duration(value = 30, unit = DurationUnit.Seconds)
+)
+```
+
+[Back to PostgreSqlConnection](#postgresqlconnection)
+
+[Back to API](#api)
+
 ## Follow us
 
 - [Discord](https://discord.gg/Sudcxunwp): Community discussion with the team
@@ -12185,63 +12491,64 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`PostgreSqlConnection`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
-2. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-3. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-4. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-5. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-6. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-7. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-8. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-9. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-10. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [Transactions in PostgreSQL](spec/0009-postgresql.md#transactions): several queries that all happen, or none
+2. [ ] [`Port`](spec/0069-port.md): a number from 1 to 65535, checked once
+3. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+4. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+5. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+6. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+7. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+8. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+9. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+10. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+11. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-11. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-12. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-13. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-14. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-15. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-16. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-17. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-18. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-19. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-20. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-21. [ ] [Indented JSON](spec/0028-indented-json.md)
-22. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-23. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-24. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-25. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-26. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-27. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-28. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-29. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-30. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-31. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-32. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-33. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-34. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-35. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-36. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-37. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-38. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-39. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-40. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-41. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-42. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-43. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-44. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-45. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-46. [ ] [JSON Lines](spec/0055-json-lines.md)
-47. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-48. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-49. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-50. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-51. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-52. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-53. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-54. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-55. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+12. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+13. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+14. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+15. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+16. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+17. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+18. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+19. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+20. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+21. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+22. [ ] [Indented JSON](spec/0028-indented-json.md)
+23. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+24. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+25. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+26. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+27. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+28. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+29. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+30. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+31. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+32. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+33. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+34. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+35. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+36. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+37. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+38. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+39. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+40. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+41. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+42. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+43. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+44. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+45. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+46. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+47. [ ] [JSON Lines](spec/0055-json-lines.md)
+48. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+49. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+50. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+51. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+52. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+53. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+54. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+55. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+56. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

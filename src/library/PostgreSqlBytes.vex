@@ -1,0 +1,75 @@
+module vex
+
+from vex import Bytes
+from vex import ByteOrder
+from vex import Integer
+from vex import IntegerFormat
+from vex import Maybe
+from vex import Result
+from vex import String
+
+// Not importable. How the protocol writes numbers and texts, and what was read of one.
+// Everything is at most 1 GB, which is checked before it is sent, so no number is too large
+// for its place.
+type PostgreSqlBytes {
+    text: String
+    next: Integer
+}
+
+function PostgreSqlBytes.long(value: Integer): Bytes {
+    return match value.to_bytes(format = IntegerFormat.Signed32, order = ByteOrder.BigEndian) {
+        Result.Ok(bytes: Bytes) -> bytes
+        Result.Error -> Bytes(value = [])
+    }
+}
+
+function PostgreSqlBytes.short(value: Integer): Bytes {
+    return match value.to_bytes(format = IntegerFormat.Unsigned16, order = ByteOrder.BigEndian) {
+        Result.Ok(bytes: Bytes) -> bytes
+        Result.Error -> Bytes(value = [])
+    }
+}
+
+// A text of the protocol ends with a 0, which no text of Vex holds.
+function PostgreSqlBytes.text(value: String): Bytes {
+    return value.to_bytes().append(value = Bytes(value = [0]))
+}
+
+// A value with its length before it.
+function PostgreSqlBytes.sized(content: Bytes): Bytes {
+    return PostgreSqlBytes.long(value = content.length()).append(value = content)
+}
+
+// A message: its kind, its length, which counts itself, and its content.
+function PostgreSqlBytes.message(kind: String, content: Bytes): Bytes {
+    return kind.to_bytes().append(value = PostgreSqlBytes.long(value = content.length().increased(by = 4))).append(value = content)
+}
+
+// The text that starts at `start` and ends with a 0, and where what follows starts. One that
+// is not in UTF-8 comes from a server that says something before knowing how to.
+function PostgreSqlBytes.text_at(content: Bytes, start: Integer): Maybe<PostgreSqlBytes> {
+    return match content.position_of(value = Bytes(value = [0]), start = start) {
+        Maybe.Some(end: Integer) -> match content.slice(start = start, length = end.decreased(by = start)) {
+            Maybe.Some(bytes: Bytes) -> match bytes.to_string() {
+                Result.Ok(text: String) -> Maybe.Some(value = PostgreSqlBytes(text = text, next = end.increased(by = 1)))
+                Result.Error -> Maybe.Some(value = PostgreSqlBytes(text = "(a text that is not in UTF-8)", next = end.increased(by = 1)))
+            }
+            Maybe.None -> Maybe.None
+        }
+        Maybe.None -> Maybe.None
+    }
+}
+
+function PostgreSqlBytes.long_at(content: Bytes, start: Integer): Integer {
+    return match content.integer_at(index = start, format = IntegerFormat.Signed32, order = ByteOrder.BigEndian) {
+        Maybe.Some(value: Integer) -> value
+        Maybe.None -> 0
+    }
+}
+
+function PostgreSqlBytes.short_at(content: Bytes, start: Integer): Integer {
+    return match content.integer_at(index = start, format = IntegerFormat.Signed16, order = ByteOrder.BigEndian) {
+        Maybe.Some(value: Integer) -> value
+        Maybe.None -> 0
+    }
+}

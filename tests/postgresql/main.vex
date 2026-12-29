@@ -1,0 +1,330 @@
+platform console
+
+from vex import AddressError
+from vex import Boolean
+from vex import CertificateError
+from vex import Clock
+from vex import ConnectionLostError
+from vex import ConnectionRefusedError
+from vex import Duration
+from vex import DurationUnit
+from vex import HostNotFoundError
+from vex import Integer
+from vex import InvalidResponseError
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import PostgreSqlConnection
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlQueryError
+from vex import Result
+from vex import Secret
+from vex import SqlChange
+from vex import SqlLoginError
+from vex import SqlQuery
+from vex import SqlQueryError
+from vex import SqlRowError
+from vex import SqlUniqueError
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import Tls
+from vex import TlsProtocolError
+
+type Answer {
+    asked: String
+    number: Integer
+}
+
+type Trial {
+    port: Integer
+    password: Maybe<Secret<String>>
+    tls: Maybe<Tls>
+    within: Duration
+}
+
+function (trial: Trial) shown(error: PostgreSqlQueryError): String {
+    variable said: String = error.message()
+
+    variable name: String = match error {
+        AddressError -> "AddressError"
+        HostNotFoundError -> "HostNotFoundError"
+        ConnectionRefusedError -> "ConnectionRefusedError"
+        CertificateError -> "CertificateError"
+        TlsProtocolError -> "TlsProtocolError"
+        InvalidResponseError -> "InvalidResponseError"
+        SqlLoginError -> "SqlLoginError"
+        SqlUniqueError -> "SqlUniqueError of ${error.constraint}"
+        SqlQueryError -> "SqlQueryError ${error.code}"
+        SqlRowError -> "SqlRowError"
+        ConnectionLostError -> "ConnectionLostError"
+        TimeoutError -> "TimeoutError"
+    }
+
+    return "${name}: ${said}"
+}
+
+function (trial: Trial) shown_change(error: PostgreSqlExecuteError): String {
+    variable said: String = error.message()
+
+    variable name: String = match error {
+        AddressError -> "AddressError"
+        HostNotFoundError -> "HostNotFoundError"
+        ConnectionRefusedError -> "ConnectionRefusedError"
+        CertificateError -> "CertificateError"
+        TlsProtocolError -> "TlsProtocolError"
+        InvalidResponseError -> "InvalidResponseError"
+        SqlLoginError -> "SqlLoginError"
+        SqlUniqueError -> "SqlUniqueError of ${error.constraint}"
+        SqlQueryError -> "SqlQueryError ${error.code}"
+        ConnectionLostError -> "ConnectionLostError"
+        TimeoutError -> "TimeoutError"
+    }
+
+    return "${name}: ${said}"
+}
+
+function (trial: Trial) on(database: String, places: Integer): PostgreSqlConnection {
+    return match places.equals(value = 1) {
+        Boolean.True -> PostgreSqlConnection(
+            host = "127.0.0.1",
+            port = trial.port,
+            database = database,
+            user = "ada",
+            password = trial.password,
+            tls = trial.tls,
+            max_connections = 1
+        )
+        Boolean.False -> PostgreSqlConnection(
+            host = "127.0.0.1",
+            port = trial.port,
+            database = database,
+            user = "ada",
+            password = trial.password,
+            tls = trial.tls,
+            max_connections = 2
+        )
+    }
+}
+
+// The number of the connection that answered, or 0.
+async function (trial: Trial) number(connection: PostgreSqlConnection): Integer {
+    variable query: SqlQuery<Answer> = SqlQuery.from_text(sql = "select 1", values = [])
+
+    return match await connection.query(query = query, within = trial.within) {
+        Result.Ok(rows: List<Answer>) -> match rows.first() {
+            Maybe.Some(row: Answer) -> row.number
+            Maybe.None -> 0
+        }
+        Result.Error -> 0
+    }
+}
+
+async function (trial: Trial) asked(connection: PostgreSqlConnection): String {
+    variable query: SqlQuery<Answer> = SqlQuery.from_text(sql = "select $1, $2", values = ["été", Maybe.None])
+
+    return match await connection.query(query = query, within = trial.within) {
+        Result.Ok(rows: List<Answer>) -> rows.map(with = function (row: Answer): String {
+            return row.asked
+        }).join(separator = "; ")
+        Result.Error(error: PostgreSqlQueryError) -> trial.shown(error = error)
+    }
+}
+
+async function (trial: Trial) changed(connection: PostgreSqlConnection): String {
+    variable change: SqlChange<Nothing> = SqlChange.from_text(sql = "a change", values = [])
+
+    return match await connection.execute(change = change, within = trial.within) {
+        Result.Ok(count: Integer) -> "changed ${count}"
+        Result.Error(error: PostgreSqlExecuteError) -> trial.shown_change(error = error)
+    }
+}
+
+async function (trial: Trial) queries(database: String): Result<Nothing, OutputError> {
+    variable said: String = await trial.asked(connection = trial.on(database = database, places = 1))
+
+    return await Output.log(message = "${database}: ${said}")
+}
+
+async function (trial: Trial) changes(database: String): Result<Nothing, OutputError> {
+    variable said: String = await trial.changed(connection = trial.on(database = database, places = 1))
+
+    return await Output.log(message = "${database}, a change: ${said}")
+}
+
+// Whether a second query uses the connection of the first one.
+async function (trial: Trial) twice(database: String): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = database, places = 1)
+    variable first: Integer = await trial.number(connection = connection)
+
+    // For what the server says after its answer, like its end.
+    await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+    variable second: Integer = await trial.number(connection = connection)
+
+    variable shown: String = match first.equals(value = second) {
+        Boolean.True -> "the same connection"
+        Boolean.False -> "another connection"
+    }
+
+    return await Output.log(message = "${database}, twice: ${shown}")
+}
+
+// How many connections 5 queries at once used.
+async function (trial: Trial) at_once(places: Integer): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = "slow", places = places)
+
+    variable tasks: List<Task<Integer>> = [1, 2, 3, 4, 5].map(with = function (turn: Integer): Task<Integer> {
+        return spawn trial.number(connection = connection)
+    })
+
+    variable numbers: List<Integer> = await tasks.all()
+    variable count: Integer = numbers.unique().length()
+
+    return await Output.log(message = "5 queries at once, ${places} connections at most: used ${count}")
+}
+
+// A task cancelled while it asks, and one cancelled while it waits for a connection.
+async function (trial: Trial) cancelled(): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = "slow", places = 1)
+    variable asks: Task<Integer> = spawn trial.number(connection = connection)
+    variable waits: Task<Integer> = spawn trial.number(connection = connection)
+    variable last: Task<Integer> = spawn trial.number(connection = connection)
+    variable soon: Duration = Duration(value = 30, unit = DurationUnit.Milliseconds)
+
+    variable first: String = match await waits(within = soon) {
+        Result.Ok -> "ended"
+        Result.Error -> "cancelled"
+    }
+
+    variable second: String = match await asks(within = soon) {
+        Result.Ok -> "ended"
+        Result.Error -> "cancelled"
+    }
+
+    variable third: Integer = await last
+    variable has_answer: Boolean = third.is_greater_than(value = 0)
+
+    return await Output.log(message = "the one that waits: ${first}, the one that asks: ${second}, the last has its answer: ${has_answer}")
+}
+
+async function (trial: Trial) no_place(): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = "slow", places = 1)
+    variable other: Trial = Trial(port = trial.port, password = trial.password, tls = trial.tls, within = Duration(value = 20500, unit = DurationUnit.Microseconds))
+    variable first: Task<Integer> = spawn trial.number(connection = connection)
+
+    await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+    variable said: String = await other.asked(connection = connection)
+    variable number: Integer = await first
+    variable has_answer: Boolean = number.is_greater_than(value = 0)
+
+    return await Output.log(message = "no place: ${said} The other has its answer: ${has_answer}")
+}
+
+// The same connection, many times: nothing is kept from one query to the next.
+async function (trial: Trial) many(connection: PostgreSqlConnection, left: Integer, first: Integer): Result<Nothing, OutputError> {
+    variable number: Integer = await trial.number(connection = connection)
+
+    match number.equals(value = first) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return await Output.log(message = "many: another connection")
+        }
+    }
+
+    variable next: Integer = match left.minus(value = 1) {
+        Result.Ok(next: Integer) -> next
+        Result.Error -> 0
+    }
+
+    return match next.equals(value = 0) {
+        Boolean.True -> await Output.log(message = "many: always the same connection")
+        Boolean.False -> {
+            return again await trial.many(connection = connection, left = next, first = first)
+        }
+    }
+}
+
+async function (trial: Trial) run(): Result<Nothing, OutputError> {
+    variable short: Trial = Trial(port = trial.port, password = trial.password, tls = trial.tls, within = Duration(value = 100, unit = DurationUnit.Milliseconds))
+    variable no_password: Trial = Trial(port = trial.port, password = Maybe.None, tls = trial.tls, within = trial.within)
+
+    // Logins.
+    try await trial.queries(database = "settings")
+    try await trial.queries(database = "scram")
+    try await trial.queries(database = "scram split")
+    try await trial.queries(database = "scram nonce")
+    try await trial.queries(database = "scram salt")
+    try await trial.queries(database = "scram rounds")
+    try await trial.queries(database = "scram no rounds")
+    try await trial.queries(database = "scram odd rounds")
+    try await trial.queries(database = "scram nothing")
+    try await trial.queries(database = "scram signature")
+    try await trial.queries(database = "scram refused")
+    try await trial.queries(database = "scram no proof")
+    try await trial.queries(database = "scram other ways")
+    try await trial.queries(database = "kerberos")
+    try await trial.queries(database = "http")
+    try await trial.queries(database = "huge")
+    try await trial.queries(database = "short")
+    try await trial.queries(database = "ends login")
+    try await trial.queries(database = "too many")
+    try await no_password.queries(database = "scram")
+    try await no_password.queries(database = "trust")
+    try await short.queries(database = "silent login")
+
+    // Answers.
+    try await trial.queries(database = "trust")
+    try await trial.queries(database = "split")
+    try await trial.queries(database = "in between")
+    try await trial.queries(database = "refuses")
+    try await trial.queries(database = "two refusals")
+    try await trial.queries(database = "stopped")
+    try await trial.queries(database = "ends")
+    try await trial.queries(database = "ends in a row")
+    try await trial.queries(database = "fatal")
+    try await trial.queries(database = "copy")
+    try await trial.queries(database = "unknown message")
+    try await trial.queries(database = "short row")
+    try await trial.queries(database = "wrong length")
+    try await trial.queries(database = "not utf8")
+    try await short.queries(database = "silent answer")
+    try await trial.changes(database = "trust")
+    try await trial.changes(database = "update")
+    try await trial.changes(database = "split")
+    try await trial.changes(database = "refuses")
+    try await trial.changes(database = "ends")
+    try await trial.changes(database = "fatal")
+    try await short.changes(database = "silent answer")
+    try await short.changes(database = "silent login")
+
+    // Connections, kept or not.
+    try await trial.twice(database = "trust")
+    try await trial.twice(database = "scram")
+    try await trial.twice(database = "closes later")
+    try await trial.twice(database = "transaction")
+    try await trial.twice(database = "in between")
+    try await trial.at_once(places = 1)
+    try await trial.at_once(places = 2)
+    try await trial.cancelled()
+    try await trial.no_place()
+
+    variable connection: PostgreSqlConnection = trial.on(database = "many", places = 1)
+    variable first: Integer = await trial.number(connection = connection)
+
+    try await trial.many(connection = connection, left = 300, first = first)
+
+    // TLS, asked for before the login.
+    try await Trial(port = 18341, password = trial.password, tls = Maybe.Some(value = Tls.system()), within = trial.within).queries(database = "TLS not accepted")
+    try await Trial(port = 18342, password = trial.password, tls = Maybe.Some(value = Tls.system()), within = trial.within).queries(database = "TLS not understood")
+
+    return await Trial(port = 18343, password = trial.password, tls = Maybe.Some(value = Tls.system()), within = trial.within).queries(database = "TLS with more before it")
+}
+
+return match await Trial(port = 18340, password = Maybe.Some(value = Secret(value = "secret")), tls = Maybe.None, within = Duration(value = 20, unit = DurationUnit.Seconds)).run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

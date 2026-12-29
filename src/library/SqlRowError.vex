@@ -1,0 +1,13 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// The rows of a query do not fit the type they are read into.
+type SqlRowError implements Error {
+    reason: String
+}
+
+function (error: SqlRowError) message(): String {
+    return error.reason
+}
