@@ -2626,6 +2626,7 @@ variable summary: String = match answer {
 
 - **Making a response**: `HttpResponse.text`, `HttpResponse.html`, `HttpResponse.json` and `HttpResponse.bytes` each set the content type, and [HttpResponse.websocket](#websocket-httpresponse-static) opens a [WebSocket](#websockets).
 - **Reading a body** is the same on both: `body()` gives its [Bytes](#raw-bytes), `text()` a text, and `json<Book>()` a value of your own type. The last two give a [Result](#results), since the body may be something else.
+- **Saving a body in a file** is `create_from_bytes(bytes = request.body())`, see [create_from_bytes](#create_from_bytes-file), for a photo sent to a server or an image downloaded. The body is saved as it came: a form with a file (`multipart/form-data`) also holds what is around the file.
 - **Headers** are read with `headers()`, a [Map](#maps) whose names are in lowercase. `with_header` changes nothing in place: it gives a new request or response, in a Result, since a value holding a line break is refused.
 - **A request to send has no content type** until you give it one: to send JSON, use `with_header` with `HttpHeader.ContentType` and `"application/json"`.
 - **A 404 or a 500 is still a response**: `send` gives it in `Result.Ok`, so check its `status()`, which is always one of [HttpStatus](#httpstatus). An [HttpError](#http-errors) means that no valid response came, or one with a body over `max_body_size`.
@@ -4604,7 +4605,7 @@ Each function of [File](#file) and [Directory](#directory) that can fail gives a
 |---|---|
 | `FileNotFoundError` | The file does not exist, or a folder on its path does not. |
 | `DirectoryNotFoundError` | The folder does not exist. |
-| `FileAlreadyExistsError` | A file is already where a new one would go: from [create](#create-file), [copy](#copy-file) and [move](#move-file), which never replace one. |
+| `FileAlreadyExistsError` | A file is already where a new one would go: from [create](#create-file), [create_from_bytes](#create_from_bytes-file), [copy](#copy-file) and [move](#move-file), which never replace one. |
 | `DirectoryAlreadyExistsError` | The folder to [create](#create-directory) is already there. |
 | `NotAFileError` | The path names a folder, where a file is expected. |
 | `NotADirectoryError` | The path names a file, where a folder is expected. |
@@ -4616,7 +4617,7 @@ Each function of [File](#file) and [Directory](#directory) that can fail gives a
 | `UnknownFileSystemError` | Any other failure the system reports. |
 | `InvalidPathError` | A text or parts do not make a valid [Path](#path). |
 
-The unions: `FileReadError` ([bytes](#bytes-file), [size](#size-file)), `FileContentError` ([content](#content-file), [next (LineReader)](#next-linereader)), `FileCreateError` ([create](#create-file)), `FileOpenError` ([writer](#writer-file)), `FileWriteError` ([overwrite](#overwrite-file), [append](#append-file), [append_line](#append_line-filewriter)), `FileCopyError` ([copy](#copy-file)), `FileMoveError` ([move](#move-file)), `FileDeleteError` ([delete](#delete-file)), `DirectoryReadError` ([files](#files-directory)), `DirectoryCreateError` ([create](#create-directory)) and `DirectoryDeleteError` ([delete](#delete-directory)).
+The unions: `FileReadError` ([bytes](#bytes-file), [size](#size-file)), `FileContentError` ([content](#content-file), [next (LineReader)](#next-linereader)), `FileCreateError` ([create](#create-file), [create_from_bytes](#create_from_bytes-file)), `FileOpenError` ([writer](#writer-file)), `FileWriteError` ([overwrite](#overwrite-file), [overwrite_from_bytes](#overwrite_from_bytes-file), [append](#append-file), [append_bytes](#append_bytes-file), [append_line](#append_line-filewriter), [append_bytes (FileWriter)](#append_bytes-filewriter)), `FileCopyError` ([copy](#copy-file)), `FileMoveError` ([move](#move-file)), `FileDeleteError` ([delete](#delete-file)), `DirectoryReadError` ([files](#files-directory)), `DirectoryCreateError` ([create](#create-directory)) and `DirectoryDeleteError` ([delete](#delete-directory)).
 
 In the playground, files and folders are kept in memory: each run starts with an empty folder.
 
@@ -10105,14 +10106,17 @@ return match await Output.log(message = text) {
 }
 ```
 
-Writing has three functions, and none does what another does: [create](#create-file) makes a new file, [overwrite](#overwrite-file) replaces the text of one that exists, and [append](#append-file) adds to the end of one that exists. [copy](#copy-file) and [move](#move-file) never replace a file either.
+Writing has three functions, and none does what another does: [create](#create-file) makes a new file, [overwrite](#overwrite-file) replaces the text of one that exists, and [append](#append-file) adds to the end of one that exists. Each has one for [Bytes](#bytes), which writes them as they are: [create_from_bytes](#create_from_bytes-file), [overwrite_from_bytes](#overwrite_from_bytes-file) and [append_bytes](#append_bytes-file). [copy](#copy-file) and [move](#move-file) never replace a file either.
 
 - [path (File)](#path-file)
 - [content (File)](#content-file)
 - [bytes (File)](#bytes-file)
 - [create (File)](#create-file)
+- [create_from_bytes (File)](#create_from_bytes-file)
 - [overwrite (File)](#overwrite-file)
+- [overwrite_from_bytes (File)](#overwrite_from_bytes-file)
 - [append (File)](#append-file)
+- [append_bytes (File)](#append_bytes-file)
 - [exists (File)](#exists-file)
 - [copy (File)](#copy-file)
 - [move (File)](#move-file)
@@ -10209,6 +10213,40 @@ variable created: Result<Nothing, FileCreateError> = await File(path = Path(valu
 
 [Back to File](#file)
 
+##### create_from_bytes (File)
+
+Makes a new file holding the [Bytes](#bytes), whatever they are: an image, or a file that a server received. It follows the rules of [create](#create-file), and fails with the same errors: it never replaces a file.
+
+<!-- skip -->
+```typescript
+async function (file: File) create_from_bytes(bytes: Bytes): Result<Nothing, FileCreateError>
+```
+
+```typescript
+from vex import File
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Path
+from vex import Result
+
+type Profile {
+  photo: Path
+}
+
+// Saves the photo that an HttpServer received.
+async function (profile: Profile) save(request: HttpRequest): HttpResponse {
+  variable photo: File = File(path = profile.photo)
+
+  return match await photo.create_from_bytes(bytes = request.body()) {
+    Result.Ok -> HttpResponse.text(status = HttpStatus.Created, content = "Saved.")
+    Result.Error -> HttpResponse.text(status = HttpStatus.InternalServerError, content = "Not saved.")
+  }
+}
+```
+
+[Back to File](#file)
+
 ##### overwrite (File)
 
 Replaces the text of a file that exists. It fails with a `FileNotFoundError` when there is no file: use [create](#create-file) for that. When it fails, the file still holds its old text.
@@ -10241,6 +10279,28 @@ variable saved: Result<Nothing, FileWriteError> = await File(path = Path(value =
 
 [Back to File](#file)
 
+##### overwrite_from_bytes (File)
+
+Replaces what a file that exists holds by the [Bytes](#bytes). It follows the rules of [overwrite](#overwrite-file), and fails with the same errors: when it fails, the file still holds what it had.
+
+<!-- skip -->
+```typescript
+async function (file: File) overwrite_from_bytes(bytes: Bytes): Result<Nothing, FileWriteError>
+```
+
+```typescript
+from vex import Bytes
+from vex import File
+from vex import FileWriteError
+from vex import Nothing
+from vex import Path
+from vex import Result
+
+variable saved: Result<Nothing, FileWriteError> = await File(path = Path(value = "data.bin")).overwrite_from_bytes(bytes = Bytes(value = [255, 0, 128]))
+```
+
+[Back to File](#file)
+
 ##### append (File)
 
 Adds the text at the end of a file that exists. It fails with a `FileNotFoundError` when there is no file: [create](#create-file) it first. All of the text is added or none of it: when only a part fits on the disk, that part is taken back, unless another program added something after it.
@@ -10258,6 +10318,28 @@ from vex import Path
 from vex import Result
 
 variable logged: Result<Nothing, FileWriteError> = await File(path = Path(value = "app.log")).append(content = "Started.")
+```
+
+[Back to File](#file)
+
+##### append_bytes (File)
+
+Adds the [Bytes](#bytes) at the end of a file that exists. It follows the rules of [append](#append-file), and fails with the same errors: all of them are added, or none.
+
+<!-- skip -->
+```typescript
+async function (file: File) append_bytes(bytes: Bytes): Result<Nothing, FileWriteError>
+```
+
+```typescript
+from vex import Bytes
+from vex import File
+from vex import FileWriteError
+from vex import Nothing
+from vex import Path
+from vex import Result
+
+variable added: Result<Nothing, FileWriteError> = await File(path = Path(value = "data.bin")).append_bytes(bytes = Bytes(value = [255, 0, 128]))
 ```
 
 [Back to File](#file)
@@ -10394,7 +10476,7 @@ variable reader: LineReader = File(path = Path(value = "access.log")).lines()
 
 ##### writer (File)
 
-Opens a file that exists to add lines at its end, a line at a time: see [FileWriter](#filewriter). It fails with a `FileNotFoundError` when there is no file: [create](#create-file) it first. The file stays open until the writer's last use, then it is closed. When the program [overwrites](#overwrite-file) the file meanwhile, the next lines come after the new text.
+Opens a file that exists to add lines or [Bytes](#bytes) at its end, one after the other: see [FileWriter](#filewriter). It fails with a `FileNotFoundError` when there is no file: [create](#create-file) it first. The file stays open until the writer's last use, then it is closed. When the program [overwrites](#overwrite-file) the file meanwhile, the next lines come after the new text.
 
 <!-- skip -->
 ```typescript
@@ -10682,9 +10764,10 @@ function (line: Line) next(): LineReader
 
 #### FileWriter
 
-A FileWriter adds lines at the end of a file, from [writer (File)](#writer-file). It keeps the file open while it is used, and closes it after its last use: nothing to close by hand.
+A FileWriter adds lines, or [Bytes](#bytes), at the end of a file, from [writer (File)](#writer-file). It keeps the file open while it is used, and closes it after its last use: nothing to close by hand.
 
 - [append_line (FileWriter)](#append_line-filewriter)
+- [append_bytes (FileWriter)](#append_bytes-filewriter)
 
 ##### append_line (FileWriter)
 
@@ -10723,6 +10806,43 @@ async function (name: String) log(): Result<Nothing, LogError> {
 return match await "app".log() {
   Result.Ok -> 0
   Result.Error -> 1
+}
+```
+
+[Back to FileWriter](#filewriter)
+
+##### append_bytes (FileWriter)
+
+Adds the [Bytes](#bytes) at the end of the file as they are, with no `\n` after them. All of them are added or none, like with [append_line](#append_line-filewriter).
+
+<!-- skip -->
+```typescript
+async function (writer: FileWriter) append_bytes(bytes: Bytes): Result<Nothing, FileWriteError>
+```
+
+```typescript
+from vex import Bytes
+from vex import File
+from vex import FileOpenError
+from vex import FileWriteError
+from vex import FileWriter
+from vex import Nothing
+from vex import Path
+from vex import Result
+from vex import String
+
+union RecordError {
+  FileOpenError
+  FileWriteError
+}
+
+// Adds what each sensor measured.
+async function (name: String) record(): Result<Nothing, RecordError> {
+  variable writer: FileWriter = try await File(path = Path(value = "measures.bin")).writer()
+
+  try await writer.append_bytes(bytes = Bytes(value = [0, 18]))
+
+  return await writer.append_bytes(bytes = Bytes(value = [255, 7]))
 }
 ```
 
@@ -13547,63 +13667,62 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-2. [ ] [Forms with files](spec/0071-forms-with-files.md): reading a photo that a page sends to an `HttpServer`
-3. [ ] [`origins` on an `HttpServer`](spec/0072-http-server-origins.md): refusing what the pages of other sites send
-4. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-5. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-6. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-7. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-8. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-9. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-10. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [Forms with files](spec/0071-forms-with-files.md): reading a photo that a page sends to an `HttpServer`
+2. [ ] [`origins` on an `HttpServer`](spec/0072-http-server-origins.md): refusing what the pages of other sites send
+3. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+4. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+5. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+6. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+7. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+8. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+9. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-11. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-12. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-13. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-14. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-15. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-16. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-17. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-18. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-19. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-20. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-21. [ ] [Indented JSON](spec/0028-indented-json.md)
-22. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-23. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-24. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-25. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-26. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-27. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-28. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-29. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-30. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-31. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-32. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-33. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-34. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-35. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-36. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-37. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-38. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-39. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-40. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-41. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-42. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-43. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-44. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-45. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-46. [ ] [JSON Lines](spec/0055-json-lines.md)
-47. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-48. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-49. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-50. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-51. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-52. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-53. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-54. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-55. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+10. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+11. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+12. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+13. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+14. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+15. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+16. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+17. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+18. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+19. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+20. [ ] [Indented JSON](spec/0028-indented-json.md)
+21. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+22. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+23. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+24. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+25. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+26. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+27. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+28. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+29. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+30. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+31. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+32. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+33. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+34. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+35. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+36. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+37. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+38. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+39. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+40. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+41. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+42. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+43. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+44. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+45. [ ] [JSON Lines](spec/0055-json-lines.md)
+46. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+47. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+48. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+49. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+50. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+51. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+52. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+53. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+54. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

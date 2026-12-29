@@ -54,10 +54,14 @@ static int vex_file_open_new(const char *path, int mode, VexError *e) {
   }
   return fd;
 }
+/* A part of at most 1 GB: macOS refuses to write more than 2 GB at once. */
+static ssize_t vex_write_part(int fd, const unsigned char *data, size_t length) {
+  return write(fd, data, length < 1 << 30 ? length : 1 << 30);
+}
 static VexError vex_write_all(int fd, const unsigned char *data, size_t length) {
   size_t written = 0;
   while (written < length) {
-    ssize_t n = write(fd, data + written, length - written);
+    ssize_t n = vex_write_part(fd, data + written, length - written);
     if (n >= 0) written += (size_t)n;
     else if (errno != EINTR) return vex_fs_error(errno, VEX_KIND_UnknownFileSystemError);
   }
@@ -116,15 +120,19 @@ static Result_String_Error vex_File_content(const char *path) {
   vex_free(b.items);
   return (Result_String_Error){ 0, 0, vex_error_of(VEX_KIND_NotUtf8TextError) };
 }
+/* The bytes of a text, where they are: only to be written. Each function that writes a text
+   gives them to the one that writes Bytes. */
+static vex_Bytes vex_text_bytes(const char *text) { return (vex_Bytes){ (int64_t)strlen(text), (unsigned char *)text }; }
 /* A new file: one that could not be written whole is removed. */
-static Result_Nothing_Error vex_File_create(const char *path, const char *content) {
+static Result_Nothing_Error vex_File_create_from_bytes(const char *path, vex_Bytes bytes) {
   VexError e;
   int fd = vex_file_open_new(path, 0666, &e);
   if (fd < 0) return vex_fs_result(e);
-  e = vex_close_written(fd, vex_write_all(fd, (const unsigned char *)content, strlen(content)));
+  e = vex_close_written(fd, vex_write_all(fd, bytes.items, (size_t)bytes.length));
   if (e.kind) unlink(path);
   return vex_fs_result(e);
 }
+static Result_Nothing_Error vex_File_create(const char *path, const char *content) { return vex_File_create_from_bytes(path, vex_text_bytes(content)); }
 /* How many times the program changed what a file holds or where a path leads. Adding at
    the end of a file does not count: what was read of it before is still there. */
 static int64_t vex_files_changed = 0;
@@ -140,7 +148,7 @@ static VexError vex_write_end(int fd, const unsigned char *data, size_t length) 
   size_t written = 0;
   off_t from = 0, upto = -1;  /* the part written, once one is */
   while (written < length) {
-    ssize_t n = write(fd, data + written, length - written);
+    ssize_t n = vex_write_part(fd, data + written, length - written);
     if (n >= 0) {
       written += (size_t)n;
       if (written == length) break;
@@ -156,12 +164,13 @@ static VexError vex_write_end(int fd, const unsigned char *data, size_t length) 
   }
   return vex_error_of(0);
 }
-static Result_Nothing_Error vex_File_append(const char *path, const char *content) {
+static Result_Nothing_Error vex_File_append_bytes(const char *path, vex_Bytes bytes) {
   VexError e;
   int fd = vex_file_open_write(path, O_APPEND, &e);
   if (fd < 0) return vex_fs_result(e);
-  return vex_fs_result(vex_close_written(fd, vex_write_end(fd, (const unsigned char *)content, strlen(content))));
+  return vex_fs_result(vex_close_written(fd, vex_write_end(fd, bytes.items, (size_t)bytes.length)));
 }
+static Result_Nothing_Error vex_File_append(const char *path, const char *content) { return vex_File_append_bytes(path, vex_text_bytes(content)); }
 /* The writers the program has open (see writers.c). */
 struct vex_Writer { int fd; struct vex_Writer *before, *after; };
 static struct vex_Writer *vex_writers = 0;
@@ -258,10 +267,11 @@ static VexError vex_write_over(const char *path, int fd, const struct stat *was,
 /* A new file takes the place of the old one. One with several names, with a writer of the
    program open on it, or with permissions that the new one would lose is written over: the
    names and the writer still lead to the same file. */
-static Result_Nothing_Error vex_File_overwrite(const char *path, const char *content) {
+static Result_Nothing_Error vex_File_overwrite_from_bytes(const char *path, vex_Bytes bytes) {
   VexError e;
   struct stat was;
-  size_t length = strlen(content);
+  const char *content = (const char *)bytes.items;
+  size_t length = (size_t)bytes.length;
   vex_files_changed++;
   int fd = vex_file_open_write(path, 0, &e);
   if (fd < 0) return vex_fs_result(e);
@@ -278,6 +288,7 @@ static Result_Nothing_Error vex_File_overwrite(const char *path, const char *con
   if (!done) e = vex_write_over(path, fd, &was, content, length);
   return vex_fs_result(vex_close_written(fd, e));
 }
+static Result_Nothing_Error vex_File_overwrite(const char *path, const char *content) { return vex_File_overwrite_from_bytes(path, vex_text_bytes(content)); }
 static int vex_File_exists(const char *path) {
   struct stat st;
   return stat(path, &st) == 0 && !S_ISDIR(st.st_mode);

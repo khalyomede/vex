@@ -1,6 +1,7 @@
 platform console
 
 from vex import Boolean
+from vex import Bytes
 from vex import File
 from vex import FileCopyError
 from vex import FileCreateError
@@ -19,6 +20,8 @@ from vex import String
 type Notes {
     file: File
     long: String
+    long_bytes: Bytes
+    short_bytes: Bytes
 }
 
 function (notes: Notes) told(result: Result<Nothing, FileWriteError>): String {
@@ -90,6 +93,61 @@ async function (notes: Notes) copy(): String {
     }
 }
 
+async function (notes: Notes) create_bytes(bytes: Bytes): String {
+    return match await notes.file.create_from_bytes(bytes = bytes) {
+        Result.Ok -> "ok"
+        Result.Error(error: FileCreateError) -> error.message()
+    }
+}
+
+// Long bytes, then short ones.
+async function (notes: Notes) create_bytes_twice(): String {
+    variable told: String = await notes.create_bytes(bytes = notes.long_bytes)
+    variable then_told: String = await notes.create_bytes(bytes = notes.short_bytes)
+
+    return "${told}, then ${then_told}"
+}
+
+async function (notes: Notes) append_bytes(): String {
+    variable first: Result<Nothing, FileWriteError> = await notes.file.append_bytes(bytes = notes.long_bytes)
+    variable second: Result<Nothing, FileWriteError> = await notes.file.append_bytes(bytes = notes.short_bytes)
+    variable told: String = notes.told(result = first)
+    variable then_told: String = notes.told(result = second)
+
+    return "${told}, then ${then_told}"
+}
+
+async function (notes: Notes) write_bytes(): String {
+    return match await notes.file.writer() {
+        Result.Ok(writer: FileWriter) -> {
+            variable first: Result<Nothing, FileWriteError> = await writer.append_bytes(bytes = notes.long_bytes)
+            variable second: Result<Nothing, FileWriteError> = await writer.append_bytes(bytes = notes.short_bytes)
+            variable told: String = notes.told(result = first)
+            variable then_told: String = notes.told(result = second)
+
+            yield "${told}, then ${then_told}"
+        }
+        Result.Error(error: FileOpenError) -> error.message()
+    }
+}
+
+async function (notes: Notes) change_bytes(how: String): String {
+    return match how.equals(value = "overwrite bytes") {
+        Boolean.True -> {
+            variable result: Result<Nothing, FileWriteError> = await notes.file.overwrite_from_bytes(bytes = notes.long_bytes)
+
+            yield notes.told(result = result)
+        }
+        Boolean.False -> match how.equals(value = "append bytes") {
+            Boolean.True -> await notes.append_bytes()
+            Boolean.False -> match how.equals(value = "create bytes") {
+                Boolean.True -> await notes.create_bytes_twice()
+                Boolean.False -> await notes.write_bytes()
+            }
+        }
+    }
+}
+
 async function (notes: Notes) change(how: String): String {
     return match how.equals(value = "overwrite") {
         Boolean.True -> await notes.overwrite(content = notes.long)
@@ -118,8 +176,13 @@ variable how: String = match await Input.line() {
 }
 
 variable long: String = [1, 2, 3, 4, 5, 6].aggregate(start = "0123456789abcde ", with = function (time: Integer, total: String): String { return "${total}${total}" })
-variable notes: Notes = Notes(file = File(path = Path(value = "folder/notes.txt")), long = long)
-variable changed: String = await notes.change(how = how)
+variable long_bytes: Bytes = Bytes(value = [0]).append(value = long.to_bytes())
+variable notes: Notes = Notes(file = File(path = Path(value = "folder/notes.txt")), long = long, long_bytes = long_bytes, short_bytes = Bytes(value = [0, 115, 0]))
+
+variable changed: String = match how.ends_with(value = "bytes") {
+    Boolean.True -> await notes.change_bytes(how = how)
+    Boolean.False -> await notes.change(how = how)
+}
 
 return match await Output.log(message = "${how}: ${changed}") {
     Result.Ok -> 0

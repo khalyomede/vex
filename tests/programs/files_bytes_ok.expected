@@ -1,0 +1,30 @@
+create: ok
+it holds: [ffd8000a0d80]
+as a text: The text read is not UTF-8.
+create again: A file already exists at this path.
+create in a missing folder: The folder that should hold it does not exist.
+create where a folder is: The path names a folder, not a file.
+append: ok
+append nothing: ok
+append a text: ok
+it holds: [ffd8000a0d80000100c3a9]
+append to a missing file: The file does not exist.
+append to a folder: The path names a folder, not a file.
+overwrite: ok
+it holds: [00]
+overwrite with nothing: ok
+it holds: []
+overwrite a missing file: The file does not exist.
+overwrite a folder: The path names a folder, not a file.
+it is still missing: The file does not exist.
+create with nothing: ok
+it holds: []
+a line: ok
+bytes: ok
+no bytes: ok
+a 0: ok
+a line: ok
+it holds: [50360affd8000a0d80000a]
+263424 bytes, the same: true
+263168 bytes, the same: true
+exit 0

@@ -50,6 +50,21 @@ create: The file system failed., then ok
 a new file, when there is one: it stays
 create: A file already exists at this path., then A file already exists at this path.
   folder/notes.txt, 666, of 0:0, the same file: short
+the same with bytes, which start with a 0
+overwrite bytes: ok
+  folder/notes.txt, 640, of 0:0, a new file: [a 0] [64 times 16 bytes]
+overwrite bytes: The file system failed.
+  folder/notes.txt, 644, of 0:0, the same file: the old text
+overwrite bytes: The file system failed.
+  folder/notes.txt, 644, of 0:0, the same file: the old text
+overwrite bytes: ok
+  folder/notes.txt, 644, of 0:0, the same file: [a 0] [64 times 16 bytes]
+write bytes: The file system failed., then ok
+  folder/notes.txt, 644, of 0:0, the same file: [400 dots] [a 0]s [a 0]
+append bytes: The file system failed., then ok
+  folder/notes.txt, 644, of 0:0, the same file: [500 dots] [a 0]s [a 0]
+create bytes: The file system failed., then ok
+  folder/notes.txt, 666, of 0:0, a new file: [a 0]s [a 0]
 copied, with the same permissions
 copy: ok
   other/copy.txt, 751, of 0:0, a new file: a script
@@ -60,7 +75,9 @@ copy: The file system failed.
   no other/copy.txt
 no disk to fill
 append: The disk is full., then The disk is full.
+append bytes: The disk is full., then The disk is full.
 overwrite: The disk is full.
+overwrite bytes: The disk is full.
 overwrite: ok
 == vexc --run ==
 overwritten by a new file, with the same permissions and owner
@@ -114,6 +131,21 @@ create: The file system failed., then ok
 a new file, when there is one: it stays
 create: A file already exists at this path., then A file already exists at this path.
   folder/notes.txt, 666, of 0:0, the same file: short
+the same with bytes, which start with a 0
+overwrite bytes: ok
+  folder/notes.txt, 640, of 0:0, a new file: [a 0] [64 times 16 bytes]
+overwrite bytes: The file system failed.
+  folder/notes.txt, 644, of 0:0, the same file: the old text
+overwrite bytes: The file system failed.
+  folder/notes.txt, 644, of 0:0, the same file: the old text
+overwrite bytes: ok
+  folder/notes.txt, 644, of 0:0, the same file: [a 0] [64 times 16 bytes]
+write bytes: The file system failed., then ok
+  folder/notes.txt, 644, of 0:0, the same file: [400 dots] [a 0]s [a 0]
+append bytes: The file system failed., then ok
+  folder/notes.txt, 644, of 0:0, the same file: [500 dots] [a 0]s [a 0]
+create bytes: The file system failed., then ok
+  folder/notes.txt, 666, of 0:0, a new file: [a 0]s [a 0]
 copied, with the same permissions
 copy: ok
   other/copy.txt, 751, of 0:0, a new file: a script
@@ -124,7 +156,9 @@ copy: The file system failed.
   no other/copy.txt
 no disk to fill
 append: The disk is full., then The disk is full.
+append bytes: The disk is full., then The disk is full.
 overwrite: The disk is full.
+overwrite bytes: The disk is full.
 overwrite: ok
 exit 0
 values alive at the end: 

@@ -1,8 +1,8 @@
-/* File.writer(): adding lines at the end of a file, with FileWriter.
+/* File.writer(): adding lines, or Bytes, at the end of a file, with FileWriter.
    Needs: files.c, which holds the list of open writers, output.c, and memory.c. */
 #include "input.c"
 
-/* A writer adds lines at the end of a file that exists. */
+/* A writer adds lines, or Bytes, at the end of a file that exists. */
 static Result_FileWriter_Error vex_File_writer(const char *path) {
   VexError e;
   int fd = vex_file_open_write(path, O_APPEND, &e);
@@ -28,4 +28,8 @@ static Result_Nothing_Error vex_FileWriter_append_line(vex_FileWriter w, const c
   VexError e = vex_write_end(w.handle->fd, (const unsigned char *)data, length);
   free(data);
   return vex_fs_result(e);
+}
+/* The bytes as they are: no "\n" after them. */
+static Result_Nothing_Error vex_FileWriter_append_bytes(vex_FileWriter w, vex_Bytes bytes) {
+  return vex_fs_result(vex_write_end(w.handle->fd, bytes.items, (size_t)bytes.length));
 }

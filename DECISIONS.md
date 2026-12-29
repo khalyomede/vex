@@ -200,6 +200,7 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 - **Writing says what it does** (2026-12-20): `create` fails when the file exists, `append` when it does not, and `copy` and `move` never overwrite.
 - **One union of errors per function**, like `FileReadError` or `FileCopyError`, so a match only names what can happen.
 - **All or nothing** (2026-12-25): `overwrite` writes a new file, then renames it. `append` and `append_line` take back a part that was written. A `create` that fails leaves no file.
+- **`create_from_bytes` and `overwrite_from_bytes` write `Bytes`** (2026-12-29), in [their spec](spec/0011-writing-bytes-to-files.md). Refused: `create_bytes` and `overwrite_bytes`, which read as if bytes were created, or some bytes of the file replaced. `append_bytes` and `send_bytes` stay short, since the bytes are what is added or sent. Refused: `append_from_bytes` and `send_from_bytes`, which do not say what is sent, and the second would break programs written for 0.3.
 - **Only `\n` ends a line**, and a `\r` is kept (2026-12-20).
 - **`Directory.delete` only deletes an empty folder**, and links to folders are not followed (2026-12-25).
 - **Making a `Path` checks its form**, never the disk.

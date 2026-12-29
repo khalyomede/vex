@@ -1,0 +1,20 @@
+files_bytes_misused.vex:13:88
+Expected Bytes, but this is String.
+
+files_bytes_misused.vex:14:80
+Expected String, but this is Bytes.
+
+files_bytes_misused.vex:15:85
+Expected Bytes, but this is List<Integer>.
+
+files_bytes_misused.vex:16:85
+"file.overwrite_from_bytes" has no argument named "content". Its arguments are: bytes.
+
+files_bytes_misused.vex:17:58
+A File has no function "create_bytes". It has: path(), content(), bytes(), create(content = <String>), create_from_bytes(bytes = <Bytes>), overwrite(content = <String>), overwrite_from_bytes(bytes = <Bytes>), append(content = <String>), append_bytes(bytes = <Bytes>), exists(), copy(to = <File>), move(to = <File>), size(), delete(), lines(), writer().
+
+files_bytes_misused.vex:18:53
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+
+6 errors.
+(does not compile)

@@ -1,0 +1,135 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import ConversionError
+from vex import Duration
+from vex import DurationUnit
+from vex import File
+from vex import FileCreateError
+from vex import FileDeleteError
+from vex import FileReadError
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import Url
+
+// A server that saves the body it receives, whatever its bytes are, and gives the file back,
+// then a client that saves what it downloads.
+type Album {
+    photo: File
+}
+
+async function (album: Album) save(request: HttpRequest): HttpResponse {
+    return match await album.photo.create_from_bytes(bytes = request.body()) {
+        Result.Ok -> HttpResponse.text(status = HttpStatus.Created, content = "saved")
+        Result.Error(error: FileCreateError) -> HttpResponse.text(status = HttpStatus.Conflict, content = error.message())
+    }
+}
+
+async function (album: Album) show(): HttpResponse {
+    return match await album.photo.bytes() {
+        Result.Ok(bytes: Bytes) -> HttpResponse.bytes(status = HttpStatus.Ok, content = bytes, content_type = "application/octet-stream")
+        Result.Error(error: FileReadError) -> HttpResponse.text(status = HttpStatus.NotFound, content = error.message())
+    }
+}
+
+async function (album: Album) answer(request: HttpRequest): HttpResponse {
+    return match request.method().equals(value = HttpMethod.Post) {
+        Boolean.True -> await album.save(request = request)
+        Boolean.False -> await album.show()
+    }
+}
+
+union ClientError {
+    ConversionError
+    FileCreateError
+    FileDeleteError
+    FileReadError
+    HttpError
+    OutputError
+}
+
+type Client {
+    url: Url
+    sent: Bytes
+    downloaded: File
+}
+
+async function (client: Client) send(method: HttpMethod, body: Bytes): Result<HttpResponse, HttpError> {
+    return await HttpRequest(method = method, url = client.url, body = body).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+}
+
+async function (client: Client) upload(): Result<Nothing, ClientError> {
+    variable response: HttpResponse = try await client.send(method = HttpMethod.Post, body = client.sent)
+    variable code: Integer = response.status().code()
+    variable text: String = try response.body().to_string()
+
+    return await Output.log(message = "${code} ${text}")
+}
+
+async function (client: Client) run(): Result<Nothing, ClientError> {
+    try await client.upload()
+
+    // The file is there: it is not replaced.
+    try await client.upload()
+
+    variable response: HttpResponse = try await client.send(method = HttpMethod.Get, body = Bytes(value = []))
+
+    try await client.downloaded.create_from_bytes(bytes = response.body())
+
+    variable read: Bytes = try await client.downloaded.bytes()
+    variable same: Boolean = read.equals(value = client.sent)
+    variable length: Integer = read.length()
+
+    try await Output.log(message = "${length} bytes, the same: ${same}")
+
+    return await client.downloaded.delete()
+}
+
+variable sent: Bytes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].aggregate(start = Bytes(value = [255, 0, 13, 10, 128]), with = function (time: Integer, total: Bytes): Bytes {
+    return total.append(value = total)
+})
+
+variable album: Album = Album(photo = File(path = Path(value = "uploaded.bin")))
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = Port(value = 18103), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return await album.answer(request = request)
+})
+
+variable ran: Result<Nothing, ClientError> = await Client(url = Url(value = "http://127.0.0.1:18103/photo"), sent = sent, downloaded = File(path = Path(value = "downloaded.bin"))).run()
+
+await stop.now()
+
+match await serving {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await album.photo.delete() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match ran {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

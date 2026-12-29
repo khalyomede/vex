@@ -51,7 +51,8 @@ static void change(const char *how, int limit, int user) {
   unlink("leaks");
   if (status || left) printf("exit %d, %lld values alive\n", status, left);
 }
-/* What a file holds, the long text shortened, and who may use it; then what else is there. */
+/* What a file holds, the long text shortened and each 0 shown, and who may use it; then what
+   else is there. */
 static void show(const char *path) {
   char text[4096] = "", *p = text;
   struct stat st;
@@ -60,10 +61,10 @@ static void show(const char *path) {
     printf("  no %s\n", path);
     return;
   }
-  text[fread(text, 1, sizeof text - 1, f)] = 0;
+  const char *end = text + fread(text, 1, sizeof text - 1, f);
   fclose(f);
   printf("  %s, %o, of %d:%d, %s:", path, (unsigned)st.st_mode & 07777, (int)st.st_uid, (int)st.st_gid, st.st_ino == before ? "the same file" : "a new file");
-  for (; *p; p++) {
+  for (; p < end; p++) {
     int times = 0;
     while (strncmp(p, "0123456789abcde ", 16) == 0) p += 16, times++;
     if (times) printf(" [%d times 16 bytes]", times), p--;
@@ -71,6 +72,7 @@ static void show(const char *path) {
       while (*p == '.') p++, times++;
       printf(" [%d dots]", times), p--;
     } else if (*p == '\n') printf("\\n");
+    else if (!*p) printf(" [a 0]");
     else printf("%s%c", p == text ? " " : "", *p);
   }
   printf("\n");
@@ -177,6 +179,29 @@ int main(void) {
     change("create", 512, 0);
     look();
 
+    printf("the same with bytes, which start with a 0\n");
+    prepare("the old text", 0640);
+    change("overwrite bytes", 0, 0);
+    look();
+    prepare("the old text", 0644);
+    change("overwrite bytes", 512, 0);
+    look();
+    if (link("folder/notes.txt", "other/same.txt") != 0) printf("cannot link\n");
+    change("overwrite bytes", 512, 0);
+    look();
+    change("overwrite bytes", 0, 0);
+    look();
+    prepare(text + 100, 0644);
+    change("write bytes", 512, 0);
+    look();
+    put("folder/notes.txt", text, 0644);
+    change("append bytes", 512, 0);
+    look();
+    prepare("", 0644);
+    unlink("folder/notes.txt");
+    change("create bytes", 512, 0);
+    look();
+
     printf("copied, with the same permissions\n");
     prepare("a script", 0751);
     change("copy", 0, 0);
@@ -194,7 +219,9 @@ int main(void) {
     prepare("", 0644);
     if (unlink("folder/notes.txt") != 0 || symlink("/dev/full", "folder/notes.txt") != 0) printf("cannot link\n");
     change("append", 0, 0);
+    change("append bytes", 0, 0);
     change("overwrite", 0, 0);
+    change("overwrite bytes", 0, 0);
     if (unlink("folder/notes.txt") != 0 || symlink("/dev/null", "folder/notes.txt") != 0) printf("cannot link\n");
     change("overwrite", 0, 0);
     if (stat("/dev/null", &st) != 0 || !S_ISCHR(st.st_mode)) printf("/dev/null was replaced\n");

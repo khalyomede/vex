@@ -1,0 +1,20 @@
+platform console
+
+from vex import Bytes
+from vex import File
+from vex import FileCreateError
+from vex import FileWriteError
+from vex import Nothing
+from vex import Path
+from vex import Result
+
+variable file: File = File(path = Path(value = "photo.bin"))
+variable pixels: Bytes = Bytes(value = [255, 216])
+variable text: Result<Nothing, FileCreateError> = await file.create_from_bytes(bytes = "a text")
+variable bytes: Result<Nothing, FileCreateError> = await file.create(content = pixels)
+variable numbers: Result<Nothing, FileWriteError> = await file.append_bytes(bytes = [255, 216])
+variable content: Result<Nothing, FileWriteError> = await file.overwrite_from_bytes(content = pixels)
+variable short: Result<Nothing, FileCreateError> = await file.create_bytes(bytes = pixels)
+variable waiting: Result<Nothing, FileWriteError> = file.append_bytes(bytes = pixels)
+
+return 0

@@ -1,0 +1,62 @@
+platform console
+
+from vex import Bytes
+from vex import File
+from vex import FileCreateError
+from vex import FileDeleteError
+from vex import FileOpenError
+from vex import FileReadError
+from vex import FileWriteError
+from vex import FileWriter
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Result
+from vex import String
+
+union PhotoError {
+    FileCreateError
+    FileDeleteError
+    FileOpenError
+    FileReadError
+    FileWriteError
+    OutputError
+}
+
+type Photo {
+    file: File
+}
+
+async function (photo: Photo) show(): Result<Nothing, PhotoError> {
+    variable bytes: Bytes = try await photo.file.bytes()
+    variable shown: String = bytes.to_hex()
+
+    return await Output.log(message = shown)
+}
+
+// The files of a browser are in its memory: they hold any bytes too.
+async function (photo: Photo) write(): Result<Nothing, PhotoError> {
+    try await photo.file.create_from_bytes(bytes = Bytes(value = [255, 0, 10, 128]))
+    try await photo.show()
+    try await photo.file.append_bytes(bytes = Bytes(value = [0, 200]))
+    try await photo.show()
+    try await photo.file.overwrite_from_bytes(bytes = Bytes(value = [254, 0]))
+    try await photo.show()
+
+    variable writer: FileWriter = try await photo.file.writer()
+
+    try await writer.append_line(line = "é")
+    try await writer.append_bytes(bytes = Bytes(value = [0, 255]))
+    try await writer.append_bytes(bytes = Bytes(value = []))
+    try await photo.show()
+
+    return await photo.file.delete()
+}
+
+variable written: Result<Nothing, PhotoError> = await Photo(file = File(path = Path(value = "photo.bin"))).write()
+
+return match written {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

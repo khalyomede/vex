@@ -77,13 +77,14 @@
    text.to_path(), parts.to_path() and Path.from_parts (a Result, InvalidPathError), with
    join, equals and to_string. File(path =) and Directory(path =) take a Path and never
    fail; their functions are async and give one union of errors each, like
-   FileContentError: content, bytes, create, overwrite, append, exists, copy, move (never
+   FileContentError: content, bytes, create, overwrite, append, the same three for Bytes
+   (create_from_bytes, overwrite_from_bytes, append_bytes), exists, copy, move (never
    onto a file that exists), size (a FileSize, in bytes) and delete;
    files(recursive =), exists, create(parents =) and delete (only an empty folder). In
    the playground, js_of_ocaml keeps them in memory. Line by line: file.lines() gives a
    LineReader (a path and an offset, so it never changes), whose next() gives a Line
    (text(), next()); file.writer() gives a FileWriter, whose append_line(line =) adds a
-   line; its file is closed after its last use.
+   line, and append_bytes(bytes =) Bytes as they are; its file is closed after its last use.
    Input, the console's input a line at a time (stdin; a field under the output in the
    playground): Input.line() gives a Maybe<String>, None once the input ended, and
    Input.lines() an InputReader, read at its first next() and keeping what it read, so it
@@ -3739,10 +3740,14 @@ let methods =
     (T_file, "content", [], T_async (T_result (T_string, T_union "FileContentError")));
     (T_file, "bytes", [], T_async (T_result (T_bytes, T_union "FileReadError")));
     (* Writing: create makes a new file, overwrite replaces the text of one that exists,
-       append adds to its end. None of them does what another does. *)
+       append adds to its end. None of them does what another does. Each has one for Bytes,
+       written as they are. *)
     (T_file, "create", [ ("content", T_string) ], T_async (T_result (T_nothing, T_union "FileCreateError")));
+    (T_file, "create_from_bytes", [ ("bytes", T_bytes) ], T_async (T_result (T_nothing, T_union "FileCreateError")));
     (T_file, "overwrite", [ ("content", T_string) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
+    (T_file, "overwrite_from_bytes", [ ("bytes", T_bytes) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
     (T_file, "append", [ ("content", T_string) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
+    (T_file, "append_bytes", [ ("bytes", T_bytes) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
     (* Whether a file is there now: a folder is not a file. *)
     (T_file, "exists", [], T_async T_boolean);
     (* Never onto a file that exists: a FileAlreadyExistsError instead. *)
@@ -3829,6 +3834,8 @@ let methods =
     (* Adds lines at the end of a file that exists, which stays open until the writer's last use. *)
     (T_file, "writer", [], T_async (T_result (T_file_writer, T_union "FileOpenError")));
     (T_file_writer, "append_line", [ ("line", T_string) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
+    (* The bytes as they are, with no "\n" after them. *)
+    (T_file_writer, "append_bytes", [ ("bytes", T_bytes) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
     (* The console's input, from Input.lines(): a reader reads its line once, at its first
        next(), and keeps it, so each next() on the same reader gives the same line. *)
     (T_input_reader, "next", [], T_async (T_result (T_maybe T_input_line, T_union "InputError")));
@@ -15301,8 +15308,8 @@ let fs_read_line p offset =
             | line -> Some (line, Int64.of_int (pos_in ic))
             | exception End_of_file -> None))
 
-(* A file that exists, open to add lines at its end, until nothing uses the writer: each line
-   is written at once, so nothing waits for the file to be closed. *)
+(* A file that exists, open to add lines or Bytes at its end, until nothing uses the writer:
+   each is written at once, so nothing waits for the file to be closed. *)
 let fs_writer p =
   if fs_is_directory p then Error "NotAFileError"
   else if not (Sys.file_exists p) then Error "FileNotFoundError"
@@ -15317,9 +15324,9 @@ let fs_writer p =
         oc)
   end
 
-let fs_append_line oc line =
+let fs_writer_add oc text =
   fs_try ~not_found:"FileNotFoundError" (fun () ->
-      fs_add (Unix.descr_of_out_channel oc) (line ^ "\n");
+      fs_add (Unix.descr_of_out_channel oc) text;
       (* Used until here: not closed before by the garbage collector. *)
       ignore (Sys.opaque_identity oc))
 
@@ -19483,6 +19490,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   (* Files and folders, on the disk, or in the playground in memory. *)
   and file_method rv m av =
     let text n = match lookup av n with V_string s -> s | _ -> failwith m in
+    let bytes () = match lookup av "bytes" with V_bytes b -> held_text b | _ -> failwith m in
     let done_ = function Ok () -> V_ok V_nothing | Error name -> error name in
     match (rv, m) with
     | V_file p, "content" -> (
@@ -19492,8 +19500,11 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | Error name -> error name)
     | V_file p, "bytes" -> ( match fs_read p with Ok s -> V_ok (v_bytes s) | Error name -> error name)
     | V_file p, "create" -> done_ (fs_create p (text "content"))
+    | V_file p, "create_from_bytes" -> done_ (fs_create p (bytes ()))
     | V_file p, "overwrite" -> done_ (fs_overwrite p (text "content"))
+    | V_file p, "overwrite_from_bytes" -> done_ (fs_overwrite p (bytes ()))
     | V_file p, "append" -> done_ (fs_append p (text "content"))
+    | V_file p, "append_bytes" -> done_ (fs_append p (bytes ()))
     | V_file p, "exists" -> V_bool (Sys.file_exists p && not (fs_is_directory p))
     | V_file p, "copy" -> ( match lookup av "to" with V_file q -> done_ (fs_copy p q) | _ -> failwith m)
     | V_file p, "move" -> ( match lookup av "to" with V_file q -> done_ (fs_move p q) | _ -> failwith m)
@@ -19514,7 +19525,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | Ok (Some _) -> error "NotUtf8TextError"
         | Error name -> error name)
     | V_file p, "writer" -> ( match fs_writer p with Ok oc -> V_ok (V_file_writer oc) | Error name -> error name)
-    | V_file_writer oc, "append_line" -> done_ (fs_append_line oc (text "line"))
+    | V_file_writer oc, "append_line" -> done_ (fs_writer_add oc (text "line" ^ "\n"))
+    | V_file_writer oc, "append_bytes" -> done_ (fs_writer_add oc (bytes ()))
     | V_input_reader node, "next" -> (
         if node.state = Unread then wait_for_line ();
         if node.state = Unread then

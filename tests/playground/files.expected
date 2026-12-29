@@ -1,0 +1,17 @@
+== check ==
+its C
+left: todos 0, errors 0, unused names 0
+== run ==
+ff000a80
+ff000a8000c8
+fe00
+fe00c3a90a00ff
+exit 0
+left: todos 0, errors 0, unused names 0
+== run again ==
+ff000a80
+ff000a8000c8
+fe00
+fe00c3a90a00ff
+exit 0
+left: todos 0, errors 0, unused names 0

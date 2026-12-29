@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Numbers in `Bytes`**: `bytes.integer_at(...)` reads a number written on 2, 4 or 8 bytes, and `number.to_bytes(...)` writes one. The format and the order of the bytes are always said, like `IntegerFormat.Unsigned32` and `ByteOrder.BigEndian`.
 - **Parts of `Bytes`**: `slice` takes one, `position_of` finds one byte or several in a row, `xor` combines two values, and `text.parse_hex()` reads what `to_hex` writes.
 - **`Bytes` put together from many parts**: `append` adds to them in place when nothing else uses them, instead of copying them each time. On a Mac, 800 parts of 64 KB take 6 ms instead of 2.6 s, and 100,000 parts of 10 bytes take 0.7 ms instead of 0.76 s. They grow in place with `--run` and in the playground too.
+- **`Bytes` written to files**, like a photo sent to an `HttpServer`: `file.create_from_bytes(bytes = request.body())`. `overwrite_from_bytes` and `append_bytes` go with it, and a `FileWriter` has an `append_bytes` too. They follow the rules of `create`, `overwrite` and `append`, with the same errors.
 - **SHA-256**: `bytes.to_sha256()` gives the 32 bytes that stand for any data, to see whether it changed. It needs no OpenSSL, and also works in the playground. On a Mac, 64 MB take 0.14 s.
 - **Signatures**: `bytes.to_hmac_sha256(key = ...)` signs a message with a secret key, to check a webhook for example. `equals` on two `Bytes` now always reads them to the end, so its time does not help anyone to guess a signature.
 - **Base64**: `bytes.to_base64(format = ...)` writes any bytes as a text, and `text.parse_base64(format = ...)` reads it. The form is always said: `Base64Format.Standard`, or `Base64Format.Url` for URLs and tokens. Reading skips nothing: a space or a line break is an error. On a Mac, 64 MB take 20 ms each way.
@@ -55,6 +56,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - A parameter that holds a function can be given to a generic function whose call is read at once, by a `match` or a `try`. This did not compile, and the call had to go in a variable first.
+- On a Mac, a text of more than 2 GB can be written to a file. It failed with an `UnknownFileSystemError`.
 - With `vexc --run` and in the playground, sleeps and limits no longer follow the clock of the computer. When it was corrected, they could end too soon or too late. Compiled programs were already right.
 - A WebSocket no longer loses someone who still answers, after a computation longer than `ping_every` kept the program busy. The ping was sent late, and the connection cut without waiting for the answer. The other side now has `ping_every` to answer, counted from the ping.
 

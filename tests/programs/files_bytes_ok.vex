@@ -1,0 +1,176 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import ConversionError
+from vex import File
+from vex import FileContentError
+from vex import FileCreateError
+from vex import FileDeleteError
+from vex import FileOpenError
+from vex import FileReadError
+from vex import FileWriteError
+from vex import FileWriter
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Path
+from vex import Result
+from vex import String
+
+// Bytes written to files as they are: those that are no text, a 0 in the middle, none at all,
+// and each of the 256 there are.
+union StepError {
+    ConversionError
+    FileContentError
+    FileCreateError
+    FileDeleteError
+    FileOpenError
+    FileReadError
+    FileWriteError
+    OutputError
+    OverflowError
+}
+
+// Prints what a step gave: ok, or the error's message.
+async function (label: String) show(result: Result<Nothing, StepError>): Result<Nothing, OutputError> {
+    variable outcome: String = match result {
+        Result.Ok -> "ok"
+        Result.Error(error: StepError) -> error.message()
+    }
+
+    return await Output.log(message = "${label}: ${outcome}")
+}
+
+async function (label: String) show_bytes(result: Result<Bytes, FileReadError>): Result<Nothing, OutputError> {
+    variable outcome: String = match result {
+        Result.Ok(bytes: Bytes) -> {
+            variable shown: String = bytes.to_hex()
+
+            yield "[${shown}]"
+        }
+        Result.Error(error: FileReadError) -> error.message()
+    }
+
+    return await Output.log(message = "${label}: ${outcome}")
+}
+
+async function (label: String) show_text(result: Result<String, FileContentError>): Result<Nothing, OutputError> {
+    variable outcome: String = match result {
+        Result.Ok(text: String) -> "[${text}]"
+        Result.Error(error: FileContentError) -> error.message()
+    }
+
+    return await Output.log(message = "${label}: ${outcome}")
+}
+
+type Photo {
+    file: File
+    pixels: Bytes
+}
+
+// The numbers from count - 1 down to 0, after those given.
+function (photo: Photo) numbers(count: Integer, after: List<Integer>): Result<List<Integer>, OverflowError> {
+    variable next: Integer = try count.minus(value = 1)
+    variable numbers: List<Integer> = after.append(value = next)
+
+    return match next.equals(value = 0) {
+        Boolean.True -> Result.Ok(value = numbers)
+        Boolean.False -> {
+            return again photo.numbers(count = next, after = numbers)
+        }
+    }
+}
+
+async function (photo: Photo) write(): Result<Nothing, StepError> {
+    variable file: File = photo.file
+    variable missing: File = File(path = Path(value = "missing.bin"))
+    variable folder: File = File(path = Path(value = "."))
+    variable orphan: File = File(path = Path(value = "no/folder.bin"))
+    variable none: Bytes = Bytes(value = [])
+
+    try await "create".show(result = await file.create_from_bytes(bytes = photo.pixels))
+    try await "it holds".show_bytes(result = await file.bytes())
+    try await "as a text".show_text(result = await file.content())
+    try await "create again".show(result = await file.create_from_bytes(bytes = none))
+    try await "create in a missing folder".show(result = await orphan.create_from_bytes(bytes = photo.pixels))
+    try await "create where a folder is".show(result = await folder.create_from_bytes(bytes = photo.pixels))
+    try await "append".show(result = await file.append_bytes(bytes = Bytes(value = [0, 1, 0])))
+    try await "append nothing".show(result = await file.append_bytes(bytes = none))
+    try await "append a text".show(result = await file.append(content = "é"))
+    try await "it holds".show_bytes(result = await file.bytes())
+    try await "append to a missing file".show(result = await missing.append_bytes(bytes = photo.pixels))
+    try await "append to a folder".show(result = await folder.append_bytes(bytes = photo.pixels))
+    try await "overwrite".show(result = await file.overwrite_from_bytes(bytes = Bytes(value = [0])))
+    try await "it holds".show_bytes(result = await file.bytes())
+    try await "overwrite with nothing".show(result = await file.overwrite_from_bytes(bytes = none))
+    try await "it holds".show_bytes(result = await file.bytes())
+    try await "overwrite a missing file".show(result = await missing.overwrite_from_bytes(bytes = photo.pixels))
+    try await "overwrite a folder".show(result = await folder.overwrite_from_bytes(bytes = photo.pixels))
+    try await "it is still missing".show_bytes(result = await missing.bytes())
+
+    return await file.delete()
+}
+
+// Lines and bytes, added by the same writer.
+async function (photo: Photo) write_parts(): Result<Nothing, StepError> {
+    variable file: File = photo.file
+
+    try await "create with nothing".show(result = await file.create_from_bytes(bytes = Bytes(value = [])))
+    try await "it holds".show_bytes(result = await file.bytes())
+
+    variable writer: FileWriter = try await file.writer()
+
+    try await "a line".show(result = await writer.append_line(line = "P6"))
+    try await "bytes".show(result = await writer.append_bytes(bytes = photo.pixels))
+    try await "no bytes".show(result = await writer.append_bytes(bytes = Bytes(value = [])))
+    try await "a 0".show(result = await writer.append_bytes(bytes = Bytes(value = [0])))
+    try await "a line".show(result = await writer.append_line(line = ""))
+    try await "it holds".show_bytes(result = await file.bytes())
+
+    return await file.delete()
+}
+
+// Each byte there is, many times: more than what the system takes at once.
+async function (photo: Photo) write_all(): Result<Nothing, StepError> {
+    variable file: File = photo.file
+    variable numbers: List<Integer> = try photo.numbers(count = 256, after = List<Integer>())
+    variable every: Bytes = try Bytes.from_integers(integers = numbers)
+
+    variable many: Bytes = numbers.append(value = 0).aggregate(start = Bytes(value = []), with = function (number: Integer, total: Bytes): Bytes {
+        return total.append(value = every).append(value = every).append(value = every).append(value = every)
+    })
+
+    try await file.create_from_bytes(bytes = every)
+    try await file.append_bytes(bytes = many)
+
+    variable read: Bytes = try await file.bytes()
+    variable same: Boolean = read.equals(value = every.append(value = many))
+    variable length: Integer = read.length()
+
+    try await Output.log(message = "${length} bytes, the same: ${same}")
+    try await file.overwrite_from_bytes(bytes = many)
+
+    variable read_again: Bytes = try await file.bytes()
+    variable still_same: Boolean = read_again.equals(value = many)
+    variable new_length: Integer = read_again.length()
+
+    try await Output.log(message = "${new_length} bytes, the same: ${still_same}")
+
+    return await file.delete()
+}
+
+async function (photo: Photo) run(): Result<Nothing, StepError> {
+    try await photo.write()
+    try await photo.write_parts()
+
+    return await photo.write_all()
+}
+
+return match await Photo(file = File(path = Path(value = "photo.bin")), pixels = Bytes(value = [255, 216, 0, 10, 13, 128])).run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
