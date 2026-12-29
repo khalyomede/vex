@@ -28,6 +28,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 - [Tcp](#tcp)
 - [SQL queries](#sql-queries)
 - [PostgreSQL](#postgresql)
+- [SQLite](#sqlite)
 - [Memory](#memory)
 - [Compiler and generated C](#compiler-and-generated-c)
 - [Tests, documentation and distribution](#tests-documentation-and-distribution)
@@ -336,6 +337,7 @@ All of 2026-12-28. How it works is in the [README](README.md#tcp), and [its spec
 - **Only the library makes a query from a text it was given.** `SqlQuery(...)` and `parse_json<SqlQuery<Book>>()` do not compile: each would be a door for SQL injection.
 - **A change says its table**, `SqlChange<Book>`, so `returning()` checks its columns. A text that changes no table of the program is a `SqlChange<Nothing>`. Replaced: `SqlChange` alone, for which `returning()` could check nothing.
 - **The contract `SqlValue` is for the values of a text**, so a type of the program can be one. Its `to_sql()` gives a `String`. Refused: a union, which your own types could not join, and a `Maybe<String>`, since a missing value is already a `Maybe.None`.
+- **A query keeps the type of each value** (2026-12-29), and a message shows it: `values = ["Integer 150", "String Dune", "Null"]`. SQLite needs it, since `length(title) > '5'` compares a number with a text there, and finds wrong rows. Replaced: texts alone, enough for PostgreSQL, which reads them with the type of the column.
 
 ## PostgreSQL
 
@@ -369,7 +371,25 @@ All of 2026-12-29. [Its spec](spec/0009-postgresql.md) has the rules.
 - **The server is told the limit of the transaction too**, with its setting `idle_in_transaction_session_timeout`, and undoes everything by itself when the program is gone. Its `transaction_timeout` says it better, but came with PostgreSQL 17.
 - **A transaction ended by a deadlock is not run again**: it is a `SqlQueryError`, whose documentation says what to do. Refused: running the function a second time in silence, since it may have done something else than queries.
 - **It is written in Vex**, on `Tcp`, except what lends the connections to the tasks. Values never change in Vex, so this part is in C and in OCaml: `SqlPool` and `SqlPlace`, which programs do not see. A cancelled task then gives its place back by itself.
-- **A program that only writes queries is not checked with the client**: `vexc` reads those files when an import names a `PostgreSql...` type or an error of a database.
+- **A program that only writes queries is not checked with the client**: `vexc` reads the files of each client when an import names one of its types.
+
+## SQLite
+
+All of 2026-12-29. [Its spec](spec/0010-sqlite.md) has the rules.
+
+- **The SQLite of the system**, for compiled programs and for `vexc`, like OpenSSL. Refused: SQLite inside `vexc`. Every program would have the same version, with nothing to install, but compiling it takes much longer than a usual program.
+- **SQLite 3.39 or newer**, since `is_not` writes `is distinct from`, which came with it. Refused: another text for the older ones, since a query has the same text everywhere.
+- **`create` and `open` are two functions**, like those of a `File`. Refused: what SQLite does alone, which is to make an empty database when a name is misspelled.
+- **Dates are texts, in ISO 8601**, which its functions read. An `Instant` always has 6 digits after the seconds, so the order of the texts is the one of time. Refused: numbers, smaller, but nobody can read them in the file, and a number does not say what it counts.
+- **A `Decimal` that SQLite would round is an error**, and nothing is sent. Refused: rounding it without a word, and a text, which keeps every digit but sorts 10 before 9 and cannot be added.
+- **Each value is checked when it is read**, since a column of SQLite can hold anything. Refused: converting, like the text `12` into an `Integer`.
+- **The settings follow PostgreSQL where they change what a query finds**: `like` sees a difference between uppercase and lowercase letters, foreign keys are checked, and a name between `"` is never a text. The order of the texts still differs, and the documentation says so. Refused: an order of our own, which another program that opens the file would not have.
+- **One query at a time for each `Sqlite`**, on a thread apart, so the other tasks go on. Refused: several connections to the same file, since only one can write anyway, and a database in memory has only one.
+- **`within` counts the wait**: for the other queries, and for another program that uses the file. This last one is a `SqliteBusyError`, apart from a `TimeoutError`, since trying again later can work.
+- **A `TimeoutError` means that nothing was changed**: the program waits until SQLite says that it undid the change. A change that ended just in time is a `Result.Ok`.
+- **A transaction starts with `begin immediate`**. Refused: what `begin` does alone, where two programs that both read, then write, can fail in the middle.
+- **It has its own errors and its own `SqliteTransaction`**, so a match has no arm for a password or a network. `SqlTransactionOutcome`, and the errors that both can give, are shared.
+- **The playground has no SQLite**: opening a database stops the program with a message. Refused for now: SQLite compiled for browsers, which every visitor would load.
 
 ## Memory
 
@@ -417,8 +437,8 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 
 The details are in the [specs](spec/README.md). These are the choices already made:
 
-- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it, then [`PostgreSqlConnection`](#postgresql). Next is `Sqlite`, a type of its own. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
-- **`Url`** (0.4, 2026-12-29), after `Sqlite`, in [its spec](spec/0070-url.md): one type for the URL of a request, of a WebSocket and of `origins`, with its scheme as an enumerable. Its functions encode the values, which can change a request today. The wrong scheme does not compile when it is written in the request, and is a `UrlSchemeError` otherwise. Refused: two types, `HttpUrl` and `WebSocketUrl`, with the same functions; a function that only encodes a text, which can be forgotten; and the origin `null`, which any site can make its page send.
+- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it, then [`PostgreSqlConnection`](#postgresql). [`Sqlite`](#sqlite) came last, a type of its own. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
+- **`Url`** (0.4, 2026-12-29), the next item, in [its spec](spec/0070-url.md): one type for the URL of a request, of a WebSocket and of `origins`, with its scheme as an enumerable. Its functions encode the values, which can change a request today. The wrong scheme does not compile when it is written in the request, and is a `UrlSchemeError` otherwise. Refused: two types, `HttpUrl` and `WebSocketUrl`, with the same functions; a function that only encodes a text, which can be forgotten; and the origin `null`, which any site can make its page send.
 - **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
 - **Storing passwords** (2026-12-28) is an item of its own, in [its spec](spec/0066-storing-passwords.md): it needs a function that is slow on purpose, like Argon2id. Refused: SHA-256 for this, which is made to be fast, and making bcrypt texts (2026-12-29), since bcrypt uses little memory and most versions ignore what comes after 72 bytes. Checking the bcrypt texts of a site that moves to Vex can come later, if someone needs it.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.

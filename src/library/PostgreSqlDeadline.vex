@@ -1,0 +1,74 @@
+module vex
+
+from vex import Boolean
+from vex import CertificateError
+from vex import ConnectionBusyError
+from vex import ConnectionLostError
+from vex import ConnectionRefusedError
+from vex import HostNotFoundError
+from vex import Integer
+from vex import InvalidResponseError
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlFailure
+from vex import Result
+from vex import SqlDeadline
+from vex import SqlLoginError
+from vex import SqlQueryError
+from vex import SqlUniqueError
+from vex import TcpError
+from vex import TimeoutError
+from vex import TlsProtocolError
+
+// What PostgreSQL adds to a SqlDeadline.
+
+// What is left for the server, which counts in milliseconds: a little more, so that the
+// program is the one that says it. 0 is no limit, for more than the 24 days it can count.
+function (limit: SqlDeadline) milliseconds(): Integer {
+    variable whole: Integer = match limit.left().to_microseconds().divided_by(value = 1000) {
+        Result.Ok(milliseconds: Integer) -> milliseconds.increased(by = 1)
+        Result.Error -> 1
+    }
+
+    return match whole.is_greater_than(value = 2147483647) {
+        Boolean.True -> 0
+        Boolean.False -> whole
+    }
+}
+
+// Whether this refusal is the one of the server when the time is over: it may say so a moment
+// before the program looks.
+function (limit: SqlDeadline) stopped(error: PostgreSqlFailure): Boolean {
+    return match error {
+        SqlQueryError -> match error.code.equals(value = "57014") {
+            Boolean.True -> limit.is_over()
+            Boolean.False -> Boolean.False
+        }
+        HostNotFoundError -> Boolean.False
+        ConnectionRefusedError -> Boolean.False
+        CertificateError -> Boolean.False
+        TlsProtocolError -> Boolean.False
+        InvalidResponseError -> Boolean.False
+        SqlLoginError -> Boolean.False
+        SqlUniqueError -> Boolean.False
+    }
+}
+
+function (limit: SqlDeadline) stops(error: PostgreSqlExecuteError): Boolean {
+    return match error {
+        TimeoutError -> Boolean.True
+        ConnectionLostError -> Boolean.False
+        PostgreSqlFailure -> limit.stopped(error = error)
+    }
+}
+
+// The errors of a TcpConnection that say how it is used wrongly do not happen here.
+function SqlDeadline.failed(error: TcpError): PostgreSqlExecuteError {
+    return match error {
+        TimeoutError -> error
+        ConnectionLostError -> error
+        ConnectionBusyError -> ConnectionLostError(message = error.message())
+        ResponseTooLargeError -> ConnectionLostError(message = error.message())
+        NegativeLengthError -> ConnectionLostError(message = error.message())
+        ConversionError -> ConnectionLostError(message = error.message())
+    }
+}

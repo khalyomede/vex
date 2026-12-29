@@ -1,0 +1,84 @@
+module vex
+
+from vex import Boolean
+from vex import Error
+from vex import Nothing
+from vex import Result
+from vex import SqlDeadline
+from vex import SqlTransactionEndedError
+from vex import SqliteAnswer
+from vex import SqliteExecuteError
+from vex import SqliteFile
+from vex import SqliteRefusal
+from vex import SqliteRequest
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+from vex import SqliteTurn
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+// Not importable. What one query of a Sqlite does, or one transaction, and how long it has.
+type SqliteClient {
+    file: SqliteFile
+    limit: SqlDeadline
+}
+
+// Nothing is ever changed by a query that failed, whatever the error is.
+async function (client: SqliteClient) ask(request: SqliteRequest): Result<SqliteAnswer, SqliteExecuteError> {
+    variable answer: SqliteAnswer = await request.ask(file = client.file, within = client.limit.left())
+    variable limit: String = client.limit.written()
+
+    match answer.code().equals(value = 0) {
+        Boolean.True -> {
+            return Result.Ok(value = answer)
+        }
+        Boolean.False -> Nothing
+    }
+
+    variable late: String = match request.reads_rows {
+        Boolean.True -> "The query did not end within ${limit}, so it was cancelled."
+        Boolean.False -> "The change did not end within ${limit}, so it was cancelled, and nothing was changed."
+    }
+
+    return Result.Error(value = SqliteRefusal(answer = answer, limit = limit).to_error(outcome = "this query did not run", late = late))
+}
+
+// The function given runs as a task, so that it stops when the time is over. `commits` says
+// whether what it gave asks for a commit. The turn is held here: when this task is cancelled,
+// the runtime undoes the transaction.
+async function (client: SqliteClient) transaction<Given>(with: async function (transaction: SqliteTransaction): Result<Given, SqliteTransactionError>, commits: function (given: Result<Given, SqliteTransactionError>): Boolean): Result<Given, SqliteTransactionError> {
+    variable turn: SqliteTurn = client.file.turn()
+    variable begun: SqliteAnswer = await turn.begin(within = client.limit.left())
+    variable limit: String = client.limit.written()
+
+    match begun.code().equals(value = 0) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = SqliteRefusal(answer = begun, limit = limit).to_error(outcome = "the transaction did not start", late = "The transaction did not start within ${limit}."))
+        }
+    }
+
+    variable transaction: SqliteTransaction = SqliteTransaction(file = turn.file(), limit = client.limit)
+    variable running: Task<Result<Given, SqliteTransactionError>> = spawn with(transaction = transaction)
+    variable given: Result<Given, SqliteTransactionError> = match await running(within = client.limit.left()) {
+        Result.Ok(given: Result<Given, SqliteTransactionError>) -> given
+        Result.Error -> Result.Error(value = client.limit.transaction_late())
+    }
+    variable ended: SqliteAnswer = await turn.end(commits = commits(given = given), within = client.limit.left())
+
+    return match ended.code().equals(value = 0) {
+        Boolean.True -> given
+        Boolean.False -> Result.Error(value = client.not_committed(answer = ended))
+    }
+}
+
+function (client: SqliteClient) not_committed(answer: SqliteAnswer): SqliteTransactionError {
+    variable late: TimeoutError = client.limit.transaction_late()
+    variable limit: String = client.limit.written()
+
+    return match answer.code().equals(value = -4) {
+        Boolean.True -> SqlTransactionEndedError(reason = "An error or a cancelled query ended the transaction before its commit, so everything is undone.")
+        Boolean.False -> SqliteRefusal(answer = answer, limit = limit).to_error(outcome = "everything is undone", late = late.message())
+    }
+}

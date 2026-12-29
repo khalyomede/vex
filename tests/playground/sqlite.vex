@@ -1,0 +1,21 @@
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import SqlChange
+from vex import Sqlite
+from vex import SqliteExecuteError
+
+variable database: Sqlite = Sqlite.in_memory()
+variable change: SqlChange<Nothing> = SqlChange.from_text(sql = "create table books (title text)", values = [])
+
+return match await database.execute(change = change, within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+    Result.Ok -> 0
+    Result.Error(error: SqliteExecuteError) -> match await Output.log(message = error.message()) {
+        Result.Ok -> 1
+        Result.Error -> 2
+    }
+}

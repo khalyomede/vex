@@ -1,0 +1,9 @@
+== check ==
+its C
+left: todos 0, errors 0, unused names 0
+== run ==
+The playground has no SQLite: a database cannot be opened, in a file or in memory. Run this program with vexc on your computer.
+left: todos 0, errors 0, unused names 0
+== run again ==
+The playground has no SQLite: a database cannot be opened, in a file or in memory. Run this program with vexc on your computer.
+left: todos 0, errors 0, unused names 0

@@ -1,0 +1,51 @@
+module vex
+
+from vex import Boolean
+from vex import Duration
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import SqlChange
+from vex import SqlDeadline
+from vex import SqlQuery
+from vex import SqlRowError
+from vex import SqliteAnswer
+from vex import SqliteColumn
+from vex import SqliteFile
+from vex import SqliteRequest
+from vex import SqliteRow
+from vex import SqliteRows
+from vex import SqliteStep
+from vex import SqliteTransactionError
+
+// Several queries that all happen, or none. Meanwhile, the other queries of the database wait.
+type SqliteTransaction {
+    file: SqliteFile
+    limit: SqlDeadline
+}
+
+// The compiler gives the columns and to_row, as for a Sqlite.
+async function (transaction: SqliteTransaction) query<Row>(query: SqlQuery<Row>, within: Duration, columns: List<SqliteColumn>, to_row: function (cells: SqliteRow): Result<Row, SqlRowError>): Result<List<Row>, SqliteTransactionError> {
+    variable request: SqliteRequest = SqliteRequest(text = query.text, values = query.values, reads_rows = Boolean.True)
+    variable step: SqliteStep = SqliteStep(transaction = transaction, limit = SqlDeadline.starting(within = within))
+    variable answer: SqliteAnswer = try await step.ask(request = request)
+    variable read: Result<List<Row>, SqlRowError> = SqliteRows(answer = answer).read(columns = columns, to_row = to_row)
+
+    return match read {
+        Result.Ok(rows: List<Row>) -> Result.Ok(value = rows)
+        Result.Error(error: SqlRowError) -> {
+            transaction.file.spoil()
+
+            return Result.Error(value = error)
+        }
+    }
+}
+
+async function (transaction: SqliteTransaction) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, SqliteTransactionError> {
+    variable request: SqliteRequest = SqliteRequest(text = change.text, values = change.values, reads_rows = Boolean.False)
+    variable step: SqliteStep = SqliteStep(transaction = transaction, limit = SqlDeadline.starting(within = within))
+    variable answer: SqliteAnswer = try await step.ask(request = request)
+
+    return Result.Ok(value = answer.changed())
+}

@@ -1,0 +1,847 @@
+platform console
+
+// Written by tools/checks/queries.py: change what it reads instead.
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Duration
+from vex import DurationUnit
+from vex import Float
+from vex import Instant
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Month
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import SqlChange
+from vex import SqlDirection
+from vex import SqlQuery
+from vex import SqlTable
+from vex import SqlValue
+from vex import Sqlite
+from vex import SqliteExecuteError
+from vex import SqliteQueryError
+from vex import String
+from vex import Time
+
+type Book {
+    id: Integer
+    title: String
+    subtitle: Maybe<String>
+    pages: Integer sql "page_count"
+    price: Decimal
+}
+
+type BookTitle {
+    id: Integer
+    title: String
+}
+
+type BookSize {
+    pages: Integer
+    title: String
+}
+
+type NamedSize {
+    pages: Integer sql "page_count"
+}
+
+type NewBook {
+    title: String
+    subtitle: Maybe<String>
+    pages: Integer
+    price: Decimal
+}
+
+type Loan {
+    id: Integer
+    copy: Bytes
+    rate: Float
+    fee: Maybe<Decimal>
+    returned: Boolean
+    due: Date
+    opens: Maybe<Time>
+    printed: DateTime
+    lent_at: Instant
+}
+
+type LoanNumber {
+    id: Integer
+}
+
+type Order {
+    group: Integer
+    quoted: Maybe<Integer> sql "a' b"
+}
+
+type Isbn implements SqlValue {
+    digits: String
+}
+
+function (isbn: Isbn) to_sql(): String {
+    return isbn.digits
+}
+
+enumerable Genre implements SqlValue {
+    Novel
+    Poem
+}
+
+function (genre: Genre) to_sql(): String {
+    return match genre {
+        Genre.Novel -> "novel"
+        Genre.Poem -> "poem"
+    }
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable loans: SqlTable<Loan> = SqlTable(name = "loans")
+variable orders: SqlTable<Order> = SqlTable(name = "order")
+
+variable lent_at: Instant = match "2026-12-28T09:30:00.25Z".to_instant() {
+    Result.Ok(instant: Instant) -> instant
+    Result.Error -> Clock.now()
+}
+
+variable copy: Bytes = Bytes(value = [0, 92, 255])
+variable due: Date = Date(year = 2027, month = Month.January, day = 31)
+variable opens: Time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
+variable printed: DateTime = DateTime(date = due, time = opens)
+
+type Database {
+    connection: Sqlite
+    limit: Duration
+}
+
+async function (database: Database) reset(): Result<Integer, SqliteExecuteError> {
+    variable step_0: SqlChange<Nothing> = SqlChange.from_text(sql = """
+        drop table if exists books
+        """, values = [])
+
+    variable step_1: SqlChange<Nothing> = SqlChange.from_text(sql = """
+        drop table if exists loans
+        """, values = [])
+
+    variable step_2: SqlChange<Nothing> = SqlChange.from_text(sql = """
+        drop table if exists "order"
+        """, values = [])
+
+    variable step_3: SqlChange<Nothing> = SqlChange.from_text(sql = """
+        create table books (
+            id integer primary key,
+            title text not null,
+            subtitle text,
+            page_count integer not null,
+            price numeric not null
+        )
+        """, values = [])
+
+    variable step_4: SqlChange<Nothing> = SqlChange.from_text(sql = """
+        insert into books (title, subtitle, page_count, price) values
+            ('Dune', null, 612, 12.50),
+            ('Notes', 'Draft', 150, 5.00),
+            ('Under 100%_!', 'Dreams', 201, 9.99),
+            ('1000 days', 'draft', 90, 10.50)
+        """, values = [])
+
+    variable step_5: SqlChange<Nothing> = SqlChange.from_text(sql = """
+        create table loans (
+            id integer primary key,
+            copy blob not null,
+            rate real not null,
+            fee numeric,
+            returned integer not null,
+            due text not null,
+            opens text,
+            printed text not null,
+            lent_at text not null
+        )
+        """, values = [])
+
+    variable step_6: SqlChange<Nothing> = SqlChange.from_text(sql = """
+        insert into loans values
+            (1, x'005cff', 0.5, null, 0, '2027-01-31', '09:30:00', '2027-01-31T09:30:00', '2026-12-28T09:30:00.250000Z'),
+            (3, x'005cff', 0.5, 3.00, 0, '2027-01-31', '09:30:00', '2027-01-31T09:30:00', '2026-12-28T09:30:00.250000Z')
+        """, values = [])
+
+    variable step_7: SqlChange<Nothing> = SqlChange.from_text(sql = """
+        create table "order" ("group" integer not null, "a' b" integer)
+        """, values = [])
+
+    variable step_8: SqlChange<Nothing> = SqlChange.from_text(sql = """
+        insert into "order" values (1, null), (1, 7), (2, 1)
+        """, values = [])
+
+    variable count_0: Integer = try await database.connection.execute(change = step_0, within = database.limit)
+    variable count_1: Integer = try await database.connection.execute(change = step_1, within = database.limit)
+    variable count_2: Integer = try await database.connection.execute(change = step_2, within = database.limit)
+    variable count_3: Integer = try await database.connection.execute(change = step_3, within = database.limit)
+    variable count_4: Integer = try await database.connection.execute(change = step_4, within = database.limit)
+    variable count_5: Integer = try await database.connection.execute(change = step_5, within = database.limit)
+    variable count_6: Integer = try await database.connection.execute(change = step_6, within = database.limit)
+    variable count_7: Integer = try await database.connection.execute(change = step_7, within = database.limit)
+
+    return await database.connection.execute(change = step_8, within = database.limit)
+}
+
+variable limit: Duration = Duration(value = 10, unit = DurationUnit.Seconds)
+variable database: Database = Database(connection = Sqlite.in_memory(), limit = limit)
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_0: SqlQuery<BookTitle> = books.where(condition = books.pages.is_greater_than(value = 150)).order_by(column = books.pages, direction = SqlDirection.Descending).limit(value = 1).select()
+
+variable answer_0: String = match await database.connection.query(query = query_0, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== the largest book: ${answer_0}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_1: SqlQuery<Book> = books.select()
+
+variable answer_1: String = match await database.connection.query(query = query_1, within = limit) {
+    Result.Ok(rows: List<Book>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== a whole table: ${answer_1}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_2: SqlQuery<BookSize> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable answer_2: String = match await database.connection.query(query = query_2, within = limit) {
+    Result.Ok(rows: List<BookSize>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== a column with another name, given as the field: ${answer_2}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_3: SqlQuery<NamedSize> = books.order_by(column = books.pages, direction = SqlDirection.Ascending).select()
+
+variable answer_3: String = match await database.connection.query(query = query_3, within = limit) {
+    Result.Ok(rows: List<NamedSize>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== a column with another name, that the row names too: ${answer_3}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_4: SqlQuery<BookTitle> = books.order_by(column = books.subtitle, direction = SqlDirection.Ascending).order_by(column = books.id, direction = SqlDirection.Descending).select()
+
+variable answer_4: String = match await database.connection.query(query = query_4, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== missing values last, ascending: ${answer_4}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_5: SqlQuery<BookTitle> = books.where(condition = books.id.is_less_than(value = 100)).order_by(column = books.subtitle, direction = SqlDirection.Descending).order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable answer_5: String = match await database.connection.query(query = query_5, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== missing values last, descending: ${answer_5}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_6: SqlQuery<BookTitle> = books.where(condition = books.title.is(value = "Dune")).select()
+
+variable answer_6: String = match await database.connection.query(query = query_6, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== is: ${answer_6}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_7: SqlQuery<BookTitle> = books.where(condition = books.subtitle.is(value = Maybe.Some(value = "Draft"))).select()
+
+variable answer_7: String = match await database.connection.query(query = query_7, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== is, on a column that can be missing: ${answer_7}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_8: SqlQuery<BookTitle> = books.where(condition = books.subtitle.is(value = Maybe.None)).select()
+
+variable answer_8: String = match await database.connection.query(query = query_8, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== is missing: ${answer_8}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_9: SqlQuery<BookTitle> = books.where(condition = books.title.is_not(value = "Dune")).select()
+
+variable answer_9: String = match await database.connection.query(query = query_9, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== is not: ${answer_9}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_10: SqlQuery<BookTitle> = books.where(condition = books.subtitle.is_not(value = Maybe.Some(value = "Draft"))).select()
+
+variable answer_10: String = match await database.connection.query(query = query_10, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== is not, on a column that can be missing: ${answer_10}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_11: SqlQuery<BookTitle> = books.where(condition = books.subtitle.is_not(value = Maybe.None)).select()
+
+variable answer_11: String = match await database.connection.query(query = query_11, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== is not missing: ${answer_11}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_12: SqlQuery<BookTitle> = books.where(condition = books.pages.is_less_than(value = 300)).select()
+
+variable answer_12: String = match await database.connection.query(query = query_12, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== is less than: ${answer_12}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_13: SqlQuery<BookTitle> = books.where(condition = books.pages.is_between(minimum = 200, maximum = 612)).select()
+
+variable answer_13: String = match await database.connection.query(query = query_13, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== is between: ${answer_13}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_14: SqlQuery<BookTitle> = books.where(condition = books.title.contains(value = "un")).select()
+
+variable answer_14: String = match await database.connection.query(query = query_14, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== contains: ${answer_14}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_15: SqlQuery<BookTitle> = books.where(condition = books.title.contains(value = "100%_!")).select()
+
+variable answer_15: String = match await database.connection.query(query = query_15, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== contains plain characters: ${answer_15}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_16: SqlQuery<BookTitle> = books.where(condition = books.subtitle.starts_with(value = "Dr")).select()
+
+variable answer_16: String = match await database.connection.query(query = query_16, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== starts with: ${answer_16}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_17: SqlQuery<BookTitle> = books.where(condition = books.pages.is_greater_than(value = 200).and(value = books.title.is(value = "Dune").or(value = books.subtitle.is(value = Maybe.None)))).select()
+
+variable answer_17: String = match await database.connection.query(query = query_17, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== and, or: ${answer_17}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_18: SqlQuery<BookTitle> = books.where(condition = books.id.is(value = 1).or(value = books.id.is(value = 2))).where(condition = books.pages.is_between(minimum = 1, maximum = 300)).where(condition = books.price.is_less_than(value = Decimal(value = 10.50))).select()
+
+variable answer_18: String = match await database.connection.query(query = query_18, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== several where: ${answer_18}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_19: SqlQuery<BookTitle> = books.where(condition = books.title.is(value = "'; drop table books; --")).select()
+
+variable answer_19: String = match await database.connection.query(query = query_19, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== a value is never a part of the query: ${answer_19}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_20: SqlQuery<Order> = orders.where(condition = orders.group.is(value = 1)).order_by(column = orders.quoted, direction = SqlDirection.Ascending).select()
+
+variable answer_20: String = match await database.connection.query(query = query_20, within = limit) {
+    Result.Ok(rows: List<Order>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== names that SQL uses, or with quotes: ${answer_20}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_21: SqlChange<Book> = books.insert(row = NewBook(title = "Emma", subtitle = Maybe.None, pages = 474, price = Decimal(value = 8.00)))
+
+variable answer_21: String = match await database.connection.execute(change = query_21, within = limit) {
+    Result.Ok(count: Integer) -> "changed ${count}"
+    Result.Error(error: SqliteExecuteError) -> error.message()
+}
+
+match await Output.log(message = "== insert: ${answer_21}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable after_21: SqlQuery<Book> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable left_21: String = match await database.connection.query(query = after_21, within = limit) {
+    Result.Ok(rows: List<Book>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "then books: ${left_21}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_22: SqlQuery<BookTitle> = books.insert(row = NewBook(title = "Emma", subtitle = Maybe.Some(value = "Draft"), pages = 474, price = Decimal(value = 8.00))).returning()
+
+variable answer_22: String = match await database.connection.query(query = query_22, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== insert, then read what the server made: ${answer_22}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable after_22: SqlQuery<Book> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable left_22: String = match await database.connection.query(query = after_22, within = limit) {
+    Result.Ok(rows: List<Book>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "then books: ${left_22}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_23: SqlChange<Book> = books.where(condition = books.title.is(value = "Dune")).set(column = books.pages, value = 604).set(column = books.subtitle, value = Maybe.None).update()
+
+variable answer_23: String = match await database.connection.execute(change = query_23, within = limit) {
+    Result.Ok(count: Integer) -> "changed ${count}"
+    Result.Error(error: SqliteExecuteError) -> error.message()
+}
+
+match await Output.log(message = "== update: ${answer_23}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable after_23: SqlQuery<Book> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable left_23: String = match await database.connection.query(query = after_23, within = limit) {
+    Result.Ok(rows: List<Book>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "then books: ${left_23}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_24: SqlQuery<BookSize> = books.where(condition = books.pages.is_less_than(value = 300)).set(column = books.subtitle, value = Maybe.Some(value = "Short")).update().returning()
+
+variable answer_24: String = match await database.connection.query(query = query_24, within = limit) {
+    Result.Ok(rows: List<BookSize>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== update, then read the rows: ${answer_24}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable after_24: SqlQuery<Book> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable left_24: String = match await database.connection.query(query = after_24, within = limit) {
+    Result.Ok(rows: List<Book>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "then books: ${left_24}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_25: SqlChange<Book> = books.where(condition = books.id.is(value = 2)).delete()
+
+variable answer_25: String = match await database.connection.execute(change = query_25, within = limit) {
+    Result.Ok(count: Integer) -> "changed ${count}"
+    Result.Error(error: SqliteExecuteError) -> error.message()
+}
+
+match await Output.log(message = "== delete: ${answer_25}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable after_25: SqlQuery<Book> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable left_25: String = match await database.connection.query(query = after_25, within = limit) {
+    Result.Ok(rows: List<Book>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "then books: ${left_25}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_26: SqlQuery<BookTitle> = books.where(condition = books.id.is(value = 2)).delete().returning()
+
+variable answer_26: String = match await database.connection.query(query = query_26, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== delete, then read the rows: ${answer_26}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable after_26: SqlQuery<Book> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable left_26: String = match await database.connection.query(query = after_26, within = limit) {
+    Result.Ok(rows: List<Book>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "then books: ${left_26}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_27: SqlChange<Book> = books.delete_all()
+
+variable answer_27: String = match await database.connection.execute(change = query_27, within = limit) {
+    Result.Ok(count: Integer) -> "changed ${count}"
+    Result.Error(error: SqliteExecuteError) -> error.message()
+}
+
+match await Output.log(message = "== delete all: ${answer_27}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable after_27: SqlQuery<Book> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable left_27: String = match await database.connection.query(query = after_27, within = limit) {
+    Result.Ok(rows: List<Book>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "then books: ${left_27}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_28: SqlQuery<LoanNumber> = loans.insert(row = Loan(id = 2, copy = copy, rate = 0.1, fee = Maybe.Some(value = Decimal(value = 2.50)), returned = Boolean.True, due = due, opens = Maybe.Some(value = opens), printed = printed, lent_at = lent_at)).returning()
+
+variable answer_28: String = match await database.connection.query(query = query_28, within = limit) {
+    Result.Ok(rows: List<LoanNumber>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== every type, written: ${answer_28}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable after_28: SqlQuery<Book> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable left_28: String = match await database.connection.query(query = after_28, within = limit) {
+    Result.Ok(rows: List<Book>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "then books: ${left_28}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_29: SqlQuery<LoanNumber> = loans.where(condition = loans.copy.is(value = copy)).where(condition = loans.rate.is_greater_than(value = -1.5)).where(condition = loans.fee.is_not(value = Maybe.Some(value = Decimal(value = 3.00)))).where(condition = loans.returned.is(value = Boolean.False)).where(condition = loans.due.is_between(minimum = due, maximum = due)).where(condition = loans.opens.is(value = Maybe.Some(value = opens))).where(condition = loans.printed.is(value = printed)).where(condition = loans.lent_at.is(value = lent_at)).select()
+
+variable answer_29: String = match await database.connection.query(query = query_29, within = limit) {
+    Result.Ok(rows: List<LoanNumber>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== every type, compared: ${answer_29}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_30: SqlQuery<BookTitle> = SqlQuery.from_text(sql = "select id, title from books where title in ($1, $2, $3) and cast($4 as text) is null and $5 = 0.5", values = [Isbn(digits = "Dune"), Genre.Poem, Maybe.Some(value = Isbn(digits = "Notes")), Maybe.None, 0.5])
+
+variable answer_30: String = match await database.connection.query(query = query_30, within = limit) {
+    Result.Ok(rows: List<BookTitle>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "== a text, with every kind of value: ${answer_30}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+match await database.reset() {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable query_31: SqlChange<Nothing> = SqlChange.from_text(sql = "update books set price = price * 2 where id = $1", values = [1])
+
+variable answer_31: String = match await database.connection.execute(change = query_31, within = limit) {
+    Result.Ok(count: Integer) -> "changed ${count}"
+    Result.Error(error: SqliteExecuteError) -> error.message()
+}
+
+match await Output.log(message = "== a text that changes rows: ${answer_31}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable after_31: SqlQuery<Book> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()
+
+variable left_31: String = match await database.connection.query(query = after_31, within = limit) {
+    Result.Ok(rows: List<Book>) -> rows.to_json()
+    Result.Error(error: SqliteQueryError) -> error.message()
+}
+
+match await Output.log(message = "then books: ${left_31}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0

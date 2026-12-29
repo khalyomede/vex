@@ -1,0 +1,134 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import Error
+from vex import File
+from vex import FileDeleteError
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OverflowError
+from vex import Path
+from vex import Result
+from vex import SqlChange
+from vex import SqlTable
+from vex import Sqlite
+from vex import SqliteExecuteError
+from vex import SqliteOpenError
+from vex import SqliteQueryError
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+from vex import String
+
+type Number {
+    number: Integer
+}
+
+type Trial {
+    database: Sqlite
+    numbers: SqlTable<Number>
+    within: Duration
+}
+
+union TrialError {
+    SqliteQueryError
+    SqliteTransactionError
+    SqliteOpenError
+    OverflowError
+    FileDeleteError
+    RowsError
+}
+
+type RowsError implements Error {
+    rounds: Integer
+}
+
+function (error: RowsError) message(): String {
+    return "The rows are not the ones that were written, ${error.rounds} rounds before the end."
+}
+
+function (trial: Trial) opened(database: Sqlite): Trial {
+    return Trial(database = database, numbers = trial.numbers, within = trial.within)
+}
+
+async function (trial: Trial) prepare(): Result<Integer, SqliteExecuteError> {
+    return await trial.database.execute(change = SqlChange.from_text(sql = "create table numbers (number integer not null)", values = []), within = trial.within)
+}
+
+// A change, a transaction and a query in each round, on the same database.
+async function (trial: Trial) uses(rounds: Integer, total: Integer): Result<Integer, TrialError> {
+    match rounds.equals(value = 0) {
+        Boolean.True -> {
+            return Result.Ok(value = total)
+        }
+        Boolean.False -> Nothing
+    }
+
+    variable left: Integer = try rounds.minus(value = 1)
+    variable deleted: Integer = try await trial.database.execute(change = trial.numbers.delete_all(), within = trial.within)
+
+    variable added: Integer = try await trial.database.commit_all(within = trial.within, with = async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError> {
+        return await transaction.execute(change = trial.numbers.insert(row = Number(number = rounds)), within = trial.within)
+    })
+
+    variable rows: List<Number> = try await trial.database.query(query = trial.numbers.select(), within = trial.within)
+
+    match rows.equals(value = [Number(number = rounds)]) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Error(value = RowsError(rounds = left))
+        }
+    }
+
+    variable sum: Integer = try total.plus(value = added)
+
+    return again await trial.uses(rounds = left, total = try sum.plus(value = deleted))
+}
+
+// Another database in each round: its file is closed, and its thread ends.
+async function (trial: Trial) opens(rounds: Integer): Result<Integer, TrialError> {
+    match rounds.equals(value = 0) {
+        Boolean.True -> {
+            return Result.Ok(value = 0)
+        }
+        Boolean.False -> Nothing
+    }
+
+    variable left: Integer = try rounds.minus(value = 1)
+    variable in_file: Sqlite = try await Sqlite.open(path = Path(value = "numbers.db"))
+    variable last: Integer = try await trial.opened(database = in_file).uses(rounds = 1, total = 0)
+    variable in_memory: Trial = trial.opened(database = Sqlite.in_memory())
+    variable created: Integer = try await in_memory.prepare()
+
+    return again await trial.opens(rounds = left)
+}
+
+async function (trial: Trial) run(): Result<Integer, TrialError> {
+    variable created: Integer = try await trial.prepare()
+    variable total: Integer = try await trial.uses(rounds = 1500, total = created)
+    variable file: Sqlite = try await Sqlite.create(path = Path(value = "numbers.db"))
+    variable prepared: Integer = try await trial.opened(database = file).prepare()
+    variable opened: Integer = try await trial.opens(rounds = 300)
+    variable deleted: Nothing = try await File(path = Path(value = "numbers.db")).delete()
+
+    return Result.Ok(value = total)
+}
+
+variable trial: Trial = Trial(
+    database = Sqlite.in_memory(),
+    numbers = SqlTable(name = "numbers"),
+    within = Duration(value = 20, unit = DurationUnit.Seconds)
+)
+
+variable said: String = match await trial.run() {
+    Result.Ok(total: Integer) -> "${total} rows changed"
+    Result.Error(error: TrialError) -> error.message()
+}
+
+return match await Output.log(message = said) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -10,10 +10,10 @@ from vex import PostgreSqlAnswer
 from vex import PostgreSqlEnd
 from vex import PostgreSqlExecuteError
 from vex import PostgreSqlFailure
-from vex import PostgreSqlLimit
 from vex import PostgreSqlSession
 from vex import PostgreSqlTransaction
 from vex import Result
+from vex import SqlDeadline
 from vex import SqlPlace
 from vex import SqlPool
 from vex import SqlTransactionEndedError
@@ -30,7 +30,7 @@ type PostgreSqlEnding {
 // the server then undoes it too.
 async function (ending: PostgreSqlEnding) finished(commits: Boolean): PostgreSqlEnd {
     variable turns: SqlPool = ending.transaction.turns
-    variable limit: PostgreSqlLimit = ending.transaction.limit
+    variable limit: SqlDeadline = ending.transaction.limit
     variable place: SqlPlace = match await turns.take(within = limit.left()) {
         Result.Ok(place: SqlPlace) -> place
         Result.Error -> {

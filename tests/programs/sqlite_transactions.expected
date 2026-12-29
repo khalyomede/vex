@@ -1,0 +1,33 @@
+a commit: kept, with 1
+a commit: then [Dune]
+a rollback: undone, with a reason
+a rollback: then [Dune]
+an error: SqlUniqueError of books.title: UNIQUE constraint failed: books.title
+an error: then [Dune]
+the same title: SqlUniqueError of books.title: UNIQUE constraint failed: books.title
+the same title: then [Dune]
+going on: inserted 1 | SqlUniqueError of books.title: UNIQUE constraint failed: books.title | SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+going on: SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+going on: then [Dune]
+a bad row: inserted 1 | SqlRowError: The column number holds a text in a row, which cannot be read into the type Integer. | SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+a bad row: SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+a bad row: then [Dune]
+three tasks: inserted 1 | inserted 1 | inserted 1
+with a short limit: then [Other queries used the database for 50 milliseconds, so this query did not run.]
+outside: still waits
+three tasks: kept, [{"number":4}]
+three tasks: then [Dune, a, b, c]
+one in another: kept, inserted 1, and the other one: TimeoutError: Other queries used the database for 50 milliseconds, so the transaction did not start.
+too long: TimeoutError: The transaction did not end within 50 milliseconds, so everything is undone.
+too long: then [Dune, a, b, c, outer]
+a query too long: SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+a query too long: then [Dune, a, b, c, outer]
+both: TimeoutError: The transaction did not end within 50 milliseconds, so everything is undone.
+a cancelled query: inserted 1 | cancelled | SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+a cancelled query: SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+a cancelled query: then [Dune, a, b, c, outer]
+a cancelled transaction: cancelled
+a cancelled transaction: then [Dune, a, b, c, outer]
+used after its end: SqlTransactionEndedError: The transaction is over, so nothing more runs in it.
+used after its end: then [Dune, a, b, c, outer]
+exit 0

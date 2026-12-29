@@ -1,0 +1,20 @@
+module vex
+
+from vex import Boolean
+from vex import Duration
+from vex import List
+from vex import SqliteAnswer
+from vex import SqliteFile
+from vex import String
+
+// Not importable. What a file is asked: a text, and the values of its $1, $2, each with its
+// type (see SqlParameter): SQLite would compare a number with a text, and find them different.
+type SqliteRequest {
+    text: String
+    values: List<String>
+    reads_rows: Boolean
+}
+
+async function (request: SqliteRequest) ask(file: SqliteFile, within: Duration): SqliteAnswer {
+    return await file.run(text = request.text, values = request.values, keeps_rows = request.reads_rows, within = within)
+}

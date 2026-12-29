@@ -8,13 +8,13 @@ from vex import Nothing
 from vex import PostgreSqlBytes
 from vex import PostgreSqlConnection
 from vex import PostgreSqlExecuteError
-from vex import PostgreSqlLimit
 from vex import PostgreSqlMessage
 from vex import PostgreSqlReader
 from vex import PostgreSqlScram
 from vex import Result
 from vex import Secret
 from vex import Set
+from vex import SqlDeadline
 from vex import SqlLoginError
 from vex import String
 from vex import TcpConnection
@@ -49,7 +49,7 @@ function PostgreSqlLogin.start(connection: PostgreSqlConnection): Bytes {
 }
 
 // Goes on until the server is ready for a query.
-async function (login: PostgreSqlLogin) finished(limit: PostgreSqlLimit): Result<TcpConnection, PostgreSqlExecuteError> {
+async function (login: PostgreSqlLogin) finished(limit: SqlDeadline): Result<TcpConnection, PostgreSqlExecuteError> {
     variable next: Maybe<PostgreSqlMessage> = try login.reader.message()
     variable message: PostgreSqlMessage = match next {
         Maybe.Some(message: PostgreSqlMessage) -> message
@@ -99,7 +99,7 @@ async function (login: PostgreSqlLogin) finished(limit: PostgreSqlLimit): Result
     match await after.connection.send(bytes = answer, within = limit.left()) {
         Result.Ok -> Nothing
         Result.Error(error: TcpError) -> {
-            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+            return Result.Error(value = SqlDeadline.failed(error = error))
         }
     }
 

@@ -1,0 +1,72 @@
+module vex
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import SqlQueryError
+from vex import SqlUniqueError
+from vex import SqliteAnswer
+from vex import SqliteBusyError
+from vex import SqliteExecuteError
+from vex import String
+from vex import TimeoutError
+
+// Not importable. An answer that is an error, and the limit of what was asked, for the message.
+type SqliteRefusal {
+    answer: SqliteAnswer
+    limit: String
+}
+
+// The codes below 0 are those of the runtime: see sqlite.c. The others are those of SQLite.
+// `outcome` says what became of what was asked when it did not run.
+function (refusal: SqliteRefusal) to_error(outcome: String, late: String): SqliteExecuteError {
+    variable code: Integer = refusal.answer.code()
+    variable reason: String = refusal.answer.reason()
+    variable limit: String = refusal.limit
+
+    match code.equals(value = -1) {
+        Boolean.True -> {
+            return TimeoutError(message = "Other queries used the database for ${limit}, so ${outcome}.")
+        }
+        Boolean.False -> Nothing
+    }
+
+    match code.equals(value = -2) {
+        Boolean.True -> {
+            return TimeoutError(message = late)
+        }
+        Boolean.False -> Nothing
+    }
+
+    match code.equals(value = 5) {
+        Boolean.True -> {
+            return SqliteBusyError(reason = "Another program, or another Sqlite of this one, used the file for ${limit}, so ${outcome}.")
+        }
+        Boolean.False -> Nothing
+    }
+
+    match code.equals(value = 13) {
+        Boolean.True -> {
+            return refusal.answer.disk_full()
+        }
+        Boolean.False -> Nothing
+    }
+
+    // A key, a unique column, and the number that SQLite gives to each row.
+    return match Set<Integer>().with(value = 1555).with(value = 2067).with(value = 2579).has(value = code) {
+        Boolean.True -> SqlUniqueError(constraint = refusal.constraint(), reason = reason)
+        Boolean.False -> SqlQueryError(code = code.to_string(), reason = reason)
+    }
+}
+
+// "UNIQUE constraint failed: books.isbn": the columns are all that SQLite says of the rule.
+function (refusal: SqliteRefusal) constraint(): String {
+    variable parts: List<String> = refusal.answer.reason().split(separator = "failed: ")
+
+    return match parts.get(index = 1) {
+        Maybe.Some(columns: String) -> columns
+        Maybe.None -> ""
+    }
+}

@@ -1,0 +1,50 @@
+module vex
+
+from vex import Boolean
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Result
+from vex import SqlRowError
+from vex import SqliteAnswer
+from vex import SqliteColumn
+from vex import SqliteRow
+from vex import String
+
+// Not importable. The rows of an answer, to make those of the program.
+type SqliteRows {
+    answer: SqliteAnswer
+}
+
+function (rows: SqliteRows) read<Row>(columns: List<SqliteColumn>, to_row: function (cells: SqliteRow): Result<Row, SqlRowError>): Result<List<Row>, SqlRowError> {
+    variable places: List<SqliteColumn> = try rows.places(names = rows.answer.names(), columns = columns, found = List<SqliteColumn>())
+
+    return rows.made(columns = places, to_row = to_row, found = List<Row>())
+}
+
+// Where the column of each field is in the rows, or why the rows do not fit.
+function (rows: SqliteRows) places(names: List<String>, columns: List<SqliteColumn>, found: List<SqliteColumn>): Result<List<SqliteColumn>, SqlRowError> {
+    variable column: SqliteColumn = match columns.get(index = found.length()) {
+        Maybe.Some(column: SqliteColumn) -> column
+        Maybe.None -> {
+            return Result.Ok(value = found)
+        }
+    }
+    variable place: SqliteColumn = try column.found_in(names = names)
+
+    return again rows.places(names = names, columns = columns, found = found.append(value = place))
+}
+
+// The rows, made one after the other by the function that the compiler gives.
+function (rows: SqliteRows) made<Row>(columns: List<SqliteColumn>, to_row: function (cells: SqliteRow): Result<Row, SqlRowError>, found: List<Row>): Result<List<Row>, SqlRowError> {
+    match found.length().is_less_than(value = rows.answer.length()) {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return Result.Ok(value = found)
+        }
+    }
+
+    variable row: Row = try to_row(cells = SqliteRow(answer = rows.answer, columns = columns, row = found.length()))
+
+    return again rows.made(columns = columns, to_row = to_row, found = found.append(value = row))
+}

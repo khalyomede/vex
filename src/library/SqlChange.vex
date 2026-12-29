@@ -1,7 +1,6 @@
 module vex
 
 from vex import List
-from vex import Maybe
 from vex import SqlParameter
 from vex import SqlQuery
 from vex import String
@@ -9,7 +8,7 @@ from vex import String
 // A query that changes rows of a table, ready to be run.
 type SqlChange<Table> {
     text: String
-    values: List<Maybe<String>>
+    values: List<String>
 }
 
 // The compiler reads the text and the values, which are both written in the code.

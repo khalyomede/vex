@@ -1,0 +1,324 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Clock
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Duration
+from vex import DurationUnit
+from vex import Float
+from vex import Instant
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Month
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import SqlChange
+from vex import SqlDirection
+from vex import SqlQuery
+from vex import SqlTable
+from vex import SqlValue
+from vex import Sqlite
+from vex import SqliteExecuteError
+from vex import SqliteQueryError
+from vex import String
+from vex import Time
+
+type Loan {
+    id: Integer
+    title: String
+    copy: Bytes
+    rate: Float
+    fee: Maybe<Decimal>
+    returned: Boolean
+    due: Date
+    opens: Maybe<Time>
+    printed: DateTime
+    lent_at: Instant
+}
+
+type Stored {
+    kinds: String
+    texts: String
+}
+
+type Word {
+    word: String
+}
+
+type MaybeWord {
+    word: Maybe<String>
+}
+
+type Number {
+    number: Integer
+}
+
+type Real {
+    real: Float
+}
+
+type Exact {
+    exact: Decimal
+}
+
+type Truth {
+    truth: Boolean
+}
+
+type Raw {
+    raw: Bytes
+}
+
+type Day {
+    day: Date
+}
+
+type Hour {
+    hour: Time
+}
+
+type Moment {
+    moment: DateTime
+}
+
+type Point {
+    point: Instant
+}
+
+type Isbn implements SqlValue {
+    digits: String
+}
+
+function (isbn: Isbn) to_sql(): String {
+    return isbn.digits
+}
+
+type Trial {
+    database: Sqlite
+    within: Duration
+    loans: SqlTable<Loan>
+}
+
+// The only row, as the function given writes it, or why it could not be read.
+async function (trial: Trial) read<Row>(name: String, rows: Result<List<Row>, SqliteQueryError>, written: function (row: Row): String): Result<Nothing, OutputError> {
+    variable said: String = match rows {
+        Result.Ok(read: List<Row>) -> read.map(with = function (row: Row): String {
+            return written(row = row)
+        }).join(separator = "; ")
+        Result.Error(error: SqliteQueryError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) change(name: String, change: SqlChange<Nothing>): Result<Nothing, OutputError> {
+    variable said: String = match await trial.database.execute(change = change, within = trial.within) {
+        Result.Ok(count: Integer) -> "changed ${count}"
+        Result.Error(error: SqliteExecuteError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+function (trial: Trial) shown(loan: Loan): String {
+    variable copy: String = loan.copy.to_hex()
+    variable rate: String = loan.rate.to_json()
+
+    variable fee: String = match loan.fee {
+        Maybe.Some(fee: Decimal) -> fee.to_string()
+        Maybe.None -> "no fee"
+    }
+
+    variable opens: String = match loan.opens {
+        Maybe.Some(opens: Time) -> opens.to_string()
+        Maybe.None -> "no time"
+    }
+
+    return "${loan.id} '${loan.title}' [${copy}] ${rate} ${fee} ${loan.returned} ${loan.due} ${opens} ${loan.printed} ${loan.lent_at}"
+}
+
+async function (trial: Trial) written(): Result<Nothing, OutputError> {
+    variable day: Date = Date(year = 2027, month = Month.January, day = 31)
+    variable half_past: Time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
+    variable late: Time = Time(hour = 23, minute = 59, second = 59, microsecond = 999999)
+
+    variable instant: Instant = match "2026-12-28T09:30:00.25Z".to_instant() {
+        Result.Ok(instant: Instant) -> instant
+        Result.Error -> Clock.now()
+    }
+
+    variable created: SqlChange<Nothing> = SqlChange.from_text(sql = """
+        create table loans (id integer primary key, title text not null, copy blob not null, rate real not null, fee numeric,
+            returned integer not null, due text not null, opens text, printed text not null, lent_at text not null)
+        """, values = [])
+
+    try await trial.change(name = "create table", change = created)
+
+    variable first: SqlChange<Loan> = trial.loans.insert(row = Loan(id = 9223372036854775807, title = "Été 🎉", copy = Bytes(value = [0, 92, 255]), rate = 0.1, fee = Maybe.Some(value = Decimal(value = 2.50)), returned = Boolean.True, due = day, opens = Maybe.Some(value = late), printed = DateTime(date = day, time = half_past), lent_at = instant))
+    variable second: SqlChange<Loan> = trial.loans.insert(row = Loan(id = -5, title = "", copy = Bytes(value = []), rate = -3.0, fee = Maybe.None, returned = Boolean.False, due = day, opens = Maybe.None, printed = DateTime(date = day, time = late), lent_at = instant))
+
+    try await trial.added(change = first)
+    try await trial.added(change = second)
+
+    variable query: SqlQuery<Loan> = trial.loans.order_by(column = trial.loans.id, direction = SqlDirection.Ascending).select()
+
+    try await trial.read(name = "rows", rows = await trial.database.query(query = query, within = trial.within), written = function (row: Loan): String {
+        return trial.shown(loan = row)
+    })
+
+    // What SQLite holds: numbers are numbers, and dates are texts that its functions read.
+    variable stored: SqlQuery<Stored> = SqlQuery.from_text(sql = """
+        select concat_ws(' ', typeof(id), typeof(title), typeof(copy), typeof(rate), typeof(fee), typeof(returned), typeof(due), typeof(opens),
+                typeof(printed), typeof(lent_at)) as kinds,
+            concat_ws(' ', due, opens, printed, lent_at, 'then', date(due, '+1 day'), datetime(lent_at, '+1 hour')) as texts
+        from loans order by id
+        """, values = [])
+
+    return await trial.read(name = "stored", rows = await trial.database.query(query = stored, within = trial.within), written = function (row: Stored): String {
+        return "${row.kinds} | ${row.texts}"
+    })
+}
+
+async function (trial: Trial) added(change: SqlChange<Loan>): Result<Nothing, OutputError> {
+    return match await trial.database.execute(change = change, within = trial.within) {
+        Result.Ok(count: Integer) -> await Output.log(message = "inserted ${count}")
+        Result.Error(error: SqliteExecuteError) -> await Output.log(message = error.message())
+    }
+}
+
+async function (trial: Trial) word(sql: SqlQuery<Word>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: Word): String {
+        return row.word
+    })
+}
+
+async function (trial: Trial) number(sql: SqlQuery<Number>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: Number): String {
+        return row.number.to_string()
+    })
+}
+
+async function (trial: Trial) real(sql: SqlQuery<Real>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: Real): String {
+        return row.real.to_json()
+    })
+}
+
+async function (trial: Trial) exact(sql: SqlQuery<Exact>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: Exact): String {
+        return row.exact.to_string()
+    })
+}
+
+async function (trial: Trial) truth(sql: SqlQuery<Truth>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: Truth): String {
+        return "${row.truth}"
+    })
+}
+
+async function (trial: Trial) raw(sql: SqlQuery<Raw>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: Raw): String {
+        return row.raw.to_hex()
+    })
+}
+
+async function (trial: Trial) day(sql: SqlQuery<Day>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: Day): String {
+        return row.day.to_string()
+    })
+}
+
+async function (trial: Trial) hour(sql: SqlQuery<Hour>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: Hour): String {
+        return row.hour.to_string()
+    })
+}
+
+async function (trial: Trial) moment(sql: SqlQuery<Moment>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: Moment): String {
+        return row.moment.to_string()
+    })
+}
+
+async function (trial: Trial) point(sql: SqlQuery<Point>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: Point): String {
+        return row.point.to_string()
+    })
+}
+
+async function (trial: Trial) maybe(sql: SqlQuery<MaybeWord>): Result<Nothing, OutputError> {
+    return await trial.read(name = sql.sql(), rows = await trial.database.query(query = sql, within = trial.within), written = function (row: MaybeWord): String {
+        return match row.word {
+            Maybe.Some(word: String) -> "'${word}'"
+            Maybe.None -> "none"
+        }
+    })
+}
+
+async function (trial: Trial) run(): Result<Nothing, OutputError> {
+    try await trial.written()
+
+    // The largest and the smallest ones, and those with the most digits.
+    try await trial.number(sql = SqlQuery.from_text(sql = "select $1 as number", values = [-9223372036854775807]))
+    try await trial.real(sql = SqlQuery.from_text(sql = "select $1 as real", values = [123456789012345680000000000.0]))
+    try await trial.real(sql = SqlQuery.from_text(sql = "select $1 as real", values = [0.30000000000000004]))
+    try await trial.real(sql = SqlQuery.from_text(sql = "select 9007199254740992 as real", values = []))
+    try await trial.exact(sql = SqlQuery.from_text(sql = "select $1 as exact", values = [Decimal(value = -1234567890.12345)]))
+    try await trial.exact(sql = SqlQuery.from_text(sql = "select $1 as exact", values = [Decimal(value = 100.00)]))
+    try await trial.exact(sql = SqlQuery.from_text(sql = "select $1 as exact", values = [Decimal(value = 0.000123456789012345)]))
+    try await trial.exact(sql = SqlQuery.from_text(sql = "select $1 + 0.2 as exact", values = [Decimal(value = 0.1)]))
+
+    // Each value has its type in the query: a number is not a text.
+    try await trial.word(sql = SqlQuery.from_text(sql = "select typeof($1) || ' ' || typeof($2) || ' ' || typeof($3) as word", values = [5, "5", Isbn(digits = "5")]))
+    try await trial.number(sql = SqlQuery.from_text(sql = "select length('Dune') > $1 as number", values = [3]))
+    try await trial.number(sql = SqlQuery.from_text(sql = "select $2 - $1 as number", values = [1, 10]))
+    try await trial.maybe(sql = SqlQuery.from_text(sql = "select $1 as word", values = [Maybe.None]))
+    try await trial.maybe(sql = SqlQuery.from_text(sql = "select $1 as word", values = [""]))
+    try await trial.point(sql = SqlQuery.from_text(sql = "select '2026-12-28 09:30:00Z' as point", values = []))
+    try await trial.moment(sql = SqlQuery.from_text(sql = "select datetime('2026-12-28T09:30:00Z', '+1 day') as moment", values = []))
+
+    // Values that the type of the field does not have.
+    try await trial.word(sql = SqlQuery.from_text(sql = "select 5 as word", values = []))
+    try await trial.word(sql = SqlQuery.from_text(sql = "select null as word", values = []))
+    try await trial.word(sql = SqlQuery.from_text(sql = "select cast(x'ff' as text) as word", values = []))
+    try await trial.word(sql = SqlQuery.from_text(sql = "select 'a' as other", values = []))
+    try await trial.word(sql = SqlQuery.from_text(sql = "select 'a' as word, 'b' as word", values = []))
+    try await trial.number(sql = SqlQuery.from_text(sql = "select 'many' as number", values = []))
+    try await trial.number(sql = SqlQuery.from_text(sql = "select 1.5 as number", values = []))
+    try await trial.real(sql = SqlQuery.from_text(sql = "select 9007199254740993 as real", values = []))
+    try await trial.real(sql = SqlQuery.from_text(sql = "select 'a' as real", values = []))
+    try await trial.exact(sql = SqlQuery.from_text(sql = "select 9e999 as exact", values = []))
+    try await trial.exact(sql = SqlQuery.from_text(sql = "select '1.5' as exact", values = []))
+    try await trial.truth(sql = SqlQuery.from_text(sql = "select 2 as truth", values = []))
+    try await trial.truth(sql = SqlQuery.from_text(sql = "select 'true' as truth", values = []))
+    try await trial.raw(sql = SqlQuery.from_text(sql = "select 'ab' as raw", values = []))
+    try await trial.day(sql = SqlQuery.from_text(sql = "select '2026-02-30' as day", values = []))
+    try await trial.day(sql = SqlQuery.from_text(sql = "select 1766998800 as day", values = []))
+    try await trial.hour(sql = SqlQuery.from_text(sql = "select '25:00:00' as hour", values = []))
+    try await trial.moment(sql = SqlQuery.from_text(sql = "select '2026-12-28' as moment", values = []))
+    try await trial.point(sql = SqlQuery.from_text(sql = "select '2026-12-28 09:30:00' as point", values = []))
+
+    // More digits than SQLite keeps: nothing is sent.
+    try await trial.exact(sql = SqlQuery.from_text(sql = "select $1 as exact", values = [Decimal(value = 1234567890.123456)]))
+    try await trial.exact(sql = SqlQuery.from_text(sql = "select $1 as exact", values = [Decimal(value = 1234567890123456)]))
+
+    // A text to SQLite, then nothing: 0 in it.
+    return await trial.word(sql = SqlQuery.from_text(sql = "select cast(x'610062' as text) as word", values = []))
+}
+
+variable trial: Trial = Trial(
+    database = Sqlite.in_memory(),
+    within = Duration(value = 10, unit = DurationUnit.Seconds),
+    loans = SqlTable(name = "loans")
+)
+
+return match await trial.run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

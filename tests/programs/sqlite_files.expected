@@ -1,0 +1,40 @@
+open books.db: FileNotFoundError
+create missing/books.db: ParentDirectoryNotFoundError
+open missing/books.db: FileNotFoundError
+create .: NotAFileError
+open .: NotAFileError
+open notes.txt: NotADatabaseError
+open short.txt: NotADatabaseError
+open empty.db: opened
+create books.db: created
+create books.db: FileAlreadyExistsError
+create table: changed 0
+another table: changed 0
+insert Dune: changed 1
+insert Emma: changed 1
+insert Dune, again: SqlUniqueError of books.isbn: UNIQUE constraint failed: books.isbn
+insert A title that is too long: SqlQueryError 275: CHECK constraint failed: length(title) < 20
+titles: Dune, Emma
+the same key: SqlUniqueError of books.id: UNIQUE constraint failed: books.id
+a null: SqlQueryError 1299: NOT NULL constraint failed: books.title
+no such book: SqlQueryError 787: FOREIGN KEY constraint failed
+a book with a loan: changed 1
+then deleted: SqlQueryError 787: FOREIGN KEY constraint failed
+no table: SqlQueryError 1: no such table: book
+bad syntax: SqlQueryError 1: near "books": syntax error
+an update: changed 2
+nothing about rows: changed 0
+two queries: SqlQueryError 21: The text holds several queries, and one is run at a time.
+one, with its end: changed 1
+no query: SqlQueryError 21: The text holds no query.
+values with ?: SqlQueryError 25: The query asks for a value with ?, but only $1, $2 and the next ones are given.
+a misspelled column: SqlQueryError 1: no such column: "titel" - should this be a string literal in single-quotes?
+capital letters: Dune!
+the other one reads: Dune!, Emma!
+insert Ulysses: SqliteBusyError: Another program, or another Sqlite of this one, used the file for 60 milliseconds, so this query did not run.
+the transaction: kept, 1 changed
+insert Ulysses: changed 1
+pages: changed 0
+too large: DiskFullError: The disk is full.
+after it: Dune!, Ulysses
+exit 0

@@ -1,0 +1,79 @@
+module vex
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import Nothing
+from vex import Result
+from vex import SqlDeadline
+from vex import SqlTransactionEndedError
+from vex import SqliteAnswer
+from vex import SqliteRefusal
+from vex import SqliteRequest
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+from vex import String
+from vex import TimeoutError
+
+// Not importable. A query of a transaction, with its own limit. The first error ends the
+// transaction, whatever it is, and nothing is kept.
+type SqliteStep {
+    transaction: SqliteTransaction
+    limit: SqlDeadline
+}
+
+async function (step: SqliteStep) ask(request: SqliteRequest): Result<SqliteAnswer, SqliteTransactionError> {
+    variable shorter: SqlDeadline = step.limit.or_shorter(other = step.transaction.limit)
+    variable answer: SqliteAnswer = await request.ask(file = step.transaction.file, within = shorter.left())
+
+    return match answer.code().equals(value = 0) {
+        Boolean.True -> Result.Ok(value = answer)
+        Boolean.False -> Result.Error(value = step.failed(answer = answer, request = request))
+    }
+}
+
+function (step: SqliteStep) failed(answer: SqliteAnswer, request: SqliteRequest): SqliteTransactionError {
+    variable code: Integer = answer.code()
+    variable limit: String = step.limit.written()
+
+    match code.equals(value = -3) {
+        Boolean.True -> {
+            return SqlTransactionEndedError(reason = "The transaction is over, so nothing more runs in it.")
+        }
+        Boolean.False -> Nothing
+    }
+
+    match code.equals(value = -4) {
+        Boolean.True -> {
+            return SqlTransactionEndedError(reason = "An error or a cancelled query already ended the transaction, so nothing more runs in it.")
+        }
+        Boolean.False -> Nothing
+    }
+
+    match code.equals(value = -1) {
+        Boolean.True -> {
+            return step.late(message = "Other tasks used the transaction for ${limit}, so this did not run, and the transaction is undone.")
+        }
+        Boolean.False -> Nothing
+    }
+
+    match code.equals(value = -2) {
+        Boolean.True -> {
+            return match request.reads_rows {
+                Boolean.True -> step.late(message = "The query did not end within ${limit}, so the transaction is undone.")
+                Boolean.False -> step.late(message = "The change did not end within ${limit}, so the transaction is undone.")
+            }
+        }
+        Boolean.False -> Nothing
+    }
+
+    return SqliteRefusal(answer = answer, limit = limit).to_error(outcome = "the transaction is undone", late = "")
+}
+
+// The limit of the whole transaction may be the one that is over.
+function (step: SqliteStep) late(message: String): TimeoutError {
+    return match step.transaction.limit.is_over() {
+        Boolean.True -> step.transaction.limit.transaction_late()
+        Boolean.False -> TimeoutError(message = message)
+    }
+}

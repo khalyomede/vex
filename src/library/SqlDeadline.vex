@@ -1,0 +1,74 @@
+module vex
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Result
+from vex import Stopwatch
+from vex import String
+from vex import TimeoutError
+
+// Not importable. How long a query may take in all, and since when.
+type SqlDeadline {
+    within: Duration
+    started: Stopwatch
+}
+
+function SqlDeadline.starting(within: Duration): SqlDeadline {
+    return SqlDeadline(within = within, started = Clock.stopwatch())
+}
+
+// Nothing is left once the time is over.
+function (limit: SqlDeadline) left(): Duration {
+    return match limit.within.minus(value = limit.started.elapsed()) {
+        Result.Ok(left: Duration) -> left
+        Result.Error -> Duration(value = 0, unit = DurationUnit.Microseconds)
+    }
+}
+
+// The limit in a message, written like in those of every other limit: "2 milliseconds", or
+// "1500 microseconds" when it is not a whole number of them.
+function (limit: SqlDeadline) written(): String {
+    variable total: Integer = limit.within.to_microseconds()
+    variable whole: Integer = match total.divided_by(value = 1000) {
+        Result.Ok(milliseconds: Integer) -> milliseconds
+        Result.Error -> 0
+    }
+    variable is_whole: Boolean = match whole.multiplied_by(value = 1000) {
+        Result.Ok(same: Integer) -> same.equals(value = total)
+        Result.Error -> Boolean.False
+    }
+
+    return match is_whole {
+        Boolean.True -> SqlDeadline.counted(count = whole, unit = "millisecond")
+        Boolean.False -> SqlDeadline.counted(count = total, unit = "microsecond")
+    }
+}
+
+function SqlDeadline.counted(count: Integer, unit: String): String {
+    return match count.equals(value = 1) {
+        Boolean.True -> "${count} ${unit}"
+        Boolean.False -> "${count} ${unit}s"
+    }
+}
+
+function (limit: SqlDeadline) is_over(): Boolean {
+    return limit.left().to_microseconds().equals(value = 0)
+}
+
+// The one that is over first.
+function (limit: SqlDeadline) or_shorter(other: SqlDeadline): SqlDeadline {
+    return match other.left().to_microseconds().is_less_than(value = limit.left().to_microseconds()) {
+        Boolean.True -> other
+        Boolean.False -> limit
+    }
+}
+
+// The error of a transaction whose time is over before its commit.
+function (limit: SqlDeadline) transaction_late(): TimeoutError {
+    variable written: String = limit.written()
+
+    return TimeoutError(message = "The transaction did not end within ${written}, so everything is undone.")
+}

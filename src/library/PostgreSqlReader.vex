@@ -1,8 +1,8 @@
 module vex
 
 from vex import Boolean
-from vex import Bytes
 from vex import ByteOrder
+from vex import Bytes
 from vex import ConnectionLostError
 from vex import Integer
 from vex import IntegerFormat
@@ -10,9 +10,9 @@ from vex import InvalidResponseError
 from vex import Maybe
 from vex import Nothing
 from vex import PostgreSqlExecuteError
-from vex import PostgreSqlLimit
 from vex import PostgreSqlMessage
 from vex import Result
+from vex import SqlDeadline
 from vex import TcpConnection
 from vex import TcpError
 
@@ -52,11 +52,11 @@ function (reader: PostgreSqlReader) after(message: PostgreSqlMessage): PostgreSq
 }
 
 // Waits for more of what the server sends. What was read already is not kept.
-async function (reader: PostgreSqlReader) filled(limit: PostgreSqlLimit): Result<PostgreSqlReader, PostgreSqlExecuteError> {
+async function (reader: PostgreSqlReader) filled(limit: SqlDeadline): Result<PostgreSqlReader, PostgreSqlExecuteError> {
     variable came: Maybe<Bytes> = match await reader.connection.receive(within = limit.left()) {
         Result.Ok(came: Maybe<Bytes>) -> came
         Result.Error(error: TcpError) -> {
-            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+            return Result.Error(value = SqlDeadline.failed(error = error))
         }
     }
 

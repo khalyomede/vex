@@ -1,0 +1,18 @@
+module vex
+
+from vex import DiskFullError
+from vex import SqlQueryError
+from vex import SqlRowError
+from vex import SqlUniqueError
+from vex import SqliteBusyError
+from vex import TimeoutError
+
+// Why a query gave no rows.
+union SqliteQueryError {
+    SqlUniqueError
+    SqlQueryError
+    SqlRowError
+    SqliteBusyError
+    DiskFullError
+    TimeoutError
+}

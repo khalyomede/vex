@@ -1,0 +1,387 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import DiskFullError
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import SqlChange
+from vex import SqlCommit
+from vex import SqlDirection
+from vex import SqlQuery
+from vex import SqlQueryError
+from vex import SqlRollback
+from vex import SqlRowError
+from vex import SqlTable
+from vex import SqlTransactionEndedError
+from vex import SqlTransactionOutcome
+from vex import SqlUniqueError
+from vex import Sqlite
+from vex import SqliteBusyError
+from vex import SqliteQueryError
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Book {
+    title: String
+    year: Integer
+}
+
+type Number {
+    number: Integer
+}
+
+type Trial {
+    database: Sqlite
+    books: SqlTable<Book>
+    long: Duration
+    short: Duration
+}
+
+function (trial: Trial) why(error: SqliteTransactionError): String {
+    variable message: String = error.message()
+
+    return match error {
+        SqlUniqueError -> "SqlUniqueError of ${error.constraint}: ${message}"
+        SqlQueryError -> "SqlQueryError ${error.code}: ${message}"
+        SqlRowError -> "SqlRowError: ${message}"
+        SqlTransactionEndedError -> "SqlTransactionEndedError: ${message}"
+        SqliteBusyError -> "SqliteBusyError: ${message}"
+        DiskFullError -> "DiskFullError: ${message}"
+        TimeoutError -> "TimeoutError: ${message}"
+    }
+}
+
+function (trial: Trial) shown(result: Result<String, SqliteTransactionError>): String {
+    return match result {
+        Result.Ok(said: String) -> "kept, ${said}"
+        Result.Error(error: SqliteTransactionError) -> trial.why(error = error)
+    }
+}
+
+async function (trial: Trial) says(name: String, said: String): Result<Nothing, OutputError> {
+    return await Output.log(message = "${name}: ${said}")
+}
+
+// What the database holds, outside any transaction.
+async function (trial: Trial) after(name: String): Result<Nothing, OutputError> {
+    variable query: SqlQuery<Book> = trial.books.order_by(column = trial.books.title, direction = SqlDirection.Ascending).select()
+
+    variable said: String = match await trial.database.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Book>) -> rows.map(with = function (book: Book): String {
+            return book.title
+        }).join(separator = ", ")
+        Result.Error(error: SqliteQueryError) -> error.message()
+    }
+
+    return await trial.says(name = name, said = "then [${said}]")
+}
+
+async function (trial: Trial) insert(transaction: SqliteTransaction, title: String): Result<Integer, SqliteTransactionError> {
+    return await transaction.execute(change = trial.books.insert(row = Book(title = title, year = 1)), within = trial.long)
+}
+
+async function (trial: Trial) inserts(transaction: SqliteTransaction, title: String): String {
+    return match await trial.insert(transaction = transaction, title = title) {
+        Result.Ok(count: Integer) -> "inserted ${count}"
+        Result.Error(error: SqliteTransactionError) -> trial.why(error = error)
+    }
+}
+
+async function (trial: Trial) count(transaction: SqliteTransaction, sql: SqlQuery<Number>, within: Duration): String {
+    return match await transaction.query(query = sql, within = within) {
+        Result.Ok(rows: List<Number>) -> rows.to_json()
+        Result.Error(error: SqliteTransactionError) -> trial.why(error = error)
+    }
+}
+
+function (trial: Trial) outcome(result: Result<SqlTransactionOutcome<Integer, String>, SqliteTransactionError>): String {
+    return match result {
+        Result.Ok(outcome: SqlTransactionOutcome<Integer, String>) -> match outcome {
+            SqlCommit -> "kept, with ${outcome.value}"
+            SqlRollback -> "undone, with ${outcome.value}"
+        }
+        Result.Error(error: SqliteTransactionError) -> trial.why(error = error)
+    }
+}
+
+async function (trial: Trial) ends(name: String, title: String, commits: Boolean): Result<Nothing, OutputError> {
+    variable result: Result<SqlTransactionOutcome<Integer, String>, SqliteTransactionError> = await trial.database.transaction(within = trial.long, with = async function (transaction: SqliteTransaction): Result<SqlTransactionOutcome<Integer, String>, SqliteTransactionError> {
+        variable count: Integer = try await trial.insert(transaction = transaction, title = title)
+
+        return match commits {
+            Boolean.True -> Result.Ok(value = SqlCommit(value = count))
+            Boolean.False -> Result.Ok(value = SqlRollback(value = "a reason"))
+        }
+    })
+
+    variable said: String = trial.outcome(result = result)
+
+    try await trial.says(name = name, said = said)
+
+    return await trial.after(name = name)
+}
+
+// A try leaves the function, and an error that the program goes on after still undoes all.
+async function (trial: Trial) errors(): Result<Nothing, OutputError> {
+    variable left: Result<String, SqliteTransactionError> = await trial.database.commit_all(within = trial.long, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        variable first: Integer = try await trial.insert(transaction = transaction, title = "Emma")
+        variable second: Integer = try await trial.insert(transaction = transaction, title = "Dune")
+
+        return Result.Ok(value = "${first} ${second}")
+    })
+
+    variable said: String = trial.shown(result = left)
+
+    try await trial.says(name = "the same title", said = said)
+    try await trial.after(name = "the same title")
+
+    variable went_on: Result<String, SqliteTransactionError> = await trial.database.commit_all(within = trial.long, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        variable first: String = await trial.inserts(transaction = transaction, title = "Emma")
+        variable second: String = await trial.inserts(transaction = transaction, title = "Dune")
+        variable third: String = await trial.inserts(transaction = transaction, title = "Ulysses")
+
+        match await trial.says(name = "going on", said = "${first} | ${second} | ${third}") {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        return Result.Ok(value = "all")
+    })
+
+    variable end: String = trial.shown(result = went_on)
+
+    try await trial.says(name = "going on", said = end)
+    try await trial.after(name = "going on")
+
+    variable unread: Result<String, SqliteTransactionError> = await trial.database.commit_all(within = trial.long, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        variable first: String = await trial.inserts(transaction = transaction, title = "Emma")
+        variable second: String = await trial.count(transaction = transaction, sql = SqlQuery.from_text(sql = "select 'one' as number", values = []), within = trial.long)
+        variable third: String = await trial.inserts(transaction = transaction, title = "Ulysses")
+
+        match await trial.says(name = "a bad row", said = "${first} | ${second} | ${third}") {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        return Result.Ok(value = "all")
+    })
+
+    variable bad: String = trial.shown(result = unread)
+
+    try await trial.says(name = "a bad row", said = bad)
+
+    return await trial.after(name = "a bad row")
+}
+
+// Tasks that share a transaction, and one outside it, which waits for its end.
+async function (trial: Trial) shared(): Result<Nothing, OutputError> {
+    variable all: Result<String, SqliteTransactionError> = await trial.database.commit_all(within = trial.long, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        variable outside: Task<Result<Nothing, OutputError>> = spawn trial.after(name = "asked during the transaction")
+        variable early: Trial = Trial(database = trial.database, books = trial.books, long = trial.short, short = trial.short)
+
+        variable tasks: List<Task<String>> = ["a", "b", "c"].map(with = function (title: String): Task<String> {
+            return spawn trial.inserts(transaction = transaction, title = title)
+        })
+
+        variable answers: List<String> = await tasks.all()
+        variable said: String = answers.join(separator = " | ")
+
+        match await trial.says(name = "three tasks", said = said) {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        match await early.after(name = "with a short limit") {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        variable seen: String = match await outside(within = trial.short) {
+            Result.Ok(ended: Result<Nothing, OutputError>) -> match ended {
+                Result.Ok -> "answered before the commit"
+                Result.Error -> "no output"
+            }
+            Result.Error -> "still waits"
+        }
+
+        match await trial.says(name = "outside", said = seen) {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        return Result.Ok(value = await trial.count(transaction = transaction, sql = SqlQuery.from_text(sql = "select count(*) as number from books", values = []), within = trial.long))
+    })
+
+    variable end: String = trial.shown(result = all)
+
+    try await trial.says(name = "three tasks", said = end)
+
+    return await trial.after(name = "three tasks")
+}
+
+async function (trial: Trial) inner(): String {
+    return trial.shown(result = await trial.database.commit_all(within = trial.short, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        return Result.Ok(value = await trial.inserts(transaction = transaction, title = "inner"))
+    }))
+}
+
+// A transaction that starts another one on the same database waits for itself.
+async function (trial: Trial) inside(): Result<Nothing, OutputError> {
+    variable all: Result<String, SqliteTransactionError> = await trial.database.commit_all(within = trial.long, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        variable first: String = await trial.inserts(transaction = transaction, title = "outer")
+        variable second: String = await trial.inner()
+
+        return Result.Ok(value = "${first}, and the other one: ${second}")
+    })
+
+    variable end: String = trial.shown(result = all)
+
+    return await trial.says(name = "one in another", said = end)
+}
+
+// Limits: of the transaction, of a query, and of a task that waits for one.
+async function (trial: Trial) late(): Result<Nothing, OutputError> {
+    variable endless: SqlQuery<Number> = SqlQuery.from_text(sql = "with recursive n (i) as (select 1 union all select i + 1 from n) select count(*) as number from n", values = [])
+
+    variable slept: Result<String, SqliteTransactionError> = await trial.database.commit_all(within = trial.short, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        variable inserted: String = await trial.inserts(transaction = transaction, title = "late")
+
+        await Clock.sleep(duration = trial.long)
+
+        return Result.Ok(value = inserted)
+    })
+
+    variable first: String = trial.shown(result = slept)
+
+    try await trial.says(name = "too long", said = first)
+    try await trial.after(name = "too long")
+
+    variable asked: Result<String, SqliteTransactionError> = await trial.database.commit_all(within = trial.long, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        variable inserted: String = await trial.inserts(transaction = transaction, title = "late")
+        variable counted: String = await trial.count(transaction = transaction, sql = endless, within = trial.short)
+
+        return Result.Ok(value = "${inserted}, ${counted}")
+    })
+
+    variable second: String = trial.shown(result = asked)
+
+    try await trial.says(name = "a query too long", said = second)
+    try await trial.after(name = "a query too long")
+
+    variable cut: Result<String, SqliteTransactionError> = await trial.database.commit_all(within = trial.short, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        return Result.Ok(value = await trial.count(transaction = transaction, sql = endless, within = trial.long))
+    })
+
+    variable third: String = trial.shown(result = cut)
+
+    try await trial.says(name = "both", said = third)
+
+    variable left: Result<String, SqliteTransactionError> = await trial.database.commit_all(within = trial.long, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        variable inserted: String = await trial.inserts(transaction = transaction, title = "late")
+        variable asking: Task<String> = spawn trial.count(transaction = transaction, sql = endless, within = trial.long)
+
+        variable said: String = match await asking(within = trial.short) {
+            Result.Ok(said: String) -> said
+            Result.Error -> "cancelled"
+        }
+
+        variable then: String = await trial.inserts(transaction = transaction, title = "later")
+
+        match await trial.says(name = "a cancelled query", said = "${inserted} | ${said} | ${then}") {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        return Result.Ok(value = "all")
+    })
+
+    variable fourth: String = trial.shown(result = left)
+
+    try await trial.says(name = "a cancelled query", said = fourth)
+
+    return await trial.after(name = "a cancelled query")
+}
+
+async function (trial: Trial) sleeps(): String {
+    variable all: Result<String, SqliteTransactionError> = await trial.database.commit_all(within = trial.long, with = async function (transaction: SqliteTransaction): Result<String, SqliteTransactionError> {
+        variable first: String = await trial.inserts(transaction = transaction, title = "cancelled")
+
+        await Clock.sleep(duration = trial.long)
+
+        return Result.Ok(value = first)
+    })
+
+    return trial.shown(result = all)
+}
+
+// The task of the transaction is cancelled: nothing is kept, and the others go on.
+async function (trial: Trial) cancelled(): Result<Nothing, OutputError> {
+    variable running: Task<String> = spawn trial.sleeps()
+
+    variable said: String = match await running(within = trial.short) {
+        Result.Ok(said: String) -> said
+        Result.Error -> "cancelled"
+    }
+
+    try await trial.says(name = "a cancelled transaction", said = said)
+
+    return await trial.after(name = "a cancelled transaction")
+}
+
+// The transaction goes out of its function, which nobody should do.
+async function (trial: Trial) escaped(): Result<Nothing, OutputError> {
+    variable out: Result<SqliteTransaction, SqliteTransactionError> = await trial.database.commit_all(within = trial.long, with = async function (transaction: SqliteTransaction): Result<SqliteTransaction, SqliteTransactionError> {
+        return Result.Ok(value = transaction)
+    })
+
+    variable said: String = match out {
+        Result.Ok(transaction: SqliteTransaction) -> await trial.inserts(transaction = transaction, title = "escaped")
+        Result.Error(error: SqliteTransactionError) -> trial.why(error = error)
+    }
+
+    try await trial.says(name = "used after its end", said = said)
+
+    return await trial.after(name = "used after its end")
+}
+
+async function (trial: Trial) run(): Result<Nothing, OutputError> {
+    variable created: SqlChange<Nothing> = SqlChange.from_text(sql = "create table books (title text not null unique, year integer not null)", values = [])
+
+    match await trial.database.execute(change = created, within = trial.long) {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    try await trial.ends(name = "a commit", title = "Dune", commits = Boolean.True)
+    try await trial.ends(name = "a rollback", title = "Emma", commits = Boolean.False)
+    try await trial.ends(name = "an error", title = "Dune", commits = Boolean.True)
+    try await trial.errors()
+    try await trial.shared()
+    try await trial.inside()
+    try await trial.late()
+    try await trial.cancelled()
+
+    return await trial.escaped()
+}
+
+variable trial: Trial = Trial(
+    database = Sqlite.in_memory(),
+    books = SqlTable(name = "books"),
+    long = Duration(value = 20, unit = DurationUnit.Seconds),
+    short = Duration(value = 50, unit = DurationUnit.Milliseconds)
+)
+
+return match await trial.run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

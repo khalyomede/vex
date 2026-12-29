@@ -1,0 +1,73 @@
+sqlite_misused.vex:29:31
+Odd cannot be a row: its field "words" is a List<String>.
+A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+
+sqlite_misused.vex:31:25
+Sqlite is not built from fields. Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory().
+
+sqlite_misused.vex:32:80
+Expected Path, but this is String.
+
+sqlite_misused.vex:33:57
+This call is async and is never awaited, so it never runs. Add 'await' before it.
+
+sqlite_misused.vex:34:32
+Expected Sqlite, but this is Result<Sqlite, SqliteOpenError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+
+sqlite_misused.vex:35:32
+Sqlite has no function "memory". Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory().
+
+sqlite_misused.vex:36:25
+A Sqlite has no fields to read.
+
+sqlite_misused.vex:37:28
+"good" is a Sqlite, which cannot go inside "${...}".
+
+sqlite_misused.vex:38:25
+Sqlite has no JSON form.
+JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+sqlite_misused.vex:39:26
+Sqlite cannot be compared, because it can hold a database, which cannot be compared.
+
+sqlite_misused.vex:40:36
+The call to "good.query" is missing the argument "within".
+
+sqlite_misused.vex:41:77
+"good.query" has no argument named "columns". Its arguments are: query, within.
+
+sqlite_misused.vex:42:30
+Expected Integer, but this is Result<List<Word>, SqliteQueryError>.
+
+sqlite_misused.vex:43:68
+Odd cannot be a row: its field "words" is a List<String>.
+A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+
+sqlite_misused.vex:44:62
+Expected SqlChange<...>, but this is SqlQuery<Word>.
+
+sqlite_misused.vex:45:37
+SqliteTransaction is not built from fields. A database gives one to the function of its transaction: database.transaction(within = ..., with = ...).
+
+sqlite_misused.vex:47:83
+Expected async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError>, but its parameter "transaction" is PostgreSqlTransaction, not SqliteTransaction.
+
+sqlite_misused.vex:51:28
+Expected Integer, but this is Result<Integer, SqliteTransactionError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+
+sqlite_misused.vex:52:31
+A SqliteTransaction has no fields to read.
+
+sqlite_misused.vex:53:38
+A SqliteTransaction has no function "commit_all". It has: execute(), query().
+
+sqlite_misused.vex:58:28
+A Path has no function "open_sqlite". It has: join(part = <String>), equals(value = <Path>), to_string().
+
+sqlite_misused.vex:59:22
+Unknown type 'SqliteFile'.
+
+22 errors.
+(does not compile)

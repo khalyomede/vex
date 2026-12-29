@@ -1,7 +1,7 @@
 # docker-compose.yml
 services:
   # vexc, built from src, with what runs its tests: see tests/run.sh. It needs OCaml 5.5, which
-  # Debian has from forky, its next version (14), and OpenSSL for TLS. ca-certificates has the
+  # Debian has from forky, its next version (14), OpenSSL for TLS, and SQLite. ca-certificates has the
   # certificates that Tls.system() trusts.
   ocaml:
     build:
@@ -9,7 +9,7 @@ services:
       dockerfile_inline: |
         FROM debian:forky-slim
         RUN apt-get update \
-         && apt-get install -y --no-install-recommends ocaml gcc libc6-dev libssl-dev ca-certificates \
+         && apt-get install -y --no-install-recommends ocaml gcc libc6-dev libssl-dev libsqlite3-dev ca-certificates \
          && rm -rf /var/lib/apt/lists/*
         COPY src /src
         RUN ocaml /src/build.ml /usr/local/bin/vexc

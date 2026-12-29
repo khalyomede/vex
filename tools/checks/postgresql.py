@@ -11,10 +11,11 @@ still supports. The servers are its own, on a network of their own, and are stop
   real.vex      each type of column there and back, errors, limits, shared connections, cancelled tasks
   together.vex  transactions: what others see, errors, limits, locks, a deadlock
   logins.vex    each way to log in, and TLS: setup.sh makes the users and the certificates
-  queries       written here from tests/programs/sql_queries_ok.vex: each of its queries, really run
+  queries       written by queries.py from tests/programs/sql_queries_ok.vex: each of its queries, really run
 
 Everything runs at once, each program on a server of its own, which takes about a minute."""
 import concurrent.futures, os, re, shutil, subprocess, sys, tempfile, time
+import queries
 
 root = sys.argv[1]
 images = [a for a in sys.argv[2:] if not a.startswith("--")] or ["postgres:15", "postgres:19"]
@@ -27,49 +28,6 @@ servers = []
 
 def docker(*words, **options):
     return subprocess.run(["docker", *words], capture_output=True, text=True, **options)
-
-
-def queries():
-    """Each query of the tests of the query builder, run, then the table of the books when it changed it. The tables
-    are made again before each one."""
-    program = open(root + "/tests/programs/sql_queries_ok.vex").read()
-    start = program.index("variable tests: List<Test> = [")
-    found = re.findall(r'Test\(name = "(.*?)".*?\n        variable query: (Sql\w+<\w+>) = (.*?)\n\n        return Assert', program[start:], re.S)
-    if len(found) != program.count("Test(name = "):
-        sys.exit("Not every query was read.")
-    head = program[:start]
-    for name in ["Assert", "AssertionError", "Test"]:
-        head = head.replace("from vex import %s\n" % name, "")
-    head = head.replace("from vex import Nothing\n", "from vex import Nothing\nfrom vex import Output\nfrom vex import PostgreSqlConnection\nfrom vex import PostgreSqlExecuteError\nfrom vex import PostgreSqlQueryError\n").replace("from vex import PostgreSqlConnection\n", "from vex import Port\nfrom vex import PostgreSqlConnection\n")
-    head = head.replace("from vex import DateTime\n", "from vex import DateTime\nfrom vex import Duration\nfrom vex import DurationUnit\n").replace("from vex import Result\n", "from vex import Result\nfrom vex import Secret\n")
-    text = lambda sql: '"""\n    %s\n    """' % sql.strip().replace("\n", "\n    ")
-    tables = re.sub(r"^--.*\n", "", open(root + "/tests/sql/tables.sql").read(), flags=re.M)
-    steps = ['drop table if exists books, loans, "order"'] + [s for s in tables.split(";") if s.strip()]
-    out = [head, "type Database {\n    connection: PostgreSqlConnection\n    limit: Duration\n}\n\n",
-           "async function (database: Database) reset(): Result<Integer, PostgreSqlExecuteError> {\n"]
-    for i, sql in enumerate(steps):
-        out.append("    variable step_%d: SqlChange<Nothing> = SqlChange.from_text(sql = %s, values = [])\n" % (i, text(sql).replace("\n", "\n    ")))
-    out += ["    variable count_%d: Integer = try await database.connection.execute(change = step_%d, within = database.limit)\n" % (i, i) for i in range(len(steps) - 1)]
-    out.append("\n    return await database.connection.execute(change = step_%d, within = database.limit)\n}\n\n" % (len(steps) - 1))
-    out.append('variable limit: Duration = Duration(value = 10, unit = DurationUnit.Seconds)\n'
-               'variable database: Database = Database(connection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "postgres", user = "postgres", '
-               'password = Maybe.Some(value = Secret(value = "secret")), tls = Maybe.None, max_connections = 1), limit = limit)\n\n')
-    say = "match await Output.log(message = %s) {\n    Result.Ok -> Nothing\n    Result.Error -> Nothing\n}\n\n"
-    rows = 'variable %s: String = match await database.connection.query(query = %s, within = limit) {\n    Result.Ok(rows: List<%s>) -> rows.to_json()\n    Result.Error(error: PostgreSqlQueryError) -> error.message()\n}\n\n'
-    for i, (title, kind, code) in enumerate(found):
-        change, row = kind.startswith("SqlChange"), kind[kind.index("<") + 1:-1]
-        out.append('match await database.reset() {\n    Result.Ok -> Nothing\n    Result.Error(error: PostgreSqlExecuteError) -> {\n        yield Nothing\n    }\n}\n\n'.replace("(error: PostgreSqlExecuteError) -> {\n        yield Nothing\n    }", " -> Nothing"))
-        out.append("variable query_%d: %s = %s\n\n" % (i, kind, code.replace("\n    ", "\n")))
-        if change:
-            out.append('variable answer_%d: String = match await database.connection.execute(change = query_%d, within = limit) {\n    Result.Ok(count: Integer) -> "changed ${count}"\n    Result.Error(error: PostgreSqlExecuteError) -> error.message()\n}\n\n' % (i, i))
-        else:
-            out.append(rows % ("answer_%d" % i, "query_%d" % i, row))
-        out.append(say % ('"== %s: ${answer_%d}"' % (title, i)))
-        if change or not re.search(r"\.select\(\)|from_text", code):
-            out.append('variable after_%d: SqlQuery<Book> = books.order_by(column = books.id, direction = SqlDirection.Ascending).select()\n' % i)
-            out.append(rows % ("left_%d" % i, "after_%d" % i, "Book"))
-            out.append(say % ('"then books: ${left_%d}"' % i))
-    return "".join(out) + "return 0\n"
 
 
 def server(image, folder):
@@ -112,7 +70,7 @@ try:
     os.chmod(work + "/setup.sh", 0o755)
     for program in programs[:3]:
         shutil.copy(here + program + ".vex", work)
-    open(work + "/queries.vex", "w").write(queries())
+    open(work + "/queries.vex", "w").write(queries.program(root, queries.POSTGRESQL))
     built = docker("run", "--rm", "-v", root + ":/work:ro", "-v", work + ":/out", "-w", "/work", "--entrypoint", "sh", "test-vex-ocaml", "-c",
                    "ocaml src/build.ml /tmp/vexc && cp /tmp/vexc /out/bin/vexc && for f in real together logins queries; do /tmp/vexc --format /out/$f.vex || exit 1; done")
     if built.returncode != 0:

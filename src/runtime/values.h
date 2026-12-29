@@ -31,6 +31,9 @@ typedef struct vex_WsRoomCell *vex_WebSocketRoom;
 typedef struct vex_TcpCell *vex_TcpConnection;
 typedef struct vex_SqlPoolCell *vex_SqlPool;
 typedef struct vex_SqlPlaceCell *vex_SqlPlace;
+typedef struct vex_SqliteFileCell *vex_SqliteFile;
+typedef struct vex_SqliteTurnCell *vex_SqliteTurn;
+typedef struct vex_SqliteAnswerCell *vex_SqliteAnswer;
 /* Which certificates a connection trusts: those given, in a block that says how to free them,
    or those of the computer, without one. So a program can hold a Tls without OpenSSL. */
 struct vex_TlsTrust { void (*end)(struct vex_TlsTrust *); struct ssl_ctx_st *given; };

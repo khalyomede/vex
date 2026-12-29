@@ -7,11 +7,11 @@ from vex import Nothing
 from vex import PostgreSqlAnswer
 from vex import PostgreSqlBytes
 from vex import PostgreSqlExecuteError
-from vex import PostgreSqlLimit
 from vex import PostgreSqlReader
 from vex import PostgreSqlReading
 from vex import PostgreSqlRequest
 from vex import Result
+from vex import SqlDeadline
 from vex import SqlQueryError
 from vex import String
 from vex import TcpConnection
@@ -20,7 +20,7 @@ from vex import TcpError
 // Not importable. A connection that is open, for as long as a limit says.
 type PostgreSqlSession {
     connection: TcpConnection
-    limit: PostgreSqlLimit
+    limit: SqlDeadline
 }
 
 // A text that is sent alone, with no values: the answer to one is ready once.
@@ -53,7 +53,7 @@ async function (session: PostgreSqlSession) answer(bytes: Bytes, times: Integer)
     match await session.connection.send(bytes = bytes, within = session.limit.left()) {
         Result.Ok -> Nothing
         Result.Error(error: TcpError) -> {
-            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+            return Result.Error(value = SqlDeadline.failed(error = error))
         }
     }
 

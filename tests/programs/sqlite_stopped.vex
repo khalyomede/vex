@@ -1,0 +1,63 @@
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import SqlChange
+from vex import SqlQuery
+from vex import Sqlite
+from vex import SqliteQueryError
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+from vex import String
+from vex import Task
+
+type Number {
+    number: Integer
+}
+
+// stopped by SIGINT after 300 ms
+type Trial {
+    database: Sqlite
+    within: Duration
+}
+
+// A query that never ends, in a transaction, and another one that waits for it.
+async function (trial: Trial) counts(): String {
+    return match await trial.database.commit_all(within = trial.within, with = async function (transaction: SqliteTransaction): Result<List<Number>, SqliteTransactionError> {
+        variable created: Integer = try await transaction.execute(change = SqlChange.from_text(sql = "create table numbers (number integer)", values = []), within = trial.within)
+
+        return await transaction.query(query = SqlQuery.from_text(sql = "with recursive n (i) as (select 1 union all select i + $1 from n) select count(*) as number from n", values = [created]), within = trial.within)
+    }) {
+        Result.Ok -> "ended"
+        Result.Error(error: SqliteTransactionError) -> error.message()
+    }
+}
+
+async function (trial: Trial) waits(): String {
+    return match await trial.database.query(query = SqlQuery<Number>.from_text(sql = "select 1 as number", values = []), within = trial.within) {
+        Result.Ok -> "ended"
+        Result.Error(error: SqliteQueryError) -> error.message()
+    }
+}
+
+variable trial: Trial = Trial(database = Sqlite.in_memory(), within = Duration(value = 60, unit = DurationUnit.Seconds))
+variable counting: Task<String> = spawn trial.counts()
+variable waiting: Task<String> = spawn trial.waits()
+
+match await Output.log(message = "started") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+variable counted: String = await counting
+variable waited: String = await waiting
+
+return match await Output.log(message = "${counted} ${waited}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

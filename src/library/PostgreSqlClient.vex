@@ -16,7 +16,6 @@ from vex import PostgreSqlEnd
 from vex import PostgreSqlEnding
 from vex import PostgreSqlExecuteError
 from vex import PostgreSqlFailure
-from vex import PostgreSqlLimit
 from vex import PostgreSqlLogin
 from vex import PostgreSqlReader
 from vex import PostgreSqlRequest
@@ -24,6 +23,7 @@ from vex import PostgreSqlSession
 from vex import PostgreSqlTransaction
 from vex import PostgreSqlTransactionError
 from vex import Result
+from vex import SqlDeadline
 from vex import SqlPlace
 from vex import String
 from vex import Task
@@ -38,7 +38,7 @@ from vex import TlsProtocolError
 // Not importable. What one query of a PostgreSqlConnection does, and how long it has.
 type PostgreSqlClient {
     connection: PostgreSqlConnection
-    limit: PostgreSqlLimit
+    limit: SqlDeadline
 }
 
 // The place is always left, whatever happens in between. When the task is cancelled, the
@@ -162,7 +162,7 @@ async function (client: PostgreSqlClient) open(): Result<TcpConnection, PostgreS
     match await opened.send(bytes = PostgreSqlLogin.start(connection = client.connection), within = client.limit.left()) {
         Result.Ok -> Nothing
         Result.Error(error: TcpError) -> {
-            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+            return Result.Error(value = SqlDeadline.failed(error = error))
         }
     }
 
@@ -180,14 +180,14 @@ async function (client: PostgreSqlClient) secured(plain: TcpConnection, tls: Tls
     match await plain.send(bytes = asked, within = client.limit.left()) {
         Result.Ok -> Nothing
         Result.Error(error: TcpError) -> {
-            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+            return Result.Error(value = SqlDeadline.failed(error = error))
         }
     }
 
     variable answer: Bytes = match await plain.receive_exactly(length = 1, within = client.limit.left()) {
         Result.Ok(answer: Bytes) -> answer
         Result.Error(error: TcpError) -> {
-            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+            return Result.Error(value = SqlDeadline.failed(error = error))
         }
     }
 

@@ -1,0 +1,25 @@
+== compiled ==
+reads: []
+writes: Another program, or another Sqlite of this one, used the file for 40 milliseconds, so this query did not run.
+a transaction: Another program, or another Sqlite of this one, used the file for 40 milliseconds, so the transaction did not start.
+writes: changed 1
+reads: [{"text":"from the first program"},{"text":"from the second program"}]
+exit 0
+values alive at the end: 0
+the other one: exit 0
+== run ==
+reads: []
+writes: Another program, or another Sqlite of this one, used the file for 40 milliseconds, so this query did not run.
+a transaction: Another program, or another Sqlite of this one, used the file for 40 milliseconds, so the transaction did not start.
+writes: changed 1
+reads: [{"text":"from the first program"},{"text":"from the second program"}]
+exit 0
+the other one: exit 0
+== without SQLite ==
+This program uses SQLite 3.39 or newer, and the C compiler does not find it. Install it: the package libsqlite3-dev on Debian and Ubuntu. On a Mac, it comes with the C compiler.
+vexc: exit 1
+== which programs need it ==
+main.vex, libsqlite3: yes
+main.vex, libssl: no
+none.vex, libsqlite3: no
+none.vex, libssl: no

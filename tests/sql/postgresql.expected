@@ -220,7 +220,7 @@ id
 1
 
 == a text, with every kind of value
-select id, title from books where title in ($1, $2, $3) and $4::text is null and $5 = 0.5
+select id, title from books where title in ($1, $2, $3) and cast($4 as text) is null and $5 = 0.5
 id|title
 1|Dune
 2|Notes

@@ -4,14 +4,13 @@ from vex import Boolean
 from vex import Bytes
 from vex import Integer
 from vex import List
-from vex import Maybe
 from vex import PostgreSqlBytes
 from vex import String
 
 // Not importable. What is asked to the server: a text, and the values of its $1, $2.
 type PostgreSqlRequest {
     text: String
-    values: List<Maybe<String>>
+    values: List<String>
     reads_rows: Boolean
 }
 
@@ -22,11 +21,8 @@ function (request: PostgreSqlRequest) to_bytes(): Bytes {
     variable text: Bytes = Bytes(value = [0]).append(value = PostgreSqlBytes.text(value = request.text)).append(value = Bytes(value = [0, 0]))
     variable no_name: Bytes = Bytes(value = [0, 0, 0, 0])
     variable count: Bytes = PostgreSqlBytes.short(value = request.values.length())
-    variable values: Bytes = request.values.aggregate(start = no_name.append(value = count), with = function (value: Maybe<String>, total: Bytes): Bytes {
-        return match value {
-            Maybe.Some(held: String) -> total.append(value = PostgreSqlBytes.sized(content = held.to_bytes()))
-            Maybe.None -> total.append(value = Bytes(value = [255, 255, 255, 255]))
-        }
+    variable values: Bytes = request.values.aggregate(start = no_name.append(value = count), with = function (value: String, total: Bytes): Bytes {
+        return total.append(value = PostgreSqlRequest.sent(value = value))
     })
     variable columns: Bytes = match request.reads_rows {
         Boolean.True -> PostgreSqlBytes.message(kind = "D", content = Bytes(value = [80, 0]))
@@ -38,4 +34,19 @@ function (request: PostgreSqlRequest) to_bytes(): Bytes {
         .append(value = columns)
         .append(value = PostgreSqlBytes.message(kind = "E", content = Bytes(value = [0, 0, 0, 0, 0])))
         .append(value = PostgreSqlBytes.message(kind = "S", content = Bytes(value = [])))
+}
+
+// The text of a value, without the type before it: see SqlParameter. Null has no text.
+function PostgreSqlRequest.sent(value: String): Bytes {
+    variable written: Bytes = value.to_bytes()
+    variable space: Integer = match written.position_of(value = Bytes(value = [32]), start = 0) {
+        Maybe.Some(position: Integer) -> position
+        Maybe.None -> written.length()
+    }
+    variable start: Integer = space.increased(by = 1)
+
+    return match written.slice(start = start, length = written.length().decreased(by = start)) {
+        Maybe.Some(text: Bytes) -> PostgreSqlBytes.sized(content = text)
+        Maybe.None -> Bytes(value = [255, 255, 255, 255])
+    }
 }

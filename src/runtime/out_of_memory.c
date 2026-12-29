@@ -1,7 +1,9 @@
 /* What a program does when the system has no memory left for it, and the runtime's own blocks
    of malloc(3): no Vex value, so nobody counts them, and free(3) gives them back.
    Needs nothing. */
+#ifndef VEX_SQLITE_ALONE
 #include "decimal_division.c"
+#endif
 
 
 /* Not abort(3): the system could then save the whole memory in a file, with what the program

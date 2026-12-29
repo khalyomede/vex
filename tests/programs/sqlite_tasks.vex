@@ -1,0 +1,129 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import SqlChange
+from vex import SqlQuery
+from vex import Sqlite
+from vex import SqliteExecuteError
+from vex import SqliteQueryError
+from vex import Stopwatch
+from vex import String
+from vex import Task
+
+type Number {
+    number: Integer
+}
+
+type Trial {
+    database: Sqlite
+    long: Duration
+    short: Duration
+}
+
+async function (trial: Trial) numbers(sql: SqlQuery<Number>, within: Duration): String {
+    return match await trial.database.query(query = sql, within = within) {
+        Result.Ok(rows: List<Number>) -> rows.map(with = function (row: Number): String {
+            return row.number.to_string()
+        }).join(separator = " ")
+        Result.Error(error: SqliteQueryError) -> error.message()
+    }
+}
+
+async function (trial: Trial) says(name: String, sql: SqlQuery<Number>): Result<Nothing, OutputError> {
+    variable said: String = await trial.numbers(sql = sql, within = trial.long)
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) change(name: String, change: SqlChange<Nothing>, within: Duration): Result<Nothing, OutputError> {
+    variable said: String = match await trial.database.execute(change = change, within = within) {
+        Result.Ok(count: Integer) -> "changed ${count}"
+        Result.Error(error: SqliteExecuteError) -> error.message()
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) insert(number: Integer): Integer {
+    return match await trial.database.execute(change = SqlChange.from_text(sql = "insert into numbers values ($1)", values = [number]), within = trial.long) {
+        Result.Ok(count: Integer) -> count
+        Result.Error -> 0
+    }
+}
+
+async function (trial: Trial) run(): Result<Nothing, OutputError> {
+    variable endless: SqlQuery<Number> = SqlQuery.from_text(sql = "with recursive n (i) as (select 1 union all select i + 1 from n) select count(*) as number from n", values = [])
+
+    try await trial.change(name = "create table", change = SqlChange.from_text(sql = "create table numbers (number integer not null)", values = []), within = trial.long)
+
+    // Asked at once, they run in this order.
+    variable inserts: List<Task<Integer>> = [5, 3, 9, 1, 7, 2].map(with = function (number: Integer): Task<Integer> {
+        return spawn trial.insert(number = number)
+    })
+
+    variable counts: List<Integer> = await inserts.all()
+    variable inserted: Integer = counts.length()
+
+    try await trial.says(name = "${inserted} at once", sql = SqlQuery.from_text(sql = "select number from numbers order by rowid", values = []))
+
+    // Another task goes on while a query runs.
+    variable ran: Stopwatch = Clock.stopwatch()
+    variable asking: Task<String> = spawn trial.numbers(sql = endless, within = Duration(value = 200, unit = DurationUnit.Milliseconds))
+
+    await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+    variable is_early: Boolean = ran.elapsed().is_less_than(value = Duration(value = 150, unit = DurationUnit.Milliseconds))
+    variable asked: String = await asking
+
+    try await Output.log(message = "another task goes on: ${is_early}, and the query: ${asked}")
+
+    // One that is late, and one that waits after it.
+    variable first: Task<String> = spawn trial.numbers(sql = endless, within = trial.short)
+    variable second: Task<String> = spawn trial.numbers(sql = SqlQuery.from_text(sql = "select 2 as number", values = []), within = trial.long)
+    variable late: String = await first
+    variable next: String = await second
+
+    try await Output.log(message = "one after the other: ${late} | ${next}")
+
+    // A late change leaves nothing.
+    try await trial.change(name = "a late change", change = SqlChange.from_text(sql = "insert into numbers with recursive n (i) as (select 1 union all select i + 1 from n) select i from n", values = []), within = trial.short)
+    try await trial.says(name = "after it", sql = SqlQuery.from_text(sql = "select count(*) as number from numbers", values = []))
+
+    // A task that is cancelled while its query runs, then one while it waits.
+    variable running: Task<String> = spawn trial.numbers(sql = endless, within = trial.long)
+    variable waiting: Task<Integer> = spawn trial.insert(number = 100)
+
+    variable waited: String = match await waiting(within = trial.short) {
+        Result.Ok -> "ended"
+        Result.Error -> "cancelled"
+    }
+
+    variable stopped: String = match await running(within = trial.short) {
+        Result.Ok(ended: String) -> ended
+        Result.Error -> "cancelled"
+    }
+
+    try await Output.log(message = "the one that waits: ${waited}, the one that runs: ${stopped}")
+
+    return await trial.says(name = "after them", sql = SqlQuery.from_text(sql = "select count(*) as number from numbers", values = []))
+}
+
+variable trial: Trial = Trial(
+    database = Sqlite.in_memory(),
+    long = Duration(value = 20, unit = DurationUnit.Seconds),
+    short = Duration(value = 50, unit = DurationUnit.Milliseconds)
+)
+
+return match await trial.run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

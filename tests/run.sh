@@ -100,6 +100,8 @@
 #                                  main.vex and transactions.vex, compiled and run (see
 #                                  postgresql). The other programs there need a real
 #                                  PostgreSQL, and are run by tools/checks/postgresql.py
+#   tests/sqlite                   two programs on the same database, compiled and run: holds.vex
+#                                  writes in it while waits.vex wants to (see sqlite)
 #   tests/sql                      not run here: tools/checks/sql.py runs the queries of
 #                                  tests/programs/sql_queries_ok.vex on a real PostgreSQL
 #   README.md                      its samples, which must compile ("readme samples"): see
@@ -520,7 +522,7 @@ done
 # prints, its exit code, and how many values it left alive. With VEX_WHOLE_RUNTIME, vexc
 # writes all of the runtime, not only what main.vex uses.
 runtime() {
-  (cd "$1" && VEX_WHOLE_RUNTIME=1 vexc main.vex >/dev/null 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o test "$2" -lssl -lcrypto -lm 2>&1 | grep error)
+  (cd "$1" && VEX_WHOLE_RUNTIME=1 vexc main.vex >/dev/null 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o test "$2" -lssl -lcrypto -lsqlite3 -lm 2>&1 | grep error)
   rm -f "$work/alive"
   (cd "$1" && VEX_LEAKS="$work/alive" ./test 2>&1; echo "exit $?")
   echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
@@ -541,6 +543,45 @@ runtime_files() {
 }
 check "runtime files" "$root/tests/runtime/files.expected" "$root/src/runtime" main_several_tasks.c runtime_files
 
+# sqlite <folder> <file>: two programs on the same file, where holds.vex writes in it for a
+# while and waits.vex wants to. Then what vexc says when SQLite is missing, and which
+# programs need it: neither OpenSSL nor SQLite comes with the other.
+sqlite() {
+  cd "$1" || return
+  for name in main holds waits; do
+    (vexc $name.vex 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o $name $name.c -pthread -lsqlite3 -lm 2>&1 | grep error) &
+  done
+  wait
+  for how in compiled run; do
+    echo "== $how =="
+    rm -f shared.db held.txt
+    ./main || echo "shared.db was not made"
+    if [ $how = compiled ]; then ./holds & else vexc --run holds.vex & fi
+    holder=$!
+    tries=0
+    while [ ! -f held.txt ] && [ $tries -lt 200 ]; do sleep 0.05; tries=$((tries + 1)); done
+    if [ $how = compiled ]; then VEX_LEAKS="$work/alive" timeout 30 ./waits 2>&1; else timeout 30 vexc --run waits.vex 2>&1; fi
+    echo "exit $?"
+    [ $how = compiled ] && echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
+    wait "$holder"
+    echo "the other one: exit $?"
+  done
+  echo "== without SQLite =="
+  rm main && CC="cc -nostdinc" vexc main.vex 2>&1
+  echo "vexc: exit $?"
+  if [ -e main ]; then echo "there is a program"; fi
+  echo "== which programs need it =="
+  printf 'platform console\n\nreturn 0\n' > none.vex
+  for name in main none; do
+    vexc $name.vex 2>&1
+    for library in libsqlite3 libssl; do
+      if grep -q "$library" $name; then echo "$name.vex, $library: yes"; else echo "$name.vex, $library: no"; fi
+    done
+  done
+}
+copied "$root/tests/sqlite/" "$work/sqlite"
+check "sqlite" "$root/tests/sqlite.expected" "$work/sqlite" main.vex sqlite
+
 # The language server, given messages as an editor sends them.
 for dir in "$root"/tests/lsp/*/; do
   name=$(basename "$dir")
@@ -555,14 +596,14 @@ vexc_module() {
   mkdir "$work/module" \
     && ocaml "$root/src/build.ml" --runtime "$work/module/runtime.ml" \
     && grep -v '^let () = match Sys.backend_type' "$root/src/vexc.ml" > "$work/module/vexc.ml" \
-    && (cd "$work/module" && ocamlc -c "$root/src/clock.c" && ocamlc -c "$root/src/tls.c" && ocamlc -I +unix -c runtime.ml vexc.ml 2>&1)
+    && (cd "$work/module" && ocamlc -c "$root/src/clock.c" && ocamlc -c "$root/src/tls.c" && ocamlc -c "$root/src/sqlite.c" && ocamlc -I +unix -c runtime.ml vexc.ml 2>&1)
 }
 
 # with_vexc <file.ml> <program>: builds a program that calls vexc.
 with_vexc() {
   vexc_module
-  ocamlc -custom -I +unix -I "$work/module" unix.cma "$work/module/clock.o" "$work/module/tls.o" \
-    runtime.cmo vexc.cmo "$1" -cclib -lssl -cclib -lcrypto -o "$2" 2>&1
+  ocamlc -custom -I +unix -I "$work/module" unix.cma "$work/module/clock.o" "$work/module/tls.o" "$work/module/sqlite.o" \
+    runtime.cmo vexc.cmo "$1" -cclib -lssl -cclib -lcrypto -cclib -lsqlite3 -o "$2" 2>&1
 }
 
 # page <folder> <file>: what the playground's Check and Run give for the program.
@@ -602,7 +643,7 @@ both_ways() {
 # connection or read certificates, not a server.
 tls() {
   cd "$1" || return
-  (VEX_WHOLE_RUNTIME=1 vexc "$2" 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o compiled compiled.c -pthread -lssl -lcrypto -lm 2>&1 | grep error) &
+  (VEX_WHOLE_RUNTIME=1 vexc "$2" 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o compiled compiled.c -pthread -lssl -lcrypto -lsqlite3 -lm 2>&1 | grep error) &
   for name in https tcp; do
     (vexc $name.vex 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o $name $name.c -pthread -lssl -lcrypto -lm 2>&1 | grep error) &
   done

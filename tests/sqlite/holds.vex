@@ -1,0 +1,44 @@
+platform console
+
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import File
+from vex import Integer
+from vex import Nothing
+from vex import Path
+from vex import Result
+from vex import SqlChange
+from vex import Sqlite
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+
+// Writes in shared.db, and keeps the file for a moment before the commit: waits.vex runs
+// meanwhile. The file held.txt says that it has it.
+type Holder {
+    database: Sqlite
+    within: Duration
+}
+
+async function (holder: Holder) holds(): Result<Integer, SqliteTransactionError> {
+    return await holder.database.commit_all(within = holder.within, with = async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError> {
+        variable count: Integer = try await transaction.execute(change = SqlChange.from_text(sql = "insert into notes values ('from the first program')", values = []), within = holder.within)
+
+        match await File(path = Path(value = "held.txt")).create(content = "held") {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        await Clock.sleep(duration = Duration(value = 700, unit = DurationUnit.Milliseconds))
+
+        return Result.Ok(value = count)
+    })
+}
+
+return match await Sqlite.open(path = Path(value = "shared.db")) {
+    Result.Ok(database: Sqlite) -> match await Holder(database = database, within = Duration(value = 20, unit = DurationUnit.Seconds)).holds() {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

@@ -8,12 +8,12 @@ from vex import Nothing
 from vex import PostgreSqlAnswer
 from vex import PostgreSqlExecuteError
 from vex import PostgreSqlFailure
-from vex import PostgreSqlLimit
 from vex import PostgreSqlRequest
 from vex import PostgreSqlSession
 from vex import PostgreSqlTransaction
 from vex import PostgreSqlTransactionError
 from vex import Result
+from vex import SqlDeadline
 from vex import SqlPlace
 from vex import SqlTransactionEndedError
 from vex import String
@@ -24,11 +24,11 @@ from vex import TimeoutError
 // while another task uses it. The first error ends the transaction, whatever it is.
 type PostgreSqlTurn {
     transaction: PostgreSqlTransaction
-    limit: PostgreSqlLimit
+    limit: SqlDeadline
 }
 
 async function (turn: PostgreSqlTurn) ask(request: PostgreSqlRequest): Result<PostgreSqlAnswer, PostgreSqlTransactionError> {
-    variable limit: PostgreSqlLimit = turn.limit.or_shorter(other = turn.transaction.limit)
+    variable limit: SqlDeadline = turn.limit.or_shorter(other = turn.transaction.limit)
     variable written: String = turn.limit.written()
     variable place: SqlPlace = match await turn.transaction.turns.take(within = limit.left()) {
         Result.Ok(place: SqlPlace) -> place

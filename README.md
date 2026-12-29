@@ -242,10 +242,10 @@ It writes `vexc` in this folder, one executable that needs no other file beside 
 
 The OCaml that Debian 13 and Ubuntu 26.04 install is too old, so it comes from opam, OCaml's package manager. To install neither, use [Docker Compose](#installation-using-docker-compose).
 
-Run this command to install opam, a C compiler, OpenSSL, and what opam builds OCaml with:
+Run this command to install opam, a C compiler, OpenSSL, SQLite, and what opam builds OCaml with:
 
 ```bash
-sudo apt install opam build-essential bubblewrap unzip libssl-dev
+sudo apt install opam build-essential bubblewrap unzip libssl-dev libsqlite3-dev
 ```
 
 Then run these commands to install OCaml 5.5, which takes a few minutes:
@@ -504,6 +504,15 @@ A program needs OpenSSL 3 too when it sends an [HttpRequest](#send-httprequest),
 
 On Linux, `ca-certificates` holds the certificates that `Tls.system()` trusts.
 
+A program that opens a [Sqlite](#sqlite-1) needs SQLite 3.39 or newer, from 2022, in the same way. It does not need OpenSSL:
+
+| | To compile | Where it runs |
+| --- | --- | --- |
+| Debian and Ubuntu | `libsqlite3-dev` | `libsqlite3-0` |
+| Mac | Nothing: it comes with the C compiler. | Nothing: it comes with macOS. |
+
+The SQLite of Ubuntu 22.04 is too old.
+
 > [!NOTE]
 > When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are. A mistyped name comes with the closest one that exists, like `Output has no function "lgo". Did you mean 'log'?`
 
@@ -708,6 +717,7 @@ Every value has a type, and the compiler checks that each value is used as its t
     - [Changing rows](#changing-rows)
     - [Queries written as a text](#queries-written-as-a-text)
   - [PostgreSQL](#postgresql)
+  - [SQLite](#sqlite)
     - [Types of the columns](#types-of-the-columns)
     - [Logging in](#logging-in)
     - [Shared connections](#shared-connections)
@@ -1405,7 +1415,7 @@ variable read: Result<Book, JsonError> = text.parse_json<Book>()
 
 A query for a database is built with functions, and the compiler checks it: a column that does not exist, or a number compared with a text, does not compile.
 
-A [PostgreSqlConnection](#postgresql) then runs it.
+A [PostgreSqlConnection](#postgresql) or a [Sqlite](#sqlite) then runs it.
 
 A table is a type, and its fields are the columns. `books.pages` is then the column `pages` of the table:
 
@@ -1848,6 +1858,160 @@ async function (library: Library) archive(before: Integer): Result<Integer, Arch
 When only an error of the database should undo everything, [commit_all](#commit_all-postgresqlconnection) is shorter: it commits as soon as the function gives a `Result.Ok`.
 
 [Back to PostgreSQL](#postgresql)
+
+##### SQLite
+
+A `Sqlite` is a database in one file, with no server to run. It suits a tool, a small site, and tests. It runs the same [queries](#sql-queries) as a [PostgreSqlConnection](#postgresql): `query` reads rows into a type of yours, and `execute` makes a change, then gives how many rows changed. See its functions in [Sqlite](#sqlite-1), and what can fail in [SQLite errors](#sqlite-errors).
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Path
+from vex import Result
+from vex import SqlChange
+from vex import SqlTable
+from vex import Sqlite
+from vex import SqliteExecuteError
+from vex import SqliteOpenError
+from vex import SqliteQueryError
+from vex import String
+
+type Note {
+  text: String
+}
+
+type Notebook {
+  database: Sqlite
+  notes: SqlTable<Note>
+  limit: Duration
+}
+
+async function (notebook: Notebook) prepare(): Result<Integer, SqliteExecuteError> {
+  variable table: SqlChange<Nothing> = SqlChange.from_text(sql = "create table if not exists notes (text text not null)", values = [])
+
+  return await notebook.database.execute(change = table, within = notebook.limit)
+}
+
+async function (notebook: Notebook) add(note: Note): Result<Integer, SqliteExecuteError> {
+  return await notebook.database.execute(change = notebook.notes.insert(row = note), within = notebook.limit)
+}
+
+async function (notebook: Notebook) all(): Result<List<Note>, SqliteQueryError> {
+  return await notebook.database.query(query = notebook.notes.select(), within = notebook.limit)
+}
+
+variable created: Result<Sqlite, SqliteOpenError> = await Sqlite.create(path = Path(value = "notes.db"))
+
+return match created {
+  Result.Ok(database: Sqlite) -> {
+    variable notebook: Notebook = Notebook(
+      database = database,
+      notes = SqlTable(name = "notes"),
+      limit = Duration(value = 1, unit = DurationUnit.Seconds)
+    )
+    variable prepared: Result<Integer, SqliteExecuteError> = await notebook.prepare()
+    variable added: Result<Integer, SqliteExecuteError> = await notebook.add(note = Note(text = "Buy bread"))
+    variable all: Result<List<Note>, SqliteQueryError> = await notebook.all()
+
+    yield 0
+  }
+  Result.Error -> 1
+}
+```
+
+- **`create` makes a new file, and fails when it exists. `open` fails when it does not.** SQLite alone makes an empty database when a name is misspelled. `Sqlite.in_memory()` writes nothing on the disk, and disappears after its last use.
+- **The same rules as PostgreSQL for the rows**: columns go to the fields of the same name, a `null` needs a `Maybe`, and `query` gives every row at once.
+- **One query at a time.** The queries of a `Sqlite` wait for each other, in the order they were asked. The other tasks of the program go on during a query.
+- **`within` is for everything**: the wait for the other queries, the wait for a program that uses the file, and the query itself.
+- **A `TimeoutError` means that nothing was changed.** SQLite undoes a change that is stopped. With PostgreSQL, a late change may have been made.
+- **Several programs can use the same file.** While one writes, the others wait. Past `within`, this is a `SqliteBusyError`.
+- **Foreign keys are checked.** SQLite does not check them unless it is asked to.
+- **A name between `"` is always a column.** SQLite would take a misspelled one for a text, and say nothing.
+- **The file closes after its last use**, like the one of a [FileWriter](#filewriter).
+- The playground has no SQLite: opening a database stops the program with a message saying so.
+
+[Back to Types](#types)
+
+###### What a column holds
+
+SQLite has few types, and any column can hold a value of any of them. So each value is checked when it is read:
+
+| Vex | SQLite |
+|---|---|
+| `String` | A text. |
+| `Integer` | An integer. |
+| `Float` | A real, or an integer that a `Float` has exactly. |
+| `Decimal` | An integer, or a real with 15 digits at most. |
+| `Boolean` | The integer `0` or `1`. |
+| `Bytes` | A blob. |
+| `Date`, `Time`, `DateTime` | A text, like `2026-12-29T09:30:00`. |
+| `Instant` | A text, always with 6 digits after the seconds, like `2026-12-29T09:30:00.000000Z`. |
+
+- **Dates are texts that the functions of SQLite read**, like `date(due, '+1 day')`. Their order is the one of time, so `order_by` and `is_less_than` work.
+- **A `Decimal` that is not whole keeps 15 digits.** One with more is an error, and nothing is sent. The digits written are not kept: `2.50` comes back as `2.5`. For amounts of money, an `Integer` of cents is exact.
+- **A value is sent with its type.** In `length(title) > $1`, a text would never be a number. A [SqlValue](#sqlvalue) of yours is a text.
+- **The values of a query are `$1`, `$2` and the next ones**, as with PostgreSQL. The other forms of SQLite, like `?`, are an error.
+
+[Back to SQLite](#sqlite)
+
+###### Transactions in SQLite
+
+They are written like [those of PostgreSQL](#transactions), with a `SqliteTransaction`: `transaction` when your program can refuse, and `commit_all` when only an error of the database should undo everything.
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Result
+from vex import SqlTable
+from vex import Sqlite
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+from vex import String
+
+type Account {
+  name: String
+  cents: Integer
+}
+
+type Bank {
+  database: Sqlite
+  accounts: SqlTable<Account>
+  limit: Duration
+}
+
+// Both accounts are there, or neither.
+async function (bank: Bank) open_both(first: Account, second: Account): Result<Integer, SqliteTransactionError> {
+  return await bank.database.commit_all(
+    within = Duration(value = 5, unit = DurationUnit.Seconds),
+    with = async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError> {
+      variable one: Integer = try await transaction.execute(change = bank.accounts.insert(row = first), within = bank.limit)
+
+      return await transaction.execute(change = bank.accounts.insert(row = second), within = bank.limit)
+    }
+  )
+}
+```
+
+- **The first error ends the transaction**, whatever the program does with it. What comes after gives a `SqlTransactionEndedError`, and so does a `SqlCommit`.
+- **The other queries of the database wait for its end.** So does a query of the `Sqlite` itself inside the function: it would wait until its `within` is over. Use the transaction there.
+- **A transaction takes the right to write at once**, or waits for it. So another program cannot change what it read before it writes.
+- **After an error, a limit or a cancelled task, nothing is kept.** This is always known, also when `within` is over during the commit.
+
+[Back to SQLite](#sqlite)
+
+###### What differs from PostgreSQL
+
+The queries made with functions have the same text for both databases, and find the same rows. A few things differ:
+
+- **The order of the texts.** SQLite puts them in the order of their characters: `Zoo` comes before `apple`, and `été` after `zoo`. PostgreSQL follows the language of its database. This also counts for `is_less_than`, `is_greater_than` and `is_between`.
+- **A negative `limit`** gives every row, where PostgreSQL refuses it.
+- **[Texts](#queries-written-as-a-text) are in the SQL of each database**: `tags::text` and `for update` are only for PostgreSQL.
+
+[Back to SQLite](#sqlite)
 
 ##### Tasks
 
@@ -4001,6 +4165,7 @@ In Vex, a function that can fail says so: it returns a [Result](#result). There 
   - [Tcp errors](#tcp-errors)
   - [TLS errors](#tls-errors)
   - [PostgreSQL errors](#postgresql-errors)
+  - [SQLite errors](#sqlite-errors)
 
 #### Absent values (Maybe)
 
@@ -4580,6 +4745,31 @@ function (refusal: Refusal) for_people(): String {
 ```
 
 The messages are those of the server, without its details: PostgreSQL writes values there, like an email address, and a message often ends in a log. A few messages show a value themselves, like `invalid input syntax for type integer: "abc"`.
+
+[Back to Error handling](#error-handling)
+
+#### SQLite errors
+
+[create](#create-sqlite) and [open](#open-sqlite) give a `SqliteOpenError`. It is the same for both, so a program that creates the file when `open` does not find it gives a single type of error:
+
+| Error | When |
+|---|---|
+| `FileAlreadyExistsError` | From `create`: a file already has this name. |
+| `FileNotFoundError` | From `open`: no file has this name. |
+| `NotADatabaseError` | From `open`: the file holds something else. |
+| `ParentDirectoryNotFoundError`, `NotAFileError`, `AccessDeniedError`, `DiskFullError`, `UnknownFileSystemError` | See [File and folder errors](#file-and-folder-errors). |
+
+[execute](#execute-sqlite) gives a `SqliteExecuteError`, which is one of these. [query](#query-sqlite) gives a `SqliteQueryError`, which can be a `SqlRowError` too. In a [transaction](#transactions-in-sqlite), everything gives a `SqliteTransactionError`, which can also be a `SqlTransactionEndedError`.
+
+| Error | When | Message, like |
+|---|---|---|
+| `SqlUniqueError` | A row with the same key is already there. SQLite does not name the rule, so `constraint` holds its columns, like `books.isbn`. | `UNIQUE constraint failed: books.isbn` |
+| `SqlQueryError` | SQLite refused the query. `code` is [its number in SQLite](https://www.sqlite.org/rescode.html), like `787` for a foreign key. | `no such table: bookz` |
+| `SqlRowError` | The rows do not fit their type. | `The column pages holds a text in a row, which cannot be read into the type Integer.` |
+| `SqlTransactionEndedError` | The transaction already ended, so this did not run, or was not committed. | `The transaction is over, so nothing more runs in it.` |
+| `SqliteBusyError` | Another program, or another `Sqlite` of this one, used the file for all of `within`. | `Another program, or another Sqlite of this one, used the file for 5000 milliseconds, so this query did not run.` |
+| `DiskFullError` | There is no room left for the change, which is undone. | `The disk is full.` |
+| `TimeoutError` | It took longer than `within`, and nothing was changed. | `The change did not end within 5000 milliseconds, so it was cancelled, and nothing was changed.` |
 
 [Back to Error handling](#error-handling)
 
@@ -5233,6 +5423,8 @@ The functions of every built-in type.
 - [SqlValue](#sqlvalue)
 - [PostgreSqlConnection](#postgresqlconnection)
 - [PostgreSqlTransaction](#postgresqltransaction)
+- [Sqlite](#sqlite-1)
+- [SqliteTransaction](#sqlitetransaction)
 - [SqlTransactionOutcome](#sqltransactionoutcome)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
@@ -12082,7 +12274,7 @@ function (column: SqlColumn<Table, Field, Value>) contains(value: String): SqlCo
 
 It writes a `like`, where `%` and `_` usually stand for any text and any character. Here, those of the value are plain characters, so `contains(value = "100%")` finds `100%`.
 
-PostgreSQL does not find `Dune` when it looks for `dune`: uppercase and lowercase letters are different.
+`Dune` is not found when it looks for `dune`: uppercase and lowercase letters are different, in PostgreSQL and in SQLite.
 
 [Back to SqlColumn](#sqlcolumn)
 
@@ -12292,7 +12484,7 @@ Keeps so many rows, from the first one.
 function (order: SqlOrder<Table>) limit(value: Integer): SqlLimit<Table>
 ```
 
-The value is not checked by your program: PostgreSQL refuses a negative one.
+The value is not checked by your program: PostgreSQL refuses a negative one, and SQLite then gives every row.
 
 [Back to SqlOrder](#sqlorder)
 
@@ -12509,7 +12701,7 @@ contract SqlValue {
 }
 ```
 
-`to_sql` gives the value as a text, which the database reads with the type of the column.
+`to_sql` gives the value as a text. PostgreSQL reads it with the type of the column, and SQLite takes it as a text.
 
 ```typescript
 from vex import SqlQuery
@@ -12764,9 +12956,205 @@ async function (transaction: PostgreSqlTransaction) execute<Table>(change: SqlCh
 
 [Back to API](#api)
 
+#### Sqlite
+
+A SQLite database, in a file or in memory. See [SQLite](#sqlite).
+
+- [create (Sqlite)](#create-sqlite)
+- [open (Sqlite)](#open-sqlite)
+- [in_memory (Sqlite)](#in_memory-sqlite)
+- [query (Sqlite)](#query-sqlite)
+- [execute (Sqlite)](#execute-sqlite)
+- [transaction (Sqlite)](#transaction-sqlite)
+- [commit_all (Sqlite)](#commit_all-sqlite)
+
+> [!NOTE]
+> A Sqlite cannot be compared, and has no text and no JSON form. Its fields cannot be read.
+
+##### create (Sqlite)
+
+Makes a new file, with an empty database. It fails when the file exists.
+
+<!-- skip -->
+```typescript
+async function Sqlite.create(path: Path): Result<Sqlite, SqliteOpenError>
+```
+
+[Back to Sqlite](#sqlite-1)
+
+##### open (Sqlite)
+
+Opens the database of a file. It fails when the file does not exist.
+
+<!-- skip -->
+```typescript
+async function Sqlite.open(path: Path): Result<Sqlite, SqliteOpenError>
+```
+
+This opens a file, or makes it the first time:
+
+```typescript
+from vex import Boolean
+from vex import File
+from vex import Path
+from vex import Result
+from vex import Sqlite
+from vex import SqliteOpenError
+
+type Storage {
+  path: Path
+}
+
+async function (storage: Storage) database(): Result<Sqlite, SqliteOpenError> {
+  return match await File(path = storage.path).exists() {
+    Boolean.True -> await Sqlite.open(path = storage.path)
+    Boolean.False -> await Sqlite.create(path = storage.path)
+  }
+}
+```
+
+An empty file is an empty database.
+
+[Back to Sqlite](#sqlite-1)
+
+##### in_memory (Sqlite)
+
+Gives a new database that writes nothing on the disk. Each call gives another one.
+
+<!-- skip -->
+```typescript
+function Sqlite.in_memory(): Sqlite
+```
+
+It suits a [test](#testing): each one gets a database of its own.
+
+```typescript
+from vex import Assert
+from vex import AssertionError
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Result
+from vex import SqlChange
+from vex import Sqlite
+from vex import SqliteExecuteError
+from vex import Test
+
+type Shelf {
+  database: Sqlite
+}
+
+async function (shelf: Shelf) prepare(): Result<Integer, SqliteExecuteError> {
+  variable change: SqlChange<Nothing> = SqlChange.from_text(sql = "create table books (title text not null)", values = [])
+
+  return await shelf.database.execute(change = change, within = Duration(value = 1, unit = DurationUnit.Seconds))
+}
+
+variable tests: List<Test> = [
+  Test(name = "a new shelf", run = async function (): Result<Nothing, AssertionError> {
+    return match await Shelf(database = Sqlite.in_memory()).prepare() {
+      Result.Ok(changed: Integer) -> Assert.equal(actual = changed, expected = 0)
+      Result.Error(error: SqliteExecuteError) -> Assert.fail(message = error.message())
+    }
+  })
+]
+
+return await Test.run(tests = tests)
+```
+
+[Back to Sqlite](#sqlite-1)
+
+##### query (Sqlite)
+
+Runs a [query](#sqlquery), and gives its rows. The type of the rows is the one of the query.
+
+<!-- skip -->
+```typescript
+async function (database: Sqlite) query<Row>(query: SqlQuery<Row>, within: Duration): Result<List<Row>, SqliteQueryError>
+```
+
+[Back to Sqlite](#sqlite-1)
+
+##### execute (Sqlite)
+
+Makes a [change](#sqlchange), and gives how many rows were inserted, updated or deleted. This is `0` for a change that is not about rows, like `create table`.
+
+<!-- skip -->
+```typescript
+async function (database: Sqlite) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, SqliteExecuteError>
+```
+
+A text holds one query: with several, it is an error, and none runs.
+
+[Back to Sqlite](#sqlite-1)
+
+##### transaction (Sqlite)
+
+Runs a [transaction](#transactions-in-sqlite). The function given ends with a `SqlCommit` or a `SqlRollback`, and `transaction` gives it back.
+
+<!-- skip -->
+```typescript
+async function (database: Sqlite) transaction<Committed, RolledBack>(within: Duration, with: async function (transaction: SqliteTransaction): Result<SqlTransactionOutcome<Committed, RolledBack>, SqliteTransactionError>): Result<SqlTransactionOutcome<Committed, RolledBack>, SqliteTransactionError>
+```
+
+There is an example in [Transactions](#transactions), which is written the same way for PostgreSQL.
+
+[Back to Sqlite](#sqlite-1)
+
+##### commit_all (Sqlite)
+
+Runs a [transaction](#transactions-in-sqlite) that commits when the function given ends with a `Result.Ok`, and gives its value. An error of the database undoes everything.
+
+<!-- skip -->
+```typescript
+async function (database: Sqlite) commit_all<T>(within: Duration, with: async function (transaction: SqliteTransaction): Result<T, SqliteTransactionError>): Result<T, SqliteTransactionError>
+```
+
+There is an example in [Transactions in SQLite](#transactions-in-sqlite).
+
+[Back to Sqlite](#sqlite-1)
+
+[Back to API](#api)
+
+#### SqliteTransaction
+
+What the function given to [transaction](#transaction-sqlite) or [commit_all](#commit_all-sqlite) runs its queries on. See [Transactions in SQLite](#transactions-in-sqlite).
+
+- [query (SqliteTransaction)](#query-sqlitetransaction)
+- [execute (SqliteTransaction)](#execute-sqlitetransaction)
+
+> [!NOTE]
+> A SqliteTransaction is only made by a Sqlite. It cannot be compared, and has no text and no JSON form.
+
+##### query (SqliteTransaction)
+
+Like [query](#query-sqlite) on the database, inside the transaction. Any error ends the transaction.
+
+<!-- skip -->
+```typescript
+async function (transaction: SqliteTransaction) query<Row>(query: SqlQuery<Row>, within: Duration): Result<List<Row>, SqliteTransactionError>
+```
+
+[Back to SqliteTransaction](#sqlitetransaction)
+
+##### execute (SqliteTransaction)
+
+Like [execute](#execute-sqlite) on the database, inside the transaction. Any error ends the transaction.
+
+<!-- skip -->
+```typescript
+async function (transaction: SqliteTransaction) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, SqliteTransactionError>
+```
+
+[Back to SqliteTransaction](#sqlitetransaction)
+
+[Back to API](#api)
+
 #### SqlTransactionOutcome
 
-How a [transaction](#transactions) ends. Each type holds a value of yours. With nothing to say, write `SqlCommit()`, a `SqlCommit<Nothing>`.
+How a transaction ends, in [PostgreSQL](#transactions) and in [SQLite](#transactions-in-sqlite). Each type holds a value of yours. With nothing to say, write `SqlCommit()`, a `SqlCommit<Nothing>`.
 
 <!-- skip -->
 ```typescript
@@ -12797,63 +13185,62 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-2. [ ] [`Url`](spec/0070-url.md): a URL checked once, whose values cannot change the request
-3. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-4. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-5. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-6. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-7. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-8. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-9. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-10. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [`Url`](spec/0070-url.md): a URL checked once, whose values cannot change the request
+2. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+3. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+4. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+5. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+6. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+7. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+8. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+9. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-11. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-12. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-13. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-14. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-15. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-16. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-17. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-18. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-19. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-20. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-21. [ ] [Indented JSON](spec/0028-indented-json.md)
-22. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-23. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-24. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-25. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-26. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-27. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-28. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-29. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-30. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-31. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-32. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-33. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-34. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-35. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-36. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-37. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-38. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-39. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-40. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-41. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-42. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-43. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-44. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-45. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-46. [ ] [JSON Lines](spec/0055-json-lines.md)
-47. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-48. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-49. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-50. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-51. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-52. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-53. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-54. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-55. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+10. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+11. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+12. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+13. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+14. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+15. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+16. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+17. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+18. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+19. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+20. [ ] [Indented JSON](spec/0028-indented-json.md)
+21. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+22. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+23. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+24. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+25. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+26. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+27. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+28. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+29. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+30. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+31. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+32. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+33. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+34. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+35. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+36. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+37. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+38. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+39. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+40. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+41. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+42. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+43. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+44. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+45. [ ] [JSON Lines](spec/0055-json-lines.md)
+46. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+47. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+48. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+49. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+50. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+51. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+52. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+53. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+54. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

@@ -1,0 +1,186 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import ConversionError
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Error
+from vex import Float
+from vex import Instant
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Result
+from vex import SqlRowError
+from vex import SqliteAnswer
+from vex import SqliteColumn
+from vex import String
+from vex import Time
+
+// Not importable. A row of an answer, and the column of each field of the type it is read
+// into. The compiler calls the function of the type of each field, by its name, with the place
+// of this field.
+type SqliteRow {
+    answer: SqliteAnswer
+    columns: List<SqliteColumn>
+    row: Integer
+}
+
+function (row: SqliteRow) column(place: Integer): SqliteColumn {
+    return match row.columns.get(index = place) {
+        Maybe.Some(column: SqliteColumn) -> column
+        Maybe.None -> SqliteColumn.of(name = "", holds = "", can_be_missing = Boolean.False)
+    }
+}
+
+// What SQLite says a value is: 1 for an integer, 2 for a real, 3 for a text, 4 for a blob and 5
+// for a null.
+function (row: SqliteRow) kind(place: Integer): Integer {
+    return row.answer.kind(row = row.row, column = row.column(place = place).place)
+}
+
+function (row: SqliteRow) wrong(place: Integer, why: String): SqlRowError {
+    variable name: String = row.column(place = place).name
+
+    return SqlRowError(reason = "The column ${name} ${why}")
+}
+
+// A value of another kind than what the type of the field takes.
+function (row: SqliteRow) refused(place: Integer): SqlRowError {
+    variable names: Map<Integer, String> = [1: "an integer", 2: "a real", 3: "a text", 4: "a blob"]
+    variable holds: String = row.column(place = place).holds
+
+    return match names.get(key = row.kind(place = place)) {
+        Maybe.Some(name: String) -> row.wrong(place = place, why = "holds ${name} in a row, which cannot be read into the type ${holds}.")
+        Maybe.None -> row.wrong(place = place, why = "is null in a row, and its field is not a Maybe.")
+    }
+}
+
+function (row: SqliteRow) bytes_of(place: Integer, kind: Integer): Result<Bytes, SqlRowError> {
+    return match row.kind(place = place).equals(value = kind) {
+        Boolean.True -> Result.Ok(value = row.answer.bytes(row = row.row, column = row.column(place = place).place))
+        Boolean.False -> Result.Error(value = row.refused(place = place))
+    }
+}
+
+// A value that the type of the field does not have. The message does not show it: it often
+// ends in a log.
+function (row: SqliteRow) read<Value>(place: Integer, result: Result<Value, ConversionError>, unknown: String): Result<Value, SqlRowError> {
+    return match result {
+        Result.Ok(value: Value) -> Result.Ok(value = value)
+        Result.Error -> Result.Error(value = row.wrong(place = place, why = "has a value that ${unknown}."))
+    }
+}
+
+function SqliteRow.maybe<Value>(row: SqliteRow, place: Integer, with: function (row: SqliteRow, place: Integer): Result<Value, SqlRowError>): Result<Maybe<Value>, SqlRowError> {
+    match row.kind(place = place).equals(value = 5) {
+        Boolean.True -> {
+            return Result.Ok(value = Maybe.None)
+        }
+        Boolean.False -> Nothing
+    }
+
+    variable value: Value = try with(row = row, place = place)
+
+    return Result.Ok(value = Maybe.Some(value = value))
+}
+
+function SqliteRow.string(row: SqliteRow, place: Integer): Result<String, SqlRowError> {
+    variable bytes: Bytes = try row.bytes_of(place = place, kind = 3)
+
+    return row.read(place = place, result = bytes.to_string(), unknown = "no String has: it is not in UTF-8, or it has a byte 0")
+}
+
+function SqliteRow.integer(row: SqliteRow, place: Integer): Result<Integer, SqlRowError> {
+    return match row.kind(place = place).equals(value = 1) {
+        Boolean.True -> Result.Ok(value = row.answer.integer(row = row.row, column = row.column(place = place).place))
+        Boolean.False -> Result.Error(value = row.refused(place = place))
+    }
+}
+
+// An integer too, but only one that a Float has exactly: up to 2 to the power of 53.
+function SqliteRow.float(row: SqliteRow, place: Integer): Result<Float, SqlRowError> {
+    match row.kind(place = place).equals(value = 2) {
+        Boolean.True -> {
+            return Result.Ok(value = row.answer.float(row = row.row, column = row.column(place = place).place))
+        }
+        Boolean.False -> Nothing
+    }
+
+    variable whole: Integer = try SqliteRow.integer(row = row, place = place)
+    variable is_too_large: Boolean = match whole.is_greater_than(value = 9007199254740992) {
+        Boolean.True -> Boolean.True
+        Boolean.False -> whole.is_less_than(value = -9007199254740992)
+    }
+
+    return match is_too_large {
+        Boolean.True -> Result.Error(value = row.wrong(place = place, why = "has an integer that no Float has exactly."))
+        Boolean.False -> Result.Ok(value = whole.to_float())
+    }
+}
+
+// SQLite has no type for them: they are integers or reals, which keep 15 digits.
+function SqliteRow.decimal(row: SqliteRow, place: Integer): Result<Decimal, SqlRowError> {
+    match row.kind(place = place).is_greater_than(value = 2) {
+        Boolean.True -> {
+            return Result.Error(value = row.refused(place = place))
+        }
+        Boolean.False -> Nothing
+    }
+
+    variable digits: Bytes = row.answer.bytes(row = row.row, column = row.column(place = place).place)
+    variable text: String = try row.read(place = place, result = digits.to_string(), unknown = "is not a number")
+
+    return row.read(place = place, result = text.to_decimal(), unknown = "no Decimal has, like infinity, or has too many digits")
+}
+
+// SQLite has no type for them either: they are 0 and 1.
+function SqliteRow.boolean(row: SqliteRow, place: Integer): Result<Boolean, SqlRowError> {
+    variable value: Integer = try SqliteRow.integer(row = row, place = place)
+
+    match value.equals(value = 0) {
+        Boolean.True -> {
+            return Result.Ok(value = Boolean.False)
+        }
+        Boolean.False -> Nothing
+    }
+
+    return match value.equals(value = 1) {
+        Boolean.True -> Result.Ok(value = Boolean.True)
+        Boolean.False -> Result.Error(value = row.wrong(place = place, why = "has a value that is not a Boolean, which is 0 or 1."))
+    }
+}
+
+function SqliteRow.bytes(row: SqliteRow, place: Integer): Result<Bytes, SqlRowError> {
+    return row.bytes_of(place = place, kind = 4)
+}
+
+function SqliteRow.date(row: SqliteRow, place: Integer): Result<Date, SqlRowError> {
+    variable text: String = try SqliteRow.string(row = row, place = place)
+
+    return row.read(place = place, result = text.to_date(), unknown = "is not a Date, which is written like 2026-12-29")
+}
+
+function SqliteRow.time(row: SqliteRow, place: Integer): Result<Time, SqlRowError> {
+    variable text: String = try SqliteRow.string(row = row, place = place)
+
+    return row.read(place = place, result = text.to_time(), unknown = "is not a Time, which is written like 09:30:00")
+}
+
+// The functions of SQLite put a space between the date and the time, where ISO 8601 has a T.
+function SqliteRow.date_time(row: SqliteRow, place: Integer): Result<DateTime, SqlRowError> {
+    variable text: String = try SqliteRow.string(row = row, place = place)
+    variable iso: String = text.split(separator = " ").join(separator = "T")
+
+    return row.read(place = place, result = iso.to_date_time(), unknown = "is not a DateTime, which is written like 2026-12-29T09:30:00")
+}
+
+function SqliteRow.instant(row: SqliteRow, place: Integer): Result<Instant, SqlRowError> {
+    variable text: String = try SqliteRow.string(row = row, place = place)
+    variable iso: String = text.split(separator = " ").join(separator = "T")
+
+    return row.read(place = place, result = iso.to_instant(), unknown = "is not an Instant, which is written like 2026-12-29T09:30:00Z")
+}

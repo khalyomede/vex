@@ -14,33 +14,39 @@ from vex import SqlValue
 from vex import String
 from vex import Time
 
-// Not importable. A part of a query that is a value, sent apart from it: Maybe.None is a null.
-// The compiler calls the function of the type of each value, by its name.
+// Not importable. A part of a query that is a value, sent apart from it: its type, a space and
+// its text, like "Integer 150". SQLite needs the types, and a query that a test compares shows
+// them. Maybe.None is a null. The compiler calls the function of the type of each value, by
+// its name.
 type SqlParameter {
     value: Maybe<String>
 }
 
+function SqlParameter.of(holds: String, text: String): SqlParameter {
+    return SqlParameter(value = Maybe.Some(value = "${holds} ${text}"))
+}
+
 function SqlParameter.string(value: String): SqlParameter {
-    return SqlParameter(value = Maybe.Some(value = value))
+    return SqlParameter.of(holds = "String", text = value)
 }
 
 function SqlParameter.integer(value: Integer): SqlParameter {
-    return SqlParameter.string(value = value.to_string())
+    return SqlParameter.of(holds = "Integer", text = value.to_string())
 }
 
 // As JSON writes it, with every digit: to_string keeps 15 of them.
 function SqlParameter.float(value: Float): SqlParameter {
-    return SqlParameter.string(value = value.to_json())
+    return SqlParameter.of(holds = "Float", text = value.to_json())
 }
 
 function SqlParameter.decimal(value: Decimal): SqlParameter {
-    return SqlParameter.string(value = value.to_string())
+    return SqlParameter.of(holds = "Decimal", text = value.to_string())
 }
 
 function SqlParameter.boolean(value: Boolean): SqlParameter {
     return match value {
-        Boolean.True -> SqlParameter.string(value = "true")
-        Boolean.False -> SqlParameter.string(value = "false")
+        Boolean.True -> SqlParameter.of(holds = "Boolean", text = "true")
+        Boolean.False -> SqlParameter.of(holds = "Boolean", text = "false")
     }
 }
 
@@ -48,23 +54,23 @@ function SqlParameter.boolean(value: Boolean): SqlParameter {
 function SqlParameter.bytes(value: Bytes): SqlParameter {
     variable digits: String = value.to_hex()
 
-    return SqlParameter.string(value = "\x${digits}")
+    return SqlParameter.of(holds = "Bytes", text = "\x${digits}")
 }
 
 function SqlParameter.date(value: Date): SqlParameter {
-    return SqlParameter.string(value = value.to_string())
+    return SqlParameter.of(holds = "Date", text = value.to_string())
 }
 
 function SqlParameter.time(value: Time): SqlParameter {
-    return SqlParameter.string(value = value.to_string())
+    return SqlParameter.of(holds = "Time", text = value.to_string())
 }
 
 function SqlParameter.date_time(value: DateTime): SqlParameter {
-    return SqlParameter.string(value = value.to_string())
+    return SqlParameter.of(holds = "DateTime", text = value.to_string())
 }
 
 function SqlParameter.instant(value: Instant): SqlParameter {
-    return SqlParameter.string(value = value.to_string())
+    return SqlParameter.of(holds = "Instant", text = value.to_string())
 }
 
 // A value of a type of the program.
@@ -83,9 +89,17 @@ function SqlParameter.maybe<Value>(value: Maybe<Value>, to_parameter: function (
     }
 }
 
-function SqlParameter.texts(parameters: List<SqlParameter>): List<Maybe<String>> {
-    return parameters.map(with = function (parameter: SqlParameter): Maybe<String> {
-        return parameter.value
+// What a query keeps of it: a null is the text "Null", which no value has.
+function (parameter: SqlParameter) to_text(): String {
+    return match parameter.value {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "Null"
+    }
+}
+
+function SqlParameter.texts(parameters: List<SqlParameter>): List<String> {
+    return parameters.map(with = function (parameter: SqlParameter): String {
+        return parameter.to_text()
     })
 }
 

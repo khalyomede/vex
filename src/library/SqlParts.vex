@@ -2,7 +2,6 @@ module vex
 
 from vex import Boolean
 from vex import List
-from vex import Maybe
 from vex import SqlCode
 from vex import SqlDirection
 from vex import SqlParameter
@@ -34,7 +33,7 @@ function (before: SqlParts) with_parts(value: SqlParts): SqlParts {
 }
 
 function (before: SqlParts) written(): SqlText {
-    return before.parts.aggregate(start = SqlText(text = "", values = List<Maybe<String>>()), with = function (part: SqlPart, total: SqlText): SqlText {
+    return before.parts.aggregate(start = SqlText(text = "", values = List<String>()), with = function (part: SqlPart, total: SqlText): SqlText {
         return total.with_part(part = part)
     })
 }

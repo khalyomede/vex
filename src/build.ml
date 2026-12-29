@@ -1,4 +1,4 @@
-(* Builds vexc, the Vex compiler, with OCaml and OpenSSL. From the repository's folder:
+(* Builds vexc, the Vex compiler, with OCaml, OpenSSL and SQLite. From the repository's folder:
 
      ocaml src/build.ml                          writes vexc in this folder
      ocaml src/build.ml /usr/local/bin/vexc      writes it there instead
@@ -12,7 +12,8 @@
 
    Runtime.timezone_clocks is src/timezones.txt, the clocks of each timezone (see tools/timezones.py).
    Runtime.library has the types written in Vex, the files of src/library, each with its name.
-   src/clock.c and src/tls.c are no part of the programs: they are C that vexc itself calls. *)
+   src/clock.c, src/tls.c and src/sqlite.c are no part of the programs: they are C that vexc
+   itself calls. *)
 
 let stop why =
   prerr_endline why;
@@ -58,22 +59,24 @@ let openssl_headers, openssl_libraries =
   | Some folder -> ([ "-ccopt"; "-I" ^ folder / "include" ], [ "-ccopt"; "-L" ^ folder / "lib" ])
   | None -> ([], [])
 
-(* Said here, instead of by the errors of the C compiler. *)
-let check_openssl work =
+(* Said here, instead of by the errors of the C compiler. too_old: what the header says then. *)
+let check_library work header too_old why =
   let probe = work / "probe.c" in
-  write probe "#include <openssl/opensslv.h>\n#if OPENSSL_VERSION_MAJOR < 3\n#error\n#endif\n";
+  write probe (Printf.sprintf "#include <%s>\n#if %s\n#error\n#endif\n" header too_old);
   let ask = Filename.quote_command "ocamlopt" ~stdout:Filename.null ~stderr:Filename.null (openssl_headers @ [ "-c"; probe; "-o"; work / "probe.o" ]) in
   let found = Sys.command ask = 0 in
   Array.iter (fun file -> Sys.remove (work / file)) (Sys.readdir work);
   if not found then begin
     Sys.rmdir work;
-    stop
-      "Building vexc needs OpenSSL 3, for TLS, and the C compiler does not find it. Install it: the package libssl-dev on Debian and Ubuntu, openssl@3 with Homebrew on a Mac."
+    stop why
   end
 
 let build vexc =
   let work = Filename.temp_dir "vexc" "" in
-  check_openssl work;
+  check_library work "openssl/opensslv.h" "OPENSSL_VERSION_MAJOR < 3"
+    "Building vexc needs OpenSSL 3, for TLS, and the C compiler does not find it. Install it: the package libssl-dev on Debian and Ubuntu, openssl@3 with Homebrew on a Mac.";
+  check_library work "sqlite3.h" "SQLITE_VERSION_NUMBER < 3039000"
+    "Building vexc needs SQLite 3.39 or newer, and the C compiler does not find it. Install it: the package libsqlite3-dev on Debian and Ubuntu. On a Mac, it comes with the C compiler.";
   write (work / "runtime.ml") (runtime ());
   (* Compiled there, so nothing else is left in src; its errors still name the file itself. *)
   write (work / "vexc.ml") (Printf.sprintf "# 1 %S\n%s" (source / "vexc.ml") (read (source / "vexc.ml")));
@@ -81,9 +84,10 @@ let build vexc =
   let built =
     ocamlopt [ "-c"; source / "clock.c"; "-o"; work / "clock.o" ]
     && ocamlopt (openssl_headers @ [ "-c"; source / "tls.c"; "-o"; work / "tls.o" ])
+    && ocamlopt [ "-c"; source / "sqlite.c"; "-o"; work / "sqlite.o" ]
     && ocamlopt
          (openssl_libraries
-         @ [ "-I"; "+unix"; "-I"; work; "unix.cmxa"; work / "clock.o"; work / "tls.o"; work / "runtime.ml"; work / "vexc.ml"; "-cclib"; "-lssl"; "-cclib"; "-lcrypto"; "-o"; vexc ])
+         @ [ "-I"; "+unix"; "-I"; work; "unix.cmxa"; work / "clock.o"; work / "tls.o"; work / "sqlite.o"; work / "runtime.ml"; work / "vexc.ml"; "-cclib"; "-lssl"; "-cclib"; "-lcrypto"; "-cclib"; "-lsqlite3"; "-o"; vexc ])
   in
   Array.iter (fun file -> Sys.remove (work / file)) (Sys.readdir work);
   Sys.rmdir work;

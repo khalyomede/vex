@@ -1,0 +1,16 @@
+module vex
+
+from vex import DiskFullError
+from vex import SqlQueryError
+from vex import SqlUniqueError
+from vex import SqliteBusyError
+from vex import TimeoutError
+
+// Why a change was not made.
+union SqliteExecuteError {
+    SqlUniqueError
+    SqlQueryError
+    SqliteBusyError
+    DiskFullError
+    TimeoutError
+}

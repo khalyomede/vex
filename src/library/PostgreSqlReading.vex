@@ -5,10 +5,10 @@ from vex import Maybe
 from vex import Nothing
 from vex import PostgreSqlAnswer
 from vex import PostgreSqlExecuteError
-from vex import PostgreSqlLimit
 from vex import PostgreSqlMessage
 from vex import PostgreSqlReader
 from vex import Result
+from vex import SqlDeadline
 
 // Not importable. An answer being read.
 type PostgreSqlReading {
@@ -16,7 +16,7 @@ type PostgreSqlReading {
     answer: PostgreSqlAnswer
 }
 
-async function (reading: PostgreSqlReading) finished(limit: PostgreSqlLimit): Result<PostgreSqlReading, PostgreSqlExecuteError> {
+async function (reading: PostgreSqlReading) finished(limit: SqlDeadline): Result<PostgreSqlReading, PostgreSqlExecuteError> {
     variable read: PostgreSqlReading = try reading.with_messages()
 
     match read.answer.waits.equals(value = 0) {

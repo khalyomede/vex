@@ -1,0 +1,56 @@
+module vex
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Result
+from vex import SqlRowError
+from vex import String
+
+// Not importable. The column that a field reads: the type of its values, whether one can be
+// missing, and its place in the rows, once it is known.
+type SqliteColumn {
+    name: String
+    holds: String
+    can_be_missing: Boolean
+    place: Integer
+}
+
+// The compiler gives them, from the fields of the type of the rows.
+function SqliteColumn.of(name: String, holds: String, can_be_missing: Boolean): SqliteColumn {
+    return SqliteColumn(name = name, holds = holds, can_be_missing = can_be_missing, place = 0)
+}
+
+// Any value can be in any column of SQLite, so only its name is looked at here.
+function (column: SqliteColumn) found_in(names: List<String>): Result<SqliteColumn, SqlRowError> {
+    variable places: List<Integer> = column.places_in(names = names, start = 0, found = List<Integer>())
+    variable count: Integer = places.length()
+    variable place: Integer = match places.first() {
+        Maybe.Some(place: Integer) -> place
+        Maybe.None -> {
+            return Result.Error(value = SqlRowError(reason = "The rows have no column ${column.name}, which the type they are read into has."))
+        }
+    }
+
+    return match count.equals(value = 1) {
+        Boolean.True -> Result.Ok(value = SqliteColumn(name = column.name, holds = column.holds, can_be_missing = column.can_be_missing, place = place))
+        Boolean.False -> Result.Error(value = SqlRowError(reason = "The rows have ${count} columns ${column.name}, so nobody knows which one to read. Give each its own name in the query."))
+    }
+}
+
+function (column: SqliteColumn) places_in(names: List<String>, start: Integer, found: List<Integer>): List<Integer> {
+    variable name: String = match names.get(index = start) {
+        Maybe.Some(name: String) -> name
+        Maybe.None -> {
+            return found
+        }
+    }
+    variable next: List<Integer> = match name.equals(value = column.name) {
+        Boolean.True -> found.append(value = start)
+        Boolean.False -> found
+    }
+
+    return again column.places_in(names = names, start = start.increased(by = 1), found = next)
+}

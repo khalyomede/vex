@@ -1,7 +1,6 @@
 module vex
 
 from vex import List
-from vex import Maybe
 from vex import SqlChange
 from vex import SqlCode
 from vex import SqlColumn
@@ -34,7 +33,7 @@ function (table: SqlTable<Table>) order_by<Field, Value>(column: SqlColumn<Table
 function (table: SqlTable<Table>) select<Row>(columns: String): SqlQuery<Row> {
     variable name: String = SqlCode.quoted(name = table.name)
 
-    return SqlQuery(text = "select ${columns} from ${name}", values = List<Maybe<String>>())
+    return SqlQuery(text = "select ${columns} from ${name}", values = List<String>())
 }
 
 // The compiler gives the columns, and what makes the values of a row.
@@ -49,5 +48,5 @@ function (table: SqlTable<Table>) insert<Row>(row: Row, columns: String, to_valu
 function (table: SqlTable<Table>) delete_all(): SqlChange<Table> {
     variable name: String = SqlCode.quoted(name = table.name)
 
-    return SqlChange(text = "delete from ${name}", values = List<Maybe<String>>())
+    return SqlChange(text = "delete from ${name}", values = List<String>())
 }

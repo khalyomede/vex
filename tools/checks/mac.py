@@ -13,13 +13,14 @@ def one(vex):
     want = open(vex[:-4] + ".expected", "rb").read().rstrip(b"\n") if os.path.exists(vex[:-4] + ".expected") else b""
     if not re.search(rb"(^|\n)exit \d+$", want) or not os.path.exists(c + name + ".used.c"): return None
     if re.search(r"^// with \d+ files open at most$", src, re.M): return None
-    tls = []
-    if "\n#include <openssl/" in open(c + name + ".used.c", encoding="utf-8", errors="replace").read():
+    code = open(c + name + ".used.c", encoding="utf-8", errors="replace").read()
+    tls, sqlite = [], ["-lsqlite3"] if "\n#include <sqlite3.h>" in code else []
+    if "\n#include <openssl/" in code:
         if not os.path.isdir("/opt/homebrew/opt/openssl@3"): return None
         tls = ["-I/opt/homebrew/opt/openssl@3/include", "-L/opt/homebrew/opt/openssl@3/lib", "-lssl", "-lcrypto"]
     d = os.path.join(top, name); os.mkdir(d); exe = os.path.join(d, name)
     open(os.path.join(d, name + ".vex"), "w", encoding="utf-8", errors="surrogateescape").write(src)
-    r = subprocess.run(["clang", "-std=gnu11", "-O2", "-pthread", *flags, "-o", exe, c + name + ".used.c", *tls, "-lm"], capture_output=True, text=True, errors="replace")
+    r = subprocess.run(["clang", "-std=gnu11", "-O2", "-pthread", *flags, "-o", exe, c + name + ".used.c", *tls, *sqlite, "-lm"], capture_output=True, text=True, errors="replace")
     warnings = [name + ": " + re.sub(r"^.*?: warning", "warning", l) for l in r.stderr.split("\n") if " warning: " in l]
     if r.returncode: return name, "does not compile: " + r.stderr[:300], warnings
     inp = open(vex[:-4] + ".input", "rb").read() if os.path.exists(vex[:-4] + ".input") else b""

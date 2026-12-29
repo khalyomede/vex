@@ -5,7 +5,7 @@
    is in tls_tasks.c.
    Needs: system.h, and OpenSSL 3. */
 #ifndef VEX_TLS_ALONE
-#include "symbols.c"
+#include "sqlite_tasks.c"
 #endif
 
 #include <openssl/err.h>

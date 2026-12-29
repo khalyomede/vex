@@ -1,0 +1,32 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Path
+from vex import Result
+from vex import SqlChange
+from vex import Sqlite
+
+// Makes shared.db, for the two others.
+type Maker {
+    database: Sqlite
+}
+
+async function (maker: Maker) makes(): Integer {
+    return match await maker.database.execute(change = SqlChange.from_text(sql = "create table notes (text text not null)", values = []), within = Duration(value = 20, unit = DurationUnit.Seconds)) {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+}
+
+variable failed: Integer = match await Sqlite.create(path = Path(value = "shared.db")) {
+    Result.Ok(database: Sqlite) -> await Maker(database = database).makes()
+    Result.Error -> 2
+}
+
+return match failed.equals(value = 0) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

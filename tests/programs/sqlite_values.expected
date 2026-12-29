@@ -1,0 +1,43 @@
+create table: changed 0
+inserted 1
+inserted 1
+rows: -5 '' [] -3.0 no fee false 2027-01-31 no time 2027-01-31T23:59:59.999999 2026-12-28T09:30:00.250000Z; 9223372036854775807 'Été 🎉' [005cff] 0.1 2.5 true 2027-01-31 23:59:59.999999 2027-01-31T09:30:00 2026-12-28T09:30:00.250000Z
+stored: integer text blob real null integer text null text text | 2027-01-31 2027-01-31T23:59:59.999999 2026-12-28T09:30:00.250000Z then 2027-02-01 2026-12-28 10:30:00; integer text blob real real integer text text text text | 2027-01-31 23:59:59.999999 2027-01-31T09:30:00 2026-12-28T09:30:00.250000Z then 2027-02-01 2026-12-28 10:30:00
+select $1 as number: -9223372036854775807
+select $1 as real: 1.2345678901234568e+26
+select $1 as real: 0.30000000000000004
+select 9007199254740992 as real: 9007199254740992.0
+select $1 as exact: -1234567890.12345
+select $1 as exact: 100
+select $1 as exact: 0.000123456789012345
+select $1 + 0.2 as exact: 0.3
+select typeof($1) || ' ' || typeof($2) || ' ' || typeof($3) as word: integer text text
+select length('Dune') > $1 as number: 1
+select $2 - $1 as number: 9
+select $1 as word: none
+select $1 as word: ''
+select '2026-12-28 09:30:00Z' as point: 2026-12-28T09:30:00Z
+select datetime('2026-12-28T09:30:00Z', '+1 day') as moment: 2026-12-29T09:30:00
+select 5 as word: The column word holds an integer in a row, which cannot be read into the type String.
+select null as word: The column word is null in a row, and its field is not a Maybe.
+select cast(x'ff' as text) as word: The column word has a value that no String has: it is not in UTF-8, or it has a byte 0.
+select 'a' as other: The rows have no column word, which the type they are read into has.
+select 'a' as word, 'b' as word: The rows have 2 columns word, so nobody knows which one to read. Give each its own name in the query.
+select 'many' as number: The column number holds a text in a row, which cannot be read into the type Integer.
+select 1.5 as number: The column number holds a real in a row, which cannot be read into the type Integer.
+select 9007199254740993 as real: The column real has an integer that no Float has exactly.
+select 'a' as real: The column real holds a text in a row, which cannot be read into the type Float.
+select 9e999 as exact: The column exact has a value that no Decimal has, like infinity, or has too many digits.
+select '1.5' as exact: The column exact holds a text in a row, which cannot be read into the type Decimal.
+select 2 as truth: The column truth has a value that is not a Boolean, which is 0 or 1.
+select 'true' as truth: The column truth holds a text in a row, which cannot be read into the type Boolean.
+select 'ab' as raw: The column raw holds a text in a row, which cannot be read into the type Bytes.
+select '2026-02-30' as day: The column day has a value that is not a Date, which is written like 2026-12-29.
+select 1766998800 as day: The column day holds an integer in a row, which cannot be read into the type Date.
+select '25:00:00' as hour: The column hour has a value that is not a Time, which is written like 09:30:00.
+select '2026-12-28' as moment: The column moment has a value that is not a DateTime, which is written like 2026-12-29T09:30:00.
+select '2026-12-28 09:30:00' as point: The column point has a value that is not an Instant, which is written like 2026-12-29T09:30:00Z.
+select $1 as exact: The value of $1 has more than 15 digits, the most that SQLite keeps in a number that is not whole.
+select $1 as exact: 1234567890123456
+select cast(x'610062' as text) as word: The column word has a value that no String has: it is not in UTF-8, or it has a byte 0.
+exit 0

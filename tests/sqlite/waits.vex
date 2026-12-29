@@ -1,0 +1,86 @@
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Path
+from vex import Result
+from vex import SqlQuery
+from vex import SqlTable
+from vex import Sqlite
+from vex import SqliteExecuteError
+from vex import SqliteQueryError
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+from vex import String
+
+// Uses shared.db while holds.vex, another program, writes in it.
+type Note {
+    text: String
+}
+
+type Waiter {
+    database: Sqlite
+    notes: SqlTable<Note>
+}
+
+function (waiter: Waiter) soon(): Duration {
+    return Duration(value = 40, unit = DurationUnit.Milliseconds)
+}
+
+function (waiter: Waiter) later(): Duration {
+    return Duration(value = 20, unit = DurationUnit.Seconds)
+}
+
+async function (waiter: Waiter) reads(within: Duration): Result<Nothing, OutputError> {
+    variable query: SqlQuery<Note> = waiter.notes.select()
+
+    variable said: String = match await waiter.database.query(query = query, within = within) {
+        Result.Ok(rows: List<Note>) -> rows.to_json()
+        Result.Error(error: SqliteQueryError) -> error.message()
+    }
+
+    return await Output.log(message = "reads: ${said}")
+}
+
+async function (waiter: Waiter) writes(text: String, within: Duration): Result<Nothing, OutputError> {
+    variable said: String = match await waiter.database.execute(change = waiter.notes.insert(row = Note(text = text)), within = within) {
+        Result.Ok(count: Integer) -> "changed ${count}"
+        Result.Error(error: SqliteExecuteError) -> error.message()
+    }
+
+    return await Output.log(message = "writes: ${said}")
+}
+
+async function (waiter: Waiter) starts(within: Duration): Result<Nothing, OutputError> {
+    variable said: String = match await waiter.database.commit_all(within = within, with = async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError> {
+        return Result.Ok(value = 0)
+    }) {
+        Result.Ok -> "started"
+        Result.Error(error: SqliteTransactionError) -> error.message()
+    }
+
+    return await Output.log(message = "a transaction: ${said}")
+}
+
+async function (waiter: Waiter) run(): Result<Nothing, OutputError> {
+    // The other program wrote, but nobody sees it before its commit.
+    try await waiter.reads(within = waiter.later())
+    try await waiter.writes(text = "too soon", within = waiter.soon())
+    try await waiter.starts(within = waiter.soon())
+    try await waiter.writes(text = "from the second program", within = waiter.later())
+
+    return await waiter.reads(within = waiter.later())
+}
+
+return match await Sqlite.open(path = Path(value = "shared.db")) {
+    Result.Ok(database: Sqlite) -> match await Waiter(database = database, notes = SqlTable(name = "notes")).run() {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

@@ -25,10 +25,11 @@ def queries():
     script = 'ocaml src/build.ml /tmp/vexc && cat > /tmp/main.vex && cd /tmp && ./vexc --run main.vex'
     said = subprocess.run(["docker", "run", "--rm", "-i", "-v", root + ":/work:ro", "-w", "/work", "--entrypoint", "sh", "test-vex-ocaml", "-c", script],
                           input=wrong, capture_output=True, text=True).stdout
-    found = re.findall(r'^✗ (.*?): Expected .*?, but got Sql\w+ \{ text = "(.*)", values = (\[.*\]|List<Maybe<String>>\(\)) \}\.$', said, re.M)
+    found = re.findall(r'^✗ (.*?): Expected .*?, but got Sql\w+ \{ text = "(.*)", values = (\[.*\]|List<String>\(\)) \}\.$', said, re.M)
     if len(found) != wrong.count("Test(name = "):
         sys.exit("Not every query was read:\n" + said)
-    values = lambda text: [None if v == "Maybe.None" else v[len('Maybe.Some(value = "'):-2] for v in re.findall(r'Maybe\.None|Maybe\.Some\(value = ".*?"\)', text)]
+    # Each one is a text that starts with its type, like "Integer 150", or "Null".
+    values = lambda text: [None if v == "Null" else v.split(" ", 1)[1] for v in re.findall(r'"(Null|[A-Z]\w+ .*?)"(?=, "|\]$)', text)]
     return [(title, sql, values(given)) for title, sql, given in found]
 
 

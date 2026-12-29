@@ -6,7 +6,6 @@ from vex import Integer
 from vex import List
 from vex import PostgreSqlAnswer
 from vex import PostgreSqlColumn
-from vex import PostgreSqlLimit
 from vex import PostgreSqlQueryError
 from vex import PostgreSqlRequest
 from vex import PostgreSqlRow
@@ -14,6 +13,7 @@ from vex import PostgreSqlTransactionError
 from vex import PostgreSqlTurn
 from vex import Result
 from vex import SqlChange
+from vex import SqlDeadline
 from vex import SqlPool
 from vex import SqlQuery
 from vex import SqlRowError
@@ -23,12 +23,12 @@ from vex import SqlRowError
 // before its function did, 3 when it is over.
 type PostgreSqlTransaction {
     turns: SqlPool
-    limit: PostgreSqlLimit
+    limit: SqlDeadline
 }
 
 // The compiler gives the columns and to_row, as for a PostgreSqlConnection.
 async function (transaction: PostgreSqlTransaction) query<Row>(query: SqlQuery<Row>, within: Duration, columns: List<PostgreSqlColumn>, to_row: function (cells: PostgreSqlRow): Result<Row, SqlRowError>): Result<List<Row>, PostgreSqlTransactionError> {
-    variable turn: PostgreSqlTurn = PostgreSqlTurn(transaction = transaction, limit = PostgreSqlLimit.starting(within = within))
+    variable turn: PostgreSqlTurn = PostgreSqlTurn(transaction = transaction, limit = SqlDeadline.starting(within = within))
     variable answer: PostgreSqlAnswer = try await turn.ask(request = PostgreSqlRequest(text = query.text, values = query.values, reads_rows = Boolean.True))
 
     variable read: Result<List<Row>, PostgreSqlQueryError> = answer.read(columns = columns, to_row = to_row)
@@ -44,7 +44,7 @@ async function (transaction: PostgreSqlTransaction) query<Row>(query: SqlQuery<R
 }
 
 async function (transaction: PostgreSqlTransaction) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, PostgreSqlTransactionError> {
-    variable turn: PostgreSqlTurn = PostgreSqlTurn(transaction = transaction, limit = PostgreSqlLimit.starting(within = within))
+    variable turn: PostgreSqlTurn = PostgreSqlTurn(transaction = transaction, limit = SqlDeadline.starting(within = within))
     variable answer: PostgreSqlAnswer = try await turn.ask(request = PostgreSqlRequest(text = change.text, values = change.values, reads_rows = Boolean.False))
 
     return Result.Ok(value = answer.changed)

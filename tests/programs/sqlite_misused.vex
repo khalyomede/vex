@@ -1,0 +1,61 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Path
+from vex import PostgreSqlTransaction
+from vex import Result
+from vex import SqlQuery
+from vex import Sqlite
+from vex import SqliteOpenError
+from vex import SqliteQueryError
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+from vex import String
+
+type Word {
+    word: String
+}
+
+type Odd {
+    words: List<String>
+}
+
+variable limit: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
+variable query: SqlQuery<Word> = SqlQuery.from_text(sql = "select word from words", values = [])
+variable odd: SqlQuery<Odd> = SqlQuery.from_text(sql = "select words from words", values = [])
+variable good: Sqlite = Sqlite.in_memory()
+variable made: Sqlite = Sqlite(path = "words.db")
+variable with_text: Result<Sqlite, SqliteOpenError> = await Sqlite.open(path = "words.db")
+variable not_awaited: Result<Sqlite, SqliteOpenError> = Sqlite.open(path = Path(value = "words.db"))
+variable not_checked: Sqlite = await Sqlite.create(path = Path(value = "words.db"))
+variable no_function: Sqlite = Sqlite.memory()
+variable file: String = good.file
+variable text: String = "${good}"
+variable json: String = good.to_json()
+variable same: Boolean = good.equals(value = good)
+variable no_limit: Integer = await good.query(query = query)
+variable columns: Integer = await good.query(query = query, within = limit, columns = 1)
+variable not_rows: Integer = await good.query(query = query, within = limit)
+variable not_a_column: Result<List<Odd>, SqliteQueryError> = await good.query(query = odd, within = limit)
+variable not_a_change: Integer = await good.execute(change = query, within = limit)
+variable built: SqliteTransaction = SqliteTransaction(file = 1, limit = limit)
+
+variable other_kind: Integer = await good.commit_all(within = limit, with = async function (transaction: PostgreSqlTransaction): Result<Integer, SqliteTransactionError> {
+    return Result.Ok(value = 1)
+})
+
+variable hidden: Integer = await good.commit_all(within = limit, with = async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError> {
+    variable inner: Integer = transaction.file
+    variable inside: Integer = await transaction.commit_all(within = limit)
+
+    return Result.Ok(value = 1)
+})
+
+variable opened: Integer = Path(value = "words.db").open_sqlite(creates = Boolean.True)
+variable inner_file: SqliteFile = SqliteFile()
+
+return 0

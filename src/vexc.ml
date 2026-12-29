@@ -2099,6 +2099,7 @@ type ty =
   (* Only for src/library: programs do not see them. *)
   | T_sql_pool  (* the connections to a database that tasks share: take *)
   | T_sql_place  (* one of them, for one task until it leaves it: connection, limit, leave *)
+  | T_sqlite of string  (* for src/library only: a SqliteFile, a SqliteTurn or a SqliteAnswer, see sqlite_tasks.c *)
   | T_string
   | T_boolean
   | T_nothing
@@ -2336,6 +2337,7 @@ let rec show_ty = function
   | T_tcp_connection -> "TcpConnection"
   | T_sql_pool -> "SqlPool"
   | T_sql_place -> "SqlPlace"
+  | T_sqlite n -> n
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -2407,6 +2409,7 @@ let file_errors =
     ("NotUtf8TextError", "The text read is not UTF-8.");
     ("InvalidPathError", "The path is not valid: it is empty, one of its parts is empty (like in \"a//b\", or a \"/\" at its end), or a part holds a \"/\".");
     ("UnknownFileSystemError", "The file system failed.");
+    ("NotADatabaseError", "The file is not a SQLite database.");
   ]
 
 (* The errors of reading the console's input, besides NotUtf8TextError. *)
@@ -2612,6 +2615,10 @@ let file_unions =
     ( "DirectoryCreateError",
       [ "DirectoryAlreadyExistsError"; "NotADirectoryError"; "ParentDirectoryNotFoundError"; "AccessDeniedError"; "DiskFullError"; "UnknownFileSystemError" ] );
     ("DirectoryDeleteError", [ "DirectoryNotFoundError"; "NotADirectoryError"; "DirectoryNotEmptyError"; "AccessDeniedError"; "UnknownFileSystemError" ]);
+    (* The same for creating one and opening it: a program that creates the missing one gives a
+       single error. *)
+    ( "SqliteOpenError",
+      [ "FileNotFoundError"; "FileAlreadyExistsError"; "ParentDirectoryNotFoundError"; "NotAFileError"; "NotADatabaseError"; "AccessDeniedError"; "DiskFullError"; "UnknownFileSystemError" ] );
   ]
 
 (* A path is not empty, and none of its parts is: no "//", and no "/" at its end, but
@@ -2996,7 +3003,8 @@ let date_names =
 let sql_types =
   [ "SqlTable"; "SqlColumn"; "SqlCondition"; "SqlFilter"; "SqlOrder"; "SqlLimit"; "SqlUpdate"; "SqlQuery"; "SqlChange"; "SqlDirection"; "SqlValue";
     "PostgreSqlConnection"; "PostgreSqlQueryError"; "PostgreSqlExecuteError"; "SqlLoginError"; "SqlQueryError"; "SqlUniqueError"; "SqlRowError";
-    "PostgreSqlTransaction"; "PostgreSqlTransactionError"; "SqlTransactionEndedError"; "SqlTransactionOutcome"; "SqlCommit"; "SqlRollback" ]
+    "PostgreSqlTransaction"; "PostgreSqlTransactionError"; "SqlTransactionEndedError"; "SqlTransactionOutcome"; "SqlCommit"; "SqlRollback";
+    "Sqlite"; "SqliteTransaction"; "SqliteQueryError"; "SqliteExecuteError"; "SqliteTransactionError"; "SqliteBusyError" ]
 
 let builtin_types =
   [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
@@ -3099,7 +3107,8 @@ let date_messages : func list =
    Some built-in types are written in Vex themselves, in src/library, a file for each one.
    A program that imports one of them is checked with those files, as if they were its own,
    so its C, --run and the playground need nothing more for them. Those that connect to a
-   database are left out of a program that only writes queries (see connects). What a program may not
+   database are left out of a program that only writes queries, and those of the other
+   database from one that uses one (see database_of). What a program may not
    do with these types is said where it would: make one from its fields, or read them (see
    made_by_functions), give them functions, or name those that are not importable. *)
 
@@ -3114,17 +3123,24 @@ let inner_name name = if List.mem_assoc name Runtime.library && not (List.mem na
 
 (* How a transaction ends, with a value of the program, which makes them and reads them. *)
 let transaction_ends = [ "SqlTransactionOutcome"; "SqlCommit"; "SqlRollback" ]
-let connects name = String.starts_with ~prefix:"PostgreSql" name || String.ends_with ~suffix:"Error" name || List.mem name transaction_ends
 
-let query_library, connection_library =
-  let parsed names =
-    List.map
-      (fun (name, text) ->
-        parse (Array.map (fun (token, pos) -> ((match token with Ident n -> Ident (inner_name n) | t -> t), pos)) (lex (library_file name) text)))
-      names
+(* What needs each file: one database, both of them, or queries, which need none. *)
+let database_of name =
+  if String.starts_with ~prefix:"PostgreSql" name then `Postgresql
+  else if String.starts_with ~prefix:"Sqlite" name then `Sqlite
+  else if String.ends_with ~suffix:"Error" name || List.mem name transaction_ends || name = "SqlDeadline" then `Both
+  else `None
+
+let library_of database =
+  let parsed (name, text) =
+    parse (Array.map (fun (token, pos) -> ((match token with Ident n -> Ident (inner_name n) | t -> t), pos)) (lex (library_file name) text))
   in
-  let connections, queries = List.partition (fun (name, _) -> connects name) Runtime.library in
-  (lazy (parsed queries), lazy (parsed connections))
+  lazy (List.map parsed (List.filter (fun (name, _) -> database_of name = database) Runtime.library))
+
+let query_library = library_of `None
+let connection_library = library_of `Both
+let postgresql_library = library_of `Postgresql
+let sqlite_library = library_of `Sqlite
 
 (* Whether n is one of these types, those that are not importable too. An enumerable, a
    contract and an error have nothing to hide: they are like those of the program. *)
@@ -3149,11 +3165,15 @@ let built_in_pos (pos : pos) = pos == no_pos || in_library pos
 (* A checked program with the types built in like declared ones: those of dates and times, Port,
    and those of WebSockets, of Tcp, of SQL queries and of databases when it imports them. *)
 let with_built_in_types (p : program) =
-  let database = List.exists (fun (m, n, _) -> m = "vex" && List.mem n sql_types && connects n) p.imports in
+  let uses database = List.exists (fun (m, n, _) -> m = "vex" && List.mem n sql_types && database_of n = database) p.imports in
+  let postgresql = uses `Postgresql and sqlite = uses `Sqlite in
+  let database = postgresql || sqlite || uses `Both in
   let p = if database || imports_some "Sql" p.imports then with_library query_library p else p in
   let p = if database then with_library connection_library p else p in
+  let p = if postgresql then with_library postgresql_library p else p in
+  let p = if sqlite then with_library sqlite_library p else p in
   let p = { p with types = p.types @ date_types @ port_types; funcs = p.funcs @ date_messages } in
-  let p = if database || imports_some "Tcp" p.imports then { p with types = p.types @ tcp_types } else p in
+  let p = if postgresql || imports_some "Tcp" p.imports then { p with types = p.types @ tcp_types } else p in
   if imports_some "WebSocket" p.imports then { p with unions = p.unions @ [ websocket_message ]; types = p.types @ websocket_types } else p
 
 let t_date = T_user ("Date", [])
@@ -3212,7 +3232,7 @@ let map_inside (f : ty -> ty) = function
   | T_func (x, ps, r) -> let ps = List.map (fun (n, t) -> (n, f t)) ps in T_func (x, ps, f r)
   | ( T_integer | T_float | T_decimal | T_symbol | T_bytes | T_path | T_file | T_directory | T_file_size | T_duration | T_instant
     | T_stopwatch | T_line_reader | T_line | T_file_writer | T_input_reader | T_input_line | T_http_server | T_http_request | T_http_response
-    | T_stop | T_web_socket | T_web_socket_room | T_tls | T_tcp_connection | T_sql_pool | T_sql_place | T_string | T_boolean | T_nothing | T_exit_code | T_error _ | T_union _
+    | T_stop | T_web_socket | T_web_socket_room | T_tls | T_tcp_connection | T_sql_pool | T_sql_place | T_sqlite _ | T_string | T_boolean | T_nothing | T_exit_code | T_error _ | T_union _
     | T_enum _ | T_param _ | T_test | T_contract _ ) as t -> t
 
 (* The types written in a type, in order: K, then V, in Map<K, V>. *)
@@ -3685,6 +3705,29 @@ let library_methods =
     (T_sql_pool, "mark", [ ("value", T_integer) ], T_nothing);
     (T_sql_pool, "marked", [], T_integer);
     (T_sql_place, "leave", [ ("connection", T_maybe T_tcp_connection); ("limit", T_integer) ], T_nothing);
+    (* SQLite: a file runs one query after the other, and its answer says what came of each. A
+       turn is a transaction: its file is for the tasks inside it, until end, or until the task
+       that holds the turn leaves it. *)
+    (T_path, "open_sqlite", [ ("creates", T_boolean) ], T_result (T_sqlite "SqliteFile", T_union "SqliteOpenError"));
+    ( T_sqlite "SqliteFile",
+      "run",
+      [ ("text", T_string); ("values", T_list T_string); ("keeps_rows", T_boolean); ("within", T_duration) ],
+      T_async (T_sqlite "SqliteAnswer") );
+    (T_sqlite "SqliteFile", "spoil", [], T_nothing);
+    (T_sqlite "SqliteFile", "turn", [], T_sqlite "SqliteTurn");
+    (T_sqlite "SqliteTurn", "file", [], T_sqlite "SqliteFile");
+    (T_sqlite "SqliteTurn", "begin", [ ("within", T_duration) ], T_async (T_sqlite "SqliteAnswer"));
+    (T_sqlite "SqliteTurn", "end", [ ("commits", T_boolean); ("within", T_duration) ], T_async (T_sqlite "SqliteAnswer"));
+    (T_sqlite "SqliteAnswer", "code", [], T_integer);
+    (T_sqlite "SqliteAnswer", "reason", [], T_string);
+    (T_sqlite "SqliteAnswer", "disk_full", [], T_error "DiskFullError");  (* only built-in functions give one *)
+    (T_sqlite "SqliteAnswer", "changed", [], T_integer);
+    (T_sqlite "SqliteAnswer", "length", [], T_integer);
+    (T_sqlite "SqliteAnswer", "names", [], T_list T_string);
+    (T_sqlite "SqliteAnswer", "kind", [ ("row", T_integer); ("column", T_integer) ], T_integer);
+    (T_sqlite "SqliteAnswer", "integer", [ ("row", T_integer); ("column", T_integer) ], T_integer);
+    (T_sqlite "SqliteAnswer", "float", [ ("row", T_integer); ("column", T_integer) ], T_float);
+    (T_sqlite "SqliteAnswer", "bytes", [ ("row", T_integer); ("column", T_integer) ], T_bytes);
     (T_bytes, "to_pbkdf2_sha256", [ ("salt", T_bytes); ("rounds", T_integer) ], T_bytes);
     (* For places and lengths in bytes, which are never too large. *)
     (T_integer, "increased", [ ("by", T_integer) ], T_integer);
@@ -3953,6 +3996,7 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
   | "TcpConnection" -> arity 0; T_tcp_connection
   | "SqlPool" when in_library t.tpos -> T_sql_pool
   | "SqlPlace" when in_library t.tpos -> T_sql_place
+  | ("SqliteFile" | "SqliteTurn" | "SqliteAnswer") as n when in_library t.tpos -> T_sqlite n
   | "String" -> arity 0; T_string
   | "Boolean" -> arity 0; T_boolean
   | "Nothing" -> arity 0; T_nothing
@@ -4899,6 +4943,7 @@ let not_comparable u t =
         Hashtbl.add seen t_seen ();
         List.find_map (fun (_, ft) -> go ft) (fields_of_t u n args)
     | T_param p -> Some p
+    | T_sqlite _ -> Some "database"  (* its name is only for src/library *)
     | t -> Some (show_ty t)
   in
   look false t
@@ -5164,6 +5209,8 @@ let how_made u n =
   | "SqlQuery" -> "A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = \"...\", values = [...])."
   | "PostgreSqlConnection" ->
       "Build one with PostgreSqlConnection(host = \"localhost\", port = Port(value = 5432), database = ..., user = ..., password = ..., tls = Maybe.None, max_connections = 10)."
+  | "Sqlite" -> "Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory()."
+  | "SqliteTransaction" -> "A database gives one to the function of its transaction: database.transaction(within = ..., with = ...)."
   | "PostgreSqlTransaction" -> "A connection gives one to the function of its transaction: connection.transaction(within = ..., with = ...)."
   | "SqlChange" -> "A table gives one, like books.insert(row = ...). To write it as a text: SqlChange.from_text(sql = \"...\", values = [...])."
   | "WebSocket" -> "It is given to the handler of HttpResponse.websocket(...) or of WebSocketRequest(...).open(...)."
@@ -5915,6 +5962,8 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Call ("HttpRequest", args) ->
       let params = [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes); ("tls", T_tls) ] in
       (Typed.Make ("HttpRequest", check_args ~default:(system_tls e.pos) ctx env e.pos "HttpRequest" params args), T_http_request)
+  | Call ("SqliteFile", args) when in_library e.pos ->
+      (Typed.Make ("SqliteFile", check_args ctx env e.pos "SqliteFile" [] args), T_sqlite "SqliteFile")
   | Call ("Stop", args) ->
       (Typed.Make ("Stop", check_args ctx env e.pos "Stop" [] args), T_stop)
   (* How a WebSocket's handler ends: a code and a reason for the other side. *)
@@ -6880,9 +6929,9 @@ and sql_columns_read ctx (columns : (string * ty * string) list) row =
   String.concat ", "
     (List.map (fun (f, _, name) -> if name = named f then sql_quoted name else sprintf "%s as %s" (sql_quoted name) (sql_quoted (named f))) columns)
 
-(* What a PostgreSqlConnection is told to read rows: the column of each field, and the function
-   that makes a row, a field after the other. *)
-and postgresql_reader ctx pos row : Typed.expr * Typed.expr =
+(* What a database is told to read rows: the column of each field, and the function that makes a
+   row, a field after the other. database starts the name of its types: PostgreSql or Sqlite. *)
+and row_reader ctx pos database row : Typed.expr * Typed.expr =
   let u = ctx.unions in
   let n, columns = match columns_of u "a row" row with Ok found -> found | Error why -> fail pos why in
   let text s = typed pos T_string (Typed.Text [ Typed.Lit s ]) in
@@ -6892,11 +6941,11 @@ and postgresql_reader ctx pos row : Typed.expr * Typed.expr =
     List.map
       (fun (_, t, name) ->
         let held, missing = match t with T_maybe held -> (held, true) | t -> (t, false) in
-        library_call ctx pos "PostgreSqlColumn" "of" [] [ text name; text (show_ty held); boolean missing ])
+        library_call ctx pos (database ^ "Column") "of" [] [ text name; text (show_ty held); boolean missing ])
       columns
   in
-  let row_type = T_user (inner_name "PostgreSqlRow", []) and error = T_error "SqlRowError" in
-  let read t (cells : Typed.expr) (place : Typed.expr) = library_call ctx pos "PostgreSqlRow" (Option.get (column_kind t)) [] [ cells; place ] in
+  let row_type = T_user (inner_name (database ^ "Row"), []) and error = T_error "SqlRowError" in
+  let read t (cells : Typed.expr) (place : Typed.expr) = library_call ctx pos (database ^ "Row") (Option.get (column_kind t)) [] [ cells; place ] in
   let var n t = typed pos t (Typed.Var n) in
   let l_params = [ ("cells", row_type) ] in
   let steps =
@@ -6911,7 +6960,7 @@ and postgresql_reader ctx pos row : Typed.expr * Typed.expr =
               let reader =
                 typed pos (T_func (false, l_params, l_ret)) (Typed.Lambda { l_async = false; l_params; l_ret; l_body = [ Typed.Return (pos, body) ]; l_captures = [] })
               in
-              library_call ctx pos "PostgreSqlRow" "maybe" [ held ] [ var "cells" row_type; place; reader ]
+              library_call ctx pos (database ^ "Row") "maybe" [ held ] [ var "cells" row_type; place; reader ]
           | t -> read t (var "cells" row_type) place
         in
         Typed.Variable (sprintf "column_%d" i, pos, typed pos t (Typed.Try found)))
@@ -6920,7 +6969,7 @@ and postgresql_reader ctx pos row : Typed.expr * Typed.expr =
   let made = typed pos row (Typed.Record (n, List.mapi (fun i (f, t, _) -> { Typed.arg_name = f; value = var (sprintf "column_%d" i) t }) columns)) in
   let l_ret = T_result (row, error) in
   let l_body = steps @ [ Typed.Return (pos, typed pos l_ret (Typed.Variant ("Result", "Ok", Some made))) ] in
-  ( typed pos (T_list (T_user (inner_name "PostgreSqlColumn", []))) (Typed.List_lit listed),
+  ( typed pos (T_list (T_user (inner_name (database ^ "Column"), []))) (Typed.List_lit listed),
     typed pos (T_func (false, l_params, l_ret)) (Typed.Lambda { l_async = false; l_params; l_ret; l_body; l_captures = [] }) )
 
 (* The type of the rows that e gives, found from where it goes: e is a call of f, which has
@@ -6995,13 +7044,13 @@ and sql_method ctx env (e : expr) callee (value : Typed.expr) m args : Typed.des
           in
           let names = String.concat ", " (List.map (fun (_, _, name) -> sql_quoted name) written) in
           call found (given @ [ { Typed.arg_name = "columns"; value = text names }; { arg_name = "to_values"; value = to_values } ])
-      | ("PostgreSqlConnection" | "PostgreSqlTransaction"), "query", [] ->
+      | ("PostgreSqlConnection" | "PostgreSqlTransaction" | "Sqlite" | "SqliteTransaction"), "query", [] ->
           let own = List.filter (fun (p, _) -> p = "query" || p = "within") f.params in
           let given, found, _ = generic_call ctx env e (Some f.decl) callee f.type_params known own f.ret args in
           (match List.assoc (List.hd f.type_params) found with
            | T_param "..." -> (Typed.Nothing_value, T_async (subst found f.ret))
            | row ->
-               let columns, to_row = postgresql_reader ctx e.pos row in
+               let columns, to_row = row_reader ctx e.pos (if database_of n = `Sqlite then "Sqlite" else "PostgreSql") row in
                call ~ret:(T_async f.ret) found (given @ [ { Typed.arg_name = "columns"; value = columns }; { arg_name = "to_row"; value = to_row } ]))
       | "SqlColumn", ("contains" | "starts_with"), [ _; _; held ] when held <> T_string ->
           fail e.pos (sprintf "%s looks inside a text, but this column holds %s." m (with_article (show_ty held)))
@@ -9551,6 +9600,10 @@ open Typed
 type tls_trust
 type tls_link
 
+(* The same for SQLite: a database, and a query asked of it. *)
+type sqlite_link
+type sqlite_job
+
 type input_node = { mutable state : input_state }
 
 and input_state =
@@ -9690,6 +9743,14 @@ and sql_place = {
   mutable s_forget : unit -> unit;  (* its task ends without it *)
 }
 
+(* What src/library uses of SQLite: a database, for the transaction with this number or, with
+   0, outside any; a transaction, with what its task does no longer have to end once it
+   ended; and what a query gave: its code, why, how many rows changed, how many there are, and
+   the names of their columns. *)
+and sqlite_file = { q_link : sqlite_link; q_turn : int }
+and sqlite_turn = { q_file : sqlite_file; mutable q_forget : unit -> unit }
+and sqlite_answer = { q_job : sqlite_job; q_said : int * string * int * int * string array }
+
 (* A frame to write: its head, ending with the mask of a client's, and its payload as it is,
    the same text for each socket of a room. *)
 and ws_out = { f_head : string; f_data : string; f_kind : ws_kind }
@@ -9771,6 +9832,9 @@ and value =
   | V_tcp_connection of tcp_connection
   | V_sql_pool of sql_pool
   | V_sql_place of sql_place
+  | V_sqlite_file of sqlite_file
+  | V_sqlite_turn of sqlite_turn
+  | V_sqlite_answer of sqlite_answer
   | V_socket of Unix.file_descr  (* a server already listening, spawned: see Spawn *)
 
 (* Where the keys of a map or a set are: none while there are few, or before the first
@@ -11253,6 +11317,7 @@ and mangle = function
   | T_tcp_connection -> "TcpConnection"
   | T_sql_pool -> "SqlPool"
   | T_sql_place -> "SqlPlace"
+  | T_sqlite n -> n
   | T_string -> "String"
   | T_boolean -> "Boolean"
   | T_nothing -> "Nothing"
@@ -11301,6 +11366,7 @@ let rec c_type = function
   | T_tcp_connection -> "vex_TcpConnection"
   | T_sql_pool -> "vex_SqlPool"
   | T_sql_place -> "vex_SqlPlace"
+  | T_sqlite n -> "vex_" ^ n
   | T_boolean | T_nothing | T_exit_code -> "int"
   | T_error _ | T_union _ -> "VexError"
   | T_result _ as t -> mangle t
@@ -11651,7 +11717,7 @@ let several_tasks_runtime ~gives_turns =
 
 let runtime_after_loop = String.concat "" Runtime.[ process; join; assertions; concat ]
 
-(* Only in programs that can use TLS, since its C asks for OpenSSL: see needs_openssl. *)
+(* Only in programs that can use TLS, since its C asks for OpenSSL: see needs_library. *)
 let tls_runtime = Runtime.tls ^ Runtime.tls_tasks
 
 (* Only in programs that use them, as is Runtime.symbols and Runtime.json. *)
@@ -11662,6 +11728,9 @@ let websocket_runtime =
     Runtime.[ websocket; websocket_handshake; websocket_frames; websocket_pump; websocket_calls; websocket_rooms; websocket_server; websocket_client ]
 
 let tcp_runtime = Runtime.tcp
+
+(* Only in programs that open a database of SQLite, since its C asks for this library. *)
+let sqlite_runtime = Runtime.sqlite ^ Runtime.sqlite_tasks
 
 (* ---------- Only the C that is used ----------
 
@@ -12003,6 +12072,7 @@ let imports_tcp (u : unions) = Hashtbl.mem u.types "Tcp"
 
 (* The same for PostgreSqlConnection, which brings Tcp with it. *)
 let imports_postgresql (u : unions) = Hashtbl.mem u.types "PostgreSqlConnection"
+let imports_sqlite (u : unions) = Hashtbl.mem u.types "Sqlite"
 
 (* Whether e starts another task, or an anonymous function in it does: only spawn and a
    server do, and opening a WebSocket, which has_tasks knows by its import. It knows Tcp the
@@ -12230,7 +12300,8 @@ let common_types out =
   let sockets = imports_sockets out.u and tcp = imports_tcp out.u in
   let there t = if t = T_web_socket || t = T_web_socket_room then sockets else if t = tcp_client || t = T_tcp_connection then tcp else true in
   List.iter (fun (t, _, _, r) -> if there t then need out r) methods;
-  if imports_postgresql out.u then List.iter (fun (_, _, _, r) -> need out r) library_methods;
+  let of_library = function T_sql_pool | T_sql_place -> imports_postgresql out.u | T_sqlite _ | T_path -> imports_sqlite out.u | _ -> imports_postgresql out.u in
+  List.iter (fun (t, _, _, r) -> if of_library t then need out r) library_methods;
   if sockets then List.iter (need out) [ websocket_handler; room_on_message; T_list T_web_socket ];
   List.iter (fun d -> if d.tparams_decl = [] then need out (named_type out d.tdname)) out.c.prog.types
 
@@ -12439,7 +12510,7 @@ let rec counted out t =
   (* A line read from the console, kept until no reader or line uses it. *)
   | T_input_reader | T_input_line -> true
   (* Requests, responses and stops are blocks of the runtime (see http.c there). *)
-  | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room | T_tcp_connection | T_sql_pool | T_sql_place -> true
+  | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room | T_tcp_connection | T_sql_pool | T_sql_place | T_sqlite _ -> true
   (* Bytes are in a block of their own, counted even when empty. *)
   | T_bytes -> true
   | T_async t -> counted out t
@@ -12527,6 +12598,7 @@ let rec sharing ?(apart = false) out t x =
   | T_channel _ -> shared "vex_chan_end_share"
   | T_sender _ -> shared "vex_chan_share"
   | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room | T_tcp_connection | T_sql_pool | T_sql_place -> sprintf "vex_http_share(%s)" x
+  | T_sqlite _ -> sprintf "vex_sqlite_share(%s)" x
   | T_func _ ->
       let f = fresh_name out in
       sprintf "({ __auto_type %s = %s; %s.env = vex_share_env(%s.env); %s; })" f x f f f
@@ -12575,6 +12647,7 @@ let rec releasing ?(apart = false) out t x =
   | T_tcp_connection -> sprintf "vex_tcp_release(%s); " x
   | T_sql_pool -> sprintf "vex_sql_pool_release(%s); " x
   | T_sql_place -> sprintf "vex_sql_place_release(%s); " x
+  | T_sqlite n -> sprintf "vex_sqlite_%s_release(%s); " (match n with "SqliteFile" -> "file" | "SqliteTurn" -> "turn" | _ -> "answer") x
   | T_func _ -> sprintf "vex_release_env((%s).env); " x
   | t when counted out t -> released (release_fn out t)
   | _ -> ""
@@ -13340,6 +13413,7 @@ and gen_make fn e name args =
   | "HttpRequest", args ->
       gen_call fn "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes); ("tls", T_tls) ] args
   | "Stop", [] -> "vex_http_stop_new(0)"
+  | "SqliteFile", [] -> "vex_sqlite_in_memory()"
   | "WebSocketRoom", [ { value = { desc = Int n; _ }; _ } ] -> sprintf "vex_ws_room_new(%LdLL)" n
   | "SqlPool", [ a ] -> sprintf "vex_sql_pool_new(%s)" (gen fn a.value)
   (* A built-in error that src/library makes, with its message. *)
@@ -14161,6 +14235,7 @@ and frame_call fn (call : expr) =
       | T_web_socket, m -> m <> "close"
       | T_tcp_connection, _ -> true
       | T_sql_pool, "take" -> true
+      | T_sqlite "SqliteFile", "run" | T_sqlite "SqliteTurn", ("begin" | "end") -> true
       | t, "connect" -> t = tcp_client
       | _, m -> m = "open")
   | _ -> false
@@ -14592,6 +14667,8 @@ let with_runtime out =
       (if uses [ "vex_String_length"; "vex_String_split"; "vex_String_to_symbols"; "vex_Symbol_codes"; "vex_Symbol_from_codes" ] then
          symbol_table_c () ^ Runtime.symbols
        else "");
+      (* Only programs that open a database of SQLite need its library. *)
+      (if (whole && imports_sqlite out.u) || uses [ "vex_sqlite_"; "vex_Path_open_sqlite" ] then sqlite_runtime else "");
       (* Only programs that open a connection to a server, or read certificates, need OpenSSL. *)
       (if whole_http || tcp || uses [ "vex_tls_"; "vex_Tls_"; "vex_HttpRequest_send"; "vex_ws_open" ] then tls_runtime else "");
       (* The HTTP server and client, then WebSockets, after what they build on. *)
@@ -17932,6 +18009,84 @@ let sql_take pool within =
       raise Task_cancelled
   end
 
+(* ---------- SQLite, for vexc --run ----------
+
+   The same file of C as in compiled programs, src/runtime/sqlite.c, called through
+   src/sqlite.c: it opens the file, runs each query on a thread, and says what came of it. Only
+   the waiting is written here. The playground has no SQLite: a program that opens a database
+   stops with No_sqlite. *)
+
+exception No_sqlite
+
+let no_sqlite_message = "The playground has no SQLite: a database cannot be opened, in a file or in memory. Run this program with vexc on your computer."
+
+external sqlite_open : string option -> sqlite_link option = "vexc_sqlite_open"
+external sqlite_close_all : unit -> unit = "vexc_sqlite_close_all"
+external sqlite_ask : sqlite_link -> int * int * bool -> string -> string array -> int -> sqlite_job = "vexc_sqlite_ask"
+external sqlite_unasked : sqlite_job -> bool = "vexc_sqlite_unasked"
+external sqlite_wake : sqlite_job -> Unix.file_descr = "vexc_sqlite_wake"
+external sqlite_ended : sqlite_job -> bool = "vexc_sqlite_ended"
+external sqlite_late : sqlite_job -> unit = "vexc_sqlite_late"
+external sqlite_drop : sqlite_job -> unit = "vexc_sqlite_drop"
+external sqlite_turn : sqlite_link -> int = "vexc_sqlite_turn"
+external sqlite_over : sqlite_link -> int -> unit = "vexc_sqlite_over"
+external sqlite_spoil : sqlite_link -> int -> unit = "vexc_sqlite_spoil"
+external sqlite_said : sqlite_job -> int * string * int * int * string array = "vexc_sqlite_said"
+external sqlite_type : sqlite_job -> int -> int -> int = "vexc_sqlite_type"
+external sqlite_integer : sqlite_job -> int -> int -> int64 = "vexc_sqlite_integer"
+external sqlite_float : sqlite_job -> int -> int -> float = "vexc_sqlite_float"
+external sqlite_bytes : sqlite_job -> int -> int -> string = "vexc_sqlite_bytes"
+
+let sqlite_opened path = if not !http_network then raise No_sqlite else sqlite_open path
+
+(* A database that nothing uses any more keeps its file and its thread until OCaml frees it: when
+   the system has none left, they are freed at once, and this is tried again. *)
+let sqlite_again failed f =
+  let first = f () in
+  if failed first then (Gc.full_major (); f ()) else first
+
+(* path.open_sqlite(creates =). *)
+let sqlite_file_opened path ~creates =
+  if not !http_network then raise No_sqlite;
+  let ( let* ) = Result.bind in
+  let* () = if creates then fs_create path "" else Ok () in
+  let opened =
+    if fs_is_directory path then Error "NotAFileError"
+    else
+      sqlite_again
+        (function Error "UnknownFileSystemError" -> true | _ -> false)
+        (fun () -> fs_try ~not_found:"FileNotFoundError" (fun () -> sqlite_opened (Some path)))
+  in
+  let answer = Result.bind opened (Option.to_result ~none:"NotADatabaseError") in
+  if creates && Result.is_error answer then (try Sys.remove path with Sys_error _ -> ());
+  answer
+
+(* Waits for a query, numbered as in the first enum of sqlite.c. Once its time is over, it ends
+   by itself soon after, or at once when it did not start. *)
+let sqlite_asked file what text values ~keeps_rows within =
+  let until = limit_end within in
+  let most = Int64.of_int max_int in
+  let job = sqlite_again sqlite_unasked (fun () -> sqlite_ask file.q_link (what, file.q_turn, keeps_rows) text values (Int64.to_int (min within most))) in
+  let rec wait late =
+    if late then sqlite_late job;
+    if not (sqlite_ended job) then begin
+      Effect.perform (Wait (Socket (sqlite_wake job, false, (if late then infinity else until), None)));
+      wait (late || steady_time () >= until)
+    end
+  in
+  match wait false with
+  | () -> { q_job = job; q_said = sqlite_said job }
+  | exception e -> sqlite_drop job; raise e
+
+(* file.turn(): a transaction, undone when its task is cancelled before it ended. *)
+let sqlite_new_turn file =
+  let turn = { q_file = { file with q_turn = sqlite_turn file.q_link }; q_forget = ignore } in
+  let ctl = !current_ctl in
+  let before = ctl.cleanup in
+  turn.q_forget <- (fun () -> ctl.cleanup <- before);
+  ctl.cleanup <- (fun () -> sqlite_over file.q_link turn.q_file.q_turn; before ());
+  turn
+
 (* connection.secure(tls =, within =): the descriptor goes to the connection it gives. *)
 let tcp_secure c trust within =
   let until = limit_end within in
@@ -18617,6 +18772,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         match arg "capacity" with
         | V_int n -> V_web_socket_room { room_capacity = count_of n; members = By_order.empty; held = 0; texts = By_order.empty; behind = By_order.empty }
         | _ -> failwith "WebSocketRoom")
+    | "SqliteFile" -> V_sqlite_file { q_link = Option.get (sqlite_opened None); q_turn = 0 }
     | "SqlPool" -> ( match arg "places" with V_int n -> V_sql_pool (sql_pool_new n) | _ -> failwith "SqlPool")
     | _ when List.mem name message_errors -> ( match arg "message" with V_string text -> V_message_error (name, text) | _ -> failwith name)
     | _ -> failwith ("no built-in type " ^ name)
@@ -18730,6 +18886,10 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   and built_in e recv rv m av =
     let arg n = lookup av n in
     match rv with
+    | V_path path when m = "open_sqlite" -> (
+        match sqlite_file_opened path ~creates:(arg "creates" = V_bool true) with
+        | Ok link -> V_ok (V_sqlite_file { q_link = link; q_turn = 0 })
+        | Error name -> V_error (V_builtin_error name))
     | V_int _ | V_float _ | V_decimal _ | V_bool _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_line _ | V_input_line _ -> builtin_method rv m av
     | (V_list _ | V_map _ | V_set _ | V_quantity _ | V_instant _ | V_secret _) when m = "equals" -> V_bool (same rv (arg "value"))
     | V_secret held -> held
@@ -18855,6 +19015,43 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
             sql_place_leave place (match arg "connection" with V_some (V_tcp_connection c) -> Some (c, limit) | _ -> None);
             V_nothing
         | _ -> failwith ("SqlPlace." ^ m))
+    | V_sqlite_file file -> (
+        match m with
+        | "run" -> (
+            match (arg "text", arg "values") with
+            | V_string text, V_list (items, n) ->
+                let values = Array.of_list (List.map (function V_string v -> v | _ -> failwith "run") (Items.to_list items n)) in
+                V_sqlite_answer (sqlite_asked file 0 text values ~keeps_rows:(arg "keeps_rows" = V_bool true) (total_of (arg "within")))
+            | _ -> failwith "run")
+        | "spoil" -> sqlite_spoil file.q_link file.q_turn; V_nothing
+        | "turn" -> V_sqlite_turn (sqlite_new_turn file)
+        | _ -> failwith ("SqliteFile." ^ m))
+    | V_sqlite_turn turn -> (
+        match m with
+        | "file" -> V_sqlite_file turn.q_file
+        | "begin" -> let answer = sqlite_asked turn.q_file 1 "" [||] ~keeps_rows:false (total_of (arg "within")) in
+            let code, _, _, _, _ = answer.q_said in
+            if code <> 0 then turn.q_forget ();
+            V_sqlite_answer answer
+        | "end" ->
+            let answer = sqlite_asked turn.q_file (if arg "commits" = V_bool true then 2 else 3) "" [||] ~keeps_rows:false (total_of (arg "within")) in
+            turn.q_forget ();
+            V_sqlite_answer answer
+        | _ -> failwith ("SqliteTurn." ^ m))
+    | V_sqlite_answer { q_job; q_said = code, reason, changed, rows, names } -> (
+        let at () = match (arg "row", arg "column") with V_int row, V_int column -> (Int64.to_int row, Int64.to_int column) | _ -> failwith m in
+        match m with
+        | "code" -> V_int (Int64.of_int code)
+        | "reason" -> V_string reason
+        | "disk_full" -> V_builtin_error "DiskFullError"
+        | "changed" -> V_int (Int64.of_int changed)
+        | "length" -> V_int (Int64.of_int rows)
+        | "names" -> list_of (fun name -> V_string name) (Array.to_list names)
+        | "kind" -> let row, column = at () in V_int (Int64.of_int (sqlite_type q_job row column))
+        | "integer" -> let row, column = at () in V_int (sqlite_integer q_job row column)
+        | "float" -> let row, column = at () in V_float (sqlite_float q_job row column)
+        | "bytes" -> let row, column = at () in v_bytes (sqlite_bytes q_job row column)
+        | _ -> failwith ("SqliteAnswer." ^ m))
     | V_stop s when m = "now" ->
         fire s;
         V_nothing
@@ -19270,6 +19467,7 @@ let interpret (c : checked) ~(print : string -> unit) : int =
   ignore (run_tasks ~blocking:true);
   Hashtbl.iter (fun _ lookup -> http_lookup_end lookup) http_lookups;
   tcp_close_all ();
+  sqlite_close_all ();
   (* Stopped: it ends by the signal itself, as shells expect. *)
   if !stop_signal <> 0 then begin
     let s, number = List.find (fun (_, n) -> n = !stop_signal) signals in
@@ -19498,6 +19696,9 @@ let run_step session : run_step =
   | exception No_network ->
       clear_tasks ();
       Stopped no_network_message
+  | exception No_sqlite ->
+      clear_tasks ();
+      Stopped no_sqlite_message
   | exception e ->
       clear_tasks ();
       if stack_ran_out e then Stopped "The program called itself too deeply, and stopped."
@@ -20052,10 +20253,11 @@ let cc_level cc ~quick =
     "-O1 -foptimize-sibling-calls" ^ if known then " " ^ passes else ""
   end
 
-(* Whether a program's C includes OpenSSL, so it is built with it: only one that can use TLS
-   does. A text of the program never holds this line, since its line breaks are written "\\n". *)
-let needs_openssl c_code =
-  let line = "\n#include <openssl/ssl.h>\n" in
+(* Whether a program's C includes a file of a library, so it is built with it: OpenSSL for one
+   that can use TLS, SQLite for one that opens a database. A text of the program never holds
+   this line, since its line breaks are written "\\n". *)
+let needs_library header c_code =
+  let line = sprintf "\n#include <%s>\n" header in
   let rec from i =
     match String.index_from_opt c_code i '\n' with
     | None -> false
@@ -20076,6 +20278,14 @@ let openssl_flags cc more =
     Error
       "This program can use TLS, which needs OpenSSL 3, and the C compiler does not find it. Install it: the package libssl-dev on Debian and Ubuntu, openssl@3 with Homebrew on a Mac."
 
+(* The same for SQLite, which C compilers find by themselves, also on a Mac. *)
+let sqlite_flags cc more =
+  let asked = "printf '#include <sqlite3.h>\\n#if SQLITE_VERSION_NUMBER < 3039000\\n#error\\n#endif\\n'" in
+  if Sys.command (sprintf "%s | %s %s-E -x c - >/dev/null 2>&1" asked cc more) = 0 then Ok " -lsqlite3"
+  else
+    Error
+      "This program uses SQLite 3.39 or newer, and the C compiler does not find it. Install it: the package libsqlite3-dev on Debian and Ubuntu. On a Mac, it comes with the C compiler."
+
 (* vexc main.vex: writes main.c next to it, then the program main. *)
 let compile_file file ~quick =
   try
@@ -20086,7 +20296,13 @@ let compile_file file ~quick =
     output_string oc c_code;
     close_out oc;
     let more = match Sys.getenv_opt "VEX_CFLAGS" with Some f when f <> "" -> f ^ " " | _ -> "" in
-    let found = Result.bind (c_compiler ()) (fun cc -> Result.map (fun flags -> (cc, flags)) (if needs_openssl c_code then openssl_flags cc more else Ok ("", ""))) in
+    let found =
+      let ( let* ) = Result.bind in
+      let* cc = c_compiler () in
+      let* before, openssl = if needs_library "openssl/ssl.h" c_code then openssl_flags cc more else Ok ("", "") in
+      let* sqlite = if needs_library "sqlite3.h" c_code then sqlite_flags cc more else Ok "" in
+      Ok (cc, (before, openssl ^ sqlite))
+    in
     match found with
     | Error why ->
         prerr_endline why;

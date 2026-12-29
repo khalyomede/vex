@@ -1,0 +1,9 @@
+create table: changed 0
+6 at once: 5 3 9 1 7 2
+another task goes on: true, and the query: The query did not end within 200 milliseconds, so it was cancelled.
+one after the other: The query did not end within 50 milliseconds, so it was cancelled. | 2
+a late change: The change did not end within 50 milliseconds, so it was cancelled, and nothing was changed.
+after it: 6
+the one that waits: cancelled, the one that runs: cancelled
+after them: 6
+exit 0

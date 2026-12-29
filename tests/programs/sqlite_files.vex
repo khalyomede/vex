@@ -1,0 +1,285 @@
+platform console
+
+from vex import AccessDeniedError
+from vex import DiskFullError
+from vex import Duration
+from vex import DurationUnit
+from vex import File
+from vex import FileAlreadyExistsError
+from vex import FileNotFoundError
+from vex import Integer
+from vex import List
+from vex import NotADatabaseError
+from vex import NotAFileError
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import ParentDirectoryNotFoundError
+from vex import Path
+from vex import Result
+from vex import SqlChange
+from vex import SqlDirection
+from vex import SqlQuery
+from vex import SqlQueryError
+from vex import SqlRowError
+from vex import SqlTable
+from vex import SqlUniqueError
+from vex import Sqlite
+from vex import SqliteBusyError
+from vex import SqliteExecuteError
+from vex import SqliteOpenError
+from vex import SqliteQueryError
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+from vex import String
+from vex import TimeoutError
+from vex import UnknownFileSystemError
+
+type Book {
+    id: Integer
+    title: String
+    isbn: String
+}
+
+type NewBook {
+    title: String
+    isbn: String
+}
+
+type Title {
+    title: String
+}
+
+type Trial {
+    within: Duration
+    books: SqlTable<Book>
+}
+
+function (trial: Trial) path(name: String): Path {
+    return match name.to_path() {
+        Result.Ok(path: Path) -> path
+        Result.Error -> Path(value = "none")
+    }
+}
+
+function (trial: Trial) name(error: SqliteOpenError): String {
+    return match error {
+        FileNotFoundError -> "FileNotFoundError"
+        FileAlreadyExistsError -> "FileAlreadyExistsError"
+        ParentDirectoryNotFoundError -> "ParentDirectoryNotFoundError"
+        NotAFileError -> "NotAFileError"
+        NotADatabaseError -> "NotADatabaseError"
+        AccessDeniedError -> "AccessDeniedError"
+        DiskFullError -> "DiskFullError"
+        UnknownFileSystemError -> "UnknownFileSystemError"
+    }
+}
+
+function (trial: Trial) why(error: SqliteQueryError): String {
+    variable message: String = error.message()
+
+    variable name: String = match error {
+        SqlUniqueError -> "SqlUniqueError of ${error.constraint}"
+        SqlQueryError -> "SqlQueryError ${error.code}"
+        SqlRowError -> "SqlRowError"
+        SqliteBusyError -> "SqliteBusyError"
+        DiskFullError -> "DiskFullError"
+        TimeoutError -> "TimeoutError"
+    }
+
+    return "${name}: ${message}"
+}
+
+function (trial: Trial) why_not(error: SqliteExecuteError): String {
+    variable message: String = error.message()
+
+    variable name: String = match error {
+        SqlUniqueError -> "SqlUniqueError of ${error.constraint}"
+        SqlQueryError -> "SqlQueryError ${error.code}"
+        SqliteBusyError -> "SqliteBusyError"
+        DiskFullError -> "DiskFullError"
+        TimeoutError -> "TimeoutError"
+    }
+
+    return "${name}: ${message}"
+}
+
+async function (trial: Trial) opened(name: String): Result<Nothing, OutputError> {
+    variable said: String = match await Sqlite.open(path = trial.path(name = name)) {
+        Result.Ok -> "opened"
+        Result.Error(error: SqliteOpenError) -> trial.name(error = error)
+    }
+
+    return await Output.log(message = "open ${name}: ${said}")
+}
+
+async function (trial: Trial) created(name: String): Result<Nothing, OutputError> {
+    variable said: String = match await Sqlite.create(path = trial.path(name = name)) {
+        Result.Ok -> "created"
+        Result.Error(error: SqliteOpenError) -> trial.name(error = error)
+    }
+
+    return await Output.log(message = "create ${name}: ${said}")
+}
+
+async function (trial: Trial) wrote(name: String, text: String): Result<Nothing, OutputError> {
+    return match await File(path = trial.path(name = name)).create(content = text) {
+        Result.Ok -> Result.Ok
+        Result.Error -> await Output.log(message = "${name} was not written")
+    }
+}
+
+async function (trial: Trial) deleted(name: String): Result<Nothing, OutputError> {
+    return match await File(path = trial.path(name = name)).delete() {
+        Result.Ok -> Result.Ok
+        Result.Error -> await Output.log(message = "${name} was not deleted")
+    }
+}
+
+async function (trial: Trial) change(database: Sqlite, name: String, change: SqlChange<Nothing>): Result<Nothing, OutputError> {
+    variable said: String = match await database.execute(change = change, within = trial.within) {
+        Result.Ok(count: Integer) -> "changed ${count}"
+        Result.Error(error: SqliteExecuteError) -> trial.why_not(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) titles(database: Sqlite, name: String, query: SqlQuery<Title>): Result<Nothing, OutputError> {
+    variable said: String = match await database.query(query = query, within = trial.within) {
+        Result.Ok(rows: List<Title>) -> rows.map(with = function (row: Title): String {
+            return row.title
+        }).join(separator = ", ")
+        Result.Error(error: SqliteQueryError) -> trial.why(error = error)
+    }
+
+    return await Output.log(message = "${name}: ${said}")
+}
+
+async function (trial: Trial) adds(database: Sqlite, title: String, isbn: String): Result<Nothing, OutputError> {
+    variable said: String = match await database.execute(change = trial.books.insert(row = NewBook(title = title, isbn = isbn)), within = trial.within) {
+        Result.Ok(count: Integer) -> "changed ${count}"
+        Result.Error(error: SqliteExecuteError) -> trial.why_not(error = error)
+    }
+
+    return await Output.log(message = "insert ${title}: ${said}")
+}
+
+async function (trial: Trial) fills(database: Sqlite): Result<Nothing, OutputError> {
+    try await trial.change(database = database, name = "create table", change = SqlChange.from_text(sql = "create table books (id integer primary key, title text not null check (length(title) < 20), isbn text not null unique)", values = []))
+    try await trial.change(database = database, name = "another table", change = SqlChange.from_text(sql = "create table loans (book_id integer not null references books (id))", values = []))
+    try await trial.adds(database = database, title = "Dune", isbn = "1")
+    try await trial.adds(database = database, title = "Emma", isbn = "2")
+    try await trial.adds(database = database, title = "Dune, again", isbn = "1")
+    try await trial.adds(database = database, title = "A title that is too long", isbn = "3")
+
+    return await trial.titles(database = database, name = "titles", query = trial.books.order_by(column = trial.books.id, direction = SqlDirection.Ascending).select())
+}
+
+async function (trial: Trial) refusals(database: Sqlite): Result<Nothing, OutputError> {
+    try await trial.change(database = database, name = "the same key", change = SqlChange.from_text(sql = "insert into books values (1, 'x', 'y')", values = []))
+    try await trial.change(database = database, name = "a null", change = SqlChange.from_text(sql = "insert into books (isbn) values ('9')", values = []))
+    try await trial.change(database = database, name = "no such book", change = SqlChange.from_text(sql = "insert into loans values ($1)", values = [99]))
+    try await trial.change(database = database, name = "a book with a loan", change = SqlChange.from_text(sql = "insert into loans values (1)", values = []))
+    try await trial.change(database = database, name = "then deleted", change = SqlChange.from_text(sql = "delete from books where id = 1", values = []))
+    try await trial.change(database = database, name = "no table", change = SqlChange.from_text(sql = "delete from book", values = []))
+    try await trial.change(database = database, name = "bad syntax", change = SqlChange.from_text(sql = "delete books", values = []))
+    try await trial.change(database = database, name = "an update", change = SqlChange.from_text(sql = "update books set title = title || '!'", values = []))
+    try await trial.change(database = database, name = "nothing about rows", change = SqlChange.from_text(sql = "create index titles on books (title)", values = []))
+    try await trial.change(database = database, name = "two queries", change = SqlChange.from_text(sql = "delete from loans; delete from books", values = []))
+    try await trial.change(database = database, name = "one, with its end", change = SqlChange.from_text(sql = "delete from loans; -- all of them", values = []))
+    try await trial.change(database = database, name = "no query", change = SqlChange.from_text(sql = "-- nothing", values = []))
+    try await trial.change(database = database, name = "values with ?", change = SqlChange.from_text(sql = "delete from books where id = ?", values = []))
+
+    try await trial.titles(database = database, name = "a misspelled column", query = SqlQuery.from_text(sql = """
+        select title from books where "titel" = 'x'
+        """, values = []))
+
+    return await trial.titles(database = database, name = "capital letters", query = trial.books.where(condition = trial.books.title.contains(value = "e")).select())
+}
+
+// Two databases open on the same file, like two programs.
+async function (trial: Trial) two(first: Sqlite, second: Sqlite): Result<Nothing, OutputError> {
+    variable short: Trial = Trial(within = Duration(value = 60, unit = DurationUnit.Milliseconds), books = trial.books)
+
+    try await trial.titles(database = second, name = "the other one reads", query = trial.books.order_by(column = trial.books.id, direction = SqlDirection.Ascending).select())
+
+    variable held: Result<Integer, SqliteTransactionError> = await first.commit_all(within = trial.within, with = async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError> {
+        variable count: Integer = try await transaction.execute(change = SqlChange.from_text(sql = "delete from books where id = 2", values = []), within = trial.within)
+
+        match await short.adds(database = second, title = "Ulysses", isbn = "4") {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        return Result.Ok(value = count)
+    })
+
+    variable said: String = match held {
+        Result.Ok(count: Integer) -> "kept, ${count} changed"
+        Result.Error(error: SqliteTransactionError) -> error.message()
+    }
+
+    try await Output.log(message = "the transaction: ${said}")
+
+    return await short.adds(database = second, title = "Ulysses", isbn = "4")
+}
+
+async function (trial: Trial) full(database: Sqlite): Result<Nothing, OutputError> {
+    // The only way to a full disk that needs no disk: a file of a few pages at most.
+    try await trial.change(database = database, name = "pages", change = SqlChange.from_text(sql = "pragma max_page_count = 8", values = []))
+    try await trial.change(database = database, name = "too large", change = SqlChange.from_text(sql = "insert into books (title, isbn) values ('large', hex(zeroblob(100000)))", values = []))
+
+    return await trial.titles(database = database, name = "after it", query = trial.books.order_by(column = trial.books.id, direction = SqlDirection.Ascending).select())
+}
+
+async function (trial: Trial) run(): Result<Nothing, OutputError> {
+    try await trial.opened(name = "books.db")
+    try await trial.created(name = "missing/books.db")
+    try await trial.opened(name = "missing/books.db")
+    try await trial.created(name = ".")
+    try await trial.opened(name = ".")
+    try await trial.wrote(name = "notes.txt", text = "This is not a database, but a text that is as long as the start of one, or longer than it.")
+    try await trial.opened(name = "notes.txt")
+    try await trial.wrote(name = "short.txt", text = "short")
+    try await trial.opened(name = "short.txt")
+    try await trial.wrote(name = "empty.db", text = "")
+    try await trial.opened(name = "empty.db")
+    try await trial.created(name = "books.db")
+    try await trial.created(name = "books.db")
+
+    try match await Sqlite.open(path = Path(value = "books.db")) {
+        Result.Ok(database: Sqlite) -> {
+            try await trial.fills(database = database)
+
+            yield await trial.refusals(database = database)
+        }
+        Result.Error -> await Output.log(message = "books.db was not opened")
+    }
+
+    // Closed since, and opened again.
+    variable first: Sqlite = match await Sqlite.open(path = Path(value = "books.db")) {
+        Result.Ok(database: Sqlite) -> database
+        Result.Error -> Sqlite.in_memory()
+    }
+
+    variable second: Sqlite = match await Sqlite.open(path = Path(value = "books.db")) {
+        Result.Ok(database: Sqlite) -> database
+        Result.Error -> Sqlite.in_memory()
+    }
+
+    try await trial.two(first = first, second = second)
+    try await trial.full(database = first)
+    try await trial.deleted(name = "books.db")
+    try await trial.deleted(name = "notes.txt")
+    try await trial.deleted(name = "short.txt")
+
+    return await trial.deleted(name = "empty.db")
+}
+
+variable trial: Trial = Trial(within = Duration(value = 10, unit = DurationUnit.Seconds), books = SqlTable(name = "books"))
+
+return match await trial.run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,20 @@
+module vex
+
+from vex import DiskFullError
+from vex import SqlQueryError
+from vex import SqlRowError
+from vex import SqlTransactionEndedError
+from vex import SqlUniqueError
+from vex import SqliteBusyError
+from vex import TimeoutError
+
+// Why a transaction was undone.
+union SqliteTransactionError {
+    SqlUniqueError
+    SqlQueryError
+    SqlRowError
+    SqlTransactionEndedError
+    SqliteBusyError
+    DiskFullError
+    TimeoutError
+}
