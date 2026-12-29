@@ -95,6 +95,7 @@ static void vex_out_iso(vex_JsonOut *o, char *s, char *end) {
   *end = '"';
   vex_out_add(o, s, (size_t)(end + 1 - s));
 }
+static void vex_json_write_Port(vex_JsonOut *o, vex_T_Port a) { vex_json_write_Integer(o, a.f_value); }
 static void vex_json_write_Date(vex_JsonOut *o, vex_T_Date a) { char s[VEX_ISO_LENGTH + 2]; vex_out_iso(o, s, vex_put_date(s + 1, a)); }
 static void vex_json_write_Time(vex_JsonOut *o, vex_T_Time a) { char s[VEX_ISO_LENGTH + 2]; vex_out_iso(o, s, vex_put_time(s + 1, a)); }
 static void vex_json_write_DateTime(vex_JsonOut *o, vex_T_DateTime a) { char s[VEX_ISO_LENGTH + 2]; vex_out_iso(o, s, vex_put_date_time(s + 1, a)); }
@@ -433,6 +434,14 @@ static int vex_json_read_Integer(vex_JsonIn *in, void *out, const vex_JsonType *
   *(int64_t *)out = n;
   return 1;
 }
+static int vex_json_read_Port(vex_JsonIn *in, void *out, const vex_JsonType *t) {
+  const char *from = in->at;
+  int64_t n;
+  if (!vex_json_read_Integer(in, &n, t)) return 0;
+  if (n < 1 || n > 65535) return vex_json_number_error(in, from, " is not a port: a port is from 1 to 65535.");
+  *(vex_T_Port *)out = (vex_T_Port){ n };
+  return 1;
+}
 static int vex_json_read_Float(vex_JsonIn *in, void *out, const vex_JsonType *t) {
   (void)t;
   const char *from = in->at, *first = from + (*from == '-'), *end;
@@ -485,6 +494,7 @@ static int vex_json_read_Decimal(vex_JsonIn *in, void *out, const vex_JsonType *
 static const vex_JsonType vex_json_of_String = { .read = vex_json_read_String, .release = vex_json_release_String, .size = sizeof(const char *) };
 static const vex_JsonType vex_json_of_Boolean = { .read = vex_json_read_Boolean, .size = sizeof(int) };
 static const vex_JsonType vex_json_of_Integer = { .read = vex_json_read_Integer, .size = sizeof(int64_t) };
+static const vex_JsonType vex_json_of_Port = { .read = vex_json_read_Port, .size = sizeof(vex_T_Port) };
 static const vex_JsonType vex_json_of_Float = { .read = vex_json_read_Float, .size = sizeof(double) };
 static const vex_JsonType vex_json_of_Decimal = { .read = vex_json_read_Decimal, .size = sizeof(vex_Decimal) };
 

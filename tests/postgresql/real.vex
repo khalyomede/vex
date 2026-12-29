@@ -1,7 +1,6 @@
 platform console
 
 // Run on a real PostgreSQL by tools/checks/postgresql.py, not by tests/run.sh.
-from vex import AddressError
 from vex import Boolean
 from vex import Bytes
 from vex import CertificateError
@@ -23,6 +22,7 @@ from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
+from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlExecuteError
 from vex import PostgreSqlQueryError
@@ -130,7 +130,6 @@ function (trial: Trial) shown(error: PostgreSqlQueryError): String {
     variable said: String = error.message()
 
     variable name: String = match error {
-        AddressError -> "AddressError"
         HostNotFoundError -> "HostNotFoundError"
         ConnectionRefusedError -> "ConnectionRefusedError"
         CertificateError -> "CertificateError"
@@ -151,7 +150,6 @@ function (trial: Trial) shown_change(error: PostgreSqlExecuteError): String {
     variable said: String = error.message()
 
     variable name: String = match error {
-        AddressError -> "AddressError"
         HostNotFoundError -> "HostNotFoundError"
         ConnectionRefusedError -> "ConnectionRefusedError"
         CertificateError -> "CertificateError"
@@ -568,7 +566,7 @@ async function (trial: Trial) run(): Result<Nothing, OutputError> {
 
 variable trial: Trial = Trial(connection = PostgreSqlConnection(
     host = "db",
-    port = 5432,
+    port = Port(value = 5432),
     database = "postgres",
     user = "postgres",
     password = Maybe.Some(value = Secret(value = "secret")),

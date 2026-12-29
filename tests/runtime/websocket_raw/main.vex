@@ -13,6 +13,7 @@ from vex import HttpServer
 from vex import Integer
 from vex import Nothing
 from vex import Output
+from vex import Port
 from vex import Result
 from vex import Sender
 from vex import ServeError
@@ -171,7 +172,7 @@ async function (site: Site) answer(socket: WebSocket): WebSocketClose {
     return await site.say(ended = ended)
 }
 
-variable server: HttpServer = HttpServer(port = 18091, max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 500, unit = DurationUnit.Milliseconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18091), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 500, unit = DurationUnit.Milliseconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
     variable site: Site = Site(path = request.path())

@@ -1,6 +1,5 @@
 module vex
 
-from vex import AddressError
 from vex import CertificateError
 from vex import ConnectionLostError
 from vex import ConnectionRefusedError
@@ -15,7 +14,6 @@ from vex import TlsProtocolError
 
 // Why a query gave no rows.
 union PostgreSqlQueryError {
-    AddressError
     HostNotFoundError
     ConnectionRefusedError
     CertificateError

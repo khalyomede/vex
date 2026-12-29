@@ -1,0 +1,46 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpServer
+from vex import Integer
+from vex import InvalidPortError
+from vex import Port
+from vex import Result
+from vex import SqlTable
+from vex import Tcp
+
+type Server {
+    name: Integer
+    port: Port
+}
+
+function (number: Integer) port(): Port {
+    return Port(value = number)
+}
+
+function (number: Integer) given(): Port {
+    return number
+}
+
+variable zero: Port = Port(value = 0)
+variable below: Port = Port(value = -1)
+variable above: Port = Port(value = 65536)
+variable as_result: Result<Port, InvalidPortError> = Port(value = 80)
+variable fields: Port = Port { value = 80 }
+variable nothing: Port = Port()
+variable number: Port = 8080
+variable too_large: Port = 70000
+variable server: HttpServer = HttpServer(port = 8080, max_connections = 10, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 1, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+variable cache: Tcp = Tcp(host = "localhost", port = 6379)
+variable back: Integer = Port(value = 80)
+variable smaller: Boolean = Port(value = 80).is_less_than(value = 443)
+variable usual: Port = Port.Https
+variable called: Port = Port.https()
+variable compared: Boolean = Port(value = 80).equals(value = 80)
+variable servers: SqlTable<Server> = SqlTable(name = "servers")
+
+return 0

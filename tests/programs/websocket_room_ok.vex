@@ -13,6 +13,7 @@ from vex import List
 from vex import Maybe
 from vex import Nothing
 from vex import Output
+from vex import Port
 from vex import Result
 from vex import Sender
 from vex import ServeError
@@ -209,7 +210,7 @@ variable limit: Duration = Duration(value = 10, unit = DurationUnit.Seconds)
 variable notes: Channel<String> = Channel<String>(capacity = 16)
 variable site: Site = Site(room = WebSocketRoom(capacity = 8), other = WebSocketRoom(capacity = 1), log = notes.sender())
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18121, max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+variable server: HttpServer = HttpServer(port = Port(value = 18121), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     variable name: String = match request.query().get(key = "name") {

@@ -1,0 +1,31 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import List
+from vex import Nothing
+from vex import Port
+from vex import Result
+from vex import String
+from vex import Test
+
+type Server {
+    name: String
+    port: Port
+}
+
+variable web: Server = Server(name = "web", port = Port(value = 443))
+
+variable tests: List<Test> = [
+    Test(name = "the same port", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = Port(value = 443), actual = web.port)
+    }),
+    Test(name = "a wrong port", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = Port(value = 80), actual = web.port)
+    }),
+    Test(name = "a wrong server", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = [Server(name = "web", port = Port(value = 80))], actual = [web])
+    })
+]
+
+return await Test.run(tests = tests)

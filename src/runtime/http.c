@@ -480,8 +480,8 @@ static int vex_http_status_like(int code) {
 }
 
 /* Settings and stops. */
-__attribute__((unused)) static vex_HttpServer vex_http_server(int64_t port, int64_t connections, vex_FileSize max_body, vex_Duration header, vex_Duration stop) {
-  return (vex_HttpServer){ port, connections, vex_FileSize_total(max_body), vex_Duration_total(header), vex_Duration_total(stop) };
+__attribute__((unused)) static vex_HttpServer vex_http_server(vex_T_Port port, int64_t connections, vex_FileSize max_body, vex_Duration header, vex_Duration stop) {
+  return (vex_HttpServer){ port.f_value, connections, vex_FileSize_total(max_body), vex_Duration_total(header), vex_Duration_total(stop) };
 }
 __attribute__((unused)) static vex_Stop vex_http_stop_new(int on_signal) {
   struct vex_StopCell *s = vex_alloc(sizeof *s);

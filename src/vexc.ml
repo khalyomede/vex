@@ -182,7 +182,7 @@
    NegativeLengthError, DifferentLengthsError, NegativeDurationError, TimeoutError (its
    message says the limit), RandomDecimalError (EmptyRangeError or OverflowError),
    DurationError (NegativeDurationError or OverflowError), FileSizeError
-   (NegativeFileSizeError or OverflowError), InvalidDateError, InvalidTimeError, NegativePeriodError, PeriodError and
+   (NegativeFileSizeError or OverflowError), InvalidDateError, InvalidTimeError, NegativePeriodError, InvalidPortError, PeriodError and
    LocalTimeError (both above), InvalidCertificateError, TlsError (CertificateError,
    TlsProtocolError, ConnectionLostError, ConnectionBusyError or TimeoutError),
    TcpConnectError, TcpError, and OutputError: a built-in
@@ -2436,15 +2436,14 @@ let json_body_errors =
 (* The errors of the HTTP server and client, with their messages. A connection reset is
    ConnectionResetError, shared with the output, and a client's limit a TimeoutError. A
    ResponseTooLargeError carries its message, with the limit, and a RedirectError why a
-   redirect was not followed. An AddressError carries one only for a Tcp, which does not
-   listen. *)
+   redirect was not followed. *)
 let response_too_large = ("ResponseTooLargeError", "The server's answer has a body larger than the limit.")
 let redirect_error = ("RedirectError", "The server redirects, and this cannot be followed.")
 let http_errors =
   [
     ("PortInUseError", "The port is already used by another program.");
     ("PortPermissionError", "The program is not allowed to listen on this port: on most systems, ports below 1024 need special rights.");
-    ("AddressError", "The server cannot listen there: the port is not from 1 to 65535, or the address cannot be used.");
+    ("AddressError", "The server cannot listen there: the address cannot be used.");
     ( "InvalidHeaderError",
       "The header is not valid: its value holds a line break or another control character." );
     ("InvalidUrlError", "The URL is not valid: it is written like https://example.com/books, or http://localhost:8080/books.");
@@ -2547,13 +2546,13 @@ let close_code_valid n = (n >= 1000L && n <= 1003L) || (n >= 1007L && n <= 1014L
 let close_reason_max = 123
 
 (* The built-in errors whose message is carried by each value. *)
-let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ List.map fst tls_errors @ [ fst websocket_refused; fst response_too_large; fst redirect_error; fst connection_busy; "AddressError"; "InvalidResponseError" ]
+let message_errors = "AssertionError" :: "TimeoutError" :: "JsonContentTypeError" :: List.map fst json_errors @ List.map fst websocket_errors @ List.map fst tls_errors @ [ fst websocket_refused; fst response_too_large; fst redirect_error; fst connection_busy; "InvalidResponseError" ]
 
 (* Built-in errors that hold no other error. *)
 let error_types =
   "OverflowError" :: "DivisionByZeroError" :: "AssertionError" :: "ConversionError"
   :: "DuplicateValueError" :: "DuplicateKeyError" :: "EmptyRangeError" :: "NegativeLengthError" :: "DifferentLengthsError" :: "NegativeDurationError" :: "NegativeFileSizeError" :: "TimeoutError"
-  :: "InvalidDateError" :: "InvalidTimeError" :: "NegativePeriodError" :: List.map fst output_errors
+  :: "InvalidDateError" :: "InvalidTimeError" :: "NegativePeriodError" :: "InvalidPortError" :: List.map fst output_errors
   @ List.map fst file_errors @ List.map fst input_errors @ List.map fst json_errors @ List.map fst json_body_errors @ List.map fst http_errors
   @ List.map fst websocket_errors @ List.map fst websocket_connect_errors @ List.map fst tls_errors @ [ fst connection_busy ]
 
@@ -2574,6 +2573,7 @@ let builtin_messages =
     ("InvalidDateError", "The date does not exist: its month has no such day, or its year is not from 1 to 9999.");
     ("InvalidTimeError", "The time does not exist: a time goes from 00:00:00 to 23:59:59.999999.");
     ("NegativePeriodError", "The period is negative: a period counts days, weeks, months or years, from 0.");
+    ("InvalidPortError", "The number is not a port: a port is from 1 to 65535.");
     ("ConversionError", "The value cannot be converted: a text that is not a number, a date, a time, a timezone, hexadecimal digits or base64, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
@@ -2984,7 +2984,7 @@ let builtin_unions =
       [ "InvalidWebSocketUrlError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "ConnectionLostError"; "CertificateError"; "TlsProtocolError";
         "InvalidResponseError"; "WebSocketRefusedError"; "TimeoutError" ] );
     ("TlsError", [ "CertificateError"; "TlsProtocolError"; "ConnectionLostError"; "ConnectionBusyError"; "TimeoutError" ]);
-    ("TcpConnectError", [ "AddressError"; "HostNotFoundError"; "ConnectionRefusedError"; "TimeoutError" ]);
+    ("TcpConnectError", [ "HostNotFoundError"; "ConnectionRefusedError"; "TimeoutError" ]);
     ("TcpError", [ "ConnectionLostError"; "ConnectionBusyError"; "ResponseTooLargeError"; "NegativeLengthError"; "ConversionError"; "TimeoutError" ]) ]
   @ file_unions
 
@@ -2999,17 +2999,17 @@ let sql_types =
     "PostgreSqlTransaction"; "PostgreSqlTransactionError"; "SqlTransactionEndedError"; "SqlTransactionOutcome"; "SqlCommit"; "SqlRollback" ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
   @ date_names @ sql_types @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
   @ date_names @ sql_types @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
 let () =
   let declared =
-    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Tcp"; "SqlDirection" ]
+    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Port"; "Tcp"; "SqlDirection" ]
     @ List.filter (fun n -> n <> "Instant") date_names
   in
   built_in_type := (fun n -> List.mem n builtin_types || List.mem n importable);
@@ -3042,7 +3042,7 @@ let websocket_message : union_decl =
 
 (* The same for a Tcp, where to connect. *)
 let tcp_types : type_decl list =
-  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Integer" "port" ]; json_keys = []; sql_names = [] } ]
+  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Port" "port" ]; json_keys = []; sql_names = [] } ]
 
 (* Whether a program imports one of the built-in names starting like this. *)
 let imports_some prefix imports = List.exists (fun (m, n, _) -> m = "vex" && String.starts_with ~prefix n) imports
@@ -3063,7 +3063,12 @@ let date_types : type_decl list =
       ("RepeatedTimeError", [ ("Error", no_pos) ], [ field "Instant" "first"; field "Instant" "second" ]);
     ]
 
-let is_date_type n = List.exists (fun d -> d.tdname = n) date_types
+(* A port, from 1 to 65535: every program has it too, and it is checked when it is made. *)
+let port_types : type_decl list =
+  [ { tdname = "Port"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "Integer" "value" ]; json_keys = []; sql_names = [] } ]
+
+(* Whether every program has this type, declared by vexc: it takes no functions. *)
+let is_given_type n = List.exists (fun d -> d.tdname = n) (date_types @ port_types)
 
 (* The message() of those that are errors: a text, with fields of the error inside. *)
 let date_messages : func list =
@@ -3141,13 +3146,13 @@ let with_library library (p : program) =
 (* Whether what is declared there is built in, and not the program's own. *)
 let built_in_pos (pos : pos) = pos == no_pos || in_library pos
 
-(* A checked program with the types built in like declared ones: those of dates and times,
+(* A checked program with the types built in like declared ones: those of dates and times, Port,
    and those of WebSockets, of Tcp, of SQL queries and of databases when it imports them. *)
 let with_built_in_types (p : program) =
   let database = List.exists (fun (m, n, _) -> m = "vex" && List.mem n sql_types && connects n) p.imports in
   let p = if database || imports_some "Sql" p.imports then with_library query_library p else p in
   let p = if database then with_library connection_library p else p in
-  let p = { p with types = p.types @ date_types; funcs = p.funcs @ date_messages } in
+  let p = { p with types = p.types @ date_types @ port_types; funcs = p.funcs @ date_messages } in
   let p = if database || imports_some "Tcp" p.imports then { p with types = p.types @ tcp_types } else p in
   if imports_some "WebSocket" p.imports then { p with unions = p.unions @ [ websocket_message ]; types = p.types @ websocket_types } else p
 
@@ -3155,6 +3160,7 @@ let t_date = T_user ("Date", [])
 let t_time = T_user ("Time", [])
 let t_date_time = T_user ("DateTime", [])
 let t_period = T_user ("Period", [])
+let t_port = T_user ("Port", [])
 
 let websocket_request = T_user ("WebSocketRequest", [])
 
@@ -3279,6 +3285,8 @@ let json_refusal ?(any = false) (u : unions) (top : ty) : string option =
     | T_instant -> None
     | T_user _ when is_iso t -> None
     | T_user _ when t = t_period -> says subject whole ""
+    (* Its number. *)
+    | T_user _ when t = t_port -> None
     | T_user (n, _) when is_library_type n -> says subject whole ""
     | T_param _ when any -> None
     | T_list i -> go subject whole i
@@ -3578,6 +3586,7 @@ let methods =
     (t_time, "is_before", [ ("value", t_time) ], T_boolean);
     (t_time, "is_after", [ ("value", t_time) ], T_boolean);
     (t_time, "to_string", [], T_string);
+    (t_port, "to_string", [], T_string);
     (T_enum "Month", "to_number", [], T_integer);
     (T_integer, "to_month", [], T_result (T_enum "Month", T_error "ConversionError"));
     (* As the IANA database writes it: Europe/Paris. *)
@@ -4553,7 +4562,7 @@ let sql_quoted name = "\"" ^ String.concat "\"\"" (String.split_on_char '"' name
 let columns_of (u : unions) what t =
   match t with
   | T_param p -> Error (sprintf "%s stands for any type, and %s needs the type itself, to know its columns." p what)
-  | T_user (n, args) when not (is_library_type n || is_date_type n) -> (
+  | T_user (n, args) when not (is_library_type n || is_given_type n) -> (
       match fields_of_t u n args with
       | [] -> Error (sprintf "%s has no fields, so %s of this type would have no columns." (show_ty t) what)
       | fields -> (
@@ -5129,7 +5138,7 @@ let how_made u n =
   | "Instant" -> "The clock gives one: Clock.now(). A text too: \"2026-12-28T09:30:00Z\".to_instant()."
   | "Stopwatch" -> "The clock starts one: Clock.stopwatch()."
   | "Tls" -> "Tls.system() trusts the certificates that the computer trusts, and Tls.trusting(certificates = ...) only those of a text."
-  | "TcpConnection" -> "A Tcp opens one: Tcp(host = \"localhost\", port = 6379).connect(within = ...)."
+  | "TcpConnection" -> "A Tcp opens one: Tcp(host = \"localhost\", port = Port(value = 6379)).connect(within = ...)."
   | "Maybe" -> "Write Maybe.Some(value = ...) or Maybe.None."
   | "Result" -> "Write Result.Ok(value = ...) or Result.Error(value = ...)."
   | "List" -> "A list is written with its items, like [1, 2], or List<Integer>() when it is empty."
@@ -5154,7 +5163,7 @@ let how_made u n =
   | "SqlUpdate" -> "It comes after a condition: books.where(condition = ...).set(column = ..., value = ...)."
   | "SqlQuery" -> "A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = \"...\", values = [...])."
   | "PostgreSqlConnection" ->
-      "Build one with PostgreSqlConnection(host = \"localhost\", port = 5432, database = ..., user = ..., password = ..., tls = Maybe.None, max_connections = 10)."
+      "Build one with PostgreSqlConnection(host = \"localhost\", port = Port(value = 5432), database = ..., user = ..., password = ..., tls = Maybe.None, max_connections = 10)."
   | "PostgreSqlTransaction" -> "A connection gives one to the function of its transaction: connection.transaction(within = ..., with = ...)."
   | "SqlChange" -> "A table gives one, like books.insert(row = ...). To write it as a text: SqlChange.from_text(sql = \"...\", values = [...])."
   | "WebSocket" -> "It is given to the handler of HttpResponse.websocket(...) or of WebSocketRequest(...).open(...)."
@@ -5555,14 +5564,9 @@ let check_redirects args =
              it says how many redirects are followed, one after the other, before giving up.")
     args
 
-(* A port written in the code. One known only while running is checked when it is used. *)
-let check_port args =
-  List.iter
-    (fun a ->
-      match (a.arg_name, a.value.desc) with
-      | "port", Int n when n < 1L || n > 65535L -> fail a.value.pos (sprintf "%Ld is not a port: a port is from 1 to 65535." n)
-      | _ -> ())
-    args
+(* What the number of a port can be. *)
+let port_wrong n = sprintf "%Ld is not a port: a port is from 1 to 65535." n
+let is_port n = n >= 1L && n <= 65535L
 
 (* What a TcpConnection waits for, when it is written in the code. *)
 let check_received args =
@@ -5842,13 +5846,13 @@ and infer_desc ctx env e : Typed.desc * ty =
       | _ -> (made, T_result (t, T_union (n ^ "Error"))))
   | Construct ((("Duration" | "FileSize") as n), _) ->
       fail e.pos (sprintf "%s checks its values, so build it with %s(...), like %s." n n (quantity_example n 10L))
-  (* A date, a time or a period: the same. *)
-  | Call ((("Date" | "Time" | "Period") as n), args) -> (
+  (* A date, a time, a period or a port: the same. *)
+  | Call ((("Date" | "Time" | "Period" | "Port") as n), args) -> (
       let t = T_user (n, []) in
       let given = check_args ctx env e.pos n (Hashtbl.find ctx.unions.fields_of n) args in
       let written = List.filter_map (fun a -> match a.value.desc with Int v -> Some (a.arg_name, v) | Variant (_, v, None) -> Some (a.arg_name, Int64.of_int (variant_tag ctx.unions (match a.arg_name with "month" -> "Month" | _ -> "PeriodUnit") v)) | _ -> None) args in
       if List.length written < List.length args then
-        (Typed.Make (n, given), T_result (t, T_error (match n with "Date" -> "InvalidDateError" | "Time" -> "InvalidTimeError" | _ -> "NegativePeriodError")))
+        (Typed.Make (n, given), T_result (t, T_error (match n with "Date" -> "InvalidDateError" | "Time" -> "InvalidTimeError" | "Port" -> "InvalidPortError" | _ -> "NegativePeriodError")))
       else
         let field f = List.assoc f written in
         let at f = (List.find (fun a -> a.arg_name = f) args).value.pos in
@@ -5865,14 +5869,16 @@ and infer_desc ctx env e : Typed.desc * ty =
              within "minute" 0L 59L "a minute, which goes from 0 to 59";
              within "second" 0L 59L "a second, which goes from 0 to 59";
              within "microsecond" 0L 999_999L "a microsecond of a Time, which goes from 0 to 999999"
+         | "Port" -> if not (is_port (field "value")) then fail (at "value") (port_wrong (field "value"))
          | _ -> if field "value" < 0L then fail (at "value") (sprintf "%Ld is negative: a period counts days, weeks, months or years, from 0." (field "value")));
         (Typed.Record (n, given), t))
-  | Construct ((("Date" | "Time" | "Period") as n), _) ->
+  | Construct ((("Date" | "Time" | "Period" | "Port") as n), _) ->
       fail e.pos
         (sprintf "%s checks its values, so build it with %s(...), like %s." n n
            (match n with
             | "Date" -> "Date(year = 2026, month = Month.December, day = 28)"
             | "Time" -> "Time(hour = 9, minute = 30, second = 0, microsecond = 0)"
+            | "Port" -> "Port(value = 8080)"
             | _ -> "Period(value = 1, unit = PeriodUnit.Months)"))
   (* A built-in error with its own message, only in src/library. *)
   | Call (n, args) when in_library e.pos && List.mem n message_errors ->
@@ -5883,18 +5889,15 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Call ("TcpConnection", _) -> fail e.pos ("A TcpConnection is not made with values. " ^ how_made ctx.unions "TcpConnection")
   (* Where to connect. *)
   | (Call ("Tcp", args) | Construct ("Tcp", args)) when Hashtbl.mem ctx.unions.types "Tcp" ->
-      let fields = check_args ~braces:(in_braces e) ctx env e.pos "Tcp" [ ("host", T_string); ("port", T_integer) ] args in
-      check_port args;
+      let fields = check_args ~braces:(in_braces e) ctx env e.pos "Tcp" [ ("host", T_string); ("port", t_port) ] args in
       (Typed.Record ("Tcp", fields), tcp_client)
-  (* An HTTP server's settings. A port written in the code is checked here; one
-     known only while running is checked when the server starts. *)
+  (* An HTTP server's settings. *)
   | Call ("HttpServer", args) ->
       let settings =
         check_args ctx env e.pos "HttpServer"
-          [ ("port", T_integer); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
+          [ ("port", t_port); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
           args
       in
-      check_port args;
       List.iter
         (fun a ->
           match (a.arg_name, a.value.desc) with
@@ -6144,11 +6147,12 @@ and infer_desc ctx env e : Typed.desc * ty =
          else
            did_you_mean m (functions_of ctx.statics n)
              (if is_library_type n then sprintf "%s has no function \"%s\". %s" n m (how_made ctx.unions n)
-              else if not (is_date_type n) then
+              else if not (is_given_type n) then
                 sprintf "%s has no function \"%s\". To add one, write:\nfunction %s.%s(...): Type { ... }" n m (with_params ctx.unions n) (function_name m)
               else if List.mem n [ "Date"; "Time"; "DateTime" ] then
                 sprintf "%s has no function \"%s\". The date and the time of now are not the same everywhere, so they are asked for a timezone:\n\
                          Clock.now().to_date_time(timezone = Timezone.EuropeParis)" n m
+              else if n = "Port" then sprintf "Port has no function \"%s\". Make one with its number: Port(value = 8080)." m
               else sprintf "%s has no function \"%s\"." n m))
   | Static (n, v, _) when Hashtbl.mem ctx.unions.enums n ->
       if not (has_variant ctx.unions n v) then no_variant ctx.unions e.pos n v;
@@ -6531,7 +6535,7 @@ and infer_desc ctx env e : Typed.desc * ty =
               unless_broken n m;
               fail e.pos
                 (did_you_mean m (value_functions ctx t)
-                   (if is_date_type n then
+                   (if is_given_type n then
                       sprintf "%s has no function \"%s\". It has: %s, equals(value = <%s>)." (String.capitalize_ascii (with_article n)) m (shown_functions t) n
                     else sprintf "%s has no function \"%s\". Add one: function (%s) %s(...): Type { ... }" n m (receiver_of ctx.unions n) (function_name m))))
       | None when (match extended_name t with Some n -> Hashtbl.mem ctx.methods_tbl (n, m) | None -> false) ->
@@ -6810,7 +6814,6 @@ and postgresql_made ctx env (e : expr) args : Typed.desc * ty =
   let n = "PostgreSqlConnection" in
   let fields = List.filter (fun (f, _) -> f <> "pool") (Hashtbl.find ctx.unions.fields_of n) in
   let given = check_args ~braces:(in_braces e) ctx env e.pos n fields args in
-  check_port args;
   let places =
     List.find_map
       (fun a ->
@@ -7234,6 +7237,12 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
                 | Int n when quantity_error (show_ty expected) n (if expected = T_duration then "Seconds" else "Bytes") = None ->
                     quantity_example (show_ty expected) n
                 | _ -> sprintf "%s(value = ..., unit = %sUnit.%s)" (show_ty expected) (show_ty expected) (if expected = T_duration then "Seconds" else "Bytes")))
+      | T_integer, _ when expected = t_port ->
+          fail e.pos
+            (match e.desc with
+             | Int n when not (is_port n) -> port_wrong n
+             | Int n -> sprintf "Expected Port, but this is an Integer. Numbers are never converted: write Port(value = %Ld)" n
+             | _ -> sprintf "Expected Port, but this is an Integer. Port(value = %s) checks it, and gives an error when it is not from 1 to 65535." (written_value e))
       | T_integer, T_enum "Month" ->
           fail e.pos
             (match e.desc with
@@ -8404,7 +8413,7 @@ and check_program (prog : program) : checked =
   let declared_type pos (te : type_expr) =
     match declared unions (resolve unions te) with
     (* Declared by vexc, for every program: they take no functions, like Duration. *)
-    | Some n when not (built_in_pos pos) && (is_date_type n || is_library_type n) -> fail pos (only_declared n)
+    | Some n when not (built_in_pos pos) && (is_given_type n || is_library_type n) -> fail pos (only_declared n)
     | Some n -> n
     | None when te.targs = [] && List.mem_assoc te.tname extensible -> te.tname
     | None ->
@@ -9826,7 +9835,12 @@ let read_iso name text =
   | "DateTime" -> Option.map v_date_time (read_date_time text)
   | _ -> Option.map (fun n -> V_instant n) (read_instant text)
 
-(* Date(...), Time(...) or Period(...) with numbers known only while running. *)
+let v_port n = V_record ("Port", [ ("value", V_int n) ])
+
+(* The number of a port. *)
+let port_of = function V_record ("Port", [ (_, V_int n) ]) -> n | _ -> failwith "a Port"
+
+(* Date(...), Time(...), Period(...) or Port(...) with numbers known only while running. *)
 let make_checked name fields =
   let within f least most = match List.assoc f fields with V_int n -> n >= Int64.of_int least && n <= Int64.of_int most | _ -> failwith f in
   let valid, error =
@@ -9836,6 +9850,7 @@ let make_checked name fields =
           && (let year, month, day = date_of (V_record ("Date", fields)) in day <= days_in_month year month),
           "InvalidDateError" )
     | "Time" -> (within "hour" 0 23 && within "minute" 0 59 && within "second" 0 59 && within "microsecond" 0 999_999, "InvalidTimeError")
+    | "Port" -> (is_port (port_of (V_record (name, fields))), "InvalidPortError")
     | _ -> ((match List.assoc "value" fields with V_int n -> n >= 0L | _ -> failwith "value"), "NegativePeriodError")
   in
   if valid then V_ok (V_record (name, fields)) else V_error (V_builtin_error error)
@@ -10624,6 +10639,7 @@ let builtin_method rv m av =
   | V_int a, "to_month" -> if a >= 1L && a <= 12L then V_ok (v_month (Int64.to_int a)) else V_error (V_builtin_error "ConversionError")
   | V_enum ("Month", v), "to_number" -> v_number (1 + place_of v months)
   | V_enum ("Timezone", v), "name" -> V_string (List.find (fun z -> z.z_variant = v) (Lazy.force timezones)).z_name
+  | V_record ("Port", _), "to_string" -> V_string (Int64.to_string (port_of rv))
   | (V_instant _ | V_record _), "to_string" when iso_text rv <> None -> V_string (Option.get (iso_text rv))
   | V_instant a, "to_date_time" ->
       let timezone = match lookup av "timezone" with V_enum (_, z) -> z | _ -> wrong_value "timezone" in
@@ -11045,6 +11061,11 @@ let rec json_read (u : unions) ~(count : int -> unit) (t : ty) (j : jvalue) (pat
       let k = ref (-1) in
       list_of (fun x -> incr k; json_read u i x (Json_index !k :: path)) items
   | T_list _, _ -> json_wrong j path "a list"
+  | _ when t = t_port -> (
+      match (json_read u T_integer j path, j) with
+      | V_int n, _ when is_port n -> v_port n
+      | _, Jv_number s -> json_number_error s path " is not a port: a port is from 1 to 65535."
+      | _ -> json_wrong j path "a number")
   | T_map (_, v), _ ->
       map_of (in_order (fun (k, x) -> (V_string k, json_read u v x (Json_key k :: path))) (json_entries j path))
   | T_user (n, args), _ ->
@@ -11090,6 +11111,7 @@ let rec json_write (u : unions) ~(count : int -> unit) (b : Buffer.t) (t : ty) (
   | T_boolean, V_bool x -> add (if x then "true" else "false")
   | T_enum _, V_enum (_, x) -> quoted x
   | _ when is_iso t -> quoted (Option.get (iso_text v))
+  | _ when t = t_port -> add (Int64.to_string (port_of v))
   | T_maybe _, V_none -> add "null"
   | T_maybe i, V_some x -> write i x
   | T_list i, V_list (a, n) ->
@@ -11618,7 +11640,7 @@ let runtime_before_loop =
   String.concat ""
     Runtime.[
       declared; output; numbers; texts; bytes; sha256; base64; paths; files; directories; lines; input; writers; quantities; conversions;
-      decimals; random; decimal_sums; maps; decimal_division; out_of_memory; number_texts; memory; frames; clock; dates; timezones;
+      decimals; random; decimal_sums; maps; decimal_division; out_of_memory; number_texts; memory; frames; clock; dates; port; timezones;
     ]
 
 (* The event loop, in the two forms generate chooses from: a program that never has a second
@@ -12193,6 +12215,7 @@ let common_types out =
       T_result (t_date, T_error "InvalidDateError");
       T_result (t_time, T_error "InvalidTimeError");
       T_result (t_period, T_error "NegativePeriodError");
+      T_result (t_port, T_error "InvalidPortError");
       (* What the HTTP runtime uses, in every program: it is only there when it is used. *)
       T_enum "HttpMethod";
       T_enum "HttpStatus";
@@ -12350,6 +12373,7 @@ and show_fn out t =
             (members out t)
         in
         sprintf "  switch (a.type) {\n%s  }\n  return VEX_TEXT(\"\");\n" (String.concat "" cases)
+    | _ when t = t_port -> sprintf "  return %s;\n" (concat [ c_string "Port(value = "; show out T_integer "a.f_value"; "VEX_TEXT(\")\")" ])
     | T_duration | T_file_size | T_user ("Period", []) ->
         let n = mangle t in
         sprintf "  return %s;\n"
@@ -12734,7 +12758,7 @@ let rec json_reader out t =
   let name = "vex_json_of_" ^ mangle t in
   (match t with
    | T_string | T_integer | T_float | T_decimal | T_boolean -> ()  (* the runtime's own *)
-   | _ when is_iso t -> ()
+   | _ when is_iso t || t = t_port -> ()
    | _ ->
        once out name (fun () ->
          need out t;
@@ -12773,7 +12797,7 @@ let rec json_reader out t =
 let rec json_writer out t =
   match t with
   | T_string | T_integer | T_float | T_decimal | T_boolean -> "vex_json_write_" ^ mangle t
-  | _ when is_iso t -> "vex_json_write_" ^ mangle t
+  | _ when is_iso t || t = t_port -> "vex_json_write_" ^ mangle t
   | _ ->
       let name = "vex_json_write_" ^ mangle t in
       once out name (fun () ->
@@ -13309,10 +13333,10 @@ and gen_make fn e name args =
       if is_result (ty_of fn e) then gen_call fn (sprintf "vex_%s_of" n) [] [ ("value", T_integer); ("unit", T_enum (n ^ "Unit")) ] args
       else sprintf "((vex_%s){ %s, %s })" n (gen fn (arg "value")) (gen fn (arg "unit"))
   (* Those written in the code are records: see infer_desc. *)
-  | (("Date" | "Time" | "Period") as n), args -> gen_call fn (sprintf "vex_%s_of" n) [] (Hashtbl.find fn.out.u.fields_of n) args
+  | (("Date" | "Time" | "Period" | "Port") as n), args -> gen_call fn (sprintf "vex_%s_of" n) [] (Hashtbl.find fn.out.u.fields_of n) args
   (* HTTP values: their arguments in written order, given to the runtime, which keeps them. *)
   | "HttpServer", args ->
-      gen_call fn "vex_http_server" [] [ ("port", T_integer); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
+      gen_call fn "vex_http_server" [] [ ("port", t_port); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
   | "HttpRequest", args ->
       gen_call fn "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", T_string); ("body", T_bytes); ("tls", T_tls) ] args
   | "Stop", [] -> "vex_http_stop_new(0)"
@@ -16917,8 +16941,6 @@ let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_re
 (* Listens on every address of the machine: the socket, or the name of the error. *)
 let http_listen port =
   if not !http_network then raise No_network;
-  if port < 1L || port > 65535L then Error "AddressError"
-  else
     let bind domain addr =
       let fd = Unix.socket ~cloexec:true domain Unix.SOCK_STREAM 0 in
       try
@@ -17637,8 +17659,7 @@ let tcp_wait fd ~write until =
 let tcp_connect host port within =
   if not !http_network then raise No_network;
   let until = limit_end within in
-  if port < 1L || port > 65535L then Error (`Message ("AddressError", sprintf "%Ld is not a port: a port is from 1 to 65535." port))
-  else if host = "" then Error (`Named "HostNotFoundError")
+  if host = "" then Error (`Named "HostNotFoundError")
   else begin
     if Connections.cardinal !tcp_opened >= !tcp_most then tcp_look ();
     match http_dial host (Int64.to_int port) until with
@@ -18331,6 +18352,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     (* A date or a time as its text, and a Period like a Duration. *)
     | _ when is_iso t -> Option.get (iso_text v)
     | T_user ("Period", _), V_record (_, fs) -> sprintf "Period(value = %s, unit = %s)" (show T_integer (lookup fs "value")) (show (T_enum "PeriodUnit") (lookup fs "unit"))
+    | _ when t = t_port -> sprintf "Port(value = %Ld)" (port_of v)
     | T_oneof (union, args), V_record (n, _) ->
         show (List.find (function T_user (m, _) -> m = n | _ -> false) (joined_by u union args)) v
     | T_contract _, V_record (n, _) -> show (T_user (n, [])) v
@@ -18574,10 +18596,10 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "File" -> ( match arg "path" with V_path p -> V_file p | _ -> failwith "File")
     | "Directory" -> ( match arg "path" with V_path p -> V_directory p | _ -> failwith "Directory")
     | "Duration" | "FileSize" -> make_quantity name av ~checked:(not (is_result e.ty))
-    | "Date" | "Time" | "Period" -> make_checked name (List.map (fun (f, _) -> (f, arg f)) (Hashtbl.find u.fields_of name))
+    | "Date" | "Time" | "Period" | "Port" -> make_checked name (List.map (fun (f, _) -> (f, arg f)) (Hashtbl.find u.fields_of name))
     | "HttpServer" -> (
         match (arg "port", arg "max_connections", arg "max_body_size", arg "header_timeout", arg "stop_timeout") with
-        | V_int port, V_int connections, body, header, stop -> V_http_server (port, connections, total_of body, total_of header, total_of stop)
+        | port, V_int connections, body, header, stop -> V_http_server (port_of port, connections, total_of body, total_of header, total_of stop)
         | _ -> failwith "HttpServer")
     | "HttpRequest" -> (
         match (arg "method", arg "url", arg "body", arg "tls") with
@@ -18694,7 +18716,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | _ -> failwith "open")
     | V_record ("Tcp", _) when m = "connect" -> (
         match (field rv "host", field rv "port") with
-        | V_string host, V_int port -> given (fun c -> V_tcp_connection c) (tcp_connect host port (total_of (arg "within")))
+        | V_string host, port -> given (fun c -> V_tcp_connection c) (tcp_connect host (port_of port) (total_of (arg "within")))
         | _ -> failwith "connect")
     | V_enum ("HttpStatus", v) when m = "code" -> V_int (Int64.of_int (http_status_code v))
     (* The message of an error whose type declares it. *)

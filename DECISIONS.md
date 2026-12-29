@@ -315,7 +315,11 @@ All of 2026-12-28. How it works is in the [README](README.md#tcp), and [its spec
 - **What came before TLS and was not received is refused**: somebody on the way could have added it.
 - **No `close`**: a connection closes after its last use, like a `FileWriter`. `vexc --run` counts no references, so it closes one a little later.
 - **The new errors are `TcpConnectError`, `TcpError` and `ConnectionBusyError` only.** The others were there: a negative `length` is a `NegativeLengthError`, and a `byte` over 255 a `ConversionError`, like in `Bytes.from_integers`. Written in the code, both do not compile.
-- **A port written in the code is checked while compiling**, like the one of an `HttpServer`.
+- **`Port` is a type** (2026-12-29), taken by `Tcp`, `HttpServer` and `PostgreSqlConnection`, in [its spec](spec/0069-port.md). It is checked once, where the number comes in, so `connect` has no error for a wrong port. It came in 0.4, since two of the three types are new there. Refused:
+  - `TcpPort`: an `HttpServer` has a port too, and nobody calls it a TCP port there. UDP uses the same numbers;
+  - names for the usual ports, like `Port.PostgreSql`: the number is what people know, and what the documentation of each server gives;
+  - port 0, which means "any free port" for the computer: the program would not know which one it got;
+  - a column of a database that is a `Port`, for now: the column is an `Integer`, which `Port(value = row.port)` checks.
 
 ## SQL queries
 

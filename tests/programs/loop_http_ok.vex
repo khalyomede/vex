@@ -16,6 +16,7 @@ from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OverflowError
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -48,7 +49,7 @@ async function (client: Client) ask(left: Integer, total: Integer): Result<Integ
 }
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18085, max_connections = 1000, max_body_size = FileSize(value = 64, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18085), max_connections = 1000, max_body_size = FileSize(value = 64, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     variable round: String = match request.query().get(key = "round") {

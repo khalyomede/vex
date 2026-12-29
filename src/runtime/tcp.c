@@ -82,11 +82,6 @@ static int vex_tcp_connect_step(vex_Frame *f) {
   vex_F_tcp_connect *F = (vex_F_tcp_connect *)f;
   int fd = -1, kind = 0;
   if (F->frame.state == 0) {
-    if (F->port < 1 || F->port > 65535) {
-      char text[96];
-      snprintf(text, sizeof text, "%lld is not a port: a port is from 1 to 65535.", (long long)F->port);
-      return vex_tcp_connect_failed(F, vex_tcp_error(VEX_KIND_AddressError, text));
-    }
     /* Some systems find the computer itself for an empty name. */
     if (!*F->host) return vex_tcp_connect_failed(F, vex_error_of(VEX_KIND_HostNotFoundError));
     vex_dial_start(&F->dial, F->host, (int)F->port, F->until);
@@ -109,7 +104,7 @@ static void vex_tcp_connect_cancel(vex_Frame *f) {
 __attribute__((unused)) static vex_Frame *vex_Tcp_connect(vex_T_Tcp to, vex_Duration limit) {
   vex_F_tcp_connect *F = vex_frame_new(sizeof *F, vex_tcp_connect_step, vex_tcp_connect_cancel);
   F->host = vex_apart_share(to.f_host);
-  F->port = to.f_port;
+  F->port = to.f_port.f_value;
   F->limit = vex_Duration_total(limit);
   F->until = vex_sleep_until(F->limit);
   return &F->frame;

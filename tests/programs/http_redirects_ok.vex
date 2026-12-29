@@ -18,6 +18,7 @@ from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -223,7 +224,7 @@ variable site: Site = Site(base = "http://127.0.0.1:18097", statuses = [
 ])
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18097, max_connections = 1000, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18097), max_connections = 1000, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     return site.answer(request = request)

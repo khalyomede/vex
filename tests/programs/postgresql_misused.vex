@@ -5,6 +5,7 @@ from vex import Duration
 from vex import DurationUnit
 from vex import Integer
 from vex import Maybe
+from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlQueryError
 from vex import PostgreSqlTransaction
@@ -22,14 +23,14 @@ type Word {
 variable limit: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
 variable places: Integer = 3
 variable query: SqlQuery<Word> = SqlQuery.from_text(sql = "select word from words", values = [])
-variable good: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = 5432, database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2)
-variable no_place: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = 5432, database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 0)
-variable not_written: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = 5432, database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = places)
-variable no_port: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = 70000, database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2)
-variable plain_password: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = 5432, database = "a", user = "a", password = "secret", tls = Maybe.None, max_connections = 2)
+variable good: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2)
+variable no_place: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 0)
+variable not_written: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = places)
+variable no_port: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 70000), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2)
+variable plain_password: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "a", user = "a", password = "secret", tls = Maybe.None, max_connections = 2)
 variable missing: PostgreSqlConnection = PostgreSqlConnection(host = "db")
-variable pool: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = 5432, database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2, pool = 1)
-variable with_fields: PostgreSqlConnection = PostgreSqlConnection { host = "db", port = 5432, database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2 }
+variable pool: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2, pool = 1)
+variable with_fields: PostgreSqlConnection = PostgreSqlConnection { host = "db", port = Port(value = 5432), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2 }
 variable host: String = good.host
 variable text: String = "${good}"
 variable json: String = good.to_json()

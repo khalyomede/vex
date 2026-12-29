@@ -58,7 +58,6 @@ static void vex_http_connection(int fd) {
 }
 /* Listens on every address of the machine, IPv6 and IPv4 when it can. */
 static VexError vex_http_listen(int64_t port, int *out) {
-  if (port < 1 || port > 65535) return vex_error_of(VEX_KIND_AddressError);
   int one = 1, zero = 0, fd = socket(AF_INET6, SOCK_STREAM, 0), code = 0;
   if (fd >= 0) {
     struct sockaddr_in6 a;

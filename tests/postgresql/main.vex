@@ -1,6 +1,5 @@
 platform console
 
-from vex import AddressError
 from vex import Boolean
 from vex import CertificateError
 from vex import Clock
@@ -16,6 +15,7 @@ from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
+from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlExecuteError
 from vex import PostgreSqlQueryError
@@ -39,7 +39,7 @@ type Answer {
 }
 
 type Trial {
-    port: Integer
+    port: Port
     password: Maybe<Secret<String>>
     tls: Maybe<Tls>
     within: Duration
@@ -49,7 +49,6 @@ function (trial: Trial) shown(error: PostgreSqlQueryError): String {
     variable said: String = error.message()
 
     variable name: String = match error {
-        AddressError -> "AddressError"
         HostNotFoundError -> "HostNotFoundError"
         ConnectionRefusedError -> "ConnectionRefusedError"
         CertificateError -> "CertificateError"
@@ -70,7 +69,6 @@ function (trial: Trial) shown_change(error: PostgreSqlExecuteError): String {
     variable said: String = error.message()
 
     variable name: String = match error {
-        AddressError -> "AddressError"
         HostNotFoundError -> "HostNotFoundError"
         ConnectionRefusedError -> "ConnectionRefusedError"
         CertificateError -> "CertificateError"
@@ -318,13 +316,13 @@ async function (trial: Trial) run(): Result<Nothing, OutputError> {
     try await trial.many(connection = connection, left = 300, first = first)
 
     // TLS, asked for before the login.
-    try await Trial(port = 18341, password = trial.password, tls = Maybe.Some(value = Tls.system()), within = trial.within).queries(database = "TLS not accepted")
-    try await Trial(port = 18342, password = trial.password, tls = Maybe.Some(value = Tls.system()), within = trial.within).queries(database = "TLS not understood")
+    try await Trial(port = Port(value = 18341), password = trial.password, tls = Maybe.Some(value = Tls.system()), within = trial.within).queries(database = "TLS not accepted")
+    try await Trial(port = Port(value = 18342), password = trial.password, tls = Maybe.Some(value = Tls.system()), within = trial.within).queries(database = "TLS not understood")
 
-    return await Trial(port = 18343, password = trial.password, tls = Maybe.Some(value = Tls.system()), within = trial.within).queries(database = "TLS with more before it")
+    return await Trial(port = Port(value = 18343), password = trial.password, tls = Maybe.Some(value = Tls.system()), within = trial.within).queries(database = "TLS with more before it")
 }
 
-return match await Trial(port = 18340, password = Maybe.Some(value = Secret(value = "secret")), tls = Maybe.None, within = Duration(value = 20, unit = DurationUnit.Seconds)).run() {
+return match await Trial(port = Port(value = 18340), password = Maybe.Some(value = Secret(value = "secret")), tls = Maybe.None, within = Duration(value = 20, unit = DurationUnit.Seconds)).run() {
     Result.Ok -> 0
     Result.Error -> 1
 }

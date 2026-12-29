@@ -1,0 +1,24 @@
+-9223372036854775807: The number is not a port: a port is from 1 to 65535.
+-1: The number is not a port: a port is from 1 to 65535.
+0: The number is not a port: a port is from 1 to 65535.
+1 is a port, and holds 1
+443 is a port, and holds 443
+65535 is a port, and holds 65535
+65536: The number is not a port: a port is from 1 to 65535.
+9223372036854775807: The number is not a port: a port is from 1 to 65535.
+443 1 65535 true false
+443
+{"port":8080,"others":[1,65535],"spare":null,"names":{"web":443}}
+The number 65536 at $.others[1] is not a port: a port is from 1 to 65535.
+The number 0 at $.spare is not a port: a port is from 1 to 65535.
+The number -443 at $.names.web is not a port: a port is from 1 to 65535.
+Expected a number at $.port, found a text.
+80
+The number 80.0 at $ is not an Integer: it has a fraction or an exponent.
+The number 80.5 at $ is not an Integer: it has a fraction or an exponent.
+The number 8e3 at $ is not an Integer: it has a fraction or an exponent.
+The text is not JSON: expected the end of the text at line 1, column 2.
+Expected a number at $, found null.
+Expected a number at $, found a boolean.
+The number 99999999999999999999 at $ does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).
+exit 0

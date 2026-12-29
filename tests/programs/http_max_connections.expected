@@ -1,11 +1,11 @@
-http_max_connections.vex:11:71
+http_max_connections.vex:12:85
 A server holds at least 1 connection, so max_connections cannot be 0.
 
-http_max_connections.vex:12:75
+http_max_connections.vex:13:89
 max_connections is a number written in the code, like max_connections = 1000:
 it says how many connections the server holds at once, before new ones wait for a place.
 
-http_max_connections.vex:13:32
+http_max_connections.vex:14:32
 The call to "HttpServer" is missing the argument "max_connections".
 
 3 errors.

@@ -10,6 +10,7 @@ from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
+from vex import Port
 from vex import Random
 from vex import Result
 from vex import String
@@ -56,7 +57,7 @@ function (client: Client) came(result: Result<Maybe<Bytes>, TcpError>): String {
 }
 
 // Asks in plain text for TLS, like to a database: the server answers "S".
-async function (client: Client) open(host: String, port: Integer): Result<Opened, TalkError> {
+async function (client: Client) open(host: String, port: Port): Result<Opened, TalkError> {
     variable connection: TcpConnection = try await Tcp(host = host, port = port).connect(within = client.limit)
 
     try await connection.send(bytes = "?".to_bytes(), within = client.limit)
@@ -81,7 +82,7 @@ async function (client: Client) talk(connection: TcpConnection): String {
     return "${first}, ${second}, ${end}"
 }
 
-async function (client: Client) secured(host: String, port: Integer, tls: Tls): Result<String, TalkError> {
+async function (client: Client) secured(host: String, port: Port, tls: Tls): Result<String, TalkError> {
     variable plain: Opened = try await client.open(host = host, port = port)
     variable connection: TcpConnection = try await plain.connection.secure(tls = tls, within = client.limit)
     variable said: String = await client.talk(connection = connection)
@@ -90,7 +91,7 @@ async function (client: Client) secured(host: String, port: Integer, tls: Tls): 
 }
 
 // The first connection gives an error for each call, whether TLS started or not.
-async function (client: Client) the_first_one(port: Integer): Result<String, TalkError> {
+async function (client: Client) the_first_one(port: Port): Result<String, TalkError> {
     variable plain: Opened = try await client.open(host = "localhost", port = port)
     variable started: Result<TcpConnection, TlsError> = await plain.connection.secure(tls = Tls.system(), within = client.limit)
     variable sent: String = client.none(result = await plain.connection.send(bytes = "hello".to_bytes(), within = client.limit))
@@ -117,7 +118,7 @@ function (client: Client) none(result: Result<Nothing, TcpError>): String {
 }
 
 async function (client: Client) twice(): Result<String, TalkError> {
-    variable plain: Opened = try await client.open(host = "localhost", port = 18262)
+    variable plain: Opened = try await client.open(host = "localhost", port = Port(value = 18262))
     variable connection: TcpConnection = try await plain.connection.secure(tls = Tls.system(), within = client.limit)
 
     variable second: String = match await connection.secure(tls = Tls.system(), within = client.limit) {
@@ -132,7 +133,7 @@ async function (client: Client) twice(): Result<String, TalkError> {
 
 // The server waits for something else than TLS, and says nothing.
 async function (client: Client) nothing_instead(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await Tcp(host = "localhost", port = 18255).connect(within = client.limit)
+    variable connection: TcpConnection = try await Tcp(host = "localhost", port = Port(value = 18255)).connect(within = client.limit)
 
     variable said: String = match await connection.secure(tls = Tls.system(), within = client.short) {
         Result.Ok -> "TLS started"
@@ -145,7 +146,7 @@ async function (client: Client) nothing_instead(): Result<String, TalkError> {
 }
 
 async function (client: Client) given_up(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await Tcp(host = "localhost", port = 18255).connect(within = client.limit)
+    variable connection: TcpConnection = try await Tcp(host = "localhost", port = Port(value = 18255)).connect(within = client.limit)
     variable securing: Task<Result<TcpConnection, TlsError>> = spawn connection.secure(tls = Tls.system(), within = client.limit)
 
     variable said: String = match await securing(within = client.short) {
@@ -162,7 +163,7 @@ async function (client: Client) given_up(): Result<String, TalkError> {
 }
 
 async function (client: Client) large(): Result<String, TalkError> {
-    variable plain: Opened = try await client.open(host = "localhost", port = 18266)
+    variable plain: Opened = try await client.open(host = "localhost", port = Port(value = 18266))
     variable connection: TcpConnection = try await plain.connection.secure(tls = Tls.system(), within = client.limit)
 
     variable bytes: Bytes = match Random.bytes(length = 3000000) {
@@ -193,14 +194,14 @@ async function (client: Client) show(name: String, result: Result<String, TalkEr
 }
 
 async function (client: Client) all(): Result<Nothing, OutputError> {
-    try await client.show(name = "plain text, then TLS", result = await client.secured(host = "localhost", port = 18262, tls = Tls.system()))
-    try await client.show(name = "by its address", result = await client.secured(host = "127.0.0.1", port = 18262, tls = Tls.system()))
-    try await client.show(name = "something before TLS", result = await client.secured(host = "localhost", port = 18263, tls = Tls.system()))
-    try await client.show(name = "not trusted", result = await client.secured(host = "localhost", port = 18264, tls = Tls.system()))
-    try await client.show(name = "HTTP instead", result = await client.secured(host = "localhost", port = 18254, tls = Tls.system()))
-    try await client.show(name = "cut", result = await client.secured(host = "localhost", port = 18265, tls = Tls.system()))
-    try await client.show(name = "the first one, once TLS started", result = await client.the_first_one(port = 18262))
-    try await client.show(name = "the first one, when it did not", result = await client.the_first_one(port = 18264))
+    try await client.show(name = "plain text, then TLS", result = await client.secured(host = "localhost", port = Port(value = 18262), tls = Tls.system()))
+    try await client.show(name = "by its address", result = await client.secured(host = "127.0.0.1", port = Port(value = 18262), tls = Tls.system()))
+    try await client.show(name = "something before TLS", result = await client.secured(host = "localhost", port = Port(value = 18263), tls = Tls.system()))
+    try await client.show(name = "not trusted", result = await client.secured(host = "localhost", port = Port(value = 18264), tls = Tls.system()))
+    try await client.show(name = "HTTP instead", result = await client.secured(host = "localhost", port = Port(value = 18254), tls = Tls.system()))
+    try await client.show(name = "cut", result = await client.secured(host = "localhost", port = Port(value = 18265), tls = Tls.system()))
+    try await client.show(name = "the first one, once TLS started", result = await client.the_first_one(port = Port(value = 18262)))
+    try await client.show(name = "the first one, when it did not", result = await client.the_first_one(port = Port(value = 18264)))
     try await client.show(name = "twice", result = await client.twice())
     try await client.show(name = "nothing instead", result = await client.nothing_instead())
     try await client.show(name = "given up", result = await client.given_up())

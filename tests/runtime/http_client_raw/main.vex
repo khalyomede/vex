@@ -17,6 +17,7 @@ from vex import Nothing
 from vex import Output
 from vex import OutputError
 from vex import OverflowError
+from vex import Port
 from vex import Result
 from vex import String
 from vex import Task
@@ -154,7 +155,7 @@ async function (visitor: Visitor) cancelled(path: String): Result<Nothing, Outpu
     return Result.Ok
 }
 
-async function (visitor: Visitor) by_name(port: Integer, within: Duration): Result<Nothing, OutputError> {
+async function (visitor: Visitor) by_name(port: Port, within: Duration): Result<Nothing, OutputError> {
     variable answer: Result<HttpResponse, HttpError> = await visitor.get(url = "http://localhost:${port}/", within = within)
     variable described: String = visitor.describe(answer = answer)
 
@@ -224,25 +225,25 @@ match await visitor.cancelled(path = "endless") {
 }
 
 // localhost is ::1, then 127.0.0.1. Only the second one listens.
-match await visitor.by_name(port = 18096, within = visitor.limit) {
+match await visitor.by_name(port = Port(value = 18096), within = visitor.limit) {
     Result.Ok -> Nothing
     Result.Error -> Nothing
 }
 
 // The first one does not answer, the second one does.
-match await visitor.by_name(port = 18097, within = visitor.limit) {
+match await visitor.by_name(port = Port(value = 18097), within = visitor.limit) {
     Result.Ok -> Nothing
     Result.Error -> Nothing
 }
 
 // Neither answers.
-match await visitor.by_name(port = 18100, within = Duration(value = 400, unit = DurationUnit.Milliseconds)) {
+match await visitor.by_name(port = Port(value = 18100), within = Duration(value = 400, unit = DurationUnit.Milliseconds)) {
     Result.Ok -> Nothing
     Result.Error -> Nothing
 }
 
 // The first one answers late, once the second one was refused.
-match await visitor.by_name(port = 18101, within = visitor.limit) {
+match await visitor.by_name(port = Port(value = 18101), within = visitor.limit) {
     Result.Ok -> Nothing
     Result.Error -> Nothing
 }

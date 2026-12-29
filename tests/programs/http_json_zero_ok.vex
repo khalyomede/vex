@@ -24,6 +24,7 @@ from vex import Nothing
 from vex import Output
 from vex import OutputError
 from vex import OverflowError
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -152,7 +153,7 @@ variable texts: List<String> = """
     """)
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18102, max_connections = 10, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18102), max_connections = 10, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     variable status: HttpStatus = match request.json<List<Map<String, Float>>>() {

@@ -40,7 +40,7 @@ def queries():
     head = program[:start]
     for name in ["Assert", "AssertionError", "Test"]:
         head = head.replace("from vex import %s\n" % name, "")
-    head = head.replace("from vex import Nothing\n", "from vex import Nothing\nfrom vex import Output\nfrom vex import PostgreSqlConnection\nfrom vex import PostgreSqlExecuteError\nfrom vex import PostgreSqlQueryError\n")
+    head = head.replace("from vex import Nothing\n", "from vex import Nothing\nfrom vex import Output\nfrom vex import PostgreSqlConnection\nfrom vex import PostgreSqlExecuteError\nfrom vex import PostgreSqlQueryError\n").replace("from vex import PostgreSqlConnection\n", "from vex import Port\nfrom vex import PostgreSqlConnection\n")
     head = head.replace("from vex import DateTime\n", "from vex import DateTime\nfrom vex import Duration\nfrom vex import DurationUnit\n").replace("from vex import Result\n", "from vex import Result\nfrom vex import Secret\n")
     text = lambda sql: '"""\n    %s\n    """' % sql.strip().replace("\n", "\n    ")
     tables = re.sub(r"^--.*\n", "", open(root + "/tests/sql/tables.sql").read(), flags=re.M)
@@ -52,7 +52,7 @@ def queries():
     out += ["    variable count_%d: Integer = try await database.connection.execute(change = step_%d, within = database.limit)\n" % (i, i) for i in range(len(steps) - 1)]
     out.append("\n    return await database.connection.execute(change = step_%d, within = database.limit)\n}\n\n" % (len(steps) - 1))
     out.append('variable limit: Duration = Duration(value = 10, unit = DurationUnit.Seconds)\n'
-               'variable database: Database = Database(connection = PostgreSqlConnection(host = "db", port = 5432, database = "postgres", user = "postgres", '
+               'variable database: Database = Database(connection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "postgres", user = "postgres", '
                'password = Maybe.Some(value = Secret(value = "secret")), tls = Maybe.None, max_connections = 1), limit = limit)\n\n')
     say = "match await Output.log(message = %s) {\n    Result.Ok -> Nothing\n    Result.Error -> Nothing\n}\n\n"
     rows = 'variable %s: String = match await database.connection.query(query = %s, within = limit) {\n    Result.Ok(rows: List<%s>) -> rows.to_json()\n    Result.Error(error: PostgreSqlQueryError) -> error.message()\n}\n\n'

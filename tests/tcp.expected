@@ -19,7 +19,6 @@ one way: <bye>, then the end, sent, the other side saw it, the end
 nobody there: The connection was refused: no server listens at this address.
 nobody answers: The connection was not open within 150 milliseconds.
 no host: The host was not found.
-not a port: 65536 is not a port: a port is from 1 to 65535.
 by its name: <abc>
 exit 0
 values alive at the end: 0

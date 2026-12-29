@@ -13,6 +13,7 @@ from vex import List
 from vex import Maybe
 from vex import Nothing
 from vex import Output
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -23,7 +24,7 @@ from vex import WebSocketError
 from vex import WebSocketRoom
 
 variable server: HttpServer = HttpServer(
-    port = 80,
+    port = Port(value = 80),
     max_connections = 10000,
     max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
     header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),

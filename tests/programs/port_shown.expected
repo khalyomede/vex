@@ -1,0 +1,5 @@
+✓ the same port
+✗ a wrong port: Expected Port(value = 80), but got Port(value = 443).
+✗ a wrong server: Expected [Server { name = "web", port = Port(value = 80) }], but got [Server { name = "web", port = Port(value = 443) }].
+1 passed, 2 failed
+exit 1

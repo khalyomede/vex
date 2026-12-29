@@ -9,11 +9,12 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Nothing
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
 
-variable server: HttpServer = HttpServer(port = 18126, max_connections = 1000, max_body_size = FileSize(value = 4, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 3, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18126), max_connections = 1000, max_body_size = FileSize(value = 4, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 3, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
 // Each request gets its body back.
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {

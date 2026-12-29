@@ -15,6 +15,7 @@ from vex import List
 from vex import Maybe
 from vex import Nothing
 from vex import Output
+from vex import Port
 from vex import Result
 from vex import Sender
 from vex import ServeError
@@ -243,7 +244,7 @@ variable notes: Notes = Notes(writer = "server")
 variable crowd: Site = Site(room = WebSocketRoom(capacity = 2), big = big, notes = lines.sender(), limit = limit)
 variable shared: Site = Site(room = WebSocketRoom(capacity = 20), big = big, notes = lines.sender(), limit = limit)
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18122, max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+variable server: HttpServer = HttpServer(port = Port(value = 18122), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     variable path: String = request.path()

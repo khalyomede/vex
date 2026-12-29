@@ -14,6 +14,7 @@ from vex import List
 from vex import Maybe
 from vex import Nothing
 from vex import Output
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -78,7 +79,7 @@ async function (crowd: Crowd) visit(): String {
 variable limit: Duration = Duration(value = 20, unit = DurationUnit.Seconds)
 variable crowd: Crowd = Crowd(numbers = List<Integer>(), limit = limit).grown(size = 40000)
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18133, max_connections = 10, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+variable server: HttpServer = HttpServer(port = Port(value = 18133), max_connections = 10, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
 
 // The server closes the socket at its first text.
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {

@@ -28,7 +28,7 @@ enum {
   VEX_KIND_TimeoutError, VEX_KIND_UnknownFileSystemError, VEX_KIND_UnknownInputError,
   VEX_KIND_WebSocketClosedError, VEX_KIND_WebSocketProtocolError,
   VEX_KIND_WebSocketRefusedError, VEX_KIND_InvalidDateError, VEX_KIND_InvalidTimeError,
-  VEX_KIND_NegativePeriodError, VEX_KIND_MissingDayError, VEX_KIND_SkippedTimeError,
+  VEX_KIND_NegativePeriodError, VEX_KIND_InvalidPortError, VEX_KIND_MissingDayError, VEX_KIND_SkippedTimeError,
   VEX_KIND_RepeatedTimeError, VEX_KIND_InvalidCertificateError, VEX_KIND_CertificateError,
   VEX_KIND_TlsProtocolError, VEX_KIND_RedirectError, VEX_KIND_ConnectionBusyError,
   VEX_KIND_DifferentLengthsError,
@@ -88,6 +88,7 @@ typedef struct { int64_t f_year; vex_E_Month f_month; int64_t f_day; } vex_T_Dat
 typedef struct { int64_t f_hour, f_minute, f_second, f_microsecond; } vex_T_Time;
 typedef struct { vex_T_Date f_date; vex_T_Time f_time; } vex_T_DateTime;
 typedef struct { int64_t f_value; vex_E_PeriodUnit f_unit; } vex_T_Period;
+typedef struct { int64_t f_value; } vex_T_Port;
 typedef struct { vex_T_Date f_last_of_month, f_first_of_next_month; } vex_P_MissingDayError;
 typedef struct { int64_t f_clock_change; } vex_P_SkippedTimeError;
 typedef struct { int64_t f_first, f_second; } vex_P_RepeatedTimeError;
@@ -97,6 +98,7 @@ RESULT(Date, vex_T_Date);
 RESULT(Time, vex_T_Time);
 RESULT(DateTime, vex_T_DateTime);
 RESULT(Period, vex_T_Period);
+RESULT(Port, vex_T_Port);
 RESULT(Instant, int64_t);
 #define VEX_ZONE_CHANGES 1
 typedef struct { int tag; const char *name, *clocks; } vex_Zone;
@@ -119,7 +121,7 @@ static const int vex_http_codes[] = { 0, 200 };
 static const char *const vex_http_reasons[] = { 0, "OK" };
 
 /* Tcp. */
-typedef struct { const char *f_host; int64_t f_port; } vex_T_Tcp;
+typedef struct { const char *f_host; vex_T_Port f_port; } vex_T_Tcp;
 RESULT(TcpConnection, vex_TcpConnection);
 MAYBE(Bytes);
 RESULT(Maybe_Bytes, vex_Maybe_Bytes);

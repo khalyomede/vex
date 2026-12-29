@@ -5,6 +5,7 @@ from vex import Duration
 from vex import Integer
 from vex import List
 from vex import Maybe
+from vex import Port
 from vex import PostgreSqlAnswer
 from vex import PostgreSqlClient
 from vex import PostgreSqlColumn
@@ -31,7 +32,7 @@ from vex import Tls
 // gives the pool, which is not a field for the program.
 type PostgreSqlConnection {
     host: String
-    port: Integer
+    port: Port
     database: String
     user: String
     password: Maybe<Secret<String>>

@@ -16,6 +16,7 @@ from vex import Integer
 from vex import Nothing
 from vex import Output
 from vex import OutputError
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -68,7 +69,7 @@ async function (client: Client) run(): Result<Nothing, OutputError> {
     try await client.get(url = "http://127.0.0.1:18083/slow", within = Duration(value = 100, unit = DurationUnit.Milliseconds))
 
     // A second server on the same port.
-    variable other: HttpServer = HttpServer(port = 18083, max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = second, stop_timeout = second)
+    variable other: HttpServer = HttpServer(port = Port(value = 18083), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = second, stop_timeout = second)
 
     variable served: Result<Nothing, ServeError> = await other.serve(until = Stop(), handler = async function (request: HttpRequest): HttpResponse {
         return HttpResponse.text(status = HttpStatus.Ok, content = "never")
@@ -78,7 +79,7 @@ async function (client: Client) run(): Result<Nothing, OutputError> {
 }
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18083, max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18083), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     await Clock.sleep(duration = Duration(value = 300, unit = DurationUnit.Milliseconds))

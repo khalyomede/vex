@@ -1,6 +1,5 @@
 module vex
 
-from vex import AddressError
 from vex import Boolean
 from vex import CertificateError
 from vex import ConnectionBusyError
@@ -106,7 +105,6 @@ function (limit: PostgreSqlLimit) stopped(error: PostgreSqlFailure): Boolean {
             Boolean.True -> limit.is_over()
             Boolean.False -> Boolean.False
         }
-        AddressError -> Boolean.False
         HostNotFoundError -> Boolean.False
         ConnectionRefusedError -> Boolean.False
         CertificateError -> Boolean.False

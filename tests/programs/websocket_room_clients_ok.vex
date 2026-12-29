@@ -14,6 +14,7 @@ from vex import List
 from vex import Maybe
 from vex import Nothing
 from vex import Output
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -122,7 +123,7 @@ variable short: Story = Story(large = "", limit = limit)
 variable story: Story = Story(large = short.grow(text = "é✨ 16 bytes ", times = 12), limit = limit)
 variable room: WebSocketRoom = WebSocketRoom(capacity = 400)
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18132, max_connections = 10, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+variable server: HttpServer = HttpServer(port = Port(value = 18132), max_connections = 10, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     return HttpResponse.websocket(origins = List<String>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = limit, handler = async function (socket: WebSocket): WebSocketClose { return await story.listen(socket = socket) })

@@ -15,6 +15,7 @@ from vex import Nothing
 from vex import Output
 from vex import OutputError
 from vex import Path
+from vex import Port
 from vex import Random
 from vex import Result
 from vex import String
@@ -38,7 +39,7 @@ type Client {
     line_break: String
 }
 
-async function (client: Client) open(port: Integer): Result<TcpConnection, TcpConnectError> {
+async function (client: Client) open(port: Port): Result<TcpConnection, TcpConnectError> {
     return await Tcp(host = "127.0.0.1", port = port).connect(within = client.limit)
 }
 
@@ -125,7 +126,7 @@ async function (client: Client) rest(connection: TcpConnection, before: Bytes): 
 }
 
 async function (client: Client) one_part(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18300)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18300))
     variable first: String = await client.line(connection = connection)
     variable nothing: String = await client.exactly(connection = connection, length = 0)
     variable second: String = await client.exactly(connection = connection, length = 5)
@@ -136,7 +137,7 @@ async function (client: Client) one_part(): Result<String, TalkError> {
 }
 
 async function (client: Client) byte_by_byte(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18301)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18301))
     variable first: String = await client.line(connection = connection)
     variable second: String = await client.line(connection = connection)
     variable third: String = await client.line(connection = connection)
@@ -149,7 +150,7 @@ async function (client: Client) byte_by_byte(): Result<String, TalkError> {
 
 // What came before an error is still there.
 async function (client: Client) in_the_middle(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18303)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18303))
     variable first: String = await client.exactly(connection = connection, length = 7)
     variable end: String = await client.rest(connection = connection, before = Bytes(value = []))
     variable after: String = await client.exactly(connection = connection, length = 1)
@@ -158,8 +159,8 @@ async function (client: Client) in_the_middle(): Result<String, TalkError> {
 }
 
 async function (client: Client) too_late(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18303)
-    variable talking: TcpConnection = try await client.open(port = 18302)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18303))
+    variable talking: TcpConnection = try await client.open(port = Port(value = 18302))
     variable none: String = client.came(result = await talking.receive(within = client.short))
     variable all: String = client.got(result = await talking.receive_exactly(length = 7, within = client.short))
     variable until: String = client.got(result = await talking.receive_until(byte = 0, within = client.short, max_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes)))
@@ -171,7 +172,7 @@ async function (client: Client) too_late(): Result<String, TalkError> {
 }
 
 async function (client: Client) too_large(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18300)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18300))
     variable first: String = client.got(result = await connection.receive_until(byte = 10, within = client.limit, max_size = FileSize(value = 4, unit = FileSizeUnit.Bytes)))
     variable second: String = client.got(result = await connection.receive_until(byte = 33, within = client.limit, max_size = FileSize(value = 1, unit = FileSizeUnit.Bytes)))
     variable third: String = client.got(result = await connection.receive_until(byte = 10, within = client.limit, max_size = FileSize(value = 5, unit = FileSizeUnit.Bytes)))
@@ -181,7 +182,7 @@ async function (client: Client) too_large(): Result<String, TalkError> {
 
 // Numbers known only while running.
 async function (client: Client) wrong_numbers(length: Integer, byte: Integer): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18300)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18300))
     variable first: String = await client.exactly(connection = connection, length = length)
     variable second: String = client.got(result = await connection.receive_until(byte = byte, within = client.limit, max_size = FileSize(value = 4, unit = FileSizeUnit.Bytes)))
     variable third: String = await client.exactly(connection = connection, length = 3)
@@ -190,7 +191,7 @@ async function (client: Client) wrong_numbers(length: Integer, byte: Integer): R
 }
 
 async function (client: Client) reset(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18304)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18304))
     variable before: String = await client.exactly(connection = connection, length = 2)
     variable asked: String = await client.say(connection = connection, text = "x")
 
@@ -204,7 +205,7 @@ async function (client: Client) reset(): Result<String, TalkError> {
 
 // Sent and received at the same time: neither side could keep it all.
 async function (client: Client) large(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18305)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18305))
 
     variable bytes: Bytes = match Random.bytes(length = 3000000) {
         Result.Ok(value: Bytes) -> value
@@ -228,7 +229,7 @@ async function (client: Client) large(): Result<String, TalkError> {
 
 // The second task gets an error at once, and the first one what comes.
 async function (client: Client) two_receive(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18305)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18305))
     variable first: Task<Result<Bytes, TcpError>> = spawn connection.receive_exactly(length = 5, within = client.limit)
 
     await Clock.sleep(duration = client.short)
@@ -275,7 +276,7 @@ function (client: Client) doubled(bytes: Bytes, times: Integer): Bytes {
 
 // What each task sends arrives whole, in the order they asked.
 async function (client: Client) several_send(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18307)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18307))
     variable sending: List<Task<Result<Nothing, TcpError>>> = [spawn connection.send(bytes = client.many(byte = 97), within = client.limit), spawn connection.send(bytes = client.many(byte = 98), within = client.limit), spawn connection.send(bytes = client.many(byte = 99), within = client.limit)]
 
     // This one gives up before its turn: nothing of it leaves, and the others go on.
@@ -301,7 +302,7 @@ async function (client: Client) several_send(): Result<String, TalkError> {
 
 // The limit is over in the middle: the connection is cut, for the others too.
 async function (client: Client) slow_reader(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18306)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18306))
     variable receiving: Task<Result<Maybe<Bytes>, TcpError>> = spawn connection.receive(within = client.limit)
     variable first: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = client.many(byte = 97), within = client.short)
     variable second: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = "b".to_bytes(), within = client.limit)
@@ -314,7 +315,7 @@ async function (client: Client) slow_reader(): Result<String, TalkError> {
 }
 
 async function (client: Client) cancelled_send(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18306)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18306))
     variable sending: Task<Result<Nothing, TcpError>> = spawn connection.send(bytes = client.many(byte = 97), within = client.limit)
 
     variable given_up: String = match await sending(within = client.short) {
@@ -330,7 +331,7 @@ async function (client: Client) cancelled_send(): Result<String, TalkError> {
 
 // Given up, it receives no more: another task can.
 async function (client: Client) cancelled_receive(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18305)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18305))
     variable receiving: Task<Result<Maybe<Bytes>, TcpError>> = spawn connection.receive(within = client.limit)
 
     variable given_up: String = match await receiving(within = client.short) {
@@ -346,7 +347,7 @@ async function (client: Client) cancelled_receive(): Result<String, TalkError> {
 
 // The other side always has more: the other tasks still go on, and the limit counts.
 async function (client: Client) endless(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18310)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18310))
     variable large: FileSize = FileSize(value = 100, unit = FileSizeUnit.GigaBytes)
     variable receiving: Task<Result<Bytes, TcpError>> = spawn connection.receive_until(byte = 10, within = client.short, max_size = large)
 
@@ -378,7 +379,7 @@ async function (client: Client) waits_for(path: Path, times: Integer): String {
 }
 
 async function (client: Client) used_once(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18308)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18308))
 
     return Result.Ok(value = await client.say(connection = connection, text = "hello"))
 }
@@ -392,7 +393,7 @@ async function (client: Client) closed(): Result<String, TalkError> {
 }
 
 async function (client: Client) one_way(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18309)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18309))
     variable end: String = await client.rest(connection = connection, before = Bytes(value = []))
     variable said: String = await client.say(connection = connection, text = "still")
     variable heard: String = await client.waits_for(path = Path(value = "heard"), times = 250)
@@ -401,7 +402,7 @@ async function (client: Client) one_way(): Result<String, TalkError> {
     return Result.Ok(value = "${end}, ${said}, ${heard}, ${after}")
 }
 
-async function (client: Client) nowhere(host: String, port: Integer, limit: Duration): Result<String, TalkError> {
+async function (client: Client) nowhere(host: String, port: Port, limit: Duration): Result<String, TalkError> {
     variable connection: TcpConnection = try await Tcp(host = host, port = port).connect(within = limit)
 
     return Result.Ok(value = await client.some(connection = connection))
@@ -430,7 +431,7 @@ async function (client: Client) many_times(left: Integer): Result<String, TalkEr
 }
 
 async function (client: Client) asks_echo(): Result<String, TalkError> {
-    variable connection: TcpConnection = try await client.open(port = 18305)
+    variable connection: TcpConnection = try await client.open(port = Port(value = 18305))
 
     try await connection.send(bytes = "hello".to_bytes(), within = client.limit)
 
@@ -464,12 +465,11 @@ async function (client: Client) all(): Result<Nothing, OutputError> {
     try await client.show(name = "closed after its last use", result = await client.closed())
     try await client.show(name = "one way", result = await client.one_way())
     try await client.show(name = "1500 connections", result = await client.many_times(left = 1500))
-    try await client.show(name = "nobody there", result = await client.nowhere(host = "127.0.0.1", port = 18349, limit = client.limit))
-    try await client.show(name = "nobody answers", result = await client.nowhere(host = "127.0.0.1", port = 18350, limit = client.short))
-    try await client.show(name = "no host", result = await client.nowhere(host = "", port = 18300, limit = client.limit))
-    try await client.show(name = "not a port", result = await client.nowhere(host = "127.0.0.1", port = 65536, limit = client.limit))
+    try await client.show(name = "nobody there", result = await client.nowhere(host = "127.0.0.1", port = Port(value = 18349), limit = client.limit))
+    try await client.show(name = "nobody answers", result = await client.nowhere(host = "127.0.0.1", port = Port(value = 18350), limit = client.short))
+    try await client.show(name = "no host", result = await client.nowhere(host = "", port = Port(value = 18300), limit = client.limit))
 
-    return await client.show(name = "by its name", result = await client.nowhere(host = "localhost", port = 18303, limit = client.limit))
+    return await client.show(name = "by its name", result = await client.nowhere(host = "localhost", port = Port(value = 18303), limit = client.limit))
 }
 
 variable line_break: String = match Bytes(value = [10]).to_string() {

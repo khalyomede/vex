@@ -1644,6 +1644,7 @@ from vex import DurationUnit
 from vex import Integer
 from vex import List
 from vex import Maybe
+from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlExecuteError
 from vex import PostgreSqlQueryError
@@ -1683,7 +1684,7 @@ async function (library: Library) add(book: Book): Result<Integer, PostgreSqlExe
 variable library: Library = Library(
   connection = PostgreSqlConnection(
     host = "localhost",
-    port = 5432,
+    port = Port(value = 5432),
     database = "library",
     user = "librarian",
     password = Maybe.Some(value = Secret(value = "secret")),
@@ -2186,6 +2187,7 @@ from vex import HttpServer
 from vex import HttpStatus
 from vex import Maybe
 from vex import Nothing
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -2213,7 +2215,7 @@ async function (library: Library) answer(request: HttpRequest): HttpResponse {
 }
 
 variable library: Library = Library(name = "vex")
-variable server: HttpServer = HttpServer(port = 8080, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 8080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 // Runs until Ctrl-C.
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
@@ -2238,7 +2240,7 @@ curl 'http://localhost:8080/hello?name=ada'
 - **Routing is a `match`**: `match` has no text patterns, so the handler compares `path()` with [equals](#equals-string).
 - **The handler never fails**: it gives an `HttpResponse`, not a `Result`, so each error it meets is answered, like with `HttpStatus.InternalServerError`.
 - **A JSON body** is read into your own type with [`request.json<Book>()`](#json-httprequest), only when its content type says it is JSON, and a value is answered as JSON with [HttpResponse.json](#json-httpresponse-static).
-- **Every setting is written**, until [default values](#roadmap) come in 0.4: the port, from 1 to 65535; `max_connections`, how many connections it holds at once; `max_body_size`, a [FileSize](#filesize); `header_timeout`, how long a client may take to send its request; and `stop_timeout`, for stopping.
+- **Every setting is written**, until [default values](#roadmap) come in 0.4: the [port](#port); `max_connections`, how many connections it holds at once; `max_body_size`, a [FileSize](#filesize); `header_timeout`, how long a client may take to send its request; and `stop_timeout`, for stopping.
 - **The port is taken when `serve` is called**, even with `spawn`, so a request sent right after finds the server. `serve` gives a `ServeError` only when it cannot start: `PortInUseError`, `PortPermissionError` or `AddressError`.
 - **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 413 to a body over `max_body_size`; 431 to headers over 16 KB; 400 to a body in chunks where what surrounds them, like extensions and trailers, takes over 16 KB more than the body; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
 - **No client keeps the server for itself**: reading a request takes a time in proportion to its size, however it is written or cut. A client that sends without a pause, or that sends many requests at once, still lets the other tasks go on, and `header_timeout` counts for it too.
@@ -2268,13 +2270,14 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Nothing
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
 from vex import Task
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = 18080, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.text(status = HttpStatus.Ok, content = "pong")
@@ -2420,6 +2423,7 @@ from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
 from vex import Nothing
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -2449,7 +2453,7 @@ async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocket
 }
 
 variable echo: Echo = Echo(limit = Duration(value = 5, unit = DurationUnit.Seconds))
-variable server: HttpServer = HttpServer(port = 8080, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 8080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.websocket(origins = ["https://example.com", "http://localhost:3000"], max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
@@ -2730,6 +2734,7 @@ from vex import Duration
 from vex import DurationUnit
 from vex import FileSize
 from vex import FileSizeUnit
+from vex import Port
 from vex import Result
 from vex import String
 from vex import Tcp
@@ -2748,7 +2753,7 @@ type Ping {
 
 async function (ping: Ping) run(): Result<Bytes, PingError> {
   variable limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
-  variable connection: TcpConnection = try await Tcp(host = ping.host, port = 6379).connect(within = limit)
+  variable connection: TcpConnection = try await Tcp(host = ping.host, port = Port(value = 6379)).connect(within = limit)
 
   // PING, then the end of the line
   try await connection.send(bytes = Bytes(value = [80, 73, 78, 71, 13, 10]), within = limit)
@@ -4252,6 +4257,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `DurationError` | Either a `NegativeDurationError` or an `OverflowError`, from a [Duration](#duration) made from a number known only while the program runs. |
 | `NegativeFileSizeError` | A [FileSize](#filesize) is made from a number below 0. |
 | `FileSizeError` | Either a `NegativeFileSizeError` or an `OverflowError`, from a [FileSize](#filesize) made from a number known only while the program runs. |
+| `InvalidPortError` | A [Port](#port) is made from a number that is not from 1 to 65535. |
 | `InvalidDateError` | A [Date](#date) is made from numbers that are no date: 30 February, or a year not from 1 to 9999. |
 | `InvalidTimeError` | A [Time](#time) is made from an hour, a minute, a second or a microsecond out of its range. |
 | `NegativePeriodError` | A [Period](#period) is made from a number below 0. |
@@ -4409,7 +4415,7 @@ Reading JSON with [parse_json](#parse_json-string) gives a `JsonError`, a union 
 | `JsonMissingFieldError` | A field that is not a `Maybe` is missing. | `The field "title" is missing at $[0].` |
 | `JsonTypeError` | A value is not of the type expected, like a text for an `Integer`, or `null` for a field that is not a `Maybe`. | `Expected a text at $.title, found a number.` |
 | `JsonTypeError` | A text is not a date, a time, or both, as its type asks. | `The text "2026-02-30" at $.born is not a date like 2026-12-28.` |
-| `JsonNumberError` | A number does not fit its type: a fraction for an `Integer`, a number out of its range, or more than 18 digits after the dot for a `Decimal`. | `The number 1.5 at $.year is not an Integer: it has a fraction or an exponent.` |
+| `JsonNumberError` | A number does not fit its type: a fraction for an `Integer`, a number out of its range, like 0 for a [Port](#port), or more than 18 digits after the dot for a `Decimal`. | `The number 1.5 at $.year is not an Integer: it has a fraction or an exponent.` |
 | `JsonVariantError` | A text is not a variant of its enumerable. | `The text "Gone" at $.status is not a variant of Status: Draft, Published.` |
 | `JsonDuplicateKeyError` | An object read into a type or a `Map` has the same key twice. | `The key "title" is there twice at $.` |
 
@@ -4430,7 +4436,7 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 |---|---|---|---|
 | `PortInUseError` | `ServeError` | Another program listens on the port. | `The port is already used by another program.` |
 | `PortPermissionError` | `ServeError` | The program may not listen on the port, like one below 1024. | `The program is not allowed to listen on this port: on most systems, ports below 1024 need special rights.` |
-| `AddressError` | `ServeError` | The port, known only while running, is not from 1 to 65535, or the address cannot be used. | `The server cannot listen there: the port is not from 1 to 65535, or the address cannot be used.` |
+| `AddressError` | `ServeError` | The address cannot be used. | `The server cannot listen there: the address cannot be used.` |
 | `InvalidUrlError` | `HttpError` | The URL does not start with `http://` or `https://`, or is not written as it must be. | `The URL is not valid: it is written like https://example.com/books, or http://localhost:8080/books.` |
 | `HostNotFoundError` | `HttpError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | `HttpError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
@@ -4480,7 +4486,6 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 
 | Error | When | Message, like |
 |---|---|---|
-| `AddressError` | The port, known only while running, is not from 1 to 65535. | `65536 is not a port: a port is from 1 to 65535.` |
 | `HostNotFoundError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
 | `TimeoutError` | The connection was not open within `within`. | `The connection was not open within 5000 milliseconds.` |
@@ -4520,7 +4525,7 @@ A `TlsError` says why a connection cannot be made safe with [TLS](#tls). [send (
 
 | Error | When | Message, like |
 |---|---|---|
-| `AddressError`, `HostNotFoundError`, `ConnectionRefusedError` | It could not connect: see [Tcp errors](#tcp-errors). | `The host was not found.` |
+| `HostNotFoundError`, `ConnectionRefusedError` | It could not connect: see [Tcp errors](#tcp-errors). | `The host was not found.` |
 | `CertificateError`, `TlsProtocolError` | The connection could not be made safe: see [TLS errors](#tls-errors). | `The database does not accept TLS, and this connection asks for it.` |
 | `InvalidResponseError` | What answers is not a PostgreSQL server. | `What answers there is not a PostgreSQL server, or it does not keep to its protocol.` |
 | `SqlLoginError` | The server did not accept the program: the user, the password or the database is wrong, it checks the password in an older way, or it has no room left. | `password authentication failed for user "librarian"` |
@@ -4534,7 +4539,6 @@ A `TlsError` says why a connection cannot be made safe with [TLS](#tls). [send (
 `SqlUniqueError` is apart from the others because it is common, and a program often has something to do about it:
 
 ```typescript
-from vex import AddressError
 from vex import Boolean
 from vex import CertificateError
 from vex import ConnectionLostError
@@ -4564,7 +4568,6 @@ function (refusal: Refusal) for_people(): String {
     }
     ConnectionLostError -> "The book may have been added. Look at the list first."
     TimeoutError -> "The book may have been added. Look at the list first."
-    AddressError -> later
     HostNotFoundError -> later
     ConnectionRefusedError -> later
     CertificateError -> later
@@ -4954,12 +4957,13 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Nothing
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
 
 variable server: HttpServer = HttpServer(
-  port = 80,
+  port = Port(value = 80),
   max_connections = 1000,
   max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
   header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
@@ -5000,6 +5004,7 @@ from vex import List
 from vex import Maybe
 from vex import Nothing
 from vex import Output
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
@@ -5010,7 +5015,7 @@ from vex import WebSocketError
 from vex import WebSocketRoom
 
 variable server: HttpServer = HttpServer(
-  port = 80,
+  port = Port(value = 80),
   max_connections = 10000,
   max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
   header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
@@ -5211,6 +5216,7 @@ The functions of every built-in type.
 - [WebSocketRoom](#websocketroom)
 - [Stop](#stop)
 - [Tls](#tls-1)
+- [Port](#port)
 - [Tcp](#tcp-1)
 - [TcpConnection](#tcpconnection)
 - [JSON](#json)
@@ -10668,8 +10674,9 @@ from vex import DurationUnit
 from vex import FileSize
 from vex import FileSizeUnit
 from vex import HttpServer
+from vex import Port
 
-variable server: HttpServer = HttpServer(port = 8080, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 8080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 ```
 
 - [serve (HttpServer)](#serve-httpserver)
@@ -10693,11 +10700,12 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Nothing
+from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
 
-variable server: HttpServer = HttpServer(port = 8080, max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 8080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.text(status = HttpStatus.Ok, content = "hello")
@@ -11519,9 +11527,74 @@ variable tls: Result<Tls, InvalidCertificateError> = Tls.trusting(certificates =
 
 [Back to API](#api)
 
+#### Port
+
+Where a program listens or connects on a computer: a number from 1 to 65535. An [HttpServer](#httpserver), a [Tcp](#tcp-1) and a [PostgreSqlConnection](#postgresqlconnection) take one.
+
+<!-- skip -->
+```typescript
+type Port {
+  value: Integer
+}
+```
+
+Like a type that [checks its values](#check-at-instantiation-new), a Port written in the code is checked while compiling, so it gives the Port directly: `Port(value = 70000)` does not compile. One with a number known only while running gives a Result, with an `InvalidPortError` when it is not a port:
+
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import InvalidPortError
+from vex import Port
+from vex import Result
+from vex import String
+
+union PortTextError {
+  ConversionError
+  InvalidPortError
+}
+
+variable web: Port = Port(value = 443)
+
+function (text: String) read_port(): Result<Port, PortTextError> {
+  variable number: Integer = try text.to_integer()
+
+  return Port(value = number)
+}
+```
+
+- **An Integer is never converted**: `port = 8080` does not compile, and the message says to write `port = Port(value = 8080)`.
+- **Port 0 is refused.** For the computer, it means "any free port", and the program would not know which one it got.
+- **It says nothing about what listens there**, nor whether your program may use it: see `PortInUseError` and `PortPermissionError` in [HTTP errors](#http-errors).
+- **In JSON, it is a number.** In a database, it is not the type of a column: read an `Integer`, then make the `Port`.
+
+- [to_string (Port)](#to_string-port)
+
+##### to_string (Port)
+
+Gives the number as a text. Inside `"${...}"`, it is called for you.
+
+<!-- skip -->
+```typescript
+function (port: Port) to_string(): String
+```
+
+```typescript
+from vex import Port
+from vex import String
+
+variable port: Port = Port(value = 8080)
+
+// http://localhost:8080
+variable address: String = "http://localhost:${port}"
+```
+
+[Back to Port](#port)
+
+[Back to API](#api)
+
 #### Tcp
 
-A place to connect to: `Tcp(host =, port =)`. The host is a name or an address, and the port goes from 1 to 65535, checked while compiling when it is written in the code. It only says where: nothing is opened before [connect](#connect-tcp). See [Tcp](#tcp).
+A place to connect to: `Tcp(host =, port =)`. The host is a name or an address, and the port is a [Port](#port). It only says where: nothing is opened before [connect](#connect-tcp). See [Tcp](#tcp).
 
 - [connect (Tcp)](#connect-tcp)
 
@@ -11537,12 +11610,13 @@ async function (tcp: Tcp) connect(within: Duration): Result<TcpConnection, TcpCo
 ```typescript
 from vex import Duration
 from vex import DurationUnit
+from vex import Port
 from vex import Result
 from vex import Tcp
 from vex import TcpConnectError
 from vex import TcpConnection
 
-variable opened: Result<TcpConnection, TcpConnectError> = await Tcp(host = "localhost", port = 6379).connect(within = Duration(value = 5, unit = DurationUnit.Seconds))
+variable opened: Result<TcpConnection, TcpConnectError> = await Tcp(host = "localhost", port = Port(value = 6379)).connect(within = Duration(value = 5, unit = DurationUnit.Seconds))
 ```
 
 [Back to Tcp](#tcp-1)
@@ -11718,6 +11792,7 @@ Each type has one JSON form, the same for reading and writing:
 |---|---|---|
 | `String` | A text. | `"Dune"` |
 | `Integer` | A number without a fraction or an exponent, from -9223372036854775808 to 9223372036854775807. | `1965` |
+| [Port](#port) | A number from 1 to 65535. | `8080` |
 | `Float` | Any number. It is written with the fewest digits that read back as the same Float, always with a dot or an exponent. | `4.5`, `2.0`, `1e+300` |
 | `Decimal` | Any number, read from its digits as written, so nothing is rounded: `9.90` keeps its two digits after the dot, and `1.5e2` is `150`. At most 18 digits after the dot. | `9.90` |
 | `Boolean` | `true` or `false`. | `true` |
@@ -12471,7 +12546,7 @@ A PostgreSQL database, and the connections to it that the tasks share. See [Post
 ```typescript
 type PostgreSqlConnection {
   host: String
-  port: Integer
+  port: Port
   database: String
   user: String
   password: Maybe<Secret<String>>
@@ -12503,6 +12578,7 @@ from vex import DurationUnit
 from vex import Integer
 from vex import List
 from vex import Maybe
+from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlQueryError
 from vex import Result
@@ -12516,7 +12592,7 @@ type AuthorCount {
 
 variable connection: PostgreSqlConnection = PostgreSqlConnection(
   host = "localhost",
-  port = 5432,
+  port = Port(value = 5432),
   database = "library",
   user = "librarian",
   password = Maybe.None,
@@ -12551,6 +12627,7 @@ from vex import DurationUnit
 from vex import Integer
 from vex import Maybe
 from vex import Nothing
+from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlExecuteError
 from vex import Result
@@ -12558,7 +12635,7 @@ from vex import SqlChange
 
 variable connection: PostgreSqlConnection = PostgreSqlConnection(
   host = "localhost",
-  port = 5432,
+  port = Port(value = 5432),
   database = "library",
   user = "librarian",
   password = Maybe.None,
@@ -12604,6 +12681,7 @@ from vex import DurationUnit
 from vex import Integer
 from vex import Maybe
 from vex import Nothing
+from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlTransaction
 from vex import PostgreSqlTransactionError
@@ -12625,7 +12703,7 @@ variable books: SqlTable<Book> = SqlTable(name = "books")
 variable limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
 variable connection: PostgreSqlConnection = PostgreSqlConnection(
   host = "localhost",
-  port = 5432,
+  port = Port(value = 5432),
   database = "library",
   user = "librarian",
   password = Maybe.None,
@@ -12719,19 +12797,19 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`Port`](spec/0069-port.md): a number from 1 to 65535, checked once
-2. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-3. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-4. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-5. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-6. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-7. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-8. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-9. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-10. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+2. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+3. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+4. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+5. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+6. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+7. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+8. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+9. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
+10. [ ] [`HttpUrl` and `WebSocketUrl`](spec/0070-url.md): a URL checked once, whose values cannot change the request
 11. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
 12. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
 13. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
