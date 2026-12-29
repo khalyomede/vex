@@ -6,7 +6,7 @@
 
 ## Why
 
-Every argument is always written, even when it is nearly always the same. It also blocks other items: a new argument on a built-in function breaks every program that calls it. [0014](0014-limit-on-console-input.md), [0015](0015-limit-on-awaiting-tasks.md) and [0028](0028-indented-json.md) wait for this one.
+Every argument is always written, even when it is nearly always the same. It also blocks other items: a new argument on a built-in function breaks every program that calls it. [0014](0014-limit-on-console-input.md), [0015](0015-limit-on-awaiting-tasks.md), [0028](0028-indented-json.md) and [0073](0073-url-from-its-parts.md) wait for this one.
 
 ## What it looks like
 

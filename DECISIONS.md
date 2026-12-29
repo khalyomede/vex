@@ -50,6 +50,10 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 - **Arguments are always named**, also in `Result.Ok(value = x)` and `Maybe.Some(value = x)` (2026-12-18).
 - **Names**: `snake_case` for values, functions and fields (2026-12-13), `PascalCase` with no `_` for types (2026-12-19).
 - **`new` checks a value**. When all its arguments are written in the code, the compiler runs it, and the call gives the plain value instead of a `Result`. Since 2026-12-25, `List<T>()`, `Map<K, V>()`, `Set<T>()`, `Entry(...)`, `Result.Ok(...)` and `Result.Error(...)` count as written in the code too.
+- **A built-in function that reads a text will do the same** (2026-12-29), in [its spec](spec/0073-url-from-its-parts.md): `"1990-02-28".to_date()` will give a `Date`, and `"1990-02-30".to_date()` will not compile. It is one rule for all twelve, `to_integer`, `to_float`, `to_decimal` and `to_path` too, though programs written for 0.3 can have to change. So constructors keep giving the plain value, which was still open. The cost is known: moving a text to a variable changes the type of the call. Refused:
+  - only the functions that are new in 0.4: two rules to learn, for functions that look the same;
+  - `parse_json`: what it reads is data from elsewhere, and a value known in advance is written `Book(title = "Dune")`;
+  - the functions of the program: only their `new` runs while compiling.
 - **`T { ... }` is only allowed in the file of `T`** (2026-12-12), so no other file can go around `new`.
 - **`equals` is built in**, compares deeply, and a type cannot replace it (2026-12-12). Errors are the exception: their type may declare one.
 - **Functions on built-in types** (2026-12-15) can only add names, never replace a built-in one. `List`, `Map`, `Set`, `Maybe` and `Result` do not take any yet.
@@ -283,6 +287,12 @@ How they work is in the [README](README.md#urls), and why in [their spec](spec/0
 - **Bytes that are no text are refused**, like `%FF`. Otherwise reading a path would give a `Result` each time.
 - **`query()` gives a `DuplicateKeyError`** when a name comes twice. `query()` of an `HttpRequest` cannot fail, since a server answers 400 to such a request before the handler. For a request that the program makes, it gives an empty map then, and the README says so.
 - **It is not the type of a column in a database**, for now, like [`Port`](#tcp).
+- **`Url(...)` will take the parts of a URL** (2026-12-29), in [its spec](spec/0073-url-from-its-parts.md): `scheme`, `base`, `domain`, `port`, `path` and `query`, where only the first two are required. It will replace `Url.from_parts`, and `text.to_url()` will replace `Url(value = text)`. Refused:
+  - `Url.parse(value = text)`: [reading a text starts from the text](#bytes);
+  - only the scheme and the host, with the rest given by `with_port`, `with_path` and `with_query`.
+- **The domain will be an enumerable, `Domain.Com`** (2026-12-29), from the list of IANA, like `Timezone`. So a misspelled one, like `.con`, does not compile. Refused: the host as one text, `Host(value = "example.com")`. The costs are known: `localhost`, an IP address and a private name have no domain, so it can be left out, and a new domain needs a new `vexc`, or `to_url()`.
+- **`Tcp` and `PostgreSqlConnection` will take a whole `Url`** (2026-12-29), so one type says where to connect everywhere. It starts with `tcp://` or `postgresql://`, two new schemes, and holds the port. A path or a query is an error, since neither type can use one. Refused: a type `Host`, with only a `base` and a `domain`, and a `port` next to the URL, since the two could differ. Replaced: the host as a `String`, where `"exa mple.com/evil"` compiles.
+- **A path with a value inside will not compile**, like `path = Maybe.Some(value = "/books/${id}")`, for the same reason as in the text of a URL: `with_path` keeps the value in one segment.
 
 **Forms** (2026-12-29)
 
@@ -494,6 +504,5 @@ The details are in the [specs](spec/README.md). These are the choices already ma
 
 Most open questions are at the end of each [spec](spec/README.md). These are not written there:
 
-- Before 1.0: whether a constructor called with written values keeps giving the plain value rather than a `Result`.
 - Before 1.0: whether the check value in front of each block of memory stays in every program, or only in the tests. It catches mistakes of the compiler, and takes 8 bytes with the room left in the block.
 - Whether tests should fail when they do something for real that is not faked. For now, they do not.
