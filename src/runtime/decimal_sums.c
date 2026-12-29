@@ -33,3 +33,10 @@ static int vex_decimal_compare(vex_Decimal a, vex_Decimal b) {
   return (fa > fb) - (fa < fb);
 }
 static int vex_Decimal_equals(vex_Decimal a, vex_Decimal b) { return vex_decimal_compare(a, b) == 0; }
+/* The same for those that two secrets hold: both parts are always compared. */
+static int vex_same_decimals(vex_Decimal a, vex_Decimal b) {
+  int s = a.scale > b.scale ? a.scale : b.scale;
+  int64_t fa = (a.digits % vex_pow10[a.scale]) * vex_pow10[s - a.scale];
+  int64_t fb = (b.digits % vex_pow10[b.scale]) * vex_pow10[s - b.scale];
+  return (a.digits / vex_pow10[a.scale] == b.digits / vex_pow10[b.scale]) & (fa == fb);
+}

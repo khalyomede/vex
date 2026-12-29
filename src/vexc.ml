@@ -68,6 +68,11 @@
    there), and xor needs two of the same length (DifferentLengthsError). to_sha256 gives the 32
    bytes that stand for any, and to_hmac_sha256 those that only someone with the key can make.
    equals always reads to the end, so its time says nothing. Not in "${...}".
+   Secret<T>, a value that must not leak: Secret(value = password), whose reveal() is the only way
+   to read it. It has no text, no JSON and no field, and Assert.equal shows Secret(value = ...).
+   equals reads both to the end (see same_fn), so a Map or a Set inside is not compared. In C,
+   it points to a block of its own; making one hides every block it holds (hide_fn), and
+   vex_free fills those with zeros after their last use (see vex_hide in memory.c).
    Path, File and Directory: Path(value = "src/main.vex") (checked while compiling), or
    text.to_path(), parts.to_path() and Path.from_parts (a Result, InvalidPathError), with
    join, equals and to_string. File(path =) and Directory(path =) take a Path and never
@@ -2093,6 +2098,7 @@ type ty =
   | T_set of ty  (* values without duplicates, in the order they were added *)
   | T_test  (* a function that checks something, with a name: Test(name = ..., run = ...) *)
   | T_maybe of ty  (* Maybe.Some(value) or Maybe.None *)
+  | T_secret of ty  (* a value that only reveal() shows: Secret(value = password) *)
   | T_contract of string  (* any value whose type implements the contract: contract Logger { ... } *)
   | T_func of bool * (string * ty) list * ty  (* a field's function: async, named parameters, result *)
 
@@ -2324,6 +2330,7 @@ let rec show_ty = function
   | T_set t -> sprintf "Set<%s>" (show_ty t)
   | T_test -> "Test"
   | T_maybe t -> sprintf "Maybe<%s>" (show_ty t)
+  | T_secret t -> sprintf "Secret<%s>" (show_ty t)
   | T_contract n -> n
   | T_func (a, params, ret) ->
       sprintf "%sfunction (%s): %s" (if a then "async " else "")
@@ -2962,11 +2969,11 @@ let date_names =
   [ "Date"; "Time"; "DateTime"; "Period"; "Instant"; "Month"; "Weekday"; "PeriodUnit"; "Timezone"; "MissingDayError"; "SkippedTimeError"; "RepeatedTimeError" ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
   @ date_names @ error_types @ List.map fst builtin_unions
 
 (* These are declared like a program's own types, so it can add functions to them. *)
@@ -3105,6 +3112,7 @@ let map_inside (f : ty -> ty) = function
   | T_list a -> T_list (f a)
   | T_set a -> T_set (f a)
   | T_maybe a -> T_maybe (f a)
+  | T_secret a -> T_secret (f a)
   | T_map (a, b) -> let a = f a in T_map (a, f b)
   | T_entry (a, b) -> let a = f a in T_entry (a, f b)
   | T_func (x, ps, r) -> let ps = List.map (fun (n, t) -> (n, f t)) ps in T_func (x, ps, f r)
@@ -3194,6 +3202,7 @@ let json_refusal ?(any = false) (u : unions) (top : ty) : string option =
         end
     | T_oneof n -> says subject whole (if subject = None then "unions have none yet" else sprintf "%s is a union: unions have no JSON form yet" n)
     | T_param p -> says subject whole (sprintf "%s stands for any type: JSON needs the type itself" p)
+    | T_secret _ -> says subject whole "JSON would show what it hides"
     | _ -> says subject whole ""
   in
   go None top top
@@ -3270,7 +3279,7 @@ let rec subtype u a b =
   (* A key is found by being equal, so keys must be of the same type. *)
   | T_map (k1, v1), T_map (k2, v2) | T_entry (k1, v1), T_entry (k2, v2) -> k1 = k2 && subtype u v1 v2
   | T_set a, T_set b -> a = b
-  | T_maybe a, T_maybe b -> subtype u a b
+  | T_maybe a, T_maybe b | T_secret a, T_secret b -> subtype u a b
   | _ -> false
 
 (* Methods on values: receiver, name, named parameters, result. Each compiles to a C
@@ -3572,6 +3581,7 @@ let value_functions_of = function
   | "Set" -> [ "length"; "is_empty"; "equals"; "has"; "with"; "without"; "union"; "intersection"; "difference"; "values"; "to_json" ]
   | "Channel" -> [ "receive"; "sender" ]
   | "Sender" -> [ "send" ]
+  | "Secret" -> [ "reveal"; "equals" ]
   | n when List.mem n error_types || List.mem_assoc n builtin_unions -> [ "message" ]
   | n -> List.filter_map (fun (t, m, _, _) -> if show_ty t = n then Some m else None) methods
 
@@ -3717,7 +3727,7 @@ let task_refusal =
 
 let rec has_task = function
   | T_task _ -> true
-  | T_async a | T_list a | T_set a | T_maybe a -> has_task a
+  | T_async a | T_list a | T_set a | T_maybe a | T_secret a -> has_task a
   | T_result (a, b) | T_map (a, b) | T_entry (a, b) -> has_task a || has_task b
   | T_user (_, xs) -> List.exists has_task xs
   | T_func (_, ps, r) -> has_task r || List.exists (fun (_, t) -> has_task t) ps
@@ -3745,7 +3755,7 @@ let channel_refusal =
 
 let rec has_channel = function
   | T_channel _ -> true
-  | T_async a | T_task a | T_sender a | T_list a | T_set a | T_maybe a -> has_channel a
+  | T_async a | T_task a | T_sender a | T_list a | T_set a | T_maybe a | T_secret a -> has_channel a
   | T_result (a, b) | T_map (a, b) | T_entry (a, b) -> has_channel a || has_channel b
   | T_user (_, xs) -> List.exists has_channel xs
   | T_func (_, ps, r) -> has_channel r || List.exists (fun (_, t) -> has_channel t) ps
@@ -3844,6 +3854,11 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
       match resolve u (List.hd t.targs) with
       | T_nothing -> fail t.tpos "Maybe<Nothing> could only say whether there is something: use a Boolean."
       | v -> T_maybe v)
+  | "Secret" -> (
+      arity 1;
+      match resolve u (List.hd t.targs) with
+      | T_nothing -> fail t.tpos "Secret<Nothing> would hide nothing. Name what it holds, like Secret<String>."
+      | v -> T_secret v)
   | "Result" ->
       arity 2;
       let v = resolve u (List.nth t.targs 0) in
@@ -4367,8 +4382,8 @@ let check_types (u : unions) (types : type_decl list) : unit =
     (sprintf "Keep the same type each time: write %s, not %s.");
   stop_on_errors ();
   (* A value is kept inside another one when it is a field's, an Entry's, or what a Result
-     gives. The others, like a List's, a Maybe's or a Result's error, are kept elsewhere, if
-     there is one. Generic types are followed with their type arguments: Box<Node> holds a
+     gives. So is a Secret's: it always holds one, wherever it is kept. The others, like a
+     List's, a Maybe's or a Result's error, are kept elsewhere, if there is one. Generic types are followed with their type arguments: Box<Node> holds a
      Node. The key of an Entry never holds one: see map_key. *)
   let ends = Hashtbl.create 16 in
   let rec holds path t =
@@ -4381,7 +4396,7 @@ let check_types (u : unions) (types : type_decl list) : unit =
         let args = match t with T_user (_, args) -> args | _ -> [] in
         List.iter (fun (_, ft) -> holds (t :: path) ft) (fields_of_t u n args);
         Hashtbl.add ends t ()
-    | T_result (v, _) | T_entry (_, v) -> holds (t :: path) v
+    | T_result (v, _) | T_entry (_, v) | T_secret v -> holds (t :: path) v
     | _ -> ()
   in
   List.iter (fun d -> holds [] (if is_error_decl d then T_error d.tdname else T_user (d.tdname, own d))) types;
@@ -4460,28 +4475,33 @@ let implements u t c =
 (* Why values of type t cannot be compared, or None when they can: two values are equal
    when they are the same variant, or hold the same fields, with equal values inside. *)
 let not_comparable u t =
-  (* Each type is looked at once, however many fields have it. *)
+  (* Each type is looked at once, however many fields have it. One in a secret is compared in
+     another way (see same), so it is looked at apart. *)
   let seen = Hashtbl.create 8 in
-  let rec go t =
+  let rec look hidden t =
+    let go = look hidden and t_seen = (hidden, t) in
     match t with
+    | T_secret i -> look true i
+    (* Looking for a key takes a time that depends on the others, so it says which are there. *)
+    | (T_map _ | T_set _) when hidden -> Some (sprintf "%s in a Secret" (match t with T_map _ -> "Map" | _ -> "Set"))
     | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean | T_nothing | T_duration | T_instant -> None
     | T_func _ -> Some "function"
     | T_list i | T_maybe i | T_map (_, i) | T_entry (_, i) -> go i
     | T_set _ -> None
     | T_enum _ -> None
-    | (T_oneof _ | T_user _) when Hashtbl.mem seen t -> None
+    | (T_oneof _ | T_user _) when Hashtbl.mem seen t_seen -> None
     | T_oneof n ->
-        Hashtbl.add seen t ();
+        Hashtbl.add seen t_seen ();
         List.find_map
           (fun l -> go (if Hashtbl.mem u.enums l then T_enum l else T_user (l, [])))
           (Hashtbl.find u.leaves_of n)
     | T_user (n, args) ->
-        Hashtbl.add seen t ();
+        Hashtbl.add seen t_seen ();
         List.find_map (fun (_, ft) -> go ft) (fields_of_t u n args)
     | T_param p -> Some p
     | t -> Some (show_ty t)
   in
-  go t
+  look false t
 
 (* The variants of an enumerable, in order: a variant's tag is its place, from 1. *)
 let variants_of u n = List.map fst (Hashtbl.find u.enums n).variants
@@ -4513,6 +4533,7 @@ let field_type u pos t f =
   | T_entry (k, _) when f = "key" -> k
   | T_entry (_, v) when f = "value" -> v
   | T_entry _ -> fail pos (did_you_mean f [ "key"; "value" ] (sprintf "An Entry has no value \"%s\". Its values are: key, value." f))
+  | T_secret _ -> fail pos (sprintf "A Secret hides what it holds, so it has no field \"%s\". reveal() is the only way to read it." f)
   | (T_duration | T_file_size) when f = "value" -> T_integer
   | (T_duration | T_file_size) when f = "unit" -> T_enum (show_ty t ^ "Unit")
   | T_duration | T_file_size -> 
@@ -4622,7 +4643,7 @@ type ctx = {
 let never_read ctx name t =
   let rec fails = function
     | T_result _ -> true
-    | T_list t | T_set t | T_maybe t -> fails t
+    | T_list t | T_set t | T_maybe t | T_secret t -> fails t
     | T_map (k, v) | T_entry (k, v) -> fails k || fails v
     | _ -> false
   in
@@ -4705,6 +4726,7 @@ let how_made u n =
   | "Map" -> "A map is written with its keys and values, like [\"apple\": 1.20], or Map<String, Float>() when it is empty."
   | "Set" -> "A set is made from a list, like [1, 2].to_set(), or written Set<Integer>() when it is empty."
   | "Entry" -> "An entry is made with Entry(key = ..., value = ...)."
+  | "Secret" -> "A secret is made with Secret(value = ...)."
   | "Task" -> "A task is started by spawn: variable page: Task<...> = spawn ..."
   | "Channel" -> "A channel is made with the type of its values, like Channel<String>(capacity = 64)."
   | "Sender" -> "A sender comes from its channel: channel.sender()."
@@ -4891,7 +4913,7 @@ let unused_value name pattern = sprintf "\"%s\" is never used in this arm. Leave
 (* Whether a value of this type may be an error, or absent, or hold one that may. *)
 let rec to_handle = function
   | T_result _ | T_maybe _ -> true
-  | T_list t | T_set t -> to_handle t
+  | T_list t | T_set t | T_secret t -> to_handle t
   | T_map (k, v) | T_entry (k, v) -> to_handle k || to_handle v
   | _ -> false
 
@@ -5151,6 +5173,11 @@ and shown_value ctx env (it : interp) : Typed.expr =
          (sprintf "\"%s\" is Bytes, which may not be a text, so it cannot go inside \"${...}\".\n\
                    Write its bytes as hexadecimal digits with %s.to_hex(), or read them as UTF-8 with\n\
                    %s.to_string(), which gives a Result." shown shown shown)
+   (* What it holds needs a name first, so a review sees reveal() where the text is made. *)
+   | T_secret t ->
+       fail it.ipos
+         (sprintf "\"%s\" is a %s, so it cannot go inside \"${...}\": a secret in a text ends in a log by accident.\n\
+                   When this text needs it, reveal it first: variable revealed: %s = %s.reveal()" shown (show_ty x.ty) (show_ty t) shown)
    | T_oneof n
      when List.exists
             (fun (c, _) -> List.assoc_opt "to_string" (Hashtbl.find ctx.unions.sigs_of c) = Some (false, [], T_string))
@@ -5492,6 +5519,9 @@ and infer_desc ctx env e : Typed.desc * ty =
       map_key (arg "key").pos k.ty;
       let v = infer_value ctx env (arg "value") in
       (Typed.Make ("Entry", as_written args [ ("key", k); ("value", v) ]), T_entry (k.ty, v.ty))
+  | Call ("Secret", args) ->
+      let v = infer_value ctx env ((named_args e.pos "Secret" [ "value" ] args) "value") in
+      (Typed.Make ("Secret", as_written args [ ("value", v) ]), T_secret v.ty)
   | Call (name, args) when is_upper name.[0] -> (
       let u = ctx.unions in
       match Hashtbl.find_opt u.types name with
@@ -5796,11 +5826,11 @@ and infer_desc ctx env e : Typed.desc * ty =
       let t = actual.ty in
       (match t with
        | T_integer | T_float | T_decimal | T_symbol | T_bytes | T_string | T_boolean | T_duration | T_instant -> ()
-       | T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> comparable ctx.unions (arg "actual").pos t
+       | T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ | T_secret _ -> comparable ctx.unions (arg "actual").pos t
        | T_async _ -> never_awaited (arg "actual").pos
        | t ->
            fail (arg "actual").pos
-             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, Instant, lists, maps, sets, Maybe, declared types or enumerable values, not %s." (show_ty t)));
+             (sprintf "Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, Instant, lists, maps, sets, Maybe, Secret, declared types or enumerable values, not %s." (show_ty t)));
       let expected = check ctx env (arg "expected") t in
       (Typed.Static ("Assert", "equal", as_written args [ ("actual", actual); ("expected", expected) ]), T_result (T_nothing, T_error "AssertionError"))
   | Static ("Assert", m, _) ->
@@ -5917,7 +5947,7 @@ and infer_desc ctx env e : Typed.desc * ty =
           fail e.pos "parse_json reads the text into a type, written after its name: text.parse_json<Book>()"
       | T_http_request when m = "json" -> fail e.pos "json reads the body into a type, written after its name: request.json<Book>()"
       | T_http_response when m = "json" -> fail e.pos "json reads the body into a type, written after its name: response.json<Book>()"
-      | (T_enum _ | T_user _ | T_oneof _ | T_list _ | T_map _ | T_entry _ | T_set _) when m = "equals" ->
+      | (T_enum _ | T_user _ | T_oneof _ | T_list _ | T_map _ | T_entry _ | T_set _ | T_secret _) when m = "equals" ->
           let other = check ctx env ((named_args e.pos (target ^ ".equals") [ "value" ] args) "value") t in
           comparable ctx.unions e.pos t;
           on_value (as_written args [ ("value", other) ], T_boolean)
@@ -5960,6 +5990,15 @@ and infer_desc ctx env e : Typed.desc * ty =
       | T_list item -> on_value (list_method ctx env e (target ^ "." ^ m) item m args)
       | T_map (k, v) -> on_value (map_method ctx env e (target ^ "." ^ m) k v m args)
       | T_set t -> on_value (set_method ctx env e (target ^ "." ^ m) t m args)
+      | T_secret inner -> (
+          match m with
+          | "reveal" ->
+              let (_ : string -> expr) = named_args e.pos (target ^ ".reveal") [] args in
+              on_value ([], inner)
+          | _ ->
+              fail e.pos
+                (did_you_mean m (value_functions_of "Secret")
+                   (sprintf "A Secret has no function \"%s\". It has: reveal(), which gives what it holds, and equals(value = <%s>)." m (show_ty t))))
       (* A Maybe is read with a match, never unwrapped or compared by a function. *)
       | T_maybe inner ->
           fail e.pos
@@ -6301,6 +6340,9 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
       let key = check ctx env (arg "key") k in
       let value = check ctx env (arg "value") v in
       given (Typed.Make ("Entry", as_written args [ ("key", key); ("value", value) ]))
+  | Call ("Secret", args), T_secret t ->
+      let value = check ctx env ((named_args e.pos "Secret" [ "value" ] args) "value") t in
+      given (Typed.Make ("Secret", as_written args [ ("value", value) ]))
   | _, T_func (is_async, params, ret) ->
       (* The same parameter names and types, in the same order, and the same result. *)
       let shown = show_ty expected in
@@ -6425,6 +6467,12 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
             (sprintf "Expected Decimal, but this is %s. Numbers are never converted: write Decimal(value = %s)"
                (with_article (show_ty t))
                (match e.desc with Int n -> Int64.to_string n | Float (_, text) -> text | _ -> ""))
+      | T_secret inner, _ when subtype u inner expected ->
+          fail e.pos
+            (sprintf "Expected %s, but this is a %s. Only reveal() gives what it holds: %s.reveal()" (show_full u expected) (show_ty t)
+               (written_value e))
+      | _, T_secret inner when subtype u t inner ->
+          fail e.pos (sprintf "Expected %s, but this is %s. Write: Secret(value = %s)" (show_ty expected) (with_article (show_ty t)) (written_value e))
       | T_integer, (T_duration | T_file_size) ->
           fail e.pos
             (sprintf "Expected %s, but this is an Integer. A number alone does not say its unit, so write it too: %s" (show_ty expected)
@@ -6804,6 +6852,10 @@ and comparable u pos t =
       fail pos
         (sprintf "%s cannot be compared: %s stands for any type, and some types cannot be compared.\n\
                   Constraints on type parameters, to say what %s must allow, come later." (show_ty t) p p)
+  | Some (("Map in a Secret" | "Set in a Secret") as what) ->
+      fail pos
+        (sprintf "%s cannot be compared, because it can hold %s: the time to look for a key would tell which ones are there.\n\
+                  Compare what reveal() gives, if this time does not matter." (show_ty t) (with_article what))
   | Some what ->
       fail pos (sprintf "%s cannot be compared, because it can hold %s, which cannot be compared." (show_ty t) (with_article what))
 
@@ -7636,7 +7688,7 @@ and check_program (prog : program) : checked =
              seen := a.tname :: !seen)
            rty.targs
      | (Receiver (_, _, { tname = n; targs = []; tpos; _ }) | Constructor (n, tpos))
-       when List.mem n [ "List"; "Map"; "Entry"; "Set"; "Maybe"; "Result"; "Task"; "Channel"; "Sender" ] ->
+       when List.mem n [ "List"; "Map"; "Entry"; "Set"; "Maybe"; "Result"; "Task"; "Channel"; "Sender"; "Secret" ] ->
          fail tpos (only_declared n)
      | Constructor (n, tpos) when tps n <> [] && f.owner_params = [] ->
          fail tpos (sprintf "%s takes type parameters, so its functions name them: function %s.%s(...)" n (shape n) f.fname)
@@ -8881,6 +8933,7 @@ and value =
   | V_lambda of lambda * (string * value) list  (* with the values it was created among *)
   | V_some of value
   | V_none
+  | V_secret of value
   | V_enum of string * string  (* an enumerable, and its variant *)
   (* In the order the keys came: each key then its value, or each value of a set; how many
      were placed, those gone since included; and where each key is. *)
@@ -9367,12 +9420,15 @@ let decimal_text (d, s) =
     (if d < 0L then "-" else "") ^ String.sub digits 0 cut ^ "." ^ String.sub digits cut s
 
 (* Bytes: see held. A text gives its own, never written again since the block is full. *)
-let v_bytes s =
-  let length = String.length s in
-  V_bytes { h_block = { b_data = Bytes.unsafe_of_string s; b_used = length }; h_length = length }
-
 let held_byte h i = Char.code (Bytes.get h.h_block.b_data i)
 let held_part h start length = Bytes.sub_string h.h_block.b_data start length
+
+(* The bytes of a text, which nothing writes. *)
+let held_of_text s =
+  let length = String.length s in
+  { h_block = { b_data = Bytes.unsafe_of_string s; b_used = length }; h_length = length }
+
+let v_bytes s = V_bytes (held_of_text s)
 
 (* All of them. A full block is never written again, so it is given as it is. *)
 let held_text h = if h.h_length = Bytes.length h.h_block.b_data then Bytes.unsafe_to_string h.h_block.b_data else held_part h 0 h.h_length
@@ -10357,6 +10413,7 @@ and mangle = function
   | T_test -> "Test"
   | T_enum n -> n
   | T_maybe t -> "Maybe_" ^ mangle t
+  | T_secret t -> "Secret_" ^ mangle t
   | T_contract n | T_oneof n -> n
   | T_func (a, params, ret) -> sprintf "%sFn_%s_to_%s" (if a then "Async" else "") (String.concat "_" (List.map (fun (_, t) -> mangle t) params)) (mangle ret)
   | T_map (k, v) -> sprintf "Map_%s_%s" (mangle k) (mangle v)
@@ -10396,7 +10453,7 @@ let rec c_type = function
   | T_list _ as t -> "vex_" ^ mangle t
   | T_test -> "vex_Test"
   | T_enum n -> "vex_E_" ^ n
-  | T_maybe _ as t -> "vex_" ^ mangle t
+  | (T_maybe _ | T_secret _) as t -> "vex_" ^ mangle t
   | T_contract n -> "vex_C_" ^ n
   | T_oneof n -> "vex_U_" ^ n
   | T_func _ as t -> "vex_" ^ mangle t
@@ -11219,6 +11276,10 @@ and define out t =
   | T_maybe item when first_time out (mangle t) ->
       bprintf out.structs "typedef struct { void *value; } %s;\n" (c_type t);
       behind_pointer out item
+  (* A secret always points to its value, so even a number is in a block that vex_free wipes. *)
+  | T_secret item when first_time out (mangle t) ->
+      bprintf out.structs "typedef struct { void *value; } %s;\n" (c_type t);
+      behind_pointer out item
   (* A field's function: a C function, and the values it was created among. The types it
      takes and gives are only named here: type Step { next: function (step: Step): Step } *)
   | T_func (is_async, params, ret) when first_time out (mangle t) ->
@@ -11355,8 +11416,45 @@ and eq_fn out t =
     | T_maybe i ->
         sprintf "  if (!a.value || !b.value) return !a.value && !b.value;\n  return %s;\n"
           (eq out i (sprintf "*(%s *)a.value" (c_type i)) (sprintf "*(%s *)b.value" (c_type i)))
+    | T_secret i -> sprintf "  return %s;\n" (same out i (sprintf "*(%s *)a.value" (c_type i)) (sprintf "*(%s *)b.value" (c_type i)))
     | _ -> assert false);
   name
+
+(* The same for what a secret holds. It reads both to the end, also when their first parts
+   differ, so the time it takes does not say where they do. It can say how long they are, like
+   the length of a text, and which variant or type a value is. *)
+and same out t a b =
+  match t with
+  | T_string | T_symbol -> sprintf "vex_same_texts(%s, %s)" a b
+  | T_decimal -> sprintf "vex_same_decimals(%s, %s)" a b
+  | T_secret _ | T_user _ | T_entry _ | T_list _ | T_maybe _ | T_oneof _ -> sprintf "%s(%s, %s)" (same_fn out t) a b
+  (* Numbers and variants are compared at once, and Bytes are always read to the end. *)
+  | _ -> eq out t a b
+
+and same_fn out t =
+  let name = "vex_same_" ^ mangle t and ct = c_type t in
+  let held i = same out i (sprintf "*(%s *)a.value" (c_type i)) (sprintf "*(%s *)b.value" (c_type i)) in
+  let all parts = sprintf "  (void)a; (void)b;\n  return %s;\n" (String.concat " & " ("1" :: parts)) in
+  once out name (fun () ->
+    need out t;
+    c_function out (sprintf "static int %s(%s a, %s b)" name ct ct) @@ fun () ->
+    match t with
+    | T_secret i -> sprintf "  return %s;\n" (held i)
+    | T_user (n, args) -> all (List.map (fun (f, ft) -> same out ft ("a.f_" ^ f) ("b.f_" ^ f)) (fields_of_t out.u n args))
+    | T_entry (k, v) -> all [ same out k "a.f_key" "b.f_key"; same out v "a.f_value" "b.f_value" ]
+    | T_list i ->
+        let item l = sprintf "((%s *)%s.items)[i]" (c_type i) l in
+        sprintf "  if (a.length != b.length) return 0;\n  int same = 1;\n  for (int64_t i = 0; i < a.length; i++) same &= %s;\n  return same;\n"
+          (same out i (item "a") (item "b"))
+    | T_maybe i -> sprintf "  if (!a.value || !b.value) return !a.value && !b.value;\n  return %s;\n" (held i)
+    | T_oneof n ->
+        let case l = sprintf "  case %d: return %s;\n" (type_id out l) (held (named_type out l)) in
+        sprintf "  if (a.type != b.type) return 0;\n  switch (a.type) {\n%s  }\n  return 0;\n" (String.concat "" (List.map case (leaves out.u t)))
+    | _ -> assert false);
+  name
+
+(* A secret in the message of a failed Assert.equal, whatever it holds. *)
+let shown_secret = "Secret(value = ...)"
 
 (* An expression giving a C value of type t as Vex would write it. *)
 let rec show out t x =
@@ -11369,6 +11467,7 @@ let rec show out t x =
   | T_bytes -> sprintf "vex_bytes_text(%s)" x
   | T_boolean -> sprintf "vex_boolean_text(%s)" x
   | T_nothing -> "VEX_TEXT(\"Nothing\")"
+  | T_secret _ -> sprintf "((void)%s, %s)" x (c_string shown_secret)
   | t when is_iso t -> sprintf "vex_%s_to_string(%s)" (mangle t) x
   | t -> sprintf "%s(%s)" (show_fn out t) x
 
@@ -11480,6 +11579,7 @@ let rec counted out t =
   | T_entry (k, v) -> counted out k || counted out v
   (* A Maybe's value is in a block of its own, counted even for a number. *)
   | T_maybe _ -> true
+  | T_secret _ -> true
   (* A list's items are in a block of their own, counted even when empty. *)
   | T_list _ -> true
   (* A map's or a set's keys, values and slots are blocks: the count is on the keys. *)
@@ -11514,7 +11614,7 @@ let error_fields out =
 let nests out t =
   let parts t =
     match t with
-    | T_maybe i | T_list i | T_set i | T_async i -> [ i ]
+    | T_maybe i | T_secret i | T_list i | T_set i | T_async i -> [ i ]
     | T_map (a, b) | T_entry (a, b) | T_result (a, b) -> [ a; b ]
     | T_user (n, args) -> List.map snd (fields_of_t out.u n args)
     | T_oneof _ | T_contract _ -> List.map snd (members out t)
@@ -11579,7 +11679,7 @@ and share_fn out t =
     c_function out (sprintf "static %s %s(%s a)" ct name ct) @@ fun () ->
     (match t with
      (* Sharing a Maybe shares its block: the value inside has one more owner through it. *)
-     | T_maybe _ | T_oneof _ | T_contract _ -> "  if (a.value) vex_retain(a.value);\n"
+     | T_maybe _ | T_secret _ | T_oneof _ | T_contract _ -> "  if (a.value) vex_retain(a.value);\n"
      | T_list _ -> "  if (a.items) vex_retain(a.items);\n"
      | T_map _ | T_set _ -> "  if (a.keys) vex_retain(a.keys);\n"
      | T_bytes -> "  if (a.items) vex_retain(a.items);\n"
@@ -11626,7 +11726,7 @@ and release_fn out t =
     let each_item code = if code = "" then "" else sprintf "  for (int64_t i = 0; i < a.length; i++) { %s}\n" code in
     let item t field = if counted out t then releasing out t (sprintf "((%s *)a.%s)[i]" (c_type t) field) else "" in
     match t with
-    | T_maybe i ->
+    | T_maybe i | T_secret i ->
         release_block out t "value"
           ((if counted out i then sprintf "  %s\n" (releasing out i (sprintf "(*(%s *)a.value)" (c_type i))) else "") ^ "  vex_free(a.value);\n")
     | T_list i -> release_block out t "items" (each_item (item i "items") ^ "  vex_free(a.items);\n")
@@ -11684,6 +11784,53 @@ and release_block out t block contents =
     sprintf "  if (!a.%s || !vex_drop(a.%s) || vex_nested_later(a.%s, %s, &a, sizeof a)) return;\n%s  vex_nested_end();\n"
       block block block later contents
   end
+
+(* A statement: the blocks of x, a C expression, now hold a secret. Whoever is the last to use
+   each of them, vex_free fills it with zeros before giving it back: see vex_hide in memory.c.
+   What the runtime keeps for itself, like a connection or the values of a stored function, is
+   left as it is. *)
+let rec hiding out t x =
+  match t with
+  | T_string | T_symbol | T_path | T_file | T_directory -> sprintf "vex_hide(%s, strlen(%s) + 1); " x x
+  (* Its blocks were hidden when it was made. *)
+  | T_secret _ -> ""
+  | T_bytes | T_user _ | T_entry _ | T_list _ | T_map _ | T_set _ | T_maybe _ | T_oneof _ | T_contract _ | T_error _ | T_union _ | T_result _
+    when counted out t ->
+      sprintf "%s(%s); " (hide_fn out t) x
+  | _ -> ""
+
+(* The C function hiding a value of type t. A block already hidden is not looked into again:
+   what it holds was hidden with it. *)
+and hide_fn out t =
+  let ct = c_type t and name = "vex_hide_" ^ mangle t in
+  once out name (fun () ->
+    need out t;
+    c_function out (sprintf "static void %s(%s a)" name ct) @@ fun () ->
+    let block place size inside = sprintf "  if (!%s || !vex_hide(%s, %s)) return;\n%s" place place size inside in
+    let held i = sprintf "(*(%s *)a.value)" (c_type i) in
+    let items i place = hiding out i (sprintf "((%s *)a.%s)[i]" (c_type i) place) in
+    let each code = if code = "" then "" else sprintf "  for (int64_t i = 0; i < a.length; i++) { %s}\n" code in
+    let size i = sprintf "(size_t)a.length * sizeof(%s)" (c_type i) in
+    match t with
+    | T_bytes -> "  if (a.items) vex_hide(a.items, (size_t)a.length);\n"
+    | T_list i -> block "a.items" (size i) (each (items i "items"))
+    | T_set k -> block "a.keys" (size k) (each (items k "keys"))
+    | T_map (k, v) -> block "a.keys" (size k) (sprintf "  vex_hide(a.values, %s);\n%s" (size v) (each (items k "keys" ^ items v "values")))
+    | T_maybe i -> block "a.value" (sprintf "sizeof(%s)" (c_type i)) (sprintf "  %s\n" (hiding out i (held i)))
+    | T_oneof _ | T_contract _ ->
+        let case (l, lt) = sprintf "  case %d: if (vex_hide(a.value, sizeof(%s))) { %s} break;\n" (type_id out l) (c_type lt) (hiding out lt (held lt)) in
+        sprintf "  if (!a.value) return;\n  switch (a.type) {\n%s  }\n" (String.concat "" (List.map case (members out t)))
+    (* A declared error's fields, or the message of a built-in one. *)
+    | T_error _ | T_union _ ->
+        let case (n, fields) =
+          sprintf "  case VEX_KIND_%s: { vex_P_%s *p = a.payload; if (vex_hide(p, sizeof *p)) { %s} break; }\n" n n
+            (String.concat "" (List.map (fun (f, ft) -> hiding out ft ("p->f_" ^ f)) fields))
+        in
+        sprintf "  if (!a.payload) return;\n  switch (a.kind) {\n%s  default: %s\n  }\n" (String.concat "" (List.map case (error_fields out)))
+          (hiding out T_string "((const char *)a.payload)")
+    | T_result (v, e) -> sprintf "  if (a.ok) { %s}\n  else { %s}\n" (hiding out v "a.value") (hiding out e "a.error")
+    | _ -> String.concat "" (List.map (fun (f, ft) -> sprintf "  %s\n" (hiding out ft ("a." ^ f))) (counted_fields out t)));
+  name
 
 (* Whether a value of this type can be handed over by the variable holding it: a list, a
    map, a set or bytes, or what holds one. The others are shared, which costs as little. *)
@@ -12308,6 +12455,12 @@ and gen_make fn e name args =
       in
       let tmp n = let _, t, _ = List.find (fun (x, _, _) -> x = n) temps in t in
       sprintf "({ %s(%s){ %s, %s }; })" (String.concat "" decls) (c_type t) (tmp "key") (tmp "value")
+  (* A block of its own, hidden with those of what it holds. *)
+  | "Secret", [ a ] ->
+      let t = match ty_of fn e with T_secret t -> t | _ -> assert false in
+      let ct = c_type t and b = fresh fn in
+      sprintf "({ %s *%s = vex_alloc(sizeof(%s)); *%s = %s; vex_hide(%s, sizeof(%s)); %s(%s){ %s }; })" ct b ct b (gen fn a.value) b ct
+        (hiding fn.out t (sprintf "(*%s)" b)) (c_type (ty_of fn e)) b
   (* A path, a file and a folder are each the path's text. *)
   | ("Path" | "File" | "Directory"), [ a ] -> gen fn a.value
   (* A quantity written in the code was checked while compiling: the value itself. *)
@@ -12460,7 +12613,7 @@ and gen_static fn e n m args =
   | "Test", "run", [ a ] ->
       test_runner fn.out;
       sprintf "vex_test_run(%s)" (gen fn a.value)
-  | "Assert", "equal", args when (match ty_of fn (List.hd args).value with T_duration | T_instant | T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ -> true | _ -> false) ->
+  | "Assert", "equal", args when (match ty_of fn (List.hd args).value with T_duration | T_instant | T_enum _ | T_user _ | T_oneof _ | T_list _ | T_maybe _ | T_map _ | T_entry _ | T_set _ | T_secret _ -> true | _ -> false) ->
       let t = ty_of fn (List.hd args).value in
       (* The arguments in written order; the message shows the expected value first. *)
       let temps = List.map (fun a -> (a.arg_name, fresh fn)) args in
@@ -12534,7 +12687,11 @@ and gen_method fn e receiver m args =
       sprintf
         "({ %s %s = %s; %s %s = { 0 }; if (vex_http_json_ok(%s->headers, %s->body, &%s.error)) %s.ok = vex_json_parse_body(&%s->body, vex_only_user(%s), &%s.value, &%s, &%s.error); %s%s; })"
         (c_type ht) q (gen fn receiver) (c_type rt) r q q r r q q r (json_reader fn.out t) r (release fn ht q) r
-  | ((T_enum _ | T_user _ | T_oneof _ | T_list _ | T_map _ | T_entry _ | T_set _) as t), "equals", [ a ] ->
+  | T_secret t, "reveal", [] ->
+      let x = fresh fn and r = fresh fn in
+      let place = sprintf "(*(%s *)%s.value)" (c_type t) x in
+      sprintf "({ %s %s = %s; %s %s = %s; %s%s; })" (c_type (T_secret t)) x (gen fn receiver) (c_type t) r (share fn t place) (release fn (T_secret t) x) r
+  | ((T_enum _ | T_user _ | T_oneof _ | T_list _ | T_map _ | T_entry _ | T_set _ | T_secret _) as t), "equals", [ a ] ->
       let x = fresh fn and y = fresh fn and r = fresh fn in
       sprintf "({ %s %s = %s; %s %s = %s; int %s = %s; %s%s%s; })" (c_type t) x (gen fn receiver) (c_type t) y (gen fn a.value) r
         (eq fn.out t x y) (release fn t x) (release fn t y) r
@@ -17042,9 +17199,30 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_quantity _, V_quantity _ -> total_of a = total_of b
     | V_instant x, V_instant y -> Int64.equal x y
     | (V_some _ | V_none), (V_some _ | V_none) -> false
+    | V_secret x, V_secret y -> same_hidden x y
     (* The values of a union, of two of its types. *)
     | (V_record _ | V_enum _), (V_record _ | V_enum _) -> false
     | _ -> failwith "values that cannot be compared"
+  (* The same for what a secret holds, read to the end also when the first parts differ, as
+     vex_same_<T> does: see same, in the C it writes. *)
+  and same_hidden a b =
+    match (a, b) with
+    | (V_string x, V_string y | V_symbol x, V_symbol y) ->
+        if checking then read (String.length x / 32);
+        held_equal (held_of_text x) (held_of_text y)
+    | V_decimal (da, sa), V_decimal (db, sb) ->
+        let scale = max sa sb in
+        let whole d s = Int64.div d (pow10 s) and rest d s = Int64.mul (Int64.rem d (pow10 s)) (pow10 (scale - s)) in
+        let wholes = Int64.equal (whole da sa) (whole db sb) and rests = Int64.equal (rest da sa) (rest db sb) in
+        wholes && rests
+    | V_record (x, fa), V_record (y, fb) ->
+        String.equal x y && List.fold_left (fun all (f, v) -> let one = same_hidden v (lookup fb f) in one && all) true fa
+    | V_list (xs, n), V_list (ys, m) ->
+        let all = ref (n = m) in
+        if n = m then for i = 0 to n - 1 do if not (same_hidden (Items.get xs n i) (Items.get ys n i)) then all := false done;
+        !all
+    | V_some x, V_some y -> same_hidden x y
+    | _ -> same a b
   (* The place of a key in a map or a set. When it is not there, -1 less the slot it would
      take in its index, so always less than 0.
 
@@ -17205,6 +17383,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | T_bytes, V_bytes b -> bytes_text (held_text b)
     | T_boolean, V_bool b -> if b then "Boolean.True" else "Boolean.False"
     | T_nothing, _ -> "Nothing"
+    | T_secret _, _ -> shown_secret
     | _, V_quantity (n, value, unit) -> sprintf "%s(value = %Ld, unit = %sUnit.%s)" n value n unit
     | _, V_enum (n, x) -> n ^ "." ^ x
     (* A date or a time as its text, and a Period like a Duration. *)
@@ -17446,6 +17625,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     match name with
     | "Test" -> ( match arg "name" with V_string n -> V_test (n, arg "run") | _ -> failwith "Test")
     | "Entry" -> V_record ("Entry", [ ("key", arg "key"); ("value", arg "value") ])
+    | "Secret" -> V_secret (arg "value")
     | "Path" -> ( match arg "value" with V_string p -> V_path p | _ -> failwith "Path")
     | "File" -> ( match arg "path" with V_path p -> V_file p | _ -> failwith "File")
     | "Directory" -> ( match arg "path" with V_path p -> V_directory p | _ -> failwith "Directory")
@@ -17583,7 +17763,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     let arg n = lookup av n in
     match rv with
     | V_int _ | V_float _ | V_decimal _ | V_bool _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_line _ | V_input_line _ -> builtin_method rv m av
-    | (V_list _ | V_map _ | V_set _ | V_quantity _ | V_instant _) when m = "equals" -> V_bool (same rv (arg "value"))
+    | (V_list _ | V_map _ | V_set _ | V_quantity _ | V_instant _ | V_secret _) when m = "equals" -> V_bool (same rv (arg "value"))
+    | V_secret held -> held
     | V_quantity _ | V_instant _ -> builtin_method rv m av
     | V_stopwatch start -> V_quantity ("Duration", Int64.sub (steady_now ()) start, "Microseconds")
     | V_list (items, n) -> list_method e recv items n m av

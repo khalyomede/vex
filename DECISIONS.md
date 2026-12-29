@@ -4,7 +4,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 
 - The date is the day of the decision. When a decision replaced an older one, only the last is kept, with what it replaced.
 - "Refused" means tried or discussed, then left out. Bring one back only with a new reason.
-- State of this file: 2026-12-28, just after 0.3.
+- State of this file: 2026-12-29, just after 0.3.
 
 ## Summary
 
@@ -17,6 +17,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 - [Values](#values)
 - [Dates and times](#dates-and-times)
 - [Bytes](#bytes)
+- [Secrets](#secrets)
 - [Formatting and comments](#formatting-and-comments)
 - [Files and folders](#files-and-folders)
 - [JSON](#json)
@@ -156,8 +157,23 @@ All of 2026-12-28. [Their spec](spec/0005-bytes-functions.md) has the rules.
 - **SHA-256 is `bytes.to_sha256()`**, and only on `Bytes`, in [its spec](spec/0006-sha-256.md): a text says how it becomes bytes first. It is written in the runtime, so it needs no OpenSSL. Refused for now: SHA-512, until something needs it. Refused: SHA-1 and MD5, which are broken.
 - **HMAC is `bytes.to_hmac_sha256(key = ...)`**, in [its spec](spec/0007-hmac.md).
 - **`equals` on `Bytes` always reads them to the end**, so its time does not tell where two signatures differ. The compiler cannot know which `Bytes` are a signature, once they went through a field or a function, and 32 bytes take as long as before. Replaced: `has_hmac_sha256`, a function to remember. Refused: a check that lasts a minimum time, which makes each one slower and still shows what is longer.
-- **`equals` on a `String` still stops at the first difference**: texts are compared everywhere, and rarely secret. The README says to compare signatures as `Bytes`.
+- **`equals` on a `String` still stops at the first difference**: texts are compared everywhere, and rarely secret. The README says to compare signatures as `Bytes`, and a text that is secret goes in a [`Secret`](#secrets).
 - **PBKDF2 stays inside `vexc`**, for the client of PostgreSQL only, and is written with it. Public, it would be the only function for passwords, and `rounds = 1` would compile. Made well, it blocks the other tasks: 600,000 rounds take 175 ms on a Mac. It can become public later, but taking it back would break programs.
+
+## Secrets
+
+All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
+
+- **`Secret<T>` comes before `PostgreSql`** (2026-12-28): a password that starts as a `String` could only change by breaking programs.
+- **`reveal()` is the only way to read it**, so a review finds each place with one search. Refused: `secret.value`, which looks like any field, and a text like `***` inside `"${...}"`, which compiles and writes a useless line instead of showing the mistake.
+- **It is a kind of type of its own in `vexc`**, not a type with a hidden field: a part of the compiler that does not know it refuses it, instead of showing what it holds.
+- **`equals` always reads both values to the end**, also for a `Secret<String>`, so its time does not tell where two secrets differ. It can tell a length, or which type of a union it is: hiding that would need a maximum size.
+- **A `Map` or a `Set` in a `Secret` is not compared**: the time to look for a key would tell which ones are there. Refused: comparing them anyway, with a note in the README.
+- **The memory is filled with zeros after the last use**, also what is inside the value: the texts of a type, the items of a list. The blocks are marked when the `Secret` is made, so a value that `reveal()` gave is covered too, whoever uses it last. Refused: filling them when the `Secret` itself goes away, since a revealed value can live longer.
+- **What a program makes from a revealed value is an ordinary value**. Refused: a mark that follows it everywhere, which would slow down every text and hide a rule.
+- **No JSON, in both directions**. Writing it would show the value. Reading a password from the body of a login is useful, and is refused for now, since a type would then have only one of the two directions. It can come later without breaking programs.
+- **`Assert.equal` compares secrets, and writes `Secret(value = ...)`**: the results of tests end in logs too.
+- **No functions can be added to `Secret`**, like for `List` or `Maybe`: a `to_string()` would undo all of this.
 
 ## Formatting and comments
 
@@ -334,7 +350,6 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 The details are in the [specs](spec/README.md). These are the choices already made:
 
 - **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it. Next are `PostgreSql` and `Sqlite`, each a type of its own. Unions with no name come before them, since transactions join their errors with those of the program. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
-- **`Secret`** (0.4, 2026-12-28) comes before `PostgreSql`: a password that starts as a `String` could only change by breaking programs.
 - **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4, after `PostgreSql`, which decides how `vexc` holds a type written in Vex. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
 - **Storing passwords** (2026-12-28) is an item of its own, in [its spec](spec/0066-storing-passwords.md): it needs a function that is slow on purpose, like Argon2id. Refused: SHA-256 for this, which is made to be fast, and making bcrypt texts (2026-12-29), since bcrypt uses little memory and most versions ignore what comes after 72 bytes. Checking the bcrypt texts of a site that moves to Vex can come later, if someone needs it.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.

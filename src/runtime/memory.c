@@ -31,6 +31,20 @@ static vex_Head *vex_head(const void *p) {
   if (h->check != VEX_CHECK) vex_not_counted();
   return h;
 }
+/* What a Secret holds is hidden: a block whose counter has this bit too. Whoever is its last
+   user, vex_free then fills it with zeros. Its counter is never 1, so nothing changes it in
+   place (see vex_only_user): what is made from it goes to another block, an ordinary one. */
+#define VEX_HIDDEN (INT64_C(1) << 62)
+/* Hides the block p of size bytes: whether it was not hidden yet. Its room, of no use to a
+   block that never grows, says how much to fill, up to 4 GB. A text written in the code is in
+   the file of the program anyway. */
+__attribute__((unused)) static int vex_hide(const void *p, size_t size) {
+  vex_Head *h = vex_head(p);
+  if (h->refs <= 0 || h->refs >= VEX_HIDDEN) return 0;
+  h->refs += VEX_HIDDEN;
+  h->room = size > UINT32_MAX ? UINT32_MAX : (uint32_t)size;
+  return 1;
+}
 /* One more user. A text written in the code is never freed, so it is never counted. */
 __attribute__((unused)) static void vex_retain(const void *p) {
   vex_Head *h = vex_head(p);
@@ -40,12 +54,17 @@ __attribute__((unused)) static void vex_retain(const void *p) {
    value holds and free it. */
 __attribute__((unused)) static int vex_drop(const void *p) {
   vex_Head *h = vex_head(p);
-  return h->refs > 0 && --h->refs == 0;
+  return h->refs > 0 && (--h->refs & ~VEX_HIDDEN) == 0;
 }
 /* Not inlined: gcc would otherwise warn that a text written in the code may be freed,
    not seeing that its counter of -1 never reaches 0. */
 __attribute__((noinline)) static void vex_free(const void *p) {
   vex_Head *h = vex_head(p);
+  if (h->refs >= VEX_HIDDEN) {
+    memset(h + 1, 0, h->room);
+    /* Nothing reads these zeros, so the compiler would leave them out without this. */
+    __asm__ __volatile__("" : : "r"(h) : "memory");
+  }
   /* Both at once: free(3) may read them as one number, which is slow after writing half. */
   h->check = h->room = 0;
   vex_live--;
@@ -138,7 +157,7 @@ __attribute__((unused)) static int vex_nested_later(const void *p, void (*releas
   l->release = release;
   memcpy(l->value, a, size);
   vex_laters = l;
-  vex_head(p)->refs = 1;
+  vex_head(p)->refs++;
   return 1;
 }
 __attribute__((unused)) static void vex_nested_end(void) {

@@ -127,6 +127,10 @@ static int vex_Bytes_equals(vex_Bytes a, vex_Bytes b) {
   for (; i < a.length; i++) different |= a.items[i] ^ b.items[i];
   return different == 0;
 }
+/* The same for the texts that two secrets hold. */
+static int vex_same_texts(const char *a, const char *b) {
+  return vex_Bytes_equals((vex_Bytes){ (int64_t)strlen(a), (unsigned char *)a }, (vex_Bytes){ (int64_t)strlen(b), (unsigned char *)b });
+}
 static vex_List_Integer vex_Bytes_to_integers(vex_Bytes a) {
   int64_t *items = vex_alloc((size_t)a.length * sizeof *items);
   for (int64_t i = 0; i < a.length; i++) items[i] = a.items[i];

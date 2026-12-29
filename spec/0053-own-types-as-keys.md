@@ -12,6 +12,10 @@ The keys of a `Map` and the values of a `Set` are `Integer`, `String`, `Symbol`,
 
 Any type whose values can be compared, perhaps through a contract. `Date`, `Path` and `Bytes` are the first built-in ones to add.
 
+## Known already
+
+- **A type with a [`Secret`](0034-secret.md) inside is refused**: the time to look for a key tells which ones are there.
+
 ## Questions
 
 1. **`equals` compares deeply and cannot be replaced**, so a type of plain fields needs nothing more. Is a contract useful then?

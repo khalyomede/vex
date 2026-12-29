@@ -689,6 +689,7 @@ Every value has a type, and the compiler checks that each value is used as its t
   - [Maybe values](#maybe-values)
   - [Results](#results)
   - [Nothing](#nothing)
+  - [Secrets](#secrets)
   - [Random values](#random-values)
   - [Durations](#durations)
   - [Pauses](#pauses)
@@ -1000,6 +1001,44 @@ async function (guest: Guest) greet(): Result<Nothing, OutputError> {
 ```
 
 It is also what an arm with nothing to do gives, in a [match that stands alone](#match-that-stands-alone). As a value, it is written nowhere else.
+
+[Back to Types](#types)
+
+##### Secrets
+
+A `Secret` holds a value that must not leak, like a password or the key of a service: `Secret<String>` holds a text. It cannot end in a log by accident, since it does not go inside `"${...}"` or in JSON. The code asks for the value with `reveal()`, which is easy to find in a review. See its functions in [Secret](#secret).
+
+```typescript
+from vex import Secret
+from vex import String
+
+type Account {
+  name: String
+  password: Secret<String>
+}
+
+function (account: Account) credentials(): String {
+  variable password: String = account.password.reveal()
+
+  return "${account.name}:${password}"
+}
+
+variable ada: Account = Account(name = "ada", password = Secret(value = "correct horse"))
+
+// "ada:correct horse"
+variable credentials: String = ada.credentials()
+```
+
+Without `reveal()`, the program does not compile:
+
+<!-- error -->
+```typescript
+from vex import Secret
+from vex import String
+
+variable password: Secret<String> = Secret(value = "correct horse")
+variable line: String = "The password is ${password}"
+```
 
 [Back to Types](#types)
 
@@ -2470,6 +2509,8 @@ variable same: Boolean = a.equals(value = b)
 ```
 
 A `Maybe` has no `equals`: [match](#conditions) it, then compare its value. Inside a list or one of your types, it is compared with the rest.
+
+Two [Secrets](#secret) are compared too, and [always read to the end](#equals-secret), so the time it takes does not help anyone to guess one.
 
 Errors cannot be compared, and so cannot the types that hold them.
 
@@ -4014,6 +4055,7 @@ These ones take a block of memory, asked for while the program runs:
 - the items of a [List](#list), in one block, side by side, and [Bytes](#bytes) too. A [Map](#map) and a [Set](#set) keep theirs in a few blocks;
 - each `Maybe.Some`, even for an `Integer`;
 - each value given as a [union](#unions) or as a [contract](#contracts), since it can be of several types;
+- each [Secret](#secret), even for an `Integer`: it is filled with zeros after its last use;
 - the fields of a [custom error](#custom-errors);
 - each call of an async function, until its result is read;
 - an anonymous function kept in a variable or a field. Given directly to a function like `map`, it takes none.
@@ -4471,6 +4513,7 @@ The functions of every built-in type.
 - [Set](#set)
 - [Maybe](#maybe)
 - [Result](#result)
+- [Secret](#secret)
 - [Random](#random)
 - [Duration](#duration)
 - [DurationUnit](#durationunit)
@@ -6402,10 +6445,11 @@ from vex import Boolean
 from vex import Bytes
 from vex import ConversionError
 from vex import Result
+from vex import Secret
 from vex import String
 
 type Webhook {
-  key: Bytes
+  key: Secret<Bytes>
   body: Bytes
   signature: String
 }
@@ -6413,7 +6457,7 @@ type Webhook {
 function (webhook: Webhook) is_genuine(): Result<Boolean, ConversionError> {
   variable received: Bytes = try webhook.signature.parse_hex()
 
-  return Result.Ok(value = webhook.body.to_hmac_sha256(key = webhook.key).equals(value = received))
+  return Result.Ok(value = webhook.body.to_hmac_sha256(key = webhook.key.reveal()).equals(value = received))
 }
 ```
 
@@ -7457,6 +7501,80 @@ A Maybe has no functions of its own: you read it with [match](#conditions). See 
 #### Result
 
 A Result has no functions: you read it with [match](#conditions), or pass its error on with [try](#error-bubbling-try). See [Errors](#errors-result).
+
+#### Secret
+
+A Secret holds a value that must not leak, of any type: `Secret(value = password)`. Make one as soon as the value is there, so the rest of the program only sees the Secret.
+
+```typescript
+from vex import Secret
+from vex import String
+
+variable key: Secret<String> = Secret(value = "blue-falcon-42")
+```
+
+- **`reveal()` is the only way to read it.** A Secret has no field, no text and no [JSON](#json) form. A type with a Secret in a field has no JSON form either, to write it or to read it.
+- **A failed test does not show it**: `Assert.equal` compares what two Secrets hold, and writes `Secret(value = ...)` in its message.
+- **It goes where any value goes**: a field, a list, a task or a channel. It cannot be the key of a Map or a value of a Set.
+- **Its memory is filled with zeros after its last use**, in a compiled program. Freed memory keeps its content for a while otherwise, and can end in the file that a crash leaves.
+
+> [!WARNING]
+> A Secret protects from accidents, and only the value it holds:
+>
+> - a secret written in the code is in the file of the program, and in your repository;
+> - what the program makes from a revealed value is an ordinary value, like `"${name}:${password}"`. Put it in a Secret too: `Secret(value = "${name}:${password}")`;
+> - so is what the secret was taken from, like the text of a whole file when the secret is one of its lines;
+> - with [`vexc --run`](#run-a-program) and in the playground, the memory is not filled with zeros.
+
+- [reveal (Secret)](#reveal-secret)
+- [equals (Secret)](#equals-secret)
+
+##### reveal (Secret)
+
+Gives the value that the Secret holds.
+
+<!-- skip -->
+```typescript
+function (secret: Secret<T>) reveal(): T
+```
+
+```typescript
+from vex import Secret
+from vex import String
+
+variable key: Secret<String> = Secret(value = "blue-falcon-42")
+
+// "blue-falcon-42"
+variable revealed: String = key.reveal()
+```
+
+[Back to Secret](#secret)
+
+##### equals (Secret)
+
+Gives `Boolean.True` when both Secrets hold the same value, with no need to reveal them.
+
+<!-- skip -->
+```typescript
+function (secret: Secret<T>) equals(value: Secret<T>): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import Secret
+from vex import String
+
+variable key: Secret<String> = Secret(value = "blue-falcon-42")
+
+// Boolean.False
+variable accepted: Boolean = key.equals(value = Secret(value = "blue-falcon-43"))
+```
+
+It always reads both values to the end, even when they already differ. So the time it takes does not help anyone to guess the secret, symbol after symbol. This time can still tell the length of a text, how many items a list has, and which type of a [union](#unions) it is.
+
+A Secret holding a `Map` or a `Set` cannot be compared: the time to look for a key would tell which ones are there.
+
+[Back to Secret](#secret)
 
 #### Random
 
@@ -10950,7 +11068,7 @@ What reading and writing do, so nothing is hidden:
 - **512 levels at most**: values nested deeper are a `JsonSyntaxError`, so no text can exhaust the program's stack.
 - **Written without spaces**: `to_json()` writes no spaces and no line breaks.
 
-Unions of types have no JSON form yet, and neither do `Map`s whose keys are not texts, a `Maybe` holding a `Maybe`, `Bytes`, `Symbol`, `Duration`, `FileSize`, `Period`, files, functions and errors. A type parameter has none either: JSON needs the type itself, so generic code cannot read or write its `T`. The compiler says which field is the reason, like:
+Unions of types have no JSON form yet, and neither do `Map`s whose keys are not texts, a `Maybe` holding a `Maybe`, `Bytes`, `Symbol`, `Duration`, `FileSize`, `Period`, files, functions and errors. A [Secret](#secret) has none on purpose: JSON would show what it hides. A type parameter has none either: JSON needs the type itself, so generic code cannot read or write its `T`. The compiler says which field is the reason, like:
 
 <!-- skip -->
 ```
@@ -11032,66 +11150,65 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`Secret<T>`](spec/0034-secret.md): a value that cannot be logged by accident
-2. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
-3. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
-4. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-5. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-6. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-7. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-8. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-9. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-10. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-11. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-12. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [Unions with no name](spec/0057-unnamed-unions.md): written where they are used, for the errors of a transaction
+2. [ ] [`PostgreSql`](spec/0009-postgresql.md): queries on a PostgreSQL database, with TLS
+3. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+4. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+5. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+6. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+7. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+8. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+9. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+10. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+11. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-13. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-14. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-15. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-16. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-17. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-18. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-19. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-20. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-21. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-22. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-23. [ ] [Indented JSON](spec/0028-indented-json.md)
-24. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-25. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-26. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-27. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-28. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-29. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-30. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-31. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-32. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-33. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-34. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-35. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-36. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-37. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-38. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-39. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-40. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-41. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-42. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-43. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-44. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-45. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-46. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-47. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-48. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
-49. [ ] [JSON Lines](spec/0055-json-lines.md)
-50. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-51. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-52. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-53. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-54. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-55. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-56. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-57. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-58. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+12. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+13. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+14. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+15. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+16. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+17. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+18. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+19. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+20. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+21. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+22. [ ] [Indented JSON](spec/0028-indented-json.md)
+23. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+24. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+25. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+26. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+27. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+28. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+29. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+30. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+31. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+32. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+33. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+34. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+35. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+36. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+37. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+38. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+39. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+40. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+41. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+42. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+43. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+44. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+45. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+46. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+47. [ ] [Queries the compiler checks](spec/0054-sql-queries.md): from a `Schema` of the database
+48. [ ] [JSON Lines](spec/0055-json-lines.md)
+49. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+50. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+51. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+52. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+53. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+54. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+55. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+56. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+57. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

@@ -25,7 +25,7 @@ Tls has no JSON form.
 JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
 
 tls_wrong.vex:22:72
-Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, Instant, lists, maps, sets, Maybe, declared types or enumerable values, not Tls.
+Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, Instant, lists, maps, sets, Maybe, Secret, declared types or enumerable values, not Tls.
 
 tls_wrong.vex:23:21
 The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Tls.
