@@ -1,0 +1,6 @@
+module vex
+
+// A transaction that is kept: everything it did stays. `value` is what the program gives back.
+type SqlCommit<Committed> {
+    value: Committed
+}

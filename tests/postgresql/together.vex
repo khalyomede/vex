@@ -1,0 +1,435 @@
+platform console
+
+from vex import AddressError
+from vex import Boolean
+from vex import CertificateError
+from vex import Clock
+from vex import ConnectionLostError
+from vex import ConnectionRefusedError
+from vex import Date
+from vex import Duration
+from vex import DurationUnit
+from vex import HostNotFoundError
+from vex import Instant
+from vex import Integer
+from vex import InvalidResponseError
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import PostgreSqlConnection
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlQueryError
+from vex import PostgreSqlTransaction
+from vex import PostgreSqlTransactionError
+from vex import Result
+from vex import Secret
+from vex import SqlChange
+from vex import SqlCommit
+from vex import SqlDirection
+from vex import SqlLoginError
+from vex import SqlQuery
+from vex import SqlQueryError
+from vex import SqlRollback
+from vex import SqlRowError
+from vex import SqlTable
+from vex import SqlTransactionEndedError
+from vex import SqlTransactionOutcome
+from vex import SqlUniqueError
+from vex import Stopwatch
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import TlsProtocolError
+
+type Book {
+    title: String
+    year: Integer
+}
+
+type Word {
+    word: String
+}
+
+type Number {
+    number: Integer
+}
+
+type Day {
+    day: Date
+}
+
+type Moment {
+    moment: Instant
+}
+
+type Trial {
+    connection: PostgreSqlConnection
+    books: SqlTable<Book>
+    long: Duration
+}
+
+function (trial: Trial) why(error: PostgreSqlTransactionError): String {
+    variable message: String = error.message()
+
+    return match error {
+        AddressError -> "AddressError: ${message}"
+        HostNotFoundError -> "HostNotFoundError: ${message}"
+        ConnectionRefusedError -> "ConnectionRefusedError: ${message}"
+        CertificateError -> "CertificateError: ${message}"
+        TlsProtocolError -> "TlsProtocolError: ${message}"
+        InvalidResponseError -> "InvalidResponseError: ${message}"
+        SqlLoginError -> "SqlLoginError: ${message}"
+        SqlUniqueError -> "SqlUniqueError of ${error.constraint}: ${message}"
+        SqlQueryError -> "SqlQueryError ${error.code}: ${message}"
+        SqlRowError -> "SqlRowError: ${message}"
+        SqlTransactionEndedError -> "SqlTransactionEndedError: ${message}"
+        ConnectionLostError -> "ConnectionLostError: ${message}"
+        TimeoutError -> "TimeoutError: ${message}"
+    }
+}
+
+async function (trial: Trial) says(name: String, said: String): Result<Nothing, OutputError> {
+    return await Output.log(message = "${name}: ${said}")
+}
+
+// The books that another connection sees.
+async function (trial: Trial) seen(name: String): Result<Nothing, OutputError> {
+    variable query: SqlQuery<Book> = trial.books.order_by(column = trial.books.title, direction = SqlDirection.Ascending).select()
+
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Book>) -> rows.map(with = function (book: Book): String {
+            return "${book.title} ${book.year}"
+        }).join(separator = ", ")
+        Result.Error(error: PostgreSqlQueryError) -> error.message()
+    }
+
+    return await trial.says(name = name, said = "books: ${said}")
+}
+
+async function (trial: Trial) change(change: SqlChange<Nothing>): Result<Nothing, OutputError> {
+    return match await trial.connection.execute(change = change, within = trial.long) {
+        Result.Ok -> Result.Ok
+        Result.Error(error: PostgreSqlExecuteError) -> {
+            variable why: String = error.message()
+
+            yield await Output.log(message = "change: ${why}")
+        }
+    }
+}
+
+async function (trial: Trial) insert(transaction: PostgreSqlTransaction, title: String): Result<Integer, PostgreSqlTransactionError> {
+    return await transaction.execute(change = trial.books.insert(row = Book(title = title, year = 1)), within = trial.long)
+}
+
+async function (trial: Trial) word(transaction: PostgreSqlTransaction, query: SqlQuery<Word>): String {
+    return match await transaction.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Word>) -> rows.map(with = function (row: Word): String {
+            return row.word
+        }).join(separator = ", ")
+        Result.Error(error: PostgreSqlTransactionError) -> trial.why(error = error)
+    }
+}
+
+// How many transactions are open on the server, a moment later.
+async function (trial: Trial) open_ones(name: String): Result<Nothing, OutputError> {
+    await Clock.sleep(duration = Duration(value = 300, unit = DurationUnit.Milliseconds))
+
+    variable query: SqlQuery<Number> = SqlQuery.from_text(sql = "select count(*) as number from pg_stat_activity where xact_start is not null and backend_type = 'client backend' and pid <> pg_backend_pid()", values = [])
+
+    variable said: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Number>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> error.message()
+    }
+
+    return await trial.says(name = name, said = "transactions still open: ${said}")
+}
+
+function (trial: Trial) shown(result: Result<String, PostgreSqlTransactionError>): String {
+    return match result {
+        Result.Ok(said: String) -> "kept, ${said}"
+        Result.Error(error: PostgreSqlTransactionError) -> trial.why(error = error)
+    }
+}
+
+// What the server says of the transaction, whose own default is serializable (see run).
+async function (trial: Trial) settings(): Result<Nothing, OutputError> {
+    variable all: Result<String, PostgreSqlTransactionError> = await trial.connection.commit_all(within = trial.long, with = async function (transaction: PostgreSqlTransaction): Result<String, PostgreSqlTransactionError> {
+        variable level: String = await trial.word(transaction = transaction, query = SqlQuery.from_text(sql = "select current_setting('transaction_isolation') as word", values = []))
+        variable idle: String = await trial.word(transaction = transaction, query = SqlQuery.from_text(sql = "select (extract(epoch from current_setting('idle_in_transaction_session_timeout')::interval) between 9 and 11)::text as word", values = []))
+        variable limit: String = await trial.word(transaction = transaction, query = SqlQuery.from_text(sql = "select (extract(epoch from current_setting('statement_timeout')::interval) between 9 and 11)::text as word", values = []))
+
+        return Result.Ok(value = "${level}, the server knows both limits: ${idle} ${limit}")
+    })
+
+    variable said: String = trial.shown(result = all)
+
+    try await trial.says(name = "settings", said = said)
+
+    variable after: SqlQuery<Word> = SqlQuery.from_text(sql = "select current_setting('idle_in_transaction_session_timeout') as word", values = [])
+
+    variable left: String = match await trial.connection.query(query = after, within = trial.long) {
+        Result.Ok(rows: List<Word>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> error.message()
+    }
+
+    return await trial.says(name = "settings after it", said = left)
+}
+
+// Another connection sees nothing before the commit, and each query of the transaction sees
+// what others committed before it.
+async function (trial: Trial) isolated(): Result<Nothing, OutputError> {
+    variable all: Result<String, PostgreSqlTransactionError> = await trial.connection.commit_all(within = trial.long, with = async function (transaction: PostgreSqlTransaction): Result<String, PostgreSqlTransactionError> {
+        variable count: SqlQuery<Word> = SqlQuery.from_text(sql = "select count(*)::text as word from books", values = [])
+        variable first: Integer = try await trial.insert(transaction = transaction, title = "inside")
+        variable before: String = await trial.word(transaction = transaction, query = count)
+
+        match await trial.seen(name = "outside, before the commit") {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        match await trial.change(change = SqlChange.from_text(sql = "insert into books values ('outside', 2)", values = [])) {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        variable after: String = await trial.word(transaction = transaction, query = count)
+
+        return Result.Ok(value = "the same query found ${before} then ${after}")
+    })
+
+    variable said: String = trial.shown(result = all)
+
+    try await trial.says(name = "isolated", said = said)
+
+    return await trial.seen(name = "outside, after it")
+}
+
+// Creating a table is undone too.
+async function (trial: Trial) undone(): Result<Nothing, OutputError> {
+    variable outcome: Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError> = await trial.connection.transaction(within = trial.long, with = async function (transaction: PostgreSqlTransaction): Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError> {
+        variable created: Integer = try await transaction.execute(change = SqlChange<Nothing>.from_text(sql = "create table undone (id bigint)", values = []), within = trial.long)
+        variable deleted: Integer = try await transaction.execute(change = trial.books.delete_all(), within = trial.long)
+
+        return Result.Ok(value = SqlRollback(value = "${deleted} were deleted"))
+    })
+
+    variable said: String = match outcome {
+        Result.Ok(end: SqlTransactionOutcome<Integer, String>) -> match end {
+            SqlCommit -> "kept"
+            SqlRollback -> "undone, ${end.value}"
+        }
+        Result.Error(error: PostgreSqlTransactionError) -> trial.why(error = error)
+    }
+
+    try await trial.says(name = "a rollback", said = said)
+    try await trial.change(change = SqlChange.from_text(sql = "drop table undone", values = []))
+
+    return await trial.seen(name = "a rollback")
+}
+
+// Errors: one that ends the transaction, one at the commit, a limit, and the server that leaves.
+async function (trial: Trial) error<Table>(name: String, change: SqlChange<Table>, within: Duration, limit: Duration): Result<Nothing, OutputError> {
+    variable all: Result<String, PostgreSqlTransactionError> = await trial.connection.commit_all(within = limit, with = async function (transaction: PostgreSqlTransaction): Result<String, PostgreSqlTransactionError> {
+        variable first: Integer = try await trial.insert(transaction = transaction, title = "never kept")
+        variable second: Integer = try await transaction.execute(change = change, within = within)
+
+        return Result.Ok(value = "changed ${second}")
+    })
+
+    variable said: String = trial.shown(result = all)
+
+    return await trial.says(name = name, said = said)
+}
+
+// A row locked by a transaction that is cancelled, or late, is free at once.
+async function (trial: Trial) holds(until: Duration): String {
+    variable all: Result<String, PostgreSqlTransactionError> = await trial.connection.commit_all(within = until, with = async function (transaction: PostgreSqlTransaction): Result<String, PostgreSqlTransactionError> {
+        variable first: Integer = try await transaction.execute(change = SqlChange<Nothing>.from_text(sql = "update books set year = 3 where title = 'inside'", values = []), within = trial.long)
+
+        await Clock.sleep(duration = trial.long)
+
+        return Result.Ok(value = "changed ${first}")
+    })
+
+    return trial.shown(result = all)
+}
+
+async function (trial: Trial) free(name: String): Result<Nothing, OutputError> {
+    variable change: SqlChange<Nothing> = SqlChange.from_text(sql = "update books set year = year + 10 where title = 'inside'", values = [])
+    variable started: Stopwatch = Clock.stopwatch()
+
+    try await trial.change(change = change)
+
+    variable is_soon: Boolean = started.elapsed().to_microseconds().is_less_than(value = 1000000)
+
+    return await trial.says(name = name, said = "the row it had locked is free soon after: ${is_soon}")
+}
+
+async function (trial: Trial) locks(): Result<Nothing, OutputError> {
+    variable half: Duration = Duration(value = 500, unit = DurationUnit.Milliseconds)
+    variable late: String = await trial.holds(until = half)
+
+    try await trial.says(name = "too long", said = late)
+    try await trial.free(name = "too long")
+
+    variable running: Task<String> = spawn trial.holds(until = trial.long)
+
+    variable cancelled: String = match await running(within = half) {
+        Result.Ok(said: String) -> said
+        Result.Error -> "cancelled"
+    }
+
+    try await trial.says(name = "a cancelled task", said = cancelled)
+    try await trial.free(name = "a cancelled task")
+
+    return await trial.open_ones(name = "after both")
+}
+
+// Two transactions that want each other's row: PostgreSQL ends one of them.
+async function (trial: Trial) crossed(first: String, second: String): String {
+    variable all: Result<String, PostgreSqlTransactionError> = await trial.connection.commit_all(within = trial.long, with = async function (transaction: PostgreSqlTransaction): Result<String, PostgreSqlTransactionError> {
+        variable one: Integer = try await transaction.execute(change = SqlChange<Nothing>.from_text(sql = "update books set year = 5 where title = $1", values = [first]), within = trial.long)
+
+        await Clock.sleep(duration = Duration(value = 200, unit = DurationUnit.Milliseconds))
+
+        variable two: Integer = try await transaction.execute(change = SqlChange<Nothing>.from_text(sql = "update books set year = 5 where title = $1", values = [second]), within = trial.long)
+
+        return Result.Ok(value = "both rows")
+    })
+
+    return trial.shown(result = all)
+}
+
+async function (trial: Trial) deadlock(): Result<Nothing, OutputError> {
+    variable tasks: List<Task<String>> = [
+        spawn trial.crossed(first = "inside", second = "outside"),
+        spawn trial.crossed(first = "outside", second = "inside")
+    ]
+
+    variable answers: List<String> = await tasks.all()
+
+    variable kept: Integer = answers.filter(with = function (answer: String): Boolean {
+        return answer.equals(value = "kept, both rows")
+    }).length()
+
+    variable others: String = answers.filter(with = function (answer: String): Boolean {
+        return match answer.equals(value = "kept, both rows") {
+            Boolean.True -> Boolean.False
+            Boolean.False -> Boolean.True
+        }
+    }).join(separator = "; ")
+
+    return await trial.says(name = "a deadlock", said = "${kept} kept, the other: ${others}")
+}
+
+// set local lasts as long as the transaction, and its connection is not used again.
+async function (trial: Trial) set_local(): Result<Nothing, OutputError> {
+    variable all: Result<String, PostgreSqlTransactionError> = await trial.connection.commit_all(within = trial.long, with = async function (transaction: PostgreSqlTransaction): Result<String, PostgreSqlTransactionError> {
+        variable moment: SqlQuery<Moment> = SqlQuery.from_text(sql = "select '2026-12-29 10:00:00+00'::timestamptz as moment", values = [])
+        variable zone: Integer = try await transaction.execute(change = SqlChange<Nothing>.from_text(sql = "set local time zone 'Asia/Kolkata'", values = []), within = trial.long)
+        variable moments: List<Moment> = try await transaction.query(query = moment, within = trial.long)
+        variable shown: String = moments.to_json()
+
+        return Result.Ok(value = shown)
+    })
+
+    variable said: String = trial.shown(result = all)
+
+    try await trial.says(name = "set local time zone", said = said)
+
+    variable german: Result<String, PostgreSqlTransactionError> = await trial.connection.commit_all(within = trial.long, with = async function (transaction: PostgreSqlTransaction): Result<String, PostgreSqlTransactionError> {
+        variable day: SqlQuery<Day> = SqlQuery.from_text(sql = "select '2026-12-29'::date as day", values = [])
+        variable style: Integer = try await transaction.execute(change = SqlChange<Nothing>.from_text(sql = "set local datestyle = 'German'", values = []), within = trial.long)
+        variable days: List<Day> = try await transaction.query(query = day, within = trial.long)
+        variable shown: String = days.to_json()
+
+        return Result.Ok(value = shown)
+    })
+
+    variable german_said: String = trial.shown(result = german)
+
+    try await trial.says(name = "set local datestyle", said = german_said)
+
+    variable day: SqlQuery<Day> = SqlQuery.from_text(sql = "select '2026-12-29'::date as day", values = [])
+
+    variable after: String = match await trial.connection.query(query = day, within = trial.long) {
+        Result.Ok(rows: List<Day>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> error.message()
+    }
+
+    return await trial.says(name = "after them", said = after)
+}
+
+// Many transactions at once on a few connections, each one adding to the same number.
+async function (trial: Trial) adds(): String {
+    variable all: Result<String, PostgreSqlTransactionError> = await trial.connection.commit_all(within = trial.long, with = async function (transaction: PostgreSqlTransaction): Result<String, PostgreSqlTransactionError> {
+        variable first: Integer = try await transaction.execute(change = SqlChange<Nothing>.from_text(sql = "update counted set total = total + 1", values = []), within = trial.long)
+        variable second: Integer = try await transaction.execute(change = SqlChange<Nothing>.from_text(sql = "update counted set total = total + 1", values = []), within = trial.long)
+
+        return Result.Ok(value = "added")
+    })
+
+    return trial.shown(result = all)
+}
+
+async function (trial: Trial) many(): Result<Nothing, OutputError> {
+    try await trial.change(change = SqlChange.from_text(sql = "create table counted as select 0 as total", values = []))
+
+    variable tasks: List<Task<String>> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40].map(with = function (turn: Integer): Task<String> {
+        return spawn trial.adds()
+    })
+
+    variable answers: List<String> = await tasks.all()
+    variable different: String = answers.unique().join(separator = "; ")
+    variable query: SqlQuery<Number> = SqlQuery.from_text(sql = "select total::bigint as number from counted", values = [])
+
+    variable total: String = match await trial.connection.query(query = query, within = trial.long) {
+        Result.Ok(rows: List<Number>) -> rows.to_json()
+        Result.Error(error: PostgreSqlQueryError) -> error.message()
+    }
+
+    return await trial.says(name = "40 at once", said = "${different}: ${total}")
+}
+
+async function (trial: Trial) run(): Result<Nothing, OutputError> {
+    variable short: Duration = Duration(value = 200, unit = DurationUnit.Milliseconds)
+
+    try await trial.change(change = SqlChange.from_text(sql = "create table books (title text primary key, year integer unique deferrable initially deferred)", values = []))
+    try await trial.change(change = SqlChange.from_text(sql = "alter database postgres set default_transaction_isolation = 'serializable'", values = []))
+    try await trial.change(change = SqlChange.from_text(sql = "select pg_terminate_backend(pg_backend_pid())", values = []))
+    try await trial.settings()
+    try await trial.isolated()
+    try await trial.undone()
+    try await trial.error(name = "a row that is there", change = trial.books.insert(row = Book(title = "inside", year = 9)), within = trial.long, limit = trial.long)
+    try await trial.error(name = "a rule checked at the commit", change = trial.books.insert(row = Book(title = "same year", year = 1)), within = trial.long, limit = trial.long)
+    try await trial.error(name = "no table", change = SqlChange<Nothing>.from_text(sql = "delete from nowhere", values = []), within = trial.long, limit = trial.long)
+    try await trial.error(name = "a slow query", change = SqlChange<Nothing>.from_text(sql = "select pg_sleep(5)", values = []), within = short, limit = trial.long)
+    try await trial.error(name = "a slow transaction", change = SqlChange<Nothing>.from_text(sql = "select pg_sleep(5)", values = []), within = trial.long, limit = short)
+    try await trial.error(name = "the server leaves", change = SqlChange<Nothing>.from_text(sql = "select pg_terminate_backend(pg_backend_pid())", values = []), within = trial.long, limit = trial.long)
+    try await trial.open_ones(name = "after these errors")
+    try await trial.seen(name = "after these errors")
+    try await trial.locks()
+    try await trial.change(change = SqlChange.from_text(sql = "alter table books drop constraint books_year_key", values = []))
+    try await trial.deadlock()
+    try await trial.set_local()
+
+    return await trial.many()
+}
+
+variable trial: Trial = Trial(connection = PostgreSqlConnection(
+    host = "db",
+    port = 5432,
+    database = "postgres",
+    user = "postgres",
+    password = Maybe.Some(value = Secret(value = "secret")),
+    tls = Maybe.None,
+    max_connections = 4
+), books = SqlTable(name = "books"), long = Duration(value = 10, unit = DurationUnit.Seconds))
+
+return match await trial.run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

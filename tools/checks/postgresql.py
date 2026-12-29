@@ -9,6 +9,7 @@ It needs Docker and the image of the tests. By default, it takes the oldest and 
 still supports. The servers are its own, on a network of their own, and are stopped at the end. The programs:
 
   real.vex      each type of column there and back, errors, limits, shared connections, cancelled tasks
+  together.vex  transactions: what others see, errors, limits, locks, a deadlock
   logins.vex    each way to log in, and TLS: setup.sh makes the users and the certificates
   queries       written here from tests/programs/sql_queries_ok.vex: each of its queries, really run
 
@@ -17,7 +18,7 @@ import concurrent.futures, os, re, shutil, subprocess, sys, tempfile, time
 
 root = sys.argv[1]
 images = [a for a in sys.argv[2:] if not a.startswith("--")] or ["postgres:15", "postgres:19"]
-programs = ["real", "logins", "queries"]
+programs = ["real", "together", "logins", "queries"]
 here = root + "/tests/postgresql/"
 label = "vex-postgresql-%d" % os.getpid()
 work = tempfile.mkdtemp(prefix="vex-postgresql-", dir=os.environ.get("TMPDIR"))
@@ -109,14 +110,14 @@ try:
     os.makedirs(work + "/bin")
     shutil.copy(here + "setup.sh", work)
     os.chmod(work + "/setup.sh", 0o755)
-    for program in programs[:2]:
+    for program in programs[:3]:
         shutil.copy(here + program + ".vex", work)
     open(work + "/queries.vex", "w").write(queries())
     built = docker("run", "--rm", "-v", root + ":/work:ro", "-v", work + ":/out", "-w", "/work", "--entrypoint", "sh", "test-vex-ocaml", "-c",
-                   "ocaml src/build.ml /tmp/vexc && cp /tmp/vexc /out/bin/vexc && for f in real logins queries; do /tmp/vexc --format /out/$f.vex || exit 1; done")
+                   "ocaml src/build.ml /tmp/vexc && cp /tmp/vexc /out/bin/vexc && for f in real together logins queries; do /tmp/vexc --format /out/$f.vex || exit 1; done")
     if built.returncode != 0:
         sys.exit(built.stdout + built.stderr)
-    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
         jobs = [(image, program, compiled, pool.submit(run, image, program, compiled))
                 for image in images for program in programs for compiled in [False, True]]
         for image, program, compiled, job in jobs:

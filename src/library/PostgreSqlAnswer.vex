@@ -22,20 +22,22 @@ from vex import SqlRowError
 from vex import String
 
 // Not importable. What the server answered so far. It says that it is ready once for each
-// thing asked, and `waits` is how many times are left. Then `is_idle` tells whether it is
-// outside a transaction, as it should be. `is_changed` is a setting that changed on the way.
+// thing asked, and `waits` is how many times are left. `state` is a letter that comes with it:
+// outside a transaction (I, 73), inside one (T, 84), or inside one that an error ended (E, 69).
+// `command` is the first word of what it did, and `is_changed` a setting that changed on the way.
 type PostgreSqlAnswer {
     columns: List<PostgreSqlDescribed>
     rows: List<Bytes>
     changed: Integer
     refused: Maybe<PostgreSqlExecuteError>
     waits: Integer
-    is_idle: Boolean
+    state: Integer
+    command: String
     is_changed: Boolean
 }
 
 function PostgreSqlAnswer.waiting(times: Integer): PostgreSqlAnswer {
-    return PostgreSqlAnswer(columns = List<PostgreSqlDescribed>(), rows = List<Bytes>(), changed = 0, refused = Maybe.None, waits = times, is_idle = Boolean.False, is_changed = Boolean.False)
+    return PostgreSqlAnswer(columns = List<PostgreSqlDescribed>(), rows = List<Bytes>(), changed = 0, refused = Maybe.None, waits = times, state = 0, command = "", is_changed = Boolean.False)
 }
 
 function (answer: PostgreSqlAnswer) with_message(message: PostgreSqlMessage): Result<PostgreSqlAnswer, PostgreSqlExecuteError> {
@@ -48,7 +50,8 @@ function (answer: PostgreSqlAnswer) with_message(message: PostgreSqlMessage): Re
                 changed = answer.changed,
                 refused = answer.refused,
                 waits = answer.waits,
-                is_idle = answer.is_idle,
+                state = answer.state,
+                command = answer.command,
                 is_changed = answer.is_changed
             ))
         }
@@ -104,7 +107,8 @@ function (answer: PostgreSqlAnswer) with_message(message: PostgreSqlMessage): Re
                 changed = answer.changed,
                 refused = answer.refused,
                 waits = answer.waits,
-                is_idle = answer.is_idle,
+                state = answer.state,
+                command = answer.command,
                 is_changed = Boolean.True
             ))
         }
@@ -120,14 +124,21 @@ function (answer: PostgreSqlAnswer) with_message(message: PostgreSqlMessage): Re
 }
 
 function (answer: PostgreSqlAnswer) described(columns: List<PostgreSqlDescribed>): PostgreSqlAnswer {
-    return PostgreSqlAnswer(columns = columns, rows = answer.rows, changed = answer.changed, refused = answer.refused, waits = answer.waits, is_idle = answer.is_idle, is_changed = answer.is_changed)
+    return PostgreSqlAnswer(columns = columns, rows = answer.rows, changed = answer.changed, refused = answer.refused, waits = answer.waits, state = answer.state, command = answer.command, is_changed = answer.is_changed)
 }
 
 // Whether the next query can use the connection: it is as the first one found it.
 function (answer: PostgreSqlAnswer) is_as_before(): Boolean {
     return match answer.is_changed {
         Boolean.True -> Boolean.False
-        Boolean.False -> answer.is_idle
+        Boolean.False -> answer.state.equals(value = 73)
+    }
+}
+
+function (answer: PostgreSqlAnswer) is_in_transaction(): Boolean {
+    return match answer.state.equals(value = 84) {
+        Boolean.True -> Boolean.True
+        Boolean.False -> answer.state.equals(value = 69)
     }
 }
 
@@ -138,7 +149,7 @@ function (answer: PostgreSqlAnswer) with_refusal(error: PostgreSqlExecuteError):
         Maybe.None -> Maybe.Some(value = error)
     }
 
-    return PostgreSqlAnswer(columns = answer.columns, rows = answer.rows, changed = answer.changed, refused = first, waits = answer.waits, is_idle = answer.is_idle, is_changed = answer.is_changed)
+    return PostgreSqlAnswer(columns = answer.columns, rows = answer.rows, changed = answer.changed, refused = first, waits = answer.waits, state = answer.state, command = answer.command, is_changed = answer.is_changed)
 }
 
 function (answer: PostgreSqlAnswer) ready(content: Bytes): PostgreSqlAnswer {
@@ -148,7 +159,11 @@ function (answer: PostgreSqlAnswer) ready(content: Bytes): PostgreSqlAnswer {
         changed = answer.changed,
         refused = answer.refused,
         waits = answer.waits.decreased(by = 1),
-        is_idle = content.equals(value = "I".to_bytes()),
+        state = match content.get(index = 0) {
+            Maybe.Some(state: Integer) -> state
+            Maybe.None -> 0
+        },
+        command = answer.command,
         is_changed = answer.is_changed
     )
 }
@@ -177,7 +192,14 @@ function (answer: PostgreSqlAnswer) completed(content: Bytes): PostgreSqlAnswer 
         Boolean.False -> 0
     }
 
-    return PostgreSqlAnswer(columns = answer.columns, rows = answer.rows, changed = changed, refused = answer.refused, waits = answer.waits, is_idle = answer.is_idle, is_changed = answer.is_changed)
+    return PostgreSqlAnswer(columns = answer.columns, rows = answer.rows, changed = changed, refused = answer.refused, waits = answer.waits, state = answer.state, command = first, is_changed = answer.is_changed)
+}
+
+// The rows, in the type of the program.
+function (answer: PostgreSqlAnswer) read<Row>(columns: List<PostgreSqlColumn>, to_row: function (cells: PostgreSqlRow): Result<Row, SqlRowError>): Result<List<Row>, PostgreSqlQueryError> {
+    variable places: List<PostgreSqlColumn> = try answer.places(columns = columns)
+
+    return answer.made(columns = places, to_row = to_row, found = List<Row>())
 }
 
 // Where the column of each field is in the rows, or why the rows do not fit.

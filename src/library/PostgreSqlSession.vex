@@ -1,0 +1,66 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import Integer
+from vex import Nothing
+from vex import PostgreSqlAnswer
+from vex import PostgreSqlBytes
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlLimit
+from vex import PostgreSqlReader
+from vex import PostgreSqlReading
+from vex import PostgreSqlRequest
+from vex import Result
+from vex import SqlQueryError
+from vex import String
+from vex import TcpConnection
+from vex import TcpError
+
+// Not importable. A connection that is open, for as long as a limit says.
+type PostgreSqlSession {
+    connection: TcpConnection
+    limit: PostgreSqlLimit
+}
+
+// A text that is sent alone, with no values: the answer to one is ready once.
+function PostgreSqlSession.command(text: String): Bytes {
+    return PostgreSqlBytes.message(kind = "Q", content = PostgreSqlBytes.text(value = text))
+}
+
+// The server is told the limit too, as this setting, when it is not the one it knows: it then
+// stops the query itself, even when the program is gone.
+async function (session: PostgreSqlSession) ask(request: PostgreSqlRequest, setting: String, limit: Integer, known: Integer): Result<PostgreSqlAnswer, PostgreSqlExecuteError> {
+    variable is_known: Boolean = limit.equals(value = known)
+    variable told: Bytes = match is_known {
+        Boolean.True -> Bytes(value = [])
+        Boolean.False -> PostgreSqlSession.command(text = "${setting} = ${limit}")
+    }
+    variable times: Integer = match is_known {
+        Boolean.True -> 1
+        Boolean.False -> 2
+    }
+    variable bytes: Bytes = told.append(value = request.to_bytes())
+
+    return match bytes.length().is_greater_than(value = 1000000000) {
+        Boolean.True -> Result.Error(value = SqlQueryError(code = "54000", reason = "The query and its values take more than 1 GB, the most that PostgreSQL accepts."))
+        Boolean.False -> await session.answer(bytes = bytes, times = times)
+    }
+}
+
+// Sends everything at once, and reads until the server was ready so many times.
+async function (session: PostgreSqlSession) answer(bytes: Bytes, times: Integer): Result<PostgreSqlAnswer, PostgreSqlExecuteError> {
+    match await session.connection.send(bytes = bytes, within = session.limit.left()) {
+        Result.Ok -> Nothing
+        Result.Error(error: TcpError) -> {
+            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+        }
+    }
+
+    variable reading: PostgreSqlReading = try await PostgreSqlReading(
+        reader = PostgreSqlReader(connection = session.connection, bytes = Bytes(value = []), next = 0, most = 1100000000),
+        answer = PostgreSqlAnswer.waiting(times = times)
+    ).finished(limit = session.limit)
+
+    return Result.Ok(value = reading.answer)
+}

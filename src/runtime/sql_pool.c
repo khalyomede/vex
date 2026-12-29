@@ -9,7 +9,10 @@
    in the order they asked, and a place left goes to the first of them at once, so a new one
    cannot take it before.
    A place is a counted block: when its task is cancelled, it is released with what the task
-   held, and what was asked on its connection may still go on, so this one is not kept. */
+   held, and what was asked on its connection may still go on, so this one is not kept.
+   The tasks of a transaction take turns on its connection: turns, made of the place that the
+   transaction took, is a pool of this one alone. It gives the connection as it is, open or not,
+   and never another one: without it, the transaction ended. */
 typedef struct { vex_TcpConnection connection; int64_t limit; } vex_SqlKept;
 struct vex_SqlPoolCell {
   int64_t places, taken;  /* a place given to a task that waits stays taken */
@@ -17,8 +20,11 @@ struct vex_SqlPoolCell {
   int64_t length, room;
   struct vex_F_sql_take *first, *last;  /* the tasks waiting for a place */
   vex_Chan gate;
+  enum { VEX_SQL_SHARED, VEX_SQL_TURNS, VEX_SQL_OVER } kind;
+  vex_TcpConnection only;  /* the one of a transaction, until it is over */
+  int64_t mark;            /* what the library says of a transaction: it only grows */
 };
-struct vex_SqlPlaceCell { vex_SqlPool pool; vex_TcpConnection connection; int64_t limit; int left; };
+struct vex_SqlPlaceCell { vex_SqlPool pool; vex_TcpConnection connection; int64_t limit; int left; vex_SqlPool turns; };
 typedef struct vex_F_sql_take {
   vex_Frame frame;
   Result_SqlPlace_Error result;
@@ -37,6 +43,7 @@ __attribute__((unused)) static vex_SqlPool vex_sql_pool_new(int64_t places) {
 static void vex_sql_pool_release(vex_SqlPool pool) {
   if (!vex_drop(pool)) return;
   for (int64_t i = 0; i < pool->length; i++) vex_tcp_release(pool->kept[i].connection);
+  if (pool->only) vex_tcp_release(pool->only);
   if (pool->kept) vex_free(pool->kept);
   vex_free(pool);
 }
@@ -94,10 +101,10 @@ static int vex_sql_take_step(vex_Frame *f) {
     return vex_chan_park(&pool->gate, 0, F->until);
   }
   struct vex_SqlPlaceCell *place = vex_alloc(sizeof *place);
-  *place = (struct vex_SqlPlaceCell){ pool, 0, 0, 0 };
+  *place = (struct vex_SqlPlaceCell){ pool, 0, 0, 0, 0 };
   while (pool->length && !place->connection) {
     vex_SqlKept kept = pool->kept[--pool->length];
-    if (vex_tcp_quiet(kept.connection)) {
+    if (pool->kind != VEX_SQL_SHARED || vex_tcp_quiet(kept.connection)) {
       place->connection = kept.connection;
       place->limit = kept.limit;
     } else vex_tcp_release(kept.connection);
@@ -106,17 +113,30 @@ static int vex_sql_take_step(vex_Frame *f) {
   F->result = (Result_SqlPlace_Error){ .ok = 1, .value = place };
   return VEX_DONE;
 }
+static void vex_sql_keep(vex_SqlPool pool, vex_TcpConnection keep, int64_t limit) {
+  if (pool->length == pool->room) {
+    pool->room = pool->room ? pool->room * 2 : 4;
+    pool->kept = pool->kept ? vex_resize(pool->kept, (size_t)pool->room * sizeof *pool->kept) : vex_alloc((size_t)pool->room * sizeof *pool->kept);
+  }
+  pool->kept[pool->length++] = (vex_SqlKept){ vex_http_share(keep), limit };
+}
+/* The transaction is over: who still holds it finds no connection there. One that is not kept
+   is cut at once, whoever holds it, so the server undoes everything and frees its locks. */
+static void vex_sql_turns_over(vex_SqlPool turns, int kept) {
+  turns->kind = VEX_SQL_OVER;
+  while (turns->length) vex_tcp_release(turns->kept[--turns->length].connection);
+  if (!kept) vex_tcp_cut(turns->only, vex_concat(1, "The connection was lost: its transaction ended."));
+  vex_tcp_release(turns->only);
+  turns->only = 0;
+  vex_sql_pool_release(turns);
+}
 static void vex_sql_place_leave(vex_SqlPlace place, vex_TcpConnection keep, int64_t limit) {
   if (place->left) return;
   vex_SqlPool pool = place->pool;
   place->left = 1;
-  if (keep) {
-    if (pool->length == pool->room) {
-      pool->room = pool->room ? pool->room * 2 : 4;
-      pool->kept = pool->kept ? vex_resize(pool->kept, (size_t)pool->room * sizeof *pool->kept) : vex_alloc((size_t)pool->room * sizeof *pool->kept);
-    }
-    pool->kept[pool->length++] = (vex_SqlKept){ vex_http_share(keep), limit };
-  }
+  if (place->turns) vex_sql_turns_over(place->turns, keep != 0);
+  place->turns = 0;
+  if (keep && pool->kind != VEX_SQL_OVER) vex_sql_keep(pool, keep, limit);
   if (place->connection) vex_tcp_release(place->connection);
   place->connection = 0;
   vex_sql_place_free(pool);
@@ -158,3 +178,20 @@ __attribute__((unused)) static int vex_SqlPlace_leave(vex_SqlPlace place, vex_Ma
   vex_sql_place_leave(place, connection.value ? *(vex_TcpConnection *)connection.value : 0, limit);
   return 0;
 }
+/* place.turns(connection =, limit =): the turns of a transaction on this connection, which are
+   over when the place is left. */
+__attribute__((unused)) static vex_SqlPool vex_SqlPlace_turns(vex_SqlPlace place, vex_TcpConnection connection, int64_t limit) {
+  vex_SqlPool turns = vex_sql_pool_new(1);
+  turns->kind = VEX_SQL_TURNS;
+  turns->only = vex_http_share(connection);
+  vex_sql_keep(turns, connection, limit);
+  if (place->turns) vex_sql_turns_over(place->turns, 0);
+  place->turns = vex_http_share(turns);
+  return turns;
+}
+/* turns.mark(value =) and turns.marked(): the largest number given, 0 before any. */
+__attribute__((unused)) static int vex_SqlPool_mark(vex_SqlPool pool, int64_t value) {
+  if (value > pool->mark) pool->mark = value;
+  return 0;
+}
+__attribute__((unused)) static int64_t vex_SqlPool_marked(vex_SqlPool pool) { return pool->mark; }

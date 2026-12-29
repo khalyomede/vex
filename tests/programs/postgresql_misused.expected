@@ -1,49 +1,81 @@
-postgresql_misused.vex:20:177
+postgresql_misused.vex:26:177
 A query needs a connection, so max_connections is at least 1, and cannot be 0.
 
-postgresql_misused.vex:21:180
+postgresql_misused.vex:27:180
 max_connections is a number written in the code, like max_connections = 10:
 it says how many connections the program opens at most, before its queries wait for one.
 
-postgresql_misused.vex:22:83
+postgresql_misused.vex:28:83
 70000 is not a port: a port is from 1 to 65535.
 
-postgresql_misused.vex:23:135
+postgresql_misused.vex:29:135
 Expected Maybe<Secret<String>>, but this is String.
 
-postgresql_misused.vex:24:42
+postgresql_misused.vex:30:42
 The call to "PostgreSqlConnection" is missing the argument "port".
 
-postgresql_misused.vex:25:176
+postgresql_misused.vex:31:176
 "PostgreSqlConnection" has no argument named "pool". Its arguments are: host, port, database, user, password, tls, max_connections.
 
-postgresql_misused.vex:27:25
+postgresql_misused.vex:33:25
 A PostgreSqlConnection has no fields to read.
 
-postgresql_misused.vex:28:28
+postgresql_misused.vex:34:28
 "good" is a PostgreSqlConnection, which cannot go inside "${...}".
 
-postgresql_misused.vex:29:25
+postgresql_misused.vex:35:25
 PostgreSqlConnection has no JSON form.
 JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
 
-postgresql_misused.vex:30:26
+postgresql_misused.vex:36:26
 PostgreSqlConnection cannot be compared, because it can hold a Tls, which cannot be compared.
 
-postgresql_misused.vex:31:33
+postgresql_misused.vex:37:33
 This call is async and is never awaited, so it never runs. Add 'await' before it.
 
-postgresql_misused.vex:32:36
+postgresql_misused.vex:38:36
 The call to "good.query" is missing the argument "within".
 
-postgresql_misused.vex:33:77
+postgresql_misused.vex:39:77
 "good.query" has no argument named "columns". Its arguments are: query, within.
 
-postgresql_misused.vex:34:62
+postgresql_misused.vex:40:62
 Expected SqlChange<...>, but this is SqlQuery<Word>.
 
-postgresql_misused.vex:35:30
+postgresql_misused.vex:41:30
 Expected Integer, but this is Result<List<Word>, PostgreSqlQueryError>.
 
-15 errors.
+postgresql_misused.vex:42:40
+PostgreSqlTransaction is not built from fields. A connection gives one to the function of its transaction: connection.transaction(within = ..., with = ...).
+
+postgresql_misused.vex:44:80
+Expected async function (transaction: PostgreSqlTransaction): Result<SqlTransactionOutcome<..., ...>, PostgreSqlTransactionError>, but this function returns Result<Integer, PostgreSqlTransactionError>.
+
+postgresql_misused.vex:48:76
+Expected async function (transaction: PostgreSqlTransaction): Result<Integer, PostgreSqlTransactionError>, but this function is not async.
+
+postgresql_misused.vex:52:33
+Expected Integer, but this is Result<Integer, PostgreSqlTransactionError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+
+postgresql_misused.vex:56:28
+Expected Integer, but this is Result<Integer, PostgreSqlTransactionError>: it can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+
+postgresql_misused.vex:57:31
+A PostgreSqlTransaction has no fields to read.
+
+postgresql_misused.vex:58:32
+A PostgreSqlTransaction has no function "mark". It has: execute(), query().
+
+postgresql_misused.vex:59:38
+A PostgreSqlTransaction has no function "commit_all". It has: execute(), query().
+
+postgresql_misused.vex:60:87
+Expected Integer, but this is String.
+
+postgresql_misused.vex:65:28
+A PostgreSqlConnection has no fields to read.
+
+25 errors.
 (does not compile)

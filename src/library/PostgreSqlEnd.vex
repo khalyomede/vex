@@ -1,0 +1,17 @@
+module vex
+
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlTransactionError
+from vex import Result
+from vex import TcpConnection
+
+// Not importable. How a transaction ended, and its connection to keep for the next queries.
+type PostgreSqlEnd {
+    result: Result<Nothing, PostgreSqlTransactionError>
+    kept: Maybe<TcpConnection>
+}
+
+function PostgreSqlEnd.failed(error: PostgreSqlTransactionError): PostgreSqlEnd {
+    return PostgreSqlEnd(result = Result.Error(value = error), kept = Maybe.None)
+}

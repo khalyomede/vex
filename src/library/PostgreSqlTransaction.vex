@@ -1,0 +1,51 @@
+module vex
+
+from vex import Boolean
+from vex import Duration
+from vex import Integer
+from vex import List
+from vex import PostgreSqlAnswer
+from vex import PostgreSqlColumn
+from vex import PostgreSqlLimit
+from vex import PostgreSqlQueryError
+from vex import PostgreSqlRequest
+from vex import PostgreSqlRow
+from vex import PostgreSqlTransactionError
+from vex import PostgreSqlTurn
+from vex import Result
+from vex import SqlChange
+from vex import SqlPool
+from vex import SqlQuery
+from vex import SqlRowError
+
+// Several queries that all happen, or none. Its tasks take turns on one connection. What its
+// turns are marked with says how it goes: 1 when a setting changed on the way, 2 when it ended
+// before its function did, 3 when it is over.
+type PostgreSqlTransaction {
+    turns: SqlPool
+    limit: PostgreSqlLimit
+}
+
+// The compiler gives the columns and to_row, as for a PostgreSqlConnection.
+async function (transaction: PostgreSqlTransaction) query<Row>(query: SqlQuery<Row>, within: Duration, columns: List<PostgreSqlColumn>, to_row: function (cells: PostgreSqlRow): Result<Row, SqlRowError>): Result<List<Row>, PostgreSqlTransactionError> {
+    variable turn: PostgreSqlTurn = PostgreSqlTurn(transaction = transaction, limit = PostgreSqlLimit.starting(within = within))
+    variable answer: PostgreSqlAnswer = try await turn.ask(request = PostgreSqlRequest(text = query.text, values = query.values, reads_rows = Boolean.True))
+
+    variable read: Result<List<Row>, PostgreSqlQueryError> = answer.read(columns = columns, to_row = to_row)
+
+    return match read {
+        Result.Ok(rows: List<Row>) -> Result.Ok(value = rows)
+        Result.Error(error: PostgreSqlQueryError) -> {
+            transaction.turns.mark(value = 2)
+
+            return Result.Error(value = error)
+        }
+    }
+}
+
+async function (transaction: PostgreSqlTransaction) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, PostgreSqlTransactionError> {
+    variable turn: PostgreSqlTurn = PostgreSqlTurn(transaction = transaction, limit = PostgreSqlLimit.starting(within = within))
+    variable answer: PostgreSqlAnswer = try await turn.ask(request = PostgreSqlRequest(text = change.text, values = change.values, reads_rows = Boolean.False))
+
+    return Result.Ok(value = answer.changed)
+}

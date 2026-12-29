@@ -1,6 +1,7 @@
 /* A server that speaks like PostgreSQL, for the tests of PostgreSqlConnection: the name of the database
    is the case it plays, in a process for each connection, with blocking sockets. Run in an empty folder,
-   it writes there the file ready once it listens: see postgresql in tests/run.sh. The client is main.vex.
+   it writes there the file ready once it listens: see postgresql in tests/run.sh. The clients are main.vex, and
+   transactions.vex, whose cases start with "begin" or "commit", or are the value that a query sends.
    tools/checks/postgresql.py runs other programs on a real PostgreSQL. */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
@@ -24,6 +25,7 @@
 static int fd, split, number; /* number: which connection to this database it is, from 1 */
 static char out[1 << 20], name[64], asked[65536];
 static size_t length;
+static char state = 'I'; /* as the server says it: in a transaction (T), in one that an error ended (E), or not (I) */
 
 static int is(const char *what) { return strcmp(name, what) == 0; }
 static int starts(const char *what) { return strncmp(name, what, strlen(what)) == 0; }
@@ -229,10 +231,46 @@ static void login(void) {
   flush();
 }
 
+/* A text sent alone. The program waits for the answer, except to a setting, which comes before something else. */
+static void commands(const char *said) {
+  if (strncmp(said, "begin", 5) == 0) {
+    if (is("begin silent")) silent();
+    if (is("begin ends")) leaves();
+    if (is("begin refused")) refuses("ERROR", "0A000", "no transactions here", 0);
+    else {
+      message('C', "BEGIN", 6);
+      message('C', "SET", 4);
+      if (!is("begin nothing")) state = 'T';
+    }
+  } else if (strcmp(said, "commit") == 0) {
+    if (is("commit silent")) silent();
+    if (is("commit ends")) leaves();
+    if (is("commit fatal")) {
+      refuses("FATAL", "57P01", "terminating connection due to administrator command", 0);
+      leaves();
+    }
+    state = 'I';
+    if (is("commit refused")) refuses("ERROR", "23505", "duplicate key, checked at the end", "books_pkey");
+    else if (is("commit undone")) message('C', "ROLLBACK", 9);
+    else message('C', "COMMIT", 7);
+  } else if (strcmp(said, "rollback") == 0) {
+    if (is("rollback silent")) silent();
+    state = 'I';
+    message('C', "ROLLBACK", 9);
+  } else {
+    message('C', "SET", 4);
+    ready(state);
+    return;
+  }
+  ready(state);
+  flush();
+}
 /* Reads what is asked up to the end (S), and keeps it as a text: the kind of each message, its texts, and
-   for the values, how many and each one. The limit is left out: it depends on the time. */
+   for the values, how many and each one. The limit is left out: it depends on the time. So does whether a
+   transaction says it again, which is only kept before its first query and its commit. */
 static void reads_query(void) {
   static char in[1 << 20];
+  static int told, again;
   size_t n;
   asked[0] = 0;
   for (;;) {
@@ -241,14 +279,20 @@ static void reads_query(void) {
     char *to = asked + have;
     size_t room = sizeof asked - have;
     if (kind == 'S') return;
-    if (kind == 'P') snprintf(to, room, "P%s ", in + 1);
+    if (kind == 'P') snprintf(to, room, "P%s ", in + 1), again = 0;
     else if (kind == 'Q') {
+      commands(in);
+      if (strncmp(in, "begin", 5) == 0) told = 0;
+      if (strncmp(in, "set local", 9) == 0 && told++) {
+        again = 1;
+        continue;
+      }
+      if (strcmp(in, "commit") == 0 && again) to += snprintf(to, room, "Qset local statement_timeout = N; ");
+      room = sizeof asked - (size_t)(to - asked);
       char *digits = in + strcspn(in, "0123456789");
-      int right = atoi(digits) > 0;
+      const char *limit = !*digits ? "" : atoi(digits) > 0 ? "N" : "0";
       *digits = 0;
-      snprintf(to, room, "Q%s%s; ", in, right ? "N" : "0");
-      message('C', "SET", 4);
-      ready('I');
+      snprintf(to, room, "Q%s%s; ", in, limit);
     } else if (kind == 'B') {
       unsigned char *b = (unsigned char *)in + 4;
       int count = b[0] << 8 | b[1];
@@ -282,11 +326,46 @@ static void answers(void) {
     message('C', is("update") ? "UPDATE 12" : "INSERT 0 3", is("update") ? 10 : 11);
   }
 }
+/* What a query of transactions.vex asks for, by its value. Whether it was one of these. */
+static int asked_for(void) {
+  static const char *const other[] = { "other" };
+  static const int text_type[] = { 25 };
+  const char *row_of[] = { "a" };
+  if (strstr(asked, "'to be refused'")) {
+    refuses("ERROR", "23505", "duplicate key", "books_pkey");
+    if (state == 'T') state = 'E';
+  } else if (strstr(asked, "'to be stopped'")) {
+    refuses("ERROR", "57014", "canceling statement due to statement timeout", 0);
+    if (state == 'T') state = 'E';
+  } else if (strstr(asked, "'to end'")) leaves();
+  else if (strstr(asked, "'to be silent'")) silent();
+  else if (strstr(asked, "'to be slow'")) {
+    usleep(150000);
+    answers();
+  } else if (strstr(asked, "'to be out'")) {
+    /* As if the transaction had ended without a word. */
+    state = 'I';
+    answers();
+  } else if (strstr(asked, "'to change a setting'")) {
+    answers();
+    message('S', "TimeZone\0Europe/Paris", 22);
+  } else if (strstr(asked, "'to have other columns'")) {
+    columns(1, other, text_type);
+    row(1, row_of);
+    message('C', "SELECT 1", 9);
+  } else return 0;
+  ready(state);
+  return 1;
+}
 static void plays(void) {
   static const char *const names[] = { "asked", "number" };
   static const int types[] = { 25, 23 };
   for (int turn = 1;; turn++) {
     reads_query();
+    if (asked_for()) {
+      flush();
+      continue;
+    }
     if (is("silent answer")) silent();
     if (is("ends")) leaves();
     if (is("slow")) usleep(100000);
@@ -350,7 +429,7 @@ static void plays(void) {
       leaves();
     } else {
       answers();
-      ready('I');
+      ready(state);
     }
     flush();
   }

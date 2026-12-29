@@ -1,0 +1,7 @@
+module vex
+
+// A transaction that is not kept: everything it did is undone. `value` is what the program
+// gives back, like why.
+type SqlRollback<RolledBack> {
+    value: RolledBack
+}

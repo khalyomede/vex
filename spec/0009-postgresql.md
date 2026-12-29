@@ -1,7 +1,7 @@
 # 0009: `PostgreSqlConnection`
 
 - **Version**: 0.4
-- **Status**: accepted. `query` and `execute` are done. The transactions wait for [the question](#questions).
+- **Status**: done
 - **Needs**: [0001](0001-dates-and-times.md), [0003](0003-tls.md), [0004](0004-tcp.md), [0005](0005-bytes-functions.md), [0007](0007-hmac.md), [0008](0008-base64.md), [0034](0034-secret.md), [0054](0054-sql-queries.md), [0068](0068-generic-unions.md)
 
 ## Why
@@ -171,13 +171,16 @@ async function (transaction: PostgreSqlTransaction) execute<Table>(change: SqlCh
 - **The function given says how the transaction ends.** `SqlCommit` keeps everything, and `SqlRollback` undoes everything. A function that says neither does not compile, so neither can be forgotten.
 - **Each holds a value of the program**, of its own type, and `transaction` gives it back. It is a [generic union](0068-generic-unions.md), so nothing has to be declared for it.
 - **An error undoes everything**, also when a `try` leaves early.
+- **Each query sees what was committed before it started**: the isolation level is `read committed`, the default of PostgreSQL. The client asks for it by name, so a setting of the server cannot change it. Two queries of a transaction can then see different rows, when another program commits between them. The documentation says so. An `isolation` argument can come later, with [default values](0013-default-values.md).
 - **The first error ends the transaction**, whatever the program does with it. What comes after gives a `SqlTransactionEndedError`, and so does a `SqlCommit`. PostgreSQL works this way, but says nothing: it answers a `commit` by undoing everything.
+- **Any error ends it**, not only those of the server: a row that does not fit its type, a query that waited too long for its turn, or one whose task was cancelled.
 - **Tasks that share a transaction take turns**, in the order they asked, since it is one connection.
 - **A `SqlRollback` always gives its value**, even when the connection is lost: everything is undone then too.
 - **`transaction` only fails with errors of the database.** An error of the program, like `IncompleteCopyError`, goes through it as the value of a `SqlRollback`, and the program gives it back after. `transaction` then needs to know nothing about the program.
 - **When the connection is lost during the commit, nobody knows whether everything was kept.** It is an error, and its documentation says so.
-- **`within` is for the whole transaction**, with the wait for a connection. Each query keeps its own limit too.
-- **A transaction that ended gives a `SqlTransactionEndedError`**, like to a task spawned inside that still holds it.
+- **`within` is for the whole transaction**, with the wait for a connection. The function runs as a task, so it is stopped where it waits. Each query keeps its own limit too.
+- **A transaction that is late or cancelled has its connection cut at once**, so that the server frees its locks. When the program is gone, the server does so by itself, with `idle_in_transaction_session_timeout`.
+- **A transaction that ended gives a `SqlTransactionEndedError`**, like when it goes out of its function inside the value it gives.
 
 Many transactions only undo on an error of the database. `commit_all` is for them: it commits as soon as the function gives a `Result.Ok`, and gives its value as it is, with no arm for a rollback that never happens.
 
@@ -188,7 +191,7 @@ async function (connection: PostgreSqlConnection) commit_all<T>(within: Duration
 
 Its documentation warns that a refusal by the program, like a book already lent, is no error of the database: what came before it is kept. `transaction` is for these.
 
-The other ways that were tried, and why they are refused, are in [DECISIONS.md](../DECISIONS.md#agreed-for-later).
+The other ways that were tried, and why they are refused, are in [DECISIONS.md](../DECISIONS.md#postgresql).
 
 ## Errors
 
@@ -237,7 +240,3 @@ The messages hold the one of the server, but never its details: PostgreSQL write
 - A transaction inside another one (`savepoint`), which would let a program go on after an error.
 - MySQL and the others.
 - A contract that both this type and [`Sqlite`](0010-sqlite.md) keep, to write code for either. They have the same functions, so it can come once someone needs it.
-
-## Questions
-
-1. **What does a transaction see of the changes of the others?** This is its isolation level. The server chooses it today, and the code does not show it. Suggestion: the client always asks for `read committed`, the default of PostgreSQL, and the documentation says so. An `isolation` argument can come later, with [default values](0013-default-values.md). It only concerns the transactions, so `query` and `execute` do not wait for it.

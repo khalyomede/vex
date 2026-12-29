@@ -1,0 +1,13 @@
+module vex
+
+from vex import Error
+from vex import String
+
+// The transaction already ended, so what was asked did not run.
+type SqlTransactionEndedError implements Error {
+    reason: String
+}
+
+function (error: SqlTransactionEndedError) message(): String {
+    return error.reason
+}

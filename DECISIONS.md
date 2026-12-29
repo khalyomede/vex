@@ -73,7 +73,7 @@ Refused:
 - **Enumerable or union** (2026-12-18): the variants of an enumerable are only names, and a union joins types that already exist. Replaced: variants holding values.
 - **One variant or type per line**. `|` and `,` are refused (2026-12-18).
 - **A union joins errors or other types, never both** (2026-12-18). It has no functions of its own, but can keep a contract when each of its types does.
-- **A union always has a name, and is declared in one place** (2026-12-29). An error added later then changes one declaration, not each signature that repeats the list. Refused, since only a function that takes another one could need them, and transactions do [without](#agreed-for-later). [Spec 0057](spec/0057-unnamed-unions.md), which asked for them, is aborted:
+- **A union always has a name, and is declared in one place** (2026-12-29). An error added later then changes one declaration, not each signature that repeats the list. Refused, since only a function that takes another one could need them, and transactions do [without](#postgresql). [Spec 0057](spec/0057-unnamed-unions.md), which asked for them, is aborted:
   - `A | B` in a `Result`: each function that calls it repeats the list, in its arms and often in its own result;
   - `union LendError extends PostgreSqlQueryError { ... }`: naming a union inside another one already does it. The word also misleads: elsewhere, a `Dog` that extends `Animal` is an `Animal`, and here it is the reverse;
   - `<T, E includes SomeError>`: a new syntax, with nothing that needs it.
@@ -335,7 +335,7 @@ All of 2026-12-28. How it works is in the [README](README.md#tcp), and [its spec
 
 ## PostgreSQL
 
-All of 2026-12-29. [Its spec](spec/0009-postgresql.md) has the rules, and the transactions, which are [for later](#agreed-for-later).
+All of 2026-12-29. [Its spec](spec/0009-postgresql.md) has the rules.
 
 - **`PostgreSqlConnection`** is the type that runs the [queries](#sql-queries), and a variable or a field that holds one is named `connection`. Its name starts like those of its errors and its transaction, `PostgreSqlQueryError` and `PostgreSqlTransaction`. Replaced: `PostgreSql` and `database`, which did not say what the value is, then `PostgreDatabaseConnection`, longer and with no "Sql" in it.
 - **The first query connects**. Refused: a step that connects, with a `Result` of its own, since a connection can be lost at any time and every query has to open it again anyway.
@@ -351,6 +351,19 @@ All of 2026-12-29. [Its spec](spec/0009-postgresql.md) has the rules, and the tr
 - **Only SCRAM-SHA-256 proves the password**, and the server must prove that it knows it too. Refused: MD5 and the password sent as it is, which a false server could use. The message says what to change.
 - **More than 1,000,000 rounds are refused.** The server chooses how many, and they block the other tasks: a false one could stop the program.
 - **The client asks how values are written** when it connects: dates in ISO, the time in UTC, every digit of a `Float`. A setting of the database then changes nothing. A text cannot change them either, but a function like `set_config` can: the documentation says so.
+- **How a transaction ends**: a function given to `transaction` ends with a `SqlCommit` or a `SqlRollback`, and each holds a value of the program. A built-in function knows nothing of the program, so `transaction` only fails with errors of the database: an error of the program goes through as the value of a `SqlRollback`, and the program gives it back after. Refused:
+  - a transaction that also fails with the errors of the program, which needed [unions with no name](#enumerables-unions-contracts-and-generics);
+  - a function whose `Result.Ok` always commits, as the only way: a refusal by the program is no error of the database, so what came before it would be kept;
+  - `begin()`, then `commit()` on the transaction: a forgotten `commit()` compiles, and `vexc --run` would undo later than a compiled program;
+  - an enumerable for the outcome: its variants hold no value, so nothing could come out of the transaction.
+- **`commit_all`** is for transactions that only undo on an error of the database: `Result.Ok` commits. Its name says so, and `transaction` stays for the others.
+- **The isolation level of a transaction is always `read committed`**, and the client asks for it by name: each query sees what was committed before it started. It is the default of PostgreSQL, so what people know. Refused: leaving it to a setting of the server, which the code would not show. An `isolation` argument can come later.
+- **The first error ends a transaction**, and a commit after it is an error. Refused: what PostgreSQL does alone, which is to undo everything without a word when it is asked to commit.
+- **The functions of a transaction give a `PostgreSqlTransactionError`**, so those of the connection never name a `SqlTransactionEndedError`, which they cannot give.
+- **Any error ends a transaction**, also those that PostgreSQL knows nothing about: a row that does not fit its type, a query that waited too long for its turn, or one whose task was cancelled. Refused: going on after them, since the program would commit without what it asked for.
+- **The function of a transaction runs as a task**, so its limit stops it anywhere it waits, not only in a query. A transaction that is late or cancelled has its connection cut at once: its locks would stop other programs.
+- **The server is told the limit of the transaction too**, with its setting `idle_in_transaction_session_timeout`, and undoes everything by itself when the program is gone. Its `transaction_timeout` says it better, but came with PostgreSQL 17.
+- **A transaction ended by a deadlock is not run again**: it is a `SqlQueryError`, whose documentation says what to do. Refused: running the function a second time in silence, since it may have done something else than queries.
 - **It is written in Vex**, on `Tcp`, except what lends the connections to the tasks. Values never change in Vex, so this part is in C and in OCaml: `SqlPool` and `SqlPlace`, which programs do not see. A cancelled task then gives its place back by itself.
 - **A program that only writes queries is not checked with the client**: `vexc` reads those files when an import names a `PostgreSql...` type or an error of a database.
 
@@ -400,15 +413,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 
 The details are in the [specs](spec/README.md). These are the choices already made:
 
-- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it, then [`PostgreSqlConnection`](#postgresql). Next are its transactions, and `Sqlite`, a type of its own. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
-- **The first error ends a transaction** (0.4, 2026-12-29), and a commit after it is an error. Refused: what PostgreSQL does alone, which is to undo everything without a word when it is asked to commit.
-- **The functions of a transaction give a `PostgreSqlTransactionError`** (0.4, 2026-12-29), so those of the connection never name a `SqlTransactionEndedError`, which they cannot give.
-- **Transactions** (0.4, 2026-12-29): a function given to `transaction` ends with a `SqlCommit` or a `SqlRollback`, and each holds a value of the program. A built-in function knows nothing of the program, so `transaction` only fails with errors of the database: an error of the program goes through as the value of a `SqlRollback`, and the program gives it back after. Refused:
-  - a transaction that also fails with the errors of the program, which needed [unions with no name](#enumerables-unions-contracts-and-generics);
-  - a function whose `Result.Ok` always commits, as the only way: a refusal by the program is no error of the database, so what came before it would be kept;
-  - `begin()`, then `commit()` on the transaction: a forgotten `commit()` compiles, and `vexc --run` would undo later than a compiled program;
-  - an enumerable for the outcome: its variants hold no value, so nothing could come out of the transaction.
-- **`commit_all`** (0.4, 2026-12-29) is for transactions that only undo on an error of the database: `Result.Ok` commits. Its name says so, and `transaction` stays for the others.
+- **Databases** (0.4, 2026-12-28): [`Tcp`](#tcp) came first, with TLS under it, then [`PostgreSqlConnection`](#postgresql). Next is `Sqlite`, a type of its own. The password check of PostgreSQL needs an XOR on `Bytes`, which is public, and PBKDF2, which [is not](#bytes). Replaced: one `Sql` type with a `SqlDriver`.
 - **Mail** (0.4, 2026-12-28): a client that only sends, in [its spec](spec/0064-mail.md). It is the last item of 0.4. Nothing waits for it, so it can move to the next version. Refused: reading a mailbox, a much larger protocol that few programs need, and a mail server.
 - **Storing passwords** (2026-12-28) is an item of its own, in [its spec](spec/0066-storing-passwords.md): it needs a function that is slow on purpose, like Argon2id. Refused: SHA-256 for this, which is made to be fast, and making bcrypt texts (2026-12-29), since bcrypt uses little memory and most versions ignore what comes after 72 bytes. Checking the bcrypt texts of a site that moves to Vex can come later, if someone needs it.
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.

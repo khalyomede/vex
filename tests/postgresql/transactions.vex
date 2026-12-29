@@ -1,0 +1,423 @@
+platform console
+
+from vex import AddressError
+from vex import Boolean
+from vex import CertificateError
+from vex import Clock
+from vex import ConnectionLostError
+from vex import ConnectionRefusedError
+from vex import Duration
+from vex import DurationUnit
+from vex import HostNotFoundError
+from vex import Integer
+from vex import InvalidResponseError
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import PostgreSqlConnection
+from vex import PostgreSqlQueryError
+from vex import PostgreSqlTransaction
+from vex import PostgreSqlTransactionError
+from vex import Result
+from vex import SqlChange
+from vex import SqlCommit
+from vex import SqlLoginError
+from vex import SqlQuery
+from vex import SqlQueryError
+from vex import SqlRollback
+from vex import SqlRowError
+from vex import SqlTransactionEndedError
+from vex import SqlTransactionOutcome
+from vex import SqlUniqueError
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import TlsProtocolError
+
+type Answer {
+    asked: String
+}
+
+type Trial {
+    within: Duration
+    query_within: Duration
+}
+
+// Only one connection, so what comes after a transaction waits for its end.
+function (trial: Trial) on(database: String): PostgreSqlConnection {
+    return PostgreSqlConnection(
+        host = "127.0.0.1",
+        port = 18340,
+        database = database,
+        user = "ada",
+        password = Maybe.None,
+        tls = Maybe.None,
+        max_connections = 1
+    )
+}
+
+function (trial: Trial) why(error: PostgreSqlTransactionError): String {
+    variable message: String = error.message()
+
+    variable kind: String = match error {
+        AddressError -> "AddressError"
+        HostNotFoundError -> "HostNotFoundError"
+        ConnectionRefusedError -> "ConnectionRefusedError"
+        CertificateError -> "CertificateError"
+        TlsProtocolError -> "TlsProtocolError"
+        InvalidResponseError -> "InvalidResponseError"
+        SqlLoginError -> "SqlLoginError"
+        SqlUniqueError -> "SqlUniqueError"
+        SqlQueryError -> "SqlQueryError"
+        SqlRowError -> "SqlRowError"
+        SqlTransactionEndedError -> "SqlTransactionEndedError"
+        ConnectionLostError -> "ConnectionLostError"
+        TimeoutError -> "TimeoutError"
+    }
+
+    return "${kind}: ${message}"
+}
+
+// What the server answers to a query that sends this value, which says what to play.
+async function (trial: Trial) asks(transaction: PostgreSqlTransaction, value: String): String {
+    variable query: SqlQuery<Answer> = SqlQuery.from_text(sql = "select $1", values = [value])
+
+    return match await transaction.query(query = query, within = trial.query_within) {
+        Result.Ok(rows: List<Answer>) -> match rows.first() {
+            Maybe.Some(row: Answer) -> row.asked
+            Maybe.None -> "no row"
+        }
+        Result.Error(error: PostgreSqlTransactionError) -> trial.why(error = error)
+    }
+}
+
+// Says what each one gave, and how many there were. Goes on after an error, as a program
+// should not.
+async function (trial: Trial) steps(transaction: PostgreSqlTransaction, values: List<String>, done: Integer): Integer {
+    variable value: String = match values.get(index = done) {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> {
+            return done
+        }
+    }
+
+    variable answer: String = await trial.asks(transaction = transaction, value = value)
+
+    match await Output.log(message = "    ${value}: ${answer}") {
+        Result.Ok -> Nothing
+        Result.Error -> Nothing
+    }
+
+    variable next: Integer = match done.plus(value = 1) {
+        Result.Ok(next: Integer) -> next
+        Result.Error -> done
+    }
+
+    return again await trial.steps(transaction = transaction, values = values, done = next)
+}
+
+function (trial: Trial) shown(outcome: Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError>): String {
+    return match outcome {
+        Result.Ok(end: SqlTransactionOutcome<Integer, String>) -> match end {
+            SqlCommit -> "kept, with ${end.value}"
+            SqlRollback -> "undone, with ${end.value}"
+        }
+        Result.Error(error: PostgreSqlTransactionError) -> trial.why(error = error)
+    }
+}
+
+// What the server got since its last answer: the end of the transaction is there, unless this
+// is another connection.
+async function (trial: Trial) after(connection: PostgreSqlConnection): String {
+    variable query: SqlQuery<Answer> = SqlQuery.from_text(sql = "select 1", values = [])
+
+    return match await connection.query(query = query, within = Duration(value = 20, unit = DurationUnit.Seconds)) {
+        Result.Ok(rows: List<Answer>) -> match rows.first() {
+            Maybe.Some(row: Answer) -> row.asked
+            Maybe.None -> "no row"
+        }
+        Result.Error(error: PostgreSqlQueryError) -> error.message()
+    }
+}
+
+async function (trial: Trial) plays(database: String, values: List<String>, commits: Boolean): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = database)
+
+    try await Output.log(message = database)
+
+    variable outcome: Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError> = await connection.transaction(
+        within = trial.within,
+        with = async function (transaction: PostgreSqlTransaction): Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError> {
+            variable count: Integer = await trial.steps(transaction = transaction, values = values, done = 0)
+
+            return match commits {
+                Boolean.True -> Result.Ok(value = SqlCommit(value = count))
+                Boolean.False -> Result.Ok(value = SqlRollback(value = "a reason"))
+            }
+        }
+    )
+
+    variable said: String = trial.shown(outcome = outcome)
+    variable after: String = await trial.after(connection = connection)
+
+    try await Output.log(message = "    ${said}")
+
+    return await Output.log(message = "    then: ${after}")
+}
+
+// commit_all, which a try leaves early.
+async function (trial: Trial) all(value: String): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = "all")
+
+    variable all: Result<Integer, PostgreSqlTransactionError> = await connection.commit_all(
+        within = trial.within,
+        with = async function (transaction: PostgreSqlTransaction): Result<Integer, PostgreSqlTransactionError> {
+            variable change: SqlChange<Nothing> = SqlChange.from_text(sql = "a change of $1", values = [value])
+            variable first: Integer = try await transaction.execute(change = change, within = trial.query_within)
+            variable second: Integer = try await transaction.execute(change = change, within = trial.query_within)
+
+            return Result.Ok(value = second)
+        }
+    )
+
+    variable said: String = match all {
+        Result.Ok(count: Integer) -> "kept, ${count} changed"
+        Result.Error(error: PostgreSqlTransactionError) -> trial.why(error = error)
+    }
+
+    variable after: String = await trial.after(connection = connection)
+
+    try await Output.log(message = "commit_all: ${value}")
+    try await Output.log(message = "    ${said}")
+
+    return await Output.log(message = "    then: ${after}")
+}
+
+// Tasks that share a transaction, each with a query. The second one can have a short limit.
+async function (trial: Trial) shared(name: String, value: String, second: Trial): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = name)
+
+    variable outcome: Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError> = await connection.transaction(
+        within = trial.within,
+        with = async function (transaction: PostgreSqlTransaction): Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError> {
+            variable tasks: List<Task<String>> = [
+                spawn trial.asks(transaction = transaction, value = value),
+                spawn second.asks(transaction = transaction, value = "second"),
+                spawn trial.asks(transaction = transaction, value = "third")
+            ]
+
+            variable answers: List<String> = await tasks.all()
+            variable said: String = answers.join(separator = " | ")
+
+            return match await Output.log(message = "${name}: ${said}") {
+                Result.Ok -> Result.Ok(value = SqlCommit(value = 3))
+                Result.Error -> Result.Ok(value = SqlRollback(value = "no output"))
+            }
+        }
+    )
+
+    variable said: String = trial.shown(outcome = outcome)
+    variable after: String = await trial.after(connection = connection)
+
+    try await Output.log(message = "    ${said}")
+
+    return await Output.log(message = "    then: ${after}")
+}
+
+// A query whose task is cancelled: the program asks for a commit all the same.
+async function (trial: Trial) cancelled_query(): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = "a cancelled query")
+
+    variable outcome: Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError> = await connection.transaction(
+        within = trial.within,
+        with = async function (transaction: PostgreSqlTransaction): Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError> {
+            variable asking: Task<String> = spawn trial.asks(transaction = transaction, value = "to be slow")
+
+            variable first: String = match await asking(within = Duration(value = 20, unit = DurationUnit.Milliseconds)) {
+                Result.Ok(answer: String) -> answer
+                Result.Error -> "cancelled"
+            }
+
+            variable second: String = await trial.asks(transaction = transaction, value = "second")
+
+            return match await Output.log(message = "a cancelled query: ${first} | ${second}") {
+                Result.Ok -> Result.Ok(value = SqlCommit(value = 2))
+                Result.Error -> Result.Ok(value = SqlRollback(value = "no output"))
+            }
+        }
+    )
+
+    variable said: String = trial.shown(outcome = outcome)
+    variable after: String = await trial.after(connection = connection)
+
+    try await Output.log(message = "    ${said}")
+
+    return await Output.log(message = "    then: ${after}")
+}
+
+// A transaction whose function takes too long, without a query.
+async function (trial: Trial) too_long(): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = "too long")
+
+    variable outcome: Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError> = await connection.transaction(
+        within = Duration(value = 50, unit = DurationUnit.Milliseconds),
+        with = async function (transaction: PostgreSqlTransaction): Result<SqlTransactionOutcome<Integer, String>, PostgreSqlTransactionError> {
+            variable first: String = await trial.asks(transaction = transaction, value = "first")
+
+            await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Seconds))
+
+            return Result.Ok(value = SqlRollback(value = first))
+        }
+    )
+
+    variable said: String = trial.shown(outcome = outcome)
+    variable after: String = await trial.after(connection = connection)
+
+    try await Output.log(message = "too long")
+    try await Output.log(message = "    ${said}")
+
+    return await Output.log(message = "    then: ${after}")
+}
+
+async function (trial: Trial) slow_transaction(connection: PostgreSqlConnection): String {
+    return match await connection.commit_all(
+        within = trial.within,
+        with = async function (transaction: PostgreSqlTransaction): Result<String, PostgreSqlTransactionError> {
+            variable first: String = await trial.asks(transaction = transaction, value = "first")
+
+            await Clock.sleep(duration = Duration(value = 10, unit = DurationUnit.Seconds))
+
+            return Result.Ok(value = first)
+        }
+    ) {
+        Result.Ok(said: String) -> said
+        Result.Error(error: PostgreSqlTransactionError) -> trial.why(error = error)
+    }
+}
+
+// The task of the transaction itself is cancelled: its connection is cut.
+async function (trial: Trial) cancelled(): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = "a cancelled transaction")
+    variable running: Task<String> = spawn trial.slow_transaction(connection = connection)
+
+    variable said: String = match await running(within = Duration(value = 50, unit = DurationUnit.Milliseconds)) {
+        Result.Ok(said: String) -> said
+        Result.Error -> "cancelled"
+    }
+
+    variable after: String = await trial.after(connection = connection)
+
+    try await Output.log(message = "a cancelled transaction")
+    try await Output.log(message = "    ${said}")
+
+    return await Output.log(message = "    then: ${after}")
+}
+
+// The transaction goes out of its function, which nobody should do.
+async function (trial: Trial) escaped(): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = "escaped")
+
+    variable out: Result<PostgreSqlTransaction, PostgreSqlTransactionError> = await connection.commit_all(
+        within = trial.within,
+        with = async function (transaction: PostgreSqlTransaction): Result<PostgreSqlTransaction, PostgreSqlTransactionError> {
+            return Result.Ok(value = transaction)
+        }
+    )
+
+    variable said: String = match out {
+        Result.Ok(transaction: PostgreSqlTransaction) -> await trial.asks(transaction = transaction, value = "first")
+        Result.Error(error: PostgreSqlTransactionError) -> trial.why(error = error)
+    }
+
+    variable after: String = await trial.after(connection = connection)
+
+    try await Output.log(message = "a transaction used after its end")
+    try await Output.log(message = "    ${said}")
+
+    return await Output.log(message = "    then: ${after}")
+}
+
+// A query of the connection waits for another one, and the transaction has the only one.
+async function (trial: Trial) outside(): Result<Nothing, OutputError> {
+    variable connection: PostgreSqlConnection = trial.on(database = "outside")
+    variable query: SqlQuery<Answer> = SqlQuery.from_text(sql = "select 1", values = [])
+
+    variable outcome: Result<String, PostgreSqlTransactionError> = await connection.commit_all(
+        within = trial.within,
+        with = async function (transaction: PostgreSqlTransaction): Result<String, PostgreSqlTransactionError> {
+            return match await connection.query(query = query, within = Duration(value = 30, unit = DurationUnit.Milliseconds)) {
+                Result.Ok -> Result.Ok(value = "answered")
+                Result.Error(error: PostgreSqlQueryError) -> Result.Ok(value = error.message())
+            }
+        }
+    )
+
+    variable said: String = match outcome {
+        Result.Ok(said: String) -> "kept, after ${said}"
+        Result.Error(error: PostgreSqlTransactionError) -> trial.why(error = error)
+    }
+
+    variable after: String = await trial.after(connection = connection)
+
+    try await Output.log(message = "a query outside, with one connection")
+    try await Output.log(message = "    ${said}")
+
+    return await Output.log(message = "    then: ${after}")
+}
+
+async function (trial: Trial) run(): Result<Nothing, OutputError> {
+    variable short: Trial = Trial(within = Duration(value = 20, unit = DurationUnit.Seconds), query_within = Duration(value = 40, unit = DurationUnit.Milliseconds))
+    variable soon: Trial = Trial(within = Duration(value = 500, unit = DurationUnit.Milliseconds), query_within = Duration(value = 20, unit = DurationUnit.Seconds))
+
+    try await trial.plays(database = "a transaction", values = ["first", "second"], commits = Boolean.True)
+    try await trial.plays(database = "a transaction", values = ["first", "second"], commits = Boolean.False)
+    try await trial.plays(database = "split", values = ["first"], commits = Boolean.True)
+    try await trial.plays(database = "empty", values = List<String>(), commits = Boolean.True)
+
+    // What starts it goes wrong.
+    try await trial.plays(database = "begin refused", values = ["first"], commits = Boolean.True)
+    try await trial.plays(database = "begin nothing", values = ["first"], commits = Boolean.True)
+    try await trial.plays(database = "begin ends", values = ["first"], commits = Boolean.True)
+    try await soon.plays(database = "begin silent", values = ["first"], commits = Boolean.True)
+
+    // A query goes wrong, and the program goes on.
+    try await trial.plays(database = "a query", values = ["to be refused", "second"], commits = Boolean.True)
+    try await trial.plays(database = "a query", values = ["to be refused", "second"], commits = Boolean.False)
+    try await trial.plays(database = "a query", values = ["first", "to be stopped"], commits = Boolean.True)
+    try await trial.plays(database = "a query", values = ["to have other columns", "second"], commits = Boolean.True)
+    try await trial.plays(database = "a query", values = ["to end", "second"], commits = Boolean.True)
+    try await trial.plays(database = "a query", values = ["to end", "second"], commits = Boolean.False)
+    try await trial.plays(database = "a query", values = ["to be out", "second"], commits = Boolean.True)
+    try await trial.plays(database = "a query", values = ["to change a setting", "second"], commits = Boolean.True)
+    try await short.plays(database = "a query", values = ["to be silent", "second"], commits = Boolean.True)
+    try await short.plays(database = "a query", values = ["to be silent"], commits = Boolean.False)
+    try await soon.plays(database = "a query", values = ["to be silent"], commits = Boolean.True)
+
+    // Its end goes wrong.
+    try await trial.plays(database = "commit refused", values = ["first"], commits = Boolean.True)
+    try await trial.plays(database = "commit undone", values = ["first"], commits = Boolean.True)
+    try await trial.plays(database = "commit ends", values = ["first"], commits = Boolean.True)
+    try await trial.plays(database = "commit fatal", values = ["first"], commits = Boolean.True)
+    try await soon.plays(database = "commit silent", values = ["first"], commits = Boolean.True)
+    try await soon.plays(database = "rollback silent", values = ["first"], commits = Boolean.False)
+    try await trial.all(value = "first")
+    try await trial.all(value = "to be refused")
+
+    // Tasks.
+    try await trial.shared(name = "shared", value = "to be slow", second = trial)
+    try await trial.shared(name = "shared, one does not wait enough", value = "to be slow", second = Trial(within = Duration(value = 20, unit = DurationUnit.Seconds), query_within = Duration(value = 20, unit = DurationUnit.Milliseconds)))
+    try await trial.shared(name = "shared, the first is refused", value = "to be refused", second = trial)
+    try await trial.cancelled_query()
+    try await trial.too_long()
+    try await trial.cancelled()
+    try await trial.escaped()
+
+    return await trial.outside()
+}
+
+return match await Trial(within = Duration(value = 30, unit = DurationUnit.Seconds), query_within = Duration(value = 20, unit = DurationUnit.Seconds)).run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

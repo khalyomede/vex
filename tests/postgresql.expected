@@ -60,3 +60,142 @@ TLS with more before it: TlsProtocolError: Something came from the server before
 exit 0
 values alive at the end: 0
 == main.vex, with vexc --run: what it says that is not the same ==
+== transactions.vex ==
+a transaction
+    first: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'first' D E 
+    second: Pselect $1 B1 'second' D E 
+    kept, with 2
+    then: Qset local statement_timeout = N; Qcommit; Qset statement_timeout = N; Pselect 1 B0 D E 
+a transaction
+    first: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'first' D E 
+    second: Pselect $1 B1 'second' D E 
+    undone, with a reason
+    then: Qrollback; Qset statement_timeout = N; Pselect 1 B0 D E 
+split
+    first: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'first' D E 
+    kept, with 1
+    then: Qset local statement_timeout = N; Qcommit; Qset statement_timeout = N; Pselect 1 B0 D E 
+empty
+    kept, with 0
+    then: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Qcommit; Qset statement_timeout = N; Pselect 1 B0 D E 
+begin refused
+    SqlQueryError: no transactions here
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+begin nothing
+    InvalidResponseError: What answers there is not a PostgreSQL server, or it does not keep to its protocol.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+begin ends
+    ConnectionLostError: The connection was lost: the database ended it.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+begin silent
+    TimeoutError: The transaction did not end within 500 milliseconds, so everything is undone.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    to be refused: SqlUniqueError: duplicate key
+    second: SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+    then: Qrollback; Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    to be refused: SqlUniqueError: duplicate key
+    second: SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    undone, with a reason
+    then: Qrollback; Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    first: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'first' D E 
+    to be stopped: SqlQueryError: canceling statement due to statement timeout
+    SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+    then: Qrollback; Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    to have other columns: SqlRowError: The rows have no column asked, which the type they are read into has.
+    second: SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+    then: Qrollback; Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    to end: ConnectionLostError: The connection was lost: the database ended it.
+    second: SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    to end: ConnectionLostError: The connection was lost: the database ended it.
+    second: SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    undone, with a reason
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    to be out: SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    second: SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    to change a setting: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'to change a setting' D E 
+    second: Pselect $1 B1 'second' D E 
+    kept, with 2
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    to be silent: TimeoutError: The query did not end within 40 milliseconds, so the transaction is undone.
+    second: SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    to be silent: TimeoutError: The query did not end within 40 milliseconds, so the transaction is undone.
+    undone, with a reason
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+a query
+    TimeoutError: The transaction did not end within 500 milliseconds, so everything is undone.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+commit refused
+    first: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'first' D E 
+    SqlUniqueError: duplicate key, checked at the end
+    then: Qset local statement_timeout = N; Qcommit; Qset statement_timeout = N; Pselect 1 B0 D E 
+commit undone
+    first: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'first' D E 
+    SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+    then: Qset local statement_timeout = N; Qcommit; Qset statement_timeout = N; Pselect 1 B0 D E 
+commit ends
+    first: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'first' D E 
+    ConnectionLostError: The connection was lost: the database ended it. The transaction was being committed, so it may be kept.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+commit fatal
+    first: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'first' D E 
+    ConnectionLostError: The connection was lost, since the database ended it: terminating connection due to administrator command. The transaction was being committed, so it may be kept.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+commit silent
+    first: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'first' D E 
+    TimeoutError: The transaction did not end within 500 milliseconds. It was being committed, so it may be kept.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+rollback silent
+    first: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'first' D E 
+    undone, with a reason
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+commit_all: first
+    kept, 3 changed
+    then: Qset local statement_timeout = N; Qcommit; Qset statement_timeout = N; Pselect 1 B0 D E 
+commit_all: to be refused
+    SqlUniqueError: duplicate key
+    then: Qrollback; Qset statement_timeout = N; Pselect 1 B0 D E 
+shared: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'to be slow' D E  | Pselect $1 B1 'second' D E  | Pselect $1 B1 'third' D E 
+    kept, with 3
+    then: Qset local statement_timeout = N; Qcommit; Qset statement_timeout = N; Pselect 1 B0 D E 
+shared, one does not wait enough: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Pselect $1 B1 'to be slow' D E  | TimeoutError: Other tasks used the transaction for 20 milliseconds, so this did not run, and the transaction is undone. | SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+    then: Qrollback; Qset statement_timeout = N; Pselect 1 B0 D E 
+shared, the first is refused: SqlUniqueError: duplicate key | SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it. | SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+    then: Qrollback; Qset statement_timeout = N; Pselect 1 B0 D E 
+a cancelled query: cancelled | SqlTransactionEndedError: An error or a cancelled query already ended the transaction, so nothing more runs in it.
+    SqlTransactionEndedError: An error or a cancelled query ended the transaction before its commit, so everything is undone.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+too long
+    TimeoutError: The transaction did not end within 50 milliseconds, so everything is undone.
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+a cancelled transaction
+    cancelled
+    then: Qset statement_timeout = N; Pselect 1 B0 D E 
+a transaction used after its end
+    SqlTransactionEndedError: The transaction is over, so nothing more runs in it.
+    then: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Qcommit; Qset statement_timeout = N; Pselect 1 B0 D E 
+a query outside, with one connection
+    kept, after Every connection to the database stayed in use for 30 milliseconds.
+    then: Qbegin isolation level read committed; set local idle_in_transaction_session_timeout = N; Qset local statement_timeout = N; Qcommit; Qset statement_timeout = N; Pselect 1 B0 D E 
+exit 0
+values alive at the end: 0
+== transactions.vex, with vexc --run: what it says that is not the same ==

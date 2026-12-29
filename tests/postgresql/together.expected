@@ -1,0 +1,29 @@
+change: The connection was lost, since the database ended it: terminating connection due to administrator command. The change may have been made.
+settings: kept, read committed, the server knows both limits: true true
+settings after it: [{"word":"0"}]
+outside, before the commit: books: 
+isolated: kept, the same query found 1 then 2
+outside, after it: books: inside 1, outside 2
+a rollback: undone, 2 were deleted
+change: table "undone" does not exist
+a rollback: books: inside 1, outside 2
+a row that is there: SqlUniqueError of books_pkey: duplicate key value violates unique constraint "books_pkey"
+a rule checked at the commit: SqlUniqueError of books_year_key: duplicate key value violates unique constraint "books_year_key"
+no table: SqlQueryError 42P01: relation "nowhere" does not exist
+a slow query: TimeoutError: The change did not end within 200 milliseconds, so the transaction is undone.
+a slow transaction: TimeoutError: The transaction did not end within 200 milliseconds, so everything is undone.
+the server leaves: ConnectionLostError: The connection was lost, since the database ended it: terminating connection due to administrator command.
+after these errors: transactions still open: [{"number":0}]
+after these errors: books: inside 1, outside 2
+too long: TimeoutError: The transaction did not end within 500 milliseconds, so everything is undone.
+too long: the row it had locked is free soon after: true
+a cancelled task: cancelled
+a cancelled task: the row it had locked is free soon after: true
+after both: transactions still open: [{"number":0}]
+a deadlock: 1 kept, the other: SqlQueryError 40P01: deadlock detected
+set local time zone: kept, [{"moment":"2026-12-29T10:00:00Z"}]
+set local datestyle: SqlRowError: The column day has a value that no Date has, like infinity, or a year out of 1 to 9999.
+after them: [{"day":"2026-12-29"}]
+40 at once: kept, added: [{"number":80}]
+exit 0
+alive 0

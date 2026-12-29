@@ -1,34 +1,32 @@
 module vex
 
-from vex import AddressError
 from vex import Boolean
 from vex import Bytes
 from vex import CertificateError
 from vex import ConnectionBusyError
 from vex import ConnectionLostError
-from vex import ConnectionRefusedError
-from vex import HostNotFoundError
 from vex import Integer
-from vex import InvalidResponseError
 from vex import Maybe
 from vex import Nothing
 from vex import PostgreSqlAnswer
 from vex import PostgreSqlBytes
 from vex import PostgreSqlConnection
 from vex import PostgreSqlDone
+from vex import PostgreSqlEnd
+from vex import PostgreSqlEnding
 from vex import PostgreSqlExecuteError
 from vex import PostgreSqlFailure
 from vex import PostgreSqlLimit
 from vex import PostgreSqlLogin
 from vex import PostgreSqlReader
-from vex import PostgreSqlReading
 from vex import PostgreSqlRequest
+from vex import PostgreSqlSession
+from vex import PostgreSqlTransaction
+from vex import PostgreSqlTransactionError
 from vex import Result
-from vex import SqlLoginError
 from vex import SqlPlace
-from vex import SqlQueryError
-from vex import SqlUniqueError
 from vex import String
+from vex import Task
 from vex import Tcp
 from vex import TcpConnection
 from vex import TcpError
@@ -55,65 +53,103 @@ async function (client: PostgreSqlClient) ask(request: PostgreSqlRequest): Resul
 }
 
 async function (client: PostgreSqlClient) ask_on(place: SqlPlace, request: PostgreSqlRequest): PostgreSqlDone {
-    variable session: TcpConnection = match place.connection() {
-        Maybe.Some(kept: TcpConnection) -> kept
-        Maybe.None -> match await client.open() {
-            Result.Ok(opened: TcpConnection) -> opened
-            Result.Error(error: PostgreSqlExecuteError) -> {
-                return PostgreSqlDone.failed(error = client.not_open(error = error))
-            }
+    variable connection: TcpConnection = match await client.connected(place = place) {
+        Result.Ok(connection: TcpConnection) -> connection
+        Result.Error(error: PostgreSqlExecuteError) -> {
+            return PostgreSqlDone.failed(error = error)
         }
     }
     variable limit: Integer = client.limit.milliseconds()
-    variable known: Boolean = place.limit().equals(value = limit)
-    variable reading: PostgreSqlReading = match await client.answered(session = session, request = request, limit = limit, known = known) {
-        Result.Ok(reading: PostgreSqlReading) -> reading
+    variable session: PostgreSqlSession = PostgreSqlSession(connection = connection, limit = client.limit)
+    variable answer: PostgreSqlAnswer = match await session.ask(request = request, setting = "set statement_timeout", limit = limit, known = place.limit()) {
+        Result.Ok(answer: PostgreSqlAnswer) -> answer
         Result.Error(error: PostgreSqlExecuteError) -> {
             return PostgreSqlDone.failed(error = client.not_answered(error = error, request = request))
         }
     }
-    variable kept: Maybe<TcpConnection> = match reading.answer.is_as_before() {
-        Boolean.True -> Maybe.Some(value = session)
+    variable kept: Maybe<TcpConnection> = match answer.is_as_before() {
+        Boolean.True -> Maybe.Some(value = connection)
         Boolean.False -> Maybe.None
     }
 
-    return match reading.answer.refused {
+    return match answer.refused {
         Maybe.Some(error: PostgreSqlExecuteError) -> PostgreSqlDone(answer = Result.Error(value = client.not_answered(error = error, request = request)), kept = kept, limit = limit)
-        Maybe.None -> PostgreSqlDone(answer = Result.Ok(value = reading.answer), kept = kept, limit = limit)
+        Maybe.None -> PostgreSqlDone(answer = Result.Ok(value = answer), kept = kept, limit = limit)
     }
 }
 
-// The server is told the limit too, when it is not the one it knows: it then stops the query
-// itself, even when the program is gone.
-async function (client: PostgreSqlClient) answered(session: TcpConnection, request: PostgreSqlRequest, limit: Integer, known: Boolean): Result<PostgreSqlReading, PostgreSqlExecuteError> {
-    variable told: Bytes = match known {
-        Boolean.True -> Bytes(value = [])
-        Boolean.False -> PostgreSqlBytes.message(kind = "Q", content = PostgreSqlBytes.text(value = "set statement_timeout = ${limit}"))
-    }
-    variable bytes: Bytes = told.append(value = request.to_bytes())
-    variable answers: Integer = match known {
-        Boolean.True -> 1
-        Boolean.False -> 2
-    }
+// The function given runs as a task, so that it stops when the time is over. `commits` says
+// whether what it gave asks for a commit.
+async function (client: PostgreSqlClient) transaction<Given>(with: async function (transaction: PostgreSqlTransaction): Result<Given, PostgreSqlTransactionError>, commits: function (given: Result<Given, PostgreSqlTransactionError>): Boolean): Result<Given, PostgreSqlTransactionError> {
+    variable place: SqlPlace = try await client.connection.pool.take(within = client.limit.within)
+    variable connection: TcpConnection = match await client.connected(place = place) {
+        Result.Ok(connection: TcpConnection) -> connection
+        Result.Error(error: PostgreSqlExecuteError) -> {
+            place.leave(connection = Maybe.None, limit = 0)
 
-    match bytes.length().is_greater_than(value = 1000000000) {
-        Boolean.True -> {
-            return Result.Error(value = SqlQueryError(code = "54000", reason = "The query and its values take more than 1 GB, the most that PostgreSQL accepts."))
+            return Result.Error(value = error)
         }
-        Boolean.False -> Nothing
     }
+    variable transaction: PostgreSqlTransaction = PostgreSqlTransaction(turns = place.turns(connection = connection, limit = place.limit()), limit = client.limit)
 
-    match await session.send(bytes = bytes, within = client.limit.left()) {
+    match await client.begun(connection = connection) {
         Result.Ok -> Nothing
-        Result.Error(error: TcpError) -> {
-            return Result.Error(value = PostgreSqlLimit.failed(error = error))
+        Result.Error(error: PostgreSqlExecuteError) -> {
+            place.leave(connection = Maybe.None, limit = 0)
+
+            return Result.Error(value = error)
         }
     }
 
-    return await PostgreSqlReading(
-        reader = PostgreSqlReader(connection = session, bytes = Bytes(value = []), next = 0, most = 1100000000),
-        answer = PostgreSqlAnswer.waiting(times = answers)
-    ).finished(limit = client.limit)
+    variable running: Task<Result<Given, PostgreSqlTransactionError>> = spawn with(transaction = transaction)
+    variable given: Result<Given, PostgreSqlTransactionError> = match await running(within = client.limit.left()) {
+        Result.Ok(given: Result<Given, PostgreSqlTransactionError>) -> given
+        Result.Error -> Result.Error(value = client.limit.transaction_late())
+    }
+    variable end: PostgreSqlEnd = await PostgreSqlEnding(transaction = transaction).finished(commits = commits(given = given))
+
+    place.leave(connection = end.kept, limit = place.limit())
+
+    return match end.result {
+        Result.Ok -> given
+        Result.Error(error: PostgreSqlTransactionError) -> Result.Error(value = error)
+    }
+}
+
+// The level is named, so that a setting of the server does not choose it. The server also ends
+// a transaction that asks nothing for so long, when the program is gone.
+async function (client: PostgreSqlClient) begun(connection: TcpConnection): Result<Nothing, PostgreSqlExecuteError> {
+    variable limit: Integer = client.limit.milliseconds()
+    variable begin: Bytes = PostgreSqlSession.command(text = "begin isolation level read committed; set local idle_in_transaction_session_timeout = ${limit}")
+    variable answer: PostgreSqlAnswer = match await PostgreSqlSession(connection = connection, limit = client.limit).answer(bytes = begin, times = 1) {
+        Result.Ok(answer: PostgreSqlAnswer) -> answer
+        Result.Error(error: PostgreSqlExecuteError) -> {
+            return match error {
+                TimeoutError -> Result.Error(value = client.limit.transaction_late())
+                ConnectionLostError -> Result.Error(value = error)
+                PostgreSqlFailure -> Result.Error(value = error)
+            }
+        }
+    }
+
+    return match answer.refused {
+        Maybe.Some(error: PostgreSqlExecuteError) -> Result.Error(value = error)
+        Maybe.None -> match answer.is_in_transaction() {
+            Boolean.True -> Result.Ok
+            Boolean.False -> Result.Error(value = PostgreSqlReader.invalid())
+        }
+    }
+}
+
+// The connection of this place, or a new one.
+async function (client: PostgreSqlClient) connected(place: SqlPlace): Result<TcpConnection, PostgreSqlExecuteError> {
+    return match place.connection() {
+        Maybe.Some(kept: TcpConnection) -> Result.Ok(value = kept)
+        Maybe.None -> match await client.open() {
+            Result.Ok(opened: TcpConnection) -> Result.Ok(value = opened)
+            Result.Error(error: PostgreSqlExecuteError) -> Result.Error(value = client.not_open(error = error))
+        }
+    }
 }
 
 async function (client: PostgreSqlClient) open(): Result<TcpConnection, PostgreSqlExecuteError> {
@@ -210,26 +246,9 @@ function (client: PostgreSqlClient) not_answered(error: PostgreSqlExecuteError, 
                 yield ConnectionLostError(message = "${why} The change may have been made.")
             }
         }
-        PostgreSqlFailure -> match client.was_stopped(error = error) {
+        PostgreSqlFailure -> match client.limit.stopped(error = error) {
             Boolean.True -> late
             Boolean.False -> error
         }
-    }
-}
-
-function (client: PostgreSqlClient) was_stopped(error: PostgreSqlFailure): Boolean {
-    return match error {
-        SqlQueryError -> match error.code.equals(value = "57014") {
-            Boolean.True -> client.limit.is_over()
-            Boolean.False -> Boolean.False
-        }
-        AddressError -> Boolean.False
-        HostNotFoundError -> Boolean.False
-        ConnectionRefusedError -> Boolean.False
-        CertificateError -> Boolean.False
-        TlsProtocolError -> Boolean.False
-        InvalidResponseError -> Boolean.False
-        SqlLoginError -> Boolean.False
-        SqlUniqueError -> Boolean.False
     }
 }

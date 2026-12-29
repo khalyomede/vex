@@ -96,10 +96,10 @@
 #                                  tls)
 #   tests/tcp                      connections of a Tcp to a server that plays each case, by the
 #                                  program main.vex, compiled and run (see tcp)
-#   tests/postgresql               queries to a server that plays each case, by the program
-#                                  main.vex, compiled and run (see postgresql). The other
-#                                  programs there need a real PostgreSQL, and are run by
-#                                  tools/checks/postgresql.py
+#   tests/postgresql               queries to a server that plays each case, by the programs
+#                                  main.vex and transactions.vex, compiled and run (see
+#                                  postgresql). The other programs there need a real
+#                                  PostgreSQL, and are run by tools/checks/postgresql.py
 #   tests/sql                      not run here: tools/checks/sql.py runs the queries of
 #                                  tests/programs/sql_queries_ok.vex on a real PostgreSQL
 #   README.md                      its samples, which must compile ("readme samples"): see
@@ -669,7 +669,9 @@ check "tcp" "$root/tests/tcp.expected" "$work/tcp" main.vex tcp
 postgresql() {
   cd "$1" || return
   cc -Wall -Werror -o server server.c -lcrypto 2>&1 &
-  vexc "$2" 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o main main.c -pthread -lssl -lcrypto -lm 2>&1 | grep error
+  for name in main transactions; do
+    (vexc $name.vex 2>&1 && cc -std=gnu11 -O2 $VEX_CFLAGS -o $name $name.c -pthread -lssl -lcrypto -lm 2>&1 | grep error) &
+  done
   wait
   mkdir asked && cd asked || return
   timeout 100 ../server &
@@ -677,6 +679,7 @@ postgresql() {
   tries=0
   while [ ! -f ready ] && [ $tries -lt 200 ]; do sleep 0.05; tries=$((tries + 1)); done
   both_ways main
+  both_ways transactions
   kill "$server"
 }
 copied "$root/tests/postgresql/" "$work/postgresql"

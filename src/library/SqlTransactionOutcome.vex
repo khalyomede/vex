@@ -1,0 +1,10 @@
+module vex
+
+from vex import SqlCommit
+from vex import SqlRollback
+
+// How a transaction ends, said by the function given to it.
+union SqlTransactionOutcome<Committed, RolledBack> {
+    SqlCommit<Committed>
+    SqlRollback<RolledBack>
+}

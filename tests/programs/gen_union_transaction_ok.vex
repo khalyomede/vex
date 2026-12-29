@@ -10,17 +10,17 @@ from vex import Result
 from vex import String
 
 // A function made for any program: it says how it ended, with a value of the program.
-type SqlCommit<Committed> {
+type Commit<Committed> {
     value: Committed
 }
 
-type SqlRollback<RolledBack> {
+type Rollback<RolledBack> {
     value: RolledBack
 }
 
-union SqlTransactionOutcome<Committed, RolledBack> {
-    SqlCommit<Committed>
-    SqlRollback<RolledBack>
+union Outcome<Committed, RolledBack> {
+    Commit<Committed>
+    Rollback<RolledBack>
 }
 
 type Transaction {
@@ -35,12 +35,12 @@ type Database {
     deleted: Integer
 }
 
-async function (database: Database) transaction<Committed, RolledBack>(with: async function (transaction: Transaction): Result<SqlTransactionOutcome<Committed, RolledBack>, ConnectionLostError>): Result<SqlTransactionOutcome<Committed, RolledBack>, ConnectionLostError> {
-    variable outcome: SqlTransactionOutcome<Committed, RolledBack> = try await with(transaction = Transaction(deleted = database.deleted))
+async function (database: Database) transaction<Committed, RolledBack>(with: async function (transaction: Transaction): Result<Outcome<Committed, RolledBack>, ConnectionLostError>): Result<Outcome<Committed, RolledBack>, ConnectionLostError> {
+    variable outcome: Outcome<Committed, RolledBack> = try await with(transaction = Transaction(deleted = database.deleted))
 
     variable end: String = match outcome {
-        SqlCommit -> "(commit)"
-        SqlRollback -> "(rollback)"
+        Commit -> "(commit)"
+        Rollback -> "(rollback)"
     }
 
     match await Output.log(message = end) {
@@ -71,39 +71,39 @@ type Library {
 
 // Each end has its own type.
 async function (library: Library) archive(): Result<Integer, ArchiveError> {
-    variable outcome: SqlTransactionOutcome<Integer, IncompleteCopyError> = try await library.database.transaction(
-        with = async function (transaction: Transaction): Result<SqlTransactionOutcome<Integer, IncompleteCopyError>, ConnectionLostError> {
+    variable outcome: Outcome<Integer, IncompleteCopyError> = try await library.database.transaction(
+        with = async function (transaction: Transaction): Result<Outcome<Integer, IncompleteCopyError>, ConnectionLostError> {
             variable deleted: Integer = try await transaction.delete()
 
             return match deleted.equals(value = 3) {
-                Boolean.True -> Result.Ok(value = SqlCommit(value = deleted))
-                Boolean.False -> Result.Ok(value = SqlRollback(value = IncompleteCopyError(copied = 3, deleted = deleted)))
+                Boolean.True -> Result.Ok(value = Commit(value = deleted))
+                Boolean.False -> Result.Ok(value = Rollback(value = IncompleteCopyError(copied = 3, deleted = deleted)))
             }
         }
     )
 
     return match outcome {
-        SqlCommit -> Result.Ok(value = outcome.value)
-        SqlRollback -> Result.Error(value = outcome.value)
+        Commit -> Result.Ok(value = outcome.value)
+        Rollback -> Result.Error(value = outcome.value)
     }
 }
 
 // A commit with nothing to give, and a rollback with a text made while running.
 async function (library: Library) clean(): Result<String, ConnectionLostError> {
-    variable outcome: SqlTransactionOutcome<Nothing, String> = try await library.database.transaction(
-        with = async function (transaction: Transaction): Result<SqlTransactionOutcome<Nothing, String>, ConnectionLostError> {
+    variable outcome: Outcome<Nothing, String> = try await library.database.transaction(
+        with = async function (transaction: Transaction): Result<Outcome<Nothing, String>, ConnectionLostError> {
             variable deleted: Integer = try await transaction.delete()
 
             return match deleted.equals(value = 3) {
-                Boolean.True -> Result.Ok(value = SqlCommit())
-                Boolean.False -> Result.Ok(value = SqlRollback(value = "only ${deleted}"))
+                Boolean.True -> Result.Ok(value = Commit())
+                Boolean.False -> Result.Ok(value = Rollback(value = "only ${deleted}"))
             }
         }
     )
 
     return match outcome {
-        SqlCommit -> Result.Ok(value = "clean")
-        SqlRollback -> Result.Ok(value = outcome.value)
+        Commit -> Result.Ok(value = "clean")
+        Rollback -> Result.Ok(value = outcome.value)
     }
 }
 

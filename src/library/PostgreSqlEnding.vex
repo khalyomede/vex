@@ -1,0 +1,155 @@
+module vex
+
+from vex import Boolean
+from vex import Bytes
+from vex import ConnectionLostError
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlAnswer
+from vex import PostgreSqlEnd
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlFailure
+from vex import PostgreSqlLimit
+from vex import PostgreSqlSession
+from vex import PostgreSqlTransaction
+from vex import Result
+from vex import SqlPlace
+from vex import SqlPool
+from vex import SqlTransactionEndedError
+from vex import String
+from vex import TcpConnection
+from vex import TimeoutError
+
+// Not importable. A transaction whose function ended.
+type PostgreSqlEnding {
+    transaction: PostgreSqlTransaction
+}
+
+// Commits, or undoes everything. Undoing never fails: a connection that is not kept is cut, and
+// the server then undoes it too.
+async function (ending: PostgreSqlEnding) finished(commits: Boolean): PostgreSqlEnd {
+    variable turns: SqlPool = ending.transaction.turns
+    variable limit: PostgreSqlLimit = ending.transaction.limit
+    variable place: SqlPlace = match await turns.take(within = limit.left()) {
+        Result.Ok(place: SqlPlace) -> place
+        Result.Error -> {
+            turns.mark(value = 3)
+
+            return ending.undone(commits = commits, is_open = Boolean.True, kept = Maybe.None)
+        }
+    }
+    variable lent: Maybe<TcpConnection> = place.connection()
+    variable marked: Integer = turns.marked()
+
+    turns.mark(value = 3)
+    place.leave(connection = Maybe.None, limit = 0)
+
+    variable connection: TcpConnection = match lent {
+        Maybe.Some(connection: TcpConnection) -> connection
+        Maybe.None -> {
+            return ending.undone(commits = commits, is_open = Boolean.False, kept = Maybe.None)
+        }
+    }
+    variable is_open: Boolean = marked.is_less_than(value = 2)
+
+    match limit.is_over() {
+        Boolean.True -> {
+            return ending.undone(commits = commits, is_open = is_open, kept = Maybe.None)
+        }
+        Boolean.False -> Nothing
+    }
+
+    variable session: PostgreSqlSession = PostgreSqlSession(connection = connection, limit = limit)
+    variable end: PostgreSqlEnd = match commits {
+        Boolean.True -> match is_open {
+            Boolean.True -> await ending.committed(session = session)
+            Boolean.False -> await ending.rolled_back(session = session, commits = commits, is_open = is_open)
+        }
+        Boolean.False -> await ending.rolled_back(session = session, commits = commits, is_open = is_open)
+    }
+
+    // A setting that changed on the way may stay after a commit.
+    return match marked.equals(value = 1) {
+        Boolean.True -> PostgreSqlEnd(result = end.result, kept = Maybe.None)
+        Boolean.False -> end
+    }
+}
+
+// Nothing is kept, which is an error when the function asked for it.
+function (ending: PostgreSqlEnding) undone(commits: Boolean, is_open: Boolean, kept: Maybe<TcpConnection>): PostgreSqlEnd {
+    match commits {
+        Boolean.True -> Nothing
+        Boolean.False -> {
+            return PostgreSqlEnd(result = Result.Ok, kept = kept)
+        }
+    }
+
+    return match is_open {
+        Boolean.True -> PostgreSqlEnd(result = Result.Error(value = ending.transaction.limit.transaction_late()), kept = kept)
+        Boolean.False -> PostgreSqlEnd(result = Result.Error(value = ending.refused()), kept = kept)
+    }
+}
+
+function (ending: PostgreSqlEnding) refused(): SqlTransactionEndedError {
+    return SqlTransactionEndedError(reason = "An error or a cancelled query ended the transaction before its commit, so everything is undone.")
+}
+
+async function (ending: PostgreSqlEnding) rolled_back(session: PostgreSqlSession, commits: Boolean, is_open: Boolean): PostgreSqlEnd {
+    variable kept: Maybe<TcpConnection> = match await session.answer(bytes = PostgreSqlSession.command(text = "rollback"), times = 1) {
+        Result.Ok(answer: PostgreSqlAnswer) -> match answer.is_as_before() {
+            Boolean.True -> Maybe.Some(value = session.connection)
+            Boolean.False -> Maybe.None
+        }
+        Result.Error -> Maybe.None
+    }
+
+    return ending.undone(commits = commits, is_open = is_open, kept = kept)
+}
+
+// Once the commit left, only its answer says whether everything is kept.
+async function (ending: PostgreSqlEnding) committed(session: PostgreSqlSession): PostgreSqlEnd {
+    variable limit: Integer = session.limit.milliseconds()
+    variable commit: Bytes = PostgreSqlSession.command(text = "set local statement_timeout = ${limit}").append(value = PostgreSqlSession.command(text = "commit"))
+    variable answer: PostgreSqlAnswer = match await session.answer(bytes = commit, times = 2) {
+        Result.Ok(answer: PostgreSqlAnswer) -> answer
+        Result.Error(error: PostgreSqlExecuteError) -> {
+            return PostgreSqlEnd.failed(error = ending.not_answered(error = error))
+        }
+    }
+    variable kept: Maybe<TcpConnection> = match answer.is_as_before() {
+        Boolean.True -> Maybe.Some(value = session.connection)
+        Boolean.False -> Maybe.None
+    }
+
+    // PostgreSQL can refuse at the commit, for a rule that is checked at the end.
+    match answer.refused {
+        Maybe.Some(error: PostgreSqlExecuteError) -> {
+            return match session.limit.stops(error = error) {
+                Boolean.True -> ending.undone(commits = Boolean.True, is_open = Boolean.True, kept = kept)
+                Boolean.False -> PostgreSqlEnd(result = Result.Error(value = error), kept = kept)
+            }
+        }
+        Maybe.None -> Nothing
+    }
+
+    // It answers ROLLBACK to the commit of a transaction that an error ended.
+    return match answer.command.equals(value = "COMMIT") {
+        Boolean.True -> PostgreSqlEnd(result = Result.Ok, kept = kept)
+        Boolean.False -> PostgreSqlEnd(result = Result.Error(value = ending.refused()), kept = kept)
+    }
+}
+
+function (ending: PostgreSqlEnding) not_answered(error: PostgreSqlExecuteError): PostgreSqlTransactionError {
+    variable written: String = ending.transaction.limit.written()
+
+    return match error {
+        TimeoutError -> TimeoutError(message = "The transaction did not end within ${written}. It was being committed, so it may be kept.")
+        ConnectionLostError -> {
+            variable why: String = error.message()
+
+            yield ConnectionLostError(message = "${why} The transaction was being committed, so it may be kept.")
+        }
+        PostgreSqlFailure -> error
+    }
+}

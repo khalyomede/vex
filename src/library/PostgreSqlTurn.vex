@@ -1,0 +1,119 @@
+module vex
+
+from vex import Boolean
+from vex import ConnectionLostError
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlAnswer
+from vex import PostgreSqlExecuteError
+from vex import PostgreSqlFailure
+from vex import PostgreSqlLimit
+from vex import PostgreSqlRequest
+from vex import PostgreSqlSession
+from vex import PostgreSqlTransaction
+from vex import PostgreSqlTransactionError
+from vex import Result
+from vex import SqlPlace
+from vex import SqlTransactionEndedError
+from vex import String
+from vex import TcpConnection
+from vex import TimeoutError
+
+// Not importable. A query of a transaction, with its own limit: it waits for the connection
+// while another task uses it. The first error ends the transaction, whatever it is.
+type PostgreSqlTurn {
+    transaction: PostgreSqlTransaction
+    limit: PostgreSqlLimit
+}
+
+async function (turn: PostgreSqlTurn) ask(request: PostgreSqlRequest): Result<PostgreSqlAnswer, PostgreSqlTransactionError> {
+    variable limit: PostgreSqlLimit = turn.limit.or_shorter(other = turn.transaction.limit)
+    variable written: String = turn.limit.written()
+    variable place: SqlPlace = match await turn.transaction.turns.take(within = limit.left()) {
+        Result.Ok(place: SqlPlace) -> place
+        Result.Error -> {
+            return Result.Error(value = turn.late(message = "Other tasks used the transaction for ${written}, so this did not run, and the transaction is undone."))
+        }
+    }
+    variable lent: Maybe<TcpConnection> = match turn.transaction.turns.marked().is_less_than(value = 2) {
+        Boolean.True -> place.connection()
+        Boolean.False -> Maybe.None
+    }
+    variable connection: TcpConnection = match lent {
+        Maybe.Some(connection: TcpConnection) -> connection
+        Maybe.None -> {
+            place.leave(connection = place.connection(), limit = place.limit())
+
+            return Result.Error(value = turn.ended())
+        }
+    }
+    variable told: Integer = limit.milliseconds()
+    variable session: PostgreSqlSession = PostgreSqlSession(connection = connection, limit = limit)
+
+    // set local: once the transaction is over, the connection has the limit it had before.
+    variable answer: PostgreSqlAnswer = match await session.ask(request = request, setting = "set local statement_timeout", limit = told, known = place.limit()) {
+        Result.Ok(answer: PostgreSqlAnswer) -> answer
+        Result.Error(error: PostgreSqlExecuteError) -> {
+            place.leave(connection = Maybe.None, limit = 0)
+
+            return Result.Error(value = turn.failed(error = error, request = request))
+        }
+    }
+
+    match answer.is_changed {
+        Boolean.True -> turn.transaction.turns.mark(value = 1)
+        Boolean.False -> Nothing
+    }
+
+    // After an error, the connection is still good to undo everything.
+    match answer.is_in_transaction() {
+        Boolean.True -> place.leave(connection = Maybe.Some(value = connection), limit = told)
+        Boolean.False -> place.leave(connection = Maybe.None, limit = 0)
+    }
+
+    return match answer.refused {
+        Maybe.Some(error: PostgreSqlExecuteError) -> Result.Error(value = turn.failed(error = error, request = request))
+        Maybe.None -> match answer.is_in_transaction() {
+            Boolean.True -> Result.Ok(value = answer)
+            Boolean.False -> Result.Error(value = turn.ended())
+        }
+    }
+}
+
+function (turn: PostgreSqlTurn) ended(): SqlTransactionEndedError {
+    return match turn.transaction.turns.marked().equals(value = 3) {
+        Boolean.True -> SqlTransactionEndedError(reason = "The transaction is over, so nothing more runs in it.")
+        Boolean.False -> SqlTransactionEndedError(reason = "An error or a cancelled query already ended the transaction, so nothing more runs in it.")
+    }
+}
+
+// The limit of the whole transaction may be the one that is over.
+function (turn: PostgreSqlTurn) late(message: String): TimeoutError {
+    turn.transaction.turns.mark(value = 2)
+
+    return match turn.transaction.limit.is_over() {
+        Boolean.True -> turn.transaction.limit.transaction_late()
+        Boolean.False -> TimeoutError(message = message)
+    }
+}
+
+// Unlike outside a transaction, what happened is always known: nothing is kept.
+function (turn: PostgreSqlTurn) failed(error: PostgreSqlExecuteError, request: PostgreSqlRequest): PostgreSqlTransactionError {
+    variable limit: String = turn.limit.written()
+    variable message: String = match request.reads_rows {
+        Boolean.True -> "The query did not end within ${limit}, so the transaction is undone."
+        Boolean.False -> "The change did not end within ${limit}, so the transaction is undone."
+    }
+
+    turn.transaction.turns.mark(value = 2)
+
+    return match error {
+        TimeoutError -> turn.late(message = message)
+        ConnectionLostError -> error
+        PostgreSqlFailure -> match turn.limit.or_shorter(other = turn.transaction.limit).stopped(error = error) {
+            Boolean.True -> turn.late(message = message)
+            Boolean.False -> error
+        }
+    }
+}

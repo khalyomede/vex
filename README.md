@@ -711,6 +711,7 @@ Every value has a type, and the compiler checks that each value is used as its t
     - [Types of the columns](#types-of-the-columns)
     - [Logging in](#logging-in)
     - [Shared connections](#shared-connections)
+    - [Transactions](#transactions)
   - [Tasks](#tasks)
   - [Channels](#channels)
     - [Timeouts](#timeouts)
@@ -1629,7 +1630,7 @@ variable authors: SqlQuery<AuthorCount> = SqlQuery.from_text(
 - **The text is written in the code**, with no `${...}` in it, so a value never becomes a part of the query. The values are written apart, in order.
 - **The compiler counts the values**, but it does not read the rest of the SQL: a mistake there fails while running.
 - **Values can be of different types**: those that a [column](#sqlcolumn) holds, a `Maybe` of them, and types of yours that implement [SqlValue](#sqlvalue).
-- **A text cannot start or end a transaction, nor change a setting**: it would do so for the next query too, since [connections are shared](#shared-connections). So a text that starts with `begin`, `start transaction`, `commit`, `end`, `rollback`, `abort`, `savepoint`, `release`, `prepare transaction`, `set`, `reset` or `discard` does not compile. `set local` does.
+- **A text cannot start or end a [transaction](#transactions), nor change a setting**: it would do so for the next query too, since [connections are shared](#shared-connections). So a text that starts with `begin`, `start transaction`, `commit`, `end`, `rollback`, `abort`, `savepoint`, `release`, `prepare transaction`, `set`, `reset` or `discard` does not compile. `set local` does.
 
 [Back to SQL queries](#sql-queries)
 
@@ -1704,9 +1705,9 @@ variable long: Result<List<Book>, PostgreSqlQueryError> = await library.long_boo
 - **`query` gives every row at once.** Use [limit](#limit-sqlorder) when there can be many.
 - **`within` is for everything**: the wait for a connection, opening it, and the answer. Past it, the server stops the query too.
 - **A query is never sent twice.** When the connection is lost, or `within` is over, before the answer to an `execute`, nobody knows whether the change was made. The message says that it may have been.
-- **With `returning()`, a row that does not fit its type** is an error, but the change is made.
+- **With `returning()`, a row that does not fit its type** is an error, but the change is made. In a [transaction](#transactions), it is undone.
+- **Several changes that go together** are a [transaction](#transactions).
 - PostgreSQL 15 to 19 are supported.
-- There are no transactions yet: they are [the next step](#04).
 - The playground has no network: a query stops the program with a message saying so.
 
 [Back to Types](#types)
@@ -1752,6 +1753,98 @@ A `PostgreSqlConnection` keeps up to `max_connections` connections open, and sha
 - **A connection that the server closed is not used again.** The program looks before each query, without a message to the server, and opens another one. So a server that starts again does not make the next queries fail.
 - **What belongs to one connection is not for shared ones**, like a temporary table: the next query may not find it. For the same reason, a function that changes a setting, like `set_config`, must only do it for its own query.
 - **A program between yours and the server**, like PgBouncer, was not tried.
+
+[Back to PostgreSQL](#postgresql)
+
+###### Transactions
+
+A transaction is several queries that all happen, or none. The function given to `transaction` runs them, then says how it ends: `SqlCommit` keeps everything, and `SqlRollback` undoes everything. Each holds a value of yours, which `transaction` gives back.
+
+Here, old books move to another table. When both changes do not agree on how many there are, nothing moves:
+
+```typescript
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import Error
+from vex import Integer
+from vex import PostgreSqlConnection
+from vex import PostgreSqlTransaction
+from vex import PostgreSqlTransactionError
+from vex import Result
+from vex import SqlChange
+from vex import SqlCommit
+from vex import SqlRollback
+from vex import SqlTable
+from vex import SqlTransactionOutcome
+from vex import String
+
+type Book {
+  title: String
+  year: Integer
+}
+
+type IncompleteCopyError implements Error {
+  copied: Integer
+  deleted: Integer
+}
+
+function (error: IncompleteCopyError) message(): String {
+  return "${error.copied} books were copied, but ${error.deleted} were deleted."
+}
+
+union ArchiveError {
+  IncompleteCopyError
+  PostgreSqlTransactionError
+}
+
+type Library {
+  connection: PostgreSqlConnection
+  books: SqlTable<Book>
+  limit: Duration
+}
+
+async function (library: Library) archive(before: Integer): Result<Integer, ArchiveError> {
+  variable outcome: SqlTransactionOutcome<Integer, IncompleteCopyError> = try await library.connection.transaction(
+    within = Duration(value = 10, unit = DurationUnit.Seconds),
+    with = async function (transaction: PostgreSqlTransaction): Result<SqlTransactionOutcome<Integer, IncompleteCopyError>, PostgreSqlTransactionError> {
+      variable copied: Integer = try await transaction.execute(
+        change = SqlChange.from_text(sql = "insert into archive select * from books where year < $1", values = [before]),
+        within = library.limit
+      )
+
+      variable deleted: Integer = try await transaction.execute(
+        change = library.books.where(condition = library.books.year.is_less_than(value = before)).delete(),
+        within = library.limit
+      )
+
+      return match copied.equals(value = deleted) {
+        Boolean.True -> Result.Ok(value = SqlCommit(value = deleted))
+        Boolean.False -> Result.Ok(value = SqlRollback(value = IncompleteCopyError(copied = copied, deleted = deleted)))
+      }
+    }
+  )
+
+  return match outcome {
+    SqlCommit -> Result.Ok(value = outcome.value)
+    SqlRollback -> Result.Error(value = outcome.value)
+  }
+}
+```
+
+- **An error of the database undoes everything**, also when a `try` leaves early.
+- **The first error ends the transaction**, whatever the program does with it: a query that the server refuses, a row that does not fit its type, a limit that is over, or a query whose task is cancelled. What comes after gives a `SqlTransactionEndedError`, and so does a `SqlCommit`.
+- **`transaction` only fails with errors of the database.** An error of yours, like `IncompleteCopyError`, goes through it as the value of a `SqlRollback`.
+- **Use the transaction inside the function, not the connection.** A query of the connection runs outside of the transaction: it does not see its changes, and stays when they are undone.
+- **`within` is for the whole transaction**, with the wait for a connection. A function that still runs by then is stopped where it waits, and everything is undone. Each query has its own limit too.
+- **Each query sees what was committed before it started**, the level that PostgreSQL calls `read committed`. So the same query can find other rows the second time, when another program commits in between. To read rows and keep the others from changing them, end the text of the query with `for update`.
+- **Tasks can share a transaction.** They take turns, in the order they asked, since it is one connection.
+- **When the connection is lost, or `within` is over, during the commit**, nobody knows whether everything was kept. The message says that it may be.
+- **Two transactions can each wait for a row that the other one changed.** PostgreSQL then ends one of them, with a `SqlQueryError` whose `code` is `40P01`. Run it again: Vex does not do it by itself, since your function may have done something else, like sending a request.
+- **The server undoes a transaction whose program is gone**, at the latest once it was asked nothing for as long as `within`.
+- A transaction inside another one, a `savepoint`, is not possible yet.
+
+When only an error of the database should undo everything, [commit_all](#commit_all-postgresqlconnection) is shorter: it commits as soon as the function gives a `Result.Ok`.
 
 [Back to PostgreSQL](#postgresql)
 
@@ -4423,7 +4516,7 @@ A `TlsError` says why a connection cannot be made safe with [TLS](#tls). [send (
 
 #### PostgreSQL errors
 
-[execute](#execute-postgresqlconnection) gives a `PostgreSqlExecuteError`, which is one of these. [query](#query-postgresqlconnection) gives a `PostgreSqlQueryError`, which can be a `SqlRowError` too.
+[execute](#execute-postgresqlconnection) gives a `PostgreSqlExecuteError`, which is one of these. [query](#query-postgresqlconnection) gives a `PostgreSqlQueryError`, which can be a `SqlRowError` too. In a [transaction](#transactions), everything gives a `PostgreSqlTransactionError`, which can also be a `SqlTransactionEndedError`.
 
 | Error | When | Message, like |
 |---|---|---|
@@ -4434,6 +4527,7 @@ A `TlsError` says why a connection cannot be made safe with [TLS](#tls). [send (
 | `SqlUniqueError` | A row with the same key is already there. `constraint` is the name of the rule in the database, like `books_title_key`. | `duplicate key value violates unique constraint "books_title_key"` |
 | `SqlQueryError` | The server refused the query. `code` is [the one of PostgreSQL](https://www.postgresql.org/docs/current/errcodes-appendix.html), like `23503`. | `relation "bookz" does not exist` |
 | `SqlRowError` | The rows do not fit their type. | `The column price is of the type numeric, which cannot be read into the type Float.` |
+| `SqlTransactionEndedError` | The transaction already ended, so this did not run, or was not committed. | `An error or a cancelled query already ended the transaction, so nothing more runs in it.` |
 | `ConnectionLostError` | The connection was lost before the answer. | `The connection was lost: the database ended it.` |
 | `TimeoutError` | It took longer than `within`. | `The query did not end within 5000 milliseconds, so it was cancelled.` |
 
@@ -5132,6 +5226,8 @@ The functions of every built-in type.
 - [SqlDirection](#sqldirection)
 - [SqlValue](#sqlvalue)
 - [PostgreSqlConnection](#postgresqlconnection)
+- [PostgreSqlTransaction](#postgresqltransaction)
+- [SqlTransactionOutcome](#sqltransactionoutcome)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
 
@@ -12386,6 +12482,8 @@ type PostgreSqlConnection {
 
 - [query (PostgreSqlConnection)](#query-postgresqlconnection)
 - [execute (PostgreSqlConnection)](#execute-postgresqlconnection)
+- [transaction (PostgreSqlConnection)](#transaction-postgresqlconnection)
+- [commit_all (PostgreSqlConnection)](#commit_all-postgresqlconnection)
 
 > [!NOTE]
 > A PostgreSqlConnection cannot be compared, and has no text and no JSON form. Its fields cannot be read.
@@ -12478,6 +12576,136 @@ variable changed: Result<Integer, PostgreSqlExecuteError> = await connection.exe
 
 [Back to PostgreSqlConnection](#postgresqlconnection)
 
+##### transaction (PostgreSqlConnection)
+
+Runs a [transaction](#transactions). The function given ends with a `SqlCommit` or a `SqlRollback`, and `transaction` gives it back. A function that gives neither does not compile.
+
+<!-- skip -->
+```typescript
+async function (connection: PostgreSqlConnection) transaction<Committed, RolledBack>(within: Duration, with: async function (transaction: PostgreSqlTransaction): Result<SqlTransactionOutcome<Committed, RolledBack>, PostgreSqlTransactionError>): Result<SqlTransactionOutcome<Committed, RolledBack>, PostgreSqlTransactionError>
+```
+
+There is an example in [Transactions](#transactions).
+
+[Back to PostgreSqlConnection](#postgresqlconnection)
+
+##### commit_all (PostgreSqlConnection)
+
+Runs a [transaction](#transactions) that commits when the function given ends with a `Result.Ok`, and gives its value. An error of the database undoes everything.
+
+<!-- skip -->
+```typescript
+async function (connection: PostgreSqlConnection) commit_all<T>(within: Duration, with: async function (transaction: PostgreSqlTransaction): Result<T, PostgreSqlTransactionError>): Result<T, PostgreSqlTransactionError>
+```
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import PostgreSqlConnection
+from vex import PostgreSqlTransaction
+from vex import PostgreSqlTransactionError
+from vex import Result
+from vex import SqlTable
+from vex import String
+
+type Author {
+  name: String
+}
+
+type Book {
+  title: String
+  author: String
+}
+
+variable authors: SqlTable<Author> = SqlTable(name = "authors")
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
+variable connection: PostgreSqlConnection = PostgreSqlConnection(
+  host = "localhost",
+  port = 5432,
+  database = "library",
+  user = "librarian",
+  password = Maybe.None,
+  tls = Maybe.None,
+  max_connections = 10
+)
+
+// Result.Ok, or an error, and then neither row is there.
+variable added: Result<Nothing, PostgreSqlTransactionError> = await connection.commit_all(
+  within = Duration(value = 10, unit = DurationUnit.Seconds),
+  with = async function (transaction: PostgreSqlTransaction): Result<Nothing, PostgreSqlTransactionError> {
+    variable author: Integer = try await transaction.execute(change = authors.insert(row = Author(name = "Frank Herbert")), within = limit)
+    variable book: Integer = try await transaction.execute(change = books.insert(row = Book(title = "Dune", author = "Frank Herbert")), within = limit)
+
+    return Result.Ok
+  }
+)
+```
+
+> [!WARNING]
+> A refusal by your program is not an error of the database: a `Result.Ok` that means "this book is already lent" keeps what came before it. Use [transaction](#transaction-postgresqlconnection) when your program can refuse.
+
+[Back to PostgreSqlConnection](#postgresqlconnection)
+
+[Back to API](#api)
+
+#### PostgreSqlTransaction
+
+What the function given to [transaction](#transaction-postgresqlconnection) or [commit_all](#commit_all-postgresqlconnection) runs its queries on. See [Transactions](#transactions).
+
+- [query (PostgreSqlTransaction)](#query-postgresqltransaction)
+- [execute (PostgreSqlTransaction)](#execute-postgresqltransaction)
+
+> [!NOTE]
+> A PostgreSqlTransaction is only made by a PostgreSqlConnection. It cannot be compared, and has no text and no JSON form.
+
+##### query (PostgreSqlTransaction)
+
+Like [query](#query-postgresqlconnection) on the connection, inside the transaction. Any error ends the transaction.
+
+<!-- skip -->
+```typescript
+async function (transaction: PostgreSqlTransaction) query<Row>(query: SqlQuery<Row>, within: Duration): Result<List<Row>, PostgreSqlTransactionError>
+```
+
+[Back to PostgreSqlTransaction](#postgresqltransaction)
+
+##### execute (PostgreSqlTransaction)
+
+Like [execute](#execute-postgresqlconnection) on the connection, inside the transaction. Any error ends the transaction.
+
+<!-- skip -->
+```typescript
+async function (transaction: PostgreSqlTransaction) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, PostgreSqlTransactionError>
+```
+
+[Back to PostgreSqlTransaction](#postgresqltransaction)
+
+[Back to API](#api)
+
+#### SqlTransactionOutcome
+
+How a [transaction](#transactions) ends. Each type holds a value of yours. With nothing to say, write `SqlCommit()`, a `SqlCommit<Nothing>`.
+
+<!-- skip -->
+```typescript
+union SqlTransactionOutcome<Committed, RolledBack> {
+  SqlCommit<Committed>
+  SqlRollback<RolledBack>
+}
+
+type SqlCommit<Committed> {
+  value: Committed
+}
+
+type SqlRollback<RolledBack> {
+  value: RolledBack
+}
+```
+
 [Back to API](#api)
 
 ## Follow us
@@ -12491,64 +12719,63 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [Transactions in PostgreSQL](spec/0009-postgresql.md#transactions): several queries that all happen, or none
-2. [ ] [`Port`](spec/0069-port.md): a number from 1 to 65535, checked once
-3. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
-4. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
-5. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
-6. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-7. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-8. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-9. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-10. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-11. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [`Port`](spec/0069-port.md): a number from 1 to 65535, checked once
+2. [ ] [`Sqlite`](spec/0010-sqlite.md): queries on a database in one file
+3. [ ] [Writing `Bytes` to a file](spec/0011-writing-bytes-to-files.md)
+4. [ ] [`String.line_break()`](spec/0012-line-breaks.md): a line break in any text, where `\` stays a plain character
+5. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
+6. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+7. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+8. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+9. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+10. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-12. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-13. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-14. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-15. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-16. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-17. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-18. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-19. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-20. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-21. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-22. [ ] [Indented JSON](spec/0028-indented-json.md)
-23. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-24. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-25. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-26. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-27. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-28. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-29. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-30. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-31. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-32. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-33. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-34. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-35. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-36. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-37. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-38. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-39. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-40. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-41. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-42. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-43. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-44. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-45. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-46. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-47. [ ] [JSON Lines](spec/0055-json-lines.md)
-48. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-49. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-50. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-51. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-52. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-53. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-54. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-55. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-56. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+11. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+12. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+13. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+14. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+15. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+16. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+17. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+18. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+19. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+20. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+21. [ ] [Indented JSON](spec/0028-indented-json.md)
+22. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+23. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+24. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+25. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+26. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+27. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+28. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+29. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+30. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+31. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+32. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+33. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+34. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+35. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+36. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+37. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+38. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+39. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+40. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+41. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+42. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+43. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+44. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+45. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+46. [ ] [JSON Lines](spec/0055-json-lines.md)
+47. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+48. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+49. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+50. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+51. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+52. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+53. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+54. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+55. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

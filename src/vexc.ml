@@ -2995,7 +2995,8 @@ let date_names =
 (* The names of the types written in Vex that a program can use: see Types written in Vex. *)
 let sql_types =
   [ "SqlTable"; "SqlColumn"; "SqlCondition"; "SqlFilter"; "SqlOrder"; "SqlLimit"; "SqlUpdate"; "SqlQuery"; "SqlChange"; "SqlDirection"; "SqlValue";
-    "PostgreSqlConnection"; "PostgreSqlQueryError"; "PostgreSqlExecuteError"; "SqlLoginError"; "SqlQueryError"; "SqlUniqueError"; "SqlRowError" ]
+    "PostgreSqlConnection"; "PostgreSqlQueryError"; "PostgreSqlExecuteError"; "SqlLoginError"; "SqlQueryError"; "SqlUniqueError"; "SqlRowError";
+    "PostgreSqlTransaction"; "PostgreSqlTransactionError"; "SqlTransactionEndedError"; "SqlTransactionOutcome"; "SqlCommit"; "SqlRollback" ]
 
 let builtin_types =
   [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
@@ -3106,7 +3107,9 @@ let in_library (pos : pos) = String.starts_with ~prefix:"vex:" pos.file
    the name of a type has no _. *)
 let inner_name name = if List.mem_assoc name Runtime.library && not (List.mem name sql_types) then "Vex_" ^ name else name
 
-let connects name = String.starts_with ~prefix:"PostgreSql" name || String.ends_with ~suffix:"Error" name
+(* How a transaction ends, with a value of the program, which makes them and reads them. *)
+let transaction_ends = [ "SqlTransactionOutcome"; "SqlCommit"; "SqlRollback" ]
+let connects name = String.starts_with ~prefix:"PostgreSql" name || String.ends_with ~suffix:"Error" name || List.mem name transaction_ends
 
 let query_library, connection_library =
   let parsed names =
@@ -3121,7 +3124,7 @@ let query_library, connection_library =
 (* Whether n is one of these types, those that are not importable too. An enumerable, a
    contract and an error have nothing to hide: they are like those of the program. *)
 let is_library_type =
-  let hides n = n <> "SqlDirection" && n <> "SqlValue" && not (String.ends_with ~suffix:"Error" n) in
+  let hides n = n <> "SqlDirection" && n <> "SqlValue" && not (String.ends_with ~suffix:"Error" n || List.mem n transaction_ends) in
   let names = List.filter hides (List.map (fun (n, _) -> inner_name n) Runtime.library) in
   fun n -> List.mem n names
 
@@ -3667,6 +3670,11 @@ let library_methods =
     (T_sql_pool, "take", [ ("within", T_duration) ], T_async (T_result (T_sql_place, T_error "TimeoutError")));
     (T_sql_place, "connection", [], T_maybe T_tcp_connection);
     (T_sql_place, "limit", [], T_integer);
+    (* The tasks of a transaction take turns on its connection, in a pool of this one alone,
+       which holds a number too: the largest that it was marked with. *)
+    (T_sql_place, "turns", [ ("connection", T_tcp_connection); ("limit", T_integer) ], T_sql_pool);
+    (T_sql_pool, "mark", [ ("value", T_integer) ], T_nothing);
+    (T_sql_pool, "marked", [], T_integer);
     (T_sql_place, "leave", [ ("connection", T_maybe T_tcp_connection); ("limit", T_integer) ], T_nothing);
     (T_bytes, "to_pbkdf2_sha256", [ ("salt", T_bytes); ("rounds", T_integer) ], T_bytes);
     (* For places and lengths in bytes, which are never too large. *)
@@ -5147,6 +5155,7 @@ let how_made u n =
   | "SqlQuery" -> "A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = \"...\", values = [...])."
   | "PostgreSqlConnection" ->
       "Build one with PostgreSqlConnection(host = \"localhost\", port = 5432, database = ..., user = ..., password = ..., tls = Maybe.None, max_connections = 10)."
+  | "PostgreSqlTransaction" -> "A connection gives one to the function of its transaction: connection.transaction(within = ..., with = ...)."
   | "SqlChange" -> "A table gives one, like books.insert(row = ...). To write it as a text: SqlChange.from_text(sql = \"...\", values = [...])."
   | "WebSocket" -> "It is given to the handler of HttpResponse.websocket(...) or of WebSocketRequest(...).open(...)."
   | "Error" -> "It is a contract, which error types implement." ^ error
@@ -6983,7 +6992,7 @@ and sql_method ctx env (e : expr) callee (value : Typed.expr) m args : Typed.des
           in
           let names = String.concat ", " (List.map (fun (_, _, name) -> sql_quoted name) written) in
           call found (given @ [ { Typed.arg_name = "columns"; value = text names }; { arg_name = "to_values"; value = to_values } ])
-      | "PostgreSqlConnection", "query", [] ->
+      | ("PostgreSqlConnection" | "PostgreSqlTransaction"), "query", [] ->
           let own = List.filter (fun (p, _) -> p = "query" || p = "within") f.params in
           let given, found, _ = generic_call ctx env e (Some f.decl) callee f.type_params known own f.ret args in
           (match List.assoc (List.hd f.type_params) found with
@@ -9656,13 +9665,17 @@ and sql_pool = {
   mutable s_kept : (tcp_connection * int64) list;  (* those that no task uses, the last one used first *)
   mutable s_line : sql_waiter list;  (* the tasks waiting for a place, in order *)
   s_gate : chan;
+  mutable s_kind : sql_pool_kind;
+  mutable s_mark : int64;
 }
+and sql_pool_kind = Shared | Turns of tcp_connection  (* the one of a transaction *) | Over
 and sql_waiter = { mutable s_parked : parked option; mutable s_given : bool }
 and sql_place = {
   s_pool : sql_pool;
   mutable s_connection : tcp_connection option;
   mutable s_limit : int64;
   mutable s_left : bool;
+  mutable s_turns : sql_pool option;  (* those of the transaction that took it *)
   mutable s_forget : unit -> unit;  (* its task ends without it *)
 }
 
@@ -17803,7 +17816,8 @@ let tcp_receive c what within =
 (* The connections to a database that tasks share, with the same rules as sql_pool.c in the C
    runtime. *)
 let sql_pool_new places =
-  { s_places = places; s_taken = 0L; s_kept = []; s_line = []; s_gate = { items = Queue.create (); capacity = 1L; receivers = By_order.empty; senders = By_order.empty } }
+  { s_places = places; s_taken = 0L; s_kept = []; s_line = []; s_gate = { items = Queue.create (); capacity = 1L; receivers = By_order.empty; senders = By_order.empty };
+    s_kind = Shared; s_mark = 0L }
 
 (* A place is free: the first task waiting has it. *)
 let sql_place_free pool =
@@ -17814,14 +17828,32 @@ let sql_place_free pool =
       next.s_given <- true;
       Option.iter (fun p -> p.go_on ()) next.s_parked
 
+(* The transaction is over: who still holds it finds no connection there. One that is not kept
+   is cut at once, so the server undoes everything and frees its locks. *)
+let sql_turns_over turns ~kept =
+  (match turns.s_kind with
+   | Turns only when not kept -> tcp_cut only "The connection was lost: its transaction ended."
+   | _ -> ());
+  turns.s_kind <- Over;
+  turns.s_kept <- []
+
 let sql_place_leave place keep =
   if not place.s_left then begin
     place.s_left <- true;
     place.s_connection <- None;
     place.s_forget ();
-    Option.iter (fun kept -> place.s_pool.s_kept <- kept :: place.s_pool.s_kept) keep;
+    Option.iter (sql_turns_over ~kept:(Option.is_some keep)) place.s_turns;
+    place.s_turns <- None;
+    if (match place.s_pool.s_kind with Over -> false | _ -> true) then Option.iter (fun kept -> place.s_pool.s_kept <- kept :: place.s_pool.s_kept) keep;
     sql_place_free place.s_pool
   end
+
+(* place.turns(connection =, limit =): the turns of a transaction, over when the place is left. *)
+let sql_turns place connection limit =
+  let turns = { (sql_pool_new 1L) with s_kind = Turns connection; s_kept = [ (connection, limit) ] } in
+  Option.iter (sql_turns_over ~kept:false) place.s_turns;
+  place.s_turns <- Some turns;
+  turns
 
 (* Whether nothing came on a connection that was not asked for. *)
 let tcp_quiet c =
@@ -17834,10 +17866,10 @@ let tcp_quiet c =
 let sql_take pool within =
   let until = limit_end within in
   let made () =
-    let place = { s_pool = pool; s_connection = None; s_limit = 0L; s_left = false; s_forget = ignore } in
+    let place = { s_pool = pool; s_connection = None; s_limit = 0L; s_left = false; s_turns = None; s_forget = ignore } in
     let rec still_open = function
       | [] -> pool.s_kept <- []
-      | (c, limit) :: kept when tcp_quiet c ->
+      | (c, limit) :: kept when (match pool.s_kind with Shared -> tcp_quiet c | Turns _ | Over -> true) ->
           pool.s_kept <- kept;
           place.s_connection <- Some c;
           place.s_limit <- limit
@@ -18782,8 +18814,16 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         match sql_take pool (total_of (arg "within")) with
         | Ok place -> V_ok (V_sql_place place)
         | Error (`Message (kind, text)) -> V_error (V_message_error (kind, text)))
+    | V_sql_pool pool when m = "mark" ->
+        (match arg "value" with V_int n -> pool.s_mark <- max n pool.s_mark | _ -> failwith "mark");
+        V_nothing
+    | V_sql_pool pool when m = "marked" -> V_int pool.s_mark
     | V_sql_place place -> (
         match (m, List.map snd av) with
+        | "turns", _ -> (
+            match (arg "connection", arg "limit") with
+            | V_tcp_connection c, V_int limit -> V_sql_pool (sql_turns place c limit)
+            | _ -> failwith "turns")
         | "connection", _ -> ( match place.s_connection with Some c -> V_some (V_tcp_connection c) | None -> V_none)
         | "limit", _ -> V_int place.s_limit
         | "leave", _ ->
