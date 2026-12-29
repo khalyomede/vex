@@ -282,6 +282,28 @@ How they work is in the [README](README.md#urls), and why in [their spec](spec/0
 - **`query()` gives a `DuplicateKeyError`** when a name comes twice. `query()` of an `HttpRequest` cannot fail, since a server answers 400 to such a request before the handler. For a request that the program makes, it gives an empty map then, and the README says so.
 - **It is not the type of a column in a database**, for now, like [`Port`](#tcp).
 
+**Forms** (2026-12-29)
+
+How they will work is in [their spec](spec/0071-forms-with-files.md).
+
+- **`request.form<Upload>()` reads a form into a type**, like `json<Book>()`, with files or without. Refused: a value to ask, like `form.file(name = "photo")`, where a misspelled name is only seen while running, and a function for each kind of form, since a page changes from one to the other with one word.
+- **A field is a text, a file, a number, a date, an enumerable, a `Boolean`, a `Port` or a `Url`.** Refused: only texts and files, since every number would be read by hand.
+- **In a `Maybe`, a field left empty is `Maybe.None`**, also for a `String`, since browsers send an empty text for it. Refused: `Maybe.Some(value = "")` for texts, a second rule.
+- **A missing `Boolean` is `Boolean.False`**, since browsers do not send a box that is not checked. Refused: only `true` and `false`, like in JSON.
+- **The name of a file is `sent_name`**, given as the client wrote it. Refused: an error when it holds a `/`, which browsers send for a whole folder, and keeping only its last part, which changes a value in silence.
+- **Pages of other sites are refused by the whole server, not by `form`**: `body()` and `text()` have the same problem.
+- **Sending a form with a file is another item, for later.**
+
+**Origins of a server** (2026-12-29)
+
+How they will work is in [their spec](spec/0072-http-server-origins.md).
+
+- **`origins` will be one required list on `HttpServer`**, for every `POST`, `PUT`, `PATCH`, `DELETE` and WebSocket. A page of another site gets a 403 before the handler. Refused: a list that may be left out, since old programs would compile and refuse their own forms while running.
+- **Your own site is written in the list.** Refused: comparing `Origin` with `Host`, which nginx changes by default.
+- **`HttpResponse.websocket` will lose its `origins`**, since two lists can differ by mistake.
+- **`open_to_every_site` lists the paths that any site may send to**, with what is below them, and may be left out. Refused: a function, where a mistake opens the server, and having no such list, which makes a public API impossible.
+- **`GET`, `HEAD` and `OPTIONS` are not checked**, so a `GET` must change nothing.
+
 ## WebSockets
 
 - **`receive` gives a union**, `WebSocketText` or `WebSocketBytes` (2026-12-21).
