@@ -78,7 +78,9 @@ value vexc_sqlite_open(value path) {
   *o = (opened){ db, 1, 0, all };
   if (all) all->newer = o;
   all = o;
-  v = caml_alloc_custom(&file_kind, sizeof(opened *), 1, 100);
+  /* Each one has a thread, and more than 1 MB with it, that the collector does not see: it
+     looks for those to close after 10 of them. */
+  v = caml_alloc_custom(&file_kind, sizeof(opened *), 1, 10);
   FILE_OF(v) = o;
   CAMLreturn(caml_alloc_some(v));
 }
