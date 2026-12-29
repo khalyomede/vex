@@ -19,6 +19,33 @@ Two functions: one gives a text to store, and the other checks a password agains
 - **The check always takes the same time**, as `equals` does on `Bytes`: see [HMAC](0007-hmac.md).
 - **The password is a [`Secret`](0034-secret.md).**
 
+## What it looks like
+
+A suggestion, not decided yet. Two questions can change it: `hash` takes the settings if they are written in the code (question 1), and both functions need an `await` if they run in a thread of their own (question 2).
+
+```typescript
+variable password: Secret<String> = Secret(value = "correct horse")
+variable stored: String = Argon2id.hash(password = password)
+variable typed: Secret<String> = Secret(value = "correct house")
+
+variable message: String = match Argon2id.verify(password = typed, hash = stored) {
+  Result.Ok(matches: Boolean) -> match matches {
+    Boolean.True -> "Welcome back!"
+    Boolean.False -> "The email or the password is wrong."
+  }
+  Result.Error -> "The stored text was not made by Argon2id."
+}
+```
+
+<!-- skip -->
+```typescript
+function Argon2id.hash(password: Secret<String>): String
+function Argon2id.verify(password: Secret<String>, hash: String): Result<Boolean, ConversionError>
+```
+
+- **Checking asks for no settings**, since the text holds them.
+- **A wrong password is not an error**: it gives `Boolean.False`. The error is for a stored text that Argon2id did not make, like one cut by a column too short.
+
 ## Refused already
 
 - **Making bcrypt texts.** It uses about 4 KiB of memory, so many passwords can be tried at the same time on special hardware. Most versions also ignore what comes after 72 bytes, without saying it. [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) keeps it for older systems that have neither Argon2 nor scrypt.
@@ -34,3 +61,5 @@ Two functions: one gives a text to store, and the other checks a password agains
 3. **Written in the runtime, or taken from OpenSSL?** OpenSSL only has it since its version 3.2, and the playground has none.
 4. **How does a program know that an old text should be made again**, with harder settings?
 5. **An email that no account has answers faster**, since there is no password to check, and this tells who has an account. Should Vex help, with a check against a false text, or with a piece of code that lasts a minimum time? Or is it for web frameworks?
+6. **The names.** Suggestion: `Argon2id.hash` and `Argon2id.verify`, so the code says which function it uses, like `to_sha256`. If bcrypt texts are checked one day, they get a type of their own.
+7. **What does a stored text that cannot be read give?** Suggestion: a `ConversionError`, like `parse_hex`. Answering `Boolean.False` would hide a broken database behind a wrong password.
