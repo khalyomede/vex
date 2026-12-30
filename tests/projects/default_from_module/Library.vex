@@ -1,0 +1,31 @@
+module app
+
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import String
+
+from app import Order
+from app import Size
+
+// Size, Order and Map are imported here only: what a default needs belongs to who declares it
+type Library {
+    books: List<String>
+    size: Size = Size(value = 3)
+    shelves: Map<String, Integer> = ["a": 1]
+}
+
+function (library: Library) find(text: String, order: Order = Order.Newest, most: Size = Size()): String {
+    variable count: Integer = library.books.length()
+
+    variable first: String = match order {
+        Order.Oldest -> "the oldest"
+        Order.Newest -> "the newest"
+    }
+
+    return "${text} in ${count}, ${first}, ${most.value} at most, ${library.size.value}"
+}
+
+function Library.empty(books: List<String> = ["Dune"], size: Size = Size(value = 9)): Library {
+    return Library(books = books, size = size)
+}

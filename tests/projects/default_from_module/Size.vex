@@ -1,0 +1,18 @@
+module app
+
+from vex import Boolean
+from vex import Integer
+from vex import Result
+
+from app import SizeError
+
+type Size {
+    value: Integer
+}
+
+function Size.new(value: Integer = 20): Result<Size, SizeError> {
+    return match value.is_less_than(value = 1) {
+        Boolean.True -> Result.Error(value = SizeError(value = value))
+        Boolean.False -> Result.Ok(value = Size { value = value })
+    }
+}

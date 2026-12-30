@@ -1,0 +1,129 @@
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OverflowError
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import Url
+from vex import WebSocket
+from vex import WebSocketBytes
+from vex import WebSocketClose
+from vex import WebSocketConnectError
+from vex import WebSocketError
+from vex import WebSocketMessage
+from vex import WebSocketRequest
+from vex import WebSocketText
+
+type Client {
+    port: Integer = 18360
+    limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
+}
+
+// A text of 2 to the power of times characters
+function (client: Client) text(times: Integer, text: String = "a"): String {
+    return match times.equals(value = 0) {
+        Boolean.True -> text
+        Boolean.False -> match times.minus(value = 1) {
+            Result.Ok(left: Integer) -> {
+                return again client.text(times = left, text = "${text}${text}")
+            }
+            Result.Error(error: OverflowError) -> error.message()
+        }
+    }
+}
+
+// The server refuses more than 1 MB
+async function (client: Client) post(times: Integer): String {
+    variable body: String = client.text(times = times)
+    variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://127.0.0.1:18360/"), body = body.to_bytes())
+
+    return match await request.send(within = client.limit, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes)) {
+        Result.Ok(response: HttpResponse) -> {
+            variable code: Integer = response.status().code()
+
+            yield "${code}"
+        }
+        Result.Error(error: HttpError) -> error.message()
+    }
+}
+
+// Both sides wait for each other with the limit of receive left out
+async function (client: Client) talk(): String {
+    variable request: WebSocketRequest = WebSocketRequest(url = Url(value = "ws://127.0.0.1:18360/"), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+
+    return match await request.open(within = client.limit, handler = async function (socket: WebSocket): String {
+        match await socket.send(text = "hello", within = client.limit) {
+            Result.Ok -> Nothing
+            Result.Error -> Nothing
+        }
+
+        return await client.heard(socket = socket)
+    }) {
+        Result.Ok(text: String) -> text
+        Result.Error(error: WebSocketConnectError) -> error.message()
+    }
+}
+
+async function (client: Client) heard(socket: WebSocket): String {
+    return match await socket.receive() {
+        Result.Ok(message: WebSocketMessage) -> match message {
+            WebSocketText -> message.text
+            WebSocketBytes -> "bytes"
+        }
+        Result.Error(error: WebSocketError) -> error.message()
+    }
+}
+
+variable client: Client = Client()
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = Port(value = 18360))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return match request.method().equals(value = HttpMethod.Post) {
+        Boolean.True -> HttpResponse.text(status = HttpStatus.Ok, content = "read")
+        Boolean.False -> HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+            variable heard: String = await client.heard(socket = socket)
+
+            match await socket.send(text = "${heard} too", within = client.limit) {
+                Result.Ok -> Nothing
+                Result.Error -> Nothing
+            }
+
+            return WebSocketClose(code = 1000, reason = "bye")
+        })
+    }
+})
+
+variable small: String = await client.post(times = 19)
+variable large: String = await client.post(times = 21)
+variable talk: String = await client.talk()
+
+await stop.now()
+
+variable served: String = match await serving {
+    Result.Ok -> "stopped"
+    Result.Error(error: ServeError) -> error.message()
+}
+
+return match await Output.log(message = "${small}, ${large}, ${talk}, ${served}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

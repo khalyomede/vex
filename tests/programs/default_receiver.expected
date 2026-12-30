@@ -1,0 +1,3 @@
+default_receiver.vex:9:22
+"page" is the value the function is called on, so it is always there and has no default.
+(does not compile)

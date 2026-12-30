@@ -1,0 +1,8 @@
+platform console
+
+from vex import Duration
+
+variable limit: Duration = Duration.forevr()
+variable other: Duration = Duration.forever(value = 2)
+
+return 0

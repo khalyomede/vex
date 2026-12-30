@@ -1,0 +1,34 @@
+Formatted main.vex
+exit 0
+== ./main.vex
+platform console
+
+from vex import Boolean
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import String
+
+type Page {
+    number: Integer
+    size: Integer = 20
+    title: String = "new" json "pageTitle"
+    limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
+    tags: List<String> = [
+        "new",
+        "short"
+    ]
+}
+
+function (page: Page) next(by: Integer = 1, again_from: Boolean = Boolean.False): Integer {
+    return match again_from {
+        Boolean.True -> by
+        Boolean.False -> page.number
+    }
+}
+
+variable page: Page = Page(number = 1, size = 20)
+variable next: Integer = page.next(by = 1)
+
+return 0

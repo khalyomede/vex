@@ -1,0 +1,10 @@
+platform console
+
+from vex import Integer
+from vex import List
+
+variable numbers: List<Integer> = [1].map(with = function (n: Integer = 2): Integer {
+    return n
+})
+
+return 0

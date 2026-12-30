@@ -1,0 +1,4 @@
+default_new_fails.vex:27:24
+Percentage(...) always fails with these values, with HighError:
+too high
+(does not compile)

@@ -1,0 +1,32 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import Result
+from vex import String
+
+type HighError implements Error {}
+
+function (error: HighError) message(): String {
+    return "too high"
+}
+
+type Percentage {
+    value: Integer
+}
+
+function Percentage.new(value: Integer): Result<Percentage, HighError> {
+    return match value.is_greater_than(value = 100) {
+        Boolean.True -> Result.Error(value = HighError())
+        Boolean.False -> Result.Ok(value = Percentage { value = value })
+    }
+}
+
+type Work {
+    done: Percentage = Percentage(value = 200)
+}
+
+variable task: Work = Work()
+
+return 0

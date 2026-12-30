@@ -1,0 +1,9 @@
+platform console
+
+from vex import Integer
+
+type Counter {
+    step: function (by: Integer = 1): Integer
+}
+
+return 0

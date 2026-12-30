@@ -1,0 +1,43 @@
+platform console
+
+from vex import Boolean
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+contract Shown {
+    show(loud: Boolean): String
+}
+
+type Book implements Shown {
+    title: String
+}
+
+// Other types that keep the contract could have another default, or none
+function (book: Book) show(loud: Boolean = Boolean.True): String {
+    return match loud {
+        Boolean.True -> "${book.title}!"
+        Boolean.False -> book.title
+    }
+}
+
+type Shelf {
+    items: List<Shown>
+}
+
+function (shelf: Shelf) shown(): String {
+    return shelf.items.map(with = function (item: Shown): String {
+        return item.show(loud = Boolean.False)
+    }).join(separator = " ")
+}
+
+variable dune: Book = Book(title = "Dune")
+variable own: String = dune.show()
+variable shelf: Shelf = Shelf(items = [dune])
+variable shown: String = shelf.shown()
+
+return match await Output.log(message = "${own} ${shown}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

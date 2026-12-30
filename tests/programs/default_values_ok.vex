@@ -1,0 +1,233 @@
+platform console
+
+from vex import Boolean
+from vex import Decimal
+from vex import Duration
+from vex import Error
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Set
+from vex import String
+from vex import Task
+
+enumerable Order {
+    Oldest
+    Newest
+}
+
+type SizeError implements Error {
+    value: Integer
+}
+
+function (error: SizeError) message(): String {
+    return "${error.value} is not a size"
+}
+
+type Size {
+    value: Integer
+}
+
+// Run by the compiler for a default too
+function Size.new(value: Integer = 20): Result<Size, SizeError> {
+    return match value.is_less_than(value = 1) {
+        Boolean.True -> Result.Error(value = SizeError(value = value))
+        Boolean.False -> Result.Ok(value = Size { value = value })
+    }
+}
+
+// Any field can have one: the first here, not the second
+type Page {
+    size: Size = Size()
+    number: Integer
+    order: Order = Order.Newest
+    title: String = "Page"
+    price: Decimal = Decimal(value = 1.50)
+    tags: List<String> = ["new", "short"]
+    counts: Map<String, Integer> = ["a": 1]
+    seen: Set<Integer> = Set<Integer>()
+    limit: Duration = Duration.forever()
+    next: Maybe<Integer> = Maybe.None
+}
+
+function (page: Page) shown(): String {
+    variable next: String = match page.next {
+        Maybe.Some(number: Integer) -> "then ${number}"
+        Maybe.None -> "last"
+    }
+
+    variable order: String = match page.order {
+        Order.Oldest -> "oldest"
+        Order.Newest -> "newest"
+    }
+
+    variable tags: String = page.tags.join(separator = "+")
+    variable counts: String = page.counts.to_json()
+    variable seen: Integer = page.seen.length()
+
+    return "${page.title} ${page.number} of ${page.size.value}, ${order}, ${page.price}, ${tags}, ${counts}, ${seen}, ${next}"
+}
+
+function Page.first(size: Size = Size(value = 5), title: String = "First"): Page {
+    return Page(number = 1, size = size, title = title)
+}
+
+// The rounds take the default again, not the value of the round before
+function (page: Page) down(to: Integer, step: Integer = 3): String {
+    return match page.number.equals(value = to) {
+        Boolean.True -> "${page.number}, step ${step}"
+        Boolean.False -> {
+            variable lower: Page = Page(number = to)
+
+            return again lower.down(to = to)
+        }
+    }
+}
+
+async function (page: Page) print(before: String = "- ", after: String = String.tab()): Result<Nothing, OutputError> {
+    variable shown: String = page.shown()
+
+    return await Output.log(message = "${before}${shown}${after}|")
+}
+
+// What a default is made of can be generic
+type Shelf<T> {
+    items: List<T> = List<T>()
+    first: Maybe<T> = Maybe.None
+    size: Size = Size(value = 2)
+}
+
+type Row<T> {
+    items: List<T>
+    width: Size
+}
+
+function Row<T>.new(items: List<T> = List<T>(), width: Size = Size(value = 3)): Result<Row<T>, SizeError> {
+    return match items.length().equals(value = 9) {
+        Boolean.True -> Result.Error(value = SizeError(value = 9))
+        Boolean.False -> Result.Ok(value = Row { items = items, width = width })
+    }
+}
+
+type Room {
+    row: Row<String> = Row(width = Size(value = 4))
+}
+
+// A call is not a value written in the code, so this new gives a Result, with the default
+// left out as when it is written
+type Cell {
+    text: String
+}
+
+function Cell.new(text: String = "a", end: String = String.tab()): Result<Cell, SizeError> {
+    return match text.is_empty() {
+        Boolean.True -> Result.Error(value = SizeError(value = 0))
+        Boolean.False -> Result.Ok(value = Cell { text = "${text}${end}" })
+    }
+}
+
+function (cell: Cell) bytes(): String {
+    return cell.text.to_bytes().to_hex()
+}
+
+type Ending {
+    text: String = String.carriage_return()
+}
+
+type Letter {
+    ending: Ending
+}
+
+function Letter.new(ending: Ending = Ending()): Result<Letter, SizeError> {
+    return Result.Ok(value = Letter { ending = ending })
+}
+
+type Report {
+    lines: List<String> = List<String>()
+}
+
+function (report: Report) read(json: String): String {
+    return match json.parse_json<Size>() {
+        Result.Ok(size: Size) -> "${size.value}"
+        Result.Error(error: JsonError) -> error.message()
+    }
+}
+
+async function (report: Report) run(): Result<Nothing, OutputError> {
+    variable page: Page = Page(number = 4)
+
+    try await page.print()
+    try await Page.first().print(before = "* ")
+    try await Page(number = 2, next = Maybe.Some(value = 3), order = Order.Oldest, tags = List<String>()).print()
+
+    variable printing: Task<Result<Nothing, OutputError>> = spawn page.print(after = "!")
+
+    try await printing
+
+    // Leaving a default out and writing it are the same
+    variable written: Page = Page(number = 4, size = Size(value = 20), limit = Duration.forever())
+    variable same: Boolean = written.equals(value = page)
+    variable down: String = page.down(to = 2, step = 1)
+
+    try await Output.log(message = "${same}, ${down}")
+
+    variable shelf: Shelf<Integer> = Shelf(first = Maybe.Some(value = 3))
+    variable books: Shelf<Shelf<String>> = Shelf(items = [Shelf(), Shelf(items = ["Dune"])])
+
+    variable lengths: String = books.items.map(with = function (book: Shelf<String>): String {
+        variable length: Integer = book.items.length()
+
+        return "${length}/${book.size.value}"
+    }).join(separator = " ")
+
+    variable row: Row<Integer> = Row(items = [1, 2])
+    variable empty: Row<Integer> = Row()
+    variable room: Room = Room()
+    variable counts: List<Integer> = [shelf.items.length(), row.items.length(), row.width.value, empty.items.length(), room.row.width.value]
+    variable shown: String = counts.to_json()
+
+    try await Output.log(message = "${lengths} ${shown}")
+
+    variable left_out: String = match Cell() {
+        Result.Ok(cell: Cell) -> cell.bytes()
+        Result.Error(error: SizeError) -> error.message()
+    }
+
+    variable written_cell: String = match Cell(end = String.tab()) {
+        Result.Ok(cell: Cell) -> cell.bytes()
+        Result.Error(error: SizeError) -> error.message()
+    }
+
+    variable literal: Cell = Cell(end = "-")
+
+    variable inside: String = match Letter() {
+        Result.Ok(letter: Letter) -> letter.ending.text.to_bytes().to_hex()
+        Result.Error(error: SizeError) -> error.message()
+    }
+
+    try await Output.log(message = "${left_out} ${written_cell} ${literal.text} ${inside}")
+
+    // Who sends a text does not know the defaults: a missing field stays an error
+    variable missing: String = report.read(json = "{}")
+
+    variable read: String = report.read(json = """
+        {"value": 7}
+        """)
+
+    try await Output.log(message = "${read}, ${missing}")
+
+    return Result.Ok
+}
+
+variable report: Report = Report()
+
+return match await report.run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

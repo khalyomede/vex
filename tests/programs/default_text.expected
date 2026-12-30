@@ -1,0 +1,3 @@
+default_text.vex:7:20
+A default is a value written in the code, like 20, Boolean.False or Duration(value = 5, unit = DurationUnit.Seconds), so its text has no ${...}.
+(does not compile)

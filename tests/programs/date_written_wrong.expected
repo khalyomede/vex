@@ -42,6 +42,7 @@ date_written_wrong.vex:30:79
 
 date_written_wrong.vex:31:24
 The call to "Time" is missing the argument "second".
+Only what has a default can be left out: microsecond = 0.
 
 date_written_wrong.vex:32:44
 -1 is negative: a period counts days, weeks, months or years, from 0.

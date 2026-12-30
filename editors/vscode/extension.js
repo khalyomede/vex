@@ -1,5 +1,6 @@
 // The Vex extension's client for the language server: it starts `vexc --lsp`, sends it
-// the .vex files as they are typed, shows the errors it finds, and asks it to format.
+// the .vex files as they are typed, shows the errors it finds and, in gray, the arguments that
+// calls leave out, and asks it to format.
 // When the server cannot start or stops, it says so and starts it again by itself.
 // It speaks the Language Server Protocol by hand, so the extension needs no npm package
 // and VS Code runs it from its folder as it is.
@@ -20,6 +21,9 @@ const pending = new Map();
 const timers = new Map();
 let diagnostics;
 let status;
+// Tells VS Code to ask again for what the calls leave out, once for all the files of a check.
+let leftOutChanged;
+let leftOutTimer;
 
 // Starting again after a failure: when, how long to wait, and whether the user was told.
 let retry;
@@ -85,7 +89,14 @@ function handle(message) {
         return diagnostic;
       }),
     );
+    askLeftOutAgain();
   }
+}
+
+function askLeftOutAgain() {
+  clearTimeout(leftOutTimer);
+  if (closing) return;
+  leftOutTimer = setTimeout(() => leftOutChanged.fire(), 20);
 }
 
 const isVex = (document) => document.languageId === "vex" && document.uri.scheme === "file";
@@ -188,6 +199,7 @@ function ended(gone) {
   pending.forEach((resolve) => resolve(null));
   pending.clear();
   diagnostics.clear();
+  askLeftOutAgain();
   gone.resolveEnd();
   if (!gone.stopped) startAgainLater(gone);
 }
@@ -274,12 +286,14 @@ function restart() {
 function activate(context) {
   closing = false;
   diagnostics = vscode.languages.createDiagnosticCollection("vex");
+  leftOutChanged = new vscode.EventEmitter();
   status = vscode.window.createStatusBarItem("vex.status", vscode.StatusBarAlignment.Right, 100);
   status.name = "Vex";
   status.command = RESTART;
   showForVexFiles(vscode.window.activeTextEditor);
   context.subscriptions.push(
     diagnostics,
+    leftOutChanged,
     status,
     vscode.commands.registerCommand(RESTART, restart),
     vscode.window.onDidChangeActiveTextEditor(showForVexFiles),
@@ -311,6 +325,25 @@ function activate(context) {
         );
       },
     }),
+    vscode.languages.registerInlayHintsProvider("vex", {
+      onDidChangeInlayHints: leftOutChanged.event,
+      provideInlayHints(document, range) {
+        if (!server || !server.ready || !isVex(document)) return [];
+        // The places are those of the text as it is now.
+        if (timers.has(document.uri.toString())) change(document);
+        return request("textDocument/inlayHint", {
+          textDocument: { uri: document.uri.toString() },
+          range: {
+            start: { line: range.start.line, character: range.start.character },
+            end: { line: range.end.line, character: range.end.character },
+          },
+        }).then((hints) =>
+          (hints || []).map(
+            (h) => new vscode.InlayHint(new vscode.Position(h.position.line, h.position.character), h.label, vscode.InlayHintKind.Parameter),
+          ),
+        );
+      },
+    }),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("vex.command")) restart();
     }),
@@ -320,6 +353,7 @@ function activate(context) {
 
 function deactivate() {
   closing = true;
+  clearTimeout(leftOutTimer);
   return stop();
 }
 

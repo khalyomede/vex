@@ -1,0 +1,3 @@
+default_generic_value.vex:6:16
+Expected T, but this is Integer.
+(does not compile)

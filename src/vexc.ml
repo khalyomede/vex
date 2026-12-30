@@ -128,7 +128,7 @@
    Tls.trusting(certificates =), those of a text in the PEM form (a Result,
    InvalidCertificateError). HttpRequest(method =, url =, body =, tls =) uses it for https://,
    and WebSocketRequest for wss://: their tls may be left out, and is then Tls.system() (see
-   system_tls). Both go through tls_secure, here and in src/runtime/tls_tasks.c. OpenSSL does
+   built_in_defaults). Both go through tls_secure, here and in src/runtime/tls_tasks.c. OpenSSL does
    the work, and only programs that send a request, open a WebSocketRequest, connect a Tcp or
    read certificates are linked with it (see with_runtime).
    Tcp(host =, port =).connect(within =) gives a TcpConnection, to speak any protocol in bytes:
@@ -165,7 +165,7 @@
    waiting for one up to the limit, a Result with a TimeoutError; channel.sender() gives a
    Sender, whose await send(value =, within =) waits while the channel is full, up to the
    limit, and gives Result<Nothing, TimeoutError>, the value freed when it was not sent.
-   The limit is always written, until default values (0.4). A value there when the limit
+   The limit is 30 seconds when it is left out (built_in_defaults). A value there when it
    is over wins. A Channel is only the whole type of a variable or of a
    named function's parameter (channel_here), never inside a value nor captured, so no
    value holds its own channel's queue, and freeing the receiving end frees what waits in
@@ -1105,6 +1105,7 @@ type func = {
   fpos : pos;
   is_async : bool;
   params : (string * pos * type_expr) list;
+  defaults : (string * expr) list;  (* the values of those that a call may leave out: size: Integer = 20 *)
   ret : type_expr;
   body : stmt list;
   fend : pos;  (* position of the closing brace *)
@@ -1127,6 +1128,7 @@ type type_decl = {
   tparams_decl : (string * pos) list;  (* type Page<T>: its type parameters *)
   implements : (string * pos) list;  (* contracts: Error, or declared ones *)
   fields : (string * pos * type_expr) list;
+  field_defaults : (string * expr) list;  (* the values of those that may be left out: size: Integer = 20 *)
   json_keys : (string * string * pos) list;  (* first_name: String json "firstName": field, key, where *)
   sql_names : (string * string * pos) list;  (* pages: Integer sql "page_count": the same, for its column *)
   form_names : (string * string * pos) list;  (* name: String form "full-name": the same, for a form *)
@@ -1175,7 +1177,29 @@ let rec written_type (t : type_expr) =
   | Some (a, params, ret) -> sprintf "%sfunction (%s): %s" (if a then "async " else "") (written_params params) (written_type ret)
   | None -> if t.targs = [] then t.tname else sprintf "%s<%s>" t.tname (String.concat ", " (List.map written_type t.targs))
 
-and written_params params = String.concat ", " (List.map (fun (n, _, t) -> sprintf "%s: %s" n (written_type t)) params)
+and written_params ?(defaults = []) params =
+  let default n = match List.assoc_opt n defaults with Some e -> " = " ^ written_default e | None -> "" in
+  String.concat ", " (List.map (fun (n, _, t) -> sprintf "%s: %s%s" n (written_type t) (default n)) params)
+
+(* A default as it is written, on one line: a value with nothing computed (see computed). *)
+and written_default (e : expr) =
+  let given args = String.concat ", " (List.map (fun a -> sprintf "%s = %s" a.arg_name (written_default a.value)) args) in
+  match e.desc with
+  | Int n -> Int64.to_string n
+  | Float (_, digits) -> digits
+  | Text [] -> "\"\""
+  | Text [ Lit text ] when not (String.exists (fun c -> c = '"' || c = '\n') text) -> sprintf "\"%s\"" text
+  | Text _ -> "\"...\""
+  | Variant (n, v, None) -> sprintf "%s.%s" n v
+  | Variant (n, v, Some held) -> sprintf "%s.%s(value = %s)" n v (written_default held)
+  | Call (n, args) -> sprintf "%s(%s)" n (given args)
+  | Construct (n, []) -> n ^ " {}"
+  | Construct (n, args) -> sprintf "%s { %s }" n (given args)
+  | Static (n, m, args) -> sprintf "%s.%s(%s)" n m (given args)
+  | List_lit items -> sprintf "[%s]" (String.concat ", " (List.map written_default items))
+  | Map_lit entries -> sprintf "[%s]" (String.concat ", " (List.map (fun (_, k, v) -> sprintf "%s: %s" (written_default k) (written_default v)) entries))
+  | Empty_set t -> written_type t ^ "()"
+  | _ -> "..."
 
 (* "async function (page: Page<T>) load<K>", or "function Page<T>.empty". *)
 let written_start is_async owner owner_params fname tparams =
@@ -1290,7 +1314,10 @@ let parse (toks : (token * pos) array) : program =
         if is_async then advance ();
         advance ();
         expect_sym "(";
-        let params = params_until_close () in
+        let params =
+          params_until_close (fun _ ->
+              fail (here ()) "The type of a function gives no default: two functions of this type could have different ones, and the call would not say which. Write the value in each call.")
+        in
         if peek () <> Sym ":" then
           fail (here ()) "A function type gives its return type. Write: function (name: Type): Type";
         advance ();
@@ -1309,8 +1336,9 @@ let parse (toks : (token * pos) array) : program =
       else []
     in
     { tname; targs; tpos; tfunc = None }
-  (* Parameters after "(", up to and including ")". *)
-  and params_until_close () =
+  (* Parameters after "(", up to and including ")". [default] reads what follows the type of
+     one, from its =, or says why it has none. *)
+  and params_until_close default =
     let params = ref [] in
     while peek () <> Sym ")" do
       let ppos = here () in
@@ -1319,6 +1347,7 @@ let parse (toks : (token * pos) array) : program =
         fail (here ()) (sprintf "The parameter \"%s\" needs a type. Write: %s: Type" pname pname);
       advance ();
       params := (pname, ppos, type_expr ()) :: !params;
+      if peek () = Sym "=" then default pname;
       if peek () <> Sym ")" then expect_sym ","
     done;
     expect_sym ")";
@@ -1371,7 +1400,10 @@ let parse (toks : (token * pos) array) : program =
     let pos = here () in
     expect_keyword "function";
     expect_sym "(";
-    let params = params_until_close () in
+    let params =
+      params_until_close (fun _ ->
+          fail (here ()) "A function with no name has no default: what calls it only sees its type, which does not show one. Write the value in each call.")
+    in
     if peek () <> Sym ":" then
       fail (here ())
         (sprintf "An anonymous function needs a return type. Write: %sfunction (...): Type { ... }" (if is_async then "async " else ""));
@@ -1739,6 +1771,8 @@ let parse (toks : (token * pos) array) : program =
           fail (here ()) (sprintf "The receiver \"%s\" needs a type. Write: (%s: Type)" rname rname);
         advance ();
         let rty = type_expr () in
+        if peek () = Sym "=" then
+          fail (here ()) (sprintf "\"%s\" is the value the function is called on, so it is always there and has no default." rname);
         expect_sym ")";
         Receiver (rname, rpos, rty)
       end
@@ -1762,7 +1796,9 @@ let parse (toks : (token * pos) array) : program =
     let fname = ident () in
     let tparams = type_params () in
     expect_sym "(";
-    let params = ref (params_until_close ()) in
+    let defaults = ref [] in
+    let default name = advance (); defaults := (name, expr ()) :: !defaults in
+    let params = ref (params_until_close default) in
     params := List.rev !params;
     if peek () <> Sym ":" then
       fail (here ())
@@ -1792,7 +1828,7 @@ let parse (toks : (token * pos) array) : program =
       in
       (* The type parameters left to the function, once its type has taken its own. *)
       let left (t : type_expr) = List.filter (fun (p, _) -> not (List.exists (fun (a : type_expr) -> a.tname = p) t.targs)) tparams in
-      let write ?(ret = written_type ret) start params = sprintf "%s(%s): %s { ... }" start (written_params params) ret in
+      let write ?(ret = written_type ret) start params = sprintf "%s(%s): %s { ... }" start (written_params ~defaults:!defaults params) ret in
       let params = List.rev !params in
       fail fpos
         ("Every function belongs to a type. "
@@ -1827,7 +1863,7 @@ let parse (toks : (token * pos) array) : program =
     while peek () <> Sym "}" && peek () <> Eof do body := stmt () :: !body done;
     let fend = here () in
     expect_sym "}";
-    { owner; owner_params = !owner_params; tparams; fname; fpos; is_async; params = List.rev !params; ret; body = List.rev !body; fend }
+    { owner; owner_params = !owner_params; tparams; fname; fpos; is_async; params = List.rev !params; defaults = List.rev !defaults; ret; body = List.rev !body; fend }
   in
   (* "platform console" starts the program; "module app" starts a part of it, and the
      program says it too when it imports from its own module. *)
@@ -1964,7 +2000,7 @@ let parse (toks : (token * pos) array) : program =
     let tparams_decl = type_params () in
     let implements = implement_list () in
     expect_sym "{";
-    let fields = ref [] and json_keys = ref [] and sql_names = ref [] and form_names = ref [] in
+    let fields = ref [] and field_defaults = ref [] and json_keys = ref [] and sql_names = ref [] and form_names = ref [] in
     (* What each word gives, how it is named when it holds a ${...}, and what to write. *)
     let named = function
       | "json" -> (json_keys, "the field's key in JSON", "A JSON key", "key")
@@ -1978,6 +2014,10 @@ let parse (toks : (token * pos) array) : program =
         fail (here ()) (sprintf "The field \"%s\" needs a type. Write: %s: Type" fname fname);
       advance ();
       fields := (fname, fpos, type_expr ()) :: !fields;
+      if peek () = Sym "=" then begin
+        advance ();
+        field_defaults := (fname, expr ()) :: !field_defaults
+      end;
       (* first_name: String json "firstName": the field's key in JSON, sql "first_name", the
          name of its column, and form "first-name", its name in a form. With json: String, it is
          the next field, named json. *)
@@ -2001,6 +2041,8 @@ let parse (toks : (token * pos) array) : program =
         | _ -> ()
       in
       other_names ();
+      if peek () = Sym "=" then
+        fail (here ()) (sprintf "A default comes just after the type, before the other names of the field: %s: Type = ... json \"key\"" fname);
       if peek () = Sym "," then fail (here ()) "Fields are written one per line, with no ','."
     done;
     expect_sym "}";
@@ -2010,6 +2052,7 @@ let parse (toks : (token * pos) array) : program =
       tparams_decl;
       implements;
       fields = List.rev !fields;
+      field_defaults = List.rev !field_defaults;
       json_keys = List.rev !json_keys;
       sql_names = List.rev !sql_names;
       form_names = List.rev !form_names;
@@ -2037,7 +2080,10 @@ let parse (toks : (token * pos) array) : program =
         fail (here ())
           (sprintf "A contract only lists functions, not fields. Write: %s(): Type" s_name);
       expect_sym "(";
-      let s_params = params_until_close () in
+      let s_params =
+        params_until_close (fun _ ->
+            fail (here ()) "A contract gives no default: each type that implements it could have another one, and the call would not say which. Write it in the functions of these types, for the calls that name them.")
+      in
       if peek () <> Sym ":" then
         fail (here ()) (sprintf "The function \"%s\" needs a return type. Write: %s%s(...): Type" s_name (if s_async then "async " else "") s_name);
       advance ();
@@ -3246,7 +3292,7 @@ let field t n = (n, no_pos, { tname = t; targs = []; tpos = no_pos; tfunc = None
    client starts with a WebSocketRequest. *)
 let websocket_types : type_decl list =
   List.map
-    (fun (n, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields; json_keys = []; sql_names = []; form_names = [] })
+    (fun (n, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields; field_defaults = []; json_keys = []; sql_names = []; form_names = [] })
     [
       ("WebSocketText", [ field "String" "text" ]);
       ("WebSocketBytes", [ field "Bytes" "bytes" ]);
@@ -3266,7 +3312,7 @@ let websocket_message : union_decl =
 
 (* The same for a Tcp, where to connect. *)
 let tcp_types : type_decl list =
-  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Port" "port" ]; json_keys = []; sql_names = []; form_names = [] } ]
+  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Port" "port" ]; field_defaults = []; json_keys = []; sql_names = []; form_names = [] } ]
 
 (* Whether a program imports one of the built-in names starting like this. *)
 let imports_some prefix imports = List.exists (fun (m, n, _) -> m = "vex" && String.starts_with ~prefix n) imports
@@ -3276,7 +3322,7 @@ let imports_some prefix imports = List.exists (fun (m, n, _) -> m = "vex" && Str
    times and periods are checked when they are made (see infer_desc). *)
 let date_types : type_decl list =
   List.map
-    (fun (n, implements, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements; fields; json_keys = []; sql_names = []; form_names = [] })
+    (fun (n, implements, fields) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements; fields; field_defaults = []; json_keys = []; sql_names = []; form_names = [] })
     [
       ("Date", [], [ field "Integer" "year"; field "Month" "month"; field "Integer" "day" ]);
       ("Time", [], [ field "Integer" "hour"; field "Integer" "minute"; field "Integer" "second"; field "Integer" "microsecond" ]);
@@ -3291,7 +3337,7 @@ let date_types : type_decl list =
    they are made. *)
 let address_types : type_decl list =
   List.map
-    (fun (n, value) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field value "value" ]; json_keys = []; sql_names = []; form_names = [] })
+    (fun (n, value) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field value "value" ]; field_defaults = []; json_keys = []; sql_names = []; form_names = [] })
     [ ("Port", "Integer"); ("Url", "String") ]
 
 (* Whether every program has this type, declared by vexc: it takes no functions. *)
@@ -3311,6 +3357,7 @@ let date_messages : func list =
         fpos = no_pos;
         is_async = false;
         params = [];
+        defaults = [];
         ret = named "String";
         body = [ Return (no_pos, { desc = text; pos = no_pos; range = no_pos }) ];
         fend = no_pos;
@@ -3996,6 +4043,7 @@ let static_functions = function
   | "String" -> List.map fst string_constants
   | "Symbol" -> [ "from_codes" ]
   | "Tls" -> [ "system"; "trusting" ]
+  | "Duration" -> [ "forever" ]
   | "SqlQuery" | "SqlChange" -> [ "from_text" ]
   | _ -> []
 
@@ -5346,18 +5394,45 @@ let is_result = function T_result _ -> true | _ -> false
    What holds others, like a list, an Entry or a Result, is one when they all are. Some can
    change later, like a Stop or a WebSocketRoom, but every run makes the same new one, and
    new, which is not async, can call none of their functions: it always answers the same. *)
-let rec is_literal (e : expr) =
+let rec is_literal ?(left_out = fun _ -> []) (e : expr) = Option.is_none (computed ~left_out e)
+
+(* What in e is not written in the code, if anything: the first part that must be computed.
+   [left_out e] gives the defaults that e takes, so that leaving one out and writing it are
+   the same. [constants] accepts the calls of constant_call too. *)
+and computed ?(constants = false) ?(left_out = fun _ -> []) (e : expr) : expr option =
+  let computed = computed ~constants ~left_out in
   match e.desc with
-  | Int _ | Float _ | Empty_set _ -> true
-  | Text parts -> List.for_all (function Lit _ -> true | Interp _ -> false) parts
-  | List_lit items -> List.for_all is_literal items
-  | Map_lit entries -> List.for_all (fun (_, key, value) -> is_literal key && is_literal value) entries
-  | Variant (_, _, held) -> Option.fold ~none:true ~some:is_literal held
+  | Int _ | Float _ | Empty_set _ -> None
+  | Text parts -> if List.for_all (function Lit _ -> true | Interp _ -> false) parts then None else Some e
+  | List_lit items -> List.find_map computed items
+  | Map_lit entries -> List.find_map computed (List.concat_map (fun (_, key, value) -> [ key; value ]) entries)
+  | Variant (_, _, held) -> Option.bind held computed
   (* A value of a type, built from literals: Size(width = 1) or Size { width = 1 }. A Test
      holds a function. *)
   | (Call (n, args) | Construct (n, args)) when is_upper n.[0] && n <> "Test" ->
-      List.for_all (fun a -> is_literal a.value) args
+      List.find_map computed (List.map (fun a -> a.value) args @ left_out e)
+  | _ when constants && constant_call e -> None
+  | _ -> Some e
+
+(* The calls that always give the same value. They can be a default, and are still calls: a
+   new that is given one, or takes one as its default, gives a Result. *)
+and constant_call (e : expr) =
+  match e.desc with
+  | Static ("Duration", "forever", []) | Static ("Tls", "system", []) -> true
+  | Static ("String", m, []) -> List.mem_assoc m string_constants
   | _ -> false
+
+(* Why a default cannot be made of x, which must be computed. *)
+let not_a_default (x : expr) =
+  let written = "A default is a value written in the code, like 20, Boolean.False or Duration(value = 5, unit = DurationUnit.Seconds)" in
+  match x.desc with
+  | Var n -> sprintf "%s, so it cannot use \"%s\", nor any other parameter or variable: a call that leaves it out would not show what it depends on." written n
+  | Text _ -> sprintf "%s, so its text has no ${...}." written
+  | Lambda _ -> sprintf "%s, so it cannot be a function." written
+  | Nothing_value -> "Nothing is not a value. For a value that is absent, write: Maybe.None"
+  | Call _ | Static _ | Static_of _ | Method _ | Method_of _ | Await _ | Spawn _ | Try _ ->
+      sprintf "%s, so it cannot be what a function gives: a call that leaves it out would not show that it runs one." written
+  | _ -> written ^ "."
 
 (* The call of a new that could fail, but gives its value without a Result, since the
    compiler runs it: what to say where a Result is expected. *)
@@ -5409,6 +5484,18 @@ type asked = {
   calls_generic : generic_use list;  (* what it adds to generic_uses *)
 }
 
+(* A default is read once, where it is declared: its value, or that it is wrong, which was
+   listed then. One read while it is being read needs itself, with no end. *)
+type default_read = Being_read | Read of Typed.expr | Wrong
+
+(* An argument that a call may leave out: its name, its default as it is written, none for
+   what cannot be given, and its value for this call. *)
+type default = { d_name : string; d_written : string option; d_value : unit -> Typed.expr }
+
+(* What the calls leave out, for the editor, which shows it: where, and as it would be written
+   there, by file. *)
+let left_out : (string, (int * int, string) Hashtbl.t) Hashtbl.t = Hashtbl.create 8
+
 type ctx = {
   unions : unions;
   methods_tbl : (string * string, Typed.func) Hashtbl.t;  (* (type, name): functions of values *)
@@ -5419,6 +5506,7 @@ type ctx = {
   current : func option;  (* None at the top level *)
   within : func option;  (* the function with a name the code is in, also inside an anonymous one *)
   generic_uses : generic_use list ref;  (* the calls of generic functions in generic functions *)
+  defaults : default_read Exprs.t;  (* the defaults read so far, those of what is built in too: see default_value *)
   asked : asked Exprs.t;  (* the arguments of generic calls already read alone, in the function being checked *)
   ret_ty : ty;  (* expected return type; T_exit_code at the top level *)
   returned : expr list;  (* the matches whose value the return being checked gives: its own, and those its arms give *)
@@ -5982,9 +6070,34 @@ let in_braces (e : expr) = match e.desc with Construct _ -> true | _ -> false
 
 let typed pos ty desc : Typed.expr = { desc; ty; pos; last_use = false }
 
-(* What an HttpRequest or a WebSocketRequest trusts when it does not say it: the certificates
-   that the computer trusts. *)
-let system_tls pos = [ ("tls", typed pos T_tls (Typed.Static ("Tls", "system", []))) ]
+(* The defaults of what is built in, as the README gives them. A request trusts the
+   certificates that the computer trusts. Each limit is a time that says something is wrong, and
+   none is forever: a program that waits longer says so. *)
+let built_in_defaults =
+  let read text =
+    match (parse (lex "" ("platform console\nvariable value: Type = " ^ text))).main with
+    | [ Variable (_, _, _, _, e) ] -> e
+    | _ -> assert false
+  in
+  let seconds = "Duration(value = 30, unit = DurationUnit.Seconds)" in
+  lazy
+    (List.map
+       (fun (of_what, defaults) -> (of_what, List.map (fun (n, text) -> (n, read text)) defaults))
+       [
+         ("HttpRequest", [ ("tls", "Tls.system()") ]);
+         ("WebSocketRequest", [ ("tls", "Tls.system()") ]);
+         ( "HttpServer",
+           [
+             ("max_connections", "1000");
+             ("max_body_size", "FileSize(value = 1, unit = FileSizeUnit.MegaBytes)");
+             ("header_timeout", seconds);
+             ("stop_timeout", seconds);
+           ] );
+         ("Time", [ ("microsecond", "0") ]);
+         ("Channel.receive", [ ("within", seconds) ]);
+         ("Sender.send", [ ("within", seconds) ]);
+         ("WebSocket.receive", [ ("within", "Duration(value = 1, unit = DurationUnit.Hours)") ]);
+       ])
 
 (* The arguments of a call as they are written, from what each one is. They may be checked in
    another order. *)
@@ -6223,7 +6336,7 @@ and infer_desc ctx env e : Typed.desc * ty =
      and gives the value itself; one known only while running gives a Result. *)
   | Call ((("Duration" | "FileSize") as n), args) -> (
       let t = if n = "Duration" then T_duration else T_file_size in
-      let made = Typed.Make (n, check_args ctx env e.pos n [ ("value", T_integer); ("unit", T_enum (n ^ "Unit")) ] args) in
+      let made = Typed.Make (n, check_args ctx env e n [ ("value", T_integer); ("unit", T_enum (n ^ "Unit")) ] args) in
       match (List.find (fun a -> a.arg_name = "value") args, List.find (fun a -> a.arg_name = "unit") args) with
       | { value = { desc = Int value; _ }; _ }, { value = { desc = Variant (_, unit, None); _ }; _ } -> (
           let written = sprintf "%s(value = %Ld, unit = %sUnit.%s)" n value n unit in
@@ -6243,12 +6356,14 @@ and infer_desc ctx env e : Typed.desc * ty =
   (* A date, a time, a period or a port: the same. *)
   | Call ((("Date" | "Time" | "Period" | "Port") as n), args) -> (
       let t = T_user (n, []) in
-      let given = check_args ctx env e.pos n (Hashtbl.find ctx.unions.fields_of n) args in
+      let fields = Hashtbl.find ctx.unions.fields_of n in
+      let given = check_args ~default:(built_in_defaults_for ctx e n fields) ctx env e n fields args in
       let written = List.filter_map (fun a -> match a.value.desc with Int v -> Some (a.arg_name, v) | Variant (_, v, None) -> Some (a.arg_name, Int64.of_int (variant_tag ctx.unions (match a.arg_name with "month" -> "Month" | _ -> "PeriodUnit") v)) | _ -> None) args in
       if List.length written < List.length args then
         (Typed.Make (n, given), T_result (t, T_error (match n with "Date" -> "InvalidDateError" | "Time" -> "InvalidTimeError" | "Port" -> "InvalidPortError" | _ -> "NegativePeriodError")))
       else
-        let field f = List.assoc f written in
+        (* Only the microsecond of a Time can be left out: see built_in_defaults. *)
+        let field f = Option.value ~default:0L (List.assoc_opt f written) in
         let at f = (List.find (fun a -> a.arg_name = f) args).value.pos in
         let within f least most why = if field f < least || field f > most then fail (at f) (sprintf "%Ld is not %s." (field f) why) in
         (match n with
@@ -6271,12 +6386,12 @@ and infer_desc ctx env e : Typed.desc * ty =
         (sprintf "%s checks its values, so build it with %s(...), like %s." n n
            (match n with
             | "Date" -> "Date(year = 2026, month = Month.December, day = 28)"
-            | "Time" -> "Time(hour = 9, minute = 30, second = 0, microsecond = 0)"
+            | "Time" -> "Time(hour = 9, minute = 30, second = 0)"
             | "Port" -> "Port(value = 8080)"
             | _ -> "Period(value = 1, unit = PeriodUnit.Months)"))
   (* A URL: the same, and one written in the code has no value inside. *)
   | Call ("Url", args) -> (
-      let given = check_args ctx env e.pos "Url" [ ("value", T_string) ] args in
+      let given = check_args ctx env e "Url" [ ("value", T_string) ] args in
       match args with
       | [ { value = { desc = Text parts; pos }; _ } ] -> (
           match parts with
@@ -6288,22 +6403,21 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Construct ("Url", _) -> fail e.pos "Url checks its values, so build it with Url(...), like Url(value = \"https://example.com/books\")."
   (* A built-in error with its own message, only in src/library. *)
   | Call (n, args) when in_library e.pos && List.mem n message_errors ->
-      (Typed.Make (n, check_args ctx env e.pos n [ ("message", T_string) ] args), T_error n)
+      (Typed.Make (n, check_args ctx env e n [ ("message", T_string) ] args), T_error n)
   | Call ("Instant", _) -> fail e.pos ("An Instant is not made from numbers. " ^ how_made ctx.unions "Instant")
   | Call ("Stopwatch", _) -> fail e.pos ("A Stopwatch is not made with values. " ^ how_made ctx.unions "Stopwatch")
   | Call ("Tls", _) -> fail e.pos ("A Tls says which certificates are trusted. " ^ how_made ctx.unions "Tls")
   | Call ("TcpConnection", _) -> fail e.pos ("A TcpConnection is not made with values. " ^ how_made ctx.unions "TcpConnection")
   (* Where to connect. *)
   | (Call ("Tcp", args) | Construct ("Tcp", args)) when Hashtbl.mem ctx.unions.types "Tcp" ->
-      let fields = check_args ~braces:(in_braces e) ctx env e.pos "Tcp" [ ("host", T_string); ("port", t_port) ] args in
+      let fields = check_args ctx env e "Tcp" [ ("host", T_string); ("port", t_port) ] args in
       (Typed.Record ("Tcp", fields), tcp_client)
   (* An HTTP server's settings. *)
   | Call ("HttpServer", args) ->
-      let settings =
-        check_args ctx env e.pos "HttpServer"
-          [ ("port", t_port); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
-          args
+      let params =
+        [ ("port", t_port); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
       in
+      let settings = check_args ~default:(built_in_defaults_for ctx e "HttpServer" params) ctx env e "HttpServer" params args in
       List.iter
         (fun a ->
           match (a.arg_name, a.value.desc) with
@@ -6319,28 +6433,28 @@ and infer_desc ctx env e : Typed.desc * ty =
   (* A request to send: how its URL starts is checked when it is sent, unless it is written there. *)
   | Call ("HttpRequest", args) ->
       let params = [ ("method", T_enum "HttpMethod"); ("url", t_url); ("body", T_bytes); ("tls", T_tls) ] in
-      let given = check_args ~default:(system_tls e.pos) ctx env e.pos "HttpRequest" params args in
+      let given = check_args ~default:(built_in_defaults_for ctx e "HttpRequest" params) ctx env e "HttpRequest" params args in
       check_url_scheme "HttpRequest" args;
       (Typed.Make ("HttpRequest", given), T_http_request)
   | Call ("SqliteFile", args) when in_library e.pos ->
-      (Typed.Make ("SqliteFile", check_args ctx env e.pos "SqliteFile" [] args), T_sqlite "SqliteFile")
+      (Typed.Make ("SqliteFile", check_args ctx env e "SqliteFile" [] args), T_sqlite "SqliteFile")
   | Call ("Stop", args) ->
-      (Typed.Make ("Stop", check_args ctx env e.pos "Stop" [] args), T_stop)
+      (Typed.Make ("Stop", check_args ctx env e "Stop" [] args), T_stop)
   (* How a WebSocket's handler ends: a code and a reason for the other side. *)
   | (Call ("WebSocketClose", args) | Construct ("WebSocketClose", args)) when Hashtbl.mem ctx.unions.types "WebSocketClose" ->
-      let fields = check_args ~braces:(in_braces e) ctx env e.pos "WebSocketClose" [ ("code", T_integer); ("reason", T_string) ] args in
+      let fields = check_args ctx env e "WebSocketClose" [ ("code", T_integer); ("reason", T_string) ] args in
       check_close_args args;
       (Typed.Record ("WebSocketClose", fields), T_user ("WebSocketClose", []))
   (* A client's side: where, and the socket's settings. *)
   | (Call ("WebSocketRequest", args) | Construct ("WebSocketRequest", args)) when Hashtbl.mem ctx.unions.types "WebSocketRequest" ->
       let params = [ ("url", t_url); ("max_message_size", T_file_size); ("ping_every", T_duration); ("tls", T_tls) ] in
-      let fields = check_args ~braces:(in_braces e) ~default:(system_tls e.pos) ctx env e.pos "WebSocketRequest" params args in
+      let fields = check_args ~default:(built_in_defaults_for ctx e "WebSocketRequest" params) ctx env e "WebSocketRequest" params args in
       check_url_scheme "WebSocketRequest" args;
       check_socket_settings args;
       (Typed.Record ("WebSocketRequest", fields), websocket_request)
   (* The WebSockets that hear each other: how many texts may wait in all. *)
   | Call ("WebSocketRoom", args) -> (
-      let given = check_args ctx env e.pos "WebSocketRoom" [ ("capacity", T_integer) ] args in
+      let given = check_args ctx env e "WebSocketRoom" [ ("capacity", T_integer) ] args in
       match args with
       | [ { value = { desc = Int n; _ }; _ } ] when n >= 1L -> (Typed.Make ("WebSocketRoom", given), T_web_socket_room)
       | [ { value = { desc = Int n; _ }; _ } ] ->
@@ -6429,7 +6543,7 @@ and infer_desc ctx env e : Typed.desc * ty =
                | _ -> ());
               (* With literals only, the compiler runs new itself: it either fails to compile
                  or proves the value valid, so the call gives the value, not a Result. *)
-              let run_now = List.for_all (fun a -> is_literal a.value) args in
+              let run_now = is_literal ~left_out:(taken_defaults ctx) e in
               (* The place it goes to is then a Page<Book>, not a Result, and says what T is. *)
               let known =
                 match (!place, f.ret) with
@@ -6480,7 +6594,7 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Call (name, args) when (match Scope.find name env with Some (T_func _) -> true | _ -> false) -> (
       match Option.get (Scope.find name env) with
       | T_func (is_async, params, ret) as t ->
-          let args = check_args ctx env e.pos name params args in
+          let args = check_args ctx env e name params args in
           (Typed.Call_variable (name, t, args), if is_async then T_async ret else ret)
       | _ -> assert false)
   | Call (name, _) ->
@@ -6505,7 +6619,7 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Static_of (te, "", args) when te.tname = "Channel" -> (
       let t = allowing_channel (fun () -> resolve ctx.unions te) in
       let args = Option.value ~default:[] args in
-      ignore (check_args ctx env e.pos "Channel" [ ("capacity", T_integer) ] args);
+      ignore (check_args ctx env e "Channel" [ ("capacity", T_integer) ] args);
       match args with
       | [ { value = { desc = Int n; _ }; _ } ] when n >= 1L -> (Typed.Channel n, t)
       | [ { value = { desc = Int n; _ }; _ } ] ->
@@ -6587,11 +6701,19 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Static ("Input", "line", args) -> built_in ctx env e "Input" "line" [] args (T_async (T_result (T_maybe T_string, T_union "InputError")))
   | Static ("Input", "lines", args) -> built_in ctx env e "Input" "lines" [] args T_input_reader
   | Static ("Input", m, _) -> fail e.pos (did_you_mean m (static_functions "Input") (sprintf "Input has no function \"%s\". Available: Input.line(), Input.lines()." m))
+  (* The longest one, which is a value like any other: nothing waits for it in another way. *)
+  | Static ("Duration", "forever", args) ->
+      let (_ : string -> expr) = named_args e.pos "Duration.forever" [] args in
+      let longest = [ ("value", typed e.pos T_integer (Typed.Int Int64.max_int)); ("unit", typed e.pos (T_enum "DurationUnit") (Typed.Variant ("DurationUnit", "Microseconds", None))) ] in
+      (Typed.Make ("Duration", List.map (fun (arg_name, value) : Typed.arg -> { arg_name; value }) longest), T_duration)
   | Static ((("Duration" | "FileSize") as n), m, _) ->
       fail e.pos
         (if List.exists (fun (t, name, _, _) -> show_ty t = n && name = m) methods then
            sprintf "%s is a function of %s values, so it is called on a value: %s.%s(...)." m n (if n = "Duration" then "duration" else "size") m
-         else sprintf "%s has no function \"%s\". Make one with its value and its unit: %s." n m (quantity_example n 10L))
+         else
+           did_you_mean m (static_functions n)
+             (sprintf "%s has no function \"%s\". Make one with its value and its unit: %s.%s" n m (quantity_example n 10L)
+                (if n = "Duration" then "\nThe longest one is Duration.forever()." else "")))
   (* Waits for a duration, while the other tasks go on. It cannot fail. *)
   | Static ("Clock", "sleep", args) -> built_in ctx env e "Clock" "sleep" [ ("duration", T_duration) ] args (T_async T_nothing)
   (* The time the computer's clock says, which never fails and waits for nothing. *)
@@ -6872,7 +6994,7 @@ and infer_desc ctx env e : Typed.desc * ty =
           let sigs = Hashtbl.find ctx.unions.sigs_of n in
           match List.assoc_opt m sigs with
           | Some (is_async, params, ret) ->
-              let args = check_args ctx env e.pos (target ^ "." ^ m) params args in
+              let args = check_args ctx env e (target ^ "." ^ m) params args in
               (Typed.Call_contract (value, m, T_func (is_async, params, ret), args), if is_async then T_async ret else ret)
           | None when m = "equals" ->
               fail e.pos
@@ -6883,12 +7005,13 @@ and infer_desc ctx env e : Typed.desc * ty =
                    (sprintf "The contract %s has no function \"%s\". It promises: %s." n m
                       (String.concat ", " (List.map (fun (name, s) -> show_sig name s) sigs)))))
       (* A channel's receiving end gives the next value sent, waiting for one up to its
-         limit, which is always written (until default values come in 0.4). *)
+         limit. *)
       | T_channel item -> (
           match m with
           | "receive" ->
-              let limit = check ctx env ((named_args e.pos (target ^ ".receive") [ "within" ] args) "within") T_duration in
-              on_value (as_written args [ ("within", limit) ], T_async (T_result (item, T_error "TimeoutError")))
+              let params = [ ("within", T_duration) ] in
+              let args = check_args ~default:(built_in_defaults_for ctx e "Channel.receive" params) ctx env e (target ^ ".receive") params args in
+              on_value (args, T_async (T_result (item, T_error "TimeoutError")))
           | "sender" ->
               let (_ : string -> expr) = named_args e.pos (target ^ ".sender") [] args in
               on_value ([], T_sender item)
@@ -6899,10 +7022,9 @@ and infer_desc ctx env e : Typed.desc * ty =
       | T_sender item -> (
           match m with
           | "send" ->
-              let arg = named_args e.pos (target ^ ".send") [ "value"; "within" ] args in
-              let sent = check ctx env (arg "value") item in
-              let limit = check ctx env (arg "within") T_duration in
-              on_value (as_written args [ ("value", sent); ("within", limit) ], T_async (T_result (T_nothing, T_error "TimeoutError")))
+              let params = [ ("value", item); ("within", T_duration) ] in
+              let args = check_args ~default:(built_in_defaults_for ctx e "Sender.send" params) ctx env e (target ^ ".send") params args in
+              on_value (args, T_async (T_result (T_nothing, T_error "TimeoutError")))
           | _ -> fail e.pos (did_you_mean m (value_functions_of "Sender") (sprintf "A Sender has no function \"%s\". It has: send(value = ..., within = ...)." m)))
       | T_list item -> on_value (list_method ctx env e (target ^ "." ^ m) item m args)
       | T_map (k, v) -> on_value (map_method ctx env e (target ^ "." ^ m) k v m args)
@@ -6928,7 +7050,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       (* The functions built in for these types, like status.code() or date.weekday(). *)
       | T_enum _ | T_user _ when List.exists (fun (r, name, _, _) -> r = t && name = m) methods ->
           let _, _, params, ret = List.find (fun (r, name, _, _) -> r = t && name = m) methods in
-          on_value (check_args ctx env e.pos (target ^ "." ^ m) params args, ret)
+          on_value (check_args ctx env e (target ^ "." ^ m) params args, ret)
       (* Opens a WebSocket, given to a handler, whose result open gives. *)
       | t when t = websocket_request && not (Hashtbl.mem ctx.methods_tbl ("WebSocketRequest", m)) ->
           if m <> "open" then
@@ -6959,7 +7081,7 @@ and infer_desc ctx env e : Typed.desc * ty =
           let fields = match t with T_user (_, a) -> fields_of_t ctx.unions n a | _ -> Option.value ~default:[] (Hashtbl.find_opt ctx.unions.fields_of n) in
           match List.assoc_opt m fields with
           | Some (T_func (is_async, params, ret) as ft) ->
-              let args = check_args ctx env e.pos (target ^ "." ^ m) params args in
+              let args = check_args ctx env e (target ^ "." ^ m) params args in
               (Typed.Call_field (value, m, ft, args), if is_async then T_async ret else ret)
           | Some _ -> fail e.pos (sprintf "\"%s\" is a field, not a function. Write it without (): %s.%s" m (written_value receiver) m)
           | None when m = "new" -> fail e.pos (Option.value ~default:(through_its_type n) (no_new ctx.unions n))
@@ -6980,7 +7102,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       let available = List.filter (fun (rt, _, _, _) -> rt = t) (if in_library e.pos then methods @ library_methods else methods) in
       match List.find_opt (fun (_, name, _, _) -> name = m) available with
       | Some (_, _, params, result) ->
-          let given = check_args ctx env e.pos (target ^ "." ^ m) params args in
+          let given = check_args ~default:(built_in_defaults_for ctx e (show_ty t ^ "." ^ m) params) ctx env e (target ^ "." ^ m) params args in
           (* A scale written directly is checked now; another one when the program runs. *)
           List.iter
             (fun a ->
@@ -7220,7 +7342,7 @@ and from_fields ctx env (e : expr) name args : Typed.desc * ty =
   let fields = Hashtbl.find u.fields_of name in
   match params_of u name with
   | [] ->
-      let args = check_args ~braces:(in_braces e) ctx env e.pos name fields args in
+      let args = check_args ~default:(field_defaults ctx e name [] [] fields) ctx env e name fields args in
       (Typed.Record (name, args), resolve u { tname = name; targs = []; tpos = e.pos; tfunc = None })
   | ps ->
       let args, _, t = generic_call ctx env e None name ps [] fields (T_user (name, List.map (fun p -> T_param p) ps)) args in
@@ -7245,7 +7367,7 @@ and sql_made ctx env (e : expr) name args : Typed.desc * ty =
 and postgresql_made ctx env (e : expr) args : Typed.desc * ty =
   let n = "PostgreSqlConnection" in
   let fields = List.filter (fun (f, _) -> f <> "pool") (Hashtbl.find ctx.unions.fields_of n) in
-  let given = check_args ~braces:(in_braces e) ctx env e.pos n fields args in
+  let given = check_args ctx env e n fields args in
   let places =
     List.find_map
       (fun a ->
@@ -7543,14 +7665,14 @@ and sql_from_text ctx env (e : expr) n given args : Typed.desc * ty =
 and call_function ctx env (e : expr) (f : Typed.func) ?(known = []) callee args : Typed.call * ty =
   let args, targs, ret =
     match f.type_params with
-    | [] -> (check_args ctx env e.pos callee f.params args, [], f.ret)
+    | [] -> (check_args ~default:(func_defaults ctx e f.decl [] [] f.params) ctx env e callee f.params args, [], f.ret)
     | ps -> generic_call ctx env e (Some f.decl) callee ps known f.params f.ret args
   in
   ({ callee = f; targs; receiver = None; args }, if f.decl.is_async then T_async ret else ret)
 
 (* A built-in function of the type n, its parameters and what it gives. *)
 and built_in ctx env (e : expr) n m params args ret : Typed.desc * ty =
-  (Typed.Static (n, m, check_args ctx env e.pos (n ^ "." ^ m) params args), ret)
+  (Typed.Static (n, m, check_args ctx env e (n ^ "." ^ m) params args), ret)
 
 (* The same with one parameter, whose value is checked once every name is right. *)
 and built_in1 ctx env (e : expr) n m (param, t) args ret : Typed.desc * ty =
@@ -8176,6 +8298,10 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
   (* A value that takes its type from where it goes: [] or [:]. *)
   let needs_expected (x : expr) = match x.desc with List_lit [] | Map_lit [] -> true | _ -> false in
   let type_of = found_in params in
+  (* The arguments with a default, whose types [params] still write with type parameters. *)
+  let may_leave_out sol =
+    match f with Some f -> func_defaults ctx e f tparams sol params | None -> field_defaults ctx e callee tparams sol params
+  in
   let ask_args () =
     List.iter
       (fun a ->
@@ -8225,18 +8351,24 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
        end);
   match List.filter (fun p -> not (List.mem_assoc p !sol)) tparams with
   | [] ->
-      let params = List.map (fun (n, t) -> (n, subst !sol t)) params in
+      let defaults = may_leave_out !sol and params = List.map (fun (n, t) -> (n, subst !sol t)) params in
       (* A field that is Nothing has no value to give: SqlCommit() is an SqlCommit<Nothing>. *)
-      let default =
+      let nothing =
         if Option.is_some f then []
-        else List.filter_map (fun (n, t) -> if t = T_nothing then Some (n, typed e.pos T_nothing Typed.Nothing_value) else None) params
+        else
+          List.filter_map
+            (fun (n, t) ->
+              if t = T_nothing then Some { d_name = n; d_written = None; d_value = (fun () -> typed e.pos T_nothing Typed.Nothing_value) } else None)
+            params
       in
+      let is_nothing n = List.exists (fun d -> d.d_name = n) nothing in
+      let default = nothing @ List.filter (fun d -> not (is_nothing d.d_name)) defaults in
       List.iter
         (fun a ->
-          if List.mem_assoc a.arg_name default then
+          if is_nothing a.arg_name then
             fail a.arg_pos (sprintf "\"%s\" is Nothing in this %s, so there is no value to give. Leave it out." a.arg_name (show_ty (subst !sol ret))))
         args;
-      let args = check_args ~give ~default ~braces:(in_braces e) ctx env e.pos callee params args in
+      let args = check_args ~give ~default ctx env e callee params args in
       Option.iter (fun f -> note_generic_use ctx f !sol e.pos) f;
       (args, !sol, subst !sol ret)
   | p :: _ as left ->
@@ -8248,10 +8380,11 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
         let give ctx env (x : expr) t =
           if needs_expected x && mentions "..." t then typed x.pos t Typed.Nothing_value else check ctx env x t
         in
-        check_args ~give ~braces:(in_braces e) ctx env e.pos callee (List.map (fun (n, t) -> (n, subst shown t)) params) args
+        check_args ~give ~default:(may_leave_out shown) ctx env e callee (List.map (fun (n, t) -> (n, subst shown t)) params) args
       in
       let should_say (n, t) =
-        unsolved t && match List.find_opt (fun a -> a.arg_name = n) args with Some a -> not (needs_expected a.value) | None -> true
+        unsolved t
+        && match List.find_opt (fun a -> a.arg_name = n) args with Some a -> not (needs_expected a.value) | None -> not (List.exists (fun d -> d.d_name = n) (may_leave_out shown))
       in
       if Option.is_some goes_to && unsolved ret then (checked (), shown, subst shown ret)
       else begin
@@ -8502,7 +8635,7 @@ and callback ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
       if ret = T_nothing then
         fail l.l_ret.tpos "A function returning Nothing could do nothing useful. Return Result<Nothing, ...> instead.";
       let pseudo =
-        { owner = Free; owner_params = []; tparams = []; fname = "anonymous"; fpos = f.pos; is_async = l.l_async; params = l.l_params; ret = l.l_ret;
+        { owner = Free; owner_params = []; tparams = []; fname = "anonymous"; fpos = f.pos; is_async = l.l_async; params = l.l_params; defaults = []; ret = l.l_ret;
           body = l.l_body; fend = l.l_end }
       in
       let inner = { ctx with current = Some pseudo; ret_ty = ret; returned = []; async_ok = l.l_async; no_spawn = false } in
@@ -8529,8 +8662,121 @@ and callback ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
   | _ ->
       fail f.pos "Expected a function without a name, like with = function (item: Type): Type { ... }"
 
-(* default holds the values of the arguments that may be left out. *)
-and check_args ?(give = check) ?(braces = false) ?(default = []) ctx env pos callee (params : (string * ty) list) (args : arg list) : Typed.arg list =
+(* The default e of a parameter or of a field of type t, which the type [owner] declares. *)
+and default_value ctx owner tparams t (e : expr) : Typed.expr =
+  match Exprs.find_opt ctx.defaults e with
+  | Some (Read value) -> value
+  | Some Wrong -> raise Already_reported
+  | Some Being_read ->
+      fail e.pos
+        "This default needs itself: a value made with it leaves out the same argument, and takes this default again, with no end.\n\
+         Give the argument in this value, or choose another default."
+  | None -> (
+      Exprs.replace ctx.defaults e Being_read;
+      let around = !place in
+      match
+        Fun.protect ~finally:(fun () -> place := around) @@ fun () ->
+        with_type_params tparams @@ fun () ->
+        Option.iter (fun (x : expr) -> fail x.pos (not_a_default x)) (computed ~constants:true e);
+        check
+          { ctx with self_type = owner; current = None; within = None; asked = Exprs.create 8; returned = []; async_ok = false; no_spawn = false }
+          Scope.empty e t
+      with
+      | value ->
+          Exprs.replace ctx.defaults e (Read value);
+          value
+      | exception wrong ->
+          Exprs.replace ctx.defaults e Wrong;
+          raise wrong)
+
+(* The arguments that the call e may leave out, from the defaults [written] where [owner]
+   declares them. [sol] says what the type parameters stand for in this call. *)
+and defaults_for ctx (e : expr) owner tparams sol (params : (string * ty) list) (written : (string * expr) list) : default list =
+  let rec here (x : Typed.expr) : Typed.expr =
+    let x = match Typed.parts x with [] -> x | parts -> Typed.with_parts x (List.map here parts) in
+    let made (c : Typed.call) =
+      let targs = List.map (fun (p, t) -> (p, subst sol t)) c.targs in
+      if targs <> [] then note_generic_use ctx c.callee.decl targs e.pos;
+      { c with targs }
+    in
+    let desc = match x.desc with Typed.Call c -> Typed.Call (made c) | Typed.New c -> Typed.New (made c) | desc -> desc in
+    { x with desc; ty = subst sol x.ty }
+  in
+  List.filter_map
+    (fun (n, value) ->
+      Option.map
+        (fun t ->
+          let read () =
+            let value = default_value ctx owner tparams t value in
+            if sol = [] then value else here value
+          in
+          { d_name = n; d_written = Some (written_default value); d_value = read })
+        (List.assoc_opt n params))
+    written
+
+(* Those of something built in: an HttpServer, or a function like Channel.receive. *)
+and built_in_defaults_for ctx (e : expr) name params =
+  match List.assoc_opt name (Lazy.force built_in_defaults) with
+  | None -> []
+  | Some written -> defaults_for ctx e None [] [] params written
+
+(* Those of a function of the program, and those of a type, for a value built from its fields. *)
+and func_defaults ctx (e : expr) (f : func) tparams sol params =
+  let owner = match f.owner with Receiver (_, _, t) -> Some t.tname | Constructor (n, _) -> Some n | Free -> None in
+  if f.defaults = [] then [] else defaults_for ctx e owner tparams sol params f.defaults
+
+and field_defaults ctx (e : expr) n tparams sol params =
+  match Hashtbl.find_opt ctx.unions.types n with
+  | Some { field_defaults = _ :: _ as written; _ } -> defaults_for ctx e (Some n) tparams sol params written
+  | _ -> []
+
+(* The defaults that the value e takes, as they are written, each one once: enough to see whether
+   they all are written in the code, also for a type whose default holds a value of its own.
+   Those of the built-ins are not there: an HttpRequest that leaves out its tls was always
+   one written in the code. *)
+and taken_defaults ctx =
+  let seen = ref [] in
+  fun (e : expr) ->
+    let of_fields n = match Hashtbl.find_opt ctx.unions.types n with Some d -> d.field_defaults | None -> [] in
+    let written, args =
+      match e.desc with
+      | Call (n, args) -> ((match Hashtbl.find_opt ctx.ctors n with Some f -> f.decl.defaults | None -> of_fields n), args)
+      | Construct (n, args) -> (of_fields n, args)
+      | _ -> ([], [])
+    in
+    List.filter_map
+      (fun (name, value) ->
+        if List.memq value !seen || List.exists (fun a -> a.arg_name = name) args then None
+        else begin
+          seen := value :: !seen;
+          Some value
+        end)
+      written
+
+(* Notes the arguments that the call e leaves out, after its last one, or before what closes it. *)
+and note_left_out (e : expr) (args : arg list) (missing : default list) =
+  match List.filter_map (fun d -> Option.map (sprintf "%s = %s" d.d_name) d.d_written) missing with
+  | [] -> ()
+  | written when not (built_in_pos e.pos) ->
+      let shown = String.concat ", " written in
+      let file = e.pos.file in
+      let places =
+        match Hashtbl.find_opt left_out file with
+        | Some places -> places
+        | None ->
+            let places = Hashtbl.create 16 in
+            Hashtbl.replace left_out file places;
+            places
+      in
+      (match List.rev args with
+       | last :: _ -> Hashtbl.replace places (last.value.range.end_line, last.value.range.end_col) (", " ^ shown)
+       | [] -> Hashtbl.replace places (e.range.end_line, e.range.end_col - 1) shown)
+  | _ -> ()
+
+(* The arguments of the call e, or the fields of the value it builds, [default] being those it
+   may leave out. *)
+and check_args ?(give = check) ?(default = []) ctx env (e : expr) callee (params : (string * ty) list) (args : arg list) : Typed.arg list =
+  let pos = e.pos and braces = in_braces e in
   let given = ref Name_set.empty and type_of = found_in params in
   let names () = String.concat ", " (List.map fst params) in
   let checked =
@@ -8550,14 +8796,20 @@ and check_args ?(give = check) ?(braces = false) ?(default = []) ctx env pos cal
         | Some t -> { arg_name = a.arg_name; value = give ctx env a.value t })
       args
   in
+  let missing = List.filter (fun d -> not (Name_set.mem d.d_name !given)) default in
   List.iter
     (fun (n, _) ->
-      if not (Name_set.mem n !given || List.mem_assoc n default) then
+      if not (Name_set.mem n !given || List.exists (fun d -> d.d_name = n) missing) then
         fail pos
-          (if braces then sprintf "%s { ... } is missing the field \"%s\"." callee n
-           else sprintf "The call to \"%s\" is missing the argument \"%s\"." callee n))
+          ((if braces then sprintf "%s { ... } is missing the field \"%s\"." callee n
+            else sprintf "The call to \"%s\" is missing the argument \"%s\"." callee n)
+          ^
+          match List.filter_map (fun d -> Option.map (sprintf "%s = %s" d.d_name) d.d_written) missing with
+          | [] -> ""
+          | written -> sprintf "\nOnly what has a default can be left out: %s." (String.concat ", " written)))
     params;
-  checked @ List.filter_map (fun (n, value) -> if Name_set.mem n !given then None else Some ({ arg_name = n; value } : Typed.arg)) default
+  note_left_out e args missing;
+  checked @ List.map (fun d : Typed.arg -> { arg_name = d.d_name; value = d.d_value () }) missing
 
 (* One statement that is not the last of its block, and the scope after it. *)
 and check_stmt ctx env (st : stmt) : Typed.stmt * Scope.t =
@@ -8884,6 +9136,7 @@ and check_program (prog : program) : checked =
   errors := [];
   failed_names := [];
   broken_functions := [];
+  Hashtbl.reset left_out;
   let unions = check_unions prog.unions prog.types prog.contracts in
   check_types unions prog.types prog.unions;
   check_contracts unions prog.contracts;
@@ -9159,14 +9412,28 @@ and check_program (prog : program) : checked =
               (Hashtbl.find unions.sigs_of c))
         implements)
     keepers;
-  let pending = ref [] and generic_uses = ref [] in
+  let pending = ref [] and generic_uses = ref [] and defaults = Exprs.create 16 in
+  let context f ret owner =
+    { unions; methods_tbl; ctors; statics; self_type = owner; pending; current = f; within = f; generic_uses; defaults;
+      asked = Exprs.create 8; ret_ty = ret; returned = [];
+      async_ok = (match f with Some f -> f.is_async | None -> true); no_spawn = false; has_output }
+  in
+  (* Each default, before the calls that leave it out: a wrong one is listed once, here. *)
+  let read_defaults owner tparams params written =
+    List.iter
+      (fun (n, e) ->
+        recover () @@ fun () ->
+        Option.iter (fun t -> ignore (default_value (context None T_nothing None) (Some owner) tparams t e)) (List.assoc_opt n params))
+      written
+  in
+  List.iter
+    (fun (d : type_decl) ->
+      read_defaults d.tdname (List.map fst d.tparams_decl) (Option.value ~default:[] (Hashtbl.find_opt unions.fields_of d.tdname)) d.field_defaults)
+    prog.types;
+  List.iter (fun (f : Typed.func) -> read_defaults f.of_type f.type_params f.params f.decl.defaults) (List.rev !funcs);
   (* The steps of a function, or of the program when it is None. *)
   let checked_steps f ret owner env steps close =
-    let ctx =
-      { unions; methods_tbl; ctors; statics; self_type = owner; pending; current = f; within = f; generic_uses;
-        asked = Exprs.create 8; ret_ty = ret; returned = [];
-        async_ok = (match f with Some f -> f.is_async | None -> true); no_spawn = false; has_output }
-    in
+    let ctx = context f ret owner in
     failed_names := [];
     recover [] @@ fun () ->
     let before = List.length !errors in
@@ -9358,7 +9625,8 @@ let names_used (p : program) : (string * pos) list =
   List.iter
     (fun d ->
       List.iter (fun (i, ipos) -> add i ipos) d.implements;
-      List.iter (fun (_, _, t) -> texpr t) d.fields)
+      List.iter (fun (_, _, t) -> texpr t) d.fields;
+      List.iter (fun (_, e) -> expr e) d.field_defaults)
     p.types;
   List.iter
     (fun c ->
@@ -9379,6 +9647,7 @@ let names_used (p : program) : (string * pos) list =
     (fun f ->
       (match f.owner with Receiver (_, _, t) -> texpr t | Constructor (n, pos) -> add n pos | Free -> ());
       List.iter (fun (_, _, t) -> texpr t) f.params;
+      List.iter (fun (_, e) -> expr e) f.defaults;
       texpr f.ret;
       stmts f.body)
     p.funcs;
@@ -20415,16 +20684,16 @@ let dead_code message =
   String.starts_with ~prefix:"This code comes after a " message
   && String.ends_with ~suffix:", so it never runs. Remove it." message
 
+(* A place in a file, given its lines. Lines and columns count from 0 in editors. *)
+let place_in lines line col =
+  let line = max 0 (line - 1) in
+  let text = Option.value ~default:"" (List.nth_opt lines line) in
+  J_obj [ ("line", num line); ("character", num (utf16_units text (col - 1))) ]
+
 let diagnostic (src : string) ((pos : pos), message) =
-  let lines = String.split_on_char '\n' src in
+  let at = place_in (String.split_on_char '\n' src) in
   let fade = unused_import message || unused_name message || dead_code message in
   let pos = if unused_import message then whole_line pos.file src pos.line else pos in
-  (* Lines and columns count from 0 in editors. *)
-  let at line col =
-    let line = max 0 (line - 1) in
-    let text = Option.value ~default:"" (List.nth_opt lines line) in
-    J_obj [ ("line", num line); ("character", num (utf16_units text (col - 1))) ]
-  in
   J_obj
     ([
        ("range", J_obj [ ("start", at pos.line pos.col); ("end", at pos.end_line pos.end_col) ]);
@@ -20519,6 +20788,10 @@ let check_program (main : string) : (pos * string) list * string list =
    unrelated programs open: checking one says nothing about the errors of the others. *)
 let checked_programs : (string, (pos * string) list * string list) Hashtbl.t = Hashtbl.create 8
 
+(* The arguments that the calls of each program leave out, as the last check found them, by
+   file: where, and as they would be written there. *)
+let left_out_in : (string, (string * ((int * int) * string) list) list) Hashtbl.t = Hashtbl.create 8
+
 (* The syntax errors of the files no program reads. *)
 let checked_alone : (string, (pos * string) list) Hashtbl.t = Hashtbl.create 8
 
@@ -20540,10 +20813,19 @@ let lsp_check (path : string) =
     (fun main ->
       match read main with
       | Some src when line_after "platform " src <> None -> ()
-      | _ -> forget checked_programs fst main)
+      | _ ->
+          Hashtbl.remove left_out_in main;
+          forget checked_programs fst main)
     (keys checked_programs);
   let readers = Hashtbl.fold (fun main (_, files) acc -> if List.mem path files then main :: acc else acc) checked_programs [] in
-  let results = List.map (fun main -> (main, check_program main)) (List.sort_uniq compare (programs_for path src @ readers)) in
+  let check main =
+    Hashtbl.reset left_out;
+    let result = check_program main in
+    Hashtbl.replace left_out_in main
+      (Hashtbl.fold (fun file places acc -> (normalize_path file, List.of_seq (Hashtbl.to_seq places)) :: acc) left_out []);
+    (main, result)
+  in
+  let results = List.map check (List.sort_uniq compare (programs_for path src @ readers)) in
   List.iter
     (fun (main, result) ->
       forget checked_programs fst main;
@@ -20577,6 +20859,20 @@ let lsp_check (path : string) =
              ("params", J_obj [ ("uri", J_str (uri_of_path file)); ("diagnostics", J_arr (List.map (diagnostic text) mine)) ]);
            ]))
     (List.sort_uniq compare ((path :: seen) @ failing @ !cleared))
+
+(* What the calls of a file leave out, between two lines of it: the editor shows it in gray,
+   where it would be written. *)
+let lsp_left_out (path : string) (range : json) =
+  let line name = match member "line" (member name range) with J_num line -> Some (int_of_float line + 1) | _ -> None in
+  let first = Option.value ~default:0 (line "start") and last = Option.value ~default:max_int (line "end") in
+  let found =
+    Hashtbl.fold (fun _ files acc -> Option.value ~default:[] (List.assoc_opt path files) @ acc) left_out_in []
+    |> List.filter (fun ((line, _), _) -> line >= first && line <= last)
+    |> List.sort_uniq compare
+  in
+  let at = place_in (String.split_on_char '\n' (try read_file path with Sys_error _ -> "")) in
+  (* 2: the kind of what is about an argument. *)
+  J_arr (List.map (fun ((line, col), text) -> J_obj [ ("position", at line col); ("label", J_str text); ("kind", num 2) ]) found)
 
 (* The edits that put a file in its one layout: none when it is already, or does not read. *)
 let lsp_format (path : string) =
@@ -20630,6 +20926,7 @@ let lsp () =
                         [
                           ("textDocumentSync", J_obj [ ("openClose", J_bool true); ("change", num 1); ("save", J_bool true) ]);
                           ("documentFormattingProvider", J_bool true);
+                          ("inlayHintProvider", J_bool true);
                         ] );
                     ("serverInfo", J_obj [ ("name", J_str "vexc") ]);
                   ])
@@ -20652,6 +20949,7 @@ let lsp () =
              Hashtbl.remove open_documents path;
              lsp_check path
          | "textDocument/formatting" -> reply id (lsp_format (document params))
+         | "textDocument/inlayHint" -> reply id (lsp_left_out (document params) (member "range" params))
          | _ when id <> J_null ->
              lsp_send
                (J_obj

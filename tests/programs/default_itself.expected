@@ -1,0 +1,10 @@
+default_itself.vex:8:25
+This default needs itself: a value made with it leaves out the same argument, and takes this default again, with no end.
+Give the argument in this value, or choose another default.
+
+default_itself.vex:16:26
+This default needs itself: a value made with it leaves out the same argument, and takes this default again, with no end.
+Give the argument in this value, or choose another default.
+
+2 errors.
+(does not compile)

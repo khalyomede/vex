@@ -1,3 +1,0 @@
-websocket_receive_no_limit.vex:16:72
-The call to "socket.receive" is missing the argument "within".
-(does not compile)

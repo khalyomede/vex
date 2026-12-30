@@ -1,0 +1,9 @@
+duration_forever_wrong.vex:5:28
+Duration has no function "forevr". Did you mean 'forever'? Make one with its value and its unit: Duration(value = 10, unit = DurationUnit.Seconds).
+The longest one is Duration.forever().
+
+duration_forever_wrong.vex:6:45
+"Duration.forever" takes no arguments.
+
+2 errors.
+(does not compile)

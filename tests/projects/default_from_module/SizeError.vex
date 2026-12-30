@@ -1,0 +1,13 @@
+module app
+
+from vex import Error
+from vex import Integer
+from vex import String
+
+type SizeError implements Error {
+    value: Integer
+}
+
+function (error: SizeError) message(): String {
+    return "${error.value} is not a size"
+}

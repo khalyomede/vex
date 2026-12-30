@@ -1,0 +1,3 @@
+default_json_order.vex:6:27
+A default comes just after the type, before the other names of the field: name: Type = ... json "key"
+(does not compile)

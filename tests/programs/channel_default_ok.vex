@@ -1,0 +1,65 @@
+platform console
+
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Worker {
+    to: Sender<String>
+}
+
+async function (worker: Worker) say(line: String): Result<Nothing, TimeoutError> {
+    await Clock.sleep(duration = Duration(value = 50, unit = DurationUnit.Milliseconds))
+
+    return await worker.to.send(value = line, within = Duration.forever())
+}
+
+variable lines: Channel<String> = Channel<String>(capacity = 1)
+variable worker: Worker = Worker(to = lines.sender())
+variable saying: Task<Result<Nothing, TimeoutError>> = spawn worker.say(line = "first")
+variable forever: Result<String, TimeoutError> = await lines.receive(within = Duration.forever())
+variable said: Result<Result<Nothing, TimeoutError>, TimeoutError> = await saying(within = Duration.forever())
+variable again_task: Task<Result<Nothing, TimeoutError>> = spawn worker.say(line = "second")
+variable second: Result<String, TimeoutError> = await lines.receive()
+variable ended: Result<Nothing, TimeoutError> = await again_task
+variable sent: Result<Nothing, TimeoutError> = await worker.to.send(value = "third")
+
+variable texts: List<String> = [
+    match forever {
+        Result.Ok(line: String) -> line
+        Result.Error(error: TimeoutError) -> error.message()
+    },
+    match second {
+        Result.Ok(line: String) -> line
+        Result.Error(error: TimeoutError) -> error.message()
+    },
+    match said {
+        Result.Ok(inner: Result<Nothing, TimeoutError>) -> match inner {
+            Result.Ok -> "said"
+            Result.Error(error: TimeoutError) -> error.message()
+        }
+        Result.Error(error: TimeoutError) -> error.message()
+    },
+    match ended {
+        Result.Ok -> "ended"
+        Result.Error(error: TimeoutError) -> error.message()
+    },
+    match sent {
+        Result.Ok -> "sent"
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+]
+
+return match await Output.log(message = texts.join(separator = ", ")) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

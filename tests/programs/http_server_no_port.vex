@@ -1,0 +1,9 @@
+platform console
+
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpServer
+
+variable server: HttpServer = HttpServer(max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+
+return 0

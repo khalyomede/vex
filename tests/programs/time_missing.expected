@@ -1,0 +1,11 @@
+time_missing.vex:5:26
+The call to "Time" is missing the argument "minute".
+
+time_missing.vex:6:35
+24 is not an hour, which goes from 0 to 23.
+
+time_missing.vex:7:77
+1000000 is not a microsecond of a Time, which goes from 0 to 999999.
+
+3 errors.
+(does not compile)

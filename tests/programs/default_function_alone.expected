@@ -1,0 +1,6 @@
+default_function_alone.vex:5:10
+Every function belongs to a type. Make a the receiver of "add":
+function (a: Integer) add(b: Integer = 1): Integer { ... }
+and call it a.add(...).
+In a module, the functions of Integer go in their own file: Integer.vex.
+(does not compile)

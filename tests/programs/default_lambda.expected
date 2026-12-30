@@ -1,0 +1,3 @@
+default_lambda.vex:6:71
+A function with no name has no default: what calls it only sees its type, which does not show one. Write the value in each call.
+(does not compile)

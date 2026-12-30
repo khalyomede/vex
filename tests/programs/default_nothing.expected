@@ -1,0 +1,3 @@
+default_nothing.vex:8:26
+Nothing is not a value. For a value that is absent, write: Maybe.None
+(does not compile)

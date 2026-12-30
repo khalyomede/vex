@@ -1,3 +1,4 @@
 duration_unknown_unit.vex:6:28
 Duration has no function "days". Make one with its value and its unit: Duration(value = 10, unit = DurationUnit.Seconds).
+The longest one is Duration.forever().
 (does not compile)

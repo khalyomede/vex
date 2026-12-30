@@ -18,6 +18,7 @@ Handle the failure first, with 'try' inside a function or with 'match'.
 
 http_request_misused.vex:24:34
 The call to "HttpRequest" is missing the argument "body".
+Only what has a default can be left out: tls = Tls.system().
 
 http_request_misused.vex:25:125
 "HttpRequest" has no argument named "certificates". Its arguments are: method, url, body, tls.

@@ -1,0 +1,21 @@
+platform console
+
+from vex import Integer
+from vex import Maybe
+
+type Node {
+    value: Integer = 1
+    next: Maybe<Node> = Maybe.Some(value = Node())
+}
+
+type Egg {
+    parent: Maybe<Chicken> = Maybe.Some(value = Chicken())
+}
+
+type Chicken {
+    parent: Maybe<Egg> = Maybe.Some(value = Egg(parent = Maybe.Some(value = Chicken())))
+}
+
+variable node: Node = Node()
+
+return 0

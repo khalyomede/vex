@@ -1,0 +1,9 @@
+platform console
+
+from vex import Time
+
+variable opening: Time = Time(hour = 9, microsecond = 0)
+variable late: Time = Time(hour = 24, minute = 0, second = 0)
+variable small: Time = Time(hour = 2, minute = 0, second = 0, microsecond = 1000000)
+
+return 0

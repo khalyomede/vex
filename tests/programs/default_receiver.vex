@@ -1,0 +1,13 @@
+platform console
+
+from vex import Integer
+
+type Page {
+    size: Integer
+}
+
+function (page: Page = Page(size = 2)) next(): Integer {
+    return page.size
+}
+
+return 0

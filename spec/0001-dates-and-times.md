@@ -118,7 +118,7 @@ function (text: String) to_timezone(): Result<Timezone, ConversionError>
 - **A `DateTime` is a `Date` and a `Time`**, with no timezone. It is not a point in time until `to_instant` says where.
 - **The timezone is always written.** No function uses the one of the computer without saying so.
 - **The smallest step is the microsecond**, for an `Instant`, a `Time` and a `Duration`. `duration_since` gives a `Duration` in microseconds. Two calls to `Clock.now()` can give the same `Instant`.
-- **`microsecond` is 0 by default**, once [0013](0013-default-values.md) is there. Until then, it is written like the others.
+- **`microsecond` is 0 by default**, since [0013](0013-default-values.md).
 - **A month is a `Month`**, and a day is a number. For a month typed by someone, `to_month()` gives a `Result`: `12` is `Month.December`.
 - **Years go from 1 to 9999**, so a text always has four digits for the year. An `Instant` stops one day before both ends: whatever the timezone, its date then stays inside these years.
 - **`Timezone` is an enumerable** of the places of the IANA database, without `/`, `_` and `-`: `Timezone.EuropeParis`, `Timezone.AmericaNewYork`. The only one that is not a place is `Timezone.Utc`: names like `Etc/GMT+1`, `EST` and `Japan` are left out. A misspelled one does not compile.

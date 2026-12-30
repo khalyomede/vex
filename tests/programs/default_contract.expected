@@ -1,0 +1,3 @@
+default_contract.vex:7:24
+A contract gives no default: each type that implements it could have another one, and the call would not say which. Write it in the functions of these types, for the calls that name them.
+(does not compile)

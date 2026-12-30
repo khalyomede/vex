@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Default values**, for a field or a parameter: `size: Integer = 20`. `Page(number = 1)` then has a size of 20. A default is written in the code, so the compiler checks it once, where it is declared. A field missing in JSON, in a form or in a row stays an error.
+- **An `HttpServer` made with only its port**: `HttpServer(port = Port(value = 8080))`. It then holds up to 1000 connections, reads bodies of up to 1 MB, and gives 30 seconds to `header_timeout` and to `stop_timeout`.
+- **Limits that can be left out**: `within` is then 30 seconds for the `receive` and the `send` of a channel, and 1 hour for the `receive` of a `WebSocket`.
+- **`Duration.forever()`**, to wait with no limit: `inbox.receive(within = Duration.forever())`.
+- **The default values that a call leaves out**, in gray at its end, in the VS Code extension and in any editor that shows the inlay hints of `vexc --lsp`.
 - **Dates and times**: `Clock.now()` gives an `Instant`, and a `Timezone` tells what a calendar and a clock show there: a `Date`, a `Time`, or both in a `DateTime`. The rules of every timezone come with `vexc`, and a program only holds those it names.
 - **Days, weeks, months and years**: `date.plus(value = Period(value = 1, unit = PeriodUnit.Months))`. One month after 31 January is an error holding both 28 February and 1 March, and a time that the clocks jump over, or show twice, is one too. Vex never chooses for you.
 - **Dates and times as texts**, in ISO 8601: in `"${...}"`, in JSON, and with `to_date()`, `to_time()`, `to_date_time()` and `to_instant()`.
@@ -16,7 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Durations and file sizes inside `"${...}"`**: `1 min 30 s`, `1.5 MB`.
 - **`Clock.stopwatch()`**, to measure how long something takes. The time does not depend on the clock of the computer, which can be corrected at any time.
 - **`https://` and `wss://`** in `HttpRequest` and `WebSocketRequest`. The certificate of the server is always checked, against those that the computer trusts.
-- **`Tls`**, to trust other certificates: `HttpRequest(..., tls = tls)`, with `Tls.trusting(certificates = ...)` for yours. `tls` may be left out, and is then `Tls.system()`, those of the computer.
+- **`Tls`**, to trust other certificates: `HttpRequest(..., tls = tls)`, with `Tls.trusting(certificates = ...)` for yours. `tls` is `Tls.system()` when it is left out: those of the computer.
 - **`Tcp`**, to speak any protocol: `Tcp(host = "localhost", port = Port(value = 6379)).connect(within = ...)` gives a `TcpConnection` that sends and receives `Bytes`. It can wait for a number of bytes, or up to a byte like the end of a line, and `secure` starts TLS, also in the middle of a connection. It closes after its last use.
 - **`Port`**, a number from 1 to 65535. One written in the code is checked by the compiler, and `Port(value = number)` gives a `Result` for the others. `HttpServer`, `Tcp` and `PostgreSqlConnection` take one, so a wrong port is found where it comes in, not when the program connects.
 - **`Url`**, for a request, a WebSocket and `origins`. One written in the code is checked by the compiler, and `Url(value = text)` gives a `Result` for the others. Its functions write the values of your program the way a URL needs, so a value cannot change the request: `url.with_query(values = ["title": "Dune&author=Herbert"])` sends one title. `with_path`, `with_port` and `Url.from_parts` do the same, and `scheme`, `host`, `port`, `path` and `query` read a URL.

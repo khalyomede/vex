@@ -1,0 +1,17 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+type Page {
+    number: Integer
+}
+
+function (page: Page) next(by: Integer, twice: Integer = by): Integer {
+    return match by.equals(value = twice) {
+        Boolean.True -> page.number
+        Boolean.False -> twice
+    }
+}
+
+return 0

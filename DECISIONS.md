@@ -4,7 +4,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 
 - The date is the day of the decision. When a decision replaced an older one, only the last is kept, with what it replaced.
 - "Refused" means tried or discussed, then left out. Bring one back only with a new reason.
-- State of this file: 2026-12-29, just after 0.3.
+- State of this file: 2026-12-30, just after 0.3.
 
 ## Summary
 
@@ -54,6 +54,13 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
   - only the functions that are new in 0.4: two rules to learn, for functions that look the same;
   - `parse_json`: what it reads is data from elsewhere, and a value known in advance is written `Book(title = "Dune")`;
   - the functions of the program: only their `new` runs while compiling.
+- **Default values** (2026-12-30), for a field or a parameter: `size: Integer = 20`, in [their spec](spec/0013-default-values.md). A default is written in the code, and is checked while compiling where it is declared. The call does not show it, so the editor does, in gray, and the message about a missing argument lists what can be left out. Leaving a default out and writing it always give the same thing, also the same type.
+  - `Duration.forever()`, `Tls.system()`, `String.line_break()`, `String.tab()` and `String.carriage_return()` can be a default, since they always give the same value. They are still calls: a `new` that takes one gives a `Result`, whether the call writes it or not. One exception, older than default values: an `HttpRequest` or a `WebSocketRequest` that leaves out its `tls` counts as written in the code, and one that writes `tls = Tls.system()` does not.
+  - The name in JSON, in a column or in a form comes after the default: `first_name: String = "Ada" json "firstName"`. One order, so one way to write it.
+  - Refused: any other call, like `Clock.now()`, and another parameter: the call would hide that a function runs, or what a value depends on.
+  - Refused: a default in a contract, in the type of a function and in a function without a name. Who calls only sees a type there, and two functions of this type could have different ones.
+  - Refused: taking the default for a field missing in JSON, in a form or in a row. It is for who writes the code, not for who sends the data.
+- **A built-in only gets a default when it is what people expect without looking** (2026-12-30), or a limit that keeps a program safe. `rounding`, `timezone`, the order of bytes and the form of base64 have none.
 - **`T { ... }` is only allowed in the file of `T`** (2026-12-12), so no other file can go around `new`.
 - **`equals` is built in**, compares deeply, and a type cannot replace it (2026-12-12). Errors are the exception: their type may declare one.
 - **Functions on built-in types** (2026-12-15) can only add names, never replace a built-in one. `List`, `Map`, `Set`, `Maybe` and `Result` do not take any yet.
@@ -139,7 +146,7 @@ Refused:
 All of 2026-12-28. How they work is in the [README](README.md#dates-and-times), and what they do not do yet at the end of [their spec](spec/0001-dates-and-times.md).
 
 - **`Date`, `Time`, `DateTime` and `Instant` are four types.** Refused: only `DateTime`. A birthday would need an hour that nobody gave, and midnight does not exist every day in every timezone.
-- **Microseconds are the smallest step**, also in a `Duration`. Refused: milliseconds, which would drop digits read from PostgreSQL, and nanoseconds, which only reach the year 2262 in 64 bits. So `to_microseconds()` replaces `to_milliseconds()`.
+- **Microseconds are the smallest step**, also in a `Duration`. Refused: milliseconds, which would drop digits read from PostgreSQL, and nanoseconds, which only reach the year 2262 in 64 bits. So `to_microseconds()` replaces `to_milliseconds()`. The `microsecond` of a `Time` is 0 when it is left out (2026-12-30).
 - **A month is a `Month`, a day is a number**: `Month.December`. A wrong month does not compile, and only the day and the year are left to check. Refused: a number, as in the ISO form. `to_number()` and `to_month()` go from one to the other.
 - **One month after 31 January is an error that holds both dates**, the end of February and 1 March, and the program takes one. Refused: choosing one in silence, and a `rolling_add` that always does. People would use it everywhere without thinking about it.
 - **`is_before` and `is_after`**, which read better for time than the `is_less_than` and `is_greater_than` of numbers.
@@ -241,7 +248,9 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 
 **Limits** (2026-12-21)
 
-- `within =` is on what waits, and is required until default values exist. It gives a `TimeoutError`. Refused: a general function around any call.
+- `within =` is on what waits. It gives a `TimeoutError`. Refused: a general function around any call.
+- **On a channel, it is 30 seconds when it is left out** (2026-12-30). It was required until default values existed. A forgotten limit then ends with an error instead of blocking a program that looks alive. Refused: no limit by default, and keeping it required, which made every call longer for a value that is nearly always the same.
+- **No limit is written `Duration.forever()`** (2026-12-30), the longest `Duration`, so waiting forever shows in the code. Refused: a `Maybe<Duration>`, a second way to give a limit, and `0`, which already means to take only what is there.
 - `await task(within = ...)` cancels the task when the time is over. It never goes on with its result lost.
 - When a value and the limit come at the same moment, the value wins.
 
@@ -251,7 +260,8 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 
 - The handler gives an `HttpResponse`, never a `Result`, so every error gets an answer.
 - Routing is a `match` in the handler. A router may come later.
-- Every setting is written. The server listens on every address, and HTTPS is done by a proxy in front.
+- The server listens on every address, and HTTPS is done by a proxy in front.
+- **Only `port` is required** (2026-12-30). By default, `max_connections` is 1000, `max_body_size` is 1 MB, and `header_timeout` and `stop_timeout` are 30 seconds. Every setting was written until default values existed. They are all limits, never "no limit": a server that says nothing cannot fill its memory, nor wait forever for a client. `port` has none, since none is expected: 80 needs rights, and 8080 is only a habit.
 - A query with the same key twice is answered 400, instead of keeping the last one.
 - `until` says what stops the server: `Stop.on_signal()` for signals, or a `Stop()` that a program fires with `await stop.now()`, like in a test. Requests in progress get up to `stop_timeout`, then are cancelled.
 - `Stop.on_signal()` stays as it is, for Ctrl-C, SIGTERM and SIGHUP, with no plan to change it (2026-12-26). Refused:
@@ -325,6 +335,7 @@ How they will work is in [their spec](spec/0072-http-server-origins.md).
 - **`origins` is a required list of [`Url`](#http)**, with no `"*"`. An origin is compared by its scheme, its host and its port, which is what an origin is (2026-12-29). A path is refused when the origin is written in the list, and not looked at otherwise, since an `HttpResponse` cannot fail. Replaced: texts compared exactly. Refused: the origin `null`, which any site can make its page send.
 - **The handler returns the `WebSocketClose` to send**, and its code is checked while compiling.
 - **Pings are automatic**, and `ping_every` is always written.
+- **`receive` waits up to 1 hour when its limit is left out** (2026-12-30): people can listen for long without a word, and pings already see who is gone.
 - **A send past its limit cuts the connection**, since half of a message may have left.
 - **No compression and no subprotocols** for now.
 - **`wss://` works like `https://`** (2026-12-28): see [TLS](#tls).
@@ -343,7 +354,7 @@ All of 2026-12-28. How it works is in the [README](README.md#tls), and what it d
 - **OpenSSL 3, shared with the system.** A program gets its security fixes without being built again, and needs it where it runs. Refused: OpenSSL inside the program, which would keep an old one.
 - **Building `vexc` needs OpenSSL**, where it only needed OCaml. Refused: no TLS in `vexc --run`, against the rule that it does the same as a compiled program.
 - **Only programs that can use TLS are linked with it**: those that send a request, open a WebSocket to a server, connect a `Tcp` or read certificates. A URL is only known while running, so `http://` counts too. A program that is only a server does not need it. When it is missing, `vexc` says what to install.
-- **`tls` may be left out of `HttpRequest` and `WebSocketRequest`**, and is then `Tls.system()`. It is what people expect without looking, and it is the safe choice. These two are the first with a default value: it becomes an ordinary one with [the spec of default values](spec/0013-default-values.md). Refused: waiting for it, and writing `tls = Tls.system()` in every request.
+- **`tls` may be left out of `HttpRequest` and `WebSocketRequest`**, and is then `Tls.system()`. It is what people expect without looking, and it is the safe choice. It is an ordinary [default value](#types-and-functions) since 2026-12-30. Refused: writing `tls = Tls.system()` in every request.
 - **The errors of TLS are in `HttpError` and `WebSocketConnectError`**, one by one. A limit that ends during TLS gives the `TimeoutError` of the request, since `within` covers everything.
 - **A connection that is cut is a `ConnectionLostError`**, also for a body that lasts until the end of the connection. With plain HTTP nobody can tell, so this end is taken for the end of the body.
 - **`Tls.system()` and `Tls.trusting(certificates = ...)`**: a program only says which certificates it trusts.

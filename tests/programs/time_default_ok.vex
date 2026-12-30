@@ -1,0 +1,41 @@
+platform console
+
+from vex import Boolean
+from vex import Date
+from vex import DateTime
+from vex import Integer
+from vex import InvalidTimeError
+from vex import Month
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Time
+
+type Shop {
+    opening: Time = Time(hour = 9, minute = 30, second = 0)
+    closing: Time = Time(hour = 18, minute = 0, second = 0, microsecond = 250000)
+}
+
+variable shop: Shop = Shop()
+variable start: DateTime = DateTime(date = Date(year = 2026, month = Month.December, day = 30), time = Time(hour = 8, minute = 5, second = 1))
+variable same: Boolean = shop.opening.equals(value = Time(hour = 9, minute = 30, second = 0, microsecond = 0))
+
+// Known only while the program runs
+variable hour: Integer = 24
+
+variable typed: String = match Time(hour = hour, minute = 0, second = 0) {
+    Result.Ok(time: Time) -> "${time}"
+    Result.Error(error: InvalidTimeError) -> error.message()
+}
+
+variable seven: Integer = 7
+
+variable early: String = match Time(second = 0, minute = 0, hour = seven) {
+    Result.Ok(time: Time) -> "${time}, ${time.microsecond}"
+    Result.Error(error: InvalidTimeError) -> error.message()
+}
+
+return match await Output.log(message = "${shop.opening} ${shop.closing} ${start} ${same}, ${typed}, ${early}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

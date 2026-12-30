@@ -1,0 +1,3 @@
+channel_within_number.vex:9:77
+Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too: Duration(value = 100, unit = DurationUnit.Seconds)
+(does not compile)

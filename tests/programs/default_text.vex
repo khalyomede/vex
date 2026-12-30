@@ -1,0 +1,10 @@
+platform console
+
+from vex import String
+
+type Greeting {
+    name: String = "ada"
+    text: String = "hello ${name}"
+}
+
+return 0

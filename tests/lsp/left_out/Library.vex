@@ -1,0 +1,18 @@
+module app
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import String
+
+type Library {
+    name: String
+    pages: Integer = 1
+}
+
+function (library: Library) find(text: String, only_available: Boolean = Boolean.False): List<String> {
+    return match only_available {
+        Boolean.True -> [text]
+        Boolean.False -> [text, library.name]
+    }
+}

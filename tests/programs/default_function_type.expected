@@ -1,0 +1,3 @@
+default_function_type.vex:6:33
+The type of a function gives no default: two functions of this type could have different ones, and the call would not say which. Write the value in each call.
+(does not compile)

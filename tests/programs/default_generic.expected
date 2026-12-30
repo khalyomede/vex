@@ -1,0 +1,4 @@
+default_generic.vex:11:26
+The compiler cannot tell what T stands for in this call to Page. Give the value its type where it goes, like:
+variable name: Type<...> = ...
+(does not compile)

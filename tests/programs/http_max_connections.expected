@@ -5,8 +5,5 @@ http_max_connections.vex:13:89
 max_connections is a number written in the code, like max_connections = 1000:
 it says how many connections the server holds at once, before new ones wait for a place.
 
-http_max_connections.vex:14:32
-The call to "HttpServer" is missing the argument "max_connections".
-
-3 errors.
+2 errors.
 (does not compile)

@@ -1,0 +1,9 @@
+platform console
+
+from vex import Integer
+
+function add(a: Integer, b: Integer = 1): Integer {
+    return a.plus(value = b)
+}
+
+return 0

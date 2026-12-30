@@ -1,0 +1,13 @@
+platform console
+
+from vex import Integer
+from vex import List
+
+type Page<T> {
+    items: List<T> = List<T>()
+    size: Integer = 20
+}
+
+variable size: Integer = Page().size
+
+return 0

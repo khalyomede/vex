@@ -1,0 +1,10 @@
+platform console
+
+from vex import Boolean
+from vex import String
+
+contract Shown {
+    show(loud: Boolean = Boolean.True): String
+}
+
+return 0

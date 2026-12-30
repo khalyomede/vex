@@ -1,0 +1,4 @@
+default_generic_missing.vex:12:32
+The call to "Page" is missing the argument "first".
+Only what has a default can be left out: items = List<T>().
+(does not compile)

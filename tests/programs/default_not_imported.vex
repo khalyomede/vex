@@ -1,0 +1,10 @@
+platform console
+
+from vex import Integer
+
+type Page {
+    size: Integer = Size.Large
+    of: Integer = 3
+}
+
+return 0

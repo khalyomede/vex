@@ -1,0 +1,74 @@
+platform console
+
+from vex import Boolean
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Page {
+    number: Integer
+    size: Integer = 20
+    tags: List<String> = ["new"]
+}
+
+function (page: Page) shown(loud: Boolean = Boolean.False, end: String = String.line_break()): String {
+    variable mark: String = match loud {
+        Boolean.True -> "!"
+        Boolean.False -> "."
+    }
+
+    variable length: Integer = page.tags.length()
+
+    return "${page.number} of ${page.size}, ${length}${mark}${end}"
+}
+
+type Worker {
+    to: Sender<String>
+}
+
+async function (worker: Worker) say(line: String): Result<Nothing, TimeoutError> {
+    await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Milliseconds))
+
+    return await worker.to.send(value = line, within = Duration.forever())
+}
+
+variable page: Page = Page(number = 1)
+variable lines: Channel<String> = Channel<String>(capacity = 1)
+variable worker: Worker = Worker(to = lines.sender())
+variable saying: Task<Result<Nothing, TimeoutError>> = spawn worker.say(line = page.shown())
+
+variable first: String = match await lines.receive(within = Duration.forever()) {
+    Result.Ok(line: String) -> line
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+variable said: String = match await saying {
+    Result.Ok -> "said"
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+// The limit of send, then of receive, left out
+variable kept: String = match await worker.to.send(value = page.shown(loud = Boolean.True, end = "")) {
+    Result.Ok -> "kept"
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+variable second: String = match await lines.receive() {
+    Result.Ok(line: String) -> line
+    Result.Error(error: TimeoutError) -> error.message()
+}
+
+return match await Output.log(message = "${first}${said}, ${kept}, ${second}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

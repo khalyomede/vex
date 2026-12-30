@@ -1,0 +1,3 @@
+default_type_wrong.vex:6:21
+Expected Integer, but this is String.
+(does not compile)

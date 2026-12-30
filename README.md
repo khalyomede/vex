@@ -361,9 +361,10 @@ The extension in [editors/vscode](editors/vscode) brings:
 
 - highlighting;
 - every error as you type, underlined in the code and listed in the Problems panel, even before saving;
+- the [default values](#default-values) that a call leaves out, in gray at its end;
 - formatting each file when it is saved, once it has no syntax error.
 
-The errors and the formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
+These errors, values and formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
 
 Then, in VS Code:
 
@@ -393,7 +394,7 @@ For a `.vex` file, the status bar shows whether the compiler runs: "Vex: not run
 
 #### Other editors
 
-`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors and formatting. Setups for Neovim, Zed and Helix are planned.
+`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors, default values and formatting. Setups for Neovim, Zed and Helix are planned.
 
 [Back to Installation](#installation)
 
@@ -1256,7 +1257,7 @@ from vex import Timezone
 
 variable opening: DateTime = DateTime(
   date = Date(year = 2026, month = Month.October, day = 25),
-  time = Time(hour = 2, minute = 30, second = 0, microsecond = 0)
+  time = Time(hour = 2, minute = 30, second = 0)
 )
 
 // It is 2026-10-25T00:30:00Z, the first of the two.
@@ -2294,7 +2295,7 @@ In the playground, channels work the same.
 
 ###### Timeouts
 
-Each wait on a channel says how long it may last, with `within`: [receive](#receive-channel) gives up once no value came in that time, and [send](#send-sender) once the channel stayed full that long. Both then give a `TimeoutError` in their `Result`, so each timeout shows in the call, and in the errors a `match` names.
+Each wait on a channel has a limit, `within`: [receive](#receive-channel) gives up once no value came in that time, and [send](#send-sender) once the channel stayed full that long. Both then give a `TimeoutError` in their `Result`, so each timeout shows in the call, and in the errors a `match` names.
 
 A chat room sends each line to every member. One who stopped reading only misses lines, instead of holding up the room:
 
@@ -2336,7 +2337,7 @@ variable first: Result<Nothing, OutputError> = await bob.tell(line = "hello")
 variable second: Result<Nothing, OutputError> = await bob.tell(line = "are you there?")
 ```
 
-- **The limit is always written, for now**: until [default values](#roadmap) come in 0.4, every `receive` and `send` says how long it may wait. A task meant to wait as long as the program runs, like a room waiting for people, writes a long limit and starts its loop again on a `TimeoutError`, so waiting forever shows in the code.
+- **30 seconds when it is left out**: `within` has a [default value](#default-values), so a wait always ends. A task meant to wait as long as the program runs, like a room waiting for people, writes `within = `[`Duration.forever()`](#forever-duration), so waiting forever shows in the code.
 - **A server needs it most**: without a limit, a room sending to a member whose channel is full would wait for that member, and every other member would wait for the room. Nothing could tell: the server still accepts connections, so the program never looks stuck.
 - **At least the limit**: a wait of 500 milliseconds gives up after 500 milliseconds or a little more, never sooner, like [Clock.sleep](#sleep-clock).
 - **Nothing is lost**: a `receive` that gave up leaves the channel as it was, and a value sent afterwards waits for the next `receive`. A `send` that gave up frees the value it did not send, and leaves the channel as it was. A value, or room, that comes at the same moment as the limit wins.
@@ -2355,10 +2356,6 @@ An [HttpServer](#httpserver) answers HTTP requests. [serve](#serve-httpserver) r
 
 ```typescript
 from vex import Boolean
-from vex import Duration
-from vex import DurationUnit
-from vex import FileSize
-from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -2393,7 +2390,7 @@ async function (library: Library) answer(request: HttpRequest): HttpResponse {
 }
 
 variable library: Library = Library(name = "vex")
-variable server: HttpServer = HttpServer(port = Port(value = 8080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 8080))
 
 // Runs until Ctrl-C.
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
@@ -2419,7 +2416,11 @@ curl 'http://localhost:8080/hello?name=ada'
 - **The handler never fails**: it gives an `HttpResponse`, not a `Result`, so each error it meets is answered, like with `HttpStatus.InternalServerError`.
 - **A JSON body** is read into your own type with [`request.json<Book>()`](#json-httprequest), only when its content type says it is JSON, and a value is answered as JSON with [HttpResponse.json](#json-httpresponse-static).
 - **A form** is read into your own type too, with the files it sends: see [Forms](#forms).
-- **Every setting is written**, until [default values](#roadmap) come in 0.4: the [port](#port); `max_connections`, how many connections it holds at once; `max_body_size`, a [FileSize](#filesize); `header_timeout`, how long a client may take to send its request; and `stop_timeout`, for stopping.
+- **Only the [port](#port) is required.** The other settings have a [default value](#default-values):
+  - `max_connections`, how many connections it holds at once: 1000;
+  - `max_body_size`, the largest body it reads, a [FileSize](#filesize): 1 MB;
+  - `header_timeout`, how long a client may take to send its request: 30 seconds;
+  - `stop_timeout`, how long the requests in progress may take to finish once it stops: 30 seconds.
 - **The port is taken when `serve` is called**, even with `spawn`, so a request sent right after finds the server. `serve` gives a `ServeError` only when it cannot start: `PortInUseError`, `PortPermissionError` or `AddressError`.
 - **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 413 to a body over `max_body_size`; 431 to headers over 16 KB; 400 to a body in chunks where what surrounds them, like extensions and trailers, takes over 16 KB more than the body; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
 - **No client keeps the server for itself**: reading a request takes a time in proportion to its size, however it is written or cut. A client that sends without a pause, or that sends many requests at once, still lets the other tasks go on, and `header_timeout` counts for it too.
@@ -2815,7 +2816,7 @@ type Echo {
 
 // Sends each message back, until the other side leaves.
 async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocketError> {
-  variable message: WebSocketMessage = try await socket.receive(within = Duration(value = 1, unit = DurationUnit.Hours))
+  variable message: WebSocketMessage = try await socket.receive()
 
   variable sent: Result<Nothing, WebSocketError> = match message {
     WebSocketText -> await socket.send(text = message.text, within = echo.limit)
@@ -2828,7 +2829,7 @@ async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocket
 }
 
 variable echo: Echo = Echo(limit = Duration(value = 5, unit = DurationUnit.Seconds))
-variable server: HttpServer = HttpServer(port = Port(value = 8080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 8080))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.websocket(origins = [Url(value = "https://example.com"), Url(value = "http://localhost:3000")], max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
@@ -2858,6 +2859,7 @@ socket.onopen = () => socket.send("hello")
 - **An origin is a scheme, a host and a port**, compared with the header `Origin` that a browser sends. `https://example.com` and `https://example.com:443` are the same one. An origin written in the list is checked when compiling: it starts with `http://` or `https://`, and has no path. In a URL known only while running, a path is not looked at, and a `ws://` never matches.
 - **A page with no site cannot connect**, like a file opened in a browser. Its origin is `null`, which any site can make its own page send.
 - **A message is a [WebSocketMessage](#websocketmessage)**, a union of `WebSocketText` and `WebSocketBytes`, so a `match` covers both. One larger than `max_message_size`, a [FileSize](#filesize), closes the socket, before any memory is taken for it.
+- **`receive` waits up to 1 hour** when its limit is left out, which is a [default value](#default-values). Someone who only listens can then stay silent for long, and [pings](#websocketrequest) see who is gone much sooner.
 - **At most one message waits** for [receive](#receive-websocket). Until it is received, nothing more is read, so the other side is slowed down instead of filling the memory.
 - **A socket closes once**. After that, `receive` and `send` give the error saying why, in a [WebSocketError](#websocket-errors), each time they are called. A message that came before the other side left is still received first. The handler is not stopped by a close: it goes on until it returns.
 - **The close it returns is sent** when the socket is still open, and changes nothing otherwise. [close](#close-websocket) closes it earlier, from any task.
@@ -2902,7 +2904,7 @@ async function (ticker: Ticker) tick(socket: WebSocket): Result<Nothing, WebSock
 
 // Drops what the page sends, until it leaves.
 async function (ticker: Ticker) listen(socket: WebSocket): Result<Nothing, WebSocketError> {
-  variable message: WebSocketMessage = try await socket.receive(within = Duration(value = 1, unit = DurationUnit.Hours))
+  variable message: WebSocketMessage = try await socket.receive()
 
   return again await ticker.listen(socket = socket)
 }
@@ -3092,7 +3094,7 @@ variable ours: Result<HttpRequest, InvalidCertificateError> = match Tls.trusting
 }
 ```
 
-- **`tls` may be left out** of an `HttpRequest` and a `WebSocketRequest`, and is then `Tls.system()`. It is the only argument of these two that may be.
+- **`tls` is `Tls.system()` when it is left out** of an `HttpRequest` or a `WebSocketRequest`. It is the only argument of these two with a [default value](#default-values).
 - **The certificate is always checked**: who signed it, its dates, and the name of the host. Nothing turns this off. To reach a server that signed its own certificate, trust this certificate.
 - **TLS 1.2 and 1.3 only.** The older versions are not safe.
 - **The hosts of a certificate are those of its list** (`subjectAltName`), like in a browser. Its common name is not looked at.
@@ -3177,7 +3179,7 @@ variable dune: Book = Book(title = "Dune", price = 9.5)
 variable title: String = dune.title
 ```
 
-A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`. It is the same for the name of its column in a [query](#sql-queries), `pages: Integer sql "page_count"`, and for its name in a [form](#forms), `name: String form "full-name"`.
+A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`. It is the same for the name of its column in a [query](#sql-queries), `pages: Integer sql "page_count"`, and for its name in a [form](#forms), `name: String form "full-name"`. A field that is nearly always the same can have a [default value](#default-values): `size: Integer = 20`.
 
 [Back to Types](#types)
 
@@ -3267,7 +3269,7 @@ These values are written directly in the code:
 - an empty list, map or set, like `List<String>()`;
 - a list, a map, an `Entry`, a `Maybe`, a `Result` or a value of a type, like `Book(title = "Dune")`, when all that it holds is written directly in the code too.
 
-A variable, a function, and what a function gives are not. Neither is a `Test`, [which holds one](#testing).
+A variable, a function, and what a function gives are not, even `String.tab()`. Neither is a `Test`, [which holds one](#testing). A [default value](#default-values) that the call leaves out counts as if it was written.
 
 ```typescript
 from vex import Boolean
@@ -3368,6 +3370,7 @@ Errors cannot be compared, and so cannot the types that hold them.
 
 - [Type functions](#type-functions)
 - [Static functions](#static-functions)
+- [Default values](#default-values)
 - [Functions on built-in types](#functions-on-built-in-types)
 - [Async functions](#async-functions)
 - [Anonymous functions](#anonymous-functions)
@@ -3463,6 +3466,81 @@ variable ada: Employee = Employee.intern(email = "ada@company.com")
 ```
 
 `new` is a special static function: it checks every value of the type. See [Check at instantiation](#check-at-instantiation-new).
+
+[Back to Functions](#functions)
+
+#### Default values
+
+A field or a parameter that is nearly always the same can say its value where it is declared. A call that leaves it out takes this one.
+
+```typescript
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import String
+
+type Page {
+  number: Integer
+  size: Integer = 20
+}
+
+type Library {
+  books: List<String>
+}
+
+function (library: Library) find(text: String, exact: Boolean = Boolean.False): List<String> {
+  return library.books.filter(with = function (book: String): Boolean {
+    return match exact {
+      Boolean.True -> book.equals(value = text)
+      Boolean.False -> book.contains(value = text)
+    }
+  })
+}
+
+// Its size is 20
+variable first: Page = Page(number = 1)
+variable large: Page = Page(number = 1, size = 100)
+
+variable library: Library = Library(books = ["Dune", "Dune Messiah"])
+
+// ["Dune", "Dune Messiah"]: exact is Boolean.False
+variable found: List<String> = library.find(text = "Dune")
+
+// ["Dune"]
+variable only: List<String> = library.find(text = "Dune", exact = Boolean.True)
+```
+
+- **Any of them can have one**, the first or the last: arguments are named, so their place does not matter. Fields, `new`, static functions, and the types and functions with [type parameters](#generics), like `items: List<T> = List<T>()`, can all have some.
+- **It is written in the code**, like `20`, `"new"`, `["a", "b"]` or `Duration(value = 5, unit = DurationUnit.Seconds)`: see [what counts](#check-at-instantiation-new). It cannot use a variable or another parameter, nor call a function like `Clock.now()`. The functions that always give the same value are the only exception: [Duration.forever()](#forever-duration), [Tls.system()](#tls), [String.line_break()](#line_break-string), [String.tab()](#tab-string) and [String.carriage_return()](#carriage_return-string).
+- **It is checked while compiling**, where it is declared, even when no call takes it. A wrong one, like `Port(value = 0)`, does not compile.
+- **Leaving it out and writing it are the same.** `vexc --format` never removes an argument for being equal to its default: it can be there to be seen.
+- **With `new`**, its parameters are what a call can leave out. The defaults of the fields then only serve inside the type, for `Page { ... }`.
+- **The name in JSON comes after**: `first_name: String = "Ada" json "firstName"`. It is the same for `sql` and `form`.
+- **Reading data never takes a default.** A field missing in [JSON](#json), in a [form](#forms) or in a row of a database stays an error: a default is for who writes the code, not for who sends the data.
+
+A default is a value that the call does not show. So the [VS Code extension](#visual-studio-code) shows it in gray at the end of the call, and the message about a missing argument says what can be left out:
+
+```text
+main.vex:21:16
+The call to "Page" is missing the argument "number".
+Only what has a default can be left out: size = 20.
+```
+
+Three places take none, since who calls only sees a type, and could not tell which default is used: a function in a [contract](#contracts), the type of a [function in a field or a parameter](#functions-in-fields), and an [anonymous function](#anonymous-functions). A type that keeps a contract can give some to its own functions, for the calls made on the type itself.
+
+<!-- error -->
+```typescript
+from vex import Integer
+
+type Page {
+  number: Integer
+}
+
+// Does not compile: a default cannot use another parameter
+function (page: Page) jump(by: Integer, most: Integer = by): Integer {
+  return most
+}
+```
 
 [Back to Functions](#functions)
 
@@ -5376,10 +5454,6 @@ This examples shows a simple server that answers all request/path with the same 
 ```typescript
 platform console
 
-from vex import Duration
-from vex import DurationUnit
-from vex import FileSize
-from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -5390,13 +5464,7 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 
-variable server: HttpServer = HttpServer(
-  port = Port(value = 80),
-  max_connections = 1000,
-  max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
-  header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
-  stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds)
-)
+variable server: HttpServer = HttpServer(port = Port(value = 80))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.html(content = "<h1>Hello world</h1>", status = HttpStatus.Ok)
@@ -8937,8 +9005,10 @@ variable seconds: Integer = pause.value
 - **Compared like numbers**: with [equals](#equals-duration), [is_less_than](#is_less_than-duration) and [is_greater_than](#is_greater_than-duration), whatever their units: `Duration(value = 1, unit = DurationUnit.Minutes)` equals `Duration(value = 60, unit = DurationUnit.Seconds)`.
 - **Added and taken away**: with [plus](#plus-duration) and [minus](#minus-duration), in the smaller of the two units, so nothing is lost.
 - **Inside `"${...}"`**: `1 min 30 s`, as [to_string](#to_string-duration) writes it.
+- **No limit**: [Duration.forever()](#forever-duration) is the longest one.
 - **No unit for days**: on the day the clocks change, a day has 23 or 25 hours. Days, weeks, months and years are a [Period](#period).
 
+- [forever (Duration)](#forever-duration)
 - [to_microseconds (Duration)](#to_microseconds-duration)
 - [equals (Duration)](#equals-duration)
 - [is_less_than (Duration)](#is_less_than-duration)
@@ -8946,6 +9016,35 @@ variable seconds: Integer = pause.value
 - [plus (Duration)](#plus-duration)
 - [minus (Duration)](#minus-duration)
 - [to_string (Duration)](#to_string-duration)
+
+##### forever (Duration)
+
+Gives the longest duration there is, about 292,000 years. As a limit, it means that there is none: a `within` that waits forever then shows in the code.
+
+<!-- skip -->
+```typescript
+function Duration.forever(): Duration
+```
+
+```typescript
+from vex import Channel
+from vex import Duration
+from vex import Integer
+from vex import Result
+from vex import String
+from vex import TimeoutError
+
+type Room {
+  name: String
+}
+
+// Waits for people as long as the program runs.
+async function (room: Room) next(inbox: Channel<Integer>): Result<Integer, TimeoutError> {
+  return await inbox.receive(within = Duration.forever())
+}
+```
+
+[Back to Duration](#duration)
 
 ##### to_microseconds (Duration)
 
@@ -9509,7 +9608,7 @@ from vex import Time
 
 variable appointment: DateTime = DateTime(
   date = Date(year = 2026, month = Month.December, day = 28),
-  time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
+  time = Time(hour = 9, minute = 30, second = 0)
 )
 
 // 9
@@ -9544,7 +9643,7 @@ from vex import Timezone
 
 variable noon: DateTime = DateTime(
   date = Date(year = 2026, month = Month.July, day = 14),
-  time = Time(hour = 12, minute = 0, second = 0, microsecond = 0)
+  time = Time(hour = 12, minute = 0, second = 0)
 )
 
 // 2026-07-14T10:00:00Z
@@ -9807,7 +9906,7 @@ type Time {
   hour: Integer
   minute: Integer
   second: Integer
-  microsecond: Integer
+  microsecond: Integer = 0
 }
 ```
 
@@ -9815,7 +9914,8 @@ type Time {
 from vex import Integer
 from vex import Time
 
-variable opening: Time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
+// Its microsecond is 0
+variable opening: Time = Time(hour = 9, minute = 30, second = 0)
 
 // 30
 variable minute: Integer = opening.minute
@@ -9842,10 +9942,10 @@ function (time: Time) is_before(value: Time): Boolean
 from vex import Boolean
 from vex import Time
 
-variable opening: Time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
+variable opening: Time = Time(hour = 9, minute = 30, second = 0)
 
 // Boolean.True
-variable in_the_morning: Boolean = opening.is_before(value = Time(hour = 12, minute = 0, second = 0, microsecond = 0))
+variable in_the_morning: Boolean = opening.is_before(value = Time(hour = 12, minute = 0, second = 0))
 ```
 
 [Back to Time](#time)
@@ -9863,10 +9963,10 @@ function (time: Time) is_after(value: Time): Boolean
 from vex import Boolean
 from vex import Time
 
-variable closing: Time = Time(hour = 19, minute = 0, second = 0, microsecond = 0)
+variable closing: Time = Time(hour = 19, minute = 0, second = 0)
 
 // Boolean.True
-variable in_the_afternoon: Boolean = closing.is_after(value = Time(hour = 12, minute = 0, second = 0, microsecond = 0))
+variable in_the_afternoon: Boolean = closing.is_after(value = Time(hour = 12, minute = 0, second = 0))
 ```
 
 [Back to Time](#time)
@@ -9885,7 +9985,7 @@ from vex import String
 from vex import Time
 
 // 09:30:00
-variable text: String = Time(hour = 9, minute = 30, second = 0, microsecond = 0).to_string()
+variable text: String = Time(hour = 9, minute = 30, second = 0).to_string()
 ```
 
 [Back to Time](#time)
@@ -10079,7 +10179,7 @@ Waits for the oldest value sent, up to `within`, and takes it out of the channel
 
 <!-- skip -->
 ```typescript
-async function (channel: Channel<T>) receive(within: Duration): Result<T, TimeoutError>
+async function (channel: Channel<T>) receive(within: Duration = Duration(value = 30, unit = DurationUnit.Seconds)): Result<T, TimeoutError>
 ```
 
 ```typescript
@@ -10139,7 +10239,7 @@ Puts a value in the channel, after the ones sent before. When the channel is ful
 
 <!-- skip -->
 ```typescript
-async function (sender: Sender<T>) send(value: T, within: Duration): Result<Nothing, TimeoutError>
+async function (sender: Sender<T>) send(value: T, within: Duration = Duration(value = 30, unit = DurationUnit.Seconds)): Result<Nothing, TimeoutError>
 ```
 
 ```typescript
@@ -11283,7 +11383,18 @@ function (line: InputLine) next(): InputReader
 
 #### HttpServer
 
-An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port =, max_connections =, max_body_size =, header_timeout =, stop_timeout =)` makes one, and listens on every address of the machine once [served](#serve-httpserver). `max_body_size` is a [FileSize](#filesize), and the two limits of time are [Durations](#duration). A port written in the code is checked when compiling, from 1 to 65535. `max_connections` is a number written in the code, at least 1: a server that holds that many [makes new ones wait](#http-server).
+An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port = ...)` makes one, and listens on every address of the machine once [served](#serve-httpserver). The other settings have a [default value](#default-values). `max_body_size` is a [FileSize](#filesize), and the two limits of time are [Durations](#duration). A port written in the code is checked when compiling, from 1 to 65535. `max_connections` is a number written in the code, at least 1: a server that holds that many [makes new ones wait](#http-server).
+
+<!-- skip -->
+```typescript
+type HttpServer {
+  port: Port
+  max_connections: Integer = 1000
+  max_body_size: FileSize = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
+  header_timeout: Duration = Duration(value = 30, unit = DurationUnit.Seconds)
+  stop_timeout: Duration = Duration(value = 30, unit = DurationUnit.Seconds)
+}
+```
 
 ```typescript
 from vex import Duration
@@ -11308,10 +11419,6 @@ async function (server: HttpServer) serve(until: Stop, handler: async function (
 ```
 
 ```typescript
-from vex import Duration
-from vex import DurationUnit
-from vex import FileSize
-from vex import FileSizeUnit
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
@@ -11322,7 +11429,7 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 
-variable server: HttpServer = HttpServer(port = Port(value = 8080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 8080))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.text(status = HttpStatus.Ok, content = "hello")
@@ -11954,7 +12061,7 @@ Waits for the next message, up to `within`. Fails with a [WebSocketError](#webso
 
 <!-- skip -->
 ```typescript
-async function (socket: WebSocket) receive(within: Duration): Result<WebSocketMessage, WebSocketError>
+async function (socket: WebSocket) receive(within: Duration = Duration(value = 1, unit = DurationUnit.Hours)): Result<WebSocketMessage, WebSocketError>
 ```
 
 [Back to WebSocket](#websocket)
@@ -13965,59 +14072,58 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 ### 0.4
 
 1. [ ] [`origins` on an `HttpServer`](spec/0072-http-server-origins.md): refusing what the pages of other sites send
-2. [ ] [Default values](spec/0013-default-values.md): for the parameters of a function and the fields of a type
-3. [ ] [`Url` from its parts](spec/0073-url-from-its-parts.md): with an enumerable for its domain, like `Domain.Com`, and texts written in the code, like `"1990-02-28".to_date()`, checked while compiling
-4. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-5. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-6. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
-7. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-8. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+2. [ ] [`Url` from its parts](spec/0073-url-from-its-parts.md): with an enumerable for its domain, like `Domain.Com`, and texts written in the code, like `"1990-02-28".to_date()`, checked while compiling
+3. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+4. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+5. [ ] [Every syntax error at once](spec/0016-every-syntax-error.md)
+6. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+7. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-9. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-10. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-11. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-12. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-13. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-14. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-15. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-16. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-17. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-18. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-19. [ ] [Indented JSON](spec/0028-indented-json.md)
-20. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-21. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-22. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-23. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-24. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-25. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-26. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-27. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-28. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-29. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-30. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-31. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-32. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-33. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-34. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-35. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-36. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-37. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-38. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-39. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-40. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-41. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-42. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-43. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-44. [ ] [JSON Lines](spec/0055-json-lines.md)
-45. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-46. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-47. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-48. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
-49. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-50. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-51. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+8. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+9. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+10. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+11. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+12. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+13. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+14. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+15. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+16. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+17. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+18. [ ] [Indented JSON](spec/0028-indented-json.md)
+19. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+20. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+21. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+22. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+23. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+24. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+25. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+26. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+27. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+28. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+29. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+30. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+31. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+32. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+33. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+34. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+35. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+36. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+37. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+38. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+39. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+40. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+41. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+42. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+43. [ ] [JSON Lines](spec/0055-json-lines.md)
+44. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+45. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+46. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+47. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+48. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+49. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+50. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
 52. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
 53. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 

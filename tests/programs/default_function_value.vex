@@ -1,0 +1,11 @@
+platform console
+
+from vex import Integer
+
+type Counter {
+    step: function (by: Integer): Integer = function (by: Integer): Integer {
+        return by
+    }
+}
+
+return 0

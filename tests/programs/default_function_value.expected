@@ -1,0 +1,3 @@
+default_function_value.vex:6:45
+A default is a value written in the code, like 20, Boolean.False or Duration(value = 5, unit = DurationUnit.Seconds), so it cannot be a function.
+(does not compile)

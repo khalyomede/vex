@@ -1,0 +1,33 @@
+platform console
+module app
+
+from vex import Boolean
+from vex import HttpServer
+from vex import Integer
+from vex import List
+from vex import Port
+from vex import String
+
+from app import Library
+
+type Page {
+    number: Integer
+    size: Integer = 20
+}
+
+type Cover {
+    wide: Boolean = Boolean.False
+}
+
+variable library: Library = Library(name = "😇")
+variable found: List<String> = library.find(text = "😇").append(value = "a")
+variable all: List<String> = library.find(text = "Dune", only_available = Boolean.True)
+variable page: Page = Page(number = 1)
+variable cover: Cover = Cover()
+variable plain: Cover = Cover {}
+
+variable server: HttpServer = HttpServer(
+    port = Port(value = 8080)
+)
+
+return 0

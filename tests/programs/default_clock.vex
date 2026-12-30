@@ -1,0 +1,10 @@
+platform console
+
+from vex import Clock
+from vex import Instant
+
+type Event {
+    at: Instant = Clock.now()
+}
+
+return 0

@@ -1,0 +1,25 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import String
+
+type Library {
+    size: Integer
+}
+
+function (library: Library) find(text: String, only_available: Boolean = Boolean.False, most: Integer = 10): Integer {
+    return library.size
+}
+
+type Page {
+    number: Integer
+    size: Integer = 20
+}
+
+variable library: Library = Library(size = 1)
+variable found: Integer = library.find()
+variable page: Page = Page(size = 3)
+variable other: Page = Page {}
+
+return 0

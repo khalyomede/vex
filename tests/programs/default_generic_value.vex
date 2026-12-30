@@ -1,0 +1,11 @@
+platform console
+
+from vex import Integer
+
+type Box<T> {
+    value: T = 3
+}
+
+variable box: Box<Integer> = Box()
+
+return 0
