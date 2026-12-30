@@ -1,0 +1,29 @@
+doc_wrong_text.vex:7:19
+This doc says nothing. Write what it describes, or remove it.
+
+doc_wrong_text.vex:10:12
+This doc says nothing. Write what it describes, or remove it.
+
+doc_wrong_text.vex:16:24
+A doc is written as it is, without ${...}.
+
+doc_wrong_text.vex:20:23
+A doc is written on one line, between two ".
+
+doc_wrong_text.vex:27:36
+doc is written twice for the same thing. Keep one.
+
+doc_wrong_text.vex:31:19
+doc says what something is, written as a text: doc "..."
+
+doc_wrong_text.vex:35:19
+doc says what something is, written as a text: doc "..."
+
+doc_wrong_text.vex:39:19
+doc says what something is, written as a text: doc "..."
+
+doc_wrong_text.vex:42:20
+doc says what something is, written as a text: doc "..."
+
+9 errors.
+(does not compile)

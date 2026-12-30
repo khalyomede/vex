@@ -1,0 +1,8 @@
+doc_quote.vex:7:29
+This doc ends at the " just before, since a text on one line cannot hold one. Write another sign there, like '.
+
+doc_quote.vex:10:56
+This doc ends at the " just before, since a text on one line cannot hold one. Write another sign there, like '.
+
+2 errors.
+(does not compile)

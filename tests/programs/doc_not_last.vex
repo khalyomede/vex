@@ -1,0 +1,36 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import String
+
+type Person {
+    name: String doc "As written on the card." json "fullName"
+}
+
+type Page {
+    size: Integer doc "How many items it holds." = 20
+}
+
+type NotFoundError doc "The book is not in the library." implements Error {
+    id: Integer
+}
+
+type Book {
+    title: String
+}
+
+function (book: Book) shorten(max: Integer) doc "The first characters of the title.": String {
+    return book.title
+}
+
+function (book: Book) cut(max: Integer doc "How many are kept." = 20): String {
+    return book.title
+}
+
+contract Printable {
+    label(max: Integer) doc "One line.": String
+}
+
+return 0

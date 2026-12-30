@@ -1,0 +1,46 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+type Empty {
+    title: String doc ""
+}
+
+type Blank doc "  " {
+    title: String
+}
+
+type Inside {
+    title: String
+    pages: Integer doc "In ${title}."
+}
+
+type Long {
+    title: String doc """
+        The title on its cover.
+        """
+    pages: Integer
+}
+
+type Twice {
+    title: String doc "The title." doc "The title on its cover."
+}
+
+type Colon {
+    title: String doc: "The title on its cover."
+}
+
+type Call {
+    title: String doc("The title on its cover.")
+}
+
+type Name {
+    title: String doc title
+}
+
+type Nothing_after doc {
+    title: String
+}
+
+return 0

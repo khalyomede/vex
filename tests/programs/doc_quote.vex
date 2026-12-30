@@ -1,0 +1,14 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+type Book {
+    title: String doc "The "best" one."
+}
+
+function (book: Book) shorten(max: Integer doc "Up to "max" letters."): String {
+    return book.title
+}
+
+return 0

@@ -1302,6 +1302,7 @@ type program = {
   funcs : func list;
   main : stmt list;
   main_end : pos;
+  docs : (pos * string) list;  (* what each doc "..." says, and where the name it describes is *)
   reads_forms : bool;  (* it calls request.form<Upload>(): see with_built_in_types *)
 }
 
@@ -1467,6 +1468,43 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
   in
   (* The name of something that exists already: the cursor can be there. *)
   let known () = if at_cursor () then (advance (); !cursor_name) else ident () in
+  (* doc "The title on its cover.", always last: what the name at [named] is. A field or a function named doc can
+     also be on the next line. *)
+  let docs = ref [] in
+  let doc (named : pos) =
+    let is_next () =
+      peek () = Ident "doc"
+      && match (peek2 (), peek3 ()) with Sym (":" | "("), Text_lit _ -> true | Sym (":" | "("), _ -> false | _ -> true
+    in
+    if is_next () then begin
+      let start = here () in
+      advance ();
+      let at = here () in
+      match peek () with
+      | Text_lit _ when at.end_line > at.line -> fail at "A doc is written on one line, between two \"."
+      | Text_lit parts ->
+          let text = String.concat "" (List.map (function Lit s -> s | Interp _ -> fail at "A doc is written as it is, without ${...}.") parts) in
+          if String.trim text = "" then fail (up_to start at) "This doc says nothing. Write what it describes, or remove it.";
+          advance ();
+          docs := (named, text) :: !docs;
+          (match peek () with
+           | (Ident _ | Int_lit _ | Float_lit _ | Text_lit _) when ((here ()).line, (here ()).col) = (at.end_line, at.end_col) ->
+               fail (here ()) "This doc ends at the \" just before, since a text on one line cannot hold one. Write another sign there, like '."
+           | _ -> ());
+          if is_next () then fail (here ()) "doc is written twice for the same thing. Keep one.";
+          let last after = fail (up_to start at) (sprintf "doc comes last. Write it after %s." after) in
+          (match (peek (), peek2 ()) with
+           | Ident (("json" | "sql" | "form") as word), Text_lit _ -> last (word ^ " \"...\"")
+           | Ident "implements", _ -> last "the contracts"
+           | Sym "=", _ -> last "the default value"
+           | Sym ":", _ -> last "the type that the function gives"
+           | _ -> ())
+      | _ -> fail start "doc says what something is, written as a text: doc \"...\""
+    end
+  in
+  (* Where there is none. *)
+  let no_doc why = match (peek (), peek2 ()) with Ident "doc", Text_lit _ -> fail (here ()) why | _ -> () in
+  let nameless_doc = "A function with no name has no doc: what calls it only sees the parameter or the field that holds it. Write the doc there." in
   let rec type_expr () : type_expr =
     let tpos = here () in
     if at_cursor () then raise (Cursor_on (Type_name !own_params));
@@ -1500,7 +1538,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
     { tname; targs; tpos; tfunc = None }
   (* Parameters after "(", up to and including ")". [default] reads what follows the type of
      one, from its =, or says why it has none. *)
-  and params_until_close default =
+  and params_until_close ?(doc = doc) default =
     let params = ref [] in
     while peek () <> Sym ")" do
       let ppos = here () in
@@ -1510,6 +1548,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
       advance ();
       params := (pname, ppos, type_expr ()) :: !params;
       if peek () = Sym "=" then default pname;
+      doc ppos;
       if peek () <> Sym ")" then expect_sym ","
     done;
     expect_sym ")";
@@ -1565,7 +1604,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
     expect_keyword "function";
     expect_sym "(";
     let params =
-      params_until_close (fun _ ->
+      params_until_close ~doc:(fun _ -> no_doc nameless_doc) (fun _ ->
           fail (here ()) "A function with no name has no default: what calls it only sees its type, which does not show one. Write the value in each call.")
     in
     if peek () <> Sym ":" then
@@ -1573,6 +1612,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
         (sprintf "An anonymous function needs a return type. Write: %sfunction (...): Type { ... }" (if is_async then "async " else ""));
     advance ();
     let l_ret = type_expr () in
+    no_doc nameless_doc;
     expect_sym "{";
     let body = ref [] in
     within ~given:!in_matched (fun () -> while peek () <> Sym "}" && peek () <> Eof do body := stmt () :: !body done);
@@ -1872,6 +1912,8 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
           fail (here ()) (sprintf "A variable needs a type. Write: variable %s: Type = ..." name);
         advance ();
         let t = type_expr () in
+        let no_doc () = no_doc "A variable has no doc: only the code around it can use it. Write a // comment above it." in
+        no_doc ();
         if peek () <> Sym "=" then
           fail npos
             (sprintf
@@ -1879,7 +1921,9 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
                 Give it a value at declaration: variable %s: %s = ..."
                name name (written_type t));
         advance ();
-        Variable (pos, name, npos, t, expr ())
+        let value = expr () in
+        no_doc ();
+        Variable (pos, name, npos, t, value)
     | Ident "return" ->
         advance ();
         let e =
@@ -1969,6 +2013,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
         advance ();
         let rty = type_expr () in
         own_params := List.map (fun (t : type_expr) -> t.tname) rty.targs;
+        no_doc (sprintf "\"%s\" is the value the function is called on, so it has no doc: its type has one." rname);
         if peek () = Sym "=" then
           fail (here ()) (sprintf "\"%s\" is the value the function is called on, so it is always there and has no default." rname);
         expect_sym ")";
@@ -1998,6 +2043,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
     let default name = advance (); defaults := (name, expr ()) :: !defaults in
     let params = ref (params_until_close default) in
     params := List.rev !params;
+    if peek () = Ident "doc" then doc fpos;
     (* What the cursor asks does not wait for the return type. *)
     let no_type_yet = !cursor_name <> "" && (peek () = Sym "{" || (peek () = Sym ":" && peek2 () = Sym "{")) in
     if peek () <> Sym ":" && not no_type_yet then
@@ -2006,6 +2052,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
            (written_start is_async owner !owner_params fname tparams));
     if peek () = Sym ":" then advance ();
     let ret = if no_type_yet then { tname = "Nothing"; targs = []; tpos = here (); tfunc = None } else type_expr () in
+    doc fpos;
     (* Every function belongs to a type: what it works on comes first, as its receiver. *)
     if owner = Free then begin
       let own = List.map fst tparams in
@@ -2150,6 +2197,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
     if uparams <> [] && keyword = "enumerable" then
       fail upos "An enumerable takes no type parameters: its variants are only names, so they hold no value. Only a type or a union can be generic, like type Page<T> { ... }.";
     let uimplements = implement_list () in
+    doc upos;
     let open_line = (here ()).line in
     expect_sym "{";
     if peek () = Sym "}" then
@@ -2172,7 +2220,10 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
         if (here ()).line = !last_line then
           fail (here ()) (sprintf "Union members are written one per line:\nunion %s {\n    FirstType\n    SecondType\n}" uname);
         last_line := (here ()).line;
-        members := piece type_expr :: !members
+        piece @@ fun () ->
+        let member = type_expr () in
+        doc member.tpos;
+        members := member :: !members
       done;
       expect_sym "}";
       { uname; upos; uparams; members = List.rev !members; variants = []; uimplements }
@@ -2198,6 +2249,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
             (sprintf "A variant holds no values. To give each case its own values, declare a type for each one and join them with a union:\n\
                       type %s {\n    ...\n}\n\n\
                       union %s {\n    %s\n    ...\n}" v uname v);
+        doc vpos;
         variants := (v, vpos) :: !variants
       done;
       expect_sym "}";
@@ -2210,6 +2262,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
     let tdname = ident () in
     let tparams_decl = type_params () in
     let implements = implement_list () in
+    doc tdpos;
     expect_sym "{";
     let fields = ref [] and field_defaults = ref [] and json_keys = ref [] and sql_names = ref [] and form_names = ref [] in
     (* What each word gives, how it is named when it holds a ${...}, and what to write. *)
@@ -2255,6 +2308,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
       other_names ();
       if peek () = Sym "=" then
         fail (here ()) (sprintf "A default comes just after the type, before the other names of the field: %s: Type = ... json \"key\"" fname);
+      doc fpos;
       if peek () = Sym "," then fail (here ()) "Fields are written one per line, with no ','."
     done;
     expect_sym "}";
@@ -2276,6 +2330,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
     expect_keyword "contract";
     let cpos = here () in
     let cname = ident () in
+    doc cpos;
     expect_sym "{";
     let sigs = ref [] in
     while peek () <> Sym "}" do
@@ -2297,11 +2352,13 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
         params_until_close (fun _ ->
             fail (here ()) "A contract gives no default: each type that implements it could have another one, and the call would not say which. Write it in the functions of these types, for the calls that name them.")
       in
+      if peek () = Ident "doc" then doc s_pos;
       if peek () <> Sym ":" then
         fail (here ()) (sprintf "The function \"%s\" needs a return type. Write: %s%s(...): Type" s_name (if s_async then "async " else "") s_name);
       advance ();
       if peek () = Sym "{" then fail (here ()) "A contract only lists functions: their bodies go in the types that implement it.";
       let s_ret = type_expr () in
+      doc s_pos;
       if peek () = Sym "{" then
         fail (here ()) "A contract only lists functions: their bodies go in the types that implement it.";
       sigs := { s_name; s_pos; s_async; s_params; s_ret } :: !sigs
@@ -2518,6 +2575,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
     funcs = List.rev !funcs;
     main = List.rev !main;
     main_end = here ();
+    docs = List.rev !docs;
     reads_forms = !reads_forms;
   },
    List.rev !found)
@@ -11874,7 +11932,12 @@ let format_source (src : string) : string =
       if (a.fkind = F_sym && List.mem a.ftext continues_after)
          || (a.fkind = F_word && List.mem a.ftext keywords && not (k >= 2 && is toks.(k - 2) "."))
          || (b.fkind = F_sym && List.mem b.ftext continues_before)
-      then b.nl <- 0
+      then b.nl <- 0;
+      (* A doc "..." stays on the line of what it describes. *)
+      if a.fkind = F_word && a.ftext = "doc" && b.fkind = F_text then begin
+        b.nl <- 0;
+        if k >= 2 && not (comment toks.(k - 2)) then a.nl <- 0
+      end
   done;
   (* Groups: each bracket's tokens at its own level, then the brackets inside. *)
   let closer_of = function "(" -> ")" | "[" -> "]" | "{" -> "}" | "<" -> ">" | _ -> "" in

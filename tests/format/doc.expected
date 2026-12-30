@@ -1,0 +1,42 @@
+Formatted main.vex
+exit 0
+== ./main.vex
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import String
+
+enumerable Shelf doc "Where a book is." {
+    Front doc "Next to the door."
+    Back doc "Behind."
+}
+
+contract Printable doc "Can be printed." {
+    doc(): String
+    label(max: Integer doc "At most."): String doc "One line."
+}
+
+type Book implements Printable doc "A  book." {
+    title: String json "name" doc "On its cover."
+    doc: String
+    shelf: Shelf = Shelf.Front doc "Where to find it."
+}
+
+function (book: Book) doc(): String {
+    return book.doc
+}
+
+function (book: Book) label(max: Integer doc "At most.", other: Boolean): String doc "Its title." {
+    return book.title
+}
+
+function (book: Book) is_long(
+    than: Integer = 300 doc "In pages.",
+    // Kept for later.
+    doc: Boolean doc "Whether it counts."
+): Boolean doc "Takes a week." {
+    return doc
+}
+
+return 0

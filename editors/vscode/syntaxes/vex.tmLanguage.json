@@ -218,6 +218,11 @@
         {
           "name": "keyword.control.vex",
           "match": "\\b(?:return|again|yield|try|match|await|spawn)\\b"
+        },
+        {
+          "comment": "before a text: title: String json \"bookTitle\" doc \"The title on its cover.\"",
+          "name": "storage.modifier.vex",
+          "match": "\\b(?:json|sql|form|doc)(?=\\s+\")"
         }
       ]
     },

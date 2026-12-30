@@ -435,6 +435,7 @@ A file does not have to be finished: a line that stops in the middle, or an erro
 - [Generics](#generics)
 - [Error handling](#error-handling)
 - [Modules and imports](#modules-and-imports)
+- [Documenting your code](#documenting-your-code)
 - [Testing](#testing)
 - [Where values live](#where-values-live)
 - [Examples](#examples)
@@ -648,6 +649,8 @@ from vex import String
 // The name printed on the invoice.
 variable customer: String = "Ada"
 ```
+
+A comment is a note for whoever changes the code. To say what a type or a function is to whoever uses it, write a [`doc`](#documenting-your-code).
 
 #### Todos
 
@@ -3197,7 +3200,7 @@ variable dune: Book = Book(title = "Dune", price = 9.5)
 variable title: String = dune.title
 ```
 
-A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`. It is the same for the name of its column in a [query](#sql-queries), `pages: Integer sql "page_count"`, and for its name in a [form](#forms), `name: String form "full-name"`. A field that is nearly always the same can have a [default value](#default-values): `size: Integer = 20`.
+A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`. It is the same for the name of its column in a [query](#sql-queries), `pages: Integer sql "page_count"`, and for its name in a [form](#forms), `name: String form "full-name"`. A field that is nearly always the same can have a [default value](#default-values): `size: Integer = 20`. And a [`doc`](#documenting-your-code), always last, says what it is: `pages: Integer doc "Without the cover."`.
 
 [Back to Types](#types)
 
@@ -5166,6 +5169,55 @@ union PlaceError {
 > The compiler refuses an import that is never used, so the top of a file is always the exact list of what it depends on.
 
 Your own functions on a built-in type, like `String`, go in a file named after it, like `String.vex`, which holds only them. A file that uses them imports it from the project, `from app import String`, instead of from `vex`.
+
+[Back to Documentation](#documentation)
+
+### Documenting your code
+
+`doc` says what something is, for whoever uses it. It is a text on one line, written just after what it describes:
+
+```typescript
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Book doc "What the library lends." {
+  title: String json "bookTitle" doc "The title on its cover."
+  pages: Integer = 100 doc "Without the cover."
+}
+
+function (book: Book) pages_left(
+  read: Integer doc "The page where the reader stopped."
+): Result<Integer, OverflowError> doc "How many pages are still to read." {
+  return book.pages.minus(value = read)
+}
+```
+
+It works the same way for [enumerables](#enumerables), [unions](#unions) and [contracts](#contracts):
+
+```typescript
+from vex import String
+
+enumerable Shelf doc "Where a book is kept." {
+  Front doc "Next to the door."
+  Back
+}
+
+contract Printable doc "What can be printed." {
+  label(): String doc "One line, for a label."
+}
+```
+
+- **It always comes last**: after the type, the [default value](#default-values), and the names for `json`, `sql` and `form`. When there is a `{`, it comes just before.
+- **It is never required**, and changes nothing in your program.
+- **It is a text as it is**, without `${...}`, and not an empty one. It cannot hold a `"`.
+- **A function can say something else than its contract.** A `doc` is not a part of the type.
+- **The parameters in the type of a function can have one**: `allows: function (age: Integer doc "In years."): Boolean`.
+- **Three things have none.** The receiver of a function has the one of its type. A function without a name has the one of the parameter or of the field that holds it. For a variable, a [comment](#comments) above it is enough.
+
+> [!NOTE]
+> For now, a `doc` is only read in the code. Editors will show it when the mouse is over a name: see the [Roadmap](#roadmap).
 
 [Back to Documentation](#documentation)
 

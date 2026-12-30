@@ -1,0 +1,17 @@
+doc_nowhere.vex:13:22
+"book" is the value the function is called on, so it has no doc: its type has one.
+
+doc_nowhere.vex:17:21
+A variable has no doc: only the code around it can use it. Write a // comment above it.
+
+doc_nowhere.vex:19:57
+A variable has no doc: only the code around it can use it. Write a // comment above it.
+
+doc_nowhere.vex:21:77
+A function with no name has no doc: what calls it only sees the parameter or the field that holds it. Write the doc there.
+
+doc_nowhere.vex:25:88
+A function with no name has no doc: what calls it only sees the parameter or the field that holds it. Write the doc there.
+
+5 errors.
+(does not compile)

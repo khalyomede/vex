@@ -1,0 +1,20 @@
+doc_not_last.vex:9:18
+doc comes last. Write it after json "...".
+
+doc_not_last.vex:13:19
+doc comes last. Write it after the default value.
+
+doc_not_last.vex:16:20
+doc comes last. Write it after the contracts.
+
+doc_not_last.vex:24:45
+doc comes last. Write it after the type that the function gives.
+
+doc_not_last.vex:28:40
+doc comes last. Write it after the default value.
+
+doc_not_last.vex:33:25
+doc comes last. Write it after the type that the function gives.
+
+6 errors.
+(does not compile)

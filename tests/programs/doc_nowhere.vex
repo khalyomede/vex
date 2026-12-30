@@ -1,0 +1,29 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import String
+
+type Book {
+    title: String
+    pages: Integer
+}
+
+function (book: Book doc "The one to read.") label(): String {
+    return book.title
+}
+
+variable dune: Book doc "The first one." = Book(title = "Dune", pages = 412)
+
+variable emma: Book = Book(title = "Emma", pages = 474) doc "The second one."
+
+variable long: List<Book> = [dune, emma].filter(with = function (book: Book doc "One of them."): Boolean {
+    return book.pages.is_greater_than(value = 450)
+})
+
+variable short: List<Book> = [dune, emma].filter(with = function (book: Book): Boolean doc "Whether it is short." {
+    return book.pages.is_less_than(value = 450)
+})
+
+return 0

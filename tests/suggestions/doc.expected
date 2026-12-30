@@ -1,0 +1,25 @@
+== the fields of a type that has some (4 shown)
+return page.|
+  number -> Integer | number
+  size -> Integer | size
+  equals(value: Page) -> Boolean | equals(value = $1)
+  first() -> Boolean | first()
+  ...
+== the arguments of a function that has some
+variable page: Page = Page(number = 1).moved(|)
+  by: Integer | by = $1
+  wide: Boolean = Boolean.False | wide = ${1:Boolean.False} + 1: \nfrom vex import Boolean\n
+== a type, before a doc (3 shown)
+number: Inte| doc "From 1."
+  AccessDeniedError | AccessDeniedError + 1: \nfrom vex import AccessDeniedError\n
+  AddressError | AddressError + 1: \nfrom vex import AddressError\n
+  AssertionError | AssertionError + 1: \nfrom vex import AssertionError\n
+  ...
+== inside a doc, nothing
+number: Integer doc "From |"
+  (nothing)
+== after an unfinished doc
+book.ti|
+  title -> String | title
+  equals(value: Book) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()

@@ -12,6 +12,8 @@ CodeMirror.defineSimpleMode("vex", {
     { regex: /\b(?:platform|module|from|import)\b/, token: "keyword" },
     { regex: /\b(type|enumerable|union|contract)(\s+)([A-Z][A-Za-z0-9]*)/, token: ["keyword", null, "def"] },
     { regex: /\b(?:async|function|implements|variable|return|again|yield|try|match|await|spawn)\b/, token: "keyword" },
+    // Before a text: title: String json "bookTitle" doc "The title on its cover."
+    { regex: /\b(?:json|sql|form|doc)(?=\s+")/, token: "keyword" },
     { regex: /\b(?:Boolean|Integer|Float|String|List|Maybe|Result|Nothing|Error|Output|Assert|Test)\b/, token: "builtin" },
     { regex: /\b[A-Z][A-Za-z0-9]*\b/, token: "type" },
     { regex: /\b[a-z_][a-z0-9_]*(?=\s*\()/, token: "variable-2" },

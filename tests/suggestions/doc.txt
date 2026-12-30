@@ -1,0 +1,48 @@
+== the fields of a type that has some (4 shown)
+platform console
+
+type Page doc "A part of a list." {
+    number: Integer doc "From 1."
+    size: Integer = 20 doc "How many items it holds."
+}
+
+function (page: Page) first(): Boolean doc "Whether it is the first." {
+    return page.|
+}
+== the arguments of a function that has some
+platform console
+
+type Page doc "A part of a list." {
+    number: Integer
+}
+
+function (page: Page) moved(by: Integer doc "How many pages.", wide: Boolean = Boolean.False doc "Two at a time."): Page doc "Another page." {
+    return page
+}
+
+variable page: Page = Page(number = 1).moved(|)
+== a type, before a doc (3 shown)
+platform console
+
+type Page {
+    number: Inte| doc "From 1."
+}
+== inside a doc, nothing
+platform console
+
+type Page {
+    number: Integer doc "From |"
+}
+== after an unfinished doc
+platform console
+
+type Page {
+    number: Integer doc
+}
+
+type Book {
+    title: String doc "On its cover."
+}
+
+variable book: Book = Book(title = "Dune")
+book.ti|

@@ -1,0 +1,84 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+enumerable Shelf doc "Where a book is kept." {
+    Front doc "Next to the door."
+    Back
+}
+
+contract Printable doc "What can be printed." {
+    label(max: Integer doc "The longest one."): String doc "One line, for a label."
+    doc(): String
+}
+
+type Book implements Printable doc "What the library lends." {
+    title: String json "bookTitle" doc "The title on its cover."
+    pages: Integer = 100 json "pageCount" sql "page_count" doc "Without the cover."
+    doc: String
+    shelf: Shelf = Shelf.Back doc "Where to find it."
+}
+
+type Paper doc "A page alone. {}, List<Book>, 'quotes' and // are only text." {
+    text: String
+}
+
+union Item doc "What a reader brings back." {
+    Book doc "After a month."
+    Paper
+}
+
+type Page<T> doc "A part of a list." {
+    item: T doc "The only one."
+}
+
+// Another text than the one of its contract.
+function (book: Book) label(max: Integer): String doc "Its title." {
+    return "${book.title}, ${max}"
+}
+
+function (book: Book) doc(): String {
+    return book.doc
+}
+
+function (book: Book) is_long(
+    than: Integer = 300 doc "In pages.",
+    // A note for whoever changes the code.
+    doc: Boolean = Boolean.True doc "Whether it counts.",
+    checks: function (pages: Integer doc "Of this book.", than: Integer): Boolean doc "Runs last."
+): Boolean doc "Whether it takes a week to read." {
+    return match doc {
+        Boolean.True -> checks(pages = book.pages, than = than)
+        Boolean.False -> Boolean.False
+    }
+}
+
+function Book.short(title: String doc "The one on its cover.", doc: String): Book doc "One of 10 pages." {
+    return Book(title = title, pages = 10, doc = doc)
+}
+
+function (page: Page<T>) only(): T doc "What the page holds." {
+    return page.item
+}
+
+variable doc: Book = Book.short(title = "Dune", doc = "Sand")
+variable page: Page<Book> = Page(item = doc)
+
+variable is_long: Boolean = page.only().is_long(
+    than = 5,
+    checks = function (pages: Integer, than: Integer): Boolean {
+        return pages.is_greater_than(value = than)
+    }
+)
+
+variable label: String = doc.label(max = 3)
+variable text: String = doc.doc()
+
+return match await Output.log(message = "${label} ${text} ${is_long}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

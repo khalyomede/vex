@@ -206,6 +206,14 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 - **The layout**: 4 spaces, LF, UTF-8 without BOM, at most one blank line, and a blank line between statements of different kinds.
 - **The samples of the README have 2 spaces on purpose**, to stay compact.
 - **`// @todo ...` is a note, not a placeholder** (2026-12-15). Lookalikes such as `TODO` or `FIXME` do not compile, so that `vexc --todos` never misses one.
+- **The documentation of a program is written with `doc`, always last** (2026-12-30): `title: String doc "The title on its cover."`, in [its spec](spec/0075-documentation.md). The place says what the text describes, like for `json "..."`, so no name is written twice, and a mistake does not compile. A `//` comment stays a note for whoever changes the code. Refused:
+  - `/// title: ...` and tags like `// @param title`: a rename is done in two places, and a `//` written by mistake for `///` hides the text with no error;
+  - reading the `//` comment above: a note would become documentation, with nothing in the code that says so;
+  - `doc` before the result of a function: it cuts the signature in two.
+  - a text on several lines, for now: the first version stays simple, and adding it later breaks no program;
+  - `doc` alone on the next line, which would look like a field. The formatter puts it back;
+  - one on a variable or on a function without a name: only the code around the first can use it, and who calls the second only sees the parameter or the field that holds it;
+  - reading the text as Markdown: `List<Book>` could lose its `<Book>`, and nothing would say so.
 
 ## Files and folders
 
