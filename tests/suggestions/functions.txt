@@ -1,0 +1,246 @@
+== between the parentheses: the whole function, or its parameters
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = function (|)) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== when the ) closes the call around it
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = function (|) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== after them
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = function ()|) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== before them
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = function |()) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== on the word function: its parentheses are replaced too
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = function|()) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== after async
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async |) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== a parameter already written keeps its name
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest)|) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== before the body
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest): HttpResponse |) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== the type of a parameter: the one wanted comes first (2 shown)
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (r: |)) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== what it gives (2 shown)
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest): |) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== with a body, only its parameters
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (|): HttpResponse {
+    return HttpResponse(status = HttpStatus.Ok, body = "")
+}) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== with a body, what it gives
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest)| {
+    return HttpResponse(status = HttpStatus.Ok, body = "")
+}) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== over several lines
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import HttpServer
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+
+return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (
+    |
+)) {
+    Result.Ok -> 0
+    Result.Error(error: ServeError) -> 1
+}
+== the parameters left
+platform console
+
+type Book {
+    pages: Integer
+}
+
+variable books: List<Book> = [Book(pages = 1)]
+variable total: Integer = books.aggregate(start = 0, with = function (one: Book, |))
+== the first one, when the others are written
+platform console
+
+type Book {
+    pages: Integer
+}
+
+variable books: List<Book> = [Book(pages = 1)]
+variable total: Integer = books.aggregate(start = 0, with = function (|, sum: Integer))
+== in a function that another one holds
+platform console
+
+type Book {
+    pages: Integer
+}
+
+variable books: List<Book> = [Book(pages = 1)]
+variable all: List<Integer> = books.map(with = function (book: Book): Integer { return [1].filter(with = function (|)).length() })
+== for a field
+platform console
+
+type Rule {
+    keeps: function (value: Integer): Boolean
+}
+
+variable rule: Rule = Rule(keeps = function (|))
+== in a type, a name is being chosen
+platform console
+
+type Rule {
+    keeps: function (|): Boolean
+}
+== where no function is wanted
+platform console
+
+variable size: Integer = function (|)

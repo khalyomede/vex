@@ -1,0 +1,70 @@
+== every argument left, with its default
+platform console
+
+type Page {
+    number: Integer
+    size: Integer = 20
+    title: String = "a new page"
+}
+
+variable page: Page = Page(|)
+== after a comma, a space is written too
+platform console
+
+type Page {
+    number: Integer
+    size: Integer = 20
+}
+
+variable page: Page = Page(number = 1,|)
+== before another argument, a comma is
+platform console
+
+type Page {
+    number: Integer
+    size: Integer = 20
+}
+
+variable page: Page = Page(| size = 3)
+== with = written already, only the name
+platform console
+
+type Page {
+    number: Integer
+    size: Integer = 20
+}
+
+variable page: Page = Page(number = 1, si| = 3)
+== of a function of a list
+platform console
+
+variable total: Integer = [1, 2].aggregate(|)
+== of a function of a type
+platform console
+
+variable tls: Result<Tls, InvalidCertificateError> = Tls.trusting(|)
+== of a server, all with a default but one
+platform console
+
+variable server: HttpServer = HttpServer(|)
+== of a function with type parameters
+platform console
+
+type Book {
+    title: String
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+books.order_by(|)
+== the value of a variant
+platform console
+
+variable found: Maybe<Integer> = Maybe.Some(|)
+== nothing left
+platform console
+
+type Page {
+    number: Integer
+}
+
+variable page: Page = Page(number = 1, |)

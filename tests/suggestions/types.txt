@@ -1,0 +1,49 @@
+== the type of a variable (3 shown)
+platform console
+
+variable page: |
+== a type parameter comes first (2 shown)
+platform console
+
+type Page<T> {
+    items: List<|>
+}
+== inside types that are not closed (1 shown)
+platform console
+
+type Page<Item> {
+    items: List<Maybe<|
+}
+== a contract
+platform console
+
+contract Shape {
+    area(): Integer
+}
+
+type Square implements | {
+    side: Integer
+}
+== the type a function belongs to
+platform console
+
+type Page<T> {
+    items: List<T>
+}
+
+enumerable Color {
+    Red
+    Green
+}
+
+function |
+== and only its name, before a dot
+platform console
+
+type Page {
+    number: Integer
+}
+
+function |.new(number: Integer): Page {
+    return Page { number = number }
+}

@@ -1,0 +1,12 @@
+module app.geography
+
+from vex import Error
+from vex import String
+
+type EmptyNameError implements Error {
+    reason: String
+}
+
+function (error: EmptyNameError) message(): String {
+    return error.reason
+}

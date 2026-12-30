@@ -78,6 +78,9 @@
 #                                  is sent 1500 times to a server that may use 32 MB of
 #                                  memory at most, twice what it needs, and each message is
 #                                  shown once, with how many times in a row it came
+#   tests/suggestions/name.txt     programs, each after a line like "== after a dot", with a |
+#                                  where the cursor is: what vexc --lsp suggests there, as an
+#                                  editor shows it, what it writes, and the imports it adds
 #   tests/playground/name.vex      a program given to the playground's Check and Run, without
 #                                  a browser: page.ml calls them as the page does, and shows
 #                                  their errors, what the program prints, and what each
@@ -293,6 +296,12 @@ lsp() {
   done < "$2" | (if [ $times -gt 1 ]; then ulimit -d 32000; fi; exec vexc --lsp) \
     | awk 'BEGIN { RS = "Content-Length: [0-9]+\r\n\r\n" } NR > 1 { print }' | sed "s|$1|ROOT|g" \
     | if [ $times -gt 1 ]; then uniq -c | sed 's/^ *//'; else cat; fi)
+}
+
+# suggestions <folder> <file>: what vexc --lsp suggests at the | of each program of the file.
+suggestions() {
+  awk -f "$root/tests/suggestions/ask.awk" "$1/$2" > "$1/session.jsonl"
+  lsp "$1" session.jsonl | awk -f "$root/tests/suggestions/show.awk" "$1/$2" -
 }
 
 # quick <folder> <file>: the same, compiled with vexc --quick.
@@ -587,6 +596,13 @@ for dir in "$root"/tests/lsp/*/; do
   name=$(basename "$dir")
   copied "$dir" "$work/l_$name"
   check "lsp $name" "$root/tests/lsp/$name.expected" "$work/l_$name" session.jsonl lsp
+done
+
+# What it suggests at the cursor.
+for file in "$root"/tests/suggestions/*.txt; do
+  name=$(basename "$file" .txt)
+  mkdir "$work/s_$name" && cp "$file" "$work/s_$name/"
+  check "suggestions $name" "$root/tests/suggestions/$name.expected" "$work/s_$name" "$name.txt" suggestions
 done
 
 # vexc_module: vexc as a module, in $work/module, for the tests that call its functions. It is

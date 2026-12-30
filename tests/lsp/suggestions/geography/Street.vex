@@ -1,0 +1,5 @@
+module app.geography
+
+type Street {
+    name: Strng
+}

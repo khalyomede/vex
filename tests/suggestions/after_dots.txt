@@ -1,0 +1,147 @@
+== after a list (30 shown)
+platform console
+
+variable names: List<String> = ["Ada"]
+names.|
+== after a value of the program: its fields, then its functions
+platform console
+
+type Page {
+    number: Integer
+    size: Integer = 20
+}
+
+function (page: Page) resized(size: Integer, wide: Boolean = Boolean.False): Page {
+    return Page(number = page.number, size = size)
+}
+
+variable page: Page = Page(number = 1)
+variable next: Page = page.|
+== with ( written already, only the name (3 shown)
+platform console
+
+variable total: Integer = 1
+variable next: Result<Integer, OverflowError> = total.pl|(value = 2)
+== after an enumerable (3 shown)
+platform console
+
+variable status: HttpStatus = HttpStatus.|
+== after a type with functions
+platform console
+
+variable now: Instant = Clock.|
+== after Result, where the type is known
+platform console
+
+type Book {
+    pages: Integer
+}
+
+function (book: Book) half(): Result<Integer, DivisionError> {
+    return Result.|
+}
+== after a table, its columns come first (4 shown)
+platform console
+
+type Book {
+    title: String
+    pages: Maybe<Integer>
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable all: SqlQuery<Book> = books.|
+== after a column
+platform console
+
+type Book {
+    title: String
+    is_read: Boolean
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable all: SqlQuery<Book> = books.where(condition = books.is_read.|)
+== after a contract: what it promises
+platform console
+
+contract Shape {
+    area(): Integer
+}
+
+type Square implements Shape {
+    side: Integer
+}
+
+function (square: Square) area(): Integer {
+    return square.side
+}
+
+variable shape: Shape = Square(side = 2)
+variable area: Integer = shape.|
+== after a union of errors
+platform console
+
+type LostError implements Error {
+    id: Integer
+}
+
+function (error: LostError) message(): String {
+    return "Lost."
+}
+
+union TrialError {
+    LostError
+    OverflowError
+}
+
+type Trial {
+    id: Integer
+}
+
+function (trial: Trial) tried(): Result<Integer, TrialError> {
+    return trial.id.plus(value = 1)
+}
+
+return match Trial(id = 1).tried() {
+    Result.Ok -> 0
+    Result.Error(error: TrialError) -> error.|
+}
+== in an arm, the variable matched has the type of the arm
+platform console
+
+type Circle {
+    radius: Integer
+}
+
+type Square {
+    side: Integer
+}
+
+union Shape {
+    Circle
+    Square
+}
+
+variable shape: Shape = Circle(radius = 1)
+variable size: Integer = match shape {
+    Circle -> shape.|
+    Square -> shape.side
+}
+== in a function given to map
+platform console
+
+type Page {
+    number: Integer
+}
+
+variable pages: List<Page> = [Page(number = 1)]
+variable numbers: List<Integer> = pages.map(with = function (page: Page): Integer {
+    return page.|
+})
+== a number could go on after its dot
+platform console
+
+variable x: Float = 2.|
+== but not after two (2 shown)
+platform console
+
+variable x: Float = 2.5.|

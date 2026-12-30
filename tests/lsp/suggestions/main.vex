@@ -1,0 +1,9 @@
+platform console
+module app
+
+from vex import Integer
+
+from app.geography import City
+
+variable city: City = City(name = "Lyon")
+return 0

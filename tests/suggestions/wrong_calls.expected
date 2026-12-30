@@ -1,0 +1,48 @@
+== after a type made with a wrong argument
+return match await HttpServer(port = 80).ser|
+  serve(until: Stop, handler: async function (request: HttpRequest): HttpResponse) -> async Result<Nothing, ServeError> | serve(until = $1, handler = $2)
+== with nothing given
+return match await HttpServer().ser|
+  serve(until: Stop, handler: async function (request: HttpRequest): HttpResponse) -> async Result<Nothing, ServeError> | serve(until = $1, handler = $2)
+== the arguments of the next call
+return match await HttpServer(port = 80).serve(|)
+  until: Stop | until = $1
+  handler: async function (request: HttpRequest): HttpResponse | handler = $1
+== a value for one of them (1 shown)
+return match await HttpServer(port = 80).serve(until = |)
+  Stop() | Stop() + 1: \nfrom vex import Stop\n
+  ...
+== the arms of a match on it
+|
+  all arms -> Result.Ok, Result.Error | Result.Ok -> $1\nResult.Error(error: ServeError) -> $2 + 1: \nfrom vex import Result\nfrom vex import ServeError\n
+  Result.Ok | Result.Ok -> $1 + 1: \nfrom vex import Result\n
+  Result.Error(error: ServeError) | Result.Error(error: ServeError) -> $1 + 1: \nfrom vex import Result\nfrom vex import ServeError\n
+== inside such an arm
+Result.Ok(page: Page) -> page.|
+  number -> Integer | number
+  equals(value: Page) -> Boolean | equals(value = $1)
+  saved(at: Integer) -> Result<Page, OverflowError> | saved(at = $1)
+  to_json() -> String | to_json()
+== after several calls, each with a mistake
+variable page: Page = Page(number = "a").next(by = "b").|
+  number -> Integer | number
+  equals(value: Page) -> Boolean | equals(value = $1)
+  next(by: Integer) -> Page | next(by = $1)
+  to_json() -> String | to_json()
+== a type parameter is known from an argument that is right
+variable box: Integer = Box(item = Boolean.True, size = "b").|
+  item -> Boolean | item
+  size -> Integer | size
+  equals(value: Box<Boolean>) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()
+== a list with a wrong item (2 shown)
+variable numbers: List<Integer> = [1, "a"].|
+  aggregate(start: ..., with: function (item: Integer, total: ...): ...) -> ... | aggregate(start = $1, with = $2)
+  append(value: Integer) -> List<Integer> | append(value = $1)
+  ...
+== a function that does not exist
+variable page: Integer = missing(a = 1).|
+  (nothing)
+== a call that is not awaited has no functions
+variable slept: Integer = Clock.sleep(duration = 3).|
+  (nothing)

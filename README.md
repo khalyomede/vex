@@ -353,6 +353,7 @@ While you work on it, `vexc --quick main.vex` [compiles it sooner](#compile-a-pr
 ### Editor support
 
 - [Visual Studio Code](#visual-studio-code)
+- [Autocomplete](#autocomplete)
 - [Other editors](#other-editors)
 
 #### Visual Studio Code
@@ -361,10 +362,11 @@ The extension in [editors/vscode](editors/vscode) brings:
 
 - highlighting;
 - every error as you type, underlined in the code and listed in the Problems panel, even before saving;
-- the [default values](#default-values) that a call leaves out, in gray at its end;
+- [autocomplete](#autocomplete): what can come next, and the import it needs;
+- the [default values](#default-values) that a call leaves out, in gray at its end, while you hold `Ctrl+Option` on macOS, or `Ctrl+Alt` elsewhere;
 - formatting each file when it is saved, once it has no syntax error.
 
-These errors, values and formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
+These errors, suggestions, values and formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
 
 Then, in VS Code:
 
@@ -374,7 +376,7 @@ Then, in VS Code:
 
 Open a `.vex` file: it is highlighted, and checked as you type.
 
-VS Code runs the extension from that folder, so keep it there. To update it, pull the newer Vex, then run "Developer: Reload Window" from the Command Palette, and once more if VS Code says that extensions changed on disk. If you had copied the extension into `~/.vscode/extensions` before, these steps replace that copy.
+VS Code runs the extension from that folder, so keep it there. To update it, pull the newer Vex, run "Developer: Install Extension from Location..." again with the same folder, then "Developer: Reload Window". Reloading alone runs the new code, but keeps the old settings of the extension: VS Code has a copy of them. If you had copied the extension into `~/.vscode/extensions` before, these steps replace that copy.
 
 The extension starts the compiler with the command in the `vex.command` setting, followed by `--lsp`. It is `vexc` by default, so it finds `vexc` on your `PATH`. Otherwise, open the settings (`Cmd+,` on macOS, `Ctrl+,` elsewhere), search for "vex command", and set it to:
 
@@ -392,9 +394,23 @@ docker compose -f /path/to/vex/docker-compose.yml run --rm -T -v "${workspaceFol
 
 For a `.vex` file, the status bar shows whether the compiler runs: "Vex: not running", in red, means that errors are not checked, not that there are none. VS Code also says it once, with the reason. The extension then tries again by itself, after 2 seconds, then less and less often, up to every 30 seconds, so the errors come back without reloading the window, like when Docker starts after VS Code. To try right away, click "Vex: not running", or run "Vex: Restart Language Server" from the Command Palette.
 
+#### Autocomplete
+
+Suggestions come as you type, and after `.`, `(`, `,` and `{`. `Ctrl+Space` asks for them anywhere. The compiler knows the type of each value, so it only suggests what can be written there:
+
+- **After a dot**: the fields and the functions of the value, with their arguments and what they give.
+- **Inside a call**: the arguments left. One with a default value is written with it, like `size = 20`, ready to be changed. Leave it out to keep the default.
+- **Where a function is wanted**, like the `handler` of a server: the whole function, with its parameters and what it gives. It is also suggested once `function ()` is written, and keeps the parameters you named.
+- **In a `match`**: "all arms" writes every arm that is missing. Each arm is also suggested alone.
+- **For a type or a value that is not imported**: choosing it adds its import, at its place at the top of the file.
+
+Choosing a function writes its call with the arguments it needs, and the cursor goes to the first one. The Tab key goes to the next.
+
+A file does not have to be finished: a line that stops in the middle, or an error in another function, hides nothing.
+
 #### Other editors
 
-`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors, default values and formatting. Setups for Neovim, Zed and Helix are planned.
+`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors, autocomplete, default values and formatting. Setups for Neovim, Zed and Helix are planned.
 
 [Back to Installation](#installation)
 
@@ -537,7 +553,7 @@ The SQLite of Ubuntu 22.04 is too old.
 
 #### Language server
 
-`vexc --lsp` is the language server that [editors](#editor-support) start: it checks each file as it is typed, saved or not, and formats it.
+`vexc --lsp` is the language server that [editors](#editor-support) start: it checks each file as it is typed, saved or not, suggests what can come next, and formats it.
 
 [Back to Documentation](#documentation)
 
@@ -3518,7 +3534,7 @@ variable only: List<String> = library.find(text = "Dune", exact = Boolean.True)
 - **The name in JSON comes after**: `first_name: String = "Ada" json "firstName"`. It is the same for `sql` and `form`.
 - **Reading data never takes a default.** A field missing in [JSON](#json), in a [form](#forms) or in a row of a database stays an error: a default is for who writes the code, not for who sends the data.
 
-A default is a value that the call does not show. So the [VS Code extension](#visual-studio-code) shows it in gray at the end of the call, and the message about a missing argument says what can be left out:
+A default is a value that the call does not show. So the [VS Code extension](#visual-studio-code) shows it in gray at the end of the call, while you hold `Ctrl+Option` on macOS or `Ctrl+Alt` elsewhere, and the message about a missing argument says what can be left out:
 
 ```text
 main.vex:21:16
@@ -14120,7 +14136,7 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 44. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
 45. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
 46. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-47. [ ] [The rest of the language server](spec/0060-language-server.md): hover, going to a declaration, and completion
+47. [ ] [The rest of the language server](spec/0060-language-server.md): hover, and going to a declaration
 48. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
 49. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
 50. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)

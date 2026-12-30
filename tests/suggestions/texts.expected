@@ -1,0 +1,22 @@
+== the variables of a text
+variable hello: String = "Hello ${|}"
+  name -> String | name
+== a field in a text
+variable hello: String = "Hello ${person.|}"
+  name -> String | name
+  age -> Integer | age
+== without the } nor the quote
+variable hello: String = "Hello ${na|
+  name -> String | name
+== after a character of four bytes: see the session "lsp suggestions" for one before it
+variable hello: String = "Hello ${na|} 😇"
+  name -> String | name
+== in a text over several lines
+Hello ${na|}
+  name -> String | name
+== nothing in the rest of a text
+variable name: String = "na|"
+  (nothing)
+== nothing in a comment
+// na|
+  (nothing)

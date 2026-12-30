@@ -1,0 +1,41 @@
+== the variables of a text
+platform console
+
+variable name: String = "Ada"
+variable hello: String = "Hello ${|}"
+== a field in a text
+platform console
+
+type Person {
+    name: String
+    age: Integer
+}
+
+variable person: Person = Person(name = "Ada", age = 36)
+variable hello: String = "Hello ${person.|}"
+== without the } nor the quote
+platform console
+
+variable name: String = "Ada"
+variable hello: String = "Hello ${na|
+== after a character of four bytes: see the session "lsp suggestions" for one before it
+platform console
+
+variable name: String = "Ada"
+variable hello: String = "Hello ${na|} 😇"
+== in a text over several lines
+platform console
+
+variable name: String = "Ada"
+variable hello: String = """
+    Hello ${na|}
+    """
+== nothing in the rest of a text
+platform console
+
+variable name: String = "na|"
+== nothing in a comment
+platform console
+
+// na|
+variable name: String = "Ada"

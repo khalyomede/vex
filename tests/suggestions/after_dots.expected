@@ -1,0 +1,84 @@
+== after a list (30 shown)
+names.|
+  aggregate(start: ..., with: function (item: String, total: ...): ...) -> ... | aggregate(start = $1, with = $2)
+  append(value: String) -> List<String> | append(value = $1)
+  equals(value: List<String>) -> Boolean | equals(value = $1)
+  filter(with: function (item: String): Boolean) -> List<String> | filter(with = $1)
+  find(with: function (item: String): Boolean) -> Maybe<String> | find(with = $1)
+  first() -> Maybe<String> | first()
+  get(index: Integer) -> Maybe<String> | get(index = $1)
+  is_empty() -> Boolean | is_empty()
+  join(separator: String) -> String | join(separator = $1)
+  last() -> Maybe<String> | last()
+  length() -> Integer | length()
+  map(with: function (item: String): ...) -> List<...> | map(with = $1)
+  to_json() -> String | to_json()
+  to_path() -> Result<Path, InvalidPathError> | to_path()
+  to_set() -> Result<Set<String>, DuplicateValueError> | to_set()
+  unique() -> List<String> | unique()
+== after a value of the program: its fields, then its functions
+variable next: Page = page.|
+  number -> Integer | number
+  size -> Integer | size
+  equals(value: Page) -> Boolean | equals(value = $1)
+  resized(size: Integer, wide: Boolean = Boolean.False) -> Page | resized(size = $1)
+  to_json() -> String | to_json()
+== with ( written already, only the name (3 shown)
+variable next: Result<Integer, OverflowError> = total.pl|(value = 2)
+  divided_by(value: Integer) -> Result<Integer, DivisionError> | divided_by
+  equals(value: Integer) -> Boolean | equals
+  is_between(minimum: Integer, maximum: Integer) -> Boolean | is_between
+  ...
+== after an enumerable (3 shown)
+variable status: HttpStatus = HttpStatus.|
+  Ok | Ok
+  Created | Created
+  Accepted | Accepted
+  ...
+== after a type with functions
+variable now: Instant = Clock.|
+  now() -> Instant | now()
+  sleep(duration: Duration) -> async Nothing | sleep(duration = $1)
+  stopwatch() -> Stopwatch | stopwatch()
+== after Result, where the type is known
+return Result.|
+  Ok(value: Integer) | Ok(value = $1)
+  Error(value: DivisionError) | Error(value = $1)
+== after a table, its columns come first (4 shown)
+variable all: SqlQuery<Book> = books.|
+  title -> SqlColumn<Book, String, String> | title
+  pages -> SqlColumn<Book, Maybe<Integer>, Integer> | pages
+  delete_all() -> SqlChange<Book> | delete_all()
+  insert(row: Row) -> SqlChange<Book> | insert(row = $1)
+  ...
+== after a column
+variable all: SqlQuery<Book> = books.where(condition = books.is_read.|)
+  is(value: Boolean) -> SqlCondition<Book> | is(value = $1)
+  is_between(minimum: Boolean, maximum: Boolean) -> SqlCondition<Book> | is_between(minimum = $1, maximum = $2)
+  is_greater_than(value: Boolean) -> SqlCondition<Book> | is_greater_than(value = $1)
+  is_less_than(value: Boolean) -> SqlCondition<Book> | is_less_than(value = $1)
+  is_not(value: Boolean) -> SqlCondition<Book> | is_not(value = $1)
+== after a contract: what it promises
+variable area: Integer = shape.|
+  area() -> Integer | area()
+== after a union of errors
+Result.Error(error: TrialError) -> error.|
+  message() -> String | message()
+== in an arm, the variable matched has the type of the arm
+Circle -> shape.|
+  radius -> Integer | radius
+  equals(value: Circle) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()
+== in a function given to map
+return page.|
+  number -> Integer | number
+  equals(value: Page) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()
+== a number could go on after its dot
+variable x: Float = 2.|
+  (nothing)
+== but not after two (2 shown)
+variable x: Float = 2.5.|
+  ceil() -> Result<Integer, OverflowError> | ceil()
+  divided_by(value: Float) -> Result<Float, DivisionError> | divided_by(value = $1)
+  ...

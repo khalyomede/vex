@@ -1,0 +1,10 @@
+module app.geography
+
+from vex import OverflowError
+
+from app.geography import EmptyNameError
+
+union CityError {
+    EmptyNameError
+    OverflowError
+}

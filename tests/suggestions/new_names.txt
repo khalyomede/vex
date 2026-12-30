@@ -1,0 +1,44 @@
+== a variable
+platform console
+
+variable na|
+== a parameter
+platform console
+
+type Page {
+    number: Integer
+}
+
+function (page: Page) resized(si|): Page {
+    return page
+}
+== a field
+platform console
+
+type Page {
+    nu|
+}
+== a type
+platform console
+
+type Pa| {
+    number: Integer
+}
+== what an arm names
+platform console
+
+variable found: Maybe<String> = ["Ada"].first()
+match found {
+    Maybe.Some(va|) -> Nothing
+    Maybe.None -> Nothing
+}
+== a value that must be written in the code
+platform console
+
+variable path: Path = Path(value = |)
+== a number
+platform console
+
+variable size: Integer = 1|
+== the first line of a file
+|

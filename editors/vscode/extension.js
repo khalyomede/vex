@@ -1,6 +1,6 @@
 // The Vex extension's client for the language server: it starts `vexc --lsp`, sends it
-// the .vex files as they are typed, shows the errors it finds and, in gray, the arguments that
-// calls leave out, and asks it to format.
+// the .vex files as they are typed, shows the errors it finds and, in gray while Ctrl+Alt is held, the
+// arguments that calls leave out, and asks it what can be written at the cursor, and to format.
 // When the server cannot start or stops, it says so and starts it again by itself.
 // It speaks the Language Server Protocol by hand, so the extension needs no npm package
 // and VS Code runs it from its folder as it is.
@@ -81,8 +81,7 @@ function handle(message) {
     diagnostics.set(
       vscode.Uri.parse(uri),
       found.map((d) => {
-        const range = new vscode.Range(d.range.start.line, d.range.start.character, d.range.end.line, d.range.end.character);
-        const diagnostic = new vscode.Diagnostic(range, d.message, vscode.DiagnosticSeverity.Error);
+        const diagnostic = new vscode.Diagnostic(rangeOf(d.range), d.message, vscode.DiagnosticSeverity.Error);
         diagnostic.source = "vex";
         // Code that can go, like an import never used: VS Code grays it out.
         if ((d.tags || []).includes(1)) diagnostic.tags = [vscode.DiagnosticTag.Unnecessary];
@@ -97,6 +96,31 @@ function askLeftOutAgain() {
   clearTimeout(leftOutTimer);
   if (closing) return;
   leftOutTimer = setTimeout(() => leftOutChanged.fire(), 20);
+}
+
+// What this extension does with what can be written at the cursor: places to fill, and the
+// signature of a function next to its name.
+const CAPABILITIES = {
+  textDocument: { completion: { completionItem: { snippetSupport: true, labelDetailsSupport: true } } },
+};
+
+const rangeOf = ({ start, end }) => new vscode.Range(start.line, start.character, end.line, end.character);
+const editOf = (edit) => vscode.TextEdit.replace(rangeOf(edit.range), edit.newText);
+
+function suggestionOf(found) {
+  const { detail, description } = found.labelDetails || {};
+  // The kinds of the protocol count from 1, those of VS Code from 0.
+  const item = new vscode.CompletionItem({ label: found.label, detail, description }, found.kind - 1);
+  const { range, newText } = found.textEdit;
+  item.range = rangeOf(range);
+  item.insertText = found.insertTextFormat === 2 ? new vscode.SnippetString(newText) : newText;
+  item.sortText = found.sortText;
+  item.filterText = found.filterText;
+  item.additionalTextEdits = (found.additionalTextEdits || []).map(editOf);
+  // A call that needs nothing, but can be given something: what it takes is shown at once, as
+  // when its "(" is typed.
+  if (newText.includes("($1)")) item.command = { command: "editor.action.triggerSuggest", title: "Suggest" };
+  return item;
 }
 
 const isVex = (document) => document.languageId === "vex" && document.uri.scheme === "file";
@@ -180,7 +204,7 @@ function start() {
   // before what it started, that has to stop too.
   child.on("exit", () => kill(started));
   child.on("close", () => ended(started));
-  request("initialize", { processId: process.pid, rootUri: null, capabilities: {} }).then((answer) => {
+  request("initialize", { processId: process.pid, rootUri: null, capabilities: CAPABILITIES }).then((answer) => {
     if (!answer || started.stopped || started.ended) return;
     started.ready = true;
     started.readySince = Date.now();
@@ -315,16 +339,26 @@ function activate(context) {
         return request("textDocument/formatting", {
           textDocument: { uri: document.uri.toString() },
           options: { tabSize: 4, insertSpaces: true },
-        }).then((edits) =>
-          (edits || []).map((e) =>
-            vscode.TextEdit.replace(
-              new vscode.Range(e.range.start.line, e.range.start.character, e.range.end.line, e.range.end.character),
-              e.newText,
-            ),
-          ),
-        );
+        }).then((edits) => (edits || []).map(editOf));
       },
     }),
+    vscode.languages.registerCompletionItemProvider(
+      "vex",
+      {
+        provideCompletionItems(document, position) {
+          if (!server || !server.ready || !isVex(document)) return [];
+          if (timers.has(document.uri.toString())) change(document);
+          return request("textDocument/completion", {
+            textDocument: { uri: document.uri.toString() },
+            position: { line: position.line, character: position.character },
+          }).then((found) => (found ? found.items : []).map(suggestionOf));
+        },
+      },
+      ".",
+      "(",
+      ",",
+      "{",
+    ),
     vscode.languages.registerInlayHintsProvider("vex", {
       onDidChangeInlayHints: leftOutChanged.event,
       provideInlayHints(document, range) {

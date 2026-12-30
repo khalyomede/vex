@@ -1,0 +1,24 @@
+module app.geography
+
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+from app.geography import CityError
+
+type City {
+    name: String
+    people: Integer = 0
+}
+
+function (city: City) label(): String {
+    return "${city.name}: ${city.people}"
+}
+
+function (city: City) grown(people: Integer = 1): Result<City, CityError> {
+    return match city.people.plus(value = people) {
+        Result.Ok(total: Integer) -> Result.Ok(value = City(name = city.name, people = total))
+        Result.Error(error: OverflowError) -> Result.Error(value = error)
+    }
+}

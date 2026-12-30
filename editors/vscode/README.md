@@ -4,12 +4,13 @@
 
 - **Highlighting**: keywords, types, union variants like `Result.Ok`, functions, named arguments, numbers, comments, the `@todo` of a comment that `vexc --todos` lists, and the `${...}` inside texts. It also comments lines with the usual shortcut, and closes brackets and quotes.
 - **Every error as you type**: the compiler checks each file as it is, saved or not, and lists every error in the Problems panel, underlined in the code. A file that belongs to a project is checked through the programs that import it, so a change in one file shows the errors it causes in the others.
-- **Default values in gray**: a call that leaves some out shows them at its end, like `Page(number = 1, size = 20)`. To hide them, set `"[vex]": { "editor.inlayHints.enabled": "off" }` in your settings.
+- **Autocomplete**: the fields and the functions of a value after its dot, the arguments left in a call, with their default value, every arm missing in a `match`, and the types you can name. Choosing a name that is not imported adds its import.
+- **Default values on demand**: hold `Ctrl+Option` on macOS, `Ctrl+Alt` elsewhere, and each call shows in gray the ones it leaves out, like `Page(number = 1, size = 20)`. To always see them, set `"[vex]": { "editor.inlayHints.enabled": "on" }` in your settings.
 - **Formatting**: "Format Document" puts a file in Vex's one layout, and every `.vex` file is formatted when saved. To turn that off, set `"[vex]": { "editor.formatOnSave": false }` in your settings.
 
 ## Try it
 
-Errors, default values and formatting come from the compiler, `vexc`: [install it](../../README.md#installation) first, or use Docker. The extension runs the command in the `vex.command` setting with `--lsp` after it: `vexc` by default, so `vexc` must be on your `PATH`. Otherwise, set `vex.command` to where it is, like `/usr/local/bin/vexc`.
+Errors, autocomplete, default values and formatting come from the compiler, `vexc`: [install it](../../README.md#installation) first, or use Docker. The extension runs the command in the `vex.command` setting with `--lsp` after it: `vexc` by default, so `vexc` must be on your `PATH`. Otherwise, set `vex.command` to where it is, like `/usr/local/bin/vexc`.
 
 To run the compiler with Docker Compose, without installing it, set `vex.command` to this, with the path of your copy of the Vex repository:
 
@@ -25,9 +26,9 @@ Then, in VS Code:
 2. run "Developer: Install Extension from Location...";
 3. choose the `editors/vscode` folder of your copy of the repository.
 
-Every `.vex` file is now highlighted and checked.
+Every `.vex` file is now highlighted and checked, and suggestions come as you type.
 
-VS Code runs the extension from that folder, so keep it there. To update it, pull the newer Vex, then run "Developer: Reload Window" from the Command Palette, and once more if VS Code says that extensions changed on disk. If you had copied the extension into `~/.vscode/extensions` before, these steps replace that copy.
+VS Code runs the extension from that folder, so keep it there. To update it, pull the newer Vex, run "Developer: Install Extension from Location..." again with the same folder, then "Developer: Reload Window". Reloading alone runs the new code, but keeps the old settings of the extension: VS Code has a copy of them. If you had copied the extension into `~/.vscode/extensions` before, these steps replace that copy.
 
 ## When the server does not run
 
@@ -55,4 +56,4 @@ Publishing to the VS Code Marketplace and to Open VSX needs a publisher account:
 
 The colors come from a TextMate grammar, `syntaxes/vex.tmLanguage.json`, the format that VS Code, GitHub and most highlighters read. It only knows the shape of the code, not its types.
 
-The errors, the default values and the formatting come from `vexc --lsp`, the compiler's language server. It speaks the Language Server Protocol, which other editors speak too. `extension.js` is the client: it starts the server, sends it each `.vex` file as it is typed, and shows what it answers. It speaks the protocol itself, so the extension has no npm dependencies, and VS Code runs it from its folder as it is.
+The errors, the suggestions, the default values and the formatting come from `vexc --lsp`, the compiler's language server. It speaks the Language Server Protocol, which other editors speak too. `extension.js` is the client: it starts the server, sends it each `.vex` file as it is typed, and shows what it answers. It speaks the protocol itself, so the extension has no npm dependencies, and VS Code runs it from its folder as it is.

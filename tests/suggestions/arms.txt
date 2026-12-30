@@ -1,0 +1,118 @@
+== every arm at once, on lines of their own
+platform console
+
+variable found: Maybe<String> = ["Ada"].first()
+match found {|}
+== the arms on a line of its own
+platform console
+
+variable found: Maybe<String> = ["Ada"].first()
+match found {
+    |
+}
+== the arms left
+platform console
+
+enumerable Color {
+    Red
+    Green
+    Blue
+}
+
+variable color: Color = Color.Red
+variable name: String = match color {
+    Color.Red -> "red"
+    |
+}
+== after the type
+platform console
+
+enumerable Color {
+    Red
+    Green
+    Blue
+}
+
+variable color: Color = Color.Red
+variable name: String = match color {
+    Color.Red -> "red"
+    Color.|
+}
+== the types of a union, and names that are free
+platform console
+
+type NotFoundError implements Error {
+    id: Integer
+}
+
+function (error: NotFoundError) message(): String {
+    return "Not found."
+}
+
+union FindError {
+    NotFoundError
+    OverflowError
+}
+
+type Book {
+    pages: Integer
+}
+
+type Library {
+    book: Book
+}
+
+function (library: Library) find(): Result<Book, FindError> {
+    return Result.Ok(value = library.book)
+}
+
+variable library: Library = Library(book = Book(pages = 1))
+variable error: Integer = 1
+return match library.find() {
+    |
+}
+== the types of the union in the arm of an error
+platform console
+
+type NotFoundError implements Error {
+    id: Integer
+}
+
+function (error: NotFoundError) message(): String {
+    return "Not found."
+}
+
+union FindError {
+    NotFoundError
+    OverflowError
+}
+
+type Library {
+    id: Integer
+}
+
+function (library: Library) find(): Result<Integer, FindError> {
+    return library.id.plus(value = 1)
+}
+
+return match Library(id = 1).find() {
+    Result.Ok -> 0
+    Result.Error(error: FindError) -> match error {
+        |
+    }
+}
+== no arm is left
+platform console
+
+variable found: Maybe<String> = ["Ada"].first()
+match found {
+    Maybe.Some -> Nothing
+    Maybe.None -> Nothing
+    |
+}
+== a match that is not closed
+platform console
+
+variable found: Maybe<String> = ["Ada"].first()
+match found {
+    |

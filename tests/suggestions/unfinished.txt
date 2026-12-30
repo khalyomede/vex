@@ -1,0 +1,85 @@
+== a function above is not finished
+platform console
+
+type Page {
+    number: Integer
+}
+
+function (page: Page) broken(size: Integer {
+    return page.
+}
+
+variable page: Page = Page(number = 1)
+page.nu|
+== a type is wrong
+platform console
+
+type Page {
+    number: Intger
+}
+
+type Book {
+    pages: Integer
+}
+
+variable book: Book = Book(pages = 1)
+book.|
+== a text is never closed
+platform console
+
+type Book {
+    pages: Integer
+}
+
+variable title: String = "Dune
+
+variable book: Book = Book(pages = 1)
+book.|
+== the line before is wrong
+platform console
+
+type Book {
+    pages: Integer
+}
+
+variable book: Book = Book(pages = 1)
+variable other: Integer = book.missing.more(value = 2)
+book.|
+== another argument is wrong
+platform console
+
+type Book {
+    pages: Integer
+    title: String
+}
+
+variable book: Book = Book(pages = 1, title = "Dune")
+variable other: Book = Book(pages = "one", title = book.|)
+== what holds the cursor is wrong before it
+platform console
+
+type Book {
+    pages: Integer
+}
+
+variable book: Book = Book(pages = 1)
+variable total: Integer = missing.plus(value = [1, book.|])
+== the function has no type yet
+platform console
+
+type Book {
+    pages: Integer
+}
+
+function (book: Book) half(): {
+    return book.|
+}
+== nothing follows the cursor
+platform console
+
+type Book {
+    pages: Integer
+}
+
+function (book: Book) half(): Integer {
+    return match book.|

@@ -293,6 +293,37 @@ exception Compile_error of pos * string
 
 let fail pos msg = raise (Compile_error (pos, msg))
 
+(* ---------- The cursor of an editor ----------
+
+   To know what can be written at the cursor, the language server puts there a name that the
+   file does not have, instead of the one being typed, and the compiler reads the file as usual.
+   What meets this name knows what is expected at its place, and stops everything by saying it.
+   See "What can be written at the cursor". *)
+
+(* This name, and where it is: "" when no editor asks. *)
+let cursor_name = ref ""
+let cursor_pos = ref { file = ""; line = 0; col = 0; end_line = 0; end_col = 0 }
+
+let is_cursor name = !cursor_name <> "" && name = !cursor_name
+
+(* Whether the cursor is in what this position covers. *)
+let holds_cursor (p : pos) =
+  let c = !cursor_pos in
+  !cursor_name <> "" && p.file = c.file && (p.line, p.col) <= (c.line, c.col) && (c.end_line, c.end_col) <= (p.end_line, p.end_col)
+
+(* What the parser alone can say of the name at the cursor. *)
+type named_there =
+  | New_name  (* one being chosen, as after variable: nothing can be suggested *)
+  | Type_name of string list  (* a type, or one of these type parameters *)
+  | Contract_name
+  | Module_name of string list  (* after from, with the parts of the module before it *)
+  | Imported_name of string  (* what is imported from this module *)
+  | Declaration  (* the first word of a declaration, in a file that holds nothing else *)
+  | Own_type  (* after function: a type of the file, which the function belongs to *)
+  | Held_value  (* what Result.Ok(...) takes: its value *)
+
+exception Cursor_on of named_there
+
 (* By a text. Unlike with Hashtbl, whose hash is known, whoever chooses the texts, like the
    client of a server, cannot make it slow. *)
 module Names = Map.Make (String)
@@ -1299,15 +1330,22 @@ let parse (toks : (token * pos) array) : program =
     if peek () = Ident k then advance ()
     else fail (here ()) (sprintf "Expected '%s' but found %s." k (describe (peek ())))
   in
+  let at_cursor () = match peek () with Ident s -> is_cursor s | _ -> false in
+  (* The type parameters that a type can be, in the declaration being read. *)
+  let own_params = ref [] in
   let ident () =
     match peek () with
+    | Ident s when is_cursor s -> raise (Cursor_on New_name)
     | Ident s when List.mem s keywords ->
         fail (here ()) (sprintf "'%s' is a keyword, so it cannot be used as a name." s)
     | Ident s -> advance (); s
     | t -> fail (here ()) (sprintf "Expected a name but found %s." (describe t))
   in
+  (* The name of something that exists already: the cursor can be there. *)
+  let known () = if at_cursor () then (advance (); !cursor_name) else ident () in
   let rec type_expr () : type_expr =
     let tpos = here () in
+    if at_cursor () then raise (Cursor_on (Type_name !own_params));
     match (peek (), peek2 ()) with
     | Ident "function", _ | Ident "async", Ident "function" ->
         let is_async = peek () = Ident "async" in
@@ -1374,11 +1412,13 @@ let parse (toks : (token * pos) array) : program =
         in_matched := true;
         let scrutinee = expr () in
         in_matched := matched;
+        if holds_cursor (through pos) && peek () <> Sym "{" then node pos (Match (scrutinee, [])) else begin
         expect_sym "{";
         let arms = ref [] in
         while peek () <> Sym "}" do arms := List.rev_append (arms_sharing ()) !arms done;
         expect_sym "}";
         { desc = Match (scrutinee, List.rev !arms); pos; range = through pos }
+        end
     | Ident "yield" ->
         fail pos
           "'yield' gives a block arm its value, so it starts a line inside an arm block: Result.Ok -> { ... yield value }"
@@ -1528,7 +1568,7 @@ let parse (toks : (token * pos) array) : program =
         if peek () = Sym "." then begin
           advance ();
           let head = here () in
-          let member = ident () in
+          let member = known () in
           if name = "Result" || name = "Boolean" || name = "Maybe" || peek () <> Sym "(" then begin
             let payload =
               if peek () = Sym "(" then begin
@@ -1536,6 +1576,7 @@ let parse (toks : (token * pos) array) : program =
                 (* The value is named, like every argument: Result.Ok(value = total) *)
                 let holds_value = List.mem (name, member) [ ("Result", "Ok"); ("Result", "Error"); ("Maybe", "Some") ] in
                 (match peek (), peek2 () with
+                 | Ident a, _ when is_cursor a && holds_value -> raise (Cursor_on Held_value)
                  | Ident "value", Sym "=" -> advance (); advance ()
                  | Ident _, Sym "=" when not holds_value -> advance (); advance ()
                  | _ when not holds_value -> ()
@@ -1576,15 +1617,22 @@ let parse (toks : (token * pos) array) : program =
     while peek () <> Sym close do
       (match peek (), peek2 () with
        | Ident _, Sym "=" -> ()
+       | Ident a, _ when is_cursor a -> ()
        | Ident a, Sym ":" ->
            fail (here ())
              (sprintf "Named arguments use '=', because ':' means \"has type\". Write: %s = ..." a)
        | _ -> fail (here ()) "Arguments must be named, like: message = \"hello\".");
       let arg_pos = here () in
-      let arg_name = ident () in
-      expect_sym "=";
-      acc := { arg_name; arg_pos; value = expr () } :: !acc;
-      if peek () <> Sym close then expect_sym ","
+      let arg_name = known () in
+      if is_cursor arg_name && peek () <> Sym "=" then begin
+        acc := { arg_name; arg_pos; value = node arg_pos Nothing_value } :: !acc;
+        if peek () = Sym "," then advance ()
+      end
+      else begin
+        expect_sym "=";
+        acc := { arg_name; arg_pos; value = expr () } :: !acc;
+        if peek () <> Sym close then expect_sym ","
+      end
     done;
     expect_sym close;
     List.rev !acc
@@ -1597,7 +1645,13 @@ let parse (toks : (token * pos) array) : program =
   and arms_sharing () : arm list =
     let first = arm_head () in
     let heads = ref [ first ] in
-    while peek () <> Sym "->" do
+    (* A pattern being typed has nothing after it yet. *)
+    let unfinished () =
+      match !heads with
+      | ((P_type n | P_variant (_, n)), _, _) :: _ -> is_cursor n && peek () <> Sym "->"
+      | [] -> false
+    in
+    while peek () <> Sym "->" && not (unfinished ()) do
       let (prev_pattern, prev_binding, prev_pos) = List.hd !heads in
       if (here ()).line = prev_pos.line then expect_sym "->";
       (* A type naming its value is refused later, with how to write it. *)
@@ -1614,8 +1668,13 @@ let parse (toks : (token * pos) array) : program =
        | _ -> ());
       heads := next :: !heads
     done;
-    expect_sym "->";
-    let body = arm_body () in
+    let body =
+      if unfinished () then Value { desc = Nothing_value; pos = here (); range = here () }
+      else begin
+        expect_sym "->";
+        arm_body ()
+      end
+    in
     let copy () : body = Marshal.from_string (Marshal.to_string body []) 0 in
     List.mapi
       (fun i (pattern, binding, arm_pos) ->
@@ -1624,11 +1683,11 @@ let parse (toks : (token * pos) array) : program =
       (List.rev !heads)
   and arm_head () =
     let arm_pos = here () in
-    let name = ident () in
+    let name = known () in
     let pattern =
       if peek () = Sym "." then begin
         advance ();
-        P_variant (name, ident ())
+        P_variant (name, known ())
       end
       else if name = "Ok" then
         fail arm_pos (sprintf "The variant '%s' must be qualified. Write 'Result.%s'." name name)
@@ -1753,6 +1812,7 @@ let parse (toks : (token * pos) array) : program =
       one ();
       while peek () = Sym "," do advance (); one () done;
       expect_sym ">";
+      own_params := List.map fst !acc @ !own_params;
       List.rev !acc
     end
   in
@@ -1760,6 +1820,7 @@ let parse (toks : (token * pos) array) : program =
     let is_async = peek () = Ident "async" in
     if is_async then advance ();
     expect_keyword "function";
+    if at_cursor () then raise (Cursor_on Own_type);
     (* function name(...), function (receiver: Type) name(...), or function Type.new(...) *)
     let owner_params = ref [] in
     let owner =
@@ -1771,6 +1832,7 @@ let parse (toks : (token * pos) array) : program =
           fail (here ()) (sprintf "The receiver \"%s\" needs a type. Write: (%s: Type)" rname rname);
         advance ();
         let rty = type_expr () in
+        own_params := List.map (fun (t : type_expr) -> t.tname) rty.targs;
         if peek () = Sym "=" then
           fail (here ()) (sprintf "\"%s\" is the value the function is called on, so it is always there and has no default." rname);
         expect_sym ")";
@@ -1800,12 +1862,14 @@ let parse (toks : (token * pos) array) : program =
     let default name = advance (); defaults := (name, expr ()) :: !defaults in
     let params = ref (params_until_close default) in
     params := List.rev !params;
-    if peek () <> Sym ":" then
+    (* What the cursor asks does not wait for the return type. *)
+    let no_type_yet = !cursor_name <> "" && (peek () = Sym "{" || (peek () = Sym ":" && peek2 () = Sym "{")) in
+    if peek () <> Sym ":" && not no_type_yet then
       fail (here ())
         (sprintf "The function \"%s\" needs a return type. Write: %s(...): Type {" fname
            (written_start is_async owner !owner_params fname tparams));
-    advance ();
-    let ret = type_expr () in
+    if peek () = Sym ":" then advance ();
+    let ret = if no_type_yet then { tname = "Nothing"; targs = []; tpos = here (); tfunc = None } else type_expr () in
     (* Every function belongs to a type: what it works on comes first, as its receiver. *)
     if owner = Free then begin
       let own = List.map fst tparams in
@@ -1876,12 +1940,13 @@ let parse (toks : (token * pos) array) : program =
     else ("", here ())
   in
   (* app, or app.geography for the folder geography: every part is lowercase. *)
-  let dotted () =
+  let dotted ?(imported = false) () =
     let mp = here () in
-    let parts = ref [ ident () ] in
+    let part before = if imported && at_cursor () then raise (Cursor_on (Module_name (List.rev before))) else ident () in
+    let parts = ref [ part [] ] in
     while peek () = Sym "." do
       advance ();
-      parts := ident () :: !parts
+      parts := part !parts :: !parts
     done;
     let m = String.concat "." (List.rev !parts) in
     if List.exists (fun part -> part <> "" && is_upper part.[0]) !parts then
@@ -1906,9 +1971,10 @@ let parse (toks : (token * pos) array) : program =
   let imports = ref [] in
   while peek () = Ident "from" do
     advance ();
-    let m = dotted () in
+    let m = dotted ~imported:true () in
     expect_keyword "import";
     let ipos = here () in
+    if at_cursor () then raise (Cursor_on (Imported_name m));
     imports := (m, ident (), ipos) :: !imports
   done;
   (* implements Error, or several contracts: implements Error, Printable *)
@@ -1919,6 +1985,7 @@ let parse (toks : (token * pos) array) : program =
       advance ();
       let one () =
         let ipos = here () in
+        if at_cursor () then raise (Cursor_on Contract_name);
         (ident (), ipos)
       in
       let acc = ref [ one () ] in
@@ -2098,12 +2165,14 @@ let parse (toks : (token * pos) array) : program =
   in
   let unions = ref [] and types = ref [] and contracts = ref [] and funcs = ref [] and main = ref [] in
   while peek () <> Eof do
+    own_params := [];
     match peek () with
     | Ident ("function" | "async") -> funcs := func () :: !funcs
     | Ident "union" -> unions := union_decl "union" :: !unions
     | Ident "enumerable" -> unions := union_decl "enumerable" :: !unions
     | Ident "type" -> types := type_decl () :: !types
     | Ident "contract" -> contracts := contract_decl () :: !contracts
+    | Ident s when is_cursor s && platform = "" -> raise (Cursor_on Declaration)
     | _ when platform = "" ->
         fail (here ())
           (sprintf
@@ -2126,6 +2195,81 @@ let parse (toks : (token * pos) array) : program =
     main_end = here ();
     reads_forms = !reads_forms;
   }
+
+(* ---------- Reading a file that is being typed ----------
+
+   For what is asked at the cursor only: errors are found by the functions above. *)
+
+(* The tokens of a file, without the lines that cannot be read: a text never closed, or a
+   character that Vex does not have. *)
+let lex_around (file : string) (src : string) : (token * pos) array option =
+  let without src line = String.concat "\n" (List.mapi (fun i l -> if i = line - 1 then "" else l) (String.split_on_char '\n' src)) in
+  let rec go src tries =
+    match lex file src with
+    | toks -> Some toks
+    | exception Compile_error (p, _) -> if tries = 0 || (p.file, p.line) = ((!cursor_pos).file, (!cursor_pos).line) then None else go (without src p.line) (tries - 1)
+  in
+  let saved = !todos in
+  Fun.protect ~finally:(fun () -> todos := saved) (fun () -> go src 20)
+
+(* The program that these tokens make, without the declarations that cannot be read. When the
+   one holding the cursor cannot, it is cut there, and closed: what comes after has not been written
+   yet, or says nothing of the cursor. *)
+let parse_around (toks : (token * pos) array) : program option =
+  let whole tokens = Array.of_list (tokens @ [ toks.(Array.length toks - 1) ]) in
+  let read tokens = match parse (whole tokens) with p -> Some p | exception Compile_error _ -> None in
+  match read (List.filter (fun (t, _) -> t <> Eof) (Array.to_list toks)) with
+  | Some p -> Some p
+  | None -> (
+      (* What starts a line, except what closes a bracket, starts a declaration or a statement of
+         the program: that is how a file is written, whatever is wrong inside. *)
+      let starts (t, (p : pos)) = p.col = 1 && match t with Sym (")" | "]" | "}" | ">") -> false | _ -> true in
+      let parts =
+        Array.fold_left
+          (fun parts token ->
+            match parts with
+            | _ when fst token = Eof -> parts
+            | part :: before when not (starts token) -> (token :: part) :: before
+            | _ -> [ token ] :: parts)
+          [] toks
+        |> List.rev_map List.rev
+      in
+      let is_header part = match part with (Ident ("platform" | "module"), _) :: _ -> true | _ -> false in
+      let header, rest = List.partition is_header parts in
+      let header = List.concat header in
+      let cut part (just_after, ending) =
+        let rec go kept opened = function
+          | [] -> None
+          | ((t, p) as token) :: after ->
+              let opened =
+                match t with
+                | Sym "(" -> ")" :: opened
+                | Sym "[" -> "]" :: opened
+                | Sym "{" -> "}" :: opened
+                | Sym (")" | "]" | "}") -> ( match opened with _ :: l -> l | [] -> [])
+                | _ -> opened
+              in
+              if holds_cursor p then
+                let here = { !cursor_pos with line = p.end_line; end_line = p.end_line; col = p.end_col; end_col = p.end_col } in
+                Some (List.rev_append (token :: kept) (List.map (fun t -> (t, here)) (just_after @ List.map (fun closer -> Sym closer) opened @ ending)))
+              else go (token :: kept) opened after
+        in
+        go [] [] part
+      in
+      let readable part =
+        if read (header @ part) <> None then Some part
+        else
+          (* The types that hold the cursor may not be closed, as in List<Maybe<, and once closed, the
+             first line of a function still has no result and no body. *)
+          List.find_map
+            (fun ending -> match cut part ending with Some part when read (header @ part) <> None -> Some part | _ -> None)
+            (List.concat_map
+               (fun ending -> List.init 4 (fun held -> (List.init held (fun _ -> Sym ">"), ending)))
+               [ []; [ Sym ":"; Ident "Nothing"; Sym "{"; Sym "}" ] ])
+      in
+      match read header with
+      | None -> None
+      | Some _ -> read (header @ List.concat (List.filter_map readable rest)))
 
 (* ---------- The typed tree ----------
 
@@ -4049,7 +4193,7 @@ let static_functions = function
 
 (* The functions of the values of a built-in type, by its name. *)
 let value_functions_of = function
-  | "List" -> [ "length"; "is_empty"; "equals"; "get"; "first"; "last"; "append"; "map"; "filter"; "find"; "aggregate"; "sum"; "join"; "unique"; "to_map"; "to_set"; "to_json" ]
+  | "List" -> [ "length"; "is_empty"; "equals"; "get"; "first"; "last"; "append"; "map"; "filter"; "find"; "aggregate"; "sum"; "join"; "unique"; "to_map"; "to_set"; "to_path"; "to_json" ]
   | "Map" -> [ "length"; "is_empty"; "equals"; "get"; "has"; "with"; "without"; "keys"; "values"; "entries"; "to_json" ]
   | "Set" -> [ "length"; "is_empty"; "equals"; "has"; "with"; "without"; "union"; "intersection"; "difference"; "values"; "to_json" ]
   | "Channel" -> [ "receive"; "sender" ]
@@ -5567,7 +5711,8 @@ module Scope = struct
   let with_all names scope = List.fold_left (fun scope (name, ty) -> add name ty scope) scope names
   let has name scope = Names.mem name scope.found
   let find name scope = Option.map snd (Names.find_opt name scope.found)
-  let names scope = List.map fst (Names.bindings scope.found)
+  (* Without those that the search of the cursor adds, which have a space. *)
+  let names scope = List.filter (fun n -> not (String.contains n ' ')) (List.map fst (Names.bindings scope.found))
 
   (* Those of [names] that are in the scope, with their types, each once, the latest added first. *)
   let among names scope =
@@ -5576,6 +5721,60 @@ module Scope = struct
     |> List.sort (fun (a, _) (b, _) -> Int.compare b a)
     |> List.map snd
 end
+
+(* What the checker says of the name at the cursor: see [cursor_name]. *)
+type expected_there =
+  | Member of ty  (* a function or a field of a value of this type *)
+  | Of_type of string * ty option  (* what follows a type and a dot, and the type wanted there *)
+  | A_value of ty option  (* the start of a value, of this type when it is known *)
+  | A_shown_value  (* a variable inside "${...}" *)
+  | A_shown_field of ty  (* a field of a value of this type, there too *)
+  | An_arm of ty * arm list  (* an arm of a match on this type, which has these ones *)
+  | An_argument of expr  (* the name of an argument of this call *)
+  | A_step  (* the start of a statement *)
+  | A_result of ty  (* what follows return, of this type *)
+
+exception Reached of ctx * Scope.t * string list * expected_there  (* the third: the type parameters usable there *)
+
+(* An argument of a call: those it takes, with their types when they are known, and the defaults of
+   those that can be left out, as they are written, then the names of those given. *)
+exception Reached_argument of (string * ty option) list * (string * string) list * string list
+
+(* A call whose arguments include the name at the cursor says which ones it takes. *)
+let say_arguments params (default : default list) (args : arg list) =
+  if !cursor_name <> "" && List.exists (fun a -> is_cursor a.arg_name) args then
+    raise
+      (Reached_argument
+         ( params,
+           List.filter_map (fun d -> Option.map (fun written -> (d.d_name, written)) d.d_written) default,
+           List.filter_map (fun a -> if is_cursor a.arg_name then None else Some a.arg_name) args ))
+
+(* The argument holding the cursor is checked first: a mistake in another one does not hide it. *)
+let cursor_first (args : arg list) =
+  if !cursor_name = "" then args
+  else
+    let here, others = List.partition (fun a -> holds_cursor a.value.range) args in
+    here @ others
+
+(* An argument that can be anything, to ask what a function takes and gives: see [signature_of].
+   Its name has a space, so no program has one. [any_wanted] keeps the type asked for each. A call
+   that is only asked about is on no line. *)
+let any_name arg = "any " ^ arg
+let is_asked (e : expr) = e.pos.line = 0
+let is_any (e : expr) = match e.desc with Var n -> String.starts_with ~prefix:"any " n | _ -> false
+let any_wanted : (string * ty) list ref = ref []
+
+(* A type that nothing says yet, like what a function given to map returns. *)
+let not_known = T_param "..."
+
+(* No name can be given where a value must be written in the code, as in Path(value = "src"). *)
+let only_written (e : expr) = match e.desc with Var n when is_cursor n -> raise (Cursor_on New_name) | _ -> ()
+
+(* What a list gives to a function: an item, then the total so far. *)
+let named_inputs (inputs : ty list) = List.mapi (fun i t -> ((if i = 0 then "item" else "total"), t)) inputs
+
+let note_any (e : expr) t =
+  match e.desc with Var n -> any_wanted := (String.sub n 4 (String.length n - 4), t) :: !any_wanted | _ -> ()
 
 (* Whether a type, or a built-in like Output, has this name. *)
 let exists u n =
@@ -6205,8 +6404,50 @@ and check_entries ctx env entries k v =
       entry pos (T_entry (k, v)) key (check ctx env value v))
     entries
 
+(* The same when e is only this name, or what follows a type: check looks at some of them
+   before infer does. *)
+and say_expected_name ctx env (e : expr) =
+  match e.desc with Var _ | Call _ | Variant _ | Static _ -> if not (is_any e) then say_expected ctx env e | _ -> ()
+
+(* When the name of e is the one at the cursor, says what is expected there. *)
+and say_expected ctx env (e : expr) =
+  let reached what = raise (Reached (ctx, env, !type_params, what)) in
+  let wanted () = match !place with Some p when p.placed == e -> Some p.wants | _ -> None in
+  let of_value (x : expr) =
+    let t =
+      match x.desc with
+      (* Read alone, a task is refused, and so is a function. *)
+      | Var n when Scope.has n env -> Option.get (Scope.find n env)
+      | _ -> (infer ctx env x).ty
+    in
+    reached (Member t)
+  in
+  match e.desc with
+  | (Call (_, args) | Construct (_, args) | Static (_, _, args) | Method (_, _, args))
+    when (not (is_asked e)) && List.exists (fun a -> is_cursor a.arg_name) args -> reached (An_argument e)
+  | (Var n | Call (n, _) | Construct (n, _) | Variant (n, _, _) | Static (n, _, _)) when is_cursor n -> reached (A_value (wanted ()))
+  | Variant (n, m, _) | Static (n, m, _) | Static_of ({ tname = n; _ }, m, _) when is_cursor m -> reached (Of_type (n, wanted ()))
+  | Field (x, m) | Method (x, m, _) | Method_of (x, m, _, _) when is_cursor m -> of_value x
+  | Text parts ->
+      List.iter
+        (function
+          | Lit _ -> ()
+          | Interp { var; _ } when is_cursor var -> reached A_shown_value
+          | Interp { var; fields; ipos } ->
+              if List.exists is_cursor fields then
+                let rec read t = function
+                  | f :: _ when is_cursor f -> reached (A_shown_field t)
+                  | f :: rest -> read (field_type ctx.unions ipos t f) rest
+                  | [] -> ()
+                in
+                Option.iter (fun t -> read t fields) (Scope.find var env))
+        parts
+  | _ when is_any e -> raise Already_reported
+  | _ -> ()
+
 (* What an expression is, and its type. *)
 and infer_desc ctx env e : Typed.desc * ty =
+  if !cursor_name <> "" then say_expected ctx env e;
   match e.desc with
   | Int n -> (Typed.Int n, T_integer)
   | Float (f, _) -> (Typed.Float f, T_float)
@@ -6257,6 +6498,7 @@ and infer_desc ctx env e : Typed.desc * ty =
   (* Only a text written in the code, holding exactly one symbol. *)
   | Call ("Symbol", args) -> (
       let v = (named_args e.pos "Symbol" [ "value" ] args) "value" in
+      only_written v;
       match v.desc with
       | Text [ Lit text ] -> (
           match symbols_of text with
@@ -6278,6 +6520,7 @@ and infer_desc ctx env e : Typed.desc * ty =
   (* Only numbers written in the code, each from 0 to 255: Bytes(value = [104, 105]). *)
   | Call ("Bytes", args) -> (
       let v = (named_args e.pos "Bytes" [ "value" ] args) "value" in
+      only_written v;
       match v.desc with
       | List_lit items ->
           let b = Buffer.create (List.length items) in
@@ -6304,6 +6547,7 @@ and infer_desc ctx env e : Typed.desc * ty =
   (* A path written in the code, checked now, so it cannot fail: Path(value = "src/main.vex"). *)
   | Call ("Path", args) -> (
       let v = (named_args e.pos "Path" [ "value" ] args) "value" in
+      only_written v;
       match v.desc with
       | Text ([] | [ Lit _ ]) ->
           let text = match v.desc with Text [ Lit t ] -> t | _ -> "" in
@@ -6323,7 +6567,7 @@ and infer_desc ctx env e : Typed.desc * ty =
   (* A file or a folder, named by its path. Nothing is read: making one never fails. *)
   | Call ((("File" | "Directory") as n), args) -> (
       let v = (named_args e.pos n [ "path" ] args) "path" in
-      let path = infer ctx env v in
+      let path = match v.desc with Var x when is_cursor x || is_any v -> check ctx env v T_path | _ -> infer ctx env v in
       match path.ty with
       | T_path -> (Typed.Make (n, as_written args [ ("path", path) ]), if n = "File" then T_file else T_directory)
       | T_string ->
@@ -7061,6 +7305,7 @@ and infer_desc ctx env e : Typed.desc * ty =
           let ret =
             match handler.desc with
             | Lambda l -> resolve ctx.unions l.l_ret
+            | Var n when is_cursor n || is_any handler -> not_known
             | _ -> (
                 match (infer ctx env handler).ty with
                 | T_func (_, _, ret) -> ret
@@ -7681,7 +7926,14 @@ and built_in1 ctx env (e : expr) n m (param, t) args ret : Typed.desc * ty =
 
 and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
   let given = typed e.pos expected in
+  if !cursor_name <> "" then begin
+    let before = !place in
+    place := Some { placed = e; wants = expected; first = true };
+    say_expected_name ctx env e;
+    place := before
+  end;
   match (e.desc, expected) with
+  | Var _, _ when !cursor_name <> "" && is_any e -> note_any e expected; given Typed.Nothing_value
   | Map_lit [], T_map _ -> fail e.pos (sprintf "An empty map is written with what it will hold: %s()" (show_ty expected))
   | Map_lit entries, T_map (k, v) ->
       let entries = check_entries ctx env entries k v in
@@ -7918,10 +8170,20 @@ and variant_arms match_pos enum (variants : (string * ty) list) arms : (arm * ty
   in
   List.iter
     (fun v ->
-      if not (Name_set.mem v !seen) then
+      if not (Name_set.mem v !seen || !cursor_name <> "") then
         fail match_pos (sprintf "This match is not exhaustive: %s.%s is missing." enum v))
     names;
   typed
+
+(* The type n that an arm names, in a match on a value of type st. *)
+and named_by_arm u st n tpos =
+  match params_of u n with
+  | [] -> resolve u { tname = n; targs = []; tpos; tfunc = None }
+  (* A generic type or union: the value matched says what its type parameters are. *)
+  | ps ->
+      let own = List.map (fun p -> T_param p) ps in
+      let named = if Hashtbl.mem u.decls n then T_oneof (n, own) else T_user (n, own) in
+      subst (unify u ps [] named st) named
 
 (* Arms of a match on types: an error, or a union of types. Each arm names a type, or
    a union of some of them, and the arms cover every type the value can be. *)
@@ -7949,15 +8211,7 @@ and error_arms ctx match_pos arms st : (arm * ty) list =
               fail a.arm_pos
                 (sprintf "A match on errors names each one, so a new error is never missed: Error cannot stand for the rest.\nStill to match here: %s."
                    (String.concat ", " (name_errors u st (left all))));
-            let t =
-              match params_of u n with
-              | [] -> resolve u { tname = n; targs = []; tpos = a.arm_pos; tfunc = None }
-              (* A generic type or union: the value matched says what its type parameters are. *)
-              | ps ->
-                  let own = List.map (fun p -> T_param p) ps in
-                  let named = if Hashtbl.mem u.decls n then T_oneof (n, own) else T_user (n, own) in
-                  subst (unify u ps [] named st) named
-            in
+            let t = named_by_arm u st n a.arm_pos in
             if errors && not (is_error t) then
               fail a.arm_pos (sprintf "%s is not an error type, so it cannot match an error." n);
             if (not errors) && type_leaves u t = [] then
@@ -7980,6 +8234,7 @@ and error_arms ctx match_pos arms st : (arm * ty) list =
       arms
   in
   (match left all with
+   | _ when !cursor_name <> "" -> ()
    | [] -> ()
    | [ m ] -> fail match_pos (sprintf "This match is not exhaustive: %s is missing." m)
    | ms when List.length ms <= 3 ->
@@ -8034,6 +8289,12 @@ and no_arm_gives ctx (e : expr) arms =
         (String.concat "" (List.map example examples))
         (if List.length examples < List.length arms then "    ...\n" else "")
 
+(* Whether the cursor is in what an arm runs or gives. *)
+and arm_holds_cursor (a : arm) =
+  match a.body with
+  | Value e -> holds_cursor e.range
+  | Block (stmts, _) -> List.exists (fun st -> holds_cursor (stmt_range st)) stmts
+
 and check_match ctx env e scrutinee arms expected : Typed.expr =
   (* A call that is never awaited still says what it gives: the error is listed, and the
      arms are checked against that. *)
@@ -8051,6 +8312,9 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
          (sprintf "This is %s, not a Result, so Result.Ok and Result.Error cannot match it.\n%s Use it without 'match', like: variable %s: %s = %s(...)"
             (show_ty st) why (snake_of n) (show_ty st) n)
    | _ -> ());
+  if List.exists (fun a -> match a.pattern with P_type n -> is_cursor n | P_variant (n, v) -> is_cursor n || is_cursor v) arms then
+    raise (Reached (ctx, env, !type_params, An_arm (st, arms)));
+  let arms = if List.exists arm_holds_cursor arms then List.filter arm_holds_cursor arms else arms in
   let arms_with_types =
     match st with
     | T_result (ok_ty, err_ty) -> variant_arms e.pos "Result" [ ("Ok", ok_ty); ("Error", err_ty) ] arms
@@ -8302,13 +8566,15 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
   let may_leave_out sol =
     match f with Some f -> func_defaults ctx e f tparams sol params | None -> field_defaults ctx e callee tparams sol params
   in
+  let args = if !cursor_name = "" then args else (say_arguments (List.map (fun (n, t) -> (n, Some (subst known t))) params) (may_leave_out known) args; cursor_first args) in
   let ask_args () =
     List.iter
       (fun a ->
         match type_of a.arg_name with
-        | Some pt when unsolved pt && not (needs_expected a.value) ->
+        | Some pt when unsolved pt && not (needs_expected a.value || is_any a.value) ->
             let at =
               match a.value.desc with
+              | Var n when is_cursor n -> (check ctx env a.value (subst !sol pt)).ty
               | Lambda l ->
                   T_func
                     ( l.l_async,
@@ -8349,6 +8615,8 @@ and generic_call ctx env (e : expr) (f : func option) callee (tparams : string l
          end;
          if unsolved ret then sol := once_mended ctx.unions tparams !sol ret wants
        end);
+  if List.exists (fun a -> is_any a.value) args then
+    sol := !sol @ List.filter_map (fun p -> if List.mem_assoc p !sol then None else Some (p, T_param p)) tparams;
   match List.filter (fun p -> not (List.mem_assoc p !sol)) tparams with
   | [] ->
       let defaults = may_leave_out !sol and params = List.map (fun (n, t) -> (n, subst !sol t)) params in
@@ -8432,6 +8700,7 @@ and no_variant u pos n v =
 
 (* The arguments of a call must be exactly [names]; gives each name its value. *)
 and named_args pos callee names (args : arg list) : string -> expr =
+  say_arguments (List.map (fun n -> (n, None)) names) [] args;
   let given = ref [] in
   List.iter
     (fun a ->
@@ -8469,7 +8738,7 @@ and list_method ctx env e callee item m args : Typed.arg list * ty =
   | "first" | "last" -> none (T_maybe item)
   | "find" ->
       let f = arg [ "with" ] args "with" in
-      let given, r, is_async = callback ctx env f [ item ] in
+      let given, r, is_async = callback ~gives:T_boolean ctx env f [ item ] in
       if r <> T_boolean then
         fail f.pos (sprintf "find gives the first item for which its function gives Boolean.True, but this function returns %s." (show_ty r));
       (as_written args [ ("with", given) ], async_if is_async (T_maybe item))
@@ -8516,7 +8785,7 @@ and list_method ctx env e callee item m args : Typed.arg list * ty =
       (as_written args [ ("with", given) ], async_if is_async (T_list r))
   | "filter" ->
       let f = arg [ "with" ] args "with" in
-      let given, r, is_async = callback ctx env f [ item ] in
+      let given, r, is_async = callback ~gives:T_boolean ctx env f [ item ] in
       if r <> T_boolean then
         fail f.pos (sprintf "filter keeps the items for which its function gives Boolean.True, but this function returns %s." (show_ty r));
       (as_written args [ ("with", given) ], async_if is_async (T_list item))
@@ -8529,6 +8798,7 @@ and list_method ctx env e callee item m args : Typed.arg list * ty =
       let given, r, is_async =
         match f.desc with
         | Lambda { l_params = [ _; (_, _, te) ]; _ } -> callback ctx env f [ item; resolve u te ]
+        | Var n when is_cursor n || is_any f -> callback ctx env f [ item; not_known ]
         | _ -> callback ctx env f [ item; item ]
       in
       let total = total_of r in
@@ -8596,8 +8866,9 @@ and set_method ctx env e callee t m args : Typed.arg list * ty =
            m))
 
 (* An anonymous function given to a list function, a Test, a field or a parameter.
-   It receives [inputs] in order. Gives it, what it returns, and whether it is async. *)
-and callback ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
+   It receives [inputs] in order. Gives it, what it returns, and whether it is async. [gives] is
+   what it must return, for who asks at the cursor. *)
+and callback ?(gives = not_known) ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
   let u = ctx.unions in
   let count = List.length inputs in
   let plural = if count = 1 then "1 value" else sprintf "%d values" count in
@@ -8611,6 +8882,11 @@ and callback ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
       (List.map2 (fun p t -> (p, t)) where tys) inputs
   in
   match f.desc with
+  | Var _ when !cursor_name <> "" && is_any f ->
+      let t = T_func (false, named_inputs inputs, gives) in
+      note_any f t;
+      (typed f.pos t Typed.Nothing_value, gives, false)
+  | Var n when is_cursor n -> raise (Reached (ctx, env, !type_params, A_value (Some (T_func (false, named_inputs inputs, gives)))))
   | Lambda l ->
       if List.length l.l_params <> count then
         fail f.pos (sprintf "This function takes %s, but this list function gives it %s." (parameters (List.length l.l_params)) plural);
@@ -8777,6 +9053,8 @@ and note_left_out (e : expr) (args : arg list) (missing : default list) =
    may leave out. *)
 and check_args ?(give = check) ?(default = []) ctx env (e : expr) callee (params : (string * ty) list) (args : arg list) : Typed.arg list =
   let pos = e.pos and braces = in_braces e in
+  say_arguments (List.map (fun (n, t) -> (n, Some t)) params) default args;
+  let args = cursor_first args in
   let given = ref Name_set.empty and type_of = found_in params in
   let names () = String.concat ", " (List.map fst params) in
   let checked =
@@ -8814,6 +9092,7 @@ and check_args ?(give = check) ?(default = []) ctx env (e : expr) callee (params
 (* One statement that is not the last of its block, and the scope after it. *)
 and check_stmt ctx env (st : stmt) : Typed.stmt * Scope.t =
   match st with
+  | Expr_stmt { desc = Var n; _ } when is_cursor n -> raise (Reached (ctx, env, !type_params, A_step))
   | Variable (_, name, npos, te, e) ->
       check_lowercase npos "Variable" name;
       if Scope.has name env then
@@ -8883,6 +9162,7 @@ and check_stmts ctx env (stmts : stmt list) (end_pos : pos) : Typed.stmt list =
                 "The console platform requires the program to end with: return <exit code from 0 to 255>."))
 
 and check_return ctx env = function
+  | Return (_, { desc = Var n; _ }) when is_cursor n -> raise (Reached (ctx, env, !type_params, A_result ctx.ret_ty))
   | Return (p, e) ->
       let x = check { ctx with returned = returned_matches e } env e ctx.ret_ty in
       no_hidden_loop ctx x;
@@ -9121,6 +9401,219 @@ type checked = {
   methods_tbl : (string * string, Typed.func) Hashtbl.t;  (* (type, name): functions of values *)
   pending : (pos * Typed.call) list;  (* the calls of a new that the compiler runs: see evaluate_constructors *)
 }
+
+(* ---------- Finding the cursor ----------
+
+   The code around the cursor is being written, so it is often wrong, and an error can come before
+   what holds the cursor is looked at. These functions go to the cursor from the outside, checking what
+   holds it at each step. A mistake there is no matter: the next step looks at a smaller part. The one
+   that meets the cursor raises what is expected there. *)
+
+let quietly f = match f () with x -> Some x | exception (Compile_error _ | Compile_errors _ | Already_reported) -> None
+
+(* The values that an expression is made of, without those of a function or of a match. *)
+let values_in (e : expr) : expr list =
+  let given = List.map (fun a -> a.value) in
+  match e.desc with
+  | Int _ | Float _ | Text _ | Var _ | Nothing_value | Empty_set _ | Lambda _ | Match _ | Variant (_, _, None) | Static_of (_, _, None) -> []
+  | Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) -> given args
+  | Field (x, _) | Await x | Spawn x | Again x | Try x | Variant (_, _, Some x) -> [ x ]
+  | Method (x, _, args) | Method_of (x, _, _, args) -> x :: given args
+  | List_lit items -> items
+  | Map_lit entries -> List.concat_map (fun (_, key, value) -> [ key; value ]) entries
+
+(* What a call takes and gives. *)
+module Signature = struct
+  (* What a function takes, with the default of what can be left out, what it gives when it is known, and
+     whether it is async. *)
+  type signature_there = { params : (string * ty option * string option) list; result : ty option; is_async : bool }
+
+  (* The signature of what [call] calls, given its arguments. Checked with the name at the cursor as
+     its argument, it says which ones it takes, and with some that can be anything, which types they
+     have and what it gives. None when nothing can be called this way: a List<String> has no sum().
+     [declared] is what its declaration says it gives, for one that anything cannot be given to: the row
+     of insert() must be of its table, and with_redirects() takes a number written in the code. *)
+  let signature_of ?declared ctx env (call : arg list -> desc) : signature_there option =
+    let pos = { !cursor_pos with line = 0; end_line = 0 } in
+    let expr desc = { desc; pos; range = pos } in
+    let arg arg_name desc = { arg_name; arg_pos = pos; value = expr desc } in
+    let infer args =
+      place := None;
+      infer ctx env (expr (call args))
+    in
+    let returned t = match t with T_async t -> (Some t, true) | t -> (Some t, false) in
+    match infer [ arg !cursor_name Nothing_value ] with
+    | _ | (exception (Compile_error _ | Compile_errors _ | Already_reported)) -> (
+        (* Some that take nothing refuse the argument before they are asked, like message(). *)
+        match infer [] with
+        | x -> let result, is_async = returned x.ty in Some { params = []; result; is_async }
+        | exception (Compile_error _ | Compile_errors _ | Already_reported) -> None)
+    | exception Reached_argument (params, defaults, _) -> (
+        any_wanted := [];
+        let given = List.map (fun (n, _) -> arg n (Var (any_name n))) params in
+        let found result =
+          let result, is_async = Option.fold ~none:(None, false) ~some:returned result in
+          let typed (n, t) = (n, (match t with None -> List.assoc_opt n !any_wanted | t -> t), List.assoc_opt n defaults) in
+          Some { params = List.map typed params; result; is_async }
+        in
+        match infer given with
+        | x -> found (Some x.ty)
+        | exception Already_reported -> found None
+        | exception (Compile_error _ | Compile_errors _) -> Option.bind declared (fun t -> found (Some t)))
+
+  (* The type of a value, even when what is given in it is wrong: HttpServer(port = 80) is an HttpServer
+     that cannot be made, and what follows its dot is known. None when nothing tells it. *)
+  let rec type_of ctx env (e : expr) : ty option =
+    let rec is_open = function T_param _ -> true | t -> List.exists is_open (types_inside t) in
+    match quietly (fun () -> infer ctx env e) with
+    | Some x -> Some x.ty
+    | None -> (
+        let given_by ?(env = env) (args : arg list) call =
+          Option.bind (signature_of ctx env call) (fun s ->
+              (* The arguments that are right can say more, like the type that a Maybe holds. *)
+              let known (n, t, _) =
+                let is_right (a : arg) =
+                  a.arg_name = n && quietly (fun () -> match t with Some t when not (is_open t) -> check ctx env a.value t | _ -> infer ctx env a.value) <> None
+                in
+                match List.find_opt is_right args with
+                | Some a -> a
+                | None -> { arg_name = n; arg_pos = e.pos; value = { e with desc = Var (any_name n) } }
+              in
+              match quietly (fun () -> infer ctx env { e with desc = call (List.map known s.params) }) with
+              | Some x -> Some x.ty
+              | None -> Option.map (fun t -> if s.is_async then T_async t else t) s.result)
+        in
+        (* A type without parameters is what making one gives, whatever it is given. *)
+        let made n args call =
+          match quietly (fun () -> resolve ctx.unions { tname = n; targs = []; tpos = e.pos; tfunc = None }) with
+          | Some t when is_upper n.[0] && params_of ctx.unions n = [] -> Some t
+          | _ -> given_by args call
+        in
+        match e.desc with
+        | Call (n, args) -> made n args (fun args -> Call (n, args))
+        | Construct (n, args) -> made n args (fun args -> Construct (n, args))
+        | Static (n, m, args) -> given_by args (fun args -> Static (n, m, args))
+        | Method (x, m, args) -> Option.bind (on_value ctx env x) (fun (env, it) -> given_by ~env args (fun args -> Method (it, m, args)))
+        | Method_of (x, m, types, args) ->
+            Option.bind (on_value ctx env x) (fun (env, it) ->
+                Option.map (fun (x : Typed.expr) -> x.ty) (quietly (fun () -> infer ctx env { e with desc = Method_of (it, m, types, args) })))
+        | Field (x, m) ->
+            Option.bind (on_value ctx env x) (fun (env, it) ->
+                Option.map (fun (x : Typed.expr) -> x.ty) (quietly (fun () -> infer ctx env { e with desc = Field (it, m) })))
+        | Await x -> ( match type_of ctx env x with Some (T_async t) -> Some t | _ -> None)
+        | Try x -> ( match type_of ctx env x with Some (T_result (t, _)) -> Some t | _ -> None)
+        | List_lit items -> Option.map (fun t -> T_list t) (List.find_map (type_of ctx env) items)
+        | _ -> None)
+
+  (* A variable of the type of a value, in the place of this value: its name has a space, so that no
+     program has it. *)
+  and on_value ctx env (x : expr) = Option.map (fun t -> (Scope.add "it " t env, { x with desc = Var "it " })) (type_of ctx env x)
+end
+
+let rec seek_value ?wanted ctx env (e : expr) : unit =
+  if holds_cursor e.range then begin
+    let look env e = ignore (quietly (fun () -> match wanted with Some t -> check ctx env e t | None -> infer ctx env e)) in
+    look env e;
+    (* The value before the dot may be what is wrong. *)
+    (match e.desc with
+     | (Field (x, _) | Method (x, _, _) | Method_of (x, _, _, _)) when not (holds_cursor x.range) ->
+         let after it = match e.desc with Field (_, m) -> Field (it, m) | Method (_, m, args) -> Method (it, m, args) | Method_of (_, m, t, args) -> Method_of (it, m, t, args) | d -> d in
+         Option.iter (fun (env, it) -> look env { e with desc = after it }) (Signature.on_value ctx env x)
+     | _ -> ());
+    match e.desc with
+    | Lambda l ->
+        let ret = quietly (fun () -> allowing_task (fun () -> resolve ctx.unions l.l_ret)) in
+        let decl =
+          { owner = Free; owner_params = []; tparams = []; fname = "anonymous"; fpos = e.pos; is_async = l.l_async; params = l.l_params;
+            defaults = []; ret = l.l_ret; body = l.l_body; fend = l.l_end }
+        in
+        let inner = { ctx with current = Some decl; ret_ty = Option.value ~default:T_nothing ret; returned = []; async_ok = l.l_async; no_spawn = false } in
+        seek_steps inner (Scope.with_all (typed_params ctx l.l_params) env) l.l_body
+    | Match (x, _) when holds_cursor x.range -> seek_value ctx env x
+    | Match (x, arms) ->
+        let matched = match Signature.type_of ctx env x with Some (T_async t) -> Some t | t -> t in
+        let is_there (a : arm) = match a.pattern with P_type n -> is_cursor n | P_variant (n, v) -> is_cursor n || is_cursor v in
+        Option.iter (fun t -> if List.exists is_there arms then raise (Reached (ctx, env, !type_params, An_arm (t, arms)))) matched;
+        List.iter
+          (fun (a : arm) ->
+            if arm_holds_cursor a then
+              let env =
+                match (a.binding, a.pattern, matched, x.desc) with
+                | Some (name, _, Some te), _, _, _ -> (
+                    match quietly (fun () -> resolve ctx.unions te) with Some t -> Scope.add name t env | None -> env)
+                | None, P_type n, Some t, Var name -> (
+                    match quietly (fun () -> named_by_arm ctx.unions t n a.arm_pos) with Some t -> Scope.add name t env | None -> env)
+                | _ -> env
+              in
+              match a.body with
+              | Value v -> seek_value ?wanted ctx env v
+              | Block (steps, _) -> seek_steps ?gives:wanted ctx env steps)
+          arms
+    | _ -> List.iter (seek_value ctx env) (values_in e)
+  end
+
+(* The statements of a block, [gives] being the type of what a yield gives. *)
+and seek_steps ?gives ctx env = function
+  | [] -> ()
+  | st :: _ when holds_cursor (stmt_range st) -> (
+      match st with
+      | Variable (_, _, _, te, e) -> seek_value ?wanted:(variable_type ctx te) ctx env e
+      | Return (_, e) ->
+          ignore (quietly (fun () -> check_return ctx env st));
+          seek_value ~wanted:ctx.ret_ty ctx env e
+      | Yield (_, e) -> seek_value ?wanted:gives ctx env e
+      | Expr_stmt e ->
+          ignore (quietly (fun () -> check_stmt ctx env st));
+          seek_value ctx env e)
+  | st :: rest ->
+      let env =
+        match st with
+        | Variable (_, name, _, te, _) -> ( match variable_type ctx te with Some t -> Scope.add name t env | None -> env)
+        | _ -> env
+      in
+      seek_steps ?gives ctx env rest
+
+and variable_type ctx te = quietly (fun () -> allowing_task (fun () -> allowing_channel (fun () -> resolve ctx.unions te)))
+
+and typed_params ctx params =
+  List.filter_map
+    (fun (n, _, (te : type_expr)) ->
+      let read () = if te.tfunc = None then allowing_channel (fun () -> field_type_of ctx.unions te) else field_type_of ctx.unions te in
+      Option.map (fun t -> (n, t)) (quietly read))
+    params
+
+(* When nothing met the cursor: what the program declares, to suggest what needs no more, like types. *)
+exception Not_reached of ctx
+
+let seek_cursor (context : func option -> ty -> string option -> ctx) (prog : program) =
+  let ctx = context None T_exit_code None in
+  let u = ctx.unions in
+  let seek_defaults tparams params defaults =
+    with_type_params tparams @@ fun () ->
+    List.iter (fun (n, e) -> seek_value ?wanted:(List.assoc_opt n params) { (context None T_nothing None) with async_ok = false } Scope.empty e) defaults
+  in
+  List.iter
+    (fun (d : type_decl) ->
+      seek_defaults (List.map fst d.tparams_decl) (Option.value ~default:[] (Hashtbl.find_opt u.fields_of d.tdname)) d.field_defaults)
+    prog.types;
+  List.iter
+    (fun (f : func) ->
+      if holds_cursor (up_to f.fpos f.fend) then begin
+        let tparams = func_type_params u f in
+        seek_defaults tparams (with_type_params tparams (fun () -> typed_params ctx f.params)) f.defaults;
+        with_type_params tparams @@ fun () ->
+        let owner, receiver =
+          match f.owner with
+          | Receiver (n, p, te) -> (Some te.tname, [ (n, p, te) ])
+          | Constructor (n, _) -> (Some n, [])
+          | Free -> (None, [])
+        in
+        let ret = Option.value ~default:T_nothing (quietly (fun () -> resolve u f.ret)) in
+        seek_steps (context (Some f) ret owner) (Scope.with_all (typed_params ctx (receiver @ f.params)) Scope.empty) f.body
+      end)
+    prog.funcs;
+  seek_steps ctx Scope.empty prog.main;
+  raise (Not_reached ctx)
 
 let rec check (prog : program) : checked =
   refuse_task := true;
@@ -9418,6 +9911,7 @@ and check_program (prog : program) : checked =
       asked = Exprs.create 8; ret_ty = ret; returned = [];
       async_ok = (match f with Some f -> f.is_async | None -> true); no_spawn = false; has_output }
   in
+  if !cursor_name <> "" then seek_cursor context prog;
   (* Each default, before the calls that leave it out: a wrong one is listed once, here. *)
   let read_defaults owner tparams params written =
     List.iter
@@ -9454,6 +9948,374 @@ and check_program (prog : program) : checked =
     (sprintf "Keep the same type each time: call %s here, not %s.");
   stop_on_errors ();
   { prog; u = unions; funcs; main; methods_tbl; pending = List.rev !pending }
+
+(* ---------- What can be written at the cursor ----------
+
+   For textDocument/completion. The word being typed is replaced by a name that no program has, and the
+   file is checked with everything that it could import: the rest of its project, and every built-in.
+   The compiler stops where it meets this name, with what it expects there: see [cursor_name]. What
+   follows finds which names fit. What a built-in takes and gives is not written here: the checker is
+   asked to check a call of it, see [signature_of]. *)
+module Suggest = struct
+  open Signature
+
+  (* A text to write, with places to fill: what is in one is there first, selected. *)
+  type piece =
+    | As_is of string
+    | To_fill of string
+    | To_name of string  (* what goes there, which is no code: the same everywhere it is in the text *)
+
+  type suggestion = {
+    name : string;  (* what is shown, and compared with what is being typed *)
+    takes : string;  (* shown just after it: the parameters of a function *)
+    gives : string;  (* shown at the end of the line: its result, or the type of a variable *)
+    kind : int;  (* one of the kinds of the protocol, for its icon *)
+    rank : int;  (* the smallest ones come first *)
+    written : piece list;
+  }
+
+  let kind_function = 3
+  and kind_new = 4
+  and kind_field = 5
+  and kind_variable = 6
+  and kind_type = 7
+  and kind_contract = 8
+  and kind_module = 9
+  and kind_argument = 10
+  and kind_enumerable = 13
+  and kind_keyword = 14
+  and kind_code = 15
+  and kind_variant = 20
+
+  let simple ?(takes = "") ?(gives = "") ?(rank = 1) kind name = { name; takes; gives; kind; rank; written = [ As_is name ] }
+
+  let shown_params params =
+    let one (n, t, default) =
+      n ^ (match t with Some t -> ": " ^ show_ty t | None -> "") ^ match default with Some d -> " = " ^ d | None -> ""
+    in
+    sprintf "(%s)" (String.concat ", " (List.map one params))
+
+  (* A call with what it needs. What has a default is left out: the editor shows it in gray. When all
+     has one, the cursor goes between the parentheses, where each can be chosen. *)
+  let written_call name params =
+    let needed = List.filter (fun (_, _, default) -> default = None) params in
+    if needed = [] && params <> [] then [ As_is (name ^ "("); To_fill ""; As_is ")" ]
+    else
+    (As_is (name ^ "(") :: List.concat (List.mapi (fun i (n, _, _) -> [ As_is (sprintf "%s%s = " (if i > 0 then ", " else "") n); To_fill "" ]) needed))
+    @ [ As_is ")" ]
+
+  let callable ?(rank = 1) ?(kind = kind_function) name s =
+    {
+      name;
+      takes = shown_params s.params;
+      gives = (match s.result with Some t -> (if s.is_async then "async " else "") ^ show_ty t | None -> "");
+      kind;
+      rank;
+      written = written_call name s.params;
+    }
+
+  (* The signature of a function of the program, once some of its type parameters are known. *)
+  let declared_signature (f : Typed.func) known =
+    let default n = Option.map written_default (List.assoc_opt n f.decl.defaults) in
+    { params = List.map (fun (n, t) -> (n, Some (subst known t), default n)) f.params; result = Some (subst known f.ret); is_async = f.decl.is_async }
+
+  (* The functions that a file adds to Integer are there where Integer.vex is imported. *)
+  let visible (f : Typed.func) = (not (List.mem_assoc f.of_type extensible)) || quietly (fun () -> check_extension_visible !cursor_pos f.decl "") <> None
+  let is_own (f : Typed.func) = not (built_in_pos f.decl.fpos)
+
+  (* The functions and the fields of a value of type t. *)
+  let members ctx env t : suggestion list =
+    let u = ctx.unions in
+    let env = Scope.add "it " t env in
+    let it = { desc = Var "it "; pos = no_pos; range = no_pos } in
+    let general = match String.index_opt (show_ty t) '<' with Some i -> String.sub (show_ty t) 0 i | None -> show_ty t in
+    let promised cs = List.concat_map (fun c -> List.map fst (Option.value ~default:[] (Hashtbl.find_opt u.sigs_of c))) cs in
+    let functions =
+      match t with
+      | T_async _ | T_task _ | T_func _ | T_param _ | T_result _ -> []
+      | T_list (T_task _) -> [ "all" ]
+      | T_union _ | T_error _ -> "message" :: value_functions ctx t
+      | T_contract c -> "message" :: promised [ c ]
+      | T_oneof (n, _) -> "message" :: "equals" :: promised (List.map fst (Hashtbl.find u.decls n).uimplements)
+      | T_user (n, _) when is_library_type n -> functions_of ctx.methods_tbl n
+      | _ -> value_functions ctx t @ value_functions_of general @ if t = websocket_request then [ "open" ] else []
+    in
+    let owner = match declared u t with Some n -> Some n | None -> extended_name t in
+    let of_function m =
+      match (t, m, Option.bind owner (fun n -> Hashtbl.find_opt ctx.methods_tbl (n, m))) with
+      | T_list (T_task held), "all", _ -> Some (callable m { params = []; result = Some (T_list held); is_async = true })
+      | (T_string, "parse_json", _ | (T_http_request | T_http_response), "json", _ | T_http_request, "form", _) ->
+          let error = match m with "json" -> "JsonBodyError" | "form" -> "FormError" | _ -> "JsonError" in
+          let written = [ As_is (m ^ "<"); To_name "Type"; As_is ">()" ] in
+          Some { name = m; takes = "<Type>()"; gives = sprintf "Result<Type, %s>" error; kind = kind_function; rank = 1; written }
+      | _, _, found ->
+          let declared =
+            Option.map
+              (fun (f : Typed.func) ->
+                let args = match t with T_user (_, args) -> args | _ -> [] in
+                declared_signature f (List.combine (List.filteri (fun i _ -> i < List.length args) f.type_params) args))
+              found
+          in
+          match (found, declared) with
+          | Some f, Some s when is_own f -> if visible f then Some (callable m s) else None
+          | _ ->
+              let gives =
+                match (found, declared) with
+                | Some { decl = { tparams = _ :: _; _ }; _ }, Some { result = Some t; is_async; _ } -> Some (if is_async then T_async t else t)
+                | _ -> List.find_map (fun (on, name, _, ret) -> if on = t && name = m then Some ret else None) methods
+              in
+              Option.map (callable m) (signature_of ?declared:gives ctx env (fun args -> Method (it, m, args)))
+    in
+    let fields =
+      match t with
+      | T_entry _ -> [ "key"; "value" ]
+      | T_duration | T_file_size -> [ "value"; "unit" ]
+      | T_user ("SqlTable", [ row ]) -> ( match columns_of u "a table" row with Ok (_, columns) -> List.map fst columns | Error _ -> [])
+      | T_user (n, _) when is_library_type n -> []
+      | _ -> ( match declared u t with Some n -> List.map fst (Option.value ~default:[] (Hashtbl.find_opt u.fields_of n)) | None -> [])
+    in
+    let of_field f =
+      match quietly (fun () -> field_type u !cursor_pos t f) with
+      | None | Some (T_func _) -> None
+      | Some t -> Some (simple ~gives:(show_ty t) ~rank:0 kind_field f)
+    in
+    List.filter_map of_field fields @ List.filter_map of_function (List.sort_uniq compare functions)
+
+  (* A name that nothing has yet at this place. *)
+  let new_name env name =
+    let rec go i =
+      let n = if i = 1 then name else sprintf "%s_%d" name i in
+      if Scope.has n env then go (i + 1) else n
+    in
+    go 1
+
+  (* What to call a value of type t: a book for a Book. *)
+  let name_for env ~otherwise t =
+    new_name env (match t with (T_user (n, _) | T_enum n | T_oneof (n, _)) when not (is_library_type n) -> snake_of n | _ -> otherwise)
+
+  (* The variants of a type, with their name after its own: Result.Ok, HttpStatus.NotFound. *)
+  let variants ctx n (wanted : ty option) : suggestion list =
+    let variant ?held v =
+      let written = if held = None then [ As_is v ] else [ As_is (v ^ "(value = "); To_fill ""; As_is ")" ] in
+      let takes = match held with Some (Some t) -> sprintf "(value: %s)" (show_ty t) | Some None -> "(value)" | None -> "" in
+      { name = v; takes; gives = ""; kind = kind_variant; rank = 0; written }
+    in
+    match (n, wanted) with
+    | "Boolean", _ -> [ variant "True"; variant "False" ]
+    | "Maybe", Some (T_maybe t) -> [ variant ~held:(Some t) "Some"; variant "None" ]
+    | "Maybe", _ -> [ variant ~held:None "Some"; variant "None" ]
+    | "Result", Some (T_result (v, e)) -> [ (if v = T_nothing then variant "Ok" else variant ~held:(Some v) "Ok"); variant ~held:(Some e) "Error" ]
+    | "Result", _ -> [ variant ~held:None "Ok"; variant ~held:None "Error" ]
+    | _ -> if Hashtbl.mem ctx.unions.enums n then List.map (fun v -> variant v) (variants_of ctx.unions n) else []
+
+  (* The functions of a type itself: Clock.now, Page.from_text. *)
+  let functions_of_type ctx env n : suggestion list =
+    List.filter_map
+      (fun m ->
+        match Hashtbl.find_opt ctx.statics (n, m) with
+        | Some f when is_own f -> if visible f then Some (callable m (declared_signature f [])) else None
+        | found -> Option.map (callable m) (signature_of ?declared:(Option.map (fun (f : Typed.func) -> f.ret) found) ctx env (fun args -> Static (n, m, args))))
+      (List.sort_uniq compare (functions_of ctx.statics n @ static_functions n))
+
+  (* Whether a value of type t can go where this one is wanted. *)
+  let fits u wanted t =
+    match wanted with
+    | Some (T_contract c as w) -> t = w || implements u t c
+    | Some w -> subtype u t w || joins u w t
+    | None -> false
+
+  (* A type to write, where what nothing says yet is to fill. *)
+  let written_as t : piece list =
+    let rec go t found =
+      match t with
+      | T_param p -> if List.mem p found || List.mem p !type_params then found else p :: found
+      | T_list t | T_set t | T_maybe t | T_secret t | T_async t | T_task t | T_channel t | T_sender t -> go t found
+      | T_map (a, b) | T_entry (a, b) | T_result (a, b) -> go b (go a found)
+      | T_user (_, args) | T_oneof (_, args) -> List.fold_left (fun found t -> go t found) found args
+      | T_func (_, params, ret) -> go ret (List.fold_left (fun found (_, t) -> go t found) found params)
+      | _ -> found
+    in
+    let unknown = go t [] in
+    let text = show_ty t in
+    let is_word c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '.' -> true | _ -> false in
+    let rec cut i acc =
+      if i >= String.length text then List.rev acc
+      else begin
+        let j = ref i in
+        while !j < String.length text && is_word text.[!j] = is_word text.[i] do incr j done;
+        let word = String.sub text i (!j - i) in
+        cut !j ((if List.mem word unknown then To_name (if word = "..." then "Type" else word) else As_is word) :: acc)
+      end
+    in
+    cut 0 []
+
+  (* What is written, on one line, without the places to fill. *)
+  let plain (written : piece list) = String.concat "" (List.map (function As_is s | To_fill s | To_name s -> s) written)
+
+  (* The parameters of a function that is wanted. *)
+  let written_params env params : piece list list =
+    (* A list lets the function name what it is given. *)
+    let named (n, t) =
+      let n = match (n, t) with "item", T_user _ | "item", T_oneof _ | "item", T_enum _ -> name_for env ~otherwise:n t | _ -> new_name env n in
+      As_is (n ^ ": ") :: written_as t
+    in
+    List.map named params
+
+  let separated (params : piece list list) = List.concat (List.mapi (fun i p -> if i = 0 then p else As_is ", " :: p) params)
+
+  (* A function written where one is wanted. What is already written of it is kept: its parameters, by
+     their places, and what it gives. *)
+  let written_function ?(kept = []) ?kept_result env is_async params ret : suggestion =
+    let param i p = match List.assoc_opt i kept with Some text -> [ As_is text ] | None -> p in
+    let params_there = separated (List.mapi param (written_params env params)) in
+    let result_there = match kept_result with Some text -> [ As_is text ] | None -> written_as ret in
+    {
+      name = "function";
+      takes = "";
+      gives = show_ty (T_func (is_async, params, ret));
+      kind = kind_code;
+      rank = 0;
+      written =
+        ((As_is ((if is_async then "async " else "") ^ "function (") :: params_there) @ (As_is "): " :: result_there))
+        @ [ As_is " {\n    return "; To_fill ""; As_is "\n}" ];
+    }
+
+  (* The start of a value: a variable, or what makes one. *)
+  let values ctx env (wanted : ty option) : suggestion list =
+    let u = ctx.unions in
+    let fits = fits u wanted in
+    let of_variable n =
+      match Scope.find n env with
+      | Some (T_func (is_async, params, ret)) ->
+          Some (callable ~rank:(if fits ret then 0 else 1) n { params = List.map (fun (n, t) -> (n, Some t, None)) params; result = Some ret; is_async })
+      | Some t -> Some (simple ~gives:(show_ty t) ~rank:(if fits t then 0 else 1) kind_variable n)
+      | None -> None
+    in
+    let there =
+      match wanted with
+      | Some (T_func (is_async, params, ret)) -> [ written_function env is_async params ret ]
+      | Some ((T_boolean | T_enum _ | T_maybe _ | T_result _) as t) ->
+          let n = match t with T_boolean -> "Boolean" | T_enum n -> n | T_maybe _ -> "Maybe" | _ -> "Result" in
+          List.map
+            (fun v -> { v with name = n ^ "." ^ v.name; written = As_is (n ^ ".") :: v.written })
+            (variants ctx n wanted)
+      | _ -> []
+    in
+    (* Whether what T(...) makes is wanted: the type is enough, whatever its type parameters are. *)
+    let makes n =
+      match wanted with
+      | None -> false
+      | Some (T_user (m, _)) when m = n -> true
+      | Some ((T_oneof _ | T_union _) as w) when List.mem n (leaves u w) -> true
+      | Some _ -> (match quietly (fun () -> resolve u { tname = n; targs = []; tpos = no_pos; tfunc = None }) with Some t -> fits t | None -> false)
+    in
+    let of_type n =
+      let rank = if makes n then 0 else 2 in
+      let empty written takes = [ { name = n; takes; gives = ""; kind = kind_new; rank; written } ] in
+      let made =
+        match n with
+        | "List" | "Set" -> empty [ As_is (n ^ "<"); To_name "Type"; As_is ">()" ] "<Type>()"
+        | "Map" -> empty [ As_is "Map<"; To_name "Key"; As_is ", "; To_name "Type"; As_is ">()" ] "<Key, Type>()"
+        | "Channel" -> empty [ As_is "Channel<"; To_name "Type"; As_is ">(capacity = "; To_fill ""; As_is ")" ] "<Type>(capacity: Integer)"
+        | _ -> (
+            match signature_of ~declared:not_known ctx env (fun args -> Call (n, args)) with
+            | Some s -> [ callable ~rank ~kind:kind_new n { s with result = None } ]
+            (* In its own new, a value is made with its fields. *)
+            | None when ctx.self_type = Some n && Hashtbl.mem u.types n -> (
+                match signature_of ctx env (fun args -> Construct (n, args)) with
+                | None | Some { params = []; _ } -> []
+                | Some s ->
+                    let written =
+                      List.filter_map
+                        (function As_is t when t = n ^ "(" -> Some (As_is (n ^ " { ")) | As_is ")" -> Some (As_is " }") | piece -> Some piece)
+                        (written_call n s.params)
+                    in
+                    [ { (callable ~rank ~kind:kind_new n { s with result = None }) with written } ])
+            | None -> [])
+      in
+      let has_more =
+        List.mem n [ "Boolean"; "Result"; "Maybe" ] || Hashtbl.mem u.enums n || functions_of ctx.statics n <> [] || static_functions n <> []
+      in
+      made
+      @ if has_more then [ simple ~rank:2 (if Hashtbl.mem u.enums n then kind_enumerable else kind_type) n ] else []
+    in
+    let names = List.filter is_pascal (List.sort_uniq compare (static_names u)) in
+    there
+    @ List.filter_map of_variable (List.filter (fun n -> not (String.contains n ' ')) (Scope.names env))
+    @ List.concat_map of_type names
+
+  let keywords_there = List.map (simple ~rank:1 kind_keyword)
+
+  (* spawn gives a task: where another type is wanted, it says nothing. *)
+  let value_keywords ?wanted ctx =
+    let rec has_task = function T_task _ -> true | T_list t -> has_task t | _ -> false in
+    let spawns = (not ctx.no_spawn) && Option.fold ~none:ctx.async_ok ~some:has_task wanted in
+    ("match" :: (if ctx.async_ok then [ "await" ] else [])) @ (if spawns then [ "spawn" ] else []) @ if is_result ctx.ret_ty then [ "try" ] else []
+
+  let declaration_keywords = [ "async"; "contract"; "enumerable"; "from"; "function"; "type"; "union" ]
+
+  (* The arms that a match on a value of type t still needs, each with its pattern. *)
+  let arms_left ctx env t (arms : arm list) ~after_dot : (string * string) list =
+    let u = ctx.unions in
+    let of_variants n held =
+      let seen = List.filter_map (fun (a : arm) -> match a.pattern with P_variant (_, v) -> Some v | P_type _ -> None) arms in
+      List.filter (fun (v, _) -> not (List.mem v seen)) held
+      |> List.map (fun (v, t) ->
+             let binding =
+               if t = T_nothing then ""
+               else sprintf "(%s: %s)" (if v = "Error" then new_name env "error" else name_for env ~otherwise:"value" t) (show_ty t)
+             in
+             ((if after_dot then v else n ^ "." ^ v), binding))
+    in
+    match t with
+    | T_result (v, e) -> of_variants "Result" [ ("Ok", v); ("Error", e) ]
+    | T_maybe v -> of_variants "Maybe" [ ("Some", v); ("None", T_nothing) ]
+    | T_boolean -> of_variants "Boolean" [ ("True", T_nothing); ("False", T_nothing) ]
+    | T_enum n -> of_variants n (List.map (fun v -> (v, T_nothing)) (variants_of u n))
+    | T_error n -> if arms = [] || List.for_all (fun (a : arm) -> match a.pattern with P_type n -> is_cursor n | _ -> false) arms then [ (n, "") ] else []
+    | T_union n | T_oneof (n, _) ->
+        let held m = match Hashtbl.find_opt u.leaves_of m with Some l when Hashtbl.mem u.decls m -> l | _ -> [ m ] in
+        let seen = List.concat_map (fun (a : arm) -> match a.pattern with P_type n when not (is_cursor n) -> held n | _ -> []) arms in
+        (* The types as the union joins them: a union among them has one arm, unless one of its types has its own. *)
+        let left (m : type_expr) =
+          let all = held m.tname in
+          match List.filter (fun x -> not (List.mem x seen)) all with [] -> [] | l when List.length l = List.length all -> [ m.tname ] | l -> l
+        in
+        List.map (fun n -> (n, "")) (List.concat_map left (Hashtbl.find u.decls n).members)
+    | _ -> []
+
+  (* The types that can be named. *)
+  let types ctx tparams ~declared : suggestion list =
+    let u = ctx.unions in
+    let count n =
+      match (params_of u n, n) with
+      | (_ :: _ as ps), _ -> List.length ps
+      | [], ("List" | "Set" | "Maybe" | "Secret" | "Task" | "Channel" | "Sender") -> 1
+      | [], ("Map" | "Entry" | "Result") -> 2
+      | _ -> 0
+    in
+    let written n count =
+      let places = List.concat (List.init count (fun i -> if i = 0 then [ To_fill "" ] else [ As_is ", "; To_fill "" ])) in
+      if count = 0 then [ As_is n ] else (As_is (n ^ "<") :: places) @ [ As_is ">" ]
+    in
+    let of_type n =
+      let expr tname targs = { tname; targs; tpos = no_pos; tfunc = None } in
+      let targs = List.init (count n) (fun i -> expr (if n = "Result" && i = 1 then "OverflowError" else "String") []) in
+      match quietly (fun () -> allowing_channel (fun () -> resolve u (expr n targs))) with
+      | None -> None
+      | Some _ ->
+          let kind =
+            if Hashtbl.mem u.enums n then kind_enumerable else if Hashtbl.mem u.contracts n || Hashtbl.mem u.decls n then kind_contract else kind_type
+          in
+          Some { (simple kind n) with written = written n (count n) }
+    in
+    let known = List.filter_map of_type (List.filter is_pascal (List.sort_uniq compare (type_names u))) in
+    (* A type can be named in a file where its own declaration is wrong, or not finished. *)
+    let others = List.filter (fun (n, _) -> not (List.exists (fun s -> s.name = n) known)) declared in
+    List.map (fun n -> simple ~rank:0 kind_type n) tparams @ known @ List.map (fun (n, count) -> { (simple kind_type n) with written = written n count }) others
+
+  let forget () = place := None
+end
 
 (* ---------- Modules: a program and the files it imports ----------
 
@@ -9886,6 +10748,638 @@ let load (main_path : string) : program =
     funcs = List.concat_map (fun (p : program) -> p.funcs) all;
     reads_forms = List.exists (fun (p : program) -> p.reads_forms) all;
   }
+
+let fs_is_directory p = try Sys.is_directory p with Sys_error _ -> false
+
+(* What an entry of a folder is, a link not followed, except to know whether it leads to a
+   folder: one that leads nowhere is a file. A Unix_error when the system cannot tell. *)
+let fs_entry p =
+  match (Unix.lstat p).Unix.st_kind with
+  | Unix.S_DIR -> `Folder
+  | Unix.S_LNK -> if fs_is_directory p then `Link_to_folder else `File
+  | Unix.S_REG | Unix.S_CHR | Unix.S_BLK | Unix.S_FIFO | Unix.S_SOCK -> `File
+  | exception Unix.Unix_error (Unix.ENOENT, _, _) -> `File
+  (* The playground's files, in memory, have no links. *)
+  | exception Failure _ -> if fs_is_directory p then `Folder else `File
+
+(* The first line that starts with [prefix], without it. *)
+let line_after prefix (src : string) =
+  List.find_map
+    (fun l ->
+      let p = String.length prefix in
+      if String.length l > p && String.sub l 0 p = prefix then Some (String.trim (String.sub l p (String.length l - p)))
+      else None)
+    (String.split_on_char '\n' src)
+
+(* The folder of a project, from one of its files and the module that this one names: the folders after the
+   first part of a module are below it. *)
+let project_folder (path : string) m =
+  let depth = List.length (String.split_on_char '.' m) - 1 in
+  let root = ref (Filename.dirname path) in
+  for _ = 1 to depth do root := Filename.dirname !root done;
+  !root
+
+(* The .vex files whose text is [wanted], in a folder and those below it, not through links to folders,
+   like files(recursive = Boolean.True), then those that only the editor has. What cannot be read is
+   left out. *)
+let vex_files (root : string) (wanted : string -> bool) : string list =
+  let found = ref [] in
+  let rec scan dir =
+    match Sys.readdir dir with
+    | exception Sys_error _ -> ()
+    | entries ->
+        Array.sort compare entries;
+        Array.iter
+          (fun e ->
+            let p = Filename.concat dir e in
+            if e <> "" && e.[0] <> '.' && e <> "node_modules" then
+              match fs_entry p with
+              | `Folder -> scan p
+              | `File when Filename.check_suffix e ".vex" -> (
+                  match read_file p with src when wanted src -> found := p :: !found | _ -> () | exception Sys_error _ -> ())
+              | `File | `Link_to_folder -> ()
+              | exception Unix.Unix_error _ -> ())
+          entries
+  in
+  scan root;
+  let only_open =
+    Hashtbl.fold
+      (fun p src acc ->
+        if String.length p > String.length root && String.sub p 0 (String.length root) = root && wanted src && not (List.mem p !found) then p :: acc
+        else acc)
+      open_documents []
+  in
+  List.rev !found @ only_open
+
+(* What can be written at the cursor of a file: see [Suggest], which knows what is around it. *)
+module At_cursor = struct
+  open Signature
+  open Suggest
+
+  (* The contracts that a type can implement. *)
+  let contracts ctx : suggestion list =
+    List.map (simple kind_contract) (List.sort compare ("Error" :: Hashtbl.fold (fun n _ l -> n :: l) ctx.unions.contracts []))
+
+  (* ---------- The text around the cursor ---------- *)
+
+  (* A file as it is being typed, and the word at the cursor, which what is chosen replaces. *)
+  type typing = {
+    path : string;
+    src : string;
+    first : int;  (* where the word starts, in bytes *)
+    after : int;  (* just after it *)
+  }
+
+  let is_word c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | _ -> false
+
+  let typing_at path src at : typing =
+    let first = ref at and after = ref at in
+    while !first > 0 && is_word src.[!first - 1] do decr first done;
+    while !after < String.length src && is_word src.[!after] do incr after done;
+    { path; src; first = !first; after = !after }
+
+  (* The first character from [i] that is no space, going by [step]: '\000' when there is none. *)
+  let rec next_character src i step =
+    if i < 0 || i >= String.length src then '\000'
+    else match src.[i] with ' ' | '\n' | '\t' | '\r' -> next_character src (i + step) step | c -> c
+
+  (* Whether the word is a number, or may be the end of one: 2. is the start of 2.5 as much as a call. *)
+  let in_number { src; first; after; _ } =
+    let is_digit i = i >= 0 && i < String.length src && src.[i] >= '0' && src.[i] <= '9' in
+    let start i = let i = ref i in while !i > 0 && is_word src.[!i - 1] do decr i done; !i in
+    if first < after then is_digit first
+    else
+      first > 1 && src.[first - 1] = '.'
+      &&
+      let whole = start (first - 1) in
+      is_digit whole && not (whole > 1 && src.[whole - 1] = '.' && is_digit (start (whole - 1)))
+
+  (* The tokens of the file with a name of its own at the cursor, or None when the cursor is in a comment
+     or in a text. What a text needs to be read is added after it: in "${na", the } is not written yet. *)
+  let tokens_there (t : typing) : (token * pos) array option =
+    let before = String.sub t.src 0 t.first and after = String.sub t.src t.after (String.length t.src - t.after) in
+    let has n =
+      let length = String.length n in
+      let rec from i = i + length <= String.length t.src && (String.sub t.src i length = n || from (i + 1)) in
+      from 0
+    in
+    let rec name n = if has n then name (n ^ "_") else n in
+    cursor_name := name "vex_cursor";
+    let lines = String.split_on_char '\n' before in
+    let line = List.length lines and col = String.length (List.nth lines (List.length lines - 1)) + 1 in
+    cursor_pos := { file = t.path; line; col; end_line = line; end_col = col + String.length !cursor_name };
+    let holds = function
+      | Ident n, _ -> is_cursor n
+      | Text_lit parts, _ -> List.exists (function Interp { var; fields; _ } -> List.exists is_cursor (var :: fields) | Lit _ -> false) parts
+      | _ -> false
+    in
+    List.find_map
+      (fun added ->
+        match lex_around t.path (before ^ !cursor_name ^ added ^ after) with
+        | Some tokens when Array.exists holds tokens -> Some tokens
+        | _ -> None)
+      [ ""; "}"; "}\"" ]
+
+  (* ---------- The project around the file ---------- *)
+
+  (* What the file of the cursor can name: what it holds and imports, then what the other files declare. *)
+  type around = {
+    edited : program;
+    modules : (string * string) list;  (* what each other file gives: its module, and its name *)
+    program : program;  (* all of it, to check *)
+  }
+
+  (* The files of a module's project, without those that are programs. *)
+  let module_files (path : string) (src : string) : string list =
+    match line_after "module " src with
+    | None -> []
+    | Some m -> List.filter (fun p -> p <> path) (vex_files (project_folder path m) (fun s -> line_after "module " s <> None && line_after "platform " s = None))
+
+  (* The other files of a project, read again only when their text changed. *)
+  let read_before : (string, string * program option) Hashtbl.t = Hashtbl.create 64
+
+  let read_module (file : string) : program option =
+    let src = try read_file file with Sys_error _ -> "" in
+    match Hashtbl.find_opt read_before file with
+    | Some (same, p) when same = src -> p
+    | _ ->
+        let p = Option.bind (lex_around file src) parse_around in
+        Hashtbl.replace read_before file (src, p);
+        p
+
+  (* The file being typed, with every file of its project that can be read and that it could import, and
+     every built-in. A name declared twice is the one of the file, or of the first other. *)
+  let gather (path : string) (edited : program) : around =
+    let src = try read_file path with Sys_error _ -> "" in
+    let files = List.filter_map (fun f -> Option.map (fun p -> (f, p)) (read_module f)) (module_files path src) in
+    let module_of (p : program) = match p.module_name with Some (m, _) -> m | None -> "" in
+    let name_of file = Filename.remove_extension (Filename.basename file) in
+    let extends file = List.mem_assoc (name_of file) extensible in
+    Hashtbl.reset extension_imports;
+    Hashtbl.reset extension_module;
+    let imported (p : program) = List.filter (fun (f, q) -> extends f && List.exists (fun (m, n, _) -> m = module_of q && n = name_of f) p.imports) files in
+    List.iter
+      (fun (p : program) ->
+        List.iter
+          (fun (f, q) ->
+            Hashtbl.replace extension_module f (module_of q);
+            Hashtbl.replace extension_imports p.file (f :: Option.value ~default:[] (Hashtbl.find_opt extension_imports p.file)))
+          (imported p))
+      (edited :: List.map snd files);
+    let declared = Hashtbl.create 64 in
+    let mine (p : program) = List.for_all (fun n -> not (Hashtbl.mem declared n)) (declared_names p) in
+    let add (p : program) = List.iter (fun n -> Hashtbl.replace declared n ()) (declared_names p) in
+    add edited;
+    (* The functions added to Integer count where Integer.vex is imported. *)
+    let used f = (not (extends f)) || List.exists (fun (g, _) -> g = f) (imported edited) in
+    let others = List.filter (fun (f, p) -> used f && mine p && (add p; true)) files in
+    let all = edited :: List.map snd others in
+    let every of_file = List.concat_map of_file all in
+    {
+      edited;
+      modules = List.map (fun (f, p) -> (module_of p, name_of f)) files;
+      program =
+        with_built_in_types
+          {
+            edited with
+            platform = "console";
+            imports = List.map (fun n -> ("vex", n, no_pos)) importable;
+            unions = every (fun p -> p.unions);
+            types = every (fun p -> p.types);
+            contracts = every (fun p -> p.contracts);
+            funcs = every (fun p -> p.funcs);
+          };
+    }
+
+  (* Checks a program up to the cursor. A declaration with a mistake is left out, and the rest is checked
+     again: what is wrong elsewhere says nothing of the cursor. With [all], the one holding it too. *)
+  let rec reach ?(all = false) (p : program) tries =
+    let without (found : (pos * string) list) =
+      let wrong (first : pos) (last : pos) =
+        (all || not (holds_cursor (up_to first last)))
+        && List.exists (fun ((e : pos), _) -> e.file = first.file && (first.line, first.col) <= (e.line, e.col) && (e.line, e.col) <= (last.end_line, last.end_col)) found
+      in
+      (* A type, a union and a contract have no end: theirs is where the next declaration starts. *)
+      let starts =
+        List.map (fun (d : type_decl) -> d.tdpos) p.types @ List.map (fun (d : union_decl) -> d.upos) p.unions
+        @ List.map (fun c -> c.cpos) p.contracts @ List.map (fun (f : func) -> f.fpos) p.funcs
+      in
+      let ends (at : pos) =
+        List.fold_left
+          (fun (last : pos) (s : pos) ->
+            if s.file = at.file && (s.line, s.col) > (at.line, at.col) && (s.line, s.col) < (last.end_line, last.end_col) then { at with end_line = s.line; end_col = s.col - 1 }
+            else last)
+          { at with end_line = max_int; end_col = 0 } starts
+      in
+      let kept at = not (wrong at (ends at)) in
+      {
+        p with
+        types = List.filter (fun (d : type_decl) -> kept d.tdpos) p.types;
+        unions = List.filter (fun (d : union_decl) -> kept d.upos) p.unions;
+        contracts = List.filter (fun c -> kept c.cpos) p.contracts;
+        funcs = List.filter (fun (f : func) -> not (wrong f.fpos f.fend)) p.funcs;
+      }
+    in
+    let count (p : program) = List.length p.types + List.length p.unions + List.length p.contracts + List.length p.funcs in
+    let again found =
+      let smaller = without found in
+      if tries > 0 && count smaller < count p then reach ~all smaller (tries - 1)
+    in
+    match check p with
+    | (_ : checked) -> ()
+    | exception Compile_error (pos, m) -> again [ (pos, m) ]
+    | exception Compile_errors found -> again found
+    | exception Already_reported -> ()
+
+  (* The file with another name at the cursor, to know what the rest of it holds. *)
+  let parse_with name tokens = parse_around (Array.map (function Ident n, p when is_cursor n -> (Ident name, p) | token -> token) tokens)
+
+  (* The types and the contracts a file can name are found by checking it with a type at the cursor. *)
+  let context_with name path tokens =
+    match parse_with name tokens with
+    | None -> None
+    | Some p -> ( match reach ~all:true (gather path p).program 20 with () -> None | exception Not_reached ctx -> Some ctx)
+
+  (* ---------- What an editor gets ---------- *)
+
+  (* What is imported from a module: every built-in from vex, and the files of another one. *)
+  let importable_from around m = if m = "vex" then importable else List.filter_map (fun (m', n) -> if m' = m then Some n else None) around.modules
+
+  (* Where a name that this file does not have comes from. *)
+  let module_to_import around name =
+    let mine = declared_names around.edited in
+    if List.exists (fun (_, n, _) -> n = name) around.edited.imports || List.mem name mine then None
+    else
+      match List.find_opt (fun (_, n) -> n = name && not (List.mem_assoc n extensible)) around.modules with
+      | Some (m, _) -> Some m
+      | None -> if List.mem name importable then Some "vex" else None
+
+  (* The names of types in a code to write: not what follows a dot, nor what a place to fill is for. *)
+  let types_named ~after_dot (written : piece list) : string list =
+    let code = (if after_dot then "it." else "") ^ String.concat "" (List.map (function As_is s | To_fill s -> s | To_name _ -> "") written) in
+    match lex "" code with
+    | exception Compile_error _ -> []
+    | tokens ->
+        let names = ref [] in
+        Array.iteri
+          (fun i (t, _) ->
+            match t with
+            | Ident n when is_upper n.[0] && not (i > 0 && fst tokens.(i - 1) = Sym ".") && not (List.mem n !names) -> names := n :: !names
+            | _ -> ())
+          tokens;
+        List.rev !names
+
+  (* The imports to add, each group at its place, as the formatter writes them: from vex first, then from
+     the project, sorted, with a blank line around each group. Gives where each text goes: the start of a line. *)
+  let imports_to_add (src : string) (needed : (string * string) list) : (int * string) list =
+    let lines = String.split_on_char '\n' src in
+    let written (m, n) = sprintf "from %s import %s\n" m n in
+    let there =
+      List.concat
+        (List.mapi
+           (fun i l -> match String.split_on_char ' ' (String.trim l) with [ "from"; m; "import"; n ] -> [ (i + 1, (m, n)) ] | _ -> [])
+           lines)
+    in
+    let is_vex (m, _) = m = "vex" in
+    let split l = List.partition is_vex (List.sort_uniq compare l) in
+    let vex, project = split needed in
+    let vex_there, project_there = List.partition (fun (_, i) -> is_vex i) there in
+    let sorted_in group added =
+      let last = fst (List.nth group (List.length group - 1)) in
+      List.map (fun i -> ((match List.find_opt (fun (_, other) -> compare other i > 0) group with Some (line, _) -> line | None -> last + 1), written i)) added
+    in
+    let all added = String.concat "" (List.map written added) in
+    let header =
+      List.fold_left max 0 (List.mapi (fun i l -> if String.starts_with ~prefix:"platform " l || String.starts_with ~prefix:"module " l then i + 1 else 0) lines) + 1
+    in
+    let edits =
+      match (vex_there, project_there) with
+      | [], [] when needed = [] -> []
+      | [], [] ->
+          let groups = List.filter (fun g -> g <> "") [ all vex; all project ] in
+          [ (header, "\n" ^ String.concat "\n" groups) ]
+      | [], (line, _) :: _ -> (if vex = [] then [] else [ (line, all vex ^ "\n") ]) @ sorted_in project_there project
+      | _, [] -> sorted_in vex_there vex @ if project = [] then [] else [ (fst (List.nth vex_there (List.length vex_there - 1)) + 1, "\n" ^ all project) ]
+      | _ -> sorted_in vex_there vex @ sorted_in project_there project
+    in
+    (* Those that go to the same line are one edit, so an editor cannot change their order. *)
+    List.fold_left
+      (fun found (line, text) ->
+        match found with (l, before) :: rest when l = line -> (l, before ^ text) :: rest | _ -> (line, text) :: found)
+      [] edits
+    |> List.rev
+
+  let all_arms = "all arms"
+
+  (* What can be written, for what the compiler says is expected there. *)
+  let rec suggestions_for (t : typing) around tokens =
+    let arguments_left params given =
+      let argument (n, held, default) =
+        let shown = (match held with Some t -> ": " ^ show_ty t | None -> "") ^ match default with Some d -> " = " ^ d | None -> "" in
+        let written = [ As_is (n ^ " = "); To_fill (Option.value ~default:"" default) ] in
+        { name = n; takes = shown; gives = ""; kind = kind_argument; rank = (if default = None then 0 else 1); written }
+      in
+      List.map argument (List.filter (fun (n, _, _) -> not (List.mem n given)) params)
+    in
+    function
+    | Reached (ctx, env, tparams, there) ->
+        with_type_params tparams @@ fun () ->
+        let declarations = if (!cursor_pos).col = 1 then List.map (simple ~rank:2 kind_keyword) declaration_keywords else [] in
+        (match there with
+         | Member held -> members ctx env held
+         | Of_type (n, wanted) -> variants ctx n wanted @ functions_of_type ctx env n
+         | A_value wanted -> values ctx env wanted @ keywords_there (value_keywords ?wanted ctx @ if wanted = None then [ "Nothing"; "function"; "async" ] else [])
+         | An_argument e -> (
+             let given = List.filter_map (fun a -> if is_cursor a.arg_name then None else Some a.arg_name) in
+             (* What comes before the dot may be wrong: its type is enough. *)
+             let held = match e.desc with Method (x, _, _) -> on_value ctx env x | _ -> None in
+             let env = Option.fold ~none:env ~some:fst held in
+             let call args =
+               match e.desc with
+               | Call (n, _) -> Call (n, args)
+               | Construct (n, _) -> Construct (n, args)
+               | Static (n, m, _) -> Static (n, m, args)
+               | Method (x, m, _) -> Method ((if held = None then x else { x with desc = Var "it " }), m, args)
+               | desc -> desc
+             in
+             let others = match e.desc with Call (_, args) | Construct (_, args) | Static (_, _, args) | Method (_, _, args) -> given args | _ -> [] in
+             match signature_of ~declared:not_known ctx env call with
+             | Some s -> arguments_left s.params others
+             | None -> [])
+         | A_step -> values ctx env None @ keywords_there ("variable" :: "return" :: "yield" :: value_keywords ctx) @ declarations
+         | A_result wanted -> values ctx env (Some wanted) @ keywords_there ("again" :: value_keywords ~wanted ctx)
+         | A_shown_value -> List.filter_map (fun n -> Option.map (fun t -> simple ~gives:(show_ty t) kind_variable n) (Scope.find n env)) (Scope.names env)
+         | A_shown_field held -> List.filter (fun s -> s.kind = kind_field) (members ctx env held)
+         | An_arm (held, arms) ->
+             let after_dot = List.exists (fun (a : arm) -> match a.pattern with P_variant (_, v) -> is_cursor v | P_type _ -> false) arms in
+             if List.exists (fun (a : arm) -> match a.pattern with P_variant (n, _) -> is_cursor n | P_type _ -> false) arms then
+               (* A variant follows already: only its type is asked. *)
+               List.map (fun (pattern, _) -> List.hd (String.split_on_char '.' pattern)) (arms_left ctx env held [] ~after_dot:false)
+               |> List.sort_uniq compare |> List.map (simple kind_type)
+             else arms_there t (arms_left ctx env held arms ~after_dot) ~after_dot)
+    | Reached_argument (params, defaults, given) ->
+        arguments_left (List.map (fun (n, held) -> (n, held, List.assoc_opt n defaults)) params) given
+    | Cursor_on New_name -> []
+    | Cursor_on (Type_name tparams) -> (
+        match context_with "String" t.path tokens with
+        | Some ctx ->
+            let own (pos : pos) = not (built_in_pos pos) in
+            let declared =
+              List.filter_map (fun (d : type_decl) -> if own d.tdpos then Some (d.tdname, List.length d.tparams_decl) else None) around.program.types
+              @ List.filter_map (fun (d : union_decl) -> if own d.upos then Some (d.uname, List.length d.uparams) else None) around.program.unions
+              @ List.filter_map (fun c -> if own c.cpos then Some (c.cname, 0) else None) around.program.contracts
+            in
+            with_type_params tparams (fun () -> types ctx tparams ~declared)
+        | None -> [])
+    | Cursor_on Contract_name -> ( match context_with "Error" t.path tokens with Some ctx -> contracts ctx | None -> [])
+    | Cursor_on (Imported_name m) ->
+        let has n = List.exists (fun (m', n', _) -> m' = m && n' = n) around.edited.imports || List.mem n (declared_names around.edited) in
+        List.map (simple kind_type) (List.sort_uniq compare (List.filter (fun n -> not (has n)) (importable_from around m)))
+    | Cursor_on (Module_name before) ->
+        let next m =
+          let rec go = function [], part :: _ -> Some part | b :: before, part :: parts when b = part -> go (before, parts) | _ -> None in
+          go (before, String.split_on_char '.' m)
+        in
+        List.map (simple kind_module) (List.sort_uniq compare (List.filter_map next ("vex" :: List.map fst around.modules)))
+    | Cursor_on Declaration -> List.map (simple kind_keyword) declaration_keywords
+    | Cursor_on Held_value -> [ { (simple kind_argument "value") with written = [ As_is "value = "; To_fill "" ] } ]
+    | Cursor_on Own_type ->
+        let file = Filename.remove_extension (Filename.basename t.path) in
+        let own =
+          List.map (fun (d : type_decl) -> (d.tdname, List.map fst d.tparams_decl)) around.edited.types
+          @ List.filter_map (fun (d : union_decl) -> if d.variants = [] then None else Some (d.uname, [])) around.edited.unions
+          @ if List.mem_assoc file extensible then [ (file, []) ] else []
+        in
+        let whole (n, tparams) =
+          let on = sprintf "(%s: %s)" (snake_of n) (show_ty (T_user (n, List.map (fun p -> T_param p) tparams))) in
+          { (simple ~rank:0 kind_code on) with
+            written = [ As_is (on ^ " "); To_name "name"; As_is "(): "; To_name "Type"; As_is " {\n    return "; To_fill ""; As_is "\n}" ] }
+        in
+        (if next_character t.src t.after 1 = '.' then [] else List.map whole own) @ List.map (fun (n, _) -> simple kind_type n) own
+    | _ -> []
+
+  (* The arms left, one by one, after one suggestion that writes them all. *)
+  and arms_there (t : typing) left ~after_dot : suggestion list =
+    let written (pattern, binding) = [ As_is (pattern ^ binding ^ " -> "); To_fill "" ] in
+    let one ((pattern, binding) as arm) = { name = pattern; takes = binding; gives = ""; kind = kind_variant; rank = 1; written = written arm } in
+    (* Between { and } on one line, they go on lines of their own. *)
+    let start = match String.rindex_from_opt t.src (max 0 (t.first - 1)) '\n' with Some i when t.first > 0 -> i + 1 | _ -> 0 in
+    let alone = String.trim (String.sub t.src start (t.first - start)) = "" in
+    let closed = t.after < String.length t.src && next_character t.src t.after 1 = '}' && not (String.contains (String.sub t.src t.after (String.index_from t.src t.after '}' - t.after)) '\n') in
+    let margin = if alone then "" else "    " in
+    let rec lines = function
+      | [] -> []
+      | [ arm ] -> (As_is margin :: written arm) @ if closed then [ As_is "\n" ] else []
+      | arm :: rest -> (As_is margin :: written arm) @ (As_is "\n" :: lines rest)
+    in
+    let all = { name = all_arms; takes = ""; gives = String.concat ", " (List.map fst left); kind = kind_code; rank = 0; written = (if alone then [] else [ As_is "\n" ]) @ lines left } in
+    (if after_dot || List.length left < 2 then [] else [ all ]) @ List.map one left
+
+  (* ---------- The first line of an anonymous function ----------
+
+     function (|) is not a value yet, and the parser cannot say what is wanted there. The place of the whole
+     function can: the cursor is put there instead, and what the function must take and give is known. *)
+
+  type place_in_line =
+    | Param of int  (* the start of this parameter *)
+    | Param_type of int
+    | Result_type
+    | Elsewhere  (* before its parameters, after them, or before its body *)
+
+  (* What is written of the function, as places in the tokens: from the first one to before the other. *)
+  type first_line = {
+    from_token : int;
+    to_token : int;  (* with its body *)
+    with_body : bool;
+    written_ones : (int * int) list;  (* its parameters, the one being typed too *)
+    result_written : (int * int) option;
+    asked : place_in_line;
+  }
+
+  let first_line ({ src; first; after; _ } : typing) (tokens : (token * pos) array) : first_line option =
+    let count = Array.length tokens in
+    let holds i = i >= 0 && i < count && match fst tokens.(i) with Ident n -> is_cursor n | _ -> false in
+    (* The word at the cursor can be function itself. *)
+    let on_function = String.sub src first (after - first) = "function" in
+    let tok i = if i < 0 || i >= count then Eof else if on_function && holds i then Ident "function" else fst tokens.(i) in
+    let at i = holds i && not on_function in
+    (* After the bracket that closes the one before i. *)
+    let rec after_close i =
+      match tok i with
+      | Eof -> i
+      | Sym (")" | "]" | "}") -> i + 1
+      | Sym ("(" | "[" | "{") -> after_close (after_close (i + 1))
+      | _ -> after_close (i + 1)
+    in
+    let rec after_type i =
+      match tok i with
+      | Ident "async" -> after_type (i + 1)
+      | Ident "function" when tok (i + 1) = Sym "(" ->
+          let j = after_close (i + 2) in
+          if tok j = Sym ":" then after_type (j + 1) else j
+      | Ident _ when tok (i + 1) = Sym "<" -> after_held (i + 2)
+      | Ident _ -> i + 1
+      | _ -> i
+    and after_held i = match tok i with Sym ">" -> i + 1 | Sym "," -> after_held (i + 1) | Ident _ -> after_held (after_type i) | _ -> i in
+    (* The ) after function (| may close a call around it, when a bracket is still open at the end of what
+       holds the cursor: a declaration, or a statement of the program. *)
+    let is_closed c =
+      let starts i = match tokens.(i) with Sym (")" | "]" | "}" | ">"), _ -> false | _, (p : pos) -> p.col = 1 in
+      let rec first i = if i = 0 || starts i then i else first (i - 1) in
+      let rec opened i total =
+        if i >= count || (i > c && starts i) then total
+        else opened (i + 1) (match tok i with Sym "(" -> total + 1 | Sym ")" -> total - 1 | _ -> total)
+      in
+      opened (first c) 0 <= 0
+    in
+    let read c start =
+      let asked = ref None in
+      let found place = asked := Some place in
+      let past i = if at i then (found Elsewhere; i + 1) else i in
+      let line ?(with_body = false) ?result written_ones to_token =
+        Option.map (fun asked -> { from_token = start; to_token; with_body; written_ones; result_written = result; asked }) !asked
+      in
+      let body ?result written_ones i =
+        if tok i = Sym "{" then line ~with_body:true ?result written_ones (after_close (i + 1)) else line ?result written_ones i
+      in
+      let i = past (if tok start = Ident "async" then start + 1 else start) in
+      if tok i <> Ident "function" then line [] i
+      else
+        let () = if holds i then found Elsewhere in
+        let i = past (i + 1) in
+        if tok i <> Sym "(" then line [] i
+        else
+          let rec params first i found =
+            let ended () = List.rev (if i > first then (first, i) :: found else found) in
+            match tok i with
+            | Sym ")" | Eof -> (ended (), i)
+            | _ when at (i - 1) && not (is_closed c) -> (ended (), i - 1)
+            | Sym "," -> params (i + 1) (i + 1) ((first, i) :: found)
+            | Sym "<" -> params first (after_held (i + 1)) found
+            | Sym ("(" | "[" | "{") -> params first (after_close (i + 1)) found
+            | _ -> params first (i + 1) found
+          in
+          let written_ones, i = params (i + 1) (i + 1) [] in
+          List.iteri
+            (fun n (first, _) -> if c = first then found (Param n) else if c = first + 2 && tok (first + 1) = Sym ":" then found (Param_type n))
+            written_ones;
+          if at (i - 1) && not (is_closed c) then line written_ones i
+          else
+            let i = past (i + 1) in
+            if tok i <> Sym ":" then body written_ones i
+            else begin
+              if at (i + 1) then found Result_type;
+              let after = after_type (i + 1) in
+              body ~result:(i + 1, after) written_ones (past after)
+            end
+    in
+    let is_value start =
+      (match tok start with Ident "async" -> tok (start + 1) = Ident "function" || at (start + 1) | Ident "function" -> true | _ -> false)
+      && match tok (start - 1) with Sym ("=" | "(" | "[" | "->") | Ident ("return" | "yield") -> true | _ -> false
+    in
+    let rec cursor i = if i >= count then None else if holds i then Some i else cursor (i + 1) in
+    let rec before c start = if start < 0 then None else match if is_value start then read c start else None with Some l -> Some l | None -> before c (start - 1) in
+    Option.bind (cursor 0) (fun c -> before c c)
+
+  (* What the function of this line must take and give, with what is around it. *)
+  let wanted_function path tokens (line : first_line) =
+    let there = snd tokens.(line.from_token) and before = !cursor_pos in
+    let tokens =
+      Array.concat
+        [ Array.sub tokens 0 line.from_token; [| (Ident !cursor_name, there) |]; Array.sub tokens line.to_token (Array.length tokens - line.to_token) ]
+    in
+    cursor_pos := there;
+    Fun.protect ~finally:(fun () -> cursor_pos := before) @@ fun () ->
+    match parse_around tokens with
+    | None | (exception Cursor_on _) -> None
+    | Some p -> (
+        let around = gather path p in
+        match reach around.program 20 with
+        | exception Reached (_, env, tparams, A_value (Some (T_func (is_async, params, ret)))) -> Some (around, env, tparams, (is_async, params, ret))
+        | () | (exception (Reached _ | Reached_argument _ | Not_reached _ | Cursor_on _)) -> None)
+
+  (* What to write there, each with what it replaces when it is not only the word at the cursor. *)
+  let for_first_line (t : typing) tokens (line : first_line) env (is_async, params, ret) =
+    (* Where the tokens are in the file: they were read with the name of the cursor in it. *)
+    let typed = String.sub t.src 0 t.first ^ !cursor_name ^ String.sub t.src t.after (String.length t.src - t.after) in
+    let place line col =
+      let rec start i line = if line = 1 then i else start (String.index_from typed i '\n' + 1) (line - 1) in
+      let i = start 0 line + col - 1 in
+      if i <= t.first then i else i - String.length !cursor_name + (t.after - t.first)
+    in
+    let starts i = let p = snd tokens.(i) in place p.line p.col and ends i = let p = snd tokens.(i) in place p.end_line p.end_col in
+    let text (first, after) = String.sub t.src (starts first) (ends (after - 1) - starts first) in
+    let is_whole (first, after) = after > first + 2 && fst tokens.(first + 1) = Sym ":" in
+    let own = match line.asked with Param n -> Some n | _ -> None in
+    let kept = List.filter_map (fun x -> x) (List.mapi (fun n l -> if is_whole l && own <> Some n then Some (n, text l) else None) line.written_ones) in
+    let first = starts line.from_token and after = ends (line.to_token - 1) in
+    let is_one_line = not (String.contains (String.sub t.src first (after - first)) '\n') in
+    let whole =
+      if line.with_body || not is_one_line then []
+      else [ (written_function ~kept ?kept_result:(Option.map text line.result_written) env is_async params ret, Some (first, after)) ]
+    in
+    let some written = { (simple kind_variable (plain written)) with written } in
+    let alone =
+      match line.asked with
+      | Param n when n < List.length params ->
+          let is_last = n = List.length line.written_ones - 1 in
+          let left = List.filteri (fun i _ -> i = n || (i > n && is_last)) (written_params env params) in
+          [ (some (separated left), None) ]
+      | Elsewhere when line.with_body && line.result_written = None && line.written_ones <> [] -> [ (some (As_is ": " :: written_as ret), None) ]
+      | _ -> []
+    in
+    whole @ alone
+
+  (* The first line of a file that has none yet. *)
+  let headers = List.map (simple kind_keyword) [ "platform console"; "module" ]
+
+  (* What can be written at a place of a file, the best first, and the word that it replaces. The file and
+     its project say which imports a name needs, except on a line that imports, which adds no other. *)
+  let suggest path src at : typing * around option * (suggestion * (int * int) option) list =
+    let t = typing_at path src at in
+    let saved = !todos in
+    Fun.protect ~finally:(fun () -> cursor_name := ""; todos := saved; errors := []; forget ()) @@ fun () ->
+    let at_word = List.map (fun s -> (s, None)) in
+    match if in_number t then None else tokens_there t with
+    | None -> (t, None, [])
+    | Some _ when String.trim (String.sub src 0 t.first) = "" -> (t, None, at_word headers)
+    | Some tokens -> (
+        let answer around there = (Some around, List.stable_sort (fun a b -> compare a.rank b.rank) (suggestions_for t around tokens there)) in
+        let usual () =
+          match parse_around tokens with
+          | None -> (None, [])
+          | Some p -> (
+              let around = gather path p in
+              match reach around.program 20 with
+              | () | (exception Not_reached _) -> (None, [])
+              | exception ((Reached _ | Reached_argument _ | Cursor_on _) as there) -> answer around there)
+          | exception (Cursor_on on as there) -> (
+              let importing = match on with Imported_name _ | Module_name _ -> true | _ -> false in
+              match parse_with (if importing then !cursor_name ^ "_" else "String") tokens with
+              | None -> (None, [])
+              | Some p ->
+                  let around, found = answer (gather path p) there in
+                  ((if importing then None else around), found))
+        in
+        let line = first_line t tokens in
+        match (line, Option.bind line (wanted_function path tokens)) with
+        | Some line, Some (around, env, tparams, ((_, params, ret) as wanted)) -> (
+            with_type_params tparams @@ fun () ->
+            let of_type = match line.asked with Param_type n -> Option.map snd (List.nth_opt params n) | Result_type -> Some ret | _ -> None in
+            match (line.asked, of_type) with
+            | (Param _ | Elsewhere), _ -> (t, Some around, for_first_line t tokens line env wanted)
+            | (Param_type _ | Result_type), Some held when held <> not_known ->
+                (* The type wanted there is the first one. *)
+                let around, others = usual () in
+                let first = { (simple kind_type (show_ty held)) with written = written_as held } in
+                (t, around, at_word (first :: List.filter (fun s -> s.name <> first.name) others))
+            | _ ->
+                let around, found = usual () in
+                (t, around, at_word found))
+        | _ ->
+            let around, found = usual () in
+            (t, around, at_word found))
+end
 
 (* ---------- Formatting ---------- *)
 
@@ -15641,7 +17135,6 @@ let fs_try ~not_found f =
   try Ok (fs_opening f) with
   | Sys_error m -> Error (fs_error ~not_found m)
   | Unix.Unix_error (e, _, _) -> Error (fs_error ~not_found (Unix.error_message e))
-let fs_is_directory p = try Sys.is_directory p with Sys_error _ -> false
 
 let fs_read p =
   if fs_is_directory p then Error "NotAFileError"
@@ -15780,17 +17273,6 @@ let fs_writer_add oc text =
 (* A file there is not a folder. *)
 let fs_directory_error p m =
   if Sys.file_exists p && not (fs_is_directory p) then "NotADirectoryError" else fs_error ~not_found:"DirectoryNotFoundError" m
-
-(* What an entry of a folder is, a link not followed, except to know whether it leads to a
-   folder: one that leads nowhere is a file. A Unix_error when the system cannot tell. *)
-let fs_entry p =
-  match (Unix.lstat p).Unix.st_kind with
-  | Unix.S_DIR -> `Folder
-  | Unix.S_LNK -> if fs_is_directory p then `Link_to_folder else `File
-  | Unix.S_REG | Unix.S_CHR | Unix.S_BLK | Unix.S_FIFO | Unix.S_SOCK -> `File
-  | exception Unix.Unix_error (Unix.ENOENT, _, _) -> `File
-  (* The playground's files, in memory, have no links. *)
-  | exception Failure _ -> if fs_is_directory p then `Folder else `File
 
 (* The files of a folder, sorted by path; with recursive, those of the folders inside it,
    found like in the C runtime. A link to a folder is left out and never entered. *)
@@ -20703,54 +22185,12 @@ let diagnostic (src : string) ((pos : pos), message) =
      ]
     @ if fade then [ ("tags", J_arr [ num 1 ]) ] else [])
 
-(* The first line that starts with [prefix], without it. *)
-let line_after prefix (src : string) =
-  List.find_map
-    (fun l ->
-      let p = String.length prefix in
-      if String.length l > p && String.sub l 0 p = prefix then Some (String.trim (String.sub l p (String.length l - p)))
-      else None)
-    (String.split_on_char '\n' src)
-
-(* The programs a file is checked through: itself when it is a program without a module,
-   or every program of its project, found in the project's folder and those below it, not
-   through links to folders, like files(recursive = Boolean.True). What cannot be read is
-   left out. *)
+(* The programs a file is checked through: itself when it is a program without a module, or every program
+   of its project. *)
 let programs_for (path : string) (src : string) =
   match line_after "module " src with
   | None -> if line_after "platform " src <> None then [ path ] else []
-  | Some m ->
-      let depth = List.length (String.split_on_char '.' m) - 1 in
-      let root = ref (Filename.dirname path) in
-      for _ = 1 to depth do root := Filename.dirname !root done;
-      let found = ref [] in
-      let rec scan dir =
-        match Sys.readdir dir with
-        | exception Sys_error _ -> ()
-        | entries ->
-            Array.sort compare entries;
-            Array.iter
-              (fun e ->
-                let p = Filename.concat dir e in
-                if e <> "" && e.[0] <> '.' && e <> "node_modules" then
-                  match fs_entry p with
-                  | `Folder -> scan p
-                  | `File when Filename.check_suffix e ".vex" -> (
-                      match read_file p with
-                      | src when line_after "platform " src <> None && line_after "module " src <> None -> found := p :: !found
-                      | _ -> ()
-                      | exception Sys_error _ -> ())
-                  | `File | `Link_to_folder -> ()
-                  | exception Unix.Unix_error _ -> ())
-              entries
-      in
-      scan !root;
-      let open_programs =
-        Hashtbl.fold (fun p s acc -> if String.length p > String.length !root && String.sub p 0 (String.length !root) = !root
-                                      && line_after "platform " s <> None && not (List.mem p !found) then p :: acc else acc)
-          open_documents []
-      in
-      List.rev !found @ open_programs
+  | Some m -> vex_files (project_folder path m) (fun src -> line_after "platform " src <> None && line_after "module " src <> None)
 
 (* Every error of one program, and the files it read. *)
 let check_program (main : string) : (pos * string) list * string list =
@@ -20900,6 +22340,110 @@ let lsp_format (path : string) =
       | _ -> todos := saved; J_arr []
       | exception _ -> todos := saved; J_arr [])
 
+(* ---------- Suggestions, for an editor ---------- *)
+
+(* What the editor can do with a suggestion, as it said when it started. *)
+let has_snippets = ref false
+let has_label_details = ref false
+
+(* The bytes before a place of a file, whose lines and columns count from 0, in UTF-16 units. *)
+let offset_of (src : string) (place : json) =
+  let number k = match member k place with J_num n -> max 0 (int_of_float n) | _ -> 0 in
+  let rec line_start i = function
+    | 0 -> i
+    | n -> ( match String.index_from_opt src i '\n' with Some j -> line_start (j + 1) (n - 1) | None -> String.length src)
+  in
+  let start = line_start 0 (number "line") in
+  let stop = match String.index_from_opt src start '\n' with Some j -> j | None -> String.length src in
+  let rec go i units =
+    if i >= stop || units <= 0 then min i stop
+    else
+      let d = String.get_utf_8_uchar src i in
+      go (i + Uchar.utf_decode_length d) (units - if Uchar.to_int (Uchar.utf_decode_uchar d) > 0xFFFF then 2 else 1)
+  in
+  go start (number "character")
+
+(* A text to write, with its places to fill when the editor has them. *)
+let inserted (written : Suggest.piece list) =
+  let open Suggest in
+  let plain = String.concat "" (List.map (function As_is s | To_fill s | To_name s -> s) written) in
+  if not (!has_snippets && List.exists (function To_fill _ | To_name _ -> true | As_is _ -> false) written) then (plain, false)
+  else
+    let escaped s = String.concat "" (List.map (function ('$' | '}' | '\\') as c -> sprintf "\\%c" c | c -> String.make 1 c) (List.of_seq (String.to_seq s))) in
+    let place = ref 0 and named = Hashtbl.create 4 in
+    let next () = incr place; !place in
+    let one = function
+      | As_is s -> escaped s
+      | To_fill "" -> sprintf "$%d" (next ())
+      | To_fill s -> sprintf "${%d:%s}" (next ()) (escaped s)
+      | To_name s ->
+          if not (Hashtbl.mem named s) then Hashtbl.add named s (next ());
+          sprintf "${%d:%s}" (Hashtbl.find named s) (escaped s)
+    in
+    (String.concat "" (List.map one written), true)
+
+(* The answer to textDocument/completion. *)
+let lsp_suggest (path : string) (params : json) =
+  let open Suggest in
+  let open At_cursor in
+  let src = try read_file path with Sys_error _ -> "" in
+  let { first; after; _ }, around, found =
+    try suggest path src (offset_of src (member "position" params)) with
+    (* An editor asks at each letter: a mistake of the compiler must not close it. *)
+    | Stack_overflow | Not_found | Failure _ | Invalid_argument _ | Assert_failure _ | Match_failure _ | Sys_error _ | Compile_error _ | Compile_errors _ | Already_reported
+    | Cursor_on _ | Reached _ | Reached_argument _ | Not_reached _ ->
+        ({ path; src; first = 0; after = 0 }, None, [])
+  in
+  let lines = String.split_on_char '\n' src in
+  let place at =
+    let before = String.sub src 0 at in
+    let line = List.length (String.split_on_char '\n' before) in
+    let start = match String.rindex_opt before '\n' with Some i -> i + 1 | None -> 0 in
+    place_in lines line (at - start + 1)
+  in
+  let range_of first after = J_obj [ ("start", place first); ("end", place after) ] in
+  let range = range_of first after in
+  let next = next_character src after 1 in
+  let last_line = List.length lines in
+  let import (line, text) =
+    (* After the last line, when it has no line break. *)
+    let at, text = if line > last_line then (place_in lines last_line (String.length (List.nth lines (last_line - 1)) + 1), "\n" ^ text) else (place_in lines line 1, text) in
+    J_obj [ ("range", J_obj [ ("start", at); ("end", at) ]); ("newText", J_str text) ]
+  in
+  let one i ((s : Suggest.suggestion), over) =
+    let written =
+      if s.kind = kind_argument then
+        if next = '=' then [ As_is s.name ]
+        else
+          (* After a comma, a space, and before another argument, a comma. *)
+          ((if first > 0 && src.[first - 1] = ',' then [ As_is " " ] else []) @ s.written) @ if is_word next then [ As_is ", " ] else []
+      else if List.mem next [ '('; '<' ] && s.kind <> kind_code && s.kind <> kind_keyword then [ As_is s.name ]
+      else s.written
+    in
+    let text, is_snippet = inserted written in
+    let needed = match around with Some a when s.kind <> kind_argument || s.written <> [] -> List.filter_map (fun n -> Option.map (fun m -> (m, n)) (module_to_import a n)) (types_named ~after_dot:(first > 0 && src.[first - 1] = '.') written) | _ -> [] in
+    let many_lines = String.contains text '\n' in
+    J_obj
+      ([ ("label", J_str s.name) ]
+      @ (if s.takes = "" && s.gives = "" then []
+         else if !has_label_details then [ ("labelDetails", J_obj ((if s.takes = "" then [] else [ ("detail", J_str s.takes) ]) @ if s.gives = "" then [] else [ ("description", J_str s.gives) ])) ]
+         else [ ("detail", J_str (s.takes ^ (if s.takes <> "" && s.gives <> "" then ": " else "") ^ s.gives)) ])
+      (* Found by the name of any arm too, like "Res" for Result.Ok. *)
+      @ (if s.name = At_cursor.all_arms then [ ("filterText", J_str (s.name ^ " " ^ s.gives)) ]
+         else if s.kind = kind_code && s.name = "function" then
+           (* By what is written, async too, and after what it replaces. *)
+           let before = match over with Some (start, _) -> String.sub src start (first - start) | None -> "" in
+           [ ("filterText", J_str (before ^ List.hd (String.split_on_char '\n' (plain s.written)))) ]
+         else [])
+      @ [ ("kind", num s.kind); ("sortText", J_str (sprintf "%04d" i)) ]
+      @ (if is_snippet then [ ("insertTextFormat", num 2) ] else [])
+      @ (if many_lines then [ ("insertTextMode", num 2) ] else [])
+      @ [ ("textEdit", J_obj [ ("range", (match over with Some (first, after) -> range_of first after | None -> range)); ("newText", J_str text) ]) ]
+      @ match imports_to_add src needed with [] -> [] | edits -> [ ("additionalTextEdits", J_arr (List.map import edits)) ])
+  in
+  (* When what is written changes, the editor sorts these by itself, and asks again after a dot. *)
+  J_obj [ ("isIncomplete", J_bool false); ("items", J_arr (List.mapi one found)) ]
+
 let lsp () =
   set_binary_mode_in stdin true;
   set_binary_mode_out stdout true;
@@ -20918,6 +22462,9 @@ let lsp () =
         let id = member "id" message and params = member "params" message in
         (match json_string (member "method" message) with
          | "initialize" ->
+             let item = List.fold_left (fun j k -> member k j) params [ "capabilities"; "textDocument"; "completion"; "completionItem" ] in
+             has_snippets := member "snippetSupport" item = J_bool true;
+             has_label_details := member "labelDetailsSupport" item = J_bool true;
              reply id
                (J_obj
                   [
@@ -20927,6 +22474,7 @@ let lsp () =
                           ("textDocumentSync", J_obj [ ("openClose", J_bool true); ("change", num 1); ("save", J_bool true) ]);
                           ("documentFormattingProvider", J_bool true);
                           ("inlayHintProvider", J_bool true);
+                          ("completionProvider", J_obj [ ("triggerCharacters", J_arr (List.map (fun c -> J_str c) [ "."; "("; ","; "{" ])) ]);
                         ] );
                     ("serverInfo", J_obj [ ("name", J_str "vexc") ]);
                   ])
@@ -20949,6 +22497,7 @@ let lsp () =
              Hashtbl.remove open_documents path;
              lsp_check path
          | "textDocument/formatting" -> reply id (lsp_format (document params))
+         | "textDocument/completion" -> reply id (lsp_suggest (document params) params)
          | "textDocument/inlayHint" -> reply id (lsp_left_out (document params) (member "range" params))
          | _ when id <> J_null ->
              lsp_send

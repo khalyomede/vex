@@ -1,0 +1,70 @@
+== after a type made with a wrong argument
+platform console
+
+return match await HttpServer(port = 80).ser|
+== with nothing given
+platform console
+
+return match await HttpServer().ser|
+== the arguments of the next call
+platform console
+
+return match await HttpServer(port = 80).serve(|)
+== a value for one of them (1 shown)
+platform console
+
+return match await HttpServer(port = 80).serve(until = |)
+== the arms of a match on it
+platform console
+
+return match await HttpServer(port = 80).serve(until = Stop.on_signal(), handler = 3) {
+    |
+}
+== inside such an arm
+platform console
+
+type Page {
+    number: Integer
+}
+
+function (page: Page) saved(at: Integer): Result<Page, OverflowError> {
+    return Result.Ok(value = page)
+}
+
+return match Page(number = 1).saved(at = "no") {
+    Result.Ok(page: Page) -> page.|
+    Result.Error -> 1
+}
+== after several calls, each with a mistake
+platform console
+
+type Page {
+    number: Integer
+}
+
+function (page: Page) next(by: Integer): Page {
+    return page
+}
+
+variable page: Page = Page(number = "a").next(by = "b").|
+== a type parameter is known from an argument that is right
+platform console
+
+type Box<T> {
+    item: T
+    size: Integer
+}
+
+variable box: Integer = Box(item = Boolean.True, size = "b").|
+== a list with a wrong item (2 shown)
+platform console
+
+variable numbers: List<Integer> = [1, "a"].|
+== a function that does not exist
+platform console
+
+variable page: Integer = missing(a = 1).|
+== a call that is not awaited has no functions
+platform console
+
+variable slept: Integer = Clock.sleep(duration = 3).|

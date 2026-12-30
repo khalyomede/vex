@@ -1,7 +1,7 @@
 {
   "name": "vex",
   "displayName": "Vex",
-  "description": "Vex for VS Code: highlighting, every error as you type, the default values that a call leaves out, and formatting, from the Vex compiler's language server.",
+  "description": "Vex for VS Code: highlighting, every error as you type, autocomplete, the default values that a call leaves out, and formatting, from the Vex compiler's language server.",
   "version": "0.3.0",
   "publisher": "vex-lang",
   "engines": {
@@ -21,6 +21,7 @@
     "syntax",
     "highlighting",
     "language server",
+    "autocomplete",
     "formatter"
   ],
   "contributes": {
@@ -57,14 +58,16 @@
         "vex.command": {
           "type": "string",
           "default": "vexc",
-          "markdownDescription": "The command that runs the Vex compiler, which the extension starts with `--lsp` after it, for errors as you type and formatting. The shell runs it in the workspace's first folder, and `${workspaceFolder}` stands for that folder.\n\n- `vexc` when it is on your `PATH`, or where it is, like `/usr/local/bin/vexc`.\n- With Docker Compose, from the Vex repository: `docker compose -f /path/to/vex/docker-compose.yml run --rm -T -v \"${workspaceFolder}:${workspaceFolder}\" ocaml`."
+          "markdownDescription": "The command that runs the Vex compiler, which the extension starts with `--lsp` after it, for errors as you type, autocomplete and formatting. The shell runs it in the workspace's first folder, and `${workspaceFolder}` stands for that folder.\n\n- `vexc` when it is on your `PATH`, or where it is, like `/usr/local/bin/vexc`.\n- With Docker Compose, from the Vex repository: `docker compose -f /path/to/vex/docker-compose.yml run --rm -T -v \"${workspaceFolder}:${workspaceFolder}\" ocaml`."
         }
       }
     },
     "configurationDefaults": {
       "[vex]": {
         "editor.formatOnSave": true,
-        "editor.inlayHints.maximumLength": 0
+        "editor.inlayHints.enabled": "offUnlessPressed",
+        "editor.inlayHints.maximumLength": 0,
+        "editor.wordBasedSuggestions": "off"
       }
     }
   }

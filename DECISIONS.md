@@ -54,7 +54,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
   - only the functions that are new in 0.4: two rules to learn, for functions that look the same;
   - `parse_json`: what it reads is data from elsewhere, and a value known in advance is written `Book(title = "Dune")`;
   - the functions of the program: only their `new` runs while compiling.
-- **Default values** (2026-12-30), for a field or a parameter: `size: Integer = 20`, in [their spec](spec/0013-default-values.md). A default is written in the code, and is checked while compiling where it is declared. The call does not show it, so the editor does, in gray, and the message about a missing argument lists what can be left out. Leaving a default out and writing it always give the same thing, also the same type.
+- **Default values** (2026-12-30), for a field or a parameter: `size: Integer = 20`, in [their spec](spec/0013-default-values.md). A default is written in the code, and is checked while compiling where it is declared. The call does not show it, so the editor does, in gray, while `Ctrl+Option` or `Ctrl+Alt` is held, and the message about a missing argument lists what can be left out. Refused after trying it: always showing them in the editor, since a call like `HttpServer(port = ...)` then holds more gray text than code. Leaving a default out and writing it always give the same thing, also the same type.
   - `Duration.forever()`, `Tls.system()`, `String.line_break()`, `String.tab()` and `String.carriage_return()` can be a default, since they always give the same value. They are still calls: a `new` that takes one gives a `Result`, whether the call writes it or not. One exception, older than default values: an `HttpRequest` or a `WebSocketRequest` that leaves out its `tls` counts as written in the code, and one that writes `tls = Tls.system()` does not.
   - The name in JSON, in a column or in a form comes after the default: `first_name: String = "Ada" json "firstName"`. One order, so one way to write it.
   - Refused: any other call, like `Clock.now()`, and another parameter: the call would hide that a function runs, or what a value depends on.
@@ -482,6 +482,12 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 - **`vexc --run`, compiled programs and the playground give the same output and exit code.** One interpreter runs programs and checks constructors (2026-12-25).
 - **`vexc --run` waits with `select`**, so it holds about 1,000 connections (2026-12-21). It is for trying programs. Compiled ones use epoll or kqueue.
 - **The language server is the compiler** (2026-12-19), with `vexc --lsp`, never a second implementation.
+- **Autocomplete asks the checker** (2026-12-30): the name at the cursor is replaced by one that the file does not have, and the checker stops when it meets it, knowing what is expected there. Even the arguments of a built-in come from checking a call of it, so a new one is suggested with nothing to add. Refused: a list of the built-ins and their functions, written a second time for the editor.
+- **What a suggestion writes** (2026-12-30):
+  - A function writes its call with the arguments it needs. Those with a default are left out, as the editor can show them in gray. Inside the call, they are suggested with their default, like `size = 20`, so anyone can choose to change them or to leave them.
+  - A name that is not imported is suggested too, and choosing it adds its import. The import is in the code, so nothing is hidden.
+  - All the arms missing in a `match` are one suggestion. Each one is also suggested alone.
+  - A function shows its signature only. Its text comes with hover, which is next, then going to a declaration.
 - **Only OCaml 5.5 and newer** (2026-12-25). Vex 1.0 will come ready built, so only the project itself builds the source.
 
 - **Built-in types can be written in Vex** (2026-12-29), in `src/library`, a file for each one. A program that imports one is checked with them, as if they were its own, so C, `--run` and the playground do the same with nothing more to write. The compiler only adds what needs the fields of a type. The types that only the library uses have a name with a `_`, which no program can declare: `SqlPart` stays free for yours. Refused: writing them in C and in OCaml, twice the work for each function.

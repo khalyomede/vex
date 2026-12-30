@@ -1,0 +1,42 @@
+== a function above is not finished
+page.nu|
+  number -> Integer | number
+  equals(value: Page) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()
+== a type is wrong
+book.|
+  pages -> Integer | pages
+  equals(value: Book) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()
+== a text is never closed
+book.|
+  pages -> Integer | pages
+  equals(value: Book) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()
+== the line before is wrong
+book.|
+  pages -> Integer | pages
+  equals(value: Book) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()
+== another argument is wrong
+variable other: Book = Book(pages = "one", title = book.|)
+  pages -> Integer | pages
+  title -> String | title
+  equals(value: Book) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()
+== what holds the cursor is wrong before it
+variable total: Integer = missing.plus(value = [1, book.|])
+  pages -> Integer | pages
+  equals(value: Book) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()
+== the function has no type yet
+return book.|
+  pages -> Integer | pages
+  equals(value: Book) -> Boolean | equals(value = $1)
+  to_json() -> String | to_json()
+== nothing follows the cursor
+return match book.|
+  pages -> Integer | pages
+  equals(value: Book) -> Boolean | equals(value = $1)
+  half() -> Integer | half()
+  to_json() -> String | to_json()

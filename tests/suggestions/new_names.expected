@@ -1,0 +1,25 @@
+== a variable
+variable na|
+  (nothing)
+== a parameter
+function (page: Page) resized(si|): Page {
+  (nothing)
+== a field
+nu|
+  (nothing)
+== a type
+type Pa| {
+  (nothing)
+== what an arm names
+Maybe.Some(va|) -> Nothing
+  (nothing)
+== a value that must be written in the code
+variable path: Path = Path(value = |)
+  (nothing)
+== a number
+variable size: Integer = 1|
+  (nothing)
+== the first line of a file
+|
+  platform console | platform console
+  module | module

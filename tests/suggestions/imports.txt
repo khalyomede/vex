@@ -1,0 +1,48 @@
+== the first import (1 shown)
+platform console
+
+variable now: Boolean = |
+== at its place among the others (1 shown)
+platform console
+
+from vex import Assert
+from vex import Integer
+
+variable now: Boolean = |
+== after the last one (1 shown)
+platform console
+
+from vex import Assert
+
+variable now: Boolean = |
+== two at once, in two places (1 shown)
+platform console
+
+from vex import List
+
+variable words: List<String> = ["a"]
+match words.first() {|}
+== only what is missing (1 shown)
+platform console
+
+from vex import Integer
+from vex import List
+
+variable numbers: List<Integer> = [1].filter(with = |)
+== what a default names is imported too
+platform console
+
+type Wait {
+    limit: Duration = Duration(value = 1, unit = DurationUnit.Hours)
+}
+
+variable wait: Wait = Wait(|)
+== an import itself adds no other (2 shown)
+platform console
+
+from vex import AccessDeniedError
+from vex import |
+== where an import comes from
+platform console
+
+from |

@@ -1,0 +1,38 @@
+== every argument left, with its default
+variable page: Page = Page(|)
+  number: Integer | number = $1
+  size: Integer = 20 | size = ${1:20}
+  title: String = "a new page" | title = ${1:"a new page"}
+== after a comma, a space is written too
+variable page: Page = Page(number = 1,|)
+  size: Integer = 20 |  size = ${1:20}
+== before another argument, a comma is
+variable page: Page = Page(| size = 3)
+  number: Integer | number = $1, 
+== with = written already, only the name
+variable page: Page = Page(number = 1, si| = 3)
+  size: Integer = 20 | size
+== of a function of a list
+variable total: Integer = [1, 2].aggregate(|)
+  start: ... | start = $1
+  with: function (item: Integer, total: ...): ... | with = $1
+== of a function of a type
+variable tls: Result<Tls, InvalidCertificateError> = Tls.trusting(|)
+  certificates: String | certificates = $1
+== of a server, all with a default but one
+variable server: HttpServer = HttpServer(|)
+  port: Port | port = $1
+  max_connections: Integer = 1000 | max_connections = ${1:1000}
+  max_body_size: FileSize = FileSize(value = 1, unit = FileSizeUnit.MegaBytes) | max_body_size = ${1:FileSize(value = 1, unit = FileSizeUnit.MegaBytes)} + 1: \nfrom vex import FileSize\nfrom vex import FileSizeUnit\n
+  header_timeout: Duration = Duration(value = 30, unit = DurationUnit.Seconds) | header_timeout = ${1:Duration(value = 30, unit = DurationUnit.Seconds)} + 1: \nfrom vex import Duration\nfrom vex import DurationUnit\n
+  stop_timeout: Duration = Duration(value = 30, unit = DurationUnit.Seconds) | stop_timeout = ${1:Duration(value = 30, unit = DurationUnit.Seconds)} + 1: \nfrom vex import Duration\nfrom vex import DurationUnit\n
+== of a function with type parameters
+books.order_by(|)
+  column: SqlColumn<Book, Field, Value> | column = $1
+  direction: SqlDirection | direction = $1
+== the value of a variant
+variable found: Maybe<Integer> = Maybe.Some(|)
+  value | value = $1
+== nothing left
+variable page: Page = Page(number = 1, |)
+  (nothing)

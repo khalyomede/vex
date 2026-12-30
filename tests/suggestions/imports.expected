@@ -1,0 +1,31 @@
+== the first import (1 shown)
+variable now: Boolean = |
+  Boolean.True | Boolean.True + 1: \nfrom vex import Boolean\n
+  ...
+== at its place among the others (1 shown)
+variable now: Boolean = |
+  Boolean.True | Boolean.True + 3: from vex import Boolean\n
+  ...
+== after the last one (1 shown)
+variable now: Boolean = |
+  Boolean.True | Boolean.True + 3: from vex import Boolean\n
+  ...
+== two at once, in two places (1 shown)
+match words.first() {|}
+  all arms -> Maybe.Some, Maybe.None | \n    Maybe.Some(value: String) -> $1\n    Maybe.None -> $2\n + 3: from vex import Maybe\nfrom vex import String\n
+  ...
+== only what is missing (1 shown)
+variable numbers: List<Integer> = [1].filter(with = |)
+  function -> function (item: Integer): Boolean | function (item: Integer): Boolean {\n    return $1\n\} + 2: from vex import Boolean\n
+  ...
+== what a default names is imported too
+variable wait: Wait = Wait(|)
+  limit: Duration = Duration(value = 1, unit = DurationUnit.Hours) | limit = ${1:Duration(value = 1, unit = DurationUnit.Hours)} + 1: \nfrom vex import Duration\nfrom vex import DurationUnit\n
+== an import itself adds no other (2 shown)
+from vex import |
+  AddressError | AddressError
+  Assert | Assert
+  ...
+== where an import comes from
+from |
+  vex | vex

@@ -1,0 +1,96 @@
+== a text is wanted: the variables that hold one come first (5 shown)
+platform console
+
+variable size: Integer = 1
+variable title: String = "Dune"
+variable book: String = |
+== a value of the program (3 shown)
+platform console
+
+type Page {
+    number: Integer
+}
+
+variable page: Page = |
+== the variants of an enumerable (4 shown)
+platform console
+
+variable direction: SqlDirection = |
+== a Maybe (4 shown)
+platform console
+
+variable found: Maybe<Integer> = |
+== a type that implements the contract (3 shown)
+platform console
+
+contract Shape {
+    area(): Integer
+}
+
+type Square implements Shape {
+    side: Integer
+}
+
+function (square: Square) area(): Integer {
+    return square.side
+}
+
+variable shape: Shape = |
+== a function given to filter (2 shown)
+platform console
+
+type Book {
+    pages: Integer
+}
+
+variable books: List<Book> = [Book(pages = 1)]
+variable long: List<Book> = books.filter(with = |)
+== a function given to map: its result is chosen (1 shown)
+platform console
+
+variable numbers: List<Integer> = [1].map(with = |)
+== a function given to aggregate (1 shown)
+platform console
+
+variable total: Integer = [1].aggregate(start = 0, with = |)
+== the handler of a server (1 shown)
+platform console
+
+variable served: Result<Nothing, ServeError> = await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = |)
+== a step of the program (12 shown)
+platform console
+
+variable size: Integer = 1
+|
+== what a function returns (4 shown)
+platform console
+
+type Page {
+    number: Integer
+}
+
+function (page: Page) doubled(times: Integer): Integer {
+    return |
+}
+== a new value, from its fields (2 shown)
+platform console
+
+type Page {
+    number: Integer
+}
+
+function Page.new(number: Integer): Page {
+    return |
+}
+== a default (2 shown)
+platform console
+
+type Page {
+    number: Integer
+    title: String = |
+}
+== after await, in an argument (2 shown)
+platform console
+
+variable name: String = "Ada"
+variable shown: Result<Nothing, OutputError> = await Output.log(message = |)

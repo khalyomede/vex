@@ -1,0 +1,37 @@
+== every arm at once, on lines of their own
+match found {|}
+  all arms -> Maybe.Some, Maybe.None | \n    Maybe.Some(value: String) -> $1\n    Maybe.None -> $2\n + 1: \nfrom vex import Maybe\nfrom vex import String\n
+  Maybe.Some(value: String) | Maybe.Some(value: String) -> $1 + 1: \nfrom vex import Maybe\nfrom vex import String\n
+  Maybe.None | Maybe.None -> $1 + 1: \nfrom vex import Maybe\n
+== the arms on a line of its own
+|
+  all arms -> Maybe.Some, Maybe.None | Maybe.Some(value: String) -> $1\nMaybe.None -> $2 + 1: \nfrom vex import Maybe\nfrom vex import String\n
+  Maybe.Some(value: String) | Maybe.Some(value: String) -> $1 + 1: \nfrom vex import Maybe\nfrom vex import String\n
+  Maybe.None | Maybe.None -> $1 + 1: \nfrom vex import Maybe\n
+== the arms left
+|
+  all arms -> Color.Green, Color.Blue | Color.Green -> $1\nColor.Blue -> $2
+  Color.Green | Color.Green -> $1
+  Color.Blue | Color.Blue -> $1
+== after the type
+Color.|
+  Green | Green -> $1
+  Blue | Blue -> $1
+== the types of a union, and names that are free
+|
+  all arms -> Result.Ok, Result.Error | Result.Ok(book: Book) -> $1\nResult.Error(error_2: FindError) -> $2 + 1: \nfrom vex import Result\n
+  Result.Ok(book: Book) | Result.Ok(book: Book) -> $1 + 1: \nfrom vex import Result\n
+  Result.Error(error_2: FindError) | Result.Error(error_2: FindError) -> $1 + 1: \nfrom vex import Result\n
+== the types of the union in the arm of an error
+|
+  all arms -> NotFoundError, OverflowError | NotFoundError -> $1\nOverflowError -> $2 + 1: \nfrom vex import OverflowError\n
+  NotFoundError | NotFoundError -> $1
+  OverflowError | OverflowError -> $1 + 1: \nfrom vex import OverflowError\n
+== no arm is left
+|
+  (nothing)
+== a match that is not closed
+|
+  all arms -> Maybe.Some, Maybe.None | Maybe.Some(value: String) -> $1\nMaybe.None -> $2 + 1: \nfrom vex import Maybe\nfrom vex import String\n
+  Maybe.Some(value: String) | Maybe.Some(value: String) -> $1 + 1: \nfrom vex import Maybe\nfrom vex import String\n
+  Maybe.None | Maybe.None -> $1 + 1: \nfrom vex import Maybe\n

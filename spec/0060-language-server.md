@@ -12,11 +12,8 @@ The editor shows errors and formats. It does not answer the question asked most:
 
 - The type and the documentation of a value or a function, on hover.
 - Going to where a name is declared.
-- Completion.
 - How to set it up in Neovim, Zed and Helix.
 
 The documentation of your own code is the comment above it, written with `//` like any other, without its `// @todo` lines. That of a built-in is the one of the README, so it is written once.
 
-## Questions
-
-1. **In which order?** Suggestion: hover, then going to a declaration, then completion, from the easiest to the hardest. Completion has to understand code that is not finished, so it needs [0016](0016-every-syntax-error.md).
+[Autocomplete](0074-autocomplete.md) came first, on 2026-12-30: it finds the type of any value, which hover needs too. Hover is next, then going to a declaration.

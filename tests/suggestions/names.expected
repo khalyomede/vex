@@ -1,0 +1,88 @@
+== a text is wanted: the variables that hold one come first (5 shown)
+variable book: String = |
+  title -> String | title
+  size -> Integer | size
+  match | match
+  await | await
+  Assert | Assert + 1: \nfrom vex import Assert\n
+  ...
+== a value of the program (3 shown)
+variable page: Page = |
+  Page(number: Integer) | Page(number = $1)
+  match | match
+  await | await
+  ...
+== the variants of an enumerable (4 shown)
+variable direction: SqlDirection = |
+  SqlDirection.Ascending | SqlDirection.Ascending + 1: \nfrom vex import SqlDirection\n
+  SqlDirection.Descending | SqlDirection.Descending + 1: \nfrom vex import SqlDirection\n
+  match | match
+  await | await
+  ...
+== a Maybe (4 shown)
+variable found: Maybe<Integer> = |
+  Maybe.Some(value: Integer) | Maybe.Some(value = $1) + 1: \nfrom vex import Maybe\n
+  Maybe.None | Maybe.None + 1: \nfrom vex import Maybe\n
+  match | match
+  await | await
+  ...
+== a type that implements the contract (3 shown)
+variable shape: Shape = |
+  Square(side: Integer) | Square(side = $1)
+  match | match
+  await | await
+  ...
+== a function given to filter (2 shown)
+variable long: List<Book> = books.filter(with = |)
+  function -> function (item: Book): Boolean | function (book: Book): Boolean {\n    return $1\n\} + 1: \nfrom vex import Boolean\n
+  books -> List<Book> | books
+  ...
+== a function given to map: its result is chosen (1 shown)
+variable numbers: List<Integer> = [1].map(with = |)
+  function -> function (item: Integer): ... | function (item: Integer): ${1:Type} {\n    return $2\n\} + 1: \nfrom vex import Integer\n
+  ...
+== a function given to aggregate (1 shown)
+variable total: Integer = [1].aggregate(start = 0, with = |)
+  function -> function (item: Integer, total: ...): ... | function (item: Integer, total: ${1:Type}): ${1:Type} {\n    return $2\n\} + 1: \nfrom vex import Integer\n
+  ...
+== the handler of a server (1 shown)
+variable served: Result<Nothing, ServeError> = await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = |)
+  function -> async function (request: HttpRequest): HttpResponse | async function (request: HttpRequest): HttpResponse {\n    return $1\n\} + 1: \nfrom vex import HttpRequest\nfrom vex import HttpResponse\n
+  ...
+== a step of the program (12 shown)
+|
+  size -> Integer | size
+  variable | variable
+  return | return
+  yield | yield
+  match | match
+  await | await
+  spawn | spawn
+  Assert | Assert + 1: \nfrom vex import Assert\n
+  Base64Format | Base64Format + 1: \nfrom vex import Base64Format\n
+  Boolean | Boolean + 1: \nfrom vex import Boolean\n
+  ByteOrder | ByteOrder + 1: \nfrom vex import ByteOrder\n
+  Bytes(value) | Bytes(value = $1) + 1: \nfrom vex import Bytes\n
+  ...
+== what a function returns (4 shown)
+return |
+  times -> Integer | times
+  page -> Page | page
+  again | again
+  match | match
+  ...
+== a new value, from its fields (2 shown)
+return |
+  Page(number: Integer) | Page { number = $1 \}
+  number -> Integer | number
+  ...
+== a default (2 shown)
+title: String = |
+  match | match
+  Assert | Assert + 1: \nfrom vex import Assert\n
+  ...
+== after await, in an argument (2 shown)
+variable shown: Result<Nothing, OutputError> = await Output.log(message = |)
+  name -> String | name
+  match | match
+  ...

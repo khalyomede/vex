@@ -46,7 +46,7 @@ variable found: List<Book> = library.find(text = "Dune")
 
 A default is a value that the call does not show. Three things keep it visible:
 
-- the editor shows it in gray in the call: `library.find(text = "Dune", only_available = Boolean.False)`;
+- the editor shows it in gray in the call, while `Ctrl+Option` or `Ctrl+Alt` is held: `library.find(text = "Dune", only_available = Boolean.False)`;
 - when an argument with no default is missing, the message lists those that have one, with their values;
 - a built-in only gets a default when it is what people expect without looking.
 
