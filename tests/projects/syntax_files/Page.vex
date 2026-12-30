@@ -1,0 +1,8 @@
+module app
+
+from vex import Integer
+
+// Read, but not checked: this type does not exist.
+type Page {
+    number: Integr
+}

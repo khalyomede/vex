@@ -1,3 +1,8 @@
 y2_unqualified.vex:5:3
 The variant 'Some' must be qualified. Write 'Maybe.Some'.
+
+y2_unqualified.vex:6:3
+The variant 'None' must be qualified. Write 'Maybe.None'.
+
+2 errors.
 (does not compile)

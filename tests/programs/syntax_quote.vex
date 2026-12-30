@@ -1,0 +1,41 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+function (name: String) greeting(): String {
+    variable end: String = name.concat(value = "!)
+
+    return "Hello ${end}"
+}
+
+// Only its last quote: each word would be a mistake.
+function (name: String) longer_greeting(): String {
+    return Hello ${name}, how are you?"
+}
+
+function (name: String) card(): String {
+    return """
+        Name: ${name}
+      Age: unknown
+        Town: ${}
+        """
+}
+
+function (name: String) letter(): String {
+    return name.concat(value =
+        Dear ${name},
+        {see you} soon!
+        """)
+}
+
+function (count: Integer) doubled(): Integer {
+    return 2
+}
+
+return match await Output.log(message = "Anna".greeting()) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

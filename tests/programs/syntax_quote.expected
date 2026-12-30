@@ -1,0 +1,14 @@
+syntax_quote.vex:9:48
+This text is never closed. Add a closing " on the same line.
+
+syntax_quote.vex:16:39
+This text is never closed. Add a closing " on the same line.
+
+syntax_quote.vex:22:7
+This line starts left of the closing """, which sets the margin: every line starts with its 8 spaces.
+
+syntax_quote.vex:31:9
+This """ ends a multi-line text that nothing starts. Write """ at the end of the line before the text.
+
+4 errors.
+(does not compile)

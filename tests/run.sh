@@ -92,6 +92,9 @@
 #                                  within 10 seconds, about ten times what they need, so work
 #                                  that grows too fast fails. One named nested_... is deeply
 #                                  nested, and only given to vexc --lsp, which says so
+#   tests/cut_short.expected       the programs of tests/programs that end in _ok, each cut at 3
+#                                  places: vexc must read what is left to its end ("cut short").
+#                                  tools/checks/syntax.py breaks them in many more ways
 #   tests/tls                      connections made safe by TLS: a server that plays each case,
 #                                  asked from C on the runtime vexc writes, then from OCaml on
 #                                  the tasks of vexc --run, which must print the same, then by
@@ -543,6 +546,26 @@ for dir in "$root"/tests/runtime/*/; do
   copied "$dir" "$work/c_$name"
   check "runtime $name" "$root/tests/runtime/$name.expected" "$work/c_$name" test.c runtime
 done
+
+# cut_short <folder> <file>: the programs of the tests, each cut at 3 places, as while it is typed. vexc reads
+# what is left to its end, and says what is wrong or nothing: it never crashes, and never goes on forever.
+cut_short() {
+  cd "$1" || return
+  for file in "$root"/tests/programs/*_ok.vex; do
+    size=$(wc -c < "$file")
+    for quarter in 1 2 3; do
+      head -c $((size * quarter / 4)) "$file" > cut.vex
+      out=$(timeout 10 vexc --format cut.vex 2>&1)
+      code=$?
+      case "$code $out" in
+        *unexpectedly*|*xception*|[2-9]*|1[0-9]*) echo "$(basename "$file"), cut at $quarter/4: exit $code"; echo "$out" ;;
+      esac
+    done
+  done
+  echo "Every program was read to its end."
+}
+mkdir "$work/cut_short"
+check "cut short" "$root/tests/cut_short.expected" "$work/cut_short" cut.vex cut_short
 
 # runtime_files <folder> <file>: what the C compiler says of the runtime's files, only read.
 # Each includes the one before it, so the last one reads them all; there are two last ones,

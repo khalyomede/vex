@@ -1,0 +1,32 @@
+platform console
+
+from vex import Integer
+
+// 25 mistakes: the first 20 are shown, then how many are left.
+variable count_1 Integer = 1
+variable count_2 Integer = 2
+variable count_3 Integer = 3
+variable count_4 Integer = 4
+variable count_5 Integer = 5
+variable count_6 Integer = 6
+variable count_7 Integer = 7
+variable count_8 Integer = 8
+variable count_9 Integer = 9
+variable count_10 Integer = 10
+variable count_11 Integer = 11
+variable count_12 Integer = 12
+variable count_13 Integer = 13
+variable count_14 Integer = 14
+variable count_15 Integer = 15
+variable count_16 Integer = 16
+variable count_17 Integer = 17
+variable count_18 Integer = 18
+variable count_19 Integer = 19
+variable count_20 Integer = 20
+variable count_21 Integer = 21
+variable count_22 Integer = 22
+variable count_23 Integer = 23
+variable count_24 Integer = 24
+variable count_25 Integer = 25
+
+return 0

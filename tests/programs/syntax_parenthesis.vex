@@ -1,0 +1,21 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+function (name: String) greeting(): String {
+    variable end: String = name.concat(value = "!"
+
+    return "Hello ${end}"
+}
+
+function (count: Integer) doubled(): Integer {
+    return 2
+}
+
+return match await Output.log(message = "Anna".greeting()) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

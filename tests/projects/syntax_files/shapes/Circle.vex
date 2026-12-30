@@ -1,0 +1,12 @@
+module app.shapes
+
+from vex import Integer
+from vex import String
+
+type Circle {
+    radius: Integer
+}
+
+function (circle: Circle) name(): String {
+    return "circle
+}

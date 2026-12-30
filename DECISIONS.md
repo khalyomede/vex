@@ -482,6 +482,12 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 - **`vexc --run`, compiled programs and the playground give the same output and exit code.** One interpreter runs programs and checks constructors (2026-12-25).
 - **`vexc --run` waits with `select`**, so it holds about 1,000 connections (2026-12-21). It is for trying programs. Compiled ones use epoll or kqueue.
 - **The language server is the compiler** (2026-12-19), with `vexc --lsp`, never a second implementation.
+- **Every syntax error at once, each one once** (2026-12-30). One mistake gives one message: showing fewer errors is better than showing a wrong one.
+  - After a mistake, the compiler leaves out the smallest part that holds it: a statement, an arm, a field, an argument or an item of a list. The lines show where it ends, as they are indented. When the brackets around it are then not closed as they should, the whole declaration is left out, up to the next line that starts one.
+  - An error that can come from the one before it is not shown.
+  - A bracket that is never closed is shown where it opens.
+  - 20 errors are shown for each file at most, then how many are left out: a file that is not Vex could give hundreds.
+  - Refused: checking the types when a file has a syntax error. What was left out would give wrong errors everywhere it is used.
 - **Autocomplete asks the checker** (2026-12-30): the name at the cursor is replaced by one that the file does not have, and the checker stops when it meets it, knowing what is expected there. Even the arguments of a built-in come from checking a call of it, so a new one is suggested with nothing to add. Refused: a list of the built-ins and their functions, written a second time for the editor.
 - **What a suggestion writes** (2026-12-30):
   - A function writes its call with the arguments it needs. Those with a default are left out, as the editor can show them in gray. Inside the call, they are suggested with their default, like `size = 20`, so anyone can choose to change them or to leave them.

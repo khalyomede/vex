@@ -1,0 +1,17 @@
+syntax_other_languages.vex:7:1
+Unexpected character '/'.
+
+syntax_other_languages.vex:11:37
+Unexpected character '+'.
+
+syntax_other_languages.vex:13:17
+Unexpected character ';'.
+
+syntax_other_languages.vex:17:18
+Unexpected character '%'.
+
+syntax_other_languages.vex:20:42
+Inside "${...}" write a variable, or its fields, like ${name} or ${error.value}, then close it with }.
+
+5 errors.
+(does not compile)

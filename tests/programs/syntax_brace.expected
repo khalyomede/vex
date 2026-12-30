@@ -1,0 +1,3 @@
+syntax_brace.vex:10:51
+This '{' is never closed. Add its '}'.
+(does not compile)

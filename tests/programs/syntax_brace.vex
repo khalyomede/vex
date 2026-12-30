@@ -1,0 +1,26 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Output
+from vex import Result
+from vex import String
+
+function (count: Integer) described(): String {
+    return match count.is_greater_than(value = 1) {
+        Boolean.True -> "many"
+        Boolean.False -> "few"
+}
+
+function (count: Integer) doubled(): Integer {
+    return 2
+}
+
+type Book {
+    title: String
+}
+
+return match await Output.log(message = 3.described()) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

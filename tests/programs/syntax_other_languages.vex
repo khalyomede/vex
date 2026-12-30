@@ -1,0 +1,23 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import Result
+
+/*
+ * What other languages have: a comment like this one, operators and semicolons.
+ */
+function (count: Integer) doubled(): Integer {
+    variable twice: Integer = count + count + 0;
+
+    return twice; // Twice as much
+}
+
+function (count: Integer) larger(): Integer {
+    return count % 2
+}
+
+return match await Output.log(message = "${2.doubled()}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

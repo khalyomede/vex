@@ -1,0 +1,77 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from Vex import Boolean
+from vex import Integer
+from vex import Nothing
+from vex import Result
+from vex import String
+from vex import Test
+
+// Each mistake is shown, and only once: what is around it is still read.
+type Book {
+    title String
+    pages: Integer
+    author: = String
+    year: Integer
+}
+
+union Reading {
+    Book,
+    Integer
+}
+
+contract Priced {
+    price() Integer
+    name(): String
+}
+
+function (book: Book) longer(than: Integer): Boolean {
+    variable pages Integer = book.pages
+    variable limit: Integer = than
+
+    return pages.is_greater_than(value limit)
+}
+
+// The first line is wrong, and so is a step.
+function (book: Book) half() {
+    return book.pages.divided_by(value = )
+}
+
+function (book: Book) shown(is_long: Boolean): String {
+    return match is_long {
+        Boolean.True -> "long"
+        Boolean.False - "short"
+    }
+}
+
+function (book: Book) is_long(): Boolean {
+    return match book.longer(than = 300) {
+        Boolean.True -> {
+            variable is_long: Boolean Boolean.True
+
+            yield is_long
+        }
+        Boolean.False -> return Boolean.False
+    }
+}
+
+// Its types are not checked: this text is not an Integer.
+variable count: Integer = "three"
+
+variable books: List<Book> = [
+    Book(title = "Dune", pages = 412),
+    Book(title: "Emma", pages = 474),
+    Book(title = "Ulysses", pages = 730)
+    Book(title = "Candide", pages = 94),
+]
+
+return await Test.run(tests = [
+    Test(name = "one", run = function () Result<Nothing, AssertionError> {
+        return Result.Ok
+    }),
+    Test(name = "two", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(actual = 2, expected 2)
+    }),
+])

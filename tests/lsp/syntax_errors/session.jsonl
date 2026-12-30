@@ -1,0 +1,8 @@
+{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"processId": null, "rootUri": "file://ROOT", "capabilities": {}}}
+{"jsonrpc": "2.0", "method": "initialized", "params": {}}
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/main.vex", "languageId": "vex", "version": 1, "text": "platform console\n\nfrom vex import Integer\n\nfunction (count: Integer) doubled(): Integer {\n    variable twice Integer = count\n\n    return count.multiplied_by(value = )\n}\n\nvariable name: Integer = \"a text\n\nreturn 0\n"}}}
+{"jsonrpc": "2.0", "id": 2, "method": "textDocument/formatting", "params": {"textDocument": {"uri": "file://ROOT/main.vex"}, "options": {"tabSize": 4, "insertSpaces": true}}}
+{"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {"textDocument": {"uri": "file://ROOT/main.vex", "version": 2}, "contentChanges": [{"text": "platform console\n\nfrom vex import Integer\n\nfunction (count: Integer) doubled(): Integer {\n    return count\n}\n\nvariable name: Integer = \"a text\"\n\nreturn 0\n"}]}}
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/Book.vex", "languageId": "vex", "version": 1, "text": "module app\n\nfrom vex import Integer\n\ntype Book {\n    pages Integer\n}\n\nfunction (book: Book) half(): Integer {\n    return book.pages.\n}\n"}}}
+{"jsonrpc": "2.0", "id": 9, "method": "shutdown"}
+{"jsonrpc": "2.0", "method": "exit"}

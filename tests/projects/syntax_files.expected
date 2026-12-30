@@ -1,0 +1,17 @@
+Book.vex:7:11
+The field "pages" needs a type. Write: pages: Type
+
+Book.vex:13:1
+Expected a name but found '}'.
+
+main.vex:4:17
+There is no file Absent.vex, so Absent cannot be imported from app.
+
+main.vex:10:16
+A variable needs a type. Write: variable count: Type = ...
+
+shapes/Circle.vex:11:12
+This text is never closed. Add a closing " on the same line.
+
+5 errors.
+(does not compile)
