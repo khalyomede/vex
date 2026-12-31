@@ -1,0 +1,13 @@
+platform console
+
+from vex import Integer as Whole
+from vex import Output as Screen
+from vex import Result
+
+variable count: Whole = 3
+variable wrong: Whole = "a"
+
+return match await Screen.log(message = "${count}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

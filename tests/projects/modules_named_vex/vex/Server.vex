@@ -1,0 +1,7 @@
+module vex
+
+from vex import String
+
+type Server {
+    name: String
+}

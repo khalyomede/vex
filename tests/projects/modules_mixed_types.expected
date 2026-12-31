@@ -1,0 +1,15 @@
+main.vex:10:43
+Expected acme.http.Server, but this is McpServer.
+
+main.vex:11:29
+Expected McpServer, but this is acme.http.Server.
+
+main.vex:12:26
+McpServer has no field "port". Its fields are: name.
+
+main.vex:13:31
+McpServer has no function "start". To add one, write:
+function Server.start(...): Type { ... }
+
+4 errors.
+(does not compile)

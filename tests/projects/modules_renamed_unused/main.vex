@@ -1,0 +1,7 @@
+platform console
+
+from vex import Integer as Whole
+
+from acme.http import Server as WebServer
+
+return 0

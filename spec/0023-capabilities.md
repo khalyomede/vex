@@ -3,6 +3,7 @@
 - **Version**: later
 - **Status**: outline
 - **Needs**: nothing
+- **Blocks**: perhaps [0051](0051-packages.md), see question 2
 
 ## Why
 

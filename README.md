@@ -449,6 +449,7 @@ Words like `match` and `try`, and type parameters like `T`, show nothing. As for
 - [Generics](#generics)
 - [Error handling](#error-handling)
 - [Modules and imports](#modules-and-imports)
+  - [Two types with the same name](#two-types-with-the-same-name)
 - [Documenting your code](#documenting-your-code)
 - [Testing](#testing)
 - [Where values live](#where-values-live)
@@ -638,7 +639,7 @@ trim_trailing_whitespace = true
 Every program starts by saying where it runs, with its platform. The platform decides what the program can use: a console program can print to the output with `Output`, and gives an exit code when it ends.
 
 - `platform console` starts a **program**: a file you compile and run. It ends with `return` and an exit code between `0` and `255`, where `0` means success.
-- `module app` starts a **module** instead: a file that a program imports. See [Modules and imports](#modules-and-imports).
+- `module` starts a file that a program imports instead, like `module geography` for a file of the folder `geography`. See [Modules and imports](#modules-and-imports).
 
 The smallest program does nothing, and succeeds.
 
@@ -3598,7 +3599,7 @@ variable shouted: String = greeting.shout()
 
 They can have [type parameters](#generics) of their own, like any function.
 
-In a project, they go in a file named after the type, like `String.vex`: see [Modules and imports](#modules-and-imports).
+In a project, they go in a file named after the type, like `text/String.vex`: see [Modules and imports](#modules-and-imports).
 
 [Back to Functions](#functions)
 
@@ -5159,26 +5160,32 @@ The last three are made of these errors:
 
 ### Modules and imports
 
-A larger program is split into files: the program, and its modules. Each module holds one thing, a type, an enumerable, a union or a contract, with its functions, and is named after it. Here is the [places](examples/places) example:
+A larger program is split into files: the program, and its modules. Each file of a module holds one thing, a type, an enumerable, a union or a contract, with its functions, and is named after it. Here is the [places](examples/places) example:
 
 <!-- skip -->
 ```text
 places/
 ├── main.vex                    the program
-├── Place.vex                   a type, with its functions
-├── PlaceError.vex              a union
-└── geography/
-    ├── Longitude.vex           a type, with its functions
-    ├── Longitude_test.vex      its tests
-    └── OutOfBoundError.vex     an error
+├── geography/
+│   ├── Longitude.vex           a type, with its functions
+│   ├── Longitude_test.vex      its tests
+│   └── OutOfBoundError.vex     an error
+└── place/
+    ├── Place.vex               a type, with its functions
+    └── PlaceError.vex          a union
 ```
 
-The project's folder is the one holding the program, here `places/`: its name does not matter. Every other file of the project starts with `module app`. A folder is a part of the module, so `geography/Longitude.vex` starts with `module app.geography`.
+**A module is a folder.** `from geography import Longitude` is the file `geography/Longitude.vex`, from the folder of the program. Each dot is one more folder: `from geography.units import Degree` is `geography/units/Degree.vex`.
+
+- **A file in a folder starts with `module`** and the path of this folder, like `module geography.units`. When they differ, it does not compile.
+- **A program next to these folders has no `module` line.** A program in a folder, like a [test](#testing), has both lines.
+- **A module is always in a folder**, even in a program of two files. Next to the program, there are only other programs.
+- **`vex` is the only name that a folder cannot have** there, since the built-ins come from it.
 
 <!-- skip -->
 ```typescript
 // geography/OutOfBoundError.vex
-module app.geography
+module geography
 
 from vex import Error
 from vex import Float
@@ -5193,16 +5200,16 @@ function (error: OutOfBoundError) message(): String {
 }
 ```
 
-Another file imports it by its name. The program, too, says `module app` when it imports from the project.
+Another file imports it by its name, even one of the same folder:
 
 <!-- skip -->
 ```typescript
-// PlaceError.vex
-module app
+// place/PlaceError.vex
+module place
 
 from vex import OutputError
 
-from app.geography import OutOfBoundError
+from geography import OutOfBoundError
 
 union PlaceError {
   OutOfBoundError
@@ -5213,9 +5220,48 @@ union PlaceError {
 > [!NOTE]
 > The compiler refuses an import that is never used, so the top of a file is always the exact list of what it depends on.
 
-Your own functions on a built-in type, like `String`, go in a file named after it, like `String.vex`, which holds only them. A file that uses them imports it from the project, `from app import String`, instead of from `vex`.
+Your own functions on a built-in type, like `String`, go in a file named after it, like `text/String.vex`, which holds only them. A file that uses them imports it from this folder, `from text import String`, instead of from `vex`.
 
 [Back to Documentation](#documentation)
+
+#### Two types with the same name
+
+Two folders can each have a `Server`. To use both in one file, give another name to one of them, with `as`:
+
+<!-- skip -->
+```typescript
+from acme.http import Server
+from claude.mcp import Server as McpServer
+
+variable web: Server = Server(port = 8080)
+variable tools: McpServer = McpServer.start()
+```
+
+- **The new name is only for this file**, and it is the only one that the type has there. The errors of this file use it too.
+- **It works everywhere the name is written**: in types like `List<McpServer>`, in calls, and in the arms of a `match`.
+- **Two imports with the same name do not compile**: the message proposes `as`.
+- **Any import can have another name**, even when nothing has the same one.
+- **What your program prints does not change.** The error of a wrong JSON still says `Server`.
+
+A built-in can have another name too:
+
+```typescript
+from vex import Integer
+from vex import Random as VexRandom
+from vex import Result
+
+variable face: Integer = match VexRandom.integer(minimum = 1, maximum = 6) {
+  Result.Ok(value: Integer) -> value
+  Result.Error -> 1
+}
+```
+
+There are two limits:
+
+- **Nothing you declare can have the name of a built-in**, like `Url` or `Random`, even when you never import it. `Url` is then the same thing in every program.
+- **The functions added to a built-in type keep its name.** `from text import String` gives the built-in `String`, with your functions.
+
+[Back to Modules and imports](#modules-and-imports)
 
 ### Documenting your code
 
@@ -5277,14 +5323,14 @@ A test's function returns the errors it can fail with: `Result<Nothing, Assertio
 ```typescript
 // geography/Longitude_test.vex
 platform console
-module app.geography
+module geography
 
 from vex import Assert
 from vex import AssertionError
 from vex import Nothing
 from vex import Result
 from vex import Test
-from app.geography import Longitude
+from geography import Longitude
 
 return await Test.run(tests = [
   Test(name = "keeps a valid longitude", run = function (): Result<Nothing, AssertionError> {
@@ -14398,18 +14444,17 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 36. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
 37. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
 38. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-39. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-40. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-41. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-42. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-43. [ ] [JSON Lines](spec/0055-json-lines.md)
-44. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-45. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-46. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-47. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-48. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-49. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-50. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-51. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+39. [ ] [Packages](spec/0051-packages.md): the code of others in `vex_packages`, with `vex package install`, `remove`, `tree` and `why`
+40. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+41. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+42. [ ] [JSON Lines](spec/0055-json-lines.md)
+43. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+44. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+45. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+46. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+47. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+48. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+49. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+50. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

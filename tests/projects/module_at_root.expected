@@ -1,0 +1,4 @@
+main.vex:7:17
+There is no file app/Place.vex, so Place cannot be imported from app.
+Place.vex is at the root of the project, which only holds programs. Move it to the folder app.
+(does not compile)

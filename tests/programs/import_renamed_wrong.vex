@@ -1,0 +1,19 @@
+platform console
+
+from vex import Boolean as Boolean
+from vex import Decimal as money
+from vex import Duration as Url
+from vex import Float as Row
+from vex import Integer as Whole
+from vex import List as Whole
+from vex import Random as VexRandom
+from vex import String as Text
+
+type Row {
+    count: Integer
+    text: Text
+}
+
+variable drawn: Text = Random.integer(minimum = 1, maximum = 2)
+
+return 0

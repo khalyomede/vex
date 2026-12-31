@@ -1,0 +1,46 @@
+Formatted main.vex
+Formatted acme/http/Server.vex
+exit 0
+== ./acme/http/Server.vex
+module acme.http
+
+from vex import List
+
+from claude.mcp import Server as McpServer
+
+type Server {
+    as: List<McpServer>
+}
+== ./claude/mcp/Server.vex
+module claude.mcp
+
+from claude.mcp import State
+
+type Server {
+    state: State
+}
+== ./claude/mcp/State.vex
+module claude.mcp
+
+enumerable State {
+    Idle
+    Busy
+}
+== ./main.vex
+platform console
+
+from vex import List as Items
+from vex import Output as Screen
+from vex import Result
+
+from acme.http import Server as WebServer
+from claude.mcp import Server as McpServer
+from claude.mcp import State
+
+variable servers: Items<McpServer> = [McpServer(state = State.Idle)]
+variable web: WebServer = WebServer(as = servers)
+
+return match await Screen.log(message = "a") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

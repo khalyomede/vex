@@ -1,0 +1,29 @@
+platform console
+
+from vex import Integer
+from vex import String
+
+// None of these is imported here, and all are refused: their names belong to the built-ins.
+type Random {
+    size: Integer
+}
+
+enumerable Clock {
+    Day
+    Night
+}
+
+union Output {
+    Random
+    Clock
+}
+
+contract Input {
+    text(): String
+}
+
+type Url<T> {
+    value: T
+}
+
+return 0

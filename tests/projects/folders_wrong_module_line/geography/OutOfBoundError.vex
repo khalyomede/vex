@@ -1,4 +1,4 @@
-module app.places
+module places
 
 type OutOfBoundError implements Error {
   value: Float

@@ -1,0 +1,10 @@
+module app
+
+from vex import OutputError
+
+from geography import OutOfBoundError
+
+union PlaceError {
+    OutOfBoundError
+    OutputError
+}

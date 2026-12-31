@@ -196,13 +196,12 @@
    TcpConnectError, TcpError, and OutputError: a built-in
    union of DiskFullError, BrokenPipeError and the other output errors. The errors of
    files and folders (file_errors), like FileNotFoundError, and their unions (file_unions).
-   Projects: the program (platform console, module app) imports its other files with
-   "from app import Name"; each of them starts with "module app" and declares one thing,
-   named like the file. A folder is a part of the module: geography/Longitude.vex says
-   "module app.geography" and is imported "from app.geography import Longitude".
+   Projects: a module is a folder. geography/Longitude.vex says "module geography", declares one
+   thing, named like the file, and is imported "from geography import Longitude", or "from geography
+   import Longitude as Degrees" to call it otherwise. Two folders can declare the same name.
    Integer.vex (or Float, Decimal, Symbol, String, Boolean) adds functions to that built-in type and holds
-   only them; "from app import Integer" gives the built-in with them. A file sees only the
-   functions of the files it imports, and each is declared once in the project.
+   only them; "from numbers import Integer" gives the built-in with them. A file sees only the
+   functions of the files it imports.
    Tests are programs next to what they test (Longitude_test.vex), built with Test,
    Assert and Test.run, which prints each result and gives the exit code.
    Error is a contract, never a type: a value is always a precise error or a union of
@@ -338,13 +337,96 @@ let found_in (pairs : (string * 'a) list) : string -> 'a option =
     let table = List.fold_left (fun table (name, x) -> if Names.mem name table then table else Names.add name x table) Names.empty pairs in
     fun name -> Names.find_opt name table
 
+(* ---------- What each file calls a type ----------
+
+   Two folders can declare the same name, and an import can give another one: from claude.mcp import
+   Server as McpServer. All the files of a program are checked together, so each of these types first gets
+   an inner name, which nothing else has, like ServerOfClaudeMcp: see [with_inner_names]. A type that has
+   its name alone, and that every file calls by it, keeps it. Nobody must see an inner name: what is shown
+   to people goes through [in_words_of], and what a program can print through [own_name]. *)
+
+type named = {
+  own : string;  (* the name in its declaration *)
+  home : string;  (* its module, "" for the program *)
+  is_shared : bool;  (* whether another folder declares the same name *)
+}
+
+let inner_names : (string, named) Hashtbl.t = Hashtbl.create 8
+
+(* What a file calls an inner name, or a built-in it renames, by file, and all that the files call it. *)
+let called_in : (string * string, string) Hashtbl.t = Hashtbl.create 8
+let all_called : (string, string) Hashtbl.t = Hashtbl.create 8
+
+let forget_inner_names () =
+  Hashtbl.reset inner_names;
+  Hashtbl.reset called_in;
+  Hashtbl.reset all_called
+
+let own_name n = match Hashtbl.find_opt inner_names n with Some d -> d.own | None -> n
+
+(* What to call an inner name for who reads this file: what the file calls it, or where it comes from
+   when its own name could be another one. *)
+let word_in (file : string) n =
+  match (Hashtbl.find_opt called_in (file, n), Hashtbl.find_opt inner_names n) with
+  | Some word, _ -> word
+  | None, Some { own; home; is_shared } -> if is_shared && home <> "" then home ^ "." ^ own else own
+  | None, None -> n
+
+(* Whether what people read can differ from the names of the compiler. *)
+let has_other_words () = Hashtbl.length inner_names > 0 || Hashtbl.length called_in > 0
+
+(* The words of a text, and what is between them. *)
+let words_of (text : string) : (bool * string) list =
+  let in_name c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | _ -> false in
+  let n = String.length text in
+  let rec go from i found =
+    let add () = if i > from then (in_name text.[from], String.sub text from (i - from)) :: found else found in
+    if i = n then List.rev (add ()) else if i > from && in_name text.[i] <> in_name text.[from] then go i (i + 1) (add ()) else go from (i + 1) found
+  in
+  go 0 0 []
+
+(* A text for who reads this file, without the inner names. What it proposes to write elsewhere has the names
+   of there: the line of an import, and a function to add next to its type. *)
+let in_words_of (file : string) (text : string) =
+  if not (has_other_words ()) then text
+  else begin
+    let b = Buffer.create (String.length text) in
+    let ends_with what = String.ends_with ~suffix:what (Buffer.contents b) in
+    (* "An Integer" is "A Whole", once Integer is called Whole. *)
+    let agree before word =
+      let is_vowel = String.contains "AEIOU" word.[0] || String.starts_with ~prefix:"Http" word in
+      let letters = Buffer.length b in
+      match before with
+      | ("A" | "a") when is_vowel -> Buffer.truncate b (letters - 1); Buffer.add_string b "n "
+      | ("An" | "an") when not is_vowel -> Buffer.truncate b (letters - 2); Buffer.add_char b ' '
+      | _ -> ()
+    in
+    let rec go ~is_elsewhere before = function
+      | (true, name) :: rest ->
+          let is_alone = ends_with " " in
+          let word = if is_elsewhere || (before = "import" && is_alone) then own_name name else word_in file name in
+          if word <> name && is_alone then agree before word;
+          Buffer.add_string b word;
+          go ~is_elsewhere:(is_elsewhere || (name = "write" && ends_with "To add one, write")) name rest
+      | (false, between) :: rest ->
+          Buffer.add_string b between;
+          go ~is_elsewhere (if between = " " then before else "") rest
+      | [] -> Buffer.contents b
+    in
+    go ~is_elsewhere:false "" (words_of text)
+  end
+
 (* The names closest to a mistyped one, several when they are as close: none when more than
    a third of its letters differ, as it is then likely another name, or when the name is one
    of them, as the mistake is then elsewhere. What differs is the letters to add, remove,
    replace or swap with the next one, whatever their case. *)
 let closest_names name names =
   let most = String.length name / 3 and typed = String.lowercase_ascii name in
-  let distance n = String.edit_distance ~limit:(most + 1) typed (String.lowercase_ascii n) in
+  let distance_to n = String.edit_distance ~limit:(most + 1) typed (String.lowercase_ascii n) in
+  let distance n =
+    if Hashtbl.mem inner_names n then List.fold_left (fun d word -> min d (distance_to word)) (distance_to (own_name n)) (Hashtbl.find_all all_called n)
+    else distance_to n
+  in
   let near =
     if List.mem name names then [] else List.filter (fun (d, _) -> d <= most) (List.map (fun n -> (distance n, n)) (List.sort_uniq compare names))
   in
@@ -1290,12 +1372,21 @@ let union_kind_article d = if d.variants <> [] then "an enumerable" else "a unio
 (* A type that implements Error is an error. *)
 let is_error_decl d = List.exists (fun (i, _) -> i = "Error") d.implements
 
+(* from claude.mcp import Server as McpServer *)
+type import = {
+  from : string;  (* its module: vex, or claude.mcp *)
+  name : string;  (* what its declaration calls it: Server *)
+  called : string;  (* what this file calls it: McpServer, or its name *)
+  at : pos;  (* where its name is *)
+  called_at : pos;  (* where the name after as is, or its name *)
+}
+
 type program = {
   file : string;
   platform : string;  (* "" in a module file: a part of the program, not the program *)
   platform_pos : pos;
   module_name : (string * pos) option;
-  imports : (string * string * pos) list;  (* module, name, position *)
+  imports : import list;
   unions : union_decl list;
   types : type_decl list;
   contracts : contract_decl list;
@@ -1371,7 +1462,7 @@ let stmt_range = function
    it is left out, and reading goes on: see [after_mistake]. Without [go_on], the first one stops everything, as
    one in the first lines of the file always does: they say what the rest is. *)
 let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string) list =
-  let toks = if go_on then Array.copy tokens else tokens in
+  let toks = Array.copy tokens in
   let p = ref 0 and reads_forms = ref false in
   let peek () = fst toks.(!p) in
   let peek2 () = if !p + 1 < Array.length toks then fst toks.(!p + 1) else Eof in
@@ -2108,8 +2199,8 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
     let body, fend = func_body () in
     { owner; owner_params = !owner_params; tparams; fname; fpos; is_async; params = List.rev !params; defaults = List.rev !defaults; ret; body; fend }
   in
-  (* "platform console" starts the program; "module app" starts a part of it, and the
-     program says it too when it imports from its own module. *)
+  (* "platform console" starts a program, and "module geography" what it imports from this folder. A
+     program in a folder, like a test, has both. *)
   let platform, platform_pos =
     if peek () = Ident "platform" then begin
       advance ();
@@ -2118,7 +2209,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
     end
     else ("", here ())
   in
-  (* app, or app.geography for the folder geography: every part is lowercase. *)
+  (* geography, or geography.units for the folder geography/units: every part is lowercase. *)
   let dotted ?(imported = false) () =
     let mp = here () in
     let part before = if imported && at_cursor () then raise (Cursor_on (Module_name (List.rev before))) else ident () in
@@ -2139,6 +2230,9 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
       advance ();
       let mp = here () in
       let m = dotted () in
+      (* The files of src/library say module vex: see [in_library]. *)
+      if List.hd (String.split_on_char '.' m) = "vex" && not (String.starts_with ~prefix:"vex:" mp.file) then
+        fail (through mp) "vex is where the built-ins come from, so a folder at the root of a project cannot be named vex. Rename it.";
       Some (m, through mp)
     end
     else None
@@ -2146,15 +2240,26 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
   if platform = "" && module_name = None then
     fail (here ())
       "A file starts by saying what it is: \"platform console\" for the program,\n\
-       or \"module app\" for a part of it that the program imports.";
+       or \"module\" and the path of its folder, like \"module geography\", for what a program imports.";
   let imports = ref [] in
   let one_import () =
     advance ();
     let m = dotted ~imported:true () in
     expect_keyword "import";
-    let ipos = here () in
+    let at = here () in
     if at_cursor () then raise (Cursor_on (Imported_name m));
-    imports := (m, ident (), ipos) :: !imports
+    let name = ident () in
+    (* Only on the same line: as is a name like any other everywhere else. *)
+    if peek () = Ident "as" then begin
+      advance ();
+      let called_at = here () in
+      let called = ident () in
+      if called = name then fail (through at) (sprintf "as gives another name, and this one is the same. Write: from %s import %s" m name);
+      if not (is_pascal called) then
+        fail called_at (pascal_message "The names after as" (sprintf "from %s import %s as %s" m name) called);
+      imports := { from = m; name; called; at; called_at } :: !imports
+    end
+    else imports := { from = m; name; called = name; at; called_at = at } :: !imports
   in
   let found = ref [] in
   let starts_line i = i = 0 || i >= Array.length toks || (snd toks.(i)).line > (snd toks.(i - 1)).end_line in
@@ -2167,6 +2272,25 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
       p := start + 1;
       while peek () <> Eof && not (starts_line !p) do incr p done
   done;
+  (* A built-in called otherwise, from vex import Random as VexRandom, is read as if it had its name: nothing
+     else can have it. *)
+  let renamed = List.filter (fun i -> i.from = "vex" && i.called <> i.name) !imports in
+  if renamed <> [] then
+    for i = !p to Array.length toks - 1 do
+      let before = if i = 0 then Eof else fst toks.(i - 1) in
+      let wrong message = if go_on then found := (snd toks.(i), message) :: !found else fail (snd toks.(i)) message in
+      match fst toks.(i) with
+      | Ident n when before <> Sym "." && is_upper n.[0] -> (
+          match List.find_opt (fun i -> i.called = n) renamed with
+          | Some _ when List.mem before [ Ident "type"; Ident "union"; Ident "enumerable"; Ident "contract" ] ->
+              wrong (sprintf "%s is already the name of an import of this file. Choose another one." n)
+          | Some import -> toks.(i) <- (Ident import.name, snd toks.(i))
+          | None -> (
+              match List.find_opt (fun i -> i.name = n) renamed with
+              | Some import when not (List.exists (fun i -> i.called = n) !imports) -> wrong (sprintf "This file calls %s %s. Write: %s" n import.called import.called)
+              | _ -> ()))
+      | _ -> ()
+    done;
   (* implements Error, or several contracts: implements Error, Printable *)
   let implement_list () =
     if peek () = Ident "implement" then
@@ -2388,7 +2512,7 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
       | _ when platform = "" ->
           fail (here ())
             (sprintf
-               "This file is a part of the module %s, so it only declares: a type, an enumerable, a union, a contract or a function.\n\
+               "This file is in the module %s, so it only declares: a type, an enumerable, a union, a contract or a function.\n\
                 The program itself goes in the file that starts with: platform console"
                (match module_name with Some (m, _) -> m | None -> ""))
       | _ -> main := stmt () :: !main
@@ -3852,6 +3976,11 @@ let importable =
   [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Url"; "UrlScheme"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
   @ date_names @ sql_types @ form_types @ error_types @ List.map fst builtin_unions
 
+(* No type of a program has the name of a built-in, even of one it never imports. Output, Input, Random and
+   Clock are the only ones that are not types. *)
+let is_built_in n = List.mem n builtin_types || List.mem n importable
+let a_type n = if List.mem n builtin_types then " type" else ""
+
 (* These are declared like a program's own types, so it can add functions to them. *)
 let () =
   let declared =
@@ -3891,7 +4020,7 @@ let tcp_types : type_decl list =
   [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Port" "port" ]; field_defaults = []; json_keys = []; sql_names = []; form_names = [] } ]
 
 (* Whether a program imports one of the built-in names starting like this. *)
-let imports_some prefix imports = List.exists (fun (m, n, _) -> m = "vex" && String.starts_with ~prefix n) imports
+let imports_some prefix imports = List.exists (fun (i : import) -> i.from = "vex" && String.starts_with ~prefix i.name) imports
 
 (* What dates and times add to every program, like types it would declare itself: a text gives
    a date without importing any of their names. The C of those not used is left out. Dates,
@@ -4010,7 +4139,7 @@ let built_in_pos (pos : pos) = pos == no_pos || in_library pos
 (* A checked program with the types built in like declared ones: those of dates and times, Port, Url,
    and those of WebSockets, of Tcp, of SQL queries, of databases and of forms when it uses them. *)
 let with_built_in_types (p : program) =
-  let uses part = List.exists (fun (m, n, _) -> m = "vex" && List.mem n sql_types && part_of n = part) p.imports in
+  let uses part = List.exists (fun i -> i.from = "vex" && List.mem i.name sql_types && part_of i.name = part) p.imports in
   let postgresql = uses `Postgresql and sqlite = uses `Sqlite in
   let database = postgresql || sqlite || uses `Both in
   let p = if database || imports_some "Sql" p.imports then with_library query_library p else p in
@@ -4732,7 +4861,7 @@ let check_extension_visible (pos : pos) (f : func) shown =
   then
     fail pos
       (sprintf "%s is declared in %s. Import it: from %s import %s" shown (Filename.basename home)
-         (Option.value ~default:"app" (Hashtbl.find_opt extension_module home))
+         (Option.value ~default:"" (Hashtbl.find_opt extension_module home))
          (Filename.remove_extension (Filename.basename home)))
 
 (* The keys a Map accepts: values compared simply, so that finding a key is quick and
@@ -5064,8 +5193,6 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
     (fun c ->
       if not (is_pascal c.cname) then
         fail c.cpos (pascal_message "Contracts" (sprintf "contract %s") c.cname);
-      if List.mem c.cname builtin_types && not (built_in_pos c.cpos) then
-        fail c.cpos (sprintf "'%s' is a built-in type, so a contract cannot use that name." c.cname);
       if Hashtbl.mem u.contracts c.cname then fail c.cpos (sprintf "The contract \"%s\" is declared twice." c.cname);
       if c.sigs = [] then
         fail c.cpos
@@ -5076,8 +5203,6 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   List.iter
     (fun d ->
       if not (is_pascal d.tdname || in_library d.tdpos) then fail d.tdpos (pascal_message "Types" (sprintf "type %s") d.tdname);
-      if List.mem d.tdname builtin_types && not (built_in_pos d.tdpos) then
-        fail d.tdpos (sprintf "'%s' is a built-in type, so a type cannot use that name." d.tdname);
       if Hashtbl.mem u.types d.tdname then
         fail d.tdpos (sprintf "The type \"%s\" is declared twice." d.tdname);
       if Hashtbl.mem u.contracts d.tdname then
@@ -5125,8 +5250,6 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
     (fun d ->
       let kind = union_kind d and article = union_kind_article d in
       if not (is_pascal d.uname || in_library d.upos) then fail d.upos (pascal_message "Types" (sprintf "%s %s" kind) d.uname);
-      if List.mem d.uname builtin_types && not (built_in_pos d.upos) then
-        fail d.upos (sprintf "'%s' is a built-in type, so %s cannot use that name." d.uname article);
       if Hashtbl.mem u.decls d.uname || Hashtbl.mem u.enums d.uname then
         fail d.upos (sprintf "The name \"%s\" is declared twice." d.uname);
       if Hashtbl.mem u.types d.uname then
@@ -6336,6 +6459,7 @@ let never_spawned ctx (call : expr) t expected =
 
 (* "OutOfBoundError" -> "out_of_bound_error", to suggest a receiver name. *)
 let snake_of name =
+  let name = own_name name in
   let b = Buffer.create (String.length name + 4) in
   String.iteri
     (fun i ch ->
@@ -10066,7 +10190,7 @@ and check_program (prog : program) : checked =
     fail prog.platform_pos
       (sprintf "Unknown platform '%s'. This compiler only supports 'console'." prog.platform);
   (* Each file's imports were checked when it was loaded. *)
-  let has_output = List.exists (fun (m, n, _) -> m = "vex" && n = "Output") prog.imports in
+  let has_output = List.exists (fun i -> i.from = "vex" && i.name = "Output") prog.imports in
   errors := [];
   failed_names := [];
   broken_functions := [];
@@ -10774,12 +10898,14 @@ end
 
 (* ---------- Modules: a program and the files it imports ----------
 
-   The program file starts with "platform console"; every other file starts with
-   "module app" and declares one thing, named like the file: a type with its new, its
-   other functions on the type and of its values (Longitude.vex), a union (PlaceError.vex), or a function (describe.vex).
-   "from app import Longitude" reads Longitude.vex next to the program. Each file sees
-   what it declares, what it imports, and the built-ins; the files are then checked
-   together as one program. *)
+   A module is a folder: "from geography.units import Degree" reads geography/units/Degree.vex, from the
+   folder of the project. This file starts with "module geography.units" and declares one thing, named
+   like the file: a type with its new and its other functions, a union, an enumerable or a contract. A
+   program starts with "platform console". The one at the root of its project has no module line, and one
+   in a folder, like a test, has both, which tells where the root is.
+
+   Each file sees what it declares, what it imports, and the built-ins it imports. The files are then
+   checked together as one program, once each type has a name that no other has: see [with_inner_names]. *)
 
 (* The files open in an editor, by absolute path: their text as it is being typed, read
    instead of the file on disk. Only the language server fills it. *)
@@ -10971,54 +11097,85 @@ let names_used (p : program) : (string * pos) list =
   stmts p.main;
   List.rev !acc
 
-(* A file may use what it declares, what it imports, and the built-ins. [owner] tells
-   which file of the project declares a name. *)
+(* The module of a file, "" for a program at the root of its project. *)
+let module_of (p : program) = match p.module_name with Some (m, _) -> m | None -> ""
+
+(* A name to propose for what is imported, when its own is taken: McpServer for the Server of claude.mcp,
+   or ClaudeMcpServer when a built-in has this one. *)
+let other_name m n =
+  let parts = List.map to_pascal (String.split_on_char '.' m) in
+  let short = List.nth parts (List.length parts - 1) ^ n in
+  if is_built_in short then String.concat "" parts ^ n else short
+
+(* A file may use what it declares, what it imports, and the built-ins it imports. [owner] tells
+   which files of the project declare a name. *)
 let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
-  (* Output, Input, Random and Clock are no types, so a project may declare a type with such a
-     name: it is then the only thing of that name. *)
-  let ours n = Hashtbl.mem owner n && not (List.mem n builtin_types) in
-  (* The names imported, each with the modules it comes from. *)
-  let seen = Hashtbl.create 16 in
+  let declared = declared_names p in
+  (* The name of a built-in stands for it in every project, even in one that never imports it. *)
+  let free (n, (pos : pos), what) =
+    recover () (fun () -> if is_built_in n then fail pos (sprintf "'%s' is a built-in%s, so %s cannot use that name." n (a_type n) what))
+  in
+  List.iter free
+    (List.map (fun (c : contract_decl) -> (c.cname, c.cpos, "a contract")) p.contracts
+    @ List.map (fun d -> (d.tdname, d.tdpos, "a type")) p.types
+    @ List.map (fun d -> (d.uname, d.upos, union_kind_article d)) p.unions);
+  (* The names imported, as this file calls them, each with its import. *)
+  let seen : (string, import) Hashtbl.t = Hashtbl.create 16 in
   (* An import already reported is not reported again as never used. *)
   let wrong = ref [] in
   List.iter
-    (fun (m, name, ipos) ->
+    (fun (i : import) ->
       let before = List.length !errors in
       recover () (fun () ->
-      if m = "vex" && not (List.mem name importable) then
-        fail ipos
-          (* The whole list is long, so it is only given when no name is close. *)
-          (if closest_names name importable = [] then
-             sprintf "vex has no '%s'. Available: %s." name (String.concat ", " importable)
-           else did_you_mean name importable (sprintf "vex has no '%s'." name));
-      (match if m = "vex" && ours name then Hashtbl.find_opt owner name else None with
-       | Some (q : program) ->
-           fail ipos
-             (sprintf "%s is declared in %s, and a name stands for one thing in a project, so the built-in %s cannot be imported too.\n\
-                       Remove this import, or give yours another name." name
-                (if q.file = p.file then "this file" else Filename.basename q.file) name)
-       | None -> ());
-      let extension = List.mem_assoc name extensible in
-      (* Integer from app is the built-in Integer with the project's functions. *)
-      if extension && m = "vex" && List.exists (fun (m', n', _) -> n' = name && m' <> "vex") p.imports then
-        fail ipos
-          (sprintf "from app import %s gives the built-in %s with the functions of %s.vex, so it replaces from vex import %s.\n\
-                    Keep only: from app import %s" name name name name name);
-      let already = Hashtbl.find_all seen name in
-      if List.mem m already || ((not extension) && already <> []) then
-        fail ipos (sprintf "'%s' is imported twice." name);
-      Hashtbl.add seen name m);
-      if List.length !errors > before then wrong := ipos :: !wrong)
+          if i.from = "vex" && not (List.mem i.name importable) then
+            fail i.at
+              (* The whole list is long, so it is only given when no name is close. *)
+              (if closest_names i.name importable = [] then
+                 sprintf "vex has no '%s'. Available: %s." i.name (String.concat ", " importable)
+               else did_you_mean i.name importable (sprintf "vex has no '%s'." i.name));
+          let renamed = i.called <> i.name in
+          let extension = List.mem_assoc i.name extensible in
+          if renamed && extension && i.from <> "vex" then
+            fail i.called_at
+              (sprintf "from %s import %s gives the built-in %s, with the functions of %s.vex, so it keeps its name. Write: from %s import %s" i.from i.name
+                 i.name i.name i.from i.name);
+          if renamed && is_built_in i.called then
+            fail i.called_at (sprintf "'%s' is a built-in%s, so an import cannot be called like it. Choose another name, like %s." i.called (a_type i.called) (other_name i.from i.name));
+          if List.mem i.called declared && (renamed || i.from <> "vex") then
+            fail i.called_at
+              (if renamed then sprintf "%s is declared in this file already. Choose another name after as." i.called
+               else
+                 sprintf "%s is declared in this file too, so this import needs another name: from %s import %s as %s" i.name i.from i.name
+                   (other_name i.from i.name));
+          (* Integer from geography is the built-in Integer with the functions of geography/Integer.vex. *)
+          if extension && i.from = "vex" && List.exists (fun (other : import) -> other.name = i.name && other.from <> "vex") p.imports then begin
+            let other = List.find (fun (other : import) -> other.name = i.name && other.from <> "vex") p.imports in
+            fail i.at
+              (sprintf "from %s import %s gives the built-in %s with the functions of %s.vex, so it replaces from vex import %s.\n\
+                        Keep only: from %s import %s" other.from i.name i.name i.name i.name other.from i.name)
+          end;
+          let already = Hashtbl.find_all seen i.called in
+          let same (other : import) = other.from = i.from && other.name = i.name in
+          if List.exists same already || List.exists (fun (_, other) -> same other) (List.of_seq (Hashtbl.to_seq seen)) then
+            fail i.at (sprintf "'%s' is imported twice." i.name);
+          (match already with
+           | other :: _ when not extension ->
+               fail i.called_at
+                 (if renamed then sprintf "This file calls another import %s already. Choose another name after as." i.called
+                  else
+                    sprintf "%s is imported from %s already, so this one needs another name: from %s import %s as %s" i.name other.from i.from i.name
+                      (other_name i.from i.name))
+           | _ -> ());
+          Hashtbl.add seen i.called i);
+      if List.length !errors > before then wrong := i :: !wrong)
     p.imports;
-  let mine =
-    declared_names p
-    @ List.filter (fun n -> Filename.basename p.file = n ^ ".vex" && p.platform = "") (List.map fst extensible)
-  in
+  let mine = declared @ List.filter (fun n -> Filename.basename p.file = n ^ ".vex" && p.platform = "") (List.map fst extensible) in
   let used = names_used p in
   (* The names the file may use, then those it lacks: a name that is not imported is reported
      once, where the file first uses it. *)
   let known = Hashtbl.create 64 in
-  List.iter (fun (_, n, _) -> Hashtbl.replace known n ()) p.imports;
+  (* What is called otherwise has its own name too, in the tree of a file: see read_program. *)
+  List.iter (fun (i : import) -> Hashtbl.replace known (if i.from = "vex" then i.name else i.called) ()) p.imports;
   List.iter (fun n -> Hashtbl.replace known n ()) mine;
   List.iter
     (fun (n, pos) ->
@@ -11026,37 +11183,233 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
       if Hashtbl.mem known n then ()
       else begin
       Hashtbl.replace known n ();
+      (* The name of a built-in that a file declares is reported there. *)
+      if is_built_in n && Hashtbl.mem owner n then ()
       (* One that only the library uses. *)
-      if is_library_type n && not (List.mem n importable) then fail pos (sprintf "Unknown type '%s'." n)
-      else if n = "Output" && not (ours n) then fail pos "'Output' is not imported. Add: from vex import Output"
-      else if List.mem n importable && not (ours n) then
+      else if is_library_type n && not (List.mem n importable) then fail pos (sprintf "Unknown type '%s'." n)
+      else if n = "Output" then fail pos "'Output' is not imported. Add: from vex import Output"
+      else if List.mem n importable then
         fail pos (sprintf "%s is a built-in, and a file imports every built-in it names.\nImport it: from vex import %s" n n)
       else
-        match Hashtbl.find_opt owner n with
-        | Some (q : program) when q.platform <> "" ->
-            fail pos
-              (sprintf "%s is declared in %s, the program, which no file can import. Move it to its own file, %s.vex."
-                 n (Filename.basename q.file) n)
-        | Some q ->
-            fail pos
-              (sprintf "%s is declared in %s. Import it: from %s import %s" n (Filename.basename q.file)
-                 (match q.module_name with Some (m, _) -> m | None -> "")
-                 n)
-        | None -> ()
+        match List.find_opt (fun (i : import) -> i.name = n && not (List.memq i !wrong)) p.imports with
+        | Some i -> fail pos (sprintf "This file calls %s %s. Write: %s" n i.called i.called)
+        | None -> (
+            let owners = List.rev (Hashtbl.find_all owner n) in
+            match (List.filter (fun (q : program) -> q.platform = "") owners, owners) with
+            | [ q ], _ -> fail pos (sprintf "%s is declared in %s. Import it: from %s import %s" n (Filename.basename q.file) (module_of q) n)
+            | (_ :: _ as several), _ ->
+                fail pos
+                  (sprintf "%s is declared in %d folders. Import the one you want:\n%s" n (List.length several)
+                     (String.concat "\n" (List.map (fun q -> sprintf "from %s import %s" (module_of q) n) several)))
+            | [], q :: _ ->
+                fail pos
+                  (sprintf "%s is declared in %s, the program, which no file can import. Move it to its own file, in a folder, like %s/%s.vex."
+                     n (Filename.basename q.file) (snake_of n) n)
+            | [], [] -> ())
       end)
     (List.sort (fun (_, (a : pos)) (_, (b : pos)) -> compare (a.line, a.col) (b.line, b.col)) used);
   let named = Hashtbl.create 64 in
   List.iter (fun (n, _) -> Hashtbl.replace named n ()) used;
   List.iter
-    (fun (m, n, ipos) ->
+    (fun (i : import) ->
       (* Functions added to a built-in are called on values, which may never name the type. *)
-      let extension = m <> "vex" && List.mem_assoc n extensible in
-      if (not extension) && (not (List.memq ipos !wrong)) && not (Hashtbl.mem named n) then
-        unused_names := (ipos, sprintf "%s is imported but never used. Remove this import." n) :: !unused_names)
+      let extension = i.from <> "vex" && List.mem_assoc i.name extensible in
+      if (not extension) && (not (List.memq i !wrong)) && not (Hashtbl.mem named (if i.from = "vex" then i.name else i.called)) then
+        unused_names := (i.at, sprintf "%s is imported but never used. Remove this import." i.called) :: !unused_names)
     p.imports
+
+(* ---------- Inner names ---------- *)
+
+(* A file whose names of types are all replaced by what [other] gives. *)
+let with_names (other : string -> string) (p : program) : program =
+  let named (n, pos) = (other n, pos) in
+  let rec of_type (t : type_expr) =
+    {
+      t with
+      tname = other t.tname;
+      targs = List.map of_type t.targs;
+      tfunc = Option.map (fun (is_async, params, ret) -> (is_async, List.map typed params, of_type ret)) t.tfunc;
+    }
+  and typed (n, pos, t) = (n, pos, of_type t) in
+  let rec of_expr (e : expr) = { e with desc = of_desc e.desc }
+  and of_arg a = { a with value = of_expr a.value }
+  and of_args args = List.map of_arg args
+  and of_desc = function
+    | (Int _ | Float _ | Text _ | Var _ | Nothing_value) as desc -> desc
+    | Call (n, args) -> Call (other n, of_args args)
+    | Construct (n, args) -> Construct (other n, of_args args)
+    | Static (n, m, args) -> Static (other n, m, of_args args)
+    | Static_of (t, m, args) -> Static_of (of_type t, m, Option.map of_args args)
+    | Field (x, n) -> Field (of_expr x, n)
+    | Method (x, m, args) -> Method (of_expr x, m, of_args args)
+    | Method_of (x, m, types, args) -> Method_of (of_expr x, m, List.map of_type types, of_args args)
+    | Variant (n, v, held) -> Variant (other n, v, Option.map of_expr held)
+    | Await x -> Await (of_expr x)
+    | Spawn x -> Spawn (of_expr x)
+    | Again x -> Again (of_expr x)
+    | Try x -> Try (of_expr x)
+    | Match (x, arms) -> Match (of_expr x, List.map of_arm arms)
+    | List_lit items -> List_lit (List.map of_expr items)
+    | Map_lit entries -> Map_lit (List.map (fun (pos, k, v) -> (pos, of_expr k, of_expr v)) entries)
+    | Lambda l -> Lambda { l with l_params = List.map typed l.l_params; l_ret = of_type l.l_ret; l_body = of_steps l.l_body }
+    | Empty_set t -> Empty_set (of_type t)
+  and of_arm (a : arm) =
+    {
+      a with
+      pattern = (match a.pattern with P_variant (n, v) -> P_variant (other n, v) | P_type n -> P_type (other n));
+      binding = Option.map (fun (n, pos, t) -> (n, pos, Option.map of_type t)) a.binding;
+      body = (match a.body with Value x -> Value (of_expr x) | Block (steps, last) -> Block (of_steps steps, last));
+    }
+  and of_steps steps =
+    List.map
+      (function
+        | Variable (pos, n, at, t, e) -> Variable (pos, n, at, of_type t, of_expr e)
+        | Return (pos, e) -> Return (pos, of_expr e)
+        | Yield (pos, e) -> Yield (pos, of_expr e)
+        | Expr_stmt e -> Expr_stmt (of_expr e))
+      steps
+  in
+  let defaults = List.map (fun (n, e) -> (n, of_expr e)) in
+  {
+    p with
+    types =
+      List.map
+        (fun d ->
+          {
+            d with
+            tdname = other d.tdname;
+            tparams_decl = List.map named d.tparams_decl;
+            implements = List.map named d.implements;
+            fields = List.map typed d.fields;
+            field_defaults = defaults d.field_defaults;
+          })
+        p.types;
+    unions =
+      List.map
+        (fun d ->
+          { d with uname = other d.uname; uparams = List.map named d.uparams; members = List.map of_type d.members; uimplements = List.map named d.uimplements })
+        p.unions;
+    contracts =
+      List.map
+        (fun c -> { c with cname = other c.cname; sigs = List.map (fun s -> { s with s_params = List.map typed s.s_params; s_ret = of_type s.s_ret }) c.sigs })
+        p.contracts;
+    funcs =
+      List.map
+        (fun f ->
+          {
+            f with
+            owner =
+              (match f.owner with
+               | Free -> Free
+               | Receiver (n, pos, t) -> Receiver (n, pos, of_type t)
+               | Constructor (n, pos) -> Constructor (other n, pos));
+            owner_params = List.map named f.owner_params;
+            tparams = List.map named f.tparams;
+            params = List.map typed f.params;
+            defaults = defaults f.defaults;
+            ret = of_type f.ret;
+            body = of_steps f.body;
+          })
+        p.funcs;
+    main = of_steps p.main;
+  }
+
+(* The files of a program, where each type has a name that no other has: the types that two folders call
+   the same, and those that an import calls otherwise, get an inner name. [guess] is for a file being typed:
+   a name that this file uses without importing it is then the first one found. *)
+let with_inner_names ?guess (files : program list) : program list =
+  forget_inner_names ();
+  List.iter
+    (fun (p : program) -> List.iter (fun (i : import) -> if i.from = "vex" && i.called <> i.name then Hashtbl.replace called_in (p.file, i.name) i.called) p.imports)
+    files;
+  let homes = Hashtbl.create 64 in
+  List.iter
+    (fun p ->
+      List.iter
+        (fun n -> if not (List.mem (module_of p) (Hashtbl.find_all homes n)) then Hashtbl.add homes n (module_of p))
+        (declared_names p))
+    files;
+  let renamed = Hashtbl.create 8 in
+  List.iter
+    (fun (p : program) -> List.iter (fun (i : import) -> if i.from <> "vex" && i.called <> i.name then Hashtbl.replace renamed (i.from, i.name) ()) p.imports)
+    files;
+  let is_shared n = List.compare_length_with (Hashtbl.find_all homes n) 1 > 0 in
+  if not (Hashtbl.length renamed > 0 || Hashtbl.fold (fun n _ found -> found || is_shared n) homes false) then files
+  else begin
+    let taken = Hashtbl.create 256 in
+    List.iter (fun n -> Hashtbl.replace taken n ()) importable;
+    List.iter
+      (fun (p : program) ->
+        List.iter (fun n -> Hashtbl.replace taken n ()) (declared_names p @ List.map fst (names_used p) @ List.map (fun (i : import) -> i.called) p.imports))
+      files;
+    (* The name of each type of each module: its own, or an inner one. *)
+    let inner = Hashtbl.create 64 in
+    let add n home =
+      let is_shared = is_shared n in
+      let name =
+        if not (is_shared || Hashtbl.mem renamed (home, n)) then n
+        else begin
+          let whole = sprintf "%sOf%s" n (if home = "" then "Program" else String.concat "" (List.map to_pascal (String.split_on_char '.' home))) in
+          let rec free i =
+            let name = if i = 1 then whole else sprintf "%s%d" whole i in
+            if Hashtbl.mem taken name then free (i + 1) else name
+          in
+          let name = free 1 in
+          Hashtbl.replace taken name ();
+          Hashtbl.replace inner_names name { own = n; home; is_shared };
+          name
+        end
+      in
+      Hashtbl.replace inner (home, n) name
+    in
+    List.iter (fun p -> List.iter (fun n -> if not (Hashtbl.mem inner (module_of p, n)) then add n (module_of p)) (declared_names p)) files;
+    List.map
+      (fun (p : program) ->
+        let here = Hashtbl.create 16 in
+        let call word key =
+          Option.iter
+            (fun name ->
+              Hashtbl.replace here word name;
+              if name <> word && not (Hashtbl.mem called_in (p.file, name)) then begin
+                Hashtbl.replace called_in (p.file, name) word;
+                if not (List.mem word (Hashtbl.find_all all_called name)) then Hashtbl.add all_called name word
+              end)
+            (Hashtbl.find_opt inner key)
+        in
+        List.iter (fun n -> call n (module_of p, n)) (declared_names p);
+        List.iter (fun (i : import) -> if i.from <> "vex" then call i.called (i.from, i.name)) p.imports;
+        if guess = Some p.file then
+          List.iter
+            (fun (other : program) -> List.iter (fun n -> if not (Hashtbl.mem here n || is_shared n) then call n (module_of other, n)) (declared_names other))
+            files;
+        if Hashtbl.fold (fun word name same -> same && word = name) here true then p
+        else with_names (fun n -> Option.value ~default:n (Hashtbl.find_opt here n)) p)
+      files
+  end
 
 (* The files the last load read, the program first. *)
 let loaded_files : string list ref = ref []
+
+(* The folders of a module: geography.units is geography, then units in it. *)
+let folders_of m = if m = "" then [] else String.split_on_char '.' m
+
+(* The folder above. *)
+let above dir =
+  match Filename.basename dir with
+  | "." | ".." -> if dir = "." then ".." else Filename.concat dir ".."
+  | _ -> Filename.dirname dir
+
+(* The last folders of a module in which a file is, or [] when it is in none of them: the file /a/geography/Place.vex
+   that says module app.geography is in geography. *)
+let rec folders_around (path : string) = function
+  | [] -> []
+  | _ :: rest as folders ->
+      let dir = Filename.dirname (normalize_path path) in
+      let rec is_in dir = function [] -> true | folder :: before -> Filename.basename dir = folder && is_in (Filename.dirname dir) before in
+      if is_in dir (List.rev folders) then folders else folders_around path rest
+
+(* The folder of a project, from one of its files and the module that this file names. *)
+let project_folder (path : string) m = List.fold_left (fun dir _ -> above dir) (Filename.dirname path) (folders_around path (folders_of m))
 
 (* Reads the program and every file it imports, directly or not, and gives them as one
    program to check. *)
@@ -11065,6 +11418,7 @@ let load (main_path : string) : program =
   (* The editor server loads programs again and again: nothing is left of the last one. *)
   Hashtbl.reset extension_imports;
   Hashtbl.reset extension_module;
+  forget_inner_names ();
   unused_names := [];
   unknown_names := [];
   left_unsaid := 0;
@@ -11087,35 +11441,22 @@ let load (main_path : string) : program =
     fail main.platform_pos
       (sprintf "%s is a part of a module, not a program. Compile the file that starts with: platform console"
          (Filename.basename main_path));
-  (* The project's folder: the program's folder, or the folder above it for each part
-     after the first of its module. The program in geography/ says module app.geography. *)
-  let parts m = String.split_on_char '.' m in
-  let dir = Filename.dirname main_path in
-  let project, root =
+  let root =
     match main.module_name with
-    | None -> ("", dir)
+    | None -> Filename.dirname main_path
     | Some (m, mpos) ->
-        let folders = List.tl (parts m) in
-        let absolute =
-          if dir = "." then Sys.getcwd ()
-          else if Filename.is_relative dir then Filename.concat (Sys.getcwd ()) dir
-          else dir
-        in
-        let rec check d = function
-          | [] -> ()
-          | f :: rest ->
-              if Filename.basename d <> f then
-                fail mpos
-                  (sprintf "The module %s lives in the folder %s, but this file is in %s." m
-                     (String.concat "/" folders) (Filename.basename d));
-              check (Filename.dirname d) rest
-        in
-        or_mistakes (fun () -> check absolute (List.rev folders));
-        (List.hd (parts m), List.fold_left (fun d _ -> Filename.concat d "..") dir folders)
+        let around = folders_around main_path (folders_of m) in
+        if around <> folders_of m then
+          or_mistakes (fun () ->
+              fail mpos
+                (sprintf "The module %s lives in the folder %s, but this file is in %s. %s" m
+                   (String.concat "/" (folders_of m))
+                   (Filename.basename (Filename.dirname (normalize_path main_path)))
+                   (if around = [] then "A program at the root of its project has no module line: remove it."
+                    else sprintf "Write: module %s" (String.concat "." around))));
+        project_folder main_path m
   in
-  let folder_of m =
-    List.fold_left (fun d f -> if d = "." then f else Filename.concat d f) root (List.tl (parts m))
-  in
+  let folder_of m = List.fold_left (fun dir f -> if dir = "." then f else Filename.concat dir f) root (folders_of m) in
   let path_of m name = if folder_of m = "." then name ^ ".vex" else Filename.concat (folder_of m) (name ^ ".vex") in
   let files = Hashtbl.create 8 in
   let order = ref [] in
@@ -11132,46 +11473,45 @@ let load (main_path : string) : program =
   (* The first import that is wrong: those after it are still read, for the mistakes of their files. *)
   let wrong_import = ref None in
   let rec visit (p : program) =
-    let declared = Name_set.of_list (declared_names p) in
     List.iter
-      (fun ((m, _, _) as import) ->
-        if m <> "vex" then
-          try visit_import p declared import
-          with Compile_error (pos, message) -> if !wrong_import = None then wrong_import := Some (pos, message))
+      (fun (i : import) ->
+        if i.from <> "vex" then
+          try visit_import p i with Compile_error (pos, message) -> if !wrong_import = None then wrong_import := Some (pos, message))
       p.imports
-  and visit_import p declared (m, name, ipos) =
-    (match p.module_name with
-     | None ->
-         fail ipos
-           (sprintf "To import from %s, this file must belong to it. Add after the platform line: module %s"
-              m (List.hd (parts m)))
-     | Some _ when List.hd (parts m) <> project ->
-         fail ipos
-           (sprintf "This project is %s, so it imports from %s (or a folder of it, like %s.name) or from vex, not from %s."
-              project project project m)
-     | Some _ -> ());
-    if Name_set.mem name declared then
-      fail ipos (sprintf "%s is declared in this file, so it needs no import." name);
+  and visit_import p { from = m; name; at; _ } =
+    if List.hd (folders_of m) = "vex" then fail at "The built-ins have no folders. Write: from vex import ...";
+    if p.platform = "" && module_of p = m && Filename.basename p.file = name ^ ".vex" then
+      fail at (sprintf "%s is declared in this file, so it needs no import." name);
     if not (Hashtbl.mem files (m, name)) then begin
       (* Exactly this name: a file system that ignores case must not find longitude.vex. *)
-      let held = files_in (folder_of m) in
-      if not (Name_set.mem (name ^ ".vex") held) then
-        fail ipos
-          (did_you_mean name
-             (List.filter_map
-                (fun f -> if Filename.check_suffix f ".vex" && is_upper f.[0] then Some (Filename.chop_suffix f ".vex") else None)
-                (Name_set.elements held))
-             (sprintf "There is no file %s, so %s cannot be imported from %s." (path_of m name) name m));
+      let is_there m = Name_set.mem (name ^ ".vex") (files_in (folder_of m)) in
+      if not (is_there m) then begin
+        let missing = sprintf "There is no file %s, so %s cannot be imported from %s." (path_of m name) name m in
+        let shorter = String.concat "." (List.tl (folders_of m)) in
+        fail at
+          (if (not (is_upper name.[0])) && is_there "" then
+             sprintf "%s\n%s.vex is a program, and a program cannot be imported. Move what you need to the folder %s, in a file of its own." missing name
+               (String.concat "/" (folders_of m))
+           else if is_there "" then
+             sprintf "%s\n%s.vex is at the root of the project, which only holds programs. Move it to the folder %s." missing name (String.concat "/" (folders_of m))
+           else if shorter <> "" && is_there shorter then sprintf "%s\nA module is its folder. Write: from %s import %s" missing shorter name
+           else
+             did_you_mean name
+               (List.filter_map
+                  (fun f -> if Filename.check_suffix f ".vex" && is_upper f.[0] then Some (Filename.chop_suffix f ".vex") else None)
+                  (Name_set.elements (files_in (folder_of m))))
+               missing)
+      end;
       Hashtbl.add files (m, name) ();
       match read_one (path_of m name) with
       | None, _ -> ()
       | Some q, is_whole ->
           if q.platform <> "" then
-            fail ipos
-              (sprintf "%s.vex is a program, so it cannot be imported. Make it start with: module %s" name m);
+            fail at
+              (sprintf "%s.vex is a program, so it cannot be imported. Without its platform line, it is a module, which only declares." name);
           (match q.module_name with
            | Some (qm, qpos) when qm <> m ->
-               fail qpos (sprintf "This file belongs to the module %s, but it is imported from %s." qm m)
+               fail qpos (sprintf "This file is in the folder %s, so it is the module %s, not %s. Write: module %s" (String.concat "/" (folders_of m)) m qm m)
            | _ -> ());
           if is_whole then check_one_thing q name;
           order := q :: !order;
@@ -11186,10 +11526,10 @@ let load (main_path : string) : program =
   List.iter
     (fun (p : program) ->
       List.iter
-        (fun (m, name, _) ->
-          if m <> "vex" && List.mem_assoc name extensible then begin
-            let path = path_of m name in
-            Hashtbl.replace extension_module path m;
+        (fun (i : import) ->
+          if i.from <> "vex" && List.mem_assoc i.name extensible then begin
+            let path = path_of i.from i.name in
+            Hashtbl.replace extension_module path i.from;
             Hashtbl.replace extension_imports p.file
               (path :: Option.value ~default:[] (Hashtbl.find_opt extension_imports p.file))
           end)
@@ -11201,13 +11541,13 @@ let load (main_path : string) : program =
     (fun (p : program) ->
       List.iter
         (fun n ->
-          (match Hashtbl.find_opt owner n with
+          (match List.find_opt (fun q -> module_of q = module_of p) (Hashtbl.find_all owner n) with
            | Some (q : program) ->
                fail p.platform_pos
-                 (if q.file = p.file then sprintf "%s is declared twice in %s. A name is declared once in a project." n (Filename.basename p.file)
-                  else sprintf "%s is declared in both %s and %s. A name is declared once in a project." n q.file p.file)
+                 (if q.file = p.file then sprintf "%s is declared twice in %s. A name is declared once in a folder." n (Filename.basename p.file)
+                  else sprintf "%s is declared in both %s and %s. A name is declared once in a folder." n q.file p.file)
            | None -> ());
-          Hashtbl.replace owner n p)
+          Hashtbl.add owner n p)
         (declared_names p))
     all;
   errors := [];
@@ -11215,10 +11555,11 @@ let load (main_path : string) : program =
   (* Every mistake in the imports of every file, before checking what the names mean. Those
      never used wait for the errors of the program, in [unused_names]. *)
   if !errors <> [] then stop_on_errors_and_unused ();
+  let all = with_inner_names all in
   with_built_in_types
   {
-    main with
-    imports = List.concat_map (fun (p : program) -> List.filter (fun (m, _, _) -> m = "vex") p.imports) all;
+    (List.hd all) with
+    imports = List.concat_map (fun (p : program) -> List.filter (fun (i : import) -> i.from = "vex") p.imports) all;
     unions = List.concat_map (fun (p : program) -> p.unions) all;
     types = List.concat_map (fun (p : program) -> p.types) all;
     contracts = List.concat_map (fun (p : program) -> p.contracts) all;
@@ -11248,45 +11589,68 @@ let line_after prefix (src : string) =
       else None)
     (String.split_on_char '\n' src)
 
-(* The folder of a project, from one of its files and the module that this one names: the folders after the
-   first part of a module are below it. *)
-let project_folder (path : string) m =
-  let depth = List.length (String.split_on_char '.' m) - 1 in
-  let root = ref (Filename.dirname path) in
-  for _ = 1 to depth do root := Filename.dirname !root done;
-  !root
+(* Whether a folder can be a module, by its name. *)
+let can_be_module folder =
+  folder <> "" && folder <> "node_modules"
+  && (not (is_digit folder.[0]))
+  && String.for_all (fun c -> (c >= 'a' && c <= 'z') || is_digit c || c = '_') folder
+  && not (List.mem folder keywords)
 
-(* The .vex files whose text is [wanted], in a folder and those below it, not through links to folders,
-   like files(recursive = Boolean.True), then those that only the editor has. What cannot be read is
-   left out. *)
-let vex_files (root : string) (wanted : string -> bool) : string list =
-  let found = ref [] in
-  let rec scan dir =
+(* The lines of a file that say what it is: its start, or all of it when a long comment comes first. *)
+let read_first_lines (path : string) =
+  if Hashtbl.mem open_documents (normalize_path path) then read_file path
+  else
+    let start = In_channel.with_open_bin path (fun ic -> let b = Bytes.create 4096 in Bytes.sub_string b 0 (In_channel.input ic b 0 4096)) in
+    if String.length start < 4096 || line_after "platform " start <> None || line_after "module " start <> None then start else read_file path
+
+(* The .vex files of a project that are [wanted], by their first lines: those at its root, and those in its
+   modules, not through links to folders, then those that only the editor has. One whose module is not its
+   folder is of another project. What cannot be read is left out, and so are the folders that cannot be
+   modules. An editor asks at each letter, and a program can be anywhere, like in the folder of someone who
+   has many files: 2000 folders are read at most, the closest to the root first. *)
+let project_files (root : string) (wanted : string -> bool) : string list =
+  let belongs folders path =
+    match read_first_lines path with
+    | src -> line_after "module " src = (if folders = [] then None else Some (String.concat "." folders)) && wanted src
+    | exception (Sys_error _ | End_of_file) -> false
+  in
+  let found = ref [] and to_read = Queue.create () and left = ref 2000 in
+  Queue.push (root, []) to_read;
+  while !left > 0 && not (Queue.is_empty to_read) do
+    decr left;
+    let dir, folders = Queue.pop to_read in
     match Sys.readdir dir with
     | exception Sys_error _ -> ()
     | entries ->
         Array.sort compare entries;
         Array.iter
           (fun e ->
-            let p = Filename.concat dir e in
-            if e <> "" && e.[0] <> '.' && e <> "node_modules" then
-              match fs_entry p with
-              | `Folder -> scan p
-              | `File when Filename.check_suffix e ".vex" -> (
-                  match read_file p with src when wanted src -> found := p :: !found | _ -> () | exception Sys_error _ -> ())
+            let path = Filename.concat dir e in
+            if Filename.check_suffix e ".vex" && e.[0] <> '.' then begin
+              match fs_entry path with
+              | `File -> if belongs folders path then found := path :: !found
+              | `Folder | `Link_to_folder -> ()
+              | exception Unix.Unix_error _ -> ()
+            end
+            else if can_be_module e then
+              match fs_entry path with
+              | `Folder -> Queue.push (path, folders @ [ e ]) to_read
               | `File | `Link_to_folder -> ()
               | exception Unix.Unix_error _ -> ())
           entries
-  in
-  scan root;
+  done;
+  let inside = if root = "/" then "/" else root ^ "/" in
   let only_open =
     Hashtbl.fold
-      (fun p src acc ->
-        if String.length p > String.length root && String.sub p 0 (String.length root) = root && wanted src && not (List.mem p !found) then p :: acc
+      (fun path _ acc ->
+        if String.starts_with ~prefix:inside path && not (List.mem path !found) then
+          let below = String.sub path (String.length inside) (String.length path - String.length inside) in
+          let folders = List.rev (List.tl (List.rev (String.split_on_char '/' below))) in
+          if belongs folders path then path :: acc else acc
         else acc)
       open_documents []
   in
-  List.rev !found @ only_open
+  List.sort compare (!found @ only_open)
 
 (* What can be written at the cursor of a file: see [Suggest], which knows what is around it. *)
 module At_cursor = struct
@@ -11366,11 +11730,10 @@ module At_cursor = struct
     program : program;  (* all of it, to check *)
   }
 
-  (* The files of a module's project, without those that are programs. *)
+  (* The other files of a project that can be imported. *)
   let module_files (path : string) (src : string) : string list =
-    match line_after "module " src with
-    | None -> []
-    | Some m -> List.filter (fun p -> p <> path) (vex_files (project_folder path m) (fun s -> line_after "module " s <> None && line_after "platform " s = None))
+    let root = match line_after "module " src with Some m -> project_folder path m | None -> Filename.dirname path in
+    List.filter (fun p -> p <> path) (project_files root (fun src -> line_after "platform " src = None && line_after "module " src <> None))
 
   (* The other files of a project, read again only when their text changed. *)
   let read_before : (string, string * program option) Hashtbl.t = Hashtbl.create 64
@@ -11385,16 +11748,15 @@ module At_cursor = struct
         p
 
   (* The file being typed, with every file of its project that can be read and that it could import, and
-     every built-in. A name declared twice is the one of the file, or of the first other. *)
+     every built-in. A name declared by several is the one that the file imports, or of the first other. *)
   let gather (path : string) (edited : program) : around =
     let src = try read_file path with Sys_error _ -> "" in
     let files = List.filter_map (fun f -> Option.map (fun p -> (f, p)) (read_module f)) (module_files path src) in
-    let module_of (p : program) = match p.module_name with Some (m, _) -> m | None -> "" in
     let name_of file = Filename.remove_extension (Filename.basename file) in
     let extends file = List.mem_assoc (name_of file) extensible in
     Hashtbl.reset extension_imports;
     Hashtbl.reset extension_module;
-    let imported (p : program) = List.filter (fun (f, q) -> extends f && List.exists (fun (m, n, _) -> m = module_of q && n = name_of f) p.imports) files in
+    let imported (p : program) = List.filter (fun (f, q) -> extends f && List.exists (fun (i : import) -> i.from = module_of q && i.name = name_of f) p.imports) files in
     List.iter
       (fun (p : program) ->
         List.iter
@@ -11404,13 +11766,13 @@ module At_cursor = struct
           (imported p))
       (edited :: List.map snd files);
     let declared = Hashtbl.create 64 in
-    let mine (p : program) = List.for_all (fun n -> not (Hashtbl.mem declared n)) (declared_names p) in
-    let add (p : program) = List.iter (fun n -> Hashtbl.replace declared n ()) (declared_names p) in
+    let mine (p : program) = List.for_all (fun n -> not (Hashtbl.mem declared (module_of p, n))) (declared_names p) in
+    let add (p : program) = List.iter (fun n -> Hashtbl.replace declared (module_of p, n) ()) (declared_names p) in
     add edited;
     (* The functions added to Integer count where Integer.vex is imported. *)
     let used f = (not (extends f)) || List.exists (fun (g, _) -> g = f) (imported edited) in
     let others = List.filter (fun (f, p) -> used f && mine p && (add p; true)) files in
-    let all = edited :: List.map snd others in
+    let all = with_inner_names ~guess:edited.file (edited :: List.map snd others) in
     let every of_file = List.concat_map of_file all in
     {
       edited;
@@ -11418,9 +11780,9 @@ module At_cursor = struct
       program =
         with_built_in_types
           {
-            edited with
+            (List.hd all) with
             platform = "console";
-            imports = List.map (fun n -> ("vex", n, no_pos)) importable;
+            imports = List.map (fun n -> { from = "vex"; name = n; called = n; at = no_pos; called_at = no_pos }) importable;
             unions = every (fun p -> p.unions);
             types = every (fun p -> p.types);
             contracts = every (fun p -> p.contracts);
@@ -11486,7 +11848,7 @@ module At_cursor = struct
   (* Where a name that this file does not have comes from. *)
   let module_to_import around name =
     let mine = declared_names around.edited in
-    if List.exists (fun (_, n, _) -> n = name) around.edited.imports || List.mem name mine then None
+    if List.exists (fun (i : import) -> i.called = name || (i.from = "vex" && i.name = name)) around.edited.imports || List.mem name mine then None
     else
       match List.find_opt (fun (_, n) -> n = name && not (List.mem_assoc n extensible)) around.modules with
       | Some (m, _) -> Some m
@@ -11515,7 +11877,7 @@ module At_cursor = struct
     let there =
       List.concat
         (List.mapi
-           (fun i l -> match String.split_on_char ' ' (String.trim l) with [ "from"; m; "import"; n ] -> [ (i + 1, (m, n)) ] | _ -> [])
+           (fun i l -> match String.split_on_char ' ' (String.trim l) with "from" :: m :: "import" :: n :: ([] | [ "as"; _ ]) -> [ (i + 1, (m, n)) ] | _ -> [])
            lines)
     in
     let is_vex (m, _) = m = "vex" in
@@ -11611,7 +11973,7 @@ module At_cursor = struct
         | None -> [])
     | Cursor_on Contract_name -> ( match context_with "Error" t.path tokens with Some ctx -> contracts ctx | None -> [])
     | Cursor_on (Imported_name m) ->
-        let has n = List.exists (fun (m', n', _) -> m' = m && n' = n) around.edited.imports || List.mem n (declared_names around.edited) in
+        let has n = List.exists (fun (i : import) -> i.from = m && i.name = n) around.edited.imports || (m = module_of around.edited && List.mem n (declared_names around.edited)) in
         List.map (simple kind_type) (List.sort_uniq compare (List.filter (fun n -> not (has n)) (importable_from around m)))
     | Cursor_on (Module_name before) ->
         let next m =
@@ -11811,9 +12173,40 @@ module At_cursor = struct
   (* The first line of a file that has none yet. *)
   let headers = List.map (simple kind_keyword) [ "platform console"; "module" ]
 
+  (* What to show and to write, as this file calls the types, and the imports it needs for those whose name
+     two folders have, which the list tells apart by their folder. One whose name is taken in this file is
+     left out: only the author can choose another name for it. *)
+  let in_words path around found =
+    let mine = match around with Some { edited; _ } -> declared_names edited @ List.map (fun (i : import) -> i.called) edited.imports | None -> [] in
+    let said = in_words_of path in
+    (* The same, for what is written once the imports are there. *)
+    let write text = String.concat "" (List.map (fun (is_name, word) -> if is_name && not (Hashtbl.mem called_in (path, word)) then own_name word else said word) (words_of text)) in
+    let in_piece = function As_is s -> As_is (write s) | To_fill s -> To_fill (write s) | To_name s -> To_name (write s) in
+    if not (has_other_words ()) then List.map (fun (s, over) -> (s, over, [])) found
+    else
+      List.filter_map
+        (fun ((s : suggestion), over) ->
+          let brings =
+            List.filter_map
+              (fun n -> match Hashtbl.find_opt inner_names n with Some { own; home; is_shared = true } when not (Hashtbl.mem called_in (path, n)) -> Some (home, own) | _ -> None)
+              (types_named ~after_dot:false s.written)
+          in
+          let names = List.map snd brings in
+          if List.exists (fun n -> List.mem n mine) names || List.compare_lengths (List.sort_uniq compare names) names <> 0 then None
+          else
+            let gives = match brings with (home, _) :: _ when s.gives = "" -> home | _ -> if s.name = all_arms then write s.gives else said s.gives in
+            Some ({ s with name = write s.name; takes = said s.takes; gives; written = List.map in_piece s.written }, over, brings))
+        found
+
   (* What can be written at a place of a file, the best first, and the word that it replaces. The file and
      its project say which imports a name needs, except on a line that imports, which adds no other. *)
-  let suggest path src at : typing * around option * (suggestion * (int * int) option) list =
+  let rec suggest path src at : typing * around option * (suggestion * (int * int) option * (string * string) list) list =
+    let t, around, found = suggest_inner path src at in
+    let found = in_words path around found in
+    forget_inner_names ();
+    (t, around, found)
+
+  and suggest_inner path src at =
     let t = typing_at path src at in
     let saved = !todos in
     Fun.protect ~finally:(fun () -> cursor_name := ""; todos := saved; errors := []; forget ()) @@ fun () ->
@@ -12387,6 +12780,22 @@ module Hover = struct
         | _ -> None)
     | _ -> None
 
+  (* What the program calls what this file, gathered, calls word: the name under the mouse, or the one that an
+     import gives another name to. *)
+  let meant (t : typing) (edited : program) word =
+    if (not (is_upper word.[0])) || (t.first > 0 && t.src.[t.first - 1] = '.') then word
+    else
+      let is_there (pos : pos) = (pos.line, pos.col) = (!cursor_pos.line, !cursor_pos.col) in
+      let import =
+        match List.find_opt (fun (i : import) -> is_there i.at || is_there i.called_at) edited.imports with
+        | Some i -> Some i
+        | None -> List.find_opt (fun (i : import) -> i.called = word) edited.imports
+      in
+      match import with
+      | Some { from = "vex"; name; _ } -> name
+      | Some { from; name; _ } -> Hashtbl.fold (fun inner d found -> if d.own = name && d.home = from then inner else found) inner_names name
+      | None -> Hashtbl.fold (fun (file, inner) called found -> if file = t.path && called = word then inner else found) called_in word
+
   (* What the name at a place of a file is, with its project. *)
   let name_at (t : typing) word tokens : (hovered * program) option =
     let with_program p = Option.map (fun found -> (found, p)) in
@@ -12399,7 +12808,7 @@ module Hover = struct
             (* A name in the file as it is: a type, or a variable that no value can be asked for. *)
             let by_name ctx =
               let p = (gather t.path whole).program in
-              with_program p (if is_upper word.[0] then named_type ctx p word else variable Scope.empty p word)
+              with_program p (if is_upper word.[0] then named_type ctx p (meant t whole word) else variable Scope.empty p word)
             in
             let as_it_is () = Option.bind (context_with word t.path tokens) by_name in
             match parse_around tokens with
@@ -12407,11 +12816,11 @@ module Hover = struct
             | exception Cursor_on Held_value -> held_value t word tokens
             | exception Cursor_on _ -> if is_upper word.[0] then as_it_is () else None
             | None -> None
-            | Some p -> (
-                let p = (gather t.path p).program in
+            | Some edited -> (
+                let p = (gather t.path edited).program in
                 reached_by := None;
                 match reach p 20 with
-                | exception Reached (ctx, env, tparams, there) -> with_program p (with_type_params tparams (fun () -> of_expected p word ctx env there))
+                | exception Reached (ctx, env, tparams, there) -> with_program p (with_type_params tparams (fun () -> of_expected p (meant t edited word) ctx env there))
                 | exception Reached_argument (params, defaults, _) ->
                     let param (n, t) =
                       if n <> word then None
@@ -12569,7 +12978,11 @@ module Hover = struct
     else
       let saved = !todos in
       Fun.protect ~finally:(fun () -> cursor_name := ""; reached_by := None; todos := saved; errors := []; forget ()) @@ fun () ->
-      Option.bind (tokens_there t) (name_at t word) |> Option.map (fun (found, p) -> (t, said_of p found))
+      let in_words (s : said) =
+        let said = in_words_of path in
+        { s with declared = said s.declared; parts = List.map (fun (n, text) -> (said n, text)) s.parts; contract = Option.map said s.contract }
+      in
+      Option.bind (tokens_there t) (name_at t word) |> Option.map (fun (found, p) -> (t, in_words (said_of p found)))
 end
 
 (* ---------- Formatting ---------- *)
@@ -12663,8 +13076,11 @@ let format_source (src : string) : string =
   let comment t = t.fkind = F_comment in
   (* Lines that obviously continue. *)
   let continues_after = [ "="; "->"; ":"; "."; "<"; "|" ] and continues_before = [ "="; "->"; ":"; ","; "{"; "("; "<"; ">" ] in
+  let is_word k text = k >= 0 && toks.(k).fkind = F_word && toks.(k).ftext = text in
   for k = 1 to count - 1 do
     let a = toks.(k - 1) and b = toks.(k) in
+    (* An import has one line, with its as. *)
+    if (is_word k "as" && is_word (k - 2) "import") || (is_word (k - 1) "as" && is_word (k - 3) "import") then b.nl <- 0;
     if b.nl > 0 && (not (comment a)) && not (comment b) then
       if (a.fkind = F_sym && List.mem a.ftext continues_after)
          || (a.fkind = F_word && List.mem a.ftext keywords && not (k >= 2 && is toks.(k - 2) "."))
@@ -12889,7 +13305,10 @@ let format_source (src : string) : string =
   in
   (* Imports: from vex first, then from the project, each sorted. *)
   let import_of (_, l) =
-    match String.split_on_char ' ' l with [ "from"; m; "import"; name ] -> Some (m, name) | _ -> None
+    match String.split_on_char ' ' l with
+    | [ "from"; m; "import"; name ] -> Some (m, name)
+    | [ "from"; m; "import"; name; "as"; called ] -> Some (m, sprintf "%s as %s" name called)
+    | _ -> None
   in
   let rec split_imports acc = function
     | x :: rest when import_of x <> None -> split_imports (x :: acc) rest
@@ -12942,6 +13361,7 @@ let meaning (file : string) (src : string) : string list =
   let rec imports found rest = function
     | "w from" :: tail ->
         let rec take acc = function
+          | "w import" :: name :: "w as" :: called :: tail -> (String.concat " " (List.rev (called :: "w as" :: name :: "w import" :: acc)), tail)
           | "w import" :: name :: tail -> (String.concat " " (List.rev (name :: "w import" :: acc)), tail)
           | x :: tail -> take (x :: acc) tail
           | [] -> (String.concat " " (List.rev acc), [])
@@ -14550,7 +14970,7 @@ let rec json_read (u : unions) ~(count : int -> unit) (t : ty) (j : jvalue) (pat
         raise
           (Json_wrong
              ( "JsonVariantError",
-               sprintf "The text %s at %s is not a variant of %s: %s." (json_quote s) (json_where path) n (String.concat ", " variants) ))
+               sprintf "The text %s at %s is not a variant of %s: %s." (json_quote s) (json_where path) (own_name n) (String.concat ", " variants) ))
   | T_enum _, _ -> json_wrong j path "a text"
   | _ when is_iso t -> (
       let name = show_ty t in
@@ -16299,7 +16719,7 @@ let rec json_reader out t =
              let variants = variants_of out.u n in
              let names = "vex_json_variants_" ^ mangle t in
              bprintf out.bodies "\nstatic const char *const %s[] = { %s };" names (String.concat ", " (List.map c_literal variants));
-             table "variant" (c_type t) (sprintf ", .count = %d, .variants = %s, .name = %s" (List.length variants) names (c_literal n))
+             table "variant" (c_type t) (sprintf ", .count = %d, .variants = %s, .name = %s" (List.length variants) names (c_literal (own_name n)))
          | T_maybe i -> holds "maybe" i
          | T_list i -> holds "list" i
          | T_map (_, v) -> holds "map" v
@@ -22919,7 +23339,8 @@ let print_errors (main_path : string) (found : (pos * string) list) =
   List.iteri
     (fun i ((pos : pos), msg) ->
       if i > 0 then prerr_newline ();
-      eprintf "%s:%d:%d\n%s\n" (if pos.file = "" then main_path else pos.file) pos.line pos.col msg)
+      let file = if pos.file = "" then main_path else pos.file in
+      eprintf "%s:%d:%d\n%s\n" file pos.line pos.col (in_words_of file msg))
     found;
   match List.length found + !left_unsaid with n when n > 1 -> eprintf "\n%d errors.\n" n | _ -> ()
 
@@ -22959,18 +23380,76 @@ let run_file (main_path : string) =
           (try ignore (Unix.write_substring Unix.stderr message 0 (String.length message)) with Unix.Unix_error _ -> ());
           Unix._exit 134)
 
+(* Until 0.4, every file of a project named it, as in "module app.geography" for the folder geography. What
+   the files of such a project say once this name is gone, by path, for those that change: a module line is
+   the folder of its file, and an import whose file does not exist, but does without its first name, loses
+   it. The modules at the root are left: only their author can choose a folder for them. *)
+let without_project_name (main_path : string) : (string * string) list =
+  let changed = ref [] and seen = Hashtbl.create 16 in
+  let rec convert path ~root ~is_program =
+    if not (Hashtbl.mem seen path) then begin
+      Hashtbl.add seen path ();
+      match read_source path (read_file path) with
+      | None, _ -> ()
+      | Some p, _ ->
+          let around = folders_around path (folders_of (module_of p)) in
+          let root = match root with Some root -> root | None -> project_folder path (module_of p) in
+          let file_of m name = List.fold_left Filename.concat root (folders_of m) ^ "/" ^ name ^ ".vex" in
+          let is_file m name = Sys.file_exists (file_of m name) in
+          (* The names to replace in a line, by number: None for a line that goes away. It is left empty, so an
+             error has the line that its author sees, and the formatter removes it. *)
+          let lines = Hashtbl.create 8 in
+          (match p.module_name with
+           | Some (m, pos) when folders_of m <> around ->
+               if around <> [] then Hashtbl.replace lines pos.line (Some (m, String.concat "." around)) else if is_program then Hashtbl.replace lines pos.line None
+           | _ -> ());
+          let imported =
+            List.filter_map
+              (fun (i : import) ->
+                let shorter = match folders_of i.from with _ :: (_ :: _ as rest) -> String.concat "." rest | _ -> "" in
+                if i.from = "vex" then None
+                else if is_file i.from i.name then Some (i.from, i.name)
+                else if shorter <> "" && is_file shorter i.name then begin
+                  Hashtbl.replace lines i.at.line (Some (i.from, shorter));
+                  Some (shorter, i.name)
+                end
+                else None)
+              p.imports
+          in
+          if Hashtbl.length lines > 0 then begin
+            let without_first line (before, after) =
+              let n = String.length before in
+              let rec at i = if i + n > String.length line then line else if String.sub line i n = before then String.sub line 0 i ^ after ^ String.sub line (i + n) (String.length line - i - n) else at (i + 1) in
+              at 0
+            in
+            let written =
+              List.mapi
+                (fun i line -> match Hashtbl.find_opt lines (i + 1) with None -> line | Some None -> "" | Some (Some names) -> without_first line names)
+                (String.split_on_char '\n' (read_file path))
+            in
+            changed := (path, String.concat "\n" written) :: !changed
+          end;
+          List.iter (fun (m, name) -> convert (file_of m name) ~root:(Some root) ~is_program:false) imported
+    end
+  in
+  convert main_path ~root:None ~is_program:true;
+  !changed
+
 (* vexc --format main.vex: rewrites the program and the files it imports in their one
    layout. Each file must read as Vex, but not compile yet. *)
 let format_files (main_path : string) =
   (* A file past the largest size allowed is an error, instead of a signal ending vexc. *)
   Sys.set_signal Sys.sigxfsz Sys.Signal_ignore;
+  let on_disk path = In_channel.with_open_bin path In_channel.input_all in
   try
+    (* Read instead of the files, which are only written once all of them can be. *)
+    List.iter (fun (path, text) -> Hashtbl.replace open_documents (normalize_path path) text) (without_project_name main_path);
     ignore (load main_path);
     let changed =
       List.filter
         (fun path ->
-          let src = read_file path in
-          let out = formatted path src in
+          let src = on_disk path in
+          let out = formatted path (read_file path) in
           (if out <> src then
              try replace_file ~synced:true path out
              with Unix.Unix_error (e, _, _) -> raise (Sys_error (sprintf "%s: %s" path (Unix.error_message e))));
@@ -22996,8 +23475,8 @@ let format_files (main_path : string) =
 let for_page (f : unit -> 'a) : ('a, (pos * string) list) result =
   match f () with
   | x -> Ok x
-  | exception Compile_error (pos, msg) -> Error [ (pos, msg) ]
-  | exception Compile_errors found -> Error found
+  | exception Compile_error (pos, msg) -> Error [ (pos, in_words_of pos.file msg) ]
+  | exception Compile_errors found -> Error (List.map (fun ((pos : pos), msg) -> (pos, in_words_of pos.file msg)) found)
   | exception Stack_overflow -> Error [ (no_pos, "This program is nested too deeply for the compiler.") ]
   | exception e -> Error [ (no_pos, "The compiler failed unexpectedly: " ^ Printexc.to_string e) ]
 
@@ -23009,18 +23488,18 @@ let checked_page (name : string) (src : string) : checked option =
   errors := [];
   unused_names := [];
   left_unsaid := 0;
+  forget_inner_names ();
   let main = parse_source name src in
   if main.platform = "" then
     fail main.platform_pos "The playground checks a program, so the file starts with: platform console";
   List.iter
-    (fun (m, _, ipos) ->
-      if m <> "vex" then
-        fail ipos (sprintf "The playground checks one file, so it only imports from vex, not from %s." m))
+    (fun (i : import) -> if i.from <> "vex" then fail i.at (sprintf "The playground checks one file, so it only imports from vex, not from %s." i.from))
     main.imports;
   let owner = Hashtbl.create 16 in
   List.iter (fun n -> Hashtbl.replace owner n main) (declared_names main);
   check_file_names main owner;
   if !errors <> [] then stop_on_errors_and_unused ();
+  let main = List.hd (with_inner_names [ main ]) in
   recover None (fun () ->
       let c = check (with_built_in_types main) in
       evaluate_constructors c;
@@ -23383,12 +23862,13 @@ let diagnostic (src : string) ((pos : pos), message) =
      ]
     @ if fade then [ ("tags", J_arr [ num 1 ]) ] else [])
 
-(* The programs a file is checked through: itself when it is a program without a module, or every program
-   of its project. *)
+(* The programs a file is checked through: itself when it is a program at the root of its project, or every
+   program of the project. *)
 let programs_for (path : string) (src : string) =
+  let itself = if line_after "platform " src <> None then [ path ] else [] in
   match line_after "module " src with
-  | None -> if line_after "platform " src <> None then [ path ] else []
-  | Some m -> vex_files (project_folder path m) (fun src -> line_after "platform " src <> None && line_after "module " src <> None)
+  | None -> itself
+  | Some m -> itself @ project_files (project_folder path m) (fun src -> line_after "platform " src <> None)
 
 (* Every error of one program, and the files it read. *)
 let check_program (main : string) : (pos * string) list * string list =
@@ -23419,7 +23899,8 @@ let check_program (main : string) : (pos * string) list * string list =
     | Stack_overflow -> [ ({ no_pos with file = main }, "This program is nested too deeply for the compiler.") ]
     | e -> [ ({ no_pos with file = main }, "The compiler failed unexpectedly: " ^ Printexc.to_string e) ]
   in
-  (List.map (fun ((p : pos), m) -> ({ p with file = normalize_path (if p.file = "" then main else p.file) }, m)) found,
+  let shown ((p : pos), m) = let file = if p.file = "" then main else p.file in ({ p with file = normalize_path file }, in_words_of file m) in
+  (List.map shown found,
    main :: List.map normalize_path !loaded_files)
 
 (* What the last check of each program found, and the files it read. An editor may have
@@ -23460,7 +23941,7 @@ let lsp_check (path : string) =
     Hashtbl.reset left_out;
     let result = check_program main in
     Hashtbl.replace left_out_in main
-      (Hashtbl.fold (fun file places acc -> (normalize_path file, List.of_seq (Hashtbl.to_seq places)) :: acc) left_out []);
+      (Hashtbl.fold (fun file places acc -> (normalize_path file, List.map (fun (at, text) -> (at, in_words_of file text)) (List.of_seq (Hashtbl.to_seq places))) :: acc) left_out []);
     (main, result)
   in
   let results = List.map check (List.sort_uniq compare (programs_for path src @ readers)) in
@@ -23609,7 +24090,7 @@ let lsp_suggest (path : string) (params : json) =
     let at, text = if line > last_line then (place_in lines last_line (String.length (List.nth lines (last_line - 1)) + 1), "\n" ^ text) else (place_in lines line 1, text) in
     J_obj [ ("range", J_obj [ ("start", at); ("end", at) ]); ("newText", J_str text) ]
   in
-  let one i ((s : Suggest.suggestion), over) =
+  let one i ((s : Suggest.suggestion), over, brings) =
     let written =
       if s.kind = kind_argument then
         if next = '=' then [ As_is s.name ]
@@ -23620,7 +24101,13 @@ let lsp_suggest (path : string) (params : json) =
       else s.written
     in
     let text, is_snippet = inserted written in
-    let needed = match around with Some a when s.kind <> kind_argument || s.written <> [] -> List.filter_map (fun n -> Option.map (fun m -> (m, n)) (module_to_import a n)) (types_named ~after_dot:(first > 0 && src.[first - 1] = '.') written) | _ -> [] in
+    let needed =
+      match around with
+      | Some a when s.kind <> kind_argument || s.written <> [] ->
+          let others = List.filter (fun n -> not (List.exists (fun (_, own) -> own = n) brings)) (types_named ~after_dot:(first > 0 && src.[first - 1] = '.') written) in
+          brings @ List.filter_map (fun n -> Option.map (fun m -> (m, n)) (module_to_import a n)) others
+      | _ -> []
+    in
     let many_lines = String.contains text '\n' in
     J_obj
       ([ ("label", J_str s.name) ]

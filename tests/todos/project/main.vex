@@ -1,5 +1,4 @@
 platform console
-module app
 
 from vex import Boolean
 from vex import Nothing
@@ -9,8 +8,8 @@ from vex import Result
 
 from app import Place
 from app import PlaceError
-from app.geography import Longitude
-from app.geography import OutOfBoundError
+from geography import Longitude
+from geography import OutOfBoundError
 
 // @todo Read the places from a file instead.
 // Checked at compile time: Longitude(value = 200.0) would not compile.

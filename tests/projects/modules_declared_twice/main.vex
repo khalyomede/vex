@@ -1,0 +1,13 @@
+platform console
+
+from vex import String
+
+from acme import Server
+
+type Server {
+    text: String
+}
+
+variable server: Server = Server(text = "a")
+
+return 0

@@ -14,12 +14,12 @@ from vex import Url
 from vex import WebSocketClose
 from vex import WebSocketRequest
 
-// Names a program can use though something built in has them, or a type like it.
-type Random { size: Integer }
+// Functions a program can add though a type like it has them.
+type Dice { size: Integer }
 
-function Random.integer(minimum: Integer, maximum: Integer): Integer { return 7 }
+function Dice.integer(minimum: Integer, maximum: Integer): Integer { return 7 }
 
-enumerable Clock {
+enumerable Moment {
     Day
     Night
 }
@@ -34,14 +34,14 @@ function (status: HttpStatus) is_fine(): Boolean { return status.code().is_less_
 
 function HttpStatus.code(): Integer { return 12 }
 
-function (clock: Clock) name(): String { return match clock {
-    Clock.Day -> "day"
-    Clock.Night -> "night"
+function (moment: Moment) name(): String { return match moment {
+    Moment.Day -> "day"
+    Moment.Night -> "night"
 } }
 
-variable size: Integer = Random(size = 3).size
-variable seven: Integer = Random.integer(minimum = 1, maximum = 2)
-variable day: String = Clock.Day.name()
+variable size: Integer = Dice(size = 3).size
+variable seven: Integer = Dice.integer(minimum = 1, maximum = 2)
+variable day: String = Moment.Day.name()
 variable close: WebSocketClose = WebSocketClose.normal()
 variable local: Boolean = WebSocketRequest(url = Url(value = "ws://localhost:80"), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 1, unit = DurationUnit.Seconds)).is_local()
 variable fine: Boolean = HttpStatus.NotFound.is_fine()

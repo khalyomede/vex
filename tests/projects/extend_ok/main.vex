@@ -1,5 +1,4 @@
 platform console
-module app
 
 from vex import Boolean
 from vex import Output
@@ -7,7 +6,7 @@ from vex import Result
 from vex import String
 
 from app import Integer
-from app.geography import Integer
+from geography import Integer
 
 variable number: Integer = Integer.answer()
 

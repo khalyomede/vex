@@ -1,10 +1,10 @@
-module app.geography
+module geography
 
 from vex import Boolean
 from vex import Float
 from vex import Result
 
-from app.geography import OutOfBoundError
+from geography import OutOfBoundError
 
 type Longitude {
     value: Float

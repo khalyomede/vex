@@ -10,6 +10,8 @@ CodeMirror.defineSimpleMode("vex", {
     { regex: /"""(?!.*""")/, token: "string", next: "multiline" },
     { regex: /"/, token: "string", next: "string" },
     { regex: /\b(?:platform|module|from|import)\b/, token: "keyword" },
+    // from vex import Random as VexRandom
+    { regex: /\bas(?=\s+[A-Z])/, token: "keyword" },
     { regex: /\b(type|enumerable|union|contract)(\s+)([A-Z][A-Za-z0-9]*)/, token: ["keyword", null, "def"] },
     { regex: /\b(?:async|function|implements|variable|return|again|yield|try|match|await|spawn)\b/, token: "keyword" },
     // Before a text: title: String json "bookTitle" doc "The title on its cover."

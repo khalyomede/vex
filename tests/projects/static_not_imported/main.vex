@@ -1,5 +1,4 @@
 platform console
-module app
 
 from vex import Output
 from vex import Result

@@ -1,11 +1,11 @@
-module app.geography
+module geography
 
 from vex import Integer
 from vex import OverflowError
 from vex import Result
 from vex import String
 
-from app.geography import CityError
+from geography import CityError
 
 type City {
     name: String

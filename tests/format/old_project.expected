@@ -1,0 +1,38 @@
+Formatted main.vex
+Formatted geography/Longitude.vex
+Formatted geography/units/Degree.vex
+exit 0
+== ./geography/Longitude.vex
+module geography
+
+from vex import Float
+
+from geography.units import Degree
+
+type Longitude {
+    value: Float
+    unit: Degree
+}
+== ./geography/units/Degree.vex
+module geography.units
+
+enumerable Degree {
+    East
+    West
+}
+== ./main.vex
+platform console
+
+from vex import Output
+from vex import Result
+
+from geography import Longitude
+from geography.units import Degree
+
+// module app and from app.geography import Longitude are only words here.
+variable paris: Longitude = Longitude(value = 2.35, unit = Degree.East)
+
+return match await Output.log(message = "from app.geography import ${paris.value}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

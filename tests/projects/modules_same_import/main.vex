@@ -1,0 +1,8 @@
+platform console
+
+from acme.http import Server
+from claude.mcp import Server
+
+variable server: Server = Server(name = "a")
+
+return 0

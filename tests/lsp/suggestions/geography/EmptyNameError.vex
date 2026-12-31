@@ -1,4 +1,4 @@
-module app.geography
+module geography
 
 from vex import Error
 from vex import String

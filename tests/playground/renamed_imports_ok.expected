@@ -1,0 +1,11 @@
+== check ==
+its C
+left: todos 0, errors 0, unused names 0
+== run ==
+3
+exit 0
+left: todos 0, errors 0, unused names 0
+== run again ==
+3
+exit 0
+left: todos 0, errors 0, unused names 0

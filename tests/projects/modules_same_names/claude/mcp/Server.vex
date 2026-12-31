@@ -1,0 +1,32 @@
+module claude.mcp
+
+from vex import Boolean
+from vex import Result
+from vex import String
+
+from claude.mcp import Named
+from claude.mcp import StartError
+from claude.mcp import State
+
+type Server implements Named {
+    name: String
+    state: State
+}
+
+function Server.start(name: String): Result<Server, StartError> {
+    return match name.is_empty() {
+        Boolean.True -> Result.Error(value = StartError(name = name))
+        Boolean.False -> Result.Ok(value = Server(name = name, state = State.Idle))
+    }
+}
+
+function (server: Server) mcp_name(): String {
+    return "mcp ${server.name}"
+}
+
+function (server: Server) is_busy(): Boolean {
+    return match server.state {
+        State.Idle -> Boolean.False
+        State.Busy -> Boolean.True
+    }
+}

@@ -1,3 +1,4 @@
-Place.vex:6:17
-main.vex is a program, so it cannot be imported. Make it start with: module app
+app/Place.vex:6:17
+There is no file app/main.vex, so main cannot be imported from app.
+main.vex is a program, and a program cannot be imported. Move what you need to the folder app, in a file of its own.
 (does not compile)

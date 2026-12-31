@@ -1,0 +1,7 @@
+module text
+
+from vex import String
+
+function (string: String) twice(): String {
+    return "${string}${string}"
+}

@@ -1,0 +1,11 @@
+module acme.http
+
+from acme.http import Server
+
+type Client {
+    server: Server
+}
+
+function (client: Client) other(server: Server): Server {
+    return server
+}

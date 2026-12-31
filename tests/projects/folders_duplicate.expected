@@ -1,3 +1,0 @@
-Longitude.vex:1:1
-Longitude is declared in both geography/Longitude.vex and Longitude.vex. A name is declared once in a project.
-(does not compile)

@@ -3,6 +3,7 @@
 - **Version**: later
 - **Status**: outline
 - **Needs**: [0040](0040-one-binary-per-platform.md)
+- **Blocks**: [0042](0042-breaking-changes.md), [0046](0046-simulated-concurrency.md), [0051](0051-packages.md)
 
 ## The idea
 

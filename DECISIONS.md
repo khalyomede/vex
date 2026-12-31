@@ -4,7 +4,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 
 - The date is the day of the decision. When a decision replaced an older one, only the last is kept, with what it replaced.
 - "Refused" means tried or discussed, then left out. Bring one back only with a new reason.
-- State of this file: 2026-12-30, just after 0.3.
+- State of this file: 2026-12-31, just after 0.3.
 
 ## Summary
 
@@ -74,11 +74,16 @@ Refused:
 
 ## Files of a project
 
-- **A file starts with `platform console` or `module app`** (2026-12-12).
-- **A module file holds one thing**, named like the file: a type with its functions, an enumerable, a union or a contract. Folders are parts of the module: `geography/Longitude.vex` is `module app.geography`.
+- **A program starts with `platform console`, a module with `module`** (2026-12-12).
+- **Modules are folders** (2026-12-31), in [their spec](spec/0076-modules-are-folders.md): `from book import Book` is `book/Book.vex`, with no `app` in front. A folder tells apart two types with the same name, which [packages](spec/0051-packages.md) will bring. A module is always in a folder, even in a program of two files. Replaced: `module app` everywhere, where folders meant nothing. Refused: a module at the root, next to `main.vex`, since `from book import Book` would then have two places to look at.
+- **An import can be renamed** (2026-12-31): `from claude.mcp import Server as McpServer`. The line says it, so nothing is hidden, and it works for any import, built-in ones too. The functions added to a built-in keep its name, since they are not a type of their own.
+- **The messages say a type as the file calls it** (2026-12-31): `Expected Server, but this is McpServer.`, so their code can be copied. A type that the file does not import, and whose name two folders have, is said with its folder: `acme.http.Server`. Replaced: the folder for each type that shares its name, which is longer, and cannot be written in the code.
+- **Nothing can be declared with the name of a built-in** (2026-12-31), even when this built-in is not imported, `Output`, `Input`, `Random` and `Clock` included. A name of Vex means one thing in every program. The cost is accepted: a new built-in can stop a program or a package that has a type with its name, so the changelog lists the new names. Refused: a rule for each file, where only those that import both would have to choose.
+- **`vexc --format` updates a project written with `app`** (2026-12-31), but moves no file: only the author can choose a folder. The message says what to move.
+- **A module file holds one thing**, named like the file: a type with its functions, an enumerable, a union or a contract.
 - **Every name is imported**, built-in ones too, and an import never used does not compile. The top of a file is the exact list of what it depends on.
 - **A test sits next to what it tests**, like `Longitude_test.vex`. Refused: a `tests/` folder, where it is harder to see what is tested.
-- **Functions on a built-in type** go in a file named after it, like `Integer.vex`, and a file only sees them through `from app import Integer`.
+- **Functions on a built-in type** go in a file named after it, like `Integer.vex`, and a file only sees them through an import, like `from text import Integer`.
 
 ## Enumerables, unions, contracts and generics
 
@@ -534,6 +539,7 @@ The details are in the [specs](spec/README.md). These are the choices already ma
 - **Capabilities** (2026-12-23): the compiler finds what a program does, and checks it against `platform console allow(file_writer = "./logs")`, written in the program. Refused: side effects given as parameters, `uses (File)` on functions, and permissions given to the command.
 - **Fakes in tests**: `Test(...).with(fakes = [File.fake()])`, the same form for all of them.
 - **Profiler, then debugger** (2026-12-25): the profiler on compiled programs, since true memory needs them, and the debugger on `--run`, since stepping needs the interpreter.
+- **Packages are in `vex_packages`** (2026-12-31), at the root of the project, in [their spec](spec/0051-packages.md): `from claude.mcp import Server` is `vex_packages/claude/mcp/Server.vex`. One put there by hand works like one that was installed. Refused: packages at the root, where nothing tells them from your own folders, and the names `modules`, which the README uses for your own files, and `packages`, which a project can already have.
 - **The `vex` command**: `vex build` makes the fastest program, and `--quick` compiles sooner (2026-12-28). Forgetting `--quick` only makes the author wait. Replaced: a quick `vex build` with `--production` (2026-12-26), where a forgotten option gave a slower program to users.
 - **A REPL is not as strict as a program** (2026-12-28), in [its spec](spec/0063-repl-code-tester.md): a name can be declared twice, what is not used is not an error, and an expression alone shows its value. People try things there, one line at a time. In a program, all three stay errors.
 - **The `javascript` platform** comes later (2026-12-14).

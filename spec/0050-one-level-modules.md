@@ -1,8 +1,14 @@
 # 0050: Modules with one level
 
 - **Version**: later
-- **Status**: outline
-- **Needs**: nothing
+- **Status**: deprecated
+- **Replaced by**: [0076](0076-modules-are-folders.md)
+
+## Why it was replaced
+
+On 2026-12-31. This spec wanted folders to mean nothing, since a name is only declared once in a project. With [packages](0051-packages.md), two people will declare the same name, and only the folder tells them apart. So [0076](0076-modules-are-folders.md) does the opposite: `app` goes away, and a module is its folder.
+
+The rest of this file is the idea as it was.
 
 ## Why
 

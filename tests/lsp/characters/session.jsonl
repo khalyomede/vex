@@ -3,6 +3,6 @@
 {"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/accent.vex", "languageId": "vex", "version": 1, "text": "platform console\n\nfrom vex import Integer\n\nvariable x: Integer = é\n\nreturn 0\n"}}}
 {"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {"textDocument": {"uri": "file://ROOT/accent.vex", "version": 2}, "contentChanges": [{"text": "platform console\n\nreturn 😇é\n"}]}}
 {"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {"textDocument": {"uri": "file://ROOT/accent.vex", "version": 3}, "contentChanges": [{"text": "platform console\n\nreturn​ 0\n"}]}}
-{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/caf%E9/main.vex", "languageId": "vex", "version": 1, "text": "platform console\nmodule app\n\nfrom app import Missing\n\nreturn 0\n"}}}
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/caf%E9/main.vex", "languageId": "vex", "version": 1, "text": "platform console\n\nfrom app import Missing\n\nreturn 0\n"}}}
 {"jsonrpc": "2.0", "id": 9, "method": "shutdown"}
 {"jsonrpc": "2.0", "method": "exit"}

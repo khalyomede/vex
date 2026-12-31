@@ -1,0 +1,18 @@
+platform console
+
+from claude.mcp   import State
+from claude.mcp import Server   as McpServer
+from vex import Result
+from acme.http import Server as
+ WebServer
+from vex import Output as Screen
+from vex import List
+  as Items
+
+variable servers: Items<McpServer> = [McpServer(state = State.Idle)]
+variable web: WebServer = WebServer(as = servers)
+
+return match await Screen.log(message = "a") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,8 +1,8 @@
-module app.geography
+module geography
 
 from vex import OverflowError
 
-from app.geography import EmptyNameError
+from geography import EmptyNameError
 
 union CityError {
     EmptyNameError

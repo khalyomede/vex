@@ -1,20 +1,20 @@
 Formatted main.vex
 Formatted geography/Longitude.vex
-Formatted Place.vex
+Formatted app/Place.vex
 exit 0
-== ./Place.vex
+== ./app/Place.vex
 module app
 
 from vex import String
 
-from app.geography import Longitude
+from geography import Longitude
 
 type Place {
     name: String
     longitude: Longitude
 }
 == ./geography/Longitude.vex
-module app.geography
+module geography
 
 from vex import Integer
 
@@ -23,13 +23,12 @@ type Longitude {
 }
 == ./main.vex
 platform console
-module app
 
 from vex import Output
 from vex import Result
 
 from app import Place
-from app.geography import Longitude
+from geography import Longitude
 
 variable paris: Place = Place(name = "Paris", longitude = Longitude(value = 2))
 

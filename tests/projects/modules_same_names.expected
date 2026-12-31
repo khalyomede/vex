@@ -1,0 +1,11 @@
+closed idle,busy
+http x | mcp x
+http refused '' | mcp refused ''
+http h | a state
+a state | mcp i
+2 a 3 2
+A report on http a and mcp d.
+http a, mcp e
+{"name":"f","state":"Busy"}
+The text "Open" at $.state is not a variant of State: Idle, Busy.
+exit 0

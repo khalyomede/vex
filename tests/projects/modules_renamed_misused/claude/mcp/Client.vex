@@ -1,0 +1,14 @@
+module claude.mcp
+
+from vex import String
+
+from acme.http import Server as WebServer
+
+type Client {
+    name: String
+    web: WebServer
+}
+
+function (client: Client) server(): Server {
+    return client.web
+}

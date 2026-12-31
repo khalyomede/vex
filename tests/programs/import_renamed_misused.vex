@@ -1,0 +1,17 @@
+platform console
+
+from vex import Boolean
+from vex import Integer as Whole
+from vex import List as Items
+from vex import String as Text
+
+// The messages say the names of this file, except in an import to add.
+variable count: Whole = "three"
+variable texts: Items<Text> = [1]
+variable half: Whole = 4.divided_by(value = 2)
+variable shown: Whole = 4.to_strin()
+
+return match count.is_even() {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}

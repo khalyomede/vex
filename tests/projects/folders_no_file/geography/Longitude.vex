@@ -1,6 +1,6 @@
-module app.geography
+module geography
 
-from app.geography import OutOfBoundError
+from geography import OutOfBoundError
 
 type Longitude {
   value: Float

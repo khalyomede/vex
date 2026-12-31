@@ -1,0 +1,109 @@
+platform console
+
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+from acme.http import Answer
+from acme.http import Box
+from acme.http import Server
+from acme.http import StartError
+from acme.http import State
+from claude.mcp import Answer as McpAnswer
+from claude.mcp import Box as McpBox
+from claude.mcp import Server as McpServer
+from claude.mcp import StartError as McpStartError
+from claude.mcp import State as McpState
+from report import Report
+from report.text.short import Summary
+
+type Demo {
+    web: Server
+    tools: List<McpServer>
+}
+
+function (demo: Demo) states(): String {
+    variable web: String = match demo.web.state {
+        State.Open -> "open"
+        State.Closed -> "closed"
+    }
+
+    variable tools: List<String> = demo.tools.map(with = function (tool: McpServer): String {
+        return match tool.state {
+            McpState.Idle -> "idle"
+            McpState.Busy -> "busy"
+        }
+    })
+
+    variable joined: String = tools.join(separator = ",")
+
+    return "${web} ${joined}"
+}
+
+function (demo: Demo) started(name: String): String {
+    variable web: String = match Server.start(name = name) {
+        Result.Ok(server: Server) -> server.http_name()
+        Result.Error(error: StartError) -> error.message()
+    }
+
+    variable tools: String = match McpServer.start(name = name) {
+        Result.Ok(server: McpServer) -> server.mcp_name()
+        Result.Error(error: McpStartError) -> error.message()
+    }
+
+    return "${web} | ${tools}"
+}
+
+function (demo: Demo) answers(web: Answer, tools: McpAnswer): String {
+    variable first: String = match web {
+        Server -> web.http_name()
+        State -> "a state"
+    }
+
+    variable second: String = match tools {
+        McpServer -> tools.mcp_name()
+        McpState -> "a state"
+    }
+
+    return "${first} | ${second}"
+}
+
+async function (demo: Demo) run(): Result<Nothing, OutputError> {
+    variable box: Box<Server> = Box(value = demo.web, size = 1).grown()
+    variable boxes: McpBox<List<McpServer>> = McpBox(value = demo.tools, size = 1).grown()
+    variable length: Integer = boxes.value.length()
+    variable report: Report = Report(summary = Summary(web = demo.web, tools = McpServer(name = "d", state = McpState.Idle)))
+
+    try await Output.log(message = demo.states())
+    try await Output.log(message = demo.started(name = "x"))
+    try await Output.log(message = demo.started(name = ""))
+    try await Output.log(message = demo.answers(web = Server(name = "h", state = State.Open), tools = McpState.Idle))
+    try await Output.log(message = demo.answers(web = State.Open, tools = McpServer(name = "i", state = McpState.Idle)))
+    try await Output.log(message = "${box.size} ${box.value.name} ${boxes.size} ${length}")
+    try await Output.log(message = report.text())
+    try await Output.log(message = report.names(web = demo.web, tools = McpServer(name = "e", state = McpState.Busy)))
+    try await Output.log(message = McpServer(name = "f", state = McpState.Busy).to_json())
+
+    // What a program prints has the names of the types, which no import changes.
+    variable read: Result<McpServer, JsonError> = Server(name = "g", state = State.Open).to_json().parse_json<McpServer>()
+
+    return await Output.log(message = match read {
+        Result.Ok(server: McpServer) -> server.name
+        Result.Error(error: JsonError) -> error.message()
+    })
+}
+
+variable demo: Demo = Demo(
+    web = Server(name = "a", state = State.Closed),
+    tools = [McpServer(name = "b", state = McpState.Idle), McpServer(name = "c", state = McpState.Busy)]
+)
+
+return match await demo.run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

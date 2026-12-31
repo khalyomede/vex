@@ -133,7 +133,7 @@
           }
         },
         {
-          "match": "^\\s*(from)\\s+([a-z_][a-z0-9_]*(?:\\.[a-z_][a-z0-9_]*)*)\\s+(import)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "match": "^\\s*(from)\\s+([a-z_][a-z0-9_]*(?:\\.[a-z_][a-z0-9_]*)*)\\s+(import)\\s+([A-Za-z_][A-Za-z0-9_]*)(?:\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*))?",
           "captures": {
             "1": {
               "name": "keyword.control.import.vex"
@@ -145,6 +145,16 @@
               "name": "keyword.control.import.vex"
             },
             "4": {
+              "patterns": [
+                {
+                  "include": "#type"
+                }
+              ]
+            },
+            "5": {
+              "name": "keyword.control.import.vex"
+            },
+            "6": {
               "patterns": [
                 {
                   "include": "#type"

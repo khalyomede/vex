@@ -1,0 +1,14 @@
+module claude.mcp
+
+from vex import String
+
+from claude.mcp import State
+
+type Server doc "Answers over mcp." {
+    name: String
+    mcp_state: State
+}
+
+function Server.mcp(name: String): Server doc "A server that is idle." {
+    return Server(name = name, mcp_state = State.Idle)
+}

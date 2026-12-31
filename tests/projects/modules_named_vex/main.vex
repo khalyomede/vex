@@ -1,0 +1,7 @@
+platform console
+
+from vex import Server
+
+variable server: Server = Server(name = "a")
+
+return 0

@@ -1,0 +1,8 @@
+module app
+
+from geography import OutOfBoundError
+
+union PlaceError {
+  OutOfBoundError
+  OutputError
+}

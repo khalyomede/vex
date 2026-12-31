@@ -1,0 +1,95 @@
+== a renamed type
+platform console
+
+from vex import Integer as Whole
+from vex import String
+
+from acme.http import Server
+from claude.mcp import Server as McpServer
+
+variable tools: McpSer|ver = McpServer.mcp(name = "a")
+== the other one
+platform console
+
+from vex import Integer as Whole
+from vex import String
+
+from acme.http import Server
+from claude.mcp import Server as McpServer
+
+variable web: Ser|ver = Server.http(name = "a")
+== the name of an import that is renamed
+platform console
+
+from vex import Integer as Whole
+from vex import String
+
+from acme.http import Server
+from claude.mcp import Ser|ver as McpServer
+
+variable web: Server = Server.http(name = "a")
+== its new name
+platform console
+
+from vex import Integer as Whole
+from vex import String
+
+from acme.http import Server
+from claude.mcp import Server as McpSer|ver
+
+variable web: Server = Server.http(name = "a")
+== a function of a renamed type
+platform console
+
+from vex import Integer as Whole
+from vex import String
+
+from acme.http import Server
+from claude.mcp import Server as McpServer
+
+variable tools: McpServer = McpServer.mc|p(name = "a")
+== a field whose type this file does not import
+platform console
+
+from vex import Integer as Whole
+from vex import String
+
+from acme.http import Server
+from claude.mcp import Server as McpServer
+
+variable tools: McpServer = McpServer(name = "a", mcp_st|ate = 1)
+== a variable
+platform console
+
+from vex import Integer as Whole
+from vex import String
+
+from acme.http import Server
+from claude.mcp import Server as McpServer
+
+variable tools: McpServer = McpServer.mcp(name = "a")
+return to|ols
+== a renamed built-in
+platform console
+
+from vex import Integer as Whole
+from vex import String
+
+from acme.http import Server
+from claude.mcp import Server as McpServer
+
+variable count: Who|le = 1
+== a name that this file does not import, and that two folders have
+platform console
+
+from vex import Integer as Whole
+from vex import String
+
+from acme.http import Server
+from claude.mcp import Server as McpServer
+
+variable server: Sta|te = 1
+== a name that this file does not import, and that one folder has
+platform console
+
+variable client: Cli|ent = 1

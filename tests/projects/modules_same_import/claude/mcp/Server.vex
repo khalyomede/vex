@@ -1,0 +1,7 @@
+module claude.mcp
+
+from vex import String
+
+type Server {
+    name: String
+}

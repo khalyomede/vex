@@ -1,0 +1,7 @@
+module claude.mcp
+
+from claude.mcp import Server
+
+type Client doc "Asks a server." {
+    server: Server
+}

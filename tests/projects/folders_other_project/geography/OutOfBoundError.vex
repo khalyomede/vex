@@ -1,9 +1,0 @@
-module app.geography
-
-type OutOfBoundError implements Error {
-  value: Float
-}
-
-function (error: OutOfBoundError) message(): String {
-  return "Longitude must be between -180 and 180 (${error.value} provided)."
-}

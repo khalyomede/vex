@@ -1,0 +1,9 @@
+module acme.http
+
+from acme.http import Server
+from acme.http import State
+
+union Answer {
+    Server
+    State
+}

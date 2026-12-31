@@ -1,4 +1,4 @@
 platform console
-module app.maps
+module maps
 
 return 0

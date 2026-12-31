@@ -1,7 +1,6 @@
 platform console
-module app
 from vex import Result
-from app.geography import Longitude
+from geography import Longitude
 from app import Place
 from vex import Output
 

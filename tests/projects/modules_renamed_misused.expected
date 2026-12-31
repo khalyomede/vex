@@ -1,0 +1,20 @@
+claude/mcp/Client.vex:12:37
+This file calls Server WebServer. Write: WebServer
+
+main.vex:5:33
+'Url' is a built-in type, so an import cannot be called like it. Choose another name, like AcmeHttpServer.
+
+main.vex:7:24
+McpServer is imported but never used. Remove this import.
+
+main.vex:8:34
+Tools is declared in this file already. Choose another name after as.
+
+main.vex:9:28
+from text import String gives the built-in String, with the functions of String.vex, so it keeps its name. Write: from text import String
+
+main.vex:15:18
+This file calls Server McpServer. Write: McpServer
+
+6 errors.
+(does not compile)

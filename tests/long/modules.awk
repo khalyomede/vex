@@ -1,9 +1,10 @@
-# A program that imports 10,000 files of its module: they are written next to it.
+# A program that imports 10,000 files of a module: they are written in its folder.
 BEGIN {
-  print "platform console\nmodule app\n\nfrom vex import Output\nfrom vex import Result\nfrom vex import String\n"
+  system("mkdir -p app")
+  print "platform console\n\nfrom vex import Output\nfrom vex import Result\nfrom vex import String\n"
   for (i = 10000; i < 20000; i++) {
-    print "module app\n\nfrom vex import Integer\n\ntype T" i " {\n    x: Integer\n}" > ("T" i ".vex")
-    close("T" i ".vex")
+    print "module app\n\nfrom vex import Integer\n\ntype T" i " {\n    x: Integer\n}" > ("app/T" i ".vex")
+    close("app/T" i ".vex")
     print "from app import T" i
   }
   print ""

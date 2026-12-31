@@ -1,0 +1,14 @@
+platform console
+module geography
+
+from vex import Boolean
+from app import PlaceError
+from geography import Longitude
+from geography import OutOfBoundError
+
+variable greenwich: Longitude = Longitude(value = 0.0)
+variable error: PlaceError = OutOfBoundError(value = 1.0)
+return match greenwich.is_east() {
+  Boolean.True -> 1
+  Boolean.False -> 0
+}

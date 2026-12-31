@@ -80,9 +80,10 @@
 #                                  shown once, with how many times in a row it came
 #   tests/suggestions/name.txt     programs, each after a line like "== after a dot", with a |
 #                                  where the cursor is: what vexc --lsp suggests there, as an
-#                                  editor shows it, what it writes, and the imports it adds
+#                                  editor shows it, what it writes, and the imports it adds. The
+#                                  modules of the folder name, when there is one, are next to them
 #   tests/hovers/name.txt          the same programs, with the | in a name: what vexc --lsp says
-#                                  of it, in Markdown
+#                                  of it, in Markdown. They share the modules of tests/suggestions
 #   tests/hovers/texts.ml          every built-in, and every function of one: those that the README
 #                                  has no text for, which a hover needs
 #   tests/playground/name.vex      a program given to the playground's Check and Run, without
@@ -635,6 +636,7 @@ done
 for file in "$root"/tests/suggestions/*.txt; do
   name=$(basename "$file" .txt)
   mkdir "$work/s_$name" && cp "$file" "$work/s_$name/"
+  if [ -d "$root/tests/suggestions/$name" ]; then cp -R "$root/tests/suggestions/$name/." "$work/s_$name/"; fi
   check "suggestions $name" "$root/tests/suggestions/$name.expected" "$work/s_$name" "$name.txt" suggestions
 done
 
@@ -642,6 +644,7 @@ done
 for file in "$root"/tests/hovers/*.txt; do
   name=$(basename "$file" .txt)
   mkdir "$work/h_$name" && cp "$file" "$work/h_$name/"
+  if [ -d "$root/tests/suggestions/$name" ]; then cp -R "$root/tests/suggestions/$name/." "$work/h_$name/"; fi
   check "hovers $name" "$root/tests/hovers/$name.expected" "$work/h_$name" "$name.txt" hovers
 done
 

@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The default values that a call leaves out**, in gray at its end: in the VS Code extension while you hold `Ctrl+Option` on macOS or `Ctrl+Alt` elsewhere, and in any editor that shows the inlay hints of `vexc --lsp`.
 - **Autocomplete**, in the VS Code extension and in any editor that uses `vexc --lsp`. It suggests the fields and the functions of a value, the arguments left in a call with their default value, every arm missing in a `match`, the whole function where one is wanted, and names that are not imported yet: choosing one adds its import. It also works while the code around is not finished.
 - **`doc`**, to say what something is, just after it: `title: String doc "The title on its cover."`. A type, a field, a function, a parameter, a contract, an enumerable, a variant and a union can have one. It changes nothing in the program, and editors show it on hover.
+- **Two types with the same name**, in two folders: `from claude.mcp import Server as McpServer` gives one another name, in this file only. Any import can have another name, those from `vex` too.
 - **Hover**, in the VS Code extension and in any editor that uses `vexc --lsp`: with the mouse over a name, how it is declared, with the types of this call, then its `doc`. For what is built in, it is the start of its section in the README, with a link to the rest.
 - **Every syntax error at once**: a missing `)` no longer hides the mistakes after it, in the same function, in the rest of the file or in the other files of the project. Each mistake is shown once, and 20 at most for each file. VS Code and other editors underline them all too.
 - **The bracket that is never closed**: a missing `}` is now shown where its `{` is, instead of an error about the function that comes after.
@@ -51,6 +52,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **A module is its folder, and `app` is gone**: `geography/Longitude.vex` starts with `module geography` instead of `module app.geography`, and is imported with `from geography import Longitude`. A program has no `module` line any more, unless it is in a folder, like a test. A module can no longer be next to the program. To update a project:
+  1. Move the modules that are next to the program into a folder. Named `app`, their imports do not change.
+  2. Run `vexc --format main.vex`, then the same for each test. It rewrites the `module` lines and the imports.
+- **`Output`, `Input`, `Random` and `Clock` cannot be the name of a type any more**, like every other built-in: rename yours.
 - **`duration.to_microseconds()` replaces `to_milliseconds()`**, which would now drop digits. Divide it by 1,000 to get milliseconds.
 - **`size.to_string()` replaces `size.to_text()`** on a `FileSize`. The text is the same.
 - **The longest `Duration` is 292,000 years**, instead of 292 million.

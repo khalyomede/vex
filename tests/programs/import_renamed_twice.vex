@@ -1,0 +1,16 @@
+platform console
+
+from vex import Decimal as Url
+from vex import Duration as Row
+from vex import Integer
+from vex import List as Whole
+from vex import Map as Whole
+from vex import Random as VexRandom
+from vex import Set
+from vex import Set as Bag
+
+type Row {
+    count: Integer
+}
+
+return 0

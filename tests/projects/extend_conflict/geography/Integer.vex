@@ -1,4 +1,4 @@
-module app.geography
+module geography
 
 from vex import Boolean
 

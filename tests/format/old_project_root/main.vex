@@ -1,0 +1,16 @@
+platform console
+module app
+
+from app.geography import Longitude
+from app.geography.units import Degree
+from app import Place
+from vex import Output
+from vex import Result
+
+// module app and from app.geography import Longitude are only words here.
+variable paris: Longitude = Longitude(value = 2.35, unit = Degree.East)
+
+return match await Output.log(message = "from app.geography import ${paris.value}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

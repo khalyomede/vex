@@ -1,10 +1,10 @@
 platform console
-module app.geography
+module geography
 
 from vex import Boolean
 from app import PlaceError
-from app.geography import Longitude
-from app.geography import OutOfBoundError
+from geography import Longitude
+from geography import OutOfBoundError
 
 variable greenwich: Longitude = Longitude(value = 0.0)
 variable error: PlaceError = OutOfBoundError(value = 1.0)

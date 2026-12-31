@@ -1,0 +1,53 @@
+platform console
+
+from vex import Boolean as Truth
+from vex import Error
+from vex import Integer as Whole
+from vex import List as Items
+from vex import Output as Screen
+from vex import Random as VexRandom
+from vex import Result as Outcome
+from vex import String
+
+// Every built-in can have another name in a file, and as stays free as a name.
+type Row {
+    as: String json "is"
+    count: Whole = 2
+}
+
+type RowError implements Error {
+    as: Whole
+}
+
+function (error: RowError) message(): String {
+    return "no row ${error.as}"
+}
+
+function (row: Row) as(text: String): Outcome<String, RowError> {
+    return match text.is_empty() {
+        Truth.True -> Outcome.Error(value = RowError(as = row.count))
+        Truth.False -> Outcome.Ok(value = "${row.as} as ${text}")
+    }
+}
+
+variable row: Row = Row(as = "a")
+
+variable drawn: Whole = match VexRandom.integer(minimum = 4, maximum = 4) {
+    Outcome.Ok(value: Whole) -> value
+    Outcome.Error -> 0
+}
+
+variable texts: Items<String> = ["b", ""].map(with = function (text: String): String {
+    return match row.as(text = text) {
+        Outcome.Ok(as: String) -> as
+        Outcome.Error(error: RowError) -> error.message()
+    }
+})
+
+variable joined: String = texts.join(separator = ", ")
+variable json: String = row.to_json()
+
+return match await Screen.log(message = "${joined}, ${drawn}, ${json}") {
+    Outcome.Ok -> 0
+    Outcome.Error -> 1
+}

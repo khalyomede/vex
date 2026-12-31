@@ -1,0 +1,7 @@
+module app
+
+from app.geography import Longitude
+
+type Place {
+    longitude: Longitude
+}

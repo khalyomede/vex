@@ -1,6 +1,6 @@
 main.vex: File too large
 exit 1
-== ./Name.vex
+== ./app/Name.vex
 module app
 from vex import String
 type Name {
@@ -8,7 +8,6 @@ type Name {
 }
 == ./main.vex
 platform console
-module app
 from app import Name
 variable name_0: Name = Name(value="Ada")
 variable name_1: Name = Name(value="Ada")

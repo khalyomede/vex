@@ -1,0 +1,9 @@
+module app.geography
+
+from vex import Float
+from app.geography.units import Degree
+
+type Longitude {
+    value: Float
+    unit: Degree
+}

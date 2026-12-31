@@ -1,0 +1,17 @@
+import_renamed_wrong.vex:3:17
+as gives another name, and this one is the same. Write: from vex import Boolean
+
+import_renamed_wrong.vex:4:28
+The names after as are written in PascalCase: capitalized words with no '_'. Write "from vex import Decimal as Money".
+
+import_renamed_wrong.vex:12:6
+Row is already the name of an import of this file. Choose another one.
+
+import_renamed_wrong.vex:13:12
+This file calls Integer Whole. Write: Whole
+
+import_renamed_wrong.vex:17:24
+This file calls Random VexRandom. Write: VexRandom
+
+5 errors.
+(does not compile)

@@ -1,11 +1,10 @@
 platform console
-module app
 
 from vex import Integer
 from vex import Random
 from app import Dice
 
-// Random is a type of this project here, in Random.vex: the built-in one would never be called.
+// Random.vex declares a type with the name of a built-in, so Random would be two things.
 variable drawn: Integer = Random.integer(minimum = 1, maximum = 6)
 variable rolled: Integer = Dice(sides = drawn).rolled()
 

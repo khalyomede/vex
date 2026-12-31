@@ -1,10 +1,9 @@
 platform console
-module app
 
 from app import Absent
 from app import Book
 from app import Page
-from app.shapes import Circle
+from shapes import Circle
 from vex import Integer
 
 variable count Integer = 2

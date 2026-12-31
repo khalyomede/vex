@@ -3,6 +3,7 @@
 - **Version**: 0.4
 - **Status**: accepted
 - **Needs**: [0075](0075-documentation.md)
+- **Related**: [0076](0076-modules-are-folders.md)
 
 ## Why
 
@@ -38,6 +39,7 @@ The documentation of your own code is written with `doc`, in [0075](0075-documen
 - **Through a contract**, it goes to the line of the contract. Going to the types that implement it is another command, for later.
 - **For a built-in**, it goes nowhere: it has no file in the project, and the hover links to the README.
 - `Hover` already knows where each name is declared: this is what finds its `doc`.
+- **A renamed import**, like `Server as McpServer`, goes to the type itself: see [0076](0076-modules-are-folders.md).
 
 ## Refused
 

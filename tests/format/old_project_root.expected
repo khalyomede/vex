@@ -1,0 +1,46 @@
+main.vex:6:17
+There is no file app/Place.vex, so Place cannot be imported from app.
+Place.vex is at the root of the project, which only holds programs. Move it to the folder app.
+exit 1
+== ./Place.vex
+module app
+
+from app.geography import Longitude
+
+type Place {
+    longitude: Longitude
+}
+== ./geography/Longitude.vex
+module app.geography
+
+from vex import Float
+from app.geography.units import Degree
+
+type Longitude {
+    value: Float
+    unit: Degree
+}
+== ./geography/units/Degree.vex
+module app.geography.units
+
+enumerable Degree {
+  East
+  West
+}
+== ./main.vex
+platform console
+module app
+
+from app.geography import Longitude
+from app.geography.units import Degree
+from app import Place
+from vex import Output
+from vex import Result
+
+// module app and from app.geography import Longitude are only words here.
+variable paris: Longitude = Longitude(value = 2.35, unit = Degree.East)
+
+return match await Output.log(message = "from app.geography import ${paris.value}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

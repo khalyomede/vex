@@ -1,10 +1,9 @@
 platform console
-module app
 
 from vex import Boolean
 
 from app import Counter
-from app.geography import Integer
+from geography import Integer
 
 variable counter: Counter = Counter(value = 3)
 

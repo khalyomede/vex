@@ -1,0 +1,29 @@
+module place
+
+from vex import Boolean
+from vex import Float
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import String
+
+from geography import Longitude
+from place import PlaceError
+
+type Place {
+    name: String
+    longitude: Float
+}
+
+async function (place: Place) describe(): Result<Nothing, PlaceError> {
+    variable longitude: Longitude = try Longitude(value = place.longitude)
+
+    variable side: String = match longitude.is_east() {
+        Boolean.True -> "east"
+        Boolean.False -> "west"
+    }
+
+    try await Output.log(message = "${place.name} is at ${longitude.value}, ${side} of Greenwich")
+
+    return Result.Ok
+}

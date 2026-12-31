@@ -1,13 +1,13 @@
-Book.vex:7:11
+app/Book.vex:7:11
 The field "pages" needs a type. Write: pages: Type
 
-Book.vex:13:1
+app/Book.vex:13:1
 Expected a name but found '}'.
 
-main.vex:4:17
-There is no file Absent.vex, so Absent cannot be imported from app.
+main.vex:3:17
+There is no file app/Absent.vex, so Absent cannot be imported from app.
 
-main.vex:10:16
+main.vex:9:16
 A variable needs a type. Write: variable count: Type = ...
 
 shapes/Circle.vex:11:12

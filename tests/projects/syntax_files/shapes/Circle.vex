@@ -1,4 +1,4 @@
-module app.shapes
+module shapes
 
 from vex import Integer
 from vex import String

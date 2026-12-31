@@ -1,5 +1,4 @@
 platform console
-module app
 from vex import OutputError
 from vex import Boolean
 from vex import Nothing

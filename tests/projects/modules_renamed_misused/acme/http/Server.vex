@@ -1,0 +1,7 @@
+module acme.http
+
+from vex import String
+
+type Server {
+    name: String
+}

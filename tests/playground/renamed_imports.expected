@@ -1,0 +1,9 @@
+== check ==
+8:25 Expected Whole, but this is String.
+left: todos 0, errors 0, unused names 0
+== run ==
+8:25 Expected Whole, but this is String.
+left: todos 0, errors 0, unused names 0
+== run again ==
+8:25 Expected Whole, but this is String.
+left: todos 0, errors 0, unused names 0

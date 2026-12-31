@@ -1,0 +1,13 @@
+module app
+
+from shapes import Circle
+from vex import Integer
+
+type Book {
+    pages Integer
+    cover: Circle
+}
+
+function (book: Book) half(): Integer {
+    return book.pages.
+}

@@ -1,0 +1,24 @@
+module report
+
+from vex import String
+
+from acme.http import Named
+from claude.mcp import Named as McpNamed
+from report.text.short import Summary
+
+type Report {
+    summary: Summary
+}
+
+function (report: Report) text(): String {
+    variable text: String = report.summary.text()
+
+    return "A report on ${text}."
+}
+
+function (report: Report) names(web: Named, tools: McpNamed): String {
+    variable first: String = web.http_name()
+    variable second: String = tools.mcp_name()
+
+    return "${first}, ${second}"
+}

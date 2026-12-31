@@ -1,4 +1,0 @@
-built_in_import_hidden.vex:3:17
-Random is declared in this file, and a name stands for one thing in a project, so the built-in Random cannot be imported too.
-Remove this import, or give yours another name.
-(does not compile)

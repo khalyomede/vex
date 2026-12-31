@@ -1,6 +1,5 @@
 platform console
 
-module app
 
 from app import Persno
 from vex import String

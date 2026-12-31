@@ -1,0 +1,15 @@
+platform console
+
+from vex import Integer
+
+from acme.http import Client
+from claude.mcp import Server as McpServer
+
+// Two types with the same name are not the same type. One that this file does not import is said with its folder.
+variable tools: McpServer = McpServer(name = "a")
+variable client: Client = Client(server = tools)
+variable found: McpServer = client.other(server = client.server)
+variable port: Integer = tools.port
+variable started: McpServer = McpServer.start()
+
+return 0
