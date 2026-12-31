@@ -1,7 +1,0 @@
-module claude.mcp
-
-from vex import String
-
-contract Named {
-    mcp_name(): String
-}

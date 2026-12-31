@@ -1,0 +1,11 @@
+module http
+
+from http import Server
+
+type Client {
+    server: Server
+}
+
+function (client: Client) other(server: Server): Server {
+    return server
+}

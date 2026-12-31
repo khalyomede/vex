@@ -1,0 +1,37 @@
+geography/Longitude.vex:4:33
+A module is one folder at the root of the project, so its name has no dot.
+Move geography/units to the root of the project, then write: from units import Degree
+exit 1
+== ./geography/Longitude.vex
+module app.geography
+
+from vex import Float
+from app.geography.units import Degree
+
+type Longitude {
+    value: Float
+    unit: Degree
+}
+== ./geography/units/Degree.vex
+module app.geography.units
+
+enumerable Degree {
+  East
+  West
+}
+== ./main.vex
+platform console
+module app
+
+from app.geography import Longitude
+from app.geography.units import Degree
+from vex import Output
+from vex import Result
+
+// module app and from app.geography import Longitude are only words here.
+variable paris: Longitude = Longitude(value = 2.35, unit = Degree.East)
+
+return match await Output.log(message = "from app.geography import ${paris.value}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

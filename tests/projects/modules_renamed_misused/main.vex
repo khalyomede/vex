@@ -2,10 +2,10 @@ platform console
 
 from vex import Integer
 
-from acme.http import Server as Url
-from claude.mcp import Client
-from claude.mcp import Server as McpServer
-from claude.mcp import Server as Tools
+from http import Server as Url
+from mcp import Client
+from mcp import Server as McpServer
+from mcp import Server as Tools
 from text import String as Text
 
 type Tools {

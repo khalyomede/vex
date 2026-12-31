@@ -1,0 +1,7 @@
+platform console
+
+from geography.units import Degree
+
+variable east: Degree = Degree.East
+
+return 0

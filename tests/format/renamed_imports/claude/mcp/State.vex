@@ -1,6 +1,0 @@
-module claude.mcp
-
-enumerable State {
-    Idle
-    Busy
-}

@@ -1,0 +1,7 @@
+module mcp
+
+from mcp import State
+
+type Server {
+    state: State
+}

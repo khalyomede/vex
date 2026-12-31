@@ -4,8 +4,8 @@ platform console
 from vex import Integer as Whole
 from vex import String
 
-from acme.http import Server
-from claude.mcp import Server as McpServer
+from http import Server
+from mcp import Server as McpServer
 
 variable tools: McpServer = McpServer.|
 == the functions of the one with its own name
@@ -14,8 +14,8 @@ platform console
 from vex import Integer as Whole
 from vex import String
 
-from acme.http import Server
-from claude.mcp import Server as McpServer
+from http import Server
+from mcp import Server as McpServer
 
 variable web: Server = Server.|
 == a value of a renamed type (1 shown)
@@ -24,8 +24,8 @@ platform console
 from vex import Integer as Whole
 from vex import String
 
-from acme.http import Server
-from claude.mcp import Server as McpServer
+from http import Server
+from mcp import Server as McpServer
 
 variable tools: McpServer = |
 == the variants of a type that this file does not import, whose name two folders have (only State)
@@ -34,8 +34,8 @@ platform console
 from vex import Integer as Whole
 from vex import String
 
-from acme.http import Server
-from claude.mcp import Server as McpServer
+from http import Server
+from mcp import Server as McpServer
 
 variable tools: McpServer = McpServer(name = "a", mcp_state = |
 == its arms
@@ -44,8 +44,8 @@ platform console
 from vex import Integer as Whole
 from vex import String
 
-from acme.http import Server
-from claude.mcp import Server as McpServer
+from http import Server
+from mcp import Server as McpServer
 
 variable tools: McpServer = McpServer.mcp(name = "a")
 variable text: String = match tools.mcp_state {|}
@@ -55,8 +55,8 @@ platform console
 from vex import Integer as Whole
 from vex import String
 
-from acme.http import Server
-from claude.mcp import Server as McpServer
+from http import Server
+from mcp import Server as McpServer
 
 variable tools: Mcp|
 == a type of two folders, that this file does not import (only Server)
@@ -69,8 +69,8 @@ platform console
 from vex import Integer as Whole
 from vex import String
 
-from acme.http import Server
-from claude.mcp import Server as McpServer
+from http import Server
+from mcp import Server as McpServer
 
 variable count: Who|
 == a type of one folder adds its import (only Client)
@@ -79,8 +79,8 @@ platform console
 from vex import Integer as Whole
 from vex import String
 
-from acme.http import Server
-from claude.mcp import Server as McpServer
+from http import Server
+from mcp import Server as McpServer
 
 variable client: Clien|
 == a value whose type has a name that is taken in this file (only Server)
@@ -88,7 +88,7 @@ platform console
 
 from vex import String
 
-from acme.http import Server
+from http import Server
 
 variable web: Server = Server.http(name = "a")
 variable name: String = web.name
@@ -97,16 +97,16 @@ variable other: |
 platform console
 
 from |
-== the folders of a folder
+== after a dot, which no module has
 platform console
 
-from claude.|
+from mcp.|
 == the names of a folder
 platform console
 
-from claude.mcp import |
+from mcp import |
 == a name imported otherwise is not suggested twice
 platform console
 
-from claude.mcp import Server as McpServer
-from claude.mcp import |
+from mcp import Server as McpServer
+from mcp import |

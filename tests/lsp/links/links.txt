@@ -1,6 +1,8 @@
-app/a/up ..
+a/up ..
 app/b/up ..
 app/loop .
+loop .
+mirror app
 app/old missing
 app/gone.vex missing.vex
 app/elsewhere ../outside

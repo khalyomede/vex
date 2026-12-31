@@ -45,7 +45,7 @@ Where they are:
 - **Every package is in `vex_packages`**, at the root of the project. Your own folders stay at the root.
 - **The name of a package has two parts**, like `claude.mcp`, and it is in the folder `vex_packages/claude/mcp`.
 - **The compiler only reads folders.** It never downloads anything, and needs no list of what is installed. This is why a package put there by hand works the same.
-- **The same first folder cannot be in both places.** With `claude/` at the root and `vex_packages/claude/`, nothing compiles until yours is renamed. So a line never depends on which place is looked at first.
+- **A dot always means a package.** Your own modules have [one level](0076-modules-are-folders.md), so `from book import Book` is yours, and `from claude.mcp import Server` is a package. There is no order to know, and a folder of yours can be named `claude`.
 - **There is one version of each package**, since there is one folder for each name.
 - **Only the `vex_packages` of the project is read**, never one inside a package. What a package needs is next to it.
 
@@ -54,6 +54,7 @@ Inside a package:
 - **It uses its full name, even for its own files**: `module claude.mcp.transport`, and `from claude.mcp import Server`. The same line then means the same thing in the package, in the project and in another package, and nothing changes when it is installed.
 - **Its `vex.json` says its name.** In its own repository, there is no `vex_packages/claude/mcp`: the name tells that `claude.mcp` is the folder of this `vex.json`.
 - **Its root can hold modules**, unlike the one of a project, since they have a name to start with: `module claude.mcp`.
+- **Its own folders have one level too**, like those of a project: `claude.mcp.transport`, and nothing deeper.
 
 ```json
 {
@@ -107,7 +108,7 @@ With no central registry to host: a package comes from GitHub.
 
 ## How hard it is
 
-Finding a package in `vex_packages`, and refusing a folder that is in both places, was tried with [0076](0076-modules-are-folders.md#how-hard-it-is): it is a few lines. `vex.json` and the commands were not tried. They are most of the work, and only the commands need the network.
+Finding a package in `vex_packages` was tried with [0076](0076-modules-are-folders.md#how-hard-it-is): it is a few lines. `vex.json` and the commands were not tried. They are most of the work, and only the commands need the network.
 
 It can be built in two steps: `vex_packages` and `vex.json` first, with packages put there by hand, then the commands.
 
@@ -115,7 +116,7 @@ It can be built in two steps: `vex_packages` and `vex.json` first, with packages
 
 - A project with two packages, one that needs the other, and one with folders inside, compiled and with `--run`.
 - The tests of a package, run in its own repository, then in `vex_packages`.
-- What must not compile: the same folder in both places, a folder that is not the name in `vex.json`, a package with no `vex.json`, one that is missing.
+- What must not compile: a folder in the folder of a package's module, a folder that is not the name in `vex.json`, a package with no `vex.json`, one that is missing.
 - A package that is not formatted, which must compile.
 
 ## Questions

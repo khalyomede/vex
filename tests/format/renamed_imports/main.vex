@@ -1,9 +1,9 @@
 platform console
 
-from claude.mcp   import State
-from claude.mcp import Server   as McpServer
+from mcp   import State
+from mcp import Server   as McpServer
 from vex import Result
-from acme.http import Server as
+from http import Server as
  WebServer
 from vex import Output as Screen
 from vex import List

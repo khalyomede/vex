@@ -1,0 +1,7 @@
+module http
+
+from vex import String
+
+contract Named {
+    http_name(): String
+}

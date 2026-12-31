@@ -1,0 +1,7 @@
+module mcp
+
+from mcp import Server
+
+type Client doc "Asks a server." {
+    server: Server
+}

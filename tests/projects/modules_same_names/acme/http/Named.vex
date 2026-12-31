@@ -1,7 +1,0 @@
-module acme.http
-
-from vex import String
-
-contract Named {
-    http_name(): String
-}

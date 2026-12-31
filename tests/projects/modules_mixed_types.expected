@@ -1,8 +1,8 @@
 main.vex:10:43
-Expected acme.http.Server, but this is McpServer.
+Expected http.Server, but this is McpServer.
 
 main.vex:11:29
-Expected McpServer, but this is acme.http.Server.
+Expected McpServer, but this is http.Server.
 
 main.vex:12:26
 McpServer has no field "port". Its fields are: name.

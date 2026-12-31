@@ -9,18 +9,18 @@ from vex import OutputError
 from vex import Result
 from vex import String
 
-from acme.http import Answer
-from acme.http import Box
-from acme.http import Server
-from acme.http import StartError
-from acme.http import State
-from claude.mcp import Answer as McpAnswer
-from claude.mcp import Box as McpBox
-from claude.mcp import Server as McpServer
-from claude.mcp import StartError as McpStartError
-from claude.mcp import State as McpState
+from http import Answer
+from http import Box
+from http import Server
+from http import StartError
+from http import State
+from mcp import Answer as McpAnswer
+from mcp import Box as McpBox
+from mcp import Server as McpServer
+from mcp import StartError as McpStartError
+from mcp import State as McpState
 from report import Report
-from report.text.short import Summary
+from short import Summary
 
 type Demo {
     web: Server

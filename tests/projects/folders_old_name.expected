@@ -1,4 +1,3 @@
 main.vex:5:27
-There is no file app/geography/Longitude.vex, so Longitude cannot be imported from app.geography.
-A module is its folder. Write: from geography import Longitude
+A module is one folder at the root of the project, so its name has no dot. Write: from geography import Longitude
 (does not compile)

@@ -3,7 +3,7 @@ variable tools: McpSer|ver = McpServer.mcp(name = "a")
   ```vex
   type McpServer {
       name: String
-      mcp_state: claude.mcp.State
+      mcp_state: mcp.State
   }
   ```
 
@@ -13,27 +13,27 @@ variable web: Ser|ver = Server.http(name = "a")
   ```vex
   type Server {
       name: String
-      http_state: acme.http.State
+      http_state: http.State
   }
   ```
 
   Answers over http.
 == the name of an import that is renamed
-from claude.mcp import Ser|ver as McpServer
+from mcp import Ser|ver as McpServer
   ```vex
   type McpServer {
       name: String
-      mcp_state: claude.mcp.State
+      mcp_state: mcp.State
   }
   ```
 
   Answers over mcp.
 == its new name
-from claude.mcp import Server as McpSer|ver
+from mcp import Server as McpSer|ver
   ```vex
   type McpServer {
       name: String
-      mcp_state: claude.mcp.State
+      mcp_state: mcp.State
   }
   ```
 
@@ -48,7 +48,7 @@ variable tools: McpServer = McpServer.mc|p(name = "a")
 == a field whose type this file does not import
 variable tools: McpServer = McpServer(name = "a", mcp_st|ate = 1)
   ```vex
-  mcp_state: claude.mcp.State
+  mcp_state: mcp.State
   ```
 == a variable
 return to|ols
@@ -71,7 +71,7 @@ variable server: Sta|te = 1
 variable client: Cli|ent = 1
   ```vex
   type Client {
-      server: claude.mcp.Server
+      server: mcp.Server
   }
   ```
 

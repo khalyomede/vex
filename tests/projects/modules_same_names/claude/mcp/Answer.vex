@@ -1,9 +1,0 @@
-module claude.mcp
-
-from claude.mcp import Server
-from claude.mcp import State
-
-union Answer {
-    Server
-    State
-}

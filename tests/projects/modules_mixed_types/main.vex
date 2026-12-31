@@ -2,8 +2,8 @@ platform console
 
 from vex import Integer
 
-from acme.http import Client
-from claude.mcp import Server as McpServer
+from http import Client
+from mcp import Server as McpServer
 
 // Two types with the same name are not the same type. One that this file does not import is said with its folder.
 variable tools: McpServer = McpServer(name = "a")

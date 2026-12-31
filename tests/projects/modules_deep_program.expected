@@ -1,0 +1,3 @@
+main.vex:2:8
+A module is one folder at the root of the project, so its name has no dot. This file is in m_modules_deep_program. Write: module m_modules_deep_program, or remove this line when m_modules_deep_program is the root of the project.
+(does not compile)

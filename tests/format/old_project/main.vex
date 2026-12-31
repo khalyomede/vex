@@ -2,7 +2,7 @@ platform console
 module app
 
 from app.geography import Longitude
-from app.geography.units import Degree
+from app.units import Degree
 from vex import Output
 from vex import Result
 

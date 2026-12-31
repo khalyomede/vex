@@ -1,0 +1,12 @@
+module mcp
+
+from vex import Integer
+
+type Box<T> {
+    value: T
+    size: Integer
+}
+
+function (box: Box<T>) grown(): Box<T> {
+    return Box(value = box.value, size = 3)
+}

@@ -1,0 +1,4 @@
+main.vex:3:29
+A module is one folder at the root of the project, so its name has no dot.
+Move geography/units to the root of the project, then write: from units import Degree
+(does not compile)

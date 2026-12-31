@@ -1,6 +1,0 @@
-module claude.mcp
-
-enumerable State doc "What a server of mcp does." {
-    Idle
-    Busy
-}

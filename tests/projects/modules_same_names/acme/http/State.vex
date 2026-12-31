@@ -1,6 +1,0 @@
-module acme.http
-
-enumerable State {
-    Open
-    Closed
-}

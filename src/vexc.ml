@@ -339,9 +339,9 @@ let found_in (pairs : (string * 'a) list) : string -> 'a option =
 
 (* ---------- What each file calls a type ----------
 
-   Two folders can declare the same name, and an import can give another one: from claude.mcp import
-   Server as McpServer. All the files of a program are checked together, so each of these types first gets
-   an inner name, which nothing else has, like ServerOfClaudeMcp: see [with_inner_names]. A type that has
+   Two folders can declare the same name, and an import can give another one: from mcp import Server
+   as McpServer. All the files of a program are checked together, so each of these types first gets
+   an inner name, which nothing else has, like ServerOfMcp: see [with_inner_names]. A type that has
    its name alone, and that every file calls by it, keeps it. Nobody must see an inner name: what is shown
    to people goes through [in_words_of], and what a program can print through [own_name]. *)
 
@@ -1372,9 +1372,9 @@ let union_kind_article d = if d.variants <> [] then "an enumerable" else "a unio
 (* A type that implements Error is an error. *)
 let is_error_decl d = List.exists (fun (i, _) -> i = "Error") d.implements
 
-(* from claude.mcp import Server as McpServer *)
+(* from mcp import Server as McpServer *)
 type import = {
-  from : string;  (* its module: vex, or claude.mcp *)
+  from : string;  (* its module: vex, or mcp *)
   name : string;  (* what its declaration calls it: Server *)
   called : string;  (* what this file calls it: McpServer, or its name *)
   at : pos;  (* where its name is *)
@@ -2209,7 +2209,8 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * string
     end
     else ("", here ())
   in
-  (* geography, or geography.units for the folder geography/units: every part is lowercase. *)
+  (* geography, for the folder geography. A name with dots, like app.geography before 0.4, is read too: [load]
+     says what to write instead, and vexc --format changes it. *)
   let dotted ?(imported = false) () =
     let mp = here () in
     let part before = if imported && at_cursor () then raise (Cursor_on (Module_name (List.rev before))) else ident () in
@@ -10898,9 +10899,9 @@ end
 
 (* ---------- Modules: a program and the files it imports ----------
 
-   A module is a folder: "from geography.units import Degree" reads geography/units/Degree.vex, from the
-   folder of the project. This file starts with "module geography.units" and declares one thing, named
-   like the file: a type with its new and its other functions, a union, an enumerable or a contract. A
+   A module is one folder at the root of the project: "from geography import Longitude" reads
+   geography/Longitude.vex. This file starts with "module geography" and declares one thing, named like the
+   file: a type with its new and its other functions, a union, an enumerable or a contract. A
    program starts with "platform console". The one at the root of its project has no module line, and one
    in a folder, like a test, has both, which tells where the root is.
 
@@ -11100,12 +11101,11 @@ let names_used (p : program) : (string * pos) list =
 (* The module of a file, "" for a program at the root of its project. *)
 let module_of (p : program) = match p.module_name with Some (m, _) -> m | None -> ""
 
-(* A name to propose for what is imported, when its own is taken: McpServer for the Server of claude.mcp,
-   or ClaudeMcpServer when a built-in has this one. *)
+(* A name to propose for what is imported, when its own is taken: McpServer for the Server of mcp, or
+   ServerOfHttp for the one of http, since HttpServer is a built-in. *)
 let other_name m n =
-  let parts = List.map to_pascal (String.split_on_char '.' m) in
-  let short = List.nth parts (List.length parts - 1) ^ n in
-  if is_built_in short then String.concat "" parts ^ n else short
+  let name = to_pascal m ^ n in
+  if is_built_in name then sprintf "%sOf%s" n (to_pascal m) else name
 
 (* A file may use what it declares, what it imports, and the built-ins it imports. [owner] tells
    which files of the project declare a name. *)
@@ -11390,26 +11390,20 @@ let with_inner_names ?guess (files : program list) : program list =
 (* The files the last load read, the program first. *)
 let loaded_files : string list ref = ref []
 
-(* The folders of a module: geography.units is geography, then units in it. *)
-let folders_of m = if m = "" then [] else String.split_on_char '.' m
+(* A module written with dots, as before 0.4, ends with its folder: geography for app.geography. *)
+let last_name m = List.hd (List.rev (String.split_on_char '.' m))
 
-(* The folder above. *)
-let above dir =
-  match Filename.basename dir with
-  | "." | ".." -> if dir = "." then ".." else Filename.concat dir ".."
-  | _ -> Filename.dirname dir
+(* The name of the folder that a file is in. *)
+let folder_name (path : string) = Filename.basename (Filename.dirname (normalize_path path))
 
-(* The last folders of a module in which a file is, or [] when it is in none of them: the file /a/geography/Place.vex
-   that says module app.geography is in geography. *)
-let rec folders_around (path : string) = function
-  | [] -> []
-  | _ :: rest as folders ->
-      let dir = Filename.dirname (normalize_path path) in
-      let rec is_in dir = function [] -> true | folder :: before -> Filename.basename dir = folder && is_in (Filename.dirname dir) before in
-      if is_in dir (List.rev folders) then folders else folders_around path rest
+(* The folder of a project, from one of its files and the module that this file names: the one above, when the
+   file is in the folder of its module. *)
+let project_folder (path : string) m =
+  let dir = Filename.dirname path in
+  if m = "" || folder_name path <> last_name m then dir
+  else match Filename.basename dir with "." | ".." -> if dir = "." then ".." else Filename.concat dir ".." | _ -> Filename.dirname dir
 
-(* The folder of a project, from one of its files and the module that this file names. *)
-let project_folder (path : string) m = List.fold_left (fun dir _ -> above dir) (Filename.dirname path) (folders_around path (folders_of m))
+let no_dot = "A module is one folder at the root of the project, so its name has no dot."
 
 (* Reads the program and every file it imports, directly or not, and gives them as one
    program to check. *)
@@ -11445,18 +11439,18 @@ let load (main_path : string) : program =
     match main.module_name with
     | None -> Filename.dirname main_path
     | Some (m, mpos) ->
-        let around = folders_around main_path (folders_of m) in
-        if around <> folders_of m then
+        let folder = folder_name main_path in
+        if m <> folder then
           or_mistakes (fun () ->
               fail mpos
-                (sprintf "The module %s lives in the folder %s, but this file is in %s. %s" m
-                   (String.concat "/" (folders_of m))
-                   (Filename.basename (Filename.dirname (normalize_path main_path)))
-                   (if around = [] then "A program at the root of its project has no module line: remove it."
-                    else sprintf "Write: module %s" (String.concat "." around))));
+                (if m <> last_name m then
+                   if last_name m = folder then sprintf "%s Write: module %s" no_dot folder
+                   else sprintf "%s This file is in %s. Write: module %s, or remove this line when %s is the root of the project." no_dot folder folder folder
+                 else sprintf "The module %s lives in the folder %s, but this file is in %s. A program at the root of its project has no module line: remove it." m m folder));
         project_folder main_path m
   in
-  let folder_of m = List.fold_left (fun dir f -> if dir = "." then f else Filename.concat dir f) root (folders_of m) in
+  (* The folder of a module, "" for the root. *)
+  let folder_of m = if m = "" then root else if root = "." then m else Filename.concat root m in
   let path_of m name = if folder_of m = "." then name ^ ".vex" else Filename.concat (folder_of m) (name ^ ".vex") in
   let files = Hashtbl.create 8 in
   let order = ref [] in
@@ -11479,7 +11473,19 @@ let load (main_path : string) : program =
           try visit_import p i with Compile_error (pos, message) -> if !wrong_import = None then wrong_import := Some (pos, message))
       p.imports
   and visit_import p { from = m; name; at; _ } =
-    if List.hd (folders_of m) = "vex" then fail at "The built-ins have no folders. Write: from vex import ...";
+    if String.starts_with ~prefix:"vex." m then fail at "The built-ins have no folders. Write: from vex import ...";
+    if m <> last_name m then begin
+      let is_there folder = Name_set.mem (name ^ ".vex") (files_in (folder_of folder)) in
+      let short = last_name m and folders = String.split_on_char '.' m in
+      (* As the folders are, or without the name of the project, which came first before 0.4. *)
+      let deep = List.find_opt is_there [ String.concat "/" folders; String.concat "/" (List.tl folders) ] in
+      fail at
+        (if is_there short then sprintf "%s Write: from %s import %s" no_dot short name
+         else
+           match deep with
+           | Some folder -> sprintf "%s\nMove %s to the root of the project, then write: from %s import %s" no_dot folder short name
+           | None -> sprintf "%s\nPut %s.vex in the folder %s, then write: from %s import %s" no_dot name short short name)
+    end;
     if p.platform = "" && module_of p = m && Filename.basename p.file = name ^ ".vex" then
       fail at (sprintf "%s is declared in this file, so it needs no import." name);
     if not (Hashtbl.mem files (m, name)) then begin
@@ -11487,14 +11493,11 @@ let load (main_path : string) : program =
       let is_there m = Name_set.mem (name ^ ".vex") (files_in (folder_of m)) in
       if not (is_there m) then begin
         let missing = sprintf "There is no file %s, so %s cannot be imported from %s." (path_of m name) name m in
-        let shorter = String.concat "." (List.tl (folders_of m)) in
         fail at
           (if (not (is_upper name.[0])) && is_there "" then
-             sprintf "%s\n%s.vex is a program, and a program cannot be imported. Move what you need to the folder %s, in a file of its own." missing name
-               (String.concat "/" (folders_of m))
+             sprintf "%s\n%s.vex is a program, and a program cannot be imported. Move what you need to the folder %s, in a file of its own." missing name m
            else if is_there "" then
-             sprintf "%s\n%s.vex is at the root of the project, which only holds programs. Move it to the folder %s." missing name (String.concat "/" (folders_of m))
-           else if shorter <> "" && is_there shorter then sprintf "%s\nA module is its folder. Write: from %s import %s" missing shorter name
+             sprintf "%s\n%s.vex is at the root of the project, which only holds programs. Move it to the folder %s." missing name m
            else
              did_you_mean name
                (List.filter_map
@@ -11511,7 +11514,7 @@ let load (main_path : string) : program =
               (sprintf "%s.vex is a program, so it cannot be imported. Without its platform line, it is a module, which only declares." name);
           (match q.module_name with
            | Some (qm, qpos) when qm <> m ->
-               fail qpos (sprintf "This file is in the folder %s, so it is the module %s, not %s. Write: module %s" (String.concat "/" (folders_of m)) m qm m)
+               fail qpos (sprintf "This file is in the folder %s, so it is the module %s, not %s. Write: module %s" m m qm m)
            | _ -> ());
           if is_whole then check_one_thing q name;
           order := q :: !order;
@@ -11607,50 +11610,38 @@ let read_first_lines (path : string) =
    modules, not through links to folders, then those that only the editor has. One whose module is not its
    folder is of another project. What cannot be read is left out, and so are the folders that cannot be
    modules. An editor asks at each letter, and a program can be anywhere, like in the folder of someone who
-   has many files: 2000 folders are read at most, the closest to the root first. *)
+   has many files: 2000 modules are read at most. *)
 let project_files (root : string) (wanted : string -> bool) : string list =
-  let belongs folders path =
+  let belongs folder path =
     match read_first_lines path with
-    | src -> line_after "module " src = (if folders = [] then None else Some (String.concat "." folders)) && wanted src
+    | src -> Option.value ~default:"" (line_after "module " src) = folder && wanted src
     | exception (Sys_error _ | End_of_file) -> false
   in
-  let found = ref [] and to_read = Queue.create () and left = ref 2000 in
-  Queue.push (root, []) to_read;
-  while !left > 0 && not (Queue.is_empty to_read) do
-    decr left;
-    let dir, folders = Queue.pop to_read in
-    match Sys.readdir dir with
-    | exception Sys_error _ -> ()
-    | entries ->
-        Array.sort compare entries;
-        Array.iter
-          (fun e ->
-            let path = Filename.concat dir e in
-            if Filename.check_suffix e ".vex" && e.[0] <> '.' then begin
-              match fs_entry path with
-              | `File -> if belongs folders path then found := path :: !found
-              | `Folder | `Link_to_folder -> ()
-              | exception Unix.Unix_error _ -> ()
-            end
-            else if can_be_module e then
-              match fs_entry path with
-              | `Folder -> Queue.push (path, folders @ [ e ]) to_read
-              | `File | `Link_to_folder -> ()
-              | exception Unix.Unix_error _ -> ())
-          entries
-  done;
+  let entries dir = match Sys.readdir dir with names -> Array.sort compare names; Array.to_list names | exception Sys_error _ -> [] in
+  let is kind path = match fs_entry path with found -> found = kind | exception Unix.Unix_error _ -> false in
+  let files_in folder dir =
+    List.filter_map
+      (fun e ->
+        let path = Filename.concat dir e in
+        if Filename.check_suffix e ".vex" && e.[0] <> '.' && is `File path && belongs folder path then Some path else None)
+      (entries dir)
+  in
+  let modules = List.filteri (fun i _ -> i < 2000) (List.filter (fun e -> can_be_module e && is `Folder (Filename.concat root e)) (entries root)) in
+  let found = files_in "" root @ List.concat_map (fun e -> files_in e (Filename.concat root e)) modules in
   let inside = if root = "/" then "/" else root ^ "/" in
   let only_open =
     Hashtbl.fold
       (fun path _ acc ->
-        if String.starts_with ~prefix:inside path && not (List.mem path !found) then
+        if String.starts_with ~prefix:inside path && not (List.mem path found) then
           let below = String.sub path (String.length inside) (String.length path - String.length inside) in
-          let folders = List.rev (List.tl (List.rev (String.split_on_char '/' below))) in
-          if belongs folders path then path :: acc else acc
+          match String.split_on_char '/' below with
+          | [ _ ] when belongs "" path -> path :: acc
+          | [ folder; _ ] when can_be_module folder && belongs folder path -> path :: acc
+          | _ -> acc
         else acc)
       open_documents []
   in
-  List.sort compare (!found @ only_open)
+  List.sort compare (found @ only_open)
 
 (* What can be written at the cursor of a file: see [Suggest], which knows what is around it. *)
 module At_cursor = struct
@@ -23382,8 +23373,8 @@ let run_file (main_path : string) =
 
 (* Until 0.4, every file of a project named it, as in "module app.geography" for the folder geography. What
    the files of such a project say once this name is gone, by path, for those that change: a module line is
-   the folder of its file, and an import whose file does not exist, but does without its first name, loses
-   it. The modules at the root are left: only their author can choose a folder for them. *)
+   the folder of its file, and an import with dots only keeps the last name, when its file is there. The
+   modules that are at the root, or in a folder of another one, are left: only their author can move them. *)
 let without_project_name (main_path : string) : (string * string) list =
   let changed = ref [] and seen = Hashtbl.create 16 in
   let rec convert path ~root ~is_program =
@@ -23392,28 +23383,25 @@ let without_project_name (main_path : string) : (string * string) list =
       match read_source path (read_file path) with
       | None, _ -> ()
       | Some p, _ ->
-          let around = folders_around path (folders_of (module_of p)) in
           let root = match root with Some root -> root | None -> project_folder path (module_of p) in
-          let file_of m name = List.fold_left Filename.concat root (folders_of m) ^ "/" ^ name ^ ".vex" in
+          let file_of m name = Filename.concat (Filename.concat root m) (name ^ ".vex") in
           let is_file m name = Sys.file_exists (file_of m name) in
           (* The names to replace in a line, by number: None for a line that goes away. It is left empty, so an
              error has the line that its author sees, and the formatter removes it. *)
           let lines = Hashtbl.create 8 in
           (match p.module_name with
-           | Some (m, pos) when folders_of m <> around ->
-               if around <> [] then Hashtbl.replace lines pos.line (Some (m, String.concat "." around)) else if is_program then Hashtbl.replace lines pos.line None
+           | Some (m, pos) when m <> folder_name path ->
+               if last_name m = folder_name path then Hashtbl.replace lines pos.line (Some (m, last_name m)) else if is_program then Hashtbl.replace lines pos.line None
            | _ -> ());
           let imported =
             List.filter_map
               (fun (i : import) ->
-                let shorter = match folders_of i.from with _ :: (_ :: _ as rest) -> String.concat "." rest | _ -> "" in
-                if i.from = "vex" then None
-                else if is_file i.from i.name then Some (i.from, i.name)
-                else if shorter <> "" && is_file shorter i.name then begin
-                  Hashtbl.replace lines i.at.line (Some (i.from, shorter));
-                  Some (shorter, i.name)
-                end
-                else None)
+                let short = last_name i.from in
+                if short = "vex" || not (is_file short i.name) then None
+                else begin
+                  if short <> i.from then Hashtbl.replace lines i.at.line (Some (i.from, short));
+                  Some (short, i.name)
+                end)
               p.imports
           in
           if Hashtbl.length lines > 0 then begin

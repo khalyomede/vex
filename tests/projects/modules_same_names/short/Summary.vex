@@ -1,0 +1,18 @@
+module short
+
+from vex import String
+
+from http import Server as WebServer
+from mcp import Server
+
+type Summary {
+    web: WebServer
+    tools: Server
+}
+
+function (summary: Summary) text(): String {
+    variable web: String = summary.web.http_name()
+    variable tools: String = summary.tools.mcp_name()
+
+    return "${web} and ${tools}"
+}

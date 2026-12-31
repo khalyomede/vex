@@ -1,13 +1,10 @@
-claude/mcp/Client.vex:12:37
-This file calls Server WebServer. Write: WebServer
+main.vex:5:28
+'Url' is a built-in type, so an import cannot be called like it. Choose another name, like ServerOfHttp.
 
-main.vex:5:33
-'Url' is a built-in type, so an import cannot be called like it. Choose another name, like AcmeHttpServer.
-
-main.vex:7:24
+main.vex:7:17
 McpServer is imported but never used. Remove this import.
 
-main.vex:8:34
+main.vex:8:27
 Tools is declared in this file already. Choose another name after as.
 
 main.vex:9:28
@@ -15,6 +12,9 @@ from text import String gives the built-in String, with the functions of String.
 
 main.vex:15:18
 This file calls Server McpServer. Write: McpServer
+
+mcp/Client.vex:12:37
+This file calls Server WebServer. Write: WebServer
 
 6 errors.
 (does not compile)

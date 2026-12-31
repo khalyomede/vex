@@ -1,7 +1,0 @@
-module claude.mcp
-
-from claude.mcp import State
-
-type Server {
-    state: State
-}

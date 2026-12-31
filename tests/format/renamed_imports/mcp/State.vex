@@ -1,0 +1,6 @@
+module mcp
+
+enumerable State {
+    Idle
+    Busy
+}

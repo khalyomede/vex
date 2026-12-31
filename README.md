@@ -5175,9 +5175,10 @@ places/
     └── PlaceError.vex          a union
 ```
 
-**A module is a folder.** `from geography import Longitude` is the file `geography/Longitude.vex`, from the folder of the program. Each dot is one more folder: `from geography.units import Degree` is `geography/units/Degree.vex`.
+**A module is a folder.** `from geography import Longitude` is the file `geography/Longitude.vex`, from the folder of the program.
 
-- **A file in a folder starts with `module`** and the path of this folder, like `module geography.units`. When they differ, it does not compile.
+- **A file in a folder starts with `module`** and the name of this folder, like `module geography`. When they differ, it does not compile.
+- **There is one level of folders.** A module cannot be in the folder of another one, so its name never has a dot. All the modules of a project are side by side.
 - **A program next to these folders has no `module` line.** A program in a folder, like a [test](#testing), has both lines.
 - **A module is always in a folder**, even in a program of two files. Next to the program, there are only other programs.
 - **`vex` is the only name that a folder cannot have** there, since the built-ins come from it.
@@ -5230,8 +5231,8 @@ Two folders can each have a `Server`. To use both in one file, give another name
 
 <!-- skip -->
 ```typescript
-from acme.http import Server
-from claude.mcp import Server as McpServer
+from web import Server
+from mcp import Server as McpServer
 
 variable web: Server = Server(port = 8080)
 variable tools: McpServer = McpServer.start()

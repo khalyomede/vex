@@ -21,8 +21,7 @@ my-app
 │   ├── Book.vex
 │   └── Book_test.vex
 └── geography
-    └── units
-        └── Degree.vex
+    └── Longitude.vex
 ```
 
 ```typescript
@@ -30,7 +29,7 @@ my-app
 platform console
 
 from book import Book
-from geography.units import Degree
+from geography import Longitude
 ```
 
 ```typescript
@@ -45,8 +44,8 @@ type Book {
 When two folders declare the same name, an import gives it another one:
 
 ```typescript
-from acme.http import Server
-from claude.mcp import Server as McpServer
+from web import Server
+from mcp import Server as McpServer
 
 variable web: Server = Server(name = "web")
 variable tools: McpServer = McpServer(name = "tools")
@@ -56,8 +55,9 @@ variable tools: McpServer = McpServer(name = "tools")
 
 Folders:
 
-- **`from a.b import C` is the file `a/b/C.vex`**, from the folder of the project. There is one other place, `vex_packages`, for the code of other people: see [0051](0051-packages.md). A name is never in both, so there is no order to know.
-- **A file in a folder starts with `module`** and the path of this folder: `module geography.units`. When they differ, it does not compile, as today.
+- **`from book import Book` is the file `book/Book.vex`**, from the folder of the project.
+- **There is one level of folders.** The name of a module never has a dot, and `geography/units` cannot be one. A dot is for the code of other people: `from claude.mcp import Server` is a [package](0051-packages.md). So a line always tells whose code it is.
+- **A file in a folder starts with `module`** and the name of this folder: `module geography`. When they differ, it does not compile, as today.
 - **A program at the root has no `module` line.** `platform console` already says that it is a program.
 - **A program in a folder has both lines**, like a test. `module book` in `book/Book_test.vex` tells where the root is: one folder above.
 - **A module is always in a folder**, even in a program of two files. The root only holds programs.
@@ -92,13 +92,14 @@ main.vex:15:24
 Expected Server, but this is McpServer.
 
 main.vex:18:31
-Expected McpServer, but this is acme.http.Server.
+Expected McpServer, but this is web.Server.
 ```
 
 ## Refused
 
 - **`module app` everywhere**, whatever the folder: it was [0050](0050-one-level-modules.md). Only folders can tell two `Server` apart.
 - **Looking next to the file that imports**, so that `from units import Degree` works inside `geography`. The same line would mean two things in two files.
+- **Folders in folders**, like `from geography.units import Degree`. It was the first version, built on 2026-12-31, and never released. With one level, the modules of a project are a list that can be read at once, and nobody has to choose where a folder goes. The cost: a large project has many folders at its root.
 - **A module at the root**, next to `main.vex`. `from book import Book` would be `Book.vex` or `book/Book.vex`: two places for one line.
 - **A type with the name of a built-in, in the files that do not import this built-in.** `Url` would be two things in one project, and a reader would have to look at the imports to know which one. When Vex adds a type like `Longitude`, the one of Vex is the one to use.
 
@@ -120,16 +121,16 @@ Tried on 2026-12-31, on a copy of the compiler that was then thrown away:
 
 ## What changed while building it
 
-- **The messages use the names of the file.** The first idea was to always say `claude.mcp.Server` when two folders have a `Server`. It is longer, and nobody can write it in the code.
+- **The messages use the names of the file.** The first idea was to always say `mcp.Server` when two folders have a `Server`. It is longer, and nobody can write it in the code.
 - **Autocomplete suggests a type once for each folder that has it**, with the folder next to it. Choosing one adds its import. When its name is already taken in the file, it is not suggested: only the author can choose the other name.
 - **Hover says nothing of a name that two folders have**, until the file imports one of them.
 - **A program at the root is checked again when any file of its project changes**, since no `module` line says any more which programs use it.
 
 ## Tests
 
-- A module one folder and three folders deep, a program at the root, and a test in a folder.
+- A program at the root, modules that import each other, and a test in a folder.
 - Two folders with the same name for a type, an enumerable, a union, a contract, an error and a generic type, imported together with `as`, compiled and with `--run`.
-- What must not compile: a `module` line that is not the folder, a module at the root, two imports with the same name, a new name that is already taken or is the one of a built-in, a type named `Random`, a renamed import never used, `as` on the functions of a built-in, a folder named `vex`.
-- `vexc --format` on renamed imports, and on a project written with `app`.
+- What must not compile: a module in the folder of another one, a `module` line that is not the folder, a module at the root, two imports with the same name, a new name that is already taken or is the one of a built-in, a type named `Random`, a renamed import never used, `as` on the functions of a built-in, a folder named `vex`.
+- `vexc --format` on renamed imports, and on projects written with `app`: one it can change, and those where a folder or a module must move first.
 - A built-in that is renamed, and an import renamed when nothing has the same name.
 - Hover and autocomplete on a renamed import.

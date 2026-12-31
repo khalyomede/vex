@@ -1,8 +1,0 @@
-module acme.http
-
-from vex import List
-from claude.mcp import Server as McpServer
-
-type Server {
-    as: List<McpServer>
-}

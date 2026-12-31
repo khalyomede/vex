@@ -1,0 +1,8 @@
+module http
+
+from vex import List
+from mcp import Server as McpServer
+
+type Server {
+    as: List<McpServer>
+}

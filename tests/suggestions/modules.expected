@@ -6,49 +6,49 @@ variable web: Server = Server.|
   http(name: String) -> Server | http(name = $1)
 == a value of a renamed type (1 shown)
 variable tools: McpServer = |
-  McpServer(name: String, mcp_state: claude.mcp.State) | McpServer(name = $1, mcp_state = $2)
+  McpServer(name: String, mcp_state: mcp.State) | McpServer(name = $1, mcp_state = $2)
   ...
 == the variants of a type that this file does not import, whose name two folders have (only State)
 variable tools: McpServer = McpServer(name = "a", mcp_state = |
-  State.Idle -> claude.mcp | State.Idle + 7: from claude.mcp import State\n
-  State.Busy -> claude.mcp | State.Busy + 7: from claude.mcp import State\n
-  State -> acme.http | State + 6: from acme.http import State\n
-  State -> claude.mcp | State + 7: from claude.mcp import State\n
+  State.Idle -> mcp | State.Idle + 7: from mcp import State\n
+  State.Busy -> mcp | State.Busy + 7: from mcp import State\n
+  State -> http | State + 6: from http import State\n
+  State -> mcp | State + 7: from mcp import State\n
 == its arms
 variable text: String = match tools.mcp_state {|}
-  all arms -> State.Idle, State.Busy | \n    State.Idle -> $1\n    State.Busy -> $2\n + 7: from claude.mcp import State\n
-  State.Idle -> claude.mcp | State.Idle -> $1 + 7: from claude.mcp import State\n
-  State.Busy -> claude.mcp | State.Busy -> $1 + 7: from claude.mcp import State\n
+  all arms -> State.Idle, State.Busy | \n    State.Idle -> $1\n    State.Busy -> $2\n + 7: from mcp import State\n
+  State.Idle -> mcp | State.Idle -> $1 + 7: from mcp import State\n
+  State.Busy -> mcp | State.Busy -> $1 + 7: from mcp import State\n
 == a renamed type (only Mcp)
 variable tools: Mcp|
   McpServer | McpServer
 == a type of two folders, that this file does not import (only Server)
 variable server: Serve|
-  Server -> acme.http | Server + 1: \nfrom acme.http import Server\n
-  Server -> claude.mcp | Server + 1: \nfrom claude.mcp import Server\n
+  Server -> http | Server + 1: \nfrom http import Server\n
+  Server -> mcp | Server + 1: \nfrom mcp import Server\n
 == a renamed built-in, which another file calls by its name (only Whole)
 variable count: Who|
   Whole | Whole
 == a type of one folder adds its import (only Client)
 variable client: Clien|
-  Client | Client + 6: from claude.mcp import Client\n
+  Client | Client + 6: from mcp import Client\n
 == a value whose type has a name that is taken in this file (only Server)
 variable other: |
   Server | Server
 == the folders of the project (4 shown)
 from |
-  acme | acme
-  claude | claude
-  vex | vex
-== the folders of a folder
-from claude.|
+  http | http
   mcp | mcp
+  vex | vex
+== after a dot, which no module has
+from mcp.|
+  (nothing)
 == the names of a folder
-from claude.mcp import |
+from mcp import |
   Client | Client
   Server | Server
   State | State
 == a name imported otherwise is not suggested twice
-from claude.mcp import |
+from mcp import |
   Client | Client
   State | State

@@ -1,0 +1,9 @@
+module http
+
+from http import Server
+from http import State
+
+union Answer {
+    Server
+    State
+}

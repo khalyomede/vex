@@ -1,0 +1,9 @@
+module mcp
+
+from mcp import Server
+from mcp import State
+
+union Answer {
+    Server
+    State
+}
