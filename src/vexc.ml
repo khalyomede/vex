@@ -13016,7 +13016,7 @@ module Hover = struct
   let shown_default = function Some e -> " = " ^ written_default e | None -> ""
   let written_param defaults (n, _, t) = sprintf "%s: %s%s" n (written_type t) (shown_default (List.assoc_opt n defaults))
 
-  (* The names of a field outside of the program, in the order they are written. *)
+  (* The annotations that name a field outside of the program, in the order they are written. Its doc is shown apart. *)
   let other_names (d : type_decl) n =
     let name word given = List.find_map (fun (f, name, _) -> if f = n then Some (sprintf " %s \"%s\"" word name) else None) given in
     String.concat "" (List.filter_map Fun.id [ name "json" d.json_keys; name "sql" d.sql_names; name "form" d.form_names ])
@@ -13365,8 +13365,10 @@ module Hover = struct
             Option.bind (called_by ctx env p e) (fun c ->
                 let s = with_types_of ctx env e c.s in
                 let at = parameter_of c.from word in
+                (* A field given is shown as where it is declared. *)
+                let names = match at with Some (_, A_field (d, _, _)) -> other_names d word | _ -> "" in
                 let shown (_, t, default) =
-                  word ^ (match t with Some t -> ": " ^ show_ty t | None -> "") ^ match default with Some d -> " = " ^ d | None -> ""
+                  word ^ (match t with Some t -> ": " ^ show_ty t | None -> "") ^ (match default with Some d -> " = " ^ d | None -> "") ^ names
                 in
                 Option.map (fun param -> { code = shown param; at; titles = c.about; is_part = true }) (List.find_opt (fun (n, _, _) -> n = word) s.params)))
 

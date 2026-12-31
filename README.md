@@ -415,6 +415,7 @@ A file does not have to be finished: a line that stops in the middle, or an erro
 With the mouse over a name, the editor shows how it is declared, then what it is for:
 
 - **For your own code**: its [`doc`](#documenting-your-code), then the one of each parameter or field that has one.
+- **For a field**: its annotations too, like `json "firstName"`. You see them where it is declared, where it is read, and on the argument that fills it, as in `User(first_name = "Ada")`.
 - **For what is built in**: the start of its section in this documentation, and a link to the rest.
 - **For a function that is called**: the types of this call. On `numbers.map(...)`, `map` gives a `List<String>` when the function given makes texts.
 - **For a function that a [contract](#contracts) asks for**, and that has no `doc`: the one of the contract, which is named.
@@ -3274,7 +3275,7 @@ variable dune: Book = Book(title = "Dune", price = 9.5)
 variable title: String = dune.title
 ```
 
-A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`. It is the same for the name of its column in a [query](#sql-queries), `pages: Integer sql "page_count"`, and for its name in a [form](#forms), `name: String form "full-name"`. A field that is nearly always the same can have a [default value](#default-values): `size: Integer = 20`. And a [`doc`](#documenting-your-code), always last, says what it is: `pages: Integer doc "Without the cover."`.
+A custom type has functions too, written next to it: see [Type functions](#type-functions). A field can also give its key in [JSON](#json), after its type: `first_name: String json "firstName"`. It is the same for the name of its column in a [query](#sql-queries), `pages: Integer sql "page_count"`, and for its name in a [form](#forms), `name: String form "full-name"`. A [`doc`](#documenting-your-code), always last, says what it is: `pages: Integer doc "Without the cover."`. These four are called annotations: they are written after the type of a field, and do not change it. A field that is nearly always the same can also have a [default value](#default-values), before them: `size: Integer = 20`.
 
 [Back to Types](#types)
 
@@ -3639,7 +3640,7 @@ variable only: List<String> = library.find(text = "Dune", exact = Boolean.True)
 - **It is checked while compiling**, where it is declared, even when no call takes it. A wrong one, like `Port(value = 0)`, does not compile.
 - **Leaving it out and writing it are the same.** `vexc --format` never removes an argument for being equal to its default: it can be there to be seen.
 - **With `new`**, its parameters are what a call can leave out. The defaults of the fields then only serve inside the type, for `Page { ... }`.
-- **The name in JSON comes after**: `first_name: String = "Ada" json "firstName"`. It is the same for `sql` and `form`.
+- **The annotations come after**: `first_name: String = "Ada" json "firstName"`. It is the same for `sql`, `form` and `doc`.
 - **Reading data never takes a default.** A field missing in [JSON](#json), in a [form](#forms) or in a row of a database stays an error: a default is for who writes the code, not for who sends the data.
 
 A default is a value that the call does not show. So the [VS Code extension](#visual-studio-code) shows it in gray at the end of the call, while you hold `Ctrl+Option` on macOS or `Ctrl+Alt` elsewhere, and the message about a missing argument says what can be left out:
@@ -5394,7 +5395,7 @@ contract Printable doc "What can be printed." {
 }
 ```
 
-- **It always comes last**: after the type, the [default value](#default-values), and the names for `json`, `sql` and `form`. When there is a `{`, it comes just before.
+- **It always comes last**: after the type, the [default value](#default-values), and the other annotations, which are `json`, `sql` and `form`. When there is a `{`, it comes just before.
 - **It is never required**, and changes nothing in your program.
 - **It is a text as it is**, without `${...}`, and not an empty one. It cannot hold a `"`.
 - **A function can say something else than its contract.** A `doc` is not a part of the type.

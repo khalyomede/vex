@@ -97,6 +97,49 @@ type Book doc "What a library lends." {
 }
 
 variable book: Book = Book(pag|es = 1)
+== a field given, with its annotations
+platform console
+
+from vex import Integer
+from vex import String
+
+type Book {
+    title: String
+    pages: Integer = 100 json "pageCount" sql "page_count" form "page-count" doc "Without the cover."
+}
+
+variable book: Book = Book(title = "Dune", pag|es = 1)
+== a field given between braces, with its annotations
+platform console
+
+from vex import List
+from vex import String
+
+type Shelf {
+    name: String
+}
+
+type Page<T> {
+    items: List<T> json "data"
+}
+
+function (shelf: Shelf) page(): Page<String> {
+    return Page { it|ems = [shelf.name] }
+}
+== a parameter of new, which has none of the annotations of the field
+platform console
+
+from vex import String
+
+type Book {
+    title: String json "bookTitle" doc "On its cover."
+}
+
+function Book.new(title: String doc "At least one letter."): Book {
+    return Book { title = title }
+}
+
+variable book: Book = Book(tit|le = "Dune")
 == a type made by its new
 platform console
 

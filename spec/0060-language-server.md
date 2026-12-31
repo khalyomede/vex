@@ -22,6 +22,7 @@ The documentation of your own code is written with `doc`, in [0075](0075-documen
 - **A function that is called shows the types of this call**: `List<String>`, not `List<U>`. When the call has a mistake, it shows what is known.
 - **A built-in shows the first paragraph of its section** in the README, then a link to the section. An error without a section shows its line in the table of errors. The build puts these texts inside `vexc`, about 100 KB, and a test refuses a built-in with no text.
 - **The name of an argument** shows its type and its default value, and its `doc`. For a built-in, only the link follows: the text is about the function.
+- **An argument that fills a field** shows the `json`, `sql` and `form` of this field too, as where it is declared. A parameter of `new` has none, even with the name of a field.
 - **A function that a contract asks for, with no `doc`**, shows the one of the contract, and says "From the contract Shape". Its parameters do too.
 - **The value that a function is called on** has the `doc` of its type.
 - **A variable** shows its type. In an arm of a `match`, it is the one of this arm.

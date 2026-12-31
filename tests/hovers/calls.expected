@@ -59,6 +59,25 @@ variable book: Book = Book(pag|es = 1)
   ```
 
   Without the cover.
+== a field given, with its annotations
+variable book: Book = Book(title = "Dune", pag|es = 1)
+  ```vex
+  pages: Integer = 100 json "pageCount" sql "page_count" form "page-count"
+  ```
+
+  Without the cover.
+== a field given between braces, with its annotations
+return Page { it|ems = [shelf.name] }
+  ```vex
+  items: List<String> json "data"
+  ```
+== a parameter of new, which has none of the annotations of the field
+variable book: Book = Book(tit|le = "Dune")
+  ```vex
+  title: String
+  ```
+
+  At least one letter.
 == a type made by its new
 variable age: Age = Ag|e(value = 12)
   ```vex

@@ -220,6 +220,7 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
   - `doc` alone on the next line, which would look like a field. The formatter puts it back;
   - one on a variable or on a function without a name: only the code around the first can use it, and who calls the second only sees the parameter or the field that holds it;
   - reading the text as Markdown: `List<Book>` could lose its `<Book>`, and nothing would say so.
+- **`json`, `sql`, `form` and `doc` are called annotations** (2026-12-31), when the documentation speaks of all of them. For one alone, it says "the name in JSON" or "the `doc`". Refused: "modifier". A modifier changes what a thing is, like `async` for a function, and these change neither the field nor its type.
 
 ## Files and folders
 
@@ -527,6 +528,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
   - A function that is called shows the types of this call: `List<String>`, not `List<U>`.
   - A built-in shows the first paragraph of its section in the README, or its line in a table of errors, then a link to the section. The build puts these texts in `vexc`, so they are written once. A test refuses a built-in that has none.
   - The name of an argument of a built-in only has the link: the text is about the function, not about this argument.
+  - A field shows its `json`, `sql` and `form` everywhere, also on the argument that fills it, as in `User(first_name = "Ada")` (2026-12-31). It is the same field, so it looks the same.
   - A function that a contract asks for, with no `doc`, shows the one of the contract, and says it: "From the contract Shape". Refused: showing nothing, when the text is one line away.
   - `match`, `try` and the other words of the language show nothing, and neither does a type parameter.
   - A `doc` is shown as it is written, and not read as Markdown.
