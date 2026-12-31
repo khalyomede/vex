@@ -10,7 +10,7 @@ type Label {
 }
 
 function (label: Label) count<Item>(item: Item): Integer {
-    return label.text.length()
+    return [item].length()
 }
 
 variable label: Label = Label(text = "a")

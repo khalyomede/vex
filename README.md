@@ -4559,7 +4559,36 @@ A type parameter of a function's own appears in one of its parameters or in its 
 
 Inside generic code, a `T` can be stored, passed and given back, but it has no functions, cannot go inside `${...}` and cannot be compared, since it stands for any type.
 
-A [type cannot keep a Result](#errors-result), so its `T` cannot stand for one: a `DatabaseResults<Result<Book, ConversionError>>` does not compile. A function whose `T` goes in a field of a type cannot be given one either. A function that only gives its `T` back can.
+A [type cannot keep a Result](#errors-result), so its `T` cannot stand for one: a `DatabaseResults<Result<Book, ConversionError>>` does not compile.
+
+The `T` of a function can, and no error is lost there either:
+
+- A parameter that holds a `T` is used, or removed.
+- A function that does not look at each `T` cannot be given a Result or a [Maybe](#absent-values-maybe).
+- A function that puts its `T` in a field of a type cannot be given a Result.
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import String
+
+type Shop {
+  name: String
+}
+
+function (shop: Shop) count<T>(items: List<T>): Integer {
+  return items.length()
+}
+
+function (shop: Shop) twice<T>(work: function (): T): List<T> {
+  return [work(), work()]
+}
+
+// 2
+variable books: Integer = Shop(name = "Books").count(items = ["Dune", "Emma"])
+```
+
+Here, `count` takes a list of texts, but not a list of Results, since it would count the errors without looking at them. `twice` takes a function that gives a Result: it gives both back, so the caller reads them.
 
 > [!NOTE]
 > Saying what a type parameter must allow, like being comparable or implementing a contract, comes later, with constraints. Until then, a generic type or union cannot implement a contract. An error cannot be generic, nor a union of errors, nor an enumerable.

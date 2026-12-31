@@ -1,0 +1,128 @@
+platform console
+
+from vex import Boolean
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import Secret
+from vex import String
+
+type Box<T> {
+    value: T
+}
+
+type Report {
+    lines: Integer
+}
+
+type Shop {
+    name: String
+}
+
+// Each of these is right for the books of a shop, but would lose an error.
+function (shop: Shop) copied<T>(value: T): String {
+    variable copy: T = value
+
+    return shop.name
+}
+
+function (shop: Shop) counted<T>(values: List<T>): Integer {
+    return values.length()
+}
+
+function (shop: Shop) priced<T>(prices: Map<String, T>): List<String> {
+    return prices.keys()
+}
+
+function (shop: Shop) at_once<T>(value: T): Integer {
+    return [value].length()
+}
+
+function (shop: Shop) key_only<T>(value: T): String {
+    return Entry(key = shop.name, value = value).key
+}
+
+function (shop: Shop) entry<T>(entry: Entry<String, T>): String {
+    return entry.key
+}
+
+function (shop: Shop) armed<T>(value: Maybe<T>): Integer {
+    return match value {
+        Maybe.Some -> 1
+        Maybe.None -> 0
+    }
+}
+
+function (shop: Shop) armed_and_counted<T>(value: Maybe<List<T>>): Integer {
+    return match value {
+        Maybe.Some(items: List<T>) -> items.length()
+        Maybe.None -> 0
+    }
+}
+
+function (shop: Shop) mapped<T>(values: List<T>): List<String> {
+    return values.map(with = function (value: T): String {
+        return shop.name
+    })
+}
+
+function Report.new<Item>(items: List<Item>): Report {
+    return Report { lines = items.length() }
+}
+
+// Through others.
+function (shop: Shop) passed<A, B>(value: A, other: B): B {
+    variable count: Integer = shop.counted(values = [value])
+    variable report: Report = Report(items = [count])
+
+    return match count.equals(value = report.lines) {
+        Boolean.True -> other
+        Boolean.False -> other
+    }
+}
+
+function (shop: Shop) passed_again<C>(value: C): Integer {
+    return shop.passed(value = value, other = 1)
+}
+
+// The T of its type.
+function (box: Box<T>) count(others: List<T>): Integer {
+    return others.length()
+}
+
+variable shop: Shop = Shop(name = "Books")
+variable text: String = "x"
+variable subtitle: Maybe<String> = Maybe.None
+variable one: String = shop.copied(value = text.to_integer())
+variable two: Integer = shop.counted(values = [text.to_integer()])
+variable three: List<String> = shop.priced(prices = ["a": text.to_integer()])
+variable four: Integer = shop.at_once(value = Secret(value = text.to_integer()))
+variable five: String = shop.key_only(value = [text.to_integer()])
+variable six: String = shop.entry(entry = Entry(key = "a", value = text.to_integer()))
+variable seven: Integer = shop.armed(value = Maybe.Some(value = text.to_integer()))
+variable eight: Integer = shop.armed_and_counted(value = Maybe.Some(value = [text.to_integer()]))
+variable nine: List<String> = shop.mapped(values = [text.to_integer()])
+variable ten: Report = Report(items = [text.to_integer()])
+variable eleven: Integer = shop.passed(value = text.to_integer(), other = 1)
+variable twelve: Integer = shop.passed_again(value = [subtitle])
+
+// A Maybe too: its absence would be lost.
+variable thirteen: Integer = shop.counted(values = [subtitle])
+variable fourteen: Integer = Box(value = subtitle).count(others = [subtitle])
+
+// These are right: nothing is lost.
+variable fifteen: Integer = shop.counted(values = [text])
+
+variable sixteen: Integer = match shop.passed(value = 1, other = text.to_integer()) {
+    Result.Ok(value: Integer) -> value
+    Result.Error -> 0
+}
+
+return match await Output.log(message = "${one} ${two}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

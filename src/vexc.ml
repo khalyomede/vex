@@ -4423,6 +4423,15 @@ let rec subst (s : (string * ty) list) t =
 (* Whether a type still names the type parameter p. *)
 let rec mentions p = function T_param q -> p = q | t -> List.exists (mentions p) (types_inside t)
 
+(* Whether a value of this type holds a value of the type parameter p: a Box<T>, whose fields hold no
+   Result, and a function giving a T do not count. *)
+let rec holds_param p = function
+  | T_param q -> p = q
+  | T_result (v, _) -> holds_param p v
+  | T_list t | T_set t | T_maybe t | T_secret t -> holds_param p t
+  | T_map (k, v) | T_entry (k, v) -> holds_param p k || holds_param p v
+  | _ -> false
+
 (* The type arguments of Page<Book>, by parameter: [T = Book]. *)
 let bind u n args =
   let ps = params_of u n in
@@ -6467,6 +6476,10 @@ type default = { d_name : string; d_written : string option; d_value : unit -> T
    there, by file. *)
 let left_out : (string, (int * int, string) Hashtbl.t) Hashtbl.t = Hashtbl.create 8
 
+(* The type parameters of the generic functions, each with where its function is declared, that would
+   hide an error or an absence if they stood for a Result or a Maybe, and how: see note_lost. *)
+type lost = (pos * string, string) Hashtbl.t
+
 type ctx = {
   unions : unions;
   methods_tbl : (string * string, Typed.func) Hashtbl.t;  (* (type, name): functions of values *)
@@ -6477,6 +6490,7 @@ type ctx = {
   current : func option;  (* None at the top level *)
   within : func option;  (* the function with a name the code is in, also inside an anonymous one *)
   generic_uses : generic_use list ref;  (* the calls of generic functions in generic functions *)
+  lost : lost;
   defaults : default_read Exprs.t;  (* the defaults read so far, those of what is built in too: see default_value *)
   asked : asked Exprs.t;  (* the arguments of generic calls already read alone, in the function being checked *)
   ret_ty : ty;  (* expected return type; T_exit_code at the top level *)
@@ -7089,6 +7103,24 @@ let note_generic_use ctx (f : func) (targs : (string * ty) list) at =
       let g_args = List.map (fun p -> List.assoc p targs) g_of.g_params in
       ctx.generic_uses := { g_in = generic caller; g_of; g_args; g_at = at } :: !(ctx.generic_uses)
   | _ -> ()
+
+(* Whether a value of this type holds one of a type parameter of the function being checked. *)
+let holds_any_param ctx t =
+  match ctx.within with Some f -> List.exists (fun p -> holds_param p t) (func_type_params ctx.unions f) | None -> false
+
+(* Notes that the function being checked does not look at a value of type t, which holds a T: a call
+   where this T stands for a Result or a Maybe is refused, see check_given. *)
+let note_lost ctx t how =
+  Option.iter
+    (fun (f : func) ->
+      List.iter
+        (fun p -> if holds_param p t && not (Hashtbl.mem ctx.lost (f.fpos, p)) then Hashtbl.add ctx.lost (f.fpos, p) how)
+        (func_type_params ctx.unions f))
+    ctx.within
+
+(* The same, for a name: see left_unread. *)
+let note_unread ctx ~used name t =
+  note_lost ctx t (if used then String.uncapitalize_ascii (used_unread name t) else sprintf "\"%s\" is never read" name)
 
 (* A WebSocket's close: a code that means something to the other side, so it is written in the
    code, and a reason that fits. *)
@@ -8085,7 +8117,10 @@ and infer_desc ctx env e : Typed.desc * ty =
           fail e.pos
             (sprintf "This reads only the key of %s, so %s would be lost. Keep the entry in a variable, and read its value too."
                (with_article (show_ty x.ty)) (if fails x.ty then "the errors it holds" else "what may be absent in it"))
-      | ft -> (Typed.Field (x, f), ft))
+      | ft ->
+          if f = "key" && not (readable_later x || looked_at env x) then
+            (match x.ty with T_entry (_, v) -> note_lost ctx v "only the key of an entry is read" | _ -> ());
+          (Typed.Field (x, f), ft))
   | Call (name, args) when (match Scope.find name env with Some (T_func _) -> true | _ -> false) -> (
       match Option.get (Scope.find name env) with
       | T_func (is_async, params, ret) as t ->
@@ -8455,7 +8490,9 @@ and infer_desc ctx env e : Typed.desc * ty =
       let on_value (args, ret) = (Typed.Method (value, m, args), ret) in
       (* The same, for a list or a map. One used where it is made has no name to read it with later. *)
       let unless_lost given =
-        if looks_at_none m && to_handle t && not (readable_later value || looked_at env value) then fail e.pos (lost_at_once env receiver t m);
+        if looks_at_none m && not (readable_later value || looked_at env value) then
+          if to_handle t then fail e.pos (lost_at_once env receiver t m)
+          else note_lost ctx t (sprintf "%s() does not look at what this %s holds" m (match t with T_map _ -> "map" | _ -> "list"));
         given
       in
       match t with
@@ -9656,7 +9693,9 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
         let pattern = n ^ "." ^ v in
         if to_handle t then Option.iter (fun used -> list_unused (bpos, unhandled_value ~used (Some b) pattern t)) (left_unread ~chosen is_in)
         else if not (is_in (names_in ~read:false)) then list_unused (bpos, unused_value b pattern)
+        else if holds_any_param ctx t then Option.iter (fun used -> note_unread ctx ~used b t) (left_unread ~chosen is_in)
     | None, P_variant (n, v) when to_handle t -> list_unused (a.arm_pos, unhandled_value None (n ^ "." ^ v) t)
+    | None, P_variant (n, v) -> note_lost ctx t (sprintf "an arm %s.%s does not read what it holds" n v)
     | _ -> ()
   in
   (* The values given by the arms of a match that stands alone, though nothing uses them. *)
@@ -10162,8 +10201,9 @@ and set_method ctx env e callee t m args : Typed.arg list * ty =
 
 (* The parameters that may hold an error, or be absent, and that the body of their function never
    reads, once it is checked with no error: a stored value would have to be read too. [asked_by]:
-   the contract that asks for this function, whose parameters then stay. *)
-and unread_params ctx env ?asked_by ~remove params body =
+   the contract that asks for this function, whose parameters then stay. A T can stand for a Result:
+   a function that is [named] uses it, since it can always remove it. *)
+and unread_params ctx env ?asked_by ?(named = false) ~remove params body =
   let shared c name t =
     sprintf "\nThe contract %s asks for this parameter, so it stays.%s" c
       (match t with
@@ -10174,11 +10214,20 @@ and unread_params ctx env ?asked_by ~remove params body =
   in
   List.iter
     (fun (name, ppos, t) ->
-      if to_handle t then
+      if to_handle t || holds_any_param ctx t then
         left_unread ~chosen:(Scope.is_chosen name env) (fun (_, in_stmts) -> List.mem name (in_stmts [] body))
         |> Option.iter (fun used ->
-               let hint = Option.fold ~none:"" ~some:(fun c -> shared c name t) asked_by in
-               list_unused (ppos, never_read ctx ~remove ~used name t ^ hint)))
+               if to_handle t then
+                 let hint = Option.fold ~none:"" ~some:(fun c -> shared c name t) asked_by in
+                 list_unused (ppos, never_read ctx ~remove ~used name t ^ hint)
+               else
+                 match ctx.within with
+                 | Some f when named && not used ->
+                     let p = List.find (fun p -> holds_param p t) (func_type_params ctx.unions f) in
+                     (* The T of a type never stands for a Result: see kept_result. *)
+                     let what = if List.mem_assoc p f.tparams then "a Result, whose error would be lost" else "a Maybe, whose absence would be lost" in
+                     list_unused (ppos, sprintf "\"%s\" is never used, and %s can stand for %s. Use it%s." name p what remove)
+                 | _ -> note_unread ctx ~used name t))
     params
 
 (* An anonymous function given to a list function, a Test, a field or a parameter.
@@ -10516,7 +10565,7 @@ and steps_before ctx env stmts : (Typed.stmt list -> Typed.stmt list) * Scope.t 
           match st with
           | Variable (_, name, npos, _, _) when !errors == before -> (
               match Scope.find name env with
-              | Some t when to_handle t -> (name, npos, t, Scope.is_chosen name env, !unknown_names, rest) :: stored
+              | Some t when to_handle t || holds_any_param ctx t -> (name, npos, t, Scope.is_chosen name env, !unknown_names, rest) :: stored
               | _ -> stored)
           | _ -> stored
         in
@@ -10530,7 +10579,7 @@ and steps_before ctx env stmts : (Typed.stmt list -> Typed.stmt list) * Scope.t 
         (* It is often read soon after, so the statements are looked at one by one. *)
         if !unknown_names == unknown then
           left_unread ~chosen (fun (_, in_stmts) -> List.exists (fun st -> List.mem name (in_stmts [] [ st ])) rest)
-          |> Option.iter (fun used -> list_unused (npos, never_read ctx ~used name t)))
+          |> Option.iter (fun used -> if to_handle t then list_unused (npos, never_read ctx ~used name t) else note_unread ctx ~used name t))
       stored;
     List.rev_append checked last
   in
@@ -10721,37 +10770,23 @@ let rec check_tasks (body : Typed.stmt list) =
           (sprintf "The %s %s %s never awaited, and %s result would be lost." (plural left "task" "tasks") (quoted left)
              (plural left "is" "are") (plural left "its" "their"))
 
-(* A generic function of the program may put a T in the field of a type, like Box(value = value),
-   itself or through one that it calls: a call where this T stands for a Result is refused. One that
-   only gives its T back takes them. *)
-let check_kept (funcs : Typed.func list) (main : Typed.stmt list) =
+(* What a generic function does with its T can refuse what a call gives it. It may keep a T in the
+   field of a type, like Box(value = value), where a Result cannot be. It may also read it nowhere, or
+   only count it, which would lose an error or an absence: [lost] says so, as the checker noted it for a
+   T that could be one. It does so itself, or through a function that it calls. One that only gives its T
+   back takes everything. *)
+let check_given (funcs : Typed.func list) (main : Typed.stmt list) (lost : lost) =
   let calls steps =
     let found = ref [] in
     Typed.every (fun e -> match e.desc with Typed.Call c | Typed.New c when c.targs <> [] -> found := (e.pos, c) :: !found | _ -> ()) steps;
     List.rev !found
   in
   let functions = List.map (fun (f : Typed.func) -> (f, calls f.steps)) funcs in
-  (* Whether a value of type t holds a T. *)
-  let rec has p = function
-    | T_param q -> p = q
-    | T_result (v, _) -> has p v
-    | T_list t | T_set t | T_maybe t | T_secret t -> has p t
-    | T_map (k, v) | T_entry (k, v) -> has p k || has p v
-    | _ -> false
-  in
-  (* The type each function keeps each of its T in, found again until none is added. *)
-  let kept = Hashtbl.create 16 in
-  let known (f : Typed.func) p = Hashtbl.find_opt kept (f.decl.fpos, p) in
-  let add (f : Typed.func) p t = if known f p = None then Hashtbl.add kept (f.decl.fpos, p) t in
-  let keeps (c : Typed.call) (p, _) = known c.callee p in
-  let generic = List.filter (fun ((f : Typed.func), _) -> f.type_params <> [] && not (in_library f.decl.fpos)) functions in
-  List.iter
-    (fun ((f : Typed.func), _) ->
-      Typed.every
-        (fun e -> List.iter (fun p -> Option.iter (add f p) (generic_of (has p) e.ty)) f.type_params)
-        f.steps)
-    generic;
-  let rec through () =
+  let generic = List.filter (fun ((f : Typed.func), _) -> f.type_params <> []) functions in
+  let called (c : Typed.call) p = (c.callee.decl.fpos, p) in
+  let name (c : Typed.call) = if c.callee.on = None then c.callee.of_type ^ "." ^ c.callee.decl.fname else c.callee.decl.fname in
+  (* Adds what each function does through those it calls, until there is nothing to add. *)
+  let rec spread known through =
     let more = ref false in
     List.iter
       (fun ((f : Typed.func), calls) ->
@@ -10759,29 +10794,57 @@ let check_kept (funcs : Typed.func list) (main : Typed.stmt list) =
           (fun (_, (c : Typed.call)) ->
             List.iter
               (fun (q, t) ->
-                List.iter
-                  (fun p ->
-                    match keeps c (q, t) with
-                    | Some made when has p t && known f p = None -> add f p (subst c.targs made); more := true
-                    | _ -> ())
-                  f.type_params)
+                Option.iter
+                  (fun what ->
+                    List.iter
+                      (fun p ->
+                        let here = (f.decl.fpos, p) in
+                        if holds_param p t && not (Hashtbl.mem known here) then begin
+                          Hashtbl.add known here (through c what);
+                          more := true
+                        end)
+                      f.type_params)
+                  (Hashtbl.find_opt known (called c q)))
               c.targs)
           calls)
       generic;
-    if !more then through ()
+    if !more then spread known through
   in
-  through ();
+  let kept = Hashtbl.create 16 in
+  List.iter
+    (fun ((f : Typed.func), _) ->
+      if not (in_library f.decl.fpos) then
+        Typed.every
+          (fun e ->
+            List.iter
+              (fun p ->
+                let here = (f.decl.fpos, p) in
+                if not (Hashtbl.mem kept here) then Option.iter (Hashtbl.add kept here) (generic_of (holds_param p) e.ty))
+              f.type_params)
+          f.steps)
+    generic;
+  spread kept (fun c made -> subst c.targs made);
+  spread lost (fun c how -> sprintf "it goes to \"%s\", where %s" (name c) how);
+  let refused test known (c : Typed.call) = List.find_map (fun (p, t) -> if test t then Option.map (fun what -> (p, t, what)) (Hashtbl.find_opt known (called c p)) else None) c.targs in
   List.iter
     (fun (pos, (c : Typed.call)) ->
       recover () @@ fun () ->
-      match List.find_opt (fun (p, t) -> fails t && keeps c (p, t) <> None) c.targs with
-      | Some (p, t) ->
+      Option.iter
+        (fun (p, t, made) ->
           fail pos
-            (sprintf "%s stands for %s in this call, and \"%s\" keeps it in %s.\n%s\nHandle it first, and give what comes out of it." p
-               (show_ty t) c.callee.decl.fname
-               (with_article (show_ty (Option.get (keeps c (p, t)))))
-               kept_result)
-      | None -> ())
+            (sprintf "%s stands for %s in this call, and \"%s\" keeps it in %s.\n%s\nHandle it first, and give what comes out of it." p (show_ty t)
+               (name c) (with_article (show_ty made)) kept_result))
+        (refused fails kept c);
+      Option.iter
+        (fun (p, t, how) ->
+          fail pos
+            (sprintf "%s stands for %s in this call. In \"%s\", %s, %s.\nHandle it first, and give what comes out of it." p (show_ty t) (name c) how
+               (match t with
+                | T_result _ -> "so its error would be lost"
+                | T_maybe _ -> "so nothing handles its absence"
+                | t when fails t -> "so the errors it holds would be lost"
+                | _ -> "so nothing handles what may be absent in it")))
+        (refused to_handle lost c))
     (List.concat_map snd functions @ calls main)
 
 (* A program without mistakes: its declarations, as the parser read them, and the rest as
@@ -11301,9 +11364,9 @@ and check_program (prog : program) : checked =
               (Hashtbl.find unions.sigs_of c))
         implements)
     keepers;
-  let pending = ref [] and generic_uses = ref [] and defaults = Exprs.create 16 in
+  let pending = ref [] and generic_uses = ref [] and defaults = Exprs.create 16 and lost = Hashtbl.create 16 in
   let context f ret owner =
-    { unions; methods_tbl; ctors; statics; self_type = owner; pending; current = f; within = f; generic_uses; defaults;
+    { unions; methods_tbl; ctors; statics; self_type = owner; pending; current = f; within = f; generic_uses; lost; defaults;
       asked = Exprs.create 8; ret_ty = ret; returned = [];
       async_ok = (match f with Some f -> f.is_async | None -> true); no_spawn = false; has_output }
   in
@@ -11330,7 +11393,7 @@ and check_program (prog : program) : checked =
     let checked = check_stmts ctx env steps close in
     if List.length !errors = before then begin
       check_tasks checked;
-      if !unknown_names == unknown then unread_params ctx env ?asked_by ~remove:(if asked_by = None then ", or remove this parameter" else "") params steps
+      if !unknown_names == unknown then unread_params ctx env ?asked_by ~named:true ~remove:(if asked_by = None then ", or remove this parameter" else "") params steps
     end;
     checked
   in
@@ -11352,7 +11415,7 @@ and check_program (prog : program) : checked =
   check_growth !generic_uses
     (sprintf "The function \"%s\" calls itself with a larger type each time (%s), so there would be no end of functions to compile.")
     (sprintf "Keep the same type each time: call %s here, not %s.");
-  if !errors = [] then check_kept funcs main;
+  if !errors = [] then check_given funcs main lost;
   stop_on_errors ();
   { prog; u = unions; funcs; main; methods_tbl; pending = List.rev !pending }
 

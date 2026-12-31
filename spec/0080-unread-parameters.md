@@ -71,4 +71,4 @@ Nothing: the library, the examples, the README and the 1607 tests already follow
 
 - **A parameter only given to the next round** of `return again` counts as read, though no round looks at it.
 
-A `Result` in a field of a type was not covered either. A type can no longer keep one: see [the decision](../DECISIONS.md).
+Two others were not covered at first: a `Result` in a field of a type, which can no longer keep one, and the `T` of a generic function. See [the decisions](../DECISIONS.md).

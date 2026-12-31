@@ -5,6 +5,7 @@ from vex import Error
 from vex import Integer
 from vex import List
 from vex import Map
+from vex import Maybe
 from vex import Output
 from vex import Result
 from vex import String
@@ -55,12 +56,16 @@ function (box: Box<T>) again_with<U>(others: List<U>): Result<Box<T>, TooManyErr
     return Box(value = box.value, others = others)
 }
 
-function Label.of_box<T>(value: T): Label {
-    return Label(text = "boxed", other = Map<String, T>())
+function Label.of_box<T>(value: Maybe<T>): Label {
+    return match value {
+        Maybe.Some(held: T) -> Label(text = "box", other = held)
+        Maybe.None -> Label(text = "boxed", other = Map<String, T>())
+    }
 }
 
 variable label: Label = Label(text = "a", other = 2)
-variable boxed: Label = Label.of_box(value = 1)
+variable nothing: Maybe<Integer> = Maybe.None
+variable boxed: Label = Label.of_box(value = nothing)
 
 // Run by the compiler, so these are not Results.
 variable box: Box<String> = Box(value = "b", others = [1, 2])

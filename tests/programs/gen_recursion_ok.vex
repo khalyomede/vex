@@ -45,7 +45,7 @@ function (p: P) list<T>(values: List<T>, left: Integer): Integer {
 
 function (p: P) item<T>(value: T, left: Integer): Integer {
     return match left.equals(value = 0) {
-        Boolean.True -> 0
+        Boolean.True -> [value].length()
         Boolean.False -> p.list(values = [1], left = 0)
     }
 }
@@ -61,7 +61,7 @@ variable results: List<Integer> = [
     p.item(value = 2, left = 1)
 ]
 
-return match results.equals(value = [0, 0, 0, 0]) {
+return match results.equals(value = [0, 0, 1, 0]) {
     Boolean.True -> match tree.size().equals(value = 1) {
         Boolean.True -> 0
         Boolean.False -> 1

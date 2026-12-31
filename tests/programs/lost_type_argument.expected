@@ -1,0 +1,58 @@
+lost_type_argument.vex:100:24
+T stands for Result<Integer, ConversionError> in this call. In "copied", "copy" is never read, so its error would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:101:25
+T stands for Result<Integer, ConversionError> in this call. In "counted", "values" is only counted, so its error would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:102:32
+T stands for Result<Integer, ConversionError> in this call. In "priced", no value of "prices" is read, so its error would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:103:26
+T stands for Secret<Result<Integer, ConversionError>> in this call. In "at_once", length() does not look at what this list holds, so the errors it holds would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:104:25
+T stands for List<Result<Integer, ConversionError>> in this call. In "key_only", only the key of an entry is read, so the errors it holds would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:105:24
+T stands for Result<Integer, ConversionError> in this call. In "entry", the value of "entry" is never read, so its error would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:106:27
+T stands for Result<Integer, ConversionError> in this call. In "armed", an arm Maybe.Some does not read what it holds, so its error would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:107:27
+T stands for Result<Integer, ConversionError> in this call. In "armed_and_counted", "items" is only counted, so its error would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:108:31
+T stands for Result<Integer, ConversionError> in this call. In "mapped", "value" is never read, so its error would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:109:24
+Item stands for Result<Integer, ConversionError> in this call. In "Report.new", "items" is only counted, so its error would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:110:28
+A stands for Result<Integer, ConversionError> in this call. In "passed", it goes to "counted", where "values" is only counted, so its error would be lost.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:111:28
+C stands for List<Maybe<String>> in this call. In "passed_again", it goes to "passed", where it goes to "counted", where "values" is only counted, so nothing handles what may be absent in it.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:114:30
+T stands for Maybe<String> in this call. In "counted", "values" is only counted, so nothing handles its absence.
+Handle it first, and give what comes out of it.
+
+lost_type_argument.vex:115:30
+T stands for Maybe<String> in this call. In "count", "others" is only counted, so nothing handles its absence.
+Handle it first, and give what comes out of it.
+
+14 errors.
+(does not compile)

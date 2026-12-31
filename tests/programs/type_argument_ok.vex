@@ -1,0 +1,118 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+type Box<T> {
+    value: T
+}
+
+type Shop {
+    name: String
+}
+
+// It gives each T back, or to a function that reads it: it can be a Result.
+function (shop: Shop) twice<T>(work: function (): T): List<T> {
+    return [work(), work()]
+}
+
+function (shop: Shop) chosen<T>(is_first: Boolean, first: T, second: T): T {
+    return match is_first {
+        Boolean.True -> first
+        Boolean.False -> second
+    }
+}
+
+function (shop: Shop) told<T>(values: List<T>, tell: function (value: T): String): String {
+    variable count: Integer = values.length()
+
+    variable told: String = values.map(with = function (value: T): String {
+        return tell(value = value)
+    }).join(separator = " ")
+
+    return "${count}: ${told}"
+}
+
+function (shop: Shop) failures<T>(values: List<T>, is_failure: function (value: T): Boolean): Integer {
+    return values.filter(with = function (value: T): Boolean {
+        return is_failure(value = value)
+    }).length()
+}
+
+function (shop: Shop) wanted<T>(prices: Map<String, T>, key: String): Maybe<T> {
+    variable count: Integer = prices.length()
+
+    return match count.equals(value = 0) {
+        Boolean.True -> Maybe.None
+        Boolean.False -> prices.get(key = key)
+    }
+}
+
+// These count or leave out their T: fine for a type that holds no error, and nothing absent.
+function (shop: Shop) counted<T>(values: List<T>): Integer {
+    return values.length()
+}
+
+function (shop: Shop) is_there<T>(value: Maybe<T>): Integer {
+    return match value {
+        Maybe.Some -> 1
+        Maybe.None -> 0
+    }
+}
+
+function (box: Box<T>) count(others: List<T>): Integer {
+    return others.length()
+}
+
+variable shop: Shop = Shop(name = "Books")
+variable right: String = "12"
+variable wrong: String = "x"
+
+variable tried: List<Result<Integer, ConversionError>> = shop.twice(work = function (): Result<Integer, ConversionError> {
+    return wrong.to_integer()
+})
+
+variable told: String = shop.told(values = tried, tell = function (value: Result<Integer, ConversionError>): String {
+    return match value {
+        Result.Ok(number: Integer) -> "${number}"
+        Result.Error -> "wrong"
+    }
+})
+
+variable failed: Integer = shop.failures(values = tried, is_failure = function (value: Result<Integer, ConversionError>): Boolean {
+    return match value {
+        Result.Ok -> Boolean.False
+        Result.Error -> Boolean.True
+    }
+})
+
+variable number: Integer = match shop.chosen(is_first = Boolean.True, first = right.to_integer(), second = wrong.to_integer()) {
+    Result.Ok(value: Integer) -> value
+    Result.Error -> 0
+}
+
+variable price: Integer = match shop.wanted(prices = ["a": right.to_integer()], key = "a") {
+    Maybe.Some(price: Result<Integer, ConversionError>) -> match price {
+        Result.Ok(value: Integer) -> value
+        Result.Error -> 1
+    }
+    Maybe.None -> 0
+}
+
+variable books: Integer = shop.counted(values = ["Dune", "Emma"])
+variable entries: Integer = shop.counted(values = [Entry(key = "a", value = 1)])
+variable there: Integer = shop.is_there(value = Maybe.Some(value = right))
+variable boxed: Integer = Box(value = 1).count(others = [2, 3, 4])
+
+return match await Output.log(message = "${told}, ${failed} | ${number} ${price} | ${books} ${entries} ${there} ${boxed}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,43 @@
+platform console
+
+from vex import Boolean
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Output
+from vex import Result
+from vex import String
+
+type Box<T> {
+    value: T
+}
+
+type Shop {
+    name: String
+}
+
+// T can stand for a Result, so a parameter that holds one is used.
+function (shop: Shop) ignored<T>(value: T): String {
+    return shop.name
+}
+
+function (shop: Shop) first<A, B>(one: A, others: List<B>, by_name: Map<String, Entry<Integer, A>>): A {
+    return one
+}
+
+function Shop.named<T>(name: String, value: T): Shop {
+    return Shop(name = name)
+}
+
+// The T of its type too.
+function (box: Box<T>) same(other: T, compare: function (left: T, right: T): Boolean): T {
+    return box.value
+}
+
+variable shop: Shop = Shop(name = "Books")
+
+return match await Output.log(message = shop.name) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
